@@ -220,13 +220,19 @@ U DWORD WINAPI rexu_SearchPathW(LPCWSTR path, LPCWSTR file, LPCWSTR ext, DWORD n
 
 U HRSRC WINAPI rexu_FindResourceW(HMODULE m, LPCWSTR name, LPCWSTR type)
 {
-    char a[256], b[256];
-    return FindResourceA(m, rname(name, a, sizeof a), rname(type, b, sizeof b));
+    char a[256], b[256]; HRSRC r;
+    r = FindResourceA(m, rname(name, a, sizeof a), rname(type, b, sizeof b));
+    if (!r && ((ULONG_PTR)name >> 16) == 0 && (ULONG_PTR)name >= 0x8000)      /* lowered by REXSETUP (rexpe_low_resids) */
+        r = FindResourceA(m, (LPCSTR)((ULONG_PTR)name & 0x7FFF), rname(type, b, sizeof b));
+    return r;
 }
 U HRSRC WINAPI rexu_FindResourceExW(HMODULE m, LPCWSTR type, LPCWSTR name, WORD lang)
 {
-    char a[256], b[256];
-    return FindResourceExA(m, rname(type, b, sizeof b), rname(name, a, sizeof a), lang);
+    char a[256], b[256]; HRSRC r;
+    r = FindResourceExA(m, rname(type, b, sizeof b), rname(name, a, sizeof a), lang);
+    if (!r && ((ULONG_PTR)name >> 16) == 0 && (ULONG_PTR)name >= 0x8000)
+        r = FindResourceExA(m, rname(type, b, sizeof b), (LPCSTR)((ULONG_PTR)name & 0x7FFF), lang);
+    return r;
 }
 
 U BOOL WINAPI rexu_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)

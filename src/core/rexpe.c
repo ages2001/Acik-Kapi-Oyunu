@@ -87,11 +87,18 @@ typedef struct {
     SECH *sec; int nsec;
     u32 secalign, filealign, sizeofimage_off, sizeofheaders;
     u32 opt_sizeofimage; u32 headers_end;
+    FILE *lf;                 /* lazy: the open file, sections read on first use */
+    u8 lz[96];                /* lazy: section i has been read                  */
 } PEV;
 
-static int pe_open(const char *path, PEV *v, char *err, int es)
+/* pe_open2: lazy = 0 reads the whole file; lazy = 1 reads the headers only
+ * and each section when rva2off() first lands in it (pe_close() then).  A
+ * query or an in-place change of a few bytes thus touches only the pages it
+ * needs: Electron's 250 MB electron.exe, read whole once per step, kept a
+ * Windows 95 machine with 256 MB paging for most of an hour during Setup. */
+static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
 {
-    FILE *f; long n; u8 *b; DOSH *d; u32 peoff; u16 magic;
+    FILE *f; long n, hn; u8 *b; DOSH *d; u32 peoff; u16 magic;
     memset(v, 0, sizeof(*v));
     f = fopen(path, "rb");
     if (!f) { seterr(err,es,"cannot open input"); return REXPE_ERR_OPEN; }
@@ -99,8 +106,21 @@ static int pe_open(const char *path, PEV *v, char *err, int es)
     if (n < 0x200) { fclose(f); seterr(err,es,"file too small"); return REXPE_ERR_FORMAT; }
     b = (u8 *)malloc((size_t)n + 0x4000);     /* headroom for a new section    */
     if (!b) { fclose(f); return REXPE_ERR_MEM; }
-    if (fread(b,1,(size_t)n,f)!=(size_t)n){fclose(f);free(b);seterr(err,es,"read failed");return REXPE_ERR_OPEN;}
-    fclose(f);
+    hn = lazy ? (n < 0x1000 ? n : 0x1000) : n;
+    if (fread(b,1,(size_t)hn,f)!=(size_t)hn){fclose(f);free(b);seterr(err,es,"read failed");return REXPE_ERR_OPEN;}
+    if (lazy) {                               /* the whole header block        */
+        u32 po = ((DOSH *)b)->e_lfanew, sh;
+        long want = hn;
+        if (((DOSH *)b)->e_magic == 0x5A4D && po + 4 + 20 + 64 <= (u32)hn) {
+            sh = *(u32 *)(b + po + 4 + 20 + 60);           /* SizeOfHeaders, PE32 and PE32+ */
+            if ((long)sh > want) want = (long)sh < n ? (long)sh : n;
+            {   long se = (long)po + 4 + 20 + *(u16 *)(b + po + 4 + 16) + 40L * *(u16 *)(b + po + 4 + 2);
+                if (se > want) want = se < n ? se : n; }
+        }
+        if (want > hn && fread(b + hn, 1, (size_t)(want - hn), f) != (size_t)(want - hn))
+            { fclose(f); free(b); seterr(err,es,"read failed"); return REXPE_ERR_OPEN; }
+        v->lf = f;
+    } else fclose(f);
     v->base = b; v->size = n;
 
     d = (DOSH *)b;
@@ -135,6 +155,46 @@ static int pe_open(const char *path, PEV *v, char *err, int es)
     v->nsec = v->fh->NumberOfSections;
     v->sec  = (SECH *)(v->opt + v->fh->SizeOfOptionalHeader);
     v->headers_end = (u32)((u8 *)(v->sec + v->nsec) - b);
+    if (v->lf && (v->nsec > (int)sizeof v->lz || v->headers_end > (u32)n)) {   /* odd image: read it all */
+        if (fseek(v->lf, 0, SEEK_SET) || fread(b, 1, (size_t)n, v->lf) != (size_t)n)
+            { fclose(v->lf); v->lf = NULL; seterr(err,es,"read failed"); return REXPE_ERR_OPEN; }
+        fclose(v->lf); v->lf = NULL;
+    }
+    return REXPE_OK;
+}
+static int pe_open(const char *path, PEV *v, char *err, int es) { return pe_open2(path, v, err, es, 0); }
+static void pe_close(PEV *v)
+{
+    if (v->lf) { fclose(v->lf); v->lf = NULL; }
+    free(v->base); v->base = NULL;
+}
+/* lazy: read section i's file data now (a failed read leaves zeros) */
+static void pe_load(PEV *v, int i)
+{
+    u32 po, rs;
+    if (!v->lf || i < 0 || i >= v->nsec || v->lz[i]) return;
+    v->lz[i] = 1;
+    po = v->sec[i].PointerToRawData; rs = v->sec[i].SizeOfRawData;
+    if (!rs || po >= (u32)v->size) return;
+    if (po + rs > (u32)v->size) rs = (u32)v->size - po;
+    if (fseek(v->lf, (long)po, SEEK_SET) || fread(v->base + po, 1, rs, v->lf) != rs) memset(v->base + po, 0, rs);
+}
+/* lazy: write the header block and every section read back in place (only
+ * they can have been changed) */
+static int pe_writeback(PEV *v, const char *path)
+{
+    FILE *of; int i; u32 hdr = v->sizeofheaders > v->headers_end ? v->sizeofheaders : v->headers_end;
+    if (hdr > (u32)v->size) hdr = (u32)v->size;
+    of = fopen(path, "r+b");
+    if (!of) return REXPE_ERR_WRITE;
+    if (fwrite(v->base, 1, hdr, of) != hdr) { fclose(of); return REXPE_ERR_WRITE; }
+    for (i = 0; i < v->nsec; i++) {
+        u32 po = v->sec[i].PointerToRawData, rs = v->sec[i].SizeOfRawData;
+        if (!v->lz[i] || !rs || po >= (u32)v->size) continue;
+        if (po + rs > (u32)v->size) rs = (u32)v->size - po;
+        if (fseek(of, (long)po, SEEK_SET) || fwrite(v->base + po, 1, rs, of) != rs) { fclose(of); return REXPE_ERR_WRITE; }
+    }
+    fclose(of);
     return REXPE_OK;
 }
 
@@ -145,8 +205,10 @@ static long rva2off(PEV *v, u32 rva)
         u32 va = v->sec[i].VirtualAddress;
         u32 sz = v->sec[i].SizeOfRawData;
         if (sz < v->sec[i].VirtualSize) sz = v->sec[i].VirtualSize;
-        if (rva >= va && rva < va + sz)
+        if (rva >= va && rva < va + sz) {
+            if (v->lf) pe_load(v, i);
             return (long)v->sec[i].PointerToRawData + (long)(rva - va);
+        }
     }
     return -1;
 }
@@ -304,6 +366,38 @@ static int scan_peb(PEV *v, PEBSITE *out, int cap)
     return n;
 }
 
+
+/* With the PEB fix-up also: "mov r32, fs:[18h]; mov r32, [r32+0E0Ch]" (the same
+ * register twice) reads TEB.DeallocationStack, the low end of the thread's stack
+ * reservation, which NT has at TEB+0E0Ch.  Windows 9x's TIB is part of a much
+ * smaller thread database: the read lands in other data of the system heap (V8 in
+ * Electron 44 took 81B0A660h there as the stack's limit and stopped at a CHECK on
+ * Windows 95).  The pair becomes "xor r32, r32" + nops: no value, which is what such
+ * code then has to cope with (V8 works the limit out from the stack base instead). */
+static int fix_tebdealloc(PEV *v)
+{
+    int z, n = 0;
+    for (z = 0; z < v->nsec; z++) {
+        SECH *sh = &v->sec[z]; u32 k, len; u8 *p;
+        if (!(sh->Characteristics & 0x20000000UL)) continue;      /* MEM_EXECUTE */
+        if (sh->PointerToRawData + sh->SizeOfRawData > (u32)v->size) continue;
+        p = v->base + sh->PointerToRawData;
+        len = sh->SizeOfRawData;
+        if (sh->VirtualSize && sh->VirtualSize < len) len = sh->VirtualSize;
+        for (k = 0; k + 13 <= len; k++) {
+            u8 r, m2;
+            if (p[k] != 0x64 || p[k+1] != 0x8B || (p[k+2] & 0xC7) != 0x05) continue;
+            if (p[k+3] != 0x18 || p[k+4] || p[k+5] || p[k+6]) continue;
+            r = (u8)((p[k+2] >> 3) & 7); m2 = p[k+8];
+            if (r == 4 || p[k+7] != 0x8B || m2 != (u8)(0x80 | (r << 3) | r)) continue;
+            if (p[k+9] != 0x0C || p[k+10] != 0x0E || p[k+11] || p[k+12]) continue;
+            p[k] = 0x31; p[k+1] = (u8)(0xC0 | (r << 3) | r);
+            memset(p + k + 2, 0x90, 11);
+            n++; k += 12;
+        }
+    }
+    return n;
+}
 
 typedef struct { u32 oldslot, newslot; } IATMAP;
 
@@ -480,12 +574,18 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
         }
         /* one descriptor per target DLL: the stolen functions plus the
          * remaining entries of descriptors already named like it */
+        /* groups that name the same DLL (REXSHIM's API list and its bulk
+         * list) share ONE descriptor: NT 3.1 binds only the first of a name,
+         * and a second one's slots would be copied unbound (name RVAs) */
         for (g = 0; g < ngroups; g++) {
-            int cnt = 0, nmap0 = nmap;
-            for (s = 0; s < ns; s++) if (st[s].grp == g) { raws[cnt++] = st[s].rva_name; map[nmap++].oldslot = st[s].ft_slot; }
+            int cnt = 0, nmap0 = nmap, g0 = 0;
+            for (g0 = 0; g0 < g; g0++) if (ieq(groups[g0].dll, groups[g].dll)) break;
+            if (g0 < g) continue;                        /* merged into group g0 */
+            for (s = 0; s < ns; s++)
+                if (ieq(groups[st[s].grp].dll, groups[g].dll)) { raws[cnt++] = st[s].rva_name; map[nmap++].oldslot = st[s].ft_slot; }
             for (i = 0; i < ndesc; i++) {
                 u32 nr; long no; int k;
-                if (done[i] != (unsigned char)(2 + g)) continue;
+                if (done[i] < 2 || !ieq(groups[done[i] - 2].dll, groups[g].dll)) continue;
                 nr = desc[i].OriginalFirstThunk ? desc[i].OriginalFirstThunk : desc[i].FirstThunk;
                 no = rva2off(v, nr);
                 if (no < 0) continue;
@@ -680,6 +780,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (g_pebfix && !v.is64) {
         pebs = (PEBSITE *)calloc(8192, sizeof *pebs);
         if (pebs) npeb = scan_peb(&v, pebs, 8192);
+        fix_tebdealloc(&v);
         if (npeb) npreuse++;                 /* its own REXCORE!RexPeb slot */
     }
     /* delay-load imports by ordinal of a function the host lacks (NT 3.1's
@@ -1208,20 +1309,20 @@ int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
 {
     PEV v; int rc; u16 *maj, *min; FILE *of;
     if (changed) *changed = 0;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     maj = (u16 *)(v.opt + 48);            /* same offset in PE32 and PE32+ */
     min = (u16 *)(v.opt + 50);
     if (*maj > major || (*maj == major && *min > minor)) {
         *maj = (u16)major; *min = (u16)minor;
         of = fopen(path, "r+b");
-        if (!of) { free(v.base); return REXPE_ERR_WRITE; }
+        if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, (long)((u8 *)maj - v.base), SEEK_SET);
         fwrite(maj, 2, 2, of);            /* the two adjacent u16 fields   */
         fclose(of);
         if (changed) *changed = 1;
     }
-    free(v.base);
+    pe_close(&v);
     return REXPE_OK;
 }
 
@@ -1237,9 +1338,9 @@ int rexpe_one_language(const char *path, unsigned lang, int *changed)
 {
     PEV v; int rc, n = 0; long ro; u8 *res; u32 i, j, nt, nn; FILE *of;
     if (changed) *changed = 0;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
-    if (v.nrva <= 2 || !v.dd[2].VirtualAddress || (ro = rva2off(&v, v.dd[2].VirtualAddress)) < 0) { free(v.base); return REXPE_OK; }
+    if (v.nrva <= 2 || !v.dd[2].VirtualAddress || (ro = rva2off(&v, v.dd[2].VirtualAddress)) < 0) { pe_close(&v); return REXPE_OK; }
     res = v.base + ro;
 #define RDIR_OK(o) ((long)(ro + (o) + 16) <= v.size)
 #define RDIR_N(o) ((u32)*(u16 *)(res + (o) + 12) + *(u16 *)(res + (o) + 14))
@@ -1273,13 +1374,114 @@ int rexpe_one_language(const char *path, unsigned lang, int *changed)
 #undef RENT
     if (n) {
         of = fopen(path, "r+b");
-        if (!of) { free(v.base); return REXPE_ERR_WRITE; }
+        if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, ro, SEEK_SET);
         fwrite(res, 1, (size_t)(v.size - ro < (long)v.dd[2].Size ? v.size - ro : (long)v.dd[2].Size), of);
         fclose(of);
         if (changed) *changed = n;
     }
-    free(v.base);
+    pe_close(&v);
+    return REXPE_OK;
+}
+
+/* Windows 9x turns a program's resource directory into the 16-bit form of
+ * Windows 3.x when it loads the image, where bit 15 of a numeric resource ID
+ * marks "a number, not a name": an ID of 8000h or more cannot be
+ * represented, and the loader refuses the whole image with ERROR_BAD_FORMAT
+ * (KERNEL32 of Windows 95, the resource walk called before the image is
+ * mapped; Electron's electron.exe carries 21 cursor groups numbered 49580
+ * and up).  So on 9x each such ID becomes ID & 7FFFh - when that number is
+ * not taken in the same directory - and the entries are sorted again; REXUNI
+ * looks a resource up under the lowered ID when the original one is not
+ * found (src/uni).  Returns REXPE_OK; *changed = IDs renumbered. */
+static void res_sort_ids(u8 *dir)
+{
+    u32 nn = *(u16 *)(dir + 12), ni = *(u16 *)(dir + 14), i, j;
+    u32 *e = (u32 *)(dir + 16) + 2 * nn;            /* the ID entries follow the named ones */
+    for (i = 1; i < ni; i++)
+        for (j = i; j > 0 && e[2 * (j - 1)] > e[2 * j]; j--) {
+            u32 a = e[2 * j], b = e[2 * j + 1];
+            e[2 * j] = e[2 * (j - 1)]; e[2 * j + 1] = e[2 * (j - 1) + 1];
+            e[2 * (j - 1)] = a; e[2 * (j - 1) + 1] = b;
+        }
+}
+int rexpe_low_resids(const char *path, int *changed)
+{
+    PEV v; int rc, n = 0; long ro; u8 *res; u32 i, j, nt, rs; FILE *of;
+    if (changed) *changed = 0;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    if (v.nrva <= 2 || !v.dd[2].VirtualAddress || (ro = rva2off(&v, v.dd[2].VirtualAddress)) < 0) { pe_close(&v); return REXPE_OK; }
+    res = v.base + ro;
+    rs = v.dd[2].Size;
+    if ((long)(ro + rs) > v.size) rs = (u32)(v.size - ro);
+    if (rs < 16) { pe_close(&v); return REXPE_OK; }
+    nt = (u32)*(u16 *)(res + 12) + *(u16 *)(res + 14);
+    for (i = 0; i < nt && 16 + 8 * (i + 1) <= rs; i++) {
+        u32 to = ((u32 *)(res + 16))[2 * i + 1], cnt, nn, moved = 0;
+        if (!(to & 0x80000000UL)) continue;
+        to &= 0x7FFFFFFFUL;
+        if (to + 16 > rs) continue;
+        nn = *(u16 *)(res + to + 12); cnt = nn + *(u16 *)(res + to + 14);
+        if (to + 16 + 8 * cnt > rs) continue;
+        for (j = nn; j < cnt; j++) {
+            u32 *id = (u32 *)(res + to + 16) + 2 * j, k, low, taken = 0;
+            if (*id < 0x8000UL || *id > 0xFFFFUL) continue;
+            low = *id & 0x7FFFUL;
+            for (k = nn; k < cnt; k++) if (((u32 *)(res + to + 16))[2 * k] == low) taken = 1;
+            if (taken) continue;
+            *id = low; n++; moved = 1;
+        }
+        if (moved) res_sort_ids(res + to);
+    }
+    if (n) {
+        of = fopen(path, "r+b");
+        if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
+        fseek(of, ro, SEEK_SET);
+        fwrite(res, 1, rs, of);
+        fclose(of);
+        if (changed) *changed = n;
+    }
+    pe_close(&v);
+    return REXPE_OK;
+}
+
+/* Windows 9x: the sections holding import address tables become writable.
+ * The 9x loader binds the IAT in place, but a page of a section without
+ * IMAGE_SCN_MEM_WRITE is paged back in from the image file when it is
+ * needed again, bound slots and all lost: Electron's electron.exe (IAT in
+ * its 32 MB .rdata, 256 MB machine) was seen on Windows 95 with
+ * KERNEL32!VirtualProtect bound at the entry point and, once the page had
+ * been discarded, its slot holding the file's hint/name RVA again (gdb on
+ * the VM; the call through it then faulted).  Pages of a writable section
+ * go to the swap file instead.  *changed = sections changed */
+int rexpe_iat_writable(const char *path, int *changed)
+{
+    PEV v; int rc, n = 0, i; u32 lo = 0, hi = 0, k;
+    if (changed) *changed = 0;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    if (v.is64) { pe_close(&v); return REXPE_OK; }
+    if (v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { lo = v.dd[12].VirtualAddress; hi = lo + v.dd[12].Size; }
+    for (i = 0; i < v.nsec; i++) {
+        u32 va = v.sec[i].VirtualAddress, sz = v.sec[i].VirtualSize ? v.sec[i].VirtualSize : v.sec[i].SizeOfRawData;
+        int hit = lo < hi && lo < va + sz && hi > va;
+        if (!hit && v.nrva > 1 && v.dd[1].VirtualAddress) {          /* every descriptor's FirstThunk */
+            long io = rva2off(&v, v.dd[1].VirtualAddress);
+            for (k = 0; io >= 0 && !hit && io + (long)(k + 1) * 20 <= v.size; k++) {
+                IMPD *d = (IMPD *)(v.base + io + (long)k * 20);
+                if (!d->Name && !d->FirstThunk) break;
+                if (d->FirstThunk >= va && d->FirstThunk < va + sz) hit = 1;
+            }
+        }
+        if (hit && !(v.sec[i].Characteristics & SCN_WRITE)) { v.sec[i].Characteristics |= SCN_WRITE; n++; }
+    }
+    if (n) {
+        rc = pe_writeback(&v, path);
+        if (rc != REXPE_OK) { pe_close(&v); return rc; }
+        if (changed) *changed = n;
+    }
+    pe_close(&v);
     return REXPE_OK;
 }
 
@@ -1287,7 +1489,7 @@ int rexpe_one_language(const char *path, unsigned lang, int *changed)
 int rexpe_span(const char *path, unsigned long *base, unsigned long *size, int *flags)
 {
     PEV v; int rc, f = 0;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     if (v.fh->Characteristics & 0x2000) f |= REXPE_SPAN_DLL;
     if (v.is64) f |= REXPE_SPAN_64;
@@ -1296,7 +1498,7 @@ int rexpe_span(const char *path, unsigned long *base, unsigned long *size, int *
     if (base) *base = v.is64 ? 0 : *(u32 *)(v.opt + 28);
     if (size) *size = v.opt_sizeofimage;
     if (flags) *flags = f;
-    free(v.base);
+    pe_close(&v);
     return REXPE_OK;
 }
 
@@ -1365,9 +1567,9 @@ int rexpe_rebase(const char *path, unsigned long newbase, int *changed)
 
 int rexpe_unbind(const char *path, int *changed)
 {
-    PEV v; int rc, n = 0; long io; FILE *of;
+    PEV v; int rc, n = 0; long io;
     if (changed) *changed = 0;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     if (v.nrva > DDIR_BOUND && (v.dd[DDIR_BOUND].VirtualAddress || v.dd[DDIR_BOUND].Size)) {
         v.dd[DDIR_BOUND].VirtualAddress = 0; v.dd[DDIR_BOUND].Size = 0; n++;
@@ -1384,33 +1586,30 @@ int rexpe_unbind(const char *path, int *changed)
             }
     }
     if (n && !v.is64) {
-        of = fopen(path, "wb");
-        if (!of) { free(v.base); return REXPE_ERR_WRITE; }
-        if (fwrite(v.base, 1, (size_t)v.size, of) != (size_t)v.size) { fclose(of); free(v.base); return REXPE_ERR_WRITE; }
-        fclose(of);
+        if (pe_writeback(&v, path) != REXPE_OK) { pe_close(&v); return REXPE_ERR_WRITE; }
         if (changed) *changed = 1;
     }
-    free(v.base);
+    pe_close(&v);
     return REXPE_OK;
 }
 
 int rexpe_is_dll(const char *path)
 {
     PEV v; int rc, dll;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return -rc;
     dll = (v.fh->Characteristics & 0x2000) != 0;
-    free(v.base);
+    pe_close(&v);
     return dll;
 }
 
 int rexpe_has_tls(const char *path)
 {
     PEV v; int rc, has;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return 0;
     has = v.nrva > 9 && v.dd[9].VirtualAddress != 0;
-    free(v.base);
+    pe_close(&v);
     return has;
 }
 
@@ -1419,7 +1618,7 @@ int rexpe_first_export(const char *path, char *name, int namesz)
     PEV v; int rc; long eo, no, nm; u32 nnames;
     if (namesz < 2) return REXPE_ERR_FORMAT;
     name[0] = 0;
-    rc = pe_open(path, &v, NULL, 0);
+    rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     rc = REXPE_ERR_NOTFOUND;
     if (v.dd[0].VirtualAddress && (eo = rva2off(&v, v.dd[0].VirtualAddress)) >= 0) {
@@ -1432,7 +1631,7 @@ int rexpe_first_export(const char *path, char *name, int namesz)
             rc = REXPE_OK;
         }
     }
-    free(v.base);
+    pe_close(&v);
     return rc;
 }
 
@@ -1443,7 +1642,7 @@ int rexpe_first_export(const char *path, char *name, int namesz)
 int rexpe_neuter_export(const char *path, const char *name, int argbytes)
 {
     PEV v; long eo, no, fo, oo, at; u32 n, i; int rc = REXPE_ERR_NOTFOUND; FILE *f;
-    if (pe_open(path, &v, NULL, 0) != REXPE_OK) return REXPE_ERR_OPEN;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return REXPE_ERR_OPEN;
     if (!v.dd[0].VirtualAddress || (eo = rva2off(&v, v.dd[0].VirtualAddress)) < 0) goto done;
     n = *(u32 *)(v.base + eo + 24);
     no = rva2off(&v, *(u32 *)(v.base + eo + 32));
@@ -1470,7 +1669,7 @@ int rexpe_neuter_export(const char *path, const char *name, int argbytes)
         }
     }
 done:
-    free(v.base);
+    pe_close(&v);
     return rc;
 }
 
@@ -1480,7 +1679,7 @@ done:
 char *rexpe_export_names(const char *path)
 {
     PEV v; long eo, no, fo; u32 n, i, tot = 1, nf, ob; char *out = NULL, *w;
-    if (pe_open(path, &v, NULL, 0) != REXPE_OK) return NULL;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return NULL;
     if (!v.dd[0].VirtualAddress || (eo = rva2off(&v, v.dd[0].VirtualAddress)) < 0) goto done;
     n = *(u32 *)(v.base + eo + 24);
     no = rva2off(&v, *(u32 *)(v.base + eo + 32));
@@ -1503,7 +1702,32 @@ char *rexpe_export_names(const char *path)
         if (*(u32 *)(v.base + fo + (long)i * 4)) { sprintf(w, "#%u", (unsigned)(ob + i)); w += strlen(w) + 1; }
     *w = 0;
 done:
-    free(v.base);
+    pe_close(&v);
+    return out;
+}
+
+/* the DLL names an image imports (import directory): "a\0b\0\0" (malloc) */
+char *rexpe_import_dlls(const char *path)
+{
+    PEV v; long io; u32 tot = 1, k; char *out = NULL, *w;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return NULL;
+    if (v.nrva < 2 || !v.dd[1].VirtualAddress || (io = rva2off(&v, v.dd[1].VirtualAddress)) < 0) goto done;
+    for (k = 0; ; k++) {
+        IMPD *d = (IMPD *)(v.base + io + (long)k * (long)sizeof(IMPD)); long no;
+        if (!d->Name && !d->FirstThunk) break;
+        if ((no = rva2off(&v, d->Name)) >= 0) tot += (u32)strlen((const char *)(v.base + no)) + 1;
+    }
+    out = (char *)malloc(tot);
+    if (!out) goto done;
+    w = out;
+    for (k = 0; ; k++) {
+        IMPD *d = (IMPD *)(v.base + io + (long)k * (long)sizeof(IMPD)); long no;
+        if (!d->Name && !d->FirstThunk) break;
+        if ((no = rva2off(&v, d->Name)) >= 0) { size_t L = strlen((const char *)(v.base + no)) + 1; memcpy(w, v.base + no, L); w += L; }
+    }
+    *w = 0;
+done:
+    pe_close(&v);
     return out;
 }
 

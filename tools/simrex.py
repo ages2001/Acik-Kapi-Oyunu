@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # simrex.py - what remains missing after REX on an OS, from its real export DB
 # by ages2001.  usage: simrex.py PAYLOADDIR OS [extra local dirs...]
-import sys,os,re; sys.path.insert(0,'/home/claude/RetroExtender/tools'); import tiercheck as t, pefile
+import sys,os,re; sys.path.insert(0,''+__import__("os").path.dirname(__import__("os").path.abspath(__file__))+''); import tiercheck as t, pefile
 pefile.MAX_SYMBOL_EXPORT_COUNT = 0x20000      # Qt5 DLLs export more than pefile's default cap
 rosrt=None
 if '--rosrt' in sys.argv:
@@ -34,6 +34,8 @@ uapi=set(re.findall(r'"([A-Za-z0-9_]+)"', open(R+'include/rexuniapis.h').read())
 is9x = osn in ('w95','w98')
 import json as _json
 ORDS={('comctl32.dll','#380'):'LoadIconMetric',('comctl32.dll','#381'):'LoadIconWithScaleDown',('comctl32.dll','#344'):'TaskDialog',('comctl32.dll','#345'):'TaskDialogIndirect',('shell32.dll','#100'):'SHRestricted'}
+for _m in re.finditer(r'\{ *"([^"]+)", *(\d+), *"([A-Za-z0-9_]+)" *\}', open(R+'include/rexordmap.h').read()):   # the hand-kept ordinals
+    ORDS[(_m.group(1),'#'+_m.group(2))]=_m.group(3)
 for _k,_v in _json.load(open(R+'tools/ords.json')).items():       # tools/mkords.py
     _d,_o=_k.split('#'); ORDS[(_d,'#'+_o)]=_v
 left={}

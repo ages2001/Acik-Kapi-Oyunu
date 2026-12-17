@@ -7,19 +7,14 @@ advapi32.dll   A_SHAUpdate                                  no prototype in the 
 advapi32.dll   AddUsersToEncryptedFile                      int-like result, no uniform convention
 advapi32.dll   AddUsersToEncryptedFileEx                    no prototype in the headers
 advapi32.dll   AuditFree                                    returns void
-advapi32.dll   BuildExplicitAccessWithNameA                 returns void
-advapi32.dll   BuildExplicitAccessWithNameW                 returns void
 advapi32.dll   BuildImpersonateExplicitAccessWithNameA      returns void
 advapi32.dll   BuildImpersonateExplicitAccessWithNameW      returns void
 advapi32.dll   BuildImpersonateTrusteeA                     returns void
 advapi32.dll   BuildImpersonateTrusteeW                     returns void
-advapi32.dll   BuildTrusteeWithNameA                        returns void
-advapi32.dll   BuildTrusteeWithNameW                        returns void
 advapi32.dll   BuildTrusteeWithObjectsAndNameA              returns void
 advapi32.dll   BuildTrusteeWithObjectsAndNameW              returns void
 advapi32.dll   BuildTrusteeWithObjectsAndSidA               returns void
 advapi32.dll   BuildTrusteeWithObjectsAndSidW               returns void
-advapi32.dll   BuildTrusteeWithSidA                         returns void
 advapi32.dll   CancelOverlappedAccess                       no prototype in the headers
 advapi32.dll   CloseCodeAuthzLevel                          no prototype in the headers
 advapi32.dll   CloseEncryptedFileRaw                        returns void
@@ -110,12 +105,6 @@ advapi32.dll   GetSiteNameFromSid                           no prototype in the 
 advapi32.dll   GetSiteSidFromToken                          no prototype in the headers
 advapi32.dll   GetSiteSidFromUrl                            no prototype in the headers
 advapi32.dll   GetThreadWaitChain                           no prototype in the headers
-advapi32.dll   GetTraceEnableFlags                          int-like result, no uniform convention
-advapi32.dll   GetTraceEnableLevel                          int-like result, no uniform convention
-advapi32.dll   GetTrusteeFormA                              return type TRUSTEE_FORM not classified
-advapi32.dll   GetTrusteeFormW                              return type TRUSTEE_FORM not classified
-advapi32.dll   GetTrusteeTypeA                              return type TRUSTEE_TYPE not classified
-advapi32.dll   GetTrusteeTypeW                              return type TRUSTEE_TYPE not classified
 advapi32.dll   I_QueryTagInformation                        no prototype in the headers
 advapi32.dll   I_ScGetCurrentGroupStateW                    no prototype in the headers
 advapi32.dll   I_ScIsSecurityProcess                        no prototype in the headers
@@ -387,19 +376,14 @@ authz.dll      RefreshClaimDictionary                       no prototype in the 
 avifil32.dll   AVIBuildFilter                               no prototype in the headers
 avifil32.dll   AVIFileAddRef                                int-like result, no uniform convention
 avifil32.dll   AVIFileCreateStream                          no prototype in the headers
-avifil32.dll   AVIFileExit                                  returns void
 avifil32.dll   AVIFileInfo                                  no prototype in the headers
-avifil32.dll   AVIFileInit                                  returns void
 avifil32.dll   AVIFileOpen                                  no prototype in the headers
-avifil32.dll   AVIFileRelease                               int-like result, no uniform convention
 avifil32.dll   AVISaveOptions                               int-like result, no uniform convention
 avifil32.dll   AVISaveV                                     no prototype in the headers
 avifil32.dll   AVIStreamAddRef                              int-like result, no uniform convention
 avifil32.dll   AVIStreamFindSample                          int-like result, no uniform convention
 avifil32.dll   AVIStreamInfo                                no prototype in the headers
-avifil32.dll   AVIStreamLength                              int-like result, no uniform convention
 avifil32.dll   AVIStreamOpenFromFile                        no prototype in the headers
-avifil32.dll   AVIStreamRelease                             int-like result, no uniform convention
 avifil32.dll   AVIStreamSampleToTime                        int-like result, no uniform convention
 avifil32.dll   AVIStreamStart                               int-like result, no uniform convention
 avifil32.dll   AVIStreamTimeToSample                        int-like result, no uniform convention
@@ -625,7 +609,6 @@ comctl32.dll   RegisterClassNameW                           no prototype in the 
 comctl32.dll   ScrollBar_Menu                               no prototype in the headers
 comctl32.dll   ScrollBar_MouseMove                          no prototype in the headers
 comctl32.dll   SizeBoxHwnd                                  no prototype in the headers
-comctl32.dll   _TrackMouseEvent                             must work (not stubbed)
 comdlg32.dll   LoadAlterBitmap                              no prototype in the headers
 comdlg32.dll   WantArrows                                   no prototype in the headers
 comdlg32.dll   dwLBSubclass                                 no prototype in the headers
@@ -650,11 +633,9 @@ crypt32.dll    CertCloseServerOcspResponse                  returns void
 crypt32.dll    CertEnumCRLContextProperties                 int-like result, no uniform convention
 crypt32.dll    CertEnumCTLContextProperties                 int-like result, no uniform convention
 crypt32.dll    CertEnumCertificateContextProperties         int-like result, no uniform convention
-crypt32.dll    CertFreeCertificateChainEngine               returns void
 crypt32.dll    CertFreeCertificateChainList                 returns void
 crypt32.dll    CertFreeServerOcspResponseContext            returns void
 crypt32.dll    CertGetPublicKeyLength                       int-like result, no uniform convention
-crypt32.dll    CertNameToStrW                               int-like result, no uniform convention
 crypt32.dll    CertOIDToAlgId                               int-like result, no uniform convention
 crypt32.dll    CertRDNValueToStrA                           int-like result, no uniform convention
 crypt32.dll    CertRDNValueToStrW                           int-like result, no uniform convention
@@ -2003,18 +1984,13 @@ imm32.dll      CtfImmTIMActivate                            no prototype in the 
 imm32.dll      GetKeyboardLayoutCP                          no prototype in the headers
 imm32.dll      ImmActivateLayout                            no prototype in the headers
 imm32.dll      ImmCallImeConsoleIME                         no prototype in the headers
-imm32.dll      ImmCreateIMCC                                no prototype in the headers
 imm32.dll      ImmCreateSoftKeyboard                        no prototype in the headers
-imm32.dll      ImmDestroyIMCC                               no prototype in the headers
 imm32.dll      ImmDestroySoftKeyboard                       no prototype in the headers
 imm32.dll      ImmDisableIme                                no prototype in the headers
 imm32.dll      ImmFreeLayout                                no prototype in the headers
 imm32.dll      ImmGenerateMessage                           no prototype in the headers
 imm32.dll      ImmGetAppCompatFlags                         no prototype in the headers
 imm32.dll      ImmGetHotKey                                 no prototype in the headers
-imm32.dll      ImmGetIMCCLockCount                          no prototype in the headers
-imm32.dll      ImmGetIMCCSize                               no prototype in the headers
-imm32.dll      ImmGetIMCLockCount                           no prototype in the headers
 imm32.dll      ImmGetImeInfoEx                              no prototype in the headers
 imm32.dll      ImmIMPGetIMEA                                no prototype in the headers
 imm32.dll      ImmIMPGetIMEW                                no prototype in the headers
@@ -2025,12 +2001,9 @@ imm32.dll      ImmIMPSetIMEW                                no prototype in the 
 imm32.dll      ImmLoadIME                                   no prototype in the headers
 imm32.dll      ImmLoadLayout                                no prototype in the headers
 imm32.dll      ImmLockClientImc                             no prototype in the headers
-imm32.dll      ImmLockIMC                                   no prototype in the headers
-imm32.dll      ImmLockIMCC                                  no prototype in the headers
 imm32.dll      ImmLockImeDpi                                no prototype in the headers
 imm32.dll      ImmProcessKey                                no prototype in the headers
 imm32.dll      ImmPutImeMenuItemsIntoMappedFile             no prototype in the headers
-imm32.dll      ImmReSizeIMCC                                no prototype in the headers
 imm32.dll      ImmRegisterClient                            no prototype in the headers
 imm32.dll      ImmRequestMessageA                           no prototype in the headers
 imm32.dll      ImmRequestMessageW                           no prototype in the headers
@@ -2043,8 +2016,6 @@ imm32.dll      ImmShowSoftKeyboard                          no prototype in the 
 imm32.dll      ImmSystemHandler                             no prototype in the headers
 imm32.dll      ImmTranslateMessage                          no prototype in the headers
 imm32.dll      ImmUnlockClientImc                           no prototype in the headers
-imm32.dll      ImmUnlockIMC                                 no prototype in the headers
-imm32.dll      ImmUnlockIMCC                                no prototype in the headers
 imm32.dll      ImmUnlockImeDpi                              no prototype in the headers
 imm32.dll      ImmWINNLSEnableIME                           no prototype in the headers
 imm32.dll      ImmWINNLSGetEnableStatus                     no prototype in the headers
@@ -2366,12 +2337,8 @@ kernel32.dll   GetConsoleKeyboardLayoutNameA                no prototype in the 
 kernel32.dll   GetConsoleKeyboardLayoutNameW                no prototype in the headers
 kernel32.dll   GetConsoleNlsMode                            no prototype in the headers
 kernel32.dll   GetCurrentActCtxWorker                       no prototype in the headers
-kernel32.dll   GetCurrentApplicationUserModelId             no prototype in the headers
 kernel32.dll   GetCurrentConsoleFont                        must work (not stubbed)
 kernel32.dll   GetCurrentConsoleFontEx                      must work (not stubbed)
-kernel32.dll   GetCurrentPackageFamilyName                  no prototype in the headers
-kernel32.dll   GetCurrentPackageFullName                    no prototype in the headers
-kernel32.dll   GetCurrentPackageId                          no prototype in the headers
 kernel32.dll   GetCurrentPackageInfo                        no prototype in the headers
 kernel32.dll   GetCurrentPackagePath                        no prototype in the headers
 kernel32.dll   GetCurrentProcessorNumberEx                  must work (not stubbed)
@@ -2389,8 +2356,6 @@ kernel32.dll   GetNamedPipeAttribute                        no prototype in the 
 kernel32.dll   GetNextVDMCommand                            no prototype in the headers
 kernel32.dll   GetNumberOfConsoleFonts                      no prototype in the headers
 kernel32.dll   GetPackageApplicationIds                     no prototype in the headers
-kernel32.dll   GetPackageFamilyName                         no prototype in the headers
-kernel32.dll   GetPackageFullName                           no prototype in the headers
 kernel32.dll   GetPackageId                                 no prototype in the headers
 kernel32.dll   GetPackageInfo                               no prototype in the headers
 kernel32.dll   GetPackagePath                               no prototype in the headers
@@ -2404,7 +2369,6 @@ kernel32.dll   GetStateFolder                               no prototype in the 
 kernel32.dll   GetSystemAppDataKey                          no prototype in the headers
 kernel32.dll   GetSystemCpuSetInformation                   no prototype in the headers
 kernel32.dll   GetSystemDEPPolicy                           return type DEP_SYSTEM_POLICY_TYPE not classified
-kernel32.dll   GetSystemTimes                               must work (not stubbed)
 kernel32.dll   GetThreadSelectedCpuSets                     no prototype in the headers
 kernel32.dll   GetTimeFormatAWorker                         no prototype in the headers
 kernel32.dll   GetTimeFormatWWorker                         no prototype in the headers
@@ -3903,14 +3867,9 @@ odbc32.dll     ValidateErrorQueue                           no prototype in the 
 ole32.dll      CLIPFORMAT_UserFree                          returns void
 ole32.dll      CLIPFORMAT_UserSize                          int-like result, no uniform convention
 ole32.dll      CLSIDFromOle1Class                           no prototype in the headers
-ole32.dll      CoAddRefServerProcess                        int-like result, no uniform convention
 ole32.dll      CoBuildVersion                               int-like result, no uniform convention
 ole32.dll      CoCreateObjectInContext                      no prototype in the headers
 ole32.dll      CoDeactivateObject                           no prototype in the headers
-ole32.dll      CoFreeAllLibraries                           returns void
-ole32.dll      CoFreeLibrary                                returns void
-ole32.dll      CoFreeUnusedLibraries                        returns void
-ole32.dll      CoFreeUnusedLibrariesEx                      returns void
 ole32.dll      CoGetActivationState                         no prototype in the headers
 ole32.dll      CoGetApartmentID                             no prototype in the headers
 ole32.dll      CoGetCallState                               no prototype in the headers
@@ -3925,7 +3884,6 @@ ole32.dll      CoPushServiceDomain                          no prototype in the 
 ole32.dll      CoQueryReleaseObject                         no prototype in the headers
 ole32.dll      CoReactivateObject                           no prototype in the headers
 ole32.dll      CoRegisterSurrogateEx                        no prototype in the headers
-ole32.dll      CoReleaseServerProcess                       int-like result, no uniform convention
 ole32.dll      CoRetireServer                               no prototype in the headers
 ole32.dll      CoSetState                                   no prototype in the headers
 ole32.dll      CoUnloadingWOW                               no prototype in the headers
@@ -4887,19 +4845,8 @@ rasapi32.dll   RasfileWrite                                 no prototype in the 
 rasapi32.dll   SharedAccessResponseListToString             no prototype in the headers
 rasapi32.dll   SharedAccessResponseStringToList             no prototype in the headers
 rasapi32.dll   UnInitializeRAS                              no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_AddRef                        no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_Connect                       no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_CountRefs                     no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_DebugServerQueryInterface     no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_DebugServerRelease            no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_Disconnect                    no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_Invoke                        no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_IsIIDSupported                no prototype in the headers
-rpcrt4.dll     CStdStubBuffer_QueryInterface                no prototype in the headers
 rpcrt4.dll     CreateProxyFromTypeInfo                      no prototype in the headers
 rpcrt4.dll     CreateStubFromTypeInfo                       no prototype in the headers
-rpcrt4.dll     IUnknown_AddRef_Proxy                        int-like result, no uniform convention
-rpcrt4.dll     IUnknown_Release_Proxy                       int-like result, no uniform convention
 rpcrt4.dll     I_RpcBCacheAllocate                          no prototype in the headers
 rpcrt4.dll     I_RpcBCacheFree                              no prototype in the headers
 rpcrt4.dll     I_RpcBindingCreateNP                         no prototype in the headers
@@ -4987,7 +4934,6 @@ rpcrt4.dll     NdrAsyncServerCall                           returns void
 rpcrt4.dll     NdrByteCountPointerBufferSize                returns void
 rpcrt4.dll     NdrByteCountPointerFree                      returns void
 rpcrt4.dll     NdrCStdStubBuffer2_Release                   no prototype in the headers
-rpcrt4.dll     NdrCStdStubBuffer_Release                    no prototype in the headers
 rpcrt4.dll     NdrClearOutParameters                        returns void
 rpcrt4.dll     NdrClientContextMarshall                     returns void
 rpcrt4.dll     NdrClientContextUnmarshall                   returns void
@@ -5021,10 +4967,6 @@ rpcrt4.dll     NdrCorrelationFree                           returns void
 rpcrt4.dll     NdrCorrelationInitialize                     returns void
 rpcrt4.dll     NdrCorrelationPass                           returns void
 rpcrt4.dll     NdrDcomAsyncStubCall                         int-like result, no uniform convention
-rpcrt4.dll     NdrDllCanUnloadNow                           no prototype in the headers
-rpcrt4.dll     NdrDllGetClassObject                         no prototype in the headers
-rpcrt4.dll     NdrDllRegisterProxy                          no prototype in the headers
-rpcrt4.dll     NdrDllUnregisterProxy                        no prototype in the headers
 rpcrt4.dll     NdrEncapsulatedUnionBufferSize               returns void
 rpcrt4.dll     NdrEncapsulatedUnionFree                     returns void
 rpcrt4.dll     NdrEncapsulatedUnionMemorySize               int-like result, no uniform convention
@@ -5065,7 +5007,6 @@ rpcrt4.dll     NdrNonConformantStringMemorySize             int-like result, no 
 rpcrt4.dll     NdrNonEncapsulatedUnionBufferSize            returns void
 rpcrt4.dll     NdrNonEncapsulatedUnionFree                  returns void
 rpcrt4.dll     NdrNonEncapsulatedUnionMemorySize            int-like result, no uniform convention
-rpcrt4.dll     NdrOleFree                                   returns void
 rpcrt4.dll     NdrOutInit                                   no prototype in the headers
 rpcrt4.dll     NdrPartialIgnoreClientBufferSize             returns void
 rpcrt4.dll     NdrPartialIgnoreClientMarshall               returns void
@@ -5165,7 +5106,6 @@ rpcrt4.dll     UuidCompare                                  return type signed i
 rpcrt4.dll     UuidEqual                                    int-like result, no uniform convention
 rpcrt4.dll     UuidHash                                     int-like result, no uniform convention
 rpcrt4.dll     UuidIsNil                                    int-like result, no uniform convention
-secur32.dll    AcquireCredentialsHandleA                    must work (not stubbed)
 secur32.dll    ApplyControlTokenA                           no prototype in the headers
 secur32.dll    ApplyControlTokenW                           no prototype in the headers
 secur32.dll    CloseLsaPerformanceData                      no prototype in the headers
@@ -5415,17 +5355,12 @@ shcore.dll     RegisterScaleChangeNotifications             no prototype in the 
 shcore.dll     RevokeScaleChangeNotifications               no prototype in the headers
 shcore.dll     SHAnsiToAnsi                                 no prototype in the headers
 shcore.dll     SHAnsiToUnicode                              no prototype in the headers
-shcore.dll     SHCopyKeyA                                   no prototype in the headers
 shcore.dll     SHCopyKeyW                                   no prototype in the headers
-shcore.dll     SHCreateStreamOnFileA                        no prototype in the headers
-shcore.dll     SHCreateStreamOnFileEx                       no prototype in the headers
-shcore.dll     SHCreateStreamOnFileW                        no prototype in the headers
 shcore.dll     SHCreateThread                               no prototype in the headers
 shcore.dll     SHCreateThreadRef                            no prototype in the headers
 shcore.dll     SHCreateThreadWithHandle                     no prototype in the headers
 shcore.dll     SHDeleteEmptyKeyA                            no prototype in the headers
 shcore.dll     SHDeleteEmptyKeyW                            no prototype in the headers
-shcore.dll     SHDeleteKeyA                                 no prototype in the headers
 shcore.dll     SHDeleteKeyW                                 no prototype in the headers
 shcore.dll     SHDeleteValueA                               no prototype in the headers
 shcore.dll     SHDeleteValueW                               no prototype in the headers
@@ -5480,7 +5415,6 @@ shell32.dll    DragQueryFile                                no prototype in the 
 shell32.dll    DriveType                                    int-like result, no uniform convention
 shell32.dll    ExtractIconEx                                no prototype in the headers
 shell32.dll    ILCreateFromPath                             no prototype in the headers
-shell32.dll    ILGetSize                                    int-like result, no uniform convention
 shell32.dll    IsLFNDrive                                   no prototype in the headers
 shell32.dll    IsNetDrive                                   int-like result, no uniform convention
 shell32.dll    LaunchMSHelp_RunDLLW                         no prototype in the headers
@@ -5523,11 +5457,9 @@ shell32.dll    SHEnableServiceObject                        no prototype in the 
 shell32.dll    SHExtractIconsW                              no prototype in the headers
 shell32.dll    SHFileOperation                              no prototype in the headers
 shell32.dll    SHFlushSFCache                               returns void
-shell32.dll    SHFree                                       returns void
 shell32.dll    SHFreeNameMappings                           returns void
 shell32.dll    SHGetDiskFreeSpaceA                          no prototype in the headers
 shell32.dll    SHGetFileInfo                                no prototype in the headers
-shell32.dll    SHGetFileInfoA                               int-like result, no uniform convention
 shell32.dll    SHGetFolderPathEx                            no prototype in the headers
 shell32.dll    SHGetIconOverlayIndexA                       int-like result, no uniform convention
 shell32.dll    SHGetIconOverlayIndexW                       int-like result, no uniform convention
@@ -5575,9 +5507,6 @@ shell32.dll    StrRStrA                                     no prototype in the 
 shell32.dll    StrRStrIA                                    no prototype in the headers
 shell32.dll    StrRStrIW                                    no prototype in the headers
 shell32.dll    StrRStrW                                     no prototype in the headers
-shell32.dll    StrStrA                                      no prototype in the headers
-shell32.dll    StrStrIA                                     no prototype in the headers
-shell32.dll    StrStrW                                      no prototype in the headers
 shell32.dll    WOWShellExecute                              no prototype in the headers
 shell32.dll    WaitForExplorerRestartW                      no prototype in the headers
 tapi32.dll     lineAccept                                   no prototype in the headers
@@ -6301,8 +6230,6 @@ winhttp.dll    WinHttpConnectionSetPolicyEntries            no prototype in the 
 winhttp.dll    WinHttpConnectionSetProxyInfo                no prototype in the headers
 winhttp.dll    WinHttpConnectionUpdateIfIndexTable          no prototype in the headers
 winhttp.dll    WinHttpCreateProxyResolver                   no prototype in the headers
-winhttp.dll    WinHttpCreateUrl                             no prototype in the headers
-winhttp.dll    WinHttpDetectAutoProxyConfigUrl              no prototype in the headers
 winhttp.dll    WinHttpFreeProxyResult                       no prototype in the headers
 winhttp.dll    WinHttpFreeProxyResultEx                     no prototype in the headers
 winhttp.dll    WinHttpFreeProxySettings                     no prototype in the headers
@@ -6315,17 +6242,12 @@ winhttp.dll    WinHttpGetProxySettingsVersion               no prototype in the 
 winhttp.dll    WinHttpGetTunnelSocket                       no prototype in the headers
 winhttp.dll    WinHttpPacJsWorkerMain                       no prototype in the headers
 winhttp.dll    WinHttpProbeConnectivity                     no prototype in the headers
-winhttp.dll    WinHttpQueryAuthSchemes                      no prototype in the headers
 winhttp.dll    WinHttpReadProxySettings                     no prototype in the headers
 winhttp.dll    WinHttpReadProxySettingsHvsi                 no prototype in the headers
 winhttp.dll    WinHttpResetAutoProxy                        no prototype in the headers
 winhttp.dll    WinHttpSaveProxyCredentials                  no prototype in the headers
-winhttp.dll    WinHttpSetCredentials                        no prototype in the headers
 winhttp.dll    WinHttpSetDefaultProxyConfiguration          no prototype in the headers
 winhttp.dll    WinHttpSetProxySettingsPerUser               no prototype in the headers
-winhttp.dll    WinHttpSetStatusCallback                     no prototype in the headers
-winhttp.dll    WinHttpTimeFromSystemTime                    no prototype in the headers
-winhttp.dll    WinHttpTimeToSystemTime                      no prototype in the headers
 winhttp.dll    WinHttpWebSocketClose                        no prototype in the headers
 winhttp.dll    WinHttpWebSocketCompleteUpgrade              no prototype in the headers
 winhttp.dll    WinHttpWebSocketQueryCloseStatus             no prototype in the headers

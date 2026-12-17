@@ -285,8 +285,14 @@ REXAPI BOOL WINAPI rex_SetWaitableTimerEx(HANDLE t, const LARGE_INTEGER *due, LO
  *
  * The switch is a few bytes of machine code made executable at first use, so
  * that every compiler REXSHIM is built with produces the same thing.
- * Windows 9x without fibers (95) is not served: its TIB has other things at
- * fs:[10h]. */
+ * Windows 95 has no fibers, and its TIB has other things at fs:[10h] (the
+ * selector-manager list).  There the running fiber is kept in REXSHIM's TLS
+ * slot instead and fs:[10h] is never touched: the switch skips that store,
+ * and a new fiber's first instructions find their block on the new stack.
+ * GetCurrentFiber() / GetFiberData(), which read fs:[10h] inline, are not
+ * served there; the fiber's start routine gets its data as its argument,
+ * which is what Chromium (CHECK(IsThreadAFiber()) in the browser process,
+ * measured on 95 with Electron 44) uses. */
 #define FB_DATA   0x00
 #define FB_START  0x04
 #define FB_EXIT   0x08
@@ -326,6 +332,15 @@ static const BYTE fb_start_code[] = {
     0x50, 0x64,0xA1,0x10,0x00,0x00,0x00,    /* push eax; mov eax,fs:[10h]                */
     0xFF,0x50,FB_EXIT, 0xCC };              /* call [eax+exit] (ExitThread)              */
 static const BYTE fb_tib_code[] = { 0x64,0xA1,0x18,0x00,0x00,0x00, 0xC3 };   /* mov eax,fs:[18h]; ret */
+/* Windows 95: the fiber block is the stack word the first switch leaves on top */
+static const BYTE fb_start95_code[] = {
+    0x8B,0x04,0x24,                         /* mov eax,[esp]          the fiber          */
+    0xFF,0x70,FB_SEHFN, 0x6A,0xFF,          /* push handler; push -1  an SEH frame       */
+    0x64,0x89,0x25,0x00,0x00,0x00,0x00,     /* mov fs:[0],esp                            */
+    0xFF,0x30, 0xFF,0x50,FB_START,          /* push [eax]; call [eax+start]              */
+    0x50, 0x8B,0x44,0x24,0x0C,              /* push eax; mov eax,[esp+0Ch]               */
+    0xFF,0x50,FB_EXIT, 0xCC };              /* call [eax+exit] (ExitThread)              */
+static int g_fb95;                          /* fibers of REXSHIM's on Windows 95 */
 static BYTE *g_fbcode; static DWORD g_fbtls = 0xFFFFFFFFUL;
 static CRITICAL_SECTION g_fbcs; static LONG g_fbcsi;
 static int fb_init(void)
@@ -337,6 +352,14 @@ static int fb_init(void)
         if (c) {
             memcpy(c, fb_switch_code, sizeof fb_switch_code);
             memcpy(c + 0x100, fb_start_code, sizeof fb_start_code);
+            if (GetVersion() & 0x80000000UL) {          /* Windows 95: no store to fs:[10h] */
+                static const BYTE st10[] = { 0x64,0x89,0x15,0x10,0x00,0x00,0x00 };
+                unsigned k;
+                for (k = 0; k + sizeof st10 <= sizeof fb_switch_code; k++)
+                    if (!memcmp(c + k, st10, sizeof st10)) { memset(c + k, 0x90, sizeof st10); break; }
+                memcpy(c + 0x100, fb_start95_code, sizeof fb_start95_code);
+                g_fb95 = 1;
+            }
             memcpy(c + 0x200, fb_tib_code, sizeof fb_tib_code);
             g_fbtls = TlsAlloc();
             if (g_fbtls == 0xFFFFFFFFUL) VirtualFree(c, 0, MEM_RELEASE);
@@ -350,7 +373,7 @@ static BYTE *fb_tib(void) { return ((FB_TIB)(g_fbcode + 0x200))(); }
 #if defined(_WIN64)
 static int fb_own(void) { return 0; }                   /* every 64-bit Windows has fibers */
 #else
-static int fb_own(void) { return !K13("ConvertThreadToFiber") && !(GetVersion() & 0x80000000UL); }
+static int fb_own(void) { return !K13("ConvertThreadToFiber"); }   /* NT 3.1 / 3.5, Windows 95 */
 #endif
 /* the handler under every fiber: what the system's thread start does with an exception nobody handled */
 static int __cdecl fb_seh(EXCEPTION_RECORD *er, void *frame, CONTEXT *ctx, void *disp)
@@ -365,6 +388,7 @@ static int __cdecl fb_seh(EXCEPTION_RECORD *er, void *frame, CONTEXT *ctx, void 
     return 1;
 }
 static void WINAPI fb_exit(DWORD code) { ExitThread(code); }
+static BYTE *fb_cur(void) { return g_fb95 ? (BYTE *)TlsGetValue(g_fbtls) : *(BYTE **)(fb_tib() + 0x10); }
 static BYTE *fb_new(void) { return (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, FB_SIZE); }
 static void fb_mark(PVOID f) { if (g_fbcode || fb_init()) TlsSetValue(g_fbtls, f); }   /* this thread is a fiber now */
 
@@ -383,9 +407,8 @@ REXAPI PVOID WINAPI rex_ConvertThreadToFiberEx(PVOID p, DWORD fl)
     *(PVOID *)(f + FB_DATA) = p;
     *(DWORD *)(f + FB_SBASE) = *(DWORD *)(tib + 4);
     *(DWORD *)(f + FB_SLIM) = *(DWORD *)(tib + 8);
-    *(DWORD *)(f + FB_PREV) = *(DWORD *)(tib + 0x10);
     *(DWORD *)(f + FB_PREV + 4) = 1;                    /* (the thread's own fiber: no stack of ours) */
-    *(BYTE **)(tib + 0x10) = f;
+    if (!g_fb95) { *(DWORD *)(f + FB_PREV) = *(DWORD *)(tib + 0x10); *(BYTE **)(tib + 0x10) = f; }
     TlsSetValue(g_fbtls, f);
     return f;
 }
@@ -400,7 +423,7 @@ REXAPI BOOL WINAPI rex_ConvertFiberToThread(void)
         SetLastError(1281 /* ERROR_ALREADY_THREAD */); return FALSE;
     }
     tib = fb_tib();
-    *(DWORD *)(tib + 0x10) = *(DWORD *)(f + FB_PREV);
+    if (!g_fb95) *(DWORD *)(tib + 0x10) = *(DWORD *)(f + FB_PREV);
     TlsSetValue(g_fbtls, NULL);
     HeapFree(GetProcessHeap(), 0, f);
     return TRUE;
@@ -425,7 +448,8 @@ REXAPI PVOID WINAPI rex_CreateFiberEx(SIZE_T commit, SIZE_T reserve, DWORD fl, L
     if (!stk) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, f); SetLastError(e); return NULL; }
     sp = (DWORD *)(stk + size) - 4;
     sp[0] = (DWORD)(ULONG_PTR)(g_fbcode + 0x100);       /* where the first switch "returns" to */
-    sp[1] = sp[2] = sp[3] = 0;                          /* (ret 8 takes two of them) */
+    sp[1] = sp[2] = 0;                                  /* (ret 8 takes them) */
+    sp[3] = (DWORD)(ULONG_PTR)f;                        /* Windows 95: the start code's fiber */
     *(PVOID *)(f + FB_DATA) = p;
     *(PVOID *)(f + FB_START) = (PVOID)fn;
     *(PVOID *)(f + FB_EXIT) = (PVOID)fb_exit;
@@ -445,8 +469,9 @@ REXAPI void WINAPI rex_SwitchToFiber(PVOID f)
     P h = (P)K13("SwitchToFiber"); BYTE *cur;
     if (h) { h(f); return; }
     if (!g_fbcode || !f) return;                        /* no fiber exists that could be switched to */
-    cur = *(BYTE **)(fb_tib() + 0x10);
-    if (cur == (BYTE *)f) return;
+    cur = fb_cur();
+    if (cur == (BYTE *)f || !cur) return;               /* (Windows 95: a thread that is no fiber cannot switch) */
+    if (g_fb95) TlsSetValue(g_fbtls, f);
     ((FB_SWITCH)g_fbcode)(cur, (BYTE *)f);
 }
 REXAPI void WINAPI rex_DeleteFiber(PVOID f)
@@ -455,7 +480,7 @@ REXAPI void WINAPI rex_DeleteFiber(PVOID f)
     P h = (P)K13("DeleteFiber");
     if (h) { h(f); return; }
     if (!g_fbcode || !f) return;
-    if (*(BYTE **)(fb_tib() + 0x10) == (BYTE *)f) ExitThread(1);   /* the running fiber: its thread ends, as on NT */
+    if (fb_cur() == (BYTE *)f) ExitThread(1);   /* the running fiber: its thread ends, as on NT */
     if (*(PVOID *)((BYTE *)f + FB_ALLOC)) VirtualFree(*(PVOID *)((BYTE *)f + FB_ALLOC), 0, MEM_RELEASE);
     HeapFree(GetProcessHeap(), 0, f);
 }

@@ -1187,11 +1187,13 @@ REXAPI void WINAPI rex_OleUninitialize(void)
     if (h) h();
 }
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
+HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */
 REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
     P h = (P)host11("OLE32.DLL", "CoCreateInstance");
-    HRESULT hr = h ? h(c, o, x, i, pv) : (HRESULT)0x80040154L;     /* REGDB_E_CLASSNOTREG */
+    /* no OLE32 (NT 3.1): registered in-process servers through shimapi49.c */
+    HRESULT hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
     /* classes of newer Windows versions REXSHIM implements itself (shimapi16.c) */
     if (hr < 0 && !o && pv) {
         HRESULT h2 = rex_RexCoCreateInstance((const GUID *)c, (const GUID *)i, pv);
@@ -1466,11 +1468,14 @@ REXAPI HWND WINAPI rex_FindWindowExW(HWND p, HWND after, LPCWSTR cls, LPCWSTR ti
     }
     return NULL;
 }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 REXAPI int WINAPI rex_MessageBoxIndirectW(const MSGBOXPARAMSW *p)
 {
-    char t[2048], c[512];
+    char t[2048], c[512]; int r;
     if (!p) return 0;
-    return MessageBoxA(p->hwndOwner, wa11(p->lpszText, t, sizeof t), wa11(p->lpszCaption, c, sizeof c), p->dwStyle);
+    r = MessageBoxA(p->hwndOwner, wa11(p->lpszText, t, sizeof t), wa11(p->lpszCaption, c, sizeof c), p->dwStyle);
+    rexsh_trace("MessageBoxIndirectW", t, (DWORD)r, r ? 0 : GetLastError());
+    return r;
 }
 
 REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
@@ -1479,18 +1484,39 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
     P s = (P)host11("SHELL32.DLL", "ShellExecuteA");
     char v[64], f[MAX_PATH * 2], p[1024], d[MAX_PATH]; HINSTANCE r;
     if (!e || !s) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    r = s(e->hwnd, wa11(e->lpVerb, v, sizeof v), wa11(e->lpFile, f, sizeof f), wa11(e->lpParameters, p, sizeof p),
-          wa11(e->lpDirectory, d, sizeof d), e->nShow);
+    v[0] = f[0] = p[0] = d[0] = 0;
+    wa11(e->lpVerb, v, sizeof v); wa11(e->lpFile, f, sizeof f); wa11(e->lpParameters, p, sizeof p);
+    wa11(e->lpDirectory, d, sizeof d);
+    if (e->fMask & 0x40) e->hProcess = NULL;
+    /* SEE_MASK_NOCLOSEPROCESS for a program ("open" or no verb): started
+     * here, so the caller gets the process handle it waits on (setup
+     * programs: ExecWait, "launch the program when setup ends") */
+    if ((e->fMask & 0x40) && (!v[0] || !lstrcmpiA(v, "open"))) {
+        int n = lstrlenA(f);
+        if (n > 4 && (!lstrcmpiA(f + n - 4, ".exe") || !lstrcmpiA(f + n - 4, ".com"))) {
+            char *cl = (char *)HeapAlloc(GetProcessHeap(), 0, MAX_PATH * 2 + 1100);
+            STARTUPINFOA si; PROCESS_INFORMATION pi; BOOL ok;
+            if (!cl) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+            wsprintfA(cl, f[0] == '"' ? "%s%s%s" : "\"%s\"%s%s", f, p[0] ? " " : "", p);
+            memset(&si, 0, sizeof si); si.cb = sizeof si;
+            si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)e->nShow;
+            ok = CreateProcessA(NULL, cl, NULL, NULL, FALSE, 0, NULL, d[0] ? d : NULL, &si, &pi);
+            HeapFree(GetProcessHeap(), 0, cl);
+            if (ok) {
+                CloseHandle(pi.hThread);
+                e->hProcess = pi.hProcess;
+                e->hInstApp = (HINSTANCE)(ULONG_PTR)42;
+                return TRUE;
+            }
+        }
+    }
+    r = s(e->hwnd, v[0] ? v : NULL, f, p[0] ? p : NULL, d[0] ? d : NULL, e->nShow);
     e->hInstApp = r;
-    if (e->fMask & 0x40) e->hProcess = NULL;    /* SEE_MASK_NOCLOSEPROCESS: no handle available */
     return (INT_PTR)r > 32;
 }
-REXAPI HRESULT WINAPI rex_SHGetSpecialFolderLocation(HWND h, int c, PVOID *pidl) { (void)h; (void)c; if (pidl) *pidl = NULL; return E_NOTIMPL; }
-REXAPI BOOL WINAPI rex_SHGetPathFromIDListW(PVOID pidl, LPWSTR p) { (void)pidl; if (p) p[0] = 0; return FALSE; }
-REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR p, DWORD a, PVOID i, UINT n, UINT f) { (void)p; (void)a; (void)i; (void)n; (void)f; return 0; }
+/* SHGetSpecialFolderLocation, SHGetPathFromIDListW, SHGetFileInfoW, SHBrowseForFolderW: shimapi50.c */
 /* SHFileOperationW: shimapi21.c */
 REXAPI void WINAPI rex_SHChangeNotify(LONG e, UINT f, LPCVOID a, LPCVOID b) { (void)e; (void)f; (void)a; (void)b; }
-REXAPI PVOID WINAPI rex_SHBrowseForFolderW(PVOID bi) { (void)bi; return NULL; }
 
 /* CryptoAPI on systems without it: the hash provider of shimapi9.c
  * (CryptAcquireContextA, CryptReleaseContext, CryptCreateHash, CryptHashData,

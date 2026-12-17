@@ -44,6 +44,7 @@ RegisterClassExW                rexu_RegisterClassExW
 UnregisterClassW                rexu_UnregisterClassW
 CreateWindowExW                 rexu_CreateWindowExW
 DefWindowProcW                  rexu_DefWindowProcW
+DefDlgProcW                     rexu_DefDlgProcW
 CallWindowProcW                 rexu_CallWindowProcW
 SendMessageW                    rexu_SendMessageW
 PostMessageW                    rexu_PostMessageW
@@ -158,6 +159,7 @@ wsprintfW                                rexu_wsprintfW
 GetStartupInfoW                          rexu_GetStartupInfoW
 GetComputerNameW                         rexu_GetComputerNameW
 GetPrivateProfileStringW                 rexu_GetPrivateProfileStringW
+GetPrivateProfileIntW                    rexu_GetPrivateProfileIntW
 WritePrivateProfileStringW               rexu_WritePrivateProfileStringW
 SearchPathW                              rexu_SearchPathW
 FindResourceW                            rexu_FindResourceW
@@ -215,6 +217,7 @@ OpenSemaphoreW                           rexu_OpenSemaphoreW
 IsBadStringPtrW                          rexu_IsBadStringPtrW
 FoldStringW                              rexu_FoldStringW
 EnumResourceNamesW                       rexu_EnumResourceNamesW
+EnumResourceTypesW                       rexu_EnumResourceTypesW
 EnumResourceLanguagesW                   rexu_EnumResourceLanguagesW
 BeginUpdateResourceW                     rexu_BeginUpdateResourceW
 UpdateResourceW                          rexu_UpdateResourceW

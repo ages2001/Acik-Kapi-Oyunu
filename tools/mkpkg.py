@@ -7,11 +7,12 @@ by ages2001
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
                            [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
                            [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
+                           [--ucrt UCRT_DIR]
 
 RECIPE_DIR   packages/<id>/ (REXPKG.INI, optional PACKS.INI and pack folders)
 PAYLOAD_DIR  the application's own files, copied unchanged
 ICON_EXE     the executable whose icon becomes the shortcut icon
-ICON_BASE    <= 6 chars: writes BASE.ICO, BASEU.ICO (red X), BASE16/BASEU16
+ICON_BASE    <= 5 chars: writes BASE.ICO, BASEU.ICO (red X), BASE16/BASEU16
 
 REX runtime copied from bin/x86: REXSETUP, REXUNINS, REXCFG, REXSHIM, REXUNI,
 REXCORE (override with --rex).  --winsimd puts the WINSIMD runtime pack
@@ -41,6 +42,14 @@ Wine's dwrite + FreeType, LGPL; tools/mkdwrite.sh makes runtime/dwrite/) next
 to the program, with its licence texts in REXDW/.  A program that imports or
 loads dwrite.dll then gets REXDW.DLL on hosts that have no DirectWrite; the
 32-bit or the 64-bit build is chosen by ICON_EXE's machine type.
+
+--ucrt puts the app-local Universal CRT (ucrtbase.dll and the
+api-ms-win-crt-* / api-ms-win-core-* forwarders, Microsoft's redistributable
+files; tools/fetchpacks.sh makes runtime/ucrt/ from the official Firefox ESR
+installer, which carries them) next to ICON_EXE, for programs built with
+VC++ 2015 or later that expect the system's UCRT (Windows 10, or KB2999226)
+and do not bring it: REX serves the rest of what they need.  Files the
+payload already has are kept as they are.
 
 --rxa moves everything except REXSETUP.EXE, REXPKG.INI, PACKS.INI and the
 icons into PAYLOAD.RXA (tools/mkrxa.py), so the package itself has only 8.3
@@ -73,6 +82,7 @@ def main(argv):
     fatnt = None
     fonts = None
     dwrite = None
+    ucrt = None
     it = iter(argv)
     for a in it:
         if a == "--rex":
@@ -87,6 +97,8 @@ def main(argv):
             fonts = next(it)
         elif a == "--dwrite":
             dwrite = next(it)
+        elif a == "--ucrt":
+            ucrt = next(it)
         elif a == "--rosrt-need":        # this program needs EXPORT from DLL
             d, _, e = next(it).partition("=")
             need_over[d.lower()] = e
@@ -135,6 +147,25 @@ def main(argv):
         for f, name in (("SOURCES.TXT", "SOURCES.TXT"), ("WINE-LGPL.TXT", "LGPL.TXT"),
                         ("WINE-AUTHORS.TXT", "AUTHORS.TXT"), ("FREETYPE-FTL.TXT", "FTL.TXT")):
             shutil.copy(os.path.join(dwrite, f), os.path.join(dd, name))
+    if ucrt:
+        # next to the program, and in every folder with its own VC++ 2015+
+        # runtime (helpers such as an updater in a tools\ folder)
+        dirs = {os.path.dirname(os.path.join(out, iconexe))}
+        for dp, _, fs in os.walk(out):
+            if any(f.lower().startswith("vcruntime140") for f in fs):
+                dirs.add(dp)
+        for exedir in sorted(dirs):
+            have = {f.lower() for f in os.listdir(exedir)}
+            for f in sorted(os.listdir(ucrt)):
+                fl = f.lower()
+                if not fl.endswith(".dll") or fl in have:
+                    continue
+                if fl == "ucrtbase.dll" or fl.startswith("api-ms-win-crt-") or fl.startswith("api-ms-win-core-"):
+                    shutil.copy(os.path.join(ucrt, f), os.path.join(exedir, f))
+        for f in ("LICENSE.TXT", "SOURCES.TXT"):
+            if os.path.exists(os.path.join(ucrt, f)):
+                os.makedirs(os.path.join(out, "UCRT"), exist_ok=True)
+                shutil.copy(os.path.join(ucrt, f), os.path.join(out, "UCRT", f))
     if fatnt:
         fb = os.path.join(fatnt, "bin") if os.path.isdir(os.path.join(fatnt, "bin")) else fatnt
         fd = os.path.join(out, "FATNT")

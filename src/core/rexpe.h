@@ -82,6 +82,14 @@ void rexpe_set_pebfix(int on);
 void rexpe_set_iatrel(int on);
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_export_names(const char *path);
+/* the DLL names an image imports: "a\0b\0\0" (malloc; NULL on error) */
+char *rexpe_import_dlls(const char *path);
+/* Windows 9x: resource IDs of 8000h and more become ID & 7FFFh (the 9x loader
+ * refuses an image with such IDs); *changed = IDs renumbered */
+int rexpe_low_resids(const char *path, int *changed);
+/* Windows 9x: sections holding import address tables become writable (pages
+ * of a read-only section come back from the file, unbound); *changed = sections */
+int rexpe_iat_writable(const char *path, int *changed);
 /* make an export return at once ("ret" / "ret argbytes") */
 int rexpe_neuter_export(const char *path, const char *name, int argbytes);
 

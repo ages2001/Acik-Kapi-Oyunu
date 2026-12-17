@@ -25,6 +25,14 @@ static int w2a(LPCWSTR w, char *a, int acap)
 static int a2w(const char *a, LPWSTR w, int wcap)
 { return MultiByteToWideChar(CP_ACP, 0, a, -1, w, wcap); }
 static int is_intres(const void *p) { return ((ULONG_PTR)p >> 16) == 0; }
+/* a numeric resource ID of 8000h or more: REXSETUP lowered it to ID & 7FFFh
+ * on Windows 9x (rexpe_low_resids), which cannot load an image with such
+ * IDs - looked up under the lowered ID when the original is not found */
+static LPCSTR low_resid(const void *n)
+{
+    ULONG_PTR v = (ULONG_PTR)n;
+    return ((v >> 16) == 0 && v >= 0x8000) ? (LPCSTR)(v & 0x7FFF) : NULL;
+}
 
 /* ---- class registration (register as ANSI) ----------------------------- */
 /* rexuni5.c: common-control translation and procedure wrapping */
@@ -111,6 +119,16 @@ U LRESULT WINAPI rexu_DefWindowProcW(HWND h, UINT m, WPARAM wp, LPARAM lp)
     }
     return DefWindowProcA(h, m, wp, lp);
 }
+U LRESULT WINAPI rexu_DefDlgProcW(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    if ((m == WM_NCCREATE || m == WM_CREATE) && lp) lp = rexu5_cs_original(lp);
+    else if ((m == WM_CHAR || m == WM_SYSCHAR) && wp >= 0x80) {   /* back to ANSI */
+        WCHAR u = (WCHAR)wp; char c = 0;
+        WideCharToMultiByte(CP_ACP, 0, &u, 1, &c, 1, NULL, NULL);
+        wp = (WPARAM)(unsigned char)c;
+    }
+    return DefDlgProcA(h, m, wp, lp);
+}
 U LRESULT WINAPI rexu_CallWindowProcW(WNDPROC prev, HWND h, UINT m, WPARAM wp, LPARAM lp)
 { return CallWindowProcA(prev, h, m, wp, lp); }
 
@@ -173,9 +191,25 @@ U LPWSTR WINAPI rexu_CharPrevW(LPCWSTR start, LPCWSTR cur){ return (LPWSTR)(cur>
 U int WINAPI rexu_LoadStringW(HINSTANCE inst, UINT id, LPWSTR buf, int cch)
 { char a[1024]; int n=LoadStringA(inst,id,a,sizeof a); if(n<=0) return 0; a2w(a,buf,cch); return lstrlenW(buf); }
 U HICON WINAPI rexu_LoadIconW(HINSTANCE inst, LPCWSTR name)
-{ char a[256]; if(is_intres(name)) return LoadIconA(inst,(LPCSTR)name); w2a(name,a,sizeof a); return LoadIconA(inst,a); }
+{
+    char a[256]; HICON r;
+    if (is_intres(name)) {
+        r = LoadIconA(inst, (LPCSTR)name);
+        if (!r && inst && low_resid(name)) r = LoadIconA(inst, low_resid(name));
+        return r;
+    }
+    w2a(name, a, sizeof a); return LoadIconA(inst, a);
+}
 U HCURSOR WINAPI rexu_LoadCursorW(HINSTANCE inst, LPCWSTR name)
-{ char a[256]; if(is_intres(name)) return LoadCursorA(inst,(LPCSTR)name); w2a(name,a,sizeof a); return LoadCursorA(inst,a); }
+{
+    char a[256]; HCURSOR r;
+    if (is_intres(name)) {
+        r = LoadCursorA(inst, (LPCSTR)name);
+        if (!r && inst && low_resid(name)) r = LoadCursorA(inst, low_resid(name));
+        return r;
+    }
+    w2a(name, a, sizeof a); return LoadCursorA(inst, a);
+}
 U int WINAPI rexu_MessageBoxExW(HWND h, LPCWSTR t, LPCWSTR c, UINT ty, WORD lang)
 { char ta[2048],ca[256]; if(t)w2a(t,ta,sizeof ta); if(c)w2a(c,ca,sizeof ca);
   return MessageBoxExA(h, t?ta:NULL, c?ca:NULL, ty, lang); }

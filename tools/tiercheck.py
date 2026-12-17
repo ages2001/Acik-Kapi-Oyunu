@@ -68,8 +68,10 @@ def exports_of(path):
     s = set()
     fw = {}
     d = pe.OPTIONAL_HEADER.DATA_DIRECTORY[0]
-    if d.VirtualAddress and d.Size:
-        img = pe.get_memory_mapped_image()
+    img = pe.get_memory_mapped_image() if d.VirtualAddress and d.Size else b""
+    if d.VirtualAddress + 40 > len(img):      # packed image: the table is built at run time
+        d = None
+    if d is not None and d.VirtualAddress and d.Size:
         (_c, _t, _mj, _mn, _nm, base, nf, nn, af, an, ao) = struct.unpack_from("<IIHHIIIIIII", img, d.VirtualAddress)
         lo, hi = d.VirtualAddress, d.VirtualAddress + d.Size
         funcs = struct.unpack_from("<%dI" % nf, img, af) if nf and af + 4 * nf <= len(img) else ()

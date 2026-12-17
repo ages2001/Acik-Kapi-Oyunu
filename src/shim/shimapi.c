@@ -223,6 +223,21 @@ DWORD rexsh_real_pid(HANDLE h)                  /* the system's id (for REXSHIM'
 REXAPI DWORD WINAPI rex_GetProcessId(HANDLE h) { return rexpid_flip(rexsh_real_pid(h)); }
 REXAPI DWORD WINAPI rex_GetCurrentProcessId(void) { return rexpid_flip(GetCurrentProcessId()); }
 REXAPI HANDLE WINAPI rex_OpenProcess(DWORD access, BOOL inherit, DWORD pid) { return OpenProcess(access, inherit, rexpid_flip(pid)); }
+/* Windows 9x: Chromium ends helper processes with TerminateProcess(GetCurrentProcess(), code) and
+ * crashes on purpose when that returns.  Measured on Windows 95 (Electron 44 utility process):
+ * it returned.  A process that asks to end itself and comes back here ends with ExitProcess. */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+REXAPI BOOL WINAPI rex_TerminateProcess(HANDLE h, UINT code)
+{
+    BOOL r = TerminateProcess(h, code); DWORD e = GetLastError();
+    if (!(GetVersion() & 0x80000000UL)) return r;
+    if (h == GetCurrentProcess() || (h && rexsh_real_pid(h) == GetCurrentProcessId())) {
+        rexsh_trace("TerminateProcess of itself returned", "", (DWORD)r, e);
+        ExitProcess(code);
+    }
+    SetLastError(e);
+    return r;
+}
 REXAPI DWORD WINAPI rex_GetWindowThreadProcessId(HWND w, LPDWORD pid)
 {
     DWORD t = GetWindowThreadProcessId(w, pid);
@@ -235,7 +250,8 @@ int rexsh_pid_override(const char *name)
     static const char *const names[] = {
         "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "CreateToolhelp32Snapshot",
         "Process32First", "Process32Next", "Thread32First", "Thread32Next", "Module32First", "Module32Next",
-        "Heap32ListFirst", "Heap32ListNext", "Heap32First", "Heap32Next", "Toolhelp32ReadProcessMemory" };
+        "Heap32ListFirst", "Heap32ListNext", "Heap32First", "Heap32Next", "Toolhelp32ReadProcessMemory",
+        "TerminateProcess" };
     int i;
     if (!(GetVersion() & 0x80000000UL)) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(name, names[i])) return 1;

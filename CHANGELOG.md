@@ -10,6 +10,73 @@ list view and system-parameter behaviour the common controls expect; the
 Windows 95 loader's rules for patched images. **by ages2001**
 
 ### Added
+
+- REXSHIM batch 49 (`shimapi49.c`): **in-process COM activation where there
+  is no OLE32** (Windows NT 3.1): CoGetClassObject (classes registered by the
+  process, then HKCR\CLSID\{...}\TreatAs / InprocServer32 and the server's
+  DllGetClassObject), CoCreateInstance(Ex) through it, CoRegisterClassObject /
+  CoRevokeClassObject / Co(Suspend|Resume)ClassObjects, CoAdd/ReleaseServerProcess,
+  CoLoadLibrary / CoFreeLibrary / CoFree(All|Unused)Libraries(Ex), CoGetTreatAsClass,
+  Co(DosDateTime|FileTime) conversions; StrToInt64ExA/W, PathIsUNCA/W,
+  SHGetFileInfoA, CertNameToStrA/W (DER names, X.500 / OID / simple forms,
+  quoting, reverse order), GetTraceEnableFlags/Level, _TrackMouseEvent.
+  REXUNI: EnumResourceTypesW, DefDlgProcW, GetPrivateProfileIntW.
+- REXSHIM batch 50 (`shimapi50.c`): **the shell's item identifier lists on
+  NT 3.x** (file-system PIDLs in the shell's own SHITEMID layout): the IL*
+  functions (also imported by ordinal: rexordmap.h, and NT 3.x SHELL32's own
+  ordinals 1-80 are no longer bound in their place), SHGetSpecialFolderLocation,
+  SHGetFolderLocation, SHGetPathFromIDListA/W/Ex, SHParseDisplayName,
+  SHSimpleIDListFromPath, SHILCreateFromPath, SHCloneSpecialIDList, SHAlloc /
+  SHFree; a real **SHGetFileInfoW** (attributes, display and type names from the
+  registry, icons, SHGFI_EXETYPE, a process-wide system image list) and
+  **SHBrowseForFolderW/A** (a folder dialog with drives, folders, edit box,
+  status text, "Make New Folder" and the BFFM_* callback protocol);
+  SHGetFolderPathA, SHGetFolderPathAndSubDirA/W, ShellExecuteExA.  These were
+  empty stubs; installers' "Browse..." and destination pages use them.
+- REXSHIM batch 51 (`shimapi51.c`): **CLSID_ShellLink on NT 3.x**
+  (IShellLinkW/A, IPersistFile): real .lnk files (MS-SHLLINK with LinkInfo),
+  loaded back too; a link saved under the start menu's Programs / Startup
+  folders also becomes a **Program Manager group and item** (DDE).
+  ShellExecuteExW with SEE_MASK_NOCLOSEPROCESS now returns the started
+  program's process handle.
+- REXSHIM batch 52 (`shimapi52.c`): AssocQueryStringA/W and AssocQueryKeyA/W
+  read the file associations from the registry (command, executable, friendly
+  names, DDE, content type, default icon, ProgID) instead of always answering
+  ERROR_NO_ASSOCIATION.
+- REXSHIM batch 53 (`shimapi53.c`): **a WinHTTP transport over the system's
+  WinINet** for Windows 98 / ME, NT 4.0 and 2000 before SP3: sessions,
+  connections and requests, headers (all levels and modifiers), streamed
+  request bodies, credentials and authentication schemes, options and
+  timeouts, WINHTTP_FLAG_ASYNC with the status callback, WinHttpCreateUrl and
+  the time helpers.  Without WinINet (NT 3.x, Windows 95 without IE) a session
+  is made but a connection still cannot be.
+- REXSHIM batch 54 (`shimapi54.c`): **the Audio Compression Manager for NT
+  3.1** with its PCM converter (8/16/24/32-bit integer and 32-bit float,
+  WAVE_FORMAT_EXTENSIBLE, 1-8 channels, any sample rate by interpolation that
+  keeps its place across buffers), the format and driver functions and
+  acmFormatChoose; AVIFileInit/Exit; WMVCORE entry points that fail cleanly, so
+  plug-ins importing the Windows Media Format runtime load.  MSACM32,
+  AVIFIL32 and WMVCORE are repointed at REXSHIM where the system lacks them.
+- REXSHIM batch 55 (`shimapi55.c`): WLDAP32 where the system has no LDAP
+  client (libcurl programs import it by ordinal: Notepad++'s updater): the
+  program starts; LDAP connections are refused with LDAP_UNAVAILABLE.
+- Package recipes `NPP` (Notepad++ 8.9.9.1), `WINAMP` (5.9.2), `PYTHON`
+  (3.15.2 embeddable), `STARV2V` (StarWind V2V Image Converter);
+  `tools/mkpkg.py --ucrt` and the app-local Universal CRT in
+  `tools/fetchpacks.sh` (from the official Firefox ESR installer).
+- Probes `SHTEST` (shell PIDLs, file information, folder browser, shell links,
+  COM activation), `WHTEST` (WinHTTP), `ACTEST` (ACM conversion).
+- REXSHIM batch 47 (`shimapi47.c`): SHLWAPI's ANSI helpers (`PathCombineA`,
+  `PathRemoveFileSpecA`, `StrStrA/IA/W`, `StrToIntA/W`, `SHDeleteKeyA`,
+  `SHCopyKeyA`) and `BuildExplicitAccessWithNameA/W`, which Windows 95 (no
+  SHLWAPI) and Windows 98 FE (older SHLWAPI) lack; BOOTICE asks for them.
+- REXSHIM batch 60 (`shimapi60.c`): access tokens on Windows 9x - the token
+  functions answer as for an administrator instead of "only valid in Win32
+  mode"; `CheckTokenMembership` compares the token's real groups on NT 3.x /
+  4.0 and counts everyone as an administrator on 9x.
+- `BOOTICE` package recipe (UPX-packed program, WINSIMD pack for its SSE2 code).
+- Probes `DKTEST` (raw disk access) and `LDTEST` (does the loader take an image);
+  `REXTDRV` reads `SetupWait=` and reports the setup time.
 - **User-mode fibers on Windows NT 3.1** (`src/shim/shimapi13.c`):
   ConvertThreadToFiber(Ex), CreateFiber(Ex), SwitchToFiber, DeleteFiber,
   ConvertFiberToThread and IsThreadAFiber where KERNEL32 has none.  The switch
@@ -716,6 +783,13 @@ Windows 95 loader's rules for patched images. **by ages2001**
   placed before the package is installed).
 
 ### Fixed
+
+- REXSETUP no longer reads a whole executable for each of its queries and
+  small in-place changes (is it a DLL, subsystem version, load address,
+  unbinding): `rexpe` reads the headers and only the sections it needs.
+  Installing the Electron package on Windows 95 with 256 MB took over an hour
+  of paging and did not finish; it now finishes in 25 minutes (REXSETUP exit 0,
+  Add/Remove entry and Desktop shortcut created).
 - **IndexedDB on Windows 9x** (Firefox: "IndexedDB UnknownErr:
   ActorsParent.cpp:557" on 95 RTM, every page that stores data): Firefox's
   QuotaManager names its files with the device-path prefix (`\\?\C:\...`,

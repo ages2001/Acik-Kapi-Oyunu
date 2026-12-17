@@ -45,7 +45,11 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "uiautomationcore.dll", "REXSHIM.DLL" }, { "pdh.dll", "REXSHIM.DLL" },   /* shimapi37.c */
     { "cryptui.dll",  "REXSHIM.DLL" }, { "mf.dll", "REXSHIM.DLL" },
     { "mfplat.dll",   "REXSHIM.DLL" }, { "mfreadwrite.dll", "REXSHIM.DLL" },
-    { "mmdevapi.dll", "REXSHIM.DLL" }
+    { "mmdevapi.dll", "REXSHIM.DLL" },
+    { "msacm32.dll",  "REXSHIM.DLL" },   /* the ACM: NT 3.1 has none (shimapi54.c) */
+    { "avifil32.dll", "REXSHIM.DLL" },   /* AVIFile: NT 3.1 has none */
+    { "wmvcore.dll",  "REXSHIM.DLL" },   /* Windows Media Format: before WMP 9 (shimapi54.c) */
+    { "wldap32.dll",  "REXSHIM.DLL" }    /* LDAP client: not on NT 3.x / 95 (shimapi55.c) */
 };
 
 /* DLLs served by another DLL when absent - used only where the replacement

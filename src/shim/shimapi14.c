@@ -165,6 +165,7 @@ REXAPI void WINAPI rex_ILFree(LPVOID pidl)
     if (h) { h(pidl); return; }
     if (pidl) rex_CoTaskMemFree(pidl);
 }
+LPVOID rexsh_pidl_from_path(const WCHAR *p);   /* shimapi50.c */
 REXAPI LPVOID WINAPI rex_ILCreateFromPathW(LPCWSTR path)
 {
     typedef LPVOID (WINAPI *P)(LPCWSTR);
@@ -174,8 +175,9 @@ REXAPI LPVOID WINAPI rex_ILCreateFromPathW(LPCWSTR path)
     LPVOID r = NULL;
     if (h) return h(path);
     if (pd && pd(path, NULL, &r, 0, NULL) == S_OK) return r;
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return NULL;
+    r = rexsh_pidl_from_path(path);                /* no shell namespace (NT 3.x): shimapi50.c */
+    if (!r) SetLastError(ERROR_FILE_NOT_FOUND);
+    return r;
 }
 
 /* ======================================================================== */

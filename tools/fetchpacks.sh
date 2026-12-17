@@ -102,4 +102,24 @@ else
     echo "  have fatnt/"
 fi
 
+echo "[*] Universal CRT, app-local (Microsoft redistributable files, from the official Firefox ESR installer)"
+# for VC++ 2015+ programs that expect the system's UCRT: tools/mkpkg.py --ucrt runtime/ucrt
+FFX_VER="${FFX_VER:-115.45.0esr}"
+if [ ! -s "$RT/ucrt/ucrtbase.dll" ]; then
+    mkdir -p "$RT/ucrt"
+    T="$(mktemp -d)"
+    if curl -fsSL -m 900 -o "$T/ff.exe" "https://download-installer.cdn.mozilla.net/pub/firefox/releases/$FFX_VER/win32/en-US/Firefox%20Setup%20$FFX_VER.exe"; then
+        Z="$(command -v 7zz || command -v 7z)"
+        "$Z" x -y -o"$T/x" "$T/ff.exe" 'core/ucrtbase.dll' 'core/api-ms-win-*.dll' >/dev/null &&
+        cp "$T"/x/core/*.dll "$RT/ucrt/" &&
+        printf 'ucrtbase.dll and api-ms-win-*.dll: Microsoft Universal C Runtime, redistributable\r\nfiles (app-local deployment), taken unchanged from the official Firefox %s\r\nwin32 installer: https://download-installer.cdn.mozilla.net/pub/firefox/releases/%s/\r\n' "$FFX_VER" "$FFX_VER" > "$RT/ucrt/SOURCES.TXT" &&
+        echo "  have ucrt/ ($(ls "$RT/ucrt" | grep -ci dll) DLLs)"
+    else
+        echo "  FAILED ucrt (Firefox installer)" >&2
+    fi
+    rm -rf "$T"
+else
+    echo "  have ucrt/"
+fi
+
 echo "[done] payloads under runtime/<id>/ ; REXSETUP applies them per PACKS.INI tier ranges."

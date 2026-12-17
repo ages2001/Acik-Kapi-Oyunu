@@ -293,7 +293,21 @@ static int rexh_pid9x(const char *fn)
     static const char *const names[] = {
         "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "CreateToolhelp32Snapshot",
         "Process32First", "Process32Next", "Thread32First", "Thread32Next", "Module32First", "Module32Next",
-        "Heap32ListFirst", "Heap32ListNext", "Heap32First", "Heap32Next", "Toolhelp32ReadProcessMemory" };
+        "Heap32ListFirst", "Heap32ListNext", "Heap32First", "Heap32Next", "Toolhelp32ReadProcessMemory",
+        "TerminateProcess" };
+    int i;
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    return 0;
+}
+
+/* Windows 9x: the token functions are "not implemented" stubs there; REXSHIM
+ * answers them as for an administrator (shimapi60.c) */
+static int rexh_tok9x(const char *fn)
+{
+    static const char *const names[] = {
+        "OpenProcessToken", "OpenThreadToken", "AdjustTokenPrivileges", "LookupPrivilegeValueA",
+        "LookupPrivilegeValueW", "LookupPrivilegeNameA", "LookupPrivilegeNameW", "GetTokenInformation" };
     int i;
     if (!(GetVersion() & 0x80000000UL)) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
@@ -339,6 +353,56 @@ static int rexh_net(const char *fn)
         return !nt || maj < 5 || (maj == 5 && mnr < 1);
     return 0;
 }
+/* Token rights (shimapi48.c): TOKEN_ALL_ACCESS of today's headers includes
+ * TOKEN_ADJUST_SESSIONID, which NT before 5.0 does not grant */
+static int rexh_token(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !lstrcmpA(fn, "OpenProcessToken") || !lstrcmpA(fn, "OpenThreadToken");
+}
+/* Privilege names newer than the system (shimapi48.c): every NT before 10 */
+static int rexh_priv(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 10) return 0;
+    return !lstrcmpA(fn, "LookupPrivilegeValueA") || !lstrcmpA(fn, "LookupPrivilegeValueW");
+}
+/* NT 3.x's SHELL32 has ordinals 1-80 of its own: an import of ILClone (#18)
+ * or the other item identifier list functions by ordinal would bind to
+ * whatever NT 3.x numbers 18.  Where SHELL32 has no shell namespace (no
+ * SHGetDesktopFolder) those ordinals are taken as absent, so the import goes
+ * to REXSHIM under its name (rexordmap.h lists the same ordinals). */
+static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
+{
+    static const unsigned short ns[] = { 16, 17, 18, 19, 21, 23, 24, 25, 28, 89, 152, 153, 154, 155,
+                                         162, 189, 190, 195, 196 };
+    int i;
+    if (lstrcmpiA(dll, "shell32.dll") && lstrcmpiA(dll, "shell32")) return 0;
+    for (i = 0; i < (int)(sizeof ns / sizeof ns[0]); i++)
+        if (ns[i] == o) return GetProcAddress(m, "SHGetDesktopFolder") == NULL;
+    return 0;
+}
+/* Load a DLL to ask what the system has: the system folder's copy when there
+ * is one (not a same-named copy in the current folder - an installer's
+ * temporary folder or a package holds ReactOS runtime DLLs that would answer
+ * instead; sysonly: never such a copy), and without the system's error boxes: an unloadable candidate is
+ * an answer ("absent"), not a message to the user (NT 3.1 showed "Entry
+ * Point Not Found" for such a probe). */
+static HMODULE rexh_probe_load(const char *dll, int sysonly)
+{
+    char p[MAX_PATH]; UINT n, em; HMODULE m = NULL; int i, sep = 0;
+    for (i = 0; dll[i]; i++) if (dll[i] == '\\' || dll[i] == '/' || dll[i] == ':') sep = 1;
+    em = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+    n = sep ? 0 : GetSystemDirectoryA(p, MAX_PATH);
+    if (n && n + (UINT)lstrlenA(dll) + 2 < MAX_PATH) {
+        p[n] = '\\'; lstrcpyA(p + n + 1, dll);
+        if (GetFileAttributesA(p) != 0xFFFFFFFFUL) m = LoadLibraryA(p);
+    }
+    if (!m && (!sysonly || sep)) m = LoadLibraryA(dll);
+    SetErrorMode(em);
+    return m;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
@@ -358,17 +422,21 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_storage(fn)) return 1;
     if (fn[0] != '#' && rexh_nls(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
+    if (fn[0] != '#' && rexh_token(fn)) return 1;
+    if (fn[0] != '#' && rexh_priv(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pipe9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
     /* an api-ms-win-* contract the host lacks is renamed to KERNEL32 */
     if (rexl_api_set(dll) && !GetModuleHandleA(dll)) dll = "KERNEL32.DLL";
     m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexh_probe_load(dll, 0);
     if (!m) return 1;
     if (fn[0] == '#') {                    /* an import by ordinal (rexpe) */
         unsigned o = 0; const char *p = fn + 1;
         while (*p >= '0' && *p <= '9') o = o * 10 + (unsigned)(*p++ - '0');
+        if (rexh_shell_ns_ord(dll, o, m)) return 1;
         return GetProcAddress(m, (LPCSTR)(ULONG_PTR)o) == NULL;
     }
     {
@@ -382,7 +450,7 @@ static int rexh_has_dll(const char *dll)
 {
     HMODULE m = GetModuleHandleA(dll);
     if (m) return 1;
-    m = LoadLibraryA(dll);
+    m = rexh_probe_load(dll, 1);           /* the system's own DLL only */
     if (m) { FreeLibrary(m); return 1; }
     return 0;
 }

@@ -29,11 +29,8 @@
  *   WinHttpGetProxyForUrl  automatic configuration needs a PAC script engine,
  *       which these systems lack: ERROR_WINHTTP_AUTODETECTION_FAILED for
  *       detection, ERROR_WINHTTP_UNABLE_TO_DOWNLOAD_SCRIPT for a script URL;
- *   WinHttpOpen / WinHttpCloseHandle / WinHttpSetTimeouts / WinHttpSetOption
- *       / WinHttpQueryOption (timeouts, context value) on session handles,
- *       WinHttpCrackUrl, WinHttpCheckPlatform (FALSE: no WinHTTP transport);
- *   WinHttpConnect and the request functions: ERROR_WINHTTP_... no transport
- *       here - WinHttpConnect fails with ERROR_NOT_SUPPORTED.
+ *   WinHttpCrackUrl;
+ *   sessions, connections and requests: shimapi53.c, over WinINet.
  */
 #include <windows.h>
 #include <string.h>
@@ -299,100 +296,10 @@ REXAPI BOOL WINAPI rex_WinHttpGetDefaultProxyConfiguration(RX_WPI *p)
     return TRUE;
 }
 
-/* session handles: a small block marked with a magic number */
-typedef struct { DWORD magic, kind; DWORD tresolve, tconnect, tsend, treceive; DWORD_PTR ctx; } RX_WH;
-#define WH_MAGIC 0x52584854UL   /* 'RXHT' */
-static RX_WH *wh35(HANDLE h)
-{
-    RX_WH *w = (RX_WH *)h;
-    if (!w || IsBadReadPtr(w, sizeof *w) || w->magic != WH_MAGIC) return NULL;
-    return w;
-}
-REXAPI HANDLE WINAPI rex_WinHttpOpen(LPCWSTR agent, DWORD access, LPCWSTR proxy, LPCWSTR bypass, DWORD flags)
-{
-    typedef HANDLE (WINAPI *P)(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, DWORD);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpOpen");
-    RX_WH *w;
-    if (f) return f(agent, access, proxy, bypass, flags);
-    (void)agent; (void)proxy; (void)bypass; (void)flags;
-    w = (RX_WH *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *w);
-    if (!w) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return NULL; }
-    w->magic = WH_MAGIC; w->kind = 1;                   /* WINHTTP_HANDLE_TYPE_SESSION */
-    w->tresolve = 0; w->tconnect = 60000; w->tsend = 30000; w->treceive = 30000;
-    (void)access;
-    return (HANDLE)w;
-}
-REXAPI BOOL WINAPI rex_WinHttpCloseHandle(HANDLE h)
-{
-    typedef BOOL (WINAPI *P)(HANDLE);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpCloseHandle");
-    RX_WH *w;
-    if (f) return f(h);
-    w = wh35(h);
-    if (!w) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    w->magic = 0;
-    HeapFree(GetProcessHeap(), 0, w);
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_WinHttpSetTimeouts(HANDLE h, int res, int con, int snd, int rcv)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, int, int, int, int);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpSetTimeouts");
-    RX_WH *w;
-    if (f) return f(h, res, con, snd, rcv);
-    w = wh35(h);
-    if (!w) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    if (res < -1 || con < -1 || snd < -1 || rcv < -1) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    w->tresolve = (DWORD)res; w->tconnect = (DWORD)con; w->tsend = (DWORD)snd; w->treceive = (DWORD)rcv;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_WinHttpSetOption(HANDLE h, DWORD opt, LPVOID buf, DWORD len)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, DWORD, LPVOID, DWORD);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpSetOption");
-    RX_WH *w;
-    if (f) return f(h, opt, buf, len);
-    w = wh35(h);
-    if (!w) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    if (opt == 45 /* WINHTTP_OPTION_CONTEXT_VALUE */ && buf && len >= sizeof(DWORD_PTR)) { w->ctx = *(DWORD_PTR *)buf; return TRUE; }
-    if ((opt == 2 || opt == 3 || opt == 5 || opt == 6 || opt == 7) && buf && len >= sizeof(DWORD)) {
-        DWORD v = *(DWORD *)buf;                        /* RESOLVE, CONNECT, SEND, RECEIVE, RECEIVE_RESPONSE timeouts */
-        if (opt == 2) w->tresolve = v; else if (opt == 3) w->tconnect = v; else if (opt == 5) w->tsend = v;
-        else w->treceive = v;
-        return TRUE;
-    }
-    SetLastError(ERROR_WINHTTP_INVALID_OPTION_);
-    return FALSE;
-}
-REXAPI BOOL WINAPI rex_WinHttpQueryOption(HANDLE h, DWORD opt, LPVOID buf, LPDWORD len)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, DWORD, LPVOID, LPDWORD);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpQueryOption");
-    RX_WH *w; DWORD v;
-    if (f) return f(h, opt, buf, len);
-    w = wh35(h);
-    if (!w) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    if (!len) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (opt == 45) {
-        if (!buf || *len < sizeof(DWORD_PTR)) { *len = sizeof(DWORD_PTR); SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-        *(DWORD_PTR *)buf = w->ctx; *len = sizeof(DWORD_PTR); return TRUE;
-    }
-    if (opt == 9) v = w->kind;                          /* WINHTTP_OPTION_HANDLE_TYPE */
-    else if (opt == 2) v = w->tresolve;
-    else if (opt == 3) v = w->tconnect;
-    else if (opt == 5) v = w->tsend;
-    else if (opt == 6 || opt == 7) v = w->treceive;
-    else { SetLastError(ERROR_WINHTTP_INVALID_OPTION_); return FALSE; }
-    if (!buf || *len < sizeof v) { *len = sizeof v; SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-    *(DWORD *)buf = v; *len = sizeof v;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_WinHttpCheckPlatform(void)
-{
-    typedef BOOL (WINAPI *P)(void);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpCheckPlatform");
-    return f ? f() : FALSE;
-}
+/* session handles: shimapi53.c (the WinHTTP transport over WinINet) */
+void *rexsh_wh_valid(HANDLE h);
+#define wh35(h) rexsh_wh_valid(h)
+
 /* WinHttpGetProxyForUrl: automatic proxy configuration runs a PAC script */
 REXAPI BOOL WINAPI rex_WinHttpGetProxyForUrl(HANDLE s, LPCWSTR url, PVOID opts, RX_WPI *info)
 {
@@ -406,16 +313,6 @@ REXAPI BOOL WINAPI rex_WinHttpGetProxyForUrl(HANDLE s, LPCWSTR url, PVOID opts, 
     SetLastError((fl & 2) ? ERROR_WINHTTP_UNABLE_TO_DOWNLOAD_SCRIPT_ : ERROR_WINHTTP_AUTODETECTION_FAILED_);
     return FALSE;
 }
-REXAPI HANDLE WINAPI rex_WinHttpConnect(HANDLE s, LPCWSTR server, WORD port, DWORD res)
-{
-    typedef HANDLE (WINAPI *P)(HANDLE, LPCWSTR, WORD, DWORD);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpConnect");
-    if (f) return f(s, server, port, res);
-    if (!wh35(s)) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
-    SetLastError(ERROR_NOT_SUPPORTED);                  /* no WinHTTP transport on this system */
-    return NULL;
-}
-
 /* URL_COMPONENTS: the structure size, then pointer/length pairs and numbers */
 typedef struct {
     DWORD size; LPWSTR scheme; DWORD schemelen; int nscheme; LPWSTR host; DWORD hostlen; WORD port;
@@ -479,29 +376,4 @@ REXAPI BOOL WINAPI rex_WinHttpCrackUrl(LPCWSTR url, DWORD urllen, DWORD flags, R
     return TRUE;
 }
 
-/* request handles come only from WinHttpConnect / WinHttpOpenRequest, which
- * cannot make one here: every request function sees an invalid handle */
-REXAPI HANDLE WINAPI rex_WinHttpOpenRequest(HANDLE c, LPCWSTR verb, LPCWSTR obj, LPCWSTR ver, LPCWSTR ref, LPCWSTR *types, DWORD fl)
-{
-    typedef HANDLE (WINAPI *P)(HANDLE, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR *, DWORD);
-    P f = (P)host35("WINHTTP.DLL", "WinHttpOpenRequest");
-    if (f) return f(c, verb, obj, ver, ref, types, fl);
-    SetLastError(wh35(c) ? ERROR_WINHTTP_INCORRECT_HANDLE_TYPE_ : ERROR_INVALID_HANDLE);
-    return NULL;
-}
-#define RQ35(name, decl, args) \
-REXAPI BOOL WINAPI rex_##name decl \
-{ \
-    typedef BOOL (WINAPI *P) decl; \
-    P f = (P)host35("WINHTTP.DLL", #name); \
-    if (f) return f args; \
-    SetLastError(wh35(h) ? ERROR_WINHTTP_INCORRECT_HANDLE_TYPE_ : ERROR_INVALID_HANDLE); \
-    return FALSE; \
-}
-RQ35(WinHttpAddRequestHeaders, (HANDLE h, LPCWSTR hd, DWORD n, DWORD m), (h, hd, n, m))
-RQ35(WinHttpSendRequest, (HANDLE h, LPCWSTR hd, DWORD n, LPVOID o, DWORD ol, DWORD tl, DWORD_PTR ctx), (h, hd, n, o, ol, tl, ctx))
-RQ35(WinHttpReceiveResponse, (HANDLE h, LPVOID r), (h, r))
-RQ35(WinHttpQueryHeaders, (HANDLE h, DWORD lvl, LPCWSTR nm, LPVOID b, LPDWORD bl, LPDWORD idx), (h, lvl, nm, b, bl, idx))
-RQ35(WinHttpReadData, (HANDLE h, LPVOID b, DWORD n, LPDWORD rd), (h, b, n, rd))
-RQ35(WinHttpWriteData, (HANDLE h, LPCVOID b, DWORD n, LPDWORD wr), (h, b, n, wr))
-RQ35(WinHttpQueryDataAvailable, (HANDLE h, LPDWORD n), (h, n))
+/* WinHttpOpen, WinHttpConnect, the request functions, options: shimapi53.c */

@@ -137,6 +137,26 @@ U BOOL WINAPI rexu_EnumResourceLanguagesW(HMODULE m, LPCWSTR type, LPCWSTR name,
     c.fn = fn; c.lp = lp; c.type = type; c.name = name;
     return EnumResourceLanguagesA(m, rname7(type, t, sizeof t), rname7(name, n, sizeof n), (ENUMRESLANGPROCA)rl7, (LONG_PTR)&c);
 }
+typedef BOOL (CALLBACK *RX7_REST)(HMODULE, LPWSTR, LONG_PTR);
+typedef struct { RX7_REST fn; LONG_PTR lp; } RX7_RT;
+static BOOL CALLBACK rt7(HMODULE m, LPSTR t, LONG_PTR p)
+{
+    RX7_RT *c = (RX7_RT *)p; WCHAR w[256];
+    if (((ULONG_PTR)t >> 16) == 0) return c->fn(m, (LPWSTR)t, c->lp);
+    aw7(t, w, 256);
+    return c->fn(m, w, c->lp);
+}
+U BOOL WINAPI rexu_EnumResourceTypesW(HMODULE m, RX7_REST fn, LONG_PTR lp)
+{
+    RX7_RT c;
+    c.fn = fn; c.lp = lp;
+    return EnumResourceTypesA(m, (ENUMRESTYPEPROCA)rt7, (LONG_PTR)&c);
+}
+U UINT WINAPI rexu_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, LPCWSTR file)
+{
+    char s[256], k[256], f[MAX_PATH];
+    return GetPrivateProfileIntA(wa7(sec, s, sizeof s), wa7(key, k, sizeof k), def, wa7(file, f, sizeof f));
+}
 U HANDLE WINAPI rexu_BeginUpdateResourceW(LPCWSTR f, BOOL del)
 { (void)f; (void)del; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 U BOOL WINAPI rexu_UpdateResourceW(HANDLE h, LPCWSTR t, LPCWSTR n, WORD l, LPVOID d, DWORD c)

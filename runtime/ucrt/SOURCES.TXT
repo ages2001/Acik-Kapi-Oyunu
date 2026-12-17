@@ -1,0 +1,3 @@
+ucrtbase.dll and api-ms-win-*.dll: Microsoft Universal C Runtime, redistributable
+files (app-local deployment), taken unchanged from the official Firefox 115.45.0esr
+win32 installer: https://download-installer.cdn.mozilla.net/pub/firefox/releases/115.45.0esr/

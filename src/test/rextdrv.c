@@ -14,6 +14,7 @@
  *     Run=FP32.EXE                ; relative to InstDir
  *     Args=C:\REXT\REXTEST.SWF
  *     Reboot=1                    ; restart between install and run
+ *     SetupWait=15                ; minutes to wait for REXSETUP (default 15)
  *
  *   boot 1: REXSETUP /S (waited for), then the checks below, then a restart
  *           (when Reboot=1) - C:\REXT\STAGE2 marks that stage 1 is done.
@@ -67,13 +68,14 @@ static int reg_dword(HKEY root, const char *sub, const char *val, DWORD *out)
     return ok;
 }
 
+static DWORD g_setupwait = 15;          /* minutes; SetupWait= in REXTEST.INI */
 static DWORD run_wait(const char *exe, char *cmd, const char *dir)
 {
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 0xFFFFFFFFUL;
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     /* exe as lpApplicationName: NT 3.1 does not strip quotes from cmd's argv[0] */
     if (!CreateProcessA(exe, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) return rc;
-    WaitForSingleObject(pi.hProcess, 15UL * 60UL * 1000UL);
+    WaitForSingleObject(pi.hProcess, g_setupwait * 60UL * 1000UL);
     GetExitCodeProcess(pi.hProcess, &rc);
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return rc;
@@ -179,12 +181,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     say("HOST", b);
 
     if (!stage2) {
-        DWORD rc;
+        DWORD rc, t0;
+        g_setupwait = (DWORD)rex_ini_get_long(ini, "test", "SetupWait", 15);
+        t0 = GetTickCount();
         { char exe[MAX_PATH]; wsprintfA(exe, "%s\\REXSETUP.EXE", pkg);
           wsprintfA(cmd, "\"%s\" REXPKG.INI %s /S %s", exe, inst_dir,
                     rex_ini_get(ini, "test", "SetupArgs", ""));
           rc = run_wait(exe, cmd, pkg); }
-        wsprintfA(b, "exit code %ld", (long)rc);
+        wsprintfA(b, "exit code %ld after %lu s", (long)rc, (GetTickCount() - t0) / 1000UL);
         say("REXSETUP", b);
         if (rc == 5 && !exists(ROOT "\\FATNT1")) {
             /* Setup installed the FATNT driver: restart, then stage 1 again */

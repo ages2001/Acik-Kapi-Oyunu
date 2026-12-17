@@ -586,8 +586,39 @@ REXAPI BOOL WINAPI rex_UnregisterWait(HANDLE h) { return rex_UnregisterWaitEx(h,
 /* ======================================================================== */
 /*  advapi32 (no NT security model on 9x)                                   */
 /* ======================================================================== */
+/* CheckTokenMembership (Windows 2000): on Windows 9x everyone counts as an
+ * administrator (shimapi60.c); on NT 3.x / 4.0 the enabled groups of the
+ * token given - or of the thread's / the process's - are compared */
+int rexsh_tok9x_member(PSID sid);
 REXAPI BOOL WINAPI rex_CheckTokenMembership(HANDLE t, PSID sid, PBOOL is)
-{ (void)t; (void)sid; if (!is) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } *is = FALSE; return TRUE; }
+{
+    HANDLE own = NULL; BYTE *g; DWORD need = 0, i, n; int m;
+    if (!is || !sid) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    *is = FALSE;
+    if ((m = rexsh_tok9x_member(sid)) >= 0) { *is = m == 1; return TRUE; }
+    if (!t) {
+        if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &own) &&
+            !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &own)) return FALSE;
+        t = own;
+    }
+    GetTokenInformation(t, TokenGroups, NULL, 0, &need);
+    g = need ? (BYTE *)HeapAlloc(GetProcessHeap(), 0, need) : NULL;
+    if (!g || !GetTokenInformation(t, TokenGroups, g, need, &need)) {
+        DWORD e = GetLastError();
+        if (g) HeapFree(GetProcessHeap(), 0, g);
+        if (own) CloseHandle(own);
+        SetLastError(e);
+        return FALSE;
+    }
+    n = ((TOKEN_GROUPS *)g)->GroupCount;
+    for (i = 0; i < n; i++) {
+        SID_AND_ATTRIBUTES *a = &((TOKEN_GROUPS *)g)->Groups[i];
+        if ((a->Attributes & SE_GROUP_ENABLED) && EqualSid(a->Sid, sid)) { *is = TRUE; break; }
+    }
+    HeapFree(GetProcessHeap(), 0, g);
+    if (own) CloseHandle(own);
+    return TRUE;
+}
 REXAPI BOOL WINAPI rex_IsTokenRestricted(HANDLE t) { (void)t; SetLastError(ERROR_SUCCESS); return FALSE; }
 REXAPI BOOL WINAPI rex_CreateRestrictedToken(HANDLE t, DWORD f, DWORD n1, PVOID a, DWORD n2, PVOID b, DWORD n3, PVOID c, PHANDLE o)
 { (void)t; (void)f; (void)n1; (void)a; (void)n2; (void)b; (void)n3; (void)c; if (o) *o = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -769,8 +800,7 @@ REXAPI HRESULT WINAPI rex_SHGetFolderPathW(HWND h, int csidl, HANDLE tok, DWORD 
     return r;
 }
 
-REXAPI HRESULT WINAPI rex_AssocQueryStringW(DWORD f, int s, LPCWSTR a, LPCWSTR x, LPWSTR o, DWORD *n)
-{ (void)f; (void)s; (void)a; (void)x; if (o && n && *n) o[0] = 0; return (HRESULT)0x80070483L; /* ERROR_NO_ASSOCIATION */ }
+/* AssocQueryStringW: shimapi52.c */
 
 REXAPI BOOL WINAPI rex_AllowSetForegroundWindow(DWORD pid) { (void)pid; return TRUE; }
 REXAPI BOOL WINAPI rex_LockSetForegroundWindow(UINT c) { (void)c; return TRUE; }

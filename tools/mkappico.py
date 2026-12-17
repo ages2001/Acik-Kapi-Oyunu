@@ -144,8 +144,8 @@ def main(argv):
         print(__doc__)
         return 2
     exe, outdir, base = argv
-    if len(base) > 6:
-        raise SystemExit("BASE must be <= 6 chars (8.3 names)")
+    if len(base) > 5:
+        raise SystemExit("BASE must be <= 5 chars: BASEU16.ICO has to be an 8.3 name")
     os.makedirs(outdir, exist_ok=True)
     ico = main_icon_ico(exe)
     if ico is None:

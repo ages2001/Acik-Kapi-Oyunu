@@ -36,8 +36,10 @@
 static FILE *g_log = NULL;
 static int   g_reboot = 0;      /* a runtime pack needs a restart to load */
 static int   g_silent = 0;      /* /S: no UI; optional packs are skipped  */
+/* each line goes out at once: a Setup that stops half-way (power, a hang)
+ * leaves an uninstall log - and a record - of what it had done */
 static void logline(const char *kind, const char *val)
-{ if (g_log) fprintf(g_log, "%s %s\n", kind, val); }
+{ if (g_log) { fprintf(g_log, "%s %s\n", kind, val); fflush(g_log); } }
 
 static rex_tier_t tier_from_name(const char *n)
 {
@@ -209,8 +211,13 @@ static void err(const char *s){ if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Set
 static int has_flag(const char *s, const char *flag)
 { int n=lstrlenA(flag); for(;*s;s++) if(rexl_strnicmp(s,flag,n)==0) return 1; return 0; }
 
-/* recursive-free flat copy of every file in srcdir into dstdir */
-static void copy_tree(const char *srcdir, const char *dstdir)
+/* recursive-free flat copy of every file in srcdir into dstdir.  inplace:
+ * the package is being installed where it lies (srcdir is dstdir) - every
+ * file is only logged for the uninstaller.  CopyFileA of a file onto itself
+ * is no no-op: Windows 95 ran it for all 1,277 files of the Electron package,
+ * read the whole 250 MB electron.exe doing so, and stalled for good on
+ * UNINST.LOG, which Setup itself holds open (gdb on KERNEL32!CopyFileA). */
+static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
 {
     char pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
     WIN32_FIND_DATAA fd; HANDLE h;
@@ -223,11 +230,12 @@ static void copy_tree(const char *srcdir, const char *dstdir)
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            CreateDirectoryA(d, NULL);
+            if (!inplace) CreateDirectoryA(d, NULL);
             logline("DIR", d);          /* reversed log removes it after files */
-            copy_tree(s, d);
+            copy_tree2(s, d, inplace);
         } else {
-            CopyFileA(s, d, FALSE);
+            if (inplace && rex_stricmp(fd.cFileName, UNINST_LOG) == 0) continue;
+            if (!inplace) CopyFileA(s, d, FALSE);
             logline("FILE", d);
         }
     } while (FindNextFileA(h, &fd));
@@ -628,6 +636,7 @@ static void patch_image(const char *file)
     static char prebuf[8][2][MAX_PATH];
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0;
     rexpe_group grp[4];
+    logline("BIND", file);
     if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
@@ -706,6 +715,16 @@ static void patch_image(const char *file)
     }
     /* NT 3.x: one language per resource (its resource search gives up on some directories
      * with many languages - the ReactOS runtime DLLs carry 35) */
+    /* Windows 9x: resource IDs of 8000h and more make the loader refuse the
+     * image (ERROR_BAD_FORMAT); they become ID & 7FFFh, REXUNI finds them so */
+    if ((isdll == 0 || isdll == 1) && (GetVersion() & 0x80000000UL)) {
+        int nr = 0;
+        rexpe_low_resids(file, &nr);
+        if (nr) logline("RESID", file);
+        nr = 0;
+        rexpe_iat_writable(file, &nr);
+        if (nr) logline("IATWRITE", file);
+    }
     if ((isdll == 0 || isdll == 1) && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
         int nl = 0;
         rexpe_one_language(file, GetUserDefaultLangID(), &nl);
@@ -1038,7 +1057,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     logline("DIR", instdir);     /* first: the reversed walk removes it last */
 
     /* copy the package payload (app files + REX runtime shipped in srcdir) */
-    copy_tree(srcdir, instdir);
+    {
+        char fs[MAX_PATH], fi[MAX_PATH]; LPSTR fp;
+        int inplace = GetFullPathNameA(srcdir, MAX_PATH, fs, &fp) && GetFullPathNameA(instdir, MAX_PATH, fi, &fp) &&
+                      rex_stricmp(fs, fi) == 0;
+        if (inplace) logline("INPLACE", instdir);
+        copy_tree2(srcdir, instdir, inplace);
+    }
     {
         char rxa[MAX_PATH];
         rex_path_join(srcdir, "PAYLOAD.RXA", rxa, MAX_PATH);

@@ -10,7 +10,7 @@ rm -f "$OUT"
 # ship: sources, headers, build, tools, docs, catalog, runtime registry,
 # package recipes (NOT their multi-hundred-MB app payloads), prebuilt bins.
 zip -rq "$OUT" \
-    README.md LICENSE CHANGELOG.md \
+    README.md LICENSE CHANGELOG.md STATUS.TXT \
     include src build tools docs catalog runtime profiles res \
     bin \
     packages/*/REXPKG.INI packages/*/PACKS.INI packages/*/*.JS packages/*/*.json \

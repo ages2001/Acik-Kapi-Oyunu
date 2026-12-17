@@ -93,7 +93,8 @@ int rexsh_d9_is(HANDLE h)
     return 0;                                     /* only handles CreateFile gave out can be ours */
 }
 int rexsh_d9_path(HANDLE h, char *out, int cb) { return known32(h) && path32(h, out, cb); }
-void rexsh_d9_closed(HANDLE h) { if (known32(h)) forget32(h); }
+void rexsh_dq_closed(HANDLE h);                         /* shimapi61.c: its enumeration */
+void rexsh_d9_closed(HANDLE h) { if (known32(h)) { forget32(h); rexsh_dq_closed(h); } }
 
 /* CreateFile(A) of a directory with FILE_FLAG_BACKUP_SEMANTICS (shimapi26.c):
  * 0 = not such a call; 1 = *out is the answer */

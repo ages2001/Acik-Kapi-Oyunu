@@ -754,6 +754,7 @@ static HRESULT make_ts(const GUID *iid, void **out)
 /* ======================================================================== */
 
 HRESULT rexsh_audio_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi44.c */
+HRESULT rexsh_link_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi51.c */
 REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out)
 {
     HRESULT hr;
@@ -765,6 +766,8 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     hr = filedlg_create(clsid, iid, out);
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_audio_create(clsid, iid, out);                    /* CLSID_MMDeviceEnumerator */
+    if (hr != RX_NOCLASS) return hr;
+    hr = rexsh_link_create(clsid, iid, out);                     /* CLSID_ShellLink (shimapi51.c) */
     if (hr != RX_NOCLASS) return hr;
     return RX_NOCLASS;
 }

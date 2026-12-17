@@ -493,10 +493,30 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 24c: the access-control helpers of NT 4.0 on NT 3.x and 9x (the W / handle forms: above) */
     "SetEntriesInAclA", "GetExplicitEntriesFromAclA", "GetExplicitEntriesFromAclW", "GetNamedSecurityInfoA", "SetNamedSecurityInfoA",
     /* process ids as on Windows NT, for Windows 9x (src/common/rexpid.h) */
-    "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId",
+    "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "TerminateProcess",
     "CryptDuplicateHash",
     /* batch 10: USERENV profile folders */
     "GetUserProfileDirectoryA", "GetUserProfileDirectoryW", "GetProfilesDirectoryA", "GetProfilesDirectoryW",
+    /* batch 48: trustee helpers, RegSaveKeyEx */
+    "BuildTrusteeWithNameA", "BuildTrusteeWithNameW", "BuildTrusteeWithSidA", "BuildExplicitAccessWithNameA", "BuildExplicitAccessWithNameW", "GetTrusteeNameA", "GetTrusteeNameW", "GetTrusteeFormA", "GetTrusteeFormW", "GetTrusteeTypeA", "GetTrusteeTypeW", "RegSaveKeyExA", "RegSaveKeyExW", "OpenProcessToken", "OpenThreadToken", "LookupPrivilegeValueA", "LookupPrivilegeValueW",
+    /* batch 49: in-process COM activation, SHLWAPI/SHELL32/CRYPT32 gaps */
+    "CoLoadLibrary", "CoFreeLibrary", "CoFreeUnusedLibraries", "CoFreeUnusedLibrariesEx", "CoFreeAllLibraries", "CoRegisterClassObject", "CoRevokeClassObject", "CoSuspendClassObjects", "CoResumeClassObjects", "CoAddRefServerProcess", "CoReleaseServerProcess", "CoGetTreatAsClass", "CoGetClassObject", "CoCreateInstanceEx", "CoDosDateTimeToFileTime", "CoFileTimeToDosDateTime", "StrToInt64ExW", "StrToInt64ExA", "PathIsUNCW", "PathIsUNCA", "SHGetFileInfoA", "_TrackMouseEvent", "GetTraceEnableFlags", "GetTraceEnableLevel", "CertNameToStrW", "CertNameToStrA",
+    /* batch 50: shell item identifier lists, file information, folder browser */
+    "ILGetSize", "ILGetNext", "ILFindLastID", "ILRemoveLastID", "ILClone", "ILCloneFirst", "ILCombine", "ILAppendID", "ILIsEqual", "ILIsParent", "ILFindChild", "ILCreateFromPathA", "SHILCreateFromPath", "SHSimpleIDListFromPath", "SHGetPathFromIDListA", "SHGetPathFromIDListEx", "SHCloneSpecialIDList", "SHAlloc", "SHFree", "SHGetFolderPathA", "SHGetFolderPathAndSubDirW", "SHGetFolderPathAndSubDirA", "SHBrowseForFolderA", "ShellExecuteExA",
+    /* batch 52: file associations */
+    "AssocQueryStringA", "AssocQueryKeyW", "AssocQueryKeyA",
+    /* batch 53: WinHTTP transport over WinINet */
+    "WinHttpSetStatusCallback", "WinHttpSetCredentials", "WinHttpQueryAuthSchemes", "WinHttpCreateUrl", "WinHttpTimeFromSystemTime", "WinHttpTimeToSystemTime", "WinHttpDetectAutoProxyConfigUrl",
+    /* batch 54: Audio Compression Manager with the PCM converter, AVIFile basics */
+    "WMCreateEditor", "WMCreateIndexer", "WMCreateProfileManager", "WMCreateWriterFileSink", "WMCreateWriterNetworkSink", "WMCreateWriterPushSink", "WMCreateReader", "WMCreateSyncReader", "WMCreateWriter", "WMIsContentProtected", "acmStreamOpen", "acmStreamClose", "acmStreamSize", "acmStreamPrepareHeader", "acmStreamUnprepareHeader", "acmStreamConvert", "acmStreamReset", "acmStreamMessage", "acmFormatSuggest", "acmFormatTagDetailsA", "acmFormatTagDetailsW", "acmFormatTagEnumA", "acmFormatTagEnumW", "acmFormatDetailsA", "acmFormatDetailsW", "acmFormatEnumA", "acmFormatEnumW", "acmFormatChooseA", "acmFormatChooseW", "acmDriverEnum", "acmDriverDetailsA", "acmDriverDetailsW", "acmDriverOpen", "acmDriverClose", "acmDriverID", "acmDriverPriority", "acmDriverMessage", "acmDriverAddA", "acmDriverAddW", "acmDriverRemove", "acmMetrics", "acmGetVersion", "acmFilterTagDetailsA", "acmFilterTagDetailsW", "acmFilterDetailsA", "acmFilterDetailsW", "acmFilterTagEnumA", "acmFilterTagEnumW", "acmFilterEnumA", "acmFilterEnumW", "acmFilterChooseA", "acmFilterChooseW", "AVIFileInit", "AVIFileExit", "AVIStreamLength", "AVIStreamRelease", "AVIFileRelease",
+    /* batch 55: WLDAP32 without an LDAP client, CertFreeCertificateChainEngine */
+    "ldap_err2string", "ldap_err2stringA", "ldap_err2stringW", "ldap_init", "ldap_initA", "ldap_initW", "ldap_open", "ldap_openA", "ldap_openW", "ldap_sslinit", "ldap_sslinitA", "ldap_sslinitW", "ldap_bind_s", "ldap_bind_sA", "ldap_bind_sW", "ldap_simple_bind_s", "ldap_simple_bind_sA", "ldap_simple_bind_sW", "ldap_unbind_s", "ldap_unbind", "ldap_search_s", "ldap_search_sA", "ldap_search_sW", "ldap_set_option", "ldap_set_optionW", "ldap_get_option", "ldap_first_entry", "ldap_next_entry", "ldap_get_dn", "ldap_get_dnA", "ldap_get_dnW", "ldap_first_attribute", "ldap_first_attributeA", "ldap_first_attributeW", "ldap_next_attribute", "ldap_next_attributeA", "ldap_next_attributeW", "ldap_get_values_len", "ldap_get_values_lenA", "ldap_get_values_lenW", "ldap_msgfree", "ldap_value_free_len", "ldap_memfree", "ldap_memfreeA", "ldap_memfreeW", "ber_free", "LdapGetLastError", "LdapMapErrorToWin32", "CertFreeCertificateChainEngine",
+    /* batch 56: package / app-container queries, GetSystemTimes, AcquireCredentialsHandleA */
+    "GetPackageFamilyName", "GetPackageFullName", "GetCurrentPackageFullName", "GetCurrentPackageFamilyName", "GetCurrentPackageId", "GetCurrentApplicationUserModelId", "CreateAppContainerProfile", "DeriveAppContainerSidFromAppContainerName", "DeleteAppContainerProfile", "GetAppContainerFolderPath", "GetSystemTimes", "AcquireCredentialsHandleA",
+    /* batch 70: IMM32 input-context locks, SHCreateStreamOnFile */
+    "ImmLockIMC", "ImmUnlockIMC", "ImmGetIMCLockCount", "ImmCreateIMCC", "ImmDestroyIMCC", "ImmLockIMCC", "ImmUnlockIMCC", "ImmGetIMCCLockCount", "ImmGetIMCCSize", "ImmReSizeIMCC", "SHCreateStreamOnFileEx", "SHCreateStreamOnFileW", "SHCreateStreamOnFileA",
+    /* batch 71: RPCRT4 proxy/stub DLL helpers (NT 3.1, NT 3.5) */
+    "NdrDllRegisterProxy", "NdrDllUnregisterProxy", "NdrDllGetClassObject", "NdrDllCanUnloadNow", "NdrOleAllocate", "NdrOleFree", "CStdStubBuffer_QueryInterface", "CStdStubBuffer_AddRef", "CStdStubBuffer_Connect", "CStdStubBuffer_Disconnect", "CStdStubBuffer_Invoke", "CStdStubBuffer_IsIIDSupported", "CStdStubBuffer_CountRefs", "CStdStubBuffer_DebugServerQueryInterface", "CStdStubBuffer_DebugServerRelease", "NdrCStdStubBuffer_Release", "IUnknown_AddRef_Proxy", "IUnknown_Release_Proxy",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
@@ -504,6 +524,10 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 40: job objects */
     "GetProcessId", "CreateJobObjectW", "CreateJobObjectA", "OpenJobObjectA", "OpenJobObjectW", "AssignProcessToJobObject", "TerminateJobObject", "IsProcessInJob", "SetInformationJobObject", "QueryInformationJobObject",
     /* batch 46: notification area; batch 45: Media Foundation platform */
+    "OpenProcessToken", "OpenThreadToken", "AdjustTokenPrivileges", "LookupPrivilegeValueA", "LookupPrivilegeValueW", "LookupPrivilegeNameA", "LookupPrivilegeNameW", "GetTokenInformation",
+    /* batch 61: libuv's NTDLL file functions on 9x */
+    "NtQueryVolumeInformationFile", "NtQueryDirectoryFile",
+    "PathCombineA", "PathRemoveFileSpecA", "StrStrA", "StrStrIA", "StrStrW", "StrToIntA", "StrToIntW", "SHDeleteKeyA", "SHCopyKeyA", "BuildExplicitAccessWithNameA", "BuildExplicitAccessWithNameW",
     "Shell_NotifyIconW", "Shell_NotifyIconA", "Shell_NotifyIconGetRect", "MFStartup", "MFShutdown", "MFCreateAttributes", "MFCreateMediaType", "MFCreateSample", "MFCreateMemoryBuffer", "MFCreateAlignedMemoryBuffer", "MFTEnumEx", "MFEnumDeviceSources", "MFInitMediaTypeFromWaveFormatEx", "MFCreateWaveFormatExFromMFMediaType",
     /* batch 44: MMCSS */
     "AvSetMmThreadCharacteristicsW", "AvSetMmThreadCharacteristicsA", "AvRevertMmThreadCharacteristics", "AvSetMmThreadPriority",

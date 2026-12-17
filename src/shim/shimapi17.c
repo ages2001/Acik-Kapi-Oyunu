@@ -958,6 +958,10 @@ int rexsh_pid_override(const char *name);
 int rexsh_pipe9x_override(const char *name);
 int rexsh_dir9x_override(const char *name);
 int rexsh_nls_override(LPCSTR name);
+int rexsh_tok9x_override(const char *name);
+int rexsh_token_override(const char *name);
+int rexsh_stubw9x_override(const char *name);
+int rexsh_priv_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -974,7 +978,11 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_pid_override(name)) return TRUE;            /* shimapi.c: process ids on Windows 9x */
     if (rexsh_pipe9x_override(name)) return TRUE;         /* shimapi30.c: named pipes on Windows 9x */
     if (rexsh_dir9x_override(name)) return TRUE;          /* shimapi32.c: directory handles on Windows 9x */
+    if (rexsh_stubw9x_override(name)) return TRUE;        /* shimapi61.c: *W stubs of 9x SHELL32 */
     if (rexsh_nls_override(name)) return TRUE;            /* shimapi33.c: later LCTYPEs in GetLocaleInfo */
+    if (rexsh_tok9x_override(name)) return TRUE;          /* shimapi60.c: access tokens on Windows 9x */
+    if (rexsh_token_override(name)) return TRUE;          /* shimapi48.c: token rights before Windows 2000 */
+    if (rexsh_priv_override(name)) return TRUE;           /* shimapi48.c: privileges newer than the system */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

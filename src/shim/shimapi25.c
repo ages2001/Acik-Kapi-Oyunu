@@ -246,10 +246,88 @@ static int noex25(void)
     return no;
 }
 
+/* ---- common controls named in a template ----------------------------------
+ * From Windows XP on, a program with a comctl32 6 manifest gets the common
+ * control window classes (msctls_progress32, SysListView32, ...) without
+ * calling InitCommonControls: the activation context names COMCTL32 as their
+ * DLL and USER32 loads it when a window of such a class is created.  Systems
+ * before XP know nothing of this, and a dialog that holds such a control
+ * fails ("dialog not created", Mozilla's 7-Zip installer stub: its progress
+ * dialog on NT 3.1).  So before a dialog is created, a common-control class
+ * in its template that is not registered makes REXSHIM load COMCTL32 (the
+ * program's own copy first - the ReactOS runtime REX puts beside it on
+ * systems that have none - then the system's) and register its classes. */
+static int ccname25(const WCHAR *c)
+{
+    static const char *const pre[] = { "msctls_", "Sys", "ToolbarWindow32", "ComboBoxEx32", "ReBarWindow32",
+                                       "tooltips_class32", "NativeFontCtl" };
+    int i, k;
+    for (i = 0; i < (int)(sizeof pre / sizeof pre[0]); i++) {
+        for (k = 0; pre[i][k] && c[k] && (WCHAR)(BYTE)pre[i][k] == c[k]; k++) ;
+        if (!pre[i][k]) return 1;
+    }
+    return 0;
+}
+static void ccload25(void)
+{
+    static int done = 0;
+    typedef BOOL (WINAPI *ICCEX)(const void *);
+    typedef void (WINAPI *ICC)(void);
+    HMODULE m; ICCEX ex; ICC ic; DWORD icc[2];
+    if (done) return;
+    done = 1;
+    m = LoadLibraryA("COMCTL32.DLL");
+    if (!m) { rexsh_trace("common controls: COMCTL32 not loaded", "", GetLastError(), 0); return; }
+    ex = (ICCEX)GetProcAddress(m, "InitCommonControlsEx");
+    if (!ex) {      /* the system's is older: REX's copy beside the program (alias name, see REXLDR) */
+        char p[MAX_PATH]; int n = (int)GetModuleFileNameA(NULL, p, MAX_PATH);
+        HMODULE m2;
+        while (n > 0 && p[n - 1] != '\\') n--;
+        if (n > 0 && n < MAX_PATH - 14) {
+            lstrcpyA(p + n, "RXCOMCTL.DLL");
+            if ((m2 = LoadLibraryA(p)) != NULL) { m = m2; ex = (ICCEX)GetProcAddress(m, "InitCommonControlsEx"); }
+        }
+    }
+    ic = (ICC)GetProcAddress(m, "InitCommonControls");
+    icc[0] = sizeof icc; icc[1] = 0x3FFF;               /* every ICC_* class set */
+    if (!(ex && ex(icc)) && ic) ic();
+}
+static void cc25(const void *tmpl)
+{
+    const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl); DWORD style;
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) >= 1))) return;
+    if (ex) { style = *(const DWORD *)(base + 12); n = *(const WORD *)(base + 16); p = base + 26; }
+    else    { style = *(const DWORD *)base;        n = *(const WORD *)(base + 8);  p = base + 18; }
+    p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);                   /* menu, class, title */
+    if (style & DS_SETFONT) {
+        p += ex ? 6 : 2;                                                    /* size (, weight, italic, charset) */
+        while (*(const WCHAR *)p) p += 2;
+        p += 2;
+    }
+    for (i = 0; i < n && i < 512; i++) {
+        p = al25(p, base);
+        p += ex ? 24 : 18;
+        if (*(const WORD *)p != 0xFFFF) {
+            const WCHAR *c = (const WCHAR *)p;
+            if (ccname25(c)) {
+                WNDCLASSW wc; char a[40]; int k;
+                for (k = 0; k < 39 && c[k]; k++) a[k] = (char)c[k];
+                a[k] = 0;
+                if (!GetClassInfoW(NULL, c, &wc)) { rexsh_trace("common controls: class not registered", a, 0, 0); ccload25(); return; }
+            }
+        }
+        p = skipsz25(p);                                                    /* class */
+        p = skipsz25(p);                                                    /* title */
+        p += 2 + *(const WORD *)p;                                          /* creation data */
+    }
+}
+
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
     RX_DLG *d; void *conv = NULL; const void *use = tmpl; INT_PTR r;
+    if (tmpl) cc25(tmpl);
     if (!tmpl || !noex25()) {
         if (modal) return wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
         return (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));

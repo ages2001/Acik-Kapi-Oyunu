@@ -474,6 +474,7 @@ REXAPI UINT WINAPI rex_GetRegisteredRawInputDevices(void *d, PUINT n, UINT cb)
 typedef LONG (WINAPI *PFN_UNK_REL)(void *);
 typedef LONG (WINAPI *PFN_PDN)(void *, HWND, void *, LPWSTR, ULONG *, void **, ULONG *);
 
+void *rexsh_pidl_from_path(const WCHAR *p);   /* shimapi50.c */
 REXAPI LONG WINAPI rex_SHParseDisplayName(LPCWSTR name, void *bc, void **pidl,
                                            ULONG in, ULONG *out)
 {
@@ -482,7 +483,16 @@ REXAPI LONG WINAPI rex_SHParseDisplayName(LPCWSTR name, void *bc, void **pidl,
     void *sf = NULL; LONG hr; ULONG a = in;
     if (pidl) *pidl = NULL;
     if (out) *out = 0;
-    if (!gdf || gdf(&sf) < 0 || !sf) return E_NOTIMPL;
+    if (!gdf || gdf(&sf) < 0 || !sf) {             /* no shell namespace (NT 3.x): file-system PIDLs */
+        if (!name || !pidl) return E_INVALIDARG;
+        *pidl = rexsh_pidl_from_path(name);
+        if (!*pidl) return (LONG)0x80070002L;      /* HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) */
+        if (out) {
+            DWORD at = GetFileAttributesW(name);
+            *out = (at != 0xFFFFFFFFUL && (at & FILE_ATTRIBUTE_DIRECTORY)) ? (in & 0x20000000UL) : 0;
+        }
+        return S_OK;
+    }
     hr = ((PFN_PDN)(*(void ***)sf)[3])(sf, NULL, bc, (LPWSTR)name, NULL, pidl, in ? &a : NULL);
     ((PFN_UNK_REL)(*(void ***)sf)[2])(sf);
     if (hr >= 0 && out) *out = a & in;

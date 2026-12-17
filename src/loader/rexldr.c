@@ -23,6 +23,9 @@
 #include "rexhost.h"
 #include "rexcorel.h"
 #include "rexbulk.h"
+#include "rexlegacy.h"
+#include <string.h>
+#include <stdlib.h>
 
 static void die(const char *msg)
 {
@@ -46,6 +49,334 @@ static int file_newer(const char *a, const char *b)
     return r;
 }
 
+/* ReactOS runtime DLLs put beside a program under an alias name (deploy_rosrt) */
+static char g_al[16][2][16];
+static int  g_nal = 0;
+
+/* DLLs that come with the program (same folder): an import a local DLL
+ * exports stays with it - REXSHIM takes only what neither the host nor the
+ * program's own DLLs have (as REXSETUP's app_lacks).  The Universal CRT's
+ * API sets (api-ms-win-crt-*) are forwarders to ucrtbase.dll: with a local
+ * ucrtbase they are bound to it directly, as REXSETUP does - Windows NT 3.1's
+ * loader does not follow export forwarders (measured: Firefox 115's
+ * AccessibleMarshal.dll from its installer, imports unbound, setup gone). */
+static char g_ldir[2][MAX_PATH];
+static struct { char name[64]; char *ex; int dir; } g_lx[24];
+static int g_nlx;
+static const char *local_file(const char *dll, char *out)
+{
+    int d;
+    for (d = 0; d < 2; d++) {
+        if (!g_ldir[d][0]) continue;
+        rex_path_join(g_ldir[d], dll, out, MAX_PATH);
+        if (GetFileAttributesA(out) != 0xFFFFFFFF) return out;
+    }
+    return NULL;
+}
+static const char *local_ex(const char *dll)
+{
+    char f[MAX_PATH]; int i;
+    if (rexl_strnicmp(dll, "api-ms-win-crt-", 15) == 0 && local_file("ucrtbase.dll", f)) dll = "ucrtbase.dll";
+    /* the other API sets a program ships are forwarders to KERNEL32 (the
+     * imports are renamed to it): what they "export" is not there on this
+     * host (measured: ucrtbase's EnumSystemLocalesW, via Firefox's
+     * api-ms-win-core-localization-l1-2-0.dll, unbound on NT 3.1) */
+    else if (rexl_strnicmp(dll, "api-ms-", 7) == 0 || rexl_strnicmp(dll, "ext-ms-", 7) == 0) return NULL;
+    for (i = 0; i < g_nlx; i++) if (!rex_stricmp(g_lx[i].name, dll)) return g_lx[i].ex;
+    if (lstrlenA(dll) >= 64 || !local_file(dll, f)) return NULL;
+    if (g_nlx >= 24) return NULL;
+    rex_strlcpy(g_lx[g_nlx].name, dll, 64);
+    g_lx[g_nlx].ex = rexpe_export_names(f);
+    return g_lx[g_nlx++].ex;
+}
+static int ldr_lacks(const char *dll, const char *fn, void *ctx)
+{
+    const char *ex = local_ex(dll), *p;
+    if (!ex) return rexh_lacks(dll, fn, ctx);
+    for (p = ex; *p; p += lstrlenA(p) + 1)
+        if (lstrcmpA(p, fn) == 0) return 0;
+    return 1;
+}
+
+/* Patch src into dst for this host: REXCORE (force_core), REXSHIM for what
+ * the host lacks (or the profile's Redirect= list), REXUNI on Windows 9x, and
+ * whole-DLL renames for DLLs the host does not have.  REXUNI is deployed into
+ * dstdir when used.  Returns a REXPE_* code (REXPE_ERR_NOTFOUND: nothing to do,
+ * dst is not written). */
+/* REX_TRACE=<file>: what REXLDR did, appended as REXCORE's lines are
+ * ("REXLDR patched <file> a=<GetVersion> b=<subsystem max major.minor, lower rc, changed>") */
+static void ldr_trace(const char *what, const char *detail, DWORD a, DWORD b)
+{
+    char f[MAX_PATH], line[MAX_PATH + 160]; HANDLE h; DWORD w, e = GetLastError();
+    if (!GetEnvironmentVariableA("REX_TRACE", f, MAX_PATH) || !f[0]) return;
+    h = CreateFileA(f, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) { SetLastError(e); return; }
+    SetFilePointer(h, 0, NULL, FILE_END);
+    wsprintfA(line, "[%lu pid %lu] %s %s a=%08lx b=%08lx\r\n", GetTickCount(), GetCurrentProcessId(), what, detail ? detail : "", a, b);
+    WriteFile(h, line, (DWORD)lstrlenA(line), &w, NULL);
+    CloseHandle(h);
+    SetLastError(e);
+}
+
+static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
+                     const char *dstdir, int force_core, int auto_redir, int uni_redir,
+                     rex_tier_t tier, char *err, int errsz)
+{
+    int nredir = 0, rc;
+    static char listbuf[4096];
+    rexpe_group grp[4]; int ng = 0;
+    static const char *vec[256];
+
+    {   /* the program's own DLLs: the destination folder, then the source's */
+        int i;
+        for (i = 0; i < g_nlx; i++) free(g_lx[i].ex);
+        g_nlx = 0;
+        rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
+        rex_dirname(src, g_ldir[1], MAX_PATH);
+        if (!rex_stricmp(g_ldir[0], g_ldir[1])) g_ldir[1][0] = 0;
+    }
+
+    if (force_core) {   /* version spoof + dynamic fallback through REXCORE */
+        grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
+        grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+    }
+    /* REXSHIM (auto list, or an explicit "Redirect=" list) */
+    if (auto_redir) {
+        /* auto list: only what this host lacks */
+        grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_SHIM_APIS; grp[ng].n = REX_SHIM_API_COUNT;
+        grp[ng].keep = ldr_lacks; grp[ng].ctx = NULL; ng++;
+        grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_BULK_APIS; grp[ng].n = REX_BULK_API_COUNT;
+        grp[ng].keep = ldr_lacks; grp[ng].ctx = REXH_BULK; ng++; /* generated "not available" functions */
+    } else {
+        const char *v = rex_ini_get(ini, REX_PROFILE_SECTION, "Redirect", "");
+        char *tok; int c = 0;
+        rex_strlcpy(listbuf, v, sizeof listbuf);
+        for (tok = listbuf; *tok; ) {
+            while (*tok==' '||*tok==','||*tok=='\t') *tok++ = '\0';
+            if (!*tok) break;
+            if (c < 256) vec[c++] = tok;
+            while (*tok && *tok!=' ' && *tok!=',' && *tok!='\t') tok++;
+        }
+        /* explicit list: the profile author asked for these, always */
+        grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = vec; grp[ng].n = c;
+        grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+    }
+    /* REXUNI *W layer (Win9x), deploying the DLL beside the patched file */
+    if (uni_redir) {
+        char unisrc[MAX_PATH], unidst[MAX_PATH];
+        rex_path_join(instdir, "REXUNI.DLL", unisrc, MAX_PATH);
+        rex_path_join(dstdir, "REXUNI.DLL", unidst, MAX_PATH);
+        if (rex_stricmp(unisrc, unidst) != 0) CopyFileA(unisrc, unidst, FALSE);
+        grp[ng].dll = "REXUNI.DLL"; grp[ng].names = REX_UNI_APIS; grp[ng].n = REX_UNI_API_COUNT;
+        grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+    }
+
+    /* one pass: every group plus whole-DLL renames for DLLs the host
+     * lacks, all in a single new section */
+    {
+        const char *ren[64][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
+        char uc[MAX_PATH];
+        if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
+            ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
+        }
+        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 62; d++)
+            if (!rexh_has_dll(REX_MISSING_DLLS[d][0])) {
+                ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
+            }
+        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 63; d++)
+            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
+                ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
+            }
+        for (d = 0; d < g_nal && nr < 62; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        if (auto_redir && nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+            ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
+        }
+        {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */
+            const char *ir = ini ? rex_ini_get(ini, REX_PROFILE_SECTION, "IatRelocate", "auto") : "auto";
+            rexpe_set_iatrel((*ir == '1') || ((*ir == 'a' || *ir == 'A') && tier == REX_TIER_NT31));
+        }
+        err[0] = 0;
+        rc = rexpe_patch_ex(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
+                            &nredir, &nrn, err, errsz);
+        if (rc != REXPE_OK) return rc;
+        rexh_subsys_max(&ma, &mi);          /* e.g. 5.01 -> 5.00 on 2000 */
+        rc = rexpe_lower_subsystem(dst, ma, mi, &ch);
+        ldr_trace("REXLDR patched", dst, GetVersion(), (DWORD)((ma << 24) | (mi << 16) | ((rc & 0xFF) << 8) | (ch & 0xFF)));
+        if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4)
+            rexpe_one_language(dst, GetUserDefaultLangID(), &ch);      /* NT 3.x resource search, see rexpe.c */
+    }
+    return REXPE_OK;
+}
+
+/* Does the PE file have REX's section already (patched before)? */
+static int has_rex_section(const char *path)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    unsigned char b[4096]; DWORD got = 0; int r = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &got, NULL) && got >= 0x40 && b[0] == 'M' && b[1] == 'Z') {
+        DWORD pe = *(DWORD *)(b + 0x3C);
+        if (pe + 24 < got && !memcmp(b + pe, "PE\0\0", 4)) {
+            unsigned ns = *(unsigned short *)(b + pe + 6), oh = *(unsigned short *)(b + pe + 20), i;
+            unsigned char *sec = b + pe + 24 + oh;
+            for (i = 0; i < ns && sec + 40 * (i + 1) <= b + got; i++)
+                if (!memcmp(sec + 40 * i, ".rex\0", 5)) r = 1;
+        }
+    }
+    CloseHandle(h);
+    return r;
+}
+
+/* is path inside dir (both full paths)? */
+static int under_dir(const char *path, const char *dir)
+{
+    int n = lstrlenA(dir);
+    if (n <= 0 || lstrlenA(path) <= n) return 0;
+    if (rexl_strnicmp(path, dir, n) != 0) return 0;
+    return path[n] == '\\' || dir[n - 1] == '\\';
+}
+
+/* copy a runtime file from REXLDR's folder unless the destination has one at least as new */
+static void deploy(const char *instdir, const char *dir, const char *name)
+{
+    char s[MAX_PATH], d[MAX_PATH];
+    rex_path_join(instdir, name, s, MAX_PATH);
+    rex_path_join(dir, name, d, MAX_PATH);
+    if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
+    if (!file_newer(d, s)) CopyFileA(s, d, FALSE);
+}
+
+/* the ReactOS runtime DLLs of REXLDR's ROSRT\ folder that the system has no
+ * DLL of that name for (as REXSETUP does for packages), patched for this
+ * host, into dir - unless dir has a file of that name already */
+static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x)
+{
+    char err[200];
+    {
+        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k;
+        rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
+        rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
+        if (GetFileAttributesA(rini) != 0xFFFFFFFF &&
+            GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
+            for (k = keys; *k; k += lstrlenA(k) + 1) {
+                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
+                GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
+                m = GetModuleHandleA(k);
+                if (!m) m = rexh_probe_load(k, 1);
+                use = !m || (need[0] && !GetProcAddress(m, need));
+                old = m != NULL;
+                if (m && !GetModuleHandleA(k)) FreeLibrary(m);
+                if (!use) continue;
+                rex_strlcpy(dn, k, sizeof dn);
+                if (old && lstrlenA(k) < 16) {
+                    /* the system has an older DLL of that name, which (a known DLL, or one
+                     * already loaded) would be taken instead of a copy under the same
+                     * name: the copy is RX + six characters (REXSETUP's alias scheme),
+                     * and the files patched here import it under that name */
+                    int n = 0;
+                    dn[0] = 'R'; dn[1] = 'X';
+                    while (k[n] && k[n] != '.' && n < 6) { dn[2 + n] = k[n]; n++; }
+                    lstrcpyA(dn + 2 + n, ".DLL");
+                    if (g_nal < 16) {
+                        rex_strlcpy(g_al[g_nal][0], k, 16); rex_strlcpy(g_al[g_nal][1], dn, 16); g_nal++;
+                    }
+                }
+                rex_path_join(rdir, k, s, MAX_PATH);
+                rex_path_join(dir, dn, d, MAX_PATH);
+                if (GetFileAttributesA(d) != 0xFFFFFFFF) continue;     /* the program's own */
+                if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
+                    CopyFileA(s, d, FALSE);
+            }
+        }
+    }
+}
+
+/*
+ * REXLDR /PREP <file> - prepare one program or DLL in place, for REXCORE.
+ *
+ * A program running under REX that starts another program (an installer
+ * that unpacks and runs its real setup, a setup that starts the installed
+ * application) or loads a DLL at run time (installer plug-ins) would hand
+ * the system a file that imports what the system lacks.  REXCORE runs
+ * "REXLDR /PREP file" first, when REX_LDR is set: the original is kept
+ * unchanged as <folder>\_REX\<name>, the file itself is replaced by the
+ * patched copy, and the REX runtime (REXSHIM, REXCORE, REXUNI on 9x, and
+ * the ReactOS runtime DLLs of REXLDR's ROSRT\ folder the system lacks, each
+ * patched too) is put beside it.  A program gets a profile <name>.RXP
+ * (ForceCore, AutoRedirect) unless it has one.  Files in the Windows folder
+ * are never touched.
+ *
+ * Exit code: 0 prepared now, 1 nothing to do (already prepared, or nothing
+ * the host lacks), 2 error, 3 refused (system file).
+ */
+static int prep_inplace(const char *instdir, const char *arg)
+{
+    char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH];
+    char win[MAX_PATH], prof[MAX_PATH], err[200], *fp;
+    rex_tier_t tier = rex_detect_tier();
+    int rc, is9x = (GetVersion() & 0x80000000UL) != 0;
+
+    if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
+    if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
+    GetWindowsDirectoryA(win, MAX_PATH);
+    if (under_dir(path, win)) return 3;
+    if (has_rex_section(path)) return 1;
+    rex_dirname(path, dir, MAX_PATH);
+    rex_strlcpy(base, rex_basename(path), MAX_PATH);
+    rex_path_join(dir, "_REX", bdir, MAX_PATH);
+    CreateDirectoryA(bdir, NULL);
+    rex_path_join(bdir, base, backup, MAX_PATH);
+    DeleteFileA(backup);
+    deploy_rosrt(instdir, dir, tier, is9x);          /* first: the patch repoints imports at aliases */
+    if (!MoveFileA(path, backup)) return 2;
+    rc = patch_one(backup, path, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
+    if (rc != REXPE_OK) {
+        DeleteFileA(path);
+        MoveFileA(backup, path);
+        return rc == REXPE_ERR_NOTFOUND ? 1 : 2;
+    }
+    {   /* program features that cannot work on this host, for programs that
+         * arrive through their own installer (REXSETUP packages say the
+         * same with Neuter= / NeuterMaxTier=, packages/FF115/REXPKG.INI):
+         * Mozilla's DLL blocklist hooks ntdll!LdrLoadDll in a way NT 3.x's
+         * loader cannot take - every LoadLibrary then failed with
+         * ERROR_NOACCESS (measured: Firefox 115 from Mozilla's installer on
+         * NT 3.1, delay load of USER32.dll, c06d007e, no window) */
+        static const struct { const char *dll, *fn; int argbytes; rex_tier_t max; } NT[] = {
+            { "mozglue.dll", "?DllBlocklist_Initialize@@YAXI@Z", 0, REX_TIER_NT35 },
+        };
+        int i;
+        for (i = 0; i < (int)(sizeof NT / sizeof NT[0]); i++)
+            if (tier <= NT[i].max && !rex_stricmp(base, NT[i].dll))
+                rexpe_neuter_export(path, NT[i].fn, NT[i].argbytes);
+    }
+    deploy(instdir, dir, "REXSHIM.DLL");
+    deploy(instdir, dir, "REXCORE.DLL");
+    if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+    {   /* the DLLs of the same folder it imports load with it, by the
+         * system's loader and not through REXCORE: prepared now too
+         * (Firefox's AccessibleMarshal.dll -> vcruntime140 -> ucrtbase) */
+        static int depth;
+        char *im = depth < 6 ? rexpe_import_dlls(path) : NULL, *q, dep[MAX_PATH];
+        depth++;
+        for (q = im; q && *q; q += lstrlenA(q) + 1) {
+            if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL")) continue;
+            rex_path_join(dir, q, dep, MAX_PATH);
+            if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dep, path)) prep_inplace(instdir, dep);
+        }
+        depth--;
+        free(im);
+    }
+    if (!rexpe_is_dll(path)) {
+        rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
+        if (GetFileAttributesA(prof) == 0xFFFFFFFF) {
+            WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", prof);
+            WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
+        }
+    }
+    return 0;
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char self[MAX_PATH], instdir[MAX_PATH];
@@ -55,13 +386,28 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     char cmd[2048];
     const char *args;
     rex_ini *ini = NULL;
-    int force_core = 0, auto_redir = 1, uni_redir = -1;
+    int force_core = 1, auto_redir = 1, uni_redir = -1;    /* defaults as in PROFILE-FORMAT.md */
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
     rex_dirname(self, instdir, MAX_PATH);
+
+    {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/PREP ", 6) == 0) {
+            char f[MAX_PATH]; int n = 0;
+            p += 6;
+            while (*p == ' ') p++;
+            if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) f[n++] = *p++; }
+            else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
+            while (n > 0 && f[n - 1] == ' ') n--;
+            f[n] = 0;
+            ExitProcess((UINT)prep_inplace(instdir, f));
+        }
+    }
 
     /* --- split the command line into <target> and the remaining args --- */
     {
@@ -92,7 +438,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
     ini = rex_ini_load(profile);
     if (ini) {
-        force_core  = rex_ini_get_bool(ini, REX_PROFILE_SECTION, "ForceCore", 0);
+        force_core  = rex_ini_get_bool(ini, REX_PROFILE_SECTION, "ForceCore", 1);
         auto_redir  = rex_ini_get_bool(ini, REX_PROFILE_SECTION, "AutoRedirect", 1);
         uni_redir   = (int)rex_ini_get_long(ini, REX_PROFILE_SECTION, "UniRedirect", -1);
     }
@@ -115,83 +461,24 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         CopyFileA(coresrc, coredst, FALSE);
     }
 
+    deploy_rosrt(instdir, twindir, tier, tier == REX_TIER_WIN9X);
+
     /* (re)patch the twin if missing or stale */
     if (!file_newer(twin, target)) {
-        int nredir = 0; char err[160]; int rc;
-        char listbuf[4096];
-        rexpe_group grp[4]; int ng = 0;
-        static const char *vec[256];
-
-        if (force_core) {   /* version spoof + dynamic fallback through REXCORE */
-            grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
-            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        char err[200];
+        int rc = patch_one(target, twin, ini, instdir, twindir, force_core, auto_redir, uni_redir, tier, err, sizeof err);
+        if (rc != REXPE_OK && rc != REXPE_ERR_NOTFOUND) {
+            char m[300];
+            wsprintfA(m, "Could not prepare the application:\n%s\n(%s)", rexpe_strerror(rc), err);
+            die(m);
         }
-        /* REXSHIM (auto list, or an explicit "Redirect=" list) */
-        if (auto_redir) {
-            /* auto list: only what this host lacks */
-            grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_SHIM_APIS; grp[ng].n = REX_SHIM_API_COUNT;
-            grp[ng].keep = rexh_lacks; grp[ng].ctx = NULL; ng++;
-            grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_BULK_APIS; grp[ng].n = REX_BULK_API_COUNT;
-            grp[ng].keep = rexh_lacks; grp[ng].ctx = REXH_BULK; ng++; /* generated "not available" functions */
-        } else {
-            const char *v = rex_ini_get(ini, REX_PROFILE_SECTION, "Redirect", "");
-            char *tok; int c = 0;
-            rex_strlcpy(listbuf, v, sizeof listbuf);
-            for (tok = listbuf; *tok; ) {
-                while (*tok==' '||*tok==','||*tok=='\t') *tok++ = '\0';
-                if (!*tok) break;
-                if (c < 256) vec[c++] = tok;
-                while (*tok && *tok!=' ' && *tok!=',' && *tok!='\t') tok++;
-            }
-            /* explicit list: the profile author asked for these, always */
-            grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = vec; grp[ng].n = c;
-            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
-        }
-        /* group 1: REXUNI *W layer (Win9x), deploying the DLL beside the twin */
-        if (uni_redir) {
-            char unisrc[MAX_PATH], unidst[MAX_PATH];
-            rex_path_join(instdir, "REXUNI.DLL", unisrc, MAX_PATH);
-            rex_path_join(twindir, "REXUNI.DLL", unidst, MAX_PATH);
-            CopyFileA(unisrc, unidst, FALSE);
-            grp[ng].dll = "REXUNI.DLL"; grp[ng].names = REX_UNI_APIS; grp[ng].n = REX_UNI_API_COUNT;
-            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
-        }
-
-        /* one pass: every group plus whole-DLL renames for DLLs the host
-         * lacks, all in a single new section */
-        {
-            const char *ren[64][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
-            for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 62; d++)
-                if (!rexh_has_dll(REX_MISSING_DLLS[d][0])) {
-                    ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
-                }
-            for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 63; d++)
-                if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
-                    ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
-                }
-            if (auto_redir && nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
-                ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
-            }
-            {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */
-                const char *ir = rex_ini_get(ini, REX_PROFILE_SECTION, "IatRelocate", "auto");
-                rexpe_set_iatrel((*ir == '1') || ((*ir == 'a' || *ir == 'A') && tier == REX_TIER_NT31));
-            }
-            rc = rexpe_patch_ex(target, twin, grp, ng, (const char *const (*)[2])ren, nr,
-                                &nredir, &nrn, err, sizeof err);
-            if (rc != REXPE_OK && rc != REXPE_ERR_NOTFOUND) {
-                char m[256];
-                wsprintfA(m, "Could not prepare the application:\n%s\n(%s)",
-                          rexpe_strerror(rc), err);
-                die(m);
-            }
-            if (rc == REXPE_ERR_NOTFOUND)       /* nothing to redirect: run as-is */
-                CopyFileA(target, twin, FALSE);
-            rexh_subsys_max(&ma, &mi);          /* e.g. 5.01 -> 5.00 on 2000 */
-            rexpe_lower_subsystem(twin, ma, mi, &ch);
-            if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4)
-                rexpe_one_language(twin, GetUserDefaultLangID(), &ch);      /* NT 3.x resource search, see rexpe.c */
-        }
+        if (rc == REXPE_ERR_NOTFOUND)       /* nothing to redirect: run as-is */
+            CopyFileA(target, twin, FALSE);
     }
+
+    /* the programs this one starts, and the DLLs it loads at run time, are
+     * prepared the same way on demand by REXCORE (REX_LDR names this file) */
+    SetEnvironmentVariableA("REX_LDR", self);
 
     /* environment + launch */
     SetEnvironmentVariableA("REX_PROFILE", profile);

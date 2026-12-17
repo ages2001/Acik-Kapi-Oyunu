@@ -80,6 +80,19 @@ U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
         if (f) return f(a,acc,sh & ~4UL,sa,disp,fl,tpl);
     }
     { HANDLE h_ = CreateFileA(a,acc,sh & ~4UL,sa,disp,fl,tpl);
+      DWORD g = 0;
+      /* the specific file rights of NT (FILE_APPEND_DATA alone: Chromium's log file) are
+       * ERROR_INVALID_PARAMETER to Windows 9x: asked again with the generic rights they
+       * belong to; append-only data starts at the end of the file */
+      if (h_ == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_PARAMETER && (acc & 0x01FF)) {
+          if (acc & (FILE_READ_DATA | FILE_READ_EA | FILE_READ_ATTRIBUTES | FILE_EXECUTE)) g |= GENERIC_READ;
+          if (acc & (FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_EA | FILE_WRITE_ATTRIBUTES)) g |= GENERIC_WRITE;
+          g |= acc & (GENERIC_READ | GENERIC_WRITE);
+          rexu_ftrace("CreateFileW (NT file rights, asked again with generic ones)", a, NULL);
+          h_ = CreateFileA(a,g,sh & ~4UL,sa,disp,fl,tpl);
+          if (h_ != INVALID_HANDLE_VALUE && (acc & FILE_APPEND_DATA) && !(acc & FILE_WRITE_DATA))
+              SetFilePointer(h_, 0, NULL, FILE_END);
+      }
       if (h_ == INVALID_HANDLE_VALUE) rexu_ftrace("CreateFileW", a, NULL);
       return h_; } }
 

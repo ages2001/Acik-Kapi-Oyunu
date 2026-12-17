@@ -1435,7 +1435,9 @@ REXAPI BOOL WINAPI rex_GetQueuedCompletionStatusEx(HANDLE port, RX_OVE *e, ULONG
     typedef BOOL (WINAPI *PQ)(HANDLE, LPDWORD, PULONG_PTR, LPOVERLAPPED *, DWORD);
     PQ gq = (PQ)proc9("KERNEL32.DLL", "GetQueuedCompletionStatus");
     (void)alertable;
-    if (!gq) gq = rex_GetQueuedCompletionStatus;    /* NT 3.1 / 9x: REXSHIM's user-mode ports */
+    /* NT 3.1 / 9x: REXSHIM's user-mode ports (Windows 95's KERNEL32 exports a GetQueuedCompletionStatus
+     * that only fails with ERROR_NOT_SUPPORTED: libuv in Electron ended there at start-up) */
+    if (!gq || (GetVersion() & 0x80000000UL)) gq = rex_GetQueuedCompletionStatus;
     if (!e || !count || !got) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     while (n < count) {
         DWORD bytes = 0; ULONG_PTR key = 0; LPOVERLAPPED ov = NULL; BOOL ok;

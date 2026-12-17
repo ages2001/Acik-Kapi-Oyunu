@@ -43,6 +43,18 @@ static const struct { UINT a; UINT par; UINT cb; const char *n; } g_t[] = {
     { 0x200E, 0, 0, "GETFOCUSBORDERWIDTH" }, { 0x2010, 0, 0, "GETFOCUSBORDERHEIGHT" },
 };
 
+/* a font as asked for and as realised: what a program sizing its own text sees */
+static void font_line(FILE *f, const char *what, const LOGFONTA *lf)
+{
+    HDC dc = GetDC(NULL); HFONT h = CreateFontIndirectA(lf), o; TEXTMETRICA tm; char face[LF_FACESIZE];
+    memset(&tm, 0, sizeof tm); face[0] = 0;
+    if (dc && h) { o = (HFONT)SelectObject(dc, h); GetTextMetricsA(dc, &tm); GetTextFaceA(dc, sizeof face, face); SelectObject(dc, o); }
+    fprintf(f, "%-10s lfHeight=%ld weight=%ld face=%.32s -> realised %s height=%ld ascent=%ld intlead=%ld\r\n",
+            what, lf->lfHeight, lf->lfWeight, lf->lfFaceName, face, tm.tmHeight, tm.tmAscent, tm.tmInternalLeading);
+    if (h) DeleteObject(h);
+    if (dc) ReleaseDC(NULL, dc);
+}
+
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int sh)
 {
     FILE *f; char path[MAX_PATH], *p; int i, j;
@@ -79,6 +91,17 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int sh)
             if (o && GetObjectA(o, sizeof lf, &lf)) fprintf(f, "stock font %d height=%ld weight=%ld face=%s\r\n", i, lf.lfHeight, lf.lfWeight, lf.lfFaceName);
             else fprintf(f, "stock font %d: none\r\n", i);
         }
+    }
+    {
+        union { BYTE b[1024]; DWORD d[256]; } u; LOGFONTA lf; HDC dc = GetDC(NULL);
+        static const char *nm[5] = { "caption", "smcaption", "menu", "status", "message" };
+        static const int off[5] = { 24, 92, 160, 220, 280 };
+        fprintf(f, "LOGPIXELSY=%d  screen=%dx%d\r\n", dc ? GetDeviceCaps(dc, LOGPIXELSY) : 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        if (dc) ReleaseDC(NULL, dc);
+        memset(&u, 0, sizeof u);
+        if (spi(0x1F, sizeof lf, &u, 0)) font_line(f, "icontitle", (LOGFONTA *)u.b);
+        memset(&u, 0, sizeof u); u.d[0] = 340;
+        if (spi(0x29, 340, &u, 0)) for (i = 0; i < 5; i++) font_line(f, nm[i], (LOGFONTA *)(u.b + off[i]));
     }
     fclose(f);
     return 0;

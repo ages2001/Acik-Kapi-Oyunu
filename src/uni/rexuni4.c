@@ -53,8 +53,12 @@ U HANDLE WINAPI rexu_LoadImageW(HINSTANCE h, LPCWSTR n, UINT t, int cx, int cy, 
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCSTR, UINT, int, int, UINT);
     P li = (P)up4("USER32.DLL", "LoadImageA");
-    char a[MAX_PATH * 2];
-    return li ? li(h, resname(n, a, sizeof a), t, cx, cy, f) : NULL;
+    char a[MAX_PATH * 2]; HANDLE r;
+    if (!li) return NULL;
+    r = li(h, resname(n, a, sizeof a), t, cx, cy, f);
+    if (!r && h && !(f & LR_LOADFROMFILE) && ((ULONG_PTR)n >> 16) == 0 && (ULONG_PTR)n >= 0x8000)
+        r = li(h, (LPCSTR)((ULONG_PTR)n & 0x7FFF), t, cx, cy, f);      /* lowered by REXSETUP (rexpe_low_resids) */
+    return r;
 }
 
 /* ---- dialogs --------------------------------------------------------------- */

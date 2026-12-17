@@ -1516,22 +1516,18 @@ REXAPI HRESULT WINAPI rex_SHGetDesktopFolder(void **f)
     if (f) *f = NULL;
     return E_NOTIMPL;                              /* no shell namespace before NT 4 */
 }
-REXAPI HRESULT WINAPI rex_SHGetFolderLocation(HWND w, int csidl, HANDLE t, DWORD r, void **pidl)
-{
-    typedef HRESULT (WINAPI *P)(HWND, int, HANDLE, DWORD, void **);
-    P h = (P)host12("SHELL32.DLL", "SHGetFolderLocation");
-    if (h) return h(w, csidl, t, r, pidl);
-    if (pidl) *pidl = NULL;
-    return E_NOTIMPL;
-}
-/* SHGetMalloc: an IMalloc over the process heap */
+/* SHGetFolderLocation: shimapi50.c */
+/* SHGetMalloc: an IMalloc over the task allocator (CoTaskMemAlloc), the one
+ * REXSHIM's PIDLs and strings come from */
+LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);
+LPVOID WINAPI rex_CoTaskMemRealloc(LPVOID p, SIZE_T n);
+void WINAPI rex_CoTaskMemFree(LPVOID p);
 typedef struct { void **vt; } RX12_MALLOC;
 static HRESULT WINAPI im_qi(RX12_MALLOC *t, REFIID r, void **o) { (void)r; *o = t; return S_OK; }
 static ULONG WINAPI im_ref(RX12_MALLOC *t) { (void)t; return 1; }
-static void *WINAPI im_alloc(RX12_MALLOC *t, SIZE_T n) { (void)t; return HeapAlloc(GetProcessHeap(), 0, n ? n : 1); }
-static void *WINAPI im_realloc(RX12_MALLOC *t, void *p, SIZE_T n)
-{ (void)t; return p ? HeapReAlloc(GetProcessHeap(), 0, p, n ? n : 1) : HeapAlloc(GetProcessHeap(), 0, n ? n : 1); }
-static void WINAPI im_free(RX12_MALLOC *t, void *p) { (void)t; if (p) HeapFree(GetProcessHeap(), 0, p); }
+static void *WINAPI im_alloc(RX12_MALLOC *t, SIZE_T n) { (void)t; return rex_CoTaskMemAlloc(n); }
+static void *WINAPI im_realloc(RX12_MALLOC *t, void *p, SIZE_T n) { (void)t; return rex_CoTaskMemRealloc(p, n); }
+static void WINAPI im_free(RX12_MALLOC *t, void *p) { (void)t; if (p) rex_CoTaskMemFree(p); }
 static SIZE_T WINAPI im_size(RX12_MALLOC *t, void *p) { (void)t; return p ? HeapSize(GetProcessHeap(), 0, p) : (SIZE_T)-1; }
 static int WINAPI im_did(RX12_MALLOC *t, void *p) { (void)t; return p ? 1 : -1; }
 static void WINAPI im_min(RX12_MALLOC *t) { (void)t; }
@@ -1541,9 +1537,12 @@ static RX12_MALLOC g_im = { g_imvt };
 REXAPI HRESULT WINAPI rex_SHGetMalloc(void **m)
 {
     typedef HRESULT (WINAPI *P)(void **);
+    typedef HRESULT (WINAPI *PC)(DWORD, void **);
     P h = (P)host12("SHELL32.DLL", "SHGetMalloc");
+    PC cg = (PC)host12("OLE32.DLL", "CoGetMalloc");
     if (h) return h(m);
     if (!m) return E_INVALIDARG;
+    if (cg && cg(1 /* MEMCTX_TASK */, m) == S_OK && *m) return S_OK;   /* the allocator of CoTaskMemAlloc */
     *m = &g_im;
     return S_OK;
 }
