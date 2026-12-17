@@ -27,3 +27,6 @@ err
 .DS_Store
 Thumbs.db
 *.err
+
+# graphify: the graph is committed, its cache is not
+graphify-out/cache/
