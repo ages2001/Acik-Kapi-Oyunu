@@ -155,6 +155,10 @@ U BOOL WINAPI rexu_EnumResourceTypesW(HMODULE m, RX7_REST fn, LONG_PTR lp)
 U UINT WINAPI rexu_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, LPCWSTR file)
 {
     char s[256], k[256], f[MAX_PATH];
+    extern FARPROC rexu_ini_shim(const WCHAR *file, const char *name);      /* rexuni6.c */
+    typedef UINT (WINAPI *P)(LPCWSTR, LPCWSTR, INT, LPCWSTR);
+    P sh = (P)rexu_ini_shim(file, "GetPrivateProfileIntW");
+    if (sh) return sh(sec, key, def, file);
     return GetPrivateProfileIntA(wa7(sec, s, sizeof s), wa7(key, k, sizeof k), def, wa7(file, f, sizeof f));
 }
 U HANDLE WINAPI rexu_BeginUpdateResourceW(LPCWSTR f, BOOL del)

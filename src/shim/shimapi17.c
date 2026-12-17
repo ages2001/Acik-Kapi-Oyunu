@@ -962,6 +962,8 @@ int rexsh_tok9x_override(const char *name);
 int rexsh_token_override(const char *name);
 int rexsh_stubw9x_override(const char *name);
 int rexsh_priv_override(const char *name);
+int rexsh_ini_override(const char *name);
+int rexsh_cmp_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -983,6 +985,8 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_tok9x_override(name)) return TRUE;          /* shimapi60.c: access tokens on Windows 9x */
     if (rexsh_token_override(name)) return TRUE;          /* shimapi48.c: token rights before Windows 2000 */
     if (rexsh_priv_override(name)) return TRUE;           /* shimapi48.c: privileges newer than the system */
+    if (rexsh_ini_override(name)) return TRUE;            /* shimapi72.c: profile files in UTF-16 */
+    if (rexsh_cmp_override(name)) return TRUE;            /* shimapi73.c: blanks under NORM_IGNORECASE on NT 3.1 */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

@@ -170,9 +170,35 @@ U BOOL WINAPI rexu_GetComputerNameW(LPWSTR b, LPDWORD n)
     return TRUE;
 }
 
+/* A profile file in UTF-16 (FF FE first): Windows 9x reads it as ANSI text
+ * and finds nothing.  REXSHIM reads and writes such files itself
+ * (src/shim/shimapi72.c); its function of that name is returned for one,
+ * NULL for every other file. */
+FARPROC rexu_ini_shim(const WCHAR *file, const char *name)
+{
+    char f[MAX_PATH], p[MAX_PATH * 2]; HANDLE h; BYTE mark[2]; DWORD got = 0; int i, sep = 0; HMODULE m;
+    if (!file) return NULL;
+    wa6(file, f, sizeof f);
+    for (i = 0; f[i]; i++) if (f[i] == '\\' || f[i] == '/' || f[i] == ':') sep = 1;
+    p[0] = 0;
+    if (!sep) { UINT n = GetWindowsDirectoryA(p, MAX_PATH - 2); if (n && p[n - 1] != '\\') lstrcatA(p, "\\"); }
+    lstrcatA(p, f);
+    h = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    if (!ReadFile(h, mark, 2, &got, NULL)) got = 0;
+    CloseHandle(h);
+    if (got != 2 || mark[0] != 0xFF || mark[1] != 0xFE) return NULL;
+    m = GetModuleHandleA("REXSHIM.DLL");
+    if (!m) m = LoadLibraryA("REXSHIM.DLL");
+    return m ? GetProcAddress(m, name) : NULL;
+}
+
 U DWORD WINAPI rexu_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR def, LPWSTR out, DWORD n, LPCWSTR file)
 {
     char s[256], k[256], d[1024], f[MAX_PATH]; char *buf; DWORD r, i;
+    typedef DWORD (WINAPI *P)(LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, DWORD, LPCWSTR);
+    P sh = (P)rexu_ini_shim(file, "GetPrivateProfileStringW");
+    if (sh) return sh(sec, key, def, out, n, file);
     if (!out || !n) return 0;
     buf = (char *)HeapAlloc(GetProcessHeap(), 0, n * 2 + 2);
     if (!buf) return 0;
@@ -199,6 +225,9 @@ U DWORD WINAPI rexu_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR d
 U BOOL WINAPI rexu_WritePrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR val, LPCWSTR file)
 {
     char s[256], k[256], v[2048], f[MAX_PATH];
+    typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR);
+    P sh = (P)rexu_ini_shim(file, "WritePrivateProfileStringW");
+    if (sh) return sh(sec, key, val, file);
     return WritePrivateProfileStringA(wa6(sec, s, sizeof s), wa6(key, k, sizeof k), wa6(val, v, sizeof v),
                                       wa6(file, f, sizeof f));
 }

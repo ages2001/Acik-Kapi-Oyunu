@@ -517,6 +517,10 @@ static const char *const REX_SHIM_APIS[] = {
     "ImmLockIMC", "ImmUnlockIMC", "ImmGetIMCLockCount", "ImmCreateIMCC", "ImmDestroyIMCC", "ImmLockIMCC", "ImmUnlockIMCC", "ImmGetIMCCLockCount", "ImmGetIMCCSize", "ImmReSizeIMCC", "SHCreateStreamOnFileEx", "SHCreateStreamOnFileW", "SHCreateStreamOnFileA",
     /* batch 71: RPCRT4 proxy/stub DLL helpers (NT 3.1, NT 3.5) */
     "NdrDllRegisterProxy", "NdrDllUnregisterProxy", "NdrDllGetClassObject", "NdrDllCanUnloadNow", "NdrOleAllocate", "NdrOleFree", "CStdStubBuffer_QueryInterface", "CStdStubBuffer_AddRef", "CStdStubBuffer_Connect", "CStdStubBuffer_Disconnect", "CStdStubBuffer_Invoke", "CStdStubBuffer_IsIIDSupported", "CStdStubBuffer_CountRefs", "CStdStubBuffer_DebugServerQueryInterface", "CStdStubBuffer_DebugServerRelease", "NdrCStdStubBuffer_Release", "IUnknown_AddRef_Proxy", "IUnknown_Release_Proxy",
+    /* batch 72: profile (.INI) files in UTF-16 (NT 3.x, Windows 9x) */
+    "GetPrivateProfileStringW", "GetPrivateProfileStringA", "GetPrivateProfileIntW", "GetPrivateProfileIntA", "GetPrivateProfileSectionW", "GetPrivateProfileSectionA", "WritePrivateProfileStringW", "WritePrivateProfileStringA", "WritePrivateProfileSectionW", "WritePrivateProfileSectionA",
+    /* batch 73: comparing without regard to case: blanks and control characters (NT 3.1) */
+    "CompareStringW", "lstrcmpiW", "lstrcmpiA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -24,6 +24,8 @@
 #include "rexcorel.h"
 #include "rexbulk.h"
 #include "rexlegacy.h"
+#include "rexosver.h"
+#include "../setup/rexshort.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -377,6 +379,61 @@ static int prep_inplace(const char *instdir, const char *arg)
     return 0;
 }
 
+/* The common "Open" dialog, for REXLDR started without a program.  The
+ * structure is the one of Windows NT 3.1 / 95 (76 bytes); COMDLG32 is loaded
+ * on demand.  Returns 0 when the user cancels. */
+static int pick_program(char *out)
+{
+    typedef struct {
+        DWORD lStructSize; HWND hwndOwner; HINSTANCE hInstance; LPCSTR lpstrFilter; LPSTR lpstrCustomFilter;
+        DWORD nMaxCustFilter, nFilterIndex; LPSTR lpstrFile; DWORD nMaxFile; LPSTR lpstrFileTitle; DWORD nMaxFileTitle;
+        LPCSTR lpstrInitialDir, lpstrTitle; DWORD Flags; WORD nFileOffset, nFileExtension; LPCSTR lpstrDefExt;
+        LPARAM lCustData; void *lpfnHook; LPCSTR lpTemplateName;
+    } OFN;
+    typedef BOOL (WINAPI *P)(OFN *);
+    HMODULE m = LoadLibraryA("COMDLG32.DLL");
+    P get = m ? (P)GetProcAddress(m, "GetOpenFileNameA") : NULL;
+    OFN o;
+    if (!get) die("Usage: REXLDR <program.exe> [arguments]\n\nNo program was given.");
+    ZeroMemory(&o, sizeof o);
+    out[0] = 0;
+    o.lStructSize = sizeof o;
+    o.lpstrFilter = "Programs and installers (*.exe)\0*.exe\0All files (*.*)\0*.*\0";
+    o.lpstrFile = out; o.nMaxFile = MAX_PATH;
+    o.lpstrTitle = REX_NAME " - choose the program or installer to run";
+    o.Flags = 0x00001000UL | 0x00000800UL | 0x00000004UL;     /* OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY */
+    return get(&o) && out[0];
+}
+
+/* After a program was chosen in the dialog: an icon that starts it through
+ * REXLDR next time - an item in the "RetroExtender" group of Program Manager
+ * (NT 3.x), a Desktop shortcut elsewhere.  Asked once per choice. */
+static void offer_shortcut(const char *self, const char *instdir, const char *target)
+{
+    char name[80], msg[400], ico[MAX_PATH], *dot;
+    rex_strlcpy(name, rex_basename(target), sizeof name);
+    dot = strrchr(name, '.'); if (dot) *dot = 0;
+    wsprintfA(msg, "%.200s will be prepared and started.\n\nDo you also want an icon that starts it with RetroExtender next time?",
+              rex_basename(target));
+    if (MessageBoxA(NULL, msg, REX_NAME, MB_ICONQUESTION | MB_YESNO) != IDYES) return;
+    if (rex_detect_shell(rex_detect_tier()) == REX_SHELL_PROGMAN) {
+        char cmd[MAX_PATH * 2 + 8]; const char *q1 = strchr(self, ' ') ? "\"" : "", *q2 = strchr(target, ' ') ? "\"" : "";
+        wsprintfA(cmd, "%s%s%s %s%s%s", q1, self, q1, q2, target, q2);
+        /* Program Manager cannot read 32 bit icons: RetroExtender's 16 colour one */
+        rex_path_join(instdir, "REX16.ICO", ico, MAX_PATH);
+        if (GetFileAttributesA(ico) == 0xFFFFFFFF) rex_strlcpy(ico, self, MAX_PATH);
+        if (rex_progman_begin("RetroExtender")) { rex_progman_additem(cmd, name, ico, 0); rex_progman_end(); }
+    } else {
+        char desk[MAX_PATH], lnk[MAX_PATH], ln[120], args[MAX_PATH + 4], dir[MAX_PATH];
+        if (!rex_desktop_dir(desk, MAX_PATH)) return;
+        wsprintfA(ln, "%s (RetroExtender).lnk", name);
+        rex_path_join(desk, ln, lnk, MAX_PATH);
+        wsprintfA(args, "\"%s\"", target);
+        rex_dirname(target, dir, MAX_PATH);
+        rex_make_lnk(lnk, self, args, dir, target, 0, "Started with RetroExtender");
+    }
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char self[MAX_PATH], instdir[MAX_PATH];
@@ -421,8 +478,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         while (*p == ' ' || *p == '\t') p++;
         args = p;
     }
-    if (target[0] == '\0')
-        die("Usage: REXLDR <target.exe> [arguments]\n\nNo target was given.");
+    if (target[0] == '\0') {
+        /* started with no program (the "RetroExtender" icon): ask for one */
+        if (!pick_program(target)) return 0;
+        args = "";
+        offer_shortcut(self, instdir, target);
+    }
 
     /* resolve to a full path */
     {
@@ -436,6 +497,21 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     /* profile <target>.RXP */
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
+    if (GetFileAttributesA(profile) == 0xFFFFFFFF) {
+        /* a program started through REXLDR with no profile of its own gets a
+         * default one.  Today's programs and their installers refuse a
+         * Windows older than Windows 7 by its version number alone (Mozilla's
+         * Firefox 115 installer on NT 3.1: "requires Microsoft Windows 7 or
+         * newer"), so the default is the Windows 7 SP1 compatibility mode -
+         * unless the machine has a system-wide mode, which CompatMode=default
+         * selects.  The programs this one starts inherit the profile
+         * (REX_PROFILE), an installer's real setup included. */
+        char gm[40]; int global;
+        rexos_global_get(gm, sizeof gm); global = gm[0] != 0;
+        WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", profile);
+        WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", profile);
+        WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", global ? "default" : "WIN7", profile);
+    }
     ini = rex_ini_load(profile);
     if (ini) {
         force_core  = rex_ini_get_bool(ini, REX_PROFILE_SECTION, "ForceCore", 1);

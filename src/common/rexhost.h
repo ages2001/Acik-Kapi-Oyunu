@@ -328,6 +328,54 @@ static int rexh_nls(const char *fn)
     }
     return old;
 }
+/* Profile (.INI) files in UTF-16: a host whose own functions cannot read one
+ * (NT 3.1, measured with INITEST; Windows 9x has no Unicode profile files)
+ * gets REXSHIM's, which do such files themselves and pass every other file
+ * on (shimapi72.c).  NT 3.x is asked with a file of its own; NT 4.0 and
+ * later read them. */
+static int rexh_ini(const char *fn)
+{
+    static const char *const names[] = {
+        "GetPrivateProfileStringW", "GetPrivateProfileStringA", "GetPrivateProfileIntW", "GetPrivateProfileIntA",
+        "GetPrivateProfileSectionW", "GetPrivateProfileSectionA", "WritePrivateProfileStringW",
+        "WritePrivateProfileStringA", "WritePrivateProfileSectionW", "WritePrivateProfileSectionA" };
+    static int old = -1; int i;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) break;
+    if (i == (int)(sizeof names / sizeof names[0])) return 0;
+    if (old < 0) {
+        DWORD v = GetVersion();
+        if (v & 0x80000000UL) old = 1;
+        else if (LOBYTE(LOWORD(v)) >= 4) old = 0;
+        else {
+            char dir[MAX_PATH], f[MAX_PATH]; HANDLE h; DWORD wr;
+            static const WCHAR body[] = L"[a]\r\nb=7\r\n";
+            old = 1;
+            if (GetTempPathA(MAX_PATH, dir) && GetTempFileNameA(dir, "rxi", 0, f)) {
+                h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (h != INVALID_HANDLE_VALUE) {
+                    WriteFile(h, "\xFF\xFE", 2, &wr, NULL);
+                    WriteFile(h, body, sizeof body - sizeof(WCHAR), &wr, NULL);
+                    CloseHandle(h);
+                    if (GetPrivateProfileIntA("a", "b", 0, f) == 7) old = 0;
+                    WritePrivateProfileStringA(NULL, NULL, NULL, f);
+                }
+                DeleteFileA(f);
+            }
+        }
+    }
+    return old;
+}
+/* Comparing without regard to case: a host that calls a space and a
+ * carriage return equal that way (NT 3.1, measured with SCTEST) gets
+ * REXSHIM's functions, which check the system's "equal" again with case
+ * (shimapi73.c). */
+static int rexh_cmp(const char *fn)
+{
+    static int old = -1;
+    if (lstrcmpA(fn, "lstrcmpiW") && lstrcmpA(fn, "lstrcmpiA") && lstrcmpA(fn, "CompareStringW") && lstrcmpA(fn, "CompareStringA")) return 0;
+    if (old < 0) old = !(GetVersion() & 0x80000000UL) && lstrcmpiA(" ", "\r") == 0;
+    return old;
+}
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
  * already (completion ports, pipes); this adds NT 4.0. */
@@ -421,6 +469,8 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_sysinfo(fn)) return 1;
     if (fn[0] != '#' && rexh_storage(fn)) return 1;
     if (fn[0] != '#' && rexh_nls(fn)) return 1;
+    if (fn[0] != '#' && rexh_ini(fn)) return 1;
+    if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

@@ -437,14 +437,19 @@ static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
     if (m == RX_WM_NOTIFYFORMAT && r == 0 && l == RX_NF_QUERY && IsWindow(h)) return IsWindowUnicode(h) ? 2 : 1;
     return r;
 }
+int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74.c: STM_SETIMAGE on NT 3.x */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r = SendMessageA(h, m, w, l);
+    LRESULT r;
+    if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
+    r = SendMessageA(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r = SendMessageW(h, m, w, l);
+    LRESULT r;
+    if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
+    r = SendMessageW(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 

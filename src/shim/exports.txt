@@ -1731,6 +1731,21 @@ CStdStubBuffer_DebugServerRelease        rex_CStdStubBuffer_DebugServerRelease
 NdrCStdStubBuffer_Release                rex_NdrCStdStubBuffer_Release
 IUnknown_AddRef_Proxy                    rex_IUnknown_AddRef_Proxy
 IUnknown_Release_Proxy                   rex_IUnknown_Release_Proxy
+# shimapi72.c: profile (.INI) files in UTF-16 (NT 3.x, Windows 9x)
+GetPrivateProfileStringW                 rex_GetPrivateProfileStringW
+GetPrivateProfileStringA                 rex_GetPrivateProfileStringA
+GetPrivateProfileIntW                    rex_GetPrivateProfileIntW
+GetPrivateProfileIntA                    rex_GetPrivateProfileIntA
+GetPrivateProfileSectionW                rex_GetPrivateProfileSectionW
+GetPrivateProfileSectionA                rex_GetPrivateProfileSectionA
+WritePrivateProfileStringW               rex_WritePrivateProfileStringW
+WritePrivateProfileStringA               rex_WritePrivateProfileStringA
+WritePrivateProfileSectionW              rex_WritePrivateProfileSectionW
+WritePrivateProfileSectionA              rex_WritePrivateProfileSectionA
+# shimapi73.c: comparing without regard to case: blanks and control characters (NT 3.1)
+CompareStringW                           rex_CompareStringW
+lstrcmpiW                                rex_lstrcmpiW
+lstrcmpiA                                rex_lstrcmpiA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

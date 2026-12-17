@@ -18,6 +18,9 @@ setup — **without modifying a single operating-system file.**
 > on **NT 4.0 / 9x**, and a native-tooling + packaging role on **NT 3.x**. See
 > [docs/COMPAT-MATRIX.md](docs/COMPAT-MATRIX.md) for the full, honest table.
 
+**Just want to use it?** Read the [User Manual](MANUAL.md): install, run a
+program, remove - in a few steps.
+
 ---
 
 ## How it works
@@ -198,4 +201,4 @@ one-core-api (shorthorn-project), dotnet9x, dotnet48-win98, cncnet-win98,
 KernelEx, and the BlackWingCat Windows 2000 Extended Kernel. Closed-source
 analysis uses morluto/REA and Ghidra.
 
-Licensed under the MIT License — see [LICENSE](LICENSE).
+Licensed under the GNU General Public License, version 2 — see [LICENSE](LICENSE).
