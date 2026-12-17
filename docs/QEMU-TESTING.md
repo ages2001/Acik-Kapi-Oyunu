@@ -32,6 +32,25 @@ the oldest guests. For a visible window drop `-display none`; for headless CI us
 Boots confirmed during development: **Windows NT 3.1** (to the logon screen) and
 **Windows 95** (to the desktop) — see `docs/img/`.
 
+## Windows NT 3.51 (multiprocessor kernel + MPS HAL) under TCG
+
+The NT 3.51 SP5 test tree uses the multiprocessor kernel and HALMPS.  Under
+QEMU's TCG it stops at the kernel banner ("1 System Processor ...
+MultiProcessor Kernel", idle loop at 8000724Dh) when the emulator runs at
+full speed, and starts when the host is busy - a timing race (measured:
+alone it hangs, two instances side by side both start).  Two options make it
+start every time:
+
+```sh
+qemu-system-i386 -M pc -m 512 -cpu coreduo,level=2 -smp 1 -vga std \
+  -rtc base=localtime -icount shift=auto \
+  -drive file=NT351.raw,format=raw,if=ide,index=0
+```
+
+`level=2` limits the CPUID leaves (the kernel faults at start with the full
+list), `-icount shift=auto` ties guest time to executed instructions.  The
+same run also lost keyboard and mouse input without `-icount`.
+
 ## Trying REX inside the guest (from REX.iso)
 
 The CD's `TEST\APP.EXE` imports `GetTickCount64` + `SetFilePointerEx`, which are
