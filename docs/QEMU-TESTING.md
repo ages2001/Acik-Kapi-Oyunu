@@ -38,18 +38,17 @@ The NT 3.51 SP5 test tree uses the multiprocessor kernel and HALMPS.  Under
 QEMU's TCG it stops at the kernel banner ("1 System Processor ...
 MultiProcessor Kernel", idle loop at 8000724Dh) when the emulator runs at
 full speed, and starts when the host is busy - a timing race (measured:
-alone it hangs, two instances side by side both start).  Two options make it
+alone it hangs, two instances side by side both start).  One option makes it
 start every time:
 
 ```sh
-qemu-system-i386 -M pc -m 512 -cpu coreduo,level=2 -smp 1 -vga std \
+qemu-system-i386 -M pc -m 512 -cpu coreduo -smp 1 -vga std \
   -rtc base=localtime -icount shift=auto \
   -drive file=NT351.raw,format=raw,if=ide,index=0
 ```
 
-`level=2` limits the CPUID leaves (the kernel faults at start with the full
-list), `-icount shift=auto` ties guest time to executed instructions.  The
-same run also lost keyboard and mouse input without `-icount`.
+`-icount shift=auto` ties guest time to executed instructions.  A run without
+it that did start later lost keyboard and mouse input.
 
 ## Trying REX inside the guest (from REX.iso)
 
