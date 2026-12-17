@@ -1,0 +1,109 @@
+/*
+ * shimhost.h - REXSHIM: "does the host really have this function?"
+ * by ages2001
+ *
+ * Included by every shimapi*.c after its other headers.
+ *
+ * KERNEL32 of Windows 95 / 98 / ME exports many NT functions only as stubs:
+ * "xor eax,eax / mov cl,<arguments> / jmp <common routine>", which sets
+ * ERROR_CALL_NOT_IMPLEMENTED and returns (read from the Windows 95 RTM and
+ * Windows 98 files: CreateIoCompletionPort, MoveFileExA, LockFileEx,
+ * SetHandleInformation and every *W function share such entry points).  A
+ * lookup that finds one of these has not found the function: GetProcAddress
+ * inside REXSHIM answers NULL for them, so each "use the host's, else our
+ * own" decision picks REXSHIM's implementation there.  The *W functions are
+ * left alone - on 9x they belong to REXUNI.
+ * (rexh_9x_stub() in src/common/rexhost.h is the same test at install time.)
+ */
+#ifndef SHIMHOST_H
+#define SHIMHOST_H
+
+#include <windows.h>
+
+static FARPROC rexsh_gpa(HMODULE m, LPCSTR n)
+{
+    FARPROC p = (GetProcAddress)(m, n);
+    if (p && (GetVersion() & 0x80000000UL) && ((ULONG_PTR)n >> 16) != 0) {
+        const BYTE *c = (const BYTE *)p; int L = lstrlenA(n);
+        if (L && n[L - 1] != 'W' && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) return NULL;
+    }
+    return p;
+}
+#define GetProcAddress rexsh_gpa
+
+
+/* SystemParametersInfo: REXSHIM's own queries get the same answers a program
+ * gets (shimapi23.c: work area, non-client metrics, ... on hosts that fail
+ * them).  shimapi23.c defines REXSH_NO_SPI and reaches the system. */
+#ifndef REXSH_NO_SPI
+BOOL WINAPI rex_SystemParametersInfoA(UINT, UINT, PVOID, UINT);
+BOOL WINAPI rex_SystemParametersInfoW(UINT, UINT, PVOID, UINT);
+#define SystemParametersInfoA rex_SystemParametersInfoA
+#define SystemParametersInfoW rex_SystemParametersInfoW
+#endif
+
+/* Device-syntax paths ("\\?\C:\..."): Windows NT 3.x takes them for network
+ * names (shimapi26.c).  REXSHIM's own calls of the path-taking functions go
+ * through the wrappers that remove the prefix there, so every batch accepts
+ * such a path whatever it does with it.  shimapi26.c itself defines
+ * REXSH_NO_DEVPATH and reaches the system's functions. */
+const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap);
+const char *rexsh_devpath_a(const char *in, char *buf, int cap);
+#ifndef REXSH_NO_DEVPATH
+HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+HANDLE WINAPI rex_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+BOOL WINAPI rex_CreateDirectoryW(LPCWSTR, LPSECURITY_ATTRIBUTES);
+BOOL WINAPI rex_CreateDirectoryA(LPCSTR, LPSECURITY_ATTRIBUTES);
+BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR, LPCWSTR, LPSECURITY_ATTRIBUTES);
+BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR);
+BOOL WINAPI rex_RemoveDirectoryA(LPCSTR);
+BOOL WINAPI rex_DeleteFileW(LPCWSTR);
+BOOL WINAPI rex_DeleteFileA(LPCSTR);
+DWORD WINAPI rex_GetFileAttributesW(LPCWSTR);
+DWORD WINAPI rex_GetFileAttributesA(LPCSTR);
+BOOL WINAPI rex_SetFileAttributesW(LPCWSTR, DWORD);
+BOOL WINAPI rex_SetFileAttributesA(LPCSTR, DWORD);
+HANDLE WINAPI rex_FindFirstFileW(LPCWSTR, LPWIN32_FIND_DATAW);
+HANDLE WINAPI rex_FindFirstFileA(LPCSTR, LPWIN32_FIND_DATAA);
+BOOL WINAPI rex_MoveFileW(LPCWSTR, LPCWSTR);
+BOOL WINAPI rex_MoveFileA(LPCSTR, LPCSTR);
+BOOL WINAPI rex_MoveFileExW(LPCWSTR, LPCWSTR, DWORD);
+BOOL WINAPI rex_MoveFileExA(LPCSTR, LPCSTR, DWORD);
+BOOL WINAPI rex_CopyFileW(LPCWSTR, LPCWSTR, BOOL);
+BOOL WINAPI rex_CopyFileA(LPCSTR, LPCSTR, BOOL);
+DWORD WINAPI rex_GetFullPathNameW(LPCWSTR, DWORD, LPWSTR, LPWSTR *);
+BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR, LPDWORD, LPDWORD, LPDWORD, LPDWORD);
+BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR, LPWSTR, DWORD, LPDWORD, LPDWORD, LPDWORD, LPWSTR, DWORD);
+UINT WINAPI rex_GetDriveTypeW(LPCWSTR);
+BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR);
+UINT WINAPI rex_GetTempFileNameW(LPCWSTR, LPCWSTR, UINT, LPWSTR);
+#define CreateFileW rex_CreateFileW
+#define CreateFileA rex_CreateFileA
+#define CreateDirectoryW rex_CreateDirectoryW
+#define CreateDirectoryA rex_CreateDirectoryA
+#define CreateDirectoryExW rex_CreateDirectoryExW
+#define RemoveDirectoryW rex_RemoveDirectoryW
+#define RemoveDirectoryA rex_RemoveDirectoryA
+#define DeleteFileW rex_DeleteFileW
+#define DeleteFileA rex_DeleteFileA
+#define GetFileAttributesW rex_GetFileAttributesW
+#define GetFileAttributesA rex_GetFileAttributesA
+#define SetFileAttributesW rex_SetFileAttributesW
+#define SetFileAttributesA rex_SetFileAttributesA
+#define FindFirstFileW rex_FindFirstFileW
+#define FindFirstFileA rex_FindFirstFileA
+#define MoveFileW rex_MoveFileW
+#define MoveFileA rex_MoveFileA
+#define MoveFileExW rex_MoveFileExW
+#define MoveFileExA rex_MoveFileExA
+#define CopyFileW rex_CopyFileW
+#define CopyFileA rex_CopyFileA
+#define GetFullPathNameW rex_GetFullPathNameW
+#define GetDiskFreeSpaceW rex_GetDiskFreeSpaceW
+#define GetVolumeInformationW rex_GetVolumeInformationW
+#define GetDriveTypeW rex_GetDriveTypeW
+#define SetCurrentDirectoryW rex_SetCurrentDirectoryW
+#define GetTempFileNameW rex_GetTempFileNameW
+#endif
+
+#endif

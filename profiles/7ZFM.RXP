@@ -1,0 +1,9 @@
+; Sample RetroExtender profile for the 7-Zip File Manager on Windows 2000/XP.
+; by ages2001
+;
+; Place next to the target executable as <exe-basename>.RXP (here 7ZFM.RXP).
+[RetroExtender]
+AutoRedirect=1          ; redirect missing modern APIs to REXSHIM.DLL
+ForceCore=1             ; load REXCORE.DLL for version spoofing / dynamic GPA
+SpoofVersion=5.1.2600   ; report Windows XP to the application
+Flags=0x0

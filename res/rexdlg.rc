@@ -1,0 +1,38 @@
+/* rexdlg.rc - shared RetroExtender compatibility dialogs (by ages2001) */
+/* Included by rexcfg.rc and rexprop.rc.
+ * Classic DIALOG templates on purpose: Windows NT 3.x cannot read DIALOGEX. */
+#include "../src/shell/rexcompat.h"
+
+IDD_CFG DIALOG 0, 0, 252, 214
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "RetroExtender - Compatibility Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    GROUPBOX        "Compatibility options for this application", -1, 7, 4, 238, 100
+    AUTOCHECKBOX    "Redirect missing modern APIs to REXSHIM", IDC_AUTOREDIR, 14, 18, 224, 10
+    AUTOCHECKBOX    "Load RetroExtender core (needed for the compatibility mode)", IDC_FORCECORE, 14, 32, 224, 10
+    AUTOCHECKBOX    "Report a single processor to the application", IDC_SINGLECPU, 14, 46, 224, 10
+    AUTOCHECKBOX    "Request DEP / NX opt-out at launch", IDC_NODEP, 14, 60, 224, 10
+    AUTOCHECKBOX    "Mark the application as DPI-unaware", IDC_HIDPI, 14, 74, 224, 10
+    AUTOCHECKBOX    "Synthesize a side-by-side (WinSxS) manifest", IDC_WINSXS, 14, 88, 224, 10
+    GROUPBOX        "Compatibility mode", -1, 7, 108, 238, 60
+    LTEXT           "Report Windows version as:", -1, 14, 123, 92, 10
+    COMBOBOX        IDC_SPOOF, 108, 121, 130, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_GNOTE, 14, 142, 150, 18
+    PUSHBUTTON      "System-wide default...", IDC_GLOBAL, 166, 146, 72, 14
+    LTEXT           "", IDC_PATH, 7, 172, 238, 16
+    DEFPUSHBUTTON   "Save", IDOK, 136, 192, 52, 16
+    PUSHBUTTON      "Cancel", IDCANCEL, 193, 192, 52, 16
+END
+
+IDD_GLOBAL DIALOG 0, 0, 232, 96
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "RetroExtender - System-wide Compatibility Mode"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT           "Windows version reported to every RetroExtender program that has no setting of its own:", -1, 7, 7, 218, 18
+    COMBOBOX        IDC_GMODE, 7, 30, 218, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "A program's own setting (its Compatibility Settings) always wins.", -1, 7, 50, 218, 18
+    DEFPUSHBUTTON   "OK", IDOK, 116, 74, 52, 16
+    PUSHBUTTON      "Cancel", IDCANCEL, 173, 74, 52, 16
+END

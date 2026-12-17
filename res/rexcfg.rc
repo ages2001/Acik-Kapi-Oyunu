@@ -1,0 +1,8 @@
+/* rexcfg.rc - REXCFG.EXE resources (icon + shared compat dialog) */
+/* by ages2001 */
+#include <windows.h>
+#include "../src/shell/rexcompat.h"
+
+IDI_APP ICON "REXAPP.ICO"
+
+#include "rexdlg.rc"

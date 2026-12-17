@@ -1,0 +1,1314 @@
+# Changelog
+
+All notable changes to RetroExtender are recorded here.
+Format loosely follows Keep a Changelog; versions follow SemVer.
+
+## [Unreleased] - towards 1.0
+
+IrfanView 4.76 and UltraISO 9.7 run on Windows NT 3.1; the Windows 95 text,
+list view and system-parameter behaviour the common controls expect; the
+Windows 95 loader's rules for patched images. **by ages2001**
+
+### Added
+- **User-mode fibers on Windows NT 3.1** (`src/shim/shimapi13.c`):
+  ConvertThreadToFiber(Ex), CreateFiber(Ex), SwitchToFiber, DeleteFiber,
+  ConvertFiberToThread and IsThreadAFiber where KERNEL32 has none.  The switch
+  saves and loads the callee-saved registers, the stack pointer, the TIB's
+  exception list and stack limits and the x87 control word; a new fiber starts
+  under an exception frame that hands an unhandled exception to
+  UnhandledExceptionFilter.  Electron runs its whole main function on a fiber
+  and CHECKs IsThreadAFiber (measured with gdb on NT 3.1: int3 at
+  electron.exe+0x1843CC and exit code 80h before).
+- **GetLocaleInfo answers the later LCTYPEs** (`src/shim/shimapi33.c`, rule
+  `rexh_nls`): NT 3.1 refuses LOCALE_SISO639LANGNAME, LOCALE_SISO3166CTRYNAME,
+  LOCALE_SNAME and LOCALE_RETURN_NUMBER (measured with LCTEST: error 87); REXSHIM
+  answers them from its locale name table, the host keeps every query it
+  answers itself.  Only a host that refuses the query is routed there.
+  Chromium's UI language CHECK (GetUserDefaultUILanguage + GetLocaleInfoW)
+  stopped Electron here.
+- **Preferred UI language lists** (`src/shim/shimapi33.c`):
+  Get{Thread,Process,User,System}PreferredUILanguages,
+  Set{Thread,Process}PreferredUILanguages, Get/SetThreadUILanguage, as
+  MUI_LANGUAGE_NAME or MUI_LANGUAGE_ID multi-strings with the user and system
+  fallbacks merged as asked; these were "not implemented" stubs before.
+- **Task Scheduler 2.0 stand-in** (`src/shim/shimapi16.c`,
+  CLSID_TaskScheduler): connect, the root folder, empty task and folder lists,
+  "not found" for GetTask / DeleteTask; registering a task answers
+  SCHED_E_SERVICE_NOT_RUNNING, as Windows does with the service stopped.
+  Firefox's background-update task code asks for this class.
+- **Task dialog** (`src/shim/shimapi34.c`, comctl32 ordinals 344 / 345):
+  TaskDialog and TaskDialogIndirect built from an empty dialog template and
+  ordinary controls - main instruction, content, icons, expanded information,
+  progress bar (normal, marquee, states), radio buttons, custom buttons and
+  command links, common buttons, verification check box, footer, hyperlinks
+  (laid out word by word, a click sends TDN_HYPERLINK_CLICKED), the callback
+  notifications and the TDM_* messages including TDM_NAVIGATE_PAGE.  Before,
+  these were "not implemented" stubs and Electron's delay-load helper ended
+  the program when COMCTL32 ordinal 345 could not be found.  Checked on NT 3.1
+  with the new `TDTEST` probe (notifications, timer, TDM_CLICK_BUTTON,
+  results).
+- **GetProcAddress by ordinal** (`src/core/rexcore.c`, `include/rexordmap.h`):
+  a program asking a DLL for an ordinal the system's copy lacks (COMCTL32 345
+  through Electron's delay-load helper) gets REXSHIM's function of that name;
+  the ordinal table is now shared by REXCORE and the install-time binder.
+- **USERENV profile folders without USERENV.DLL** (`src/shim/shimapi10.c`):
+  GetUserProfileDirectoryA/W and GetProfilesDirectoryA/W answer with the
+  root of REXSHIM's special folders (%USERPROFILE% where set); they were
+  "not implemented" stubs, and Node's os.homedir() (libuv) failed with
+  "uv_os_homedir returned UNKNOWN" in Electron's main process on NT 3.1.
+- **POWRPROF and the WinHTTP proxy functions** (`src/shim/shimapi35.c`;
+  powrprof.dll and winhttp.dll served by REXSHIM where absent):
+  CallNtPowerInformation (battery state, power capabilities, processor clock
+  from the registry or measured with the time-stamp counter, execution
+  state, wake / sleep times), PowerDeterminePlatformRole(Ex),
+  GetPwrCapabilities, the suspend / resume and power-setting registrations;
+  WinHttpGetIEProxyConfigForCurrentUser from the user's Internet Settings,
+  WinHttpGetDefaultProxyConfiguration, WinHttpOpen / CloseHandle /
+  SetTimeouts / Set- and QueryOption on sessions, WinHttpCrackUrl,
+  WinHttpGetProxyForUrl (no PAC engine: the documented errors), and the
+  request functions failing as on a handle that cannot exist.  Chromium's
+  power monitor delay-loads POWRPROF: its absence ended Electron with
+  C000001Dh on NT 3.1.
+- **SHLWAPI path helpers, QISearch and memory streams**
+  (`src/shim/shimapi36.c`, SHLWAPI ordinals 12 / 219): PathFindExtension,
+  PathRemove / Add / RenameExtension, PathMatchSpec(Ex) with several
+  patterns, PathFileExists, PathIsDirectory, PathAdd / RemoveBackslash,
+  PathIsRoot, PathSkipRoot, PathFindNextComponent (ANSI and wide); QISearch;
+  SHCreateMemStream, CreateStreamOnHGlobal and GetHGlobalFromStream on one
+  IStream implementation (CreateStreamOnHGlobal was a "not implemented"
+  stub).  Chromium's file enumerator crashed on NT 3.1 when PathMatchSpecW
+  could not be found.
+- **The rest of Electron's delay-loaded DLLs** (`src/shim/shimapi37.c`):
+  UIAutomationCore (no clients: the Raise functions succeed, the reserved
+  values are sentinel objects), WTSQuerySessionInformation for the console
+  session and WTSFreeMemory, UnDecorateSymbolName, PDH processor-time
+  counters from the processor performance information,
+  InitPropVariantFromCLSID and VariantCompare, CryptUIDlgViewCertificateW as
+  a task dialog, and the documented failures of SSPI credentials, the DHCP
+  client API, RoGetAgileReference, Media Foundation (MFGetSystemTime and
+  MFFrameRateToAverageTimePerFrame computed) and the WinTrust catalog
+  functions.  Each was a function whose absence the delay-load helper turns
+  into a crash.
+- **SDDL** (`src/shim/shimapi38.c`): ConvertStringSidToSid,
+  ConvertSidToStringSid, ConvertStringSecurityDescriptorToSecurityDescriptor
+  and ConvertSecurityDescriptorToStringSecurityDescriptor (ANSI and wide)
+  where ADVAPI32 lacks them - SID strings and the SDDL aliases, owner,
+  group, DACL and SACL with their flags, ACE types A / D / AU / AL / ML,
+  rights as numbers or codes; descriptors built in NT's self-relative
+  layout, LocalAlloc'd.  They were "not implemented" stubs; Chromium's
+  CHECK on the "WD" (Everyone) SID ended Electron's child-process launch on
+  NT 3.1.  Byte-compared with the new `SDTEST` probe.
+- **Job objects without Windows 2000** (`src/shim/shimapi40.c`):
+  CreateJobObject, OpenJobObject, AssignProcessToJobObject,
+  TerminateJobObject, IsProcessInJob, Set/QueryInformationJobObject on an
+  event object of REXSHIM's own; kill-on-close (on CloseHandle - REXSHIM's
+  on NT 3.x, 4.0 and 9x - and when the maker ends), the active-process
+  limit, accounting, the process id list and the completion-port messages.
+  Memory, time and priority limits are recorded, not enforced.  These were
+  "not implemented" stubs: Chromium could not start its network service
+  (a utility process put into a kill-on-close job) and restarted it without
+  end on NT 3.1.
+- **Data protection** (`src/shim/shimapi39.c`): CryptProtectData /
+  CryptUnprotectData with a per-user (or machine) key file and
+  HMAC-SHA256 counter-mode encryption plus an HMAC-SHA256 tag;
+  CryptProtectMemory / CryptUnprotectMemory.  Chromium's os_crypt reported
+  "This function is only valid in Windows NT mode" on NT 3.1.  The key file
+  is as private as the user's folder (see the file's comment).
+- **DiscardVirtualMemory / OfferVirtualMemory / ReclaimVirtualMemory**
+  (Windows 8.1, shimapi37.c) and **MEM_RESET** in VirtualAlloc
+  (`src/core/rexcore.c`) where the system refuses it: decommit and commit
+  again with the same protection.  PartitionAlloc's CHECK on the discard
+  ended Electron's browser process on NT 3.1 after a minute.
+- **REX_TRACE** also lists every child process REXCORE starts (and every
+  refused CreateProcess) with its command line.
+- **MMDevAPI** ActivateAudioInterfaceAsync (ordinal 17): E_NOTIMPL.
+- **LoadImageA/W** (`src/shim/shimapi41.c`): LR_LOADFROMFILE for .ico,
+  .cur and .bmp files and icon / cursor groups from resources, with the best
+  image of the group for the size asked (LookupIconIdFromDirectoryEx), 1-32
+  bit DIBs scaled to the size asked; NT 3.1's LoadImage did not exist and
+  Electron reported "Failed to load image from path ...icon.ico" (gone on NT
+  3.1, checked in Electron's log).
+- **ReadDirectoryChangesW where the system has none** (NT 3.x, 9x;
+  `src/shim/shimapi42.c`): a listing of the directory (and its subdirectories
+  when asked) compared after each FindFirstChangeNotification signal, reported
+  as FILE_NOTIFY_INFORMATION records (added, removed, renamed old/new,
+  modified); synchronous, overlapped with an event, on REXSHIM's completion
+  ports or with a completion routine; CancelIo / CancelIoEx / CloseHandle end a
+  pending call with ERROR_OPERATION_ABORTED.  Checked on NT 3.1 with the new
+  `RDTEST` probe; Chromium's "DNS hosts watch failed to start" is gone.
+- **IP Helper and NLA** (`src/shim/shimapi43.c`, rule `rexh_net`): one
+  picture of the IP configuration from the system's GetAdaptersAddresses
+  (XP), its GetAdaptersInfo (98, NT 4.0 SP4, 2000) or the TCP/IP settings in
+  the registry (NT 3.x, NT 4.0, 95; the adapter's hardware address from
+  NetBIOS), with the loopback interface; from it GetAdaptersAddresses in the
+  Vista layout (also over XP's, which lacks OnLinkPrefixLength, gateways and
+  LUIDs), GetAdaptersInfo, GetPerAdapterInfo, GetNetworkParams,
+  GetIpAddrTable, GetIfTable / GetIfEntry, GetIpForwardTable, GetBestRoute(2),
+  GetBestInterface(Ex), GetInterfaceInfo, GetAdapterIndex,
+  GetUnicastIpAddressTable, GetIpInterfaceEntry, the ConvertInterface*
+  functions, if_indextoname / if_nametoindex and GetComputerNameEx's DNS
+  names.  NotifyAddrChange / NotifyRouteChange / CancelIPChangeNotify and
+  NotifyIpInterfaceChange / NotifyUnicastIpAddressChange / NotifyRouteChange2 /
+  CancelMibChangeNotify2 work from a watcher that compares the picture every
+  two seconds.  WSALookupServiceBegin/Next/End answer NS_NLA (one network per
+  connected interface, NLA_INTERFACE and NLA_CONNECTIVITY records).  All were
+  "not supported" stubs: Chromium logged "WSALookupServiceBegin failed with:
+  120" and "Failed to read DnsConfig" on NT 3.1.  Structure layouts checked
+  against the SDK headers for x86 and x64; the new `IPTEST` probe shows what a
+  system answers.
+- **Core Audio over waveOut / waveIn** (`src/shim/shimapi44.c`,
+  CLSID_MMDeviceEnumerator through CoCreateInstance): IMMDeviceEnumerator,
+  IMMDeviceCollection, IMMDevice, IMMEndpoint, IPropertyStore (friendly
+  names, device format, form factor), IAudioClient / 2 / 3 in shared mode
+  (32-bit float mix format at the device's rate, 16/24/32-bit PCM and float
+  client formats, 10 ms engine period, event-driven or polled),
+  IAudioRenderClient, IAudioCaptureClient, IAudioClock / 2,
+  ISimpleAudioVolume, IAudioStreamVolume, IAudioSessionControl / 2 and
+  IAudioEndpointVolume, one endpoint per waveOut / waveIn device.  Chromium
+  plays and records only through WASAPI ("CoCreateInstance(MMDeviceEnumerator)
+  failed: 80040154" on NT 3.1, no low-latency audio on any system before
+  Vista).  Checked on NT 3.1 without a sound device (no endpoints,
+  E_NOTFOUND for the default one) with the new `AUTEST` probe, and with a
+  sound card (QEMU AC'97 driven by AUDIONT 1.2, output written to a WAV
+  file): two endpoints named after the codec ("Speakers (SigmaTel
+  STAC9700/9783/9784)"), a 4 s 440 Hz tone recorded without a gap (one lost
+  half-wave), the clock at 48 kHz.  Client buffers are 100 ms at least and
+  ten 10 ms blocks are queued at the device: with 20 ms the thread, woken by
+  NT 3.1's coarse timer, kept the card fed a quarter of the time.  Recording
+  checked on NT 3.1 with QEMU's silent input (48 640 frames a second).
+  Windows 95 RTM with WINAUDIO 1.2 on the same AC'97: "Speakers (WIN AC'97
+  Intel ICH compatible)", a 4 s 440 Hz tone without a gap.
+- **Media Foundation platform** (`src/shim/shimapi45.c`) where the system
+  has no Media Foundation: MFStartup / MFShutdown, the whole IMFAttributes
+  store (every value type, compare, copy, lock, by index), IMFMediaType,
+  IMFSample with IMFMediaBuffer (MFCreateMemoryBuffer,
+  MFCreateAlignedMemoryBuffer, contiguous copies), the WAVEFORMATEX(TENSIBLE)
+  conversions, and MFTEnumEx / MFEnumDeviceSources answering what a Windows
+  without codecs or capture devices answers (S_OK, none).  Chromium logged
+  "Failed to start Media Foundation" on NT 3.1.  GUIDs checked against the
+  SDK headers; the objects checked under Wine with a functional test.
+- **Notification area under Program Manager** (`src/shim/shimapi46.c`):
+  Shell_NotifyIconW / A and Shell_NotifyIconGetRect where SHELL32 has none -
+  a small always-on-top "Notification Area" window in the bottom right
+  corner shared by every program of the session (icons, tooltips, balloons
+  with NIN_BALLOON* notifications, NIS_HIDDEN, GUID items, the mouse
+  messages of NOTIFYICON_VERSION 0-4).  When the program holding the window
+  ends, "TaskbarCreated" is broadcast and the programs add their icons again.
+  Electron logged "Unable to create status tray icon" on NT 3.1.
+- **MMCSS** (`src/shim/shimapi9.c`): AvSetMmThreadCharacteristics gives the
+  thread the priority of its task class (time-critical for "Audio", "Pro
+  Audio" and "Capture", highest otherwise) and returns a handle;
+  AvRevertMmThreadCharacteristics restores it, AvSetMmThreadPriority maps the
+  AVRT priorities.  They were "not supported" before.
+- **`ChildArgs`** profile key (`src/core/rexcore.c`, REXSETUP): switches
+  REXCORE inserts into the command line of every child process that runs the
+  same executable.  The Electron package sets `--ipc-connection-timeout=120`:
+  Chromium's helper processes end themselves when the browser's first IPC
+  reply takes longer than 15 seconds, which happened on the emulated NT 3.1
+  machine while the browser loaded the application ("Terminating current
+  process after 15 seconds with no connection", then "Network service crashed
+  or was terminated").
+- **`tools/checkconv.py`**: every REXSHIM export checked against the
+  system's calling convention and argument size (MinGW and Open Watcom
+  objects; 5657 exports, two mismatches found and fixed - see below).
+- **Hang report** (`src/core/rexcore.c`, `REX_HANGDUMP=seconds` with
+  `REX_TRACE`): three times at that interval every other thread of the
+  process is suspended for a moment and its registers and EBP frame chain are
+  written as module+offset (Windows NT, x86).
+- **Probes** `IPTEST` (IP Helper and NLA answers, the registry values they
+  come from), `RDTEST` (ReadDirectoryChangesW records while a file is created,
+  written, renamed and deleted), `SDTEST` (SDDL conversions, as bytes), `FPTEST` (path functions with guard characters behind every
+  buffer), `TDTEST` (a task dialog with every element, closed by its own
+  callback timer), `LCTEST` (GetLocaleInfoW LCTYPEs and the UI language family,
+  from KERNEL32 and any DLL named) and `RUNWAIT` (runs a program, writes its
+  exit code and run time).
+- **Every DLL its own load address** (`src/setup/rexsetup.c` rebase pass,
+  `src/core/rexpe.c` `rexpe_rebase` / `rexpe_unbind` / `rexpe_span`): the
+  last step of an installation moves each 32-bit DLL of the program to an
+  address of its own (from 3C000000h down, largest first) and writes the
+  addresses to `REXBASE.INI`; `/PATCH=<file>` puts a replaced DLL back in its
+  place; `Rebase=0` turns it off.  Before Vista a DLL loaded away from its
+  preferred address costs private memory in every process; measured on NT 3.1
+  with Firefox 115 (XUL.DLL 113 MB) about 135 MB per process, and four
+  processes filled 1 GB of RAM plus paging file.  After the change Google Docs
+  and WhatsApp Web open in a content process with at least 113 MB of commit
+  left.  The relocation code was checked byte for byte against an
+  independent implementation on XUL.DLL (1.83 million fixups), NSS3.DLL and
+  REXSHIM.DLL.
+- **Local named pipes on Windows 9x** (`src/shim/shimapi30.c`): sections and
+  events in place of the pipes Windows 9x cannot offer - byte and message
+  pipes, overlapped I/O through REXSHIM's completion ports, CancelIo /
+  CancelIoEx, Peek / Transact / Call / WaitNamedPipe, handle state and info,
+  client and server process ids, inheritance and DuplicateHandle (the
+  handle is a section handle), broken-pipe detection when the other process
+  dies.  REXUNI's wide forms call them.  Verified on Windows 95 RTM with
+  `PITEST`.
+- **Directory handles on Windows 9x** (`src/shim/shimapi32.c`): CreateFile
+  with FILE_FLAG_BACKUP_SEMANTICS on a directory gives a handle REXSHIM
+  answers GetFileInformationByHandle, GetFileTime, GetFileType, GetFileSize,
+  GetFinalPathNameByHandle and NtQueryInformationFile for (Rust std::fs,
+  LMDB, Glean, Gecko's path resolution).
+- **GetFinalPathNameByHandle as Vista answers it** before Vista: from the
+  kernel's object name (NtQueryObject) through QueryDosDevice, with the
+  `\\?\` prefix and the VOLUME_NAME_* forms; directories too.
+- **`\\.\X:` and the device descriptor on Windows 9x** (`shimapi26.c`): a
+  VWIN32 handle that IOCTL_STORAGE_QUERY_PROPERTY answers (removable,
+  CD-ROM, vendor / product / revision from the registry's device entry).
+- **Crash report** (`src/core/rexcore.c`): with `REX_TRACE=file`, an
+  unhandled exception writes its code, module+offset, registers and every
+  stack value that points into a module to the trace file; the program's
+  own filter still runs.  It found the Windows 95 start-up crash below.
+- **Process times on Windows 9x**: GetProcessTimes answers the creation time
+  for any process REXSHIM is in (a small named section per process),
+  GetThreadTimes for the calling thread through a real handle; CPU times are
+  zero, not invented.  Firefox's process list on Windows 95 fills.
+- **Electron** (`packages/ELECTRON/`, `src/shim/shimapi31.c`): the
+  electron-legacy build (v44.10.2 win32-ia32, Chromium 152) with its sample
+  application; the functions it imports that REX lacked: GetAddrInfoW /
+  FreeAddrInfoW / GetNameInfoW, RtlGetLastNtStatus,
+  RtlImageDirectoryEntryToData, CertVerifyTimeValidity, and on Windows 9x
+  NtQueryInformationFile, NtSetInformationFile, NtWriteFile, NtDeleteKey;
+  REXUNI: FillConsoleOutputCharacterW, SetConsoleTitleW, WriteConsoleInputW.
+- **CryptoAPI hash provider** for hosts without CryptoAPI (NT 3.x, 95 RTM):
+  MD5, SHA-1, SHA-256/384/512; verified on NT 3.1 with `CRTEST`.
+- **Windows 9x: an empty service database** (REXUNI): OpenSCManager for
+  reading gives a handle, OpenService answers ERROR_SERVICE_DOES_NOT_EXIST;
+  and `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` opens its 9x
+  counterpart (`...\Windows\CurrentVersion`), with InstallDate in the NT form
+  from FirstInstallDateTime (Firefox's `sysinfo.osInfo`).
+- Probes `PITEST` (named pipes as multi-process programs use them), `CLTEST`
+  (CommandLineToArgvW / GetCommandLineW), `CRTEST` (hashes);
+  `REX_TRACE_FILES=1` adds every failing REXUNI file call to the trace.
+- Windows 95: Firefox crashed at start-up in UCRTBASE (CommandLine::Init):
+  SHELL32's CommandLineToArgvW there is a stub and REXSHIM handed the call
+  to it; REXSHIM's own parser now answers when the system's is a stub.
+- **DirectWrite: `REXDW.DLL`** (`src/dwrite/`, `tools/mkdwrite.sh`,
+  `docs/DIRECTWRITE.md`). No target of RetroExtender has `dwrite.dll`
+  (Windows 7+), and Firefox 115's SVG text and other "blob image" content
+  has no path without it - the program ended on such pages. REXDW.DLL is a
+  real implementation: Wine 11.0's dwrite with FreeType 2.14.3 linked in,
+  built from source for x86 (Pentium code) and x64. It needs no C runtime
+  DLL (own ~45 C functions; imports only KERNEL32, GDI32, USER32, ADVAPI32),
+  finds the system fonts of NT 3.x (`.FOT` stubs in `<windows>\SYSTEM`), of
+  Windows 9x (its own registry key) and the package's `REXFONTS`, and
+  implements the three undocumented gdi32 functions behind
+  `CreateFontFaceFromHdc` with `GetFontData`. `mkpkg.py --dwrite` adds it to
+  a package; `dwrite.dll` imports and `LoadLibrary("dwrite.dll")` reach it
+  through `REX_ALT_DLLS`. LGPL; licence texts and `SOURCES.TXT` are
+  installed with it.
+- **Firefox 115 runs in Windows 7 mode** (`packages/FF115/REXPKG.INI`:
+  `CompatMode=WIN7`). With the real version of NT 3.1 or Windows 95 it took
+  its GDI font list (it wants 6.1.7600 or later for the DirectWrite one),
+  and those systems' GDI cannot serve current fonts: emoji were `.notdef`
+  boxes on NT 3.1, CJK text had no width and DejaVu Sans no character map
+  on Windows 95. In Windows 7 mode all text goes through REXDW.DLL; the
+  font test page is right and anti-aliased on both (docs/EXAMPLE-FF115.md).
+- **Firefox 115 runs with content processes on Windows NT** (the package
+  no longer sets `MOZ_FORCE_DISABLE_E10S` there). Firefox 115 has no
+  Firefox Home / new tab page in a single process (its
+  `aboutHomeChannel` is "not implemented for this process" in the parent),
+  no service workers and no page thumbnails. With the process start fixed
+  (quoted program path, below) the multi-process browser runs on NT 3.1:
+  Firefox Home with search box and top sites, example.org in a content
+  process (`docs/img/ff115-nt31-home.png`). Windows 9x stays single-process
+  until it has named pipes (`Env.WIN9X`, `OnlyOn.WIN9X`).
+- **`Env.<tier>` and `OnlyOn.<tier>` in REXPKG.INI**: environment variables
+  and payload files for one kind of Windows only (NT31, NT35, WIN9X, NT4,
+  NT5, NT51, NT52X64).
+- **`RexHostVersion`** (REXCORE export): the real `GetVersion` value,
+  whatever compatibility mode is active. REXDW.DLL is bound like a
+  program's file and saw the mode's version, so in Windows 7 mode it left
+  the package's `REXFONTS` out of the system font collection.
+- **REXDW trace** (`REXDW_TRACE`, `REXDW_TRACE_API`, `REXDW_TRACE_MAX`;
+  docs/DIRECTWRITE.md): failed FreeType calls, exceptions in the font
+  back-end and Wine's WARN/FIXME/ERR lines; at level 2 every DirectWrite
+  call with its arguments and every glyph load. Wine's debug macros are
+  routed to it; the formatter is part of REXDW's own C library.
+- **`REXSETUP ... /PATCH=<file>`**: binds one replaced EXE or DLL of an
+  installed package (also `REXSHIM.DLL`, `REXDW.DLL`) to the host as Setup
+  did at install time - no reinstall for one rebuilt file.
+- **`REXCFG <program> /MODE=<key>`, `REXCFG /G /MODE=<key>`**: the
+  compatibility mode without a dialog, for scripts (exit code 0 / 1 / 2).
+- **Toolhelp on Windows NT 3.1, 3.5x and 4.0** (`src/shim/shimapi29.c`).
+  Those systems have no `CreateToolhelp32Snapshot`; REXSHIM's was a function
+  that failed. It now builds real snapshots: processes and threads from
+  ntdll's `NtQuerySystemInformation` (class 5; the record layout was read on
+  NT 3.1 with `TLTEST.EXE` and is checked against the calling process before
+  every use), modules from the process's image mappings with names from the
+  loader's module list, heaps of the calling process. `Process32First/Next`
+  (A and W), `Thread32First/Next`, `Module32First/Next` (A and W),
+  `Heap32ListFirst/Next`, `Heap32First/Next`, `Toolhelp32ReadProcessMemory`.
+  A snapshot is a section object, closed with `CloseHandle` as on Windows
+  2000. NT 3.1 records no parent process: `th32ParentProcessID` is 0 there.
+  On Windows 9x the *W forms are converted from the system's ANSI ones.
+- **PSAPI where there is no PSAPI.DLL** (NT 3.x, NT 4.0 without the
+  redistributable, Windows 9x): `EnumProcesses`, `EnumProcessModules(Ex)`,
+  `GetModuleFileNameEx`, `GetModuleBaseName`, `GetModuleInformation`,
+  `GetProcessMemoryInfo` (NT: the VM counters; 9x: the committed pages of the
+  address space, counted), `GetMappedFileName`, `GetProcessImageFileName`,
+  `EmptyWorkingSet`, and the K32* names of Windows 7's KERNEL32. Before,
+  the K32* functions only forwarded to PSAPI.DLL and failed without it -
+  Firefox's `about:support` stayed empty on NT 3.1 (`requestProcInfo`
+  rejected: `K32GetProcessMemoryInfo` failed for Firefox's own process).
+  `GetPerformanceInfo` counts processes and threads instead of saying 1.
+- **`NtQuerySystemInformation` class 5 in the Windows 2000 layout** on NT
+  3.1 ... 4.0 (converted from the system's shorter records) and on Windows
+  9x (built from Toolhelp), so programs for Windows 7 find the thread
+  records where they look.
+- **`GetProcessId` on Windows 9x**: the process whose kernel object the
+  handle refers to (handle table, as for `SetHandleInformation`); it
+  returned 0 for every handle but the calling process's.
+- **`DeviceIoControl(IOCTL_STORAGE_QUERY_PROPERTY)` on NT 3.x / 4.0**
+  (`src/shim/shimapi26.c`): the device descriptor from the drive geometry,
+  the SCSI address and the inquiry string in the registry; "bus unknown, no
+  vendor / product" for a drive that is not on a SCSI port. Firefox asks
+  this for three drives at every start (`Services.sysinfo.diskInfo`).
+- **The access-control helpers of NT 4.0 on NT 3.x and Windows 9x**
+  (`src/shim/shimapi24.c`): `SetEntriesInAclA/W`,
+  `GetExplicitEntriesFromAclA/W`, `GetNamedSecurityInfoA/W`,
+  `SetNamedSecurityInfoA/W`, `GetSecurityInfo`, `SetSecurityInfo` - built
+  from NT 3.1's own `Get/SetFileSecurity`, `RegGet/SetKeySecurity`,
+  `Get/SetKernelObjectSecurity`, `Get/SetUserObjectSecurity`, the ACL edited
+  as data. They were functions that failed; Firefox could not work out its
+  update directory (`SetEntriesInAclW`), which broke
+  `nsIWindowsShellService.createShortcut`, the update settings file and
+  `FileUtils.getDir("UpdRootD")` with errors in the console at every start.
+- **`CreateProcess` with a quoted program path on NT 3.x** (REXCORE, A and
+  W). Measured with `CPTEST.EXE` on NT 3.1: with no application name, a
+  quoted path in the command line fails with error 2 (unquoted, or given as
+  the application name, it starts); every newer creation and STARTUPINFO
+  flag is accepted and ignored. REXCORE locates the quoted program and
+  passes it as the application name. Firefox's helper processes start now
+  ("Failed to launch tab subprocess" is gone).
+- **`OpenThread` on Windows NT 3.1 ... 4.0** through `NtOpenThread` (it
+  could only open the calling thread): Firefox's process list has its
+  threads.
+- **Process ids of the Windows NT kind on Windows 9x**
+  (`src/common/rexpid.h`). 9x ids are 0xFFFxxxxx; Firefox keeps ids in
+  signed 32-bit variables and stops with `MOZ_RELEASE_ASSERT(IsInBounds)`
+  in `ContentParent::LaunchSubprocessResolve` once it sees one. A program
+  now gets the complement of the system's id from `GetCurrentProcessId`,
+  `GetProcessId`, `CreateProcess`, `GetWindowThreadProcessId`, the Toolhelp
+  lists, `EnumProcesses` and `NtQuerySystemInformation`, and `OpenProcess`
+  and the other id-taking calls turn it back. `REX_REALPIDS=1` switches
+  this off.
+- **`CPTEST.EXE`** (`src/test/cptest.c`): starts itself as a child with a
+  quoted / plain / explicit program name, each newer creation flag and
+  STARTUPINFO flag, and reports the exit code or the error.
+- **`TLTEST.EXE`** (`src/test/tltest.c`): the raw `NtQuerySystemInformation`
+  process records (this process, a child, the values to look for), Toolhelp
+  and PSAPI from the system or from a given REXSHIM.DLL.
+- **The empty `Policies` registry keys** (`src/setup/rexsetup.c`,
+  `rexunins.c`). `HKLM\SOFTWARE\Policies` and `HKCU\Software\Policies`
+  exist on every Windows since 2000 and programs open them without
+  expecting a failure - Firefox logged "Enterprise Policies: Unable to
+  access registry" at every start on NT 3.1 and Windows 95. REXSETUP
+  creates a missing one (`STDKEY` in UNINST.LOG); REXUNINS removes it again
+  if it is still empty.
+- **`HITEST.EXE`** (`src/test/hitest.c`): makes one of two sections
+  inheritable with `SetHandleInformation`, starts a child with the handle
+  values on its command line and reports what the child could map.
+- **`DWTEST.EXE`** (`src/test/dwtest.c`): DirectWrite probe - families of
+  the system font collection, glyph metrics, rasterised text as character
+  art; works through vtable slots, so it builds with Open Watcom.
+- **`tools/vmtest.py --memsave SEC:ADDR:SIZE:FILE`**: saves guest virtual
+  memory (QMP `memsave`), retried every second until the address is mapped -
+  for the stack and module headers of a program that sits in a Windows 9x
+  crash dialog.
+- **`DrawText` with the Windows 95 format bits** (`src/shim/shimapi22.c`).
+  NT 3.1's `DrawText` fails the whole call (`ERROR_INVALID_FLAGS`) when a bit
+  above 0xFFFF is set - `DT_MODIFYSTRING`, `DT_WORD_ELLIPSIS`,
+  `DT_RTLREADING`, ... - and ignores `DT_END_ELLIPSIS`, `DT_PATH_ELLIPSIS`
+  and `DT_EDITCONTROL`. A report-mode list view therefore drew **no labels at
+  all** (UltraISO's file lists were icons without names). REXSHIM now lays
+  such text out itself - line breaks, word wrap, the three kinds of
+  ellipsis, the last-visible-line rule, hidden / underline-only prefixes,
+  the modified string, `DrawTextEx`'s `uiLengthDrawn` - and gives each
+  finished line to the system as plain single-line text. `DrawTextA/W` and
+  `DrawTextExA/W` are bound to REXSHIM where the host refuses the new bits
+  (probed, not taken from a version number). The rules are NT 4.0's:
+  `TXTEST.EXE` draws 7711 cases (11 texts x 9 rectangles x 61 formats,
+  W / A / Ex) through the host and through REXSHIM and compares pixels,
+  return value, calculated rectangle, modified string and drawn length -
+  on NT 4.0 all agree except 13, every one right-aligned wrapped text with
+  `DT_END_ELLIPSIS`.
+- **`WM_NOTIFYFORMAT`** (`shimapi22.c`): `DefWindowProc` of NT 3.x answers 0
+  where Windows 95 / NT 4.0 say "ANSI" or "Unicode". A control that asks
+  again (`NF_REQUERY`) then sent its notifications in the wrong character
+  set. `SendMessageA/W` are bound to REXSHIM on NT 3.x and supply the answer
+  for windows that leave the message unanswered.
+- **`SystemParametersInfo`** (`src/shim/shimapi23.c`). Measured on NT 3.1
+  (`SPITEST.EXE`): every query after 0x24 fails with
+  `ERROR_INVALID_SPI_VALUE` - `SPI_GETNONCLIENTMETRICS`, `SPI_GETWORKAREA`,
+  `SPI_GETICONMETRICS`, wheel / hover / menu timings, the 0x1000 and 0x2000
+  ranges - and `SPI_GETICONTITLELOGFONT` with a size of 0 (the way the
+  ReactOS common controls ask) "succeeds" after four bytes, which gave every
+  list view a font of random width. REXSHIM asks the system first and
+  answers a failed query from what the system has: fonts from the system
+  font and the icon title font, sizes from `GetSystemMetrics`, the screen as
+  work area, absent features reported as off, documented defaults for
+  timings; a Vista-size `NONCLIENTMETRICS` is retried in the older size.
+  Bound on every system before Vista (those that do not know
+  `SPI_GETCLIENTAREAANIMATION`). Unknown *settings* still fail.
+- **Icons in any size without `DrawIconEx`** (`shimapi12.c`): on NT 3.1 /
+  3.5 `DrawIconEx` drew the icon unscaled and `CopyImage` could not resize,
+  so a 16 x 16 image list showed the top left quarter of each 32 x 32 icon.
+  Both now work from the icon's mask and colour bitmaps (`DI_MASK`,
+  `DI_IMAGE`, `DI_DEFAULTSIZE`, flicker-free brush, monochrome icons).
+- **OLE Automation types without OLEAUT32** (`src/shim/shimapi21.c`):
+  `SafeArray*` (create, vectors, lock, access, element get / put, redim,
+  copy), `SysReAllocString(Len)`, `VariantCopyInd`,
+  `VariantTimeToSystemTime`, `VariantChangeType(Ex)` for numbers, booleans
+  and strings; **`SHFileOperationA/W` without Explorer** (copy, move,
+  rename, delete, wildcards, name lists, confirmations); `ExtractIconExA`;
+  the `OleUI*` dialogs answer "dialog failed".
+- **Imports by ordinal from DLLs the host lacks** (`tools/mkords.py` ->
+  `include/rexords.h`): Delphi and C++Builder programs import OLEAUT32 by
+  ordinal. 365 ordinals of oleaut32, oledlg, shlwapi and olepro32, read from
+  the real export tables, are turned into imports by name when the DLL is
+  repointed at REXSHIM; an unknown ordinal becomes an unresolvable name
+  instead of binding to whatever REXSHIM has at that number.
+- **`LoadLibrary` stand-ins** (REXCORE, `include/rexdlls.h`):
+  `LoadLibrary(Ex)A/W` of a DLL the host lacks loads its stand-in -
+  `api-ms-win-crt-*` -> the app-local ucrtbase (also with a full path, as
+  Firefox's XPCOM glue asks), other API sets -> KERNEL32, the DLLs of the
+  missing / alternative lists -> REXSHIM. ReactOS's comctl32 delay-loads
+  uxtheme this way. Failed loads appear in the `REX_TRACE` log.
+- **Windows 9x kernel stubs are not functions** (`src/shim/shimhost.h`,
+  `rexhost.h`, REXCORE): KERNEL32 of 95 / 98 / ME exports many NT functions
+  as "xor eax,eax / mov cl,n / jmp" stubs that only set
+  `ERROR_CALL_NOT_IMPLEMENTED`. An import or a `GetProcAddress` that lands on
+  one goes to REXSHIM where REXSHIM implements the name, and inside REXSHIM
+  such an export counts as absent. `CreateIoCompletionPort`,
+  `GetQueuedCompletionStatus` and `PostQueuedCompletionStatus` go to
+  REXSHIM's user-mode ports together (Firefox: "Couldn't initialize the
+  broker services" on Windows 95).
+- **Packages**: `packages/IRFANV` (IrfanView 4.76), `packages/ULTRAISO`
+  (UltraISO 9.7, trial). A program without an icon gets a plain window
+  pictogram (`tools/mkappico.py`).
+- **Guest probes** (`build/build.sh test`): `LVTEST.EXE` (list view labels
+  through `LVN_GETDISPINFO`, virtual lists, `WM_NOTIFYFORMAT`, a `DrawText`
+  flag probe), `TXTEST.EXE` (text layout, host vs. REXSHIM), `SPITEST.EXE`
+  (which `SystemParametersInfo` queries the host answers, directly or
+  through REXSHIM).
+- **Tools**: `tools/vmctl.py click X Y W H` (absolute pointer),
+  `tools/vmtest.py --gdb PORT`, `tools/stdrelay.py` (one relay process per
+  guest connection for QEMU's `guestfwd=...-cmd:`), `tools/simrex.py` honours
+  imports by ordinal.
+
+- **Compatibility mode, per program and system-wide** (`src/common/rexosver.h`,
+  REXCORE, REXSHIM `shimapi10.c`, REXCFG, REXSETUP). As in KernelEx, the
+  Windows version a program is told it runs on can be chosen for one program
+  (profile key `CompatMode=<key>`) and as a default for all of them
+  (`REXCFG /G`, stored in `HKLM\SOFTWARE\RetroExtender`). One table lists
+  every DOS-based Windows from 95 on (95, 95 OSR2, 98, 98 SE, ME) and every
+  NT-based Windows from NT 3.1 to Windows 11 with the server editions
+  (NT 3.1, 3.5, 3.51, 4.0, 2000, XP, XP x64, Server 2003, Vista, 2008, 7,
+  2008 R2, 8, 2012, 8.1, 2012 R2, 10, Server 2016 / 2019 / 2022, 11,
+  Server 2025). `GetVersion`, `GetVersionExA/W` (plain and extended
+  structure: service pack, suite, product type, the DOS-based build word),
+  `RtlGetVersion`, `VerifyVersionInfoA/W` and `GetProductInfo` all answer
+  from the selected entry, whether imported or looked up with
+  `GetProcAddress`; `VerifyVersionInfo`, `RtlGetVersion` and
+  `GetProductInfo` joined the names REXCORE always takes over, so a mode can
+  be changed after installation. `ForceCore` now defaults to 1.
+  `SpoofVersion=maj.min[.build]` of older profiles is still read.
+- **REXCFG**: `REXCFG <profile | program.exe>` edits one program, `REXCFG`
+  or `REXCFG /G` the system-wide mode. REXSETUP adds a
+  "<name> Compatibility" item to the Program Manager group (NT 3.x) and
+  makes it the *Change* button of Add/Remove Programs (NT 4.0 / 9x and
+  later). The dialogs are classic `DIALOG` templates (NT 3.x cannot read
+  `DIALOGEX`), and saving keeps every profile line the dialog does not own.
+- **Device-syntax paths `\\?\C:\...`** (`src/shim/shimapi26.c`,
+  `src/uni/unidev.h`). Measured on NT 3.1: such a path fails with error 53
+  after 3.5 seconds - the system looks for a server named "?". Firefox uses
+  the prefix for everything under its profile's `storage` directory, so
+  IndexedDB, the Cache API and localStorage did not work there (YouTube
+  stopped at its placeholder page). On NT 3.x 27 path-taking file functions
+  are bound to REXSHIM and get the prefix removed (`\\?\X:\` -> `X:\`,
+  `\\?\UNC\server\share` -> `\\server\share`, anything else ->
+  `\\.\`); `GetFullPathNameW` puts it back in front of its result.
+  REXSHIM's own file calls go through the same wrappers. On Windows 9x
+  REXUNI removes the prefix when it converts a path for the ANSI call.
+- **`GetDiskFreeSpaceExA/W` for any directory** (`shimapi11.c`): the
+  emulation passed the directory to `GetDiskFreeSpace`, which on NT 3.x and
+  Windows 95 RTM takes a root only (`ERROR_INVALID_NAME`). The path is cut
+  down to its root (`X:\`, `\\server\share\`); `GetDiskFreeSpaceExA` and
+  `SHGetDiskFreeSpaceExA/W` are real functions now instead of "not
+  available" stubs.
+- **The screen as `\\\\.\\DISPLAY1`** (`shimapi12.c`, REXUNI). A program
+  opens the device `GetMonitorInfo` names with `CreateDC(NULL, name, ...)`.
+  Systems without multiple-monitor support (NT 3.x, NT 4.0, Windows 95 -
+  where the name comes from REXSHIM's own `GetMonitorInfo`) know the screen
+  as the driver "DISPLAY" only and fail the call. Firefox then registered no
+  screen: `screen.width` 0, and every dialog or secondary window clamped to
+  102 x 26 at (-102,-26) - created, "visible", and off the screen (found
+  with `WINLIST.EXE`). A page whose script ran long enough for the
+  "unresponsive script" dialog then waited for a dialog nobody could see
+  (YouTube stopped at its placeholder page). `CreateDCA/W` and
+  `CreateICA/W` are bound to REXSHIM on hosts without `GetMonitorInfo` and
+  open the screen for these names.
+- **A monitor's work area on NT 3.x** (`shimapi.c`): `GetMonitorInfoA` left
+  `rcWork` unset where `SPI_GETWORKAREA` does not exist. REXSHIM's own
+  `SystemParametersInfo` and path-taking file calls now go through its
+  emulation layers (`shimhost.h`) like a program's.
+- **`GetModuleHandleExW` takes its reference on Windows 9x**
+  (`shimapi2.c`): it counted on `GetModuleFileNameW` / `LoadLibraryW`,
+  stubs there. NSPR ends every thread with
+  `FreeLibraryAndExitThread(nss3.dll)`; without the matching reference the
+  second finished thread unloaded nss3.dll under the running ones (Firefox on
+  Windows 95: "invalid page fault in module <unknown>", page tables showed
+  the module's range unmapped). On Windows 9x REXSETUP also binds REXSHIM's
+  own *W imports (about eighty) to REXUNI.
+- **Windows 95's real Unicode text functions** (`src/uni/unidev.h`, REXUNI).
+  The export tables of Windows 95 RTM show which *W functions are not
+  stubs: `ExtTextOutW`, `TextOutW`, `GetTextExtentPointW`,
+  `GetTextExtentPoint32W`, `GetCharWidthW`; `MessageBoxW`, `MessageBoxExW`,
+  `wsprintfW`; the `FindResource` / `EnumResource` family,
+  `GetCommandLineW`, `lstrlenW`. REXUNI converted text for the ANSI calls
+  anyway - and with it the glyph-index strings (`ETO_GLYPH_INDEX`) Firefox
+  draws all text with, which came out as nothing. The text functions now go
+  to the system's own where they are real.
+- **Layered windows before Windows 2000** (`src/shim/shimapi28.c`).
+  `UpdateLayeredWindow` was answered "not implemented" on NT 3.x / 4.0 and
+  Windows 9x, and every see-through popup of Firefox - menus, panels,
+  permission doorhangers, tooltips - stayed an unpainted rectangle. REXSHIM
+  now does the system's part: it keeps the picture the program hands over,
+  takes the screen content behind the window while the window is not there
+  (just before it is shown; for newly covered parts just before a move or
+  resize - the window is subclassed for that), blends picture over backdrop
+  (per-pixel premultiplied alpha, constant alpha, colour key, opaque) and
+  draws the result, again after every `WM_PAINT`. The backdrop is a
+  snapshot: what changes behind an open popup shows through its transparent
+  parts only when it is next shown. `SetLayeredWindowAttributes` is not
+  emulated.
+- **`FillRect` with a system colour as brush** (`shimapi17.c`,
+  `rexh_sysbrush()`): `(HBRUSH)(COLOR_xxx + 1)` is taken for a brush handle
+  by NT 3.1's `FillRect` (its code: SelectObject, PatBlt, SelectObject), the
+  selection fails and the DC's own brush - white - fills. Firefox paints its
+  classic title bar that way: a white bar with the white caption text of the
+  menu bar on it. The value is translated for every program now, including
+  the colours a host lacks; hosts are probed at install time (NT 3.51 and
+  later translate themselves: `cmp eax,19h`).
+- **`ReadFile` / `WriteFile` with a NULL byte-count pointer**
+  (`shimapi26.c`): allowed together with `OVERLAPPED` since NT 4.0 /
+  Windows 2000; the KERNEL32 of NT 3.1, 3.5 and 3.51 stores a zero through
+  the pointer first (`mov dword ptr [esi],0`, read from all three) and the
+  program dies inside `ReadFile` (Firefox on a Stack Overflow page). Bound
+  to REXSHIM on NT 3.x.
+- **Byte-range locks and mapped views on Windows 9x** (`shimapi24.c`).
+  Measured on 95 RTM (`FSTEST.EXE`): with bytes 120..127 of a file locked,
+  reading the first page through a mapped view of that file faults; NT keeps
+  locks and mappings apart. SQLite's shared-memory file has its lock bytes in
+  the first mapped page, and Firefox died in its database code (exception
+  C0000006 in NSS3.DLL) as soon as the positioned I/O above let it get that
+  far. The emulated `LockFileEx` / `UnlockFileEx` now take their locks 2 GB
+  away from the offsets asked for (offset XOR 0x80000000, one-to-one, so
+  programs still exclude each other exactly).
+- **"MS Shell Dlg" / "MS Shell Dlg 2"** (REXSETUP, REXUNINS): the two names
+  are not fonts but entries of `HKLM\...\Windows NT\CurrentVersion\
+  FontSubstitutes`, which programs read themselves (Firefox uses
+  "MS Shell Dlg 2" for every button and field); NT 3.x / 4.0 and Windows 9x
+  have no such entries. For a package that names `REX_UIFONT`, REXSETUP adds
+  the missing ones (logged as `FONTSUB`; REXUNINS removes what is still its
+  own).
+- **Positioned `ReadFile` / `WriteFile` on Windows 9x** (`shimapi26.c`).
+  The DOS-based Windows refuses an `OVERLAPPED` structure for disk files
+  (`ERROR_INVALID_PARAMETER`); NT programs use it on ordinary handles to say
+  where to read or write - SQLite does every page access that way, and each
+  of Firefox's databases failed with "disk I/O error" ("The bookmarks and
+  history system will not be functional"). For disk files REXSHIM sets the
+  position and makes the call without the structure, both under one lock,
+  with NT's results (byte count in `InternalHigh`, `ERROR_HANDLE_EOF` for a
+  read at the end of the file).
+- **REXUNI: the buffer-size rules of the path functions** (`rexuni.c`).
+  `GetFullPathNameW(name, 0, NULL, NULL)` - "how large a buffer?" -
+  answered 0, the error value; SQLite asks exactly that before every open.
+  `GetFullPathNameW`, `GetCurrentDirectoryW`, `GetTempPathW`,
+  `GetEnvironmentVariableW`, `ExpandEnvironmentStringsW` and
+  `GetModuleFileNameW` now follow the system's rules for too small a buffer.
+  `CreateFileW` drops `FILE_SHARE_DELETE`, which Windows 9x rejects
+  (measured on 95 RTM).
+- **File handles on the emulated I/O completion ports of NT 3.1**
+  (`shimapi11.c`, `shimapi26.c`). The user-mode ports took posted packets
+  only; associating a file handle "succeeded" and nothing ever arrived - a
+  page that touched Web Audio waited for Firefox's audio pipes for ever
+  (Stack Overflow's challenge page). Now `ReadFile`, `WriteFile` and
+  `ConnectNamedPipe` on an associated handle run with an event of REXSHIM's
+  own, and a watcher thread queues a packet for every finished operation
+  (byte count, key, and for a failed one the error - `GetQueuedCompletionStatus`
+  then answers FALSE with the OVERLAPPED, as a real port does); operations
+  that finish at once queue their packet too; `CloseHandle` ends an
+  association and closes a port. On Windows 9x, which has no overlapped file
+  I/O, the association now fails with `ERROR_CALL_NOT_IMPLEMENTED` instead
+  of pretending.
+- **Fonts from memory** (`shimapi27.c`): `AddFontMemResourceEx` /
+  `RemoveFontMemResourceEx` on hosts before Windows 2000 - the block goes to
+  a file in the temporary directory and through `AddFontResource`; removed
+  and deleted again on `RemoveFontMemResourceEx` and at process end. Web
+  fonts and icon fonts of pages load with it. TrueType outlines only (those
+  systems cannot rasterise "OTTO" fonts; the program falls back as it does
+  for any rejected font), and the font is visible to other programs while
+  loaded. Files get names of REXSHIM's own (the number `GetTempFileName`
+  hands out can belong to a font that is still loaded), and files left by a
+  program that ended abnormally are removed at the next use.
+- **`REX_UIFONT`** (`shimapi23.c`): the menu / caption / message fonts of
+  NT 3.x / 4.0 and Windows 9x are raster fonts, which outline-only text
+  engines cannot use (Firefox drew its menus in a bold serif fallback). With
+  `Env=REX_UIFONT=Arial` in a profile, raster faces in the answers to
+  `SPI_GETNONCLIENTMETRICS`, `SPI_GETICONMETRICS` and
+  `SPI_GETICONTITLELOGFONT` are replaced by that face; size and weight stay
+  the system's. The FF115 and MYPAL packages set it.
+- **FF115 / MYPAL prefs**: `browser.tabs.remote.useCrossOriginOpenerPolicy`
+  and `...useCrossOriginEmbedderPolicy` off. In one-process mode a page that
+  asks for cross-origin isolation (WhatsApp Web) ended Firefox with
+  `MOZ_CRASH("CanSet failed for field(s): OpenerPolicy")`.
+- **World transforms on Windows 95 / 98 / ME** (`src/shim/shimapi27.c`).
+  `SetWorldTransform`, `GetWorldTransform` and `ModifyWorldTransform` are
+  stubs in the DOS-based GDI. Skia's GDI glyph rasteriser moves every glyph
+  into its bitmap with a world transform, so of each line of Firefox text
+  only the descenders appeared. On those hosts the transform is kept per DC:
+  translation and scaling become the window / viewport mapping (so every
+  drawing call follows), the previous mapping returns with the identity
+  transform; under a rotating or shearing transform glyph-index text is
+  drawn from `GetGlyphOutline` bitmaps made with the same matrix
+  (`RexXformText`, called by REXUNI's `ExtTextOutW`). Other drawing is not
+  rotated.
+- **`REXFONTS`: fonts a package brings** (`shimapi27.c`,
+  `tools/mkpkg.py --fonts`, `tools/fetchpacks.sh`, `tools/ttcsplit.py`).
+  The fonts of NT 3.x / 4.0 and Windows 9x stop at Western text; a browser
+  on today's web drew boxes for everything else (and for characters such as
+  the ellipsis in Firefox's own pages on NT 3.1). TrueType files in a
+  folder `REXFONTS` next to REXSHIM.DLL are added to the session's font
+  table while a program of the package runs and removed when it ends -
+  nothing is installed into the system. `fetchpacks.sh` builds
+  `runtime/fonts/` from the upstream releases: DejaVu Sans / Bold / Mono,
+  GNU FreeSerif and WenQuanYi Zen Hei (split out of its collection by
+  `ttcsplit.py`), with their licence texts. Not used on Windows 2000 and
+  later.
+- **Process and thread times, shutdown order on Windows 9x**
+  (`shimapi24.c`): `GetProcessTimes` / `GetThreadTimes` for the calling
+  process and thread give the start time and zero CPU time (the DOS-based
+  kernel keeps no such account; nothing is invented), other handles fail as
+  before; `Set/GetProcessShutdownParameters` keep and return the values.
+- **psapi under its own names, more shlwapi** (`exports.txt`,
+  `shimapi11.c`): `EnumProcessModules`, `EnumProcesses`,
+  `GetModuleFileNameExW`, `GetMappedFileNameA/W`,
+  `GetProcessImageFileNameA/W`, `QueryWorkingSet(Ex)`, `EmptyWorkingSet`,
+  `GetPerformanceInfo` (so far only as `K32...`); `PathGetDriveNumberA/W`,
+  `PathIsRelativeA/W`, `PathSearchAndQualifyW`, `SHStrDupA/W`.
+- **Package `packages/MYPAL`** (Mypal 78.0.2, Feodor2's Firefox 78 for
+  Windows XP).
+- **Guest probe `WINLIST.EXE`**: every top-level window with owner, state,
+  styles, rectangle, class and title.
+- **Networking on the NT 3.1 guest** (`tools/vmctl.py media`,
+  `tools/ntdetisa.py`, `NETTEST.EXE`, `docs/NT31-NOTES.md`): TCP/IP and the
+  RLTKLANT adapter driver (github.com/ages2001/RLTKLANT) installed from the
+  user's Windows NT 3.1 media; Firefox 115 reaches the real internet over
+  HTTPS through the build machine's proxy. See *Validated*.
+- **Guest probes**: `NETTEST.EXE` (Winsock 1.1: own address, one HTTP request
+  through a proxy), `VERTEST.EXE` (every version query a program can make,
+  for checking a compatibility mode), `FONTTEST.EXE` (`GetFontData` answers,
+  one font from two files, UTF-8 conversion), `FSTEST.EXE` (the file calls a
+  database library makes, ANSI and Unicode, each with result and error),
+  `SELTEST.EXE` (how many sockets `select` watches).
+- `tools/vmtest.py --put` creates the folders of its target (files can be
+  placed before the package is installed).
+
+### Fixed
+- **IndexedDB on Windows 9x** (Firefox: "IndexedDB UnknownErr:
+  ActorsParent.cpp:557" on 95 RTM, every page that stores data): Firefox's
+  QuotaManager names its files with the device-path prefix (`\\?\C:\...`,
+  dom.quotaManager.useDOSDevicePathSyntax), and REXSHIM's GetFileAttributesExW
+  (with CopyFileExW, GetDiskFreeSpaceExW, GetLongPathNameW and
+  PathSearchAndQualifyW) passed it on to the ANSI functions of 9x, which
+  answer ERROR_ACCESS_DENIED: the origin's `.metadata-v2` was never renamed
+  from its temporary name.  The prefix is now removed first
+  (`src/shim/shimapi11.c`).  Found with a rename test in Firefox itself:
+  `C:\...` renamed, the same path as `\\?\C:\...` failed with
+  NS_ERROR_FILE_ACCESS_DENIED.
+- **UnlockFileEx on Windows 9x** answers ERROR_NOT_LOCKED for a range that is
+  not locked, as NT does; 9x's UnlockFile says ERROR_LOCK_VIOLATION, which
+  SQLite turns into SQLITE_IOERR_UNLOCK (it accepts only ERROR_NOT_LOCKED when
+  it releases a read lock it may not hold).
+- **Large stack frames on new threads (Open Watcom builds)**: the x86
+  binaries are built without the run-time stack checks (they are wrong on
+  fiber stacks), so a function with a frame of a page or more could step over
+  the guard page of a fresh thread's stack; the fault cannot be reported on
+  that stack and the process ended with exit code 80h and no exception
+  (measured on NT 3.1 with gdb on NtTerminateProcess: Electron's browser
+  process, 2 s after the IP Helper watcher thread started).  Every Open
+  Watcom binary is now built with `-sg` and links REX's own `__GRO`
+  (`src/common/rexgro.c`), which touches such a frame a page at a time.
+- **RtlCaptureStackBackTrace on NT 3.1** (`src/shim/shimapi4.c`): NT 3.1's
+  ntdll adds into the hash without checking it for NULL (measured: access
+  violation at ntdll+0xC099 when Electron passed none).  REXSHIM walks the
+  EBP chain itself, frame 0 being the return address into the caller,
+  bounded by the stack limits of the thread or running fiber.
+- **RtlRunOnceBeginInitialize / Complete / ExecuteOnce** (shimapi2.c): own
+  NTSTATUS forms instead of the BOOL InitOnce functions (BeginInitialize
+  also took one argument too many off the stack); **vDbgPrintExWithPrefix**
+  is stdcall, as ntdll's.
+- **GetLongPathNameW / GetShortPathNameW without the system's**
+  (shimapi11.c): the roots "\\?\X:", "\\?\UNC\server\share" and
+  "\\server\share" are kept and looked up without the prefix; short names
+  come from each component's 8.3 name, and a missing component is
+  ERROR_FILE_NOT_FOUND (measured with the new `FPTEST` probe).
+- **comctl32 ordinals 380 / 381** (`src/core/rexpe.c`, `tools/simrex.py`):
+  380 is LoadIconMetric and 381 LoadIconWithScaleDown (they were swapped).
+- **Lazily made critical sections** (shimapi2.c, shimapi24.c, shimapi33.c):
+  made with `rexl_cs_once` (compare-and-swap), so no caller can enter one
+  before it is initialised (the first version of the UI language code also
+  waited for ever on its second call, measured with REX_HANGDUMP).
+- **User-mode completion ports on NT 3.1** (`src/shim/shimapi11.c`): the
+  program's event goes back into its OVERLAPPED in the program's own thread
+  as soon as the operation is under way, and the watcher thread only reads
+  the OVERLAPPED and signals that event.  Before, the watcher wrote the event
+  back after the operation ended - into memory the program may already have
+  reused once GetOverlappedResult had told it the operation was over.
+- **EventRegister / EventSetInformation** (`src/shim/shimapi9.c`): a
+  registration handle of its own instead of 0, and the provider information
+  classes of Windows 8 accepted; Chromium logged "Provider resistration
+  failure" when EventSetInformation answered ERROR_NOT_SUPPORTED.
+- **Open Watcom builds without stack probes** (`-s`): Watcom's `__CHK`
+  compares the stack pointer with the stack bottom it recorded for the thread
+  and would report a stack overflow on a fiber stack lying below it; the
+  system's guard page catches a real overflow as before.
+- **`SetHandleInformation` / `GetHandleInformation` were empty successes**
+  (`src/shim/shimapi11.c`) on the hosts without them (Windows 9x: kernel
+  stubs; NT 3.1 / 3.5: no export). Chromium's process launcher makes the
+  handles a child needs inheritable with exactly this call and passes their
+  values on the command line, so every Firefox child process started
+  without its shared memory and ended in `MOZ_RELEASE_ASSERT` in
+  `Preferences::InitSnapshot` (Windows 95: "exception 03H in module
+  XUL.DLL"). Now real: on Windows 9x the inherit bit of the handle's entry
+  in the process handle table is set (layout measured in the Windows 95 and
+  98 kernels - `DuplicateHandle` stores `bInherit` as bit 31 of the entry at
+  `[PDB+44h] + 4 + index*8`, index = handle on 95, handle/4 on 98 - and
+  re-checked at run time with three handles of its own before anything is
+  touched); on NT 3.x the handle is replaced under the same value by a
+  duplicate with the wanted flag, after the same has been proven with a
+  scratch handle and `NtQueryObject`. `HANDLE_FLAG_PROTECT_FROM_CLOSE`
+  fails with `ERROR_NOT_SUPPORTED`; a host where the checks do not hold gets
+  `ERROR_CALL_NOT_IMPLEMENTED` instead of a pretended success.
+- **`LCIDToLocaleName` / `LocaleNameToLCID` knew 12 locales**
+  (`src/shim/shimapi2.c`, `src/shim/rexlcid.h`, `tools/mklcid.py`) on
+  systems that cannot name their locales themselves (NT 3.x, Windows 95,
+  NT 4.0 before SP4). DirectWrite maps the language IDs of a font's name
+  table through it: NT 3.1's Arial Bold has a Danish style name ("fed"),
+  Danish had no name, the string was taken for English, and Arial Bold
+  became a font family of its own ("Arial fed"). The table now has the 414
+  locale identifiers Microsoft assigned, with script tags.
+- **Windows 95: Firefox 115 ended ~15 s after its window appeared** ("invalid
+  page fault in module <unknown> at 0000:00000026"). The crashed thread's
+  stack, read from the paused guest and symbolised, showed
+  `base::SharedMemory::Map` -> `IsSectionSafeToMap`: Chromium's IPC code
+  looks up `NtQuerySection` in ntdll with `GetProcAddress` and calls the
+  result unchecked; Windows 9x's ntdll has no such export, so the call went
+  to address 0 and ran into the interrupt vector table. REXSHIM now exports
+  `NtQuerySection` (`src/shim/shimapi10.c`): an NT host's own function is
+  used; on Windows 9x `SectionBasicInformation` is answered with the
+  section's size (measured by mapping it once) and `SEC_COMMIT` - Windows
+  9x has no image sections - and the other classes with their NT status.
+- **`VerifyVersionInfo` tested the wrong type bit for the platform id**
+  (`shimapi10.c`: 0x10 = `VER_SERVICEPACKMINOR` instead of 0x08) and ignored
+  the service pack, suite mask and product type; all eight type bits are
+  compared now, the four version fields as one number.
+- **REXCFG erased profile keys it does not show** (`Env`, `IatRelocate`,
+  ...): it rewrote the file from its six controls.
+- **Windows 95 would not load patched images** (`src/core/rexpe.c`,
+  REXSETUP): its loader refuses a DLL with a subsystem version above 4.0
+  ("expects a newer version of Windows") - DLL versions are now lowered on
+  every host; it walks the relocation table until an empty block, ignoring
+  the directory's size (page fault in KERNEL32) - the rebuilt table ends
+  with one; and it applies relocations page by page, expecting one block
+  per page in ascending order (fatal exception 0E) - old and new entries
+  are merged that way.
+- **A start-up routine writing into a read-only section** (`rexpe.c`): the
+  NT 3.1 start-up code zeroes section tails that newer linkers leave in
+  `.rdata`; such sections are made writable (UltraISO).
+- `SHFileOperationW` was a stub that reported failure; see above.
+
+### Validated on real systems (QEMU)
+- **UltraISO 9.7 on Windows NT 3.1**: main window with both file lists,
+  menus, the system's file dialogs; a file added to a new image, saved as
+  `D:\REXTEST.ISO`; the ISO read back on the build machine, content
+  identical.
+- **IrfanView 4.76 on Windows NT 3.1**: JPEG shown at 100 %, toolbar and
+  status bar.
+- **Firefox 115 on Windows NT 3.1** after these changes: page up, clean
+  exit; minimise / restore / close buttons drawn.
+- **Firefox 115 on Windows NT 3.1 on the real internet** (RLTKLANT + the
+  system's TCP/IP, QEMU user network restricted to the build machine's HTTPS
+  proxy, proxy CA installed through `distribution/policies.json`):
+  `https://example.com/` and `https://www.wikipedia.org/` load completely
+  with the padlock shown. After the `DISPLAY` and device-path entries above:
+  the Library window and the "Unresponsive script" dialog open on screen,
+  **the YouTube home page loads completely** (the dialog appears once - the
+  emulated CPU is slow - and "Continue" goes on), BBC with its pictures,
+  Wikipedia articles, the Google sign-in page. A YouTube watch page could not
+  be tested from the build machine: Google answers its address with an
+  "unusual traffic" CAPTCHA.
+- **NTDETECT with the ISA bus first** (`tools/ntdetisa.py`): Windows NT 3.1
+  with 1 GB lists the in-box network adapters and accepts a vendor
+  `OEMSETUP.INF`; Windows NT 4.0 and Windows XP SP3 boot and run with the
+  same patched file.
+- **Firefox 115 on Windows 95 RTM**: installs, starts, shows its window
+  with tab bar, address bar and a notification bar, all with readable text
+  (world-transform entry above). Open: Places reports its database as
+  "in use by another application"; the 16-colour display driver of the test
+  image; no network adapter set up yet.
+
+## [0.4.0] - 2026-11-12
+
+Firefox 115 draws its window and its text on Windows NT 3.1; DIB sections,
+glyph-index text and Vista COM classes for systems that have none; the rest
+of the Win32 API as honest "not available" functions. **by ages2001**
+
+### Added
+- **DIB sections on Windows NT 3.1** (`src/shim/shimapi17.c`). NT 3.1 has
+  no `CreateDIBSection`. REXSHIM keeps the program's pixel buffer, a real
+  GDI bitmap and a shadow copy, and merges them three ways at every drawing
+  call (rows the program changed go to the bitmap, pixels GDI changed come
+  back with the alpha byte cleared). On such a host 57 GDI32 / USER32
+  drawing functions (`BitBlt`, `TextOut`, `FillRect`, `SelectObject`,
+  `GdiFlush`, `GetObject`, ...) are bound to REXSHIM. `GetObject` answers
+  with a `DIBSECTION`; a caller's file-mapping section becomes the buffer.
+  Self-test on any host: `REX_TEST_NODIBSEC=1`.
+- **Text by glyph index** (`src/shim/shimapi18.c`): `ExtTextOut
+  (ETO_GLYPH_INDEX)` and `GetGlyphOutline(GGO_GLYPH_INDEX)` on NT 3.x,
+  `GetGlyphIndices`, `GetCharWidthI`, `GetCharABCWidthsI`,
+  `GetTextExtentPointI` on NT 3.x / NT 4.0 / 95, from each TrueType font's
+  own `cmap` table (formats 4 and 12, symbol fonts included).
+  `GGO_UNHINTED` is dropped before Windows 2000.
+- **COM classes of Windows Vista** (`src/shim/shimapi16.c`), created by
+  REXCORE's `CoCreateInstance` where the system has no such class:
+  `IApplicationAssociationRegistration` over `HKEY_CLASSES_ROOT`;
+  `IFileOpenDialog` / `IFileSaveDialog` shown as the host's classic common
+  dialog, with `IShellItem` / `IShellItemArray` over plain paths;
+  `SHCreateItemFromParsingName`. Firefox 115's URI fix-up service (address
+  bar, command-line URLs) and its file pickers depend on them on **every**
+  system before Vista, 2000 and XP included.
+- **REXCORE, always redirected** (now one list, `include/rexcorel.h`):
+  - `MultiByteToWideChar` / `WideCharToMultiByte` retry without the flags a
+    host refuses (`MB_ERR_INVALID_CHARS` on NT 3.1, `WC_NO_BEST_FIT_CHARS`,
+    `WC_ERR_INVALID_CHARS`);
+  - `GetEnvironmentVariableA/W` report `ERROR_ENVVAR_NOT_FOUND` where the
+    system leaves the last error untouched (NT 3.1);
+  - `RegQueryInfoKey`, `RegQueryValueEx`, `RegEnumKeyEx`, `RegEnumValue`,
+    `RegCreateKeyEx`, `RegOpenKeyEx` (A and W): NULL optional outputs are
+    safe on NT 3.x; `KEY_WOW64_*` is dropped before XP;
+  - `GetVersionExA/W` work on every host (NT 3.1 has none; the EX size is
+    refused before NT 4.0 SP6);
+  - `CoCreateInstance` (see above).
+- **The rest of the Win32 API as "not available" functions**
+  (`tools/mkbulk.py` -> `src/shim/shimgen2.c`, `include/rexbulk.h`): every
+  `__stdcall` function the mingw-w64 import libraries know, that at least
+  one supported system lacks and REXSHIM has no hand-written code for, gets
+  a body that pops its arguments and returns the failure its return type
+  documents (FALSE, `E_NOTIMPL`, `STATUS_NOT_IMPLEMENTED`, an error code by
+  family, NULL / `INVALID_HANDLE_VALUE`). None reports success. Functions
+  whose failure cannot be expressed (void, 64-bit results, locks,
+  interlocked operations, string helpers, ...) are not generated and are
+  listed with the reason in `tools/bulkskip.txt`.
+- **REXSHIM batch 19, what the import sweep found** (`shimapi19.c`):
+  `InterlockedCompareExchange` (missing on NT 3.x and Windows 95),
+  `RegisterClassExA` / `GetClassInfoExA` (NT 3.1), `SetWindowSubclass` /
+  `GetWindowSubclass` / `RemoveWindowSubclass` / `DefSubclassProc`
+  (comctl32 ordinals 410-413), `IsTextUnicode`, `GetBinaryTypeA/W`,
+  `EnumSystemLocalesA`, `GetStringTypeExW`, `CreateIconFromResourceEx`,
+  `EnumFontFamiliesExA`, `GetTextCharset`, `CoFileTimeNow`,
+  `CoGetCurrentProcess`, `CLSIDFromProgID`, the Winsock 2 event and
+  address functions on Winsock 1.1, `SHCreateDirectory[Ex]`,
+  `SHGetSettings`, `ImageNtHeader`, `GetModuleInformation`,
+  `StrCmpLogicalW`, and the DirectSound / DirectDraw / DirectInput /
+  Direct3D entry points for systems without that DirectX (they report "no
+  device").
+- **REXSHIM batches 14-15** (delay-load targets; Qt 5): see the file
+  headers. Display settings: `EnumDisplaySettingsA/ExA`,
+  `ChangeDisplaySettings[Ex]A/W` (the current mode only where the host
+  cannot switch). OpenGL pixel formats on NT 3.1 go to an installed
+  `OPENGL32.DLL` when there is one.
+- **REXUNI**: `BuildCommDCBW`, `GetProfileStringW`, `PeekConsoleInputW`,
+  `RegSetValueW`, `LookupAccountSidW`, `DdeInitializeW`,
+  `DdeCreateStringHandleW`, `DdeQueryStringW`, `GetStringTypeExW`,
+  `IsCharAlphaNumericW`, `VkKeyScanW`, `StartDocW`,
+  `GetCharABCWidthsFloatW`, `GetClipboardFormatNameW`, `GetCurrencyFormatW`.
+- **FATNT** (github.com/ages2001/FATNT, GPLv3): `mkpkg.py --fatnt DIR`
+  puts the FAT driver with long file names into a package. On Windows NT
+  3.1, when a `LongNames=1` program is to be installed on a FAT volume,
+  REXSETUP offers to install it (`FATINST.EXE`: `Fastfat.sys` is kept as
+  `Fastfat.sav`), asks for a restart and is then run again. Unattended:
+  `/FATNT`. `tools/fetchpacks.sh` fetches the driver.
+- **MultiMC 5** package recipe (`packages/MULTIMC`), `mkpkg.py
+  --rosrt-need DLL=EXPORT` (the ReactOS runtime DLL is used when the host's
+  own lacks that export), Windows NT 4.0 export database
+  (`tools/osexp/nt4.gz`, `tools/mkosexp.py`).
+- **Tools**: `simrex.py` checks delay-load imports and models `--rosrt`;
+  `tiercheck.py` reads export tables itself (very large tables no longer
+  lose names); `vmtest.py` finds NT 4.0's `\WINNT4` Startup folder and
+  takes `REX_KEYDELAY`.
+
+### Changed
+- **DIB transfers on NT 3.1 go as raw bitmap bytes** (`shimapi17.c`).
+  Measured there (640x400, 16-bit screen, `DIBBENCH.EXE`): `SetDIBits`,
+  `GetDIBits`, `StretchDIBits` and `SetDIBitsToDevice` take 38 - 56 ms in
+  any DIB format, `SetBitmapBits` / `GetBitmapBits` 1 ms. A DIB section
+  whose bitmap stores the program's own 32-bit format is synchronised with
+  those; an unscaled 32-bit `StretchDIBits` / `SetDIBitsToDevice` to the
+  screen is converted in the program, written raw into a device bitmap and
+  BitBlt'ed (5 ms instead of 47). The same path draws cairo's "both heights
+  negative" blit of a top-down DIB on the rows the program means; NT 3.1's
+  own `StretchDIBits` puts it two rows off.
+- The in-guest test driver no longer calls a live process a working
+  program: it reports the program's visible windows by title, and a system
+  error box ("Entry Point Not Found", "Application Error", ...) as FAILED.
+  `tools/vmtest.py --on-screen REF.png=KEYS` answers a screen that comes
+  back after every reboot (the NT logon prompt).
+- rexpe looks import names up in a hash table; one name may now be listed
+  for several shim DLLs (REXSHIM declines a `*W` function the 9x kernel
+  exports as a stub, REXUNI then takes it).
+- Firefox 115 package: `media.sanity-test.disabled` (the start-up graphics
+  self-test paints an off-screen window, which has no drawing surface
+  without a desktop compositor).
+- REXSETUP's Program Manager items are replaced, not duplicated, on a
+  reinstall (carried over from the 0.3.0 work, verified again here).
+
+### Fixed
+- **DIB sections came out monochrome on NT 3.1 at 16 bits** (`shimapi17.c`).
+  Where the host cannot hold the program's 32-bit bitmap, REXSHIM made one
+  "compatible" with the DC the program passed to `CreateDIBSection` - a
+  memory DC made a moment before (cairo, Qt), still holding its 1 x 1
+  monochrome bitmap, so the result was monochrome. Everything a program
+  painted with GDI on such a section lost its colours (Firefox's window
+  buttons were black squares), and a coloured brush on it could end the
+  program: NT 3.1's GDI server realises such a brush through an
+  uninitialised colour translation (`docs/NT31-NOTES.md`), CSRSS faults and
+  the program dies with exit status 0x80 - Firefox in four starts out of
+  six. The bitmap is now compatible with the screen. Six starts in one
+  session, six clean exits.
+- **`DrawEdge` and `DrawFrameControl` drawn as Windows 95 / NT 4.0 draw
+  them** (`shimapi20.c`, new; they were rough sketches - every caption
+  button got the same cross). All edge kinds with their soft, flat, mono
+  and diagonal variants; caption buttons (close, minimise, maximise,
+  restore, help), scroll arrows, the size grip, push buttons, check boxes,
+  3-state boxes, radio buttons with their image and mask, menu arrow, check
+  and bullet; pushed, inactive, checked, flat and mono states; the kind
+  taken from the same bits NT 4.0 looks at (Firefox passes
+  `DFCS_BUTTONPUSH` with its caption buttons). Glyph positions and sizes
+  per control size were measured on NT 4.0 (`tools/mkuitab.py` ->
+  `src/shim/shimui20.h`). `UITEST.EXE` (build/build.sh test) draws 1168
+  calls through the host and through REXSHIM and counts differing pixels:
+  on NT 4.0 all 104 `DrawEdge` calls and every control at its usual size
+  are identical; 126 calls differ, all of them unusual sizes (radio buttons
+  other than 12 / 13 pixels, check boxes of 24 and more, the help glyph
+  outside 16 x 14).
+- **Condition variables lost wake-ups** (`src/shim/shimapi2.c`). The
+  emulation kept one semaphore per condition variable; a wake-up released
+  for a thread that had not reached its wait yet was taken by whichever
+  thread waited next, and the first thread slept on. WebRender's software
+  compositor (render thread and SwComposite thread on one condition
+  variable) deadlocked on it while holding the window's present lock, and
+  Firefox froze at the first `WM_SETTEXT`. SRW locks, condition variables
+  and `InitOnce*` are rewritten on one set of wait queues keyed by the
+  object's address, every waiter with an event of its own: a wake-up goes
+  to one particular thread, nothing is allocated per lock (the old code
+  kept a critical section for every SRW lock ever used), SRW locks are no
+  longer recursive or owned (as on Windows), and `InitOnce*` waits per
+  object instead of under one process-wide lock. `src/test/rexsynct.c`
+  reproduces the old failure in seconds and passes on the new code.
+- **Global locks were initialised unsafely** ("exchange a flag, then
+  initialise"): a second thread could enter the critical section before
+  the first had finished initialising it. One helper (`rexl_cs_once`),
+  nine call sites in REXSHIM and REXUNI.
+- **App-local runtime DLLs were ignored where the system's is a known
+  DLL.** On NT 4.0 `MSVCRT.DLL` is mapped by the session manager (OLECNV32
+  imports it), so the ReactOS msvcrt REXSETUP put next to MultiMC was never
+  loaded ("_fstat64 could not be located in msvcrt.dll"). REXSETUP now asks
+  the system (`\KnownDlls` on NT, the KnownDLLs key on 9x); such a copy is
+  installed under an alias (`RXMSVCRT.DLL`) and the program's imports of
+  the original name are repointed at it.
+- `SHGetKnownFolderPath` on hosts without OLE32 (it allocated nothing and
+  failed; Firefox: "Profile Missing").
+- `GetQueuedCompletionStatusEx` on hosts without completion ports.
+- Hand-written exports that followed the generated block in
+  `src/shim/exports.txt` would have been dropped by the next
+  `mkstubs.py` run.
+
+## [0.3.0] - 2026-11-10
+
+Windows NT 3.1 as a real target for current programs; latest 7-Zip,
+WinRAR, CPU-Z and CPython; the ReactOS runtime. **by ages2001**
+
+### Added
+- **NT 3.1 loader support** (see `docs/NT31-NOTES.md`). REXSETUP / REXLDR
+  turn these on automatically on NT 3.1 (`IatRelocate=auto`):
+  - **IAT relocation** in rexpe. NT 3.1 binds imports by FirstThunk. Stolen
+    imports get their own null-terminated descriptors, and a
+    position-independent stub (the new entry point, also the first TLS
+    callback) copies the bound addresses into the original IAT. Keeper names
+    go into both the name table and the on-disk IAT.
+  - **Descriptors merged per DLL name.** NT 3.1 binds only the first
+    descriptor of a name. A descriptor whose every import is stolen is
+    dropped.
+  - **Uninitialised section tails zeroed** before any code runs. NT 3.1
+    fills a section's VirtualSize beyond SizeOfRawData with the following
+    file bytes; the stub keeps the TLS index slot.
+  - **DLL subsystem version lowered** on NT 3.x (STATUS_INVALID_IMAGE_FORMAT).
+- **REXCORE**:
+  - **Forwarder resolution in GetProcAddress.** NT 3.1's own GetProcAddress
+    does not follow forwarders such as the api-ms-win-* contract DLLs
+    programs ship. A missing target falls back to REXSHIM.
+  - **LoadLibraryExA/W override** (applies even where the host has the
+    functions). Before Windows 7, `LOAD_LIBRARY_SEARCH_*` becomes
+    `LOAD_WITH_ALTERED_SEARCH_PATH` or the system folder, and the image
+    resource flags become `LOAD_LIBRARY_AS_DATAFILE`.
+  - **UTF-8 in MultiByteToWideChar / WideCharToMultiByte** where the host
+    has no `CP_UTF8` (NT 3.1). Firefox's XPCOM start-up reads its paths
+    and `dependentlibs.list` as UTF-8.
+  - **CreateThread / CreateRemoteThread** with `lpThreadId = NULL` (NT 3.1
+    writes through it) and `STACK_SIZE_PARAM_IS_A_RESERVATION` before NT 5.
+  - **VirtualAlloc** (NT 3.x): re-committing committed pages applies the
+    new protection, as later Windows do.
+  - **CreateWindowExA/W**: an `HWND_MESSAGE` parent becomes a hidden tool
+    window where message-only windows do not exist (NT 3.x / 4.0, 9x).
+  - **EnumDisplayDevicesA/W** on NT 3.x go to REXSHIM (the NT 3.1 export of
+    that name has a different, callback-based signature).
+- **rexpe, Winsock on systems without ws2_32**: imports by ordinal from
+  `ws2_32.dll` are rewritten as imports by name when WSOCK32 serves them
+  (the two DLLs number 10-12 differently), and an ordinal import that stays
+  bound now counts as the descriptor's keeper (before, such a descriptor
+  could be dropped and its ordinal imports left unbound).
+- **REXSHIM software random generator** where CryptoAPI is missing (NT 3.x,
+  95 before OSR2) for `RtlGenRandom` / `BCryptGenRandom` / `CryptGenRandom`:
+  SHA-256 over a key seeded from kernel tables, clocks and timer jitter,
+  re-keyed after each request. Weaker than an OS entropy source; documented
+  as such.
+- **`Neuter=dll:export[:argbytes]`** in `REXPKG.INI` (with `NeuterMaxTier`):
+  the export's first instruction becomes `ret`. Firefox's mozglue DLL
+  blocklist hooks `LdrLoadDll` in a way NT 3.1's loader cannot take, so
+  `DllBlocklist_Initialize` is neutered there.
+- **Delay-load imports**:
+  - imports by ordinal of a function the host lacks (shell32 #155/#190,
+    shlwapi #437, winspool #203, msi.dll) are rewritten as imports by name,
+    so the delay helper's `GetProcAddress` reaches REXSHIM.
+  - `msi.dll` is renamed to REXSHIM where Windows Installer is missing.
+  - `tools/simrex.py` checks delay-load imports as well.
+- **REXSHIM batch 14** (40 functions reached through delay loads, found in
+  Firefox 115's xul.dll): CommandLineToArgvW, EnumDisplaySettings[Ex]W,
+  EnumDisplayDevicesW, GetAncestor, GetGUIThreadInfo, GetLastInputInfo,
+  GetCursorInfo, AnimateWindow, window-station / desktop calls, device and
+  WinEvent notifications, AddFontResourceExW, GetFontUnicodeRanges,
+  GetTextExtentPointI, SetLayout, the pixel-format calls, PrintDlgExW,
+  GetDefaultPrinterW, IsOS and the msi calls.
+- **COM apartments without OLE32's CoInitializeEx**: REXSHIM keeps a
+  per-thread record, so `CoGetApartmentType` reports the apartment a thread
+  asked for (Firefox asserts its MTA thread is an explicit MTA).
+- **Long file names on 8.3 file systems**:
+  - `LongNames=1` installs to a drive that keeps long names (NT 3.1: NTFS /
+    HPFS), or stops with a plain message.
+  - `PAYLOAD.RXA` carries the payload in one 8.3-named file
+    (`tools/mkrxa.py`, `mkpkg.py --rxa`).
+  - `REX_DATADIR` holds per-user data and TEMP on that drive.
+  - REXSHIM falls back to its own special folders where SHGetFolderPath is
+    missing.
+- **ReactOS runtime** (`mkpkg.py --rosrt`, `tools/fetchpacks.sh`). From the
+  ReactOS 0.4.15 release (LGPL / GPL): comctl32 6, gdiplus, msimg32, usp10,
+  shlwapi, msvcrt, imm32. REXSETUP copies each next to the program only where
+  the host lacks it, or lacks the export named in `ROSRT.INI`, and patches
+  the copy.
+- **REXSETUP**:
+  - DLLs next to the program are judged by their own export table on disk.
+  - `api-ms-win-crt-*` imports bind to an app-local `ucrtbase.dll`.
+  - Program Manager groups take the program's own name, items are
+    unquoted for NT 3.1, and a reinstall replaces items (`ReplaceItem`, or
+    `DeleteItem` where Program Manager has no `ReplaceItem`).
+  - The uninstaller accepts a quoted log path with spaces.
+- **rexpe**: imports by ordinal (comctl32 #380/#381, shell32 #100) are
+  redirected under their names. `rexpe_export_names` also lists ordinals.
+- **REXSHIM batch 12** (≈140 functions):
+  - NT 3.1's ANSI NLS calls over the wide ones.
+  - Menu-item info, scroll info, DrawEdge / DrawFrameControl / DrawState /
+    DrawTextEx / DrawIconEx / CopyImage.
+  - CreateDIBSection, DIB colour tables, AlphaBlend / TransparentBlt.
+  - Glyph and char-width queries.
+  - The C-runtime and Rtl exports ReactOS's DLLs import from ntdll.
+  - TrackMouseEvent, QueueUserAPC / QueueUserWorkItem / timer-queue timers.
+  - Toolhelp A, SHGetMalloc, VariantCopy, ACE helpers,
+    GetProcessMemoryInfo, LoadIconMetric, SHRestricted.
+- **REXSHIM batch 13** (47 functions) for CPython 3.15 and OpenSSL:
+  - DLL directories, CopyFile2, stack limits, PathCch*.
+  - Waitable timers Ex, fibers through the host.
+  - Winsock 2 send/recv over Winsock 1.1, UuidCreateSequential.
+  - The rest return documented "not supported" results.
+- **REXUNI batch 7** (56 functions): the *W layer of 7-Zip / WinRAR / CPU-Z /
+  ReactOS DLLs on 9x (GDI text and font calls, metafiles, accelerators, MDI,
+  hooks, atoms, resources, monitor info).
+- **Packages**: `7ZIP` (7-Zip **26.06**), `WINRAR` (7.01, the last 32-bit
+  release; 7.23 is x64-only), `CPUZ` (CPU-Z **3.02**).
+- **Tools**: `tools/vmctl.py` (drives a running QEMU guest), `REXPROBE.EXE`
+  (in-guest loader probe), and `vmtest.py --disk2 / --pkg-on-d`.
+
+### Import-complete (simrex, real export tables of NT 3.1 / 3.5 / 3.51 / 95 / 98 / 2000)
+- 7-Zip 26.06, WinRAR 7.01, CPU-Z 3.02, CPython 3.15.2 (embeddable, with an
+  app-local UCRT) - all six systems, with the ReactOS runtime where needed.
+
+### Notes
+- AIDA64 8.40 is 64-bit only; of the target systems only XP x64 runs it.
+- CPU-Z's and AIDA64's kernel drivers are XP-era NT drivers. Where they
+  cannot load (9x, NT 3.x/4.0), the programs show what CPUID and the
+  user-mode queries give.
+
+## [0.2.0] - 2026-11-10
+
+Firefox 115 ESR and the NT 5 surface for the oldest systems. **by ages2001**
+
+### Added
+- **rexpe_patch_ex2**: TLS preload (`TlsPreload`/`TlsHosts`: DLLs with
+  implicit TLS become static imports of the host EXEs, because pre-Vista
+  loaders allocate TLS only for modules present at process start);
+  **delay-load renames** (a delay-imported DLL the host lacks is repointed at
+  REXSHIM like a static one); wildcard renames (`api-ms-win-core-*` →
+  KERNEL32); **PEB fix-up** for Windows 9x (`PebFix=1`: `mov r32, fs:[30h]`
+  rewritten to REXCORE's NT-layout `RexPeb`, with base relocations).
+- **REXCORE**: `RexPeb` (PEB / RTL_USER_PROCESS_PARAMETERS / PEB_LDR_DATA for
+  9x), `Env=` from the profile (set before the program runs), overrides that
+  apply even where the host has the function: `CreateProcessW`
+  (STARTUPINFOEX → STARTUPINFO before Vista), `GetKernelObjectSecurity` /
+  `GetSecurityInfo` / `GetNamedSecurityInfoW` (integrity labels are Vista+).
+- **REXSHIM batches 9, 9b, 10, 11 + generated stubs** (≈ 420 new exports):
+  the Windows 7 surface of Firefox 115 (CNG RNG and SHA-1/256/384/512/MD5 +
+  HMAC in `rexhash.h`, tested against FIPS vectors; known folders; registry
+  helpers; process-attribute lists; keyed events for Rust's `std`; locale
+  names from the system's own ISO names); the NT 5 surface for 9x / NT 4
+  (Rtl*/Nt* helpers, VerifyVersionInfo, RegisterWaitForSingleObject, Toolhelp
+  W, job objects, cert chains, ScriptItemize/ScriptBreak); NT 3.x / 95 RTM
+  (GetVersionEx, user-mode I/O completion ports, shlwapi Path*, COM memory and
+  GUID strings, BSTR/VARIANT, Winsock 2 over WSOCK32 incl. getaddrinfo,
+  GradientFill, environment blocks); `tools/mkstubs.py` generates
+  argument-exact "not available" exports for 20 DLLs the oldest systems lack.
+- **REXUNI batch 6**: 50 more *W functions for 9x (wsprintfW, profile
+  strings, properties, console, registry, service/security failures).
+- **Export databases for NT 3.5 and NT 3.51** (`tools/osexp/nt35.gz`,
+  `nt351.gz`); every build is now load-checked on NT 3.1, 3.5, 3.51, 95, 98, 2000.
+- **Packages**: `FF115` (Firefox 115 ESR), WINSIMD **1.3** in FLASH32 /
+  FLASH10 / FF115 (`mkpkg.py --winsimd`), `comctl` and `winsimd` entries in
+  `runtime/PACKS.INI`. Catalog grown to VLC and ages2001's own native apps
+  (SWFNT / RetroWin / RetroPlayer); `[app:ff115]` / `[app:ff52]` added.
+- **Runtime-pack payloads fetched from GitHub releases** (`tools/fetchpacks.sh`):
+  the VC++ Redistributables AIO (abbodi1406/vcredist, VC++ 2005–2026, installs
+  the Universal CRT on XP) and the .NET 2.0–3.5-for-9x installer
+  (itsmattkc/dotnet9x). `runtime/PACKS.INI` now carries the real sources and
+  silent switches. DirectX June 2010 and .NET 4.8/98 are packager-supplied
+  (Microsoft / that repo's build).
+- **vmtest.py** `--reuse` / `--put`: boot an installed disk again with
+  replaced files (iterations without reinstalling).
+
+### Fixed
+- `GetProcessId` read InheritedFromUniqueProcessId (the parent's PID) instead
+  of UniqueProcessId — found by Firefox 115's own IPC assertion on Windows 2000.
+- REXSETUP's `PatchAll` walk re-patched files on FAT (a patched file gets a new
+  directory entry later in the same FindNextFile walk); files are now
+  collected first.
+- The locale-name functions answered "en-US" for every unknown LCID.
+
+### Validated on real systems (QEMU)
+- **Firefox 115 ESR on Windows 2000**: UA `…NT 5.0…Firefox/115.0`, ES2020,
+  BigInt, `Array.at`, `structuredClone`, WebAssembly, CSS grid, canvas 2D
+  (`docs/img/ff115-win2000.png`). Also validates the VC++ 2015–2022 runtime there.
+- **Firefox 52.9 ESR on Windows 2000**: page with ES2015 + canvas
+  (`docs/img/ff52-win2000.png`).
+- **7-Zip 24.09 on Windows 95 RTM**: file manager, folder list, menus
+  (`docs/img/7zip-win95.png`).
+- **Flash Player 32 on Windows 95 RTM with WINSIMD 1.3**: REXSETUP install,
+  desktop shortcut, Add/Remove entry, `.swf` association, the WINSIMD VxD
+  **live** after restart, and the player renders a SWF and runs its bytecode
+  (`docs/img/flash32-win95.png`).
+- **NT 3.1 (real image)**: REXSETUP (exit 0) installs an app and creates its
+  **Program Manager group** (app + uninstall item) via DDE to PROGMAN; the REX
+  GUI (REXCFG, Open Watcom subsystem 3.10) runs there (`docs/img/nt31-rex.png`).
+  Confirms the fix for NT 3.1's `CreateProcess`, which does not strip quotes
+  from `lpCommandLine`'s first token (REX now passes `lpApplicationName`).
+
+### Fixed (NT 3.1)
+- `CreateProcess` with a quoted exe path failed on NT 3.1 (its loader does not
+  unquote argv[0]); REXSETUP, REXLDR and REXTDRV now pass `lpApplicationName`.
+
+## [0.1.0] - 2026-11-10
+
+First working foundation. **by ages2001**
+
+### Added
+- **Patcher v2 (rexpe)** — three robustness/correctness advances: a **keeper**
+  placeholder (neutralise a stolen import with another import of the *same* DLL,
+  so it binds on real Windows, not only kernel32); **single-pass multi-group**
+  redirection (`rexpe_patch_groups` sends REXSHIM and REXUNI names to their own
+  DLLs in one `.rex` section — no fragile re-patching); and **whole-DLL
+  redirect** (`rexpe_redirect_dll`) for DLLs absent on the target (e.g. dwmapi).
+- **REXSHIM.DLL** — implementations of 66 missing modern Win32 APIs:
+  SRW locks, `InitOnce*`, `Fls*`, `GetTickCount64`, `EncodePointer`/`Decode`,
+  `GetModuleHandleExA`/`W`, `GetLongPathNameA`, `GetFileSizeEx`/`SetFilePointerEx`,
+  monitor APIs, `RegGetValueA`; **condition variables**
+  (`InitializeConditionVariable`, `SleepConditionVariableCS`/`SRW`,
+  `Wake`/`WakeAllConditionVariable` — validated through the patch path with a
+  producer/consumer test); the **locale-name family** (`LocaleNameToLCID`,
+  `LCIDToLocaleName`, `GetUserDefaultLocaleName`, `GetLocaleInfoEx`,
+  `CompareStringEx`, `LCMapStringEx`); and process/module helpers
+  (`QueryFullProcessImageNameA`, `SetThreadErrorMode`, `GetModuleFileNameExA`,
+  `GetModuleBaseNameA`). Exported under exact Win32 names via a build-time
+  generated `.def`. Built for x86 and x64.
+- **rexpe / REXPATCH.EXE** — PE import-table rewriter that redirects a binary's
+  missing imports to REXSHIM by appending a `.rex` section, without touching any
+  OS file. Validated end-to-end against real binaries. Built for x86/x64/NT3.1.
+- **REXCORE.DLL** — force-loaded runtime that spoofs `GetVersion`/`GetVersionEx`
+  and wraps `GetProcAddress` for dynamically-resolved APIs. Built for x86/x64 and
+  NT 3.1 (Open Watcom, exact exports via a wdis-derived EXPORT list).
+- **REXUNI.DLL** — Win9x Unicode (*W) layer: working implementations of 56 wide
+  APIs that convert to the ANSI form, replacing the non-functional 9x stubs —
+  the file/module/environment/string/registry families **and** the
+  window-system layer (RegisterClass(Ex)W, CreateWindowExW, Def/CallWindowProcW,
+  Send/Post/Get/Peek/DispatchMessageW, Get/SetWindowTextW, the Char*W helpers,
+  LoadString/Icon/CursorW, MessageBox(Ex)W, TextOut/DrawTextW). Validated
+  through the patch path, including a fully-wide-API GUI window round-trip that
+  also caught and fixed an A/W DefWindowProcW conversion bug. REXLDR/REXSETUP
+  auto-redirect *W imports to REXUNI on Win9x (UniRedirect). Built for x86 + NT 3.1.
+- **NT 3.1 REXSHIM** — the full 51-API shim now also builds for NT 3.1 via Open
+  Watcom, exporting the exact Win32 names.
+- **Real-app worked example** — official 7-Zip 24.09 downloaded, import-analysed,
+  redirected (its GUI's `GetMonitorInfoA`/`MonitorFromWindow`, absent on NT4/95),
+  packaged and installed; the patched File Manager launches through REX
+  (docs/EXAMPLE-7ZIP.md, docs/img/7zip-rex.png).
+- **REXLDR.EXE** — launcher: applies a profile, patches the app into a `_REX\`
+  twin, deploys runtime DLLs, launches. Built for x86/x64/NT3.1.
+- **REXSETUP.EXE / REXUNINS.EXE** — OS-aware install/uninstall. Program Manager
+  group (app + uninstall items) on NT 3.x; Desktop shortcut + Add/Remove entry
+  on NT4/9x+. `/S` silent mode. Full install↔uninstall cycle validated.
+- **Runtime-pack application** — REXSETUP now reads a package's `PACKS.INI`
+  (`apply_packs`) and runs each pack whose `MinTier..MaxTier` range covers the
+  detected host, from `<instdir>\<id>\`, after patching and before shortcuts.
+  Tier ranges resolve through the ordered tier table. See docs/RUNTIME-PACKS.md.
+- **Complete honest catalog** — `catalog/COMPAT.INI` now covers the full target
+  app list (22 entries) with a machine-readable `Status`
+  (SUPPORTED/PARTIAL/OLDER/SELFPORT/WALL) and, for walls, the physical reason,
+  so tooling reports limits as data rather than shipping broken profiles.
+- **REXCFG.EXE** — KernelEx-style per-app compatibility settings dialog.
+- **REXPROP.DLL** — shell property-sheet handler adding a "RetroExtender"
+  compatibility tab to the right-click Properties of `.EXE` and `.RXP` files on
+  Explorer hosts (IShellExtInit + IShellPropSheetExt; self-registering via
+  regsvr32). Shares its dialog and profile I/O with REXCFG. Built for x86/x64.
+- **Icons** — `REXAPP.ICO` and a red-X `REXUNIN.ICO`, 32bpp + 16-colour, embedded
+  in the binaries and generated by `tools/mkicons.py`.
+- **Common runtime** — host tier/shell detection, self-contained INI reader,
+  path/string helpers, pre-CRT-safe logging. Builds on Watcom and mingw.
+- **Catalog & docs** — honest compatibility matrix, machine-readable catalog,
+  sample profiles/package, architecture / build / profile-format / runtime-pack
+  documentation.
+- **Cross-build system** — `build/build.sh` driving Open Watcom (NT 3.x) and
+  mingw-w64 (x86/x64).
+
+### Known gaps / next
+- NT 3.x builds of REXCFG and REXPROP (Open Watcom resource/COM handling); the
+  REXSHIM/REXCORE/REXSETUP/REXUNINS/REXLDR/REXPATCH NT 3.1 builds are in place.
+- Expanded shim API set (Unicode/`unicows`-class coverage for 9x, psapi, more).
+- QEMU per-tier boot validation across the remaining supplied disk images
+  (NT 3.1 and Win95 boots confirmed; 2000/XP/NT4 boots pending).

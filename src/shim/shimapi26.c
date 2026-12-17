@@ -1,0 +1,548 @@
+/*
+ * shimapi26.c - RetroExtender shim: device-syntax paths ("\\?\C:\dir\file")
+ * by ages2001
+ *
+ * Programs prefix a path with "\\?\" to hand it to the system unparsed
+ * (Firefox does it for everything below its profile's "storage" directory).
+ * Windows NT 4.0 and later understand the prefix.  Windows NT 3.1 does not -
+ * measured there (src/test probe, GetFileAttributesW / CreateFileW):
+ *
+ *      "\\?\C:\REXT\GO.BAT"   error 53 (ERROR_BAD_NETPATH) after 3.5 seconds:
+ *                             the name is taken for a share on a server "?"
+ *      "\\.\C:\REXT\GO.BAT"   works
+ *      "C:\REXT\GO.BAT"       works
+ *
+ * so on NT 3.x the path-taking file functions come here and get the prefix
+ * removed first:
+ *
+ *      \\?\X:\...              ->  X:\...
+ *      \\?\UNC\server\share\.. ->  \\server\share\..
+ *      \\?\anything else       ->  \\.\anything else
+ *
+ * A path without the prefix is passed on untouched, as is everything on a
+ * host that knows the prefix.  rexsh_devpath() does the same for the other
+ * batches that take paths (GetFileAttributesEx, FindFirstFileEx, ...).
+ * GetFullPathName puts the prefix back in front of its result, as the real
+ * function leaves it there.
+ *
+ *   kernel32  CreateFileW CreateFileA CreateDirectoryW CreateDirectoryA
+ *             CreateDirectoryExW RemoveDirectoryW RemoveDirectoryA DeleteFileW
+ *             DeleteFileA GetFileAttributesW GetFileAttributesA
+ *             SetFileAttributesW SetFileAttributesA FindFirstFileW
+ *             FindFirstFileA MoveFileW MoveFileA MoveFileExW MoveFileExA
+ *             CopyFileW CopyFileA GetFullPathNameW GetDiskFreeSpaceW
+ *             GetVolumeInformationW GetDriveTypeW SetCurrentDirectoryW
+ *             GetTempFileNameW
+ *             ReadFile WriteFile (a NULL byte-count pointer, see below)
+ *             ConnectNamedPipe CloseHandle (emulated completion ports; the
+ *             named pipes of Windows 9x are in shimapi30.c)
+ *             DeviceIoControl (IOCTL_STORAGE_QUERY_PROPERTY, at the end; on
+ *             Windows 9x for a "\\.\X:" handle, which CreateFileA makes there)
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#define REXSH_NO_DEVPATH
+#include "shimhost.h"
+#include "rexlegacy.h"
+
+#define REXAPI
+
+/* 1 when this host needs the prefix removed (NT before 4.0; the 9x *W layer
+ * REXUNI removes it itself) */
+static int old26(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
+}
+
+static int pre26w(const WCHAR *p)
+{ return p && p[0] == '\\' && p[1] == '\\' && p[2] == '?' && p[3] == '\\'; }
+static int pre26a(const char *p)
+{ return p && p[0] == '\\' && p[1] == '\\' && p[2] == '?' && p[3] == '\\'; }
+
+/* in: any path; out: the path this host can open (in itself, or buf) */
+const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap)
+{
+    const WCHAR *r; int i = 0;
+    if (!pre26w(in) || !old26()) return in;
+    r = in + 4;
+    if ((r[0] == 'U' || r[0] == 'u') && (r[1] == 'N' || r[1] == 'n') && (r[2] == 'C' || r[2] == 'c') && r[3] == '\\') {
+        buf[i++] = '\\'; r += 3;                         /* \\?\UNC\server -> \\server */
+    } else if (!(r[0] && r[1] == ':')) {
+        buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\';
+    }
+    while (*r && i < cap - 1) buf[i++] = *r++;
+    buf[i] = 0;
+    return buf;
+}
+const char *rexsh_devpath_a(const char *in, char *buf, int cap)
+{
+    const char *r; int i = 0;
+    if (!pre26a(in) || !old26()) return in;
+    r = in + 4;
+    if ((r[0] == 'U' || r[0] == 'u') && (r[1] == 'N' || r[1] == 'n') && (r[2] == 'C' || r[2] == 'c') && r[3] == '\\') {
+        buf[i++] = '\\'; r += 3;
+    } else if (!(r[0] && r[1] == ':')) {
+        buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\';
+    }
+    while (*r && i < cap - 1) buf[i++] = *r++;
+    buf[i] = 0;
+    return buf;
+}
+
+#define PW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = rexsh_devpath(p, n, MAX_PATH * 2)
+#define PA(n, p) char n[MAX_PATH * 2]; const char *n##_ = rexsh_devpath_a(p, n, MAX_PATH * 2)
+
+REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
+{ PW(b, f); return CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
+int rexsh_p9_name(const char *full);                                             /* shimapi30.c: named pipes on Windows 9x */
+HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl);
+static int vol9_name(const char *f);
+static HANDLE vol9_open(char letter);
+int rexsh_d9_open(LPCSTR name, DWORD acc, DWORD disp, DWORD fl, LPSECURITY_ATTRIBUTES sa, HANDLE *out);   /* shimapi32.c */
+int rexsh_d9_is(HANDLE h);
+void rexsh_d9_closed(HANDLE h);
+REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
+{
+    PA(b, f);
+    if (f && f[0] == '\\' && (GetVersion() & 0x80000000UL)) {       /* Windows 9x: what it has no device for */
+        if (rexsh_p9_name(f)) return rexsh_p9_open(f, acc, sa, fl);  /* "\\.\pipe\name" */
+        if (vol9_name(f)) return vol9_open(f[4]);                    /* "\\.\X:" */
+    }
+    if ((fl & FILE_FLAG_BACKUP_SEMANTICS) && (GetVersion() & 0x80000000UL)) {   /* Windows 9x: a directory (shimapi32.c) */
+        HANDLE d;
+        if (rexsh_d9_open(b_, acc, disp, fl, sa, &d)) return d;
+    }
+    return CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
+}
+
+REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { PW(b, d); return CreateDirectoryW(b_, sa); }
+REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { PA(b, d); return CreateDirectoryA(b_, sa); }
+REXAPI BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR t, LPCWSTR d, LPSECURITY_ATTRIBUTES sa)
+{ PW(a, t); PW(b, d); return CreateDirectoryExW(a_, b_, sa); }
+REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return RemoveDirectoryW(b_); }
+REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d) { PA(b, d); return RemoveDirectoryA(b_); }
+REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f) { PW(b, f); return DeleteFileW(b_); }
+REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f) { PA(b, f); return DeleteFileA(b_); }
+REXAPI DWORD WINAPI rex_GetFileAttributesW(LPCWSTR f) { PW(b, f); return GetFileAttributesW(b_); }
+REXAPI DWORD WINAPI rex_GetFileAttributesA(LPCSTR f) { PA(b, f); return GetFileAttributesA(b_); }
+REXAPI BOOL WINAPI rex_SetFileAttributesW(LPCWSTR f, DWORD a) { PW(b, f); return SetFileAttributesW(b_, a); }
+REXAPI BOOL WINAPI rex_SetFileAttributesA(LPCSTR f, DWORD a) { PA(b, f); return SetFileAttributesA(b_, a); }
+REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd) { PW(b, f); return FindFirstFileW(b_, fd); }
+REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd) { PA(b, f); return FindFirstFileA(b_, fd); }
+REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { PW(a, s); PW(b, d); return MoveFileW(a_, b_); }
+REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d) { PA(a, s); PA(b, d); return MoveFileA(a_, b_); }
+REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { PW(a, s); PW(b, d); return MoveFileExW(a_, b_, fl); }
+REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl) { PA(a, s); PA(b, d); return MoveFileExA(a_, b_, fl); }
+REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { PW(a, s); PW(b, d); return CopyFileW(a_, b_, fail); }
+REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { PA(a, s); PA(b, d); return CopyFileA(a_, b_, fail); }
+REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
+{ PW(b, r); return GetDiskFreeSpaceW(b_, spc, bps, fc, tc); }
+REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
+{ PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
+REXAPI UINT WINAPI rex_GetDriveTypeW(LPCWSTR r) { PW(b, r); return GetDriveTypeW(b_); }
+REXAPI BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR d) { PW(b, d); return SetCurrentDirectoryW(b_); }
+REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
+{ PW(b, dir); return GetTempFileNameW(b_, pre, uniq, out); }
+
+/* GetFullPathName keeps the prefix: "\\?\C:\a\..\b" -> "\\?\C:\b" */
+REXAPI DWORD WINAPI rex_GetFullPathNameW(LPCWSTR f, DWORD cap, LPWSTR out, LPWSTR *part)
+{
+    WCHAR b[MAX_PATH * 2], full[MAX_PATH * 2], *fp = NULL; const WCHAR *p;
+    DWORD n, add;
+    p = rexsh_devpath(f, b, MAX_PATH * 2);
+    if (p == f) return GetFullPathNameW(f, cap, out, part);
+    n = GetFullPathNameW(p, MAX_PATH * 2, full, &fp);
+    if (!n || n >= MAX_PATH * 2) return n;
+    /* what was removed goes back: "\\?\" in front of X:\..., "\\?\UNC" for \\server, "\\?\" for \\.\ */
+    add = (full[0] == '\\' && full[1] == '\\' && full[2] == '.') ? 0 : (full[0] == '\\' && full[1] == '\\') ? 6 : 4;
+    if (add == 0) {                                   /* \\.\name -> \\?\name */
+        if (n + 1 > cap) return n + 1;
+        memcpy(out, full, (n + 1) * sizeof(WCHAR)); out[2] = '?';
+        if (part) *part = fp ? out + (fp - full) : NULL;
+        return n;
+    }
+    if (n + add + 1 - (add == 6 ? 1 : 0) > cap) return n + add + 1;
+    if (add == 6) {                                   /* \\server\share -> \\?\UNC\server\share */
+        memcpy(out, L"\\\\?\\UNC", 7 * sizeof(WCHAR));
+        memcpy(out + 7, full + 1, n * sizeof(WCHAR));
+        if (part) *part = fp ? out + 6 + (fp - full) : NULL;
+        return n + 6;
+    }
+    memcpy(out, L"\\\\?\\", 4 * sizeof(WCHAR));
+    memcpy(out + 4, full, (n + 1) * sizeof(WCHAR));
+    if (part) *part = fp ? out + 4 + (fp - full) : NULL;
+    return n + 4;
+}
+
+static const char *const NAMES26[] = {
+    "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW",
+    "RemoveDirectoryW", "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW",
+    "GetFileAttributesA", "SetFileAttributesW", "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA",
+    "MoveFileW", "MoveFileA", "MoveFileExW", "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW",
+    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW"
+};
+/* ReadFile / WriteFile without a byte count.
+ *
+ * With an OVERLAPPED structure a program may pass NULL for
+ * lpNumberOfBytesRead / lpNumberOfBytesWritten (Windows 2000's ReadFile
+ * tests the pointer: "cmp ecx,ebx / je").  The KERNEL32 of Windows NT 3.1,
+ * 3.5 and 3.51 stores a zero through it before anything else ("mov esi,
+ * [ebp+14h] / mov dword ptr [esi],0" - read from all three files), and the
+ * program dies with an access violation inside ReadFile; Firefox did, on a
+ * page that reads a file that way.  On NT 3.x both come here and get a place
+ * to store the count. */
+int rexsh_port_pre(HANDLE h, LPOVERLAPPED ov, void *state);                      /* shimapi11.c: emulated completion ports */
+BOOL rexsh_port_post(void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes);
+int rexsh_port_close(HANDLE h);
+typedef struct { void *a; ULONG_PTR b; HANDLE c, d; } IOST26;
+
+/* Windows 9x: a disk file cannot be read or written with an OVERLAPPED
+ * structure at all - ReadFile / WriteFile answer ERROR_INVALID_PARAMETER.
+ * NT programs use the structure on ordinary (synchronous) handles to say
+ * *where* to read or write; SQLite does every page access that way, and on
+ * Windows 95 each of Firefox's databases failed with "disk I/O error" after
+ * its file had been created.  For disk files the position is set and the
+ * call made without the structure, the pair under one lock, with NT's
+ * results: the byte count also in InternalHigh, the file pointer behind the
+ * data, and a read that starts at or behind the end of the file fails with
+ * ERROR_HANDLE_EOF. */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c: REX_TRACE=file */
+static CRITICAL_SECTION g_pos26; static LONG g_pos26i;
+static int is9x26(void) { return (GetVersion() & 0x80000000UL) != 0; }
+static BOOL pos26(HANDLE h, LPOVERLAPPED ov)
+{
+    LONG hi = (LONG)ov->OffsetHigh;
+    DWORD lo = SetFilePointer(h, (LONG)ov->Offset, &hi, FILE_BEGIN);
+    return !(lo == 0xFFFFFFFFUL && GetLastError() != NO_ERROR);
+}
+static BOOL rw9x26(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, int write)
+{
+    BOOL r; DWORD e;
+    rexl_cs_once(&g_pos26i, &g_pos26);
+    EnterCriticalSection(&g_pos26);
+    *done = 0;
+    if (!pos26(h, ov)) { e = GetLastError(); LeaveCriticalSection(&g_pos26); SetLastError(e); return FALSE; }
+    r = write ? (WriteFile)(h, buf, n, done, NULL) : (ReadFile)(h, buf, n, done, NULL);
+    e = GetLastError();
+    LeaveCriticalSection(&g_pos26);
+    if (!r) { SetLastError(e); rexsh_trace(write ? "WriteFile at a position" : "ReadFile at a position", NULL, ov->Offset, n); }
+    ov->Internal = r ? 0 : 0xC0000001UL; ov->InternalHigh = *done;
+    if (r && !write && n && !*done) { ov->Internal = 0xC0000011UL; SetLastError(ERROR_HANDLE_EOF); return FALSE; }
+    SetLastError(e);
+    return r;
+}
+
+int rexsh_p9_known(HANDLE h);                                                    /* shimapi30.c: named pipes on Windows 9x */
+int rexsh_p9_rw(HANDLE h, LPVOID buf, DWORD n, LPDWORD xfer, LPOVERLAPPED ov, int write, BOOL *ret);
+int rexsh_p9_connect(HANDLE h, LPOVERLAPPED ov, BOOL *ret);
+int rexsh_p9_close(HANDLE h, BOOL *ret);
+static int vol9_close(HANDLE h);
+/* Windows 9x: is the handle a named pipe of REXSHIM's (then the call is done
+ * there), a disk file with a position, or the system's business?  A handle
+ * not yet known as a pipe is tried with the system first - a pipe end is a
+ * section handle, which ReadFile / WriteFile refuse - so ordinary file I/O
+ * pays nothing for the pipes. */
+static BOOL rw9x(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, int write)
+{
+    BOOL r; DWORD e;
+    if (rexsh_d9_is(h)) { *done = 0; SetLastError(ERROR_INVALID_FUNCTION); return FALSE; }   /* a directory */
+    if (rexsh_p9_known(h) && rexsh_p9_rw(h, buf, n, done, ov, write, &r)) return r;
+    if (ov) {
+        if (GetFileType(h) == FILE_TYPE_DISK) return rw9x26(h, buf, n, done, ov, write);
+        if (rexsh_p9_rw(h, buf, n, done, ov, write, &r)) return r;
+        return write ? (WriteFile)(h, buf, n, done, ov) : (ReadFile)(h, buf, n, done, ov);
+    }
+    r = write ? (WriteFile)(h, buf, n, done, NULL) : (ReadFile)(h, buf, n, done, NULL);
+    if (r) return r;
+    e = GetLastError();
+    if (rexsh_p9_rw(h, buf, n, done, NULL, write, &r)) return r;
+    SetLastError(e);
+    return FALSE;
+}
+REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov)
+{
+    DWORD dummy = 0; IOST26 st; BOOL r;
+    if (!got) got = &dummy;
+    if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
+    if (!rexsh_port_pre(h, ov, &st)) return (ReadFile)(h, buf, n, got, ov);
+    r = (ReadFile)(h, buf, n, got, ov);
+    return rexsh_port_post(&st, ov, r, r ? 0 : GetLastError(), *got);
+}
+REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov)
+{
+    DWORD dummy = 0; IOST26 st; BOOL r;
+    if (!put) put = &dummy;
+    if (is9x26()) return rw9x(h, (LPVOID)buf, n, put, ov, 1);
+    if (!rexsh_port_pre(h, ov, &st)) return (WriteFile)(h, buf, n, put, ov);
+    r = (WriteFile)(h, buf, n, put, ov);
+    return rexsh_port_post(&st, ov, r, r ? 0 : GetLastError(), *put);
+}
+/* ConnectNamedPipe and CloseHandle: for the emulated completion ports of
+ * NT 3.1 (shimapi11.c) - a pending connect completes into the port its pipe
+ * is associated with; closing ends an association or closes a port - and for
+ * the named pipes and drive handles of Windows 9x. */
+REXAPI BOOL WINAPI rex_ConnectNamedPipe(HANDLE h, LPOVERLAPPED ov)
+{
+    IOST26 st; BOOL r;
+    if (is9x26() && rexsh_p9_connect(h, ov, &r)) return r;
+    if (!rexsh_port_pre(h, ov, &st)) return (ConnectNamedPipe)(h, ov);
+    r = (ConnectNamedPipe)(h, ov);
+    return rexsh_port_post(&st, ov, r, r ? 0 : GetLastError(), 0);
+}
+int rexsh_job_close(HANDLE h);                          /* shimapi40.c */
+void rexsh_rdc_close(HANDLE h);                         /* shimapi42.c */
+REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
+{
+    BOOL r;
+    if (rexsh_port_close(h)) return TRUE;
+    rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
+    rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
+    if (is9x26()) {
+        if (rexsh_p9_close(h, &r)) return r;
+        vol9_close(h);
+        rexsh_d9_closed(h);
+    }
+    return (CloseHandle)(h);
+}
+
+/* ---- DeviceIoControl: "what device is this?" before Windows 2000 ---------
+ * IOCTL_STORAGE_QUERY_PROPERTY (the device descriptor: bus, removable or
+ * not, vendor / product / revision strings) came with Windows 2000; NT 3.x
+ * and 4.0 fail it with ERROR_INVALID_FUNCTION.  Programs ask it for the
+ * drive they run from - Firefox does at every start, and the failure showed
+ * as an error in its console.
+ *
+ * On those systems the call is answered from what they do offer, through
+ * the caller's own handle:
+ *   IOCTL_DISK_GET_DRIVE_GEOMETRY   removable or fixed medium
+ *   IOCTL_SCSI_GET_ADDRESS          port / bus / target / unit, when the
+ *       drive hangs on a SCSI port driver (ATAPI drives on NT 4.0 do too);
+ *       then the device's inquiry string is read from the registry
+ *       (HARDWARE\DEVICEMAP\Scsi\..., value "Identifier") and split into
+ *       vendor (8 characters), product (16) and revision (4)
+ * A drive that is not on a SCSI port (NT 3.x's ATDISK) has no such string:
+ * the descriptor then says "bus unknown" and gives no vendor or product
+ * (offset 0), which is what the structure provides for that case.  Only the
+ * device descriptor (property 0) is answered; other properties (TRIM, seek
+ * penalty, adapter) keep failing as they do on such a system.  Every other
+ * control code goes to the system unchanged. */
+#define IOCTL_STORAGE_QUERY_PROPERTY_26 0x002D1400UL
+#define IOCTL_SCSI_GET_ADDRESS_26       0x00041018UL
+#define IOCTL_DISK_GET_GEOMETRY_26      0x00070000UL
+static int stor26(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
+}
+/* 1 answered, 0 not ours (the system's failure stands), -1 answered with a failure (error set) */
+static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret)
+{
+    BYTE geo[24], addr[8], blob[40 + 64]; DWORD got = 0, total = 40, type = 0; int have_geo, have_addr;
+    char ident[64], dtype[32]; BYTE *d = blob;
+    if (!in || inlen < 8 || in[0] != 0 /* StorageDeviceProperty */) return 0;
+    have_geo = (DeviceIoControl)(h, IOCTL_DISK_GET_GEOMETRY_26, NULL, 0, geo, sizeof geo, &got, NULL) && got >= 12;
+    have_addr = (DeviceIoControl)(h, IOCTL_SCSI_GET_ADDRESS_26, NULL, 0, addr, sizeof addr, &got, NULL) && got >= 8;
+    if (!have_geo && !have_addr) return 0;                /* not a disk-like device */
+    if (in[1] == 1) { if (ret) *ret = 0; return 1; }      /* PropertyExistsQuery */
+    if (in[1] != 0) return 0;
+    if (!out || outlen < 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return -1; }
+    memset(blob, 0, sizeof blob);
+    ident[0] = dtype[0] = 0;
+    if (have_addr) {
+        char key[160]; HKEY k; DWORD n, t;
+        wsprintfA(key, "HARDWARE\\DEVICEMAP\\Scsi\\Scsi Port %u\\Scsi Bus %u\\Target Id %u\\Logical Unit Id %u",
+                  (unsigned)addr[4], (unsigned)addr[5], (unsigned)addr[6], (unsigned)addr[7]);
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            n = sizeof ident - 1; t = 0;
+            if (RegQueryValueExA(k, "Identifier", NULL, &t, (BYTE *)ident, &n) != ERROR_SUCCESS || t != REG_SZ) ident[0] = 0;
+            ident[sizeof ident - 1] = 0;
+            n = sizeof dtype - 1; t = 0;
+            if (RegQueryValueExA(k, "Type", NULL, &t, (BYTE *)dtype, &n) != ERROR_SUCCESS || t != REG_SZ) dtype[0] = 0;
+            dtype[sizeof dtype - 1] = 0;
+            RegCloseKey(k);
+        }
+    }
+    if (!lstrcmpiA(dtype, "CdRomPeripheral")) type = 5;
+    else if (!lstrcmpiA(dtype, "TapePeripheral")) type = 1;
+    *(DWORD *)(d + 0) = 40;                               /* Version: the size of the structure */
+    d[8] = (BYTE)type;                                    /* DeviceType (SCSI peripheral type) */
+    d[10] = (BYTE)(have_geo ? (*(DWORD *)(geo + 8) != 12 /* FixedMedia */) : type == 5);    /* RemovableMedia */
+    *(DWORD *)(d + 28) = have_addr ? 1 : 0;               /* BusTypeScsi / BusTypeUnknown */
+    if (lstrlenA(ident) >= 24) {                          /* vendor(8) product(16) revision(4) */
+        memcpy(d + total, ident, 8); *(DWORD *)(d + 12) = total; total += 9;
+        memcpy(d + total, ident + 8, 16); *(DWORD *)(d + 16) = total; total += 17;
+        { int i; for (i = 0; i < 4 && ident[24 + i]; i++) d[total + i] = (BYTE)ident[24 + i]; }
+        *(DWORD *)(d + 20) = total; total += 5;
+    } else if (ident[0]) {                                /* some other form: all of it as the product */
+        int i; for (i = 0; i < 59 && ident[i]; i++) d[total + i] = (BYTE)ident[i];
+        *(DWORD *)(d + 16) = total; total += (DWORD)i + 1;
+    }
+    *(DWORD *)(d + 4) = total;                            /* Size: all of it */
+    if (outlen > total) outlen = total;
+    memcpy(out, d, outlen);
+    if (ret) *ret = outlen;
+    return 1;
+}
+/* ---- Windows 9x: "\\.\X:" ---------------------------------------------------
+ * Windows NT opens a drive itself under that name, and programs ask the
+ * handle what kind of device it is (Firefox at every start, for the drives
+ * it runs from).  Windows 9x has no such device.  There the name gives a
+ * handle to VWIN32 - the system's own door to the DOS drive functions - that
+ * REXSHIM remembers together with the drive letter, and DeviceIoControl
+ * answers IOCTL_STORAGE_QUERY_PROPERTY for it from what Windows 9x knows:
+ *   removable or not        Int 21h function 4408h, through VWIN32
+ *   CD-ROM                  GetDriveType
+ *   vendor, product,        the registry entry of the device that holds the
+ *   revision, bus           letter now: the devices present are listed under
+ *       HKEY_DYN_DATA\Config Manager\Enum (value HardWareKey), their entries
+ *       under HKLM\Enum carry CurrentDriveLetterAssignment, Manufacturer,
+ *       ProductId and RevisionLevel (read in the registry of Windows 95; a
+ *       drive the real-mode BIOS serves has no entry, and then the
+ *       descriptor carries no strings and "bus unknown")
+ * Every other control code fails on such a handle with
+ * ERROR_INVALID_FUNCTION: it would mean something else to VWIN32. */
+#define VOL9_MAX 16
+static struct { HANDLE h; char letter; } g_vol9[VOL9_MAX];
+static CRITICAL_SECTION g_vol9cs; static LONG g_vol9i; static LONG g_vol9n;
+static int vol9_name(const char *f)
+{
+    char c;
+    if (!f || f[0] != '\\' || f[1] != '\\' || f[2] != '.' || f[3] != '\\') return 0;
+    c = f[4];
+    return ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) && f[5] == ':' && !f[6];
+}
+static HANDLE vol9_open(char letter)
+{
+    char root[4]; HANDLE h; int i;
+    root[0] = letter; root[1] = ':'; root[2] = '\\'; root[3] = 0;
+    if (GetDriveTypeA(root) == DRIVE_NO_ROOT_DIR) { SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE_VALUE; }
+    h = CreateFileA("\\\\.\\vwin32", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    if (h == INVALID_HANDLE_VALUE) return h;
+    rexl_cs_once(&g_vol9i, &g_vol9cs);
+    EnterCriticalSection(&g_vol9cs);
+    for (i = 0; i < VOL9_MAX && g_vol9[i].h; i++) ;
+    if (i < VOL9_MAX) { g_vol9[i].h = h; g_vol9[i].letter = letter; InterlockedIncrement(&g_vol9n); }
+    LeaveCriticalSection(&g_vol9cs);
+    if (i == VOL9_MAX) { (CloseHandle)(h); SetLastError(ERROR_TOO_MANY_OPEN_FILES); return INVALID_HANDLE_VALUE; }
+    SetLastError(0);
+    return h;
+}
+static char vol9_letter(HANDLE h)
+{
+    int i; char c = 0;
+    if (!g_vol9n) return 0;
+    EnterCriticalSection(&g_vol9cs);
+    for (i = 0; i < VOL9_MAX; i++) if (g_vol9[i].h == h) { c = g_vol9[i].letter; break; }
+    LeaveCriticalSection(&g_vol9cs);
+    return c;
+}
+static int vol9_close(HANDLE h)
+{
+    int i, was = 0;
+    if (!g_vol9n) return 0;
+    EnterCriticalSection(&g_vol9cs);
+    for (i = 0; i < VOL9_MAX; i++) if (g_vol9[i].h == h) { g_vol9[i].h = NULL; InterlockedDecrement(&g_vol9n); was = 1; break; }
+    LeaveCriticalSection(&g_vol9cs);
+    return was;
+}
+static int vol9_regstr(HKEY k, const char *name, char *out, DWORD cap)
+{
+    DWORD n = cap - 1, t = 0;
+    out[0] = 0;
+    if (RegQueryValueExA(k, name, NULL, &t, (BYTE *)out, &n) != ERROR_SUCCESS || t != REG_SZ) { out[0] = 0; return 0; }
+    out[cap - 1] = 0;
+    return 1;
+}
+/* the registry entry of the present device that has the letter: 1 = found */
+static int vol9_device(char letter, char *man, char *prod, char *rev, DWORD cap, DWORD *bus)
+{
+    HKEY dyn, k, e; char sub[32], hw[200], path[220], let[40]; DWORD i; int found = 0;
+    if (letter >= 'a') letter = (char)(letter - 32);
+    if (RegOpenKeyExA((HKEY)(ULONG_PTR)0x80000006UL /* HKEY_DYN_DATA */, "Config Manager\\Enum", 0, KEY_READ, &dyn) != ERROR_SUCCESS) return 0;
+    for (i = 0; !found && RegEnumKeyA(dyn, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
+        if (RegOpenKeyExA(dyn, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+        if (vol9_regstr(k, "HardWareKey", hw, sizeof hw)) {
+            wsprintfA(path, "Enum\\%s", hw);
+            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, path, 0, KEY_READ, &e) == ERROR_SUCCESS) {
+                if (vol9_regstr(e, "CurrentDriveLetterAssignment", let, sizeof let)) {
+                    char *p;
+                    for (p = let; *p; p++) if (*p == letter || *p == letter + 32) found = 1;
+                }
+                if (found) {
+                    vol9_regstr(e, "Manufacturer", man, cap);
+                    vol9_regstr(e, "ProductId", prod, cap);
+                    vol9_regstr(e, "RevisionLevel", rev, cap);
+                    hw[5] = 0;
+                    *bus = !lstrcmpiA(hw, "SCSI\\") ? 1 /* BusTypeScsi */ : !lstrcmpiA(hw, "ESDI\\") ? 3 /* BusTypeAta */ : 0;
+                }
+                RegCloseKey(e);
+            }
+        }
+        RegCloseKey(k);
+    }
+    RegCloseKey(dyn);
+    return found;
+}
+static BOOL vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret)
+{
+    struct { DWORD ebx, edx, ecx, eax, edi, esi, flags; } r; DWORD cb = 0, total = 40, bus = 0, type = 0; int removable = 0, i;
+    char man[64], prod[64], rev[64], root[4]; BYTE blob[40 + 3 * 64], *d = blob;
+    if (!in || inlen < 8 || in[0] != 0 /* StorageDeviceProperty */ || in[1] > 1) { SetLastError(ERROR_INVALID_FUNCTION); return FALSE; }
+    if (in[1] == 1) { if (ret) *ret = 0; return TRUE; }                  /* PropertyExistsQuery */
+    if (!out || outlen < 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    root[0] = letter; root[1] = ':'; root[2] = '\\'; root[3] = 0;
+    if (GetDriveTypeA(root) == DRIVE_CDROM) { type = 5; removable = 1; }
+    memset(&r, 0, sizeof r);
+    r.eax = 0x4408; r.ebx = (DWORD)((letter | 32) - 'a' + 1); r.flags = 1;
+    if ((DeviceIoControl)(vw, 1 /* VWIN32_DIOC_DOS_IOCTL */, &r, sizeof r, &r, sizeof r, &cb, NULL) && !(r.flags & 1))
+        removable = (r.eax & 0xFFFF) == 0;
+    man[0] = prod[0] = rev[0] = 0;
+    vol9_device(letter, man, prod, rev, sizeof man, &bus);
+    memset(blob, 0, sizeof blob);
+    *(DWORD *)(d + 0) = 40;
+    d[8] = (BYTE)type; d[10] = (BYTE)removable;
+    *(DWORD *)(d + 28) = bus;
+    if (man[0]) { for (i = 0; man[i]; i++) d[total + i] = (BYTE)man[i]; *(DWORD *)(d + 12) = total; total += (DWORD)i + 1; }
+    if (prod[0]) { for (i = 0; prod[i]; i++) d[total + i] = (BYTE)prod[i]; *(DWORD *)(d + 16) = total; total += (DWORD)i + 1; }
+    if (rev[0]) { for (i = 0; rev[i]; i++) d[total + i] = (BYTE)rev[i]; *(DWORD *)(d + 20) = total; total += (DWORD)i + 1; }
+    *(DWORD *)(d + 4) = total;
+    if (outlen > total) outlen = total;
+    memcpy(out, d, outlen);
+    if (ret) *ret = outlen;
+    return TRUE;
+}
+
+REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
+                                       LPDWORD ret, LPOVERLAPPED ov)
+{
+    BOOL ok; DWORD e; int r; char letter;
+    if (is9x26() && (letter = vol9_letter(h)) != 0) {
+        if (code == IOCTL_STORAGE_QUERY_PROPERTY_26) return vol9_query(h, letter, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
+        SetLastError(ERROR_INVALID_FUNCTION);
+        return FALSE;
+    }
+    ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov);
+    if (ok || code != IOCTL_STORAGE_QUERY_PROPERTY_26 || !stor26()) return ok;
+    e = GetLastError();
+    r = stor_query26(h, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
+    if (r > 0) return TRUE;
+    if (!r) SetLastError(e);
+    return FALSE;
+}
+
+/* asked by RexWantsOverride (shimapi17.c): these names are taken over on NT 3.x */
+int rexsh_devpath_override(const char *name)
+{
+    int i;
+    if (stor26() && !lstrcmpA(name, "DeviceIoControl")) return 1;     /* NT 3.x and 4.0 */
+    if (is9x26())                                    /* positioned I/O, drive handles; the pipe names: shimapi30.c */
+        return !lstrcmpA(name, "ReadFile") || !lstrcmpA(name, "WriteFile") || !lstrcmpA(name, "DeviceIoControl");
+    if (!old26()) return 0;
+    if (!lstrcmpA(name, "ReadFile") || !lstrcmpA(name, "WriteFile")) return 1;
+    if (!lstrcmpA(name, "ConnectNamedPipe") || !lstrcmpA(name, "CloseHandle")) return 1;
+    for (i = 0; i < (int)(sizeof NAMES26 / sizeof NAMES26[0]); i++)
+        if (!lstrcmpA(name, NAMES26[i])) return 1;
+    return 0;
+}

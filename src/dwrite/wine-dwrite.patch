@@ -1,0 +1,154 @@
+diff -ruN a/font.c b/font.c
+--- a/font.c	2026-11-13 21:36:10.530619730 +0300
++++ b/font.c	2026-11-13 21:36:29.923339347 +0300
+@@ -5740,7 +5740,6 @@
+     local_fontfile_loader.refcount = 1;
+     list_init(&local_fontfile_loader.streams);
+     InitializeCriticalSectionEx(&local_fontfile_loader.cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-    local_fontfile_loader.cs.DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": localfileloader.lock");
+ }
+ 
+ IDWriteFontFileLoader *get_local_fontfile_loader(void)
+diff -ruN a/main.c b/main.c
+--- a/main.c	2026-11-13 21:36:10.531017067 +0300
++++ b/main.c	2026-11-13 21:36:29.922714653 +0300
+@@ -682,7 +682,6 @@
+     if (factory->fallback)
+         release_system_fontfallback(factory->fallback);
+ 
+-    factory->cs.DebugInfo->Spare[0] = 0;
+     DeleteCriticalSection(&factory->cs);
+     free(factory);
+ }
+@@ -1541,117 +1540,19 @@
+     return hr;
+ }
+ 
+-static HKEY open_fonts_key(void)
+-{
+-    HKEY hkey = NULL;
+-
+-    RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts",
+-            0, GENERIC_READ | KEY_QUERY_VALUE, &hkey);
+-
+-    return hkey;
+-}
++/* RetroExtender: the font list of the host, whatever its Windows version
++ * (src/dwrite/rexdwsys.c) */
++extern HRESULT rexdw_system_font_paths(WCHAR ***ret, unsigned int *ret_count);
++extern void rexdw_system_fonts_mtime(FILETIME *mtime);
+ 
+ static HRESULT create_system_path_list(WCHAR ***ret, unsigned int *ret_count)
+ {
+-    unsigned int index = 0, value_size, max_name_count;
+-    WCHAR **paths = NULL, *name, *value = NULL;
+-    DWORD name_count, type, data_size;
+-    size_t capacity = 0, count = 0;
+-    HKEY hkey;
+-    LONG r;
+-
+-    if (!(hkey = open_fonts_key()))
+-        return E_UNEXPECTED;
+-
+-    value_size = MAX_PATH * sizeof(*value);
+-    value = malloc(value_size);
+-
+-    max_name_count = MAX_PATH;
+-    name = malloc(max_name_count * sizeof(*name));
+-
+-    for (;;)
+-    {
+-        if (!value)
+-        {
+-            value_size = MAX_PATH * sizeof(*value);
+-            value = malloc(value_size);
+-        }
+-
+-        do
+-        {
+-            name_count = max_name_count;
+-            data_size = value_size - sizeof(*value);
+-
+-            r = RegEnumValueW(hkey, index, name, &name_count, NULL, &type, (BYTE *)value, &data_size);
+-            if (r == ERROR_MORE_DATA)
+-            {
+-                if (name_count >= max_name_count)
+-                {
+-                    max_name_count *= 2;
+-                    free(name);
+-                    name = malloc(max_name_count * sizeof(*name));
+-                }
+-
+-                if (data_size > value_size - sizeof(*value))
+-                {
+-                    free(value);
+-                    value_size = max(data_size + sizeof(*value), value_size * 2);
+-                    value = malloc(value_size);
+-                }
+-            }
+-        } while (r == ERROR_MORE_DATA);
+-
+-        if (r != ERROR_SUCCESS)
+-            break;
+-
+-        value[data_size / sizeof(*value)] = 0;
+-        if (type == REG_SZ && *name != '@')
+-        {
+-            if (dwrite_array_reserve((void **)&paths, &capacity, count + 1, sizeof(*paths)))
+-            {
+-                if (!wcschr(value, '\\'))
+-                {
+-                    WCHAR *ptrW;
+-
+-                    ptrW = malloc((MAX_PATH + wcslen(value)) * sizeof(WCHAR));
+-                    GetWindowsDirectoryW(ptrW, MAX_PATH);
+-                    wcscat(ptrW, L"\\fonts\\");
+-                    wcscat(ptrW, value);
+-
+-                    free(value);
+-                    value = ptrW;
+-                }
+-
+-                paths[count++] = value;
+-                value = NULL;
+-            }
+-        }
+-        index++;
+-    }
+-
+-    free(value);
+-    free(name);
+-
+-    *ret = paths;
+-    *ret_count = count;
+-
+-    RegCloseKey(hkey);
+-
+-    return S_OK;
++    return rexdw_system_font_paths(ret, ret_count);
+ }
+ 
+ static void get_system_fonts_mtime(FILETIME *mtime)
+ {
+-    HKEY hkey;
+-
+-    memset(mtime, 0, sizeof(*mtime));
+-
+-    if ((hkey = open_fonts_key()))
+-    {
+-        RegQueryInfoKeyW(hkey, NULL, NULL, NULL, NULL, NULL, NULL,
+-                NULL, NULL, NULL, NULL, mtime);
+-        RegCloseKey(hkey);
+-    }
++    rexdw_system_fonts_mtime(mtime);
+ }
+ 
+ static int __cdecl create_system_fontset_compare(const void *left, const void *right)
+@@ -2243,7 +2144,6 @@
+     list_init(&factory->localfontfaces);
+ 
+     InitializeCriticalSectionEx(&factory->cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-    factory->cs.DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": dwritefactory.lock");
+ }
+ 
+ void factory_detach_fontcollection(IDWriteFactory7 *iface, IDWriteFontCollection3 *collection)

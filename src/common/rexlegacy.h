@@ -1,0 +1,113 @@
+/*
+ * rexlegacy.h - helpers that keep REX's own binaries loadable on the oldest
+ * targets (Windows NT 3.1 and Windows 95 RTM).
+ * by ages2001
+ *
+ * tools/tiercheck.py checks every REX binary against the real export tables
+ * of NT 3.1 / 95 RTM / 98 FE / 2000.  A few common Win32 calls are absent on
+ * the oldest of them, and a static import of any one makes the loader refuse
+ * the whole image:
+ *
+ *   GetVersionExA, CompareStringA, DisableThreadLibraryCalls, lstrcpynA,
+ *   RegisterClassExA                       - not exported by NT 3.1
+ *   InterlockedCompareExchange             - not exported by NT 3.1 or 95
+ *
+ * These helpers resolve such calls at run time or implement them directly, so
+ * REX imports nothing that the host lacks.  Header-only (all static).
+ */
+#ifndef REXLEGACY_H
+#define REXLEGACY_H
+
+#include <windows.h>
+
+/* compare-and-swap without importing InterlockedCompareExchange (486+) */
+#if defined(__WATCOMC__)
+long rexl_cas(long volatile *p, long xchg, long cmp);
+#pragma aux rexl_cas = "lock cmpxchg [ecx], edx" \
+    parm [ecx] [edx] [eax] value [eax] modify exact [eax];
+#else
+static __inline long rexl_cas(long volatile *p, long xchg, long cmp)
+{ return __sync_val_compare_and_swap(p, cmp, xchg); }
+#endif
+
+/* pointer-sized CAS (x64 builds use the 64-bit builtin) */
+#if defined(_WIN64)
+static __inline void *rexl_casp(void *volatile *p, void *xchg, void *cmp)
+{ return __sync_val_compare_and_swap(p, cmp, xchg); }
+#else
+#define rexl_casp(p, x, c) \
+    ((void *)rexl_cas((long volatile *)(p), (long)(x), (long)(c)))
+#endif
+
+/* One-time initialisation of a global critical section, safe when several
+ * threads arrive at once: 0 = not yet, 1 = being initialised, 2 = ready.
+ * (A plain "exchange the flag, then initialise" lets a second thread enter
+ * the section before the first has finished initialising it.) */
+static void rexl_cs_once_(long volatile *st, CRITICAL_SECTION *cs)
+{
+    for (;;) {
+        long v;
+        if (*st == 2) return;
+        v = rexl_cas(st, 1, 0);
+        if (v == 0) { InitializeCriticalSection(cs); rexl_cas(st, 2, 1); return; }
+        if (v == 2) return;
+        Sleep(0);
+    }
+}
+#define rexl_cs_once(st, cs) rexl_cs_once_((long volatile *)(st), (cs))
+
+static FARPROC rexl_proc(const char *dll, const char *fn)
+{
+    HMODULE m = GetModuleHandleA(dll);
+    return m ? GetProcAddress(m, fn) : NULL;
+}
+
+static void rexl_disable_thread_calls(HINSTANCE h)
+{
+    typedef BOOL (WINAPI *PFN)(HMODULE);
+    PFN f = (PFN)rexl_proc("KERNEL32.DLL", "DisableThreadLibraryCalls");
+    if (f) f(h);
+}
+
+static BOOL rexl_get_version_ex(OSVERSIONINFOA *vi)
+{
+    typedef BOOL (WINAPI *PFN)(OSVERSIONINFOA *);
+    PFN f = (PFN)rexl_proc("KERNEL32.DLL", "GetVersionExA");
+    DWORD v;
+    if (f) return f(vi);
+    /* NT 3.1 has no GetVersionEx: build the answer from GetVersion */
+    if (!vi || vi->dwOSVersionInfoSize < sizeof(OSVERSIONINFOA)) return FALSE;
+    v = GetVersion();
+    vi->dwMajorVersion = LOBYTE(LOWORD(v));
+    vi->dwMinorVersion = HIBYTE(LOWORD(v));
+    vi->dwPlatformId = (v & 0x80000000UL) ? 1 : 2;
+    vi->dwBuildNumber = (v & 0x80000000UL) ? 0 : (HIWORD(v) & 0x7FFF);
+    if (vi->dwMajorVersion == 3 && vi->dwMinorVersion == 10 && !vi->dwBuildNumber) vi->dwBuildNumber = 528;
+    vi->szCSDVersion[0] = 0;
+    return TRUE;
+}
+
+/* ASCII case-insensitive compare of the first n chars; 0 when equal */
+static int rexl_strnicmp(const char *a, const char *b, int n)
+{
+    while (n-- > 0) {
+        int x = (unsigned char)*a++, y = (unsigned char)*b++;
+        if (x >= 'A' && x <= 'Z') x += 32;
+        if (y >= 'A' && y <= 'Z') y += 32;
+        if (x != y) return x - y;
+        if (!x) break;
+    }
+    return 0;
+}
+
+/* lstrcpynA semantics: copy at most n-1 chars and always terminate */
+static char *rexl_strcpyn(char *d, const char *s, int n)
+{
+    char *r = d;
+    if (n <= 0) return d;
+    while (--n > 0 && *s) *d++ = *s++;
+    *d = '\0';
+    return r;
+}
+
+#endif /* REXLEGACY_H */

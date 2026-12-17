@@ -1,0 +1,89 @@
+/*
+ * rex.h - RetroExtender public definitions
+ * by ages2001
+ *
+ * RetroExtender (REX) is a compatibility-extension framework that lets modern
+ * applications run on legacy Windows (NT 3.1 - XP x64, and the Win9x family)
+ * by supplying the Win32 APIs those applications expect but the host OS lacks,
+ * together with per-application compatibility profiles, an OS-aware installer,
+ * and a KernelEx-style compatibility property sheet.
+ *
+ * This header is shared by every REX component and is kept strictly C89 so it
+ * builds under Open Watcom (for the NT 3.x tier) as well as mingw-w64.
+ */
+#ifndef REX_H
+#define REX_H
+
+/* ------------------------------------------------------------------------- */
+/* Version                                                                   */
+/* ------------------------------------------------------------------------- */
+#define REX_VER_MAJOR   0
+#define REX_VER_MINOR   4
+#define REX_VER_PATCH   0
+#define REX_VER_STR     "0.4.0"
+#define REX_VER_NUM     0x000400L   /* 0x00MMmmpp */
+
+#define REX_NAME        "RetroExtender"
+#define REX_SHORTNAME   "REX"
+#define REX_AUTHOR      "ages2001"
+#define REX_COPYRIGHT   "Copyright (C) 2026 ages2001"
+
+/* ------------------------------------------------------------------------- */
+/* Target OS tiers                                                           */
+/*                                                                           */
+/* A "tier" is a family of host systems that share a compatibility strategy. */
+/* REX_tier values are ordered by increasing capability so that code can do  */
+/* range checks (e.g. "tier >= REX_TIER_NT4").                               */
+/* ------------------------------------------------------------------------- */
+typedef enum {
+    REX_TIER_UNKNOWN = 0,
+    REX_TIER_WIN32S  = 1,   /* Win32s on Windows 3.1x (16-bit host)          */
+    REX_TIER_NT31    = 2,   /* Windows NT 3.1                                */
+    REX_TIER_NT35    = 3,   /* Windows NT 3.5 / 3.51                         */
+    REX_TIER_WIN9X   = 4,   /* Windows 95 / 98 / ME (Program Manager absent) */
+    REX_TIER_NT4     = 5,   /* Windows NT 4.0                                */
+    REX_TIER_NT5     = 6,   /* Windows 2000                                  */
+    REX_TIER_NT51    = 7,   /* Windows XP / Server 2003 (x86)                */
+    REX_TIER_NT52_X64= 8    /* Windows XP x64 / Server 2003 x64             */
+} rex_tier_t;
+
+/* Shell personality: how the user launches and manages programs.            */
+typedef enum {
+    REX_SHELL_UNKNOWN = 0,
+    REX_SHELL_PROGMAN = 1,  /* Program Manager (NT 3.x, Win32s)              */
+    REX_SHELL_EXPLORER= 2   /* Explorer desktop (NT4, Win9x and later)       */
+} rex_shell_t;
+
+/* ------------------------------------------------------------------------- */
+/* Profile (.RXP) well-known keys - see docs/PROFILE-FORMAT.md               */
+/* ------------------------------------------------------------------------- */
+#define REX_PROFILE_EXT     ".RXP"
+#define REX_PROFILE_SECTION "RetroExtender"
+
+/* Compatibility flags (bitmask, stored as REX_KEY_FLAGS in a profile).      */
+#define REX_FLAG_SPOOFVER   0x00000001L /* force a fake GetVersion result     */
+#define REX_FLAG_FORWARD    0x00000002L /* enable missing-API forwarding      */
+#define REX_FLAG_SINGLECPU  0x00000004L /* hide extra CPUs (affinity=1)       */
+#define REX_FLAG_NOSEH      0x00000008L /* disable SEH hardening shims        */
+#define REX_FLAG_HEAPTUNE   0x00000010L /* apply low-fragmentation heap shim  */
+#define REX_FLAG_DISABLEDEP 0x00000020L /* request NX/DEP opt-out on launch   */
+#define REX_FLAG_WINSXS     0x00000040L /* synthesize side-by-side manifest   */
+#define REX_FLAG_HIDPI      0x00000080L /* DPI-unaware marking                */
+
+/* ------------------------------------------------------------------------- */
+/* Shared helpers exported by the common library (rexcommon)                 */
+/* ------------------------------------------------------------------------- */
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Detect the host tier / shell. Implemented in src/common/rexos.c.          */
+rex_tier_t  rex_detect_tier(void);
+rex_shell_t rex_detect_shell(rex_tier_t tier);
+const char *rex_tier_name(rex_tier_t tier);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* REX_H */

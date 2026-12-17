@@ -1,0 +1,403 @@
+/*
+ * shimapi25.c - REXSHIM batch 25: extended dialog and menu templates
+ * by ages2001
+ *
+ * DIALOGEX and MENUEX resources came with Windows 95 / NT 4.0, and nearly
+ * every program built since uses them.  Measured on NT 3.1
+ * (src/test/dlgtest.c): DialogBoxIndirectParam returns -1
+ * (ERROR_RESOURCE_DATA_NOT_FOUND) for a DLGTEMPLATEEX, LoadMenuIndirect
+ * returns NULL for a MENUEX template - 7-Zip came up without a menu bar and
+ * without any of its dialogs.  A classic template with DS_SETFONT gets its
+ * font in bold (weight 700) there; programs marked for Windows 4.0 and later
+ * expect the weight they asked for.
+ *
+ * On a host that cannot create a DIALOGEX (probed once):
+ *   DialogBoxParamA / W, CreateDialogParamA / W, DialogBoxIndirectParamA / W,
+ *   CreateDialogIndirectParamA / W
+ *       An extended template is rewritten as a classic one (16-bit control
+ *       ids, extended styles the system knows, "MS Shell Dlg" resolved) and
+ *       created by the system's dialog manager.  The program's dialog
+ *       procedure sits behind a small relay that gives every control the
+ *       font of the template - weight, italic and character set included -
+ *       before WM_INITDIALOG, answers WM_GETFONT with it and centres a
+ *       DS_CENTER dialog.  Classic templates go through the same relay for
+ *       the font weight.  Help ids are dropped (the system has no WM_HELP).
+ *       The dialog keeps the system's dialog units, which come from the
+ *       bold font: it is a little wider than on Windows 95.
+ *   LoadMenuA / W, LoadMenuIndirectA / W
+ *       A MENUEX template is built with CreateMenu / AppendMenu: text,
+ *       ids, popups, separators, breaks, grayed and checked states.
+ *       A menu named by a window class is built the same way when a window
+ *       of the class is created (RexClassMenu, called by REXCORE).
+ *
+ * rexsh_res_override() / rexh_res() (rexhost.h): bound on NT 3.x.
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define REXAPI
+
+#ifndef DWL_MSGRESULT
+#define DWL_MSGRESULT 0
+#endif
+#define RX_DS_SETFONT 0x40
+#define RX_DS_FIXEDSYS 0x08
+#define RX_DS_CENTER 0x0800
+
+static void *mem25(SIZE_T n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n); }
+static void free25(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+
+/* REX_TRACE=file in the environment: one line per failed call (the same file REXCORE writes) */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b)
+{
+    static int on = -1; static char path[MAX_PATH];
+    char line[400]; HANDLE h; DWORD n, err = GetLastError();
+    if (on < 0) on = GetEnvironmentVariableA("REX_TRACE", path, sizeof path) > 0;
+    if (on) {
+        wsprintfA(line, "[%lu pid %lu tid %lu] %s %.200s a=%08lx b=%08lx err=%lu\r\n", GetTickCount(),
+                  GetCurrentProcessId(), GetCurrentThreadId(), what, detail ? detail : "", a, b, err);
+        h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            SetFilePointer(h, 0, NULL, FILE_END);
+            WriteFile(h, line, lstrlenA(line), &n, NULL);
+            CloseHandle(h);
+        }
+    }
+    SetLastError(err);
+}
+
+static int isex25(const void *t) { const WORD *w = (const WORD *)t; return t && w[0] == 1 && w[1] == 0xFFFF; }
+
+/* ---- reading and writing template fields ---- */
+static const BYTE *al25(const BYTE *p, const BYTE *base) { return base + (((p - base) + 3) & ~(SIZE_T)3); }
+static const BYTE *skipsz25(const BYTE *p)       /* sz_Or_Ord */
+{
+    const WORD *w = (const WORD *)p;
+    if (*w == 0xFFFF) return p + 4;
+    while (*w) w++;
+    return (const BYTE *)(w + 1);
+}
+typedef struct { BYTE *b; SIZE_T n, cap; } RX_OUT;
+static void put25(RX_OUT *o, const void *d, SIZE_T n)
+{
+    if (o->n + n <= o->cap) memcpy(o->b + o->n, d, n);
+    o->n += n;
+}
+static void put16(RX_OUT *o, WORD v) { put25(o, &v, 2); }
+static void put32(RX_OUT *o, DWORD v) { put25(o, &v, 4); }
+static void pad25(RX_OUT *o) { static const BYTE z[4] = { 0 }; put25(o, z, (4 - (o->n & 3)) & 3); }
+
+/* does the system map this face name to a real font? */
+static int subst25(const WCHAR *face)
+{
+    HKEY k; char a[64]; BYTE v[64]; DWORD n = sizeof v, ty; int ok = 0;
+    WideCharToMultiByte(CP_ACP, 0, face, -1, a, sizeof a, NULL, NULL);
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        ok = RegQueryValueExA(k, a, NULL, &ty, v, &n) == ERROR_SUCCESS;
+        RegCloseKey(k);
+    }
+    return ok;
+}
+static const WCHAR *face25(const WCHAR *f)
+{
+    static const WCHAR sans[] = { 'M','S',' ','S','a','n','s',' ','S','e','r','i','f',0 };
+    static const WCHAR shell[] = { 'M','S',' ','S','h','e','l','l',' ','D','l','g',0 };
+    int i;
+    for (i = 0; shell[i] && f[i] == shell[i]; i++) ;
+    if (!shell[i] && (!f[i] || f[i] == L' ') && !subst25(f)) return sans;      /* "MS Shell Dlg", "MS Shell Dlg 2" */
+    return f;
+}
+
+typedef struct RX_DLG {
+    DLGPROC proc; LPARAM lp; HFONT font; int center;
+    WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
+} RX_DLG;
+
+/* An extended template as a classic one.  Returns the buffer (HeapFree) and fills the font of *d. */
+static void *classic25(const void *tmpl, RX_DLG *d)
+{
+    const BYTE *b = (const BYTE *)tmpl, *p; RX_OUT o; int pass, i; DWORD style, ex; WORD n;
+    DWORD known = (GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) >= 4 ? 0xFFFFFFFFUL : 0x0000003FUL;
+    o.b = NULL; o.cap = 0;
+    for (pass = 0; pass < 2; pass++) {
+        const BYTE *q;
+        o.n = 0;
+        p = b + 4 + 4;                                   /* dlgVer, signature, helpID */
+        ex = *(const DWORD *)p; style = *(const DWORD *)(p + 4); n = *(const WORD *)(p + 8);
+        d->center = (style & RX_DS_CENTER) != 0;
+        put32(&o, style & ~(DWORD)RX_DS_FIXEDSYS); put32(&o, ex & known); put16(&o, n);
+        put25(&o, p + 10, 8);                            /* x, y, cx, cy */
+        p += 18;
+        q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;       /* menu */
+        q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;       /* class */
+        q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;       /* title (never an ordinal) */
+        if (style & RX_DS_SETFONT) {
+            const WCHAR *f, *g;
+            d->points = *(const WORD *)p; d->weight = *(const WORD *)(p + 2); d->italic = p[4]; d->charset = p[5];
+            f = (const WCHAR *)(p + 6); g = face25(f);
+            for (i = 0; i < LF_FACESIZE - 1 && g[i]; i++) d->face[i] = g[i];
+            d->face[i] = 0;
+            put16(&o, d->points); put25(&o, d->face, (SIZE_T)(i + 1) * 2);
+            p = skipsz25((const BYTE *)f);
+        }
+        for (i = 0; i < n; i++) {
+            DWORD id; WORD extra;
+            p = al25(p, b); pad25(&o);
+            put32(&o, *(const DWORD *)(p + 8)); put32(&o, *(const DWORD *)(p + 4) & known);   /* style, exStyle */
+            put25(&o, p + 12, 8);                        /* x, y, cx, cy */
+            id = *(const DWORD *)(p + 20); put16(&o, (WORD)id);
+            p += 24;
+            q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;   /* class */
+            q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;   /* title or resource ordinal */
+            extra = *(const WORD *)p; p += 2;
+            put16(&o, extra);
+            if (extra) { put25(&o, p, extra); p += extra; }
+        }
+        pad25(&o);
+        if (!pass) { o.cap = o.n + 16; o.b = (BYTE *)mem25(o.cap); if (!o.b) return NULL; }
+    }
+    return o.b;
+}
+/* the font of a classic template (weight as asked: normal) */
+static void oldfont25(const void *tmpl, RX_DLG *d)
+{
+    const BYTE *p = (const BYTE *)tmpl; DWORD style = *(const DWORD *)p; int i; const WCHAR *g;
+    d->center = (style & RX_DS_CENTER) != 0;
+    if (!(style & RX_DS_SETFONT)) return;
+    p += 18; p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);
+    d->points = *(const WORD *)p; d->weight = FW_NORMAL; d->italic = 0; d->charset = DEFAULT_CHARSET;
+    g = face25((const WCHAR *)(p + 2));
+    for (i = 0; i < LF_FACESIZE - 1 && g[i]; i++) d->face[i] = g[i];
+    d->face[i] = 0;
+}
+
+/* ---- the relay in front of the program's dialog procedure ---- */
+static DWORD g_tls = 0xFFFFFFFF;
+static const char g_prop[] = "RexDlgRelay";
+
+static BOOL CALLBACK font25(HWND c, LPARAM f)
+{
+    SendMessageA(c, WM_SETFONT, (WPARAM)f, 0);
+    return TRUE;
+}
+static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r;
+    if (!d) {
+        d = (RX_DLG *)TlsGetValue(g_tls);
+        if (!d) return FALSE;
+        SetPropA(h, g_prop, (HANDLE)d); TlsSetValue(g_tls, NULL);
+    }
+    if (m == WM_INITDIALOG) {
+        if (d->face[0] && d->points) {
+            HDC dc = GetDC(h); LOGFONTW lf;
+            memset(&lf, 0, sizeof lf);
+            lf.lfHeight = -MulDiv(d->points, GetDeviceCaps(dc, LOGPIXELSY), 72);
+            lf.lfWeight = d->weight ? d->weight : FW_NORMAL; lf.lfItalic = d->italic; lf.lfCharSet = d->charset;
+            lstrcpyW(lf.lfFaceName, d->face);
+            ReleaseDC(h, dc);
+            d->font = CreateFontIndirectW(&lf);
+            if (d->font) EnumChildWindows(h, font25, (LPARAM)d->font);
+        }
+        if (d->center) {
+            RECT r, pr; HWND par = GetParent(h); int x, y;
+            GetWindowRect(h, &r);
+            if (par && IsWindowVisible(par) && !IsIconic(par)) GetWindowRect(par, &pr);
+            else SetRect(&pr, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+            x = pr.left + ((pr.right - pr.left) - (r.right - r.left)) / 2; y = pr.top + ((pr.bottom - pr.top) - (r.bottom - r.top)) / 2;
+            if (x < 0) x = 0;
+            if (y < 0) y = 0;
+            SetWindowPos(h, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        l = d->lp;
+    }
+    r = d->proc ? d->proc(h, m, w, l) : FALSE;
+    if (m == WM_GETFONT && !r && d->font) { SetWindowLongA(h, DWL_MSGRESULT, (LONG)(LONG_PTR)d->font); return TRUE; }
+    if (m == WM_NCDESTROY) {
+        RemovePropA(h, g_prop);
+        if (d->font) DeleteObject(d->font);
+        free25(d);
+    }
+    return r;
+}
+
+/* Can the host create an extended dialog itself? */
+static INT_PTR CALLBACK probe25(HWND h, UINT m, WPARAM w, LPARAM l) { (void)h; (void)m; (void)w; (void)l; return FALSE; }
+static int noex25(void)
+{
+    static int no = -1;
+    if (no < 0) {
+        DWORD v = GetVersion();
+        if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) no = 0;
+        else {
+            /* An extended template with one static control, id 77.  NT 3.1 does not reject the
+             * format - it reads the bytes as a classic template - so only the control tells. */
+            static const WORD t[] = {
+                1, 0xFFFF, 0, 0, 0, 0, 0, (WORD)(WS_POPUP >> 16), 1, 0, 0, 10, 10, 0, 0, 0,
+                0, 0, 0, 0, 0, (WORD)(WS_CHILD >> 16), 0, 0, 5, 5, 77, 0, 0xFFFF, 0x0082, 0, 0
+            };
+            HWND h = CreateDialogIndirectParamA(GetModuleHandleA(NULL), (LPCDLGTEMPLATEA)t, NULL, probe25, 0);
+            no = !(h && GetDlgItem(h, 77));
+            if (h) DestroyWindow(h);
+        }
+    }
+    return no;
+}
+
+/* one dialog from a template in memory; modal or not, A or W */
+static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
+{
+    RX_DLG *d; void *conv = NULL; const void *use = tmpl; INT_PTR r;
+    if (!tmpl || !noex25()) {
+        if (modal) return wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
+        return (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
+    }
+    if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
+    d = (RX_DLG *)mem25(sizeof *d);
+    if (!d) return modal ? -1 : 0;
+    d->proc = proc; d->lp = lp;
+    if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
+    else oldfont25(tmpl, d);
+    TlsSetValue(g_tls, d);
+    if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
+    else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0));
+    rexsh_trace(((modal && r == -1) || (!modal && !r)) ? "dialog not created" : "dialog", isex25(tmpl) ? "extended template" : "classic template",
+                (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));
+    if (TlsGetValue(g_tls) == d) { TlsSetValue(g_tls, NULL); free25(d); }       /* the dialog never came to life */
+    free25(conv);
+    return r;
+}
+static const void *res25(HINSTANCE hi, const void *name, const void *type, int wide)
+{
+    HRSRC r = wide ? FindResourceW(hi, (LPCWSTR)name, (LPCWSTR)type) : FindResourceA(hi, (LPCSTR)name, (LPCSTR)type);
+    HGLOBAL g = r ? LoadResource(hi, r) : NULL;
+    return g ? LockResource(g) : NULL;
+}
+
+REXAPI INT_PTR WINAPI rex_DialogBoxIndirectParamA(HINSTANCE hi, LPCDLGTEMPLATEA t, HWND par, DLGPROC p, LPARAM l) { return dialog25(hi, t, par, p, l, 1, 0); }
+REXAPI INT_PTR WINAPI rex_DialogBoxIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW t, HWND par, DLGPROC p, LPARAM l) { return dialog25(hi, t, par, p, l, 1, 1); }
+REXAPI HWND WINAPI rex_CreateDialogIndirectParamA(HINSTANCE hi, LPCDLGTEMPLATEA t, HWND par, DLGPROC p, LPARAM l) { return (HWND)dialog25(hi, t, par, p, l, 0, 0); }
+REXAPI HWND WINAPI rex_CreateDialogIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW t, HWND par, DLGPROC p, LPARAM l) { return (HWND)dialog25(hi, t, par, p, l, 0, 1); }
+REXAPI INT_PTR WINAPI rex_DialogBoxParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
+{
+    const void *t;
+    if (!noex25()) return DialogBoxParamA(hi, name, par, p, l);
+    t = res25(hi, name, RT_DIALOG, 0);
+    if (!t) return -1;
+    return dialog25(hi, t, par, p, l, 1, 0);
+}
+REXAPI INT_PTR WINAPI rex_DialogBoxParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
+{
+    const void *t;
+    if (!noex25()) return DialogBoxParamW(hi, name, par, p, l);
+    t = res25(hi, name, RT_DIALOG, 1);
+    if (!t) return -1;
+    return dialog25(hi, t, par, p, l, 1, 1);
+}
+REXAPI HWND WINAPI rex_CreateDialogParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
+{
+    const void *t;
+    if (!noex25()) return CreateDialogParamA(hi, name, par, p, l);
+    t = res25(hi, name, RT_DIALOG, 0);
+    return t ? (HWND)dialog25(hi, t, par, p, l, 0, 0) : NULL;
+}
+REXAPI HWND WINAPI rex_CreateDialogParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
+{
+    const void *t;
+    if (!noex25()) return CreateDialogParamW(hi, name, par, p, l);
+    t = res25(hi, name, RT_DIALOG, 1);
+    return t ? (HWND)dialog25(hi, t, par, p, l, 0, 1) : NULL;
+}
+
+/* ---- MENUEX ---- */
+static const BYTE *menuex25(HMENU m, const BYTE *p, const BYTE *base)
+{
+    for (;;) {
+        DWORD type, state, id; WORD res; const WCHAR *text; UINT f = 0; const BYTE *q;
+        p = al25(p, base);
+        type = *(const DWORD *)p; state = *(const DWORD *)(p + 4); id = *(const DWORD *)(p + 8); res = *(const WORD *)(p + 12);
+        text = (const WCHAR *)(p + 14);
+        q = (const BYTE *)text; while (*(const WORD *)q) q += 2;
+        p = al25(q + 2, base);
+        if (type & 0x800) f |= MF_SEPARATOR;             /* MFT_SEPARATOR */
+        if (type & 0x20) f |= MF_MENUBARBREAK;
+        if (type & 0x40) f |= MF_MENUBREAK;
+        if (type & 0x4000) f |= MF_HELP;                 /* MFT_RIGHTJUSTIFY: the Windows 3.1 "help" position */
+        if (state & 0x3) f |= MF_GRAYED;                 /* MFS_GRAYED */
+        if (state & 0x8) f |= MF_CHECKED;
+        if (res & 0x01) {                                /* a popup: help id, then its items */
+            HMENU sub = CreatePopupMenu();
+            p += 4;
+            if (!sub) return NULL;
+            p = menuex25(sub, p, base);
+            if (!p) { DestroyMenu(sub); return NULL; }
+            AppendMenuW(m, f | MF_POPUP, (UINT_PTR)sub, text);
+        } else AppendMenuW(m, f, id, (f & MF_SEPARATOR) ? NULL : text);
+        if (res & 0x80) return p;                        /* the last item of this level */
+    }
+}
+static int nomenuex25(void)
+{
+    static int no = -1;
+    if (no < 0) {
+        static const WORD t[] = { 1, 4, 0, 0,  0, 0, 0, 0, 1, 0, 0x80, 'x', 0, 0 };
+        DWORD v = GetVersion();
+        if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) no = 0;
+        else { HMENU m = LoadMenuIndirectA(t); no = m == NULL; if (m) DestroyMenu(m); }
+    }
+    return no;
+}
+static HMENU buildmenu25(const void *tmpl)
+{
+    const BYTE *b = (const BYTE *)tmpl; HMENU m = CreateMenu();
+    if (!m) return NULL;
+    if (!menuex25(m, b + 4 + ((const WORD *)b)[1], b)) { DestroyMenu(m); return NULL; }
+    return m;
+}
+static int ismenuex25(const void *t) { return t && ((const WORD *)t)[0] == 1; }
+REXAPI HMENU WINAPI rex_LoadMenuIndirectA(const void *t) { return (ismenuex25(t) && nomenuex25()) ? buildmenu25(t) : LoadMenuIndirectA(t); }
+REXAPI HMENU WINAPI rex_LoadMenuIndirectW(const void *t) { return (ismenuex25(t) && nomenuex25()) ? buildmenu25(t) : LoadMenuIndirectW(t); }
+REXAPI HMENU WINAPI rex_LoadMenuA(HINSTANCE hi, LPCSTR name)
+{
+    const void *t;
+    if (!nomenuex25()) return LoadMenuA(hi, name);
+    t = res25(hi, name, RT_MENU, 0);
+    return ismenuex25(t) ? buildmenu25(t) : LoadMenuA(hi, name);
+}
+REXAPI HMENU WINAPI rex_LoadMenuW(HINSTANCE hi, LPCWSTR name)
+{
+    const void *t;
+    if (!nomenuex25()) return LoadMenuW(hi, name);
+    t = res25(hi, name, RT_MENU, 1);
+    return ismenuex25(t) ? buildmenu25(t) : LoadMenuW(hi, name);
+}
+
+/* A window class can name its menu; USER32 then loads it itself when a window of the class is
+ * created without one - and cannot, if it is a MENUEX.  REXCORE's CreateWindowEx asks here
+ * first: the menu built from an extended template, or NULL to leave the matter to the system. */
+REXAPI HMENU WINAPI rex_RexClassMenu(HINSTANCE inst, const void *cls, BOOL wide)
+{
+    const void *name, *t;
+    if (!nomenuex25()) return NULL;
+    if (wide) { WNDCLASSW wc; if (!GetClassInfoW(inst, (LPCWSTR)cls, &wc)) return NULL; name = wc.lpszMenuName; }
+    else { WNDCLASSA wc; if (!GetClassInfoA(inst, (LPCSTR)cls, &wc)) return NULL; name = wc.lpszMenuName; }
+    if (!name) return NULL;
+    t = res25(inst, name, RT_MENU, wide);
+    return ismenuex25(t) ? buildmenu25(t) : NULL;
+}
+
+static const char *const g_names25[] = {
+    "DialogBoxParamA", "DialogBoxParamW", "CreateDialogParamA", "CreateDialogParamW", "DialogBoxIndirectParamA",
+    "DialogBoxIndirectParamW", "CreateDialogIndirectParamA", "CreateDialogIndirectParamW", "LoadMenuA", "LoadMenuW",
+    "LoadMenuIndirectA", "LoadMenuIndirectW"
+};
+/* Must these replace the system's on this host?  (rexh_res() in rexhost.h is the install-time twin.) */
+int rexsh_res_override(const char *name)
+{
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    for (i = 0; i < (int)(sizeof g_names25 / sizeof g_names25[0]); i++) if (!lstrcmpA(name, g_names25[i])) return 1;
+    return 0;
+}

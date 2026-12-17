@@ -1,0 +1,460 @@
+/*
+ * shimapi22.c - REXSHIM batch 22: DrawText's newer format bits, WM_NOTIFYFORMAT
+ * by ages2001
+ *
+ * Two things every Windows 95 / NT 4.0 common control relies on and USER32
+ * of NT 3.1 / NT 3.5 does not have (measured with src/test/lvtest.c on
+ * NT 3.1: a report-mode list view drew no labels at all):
+ *
+ *   DrawTextA / W, DrawTextExA / W
+ *       NT 3.1 fails the whole call with ERROR_INVALID_FLAGS when a format
+ *       bit above 0xFFFF is set (DT_MODIFYSTRING, DT_RTLREADING,
+ *       DT_WORD_ELLIPSIS, DT_NOFULLWIDTHCHARBREAK, DT_HIDEPREFIX,
+ *       DT_PREFIXONLY) and silently ignores DT_EDITCONTROL, DT_PATH_ELLIPSIS
+ *       and DT_END_ELLIPSIS.  On such a host the text is laid out here -
+ *       line breaks, word wrap, the three kinds of ellipsis, the "last
+ *       visible line" rule of DT_EDITCONTROL, hidden / underline-only
+ *       prefixes, the modified string - and each finished line is handed to
+ *       the system's DrawText as plain single-line text, so fonts, tabs,
+ *       prefix underlines and alignment stay the system's own.
+ *       The rules are NT 4.0's, found by comparison (src/test/txtest.c: of
+ *       7711 cases - texts x rectangles x formats, DrawTextW / A / ExW -
+ *       pixels, return value, calculated rectangle, modified string and
+ *       uiLengthDrawn agree in all but 13, every one of them right-aligned
+ *       wrapped text with DT_END_ELLIPSIS, where NT 4.0 breaks a line one
+ *       word earlier in a way this code does not reproduce).
+ *       Not covered: DT_TABSTOP together with ellipsis bits (the tab count
+ *       occupies the same bits; such text is drawn without ellipsis).
+ *       DT_HIDEPREFIX / DT_PREFIXONLY are Windows 2000 additions and could
+ *       not be compared on NT 4.0.  The margins of DRAWTEXTPARAMS are taken
+ *       in average character widths as documented; NT 4.0 itself moved the
+ *       text by that many pixels in the test (MS Sans Serif 8).
+ *
+ *   SendMessageA / W
+ *       WM_NOTIFYFORMAT / NF_QUERY: DefWindowProc of NT 3.x answers 0, on
+ *       Windows 95 / NT 4.0 it tells the control whether the parent window is
+ *       ANSI or Unicode.  A control that gets 0 after NF_REQUERY sends its
+ *       notifications in the wrong character set (a VCL program then never
+ *       sees LVN_GETDISPINFOA).  The wrapper supplies the answer for windows
+ *       that leave the message unanswered.
+ *
+ * rexsh_text_override() names the functions that replace the system's on the
+ * running host; rexh_text() in src/common/rexhost.h is its install-time twin.
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define REXAPI
+
+void *rexsh_dib_pre(HDC dc);                 /* shimapi17.c */
+void rexsh_dib_post(void *p);
+
+#define F_EDIT      0x00002000U
+#define F_PATHELL   0x00004000U
+#define F_ENDELL    0x00008000U
+#define F_MODIFY    0x00010000U
+#define F_WORDELL   0x00040000U
+#define F_HIDEPFX   0x00100000U
+#define F_PFXONLY   0x00200000U
+#define F_HIGH      0xFFFF0000U
+
+static void *mem22(SIZE_T n) { return HeapAlloc(GetProcessHeap(), 0, n); }
+static void free22(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+
+/* Does the host's DrawText lack the Windows 95 format bits? */
+static int oldtext22(void)
+{
+    static int old = -1;
+    if (old < 0) {
+        char v[8];
+        if (GetEnvironmentVariableA("REX_TEST_NOUITOOLS", v, sizeof v) > 0 && v[0] == '1') old = 1;
+        else {
+            HDC dc = CreateCompatibleDC(NULL); RECT r; char a[8];
+            a[0] = 'a'; a[1] = 0; SetRect(&r, 0, 0, 50, 50);
+            old = dc ? DrawTextA(dc, a, 1, &r, DT_CALCRECT | DT_SINGLELINE | F_MODIFY) == 0 : 0;
+            if (dc) DeleteDC(dc);
+        }
+    }
+    return old;
+}
+
+/* the bits of the caller's format that the host's single-line DrawText gets */
+#define HOSTBITS (DT_NOPREFIX | DT_EXPANDTABS)
+
+static int width22(HDC dc, const WCHAR *s, int n, UINT bf)
+{
+    RECT r;
+    if (n <= 0) return 0;
+    SetRect(&r, 0, 0, 0, 0);
+    DrawTextW(dc, s, n, &r, DT_CALCRECT | DT_SINGLELINE | (bf & HOSTBITS));
+    return r.right;
+}
+
+/* a lone '&' at the end of s[0..k) would take the next character as its own */
+static int cut22(const WCHAR *s, int k, UINT bf)
+{
+    int a = 0, i;
+    if (bf & DT_NOPREFIX) return k;
+    for (i = k; i > 0 && s[i - 1] == L'&'; i--) a++;
+    return (a & 1) ? k - 1 : k;
+}
+
+/* how many leading characters of s fit into w pixels */
+static int fit22(HDC dc, const WCHAR *s, int n, int w, UINT bf)
+{
+    int lo = 0, hi = n;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (width22(dc, s, mid, bf) <= w) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+}
+
+/* "text that is too lo..." : s has room for n + 4 characters; returns the new length.
+ * (Like NT 4.0 the cut does not look at prefix marks.) */
+static int endell22(HDC dc, WCHAR *s, int n, int w, UINT bf, WCHAR *t)
+{
+    int lo = 0, hi = n;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        memcpy(t, s, mid * sizeof(WCHAR)); t[mid] = t[mid + 1] = t[mid + 2] = L'.';
+        if (width22(dc, t, mid + 3, bf) <= w) lo = mid; else hi = mid - 1;
+    }
+    s[lo] = s[lo + 1] = s[lo + 2] = L'.'; s[lo + 3] = 0;
+    return lo + 3;
+}
+
+/* "C:\some\...\file.txt": characters in front of the last backslash give way.
+ * Returns the new length, or -1 when there is no backslash (the text stays as it is;
+ * NT 4.0 does not take a forward slash for a separator). */
+static int pathell22(HDC dc, WCHAR *s, int n, int w, UINT bf, WCHAR *t)
+{
+    int p = -1, i, lo, hi, tail;
+    for (i = 0; i < n; i++) if (s[i] == L'\\') p = i;
+    if (p < 0) return -1;
+    tail = n - p; lo = 0; hi = p;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        memcpy(t, s, mid * sizeof(WCHAR)); t[mid] = t[mid + 1] = t[mid + 2] = L'.';
+        memcpy(t + mid + 3, s + p, tail * sizeof(WCHAR));
+        if (width22(dc, t, mid + 3 + tail, bf) <= w) lo = mid; else hi = mid - 1;
+    }
+    memcpy(t, s + p, tail * sizeof(WCHAR));
+    s[lo] = s[lo + 1] = s[lo + 2] = L'.';
+    memcpy(s + lo + 3, t, tail * sizeof(WCHAR)); s[lo + 3 + tail] = 0;
+    return lo + 3 + tail;
+}
+
+/* take the prefix marks out: "&File" -> "File", "&&" -> "&".  *under: index of the marked character or -1 */
+static int strip22(WCHAR *s, int n, int *under)
+{
+    int i, j = 0;
+    *under = -1;
+    for (i = 0; i < n; i++) {
+        if (s[i] == L'&' && i + 1 < n) { i++; if (s[i] != L'&') *under = j; }
+        else if (s[i] == L'&') break;
+        s[j++] = s[i];
+    }
+    s[j] = 0;
+    return j;
+}
+
+/* one finished line: through the host, or only the underline of its prefix character */
+static int line22(HDC dc, const WCHAR *s, int n, RECT *lr, UINT hf, UINT f, int under, int lh, int ascent)
+{
+    if (!(f & F_PFXONLY)) return DrawTextW(dc, s, n, lr, hf);
+    if (under >= 0 && under < n && !(hf & DT_CALCRECT)) {
+        int tw = width22(dc, s, n, hf), x = lr->left, y = lr->top, a, b, sv; HPEN pen, op;
+        if (hf & DT_CENTER) x = lr->left + (lr->right - lr->left - tw) / 2;
+        else if (hf & DT_RIGHT) x = lr->right - tw;
+        if (hf & DT_VCENTER) y = lr->top + (lr->bottom - lr->top) / 2 - lh / 2;
+        else if (hf & DT_BOTTOM) y = lr->bottom - lh;
+        a = x + width22(dc, s, under, hf); b = x + width22(dc, s, under + 1, hf);
+        sv = SaveDC(dc);
+        if (!(hf & DT_NOCLIP)) IntersectClipRect(dc, lr->left, lr->top, lr->right, lr->bottom);
+        pen = CreatePen(PS_SOLID, 1, GetTextColor(dc)); op = (HPEN)SelectObject(dc, pen);
+        MoveToEx(dc, a, y + ascent + 1, NULL); LineTo(dc, b - 1, y + ascent + 1);
+        SelectObject(dc, op); DeleteObject(pen); RestoreDC(dc, sv);
+    }
+    return lh;
+}
+
+/* DrawTextW with the Windows 95 format bits on a host that lacks them.
+ * s: n characters in a buffer with room for n + 8.  *used: characters consumed.
+ * Returns what DrawText returns; when F_MODIFY is set s holds the text as drawn. */
+static int emu22(HDC dc, WCHAR *s, int n, RECT *rc, UINT f, int *used, int count)
+{
+    UINT bf, ef; int under = -1, w, ret; WCHAR *t; TEXTMETRICW tm; int lh;
+
+    *used = n;
+    if (f & DT_TABSTOP) {
+        /* bits 8..15 are the tab count here, not flags */
+        return DrawTextW(dc, s, n, rc, f & 0xFFFF);
+    }
+    bf = f & 0xFFFF & ~(F_EDIT | F_PATHELL | F_ENDELL);
+    if (!(f & DT_NOPREFIX) && (f & (F_HIDEPFX | F_PFXONLY))) { n = strip22(s, n, &under); bf |= DT_NOPREFIX; }
+    if (f & DT_SINGLELINE) bf &= ~(UINT)DT_WORDBREAK;
+    if (!(f & (F_PATHELL | F_ENDELL | F_WORDELL | F_PFXONLY)) && ((f & DT_SINGLELINE) || (!(f & F_EDIT) && !count)))
+        return DrawTextW(dc, s, n, rc, bf);              /* nothing left that the host cannot do */
+
+    t = (WCHAR *)mem22((n + 8) * sizeof(WCHAR));
+    if (!t) return 0;
+    GetTextMetricsW(dc, &tm);
+    lh = tm.tmHeight + ((f & DT_EXTERNALLEADING) ? tm.tmExternalLeading : 0);
+    w = rc->right - rc->left;
+
+    ef = bf & ~(UINT)DT_EXPANDTABS;                      /* NT 4.0 fits the ellipsis with unexpanded tabs */
+    if (f & DT_SINGLELINE) {
+        if ((f & (F_PATHELL | F_ENDELL | F_WORDELL)) && width22(dc, s, n, ef) > w) {
+            int fits = 0;
+            if (f & F_PATHELL) { int k = pathell22(dc, s, n, w, ef, t); if (k >= 0) { n = k; fits = width22(dc, s, n, ef) <= w; } }
+            if (!fits && (f & (F_ENDELL | F_WORDELL))) n = endell22(dc, s, n, w, ef, t);
+        }
+        *used = n;
+        ret = line22(dc, s, n, rc, bf, f, under, lh, tm.tmAscent);
+        if (f & F_PFXONLY) {
+            if (f & DT_CALCRECT) { rc->right = rc->left + width22(dc, s, n, bf); rc->bottom = rc->top + lh; }
+            else if (f & DT_VCENTER) ret = (rc->bottom - rc->top) / 2 - lh / 2 + lh;
+            else if (f & DT_BOTTOM) ret = rc->bottom - rc->top;
+        }
+        free22(t);
+        return ret;
+    }
+
+    {
+        /* Several lines.  What NT 4.0 does (src/test/txtest.c compares against it):
+         *  - a blank or a tab ends a word; the blank stays on the line it ends if it fits;
+         *  - a word wider than the rectangle is kept whole, an edit control (DT_EDITCONTROL)
+         *    breaks inside it;
+         *  - DT_END_ELLIPSIS: on the last visible line of a longer text everything that is
+         *    left - line breaks included - becomes that line, cut to fit with "..."; the
+         *    text's own last line gets the ellipsis when it is too wide; lines in between
+         *    are only clipped (the path ellipsis is not applied to a wrapped text's last line);
+         *  - an edit control stops before a line that would be partly visible and does not
+         *    count the empty line after a final line break;
+         *  - DT_CALCRECT: a line wider than the rectangle widens it for the lines that follow. */
+        WCHAR *ln = (WCHAR *)mem22((n + 8) * sizeof(WCHAR)), *out = NULL;
+        int i = 0, y = rc->top, maxw = 0, last, outn = 0, tail = 0, done = 0, drawn = -1;
+        UINT ff = f;
+        if (!ln) { free22(t); return 0; }
+        if (f & F_MODIFY) out = (WCHAR *)mem22((n + 8) * sizeof(WCHAR));
+        if (ff & DT_CALCRECT) ff |= DT_NOCLIP;
+        do {
+            int e = i, len, next, lw, fits, changed = 0, rem, whole = 0;
+            last = !(ff & DT_NOCLIP) && y + ((f & F_EDIT) ? 2 * lh - 1 : lh) > rc->bottom;
+            while (e < n && s[e] != L'\r' && s[e] != L'\n') e++;
+            len = e - i; next = e;
+            memcpy(ln, s + i, len * sizeof(WCHAR)); ln[len] = 0;
+            lw = width22(dc, ln, len, bf); fits = lw <= w;
+            if (!fits && (f & DT_WORDBREAK)) {
+                int k = fit22(dc, ln, len, w, bf), p = k, took;
+                while (p > 0 && ln[p] != L' ' && ln[p] != L'\t') p--;
+                if (p > 0 || ln[0] == L' ' || ln[0] == L'\t') {
+                    /* Where the break character goes depends on the alignment: left-aligned text keeps it
+                     * on the line when it still fits, centred text drops it, right-aligned text drops a
+                     * blank and lets a tab open the next line. */
+                    if (f & DT_RIGHT) { len = p; took = p + (ln[p] == L' '); }
+                    else if (f & DT_CENTER) { len = p; took = p + 1; }
+                    else { took = p + 1; len = p < k ? p + 1 : p; }
+                } else if ((f & (F_EDIT | F_WORDELL)) == F_EDIT) {
+                    /* an edit control breaks inside a word that is too long */
+                    k = cut22(ln, k, bf); if (k < 1) k = 1;
+                    len = took = k;
+                } else {
+                    /* The whole word, although it does not fit.  The blank after it is swallowed
+                     * (right-aligned text: left for the next line).  A line break after it gets an
+                     * empty line of its own - not with DT_WORD_ELLIPSIS, and not with DT_CALCRECT,
+                     * where the rectangle grows to the word instead. */
+                    p = k; while (p < len && ln[p] != L' ' && ln[p] != L'\t') p++;
+                    took = (p < len && !(f & DT_RIGHT)) ? p + 1 : p;
+                    if (p == len && !(f & (F_WORDELL | DT_CALCRECT))) whole = 1;
+                    len = p;
+                }
+                if (took < 1) took = 1;
+                ln[len] = 0; next = i + took;
+                lw = width22(dc, ln, len, bf); fits = lw <= w;
+            }
+            tail = 0; rem = next < n;                    /* text or a line break is left */
+            if (next < n && (s[next] == L'\r' || s[next] == L'\n') && next == e && !whole) {
+                next += (s[next] == L'\r' && next + 1 < n && s[next + 1] == L'\n') ? 2 : 1;
+                tail = next >= n;                        /* the text ends with a line break */
+            }
+            if (last && (f & (F_ENDELL | F_PATHELL)) && rem) {
+                /* the last visible line of a longer text: all that is left, cut to fit */
+                int k = -1;
+                len = n - i; memcpy(ln, s + i, len * sizeof(WCHAR)); ln[len] = 0;
+                fits = width22(dc, ln, len, ef) <= w;
+                if (!fits && (f & F_PATHELL) && (k = pathell22(dc, ln, len, w, ef, t)) >= 0) { len = k; fits = width22(dc, ln, len, ef) <= w; }
+                if (!fits && (f & F_ENDELL)) { len = endell22(dc, ln, len, w, ef, t); k = 0; }
+                lw = width22(dc, ln, len, bf); changed = k >= 0; done = 1; next = n; tail = 0; drawn = i + len;
+            } else if (!fits) {
+                /* the text's own last line (with word wrap: only when no line break follows it) */
+                int fin = (f & DT_WORDBREAK) ? !rem : next >= n;
+                if (fin && (f & F_PATHELL) && !(f & DT_WORDBREAK)) {
+                    int k = pathell22(dc, ln, len, w, ef, t);
+                    if (k >= 0) { len = k; lw = width22(dc, ln, len, bf); fits = lw <= w; changed = 1; }
+                }
+                if (!fits && ((f & F_WORDELL) || (fin && (f & F_ENDELL)))) {
+                    len = endell22(dc, ln, len, w, ef, t); lw = width22(dc, ln, len, bf); changed = 1;
+                    if (next >= n && last && (f & F_ENDELL)) drawn = i + len;
+                }
+            }
+            if (!(f & DT_CALCRECT)) {
+                RECT lr; int u = (under >= i && under < i + len) ? under - i : -1;
+                lr.left = rc->left; lr.right = rc->right; lr.top = y; lr.bottom = y + lh;
+                if (!(ff & DT_NOCLIP) && lr.bottom > rc->bottom) lr.bottom = rc->bottom;
+                if (lr.bottom > lr.top || (ff & DT_NOCLIP))
+                    line22(dc, ln, len, &lr, DT_SINGLELINE | (bf & HOSTBITS) | (f & (DT_CENTER | DT_RIGHT | DT_NOCLIP)), f, u, lh,
+                           tm.tmAscent);
+            }
+            if (lw > maxw) maxw = lw;
+            if ((f & DT_CALCRECT) && (f & DT_WORDBREAK) && lw > w) w = lw;
+            if (out) {
+                /* the text as drawn: untouched lines as they were, an ellipsised line in its new form */
+                if (!changed) { memcpy(out + outn, s + i, (next - i) * sizeof(WCHAR)); outn += next - i; }
+                else {
+                    if (outn + len > n + 4) len = n + 4 - outn;
+                    memcpy(out + outn, ln, len * sizeof(WCHAR)); outn += len;
+                    if (!done && next > e && next < n && outn + (next - e) <= n + 4) { memcpy(out + outn, s + e, (next - e) * sizeof(WCHAR)); outn += next - e; }
+                }
+            }
+            y += lh; i = next;
+        } while (i < n && !done && !last);               /* nothing below the last visible line is counted */
+        /* a text that ends with a line break has one more, empty line (not in an edit control) */
+        if (!(f & F_EDIT) && ((tail && i >= n && !done) || (done && (s[n - 1] == L'\n' || s[n - 1] == L'\r')))) y += lh;
+        *used = drawn >= 0 ? drawn : i;
+        if (out) { memcpy(s, out, outn * sizeof(WCHAR)); s[outn] = 0; free22(out); }
+        if (f & DT_CALCRECT) { rc->right = rc->left + maxw; rc->bottom = y; }
+        free22(ln); free22(t);
+        return y - rc->top;
+    }
+}
+
+static int text22(HDC dc, const WCHAR *s, int n, RECT *rc, UINT f, WCHAR *back, int *used)
+{
+    WCHAR *b; int r, u = 0;
+    if (!s || !rc) return 0;
+    if (n == 0 || (n < 0 && !s[0]))                      /* nothing to lay out: the host's answer for no text */
+        return DrawTextW(dc, s, n, rc, (f & DT_TABSTOP) ? (f & 0xFFFF) : (f & 0xFFFF & ~(F_EDIT | F_PATHELL | F_ENDELL)));
+    if (n < 0) n = lstrlenW(s);
+    b = (WCHAR *)mem22((n + 8) * sizeof(WCHAR));
+    if (!b) return 0;
+    memcpy(b, s, n * sizeof(WCHAR)); b[n] = 0;
+    r = emu22(dc, b, n, rc, f, &u, used != NULL);
+    if (back && (f & F_MODIFY) && !(f & DT_TABSTOP)) lstrcpyW(back, b);
+    if (used) *used = u;
+    free22(b);
+    return r;
+}
+
+REXAPI int WINAPI rex_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT rc, UINT f)
+{
+    void *p = rexsh_dib_pre(dc); int r;
+    if (oldtext22() && (f & (F_HIGH | F_EDIT | F_PATHELL | F_ENDELL))) r = text22(dc, s, n, rc, f, (WCHAR *)s, NULL);
+    else r = DrawTextW(dc, s, n, rc, f);
+    rexsh_dib_post(p);
+    return r;
+}
+
+static int atext22(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f, int *used)
+{
+    WCHAR *w; int wn, r, u = 0, i;
+    if (!s || !rc) return 0;
+    if (n == 0 || (n < 0 && !s[0]))
+        return DrawTextA(dc, s, n, rc, (f & DT_TABSTOP) ? (f & 0xFFFF) : (f & 0xFFFF & ~(F_EDIT | F_PATHELL | F_ENDELL)));
+    if (n < 0) n = lstrlenA(s);
+    w = (WCHAR *)mem22((n + 8) * sizeof(WCHAR));
+    if (!w) return 0;
+    wn = n ? MultiByteToWideChar(CP_ACP, 0, s, n, w, n) : 0; w[wn] = 0;
+    r = emu22(dc, w, wn, rc, f, &u, used != NULL);
+    if ((f & F_MODIFY) && !(f & DT_TABSTOP)) {
+        i = WideCharToMultiByte(CP_ACP, 0, w, -1, (LPSTR)s, n + 5, NULL, NULL);
+        if (i <= 0) ((LPSTR)s)[n] = 0;
+    }
+    if (used) *used = u >= wn ? n : WideCharToMultiByte(CP_ACP, 0, w, u, NULL, 0, NULL, NULL);
+    free22(w);
+    return r;
+}
+
+REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
+{
+    void *p = rexsh_dib_pre(dc); int r;
+    if (oldtext22() && (f & (F_HIGH | F_EDIT | F_PATHELL | F_ENDELL))) r = atext22(dc, s, n, rc, f, NULL);
+    else r = DrawTextA(dc, s, n, rc, f);
+    rexsh_dib_post(p);
+    return r;
+}
+
+/* DrawTextEx on a host without it: the margins and the tab length of DRAWTEXTPARAMS */
+typedef struct { UINT cbSize; int iTabLength, iLeftMargin, iRightMargin; UINT uiLengthDrawn; } RX_DTP;
+
+static int ex22(HDC dc, const void *s, int n, LPRECT rc, UINT f, RX_DTP *dtp, int wide)
+{
+    RECT r; int ret, used = 0, lm = 0, rm = 0;
+    if (!rc) return 0;
+    r = *rc;
+    if (dtp && dtp->cbSize >= sizeof(RX_DTP)) {
+        TEXTMETRICA tm; GetTextMetricsA(dc, &tm);
+        lm = dtp->iLeftMargin * tm.tmAveCharWidth; rm = dtp->iRightMargin * tm.tmAveCharWidth;
+        r.left += lm; r.right -= rm;
+        if (f & DT_TABSTOP) {
+            /* the old way to pass a tab length shares its bits with other flags */
+            if (!(f & 0xFF00) && dtp->iTabLength > 0 && dtp->iTabLength < 256) f |= (UINT)dtp->iTabLength << 8;
+            else f &= ~(UINT)DT_TABSTOP;
+        }
+    } else f &= ~(UINT)DT_TABSTOP;
+    if (wide) ret = text22(dc, (const WCHAR *)s, n, &r, f, (WCHAR *)s, &used);
+    else ret = atext22(dc, (LPCSTR)s, n, &r, f, &used);
+    if (f & DT_CALCRECT) { rc->right = r.right + rm; rc->bottom = r.bottom; }
+    if (dtp && dtp->cbSize >= sizeof(RX_DTP)) dtp->uiLengthDrawn = (UINT)used;
+    return ret;
+}
+
+int rexsh_DrawTextEx(HDC dc, const void *s, int n, LPRECT rc, UINT f, void *dtp, int wide)
+{
+    return ex22(dc, s, n, rc, f, (RX_DTP *)dtp, wide);
+}
+
+REXAPI int WINAPI rex_DrawTextExA(HDC dc, LPSTR s, int n, LPRECT rc, UINT f, LPVOID dtp)
+{
+    typedef int (WINAPI *P)(HDC, LPSTR, int, LPRECT, UINT, LPVOID);
+    HMODULE u = GetModuleHandleA("USER32.DLL");
+    P h = u && !oldtext22() ? (P)GetProcAddress(u, "DrawTextExA") : NULL;
+    void *p = rexsh_dib_pre(dc); int r;
+    r = h ? h(dc, s, n, rc, f, dtp) : ex22(dc, s, n, rc, f, (RX_DTP *)dtp, 0);
+    rexsh_dib_post(p);
+    return r;
+}
+
+/* ---- WM_NOTIFYFORMAT ---- */
+#define RX_WM_NOTIFYFORMAT 0x0055
+#define RX_NF_QUERY 3
+
+static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
+{
+    if (m == RX_WM_NOTIFYFORMAT && r == 0 && l == RX_NF_QUERY && IsWindow(h)) return IsWindowUnicode(h) ? 2 : 1;
+    return r;
+}
+REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    LRESULT r = SendMessageA(h, m, w, l);
+    return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
+}
+REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    LRESULT r = SendMessageW(h, m, w, l);
+    return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
+}
+
+/* Is `name` one of this file's functions that must replace the system's own
+ * on this host?  (rexh_text() in rexhost.h mirrors this for install time.) */
+int rexsh_text_override(const char *name)
+{
+    DWORD v = GetVersion();
+    if (v & 0x80000000UL) return 0;
+    if (!lstrcmpA(name, "SendMessageA") || !lstrcmpA(name, "SendMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (!lstrcmpA(name, "DrawTextA") || !lstrcmpA(name, "DrawTextW")) return oldtext22();
+    return 0;
+}

@@ -1,0 +1,399 @@
+/*
+ * rexhost.h - "what does the running OS really have?" checks used when
+ * patching on the target itself (REXSETUP at install time, REXLDR at launch).
+ * by ages2001
+ *
+ * Because REX patches on the machine that will run the application, it can
+ * ask that machine directly instead of guessing from a version number:
+ *
+ *   rexh_lacks()      - keep filter for rexpe: redirect an import only when
+ *                       the host DLL is absent or does not export the name,
+ *                       so e.g. XP keeps its own GetModuleHandleExW while
+ *                       Windows 2000 gets REXSHIM's;
+ *   rexh_has_dll()    - whole-DLL redirect (uxtheme, dwmapi) only where the
+ *                       DLL does not exist;
+ *   rexh_subsys_max() - the highest subsystem version this loader accepts.
+ *
+ * Header-only (static); needs <windows.h>.
+ */
+#ifndef REXHOST_H
+#define REXHOST_H
+
+#include <windows.h>
+
+static int rexl_api_set(const char *d)
+{
+    const char *p = "api-ms-win-core-"; int i;
+    for (i = 0; p[i]; i++) {
+        int c = (unsigned char)d[i];
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (c != p[i]) return 0;
+    }
+    return 1;
+}
+
+/* exports that NT 3.x has under the same name but with an older, different
+ * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
+static int rexh_nt3_misfit(const char *fn)
+{
+    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW" };
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++)
+        if (!lstrcmpA(fn, bad[i])) return 1;
+    return 0;
+}
+
+/* Windows NT 3.1 has no CreateDIBSection.  REXSHIM emulates DIB sections
+ * there by keeping bitmap and pixel buffer in step at every drawing call
+ * (src/shim/shimapi17.c), so on such a host the drawing functions themselves
+ * are bound to REXSHIM although the system exports them. */
+static int rexh_dibsync(const char *fn)
+{
+    static const char *const names[] = {
+        "SelectObject", "DeleteObject", "DeleteDC", "GdiFlush", "GetObjectA", "GetObjectW", "GetDIBits",
+        "SetDIBits", "BitBlt", "StretchBlt", "MaskBlt", "PlgBlt", "PatBlt", "SetDIBitsToDevice",
+        "StretchDIBits", "TextOutA", "TextOutW", "ExtTextOutA", "ExtTextOutW", "LineTo", "Polyline",
+        "PolylineTo", "Polygon", "PolyPolygon", "PolyPolyline", "PolyBezier", "PolyBezierTo", "Rectangle",
+        "Ellipse", "RoundRect", "Arc", "Pie", "Chord", "FillRgn", "FrameRgn", "PaintRgn", "InvertRgn",
+        "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
+        "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
+        "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC"
+    };
+    static int need = -1; int i;
+    if (need < 0) {
+        HMODULE g = GetModuleHandleA("GDI32.DLL");
+        if (!g) g = LoadLibraryA("GDI32.DLL");
+        need = g && !GetProcAddress(g, "CreateDIBSection");
+    }
+    if (!need) return 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
+        if (!lstrcmpA(fn, names[i])) return 1;
+    return 0;
+}
+
+/* Text by glyph index (src/shim/shimapi18.c): NT 3.x has no ETO_GLYPH_INDEX /
+ * GGO_GLYPH_INDEX, and nothing before Windows 2000 knows GGO_UNHINTED, so
+ * there REXSHIM's ExtTextOut / GetGlyphOutline stand in for the system's. */
+static int rexh_glyphs(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (v & 0x80000000UL) return 0;
+    if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;
+    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "GetGlyphOutlineW") || !lstrcmpA(fn, "GetGlyphOutlineA"))) return 1;
+    return 0;
+}
+
+/* GetSystemMetrics / GetSysColor with an index newer than the host's USER32:
+ * NT 3.1 / 3.5 read past the table (garbage), later systems answer 0 - the
+ * virtual screen on NT 3.51 / NT 4.0 / Windows 95, small icons and drag
+ * thresholds on NT 3.x, tooltip and 3-D colours before Windows 98 / 2000 /
+ * XP.  REXSHIM's versions supply them (src/shim/shimapi19.c). */
+static int rexh_metrics(const char *fn)
+{
+    typedef int (WINAPI *P)(int);
+    typedef HBRUSH (WINAPI *PB)(int);
+    static int need = -1, needc = -1; HMODULE u;
+    if (!lstrcmpA(fn, "GetSystemMetrics")) {
+        if (need < 0) {
+            DWORD v = GetVersion(); P g;
+            u = GetModuleHandleA("USER32.DLL"); if (!u) u = LoadLibraryA("USER32.DLL");
+            g = u ? (P)GetProcAddress(u, "GetSystemMetrics") : NULL;
+            if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 51) need = 1;   /* no range check */
+            else need = g && g(78) == 0;                 /* SM_CXVIRTUALSCREEN */
+        }
+        return need;
+    }
+    if (!lstrcmpA(fn, "GetSysColor")) {
+        if (needc < 0) {
+            PB b;
+            u = GetModuleHandleA("USER32.DLL"); if (!u) u = LoadLibraryA("USER32.DLL");
+            b = u ? (PB)GetProcAddress(u, "GetSysColorBrush") : NULL;
+            needc = !b || !b(30);                        /* COLOR_MENUBAR, the newest */
+        }
+        return needc;
+    }
+    return 0;
+}
+
+/* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
+ * hidden prefixes) and the answer to WM_NOTIFYFORMAT: USER32 of NT 3.1 / 3.5
+ * has neither, the common controls need both (src/shim/shimapi22.c). */
+static int rexh_text(const char *fn)
+{
+    static int old = -1; DWORD v = GetVersion();
+    if (v & 0x80000000UL) return 0;
+    if (!lstrcmpA(fn, "SendMessageA") || !lstrcmpA(fn, "SendMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (lstrcmpA(fn, "DrawTextA") && lstrcmpA(fn, "DrawTextW")) return 0;
+    if (old < 0) {
+        HDC dc = CreateCompatibleDC(NULL); RECT r; char a[8];
+        a[0] = 'a'; a[1] = 0; SetRect(&r, 0, 0, 50, 50);
+        old = dc ? DrawTextA(dc, a, 1, &r, DT_CALCRECT | DT_SINGLELINE | 0x00010000) == 0 : 0;   /* DT_MODIFYSTRING */
+        if (dc) DeleteDC(dc);
+    }
+    return old;
+}
+
+/* DIALOGEX and MENUEX templates: NT 3.1 / 3.5 cannot read them; REXSHIM
+ * rewrites them for the system's dialog manager and builds the menus
+ * (src/shim/shimapi25.c, which decides by a probe at run time). */
+static int rexh_res(const char *fn)
+{
+    static const char *const names[] = {
+        "DialogBoxParamA", "DialogBoxParamW", "CreateDialogParamA", "CreateDialogParamW", "DialogBoxIndirectParamA",
+        "DialogBoxIndirectParamW", "CreateDialogIndirectParamA", "CreateDialogIndirectParamW", "LoadMenuA", "LoadMenuW",
+        "LoadMenuIndirectA", "LoadMenuIndirectW"
+    };
+    DWORD v = GetVersion(); int i;
+    /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
+     * files; REXSHIM does the positioned read / write (shimapi26.c) */
+    if (v & 0x80000000UL) return !lstrcmpA(fn, "ReadFile") || !lstrcmpA(fn, "WriteFile");
+    if (LOBYTE(LOWORD(v)) >= 4) return 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    return 0;
+}
+
+/* KERNEL32 of Windows 9x exports many NT functions as stubs ("xor eax,eax /
+ * mov cl,n / jmp common": ERROR_CALL_NOT_IMPLEMENTED).  Such an export is not
+ * the function: where REXSHIM implements the name, the import goes there.
+ * *W names stay with REXUNI.  The generated "not available" list (ctx =
+ * REXH_BULK) does not take them over - it could only fail the same way. */
+#define REXH_BULK ((void *)1)
+static int rexh_9x_stub(const char *fn, FARPROC p)
+{
+    const BYTE *c = (const BYTE *)p; int L;
+    if (!p || !(GetVersion() & 0x80000000UL)) return 0;
+    L = lstrlenA(fn);
+    if (!L || fn[L - 1] == 'W') return 0;
+    return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
+}
+/* I/O completion ports do not exist on 9x (CreateIoCompletionPort is a stub),
+ * so the three functions go to REXSHIM's user-mode ports together. */
+static int rexh_9x_ports(const char *fn)
+{
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    return !lstrcmpA(fn, "CreateIoCompletionPort") || !lstrcmpA(fn, "GetQueuedCompletionStatus") ||
+           !lstrcmpA(fn, "PostQueuedCompletionStatus");
+}
+
+/* SystemParametersInfo: queries newer than the host fail there; REXSHIM's
+ * version answers them from what the system has (src/shim/shimapi23.c).  On
+ * Windows 9x only the ANSI function - the W twin is REXUNI's. */
+static int rexh_spi(const char *fn)
+{
+    static int old = -1;
+    if (lstrcmpA(fn, "SystemParametersInfoA") && lstrcmpA(fn, "SystemParametersInfoW")) return 0;
+    if (GetVersion() & 0x80000000UL) return lstrcmpA(fn, "SystemParametersInfoA") == 0;
+    if (old < 0) { BOOL b = FALSE; old = !SystemParametersInfoA(0x1042, 0, &b, 0); }   /* SPI_GETCLIENTAREAANIMATION */
+    return old;
+}
+
+/* Device-syntax paths ("\\?\C:\dir"): Windows NT before 4.0 takes the prefix
+ * for a network name (error 53 after seconds).  The path-taking file
+ * functions go to REXSHIM there, which removes it (shimapi26.c). */
+static int rexh_devpath(const char *fn)
+{
+    static const char *const names[] = {
+        "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW", "RemoveDirectoryW",
+        "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
+        "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
+        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetVolumeInformationW",
+        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW",
+        /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
+         * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
+        "ReadFile", "WriteFile",
+        /* NT 3.1's emulated completion ports see overlapped I/O through these */
+        "ConnectNamedPipe", "CloseHandle"
+    };
+    DWORD v = GetVersion(); int i;
+    /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
+     * files; REXSHIM does the positioned read / write (shimapi26.c) */
+    if (v & 0x80000000UL) return !lstrcmpA(fn, "ReadFile") || !lstrcmpA(fn, "WriteFile");
+    if (LOBYTE(LOWORD(v)) >= 4) return 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    return 0;
+}
+
+/* FillRect with "system colour index + 1" as the brush: Windows NT 3.1 takes
+ * the number for a brush handle and fills with the DC's own brush instead
+ * (NT 3.51 and later translate it).  Probed, not taken from a version: a
+ * monochrome memory DC, filled white, then with "window text + 1". */
+static int rexh_sysbrush(const char *fn)
+{
+    static int need = -1;
+    if (lstrcmpA(fn, "FillRect")) return 0;
+    if (need < 0) {
+        HDC dc = CreateCompatibleDC(NULL); RECT rc; COLORREF c = GetSysColor(COLOR_WINDOWTEXT);
+        need = 0;
+        if (dc && GetRValue(c) + GetGValue(c) + GetBValue(c) < 3 * 128) {
+            SetRect(&rc, 0, 0, 1, 1);
+            FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));
+            FillRect(dc, &rc, (HBRUSH)(ULONG_PTR)(COLOR_WINDOWTEXT + 1));
+            need = GetPixel(dc, 0, 0) != RGB(0, 0, 0);
+        }
+        if (dc) DeleteDC(dc);
+    }
+    return need;
+}
+
+/* CreateDC / CreateIC with the device name "\\.\DISPLAY1": only systems with
+ * multiple monitor support (Windows 98, 2000 and later) open it; elsewhere
+ * REXSHIM maps it to "DISPLAY" (shimapi12.c). */
+static int rexh_dispdc(const char *fn)
+{
+    HMODULE u;
+    if (lstrcmpA(fn, "CreateDCA") && lstrcmpA(fn, "CreateDCW") && lstrcmpA(fn, "CreateICA") && lstrcmpA(fn, "CreateICW"))
+        return 0;
+    u = GetModuleHandleA("USER32.DLL");
+    if (!u) u = LoadLibraryA("USER32.DLL");
+    return !u || GetProcAddress(u, "GetMonitorInfoA") == NULL;
+}
+
+/* NtQuerySystemInformation: Windows NT before 2000 gives the process list
+ * (class 5) with a shorter process header than programs for Windows 7 read.
+ * REXSHIM's function converts it (shimapi29.c). */
+static int rexh_sysinfo(const char *fn)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && sizeof(void *) == 4 && !lstrcmpA(fn, "NtQuerySystemInformation");
+}
+/* DeviceIoControl: IOCTL_STORAGE_QUERY_PROPERTY does not exist before
+ * Windows 2000; REXSHIM answers the device descriptor on NT 3.x / 4.0 and,
+ * for the drive handles it makes there ("\\.\X:"), on Windows 9x
+ * (shimapi26.c), and passes every other code on. */
+static int rexh_storage(const char *fn)
+{
+    DWORD v = GetVersion();
+    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) && !lstrcmpA(fn, "DeviceIoControl");
+}
+/* Windows 9x cannot offer a named pipe.  REXSHIM's pipes (shimapi30.c) are
+ * made of sections and events, so every function that takes a pipe handle
+ * or a pipe name goes there; a handle or name that is not a pipe of ours is
+ * passed on to the system.  CreateFileA also for "\\.\X:" (shimapi26.c).
+ * The wide forms are REXUNI's, which calls these. */
+static int rexh_pipe9x(const char *fn)
+{
+    static const char *const names[] = {
+        "CreateNamedPipeA", "CreateFileA", "ConnectNamedPipe", "DisconnectNamedPipe", "CloseHandle", "PeekNamedPipe",
+        "WaitNamedPipeA", "SetNamedPipeHandleState", "GetNamedPipeHandleStateA", "GetNamedPipeInfo", "TransactNamedPipe",
+        "CallNamedPipeA", "FlushFileBuffers", "GetFileType", "GetOverlappedResult", "CancelIo",
+        /* directory handles (shimapi32.c) */
+        "GetFileInformationByHandle", "GetFileTime", "SetFileTime", "GetFileSize" };
+    int i;
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    return 0;
+}
+
+/* Windows 9x: the functions that give or take process ids go through
+ * REXSHIM, which shows the program ids of the kind Windows NT has
+ * (src/common/rexpid.h, shimapi.c). */
+static int rexh_pid9x(const char *fn)
+{
+    static const char *const names[] = {
+        "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "CreateToolhelp32Snapshot",
+        "Process32First", "Process32Next", "Thread32First", "Thread32Next", "Module32First", "Module32Next",
+        "Heap32ListFirst", "Heap32ListNext", "Heap32First", "Heap32Next", "Toolhelp32ReadProcessMemory" };
+    int i;
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    return 0;
+}
+
+/* GetLocaleInfo: a host that refuses LOCALE_SISO639LANGNAME (NT 3.1,
+ * measured with LCTEST) gets REXSHIM's, which answers the later LCTYPEs from
+ * its locale name table and passes everything else on (shimapi33.c). */
+static int rexh_nls(const char *fn)
+{
+    typedef int (WINAPI *P)(LCID, LCTYPE, LPWSTR, int);
+    static int old = -1;
+    if (lstrcmpA(fn, "GetLocaleInfoW") && lstrcmpA(fn, "GetLocaleInfoA")) return 0;
+    if (old < 0) {
+        P w = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoW"); WCHAR b[16];
+        old = !(GetVersion() & 0x80000000UL) && w && w(0x0409, 0x59, b, 16) == 0;
+    }
+    return old;
+}
+/* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
+ * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
+ * already (completion ports, pipes); this adds NT 4.0. */
+static int rexh_jobs(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4 || lstrcmpA(fn, "CloseHandle")) return 0;
+    return GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "CreateJobObjectW") == NULL;
+}
+/* IP Helper / NLA (shimapi43.c): the system's GetAdaptersAddresses before
+ * Vista fills the XP layout only (no OnLinkPrefixLength, gateways, LUID, ...),
+ * which programs built today read; REXSHIM's builds the Vista one from it.
+ * NLA (WSALookupService with NS_NLA) is XP: Winsock 2 of 98 / NT 4.0 / 2000
+ * has the calls but no NLA provider. */
+static int rexh_net(const char *fn)
+{
+    DWORD v = GetVersion(); int nt = !(v & 0x80000000UL);
+    int maj = LOBYTE(LOWORD(v)), mnr = HIBYTE(LOWORD(v));
+    if (!lstrcmpA(fn, "GetAdaptersAddresses")) return maj < 6;
+    if (!lstrcmpA(fn, "WSALookupServiceBeginW") || !lstrcmpA(fn, "WSALookupServiceBeginA") ||
+        !lstrcmpA(fn, "WSALookupServiceNextW") || !lstrcmpA(fn, "WSALookupServiceNextA") ||
+        !lstrcmpA(fn, "WSALookupServiceEnd"))
+        return !nt || maj < 5 || (maj == 5 && mnr < 1);
+    return 0;
+}
+static int rexh_lacks(const char *dll, const char *fn, void *ctx)
+{
+    HMODULE m;
+    (void)ctx;
+    if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
+    if (fn[0] != '#' && rexh_metrics(fn)) return 1;
+    if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
+    if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
+    if (fn[0] != '#' && rexh_text(fn)) return 1;
+    if (fn[0] != '#' && rexh_spi(fn)) return 1;
+    if (fn[0] != '#' && rexh_res(fn)) return 1;
+    if (fn[0] != '#' && rexh_devpath(fn)) return 1;
+    if (fn[0] != '#' && rexh_dispdc(fn)) return 1;
+    if (fn[0] != '#' && rexh_sysbrush(fn)) return 1;
+    if (fn[0] != '#' && rexh_9x_ports(fn)) return 1;
+    if (fn[0] != '#' && rexh_sysinfo(fn)) return 1;
+    if (fn[0] != '#' && rexh_storage(fn)) return 1;
+    if (fn[0] != '#' && rexh_nls(fn)) return 1;
+    if (fn[0] != '#' && rexh_net(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_pipe9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
+    /* an api-ms-win-* contract the host lacks is renamed to KERNEL32 */
+    if (rexl_api_set(dll) && !GetModuleHandleA(dll)) dll = "KERNEL32.DLL";
+    m = GetModuleHandleA(dll);
+    if (!m) m = LoadLibraryA(dll);
+    if (!m) return 1;
+    if (fn[0] == '#') {                    /* an import by ordinal (rexpe) */
+        unsigned o = 0; const char *p = fn + 1;
+        while (*p >= '0' && *p <= '9') o = o * 10 + (unsigned)(*p++ - '0');
+        return GetProcAddress(m, (LPCSTR)(ULONG_PTR)o) == NULL;
+    }
+    {
+        FARPROC p = GetProcAddress(m, fn);
+        if (p && ctx != REXH_BULK && rexh_9x_stub(fn, p)) return 1;
+        return p == NULL;
+    }
+}
+
+static int rexh_has_dll(const char *dll)
+{
+    HMODULE m = GetModuleHandleA(dll);
+    if (m) return 1;
+    m = LoadLibraryA(dll);
+    if (m) { FreeLibrary(m); return 1; }
+    return 0;
+}
+
+/* the host's own version is the highest image subsystem version it loads */
+static void rexh_subsys_max(int *major, int *minor)
+{
+    DWORD v = GetVersion();
+    *major = (int)LOBYTE(LOWORD(v));
+    *minor = (int)HIBYTE(LOWORD(v));
+    if (*major == 3 && *minor < 10) *minor = 10;   /* NT 3.1 reports 3.10 */
+}
+
+#endif /* REXHOST_H */

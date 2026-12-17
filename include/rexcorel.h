@@ -1,0 +1,34 @@
+/*
+ * rexcorel.h - RetroExtender: the names REXCORE.DLL always takes over
+ * by ages2001
+ *
+ * Imports of these functions are bound to REXCORE.DLL on every host, even
+ * where the system exports them: the system's version behaves differently
+ * on some of the supported Windows versions (see docs/NT31-NOTES.md).
+ * REXSETUP and REXLDR patch from this one list; src/core/exports.txt and
+ * g_over[] in rexcore.c must carry the same names.
+ */
+#ifndef REXCOREL_H
+#define REXCOREL_H
+
+static const char *const REX_CORE_APIS[] = {
+    "GetVersion", "GetVersionExA", "GetVersionExW", "GetProcAddress",
+    "VerifyVersionInfoA", "VerifyVersionInfoW", "RtlGetVersion", "GetProductInfo",
+    "CreateProcessW", "CreateProcessA", "SetUnhandledExceptionFilter",
+    "GetKernelObjectSecurity", "GetSecurityInfo", "GetNamedSecurityInfoW",
+    "LoadLibraryExA", "LoadLibraryExW", "LoadLibraryA", "LoadLibraryW",
+    "MultiByteToWideChar", "WideCharToMultiByte",
+    "CreateThread", "CreateRemoteThread", "VirtualAlloc",
+    "CreateWindowExW", "CreateWindowExA",
+    "GetEnvironmentVariableW", "GetEnvironmentVariableA",
+    "RegQueryInfoKeyW", "RegQueryInfoKeyA",
+    "RegQueryValueExW", "RegQueryValueExA",
+    "RegEnumKeyExW", "RegEnumKeyExA",
+    "RegEnumValueW", "RegEnumValueA",
+    "RegCreateKeyExW", "RegCreateKeyExA",
+    "RegOpenKeyExW", "RegOpenKeyExA",
+    "CoCreateInstance",
+};
+#define REX_CORE_API_COUNT ((int)(sizeof REX_CORE_APIS / sizeof REX_CORE_APIS[0]))
+
+#endif

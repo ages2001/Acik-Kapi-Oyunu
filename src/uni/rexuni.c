@@ -1,0 +1,340 @@
+/*
+ * rexuni.c - REXUNI.DLL : Unicode (*W) API layer for Windows 9x
+ * by ages2001
+ *
+ * On the Win9x family most wide-character (*W) exports are present but stubbed
+ * to fail (ERROR_CALL_NOT_IMPLEMENTED), so a modern application that calls them
+ * loads yet misbehaves.  REXUNI provides working *W implementations that convert
+ * to the ANSI (*A) form and call it - the classic "unicows" approach.
+ *
+ * Because the 9x stubs *exist*, REXPATCH redirects these names to REXUNI only
+ * for the Win9x tier (REXCORE can also IAT-patch them at runtime); on NT the
+ * real *W functions work and are left alone.
+ *
+ * This first REXUNI covers the high-impact file / string / environment /
+ * registry surface.  The window-system *W APIs (RegisterClassW, CreateWindowExW,
+ * Def/Call WindowProcW, SendMessageW ...) need per-window A/W message thunking
+ * and are a documented larger follow-on - that half is what unicows spends most
+ * of its effort on.  Exports are controlled by the generated REXUNI.def.
+ */
+#include <windows.h>
+#include "rex.h"
+#include "rexlegacy.h"
+
+#define U
+
+/* ---- small conversion helpers ------------------------------------------ */
+#include "unidev.h"
+static int w2a(LPCWSTR w, char *a, int acap)
+{
+    int n = WideCharToMultiByte(CP_ACP, 0, w, -1, a, acap, NULL, NULL);
+    if (n > 4 && a[0] == '\\' && a[1] == '\\' && a[2] == '?') { undev(a); n = lstrlenA(a) + 1; }
+    return n;
+}
+static int a2w(const char *a, LPWSTR w, int wcap)
+{ return MultiByteToWideChar(CP_ACP, 0, a, -1, w, wcap); }
+
+/* ======================================================================== */
+/*  kernel32 - files                                                        */
+/* ======================================================================== */
+void rexu_ftrace(const char *fn, const char *p1, const char *p2)
+{
+    static int on = -1; static char path[MAX_PATH];
+    char line[720], v[8]; HANDLE h; DWORD n, err = GetLastError();
+    if (on < 0) on = GetEnvironmentVariableA("REX_TRACE", path, sizeof path) > 0 &&
+                     GetEnvironmentVariableA("REX_TRACE_FILES", v, sizeof v) > 0;
+    if (on) {
+        wsprintfA(line, "[%lu pid %lu tid %lu] FILE %s %.300s%s%.300s err=%lu\r\n", GetTickCount(), GetCurrentProcessId(),
+                  GetCurrentThreadId(), fn, p1 ? p1 : "", p2 ? " -> " : "", p2 ? p2 : "", err);
+        h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            SetFilePointer(h, 0, NULL, FILE_END);
+            WriteFile(h, line, lstrlenA(line), &n, NULL);
+            CloseHandle(h);
+        }
+    }
+    SetLastError(err);
+}
+#define FT_BOOL(fn, call, p1, p2) { BOOL r_ = (call); if (!r_) rexu_ftrace(fn, p1, p2); return r_; }
+
+/* A device name ("\\.\...") that Windows 9x has nothing behind - a local named
+ * pipe, a drive ("\\.\C:") - is REXSHIM's to open (shimapi30.c, shimapi26.c);
+ * REXSHIM is loaded for it if the program did not bring it in.  Everything
+ * else REXSHIM hands on to the system unchanged. */
+static FARPROC shim_fn(const char *fn)
+{
+    HMODULE m = GetModuleHandleA("REXSHIM.DLL");
+    if (!m) m = LoadLibraryA("REXSHIM.DLL");
+    return m ? GetProcAddress(m, fn) : NULL;
+}
+U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
+        LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tpl)
+{   /* FILE_SHARE_DELETE does not exist on Windows 9x: CreateFile answers
+     * ERROR_INVALID_PARAMETER for it (measured on 95 RTM, src/test/fstest.c).
+     * The file is opened without it - nobody can delete it while it is open,
+     * which is what the system can do. */
+    typedef HANDLE (WINAPI *P)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+    char a[MAX_PATH*2]; w2a(fn,a,sizeof a);
+    if ((a[0] == '\\' && a[1] == '\\' && a[2] == '.' && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS)) {   /* + directories */
+        P f = (P)shim_fn("CreateFileA");
+        if (f) return f(a,acc,sh & ~4UL,sa,disp,fl,tpl);
+    }
+    { HANDLE h_ = CreateFileA(a,acc,sh & ~4UL,sa,disp,fl,tpl);
+      if (h_ == INVALID_HANDLE_VALUE) rexu_ftrace("CreateFileW", a, NULL);
+      return h_; } }
+
+U DWORD WINAPI rexu_GetFileAttributesW(LPCWSTR fn)
+{ char a[MAX_PATH*2]; DWORD r; w2a(fn,a,sizeof a); r = GetFileAttributesA(a);
+  if (r == 0xFFFFFFFFUL) rexu_ftrace("GetFileAttributesW", a, NULL);
+  return r; }
+
+U BOOL WINAPI rexu_SetFileAttributesW(LPCWSTR fn, DWORD at)
+{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("SetFileAttributesW", SetFileAttributesA(a,at), a, NULL) }
+
+U BOOL WINAPI rexu_DeleteFileW(LPCWSTR fn)
+{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("DeleteFileW", DeleteFileA(a), a, NULL) }
+
+U BOOL WINAPI rexu_MoveFileW(LPCWSTR a1, LPCWSTR a2)
+{ char x[MAX_PATH*2],y[MAX_PATH*2]; w2a(a1,x,sizeof x); w2a(a2,y,sizeof y); FT_BOOL("MoveFileW", MoveFileA(x,y), x, y) }
+
+U BOOL WINAPI rexu_CopyFileW(LPCWSTR a1, LPCWSTR a2, BOOL noover)
+{ char x[MAX_PATH*2],y[MAX_PATH*2]; w2a(a1,x,sizeof x); w2a(a2,y,sizeof y); FT_BOOL("CopyFileW", CopyFileA(x,y,noover), x, y) }
+
+U BOOL WINAPI rexu_CreateDirectoryW(LPCWSTR fn, LPSECURITY_ATTRIBUTES sa)
+{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("CreateDirectoryW", CreateDirectoryA(a,sa), a, NULL) }
+
+U BOOL WINAPI rexu_RemoveDirectoryW(LPCWSTR fn)
+{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("RemoveDirectoryW", RemoveDirectoryA(a), a, NULL) }
+
+static void fd_a2w(const WIN32_FIND_DATAA *fa, WIN32_FIND_DATAW *fw)
+{
+    fw->dwFileAttributes = fa->dwFileAttributes;
+    fw->ftCreationTime = fa->ftCreationTime;
+    fw->ftLastAccessTime = fa->ftLastAccessTime;
+    fw->ftLastWriteTime = fa->ftLastWriteTime;
+    fw->nFileSizeHigh = fa->nFileSizeHigh;
+    fw->nFileSizeLow  = fa->nFileSizeLow;
+    a2w(fa->cFileName, fw->cFileName, MAX_PATH);
+    a2w(fa->cAlternateFileName, fw->cAlternateFileName, 14);
+}
+U HANDLE WINAPI rexu_FindFirstFileW(LPCWSTR fn, WIN32_FIND_DATAW *fw)
+{
+    char a[MAX_PATH*2]; WIN32_FIND_DATAA fa; HANDLE h;
+    w2a(fn,a,sizeof a);
+    h = FindFirstFileA(a,&fa);
+    if (h != INVALID_HANDLE_VALUE) fd_a2w(&fa,fw);
+    else rexu_ftrace("FindFirstFileW", a, NULL);
+    return h;
+}
+U BOOL WINAPI rexu_FindNextFileW(HANDLE h, WIN32_FIND_DATAW *fw)
+{
+    WIN32_FIND_DATAA fa;
+    if (!FindNextFileA(h,&fa)) return FALSE;
+    fd_a2w(&fa,fw); return TRUE;
+}
+
+/* The length rules of the functions that fill a caller's buffer, which
+ * programs rely on for their "ask for the size, allocate, ask again"
+ * sequence (SQLite's winFullPathname calls GetFullPathNameW(name, 0, 0, 0)
+ * first; the 0 it got here made every database open in Firefox fail with
+ * "unable to open database file" on Windows 95):
+ *
+ *   outw_path   buffer large enough: characters written, without the NUL
+ *               too small (or none): characters needed, with the NUL
+ */
+static DWORD outw_path(const char *a, LPWSTR buf, DWORD cch)
+{
+    DWORD need = (DWORD)MultiByteToWideChar(CP_ACP, 0, a, -1, NULL, 0);     /* with the NUL */
+    if (!need) return 0;
+    if (!buf || cch < need) return need;
+    MultiByteToWideChar(CP_ACP, 0, a, -1, buf, (int)cch);
+    return need - 1;
+}
+
+U DWORD WINAPI rexu_GetFullPathNameW(LPCWSTR fn, DWORD cch, LPWSTR buf, LPWSTR *part)
+{
+    char a[MAX_PATH*2], out[MAX_PATH*2]; char *pa=NULL; DWORD n, r;
+    w2a(fn,a,sizeof a);
+    n = GetFullPathNameA(a, sizeof out, out, &pa);
+    if (!n || n >= sizeof out) return 0;
+    r = outw_path(out, buf, cch);
+    if (part) {
+        *part = NULL;
+        if (buf && r && r < cch && pa) {             /* the file part: after the last separator of the result */
+            int k = (int)r;
+            while (k > 0 && buf[k - 1] != '\\' && buf[k - 1] != '/') k--;
+            if (buf[k]) *part = buf + k;
+        }
+    }
+    return r;
+}
+
+U DWORD WINAPI rexu_GetCurrentDirectoryW(DWORD cch, LPWSTR buf)
+{ char a[MAX_PATH*2]; DWORD n = GetCurrentDirectoryA(sizeof a,a); if(!n || n >= sizeof a) return 0; return outw_path(a,buf,cch); }
+U BOOL  WINAPI rexu_SetCurrentDirectoryW(LPCWSTR fn)
+{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); return SetCurrentDirectoryA(a); }
+U DWORD WINAPI rexu_GetTempPathW(DWORD cch, LPWSTR buf)
+{ char a[MAX_PATH*2]; DWORD n = GetTempPathA(sizeof a,a); if(!n || n >= sizeof a) return 0; return outw_path(a,buf,cch); }
+
+/* ======================================================================== */
+/*  kernel32 - modules / env                                                */
+/* ======================================================================== */
+U DWORD WINAPI rexu_GetModuleFileNameW(HMODULE m, LPWSTR buf, DWORD cch)
+{   /* too small: the name cut to the buffer (with a NUL), the buffer size returned */
+    char a[MAX_PATH*2]; WCHAR w[MAX_PATH*2]; DWORD n=GetModuleFileNameA(m,a,sizeof a), L, i;
+    if(!n || !buf || !cch) return 0;
+    L = (DWORD)MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH*2);
+    if (!L) return 0;
+    L--;
+    if (L < cch) { for (i = 0; i <= L; i++) buf[i] = w[i]; return L; }
+    for (i = 0; i + 1 < cch; i++) buf[i] = w[i];
+    buf[cch - 1] = 0;
+    SetLastError(ERROR_INSUFFICIENT_BUFFER);
+    return cch;
+}
+U HMODULE WINAPI rexu_LoadLibraryW(LPCWSTR fn)
+{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); return LoadLibraryA(a); }
+U HMODULE WINAPI rexu_GetModuleHandleW(LPCWSTR fn)
+{ char a[MAX_PATH*2]; if(!fn) return GetModuleHandleA(NULL); w2a(fn,a,sizeof a); return GetModuleHandleA(a); }
+U DWORD WINAPI rexu_GetEnvironmentVariableW(LPCWSTR nm, LPWSTR buf, DWORD cch)
+{   /* large values are asked for with the size the system reports */
+    char an[256], sm[2048], *av = sm; DWORD n, r;
+    w2a(nm,an,sizeof an);
+    n = GetEnvironmentVariableA(an, sm, sizeof sm);
+    if (!n) return 0;
+    if (n >= sizeof sm) {
+        av = (char *)HeapAlloc(GetProcessHeap(), 0, n + 1);
+        if (!av) return 0;
+        if (!GetEnvironmentVariableA(an, av, n + 1)) { HeapFree(GetProcessHeap(), 0, av); return 0; }
+    }
+    r = outw_path(av, buf, cch);
+    if (av != sm) HeapFree(GetProcessHeap(), 0, av);
+    return r;
+}
+U BOOL WINAPI rexu_SetEnvironmentVariableW(LPCWSTR nm, LPCWSTR val)
+{ char an[256],av[2048]; w2a(nm,an,sizeof an); if(val) w2a(val,av,sizeof av); return SetEnvironmentVariableA(an, val?av:NULL); }
+U DWORD WINAPI rexu_ExpandEnvironmentStringsW(LPCWSTR src, LPWSTR dst, DWORD cch)
+{   /* returns the characters of the result with the NUL - stored, or needed */
+    char s[2048],d[4096]; DWORD n, need;
+    w2a(src,s,sizeof s);
+    n = ExpandEnvironmentStringsA(s,d,sizeof d);
+    if (!n || n > sizeof d) return 0;
+    need = (DWORD)MultiByteToWideChar(CP_ACP, 0, d, -1, NULL, 0);
+    if (dst && cch >= need) MultiByteToWideChar(CP_ACP, 0, d, -1, dst, (int)cch);
+    return need;
+}
+U void WINAPI rexu_OutputDebugStringW(LPCWSTR s)
+{ char a[1024]; w2a(s,a,sizeof a); OutputDebugStringA(a); }
+
+/* ======================================================================== */
+/*  kernel32 - string helpers                                               */
+/* ======================================================================== */
+U int WINAPI rexu_lstrlenW(LPCWSTR s){ int n=0; if(s) while(s[n]) n++; return n; }
+U LPWSTR WINAPI rexu_lstrcpyW(LPWSTR d, LPCWSTR s){ LPWSTR r=d; while((*d++=*s++)!=0); return r; }
+U LPWSTR WINAPI rexu_lstrcatW(LPWSTR d, LPCWSTR s){ LPWSTR r=d; while(*d)d++; while((*d++=*s++)!=0); return r; }
+U int WINAPI rexu_lstrcmpiW(LPCWSTR a, LPCWSTR b)
+{ char x[1024],y[1024]; w2a(a,x,sizeof x); w2a(b,y,sizeof y); return lstrcmpiA(x,y); }
+
+/* ======================================================================== */
+/*  advapi32 - registry (names + REG_SZ data conversion)                    */
+/* ======================================================================== */
+/* Windows 9x keeps what Windows NT has under
+ * HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion (product name,
+ * version, install date) under ...\Windows\CurrentVersion.  Opening the
+ * NT key, which does not exist there, opens the 9x one, and its install date
+ * is given in the NT form: InstallDate, a REG_DWORD of seconds since 1970,
+ * from the 9x FirstInstallDateTime (a DOS date and time, local), whenever the
+ * NT key - missing, or holding only what programs put there - has none.
+ * Nothing is written to the registry. */
+static HKEY g_ntcv[8];
+static int is_ntcv(HKEY k) { int i; for (i = 0; i < 8; i++) if (k && g_ntcv[i] == k) return 1; return 0; }
+U LONG WINAPI rexu_RegOpenKeyExW(HKEY k, LPCWSTR sub, DWORD opt, REGSAM sam, PHKEY out)
+{
+    char a[512]; LONG rc; int ntcv;
+    if (sub) w2a(sub, a, sizeof a);
+    ntcv = sub && k == HKEY_LOCAL_MACHINE && out && !lstrcmpiA(a, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+    rc = RegOpenKeyExA(k, sub ? a : NULL, opt, sam & ~0x0300UL /* KEY_WOW64_*: NT only */, out);
+    /* (the key can exist on 9x with a few values in it - REXSETUP's FontSubstitutes below it, say) */
+    if (ntcv && rc == ERROR_FILE_NOT_FOUND)
+        rc = RegOpenKeyExA(k, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion", 0, sam & ~0x0300UL, out);
+    if (ntcv && rc == ERROR_SUCCESS) {
+        static LONG next;      /* a ring: an entry left by a closed key is harmless (the value is looked up afresh) */
+        g_ntcv[InterlockedIncrement(&next) & 7] = *out;
+    }
+    return rc;
+}
+static LONG ntcv_installdate(HKEY k, LPDWORD type, LPBYTE data, LPDWORD cb)
+{
+    BYTE b[8]; DWORD t = 0, n = sizeof b; FILETIME lf, ft; ULONGLONG v; HKEY w; LONG rc;
+    (void)k;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion", 0, KEY_READ, &w) != ERROR_SUCCESS) return ERROR_FILE_NOT_FOUND;
+    rc = RegQueryValueExA(w, "FirstInstallDateTime", NULL, &t, b, &n);
+    RegCloseKey(w);
+    if (rc != ERROR_SUCCESS || n < 4) return ERROR_FILE_NOT_FOUND;
+    if (!DosDateTimeToFileTime(*(WORD *)(b + 2), *(WORD *)b, &lf) || !LocalFileTimeToFileTime(&lf, &ft)) return ERROR_FILE_NOT_FOUND;
+    v = ((ULONGLONG)ft.dwHighDateTime << 32 | ft.dwLowDateTime) / 10000000ULL - 11644473600ULL;
+    if (type) *type = REG_DWORD;
+    if (!data) { if (cb) *cb = 4; return ERROR_SUCCESS; }
+    if (!cb || *cb < 4) { if (cb) *cb = 4; return ERROR_MORE_DATA; }
+    *(DWORD *)data = (DWORD)v; *cb = 4;
+    return ERROR_SUCCESS;
+}
+U LONG WINAPI rexu_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD r, LPWSTR cls, DWORD opt,
+        REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
+{ char a[512],c[256]; w2a(sub,a,sizeof a); if(cls) w2a(cls,c,sizeof c);
+  return RegCreateKeyExA(k,a,r,cls?c:NULL,opt,sam,sa,out,disp); }
+U LONG WINAPI rexu_RegQueryValueExW(HKEY k, LPCWSTR val, LPDWORD rv, LPDWORD type,
+        LPBYTE data, LPDWORD cb)
+{
+    char vn[256]; char tmp[2048]; DWORD t=0, sz=sizeof tmp; LONG rc;
+    if(val) w2a(val,vn,sizeof vn);
+    rc = RegQueryValueExA(k, val?vn:NULL, rv, &t, data?(LPBYTE)tmp:NULL, &sz);
+    if (rc == ERROR_FILE_NOT_FOUND && val && is_ntcv(k) && !lstrcmpiA(vn, "InstallDate"))
+        return ntcv_installdate(k, type, data, cb);
+    if (rc != ERROR_SUCCESS && rc != ERROR_MORE_DATA) { if(type)*type=t; return rc; }
+    if (type) *type = t;
+    if (t == REG_SZ || t == REG_EXPAND_SZ) {
+        int need = a2w(tmp, NULL, 0) * (int)sizeof(WCHAR);
+        if (data && cb && (int)*cb >= need) a2w(tmp, (LPWSTR)data, *cb/sizeof(WCHAR));
+        if (cb) *cb = (DWORD)need;
+        return (data && need>(int)sz*2) ? ERROR_MORE_DATA : ERROR_SUCCESS;
+    }
+    if (data && cb) { if(*cb>=sz){ CopyMemory(data,tmp,sz);} *cb=sz; }
+    else if (cb) *cb = sz;
+    return rc;
+}
+U LONG WINAPI rexu_RegSetValueExW(HKEY k, LPCWSTR val, DWORD r, DWORD type,
+        const BYTE *data, DWORD cb)
+{
+    char vn[256]; char tmp[2048];
+    if(val) w2a(val,vn,sizeof vn);
+    if ((type==REG_SZ||type==REG_EXPAND_SZ) && data) {
+        int n=w2a((LPCWSTR)data,tmp,sizeof tmp);
+        return RegSetValueExA(k,val?vn:NULL,r,type,(const BYTE*)tmp,(DWORD)n);
+    }
+    return RegSetValueExA(k,val?vn:NULL,r,type,data,cb);
+}
+
+/* ======================================================================== */
+/*  user32 / gdi32 - the simple, non-windowing wide APIs                    */
+/* ======================================================================== */
+U int WINAPI rexu_MessageBoxW(HWND h, LPCWSTR text, LPCWSTR cap, UINT ty)
+{ char t[2048],c[256]; if(text) w2a(text,t,sizeof t); if(cap) w2a(cap,c,sizeof c);
+  return MessageBoxA(h, text?t:NULL, cap?c:NULL, ty); }
+U BOOL WINAPI rexu_TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)
+{
+    typedef BOOL (WINAPI *P)(HDC, int, int, LPCWSTR, int);
+    static P sys; static int asked;
+    char a[2048]; int na;
+    if (!asked) { asked = 1; sys = (P)uni_real("GDI32.DLL", "TextOutW"); }
+    if (sys) return sys(dc, x, y, s, n);            /* real on Windows 95: full Unicode */
+    na = WideCharToMultiByte(CP_ACP,0,s,n,a,sizeof a,NULL,NULL); return TextOutA(dc,x,y,a,na);
+}
+U int WINAPI rexu_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT r, UINT fmt)
+{ char a[2048]; int na=WideCharToMultiByte(CP_ACP,0,s,(n<0?-1:n),a,sizeof a,NULL,NULL);
+  return DrawTextA(dc,a,(n<0?-1:na),r,fmt); }
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID res)
+{ (void)res; if (reason==DLL_PROCESS_ATTACH) rexl_disable_thread_calls(inst); return TRUE; }
+
+long WINAPI rexu_UniVersion(void){ return REX_VER_NUM; }

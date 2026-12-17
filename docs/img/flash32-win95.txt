@@ -1,0 +1,25 @@
+HOST       boot 1  GetVersion=0xc0000004  tier=Windows 95/98/ME  shell=Explorer
+REXSETUP   exit code 0
+APPEXE     yes
+UNINSLOG   yes
+  log      NAME Adobe Flash Player 32 (RetroExtender)
+  log      APPID FLASH32
+  log      DIR C:\FLASH32
+  log      DIR C:\FLASH32\WINSIMD
+  log      DIR C:\FLASH32\APP
+  log      PACK winsimd
+  log      LNK C:\WINDOWS\Desktop\Flash Player 32.lnk
+  log      REGKEY Software\Microsoft\Windows\CurrentVersion\Uninstall\FLASH32
+  log      PROGID RetroExtender.FLASH32
+  log      ASSOC .swf|RetroExtender.FLASH32|
+ARPENTRY   yes
+  uninst   "C:\FLASH32\REXUNINS.EXE" "C:\FLASH32\UNINST.LOG"
+ASSOC      RetroExtender.FLASH32
+WSVXDREG   yes
+WSVXD      not loaded
+HOST       boot 2  GetVersion=0xc0000004  tier=Windows 95/98/ME  shell=Explorer
+WSVXDREG   yes
+WSVXD      live, 60 status bytes, word0=0x0000003c
+APPRUN     exited early, code 0x00000000
+DONE       ok
+

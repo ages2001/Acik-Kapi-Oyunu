@@ -1,0 +1,29 @@
+# RetroExtender build artifacts
+build/obj/
+*.o
+*.obj
+*.exp
+*.def
+*.res
+*.map
+err
+
+# produced binaries are committed under bin/ on tagged releases only;
+# ignore local rebuilds elsewhere
+/out/
+/dist/
+*.zip
+
+# downloaded reference material / app payloads (fetched locally, not committed)
+/apps/
+/images/
+/refs/
+*.7z
+*.iso
+
+# editor / OS
+*.swp
+*~
+.DS_Store
+Thumbs.db
+*.err

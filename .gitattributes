@@ -1,0 +1,22 @@
+# RetroExtender line-ending policy
+* text=auto
+
+*.c      text eol=lf
+*.h      text eol=lf
+*.sh     text eol=lf
+*.md     text eol=lf
+*.mk     text eol=lf
+
+# Windows-facing text stays CRLF
+*.rc     text eol=crlf
+*.def    text eol=crlf
+*.ini    text eol=crlf
+*.RXP    text eol=crlf
+*.bat    text eol=crlf
+
+# binaries
+*.ICO    binary
+*.ico    binary
+*.png    binary
+*.exe    binary
+*.dll    binary

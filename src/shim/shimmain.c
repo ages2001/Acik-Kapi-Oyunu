@@ -1,0 +1,45 @@
+/*
+ * shimmain.c - REXSHIM.DLL entry point
+ * by ages2001
+ *
+ * REXSHIM is a passive implementation library: it holds no global state of its
+ * own beyond lazily-initialised synchronisation primitives, so DllMain only
+ * disables per-thread notifications for speed and, on hosts older than
+ * Windows 2000, makes the fonts of the package's REXFONTS folder available
+ * while the program runs (shimapi27.c).
+ */
+#include <windows.h>
+#include "rex.h"
+#include "rexlegacy.h"
+
+void rexsh_apt_init(void);   /* shimapi11.c: COM apartment slot */
+void rexsh_rng_init(void);   /* shimapi9.c: software random generator lock */
+void rexsh_fonts_attach(HINSTANCE self);   /* shimapi27.c: the package's REXFONTS folder */
+void rexsh_fonts_detach(void);
+void rexsh_start_init(void);  /* shimapi24.c: process start time for GetProcessTimes on 9x */
+void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their maker */
+void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
+{
+    (void)reserved;
+    if (reason == DLL_PROCESS_ATTACH) {
+        rexl_disable_thread_calls(inst);
+        rexsh_apt_init();
+        rexsh_rng_init();
+        rexsh_start_init();
+        rexsh_fonts_attach(inst);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        rexsh_job_exit();
+        rexsh_tray_exit();
+        rexsh_fonts_detach();
+    }
+    return TRUE;
+}
+
+/* Lets a host confirm the shim version it bound to. Exported as
+ * RexShimVersion via REXSHIM.def. */
+long WINAPI rex_ShimVersion(void)
+{
+    return REX_VER_NUM;
+}

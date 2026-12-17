@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""mkpkg.py - assemble a RetroExtender package folder from an app payload
+
+by ages2001
+
+    python3 tools/mkpkg.py RECIPE_DIR PAYLOAD_DIR OUT_DIR ICON_EXE ICON_BASE
+                           [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
+                           [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
+                           [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
+
+RECIPE_DIR   packages/<id>/ (REXPKG.INI, optional PACKS.INI and pack folders)
+PAYLOAD_DIR  the application's own files, copied unchanged
+ICON_EXE     the executable whose icon becomes the shortcut icon
+ICON_BASE    <= 6 chars: writes BASE.ICO, BASEU.ICO (red X), BASE16/BASEU16
+
+REX runtime copied from bin/x86: REXSETUP, REXUNINS, REXCFG, REXSHIM, REXUNI,
+REXCORE (override with --rex).  --winsimd puts the WINSIMD runtime pack
+(BIN/i386 WINSIMD.EXE/.SYS, WINSINFO.EXE, BIN/9x WINSIMD.VXD of an ages2001/
+WINSIMD release) into OUT_DIR/winsimd/ for a PACKS.INI that lists "winsimd".  Nothing in the payload is modified here -
+patching happens on the target machine, at install time, by REXSETUP.
+
+--fatnt puts the FATNT file system driver (github.com/ages2001/FATNT, GPLv3;
+a checkout or its bin/ folder) into OUT_DIR/FATNT/: on Windows NT 3.1, whose
+own FAT driver keeps 8.3 names only, REXSETUP offers to install it when a
+LongNames=1 package is to go on a FAT volume (see docs/NT31-NOTES.md).
+
+--rosrt puts the ReactOS runtime DLLs (LGPL; from a ReactOS release, see
+tools/fetchpacks.sh) into OUT_DIR/ROSRT/ with ROSRT.INI: REXSETUP copies each
+next to the program only on hosts that lack it (or lack its listed export),
+so NT 3.x / Windows 95 get comctl32 6, gdiplus, msimg32, usp10, shlwapi and
+msvcrt, while 2000 / XP keep their own.
+
+--fonts puts the TrueType fonts of FONT_DIR (tools/fetchpacks.sh makes
+runtime/fonts/: DejaVu, FreeSerif, WenQuanYi Zen Hei, with their licences)
+into OUT_DIR/REXFONTS/.  On hosts older than Windows 2000 REXSHIM makes them
+available while the program runs, so text in scripts the system has no font
+for is drawn instead of boxes; nothing is installed into the system.
+
+--dwrite puts REXDW.DLL (DirectWrite for Windows versions before Windows 7:
+Wine's dwrite + FreeType, LGPL; tools/mkdwrite.sh makes runtime/dwrite/) next
+to the program, with its licence texts in REXDW/.  A program that imports or
+loads dwrite.dll then gets REXDW.DLL on hosts that have no DirectWrite; the
+32-bit or the 64-bit build is chosen by ICON_EXE's machine type.
+
+--rxa moves everything except REXSETUP.EXE, REXPKG.INI, PACKS.INI and the
+icons into PAYLOAD.RXA (tools/mkrxa.py), so the package itself has only 8.3
+names and installs from FAT / ISO 9660 media onto a long-name drive (Windows
+NT 3.1: NTFS or HPFS).  Use it for programs with long file names, together
+with LongNames=1 in REXPKG.INI.
+"""
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+# (dll, export whose absence also calls for the ReactOS copy)
+ROSRT_SET = [("comctl32.dll", "InitCommonControlsEx"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
+             ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
+             ("imm32.dll", "")]
+DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
+               "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
+
+
+def main(argv):
+    rex = []
+    args = []
+    winsimd = None
+    rxa = False
+    rosrt = None
+    need_over = {}
+    fatnt = None
+    fonts = None
+    dwrite = None
+    it = iter(argv)
+    for a in it:
+        if a == "--rex":
+            rex.append(next(it))
+        elif a == "--rxa":
+            rxa = True
+        elif a == "--rosrt":
+            rosrt = next(it)
+        elif a == "--fatnt":
+            fatnt = next(it)
+        elif a == "--fonts":
+            fonts = next(it)
+        elif a == "--dwrite":
+            dwrite = next(it)
+        elif a == "--rosrt-need":        # this program needs EXPORT from DLL
+            d, _, e = next(it).partition("=")
+            need_over[d.lower()] = e
+        elif a == "--winsimd":
+            winsimd = next(it)
+        else:
+            args.append(a)
+    if len(args) != 5:
+        print(__doc__)
+        return 2
+    recipe, payload, out, iconexe, base = args
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.copytree(payload, out)
+    for f in os.listdir(recipe):
+        if f.lower() == "src":           # recipe sources (e.g. JINFO.java) stay out
+            continue
+        src = os.path.join(recipe, f)
+        dst = os.path.join(out, f)
+        if os.path.isdir(src):
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+        else:
+            shutil.copy(src, dst)
+    if winsimd:
+        ws = os.path.join(out, "winsimd")
+        os.makedirs(ws, exist_ok=True)
+        for sub, f in (("i386", "WINSIMD.EXE"), ("i386", "WINSIMD.SYS"),
+                       ("i386", "WINSINFO.EXE"), ("9x", "WINSIMD.VXD")):
+            shutil.copy(os.path.join(winsimd, "BIN", sub, f), ws)
+        for f in ("LICENSE", "README.md"):
+            if os.path.exists(os.path.join(winsimd, f)):
+                shutil.copy(os.path.join(winsimd, f), os.path.join(ws, f.upper()))
+    if fonts:
+        fo = os.path.join(out, "REXFONTS")
+        os.makedirs(fo, exist_ok=True)
+        for f in sorted(os.listdir(fonts)):
+            if f.lower().endswith((".ttf", ".txt")):
+                shutil.copy(os.path.join(fonts, f), os.path.join(fo, f.upper()))
+    if dwrite:
+        with open(os.path.join(out, iconexe), "rb") as fh:
+            img = fh.read(4096)
+        pe = int.from_bytes(img[0x3C:0x40], "little")
+        sub = "x64" if img[pe + 4:pe + 6] == b"\x64\x86" else "x86"
+        shutil.copy(os.path.join(dwrite, sub, "REXDW.DLL"), os.path.join(out, "REXDW.DLL"))
+        dd = os.path.join(out, "REXDW")
+        os.makedirs(dd, exist_ok=True)
+        for f, name in (("SOURCES.TXT", "SOURCES.TXT"), ("WINE-LGPL.TXT", "LGPL.TXT"),
+                        ("WINE-AUTHORS.TXT", "AUTHORS.TXT"), ("FREETYPE-FTL.TXT", "FTL.TXT")):
+            shutil.copy(os.path.join(dwrite, f), os.path.join(dd, name))
+    if fatnt:
+        fb = os.path.join(fatnt, "bin") if os.path.isdir(os.path.join(fatnt, "bin")) else fatnt
+        fd = os.path.join(out, "FATNT")
+        os.makedirs(fd, exist_ok=True)
+        for f in ("fatnt.sys", "fatinst.exe", "fatchk.exe", "fatfmt.exe"):
+            shutil.copy(os.path.join(fb, f), os.path.join(fd, f.upper()))
+        for f, t in (("LICENSE", "LICENSE"), ("README.md", "README.MD")):
+            for base in (fatnt, fb):
+                if os.path.exists(os.path.join(base, f)):
+                    shutil.copy(os.path.join(base, f), os.path.join(fd, t))
+                    break
+    if rosrt:
+        rd = os.path.join(out, "ROSRT")
+        os.makedirs(rd, exist_ok=True)
+        lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
+                 "; https://reactos.org - sources at https://github.com/reactos/reactos).",
+                 "; REXSETUP copies a DLL next to the program when the host has no such DLL,",
+                 "; or (value given) one without that export.  by ages2001", "[copy]"]
+        for dll, need in ROSRT_SET:
+            src = os.path.join(rosrt, dll)
+            if os.path.exists(src):
+                shutil.copy(src, os.path.join(rd, dll.upper()))
+                lines.append("%s=%s" % (dll.upper(), need_over.get(dll, need)))
+        with open(os.path.join(rd, "ROSRT.INI"), "w", newline="\r\n") as fh:
+            fh.write("\n".join(lines) + "\n")
+    for f in rex or DEFAULT_REX:
+        shutil.copy(os.path.join(ROOT, "bin", "x86", f), os.path.join(out, f.upper()))
+    subprocess.run([sys.executable, os.path.join(HERE, "mkappico.py"),
+                    os.path.join(out, iconexe), out, base], check=True)
+    for f in os.listdir(out):
+        if f.startswith("_") and f.endswith(".png"):
+            os.remove(os.path.join(out, f))
+    if rxa:
+        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATNT"}
+        stage = out + ".rxa-stage"
+        shutil.rmtree(stage, ignore_errors=True)
+        os.makedirs(stage)
+        for f in os.listdir(out):
+            if f.upper() in keep or f.upper().endswith(".ICO"):
+                continue
+            shutil.move(os.path.join(out, f), os.path.join(stage, f))
+        subprocess.run([sys.executable, os.path.join(HERE, "mkrxa.py"), stage,
+                        os.path.join(out, "PAYLOAD.RXA")], check=True)
+        shutil.rmtree(stage)
+    n = sum(len(fs) for _, _, fs in os.walk(out))
+    print("package %s: %d files" % (out, n))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

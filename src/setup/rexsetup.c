@@ -1,0 +1,1367 @@
+/*
+ * rexsetup.c - REXSETUP.EXE : OS-aware application installer
+ * by ages2001
+ *
+ *   REXSETUP [package.ini] [install-dir]
+ *
+ * Reads a package descriptor, copies the package into the install directory,
+ * import-patches the main executable so it runs on the host, writes the app
+ * profile, and creates shortcuts appropriate to the host shell:
+ *
+ *   Program Manager hosts (NT 3.1 / 3.5x):  a program group containing an
+ *       application item AND an uninstall item.
+ *   Explorer hosts (NT4 / Win9x / 2000 / XP):  a Desktop shortcut for the app
+ *       plus an "Add/Remove Programs" entry whose Uninstall runs REXUNINS.
+ *
+ * An uninstall log (UNINST.LOG) records everything created so REXUNINS can
+ * reverse it precisely.  No operating-system file is ever modified.
+ */
+#include <windows.h>
+#include <stdio.h>
+#include "rex.h"
+#include "rexlegacy.h"
+#include "rexini.h"
+#include "rexstr.h"
+#include "rexapis.h"
+#include "rexuniapis.h"
+#include "rexshort.h"
+#include "../core/rexpe.h"
+#include "rexhost.h"
+#include "rexcorel.h"
+#include "rexbulk.h"
+
+#define UNINST_LOG "UNINST.LOG"
+#define REGBASE "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+
+static FILE *g_log = NULL;
+static int   g_reboot = 0;      /* a runtime pack needs a restart to load */
+static int   g_silent = 0;      /* /S: no UI; optional packs are skipped  */
+static void logline(const char *kind, const char *val)
+{ if (g_log) fprintf(g_log, "%s %s\n", kind, val); }
+
+static rex_tier_t tier_from_name(const char *n)
+{
+    if (!rex_stricmp(n,"WIN32S")) return REX_TIER_WIN32S;
+    if (!rex_stricmp(n,"NT31"))   return REX_TIER_NT31;
+    if (!rex_stricmp(n,"NT35"))   return REX_TIER_NT35;
+    if (!rex_stricmp(n,"WIN9X"))  return REX_TIER_WIN9X;
+    if (!rex_stricmp(n,"NT4"))    return REX_TIER_NT4;
+    if (!rex_stricmp(n,"NT5"))    return REX_TIER_NT5;
+    if (!rex_stricmp(n,"NT51"))   return REX_TIER_NT51;
+    if (!rex_stricmp(n,"NT52X64"))return REX_TIER_NT52_X64;
+    return REX_TIER_UNKNOWN;
+}
+
+/* Run a pack command with <dir> as the working directory and wait for it.
+ * No cmd.exe is assumed (Windows 9x has only COMMAND.COM): an executable is
+ * started directly from <dir>; a .BAT/.CMD goes through %COMSPEC%. */
+static int run_in_dir(const char *dir, const char *apply)
+{
+    char cmd[MAX_PATH*3], prog[MAX_PATH], comspec[MAX_PATH], appexe[MAX_PATH];
+    const char *args = apply, *appname = NULL;
+    int n = 0, isbat;
+    STARTUPINFOA si; PROCESS_INFORMATION pi;
+
+    while (*args == ' ') args++;
+    while (*args && *args != ' ' && n < MAX_PATH-1) prog[n++] = *args++;
+    prog[n] = '\0';
+    isbat = rex_ends_with(prog, ".BAT") || rex_ends_with(prog, ".CMD");
+    if (isbat) {
+        if (!GetEnvironmentVariableA("COMSPEC", comspec, sizeof comspec))
+            rex_strlcpy(comspec, (GetVersion() & 0x80000000UL) ?
+                        "COMMAND.COM" : "CMD.EXE", sizeof comspec);
+        wsprintfA(cmd, "%s /c %s\\%s%s", comspec, dir, prog, args);
+    } else {
+        /* NT 3.1's CreateProcess does not strip quotes from the first token of
+         * lpCommandLine, so a quoted exe path is passed explicitly as
+         * lpApplicationName (unquoted) while lpCommandLine still carries a
+         * quoted argv[0]. */
+        rex_path_join(dir, prog, appexe, MAX_PATH);
+        appname = appexe;
+        wsprintfA(cmd, "\"%s\"%s", appexe, args);
+    }
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    if (!CreateProcessA(appname, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
+        return 0;
+    WaitForSingleObject(pi.hProcess, 10UL * 60UL * 1000UL);   /* <= 10 min */
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    return 1;
+}
+
+/* Apply runtime packs listed in <instdir>\PACKS.INI whose tier matches the
+ * host: run each pack's Apply command from <instdir>\<id>\ and wait. */
+
+/* "MS Shell Dlg" and "MS Shell Dlg 2" are not fonts but names the system
+ * maps through HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\
+ * FontSubstitutes (to MS Sans Serif and Tahoma on Windows 2000 / XP).
+ * Programs resolve them from that key themselves - Firefox asks for
+ * "MS Shell Dlg 2" for every button and field - and NT 3.x / 4.0 and
+ * Windows 9x have no such entry (9x not even the key), so the text came out
+ * in the program's fallback face.  A package that names a user-interface
+ * font (Env=REX_UIFONT=<face>) gets the two names mapped to it where they
+ * are missing; UNINST.LOG notes each value written ("FONTSUB name|face") and
+ * REXUNINS removes it again if it is still the one written here. */
+static void fontsub_ui(const char *env)
+{
+    static const char *const names[] = { "MS Shell Dlg", "MS Shell Dlg 2" };
+    const char *p = env; char face[LF_FACESIZE]; HKEY k; DWORD disp; int i, n = 0;
+    face[0] = 0;
+    while (p && *p) {
+        if (!strncmp(p, "REX_UIFONT=", 11)) {
+            p += 11;
+            while (*p && *p != ';' && n < LF_FACESIZE - 1) face[n++] = *p++;
+            face[n] = 0;
+            break;
+        }
+        while (*p && *p != ';') p++;
+        if (*p) p++;
+    }
+    if (!face[0]) return;
+    if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes", 0, NULL, 0,
+                        KEY_READ | KEY_WRITE, NULL, &k, &disp) != ERROR_SUCCESS) return;
+    for (i = 0; i < 2; i++) {
+        char cur[LF_FACESIZE * 2]; DWORD cb = sizeof cur, t = 0;
+        if (RegQueryValueExA(k, names[i], NULL, &t, (BYTE *)cur, &cb) == ERROR_SUCCESS) continue;      /* the system has one */
+        if (RegSetValueExA(k, names[i], 0, REG_SZ, (const BYTE *)face, lstrlenA(face) + 1) == ERROR_SUCCESS) {
+            char rec[LF_FACESIZE * 2 + 8];
+            wsprintfA(rec, "%s|%s", names[i], face);
+            logline("FONTSUB", rec);
+        }
+    }
+    RegCloseKey(k);
+}
+
+/* HKLM\SOFTWARE\Policies and HKCU\Software\Policies exist, empty, on every
+ * Windows since 2000, and programs open them without expecting a failure
+ * (Firefox reports "Enterprise Policies: Unable to access registry" for each
+ * start otherwise).  Where one is missing it is created; UNINST.LOG notes it
+ * ("STDKEY HKLM|path") and REXUNINS removes it again if it is still empty. */
+static void std_keys(void)
+{
+    static const struct { HKEY root; const char *tag, *path; } keys[] = {
+        { HKEY_LOCAL_MACHINE, "HKLM", "SOFTWARE\\Policies" },
+        { HKEY_CURRENT_USER,  "HKCU", "Software\\Policies" },
+    };
+    int i;
+    for (i = 0; i < 2; i++) {
+        HKEY k; DWORD disp = 0; char rec[96];
+        if (RegOpenKeyExA(keys[i].root, keys[i].path, 0, KEY_READ, &k) == ERROR_SUCCESS) { RegCloseKey(k); continue; }
+        if (RegCreateKeyExA(keys[i].root, keys[i].path, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) != ERROR_SUCCESS) continue;
+        RegCloseKey(k);
+        if (disp == REG_CREATED_NEW_KEY) {
+            wsprintfA(rec, "%s|%s", keys[i].tag, keys[i].path);
+            logline("STDKEY", rec);
+        }
+    }
+}
+
+static void apply_packs(const char *instdir, rex_tier_t tier)
+{
+    char path[MAX_PATH], ids[1024];
+    rex_ini *ini;
+    const char *idlist;
+    char *p;
+
+    rex_path_join(instdir, "PACKS.INI", path, MAX_PATH);
+    ini = rex_ini_load(path);
+    if (!ini) return;
+    idlist = rex_ini_get(ini, "packs", "Ids", "");
+    rex_strlcpy(ids, idlist, sizeof ids);
+
+    for (p = ids; *p; ) {
+        char id[64]; int i = 0;
+        char sect[80]; const char *apply, *minn, *maxn; rex_tier_t mint, maxt;
+        char dir[MAX_PATH];
+        while (*p==' '||*p==','||*p=='\t') p++;
+        if (!*p) break;
+        while (*p && *p!=' ' && *p!=',' && *p!='\t' && i < 63) id[i++] = *p++;
+        id[i] = '\0';
+
+        wsprintfA(sect, "pack:%s", id);
+        apply = rex_ini_get(ini, sect, "Apply", NULL);
+        if (!apply) continue;
+        minn = rex_ini_get(ini, sect, "MinTier", "NT4");
+        maxn = rex_ini_get(ini, sect, "MaxTier", "NT52X64");
+        mint = tier_from_name(minn);
+        maxt = tier_from_name(maxn);
+        if (tier < mint || (maxt != REX_TIER_UNKNOWN && tier > maxt)) continue;
+
+        if (rex_ini_get_bool(ini, sect, "Optional", 0)) {
+            char q[400];
+            if (g_silent) continue;
+            wsprintfA(q, "Install the optional component\n\n    %s\n\n%s",
+                      rex_ini_get(ini, sect, "Name", id),
+                      rex_ini_get(ini, sect, "Ask", "Recommended for this computer."));
+            if (MessageBoxA(NULL, q, REX_NAME " - Setup",
+                            MB_YESNO | MB_ICONQUESTION) != IDYES) continue;
+        }
+        rex_path_join(instdir, id, dir, MAX_PATH);
+        if (run_in_dir(dir, apply)) {
+            logline("PACK", id);
+            if (rex_ini_get_bool(ini, sect, "Reboot", 0)) g_reboot = 1;
+        }
+    }
+    rex_ini_free(ini);
+}
+
+static void msg(const char *s){ if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONINFORMATION); }
+static void err(const char *s){ if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONERROR); }
+static int has_flag(const char *s, const char *flag)
+{ int n=lstrlenA(flag); for(;*s;s++) if(rexl_strnicmp(s,flag,n)==0) return 1; return 0; }
+
+/* recursive-free flat copy of every file in srcdir into dstdir */
+static void copy_tree(const char *srcdir, const char *dstdir)
+{
+    char pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
+    WIN32_FIND_DATAA fd; HANDLE h;
+    rex_path_join(srcdir, "*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.cFileName[0] == '.') continue;
+        if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
+        rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
+        rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            CreateDirectoryA(d, NULL);
+            logline("DIR", d);          /* reversed log removes it after files */
+            copy_tree(s, d);
+        } else {
+            CopyFileA(s, d, FALSE);
+            logline("FILE", d);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+/* ---- long file names --------------------------------------------------
+ * NT 3.1's FAT has no long names (VFAT arrived with NT 3.5 and Windows 95);
+ * its NTFS and HPFS do.  A package whose program needs long names declares
+ * LongNames=1, and its payload travels as PAYLOAD.RXA (one 8.3-named file),
+ * so it can be shipped on any medium (FAT, ISO 9660) and is unpacked here
+ * with its real names. */
+static DWORD vol_maxname(const char *path)
+{
+    char root[4]; DWORD maxc = 0, fl = 0;
+    if (!path[0] || path[1] != ':') return 0;
+    root[0] = path[0]; root[1] = ':'; root[2] = '\\'; root[3] = 0;
+    if (!GetVolumeInformationA(root, NULL, 0, NULL, &maxc, &fl, NULL, 0)) return 0;
+    return maxc;
+}
+
+/* first fixed drive whose file system keeps long names, or 0 */
+static char longname_drive(void)
+{
+    char r[4] = "C:\\";
+    for (r[0] = 'C'; r[0] <= 'Z'; r[0]++)
+        if (GetDriveTypeA(r) == DRIVE_FIXED && vol_maxname(r) >= 255) return r[0];
+    return 0;
+}
+
+/* ---- FATNT ---------------------------------------------------------------
+ * FATNT (https://github.com/ages2001/FATNT, GPLv3) is a FAT12/16/32 file
+ * system driver for Windows NT 3.1 - 4.0 with long (VFAT) names.  A package
+ * built with "mkpkg.py --fatnt DIR" carries it in FATNT\.  When a LongNames=1
+ * program is to be installed on a FAT volume of Windows NT 3.1 (whose own
+ * Fastfat.sys keeps 8.3 names only), Setup offers to install the driver:
+ * FATINST.EXE backs Fastfat.sys up as Fastfat.sav and puts FATNT in its
+ * place - the one system file touched, restored by "FATINST /U".  It takes
+ * effect after a restart; Setup is then run again.
+ * Returns 1 = driver installed (restart needed), 0 = not offered / declined /
+ * failed (the caller reports the 8.3 problem). */
+static int fatnt_offer(const char *srcdir, const char *instdir, const char *name, int consent)
+{
+    char dir[MAX_PATH], exe[MAX_PATH], sys[MAX_PATH], root[4], fs[32], cmd[MAX_PATH + 8], q[700];
+    STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 1;
+    rex_path_join(srcdir, "FATNT", dir, MAX_PATH);
+    rex_path_join(dir, "FATINST.EXE", exe, MAX_PATH);
+    rex_path_join(dir, "FATNT.SYS", sys, MAX_PATH);
+    if (GetFileAttributesA(exe) == 0xFFFFFFFF || GetFileAttributesA(sys) == 0xFFFFFFFF) return 0;
+    root[0] = instdir[0]; root[1] = ':'; root[2] = '\\'; root[3] = 0; fs[0] = 0;
+    GetVolumeInformationA(root, NULL, 0, NULL, NULL, NULL, fs, sizeof fs);
+    if (rex_stricmp(fs, "FAT")) return 0;           /* only a FAT volume gains anything */
+    if (!consent) {
+        if (g_silent) return 0;                     /* unattended: only with /FATNT */
+        wsprintfA(q, "%s needs long file names, and drive %c: (FAT on Windows NT 3.1) "
+                  "keeps only 8.3 names.\n\n"
+                  "Setup can install FATNT, a FAT file system driver with long file names "
+                  "(by ages2001, GNU GPL v3). It replaces Fastfat.sys - the original is kept "
+                  "as Fastfat.sav and FATINST /U restores it - and takes effect after a "
+                  "restart.\n\nInstall FATNT now?", name, instdir[0]);
+        if (MessageBoxA(NULL, q, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
+    }
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    wsprintfA(cmd, "\"%s\"", exe);
+    if (!CreateProcessA(exe, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) return 0;
+    WaitForSingleObject(pi.hProcess, 120000UL);
+    GetExitCodeProcess(pi.hProcess, &rc);
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    if (rc != 0) {
+        wsprintfA(q, "FATNT could not be installed (FATINST exit code %lu).", (unsigned long)rc);
+        err(q);
+        return 0;
+    }
+    wsprintfA(q, "FATNT is installed. Restart Windows, then run this Setup again to install %s.", name);
+    msg(q);
+    return 1;
+}
+
+static int rd_all(HANDLE h, void *b, DWORD n)
+{
+    DWORD got = 0;
+    return ReadFile(h, b, n, &got, NULL) && got == n;
+}
+
+/* PAYLOAD.RXA (tools/mkrxa.py):  "REXARC1\n", u32 count, then per entry
+ * u16 kind (0 file, 1 directory), u16 name length, name (relative, '\\'),
+ * and for files u32 size + the bytes.  Returns files written, -1 on error. */
+static int extract_rxa(const char *rxa, const char *dstdir)
+{
+    static char buf[65536];
+    char magic[8], rel[MAX_PATH], d[MAX_PATH];
+    DWORD count, i, size;
+    unsigned short kind, nl;
+    int files = 0;
+    HANDLE h = CreateFileA(rxa, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                           FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    if (!rd_all(h, magic, 8) || memcmp(magic, "REXARC1\n", 8) || !rd_all(h, &count, 4))
+        goto bad;
+    for (i = 0; i < count; i++) {
+        if (!rd_all(h, &kind, 2) || !rd_all(h, &nl, 2) || nl >= MAX_PATH || !rd_all(h, rel, nl))
+            goto bad;
+        rel[nl] = 0;
+        rex_path_join(dstdir, rel, d, MAX_PATH);
+        if (kind == 1) {
+            CreateDirectoryA(d, NULL);
+            logline("DIR", d);
+            continue;
+        }
+        if (!rd_all(h, &size, 4)) goto bad;
+        {
+            HANDLE o = CreateFileA(d, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, NULL);
+            if (o == INVALID_HANDLE_VALUE) { logline("RXAFAIL", d); goto bad; }
+            while (size) {
+                DWORD n = size > sizeof buf ? sizeof buf : size, w = 0;
+                if (!rd_all(h, buf, n) || !WriteFile(o, buf, n, &w, NULL) || w != n) {
+                    CloseHandle(o); goto bad;
+                }
+                size -= n;
+            }
+            CloseHandle(o);
+            logline("FILE", d);
+            files++;
+        }
+    }
+    CloseHandle(h);
+    return files;
+bad:
+    CloseHandle(h);
+    return -1;
+}
+
+/* ---- app-local runtime DLLs (ROSRT\) -------------------------------------
+ * A package may carry DLLs for systems that lack them or ship versions too
+ * old for the program - e.g. ReactOS's comctl32 6 / gdiplus / msimg32 /
+ * usp10 / shlwapi / msvcrt (LGPL, from the Wine project) for NT 3.x and
+ * Windows 95.  ROSRT\ROSRT.INI [copy] lists each DLL with an export: the DLL
+ * is put next to the program when the host has no such DLL, or one without
+ * that export (an empty value: only when the DLL is missing).  The copies
+ * are patched with everything else; the system's own files are untouched.
+ *
+ * When the host has a DLL of that name (too old for the program) and it is
+ * a "known DLL", a copy under the same name would never be loaded: the NT
+ * session manager maps the KnownDLLs list and every DLL those import
+ * statically (NT 4.0: OLECNV32 -> MSVCRT, SHELL32 -> COMCTL32), and the
+ * loader takes such a name from there without looking in the program's
+ * folder.  The copy therefore gets an alias name (MSVCRT.DLL -> RXMSVCRT.DLL)
+ * and the program's imports of the original name are repointed at it. */
+#define REX_ALIAS_MAX 16
+static char g_alias[REX_ALIAS_MAX][2][16];
+static int  g_nalias = 0;
+
+static const char *alias_of(const char *dll)
+{
+    int i;
+    for (i = 0; i < g_nalias; i++)
+        if (rex_stricmp(g_alias[i][0], dll) == 0) return g_alias[i][1];
+    return NULL;
+}
+
+/* "MSVCRT.DLL" -> "RXMSVCRT.DLL": RX + the first six characters of the name */
+static void alias_name(const char *dll, char *out)
+{
+    int n = 0;
+    out[0] = 'R'; out[1] = 'X';
+    while (dll[n] && dll[n] != '.' && n < 6) { out[2 + n] = dll[n]; n++; }
+    lstrcpyA(out + 2 + n, ".DLL");
+}
+
+/* Is the system's DLL of this name a known DLL (taken from the system no
+ * matter what is in the program's folder)?  NT: the session manager's
+ * \KnownDlls object directory holds a section for each one, including the
+ * static imports of the listed DLLs, so it is asked directly.  Windows 9x:
+ * the KnownDLLs registry list. */
+typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } RX_USTR;
+typedef struct { ULONG Length; HANDLE Root; RX_USTR *Name; ULONG Attr; PVOID Sd, Sqos; } RX_OA;
+typedef LONG (WINAPI *RX_NTOPENSECTION)(HANDLE *, ULONG, RX_OA *);
+typedef LONG (WINAPI *RX_NTCLOSE)(HANDLE);
+
+static int is_known_dll(const char *dll)
+{
+    if (!(GetVersion() & 0x80000000)) {
+        HMODULE nt = GetModuleHandleA("ntdll.dll");
+        RX_NTOPENSECTION op = nt ? (RX_NTOPENSECTION)GetProcAddress(nt, "NtOpenSection") : NULL;
+        RX_NTCLOSE cl = nt ? (RX_NTCLOSE)GetProcAddress(nt, "NtClose") : NULL;
+        WCHAR w[64]; RX_USTR u; RX_OA oa; HANDLE h = NULL; LONG st; int n = 0;
+        const char *pre = "\\KnownDlls\\";
+        if (!op || !cl) return 0;
+        while (*pre) w[n++] = (WCHAR)(unsigned char)*pre++;
+        while (*dll && n < 62) w[n++] = (WCHAR)(unsigned char)*dll++;
+        w[n] = 0;
+        u.Length = (USHORT)(n * 2); u.MaximumLength = (USHORT)(n * 2 + 2); u.Buffer = w;
+        oa.Length = sizeof oa; oa.Root = NULL; oa.Name = &u;
+        oa.Attr = 0x40;                            /* OBJ_CASE_INSENSITIVE */
+        oa.Sd = NULL; oa.Sqos = NULL;
+        st = op(&h, 0x0004 | 0x0008, &oa);         /* SECTION_MAP_READ | _EXECUTE */
+        if (st >= 0) { cl(h); return 1; }
+        return (ULONG)st == 0xC0000022UL;          /* exists, access denied   */
+    } else {
+        HKEY k; DWORD i = 0; int hit = 0;
+        if (RegOpenKeyA(HKEY_LOCAL_MACHINE,
+                "System\\CurrentControlSet\\Control\\SessionManager\\KnownDLLs", &k) != ERROR_SUCCESS)
+            return 0;
+        for (;; i++) {
+            char nm[64], val[MAX_PATH]; DWORD cn = sizeof nm, cv = sizeof val, t;
+            if (RegEnumValueA(k, i, nm, &cn, NULL, &t, (LPBYTE)val, &cv) != ERROR_SUCCESS) break;
+            if (t == REG_SZ && rex_stricmp(val, dll) == 0) { hit = 1; break; }
+        }
+        RegCloseKey(k);
+        return hit;
+    }
+}
+
+static void apply_rosrt(const char *instdir)
+{
+    char dir[MAX_PATH], ini[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], keys[2048], *k;
+    rex_path_join(instdir, "ROSRT", dir, MAX_PATH);
+    rex_path_join(dir, "ROSRT.INI", ini, MAX_PATH);
+    if (GetFileAttributesA(ini) == 0xFFFFFFFF) return;
+    if (!GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, ini)) return;
+    for (k = keys; *k; k += lstrlenA(k) + 1) {
+        char need[128]; HMODULE m; int use;
+        GetPrivateProfileStringA("copy", k, "", need, sizeof need, ini);
+        m = GetModuleHandleA(k);
+        if (!m) m = LoadLibraryA(k);
+        use = !m || (need[0] && !GetProcAddress(m, need));
+        if (m && !GetModuleHandleA(k)) FreeLibrary(m);
+        if (!use) continue;
+        rex_path_join(dir, k, src, MAX_PATH);
+        rex_path_join(instdir, k, dst, MAX_PATH);
+        if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;     /* the program's own */
+        if (m && is_known_dll(k) && g_nalias < REX_ALIAS_MAX && lstrlenA(k) < 16) {
+            char al[16], line[64];
+            alias_name(k, al);
+            rex_path_join(instdir, al, dst, MAX_PATH);
+            if (!CopyFileA(src, dst, FALSE)) continue;
+            rex_strlcpy(g_alias[g_nalias][0], k, 16);
+            rex_strlcpy(g_alias[g_nalias][1], al, 16); g_nalias++;
+            wsprintfA(line, "%s as %s", k, al);
+            logline("FILE", dst); logline("ROSRT", line);
+            continue;
+        }
+        if (CopyFileA(src, dst, FALSE)) { logline("FILE", dst); logline("ROSRT", k); }
+    }
+}
+
+/* copy src to dst replacing every %INSTDIR% with dir */
+static void expand_instdir(const char *src, const char *dir, char *dst, int cb)
+{
+    int n = 0;
+    while (*src && n < cb - 1) {
+        if (rexl_strnicmp(src, "%INSTDIR%", 9) == 0) {
+            const char *d = dir;
+            while (*d && n < cb - 1) dst[n++] = *d++;
+            src += 9;
+        } else dst[n++] = *src++;
+    }
+    dst[n] = 0;
+}
+
+/* Program Manager (NT 3.x) cannot read 32bpp icons: prefer <name>16.ICO */
+static void icon_for_progman(const char *ico, char *out)
+{
+    int n = lstrlenA(ico);
+    rex_strlcpy(out, ico, MAX_PATH);
+    if (n > 4 && n < MAX_PATH - 3 && rexl_strnicmp(ico + n - 4, ".ICO", 4) == 0) {
+        char alt[MAX_PATH];
+        rex_strlcpy(alt, ico, MAX_PATH);
+        alt[n - 4] = 0;
+        lstrcatA(alt, "16.ICO");
+        if (GetFileAttributesA(alt) != 0xFFFFFFFFUL) rex_strlcpy(out, alt, MAX_PATH);
+    }
+}
+
+static void reg_sz(HKEY root, const char *sub, const char *name, const char *val)
+{
+    HKEY k;
+    if (RegCreateKeyExA(root, sub, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) {
+        RegSetValueExA(k, name, 0, REG_SZ, (const BYTE *)val, lstrlenA(val) + 1);
+        RegCloseKey(k);
+    }
+}
+
+/* Associate=.swf .spl : HKCR\.ext -> RetroExtender.<AppId> with open command
+ * and icon; on Program Manager hosts also WIN.INI [Extensions] for File
+ * Manager.  The previous owner of each extension is logged so REXUNINS can
+ * restore it. */
+static void associate(const char *list, const char *appId, const char *name,
+                      const char *appexe, const char *icon, rex_shell_t shell,
+                      const char *assocargs)
+{
+    char exts[256], progid[96], sub[200], cmd[MAX_PATH + 16], prev[200], line[400];
+    char *p = exts;
+    rex_strlcpy(exts, list, sizeof exts);
+    wsprintfA(progid, "RetroExtender.%s", appId);
+    reg_sz(HKEY_CLASSES_ROOT, progid, NULL, name);
+    wsprintfA(sub, "%s\\DefaultIcon", progid);
+    wsprintfA(cmd, "%s,0", (icon && *icon) ? icon : appexe);
+    reg_sz(HKEY_CLASSES_ROOT, sub, NULL, cmd);
+    wsprintfA(sub, "%s\\shell\\open\\command", progid);
+    wsprintfA(cmd, "\"%s\" %s", appexe, (assocargs && *assocargs) ? assocargs : "\"%1\"");
+    reg_sz(HKEY_CLASSES_ROOT, sub, NULL, cmd);
+    logline("PROGID", progid);
+    for (;;) {
+        char ext[32]; int i = 0; HKEY k; DWORD n = sizeof prev, t;
+        while (*p == ' ' || *p == ',') p++;
+        if (!*p) break;
+        while (*p && *p != ' ' && *p != ',' && i < 30) ext[i++] = *p++;
+        ext[i] = 0;
+        if (ext[0] != '.') continue;
+        prev[0] = 0;
+        if (RegOpenKeyExA(HKEY_CLASSES_ROOT, ext, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, NULL, NULL, &t, (LPBYTE)prev, &n) != ERROR_SUCCESS
+                || t != REG_SZ) prev[0] = 0;
+            RegCloseKey(k);
+        }
+        if (!rex_stricmp(prev, progid)) prev[0] = 0;     /* re-install       */
+        reg_sz(HKEY_CLASSES_ROOT, ext, NULL, progid);
+        wsprintfA(line, "%s|%s|%s", ext, progid, prev);
+        logline("ASSOC", line);
+        if (shell == REX_SHELL_PROGMAN) {      /* File Manager: [Extensions] */
+            char v[MAX_PATH + 8];
+            GetProfileStringA("Extensions", ext + 1, "", prev, sizeof prev);
+            wsprintfA(v, "%s ^%s", appexe, ext);
+            WriteProfileStringA("Extensions", ext + 1, v);
+            wsprintfA(line, "%s|%s|%s", ext + 1, appexe, prev);
+            logline("INIEXT", line);
+        }
+    }
+}
+
+/* ---- import patching on the host ---------------------------------------- */
+static int g_autoredir = 1, g_uni = 0, g_npatched = 0, g_core = 0;
+/* TlsPreload: DLLs with implicit TLS that the program LoadLibrary()s; they
+ * become static imports of the TlsHosts EXEs (pre-Vista loaders set up TLS
+ * only for modules present at process start) */
+static char g_tlspre[512], g_tlshosts[512], g_instdir[MAX_PATH];
+static rex_tier_t g_tier;
+
+static int name_in_list(const char *name, const char *list);
+
+static const char *base_name(const char *path)
+{
+    const char *b = path, *p;
+    for (p = path; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1;
+    return b;
+}
+/* ---- app-local DLLs ------------------------------------------------------
+ * A DLL in the install folder (the program's own, or one a runtime pack put
+ * there - e.g. ReactOS's comctl32 on NT 3.x) is what the loader will bind
+ * to, not the system's.  It cannot be loaded here before its own imports
+ * are patched, so it is judged by its export table on disk. */
+#define REX_LOCAL_MAX 48
+static struct { char name[64]; char *ex; } g_loc[REX_LOCAL_MAX];
+static int g_nloc = 0;
+
+static const char *local_exports(const char *dll)
+{
+    char path[MAX_PATH]; int i;
+    if (rexl_api_set(dll)) return NULL;        /* API sets go to KERNEL32 */
+    { const char *al = alias_of(dll); if (al) dll = al; }   /* runtime copy under an alias */
+    for (i = 0; i < g_nloc; i++)
+        if (rex_stricmp(g_loc[i].name, dll) == 0) return g_loc[i].ex;
+    rex_path_join(g_instdir, dll, path, MAX_PATH);
+    if (GetFileAttributesA(path) == 0xFFFFFFFF) return NULL;
+    if (g_nloc < REX_LOCAL_MAX) {
+        rex_strlcpy(g_loc[g_nloc].name, dll, sizeof g_loc[0].name);
+        g_loc[g_nloc].ex = rexpe_export_names(path);
+        return g_loc[g_nloc++].ex;
+    }
+    return rexpe_export_names(path);            /* (leaks; cache full)     */
+}
+
+static int app_has_dll(const char *dll)
+{
+    return local_exports(dll) != NULL || rexh_has_dll(dll);
+}
+
+static int app_lacks(const char *dll, const char *fn, void *ctx)
+{
+    const char *ex = local_exports(dll), *p;
+    if (!ex) return rexh_lacks(dll, fn, ctx);
+    for (p = ex; *p; p += lstrlenA(p) + 1)
+        if (lstrcmpA(p, fn) == 0) return 0;
+    return 1;
+}
+
+/* Make one image loadable here: redirect only the imports this host lacks
+ * (REXSHIM, host-checked) plus the *W layer on 9x (REXUNI; the 9x stubs do
+ * export the names, so no host filter), repoint whole DLLs the host does not
+ * have, and lower an EXE's subsystem version to what this loader accepts. */
+static void patch_image(const char *file)
+{
+    char tmp[MAX_PATH], e[160];
+    const char *ren[64][2];
+    const char *pre[8][2];
+    static char prebuf[8][2][MAX_PATH];
+    int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0;
+    rexpe_group grp[4];
+    if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
+        grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
+        grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+    }
+    if (g_autoredir) {
+        grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_SHIM_APIS;
+        grp[ng].n = REX_SHIM_API_COUNT; grp[ng].keep = app_lacks; grp[ng].ctx = NULL; ng++;
+        /* the generated "not available" functions (tools/mkbulk.py): the rest
+         * of the Win32 API this host lacks, so no import stays unresolved */
+        grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_BULK_APIS;
+        grp[ng].n = REX_BULK_API_COUNT; grp[ng].keep = app_lacks; grp[ng].ctx = REXH_BULK; ng++;
+        /* the Universal CRT's API sets are forwarders to ucrtbase.dll: with
+         * an app-local ucrtbase they bind to it directly (no reliance on
+         * export forwarding, which the oldest loaders handle differently) */
+        if (local_exports("ucrtbase.dll") && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
+            ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
+        }
+        for (d = 0; d < g_nalias && nr < 48; d++) {            /* aliased runtime copies */
+            ren[nr][0] = g_alias[d][0]; ren[nr][1] = g_alias[d][1]; nr++;
+        }
+        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 62; d++)
+            if (!app_has_dll(REX_MISSING_DLLS[d][0])) {         /* host lacks it */
+                ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
+            }
+        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 63; d++)
+            if (!app_has_dll(REX_ALT_DLLS[d][0]) && app_has_dll(REX_ALT_DLLS[d][1])) {
+                ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
+            }
+        /* API sets (Windows 7+): every api-ms-win-core-* contract is served
+         * by KERNEL32 on older systems, the functions it lacks by REXSHIM
+         * (rexh_lacks checks api-set names against KERNEL32) */
+        if (nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+            ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
+        }
+    }
+    /* TLS preloads into the host EXEs (every target here is pre-Vista) */
+    if (g_tlspre[0] && name_in_list(base_name(file), g_tlshosts)) {
+        const char *p = g_tlspre;
+        while (*p && np < 8) {
+            char nm[MAX_PATH], full[MAX_PATH]; int L = 0;
+            while (*p == ' ' || *p == ',') p++;
+            while (*p && *p != ' ' && *p != ',' && L < MAX_PATH - 1) nm[L++] = *p++;
+            nm[L] = 0;
+            if (!L) break;
+            rex_path_join(g_instdir, nm, full, MAX_PATH);
+            if (rexpe_has_tls(full) &&
+                rexpe_first_export(full, prebuf[np][1], MAX_PATH) == REXPE_OK) {
+                rex_strlcpy(prebuf[np][0], nm, MAX_PATH);
+                pre[np][0] = prebuf[np][0]; pre[np][1] = prebuf[np][1]; np++;
+                logline("PRELOAD", nm);
+            }
+        }
+    }
+    if (g_uni) {
+        grp[ng].dll = "REXUNI.DLL"; grp[ng].names = REX_UNI_APIS;
+        grp[ng].n = REX_UNI_API_COUNT; grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+    }
+    if (ng > 0 || nr > 0 || np > 0) {
+        rex_replace_ext(file, ".$$$", tmp, MAX_PATH);
+        if (rexpe_patch_ex2(file, tmp, grp, ng, (const char *const (*)[2])ren, nr,
+                            (const char *const (*)[2])pre, np,
+                            &nred, &nrn, e, sizeof e) == REXPE_OK) {
+            DeleteFileA(file); MoveFileA(tmp, file); g_npatched++;
+        } else DeleteFileA(tmp);        /* NOTFOUND or error: leave as is  */
+    }
+    isdll = rexpe_is_dll(file);
+    /* EXEs and DLLs alike: NT 3.x refuses a DLL with a newer subsystem
+     * version (STATUS_INVALID_IMAGE_FORMAT) and so does Windows 95 ("The
+     * ...\MOZGLUE.DLL file expects a newer version of Windows", seen on 95
+     * RTM); the NT 4.0 and later loaders ignore a DLL's version, where
+     * lowering it changes nothing */
+    if (isdll == 0 || isdll == 1) {
+        int ma, mi;
+        rexh_subsys_max(&ma, &mi);
+        rexpe_lower_subsystem(file, ma, mi, &ch);
+    }
+    /* NT 3.x: one language per resource (its resource search gives up on some directories
+     * with many languages - the ReactOS runtime DLLs carry 35) */
+    if ((isdll == 0 || isdll == 1) && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
+        int nl = 0;
+        rexpe_one_language(file, GetUserDefaultLangID(), &nl);
+        if (nl) logline("ONELANG", file);
+    }
+}
+
+/* Windows 9x: REXSHIM itself calls about eighty *W functions of the system,
+ * and there they are "not implemented" stubs (GetModuleFileNameW failing
+ * inside GetModuleHandleEx left nss3.dll without its reference - Firefox
+ * crashed when the first NSPR thread ended).  REXSHIM's own *W imports are
+ * bound to REXUNI like the program's, so every batch gets working ones.
+ * REXUNI imports system DLLs only, so there is no cycle. */
+static void patch_own_wide(const char *instdir)
+{
+    char file[MAX_PATH], tmp[MAX_PATH], e[160];
+    rexpe_group grp[1];
+    int nred = 0, nrn = 0;
+    rex_path_join(instdir, "REXSHIM.DLL", file, MAX_PATH);
+    if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
+    grp[0].dll = "REXUNI.DLL"; grp[0].names = REX_UNI_APIS; grp[0].n = REX_UNI_API_COUNT;
+    grp[0].keep = NULL; grp[0].ctx = NULL;
+    rex_replace_ext(file, ".$$$", tmp, MAX_PATH);
+    if (rexpe_patch_ex2(file, tmp, grp, 1, NULL, 0, NULL, 0, &nred, &nrn, e, sizeof e) == REXPE_OK) {
+        DeleteFileA(file); MoveFileA(tmp, file);
+        logline("OWNWIDE", "REXSHIM.DLL");
+    } else DeleteFileA(tmp);
+}
+
+static int name_in_list(const char *name, const char *list)
+{
+    int n = lstrlenA(name);
+    const char *p = list;
+    while (*p) {
+        const char *q;
+        while (*p == ' ' || *p == ',') p++;
+        q = p;
+        while (*q && *q != ' ' && *q != ',') q++;
+        if (q - p == n && rexl_strnicmp(p, name, n) == 0) return 1;
+        p = q;
+    }
+    return 0;
+}
+
+/* every *.EXE / *.DLL under dir, except REX's own files (REXDW.DLL is not one
+ * of them in this respect, see below) and the folders in
+ * 'skip' (runtime packs are installers of their own and are never patched) */
+static void patch_tree(const char *dir, const char *skip)
+{
+    /* collect first, patch afterwards: a patched file is re-created (delete +
+     * rename), and on FAT the new directory entry would otherwise come up
+     * again later in the same FindNextFile walk */
+    char pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAA fd; HANDLE h;
+    char (*files)[MAX_PATH] = NULL, (*dirs)[MAX_PATH] = NULL;
+    int nf = 0, nd = 0, cf = 0, cd = 0, i;
+    rex_path_join(dir, "*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        const char *n = fd.cFileName;
+        if (n[0] == '.') continue;
+        rex_path_join(dir, n, f, MAX_PATH);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (name_in_list(n, skip)) continue;
+            if (nd == cd) {
+                void *g = LocalAlloc(LPTR, (cd = cd ? cd * 2 : 16) * MAX_PATH);
+                if (!g) break;
+                if (dirs) { memcpy(g, dirs, nd * MAX_PATH); LocalFree(dirs); }
+                dirs = (char (*)[MAX_PATH])g;
+            }
+            rex_strlcpy(dirs[nd++], f, MAX_PATH);
+        } else if ((rex_ends_with(n, ".EXE") || rex_ends_with(n, ".DLL"))
+                   && (rexl_strnicmp(n, "REX", 3) != 0 || !lstrcmpiA(n, "REXDW.DLL"))) {
+            /* REXDW.DLL (DirectWrite, docs/DIRECTWRITE.md) is built like a program's
+             * DLL - against the Windows 7 API - and is patched like one */
+            if (nf == cf) {
+                void *g = LocalAlloc(LPTR, (cf = cf ? cf * 2 : 64) * MAX_PATH);
+                if (!g) break;
+                if (files) { memcpy(g, files, nf * MAX_PATH); LocalFree(files); }
+                files = (char (*)[MAX_PATH])g;
+            }
+            rex_strlcpy(files[nf++], f, MAX_PATH);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    for (i = 0; i < nf; i++) patch_image(files[i]);
+    for (i = 0; i < nd; i++) patch_tree(dirs[i], skip);
+    if (files) LocalFree(files);
+    if (dirs) LocalFree(dirs);
+}
+
+/* ---- every DLL its own place in the address space ---------------------------
+ * Linkers give every DLL the same preferred address (10000000h; REX's own
+ * DLLs ask for 00400000h, where the EXE is).  The Windows versions served
+ * here have one answer to a collision: the loader relocates the DLL in each
+ * process, and every page it changes stops being shared with the file and
+ * with the other processes - it is private memory, charged to the paging
+ * file.  Measured on NT 3.1 with Firefox 115, whose XUL.DLL alone is 113 MB:
+ * each of its processes carried about 135 MB of such memory before doing
+ * anything, and four of them filled 1 GB of RAM plus paging file.
+ *
+ * So the last step of an installation gives every 32-bit DLL in the install
+ * folder an address of its own and writes it into the file (rexpe_rebase:
+ * exactly the changes the loader would make, made once).  The DLLs are laid
+ * out downwards from 3C000000h, largest first, in 64 KB steps, not below
+ * 10000000h: that range is free of system DLLs on every Windows from NT 3.1
+ * to XP and of shared memory on Windows 9x, and far above where a process's
+ * heaps start to grow, so a DLL loaded late still finds its place.  A DLL
+ * that does not fit, has no relocations or cannot be moved in the file stays
+ * as it is - it still loads, relocated like before.
+ *
+ * REXBASE.INI in the install folder records address and size per file, so
+ * "/PATCH=<file>" can put a replaced DLL back where the others expect room.
+ * Rebase=0 in the profile turns the step off. */
+#define RB_TOP    0x3C000000UL
+#define RB_BOTTOM 0x10000000UL
+typedef struct { char path[MAX_PATH]; unsigned long size; } RB_ITEM;
+static RB_ITEM *g_rb; static int g_nrb, g_crb;
+static void rebase_collect(const char *dir, const char *skip)
+{
+    char pat[MAX_PATH], f[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h;
+    rex_path_join(dir, "*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        const char *n = fd.cFileName; unsigned long base, size; int fl, ch;
+        if (n[0] == '.') continue;
+        rex_path_join(dir, n, f, MAX_PATH);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (!name_in_list(n, skip)) rebase_collect(f, skip); continue; }
+        if (!rex_ends_with(n, ".DLL") && !rex_ends_with(n, ".EXE")) continue;
+        if (rexpe_span(f, &base, &size, &fl) != REXPE_OK || (fl & REXPE_SPAN_64) || !(fl & REXPE_SPAN_X86)) continue;
+        rexpe_unbind(f, &ch);                      /* addresses of other DLLs stored in the file would go stale */
+        if (!(fl & REXPE_SPAN_DLL) || !(fl & REXPE_SPAN_MOVABLE) || !size) continue;
+        if (g_nrb == g_crb) {
+            void *g = LocalAlloc(LPTR, (g_crb = g_crb ? g_crb * 2 : 64) * sizeof(RB_ITEM));
+            if (!g) break;
+            if (g_rb) { memcpy(g, g_rb, g_nrb * sizeof(RB_ITEM)); LocalFree(g_rb); }
+            g_rb = (RB_ITEM *)g;
+        }
+        rex_strlcpy(g_rb[g_nrb].path, f, MAX_PATH); g_rb[g_nrb].size = size; g_nrb++;
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+static void rebase_tree(const char *instdir, const char *skip)
+{
+    char ini[MAX_PATH], num[32]; FILE *o; unsigned long top = RB_TOP; int i, j, done = 0, L = lstrlenA(instdir);
+    g_nrb = 0;
+    rebase_collect(instdir, skip);
+    for (i = 1; i < g_nrb; i++) {                  /* largest first (an insertion sort: a few hundred files at most) */
+        RB_ITEM t = g_rb[i];
+        for (j = i; j > 0 && g_rb[j - 1].size < t.size; j--) g_rb[j] = g_rb[j - 1];
+        g_rb[j] = t;
+    }
+    rex_path_join(instdir, "REXBASE.INI", ini, MAX_PATH);
+    o = fopen(ini, "wb");
+    if (o) fprintf(o, "; RetroExtender: the load address given to each DLL at installation (address,size)\r\n[bases]\r\n");
+    for (i = 0; i < g_nrb; i++) {
+        unsigned long sz = (g_rb[i].size + 0xFFFFUL) & ~0xFFFFUL; int ch = 0; const char *rel = g_rb[i].path + L;
+        if (sz > top - RB_BOTTOM) continue;        /* no room left for this one */
+        if (rexpe_rebase(g_rb[i].path, top - sz, &ch) != REXPE_OK) continue;
+        top -= sz;
+        while (*rel == '\\') rel++;
+        if (o) fprintf(o, "%s=%08lX,%08lX\r\n", rel, top, sz);
+        done++;
+    }
+    if (o) { fclose(o); logline("FILE", ini); }
+    wsprintfA(num, "%d of %d", done, g_nrb);
+    logline("REBASE", num);
+    if (g_rb) { LocalFree(g_rb); g_rb = NULL; g_crb = 0; }
+}
+/* /PATCH=<file>: the place the file had (when the new one still fits there) */
+static void rebase_one(const char *instdir, const char *file)
+{
+    char ini[MAX_PATH]; rex_ini *b; const char *v, *rel = file + lstrlenA(instdir); unsigned long base = 0, room = 0, cur, size; int fl, ch;
+    while (*rel == '\\') rel++;
+    rex_path_join(instdir, "REXBASE.INI", ini, MAX_PATH);
+    if ((b = rex_ini_load(ini)) == NULL) return;
+    v = rex_ini_get(b, "bases", rel, "");
+    for (; (*v >= '0' && *v <= '9') || (*v >= 'A' && *v <= 'F'); v++) base = base * 16 + (unsigned long)(*v <= '9' ? *v - '0' : *v - 'A' + 10);
+    if (*v == ',') for (v++; (*v >= '0' && *v <= '9') || (*v >= 'A' && *v <= 'F'); v++) room = room * 16 + (unsigned long)(*v <= '9' ? *v - '0' : *v - 'A' + 10);
+    rex_ini_free(b);
+    if (!base || rexpe_span(file, &cur, &size, &fl) != REXPE_OK || size > room) return;
+    rexpe_unbind(file, &ch);
+    if (rexpe_rebase(file, base, &ch) == REXPE_OK && ch) logline("REBASE", rel);
+}
+
+static rex_shell_t detect_shell_now(rex_tier_t *tout)
+{
+    rex_tier_t t = rex_detect_tier();
+    if (tout) *tout = t;
+    return rex_detect_shell(t);
+}
+
+int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
+{
+    char self[MAX_PATH], srcdir[MAX_PATH];
+    char pkgini[MAX_PATH], instdir[MAX_PATH], logpath[MAX_PATH];
+    char appexe[MAX_PATH], appbase[MAX_PATH], profile[MAX_PATH];
+    char iconapp[MAX_PATH], iconuni[MAX_PATH], appargs[MAX_PATH];
+    char patchone[MAX_PATH];       /* /PATCH=<file>: see below */
+    const char *name, *appId, *ver, *pub, *exeRel, *iconRel, *group, *scName;
+    rex_ini *pkg;
+    rex_tier_t tier; rex_shell_t shell;
+    char buf[1024];
+    int longnames;
+    (void)prev; (void)show; (void)inst;
+
+    GetModuleFileNameA(NULL, self, MAX_PATH);
+    rex_dirname(self, srcdir, MAX_PATH);
+    g_silent = has_flag(cmdline, "/S");
+    patchone[0] = 0;
+
+    /* arg1 = package ini (default REXPKG.INI beside setup); arg2 = install dir */
+    {
+        char a1[MAX_PATH]="", a2[MAX_PATH]="";
+        char tok[MAX_PATH]; char *p = cmdline, *t; int slot = 0;
+        while (*p) {
+            while (*p==' '||*p=='\t') p++;
+            if (!*p) break;
+            t = tok;
+            if (*p=='"'){ p++; while(*p&&*p!='"')*t++=*p++; if(*p=='"')p++; }
+            else        { while(*p&&*p!=' '&&*p!='\t')*t++=*p++; }
+            *t = 0;
+            if (rexl_strnicmp(tok, "/PATCH=", 7) == 0) rex_strlcpy(patchone, tok + 7, MAX_PATH);
+            if (tok[0]=='/' || tok[0]=='-') continue;   /* a flag: skip       */
+            if (slot==0){ rex_strlcpy(a1,tok,MAX_PATH); slot=1; }
+            else if (slot==1){ rex_strlcpy(a2,tok,MAX_PATH); slot=2; }
+        }
+        if (a1[0]) rex_path_join(srcdir, a1, pkgini, MAX_PATH);
+        else       rex_path_join(srcdir, "REXPKG.INI", pkgini, MAX_PATH);
+        instdir[0] = 0;
+        if (a2[0]) rex_strlcpy(instdir, a2, MAX_PATH);
+    }
+
+    pkg = rex_ini_load(pkgini);
+    if (!pkg) { err("Cannot read the package descriptor (REXPKG.INI)."); return 1; }
+
+    name   = rex_ini_get(pkg, "Package", "Name", "Application");
+    appId  = rex_ini_get(pkg, "Package", "AppId", "REXAPP");
+    ver    = rex_ini_get(pkg, "Package", "Version", REX_VER_STR);
+    pub    = rex_ini_get(pkg, "Package", "Publisher", "ages2001 / RetroExtender");
+    exeRel = rex_ini_get(pkg, "Package", "AppExe", "APP.EXE");
+    iconRel= rex_ini_get(pkg, "Package", "Icon", "");
+    scName = rex_ini_get(pkg, "Package", "ShortcutName", name);
+    /* Program Manager group: the package's Group=, else the program's own
+     * name (what its vendor installer would call the Start-menu folder),
+     * never a shared catch-all group */
+    group  = rex_ini_get(pkg, "Package", "Group", "");
+    if (!*group) {
+        static char gname[64];
+        char *p;
+        rex_strlcpy(gname, scName, sizeof gname);
+        p = strstr(gname, " (RetroExtender)");
+        if (p) *p = 0;
+        group = gname;
+    }
+
+    shell = detect_shell_now(&tier);
+    g_tier = tier;
+
+    /* MinTier/MaxTier: refuse plainly on a host the package does not
+     * support, instead of installing something that cannot start */
+    {
+        const char *mn = rex_ini_get(pkg, "Package", "MinTier", "");
+        const char *mx = rex_ini_get(pkg, "Package", "MaxTier", "");
+        rex_tier_t lo = *mn ? tier_from_name(mn) : REX_TIER_UNKNOWN;
+        rex_tier_t hi = *mx ? tier_from_name(mx) : REX_TIER_UNKNOWN;
+        if ((lo != REX_TIER_UNKNOWN && tier < lo) || (hi != REX_TIER_UNKNOWN && tier > hi)) {
+            wsprintfA(buf, "%s does not support this version of Windows (%s).\n\n"
+                      "Supported: %s%s%s.", name, rex_tier_name(tier),
+                      *mn ? mn : "any", *mx ? " to " : " and later", *mx ? mx : "");
+            err(buf);
+            rex_ini_free(pkg);
+            return 3;
+        }
+    }
+
+    /* default install dir: <windrive>\REXAPPS\<AppId>; a LongNames=1
+     * package goes to the first drive that keeps long names when the
+     * Windows drive does not (NT 3.1 on FAT, with an NTFS/HPFS data drive) */
+    longnames = rex_ini_get_bool(pkg, "Package", "LongNames", 0);
+    if (instdir[0] == 0) {
+        char win[MAX_PATH];
+        GetWindowsDirectoryA(win, MAX_PATH);
+        win[3] = 0;                       /* "C:\" */
+        if (longnames && vol_maxname(win) < 255) {
+            char dl = longname_drive();
+            if (dl) win[0] = dl;
+        }
+        wsprintfA(instdir, "%sREXAPPS\\%s", win, appId);
+    }
+    if (longnames && vol_maxname(instdir) < 255) {
+        if (tier == REX_TIER_NT31 && fatnt_offer(srcdir, instdir, name, has_flag(cmdline, "/FATNT"))) {
+            rex_ini_free(pkg);
+            return 5;                     /* restart, then run Setup again */
+        }
+        wsprintfA(buf, "%s needs a drive with long file names.\n\n"
+                  "%c: keeps only 8.3 names (on Windows NT 3.1 this is the FAT file "
+                  "system). Install to an NTFS or HPFS drive, e.g. one formatted with "
+                  "FORMAT d: /FS:NTFS, or install the FATNT driver "
+                  "(https://github.com/ages2001/FATNT), which adds long names to FAT.",
+                  name, instdir[0]);
+        err(buf);
+        rex_ini_free(pkg);
+        return 4;
+    }
+
+    /* REXSETUP REXPKG.INI <install dir> /PATCH=<file>: one EXE or DLL of an
+     * installed package was replaced by a fresh, unpatched copy (a newer
+     * build of the same file) - bind just that file to this host as Setup
+     * did for the others.  Nothing is copied, logged or registered. */
+    if (patchone[0]) {
+        if (GetFileAttributesA(instdir) == 0xFFFFFFFF) { err("/PATCH: the install folder does not exist."); rex_ini_free(pkg); return 6; }
+        goto bind;
+    }
+
+    /* create install tree */
+    {
+        char parent[MAX_PATH];
+        rex_dirname(instdir, parent, MAX_PATH);
+        CreateDirectoryA(parent, NULL);
+        CreateDirectoryA(instdir, NULL);
+    }
+    rex_path_join(instdir, UNINST_LOG, logpath, MAX_PATH);
+    g_log = fopen(logpath, "wb");
+    fprintf(g_log ? g_log : stderr, "; RetroExtender uninstall log for %s\n", name);
+    logline("NAME", name);
+    logline("APPID", appId);
+    logline("DIR", instdir);     /* first: the reversed walk removes it last */
+
+    /* copy the package payload (app files + REX runtime shipped in srcdir) */
+    copy_tree(srcdir, instdir);
+    {
+        char rxa[MAX_PATH];
+        rex_path_join(srcdir, "PAYLOAD.RXA", rxa, MAX_PATH);
+        if (GetFileAttributesA(rxa) != 0xFFFFFFFF) {
+            int nf = extract_rxa(rxa, instdir);
+            wsprintfA(buf, "%d", nf);
+            logline("RXA", buf);
+            if (nf < 0) {
+                err("The package payload (PAYLOAD.RXA) could not be unpacked; "
+                    "the disk may be full.");
+                if (g_log) fclose(g_log);
+                rex_ini_free(pkg);
+                return 5;
+            }
+        }
+    }
+
+    /* OnlyOn.<tier>=<file> ... (OnlyOn.NT31, OnlyOn.NT35, OnlyOn.WIN9X, OnlyOn.NT4,
+     * OnlyOn.NT5, OnlyOn.NT51, OnlyOn.NT52X64): files of the payload that
+     * belong to one kind of Windows - settings a program needs only there.
+     * On every other system they are removed again after the copy. */
+    {
+        static const struct { rex_tier_t t; const char *key; } tk[] = {
+            { REX_TIER_NT31, "OnlyOn.NT31" }, { REX_TIER_NT35, "OnlyOn.NT35" }, { REX_TIER_WIN9X, "OnlyOn.WIN9X" },
+            { REX_TIER_NT4, "OnlyOn.NT4" }, { REX_TIER_NT5, "OnlyOn.NT5" }, { REX_TIER_NT51, "OnlyOn.NT51" },
+            { REX_TIER_NT52_X64, "OnlyOn.NT52X64" } };
+        int ti;
+        for (ti = 0; ti < (int)(sizeof tk / sizeof tk[0]); ti++) {
+            const char *p = rex_ini_get(pkg, REX_PROFILE_SECTION, tk[ti].key, "");
+            if (tk[ti].t == tier) continue;
+            while (*p) {
+                char rel[MAX_PATH], full[MAX_PATH]; int L = 0;
+                while (*p == ' ' || *p == ',') p++;
+                while (*p && *p != ' ' && *p != ',' && L < MAX_PATH - 1) rel[L++] = *p++;
+                rel[L] = 0;
+                if (!L) break;
+                rex_path_join(instdir, rel, full, MAX_PATH);
+                DeleteFileA(full);
+            }
+        }
+    }
+
+bind:
+    apply_rosrt(instdir);
+
+    /* Neuter=<dll>:<export>[:<argbytes>] ... - program features that cannot
+     * work on this host return at once (NeuterMaxTier: up to which tier) */
+    {
+        const char *nl = rex_ini_get(pkg, REX_PROFILE_SECTION, "Neuter", "");
+        const char *mx = rex_ini_get(pkg, REX_PROFILE_SECTION, "NeuterMaxTier", "");
+        rex_tier_t hi = *mx ? tier_from_name(mx) : REX_TIER_UNKNOWN;
+        if (*nl && !patchone[0] && (hi == REX_TIER_UNKNOWN || tier <= hi)) {
+            const char *p = nl;
+            while (*p) {
+                char item[512], dll[MAX_PATH], path[MAX_PATH], *c1, *c2; int L = 0, ab = 0;
+                while (*p == ' ' || *p == ',') p++;
+                while (*p && *p != ' ' && *p != ',' && L < (int)sizeof item - 1) item[L++] = *p++;
+                item[L] = 0;
+                if (!L) break;
+                c1 = strchr(item, ':');
+                if (!c1) continue;
+                *c1++ = 0;
+                c2 = strchr(c1, ':');
+                if (c2) { *c2++ = 0; ab = atoi(c2); }
+                rex_strlcpy(dll, item, sizeof dll);
+                rex_path_join(instdir, dll, path, MAX_PATH);
+                if (rexpe_neuter_export(path, c1, ab) == REXPE_OK) logline("NEUTER", c1);
+            }
+        }
+    }
+
+    /* locate + patch the main exe in the install dir */
+    rex_path_join(instdir, exeRel, appexe, MAX_PATH);
+    rex_strlcpy(appbase, rex_basename(appexe), MAX_PATH);
+    expand_instdir(rex_ini_get(pkg, "Package", "AppArgs", ""), instdir, appargs, sizeof appargs);
+    {
+        /* Patch=0: the app is already self-contained for legacy Windows (e.g.
+         * FLASHWIN players, which also carry an overlay a rewrite must not
+         * disturb) - install it untouched. */
+        int dopatch = rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "Patch", 1);
+        g_autoredir = rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "AutoRedirect", 1);
+        g_core = rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "ForceCore", 1);
+        g_uni = (int)rex_ini_get_long(pkg, REX_PROFILE_SECTION, "UniRedirect", -1);
+        if (g_uni < 0) g_uni = (tier == REX_TIER_WIN9X);
+        rex_strlcpy(g_tlspre, rex_ini_get(pkg, REX_PROFILE_SECTION, "TlsPreload", ""), sizeof g_tlspre);
+        rex_strlcpy(g_tlshosts, rex_ini_get(pkg, REX_PROFILE_SECTION, "TlsHosts", ""), sizeof g_tlshosts);
+        rex_strlcpy(g_instdir, instdir, sizeof g_instdir);
+        /* PebFix=1: on Windows 9x, direct PEB reads go to REXCORE's NT-layout PEB */
+        rexpe_set_pebfix(tier == REX_TIER_WIN9X &&
+                         rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "PebFix", 0));
+        /* IatRelocate: Windows NT 3.1's loader binds imports by FirstThunk,
+         * so there every patched image gets a rebuilt import table (auto);
+         * 1 forces it on any host, 0 turns it off */
+        {
+            const char *ir = rex_ini_get(pkg, REX_PROFILE_SECTION, "IatRelocate", "auto");
+            int on = (*ir == '1') || ((*ir == 'a' || *ir == 'A') && tier == REX_TIER_NT31);
+            rexpe_set_iatrel(on);
+            if (on) logline("IATREL", "1");
+        }
+        if (patchone[0]) {
+            char one[MAX_PATH];
+            rex_path_join(instdir, patchone, one, MAX_PATH);
+            if (GetFileAttributesA(one) == 0xFFFFFFFF) { err("/PATCH: file not found in the install folder."); rex_ini_free(pkg); return 6; }
+            /* RetroExtender's own files are not bound like a program's: REXSHIM.DLL
+             * gets what it got at install time (on Windows 9x its *W imports go to
+             * REXUNI), REXDW.DLL is bound like a program's DLL, the others need nothing */
+            if (!lstrcmpiA(rex_basename(one), "REXSHIM.DLL")) { if (dopatch && g_uni) patch_own_wide(instdir); }
+            else if (rexl_strnicmp(rex_basename(one), "REX", 3) != 0 || !lstrcmpiA(rex_basename(one), "REXDW.DLL")) { if (dopatch) patch_image(one); }
+            if (dopatch && rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "Rebase", 1)) rebase_one(instdir, one);
+            rex_ini_free(pkg);
+            return 0;
+        }
+        if (dopatch) {
+            /* PatchAll=1: every EXE/DLL of the package (multi-binary apps
+             * such as browsers), else just the main executable */
+            if (rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "PatchAll", 0)) {
+                char skip[1024], pp[MAX_PATH]; rex_ini *pk;
+                rex_strlcpy(skip, rex_ini_get(pkg, REX_PROFILE_SECTION, "PatchSkip", ""), sizeof skip);
+                rex_path_join(instdir, "PACKS.INI", pp, MAX_PATH);
+                lstrcatA(skip, " ROSRT");                    /* the originals stay as shipped */
+                if ((pk = rex_ini_load(pp)) != NULL) {      /* never patch packs */
+                    lstrcatA(skip, " ");
+                    lstrcatA(skip, rex_ini_get(pk, "packs", "Ids", ""));
+                    rex_ini_free(pk);
+                }
+                patch_tree(instdir, skip);
+            }
+            else
+                patch_image(appexe);
+            if (g_uni) patch_own_wide(instdir);
+        }
+        /* last, on the files as they will be loaded: each DLL its own address */
+        if (dopatch && rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "Rebase", 1)) {
+            char skip[1024], pp[MAX_PATH]; rex_ini *pk;
+            rex_strlcpy(skip, rex_ini_get(pkg, REX_PROFILE_SECTION, "PatchSkip", ""), sizeof skip);
+            rex_path_join(instdir, "PACKS.INI", pp, MAX_PATH);
+            lstrcatA(skip, " ROSRT");
+            if ((pk = rex_ini_load(pp)) != NULL) {
+                lstrcatA(skip, " ");
+                lstrcatA(skip, rex_ini_get(pk, "packs", "Ids", ""));
+                rex_ini_free(pk);
+            }
+            rebase_tree(instdir, skip);
+        }
+    }
+
+    /* write the profile <appbase>.RXP */
+    rex_replace_ext(appexe, REX_PROFILE_EXT, profile, MAX_PATH);
+    {
+        FILE *pf = fopen(profile, "wb");
+        if (pf) {
+            const char *sv = rex_ini_get(pkg, REX_PROFILE_SECTION, "SpoofVersion", "");
+            const char *cm = rex_ini_get(pkg, REX_PROFILE_SECTION, "CompatMode", "");
+            fprintf(pf, "[%s]\n", REX_PROFILE_SECTION);
+            fprintf(pf, "AutoRedirect=%d\n", rex_ini_get_bool(pkg,REX_PROFILE_SECTION,"AutoRedirect",1));
+            fprintf(pf, "ForceCore=%d\n",   rex_ini_get_bool(pkg,REX_PROFILE_SECTION,"ForceCore",1));
+            /* compatibility mode: the package's choice, or "default" = the
+             * system-wide mode (REXCFG changes either later) */
+            if (*cm) fprintf(pf, "CompatMode=%s\n", cm);
+            else if (*sv) fprintf(pf, "SpoofVersion=%s\n", sv);
+            else fprintf(pf, "CompatMode=default\n");
+            fprintf(pf, "Flags=0x%lx\n", rex_ini_get_long(pkg,REX_PROFILE_SECTION,"Flags",0));
+            { const char *ca = rex_ini_get(pkg, REX_PROFILE_SECTION, "ChildArgs", "");
+              if (*ca) fprintf(pf, "ChildArgs=%s\n", ca); }
+            { const char *ev = rex_ini_get(pkg, REX_PROFILE_SECTION, "Env", "");
+              char dd[MAX_PATH], tmp[MAX_PATH], win[MAX_PATH];
+              /* Env.<tier>= (Env.NT31, Env.NT35, Env.WIN9X, Env.NT4, Env.NT5, Env.NT51,
+               * Env.NT52X64): variables for this kind of Windows only, after the common ones */
+              static char evall[2048];
+              { static const struct { rex_tier_t t; const char *key; } tk[] = {
+                    { REX_TIER_NT31, "Env.NT31" }, { REX_TIER_NT35, "Env.NT35" }, { REX_TIER_WIN9X, "Env.WIN9X" },
+                    { REX_TIER_NT4, "Env.NT4" }, { REX_TIER_NT5, "Env.NT5" }, { REX_TIER_NT51, "Env.NT51" },
+                    { REX_TIER_NT52_X64, "Env.NT52X64" } };
+                int ti; const char *te = "";
+                for (ti = 0; ti < (int)(sizeof tk / sizeof tk[0]); ti++)
+                    if (tk[ti].t == tier) te = rex_ini_get(pkg, REX_PROFILE_SECTION, tk[ti].key, "");
+                if (*te && lstrlenA(ev) + lstrlenA(te) + 2 < (int)sizeof evall) {
+                    lstrcpyA(evall, ev);
+                    if (*ev) lstrcatA(evall, ";");
+                    lstrcatA(evall, te);
+                    ev = evall;
+                } }
+              dd[0] = 0;
+              /* a long-name program on a host whose Windows drive keeps only
+               * 8.3 names (NT 3.1 on FAT): its per-user data (profile, cache)
+               * and temporary files go to the install drive, which does */
+              GetWindowsDirectoryA(win, MAX_PATH);
+              if (longnames && vol_maxname(win) < 255) {
+                  wsprintfA(dd, "%c:\\REXDATA", instdir[0]);
+                  CreateDirectoryA(dd, NULL);
+                  wsprintfA(tmp, "%s\\TEMP", dd);
+                  CreateDirectoryA(tmp, NULL);
+                  logline("DATADIR", dd);
+              }
+              if (*ev || dd[0]) {
+                  fprintf(pf, "Env=%s", ev);
+                  if (dd[0]) fprintf(pf, "%sREX_DATADIR=%s;TEMP=%s;TMP=%s",
+                                     *ev ? ";" : "", dd, tmp, tmp);
+                  fprintf(pf, "\n");
+              } }
+            fclose(pf);
+            logline("FILE", profile);
+            fontsub_ui(rex_ini_get(pkg, REX_PROFILE_SECTION, "Env", ""));
+            std_keys();
+        }
+    }
+
+    /* apply any runtime packs shipped with the package that match this host */
+    apply_packs(instdir, tier);
+
+    /* icons */
+    iconapp[0]=iconuni[0]=0;
+    if (*iconRel) {
+        rex_path_join(instdir, iconRel, iconapp, MAX_PATH);
+    }
+    rex_path_join(instdir, rex_ini_get(pkg, "Package", "UninstallIcon", "REXUNIN.ICO"),
+                  iconuni, MAX_PATH);           /* app icon + red X           */
+
+    /* uninstaller command */
+    {
+        char uninexe[MAX_PATH], unincmd[MAX_PATH];
+        rex_path_join(instdir, "REXUNINS.EXE", uninexe, MAX_PATH);
+        wsprintfA(unincmd, "\"%s\" \"%s\"", uninexe, logpath);
+
+        if (shell == REX_SHELL_PROGMAN) {
+            /* program group: app item + uninstall item */
+            if (rex_progman_begin(group)) {
+                char appcmd[MAX_PATH], pa[MAX_PATH], pu[MAX_PATH];
+                char pmuncmd[MAX_PATH], unname[96];
+                const char *q;
+                if (*iconapp) icon_for_progman(iconapp, pa); else rex_strlcpy(pa, appexe, MAX_PATH);
+                icon_for_progman(iconuni, pu);
+                /* NT 3.1 starts a Program Manager item with CreateProcess,
+                 * which there does not strip quotes from the program path:
+                 * quote only paths that contain a space */
+                q = strchr(appexe, ' ') ? "\"" : "";
+                if (*appargs) wsprintfA(appcmd, "%s%s%s %s", q, appexe, q, appargs);
+                else          wsprintfA(appcmd, "%s%s%s", q, appexe, q);
+                q = strchr(uninexe, ' ') ? "\"" : "";
+                {
+                    const char *ql = strchr(logpath, ' ') ? "\"" : "";
+                    wsprintfA(pmuncmd, "%s%s%s %s%s%s", q, uninexe, q, ql, logpath, ql);
+                }
+                wsprintfA(unname, "Uninstall %.80s", scName);
+                rex_progman_additem(appcmd, scName, pa, 0);
+                {   /* "<name> Compatibility": REXCFG on this program's profile */
+                    char cfg[MAX_PATH], cfgcmd[MAX_PATH * 2 + 8], cfgname[96];
+                    const char *qc, *qp;
+                    rex_path_join(instdir, "REXCFG.EXE", cfg, MAX_PATH);
+                    if (GetFileAttributesA(cfg) != 0xFFFFFFFFUL) {
+                        qc = strchr(cfg, ' ') ? "\"" : ""; qp = strchr(profile, ' ') ? "\"" : "";
+                        wsprintfA(cfgcmd, "%s%s%s %s%s%s", qc, cfg, qc, qp, profile, qp);
+                        wsprintfA(cfgname, "%.70s Compatibility", scName);
+                        rex_progman_additem(cfgcmd, cfgname, cfg, 0);
+                    }
+                }
+                rex_progman_additem(pmuncmd, unname, pu, 0);
+                rex_progman_end();
+                logline("PROGMAN", group);
+            }
+        } else {
+            /* Explorer: Desktop shortcut (app only) + Add/Remove entry */
+            char desktop[MAX_PATH], lnk[MAX_PATH];
+            if (rex_desktop_dir(desktop, MAX_PATH)) {
+                wsprintfA(lnk, "%s\\%s.lnk", desktop, scName);
+                if (rex_make_lnk(lnk, appexe, *appargs ? appargs : NULL, instdir,
+                                 (*iconapp?iconapp:appexe), 0, name))
+                    logline("LNK", lnk);
+            }
+            /* Add/Remove Programs */
+            {
+                HKEY k; char sub[MAX_PATH];
+                wsprintfA(sub, "%s%s", REGBASE, appId);
+                if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, sub, 0, NULL, 0,
+                                    KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) {
+                    DWORD one = 1;
+                    RegSetValueExA(k,"DisplayName",0,REG_SZ,(const BYTE*)name,lstrlenA(name)+1);
+                    RegSetValueExA(k,"DisplayVersion",0,REG_SZ,(const BYTE*)ver,lstrlenA(ver)+1);
+                    RegSetValueExA(k,"Publisher",0,REG_SZ,(const BYTE*)pub,lstrlenA(pub)+1);
+                    RegSetValueExA(k,"InstallLocation",0,REG_SZ,(const BYTE*)instdir,lstrlenA(instdir)+1);
+                    {   /* the "Change" button of Add/Remove Programs opens the compatibility settings */
+                        char cfg[MAX_PATH], cfgcmd[MAX_PATH * 2 + 8];
+                        rex_path_join(instdir, "REXCFG.EXE", cfg, MAX_PATH);
+                        if (GetFileAttributesA(cfg) != 0xFFFFFFFFUL) {
+                            wsprintfA(cfgcmd, "\"%s\" \"%s\"", cfg, profile);
+                            RegSetValueExA(k,"ModifyPath",0,REG_SZ,(const BYTE*)cfgcmd,lstrlenA(cfgcmd)+1);
+                        }
+                    }
+                    RegSetValueExA(k,"UninstallString",0,REG_SZ,(const BYTE*)unincmd,lstrlenA(unincmd)+1);
+                    if (*iconapp) RegSetValueExA(k,"DisplayIcon",0,REG_SZ,(const BYTE*)iconapp,lstrlenA(iconapp)+1);
+                    RegSetValueExA(k,"NoModify",0,REG_DWORD,(const BYTE*)&one,sizeof one);
+                    RegSetValueExA(k,"NoRepair",0,REG_DWORD,(const BYTE*)&one,sizeof one);
+                    RegCloseKey(k);
+                    logline("REGKEY", sub);
+                }
+            }
+        }
+    }
+
+    /* file associations (Associate=.swf .spl) */
+    {
+        const char *assoc = rex_ini_get(pkg, "Package", "Associate", "");
+        if (*assoc) {
+            typedef void (WINAPI *PFN)(LONG, UINT, LPCVOID, LPCVOID);
+            HMODULE sh;
+            char aa[MAX_PATH];
+            expand_instdir(rex_ini_get(pkg, "Package", "AssocArgs", ""), instdir, aa, sizeof aa);
+            associate(assoc, appId, name, appexe, iconapp, shell, aa);
+            if ((sh = LoadLibraryA("SHELL32.DLL")) != NULL) {   /* Explorer refresh */
+                PFN f = (PFN)GetProcAddress(sh, "SHChangeNotify");
+                if (f) f(0x08000000L /* SHCNE_ASSOCCHANGED */, 0, NULL, NULL);
+                FreeLibrary(sh);
+            }
+        }
+    }
+
+    if (g_log) fclose(g_log);
+    rex_ini_free(pkg);
+
+    wsprintfA(buf, "%s was installed to:\n%s\n\nHost: %s%s", name, instdir,
+              rex_tier_name(tier),
+              g_reboot ? "\n\nA runtime component was installed. Restart Windows "
+                         "before starting the application." : "");
+    msg(buf);
+    return 0;
+}

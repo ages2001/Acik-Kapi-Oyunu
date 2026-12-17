@@ -1,0 +1,212 @@
+# Windows NT 3.1: what REX does differently there
+
+**by ages2001**
+
+Windows NT 3.1 (build 511, 1993) is the oldest system RetroExtender targets.
+It runs current programs only after REX has dealt with a handful of loader
+and file-system properties that no later Windows shares. Each of them was
+found on a real NT 3.1 installation (QEMU), with the tools in `tools/`.
+
+## Hardware: memory and SSE2
+
+| Need | How |
+|------|-----|
+| **512 MB and more RAM** | The UNINTLDR boot loader (ages2001's patched Windows Server 2003 SP2 `NTLDR` 5.2.3790.3959 + its `NTDETECT.COM`) boots NT 3.1 with 1 GB in the test VM. NT 3.1's own `NTLDR` stays on the original disk. |
+| **SSE / SSE2 state** | NT 3.1 does not set CR4.OSFXSR, so SSE code faults. The **WINSIMD 1.3** runtime pack (`PACKS.INI`, `MinTier=NT31`) installs the WINSIMD driver. Validated in the Firefox run: after the restart REXTDRV reports `WSSVC yes` and `GuardFlags=0x3 (XMM guard ACTIVE)`. |
+
+## Networking
+
+NT 3.1 Setup decides which network INF files apply from one string, the
+"bus type": `SETUPDLL!GetMyBusType` returns the `Identifier` of
+`HARDWARE\DESCRIPTION\System\MultifunctionAdapter\0` and every INF's
+`[PlatformsSupported]` must list it (`ISA`, `EISA`, `MCA`, ...). The
+hardware tree is built at boot by `NTDETECT.COM`:
+
+| Detector | Entry 0 | Network Setup |
+|----------|---------|---------------|
+| NT 3.1's own | `ISA` | works (64 MB limit of its `NTLDR`) |
+| Server 2003 SP2 (big-RAM loader pair) | `PCI BIOS` | in-box adapter list empty; a vendor disk ends in *"Setup cannot find OEMSETUP.INF or OEMSETNT.INF"* - the message of the second, missing file name, shown although the first file was found and rejected |
+| the same after `tools/ntdetisa.py` | `ISA` | works, with 1 GB |
+
+`ntdetisa.py` relinks the ISA adapter to the head of the list inside the
+detector (two in-place code changes at file offsets 0x16CE and 0x1EAA); the
+result is `ISA, ACPI BIOS, PCI BIOS, PCI, APM`. NT 3.51 and later read the
+whole list (`STF_BUSTYPELIST`). Booted with the patched file in QEMU:
+NT 3.1, NT 4.0, XP SP3.
+
+The test guest uses the RLTKLANT driver (github.com/ages2001/RLTKLANT,
+`bin/NT31`; its `OEMSETUP.INF` must have CR LF line ends) and the TCP/IP of
+the NT 3.1 distribution: *Control Panel - Network - Add Adapter - <Other>*,
+then *Add Software - TCP/IP Protocol*, static address. `NETTEST.EXE` checks
+the path to a proxy; Firefox gets the proxy and its CA through
+`user.js` and `distribution\policies.json`.
+
+## Long file names: NTFS, and `PAYLOAD.RXA`
+
+NT 3.1's FAT keeps only 8.3 names. VFAT long names arrived with NT 3.5 and
+Windows 95. Its **NTFS** (version 1.1) and HPFS keep long names. Programs
+such as Firefox open files by their long names (`mozavcodec.dll`,
+`dependentlibs.list`, `application.ini`, ...). REX handles this in four parts:
+
+* **`LongNames=1`** in `REXPKG.INI`. REXSETUP installs to a drive that
+  keeps long names. When the Windows drive is FAT it picks the first such
+  fixed drive; when there is none it stops with a plain message ("install to
+  an NTFS or HPFS drive, e.g. one formatted with `FORMAT d: /FS:NTFS`").
+* **`PAYLOAD.RXA`** (`tools/mkrxa.py`, `mkpkg.py --rxa`). The payload
+  travels as a single 8.3-named archive, so the package itself can sit on
+  FAT or ISO 9660 media. REXSETUP unpacks it with the real names. The
+  format is simple: stored entries, each with a kind, a name and a size.
+* **Per-user data**. NT 3.1 has no `SHGetFolderPath`. REXSHIM answers the
+  special-folder calls from `%REX_DATADIR%` (8.3 sub-folders `APPDATA`,
+  `LOCALAPP`, `MYDOCS`, ...). For long-name programs REXSETUP points that
+  variable, and `TEMP`/`TMP`, at `<install drive>\REXDATA`, so profiles and
+  caches land on the NTFS drive too.
+* In the test, NT 3.1 formatted the target itself: `format e: /fs:ntfs`.
+
+## The image loader
+
+| NT 3.1 behaviour | What REX does (automatically when the host is NT 3.1) |
+|---|---|
+| **Binds imports by `FirstThunk`**, the IAT itself. `OriginalFirstThunk` is ignored, so REX's usual slot sharing (one IAT slot listed by two descriptors) would resolve a stolen name against the original DLL. That showed up as *"CertCloseStore could not be located in KERNEL32.DLL"*. | **IAT relocation** (`rexpe_set_iatrel`, profile key `IatRelocate=auto/1/0`). The original descriptors stay; a stolen entry's name is replaced by its descriptor's keeper in both the name table and the on-disk IAT. The stolen functions get one null-terminated descriptor per shim DLL in `.rex`. A small position-independent stub, run as the image's entry point and before its first TLS callback, copies the bound addresses into the original IAT slots. |
+| **Binds only the first descriptor of a DLL name.** Seen with `REXPROBE`: `vcruntime140.dll` called through an IAT slot still holding a hint/name RVA (`free`, from the second of five API-set descriptors all renamed to `ucrtbase.dll`). | Descriptors that end up with the same name are merged into one new descriptor (slots copied by the stub). A descriptor whose every import went to a shim is dropped. A descriptor renamed to a shim DLL joins that shim's descriptor. |
+| **Refuses a DLL whose subsystem version is newer than the system** (`STATUS_INVALID_IMAGE_FORMAT`, 0xC000007B). Later loaders ignore a DLL's subsystem version. | On NT 3.x REXSETUP lowers the subsystem version of DLLs as well as EXEs. |
+| **`CreateProcess` does not unquote** the first token of `lpCommandLine`. | REXSETUP, REXLDR and REXTDRV pass `lpApplicationName`. Program Manager items quote a path only when it contains a space. |
+| Export forwarding of the Universal CRT's API-set DLLs | Imports from `api-ms-win-crt-*` are bound directly to an app-local `ucrtbase.dll` (no forwarders involved). |
+
+## The Win32 API of 1993
+
+NT 3.1's kernel32 / user32 differ from later ones in ways a current program
+notices at start-up. REXCORE overrides these calls even though the host has
+them (they are in REXCORE's always-redirected set):
+
+| NT 3.1 behaviour | What REX does |
+|---|---|
+| `GetProcAddress` does not follow export forwarders. | REXCORE resolves the forwarder itself (up to four hops); a target the host lacks comes from REXSHIM. |
+| No `CP_UTF8` in `MultiByteToWideChar` / `WideCharToMultiByte`. Firefox showed an empty "Firefox" message box: XPCOM could not convert its own path. | REXCORE converts UTF-8 itself when the host refuses the code page. |
+| `CreateThread(..., lpThreadId = NULL)` writes through the NULL pointer (an access violation inside kernel32). | REXCORE passes a local variable. `STACK_SIZE_PARAM_IS_A_RESERVATION` is dropped before NT 5. |
+| `LoadLibraryEx` knows only flags 1, 2 and 8. | `LOAD_LIBRARY_SEARCH_*` are translated (see CHANGELOG 0.3.0). |
+| Firefox's DLL blocklist hooks `ntdll!LdrLoadDll`. On NT 3.1 every `LoadLibrary` then failed, first seen as a delay-load failure of `USER32.dll` (exception `c06d007e`). | `Neuter=mozglue.dll:?DllBlocklist_Initialize@@YAXI@Z` with `NeuterMaxTier=NT35` in the FF115 package. |
+| No OLE32 at all. Firefox's MTA thread asserts `IsCurrentThreadExplicitMTA()` (`MOZ_RELEASE_ASSERT`, an `int 3` that Dr. Watson reports as "hardcoded breakpoint"). | `ole32.dll` imports go to REXSHIM, which records each thread's `CoInitializeEx` apartment, so `CoGetApartmentType` answers as Windows does. |
+| `VirtualAlloc(MEM_COMMIT)` over pages already committed keeps their old protection (and reports success). Firefox's JIT commits code pages `PAGE_EXECUTE_READ`, re-commits them `PAGE_READWRITE` and writes: an access violation. | REXCORE's `VirtualAlloc` sets the requested protection with `VirtualProtect` afterwards (NT 3.x only). |
+| No message-only windows (`HWND_MESSAGE` parent, Windows 2000+; also missing on NT 4.0 and 9x). Firefox's `nsAppShell::Init` failed, `MOZ_RELEASE_ASSERT(NS_SUCCEEDED(rv))`. | REXCORE's `CreateWindowExA/W` create a hidden, unowned tool window instead. |
+| `EnumDisplayDevicesW` exists, with an older callback-based signature: Firefox's call made user32 call a NULL function pointer. | Treated as absent on NT 3.x: REXSHIM's version (one primary display) is used. |
+| `ws2_32.dll` does not exist; `WSOCK32.DLL` numbers `ioctlsocket` / `inet_addr` / `inet_ntoa` differently (10-12). xul.dll imports Winsock by ordinal, and a descriptor left with only ordinal imports was treated as "all stolen" and never bound (the socket thread jumped to `0x80000039`, an unbound ordinal entry). | ws2_32 ordinal imports are rewritten as imports by name before WSOCK32 binds them; ordinal imports count as keepers. Affects NT 3.5x and Windows 95 as well. |
+| No CryptoAPI, so `RtlGenRandom` (`SystemFunction036`) cannot succeed; mozglue asserts `maybeRandomId.isSome()`. | REXSHIM's software generator (see CHANGELOG): SHA-256 over a key seeded from the kernel's performance / process tables, clocks, memory status and timer jitter, re-keyed after every request. Not a hardware or OS entropy source. |
+| Delay-loaded functions that NT 3.1's shell32 (80 exports), user32 and gdi32 lack, e.g. `CommandLineToArgvW` (exception `c06d007f`). | REXCORE's `GetProcAddress` falls back to REXSHIM (batch 14). Delay imports by ordinal are rewritten as imports by name at install time. |
+| `MultiByteToWideChar` accepts flags 0-7 only: `MB_ERR_INVALID_CHARS` (8) is `ERROR_INVALID_PARAMETER`. The UCRT's `setlocale` converts with that flag, ends in `_invalid_parameter` and the process dies with `STATUS_INVALID_CRUNTIME_PARAMETER` (no dialog). | REXCORE retries without the flag; `WideCharToMultiByte` likewise without `WC_NO_BEST_FIT_CHARS` / `WC_ERR_INVALID_CHARS`. |
+| `GetEnvironmentVariable` returns 0 for a missing variable **without** setting `ERROR_ENVVAR_NOT_FOUND`. Rust's `std::env::var` clears the last error first and then takes the variable for an existing, empty one: Stylo panics parsing `""` as a number. | REXCORE sets the error when the system left it alone. |
+| The registry API dereferences every optional pointer: `RegQueryInfoKeyW(key, NULL, NULL, ...)` is an access violation inside ADVAPI32. | REXCORE gives the NULL outputs of `RegQueryInfoKey`, `RegQueryValueEx`, `RegEnumKeyEx`, `RegEnumValue`, `RegCreateKeyEx` somewhere to go. (Before Windows XP it also drops `KEY_WOW64_32KEY/64KEY`.) |
+| No `GetVersionEx` at all (NT 3.5 added it; the `OSVERSIONINFOEX` size is accepted only from NT 4.0 SP6). | REXCORE builds the answer from `GetVersion()`, or from the plain call plus the service pack parsed from `szCSDVersion`. |
+| No OLE32, so `SHGetKnownFolderPath` had no allocator: every known folder failed and Firefox showed "Profile Missing". | The string comes from REXSHIM's own `CoTaskMemAlloc`, the one the caller's `CoTaskMemFree` belongs to. |
+| No I/O completion ports (NT 3.5). | REXSHIM's user-mode ports; `GetQueuedCompletionStatusEx` falls back to them too. A file handle cannot be associated with such a port. |
+| **No `CreateDIBSection`** (NT 3.5 / Windows 95). GDI lives in CSRSS and cannot share a bitmap's memory with the program. Symptom in Firefox: a CSRSS thread faulted while serving a drawing call and the client died with `STATUS_PORT_DISCONNECTED`. | **DIB section synchronisation** (`src/shim/shimapi17.c`): pixel buffer + real bitmap + shadow copy, merged three ways at every drawing call. The drawing functions themselves (57 of GDI32 / USER32) are bound to REXSHIM on such a host. See the file's header for the limits. |
+| No text by glyph index: `ETO_GLYPH_INDEX`, `GGO_GLYPH_INDEX`, `GetGlyphIndices`, `GetCharWidthI` do not exist (NT 3.x). Firefox drew its whole window without a single letter. | `src/shim/shimapi18.c` reads each TrueType font's `cmap` once and translates both ways; a glyph no character maps to (ligatures) is drawn as the default character. |
+| A window moved far off-screen has no visible region, so a DC for it has an empty clip box. Firefox's start-up graphics self-test paints such a window, gets no drawing surface and never finishes (the main thread waits for it). The same holds for every Windows without a desktop compositor. | The package's default prefs switch the self-test off (`media.sanity-test.disabled`). |
+| COM classes of Windows Vista are not registered anywhere before it: `IApplicationAssociationRegistration` (Firefox's URI fix-up service needs it for the address bar and command-line URLs), `IFileOpenDialog` / `IFileSaveDialog`. This is true of 2000 and XP as well. | REXCORE's `CoCreateInstance` creates REXSHIM's implementations (`src/shim/shimapi16.c`) when the system has no such class. |
+| `GetSystemMetrics` knows the Windows 3.1 metrics only (up to `SM_CMOUSEBUTTONS`, 43); there is no bounds check - a later index reads whatever follows the table (index 78, `SM_CXVIRTUALSCREEN`, reads 6160396; NT 3.5 has 71 slots and no check either; NT 4.0 and Windows 95 answer 0 for it). Firefox's window-occlusion tracker starts from the virtual screen's rectangle; with an empty one every window counts as covered, the refresh driver is throttled and nothing is painted after the first frames (`requestAnimationFrame` ran 16 times in 256 s, the page loaded but never appeared). | REXSHIM's `GetSystemMetrics` (bound on NT 3.1 / 3.5 and where the host answers 0 for `SM_CXVIRTUALSCREEN`) passes every metric the host knows through (44 on NT 3.1, 71 on NT 3.5) and supplies the rest: the virtual screen = the screen, one monitor, small icons 16x16, 3-D edges 2, drag thresholds 4, menu sizes, maximised-window size. |
+| Every DIB transfer is converted pixel by pixel inside CSRSS. Measured at 640x400 on a 16-bit (5-6-5) screen: `SetDIBits` 42 ms, `GetDIBits` 38 ms, `StretchDIBits` 42 - 47 ms, `SetDIBitsToDevice` 39 ms from 32- or 24-bit pixels and 53 - 56 ms from a 16-bit `BI_BITFIELDS` DIB in the screen's own layout (which also needs `biSizeImage` set, or the call fails). `SetBitmapBits` / `GetBitmapBits` take 1 ms, a `BitBlt` between device bitmaps less. A 32-bit bitmap cannot be selected into a memory DC of a 16-bit screen. Firefox's every frame is a full-window `StretchDIBits`: CSRSS (priority 13) ran 97 % of the time and starved the program's own threads. | REXSHIM converts an unscaled 32-bit `StretchDIBits` / `SetDIBitsToDevice` to the screen's format itself, writes the rows raw into a device bitmap and BitBlts it: 3 ms per 640x400 frame. The screen's layout is asked of a device bitmap and checked with a known colour first; anything else goes to the system unchanged. |
+| `StretchDIBits` of a part of a top-down DIB with destination and source heights both negative (cairo's `upload_box`, i.e. every Firefox frame) lands two rows off: source row 2 where row 4 belongs. | The same REXSHIM path: the rows the idiom means, at the rows it means (checked row by row with `DIBBENCH.EXE`). |
+| A brush in a colour that is not pure, used on a **monochrome** bitmap, can kill the caller. The GDI server realises the brush as a dither pattern (`DrvDitherColor`, monochrome mode); when the driver answers neither "here is the pattern" nor a halftone the engine can build, the realisation routine (WINSRV 0x767410A6) goes on with a colour translation object it never initialised and `XLATEOBJ_iXlate` (0x76735076) follows its NULL palette pointer. CSRSS takes the fault and ends the client with exit status 0x80. Whether it happens depends on what the stack held, so it comes and goes between runs. Found in a RAM dump taken at the fault: the batched `PatBlt` in the client's GDI message buffer, `EngBitBlt` <- brush realisation on the server stack. | Programs do this rarely on purpose; REXSHIM did it by accident (DIB sections made compatible with a fresh memory DC are monochrome) and no longer does. |
+| `GetSysColor` knows the 21 colours of Windows 3.1; `COLOR_3DDKSHADOW` (21) and later read past the table. No `GetSysColorBrush`. | REXSHIM's `GetSysColor` / `GetSysColorBrush`: the host's colours, then black, the button face, the tooltip colours and the gradient-caption colours from the ones the host has. |
+| No `DrawEdge`, `DrawFrameControl`, no Marlett font (NT 3.5 SP3 and NT 3.51 have the two functions). | REXSHIM draws both with GDI (`shimapi20.c`), checked pixel by pixel against NT 4.0 (`UITEST.EXE`). |
+| `DrawText` knows the Windows 3.1 format bits only. A bit above 0xFFFF (`DT_MODIFYSTRING`, `DT_WORD_ELLIPSIS`, `DT_RTLREADING`, `DT_HIDEPREFIX`, ...) fails the call with `ERROR_INVALID_FLAGS` and draws nothing; `DT_EDITCONTROL`, `DT_PATH_ELLIPSIS`, `DT_END_ELLIPSIS` are accepted and ignored. The list view of ReactOS's comctl32 draws every label with `DT_WORD_ELLIPSIS`: lists of icons without names (UltraISO). | REXSHIM's text layout (`shimapi22.c`), compared against NT 4.0 with `TXTEST.EXE`: 7698 of 7711 cases identical. |
+| `DefWindowProc` does not answer `WM_NOTIFYFORMAT` (0). | REXSHIM's `SendMessageA/W` answer `NFR_ANSI` / `NFR_UNICODE` from `IsWindowUnicode` for a window that returns 0. |
+| `SystemParametersInfo` ends at `SPI_SETFASTTASKSWITCH` (0x24); every later query is `ERROR_INVALID_SPI_VALUE`. `SPI_GETICONTITLELOGFONT` copies only as many bytes as `uiParam` says and still returns TRUE (with 0: four bytes; the caller's `LOGFONT` keeps its stack garbage - list views with glyphs eight times too wide). | `shimapi23.c`: the size is corrected, failed queries are answered from the system font, the icon title font, `GetSystemMetrics` and the registry. |
+| No `DrawIconEx`, `CopyImage` (NT 3.5 / Windows 95). | Scaling, mask / image drawing and resized copies from `GetIconInfo`'s bitmaps (`shimapi12.c`). |
+| No OLE 2 at all: no OLEAUT32. Delphi / C++Builder programs import it **by ordinal** (`SysReAllocStringLen` is #5), and a repointed descriptor bound those numbers to REXSHIM's own ordinals - a call into data. | Ordinals become names (`include/rexords.h`); `BSTR`, `SAFEARRAY` and `VARIANT` basics in `shimapi21.c`. |
+| The C start-up code of an NT 3.1-era runtime zeroes the tail of every section; newer linkers put read-only data there. | Such section tails are made writable at install time (`rexpe.c`). |
+
+How these were found: Dr. Watson's `DRWTSN32.LOG` (module list with load
+addresses), `MOZ_CRASH` reason strings read from `xul.dll` at the
+`mov [gMozCrashReason], ...` just before the `int 3`, and the gdb exception
+log described under *Tools used*.
+
+### File names with the `\\?\` prefix
+
+Measured with a probe on NT 3.1: `GetFileAttributesW("\\?\C:\REXT\GO.BAT")`
+fails with error 53 (`ERROR_BAD_NETPATH`) after 3.5 seconds - the name is
+taken for a share on a server called "?" - while `\\.\C:\...` and the plain
+path work. Firefox's storage layer (IndexedDB, Cache API, localStorage)
+opens everything that way, so its initialisation failed with "access denied"
+after more than a minute. On NT 3.x REXSHIM takes over 27 path-taking file
+functions and removes the prefix (`shimapi26.c`).
+
+### The screen is "DISPLAY"
+
+`CreateDC(NULL, "\\\\.\\DISPLAY1", NULL, NULL)` - how a program opens the
+monitor `GetMonitorInfo` told it about - fails on NT 3.1 (and on NT 4.0 and
+Windows 95): the only name for the screen is the driver "DISPLAY". Firefox
+then has no screen at all (`screen.width` is 0) and clamps every new window
+to it: `WINLIST.EXE` showed the Library window "visible" at (-102,-26),
+102 x 26. REXSHIM opens the screen for these names (`shimapi12.c`).
+
+`GetDiskFreeSpace` wants the root of the volume (`E:\`); anything else is
+`ERROR_INVALID_NAME`. `GetDiskFreeSpaceEx`, which REXSHIM builds on it,
+cuts the path down first.
+
+## Program Manager
+
+A program that would put a Desktop shortcut on later systems gets a
+**Program Manager group named after itself** on NT 3.x ("Mozilla Firefox",
+"7-Zip", "WinRAR", "CPUID"), holding the program and an "Uninstall
+&lt;program&gt;" item with the red-X icon. A reinstall replaces the items of
+the same name (DDE `ReplaceItem`) instead of adding second copies.
+
+## Missing system DLLs and old common controls
+
+NT 3.1's `comctl32.dll` predates list views, tree views, tabs, image lists
+and property sheets. NT 3.1 also has no `msvcrt.dll`, `shlwapi.dll`,
+`gdiplus.dll`, `msimg32.dll` or `usp10.dll`. Packages built with
+`mkpkg.py --rosrt` carry ReactOS's LGPL builds of these in `ROSRT\`.
+REXSETUP copies one next to the program only when the host lacks it, or
+lacks the export named in `ROSRT.INI` (e.g. `comctl32.dll=InitCommonControlsEx`).
+The copy is then patched like the rest. Windows 2000 and XP keep their own
+DLLs.
+
+## Tools used
+
+* `tools/vmctl.py`: drives a running guest over QMP (screen dump, keys, pointer clicks).
+* `LVTEST.EXE`, `TXTEST.EXE`, `SPITEST.EXE`, `UITEST.EXE` (`build/build.sh test`): guest probes that write what the system really does into a text file - list view labels, `DrawText` format bits, `SystemParametersInfo` queries, control drawing.
+* `src/test/rexprobe.c` (`REXPROBE.EXE`): loads DLLs one by one and logs
+  each step plus the TEB TLS pointer and each module's TLS index.
+* QEMU's gdb stub on the **kernel's** `KiDispatchException` (NT 3.1 build
+  511: 0x8013B6E6) and on `kernel32!UnhandledExceptionFilter`: every user-mode
+  exception of every process, first and second chance, with CR3, the user
+  stack and - once per process - the module map read from the PE headers in
+  memory.  This is what showed the CSRSS fault behind a client's
+  `STATUS_PORT_DISCONNECTED`, and the UCRT's `_invoke_watson`, which raises
+  no exception a user-mode breakpoint sees.  (Detach gdb with `detach`: a
+  killed gdb leaves its breakpoints in QEMU and every hit pauses the VM.)
+* A probe inside Firefox itself (`mozilla.cfg` AutoConfig, test builds only):
+  observers and timers that `dump()` window, document and clock state, with
+  Firefox's own console routed to a file (`devtools.console.stdout.chrome`).
+* QEMU's gdb stub with a breakpoint on NT 3.1's
+  `ntdll!KiUserExceptionDispatcher` (0x771ACE40), dumping the exception
+  record and context. That is how the unbound slot above was found.
+
+**Looking inside a frozen guest.** `pmemsave` (QMP) writes the guest's RAM
+to a file; from the process's page directory (CR3) every user page can be
+read offline, the module list rebuilt from the PE headers in memory, each
+thread's TEB found (the page whose word at +0x18 is its own address; stack
+base and limit at +4 / +8, thread id at +0x24) and its stack turned into a
+list of return addresses (a word counts only if a `call` instruction ends
+right before the address it names).  xul.dll's addresses are named with
+Mozilla's own symbol file for the build (symbols.mozilla.org, the debug id
+is in the DLL's CodeView record), every other module's by its nearest
+export.  The owner of a contended critical section is its OwningThread
+field.  That is how the frozen Firefox was read: main thread in
+`InProcessWinCompositorWidget::EnterPresentLock` (the `WM_SETTEXT`
+handler), the lock's owner - the Renderer thread - asleep in
+`SwCompositeThread::take_job` on the same condition variable as the
+SwComposite thread, the job queue empty, `jobs_completed` false: a
+wake-up that never arrived (see CHANGELOG 0.4.0, condition variables).
+
+**Small guest probes** (Open Watcom, load on NT 3.1): `UITEST.EXE` draws
+every control `DrawEdge` / `DrawFrameControl` know, through the host (where
+it has them) and through REXSHIM, on a plain bitmap and on a REXSHIM DIB
+section, and reports the pixels that differ (`UITEST.TXT`, `UIREAL.BMP`,
+`UIEMUL.BMP`); `DIBBENCH.EXE` times
+each way of putting pixels on the screen and reads back which source row
+landed on which screen row; `VISTEST.EXE` checks that a window's visible
+region survives `SetWindowLong(GWL_STYLE, style & ~WS_VISIBLE)` around
+`WM_SETTEXT` (it does on NT 3.1 - a suspicion that was tested and dropped).

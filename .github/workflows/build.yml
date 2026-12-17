@@ -1,0 +1,49 @@
+name: build
+
+# RetroExtender CI - cross-builds every tier on each push.
+# by ages2001
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cross-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mingw-w64 + tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 binutils-mingw-w64 \
+            mingw-w64-tools p7zip-full imagemagick icoutils python3-pip
+          pip install --break-system-packages pefile pillow || pip install pefile pillow
+
+      - name: Fetch Open Watcom v2 (NT 3.x tier)
+        run: |
+          curl -L -o ow.tar.xz \
+            https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz
+          sudo mkdir -p /opt/watcom
+          sudo tar -xJf ow.tar.xz -C /opt/watcom
+          sudo chmod -R a+rx /opt/watcom/binl /opt/watcom/binl64 || true
+
+      - name: Generate icons
+        run: python3 tools/mkicons.py || echo "icon step skipped"
+
+      - name: Build all tiers
+        run: |
+          chmod +x build/*.sh
+          ./build/build.sh all
+
+      - name: Verify binaries + export tables
+        run: python3 tools/verify_build.py
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: retroextender-bin
+          path: bin/
