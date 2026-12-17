@@ -1,0 +1,36 @@
+SHTEST  version 02100a03  REXSHIM loaded
+folder desktop        csidl=0x00 hr=0x00000000 pidl=yes path(ok=1)=C:\REXDATA\DESKTOP
+folder program files  csidl=0x26 hr=0x00000000 pidl=yes path(ok=1)=C:\WIN32APP
+folder programs       csidl=0x02 hr=0x00000000 pidl=yes path(ok=1)=C:\REXDATA\PROGRAMS
+folder appdata        csidl=0x1a hr=0x00000000 pidl=yes path(ok=1)=C:\REXDATA\APPDATA
+folder my computer    csidl=0x11 hr=0x00000000 pidl=yes path(ok=0)=
+ILCreateFromPathW(C:\WINNT31) = pidl size=38
+ILClone equal=1
+ILRemoveLastID -> C:\  ILIsParent(parent, a, TRUE)=1 (a, parent)=0
+ILCombine(parent, last) -> C:\WINNT31  equal=1
+ILCloneFirst -> C:\
+info C:\: ret=0 name='(C:)' type='Local Disk' attrs=0xf0000145 icon=yes index=0
+info C:\WINNT31: ret=0 name='WINNT31' type='File Folder' attrs=0xf0000177 icon=yes index=0
+info C:\REXT\SHTEST.EXE: ret=0 name='SHTEST.EXE' type='Application' attrs=0x40000077 icon=yes index=0
+info C:\temp\SHTEST.TXT: ret=0 name='SHTEST.TXT' type='Text File' attrs=0x40000077 icon=yes index=0
+info X.DOC: ret=0 name='X.DOC' type='DOC File' attrs=0x40000077 icon=yes index=0
+SHGFI_EXETYPE(self) = 0x00004550
+SHGetFolderPathA(appdata) hr=0x00000000 C:\REXDATA\APPDATA
+SHGetFolderPathAndSubDirW(appdata|create, REXTEST\SUB) hr=0x00000000 C:\REXDATA\APPDATA\REXTEST\SUB exists=1
+StrToInt64ExW(0x1F, hex) ok=1 v=31
+StrToInt64ExW(-12345678901) ok=1 v=-12345678901
+PathIsUNCW(\\srv\share)=1 (C:\x)=0
+CertNameToStrW(X500) n=28 'CN=Test, O="Ex, Inc.", C=US'
+CertNameToStrW(SIMPLE) n=19 'Test, Ex, Inc., US'
+CertNameToStrW(OID|REVERSE) n=46 '2.5.4.6=US, 2.5.4.10="Ex, Inc.", 2.5.4.3=Test'
+CoInitialize hr=0x00000000
+CoRegisterClassObject hr=0x00000000 cookie=1
+CoGetClassObject hr=0x00000000 same=1
+CoCreateInstance(own) hr=0x00000000 object=1 created=1
+CoRevokeClassObject hr=0x00000000
+CoCreateInstance(after revoke) hr=0x80040154
+CoCreateInstance(not registered) hr=0x80040154
+CoCreateInstance(ShellLink) hr=0x00000000
+IPersistFile::Save(C:\REXDATA\PROGRAMS\REXTEST\SHTEST probe.lnk) hr=0x00000000 exists=0
+IPersistFile::Load hr=0x00000000 path='C:\REXT\SHTEST.EXE' args='out2.txt'
+done
