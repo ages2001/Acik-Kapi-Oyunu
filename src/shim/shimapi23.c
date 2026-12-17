@@ -262,6 +262,53 @@ static void uifont23(UINT a, PVOID pv, int wide)
     } else if (a == SPI_GETICONTITLELOGFONT) uiface23(pv, wide);
 }
 
+/* ---- NT 3.51: the NONCLIENTMETRICS fonts carry a point size, not a height ----
+ *
+ * NT 3.51 answers SPI_GETNONCLIENTMETRICS itself, with "MS Shell Dlg" fonts
+ * whose lfHeight is +8 (+4 for the small caption) - measured with SPITEST.
+ * The raster face has no strike that small, so the system draws its 8 point
+ * strike (cell 13, ascent 11) whatever the number says.  A scalable face
+ * given the same LOGFONT really is 8 pixels tall: with REX_UIFONT=Arial the
+ * realised font has a 6 pixel ascent, and a program that sizes its text from
+ * it (Gecko takes tmAscent of a font with a positive lfHeight) draws its whole
+ * user interface that small.  On NT 3.x a font with a positive lfHeight is
+ * therefore realised with the face the system named, and the height is
+ * rewritten as the em height of the font the system really draws with
+ * (-(tmHeight - tmInternalLeading), here -11): the same strike for the raster
+ * face, the matching size for any face put in its place.  Runs before
+ * REX_UIFONT replaces the face. */
+static void height23(void *lf, int wide)
+{
+    LOGFONTA a; HDC dc; HFONT h, o; TEXTMETRICA tm; LONG *ph = (LONG *)lf;
+    if (*ph <= 0) return;
+    if (wide) {
+        const LOGFONTW *w = (const LOGFONTW *)lf;
+        memcpy(&a, w, (const char *)w->lfFaceName - (const char *)w);
+        if (!WideCharToMultiByte(CP_ACP, 0, w->lfFaceName, -1, a.lfFaceName, LF_FACESIZE, NULL, NULL)) return;
+        a.lfFaceName[LF_FACESIZE - 1] = 0;
+    } else a = *(const LOGFONTA *)lf;
+    dc = GetDC(NULL); if (!dc) return;
+    h = CreateFontIndirectA(&a);
+    if (h) {
+        memset(&tm, 0, sizeof tm);
+        o = (HFONT)SelectObject(dc, h);
+        if (GetTextMetricsA(dc, &tm) && tm.tmHeight > tm.tmInternalLeading) *ph = -(tm.tmHeight - tm.tmInternalLeading);
+        SelectObject(dc, o); DeleteObject(h);
+    }
+    ReleaseDC(NULL, dc);
+}
+static void heights23(UINT a, PVOID pv, int wide)
+{
+    DWORD v = GetVersion();
+    if (!pv || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;      /* NT 3.x only */
+    if (a == 0x0029) {
+        if (wide) { RX_NCMW *w = (RX_NCMW *)pv; height23(&w->lfCaptionFont, 1); height23(&w->lfSmCaptionFont, 1); height23(&w->lfMenuFont, 1); height23(&w->lfStatusFont, 1); height23(&w->lfMessageFont, 1); }
+        else { RX_NCMA *o = (RX_NCMA *)pv; height23(&o->lfCaptionFont, 0); height23(&o->lfSmCaptionFont, 0); height23(&o->lfMenuFont, 0); height23(&o->lfStatusFont, 0); height23(&o->lfMessageFont, 0); }
+    } else if (a == 0x002D) {
+        if (wide) height23(&((RX_ICMW *)pv)->lfFont, 1); else height23(&((RX_ICMA *)pv)->lfFont, 0);
+    } else if (a == SPI_GETICONTITLELOGFONT) height23(pv, wide);
+}
+
 static BOOL spi23x(UINT a, UINT par, PVOID pv, UINT ini, int wide);
 /* REX_FONTSMOOTH=1 (a package's Env): the program is told that font smoothing
  * is on.  Programs that rasterise their own text - through DirectWrite
@@ -281,7 +328,7 @@ static BOOL spi23(UINT a, UINT par, PVOID pv, UINT ini, int wide)
     if (a == 0x004A /* SPI_GETFONTSMOOTHING */ && pv && smooth23()) { *(BOOL *)pv = TRUE; return TRUE; }
     if (a == 0x200A /* SPI_GETFONTSMOOTHINGTYPE */ && pv && smooth23()) { *(UINT *)pv = 1; /* FE_FONTSMOOTHINGSTANDARD */ return TRUE; }
     r = spi23x(a, par, pv, ini, wide);
-    if (r && (a == 0x0029 || a == 0x002D || a == SPI_GETICONTITLELOGFONT)) uifont23(a, pv, wide);
+    if (r && (a == 0x0029 || a == 0x002D || a == SPI_GETICONTITLELOGFONT)) { heights23(a, pv, wide); uifont23(a, pv, wide); }
     return r;
 }
 

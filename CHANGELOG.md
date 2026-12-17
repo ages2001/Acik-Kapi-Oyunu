@@ -783,6 +783,17 @@ Windows 95 loader's rules for patched images. **by ages2001**
   placed before the package is installed).
 
 ### Fixed
+- **Tiny user-interface text on Windows NT 3.51** (`src/shim/shimapi23.c`):
+  NT 3.51 answers SPI_GETNONCLIENTMETRICS itself, and its "MS Shell Dlg"
+  fonts carry lfHeight=+8 (+4 for the small caption) - measured with SPITEST.
+  The raster face is drawn with its 8 point strike (cell 13, ascent 11)
+  whatever the number says, but the scalable face REX_UIFONT puts in its
+  place really came out 8 pixels tall (ascent 6), and Firefox, which sizes its
+  user interface from that font, drew its tabs, address bar and status bar
+  that small.  On NT 3.x a font with a positive lfHeight is now realised with
+  the system's own face and the height rewritten as the em height the system
+  really draws with (-11 here).  Measured after the fix on NT 3.51: Arial
+  cell 14, ascent 11.
 
 - REXSETUP no longer reads a whole executable for each of its queries and
   small in-place changes (is it a DLL, subsystem version, load address,
