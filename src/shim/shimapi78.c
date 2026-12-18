@@ -570,3 +570,27 @@ REXAPI BOOLEAN WINAPI rex_WinStationGetProcessSid(HANDLE srv, DWORD pid, FILETIM
     CloseHandle(p);
     return ok;
 }
+
+/* ---- ole32 IsEqualGUID (an export as well as the macro) --------------------- */
+REXAPI BOOL WINAPI rex_IsEqualGUID(REFGUID a, REFGUID b)
+{
+    return a && b && !memcmp(a, b, sizeof(GUID));
+}
+
+/* ---- wininet: dial-up and the error dialog ------------------------------------ */
+/* No dial-up connection manager on these systems: the network is there or
+ * not, nothing to attempt. */
+REXAPI DWORD WINAPI rex_InternetAttemptConnect(DWORD res) { (void)res; return ERROR_SUCCESS; }
+
+/* the error, told in a message box; ERROR_CANCELLED as when the user closes
+ * the real dialog without retrying */
+REXAPI DWORD WINAPI rex_InternetErrorDlg(HWND h, HANDLE req, DWORD err, DWORD fl, LPVOID *data)
+{
+    char t[300];
+    (void)req; (void)data;
+    if (fl & 0x8 /* FLAGS_ERROR_UI_FLAGS_NO_UI */) return ERROR_CANCELLED;
+    if (!FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, err, 0, t, sizeof t, NULL))
+        wsprintfA(t, "The Internet request failed (error %lu).", (unsigned long)err);
+    MessageBoxA(h, t, "Internet", MB_OK | MB_ICONEXCLAMATION);
+    return ERROR_CANCELLED;
+}

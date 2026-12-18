@@ -791,7 +791,14 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
         if (fl & F50_ICONLOC) {                        /* the file the icon comes from */
             sfi->iIcon = 0;
             if (!isdir && ic) wcpy50(sfi->szDisplayName, path, MAX_PATH);
-            else sfi->szDisplayName[0] = 0;               /* REX's own icon: no file holds it */
+            else {
+                /* REX's own icon: REXSHIM.DLL carries the same pictures as
+                 * resources, in I50_* order (res/rexshim.rc) - Inno Setup takes
+                 * the location and calls ExtractIcon */
+                HMODULE me = GetModuleHandleA("REXSHIM.DLL"); char mp[MAX_PATH];
+                sfi->szDisplayName[0] = 0;
+                if (me && stock >= 0 && GetModuleFileNameA(me, mp, MAX_PATH)) { a2w50(mp, sfi->szDisplayName, MAX_PATH); sfi->iIcon = stock; }
+            }
         }
         sfi->hIcon = NULL;
     }

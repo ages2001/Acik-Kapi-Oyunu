@@ -1925,6 +1925,13 @@ GetClassInfoA                            rex_GetClassInfoA
 # shimapi80.c: 
 DefWindowProcW                           rex_DefWindowProcW
 DefWindowProcA                           rex_DefWindowProcA
+# shimapi79.c: 
+StrFromTimeIntervalW                     rex_StrFromTimeIntervalW
+StrFromTimeIntervalA                     rex_StrFromTimeIntervalA
+# shimapi78.c: 
+IsEqualGUID                              rex_IsEqualGUID
+InternetAttemptConnect                   rex_InternetAttemptConnect
+InternetErrorDlg                         rex_InternetErrorDlg
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

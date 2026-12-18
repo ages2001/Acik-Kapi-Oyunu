@@ -11,9 +11,11 @@
  *
  * REXSHIM's SendMessage (bound on NT 3.x, shimapi22.c) hands EM_STREAMIN
  * here: for SF_TEXT without SF_UNICODE / SF_USECODEPAGE the first bytes of
- * the stream are read through the program's callback; a UTF-8 mark turns
- * the call into SF_TEXT | SF_USECODEPAGE with CP_UTF8 (the mark itself
- * left out), and the bytes read are handed to the control first.
+ * the stream are read through the program's callback; after a UTF-8 mark
+ * the whole text is read, converted to UTF-16 here and streamed as
+ * SF_TEXT | SF_UNICODE, which every RichEdit takes (RichEdit 2.0 ignores
+ * SF_USECODEPAGE; measured on NT 3.51).  Without the mark the bytes read are
+ * handed to the control first and the rest comes from the program as before.
  */
 #include <windows.h>
 #include <string.h>
@@ -26,11 +28,41 @@
 
 typedef DWORD (CALLBACK *RX_ESCB)(DWORD_PTR, LPBYTE, LONG, LONG *);
 typedef struct { DWORD_PTR dwCookie; DWORD dwError; RX_ESCB pfnCallback; } RX_ES;
-typedef struct { RX_ES *orig; BYTE head[64]; LONG n, pos; } PEEK84;
+typedef struct { RX_ES *orig; BYTE head[64]; LONG n, pos; BYTE *all; LONG alln; } PEEK84;
+
+/* UTF-8 -> UTF-16 (malformed bytes become U+FFFD); d NULL: count only */
+static LONG u8to16_84(const BYTE *s, LONG n, WCHAR *d)
+{
+    LONG i = 0, o = 0;
+    while (i < n) {
+        unsigned c = s[i], cp, need, k;
+        if (c < 0x80) { cp = c; need = 0; }
+        else if (c >= 0xC2 && c <= 0xDF) { cp = c & 0x1F; need = 1; }
+        else if (c >= 0xE0 && c <= 0xEF) { cp = c & 0x0F; need = 2; }
+        else if (c >= 0xF0 && c <= 0xF4) { cp = c & 0x07; need = 3; }
+        else { cp = 0xFFFD; need = 0; }
+        for (k = 1; k <= need; k++) {
+            if (i + (LONG)k >= n || (s[i + k] & 0xC0) != 0x80) break;
+            cp = (cp << 6) | (s[i + k] & 0x3F);
+        }
+        if (k <= need) { cp = 0xFFFD; i += k; } else i += need + 1;
+        if (cp >= 0x10000 && cp <= 0x10FFFF) {
+            if (d) { d[o] = (WCHAR)(0xD800 + ((cp - 0x10000) >> 10)); d[o + 1] = (WCHAR)(0xDC00 + ((cp - 0x10000) & 0x3FF)); }
+            o += 2;
+        } else { if (d) d[o] = (WCHAR)(cp > 0xFFFF ? 0xFFFD : cp); o++; }
+    }
+    return o;
+}
 
 static DWORD CALLBACK feed84(DWORD_PTR cookie, LPBYTE buf, LONG cb, LONG *got)
 {
     PEEK84 *p = (PEEK84 *)cookie; LONG k;
+    if (p->all) {                                       /* the converted text */
+        k = p->alln - p->pos; if (k > cb) k = cb; if (k < 0) k = 0;
+        memcpy(buf, p->all + p->pos, (size_t)k); p->pos += k;
+        *got = k;
+        return 0;
+    }
     if (p->pos < p->n) {
         k = p->n - p->pos; if (k > cb) k = cb;
         memcpy(buf, p->head + p->pos, (size_t)k); p->pos += k;
@@ -55,11 +87,25 @@ int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
         pk.n += got;
     }
     if (pk.n >= 3 && pk.head[0] == 0xEF && pk.head[1] == 0xBB && pk.head[2] == 0xBF) {
-        pk.pos = 3;
-        w = (w & 0xFFFF) | RX_SF_USECODEPAGE | ((WPARAM)CP_UTF8 << 16);
+        /* all of it, then UTF-16 */
+        LONG cap = 65536, n = pk.n - 3, wn; BYTE *b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)cap);
+        if (b) {
+            memcpy(b, pk.head + 3, (size_t)n);
+            for (;;) {
+                if (cap - n < 4096) { BYTE *nb = (BYTE *)HeapReAlloc(GetProcessHeap(), 0, b, (SIZE_T)cap * 2); if (!nb) break; b = nb; cap *= 2; }
+                got = 0;
+                if (es->pfnCallback(es->dwCookie, b + n, cap - n, &got) || got <= 0) break;
+                n += got;
+            }
+            wn = u8to16_84(b, n, NULL);
+            pk.all = (BYTE *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(wn + 1) * sizeof(WCHAR));
+            if (pk.all) { u8to16_84(b, n, (WCHAR *)pk.all); pk.alln = wn * (LONG)sizeof(WCHAR); pk.pos = 0; w = (w & 0xFFFF) | RX_SF_UNICODE; }
+            HeapFree(GetProcessHeap(), 0, b);
+        }
     }
     mine.dwCookie = (DWORD_PTR)&pk; mine.dwError = 0; mine.pfnCallback = feed84;
     *r = wide ? SendMessageW(h, m, w, (LPARAM)&mine) : SendMessageA(h, m, w, (LPARAM)&mine);
     es->dwError = mine.dwError;
+    if (pk.all) HeapFree(GetProcessHeap(), 0, pk.all);
     return 1;
 }

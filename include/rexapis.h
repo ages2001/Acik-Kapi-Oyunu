@@ -553,6 +553,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GetClassInfoW", "GetClassInfoA",
     /* batch 80:  */
     "DefWindowProcW", "DefWindowProcA",
+    /* batch 79:  */
+    "StrFromTimeIntervalW", "StrFromTimeIntervalA",
+    /* batch 78:  */
+    "IsEqualGUID", "InternetAttemptConnect", "InternetErrorDlg",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

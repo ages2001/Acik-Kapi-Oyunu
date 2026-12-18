@@ -3929,7 +3929,6 @@ ole32.dll      HRGN_UserSize                                int-like result, no 
 ole32.dll      HWND_UserFree                                returns void
 ole32.dll      HWND_UserSize                                int-like result, no uniform convention
 ole32.dll      HkOleRegisterObject                          no prototype in the headers
-ole32.dll      IsEqualGUID                                  no prototype in the headers
 ole32.dll      IsValidIid                                   no prototype in the headers
 ole32.dll      IsValidInterface                             no prototype in the headers
 ole32.dll      IsValidPtrIn                                 no prototype in the headers
@@ -6292,7 +6291,6 @@ wininet.dll    ImportCookieFileW                            no prototype in the 
 wininet.dll    IncrementUrlCacheHeaderData                  no prototype in the headers
 wininet.dll    InternetAlgIdToStringA                       no prototype in the headers
 wininet.dll    InternetAlgIdToStringW                       no prototype in the headers
-wininet.dll    InternetAttemptConnect                       int-like result, no uniform convention
 wininet.dll    InternetAutodialCallback                     no prototype in the headers
 wininet.dll    InternetConfirmZoneCrossing                  int-like result, no uniform convention
 wininet.dll    InternetConfirmZoneCrossingA                 int-like result, no uniform convention
@@ -6301,7 +6299,6 @@ wininet.dll    InternetConvertUrlFromWireToWideChar         no prototype in the 
 wininet.dll    InternetDial                                 int-like result, no uniform convention
 wininet.dll    InternetDialA                                int-like result, no uniform convention
 wininet.dll    InternetDialW                                int-like result, no uniform convention
-wininet.dll    InternetErrorDlg                             int-like result, no uniform convention
 wininet.dll    InternetFortezzaCommand                      no prototype in the headers
 wininet.dll    InternetFreeCookies                          no prototype in the headers
 wininet.dll    InternetFreeProxyInfoList                    no prototype in the headers

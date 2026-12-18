@@ -1139,3 +1139,46 @@ REXAPI HRESULT WINAPI rex_IUnknown_QueryService(IUnknown *u, REFGUID sid, REFIID
     ((IUnknown *)sp)->lpVtbl->Release((IUnknown *)sp);
     return hr;
 }
+
+/* ---- StrFromTimeInterval ----------------------------------------------------- */
+
+/* " 1 hr 2 min 3 sec": iDigits significant digits in all, the rest zeros
+ * (SHLWAPI's format; English unit names) */
+static int tclass79(WCHAR *out, int cap, DWORD v, const WCHAR *unit, int digits)
+{
+    WCHAR num[16]; int n = 0, i, l = wlen79(out), sig;
+    DWORD t = v;
+    do { num[n++] = (WCHAR)('0' + t % 10); t /= 10; } while (t && n < 15);
+    /* num is reversed; keep the first `digits` significant ones */
+    sig = digits < n ? digits : n;
+    for (i = 0; i < n - sig; i++) num[i] = '0';
+    if (l + 1 + n + wlen79(unit) + 1 > cap) return 0;
+    out[l++] = ' ';
+    for (i = n - 1; i >= 0; i--) out[l++] = num[i];
+    rex_StrCpyW(out + l, unit);
+    return digits - sig;
+}
+REXAPI int WINAPI rex_StrFromTimeIntervalW(LPWSTR out, UINT cch, DWORD ms, int digits)
+{
+    WCHAR b[128]; DWORD h, m;
+    if (!out || !cch) return 0;
+    if (!digits || cch == 1) { out[0] = 0; return 0; }
+    ms = (ms + 500) / 1000;
+    h = ms / 3600; ms -= h * 3600;
+    m = ms / 60; ms -= m * 60;
+    b[0] = 0;
+    if (h) digits = tclass79(b, 128, h, L" hr", digits);
+    if (m && digits) digits = tclass79(b, 128, m, L" min", digits);
+    if (digits) tclass79(b, 128, ms, L" sec", digits);
+    rex_StrCpyNW(out, b, (int)cch);
+    return wlen79(out);
+}
+REXAPI int WINAPI rex_StrFromTimeIntervalA(LPSTR out, UINT cch, DWORD ms, int digits)
+{
+    WCHAR w[128]; int i;
+    if (!out || !cch) return 0;
+    rex_StrFromTimeIntervalW(w, 128, ms, digits);
+    for (i = 0; i < (int)cch - 1 && w[i]; i++) out[i] = (char)w[i];
+    out[i] = 0;
+    return i;
+}
