@@ -794,6 +794,36 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* Windows NT 3.x has no "Program Files": installers read where it is
+         * from HKLM\Software\Microsoft\Windows\CurrentVersion ProgramFilesDir
+         * (7-Zip's falls back on C:\, Inno Setup's on its own guess).  Where
+         * the value is missing it is written - <system drive>\Program Files,
+         * CommonFilesDir below it, as Windows 95 / NT 4.0 set them - and
+         * marked (RetroExtender "MadeProgramFilesDir"), so REXUNINS takes
+         * them back out. */
+        HKEY k, r; DWORD cb = 0, ty = 0, disp;
+        if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion", 0, NULL, 0,
+                            KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "ProgramFilesDir", NULL, &ty, NULL, &cb) != ERROR_SUCCESS) {
+                char pf[MAX_PATH], cf[MAX_PATH];
+                if (GetWindowsDirectoryA(pf, MAX_PATH) >= 2 && pf[1] == ':') {
+                    lstrcpyA(pf + 2, "\\Program Files");
+                    lstrcpyA(cf, pf); lstrcatA(cf, "\\Common Files");
+                    RegSetValueExA(k, "ProgramFilesDir", 0, REG_SZ, (const BYTE *)pf, (DWORD)lstrlenA(pf) + 1);
+                    cb = 0;
+                    if (RegQueryValueExA(k, "CommonFilesDir", NULL, &ty, NULL, &cb) != ERROR_SUCCESS)
+                        RegSetValueExA(k, "CommonFilesDir", 0, REG_SZ, (const BYTE *)cf, (DWORD)lstrlenA(cf) + 1);
+                    if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, NULL, 0, KEY_WRITE, NULL, &r, &disp) == ERROR_SUCCESS) {
+                        DWORD one = 1;
+                        RegSetValueExA(r, "MadeProgramFilesDir", 0, REG_DWORD, (const BYTE *)&one, sizeof one);
+                        RegCloseKey(r);
+                    }
+                }
+            }
+            RegCloseKey(k);
+        }
+    }
+
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;

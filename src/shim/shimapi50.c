@@ -666,15 +666,21 @@ static HANDLE il50[2];
 static int ilstock50[2][I50_N];
 static int iladd50(int sm, HICON ic)
 {
-    IL_CREATE cr = (IL_CREATE)host50("COMCTL32.DLL", "ImageList_Create");
-    IL_REPLACE rp = (IL_REPLACE)host50("COMCTL32.DLL", "ImageList_ReplaceIcon");
+    /* the COMCTL32 the program's controls come from: an image list of one
+     * COMCTL32 means nothing to another.  Where the system's is old REX gives
+     * programs ReactOS's under the alias RXCOMCTL.DLL (rexldr.c) - 7-Zip's
+     * file list showed no icons with the system's image list on NT 3.51 */
+    const char *cc = GetModuleHandleA("RXCOMCTL.DLL") ? "RXCOMCTL.DLL" : "COMCTL32.DLL";
+    IL_CREATE cr = (IL_CREATE)host50(cc, "ImageList_Create");
+    IL_REPLACE rp = (IL_REPLACE)host50(cc, "ImageList_ReplaceIcon");
     int k;
-    if (!cr || !rp || !ic) return -1;
-    if (!il50[sm]) {
+    if (!cr || !rp) return -1;
+    if (!il50[sm]) {                                   /* made on first use, with the stock icons */
         il50[sm] = cr(sm ? 16 : 32, sm ? 16 : 32, 0x0001 | 0x0004 /* ILC_MASK | ILC_COLOR4 */, 8, 8);
         if (!il50[sm]) return -1;
         for (k = 0; k < I50_N; k++) ilstock50[sm][k] = rp(il50[sm], -1, stock50(k, sm));
     }
+    if (!ic) return -1;                                /* (only the list was wanted) */
     return rp(il50[sm], -1, ic);
 }
 

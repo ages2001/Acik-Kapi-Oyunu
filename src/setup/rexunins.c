@@ -188,7 +188,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         HKEY k; char ldr[MAX_PATH]; DWORD cb = sizeof ldr, ty = 0;
         if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ | KEY_WRITE, &k) == ERROR_SUCCESS) {
             if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)ldr, &cb) == ERROR_SUCCESS && ty == REG_SZ)
-                for (i = 0; i < nf; i++) if (!lstrcmpiA(files[i], ldr)) { RegDeleteValueA(k, "Loader"); break; }
+                for (i = 0; i < nf; i++) if (!lstrcmpiA(files[i], ldr)) {
+                    HKEY cv; DWORD made = 0, mc = sizeof made;
+                    RegDeleteValueA(k, "Loader");
+                    /* the ProgramFilesDir REXLDR wrote on NT 3.x (rexldr.c) */
+                    if (RegQueryValueExA(k, "MadeProgramFilesDir", NULL, NULL, (BYTE *)&made, &mc) == ERROR_SUCCESS && made &&
+                        RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion", 0, KEY_WRITE, &cv) == ERROR_SUCCESS) {
+                        RegDeleteValueA(cv, "ProgramFilesDir"); RegDeleteValueA(cv, "CommonFilesDir");
+                        RegCloseKey(cv);
+                    }
+                    RegDeleteValueA(k, "MadeProgramFilesDir");
+                    break;
+                }
             RegCloseKey(k);
         }
     }
