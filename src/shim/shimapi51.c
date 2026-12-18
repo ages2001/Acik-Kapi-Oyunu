@@ -532,7 +532,23 @@ static void progman51(L51 *o, const WCHAR *file)
     w2a51(o->args, v->ar, sizeof v->ar);
     if (v->ar[0]) wsprintfA(v->cmdraw, "%s %s", v->tgt, v->ar); else strcpy(v->cmdraw, v->tgt);
     arg51(v->cmd, sizeof v->cmd, v->cmdraw);
-    w2a51(o->icon[0] ? o->icon : o->path, v->tmp, sizeof v->tmp); arg51(v->icon, sizeof v->icon, v->tmp);
+    /* the icon file: without blanks too; and when the program has been
+     * prepared already, the original kept in _REX\ beside it - NT 3.1's
+     * Program Manager finds no icons in the prepared file ("There are no
+     * icons available for the file specified", generic icon - measured with
+     * Firefox after an upgrade install; the original in _REX\ shows them) */
+    w2a51(o->icon[0] ? o->icon : o->path, v->tmp, sizeof v->tmp);
+    {
+        int n = lstrlenA(v->tmp), k2 = n;
+        while (k2 > 0 && v->tmp[k2 - 1] != '\\') k2--;
+        if (k2 > 0 && n + 6 < MAX_PATH) {
+            char org[MAX_PATH];
+            memcpy(org, v->tmp, (size_t)k2); lstrcpyA(org + k2, "_REX\\"); lstrcatA(org, v->tmp + k2);
+            if (GetFileAttributesA(org) != 0xFFFFFFFFUL) lstrcpyA(v->tmp, org);
+        }
+    }
+    if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
+    arg51(v->icon, sizeof v->icon, v->tmp);
     /* the working directory too: Program Manager refuses one with a blank in
      * it ("The working directory is invalid" - measured on NT 3.1 with the
      * item Mozilla's installer makes for "...\Mozilla Firefox") */

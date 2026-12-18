@@ -386,13 +386,15 @@ static int rexh_ilk(const char *fn)
     if (old < 0) { LONG v = 5, r = InterlockedIncrement(&v), d; v = 9; d = InterlockedDecrement(&v); old = r != 6 || d != 8; }
     return old;
 }
-/* IsDialogMessage on Windows NT 3.x: REXSHIM's handles the keys of dialogs
- * that hold child dialogs first (shimapi76.c). */
+/* IsDialogMessage and EndDialog on Windows NT 3.x: REXSHIM's handles the
+ * keys of dialogs that hold child dialogs first, and runs the loop of the
+ * modal dialogs it creates (shimapi76.c, shimapi25.c). */
 static int rexh_dlgnav(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(fn, "IsDialogMessageA") || !lstrcmpA(fn, "IsDialogMessageW") || !lstrcmpA(fn, "IsDialogMessage");
+    return !lstrcmpA(fn, "IsDialogMessageA") || !lstrcmpA(fn, "IsDialogMessageW") || !lstrcmpA(fn, "IsDialogMessage") ||
+           !lstrcmpA(fn, "EndDialog");
 }
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle

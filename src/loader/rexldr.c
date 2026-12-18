@@ -482,8 +482,8 @@ static void known_files(const char *app, const char *progdir, rex_tier_t tier)
         if (CopyFileA(src, dst, TRUE)) ldr_trace("REXLDR settings file", dst, 0, 0);
     }
 }
-/* Neuter=<dll>:<export>[:<argbytes>] ... of the description, for the DLL at path */
-static void known_neuter(const char *app, const char *path, rex_tier_t tier)
+/* Neuter=<dll>:<export>[:<argbytes>] ... of the description, for the DLL named name (the file at path) */
+static void known_neuter(const char *app, const char *path, const char *name, rex_tier_t tier)
 {
     char list[1024], mx[16], *p; rex_tier_t hi;
     known_get(app, "Neuter", list, sizeof list);
@@ -501,7 +501,7 @@ static void known_neuter(const char *app, const char *path, rex_tier_t tier)
         *c1++ = 0;
         c2 = strchr(c1, ':');
         if (c2) { *c2++ = 0; ab = atoi(c2); }
-        if (!rex_stricmp(rex_basename(item), rex_basename(path)) && rexpe_neuter_export(path, c1, ab) == REXPE_OK)
+        if (!rex_stricmp(rex_basename(item), name) && rexpe_neuter_export(path, c1, ab) == REXPE_OK)
             ldr_trace("REXLDR switched off", c1, 0, 0);
     }
 }
@@ -549,9 +549,21 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
 }
 
 static rex_ini *g_prep_ini; static int g_prep_set, g_prep_force = 1, g_prep_auto = 1, g_prep_uni;
-static int prep_inplace(const char *instdir, const char *arg)
+/* put the finished file in place of the original in one step, so that no
+ * other process ever finds half a file there */
+static int replace_file(const char *tmp, const char *path)
 {
-    char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH];
+    typedef BOOL (WINAPI *MFE)(LPCSTR, LPCSTR, DWORD);
+    MFE mfe = (GetVersion() & 0x80000000UL) ? NULL : (MFE)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
+    if (mfe && mfe(tmp, path, 1 /* MOVEFILE_REPLACE_EXISTING */)) return 1;
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    if (!DeleteFileA(path)) return 0;
+    return MoveFileA(tmp, path);
+}
+static int prep_inplace(const char *instdir, const char *arg);
+static int prep_locked(const char *instdir, const char *arg)
+{
+    char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
     char win[MAX_PATH], prof[MAX_PATH], app[MAX_PATH], err[200], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0;
@@ -572,17 +584,20 @@ static int prep_inplace(const char *instdir, const char *arg)
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     CreateDirectoryA(bdir, NULL);
     rex_path_join(bdir, base, backup, MAX_PATH);
-    DeleteFileA(backup);
+    /* the patched file is built beside the original under another name and
+     * takes its place at the very end, when everything it needs is there */
+    rex_path_join(bdir, base, tmp, MAX_PATH);
+    if (lstrlenA(tmp) + 5 >= MAX_PATH) return 2;
+    lstrcatA(tmp, ".NEW");
+    DeleteFileA(tmp);
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
     if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x);
-    if (!MoveFileA(path, backup)) return 2;
     known_app(instdir, dir, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
-    rc = patch_one(backup, path, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
     if (rc != REXPE_OK) {
-        DeleteFileA(path);
-        MoveFileA(backup, path);
+        DeleteFileA(tmp);
         return rc == REXPE_ERR_NOTFOUND ? 1 : 2;
     }
     {   /* program features that cannot work on this host, for programs that
@@ -596,10 +611,10 @@ static int prep_inplace(const char *instdir, const char *arg)
             { "mozglue.dll", "?DllBlocklist_Initialize@@YAXI@Z", 0, REX_TIER_NT35 },
         };
         int i;
-        if (app[0]) known_neuter(app, path, tier);           /* the program's description says it */
+        if (app[0]) known_neuter(app, tmp, base, tier);      /* the program's description says it */
         else for (i = 0; i < (int)(sizeof NT / sizeof NT[0]); i++)
             if (tier <= NT[i].max && !rex_stricmp(base, NT[i].dll))
-                rexpe_neuter_export(path, NT[i].fn, NT[i].argbytes);
+                rexpe_neuter_export(tmp, NT[i].fn, NT[i].argbytes);
     }
     deploy(instdir, dir, "REXSHIM.DLL");
     deploy(instdir, dir, "REXCORE.DLL");
@@ -624,7 +639,29 @@ static int prep_inplace(const char *instdir, const char *arg)
             make_profile(instdir, path, prof, tier);
         }
     }
+    /* the original is kept, then the patched file takes its place */
+    SetFileAttributesA(backup, FILE_ATTRIBUTE_NORMAL);
+    if (!CopyFileA(path, backup, FALSE) || !replace_file(tmp, path)) {
+        DWORD e = GetLastError();
+        DeleteFileA(tmp);
+        ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
+        return 2;
+    }
     return 0;
+}
+/* One preparation at a time on the whole machine: a program's processes load
+ * the same DLLs at the same moment (a browser's content processes at their
+ * first start), and two of them preparing one file, or one loading it while
+ * the other still wrote it, ended in a crashed process (measured: Firefox
+ * started by its installer on NT 3.1 - "Gah. Your tab just crashed", while
+ * the second start, with everything prepared, was fine). */
+static int prep_inplace(const char *instdir, const char *arg)
+{
+    HANDLE m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare"); int r;
+    if (m) WaitForSingleObject(m, 600000);
+    r = prep_locked(instdir, arg);
+    if (m) { ReleaseMutex(m); CloseHandle(m); }
+    return r;
 }
 
 /* Does the program's folder hold DLLs of its own?  Such a program is
@@ -813,7 +850,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     deploy_rosrt(instdir, twindir, tier, tier == REX_TIER_WIN9X);
 
     /* (re)patch the twin if missing or stale */
-    if (!file_newer(twin, target)) {
+    if (!file_newer(twin, target) || !file_newer(twin, shimsrc) || !file_newer(twin, self)) {   /* (also after an update of RetroExtender) */
         char err[200];
         int rc = patch_one(target, twin, ini, instdir, twindir, force_core, auto_redir, uni_redir, tier, err, sizeof err);
         if (rc != REXPE_OK && rc != REXPE_ERR_NOTFOUND) {

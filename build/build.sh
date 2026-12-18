@@ -197,7 +197,7 @@ build_shim() {
             wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/$s.c" -fo="$OBJ/nt31-$s.obj" 2>"$OBJ/err" || { rm -f "$OBJ/nt31-$s.obj"; cat "$OBJ/err"; fail "wcc $s"; }
         done
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexshim_nt.exp" "$w1" "$w2" "$w3" "$w4" "$w5" "$w6" "$w7" "$w8" "$w9" "$w10" "$w11" "$w12" "$w13" "$w14" "$w15" "$w16" "$w17" "$w18" "$w19" "$w20" "$w21" "$w22" "$w23" "$w24" "$w25" "$w26" "$w27" "$w28" "$w29" "$w30" "$w31" "$w32" "$w33" "$w34" "$w35" "$w36" "$w37" "$w38" "$w39" "$w40" "$w41" "$w42" "$w43" "$w44" "$w45" "$w46" "$w47" "$w48" "$w49" "$w50" "$w51" "$w52" "$w53" "$w54" "$w55" "$w56" "$w57" "$w58" "$w59" "$w60" "$w61" "$w62" "$w63" "$w64" "$w65" "$w66" "$w67" "$w68" 2>/dev/null
-        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXSHIM.dll" \
+        wlink SYS nt_dll op quiet op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXSHIM.dll" \
             file {$w1 $w2 $w3 $w4 $w5 $w6 $w7 $w8 $w9 $w10 $w11 $w12 $w13 $w14 $w15 $w16 $w17 $w18 $w19 $w20 $w21 $w22 $w23 $w24 $w25 $w26 $w27 $w28 $w29 $w30 $w31 $w32 $w33 $w34 $w35 $w36 $w37 $w38 $w39 $w40 $w41 $w42 $w43 $w44 $w45 $w46 $w47 $w48 $w49 $w50 $w51 $w52 $w53 $w54 $w55 $w56 $w57 $w58 $w59 $w60 $w61 $w62 $w63 $w64 $w65 $w66 $w67 $w68} @"$OBJ/rexshim_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXSHIM link issue"
         [ -f "$BIN/x86/REXSHIM.dll" ] && say x86 dll "REXSHIM.dll"
     fi

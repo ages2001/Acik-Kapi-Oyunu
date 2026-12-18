@@ -13,12 +13,17 @@
  * left the page (measured: Mozilla's Firefox installer on NT 3.1 - the mouse
  * was the only way to "Next").
  *
- * A modal dialog's loop is the system's own; it offers every message to the
- * thread's WH_MSGFILTER hooks first (MSGF_DIALOGBOX).  REXSHIM sets such a
- * hook while a modal dialog it created runs, and handles the keys above for
- * dialogs that hold child dialogs; a program's own loop gets the same through
- * IsDialogMessage (bound to REXSHIM on these systems).  Every other dialog
- * and every other key is left to the system.  Windows NT 3.x only.
+ * REXSHIM handles the keys above for dialogs that hold child dialogs, in
+ * IsDialogMessage (bound to REXSHIM on these systems) - a program's own
+ * message loop calls it, and so does the loop of a modal dialog, which
+ * REXSHIM runs itself there (shimapi25.c, with EndDialog).  Every other
+ * dialog and every other key is left to the system.  Windows NT 3.x only.
+ *
+ * (A WH_MSGFILTER hook would reach the system's own modal loop too, but it is
+ * not safe on NT 3.1: with the hook on the installer's thread, the process
+ * vanished - no exception, no exit code - as soon as a second thread put its
+ * "please wait" dialog on top of the wizard.  Measured twice, with the hook
+ * set per thread and set only around the modal dialog.)
  */
 #define REXAPI
 #include <windows.h>
@@ -59,8 +64,8 @@ static int find76(const LIST76 *l, HWND w)
 static void focus76(HWND top, HWND w) { SendMessageA(top, WM_NEXTDLGCTL, (WPARAM)w, 1); }
 static void click76(HWND b)
 {
-    SendMessageA(b, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(1, 1));
-    SendMessageA(b, WM_LBUTTONUP, 0, MAKELPARAM(1, 1));
+    PostMessageA(b, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(1, 1));     /* (through the queue, as the mouse does it) */
+    PostMessageA(b, WM_LBUTTONUP, 0, MAKELPARAM(1, 1));
 }
 static int class76(HWND w, const char *name)
 {
@@ -120,18 +125,24 @@ static int nav76(MSG *m)
             HWND f = GetFocus(), b; LRESULT d; int id = IDOK;
             if (f && top76(f) == top && (SendMessageA(f, WM_GETDLGCODE, 0, 0) & (DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON))) {
                 if (IsWindowEnabled(f))
-                    SendMessageA(GetParent(f), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(f), BN_CLICKED), (LPARAM)f);
+                    PostMessageA(GetParent(f), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(f), BN_CLICKED), (LPARAM)f);
                 return 1;
             }
             d = SendMessageA(top, DM_GETDEFID, 0, 0);
             if (HIWORD(d) == DC_HASDEFID) id = LOWORD(d);
             b = GetDlgItem(top, id);
-            if (!b || IsWindowEnabled(b)) SendMessageA(top, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), (LPARAM)b);
+            /* as a click on the default button would do it: the focus goes to
+             * the button, and the command arrives through the message queue.
+             * (Sent from here, with the focus left inside the page, Mozilla's
+             * installer never came back from its "please wait" banner on
+             * NT 3.1 - measured; with a mouse click on Next it did.) */
+            if (b && IsWindowEnabled(b)) { focus76(top, b); PostMessageA(top, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), (LPARAM)b); }
+            else if (!b) PostMessageA(top, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), 0);
             return 1;
         }
         case VK_ESCAPE: case VK_CANCEL: {
             HWND b = GetDlgItem(top, IDCANCEL);
-            if (!b || IsWindowEnabled(b)) SendMessageA(top, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), (LPARAM)b);
+            if (!b || IsWindowEnabled(b)) PostMessageA(top, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), (LPARAM)b);
             return 1;
         }
         }
@@ -163,53 +174,13 @@ static int nav76(MSG *m)
     return 0;
 }
 
-/* The hook lives only while a modal dialog that REXSHIM created runs on the
- * thread (one hook however deep the dialogs nest).  A hook left on a thread
- * for good was fatal on NT 3.1: a thread that ended with it (the "please
- * wait" banner thread of an NSIS installer) took the whole process along,
- * without an exception (measured: Mozilla's installer vanished after the
- * banner). */
-static DWORD g_hslot = 0xFFFFFFFFUL, g_dslot = 0xFFFFFFFFUL;
-static long g_slots;
-
-static LRESULT CALLBACK hook76(int code, WPARAM wp, LPARAM lp)
-{
-    HHOOK h = (HHOOK)TlsGetValue(g_hslot);
-    if (code == MSGF_DIALOGBOX && lp && nav76((MSG *)lp)) return 1;
-    return h ? CallNextHookEx(h, code, wp, lp) : 0;
-}
 static int on76(void)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    if (g_slots != 2) {
-        if (rexl_cas(&g_slots, 1, 0) == 0) { g_hslot = TlsAlloc(); g_dslot = TlsAlloc(); rexl_cas(&g_slots, 2, 1); }
-        else while (g_slots != 2) Sleep(0);
-    }
-    return g_hslot != 0xFFFFFFFFUL && g_dslot != 0xFFFFFFFFUL;
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
-/* around a modal dialog (shimapi25.c) */
-void rexsh_dlgnav_begin(void)
-{
-    DWORD d;
-    if (!on76()) return;
-    d = (DWORD)(ULONG_PTR)TlsGetValue(g_dslot);
-    if (d == 0) TlsSetValue(g_hslot, (LPVOID)SetWindowsHookExA(WH_MSGFILTER, hook76, NULL, GetCurrentThreadId()));
-    TlsSetValue(g_dslot, (LPVOID)(ULONG_PTR)(d + 1));
-}
-void rexsh_dlgnav_end(void)
-{
-    DWORD d;
-    if (!on76()) return;
-    d = (DWORD)(ULONG_PTR)TlsGetValue(g_dslot);
-    if (d == 0) return;
-    TlsSetValue(g_dslot, (LPVOID)(ULONG_PTR)(d - 1));
-    if (d == 1) {
-        HHOOK h = (HHOOK)TlsGetValue(g_hslot);
-        TlsSetValue(g_hslot, NULL);
-        if (h) UnhookWindowsHookEx(h);
-    }
-}
+int rexsh_dlgnav_on(void) { return on76(); }
+int rexsh_dlgnav_msg(MSG *m) { return m && nav76(m); }
 
 /* a program's own message loop: the same keys, then the system's function */
 REXAPI BOOL WINAPI rex_IsDialogMessageA(HWND dlg, LPMSG m)
@@ -224,7 +195,7 @@ REXAPI BOOL WINAPI rex_IsDialogMessageW(HWND dlg, LPMSG m)
 }
 int rexsh_dlgnav_override(const char *name)
 {
-    DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(name, "IsDialogMessageA") || !lstrcmpA(name, "IsDialogMessageW") || !lstrcmpA(name, "IsDialogMessage");
+    if (!on76()) return 0;
+    return !lstrcmpA(name, "IsDialogMessageA") || !lstrcmpA(name, "IsDialogMessageW") || !lstrcmpA(name, "IsDialogMessage") ||
+           !lstrcmpA(name, "EndDialog");
 }

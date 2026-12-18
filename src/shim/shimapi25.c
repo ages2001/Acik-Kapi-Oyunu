@@ -110,8 +110,10 @@ static const WCHAR *face25(const WCHAR *f)
     return f;
 }
 
+/* a modal dialog whose message loop REXSHIM runs (NT 3.x, see dialog25) */
+typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable; } RX_MODAL;
 typedef struct RX_DLG {
-    DLGPROC proc; LPARAM lp; HFONT font; int center;
+    DLGPROC proc; LPARAM lp; HFONT font; int center; RX_MODAL *modal;
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
 } RX_DLG;
 
@@ -217,6 +219,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_GETFONT && !r && d->font) { SetWindowLongA(h, DWL_MSGRESULT, (LONG)(LONG_PTR)d->font); return TRUE; }
     if (m == WM_NCDESTROY) {
         RemovePropA(h, g_prop);
+        if (d->modal) { d->modal->gone = 1; d->modal->ended = 1; }
         if (d->font) DeleteObject(d->font);
         free25(d);
     }
@@ -323,8 +326,8 @@ static void cc25(const void *tmpl)
     }
 }
 
-void rexsh_dlgnav_begin(void);
-void rexsh_dlgnav_end(void);
+int rexsh_dlgnav_on(void);
+int rexsh_dlgnav_msg(MSG *m);
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
@@ -341,15 +344,49 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
     else oldfont25(tmpl, d);
     TlsSetValue(g_tls, d);
-    if (modal) {
-        rexsh_dlgnav_begin();                 /* shimapi76.c: keys in dialogs that hold dialogs, NT 3.x */
-        r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
-        rexsh_dlgnav_end();
+    if (modal && rexsh_dlgnav_on()) {
+        /* Windows NT 3.x: the modal loop is run here, so that every message
+         * passes REXSHIM's IsDialogMessage (shimapi76.c: the keys of dialogs
+         * that hold child dialogs).  As the system does it: the owner is
+         * disabled, the dialog is created like a modeless one and shown, and
+         * the loop ends when the dialog procedure calls EndDialog (bound to
+         * rex_EndDialog below) or the window is gone. */
+        RX_MODAL md; HWND dlg, owner = par; MSG msg;
+        memset(&md, 0, sizeof md);
+        while (owner && (GetWindowLongA(owner, GWL_STYLE) & WS_CHILD)) owner = GetParent(owner);
+        md.owner = owner;
+        if (owner && IsWindowEnabled(owner)) { md.reenable = 1; EnableWindow(owner, FALSE); }
+        d->modal = &md;
+        dlg = wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
+        if (!dlg || md.gone) {
+            if (md.reenable) { md.reenable = 0; EnableWindow(owner, TRUE); }
+            r = dlg ? md.result : -1;
+        } else {
+            if (!md.ended) ShowWindow(dlg, SW_SHOWNORMAL);
+            while (!md.ended) {
+                if (!(wide ? GetMessageW(&msg, NULL, 0, 0) : GetMessageA(&msg, NULL, 0, 0))) { PostQuitMessage((int)msg.wParam); break; }
+                if (md.ended) { if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg); break; }
+                if (rexsh_dlgnav_msg(&msg)) continue;
+                if (!(wide ? IsDialogMessageW(dlg, &msg) : IsDialogMessageA(dlg, &msg))) {
+                    TranslateMessage(&msg);
+                    if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg);
+                }
+            }
+            if (md.reenable) { md.reenable = 0; EnableWindow(owner, TRUE); }
+            r = md.result;
+            if (!md.gone) {
+                RX_DLG *d2 = (RX_DLG *)GetPropA(dlg, g_prop);
+                if (d2) d2->modal = NULL;
+                DestroyWindow(dlg);
+            }
+        }
+        d = NULL;                             /* (freed with the window, or below when it never came to life) */
     }
+    else if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
     else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0));
     rexsh_trace(((modal && r == -1) || (!modal && !r)) ? "dialog not created" : "dialog", isex25(tmpl) ? "extended template" : "classic template",
                 (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));
-    if (TlsGetValue(g_tls) == d) { TlsSetValue(g_tls, NULL); free25(d); }       /* the dialog never came to life */
+    { RX_DLG *pend = (RX_DLG *)TlsGetValue(g_tls); if (pend && (pend == d || !d)) { TlsSetValue(g_tls, NULL); free25(pend); } }   /* the dialog never came to life */
     free25(conv);
     return r;
 }
@@ -358,6 +395,23 @@ static const void *res25(HINSTANCE hi, const void *name, const void *type, int w
     HRSRC r = wide ? FindResourceW(hi, (LPCWSTR)name, (LPCWSTR)type) : FindResourceA(hi, (LPCSTR)name, (LPCSTR)type);
     HGLOBAL g = r ? LoadResource(hi, r) : NULL;
     return g ? LockResource(g) : NULL;
+}
+
+/* EndDialog for a modal dialog whose loop runs in dialog25 (NT 3.x): the
+ * result is kept, the owner comes back and the dialog is hidden, as the
+ * system does it; the loop then destroys the window.  Every other dialog:
+ * the system's EndDialog. */
+REXAPI BOOL WINAPI rex_EndDialog(HWND h, INT_PTR result)
+{
+    RX_DLG *d = h ? (RX_DLG *)GetPropA(h, g_prop) : NULL;
+    if (!d || !d->modal) return EndDialog(h, result);
+    d->modal->result = result;
+    d->modal->ended = 1;
+    if (d->modal->reenable) { d->modal->reenable = 0; EnableWindow(d->modal->owner, TRUE); }
+    SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (d->modal->owner && GetActiveWindow() == h) SetActiveWindow(d->modal->owner);
+    PostMessageA(h, WM_NULL, 0, 0);           /* wakes the loop */
+    return TRUE;
 }
 
 REXAPI INT_PTR WINAPI rex_DialogBoxIndirectParamA(HINSTANCE hi, LPCDLGTEMPLATEA t, HWND par, DLGPROC p, LPARAM l) { return dialog25(hi, t, par, p, l, 1, 0); }
