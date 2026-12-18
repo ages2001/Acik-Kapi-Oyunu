@@ -1357,11 +1357,22 @@ bind:
             }
         } else {
             /* Explorer: Desktop shortcut (app only) + Add/Remove entry */
-            char desktop[MAX_PATH], lnk[MAX_PATH];
+            char desktop[MAX_PATH], lnk[MAX_PATH], si[MAX_PATH]; int use_old_icons = 0;
+            /* icons with 32-bit colour only are drawn from Windows XP on;
+             * the systems before it show the generic icon for them
+             * (measured: Windows 95, the Desktop shortcut of RetroExtender's
+             * own setup) - they get <name>16.ICO, like Program Manager */
+            rex_strlcpy(si, *iconapp ? iconapp : appexe, MAX_PATH);
+            {
+                DWORD v = GetVersion();
+                int old = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0);
+                if (old && *iconapp) icon_for_progman(iconapp, si);
+                use_old_icons = old;
+            }
             if (rex_desktop_dir(desktop, MAX_PATH)) {
                 wsprintfA(lnk, "%s\\%s.lnk", desktop, scName);
                 if (rex_make_lnk(lnk, appexe, *appargs ? appargs : NULL, instdir,
-                                 (*iconapp?iconapp:appexe), 0, name))
+                                 si, 0, name))
                     logline("LNK", lnk);
             }
             /* Add/Remove Programs */
@@ -1384,7 +1395,7 @@ bind:
                         }
                     }
                     RegSetValueExA(k,"UninstallString",0,REG_SZ,(const BYTE*)unincmd,lstrlenA(unincmd)+1);
-                    if (*iconapp) RegSetValueExA(k,"DisplayIcon",0,REG_SZ,(const BYTE*)iconapp,lstrlenA(iconapp)+1);
+                    if (*iconapp) { const char *di = use_old_icons ? si : iconapp; RegSetValueExA(k,"DisplayIcon",0,REG_SZ,(const BYTE*)di,lstrlenA(di)+1); }
                     RegSetValueExA(k,"NoModify",0,REG_DWORD,(const BYTE*)&one,sizeof one);
                     RegSetValueExA(k,"NoRepair",0,REG_DWORD,(const BYTE*)&one,sizeof one);
                     RegCloseKey(k);

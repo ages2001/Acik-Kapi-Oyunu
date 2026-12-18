@@ -852,6 +852,12 @@ Windows 95 loader's rules for patched images. **by ages2001**
   PACKS.INI): no second "restart Windows" for WINSIMD.
 - The Watcom-built REXLDR, REXSETUP and REXUNINS carry their icon and version
   resource (the icons of the RetroExtender group were the generic ones).
+- **Icon files** (`tools/icowrite.py`, used by `mkicons.py` and `mkappico.py`):
+  the .ICO files held PNG-compressed 32-bit images only, which no Windows
+  before Vista reads - Windows 95 showed the generic icon for RetroExtender's
+  programs and for its Desktop shortcut (measured).  They now hold
+  uncompressed 16-colour and 32-bit images; shortcuts and Add/Remove entries
+  on the systems before XP use the 16-colour file.
 - A twin made by an older RetroExtender is made again after an update.
 - **Thread-local storage of DLLs loaded at run time** (`rexcore.c`
   `RexTlsEntry`, `rexpe.c` `rexpe_tls_entry`): the loaders before Windows
@@ -1051,6 +1057,13 @@ Windows 95 loader's rules for patched images. **by ages2001**
   installer starts itself from its Finish page shows the New Tab page too
   (`FF31SETUP-launched.png`, behind Firefox's own "primary browser"
   question) - before the environment fix it showed a crashed tab.
+- **RetroExtender's own setup on Windows 95 RTM** (2026-12-18): installs to
+  `C:\REXAPPS\REX`, Desktop shortcut with the RetroExtender icon
+  (`REXSETUP95-desktop.png`), the program dialog (`REXLDR95-open.png`); a
+  probe run through REXLDR gets the exact InterlockedIncrement results
+  (`iltest-win95.txt`: Windows 95 itself returns 1 for every positive
+  result; `iltest-win95-rex.txt`).  Windows 95 has no GetEnvironmentStringsW
+  result and no CreateProcessW (`envtest-win95.txt`).
 - **UltraISO 9.7 on Windows NT 3.1**: main window with both file lists,
   menus, the system's file dialogs; a file added to a new image, saved as
   `D:\REXTEST.ISO`; the ISO read back on the build machine, content

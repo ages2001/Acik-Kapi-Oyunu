@@ -1,0 +1,6 @@
+ENVTEST version c0000004
+GetEnvironmentStrings     3d 43 3a 3d 43 3a 5c 52 45 58 54 00 54 4d 50 3d 43 3a 5c 57 49 4e 44 4f 57 53 5c 54 45 4d 50 00 54 45 4d 50 3d 43 3a 5c 57 49 4e 44 4f 57 53 5c 
+GetEnvironmentStringsA    3d 43 3a 3d 43 3a 5c 52 45 58 54 00 54 4d 50 3d 43 3a 5c 57 49 4e 44 4f 57 53 5c 54 45 4d 50 00 54 45 4d 50 3d 43 3a 5c 57 49 4e 44 4f 57 53 5c 
+GetEnvironmentStringsW    (null)
+CreateProcessW with a UTF-16 environment and CREATE_UNICODE_ENVIRONMENT: FAILED (error 120)
+done

@@ -1,0 +1,14 @@
+ILTEST version c0000004 host KERNEL32
+increment: variable -1 returned -1
+increment: variable 0 returned 0
+increment: variable 1 returned 1
+increment: variable 2 returned 1  <- not the new value
+increment: variable 3 returned 1  <- not the new value
+increment: variable 100001 returned 1  <- not the new value
+decrement: variable 2 returned 1  <- not the new value
+decrement: variable 1 returned 1
+decrement: variable 0 returned 0
+decrement: variable -1 returned -1
+decrement: variable -2 returned -1  <- not the new value
+5 of 11 results are not the new value
+done

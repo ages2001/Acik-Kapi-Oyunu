@@ -56,6 +56,11 @@ Windows NT 3.1
     ignores CREATE_UNICODE_ENVIRONMENT), INITEST, SCTEST, DPTEST.
 
 Windows 95 RTM
+  * RetroExtender's own setup (2026-12-18): C:\REXAPPS\REX, Desktop
+    shortcut with its icon, the program dialog; ILTEST through REXLDR
+    (exact InterlockedIncrement results; 95 itself returns 1 for every
+    positive result).  Not looked at: the Add/Remove Programs entry, the
+    uninstaller.
   * Firefox 115 ESR with local pages: UI, many scripts, colour emoji, SVG
     text, 19+ minutes without a fault. IndexedDB fixed.
   * Flash Player 32 (FLASHWIN) with the WINSIMD 1.3 VxD: install, restart,
@@ -77,11 +82,9 @@ This round (2026-12-18) - run on NT 3.1 only, built for every system
     4.0, Windows 9x and 2000 / XP: not run there.  On Windows 9x the TLS
     path uses a TlsAlloc slot and covers only threads that start after the
     DLL was loaded (and the one loading it).
-  * Batch 75 on Windows 95: the rule is measured at install time, the
-    result on 95 has not been looked at.
   * Known programs (APPS) other than Firefox 115; REXCFG's program dialog;
-    RetroExtender's own setup and its Desktop shortcut on 95 / NT 4.0 /
-    2000 / XP; the x64 binaries.
+    RetroExtender's own setup on NT 3.5x / NT 4.0 / 98 / 2000 / XP; the
+    x64 binaries.
 
 REXSHIM batches
   47  SHLWAPI ANSI helpers.
@@ -162,7 +165,7 @@ NT 3.1 - found this round, still open
     program started directly from its own icon still uses the old ones.
   * x64 programs through the x86 REXLDR (XP x64): not wired (no X64
     folder in SETUP yet).
-  * RetroExtender's own setup has been run on NT 3.1 only.
+  * RetroExtender's own setup has been run on NT 3.1 and Windows 95 only.
 
 NT 3.1 - original Firefox 115 installer
   * Setup completes; launching Firefox fails at mozglue's delay load of

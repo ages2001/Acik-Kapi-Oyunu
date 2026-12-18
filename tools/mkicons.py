@@ -7,8 +7,8 @@
 #   res/REXUNIN.ICO  uninstall icon (the app icon with a red X overlay)
 #   res/*.png        preview renders
 #
-# Each ICO carries 48/32/16 px images; a 16-colour 32/16 px pair is added via
-# icotool for the NT 3.x tier.  Run from the project root.
+# Each ICO carries 16-colour 32/16 px images and 32-bit 48/32/16 px images,
+# all uncompressed (tools/icowrite.py).  Run from the project root.
 
 import os, subprocess
 from PIL import Image, ImageDraw
@@ -78,29 +78,15 @@ uni_imgs = {s: add_red_x(app_imgs[s]) for s in sizes}
 app_imgs[48].save(os.path.join(OUT, "REXAPP.png"))
 uni_imgs[48].save(os.path.join(OUT, "REXUNIN.png"))
 
-# 32bpp multi-size ICO via PIL
-app_imgs[48].save(os.path.join(OUT, "REXAPP.ICO"),
-                  sizes=[(48,48),(32,32),(24,24),(16,16)])
-uni_imgs[48].save(os.path.join(OUT, "REXUNIN.ICO"),
-                  sizes=[(48,48),(32,32),(24,24),(16,16)])
+# 16-colour + 32-bit images, uncompressed (tools/icowrite.py): every Windows
+# from NT 3.1 on finds an image it can draw
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from icowrite import write_ico
+write_ico(os.path.join(OUT, "REXAPP.ICO"), app_imgs[48])
+write_ico(os.path.join(OUT, "REXUNIN.ICO"), uni_imgs[48])
 
-# 16-colour companions for NT 3.x via icotool (if available)
-def write_16c(imgs, base):
-    pngs = []
-    for s in (32, 16):
-        p = os.path.join(OUT, f"_{base}{s}_16c.png")
-        imgs[s].convert("RGB").quantize(colors=16).save(p)
-        pngs.append(p)
-    out = os.path.join(OUT, f"{base}16.ICO")
-    try:
-        subprocess.run(["icotool","-c","-o",out,*pngs], check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception as e:
-        print("icotool 16c skip:", e)
-    for p in pngs:
-        try: os.remove(p)
-        except OSError: pass
-
-write_16c(app_imgs, "REXAPP")
-write_16c(uni_imgs, "REXUNIN")
+# 16-colour companions (for packages' Program Manager items)
+write_ico(os.path.join(OUT, "REXAPP16.ICO"), app_imgs[48], deep=(), flat=(32, 16))
+write_ico(os.path.join(OUT, "REXUNIN16.ICO"), uni_imgs[48], deep=(), flat=(32, 16))
 print("icons written to", os.path.normpath(OUT))

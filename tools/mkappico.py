@@ -93,8 +93,11 @@ def add_red_x(img):
 
 
 def write_ico(path, base):
-    base.resize((48, 48), Image.LANCZOS).save(
-        path, sizes=[(48, 48), (32, 32), (24, 24), (16, 16)])
+    # uncompressed 16-colour and 32-bit images (tools/icowrite.py): a file
+    # with PNG images or with 32-bit images only shows as the generic icon on
+    # the systems RetroExtender is for
+    from icowrite import write_ico as w
+    w(path, base)
 
 
 def write_16c(path, base):

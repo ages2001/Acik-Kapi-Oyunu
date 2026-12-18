@@ -1,0 +1,14 @@
+ILTEST version 1db10106 host KERNEL32
+increment: variable -1 returned -1
+increment: variable 0 returned 0
+increment: variable 1 returned 1
+increment: variable 2 returned 2
+increment: variable 3 returned 3
+increment: variable 100001 returned 100001
+decrement: variable 2 returned 2
+decrement: variable 1 returned 1
+decrement: variable 0 returned 0
+decrement: variable -1 returned -1
+decrement: variable -2 returned -2
+0 of 11 results are not the new value
+done
