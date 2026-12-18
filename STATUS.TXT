@@ -150,6 +150,14 @@ NT 3.51 - Firefox 115 (reported by the user, 2026-11-23, screenshot)
     (2026-12-17; SPITEST before: Arial cell 8 / ascent 6, after: cell 14 /
     ascent 11; docs/img/FF351B.png, FF351A.png).
 
+NT 3.51 - found this round, still open (2026-12-18)
+  * RetroExtender's own setup installs and makes its Program Manager group
+    (seen).  Mozilla's Firefox 115 installer started through REXLDR does
+    NOT come up: FFSETUP.EXE (the self-extractor) starts and then both of
+    its threads wait (REX_HANGDUMP: WaitForSingleObjectEx in each); no
+    window, no extraction after ten minutes.  The same file works on
+    NT 3.1.  Cause not measured yet.
+
 NT 3.1 - found this round, still open
   * Mozilla's DLL blocklist initialiser is switched off on NT 3.x
     (Neuter=): a critical section it would initialise stays zero, and
@@ -165,7 +173,8 @@ NT 3.1 - found this round, still open
     program started directly from its own icon still uses the old ones.
   * x64 programs through the x86 REXLDR (XP x64): not wired (no X64
     folder in SETUP yet).
-  * RetroExtender's own setup has been run on NT 3.1 and Windows 95 only.
+  * RetroExtender's own setup has been run on NT 3.1, NT 3.51 and
+    Windows 95 only.
 
 NT 3.1 - original Firefox 115 installer
   * Setup completes; launching Firefox fails at mozglue's delay load of
