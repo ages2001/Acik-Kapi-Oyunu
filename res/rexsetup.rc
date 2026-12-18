@@ -2,8 +2,8 @@
 #include <winver.h>
 1 ICON "REXAPP.ICO"
 1 VERSIONINFO
-FILEVERSION 0,4,0,0
-PRODUCTVERSION 0,4,0,0
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
 FILEOS 0x4L
 FILETYPE 0x1L
 BEGIN
@@ -13,11 +13,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName",      "ages2001"
       VALUE "FileDescription",  "RetroExtender Setup"
-      VALUE "FileVersion",      "0.4.0"
+      VALUE "FileVersion",      "1.0"
       VALUE "InternalName",     "REXSETUP"
       VALUE "OriginalFilename", "REXSETUP.EXE"
       VALUE "ProductName",      "RetroExtender"
-      VALUE "ProductVersion",   "0.4.0"
+      VALUE "ProductVersion",   "1.0"
       VALUE "LegalCopyright",   "Copyright (C) 2026 ages2001"
     END
   END

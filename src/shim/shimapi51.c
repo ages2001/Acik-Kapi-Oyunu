@@ -499,13 +499,12 @@ typedef struct {
     char tmp[MAX_PATH * 2], ar[L51_ARGS * 2], cmdraw[L51_ARGS * 2 + MAX_PATH + 4], cmd[L51_ARGS * 2 + MAX_PATH + 8];
     char c2[L51_ARGS * 2 + MAX_PATH * 4 + 64];
 } P51;
+REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n);
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
     const WCHAR *sub = NULL; int k, kind = -1, r;
     DWORD inst = 0; HCONV conv; HSZ svc; P51 *v;
-    typedef DWORD (WINAPI *GSP)(LPCSTR, LPSTR, DWORD);
-    GSP gsp = (GSP)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA");
     if (!is9x51() && GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;   /* a real shell */
     if (is9x51()) return;                              /* Windows 9x always has its shell */
     v = (P51 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *v);
@@ -528,13 +527,18 @@ static void progman51(L51 *o, const WCHAR *file)
     /* the command line: the target as Program Manager can start it (the
      * short name where the system has one, else quoted when it has spaces) */
     w2a51(o->path, v->tmp, MAX_PATH);
-    if (gsp && gsp(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
+    if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     if (strchr(v->tmp, ' ')) wsprintfA(v->tgt, "\"%s\"", v->tmp); else strcpy(v->tgt, v->tmp);
     w2a51(o->args, v->ar, sizeof v->ar);
     if (v->ar[0]) wsprintfA(v->cmdraw, "%s %s", v->tgt, v->ar); else strcpy(v->cmdraw, v->tgt);
     arg51(v->cmd, sizeof v->cmd, v->cmdraw);
     w2a51(o->icon[0] ? o->icon : o->path, v->tmp, sizeof v->tmp); arg51(v->icon, sizeof v->icon, v->tmp);
-    w2a51(o->dir, v->tmp, sizeof v->tmp); arg51(v->wd, sizeof v->wd, v->tmp);
+    /* the working directory too: Program Manager refuses one with a blank in
+     * it ("The working directory is invalid" - measured on NT 3.1 with the
+     * item Mozilla's installer makes for "...\Mozilla Firefox") */
+    w2a51(o->dir, v->tmp, sizeof v->tmp);
+    if (v->tmp[0] && rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
+    arg51(v->wd, sizeof v->wd, v->tmp);
     if (DdeInitializeA(&inst, dde51, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) { HeapFree(GetProcessHeap(), 0, v); return; }
     svc = DdeCreateStringHandleA(inst, "PROGMAN", CP_WINANSI);
     conv = DdeConnect(inst, svc, svc, NULL);

@@ -17,7 +17,7 @@ static const char *const REX_SHIM_APIS[] = {
     "GetHandleInformation", "SetHandleInformation", "GetProcessAffinityMask",
     "SetThreadAffinityMask", "GetProcessHeaps", "HeapCompact", "HeapLock", "HeapUnlock",
     "HeapValidate", "HeapWalk", "IsValidLocale", "AreFileApisANSI", "GetSystemTimeAdjustment",
-    "GetDateFormatA", "GetTimeFormatA", "SystemTimeToTzSpecificLocalTime", "GetShortPathNameW",
+    "GetDateFormatA", "GetTimeFormatA", "SystemTimeToTzSpecificLocalTime", "GetShortPathNameW", "GetShortPathNameA",
     "CreateIoCompletionPort", "PostQueuedCompletionStatus", "GetQueuedCompletionStatus",
     "CancelIo", "CopyFileExW", "GetDiskFreeSpaceExW", "GetDiskFreeSpaceExA", "SHGetDiskFreeSpaceExA", "SHGetDiskFreeSpaceExW", "GetFileAttributesExA",
     "GetFileAttributesExW", "FindFirstFileExW", "GetLongPathNameW", "SignalObjectAndWait",

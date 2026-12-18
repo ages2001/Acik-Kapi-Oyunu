@@ -388,6 +388,23 @@ REXAPI DWORD WINAPI rex_GetShortPathNameW(LPCWSTR l, LPWSTR s, DWORD n)
     return rexsh_pathname11(l, s, n, 1);                /* below, with GetLongPathNameW */
 }
 
+/* Windows NT 3.1 has neither form; the ANSI one through the Unicode one */
+REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n)
+{
+    typedef DWORD (WINAPI *PA)(LPCSTR, LPSTR, DWORD);
+    PA a = (PA)host11("KERNEL32.DLL", "GetShortPathNameA");
+    WCHAR wl[MAX_PATH], ws[MAX_PATH]; char out[MAX_PATH]; DWORD r; int k;
+    if (a) return a(l, s, n);
+    if (!l || !MultiByteToWideChar(CP_ACP, 0, l, -1, wl, MAX_PATH)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    r = rexsh_pathname11(wl, ws, MAX_PATH, 1);
+    if (!r || r >= MAX_PATH) return 0;
+    k = WideCharToMultiByte(CP_ACP, 0, ws, -1, out, MAX_PATH, NULL, NULL);
+    if (k <= 0) return 0;
+    if ((DWORD)k > n || !s) return (DWORD)k;            /* the size needed, with the terminator */
+    lstrcpyA(s, out);
+    return (DWORD)k - 1;
+}
+
 /* ---- user-mode I/O completion ports -----------------------------------
  *
  * Windows NT 3.1 and Windows 9x have no I/O completion ports.  A port here is

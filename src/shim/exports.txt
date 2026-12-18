@@ -543,6 +543,7 @@ GetDateFormatA                           rex_GetDateFormatA
 GetTimeFormatA                           rex_GetTimeFormatA
 SystemTimeToTzSpecificLocalTime          rex_SystemTimeToTzSpecificLocalTime
 GetShortPathNameW                        rex_GetShortPathNameW
+GetShortPathNameA                        rex_GetShortPathNameA
 CreateIoCompletionPort                   rex_CreateIoCompletionPort
 PostQueuedCompletionStatus               rex_PostQueuedCompletionStatus
 GetQueuedCompletionStatus                rex_GetQueuedCompletionStatus
@@ -3198,7 +3199,6 @@ GetProcessVersion                                rexb_GetProcessVersion
 GetProcessWorkingSetSize                         rexb_GetProcessWorkingSetSize
 GetProcessWorkingSetSizeEx                       rexb_GetProcessWorkingSetSizeEx
 GetProcessorSystemCycleTime                      rexb_GetProcessorSystemCycleTime
-GetShortPathNameA                                rexb_GetShortPathNameA
 GetStringScripts                                 rexb_GetStringScripts
 GetSystemDefaultLocaleName                       rexb_GetSystemDefaultLocaleName
 GetSystemFileCacheSize                           rexb_GetSystemFileCacheSize

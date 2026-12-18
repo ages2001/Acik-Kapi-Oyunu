@@ -197,10 +197,31 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
             if (MessageBoxA(NULL, q, REX_NAME " - Setup",
                             MB_YESNO | MB_ICONQUESTION) != IDYES) continue;
         }
-        rex_path_join(instdir, id, dir, MAX_PATH);
-        if (run_in_dir(dir, apply)) {
-            logline("PACK", id);
-            if (rex_ini_get_bool(ini, sect, "Reboot", 0)) g_reboot = 1;
+        {   /* Version= (and Present=<key under HKEY_LOCAL_MACHINE>): a pack that
+             * an earlier Setup applied in this version, and whose key is
+             * still there, is not applied again - no second "restart
+             * Windows" for a driver that is already running */
+            const char *ver = rex_ini_get(ini, sect, "Version", ""), *pres = rex_ini_get(ini, sect, "Present", "");
+            char have[64]; DWORD cb = sizeof have, ty = 0; HKEY k; int same = 0;
+            have[0] = 0;
+            if (*ver && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+                if (RegQueryValueExA(k, id, NULL, &ty, (BYTE *)have, &cb) == ERROR_SUCCESS && ty == REG_SZ) same = !lstrcmpiA(have, ver);
+                RegCloseKey(k);
+            }
+            if (same && *pres) {
+                if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, pres, 0, KEY_READ, &k) == ERROR_SUCCESS) RegCloseKey(k); else same = 0;
+            }
+            if (same) { logline("PACKKEPT", id); continue; }
+            rex_path_join(instdir, id, dir, MAX_PATH);
+            if (run_in_dir(dir, apply)) {
+                DWORD disp;
+                logline("PACK", id);
+                if (rex_ini_get_bool(ini, sect, "Reboot", 0)) g_reboot = 1;
+                if (*ver && RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+                    RegSetValueExA(k, id, 0, REG_SZ, (const BYTE *)ver, (DWORD)lstrlenA(ver) + 1);
+                    RegCloseKey(k);
+                }
+            }
         }
     }
     rex_ini_free(ini);

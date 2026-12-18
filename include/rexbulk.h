@@ -390,7 +390,7 @@ static const char *const REX_BULK_APIS[] = {
     "GetPrivateProfileSectionNamesW", "GetPrivateProfileStructA", "GetPrivateProfileStructW",
     "GetProcessDEPPolicy", "GetProcessGroupAffinity", "GetProcessInformation", "GetProcessIoCounters",
     "GetProcessMitigationPolicy", "GetProcessPriorityBoost", "GetProcessVersion", "GetProcessWorkingSetSize",
-    "GetProcessWorkingSetSizeEx", "GetProcessorSystemCycleTime", "GetShortPathNameA", "GetStringScripts",
+    "GetProcessWorkingSetSizeEx", "GetProcessorSystemCycleTime", "GetStringScripts",
     "GetSystemDefaultLocaleName", "GetSystemFileCacheSize", "GetSystemFirmwareTable",
     "GetSystemRegistryQuota", "GetSystemWindowsDirectoryA", "GetSystemWow64DirectoryA",
     "GetSystemWow64DirectoryW", "GetThreadErrorMode", "GetThreadIOPendingFlag", "GetThreadIdealProcessorEx",

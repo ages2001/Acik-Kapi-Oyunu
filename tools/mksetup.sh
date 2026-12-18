@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# mksetup.sh - build RetroExtender's own setup package (the SETUP folder of a release)
+# by ages2001
+#
+#   tools/mksetup.sh [OUT_DIR]            default: ./SETUP
+#
+# SETUP\REXSETUP.EXE installs RetroExtender itself: the launcher (REXLDR.EXE)
+# with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXCFG, REXPATCH),
+# DirectWrite (REXDW.DLL) and the fonts (REXFONTS\) for programs that need
+# them, the ReactOS runtime DLLs (ROSRT\), the descriptions of known programs
+# (APPS\, tools/mkapps.py), WINSIMD for the systems that need it, the manual
+# and the licence.  Every name is 8.3, so the folder can be copied to any
+# medium.  Needs the built binaries in bin/x86 and the runtime/ folders
+# (tools/fetchpacks.sh, tools/mkdwrite.sh).
+set -eu
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="${1:-$HERE/SETUP}"
+PAY="$(mktemp -d)"
+trap 'rm -rf "$PAY"' EXIT
+cp "$HERE/bin/x86/REXLDR.exe"   "$PAY/REXLDR.EXE"
+cp "$HERE/bin/x86/REXPATCH.exe" "$PAY/REXPATCH.EXE"
+python3 "$HERE/tools/mkapps.py" "$PAY/APPS" "$HERE/packages"
+# the manual and the licence as text files with DOS line ends (Notepad of every Windows shows them)
+sed 's/\r$//; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"
+sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
+python3 "$HERE/tools/mkpkg.py" "$HERE/packages/REX" "$PAY" "$OUT" REXLDR.EXE REX \
+    --rosrt "$HERE/runtime/rosrt" --winsimd "$HERE/runtime/winsimd" \
+    --fonts "$HERE/runtime/fonts" --dwrite "$HERE/runtime/dwrite"
+# every name must be 8.3
+bad="$(cd "$OUT" && find . | awk -F/ '{ n=$NF; if (n==".") next; split(n,a,"."); if (length(a[1])>8 || length(a[2])>3 || n ~ /\..*\./) print }')"
+[ -z "$bad" ] || { echo "names that are not 8.3:"; echo "$bad"; exit 1; }
+echo "$OUT  ($(du -sh "$OUT" | cut -f1))"

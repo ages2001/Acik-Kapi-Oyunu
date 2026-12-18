@@ -323,10 +323,12 @@ static void cc25(const void *tmpl)
     }
 }
 
+void rexsh_dlgnav_thread(void);
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
     RX_DLG *d; void *conv = NULL; const void *use = tmpl; INT_PTR r;
+    rexsh_dlgnav_thread();                    /* shimapi76.c: keys in dialogs that hold dialogs, NT 3.x */
     if (tmpl) cc25(tmpl);
     if (!tmpl || !noex25()) {
         if (modal) return wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
