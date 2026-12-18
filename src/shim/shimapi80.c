@@ -20,6 +20,12 @@
  *     push ebp / mov ebp,esp / push the 4 arguments / call proc /
  *     mov esp,ebp / pop ebp / ret 16
  *
+ * RegisterClass / RegisterClassEx on Windows NT 3.x keep a class whose
+ * hInstance is NULL under NULL; CreateWindowEx with the program's module
+ * then does not find it (ERROR_CANNOT_FIND_WND_CLASS - Process Explorer 17
+ * registers its main class so; measured with CWTEST).  Later Windows take
+ * the program's module, which REXSHIM fills in there.
+ *
  * Procedures of the system's own DLLs, the A/W translation handles USER32
  * gives out (0xFFFFxxxx) and thunks already made are passed unchanged.
  * Bound only there (rexh_wndproc in rexhost.h, rexsh_wndproc_override).
@@ -28,11 +34,12 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "../common/rexlegacy.h"
 
 #define TH80 32                       /* bytes per thunk */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
-static CRITICAL_SECTION g_cs80; static LONG g_csinit80;
+static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
 
 static int nt3x80(void)
 {
@@ -42,7 +49,7 @@ static int nt3x80(void)
 
 static void lock80(void)
 {
-    if (InterlockedExchange(&g_csinit80, 1) == 0) { InitializeCriticalSection(&g_cs80); g_csinit80 = 2; }
+    if (rexl_cas(&g_csinit80, 1, 0) == 0) { InitializeCriticalSection(&g_cs80); g_csinit80 = 2; }
     while (g_csinit80 != 2) Sleep(0);
     EnterCriticalSection(&g_cs80);
 }
@@ -127,9 +134,36 @@ REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { return SetWindow
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
 
+/* a window class as NT 4.0 and later read it: the program's module for a
+ * NULL hInstance, the procedure behind the thunk (WNDCLASSA and WNDCLASSW
+ * have the same layout) */
+void rexsh_class_fix(WNDCLASSW *c)
+{
+    if (!c || !nt3x80()) return;
+    if (!c->hInstance) c->hInstance = GetModuleHandleA(NULL);
+    c->lpfnWndProc = (WNDPROC)rexsh_wndproc_thunk((ULONG_PTR)c->lpfnWndProc);
+}
+
+REXAPI ATOM WINAPI rex_RegisterClassW(const WNDCLASSW *c)
+{
+    WNDCLASSW w;
+    if (!c) return RegisterClassW(c);
+    w = *c; rexsh_class_fix(&w);
+    return RegisterClassW(&w);
+}
+REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
+{
+    WNDCLASSA w;
+    if (!c) return RegisterClassA(c);
+    w = *c; rexsh_class_fix((WNDCLASSW *)&w);
+    return RegisterClassA(&w);
+}
+
 int rexsh_wndproc_override(const char *name)
 {
     if (!nt3x80()) return 0;
     return !lstrcmpA(name, "SetWindowLongW") || !lstrcmpA(name, "SetWindowLongA") ||
-           !lstrcmpA(name, "SetClassLongW") || !lstrcmpA(name, "SetClassLongA");
+           !lstrcmpA(name, "SetClassLongW") || !lstrcmpA(name, "SetClassLongA") ||
+           !lstrcmpA(name, "RegisterClassW") || !lstrcmpA(name, "RegisterClassA") ||
+           !lstrcmpA(name, "RegisterClassExW") || !lstrcmpA(name, "RegisterClassExA");
 }

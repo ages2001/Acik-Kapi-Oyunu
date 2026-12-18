@@ -539,6 +539,8 @@ static const char *const REX_SHIM_APIS[] = {
     "WinStationConnectW", "WinStationShadow", "WinStationGetProcessSid",
     /* batch 80: stack-safe window procedures on NT 3.x */
     "SetWindowLongW", "SetWindowLongA", "SetClassLongW", "SetClassLongA",
+    /* batch 80:  */
+    "RegisterClassW", "RegisterClassA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

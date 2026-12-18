@@ -1901,6 +1901,9 @@ SetWindowLongW                           rex_SetWindowLongW
 SetWindowLongA                           rex_SetWindowLongA
 SetClassLongW                            rex_SetClassLongW
 SetClassLongA                            rex_SetClassLongA
+# shimapi80.c: 
+RegisterClassW                           rex_RegisterClassW
+RegisterClassA                           rex_RegisterClassA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

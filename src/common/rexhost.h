@@ -420,15 +420,18 @@ static int rexh_dlgnav(const char *fn)
     return !lstrcmpA(fn, "IsDialogMessageA") || !lstrcmpA(fn, "IsDialogMessageW") || !lstrcmpA(fn, "IsDialogMessage") ||
            !lstrcmpA(fn, "EndDialog");
 }
-/* SetWindowLong / SetClassLong on Windows NT 3.x: REXSHIM calls the window
- * procedures programs install through a thunk that restores the stack, as
- * later USER32 does (shimapi80.c). */
+/* SetWindowLong / SetClassLong / RegisterClass(Ex) on Windows NT 3.x:
+ * REXSHIM calls the window procedures programs install through a thunk that
+ * restores the stack, as later USER32 does, and gives classes without an
+ * hInstance the program's module (shimapi80.c). */
 static int rexh_wndproc(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !lstrcmpA(fn, "SetWindowLongW") || !lstrcmpA(fn, "SetWindowLongA") ||
-           !lstrcmpA(fn, "SetClassLongW") || !lstrcmpA(fn, "SetClassLongA");
+           !lstrcmpA(fn, "SetClassLongW") || !lstrcmpA(fn, "SetClassLongA") ||
+           !lstrcmpA(fn, "RegisterClassW") || !lstrcmpA(fn, "RegisterClassA") ||
+           !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA");
 }
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle

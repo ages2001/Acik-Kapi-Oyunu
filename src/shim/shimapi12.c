@@ -1007,13 +1007,17 @@ REXAPI BOOL WINAPI rex_GetComboBoxInfo(HWND h, LPVOID ci)
 }
 /* WNDCLASSEXW = cbSize, style, lpfnWndProc, cbClsExtra, cbWndExtra, hInstance, hIcon, hCursor,
  * hbrBackground, lpszMenuName, lpszClassName, hIconSm  ==  UINT + WNDCLASSW + HICON */
+void rexsh_class_fix(WNDCLASSW *c);       /* shimapi80.c: NT 3.x class fields */
 REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
 {
     typedef ATOM (WINAPI *P)(const BYTE *);
     P n = (P)U32("RegisterClassExW");
-    if (n) return n(wc);
-    if (!wc) return 0;
-    return RegisterClassW((const WNDCLASSW *)(wc + sizeof(UINT)));
+    BYTE cp[sizeof(UINT) + sizeof(WNDCLASSW) + sizeof(HICON)];
+    if (!wc) return n ? n(wc) : 0;
+    memcpy(cp, wc, sizeof cp);
+    rexsh_class_fix((WNDCLASSW *)(cp + sizeof(UINT)));
+    if (n) return n(cp);
+    return RegisterClassW((const WNDCLASSW *)(cp + sizeof(UINT)));
 }
 REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls, BYTE *wc)
 {

@@ -172,13 +172,17 @@ REXAPI BOOL WINAPI rex_IsTextUnicode(const void *buf, int cb, LPINT res)
 /*  user32                                                                  */
 /* ======================================================================== */
 /* WNDCLASSEXA = { UINT cbSize; WNDCLASSA; HICON hIconSm } */
+void rexsh_class_fix(WNDCLASSW *c);       /* shimapi80.c: NT 3.x class fields */
 REXAPI ATOM WINAPI rex_RegisterClassExA(const BYTE *wc)
 {
     typedef ATOM (WINAPI *P)(const BYTE *);
     P n = (P)host19("USER32.DLL", "RegisterClassExA");
-    if (n) return n(wc);
-    if (!wc) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    return RegisterClassA((const WNDCLASSA *)(wc + sizeof(UINT)));       /* no small icon before 95 / NT 3.51 */
+    BYTE cp[sizeof(UINT) + sizeof(WNDCLASSA) + sizeof(HICON)];
+    if (!wc) { if (n) return n(wc); SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    memcpy(cp, wc, sizeof cp);
+    rexsh_class_fix((WNDCLASSW *)(cp + sizeof(UINT)));
+    if (n) return n(cp);
+    return RegisterClassA((const WNDCLASSA *)(cp + sizeof(UINT)));       /* no small icon before 95 / NT 3.51 */
 }
 REXAPI BOOL WINAPI rex_GetClassInfoExA(HINSTANCE hi, LPCSTR cls, BYTE *wc)
 {
