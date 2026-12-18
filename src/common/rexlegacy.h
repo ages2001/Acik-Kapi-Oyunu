@@ -30,6 +30,16 @@ static __inline long rexl_cas(long volatile *p, long xchg, long cmp)
 { return __sync_val_compare_and_swap(p, cmp, xchg); }
 #endif
 
+/* add to a counter and return its new value.  (InterlockedIncrement and
+ * InterlockedDecrement of Windows NT 3.x and Windows 95 return only a number
+ * with the sign of the new value - REX's own code never asks them for it.) */
+static __inline long rexl_add(long volatile *p, long d)
+{
+    long o;
+    do { o = *p; } while (rexl_cas(p, o + d, o) != o);
+    return o + d;
+}
+
 /* pointer-sized CAS (x64 builds use the 64-bit builtin) */
 #if defined(_WIN64)
 static __inline void *rexl_casp(void *volatile *p, void *xchg, void *cmp)

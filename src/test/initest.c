@@ -3,6 +3,7 @@
  * by ages2001
  *
  * INITEST output-file [s]
+ * INITEST output-file s|h w FILE SECTION KEY VALUE [SECTION KEY VALUE ...]
  *
  * Writes one INI file in UTF-16LE with a byte order mark and one in ANSI
  * (next to the output file), then reads both with GetPrivateProfileIntW /
@@ -85,6 +86,25 @@ int main(int argc, char **argv)
         dll = LoadLibraryA(m);
     }
     fprintf(out, "INITEST version %08lx %s\n", GetVersion(), dll ? "REXSHIM loaded" : "host KERNEL32");
+    if (argc >= 7 && argv[3][0] == 'w') {
+        /* INITEST out s|h w FILE SECTION KEY VALUE [SECTION KEY VALUE ...]: set keys in an existing file, read them back */
+        WCHAR wf[MAX_PATH], ws[64], wk[64], wv[128], wb[128]; char t[128]; int a;
+        P_WRW wr = (P_WRW)fn("WritePrivateProfileStringW"); P_STRW gs = (P_STRW)fn("GetPrivateProfileStringW");
+        MultiByteToWideChar(CP_ACP, 0, argv[4], -1, wf, MAX_PATH);
+        head(argv[4]);
+        for (a = 5; a + 2 < argc; a += 3) {
+            BOOL ok; DWORD n;
+            MultiByteToWideChar(CP_ACP, 0, argv[a], -1, ws, 64); MultiByteToWideChar(CP_ACP, 0, argv[a + 1], -1, wk, 64);
+            MultiByteToWideChar(CP_ACP, 0, argv[a + 2], -1, wv, 128);
+            SetLastError(0); ok = wr(ws, wk, wv, wf);
+            fprintf(out, "  write [%s] %s=%s -> %d err=%lu\n", argv[a], argv[a + 1], argv[a + 2], ok, GetLastError());
+            wb[0] = 0; n = gs(ws, wk, L"(absent)", wb, 128, wf); narrow(wb, t, sizeof t);
+            fprintf(out, "  read back = %lu '%s'\n", n, t);
+        }
+        head(argv[4]);
+        fprintf(out, "done\n"); fclose(out);
+        return 0;
+    }
     lstrcpyA(dir, argv[1]); p = strrchr(dir, '\\'); if (p) p[1] = 0; else dir[0] = 0;
     wsprintfA(pu, "%sINIU.INI", dir); wsprintfA(pa, "%sINIA.INI", dir);
     f = fopen(pu, "wb"); if (f) { fwrite("\xFF\xFE", 1, 2, f); fwrite(BODY, sizeof(WCHAR), sizeof BODY / sizeof(WCHAR) - 1, f); fclose(f); }

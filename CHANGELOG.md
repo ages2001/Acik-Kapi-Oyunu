@@ -11,6 +11,36 @@ Windows 95 loader's rules for patched images. **by ages2001**
 
 ### Added
 
+- **Known programs** (`rexldr.c`, `tools/mkapps.py`, `APPS\`): a program
+  that was installed by its own installer gets the settings its REXSETUP
+  package would give it.  RetroExtender's folder holds the package
+  descriptions as `APPS\<id>\` (REXPKG.INI, and the package's settings files
+  as `F<n>.DAT` + `FILES.INI`, 8.3 names only); REXLDR applies the one whose
+  AppExe is in the folder of the file it prepares: CompatMode, ChildArgs,
+  Env / Env.<tier> into the new profile, Neuter= / NeuterMaxTier=, PebFix=,
+  and the settings files into the program's folder where it has none of that
+  name.  With several descriptions of one name (Firefox 52 / 115) the newest
+  one not newer than the program's version resource is taken.
+- **DirectWrite and fonts for programs started through REXLDR**: `REXDW.DLL`
+  and `REXFONTS\` of RetroExtender's own folder are used when the program's
+  folder has none (REXCORE's stand-in for `dwrite.dll`, REXSHIM's and REXDW's
+  font folder); REXDW.DLL is bound for the system on first use.
+- REXLDR started without a program asks for one (the system's Open dialog)
+  and offers an icon for it; a program without a profile gets one with the
+  Windows 7 compatibility mode (installers refuse older systems by number).
+- REXSHIM batch 72 (`shimapi72.c`): **profile (INI) files in UTF-16** on
+  NT 3.x - NT 3.1's profile functions cannot read them and a write turned
+  the file into 24 bytes (measured with INITEST); NSIS installers keep their
+  page descriptions in such files.
+- REXSHIM batch 73 (`shimapi73.c`): **comparing without case on NT 3.1**
+  calls a space, tab, CR and LF equal (`lstrcmpiW(" ", "\r") == 0`, measured
+  with SCTEST); REXSHIM checks the system's "equal" again with case.
+- REXSHIM batch 74 (`shimapi74.c`): **bitmaps in static controls on NT 3.x**
+  (SS_BITMAP / STM_SETIMAGE, which its STATIC class ignores).
+- Probes: `INITEST`, `SCTEST`, `DPTEST`, `ILTEST`.
+- `MANUAL.md`: how to install and use RetroExtender, for users.
+- Licence: GPL-2.0 (was MIT).
+
 - REXSHIM batch 49 (`shimapi49.c`): **in-process COM activation where there
   is no OLE32** (Windows NT 3.1): CoGetClassObject (classes registered by the
   process, then HKCR\CLSID\{...}\TreatAs / InprocServer32 and the server's
@@ -783,6 +813,52 @@ Windows 95 loader's rules for patched images. **by ages2001**
   placed before the package is installed).
 
 ### Fixed
+- **Thread-local storage of DLLs loaded at run time** (`rexcore.c`
+  `RexTlsEntry`, `rexpe.c` `rexpe_tls_entry`): the loaders before Windows
+  Vista give a TLS index only to the modules present when the process starts.
+  A DLL with `__declspec(thread)` data that is loaded later kept index 0 and
+  used another module's block.  Measured on NT 3.1 with Firefox 115 as
+  Mozilla's own installer leaves it: `xul.dll` (loaded with LoadLibrary) died
+  in its first thread-local access (xul+1109eba).  A DLL with a TLS directory
+  now gets an import of `REXCORE!RexTlsEntry` and a position-independent entry
+  stub that calls it before the DLL's own entry point; REXCORE gives the
+  module the next index, replaces each thread's TLS vector by one with room
+  for 64 more modules (NT) or uses a TlsAlloc slot (9x), allocates the block
+  from the template in every thread, and calls the module's TLS callbacks.
+  REXLDR and REXSETUP apply it to every such DLL.  On NT 3.1 the import joins
+  the one REXCORE descriptor (its loader binds only the first of a name).
+- **InterlockedIncrement / InterlockedDecrement results** (batch 75,
+  `shimapi75.c`): Windows NT 3.1 returns 32767 for every positive result and
+  -1 for every negative one (measured with ILTEST, `docs/img/iltest-nt31.txt`);
+  Windows NT 4.0 and 98 return the new value, and programs count references
+  with it.  Where the system's own functions do not return the new value
+  (measured at install time and at run time) programs get REXSHIM's.  REX's
+  own code no longer asks the system for the value either: **REXCORE's crash
+  report was never written on NT 3.x and 95** (`InterlockedIncrement() == 1`),
+  nor did the thread pool's idle event follow its counter.
+- **A program with DLLs of its own, started through REXLDR**: the patched
+  copy ran from `_REX\` and did not find them ("Unable To Locate DLL
+  mozglue.dll" - measured with Firefox on NT 3.1).  Such a program is now
+  prepared in its own folder (the originals are kept in `_REX\`) and runs
+  from there.
+- **Two threads loading the same unprepared DLL at once** (`rexcore.c`): the
+  second went on while the first was still preparing the file, loaded the
+  unprepared one - and NT 3.1 keeps a DLL whose imports it could not bind in
+  the process, so the first thread got that one too (Firefox, `dwrite.dll`
+  from two threads; call through an unbound import slot).  Preparation is
+  now one thread at a time and the others wait for it.
+- **Data folders on a Windows drive that keeps only 8.3 names** (NT 3.1 on
+  FAT) for programs started through REXLDR: Firefox could not create its
+  profile (`xxxxxxxx.default-release`) and showed an empty profile manager.
+  The profile REXLDR writes now puts the per-user folders and TEMP on a drive
+  that keeps long names (the program's own, else the first fixed one), as
+  REXSETUP does for LongNames=1 packages.
+- A prepared program's runtime files (REXSHIM, REXCORE, REXUNI) follow an
+  update of RetroExtender: they were only copied the first time.
+- A program's own profile (`<program>.RXP`) now comes before the profile of
+  the program that started it (an application started by its installer has
+  its own settings).
+
 - **Tiny user-interface text on Windows NT 3.51** (`src/shim/shimapi23.c`):
   NT 3.51 answers SPI_GETNONCLIENTMETRICS itself, and its "MS Shell Dlg"
   fonts carry lfHeight=+8 (+4 for the small caption) - measured with SPITEST.
@@ -915,6 +991,15 @@ Windows 95 loader's rules for patched images. **by ages2001**
 - `SHFileOperationW` was a stub that reported failure; see above.
 
 ### Validated on real systems (QEMU)
+- **Mozilla's own Firefox 115.45.0 ESR installer on Windows NT 3.1**
+  (`REXLDR FFSETUP.EXE`, the file from Mozilla's download server, unchanged):
+  the installer's pages are shown and advance with the mouse, the files are
+  installed to an NTFS drive, a Program Manager group with the Firefox icons
+  is made.  The installed Firefox, started with `REXLDR D:\Firefox\firefox.exe`,
+  shows its window and renders about:buildconfig (`docs/img/FF31SETUP-main.png`,
+  `FF31SETUP-about.png`, 640x480).  Open: Enter and Alt+letter do not reach
+  the installer's Next button (mouse works); the copy of Firefox the
+  installer itself starts at the end has not been run again since these fixes.
 - **UltraISO 9.7 on Windows NT 3.1**: main window with both file lists,
   menus, the system's file dialogs; a file added to a new image, saved as
   `D:\REXTEST.ISO`; the ISO read back on the build machine, content

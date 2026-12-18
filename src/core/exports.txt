@@ -2,6 +2,7 @@
 # by ages2001
 RexCoreInit     RexCoreInit
 RexCoreVersion  RexCoreVersion
+RexTlsEntry     RexTlsEntry
 GetVersion      rexc_GetVersion
 GetVersionExA   rexc_GetVersionExA
 GetVersionExW   rexc_GetVersionExW

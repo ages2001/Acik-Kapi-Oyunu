@@ -376,6 +376,16 @@ static int rexh_cmp(const char *fn)
     if (old < 0) old = !(GetVersion() & 0x80000000UL) && lstrcmpiA(" ", "\r") == 0;
     return old;
 }
+/* InterlockedIncrement / InterlockedDecrement return the new value since
+ * Windows NT 4.0 and Windows 98; before, only a number of its sign.  Measured
+ * here; where so, programs get REXSHIM's (shimapi75.c). */
+static int rexh_ilk(const char *fn)
+{
+    static int old = -1;
+    if (lstrcmpA(fn, "InterlockedIncrement") && lstrcmpA(fn, "InterlockedDecrement")) return 0;
+    if (old < 0) { LONG v = 5, r = InterlockedIncrement(&v), d; v = 9; d = InterlockedDecrement(&v); old = r != 6 || d != 8; }
+    return old;
+}
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
  * already (completion ports, pipes); this adds NT 4.0. */
@@ -471,6 +481,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_nls(fn)) return 1;
     if (fn[0] != '#' && rexh_ini(fn)) return 1;
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
+    if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

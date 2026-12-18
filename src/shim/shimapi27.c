@@ -358,7 +358,16 @@ void rexsh_fonts_attach(HINSTANCE self)
     while (n > 0 && g_fontdir[n - 1] != '\\') n--;
     if (n <= 0) { g_fontdir[0] = 0; return; }
     lstrcpyA(g_fontdir + n, "REXFONTS\\");
-    if (GetFileAttributesA(g_fontdir) == 0xFFFFFFFFUL) { g_fontdir[0] = 0; return; }
+    if (GetFileAttributesA(g_fontdir) == 0xFFFFFFFFUL) {
+        /* none beside the program: the ones of RetroExtender's own folder,
+         * for programs started through REXLDR (REX_LDR names it) */
+        n = (int)GetEnvironmentVariableA("REX_LDR", g_fontdir, MAX_PATH - 12);
+        if (n <= 0 || n >= MAX_PATH - 12) { g_fontdir[0] = 0; return; }
+        while (n > 0 && g_fontdir[n - 1] != '\\') n--;
+        if (n <= 0) { g_fontdir[0] = 0; return; }
+        lstrcpyA(g_fontdir + n, "REXFONTS\\");
+        if (GetFileAttributesA(g_fontdir) == 0xFFFFFFFFUL) { g_fontdir[0] = 0; return; }
+    }
     fonts27(1);
 }
 

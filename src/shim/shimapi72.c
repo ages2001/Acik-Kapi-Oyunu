@@ -234,6 +234,24 @@ static BOOL write72(const WCHAR *file, const WCHAR *text, const WCHAR *sec, cons
     return ok;
 }
 
+/* REX_TRACE=file with REX_TRACE_INI=1: one line for every call on a UTF-16 file */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void tr72(const char *what, const WCHAR *sec, const WCHAR *key, const WCHAR *file, DWORD r)
+{
+    static int on = -1; char v[4], d[200], s[48], k[48], f[64]; int i, n;
+    if (on < 0) on = GetEnvironmentVariableA("REX_TRACE_INI", v, sizeof v) > 0 && v[0] == '1';
+    if (!on) return;
+    for (i = 0; sec && sec[i] && i < 47; i++) s[i] = sec[i] < 0x80 ? (char)sec[i] : '?';
+    s[i] = 0;
+    for (i = 0; key && key[i] && i < 47; i++) k[i] = key[i] < 0x80 ? (char)key[i] : '?';
+    k[i] = 0;
+    n = file ? lstrlenW(file) : 0; if (n > 63) file += n - 63;
+    for (i = 0; file && file[i] && i < 63; i++) f[i] = file[i] < 0x80 ? (char)file[i] : '?';
+    f[i] = 0;
+    wsprintfA(d, "[%s] %s  %s", sec ? s : "(null)", key ? k : "(null)", f);
+    rexsh_trace(what, d, r, 0);
+}
+
 /* ---- the Unicode entry points ---- */
 REXAPI DWORD WINAPI rex_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR def, LPWSTR out, DWORD size, LPCWSTR file)
 {
@@ -250,6 +268,7 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWS
         }
     }
     HeapFree(GetProcessHeap(), 0, t);
+    tr72(found || !key || !sec ? "ini get" : "ini get (default)", sec, key, file, r);
     return r;
 }
 REXAPI UINT WINAPI rex_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, LPCWSTR file)
@@ -259,7 +278,8 @@ REXAPI UINT WINAPI rex_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, 
     b[0] = 0;
     if (sec && key) read72(t, 0, sec, key, b, 40, &found);
     HeapFree(GetProcessHeap(), 0, t);
-    if (!found) return (UINT)def;
+    tr72(found ? "ini int" : "ini int (default)", sec, key, file, (DWORD)found);
+    if (!found || !b[0]) return (UINT)def;     /* an empty value is the default too, as on Win32 */
     while (blank72(b[i])) i++;
     if (b[i] == '-') { neg = 1; i++; } else if (b[i] == '+') i++;
     while (b[i] >= '0' && b[i] <= '9') v = v * 10 + (UINT)(b[i++] - '0');
@@ -279,6 +299,7 @@ REXAPI BOOL WINAPI rex_WritePrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCW
     if (!t) return WritePrivateProfileStringW(sec, key, val, file);
     ok = sec ? write72(file, t, sec, key, val, NULL) : TRUE;      /* no section: "flush", nothing is cached here */
     HeapFree(GetProcessHeap(), 0, t);
+    tr72(ok ? "ini set" : "ini set FAILED", sec, key, file, (DWORD)ok);
     return ok;
 }
 REXAPI BOOL WINAPI rex_WritePrivateProfileSectionW(LPCWSTR sec, LPCWSTR lines, LPCWSTR file)

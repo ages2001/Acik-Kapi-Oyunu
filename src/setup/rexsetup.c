@@ -634,7 +634,7 @@ static void patch_image(const char *file)
     const char *ren[64][2];
     const char *pre[8][2];
     static char prebuf[8][2][MAX_PATH];
-    int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0;
+    int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
     rexpe_group grp[4];
     logline("BIND", file);
     if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
@@ -694,12 +694,20 @@ static void patch_image(const char *file)
         grp[ng].dll = "REXUNI.DLL"; grp[ng].names = REX_UNI_APIS;
         grp[ng].n = REX_UNI_API_COUNT; grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
     }
+#ifndef _WIN64
+    /* a DLL with thread-local storage that the program may load at run time:
+     * REXCORE gives it its TLS index (see RexTlsEntry in rexcore.c) */
+    if (g_core && np < 8 && rexpe_is_dll(file) == 1 && rexpe_has_tls(file)) {
+        pre[np][0] = "REXCORE.DLL"; pre[np][1] = "RexTlsEntry"; np++; tls = 1;
+    }
+#endif
     if (ng > 0 || nr > 0 || np > 0) {
         rex_replace_ext(file, ".$$$", tmp, MAX_PATH);
         if (rexpe_patch_ex2(file, tmp, grp, ng, (const char *const (*)[2])ren, nr,
                             (const char *const (*)[2])pre, np,
                             &nred, &nrn, e, sizeof e) == REXPE_OK) {
             DeleteFileA(file); MoveFileA(tmp, file); g_npatched++;
+            if (tls && rexpe_tls_entry(file) == REXPE_OK) logline("TLSENTRY", base_name(file));
         } else DeleteFileA(tmp);        /* NOTFOUND or error: leave as is  */
     }
     isdll = rexpe_is_dll(file);

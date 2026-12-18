@@ -521,6 +521,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetPrivateProfileStringW", "GetPrivateProfileStringA", "GetPrivateProfileIntW", "GetPrivateProfileIntA", "GetPrivateProfileSectionW", "GetPrivateProfileSectionA", "WritePrivateProfileStringW", "WritePrivateProfileStringA", "WritePrivateProfileSectionW", "WritePrivateProfileSectionA",
     /* batch 73: comparing without regard to case: blanks and control characters (NT 3.1) */
     "CompareStringW", "lstrcmpiW", "lstrcmpiA",
+    /* batch 75: InterlockedIncrement / InterlockedDecrement that return the new value (NT 3.x, 95) */
+    "InterlockedIncrement", "InterlockedDecrement",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

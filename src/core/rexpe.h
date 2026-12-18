@@ -98,6 +98,9 @@ int rexpe_first_export(const char *path, char *name, int namesz);
 
 /* 1 when the image has a TLS directory (implicit thread-local storage) */
 int rexpe_has_tls(const char *path);
+/* the entry stub of a DLL with thread-local storage that calls
+ * REXCORE!RexTlsEntry first (the image must import it already) */
+int rexpe_tls_entry(const char *path);
 /* Keep one language of every resource: the entry for `lang`, else its
  * primary language, else US English, else neutral, else the first.  (NT 3.1's
  * resource search aborts on some directories with several languages.) */

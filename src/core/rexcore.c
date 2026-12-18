@@ -506,12 +506,15 @@ static void load_profile(HINSTANCE self)
     char envp[MAX_PATH];
 
     (void)self;
-    if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0) {
+    /* the program's own profile (<program>.RXP beside it); a program without
+     * one runs with the profile of the program that started it (REX_PROFILE:
+     * an installer's unpacked setup, a twin in _REX\).  The own profile comes
+     * first: an application that its installer starts has its own settings
+     * (a browser's sandbox switches), not the installer's. */
+    GetModuleFileNameA(NULL, exe, MAX_PATH);
+    rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0)
         rex_strlcpy(prof, envp, MAX_PATH);
-    } else {
-        GetModuleFileNameA(NULL, exe, MAX_PATH);
-        rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
-    }
     ini = rex_ini_load(prof);
     if (!ini) { global_mode(); return; }
 
@@ -729,6 +732,206 @@ static void install_hooks(void)
     }
 }
 
+/* ---- thread-local storage of DLLs loaded at run time ---------------------
+ *
+ * A DLL with __declspec(thread) / thread_local data gets its TLS index from
+ * the loader.  Before Windows Vista the loader does that only for modules
+ * present when the process starts: a DLL loaded later keeps index 0, uses
+ * the block of whatever module really has index 0 and corrupts it (measured:
+ * Firefox 115 installed by Mozilla's own installer on NT 3.1 - xul.dll is
+ * loaded with LoadLibrary and died in its first thread-local access).
+ *
+ * REXCORE gives such DLLs what the later loaders give them.  Their entry
+ * point calls RexTlsEntry first (a stub put there when the DLL is prepared,
+ * rexpe_tls_entry):
+ *   Windows NT   every thread's TLS vector (TEB + 2Ch) is replaced, when the
+ *                thread starts, by one with room for 64 more modules; a new
+ *                module gets the next index and a block (template + zero
+ *                fill, 16-byte aligned) in every thread, existing and
+ *                future ones.
+ *   Windows 9x   that vector is the thread's TlsAlloc array: the index is a
+ *                TlsAlloc slot and the block its value.  Threads that
+ *                existed before the DLL was loaded - other than the one
+ *                loading it - have no block.
+ * The module's TLS callbacks are called as a loader with TLS support does.
+ * Modules that were there when the process started are the loader's own and
+ * are left alone.  x86 only.
+ */
+#ifndef _WIN64
+#ifdef __WATCOMC__
+extern void **tls_vec(void);
+#pragma aux tls_vec = "mov eax, fs:[2Ch]" value [eax] modify exact [eax];
+extern void tls_setvec(void **v);
+#pragma aux tls_setvec = "mov fs:[2Ch], eax" parm [eax] modify exact [];
+#else
+static void **tls_vec(void) { void **p; __asm__ __volatile__("movl %%fs:0x2c, %0" : "=r"(p)); return p; }
+static void tls_setvec(void **v) { __asm__ __volatile__("movl %0, %%fs:0x2c" : : "r"(v)); }
+#endif
+#define TLS_DYN 64
+typedef struct { DWORD start, end, pindex, callbacks, zerofill, chars; } RX_TLSDIR;     /* IMAGE_TLS_DIRECTORY32 */
+typedef void (WINAPI *RX_TLSCB)(void *, DWORD, void *);
+typedef struct { HMODULE mod; DWORD index; int live; } RX_TLSMOD;
+typedef struct RX_TLSTHR { struct RX_TLSTHR *next; DWORD tid, dead; void **vec; void *blk[TLS_DYN]; } RX_TLSTHR;
+static CRITICAL_SECTION g_tls_cs;
+static int g_tls_ready, g_tls_9x;
+static DWORD g_tls_static;                  /* modules with TLS when the process started */
+static DWORD g_tls_copy;                    /* entries of the loader's vector to carry over */
+static HMODULE g_tls_start[256]; static int g_tls_nstart;
+static RX_TLSMOD g_tls_mod[TLS_DYN];
+static RX_TLSTHR *g_tls_thr, *g_tls_dead;
+static DWORD g_tls_slot = 0xFFFFFFFFUL;      /* TlsAlloc: this thread's RX_TLSTHR */
+
+static const RX_TLSDIR *tls_dir(HMODULE m)
+{
+    BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS *nt; DWORD rva;
+    if (!b || IsBadReadPtr(b, 0x40) || *(WORD *)b != IMAGE_DOS_SIGNATURE) return NULL;
+    nt = (IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C));
+    if (IsBadReadPtr(nt, sizeof *nt) || nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.NumberOfRvaAndSizes <= 9) return NULL;
+    rva = nt->OptionalHeader.DataDirectory[9].VirtualAddress;
+    return rva ? (const RX_TLSDIR *)(b + rva) : NULL;
+}
+static void tls_free_block(void *al) { if (al) HeapFree(GetProcessHeap(), 0, ((void **)al)[-1]); }
+/* thread t's block for module slot i (g_tls_cs held) */
+static void tls_block(RX_TLSTHR *t, int i)
+{
+    const RX_TLSDIR *d = tls_dir(g_tls_mod[i].mod); DWORD sz; BYTE *raw, *al;
+    if (!d || t->blk[i]) return;
+    sz = (d->end - d->start) + d->zerofill;
+    raw = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sz + 32);
+    if (!raw) return;
+    al = (BYTE *)(((DWORD)(ULONG_PTR)raw + 4 + 15) & ~15UL);
+    ((void **)al)[-1] = raw;
+    if (d->end > d->start) memcpy(al, (const void *)(ULONG_PTR)d->start, d->end - d->start);
+    t->blk[i] = al;
+    if (g_tls_9x) { if (t->tid == GetCurrentThreadId()) TlsSetValue(g_tls_mod[i].index, al); }
+    else if (t->vec) t->vec[g_tls_mod[i].index] = al;
+}
+static void tls_thread_attach(void)
+{
+    RX_TLSTHR *t; int i;
+    if (!g_tls_ready || TlsGetValue(g_tls_slot)) return;
+    t = (RX_TLSTHR *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
+    if (!t) return;
+    t->tid = GetCurrentThreadId();
+    if (!g_tls_9x) {
+        /* the loader's vector has one entry per module it knows; it frees the
+         * vector in the TEB when the thread ends, from the process heap */
+        void **old = tls_vec();
+        void **nv = (void **)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (g_tls_static + TLS_DYN) * sizeof(void *));
+        if (nv) {
+            if (old && g_tls_copy) memcpy(nv, old, g_tls_copy * sizeof(void *));
+            tls_setvec(nv);
+            t->vec = nv;
+        }
+    }
+    EnterCriticalSection(&g_tls_cs);
+    for (i = 0; i < TLS_DYN; i++) if (g_tls_mod[i].live) tls_block(t, i);
+    t->next = g_tls_thr; g_tls_thr = t;
+    LeaveCriticalSection(&g_tls_cs);
+    TlsSetValue(g_tls_slot, t);
+}
+/* a thread ends: its blocks are freed a little later - DLLs that are told of
+ * the end after REXCORE may still use them */
+static void tls_thread_detach(void)
+{
+    RX_TLSTHR *t, **pp; DWORD now = GetTickCount(); int i;
+    if (!g_tls_ready) return;
+    t = (RX_TLSTHR *)TlsGetValue(g_tls_slot);
+    EnterCriticalSection(&g_tls_cs);
+    for (pp = &g_tls_dead; *pp; ) {
+        RX_TLSTHR *d = *pp;
+        if (now - d->dead > 5000) {
+            *pp = d->next;
+            for (i = 0; i < TLS_DYN; i++) tls_free_block(d->blk[i]);
+            HeapFree(GetProcessHeap(), 0, d);
+        } else pp = &d->next;
+    }
+    if (t) {
+        for (pp = &g_tls_thr; *pp; pp = &(*pp)->next) if (*pp == t) { *pp = t->next; break; }
+        t->dead = now; t->vec = NULL;
+        t->next = g_tls_dead; g_tls_dead = t;
+    }
+    LeaveCriticalSection(&g_tls_cs);
+    if (t) TlsSetValue(g_tls_slot, NULL);
+}
+static void tls_startup(void)
+{
+    MEMORY_BASIC_INFORMATION mi; BYTE *p = (BYTE *)0x10000; DWORD n = 0;
+    InitializeCriticalSection(&g_tls_cs);
+    g_tls_9x = (GetVersion() & 0x80000000UL) != 0;
+    while ((DWORD)(ULONG_PTR)p < 0x7FFE0000UL && VirtualQuery(p, &mi, sizeof mi) == sizeof mi) {
+        if (!mi.RegionSize) break;
+        if (mi.State == MEM_COMMIT && mi.AllocationBase == mi.BaseAddress && !IsBadReadPtr(mi.BaseAddress, 0x40) &&
+            *(WORD *)mi.BaseAddress == IMAGE_DOS_SIGNATURE) {
+            if (g_tls_nstart < 256) g_tls_start[g_tls_nstart++] = (HMODULE)mi.BaseAddress;
+            if (tls_dir((HMODULE)mi.BaseAddress)) n++;
+        }
+        p = (BYTE *)mi.BaseAddress + mi.RegionSize;
+    }
+    g_tls_static = n;
+    if (!g_tls_9x) {
+        /* the loader's vector of this thread says how many indexes it gave
+         * out (a block of the process heap, one pointer per module) */
+        void **vec = tls_vec(); DWORD hs = vec ? (DWORD)HeapSize(GetProcessHeap(), 0, vec) : 0;
+        if (vec && hs != 0xFFFFFFFFUL && hs >= 4 && hs < 4096) { g_tls_copy = hs / 4; if (g_tls_copy > g_tls_static) g_tls_static = g_tls_copy; }
+        else g_tls_copy = vec ? n : 0;
+        rexc_trace("TLS: modules with thread-local storage at process start (found, in the loader's vector)", "", n, vec ? hs / 4 : 0);
+    }
+    g_tls_slot = TlsAlloc();
+    if (g_tls_slot == 0xFFFFFFFFUL) return;
+    g_tls_ready = 1;
+    tls_thread_attach();                    /* the thread the process starts with */
+}
+#endif /* !_WIN64 */
+
+/* called by the entry stub of a prepared DLL that has thread-local storage,
+ * before the DLL's own entry point (see above) */
+__declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
+{
+#ifndef _WIN64
+    const RX_TLSDIR *d; int i, slot = -1; RX_TLSTHR *t;
+    if (!g_tls_ready) return;
+    for (i = 0; i < g_tls_nstart; i++) if (g_tls_start[i] == m) return;          /* the loader's own */
+    d = tls_dir(m);
+    if (!d) return;
+    EnterCriticalSection(&g_tls_cs);
+    for (i = 0; i < TLS_DYN; i++) if (g_tls_mod[i].live && g_tls_mod[i].mod == m) { slot = i; break; }
+    if (reason == DLL_PROCESS_ATTACH) {
+        if (slot >= 0) {
+            /* another DLL at the address of one that was unloaded: its blocks go */
+            for (t = g_tls_thr; t; t = t->next) { tls_free_block(t->blk[slot]); t->blk[slot] = NULL; }
+        } else {
+            for (i = 0; i < TLS_DYN; i++) if (!g_tls_mod[i].live) break;
+            if (i < TLS_DYN) {
+                DWORD idx = g_tls_9x ? TlsAlloc() : g_tls_static + (DWORD)i;
+                if (idx != 0xFFFFFFFFUL) { slot = i; g_tls_mod[i].mod = m; g_tls_mod[i].index = idx; g_tls_mod[i].live = 1; }
+            }
+        }
+        if (slot >= 0) {
+            *(DWORD *)(ULONG_PTR)d->pindex = g_tls_mod[slot].index;
+            for (t = g_tls_thr; t; t = t->next) tls_block(t, slot);
+        }
+    }
+    LeaveCriticalSection(&g_tls_cs);
+    if (slot < 0) return;
+    if (reason == DLL_PROCESS_ATTACH) {
+        char f[MAX_PATH]; f[0] = 0; GetModuleFileNameA(m, f, MAX_PATH);
+        rexc_trace("TLS index for a DLL loaded at run time", f, g_tls_mod[slot].index, (d->end - d->start) + d->zerofill);
+    }
+    if (reason == DLL_THREAD_ATTACH || reason == DLL_PROCESS_ATTACH) {
+        t = (RX_TLSTHR *)TlsGetValue(g_tls_slot);
+        if (!t) tls_thread_attach();                      /* a thread REXCORE was not told of */
+        else if (!t->blk[slot]) { EnterCriticalSection(&g_tls_cs); tls_block(t, slot); LeaveCriticalSection(&g_tls_cs); }
+    }
+    if (d->callbacks) {
+        RX_TLSCB *cb = (RX_TLSCB *)(ULONG_PTR)d->callbacks;
+        while (!IsBadReadPtr(cb, sizeof *cb) && *cb) { (*cb)(m, reason, resv); cb++; }
+    }
+#else
+    (void)m; (void)reason; (void)resv;
+#endif
+}
+
 static void crash_init(void);   /* below: the crash report of REX_TRACE */
 static void hang_init(void);    /* below: the hang report of REX_HANGDUMP */
 static void hang_note_thread(void);
@@ -742,10 +945,21 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         install_hooks();
         crash_init();
         hang_init();
-        if (!g_hangsec || !(GetVersion() & 0x80000000UL)) rexl_disable_thread_calls(inst);
-    } else if (reason == DLL_THREAD_ATTACH) {
-        hang_note_thread();                                    /* Windows 9x, REX_HANGDUMP */
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
+#ifndef _WIN64
+        tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
+#else
+        if (!g_hangsec || !(GetVersion() & 0x80000000UL)) rexl_disable_thread_calls(inst);
+#endif
+    } else if (reason == DLL_THREAD_ATTACH) {
+#ifndef _WIN64
+        tls_thread_attach();
+#endif
+        if (g_hangsec && (GetVersion() & 0x80000000UL)) hang_note_thread();     /* Windows 9x, REX_HANGDUMP */
+    } else if (reason == DLL_THREAD_DETACH) {
+#ifndef _WIN64
+        tls_thread_detach();
+#endif
     } else if (reason == DLL_PROCESS_DETACH) {
         rexc_trace("process end", reserved ? "ExitProcess" : "FreeLibrary", GetCurrentProcessId(), 0);
     }
@@ -1230,6 +1444,7 @@ static int ll_same(const char *a, const char *b)
     }
     return *a == *b;
 }
+static void follow_pre_dll_a(LPCSTR name, DWORD flags);
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
@@ -1265,7 +1480,24 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
         }
     }
     for (i = 0; i < REX_ALT_DLL_COUNT; i++)
-        if (ll_same(base, REX_ALT_DLLS[i][0])) return ll(REX_ALT_DLLS[i][1]);
+        if (ll_same(base, REX_ALT_DLLS[i][0])) {
+            HMODULE m = ll(REX_ALT_DLLS[i][1]);
+            /* not beside the program (a package brings its own): the one of
+             * RetroExtender's own folder, for programs started through REXLDR */
+            if (!m && !has_dir_a(REX_ALT_DLLS[i][1])) {
+                char own[MAX_PATH]; int k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 16);
+                if (k > 0 && k < MAX_PATH - 16) {
+                    while (k > 0 && own[k - 1] != '\\') k--;
+                    lstrcpyA(own + k, REX_ALT_DLLS[i][1]);
+                    if (k > 0 && GetFileAttributesA(own) != 0xFFFFFFFFUL) {
+                        follow_pre_dll_a(own, 0);              /* bound for this system on first use */
+                        m = ll(own);
+                        rexc_trace("stand-in from RetroExtender's folder", own, (DWORD)(ULONG_PTR)m, 0);
+                    }
+                }
+            }
+            return m;
+        }
     for (i = 0; i < REX_MISSING_DLL_COUNT; i++)
         if (ll_same(base, REX_MISSING_DLLS[i][0])) {
             HMODULE m = ll(REX_MISSING_DLLS[i][1]);
@@ -1285,14 +1517,24 @@ static int has_rex_sec(const char *path);
 static void follow_pre_dll_a(LPCSTR name, DWORD flags)
 {
     static char seen[48][MAX_PATH]; static int nseen;
+    static CRITICAL_SECTION cs; static long cs_st;
     char f[MAX_PATH], *fp; int i;
     if (!name || !name[0] || (flags & (0x2 | 0x20 | 0x40)) || !follow_on()) return;
     if (GetModuleHandleA(name)) return;
     if (!SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return;
-    for (i = 0; i < nseen; i++) if (!lstrcmpiA(seen[i], f)) return;
-    if (nseen < 48) lstrcpyA(seen[nseen++], f);
-    if (has_rex_sec(f) != 0) return;                   /* prepared already, or not a PE file */
-    follow_prep_a(f);
+    /* one thread at a time, and the others wait for it: a second thread
+     * that went on and loaded the file while the first was still preparing
+     * it got the unprepared file - on NT 3.1 that load fails and leaves the
+     * DLL in the process, unbound, for the first thread's LoadLibrary to
+     * find (measured: two threads of Firefox loading dwrite.dll at once) */
+    rexl_cs_once(&cs_st, &cs);
+    EnterCriticalSection(&cs);
+    for (i = 0; i < nseen; i++) if (!lstrcmpiA(seen[i], f)) break;
+    if (i == nseen) {
+        if (nseen < 48) lstrcpyA(seen[nseen++], f);
+        if (has_rex_sec(f) == 0) follow_prep_a(f);     /* (not prepared already, and a PE file) */
+    }
+    LeaveCriticalSection(&cs);
 }
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
@@ -1595,7 +1837,7 @@ static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {
     static LONG once; char line[300], mod[64]; DWORD off, *sp, *sp0, *end, n = 0; MEMORY_BASIC_INFORMATION mi;
     EXCEPTION_RECORD *er = ep->ExceptionRecord; CONTEXT *c = ep->ContextRecord;
-    if (InterlockedIncrement(&once) == 1) {
+    if (rexl_cas((long volatile *)&once, 1, 0) == 0) {      /* (not InterlockedIncrement() == 1: NT 3.x and 95 return only the sign) */
         if (!modof((DWORD)(ULONG_PTR)er->ExceptionAddress, mod, sizeof mod, &off)) { lstrcpyA(mod, "?"); off = (DWORD)(ULONG_PTR)er->ExceptionAddress; }
         wsprintfA(line, "CRASH code %08lx at %s+%lx, info %08lx %08lx", er->ExceptionCode, mod, off,
                   er->NumberParameters > 0 ? (DWORD)er->ExceptionInformation[0] : 0, er->NumberParameters > 1 ? (DWORD)er->ExceptionInformation[1] : 0);
@@ -1665,7 +1907,7 @@ static void hang_note_thread(void)
     if (!g_hangsec || g_nhthr >= 512) return;
     if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &h,
                          THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0)) return;
-    i = InterlockedIncrement(&g_nhthr) - 1;
+    i = rexl_add((long volatile *)&g_nhthr, 1) - 1;
     if (i >= 512) { CloseHandle(h); return; }
     g_hthr[i].tid = GetCurrentThreadId(); g_hthr[i].h = h;
 }

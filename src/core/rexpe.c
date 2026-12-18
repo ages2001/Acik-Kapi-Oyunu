@@ -484,15 +484,17 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
 {
     IMPD *nd; int nnd = 0, i, g, s, nmap = 0, total = 0, z;
     IATMAP *map; u32 *raws; u32 ftlo = 0xFFFFFFFFu, fthi = 0, tab, copy, ep, ib, ztab, nz = 0, flag, keep;
+    unsigned char premerged[16];
     for (i = 0; i < ndesc; i++) {
         u32 nr = desc[i].OriginalFirstThunk ? desc[i].OriginalFirstThunk : desc[i].FirstThunk;
         long no = rva2off(v, nr); int k;
         if (no < 0) continue;
         for (k = 0; *(u32 *)(v->base + no + (long)k * 4); k++) total++;
     }
+    memset(premerged, 0, sizeof premerged);
     nd   = (IMPD *)calloc((size_t)ndesc + (size_t)ngroups + (size_t)npre + 4, sizeof(IMPD));
-    map  = (IATMAP *)calloc((size_t)total + 1, sizeof(IATMAP));
-    raws = (u32 *)calloc((size_t)total + 1, sizeof(u32));
+    map  = (IATMAP *)calloc((size_t)total + 17, sizeof(IATMAP));
+    raws = (u32 *)calloc((size_t)total + 17, sizeof(u32));
     if (!nd || !map || !raws) { free(nd); free(map); free(raws); return -1; }
 #define NEWARRAYS(cnt, dllname) do {                                           \
         u32 o_, f_; int q_;                                                    \
@@ -598,6 +600,18 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
                     raws[cnt++] = raw; map[nmap++].oldslot = slot;
                 }
             }
+            /* a single function asked of the same DLL (REXCORE!RexTlsEntry for
+             * a DLL with thread-local storage) joins this descriptor too - a
+             * second descriptor of the name would stay unbound on NT 3.1 */
+            for (i = 0; i < npre && i < 16; i++) {
+                const char *pn; u32 hn;
+                if (preskip[i] || premerged[i] || rva_pre[i][0] < secVA || rva_pre[i][1] < secVA) continue;
+                pn = (const char *)(bl->p + (rva_pre[i][0] - secVA));
+                if (!ieq(pn, groups[g].dll)) continue;
+                hn = *(u32 *)(bl->p + (rva_pre[i][1] - secVA));
+                raws[cnt++] = hn; map[nmap++].oldslot = rva_pre[i][2];
+                premerged[i] = 1;
+            }
             if (cnt) NEWARRAYS(cnt, rva_dll[g]);
         }
         free(fname); free(fnrva); free(done);
@@ -605,7 +619,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
 #undef NEWARRAYS
     /* preloads and the RexPeb slot keep their own arrays (nothing to copy) */
     for (i = 0; i < npre; i++) {
-        if (preskip[i]) continue;
+        if (preskip[i] || (i < 16 && premerged[i])) continue;
         nd[nnd].OriginalFirstThunk = rva_pre[i][1]; nd[nnd].FirstThunk = rva_pre[i][2];
         nd[nnd].Name = rva_pre[i][0]; nnd++;
     }
@@ -1611,6 +1625,121 @@ int rexpe_has_tls(const char *path)
     has = v.nrva > 9 && v.dd[9].VirtualAddress != 0;
     pe_close(&v);
     return has;
+}
+
+/* A DLL with thread-local storage that is loaded at run time: systems older
+ * than Windows Vista give it no TLS index (its _tls_index stays 0 and its
+ * code then uses another module's block).  REXCORE assigns one - but has to
+ * do so before any code of the DLL runs.  So the entry point of such a DLL
+ * (x86, already carrying an import of REXCORE.DLL!RexTlsEntry, see the
+ * callers) is replaced by a stub in the last section:
+ *
+ *     call $+5 / pop eax
+ *     push [esp+12] (three times: reserved, reason, module)
+ *     call [eax + slot]            ; REXCORE!RexTlsEntry(module, reason, reserved)
+ *     jmp  original entry          ; or "mov eax,1 / ret 12" when there was none
+ *
+ * Position independent: no base relocation is needed.  REXPE_OK when the
+ * stub is in place (or was already), REXPE_ERR_NOTFOUND when the image is
+ * not such a DLL. */
+int rexpe_tls_entry(const char *path)
+{
+    PEV v; int rc, i, last = -1, q, k = 0, grow = 0, stub_sec = -1; long io, eo, chain_at = -1;
+    u32 slot = 0, ep, used, stubrva, newimg, chain_rva = 0, inner = 0, target; u8 c[48]; long rel;
+    SECH *s; FILE *f;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    rc = REXPE_ERR_NOTFOUND;
+    if (v.is64 || v.nrva <= 9 || !v.dd[9].VirtualAddress || !v.dd[DDIR_IMPORT].VirtualAddress) goto done;
+    io = rva2off(&v, v.dd[DDIR_IMPORT].VirtualAddress);
+    if (io < 0) goto done;
+    for (; io + (long)sizeof(IMPD) <= v.size; io += (long)sizeof(IMPD)) {
+        IMPD *d = (IMPD *)(v.base + io); long no, to;
+        if (!d->Name && !d->FirstThunk) break;
+        no = rva2off(&v, d->Name);
+        if (no < 0 || !ieq((const char *)(v.base + no), "REXCORE.DLL")) continue;
+        to = rva2off(&v, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk);
+        if (to < 0) continue;
+        for (q = 0; *(u32 *)(v.base + to + (long)q * 4); q++) {
+            u32 e = *(u32 *)(v.base + to + (long)q * 4); long ho;
+            if (e & 0x80000000UL) continue;
+            ho = rva2off(&v, e);
+            if (ho >= 0 && strcmp((const char *)(v.base + ho + 2), "RexTlsEntry") == 0) { slot = d->FirstThunk + (u32)q * 4; break; }
+        }
+        if (slot) break;
+    }
+    if (!slot) goto done;
+    ep = *(u32 *)(v.opt + 16);
+    if (ep && (eo = rva2off(&v, ep)) >= 0 && v.base[eo] == 0xE8 && memcmp(v.base + eo + 1, "\0\0\0\0\x58\xFF\x74\x24\x0C", 9) == 0) {
+        rc = REXPE_OK; goto done;                              /* the stub is there already */
+    }
+    /* an entry that is "call X / jmp Y" or "call X / mov eax,1 / ret 12" is
+     * REX's own for NT 3.1 (emit_entry: X copies the import addresses into
+     * place): the stub goes between the two, the copy has to come first */
+    if (ep && (eo = rva2off(&v, ep)) >= 0 && v.base[eo] == 0xE8) {
+        if (v.base[eo + 5] == 0xE9) {
+            long r; memcpy(&r, v.base + eo + 6, 4);
+            chain_at = eo + 5; chain_rva = ep + 5; inner = (u32)((long)(ep + 10) + r);
+            {   /* ... unless Y is the stub already */
+                long yo = rva2off(&v, inner);
+                if (yo >= 0 && yo + 10 <= v.size && v.base[yo] == 0xE8 && memcmp(v.base + yo + 1, "\0\0\0\0\x58\xFF\x74\x24\x0C", 9) == 0) { rc = REXPE_OK; goto done; }
+            }
+            for (i = 0; i < v.nsec; i++)
+                if (stub_sec < 0 && ep >= v.sec[i].VirtualAddress && ep < v.sec[i].VirtualAddress + v.sec[i].SizeOfRawData) stub_sec = i;
+        } else if (memcmp(v.base + eo + 5, "\xB8\x01\0\0\0\xC2\x0C\0", 8) == 0) {
+            chain_at = eo + 5; chain_rva = ep + 5; inner = 0;
+            for (i = 0; i < v.nsec; i++)
+                if (stub_sec < 0 && ep >= v.sec[i].VirtualAddress && ep < v.sec[i].VirtualAddress + v.sec[i].SizeOfRawData) stub_sec = i;
+        }
+    }
+    for (i = 0; i < v.nsec; i++)
+        if (last < 0 || v.sec[i].VirtualAddress > v.sec[last].VirtualAddress) last = i;
+    if (last < 0) goto done;
+    s = &v.sec[last];
+    rc = REXPE_ERR_FORMAT;
+    if (rva2off(&v, s->VirtualAddress) < 0) goto done;         /* reads the section */
+    used = alignup(s->VirtualSize, 4);
+    if (used + 40 > s->SizeOfRawData) {
+        /* no room left in the section's file data: one more file block, when the section ends the file */
+        if (s->PointerToRawData + s->SizeOfRawData != (u32)v.size || !v.filealign) goto done;
+        used = s->SizeOfRawData; grow = 1;
+    }
+    stubrva = s->VirtualAddress + used;
+    c[k++] = 0xE8; c[k++] = 0; c[k++] = 0; c[k++] = 0; c[k++] = 0;       /* call $+5 */
+    c[k++] = 0x58;                                                       /* pop eax  */
+    for (i = 0; i < 3; i++) { c[k++] = 0xFF; c[k++] = 0x74; c[k++] = 0x24; c[k++] = 0x0C; }
+    rel = (long)slot - (long)(stubrva + 5);
+    c[k++] = 0xFF; c[k++] = 0x90; memcpy(c + k, &rel, 4); k += 4;        /* call [eax+rel] */
+    target = chain_at >= 0 ? inner : ep;
+    if (target) {
+        rel = (long)target - (long)(stubrva + (u32)k + 5);
+        c[k++] = 0xE9; memcpy(c + k, &rel, 4); k += 4;
+    } else {
+        c[k++] = 0xB8; c[k++] = 1; c[k++] = 0; c[k++] = 0; c[k++] = 0;
+        c[k++] = 0xC2; c[k++] = 0x0C; c[k++] = 0;
+    }
+    if (!grow) memcpy(v.base + s->PointerToRawData + used, c, (size_t)k);
+    else s->SizeOfRawData += v.filealign;
+    s->VirtualSize = used + (u32)k;
+    s->Characteristics |= 0x20000000UL | SCN_READ | SCN_CODE;
+    newimg = alignup(s->VirtualAddress + s->VirtualSize, v.secalign);
+    if (newimg > *(u32 *)(v.opt + 56)) *(u32 *)(v.opt + 56) = newimg;   /* SizeOfImage */
+    if (chain_at >= 0) {                    /* REX's NT 3.1 entry: copy, then the stub */
+        rel = (long)stubrva - (long)(chain_rva + 5);
+        v.base[chain_at] = 0xE9; memcpy(v.base + chain_at + 1, &rel, 4);
+        (void)stub_sec;
+    } else *(u32 *)(v.opt + 16) = stubrva;
+    rc = pe_writeback(&v, path);
+    if (rc == REXPE_OK && grow) {
+        u8 *blk = (u8 *)calloc(1, v.filealign);
+        f = blk ? fopen(path, "ab") : NULL;
+        if (!f) rc = REXPE_ERR_WRITE;
+        else { memcpy(blk, c, (size_t)k); if (fwrite(blk, 1, v.filealign, f) != v.filealign) rc = REXPE_ERR_WRITE; fclose(f); }
+        free(blk);
+    }
+done:
+    pe_close(&v);
+    return rc;
 }
 
 int rexpe_first_export(const char *path, char *name, int namesz)

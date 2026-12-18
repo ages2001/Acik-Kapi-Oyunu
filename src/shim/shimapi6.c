@@ -95,7 +95,7 @@ static void tp_free(REX_TP *t)
 
 static void tp_begin(REX_TP *t)
 {
-    if (InterlockedIncrement(&t->pending) == 1) ResetEvent(t->idle);
+    if (rexl_add((long volatile *)&t->pending, 1) == 1) ResetEvent(t->idle);
 }
 
 static void tp_end(REX_TP *t)

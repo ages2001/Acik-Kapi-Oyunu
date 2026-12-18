@@ -198,9 +198,20 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             rexpe_set_iatrel((*ir == '1') || ((*ir == 'a' || *ir == 'A') && tier == REX_TIER_NT31));
         }
         err[0] = 0;
-        rc = rexpe_patch_ex(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
-                            &nredir, &nrn, err, errsz);
-        if (rc != REXPE_OK) return rc;
+        {
+            /* a DLL with thread-local storage: REXCORE has to give it its TLS
+             * index before its own code runs (systems before Windows Vista
+             * do that only for DLLs present at process start) - an import of
+             * REXCORE!RexTlsEntry and an entry stub that calls it */
+            const char *pre[1][2]; int np = 0;
+#ifndef _WIN64
+            if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
+#endif
+            rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
+                                 (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
+            if (rc != REXPE_OK) return rc;
+            if (np) { int tr = rexpe_tls_entry(dst); ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, 0); }
+        }
         rexh_subsys_max(&ma, &mi);          /* e.g. 5.01 -> 5.00 on 2000 */
         rc = rexpe_lower_subsystem(dst, ma, mi, &ch);
         ldr_trace("REXLDR patched", dst, GetVersion(), (DWORD)((ma << 24) | (mi << 16) | ((rc & 0xFF) << 8) | (ch & 0xFF)));
@@ -311,10 +322,237 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
  * Exit code: 0 prepared now, 1 nothing to do (already prepared, or nothing
  * the host lacks), 2 error, 3 refused (system file).
  */
+/* Where a program keeps its data when the Windows drive keeps only 8.3 names
+ * (Windows NT 3.1 on FAT): today's programs name their files freely (a
+ * Firefox profile is "xxxxxxxx.default-release" - measured: no profile could
+ * be made, Firefox showed its empty profile manager).  Their per-user folders
+ * (REXSHIM's REXDATA tree) and temporary files then go to a drive that keeps
+ * long names: the program's own, else the first fixed one that does.
+ * Result: the profile's Env= text, or empty (as REXSETUP writes it for a
+ * LongNames=1 package). */
+static DWORD vol_maxname(const char *path)
+{
+    char root[4]; DWORD maxc = 0, fl = 0;
+    if (!path[0] || path[1] != ':') return 0;
+    root[0] = path[0]; root[1] = ':'; root[2] = '\\'; root[3] = 0;
+    if (!GetVolumeInformationA(root, NULL, 0, NULL, &maxc, &fl, NULL, 0)) return 0;
+    return maxc;
+}
+static void data_env(const char *progdir, char *out, int cb)
+{
+    char win[MAX_PATH], dd[MAX_PATH], tmp[MAX_PATH], r[4]; char drv = 0;
+    out[0] = 0;
+    if (!GetWindowsDirectoryA(win, MAX_PATH) || vol_maxname(win) >= 255 || vol_maxname(win) == 0) return;
+    if (progdir && vol_maxname(progdir) >= 255) drv = progdir[0];
+    else {
+        r[1] = ':'; r[2] = '\\'; r[3] = 0;
+        for (r[0] = 'C'; r[0] <= 'Z' && !drv; r[0]++)
+            if (GetDriveTypeA(r) == DRIVE_FIXED && vol_maxname(r) >= 255) drv = r[0];
+    }
+    if (!drv) return;
+    wsprintfA(dd, "%c:\\REXDATA", drv);
+    CreateDirectoryA(dd, NULL);
+    wsprintfA(tmp, "%s\\TEMP", dd);
+    CreateDirectoryA(tmp, NULL);
+    if (3 * lstrlenA(tmp) + 32 < cb) wsprintfA(out, "REX_DATADIR=%s;TEMP=%s;TMP=%s", dd, tmp, tmp);
+}
+
+/* ---- known programs ---------------------------------------------------------
+ * A REXSETUP package says what its program needs besides the patch: the
+ * compatibility mode, environment variables (a browser's sandbox switches),
+ * functions to switch off on the oldest systems, settings files that go
+ * beside it (REXPKG.INI and the package folder's own files).  A program that
+ * arrives through its own installer needs the same.  RetroExtender's folder
+ * therefore holds those package descriptions as APPS\<id>\ (REXPKG.INI and
+ * the settings files, without the program), and REXLDR applies the one whose
+ * AppExe is found in the folder of the file it prepares:
+ *   - the new profile gets its CompatMode, ChildArgs and Env (+ Env.<tier>);
+ *   - Neuter= / NeuterMaxTier= are applied to the DLL named there;
+ *   - PebFix=1 is honoured on Windows 9x;
+ *   - the settings files are copied into the program's folder where it has
+ *     none of that name (OnlyOn.<tier>= files on that tier only; FILES.INI).
+ * Several descriptions of one program name (Firefox 52, Firefox 115): the
+ * newest one that is not newer than the program's own version number. */
+static const struct { rex_tier_t t; const char *name; } TIERS[] = {
+    { REX_TIER_NT31, "NT31" }, { REX_TIER_NT35, "NT35" }, { REX_TIER_WIN9X, "WIN9X" }, { REX_TIER_NT4, "NT4" },
+    { REX_TIER_NT5, "NT5" }, { REX_TIER_NT51, "NT51" }, { REX_TIER_NT52_X64, "NT52X64" } };
+static const char *tier_key(rex_tier_t t)
+{
+    int i;
+    for (i = 0; i < (int)(sizeof TIERS / sizeof TIERS[0]); i++) if (TIERS[i].t == t) return TIERS[i].name;
+    return "";
+}
+static rex_tier_t tier_named(const char *n)
+{
+    int i;
+    for (i = 0; i < (int)(sizeof TIERS / sizeof TIERS[0]); i++) if (!rex_stricmp(n, TIERS[i].name)) return TIERS[i].t;
+    return REX_TIER_UNKNOWN;
+}
+/* first number of a file's version resource, 0 when it has none */
+static int file_major(const char *path)
+{
+    typedef DWORD (WINAPI *P_SZ)(LPCSTR, LPDWORD);
+    typedef BOOL (WINAPI *P_GET)(LPCSTR, DWORD, DWORD, LPVOID);
+    typedef BOOL (WINAPI *P_QRY)(LPCVOID, LPCSTR, LPVOID *, PUINT);
+    HMODULE v = LoadLibraryA("VERSION.DLL"); P_SZ sz; P_GET get; P_QRY qry;
+    DWORD h = 0, n; void *buf; int major = 0; UINT fl = 0; DWORD *ffi = NULL;
+    if (!v) return 0;
+    sz = (P_SZ)GetProcAddress(v, "GetFileVersionInfoSizeA");
+    get = (P_GET)GetProcAddress(v, "GetFileVersionInfoA");
+    qry = (P_QRY)GetProcAddress(v, "VerQueryValueA");
+    if (sz && get && qry && (n = sz(path, &h)) != 0 && (buf = malloc(n)) != NULL) {
+        if (get(path, 0, n, buf) && qry(buf, "\\", (LPVOID *)&ffi, &fl) && ffi && fl >= 12 && ffi[0] == 0xFEEF04BDUL)
+            major = (int)(ffi[2] >> 16);                  /* dwFileVersionMS */
+        free(buf);
+    }
+    FreeLibrary(v);
+    return major;
+}
+/* the description (APPS\<id>) of the known program in folder dir, or 0 */
+static int known_app(const char *instdir, const char *dir, char *out)
+{
+    char pat[MAX_PATH], apps[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int best = -1, bestok = 0;
+    out[0] = 0;
+    rex_path_join(instdir, "APPS", apps, MAX_PATH);
+    rex_path_join(apps, "*.*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        char d[MAX_PATH], ini[MAX_PATH], exe[MAX_PATH], full[MAX_PATH], ver[32]; int pm, em, ok;
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
+        rex_path_join(apps, fd.cFileName, d, MAX_PATH);
+        rex_path_join(d, "REXPKG.INI", ini, MAX_PATH);
+        if (!GetPrivateProfileStringA("Package", "AppExe", "", exe, sizeof exe, ini) || !exe[0]) continue;
+        rex_path_join(dir, rex_basename(exe), full, MAX_PATH);
+        if (GetFileAttributesA(full) == 0xFFFFFFFF) continue;
+        GetPrivateProfileStringA("Package", "Version", "0", ver, sizeof ver, ini);
+        pm = atoi(ver); em = file_major(full);
+        ok = em <= 0 || pm <= em;                           /* not newer than the program */
+        if (best < 0 || (ok && !bestok) || (ok == bestok && (ok ? pm > best : pm < best))) {
+            best = pm; bestok = ok; rex_strlcpy(out, d, MAX_PATH);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return out[0] != 0;
+}
+static void known_get(const char *app, const char *key, char *val, int cb)
+{
+    char ini[MAX_PATH];
+    val[0] = 0;
+    if (!app || !app[0]) return;
+    rex_path_join(app, "REXPKG.INI", ini, MAX_PATH);
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, key, "", val, (DWORD)cb, ini);
+}
+/* is rel (a path inside the description) for another kind of Windows only? */
+static int known_other_tier(const char *app, const char *rel, rex_tier_t tier)
+{
+    int i; char key[32], list[1024], *p;
+    for (i = 0; i < (int)(sizeof TIERS / sizeof TIERS[0]); i++) {
+        if (TIERS[i].t == tier) continue;
+        wsprintfA(key, "OnlyOn.%s", TIERS[i].name);
+        known_get(app, key, list, sizeof list);
+        for (p = list; *p; ) {
+            char one[MAX_PATH]; int L = 0;
+            while (*p == ' ' || *p == ',') p++;
+            while (*p && *p != ' ' && *p != ',' && L < MAX_PATH - 1) one[L++] = *p++;
+            one[L] = 0;
+            if (L && !rex_stricmp(one, rel)) return 1;
+        }
+    }
+    return 0;
+}
+/* the description's settings files, into the program's folder where it has
+ * none of that name.  They are kept as F<n>.DAT with their real paths in
+ * FILES.INI ([Files] <n>=<path>), so that RetroExtender's own folder needs
+ * only 8.3 names (tools/mkapps.py writes both). */
+static void known_files(const char *app, const char *progdir, rex_tier_t tier)
+{
+    char ini[MAX_PATH], rel[MAX_PATH], key[16], src[MAX_PATH], dst[MAX_PATH], part[MAX_PATH]; int n, i;
+    rex_path_join(app, "FILES.INI", ini, MAX_PATH);
+    for (n = 1; n < 200; n++) {
+        wsprintfA(key, "%d", n);
+        if (!GetPrivateProfileStringA("Files", key, "", rel, sizeof rel, ini) || !rel[0]) break;
+        if (known_other_tier(app, rel, tier)) continue;
+        rex_path_join(progdir, rel, dst, MAX_PATH);
+        if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;
+        for (i = lstrlenA(progdir) + 1; dst[i]; i++)             /* the folders on the way */
+            if (dst[i] == '\\') { rex_strlcpy(part, dst, MAX_PATH); part[i] = 0; CreateDirectoryA(part, NULL); }
+        wsprintfA(key, "F%d.DAT", n);
+        rex_path_join(app, key, src, MAX_PATH);
+        if (CopyFileA(src, dst, TRUE)) ldr_trace("REXLDR settings file", dst, 0, 0);
+    }
+}
+/* Neuter=<dll>:<export>[:<argbytes>] ... of the description, for the DLL at path */
+static void known_neuter(const char *app, const char *path, rex_tier_t tier)
+{
+    char list[1024], mx[16], *p; rex_tier_t hi;
+    known_get(app, "Neuter", list, sizeof list);
+    known_get(app, "NeuterMaxTier", mx, sizeof mx);
+    hi = mx[0] ? tier_named(mx) : REX_TIER_UNKNOWN;
+    if (!list[0] || (hi != REX_TIER_UNKNOWN && tier > hi)) return;
+    for (p = list; *p; ) {
+        char item[512], *c1, *c2; int L = 0, ab = 0;
+        while (*p == ' ' || *p == ',') p++;
+        while (*p && *p != ' ' && *p != ',' && L < (int)sizeof item - 1) item[L++] = *p++;
+        item[L] = 0;
+        if (!L) break;
+        c1 = strchr(item, ':');
+        if (!c1) continue;
+        *c1++ = 0;
+        c2 = strchr(c1, ':');
+        if (c2) { *c2++ = 0; ab = atoi(c2); }
+        if (!rex_stricmp(rex_basename(item), rex_basename(path)) && rexpe_neuter_export(path, c1, ab) == REXPE_OK)
+            ldr_trace("REXLDR switched off", c1, 0, 0);
+    }
+}
+/* A new profile for the program at exe: what its description says, else what
+ * the program that started it ran with (REX_PROFILE), else the defaults. */
+static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
+{
+    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
+    rex_dirname(exe, dir, MAX_PATH);
+    known_app(instdir, dir, app);
+    mode[0] = env[0] = ca[0] = 0;
+    known_get(app, "CompatMode", mode, sizeof mode);
+    known_get(app, "ChildArgs", ca, sizeof ca);
+    known_get(app, "Env", env, sizeof env);
+    wsprintfA(key, "Env.%s", tier_key(tier));
+    known_get(app, key, te, sizeof te);
+    if (te[0] && lstrlenA(env) + lstrlenA(te) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, te); }
+    par[0] = 0;
+    if (GetEnvironmentVariableA("REX_PROFILE", par, MAX_PATH) <= 0 || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
+    if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, sizeof mode, par);
+    if (!mode[0]) {
+        /* Today's programs and their installers refuse a Windows older than
+         * Windows 7 by its version number alone (Mozilla's Firefox 115
+         * installer on NT 3.1: "requires Microsoft Windows 7 or newer"), so
+         * the default is the Windows 7 SP1 compatibility mode - unless the
+         * machine has a system-wide mode, which CompatMode=default selects. */
+        rexos_global_get(gm, sizeof gm);
+        lstrcpyA(mode, gm[0] ? "default" : "WIN7");
+    }
+    /* the data folders: the starting program's, else by the drives (data_env) */
+    de[0] = 0;
+    if (par[0]) {
+        char pe[2048], *q; GetPrivateProfileStringA(REX_PROFILE_SECTION, "Env", "", pe, sizeof pe, par);
+        q = strstr(pe, "REX_DATADIR=");
+        if (q && lstrlenA(q) < (int)sizeof de) lstrcpyA(de, q);        /* REX_DATADIR, TEMP, TMP: the tail data_env wrote */
+    }
+    if (!de[0]) data_env(dir, de, sizeof de);
+    if (de[0] && lstrlenA(env) + lstrlenA(de) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, de); }
+    WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", prof);
+    WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
+    WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
+    if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
+    if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
+    if (app[0]) { ldr_trace("REXLDR known program", app, 0, 0); known_files(app, dir, tier); }
+}
+
+static rex_ini *g_prep_ini; static int g_prep_set, g_prep_force = 1, g_prep_auto = 1, g_prep_uni;
 static int prep_inplace(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH];
-    char win[MAX_PATH], prof[MAX_PATH], err[200], *fp;
+    char win[MAX_PATH], prof[MAX_PATH], app[MAX_PATH], err[200], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0;
 
@@ -322,16 +560,26 @@ static int prep_inplace(const char *instdir, const char *arg)
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
     GetWindowsDirectoryA(win, MAX_PATH);
     if (under_dir(path, win)) return 3;
-    if (has_rex_section(path)) return 1;
     rex_dirname(path, dir, MAX_PATH);
+    if (has_rex_section(path)) {
+        /* prepared before: the runtime beside it follows REX's own (an update of RetroExtender) */
+        deploy(instdir, dir, "REXSHIM.DLL");
+        deploy(instdir, dir, "REXCORE.DLL");
+        if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+        return 1;
+    }
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     CreateDirectoryA(bdir, NULL);
     rex_path_join(bdir, base, backup, MAX_PATH);
     DeleteFileA(backup);
-    deploy_rosrt(instdir, dir, tier, is9x);          /* first: the patch repoints imports at aliases */
+    /* first: the patch repoints imports at aliases.  (Not for a file of
+     * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
+    if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x);
     if (!MoveFileA(path, backup)) return 2;
-    rc = patch_one(backup, path, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
+    known_app(instdir, dir, app);
+    { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
+    rc = patch_one(backup, path, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
     if (rc != REXPE_OK) {
         DeleteFileA(path);
         MoveFileA(backup, path);
@@ -348,7 +596,8 @@ static int prep_inplace(const char *instdir, const char *arg)
             { "mozglue.dll", "?DllBlocklist_Initialize@@YAXI@Z", 0, REX_TIER_NT35 },
         };
         int i;
-        for (i = 0; i < (int)(sizeof NT / sizeof NT[0]); i++)
+        if (app[0]) known_neuter(app, path, tier);           /* the program's description says it */
+        else for (i = 0; i < (int)(sizeof NT / sizeof NT[0]); i++)
             if (tier <= NT[i].max && !rex_stricmp(base, NT[i].dll))
                 rexpe_neuter_export(path, NT[i].fn, NT[i].argbytes);
     }
@@ -372,11 +621,29 @@ static int prep_inplace(const char *instdir, const char *arg)
     if (!rexpe_is_dll(path)) {
         rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
         if (GetFileAttributesA(prof) == 0xFFFFFFFF) {
-            WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", prof);
-            WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
+            make_profile(instdir, path, prof, tier);
         }
     }
     return 0;
+}
+
+/* Does the program's folder hold DLLs of its own?  Such a program is
+ * prepared where it is (prep_inplace): a twin in _REX\ would not find them
+ * ("Unable To Locate DLL mozglue.dll" - measured with Firefox on NT 3.1),
+ * nor the data files it looks for beside its own path. */
+static int has_own_dlls(const char *dir)
+{
+    char pat[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int found = 0;
+    rex_path_join(dir, "*.dll", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL")) continue;
+        found = 1;
+    } while (!found && FindNextFileA(h, &fd));
+    FindClose(h);
+    return found;
 }
 
 /* The common "Open" dialog, for REXLDR started without a program.  The
@@ -444,6 +711,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     const char *args;
     rex_ini *ini = NULL;
     int force_core = 1, auto_redir = 1, uni_redir = -1;    /* defaults as in PROFILE-FORMAT.md */
+    int inplace = 0;
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
@@ -498,19 +766,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* profile <target>.RXP */
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
     if (GetFileAttributesA(profile) == 0xFFFFFFFF) {
-        /* a program started through REXLDR with no profile of its own gets a
-         * default one.  Today's programs and their installers refuse a
-         * Windows older than Windows 7 by its version number alone (Mozilla's
-         * Firefox 115 installer on NT 3.1: "requires Microsoft Windows 7 or
-         * newer"), so the default is the Windows 7 SP1 compatibility mode -
-         * unless the machine has a system-wide mode, which CompatMode=default
-         * selects.  The programs this one starts inherit the profile
-         * (REX_PROFILE), an installer's real setup included. */
-        char gm[40]; int global;
-        rexos_global_get(gm, sizeof gm); global = gm[0] != 0;
-        WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", profile);
-        WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", profile);
-        WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", global ? "default" : "WIN7", profile);
+        /* a program started through REXLDR with no profile of its own gets
+         * one: its description's settings if RetroExtender knows the
+         * program, else the defaults (make_profile).  The programs this one
+         * starts inherit the profile (REX_PROFILE), an installer's real
+         * setup included. */
+        SetEnvironmentVariableA("REX_PROFILE", NULL);
+        make_profile(instdir, target, profile, rex_detect_tier());
     }
     ini = rex_ini_load(profile);
     if (ini) {
@@ -521,6 +783,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* UniRedirect: explicit 0/1, or auto (-1) => on only for the Win9x host */
     tier = rex_detect_tier();
     if (uni_redir < 0) uni_redir = (tier == REX_TIER_WIN9X);
+
+    /* a program with DLLs of its own is prepared in its own folder (the
+     * originals are kept in _REX\) and runs from there */
+    if (has_own_dlls(targdir)) {
+        int prc;
+        g_prep_ini = ini; g_prep_force = force_core; g_prep_auto = auto_redir; g_prep_uni = uni_redir; g_prep_set = 1;
+        prc = prep_inplace(instdir, target);
+        ldr_trace("REXLDR in place", target, (DWORD)prc, 0);
+        if (prc == 0 || prc == 1) { inplace = 1; goto launch; }
+        /* refused (system folder) or not writable: the twin below */
+    }
 
     /* twin path  <targdir>\_REX\<base> */
     rex_path_join(targdir, "_REX", twindir, MAX_PATH);
@@ -552,6 +825,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             CopyFileA(target, twin, FALSE);
     }
 
+launch:
+    if (inplace) rex_strlcpy(twin, target, MAX_PATH);
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
     SetEnvironmentVariableA("REX_LDR", self);
@@ -564,7 +839,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     ZeroMemory(&pi, sizeof pi);
     /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
-    if (!CreateProcessA(twin, cmd, NULL, NULL, FALSE, 0, NULL, twindir, &si, &pi))
+    if (!CreateProcessA(twin, cmd, NULL, NULL, FALSE, 0, NULL, inplace ? NULL : twindir, &si, &pi))
         die("Failed to start the patched application.");
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);

@@ -1746,6 +1746,9 @@ WritePrivateProfileSectionA              rex_WritePrivateProfileSectionA
 CompareStringW                           rex_CompareStringW
 lstrcmpiW                                rex_lstrcmpiW
 lstrcmpiA                                rex_lstrcmpiA
+# shimapi75.c: InterlockedIncrement / InterlockedDecrement that return the new value (NT 3.x, 95)
+InterlockedIncrement                     rex_InterlockedIncrement
+InterlockedDecrement                     rex_InterlockedDecrement
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
