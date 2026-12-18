@@ -21,8 +21,7 @@ find the build and design notes in [README.md](README.md) and `docs/`.
 4. If the message says **"Restart Windows before starting the application"**,
    do restart. (On Windows NT 3.1 - 4.0 and Windows 95 / 98 First Edition
    Setup also installs WINSIMD, a small driver that lets programs use SSE
-   instructions. It only works after the restart; without it a current
-   browser shows crashed tabs.)
+   instructions. It only works after the restart.)
 
 After that you have these icons:
 
@@ -101,10 +100,9 @@ folder back over the ones beside it.
   a newer one: start **RetroExtender Compatibility** (the icon, or
   `REXCFG.EXE` in the RetroExtender folder), choose the program and pick a
   newer Windows in the list.
-* **Nothing happens, the program closes at once, or a browser says "your
-  tab just crashed" on NT 3.x / NT 4.0 / Windows 95 / 98 First Edition** -
-  the program needs SSE. Restart Windows once after installing RetroExtender
-  (step 1.4).
+* **Nothing happens, or the program closes at once on NT 3.x / NT 4.0 /
+  Windows 95 / 98 First Edition** - the program probably needs SSE. Restart
+  Windows once after installing RetroExtender (step 1.4).
 * **Windows NT 3.1** - install programs on an NTFS or HPFS drive (see the
   end of step 2).
 * **Not enough memory** - current browsers want 512 MB or more.

@@ -97,3 +97,19 @@ For applications or components without source, RetroExtender's development uses
 **morluto/REA** and **Ghidra** to identify the exact imports and version gates
 that need shimming or spoofing, which then feed `src/shim/exports.txt` and the
 catalog profiles.
+
+## Not applying a pack twice
+
+A pack section may carry `Version=` and `Present=`:
+
+    [pack:winsimd]
+    Apply=WINSIMD.EXE /silent
+    Version=1.3
+    Present=SYSTEM\CurrentControlSet\Services\winsimd
+    Reboot=1
+
+After a pack has been applied REXSETUP records its version under
+`HKLM\Software\RetroExtender\Packs`. A later Setup - of another package, or
+of RetroExtender itself - skips the pack when the recorded version is the
+same and the key named by `Present=` (under HKEY_LOCAL_MACHINE) still exists,
+so a driver that is already running does not ask for another restart.

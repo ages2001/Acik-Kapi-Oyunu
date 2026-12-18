@@ -37,7 +37,12 @@ Windows 95 loader's rules for patched images. **by ages2001**
   with SCTEST); REXSHIM checks the system's "equal" again with case.
 - REXSHIM batch 74 (`shimapi74.c`): **bitmaps in static controls on NT 3.x**
   (SS_BITMAP / STM_SETIMAGE, which its STATIC class ignores).
-- Probes: `INITEST`, `SCTEST`, `DPTEST`, `ILTEST`.
+- **RetroExtender's own setup** (`tools/mksetup.sh`, `packages/REX`): the
+  `SETUP` folder of a release - REXLDR with the runtime, DirectWrite, fonts,
+  the ReactOS runtime DLLs, the known-program descriptions, WINSIMD, manual
+  and licence; 8.3 names only.  `REXCFG` without an argument asks for the
+  program (the "RetroExtender Compatibility" icon).
+- Probes: `INITEST`, `SCTEST`, `DPTEST`, `ILTEST`, `ENVTEST`.
 - `MANUAL.md`: how to install and use RetroExtender, for users.
 - Licence: GPL-2.0 (was MIT).
 
@@ -813,6 +818,41 @@ Windows 95 loader's rules for patched images. **by ages2001**
   placed before the package is installed).
 
 ### Fixed
+- **The keyboard in dialogs that hold dialogs, on NT 3.x** (batch 76,
+  `shimapi76.c`, `shimapi25.c`): installer wizards (an outer dialog with
+  Back / Next / Cancel and a child dialog per page) could only be worked with
+  the mouse - NT 3.x looks at the direct children of one dialog.  Tab now
+  walks through all controls, Enter presses the outer default button, Esc its
+  Cancel button, Alt+letter finds its control anywhere.  REXSHIM runs the
+  loop of the modal dialogs it creates there itself (EndDialog and
+  IsDialogMessage are bound to it); commands go through the message queue as
+  a mouse click's do.  Two other ways were measured to be fatal on NT 3.1 and
+  are described in the source: a WH_MSGFILTER hook (the process vanished when
+  a second thread put a dialog on top), and sending the command from inside
+  the key handling (Mozilla's installer never came back from its banner).
+- **CREATE_UNICODE_ENVIRONMENT on NT 3.1** (`rexcore.c`): the flag is not
+  known there - the child starts, but with none of the variables (ENVTEST,
+  `docs/img/envtest-nt31.txt`).  Firefox builds its content processes'
+  environment that way; they ran without REX_LDR, so DLLs they loaded first
+  were not prepared and DirectWrite was not found: **"Gah. Your tab just
+  crashed"** whenever Firefox had been started through REXLDR or by its
+  installer.  The block is converted and the flag removed.
+- **Preparation (`REXLDR /PREP`)** is one at a time on the whole machine (a
+  named mutex), builds the patched file under another name and puts it in
+  place in one step, prepares the DLLs a file imports before the file itself
+  becomes visible, and completes a preparation that was cut short.
+- **Program Manager items made by a program's installer** (`shimapi51.c`):
+  the working directory and the icon file are given as short paths -
+  Program Manager refused the item for "...\Mozilla Firefox" ("The working
+  directory is invalid") - and the icon comes from the original kept in
+  `_REX\` (NT 3.1's Program Manager finds no icons in a prepared file).
+- `GetShortPathNameA` and `GetEnvironmentStringsA` on NT 3.1 (were "not
+  available" / missing).
+- REXSETUP does not apply a runtime pack twice (`Version=` / `Present=` in
+  PACKS.INI): no second "restart Windows" for WINSIMD.
+- The Watcom-built REXLDR, REXSETUP and REXUNINS carry their icon and version
+  resource (the icons of the RetroExtender group were the generic ones).
+- A twin made by an older RetroExtender is made again after an update.
 - **Thread-local storage of DLLs loaded at run time** (`rexcore.c`
   `RexTlsEntry`, `rexpe.c` `rexpe_tls_entry`): the loaders before Windows
   Vista give a TLS index only to the modules present when the process starts.
@@ -997,9 +1037,18 @@ Windows 95 loader's rules for patched images. **by ages2001**
   installed to an NTFS drive, a Program Manager group with the Firefox icons
   is made.  The installed Firefox, started with `REXLDR D:\Firefox\firefox.exe`,
   shows its window and renders about:buildconfig (`docs/img/FF31SETUP-main.png`,
-  `FF31SETUP-about.png`, 640x480).  Open: Enter and Alt+letter do not reach
-  the installer's Next button (mouse works); the copy of Firefox the
-  installer itself starts at the end has not been run again since these fixes.
+  `FF31SETUP-about.png`, 640x480).
+- **The whole way on Windows NT 3.1, as a user goes it** (2026-12-18):
+  `SETUP\REXSETUP.EXE` installs RetroExtender to `C:\REXAPPS\REX` without a
+  question and makes the Program Manager group (`REXSETUP31-group.png`); the
+  RetroExtender icon asks for the program (`REXLDR31-open.png`) and offers an
+  icon (`REXLDR31-offer.png`); Mozilla's installer is driven with the
+  keyboard alone - Enter, Alt+C, Alt+N, Alt+I - through a custom install
+  (first run) and a standard upgrade (`FF31SETUP-summary.png`,
+  `FF31SETUP-finish.png`); the "Firefox" item it makes in Program Manager
+  starts Firefox, whose New Tab page is drawn (`FF31SETUP-newtab.png`);
+  about:support opens (`FF31SETUP-support.png`).  Not run again after the
+  last fix: Firefox started by the installer's own "Launch Firefox now".
 - **UltraISO 9.7 on Windows NT 3.1**: main window with both file lists,
   menus, the system's file dialogs; a file added to a new image, saved as
   `D:\REXTEST.ISO`; the ISO read back on the build machine, content

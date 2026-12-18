@@ -2348,7 +2348,6 @@ kernel32.dll   GetDiskSpaceInformationA                     no prototype in the 
 kernel32.dll   GetDiskSpaceInformationW                     no prototype in the headers
 kernel32.dll   GetEnabledXStateFeatures                     returns DWORD64
 kernel32.dll   GetEncryptedFileVersionExt                   no prototype in the headers
-kernel32.dll   GetEnvironmentStringsA                       no prototype in the headers
 kernel32.dll   GetEraNameCountedString                      no prototype in the headers
 kernel32.dll   GetGeoInfoEx                                 no prototype in the headers
 kernel32.dll   GetHandleContext                             no prototype in the headers

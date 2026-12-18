@@ -12,7 +12,7 @@
 static const char *const REX_SHIM_APIS[] = {
     /* batch 11: NT 3.x / 95 RTM (host-checked) */
     "GetSystemTimeAsFileTime", "lstrcpynW", "CreateHardLinkW", "EnumSystemLocalesW", "CryptAcquireContextW", "CryptSignHashW", "GetSecurityInfo", "GetNamedSecurityInfoW", "SetNamedSecurityInfoW", "SetEntriesInAclW", "BuildTrusteeWithSidW", "LogonUserW", "CreateProcessAsUserW",
-    "GetVersionExA", "GetVersionExW", "GetEnvironmentStringsW", "FreeEnvironmentStringsW",
+    "GetVersionExA", "GetVersionExW", "GetEnvironmentStringsA", "GetEnvironmentStringsW", "FreeEnvironmentStringsW",
     "FreeEnvironmentStringsA", "DisableThreadLibraryCalls", "FreeLibraryAndExitThread",
     "GetHandleInformation", "SetHandleInformation", "GetProcessAffinityMask",
     "SetThreadAffinityMask", "GetProcessHeaps", "HeapCompact", "HeapLock", "HeapUnlock",

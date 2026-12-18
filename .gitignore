@@ -30,3 +30,4 @@ Thumbs.db
 
 # graphify: the graph is committed, its cache is not
 graphify-out/cache/
+/SETUP/

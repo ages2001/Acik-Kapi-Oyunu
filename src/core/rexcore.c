@@ -1087,6 +1087,28 @@ static int quoted_app_a(LPCSTR cmd, char *app, int cap)
     i = (int)SearchPathA(NULL, name, ".exe", (DWORD)cap, app, &part);
     return i > 0 && i < cap;
 }
+/* CREATE_UNICODE_ENVIRONMENT on Windows NT 3.1: the flag is not known
+ * there.  CreateProcess starts the child and reads the UTF-16 block as ANSI,
+ * so the child has none of the variables (measured with ENVTEST,
+ * docs/img/envtest-nt31.txt).  A browser that builds its helper processes'
+ * environment that way (Firefox) started them without TEMP, without the
+ * parent's settings - and without REX_LDR and REX_TRACE.  The block is
+ * converted and the flag taken away.  NULL: nothing to do. */
+static char *env_nt31(LPVOID env, DWORD *flags)
+{
+    DWORD v = GetVersion(); const WCHAR *w = (const WCHAR *)env; char *a; int n = 0, k;
+    if (!env || !(*flags & 0x400) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return NULL;
+    while (w[n] || w[n + 1]) n++;
+    n += 2;
+    k = WideCharToMultiByte(CP_ACP, 0, w, n, NULL, 0, NULL, NULL);
+    a = k > 0 ? (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)k + 2) : NULL;
+    if (!a) return NULL;
+    WideCharToMultiByte(CP_ACP, 0, w, n, a, k, NULL, NULL);
+    a[k] = a[k + 1] = 0;
+    *flags &= ~0x400UL;
+    return a;
+}
+
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
@@ -1103,7 +1125,11 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) follow_prep_a(f); }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
-    if (!real(app, cmd, pa, ta, inh, flags, env, dir, si, pi)) return FALSE;
+    {
+        char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
+        if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
+        if (!ok) return FALSE;
+    }
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
 }
@@ -1339,7 +1365,11 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
         if (cmd2) cmd = cmd2;
         follow_child_w(app, cmd);
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
-        ok = real(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+        {
+            char *ea = env_nt31(env, &flags);
+            ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
+            if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
+        }
         if (cmd2) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, cmd2); SetLastError(e); }
         {   /* REX_TRACE: every child process started, and every refusal */
             char c[200]; int i; DWORD e = GetLastError();

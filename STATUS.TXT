@@ -1,6 +1,7 @@
 RetroExtender (REX) - work status
 by ages2001
-State of: 2026-11-23, master 9ca72a9 (plus this status file)
+State of: 2026-12-18 (sections 1-3 brought up to date for this round;
+          the remaining sections are as of 2026-11-23)
 
 Marks used below
   VERIFIED  = installed and run on that system in QEMU and seen working
@@ -30,9 +31,29 @@ Windows NT 3.1
   * UltraISO 9.7: image created, saved and read back identical.
   * IrfanView 4.76: JPEG view, toolbar, status bar.
   * REXSETUP: Program Manager group with app and Uninstall items.
-  * The ORIGINAL Mozilla Firefox 115 installer (not the REX package) ran to
-    its Finish page and created its Program Manager icons (agent B, this
-    round). Starting Firefox from that install still fails; see section 3.
+  * RetroExtender's own setup (SETUP\REXSETUP.EXE, 2026-12-18): installs
+    to C:\REXAPPS\REX without a question, Program Manager group
+    "RetroExtender" with RetroExtender / RetroExtender Compatibility /
+    Uninstall RetroExtender; a second run does not ask for a restart again.
+    The RetroExtender icon opens the system's Open dialog and offers an
+    icon for the chosen program.
+  * The ORIGINAL Mozilla Firefox 115.45.0 ESR installer (the file from
+    Mozilla's server, unchanged), started through the RetroExtender icon /
+    REXLDR on a machine with FAT C: and NTFS D: (2026-12-18): all pages,
+    driven with the keyboard alone (Enter, Alt+C, Alt+N, Alt+I); custom
+    install and, a second time, standard upgrade; files on D:, the
+    program's data and TEMP put on D: by REXLDR; Program Manager group
+    with the Firefox items.  The installed Firefox started (a) with REXLDR,
+    (b) directly, (c) from its Program Manager item: window, New Tab page
+    with logo, search box and shortcuts, about:buildconfig, about:support.
+    Content processes run (their own lines in the trace).  No network in
+    this VM.  NOT run again after the last fix: the Firefox that the
+    installer starts itself from its Finish page (before the fix it showed
+    "Gah. Your tab just crashed"; the cause - CREATE_UNICODE_ENVIRONMENT
+    ignored by NT 3.1 - is fixed and the same symptom is gone for (a)).
+  * Probes: ILTEST (InterlockedIncrement returns 32767 for every positive
+    result), ENVTEST (GetEnvironmentStrings is ANSI; CreateProcessW
+    ignores CREATE_UNICODE_ENVIRONMENT), INITEST, SCTEST, DPTEST.
 
 Windows 95 RTM
   * Firefox 115 ESR with local pages: UI, many scripts, colour emoji, SVG
@@ -50,6 +71,17 @@ Windows 2000
 ======================================================================
 2. COMPLETED, BUILT, NOT YET RUN ON A VM
 ======================================================================
+
+This round (2026-12-18) - run on NT 3.1 only, built for every system
+  * Batches 72-76 and the run-time TLS (RexTlsEntry) on NT 3.5 / 3.51 /
+    4.0, Windows 9x and 2000 / XP: not run there.  On Windows 9x the TLS
+    path uses a TlsAlloc slot and covers only threads that start after the
+    DLL was loaded (and the one loading it).
+  * Batch 75 on Windows 95: the rule is measured at install time, the
+    result on 95 has not been looked at.
+  * Known programs (APPS) other than Firefox 115; REXCFG's program dialog;
+    RetroExtender's own setup and its Desktop shortcut on 95 / NT 4.0 /
+    2000 / XP; the x64 binaries.
 
 REXSHIM batches
   47  SHLWAPI ANSI helpers.
@@ -109,19 +141,28 @@ Tools
 ======================================================================
 
 NT 3.51 - Firefox 115 (reported by the user, 2026-11-23, screenshot)
-  * A content tab crashes ("Gah. Your tab just crashed.") on a Google
-    search page. Cause not yet measured.
-  * The address bar, tab titles and status bar text are far too small.
-    Leading suspect, NOT yet measured: on NT 3.x without
-    SPI_GETNONCLIENTMETRICS, REXSHIM (shimapi23.c) builds the message font
-    from SPI_GETICONTITLELOGFONT; if NT 3.51 returns a positive (cell)
-    lfHeight there, Firefox sizes its UI font from the ascent of that
-    font, and REX_UIFONT=Arial then gives a few pixels. SPITEST has been
-    extended to measure exactly this on NT 3.51 before any fix.
-  * Test environment: the NT 3.51 entry of the local test image (kernel
-    NTKRCPU.EXE + HALMPCPU.DLL) page-faults recursively at kernel start
-    (EIP 801003DE) under QEMU 8.2.2, which then aborts. The plain kernel
-    and HAL are being tried next.
+  * A content tab crashed ("Gah. Your tab just crashed.").  The user
+    reports it solved by WINSIMD; not looked at further.
+  * The far too small user-interface text: FIXED and VERIFIED on NT 3.51
+    (2026-12-17; SPITEST before: Arial cell 8 / ascent 6, after: cell 14 /
+    ascent 11; docs/img/FF351B.png, FF351A.png).
+
+NT 3.1 - found this round, still open
+  * Mozilla's DLL blocklist initialiser is switched off on NT 3.x
+    (Neuter=): a critical section it would initialise stays zero, and
+    Firefox's own crash reporter faults on it when Firefox crashes.  The
+    known-program settings disable the crash reporter
+    (MOZ_CRASHREPORTER_DISABLE), so this shows only without them.
+  * NT 3.1's Program Manager finds no icons in a file REX has prepared
+    (cause not measured; items now take their icon from the original in
+    _REX\).  File Manager and other programs that read icons from a
+    prepared .exe are affected the same way.
+  * A program prepared in place keeps the REXSHIM / REXCORE copies beside
+    it until REXLDR touches it again; after an update of RetroExtender a
+    program started directly from its own icon still uses the old ones.
+  * x64 programs through the x86 REXLDR (XP x64): not wired (no X64
+    folder in SETUP yet).
+  * RetroExtender's own setup has been run on NT 3.1 only.
 
 NT 3.1 - original Firefox 115 installer
   * Setup completes; launching Firefox fails at mozglue's delay load of

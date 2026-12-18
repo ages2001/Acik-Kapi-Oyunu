@@ -522,6 +522,7 @@ GetModuleBaseNameW                       rex_K32GetModuleBaseNameW
 GetVersionExA                            rex_GetVersionExA
 GetVersionExW                            rex_GetVersionExW
 GetEnvironmentStringsW                   rex_GetEnvironmentStringsW
+GetEnvironmentStringsA                   rex_GetEnvironmentStringsA
 FreeEnvironmentStringsW                  rex_FreeEnvironmentStringsW
 FreeEnvironmentStringsA                  rex_FreeEnvironmentStringsA
 DisableThreadLibraryCalls                rex_DisableThreadLibraryCalls

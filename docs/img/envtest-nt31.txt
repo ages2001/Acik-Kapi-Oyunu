@@ -1,0 +1,15 @@
+ENVTEST version 02100a03
+GetEnvironmentStrings     3d 43 3a 3d 43 3a 5c 52 45 58 54 00 43 6f 6d 53 70 65 63 3d 43 3a 5c 57 49 4e 4e 54 33 31 5c 73 79 73 74 65 6d 33 32 5c 63 6d 64 2e 65 78 65 00 
+GetEnvironmentStringsA    not exported by KERNEL32
+GetEnvironmentStringsW    not exported by KERNEL32
+REXSHIM loaded
+REXSHIM ...StringsW       3d 00 43 00 3a 00 3d 00 43 00 3a 00 5c 00 52 00 45 00 58 00 54 00 00 00 43 00 6f 00 6d 00 53 00 70 00 65 00 63 00 3d 00 43 00 3a 00 5c 00 57 00 
+REXSHIM ...StringsW: 18 strings, REXTESTVAR found
+REXSHIM ...StringsA       3d 43 3a 3d 43 3a 5c 52 45 58 54 00 43 6f 6d 53 70 65 63 3d 43 3a 5c 57 49 4e 4e 54 33 31 5c 73 79 73 74 65 6d 33 32 5c 63 6d 64 2e 65 78 65 00 
+REXSHIM ...StringsA: 18 strings, REXTESTVAR found
+done
+--- ENVTEST out x child-out (KERNEL32's CreateProcessW) ---
+CreateProcessW with a UTF-16 environment and CREATE_UNICODE_ENVIRONMENT: started (error 0)
+done
+child: REXCHILD is not set
+child: REXTESTVAR is not set

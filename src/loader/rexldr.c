@@ -561,6 +561,27 @@ static int replace_file(const char *tmp, const char *path)
     return MoveFileA(tmp, path);
 }
 static int prep_inplace(const char *instdir, const char *arg);
+/* The DLLs of the same folder that a (patched) file imports load with it,
+ * by the system's loader and not through REXCORE: prepared too (Firefox's
+ * AccessibleMarshal.dll -> vcruntime140 -> ucrtbase).  file: where the
+ * patched image is now; self: the path it has or will have. */
+static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
+{
+    static int depth; static char seen[96][MAX_PATH]; static int nseen; int i;
+    char *im = depth < 6 ? rexpe_import_dlls(file) : NULL, *q, dep[MAX_PATH];
+    depth++;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) {
+        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL")) continue;
+        rex_path_join(dir, q, dep, MAX_PATH);
+        if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
+        for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
+        if (i < nseen) continue;                              /* once per run */
+        if (nseen < 96) rex_strlcpy(seen[nseen++], dep, MAX_PATH);
+        prep_inplace(instdir, dep);
+    }
+    depth--;
+    free(im);
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
@@ -578,6 +599,7 @@ static int prep_locked(const char *instdir, const char *arg)
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
         if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+        prep_deps(instdir, path, path, dir);     /* (a preparation that was cut short is completed) */
         return 1;
     }
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
@@ -619,20 +641,7 @@ static int prep_locked(const char *instdir, const char *arg)
     deploy(instdir, dir, "REXSHIM.DLL");
     deploy(instdir, dir, "REXCORE.DLL");
     if (is9x) deploy(instdir, dir, "REXUNI.DLL");
-    {   /* the DLLs of the same folder it imports load with it, by the
-         * system's loader and not through REXCORE: prepared now too
-         * (Firefox's AccessibleMarshal.dll -> vcruntime140 -> ucrtbase) */
-        static int depth;
-        char *im = depth < 6 ? rexpe_import_dlls(path) : NULL, *q, dep[MAX_PATH];
-        depth++;
-        for (q = im; q && *q; q += lstrlenA(q) + 1) {
-            if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL")) continue;
-            rex_path_join(dir, q, dep, MAX_PATH);
-            if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dep, path)) prep_inplace(instdir, dep);
-        }
-        depth--;
-        free(im);
-    }
+    prep_deps(instdir, tmp, path, dir);          /* (of the patched file: API sets are ucrtbase there) */
     if (!rexpe_is_dll(path)) {
         rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
         if (GetFileAttributesA(prof) == 0xFFFFFFFF) {

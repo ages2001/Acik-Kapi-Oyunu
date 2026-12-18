@@ -125,6 +125,8 @@ REXAPI LPWCH WINAPI rex_GetEnvironmentStringsW(void)
     if (!g) g = (P)host11("KERNEL32.DLL", "GetEnvironmentStrings");
     a = g ? g() : NULL;
     if (!a) return NULL;
+    /* (Windows NT 3.1 has only GetEnvironmentStrings; it returns an ANSI
+     * block - measured with ENVTEST, docs/img/envtest-nt31.txt) */
     while (a[n] || a[n + 1]) n++;
     n += 2;
     w = (LPWCH)HeapAlloc(GetProcessHeap(), 0, n * sizeof(WCHAR));
@@ -132,7 +134,34 @@ REXAPI LPWCH WINAPI rex_GetEnvironmentStringsW(void)
     return w;
 }
 REXAPI BOOL WINAPI rex_FreeEnvironmentStringsW(LPWCH p) { return p ? HeapFree(GetProcessHeap(), 0, p) : TRUE; }
-REXAPI BOOL WINAPI rex_FreeEnvironmentStringsA(LPCH p) { (void)p; return TRUE; }   /* the block belongs to the process */
+/* The ANSI form, which Windows NT 3.1 lacks as well: a copy on the heap
+ * (rex_FreeEnvironmentStringsA frees it; a block that is not from this
+ * heap - the process's own - is left alone). */
+REXAPI LPCH WINAPI rex_GetEnvironmentStringsA(void)
+{
+    typedef LPCH (WINAPI *P)(void);
+    P g = (P)host11("KERNEL32.DLL", "GetEnvironmentStringsA");
+    LPWCH w; LPCH a; int n = 0, k;
+    if (g) return g();
+    w = rex_GetEnvironmentStringsW();
+    if (!w) return NULL;
+    while (w[n] || w[n + 1]) n++;
+    n += 2;
+    k = WideCharToMultiByte(CP_ACP, 0, w, n, NULL, 0, NULL, NULL);
+    a = k > 0 ? (LPCH)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)k + 2) : NULL;
+    if (a) { WideCharToMultiByte(CP_ACP, 0, w, n, a, k, NULL, NULL); a[k] = a[k + 1] = 0; }
+    HeapFree(GetProcessHeap(), 0, w);
+    return a;
+}
+REXAPI BOOL WINAPI rex_FreeEnvironmentStringsA(LPCH p)
+{
+    typedef LPCH (WINAPI *P)(void);
+    P own = (P)host11("KERNEL32.DLL", "GetEnvironmentStrings");
+    if (!p || host11("KERNEL32.DLL", "GetEnvironmentStringsA")) return TRUE;
+    if (own && own() == p) return TRUE;                 /* (from the old GetEnvironmentStrings: the process's block) */
+    HeapFree(GetProcessHeap(), 0, p);
+    return TRUE;
+}
 REXAPI BOOL WINAPI rex_DisableThreadLibraryCalls(HMODULE m) { (void)m; return TRUE; }
 REXAPI void WINAPI rex_FreeLibraryAndExitThread(HMODULE m, DWORD c) { FreeLibrary(m); ExitThread(c); }
 /* ---- SetHandleInformation / GetHandleInformation: the inherit flag of a handle --------

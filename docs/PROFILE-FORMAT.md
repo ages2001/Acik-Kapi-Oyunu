@@ -99,3 +99,23 @@ REXCFG.EXE /G /MODE=WINXP              the system-wide mode (a key of the table 
 
 Exit code 0 = stored, 1 = no such mode, 2 = could not be written (the
 system-wide mode needs an administrator account on Windows NT).
+
+## Profiles that REXLDR writes itself
+
+A program started through REXLDR that has no `.RXP` gets one:
+
+* `CompatMode=WIN7` (or `default` when the machine has a system-wide mode);
+* on a machine whose Windows drive keeps only 8.3 names (Windows NT 3.1 on
+  FAT): `Env=REX_DATADIR=<d>:\REXDATA;TEMP=...;TMP=...` on a drive that
+  keeps long names - the program's own, else the first fixed one;
+* **known programs**: when a description in `APPS\<id>\` of RetroExtender's
+  folder names an `AppExe` that lies in the program's folder, its
+  `CompatMode`, `ChildArgs`, `Env` / `Env.<tier>` go into the profile, its
+  `Neuter=` list and `PebFix=` are applied when the program's files are
+  prepared, and its settings files (`FILES.INI`, `F<n>.DAT`) are copied into
+  the program's folder where it has none of that name.  The descriptions
+  are the REXSETUP package descriptions of `packages/`
+  (`tools/mkapps.py` makes the `APPS` folder from them).
+
+A program's own `.RXP` comes before the profile of the program that started
+it; a program without one runs with that profile (`REX_PROFILE`).
