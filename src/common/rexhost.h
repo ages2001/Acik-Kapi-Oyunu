@@ -145,6 +145,11 @@ static int rexh_res(const char *fn)
         "LoadMenuIndirectA", "LoadMenuIndirectW"
     };
     DWORD v = GetVersion(); int i;
+    /* before Windows XP: the dialog functions (the first eight names) - a
+     * template that names a common-control class gets the class registered
+     * first, which XP's activation contexts do by themselves (shimapi25.c) */
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
+        for (i = 0; i < 8; i++) if (!lstrcmpA(fn, names[i])) return 1;
     /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
      * files; REXSHIM does the positioned read / write (shimapi26.c) */
     if (v & 0x80000000UL) return !lstrcmpA(fn, "ReadFile") || !lstrcmpA(fn, "WriteFile");
@@ -166,6 +171,17 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     L = lstrlenA(fn);
     if (!L || fn[L - 1] == 'W') return 0;
     return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
+}
+/* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as
+ * stubs ("push 3 / push 78h / call [SetLastErrorEx]" and a failure value):
+ * SHFileOperation, SHGetSpecialFolderLocation, SHGetFileInfo, ShellExecuteEx,
+ * Shell_NotifyIcon and more (measured with src/test/sftest.c).  Where REXSHIM
+ * implements the name, the import goes there - A and W names alike. */
+static int rexh_nt35_stub(FARPROC p)
+{
+    const BYTE *c = (const BYTE *)p;
+    if (!p || (GetVersion() & 0x80000000UL)) return 0;
+    return c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15;
 }
 /* I/O completion ports do not exist on 9x (CreateIoCompletionPort is a stub),
  * so the three functions go to REXSHIM's user-mode ports together. */
@@ -376,6 +392,14 @@ static int rexh_cmp(const char *fn)
     if (old < 0) old = !(GetVersion() & 0x80000000UL) && lstrcmpiA(" ", "\r") == 0;
     return old;
 }
+/* OleLoadPicture / OleLoadPicturePath make device-dependent bitmaps before
+ * Windows XP; REXSHIM gives programs a DIB section (shimapi77.c) */
+static int rexh_pic(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (lstrcmpA(fn, "OleLoadPicturePath") && lstrcmpA(fn, "OleLoadPicture")) return 0;
+    return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0);
+}
 /* InterlockedIncrement / InterlockedDecrement return the new value since
  * Windows NT 4.0 and Windows 98; before, only a number of its sign.  Measured
  * here; where so, programs get REXSHIM's (shimapi75.c). */
@@ -493,6 +517,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
+    if (fn[0] != '#' && rexh_pic(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;
@@ -514,6 +539,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     {
         FARPROC p = GetProcAddress(m, fn);
         if (p && ctx != REXH_BULK && rexh_9x_stub(fn, p)) return 1;
+        if (p && ctx != REXH_BULK && rexh_nt35_stub(p)) return 1;
         return p == NULL;
     }
 }

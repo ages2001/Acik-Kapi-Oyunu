@@ -421,7 +421,7 @@ REXAPI HWND WINAPI rex_CreateDialogIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW 
 REXAPI INT_PTR WINAPI rex_DialogBoxParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) return DialogBoxParamA(hi, name, par, p, l);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t) cc25(t); return DialogBoxParamA(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 0);
     if (!t) return -1;
     return dialog25(hi, t, par, p, l, 1, 0);
@@ -429,7 +429,7 @@ REXAPI INT_PTR WINAPI rex_DialogBoxParamA(HINSTANCE hi, LPCSTR name, HWND par, D
 REXAPI INT_PTR WINAPI rex_DialogBoxParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) return DialogBoxParamW(hi, name, par, p, l);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t) cc25(t); return DialogBoxParamW(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 1);
     if (!t) return -1;
     return dialog25(hi, t, par, p, l, 1, 1);
@@ -437,14 +437,14 @@ REXAPI INT_PTR WINAPI rex_DialogBoxParamW(HINSTANCE hi, LPCWSTR name, HWND par, 
 REXAPI HWND WINAPI rex_CreateDialogParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) return CreateDialogParamA(hi, name, par, p, l);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t) cc25(t); return CreateDialogParamA(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 0);
     return t ? (HWND)dialog25(hi, t, par, p, l, 0, 0) : NULL;
 }
 REXAPI HWND WINAPI rex_CreateDialogParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) return CreateDialogParamW(hi, name, par, p, l);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t) cc25(t); return CreateDialogParamW(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 1);
     return t ? (HWND)dialog25(hi, t, par, p, l, 0, 1) : NULL;
 }
@@ -535,6 +535,12 @@ static const char *const g_names25[] = {
 int rexsh_res_override(const char *name)
 {
     DWORD v = GetVersion(); int i;
+    /* before Windows XP: the dialog functions, for the common-control
+     * classes a template names (cc25; Mozilla's 7-Zip installer stub on
+     * NT 3.51 - its progress dialog was never created, both of its threads
+     * then waited for ever) */
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
+        for (i = 0; i < 8; i++) if (!lstrcmpA(name, g_names25[i])) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     for (i = 0; i < (int)(sizeof g_names25 / sizeof g_names25[0]); i++) if (!lstrcmpA(name, g_names25[i])) return 1;
     return 0;

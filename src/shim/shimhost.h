@@ -27,6 +27,15 @@ static FARPROC rexsh_gpa(HMODULE m, LPCSTR n)
         const BYTE *c = (const BYTE *)p; int L = lstrlenA(n);
         if (L && n[L - 1] != 'W' && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) return NULL;
     }
+    /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions
+     * as stubs: "push 3 / push 78h / call [SetLastErrorEx]" and a failure
+     * value (SHFileOperation, SHGetSpecialFolderLocation, SHGetFileInfo,
+     * ShellExecuteEx, Shell_NotifyIcon, ...; measured with SFTEST and by
+     * disassembly).  Such an export is not the function. */
+    if (p && !(GetVersion() & 0x80000000UL)) {
+        const BYTE *c = (const BYTE *)p;
+        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) return NULL;
+    }
     return p;
 }
 #define GetProcAddress rexsh_gpa

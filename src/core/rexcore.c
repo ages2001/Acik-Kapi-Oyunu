@@ -417,6 +417,14 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = p_GetProcAddress ? p_GetProcAddress(mod, name) : NULL;
+    /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
+    if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
+        const BYTE *c = (const BYTE *)r;
+        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) {
+            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+            if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
+        }
+    }
     /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
         const BYTE *c = (const BYTE *)r; int L = lstrlenA(name);
@@ -936,11 +944,30 @@ static void crash_init(void);   /* below: the crash report of REX_TRACE */
 static void hang_init(void);    /* below: the hang report of REX_HANGDUMP */
 static void hang_note_thread(void);
 static DWORD g_hangsec;         /* REX_HANGDUMP seconds (0: off) */
+/* REX_LDR names RetroExtender's loader: REXLDR sets it for the programs it
+ * starts, and REXCORE prepares DLLs on demand, finds DirectWrite and the
+ * fonts through it.  A prepared program started from its own icon has no
+ * REX_LDR; the loader recorded under HKLM\Software\RetroExtender (Loader,
+ * written by REXLDR) is used then, and set for its children too.  (Measured:
+ * Firefox started from the icon its installer made on NT 3.51 had no
+ * DirectWrite.) */
+static void ldr_from_registry(void)
+{
+    char v[MAX_PATH]; HKEY k; DWORD cb = sizeof v, ty = 0;
+    if (GetEnvironmentVariableA("REX_LDR", v, 8) > 0) return;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ, &k) != ERROR_SUCCESS) return;
+    if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)v, &cb) == ERROR_SUCCESS && ty == REG_SZ && cb > 1 && cb <= sizeof v &&
+        GetFileAttributesA(v) != 0xFFFFFFFFUL)
+        SetEnvironmentVariableA("REX_LDR", v);
+    RegCloseKey(k);
+}
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         load_profile(inst);
+        ldr_from_registry();
         fill_peb();
         install_hooks();
         crash_init();
@@ -1166,6 +1193,19 @@ static void follow_prep_a(const char *file)
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (n > 0 && lstrlenA(file) > n && rexl_strnicmp(file, win, n) == 0 && (file[n] == '\\' || win[n - 1] == '\\')) return;
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
+    {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
+         * newer than REXLDR itself): no need to start it again */
+        char mark[MAX_PATH]; int k = lstrlenA(file);
+        WIN32_FILE_ATTRIBUTE_DATA a, b;
+        typedef BOOL (WINAPI *GFAE)(LPCSTR, int, void *);
+        static GFAE gfae; static int got;
+        if (!got) { got = 1; gfae = (GFAE)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetFileAttributesExA"); }
+        while (k > 0 && file[k - 1] != '\\') k--;
+        if (gfae && k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
+            memcpy(mark, file, (size_t)k); lstrcpyA(mark + k, "_REX\\"); lstrcatA(mark, file + k); lstrcatA(mark, ".NOP");
+            if (gfae(mark, 0, &a) && gfae(ldr, 0, &b) && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) >= 0) return;
+        }
+    }
     if (!cpa) cpa = (CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!cpa) return;
     wsprintfA(cmd, "\"%s\" /PREP \"%s\"", ldr, file);
@@ -1301,6 +1341,10 @@ static FARPROC shell_real(const char *name)
     HMODULE s = GetModuleHandleA("SHELL32.DLL"); FARPROC f;
     if (!s) s = LoadLibraryA("SHELL32.DLL");
     f = (s && p_GetProcAddress) ? p_GetProcAddress(s, name) : NULL;
+    if (f && !(GetVersion() & 0x80000000UL)) {          /* NT 3.5x: SHELL32's stub of the function */
+        const BYTE *c = (const BYTE *)f;
+        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) f = NULL;
+    }
     if (!f) {
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) f = p_GetProcAddress(g_shim, name);
@@ -1964,7 +2008,7 @@ static void hang_dump(HANDLE h, DWORD tid)
             if (nfp <= fp) break;
             fp = nfp;
         }
-        if (GetVersion() & 0x80000000UL) {     /* 9x: code that keeps no EBP frames - the words on the stack that point into modules */
+        {   /* code that keeps no EBP frames (9x system DLLs, NT system calls with ebp=0, packed programs): the words on the stack that point into modules */
             DWORD k, nw = 0;
             for (k = 0; k < 0x800 && nw < 32 && !IsBadReadPtr((void *)(ULONG_PTR)(c.Esp + k), 4); k += 4) {
                 DWORD w = *(DWORD *)(ULONG_PTR)(c.Esp + k);

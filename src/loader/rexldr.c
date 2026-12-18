@@ -620,7 +620,23 @@ static int prep_locked(const char *instdir, const char *arg)
     rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
     if (rc != REXPE_OK) {
         DeleteFileA(tmp);
-        return rc == REXPE_ERR_NOTFOUND ? 1 : 2;
+        if (rc == REXPE_ERR_NOTFOUND || rc == REXPE_ERR_NOIMPORT) {
+            /* nothing to prepare (an API-set forwarder has no imports at all):
+             * a mark in _REX\ tells REXCORE not to ask again - every process
+             * of a browser asked for its fourteen api-ms-win-crt DLLs, a
+             * REXLDR start each (measured on NT 3.51: seconds per process) */
+            char mark[MAX_PATH]; HANDLE h;
+            rex_path_join(bdir, base, mark, MAX_PATH);
+            if (lstrlenA(mark) + 5 < MAX_PATH) {
+                lstrcatA(mark, ".NOP");
+                h = CreateFileA(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            }
+            return 1;
+        }
+        ldr_trace("REXLDR could not prepare", path, (DWORD)rc, 0);
+        ldr_trace(err, path, 0, 0);
+        return 2;
     }
     {   /* program features that cannot work on this host, for programs that
          * arrive through their own installer (REXSETUP packages say the
@@ -764,6 +780,19 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
     rex_dirname(self, instdir, MAX_PATH);
+
+    {   /* where RetroExtender is, for prepared programs started without REXLDR
+         * (from their own icon): REXCORE reads it when REX_LDR is not set.
+         * Written when there is none yet or the one recorded is gone. */
+        HKEY k; DWORD disp, cb, ty; char old[MAX_PATH];
+        if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+            cb = sizeof old; ty = 0; old[0] = 0;
+            if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)old, &cb) != ERROR_SUCCESS || ty != REG_SZ ||
+                GetFileAttributesA(old) == 0xFFFFFFFF)
+                RegSetValueExA(k, "Loader", 0, REG_SZ, (const BYTE *)self, (DWORD)lstrlenA(self) + 1);
+            RegCloseKey(k);
+        }
+    }
 
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
         const char *p = cmdline;

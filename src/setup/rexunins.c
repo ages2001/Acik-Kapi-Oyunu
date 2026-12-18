@@ -182,6 +182,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (!nsub && !nval) RegDeleteKeyA(root, bar);
     }
 
+    /* RetroExtender's own loader, recorded by REXLDR and REXSETUP for
+     * programs started without it: forgotten when its file goes */
+    {
+        HKEY k; char ldr[MAX_PATH]; DWORD cb = sizeof ldr, ty = 0;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ | KEY_WRITE, &k) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)ldr, &cb) == ERROR_SUCCESS && ty == REG_SZ)
+                for (i = 0; i < nf; i++) if (!lstrcmpiA(files[i], ldr)) { RegDeleteValueA(k, "Loader"); break; }
+            RegCloseKey(k);
+        }
+    }
+
     /* Add/Remove registry entry */
     if (regkey[0]) {
         /* regkey is "Software\...\Uninstall\<AppId>" under HKLM */

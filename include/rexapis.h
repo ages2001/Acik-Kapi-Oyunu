@@ -525,6 +525,8 @@ static const char *const REX_SHIM_APIS[] = {
     "InterlockedIncrement", "InterlockedDecrement",
     /* batch 76: keyboard in dialogs that hold dialogs (NT 3.x) */
     "IsDialogMessageA", "IsDialogMessageW", "EndDialog",
+    /* batch 77: pictures (IPicture) as DIB sections before Windows XP */
+    "OleLoadPicturePath", "OleLoadPicture",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
