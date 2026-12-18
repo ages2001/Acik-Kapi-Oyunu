@@ -541,6 +541,10 @@ static const char *const REX_SHIM_APIS[] = {
     "SetWindowLongW", "SetWindowLongA", "SetClassLongW", "SetClassLongA",
     /* batch 80:  */
     "RegisterClassW", "RegisterClassA",
+    /* batch 81: stock objects: DEFAULT_GUI_FONT, DC_BRUSH, DC_PEN */
+    "GetStockObject", "SelectObject", "SetDCBrushColor", "SetDCPenColor", "GetDCBrushColor", "GetDCPenColor",
+    /* batch 81:  */
+    "VerQueryValueW", "VerQueryValueA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

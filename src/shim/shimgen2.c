@@ -1013,8 +1013,6 @@ BOOL WINAPI rexb_GdiTransparentBlt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD
 DWORD WINAPI rexb_GetCharacterPlacementA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 DWORD WINAPI rexb_GetCharacterPlacementW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 PVOID WINAPI rexb_GetColorSpace(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-DWORD WINAPI rexb_GetDCBrushColor(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_GetDCPenColor(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_GetDeviceGammaRamp(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_GetEnhMetaFilePixelFormat(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 DWORD WINAPI rexb_GetFontLanguageInfo(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
@@ -1059,8 +1057,6 @@ HRESULT WINAPI rexb_ScriptSubstituteSingleGlyph(DWORD a0, DWORD a1, DWORD a2, DW
 HRESULT WINAPI rexb_ScriptTextOut(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptXtoCP(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 PVOID WINAPI rexb_SetColorSpace(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-DWORD WINAPI rexb_SetDCBrushColor(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_SetDCPenColor(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_SetDeviceGammaRamp(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_SetICMMode(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_SetICMProfileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

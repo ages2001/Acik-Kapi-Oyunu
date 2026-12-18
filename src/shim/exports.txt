@@ -1904,6 +1904,15 @@ SetClassLongA                            rex_SetClassLongA
 # shimapi80.c: 
 RegisterClassW                           rex_RegisterClassW
 RegisterClassA                           rex_RegisterClassA
+# shimapi81.c: stock objects: DEFAULT_GUI_FONT, DC_BRUSH, DC_PEN
+GetStockObject                           rex_GetStockObject
+SetDCBrushColor                          rex_SetDCBrushColor
+SetDCPenColor                            rex_SetDCPenColor
+GetDCBrushColor                          rex_GetDCBrushColor
+GetDCPenColor                            rex_GetDCPenColor
+# shimapi81.c: 
+VerQueryValueW                           rex_VerQueryValueW
+VerQueryValueA                           rex_VerQueryValueA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -2895,8 +2904,6 @@ GdiTransparentBlt                                rexb_GdiTransparentBlt
 GetCharacterPlacementA                           rexb_GetCharacterPlacementA
 GetCharacterPlacementW                           rexb_GetCharacterPlacementW
 GetColorSpace                                    rexb_GetColorSpace
-GetDCBrushColor                                  rexb_GetDCBrushColor
-GetDCPenColor                                    rexb_GetDCPenColor
 GetDeviceGammaRamp                               rexb_GetDeviceGammaRamp
 GetEnhMetaFilePixelFormat                        rexb_GetEnhMetaFilePixelFormat
 GetFontLanguageInfo                              rexb_GetFontLanguageInfo
@@ -2941,8 +2948,6 @@ ScriptSubstituteSingleGlyph                      rexb_ScriptSubstituteSingleGlyp
 ScriptTextOut                                    rexb_ScriptTextOut
 ScriptXtoCP                                      rexb_ScriptXtoCP
 SetColorSpace                                    rexb_SetColorSpace
-SetDCBrushColor                                  rexb_SetDCBrushColor
-SetDCPenColor                                    rexb_SetDCPenColor
 SetDeviceGammaRamp                               rexb_SetDeviceGammaRamp
 SetICMMode                                       rexb_SetICMMode
 SetICMProfileA                                   rexb_SetICMProfileA

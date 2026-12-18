@@ -228,6 +228,15 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 
 /* Can the host create an extended dialog itself? */
 static INT_PTR CALLBACK probe25(HWND h, UINT m, WPARAM w, LPARAM l) { (void)h; (void)m; (void)w; (void)l; return FALSE; }
+static int probe_dlg25(const WORD *t)
+{
+    HWND h = CreateDialogIndirectParamA(GetModuleHandleA(NULL), (LPCDLGTEMPLATEA)t, NULL, probe25, 0);
+    int no = !(h && GetDlgItem(h, 77));
+    if (h) DestroyWindow(h);
+    return no;
+}
+static int g_probe25;
+static DWORD WINAPI probe_thread25(LPVOID t) { g_probe25 = probe_dlg25((const WORD *)t); return 0; }
 static int noex25(void)
 {
     static int no = -1;
@@ -241,9 +250,13 @@ static int noex25(void)
                 1, 0xFFFF, 0, 0, 0, 0, 0, (WORD)(WS_POPUP >> 16), 1, 0, 0, 10, 10, 0, 0, 0,
                 0, 0, 0, 0, 0, (WORD)(WS_CHILD >> 16), 0, 0, 5, 5, 77, 0, 0xFFFF, 0x0082, 0, 0
             };
-            HWND h = CreateDialogIndirectParamA(GetModuleHandleA(NULL), (LPCDLGTEMPLATEA)t, NULL, probe25, 0);
-            no = !(h && GetDlgItem(h, 77));
-            if (h) DestroyWindow(h);
+            /* on a thread of its own: the program's CBT hooks (MFC attaches the
+             * next window created on the thread to the dialog object it is
+             * creating) must not see the probe - CPU-Z's splash dialog object
+             * got the probe's window on NT 3.51 and faulted */
+            DWORD tid; HANDLE th = CreateThread(NULL, 0, probe_thread25, (LPVOID)t, 0, &tid);
+            if (th) { WaitForSingleObject(th, INFINITE); CloseHandle(th); no = g_probe25; }
+            else no = probe_dlg25(t);
         }
     }
     return no;

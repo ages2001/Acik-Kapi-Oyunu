@@ -433,6 +433,23 @@ static int rexh_wndproc(const char *fn)
            !lstrcmpA(fn, "RegisterClassW") || !lstrcmpA(fn, "RegisterClassA") ||
            !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA");
 }
+/* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
+ * 95 / NT 4.0), DC_BRUSH / DC_PEN (before 2000) - REXSHIM's GetStockObject,
+ * and its SelectObject where the DC objects are missing (shimapi81.c). */
+static int rexh_stock(const char *fn)
+{
+    if (!lstrcmpA(fn, "GetStockObject")) return GetStockObject(17) == NULL || GetStockObject(18) == NULL;
+    if (!lstrcmpA(fn, "SelectObject")) return GetStockObject(18) == NULL;
+    return 0;
+}
+/* VerQueryValue on Windows NT 3.x writes into the sub-block name: REXSHIM
+ * passes a copy (shimapi81.c). */
+static int rexh_verq(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return !lstrcmpA(fn, "VerQueryValueW") || !lstrcmpA(fn, "VerQueryValueA");
+}
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
  * already (completion ports, pipes); this adds NT 4.0. */
@@ -532,6 +549,8 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;
     if (fn[0] != '#' && rexh_wndproc(fn)) return 1;
+    if (fn[0] != '#' && rexh_stock(fn)) return 1;
+    if (fn[0] != '#' && rexh_verq(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

@@ -457,12 +457,16 @@ static void free17(RX17_DIB *d)
     InterlockedDecrement((LONG *)&g_n);
 }
 
+HGDIOBJ rexsh_dcobj_pre(HDC dc, HGDIOBJ o, int *done);     /* shimapi81.c: DC_BRUSH / DC_PEN */
+HGDIOBJ rexsh_dcobj_post(HDC dc, HGDIOBJ old);
 REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
 {
-    HGDIOBJ prev; RX17_DIB *in, *out;
+    HGDIOBJ prev; RX17_DIB *in, *out; int done;
     real17();
     if (!r_SelectObject) return NULL;
-    if (!g_n) return r_SelectObject(dc, o);
+    prev = rexsh_dcobj_pre(dc, o, &done);
+    if (done) return prev;
+    if (!g_n) return rexsh_dcobj_post(dc, r_SelectObject(dc, o));
     lock17();
     in = by_bm(o);
     out = by_dc(dc);
@@ -474,7 +478,7 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
         out->dc = NULL;                              /* another bitmap replaced it */
     }
     unlock17();
-    return prev;
+    return rexsh_dcobj_post(dc, prev);
 }
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
@@ -968,6 +972,8 @@ int rexsh_ilk_override(const char *name);
 int rexsh_dlgnav_override(const char *name);
 int rexsh_pic_override(const char *name);
 int rexsh_wndproc_override(const char *name);
+int rexsh_stock_override(const char *name);
+int rexsh_verq_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -995,6 +1001,8 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_dlgnav_override(name)) return TRUE;         /* shimapi76.c: dialogs that hold dialogs, NT 3.x */
     if (rexsh_pic_override(name)) return TRUE;            /* shimapi77.c: pictures as DIB sections before XP */
     if (rexsh_wndproc_override(name)) return TRUE;        /* shimapi80.c: stack-safe window procedures, NT 3.x */
+    if (rexsh_stock_override(name)) return TRUE;          /* shimapi81.c: DEFAULT_GUI_FONT, DC_BRUSH, DC_PEN */
+    if (rexsh_verq_override(name)) return TRUE;           /* shimapi81.c: VerQueryValue's sub-block copied, NT 3.x */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||
