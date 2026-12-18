@@ -47,9 +47,13 @@ int rexsh_cmp_fold_w(LCID lc, DWORD f, const WCHAR *a, int na, const WCHAR *b, i
     return r;
 }
 
+LCID rexsh_lcid_map(LCID lc);           /* shimapi83.c: LOCALE_INVARIANT on older systems */
+DWORD rexsh_cmpflags_map(DWORD f);
 REXAPI int WINAPI rex_CompareStringW(LCID lc, DWORD f, LPCWSTR a, int na, LPCWSTR b, int nb)
 {
-    int r = CompareStringW(lc, f, a, na, b, nb);
+    int r;
+    lc = rexsh_lcid_map(lc); f = rexsh_cmpflags_map(f);
+    r = CompareStringW(lc, f, a, na, b, nb);
     if (r == 2 /* CSTR_EQUAL */ && (f & NORM_IGNORECASE) && a && b) {
         int c = rexsh_cmp_fold_w(lc, f, a, na, b, nb);
         if (c) r = c;

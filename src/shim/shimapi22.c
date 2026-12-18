@@ -438,9 +438,11 @@ static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
     return r;
 }
 int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74.c: STM_SETIMAGE on NT 3.x */
+int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   /* shimapi84.c: UTF-8 into RichEdit */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
+    if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     r = SendMessageA(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
@@ -448,6 +450,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
+    if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     r = SendMessageW(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;

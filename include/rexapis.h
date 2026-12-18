@@ -545,6 +545,14 @@ static const char *const REX_SHIM_APIS[] = {
     "GetStockObject", "SelectObject", "SetDCBrushColor", "SetDCPenColor", "GetDCBrushColor", "GetDCPenColor",
     /* batch 81:  */
     "VerQueryValueW", "VerQueryValueA",
+    /* batch 82: CP_UTF8 in the code-page queries */
+    "IsValidCodePage", "GetCPInfo", "GetCPInfoExA",
+    /* batch 83: LOCALE_INVARIANT and linguistic flags on older systems */
+    "LCMapStringW",
+    /* batch 80:  */
+    "GetClassInfoW", "GetClassInfoA",
+    /* batch 80:  */
+    "DefWindowProcW", "DefWindowProcA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

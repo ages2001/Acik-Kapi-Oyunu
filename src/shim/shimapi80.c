@@ -134,6 +134,36 @@ REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { return SetWindow
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
 
+/* the procedure a thunk calls (anything else unchanged): GetClassInfo
+ * answers the program's own procedure - Delphi's VCL compares it with its
+ * InitWndProc and otherwise unregisters and registers the class again,
+ * which fails while windows of it exist (Inno Setup on NT 3.51: "Class
+ * already exists", 1410) */
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p)
+{
+    ULONG_PTR r = p;
+#ifndef _WIN64
+    if (!p || !g_pg80) return p;
+    lock80();
+    if (in_pages80(p) && (p & 0xFFF) && (p & (TH80 - 1)) == 0) r = *(ULONG_PTR *)(p + 16);   /* a thunk, not a page header */
+    LeaveCriticalSection(&g_cs80);
+#endif
+    return r;
+}
+
+REXAPI BOOL WINAPI rex_GetClassInfoW(HINSTANCE hi, LPCWSTR cls, LPWNDCLASSW wc)
+{
+    BOOL r = GetClassInfoW(hi, cls, wc);
+    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)wc->lpfnWndProc);
+    return r;
+}
+REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls, LPWNDCLASSA wc)
+{
+    BOOL r = GetClassInfoA(hi, cls, wc);
+    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)wc->lpfnWndProc);
+    return r;
+}
+
 /* a window class as NT 4.0 and later read it: the program's module for a
  * NULL hInstance, the procedure behind the thunk (WNDCLASSA and WNDCLASSW
  * have the same layout) */
@@ -159,11 +189,55 @@ REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
     return RegisterClassA(&w);
 }
 
+/* DefWindowProc on NT 3.x: messages it predates.
+ *   WM_NCCREATE with no CREATESTRUCT (lParam NULL) - NT 3.51's USER32 reads
+ *     through the NULL; later systems answer TRUE.  Inno Setup's wizard
+ *     forwards such a message to DefWindowProcW (CallWindowProcW, measured
+ *     with gdb: the access violation at USER32+0x3A72 on NT 3.51).
+ *   WM_SETICON / WM_GETICON (Windows 95 / NT 4.0) - kept per window as a
+ *     property; WM_GETICON falls back on the class icon. */
+static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
+static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
+{
+    if (!nt3x80()) return 0;
+    if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
+    if (m == 0x0080) {                                   /* WM_SETICON */
+        const char *p = w ? P_IBIG80 : P_ISMALL80;
+        *r = (LRESULT)GetPropA(h, p);
+        if (l) SetPropA(h, p, (HANDLE)l); else RemovePropA(h, p);
+        return 1;
+    }
+    if (m == 0x007F) {                                   /* WM_GETICON */
+        HANDLE i = GetPropA(h, w == 1 ? P_IBIG80 : P_ISMALL80);
+        if (!i && w != 1) i = GetPropA(h, P_IBIG80);
+        if (!i && w == 1) i = (HANDLE)(ULONG_PTR)GetClassLongA(h, -14 /* GCL_HICON */);
+        *r = (LRESULT)i;
+        return 1;
+    }
+    if (m == WM_NCDESTROY) { RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80); }
+    return 0;
+}
+REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    LRESULT r;
+    if (defmsg80(h, m, w, l, &r)) return r;
+    return DefWindowProcW(h, m, w, l);
+}
+REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    LRESULT r;
+    if (defmsg80(h, m, w, l, &r)) return r;
+    return DefWindowProcA(h, m, w, l);
+}
+
 int rexsh_wndproc_override(const char *name)
 {
     if (!nt3x80()) return 0;
     return !lstrcmpA(name, "SetWindowLongW") || !lstrcmpA(name, "SetWindowLongA") ||
            !lstrcmpA(name, "SetClassLongW") || !lstrcmpA(name, "SetClassLongA") ||
            !lstrcmpA(name, "RegisterClassW") || !lstrcmpA(name, "RegisterClassA") ||
-           !lstrcmpA(name, "RegisterClassExW") || !lstrcmpA(name, "RegisterClassExA");
+           !lstrcmpA(name, "RegisterClassExW") || !lstrcmpA(name, "RegisterClassExA") ||
+           !lstrcmpA(name, "GetClassInfoW") || !lstrcmpA(name, "GetClassInfoA") ||
+           !lstrcmpA(name, "GetClassInfoExW") || !lstrcmpA(name, "GetClassInfoExA") ||
+           !lstrcmpA(name, "DefWindowProcW") || !lstrcmpA(name, "DefWindowProcA");
 }

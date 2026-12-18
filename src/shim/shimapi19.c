@@ -76,11 +76,12 @@ REXAPI BOOL WINAPI rex_EnumSystemLocalesA(LOCALE_ENUMPROCA fn, DWORD fl)
     if (u != s) { wsprintfA(b, "%08lx", (unsigned long)u); fn(b); }
     return TRUE;
 }
+LCID rexsh_lcid_map(LCID lc);
 REXAPI BOOL WINAPI rex_GetStringTypeExW(LCID lc, DWORD type, LPCWSTR s, int n, LPWORD out)
 {
     typedef BOOL (WINAPI *P)(LCID, DWORD, LPCWSTR, int, LPWORD);
     P h = (P)host19("KERNEL32.DLL", "GetStringTypeExW");
-    (void)lc;
+    lc = rexsh_lcid_map(lc);                 /* shimapi83.c */
     if (h) return h(lc, type, s, n, out);
     return GetStringTypeW(type, s, n, out);       /* character types do not depend on the locale */
 }
@@ -184,13 +185,15 @@ REXAPI ATOM WINAPI rex_RegisterClassExA(const BYTE *wc)
     if (n) return n(cp);
     return RegisterClassA((const WNDCLASSA *)(cp + sizeof(UINT)));       /* no small icon before 95 / NT 3.51 */
 }
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);     /* shimapi80.c */
 REXAPI BOOL WINAPI rex_GetClassInfoExA(HINSTANCE hi, LPCSTR cls, BYTE *wc)
 {
     typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, BYTE *);
     P n = (P)host19("USER32.DLL", "GetClassInfoExA");
-    if (n) return n(hi, cls, wc);
+    if (n) { BOOL r = n(hi, cls, wc); if (r && wc) ((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc); return r; }
     if (!wc) return FALSE;
     if (!GetClassInfoA(hi, cls, (WNDCLASSA *)(wc + sizeof(UINT)))) return FALSE;
+    ((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc);
     *(UINT *)wc = sizeof(UINT) + sizeof(WNDCLASSA) + sizeof(HICON);
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSA)) = NULL;
     return TRUE;

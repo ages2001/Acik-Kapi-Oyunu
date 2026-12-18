@@ -28,8 +28,9 @@ LongNames=1 package is to go on a FAT volume (see docs/NT31-NOTES.md).
 --rosrt puts the ReactOS runtime DLLs (LGPL; from a ReactOS release, see
 tools/fetchpacks.sh) into OUT_DIR/ROSRT/ with ROSRT.INI: REXSETUP copies each
 next to the program only on hosts that lack it (or lack its listed export),
-so NT 3.x / Windows 95 get comctl32 6, gdiplus, msimg32, usp10, shlwapi and
-msvcrt, while 2000 / XP keep their own.
+so NT 3.x / Windows 95 get comctl32 6, gdiplus, msimg32, usp10, shlwapi,
+msvcrt and RichEdit 3+ (riched20 / msftedit: SF_USECODEPAGE, UTF-8 text in
+Inno Setup's licence pages), while 2000 / XP keep their own.
 
 --fonts puts the TrueType fonts of FONT_DIR (tools/fetchpacks.sh makes
 runtime/fonts/: DejaVu, FreeSerif, WenQuanYi Zen Hei, with their licences)
@@ -67,7 +68,7 @@ ROOT = os.path.dirname(HERE)
 # (dll, export whose absence also calls for the ReactOS copy)
 ROSRT_SET = [("comctl32.dll", "InitCommonControlsEx"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
-             ("imm32.dll", "")]
+             ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", "")]
 DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
                "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
 

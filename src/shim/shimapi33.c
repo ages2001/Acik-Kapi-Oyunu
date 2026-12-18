@@ -57,7 +57,7 @@ static int nls_old33(void)
 }
 int rexsh_nls_override(LPCSTR n)
 {
-    return nls_old33() && (!lstrcmpA(n, "GetLocaleInfoW") || !lstrcmpA(n, "GetLocaleInfoA"));
+    return nls_old33() && (!lstrcmpA(n, "GetLocaleInfoW") || !lstrcmpA(n, "GetLocaleInfoA"));      /* (and shimapi83.c) */
 }
 
 static LCID lcid33(LCID l)
@@ -135,6 +135,11 @@ REXAPI int WINAPI rex_GetLocaleInfoW(LCID lc, LCTYPE t, LPWSTR out, int cch)
     if (!w) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = w(lc, t, out, cch);
     if (r) return r;
+    {   /* LOCALE_INVARIANT / custom locales the system does not know (shimapi83.c) */
+        extern LCID rexsh_lcid_map(LCID l); LCID m = rexsh_lcid_map(lc);
+        LCTYPE base = t & ~(0x80000000UL | 0x40000000UL | 0x20000000UL);
+        if (m != lc && base != 0x59 && base != 0x5A && base != 0x5C) { r = w(m, t, out, cch); if (r) return r; }
+    }
     err = GetLastError();
     if (err != ERROR_INVALID_PARAMETER && err != ERROR_INVALID_FLAGS) return 0;
     SetLastError(0);
@@ -148,7 +153,9 @@ REXAPI int WINAPI rex_GetLocaleInfoA(LCID lc, LCTYPE t, LPSTR out, int cch)
     GLIA33 a = (GLIA33)host33("GetLocaleInfoA");
     WCHAR buf[256]; int n, r;
     if (a) {
+        extern LCID rexsh_lcid_map(LCID l);
         r = a(lc, t, out, cch);
+        if (!r && rexsh_lcid_map(lc) != lc) r = a(rexsh_lcid_map(lc), t, out, cch);
         if (r || (GetLastError() != ERROR_INVALID_PARAMETER && GetLastError() != ERROR_INVALID_FLAGS)) return r;
     }
     if (t & 0x20000000UL) {                             /* LOCALE_RETURN_NUMBER: a DWORD */

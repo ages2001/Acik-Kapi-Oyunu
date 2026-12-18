@@ -431,7 +431,10 @@ static int rexh_wndproc(const char *fn)
     return !lstrcmpA(fn, "SetWindowLongW") || !lstrcmpA(fn, "SetWindowLongA") ||
            !lstrcmpA(fn, "SetClassLongW") || !lstrcmpA(fn, "SetClassLongA") ||
            !lstrcmpA(fn, "RegisterClassW") || !lstrcmpA(fn, "RegisterClassA") ||
-           !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA");
+           !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA") ||
+           !lstrcmpA(fn, "GetClassInfoW") || !lstrcmpA(fn, "GetClassInfoA") ||
+           !lstrcmpA(fn, "GetClassInfoExW") || !lstrcmpA(fn, "GetClassInfoExA") ||
+           !lstrcmpA(fn, "DefWindowProcW") || !lstrcmpA(fn, "DefWindowProcA");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
  * 95 / NT 4.0), DC_BRUSH / DC_PEN (before 2000) - REXSHIM's GetStockObject,
@@ -449,6 +452,26 @@ static int rexh_verq(const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !lstrcmpA(fn, "VerQueryValueW") || !lstrcmpA(fn, "VerQueryValueA");
+}
+/* IsValidCodePage / GetCPInfo / GetCPInfoEx for CP_UTF8 where the system
+ * has no such code page (before NT 4.0 / 98): REXSHIM's (shimapi82.c). */
+static int rexh_utf8(const char *fn)
+{
+    if (IsValidCodePage(65001)) return 0;
+    return !lstrcmpA(fn, "IsValidCodePage") || !lstrcmpA(fn, "GetCPInfo") ||
+           !lstrcmpA(fn, "GetCPInfoExA") || !lstrcmpA(fn, "GetCPInfoExW");
+}
+/* LOCALE_INVARIANT refused by the system (before 2000/XP): REXSHIM's
+ * CompareString, LCMapString, GetLocaleInfo and GetStringTypeEx map it
+ * (shimapi83.c). */
+static int rexh_lcid(const char *fn)
+{
+    static int no = -1;
+    if (lstrcmpA(fn, "CompareStringA") && lstrcmpA(fn, "CompareStringW") && lstrcmpA(fn, "LCMapStringA") &&
+        lstrcmpA(fn, "LCMapStringW") && lstrcmpA(fn, "GetLocaleInfoA") && lstrcmpA(fn, "GetLocaleInfoW") &&
+        lstrcmpA(fn, "GetStringTypeExA") && lstrcmpA(fn, "GetStringTypeExW")) return 0;
+    if (no < 0) { WCHAR a[2]; a[0] = 'a'; a[1] = 0; no = !(GetVersion() & 0x80000000UL) && CompareStringW(0x007F, 0, a, 1, a, 1) == 0; }
+    return no;
 }
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
@@ -551,6 +574,8 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wndproc(fn)) return 1;
     if (fn[0] != '#' && rexh_stock(fn)) return 1;
     if (fn[0] != '#' && rexh_verq(fn)) return 1;
+    if (fn[0] != '#' && rexh_utf8(fn)) return 1;
+    if (fn[0] != '#' && rexh_lcid(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

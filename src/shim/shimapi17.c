@@ -974,6 +974,8 @@ int rexsh_pic_override(const char *name);
 int rexsh_wndproc_override(const char *name);
 int rexsh_stock_override(const char *name);
 int rexsh_verq_override(const char *name);
+int rexsh_utf8_override(const char *name);
+int rexsh_lcid_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1003,6 +1005,8 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_wndproc_override(name)) return TRUE;        /* shimapi80.c: stack-safe window procedures, NT 3.x */
     if (rexsh_stock_override(name)) return TRUE;          /* shimapi81.c: DEFAULT_GUI_FONT, DC_BRUSH, DC_PEN */
     if (rexsh_verq_override(name)) return TRUE;           /* shimapi81.c: VerQueryValue's sub-block copied, NT 3.x */
+    if (rexsh_utf8_override(name)) return TRUE;           /* shimapi82.c: CP_UTF8 in the code-page queries */
+    if (rexsh_lcid_override(name)) return TRUE;           /* shimapi83.c: LOCALE_INVARIANT, linguistic flags */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

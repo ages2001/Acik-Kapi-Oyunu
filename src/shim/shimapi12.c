@@ -37,6 +37,8 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+LCID rexsh_lcid_map(LCID lc);             /* shimapi83.c */
+int rexsh_noinv(void);
 #include "rexlegacy.h"
 
 /* constants the oldest SDK headers (Open Watcom's NT 3.1 set) may lack */
@@ -134,7 +136,10 @@ REXAPI int WINAPI rex_CompareStringA(LCID lc, DWORD f, LPCSTR a, int na, LPCSTR 
     PA ha = (PA)K32("CompareStringA"); PW hw = (PW)K32("CompareStringW");
     LPWSTR wa, wb; int la, lb, r;
     extern int rexsh_cmp_fold_w(LCID lc, DWORD f, const WCHAR *a, int na, const WCHAR *b, int nb);    /* shimapi73.c */
-    int refine = !(GetVersion() & 0x80000000UL) && (f & NORM_IGNORECASE);
+    int refine;
+    extern LCID rexsh_lcid_map(LCID lc); extern DWORD rexsh_cmpflags_map(DWORD f);     /* shimapi83.c */
+    lc = rexsh_lcid_map(lc); f = rexsh_cmpflags_map(f);
+    refine = !(GetVersion() & 0x80000000UL) && (f & NORM_IGNORECASE);
     if (ha) {
         r = ha(lc, f, a, na, b, nb);
         if (r != 2 || !refine || !a || !b) return r;
@@ -153,6 +158,7 @@ REXAPI int WINAPI rex_LCMapStringA(LCID lc, DWORD f, LPCSTR s, int ns, LPSTR d, 
     typedef int (WINAPI *PW)(LCID, DWORD, LPCWSTR, int, LPWSTR, int);
     PA ha = (PA)K32("LCMapStringA"); PW hw = (PW)K32("LCMapStringW");
     LPWSTR ws, wd; int ls, r;
+    lc = rexsh_lcid_map(lc); if (rexsh_noinv()) f &= ~0x01000000UL;      /* shimapi83.c */
     if (ha) return ha(lc, f, s, ns, d, nd);
     if (!hw || !s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     ws = a2w12(s, ns < 0 ? al12(s) + 1 : ns, &ls);
@@ -177,6 +183,7 @@ REXAPI BOOL WINAPI rex_GetStringTypeExA(LCID lc, DWORD t, LPCSTR s, int n, LPWOR
     typedef BOOL (WINAPI *PW)(DWORD, LPCWSTR, int, LPWORD);
     PA ha = (PA)K32("GetStringTypeExA"); PW hw = (PW)K32("GetStringTypeW");
     LPWSTR w; int l; BOOL r;
+    lc = rexsh_lcid_map(lc);                 /* shimapi83.c */
     if (!ha) ha = (PA)K32("GetStringTypeA");
     if (ha) return ha(lc, t, s, n, out);
     if (!hw || !s || !out) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
@@ -227,22 +234,7 @@ REXAPI LONG WINAPI rex_InterlockedExchangeAdd(LONG volatile *p, LONG v)
 #endif
 }
 
-REXAPI BOOL WINAPI rex_GetCPInfoExW(UINT cp, DWORD f, LPVOID out)
-{
-    /* CPINFOEXW = CPINFO (20 bytes) + WCHAR UnicodeDefaultChar + UINT CodePage + WCHAR name[260] */
-    BYTE *b = (BYTE *)out; CPINFO ci; char nm[32]; int i;
-    (void)f;
-    if (!b) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (cp == CP_ACP) cp = GetACP(); else if (cp == CP_OEMCP) cp = GetOEMCP();
-    if (!GetCPInfo(cp, &ci)) return FALSE;
-    memcpy(b, &ci, sizeof ci);
-    *(WCHAR *)(b + 20) = (WCHAR)ci.DefaultChar[0];
-    *(UINT *)(b + 24) = cp;
-    wsprintfA(nm, "%u", cp);
-    for (i = 0; nm[i]; i++) ((WCHAR *)(b + 28))[i] = (WCHAR)nm[i];
-    ((WCHAR *)(b + 28))[i] = 0;
-    return TRUE;
-}
+/* GetCPInfoExW: shimapi82.c (with CP_UTF8) */
 
 /* GetNumberFormatW: the locale's decimal / thousands separators and grouping */
 REXAPI int WINAPI rex_GetNumberFormatW(LCID lc, DWORD f, LPCWSTR val, const void *fmt, LPWSTR out, int cch)
@@ -1019,13 +1011,15 @@ REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
     if (n) return n(cp);
     return RegisterClassW((const WNDCLASSW *)(cp + sizeof(UINT)));
 }
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);     /* shimapi80.c */
 REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls, BYTE *wc)
 {
     typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, BYTE *);
     P n = (P)U32("GetClassInfoExW");
-    if (n) return n(hi, cls, wc);
+    if (n) { BOOL r = n(hi, cls, wc); if (r && wc) ((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc); return r; }
     if (!wc) return FALSE;
     if (!GetClassInfoW(hi, cls, (WNDCLASSW *)(wc + sizeof(UINT)))) return FALSE;
+    ((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc);
     *(UINT *)wc = sizeof(UINT) + sizeof(WNDCLASSW) + sizeof(HICON);
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSW)) = NULL;
     return TRUE;

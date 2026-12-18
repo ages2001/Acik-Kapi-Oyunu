@@ -1610,6 +1610,31 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
     }
     LeaveCriticalSection(&cs);
 }
+/* A ReactOS runtime DLL REX put beside the program under its alias name
+ * (RX + six letters of the name: the system has an older DLL of the real
+ * name, rexldr.c deploy_rosrt) - asked for by its real bare name at run
+ * time (Inno Setup's LoadLibrary("riched20.dll") on NT 3.51, whose RichEdit
+ * 2.0 has no SF_USECODEPAGE): the alias in the program's folder, full path. */
+static const char *ros_alias_a(const char *name, DWORD f, char *out)
+{
+    char dir[MAX_PATH], al[16]; const char *q; int i, n, k;
+    if (!name || (f & (0x2 | 0x20 | 0x40)) || has_dir_a(name)) return name;
+    for (n = 0; name[n] && name[n] != '.'; n++) ;
+    if (n < 1 || n > 32) return name;
+    if (name[n] && lstrcmpiA(name + n, ".dll")) return name;
+    if ((name[0] == 'r' || name[0] == 'R') && (name[1] == 'x' || name[1] == 'X')) return name;
+    al[0] = 'R'; al[1] = 'X';
+    for (i = 0; i < n && i < 6; i++) { char c = name[i]; al[2 + i] = (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+    lstrcpyA(al + 2 + i, ".DLL");
+    k = (int)GetModuleFileNameA(NULL, dir, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH) return name;
+    for (q = dir + k; q > dir && q[-1] != '\\' && q[-1] != '/'; q--) ;
+    if ((q - dir) + lstrlenA(al) >= MAX_PATH) return name;
+    lstrcpyA(dir + (q - dir), al);
+    if (GetFileAttributesA(dir) == 0xFFFFFFFF) return name;
+    lstrcpyA(out, dir);
+    return out;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -1620,6 +1645,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
+    name = ros_alias_a(name, f, nbuf);
     {
         DWORD f2; HMODULE r;
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
@@ -1650,6 +1676,13 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     }
     if (name && lstrlenW(name) < MAX_PATH) { lstrcpyW(nbuf, name); name = nbuf; }   /* see the A form */
+    if (name && !has_dir_w(name) && lstrlenW(name) < 40) {   /* the ReactOS alias (see ros_alias_a) */
+        char an[48], ab[MAX_PATH]; const char *r2; int i;
+        for (i = 0; name[i] && i < 47; i++) an[i] = (char)(name[i] < 0x80 ? name[i] : '_');
+        an[i] = 0;
+        r2 = ros_alias_a(an, f, ab);
+        if (r2 == ab) { for (i = 0; ab[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)ab[i]; nbuf[i] = 0; name = nbuf; }
+    }
     {
         DWORD f2; HMODULE r;
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_w(name) && ll_flags(f, 0) != f) {

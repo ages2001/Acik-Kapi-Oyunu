@@ -1913,6 +1913,18 @@ GetDCPenColor                            rex_GetDCPenColor
 # shimapi81.c: 
 VerQueryValueW                           rex_VerQueryValueW
 VerQueryValueA                           rex_VerQueryValueA
+# shimapi82.c: CP_UTF8 in the code-page queries
+IsValidCodePage                          rex_IsValidCodePage
+GetCPInfo                                rex_GetCPInfo
+GetCPInfoExA                             rex_GetCPInfoExA
+# shimapi83.c: LOCALE_INVARIANT and linguistic flags on older systems
+LCMapStringW                             rex_LCMapStringW
+# shimapi80.c: 
+GetClassInfoW                            rex_GetClassInfoW
+GetClassInfoA                            rex_GetClassInfoA
+# shimapi80.c: 
+DefWindowProcW                           rex_DefWindowProcW
+DefWindowProcA                           rex_DefWindowProcA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -3268,7 +3280,6 @@ FreeUserPhysicalPages                            rexb_FreeUserPhysicalPages
 GetActiveProcessorGroupCount                     rexb_GetActiveProcessorGroupCount
 GetAppContainerAce                               rexb_GetAppContainerAce
 GetApplicationRecoveryCallback                   rexb_GetApplicationRecoveryCallback
-GetCPInfoExA                                     rexb_GetCPInfoExA
 GetCachedSigningLevel                            rexb_GetCachedSigningLevel
 GetCalendarInfoA                                 rexb_GetCalendarInfoA
 GetCalendarInfoEx                                rexb_GetCalendarInfoEx

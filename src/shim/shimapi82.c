@@ -1,0 +1,98 @@
+/*
+ * shimapi82.c - RetroExtender shim, batch 82: the UTF-8 code page in the
+ *               code-page queries
+ * by ages2001
+ *
+ * CP_UTF8 (65001) came with Windows NT 4.0 and Windows 98.  REXCORE
+ * converts UTF-8 itself where the system cannot (MultiByteToWideChar /
+ * WideCharToMultiByte, rexcore.c), but IsValidCodePage, GetCPInfo and
+ * GetCPInfoEx still said the code page did not exist: Inno Setup's
+ * installers (HxD's) stopped with "Invalid code page" on NT 3.51.
+ * REXSHIM answers them for CP_UTF8 (MaxCharSize 4, the default characters
+ * '?' and U+FFFD, as later Windows) and hands every other code page to the
+ * system.  UTF-7 stays as the system has it.
+ *
+ * Bound where IsValidCodePage(CP_UTF8) is FALSE (rexh_utf8, rexsh_utf8_override).
+ */
+#define REXAPI
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define RX_CP_UTF8 65001
+
+static int host_utf8_82(void)
+{
+    static int r = -1;
+    if (r < 0) r = IsValidCodePage(RX_CP_UTF8) ? 1 : 0;
+    return r;
+}
+
+REXAPI BOOL WINAPI rex_IsValidCodePage(UINT cp)
+{
+    if (cp == RX_CP_UTF8 && !host_utf8_82()) return TRUE;
+    return IsValidCodePage(cp);
+}
+
+static void cpinfo82(UINT cp, CPINFO *ci)
+{
+    memset(ci, 0, sizeof *ci);
+    ci->MaxCharSize = 4; (void)cp;
+    ci->DefaultChar[0] = '?';
+}
+
+REXAPI BOOL WINAPI rex_GetCPInfo(UINT cp, LPCPINFO ci)
+{
+    if (cp == RX_CP_UTF8 && !host_utf8_82()) {
+        if (!ci) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+        cpinfo82(cp, ci);
+        return TRUE;
+    }
+    return GetCPInfo(cp, ci);
+}
+
+/* CPINFOEXA: MaxCharSize, DefaultChar[2], LeadByte[12], UnicodeDefaultChar,
+ * CodePage, CodePageName[MAX_PATH] */
+typedef struct { UINT MaxCharSize; BYTE DefaultChar[2]; BYTE LeadByte[12]; WCHAR UnicodeDefaultChar; UINT CodePage; char CodePageName[MAX_PATH]; } CPXA82;
+typedef struct { UINT MaxCharSize; BYTE DefaultChar[2]; BYTE LeadByte[12]; WCHAR UnicodeDefaultChar; UINT CodePage; WCHAR CodePageName[MAX_PATH]; } CPXW82;
+
+REXAPI BOOL WINAPI rex_GetCPInfoExA(UINT cp, DWORD fl, CPXA82 *x)
+{
+    typedef BOOL (WINAPI *P)(UINT, DWORD, CPXA82 *);
+    HMODULE k = GetModuleHandleA("KERNEL32.DLL"); P h = k ? (P)GetProcAddress(k, "GetCPInfoExA") : NULL;
+    CPINFO ci;
+    if (h && !(cp == RX_CP_UTF8 && !host_utf8_82())) return h(cp, fl, x);
+    if (!x) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (cp == CP_ACP) cp = GetACP(); else if (cp == CP_OEMCP) cp = GetOEMCP();
+    if (!rex_GetCPInfo(cp, &ci)) return FALSE;
+    memset(x, 0, sizeof *x);
+    x->MaxCharSize = ci.MaxCharSize; memcpy(x->DefaultChar, ci.DefaultChar, 2); memcpy(x->LeadByte, ci.LeadByte, 12);
+    x->UnicodeDefaultChar = cp == RX_CP_UTF8 ? 0xFFFD : '?';
+    x->CodePage = cp;
+    if (cp == RX_CP_UTF8) lstrcpyA(x->CodePageName, "65001 (UTF-8)");
+    else wsprintfA(x->CodePageName, "%u", cp);
+    return TRUE;
+}
+
+REXAPI BOOL WINAPI rex_GetCPInfoExW(UINT cp, DWORD fl, CPXW82 *x)
+{
+    typedef BOOL (WINAPI *P)(UINT, DWORD, CPXW82 *);
+    HMODULE k = GetModuleHandleA("KERNEL32.DLL"); P h = k ? (P)GetProcAddress(k, "GetCPInfoExW") : NULL;
+    CPXA82 a; int i;
+    if (h && !(cp == RX_CP_UTF8 && !host_utf8_82()) && !(GetVersion() & 0x80000000UL)) return h(cp, fl, x);
+    if (!x) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (!rex_GetCPInfoExA(cp, fl, &a)) return FALSE;
+    x->MaxCharSize = a.MaxCharSize; memcpy(x->DefaultChar, a.DefaultChar, 2); memcpy(x->LeadByte, a.LeadByte, 12);
+    x->UnicodeDefaultChar = a.UnicodeDefaultChar; x->CodePage = a.CodePage;
+    for (i = 0; i < MAX_PATH - 1 && a.CodePageName[i]; i++) x->CodePageName[i] = (WCHAR)(BYTE)a.CodePageName[i];
+    x->CodePageName[i] = 0;
+    return TRUE;
+}
+
+int rexsh_utf8_override(const char *name)
+{
+    if (host_utf8_82()) return 0;
+    return !lstrcmpA(name, "IsValidCodePage") || !lstrcmpA(name, "GetCPInfo") ||
+           !lstrcmpA(name, "GetCPInfoExA") || !lstrcmpA(name, "GetCPInfoExW");
+}
