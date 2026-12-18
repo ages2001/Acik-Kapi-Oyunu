@@ -3,7 +3,8 @@
  * by ages2001
  *
  *   REXCFG <profile.rxp | program.exe>   settings of one application
- *   REXCFG /G        (or no argument)    the system-wide compatibility mode
+ *   REXCFG                               asks for the program (an Open dialog)
+ *   REXCFG /G                            the system-wide compatibility mode
  *   REXCFG <profile.rxp | program.exe> /MODE=<key>    no dialog: set the program's mode
  *   REXCFG /G /MODE=<key>                             no dialog: set the system-wide mode
  *       <key>: a name from the list (WIN7, WINXP, NT40 ...), "none" (the real
@@ -47,6 +48,31 @@ static INT_PTR CALLBACK dlgproc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
+/* The common "Open" dialog (the structure of Windows NT 3.1 / 95, 76 bytes;
+ * COMDLG32 loaded on demand).  0 when the user cancels. */
+static int pick_program(char *out)
+{
+    typedef struct {
+        DWORD lStructSize; HWND hwndOwner; HINSTANCE hInstance; LPCSTR lpstrFilter; LPSTR lpstrCustomFilter;
+        DWORD nMaxCustFilter, nFilterIndex; LPSTR lpstrFile; DWORD nMaxFile; LPSTR lpstrFileTitle; DWORD nMaxFileTitle;
+        LPCSTR lpstrInitialDir, lpstrTitle; DWORD Flags; WORD nFileOffset, nFileExtension; LPCSTR lpstrDefExt;
+        LPARAM lCustData; void *lpfnHook; LPCSTR lpTemplateName;
+    } OFN;
+    typedef BOOL (WINAPI *P)(OFN *);
+    HMODULE m = LoadLibraryA("COMDLG32.DLL");
+    P get = m ? (P)GetProcAddress(m, "GetOpenFileNameA") : NULL;
+    OFN o;
+    out[0] = 0;
+    if (!get) return 0;
+    ZeroMemory(&o, sizeof o);
+    o.lStructSize = sizeof o;
+    o.lpstrFilter = "Programs (*.exe)\0*.exe\0All files (*.*)\0*.*\0";
+    o.lpstrFile = out; o.nMaxFile = MAX_PATH;
+    o.lpstrTitle = REX_NAME " - choose the program whose Windows version to set";
+    o.Flags = 0x00001000UL | 0x00000800UL | 0x00000004UL;     /* OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY */
+    return get(&o) && out[0];
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char *p = cmdline, *t = g_profile;
@@ -77,11 +103,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             return rex_compat_setmode(g_profile, mode);
         }
     }
-    /* no argument, or /G: the system-wide default mode */
-    if (!g_profile[0] || !lstrcmpiA(g_profile, "/G") || !lstrcmpiA(g_profile, "-G")) {
+    /* /G: the system-wide default mode */
+    if (!lstrcmpiA(g_profile, "/G") || !lstrcmpiA(g_profile, "-G")) {
         rex_compat_global(inst, NULL);
         return 0;
     }
+    /* no argument (the "RetroExtender Compatibility" icon): ask for the
+     * program; its dialog also leads to the system-wide mode */
+    if (!g_profile[0] && !pick_program(g_profile)) return 0;
     /* a program instead of its profile: PROGRAM.EXE -> PROGRAM.RXP */
     if (!rex_ends_with(g_profile, REX_PROFILE_EXT)) {
         char tmp[MAX_PATH];

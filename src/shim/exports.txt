@@ -1750,6 +1750,9 @@ lstrcmpiA                                rex_lstrcmpiA
 # shimapi75.c: InterlockedIncrement / InterlockedDecrement that return the new value (NT 3.x, 95)
 InterlockedIncrement                     rex_InterlockedIncrement
 InterlockedDecrement                     rex_InterlockedDecrement
+# shimapi76.c: keyboard in dialogs that hold dialogs (NT 3.x)
+IsDialogMessageA                         rex_IsDialogMessageA
+IsDialogMessageW                         rex_IsDialogMessageW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

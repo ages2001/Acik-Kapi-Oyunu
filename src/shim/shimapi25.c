@@ -323,12 +323,12 @@ static void cc25(const void *tmpl)
     }
 }
 
-void rexsh_dlgnav_thread(void);
+void rexsh_dlgnav_begin(void);
+void rexsh_dlgnav_end(void);
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
     RX_DLG *d; void *conv = NULL; const void *use = tmpl; INT_PTR r;
-    rexsh_dlgnav_thread();                    /* shimapi76.c: keys in dialogs that hold dialogs, NT 3.x */
     if (tmpl) cc25(tmpl);
     if (!tmpl || !noex25()) {
         if (modal) return wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
@@ -341,7 +341,11 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
     else oldfont25(tmpl, d);
     TlsSetValue(g_tls, d);
-    if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
+    if (modal) {
+        rexsh_dlgnav_begin();                 /* shimapi76.c: keys in dialogs that hold dialogs, NT 3.x */
+        r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
+        rexsh_dlgnav_end();
+    }
     else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0));
     rexsh_trace(((modal && r == -1) || (!modal && !r)) ? "dialog not created" : "dialog", isex25(tmpl) ? "extended template" : "classic template",
                 (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));

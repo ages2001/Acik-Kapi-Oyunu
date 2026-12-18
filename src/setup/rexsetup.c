@@ -1344,7 +1344,9 @@ bind:
                     rex_path_join(instdir, "REXCFG.EXE", cfg, MAX_PATH);
                     if (GetFileAttributesA(cfg) != 0xFFFFFFFFUL) {
                         qc = strchr(cfg, ' ') ? "\"" : ""; qp = strchr(profile, ' ') ? "\"" : "";
-                        wsprintfA(cfgcmd, "%s%s%s %s%s%s", qc, cfg, qc, qp, profile, qp);
+                        /* CfgPick=1 (RetroExtender's own package): REXCFG asks for the program */
+                        if (rex_ini_get_bool(pkg, "Package", "CfgPick", 0)) wsprintfA(cfgcmd, "%s%s%s", qc, cfg, qc);
+                        else wsprintfA(cfgcmd, "%s%s%s %s%s%s", qc, cfg, qc, qp, profile, qp);
                         wsprintfA(cfgname, "%.70s Compatibility", scName);
                         rex_progman_additem(cfgcmd, cfgname, cfg, 0);
                     }

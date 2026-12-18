@@ -13,12 +13,12 @@
  * left the page (measured: Mozilla's Firefox installer on NT 3.1 - the mouse
  * was the only way to "Next").
  *
- * The dialog manager offers every message to the thread's WH_MSGFILTER hooks
- * first (MSGF_DIALOGBOX), in a modal dialog's own loop as well as in
- * IsDialogMessage.  REXSHIM sets such a hook for a thread when it creates a
- * dialog there, and handles the keys above for dialogs that hold child
- * dialogs; every other dialog and every other key is left to the system.
- * Windows NT 3.x only (no exports).
+ * A modal dialog's loop is the system's own; it offers every message to the
+ * thread's WH_MSGFILTER hooks first (MSGF_DIALOGBOX).  REXSHIM sets such a
+ * hook while a modal dialog it created runs, and handles the keys above for
+ * dialogs that hold child dialogs; a program's own loop gets the same through
+ * IsDialogMessage (bound to REXSHIM on these systems).  Every other dialog
+ * and every other key is left to the system.  Windows NT 3.x only.
  */
 #define REXAPI
 #include <windows.h>
@@ -163,22 +163,68 @@ static int nav76(MSG *m)
     return 0;
 }
 
+/* The hook lives only while a modal dialog that REXSHIM created runs on the
+ * thread (one hook however deep the dialogs nest).  A hook left on a thread
+ * for good was fatal on NT 3.1: a thread that ended with it (the "please
+ * wait" banner thread of an NSIS installer) took the whole process along,
+ * without an exception (measured: Mozilla's installer vanished after the
+ * banner). */
+static DWORD g_hslot = 0xFFFFFFFFUL, g_dslot = 0xFFFFFFFFUL;
+static long g_slots;
+
 static LRESULT CALLBACK hook76(int code, WPARAM wp, LPARAM lp)
 {
+    HHOOK h = (HHOOK)TlsGetValue(g_hslot);
     if (code == MSGF_DIALOGBOX && lp && nav76((MSG *)lp)) return 1;
-    return 0;                       /* (NT 3.1's CallNextHookEx wants the hook handle: none kept per thread) */
+    return h ? CallNextHookEx(h, code, wp, lp) : 0;
+}
+static int on76(void)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    if (g_slots != 2) {
+        if (rexl_cas(&g_slots, 1, 0) == 0) { g_hslot = TlsAlloc(); g_dslot = TlsAlloc(); rexl_cas(&g_slots, 2, 1); }
+        else while (g_slots != 2) Sleep(0);
+    }
+    return g_hslot != 0xFFFFFFFFUL && g_dslot != 0xFFFFFFFFUL;
+}
+/* around a modal dialog (shimapi25.c) */
+void rexsh_dlgnav_begin(void)
+{
+    DWORD d;
+    if (!on76()) return;
+    d = (DWORD)(ULONG_PTR)TlsGetValue(g_dslot);
+    if (d == 0) TlsSetValue(g_hslot, (LPVOID)SetWindowsHookExA(WH_MSGFILTER, hook76, NULL, GetCurrentThreadId()));
+    TlsSetValue(g_dslot, (LPVOID)(ULONG_PTR)(d + 1));
+}
+void rexsh_dlgnav_end(void)
+{
+    DWORD d;
+    if (!on76()) return;
+    d = (DWORD)(ULONG_PTR)TlsGetValue(g_dslot);
+    if (d == 0) return;
+    TlsSetValue(g_dslot, (LPVOID)(ULONG_PTR)(d - 1));
+    if (d == 1) {
+        HHOOK h = (HHOOK)TlsGetValue(g_hslot);
+        TlsSetValue(g_hslot, NULL);
+        if (h) UnhookWindowsHookEx(h);
+    }
 }
 
-/* called when REXSHIM creates a dialog on this thread */
-void rexsh_dlgnav_thread(void)
+/* a program's own message loop: the same keys, then the system's function */
+REXAPI BOOL WINAPI rex_IsDialogMessageA(HWND dlg, LPMSG m)
 {
-    static DWORD slot = 0xFFFFFFFFUL; static long st;
+    if (m && on76() && nav76(m)) return TRUE;
+    return IsDialogMessageA(dlg, m);
+}
+REXAPI BOOL WINAPI rex_IsDialogMessageW(HWND dlg, LPMSG m)
+{
+    if (m && on76() && nav76(m)) return TRUE;
+    return IsDialogMessageW(dlg, m);
+}
+int rexsh_dlgnav_override(const char *name)
+{
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
-    if (slot == 0xFFFFFFFFUL) {
-        if (rexl_cas(&st, 1, 0) == 0) { slot = TlsAlloc(); rexl_cas(&st, 2, 1); }
-        else while (st != 2) Sleep(0);
-    }
-    if (slot == 0xFFFFFFFFUL || TlsGetValue(slot)) return;
-    TlsSetValue(slot, (LPVOID)SetWindowsHookExA(WH_MSGFILTER, hook76, NULL, GetCurrentThreadId()));
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return !lstrcmpA(name, "IsDialogMessageA") || !lstrcmpA(name, "IsDialogMessageW") || !lstrcmpA(name, "IsDialogMessage");
 }

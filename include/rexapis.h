@@ -523,6 +523,8 @@ static const char *const REX_SHIM_APIS[] = {
     "CompareStringW", "lstrcmpiW", "lstrcmpiA",
     /* batch 75: InterlockedIncrement / InterlockedDecrement that return the new value (NT 3.x, 95) */
     "InterlockedIncrement", "InterlockedDecrement",
+    /* batch 76: keyboard in dialogs that hold dialogs (NT 3.x) */
+    "IsDialogMessageA", "IsDialogMessageW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
