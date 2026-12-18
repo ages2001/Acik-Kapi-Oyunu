@@ -45,12 +45,12 @@ Windows NT 3.1
     program's data and TEMP put on D: by REXLDR; Program Manager group
     with the Firefox items.  The installed Firefox started (a) with REXLDR,
     (b) directly, (c) from its Program Manager item: window, New Tab page
-    with logo, search box and shortcuts, about:buildconfig, about:support.
+    with logo, search box and shortcuts, about:buildconfig, about:support;
+    (d) by the installer itself from its Finish page: New Tab page (before
+    the last fix: "Gah. Your tab just crashed" - NT 3.1 ignores
+    CREATE_UNICODE_ENVIRONMENT, the content processes had no environment).
     Content processes run (their own lines in the trace).  No network in
-    this VM.  NOT run again after the last fix: the Firefox that the
-    installer starts itself from its Finish page (before the fix it showed
-    "Gah. Your tab just crashed"; the cause - CREATE_UNICODE_ENVIRONMENT
-    ignored by NT 3.1 - is fixed and the same symptom is gone for (a)).
+    this VM.
   * Probes: ILTEST (InterlockedIncrement returns 32767 for every positive
     result), ENVTEST (GetEnvironmentStrings is ANSI; CreateProcessW
     ignores CREATE_UNICODE_ENVIRONMENT), INITEST, SCTEST, DPTEST.

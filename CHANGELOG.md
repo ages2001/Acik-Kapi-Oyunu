@@ -1047,8 +1047,10 @@ Windows 95 loader's rules for patched images. **by ages2001**
   (first run) and a standard upgrade (`FF31SETUP-summary.png`,
   `FF31SETUP-finish.png`); the "Firefox" item it makes in Program Manager
   starts Firefox, whose New Tab page is drawn (`FF31SETUP-newtab.png`);
-  about:support opens (`FF31SETUP-support.png`).  Not run again after the
-  last fix: Firefox started by the installer's own "Launch Firefox now".
+  about:support opens (`FF31SETUP-support.png`); the Firefox that the
+  installer starts itself from its Finish page shows the New Tab page too
+  (`FF31SETUP-launched.png`, behind Firefox's own "primary browser"
+  question) - before the environment fix it showed a crashed tab.
 - **UltraISO 9.7 on Windows NT 3.1**: main window with both file lists,
   menus, the system's file dialogs; a file added to a new image, saved as
   `D:\REXTEST.ISO`; the ISO read back on the build machine, content
