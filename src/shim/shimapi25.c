@@ -326,16 +326,54 @@ static void cc25(const void *tmpl)
     }
 }
 
+/* 3D edges on Windows NT 3.x: a control whose template gives it only
+ * WS_EX_CLIENTEDGE / WS_EX_STATICEDGE (the frame of edit and list boxes since
+ * Windows 95) has no frame there - white on a white dialog.  A copy of the
+ * template with WS_BORDER for those controls; NULL when none needs it. */
+static int nt3x25(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
+static void *edge25(const void *tmpl)
+{
+    const BYTE *base = (const BYTE *)tmpl, *p, *item[512]; int n, i, k = 0, ex = isex25(tmpl); DWORD style; SIZE_T len; BYTE *c;
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return NULL;
+    if (ex) { style = *(const DWORD *)(base + 12); n = *(const WORD *)(base + 16); p = base + 26; }
+    else    { style = *(const DWORD *)base;        n = *(const WORD *)(base + 8);  p = base + 18; }
+    p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);
+    if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
+    for (i = 0; i < n && i < 512; i++) {
+        DWORD st, xs;
+        p = al25(p, base);
+        st = ex ? *(const DWORD *)(p + 8) : *(const DWORD *)p;
+        xs = *(const DWORD *)(p + 4);
+        if ((xs & 0x00020200UL) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME))) item[k++] = p;
+        p += ex ? 24 : 18;
+        p = skipsz25(p); p = skipsz25(p);
+        p += 2 + *(const WORD *)p;
+    }
+    if (!k) return NULL;
+    len = (SIZE_T)(p - base);
+    c = (BYTE *)mem25(len + 4);
+    if (!c) return NULL;
+    memcpy(c, base, len);
+    for (i = 0; i < k; i++) *(DWORD *)(c + (item[i] - base) + (ex ? 8 : 0)) |= WS_BORDER;
+    return c;
+}
+
 int rexsh_dlgnav_on(void);
 int rexsh_dlgnav_msg(MSG *m);
 /* one dialog from a template in memory; modal or not, A or W */
+ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
-    RX_DLG *d; void *conv = NULL; const void *use = tmpl; INT_PTR r;
+    RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r;
+    if (proc) proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)proc);   /* shimapi80.c: NT 3.x only */
     if (tmpl) cc25(tmpl);
+    if (tmpl) { void *e = edge25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
     if (!tmpl || !noex25()) {
-        if (modal) return wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
-        return (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
+        if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
+        else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
+        if (edged) free25(edged);
+        return r;
     }
     if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
     d = (RX_DLG *)mem25(sizeof *d);
@@ -388,6 +426,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
                 (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));
     { RX_DLG *pend = (RX_DLG *)TlsGetValue(g_tls); if (pend && (pend == d || !d)) { TlsSetValue(g_tls, NULL); free25(pend); } }   /* the dialog never came to life */
     free25(conv);
+    free25(edged);
     return r;
 }
 static const void *res25(HINSTANCE hi, const void *name, const void *type, int wide)
@@ -421,7 +460,7 @@ REXAPI HWND WINAPI rex_CreateDialogIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW 
 REXAPI INT_PTR WINAPI rex_DialogBoxParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t) cc25(t); return DialogBoxParamA(hi, name, par, p, l); }
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t && nt3x25()) return dialog25(hi, t, par, p, l, 1, 0); if (t) cc25(t); return DialogBoxParamA(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 0);
     if (!t) return -1;
     return dialog25(hi, t, par, p, l, 1, 0);
@@ -429,7 +468,7 @@ REXAPI INT_PTR WINAPI rex_DialogBoxParamA(HINSTANCE hi, LPCSTR name, HWND par, D
 REXAPI INT_PTR WINAPI rex_DialogBoxParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t) cc25(t); return DialogBoxParamW(hi, name, par, p, l); }
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t && nt3x25()) return dialog25(hi, t, par, p, l, 1, 1); if (t) cc25(t); return DialogBoxParamW(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 1);
     if (!t) return -1;
     return dialog25(hi, t, par, p, l, 1, 1);
@@ -437,14 +476,14 @@ REXAPI INT_PTR WINAPI rex_DialogBoxParamW(HINSTANCE hi, LPCWSTR name, HWND par, 
 REXAPI HWND WINAPI rex_CreateDialogParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t) cc25(t); return CreateDialogParamA(hi, name, par, p, l); }
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t && nt3x25()) return (HWND)dialog25(hi, t, par, p, l, 0, 0); if (t) cc25(t); return CreateDialogParamA(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 0);
     return t ? (HWND)dialog25(hi, t, par, p, l, 0, 0) : NULL;
 }
 REXAPI HWND WINAPI rex_CreateDialogParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
 {
     const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t) cc25(t); return CreateDialogParamW(hi, name, par, p, l); }
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t && nt3x25()) return (HWND)dialog25(hi, t, par, p, l, 0, 1); if (t) cc25(t); return CreateDialogParamW(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 1);
     return t ? (HWND)dialog25(hi, t, par, p, l, 0, 1) : NULL;
 }

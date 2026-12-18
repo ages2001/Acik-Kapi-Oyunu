@@ -185,7 +185,11 @@ REXAPI RXSTATUS WINAPI rex_RtlGetVersion(OSVERSIONINFOW *vi)
     vi->dwBuildNumber = v.build;
     vi->dwPlatformId = v.plat;
     MultiByteToWideChar(CP_ACP, 0, v.csd, -1, vi->szCSDVersion, 128);
-    if (want >= 284) {                                  /* SP numbers, suite, product */
+    /* SP numbers, suite, product: only for exactly the EX size, as Windows
+     * does - Process Explorer 17 passes a 276-byte OSVERSIONINFOW without
+     * setting the size; writing the EX fields past it broke its stack
+     * cookie (STATUS_STACK_BUFFER_OVERRUN on NT 3.51) */
+    if (want == 284) {
         memset(b + 276, 0, 8);
         *(WORD *)(b + 276) = v.sp; *(WORD *)(b + 280) = v.suite; b[282] = v.plat == 2 ? v.product : 0;
     }

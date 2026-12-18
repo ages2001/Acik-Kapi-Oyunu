@@ -367,3 +367,5 @@
     { "olepro32.dll", 256, "DllGetClassObject" },
     { "olepro32.dll", 257, "DllRegisterServer" },
     { "olepro32.dll", 258, "DllUnregisterServer" },
+    { "aclui.dll", 1, "CreateSecurityPage" },
+    { "aclui.dll", 2, "EditSecurity" },

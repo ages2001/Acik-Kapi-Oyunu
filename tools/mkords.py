@@ -25,7 +25,7 @@ import pefile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DLLS = ["oleaut32.dll", "oledlg.dll", "shlwapi.dll", "olepro32.dll"]
+DLLS = ["oleaut32.dll", "oledlg.dll", "shlwapi.dll", "olepro32.dll", "aclui.dll"]
 
 
 def main():

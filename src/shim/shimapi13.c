@@ -88,6 +88,27 @@ REXAPI BOOL WINAPI rex_RemoveDllDirectory(PVOID cookie)
     return FALSE;
 }
 
+/* SetDefaultDllDirectories (Windows 8, Windows 7 with KB2533623): the flags
+ * are checked and kept; LoadLibraryEx's LOAD_LIBRARY_SEARCH_* flags are
+ * mapped by REXCORE.  An older loader cannot be restricted to the given
+ * folders; what it can do is not search the current folder, which
+ * SetDllDirectoryW("") turns off where the host has it (XP SP1+).
+ * Programs fail to start when this call fails (Process Explorer 17 exits
+ * with its error code, measured on NT 3.51). */
+static DWORD g_defdirs13;
+REXAPI BOOL WINAPI rex_SetDefaultDllDirectories(DWORD f)
+{
+    typedef BOOL (WINAPI *P)(DWORD);
+    typedef BOOL (WINAPI *PS)(LPCWSTR);
+    P h = (P)K13("SetDefaultDllDirectories"); PS sd;
+    if (h) return h(f);
+    if (!f || (f & ~0x00001F00UL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    g_defdirs13 = f;
+    sd = (PS)K13("SetDllDirectoryW");
+    if (sd) sd(L"");
+    return TRUE;
+}
+
 /* ---- files, system ------------------------------------------------------ */
 /* COPYFILE2_EXTENDED_PARAMETERS: dwSize, dwCopyFlags, pfCancel, pProgressRoutine, pvCallbackContext */
 REXAPI HRESULT WINAPI rex_CopyFile2(LPCWSTR src, LPCWSTR dst, const DWORD *params)

@@ -420,6 +420,16 @@ static int rexh_dlgnav(const char *fn)
     return !lstrcmpA(fn, "IsDialogMessageA") || !lstrcmpA(fn, "IsDialogMessageW") || !lstrcmpA(fn, "IsDialogMessage") ||
            !lstrcmpA(fn, "EndDialog");
 }
+/* SetWindowLong / SetClassLong on Windows NT 3.x: REXSHIM calls the window
+ * procedures programs install through a thunk that restores the stack, as
+ * later USER32 does (shimapi80.c). */
+static int rexh_wndproc(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return !lstrcmpA(fn, "SetWindowLongW") || !lstrcmpA(fn, "SetWindowLongA") ||
+           !lstrcmpA(fn, "SetClassLongW") || !lstrcmpA(fn, "SetClassLongA");
+}
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
  * already (completion ports, pipes); this adds NT 4.0. */
@@ -518,6 +528,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;
+    if (fn[0] != '#' && rexh_wndproc(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

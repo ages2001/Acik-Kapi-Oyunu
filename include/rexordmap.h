@@ -17,6 +17,7 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "comctl32.dll", 413, "DefSubclassProc" },
     { "shell32.dll", 165, "SHCreateDirectory" },
     { "shlwapi.dll",  12, "SHCreateMemStream" },     /* documented as exported by ordinal 12 */
+    { "shlwapi.dll", 176, "IUnknown_QueryService" },   /* noname; XP shlwapi.dll disassembled: QI IServiceProvider, QueryService, Release */
     { "shlwapi.dll", 219, "QISearch" },
     { "mmdevapi.dll", 17, "ActivateAudioInterfaceAsync" },   /* ordinal as in Wine's mmdevapi */              /* documented as exported by ordinal 219 */
     { "dsound.dll", 1, "DirectSoundCreate" },

@@ -967,6 +967,7 @@ int rexsh_cmp_override(const char *name);
 int rexsh_ilk_override(const char *name);
 int rexsh_dlgnav_override(const char *name);
 int rexsh_pic_override(const char *name);
+int rexsh_wndproc_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -993,6 +994,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_ilk_override(name)) return TRUE;            /* shimapi75.c: Interlocked results on NT 3.x and 95 */
     if (rexsh_dlgnav_override(name)) return TRUE;         /* shimapi76.c: dialogs that hold dialogs, NT 3.x */
     if (rexsh_pic_override(name)) return TRUE;            /* shimapi77.c: pictures as DIB sections before XP */
+    if (rexsh_wndproc_override(name)) return TRUE;        /* shimapi80.c: stack-safe window procedures, NT 3.x */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

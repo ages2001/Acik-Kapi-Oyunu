@@ -94,7 +94,7 @@ for p in pes:
             else:
                 have=local.get(d, w.get(d))
                 if have is not None and '#%d'%i.ordinal in have: continue
-                n=DORD.get((d,i.ordinal))
+                n=DORD.get((d,i.ordinal)) or ORDS.get((d,'#%d'%i.ordinal))
                 if not n:
                     if have is not None and d in local: continue      # app-local DLL: its own ordinals
                     left.setdefault(os.path.relpath(p,root),set()).add(d+'!#%d(delay)'%i.ordinal); continue

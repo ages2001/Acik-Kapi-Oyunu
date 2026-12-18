@@ -1,0 +1,135 @@
+/*
+ * shimapi80.c - RetroExtender shim, batch 80: window procedures that leave
+ *               the stack as they found it on Windows NT 3.x
+ * by ages2001
+ *
+ * A window procedure is __stdcall: it removes its four arguments.  Some
+ * programs subclass with a function of another convention behind a cast
+ * (SetWindowLong(h, GWL_WNDPROC, (LONG)proc)).  Later Windows call window
+ * procedures through a helper that saves and restores the stack pointer,
+ * so such a program works there.  Windows NT 3.51's USER32 does not:
+ * Process Explorer 17's filter edit box (its subclass procedure ends with
+ * a plain RET) returned into USER32 with the stack 16 bytes off, and the
+ * next RET went to address 0x30 - the message number (measured with gdb,
+ * instruction by instruction, from CallWindowProcW to the fault).
+ *
+ * On Windows NT 3.x, procedures a program installs with SetWindowLong /
+ * SetClassLong (GWL_WNDPROC, GCL_WNDPROC, a dialog's DWL_DLGPROC) are
+ * called through a small thunk that does what the later systems do:
+ *
+ *     push ebp / mov ebp,esp / push the 4 arguments / call proc /
+ *     mov esp,ebp / pop ebp / ret 16
+ *
+ * Procedures of the system's own DLLs, the A/W translation handles USER32
+ * gives out (0xFFFFxxxx) and thunks already made are passed unchanged.
+ * Bound only there (rexh_wndproc in rexhost.h, rexsh_wndproc_override).
+ */
+#define REXAPI
+#include <windows.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define TH80 32                       /* bytes per thunk */
+typedef struct pg80 { struct pg80 *next; int used; } PG80;
+static PG80 *g_pg80;
+static CRITICAL_SECTION g_cs80; static LONG g_csinit80;
+
+static int nt3x80(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
+}
+
+static void lock80(void)
+{
+    if (InterlockedExchange(&g_csinit80, 1) == 0) { InitializeCriticalSection(&g_cs80); g_csinit80 = 2; }
+    while (g_csinit80 != 2) Sleep(0);
+    EnterCriticalSection(&g_cs80);
+}
+
+static int in_pages80(ULONG_PTR a)
+{
+    PG80 *p;
+    for (p = g_pg80; p; p = p->next) if (a >= (ULONG_PTR)p && a < (ULONG_PTR)p + 4096) return 1;
+    return 0;
+}
+
+/* a procedure of a DLL in the system folder: the system's own, correct */
+static int system80(ULONG_PTR a)
+{
+    MEMORY_BASIC_INFORMATION mi; char f[MAX_PATH], s[MAX_PATH]; int n, k;
+    if (!VirtualQuery((LPCVOID)a, &mi, sizeof mi) || !mi.AllocationBase) return 0;
+    if (!GetModuleFileNameA((HMODULE)mi.AllocationBase, f, MAX_PATH)) return 0;
+    n = (int)GetSystemDirectoryA(s, MAX_PATH);
+    if (n <= 0 || n >= MAX_PATH || lstrlenA(f) <= n || f[n] != '\\') return 0;
+    for (k = n + 1; f[k]; k++) if (f[k] == '\\') return 0;      /* not in a subfolder */
+    f[n] = 0;
+    return !lstrcmpiA(f, s);
+}
+
+/* the thunk calling `proc`, made once per procedure */
+ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
+{
+    PG80 *p; BYTE *t; int i;
+#ifdef _WIN64
+    return proc;               /* x86 thunks; no 64-bit NT 3.x */
+#endif
+    if (!proc || proc >= 0xFFFF0000UL || !nt3x80()) return proc;
+    lock80();
+    if (in_pages80(proc)) { LeaveCriticalSection(&g_cs80); return proc; }
+    for (p = g_pg80; p; p = p->next)
+        for (i = 1; i <= p->used; i++) {
+            t = (BYTE *)p + i * TH80;
+            if (*(ULONG_PTR *)(t + 16) == proc) { LeaveCriticalSection(&g_cs80); return (ULONG_PTR)t; }
+        }
+    if (system80(proc)) { LeaveCriticalSection(&g_cs80); return proc; }
+    for (p = g_pg80; p && p->used >= 4096 / TH80 - 1; p = p->next) ;
+    if (!p) {
+        p = (PG80 *)VirtualAlloc(NULL, 4096, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+        if (!p) { LeaveCriticalSection(&g_cs80); return proc; }
+        p->used = 0; p->next = g_pg80; g_pg80 = p;
+    }
+    t = (BYTE *)p + (++p->used) * TH80;
+    i = 0;
+    t[i++] = 0x55;                                   /* push ebp          */
+    t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
+    t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
+    t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
+    t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
+    t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x08;     /* push [ebp+08h]    */
+    t[i++] = 0xB8;                                   /* mov eax, proc     */
+    *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset 16)    */
+    t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
+    t[i++] = 0x8B; t[i++] = 0xE5;                    /* mov esp,ebp       */
+    t[i++] = 0x5D;                                   /* pop ebp           */
+    t[i++] = 0xC2; t[i++] = 0x10; t[i++] = 0x00;     /* ret 16            */
+    FlushInstructionCache(GetCurrentProcess(), t, TH80);
+    LeaveCriticalSection(&g_cs80);
+    return (ULONG_PTR)t;
+}
+
+static int isdlg80(HWND h)
+{
+    char c[16];
+    return GetClassNameA(h, c, sizeof c) && !lstrcmpA(c, "#32770");
+}
+
+static LONG fix80(HWND h, int i, LONG v, int cls)
+{
+    if (!nt3x80()) return v;
+    if (cls ? i == -24 /* GCL_WNDPROC */ : (i == -4 /* GWL_WNDPROC */ || (i == 4 /* DWL_DLGPROC */ && isdlg80(h))))
+        return (LONG)rexsh_wndproc_thunk((ULONG_PTR)v);
+    return v;
+}
+
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
+REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
+REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
+
+int rexsh_wndproc_override(const char *name)
+{
+    if (!nt3x80()) return 0;
+    return !lstrcmpA(name, "SetWindowLongW") || !lstrcmpA(name, "SetWindowLongA") ||
+           !lstrcmpA(name, "SetClassLongW") || !lstrcmpA(name, "SetClassLongA");
+}

@@ -527,6 +527,18 @@ static const char *const REX_SHIM_APIS[] = {
     "IsDialogMessageA", "IsDialogMessageW", "EndDialog",
     /* batch 77: pictures (IPicture) as DIB sections before Windows XP */
     "OleLoadPicturePath", "OleLoadPicture",
+    /* batch 78: Process Explorer / SumatraPDF gaps: ntdll process+thread, ETW open, credui, aclui, urlmon session, 9x W forms */
+    "NtSuspendProcess", "NtResumeProcess", "NtOpenThread", "NtSuspendThread", "NtResumeThread", "NtOpenKey", "NtCreateKey", "NtQueryEvent", "NtQueryMutant", "NtQuerySemaphore", "NtQueryInformationThread", "NtSetInformationProcess", "NtOpenSymbolicLinkObject", "NtQuerySymbolicLinkObject", "NtLoadDriver", "NtUnloadDriver", "RtlCreateQueryDebugBuffer", "RtlDestroyQueryDebugBuffer", "RtlQueryProcessDebugInformation", "OpenTraceW", "OpenTraceA", "GetServiceDisplayNameW", "RegUnLoadKeyW", "IsCharUpperW", "ExtractAssociatedIconW", "CoInternetGetSession", "CredUIPromptForCredentialsW", "CredUIPromptForCredentialsA", "EditSecurity", "CreateSecurityPage",
+    /* batch 79: SHLWAPI string, path, registry, URL and colour helpers */
+    "ColorAdjustLuma", "ColorHLSToRGB", "ColorRGBToHLS", "PathAppendA", "PathCanonicalizeA", "PathCompactPathExA", "PathCompactPathExW", "PathCreateFromUrlW", "PathFindFileNameA", "PathGetArgsA", "PathGetArgsW", "PathIsFileSpecA", "PathIsFileSpecW", "PathIsNetworkPathA", "PathIsNetworkPathW", "PathIsPrefixW", "PathIsSameRootW", "PathIsUNCServerA", "PathIsUNCServerShareA", "PathIsUNCServerW", "PathIsURLA", "PathIsURLW", "PathMakePrettyW", "PathQuoteSpacesA", "PathRelativePathToW", "PathRemoveArgsA", "PathRemoveArgsW", "PathRemoveBlanksA", "PathRemoveBlanksW", "PathStripPathA", "PathStripToRootA", "PathUnquoteSpacesA", "SHAutoComplete", "SHCopyKeyW", "SHDeleteEmptyKeyA", "SHDeleteEmptyKeyW", "SHDeleteKeyW", "SHDeleteValueA", "SHDeleteValueW", "SHEnumKeyExA", "SHEnumKeyExW", "SHEnumValueA", "SHEnumValueW", "SHGetValueA", "SHGetValueW", "SHQueryInfoKeyA", "SHQueryInfoKeyW", "SHQueryValueExA", "SHQueryValueExW", "SHRegGetBoolUSValueA", "SHRegGetBoolUSValueW", "SHRegGetUSValueA", "SHRegGetUSValueW", "SHSetValueA", "SHSetValueW", "StrCSpnIW", "StrCSpnW", "StrCatBuffA", "StrCatBuffW", "StrCatW", "StrChrA", "StrChrIA", "StrChrIW", "StrChrW", "StrCmpIA", "StrCmpIW", "StrCmpNA", "StrCmpNIA", "StrCmpNIW", "StrCmpNW", "StrCmpW", "StrCpyNW", "StrCpyW", "StrDupA", "StrDupW", "StrFormatByteSize64A", "StrFormatByteSizeA", "StrFormatByteSizeW", "StrFormatKBSizeW", "StrPBrkW", "StrRChrA", "StrRChrW", "StrRStrIA", "StrRStrIW", "StrSpnW", "StrToIntExA", "StrToIntExW", "StrTrimA", "StrTrimW", "UrlCreateFromPathW", "UrlEscapeA", "UrlEscapeW", "UrlUnescapeA", "UrlUnescapeW", "wnsprintfA", "wnsprintfW", "wvnsprintfA", "wvnsprintfW",
+    /* batch 79:  */
+    "IUnknown_QueryService",
+    /* batch 13:  */
+    "SetDefaultDllDirectories",
+    /* batch 78:  */
+    "WinStationConnectW", "WinStationShadow", "WinStationGetProcessSid",
+    /* batch 80: stack-safe window procedures on NT 3.x */
+    "SetWindowLongW", "SetWindowLongA", "SetClassLongW", "SetClassLongA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

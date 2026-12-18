@@ -30,7 +30,7 @@ def main():
     mod = "shimapi" + num
     p = os.path.join(ROOT, "build", "build.sh")
     s = open(p).read()
-    if (" " + mod + " shimgen2 shimgen;") not in s:
+    if not re.search(r"\b%s(?![0-9])" % mod, s):   # not yet in the build (any position)
         for tier, var, ext in (("x86", "o", "o"), ("x64", "o", "o"), ("nt31", "w", "obj")):
             m = re.search(r'local %s1="\$OBJ/%s-shimapi\.%s"[^\n]*' % (var, tier, ext), s)
             last = max(int(x) for x in re.findall(r' %s(\d+)="' % var, " " + m.group(0)))

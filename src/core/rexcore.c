@@ -2131,6 +2131,18 @@ static HMENU class_menu(HINSTANCE inst, const void *cls, BOOL wide)
     }
     return f ? f(inst, cls, wide) : NULL;
 }
+/* 3D edges (WS_EX_CLIENTEDGE, WS_EX_STATICEDGE) are Windows 95 / NT 4.0
+ * styles; Windows NT 3.x ignores them, and an edit or list box that has only
+ * such an edge has no frame at all there - white on a white dialog
+ * (measured: PuTTY's configuration dialog on NT 3.51 showed no host name
+ * field and no saved-sessions list).  A child window gets WS_BORDER instead. */
+static DWORD edge_style(DWORD ex, DWORD st)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return st;
+    if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
+    return st;
+}
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
@@ -2143,6 +2155,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         ex |= WS_EX_TOOLWINDOW;
     }
     if (!menu && !(st & WS_CHILD)) menu = class_menu(inst, cls, TRUE);
+    st = edge_style(ex, st);
     {
         HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
         if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
@@ -2161,6 +2174,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         ex |= WS_EX_TOOLWINDOW;
     }
     if (!menu && !(st & WS_CHILD)) menu = class_menu(inst, cls, FALSE);
+    st = edge_style(ex, st);
     return real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
 }
 

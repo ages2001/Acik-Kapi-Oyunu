@@ -1,4 +1,6 @@
 {
+"aclui.dll#1": "CreateSecurityPage",
+"aclui.dll#2": "EditSecurity",
 "oleaut32.dll#1": "DllGetClassObject",
 "oleaut32.dll#10": "VariantCopy",
 "oleaut32.dll#100": "VarCyFromI4",

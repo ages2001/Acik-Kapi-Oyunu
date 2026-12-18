@@ -49,7 +49,10 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "msacm32.dll",  "REXSHIM.DLL" },   /* the ACM: NT 3.1 has none (shimapi54.c) */
     { "avifil32.dll", "REXSHIM.DLL" },   /* AVIFile: NT 3.1 has none */
     { "wmvcore.dll",  "REXSHIM.DLL" },   /* Windows Media Format: before WMP 9 (shimapi54.c) */
-    { "wldap32.dll",  "REXSHIM.DLL" }    /* LDAP client: not on NT 3.x / 95 (shimapi55.c) */
+    { "wldap32.dll",  "REXSHIM.DLL" },   /* LDAP client: not on NT 3.x / 95 (shimapi55.c) */
+    { "aclui.dll",    "REXSHIM.DLL" },   /* security editor: Windows 2000+ (shimapi78.c) */
+    { "urlmon.dll",   "REXSHIM.DLL" },   /* URL monikers: IE 3+, not on NT 3.x (shimapi78.c) */
+    { "winsta.dll",   "REXSHIM.DLL" }    /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
 };
 
 /* DLLs served by another DLL when absent - used only where the replacement
