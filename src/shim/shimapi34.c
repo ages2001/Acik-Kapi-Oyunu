@@ -817,6 +817,7 @@ static void free34(TDS *t)
     HeapFree(GetProcessHeap(), 0, t);
 }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 REXAPI HRESULT WINAPI rex_TaskDialogIndirect(const RX_TDC *cfg, int *pButton, int *pRadio, BOOL *pVerify)
 {
     TDS *t; INT_PTR r;
@@ -827,6 +828,7 @@ REXAPI HRESULT WINAPI rex_TaskDialogIndirect(const RX_TDC *cfg, int *pButton, in
     if (pButton) *pButton = 0;
     if (pRadio) *pRadio = 0;
     if (pVerify) *pVerify = FALSE;
+    rexsh_trace("TaskDialogIndirect", "", cfg ? cfg->cbSize : 0, cfg ? cfg->dwFlags : 0);
     if (!cfg || cfg->cbSize != sizeof(RX_TDC)) return E_INVALIDARG;
     if (!g_dtw) {
         g_dtw = (P_DTW)w34("DrawTextW"); g_cww = (P_CWW)w34("CreateWindowExW"); g_swtw = (P_SWTW)w34("SetWindowTextW");

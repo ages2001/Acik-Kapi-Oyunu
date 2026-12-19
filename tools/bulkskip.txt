@@ -5399,7 +5399,6 @@ shell32.dll    OpenAs_RunDLLW                               no prototype in the 
 shell32.dll    Options_RunDLL                               no prototype in the headers
 shell32.dll    Options_RunDLLA                              no prototype in the headers
 shell32.dll    Options_RunDLLW                              no prototype in the headers
-shell32.dll    PathCleanupSpec                              must work (not stubbed)
 shell32.dll    PathGetShortPath                             must work (not stubbed)
 shell32.dll    PathIsExe                                    must work (not stubbed)
 shell32.dll    PathIsSlowA                                  must work (not stubbed)
@@ -6037,8 +6036,6 @@ user32.dll     UserRegisterWowHandlers                      no prototype in the 
 user32.dll     VRipOutput                                   no prototype in the headers
 user32.dll     VTagOutput                                   no prototype in the headers
 user32.dll     WCSToMBEx                                    no prototype in the headers
-user32.dll     WINNLSEnableIME                              no prototype in the headers
-user32.dll     WINNLSGetEnableStatus                        no prototype in the headers
 user32.dll     WINNLSGetIMEHotkey                           no prototype in the headers
 user32.dll     WaitForRedirectionStartComplete              no prototype in the headers
 user32.dll     Win32PoolAllocationStats                     no prototype in the headers

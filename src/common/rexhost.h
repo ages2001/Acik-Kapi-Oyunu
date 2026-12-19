@@ -583,10 +583,19 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
            !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
 }
+/* VERSION.DLL's file functions on NT 3.1: the long names of FAT drives (shimapi90.c) */
+static int rexh_lfn(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    return !lstrcmpA(fn, "GetFileVersionInfoSizeW") || !lstrcmpA(fn, "GetFileVersionInfoW") ||
+           !lstrcmpA(fn, "GetFileVersionInfoSizeA") || !lstrcmpA(fn, "GetFileVersionInfoA");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
+    if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;

@@ -54,6 +54,7 @@ static void dec90(const char *s, WCHAR *w, int cap)
     }
     w[k] = 0;
 }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static void cpyn90(WCHAR *d, const WCHAR *s, int cap) { int i; for (i = 0; s[i] && i < cap - 1; i++) d[i] = s[i]; d[i] = 0; }
 void rexsh_lfn_closed(HANDLE h);
 
@@ -244,6 +245,11 @@ static const WCHAR *map90(const WCHAR *in, WCHAR *out, int cap, int create)
     HeapFree(GetProcessHeap(), 0, e);
     if (len + 1 > cap) return in;
     lstrcpyW(out, cur);
+    {   /* REX_TRACE: each long path and its short form */
+        char a[MAX_PATH * 2]; int k = enc90(in, a, MAX_PATH);
+        a[k] = ' '; a[k + 1] = '>'; a[k + 2] = ' '; enc90(out, a + k + 3, MAX_PATH);
+        rexsh_trace("long name", a, (DWORD)create, 0);
+    }
     return out;
 }
 
@@ -269,9 +275,23 @@ const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
 }
 
 /* ---- FindFirstFile / FindNextFile: the long names back ---- */
-typedef struct { HANDLE h; WCHAR dir[MAX_PATH]; } FIND90;
+typedef struct { HANDLE h; WCHAR dir[MAX_PATH]; WCHAR pat[MAX_PATH]; } FIND90;
 static FIND90 g_find90[64];
 
+static WCHAR up90(WCHAR c) { return (WCHAR)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+/* Windows' wildcards on a long name: '*' any run, '?' one character;
+ * "*.*" matches every name, also one without a dot */
+static int wm90(const WCHAR *p, const WCHAR *n)
+{
+    if (!lstrcmpW(p, L"*.*")) return 1;
+    for (;;) {
+        if (!*p) return !*n;
+        if (*p == '*') { p++; if (!*p) return 1; for (; *n; n++) if (wm90(p, n)) return 1; return wm90(p, n); }
+        if (!*n) { while (*p == '*' || *p == '.') p++; return !*p; }
+        if (*p != '?' && up90(*p) != up90(*n)) return 0;
+        p++; n++;
+    }
+}
 static void dirof90(const WCHAR *pattern, WCHAR *dir)
 {
     WCHAR full[MAX_PATH * 2], *fp = NULL; int i;
@@ -282,8 +302,8 @@ static void dirof90(const WCHAR *pattern, WCHAR *dir)
     if (i <= 0 || i >= MAX_PATH) return;
     memcpy(dir, full, i * sizeof(WCHAR)); dir[i] = 0;
 }
-/* 0: an entry to skip (the map file) */
-static int fix90(const WCHAR *dir, WIN32_FIND_DATAW *fd)
+/* 0: an entry to skip (the map file, or one the long pattern does not match) */
+static int fix90(const WCHAR *dir, const WCHAR *pat, WIN32_FIND_DATAW *fd)
 {
     ENT90 *e; int ne, i;
     if (!lstrcmpiW(fd->cFileName, MAPNAME)) return 0;
@@ -298,28 +318,52 @@ static int fix90(const WCHAR *dir, WIN32_FIND_DATAW *fd)
             break;
         }
     HeapFree(GetProcessHeap(), 0, e);
+    if (pat && pat[0] && !wm90(pat, fd->cFileName) && !(fd->cAlternateFileName[0] && wm90(pat, fd->cAlternateFileName))) return 0;
     return 1;
 }
 int rexsh_lfn_active(void) { return nt31_90(); }
 
-/* after the system's FindFirstFileW(mapped pattern) */
-HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd)
+/* the search pattern to give the system: a wildcard last component that is
+ * no 8.3 pattern ("*.lang") is searched as "*.*" and matched here against
+ * the long names (HxD's language file "HxD Hex Editor.lang" was not found:
+ * the 8.3 name has the extension LAN).  pat: that component, else empty. */
+const WCHAR *rexsh_lfn_pattern(const WCHAR *in, WCHAR *out, WCHAR *pat)
 {
-    WCHAR dir[MAX_PATH]; int i;
+    int n, i; const WCHAR *last;
+    pat[0] = 0;
+    if (!in || !nt31_90()) return in;
+    n = lstrlenW(in);
+    for (i = n; i > 0 && in[i - 1] != '\\' && in[i - 1] != '/' && in[i - 1] != ':'; i--) ;
+    last = in + i;
+    if (!wild(last, n - i) || n - i >= MAX_PATH) return in;
+    {
+        WCHAR full[MAX_PATH * 2], *fp;
+        if (!GetFullPathNameW(in, MAX_PATH * 2, full, &fp) || !(full[1] == ':' && short_drive90(full[0]))) return in;
+    }
+    cpyn90(pat, last, MAX_PATH);
+    if (i + 4 >= MAX_PATH * 2) { pat[0] = 0; return in; }
+    memcpy(out, in, i * sizeof(WCHAR)); lstrcpyW(out + i, L"*.*");
+    return out;
+}
+/* after the system's FindFirstFileW(mapped pattern); pat from rexsh_lfn_pattern */
+HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd, const WCHAR *pat)
+{
+    WCHAR dir[MAX_PATH]; int i, slot = -1;
     if (h == INVALID_HANDLE_VALUE || !nt31_90()) return h;
     dirof90(pattern, dir);
     if (!dir[0] || !(dir[1] == ':' && short_drive90(dir[0]))) return h;
     lock90();
-    for (i = 0; i < 64; i++) if (!g_find90[i].h) { g_find90[i].h = h; lstrcpyW(g_find90[i].dir, dir); break; }
+    for (i = 0; i < 64; i++) if (!g_find90[i].h) { g_find90[i].h = h; lstrcpyW(g_find90[i].dir, dir); cpyn90(g_find90[i].pat, pat ? pat : L"", MAX_PATH); slot = i; break; }
     LeaveCriticalSection(&g_cs90);
-    while (!fix90(dir, fd))
+    while (!fix90(dir, pat, fd))
         if (!FindNextFileW(h, fd)) { FindClose(h); rexsh_lfn_closed(h); SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE_VALUE; }
+    (void)slot;
     return h;
 }
 int rexsh_lfn_next(HANDLE h, WIN32_FIND_DATAW *fd)    /* after a successful FindNextFileW; 0: skip it */
 {
     int i;
-    for (i = 0; i < 64; i++) if (g_find90[i].h == h) return fix90(g_find90[i].dir, fd);
+    for (i = 0; i < 64; i++) if (g_find90[i].h == h) return fix90(g_find90[i].dir, g_find90[i].pat, fd);
     return 1;
 }
 void rexsh_lfn_closed(HANDLE h)
@@ -334,4 +378,45 @@ REXAPI BOOL WINAPI rex_RexLfnPathA(const char *in, char *out, int cap)
 {
     const char *r = rexsh_lfn_a(in, out, cap, 0);
     return r == out;
+}
+
+/* ---- VERSION.DLL opens the file itself: the short form first ---- */
+typedef DWORD (WINAPI *GFVIS90)(LPCWSTR, LPDWORD);
+typedef BOOL (WINAPI *GFVI90)(LPCWSTR, DWORD, DWORD, LPVOID);
+typedef DWORD (WINAPI *GFVISA90)(LPCSTR, LPDWORD);
+typedef BOOL (WINAPI *GFVIA90)(LPCSTR, DWORD, DWORD, LPVOID);
+static FARPROC ver90(const char *fn)
+{
+    HMODULE m = GetModuleHandleA("VERSION.DLL");
+    if (!m) m = LoadLibraryA("VERSION.DLL");
+    return m ? GetProcAddress(m, fn) : NULL;
+}
+REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
+{
+    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2];
+    if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    return p(rexsh_lfn(f, b, MAX_PATH * 2, 0), h);
+}
+REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
+{
+    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2];
+    if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return p(rexsh_lfn(f, b, MAX_PATH * 2, 0), h, n, d);
+}
+REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
+{
+    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2];
+    if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    return p(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), h);
+}
+REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
+{
+    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2];
+    if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return p(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), h, n, d);
+}
+int rexsh_lfn_override(const char *name)
+{
+    return nt31_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
+                         !lstrcmpA(name, "GetFileVersionInfoSizeA") || !lstrcmpA(name, "GetFileVersionInfoA"));
 }

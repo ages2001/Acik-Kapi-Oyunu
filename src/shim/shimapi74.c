@@ -19,6 +19,12 @@
  * NT 3.x has.
  */
 #include <windows.h>
+HANDLE rexsh_prop_get(HWND h, LPCSTR k);           /* shimapi91.c */
+BOOL rexsh_prop_set(HWND h, LPCSTR k, HANDLE v);
+HANDLE rexsh_prop_remove(HWND h, LPCSTR k);
+#define GetPropA rexsh_prop_get
+#define SetPropA rexsh_prop_set
+#define RemovePropA rexsh_prop_remove
 #include <string.h>
 #include "rex.h"
 

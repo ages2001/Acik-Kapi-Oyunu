@@ -19,6 +19,8 @@ GetKernelObjectSecurity rexc_GetKernelObjectSecurity
 GetSecurityInfo rexc_GetSecurityInfo
 GetNamedSecurityInfoW rexc_GetNamedSecurityInfoW
 LoadLibraryExA rexc_LoadLibraryExA
+GetModuleHandleA rexc_GetModuleHandleA
+GetModuleHandleW rexc_GetModuleHandleW
 LoadLibraryExW rexc_LoadLibraryExW
 LoadLibraryA rexc_LoadLibraryA
 LoadLibraryW rexc_LoadLibraryW

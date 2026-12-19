@@ -16,7 +16,7 @@ static const char *const REX_CORE_APIS[] = {
     "VerifyVersionInfoA", "VerifyVersionInfoW", "RtlGetVersion", "GetProductInfo",
     "CreateProcessW", "CreateProcessA", "SetUnhandledExceptionFilter",
     "GetKernelObjectSecurity", "GetSecurityInfo", "GetNamedSecurityInfoW",
-    "LoadLibraryExA", "LoadLibraryExW", "LoadLibraryA", "LoadLibraryW",
+    "LoadLibraryExA", "LoadLibraryExW", "LoadLibraryA", "LoadLibraryW", "GetModuleHandleA", "GetModuleHandleW",
     "MultiByteToWideChar", "WideCharToMultiByte",
     "CreateThread", "CreateRemoteThread", "VirtualAlloc",
     "CreateWindowExW", "CreateWindowExA",

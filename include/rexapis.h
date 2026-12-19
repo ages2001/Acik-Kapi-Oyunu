@@ -571,6 +571,10 @@ static const char *const REX_SHIM_APIS[] = {
     "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
     /* batch 90:  */
     "RexLfnPathA",
+    /* batch 90:  */
+    "GetFileVersionInfoSizeW", "GetFileVersionInfoW", "GetFileVersionInfoSizeA", "GetFileVersionInfoA",
+    /* batch 91: window values, WINNLS IME state, PathCleanupSpec */
+    "WINNLSEnableIME", "WINNLSGetEnableStatus", "PathCleanupSpec",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

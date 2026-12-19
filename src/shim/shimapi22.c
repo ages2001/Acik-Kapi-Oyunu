@@ -440,18 +440,46 @@ static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
 int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74.c: STM_SETIMAGE on NT 3.x */
 int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   /* shimapi84.c: UTF-8 into RichEdit */
 int rexsh_rebar(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *out);      /* shimapi89.c: Vista's REBARBANDINFO */
+static void msgtrace22(HWND h, UINT m, WPARAM w);
+/* WM_MDISETMENU (0x230) with no frame menu (wParam NULL: "keep it") on
+ * Windows NT 3.x: the USER server in CSRSS faults on it, the program's
+ * connection to it is gone (STATUS_PORT_DISCONNECTED in every USER call -
+ * HxD 2.5 on NT 3.1 and 3.51, Delphi's MDI forms).  The frame's present
+ * menu is passed instead; with none there is nothing to set. 1: skip. */
+static int mdimenu22(HWND h, WPARAM *w, LPARAM l)
+{
+    DWORD v = GetVersion(); HMENU cur;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || *w) return 0;
+    cur = GetMenu(GetParent(h));
+    if (cur) { *w = (WPARAM)cur; return 0; }
+    (void)l;
+    return 1;
+}
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
+    msgtrace22(h, m, w);
+    if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     r = SendMessageA(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void msgtrace22(HWND h, UINT m, WPARAM w)
+{
+    static int on = -1; char c[48];
+    if (on < 0) { char v[4]; on = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (!on) return;
+    c[0] = 0; GetClassNameA(h, c, sizeof c);
+    rexsh_trace("SendMessage", c, (DWORD)m, (DWORD)w);
+}
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
+    msgtrace22(h, m, w);
+    if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);

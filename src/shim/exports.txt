@@ -1961,6 +1961,15 @@ FindClose                                rex_FindClose
 SetCurrentDirectoryA                     rex_SetCurrentDirectoryA
 # shimapi90.c: 
 RexLfnPathA                              rex_RexLfnPathA
+# shimapi90.c: 
+GetFileVersionInfoSizeW                  rex_GetFileVersionInfoSizeW
+GetFileVersionInfoW                      rex_GetFileVersionInfoW
+GetFileVersionInfoSizeA                  rex_GetFileVersionInfoSizeA
+GetFileVersionInfoA                      rex_GetFileVersionInfoA
+# shimapi91.c: window values, WINNLS IME state, PathCleanupSpec
+WINNLSEnableIME                          rex_WINNLSEnableIME
+WINNLSGetEnableStatus                    rex_WINNLSGetEnableStatus
+PathCleanupSpec                          rex_PathCleanupSpec
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

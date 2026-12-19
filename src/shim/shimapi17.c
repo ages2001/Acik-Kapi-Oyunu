@@ -979,6 +979,7 @@ int rexsh_lcid_override(const char *name);
 int rexsh_img_override(const char *name);
 int rexsh_defsub_override(const char *name);
 int rexsh_menu_override(const char *name);
+int rexsh_lfn_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1013,6 +1014,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_img_override(name)) return TRUE;            /* shimapi41.c: icons and image files on NT 3.x */
     if (rexsh_defsub_override(name)) return TRUE;         /* shimapi87.c: WM_PRINT through DefSubclassProc */
     if (rexsh_menu_override(name)) return TRUE;           /* shimapi88.c: menu item text on NT 3.x */
+    if (rexsh_lfn_override(name)) return TRUE;            /* shimapi90.c: long names on NT 3.1 FAT */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

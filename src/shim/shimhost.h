@@ -164,4 +164,18 @@ UINT WINAPI rex_GetTempFileNameW(LPCWSTR, LPCWSTR, UINT, LPWSTR);
 #define GetTempFileNameW rex_GetTempFileNameW
 #endif
 
+/* REXSHIM's own per-window values (shimapi91.c): never window properties,
+ * whose string atoms collide with programs' global atoms on NT 3.1 */
+HANDLE rexsh_prop_get(HWND h, LPCSTR k);
+BOOL rexsh_prop_set(HWND h, LPCSTR k, HANDLE v);
+HANDLE rexsh_prop_remove(HWND h, LPCSTR k);
+#ifndef REX_PROP_IMPL
+#undef GetPropA
+#undef SetPropA
+#undef RemovePropA
+#define GetPropA rexsh_prop_get
+#define SetPropA rexsh_prop_set
+#define RemovePropA rexsh_prop_remove
+#endif
+
 #endif

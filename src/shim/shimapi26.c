@@ -145,14 +145,18 @@ REXAPI DWORD WINAPI rex_GetFileAttributesW(LPCWSTR f) { PW(b, f); return GetFile
 REXAPI DWORD WINAPI rex_GetFileAttributesA(LPCSTR f) { PA(b, f); return GetFileAttributesA(b_); }
 REXAPI BOOL WINAPI rex_SetFileAttributesW(LPCWSTR f, DWORD a) { PW(b, f); return SetFileAttributesW(b_, a); }
 REXAPI BOOL WINAPI rex_SetFileAttributesA(LPCSTR f, DWORD a) { PA(b, f); return SetFileAttributesA(b_, a); }
-HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd);    /* shimapi90.c */
+HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd, const WCHAR *pat);    /* shimapi90.c */
+const WCHAR *rexsh_lfn_pattern(const WCHAR *in, WCHAR *out, WCHAR *pat);
 int rexsh_lfn_next(HANDLE h, WIN32_FIND_DATAW *fd);
 void rexsh_lfn_closed(HANDLE h);
 int rexsh_lfn_active(void);
 REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd)
 {
     PW(b, f);
-    if (rexsh_lfn_active()) return rexsh_lfn_first(b_, FindFirstFileW(b_, fd), fd);
+    if (rexsh_lfn_active()) {
+        WCHAR q[MAX_PATH * 2], pat[MAX_PATH]; const WCHAR *s2 = rexsh_lfn_pattern(b_, q, pat);
+        return rexsh_lfn_first(s2, FindFirstFileW(s2, fd), fd, pat);
+    }
     return FindFirstFileW(b_, fd);
 }
 static void fda26(const WIN32_FIND_DATAW *w, LPWIN32_FIND_DATAA a)
@@ -167,9 +171,10 @@ REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd)
 {
     PA(b, f);
     if (rexsh_lfn_active() && fd) {                  /* NT 3.1: through the W form, for the long names */
-        WCHAR w[MAX_PATH * 2]; WIN32_FIND_DATAW wd; HANDLE h;
+        WCHAR w[MAX_PATH * 2], q[MAX_PATH * 2], pat[MAX_PATH]; WIN32_FIND_DATAW wd; HANDLE h; const WCHAR *s2;
         if (!MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) return FindFirstFileA(b_, fd);
-        h = rexsh_lfn_first(w, FindFirstFileW(w, &wd), &wd);
+        s2 = rexsh_lfn_pattern(w, q, pat);
+        h = rexsh_lfn_first(s2, FindFirstFileW(s2, &wd), &wd, pat);
         if (h != INVALID_HANDLE_VALUE) fda26(&wd, fd);
         return h;
     }

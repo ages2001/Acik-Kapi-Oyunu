@@ -361,7 +361,16 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
             return f;
         }
     }
-    return my_GetProcAddress0(mod, name);
+    {
+        FARPROC r = my_GetProcAddress0(mod, name);
+        if (!r && ((ULONG_PTR)name >> 16) != 0) {      /* REX_TRACE: what a program looked for and did not get */
+            char m[MAX_PATH]; DWORD e = GetLastError();
+            m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
+            rexc_trace("GetProcAddress: none", name, (DWORD)(ULONG_PTR)mod, 0);
+            SetLastError(e);
+        }
+        return r;
+    }
 }
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
 {
@@ -1905,6 +1914,37 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
     }
 }
 HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+/* GetModuleHandle of a DLL the program has as a ReactOS alias (RXCOMCTL.DLL
+ * for COMCTL32.DLL): the alias.  Delphi's CommCtrl takes TaskDialogIndirect
+ * from GetModuleHandle("comctl32.dll") - none on NT 3.1, so HxD's language
+ * choice (a task dialog) never came up and HxD started it again for ever. */
+static HMODULE alias_module(const char *n)
+{
+    char al[MAX_PATH]; const char *r, *b;
+    if (!n || has_dir_a(n)) return NULL;
+    r = ros_alias_a(n, 0, al);
+    if (r != al) return NULL;
+    for (b = al + lstrlenA(al); b > al && b[-1] != '\\'; b--) ;
+    return GetModuleHandleA(b);
+}
+HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
+{
+    HMODULE m = GetModuleHandleA(n);
+    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) SetLastError(e); }
+    return m;
+}
+HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
+{
+    HMODULE m = GetModuleHandleW(n);
+    if (!m && n) {
+        char a[MAX_PATH]; int i; DWORD e = GetLastError();
+        for (i = 0; n[i] && i < MAX_PATH - 1; i++) a[i] = (char)(n[i] < 0x80 ? n[i] : '_');
+        a[i] = 0;
+        m = alias_module(a);
+        if (!m) SetLastError(e);
+    }
+    return m;
+}
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
@@ -2713,6 +2753,8 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "GetSecurityInfo",         (FARPROC)rexc_GetSecurityInfo },
     { "GetNamedSecurityInfoW",   (FARPROC)rexc_GetNamedSecurityInfoW },
     { "LoadLibraryExA",          (FARPROC)rexc_LoadLibraryExA },
+    { "GetModuleHandleA",        (FARPROC)rexc_GetModuleHandleA },
+    { "GetModuleHandleW",        (FARPROC)rexc_GetModuleHandleW },
     { "LoadLibraryExW",          (FARPROC)rexc_LoadLibraryExW },
     { "LoadLibraryA",            (FARPROC)rexc_LoadLibraryA },
     { "LoadLibraryW",            (FARPROC)rexc_LoadLibraryW },

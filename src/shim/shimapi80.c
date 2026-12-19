@@ -197,6 +197,7 @@ REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
  *   WM_SETICON / WM_GETICON (Windows 95 / NT 4.0) - kept per window as a
  *     property; WM_GETICON falls back on the class icon. */
 static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
+static const char P_SIZE80[] = "RexLastSize", P_AT80[] = "RexLastPlace", P_SEEN80[] = "RexSizeSeen";
 typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
 LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
@@ -220,14 +221,57 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
         *r = (LRESULT)i;
         return 1;
     }
-    if (m == WM_NCDESTROY) { RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80); }
+    if (m == WM_WINDOWPOSCHANGED && l) {
+        /* NT 3.x's DefWindowProc answers every WM_WINDOWPOSCHANGED with
+         * WM_SIZE and WM_MOVE, also when neither the client size nor the
+         * place changed (a frame change from ShowScrollBar or
+         * SetScrollRange).  Later systems leave them out then, and programs
+         * that set their scroll bars on WM_SIZE rely on it: HxD 2.5's
+         * TXmHexEdit recursed WM_SIZE -> scroll bar -> WM_WINDOWPOSCHANGED
+         * -> WM_SIZE until the USER server's stack in CSRSS overflowed
+         * (measured on NT 3.1 with gdb: c00000fd in winsrv.dll, then
+         * STATUS_PORT_DISCONNECTED in HxD).  The size and place last passed
+         * on are kept per window and an unchanged pair is not sent again. */
+        RECT c; POINT o; HANDLE sz, at;
+        o.x = o.y = 0;
+        if (GetClientRect(h, &c) && ClientToScreen(h, &o)) {
+            sz = (HANDLE)(ULONG_PTR)MAKELONG((WORD)c.right, (WORD)c.bottom);
+            at = (HANDLE)(ULONG_PTR)MAKELONG((WORD)o.x, (WORD)o.y);
+            if (GetPropA(h, P_SIZE80) == sz && GetPropA(h, P_AT80) == at && GetPropA(h, P_SEEN80)) {
+                *r = 0; return 1;
+            }
+            SetPropA(h, P_SIZE80, sz); SetPropA(h, P_AT80, at); SetPropA(h, P_SEEN80, (HANDLE)1);
+        }
+        return 0;
+    }
+    if (m == WM_NCDESTROY) {
+        RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80);
+        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80);
+    }
     return 0;
+}
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static int depth80, on80 = -1, cnt80;
+static void deftrace80(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    char c[48];
+    if (on80 < 0) { char v[4]; on80 = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (!on80 || depth80 < 6 || cnt80 > 200) return;
+    cnt80++; c[0] = 0; GetClassNameA(h, c, sizeof c);
+    if (m == WM_WINDOWPOSCHANGED && l) {
+        const WINDOWPOS *p = (const WINDOWPOS *)l;
+        rexsh_trace("DefWindowProc nested WINDOWPOS", c, (DWORD)MAKELONG(p->cx, p->cy), (DWORD)p->flags);
+    } else rexsh_trace("DefWindowProc nested", c, (DWORD)m, (DWORD)(m == WM_SIZE ? (DWORD)l : (DWORD)depth80));
+    (void)w;
 }
 REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
     if (defmsg80(h, m, w, l, &r)) return r;
-    return DefWindowProcW(h, m, w, l);
+    depth80++; deftrace80(h, m, w, l);
+    r = DefWindowProcW(h, m, w, l);
+    depth80--;
+    return r;
 }
 REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
