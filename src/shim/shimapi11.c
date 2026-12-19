@@ -1365,7 +1365,11 @@ REXAPI BSTR WINAPI rex_SysAllocString(const OLECHAR *s)
     typedef BSTR (WINAPI *P)(const OLECHAR *);
     P h = (P)host11("OLEAUT32.DLL", "SysAllocString");
     if (h) return h(s);
-    return s ? rex_SysAllocStringLen(s, (UINT)wl11(s)) : NULL;
+    if (!s) return NULL;
+    /* Windows counts with lstrlenW, which answers 0 for a pointer it cannot
+     * read: an empty string then (Process Explorer on NT 3.1 passed 8) */
+    if (IsBadStringPtrW(s, 0xFFFFFFFFUL)) return rex_SysAllocStringLen(NULL, 0);
+    return rex_SysAllocStringLen(s, (UINT)wl11(s));
 }
 REXAPI void WINAPI rex_SysFreeString(BSTR s)
 {
