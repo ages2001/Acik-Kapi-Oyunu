@@ -44,7 +44,8 @@ static int same91(LPCSTR a, LPCSTR b)
 {
     if (a == b) return 1;
     if (!HIWORD((ULONG_PTR)a) || !HIWORD((ULONG_PTR)b)) return 0;
-    return !lstrcmpA(a, b);
+    while (*a && *a == *b) { a++; b++; }      /* (NT 3.1's lstrcmpA converts both through the heap) */
+    return *a == *b;
 }
 static int find91(HWND h, LPCSTR k)
 {

@@ -305,6 +305,8 @@ static char g_standin_last[64];
 #endif
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name);
+static HMODULE shadow_real(HMODULE h);
+static HMODULE shadow_of(HMODULE m);
 static const char *standin_dll_in(HMODULE img, HMODULE shim, unsigned ord)
 {
     BYTE *b = (BYTE *)img; IMAGE_NT_HEADERS *nt; IMAGE_DATA_DIRECTORY *d; DWORD k, ib;
@@ -353,6 +355,7 @@ static FARPROC standin_ord(HMODULE mod, unsigned ord, void *caller)
 }
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
+    mod = shadow_real(mod);
     if (((ULONG_PTR)name >> 16) == 0 && mod) {
         if (g_shim == NULL) g_shim = GetModuleHandleA("REXSHIM.DLL");
         if (mod == g_shim) {
@@ -984,93 +987,127 @@ static void ldr_from_registry(void)
     RegCloseKey(k);
 }
 
-/* ---- REXSHIM's functions in the export tables of the system DLLs ---------
- * Windows NT 3.x.  Some programs find their functions by reading a DLL's
- * export table themselves instead of calling GetProcAddress - the loader of
- * Microsoft's Layer for Unicode (MSLU) does, and with it Everything 1.4: on
- * NT 3.1 its RegisterClassExW was not there ("failed to register class ...
- * 120").  The export directory of KERNEL32, USER32, GDI32, ADVAPI32, SHELL32
- * and COMDLG32 is given, in this process only, new name / ordinal / address
- * arrays: the system's entries unchanged (ordinals keep their numbers,
- * forwarders stay inside the directory) and, in name order, every function
- * REXSHIM exports that the DLL does not have.  The system's loader then binds
- * the same names to REXSHIM for DLLs loaded later, too.  REXSHIM's own "does
- * the system have it" lookups (shimhost.h) take an answer inside REXSHIM for
- * "no".  Only for a profile with ExportTables=1 (see augment_exports). */
+/* Shadow export images (profile ExportTables=1).  Some programs read the
+ * export tables of the system's DLLs themselves instead of calling
+ * GetProcAddress - the MSLU loader ("unicows" thunks): Everything 1.4 looks
+ * up some 120 functions of KERNEL32, USER32, GDI32, ADVAPI32, SHELL32 and
+ * COMDLG32 so.  On NT 3.1 that found no RegisterClassExW ("failed to
+ * register class ... 120") and, for everything it did find, the system's
+ * function instead of the one REX gives the program (window procedures,
+ * long names, menus all bypassed).  For such a program GetModuleHandle and
+ * LoadLibrary of these DLLs give a shadow image: headers and an export
+ * table whose every name leads where this module's GetProcAddress leads,
+ * REXSHIM's names included.  GetProcAddress takes the shadow for the DLL.
+ * (Adding REXSHIM's names to the real tables instead, as before, left the
+ * other names on the system's functions and the program faulted later.) */
+#define SHADOWS 8
+static struct { HMODULE real, fake; } g_sh[SHADOWS];
+static int g_nsh;
+static CRITICAL_SECTION g_shcs;
+static int g_shcs_ok;
+static HMODULE shadow_real(HMODULE h)
+{
+    int i;
+    for (i = 0; i < g_nsh; i++) if (g_sh[i].fake == h) return g_sh[i].real;
+    return h;
+}
+static int shadow_name(HMODULE m)
+{
+    static const char *const dlls[] = { "USER32.DLL", "GDI32.DLL", "KERNEL32.DLL", "ADVAPI32.DLL", "SHELL32.DLL", "COMDLG32.DLL" };
+    char f[MAX_PATH]; const char *b; int i;
+    if (!GetModuleFileNameA(m, f, MAX_PATH)) return 0;
+    for (b = f + lstrlenA(f); b > f && b[-1] != '\\' && b[-1] != '/'; b--) ;
+    for (i = 0; i < (int)(sizeof dlls / sizeof dlls[0]); i++) if (!lstrcmpiA(b, dlls[i])) return 1;
+    return 0;
+}
+static const IMAGE_EXPORT_DIRECTORY *expdir(const BYTE *b)
+{
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(b + *(const LONG *)(b + 0x3C));
+    if (!nt->OptionalHeader.DataDirectory[0].VirtualAddress) return NULL;
+    return (const IMAGE_EXPORT_DIRECTORY *)(b + nt->OptionalHeader.DataDirectory[0].VirtualAddress);
+}
 static int acmp(const char *a, const char *b)
 {
     while (*a && *a == *b) { a++; b++; }
     return (int)(unsigned char)*a - (int)(unsigned char)*b;
 }
-static void augment_one(HMODULE m, HMODULE shim)
+static HMODULE shadow_build(HMODULE m)
 {
-    BYTE *mb = (BYTE *)m, *sb = (BYTE *)shim;
-    IMAGE_NT_HEADERS *mn, *sn; IMAGE_EXPORT_DIRECTORY *me, *se;
-    DWORD *mnames, *snames, *mfuncs, *sfuncs, *nf, *nn, i, j, k, add = 0, total;
-    WORD *mords, *sords, *no; DWORD old;
-    mn = (IMAGE_NT_HEADERS *)(mb + *(LONG *)(mb + 0x3C));
-    sn = (IMAGE_NT_HEADERS *)(sb + *(LONG *)(sb + 0x3C));
-    if (!mn->OptionalHeader.DataDirectory[0].VirtualAddress || !sn->OptionalHeader.DataDirectory[0].VirtualAddress) return;
-    me = (IMAGE_EXPORT_DIRECTORY *)(mb + mn->OptionalHeader.DataDirectory[0].VirtualAddress);
-    se = (IMAGE_EXPORT_DIRECTORY *)(sb + sn->OptionalHeader.DataDirectory[0].VirtualAddress);
-    mnames = (DWORD *)(mb + me->AddressOfNames); mords = (WORD *)(mb + me->AddressOfNameOrdinals); mfuncs = (DWORD *)(mb + me->AddressOfFunctions);
-    snames = (DWORD *)(sb + se->AddressOfNames); sords = (WORD *)(sb + se->AddressOfNameOrdinals); sfuncs = (DWORD *)(sb + se->AddressOfFunctions);
-    /* count what the DLL lacks (both name lists are sorted) */
-    for (i = 0, j = 0; j < se->NumberOfNames; j++) {
-        const char *sname = (const char *)(sb + snames[j]); int c = 1;
-        if (sname[0] == 'R' && sname[1] == 'e' && sname[2] == 'x') continue;      /* REXSHIM's own entry points */
-        while (i < me->NumberOfNames && (c = acmp((const char *)(mb + mnames[i]), sname)) < 0) i++;
-        if (i < me->NumberOfNames && c == 0) continue;
-        add++;
-    }
-    if (!add || me->NumberOfFunctions + add > 0xFFFF) return;
-    total = me->NumberOfNames + add;
-    nf = (DWORD *)VirtualAlloc(NULL, (me->NumberOfFunctions + add) * 4 + total * 4 + total * 2 + 16, MEM_COMMIT, PAGE_READWRITE);
-    if (!nf) return;
-    nn = nf + me->NumberOfFunctions + add;
-    no = (WORD *)(nn + total);
-    for (i = 0; i < me->NumberOfFunctions; i++) nf[i] = mfuncs[i];
-    k = me->NumberOfFunctions;                           /* the next new function slot */
-    for (i = 0, j = 0, add = 0; i < me->NumberOfNames || j < se->NumberOfNames; ) {
-        const char *a = i < me->NumberOfNames ? (const char *)(mb + mnames[i]) : NULL;
-        const char *b = j < se->NumberOfNames ? (const char *)(sb + snames[j]) : NULL;
-        int c;
+    const BYTE *mb = (const BYTE *)m, *sb = (const BYTE *)GetModuleHandleA("REXSHIM.DLL");
+    const IMAGE_EXPORT_DIRECTORY *me = expdir(mb), *se = sb ? expdir(sb) : NULL;
+    const DWORD *mn, *sn; DWORD i, j, cap, n = 0, total; BYTE *f; IMAGE_NT_HEADERS *nt;
+    IMAGE_EXPORT_DIRECTORY *d; DWORD *fn, *nm; WORD *od;
+    if (!me) return NULL;
+    mn = (const DWORD *)(mb + me->AddressOfNames);
+    sn = se ? (const DWORD *)(sb + se->AddressOfNames) : NULL;
+    cap = me->NumberOfNames + (se ? se->NumberOfNames : 0);
+    total = 0x200 + sizeof *d + cap * 10 + 16;
+    f = (BYTE *)VirtualAlloc(NULL, total, MEM_COMMIT, PAGE_READWRITE);
+    if (!f) return NULL;
+    f[0] = 'M'; f[1] = 'Z'; *(LONG *)(f + 0x3C) = 0x40;
+    nt = (IMAGE_NT_HEADERS *)(f + 0x40);
+    nt->Signature = IMAGE_NT_SIGNATURE;
+    nt->FileHeader.Machine = IMAGE_FILE_MACHINE_I386;
+    nt->FileHeader.SizeOfOptionalHeader = sizeof nt->OptionalHeader;
+    nt->FileHeader.Characteristics = IMAGE_FILE_DLL | IMAGE_FILE_EXECUTABLE_IMAGE;
+    nt->OptionalHeader.Magic = IMAGE_NT_OPTIONAL_HDR_MAGIC;
+    nt->OptionalHeader.ImageBase = (DWORD)(ULONG_PTR)f;
+    nt->OptionalHeader.SizeOfImage = total;
+    nt->OptionalHeader.SizeOfHeaders = 0x200;
+    nt->OptionalHeader.NumberOfRvaAndSizes = IMAGE_NUMBEROF_DIRECTORY_ENTRIES;
+    d = (IMAGE_EXPORT_DIRECTORY *)(f + 0x200);
+    fn = (DWORD *)(d + 1); nm = fn + cap; od = (WORD *)(nm + cap);
+    for (i = 0, j = 0; i < me->NumberOfNames || (sn && j < se->NumberOfNames); ) {
+        const char *a = i < me->NumberOfNames ? (const char *)(mb + mn[i]) : NULL;
+        const char *b = sn && j < se->NumberOfNames ? (const char *)(sb + sn[j]) : NULL;
+        const char *name; FARPROC p; int c;
         if (b && b[0] == 'R' && b[1] == 'e' && b[2] == 'x') { j++; continue; }
         c = !a ? 1 : !b ? -1 : acmp(a, b);
-        if (c <= 0) {                                    /* the system's entry */
-            nn[add] = mnames[i]; no[add] = mords[i]; add++; i++;
-            if (c == 0) j++;
-        } else {                                         /* REXSHIM's: addresses relative to the DLL (modulo 2^32) */
-            nn[add] = (DWORD)((ULONG_PTR)b - (ULONG_PTR)mb);
-            nf[k] = (DWORD)((ULONG_PTR)(sb + sfuncs[sords[j]]) - (ULONG_PTR)mb);
-            no[add] = (WORD)k; add++; k++; j++;
+        if (c <= 0) { name = a; i++; if (c == 0) j++; p = my_GetProcAddress0(m, name); }
+        else {                                     /* REXSHIM's alone: straight from its table */
+            const WORD *so = (const WORD *)(sb + se->AddressOfNameOrdinals);
+            const DWORD *sf = (const DWORD *)(sb + se->AddressOfFunctions);
+            name = b;
+            p = override_of(name);
+            if (!p) p = (FARPROC)(sb + sf[so[j]]);
+            j++;
         }
+        if (!p) continue;
+        fn[n] = (DWORD)((ULONG_PTR)p - (ULONG_PTR)f);       /* modulo 2^32 */
+        nm[n] = (DWORD)((ULONG_PTR)name - (ULONG_PTR)f);
+        od[n] = (WORD)n;
+        n++;
+        if (n >= 0xFFFF) break;
     }
-    if (!VirtualProtect(me, sizeof *me, PAGE_READWRITE, &old)) { VirtualFree(nf, 0, MEM_RELEASE); return; }
-    me->AddressOfFunctions = (DWORD)((ULONG_PTR)nf - (ULONG_PTR)mb);
-    me->AddressOfNames = (DWORD)((ULONG_PTR)nn - (ULONG_PTR)mb);
-    me->AddressOfNameOrdinals = (DWORD)((ULONG_PTR)no - (ULONG_PTR)mb);
-    me->NumberOfFunctions = k;
-    me->NumberOfNames = add;
-    VirtualProtect(me, sizeof *me, old, &old);
-    rexc_trace("exports: REXSHIM's functions added", "", (DWORD)(ULONG_PTR)m, add);
+    d->Name = me->Name ? (DWORD)((ULONG_PTR)(mb + me->Name) - (ULONG_PTR)f) : 0;
+    d->Base = 1;
+    d->NumberOfFunctions = n; d->NumberOfNames = n;
+    d->AddressOfFunctions = (DWORD)((BYTE *)fn - f);
+    d->AddressOfNames = (DWORD)((BYTE *)nm - f);
+    d->AddressOfNameOrdinals = (DWORD)((BYTE *)od - f);
+    nt->OptionalHeader.DataDirectory[0].VirtualAddress = 0x200;
+    nt->OptionalHeader.DataDirectory[0].Size = sizeof *d;
+    {   DWORD old; VirtualProtect(f, total, PAGE_READONLY, &old); }
+    rexc_trace("exports: shadow image", (const char *)(mb + me->Name), (DWORD)(ULONG_PTR)f, n);
+    return (HMODULE)f;
+}
+/* the shadow a program with ExportTables=1 gets for a system DLL, or m */
+static HMODULE shadow_of(HMODULE m)
+{
+    int i; HMODULE f = NULL;
+    if (!g_exptab || !m || !g_shcs_ok) return m;
+    for (i = 0; i < g_nsh; i++) if (g_sh[i].real == m) return g_sh[i].fake;
+    if (!shadow_name(m)) return m;
+    EnterCriticalSection(&g_shcs);
+    for (i = 0; i < g_nsh; i++) if (g_sh[i].real == m) { f = g_sh[i].fake; break; }
+    if (!f && g_nsh < SHADOWS && (f = shadow_build(m)) != NULL) { g_sh[g_nsh].real = m; g_sh[g_nsh].fake = f; g_nsh++; }
+    LeaveCriticalSection(&g_shcs);
+    return f ? f : m;
 }
 static void augment_exports(void)
 {
-    static const char *const dlls[] = { "USER32.DLL", "GDI32.DLL", "SHELL32.DLL", "COMDLG32.DLL" };
-    DWORD v = GetVersion(); HMODULE shim; int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
-    /* only where the program's profile asks for it (ExportTables=1): with it
-     * Everything 1.4 on NT 3.1 got past its class registration and then
-     * faulted while the system's loader re-bound ADVAPI32 - not understood
-     * yet, so not for every program */
     if (!g_exptab) return;
-    shim = GetModuleHandleA("REXSHIM.DLL");
-    if (!shim) return;
-    for (i = 0; i < (int)(sizeof dlls / sizeof dlls[0]); i++) {
-        HMODULE m = GetModuleHandleA(dlls[i]);
-        if (m) augment_one(m, shim);
-    }
+    InitializeCriticalSection(&g_shcs); g_shcs_ok = 1;
 }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
@@ -1910,7 +1947,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
         if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
-        return r;
+        return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
 HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
@@ -1931,7 +1968,7 @@ HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
     HMODULE m = GetModuleHandleA(n);
     if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) SetLastError(e); }
-    return m;
+    return n ? shadow_of(m) : m;
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 {
@@ -1943,8 +1980,11 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         m = alias_module(a);
         if (!m) SetLastError(e);
     }
-    return m;
+    return n ? shadow_of(m) : m;
 }
+/* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
+ * stands for: NT 3.1's loader, given an address that is no module, faulted */
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return FreeLibrary(shadow_real(m)); }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
@@ -1998,7 +2038,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             if (!r && !name[k]) r = ll_standin(a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
         }
-        return r;
+        return (f & 0x22) ? r : shadow_of(r);
     }
 }
 HMODULE WINAPI rexc_LoadLibraryW(LPCWSTR name) { return rexc_LoadLibraryExW(name, NULL, 0); }
@@ -2755,6 +2795,7 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "LoadLibraryExA",          (FARPROC)rexc_LoadLibraryExA },
     { "GetModuleHandleA",        (FARPROC)rexc_GetModuleHandleA },
     { "GetModuleHandleW",        (FARPROC)rexc_GetModuleHandleW },
+    { "FreeLibrary",             (FARPROC)rexc_FreeLibrary },
     { "LoadLibraryExW",          (FARPROC)rexc_LoadLibraryExW },
     { "LoadLibraryA",            (FARPROC)rexc_LoadLibraryA },
     { "LoadLibraryW",            (FARPROC)rexc_LoadLibraryW },
@@ -2784,8 +2825,11 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
 static FARPROC override_of(LPCSTR name)
 {
     int i;
-    for (i = 0; i < (int)(sizeof g_over / sizeof g_over[0]); i++)
-        if (!lstrcmpA(name, g_over[i].n)) return g_over[i].f;
+    for (i = 0; i < (int)(sizeof g_over / sizeof g_over[0]); i++) {
+        const char *a = name, *b = g_over[i].n;       /* (NT 3.1's lstrcmpA converts both through the heap) */
+        while (*a && *a == *b) { a++; b++; }
+        if (*a == *b) return g_over[i].f;
+    }
     return NULL;
 }
 
