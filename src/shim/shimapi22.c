@@ -441,6 +441,7 @@ int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74
 int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   /* shimapi84.c: UTF-8 into RichEdit */
 int rexsh_rebar(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *out);      /* shimapi89.c: Vista's REBARBANDINFO */
 static void msgtrace22(HWND h, UINT m, WPARAM w);
+static void msgtrace22n(HWND h, UINT m, LPARAM l);
 /* WM_MDISETMENU (0x230) with no frame menu (wParam NULL: "keep it") on
  * Windows NT 3.x: the USER server in CSRSS faults on it, the program's
  * connection to it is gone (STATUS_PORT_DISCONNECTED in every USER call -
@@ -458,7 +459,7 @@ static int mdimenu22(HWND h, WPARAM *w, LPARAM l)
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
-    msgtrace22(h, m, w);
+    msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
@@ -475,10 +476,18 @@ static void msgtrace22(HWND h, UINT m, WPARAM w)
     c[0] = 0; GetClassNameA(h, c, sizeof c);
     rexsh_trace("SendMessage", c, (DWORD)m, (DWORD)w);
 }
+static void msgtrace22n(HWND h, UINT m, LPARAM l)
+{
+    static int on = -1; char c[48];
+    if (on < 0) { char v[4]; on = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (!on || m != WM_NOTIFY || !l || IsBadReadPtr((void *)l, 12)) return;
+    c[0] = 0; GetClassNameA(h, c, sizeof c);
+    rexsh_trace("SendMessage WM_NOTIFY code", c, (DWORD)((NMHDR *)l)->code, (DWORD)(ULONG_PTR)((NMHDR *)l)->hwndFrom);
+}
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
-    msgtrace22(h, m, w);
+    msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;

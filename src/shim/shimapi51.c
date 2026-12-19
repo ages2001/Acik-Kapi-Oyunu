@@ -39,7 +39,8 @@
 
 #define REXAPI
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
-int rexsh_safe_icon(char *path, int cap, int *idx);                          /* shimapi92.c */
+int rexsh_safe_icon(char *path, int cap, int *idx);
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);           /* shimapi90.c */                          /* shimapi92.c */
 REXAPI HRESULT WINAPI rex_SHGetFolderPathW(HWND h, int csidl, HANDLE tok, DWORD fl, LPWSTR out);   /* shimapi10.c */
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                                  /* shimapi11.c */
 
@@ -517,6 +518,10 @@ static void prep51(const WCHAR *path)
     if (n < 5 || lstrcmpiA(f + n - 4, ".exe") || GetFileAttributesA(f) == 0xFFFFFFFFUL) return;
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (n > 0 && lstrlenA(f) > n) { char c = f[n]; int same; f[n] = 0; same = !lstrcmpiA(f, win); f[n] = c; if (same) return; }
+    {   /* REXLDR works with the system's names: the 8.3 form on NT 3.1's FAT (shimapi90.c) */
+        char sh[MAX_PATH]; const char *m = rexsh_lfn_a(f, sh, MAX_PATH, 0);
+        if (m == sh) lstrcpyA(f, sh);
+    }
     wsprintfA(cmd, "\"%s\" /PREP \"%s\"", ldr, f);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {

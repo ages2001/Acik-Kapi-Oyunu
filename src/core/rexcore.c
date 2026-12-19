@@ -1362,6 +1362,45 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
     return 1;
 }
 
+/* A window of a program started from this one comes to the front on
+ * Windows NT 3.x: there a new process's first window stayed behind the
+ * window that started it (7-Zip File Manager's "Add to Archive" - 7zG.exe -
+ * opened behind it on NT 3.1).  REXLDR does the same for what it starts. */
+typedef struct { HANDLE proc; DWORD pid; HWND found; } FRONT1;
+static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
+{
+    FRONT1 *f = (FRONT1 *)l; DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
+    return TRUE;
+}
+static DWORD WINAPI front_thread(LPVOID p)
+{
+    typedef BOOL (WINAPI *SFW)(HWND);
+    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount();
+    SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    while (GetTickCount() - t0 < 30000) {
+        if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
+        EnumWindows(front_enum1, (LPARAM)f);
+        if (f->found) { if (sfw) sfw(f->found); BringWindowToTop(f->found); break; }
+    }
+    CloseHandle(f->proc);
+    HeapFree(GetProcessHeap(), 0, f);
+    return 0;
+}
+static void front_child(const PROCESS_INFORMATION *pi)
+{
+    FRONT1 *f; DWORD tid; HANDLE t;
+    if (!pi || !pi->hProcess || !nt3x()) return;
+    f = (FRONT1 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *f);
+    if (!f) return;
+    if (!DuplicateHandle(GetCurrentProcess(), pi->hProcess, GetCurrentProcess(), &f->proc, SYNCHRONIZE, FALSE, 0)) {
+        HeapFree(GetProcessHeap(), 0, f); return;
+    }
+    f->pid = pi->dwProcessId;
+    t = CreateThread(NULL, 0, front_thread, f, 0, &tid);
+    if (t) CloseHandle(t); else { CloseHandle(f->proc); HeapFree(GetProcessHeap(), 0, f); }
+}
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
@@ -1399,6 +1438,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
+    front_child(pi);
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
 }
@@ -1685,6 +1725,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             rexc_trace(ok ? "CreateProcess" : "CreateProcess failed", c, flags, ok && pi ? pi->dwProcessId : 0);
             SetLastError(e);
         }
+        if (ok) front_child(pi);
         if (ok && pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);     /* Windows 9x: rexpid.h */
         return ok;
     }
