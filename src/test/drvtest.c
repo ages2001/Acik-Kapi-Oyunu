@@ -6,6 +6,7 @@
  *
  * Installs driver.sys as a kernel driver service the way CPU-Z or ImDisk
  * do (CreateServiceW, StartServiceA), opens \\.\device-name when given,
+ * asks DRVPROBE.SYS (IOCTL 0x222000) for its checks when that is the driver,
  * then stops and deletes the service.  Writes what each step answers.
  * Under REXLDR, REXSHIM binds the driver to REXK.SYS first where the system
  * lacks what it imports (REXLDR /PREPSYS).
@@ -40,7 +41,14 @@ int main(int argc, char **argv)
             sprintf(dev, "\\\\.\\%s", argv[4]);
             d = CreateFileA(dev, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
             fprintf(o, "CreateFile(%s)=%p err=%lu\n", dev, (void *)d, GetLastError());
-            if (d != INVALID_HANDLE_VALUE) CloseHandle(d);
+            if (d != INVALID_HANDLE_VALUE) {
+                static char out[2048]; DWORD pid = GetCurrentProcessId(), got = 0;
+                memcpy(out, &pid, 4);
+                ok = DeviceIoControl(d, 0x00222000, out, 4, out, sizeof out, &got, NULL);
+                fprintf(o, "DeviceIoControl(0x222000)=%d got=%lu err=%lu\n", ok, got, GetLastError());
+                if (ok && got > 1) { out[sizeof out - 1] = 0; fputs(out, o); }
+                CloseHandle(d);
+            }
         }
         if (ok) { ok = ControlService(s, SERVICE_CONTROL_STOP, &st); fprintf(o, "ControlService(STOP)=%d err=%lu\n", ok, GetLastError()); }
         ok = DeleteService(s);

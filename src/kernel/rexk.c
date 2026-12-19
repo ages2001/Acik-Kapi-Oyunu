@@ -63,7 +63,9 @@ extern VOID (NTAPI *rk_WRITE_PORT_ULONG)(PULONG, ULONG) __asm__("__imp__WRITE_PO
 /* the table made by tools/mkrexk.py */
 extern PVOID rk_slot[];
 extern const char *const rk_name[];
-extern const unsigned char rk_kind[];          /* 'F' function, 'D' data */
+extern const unsigned char rk_kind[];          /* 'F' function, 'D' data, 'Z' function or system service */
+extern ULONG rk_svc[];                         /* 'Z': the service number from the system's NTDLL.DLL */
+extern PVOID const rk_zstub[];                 /* 'Z': REXK's stub calling that service */
 extern unsigned char rk_data[][16];
 extern const int rk_count;
 
@@ -134,20 +136,24 @@ VOID NTAPI rk_impl_SeReleaseSecurityDescriptor(PSECURITY_DESCRIPTOR sd, KPROCESS
 NTSTATUS NTAPI rk_impl_RtlGetSaclSecurityDescriptor(PSECURITY_DESCRIPTOR sd, PBOOLEAN present, PACL *acl, PBOOLEAN def)
 { (void)sd; if (present) *present = FALSE; if (acl) *acl = NULL; if (def) *def = FALSE; return STATUS_SUCCESS; }
 BOOLEAN NTAPI rk_impl_IoIsWdmVersionAvailable(UCHAR major, UCHAR minor) { (void)major; (void)minor; return FALSE; }
+extern void rkx_version(PULONG, PULONG, PULONG);
 BOOLEAN NTAPI rk_impl_PsGetVersion(PULONG maj, PULONG min, PULONG build, PUNICODE_STRING csd)
 {
-    PULONG nb = (PULONG)host_of("NtBuildNumber");
-    if (maj) *maj = 3;
-    if (min) *min = 10;
-    if (build) *build = nb ? (*nb & 0x3FFF) : 528;
+    ULONG a, b, c;
+    rkx_version(&a, &b, &c);
+    if (maj) *maj = a;
+    if (min) *min = b;
+    if (build) *build = c;
     if (csd) csd->Length = 0;
     return FALSE;                                            /* a free build */
 }
+PEPROCESS NTAPI rk_impl_PsGetCurrentProcess(VOID) { return nt_IoGetCurrentProcess(); }
 
 /* PsGetCurrentProcessId: the process id field of the current EPROCESS.  Its
  * place differs between versions; REXLDR tells REXK a process id of its own
  * (IOCTL_REXK_CALIBRATE) and REXK finds that number in its EPROCESS. */
-static LONG g_pidoff = -1;
+LONG rkx_pidoff = -1;                                         /* also used by rexkx.c */
+#define g_pidoff rkx_pidoff
 HANDLE NTAPI rk_impl_PsGetCurrentProcessId(VOID)
 {
     PUCHAR ep = (PUCHAR)nt_IoGetCurrentProcess();
@@ -260,64 +266,6 @@ PVOID NTAPI rk_impl_MmGetSystemRoutineAddress(PUNICODE_STRING u)
     return host_of(a);
 }
 
-/* _snwprintf: %s %ls %ws (wide), %S %hs (narrow), %c %d %i %u %x %X %p %%,
- * flags '-' '0', width, precision for strings, 'l' / 'h' / 'I64' sizes */
-static int put_w(PWCHAR o, size_t cap, size_t *at, WCHAR c) { if (*at < cap) o[*at] = c; (*at)++; return 0; }
-int __cdecl rk_impl__snwprintf(PWCHAR o, size_t cap, PCWSTR f, ...)
-{
-    va_list ap; size_t at = 0;
-    va_start(ap, f);
-    while (*f) {
-        int left = 0, zero = 0, width = 0, prec = -1, longs = 0, narrow = 0, q64 = 0;
-        if (*f != '%') { put_w(o, cap, &at, *f++); continue; }
-        f++;
-        if (*f == '%') { put_w(o, cap, &at, *f++); continue; }
-        for (;; f++) { if (*f == '-') left = 1; else if (*f == '0') zero = 1; else break; }
-        if (*f == '*') { width = va_arg(ap, int); f++; } else while (*f >= '0' && *f <= '9') width = width * 10 + (*f++ - '0');
-        if (*f == '.') { f++; prec = 0; if (*f == '*') { prec = va_arg(ap, int); f++; } else while (*f >= '0' && *f <= '9') prec = prec * 10 + (*f++ - '0'); }
-        for (;;) {
-            if (*f == 'l' || *f == 'w') { longs = 1; f++; }
-            else if (*f == 'h') { narrow = 1; f++; }
-            else if (f[0] == 'I' && f[1] == '6' && f[2] == '4') { q64 = 1; f += 3; }
-            else break;
-        }
-        if (*f == 's' || *f == 'S') {
-            int wide = (*f == 's') ? !narrow : longs;
-            const void *s = va_arg(ap, const void *); int n = 0, i;
-            if (!s) { s = L"(null)"; wide = 1; }
-            if (wide) { const WCHAR *w = s; while (w[n] && (prec < 0 || n < prec)) n++; }
-            else { const char *c = s; while (c[n] && (prec < 0 || n < prec)) n++; }
-            if (!left) for (i = n; i < width; i++) put_w(o, cap, &at, L' ');
-            for (i = 0; i < n; i++) put_w(o, cap, &at, wide ? ((const WCHAR *)s)[i] : (WCHAR)(UCHAR)((const char *)s)[i]);
-            if (left) for (i = n; i < width; i++) put_w(o, cap, &at, L' ');
-            f++;
-        } else if (*f == 'c') {
-            put_w(o, cap, &at, (WCHAR)va_arg(ap, int)); f++;
-        } else if (*f == 'd' || *f == 'i' || *f == 'u' || *f == 'x' || *f == 'X' || *f == 'p') {
-            unsigned long long v; int neg = 0, base = (*f == 'x' || *f == 'X' || *f == 'p') ? 16 : 10, n = 0, i;
-            WCHAR d[24]; const char *dig = (*f == 'X' || *f == 'p') ? "0123456789ABCDEF" : "0123456789abcdef";
-            if (q64) v = va_arg(ap, unsigned long long); else v = va_arg(ap, unsigned int);
-            if ((*f == 'd' || *f == 'i')) {
-                if (q64 && (long long)v < 0) { neg = 1; v = (unsigned long long)(-(long long)v); }
-                else if (!q64 && (int)v < 0) { neg = 1; v = (unsigned int)(-(int)v); }
-            }
-            if (*f == 'p') { width = 8; zero = 1; }
-            do { d[n++] = (WCHAR)dig[v % base]; v /= base; } while (v && n < 22);
-            if (neg) width--;
-            if (!left && !zero) for (i = n; i < width; i++) put_w(o, cap, &at, L' ');
-            if (neg) put_w(o, cap, &at, L'-');
-            if (!left && zero) for (i = n; i < width; i++) put_w(o, cap, &at, L'0');
-            while (n) put_w(o, cap, &at, d[--n]);
-            f++;
-        } else if (*f) {
-            put_w(o, cap, &at, *f++);
-        }
-    }
-    va_end(ap);
-    if (at < cap) { o[at] = 0; return (int)at; }
-    return -1;                                               /* truncated: no terminating zero, as msvcrt */
-}
-
 /* ---- the table of names: own versions ---- */
 typedef struct { const char *n; PVOID f; } IMPL;
 static const IMPL g_impl[] = {
@@ -341,29 +289,113 @@ static const IMPL g_impl[] = {
     { "HalSetBusDataByOffset", (PVOID)rk_impl_HalSetBusDataByOffset },
     { "HalSetBusData", (PVOID)rk_impl_HalSetBusData },
     { "MmGetSystemRoutineAddress", (PVOID)rk_impl_MmGetSystemRoutineAddress },
-    { "_snwprintf", (PVOID)rk_impl__snwprintf },
+    { "PsGetCurrentProcess", (PVOID)rk_impl_PsGetCurrentProcess },
 };
 /* a name REXK neither has nor finds: REXLDR /PREPSYS does not point a driver
  * at REXK when one of its imports would end here (REXK's export list says
  * what is implemented; the system's table is read at load time) */
 static VOID NTAPI rk_absent(VOID) { nt_KeBugCheckEx(0x52455800 /* 'REX' */, 0, 0, 0, 0); }
 
+typedef struct { const char *n; PVOID f; } RX_IMPL;
+extern const RX_IMPL rkx_impl[];
+extern void rkx_init(PVOID (*)(const char *));                             /* rexkx.c */
+static UCHAR g_svcok[2048];                                  /* rk_svc[k] holds a number read from NTDLL.DLL */
+
+/* data REXK keeps itself where the system has none */
+static void data_default(int k)
+{
+    PULONG d = (PULONG)rk_data[k]; ULONG a, b, c;
+    if (!rk_strcmp(rk_name[k], "MmSystemRangeStart")) d[0] = 0x80000000UL;
+    else if (!rk_strcmp(rk_name[k], "MmHighestUserAddress")) d[0] = 0x7FFEFFFFUL;
+    else if (!rk_strcmp(rk_name[k], "MmUserProbeAddress")) d[0] = 0x7FFF0000UL;
+    else if (!rk_strcmp(rk_name[k], "NtBuildNumber")) { rkx_version(&a, &b, &c); d[0] = 0xF0000000UL | c; }
+}
+
 static void fill_table(void)
 {
     int k, i;
     for (k = 0; k < rk_count; k++) {
-        PVOID p = NULL;
-        for (i = 0; i < (int)(sizeof g_impl / sizeof g_impl[0]); i++)
-            if (!rk_strcmp(rk_name[k], g_impl[i].n)) { p = g_impl[i].f; break; }
+        PVOID p = host_of(rk_name[k]);                       /* the system's own first */
         if (rk_kind[k] == 'D') {
-            PVOID h = host_of(rk_name[k]);
-            if (h) rk_memcpy(rk_data[k], h, 16);
+            if (p) rk_memcpy(rk_data[k], p, 16); else data_default(k);
             if (!rk_strcmp(rk_name[k], "KeTickCount")) g_tick_slot = k;
             continue;
         }
-        if (!p) p = host_of(rk_name[k]);
+        if (!p) for (i = 0; i < (int)(sizeof g_impl / sizeof g_impl[0]); i++)
+            if (!rk_strcmp(rk_name[k], g_impl[i].n)) { p = g_impl[i].f; break; }
+        if (!p) for (i = 0; rkx_impl[i].n; i++)
+            if (!rk_strcmp(rk_name[k], rkx_impl[i].n)) { p = rkx_impl[i].f; break; }
+        if (!p && rk_kind[k] == 'Z' && k < (int)sizeof g_svcok && g_svcok[k]) p = rk_zstub[k];
         rk_slot[k] = p ? p : (PVOID)rk_absent;
     }
+}
+
+/* ---- system services the kernel does not export (ZwQuerySystemInformation,
+ * ZwSetEvent, ... on NT 3.1): their numbers, from the "mov eax, n" that
+ * begins each of the system's NTDLL.DLL stubs.  The file is read once. */
+typedef NTSTATUS (NTAPI *t_ZwCreateFile)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, PIO_STATUS_BLOCK, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
+typedef NTSTATUS (NTAPI *t_ZwReadFile)(HANDLE, HANDLE, PVOID, PVOID, PIO_STATUS_BLOCK, PVOID, ULONG, PLARGE_INTEGER, PULONG);
+typedef NTSTATUS (NTAPI *t_ZwQueryInformationFile)(HANDLE, PIO_STATUS_BLOCK, PVOID, ULONG, ULONG);
+typedef NTSTATUS (NTAPI *t_ZwClose)(HANDLE);
+static ULONG rva_off(PUCHAR f, ULONG size, ULONG rva)
+{
+    PUCHAR nt = f + *(PLONG)(f + 0x3C), sec; USHORT n = *(PUSHORT)(nt + 6), opt = *(PUSHORT)(nt + 20); ULONG i;
+    sec = nt + 24 + opt;
+    for (i = 0; i < n; i++, sec += 40) {
+        ULONG va = *(PULONG)(sec + 12), raw = *(PULONG)(sec + 16), ptr = *(PULONG)(sec + 20);
+        if (rva >= va && rva < va + raw && ptr + (rva - va) < size) return ptr + (rva - va);
+    }
+    return 0;
+}
+static void read_services(void)
+{
+    t_ZwCreateFile cf = (t_ZwCreateFile)host_of("ZwCreateFile"); t_ZwReadFile rf = (t_ZwReadFile)host_of("ZwReadFile");
+    t_ZwQueryInformationFile qf = (t_ZwQueryInformationFile)host_of("ZwQueryInformationFile"); t_ZwClose cl = (t_ZwClose)host_of("ZwClose");
+    UNICODE_STRING nm; OBJECT_ATTRIBUTES oa; IO_STATUS_BLOCK io; HANDLE h; ULONG std[6], size, ed, eo, *names, *funcs, nn, i;
+    PUSHORT ords; PUCHAR f; LARGE_INTEGER at; PUCHAR nt; int k;
+    if (!cf || !rf || !qf || !cl) return;
+    nt_RtlInitUnicodeString(&nm, L"\\SystemRoot\\System32\\ntdll.dll");
+    InitializeObjectAttributes(&oa, &nm, OBJ_CASE_INSENSITIVE, NULL, NULL);
+    if (!NT_SUCCESS(cf(&h, GENERIC_READ | SYNCHRONIZE, &oa, &io, NULL, 0, FILE_SHARE_READ, FILE_OPEN,
+                       FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE, NULL, 0))) return;
+    if (!NT_SUCCESS(qf(h, &io, std, sizeof std, 5 /* FileStandardInformation */)) || std[3] || std[2] > 0x400000) { cl(h); return; }
+    size = std[2];                                            /* EndOfFile.LowPart */
+    f = nt_ExAllocatePool(PagedPool, size);
+    at.QuadPart = 0;
+    if (!f || !NT_SUCCESS(rf(h, NULL, NULL, NULL, &io, f, size, &at, NULL))) { cl(h); if (f) nt_ExFreePool(f); return; }
+    cl(h);
+    nt = f + *(PLONG)(f + 0x3C);
+    ed = rva_off(f, size, *(PULONG)(nt + 0x78));
+    if (*(PUSHORT)f != 0x5A4D || !ed) { nt_ExFreePool(f); return; }
+    nn = *(PULONG)(f + ed + 24);
+    names = (PULONG)(f + rva_off(f, size, *(PULONG)(f + ed + 32)));
+    ords = (PUSHORT)(f + rva_off(f, size, *(PULONG)(f + ed + 36)));
+    funcs = (PULONG)(f + rva_off(f, size, *(PULONG)(f + ed + 28)));
+    for (k = 0; k < rk_count && k < (int)sizeof g_svcok; k++) {
+        const char *want = rk_name[k]; char alt[96]; int pass;
+        if (rk_kind[k] != 'Z') continue;
+        for (pass = 0; pass < 2 && !g_svcok[k]; pass++) {
+            LONG lo = 0, hi = (LONG)nn - 1; const char *w = want;
+            if (pass) {                                       /* ZwX -> NtX, NtX -> ZwX */
+                int j = 0; alt[0] = want[0] == 'Z' ? 'N' : 'Z'; alt[1] = want[0] == 'Z' ? 't' : 'w';
+                for (j = 2; want[j] && j < 95; j++) alt[j] = want[j];
+                alt[j] = 0; w = alt;
+            }
+            while (lo <= hi) {
+                LONG mid = (lo + hi) / 2; ULONG no = rva_off(f, size, names[mid]); int c;
+                if (!no) break;
+                c = rk_strcmp(w, (const char *)(f + no));
+                if (!c) {
+                    eo = rva_off(f, size, funcs[ords[mid]]);
+                    if (eo && f[eo] == 0xB8) { rk_svc[k] = *(PULONG)(f + eo + 1); g_svcok[k] = 1; }
+                    break;
+                }
+                if (c < 0) hi = mid - 1; else lo = mid + 1;
+            }
+        }
+    }
+    (void)i;
+    nt_ExFreePool(f);
 }
 
 /* ---- the device: REXLDR's calibration of PsGetCurrentProcessId ---- */
@@ -371,6 +403,18 @@ static void fill_table(void)
 #define IOCTL_REXK_VERSION   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x901, METHOD_BUFFERED, FILE_ANY_ACCESS)
 static UCHAR g_cand[0x100];                                  /* offsets / 4 still possible */
 static int g_calls;
+/* ETHREAD's Cid { UniqueProcess, UniqueThread }: the caller's ids side by side */
+extern LONG rkx_tidoff;
+typedef PVOID (NTAPI *t_KeGetCurrentThread)(VOID);
+static void calibrate_tid(ULONG pid, ULONG tid)
+{
+    t_KeGetCurrentThread ct = (t_KeGetCurrentThread)host_of("KeGetCurrentThread");
+    PULONG t; int i, n = 0, at = -1;
+    if (!ct || rkx_tidoff >= 0) return;
+    t = (PULONG)ct();
+    for (i = 1; i < 0x180; i++) if (t[i] == tid && t[i - 1] == pid) { n++; at = i * 4; }
+    if (n == 1) rkx_tidoff = at;
+}
 static NTSTATUS NTAPI rk_dispatch(PDEVICE_OBJECT d, PIRP irp)
 {
     PIO_STACK_LOCATION s = IoGetCurrentIrpStackLocation(irp);
@@ -388,6 +432,7 @@ static NTSTATUS NTAPI rk_dispatch(PDEVICE_OBJECT d, PIRP irp)
             }
             g_calls++;
             if (n == 1) g_pidoff = last * 4;
+            if (s->Parameters.DeviceIoControl.InputBufferLength >= 8) calibrate_tid(buf[0], buf[1]);
             if (s->Parameters.DeviceIoControl.OutputBufferLength >= 4) { buf[0] = (ULONG)g_pidoff; info = 4; }
         } else if (code == IOCTL_REXK_VERSION && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
             buf[0] = 0x00010000UL; info = 4;
@@ -406,6 +451,8 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
     g_ntos = image_of((PVOID)nt_ExAllocatePool);
     g_hal = image_of((PVOID)rk_READ_PORT_ULONG);
     if (!g_ntos || !g_hal) return STATUS_UNSUCCESSFUL;
+    rkx_init(host_of);
+    read_services();
     fill_table();
     nt_KeInitializeTimer(&g_tick_timer);
     nt_KeInitializeDpc(&g_tick_dpc, tick_dpc, NULL);

@@ -165,9 +165,10 @@ static int rexk_running(const char *instdir)
     if (ok) {                                         /* tell REXK a process id of ours */
         HANDLE d = CreateFileA("\\\\.\\RexK", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (d != INVALID_HANDLE_VALUE) {
-            DWORD pid = GetCurrentProcessId(), got = 0, out = 0;
-            DeviceIoControl(d, 0x00222400UL /* IOCTL_REXK_CALIBRATE */, &pid, 4, &out, 4, &got, NULL);
-            rexsys_trace("RexK calibration (process id offset)", "", out, pid);
+            DWORD ids[2], got = 0, out = 0;
+            ids[0] = GetCurrentProcessId(); ids[1] = GetCurrentThreadId();
+            DeviceIoControl(d, 0x00222400UL /* IOCTL_REXK_CALIBRATE: process and thread id */, ids, 8, &out, 4, &got, NULL);
+            rexsys_trace("RexK calibration (process id offset)", "", out, ids[0]);
             CloseHandle(d);
         }
     }
@@ -176,8 +177,8 @@ static int rexk_running(const char *instdir)
 
 int rexsys_prep(const char *instdir, const char *path)
 {
-    char sys[MAX_PATH], kpath[MAX_PATH], hpath[MAX_PATH], miss[200];
-    BYTE *b; DWORD n, dir; SYSPE p; EXPSET k, h; IMAGE_IMPORT_DESCRIPTOR *d;
+    char sys[MAX_PATH], kpath[MAX_PATH], hpath[MAX_PATH], npath[MAX_PATH], miss[200];
+    BYTE *b; DWORD n, dir; SYSPE p; EXPSET k, h, nd; IMAGE_IMPORT_DESCRIPTOR *d; int have_nd;
     IMAGE_IMPORT_DESCRIPTOR *dk = NULL, *dh = NULL; int i, lacking = 0, refused = 0, already = 0, rc = 1;
     b = load_file(path, &n);
     if (!b || !open_pe(&p, b, n) || p.nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_NATIVE) {
@@ -187,6 +188,8 @@ int rexsys_prep(const char *instdir, const char *path)
     GetSystemDirectoryA(sys, MAX_PATH - 20);
     lstrcpyA(kpath, sys); lstrcatA(kpath, "\\ntoskrnl.exe");
     lstrcpyA(hpath, sys); lstrcatA(hpath, "\\hal.dll");
+    lstrcpyA(npath, sys); lstrcatA(npath, "\\ntdll.dll");
+    have_nd = exp_load(&nd, npath);                   /* 'Z' names: system services REXK calls by NTDLL's number */
     if (!exp_load(&k, kpath) || !exp_load(&h, hpath)) {
         rexsys_trace("PREPSYS: the system's kernel export tables were not read", kpath, 0, 0);
         HeapFree(GetProcessHeap(), 0, b); return 2;
@@ -213,6 +216,13 @@ int rexsys_prep(const char *instdir, const char *path)
                 continue;
             }
             lacking++;
+            if (kind == 'Z' && have_nd) {
+                char alt[96]; int j;
+                alt[0] = fn[0] == 'Z' ? 'N' : 'Z'; alt[1] = fn[0] == 'Z' ? 't' : 'w';
+                for (j = 2; fn[j] && j < 95; j++) alt[j] = fn[j];
+                alt[j] = 0;
+                if (exp_has(&nd, fn) || exp_has(&nd, alt)) continue;
+            }
             if (kind != 'I') { refused = 1; if (lstrlenA(miss) + lstrlenA(fn) < 190) { lstrcatA(miss, fn); lstrcatA(miss, " "); } }
         }
     }

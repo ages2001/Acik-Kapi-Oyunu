@@ -457,14 +457,27 @@ build_kernel() {
     "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
         -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables \
         -fno-tree-loop-distribute-patterns -Wall -c src/kernel/rexk.c -o "$K/rexk.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexk.c"; }
+    "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
+        -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables \
+        -fno-tree-loop-distribute-patterns -Wall -c src/kernel/rexkx.c -o "$K/rexkx.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexkx.c"; }
+    "${REX_MINGW32}-gcc" -c src/kernel/rexka.S -o "$K/rexka.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexka.S"; }
     "${REX_MINGW32}-gcc" -c "$K/rexk_tab.S" -o "$K/rexk_tab.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexk_tab.S"; }
     "${REX_MINGW32}-gcc" -nostdlib -shared -Wl,--subsystem,native:3.10 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 \
         -Wl,--entry,_DriverEntry@8 -Wl,--image-base,0x10000 -Wl,--disable-auto-import -Wl,--enable-stdcall-fixup \
-        -o "$BIN/x86/REXK.SYS" "$K/rexk.o" "$K/rexk_tab.o" "$K/rexk.def" "$K/libnt31k.a" "$K/libnt31h.a" -lgcc \
+        -o "$BIN/x86/REXK.SYS" "$K/rexk.o" "$K/rexkx.o" "$K/rexka.o" "$K/rexk_tab.o" "$K/rexk.def" "$K/libnt31k.a" "$K/libnt31h.a" -lgcc \
         2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXK.SYS"; }
     python3 -I -c "import pefile,sys; pe=pefile.PE(sys.argv[1]); pe.OPTIONAL_HEADER.CheckSum=pe.generate_checksum(); pe.write(sys.argv[1])" "$BIN/x86/REXK.SYS" \
         || fail "REXK.SYS checksum"
     say x86 sys "REXK.SYS"
+    # DRVPROBE.SYS: test driver with XP-era imports (mingw's own NTOSKRNL/HAL libraries)
+    "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
+        -ffreestanding -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables -Wall -c src/test/drvprobe.c -o "$K/drvprobe.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "drvprobe.c"; }
+    mkdir -p "$OBJ/test"
+    "${REX_MINGW32}-gcc" -nostdlib -shared -Wl,--subsystem,native -Wl,--entry,_DriverEntry@8 -Wl,--image-base,0x10000 \
+        -o "$OBJ/test/DRVPROBE.SYS" "$K/drvprobe.o" -lntoskrnl -lhal -lgcc 2>"$OBJ/err" || { cat "$OBJ/err"; fail "link DRVPROBE.SYS"; }
+    python3 -I -c "import pefile,sys; pe=pefile.PE(sys.argv[1]); pe.OPTIONAL_HEADER.CheckSum=pe.generate_checksum(); pe.write(sys.argv[1])" "$OBJ/test/DRVPROBE.SYS" \
+        || fail "DRVPROBE.SYS checksum"
+    say test sys "DRVPROBE.SYS"
 }
 
 COMPONENTS="shim core loader setup shell uni kernel"
