@@ -1525,6 +1525,69 @@ REXAPI int WINAPI rex_MessageBoxIndirectW(const MSGBOXPARAMSW *p)
 }
 
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);   /* shimapi90.c */
+/* A text file in UTF-8 (with its byte-order mark) opened on NT 3.x: the
+ * system's Notepad reads only the ANSI code page and showed the byte-order mark and
+ * two characters for every accented one (HxD's readme from its setup's
+ * Finish page, NT 3.1).  A copy in the ANSI code page is opened instead,
+ * in %TEMP%\REXTXT\ under the same name.  1: f names the copy. */
+static int utf8txt11(char *f, int cap)
+{
+    static const char *const ext[] = { ".txt", ".log", ".md", ".nfo", ".csv" };
+    DWORD v = GetVersion(), n = 0, got = 0, w = 0; int L = lstrlenA(f), i, ok = 0, k;
+    HANDLE h; BYTE *b = NULL; WCHAR *u = NULL; char *a = NULL, out[MAX_PATH]; const char *base;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || L < 4) return 0;
+    for (i = 0, k = 0; i < (int)(sizeof ext / sizeof ext[0]); i++) {
+        int e = lstrlenA(ext[i]);
+        if (L > e && !lstrcmpiA(f + L - e, ext[i])) k = 1;
+    }
+    if (!k) return 0;
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL);
+    if (n >= 3 && n < 8UL * 1024 * 1024 && (b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, n)) != NULL)
+        ReadFile(h, b, n, &got, NULL);
+    CloseHandle(h);
+    if (!b) return 0;
+    if (got == n && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF &&
+        (u = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (n + 1) * sizeof(WCHAR))) != NULL) {
+        DWORD p = 3;
+        while (p < n) {                                   /* UTF-8 -> UTF-16 (NT 3.x has no CP_UTF8) */
+            DWORD c = b[p], need = 0, cp;
+            if (c < 0x80) need = 0; else if ((c & 0xE0) == 0xC0) { need = 1; c &= 0x1F; }
+            else if ((c & 0xF0) == 0xE0) { need = 2; c &= 0x0F; } else if ((c & 0xF8) == 0xF0) { need = 3; c &= 0x07; }
+            else { u[w++] = '?'; p++; continue; }
+            if (p + need >= n + (need ? 0 : 1)) { u[w++] = '?'; break; }
+            cp = c;
+            for (k = 1; k <= (int)need; k++) cp = (cp << 6) | (b[p + k] & 0x3F);
+            p += need + 1;
+            if (cp >= 0x10000) { cp -= 0x10000; u[w++] = (WCHAR)(0xD800 + (cp >> 10)); u[w++] = (WCHAR)(0xDC00 + (cp & 0x3FF)); }
+            else u[w++] = (WCHAR)cp;
+        }
+        a = (char *)HeapAlloc(GetProcessHeap(), 0, w * 2 + 2);
+        if (a) {
+            int an = w ? WideCharToMultiByte(CP_ACP, 0, u, (int)w, a, (int)(w * 2 + 2), NULL, NULL) : 0;
+            DWORD tl = GetTempPathA(MAX_PATH - 40, out);
+            for (base = f + L; base > f && base[-1] != '\\' && base[-1] != '/' && base[-1] != ':'; base--) ;
+            if (tl && tl < MAX_PATH - 40 && lstrlenA(base) < 30) {
+                if (out[tl - 1] != '\\') lstrcatA(out, "\\");
+                lstrcatA(out, "REXTXT"); CreateDirectoryA(out, NULL);
+                lstrcatA(out, "\\"); lstrcatA(out, base);
+                h = CreateFileA(out, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (h != INVALID_HANDLE_VALUE) {
+                    DWORD wr = 0;
+                    ok = WriteFile(h, a, (DWORD)an, &wr, NULL) && wr == (DWORD)an;
+                    CloseHandle(h);
+                    if (ok && lstrlenA(out) < cap) { lstrcpyA(f, out); rexsh_trace("UTF-8 text opened as an ANSI copy", out, (DWORD)an, 0); }
+                    else ok = 0;
+                }
+            }
+        }
+    }
+    if (a) HeapFree(GetProcessHeap(), 0, a);
+    if (u) HeapFree(GetProcessHeap(), 0, u);
+    HeapFree(GetProcessHeap(), 0, b);
+    return ok;
+}
 REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
 {
     typedef HINSTANCE (WINAPI *P)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
@@ -1539,6 +1602,7 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
         m = rexsh_lfn_a(f, t, sizeof t, 0); if (m == t) lstrcpyA(f, t);
         m = rexsh_lfn_a(d, t, sizeof t, 0); if (m == t && lstrlenA(t) < MAX_PATH) lstrcpyA(d, t);
     }
+    if ((!v[0] || !lstrcmpiA(v, "open")) && f[0] != '"') utf8txt11(f, sizeof f);
     if (e->fMask & 0x40) e->hProcess = NULL;
     /* SEE_MASK_NOCLOSEPROCESS for a program ("open" or no verb): started
      * here, so the caller gets the process handle it waits on (setup
