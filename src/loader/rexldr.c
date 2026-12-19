@@ -592,6 +592,8 @@ static int replace_file(const char *tmp, const char *path)
     return MoveFileA(tmp, path);
 }
 static int prep_inplace(const char *instdir, const char *arg);
+int rexsys_prep(const char *instdir, const char *path);              /* rexsys.c: REXLDR /PREPSYS */
+void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 /* <_REX\name>.TIR: the system (tier) a file in place was prepared for */
 static void tier_mark(const char *backup, rex_tier_t tier)
 {
@@ -922,6 +924,20 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/PREPSYS ", 9) == 0) {
+            char f[MAX_PATH]; int n = 0;
+            p += 9;
+            while (*p == ' ') p++;
+            if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) f[n++] = *p++; }
+            else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
+            while (n > 0 && f[n - 1] == ' ') n--;
+            f[n] = 0;
+            ExitProcess((UINT)rexsys_prep(instdir, f));
+        }
+    }
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;

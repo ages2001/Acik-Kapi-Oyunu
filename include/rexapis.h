@@ -583,6 +583,8 @@ static const char *const REX_SHIM_APIS[] = {
     "IsWow64Process2",
     /* batch 94: NULL-safe rectangle helpers on NT 3.x */
     "SetRectEmpty", "SetRect", "CopyRect", "IsRectEmpty", "InflateRect", "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect",
+    /* batch 95: a program's kernel driver: REXLDR /PREPSYS, REXK.SYS */
+    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

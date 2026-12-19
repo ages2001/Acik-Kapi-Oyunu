@@ -982,6 +982,7 @@ int rexsh_menu_override(const char *name);
 int rexsh_lfn_override(const char *name);
 int rexsh_dnd_override(const char *name);
 int rexsh_rect_override(const char *name);
+int rexsh_svc_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1019,6 +1020,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_lfn_override(name)) return TRUE;            /* shimapi90.c: long names on NT 3.1 FAT */
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
+    if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

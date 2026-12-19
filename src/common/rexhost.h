@@ -609,11 +609,20 @@ static int rexh_rect(const char *fn)
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
     return 0;
 }
+/* a program's kernel driver service, Windows NT before Vista (shimapi95.c) */
+static int rexh_svc(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;
+    return !lstrcmpA(fn, "CreateServiceW") || !lstrcmpA(fn, "CreateServiceA") ||
+           !lstrcmpA(fn, "StartServiceW") || !lstrcmpA(fn, "StartServiceA");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;

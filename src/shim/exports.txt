@@ -1990,6 +1990,11 @@ EqualRect                                rex_EqualRect
 PtInRect                                 rex_PtInRect
 IntersectRect                            rex_IntersectRect
 UnionRect                                rex_UnionRect
+# shimapi95.c: a program's kernel driver: REXLDR /PREPSYS, REXK.SYS
+CreateServiceW                           rex_CreateServiceW
+CreateServiceA                           rex_CreateServiceA
+StartServiceW                            rex_StartServiceW
+StartServiceA                            rex_StartServiceA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
