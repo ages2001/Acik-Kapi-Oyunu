@@ -39,6 +39,7 @@
 
 #define REXAPI
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
+int rexsh_safe_icon(char *path, int cap, int *idx);                          /* shimapi92.c */
 REXAPI HRESULT WINAPI rex_SHGetFolderPathW(HWND h, int csidl, HANDLE tok, DWORD fl, LPWSTR out);   /* shimapi10.c */
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                                  /* shimapi11.c */
 
@@ -528,7 +529,7 @@ static void prep51(const WCHAR *path)
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
-    const WCHAR *sub = NULL; int k, kind = -1, r;
+    const WCHAR *sub = NULL; int k, kind = -1, r, ix;
     DWORD inst = 0; HCONV conv; HSZ svc; P51 *v;
     if (!is9x51() && GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;   /* a real shell */
     if (is9x51()) return;                              /* Windows 9x always has its shell */
@@ -573,6 +574,8 @@ static void progman51(L51 *o, const WCHAR *file)
             if (GetFileAttributesA(org) != 0xFFFFFFFFUL) lstrcpyA(v->tmp, org);
         }
     }
+    ix = o->iconidx < 0 ? 0 : o->iconidx;
+    rexsh_safe_icon(v->tmp, (int)sizeof v->tmp, &ix);   /* NT 3.1: no 24/32-bit or PNG icon (shimapi92.c) */
     if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     arg51(v->icon, sizeof v->icon, v->tmp);
     /* the working directory too: Program Manager refuses one with a blank in
@@ -593,7 +596,7 @@ static void progman51(L51 *o, const WCHAR *file)
     wsprintfA(v->c2, "[ShowGroup(%s,1)]", v->g); exec51(inst, conv, v->c2);
     wsprintfA(v->c2, "[ReplaceItem(%s)]", v->nm);
     if (!exec51(inst, conv, v->c2)) { wsprintfA(v->c2, "[DeleteItem(%s)]", v->nm); for (r = 0; r < 8 && exec51(inst, conv, v->c2); r++) ; }
-    wsprintfA(v->c2, "[AddItem(%s,%s,%s,%d,-1,-1,%s,0,%d)]", v->cmd, v->nm, v->icon, o->iconidx < 0 ? 0 : o->iconidx, v->wd,
+    wsprintfA(v->c2, "[AddItem(%s,%s,%s,%d,-1,-1,%s,0,%d)]", v->cmd, v->nm, v->icon, ix, v->wd,
               (o->show == SW_SHOWMINNOACTIVE || o->show == SW_SHOWMINIMIZED) ? 1 : 0);
     if (!exec51(inst, conv, v->c2)) rexsh_trace("shell link: Program Manager AddItem failed", v->c2, DdeGetLastError(inst), 0);
     DdeDisconnect(conv);

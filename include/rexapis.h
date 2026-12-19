@@ -575,6 +575,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GetFileVersionInfoSizeW", "GetFileVersionInfoW", "GetFileVersionInfoSizeA", "GetFileVersionInfoA",
     /* batch 91: window values, WINNLS IME state, PathCleanupSpec */
     "WINNLSEnableIME", "WINNLSGetEnableStatus", "PathCleanupSpec",
+    /* batch 93: OLE drop targets take File Manager drops on NT 3.x */
+    "RegisterDragDrop", "RevokeDragDrop",
+    /* batch 93: dropped files */
+    "DragQueryFileW", "DragQueryFileA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

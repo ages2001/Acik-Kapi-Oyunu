@@ -591,10 +591,19 @@ static int rexh_lfn(const char *fn)
     return !lstrcmpA(fn, "GetFileVersionInfoSizeW") || !lstrcmpA(fn, "GetFileVersionInfoW") ||
            !lstrcmpA(fn, "GetFileVersionInfoSizeA") || !lstrcmpA(fn, "GetFileVersionInfoA");
 }
+/* OLE drop targets on NT 3.x: File Manager drops (shimapi93.c) */
+static int rexh_dnd(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !lstrcmpA(fn, "RegisterDragDrop") || !lstrcmpA(fn, "RevokeDragDrop") ||
+           !lstrcmpA(fn, "DragQueryFileW") || !lstrcmpA(fn, "DragQueryFileA");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
+    if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;

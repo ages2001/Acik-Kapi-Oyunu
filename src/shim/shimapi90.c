@@ -321,6 +321,47 @@ static int fix90(const WCHAR *dir, const WCHAR *pat, WIN32_FIND_DATAW *fd)
     if (pat && pat[0] && !wm90(pat, fd->cFileName) && !(fd->cAlternateFileName[0] && wm90(pat, fd->cAlternateFileName))) return 0;
     return 1;
 }
+/* the other way: a path of short names (File Manager's drops, a command
+ * line from Program Manager) with the long names of REXSHIM's maps put
+ * back, as later Windows gives them.  Components with no map entry stay. */
+const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap)
+{
+    WCHAR shortp[MAX_PATH]; ENT90 *e; int o = 0, so = 0, i, n, k;
+    const WCHAR *s = in, *q;
+    if (!in || !nt31_90() || !in[0] || in[1] != ':' || !short_drive90(in[0]) || lstrlenW(in) >= MAX_PATH) return in;
+    e = (ENT90 *)HeapAlloc(GetProcessHeap(), 0, 128 * sizeof *e);
+    if (!e) return in;
+    out[o++] = in[0]; out[o++] = ':'; shortp[so++] = in[0]; shortp[so++] = ':';
+    s = in + 2;
+    for (;;) {
+        while (*s == '\\' || *s == '/') s++;
+        if (!*s) break;
+        for (q = s; *q && *q != '\\' && *q != '/'; q++) ;
+        n = (int)(q - s);
+        shortp[so] = 0;
+        if (so == 2) { shortp[so] = '\\'; shortp[so + 1] = 0; }
+        k = -1;
+        if (is83(s, n)) {
+            int ne = readmap90(shortp, e, 128);
+            for (i = 0; i < ne && k < 0; i++) {
+                int j;
+                if (lstrlenW(e[i].sh) != n) continue;
+                for (j = 0; j < n && up90(e[i].sh[j]) == up90(s[j]); j++) ;
+                if (j == n) k = i;
+            }
+        }
+        if (o + 1 + (k >= 0 ? lstrlenW(e[k].lg) : n) >= cap || so + 1 + n >= MAX_PATH) { HeapFree(GetProcessHeap(), 0, e); return in; }
+        out[o++] = '\\';
+        if (k >= 0) { lstrcpyW(out + o, e[k].lg); o += lstrlenW(e[k].lg); }
+        else { for (i = 0; i < n; i++) out[o++] = s[i]; }
+        shortp[so++] = '\\'; for (i = 0; i < n; i++) shortp[so++] = s[i];
+        s = q;
+    }
+    if (o == 2) out[o++] = '\\';
+    out[o] = 0;
+    HeapFree(GetProcessHeap(), 0, e);
+    return out;
+}
 int rexsh_lfn_active(void) { return nt31_90(); }
 
 /* the search pattern to give the system: a wildcard last component that is

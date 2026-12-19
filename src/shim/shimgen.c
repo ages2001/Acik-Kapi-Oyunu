@@ -72,8 +72,6 @@ HRESULT WINAPI rexg_OleFlushClipboard(void) { return S_OK; }
 HRESULT WINAPI rexg_OleGetClipboard(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleQueryLinkFromData(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleSetClipboard(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_RegisterDragDrop(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_RevokeDragDrop(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_StgCreateStorageEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L; }
 
 /* ---- oleacc.dll ---- */

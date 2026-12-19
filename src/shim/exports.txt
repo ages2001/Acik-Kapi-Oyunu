@@ -1970,6 +1970,12 @@ GetFileVersionInfoA                      rex_GetFileVersionInfoA
 WINNLSEnableIME                          rex_WINNLSEnableIME
 WINNLSGetEnableStatus                    rex_WINNLSGetEnableStatus
 PathCleanupSpec                          rex_PathCleanupSpec
+# shimapi93.c: OLE drop targets take File Manager drops on NT 3.x
+RegisterDragDrop                         rex_RegisterDragDrop
+RevokeDragDrop                           rex_RevokeDragDrop
+# shimapi93.c: dropped files
+DragQueryFileW                           rex_DragQueryFileW
+DragQueryFileA                           rex_DragQueryFileA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -6147,8 +6153,6 @@ OleFlushClipboard                        rexg_OleFlushClipboard
 OleGetClipboard                          rexg_OleGetClipboard
 OleQueryLinkFromData                     rexg_OleQueryLinkFromData
 OleSetClipboard                          rexg_OleSetClipboard
-RegisterDragDrop                         rexg_RegisterDragDrop
-RevokeDragDrop                           rexg_RevokeDragDrop
 StgCreateStorageEx                       rexg_StgCreateStorageEx
 AccessibleObjectFromWindow               rexg_AccessibleObjectFromWindow
 LresultFromObject                        rexg_LresultFromObject
