@@ -119,9 +119,20 @@ static void bycmd88(HMENU *h, UINT *item, UINT *f)
 
 static int isstr88(UINT f) { return !(f & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)); }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void mtrace88(const char *what, UINT f, UINT_PTR id, const WCHAR *w)
+{
+    static int on = -1; char t[64]; int i;
+    if (on < 0) { char v[4]; on = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (!on) return;
+    t[0] = 0;
+    if (w && HIWORD((ULONG_PTR)w) && !(f & (MF_BITMAP | MF_OWNERDRAW))) for (i = 0; i < 63 && w[i]; i++) { t[i] = (char)(w[i] < 128 ? w[i] : '?'); t[i + 1] = 0; }
+    rexsh_trace(what, t, f, (DWORD)id);
+}
 REXAPI BOOL WINAPI rex88_InsertMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
     WCHAR b[256]; const WCHAR *t;
+    mtrace88("menu InsertMenuW", f, id, s);
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     return InsertMenuW(h, p, f, id, s);
@@ -150,6 +161,7 @@ REXAPI BOOL WINAPI rex88_AppendMenuA(HMENU h, UINT f, UINT_PTR id, LPCSTR s)
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
     WCHAR b[256]; const WCHAR *t;
+    mtrace88("menu ModifyMenuW", f, id, s);
     bycmd88(&h, &p, &f);
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
@@ -190,6 +202,7 @@ REXAPI BOOL WINAPI rex88_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const R
 REXAPI BOOL WINAPI rex88_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
 {
     RX88_MII c; WCHAR b[256];
+    if (m) mtrace88("menu SetMenuItemInfoW mask/type", m->fMask, m->fType, NULL);
     return rex_SetMenuItemInfoW(h, item, bypos, mii88(m, &c, b, 256, 1));
 }
 REXAPI BOOL WINAPI rex88_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
