@@ -1607,5 +1607,6 @@ static const char *const rexk_names[] = {
     "ZZwWaitForSingleObject",
     "FZwWriteFile",
     "ZZwYieldExecution",
+    "IRexKDriverEntry",
 };
 #define REXK_NAMES ((int)(sizeof rexk_names / sizeof rexk_names[0]))

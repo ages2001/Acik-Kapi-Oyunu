@@ -122,8 +122,9 @@ NTSTATUS NTAPI rk_impl_SeCaptureSecurityDescriptor(PSECURITY_DESCRIPTOR in, KPRO
                                                     BOOLEAN force, PSECURITY_DESCRIPTOR *out)
 {
     ULONG n; PVOID c;
-    (void)m; (void)force;
-    if (!in || !out) return STATUS_INVALID_PARAMETER;
+    if (!out) return STATUS_INVALID_PARAMETER;
+    if (!in) { *out = NULL; return STATUS_SUCCESS; }
+    if (m == KernelMode && !force) { *out = in; return STATUS_SUCCESS; }   /* as Windows: no copy */
     n = nt_RtlLengthSecurityDescriptor(in);
     c = nt_ExAllocatePool(t, n);
     if (!c) return STATUS_INSUFFICIENT_RESOURCES;
@@ -132,7 +133,7 @@ NTSTATUS NTAPI rk_impl_SeCaptureSecurityDescriptor(PSECURITY_DESCRIPTOR in, KPRO
     return STATUS_SUCCESS;
 }
 VOID NTAPI rk_impl_SeReleaseSecurityDescriptor(PSECURITY_DESCRIPTOR sd, KPROCESSOR_MODE m, BOOLEAN force)
-{ (void)m; (void)force; if (sd) nt_ExFreePool(sd); }
+{ if (sd && (m != KernelMode || force)) nt_ExFreePool(sd); }
 NTSTATUS NTAPI rk_impl_RtlGetSaclSecurityDescriptor(PSECURITY_DESCRIPTOR sd, PBOOLEAN present, PACL *acl, PBOOLEAN def)
 { (void)sd; if (present) *present = FALSE; if (acl) *acl = NULL; if (def) *def = FALSE; return STATUS_SUCCESS; }
 BOOLEAN NTAPI rk_impl_IoIsWdmVersionAvailable(UCHAR major, UCHAR minor) { (void)major; (void)minor; return FALSE; }
@@ -252,6 +253,7 @@ ULONG NTAPI rk_impl_HalSetBusDataByOffset(BUS_DATA_TYPE type, ULONG bus, ULONG s
 ULONG NTAPI rk_impl_HalSetBusData(BUS_DATA_TYPE type, ULONG bus, ULONG slot, PVOID buf, ULONG len)
 { return rk_impl_HalSetBusDataByOffset(type, bus, slot, buf, 0, len); }
 
+static VOID NTAPI rk_absent(VOID);
 /* MmGetSystemRoutineAddress: REXK's table first (its own versions included) */
 PVOID NTAPI rk_impl_MmGetSystemRoutineAddress(PUNICODE_STRING u)
 {
@@ -262,7 +264,10 @@ PVOID NTAPI rk_impl_MmGetSystemRoutineAddress(PUNICODE_STRING u)
     for (i = 0; i < n; i++) a[i] = (char)u->Buffer[i];
     a[n] = 0;
     for (k = 0; k < rk_count; k++)
-        if (!rk_strcmp(a, rk_name[k])) return rk_kind[k] == 'D' ? (PVOID)rk_data[k] : rk_slot[k];
+        if (!rk_strcmp(a, rk_name[k])) {
+            if (rk_kind[k] == 'D') return (PVOID)rk_data[k];
+            return rk_slot[k] == (PVOID)rk_absent ? NULL : rk_slot[k];   /* neither the system nor REXK has it */
+        }
     return host_of(a);
 }
 
@@ -298,7 +303,11 @@ static VOID NTAPI rk_absent(VOID) { nt_KeBugCheckEx(0x52455800 /* 'REX' */, 0, 0
 
 typedef struct { const char *n; PVOID f; } RX_IMPL;
 extern const RX_IMPL rkx_impl[];
-extern void rkx_init(PVOID (*)(const char *));                             /* rexkx.c */
+extern void rkx_init(PVOID (*)(const char *));
+typedef struct { const char *n; PVOID w; PVOID *real; } RX_WRAP;
+extern const RX_WRAP rkx_wrap[];
+extern int rkx_old_objects(void);
+extern PVOID rkx_seexports(void);                             /* rexkx.c */
 static UCHAR g_svcok[2048];                                  /* rk_svc[k] holds a number read from NTDLL.DLL */
 
 /* data REXK keeps itself where the system has none */
@@ -317,6 +326,7 @@ static void fill_table(void)
     for (k = 0; k < rk_count; k++) {
         PVOID p = host_of(rk_name[k]);                       /* the system's own first */
         if (rk_kind[k] == 'D') {
+            if (!rk_strcmp(rk_name[k], "SeExports") && rkx_seexports()) { *(PVOID *)rk_data[k] = rkx_seexports(); continue; }
             if (p) rk_memcpy(rk_data[k], p, 16); else data_default(k);
             if (!rk_strcmp(rk_name[k], "KeTickCount")) g_tick_slot = k;
             continue;
@@ -326,6 +336,9 @@ static void fill_table(void)
         if (!p) for (i = 0; rkx_impl[i].n; i++)
             if (!rk_strcmp(rk_name[k], rkx_impl[i].n)) { p = rkx_impl[i].f; break; }
         if (!p && rk_kind[k] == 'Z' && k < (int)sizeof g_svcok && g_svcok[k]) p = rk_zstub[k];
+        if (p && rkx_old_objects())                          /* object attributes the old way */
+            for (i = 0; rkx_wrap[i].n; i++)
+                if (!rk_strcmp(rk_name[k], rkx_wrap[i].n)) { *rkx_wrap[i].real = p; p = rkx_wrap[i].w; break; }
         rk_slot[k] = p ? p : (PVOID)rk_absent;
     }
 }

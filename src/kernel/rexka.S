@@ -394,3 +394,14 @@ _rk_impl__abnormal_termination:
     jne 1f
     movl $1, %eax
 1:  ret
+
+/* RexKDriverEntry: the entry of a driver REXLDR /PREPSYS gave a stub on
+ * NT 3.x - "mov eax, <the driver's own DriverEntry>; jmp [REXK!RexKDriverEntry]".
+ * Stack: return address, DriverObject, RegistryPath. */
+    .globl _rk_impl_RexKDriverEntry
+_rk_impl_RexKDriverEntry:
+    pushl 8(%esp)                       /* RegistryPath */
+    pushl 8(%esp)                       /* DriverObject */
+    pushl %eax                          /* the driver's entry */
+    call _rk_driver_entry_c@12
+    ret $8

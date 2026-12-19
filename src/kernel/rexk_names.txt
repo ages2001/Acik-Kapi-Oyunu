@@ -1616,3 +1616,4 @@ Z ZwWaitForMultipleObjects 20
 Z ZwWaitForSingleObject 12
 F ZwWriteFile
 Z ZwYieldExecution 0
+I RexKDriverEntry

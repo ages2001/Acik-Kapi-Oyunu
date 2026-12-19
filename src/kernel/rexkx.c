@@ -873,6 +873,134 @@ int __cdecl rk_impl__except_handler3(PEXCEPTION_RECORD rec, RX_EH3 *reg, PCONTEX
     return ExceptionContinueSearch;
 }
 
+/* ===================== object attributes before Windows 2000 =====================
+ * Newer drivers open handles with OBJ_KERNEL_HANDLE (0x200) and other flags
+ * NT 3.x / 4.0 do not know; those systems refuse the call with
+ * STATUS_INVALID_PARAMETER.  Below Windows 2000 REXK passes such calls on
+ * with the unknown flags removed (a handle then belongs to the process the
+ * driver runs in, as every handle did on those systems). */
+#define RX_OBJ_OLD 0x000001F2UL          /* INHERIT PERMANENT EXCLUSIVE CASE_INSENSITIVE OPENIF OPENLINK */
+static POBJECT_ATTRIBUTES rx_oa(POBJECT_ATTRIBUTES a, POBJECT_ATTRIBUTES t)
+{
+    if (!a || !(a->Attributes & ~RX_OBJ_OLD)) return a;
+    *t = *a; t->Attributes &= RX_OBJ_OLD;
+    return t;
+}
+typedef PVOID P;
+#define RXW_REAL(name) static NTSTATUS (NTAPI *rw_##name)()
+/* wrappers by argument count, the OBJECT_ATTRIBUTES argument at position k */
+#define RXW3(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3) \
+    { OBJECT_ATTRIBUTES t; P v[3] = { a1, a2, a3 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2]); }
+#define RXW4(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4) \
+    { OBJECT_ATTRIBUTES t; P v[4] = { a1, a2, a3, a4 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3]); }
+#define RXW6(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6) \
+    { OBJECT_ATTRIBUTES t; P v[6] = { a1, a2, a3, a4, a5, a6 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5]); }
+#define RXW7(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6, P a7) \
+    { OBJECT_ATTRIBUTES t; P v[7] = { a1, a2, a3, a4, a5, a6, a7 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6]); }
+#define RXW11(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6, P a7, P a8, P a9, P a10, P a11) \
+    { OBJECT_ATTRIBUTES t; P v[11] = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 }; v[k - 1] = rx_oa(v[k - 1], &t); \
+      return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]); }
+#define RXW14(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6, P a7, P a8, P a9, P a10, P a11, P a12, P a13, P a14) \
+    { OBJECT_ATTRIBUTES t; P v[14] = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 }; v[k - 1] = rx_oa(v[k - 1], &t); \
+      return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13]); }
+RXW11(ZwCreateFile, 3) RXW6(ZwOpenFile, 3) RXW3(ZwOpenKey, 3) RXW7(ZwCreateKey, 3) RXW7(ZwCreateSection, 3)
+RXW3(ZwOpenSection, 3) RXW3(ZwOpenSymbolicLinkObject, 3) RXW4(ZwCreateSymbolicLinkObject, 3) RXW3(ZwCreateDirectoryObject, 3)
+RXW3(ZwOpenDirectoryObject, 3) RXW3(ZwOpenEvent, 3) RXW4(ZwOpenProcess, 3) RXW4(ZwOpenThread, 3) RXW3(ZwOpenTimer, 3)
+RXW7(PsCreateSystemThread, 3) RXW14(IoCreateFile, 3) RXW7(ObOpenObjectByName, 1)
+/* ZwCreateEvent(handle, access, oa, type, state) and ZwCreateTimer(handle, access, oa, type) */
+RXW_REAL(ZwCreateEvent); NTSTATUS NTAPI rk_w_ZwCreateEvent(P a1, P a2, POBJECT_ATTRIBUTES a3, P a4, P a5)
+{ OBJECT_ATTRIBUTES t; return rw_ZwCreateEvent(a1, a2, rx_oa(a3, &t), a4, a5); }
+RXW4(ZwCreateTimer, 3)
+RXW_REAL(ZwDeleteFile); NTSTATUS NTAPI rk_w_ZwDeleteFile(POBJECT_ATTRIBUTES a1) { OBJECT_ATTRIBUTES t; return rw_ZwDeleteFile(rx_oa(a1, &t)); }
+RXW_REAL(ZwQueryFullAttributesFile); NTSTATUS NTAPI rk_w_ZwQueryFullAttributesFile(POBJECT_ATTRIBUTES a1, P a2)
+{ OBJECT_ATTRIBUTES t; return rw_ZwQueryFullAttributesFile(rx_oa(a1, &t), a2); }
+/* the handle attributes as a number */
+RXW_REAL(ObOpenObjectByPointer); NTSTATUS NTAPI rk_w_ObOpenObjectByPointer(P a1, ULONG attr, P a3, P a4, P a5, P a6, P a7)
+{ return rw_ObOpenObjectByPointer(a1, attr & RX_OBJ_OLD, a3, a4, a5, a6, a7); }
+RXW_REAL(ObReferenceObjectByName); NTSTATUS NTAPI rk_w_ObReferenceObjectByName(P a1, ULONG attr, P a3, P a4, P a5, P a6, P a7, P a8)
+{ return rw_ObReferenceObjectByName(a1, attr & RX_OBJ_OLD, a3, a4, a5, a6, a7, a8); }
+
+typedef struct { const char *n; PVOID w; PVOID *real; } RX_WRAP;
+#define W(x) { #x, (PVOID)rk_w_##x, (PVOID *)&rw_##x }
+const RX_WRAP rkx_wrap[] = {
+    W(ZwCreateFile), W(ZwOpenFile), W(ZwOpenKey), W(ZwCreateKey), W(ZwCreateSection), W(ZwOpenSection),
+    W(ZwOpenSymbolicLinkObject), W(ZwCreateSymbolicLinkObject), W(ZwCreateDirectoryObject), W(ZwOpenDirectoryObject),
+    W(ZwOpenEvent), W(ZwOpenProcess), W(ZwOpenThread), W(ZwOpenTimer), W(PsCreateSystemThread), W(IoCreateFile),
+    W(ObOpenObjectByName), W(ZwCreateEvent), W(ZwCreateTimer), W(ZwDeleteFile), W(ZwQueryFullAttributesFile),
+    W(ObOpenObjectByPointer), W(ObReferenceObjectByName),
+    { NULL, NULL, NULL }
+};
+/* whether this system needs the wrappers (before Windows 2000) */
+int rkx_old_objects(void) { return s_major < 5; }
+
+/* ===================== SeExports before Windows 2000 =====================
+ * Drivers read SE_EXPORTS with Windows XP's (and later) layout; NT 3.x / 4.0
+ * have a shorter structure with other offsets, so a SID pointer read from it
+ * may be a privilege number.  Below Windows 2000 REXK gives its own, in the
+ * newer layout: privilege numbers and well-known SIDs are fixed values. */
+typedef struct { UCHAR rev, n; UCHAR auth[6]; ULONG sub[2]; } RX_SID;
+#define SID1(a, s0) { 1, 1, { 0, 0, 0, 0, 0, a }, { s0, 0 } }
+#define SID0(a) { 1, 0, { 0, 0, 0, 0, 0, a }, { 0, 0 } }
+#define SID2(a, s0, s1) { 1, 2, { 0, 0, 0, 0, 0, a }, { s0, s1 } }
+static RX_SID rx_sids[] = {
+    SID1(0, 0), SID1(1, 0), SID1(2, 0), SID1(3, 0), SID1(3, 1), SID0(5), SID1(5, 1), SID1(5, 2), SID1(5, 3), SID1(5, 4),
+    SID1(5, 18), SID2(5, 32, 544), SID2(5, 32, 545), SID2(5, 32, 546), SID2(5, 32, 547), SID2(5, 32, 548), SID2(5, 32, 549),
+    SID2(5, 32, 550), SID2(5, 32, 551), SID1(5, 11), SID1(5, 12), SID1(5, 7),                       /* ..AnonymousLogon: 22 */
+    SID1(5, 19), SID1(5, 20),                                                                        /* LocalService, NetworkService */
+    SID1(5, 17), SID1(16, 0), SID1(16, 4096), SID1(16, 8192), SID1(16, 12288), SID1(16, 16384), SID1(3, 4)
+};
+typedef struct { ULONG lo; LONG hi; } RX_LUID;
+static struct {
+    RX_LUID p1[23];                    /* SeCreateTokenPrivilege .. SeRemoteShutdownPrivilege */
+    PVOID s1[22];                      /* SeNullSid .. SeAnonymousLogonSid */
+    RX_LUID p2[3];                     /* SeUndock, SeSyncAgent, SeEnableDelegation */
+    PVOID s2[2];                       /* SeLocalServiceSid, SeNetworkServiceSid */
+    RX_LUID p3[8];                     /* SeManageVolume .. SeCreateSymbolicLink */
+    PVOID s3[7];                       /* SeIUserSid .. SeOwnerRightsSid */
+} rx_seexports;
+PVOID rkx_seexports(void)
+{
+    static const UCHAR p1[23] = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 14, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24 };
+    int i;
+    if (s_major >= 5) return NULL;                            /* the system's own has this layout */
+    for (i = 0; i < 23; i++) rx_seexports.p1[i].lo = p1[i];
+    for (i = 0; i < 22; i++) rx_seexports.s1[i] = &rx_sids[i];
+    for (i = 0; i < 3; i++) rx_seexports.p2[i].lo = 25 + i;
+    rx_seexports.s2[0] = &rx_sids[22]; rx_seexports.s2[1] = &rx_sids[23];
+    for (i = 0; i < 8; i++) rx_seexports.p3[i].lo = 28 + i;
+    for (i = 0; i < 7; i++) rx_seexports.s3[i] = &rx_sids[24 + i];
+    return &rx_seexports;
+}
+
+/* ===================== a driver's start on NT 3.x =====================
+ * Drivers read DriverObject->DriverExtension (ServiceKeyName, AddDevice);
+ * NT 3.x leaves that field empty.  REXK fills it before the driver's own
+ * DriverEntry runs (RexKDriverEntry in rexka.S calls this). */
+typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; ULONG spare[8]; } RX_DRVEXT;
+typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
+NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
+{
+    RX_DRVEXT **slot = (RX_DRVEXT **)((PUCHAR)drv + 0x18);
+    if (!*slot) {
+        USHORT n = 0, at = 0, i;
+        if (reg && reg->Buffer) {
+            n = reg->Length / 2;
+            for (i = 0; i < n; i++) if (reg->Buffer[i] == '\\') at = i + 1;
+        }
+        *slot = s_ExAllocatePool(NonPagedPool, sizeof(RX_DRVEXT) + (n - at + 1) * 2);
+        if (*slot) {
+            RX_DRVEXT *x = *slot; PWCHAR name = (PWCHAR)(x + 1);
+            rk_impl_memset(x, 0, sizeof *x);
+            x->drv = drv;
+            for (i = at; i < n; i++) name[i - at] = reg->Buffer[i];
+            name[n - at] = 0;
+            x->service.Buffer = name; x->service.Length = (USHORT)((n - at) * 2); x->service.MaximumLength = x->service.Length + 2;
+        }
+    }
+    return entry(drv, reg);
+}
+extern void rk_impl_RexKDriverEntry(void);
+
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
 #define I(x) { #x, (PVOID)rk_impl_##x }
@@ -937,7 +1065,7 @@ const RX_IMPL rkx_impl[] = {
     I(RtlImageNtHeader), I(RtlImageDirectoryEntryToData), I(RtlMultiByteToUnicodeN), I(RtlMultiByteToUnicodeSize),
     I(RtlUnicodeToMultiByteSize), I(RtlxAnsiStringToUnicodeSize), I(RtlxOemStringToUnicodeSize), I(RtlxUnicodeStringToAnsiSize),
     I(RtlxUnicodeStringToOemSize), I(RtlRandomEx), I(RtlCaptureStackBackTrace), I(RtlWalkFrameChain),
-    I(KeRegisterBugCheckCallback), I(KeDeregisterBugCheckCallback),
+    I(KeRegisterBugCheckCallback), I(KeDeregisterBugCheckCallback), I(RexKDriverEntry),
     { NULL, NULL }
 };
 
