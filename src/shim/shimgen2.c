@@ -1506,7 +1506,6 @@ BOOL WINAPI rexb_IsSystemResumeAutomatic(void) { return FALSE; }
 BOOL WINAPI rexb_IsValidLocaleName(DWORD a0) { (void)a0; return FALSE; }
 DWORD WINAPI rexb_IsValidNLSVersion(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 HRESULT WINAPI rexb_IsWow64GuestMachineSupported(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_IsWow64Process2(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return FALSE; }
 BOOL WINAPI rexb_K32EnumDeviceDrivers(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_K32EnumPageFilesA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_K32EnumPageFilesW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

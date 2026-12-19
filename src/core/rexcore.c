@@ -2063,6 +2063,15 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
                 if (r2 == ab) { for (i = 0; ab[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)ab[i]; nbuf[i] = 0; name = nbuf; f2 = ll_flags(f, 1); }
             }
         }
+        if (name && has_dir_w(name)) {         /* NT 3.1 FAT long names (as the A form): an NSIS plug-in "nsDialogs.dll" */
+            char an[MAX_PATH], lb[MAX_PATH * 2]; int i;
+            for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
+            an[i] = 0;
+            if (!name[i] && lfn_a(an, lb) && lstrlenA(lb) < MAX_PATH) {
+                for (i = 0; lb[i]; i++) nbuf[i] = (WCHAR)(BYTE)lb[i];
+                nbuf[i] = 0; name = nbuf;
+            }
+        }
         if (name && follow_on()) {
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }

@@ -599,11 +599,22 @@ static int rexh_dnd(const char *fn)
     return !lstrcmpA(fn, "RegisterDragDrop") || !lstrcmpA(fn, "RevokeDragDrop") ||
            !lstrcmpA(fn, "DragQueryFileW") || !lstrcmpA(fn, "DragQueryFileA");
 }
+/* USER32's rectangle helpers on NT 3.x write through a NULL (shimapi94.c) */
+static int rexh_rect(const char *fn)
+{
+    static const char *const n[] = { "SetRectEmpty", "SetRect", "CopyRect", "IsRectEmpty", "InflateRect",
+                                     "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect" };
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
+    return 0;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_rect(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;

@@ -302,7 +302,23 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 rex_path_join(rdir, k, s, MAX_PATH);
                 rex_path_join(dir, dn, d, MAX_PATH);
-                if (GetFileAttributesA(d) != 0xFFFFFFFF) continue;     /* the program's own */
+                if (GetFileAttributesA(d) != 0xFFFFFFFF) {
+                    /* the program's own - or a copy patched by an older REX (it has REX's
+                     * section and is older than this REXSHIM): patched again, so that
+                     * functions REXSHIM has taken over since reach it too (NT 3.1's
+                     * SetRectEmpty(NULL) from the ReactOS common controls) */
+                    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
+                    if (!has_rex_section(d)) continue;
+                    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
+                    h1 = FindFirstFileA(d, &fa); h2 = FindFirstFileA(sh, &fb);
+                    if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
+                        CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
+                    if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
+                    if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
+                    if (!older) continue;
+                    SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
+                    ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
+                }
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
             }
@@ -637,6 +653,7 @@ static int prep_locked(const char *instdir, const char *arg)
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
         if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x);   /* (copies of an older REX are renewed) */
         prep_deps(instdir, path, path, dir);     /* (a preparation that was cut short is completed) */
         return 1;
     }

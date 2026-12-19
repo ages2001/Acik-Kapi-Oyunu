@@ -20,9 +20,13 @@
  * every program on the desktop then lost its USER connection).  Icons in
  * PNG form are not read there at all.
  *
+ * Icons of 8 bits per pixel are taken but drawn as noise by Program Manager
+ * on the 16-colour display (measured: the Firefox and the first Notepad++
+ * items on NT 3.1).
+ *
  * rexsh_safe_icon() looks at the icon a shell link names.  If that icon
- * group has an image of up to 8 bits per pixel the file is used as it is;
- * otherwise an 8-bit 32x32 icon file is made from its best image in
+ * group has an image of up to 4 bits per pixel the file is used as it is;
+ * otherwise a 16-colour 32x32 icon file is made from its best image in
  * <REXDATA>\ICONS and named instead.
  */
 #include <windows.h>
@@ -110,16 +114,21 @@ static int img92(const BYTE *r, DWORD n, BYTE *out)
         return 1;
     } else {
         const BITMAPINFOHEADER *bh = (const BITMAPINFOHEADER *)r;
-        DWORD xs, as, need; const BYTE *xr, *ar; int bpp, anyalpha = 0;
+        DWORD xs, as, need; const BYTE *xr, *ar, *ctab = NULL; int bpp, anyalpha = 0;
         DWORD gm = 0x03E0;
         if (n < sizeof *bh || bh->biSize < 40) return 0;
         w = bh->biWidth; h = bh->biHeight / 2; bpp = bh->biBitCount;
-        if (w <= 0 || h <= 0 || w > 1024 || h > 1024 || (bpp != 16 && bpp != 24 && bpp != 32)) return 0;
+        if (w <= 0 || h <= 0 || w > 1024 || h > 1024 || (bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32)) return 0;
         xr = r + bh->biSize;
         if (bh->biCompression == BI_BITFIELDS) {
             if (n < bh->biSize + 12) return 0;
             gm = ((const DWORD *)xr)[1]; xr += 12;
         } else if (bh->biCompression != BI_RGB) return 0;
+        if (bpp == 8) {                                   /* colour table */
+            DWORD nc = bh->biClrUsed ? bh->biClrUsed : 256;
+            if (nc > 256 || n < bh->biSize + nc * 4) return 0;
+            ctab = xr; xr += nc * 4;
+        }
         xs = (((DWORD)w * bpp + 31) / 32) * 4; as = (((DWORD)w + 31) / 32) * 4;
         need = (DWORD)(xr - r) + xs * h;
         if (n < need) return 0;
@@ -137,6 +146,9 @@ static int img92(const BYTE *r, DWORD n, BYTE *out)
                     d[2] = (BYTE)((v >> 10 & 31) * 255 / 31); d[1] = (BYTE)((v >> 5 & 31) * 255 / 31);
                 }
                 d[0] = (BYTE)((v & 31) * 255 / 31);
+            } else if (bpp == 8) {
+                const BYTE *q = ctab + s[sx] * 4;
+                d[0] = q[0]; d[1] = q[1]; d[2] = q[2];
             } else {
                 int bp = bpp / 8;
                 d[0] = s[sx * bp]; d[1] = s[sx * bp + 1]; d[2] = s[sx * bp + 2];
@@ -149,47 +161,43 @@ static int img92(const BYTE *r, DWORD n, BYTE *out)
     }
 }
 
-/* 8-bit palette: a 6x6x6 cube and 40 greys */
-static void pal92(BYTE *pal)
-{
-    int i;
-    for (i = 0; i < 216; i++) {
-        pal[i * 4 + 2] = (BYTE)(i / 36 * 51); pal[i * 4 + 1] = (BYTE)(i / 6 % 6 * 51); pal[i * 4] = (BYTE)(i % 6 * 51);
-        pal[i * 4 + 3] = 0;
-    }
-    for (i = 216; i < 256; i++) {
-        BYTE g = (BYTE)((i - 216) * 255 / 39);
-        pal[i * 4] = pal[i * 4 + 1] = pal[i * 4 + 2] = g; pal[i * 4 + 3] = 0;
-    }
-}
+/* the 16 colours of the VGA palette (R, G, B), which NT 3.1 draws icons in */
+static const BYTE vga92[16][3] = {
+    {0,0,0}, {128,0,0}, {0,128,0}, {128,128,0}, {0,0,128}, {128,0,128}, {0,128,128}, {192,192,192},
+    {128,128,128}, {255,0,0}, {0,255,0}, {255,255,0}, {0,0,255}, {255,0,255}, {0,255,255}, {255,255,255}
+};
 static BYTE near92(int r, int g, int b)
 {
-    int c = ((r + 25) / 51) * 36 + ((g + 25) / 51) * 6 + (b + 25) / 51;
-    int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-    if (mx - mn < 12) {                                   /* grey: the grey ramp is finer */
-        int gi = ((r + g + b) / 3 * 39 + 127) / 255;
-        return (BYTE)(216 + gi);
+    int i, best = 0; long bd = 0x7FFFFFFFL;
+    for (i = 0; i < 16; i++) {
+        long dr = r - vga92[i][0], dg = g - vga92[i][1], db = b - vga92[i][2];
+        long d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+        if (d < bd) { bd = d; best = i; }
     }
-    return (BYTE)c;
+    return (BYTE)best;
 }
 
 static int write92(const char *path, const BYTE *bgra)
 {
-    BYTE *f; DWORD sz = 6 + 16 + 40 + 1024 + 1024 + 128, wr; HANDLE h; int x, y, ok;
-    BITMAPINFOHEADER *bh;
+    /* ICONDIR 6 + entry 16 + BITMAPINFOHEADER 40 + 16 colours 64 + XOR 32x32x4 bits 512 + AND 128 */
+    BYTE *f; DWORD sz = 6 + 16 + 40 + 64 + 512 + 128, wr; HANDLE h; int x, y, i, ok;
+    BITMAPINFOHEADER *bh; BYTE *pal, *xr, *ar;
     f = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sz);
     if (!f) return 0;
     f[2] = 1; f[4] = 1;                                   /* ICONDIR: type 1, one image */
-    f[6] = 32; f[7] = 32; f[10] = 1; f[12] = 8;           /* 32x32, planes 1, 8 bits */
+    f[6] = 32; f[7] = 32; f[8] = 16; f[10] = 1; f[12] = 4;    /* 32x32, 16 colours, planes 1, 4 bits */
     *(DWORD *)(f + 14) = sz - 22; *(DWORD *)(f + 18) = 22;
     bh = (BITMAPINFOHEADER *)(f + 22);
-    bh->biSize = 40; bh->biWidth = 32; bh->biHeight = 64; bh->biPlanes = 1; bh->biBitCount = 8;
-    bh->biSizeImage = 1024 + 128;
-    pal92(f + 62);
+    bh->biSize = 40; bh->biWidth = 32; bh->biHeight = 64; bh->biPlanes = 1; bh->biBitCount = 4;
+    bh->biSizeImage = 512 + 128;
+    pal = f + 62; xr = pal + 64; ar = xr + 512;
+    for (i = 0; i < 16; i++) { pal[i * 4] = vga92[i][2]; pal[i * 4 + 1] = vga92[i][1]; pal[i * 4 + 2] = vga92[i][0]; }
     for (y = 0; y < 32; y++) for (x = 0; x < 32; x++) {
         const BYTE *s = bgra + ((31 - y) * 32 + x) * 4;    /* rows bottom-up */
-        if (s[3] < 128) { f[62 + 1024 + y * 32 + x] = 0; f[62 + 2048 + y * 4 + x / 8] |= (BYTE)(0x80 >> (x & 7)); }
-        else f[62 + 1024 + y * 32 + x] = near92(s[2], s[1], s[0]);
+        BYTE c;
+        if (s[3] < 128) { c = 0; ar[y * 4 + x / 8] |= (BYTE)(0x80 >> (x & 7)); }
+        else c = near92(s[2], s[1], s[0]);
+        xr[y * 16 + x / 2] |= (BYTE)((x & 1) ? c : (c << 4));
     }
     h = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     ok = h != INVALID_HANDLE_VALUE && WriteFile(h, f, sz, &wr, NULL) && wr == sz;
@@ -221,7 +229,7 @@ int rexsh_safe_icon(char *path, int cap, int *idx)
                 const BYTE *r = res92(&p, 3, -(int)*(const WORD *)(e + 12) - 1, &rl);
                 int w = e[0] ? e[0] : 256, d;
                 if (!r || rl < 40) continue;
-                if (!(r[0] == 0x89 && r[1] == 'P') && ((const BITMAPINFOHEADER *)r)->biBitCount <= 8) { safe = 1; break; }
+                if (!(r[0] == 0x89 && r[1] == 'P') && ((const BITMAPINFOHEADER *)r)->biBitCount <= 4) { safe = 1; break; }
                 d = w >= 32 ? (w - 32) : (32 - w) * 4;
                 if (d < bestd) { bestd = d; best = i; }
             }
@@ -239,7 +247,7 @@ int rexsh_safe_icon(char *path, int cap, int *idx)
                         lstrcatA(out, nm);
                         if (write92(out, px) && lstrlenA(out) < cap) {
                             k = lstrlenA(out); CopyMemory(path, out, (DWORD)k + 1); *idx = 0; done = 1;
-                            rexsh_trace("shell link: 8-bit icon made for NT 3.1", out, 0, 0);
+                            rexsh_trace("shell link: 16-colour icon made for NT 3.1", out, 0, 0);
                         }
                     }
                 }

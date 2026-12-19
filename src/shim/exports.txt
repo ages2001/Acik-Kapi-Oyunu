@@ -1976,6 +1976,19 @@ RevokeDragDrop                           rex_RevokeDragDrop
 # shimapi93.c: dropped files
 DragQueryFileW                           rex_DragQueryFileW
 DragQueryFileA                           rex_DragQueryFileA
+# shimapi4.c: IsWow64Process2
+IsWow64Process2                          rex_IsWow64Process2
+# shimapi94.c: NULL-safe rectangle helpers on NT 3.x
+SetRectEmpty                             rex_SetRectEmpty
+SetRect                                  rex_SetRect
+CopyRect                                 rex_CopyRect
+IsRectEmpty                              rex_IsRectEmpty
+InflateRect                              rex_InflateRect
+OffsetRect                               rex_OffsetRect
+EqualRect                                rex_EqualRect
+PtInRect                                 rex_PtInRect
+IntersectRect                            rex_IntersectRect
+UnionRect                                rex_UnionRect
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -3456,7 +3469,6 @@ IsSystemResumeAutomatic                          rexb_IsSystemResumeAutomatic
 IsValidLocaleName                                rexb_IsValidLocaleName
 IsValidNLSVersion                                rexb_IsValidNLSVersion
 IsWow64GuestMachineSupported                     rexb_IsWow64GuestMachineSupported
-IsWow64Process2                                  rexb_IsWow64Process2
 K32EnumDeviceDrivers                             rexb_K32EnumDeviceDrivers
 K32EnumPageFilesA                                rexb_K32EnumPageFilesA
 K32EnumPageFilesW                                rexb_K32EnumPageFilesW
