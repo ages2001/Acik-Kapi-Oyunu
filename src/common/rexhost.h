@@ -473,6 +473,14 @@ static int rexh_lcid(const char *fn)
     if (no < 0) { WCHAR a[2]; a[0] = 'a'; a[1] = 0; no = !(GetVersion() & 0x80000000UL) && CompareStringW(0x007F, 0, a, 1, a, 1) == 0; }
     return no;
 }
+/* LoadImage / LoadIcon on NT 3.x: REXSHIM's choice of icon image and its
+ * .bmp / .ico file reading (shimapi41.c). */
+static int rexh_img(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;   /* NT 4.0 - XP: PNG icon images */
+    return !lstrcmpA(fn, "LoadImageA") || !lstrcmpA(fn, "LoadImageW") || !lstrcmpA(fn, "LoadIconA") || !lstrcmpA(fn, "LoadIconW") || !lstrcmpA(fn, "CreateIconFromResourceEx");
+}
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
  * already (completion ports, pipes); this adds NT 4.0. */
@@ -576,6 +584,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_verq(fn)) return 1;
     if (fn[0] != '#' && rexh_utf8(fn)) return 1;
     if (fn[0] != '#' && rexh_lcid(fn)) return 1;
+    if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

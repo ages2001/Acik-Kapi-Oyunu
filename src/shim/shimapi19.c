@@ -198,6 +198,7 @@ REXAPI BOOL WINAPI rex_GetClassInfoExA(HINSTANCE hi, LPCSTR cls, BYTE *wc)
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSA)) = NULL;
     return TRUE;
 }
+HICON rexsh_png_icon(const BYTE *b, DWORD n, BOOL icon, int cx, int cy);   /* shimapi41.c */
 REXAPI HICON WINAPI rex_CreateIconFromResourceEx(PBYTE bits, DWORD cb, BOOL icon, DWORD ver, int cx, int cy, UINT fl)
 {
     typedef HICON (WINAPI *P)(PBYTE, DWORD, BOOL, DWORD, int, int, UINT);
@@ -205,6 +206,11 @@ REXAPI HICON WINAPI rex_CreateIconFromResourceEx(PBYTE bits, DWORD cb, BOOL icon
     P n = (P)host19("USER32.DLL", "CreateIconFromResourceEx");
     P0 o = (P0)host19("USER32.DLL", "CreateIconFromResource");
     (void)cx; (void)cy; (void)fl;
+    if (bits && cb >= 8 && !memcmp(bits, "\x89PNG", 4)) {
+        /* a PNG image (Vista): the systems before read none; REXSHIM makes the icon (shimapi86.c, shimapi41.c) */
+        DWORD v = GetVersion();
+        if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) return rexsh_png_icon(bits, cb, icon, cx, cy);
+    }
     if (n) return n(bits, cb, icon, ver, cx, cy, fl);
     if (o) return o(bits, cb, icon, ver);             /* the image's own size: no scaling on these systems */
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);

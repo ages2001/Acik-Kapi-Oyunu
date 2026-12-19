@@ -557,6 +557,10 @@ static const char *const REX_SHIM_APIS[] = {
     "StrFromTimeIntervalW", "StrFromTimeIntervalA",
     /* batch 78:  */
     "IsEqualGUID", "InternetAttemptConnect", "InternetErrorDlg",
+    /* batch 41:  */
+    "LoadIconA", "LoadIconW",
+    /* batch 85: BS_MULTILINE check boxes and radio buttons on NT 3.x */
+    "RexMultiLineButton",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -10,6 +10,7 @@ All keys live in the `[RetroExtender]` section.
 | Key | Type | Default | Meaning |
 |-----|------|---------|---------|
 | `AutoRedirect` | bool | `1` | Redirect every missing modern API the target imports to REXSHIM.DLL. |
+| `InPlace` | bool | `1` | Prepare the program in its own folder (original kept in `_REX\`) so it finds the DLLs and data files beside it. `0` runs a patched copy from `_REX\` instead. A folder that cannot be written always uses the copy. |
 | `Redirect` | list | — | Explicit space/comma-separated import names to redirect (used when `AutoRedirect=0`). |
 | `ForceCore` | bool | `1` | Bind the program to REXCORE.DLL (compatibility mode, dynamic `GetProcAddress` redirection). Applied at install time. |
 | `UniRedirect` | `0`/`1`/auto | auto | Redirect the app's `*W` (wide) imports to REXUNI.DLL. Unset = automatic: on only when the host is Win9x (where the `*W` exports are non-functional stubs); force with `1`, disable with `0`. |

@@ -1752,13 +1752,13 @@ REXAPI HRESULT WINAPI rex_LoadIconMetric(HINSTANCE hi, LPCWSTR name, int lims, H
     if (!*out) *out = LoadIconW(hi, name);
     return *out ? S_OK : E_FAIL;
 }
+REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int cy, UINT fl);
+REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n);
 REXAPI HRESULT WINAPI rex_LoadIconWithScaleDown(HINSTANCE hi, LPCWSTR name, int cx, int cy, HICON *out)
 {
-    typedef HANDLE (WINAPI *PL)(HINSTANCE, LPCWSTR, UINT, int, int, UINT);
-    PL li = (PL)U32("LoadImageW");
     if (!out) return E_INVALIDARG;
-    *out = li ? (HICON)li(hi, name, 1, cx, cy, 0) : NULL;
-    if (!*out) *out = LoadIconW(hi, name);
+    *out = (HICON)rex_LoadImageW(hi, name, IMAGE_ICON, cx, cy, 0);   /* shimapi41.c: PNG images too */
+    if (!*out) *out = rex_LoadIconW(hi, name);
     return *out ? S_OK : E_FAIL;
 }
 /* shell32 #100: no shell policies on these systems */

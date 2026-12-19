@@ -113,7 +113,7 @@ static const WCHAR *face25(const WCHAR *f)
 /* a modal dialog whose message loop REXSHIM runs (NT 3.x, see dialog25) */
 typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable; } RX_MODAL;
 typedef struct RX_DLG {
-    DLGPROC proc; LPARAM lp; HFONT font; int center; RX_MODAL *modal;
+    DLGPROC proc; LPARAM lp; HFONT font; int center, ml; RX_MODAL *modal;
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
 } RX_DLG;
 
@@ -184,6 +184,7 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
     SendMessageA(c, WM_SETFONT, (WPARAM)f, 0);
     return TRUE;
 }
+void rexsh_mlbuttons(HWND dlg);
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r;
@@ -213,6 +214,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
             if (y < 0) y = 0;
             SetWindowPos(h, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
+        if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
         l = d->lp;
     }
     r = d->proc ? d->proc(h, m, w, l) : FALSE;
@@ -372,17 +374,43 @@ static void *edge25(const void *tmpl)
     return c;
 }
 
+/* Does the template hold a check box or radio button with BS_MULTILINE
+ * (NT 3.x draws one line only; shimapi85.c)? */
+static int ml25(const void *tmpl)
+{
+    const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl); DWORD style;
+    if (!nt3x25()) return 0;
+    if (ex) { style = *(const DWORD *)(base + 12); n = *(const WORD *)(base + 16); p = base + 26; }
+    else    { style = *(const DWORD *)base;        n = *(const WORD *)(base + 8);  p = base + 18; }
+    p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);
+    if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
+    for (i = 0; i < n && i < 512; i++) {
+        DWORD st; const BYTE *c; DWORD t;
+        p = al25(p, base);
+        st = ex ? *(const DWORD *)(p + 8) : *(const DWORD *)p;
+        p += ex ? 24 : 18;
+        c = p;
+        t = st & 0x0F;
+        if ((st & 0x2000) && !(st & 0x1020) && *(const WORD *)c == 0xFFFF && *(const WORD *)(c + 2) == 0x0080 &&
+            (t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 9)) return 1;
+        p = skipsz25(p); p = skipsz25(p);
+        p += 2 + *(const WORD *)p;
+    }
+    return 0;
+}
+
 int rexsh_dlgnav_on(void);
 int rexsh_dlgnav_msg(MSG *m);
 /* one dialog from a template in memory; modal or not, A or W */
 ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
-    RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r;
+    RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r; int ml = 0;
     if (proc) proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)proc);   /* shimapi80.c: NT 3.x only */
     if (tmpl) cc25(tmpl);
     if (tmpl) { void *e = edge25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
-    if (!tmpl || !noex25()) {
+    if (tmpl) ml = ml25(tmpl);
+    if (!tmpl || (!noex25() && !ml)) {
         if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
         else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
         if (edged) free25(edged);
@@ -391,8 +419,9 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
     d = (RX_DLG *)mem25(sizeof *d);
     if (!d) return modal ? -1 : 0;
-    d->proc = proc; d->lp = lp;
-    if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
+    d->proc = proc; d->lp = lp; d->ml = ml;
+    if (isex25(tmpl) && !noex25()) ;                       /* the system reads it (relayed for ml only) */
+    else if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
     else oldfont25(tmpl, d);
     TlsSetValue(g_tls, d);
     if (modal && rexsh_dlgnav_on()) {

@@ -449,9 +449,16 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             for (b = q = full; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
             for (i = 0; i < REX_ORDMAP_COUNT; i++)
                 if (g_ordmap[i].ord == (unsigned long)(ULONG_PTR)name && !lstrcmpiA(b, g_ordmap[i].dll)) {
-                    /* NT 3.x SHELL32 numbers its own functions 1-80: an item
-                     * identifier list ordinal there is another function */
-                    if (r && !lstrcmpiA(b, "SHELL32.DLL") && !p_GetProcAddress(mod, "SHGetDesktopFolder")) r = NULL;
+                    /* NT 3.x SHELL32 numbers its own functions (1-80 on 3.1,
+                     * 1-122 on 3.51): an item identifier list ordinal there is
+                     * another function (NSIS installers call 89,
+                     * SHCloneSpecialIDList - NT 3.51's 89 is ShellExecuteW).
+                     * The ordinal stands only when the system's function of
+                     * that name is the same one. */
+                    if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
+                        DWORD v = GetVersion();
+                        if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
+                    }
                     if (r) break;
                     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
                     if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, g_ordmap[i].name); if (s5) return s5; }
@@ -1136,6 +1143,51 @@ static char *env_nt31(LPVOID env, DWORD *flags)
     return a;
 }
 
+/* "explorer.exe <file>" where the system has no Explorer (Windows NT 3.x):
+ * installers start the program they installed that way, to run it without
+ * their own rights (Notepad++'s "Run Notepad++" on the last page did
+ * nothing on NT 3.51).  The file is started as Explorer would: a program
+ * directly (the new command line in out, 1), anything else through
+ * ShellExecute (2).  0: not such a call. */
+static FARPROC shell_real(const char *name);
+static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
+{
+    const WCHAR *p, *t; int n = 0, q; WCHAR name[MAX_PATH]; WCHAR *fp; char probe[MAX_PATH], *fpa;
+    if (!nt3x() || !cmd) return 0;
+    p = cmd;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) name[n++] = *p++; if (*p == '"') p++; }
+    else while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH - 1) name[n++] = *p++;
+    name[n] = 0;
+    if (app && app[0]) { for (n = 0; app[n] && n < MAX_PATH - 1; n++) name[n] = app[n]; name[n] = 0; }
+    for (t = name + n; t > name && t[-1] != '\\' && t[-1] != '/'; t--) ;
+    if (lstrcmpiW(t, L"explorer.exe") && lstrcmpiW(t, L"explorer")) return 0;
+    if (SearchPathA(NULL, "explorer.exe", NULL, MAX_PATH, probe, &fpa)) return 0;    /* the system has one */
+    while (*p == ' ' || *p == '\t') p++;
+    if (!*p) return 0;
+    q = (*p == '"');
+    n = 0;
+    if (q) { p++; while (*p && *p != '"' && n < MAX_PATH - 1) name[n++] = *p++; }
+    else while (*p && n < MAX_PATH - 1) name[n++] = *p++;
+    name[n] = 0;
+    while (n > 0 && name[n - 1] == ' ') name[--n] = 0;
+    if (!n) return 0;
+    if (n > 4 && (!lstrcmpiW(name + n - 4, L".exe") || !lstrcmpiW(name + n - 4, L".com"))) {
+        WCHAR full[MAX_PATH];
+        if (!GetFullPathNameW(name, MAX_PATH, full, &fp)) return 0;
+        if (lstrlenW(full) + 3 > cap) return 0;
+        out[0] = '"'; lstrcpyW(out + 1, full); lstrcatW(out, L"\"");
+        return 1;
+    }
+    {
+        typedef HINSTANCE (WINAPI *P)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
+        P f = (P)shell_real("ShellExecuteW");
+        if (!f) return 0;
+        f(NULL, L"open", name, NULL, NULL, SW_SHOWNORMAL);
+        return 2;
+    }
+}
+
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
@@ -1149,6 +1201,16 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
         plain.cb = sizeof plain;
         si = &plain;
         flags &= ~0x00080000UL;
+    }
+    if (nt3x() && cmd) {
+        WCHAR wa[MAX_PATH], wc[1024], ex[MAX_PATH + 4]; static char ea[2 * MAX_PATH + 8]; int k;
+        wa[0] = 0;
+        if (app) MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH);
+        if (MultiByteToWideChar(CP_ACP, 0, cmd, -1, wc, 1024)) {
+            k = explorer_w(app ? wa : NULL, wc, ex, MAX_PATH + 4);
+            if (k == 2) { if (pi) memset(pi, 0, sizeof *pi); return TRUE; }
+            if (k == 1 && WideCharToMultiByte(CP_ACP, 0, ex, -1, ea, sizeof ea, NULL, NULL)) { app = NULL; cmd = ea; }
+        }
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) follow_prep_a(f); }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
@@ -1406,7 +1468,16 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
     }
     {
         WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd);
+        WCHAR expl[MAX_PATH + 4]; int ex;
         if (cmd2) cmd = cmd2;
+        ex = explorer_w(app, cmd, expl, MAX_PATH + 4);
+        if (ex == 2) {
+            if (cmd2) HeapFree(GetProcessHeap(), 0, cmd2);
+            if (pi) memset(pi, 0, sizeof *pi);
+            rexc_trace("CreateProcess: explorer.exe <file> opened", "", 0, 0);
+            return TRUE;
+        }
+        if (ex == 1) { app = NULL; cmd = expl; }
         follow_child_w(app, cmd);
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
         {
@@ -2169,6 +2240,20 @@ static HMENU class_menu(HINSTANCE inst, const void *cls, BOOL wide)
  * such an edge has no frame at all there - white on a white dialog
  * (measured: PuTTY's configuration dialog on NT 3.51 showed no host name
  * field and no saved-sessions list).  A child window gets WS_BORDER instead. */
+/* a check box or radio button with BS_MULTILINE: NT 3.x draws one line (REXSHIM's RexMultiLineButton) */
+static void ml_button(HWND w, DWORD st)
+{
+    typedef BOOL (WINAPI *P)(HWND);
+    static P f; static int asked;
+    DWORD v = GetVersion();
+    if (!w || !(st & 0x2000) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!asked) {
+        asked = 1;
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexMultiLineButton");
+    }
+    if (f) f(w);
+}
 static DWORD edge_style(DWORD ex, DWORD st)
 {
     DWORD v = GetVersion();
@@ -2192,6 +2277,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
         if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
+        else ml_button(r, st);
         return r;
     }
 }
@@ -2208,7 +2294,11 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     }
     if (!menu && !(st & WS_CHILD)) menu = class_menu(inst, cls, FALSE);
     st = edge_style(ex, st);
-    return real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
+    {
+        HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
+        if (r) ml_button(r, st);
+        return r;
+    }
 }
 
 /* GetEnvironmentVariable: a missing variable must report

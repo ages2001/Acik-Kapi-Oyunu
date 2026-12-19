@@ -889,9 +889,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     tier = rex_detect_tier();
     if (uni_redir < 0) uni_redir = (tier == REX_TIER_WIN9X);
 
-    /* a program with DLLs of its own is prepared in its own folder (the
-     * originals are kept in _REX\) and runs from there */
-    if (has_own_dlls(targdir)) {
+    /* A program is prepared in its own folder (the original is kept in
+     * _REX\) and runs from there: a twin in _REX\ finds neither the DLLs of
+     * its folder ("Unable To Locate DLL mozglue.dll" - Firefox on NT 3.1)
+     * nor the data files it reads beside its own path (Notepad++ 8.9 on NT
+     * 3.51: "Load langs.xml failed!", it looked for langs.model.xml in
+     * _REX\).  The twin stays for a folder that cannot be written (a CD),
+     * and for a profile that asks for it (InPlace=0). */
+    if (has_own_dlls(targdir) || !ini || rex_ini_get_bool(ini, REX_PROFILE_SECTION, "InPlace", 1)) {
         int prc;
         g_prep_ini = ini; g_prep_force = force_core; g_prep_auto = auto_redir; g_prep_uni = uni_redir; g_prep_set = 1;
         prc = prep_inplace(instdir, target);

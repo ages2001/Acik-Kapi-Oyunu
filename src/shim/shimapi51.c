@@ -500,6 +500,31 @@ typedef struct {
     char c2[L51_ARGS * 2 + MAX_PATH * 4 + 64];
 } P51;
 REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n);
+/* The item will be started by Program Manager, outside REXLDR: when this
+ * program runs under REXLDR (REX_LDR set), its target is prepared now -
+ * "REXLDR /PREP <file>", patched in place with the original kept in _REX\
+ * (src/loader/rexldr.c) - as REXCORE does for a program started by one that
+ * runs under REXLDR.  (Notepad++'s installer on NT 3.51: the item gave
+ * "Unexpected DOS error: 11", the installed program not being prepared.) */
+static void prep51(const WCHAR *path)
+{
+    char ldr[MAX_PATH], f[MAX_PATH], cmd[2 * MAX_PATH + 16], win[MAX_PATH];
+    STARTUPINFOA si; PROCESS_INFORMATION pi; int n; DWORD e = GetLastError();
+    if (!path || !GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
+    if (!WideCharToMultiByte(CP_ACP, 0, path, -1, f, MAX_PATH, NULL, NULL)) return;
+    n = lstrlenA(f);
+    if (n < 5 || lstrcmpiA(f + n - 4, ".exe") || GetFileAttributesA(f) == 0xFFFFFFFFUL) return;
+    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (n > 0 && lstrlenA(f) > n) { char c = f[n]; int same; f[n] = 0; same = !lstrcmpiA(f, win); f[n] = c; if (same) return; }
+    wsprintfA(cmd, "\"%s\" /PREP \"%s\"", ldr, f);
+    memset(&si, 0, sizeof si); si.cb = sizeof si;
+    if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 300000UL);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    rexsh_trace("shell link: target prepared", f, 0, 0);
+    SetLastError(e);
+}
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
@@ -524,6 +549,7 @@ static void progman51(L51 *o, const WCHAR *file)
     if (k > 4 && v->name[k - 4] == '.') v->name[k - 4] = 0;
     w2a51(v->group, v->tmp, sizeof v->tmp); arg51(v->g, sizeof v->g, v->tmp);
     w2a51(v->name, v->tmp, sizeof v->tmp); arg51(v->nm, sizeof v->nm, v->tmp);
+    prep51(o->path);
     /* the command line: the target as Program Manager can start it (the
      * short name where the system has one, else quoted when it has spaces) */
     w2a51(o->path, v->tmp, MAX_PATH);

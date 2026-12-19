@@ -15,9 +15,9 @@
  *       16, 24 and 32 bits per pixel (32-bit alpha becomes the mask, as
  *       these systems draw icons with a mask only); scaled to the size asked
  *       (nearest pixel); made with CreateIconIndirect, so the same on every
- *       system.  PNG-compressed entries (Vista's 256x256) are passed over
- *       when another entry exists; an icon with only PNG images fails with
- *       ERROR_NOT_SUPPORTED;
+ *       system.  PNG-compressed entries (Vista's 256x256, and the small
+ *       images of some programs) are decoded (shimapi86.c); at the same
+ *       size another entry is preferred;
  *   IMAGE_BITMAP  from a .bmp file or a resource; LR_CREATEDIBSECTION gives
  *       a DIB section where the system has them;
  *   LookupIconIdFromDirectoryEx  the same choice, for a resource directory.
@@ -57,9 +57,10 @@ static int pick41(const RX_ICE *e, int n, int cx, int cy)
     int i, best = -1; long bs = 0x7FFFFFFF; int sb = screen_bpp41();
     for (i = 0; i < n; i++) {
         long d; int bpp = e[i].bpp ? e[i].bpp : 8;
-        if (e[i].png) continue;
+        if (e[i].png > 1) continue;                    /* unusable */
         d = (long)(e[i].w - cx) * (e[i].w - cx) + (long)(e[i].h - cy) * (e[i].h - cy);
         d *= 64;
+        if (e[i].png) d += 48;                         /* a PNG image: after the others of its size */
         d += bpp > sb ? 32 + bpp - sb : sb - bpp;     /* deeper than the screen: last choice at this size */
         if (d < bs) { bs = d; best = i; }
     }
@@ -131,6 +132,20 @@ static HICON build41(const BYTE *dib, DWORD size, BOOL icon, int hx, int hy, int
     return r;
 }
 
+BYTE *rexsh_png_dib(const BYTE *p, DWORD n, DWORD *outsz);   /* shimapi86.c */
+/* build41 for an image that may be a PNG file */
+static HICON buildany41(const BYTE *b, DWORD sz, BOOL icon, int hx, int hy, int cx, int cy)
+{
+    if (sz >= 8 && !memcmp(b, "\x89PNG", 4)) {
+        DWORD n = 0; BYTE *d = rexsh_png_dib(b, sz, &n); HICON r;
+        if (!d) { SetLastError(ERROR_INVALID_DATA); return NULL; }
+        r = build41(d, n, icon, hx, hy, cx, cy);
+        HeapFree(GetProcessHeap(), 0, d);
+        return r;
+    }
+    return build41(b, sz, icon, hx, hy, cx, cy);
+}
+
 static void size41(UINT type, UINT fl, int *cx, int *cy)
 {
     if (*cx == 0 && (fl & 0x40)) *cx = GetSystemMetrics(type == IMAGE_CURSOR ? SM_CXCURSOR : SM_CXICON);   /* LR_DEFAULTSIZE */
@@ -153,16 +168,17 @@ static HANDLE icofile41(const BYTE *d, DWORD n, UINT type, int cx, int cy)
         e[i].size = sz; e[i].bits = (off < n && sz <= n - off) ? d + off : NULL;
         e[i].png = e[i].bits && sz >= 8 && !memcmp(e[i].bits, "\x89PNG", 4);
         if (e[i].bits && !e[i].png && sz >= 16) { WORD b; memcpy(&b, e[i].bits + 14, 2); e[i].bpp = b; }
-        if (!e[i].bits) e[i].png = 1;                   /* unusable */
+        if (!e[i].bits) e[i].png = 2;                   /* unusable */
     }
     if (cx <= 0 || cy <= 0) {                           /* the image's own size: the largest that is not PNG */
         int bw = 0;
         for (i = 0; i < cnt; i++) if (!e[i].png && e[i].w > bw) bw = e[i].w;
+        if (!bw) for (i = 0; i < cnt; i++) if (e[i].png < 2 && e[i].w > bw) bw = e[i].w;   /* PNG images only */
         if (cx <= 0) cx = bw; if (cy <= 0) cy = bw;
     }
     k = pick41(e, cnt, cx, cy);
-    if (k < 0) { SetLastError(ERROR_NOT_SUPPORTED); return NULL; }   /* PNG images only */
-    return (HANDLE)build41(e[k].bits, e[k].size, type == IMAGE_ICON, t == 2 ? e[k].hx : 0, t == 2 ? e[k].hy : 0, cx, cy);
+    if (k < 0) { SetLastError(ERROR_INVALID_DATA); return NULL; }
+    return (HANDLE)buildany41(e[k].bits, e[k].size, type == IMAGE_ICON, t == 2 ? e[k].hx : 0, t == 2 ? e[k].hy : 0, cx, cy);
 }
 
 static BYTE *readfile41(LPCSTR path, DWORD *n)
@@ -227,13 +243,17 @@ static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
     for (;;) {
         HRSRC ri; HGLOBAL gi; const BYTE *b; DWORD sz; WORD hx = 0, hy = 0;
         k = pick41(e, cnt, cx, cy);
-        if (k < 0) { SetLastError(ERROR_NOT_SUPPORTED); return NULL; }
+        if (k < 0) { SetLastError(ERROR_INVALID_DATA); return NULL; }
         ri = FindResourceA(hi, (LPCSTR)(ULONG_PTR)e[k].id, (LPCSTR)(ULONG_PTR)(type == IMAGE_ICON ? 3 : 1));
         gi = ri ? LoadResource(hi, ri) : NULL; b = gi ? (const BYTE *)LockResource(gi) : NULL; sz = ri ? SizeofResource(hi, ri) : 0;
         if (!b) return NULL;
         if (type == IMAGE_CURSOR) { hx = (WORD)(b[0] | (b[1] << 8)); hy = (WORD)(b[2] | (b[3] << 8)); b += 4; sz -= 4; }
-        if (sz >= 8 && !memcmp(b, "\x89PNG", 4)) { e[k].png = 1; continue; }   /* try the next best */
-        return (HANDLE)build41(b, sz, type == IMAGE_ICON, hx, hy, cx, cy);
+        if (sz >= 8 && !memcmp(b, "\x89PNG", 4) && !e[k].png) { e[k].png = 1; continue; }   /* a PNG: another of its size first */
+        {
+            HANDLE r = (HANDLE)buildany41(b, sz, type == IMAGE_ICON, hx, hy, cx, cy);
+            if (r) return r;
+            e[k].png = 2;                                  /* unreadable: the next best */
+        }
     }
 }
 
@@ -259,19 +279,48 @@ static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl
     SetLastError(ERROR_INVALID_PARAMETER);
     return NULL;
 }
+/* Windows NT 3.x (3.51 has a LoadImage of its own): its USER32 takes the
+ * first image of an icon whatever its depth and draws a 32-bit one as
+ * nothing, and reads no .bmp / .ico file (LR_LOADFROMFILE): NSIS installers
+ * (Notepad++'s) showed no welcome picture and no icons on NT 3.51.
+ * REXSHIM's own loading is used there (rexsh_img_override). */
+static int nt3x41(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
+}
+/* Windows NT 4.0 - XP read no PNG image of an icon (Vista): their
+ * LoadImage / LoadIcon fail for an icon with PNG images only, and REXSHIM's
+ * reading is tried then */
+static int prevista41(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4 && LOBYTE(LOWORD(v)) < 6;
+}
 REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCSTR, UINT, int, int, UINT);
     P f = (P)host41("USER32.DLL", "LoadImageA");
-    if (f) return f(hi, n, t, cx, cy, fl);
-    return load41(hi, n, t, cx, cy, fl);
+    if (f && !nt3x41()) {
+        HANDLE r = f(hi, n, t, cx, cy, fl);
+        if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
+        return r;
+    }
+    {
+        HANDLE r = load41(hi, n, t, cx, cy, fl);
+        if (!r && f && !(fl & 0x10)) r = f(hi, n, t, cx, cy, fl);   /* OEM images, anything REXSHIM does not read */
+        return r;
+    }
 }
 REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCWSTR, UINT, int, int, UINT);
     P f = (GetVersion() & 0x80000000UL) ? NULL : (P)host41("USER32.DLL", "LoadImageW");
     char a[MAX_PATH * 2];
-    if (f) return f(hi, n, t, cx, cy, fl);
+    if (f && !nt3x41()) {
+        HANDLE r = f(hi, n, t, cx, cy, fl);
+        if (r || !prevista41() || (t != IMAGE_ICON && t != IMAGE_CURSOR) || (!hi && !(fl & 0x10))) return r;
+    }
     if ((ULONG_PTR)n >> 16) {
         if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0;
         return rex_LoadImageA(hi, a, t, cx, cy, fl);
@@ -298,4 +347,47 @@ REXAPI int WINAPI rex_LookupIconIdFromDirectoryEx(PBYTE dir, BOOL icon, int cx, 
     }
     k = pick41(e, cnt, cx, cy);
     return k < 0 ? 0 : e[k].id;
+}
+
+/* LoadIcon on NT 3.x: the image of the icon resource that suits the display
+ * (shimapi41.c's choice), not the first one - a program's own 32-bit icon
+ * images otherwise draw as nothing.  The system's icons (hInstance NULL)
+ * stay the system's. */
+REXAPI HICON WINAPI rex_LoadIconA(HINSTANCE hi, LPCSTR n)
+{
+    HICON r;
+    if (hi && nt3x41()) { HANDLE r3 = icores41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)); if (r3) return (HICON)r3; }
+    r = LoadIconA(hi, n);
+    if (!r && hi && prevista41()) r = (HICON)icores41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+    return r;
+}
+REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n)
+{
+    if (hi && nt3x41()) {
+        char a[MAX_PATH]; HANDLE r;
+        if ((ULONG_PTR)n >> 16) { if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0; r = icores41(hi, a, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)); }
+        else r = icores41(hi, (LPCSTR)n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+        if (r) return (HICON)r;
+    }
+    {
+        HICON r = LoadIconW(hi, n);
+        if (!r && hi && prevista41()) {
+            char a[MAX_PATH];
+            if ((ULONG_PTR)n >> 16) { if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0; r = (HICON)icores41(hi, a, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)); }
+            else r = (HICON)icores41(hi, (LPCSTR)n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+        }
+        return r;
+    }
+}
+
+int rexsh_img_override(const char *name)
+{
+    return (nt3x41() || prevista41()) && (!lstrcmpA(name, "LoadImageA") || !lstrcmpA(name, "LoadImageW") ||
+                        !lstrcmpA(name, "LoadIconA") || !lstrcmpA(name, "LoadIconW") || !lstrcmpA(name, "CreateIconFromResourceEx"));
+}
+
+/* CreateIconFromResourceEx of a PNG image (shimapi19.c) */
+HICON rexsh_png_icon(const BYTE *b, DWORD n, BOOL icon, int cx, int cy)
+{
+    return buildany41(b, n, icon, 0, 0, cx, cy);
 }
