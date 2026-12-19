@@ -517,6 +517,7 @@ static void global_mode(void)
     if (key[0]) parse_mode(key);
 }
 
+static int g_exptab;          /* profile ExportTables=1: augment_exports() */
 static void load_profile(HINSTANCE self)
 {
     char exe[MAX_PATH], prof[MAX_PATH];
@@ -547,6 +548,7 @@ static void load_profile(HINSTANCE self)
     }
     if (rex_ini_get_bool(ini, REX_PROFILE_SECTION, "SpoofVersionOff", 0))
         g_spoof_on = 0;
+    g_exptab = rex_ini_get_bool(ini, REX_PROFILE_SECTION, "ExportTables", 0);
     /* Env=NAME=VALUE;NAME2=VALUE2 - set before the program's own code runs
      * (and inherited by every process it starts) */
     /* ChildArgs=--switch ... : given to the helper processes this program
@@ -973,6 +975,95 @@ static void ldr_from_registry(void)
     RegCloseKey(k);
 }
 
+/* ---- REXSHIM's functions in the export tables of the system DLLs ---------
+ * Windows NT 3.x.  Some programs find their functions by reading a DLL's
+ * export table themselves instead of calling GetProcAddress - the loader of
+ * Microsoft's Layer for Unicode (MSLU) does, and with it Everything 1.4: on
+ * NT 3.1 its RegisterClassExW was not there ("failed to register class ...
+ * 120").  The export directory of KERNEL32, USER32, GDI32, ADVAPI32, SHELL32
+ * and COMDLG32 is given, in this process only, new name / ordinal / address
+ * arrays: the system's entries unchanged (ordinals keep their numbers,
+ * forwarders stay inside the directory) and, in name order, every function
+ * REXSHIM exports that the DLL does not have.  The system's loader then binds
+ * the same names to REXSHIM for DLLs loaded later, too.  REXSHIM's own "does
+ * the system have it" lookups (shimhost.h) take an answer inside REXSHIM for
+ * "no".  Only for a profile with ExportTables=1 (see augment_exports). */
+static int acmp(const char *a, const char *b)
+{
+    while (*a && *a == *b) { a++; b++; }
+    return (int)(unsigned char)*a - (int)(unsigned char)*b;
+}
+static void augment_one(HMODULE m, HMODULE shim)
+{
+    BYTE *mb = (BYTE *)m, *sb = (BYTE *)shim;
+    IMAGE_NT_HEADERS *mn, *sn; IMAGE_EXPORT_DIRECTORY *me, *se;
+    DWORD *mnames, *snames, *mfuncs, *sfuncs, *nf, *nn, i, j, k, add = 0, total;
+    WORD *mords, *sords, *no; DWORD old;
+    mn = (IMAGE_NT_HEADERS *)(mb + *(LONG *)(mb + 0x3C));
+    sn = (IMAGE_NT_HEADERS *)(sb + *(LONG *)(sb + 0x3C));
+    if (!mn->OptionalHeader.DataDirectory[0].VirtualAddress || !sn->OptionalHeader.DataDirectory[0].VirtualAddress) return;
+    me = (IMAGE_EXPORT_DIRECTORY *)(mb + mn->OptionalHeader.DataDirectory[0].VirtualAddress);
+    se = (IMAGE_EXPORT_DIRECTORY *)(sb + sn->OptionalHeader.DataDirectory[0].VirtualAddress);
+    mnames = (DWORD *)(mb + me->AddressOfNames); mords = (WORD *)(mb + me->AddressOfNameOrdinals); mfuncs = (DWORD *)(mb + me->AddressOfFunctions);
+    snames = (DWORD *)(sb + se->AddressOfNames); sords = (WORD *)(sb + se->AddressOfNameOrdinals); sfuncs = (DWORD *)(sb + se->AddressOfFunctions);
+    /* count what the DLL lacks (both name lists are sorted) */
+    for (i = 0, j = 0; j < se->NumberOfNames; j++) {
+        const char *sname = (const char *)(sb + snames[j]); int c = 1;
+        if (sname[0] == 'R' && sname[1] == 'e' && sname[2] == 'x') continue;      /* REXSHIM's own entry points */
+        while (i < me->NumberOfNames && (c = acmp((const char *)(mb + mnames[i]), sname)) < 0) i++;
+        if (i < me->NumberOfNames && c == 0) continue;
+        add++;
+    }
+    if (!add || me->NumberOfFunctions + add > 0xFFFF) return;
+    total = me->NumberOfNames + add;
+    nf = (DWORD *)VirtualAlloc(NULL, (me->NumberOfFunctions + add) * 4 + total * 4 + total * 2 + 16, MEM_COMMIT, PAGE_READWRITE);
+    if (!nf) return;
+    nn = nf + me->NumberOfFunctions + add;
+    no = (WORD *)(nn + total);
+    for (i = 0; i < me->NumberOfFunctions; i++) nf[i] = mfuncs[i];
+    k = me->NumberOfFunctions;                           /* the next new function slot */
+    for (i = 0, j = 0, add = 0; i < me->NumberOfNames || j < se->NumberOfNames; ) {
+        const char *a = i < me->NumberOfNames ? (const char *)(mb + mnames[i]) : NULL;
+        const char *b = j < se->NumberOfNames ? (const char *)(sb + snames[j]) : NULL;
+        int c;
+        if (b && b[0] == 'R' && b[1] == 'e' && b[2] == 'x') { j++; continue; }
+        c = !a ? 1 : !b ? -1 : acmp(a, b);
+        if (c <= 0) {                                    /* the system's entry */
+            nn[add] = mnames[i]; no[add] = mords[i]; add++; i++;
+            if (c == 0) j++;
+        } else {                                         /* REXSHIM's: addresses relative to the DLL (modulo 2^32) */
+            nn[add] = (DWORD)((ULONG_PTR)b - (ULONG_PTR)mb);
+            nf[k] = (DWORD)((ULONG_PTR)(sb + sfuncs[sords[j]]) - (ULONG_PTR)mb);
+            no[add] = (WORD)k; add++; k++; j++;
+        }
+    }
+    if (!VirtualProtect(me, sizeof *me, PAGE_READWRITE, &old)) { VirtualFree(nf, 0, MEM_RELEASE); return; }
+    me->AddressOfFunctions = (DWORD)((ULONG_PTR)nf - (ULONG_PTR)mb);
+    me->AddressOfNames = (DWORD)((ULONG_PTR)nn - (ULONG_PTR)mb);
+    me->AddressOfNameOrdinals = (DWORD)((ULONG_PTR)no - (ULONG_PTR)mb);
+    me->NumberOfFunctions = k;
+    me->NumberOfNames = add;
+    VirtualProtect(me, sizeof *me, old, &old);
+    rexc_trace("exports: REXSHIM's functions added", "", (DWORD)(ULONG_PTR)m, add);
+}
+static void augment_exports(void)
+{
+    static const char *const dlls[] = { "USER32.DLL", "GDI32.DLL", "SHELL32.DLL", "COMDLG32.DLL" };
+    DWORD v = GetVersion(); HMODULE shim; int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    /* only where the program's profile asks for it (ExportTables=1): with it
+     * Everything 1.4 on NT 3.1 got past its class registration and then
+     * faulted while the system's loader re-bound ADVAPI32 - not understood
+     * yet, so not for every program */
+    if (!g_exptab) return;
+    shim = GetModuleHandleA("REXSHIM.DLL");
+    if (!shim) return;
+    for (i = 0; i < (int)(sizeof dlls / sizeof dlls[0]); i++) {
+        HMODULE m = GetModuleHandleA(dlls[i]);
+        if (m) augment_one(m, shim);
+    }
+}
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
@@ -981,6 +1072,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         ldr_from_registry();
         fill_peb();
         install_hooks();
+        augment_exports();
         crash_init();
         hang_init();
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
@@ -1268,7 +1360,9 @@ static void follow_prep_a(const char *file)
         if (!got) { got = 1; gfae = (GFAE)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetFileAttributesExA"); }
         while (k > 0 && file[k - 1] != '\\') k--;
         if (gfae && k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
-            memcpy(mark, file, (size_t)k); lstrcpyA(mark + k, "_REX\\"); lstrcatA(mark, file + k); lstrcatA(mark, ".NOP");
+            char b2[MAX_PATH];
+            memcpy(b2, file, (size_t)k); lstrcpyA(b2 + k, "_REX\\"); lstrcatA(b2, file + k);
+            rexl_mark83(b2, "NP", mark, MAX_PATH);
             if (gfae(mark, 0, &a) && gfae(ldr, 0, &b) && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) >= 0) return;
         }
     }
@@ -1692,14 +1786,22 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
  * 2.0 has no SF_USECODEPAGE): the alias in the program's folder, full path. */
 static const char *ros_alias_a(const char *name, DWORD f, char *out)
 {
-    char dir[MAX_PATH], al[16]; const char *q; int i, n, k;
-    if (!name || (f & (0x2 | 0x20 | 0x40)) || has_dir_a(name)) return name;
-    for (n = 0; name[n] && name[n] != '.'; n++) ;
+    char dir[MAX_PATH], al[16]; const char *q, *b = name; int i, n, k;
+    if (!name || (f & (0x2 | 0x20 | 0x40))) return name;
+    if (has_dir_a(name)) {
+        /* the system folder's copy asked for by its full path (PuTTY loads
+         * "<system32>\comctl32.dll" so): the alias beside the program too -
+         * NT 3.1's own COMCTL32 has no tree view */
+        char sd[MAX_PATH]; int sl = (int)GetSystemDirectoryA(sd, MAX_PATH);
+        if (sl <= 0 || sl >= MAX_PATH || rexl_strnicmp(name, sd, sl) || name[sl] != '\\' || has_dir_a(name + sl + 1)) return name;
+        b = name + sl + 1;
+    }
+    for (n = 0; b[n] && b[n] != '.'; n++) ;
     if (n < 1 || n > 32) return name;
-    if (name[n] && lstrcmpiA(name + n, ".dll")) return name;
-    if ((name[0] == 'r' || name[0] == 'R') && (name[1] == 'x' || name[1] == 'X')) return name;
+    if (b[n] && lstrcmpiA(b + n, ".dll")) return name;
+    if ((b[0] == 'r' || b[0] == 'R') && (b[1] == 'x' || b[1] == 'X')) return name;
     al[0] = 'R'; al[1] = 'X';
-    for (i = 0; i < n && i < 6; i++) { char c = name[i]; al[2 + i] = (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+    for (i = 0; i < n && i < 6; i++) { char c = b[i]; al[2 + i] = (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
     lstrcpyA(al + 2 + i, ".DLL");
     k = (int)GetModuleFileNameA(NULL, dir, MAX_PATH);
     if (k <= 0 || k >= MAX_PATH) return name;

@@ -66,6 +66,20 @@ static void rexl_cs_once_(long volatile *st, CRITICAL_SECTION *cs)
 }
 #define rexl_cs_once(st, cs) rexl_cs_once_((long volatile *)(st), (cs))
 
+/* The name of a mark file beside path: the extension's first letter and two
+ * of the tag's ("PUTTY.EXE", "NP" -> "PUTTY.ENP").  An 8.3 name stays an 8.3
+ * name - NT 3.1's FAT has no long names, "PUTTY.EXE.NEW" could not be made
+ * there (REXLDR fell back to a twin in _REX\). */
+static void rexl_mark83(const char *path, const char *tag, char *out, int cap)
+{
+    int n = lstrlenA(path), dot = -1, i;
+    for (i = n - 1; i >= 0 && path[i] != '\\' && path[i] != '/'; i--) if (path[i] == '.') { dot = i; break; }
+    if (n + 5 >= cap) { out[0] = 0; return; }
+    if (dot < 0) { lstrcpyA(out, path); lstrcatA(out, "._"); out[n + 2] = tag[0]; out[n + 3] = tag[1]; out[n + 4] = 0; return; }
+    for (i = 0; i <= dot; i++) out[i] = path[i];
+    out[dot + 1] = path[dot + 1] ? path[dot + 1] : '_';
+    out[dot + 2] = tag[0]; out[dot + 3] = tag[1]; out[dot + 4] = 0;
+}
 static FARPROC rexl_proc(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);

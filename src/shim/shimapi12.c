@@ -1000,6 +1000,7 @@ REXAPI BOOL WINAPI rex_GetComboBoxInfo(HWND h, LPVOID ci)
 /* WNDCLASSEXW = cbSize, style, lpfnWndProc, cbClsExtra, cbWndExtra, hInstance, hIcon, hCursor,
  * hbrBackground, lpszMenuName, lpszClassName, hIconSm  ==  UINT + WNDCLASSW + HICON */
 void rexsh_class_fix(WNDCLASSW *c);       /* shimapi80.c: NT 3.x class fields */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
 {
     typedef ATOM (WINAPI *P)(const BYTE *);
@@ -1009,7 +1010,17 @@ REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
     memcpy(cp, wc, sizeof cp);
     rexsh_class_fix((WNDCLASSW *)(cp + sizeof(UINT)));
     if (n) return n(cp);
-    return RegisterClassW((const WNDCLASSW *)(cp + sizeof(UINT)));
+    {
+        const WNDCLASSW *c = (const WNDCLASSW *)(cp + sizeof(UINT)); ATOM a = RegisterClassW(c);
+        if (!a) {   /* REX_TRACE: why a class could not be registered */
+            char nm[64]; int i; DWORD e = GetLastError();
+            nm[0] = 0;
+            if ((ULONG_PTR)c->lpszClassName >> 16) { for (i = 0; c->lpszClassName[i] && i < 63; i++) nm[i] = (char)c->lpszClassName[i]; nm[i] = 0; }
+            rexsh_trace("RegisterClassExW failed", nm, e, (DWORD)c->style);
+            SetLastError(e);
+        }
+        return a;
+    }
 }
 ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);     /* shimapi80.c */
 REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls, BYTE *wc)

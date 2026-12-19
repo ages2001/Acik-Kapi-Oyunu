@@ -36,6 +36,14 @@ static FARPROC rexsh_gpa(HMODULE m, LPCSTR n)
         const BYTE *c = (const BYTE *)p;
         if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) return NULL;
     }
+    /* REXSHIM's own function: on NT 3.x REXCORE adds REXSHIM's functions to
+     * the export tables of the system DLLs (programs that read export tables
+     * themselves find them there), so a "does the system have it" lookup can
+     * come back to REXSHIM - that is the system not having it */
+    if (p) {
+        MEMORY_BASIC_INFORMATION a, b;
+        if (VirtualQuery((LPCVOID)p, &a, sizeof a) && VirtualQuery((LPCVOID)rexsh_gpa, &b, sizeof b) && a.AllocationBase == b.AllocationBase) return NULL;
+    }
     return p;
 }
 #define GetProcAddress rexsh_gpa

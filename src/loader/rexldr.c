@@ -78,6 +78,12 @@ static const char *local_file(const char *dll, char *out)
 static const char *local_ex(const char *dll)
 {
     char f[MAX_PATH]; int i;
+    /* a ReactOS DLL put beside the program under an alias (RXCOMCTL.DLL for
+     * COMCTL32.DLL, deploy_rosrt): the imports of that DLL go to the copy -
+     * not to REXSHIM because the system's own lacks them (measured: PuTTY on
+     * NT 3.1 had no category tree; its InitCommonControlsEx went to REXSHIM,
+     * which loaded the system's COMCTL32 without a tree view) */
+    for (i = 0; i < g_nal; i++) if (!rex_stricmp(dll, g_al[i][0])) { dll = g_al[i][1]; break; }
     if (rexl_strnicmp(dll, "api-ms-win-crt-", 15) == 0 && local_file("ucrtbase.dll", f)) dll = "ucrtbase.dll";
     /* the other API sets a program ships are forwarders to KERNEL32 (the
      * imports are renamed to it): what they "export" is not there on this
@@ -561,6 +567,28 @@ static int replace_file(const char *tmp, const char *path)
     return MoveFileA(tmp, path);
 }
 static int prep_inplace(const char *instdir, const char *arg);
+/* <_REX\name>.TIR: the system (tier) a file in place was prepared for */
+static void tier_mark(const char *backup, rex_tier_t tier)
+{
+    char m[MAX_PATH], v[8]; HANDLE h; DWORD n;
+    rexl_mark83(backup, "TR", m, MAX_PATH);
+    if (!m[0]) return;
+    wsprintfA(v, "%d", (int)tier);
+    h = CreateFileA(m, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h != INVALID_HANDLE_VALUE) { WriteFile(h, v, (DWORD)lstrlenA(v), &n, NULL); CloseHandle(h); }
+}
+/* prepared for this tier?  A file without the mark (an older RetroExtender) counts as yes */
+static int tier_same(const char *backup, rex_tier_t tier)
+{
+    char m[MAX_PATH], v[8]; HANDLE h; DWORD n = 0;
+    rexl_mark83(backup, "TR", m, MAX_PATH);
+    if (!m[0]) return 1;
+    h = CreateFileA(m, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 1;
+    ReadFile(h, v, sizeof v - 1, &n, NULL); CloseHandle(h);
+    v[n] = 0;
+    return atoi(v) == (int)tier;
+}
 /* The DLLs of the same folder that a (patched) file imports load with it,
  * by the system's loader and not through REXCORE: prepared too (Firefox's
  * AccessibleMarshal.dll -> vcruntime140 -> ucrtbase).  file: where the
@@ -594,6 +622,16 @@ static int prep_locked(const char *instdir, const char *arg)
     GetWindowsDirectoryA(win, MAX_PATH);
     if (under_dir(path, win)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    rex_strlcpy(base, rex_basename(path), MAX_PATH);
+    rex_path_join(dir, "_REX", bdir, MAX_PATH);
+    rex_path_join(bdir, base, backup, MAX_PATH);
+    if (has_rex_section(path) && !tier_same(backup, tier) && GetFileAttributesA(backup) != 0xFFFFFFFF) {
+        /* prepared on another system (a disk two Windows versions share):
+         * the imports were redirected for that system's DLLs - the original
+         * comes back and is prepared for this one */
+        SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+        if (CopyFileA(backup, path, FALSE)) ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0);
+    }
     if (has_rex_section(path)) {
         /* prepared before: the runtime beside it follows REX's own (an update of RetroExtender) */
         deploy(instdir, dir, "REXSHIM.DLL");
@@ -608,9 +646,12 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_path_join(bdir, base, backup, MAX_PATH);
     /* the patched file is built beside the original under another name and
      * takes its place at the very end, when everything it needs is there */
-    rex_path_join(bdir, base, tmp, MAX_PATH);
-    if (lstrlenA(tmp) + 5 >= MAX_PATH) return 2;
-    lstrcatA(tmp, ".NEW");
+    {
+        char b2[MAX_PATH];
+        rex_path_join(bdir, base, b2, MAX_PATH);
+        rexl_mark83(b2, "NW", tmp, MAX_PATH);
+        if (!tmp[0]) return 2;
+    }
     DeleteFileA(tmp);
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
@@ -625,10 +666,10 @@ static int prep_locked(const char *instdir, const char *arg)
              * a mark in _REX\ tells REXCORE not to ask again - every process
              * of a browser asked for its fourteen api-ms-win-crt DLLs, a
              * REXLDR start each (measured on NT 3.51: seconds per process) */
-            char mark[MAX_PATH]; HANDLE h;
-            rex_path_join(bdir, base, mark, MAX_PATH);
-            if (lstrlenA(mark) + 5 < MAX_PATH) {
-                lstrcatA(mark, ".NOP");
+            char mark[MAX_PATH], b2[MAX_PATH]; HANDLE h;
+            rex_path_join(bdir, base, b2, MAX_PATH);
+            rexl_mark83(b2, "NP", mark, MAX_PATH);
+            if (mark[0]) {
                 h = CreateFileA(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
                 if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
             }
@@ -672,6 +713,7 @@ static int prep_locked(const char *instdir, const char *arg)
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
         return 2;
     }
+    tier_mark(backup, tier);
     return 0;
 }
 /* One preparation at a time on the whole machine: a program's processes load
@@ -706,6 +748,36 @@ static int has_own_dlls(const char *dir)
     } while (!found && FindNextFileA(h, &fd));
     FindClose(h);
     return found;
+}
+
+/* Windows NT 3.x: the first window of the program started is brought to the
+ * front.  There it stayed behind Program Manager, from which REXLDR was
+ * started (measured: PuTTY's configuration dialog on NT 3.1).  REXLDR, the
+ * program the user started, may give the foreground away. */
+typedef struct { DWORD pid; HWND found; } FRONT_FIND;
+static BOOL CALLBACK front_enum(HWND w, LPARAM l)
+{
+    FRONT_FIND *f = (FRONT_FIND *)l; DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
+    return TRUE;
+}
+static void bring_front(const PROCESS_INFORMATION *pi)
+{
+    typedef BOOL (WINAPI *SFW)(HWND);
+    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    f.pid = pi->dwProcessId; f.found = NULL;
+    while (GetTickCount() - t0 < 30000) {
+        if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
+        EnumWindows(front_enum, (LPARAM)&f);
+        if (f.found) {
+            if (sfw) sfw(f.found);
+            BringWindowToTop(f.found);
+            return;
+        }
+    }
 }
 
 /* The common "Open" dialog, for REXLDR started without a program.  The
@@ -951,6 +1023,7 @@ launch:
     /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
     if (!CreateProcessA(twin, cmd, NULL, NULL, FALSE, 0, NULL, inplace ? NULL : twindir, &si, &pi))
         die("Failed to start the patched application.");
+    bring_front(&pi);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     if (ini) rex_ini_free(ini);
