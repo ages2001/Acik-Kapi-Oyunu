@@ -321,6 +321,15 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
+                {   /* stamped now: the copy is as new as the REX that patched it (see above) */
+                    HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+                    if (t != INVALID_HANDLE_VALUE) {
+                        SYSTEMTIME st; FILETIME ft;
+                        GetSystemTime(&st); SystemTimeToFileTime(&st, &ft);
+                        SetFileTime(t, NULL, NULL, &ft);
+                        CloseHandle(t);
+                    }
+                }
             }
         }
     }
