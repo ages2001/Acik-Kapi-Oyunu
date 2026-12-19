@@ -719,9 +719,9 @@ RtlCreateUnicodeStringFromAsciiz         rex_RtlCreateUnicodeStringFromAsciiz
 RtlUnicodeToMultiByteSize                rex_RtlUnicodeToMultiByteSize
 RtlIntegerToUnicodeString                rex_RtlIntegerToUnicodeString
 RtlUnicodeStringToInteger                rex_RtlUnicodeStringToInteger
-InsertMenuItemW                          rex_InsertMenuItemW
+InsertMenuItemW                          rex88_InsertMenuItemW
 GetMenuItemInfoW                         rex_GetMenuItemInfoW
-SetMenuItemInfoW                         rex_SetMenuItemInfoW
+SetMenuItemInfoW                         rex88_SetMenuItemInfoW
 CheckMenuRadioItem                       rex_CheckMenuRadioItem
 GetMenuDefaultItem                       rex_GetMenuDefaultItem
 SetMenuDefaultItem                       rex_SetMenuDefaultItem
@@ -1937,6 +1937,23 @@ LoadIconA                                rex_LoadIconA
 LoadIconW                                rex_LoadIconW
 # shimapi85.c: BS_MULTILINE check boxes and radio buttons on NT 3.x
 RexMultiLineButton                       rex_RexMultiLineButton
+# shimapi88.c: menu item text on NT 3.x
+InsertMenuW                              rex88_InsertMenuW
+InsertMenuA                              rex88_InsertMenuA
+AppendMenuW                              rex88_AppendMenuW
+AppendMenuA                              rex88_AppendMenuA
+ModifyMenuW                              rex88_ModifyMenuW
+ModifyMenuA                              rex88_ModifyMenuA
+InsertMenuItemA                          rex88_InsertMenuItemA
+SetMenuItemInfoA                         rex88_SetMenuItemInfoA
+# shimapi88.c: 
+GetMenuStringW                           rex88_GetMenuStringW
+GetMenuStringA                           rex88_GetMenuStringA
+GetMenuState                             rex88_GetMenuState
+CheckMenuItem                            rex88_CheckMenuItem
+EnableMenuItem                           rex88_EnableMenuItem
+# shimapi25.c: 
+RexMenuFix                               rex_RexMenuFix
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -5552,7 +5569,6 @@ GetWindowModuleFileNameW                         rexb_GetWindowModuleFileNameW
 InheritWindowMonitor                             rexb_InheritWindowMonitor
 InitializeTouchInjection                         rexb_InitializeTouchInjection
 InjectTouchInput                                 rexb_InjectTouchInput
-InsertMenuItemA                                  rexb_InsertMenuItemA
 IsGUIThread                                      rexb_IsGUIThread
 IsHungAppWindow                                  rexb_IsHungAppWindow
 IsImmersiveProcess                               rexb_IsImmersiveProcess
@@ -5593,7 +5609,6 @@ SetDisplayConfig                                 rexb_SetDisplayConfig
 SetLayeredWindowAttributes                       rexb_SetLayeredWindowAttributes
 SetMenuContextHelpId                             rexb_SetMenuContextHelpId
 SetMenuInfo                                      rexb_SetMenuInfo
-SetMenuItemInfoA                                 rexb_SetMenuItemInfoA
 SetMessageExtraInfo                              rexb_SetMessageExtraInfo
 SetPhysicalCursorPos                             rexb_SetPhysicalCursorPos
 SetProcessDpiAwarenessContext                    rexb_SetProcessDpiAwarenessContext

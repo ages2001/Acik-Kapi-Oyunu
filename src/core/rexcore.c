@@ -455,6 +455,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                      * SHCloneSpecialIDList - NT 3.51's 89 is ShellExecuteW).
                      * The ordinal stands only when the system's function of
                      * that name is the same one. */
+                    if (r && !lstrcmpiA(b, "COMCTL32.DLL") && g_ordmap[i].ord == 413) {   /* DefSubclassProc: REXSHIM's (WM_PRINT) */
+                        DWORD v = GetVersion();
+                        if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4) r = NULL;
+                    }
                     if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
                         DWORD v = GetVersion();
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
@@ -2254,6 +2258,20 @@ static void ml_button(HWND w, DWORD st)
     }
     if (f) f(w);
 }
+/* the menu USER32 gave a window from its class: REXSHIM's fix-up on NT 3.x (RexMenuFix) */
+static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
+{
+    typedef void (WINAPI *P)(HWND, HINSTANCE, const void *, BOOL);
+    static P f; static int asked;
+    DWORD v = GetVersion();
+    if (!w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!asked) {
+        asked = 1;
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexMenuFix");
+    }
+    if (f) f(w, inst, cls, wide);
+}
 static DWORD edge_style(DWORD ex, DWORD st)
 {
     DWORD v = GetVersion();
@@ -2272,13 +2290,16 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         st = (st & ~(WS_VISIBLE | WS_CHILD)) | WS_POPUP;
         ex |= WS_EX_TOOLWINDOW;
     }
-    if (!menu && !(st & WS_CHILD)) menu = class_menu(inst, cls, TRUE);
-    st = edge_style(ex, st);
     {
-        HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
-        if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-        else ml_button(r, st);
-        return r;
+        int cm = !menu && !(st & WS_CHILD);
+        if (cm) menu = class_menu(inst, cls, TRUE);
+        st = edge_style(ex, st);
+        {
+            HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
+            if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
+            else { ml_button(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            return r;
+        }
     }
 }
 HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, int x, int y, int w, int h,
@@ -2292,12 +2313,15 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         st = (st & ~(WS_VISIBLE | WS_CHILD)) | WS_POPUP;
         ex |= WS_EX_TOOLWINDOW;
     }
-    if (!menu && !(st & WS_CHILD)) menu = class_menu(inst, cls, FALSE);
-    st = edge_style(ex, st);
     {
-        HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
-        if (r) ml_button(r, st);
-        return r;
+        int cm = !menu && !(st & WS_CHILD);
+        if (cm) menu = class_menu(inst, cls, FALSE);
+        st = edge_style(ex, st);
+        {
+            HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
+            if (r) { ml_button(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            return r;
+        }
     }
 }
 

@@ -309,12 +309,17 @@ REXAPI BOOL WINAPI rex_RemoveWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id)
         }
     return FALSE;
 }
+typedef LRESULT (WINAPI *RX19_SEND)(HWND, UINT, WPARAM, LPARAM);
+int rexsh_nt3x87(void);
+LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX19_SEND send);
 REXAPI LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 {
     typedef LRESULT (WINAPI *P)(HWND, UINT, WPARAM, LPARAM);
     P h = (P)host19("COMCTL32.DLL", "DefSubclassProc");
     RX19_WIN *s;
     if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)413);
+    if (m == 0x0317 && rexsh_nt3x87())                  /* WM_PRINT on NT 3.x: shimapi87.c */
+        return rexsh_print(w, (HDC)wp, (DWORD)lp, (RX19_SEND)rex_DefSubclassProc);
     if (h) return h(w, m, wp, lp);
     s = (RX19_WIN *)GetPropA(w, g_prop19);
     if (!s) return IsWindowUnicode(w) ? DefWindowProcW(w, m, wp, lp) : DefWindowProcA(w, m, wp, lp);

@@ -3662,7 +3662,6 @@ DWORD WINAPI rexb_GetWindowModuleFileNameW(DWORD a0, DWORD a1, DWORD a2) { (void
 BOOL WINAPI rexb_InheritWindowMonitor(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_InitializeTouchInjection(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_InjectTouchInput(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InsertMenuItemA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_IsGUIThread(DWORD a0) { (void)a0; return FALSE; }
 BOOL WINAPI rexb_IsHungAppWindow(DWORD a0) { (void)a0; return FALSE; }
 BOOL WINAPI rexb_IsImmersiveProcess(DWORD a0) { (void)a0; return FALSE; }
@@ -3703,7 +3702,6 @@ DWORD WINAPI rexb_SetDisplayConfig(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD
 BOOL WINAPI rexb_SetLayeredWindowAttributes(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetMenuContextHelpId(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetMenuInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetMenuItemInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 PVOID WINAPI rexb_SetMessageExtraInfo(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_SetPhysicalCursorPos(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetProcessDpiAwarenessContext(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

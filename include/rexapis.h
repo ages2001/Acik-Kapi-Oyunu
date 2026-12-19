@@ -561,6 +561,12 @@ static const char *const REX_SHIM_APIS[] = {
     "LoadIconA", "LoadIconW",
     /* batch 85: BS_MULTILINE check boxes and radio buttons on NT 3.x */
     "RexMultiLineButton",
+    /* batch 88: menu item text on NT 3.x */
+    "InsertMenuW", "InsertMenuA", "AppendMenuW", "AppendMenuA", "ModifyMenuW", "ModifyMenuA", "InsertMenuItemA", "SetMenuItemInfoA",
+    /* batch 88:  */
+    "GetMenuStringW", "GetMenuStringA", "GetMenuState", "CheckMenuItem", "EnableMenuItem",
+    /* batch 25:  */
+    "RexMenuFix",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

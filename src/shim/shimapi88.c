@@ -1,0 +1,299 @@
+
+/*
+ * shimapi88.c - RetroExtender shim, batch 88: menu item text on Windows
+ *               NT 3.x
+ * by ages2001
+ *
+ * Two things the menus of NT 3.x cannot show:
+ *
+ *   symbols  the menu font of NT 3.x (System) has the characters of the
+ *            ANSI code page only; programs put symbols in their menu bar
+ *            (Notepad++ 8.9: "＋", "▼", "✕" at the right end) and NT 3.x
+ *            drew a bar for each.  Such characters are written with the
+ *            nearest ASCII ones ("+", "v", "x" ...).
+ *   MFT_RIGHTJUSTIFY  (0x4000, Windows 95 / NT 4.0) puts an item and those
+ *            after it at the right end of the menu bar.  NT 3.x ignores it
+ *            (the items went on a second line).  NT 3.x right-aligns an
+ *            item whose text begins with a backspace (the MF_HELP form of
+ *            Windows 3.x): the flag becomes that prefix.  A tab and what
+ *            follows it (a shortcut key) are left out of a menu bar item
+ *            there.
+ *
+ * InsertMenu(Item), AppendMenu, ModifyMenu and SetMenuItemInfo, A and W,
+ * pass the text through this on NT 3.x and call the system's.
+ */
+#define REXAPI
+#include <string.h>
+#include <windows.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define RX_MFT_RIGHTJUSTIFY 0x4000
+#define RX_MIIM_STRING 0x40
+#define RX_MIIM_FTYPE  0x100
+#define RX_MIIM_TYPE   0x10
+
+static int nt3x88(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
+}
+/* NT 3.51 knows MF_RIGHTJUSTIFY (measured: Notepad++'s menu bar); NT 3.1 and 3.5 take the backspace form */
+static int noright88(void)
+{
+    DWORD v = GetVersion();
+    return nt3x88() && HIBYTE(LOWORD(v)) < 51;
+}
+
+static WCHAR sym88(WCHAR c)
+{
+    switch (c) {
+    case 0xFF0B: case 0x2795: case 0x271A: case 0x2629: return '+';
+    case 0x2212: case 0x2796: case 0xFF0D: return '-';
+    case 0x25BC: case 0x25BE: case 0x25BF: case 0x2BC6: case 0x2B07: case 0x2193: case 0x2304: return 'v';
+    case 0x25B2: case 0x25B4: case 0x25B5: case 0x2BC5: case 0x2B06: case 0x2191: return '^';
+    case 0x25B6: case 0x25BA: case 0x25B8: case 0x2192: case 0x27A4: return '>';
+    case 0x25C0: case 0x25C4: case 0x25C2: case 0x2190: return '<';
+    case 0x2715: case 0x2716: case 0x2717: case 0x2718: case 0x274C: case 0x2A2F: return 'x';
+    case 0x2713: case 0x2714: case 0x221A: return 'v';
+    case 0x2026: return 0x2026;                          /* in the code page */
+    case 0x2022: case 0x25CF: case 0x2219: return 0x00B7;
+    case 0x2630: case 0x2261: return '=';
+    }
+    return c;
+}
+
+/* the text for NT 3.x; NULL: as given.  right: MFT_RIGHTJUSTIFY was asked */
+static const WCHAR *text88(const WCHAR *in, WCHAR *out, int cap, int right)
+{
+    int i, o = 0, changed = right;
+    if (!in || !((ULONG_PTR)in >> 16)) return NULL;
+    if (right && o < cap - 1) out[o++] = 0x08;
+    for (i = 0; in[i] && o < cap - 1; i++) {
+        WCHAR c = in[i];
+        if (right && c == '\t') { changed = 1; break; }
+        if (c >= 0x2000) { WCHAR n = sym88(c); if (n != c) { c = n; changed = 1; } }
+        out[o++] = c;
+    }
+    out[o] = 0;
+    return changed ? out : NULL;
+}
+static const char *texta88(const char *in, char *out, int cap, int right)
+{
+    int i, o = 0;
+    if (!right || !in || !((ULONG_PTR)in >> 16)) return NULL;
+    out[o++] = 0x08;
+    for (i = 0; in[i] && in[i] != '\t' && o < cap - 1; i++) out[o++] = in[i];
+    out[o] = 0;
+    return out;
+}
+
+typedef struct {
+    UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu; HBITMAP hbmpChecked, hbmpUnchecked;
+    ULONG_PTR dwItemData; LPWSTR dwTypeData; UINT cch; HBITMAP hbmpItem;
+} RX88_MII;
+
+/* MF_BYCOMMAND as Windows NT 4.0 and later resolve it: the items in order,
+ * a popup's items before the items after it.  NT 3.x looks at the items of
+ * the menu itself first - an id that a menu bar item shares with an item of
+ * a popup (Notepad++: "+" and File > New) then named the menu bar item, and
+ * Notepad++ wrote "New"'s shortcut into the menu bar.  Found: the menu
+ * holding it and the position there. */
+static int find88(HMENU h, UINT id, HMENU *in, UINT *pos, int depth)
+{
+    int i, n = GetMenuItemCount(h);
+    for (i = 0; i < n; i++) {
+        HMENU sub = GetSubMenu(h, i);
+        if (sub && depth < 8 && find88(sub, id, in, pos, depth + 1)) return 1;
+        if (GetMenuItemID(h, i) == id || (sub && (UINT_PTR)sub == (UINT_PTR)id)) { *in = h; *pos = (UINT)i; return 1; }
+    }
+    return 0;
+}
+/* MF_BYCOMMAND -> MF_BYPOSITION in the menu found (NT 3.x) */
+static void bycmd88(HMENU *h, UINT *item, UINT *f)
+{
+    HMENU m; UINT p;
+    if (!nt3x88() || (*f & MF_BYPOSITION) || !*h) return;
+    if (find88(*h, *item, &m, &p, 0)) { *h = m; *item = p; *f |= MF_BYPOSITION; }
+}
+
+static int isstr88(UINT f) { return !(f & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)); }
+
+REXAPI BOOL WINAPI rex88_InsertMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
+{
+    WCHAR b[256]; const WCHAR *t;
+    if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
+    if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    return InsertMenuW(h, p, f, id, s);
+}
+REXAPI BOOL WINAPI rex88_InsertMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCSTR s)
+{
+    char b[256]; const char *t;
+    if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
+    if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    return InsertMenuA(h, p, f, id, s);
+}
+REXAPI BOOL WINAPI rex88_AppendMenuW(HMENU h, UINT f, UINT_PTR id, LPCWSTR s)
+{
+    WCHAR b[256]; const WCHAR *t;
+    if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
+    if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    return AppendMenuW(h, f, id, s);
+}
+REXAPI BOOL WINAPI rex88_AppendMenuA(HMENU h, UINT f, UINT_PTR id, LPCSTR s)
+{
+    char b[256]; const char *t;
+    if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
+    if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    return AppendMenuA(h, f, id, s);
+}
+REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
+{
+    WCHAR b[256]; const WCHAR *t;
+    bycmd88(&h, &p, &f);
+    if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
+    if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    return ModifyMenuW(h, p, f, id, s);
+}
+REXAPI BOOL WINAPI rex88_ModifyMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCSTR s)
+{
+    char b[256]; const char *t;
+    bycmd88(&h, &p, &f);
+    if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
+    if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    return ModifyMenuA(h, p, f, id, s);
+}
+
+/* MENUITEMINFO: a copy with the text changed (InsertMenuItem / SetMenuItemInfo) */
+REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const void *m);   /* shimapi12.c */
+REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const void *m);
+static const RX88_MII *mii88(const RX88_MII *m, RX88_MII *c, WCHAR *b, int cap, int wide)
+{
+    const WCHAR *t = NULL; int right;
+    if (!m || !nt3x88() || m->cbSize < 44) return m;
+    if (!(m->fMask & (RX_MIIM_TYPE | RX_MIIM_FTYPE | RX_MIIM_STRING))) return m;
+    right = (m->fMask & (RX_MIIM_TYPE | RX_MIIM_FTYPE)) && (m->fType & RX_MFT_RIGHTJUSTIFY) && noright88();
+    memcpy(c, m, m->cbSize < sizeof *c ? m->cbSize : sizeof *c);
+    if ((m->fMask & (RX_MIIM_TYPE | RX_MIIM_STRING)) && !(m->fType & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)) && m->dwTypeData) {
+        if (wide) t = text88(m->dwTypeData, b, cap, right);
+        else t = (const WCHAR *)texta88((const char *)m->dwTypeData, (char *)b, cap * 2, right);
+        if (t) { c->dwTypeData = (LPWSTR)t; c->cch = 0; }
+    }
+    if (noright88()) c->fType &= ~RX_MFT_RIGHTJUSTIFY;
+    return c;
+}
+REXAPI BOOL WINAPI rex88_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
+{
+    RX88_MII c; WCHAR b[256];
+    return rex_InsertMenuItemW(h, item, bypos, mii88(m, &c, b, 256, 1));
+}
+REXAPI BOOL WINAPI rex88_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
+{
+    RX88_MII c; WCHAR b[256];
+    return rex_SetMenuItemInfoW(h, item, bypos, mii88(m, &c, b, 256, 1));
+}
+REXAPI BOOL WINAPI rex88_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
+{
+    typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, const RX88_MII *);
+    P f = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "InsertMenuItemA");
+    RX88_MII c; WCHAR b[256];
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return f(h, item, bypos, mii88(m, &c, b, 256, 0));
+}
+REXAPI BOOL WINAPI rex88_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
+{
+    typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, const RX88_MII *);
+    P f = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetMenuItemInfoA");
+    RX88_MII c; WCHAR b[256];
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return f(h, item, bypos, mii88(m, &c, b, 256, 0));
+}
+
+REXAPI int WINAPI rex88_GetMenuStringW(HMENU h, UINT item, LPWSTR s, int n, UINT f)
+{
+    bycmd88(&h, &item, &f);
+    return GetMenuStringW(h, item, s, n, f);
+}
+REXAPI int WINAPI rex88_GetMenuStringA(HMENU h, UINT item, LPSTR s, int n, UINT f)
+{
+    bycmd88(&h, &item, &f);
+    return GetMenuStringA(h, item, s, n, f);
+}
+REXAPI UINT WINAPI rex88_GetMenuState(HMENU h, UINT item, UINT f)
+{
+    bycmd88(&h, &item, &f);
+    return GetMenuState(h, item, f);
+}
+REXAPI DWORD WINAPI rex88_CheckMenuItem(HMENU h, UINT item, UINT f)
+{
+    bycmd88(&h, &item, &f);
+    return CheckMenuItem(h, item, f);
+}
+REXAPI BOOL WINAPI rex88_EnableMenuItem(HMENU h, UINT item, UINT f)
+{
+    bycmd88(&h, &item, &f);
+    return EnableMenuItem(h, item, f);
+}
+
+/* A menu loaded from a resource (shimapi25.c's LoadMenu on NT 3.x): the
+ * symbols of its items written as above, and the menu bar's first item with
+ * MF_RIGHTJUSTIFY (classic template) and those after it at the right end. */
+static void fixtree88(HMENU h, int depth, int right)
+{
+    int i, n = GetMenuItemCount(h);
+    for (i = 0; i < n; i++) {
+        WCHAR s[256], b[256]; const WCHAR *t; UINT st = GetMenuState(h, (UINT)i, MF_BYPOSITION); HMENU sub = GetSubMenu(h, i);
+        if (sub && depth < 8) fixtree88(sub, depth + 1, -1);
+        if (sub) st &= 0xFF;                               /* a popup: the high byte is its item count */
+        if (st & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)) continue;
+        if (GetMenuStringW(h, (UINT)i, s, 256, MF_BYPOSITION) <= 0) continue;
+        t = text88(s, b, 256, 0);
+        if (t) ModifyMenuW(h, (UINT)i, MF_BYPOSITION | MF_STRING | (st & (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBARBREAK | MF_MENUBREAK | RX_MFT_RIGHTJUSTIFY)) | (sub ? MF_POPUP : 0) |
+                           (right >= 0 && i >= right && !noright88() ? RX_MFT_RIGHTJUSTIFY : 0),
+                           sub ? (UINT_PTR)sub : (UINT_PTR)GetMenuItemID(h, i), t);
+    }
+}
+static const BYTE *str88(const BYTE *p) { while (*(const WCHAR *)p) p += 2; return p + 2; }
+/* walk one level of a classic template; at the top level, report the first
+ * item with MF_RIGHTJUSTIFY (its position in *right) */
+static const BYTE *walk88(const BYTE *p, const BYTE *end, int level, int *right)
+{
+    int pos = 0;
+    while (p + 2 <= end) {
+        WORD fl = *(const WORD *)p; p += 2;
+        if (level == 0 && (fl & RX_MFT_RIGHTJUSTIFY) && *right < 0) *right = pos;
+        if (fl & MF_POPUP) { p = str88(p); if (level < 8) p = walk88(p, end, level + 1, right); }
+        else { p += 2; p = str88(p); }
+        pos++;
+        if (fl & MF_END) break;
+    }
+    return p;
+}
+void rexsh_menu_fix(HMENU m, const void *tmpl, DWORD size)
+{
+    int right = -1;
+    if (!m || !nt3x88()) return;
+    if (tmpl && size >= 8 && *(const WORD *)tmpl == 0)   /* classic template: the first right-justified item */
+        walk88((const BYTE *)tmpl + 4 + *(const WORD *)((const BYTE *)tmpl + 2), (const BYTE *)tmpl + size, 0, &right);
+    fixtree88(m, 0, right);
+    if (right >= 0 && noright88()) {
+        WCHAR s[256], b[256]; UINT st = GetMenuState(m, (UINT)right, MF_BYPOSITION); HMENU sub = GetSubMenu(m, right);
+        if (sub) st &= 0xFF;
+        if (GetMenuStringW(m, (UINT)right, s, 255, MF_BYPOSITION) > 0) {
+            const WCHAR *t = text88(s, b, 256, 1);
+            if (t) ModifyMenuW(m, (UINT)right, MF_BYPOSITION | MF_STRING | (st & (MF_GRAYED | MF_DISABLED)) | (sub ? MF_POPUP : 0),
+                               sub ? (UINT_PTR)sub : (UINT_PTR)GetMenuItemID(m, right), t);
+        }
+    }
+}
+
+int rexsh_menu_override(const char *name)
+{
+    if (!nt3x88()) return 0;
+    return !lstrcmpA(name, "InsertMenuW") || !lstrcmpA(name, "InsertMenuA") || !lstrcmpA(name, "AppendMenuW") ||
+           !lstrcmpA(name, "AppendMenuA") || !lstrcmpA(name, "ModifyMenuW") || !lstrcmpA(name, "ModifyMenuA") ||
+           !lstrcmpA(name, "InsertMenuItemW") || !lstrcmpA(name, "InsertMenuItemA") ||
+           !lstrcmpA(name, "SetMenuItemInfoW") || !lstrcmpA(name, "SetMenuItemInfoA") ||
+           !lstrcmpA(name, "GetMenuStringW") || !lstrcmpA(name, "GetMenuStringA") || !lstrcmpA(name, "GetMenuState") ||
+           !lstrcmpA(name, "CheckMenuItem") || !lstrcmpA(name, "EnableMenuItem");
+}

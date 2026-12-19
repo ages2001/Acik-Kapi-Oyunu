@@ -576,21 +576,26 @@ static HMENU buildmenu25(const void *tmpl)
     return m;
 }
 static int ismenuex25(const void *t) { return t && ((const WORD *)t)[0] == 1; }
-REXAPI HMENU WINAPI rex_LoadMenuIndirectA(const void *t) { return (ismenuex25(t) && nomenuex25()) ? buildmenu25(t) : LoadMenuIndirectA(t); }
-REXAPI HMENU WINAPI rex_LoadMenuIndirectW(const void *t) { return (ismenuex25(t) && nomenuex25()) ? buildmenu25(t) : LoadMenuIndirectW(t); }
+void rexsh_menu_fix(HMENU m, const void *tmpl, DWORD size);    /* shimapi88.c: NT 3.x */
+static HMENU fixmenu25(HMENU m, const void *t, DWORD size) { if (m) rexsh_menu_fix(m, t, size); return m; }
+static DWORD ressz25(HINSTANCE hi, const void *name, int wide)
+{
+    HRSRC r = wide ? FindResourceW(hi, (LPCWSTR)name, (LPCWSTR)RT_MENU) : FindResourceA(hi, (LPCSTR)name, (LPCSTR)RT_MENU);
+    return r ? SizeofResource(hi, r) : 0;
+}
+REXAPI HMENU WINAPI rex_LoadMenuIndirectA(const void *t) { return fixmenu25((ismenuex25(t) && nomenuex25()) ? buildmenu25(t) : LoadMenuIndirectA(t), t, 0x10000); }
+REXAPI HMENU WINAPI rex_LoadMenuIndirectW(const void *t) { return fixmenu25((ismenuex25(t) && nomenuex25()) ? buildmenu25(t) : LoadMenuIndirectW(t), t, 0x10000); }
 REXAPI HMENU WINAPI rex_LoadMenuA(HINSTANCE hi, LPCSTR name)
 {
-    const void *t;
-    if (!nomenuex25()) return LoadMenuA(hi, name);
-    t = res25(hi, name, RT_MENU, 0);
-    return ismenuex25(t) ? buildmenu25(t) : LoadMenuA(hi, name);
+    const void *t = res25(hi, name, RT_MENU, 0);
+    if (!nomenuex25()) return fixmenu25(LoadMenuA(hi, name), t, ressz25(hi, name, 0));
+    return fixmenu25(ismenuex25(t) ? buildmenu25(t) : LoadMenuA(hi, name), t, ressz25(hi, name, 0));
 }
 REXAPI HMENU WINAPI rex_LoadMenuW(HINSTANCE hi, LPCWSTR name)
 {
-    const void *t;
-    if (!nomenuex25()) return LoadMenuW(hi, name);
-    t = res25(hi, name, RT_MENU, 1);
-    return ismenuex25(t) ? buildmenu25(t) : LoadMenuW(hi, name);
+    const void *t = res25(hi, name, RT_MENU, 1);
+    if (!nomenuex25()) return fixmenu25(LoadMenuW(hi, name), t, ressz25(hi, name, 1));
+    return fixmenu25(ismenuex25(t) ? buildmenu25(t) : LoadMenuW(hi, name), t, ressz25(hi, name, 1));
 }
 
 /* A window class can name its menu; USER32 then loads it itself when a window of the class is
@@ -605,6 +610,19 @@ REXAPI HMENU WINAPI rex_RexClassMenu(HINSTANCE inst, const void *cls, BOOL wide)
     if (!name) return NULL;
     t = res25(inst, name, RT_MENU, wide);
     return ismenuex25(t) ? buildmenu25(t) : NULL;
+}
+
+/* The menu USER32 loaded for a window from its class (NT 3.x): the symbols of
+ * its items (shimapi88.c).  REXCORE's CreateWindowEx calls this. */
+REXAPI void WINAPI rex_RexMenuFix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
+{
+    const void *name, *t; HMENU m;
+    if (!w || !(m = GetMenu(w))) return;
+    if (wide) { WNDCLASSW wc; if (!GetClassInfoW(inst, (LPCWSTR)cls, &wc)) return; name = wc.lpszMenuName; }
+    else { WNDCLASSA wc; if (!GetClassInfoA(inst, (LPCSTR)cls, &wc)) return; name = wc.lpszMenuName; }
+    if (!name) return;
+    t = res25(inst, name, RT_MENU, wide);
+    rexsh_menu_fix(m, t, ressz25(inst, name, wide));
 }
 
 static const char *const g_names25[] = {

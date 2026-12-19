@@ -533,7 +533,12 @@ static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
     int i;
     if (lstrcmpiA(dll, "shell32.dll") && lstrcmpiA(dll, "shell32")) return 0;
     for (i = 0; i < (int)(sizeof ns / sizeof ns[0]); i++)
-        if (ns[i] == o) return GetProcAddress(m, "SHGetDesktopFolder") == NULL;
+        if (ns[i] == o) {
+            DWORD v = GetVersion();
+            /* NT 3.51's SHELL32 has SHGetDesktopFolder (a stub) and ordinals 1-122 of its own */
+            if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4) return 1;
+            return GetProcAddress(m, "SHGetDesktopFolder") == NULL;
+        }
     return 0;
 }
 /* Load a DLL to ask what the system has: the system folder's copy when there
@@ -556,10 +561,33 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly)
     SetErrorMode(em);
     return m;
 }
+/* comctl32's DefSubclassProc (#413) on NT 3.x: REXSHIM's, which answers
+ * WM_PRINT (shimapi87.c) and passes everything else to the system's */
+static int rexh_defsub(const char *dll, const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    if (lstrcmpiA(dll, "comctl32.dll") && lstrcmpiA(dll, "comctl32")) return 0;
+    return !lstrcmpA(fn, "#413") || !lstrcmpA(fn, "DefSubclassProc");
+}
+/* menu item text on NT 3.x: symbols the menu font lacks, MFT_RIGHTJUSTIFY (shimapi88.c) */
+static int rexh_menu(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return !lstrcmpA(fn, "InsertMenuW") || !lstrcmpA(fn, "InsertMenuA") || !lstrcmpA(fn, "AppendMenuW") ||
+           !lstrcmpA(fn, "AppendMenuA") || !lstrcmpA(fn, "ModifyMenuW") || !lstrcmpA(fn, "ModifyMenuA") ||
+           !lstrcmpA(fn, "InsertMenuItemW") || !lstrcmpA(fn, "InsertMenuItemA") ||
+           !lstrcmpA(fn, "SetMenuItemInfoW") || !lstrcmpA(fn, "SetMenuItemInfoA") ||
+           !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
+           !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
+    if (rexh_defsub(dll, fn)) return 1;
+    if (fn[0] != '#' && rexh_menu(fn)) return 1;
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
     if (fn[0] != '#' && rexh_metrics(fn)) return 1;
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;

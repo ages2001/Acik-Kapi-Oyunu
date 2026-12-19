@@ -197,10 +197,16 @@ REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
  *   WM_SETICON / WM_GETICON (Windows 95 / NT 4.0) - kept per window as a
  *     property; WM_GETICON falls back on the class icon. */
 static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
+typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
+LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
+    if (m == 0x0317) {                                   /* WM_PRINT: Windows 95 / NT 4.0 */
+        *r = rexsh_print(h, (HDC)w, (DWORD)l, IsWindowUnicode(h) ? (RX80_SEND)SendMessageW : (RX80_SEND)SendMessageA);
+        return 1;
+    }
     if (m == 0x0080) {                                   /* WM_SETICON */
         const char *p = w ? P_IBIG80 : P_ISMALL80;
         *r = (LRESULT)GetPropA(h, p);
