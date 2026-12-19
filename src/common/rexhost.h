@@ -215,6 +215,7 @@ static int rexh_devpath(const char *fn)
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
         "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetVolumeInformationW",
         "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW",
+        "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
         "ReadFile", "WriteFile",

@@ -1,0 +1,337 @@
+/*
+ * shimapi90.c - RetroExtender shim, batch 90: long file names on the FAT
+ *               drives of Windows NT 3.1
+ * by ages2001
+ *
+ * The FAT file system of Windows NT 3.1 keeps 8.3 names only (long names on
+ * FAT came with NT 3.5).  Programs and their setups use long names all the
+ * time - "C:\Program Files\HxD", "Notepad++", "HxD Hex Editor" - and NT 3.1
+ * refuses them: Inno Setup, "Setup was unable to create the directory
+ * C:\Program Files.  Error 123".
+ *
+ * On such a drive REXSHIM gives each long name a short one, as the later
+ * systems do ("Program Files" -> PROGRA~1), and keeps the pairs in a hidden
+ * file of the directory, _REXLFN.TXT (one "SHORT<tab>Long name" line each,
+ * UTF-8).  The path-taking file functions (shimapi26.c and the batches that
+ * use rexsh_devpath) open the short names; FindFirstFile / FindNextFile
+ * answer the long name with the short one as cAlternateFileName and do not
+ * show _REXLFN.TXT.  A name that is a valid 8.3 name stays as it is.
+ *
+ * Other programs - Program Manager, File Manager - see the short names, as
+ * DOS programs see them on the later systems.
+ */
+#define REXAPI
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#define REXSH_NO_DEVPATH
+#include "shimhost.h"
+#include "rexlegacy.h"
+
+#define MAPNAME L"_REXLFN.TXT"
+
+/* UTF-8 by hand: NT 3.x has no CP_UTF8 */
+static int enc90(const WCHAR *w, char *o, int cap)
+{
+    int k = 0;
+    for (; *w; w++) {
+        unsigned c = *w;
+        if (c < 0x80) { if (k + 1 >= cap) break; o[k++] = (char)c; }
+        else if (c < 0x800) { if (k + 2 >= cap) break; o[k++] = (char)(0xC0 | (c >> 6)); o[k++] = (char)(0x80 | (c & 0x3F)); }
+        else { if (k + 3 >= cap) break; o[k++] = (char)(0xE0 | (c >> 12)); o[k++] = (char)(0x80 | ((c >> 6) & 0x3F)); o[k++] = (char)(0x80 | (c & 0x3F)); }
+    }
+    o[k] = 0;
+    return k;
+}
+static void dec90(const char *s, WCHAR *w, int cap)
+{
+    int k = 0; const unsigned char *u = (const unsigned char *)s;
+    while (*u && k < cap - 1) {
+        unsigned c = *u++;
+        if (c >= 0xE0 && u[0] && u[1]) { c = ((c & 0x0F) << 12) | ((u[0] & 0x3F) << 6) | (u[1] & 0x3F); u += 2; }
+        else if (c >= 0xC0 && u[0]) { c = ((c & 0x1F) << 6) | (u[0] & 0x3F); u++; }
+        w[k++] = (WCHAR)c;
+    }
+    w[k] = 0;
+}
+static void cpyn90(WCHAR *d, const WCHAR *s, int cap) { int i; for (i = 0; s[i] && i < cap - 1; i++) d[i] = s[i]; d[i] = 0; }
+void rexsh_lfn_closed(HANDLE h);
+
+static CRITICAL_SECTION g_cs90; static long volatile g_csi90;
+static void lock90(void)
+{
+    if (rexl_cas(&g_csi90, 1, 0) == 0) { InitializeCriticalSection(&g_cs90); g_csi90 = 2; }
+    while (g_csi90 != 2) Sleep(0);
+    EnterCriticalSection(&g_cs90);
+}
+
+static int nt31_90(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50;
+}
+
+/* does drive X: keep 8.3 names only? (cached per letter: 0 unknown, 1 yes, 2 no) */
+static BYTE g_drv90[26];
+static int short_drive90(WCHAR d)
+{
+    int i; WCHAR root[4]; DWORD maxc = 255, fl = 0; WCHAR fs[16];
+    if (d >= 'a' && d <= 'z') d = (WCHAR)(d - 32);
+    if (d < 'A' || d > 'Z') return 0;
+    i = d - 'A';
+    if (!g_drv90[i]) {
+        root[0] = d; root[1] = ':'; root[2] = '\\'; root[3] = 0;
+        fs[0] = 0;
+        if (GetVolumeInformationW(root, NULL, 0, NULL, &maxc, &fl, fs, 16)) g_drv90[i] = (BYTE)(maxc <= 12 ? 1 : 2);
+        else return 0;                                   /* no medium: ask again next time */
+    }
+    return g_drv90[i] == 1;
+}
+
+/* a component FAT takes as it is */
+static int is83(const WCHAR *c, int n)
+{
+    int i, dot = -1;
+    if (n <= 0 || n > 12) return 0;
+    if ((n == 1 && c[0] == '.') || (n == 2 && c[0] == '.' && c[1] == '.')) return 1;
+    for (i = 0; i < n; i++) {
+        WCHAR ch = c[i];
+        if (ch == '.') { if (dot >= 0 || i == 0) return 0; dot = i; continue; }
+        if (ch >= 128 || ch <= ' ') return 0;
+        if (ch == '"' || ch == '*' || ch == '+' || ch == ',' || ch == '/' || ch == ':' || ch == ';' || ch == '<' ||
+            ch == '=' || ch == '>' || ch == '?' || ch == '[' || ch == ']' || ch == '|' || ch == '\\') return 0;
+    }
+    if (dot < 0) return n <= 8;
+    return dot <= 8 && n - dot - 1 <= 3 && n - dot - 1 >= 1;
+}
+static int wild(const WCHAR *c, int n) { int i; for (i = 0; i < n; i++) if (c[i] == '*' || c[i] == '?') return 1; return 0; }
+static int needs90(const WCHAR *p)
+{
+    const WCHAR *s = p, *q;
+    for (;;) {
+        while (*s == '\\' || *s == '/') s++;
+        if (!*s) return 0;
+        for (q = s; *q && *q != '\\' && *q != '/'; q++) ;
+        if (!(q - s == 2 && s[1] == ':') && !wild(s, (int)(q - s)) && !is83(s, (int)(q - s))) return 1;
+        s = q;
+    }
+}
+
+/* ---- the map file of a directory ---- */
+typedef struct { WCHAR sh[13]; WCHAR lg[MAX_PATH]; } ENT90;
+static int readmap90(const WCHAR *dir, ENT90 *e, int cap)
+{
+    WCHAR f[MAX_PATH + 16]; HANDLE h; DWORD sz, got = 0; char *b; int n = 0, i;
+    lstrcpyW(f, dir); i = lstrlenW(f); if (i && f[i - 1] != '\\') f[i++] = '\\'; lstrcpyW(f + i, MAPNAME);
+    h = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    sz = GetFileSize(h, NULL);
+    if (sz == 0xFFFFFFFF || sz > 1024 * 1024) { CloseHandle(h); return 0; }
+    b = (char *)HeapAlloc(GetProcessHeap(), 0, sz + 1);
+    if (!b) { CloseHandle(h); return 0; }
+    ReadFile(h, b, sz, &got, NULL); CloseHandle(h);
+    b[got] = 0;
+    {
+        char *p = b;
+        while (*p && n < cap) {
+            char *t = p, *lf; int k;
+            while (*p && *p != '\t' && *p != '\n') p++;
+            if (*p != '\t') { while (*p && *p != '\n') p++; if (*p) p++; continue; }
+            *p++ = 0;
+            lf = p; while (*p && *p != '\r' && *p != '\n') p++;
+            if (*p == '\r') *p++ = 0;
+            if (*p == '\n') *p++ = 0;
+            for (k = 0; t[k] && k < 12; k++) e[n].sh[k] = (WCHAR)(BYTE)t[k];
+            e[n].sh[k] = 0;
+            dec90(lf, e[n].lg, MAX_PATH);
+            if (!e[n].lg[0]) continue;
+            n++;
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+    return n;
+}
+static void addmap90(const WCHAR *dir, const WCHAR *sh, const WCHAR *lg)
+{
+    WCHAR f[MAX_PATH + 16]; HANDLE h; DWORD w; char line[MAX_PATH * 3 + 20]; int i, k;
+    lstrcpyW(f, dir); i = lstrlenW(f); if (i && f[i - 1] != '\\') f[i++] = '\\'; lstrcpyW(f + i, MAPNAME);
+    h = CreateFileW(f, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    SetFilePointer(h, 0, NULL, FILE_END);
+    for (k = 0; sh[k] && k < 12; k++) line[k] = (char)sh[k];
+    line[k++] = '\t';
+    i = enc90(lg, line + k, MAX_PATH * 3);
+    if (i > 0) { k += i; line[k++] = '\r'; line[k++] = '\n'; WriteFile(h, line, (DWORD)k, &w, NULL); }
+    CloseHandle(h);
+}
+
+/* a new short name for lg in dir: BASE~n.EXT, not there yet */
+static void alias90(const WCHAR *dir, const WCHAR *lg, const ENT90 *e, int ne, WCHAR *out)
+{
+    WCHAR base[8], ext[4], probe[MAX_PATH + 16]; const WCHAR *dot = NULL, *p; int nb = 0, nx = 0, n, i, d;
+    for (p = lg; *p; p++) if (*p == '.') dot = p;
+    if (dot == lg) dot = NULL;
+    for (p = lg; *p && (!dot || p < dot) && nb < 6; p++) {
+        WCHAR c = *p;
+        if (c == ' ' || c == '.') continue;
+        if (c >= 'a' && c <= 'z') c = (WCHAR)(c - 32);
+        if (c >= 128 || c == '+' || c == ',' || c == ';' || c == '=' || c == '[' || c == ']') c = '_';
+        base[nb++] = c;
+    }
+    if (!nb) base[nb++] = '_';
+    if (dot) for (p = dot + 1; *p && nx < 3; p++) {
+        WCHAR c = *p;
+        if (c == ' ') continue;
+        if (c >= 'a' && c <= 'z') c = (WCHAR)(c - 32);
+        if (c >= 128 || c == '+' || c == ',' || c == ';' || c == '=' || c == '[' || c == ']' || c == '.') c = '_';
+        ext[nx++] = c;
+    }
+    for (n = 1; n < 100000; n++) {
+        int dig = n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 : n < 10000 ? 4 : 5, keep = nb;
+        WCHAR num[8]; int taken = 0;
+        if (keep > 7 - dig) keep = 7 - dig;
+        if (keep < 1) keep = 1;
+        for (i = 0; i < keep; i++) out[i] = base[i];
+        out[i++] = '~';
+        d = n;
+        { int j; for (j = dig - 1; j >= 0; j--) { num[j] = (WCHAR)('0' + d % 10); d /= 10; } for (j = 0; j < dig; j++) out[i++] = num[j]; }
+        if (nx) { int j; out[i++] = '.'; for (j = 0; j < nx; j++) out[i++] = ext[j]; }
+        out[i] = 0;
+        for (i = 0; i < ne; i++) if (!lstrcmpiW(e[i].sh, out)) { taken = 1; break; }
+        if (taken) continue;
+        lstrcpyW(probe, dir); i = lstrlenW(probe); if (i && probe[i - 1] != '\\') probe[i++] = '\\'; lstrcpyW(probe + i, out);
+        if (GetFileAttributesW(probe) == 0xFFFFFFFF) return;
+    }
+}
+
+/* in -> out (the short form); create: record a new name for the last component */
+static const WCHAR *map90(const WCHAR *in, WCHAR *out, int cap, int create)
+{
+    WCHAR full[MAX_PATH * 2], *fp, cur[MAX_PATH * 2]; ENT90 *e; const WCHAR *s, *q; int nl, len;
+    if (!in || !nt31_90() || !needs90(in)) return in;
+    if (!GetFullPathNameW(in, MAX_PATH * 2, full, &fp)) return in;
+    if (!(full[0] && full[1] == ':' && full[2] == '\\') || !short_drive90(full[0])) return in;
+    e = (ENT90 *)HeapAlloc(GetProcessHeap(), 0, sizeof(ENT90) * 256);
+    if (!e) return in;
+    cur[0] = full[0]; cur[1] = ':'; cur[2] = '\\'; cur[3] = 0; len = 3;
+    lock90();
+    for (s = full + 3; *s; s = q) {
+        WCHAR comp[MAX_PATH]; int n, last, ne, i;
+        while (*s == '\\') s++;
+        if (!*s) break;
+        for (q = s; *q && *q != '\\'; q++) ;
+        n = (int)(q - s); if (n >= MAX_PATH) n = MAX_PATH - 1;
+        memcpy(comp, s, n * sizeof(WCHAR)); comp[n] = 0;
+        last = !*q || (q[0] == '\\' && !q[1]);
+        if (!is83(comp, n) && !wild(comp, n)) {
+            ne = readmap90(cur, e, 256);
+            for (i = 0; i < ne; i++) if (!lstrcmpiW(e[i].lg, comp)) break;
+            if (i < ne) lstrcpyW(comp, e[i].sh);
+            else {
+                WCHAR sh[13];
+                alias90(cur, comp, e, ne, sh);
+                if (create && last) addmap90(cur, sh, comp);
+                lstrcpyW(comp, sh);
+            }
+            n = lstrlenW(comp);
+        }
+        nl = len + n + 1;
+        if (nl >= MAX_PATH * 2) break;
+        if (len > 3) cur[len++] = '\\';
+        memcpy(cur + len, comp, n * sizeof(WCHAR)); len += n; cur[len] = 0;
+    }
+    LeaveCriticalSection(&g_cs90);
+    HeapFree(GetProcessHeap(), 0, e);
+    if (len + 1 > cap) return in;
+    lstrcpyW(out, cur);
+    return out;
+}
+
+/* ---- for shimapi26.c and the other path-taking batches ---- */
+const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
+{
+    WCHAR tmp[MAX_PATH * 2]; const WCHAR *r;
+    if (!in || !nt31_90() || !needs90(in)) return in;
+    if (in == out) { cpyn90(tmp, in, MAX_PATH * 2); in = tmp; }
+    r = map90(in, out, cap, create);
+    return r == tmp ? (lstrcpyW(out, tmp), out) : r;
+}
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
+{
+    WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r;
+    if (!in || !nt31_90()) return in;
+    if (!MultiByteToWideChar(CP_ACP, 0, in, -1, w, MAX_PATH * 2)) return in;
+    if (!needs90(w)) return in;
+    r = map90(w, o, MAX_PATH * 2, create);
+    if (r == w) return in;
+    if (!WideCharToMultiByte(CP_ACP, 0, o, -1, out, cap, NULL, NULL)) return in;
+    return out;
+}
+
+/* ---- FindFirstFile / FindNextFile: the long names back ---- */
+typedef struct { HANDLE h; WCHAR dir[MAX_PATH]; } FIND90;
+static FIND90 g_find90[64];
+
+static void dirof90(const WCHAR *pattern, WCHAR *dir)
+{
+    WCHAR full[MAX_PATH * 2], *fp = NULL; int i;
+    dir[0] = 0;
+    if (!GetFullPathNameW(pattern, MAX_PATH * 2, full, &fp)) return;
+    i = lstrlenW(full);
+    while (i > 0 && full[i - 1] != '\\') i--;
+    if (i <= 0 || i >= MAX_PATH) return;
+    memcpy(dir, full, i * sizeof(WCHAR)); dir[i] = 0;
+}
+/* 0: an entry to skip (the map file) */
+static int fix90(const WCHAR *dir, WIN32_FIND_DATAW *fd)
+{
+    ENT90 *e; int ne, i;
+    if (!lstrcmpiW(fd->cFileName, MAPNAME)) return 0;
+    if (!dir[0]) return 1;
+    e = (ENT90 *)HeapAlloc(GetProcessHeap(), 0, sizeof(ENT90) * 256);
+    if (!e) return 1;
+    ne = readmap90(dir, e, 256);
+    for (i = 0; i < ne; i++)
+        if (!lstrcmpiW(e[i].sh, fd->cFileName)) {
+            cpyn90(fd->cAlternateFileName, fd->cFileName, 14);
+            cpyn90(fd->cFileName, e[i].lg, MAX_PATH);
+            break;
+        }
+    HeapFree(GetProcessHeap(), 0, e);
+    return 1;
+}
+int rexsh_lfn_active(void) { return nt31_90(); }
+
+/* after the system's FindFirstFileW(mapped pattern) */
+HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd)
+{
+    WCHAR dir[MAX_PATH]; int i;
+    if (h == INVALID_HANDLE_VALUE || !nt31_90()) return h;
+    dirof90(pattern, dir);
+    if (!dir[0] || !(dir[1] == ':' && short_drive90(dir[0]))) return h;
+    lock90();
+    for (i = 0; i < 64; i++) if (!g_find90[i].h) { g_find90[i].h = h; lstrcpyW(g_find90[i].dir, dir); break; }
+    LeaveCriticalSection(&g_cs90);
+    while (!fix90(dir, fd))
+        if (!FindNextFileW(h, fd)) { FindClose(h); rexsh_lfn_closed(h); SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE_VALUE; }
+    return h;
+}
+int rexsh_lfn_next(HANDLE h, WIN32_FIND_DATAW *fd)    /* after a successful FindNextFileW; 0: skip it */
+{
+    int i;
+    for (i = 0; i < 64; i++) if (g_find90[i].h == h) return fix90(g_find90[i].dir, fd);
+    return 1;
+}
+void rexsh_lfn_closed(HANDLE h)
+{
+    int i;
+    for (i = 0; i < 64; i++) if (g_find90[i].h == h) { g_find90[i].h = NULL; break; }
+}
+
+/* for REXCORE (CreateProcess, LoadLibrary, ShellExecute): the short form of
+ * a path on NT 3.1's FAT; FALSE when it stays as it is */
+REXAPI BOOL WINAPI rex_RexLfnPathA(const char *in, char *out, int cap)
+{
+    const char *r = rexsh_lfn_a(in, out, cap, 0);
+    return r == out;
+}

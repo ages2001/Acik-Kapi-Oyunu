@@ -1142,7 +1142,9 @@ REXAPI BOOL WINAPI rex_TrackMouseEvent(RX12_TME *t)
 {
     typedef BOOL (WINAPI *P)(RX12_TME *);
     P n = (P)U32("TrackMouseEvent");
-    if (!n) n = (P)host12("COMCTL32.DLL", "_TrackMouseEvent");
+    /* (not COMCTL32's _TrackMouseEvent: ReactOS's, beside the program on
+     * NT 3.1, calls USER32's TrackMouseEvent - which is this function: the
+     * two called each other until the stack ran out, HxD's setup on NT 3.1) */
     if (n) return n(t);
     if (!t) return FALSE;
     if (t->dwFlags & 0x40000000UL) {          /* TME_QUERY */

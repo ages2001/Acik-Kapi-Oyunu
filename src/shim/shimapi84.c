@@ -72,11 +72,13 @@ static DWORD CALLBACK feed84(DWORD_PTR cookie, LPBYTE buf, LONG cb, LONG *got)
     return p->orig->pfnCallback(p->orig->dwCookie, buf, cb, got);
 }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 /* 1: handled (the message was sent here, *r its result) */
 int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
 {
     RX_ES *es = (RX_ES *)l, mine; PEEK84 pk; LONG got = 0; DWORD e;
     if (m != RX_EM_STREAMIN || !es || !es->pfnCallback) return 0;
+    rexsh_trace("EM_STREAMIN", "", (DWORD)w, 0);
     if (!(w & RX_SF_TEXT) || (w & (RX_SF_UNICODE | RX_SF_USECODEPAGE))) return 0;
     memset(&pk, 0, sizeof pk); pk.orig = es;
     /* the first bytes: a short read is fine, the callback says how many */

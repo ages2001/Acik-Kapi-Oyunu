@@ -1524,6 +1524,7 @@ REXAPI int WINAPI rex_MessageBoxIndirectW(const MSGBOXPARAMSW *p)
     return r;
 }
 
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);   /* shimapi90.c */
 REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
 {
     typedef HINSTANCE (WINAPI *P)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
@@ -1533,6 +1534,11 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
     v[0] = f[0] = p[0] = d[0] = 0;
     wa11(e->lpVerb, v, sizeof v); wa11(e->lpFile, f, sizeof f); wa11(e->lpParameters, p, sizeof p);
     wa11(e->lpDirectory, d, sizeof d);
+    {   /* long names on NT 3.1's FAT (shimapi90.c) */
+        char t[MAX_PATH * 2]; const char *m;
+        m = rexsh_lfn_a(f, t, sizeof t, 0); if (m == t) lstrcpyA(f, t);
+        m = rexsh_lfn_a(d, t, sizeof t, 0); if (m == t && lstrlenA(t) < MAX_PATH) lstrcpyA(d, t);
+    }
     if (e->fMask & 0x40) e->hProcess = NULL;
     /* SEE_MASK_NOCLOSEPROCESS for a program ("open" or no verb): started
      * here, so the caller gets the process handle it waits on (setup

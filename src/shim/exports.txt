@@ -1954,6 +1954,13 @@ CheckMenuItem                            rex88_CheckMenuItem
 EnableMenuItem                           rex88_EnableMenuItem
 # shimapi25.c: 
 RexMenuFix                               rex_RexMenuFix
+# shimapi90.c: long file names on NT 3.1 FAT
+FindNextFileW                            rex_FindNextFileW
+FindNextFileA                            rex_FindNextFileA
+FindClose                                rex_FindClose
+SetCurrentDirectoryA                     rex_SetCurrentDirectoryA
+# shimapi90.c: 
+RexLfnPathA                              rex_RexLfnPathA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

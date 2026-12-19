@@ -567,6 +567,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GetMenuStringW", "GetMenuStringA", "GetMenuState", "CheckMenuItem", "EnableMenuItem",
     /* batch 25:  */
     "RexMenuFix",
+    /* batch 90: long file names on NT 3.1 FAT */
+    "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
+    /* batch 90:  */
+    "RexLfnPathA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

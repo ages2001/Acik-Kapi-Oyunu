@@ -48,6 +48,47 @@ static FARPROC rexsh_gpa(HMODULE m, LPCSTR n)
 }
 #define GetProcAddress rexsh_gpa
 
+/* LoadLibraryA inside REXSHIM ("the system's COMCTL32"): a ReactOS DLL put
+ * beside the program under its alias (RXCOMCTL.DLL) is the one the program
+ * uses, so REXSHIM takes it too; else the system folder's copy - never one
+ * found further down the search path.  (NT 3.1 has no COMCTL32: REXSHIM's
+ * TrackMouseEvent loaded the unprepared ReactOS COMCTL32.DLL of
+ * RetroExtender's own folder and jumped into an unbound import - HxD's
+ * Inno Setup, "Access violation at address 000CFB86".) */
+static HMODULE rexsh_ll(LPCSTR n)
+{
+    char al[16], p[MAX_PATH]; int i, k, sep = 0; HMODULE m; UINT sl;
+    if (!n || !n[0]) return (LoadLibraryA)(n);
+    for (i = 0; n[i]; i++) if (n[i] == '\\' || n[i] == '/' || n[i] == ':') sep = 1;
+    if (sep) return (LoadLibraryA)(n);
+    for (k = 0; n[k] && n[k] != '.'; k++) ;
+    if (k > 0 && !((n[0] == 'r' || n[0] == 'R') && (n[1] == 'x' || n[1] == 'X'))) {
+        al[0] = 'R'; al[1] = 'X';
+        for (i = 0; i < k && i < 6; i++) { char c = n[i]; al[2 + i] = (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+        lstrcpyA(al + 2 + i, ".DLL");
+        m = GetModuleHandleA(al);
+        if (m) return m;
+        sl = GetModuleFileNameA(NULL, p, MAX_PATH);
+        if (sl > 0 && sl < MAX_PATH) {
+            while (sl > 0 && p[sl - 1] != '\\') sl--;
+            if (sl + (UINT)lstrlenA(al) < MAX_PATH) {
+                lstrcpyA(p + sl, al);
+                if (GetFileAttributesA(p) != 0xFFFFFFFFUL && !GetModuleHandleA(n)) return (LoadLibraryA)(p);
+            }
+        }
+    }
+    m = GetModuleHandleA(n);
+    if (m) return m;
+    sl = GetSystemDirectoryA(p, MAX_PATH);
+    if (sl > 0 && sl + (UINT)lstrlenA(n) + 6 < MAX_PATH) {
+        p[sl] = '\\'; lstrcpyA(p + sl + 1, n);
+        if (GetFileAttributesA(p) != 0xFFFFFFFFUL) return (LoadLibraryA)(p);
+        if (!n[k]) { lstrcatA(p, ".DLL"); if (GetFileAttributesA(p) != 0xFFFFFFFFUL) return (LoadLibraryA)(p); }
+    }
+    return (LoadLibraryA)(n);
+}
+#define LoadLibraryA rexsh_ll
+
 
 /* SystemParametersInfo: REXSHIM's own queries get the same answers a program
  * gets (shimapi23.c: work area, non-client metrics, ... on hosts that fail

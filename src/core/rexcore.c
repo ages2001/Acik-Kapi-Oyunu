@@ -1284,6 +1284,38 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     }
 }
 
+/* Long names on NT 3.1's FAT drives (REXSHIM's shimapi90.c keeps a short
+ * name for each): the program, its directory and the program token of the
+ * command line in their short form.  0: nothing changed. */
+static int lfn_a(const char *in, char *out)
+{
+    typedef BOOL (WINAPI *P)(const char *, char *, int);
+    static P f; static int asked;
+    DWORD v = GetVersion();
+    if (!in || !in[0] || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if (!asked) {
+        asked = 1;
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexLfnPathA");
+    }
+    return f && f(in, out, MAX_PATH * 2);
+}
+/* the command line with its program token in short form (in out) */
+static int lfn_cmd_a(const char *cmd, char *out, int cap)
+{
+    char tok[MAX_PATH * 2], sh[MAX_PATH * 2]; const char *p = cmd, *rest; int n = 0, q = 0;
+    if (!cmd) return 0;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '"') { q = 1; p++; while (*p && *p != '"' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = *p == '"' ? p + 1 : p; }
+    else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
+    tok[n] = 0;
+    if (!n || !lfn_a(tok, sh)) return 0;
+    if (lstrlenA(sh) + lstrlenA(rest) + 3 >= cap) return 0;
+    if (q) { out[0] = '"'; lstrcpyA(out + 1, sh); lstrcatA(out, "\""); } else lstrcpyA(out, sh);
+    lstrcatA(out, rest);
+    return 1;
+}
+
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
@@ -1292,6 +1324,12 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     STARTUPINFOA plain; char found[MAX_PATH];
     if (!real) real = (REX_CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    {   /* NT 3.1 FAT: long names in their short form */
+        static char la[MAX_PATH * 2], lc[2048], ld[MAX_PATH * 2];
+        if (app && lfn_a(app, la)) app = la;
+        if (cmd && lfn_cmd_a(cmd, lc, sizeof lc)) cmd = lc;
+        if (dir && lfn_a(dir, ld)) dir = ld;
+    }
     if ((flags & 0x00080000UL) && LOBYTE(LOWORD(GetVersion())) < 6 && si) {
         memcpy(&plain, si, sizeof plain);
         plain.cb = sizeof plain;
@@ -1558,6 +1596,16 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
         if (!real) real = (REX_CPW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessW");
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     }
+    {   /* NT 3.1 FAT: long names in their short form (through the ANSI form) */
+        static WCHAR wa2[MAX_PATH * 2], wc2[2048], wd2[MAX_PATH * 2];
+        char a[MAX_PATH * 2], o[2048];
+        if (app && WideCharToMultiByte(CP_ACP, 0, app, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
+            MultiByteToWideChar(CP_ACP, 0, o, -1, wa2, MAX_PATH * 2)) app = wa2;
+        if (cmd && WideCharToMultiByte(CP_ACP, 0, cmd, -1, a, sizeof a, NULL, NULL) && lfn_cmd_a(a, o, sizeof o) &&
+            MultiByteToWideChar(CP_ACP, 0, o, -1, wc2, 2048)) cmd = wc2;
+        if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
+            MultiByteToWideChar(CP_ACP, 0, o, -1, wd2, MAX_PATH * 2)) dir = wd2;
+    }
     if ((flags & 0x00080000UL) && LOBYTE(LOWORD(v)) < 6 && si) {
         memcpy(&plain, si, sizeof plain);
         plain.cb = sizeof plain;
@@ -1795,6 +1843,19 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
         char sd[MAX_PATH]; int sl = (int)GetSystemDirectoryA(sd, MAX_PATH);
         if (sl <= 0 || sl >= MAX_PATH || rexl_strnicmp(name, sd, sl) || name[sl] != '\\' || has_dir_a(name + sl + 1)) return name;
         b = name + sl + 1;
+        if (GetFileAttributesA(name) == 0xFFFFFFFF) {
+            /* the system has no such DLL, RetroExtender put one beside the
+             * program under its own name (RICHED20.DLL on NT 3.1: Inno Setup
+             * loads "<system32>\riched20.dll" and showed an empty license) */
+            k = (int)GetModuleFileNameA(NULL, dir, MAX_PATH);
+            if (k > 0 && k < MAX_PATH) {
+                for (q = dir + k; q > dir && q[-1] != '\\' && q[-1] != '/'; q--) ;
+                if ((q - dir) + lstrlenA(b) < MAX_PATH) {
+                    lstrcpyA(dir + (q - dir), b);
+                    if (GetFileAttributesA(dir) != 0xFFFFFFFF) { lstrcpyA(out, dir); return out; }
+                }
+            }
+        }
     }
     for (n = 0; b[n] && b[n] != '.'; n++) ;
     if (n < 1 || n > 32) return name;
@@ -1822,14 +1883,18 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
-    name = ros_alias_a(name, f, nbuf);
     {
-        DWORD f2; HMODULE r;
+        DWORD f2; HMODULE r; char abuf[MAX_PATH], lb[MAX_PATH * 2];
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
             UINT n = GetSystemDirectoryA(sys, MAX_PATH - 2);
             if (n && n + lstrlenA(name) + 2 < MAX_PATH) { sys[n] = '\\'; lstrcpyA(sys + n + 1, name); name = sys; }
             f2 = ll_flags(f, 0);              /* a full system path: nothing else needed */
         } else f2 = ll_flags(f, has_dir_a(name));
+        /* the ReactOS DLL beside the program, also for a system folder path
+         * the system has no file for (after LOAD_LIBRARY_SEARCH_SYSTEM32 above) */
+        name = ros_alias_a(name, f, abuf);
+        if (name && has_dir_a(name) && lfn_a(name, lb)) name = lb;    /* NT 3.1 FAT long names */
+        if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         r = real(name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
@@ -1868,6 +1933,15 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             if (n && n + (UINT)L + 2 < MAX_PATH) { sys[n] = '\\'; memcpy(sys + n + 1, name, (L + 1) * sizeof(WCHAR)); name = sys; }
             f2 = ll_flags(f, 0);
         } else f2 = ll_flags(f, has_dir_w(name));
+        if (name && has_dir_w(name)) {         /* a system folder path: the ReactOS DLL beside the program (see the A form) */
+            char an[MAX_PATH], ab[MAX_PATH]; const char *r2; int i;
+            for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
+            an[i] = 0;
+            if (!name[i]) {
+                r2 = ros_alias_a(an, f, ab);
+                if (r2 == ab) { for (i = 0; ab[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)ab[i]; nbuf[i] = 0; name = nbuf; f2 = ll_flags(f, 1); }
+            }
+        }
         if (name && follow_on()) {
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }

@@ -61,8 +61,17 @@ static int pre26w(const WCHAR *p)
 static int pre26a(const char *p)
 { return p && p[0] == '\\' && p[1] == '\\' && p[2] == '?' && p[3] == '\\'; }
 
+const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);    /* shimapi90.c: long names on NT 3.1 FAT */
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
+static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap);
+static const char *devpath0_a(const char *in, char *buf, int cap);
 /* in: any path; out: the path this host can open (in itself, or buf) */
-const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap)
+const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap) { return rexsh_lfn(devpath0(in, buf, cap), buf, cap, 0); }
+const char *rexsh_devpath_a(const char *in, char *buf, int cap) { return rexsh_lfn_a(devpath0_a(in, buf, cap), buf, cap, 0); }
+/* the same for a path the call creates (its last component gets a short name on NT 3.1 FAT) */
+static const WCHAR *newpath26(const WCHAR *in, WCHAR *buf, int cap) { return rexsh_lfn(devpath0(in, buf, cap), buf, cap, 1); }
+static const char *newpath26a(const char *in, char *buf, int cap) { return rexsh_lfn_a(devpath0_a(in, buf, cap), buf, cap, 1); }
+static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 {
     const WCHAR *r; int i = 0;
     if (!pre26w(in) || !old26()) return in;
@@ -76,7 +85,7 @@ const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap)
     buf[i] = 0;
     return buf;
 }
-const char *rexsh_devpath_a(const char *in, char *buf, int cap)
+static const char *devpath0_a(const char *in, char *buf, int cap)
 {
     const char *r; int i = 0;
     if (!pre26a(in) || !old26()) return in;
@@ -93,9 +102,15 @@ const char *rexsh_devpath_a(const char *in, char *buf, int cap)
 
 #define PW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = rexsh_devpath(p, n, MAX_PATH * 2)
 #define PA(n, p) char n[MAX_PATH * 2]; const char *n##_ = rexsh_devpath_a(p, n, MAX_PATH * 2)
+#define NW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = newpath26(p, n, MAX_PATH * 2)
+#define NA(n, p) char n[MAX_PATH * 2]; const char *n##_ = newpath26a(p, n, MAX_PATH * 2)
+#define OPENS26(d) ((d) == OPEN_EXISTING || (d) == TRUNCATE_EXISTING)
 
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
-{ PW(b, f); return CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
+{
+    if (!OPENS26(disp)) { NW(c, f); return CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
+    { PW(b, f); return CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
+}
 int rexsh_p9_name(const char *full);                                             /* shimapi30.c: named pipes on Windows 9x */
 HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl);
 static int vol9_name(const char *f);
@@ -114,13 +129,14 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
         HANDLE d;
         if (rexsh_d9_open(b_, acc, disp, fl, sa, &d)) return d;
     }
+    if (!OPENS26(disp)) { NA(c, f); return CreateFileA(c_, acc, share, sa, disp, fl, tmpl); }
     return CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
 }
 
-REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { PW(b, d); return CreateDirectoryW(b_, sa); }
-REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { PA(b, d); return CreateDirectoryA(b_, sa); }
+REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { NW(b, d); return CreateDirectoryW(b_, sa); }
+REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { NA(b, d); return CreateDirectoryA(b_, sa); }
 REXAPI BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR t, LPCWSTR d, LPSECURITY_ATTRIBUTES sa)
-{ PW(a, t); PW(b, d); return CreateDirectoryExW(a_, b_, sa); }
+{ PW(a, t); NW(b, d); return CreateDirectoryExW(a_, b_, sa); }
 REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return RemoveDirectoryW(b_); }
 REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d) { PA(b, d); return RemoveDirectoryA(b_); }
 REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f) { PW(b, f); return DeleteFileW(b_); }
@@ -129,20 +145,69 @@ REXAPI DWORD WINAPI rex_GetFileAttributesW(LPCWSTR f) { PW(b, f); return GetFile
 REXAPI DWORD WINAPI rex_GetFileAttributesA(LPCSTR f) { PA(b, f); return GetFileAttributesA(b_); }
 REXAPI BOOL WINAPI rex_SetFileAttributesW(LPCWSTR f, DWORD a) { PW(b, f); return SetFileAttributesW(b_, a); }
 REXAPI BOOL WINAPI rex_SetFileAttributesA(LPCSTR f, DWORD a) { PA(b, f); return SetFileAttributesA(b_, a); }
-REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd) { PW(b, f); return FindFirstFileW(b_, fd); }
-REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd) { PA(b, f); return FindFirstFileA(b_, fd); }
-REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { PW(a, s); PW(b, d); return MoveFileW(a_, b_); }
-REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d) { PA(a, s); PA(b, d); return MoveFileA(a_, b_); }
-REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { PW(a, s); PW(b, d); return MoveFileExW(a_, b_, fl); }
-REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl) { PA(a, s); PA(b, d); return MoveFileExA(a_, b_, fl); }
-REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { PW(a, s); PW(b, d); return CopyFileW(a_, b_, fail); }
-REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { PA(a, s); PA(b, d); return CopyFileA(a_, b_, fail); }
+HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd);    /* shimapi90.c */
+int rexsh_lfn_next(HANDLE h, WIN32_FIND_DATAW *fd);
+void rexsh_lfn_closed(HANDLE h);
+int rexsh_lfn_active(void);
+REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd)
+{
+    PW(b, f);
+    if (rexsh_lfn_active()) return rexsh_lfn_first(b_, FindFirstFileW(b_, fd), fd);
+    return FindFirstFileW(b_, fd);
+}
+static void fda26(const WIN32_FIND_DATAW *w, LPWIN32_FIND_DATAA a)
+{
+    a->dwFileAttributes = w->dwFileAttributes; a->ftCreationTime = w->ftCreationTime; a->ftLastAccessTime = w->ftLastAccessTime;
+    a->ftLastWriteTime = w->ftLastWriteTime; a->nFileSizeHigh = w->nFileSizeHigh; a->nFileSizeLow = w->nFileSizeLow;
+    a->dwReserved0 = w->dwReserved0; a->dwReserved1 = w->dwReserved1;
+    if (!WideCharToMultiByte(CP_ACP, 0, w->cFileName, -1, a->cFileName, MAX_PATH, NULL, NULL)) a->cFileName[0] = 0;
+    if (!WideCharToMultiByte(CP_ACP, 0, w->cAlternateFileName, -1, a->cAlternateFileName, 14, NULL, NULL)) a->cAlternateFileName[0] = 0;
+}
+REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd)
+{
+    PA(b, f);
+    if (rexsh_lfn_active() && fd) {                  /* NT 3.1: through the W form, for the long names */
+        WCHAR w[MAX_PATH * 2]; WIN32_FIND_DATAW wd; HANDLE h;
+        if (!MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) return FindFirstFileA(b_, fd);
+        h = rexsh_lfn_first(w, FindFirstFileW(w, &wd), &wd);
+        if (h != INVALID_HANDLE_VALUE) fda26(&wd, fd);
+        return h;
+    }
+    return FindFirstFileA(b_, fd);
+}
+REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
+{
+    for (;;) {
+        if (!FindNextFileW(h, fd)) return FALSE;
+        if (!rexsh_lfn_active() || rexsh_lfn_next(h, fd)) return TRUE;
+    }
+}
+REXAPI BOOL WINAPI rex_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA fd)
+{
+    WIN32_FIND_DATAW wd;
+    if (!rexsh_lfn_active() || !fd) return FindNextFileA(h, fd);
+    if (!rex_FindNextFileW(h, &wd)) return FALSE;
+    fda26(&wd, fd);
+    return TRUE;
+}
+REXAPI BOOL WINAPI rex_FindClose(HANDLE h)
+{
+    if (rexsh_lfn_active()) rexsh_lfn_closed(h);
+    return FindClose(h);
+}
+REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { PW(a, s); NW(b, d); return MoveFileW(a_, b_); }
+REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d) { PA(a, s); NA(b, d); return MoveFileA(a_, b_); }
+REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { PW(a, s); NW(b, d); return MoveFileExW(a_, b_, fl); }
+REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl) { PA(a, s); NA(b, d); return MoveFileExA(a_, b_, fl); }
+REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { PW(a, s); NW(b, d); return CopyFileW(a_, b_, fail); }
+REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { PA(a, s); NA(b, d); return CopyFileA(a_, b_, fail); }
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
 { PW(b, r); return GetDiskFreeSpaceW(b_, spc, bps, fc, tc); }
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
 { PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
 REXAPI UINT WINAPI rex_GetDriveTypeW(LPCWSTR r) { PW(b, r); return GetDriveTypeW(b_); }
 REXAPI BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR d) { PW(b, d); return SetCurrentDirectoryW(b_); }
+REXAPI BOOL WINAPI rex_SetCurrentDirectoryA(LPCSTR d) { PA(b, d); return SetCurrentDirectoryA(b_); }
 REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
 { PW(b, dir); return GetTempFileNameW(b_, pre, uniq, out); }
 
@@ -151,7 +216,7 @@ REXAPI DWORD WINAPI rex_GetFullPathNameW(LPCWSTR f, DWORD cap, LPWSTR out, LPWST
 {
     WCHAR b[MAX_PATH * 2], full[MAX_PATH * 2], *fp = NULL; const WCHAR *p;
     DWORD n, add;
-    p = rexsh_devpath(f, b, MAX_PATH * 2);
+    p = devpath0(f, b, MAX_PATH * 2);                /* (the prefix only: the long names stay) */
     if (p == f) return GetFullPathNameW(f, cap, out, part);
     n = GetFullPathNameW(p, MAX_PATH * 2, full, &fp);
     if (!n || n >= MAX_PATH * 2) return n;
@@ -181,7 +246,9 @@ static const char *const NAMES26[] = {
     "RemoveDirectoryW", "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW",
     "GetFileAttributesA", "SetFileAttributesW", "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA",
     "MoveFileW", "MoveFileA", "MoveFileExW", "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW",
-    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW"
+    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW",
+    /* long names on NT 3.1's FAT (shimapi90.c) */
+    "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA"
 };
 /* ReadFile / WriteFile without a byte count.
  *
