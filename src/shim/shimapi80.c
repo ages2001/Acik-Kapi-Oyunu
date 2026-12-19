@@ -221,6 +221,19 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
         *r = (LRESULT)i;
         return 1;
     }
+    if (m == WM_ERASEBKGND && w && !GetClassLongA(h, -10 /* GCL_HBRBACKGROUND */)) {
+        /* the ReactOS tab control (class brush NULL) leaves its erase to
+         * DefWindowProc: the strip beside the tabs stayed black on NT 3.1
+         * (Notepad++'s tab bar).  Windows' own shows the button face there. */
+        char c[32];
+        if (GetClassNameA(h, c, sizeof c) && !lstrcmpiA(c, "SysTabControl32")) {
+            RECT rc; HBRUSH b = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
+            GetClientRect(h, &rc);
+            FillRect((HDC)w, &rc, b);
+            DeleteObject(b);
+            *r = 1; return 1;
+        }
+    }
     if (m == WM_WINDOWPOSCHANGED && l) {
         /* NT 3.x's DefWindowProc answers every WM_WINDOWPOSCHANGED with
          * WM_SIZE and WM_MOVE, also when neither the client size nor the

@@ -1937,6 +1937,7 @@ LoadIconA                                rex_LoadIconA
 LoadIconW                                rex_LoadIconW
 # shimapi85.c: BS_MULTILINE check boxes and radio buttons on NT 3.x
 RexMultiLineButton                       rex_RexMultiLineButton
+RexTabFix                                rex_RexTabFix
 # shimapi88.c: menu item text on NT 3.x
 InsertMenuW                              rex88_InsertMenuW
 InsertMenuA                              rex88_InsertMenuA

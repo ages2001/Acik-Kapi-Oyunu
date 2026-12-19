@@ -2564,6 +2564,20 @@ static void ml_button(HWND w, DWORD st)
     }
     if (f) f(w);
 }
+/* a tab control on NT 3.x: REXSHIM paints the strip beside its tabs (RexTabFix, shimapi94.c) */
+static void tab_fix(HWND w, DWORD st)
+{
+    typedef BOOL (WINAPI *P)(HWND);
+    static P f; static int asked;
+    DWORD v = GetVersion();
+    if (!w || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!asked) {
+        asked = 1;
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexTabFix");
+    }
+    if (f) f(w);
+}
 /* the menu USER32 gave a window from its class: REXSHIM's fix-up on NT 3.x (RexMenuFix) */
 static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
 {
@@ -2603,7 +2617,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { ml_button(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { ml_button(r, st); tab_fix(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return r;
         }
     }
@@ -2625,7 +2639,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         st = edge_style(ex, st);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { ml_button(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { ml_button(r, st); tab_fix(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return r;
         }
     }

@@ -112,3 +112,32 @@ int rexsh_rect_override(const char *name)
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(name, n[i])) return 1;
     return 0;
 }
+
+/* ---- the strip beside the tabs of a tab control (NT 3.x) ----
+ * The ReactOS tab control answers WM_ERASEBKGND without painting: the
+ * strip right of the last tab stayed black on NT 3.1 (Notepad++'s tab bar).
+ * Windows' tab control shows the button face there.  REXCORE calls
+ * RexTabFix for each SysTabControl32 a program creates. */
+typedef LRESULT (CALLBACK *RX94_SUB)(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+REXAPI BOOL WINAPI rex_SetWindowSubclass(HWND w, RX94_SUB fn, UINT_PTR id, DWORD_PTR ref);    /* shimapi19.c */
+REXAPI BOOL WINAPI rex_RemoveWindowSubclass(HWND w, RX94_SUB fn, UINT_PTR id);
+REXAPI LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK tab94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    (void)id; (void)ref;
+    if (m == WM_ERASEBKGND && w) {
+        RECT rc; HBRUSH b = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
+        GetClientRect(h, &rc);
+        FillRect((HDC)w, &rc, b);
+        DeleteObject(b);
+        return 1;
+    }
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, tab94, 94);
+    return rex_DefSubclassProc(h, m, w, l);
+}
+REXAPI BOOL WINAPI rex_RexTabFix(HWND h)
+{
+    char c[32];
+    if (!nt3x94() || !h || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "SysTabControl32")) return FALSE;
+    return rex_SetWindowSubclass(h, tab94, 94, 0);
+}
