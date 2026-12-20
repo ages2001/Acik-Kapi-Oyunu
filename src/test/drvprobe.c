@@ -63,6 +63,18 @@ static ULONG run(char *out, ULONG cap, ULONG pid)
     n = HalGetBusDataByOffset(PCIConfiguration, 0, 0, &id, 0, 4);
     p = line(p, end, "HalGetBusDataByOffset(PCI 0:0.0)", id, n == 4 && (id & 0xFFFF) != 0xFFFF && id != 0);
 
+    {   /* CPU-Z's clock: MSR 0x10 and the performance counter across 5 ms at HIGH_LEVEL */
+        LARGE_INTEGER f, q0, q1; ULONG lo0, hi0, lo1, hi1; KIRQL o2;
+        o2 = KfRaiseIrql(HIGH_LEVEL);
+        __asm__ volatile ("rdmsr" : "=a"(lo0), "=d"(hi0) : "c"(0x10));
+        q0 = KeQueryPerformanceCounter(&f);
+        do q1 = KeQueryPerformanceCounter(NULL); while (q1.QuadPart - q0.QuadPart < f.QuadPart / 200);
+        __asm__ volatile ("rdmsr" : "=a"(lo1), "=d"(hi1) : "c"(0x10));
+        KfLowerIrql(o2);
+        p = line(p, end, "KeQueryPerformanceCounter frequency", f.LowPart, f.QuadPart > 0);
+        p = line(p, end, "  counter over 5 ms", (ULONG)(q1.QuadPart - q0.QuadPart), q1.QuadPart > q0.QuadPart);
+        p = line(p, end, "  MSR 0x10 over 5 ms", lo1 - lo0, lo1 != lo0);
+    }
     RtlInitUnicodeString(&nm, L"ExAllocatePoolWithTag");
     fn = (rt_alloc)MmGetSystemRoutineAddress(&nm);
     p = line(p, end, "MmGetSystemRoutineAddress", (ULONG)(ULONG_PTR)fn, fn != NULL);
