@@ -11,6 +11,26 @@ Windows 95 loader's rules for patched images. **by ages2001**
 
 ### Added
 
+- **Kernel driver layer, REXK.SYS** (`src/kernel/`, `tools/mkrexk.py`,
+  `src/loader/rexsys.c`, `src/shim/shimapi95.c`): a program's own kernel
+  driver built for Windows XP or later is bound to REXK.SYS on NT 3.x - 2000
+  (`REXLDR /PREPSYS`, run when the program creates or starts the service).
+  REXK exports the 1606 NTOSKRNL / HAL names of NT 3.1, 3.51 and XP: the
+  system's own function where it exists, otherwise REXK's (C run-time,
+  64-bit helpers, Kf/Kef/in-stack spin locks, Interlocked*, fast mutexes,
+  ERESOURCE lite, lookaside / SList, work items, timers with a period,
+  ExIsProcessorFeaturePresent, Ps*Id, RtlGetVersion and version checks,
+  _except_handler3, ...), and system services the kernel does not export
+  by the number in the system's NTDLL.DLL.  On NT 3.x the driver is laid
+  out again for that loader (file alignment 512), gets a
+  DriverObject->DriverExtension before its DriverEntry, OBJ_KERNEL_HANDLE
+  and the other Windows 2000 object flags are removed, SeExports has the
+  XP layout and KeQueryPerformanceCounter counts with the time stamp
+  counter.  REXK starts with Windows and also when it is first called as
+  an import.  Verified on NT 3.1: CPU-Z 3.02 with its cpuz170 driver.
+- Kernel object names with "Global\\" / "Local\\" work before Windows 2000.
+- GetLogicalProcessorInformation(Ex), processor groups and NUMA functions
+  answer for one group and one node from CPUID.
 - **Known programs** (`rexldr.c`, `tools/mkapps.py`, `APPS\`): a program
   that was installed by its own installer gets the settings its REXSETUP
   package would give it.  RetroExtender's folder holds the package

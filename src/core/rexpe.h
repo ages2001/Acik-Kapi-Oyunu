@@ -82,6 +82,7 @@ void rexpe_set_pebfix(int on);
 void rexpe_set_iatrel(int on);
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_export_names(const char *path);
+int rexpe_export_find(const char *ex, const char *fn, const char **fwd);
 /* the DLL names an image imports: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_import_dlls(const char *path);
 /* Windows 9x: resource IDs of 8000h and more become ID & 7FFFh (the 9x loader

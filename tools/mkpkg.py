@@ -15,7 +15,8 @@ ICON_EXE     the executable whose icon becomes the shortcut icon
 ICON_BASE    <= 5 chars: writes BASE.ICO, BASEU.ICO (red X), BASE16/BASEU16
 
 REX runtime copied from bin/x86: REXSETUP, REXUNINS, REXCFG, REXSHIM, REXUNI,
-REXCORE (override with --rex).  --winsimd puts the WINSIMD runtime pack
+REXCORE (override with --rex); --sys adds REXLDR and REXK.SYS for a program
+that loads a kernel driver of its own (REXLDR /PREPSYS binds it).  --winsimd puts the WINSIMD runtime pack
 (BIN/i386 WINSIMD.EXE/.SYS, WINSINFO.EXE, BIN/9x WINSIMD.VXD of an ages2001/
 WINSIMD release) into OUT_DIR/winsimd/ for a PACKS.INI that lists "winsimd".  Nothing in the payload is modified here -
 patching happens on the target machine, at install time, by REXSETUP.
@@ -78,6 +79,7 @@ def main(argv):
     args = []
     winsimd = None
     rxa = False
+    sysdrv = False
     rosrt = None
     need_over = {}
     fatnt = None
@@ -88,6 +90,8 @@ def main(argv):
     for a in it:
         if a == "--rex":
             rex.append(next(it))
+        elif a == "--sys":               # the program loads a kernel driver of its own
+            sysdrv = True
         elif a == "--rxa":
             rxa = True
         elif a == "--rosrt":
@@ -192,7 +196,7 @@ def main(argv):
                 lines.append("%s=%s" % (dll.upper(), need_over.get(dll, need)))
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="\r\n") as fh:
             fh.write("\n".join(lines) + "\n")
-    for f in rex or DEFAULT_REX:
+    for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):
         shutil.copy(os.path.join(ROOT, "bin", "x86", f), os.path.join(out, f.upper()))
     subprocess.run([sys.executable, os.path.join(HERE, "mkappico.py"),
                     os.path.join(out, iconexe), out, base], check=True)

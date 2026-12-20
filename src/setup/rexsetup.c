@@ -636,13 +636,23 @@ static int app_has_dll(const char *dll)
     return local_exports(dll) != NULL || rexh_has_dll(dll);
 }
 
+/* a local DLL's forwarded export: there only if the system has the target
+ * (and the loader follows forwarders - the NT 3.x one does not, see above) */
+static int fwd_lacks(const char *fwd, void *ctx)
+{
+    char d[80]; int i = 0;
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) return 1;
+    while (fwd[i] && fwd[i] != '.' && i < 70) { d[i] = fwd[i]; i++; }
+    if (fwd[i] != '.' || fwd[i + 1] == '#') return 1;
+    lstrcpyA(d + i, ".dll");
+    return rexh_lacks(d, fwd + i + 1, ctx);
+}
 static int app_lacks(const char *dll, const char *fn, void *ctx)
 {
-    const char *ex = local_exports(dll), *p;
+    const char *ex = local_exports(dll), *fwd;
     if (!ex) return rexh_lacks(dll, fn, ctx);
-    for (p = ex; *p; p += lstrlenA(p) + 1)
-        if (lstrcmpA(p, fn) == 0) return 0;
-    return 1;
+    if (!rexpe_export_find(ex, fn, &fwd)) return 1;
+    return fwd ? fwd_lacks(fwd, ctx) : 0;
 }
 
 /* Make one image loadable here: redirect only the imports this host lacks

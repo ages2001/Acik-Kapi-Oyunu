@@ -1853,9 +1853,44 @@ done:
     return rc;
 }
 
+/* ">DLL.function" of the i-th exported name when it is a forwarder (its
+ * address lies inside the export directory), "" otherwise */
+static void fwd_of(PEV *v, long eo, u32 i, char *out)
+{
+    long oo = rva2off(v, *(u32 *)(v->base + eo + 36)), fo = rva2off(v, *(u32 *)(v->base + eo + 28)), t;
+    u32 lo = v->dd[0].VirtualAddress, hi = lo + v->dd[0].Size, ord, rva, n;
+    out[0] = 0;
+    if (oo < 0 || fo < 0) return;
+    ord = *(unsigned short *)(v->base + oo + (long)i * 2);
+    if (ord >= *(u32 *)(v->base + eo + 20)) return;
+    rva = *(u32 *)(v->base + fo + (long)ord * 4);
+    if (rva < lo || rva >= hi || (t = rva2off(v, rva)) < 0) return;
+    n = (u32)strlen((const char *)(v->base + t));
+    if (n == 0 || n > 126) return;
+    out[0] = '>'; memcpy(out + 1, v->base + t, n + 1);
+}
+
+/* is FN in a rexpe_export_names() list?  *FWD (may be NULL) gets the
+ * "DLL.function" it forwards to, or NULL */
+int rexpe_export_find(const char *ex, const char *fn, const char **fwd)
+{
+    const char *p; size_t L = strlen(fn);
+    if (fwd) *fwd = NULL;
+    for (p = ex; p && *p; p += strlen(p) + 1)
+        if (strncmp(p, fn, L) == 0 && (p[L] == 0 || p[L] == '>')) {
+            if (fwd && p[L] == '>') *fwd = p + L + 1;
+            return 1;
+        }
+    return 0;
+}
+
 /* every exported name of a DLL file, NUL-separated and ending in an empty
  * name (caller frees); NULL on error.  Lets REXSETUP judge an app-local DLL
- * by its file - it cannot be loaded before its own imports are patched. */
+ * by its file - it cannot be loaded before its own imports are patched.
+ * A forwarded export is listed as "name>DLL.function" (rexpe_export_find):
+ * ReactOS's MSIMG32 forwards AlphaBlend to gdi32.GdiAlphaBlend, which NT 3.1
+ * does not have (measured: CPU-Z installed by REXSETUP, "entry point
+ * gdi32.GdiAlphaBlend could not be located"). */
 char *rexpe_export_names(const char *path)
 {
     PEV v; long eo, no, fo; u32 n, i, tot = 1, nf, ob; char *out = NULL, *w;
@@ -1866,7 +1901,7 @@ char *rexpe_export_names(const char *path)
     if (no < 0) goto done;
     for (i = 0; i < n; i++) {
         long nm = rva2off(&v, *(u32 *)(v.base + no + (long)i * 4));
-        if (nm >= 0) tot += (u32)strlen((const char *)(v.base + nm)) + 1;
+        if (nm >= 0) tot += (u32)strlen((const char *)(v.base + nm)) + 1 + 1 + 128;
     }
     nf = *(u32 *)(v.base + eo + 20); ob = *(u32 *)(v.base + eo + 16);
     tot += nf * 8;                                 /* "#<ordinal>" for every slot */
@@ -1875,7 +1910,10 @@ char *rexpe_export_names(const char *path)
     w = out;
     for (i = 0; i < n; i++) {
         long nm = rva2off(&v, *(u32 *)(v.base + no + (long)i * 4));
-        if (nm >= 0) { size_t L = strlen((const char *)(v.base + nm)) + 1; memcpy(w, v.base + nm, L); w += L; }
+        if (nm >= 0) {
+            size_t L = strlen((const char *)(v.base + nm)); memcpy(w, v.base + nm, L); w += L;
+            fwd_of(&v, eo, i, w); w += strlen(w) + 1;
+        }
     }
     fo = rva2off(&v, *(u32 *)(v.base + eo + 28));
     for (i = 0; fo >= 0 && i < nf; i++)

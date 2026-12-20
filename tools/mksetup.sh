@@ -19,6 +19,7 @@ PAY="$(mktemp -d)"
 trap 'rm -rf "$PAY"' EXIT
 cp "$HERE/bin/x86/REXLDR.exe"   "$PAY/REXLDR.EXE"
 cp "$HERE/bin/x86/REXPATCH.exe" "$PAY/REXPATCH.EXE"
+cp "$HERE/bin/x86/REXK.SYS"     "$PAY/REXK.SYS"
 python3 "$HERE/tools/mkapps.py" "$PAY/APPS" "$HERE/packages"
 # the manual and the licence as text files with DOS line ends (Notepad of every Windows shows them)
 sed 's/\r$//; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"

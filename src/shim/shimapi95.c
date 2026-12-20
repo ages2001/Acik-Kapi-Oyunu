@@ -80,13 +80,28 @@ static int file_of95(const WCHAR *img, char *out)
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
 int rexsh_lfn_active(void);
 static const char *short95(const char *f, char *buf);
+/* A REXSETUP package (mkpkg.py --sys) carries REXLDR.EXE and REXK.SYS beside
+ * REXSHIM.DLL; a program it installed is not started through REXLDR. */
+static int ldr_beside95(char *out)
+{
+    MEMORY_BASIC_INFORMATION mbi; char *p; WIN32_FIND_DATAA fd; HANDLE h;
+    if (!VirtualQuery((LPCVOID)ldr_beside95, &mbi, sizeof mbi) || !mbi.AllocationBase) return 0;
+    if (!GetModuleFileNameA((HMODULE)mbi.AllocationBase, out, MAX_PATH - 12)) return 0;
+    p = out + lstrlenA(out);
+    while (p > out && p[-1] != '\\' && p[-1] != '/' && p[-1] != ':') p--;
+    lstrcpyA(p, "REXLDR.EXE");
+    h = FindFirstFileA(out, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return 1;
+}
 static void prepsys95(const WCHAR *img)
 {
     char f[MAX_PATH], ldr[MAX_PATH], cmd[2 * MAX_PATH + 24];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL, e = GetLastError();
     if (!old95() || !file_of95(img, f)) return;
-    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) {
-        /* not started by REXLDR: REXLDR beside REXSHIM's own folder copy is not known - nothing to do */
+    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) && !ldr_beside95(ldr)) {
+        /* neither started by REXLDR nor a package with REXLDR beside REXSHIM */
         rexsh_trace("kernel driver not prepared (no REXLDR)", f, 0, 0);
         return;
     }

@@ -111,6 +111,25 @@ folder back over the ones beside it.
   RetroExtender then writes there which requests of the program it could not
   serve. That file is what a bug report needs.
 
+## 5a. Programs with a driver of their own
+
+Some programs install a small kernel driver of their own the first time they
+run: CPU-Z, GPU-Z, ImDisk and the like. Start them the usual way (step 2);
+RetroExtender prepares the driver for your Windows by itself:
+
+* On Windows NT 3.1 - 2000 the driver is linked to **REXK.SYS**,
+  RetroExtender's kernel helper, which supplies the newer kernel functions
+  the driver asks for. REXK.SYS is put into `SYSTEM32\DRIVERS` and starts
+  with Windows from then on (service "RexK").
+* The original driver file is kept in a `_REX` folder beside it.
+* After RetroExtender is updated, a REXK.SYS that is in use is replaced the
+  next time Windows starts: restart Windows once.
+* A driver that needs something no old Windows can give (for example
+  Plug and Play bus drivers such as the one of Daemon Tools) is left as it
+  is; the program then reports that its driver could not be loaded.
+
+Run such programs as an administrator.
+
 ## 6. What to expect
 
 RetroExtender supplies the Windows functions a program asks for and the old
