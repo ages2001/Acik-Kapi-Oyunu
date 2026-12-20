@@ -40,6 +40,16 @@ Windows 95 loader's rules for patched images. **by ages2001**
   KeUnstackDetachProcess (on KeAttachProcess), SePrivilegeCheck, ObCloseHandle,
   strncpy_s on NT 3.1; ObOpenObjectByName answers STATUS_NOT_IMPLEMENTED there
   (NT 3.1 exports no lookup by name).  Verified with DRVPROBE on NT 3.1.
+- **Process Explorer 17.22 on NT 3.1**: TrySubmitThreadpoolCallback calls the
+  simple callback with its two arguments (a third one left the stack off and
+  the work thread returned into the heap); owner-drawn menu bar items stay
+  text items on NT 3.x; the System process (no name on NT 3.1) is "System";
+  the handle list (NtQuerySystemInformation class 16: 24-byte entries on
+  NT 3.1) is given in the 16-byte form - the Handles pane fills.  NT 3.1
+  records no parent process ids, so the process tree stays flat there.
+- **7-Zip File Manager on NT 3.1**: Enter in the address box opens the folder
+  (WM_NOTIFY from a toolbar's child window goes on to the toolbar's parent,
+  as Windows' toolbar does; ReactOS's kept it).
 - Known limit: Process Explorer's own driver refuses every Windows before XP
   (it checks for build 2600 and reads XP's KTHREAD layout: KernelStack at
   +0x28 on XP, +0x17C on NT 3.1, from NT 3.1's context switch).  Process
