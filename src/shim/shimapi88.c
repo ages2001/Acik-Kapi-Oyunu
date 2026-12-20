@@ -158,11 +158,31 @@ REXAPI BOOL WINAPI rex88_AppendMenuA(HMENU h, UINT f, UINT_PTR id, LPCSTR s)
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     return AppendMenuA(h, f, id, s);
 }
+/* Owner-drawn items in a menu bar: NT 3.x draws a submenu arrow in each and
+ * wraps the bar into rows, and the program's drawing of the text does not
+ * show (measured: Process Explorer 17.22's bar on NT 3.1 - three rows of
+ * arrows, no names).  Programs draw their bar themselves for colour themes
+ * only; on NT 3.x a bar item stays the text item it is, which NT 3.x draws.
+ * A menu is a bar when it is the menu of a window of this thread. */
+static BOOL CALLBACK isbar_cb88(HWND w, LPARAM l)
+{
+    HMENU *h = (HMENU *)l;
+    if (GetMenu(w) == *h) { *h = NULL; return FALSE; }
+    return TRUE;
+}
+static int isbar88(HMENU h)
+{
+    HMENU t = h;
+    if (!h || !nt3x88()) return 0;
+    EnumThreadWindows(GetCurrentThreadId(), isbar_cb88, (LPARAM)&t);
+    return t == NULL;
+}
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
     WCHAR b[256]; const WCHAR *t;
     mtrace88("menu ModifyMenuW", f, id, s);
     bycmd88(&h, &p, &f);
+    if ((f & MF_OWNERDRAW) && isbar88(h)) { mtrace88("menu bar item kept as text", f, id, NULL); return TRUE; }
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     return ModifyMenuW(h, p, f, id, s);
@@ -203,6 +223,14 @@ REXAPI BOOL WINAPI rex88_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const 
 {
     RX88_MII c; WCHAR b[256];
     if (m) mtrace88("menu SetMenuItemInfoW mask/type", m->fMask, m->fType, NULL);
+    if (m && m->cbSize >= 44 && (m->fMask & (RX_MIIM_TYPE | RX_MIIM_FTYPE)) && (m->fType & MF_OWNERDRAW) && isbar88(h)) {
+        RX88_MII k;
+        memcpy(&k, m, m->cbSize < sizeof k ? m->cbSize : sizeof k);
+        k.fMask &= ~(RX_MIIM_TYPE | RX_MIIM_FTYPE);
+        mtrace88("menu bar item kept as text", m->fType, item, NULL);
+        if (!(k.fMask & ~0x20UL)) return TRUE;          /* nothing left (MIIM_DATA alone: for the drawing) */
+        return rex_SetMenuItemInfoW(h, item, bypos, &k);
+    }
     return rex_SetMenuItemInfoW(h, item, bypos, mii88(m, &c, b, 256, 1));
 }
 REXAPI BOOL WINAPI rex88_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)

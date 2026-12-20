@@ -970,6 +970,12 @@ int rexsh_sysinfo_override(const char *name)    /* asked by RexWantsOverride (sh
     return old_layout_host() && !lstrcmpA(name, "NtQuerySystemInformation");
 }
 static DWORD name_room(DWORD bytes) { return (bytes + sizeof(WCHAR) + 7) & ~7UL; }
+/* the process list of NT 3.1 gives the System process (id 7) no image name
+ * - Windows NT 4.0 and later call it "System", and programs show an unnamed
+ * one as the idle process (measured: Process Explorer listed "System Idle
+ * Process" twice on NT 3.1) */
+static const WCHAR g_sysname[] = L"System";
+#define SYS_NAME_LEN 12
 static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
 {
     DWORD rlen = 0, off, need = 0, o = 0; BYTE *raw = sysprocs(&rlen); int nt3 = LOBYTE(LOWORD(GetVersion())) < 4;
@@ -980,7 +986,7 @@ static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
         if (!l) break;
         n = RD(raw + off, SP_NTHREADS);
         if (SP_THREADS + n * ST_SIZE > l) n = (l - SP_THREADS) / ST_SIZE;
-        need += NEW_HDR + n * ST_SIZE + name_room(*(WORD *)(raw + off + SP_NAME));
+        need += NEW_HDR + n * ST_SIZE + name_room(*(WORD *)(raw + off + SP_NAME) ? *(WORD *)(raw + off + SP_NAME) : SYS_NAME_LEN);
         if (!RD(raw + off, 0)) break;
         off += l;
     }
@@ -994,6 +1000,7 @@ static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
         if (SP_THREADS + n * ST_SIZE > l) n = (l - SP_THREADS) / ST_SIZE;
         nl = *(WORD *)(e + SP_NAME); nm = (const BYTE *)(ULONG_PTR)RD(e, SP_NAME + 4);
         if (!(nl && nm >= raw && nm + nl <= raw + rlen)) nl = 0;
+        if (!nl && RD(e, SP_PID)) { nm = (const BYTE *)g_sysname; nl = SYS_NAME_LEN; }   /* NT 3.1's System process: no name */
         size = NEW_HDR + n * ST_SIZE + name_room(nl);
         last = !RD(e, 0);
         memset(d, 0, size);

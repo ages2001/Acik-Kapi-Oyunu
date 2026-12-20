@@ -52,10 +52,11 @@ typedef struct rex_tpinst {         /* PTP_CALLBACK_INSTANCE */
 } REX_TPI;
 
 typedef void (CALLBACK *REX_WORKCB)(REX_TPI *, PVOID, void *);
+typedef void (CALLBACK *REX_SIMPLECB)(void *inst, PVOID ctx);   /* PTP_SIMPLE_CALLBACK */
 typedef void (CALLBACK *REX_WAITCB)(REX_TPI *, PVOID, void *, DWORD);
 
 typedef struct rex_tp {
-    int kind;                   /* 1 work, 2 timer, 3 wait */
+    int kind;                   /* 1 work, 2 timer, 3 wait, 4 simple callback */
     void *cb; PVOID ctx;
     LONG pending;               /* queued or running callbacks */
     LONG closing;
@@ -120,6 +121,7 @@ static void tp_fire(REX_TP *t, DWORD waitres)
     REX_TPI i;
     memset(&i, 0, sizeof i);
     if (t->kind == 3) ((REX_WAITCB)t->cb)(&i, t->ctx, t, waitres);
+    else if (t->kind == 4) ((REX_SIMPLECB)t->cb)(&i, t->ctx);
     else              ((REX_WORKCB)t->cb)(&i, t->ctx, t);
     tpi_finish(&i);
 }
@@ -153,29 +155,32 @@ static void CALLBACK tq_thunk(PVOID p, BOOLEAN timedout)
     tp_end(t);
 }
 
-/* thread fallback for one armed timer or wait */
+/* thread fallback for one armed timer or wait: what the thread needs is
+ * given to it when it is made (a disarm can come before the thread runs and
+ * clears t->cancel; the thread waits on its own copy) */
+typedef struct { REX_TP *t; HANDLE cancel, obj; DWORD due, period; } REX_ARM;
 static DWORD WINAPI arm_thread(PVOID p)
 {
-    REX_TP *t = (REX_TP *)p;
-    HANDLE cancel = t->cancel;
-    DWORD wait = t->due;
-    tp_begin(t);                             /* the armed thread counts */
+    REX_ARM a = *(REX_ARM *)p;
+    REX_TP *t = a.t;
+    DWORD wait = a.due;                      /* (tp_arm counted this thread already) */
+    LocalFree(p);
     for (;;) {
         DWORD r;
         if (t->kind == 3) {
-            HANDLE hs[2]; hs[0] = cancel; hs[1] = t->obj;
+            HANDLE hs[2]; hs[0] = a.cancel; hs[1] = a.obj;
             r = WaitForMultipleObjects(2, hs, FALSE, wait);
-            if (r == WAIT_OBJECT_0) break;
+            if (r == WAIT_OBJECT_0 || r == WAIT_FAILED) break;
             if (!t->closing) tp_fire(t, r == WAIT_TIMEOUT ? WAIT_TIMEOUT : WAIT_OBJECT_0);
             break;                           /* waits are one-shot */
         }
-        r = WaitForSingleObject(cancel, wait);
-        if (r == WAIT_OBJECT_0) break;
+        r = WaitForSingleObject(a.cancel, wait);
+        if (r != WAIT_TIMEOUT) break;
         if (!t->closing) tp_fire(t, 0);
-        if (!t->period) break;
-        wait = t->period;
+        if (!a.period) break;
+        wait = a.period;
     }
-    CloseHandle(cancel);
+    CloseHandle(a.cancel);
     tp_end(t);
     return 0;
 }
@@ -198,11 +203,16 @@ static void tp_arm(REX_TP *t, DWORD due, DWORD period, HANDLE obj)
     if (t->kind == 2 && ct && ct(&t->timer, NULL, tq_thunk, t, due, period, 0x10)) return;
     if (t->kind == 3 && rw && rw(&t->timer, obj, tq_thunk, t, due, 0x08 | 0x10)) return;
     {   /* WT_EXECUTEONLYONCE | WT_EXECUTELONGFUNCTION above; thread here */
-        DWORD id; HANDLE th;
+        DWORD id; HANDLE th; REX_ARM *a = (REX_ARM *)LocalAlloc(LPTR, sizeof *a);
+        if (!a) return;
         t->cancel = CreateEventA(NULL, TRUE, FALSE, NULL);
         t->due = due; t->period = period; t->obj = obj;
-        th = CreateThread(NULL, 0, arm_thread, t, 0, &id);
-        if (th) CloseHandle(th); else { CloseHandle(t->cancel); t->cancel = NULL; }
+        a->t = t; a->cancel = t->cancel; a->obj = obj; a->due = due; a->period = period;
+        /* the armed thread counts from here: a Close* before the thread runs
+         * must not free what it is about to read */
+        tp_begin(t);
+        th = CreateThread(NULL, 0, arm_thread, a, 0, &id);
+        if (th) CloseHandle(th); else { CloseHandle(t->cancel); t->cancel = NULL; LocalFree(a); tp_end(t); }
     }
 }
 
@@ -233,8 +243,11 @@ REXAPI void WINAPI rex_SubmitThreadpoolWork(void *w)
 
 REXAPI BOOL WINAPI rex_TrySubmitThreadpoolCallback(void *cb, PVOID ctx, void *env)
 {   /* a one-shot work item that frees itself; the simple callback takes
-     * (instance, context) - the extra third argument is harmless here */
-    REX_TP *t = tp_new(1, cb, ctx);
+     * (instance, context) and, being CALLBACK (stdcall), removes two
+     * arguments only - it is called with two (kind 4).  Measured: a third one
+     * left the stack 4 bytes off, and Process Explorer's work thread on NT 3.1
+     * returned into a heap address */
+    REX_TP *t = tp_new(4, cb, ctx);
     (void)env;
     if (!t) return FALSE;
     t->closing = 1;
