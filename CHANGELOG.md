@@ -29,6 +29,22 @@ Windows 95 loader's rules for patched images. **by ages2001**
   counter.  REXK starts with Windows and also when it is first called as
   an import.  Verified on NT 3.1: CPU-Z 3.02 with its cpuz170 driver.
 - Kernel object names with "Global\\" / "Local\\" work before Windows 2000.
+- **Drivers loaded with NtLoadDriver** (Process Explorer writes its service
+  key itself): REXSHIM prepares the image like a service's, gives NT 3.x an
+  image path its kernel opens (`\\SystemRoot\\...` / `\\DosDevices\\X:\\...`, 8.3),
+  and where the caller's token has no SeLoadDriverPrivilege (an NT 3.1
+  administrator's has none) lets the service controller load it.
+  NtUnloadDriver likewise.  REXLDR prepares a program again from its
+  original when an older RetroExtender prepared it.
+- REXK: PsLookupProcessByProcessId, IoThreadToProcess, KeStackAttachProcess /
+  KeUnstackDetachProcess (on KeAttachProcess), SePrivilegeCheck, ObCloseHandle,
+  strncpy_s on NT 3.1; ObOpenObjectByName answers STATUS_NOT_IMPLEMENTED there
+  (NT 3.1 exports no lookup by name).  Verified with DRVPROBE on NT 3.1.
+- Known limit: Process Explorer's own driver refuses every Windows before XP
+  (it checks for build 2600 and reads XP's KTHREAD layout: KernelStack at
+  +0x28 on XP, +0x17C on NT 3.1, from NT 3.1's context switch).  Process
+  Explorer runs on NT 3.1 without it, as it does on XP for a user who may not
+  load drivers.
 - GetLogicalProcessorInformation(Ex), processor groups and NUMA functions
   answer for one group and one node from CPUID.
 - **Known programs** (`rexldr.c`, `tools/mkapps.py`, `APPS\`): a program

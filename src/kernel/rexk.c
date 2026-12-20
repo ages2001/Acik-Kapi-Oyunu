@@ -322,6 +322,16 @@ static void data_default(int k)
     else if (!rk_strcmp(rk_name[k], "NtBuildNumber")) { rkx_version(&a, &b, &c); d[0] = 0xF0000000UL | c; }
 }
 
+/* a name of REXK's table, for REXK's own versions (rexkx.c): what a driver
+ * importing it would get, NULL where neither the system nor REXK has it */
+PVOID rk_find(const char *name)
+{
+    int k;
+    for (k = 0; k < rk_count; k++)
+        if (!rk_strcmp(name, rk_name[k]))
+            return rk_kind[k] == 'D' ? (PVOID)rk_data[k] : rk_slot[k] == (PVOID)rk_absent ? NULL : rk_slot[k];
+    return NULL;
+}
 static void fill_table(void)
 {
     int k, i;

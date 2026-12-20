@@ -615,7 +615,7 @@ static int rexh_svc(const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;
     return !lstrcmpA(fn, "CreateServiceW") || !lstrcmpA(fn, "CreateServiceA") ||
-           !lstrcmpA(fn, "StartServiceW") || !lstrcmpA(fn, "StartServiceA");
+           !lstrcmpA(fn, "StartServiceW") || !lstrcmpA(fn, "StartServiceA") || !lstrcmpA(fn, "NtLoadDriver") || !lstrcmpA(fn, "NtUnloadDriver");
 }
 /* shimapi96.c: kernel object names with "Global\\" / "Local\\" before Windows 2000 */
 static int rexh_objns(const char *fn)

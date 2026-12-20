@@ -95,6 +95,24 @@ static int rx_upper(int c) { return (c >= 'a' && c <= 'z') ? c - 32 : c; }
 
 /* ===================== C run-time (cdecl) ===================== */
 void *__cdecl rk_impl_memset(void *d, int c, size_t n) { unsigned char *p = d; while (n--) *p++ = (unsigned char)c; return d; }
+/* strncpy_s (secure CRT): 0, EINVAL 22, ERANGE 34, STRUNCATE 80 */
+int __cdecl rk_impl_strncpy_s(char *d, size_t dsz, const char *s, size_t cnt)
+{
+    size_t n = 0;
+    if (!d || !dsz) return 22;
+    if (!s) { d[0] = 0; return 22; }
+    if (cnt == (size_t)-1) {                                    /* _TRUNCATE */
+        while (n < dsz - 1 && s[n]) { d[n] = s[n]; n++; }
+        d[n] = 0;
+        return s[n] ? 80 : 0;
+    }
+    while (n < cnt && s[n]) n++;
+    if (n >= dsz) { d[0] = 0; return 34; }
+    { size_t i; for (i = 0; i < n; i++) d[i] = s[i]; }
+    d[n] = 0;
+    return 0;
+}
+
 void *__cdecl rk_impl_memcpy(void *d, const void *s, size_t n) { unsigned char *p = d; const unsigned char *q = s; while (n--) *p++ = *q++; return d; }
 void *__cdecl rk_impl_memmove(void *d, const void *s, size_t n)
 {
@@ -653,6 +671,142 @@ HANDLE NTAPI rk_impl_PsGetThreadProcessId(PETHREAD t) { return rkx_tidoff >= 4 ?
 ULONG NTAPI rk_impl_PsGetCurrentProcessSessionId(VOID) { return 0; }   /* no sessions before Terminal Server */
 ULONG NTAPI rk_impl_PsGetProcessSessionId(PEPROCESS p) { (void)p; return 0; }
 
+/* Process Explorer's driver (PROCEXP152.SYS) on NT 3.1, which exports none
+ * of these.  What they call is found when REXK starts: by name from the
+ * system (s_host) or REXK's own table (rk_find: ZwOpenProcess, a service
+ * NT 3.1 does not export, through its number). */
+PVOID rk_find(const char *name);                                /* rexk.c */
+static PVOID (*s_host)(const char *);
+typedef struct { HANDLE UniqueProcess, UniqueThread; } RX_CID;
+typedef NTSTATUS (NTAPI *t_ZwOpenProcess)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, RX_CID *);
+typedef NTSTATUS (NTAPI *t_ObRefByHandle)(HANDLE, ACCESS_MASK, POBJECT_TYPE, KPROCESSOR_MODE, PVOID *, PVOID);
+typedef NTSTATUS (NTAPI *t_ZwClose)(HANDLE);
+typedef PEPROCESS (NTAPI *t_IoGetCurrentProcess)(VOID);
+typedef VOID (NTAPI *t_KeAttachProcess)(PVOID);
+typedef VOID (NTAPI *t_KeDetachProcess)(VOID);
+typedef BOOLEAN (NTAPI *t_SeSinglePrivilegeCheck)(LUID, KPROCESSOR_MODE);
+
+/* the process of a process id: opened by its client id (NtOpenProcess, which
+ * NT 3.1 has as a service) and the handle turned into a reference.  The
+ * handle lives in the current process for that moment only. */
+NTSTATUS NTAPI rk_impl_PsLookupProcessByProcessId(HANDLE pid, PEPROCESS *out)
+{
+    t_ZwOpenProcess op = (t_ZwOpenProcess)rk_find("ZwOpenProcess");
+    t_ObRefByHandle rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle");
+    t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
+    POBJECT_TYPE *pt = (POBJECT_TYPE *)s_host("PsProcessType");
+    OBJECT_ATTRIBUTES oa; RX_CID cid; HANDLE h; NTSTATUS st; PVOID o = NULL;
+    if (!out) return STATUS_INVALID_PARAMETER;
+    *out = NULL;
+    if (!op || !rb || !cl || !pt) return STATUS_NOT_IMPLEMENTED;
+    if (s_KeGetCurrentIrql() != PASSIVE_LEVEL) return STATUS_NOT_IMPLEMENTED;
+    InitializeObjectAttributes(&oa, NULL, 0, NULL, NULL);
+    cid.UniqueProcess = pid; cid.UniqueThread = NULL;
+    st = op(&h, 0x0400 /* PROCESS_QUERY_INFORMATION */, &oa, &cid);
+    if (!NT_SUCCESS(st)) return STATUS_INVALID_PARAMETER;      /* what Windows XP answers for an unknown id */
+    st = rb(h, 0, *pt, KernelMode, &o, NULL);
+    cl(h);
+    if (NT_SUCCESS(st)) *out = (PEPROCESS)o;
+    return st;
+}
+
+/* the process a thread belongs to: by the process id in the thread's client
+ * id (offset found by REXK's calibration), not referenced, as on Windows XP.
+ * Before the calibration only the current thread is answered, with the
+ * process it runs in (IoGetCurrentProcess). */
+PEPROCESS NTAPI rk_impl_IoThreadToProcess(PETHREAD t)
+{
+    PEPROCESS p = NULL;
+    if (rkx_tidoff >= 4 && NT_SUCCESS(rk_impl_PsLookupProcessByProcessId(*(HANDLE *)((PUCHAR)t + rkx_tidoff - 4), &p))) {
+        s_ObDereferenceObject(p);
+        return p;
+    }
+    if ((PKTHREAD)t == s_KeGetCurrentThread()) return ((t_IoGetCurrentProcess)s_host("IoGetCurrentProcess"))();
+    return NULL;
+}
+
+/* KeStackAttachProcess on KeAttachProcess, which does not nest: a thread
+ * that is attached already is detached first and attached back to that
+ * process afterwards.  The KAPC_STATE (24 bytes) keeps what to undo.  Whether
+ * the thread is attached is known by its own process (IoThreadToProcess) at
+ * PASSIVE_LEVEL; above it the thread is taken as not attached. */
+typedef struct { ULONG mark; PEPROCESS prev; } RX_APCST;
+#define RX_ATT_NONE  0x6E6F7852UL                               /* 'Rxno' nothing done */
+#define RX_ATT_OWN   0x776F7852UL                               /* 'Rxow' attached from its own process */
+#define RX_ATT_PREV  0x72707852UL                               /* 'Rxpr' was attached to prev */
+VOID NTAPI rk_impl_KeStackAttachProcess(PEPROCESS p, PVOID state)
+{
+    RX_APCST *a = (RX_APCST *)state;
+    t_IoGetCurrentProcess cur = (t_IoGetCurrentProcess)s_host("IoGetCurrentProcess");
+    t_KeAttachProcess at = (t_KeAttachProcess)s_host("KeAttachProcess");
+    t_KeDetachProcess dt = (t_KeDetachProcess)s_host("KeDetachProcess");
+    PEPROCESS now = cur(), own = NULL;
+    a->mark = RX_ATT_NONE; a->prev = NULL;
+    if (p == now) return;
+    if (s_KeGetCurrentIrql() == PASSIVE_LEVEL) own = rk_impl_IoThreadToProcess((PETHREAD)s_KeGetCurrentThread());
+    if (own && own != now) {                                    /* attached to another one */
+        dt();
+        a->prev = now;
+        if (p != own) at(p);
+        a->mark = RX_ATT_PREV;
+        return;
+    }
+    at(p);
+    a->mark = RX_ATT_OWN;
+}
+VOID NTAPI rk_impl_KeUnstackDetachProcess(PVOID state)
+{
+    RX_APCST *a = (RX_APCST *)state;
+    t_KeAttachProcess at = (t_KeAttachProcess)s_host("KeAttachProcess");
+    t_KeDetachProcess dt = (t_KeDetachProcess)s_host("KeDetachProcess");
+    t_IoGetCurrentProcess cur = (t_IoGetCurrentProcess)s_host("IoGetCurrentProcess");
+    if (a->mark == RX_ATT_OWN) dt();
+    else if (a->mark == RX_ATT_PREV) {
+        PEPROCESS own = rk_impl_IoThreadToProcess((PETHREAD)s_KeGetCurrentThread());
+        if (cur() != own) dt();
+        if (a->prev) at(a->prev);
+    }
+    a->mark = RX_ATT_NONE;
+}
+
+/* SePrivilegeCheck on SeSinglePrivilegeCheck, which judges the current
+ * thread's subject - the one a driver captures with SeCaptureSubjectContext
+ * when it calls this; from KernelMode every privilege is held (as on XP) */
+BOOLEAN NTAPI rk_impl_SePrivilegeCheck(PPRIVILEGE_SET set, PVOID subj, KPROCESSOR_MODE mode)
+{
+    t_SeSinglePrivilegeCheck one = (t_SeSinglePrivilegeCheck)s_host("SeSinglePrivilegeCheck");
+    ULONG i, have = 0;
+    (void)subj;
+    if (!set) return FALSE;
+    for (i = 0; i < set->PrivilegeCount; i++) {
+        BOOLEAN ok = mode == KernelMode || (one && one(set->Privilege[i].Luid, mode));
+        if (ok) { set->Privilege[i].Attributes |= SE_PRIVILEGE_USED_FOR_ACCESS; have++; }
+    }
+    if (set->Control & PRIVILEGE_SET_ALL_NECESSARY) return have == set->PrivilegeCount;
+    return have > 0;
+}
+
+/* ObCloseHandle: NT 3.1 has one handle table per process, kernel handles
+ * included - ZwClose */
+NTSTATUS NTAPI rk_impl_ObCloseHandle(HANDLE h, KPROCESSOR_MODE mode)
+{
+    (void)mode;
+    return ((t_ZwClose)s_host("ZwClose"))(h);
+}
+
+/* ObOpenObjectByName: NT 3.1's kernel exports no way to look an object up by
+ * name for an object of any type (no ObReferenceObjectByName either); the
+ * caller gets the failure it must handle anyway.  Measured: Process
+ * Explorer's driver opens "\ObjectTypes\Mutant" so and goes on without it. */
+NTSTATUS NTAPI rk_impl_ObOpenObjectByName(PVOID oa, PVOID type, KPROCESSOR_MODE mode, PVOID as, ACCESS_MASK acc,
+                                          PVOID parse, PHANDLE h)
+{
+    (void)oa; (void)type; (void)mode; (void)as; (void)acc; (void)parse;
+    if (h) *h = NULL;
+    return STATUS_NOT_IMPLEMENTED;
+}
+
+
 /* ===================== Rtl ===================== */
 typedef struct { ULONG size, major, minor, build, platform; WCHAR csd[128]; USHORT spmaj, spmin, suite; UCHAR type, res; } RX_OSVI;
 NTSTATUS NTAPI rk_impl_RtlGetVersion(RX_OSVI *v)
@@ -1103,7 +1257,8 @@ const RX_IMPL rkx_impl[] = {
     I(KeEnterCriticalRegion), I(KeAreApcsDisabled), I(KeInitializeTimerEx), I(KeSetTimerEx), I(KeSaveFloatingPointState),
     I(KeRestoreFloatingPointState), I(ExIsProcessorFeaturePresent), I(ExSetTimerResolution),
     I(PsGetCurrentThread), I(PsGetProcessId), I(PsGetCurrentThreadId), I(PsGetThreadId), I(PsGetThreadProcessId),
-    I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId),
+    I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess),
+    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(strncpy_s),
     I(RtlGetVersion), I(VerSetConditionMask), I(RtlVerifyVersionInfo), I(RtlTestBit), I(RtlSetBit), I(RtlClearBit),
     I(RtlFindMostSignificantBit), I(RtlFindLeastSignificantBit), I(RtlCreateUnicodeString), I(RtlDowncaseUnicodeString),
     I(RtlUnicodeStringToInteger), I(RtlInt64ToUnicodeString), I(RtlStringFromGUID), I(RtlGUIDFromString), I(RtlHashUnicodeString),
@@ -1120,6 +1275,7 @@ typedef PVOID (*RX_HOST)(const char *);
 void rkx_init(RX_HOST h)
 {
 #define H(n) s_##n = (t_##n)h(#n)
+    s_host = h;
     PUCHAR p; ULONG *nb; int i;
     H(KeAcquireSpinLock); H(KeReleaseSpinLock); H(IoCallDriver); H(ObReferenceObjectByPointer); H(ObDereferenceObject);
     s_KeAcquireSpinLockAtDpcLevel = (t_KeSpinLockDpc)h("KeAcquireSpinLockAtDpcLevel");

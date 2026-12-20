@@ -238,6 +238,18 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 }
 
 /* Does the PE file have REX's section already (patched before)? */
+/* is FILE older than the REXSHIM.DLL of RetroExtender's folder? */
+static int older_than_shim(const char *file, const char *instdir)
+{
+    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
+    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
+    h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
+    if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
+        CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
+    if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
+    if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
+    return older;
+}
 static int has_rex_section(const char *path)
 {
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
@@ -668,6 +680,13 @@ static int prep_locked(const char *instdir, const char *arg)
          * comes back and is prepared for this one */
         SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
         if (CopyFileA(backup, path, FALSE)) ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0);
+    }
+    if (has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFF && older_than_shim(path, instdir)) {
+        /* prepared by an older RetroExtender: functions REXSHIM has taken over
+         * since (NtLoadDriver, for Process Explorer's driver) reach the program
+         * only if its imports are redirected again - from the original */
+        SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+        if (CopyFileA(backup, path, FALSE)) ldr_trace("REXLDR prepares again (older REX)", path, 0, 0);
     }
     if (has_rex_section(path)) {
         /* prepared before: the runtime beside it follows REX's own (an update of RetroExtender) */

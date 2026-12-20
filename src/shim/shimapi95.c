@@ -214,9 +214,162 @@ REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
     return StartServiceA(s, n, a);
 }
 
+/* NtLoadDriver("\Registry\Machine\System\CurrentControlSet\Services\X"):
+ * Process Explorer writes the service key itself and loads its driver this
+ * way, with no service controller (measured: PROCEXP152.SYS, ImagePath
+ * "\??\C:\...").  The image is prepared like a service's, and on NT 3.x the
+ * key gets an image path that kernel can open: "\SystemRoot\..." inside the
+ * Windows folder, "\DosDevices\X:\..." elsewhere, in 8.3 where the long
+ * names are RetroExtender's. */
+typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } RX95_USTR;
+static void kimg95(const WCHAR *img, WCHAR *nb)
+{
+    char f[MAX_PATH], sb[MAX_PATH], sb2[MAX_PATH], win[MAX_PATH]; const char *sp; int wl;
+    nb[0] = 0;
+    if (!file_of95(img, f) || f[1] != ':') return;
+    sp = short95(f, sb);
+    wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (wl > 0 && wl < MAX_PATH && win[wl - 1] == '\\') win[--wl] = 0;
+    { int q; for (q = 0; q < wl && sp[q]; q++) sb2[q] = sp[q]; sb2[q] = 0; }
+    if (wl > 0 && lstrlenA(sp) > wl && !lstrcmpiA(sb2, win) && sp[wl] == '\\') {
+        lstrcpyW(nb, L"\\SystemRoot");
+        MultiByteToWideChar(CP_ACP, 0, sp + wl, -1, nb + 11, MAX_PATH);
+    } else {
+        lstrcpyW(nb, L"\\DosDevices\\");
+        MultiByteToWideChar(CP_ACP, 0, sp, -1, nb + 12, MAX_PATH);
+    }
+}
+/* for the trace of a refused NtLoadDriver: the privileges of the caller's
+ * token as a bit mask by LUID (SeLoadDriverPrivilege is 10); *en gets the
+ * enabled ones.  0xFFFFFFFF: the token could not be read */
+static DWORD priv95(DWORD *en)
+{
+    HANDLE t; BYTE b[1024]; DWORD n = 0, i, r = 0xFFFFFFFFUL; TOKEN_PRIVILEGES *tp = (TOKEN_PRIVILEGES *)b;
+    *en = 0;
+    if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &t) && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t))
+        return r;
+    if (GetTokenInformation(t, TokenPrivileges, b, sizeof b, &n)) {
+        r = 0;
+        for (i = 0; i < tp->PrivilegeCount; i++)
+            if (tp->Privileges[i].Luid.LowPart < 32 && !tp->Privileges[i].Luid.HighPart) {
+                r |= 1UL << tp->Privileges[i].Luid.LowPart;
+                if (tp->Privileges[i].Attributes & SE_PRIVILEGE_ENABLED) *en |= 1UL << tp->Privileges[i].Luid.LowPart;
+            }
+    }
+    CloseHandle(t);
+    return r;
+}
+/* The caller's token has no SeLoadDriverPrivilege (measured on NT 3.1: an
+ * administrator's token lacks it there, LUID 10 missing; Windows XP gives it
+ * to administrators): the service controller, which runs as the system, loads
+ * the driver instead - for a user allowed to create and start services, as an
+ * administrator is.  The key the program wrote is the service's; the service
+ * controller learns of it by CreateService (it reads the keys only when
+ * Windows starts) with the image as it takes it (img95). */
+static WCHAR *svcname95(const RX95_USTR *svc, WCHAR *out)
+{
+    int n = svc->Length / 2, i = n;
+    while (i > 0 && svc->Buffer[i - 1] != '\\') i--;
+    if (n - i <= 0 || n - i >= 256) return NULL;
+    { int q; for (q = 0; q < n - i; q++) out[q] = svc->Buffer[i + q]; out[n - i] = 0; }
+    return out;
+}
+static LONG scm_load95(const RX95_USTR *svc, const WCHAR *img)
+{
+    WCHAR name[256], nb[MAX_PATH + 16]; SC_HANDLE m, h; LONG st = (LONG)0xC0000061L; DWORD e;
+    if (!svcname95(svc, name)) return st;
+    m = OpenSCManagerW(NULL, NULL, SC_MANAGER_CREATE_SERVICE | SC_MANAGER_CONNECT);
+    if (!m) { rexsh_trace("kernel driver: service controller refused", "", GetLastError(), 0); return st; }
+    h = OpenServiceW(m, name, SERVICE_START | SERVICE_CHANGE_CONFIG | SERVICE_QUERY_STATUS);
+    if (h && img) ChangeServiceConfigW(h, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL,
+                                       img95(img, nb), NULL, NULL, NULL, NULL, NULL, NULL);
+    if (!h && img)
+        h = CreateServiceW(m, name, name, SERVICE_START | SERVICE_CHANGE_CONFIG | SERVICE_QUERY_STATUS,
+                           SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, img95(img, nb),
+                           NULL, NULL, NULL, NULL, NULL);
+    if (h) {
+        if (StartServiceW(h, 0, NULL)) st = 0;
+        else if ((e = GetLastError()) == ERROR_SERVICE_ALREADY_RUNNING) st = (LONG)0xC000010EL;   /* STATUS_IMAGE_ALREADY_LOADED */
+        else rexsh_trace("kernel driver: StartService", "", e, 0);
+        CloseServiceHandle(h);
+    } else rexsh_trace("kernel driver: CreateService", "", GetLastError(), 0);
+    CloseServiceHandle(m);
+    return st;
+}
+REXAPI LONG WINAPI rex_NtLoadDriver(RX95_USTR *svc)
+{
+    typedef LONG (WINAPI *F)(RX95_USTR *);
+    F f = (F)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtLoadDriver");
+    WCHAR img[MAX_PATH + 16]; int have = 0;
+    if (!f) return (LONG)0xC0000002L;                   /* STATUS_NOT_IMPLEMENTED */
+    if (old95() && svc && svc->Buffer && svc->Length / 2 < 300) {
+        WCHAR k[320]; const WCHAR *name; int n = svc->Length / 2;
+        HKEY h; DWORD t = 0, sz; WCHAR nb[MAX_PATH + 16];
+        static const WCHAR pre[] = L"\\Registry\\Machine\\";
+        { int q; for (q = 0; q < n; q++) k[q] = svc->Buffer[q]; k[n] = 0; }
+        if (!nicmp95(k, pre, 18)) {
+            name = k + 18;
+            if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, name, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &h) == ERROR_SUCCESS) {
+                sz = sizeof img - 2 * sizeof(WCHAR);
+                if (RegQueryValueExW(h, L"ImagePath", NULL, &t, (LPBYTE)img, &sz) == ERROR_SUCCESS &&
+                    (t == REG_SZ || t == REG_EXPAND_SZ)) {
+                    img[sz / 2] = 0;
+                    have = 1;
+                    prepsys95(img);
+                    if (nt3x95()) {
+                        kimg95(img, nb);
+                        if (nb[0] && lstrcmpiW(nb, img)) {
+                            char a[MAX_PATH + 16];
+                            RegSetValueExW(h, L"ImagePath", 0, t, (const BYTE *)nb, (DWORD)(lstrlenW(nb) + 1) * 2);
+                            WideCharToMultiByte(CP_ACP, 0, nb, -1, a, sizeof a, NULL, NULL);
+                            rexsh_trace("kernel driver: NtLoadDriver image path", a, 0, 0);
+                        }
+                    }
+                }
+                RegCloseKey(h);
+            }
+        }
+    }
+    {
+        LONG st = f(svc);
+        char a[320]; WideCharToMultiByte(CP_ACP, 0, svc && svc->Buffer ? svc->Buffer : L"", svc ? svc->Length / 2 : 0, a, 300, NULL, NULL);
+        a[svc && svc->Length / 2 < 300 ? svc->Length / 2 : 0] = 0;
+        rexsh_trace("kernel driver: NtLoadDriver", a, (DWORD)st, 0);
+        if (st == (LONG)0xC0000061L && old95() && svc && svc->Buffer) {   /* STATUS_PRIVILEGE_NOT_HELD */
+            DWORD en, hv = priv95(&en);
+            rexsh_trace("kernel driver: privileges held / enabled (bits by LUID; load driver = 10)", "", hv, en);
+            st = scm_load95(svc, have ? img : NULL);
+            rexsh_trace("kernel driver: loaded by the service controller", a, (DWORD)st, 0);
+        }
+        return st;
+    }
+}
+
+/* NtUnloadDriver of a driver the service controller loaded (above) */
+REXAPI LONG WINAPI rex_NtUnloadDriver(RX95_USTR *svc)
+{
+    typedef LONG (WINAPI *F)(RX95_USTR *);
+    F f = (F)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtUnloadDriver");
+    LONG st;
+    if (!f) return (LONG)0xC0000002L;
+    st = f(svc);
+    if (st == (LONG)0xC0000061L && old95() && svc && svc->Buffer) {
+        WCHAR name[256]; SC_HANDLE m, h; SERVICE_STATUS ss;
+        if (svcname95(svc, name) && (m = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT)) != NULL) {
+            if ((h = OpenServiceW(m, name, SERVICE_STOP)) != NULL) {
+                if (ControlService(h, SERVICE_CONTROL_STOP, &ss)) st = 0;
+                CloseServiceHandle(h);
+            }
+            CloseServiceHandle(m);
+        }
+        rexsh_trace("kernel driver: stopped by the service controller", "", (DWORD)st, 0);
+    }
+    return st;
+}
+
 int rexsh_svc_override(const char *name)
 {
     if (!old95()) return 0;
     return !lstrcmpA(name, "CreateServiceW") || !lstrcmpA(name, "CreateServiceA") ||
-           !lstrcmpA(name, "StartServiceW") || !lstrcmpA(name, "StartServiceA");
+           !lstrcmpA(name, "StartServiceW") || !lstrcmpA(name, "StartServiceA") || !lstrcmpA(name, "NtLoadDriver") || !lstrcmpA(name, "NtUnloadDriver");
 }

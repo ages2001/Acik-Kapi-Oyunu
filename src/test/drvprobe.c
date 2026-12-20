@@ -14,6 +14,13 @@
 
 typedef PVOID (NTAPI *rt_alloc)(POOL_TYPE, SIZE_T, ULONG);
 
+/* (ntifs.h - not in the headers this is built with) */
+typedef struct { ULONG r[6]; } RX_APC_STATE;                     /* KAPC_STATE, 24 bytes on x86 */
+NTKERNELAPI NTSTATUS NTAPI PsLookupProcessByProcessId(HANDLE, PEPROCESS *);
+NTKERNELAPI PEPROCESS NTAPI IoThreadToProcess(PETHREAD);
+NTKERNELAPI VOID NTAPI KeStackAttachProcess(PVOID, RX_APC_STATE *);
+NTKERNELAPI VOID NTAPI KeUnstackDetachProcess(RX_APC_STATE *);
+NTKERNELAPI BOOLEAN NTAPI SePrivilegeCheck(PPRIVILEGE_SET, PSECURITY_SUBJECT_CONTEXT, KPROCESSOR_MODE);   /* (ntifs.h) */
 static char *put(char *p, char *end, const char *s)
 {
     while (*s && p < end - 1) *p++ = *s++;
@@ -82,6 +89,31 @@ static ULONG run(char *out, ULONG cap, ULONG pid)
         a = fn(PagedPool, 32, 'tXeR');
         p = line(p, end, "  ... call through it", (ULONG)(ULONG_PTR)a, a != NULL);
         if (a) ExFreePoolWithTag(a, 'tXeR');
+    }
+    {   /* what Process Explorer's driver imports (REXK's own on NT 3.1) */
+        PEPROCESS me = IoGetCurrentProcess(), pr = NULL, sys = PsInitialSystemProcess; NTSTATUS st; RX_APC_STATE as;
+        SECURITY_SUBJECT_CONTEXT sc; PRIVILEGE_SET ps; BOOLEAN b; int ok1, ok2;
+        st = PsLookupProcessByProcessId((HANDLE)(ULONG_PTR)pid, &pr);
+        p = line(p, end, "PsLookupProcessByProcessId(caller)", (ULONG)st, NT_SUCCESS(st) && pr == me);
+        if (NT_SUCCESS(st)) ObDereferenceObject(pr);
+        st = PsLookupProcessByProcessId((HANDLE)(ULONG_PTR)0x7FFFFFF0UL, &pr);
+        p = line(p, end, "  ... an unknown id", (ULONG)st, st == STATUS_INVALID_PARAMETER);
+        pr = IoThreadToProcess(PsGetCurrentThread());
+        p = line(p, end, "IoThreadToProcess(current thread)", (ULONG)(ULONG_PTR)pr, pr == me);
+        KeStackAttachProcess(sys, &as);
+        ok1 = IoGetCurrentProcess() == sys;
+        KeUnstackDetachProcess(&as);
+        ok2 = IoGetCurrentProcess() == me;
+        p = line(p, end, "KeStackAttachProcess(System) / KeUnstackDetachProcess", (ULONG)(ok1 * 2 + ok2), ok1 && ok2 && sys != me);
+        SeCaptureSubjectContext(&sc);
+        ps.PrivilegeCount = 1; ps.Control = PRIVILEGE_SET_ALL_NECESSARY;
+        ps.Privilege[0].Luid.LowPart = 23; ps.Privilege[0].Luid.HighPart = 0; ps.Privilege[0].Attributes = 0;   /* SeChangeNotifyPrivilege */
+        b = SePrivilegeCheck(&ps, &sc, UserMode);
+        p = line(p, end, "SePrivilegeCheck(SeChangeNotifyPrivilege)", ps.Privilege[0].Attributes, b && (ps.Privilege[0].Attributes & SE_PRIVILEGE_USED_FOR_ACCESS));
+        ps.Privilege[0].Luid.LowPart = 2; ps.Privilege[0].Attributes = 0;                                       /* SeCreateTokenPrivilege */
+        b = SePrivilegeCheck(&ps, &sc, UserMode);
+        p = line(p, end, "  ... SeCreateTokenPrivilege (not held)", b, !b);
+        SeReleaseSubjectContext(&sc);
     }
     return (ULONG)(p - out) + 1;
 }

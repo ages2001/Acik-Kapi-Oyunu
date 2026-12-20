@@ -568,7 +568,7 @@ D IoStatisticsLock
 F IoStopTimer
 F IoSynchronousInvalidateDeviceRelations
 F IoSynchronousPageWrite
-F IoThreadToProcess
+I IoThreadToProcess
 F IoUnregisterFileSystem
 F IoUnregisterFsRegistrationChange
 F IoUnregisterPlugPlayNotification
@@ -760,7 +760,7 @@ F KeSetTimeIncrement
 F KeSetTimer
 I KeSetTimerEx
 F KeSetTimeUpdateNotifyRoutine
-F KeStackAttachProcess
+I KeStackAttachProcess
 F KeStallExecutionProcessor
 F KeSynchronizeExecution
 F KeTerminateThread
@@ -768,7 +768,7 @@ J KeTickCount
 D KeTimeIncrement
 F KeTryToAcquireQueuedSpinLock
 F KeTryToAcquireQueuedSpinLockRaiseToSynch
-F KeUnstackDetachProcess
+I KeUnstackDetachProcess
 F KeUpdateRunTime
 F KeUpdateSystemTime
 F KeUserModeCallback
@@ -955,7 +955,7 @@ F NtWriteFile
 F ObAssignSecurity
 F ObCheckCreateObjectAccess
 F ObCheckObjectAccess
-F ObCloseHandle
+I ObCloseHandle
 F ObCreateObject
 F ObCreateObjectType
 F ObDereferenceObject
@@ -969,7 +969,7 @@ F ObInsertObject
 F ObIsDosDeviceLocallyMapped
 F ObLogSecurityDescriptor
 F ObMakeTemporaryObject
-F ObOpenObjectByName
+I ObOpenObjectByName
 F ObOpenObjectByPointer
 F ObQueryNameString
 F ObQueryObjectAuditingByHandle
@@ -1058,7 +1058,7 @@ F PsIsSystemThread
 F PsIsThreadImpersonating
 F PsIsThreadTerminating
 D PsJobType
-F PsLookupProcessByProcessId
+I PsLookupProcessByProcessId
 F PsLookupProcessThreadByCid
 F PsLookupThreadByThreadId
 D PsProcessType
@@ -1415,7 +1415,7 @@ F SeLockSubjectContext
 F SeMarkLogonSessionForTerminationNotification
 F SeOpenObjectAuditAlarm
 F SeOpenObjectForDeleteAuditAlarm
-F SePrivilegeCheck
+I SePrivilegeCheck
 F SePrivilegeObjectAuditAlarm
 D SePublicDefaultDacl
 F SeQueryAuthenticationIdToken
@@ -1449,6 +1449,7 @@ I strlen
 I strncat
 I strncmp
 F strncpy
+I strncpy_s
 I strrchr
 I strspn
 F strstr

@@ -202,8 +202,7 @@ PASS78(NtQueryInformationThread, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), 
 PASS78(NtSetInformationProcess, (HANDLE h, int c, PVOID b, ULONG l), (h, c, b, l))
 PASS78(NtOpenSymbolicLinkObject, (PHANDLE h, DWORD a, PVOID oa), (h, a, oa))
 PASS78(NtQuerySymbolicLinkObject, (HANDLE h, PVOID s, PULONG r), (h, s, r))
-PASS78(NtLoadDriver, (PVOID s), (s))
-PASS78(NtUnloadDriver, (PVOID s), (s))
+/* NtLoadDriver / NtUnloadDriver: shimapi95.c (a program's kernel driver) */
 
 /* the debug buffer: NT 3.5+ have the real ones; elsewhere an empty buffer
  * (the RTL_DEBUG_INFORMATION header is zero: no modules, heaps or locks) */
