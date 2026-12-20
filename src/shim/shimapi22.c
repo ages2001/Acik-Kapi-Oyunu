@@ -456,6 +456,7 @@ static int mdimenu22(HWND h, WPARAM *w, LPARAM l)
     (void)l;
     return 1;
 }
+static HWND tbfwd22(HWND h, UINT m, LPARAM l);
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
@@ -464,6 +465,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
+    if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
     r = SendMessageA(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
@@ -484,6 +486,34 @@ static void msgtrace22n(HWND h, UINT m, LPARAM l)
     c[0] = 0; GetClassNameA(h, c, sizeof c);
     rexsh_trace("SendMessage WM_NOTIFY code", c, (DWORD)((NMHDR *)l)->code, (DWORD)(ULONG_PTR)((NMHDR *)l)->hwndFrom);
 }
+/* WM_NOTIFY from a toolbar's child window (a combo box put in the toolbar):
+ * Windows' toolbar passes it on to the toolbar's parent; ReactOS's, which
+ * RetroExtender gives NT 3.x (RXCOMCTL), keeps all but its own tooltip
+ * notifications (measured: 7-Zip File Manager's address box, a ComboBoxEx in
+ * a toolbar, sent CBEN_ENDEDITW to the toolbar on Enter on NT 3.1 and the
+ * panel never saw it - Enter did nothing).  Such a notification goes to the
+ * toolbar's parent here, as on Windows.  The sender need not be the toolbar's
+ * child any more: 7-Zip makes the box in the toolbar and its rebar band takes
+ * it over (measured: the box's parent was the rebar), the box still notifies
+ * the toolbar, and on Windows the toolbar's parent (the rebar) passes it on. */
+static void msgtrace22x(const char *what, HWND a, HWND b)
+{
+    static int on = -1;
+    if (on < 0) { char v[4]; on = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (on) rexsh_trace(what, "", (DWORD)(ULONG_PTR)a, (DWORD)(ULONG_PTR)b);
+}
+static HWND tbfwd22(HWND h, UINT m, LPARAM l)
+{
+    char c[24]; NMHDR *n = (NMHDR *)l; HWND p;
+    if (m != WM_NOTIFY || !l || IsBadReadPtr((void *)l, sizeof(NMHDR))) return NULL;
+    if (!n->hwndFrom || n->hwndFrom == h || ((int)n->code <= -520 && (int)n->code >= -549)) return NULL;   /* TTN_* */
+    c[0] = 0; GetClassNameA(h, c, sizeof c);
+    if (lstrcmpiA(c, "ToolbarWindow32")) return NULL;
+    { char k[24]; k[0] = 0; GetClassNameA(n->hwndFrom, k, sizeof k); if (!lstrcmpiA(k, "tooltips_class32")) return NULL; }
+    p = GetParent(h);
+    msgtrace22x("WM_NOTIFY to a toolbar: passed to its parent", n->hwndFrom, p);
+    return p;
+}
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
@@ -492,6 +522,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
+    if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
     r = SendMessageW(h, m, w, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
