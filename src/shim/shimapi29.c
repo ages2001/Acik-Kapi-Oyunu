@@ -1073,6 +1073,42 @@ static LONG procs_from_toolhelp(BYTE *out, ULONG len, ULONG *ret)
     tab_free(&procs); tab_free(&thr);
     return st;
 }
+/* NtQuerySystemInformation, class 16 (SystemHandleInformation): NT 3.1's
+ * entries are 24 bytes - process id, a second process id (the creator's,
+ * 0 for some of the system's), 0, then type, attributes, handle value,
+ * object and access as in the 16-byte entry of NT 4.0 and later (measured:
+ * 963 entries in 23116 bytes; HNDTEST).  Programs read the 16-byte entry
+ * (Process Explorer's handle list stayed empty): the list is given in it. */
+static LONG handles_16(LONG (WINAPI *q)(int, PVOID, ULONG, PULONG), BYTE *out, ULONG len, ULONG *ret)
+{
+    ULONG size = 0x10000, got = 0, n, i; BYTE *raw; LONG st;
+    for (;;) {
+        raw = (BYTE *)HeapAlloc(GetProcessHeap(), 0, size);
+        if (!raw) return ST_NOMEM;
+        got = 0; st = q(16, raw, size, &got);
+        if (st >= 0) break;
+        HeapFree(GetProcessHeap(), 0, raw);
+        if (st != ST_INFO_LEN || size >= 0x4000000UL) return st;
+        size *= 2;
+    }
+    n = *(ULONG *)raw;
+    if (got < 4 || got > size || n == 0 || (got - 4) / n != 24 || (got - 4) % 24) {
+        /* not the 24-byte form: the system's answer as it is */
+        HeapFree(GetProcessHeap(), 0, raw);
+        return q(16, out, len, ret);
+    }
+    if (ret) *ret = 4 + n * 16;
+    if (!out || len < 4 + n * 16) { HeapFree(GetProcessHeap(), 0, raw); return ST_INFO_LEN; }
+    *(ULONG *)out = n;
+    for (i = 0; i < n; i++) {
+        const BYTE *e = raw + 4 + i * 24; BYTE *d = out + 4 + i * 16;
+        *(ULONG *)d = *(const ULONG *)e;                     /* process id */
+        memcpy(d + 4, e + 12, 12);                           /* type, attributes, handle, object, access */
+    }
+    HeapFree(GetProcessHeap(), 0, raw);
+    return 0;
+}
+
 REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, PULONG ret)
 {
     typedef LONG (WINAPI *NQSI)(int, PVOID, ULONG, PULONG);
@@ -1081,6 +1117,8 @@ REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, P
         if (!q) return procs_from_toolhelp((BYTE *)buf, len, ret);
         if (old_layout_host()) return procs_from_nt((BYTE *)buf, len, ret);
     }
+    if (cls == 16 && q && sizeof(void *) == 4 && LOBYTE(LOWORD(GetVersion())) < 4)
+        return handles_16(q, (BYTE *)buf, len, ret);
     if (q) return q(cls, buf, len, ret);
     if (ret) *ret = 0;
     return ST_NOTIMPL;
