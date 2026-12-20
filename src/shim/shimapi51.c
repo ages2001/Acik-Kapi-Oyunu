@@ -531,6 +531,47 @@ static void prep51(const WCHAR *path)
     rexsh_trace("shell link: target prepared", f, 0, 0);
     SetLastError(e);
 }
+/* A link file of those folders deleted (a setup program taking a component
+ * away deletes its .lnk): its Program Manager item goes too.  Measured: ImDisk
+ * Toolkit's setup removed MountImg.exe and "Mount Image File.lnk", the item
+ * stayed in Program Manager and gave "Cannot find file". */
+void rexsh_link_deleted_w(const WCHAR *file)
+{
+    static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };
+    WCHAR d[MAX_PATH], group[MAX_PATH], name[MAX_PATH]; const WCHAR *sub = NULL;
+    char g[MAX_PATH + 2], nm[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH * 2 + 32];
+    int k, kind = -1; DWORD inst = 0; HCONV conv; HSZ svc;
+    if (!file || is9x51() || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;
+    k = wlen51(file);
+    if (k < 5 || file[k - 4] != '.' || (file[k - 3] | 32) != 'l' || (file[k - 2] | 32) != 'n' || (file[k - 1] | 32) != 'k') return;
+    for (k = 0; k < 4 && !sub; k++)
+        if (rex_SHGetFolderPathW(NULL, dirs[k], NULL, 0, d) == S_OK && (sub = below51(file, d)) != NULL) kind = k;
+    if (!sub) return;
+    wcpy51(group, sub, MAX_PATH);
+    for (k = 0; group[k] && group[k] != '\\'; k++) ;
+    if (group[k]) group[k] = 0; else wcpy51(group, L"Programs", MAX_PATH);
+    if (kind >= 2) wcpy51(group, L"Startup", MAX_PATH);
+    k = wlen51(file);
+    while (k > 0 && file[k - 1] != '\\') k--;
+    wcpy51(name, file + k, MAX_PATH);
+    k = wlen51(name);
+    if (k > 4) name[k - 4] = 0;
+    w2a51(group, tmp, sizeof tmp); arg51(g, sizeof g, tmp);
+    w2a51(name, tmp, sizeof tmp); arg51(nm, sizeof nm, tmp);
+    if (DdeInitializeA(&inst, dde51, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) return;
+    svc = DdeCreateStringHandleA(inst, "PROGMAN", CP_WINANSI);
+    conv = DdeConnect(inst, svc, svc, NULL);
+    DdeFreeStringHandle(inst, svc);
+    if (conv) {
+        wsprintfA(c2, "[ShowGroup(%s,1)]", g);
+        if (exec51(inst, conv, c2)) {
+            wsprintfA(c2, "[DeleteItem(%s)]", nm);
+            if (exec51(inst, conv, c2)) rexsh_trace("shell link: Program Manager item removed", c2, 0, 0);
+        }
+        DdeDisconnect(conv);
+    }
+    DdeUninitialize(inst);
+}
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */

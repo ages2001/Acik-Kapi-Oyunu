@@ -207,8 +207,6 @@ DWORD WINAPI rexb_RegQueryMultipleValuesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3
 DWORD WINAPI rexb_RegQueryReflectionKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
 DWORD WINAPI rexb_RegRenameKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
 DWORD WINAPI rexb_RegSetKeyValueA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
-PVOID WINAPI rexb_RegisterServiceCtrlHandlerExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_RegisterServiceCtrlHandlerExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 DWORD WINAPI rexb_RegisterTraceGuidsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
 BOOL WINAPI rexb_SaferCloseLevel(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SaferComputeTokenFromLevel(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

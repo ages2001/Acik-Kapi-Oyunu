@@ -2037,6 +2037,16 @@ SetupPromptReboot                        rex_SetupPromptReboot
 PathIsDirectoryEmptyW                    rex_PathIsDirectoryEmptyW
 PathIsDirectoryEmptyA                    rex_PathIsDirectoryEmptyA
 NtSignalAndWaitForSingleObject           rex_NtSignalAndWaitForSingleObject
+# shimapi99.c: PathIsDirectoryEmpty, NtSignalAndWaitForSingleObject
+RegisterServiceCtrlHandlerExW            rex_RegisterServiceCtrlHandlerExW
+RegisterServiceCtrlHandlerExA            rex_RegisterServiceCtrlHandlerExA
+# shimapi99.c: service dispatch
+StartServiceCtrlDispatcherW              rex_StartServiceCtrlDispatcherW
+StartServiceCtrlDispatcherA              rex_StartServiceCtrlDispatcherA
+RegisterServiceCtrlHandlerW              rex_RegisterServiceCtrlHandlerW
+RegisterServiceCtrlHandlerA              rex_RegisterServiceCtrlHandlerA
+# shimapi99.c: service status
+SetServiceStatus                         rex_SetServiceStatus
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -2234,8 +2244,6 @@ RegQueryMultipleValuesW                          rexb_RegQueryMultipleValuesW
 RegQueryReflectionKey                            rexb_RegQueryReflectionKey
 RegRenameKey                                     rexb_RegRenameKey
 RegSetKeyValueA                                  rexb_RegSetKeyValueA
-RegisterServiceCtrlHandlerExA                    rexb_RegisterServiceCtrlHandlerExA
-RegisterServiceCtrlHandlerExW                    rexb_RegisterServiceCtrlHandlerExW
 RegisterTraceGuidsA                              rexb_RegisterTraceGuidsA
 SaferCloseLevel                                  rexb_SaferCloseLevel
 SaferComputeTokenFromLevel                       rexb_SaferComputeTokenFromLevel

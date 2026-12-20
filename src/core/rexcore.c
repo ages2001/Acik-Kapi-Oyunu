@@ -1376,6 +1376,36 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     return 1;
 }
 
+/* FORMAT on NT 3.x knows no /Y (answer "yes" without asking) nor /C
+ * (compression) - it stops with "Invalid parameter" (measured on NT 3.1 with
+ * ImDisk's RAM disk tool: "format.com R: /fs:NTFS /q /y" -> "the volume cannot
+ * be formatted").  The switches are taken off here and the answers /Y stands
+ * for are given on FORMAT's standard input: "Y" to go on, an empty volume
+ * label.  1: OUT holds the new command line. */
+static int fmt31_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
+{
+    const WCHAR *p, *t; WCHAR name[MAX_PATH]; int n = 0, o = 0, changed = 0;
+    if (!nt3x() || !cmd) return 0;
+    p = cmd;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) name[n++] = *p++; if (*p == '"') p++; }
+    else while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH - 1) name[n++] = *p++;
+    name[n] = 0;
+    if (app && app[0]) { for (n = 0; app[n] && n < MAX_PATH - 1; n++) name[n] = app[n]; name[n] = 0; }
+    for (t = name + lstrlenW(name); t > name && t[-1] != '\\' && t[-1] != '/'; t--) ;
+    if (lstrcmpiW(t, L"format.com") && lstrcmpiW(t, L"format") && lstrcmpiW(t, L"format.exe")) return 0;
+    if ((int)(p - cmd) >= cap) return 0;
+    for (o = 0; cmd + o < p; o++) out[o] = cmd[o];
+    while (*p && o < cap - 2) {
+        if ((*p == '/' || *p == '-') && (p[1] == 'y' || p[1] == 'Y' || p[1] == 'c' || p[1] == 'C') &&
+            (p[2] == 0 || p[2] == ' ' || p[2] == '\t') && (p == cmd || p[-1] == ' ' || p[-1] == '\t')) {
+            p += 2; changed = 1; continue;
+        }
+        out[o++] = *p++;
+    }
+    out[o] = 0;
+    return changed;
+}
 /* Long names on NT 3.1's FAT drives (REXSHIM's shimapi90.c keeps a short
  * name for each): the program, its directory and the program token of the
  * command line in their short form.  0: nothing changed. */
@@ -1681,10 +1711,21 @@ static FARPROC shell_real(const char *name)
     }
     return f;
 }
+/* "runas" (Vista's UAC elevation; Windows 2000's Run As dialog) on a system
+ * that has neither: the program is opened with the user's own rights.
+ * Measured: ImDisk Toolkit's RamDiskUI, told Windows 7 by the compatibility
+ * mode, restarts itself with ShellExecute "runas" and quits - on NT 3.1
+ * nothing came up at all. */
+static int norunas(void)
+{
+    DWORD v = GetVersion();
+    return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;
+}
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
     static P real; if (!real) real = (P)shell_real("ShellExecuteExW");
+    if (e && e->cb >= sizeof *e && e->verb && !lstrcmpiW(e->verb, L"runas") && norunas()) e->verb = NULL;
     if (e && e->cb >= sizeof *e) follow_shell_w(e->verb, e->file, e->dir);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     return real(e);
@@ -1693,6 +1734,7 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIA *);
     static P real; if (!real) real = (P)shell_real("ShellExecuteExA");
+    if (e && e->cb >= sizeof *e && e->verb && !lstrcmpiA(e->verb, "runas") && norunas()) e->verb = NULL;
     if (e && e->cb >= sizeof *e) follow_shell_a(e->verb, e->file, e->dir);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     return real(e);
@@ -1701,14 +1743,24 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
 {
     typedef HINSTANCE (WINAPI *P)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
     static P real; if (!real) real = (P)shell_real("ShellExecuteW");
+    if (verb && !lstrcmpiW(verb, L"runas") && norunas()) verb = NULL;
     follow_shell_w(verb, file, dir);
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
-    return real(h, verb, file, params, dir, show);
+    {
+        HINSTANCE r = real(h, verb, file, params, dir, show);
+        if ((INT_PTR)r <= 32) {
+            char a[MAX_PATH]; a[0] = 0;
+            if (file) WideCharToMultiByte(CP_ACP, 0, file, -1, a, MAX_PATH, NULL, NULL);
+            rexc_trace("ShellExecuteW failed", a, (DWORD)(INT_PTR)r, GetLastError());
+        }
+        return r;
+    }
 }
 HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR params, LPCSTR dir, INT show)
 {
     typedef HINSTANCE (WINAPI *P)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
     static P real; if (!real) real = (P)shell_real("ShellExecuteA");
+    if (verb && !lstrcmpiA(verb, "runas") && norunas()) verb = NULL;
     follow_shell_a(verb, file, dir);
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     return real(h, verb, file, params, dir, show);
@@ -1772,9 +1824,45 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
         follow_child_w(app, cmd);
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
         {
-            char *ea = env_nt31(env, &flags);
-            ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
-            if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
+            static WCHAR fcmd[2048]; HANDLE rd = NULL, nul = NULL; STARTUPINFOW fsi;
+            if (fmt31_w(app, cmd, fcmd, 2048)) {
+                /* FORMAT's questions answered on its standard input */
+                SECURITY_ATTRIBUTES sa; HANDLE wr; DWORD w;
+                sa.nLength = sizeof sa; sa.lpSecurityDescriptor = NULL; sa.bInheritHandle = TRUE;
+                if (CreatePipe(&rd, &wr, &sa, 0)) {
+                    WriteFile(wr, "Y\r\n\r\n", 6, &w, NULL);
+                    CloseHandle(wr);
+                    memset(&fsi, 0, sizeof fsi);
+                    if (si) memcpy(&fsi, si, si->cb < sizeof fsi ? si->cb : sizeof fsi);
+                    fsi.cb = sizeof fsi;
+                    if (!(fsi.dwFlags & STARTF_USESTDHANDLES)) {
+                        fsi.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+                        fsi.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+                    }
+                    /* a GUI program has no output handles to pass on: FORMAT's
+                     * ULIB then has no output stream and faults (measured on
+                     * NT 3.1, ULIB.DLL+0xC634) - its output goes to NUL */
+                    if (!fsi.hStdOutput || fsi.hStdOutput == INVALID_HANDLE_VALUE ||
+                        !fsi.hStdError || fsi.hStdError == INVALID_HANDLE_VALUE) {
+                        nul = CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                          &sa, OPEN_EXISTING, 0, NULL);
+                        if (nul == INVALID_HANDLE_VALUE) nul = NULL;
+                        if (!fsi.hStdOutput || fsi.hStdOutput == INVALID_HANDLE_VALUE) fsi.hStdOutput = nul;
+                        if (!fsi.hStdError || fsi.hStdError == INVALID_HANDLE_VALUE) fsi.hStdError = nul;
+                    }
+                    fsi.dwFlags |= STARTF_USESTDHANDLES;
+                    fsi.hStdInput = rd;
+                    si = &fsi; inh = TRUE; cmd = fcmd;
+                    rexc_trace("CreateProcess: FORMAT for NT 3.x (no /Y, /C; answers on its input)", "", 0, 0);
+                }
+            }
+            {
+                char *ea = env_nt31(env, &flags);
+                ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
+                if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
+            }
+            if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
+            if (nul) { DWORD e = GetLastError(); CloseHandle(nul); SetLastError(e); }
         }
         if (cmd2) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, cmd2); SetLastError(e); }
         {   /* REX_TRACE: every child process started, and every refusal */

@@ -595,6 +595,12 @@ static const char *const REX_SHIM_APIS[] = {
     "InstallHinfSectionW", "InstallHinfSectionA", "SetupPromptReboot",
     /* batch 99: PathIsDirectoryEmpty, NtSignalAndWaitForSingleObject */
     "PathIsDirectoryEmptyW", "PathIsDirectoryEmptyA", "NtSignalAndWaitForSingleObject",
+    /* batch 99: PathIsDirectoryEmpty, NtSignalAndWaitForSingleObject */
+    "RegisterServiceCtrlHandlerExW", "RegisterServiceCtrlHandlerExA",
+    /* batch 99: service dispatch */
+    "StartServiceCtrlDispatcherW", "StartServiceCtrlDispatcherA", "RegisterServiceCtrlHandlerW", "RegisterServiceCtrlHandlerA",
+    /* batch 99: service status */
+    "SetServiceStatus",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -139,8 +139,25 @@ REXAPI BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR t, LPCWSTR d, LPSECURITY_ATTRI
 { PW(a, t); NW(b, d); return CreateDirectoryExW(a_, b_, sa); }
 REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return RemoveDirectoryW(b_); }
 REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d) { PA(b, d); return RemoveDirectoryA(b_); }
-REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f) { PW(b, f); return DeleteFileW(b_); }
-REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f) { PA(b, f); return DeleteFileA(b_); }
+void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
+REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
+{
+    BOOL r; PW(b, f);
+    r = DeleteFileW(b_);
+    if (f) { DWORD e = GetLastError(); rexsh_link_deleted_w(f); SetLastError(e); }
+    return r;
+}
+REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f)
+{
+    BOOL r; PA(b, f);
+    r = DeleteFileA(b_);
+    if (f) {
+        WCHAR w[MAX_PATH]; DWORD e = GetLastError();
+        if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) rexsh_link_deleted_w(w);
+        SetLastError(e);
+    }
+    return r;
+}
 REXAPI DWORD WINAPI rex_GetFileAttributesW(LPCWSTR f) { PW(b, f); return GetFileAttributesW(b_); }
 REXAPI DWORD WINAPI rex_GetFileAttributesA(LPCSTR f) { PA(b, f); return GetFileAttributesA(b_); }
 REXAPI BOOL WINAPI rex_SetFileAttributesW(LPCWSTR f, DWORD a) { PW(b, f); return SetFileAttributesW(b_, a); }

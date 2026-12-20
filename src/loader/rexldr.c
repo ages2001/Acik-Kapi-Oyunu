@@ -250,6 +250,46 @@ static int older_than_shim(const char *file, const char *instdir)
     if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
     return older;
 }
+/* the original back over a prepared program; a program that is running (a
+ * service started at boot, ImDisk's RAM disk starter on NT 3.1) cannot be
+ * written but can be renamed: it moves into _REX\ (NAME.EXE as NAME.REX), deleted now
+ * or at the next start of Windows */
+/* a file that is in use (a program or DLL of a running service) cannot be
+ * written but can be renamed: it moves into bdir (NAME.EXE as NAME.REX,
+ * NAME.DLL as NAME.RDL), deleted now or at the next start of Windows.
+ * 1: path is free to be written (it was not in use, or was moved aside) */
+static int free_busy(const char *path, const char *bdir)
+{
+    char old[MAX_PATH], b[MAX_PATH], *dot; HANDLE h;
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    h = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); return 1; }
+    if (GetFileAttributesA(path) == 0xFFFFFFFF) return 1;
+    rex_strlcpy(b, rex_basename(path), MAX_PATH - 5);
+    dot = strrchr(b, '.');
+    if (dot) {
+        char e1 = dot[1] ? dot[1] : 'X', e2 = dot[1] && dot[2] ? dot[2] : 'X';
+        dot[1] = 'R'; dot[2] = e1; dot[3] = e2; dot[4] = 0;
+    } else lstrcatA(b, ".RXO");
+    CreateDirectoryA(bdir, NULL);
+    rex_path_join(bdir, b, old, MAX_PATH);
+    SetFileAttributesA(old, FILE_ATTRIBUTE_NORMAL);
+    if (!DeleteFileA(old)) MoveFileExA(old, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+    if (!MoveFileA(path, old)) return 0;
+    if (!DeleteFileA(old)) MoveFileExA(old, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+    ldr_trace("REXLDR: in use - renamed aside", old, 0, 0);
+    return 1;
+}
+
+/* the original back over a prepared program, also one that is running (a
+ * service started at boot, ImDisk's RAM disk starter on NT 3.1) */
+static int restore_orig(const char *backup, const char *path, const char *bdir)
+{
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    if (CopyFileA(backup, path, FALSE)) return 1;
+    return free_busy(path, bdir) && CopyFileA(backup, path, FALSE);
+}
+
 static int has_rex_section(const char *path)
 {
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
@@ -284,7 +324,12 @@ static void deploy(const char *instdir, const char *dir, const char *name)
     rex_path_join(instdir, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
-    if (!file_newer(d, s)) CopyFileA(s, d, FALSE);
+    if (!file_newer(d, s) && !CopyFileA(s, d, FALSE)) {
+        /* in use by a running program (a service): moved aside, then copied */
+        char bd[MAX_PATH];
+        rex_path_join(dir, "_REX", bd, MAX_PATH);
+        if (free_busy(d, bd)) CopyFileA(s, d, FALSE);
+    }
 }
 
 /* the ReactOS runtime DLLs of REXLDR's ROSRT\ folder that the system has no
@@ -340,6 +385,11 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (!older) continue;
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
+                    {
+                        char bd[MAX_PATH];
+                        rex_path_join(dir, "_REX", bd, MAX_PATH);
+                        free_busy(d, bd);
+                    }
                 }
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
@@ -678,15 +728,14 @@ static int prep_locked(const char *instdir, const char *arg)
         /* prepared on another system (a disk two Windows versions share):
          * the imports were redirected for that system's DLLs - the original
          * comes back and is prepared for this one */
-        SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
-        if (CopyFileA(backup, path, FALSE)) ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0);
+        if (restore_orig(backup, path, bdir)) ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0);
     }
     if (has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFF && older_than_shim(path, instdir)) {
         /* prepared by an older RetroExtender: functions REXSHIM has taken over
          * since (NtLoadDriver, for Process Explorer's driver) reach the program
          * only if its imports are redirected again - from the original */
-        SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
-        if (CopyFileA(backup, path, FALSE)) ldr_trace("REXLDR prepares again (older REX)", path, 0, 0);
+        if (restore_orig(backup, path, bdir)) ldr_trace("REXLDR prepares again (older REX)", path, 0, 0);
+        else ldr_trace("REXLDR cannot prepare again (older REX)", path, GetLastError(), 0);
     }
     if (has_rex_section(path)) {
         /* prepared before: the runtime beside it follows REX's own (an update of RetroExtender) */
