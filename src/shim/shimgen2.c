@@ -1378,7 +1378,6 @@ BOOL WINAPI rexb_FindNextVolumeMountPointW(DWORD a0, DWORD a1, DWORD a2) { (void
 DWORD WINAPI rexb_FindStringOrdinal(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_FindVolumeMountPointClose(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_FreeUserPhysicalPages(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-DWORD WINAPI rexb_GetActiveProcessorGroupCount(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_GetAppContainerAce(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 HRESULT WINAPI rexb_GetApplicationRecoveryCallback(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_GetCachedSigningLevel(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -1432,11 +1431,8 @@ BOOL WINAPI rexb_GetFirmwareType(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_N
 DWORD WINAPI rexb_GetFullPathNameTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 DWORD WINAPI rexb_GetFullPathNameTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 DWORD WINAPI rexb_GetLargePageMinimum(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-BOOL WINAPI rexb_GetLogicalProcessorInformationEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_GetLongPathNameTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 DWORD WINAPI rexb_GetLongPathNameTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_GetMaximumProcessorCount(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_GetMaximumProcessorGroupCount(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_GetMemoryErrorHandlingCapabilities(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_GetNLSVersion(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_GetNLSVersionEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -1444,16 +1440,6 @@ BOOL WINAPI rexb_GetNamedPipeClientComputerNameA(DWORD a0, DWORD a1, DWORD a2) {
 BOOL WINAPI rexb_GetNamedPipeClientComputerNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_GetNamedPipeClientSessionId(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_GetNamedPipeServerSessionId(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaAvailableMemoryNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaAvailableMemoryNodeEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaHighestNodeNumber(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaNodeNumberFromHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaNodeProcessorMask(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaNodeProcessorMaskEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaProcessorNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaProcessorNodeEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaProximityNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetNumaProximityNodeEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_GetNumberFormatA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_GetOverlappedResultEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_GetPrivateProfileSectionNamesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
@@ -1602,7 +1588,6 @@ BOOL WINAPI rexb_SetStdHandleEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)
 BOOL WINAPI rexb_SetSystemFileCacheSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetSystemPowerState(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetSystemTimeAdjustment(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetThreadGroupAffinity(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetThreadIdealProcessorEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetThreadInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetThreadPriorityBoost(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

@@ -89,6 +89,7 @@ static ULONG s_major = 3, s_minor = 10, s_build = 528;
 /* ---- small library ---- */
 static SIZE_T rx_strlen(const char *s) { SIZE_T n = 0; while (s[n]) n++; return n; }
 static SIZE_T rx_wcslen(const WCHAR *s) { SIZE_T n = 0; while (s[n]) n++; return n; }
+static int rk_strcmp97(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return (unsigned char)*a - (unsigned char)*b; }
 static int rx_lower(int c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
 static int rx_upper(int c) { return (c >= 'a' && c <= 'z') ? c - 32 : c; }
 
@@ -1001,6 +1002,50 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
 }
 extern void rk_impl_RexKDriverEntry(void);
 
+/* ===================== the performance counter on NT 3.x =====================
+ * NT 3.x's HAL counts with the 8254 timer and the clock interrupt: with
+ * interrupts off (HIGH_LEVEL) the count does not move.  Measured: CPU-Z's
+ * driver raises to HIGH_LEVEL, reads an MSR and waits 5 ms on
+ * KeQueryPerformanceCounter - on NT 3.1 for ever (the system stood still).
+ * With a time stamp counter REXK counts with it instead, its rate measured
+ * against the system's counter when REXK starts. */
+typedef LARGE_INTEGER (NTAPI *t_KeQueryPerformanceCounter)(PLARGE_INTEGER);
+typedef VOID (NTAPI *t_KeStallExecutionProcessor)(ULONG);
+static t_KeQueryPerformanceCounter s_qpc;
+static ULONGLONG s_tscfreq;
+static ULONGLONG rdtsc97(void) { ULONG lo, hi; __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi)); return ((ULONGLONG)hi << 32) | lo; }
+static void tsc_calibrate(PVOID (*h)(const char *))
+{
+    t_KeStallExecutionProcessor stall = (t_KeStallExecutionProcessor)h("KeStallExecutionProcessor");
+    ULONG a, b, c, d; LARGE_INTEGER f, p0, p1; ULONGLONG t0, t1;
+    s_qpc = (t_KeQueryPerformanceCounter)h("KeQueryPerformanceCounter");
+    if (!s_qpc || !stall || s_major >= 4) return;                 /* NT 4.0 and later: the system's */
+    __asm__ volatile ("pushfl; popl %%eax; movl %%eax, %%ecx; xorl $0x200000, %%eax; pushl %%eax; popfl; pushfl; popl %%eax; pushl %%ecx; popfl; xorl %%ecx, %%eax"
+                      : "=a"(a) : : "ecx");
+    if (!(a & 0x200000)) return;
+    __asm__ volatile ("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(1));
+    if (!(d & 0x10)) return;                                      /* no TSC */
+    p0 = s_qpc(&f); t0 = rdtsc97();
+    stall(50000); stall(50000);
+    p1 = s_qpc(NULL); t1 = rdtsc97();
+    if (f.QuadPart <= 0 || p1.QuadPart <= p0.QuadPart || t1 <= t0) return;
+    s_tscfreq = (t1 - t0) * (ULONGLONG)f.QuadPart / (ULONGLONG)(p1.QuadPart - p0.QuadPart);
+}
+LARGE_INTEGER NTAPI rk_impl_KeQueryPerformanceCounter(PLARGE_INTEGER freq)
+{
+    LARGE_INTEGER r;
+    if (!s_tscfreq) return s_qpc(freq);
+    if (freq) freq->QuadPart = (LONGLONG)s_tscfreq;
+    r.QuadPart = (LONGLONG)rdtsc97();
+    return r;
+}
+/* functions REXK answers itself even where the system has them */
+const struct { const char *n; PVOID f; } rkx_over[] = {
+    { "KeQueryPerformanceCounter", (PVOID)rk_impl_KeQueryPerformanceCounter },
+    { NULL, NULL }
+};
+int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : 0; }
+
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
 #define I(x) { #x, (PVOID)rk_impl_##x }
@@ -1109,5 +1154,6 @@ void rkx_init(RX_HOST h)
     if (s_build >= 2600) { s_major = 5; s_minor = 1; } else if (s_build >= 2195) { s_major = 5; s_minor = 0; }
     else if (s_build >= 1381) { s_major = 4; s_minor = 0; } else if (s_build >= 1057) { s_major = 3; s_minor = 51; }
     else if (s_build >= 807) { s_major = 3; s_minor = 50; } else { s_major = 3; s_minor = 10; }
+    tsc_calibrate(h);
 }
 void rkx_version(PULONG maj, PULONG min, PULONG build) { *maj = s_major; *min = s_minor; *build = s_build; }

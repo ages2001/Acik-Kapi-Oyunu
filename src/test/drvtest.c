@@ -35,7 +35,7 @@ int main(int argc, char **argv)
         s = OpenServiceA(m, argv[3], SERVICE_ALL_ACCESS);
         SetLastError(0);
         ok = StartServiceA(s, 0, NULL);
-        fprintf(o, "StartServiceA=%d err=%lu\n", ok, GetLastError());
+        fprintf(o, "StartServiceA=%d err=%lu\n", ok, GetLastError()); fflush(o);
         if (ok && argc > 4) {
             char dev[96]; HANDLE d;
             sprintf(dev, "\\\\.\\%s", argv[4]);
@@ -50,7 +50,7 @@ int main(int argc, char **argv)
                 CloseHandle(d);
             }
         }
-        if (ok) { ok = ControlService(s, SERVICE_CONTROL_STOP, &st); fprintf(o, "ControlService(STOP)=%d err=%lu\n", ok, GetLastError()); }
+        { BOOL k = ControlService(s, SERVICE_CONTROL_STOP, &st); fprintf(o, "ControlService(STOP)=%d err=%lu\n", k, GetLastError()); fflush(o); }
         ok = DeleteService(s);
         fprintf(o, "DeleteService=%d err=%lu\n", ok, GetLastError());
         CloseServiceHandle(s);

@@ -1,0 +1,98 @@
+/*
+ * RetroExtender - REXSHIM: kernel object names with a namespace prefix.
+ *
+ * Copyright (C) 2026 ages2001
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 as published
+ * by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+ * for more details.
+ *
+ * Programs name their mutexes, events, semaphores and file mappings
+ * "Global\..." or "Local\..." (the Terminal Services namespaces of Windows
+ * 2000 and later).  Windows NT 3.x and 4.0 have one namespace and take the
+ * backslash as a path: the call fails (ERROR_PATH_NOT_FOUND).  Measured:
+ * CPU-Z makes its driver lock "Global\..." with CreateMutexA; on NT 3.1 the
+ * mutex was never made, and CPU-Z did not load its driver at all ("CPU-Z
+ * Errors").  Below Windows 2000 the prefix is dropped here, so every program
+ * using the same name - REX's or not - still meets the same object.
+ */
+#include <windows.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define REXAPI
+
+static int oldns96(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
+}
+static int pre96(const WCHAR *s, const char *p)
+{
+    int i;
+    for (i = 0; p[i]; i++) {
+        WCHAR c = s[i];
+        if (c >= 'a' && c <= 'z') c = (WCHAR)(c - 32);
+        if (c != (WCHAR)(p[i] >= 'a' && p[i] <= 'z' ? p[i] - 32 : p[i])) return 0;
+    }
+    return i;
+}
+/* the name without "Global\", "Local\" or "Session\<n>\" */
+LPCWSTR rexsh_objname_w(LPCWSTR n)
+{
+    int k;
+    if (!n || IsBadStringPtrW(n, 64) || !oldns96()) return n;
+    if ((k = pre96(n, "Global\\")) != 0 || (k = pre96(n, "Local\\")) != 0) return n + k;
+    if ((k = pre96(n, "Session\\")) != 0) {
+        const WCHAR *p = n + k;
+        while (*p >= '0' && *p <= '9') p++;
+        if (*p == '\\' && p > n + k) return p + 1;
+    }
+    return n;
+}
+LPCSTR rexsh_objname_a(LPCSTR n)
+{
+    WCHAR w[16]; int i;
+    if (!n || IsBadStringPtrA(n, 64) || !oldns96()) return n;
+    for (i = 0; i < 15 && n[i]; i++) w[i] = (WCHAR)(unsigned char)n[i];
+    w[i] = 0;
+    return n + (rexsh_objname_w(w) - w);
+}
+
+REXAPI HANDLE WINAPI rex_CreateMutexA(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCSTR n) { return CreateMutexA(sa, own, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_CreateMutexW(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCWSTR n) { return CreateMutexW(sa, own, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_OpenMutexA(DWORD acc, BOOL inh, LPCSTR n) { return OpenMutexA(acc, inh, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_OpenMutexW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenMutexW(acc, inh, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCSTR n) { return CreateEventA(sa, man, init, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCWSTR n) { return CreateEventW(sa, man, init, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_OpenEventA(DWORD acc, BOOL inh, LPCSTR n) { return OpenEventA(acc, inh, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_OpenEventW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenEventW(acc, inh, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_CreateSemaphoreA(LPSECURITY_ATTRIBUTES sa, LONG init, LONG max, LPCSTR n) { return CreateSemaphoreA(sa, init, max, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_CreateSemaphoreW(LPSECURITY_ATTRIBUTES sa, LONG init, LONG max, LPCWSTR n) { return CreateSemaphoreW(sa, init, max, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_OpenSemaphoreA(DWORD acc, BOOL inh, LPCSTR n) { return OpenSemaphoreA(acc, inh, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_OpenSemaphoreW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenSemaphoreW(acc, inh, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_CreateFileMappingA(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCSTR n)
+{ return CreateFileMappingA(f, sa, prot, hi, lo, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_CreateFileMappingW(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCWSTR n)
+{ return CreateFileMappingW(f, sa, prot, hi, lo, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_OpenFileMappingA(DWORD acc, BOOL inh, LPCSTR n) { return OpenFileMappingA(acc, inh, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_OpenFileMappingW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenFileMappingW(acc, inh, rexsh_objname_w(n)); }
+
+/* RexWantsOverride (shimapi17.c): the system has these, REXSHIM's go first */
+int rexsh_objns_override(const char *name)
+{
+    static const char *const fn[] = {
+        "CreateMutexA", "CreateMutexW", "OpenMutexA", "OpenMutexW", "CreateEventA", "CreateEventW", "OpenEventA",
+        "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW",
+        "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
+    };
+    int i;
+    if (!oldns96()) return 0;
+    for (i = 0; fn[i]; i++) if (!lstrcmpA(fn[i], name)) return 1;
+    return 0;
+}

@@ -424,7 +424,21 @@ static int rexk_running(const char *instdir)
     if (h2 == INVALID_HANDLE_VALUE || fd.nFileSizeLow != fs.nFileSizeLow ||
         CompareFileTime(&fd.ftLastWriteTime, &fs.ftLastWriteTime) < 0) {
         /* (a running REXK keeps its file open: the copy waits for the next start of Windows) */
-        if (!CopyFileA(src, dst, FALSE) && h2 == INVALID_HANDLE_VALUE) { rexsys_trace("REXK.SYS copy failed", dst, GetLastError(), 0); return 0; }
+        if (!CopyFileA(src, dst, FALSE)) {
+            if (h2 == INVALID_HANDLE_VALUE) { rexsys_trace("REXK.SYS copy failed", dst, GetLastError(), 0); return 0; }
+            /* the REXK running since the system started keeps its file: the new
+             * one waits beside it and takes its place when Windows next starts
+             * (MoveFileEx, before any driver loads) */
+            {
+                typedef BOOL (WINAPI *MFX)(LPCSTR, LPCSTR, DWORD);
+                MFX mfx = (MFX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
+                char nw[MAX_PATH];
+                lstrcpyA(nw, dst); lstrcpyA(nw + lstrlenA(nw) - 3, "NEW");
+                if (mfx && CopyFileA(src, nw, FALSE) && mfx(nw, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT))
+                    rexsys_trace("REXK.SYS in use: the new one replaces it when Windows starts again", nw, 0, 0);
+                else rexsys_trace("REXK.SYS in use and not replaced", dst, GetLastError(), 0);
+            }
+        }
     }
     {   /* the device class key drivers built with the WDK's IoCreateDeviceSecure
          * (wdmsec.lib) open; Windows NT 3.x has none - an empty key, as NT 4.0 has */
@@ -436,13 +450,22 @@ static int rexk_running(const char *instdir)
     }
     m = oscm(NULL, NULL, SC_MANAGER_ALL_ACCESS);
     if (!m) { rexsys_trace("service manager not reached", "", GetLastError(), 0); return 0; }
+    /* started with the system (SERVICE_SYSTEM_START): ready before the drivers
+     * bound to it that start at boot - and if one loads first anyway, REXK
+     * starts itself at its first call (rk_lazy, src/kernel/rexk.c) */
     s = osvc(m, "RexK", SERVICE_ALL_ACCESS);
-    if (!s) s = csvc(m, "RexK", "RetroExtender kernel layer", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER,
-                     SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, "\\SystemRoot\\System32\\drivers\\REXK.SYS",
-                     NULL, NULL, NULL, NULL, NULL);
     if (s) {
+        typedef BOOL (WINAPI *CHSC)(SC_HANDLE, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR);
+        CHSC ch = (CHSC)GetProcAddress(a, "ChangeServiceConfigA");
+        if (ch) ch(s, SERVICE_NO_CHANGE, SERVICE_SYSTEM_START, SERVICE_NO_CHANGE, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    } else s = csvc(m, "RexK", "RetroExtender kernel layer", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER,
+                    SERVICE_SYSTEM_START, SERVICE_ERROR_NORMAL, "\\SystemRoot\\System32\\drivers\\REXK.SYS",
+                    NULL, NULL, NULL, NULL, NULL);
+    if (s) {
+        /* a REXK the kernel already loaded as a driver's import refuses to
+         * start as a service - it runs all the same: not an error */
         if (ssvc(s, 0, NULL) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) ok = 1;
-        else rexsys_trace("RexK did not start", "", GetLastError(), 0);
+        else { rexsys_trace("RexK did not start as a service (in use as an import, or an error)", "", GetLastError(), 0); ok = 1; }
         clsv(s);
     } else rexsys_trace("RexK service not made", "", GetLastError(), 0);
     clsv(m);

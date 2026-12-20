@@ -585,6 +585,12 @@ static const char *const REX_SHIM_APIS[] = {
     "SetRectEmpty", "SetRect", "CopyRect", "IsRectEmpty", "InflateRect", "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect",
     /* batch 95: a program's kernel driver: REXLDR /PREPSYS, REXK.SYS */
     "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA",
+    /* batch 96: object names: Global\\ / Local\\ before Windows 2000 */
+    "CreateMutexA", "CreateMutexW", "OpenMutexA", "OpenMutexW", "CreateEventA", "CreateEventW", "OpenEventA", "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW", "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW",
+    /* batch 97: processor topology: GetLogicalProcessorInformation(Ex) from CPUID */
+    "GetLogicalProcessorInformationEx",
+    /* batch 97: processor groups and NUMA nodes: one group, one node */
+    "GetActiveProcessorGroupCount", "GetMaximumProcessorGroupCount", "GetMaximumProcessorCount", "GetNumaHighestNodeNumber", "GetNumaNodeProcessorMask", "GetNumaNodeProcessorMaskEx", "GetNumaProcessorNode", "GetNumaProcessorNodeEx", "GetNumaNodeNumberFromHandle", "GetNumaProximityNode", "GetNumaProximityNodeEx", "GetNumaAvailableMemoryNode", "GetNumaAvailableMemoryNodeEx", "SetThreadGroupAffinity",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

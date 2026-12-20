@@ -307,7 +307,9 @@ extern void rkx_init(PVOID (*)(const char *));
 typedef struct { const char *n; PVOID w; PVOID *real; } RX_WRAP;
 extern const RX_WRAP rkx_wrap[];
 extern int rkx_old_objects(void);
-extern PVOID rkx_seexports(void);                             /* rexkx.c */
+extern PVOID rkx_seexports(void);
+extern const struct rkx_over_t { const char *n; PVOID f; } rkx_over[];
+extern int rkx_over_active(const char *);                             /* rexkx.c */
 static UCHAR g_svcok[2048];                                  /* rk_svc[k] holds a number read from NTDLL.DLL */
 
 /* data REXK keeps itself where the system has none */
@@ -325,6 +327,8 @@ static void fill_table(void)
     int k, i;
     for (k = 0; k < rk_count; k++) {
         PVOID p = host_of(rk_name[k]);                       /* the system's own first */
+        if (rk_kind[k] != 'D' && rkx_over_active(rk_name[k]))  /* ... unless REXK must answer (rexkx.c) */
+            for (i = 0; rkx_over[i].n; i++) if (!rk_strcmp(rk_name[k], rkx_over[i].n)) { p = rkx_over[i].f; break; }
         if (rk_kind[k] == 'D') {
             if (!rk_strcmp(rk_name[k], "SeExports") && rkx_seexports()) { *(PVOID *)rk_data[k] = rkx_seexports(); continue; }
             if (p) rk_memcpy(rk_data[k], p, 16); else data_default(k);
@@ -457,21 +461,45 @@ static NTSTATUS NTAPI rk_dispatch(PDEVICE_OBJECT d, PIRP irp)
     return st;
 }
 
-NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
+/* ---- start: as the service "RexK" (DriverEntry) or, when the kernel loaded
+ * REXK.SYS only as the import of a driver started before it (a driver started
+ * at boot), at the first call through its table (rk_lazy, from the jump
+ * table of tools/mkrexk.py) ---- */
+static volatile LONG g_ready;                                 /* 0 not yet, 1 starting, 2 ready */
+typedef KIRQL (NTAPI *t_irql)(VOID);
+static void setup(void)
 {
-    UNICODE_STRING dn, ln; PDEVICE_OBJECT dev; LARGE_INTEGER due; int i;
-    (void)reg;
+    LARGE_INTEGER due; t_irql irql;
     g_ntos = image_of((PVOID)nt_ExAllocatePool);
     g_hal = image_of((PVOID)rk_READ_PORT_ULONG);
-    if (!g_ntos || !g_hal) return STATUS_UNSUCCESSFUL;
+    if (!g_ntos || !g_hal) {                                   /* nothing can be found: every call stops */
+        int k;
+        for (k = 0; k < rk_count; k++) if (rk_kind[k] != 'D') rk_slot[k] = (PVOID)rk_absent;
+        return;
+    }
     rkx_init(host_of);
-    read_services();
+    irql = (t_irql)host_of("KeGetCurrentIrql");
+    if (!irql || irql() == PASSIVE_LEVEL) read_services();   /* reads a file: PASSIVE_LEVEL only */
     fill_table();
     nt_KeInitializeTimer(&g_tick_timer);
     nt_KeInitializeDpc(&g_tick_dpc, tick_dpc, NULL);
     due.QuadPart = -100000;
     tick_dpc(NULL, NULL, NULL, NULL);
     (void)due;
+}
+void __cdecl rk_lazy(void)
+{
+    if (g_ready == 2) return;
+    if (__sync_val_compare_and_swap(&g_ready, 0, 1) == 0) { setup(); g_ready = 2; return; }
+    while (g_ready != 2) ;                                     /* another processor is starting it */
+}
+
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
+{
+    UNICODE_STRING dn, ln; PDEVICE_OBJECT dev; int i;
+    (void)reg;
+    rk_lazy();
+    if (!g_ntos || !g_hal) return STATUS_UNSUCCESSFUL;
     nt_RtlInitUnicodeString(&dn, L"\\Device\\RexK");
     nt_RtlInitUnicodeString(&ln, L"\\DosDevices\\RexK");
     if (NT_SUCCESS(nt_IoCreateDevice(drv, 0, &dn, FILE_DEVICE_UNKNOWN, 0, FALSE, &dev))) nt_IoCreateSymbolicLink(&ln, &dn);

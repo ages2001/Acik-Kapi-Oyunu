@@ -1995,6 +1995,40 @@ CreateServiceW                           rex_CreateServiceW
 CreateServiceA                           rex_CreateServiceA
 StartServiceW                            rex_StartServiceW
 StartServiceA                            rex_StartServiceA
+# shimapi96.c: object names: Global\ / Local\ before Windows 2000
+CreateMutexA                             rex_CreateMutexA
+CreateMutexW                             rex_CreateMutexW
+OpenMutexA                               rex_OpenMutexA
+OpenMutexW                               rex_OpenMutexW
+CreateEventA                             rex_CreateEventA
+CreateEventW                             rex_CreateEventW
+OpenEventA                               rex_OpenEventA
+OpenEventW                               rex_OpenEventW
+CreateSemaphoreA                         rex_CreateSemaphoreA
+CreateSemaphoreW                         rex_CreateSemaphoreW
+OpenSemaphoreA                           rex_OpenSemaphoreA
+OpenSemaphoreW                           rex_OpenSemaphoreW
+CreateFileMappingA                       rex_CreateFileMappingA
+CreateFileMappingW                       rex_CreateFileMappingW
+OpenFileMappingA                         rex_OpenFileMappingA
+OpenFileMappingW                         rex_OpenFileMappingW
+# shimapi97.c: processor topology: GetLogicalProcessorInformation(Ex) from CPUID
+GetLogicalProcessorInformationEx         rex_GetLogicalProcessorInformationEx
+# shimapi97.c: processor groups and NUMA nodes: one group, one node
+GetActiveProcessorGroupCount             rex_GetActiveProcessorGroupCount
+GetMaximumProcessorGroupCount            rex_GetMaximumProcessorGroupCount
+GetMaximumProcessorCount                 rex_GetMaximumProcessorCount
+GetNumaHighestNodeNumber                 rex_GetNumaHighestNodeNumber
+GetNumaNodeProcessorMask                 rex_GetNumaNodeProcessorMask
+GetNumaNodeProcessorMaskEx               rex_GetNumaNodeProcessorMaskEx
+GetNumaProcessorNode                     rex_GetNumaProcessorNode
+GetNumaProcessorNodeEx                   rex_GetNumaProcessorNodeEx
+GetNumaNodeNumberFromHandle              rex_GetNumaNodeNumberFromHandle
+GetNumaProximityNode                     rex_GetNumaProximityNode
+GetNumaProximityNodeEx                   rex_GetNumaProximityNodeEx
+GetNumaAvailableMemoryNode               rex_GetNumaAvailableMemoryNode
+GetNumaAvailableMemoryNodeEx             rex_GetNumaAvailableMemoryNodeEx
+SetThreadGroupAffinity                   rex_SetThreadGroupAffinity
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -3347,7 +3381,6 @@ FindNextVolumeMountPointW                        rexb_FindNextVolumeMountPointW
 FindStringOrdinal                                rexb_FindStringOrdinal
 FindVolumeMountPointClose                        rexb_FindVolumeMountPointClose
 FreeUserPhysicalPages                            rexb_FreeUserPhysicalPages
-GetActiveProcessorGroupCount                     rexb_GetActiveProcessorGroupCount
 GetAppContainerAce                               rexb_GetAppContainerAce
 GetApplicationRecoveryCallback                   rexb_GetApplicationRecoveryCallback
 GetCachedSigningLevel                            rexb_GetCachedSigningLevel
@@ -3401,11 +3434,8 @@ GetFirmwareType                                  rexb_GetFirmwareType
 GetFullPathNameTransactedA                       rexb_GetFullPathNameTransactedA
 GetFullPathNameTransactedW                       rexb_GetFullPathNameTransactedW
 GetLargePageMinimum                              rexb_GetLargePageMinimum
-GetLogicalProcessorInformationEx                 rexb_GetLogicalProcessorInformationEx
 GetLongPathNameTransactedA                       rexb_GetLongPathNameTransactedA
 GetLongPathNameTransactedW                       rexb_GetLongPathNameTransactedW
-GetMaximumProcessorCount                         rexb_GetMaximumProcessorCount
-GetMaximumProcessorGroupCount                    rexb_GetMaximumProcessorGroupCount
 GetMemoryErrorHandlingCapabilities               rexb_GetMemoryErrorHandlingCapabilities
 GetNLSVersion                                    rexb_GetNLSVersion
 GetNLSVersionEx                                  rexb_GetNLSVersionEx
@@ -3413,16 +3443,6 @@ GetNamedPipeClientComputerNameA                  rexb_GetNamedPipeClientComputer
 GetNamedPipeClientComputerNameW                  rexb_GetNamedPipeClientComputerNameW
 GetNamedPipeClientSessionId                      rexb_GetNamedPipeClientSessionId
 GetNamedPipeServerSessionId                      rexb_GetNamedPipeServerSessionId
-GetNumaAvailableMemoryNode                       rexb_GetNumaAvailableMemoryNode
-GetNumaAvailableMemoryNodeEx                     rexb_GetNumaAvailableMemoryNodeEx
-GetNumaHighestNodeNumber                         rexb_GetNumaHighestNodeNumber
-GetNumaNodeNumberFromHandle                      rexb_GetNumaNodeNumberFromHandle
-GetNumaNodeProcessorMask                         rexb_GetNumaNodeProcessorMask
-GetNumaNodeProcessorMaskEx                       rexb_GetNumaNodeProcessorMaskEx
-GetNumaProcessorNode                             rexb_GetNumaProcessorNode
-GetNumaProcessorNodeEx                           rexb_GetNumaProcessorNodeEx
-GetNumaProximityNode                             rexb_GetNumaProximityNode
-GetNumaProximityNodeEx                           rexb_GetNumaProximityNodeEx
 GetNumberFormatA                                 rexb_GetNumberFormatA
 GetOverlappedResultEx                            rexb_GetOverlappedResultEx
 GetPrivateProfileSectionNamesA                   rexb_GetPrivateProfileSectionNamesA
@@ -3571,7 +3591,6 @@ SetStdHandleEx                                   rexb_SetStdHandleEx
 SetSystemFileCacheSize                           rexb_SetSystemFileCacheSize
 SetSystemPowerState                              rexb_SetSystemPowerState
 SetSystemTimeAdjustment                          rexb_SetSystemTimeAdjustment
-SetThreadGroupAffinity                           rexb_SetThreadGroupAffinity
 SetThreadIdealProcessorEx                        rexb_SetThreadIdealProcessorEx
 SetThreadInformation                             rexb_SetThreadInformation
 SetThreadPriorityBoost                           rexb_SetThreadPriorityBoost

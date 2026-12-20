@@ -617,12 +617,26 @@ static int rexh_svc(const char *fn)
     return !lstrcmpA(fn, "CreateServiceW") || !lstrcmpA(fn, "CreateServiceA") ||
            !lstrcmpA(fn, "StartServiceW") || !lstrcmpA(fn, "StartServiceA");
 }
+/* shimapi96.c: kernel object names with "Global\\" / "Local\\" before Windows 2000 */
+static int rexh_objns(const char *fn)
+{
+    static const char *const n[] = {
+        "CreateMutexA", "CreateMutexW", "OpenMutexA", "OpenMutexW", "CreateEventA", "CreateEventW", "OpenEventA",
+        "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW",
+        "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
+    };
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
+    return 0;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
+    if (fn[0] != '#' && rexh_objns(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;

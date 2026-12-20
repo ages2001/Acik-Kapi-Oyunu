@@ -37,8 +37,17 @@ def main():
             # the service by the number REXK read from the system's NTDLL.DLL
             s += ["_rk_z_%s:" % n, "    movl _rk_svc+%d, %%eax" % (4 * i), "    leal 4(%esp), %edx",
                   "    int $0x2e", "    ret $%d" % svc[n] if svc[n] else "    ret"]
+    # lazy start: REXK loaded by the kernel only as a driver's import (a driver
+    # started at boot) runs no DriverEntry - each slot first leads to rk_lazy,
+    # which fills the table and goes on to the function
+    for i, (k, n) in enumerate(items):
+        if k in ("F", "Z"):
+            s += ["_rk_l_%d:" % i, "    pushl $%d" % i, "    jmp _rk_lazy_go"]
+    s += ["_rk_lazy_go:", "    pushl %eax", "    pushl %ecx", "    pushl %edx",
+          "    call _rk_lazy", "    popl %edx", "    popl %ecx", "    popl %eax",
+          "    xchgl (%esp), %eax", "    movl _rk_slot(,%eax,4), %eax", "    xchgl (%esp), %eax", "    ret"]
     s += [".data", ".globl _rk_slot", "_rk_slot:"]
-    s += ["    .long 0" for _ in items]
+    s += ["    .long %s" % ("_rk_l_%d" % i if k in ("F", "Z") else "0") for i, (k, n) in enumerate(items)]
     s += [".globl _rk_svc", "_rk_svc:"]
     s += ["    .long 0" for _ in items]
     s += [".section .rdata", ".globl _rk_zstub", ".balign 4", "_rk_zstub:"]

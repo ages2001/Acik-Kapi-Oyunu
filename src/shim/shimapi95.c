@@ -77,6 +77,9 @@ static int file_of95(const WCHAR *img, char *out)
     }
 }
 
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
+int rexsh_lfn_active(void);
+static const char *short95(const char *f, char *buf);
 static void prepsys95(const WCHAR *img)
 {
     char f[MAX_PATH], ldr[MAX_PATH], cmd[2 * MAX_PATH + 24];
@@ -86,6 +89,10 @@ static void prepsys95(const WCHAR *img)
         /* not started by REXLDR: REXLDR beside REXSHIM's own folder copy is not known - nothing to do */
         rexsh_trace("kernel driver not prepared (no REXLDR)", f, 0, 0);
         return;
+    }
+    {
+        char sb[MAX_PATH]; const char *sp = short95(f, sb);
+        if (sp != f) lstrcpyA(f, sp);
     }
     wsprintfA(cmd, "\"%s\" /PREPSYS \"%s\"", ldr, f);
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
@@ -106,10 +113,36 @@ static void prepsys95(const WCHAR *img)
     SetLastError(e);
 }
 
-/* "\??\C:\x" for NT 3.x: "\DosDevices\C:\x" (nbuf: MAX_PATH + 16) */
+/* NT 3.1 with RetroExtender's long names (shimapi90.c): the 8.3 path the
+ * file really has - neither REXLDR nor the kernel knows the long one.
+ * Measured: CPU-Z writes its driver to <CommonAppData>\CPUID Software\
+ * cpu-z\<13 letters>; REXLDR /PREPSYS found no such file (exit code 1) and
+ * the kernel would not have either. */
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
+int rexsh_lfn_active(void);
+static const char *short95(const char *f, char *buf)
+{
+    if (!rexsh_lfn_active()) return f;
+    return rexsh_lfn_a(f, buf, MAX_PATH, 0);
+}
+/* the image path for this system (nbuf: MAX_PATH + 16): on NT 3.x a file
+ * with a drive letter ("\??\C:\x", "\DosDevices\C:\x", "C:\x") is given by its
+ * DOS path - the 8.3 one where long names are RetroExtender's */
 static const WCHAR *img95(const WCHAR *img, WCHAR *nbuf)
 {
-    if (img && nt3x95() && img[0] == '\\' && img[1] == '?' && img[2] == '?' && img[3] == '\\' && lstrlenW(img) < MAX_PATH) {
+    char f[MAX_PATH], sb[MAX_PATH]; const char *sp;
+    if (!img || !nt3x95()) return img;
+    if (file_of95(img, f) && f[1] == ':' && ((img[0] == '\\' && (img[1] == '?' || !nicmp95(img, L"\\DosDevices\\", 12))) || img[1] == ':')) {
+        sp = short95(f, sb);
+        if (lstrlenA(sp) < MAX_PATH) {
+            /* NT 3.1's service controller takes a DOS path (measured: "D:\A31\X.SYS"
+             * started; "\DosDevices\D:\A31\X.SYS" was refused, ERROR_INVALID_NAME) */
+            MultiByteToWideChar(CP_ACP, 0, sp, -1, nbuf, MAX_PATH);
+            if (lstrcmpiA(sp, f)) rexsh_trace("kernel driver: image path in 8.3", sp, 0, 0);
+            return nbuf;
+        }
+    }
+    if (img[0] == '\\' && img[1] == '?' && img[2] == '?' && img[3] == '\\' && lstrlenW(img) < MAX_PATH) {
         lstrcpyW(nbuf, L"\\DosDevices\\"); lstrcatW(nbuf, img + 4);
         return nbuf;
     }

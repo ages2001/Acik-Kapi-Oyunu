@@ -1396,24 +1396,7 @@ REXAPI DWORD WINAPI rex_GetDynamicTimeZoneInformation(BYTE *d)
     return r;
 }
 
-/* SYSTEM_LOGICAL_PROCESSOR_INFORMATION: mask, relationship, 16-byte union */
-typedef struct { ULONG_PTR mask; int rel; BYTE u[16]; } RX_SLPI;
-REXAPI BOOL WINAPI rex_GetLogicalProcessorInformation(RX_SLPI *buf, PDWORD len)
-{
-    SYSTEM_INFO si; DWORD n, need, i;
-    if (!len) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    GetSystemInfo(&si);
-    n = si.dwNumberOfProcessors ? si.dwNumberOfProcessors : 1;
-    if (n > 8 * sizeof(ULONG_PTR)) n = 8 * sizeof(ULONG_PTR);
-    need = (n + 1) * sizeof(RX_SLPI);
-    if (!buf || *len < need) { *len = need; SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-    memset(buf, 0, need);
-    for (i = 0; i < n; i++) { buf[i].mask = (ULONG_PTR)1 << i; buf[i].rel = 0; /* RelationProcessorCore */ }
-    buf[n].mask = (n >= 8 * sizeof(ULONG_PTR)) ? ~(ULONG_PTR)0 : (((ULONG_PTR)1 << n) - 1);
-    buf[n].rel = 3;                  /* RelationProcessorPackage */
-    *len = need;
-    return TRUE;
-}
+/* GetLogicalProcessorInformation: shimapi97.c */
 
 REXAPI DWORD WINAPI rex_GetProcessIdOfThread(HANDLE t)
 {

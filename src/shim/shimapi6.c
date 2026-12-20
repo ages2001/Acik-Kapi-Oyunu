@@ -324,15 +324,17 @@ REXAPI void WINAPI rex_DisassociateCurrentThreadFromCallback(void *inst) { (void
 /* ======================================================================== */
 /*  Synchronisation                                                         */
 /* ======================================================================== */
+LPCWSTR rexsh_objname_w(LPCWSTR n);                   /* shimapi96.c: no "Global\\" before Windows 2000 */
+LPCSTR rexsh_objname_a(LPCSTR n);
 REXAPI HANDLE WINAPI rex_CreateEventExW(LPSECURITY_ATTRIBUTES sa, LPCWSTR name, DWORD flags, DWORD acc)
-{ (void)acc; return CreateEventW(sa, (flags & 1) != 0, (flags & 2) != 0, name); }
+{ (void)acc; return CreateEventW(sa, (flags & 1) != 0, (flags & 2) != 0, rexsh_objname_w(name)); }
 REXAPI HANDLE WINAPI rex_CreateEventExA(LPSECURITY_ATTRIBUTES sa, LPCSTR name, DWORD flags, DWORD acc)
-{ (void)acc; return CreateEventA(sa, (flags & 1) != 0, (flags & 2) != 0, name); }
+{ (void)acc; return CreateEventA(sa, (flags & 1) != 0, (flags & 2) != 0, rexsh_objname_a(name)); }
 REXAPI HANDLE WINAPI rex_CreateSemaphoreExW(LPSECURITY_ATTRIBUTES sa, LONG init, LONG max,
                                             LPCWSTR name, DWORD flags, DWORD acc)
-{ (void)flags; (void)acc; return CreateSemaphoreW(sa, init, max, name); }
+{ (void)flags; (void)acc; return CreateSemaphoreW(sa, init, max, rexsh_objname_w(name)); }
 REXAPI HANDLE WINAPI rex_CreateMutexExW(LPSECURITY_ATTRIBUTES sa, LPCWSTR name, DWORD flags, DWORD acc)
-{ (void)acc; return CreateMutexW(sa, (flags & 1) != 0, name); }
+{ (void)acc; return CreateMutexW(sa, (flags & 1) != 0, rexsh_objname_w(name)); }
 
 REXAPI BOOL WINAPI rex_InitializeCriticalSectionEx(CRITICAL_SECTION *cs, DWORD spin, DWORD flags)
 {

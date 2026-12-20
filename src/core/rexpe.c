@@ -473,6 +473,50 @@ static u32 emit_entry(BLOB *bl, u32 secVA, u32 copy, u32 target)
     return at;
 }
 
+/* Make the pages [lo, hi) of section q writable.  When the section is not
+ * writable already and its other pages can stay as they are (4 KB section
+ * alignment, room in the headers), it is split at page boundaries into up to
+ * three sections of the same name - only the middle one writable; RVAs do
+ * not change.  A whole-section IMAGE_SCN_MEM_WRITE would be seen by code
+ * that asks whether its data is read-only: MSVC's run-time initialises
+ * floating point only when _FPinit lies in a non-writable section
+ * (_IsNonwritableInCurrentImage) - CPU-Z, with .rdata made writable, stopped
+ * with R6002 "floating point support not loaded" (exit code 255). */
+static void split_writable(PEV *v, int q, u32 lo, u32 hi)
+{
+    SECH s = v->sec[q], part[3]; u32 va = s.VirtualAddress, vs = s.VirtualSize ? s.VirtualSize : s.SizeOfRawData;
+    u32 cut[4]; int n = 0, i, k;
+    if (s.Characteristics & SCN_WRITE) return;
+    lo &= ~0xFFFu; hi = alignup(hi, 0x1000);
+    if (v->secalign != 0x1000 || (v->filealign && 0x1000 % v->filealign) || lo < va) lo = va;
+    if (v->secalign != 0x1000 || (v->filealign && 0x1000 % v->filealign) || hi > va + vs) hi = va + vs;
+    cut[0] = va; cut[1] = lo; cut[2] = hi; cut[3] = va + vs;
+    for (i = 0; i < 3; i++) {
+        u32 a = cut[i], b = cut[i + 1], ro, rs;
+        if (a >= b) continue;
+        part[n] = s;
+        part[n].VirtualAddress = a;
+        part[n].VirtualSize = b - a;
+        ro = a - va;                                         /* raw data of this part */
+        rs = ro < s.SizeOfRawData ? s.SizeOfRawData - ro : 0;
+        if (i < 2 && rs > b - a) rs = b - a;
+        part[n].SizeOfRawData = rs;
+        part[n].PointerToRawData = rs ? s.PointerToRawData + ro : 0;
+        if (i == 1) part[n].Characteristics |= SCN_WRITE;
+        n++;
+    }
+    /* room for the extra headers and, later, REX's own section */
+    if (n <= 1 || v->headers_end + (u32)(n - 1 + 1) * sizeof(SECH) > v->sizeofheaders || v->nsec + n - 1 > 90) {
+        v->sec[q].Characteristics |= SCN_WRITE;
+        return;
+    }
+    memmove(v->sec + q + n, v->sec + q + 1, (size_t)(v->nsec - q - 1) * sizeof(SECH));
+    for (k = 0; k < n; k++) v->sec[q + k] = part[k];
+    v->nsec += n - 1;
+    v->fh->NumberOfSections = (u16)v->nsec;
+    v->headers_end += (u32)(n - 1) * sizeof(SECH);
+}
+
 static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 rva_k32, u32 rva_ph,
                         REXSTOLEN *st, int ns, const int *dfirst, const int *dlast,
                         const signed char *rento, const u32 *rva_ren,
@@ -667,12 +711,19 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             }
         }
     }
-    /* the original IAT slots are written at run time */
-    for (z = 0; z < nmap; z++) {
+    /* the original IAT slots are written at run time: their pages become
+     * writable (split_writable - the rest of a read-only section stays so) */
+    {
         int q;
-        for (q = 0; q < v->nsec; q++) {
+        for (q = v->nsec - 1; q >= 0; q--) {
             u32 va = v->sec[q].VirtualAddress, sz = v->sec[q].VirtualSize ? v->sec[q].VirtualSize : v->sec[q].SizeOfRawData;
-            if (map[z].oldslot >= va && map[z].oldslot < va + sz) { v->sec[q].Characteristics |= SCN_WRITE; break; }
+            u32 lo = 0xFFFFFFFFu, hi = 0;
+            for (z = 0; z < nmap; z++)
+                if (map[z].oldslot >= va && map[z].oldslot < va + sz) {
+                    if (map[z].oldslot < lo) lo = map[z].oldslot;
+                    if (map[z].oldslot + 4 > hi) hi = map[z].oldslot + 4;
+                }
+            if (lo < hi) split_writable(v, q, lo, hi);
         }
     }
     (void)ftlo; (void)fthi;          /* DD[12] keeps describing the original IAT */

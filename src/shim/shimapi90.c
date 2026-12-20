@@ -132,6 +132,11 @@ static int readmap90(const WCHAR *dir, ENT90 *e, int cap)
     if (!b) { CloseHandle(h); return 0; }
     ReadFile(h, b, sz, &got, NULL); CloseHandle(h);
     b[got] = 0;
+    /* zero bytes - the tail of a line the file system had not yet written
+     * when Windows stopped - end a line, not the file (measured on NT 3.1
+     * after a stop screen: 22 zero bytes, the line after them was lost and
+     * its name given a new "~2" alias) */
+    for (i = 0; i < (int)got; i++) if (!b[i]) b[i] = '\n';
     {
         char *p = b;
         while (*p && n < cap) {
