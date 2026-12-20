@@ -222,6 +222,13 @@ REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
  * Windows folder, "\DosDevices\X:\..." elsewhere, in 8.3 where the long
  * names are RetroExtender's. */
 typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } RX95_USTR;
+/* for REXSHIM's INF installation (shimapi98.c): a service's image prepared,
+ * and the image path the service controller of this system takes */
+void rexsh_prepsys_w(const WCHAR *img) { prepsys95(img); }
+const WCHAR *rexsh_svcimg_w(const WCHAR *img, WCHAR *nbuf) { return img95(img, nbuf); }
+static void kimg95(const WCHAR *img, WCHAR *nb);
+/* ... and the form NT 3.x's kernel opens itself ("\\SystemRoot\\..."): a driver key written directly */
+void rexsh_kimg_w(const WCHAR *img, WCHAR *nb) { kimg95(img, nb); }
 static void kimg95(const WCHAR *img, WCHAR *nb)
 {
     char f[MAX_PATH], sb[MAX_PATH], sb2[MAX_PATH], win[MAX_PATH]; const char *sp; int wl;

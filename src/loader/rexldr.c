@@ -788,6 +788,46 @@ static int prep_inplace(const char *instdir, const char *arg)
     return r;
 }
 
+/* REXLDR /SHADOW <file>: a program file a package put into the Windows
+ * folder (an INF installs imdisk.exe, imdisk.cpl and its service there).
+ * RetroExtender never changes files in the Windows folder; such a file is
+ * prepared as a copy in RetroExtender's SHADOW folder instead - one folder
+ * for all of them, so a program there finds its own DLLs beside it - and
+ * REXCORE loads or starts the copy where the original is asked for.
+ * The copy is made again when the original is newer.  0: done. */
+static int shadow_file(const char *instdir, const char *arg)
+{
+    char path[MAX_PATH], win[MAX_PATH], sd[MAX_PATH], copy[MAX_PATH], *fp; int r;
+    WIN32_FIND_DATAA a, b; HANDLE h;
+    if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
+    GetWindowsDirectoryA(win, MAX_PATH);
+    if (!under_dir(path, win)) return prep_inplace(instdir, path);
+    rex_path_join(instdir, "SHADOW", sd, MAX_PATH);
+    CreateDirectoryA(sd, NULL);
+    rex_path_join(sd, rex_basename(path), copy, MAX_PATH);
+    h = FindFirstFileA(path, &a);
+    if (h == INVALID_HANDLE_VALUE) return 2;
+    FindClose(h);
+    {   /* the original as copied last time: SHADOW\_REX\<name> */
+        char bk[MAX_PATH], bd[MAX_PATH];
+        rex_path_join(sd, "_REX", bd, MAX_PATH);
+        rex_path_join(bd, rex_basename(path), bk, MAX_PATH);
+        h = FindFirstFileA(bk, &b);
+        if (h != INVALID_HANDLE_VALUE) {
+            FindClose(h);
+            if (CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) <= 0 &&
+                GetFileAttributesA(copy) != 0xFFFFFFFFUL) return 0;          /* up to date */
+            SetFileAttributesA(bk, FILE_ATTRIBUTE_NORMAL);
+            DeleteFileA(bk);
+        }
+    }
+    SetFileAttributesA(copy, FILE_ATTRIBUTE_NORMAL);
+    if (!CopyFileA(path, copy, FALSE)) { ldr_trace("REXLDR /SHADOW: copy failed", copy, GetLastError(), 0); return 2; }
+    r = prep_inplace(instdir, copy);
+    ldr_trace("REXLDR /SHADOW", copy, (DWORD)r, 0);
+    return r <= 1 ? 0 : r;
+}
+
 /* Does the program's folder hold DLLs of its own?  Such a program is
  * prepared where it is (prep_inplace): a twin in _REX\ would not find them
  * ("Unable To Locate DLL mozglue.dll" - measured with Firefox on NT 3.1),
@@ -967,6 +1007,20 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             ExitProcess((UINT)rexsys_prep(instdir, f));
         }
     }
+    {   /* REXLDR /SHADOW <file>: called by REXSHIM's INF installation, see shadow_file() */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/SHADOW ", 8) == 0) {
+            char f[MAX_PATH]; int n = 0;
+            p += 8;
+            while (*p == ' ') p++;
+            if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) f[n++] = *p++; }
+            else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
+            while (n > 0 && f[n - 1] == ' ') n--;
+            f[n] = 0;
+            ExitProcess((UINT)shadow_file(instdir, f));
+        }
+    }
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -1007,6 +1061,19 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (GetFullPathNameA(target, MAX_PATH, targdir, &fp) == 0)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
+    }
+    {   /* a program of the Windows folder that RetroExtender keeps a prepared
+         * copy of (REXLDR /SHADOW): the copy runs */
+        char win[MAX_PATH], sh[MAX_PATH], sd[MAX_PATH];
+        GetWindowsDirectoryA(win, MAX_PATH);
+        if (under_dir(target, win)) {
+            rex_path_join(instdir, "SHADOW", sd, MAX_PATH);
+            rex_path_join(sd, rex_basename(target), sh, MAX_PATH);
+            if (GetFileAttributesA(sh) != 0xFFFFFFFFUL && !shadow_file(instdir, target)) {
+                ldr_trace("REXLDR runs the prepared copy", sh, 0, 0);
+                rex_strlcpy(target, sh, MAX_PATH);
+            }
+        }
     }
     rex_dirname(target, targdir, MAX_PATH);
     rex_strlcpy(base, rex_basename(target), MAX_PATH);

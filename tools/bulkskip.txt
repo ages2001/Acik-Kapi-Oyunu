@@ -5167,8 +5167,6 @@ setupapi.dll   DriverStoreFindDriverPackageW                no prototype in the 
 setupapi.dll   ExtensionPropSheetPageProc                   no prototype in the headers
 setupapi.dll   InstallCatalog                               no prototype in the headers
 setupapi.dll   InstallHinfSection                           no prototype in the headers
-setupapi.dll   InstallHinfSectionA                          returns void
-setupapi.dll   InstallHinfSectionW                          returns void
 setupapi.dll   IsUserAdmin                                  no prototype in the headers
 setupapi.dll   MyFree                                       no prototype in the headers
 setupapi.dll   MyMalloc                                     no prototype in the headers
@@ -5229,7 +5227,6 @@ setupapi.dll   SetupInstallLogCloseEventGroup               no prototype in the 
 setupapi.dll   SetupInstallLogCreateEventGroup              no prototype in the headers
 setupapi.dll   SetupPromptForDiskA                          int-like result, no uniform convention
 setupapi.dll   SetupPromptForDiskW                          int-like result, no uniform convention
-setupapi.dll   SetupPromptReboot                            int-like result, no uniform convention
 setupapi.dll   SetupRenameErrorA                            int-like result, no uniform convention
 setupapi.dll   SetupRenameErrorW                            int-like result, no uniform convention
 setupapi.dll   SetupScanFileQueue                           no prototype in the headers

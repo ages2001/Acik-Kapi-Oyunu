@@ -2029,6 +2029,14 @@ GetNumaProximityNodeEx                   rex_GetNumaProximityNodeEx
 GetNumaAvailableMemoryNode               rex_GetNumaAvailableMemoryNode
 GetNumaAvailableMemoryNodeEx             rex_GetNumaAvailableMemoryNodeEx
 SetThreadGroupAffinity                   rex_SetThreadGroupAffinity
+# shimapi98.c: SETUPAPI INF installation for systems without it
+InstallHinfSectionW                      rex_InstallHinfSectionW
+InstallHinfSectionA                      rex_InstallHinfSectionA
+SetupPromptReboot                        rex_SetupPromptReboot
+# shimapi99.c: PathIsDirectoryEmpty, NtSignalAndWaitForSingleObject
+PathIsDirectoryEmptyW                    rex_PathIsDirectoryEmptyW
+PathIsDirectoryEmptyA                    rex_PathIsDirectoryEmptyA
+NtSignalAndWaitForSingleObject           rex_NtSignalAndWaitForSingleObject
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

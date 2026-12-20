@@ -591,6 +591,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GetLogicalProcessorInformationEx",
     /* batch 97: processor groups and NUMA nodes: one group, one node */
     "GetActiveProcessorGroupCount", "GetMaximumProcessorGroupCount", "GetMaximumProcessorCount", "GetNumaHighestNodeNumber", "GetNumaNodeProcessorMask", "GetNumaNodeProcessorMaskEx", "GetNumaProcessorNode", "GetNumaProcessorNodeEx", "GetNumaNodeNumberFromHandle", "GetNumaProximityNode", "GetNumaProximityNodeEx", "GetNumaAvailableMemoryNode", "GetNumaAvailableMemoryNodeEx", "SetThreadGroupAffinity",
+    /* batch 98: SETUPAPI INF installation for systems without it */
+    "InstallHinfSectionW", "InstallHinfSectionA", "SetupPromptReboot",
+    /* batch 99: PathIsDirectoryEmpty, NtSignalAndWaitForSingleObject */
+    "PathIsDirectoryEmptyW", "PathIsDirectoryEmptyA", "NtSignalAndWaitForSingleObject",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

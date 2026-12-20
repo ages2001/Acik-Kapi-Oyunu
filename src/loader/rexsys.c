@@ -113,6 +113,16 @@ static const char *const rexk_wrapped[] = {
     "ObOpenObjectByName", "ZwCreateEvent", "ZwCreateTimer", "ZwDeleteFile", "ZwQueryFullAttributesFile",
     "ObOpenObjectByPointer", "ObReferenceObjectByName", NULL
 };
+/* data REXK keeps itself where the kernel has none (rexk.c data_default,
+ * late_data, rkx_seexports) */
+static int rexk_data_made(const char *fn)
+{
+    static const char *const d[] = { "MmSystemRangeStart", "MmHighestUserAddress", "MmUserProbeAddress",
+                                     "NtBuildNumber", "SeExports", "ExEventObjectType", NULL };
+    int i;
+    for (i = 0; d[i]; i++) if (!lstrcmpA(fn, d[i])) return 1;
+    return 0;
+}
 static int rexk_wraps(const char *name)
 {
     int i;
@@ -539,6 +549,7 @@ int rexsys_prep(const char *instdir, const char *path)
                 alt[j] = 0;
                 if (exp_has(&nd, fn) || exp_has(&nd, alt)) continue;
             }
+            if (kind == 'D' && rexk_data_made(fn)) continue;
             if (kind != 'I') { refused = 1; if (lstrlenA(miss) + lstrlenA(fn) < 190) { lstrcatA(miss, fn); lstrcatA(miss, " "); } }
         }
     }

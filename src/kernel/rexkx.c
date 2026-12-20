@@ -574,6 +574,27 @@ ULONG NTAPI rk_impl_KeQueryActiveProcessors(VOID)
 VOID NTAPI rk_impl_KeSetSystemAffinityThread(ULONG mask) { (void)mask; }
 VOID NTAPI rk_impl_KeRevertToUserAffinityThread(VOID) { }
 LONG NTAPI rk_impl_KeClearEvent(PRKEVENT e) { return s_KeResetEvent(e); }
+/* KePulseEvent (not in NT 3.1; ImDisk's driver imports it): set - every
+ * waiter of a notification event, one of a synchronization event, is
+ * satisfied then - and reset; the previous state is returned.  Wait=TRUE
+ * would leave the dispatcher locked for the caller's next wait; the event is
+ * set and reset unlocked instead and that wait runs as an ordinary one. */
+/* MmAllocatePagesForMdl (Windows 2000): physical pages outside any address
+ * space.  NT 3.x's memory manager gives a driver no such pages; the call
+ * answers as when there is no memory to give - NULL - which its callers
+ * handle (ImDisk's AWEAlloc driver: the AWE memory request fails, the
+ * driver stays loaded). */
+PVOID NTAPI rk_impl_MmAllocatePagesForMdl(PHYSICAL_ADDRESS lo, PHYSICAL_ADDRESS hi, PHYSICAL_ADDRESS skip, SIZE_T n)
+{ (void)lo; (void)hi; (void)skip; (void)n; return NULL; }
+VOID NTAPI rk_impl_MmFreePagesFromMdl(PVOID mdl) { (void)mdl; }       /* never one of REXK's */
+LONG NTAPI rk_impl_KePulseEvent(PRKEVENT e, KPRIORITY inc, BOOLEAN wait)
+{
+    LONG prev;
+    (void)wait;
+    prev = s_KeSetEvent(e, inc, FALSE);
+    s_KeResetEvent(e);
+    return prev;
+}
 VOID NTAPI rk_impl_KeEnterCriticalRegion(VOID)
 {
     PUCHAR t = (PUCHAR)s_KeGetCurrentThread();
@@ -784,6 +805,41 @@ BOOLEAN NTAPI rk_impl_SePrivilegeCheck(PPRIVILEGE_SET set, PVOID subj, KPROCESSO
     }
     if (set->Control & PRIVILEGE_SET_ALL_NECESSARY) return have == set->PrivilegeCount;
     return have > 0;
+}
+
+/* ExEventObjectType where the kernel does not export it (NT 3.1; ImDisk's
+ * driver checks event handles with it).  The type of an object is kept in
+ * the object header in front of its body; at which offset is measured here,
+ * not assumed: it is the one where the current process's header holds
+ * *PsProcessType and the current thread's holds *PsThreadType.  Then an
+ * event is made and the type read from its header the same way.  NULL when
+ * that cannot be established (PREPSYS then still lets drivers bind, and
+ * ObReferenceObjectByHandle with a NULL type checks no type). */
+typedef BOOLEAN (NTAPI *t_MmIsAddressValid)(PVOID);
+typedef NTSTATUS (NTAPI *t_ZwCreateEvent)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, ULONG, BOOLEAN);
+PVOID rkx_event_type(void)
+{
+    t_MmIsAddressValid ok = (t_MmIsAddressValid)s_host("MmIsAddressValid");
+    t_IoGetCurrentProcess cur = (t_IoGetCurrentProcess)s_host("IoGetCurrentProcess");
+    POBJECT_TYPE *pt = (POBJECT_TYPE *)s_host("PsProcessType"), *tt = (POBJECT_TYPE *)s_host("PsThreadType");
+    t_ZwCreateEvent ce = (t_ZwCreateEvent)rk_find("ZwCreateEvent");
+    t_ObRefByHandle rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle");
+    t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
+    PUCHAR pr, th; ULONG o, found = 0; HANDLE h; OBJECT_ATTRIBUTES oa; PVOID ev = NULL, ty = NULL;
+    if (!ok || !cur || !pt || !tt || !ce || !rb || !cl || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return NULL;
+    pr = (PUCHAR)cur(); th = (PUCHAR)s_KeGetCurrentThread();
+    for (o = 4; o <= 0x40; o += 4)
+        if (ok(pr - o) && ok(th - o) && *(PVOID *)(pr - o) == (PVOID)*pt && *(PVOID *)(th - o) == (PVOID)*tt) { found = o; break; }
+    if (!found) return NULL;
+    InitializeObjectAttributes(&oa, NULL, 0, NULL, NULL);
+    if (!NT_SUCCESS(ce(&h, 0x1F0003 /* EVENT_ALL_ACCESS */, &oa, 0 /* NotificationEvent */, FALSE))) return NULL;
+    if (NT_SUCCESS(rb(h, 0, NULL, KernelMode, &ev, NULL))) {
+        if (ok((PUCHAR)ev - found)) ty = *(PVOID *)((PUCHAR)ev - found);
+        if (ty == (PVOID)*pt || ty == (PVOID)*tt || (ty && !ok(ty))) ty = NULL;
+        s_ObDereferenceObject(ev);
+    }
+    cl(h);
+    return ty;
 }
 
 /* ObCloseHandle: NT 3.1 has one handle table per process, kernel handles
@@ -1257,7 +1313,7 @@ const RX_IMPL rkx_impl[] = {
     I(KeEnterCriticalRegion), I(KeAreApcsDisabled), I(KeInitializeTimerEx), I(KeSetTimerEx), I(KeSaveFloatingPointState),
     I(KeRestoreFloatingPointState), I(ExIsProcessorFeaturePresent), I(ExSetTimerResolution),
     I(PsGetCurrentThread), I(PsGetProcessId), I(PsGetCurrentThreadId), I(PsGetThreadId), I(PsGetThreadProcessId),
-    I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess),
+    I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess), I(KePulseEvent), I(MmAllocatePagesForMdl), I(MmFreePagesFromMdl),
     I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(strncpy_s),
     I(RtlGetVersion), I(VerSetConditionMask), I(RtlVerifyVersionInfo), I(RtlTestBit), I(RtlSetBit), I(RtlClearBit),
     I(RtlFindMostSignificantBit), I(RtlFindLeastSignificantBit), I(RtlCreateUnicodeString), I(RtlDowncaseUnicodeString),

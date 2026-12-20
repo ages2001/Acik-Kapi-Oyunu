@@ -1606,6 +1606,11 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
         m = rexsh_lfn_a(f, t, sizeof t, 0); if (m == t) lstrcpyA(f, t);
         m = rexsh_lfn_a(d, t, sizeof t, 0); if (m == t && lstrlenA(t) < MAX_PATH) lstrcpyA(d, t);
     }
+    /* "runas" asks Vista's UAC for elevation; NT 3.x has no such step and no
+     * Run As dialog: the program is opened with the rights the user has
+     * (measured: ImDisk Toolkit's setup, told it runs on Windows 7 by the
+     * compatibility mode, restarts itself with "runas" and waits for it) */
+    if (!lstrcmpiA(v, "runas")) v[0] = 0;
     if ((!v[0] || !lstrcmpiA(v, "open")) && f[0] != '"') utf8txt11(f, sizeof f);
     if (e->fMask & 0x40) e->hProcess = NULL;
     /* SEE_MASK_NOCLOSEPROCESS for a program ("open" or no verb): started

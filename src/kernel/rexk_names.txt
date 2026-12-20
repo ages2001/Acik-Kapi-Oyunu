@@ -699,7 +699,7 @@ F KeLowerIrql
 D KeNumberProcessors
 F KeProfileInterrupt
 F KeProfileInterruptWithSource
-F KePulseEvent
+I KePulseEvent
 I KeQueryActiveProcessors
 I KeQueryInterruptTime
 F KeQueryPerformanceCounter
@@ -818,7 +818,7 @@ F MmAllocateContiguousMemory
 I MmAllocateContiguousMemorySpecifyCache
 F MmAllocateMappingAddress
 F MmAllocateNonCachedMemory
-F MmAllocatePagesForMdl
+I MmAllocatePagesForMdl
 F MmBuildMdlForNonPagedPool
 F MmCanFileBeTruncated
 F MmCommitSessionMappedView
@@ -832,7 +832,7 @@ F MmFreeContiguousMemory
 I MmFreeContiguousMemorySpecifyCache
 F MmFreeMappingAddress
 F MmFreeNonCachedMemory
-F MmFreePagesFromMdl
+I MmFreePagesFromMdl
 F MmGetPhysicalAddress
 F MmGetPhysicalMemoryRanges
 I MmGetSystemRoutineAddress

@@ -29,6 +29,7 @@
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
 static void follow_prep_a(const char *file);
+static const char *winshadow_a(const char *name, char *out);
 
 /* Fallbacks for older SDK headers (e.g. Open Watcom's) that omit these. */
 #ifndef IMAGE_ORDINAL_FLAG
@@ -1330,6 +1331,51 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     }
 }
 
+/* "rundll32[.exe] dll,entry args" on a Windows without RUNDLL32.EXE (NT 3.x):
+ * REXLDR runs RetroExtender's REXRUND.EXE with the same arguments instead
+ * (measured: ImDisk Toolkit's installer runs "rundll32 setupapi.dll,
+ * InstallHinfSection ..."; NT 3.1 has neither).  REXLDR and REXRUND are
+ * found as REX_LDR names REXLDR, else beside REXCORE.  1: OUT has the new
+ * command line. */
+static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
+{
+    const WCHAR *p, *t; WCHAR name[MAX_PATH]; int n = 0; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || !cmd) return 0;
+    p = cmd;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) name[n++] = *p++; if (*p == '"') p++; }
+    else while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH - 1) name[n++] = *p++;
+    name[n] = 0;
+    if (app && app[0]) { for (n = 0; app[n] && n < MAX_PATH - 1; n++) name[n] = app[n]; name[n] = 0; }
+    for (t = name + lstrlenW(name); t > name && t[-1] != '\\' && t[-1] != '/'; t--) ;
+    if (lstrcmpiW(t, L"rundll32.exe") && lstrcmpiW(t, L"rundll32")) return 0;
+    if (SearchPathA(NULL, "rundll32.exe", NULL, MAX_PATH, probe, &fpa)) return 0;    /* the system has one */
+    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) {
+        MEMORY_BASIC_INFORMATION mbi; char *q;
+        if (!VirtualQuery((LPCVOID)rundll_w, &mbi, sizeof mbi) || !GetModuleFileNameA((HMODULE)mbi.AllocationBase, ldr, MAX_PATH - 12)) return 0;
+        for (q = ldr + lstrlenA(ldr); q > ldr && q[-1] != '\\'; q--) ;
+        lstrcpyA(q, "REXLDR.EXE");
+    }
+    lstrcpyA(rund, ldr);
+    { char *q; for (q = rund + lstrlenA(rund); q > rund && q[-1] != '\\'; q--) ; lstrcpyA(q, "REXRUND.EXE"); }
+    if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
+        rexc_trace("CreateProcess: rundll32 asked for, REXRUND.EXE not found", rund, 0, 0);
+        return 0;
+    }
+    while (*p == ' ' || *p == '\t') p++;
+    if (lstrlenA(ldr) + lstrlenA(rund) + lstrlenW(p) + 8 > cap) return 0;
+    {
+        WCHAR wl[MAX_PATH], wr[MAX_PATH];
+        MultiByteToWideChar(CP_ACP, 0, ldr, -1, wl, MAX_PATH);
+        MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
+        out[0] = '"'; lstrcpyW(out + 1, wl); lstrcatW(out, L"\" \""); lstrcatW(out, wr); lstrcatW(out, L"\" ");
+        lstrcatW(out, p);
+    }
+    rexc_trace("CreateProcess: rundll32 -> REXRUND", rund, 0, 0);
+    return 1;
+}
+
 /* Long names on NT 3.1's FAT drives (REXSHIM's shimapi90.c keeps a short
  * name for each): the program, its directory and the program token of the
  * command line in their short form.  0: nothing changed. */
@@ -1710,6 +1756,19 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             return TRUE;
         }
         if (ex == 1) { app = NULL; cmd = expl; }
+        else {
+            static WCHAR rcmd[2048];
+            if (rundll_w(app, cmd, rcmd, 2048)) { app = NULL; cmd = rcmd; }
+        }
+        {   /* the prepared copy of a program of the Windows folder */
+            char ca[MAX_PATH], cc[1024], ce[MAX_PATH], shb[MAX_PATH]; static WCHAR wsh[MAX_PATH];
+            ca[0] = cc[0] = 0;
+            if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+            if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, cc, sizeof cc, NULL, NULL);
+            cc[sizeof cc - 1] = 0;
+            if (child_exe_a(app ? ca : NULL, cc, ce) && winshadow_a(ce, shb) == shb &&
+                MultiByteToWideChar(CP_ACP, 0, shb, -1, wsh, MAX_PATH)) app = wsh;
+        }
         follow_child_w(app, cmd);
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
         {
@@ -1960,6 +2019,41 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
     lstrcpyA(out, dir);
     return out;
 }
+/* A program file of the Windows folder that RetroExtender keeps a prepared
+ * copy of in its SHADOW folder (REXLDR /SHADOW - files an INF installed there
+ * through REXSHIM, which never prepares a file of the Windows folder in
+ * place): that copy is the one loaded or started.  NAME as given when there
+ * is none. */
+static const char *winshadow_a(const char *name, char *out)
+{
+    static int have = -1; static char sd[MAX_PATH];
+    char full[MAX_PATH], win[MAX_PATH], *fp; int n;
+    if (!name || !name[0]) return name;
+    if (have < 0) {
+        char ldr[MAX_PATH]; DWORD a;
+        have = 0;
+        if (GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) {
+            char *q = ldr + lstrlenA(ldr);
+            while (q > ldr && q[-1] != '\\') q--;
+            *q = 0;
+            if (lstrlenA(ldr) + 8 < MAX_PATH) {
+                lstrcpyA(sd, ldr); lstrcatA(sd, "SHADOW");
+                a = GetFileAttributesA(sd);
+                have = a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY);
+            }
+        }
+    }
+    if (!have) return name;
+    if (has_dir_a(name)) { if (!GetFullPathNameA(name, MAX_PATH, full, &fp)) return name; }
+    else if (!SearchPathA(NULL, name, ".dll", MAX_PATH, full, &fp)) return name;
+    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (n <= 0 || lstrlenA(full) <= n || rexl_strnicmp(full, win, n) != 0 || (full[n] != '\\' && win[n - 1] != '\\')) return name;
+    if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
+    lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
+    if (GetFileAttributesA(out) == 0xFFFFFFFFUL) return name;
+    rexc_trace("the prepared copy of a Windows folder file", out, 0, 0);
+    return out;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -1970,6 +2064,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
+    { static char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; } }
     {
         DWORD f2; HMODULE r; char abuf[MAX_PATH], lb[MAX_PATH * 2];
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
@@ -2039,6 +2134,12 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     }
     if (name && lstrlenW(name) < MAX_PATH) { lstrcpyW(nbuf, name); name = nbuf; }   /* see the A form */
+    if (name) {   /* the prepared copy of a Windows folder file (see the A form) */
+        char an[MAX_PATH], shb[MAX_PATH]; int i;
+        for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
+        an[i] = 0;
+        if (!name[i] && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; }
+    }
     if (name && !has_dir_w(name) && lstrlenW(name) < 40) {   /* the ReactOS alias (see ros_alias_a) */
         char an[48], ab[MAX_PATH]; const char *r2; int i;
         for (i = 0; name[i] && i < 47; i++) an[i] = (char)(name[i] < 0x80 ? name[i] : '_');

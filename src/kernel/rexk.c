@@ -357,6 +357,16 @@ static void fill_table(void)
     }
 }
 
+/* data REXK can only make once the table works (it calls services) */
+extern PVOID rkx_event_type(void);                                     /* rexkx.c */
+static void late_data(void)
+{
+    int k;
+    for (k = 0; k < rk_count; k++)
+        if (rk_kind[k] == 'D' && !rk_strcmp(rk_name[k], "ExEventObjectType") && !host_of(rk_name[k]))
+            *(PVOID *)rk_data[k] = rkx_event_type();
+}
+
 /* ---- system services the kernel does not export (ZwQuerySystemInformation,
  * ZwSetEvent, ... on NT 3.1): their numbers, from the "mov eax, n" that
  * begins each of the system's NTDLL.DLL stubs.  The file is read once. */
@@ -491,6 +501,7 @@ static void setup(void)
     irql = (t_irql)host_of("KeGetCurrentIrql");
     if (!irql || irql() == PASSIVE_LEVEL) read_services();   /* reads a file: PASSIVE_LEVEL only */
     fill_table();
+    late_data();
     nt_KeInitializeTimer(&g_tick_timer);
     nt_KeInitializeDpc(&g_tick_dpc, tick_dpc, NULL);
     due.QuadPart = -100000;
