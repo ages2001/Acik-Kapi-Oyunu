@@ -2280,6 +2280,17 @@ static void alt_path(const char *file)
     }
     SetLastError(e);
 }
+/* A DLL loaded by its path without LOAD_WITH_ALTERED_SEARCH_PATH: Windows
+ * looks for the DLLs it imports in the program's folder and the system's.
+ * What RetroExtender put beside the DLL for this system (a ReactOS or Visual
+ * C++ runtime DLL the program itself does not import) is in neither: when the
+ * load ends with "module not found" it is tried once more with the DLL's own
+ * folder searched too (measured on NT 3.1: Office 2007's OSETUP.DLL imports
+ * HLINK.DLL, its setup.exe in the folder above does not). */
+static int dll_dir_retry(DWORD f2, int hasdir)
+{
+    return hasdir && !(f2 & 0xA) && GetLastError() == ERROR_MOD_NOT_FOUND;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -2308,6 +2319,11 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         r = real(name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
+        if (!r && name && dll_dir_retry(f2, has_dir_a(name))) {
+            alt_path(name);
+            r = real(name, h, f2 | 8);
+            if (!r) r = real(name, h, f2 & 3);
+        }
         if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -2414,6 +2430,14 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         }
         r = real(name, h, f2);
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
+        if (!r && name && dll_dir_retry(f2, has_dir_w(name))) {
+            char a8[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k]) alt_path(a8);
+            r = real(name, h, f2 | 8);
+            if (!r) r = real(name, h, f2 & 3);
+        }
         if (!r && name) {
             DWORD e = GetLastError(); char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
@@ -2440,6 +2464,25 @@ static void conv_init(void)
     if (!g_mb2w) g_mb2w = (REX_MB2W)GetProcAddress(k, "MultiByteToWideChar");
     if (!g_w2mb) g_w2mb = (REX_W2MB)GetProcAddress(k, "WideCharToMultiByte");
     if (g_utf8_host < 0) { WCHAR w[2]; g_utf8_host = g_mb2w && g_mb2w(65001, 0, "a", 1, w, 2) == 1; }
+}
+/* CP_THREAD_ACP (3, the ANSI code page of the thread's locale) is Windows
+ * 2000's; ATL 7 and later convert every string with it when the version
+ * number says 5.0 or more.  Older systems answer ERROR_INVALID_PARAMETER
+ * (measured on NT 3.1: Office 2007's setup.exe ended with an unhandled C++
+ * exception before its first window). */
+static UINT host_cp(UINT cp)
+{
+    typedef int (WINAPI *GLI)(LCID, LCTYPE, LPSTR, int);
+    typedef int (WINAPI *GLIW)(LCID, LCTYPE, LPWSTR, int);
+    DWORD v = GetVersion(); HMODULE k; GLI ga; GLIW gw; char t[12]; WCHAR w[12]; UINT r = 0; int i;
+    if (cp != 3 || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5)) return cp;
+    k = GetModuleHandleA("kernel32.dll");                    /* (NT 3.1 has the wide one only) */
+    gw = (GLIW)GetProcAddress(k, "GetLocaleInfoW"); ga = (GLI)GetProcAddress(k, "GetLocaleInfoA");
+    if (gw && !(v & 0x80000000UL) && gw(GetThreadLocale(), 0x1004 /* LOCALE_IDEFAULTANSICODEPAGE */, w, 12) > 1)
+        for (i = 0; w[i] >= '0' && w[i] <= '9'; i++) r = r * 10 + (UINT)(w[i] - '0');
+    else if (ga && ga(GetThreadLocale(), 0x1004, t, sizeof t) > 1)
+        for (i = 0; t[i] >= '0' && t[i] <= '9'; i++) r = r * 10 + (UINT)(t[i] - '0');
+    return r ? r : CP_ACP;
 }
 static int utf8_to_w(DWORD fl, const unsigned char *s, int n, LPWSTR d, int cap)
 {
@@ -2491,6 +2534,7 @@ static int w_to_utf8(LPCWSTR s, int n, unsigned char *d, int cap)
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
     conv_init();
+    cp = host_cp(cp);
     if (cp == 65001 && !g_utf8_host) {
         if (!s || n == 0 || (cap < 0)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         return utf8_to_w(fl, (const unsigned char *)s, n, cap ? d : NULL, cap);
@@ -2514,6 +2558,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
     conv_init();
+    cp = host_cp(cp);
     if (cp == 65001 && !g_utf8_host) {
         if (!s || n == 0 || cap < 0) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         if (used) *used = FALSE;
