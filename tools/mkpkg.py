@@ -7,7 +7,7 @@ by ages2001
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
                            [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
                            [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
-                           [--ucrt UCRT_DIR]
+                           [--ucrt UCRT_DIR] [--vcrt VCRT_DIR]
 
 RECIPE_DIR   packages/<id>/ (REXPKG.INI, optional PACKS.INI and pack folders)
 PAYLOAD_DIR  the application's own files, copied unchanged
@@ -53,6 +53,10 @@ VC++ 2015 or later that expect the system's UCRT (Windows 10, or KB2999226)
 and do not bring it: REX serves the rest of what they need.  Files the
 payload already has are kept as they are.
 
+--vcrt puts the Visual C++ runtime DLLs of every version (tools/mkvcrt.py,
+runtime/vcrt/) into OUT_DIR/VCRT/ with VCRT.INI: REXLDR places the ones a
+program imports and the system lacks beside the program (8.3 names).
+
 --rxa moves everything except REXSETUP.EXE, REXPKG.INI, PACKS.INI and the
 icons into PAYLOAD.RXA (tools/mkrxa.py), so the package itself has only 8.3
 names and installs from FAT / ISO 9660 media onto a long-name drive (Windows
@@ -86,6 +90,7 @@ def main(argv):
     fonts = None
     dwrite = None
     ucrt = None
+    vcrt = None
     it = iter(argv)
     for a in it:
         if a == "--rex":
@@ -104,6 +109,8 @@ def main(argv):
             dwrite = next(it)
         elif a == "--ucrt":
             ucrt = next(it)
+        elif a == "--vcrt":
+            vcrt = next(it)
         elif a == "--rosrt-need":        # this program needs EXPORT from DLL
             d, _, e = next(it).partition("=")
             need_over[d.lower()] = e
@@ -171,6 +178,11 @@ def main(argv):
             if os.path.exists(os.path.join(ucrt, f)):
                 os.makedirs(os.path.join(out, "UCRT"), exist_ok=True)
                 shutil.copy(os.path.join(ucrt, f), os.path.join(out, "UCRT", f))
+    if vcrt:
+        vd = os.path.join(out, "VCRT")
+        os.makedirs(vd, exist_ok=True)
+        for f in os.listdir(vcrt):
+            shutil.copy(os.path.join(vcrt, f), os.path.join(vd, f.upper()))
     if fatnt:
         fb = os.path.join(fatnt, "bin") if os.path.isdir(os.path.join(fatnt, "bin")) else fatnt
         fd = os.path.join(out, "FATNT")
@@ -204,7 +216,7 @@ def main(argv):
         if f.startswith("_") and f.endswith(".png"):
             os.remove(os.path.join(out, f))
     if rxa:
-        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATNT"}
+        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATNT", "VCRT"}
         stage = out + ".rxa-stage"
         shutil.rmtree(stage, ignore_errors=True)
         os.makedirs(stage)

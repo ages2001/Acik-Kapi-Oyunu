@@ -24,6 +24,10 @@ echo "[*] VC++ Redistributables AIO (abbodi1406/vcredist)"
 VC_TAG="${VCREDIST_TAG:-v0.107.0}"
 get vcredist "https://github.com/abbodi1406/vcredist/releases/download/$VC_TAG/VisualCppRedist_AIO_x86_x64.exe" \
     VisualCppRedist_AIO_x86_x64.exe
+# the runtime DLLs REXLDR places beside programs (runtime/vcrt, tools/mkvcrt.py)
+if [ -s "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" ] && [ ! -s "$RT/vcrt/VCRT.INI" ]; then
+    python3 "$(dirname "$0")/mkvcrt.py" "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" "$RT/vcrt" || echo "  FAILED vcrt" >&2
+fi
 
 echo "[*] .NET Framework 2.0-3.5 for Windows 9x (itsmattkc/dotnet9x)"
 get dotnet9x "https://github.com/itsmattkc/dotnet9x/releases/download/continuous/dotnet9x.exe" \

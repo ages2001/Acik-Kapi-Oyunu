@@ -31,3 +31,6 @@ Thumbs.db
 # graphify: the graph is committed, its cache is not
 graphify-out/cache/
 /SETUP/
+
+# the Visual C++ runtime DLLs: made at package time by tools/mkvcrt.py
+/runtime/vcrt/

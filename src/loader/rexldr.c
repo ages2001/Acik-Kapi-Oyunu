@@ -52,7 +52,7 @@ static int file_newer(const char *a, const char *b)
 }
 
 /* ReactOS runtime DLLs put beside a program under an alias name (deploy_rosrt) */
-static char g_al[16][2][16];
+static char g_al[40][2][40];
 static int  g_nal = 0;
 
 /* DLLs that come with the program (same folder): an import a local DLL
@@ -352,6 +352,58 @@ static void deploy(const char *instdir, const char *dir, const char *name)
 /* the ReactOS runtime DLLs of REXLDR's ROSRT\ folder that the system has no
  * DLL of that name for (as REXSETUP does for packages), patched for this
  * host, into dir - unless dir has a file of that name already */
+/* Visual C++ runtime DLLs (VCRT\, tools/mkvcrt.py): one a file imports and
+ * the system lacks goes beside it under its 8.3 name, and the import is
+ * pointed at that name (an alias, as for ROSRT) - then the DLLs it imports
+ * in turn.  The 2005 / 2008 runtimes only where Windows has no side-by-side
+ * assemblies (before XP): there they would refuse to load without their
+ * manifest (R6034).  The Universal CRT for its api-ms-win-crt-* sets. */
+static int vcrt_sxs(const char *dll)
+{
+    const char *v = dll; int n = lstrlenA(dll);
+    for (; *v && (*v < '0' || *v > '9'); v++) ;
+    (void)n;
+    return (v[0] == '8' || v[0] == '9') && v[1] == '0';
+}
+static void deploy_vcrt(const char *instdir, const char *dir, const char *file, int depth)
+{
+    char ini[MAX_PATH], vdir[MAX_PATH], sn[40], src[MAX_PATH], dst[MAX_PATH], *im, *q;
+    DWORD v = GetVersion(); int sxs = !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) >= 1));
+    int ucrt = 0;
+    if (depth > 4) return;
+    rex_path_join(instdir, "VCRT", vdir, MAX_PATH);
+    rex_path_join(vdir, "VCRT.INI", ini, MAX_PATH);
+    if (GetFileAttributesA(ini) == 0xFFFFFFFF) return;
+    im = rexpe_import_dlls(file);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) {
+        const char *want = q; HMODULE m; int i;
+        if (!rexl_strnicmp(q, "api-ms-win-crt-", 15)) { if (ucrt++) continue; want = "ucrtbase.dll"; }
+        if (!GetPrivateProfileStringA("copy", want, "", sn, sizeof sn, ini) || !sn[0]) continue;
+        if (sxs && vcrt_sxs(want)) continue;
+        rex_path_join(dir, want, dst, MAX_PATH);
+        if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;         /* the program's own copy */
+        m = GetModuleHandleA(want);
+        if (!m) m = rexh_probe_load(want, 1);
+        if (m) {                                                       /* the system has it */
+            if (!GetModuleHandleA(want)) FreeLibrary(m);
+            continue;
+        }
+        rex_path_join(vdir, sn, src, MAX_PATH);
+        rex_path_join(dir, sn, dst, MAX_PATH);
+        if (rex_stricmp(sn, want)) {
+            for (i = 0; i < g_nal; i++) if (!rex_stricmp(g_al[i][0], want)) break;
+            if (i == g_nal && g_nal < 40 && lstrlenA(want) < 40) {
+                rex_strlcpy(g_al[g_nal][0], want, 40); rex_strlcpy(g_al[g_nal][1], sn, 40); g_nal++;
+            }
+        }
+        if (GetFileAttributesA(dst) == 0xFFFFFFFF) {
+            if (!CopyFileA(src, dst, FALSE)) { ldr_trace("VC++ runtime: copy failed", dst, GetLastError(), 0); continue; }
+            ldr_trace("VC++ runtime placed beside the program", dst, 0, 0);
+        }
+        deploy_vcrt(instdir, dir, dst, depth + 1);
+    }
+    free(im);
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x)
 {
     char err[200];
@@ -380,8 +432,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     dn[0] = 'R'; dn[1] = 'X';
                     while (k[n] && k[n] != '.' && n < 6) { dn[2 + n] = k[n]; n++; }
                     lstrcpyA(dn + 2 + n, ".DLL");
-                    if (g_nal < 16) {
-                        rex_strlcpy(g_al[g_nal][0], k, 16); rex_strlcpy(g_al[g_nal][1], dn, 16); g_nal++;
+                    if (g_nal < 40) {
+                        rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++;
                     }
                 }
                 rex_path_join(rdir, k, s, MAX_PATH);
@@ -790,7 +842,7 @@ static int prep_locked(const char *instdir, const char *arg)
     DeleteFileA(tmp);
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
-    if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x);
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x); deploy_vcrt(instdir, dir, path, 0); }
     known_app(instdir, dir, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
     rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
