@@ -11,6 +11,40 @@ Windows 95 loader's rules for patched images. **by ages2001**
 
 ### Added
 
+- **GUI on NT 3.x, in the common layer** (no program gets its own fix):
+  ReactOS's flat toolbars draw their buttons (WM_ERASEBKGND sent with a DC
+  keeps the sender's DC state); 32-bit BI_BITFIELDS and V4/V5 bitmap
+  resources load; the DIB section stand-in keeps a program's alpha and true
+  colours on a 16-colour display (GDI drawing told apart against the
+  bitmap's own last form; SRCCOPY between DIB sections, StretchDIBits into
+  one and GetDIBits of one move the program's pixels; GetDIBits/SetDIBits
+  of a selected one; AlphaBlend from a DIB section's own pixels);
+  ImageList_ReplaceIcon past the end grows the list as Windows does; the
+  common controls' small screen-compatible bitmaps are 32-bit, so disabled
+  toolbar buttons are drawn greyed; ComboBoxEx edit icons, SS_SUNKEN
+  frames, small icons from ExtractIconEx, SHGetFileInfo of NT object paths
+  and a window-shaped default program icon.  Verified on NT 3.1: 7-Zip
+  (parent folder button), Process Explorer (process icons), Notepad++
+  (disabled buttons), probes TBTEST, IMGTEST, GPTEST.
+- **Firmware tables before Vista**: GetSystemFirmwareTable /
+  EnumSystemFirmwareTables ('RSMB' SMBIOS, 'FIRM' BIOS memory) through
+  \\Device\\PhysicalMemory - CPU-Z shows the board model and BIOS on NT 3.1.
+- **Everything 1.4 on NT 3.1**: SHGetSettings writes the 4 bytes of a
+  SHELLFLAGSTATE (8 cleared Everything's return address).
+- Driver services left by an earlier run take the image prepared now; a
+  copied driver keeps its original in `drivers\_REX` and is prepared again
+  when REXK.SYS is newer.  ImDisk RAM disk, GPU-Z 2.72 (SetupDi from PCI,
+  WinINet HTTP client, device driver enumeration, process notifications in
+  REXK) on NT 3.1.
+- `tools/verify_build.py` checks that REXSHIM, REXCORE and REXLDR import
+  nothing NT 3.1 lacks.
+
+### Fixed
+
+- GdiAlphaBlend / TransparentBlt no longer loop through ReactOS's MSIMG32
+  beside a program.
+- FormatMessage gives the text of Win32 errors carried as HRESULTs on NT 3.x / 4.0.
+
 - **Kernel driver layer, REXK.SYS** (`src/kernel/`, `tools/mkrexk.py`,
   `src/loader/rexsys.c`, `src/shim/shimapi95.c`): a program's own kernel
   driver built for Windows XP or later is bound to REXK.SYS on NT 3.x - 2000
