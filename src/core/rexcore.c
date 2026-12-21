@@ -1120,10 +1120,34 @@ static void augment_exports(void)
     InitializeCriticalSection(&g_shcs); g_shcs_ok = 1;
 }
 
+/* TLS index 0.  REXCORE starts before anything else in a prepared process,
+ * so its C runtime's TlsAlloc gets index 0 - on Windows a system DLL's.
+ * Programs write there by mistake: measured, Process Explorer 17 on NT 3.1
+ * runs "idx = TlsAlloc(); TlsSetValue(0, idx)" in a worker thread, and the
+ * runtime then took 0x0E for its thread data when the thread ended (access
+ * violation in REXCORE, Dr. Watson).  The runtime moves to another index;
+ * index 0 stays allocated and unused, as harmless to write as on Windows. */
+#ifdef __WATCOMC__
+extern unsigned long __TlsIndex;            /* the Open Watcom runtime's thread data slot */
+static void tls_off_zero(void)
+{
+    DWORD n;
+    if (__TlsIndex != 0) return;
+    n = TlsAlloc();
+    if (n == 0xFFFFFFFFUL) return;
+    TlsSetValue(n, TlsGetValue(0));
+    __TlsIndex = n;
+    TlsSetValue(0, NULL);
+}
+#else
+static void tls_off_zero(void) { }
+#endif
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
+        tls_off_zero();
         load_profile(inst);
         ldr_from_registry();
         fill_peb();
@@ -1350,15 +1374,23 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     }
 }
 
-/* "rundll32[.exe] dll,entry args" on a Windows without RUNDLL32.EXE (NT 3.x):
- * REXLDR runs RetroExtender's REXRUND.EXE with the same arguments instead
- * (measured: ImDisk Toolkit's installer runs "rundll32 setupapi.dll,
- * InstallHinfSection ..."; NT 3.1 has neither).  REXLDR and REXRUND are
- * found as REX_LDR names REXLDR, else beside REXCORE.  1: OUT has the new
- * command line. */
+/* System tools a Windows before 2000 does not have, run as RetroExtender's
+ * own through REXLDR, with the same arguments:
+ *  - "rundll32[.exe] dll,entry args" -> REXRUND.EXE (measured: ImDisk
+ *    Toolkit's installer runs "rundll32 setupapi.dll,InstallHinfSection
+ *    ..."; NT 3.1 has neither);
+ *  - "msiexec[.exe] /i package.msi ..." -> ROSRT\MSIEXEC.EXE, ReactOS's
+ *    Windows Installer (measured on NT 3.1: a Visual C++ runtime package
+ *    installed with it; setup programs start msiexec to install theirs).
+ * Only where the system has no such tool on its path.  REXLDR is found as
+ * REX_LDR names it, else beside REXCORE, and the tool beside REXLDR.
+ * 1: OUT has the new command line. */
+static const struct { const WCHAR *name; const char *tool; } g_tools[] = {
+    { L"rundll32", "REXRUND.EXE" }, { L"msiexec", "ROSRT\\MSIEXEC.EXE" }
+};
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
-    const WCHAR *p, *t; WCHAR name[MAX_PATH]; int n = 0; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
+    const WCHAR *p, *t; WCHAR name[MAX_PATH], base[MAX_PATH]; int n = 0, k; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || !cmd) return 0;
     p = cmd;
@@ -1368,8 +1400,17 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     name[n] = 0;
     if (app && app[0]) { for (n = 0; app[n] && n < MAX_PATH - 1; n++) name[n] = app[n]; name[n] = 0; }
     for (t = name + lstrlenW(name); t > name && t[-1] != '\\' && t[-1] != '/'; t--) ;
-    if (lstrcmpiW(t, L"rundll32.exe") && lstrcmpiW(t, L"rundll32")) return 0;
-    if (SearchPathA(NULL, "rundll32.exe", NULL, MAX_PATH, probe, &fpa)) return 0;    /* the system has one */
+    for (n = 0; t[n] && n < MAX_PATH - 1; n++) base[n] = t[n];
+    base[n] = 0;
+    if (n > 4 && !lstrcmpiW(base + n - 4, L".exe")) base[n - 4] = 0;
+    for (k = 0; k < (int)(sizeof g_tools / sizeof g_tools[0]) && lstrcmpiW(base, g_tools[k].name); k++) ;
+    if (k == (int)(sizeof g_tools / sizeof g_tools[0])) return 0;
+    {
+        char a[MAX_PATH + 4];
+        WideCharToMultiByte(CP_ACP, 0, g_tools[k].name, -1, a, MAX_PATH, NULL, NULL);
+        lstrcatA(a, ".exe");
+        if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa)) return 0;          /* the system has one */
+    }
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) {
         MEMORY_BASIC_INFORMATION mbi; char *q;
         if (!VirtualQuery((LPCVOID)rundll_w, &mbi, sizeof mbi) || !GetModuleFileNameA((HMODULE)mbi.AllocationBase, ldr, MAX_PATH - 12)) return 0;
@@ -1377,9 +1418,9 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         lstrcpyA(q, "REXLDR.EXE");
     }
     lstrcpyA(rund, ldr);
-    { char *q; for (q = rund + lstrlenA(rund); q > rund && q[-1] != '\\'; q--) ; lstrcpyA(q, "REXRUND.EXE"); }
+    { char *q; for (q = rund + lstrlenA(rund); q > rund && q[-1] != '\\'; q--) ; lstrcpyA(q, g_tools[k].tool); }
     if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
-        rexc_trace("CreateProcess: rundll32 asked for, REXRUND.EXE not found", rund, 0, 0);
+        rexc_trace("CreateProcess: system tool asked for, RetroExtender's not found", rund, 0, 0);
         return 0;
     }
     while (*p == ' ' || *p == '\t') p++;
@@ -1391,7 +1432,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         out[0] = '"'; lstrcpyW(out + 1, wl); lstrcatW(out, L"\" \""); lstrcatW(out, wr); lstrcatW(out, L"\" ");
         lstrcatW(out, p);
     }
-    rexc_trace("CreateProcess: rundll32 -> REXRUND", rund, 0, 0);
+    rexc_trace("CreateProcess: system tool -> RetroExtender's", rund, 0, 0);
     return 1;
 }
 

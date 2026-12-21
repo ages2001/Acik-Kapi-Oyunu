@@ -159,9 +159,6 @@ advapi32.dll   LsaSetSystemAccessAccount                    no prototype in the 
 advapi32.dll   MD4Final                                     no prototype in the headers
 advapi32.dll   MD4Init                                      no prototype in the headers
 advapi32.dll   MD4Update                                    no prototype in the headers
-advapi32.dll   MD5Final                                     no prototype in the headers
-advapi32.dll   MD5Init                                      no prototype in the headers
-advapi32.dll   MD5Update                                    no prototype in the headers
 advapi32.dll   MSChapSrvChangePassword                      no prototype in the headers
 advapi32.dll   MSChapSrvChangePassword2                     no prototype in the headers
 advapi32.dll   MakeAbsoluteSD2                              no prototype in the headers
@@ -2389,7 +2386,6 @@ kernel32.dll   IsEnclaveTypeSupported                       no prototype in the 
 kernel32.dll   IsProcessCritical                            no prototype in the headers
 kernel32.dll   IsTimeZoneRedirectionEnabled                 no prototype in the headers
 kernel32.dll   IsValidCalDateTime                           no prototype in the headers
-kernel32.dll   LZClose                                      returns void
 kernel32.dll   LZCloseFile                                  no prototype in the headers
 kernel32.dll   LZCreateFileW                                no prototype in the headers
 kernel32.dll   LZDone                                       returns void
@@ -5382,7 +5378,6 @@ shell32.dll    DriveType                                    int-like result, no 
 shell32.dll    ExtractIconEx                                no prototype in the headers
 shell32.dll    ILCreateFromPath                             no prototype in the headers
 shell32.dll    IsLFNDrive                                   no prototype in the headers
-shell32.dll    IsNetDrive                                   int-like result, no uniform convention
 shell32.dll    LaunchMSHelp_RunDLLW                         no prototype in the headers
 shell32.dll    OpenAs_RunDLL                                no prototype in the headers
 shell32.dll    OpenAs_RunDLLA                               no prototype in the headers

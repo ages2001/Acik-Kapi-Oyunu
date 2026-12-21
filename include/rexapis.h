@@ -616,6 +616,10 @@ static const char *const REX_SHIM_APIS[] = {
     "CreateCompatibleBitmap",
     /* batch 105: firmware tables before Vista */
     "EnumSystemFirmwareTables", "GetSystemFirmwareTable",
+    /* batch 106: Windows Installer engine needs */
+    "MD5Init", "MD5Update", "MD5Final", "BindImage", "ApplyPatchToFileW", "ApplyPatchToFileA", "CreateAssemblyCache", "LZClose", "ApphelpCheckRunAppEx", "SE_DynamicShim", "SdbInitDatabase", "SdbReleaseDatabase",
+    /* batch 107: SHELL32 helpers newer than the system's */
+    "IsNetDrive",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

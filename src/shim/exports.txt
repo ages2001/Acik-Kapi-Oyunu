@@ -2141,6 +2141,21 @@ CreateCompatibleBitmap                   rex_CreateCompatibleBitmap
 # shimapi105.c: firmware tables before Vista
 EnumSystemFirmwareTables                 rex_EnumSystemFirmwareTables
 GetSystemFirmwareTable                   rex_GetSystemFirmwareTable
+# shimapi106.c: Windows Installer engine needs
+MD5Init                                  rex_MD5Init
+MD5Update                                rex_MD5Update
+MD5Final                                 rex_MD5Final
+BindImage                                rex_BindImage
+ApplyPatchToFileW                        rex_ApplyPatchToFileW
+ApplyPatchToFileA                        rex_ApplyPatchToFileA
+CreateAssemblyCache                      rex_CreateAssemblyCache
+LZClose                                  rex_LZClose
+ApphelpCheckRunAppEx                     rex_ApphelpCheckRunAppEx
+SE_DynamicShim                           rex_SE_DynamicShim
+SdbInitDatabase                          rex_SdbInitDatabase
+SdbReleaseDatabase                       rex_SdbReleaseDatabase
+# shimapi107.c: SHELL32 helpers newer than the system's
+IsNetDrive                               rex_IsNetDrive
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

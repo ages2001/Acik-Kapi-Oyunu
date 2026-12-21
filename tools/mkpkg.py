@@ -71,9 +71,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 # (dll, export whose absence also calls for the ReactOS copy)
-ROSRT_SET = [("comctl32.dll", "InitCommonControlsEx"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
+ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
+             ("comctl32.dll", "InitCommonControlsEx"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
-             ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", "")]
+             ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
+             ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", "")]
+# copied only beside a program that imports them, directly or through another
+# of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt
+ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll"]
 DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
                "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
 
@@ -206,6 +211,14 @@ def main(argv):
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(rd, dll.upper()))
                 lines.append("%s=%s" % (dll.upper(), need_over.get(dll, need)))
+        # Windows Installer: REXLDR runs ROSRT\MSIEXEC.EXE for .msi packages and
+        # REXCORE for "msiexec" on systems without one (not copied to programs)
+        if os.path.exists(os.path.join(rosrt, "msiexec.exe")) and os.path.exists(os.path.join(rd, "MSI.DLL")):
+            shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(rd, "MSIEXEC.EXE"))
+        lines.append("[demand]")
+        for dll in ROSRT_DEMAND:
+            if os.path.exists(os.path.join(rd, dll.upper())):
+                lines.append("%s=1" % dll.upper())
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="\r\n") as fh:
             fh.write("\n".join(lines) + "\n")
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):

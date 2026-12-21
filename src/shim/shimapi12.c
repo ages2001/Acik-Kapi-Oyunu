@@ -530,8 +530,25 @@ REXAPI int __cdecl rex_nt__vsnwprintf(WCHAR *b, size_t n, const WCHAR *f, va_lis
 { int r = fmt12(NULL, n, b, NULL, f, ap); return (size_t)r >= n ? -1 : r; }
 REXAPI int __cdecl rex_nt_sprintf(char *b, const char *f, ...)
 { va_list ap; int r; va_start(ap, f); r = fmt12(b, 0x7FFFFFFF, NULL, f, NULL, ap); va_end(ap); return r; }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c: REX_TRACE=file */
+/* Wine and ReactOS DLLs report their errors and unfinished parts (ERR, FIXME)
+ * here; the old system's debugger port shows nothing, so with REX_TRACE set
+ * they go to the trace file - why a borrowed component gave up. */
 REXAPI ULONG WINAPI rex_vDbgPrintExWithPrefix(const char *pre, ULONG id, ULONG lvl, const char *f, va_list ap)
-{ (void)pre; (void)id; (void)lvl; (void)f; (void)ap; return 0; }
+{
+    static int on = -1;
+    char b[400]; int n;
+    (void)id;
+    if (on < 0) on = GetEnvironmentVariableA("REX_TRACE", b, sizeof b) > 0;
+    if (!on || !f) return 0;
+    n = fmt12(b, sizeof b - 1, NULL, f, NULL, ap);
+    if (n < 0) n = 0;
+    if (n > (int)sizeof b - 1) n = sizeof b - 1;
+    b[n] = 0;
+    while (n > 0 && (b[n - 1] == '\n' || b[n - 1] == '\r')) b[--n] = 0;
+    rexsh_trace(pre ? pre : "debug", b, lvl, 0);
+    return 0;
+}
 REXAPI BOOLEAN WINAPI rex_RtlDllShutdownInProgress(void) { return FALSE; }
 REXAPI LONG WINAPI rex_RtlIsThreadWithinLoaderCallout(void) { return 0; }
 

@@ -215,7 +215,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
         }
         for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 62; d++)
-            if (!rexh_has_dll(REX_MISSING_DLLS[d][0])) {
+            /* a DLL the host lacks goes to REXSHIM - unless it is beside the
+             * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
+             * its msi imports sent to REXSHIM, which has a few of them) */
+            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
         for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 63; d++)
@@ -404,15 +407,44 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
     }
     free(im);
 }
-static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x)
+/* the ROSRT DLLs a file needs: the ones it imports, and the ones those
+ * import in turn (ReactOS's msi.dll -> ole32.dll -> rpcrt4.dll) - a
+ * program gets only these beside it (each ROSRT DLL is MBs; every program
+ * got all of them) */
+static int rosrt_in(char (*set)[40], int n, const char *dll)
+{
+    int i;
+    for (i = 0; i < n; i++) if (!rex_stricmp(set[i], dll)) return 1;
+    return 0;
+}
+static int rosrt_need(const char *file, const char *rdir, const char *rini, char (*set)[40])
+{
+    int n = 0, i; char *im, *q, f[MAX_PATH], v[8];
+    im = file ? rexpe_import_dlls(file) : NULL;
+    for (q = im; q && *q; q += lstrlenA(q) + 1)
+        if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
+            rex_strlcpy(set[n++], q, 40);
+    free(im);
+    for (i = 0; i < n; i++) {                        /* (grows while it is walked) */
+        rex_path_join(rdir, set[i], f, MAX_PATH);
+        im = rexpe_import_dlls(f);
+        for (q = im; q && *q; q += lstrlenA(q) + 1)
+            if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
+                rex_strlcpy(set[n++], q, 40);
+        free(im);
+    }
+    return n;
+}
+static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
     {
-        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k;
+        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1;
         rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
         rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
         if (GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
+            nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -438,6 +470,16 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 rex_path_join(rdir, k, s, MAX_PATH);
                 rex_path_join(dir, dn, d, MAX_PATH);
+                /* one of the large ones copied on demand ([demand] of ROSRT.INI: the
+                 * Windows Installer and COM DLLs) not needed by this file and not
+                 * there: not copied (its alias stands).  The others go beside every
+                 * program - programs load comctl32, riched20, gdiplus by name at run
+                 * time as well */
+                if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
+                    char dv[8];
+                    GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);   /* (an empty value counts) */
+                    if (dv[0] != 1) continue;
+                }
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's
                      * section and is older than this REXSHIM): patched again, so that
@@ -823,7 +865,7 @@ static int prep_locked(const char *instdir, const char *arg)
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
         if (is9x) deploy(instdir, dir, "REXUNI.DLL");
-        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x);   /* (copies of an older REX are renewed) */
+        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, NULL);   /* (copies of an older REX are renewed) */
         prep_deps(instdir, path, path, dir);     /* (a preparation that was cut short is completed) */
         return 1;
     }
@@ -842,7 +884,7 @@ static int prep_locked(const char *instdir, const char *arg)
     DeleteFileA(tmp);
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
-    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x); deploy_vcrt(instdir, dir, path, 0); }
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, path); deploy_vcrt(instdir, dir, path, 0); }
     known_app(instdir, dir, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
     rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
@@ -1062,6 +1104,35 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
     }
 }
 
+/* Windows Installer records how to remove a product as "MsiExec.exe /X{...}"
+ * (UninstallString, ModifyPath).  Where the system has no MSIEXEC that runs
+ * nothing from Add/Remove Programs; after ReactOS's has installed, such
+ * entries name RetroExtender's: "<REXLDR>" "<ROSRT>\MSIEXEC.EXE" /X{...}. */
+static void msi_uninst_fix(const char *self, const char *instdir)
+{
+    static const char *vals[] = { "UninstallString", "ModifyPath" };
+    HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
+    char *fp;
+    if (SearchPathA(NULL, "msiexec.exe", NULL, MAX_PATH, tool, &fp)) return;   /* the system's runs them */
+    rex_path_join(instdir, "ROSRT\\MSIEXEC.EXE", tool, MAX_PATH);
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
+                      KEY_READ, &root) != ERROR_SUCCESS) return;
+    for (i = 0; RegEnumKeyA(root, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
+        if (RegOpenKeyExA(root, sub, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
+        for (j = 0; j < 2; j++) {
+            cb = sizeof v; ty = 0;
+            if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || ty != REG_SZ) continue;
+            v[sizeof v - 1] = 0;
+            if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0) continue;
+            wsprintfA(nv, "\"%s\" \"%s\" %s", self, tool, v + 12);
+            RegSetValueExA(k, vals[j], 0, REG_SZ, (const BYTE *)nv, (DWORD)lstrlenA(nv) + 1);
+            ldr_trace("REXLDR Windows Installer entry", sub, j, 0);
+        }
+        RegCloseKey(k);
+    }
+    RegCloseKey(root);
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char self[MAX_PATH], instdir[MAX_PATH];
@@ -1072,13 +1143,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     const char *args;
     rex_ini *ini = NULL;
     int force_core = 1, auto_redir = 1, uni_redir = -1;    /* defaults as in PROFILE-FORMAT.md */
-    int inplace = 0;
+    int inplace = 0, nested, msi = 0;
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
     rex_dirname(self, instdir, MAX_PATH);
+    /* started by a program RetroExtender runs (REXCORE's redirections: a
+     * system tool, a program to prepare): that program waits for this
+     * process and reads its exit code, so REXLDR waits for the real one and
+     * passes its code on (an installer starting "msiexec /i ..." checks it) */
+    nested = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) > 0;
 
     {   /* where RetroExtender is, for prepared programs started without REXLDR
          * (from their own icon): REXCORE reads it when REX_LDR is not set.
@@ -1192,6 +1268,30 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
     }
+    {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
+         * File Manager's association): the system's MSIEXEC installs it where
+         * there is one, else ReactOS's in ROSRT\ through RetroExtender
+         * (measured on NT 3.1: a Visual C++ runtime package installed) */
+        static char margs[2048];
+        int n = lstrlenA(target), patch = n > 4 && !lstrcmpiA(target + n - 4, ".msp");
+        if (n > 4 && (patch || !lstrcmpiA(target + n - 4, ".msi"))) {
+            char sys[MAX_PATH], *fp;
+            if ((int)(lstrlenA(target) + lstrlenA(args)) + 16 > (int)sizeof margs) die("The command line is too long.");
+            wsprintfA(margs, "%s \"%s\"%s%s", patch ? "/p" : "/i", target, *args ? " " : "", args);
+            if (SearchPathA(NULL, "msiexec.exe", NULL, MAX_PATH, sys, &fp)) {
+                wsprintfA(cmd, "\"%s\" %s", sys, margs);
+                ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+                if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) die("Windows Installer did not start.");
+                CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+                return 0;
+            }
+            rex_path_join(instdir, "ROSRT\\MSIEXEC.EXE", target, MAX_PATH);
+            if (GetFileAttributesA(target) == 0xFFFFFFFFUL) die("RetroExtender's Windows Installer (ROSRT\\MSIEXEC.EXE) is missing.");
+            args = margs;
+            msi = 1;
+            ldr_trace("REXLDR package -> Windows Installer", margs, 0, 0);
+        }
+    }
     {   /* a program of the Windows folder that RetroExtender keeps a prepared
          * copy of (REXLDR /SHADOW): the copy runs */
         char win[MAX_PATH], sh[MAX_PATH], sd[MAX_PATH];
@@ -1260,7 +1360,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         CopyFileA(coresrc, coredst, FALSE);
     }
 
-    deploy_rosrt(instdir, twindir, tier, tier == REX_TIER_WIN9X);
+    deploy_rosrt(instdir, twindir, tier, tier == REX_TIER_WIN9X, target);
 
     /* (re)patch the twin if missing or stale */
     if (!file_newer(twin, target) || !file_newer(twin, shimsrc) || !file_newer(twin, self)) {   /* (also after an update of RetroExtender) */
@@ -1293,7 +1393,19 @@ launch:
         die("Failed to start the patched application.");
     bring_front(&pi);
     CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    if (ini) rex_ini_free(ini);
-    return 0;
+    {
+        DWORD code = 0;
+        char rd[MAX_PATH];
+        int rosmsi;
+        rex_path_join(instdir, "ROSRT", rd, MAX_PATH);
+        rosmsi = msi || (!lstrcmpiA(base, "MSIEXEC.EXE") && under_dir(target, rd));
+        if (nested || rosmsi) {
+            WaitForSingleObject(pi.hProcess, INFINITE);
+            if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0;
+            if (rosmsi) msi_uninst_fix(self, instdir);
+        }
+        CloseHandle(pi.hProcess);
+        if (ini) rex_ini_free(ini);
+        return (int)code;
+    }
 }

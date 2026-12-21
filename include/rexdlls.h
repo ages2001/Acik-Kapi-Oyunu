@@ -51,6 +51,9 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "wmvcore.dll",  "REXSHIM.DLL" },   /* Windows Media Format: before WMP 9 (shimapi54.c) */
     { "wldap32.dll",  "REXSHIM.DLL" },   /* LDAP client: not on NT 3.x / 95 (shimapi55.c) */
     { "aclui.dll",    "REXSHIM.DLL" },   /* security editor: Windows 2000+ (shimapi78.c) */
+    { "mspatcha.dll", "REXSHIM.DLL" }, { "sxs.dll", "REXSHIM.DLL" }, { "apphelp.dll", "REXSHIM.DLL" },
+    /* ReactOS's NT 6 helpers its own DLLs import (msi.dll) */
+    { "kernel32_vista.dll", "REXSHIM.DLL" }, { "advapi32_vista.dll", "REXSHIM.DLL" },
     { "urlmon.dll",   "REXSHIM.DLL" },   /* URL monikers: IE 3+, not on NT 3.x (shimapi78.c) */
     { "winsta.dll",   "REXSHIM.DLL" }    /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
 };
