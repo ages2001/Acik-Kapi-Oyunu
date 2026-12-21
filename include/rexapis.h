@@ -770,6 +770,10 @@ static const char *const REX_SHIM_APIS[] = {
     "WinVerifyTrustEx", "WintrustAddActionID", "WintrustAddDefaultForUsage", "WintrustCertificateTrust",
     "WintrustGetRegPolicyFlags", "WintrustLoadFunctionPointers", "WintrustRemoveActionID", "WintrustSetRegPolicyFlags",
     /* end of batch 180 */
+    /* batch 108: font names of later systems */
+    "EnumFontFamiliesW",
+    /* batch 108: font names of later systems, GDI+ halftone palette */
+    "GdipCreateHalftonePalette",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
