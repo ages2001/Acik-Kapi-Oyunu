@@ -561,7 +561,10 @@ REXAPI void WINAPI rex_SHGetSettings(void *state, DWORD mask)
     typedef void (WINAPI *P)(void *, DWORD);
     P h = (P)host19("SHELL32.DLL", "SHGetSettings");
     if (h) { h(state, mask); return; }
-    if (state) memset(state, 0, 8);                     /* SHELLFLAGSTATE: bit fields in two UINTs */
+    /* SHELLFLAGSTATE is one DWORD of bit fields: 4 bytes, no more (measured:
+     * Everything keeps it in the slot below its return address - 8 bytes
+     * cleared that address and it returned to 0 on NT 3.1) */
+    if (state) memset(state, 0, 4);
 }
 
 /* ======================================================================== */

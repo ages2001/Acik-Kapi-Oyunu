@@ -80,7 +80,7 @@ print("loadability: %d x86 binaries checked on %s"
 #    ones named here are meant to be installed through REX (they probe what
 #    REX provides) or are built for the newer tiers only.
 import glob
-NEEDS_REX = {"VERTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe"}
+NEEDS_REX = {"VERTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe"}
 probes = sorted(glob.glob("build/obj/test/*.exe"))
 for f in probes:
     if os.path.basename(f) in NEEDS_REX:
@@ -93,6 +93,35 @@ for f in probes:
             print("LOAD FAIL %s on %s: %s" % (f, tiercheck.NAMES.get(o, o), "; ".join(p)))
 if probes:
     print("loadability: %d guest probes checked" % len(probes))
+
+# 5. what REX itself imports on NT 3.1 (its export lists, tools/osexp): a
+#    function REXSHIM provides to programs is not therefore one it may import
+#    (measured: a CompareStringA import kept REXSHIM from loading on NT 3.1)
+import gzip
+try:
+    import pefile
+except ImportError:
+    pefile = None
+if pefile and os.path.isfile("tools/osexp/nt31.gz"):
+    nt31 = {}
+    for ln in gzip.open("tools/osexp/nt31.gz", "rt"):
+        w = ln.split()
+        if w:
+            nt31[w[0].upper()] = set(w[1:])
+    for f in ("bin/x86/REXSHIM.dll", "bin/x86/REXCORE.dll", "bin/x86/REXLDR.exe"):
+        if not os.path.isfile(f):
+            continue
+        pe = pefile.PE(f, fast_load=True)
+        pe.parse_data_directories([pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+        for d in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
+            have = nt31.get(d.dll.decode().upper())
+            if have is None:
+                continue
+            miss = [i.name.decode() for i in d.imports if i.name and i.name.decode() not in have]
+            if miss:
+                bad += 1
+                print("NT 3.1 LACKS %s imports of %s: %s" % (d.dll.decode(), f, " ".join(miss)))
+    print("NT 3.1 imports of REXSHIM, REXCORE, REXLDR checked")
 
 if bad:
     print("\n%d problem(s)" % bad)

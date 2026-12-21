@@ -1399,6 +1399,20 @@ static int src_alpha12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DW
     free12(all);
     return 1;
 }
+/* MSIMG32's function where the system has MSIMG32 (Windows 98): never a
+ * copy beside the program - ReactOS's MSIMG32, which RetroExtender gives
+ * programs, calls GDI32's GdiAlphaBlend, which on a host without it is
+ * REXSHIM's own: a loop */
+static FARPROC msimg12(const char *fn)
+{
+    HMODULE m = GetModuleHandleA("MSIMG32.DLL"); char mp[MAX_PATH], sd[MAX_PATH]; UINT n;
+    if (!m) return NULL;
+    n = GetSystemDirectoryA(sd, MAX_PATH);
+    if (!n || n >= MAX_PATH || !GetModuleFileNameA(m, mp, MAX_PATH) || lstrlenA(mp) <= (int)n || (mp[n] != '\\' && mp[n] != '/')) return NULL;
+    mp[n] = 0;                                         /* (no CompareStringA: NT 3.1's KERNEL32 has none) */
+    if (lstrcmpiA(mp, sd)) return NULL;
+    return host12("MSIMG32.DLL", fn);
+}
 static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
 {
     typedef BOOL (WINAPI *P)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
@@ -1406,7 +1420,7 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     BYTE sca = (BYTE)(bf >> 16), fmt = (BYTE)(bf >> 24);
     HDC m1 = NULL, m2 = NULL; HBITMAP b1 = NULL, b2 = NULL; BITMAPINFO i1, i2;
     DWORD *dp, *sp; int k, tot;
-    if (!n) n = (P)host12("MSIMG32.DLL", "AlphaBlend");
+    if (!n) n = (P)msimg12("AlphaBlend");
     if (n) return n(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
     if (dw <= 0 || dh <= 0) return FALSE;
     dp = grab12(d, dx, dy, dw, dh, &m1, &b1, &i1);
@@ -1441,7 +1455,7 @@ REXAPI BOOL WINAPI rex_AlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, 
 static BOOL WINAPI impl12_TransparentBlt(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, UINT key)
 {
     typedef BOOL (WINAPI *P)(HDC, int, int, int, int, HDC, int, int, int, int, UINT);
-    P n = (P)host12("MSIMG32.DLL", "TransparentBlt");
+    P n = (P)msimg12("TransparentBlt");
     HDC m1 = NULL, m2 = NULL; HBITMAP b1 = NULL, b2 = NULL; BITMAPINFO i1, i2;
     DWORD *dp, *sp, k32; int k, tot;
     if (!n) n = (P)G32("GdiTransparentBlt");
