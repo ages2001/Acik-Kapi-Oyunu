@@ -215,24 +215,24 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[64][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
+        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
         char uc[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
         }
-        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 62; d++)
+        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             /* a DLL the host lacks goes to REXSHIM - unless it is beside the
              * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
              * its msi imports sent to REXSHIM, which has a few of them) */
             if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
-        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 63; d++)
+        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
             if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < g_nal && nr < 62; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
-        if (auto_redir && nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        if (auto_redir && nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
         {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */

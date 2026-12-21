@@ -662,7 +662,7 @@ static int app_lacks(const char *dll, const char *fn, void *ctx)
 static void patch_image(const char *file)
 {
     char tmp[MAX_PATH], e[160];
-    const char *ren[64][2];
+    const char *ren[128][2];
     const char *pre[8][2];
     static char prebuf[8][2][MAX_PATH];
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
@@ -688,18 +688,18 @@ static void patch_image(const char *file)
         for (d = 0; d < g_nalias && nr < 48; d++) {            /* aliased runtime copies */
             ren[nr][0] = g_alias[d][0]; ren[nr][1] = g_alias[d][1]; nr++;
         }
-        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 62; d++)
+        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             if (!app_has_dll(REX_MISSING_DLLS[d][0])) {         /* host lacks it */
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 63; d++)
+        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 126; d++)
             if (!app_has_dll(REX_ALT_DLLS[d][0]) && app_has_dll(REX_ALT_DLLS[d][1])) {
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         /* API sets (Windows 7+): every api-ms-win-core-* contract is served
          * by KERNEL32 on older systems, the functions it lacks by REXSHIM
          * (rexh_lacks checks api-set names against KERNEL32) */
-        if (nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        if (nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
     }
