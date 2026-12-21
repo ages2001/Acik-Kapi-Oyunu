@@ -108,9 +108,26 @@ static int fwd_lacks(const char *fwd, void *ctx)
     lstrcpyA(d + i, ".dll");
     return rexh_lacks(d, fwd + i + 1, ctx);
 }
+/* functions of the ReactOS COMCTL32 (RXCOMCTL.DLL) that REXSHIM wraps to
+ * give Windows' behaviour (measured on NT 3.1: its ImageList_ReplaceIcon at
+ * an index past the end returned the index but added nothing - Process
+ * Explorer's process list had no icons) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", NULL };
+static int ros_wrapped(const char *dll, const char *fn)
+{
+    int i;
+    for (i = 0; i < g_nal; i++) {
+        if (rex_stricmp(dll, g_al[i][0]) && rex_stricmp(dll, g_al[i][1])) continue;
+        if (rex_stricmp(g_al[i][1], "RXCOMCTL.DLL")) return 0;
+        for (i = 0; ros_over[i]; i++) if (!rex_stricmp(fn, ros_over[i])) return 1;
+        return 0;
+    }
+    return 0;
+}
 static int ldr_lacks(const char *dll, const char *fn, void *ctx)
 {
     const char *ex = local_ex(dll), *fwd;
+    if (ex && ros_wrapped(dll, fn)) return 1;
     if (!ex) return rexh_lacks(dll, fn, ctx);
     if (!rexpe_export_find(ex, fn, &fwd)) return 1;
     return fwd ? fwd_lacks(fwd, ctx) : 0;

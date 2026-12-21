@@ -593,7 +593,6 @@ comctl32.dll   ImageList_GetFlags                           no prototype in the 
 comctl32.dll   ImageList_GetImageCount                      int-like result, no uniform convention
 comctl32.dll   ImageList_GetImageRect                       no prototype in the headers
 comctl32.dll   ImageList_LoadImage                          no prototype in the headers
-comctl32.dll   ImageList_ReplaceIcon                        int-like result, no uniform convention
 comctl32.dll   ImageList_Resize                             no prototype in the headers
 comctl32.dll   ImageList_SetBkColor                         int-like result, no uniform convention
 comctl32.dll   ImageList_SetFilter                          no prototype in the headers

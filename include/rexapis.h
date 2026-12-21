@@ -611,6 +611,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SetupDiGetClassDevsA", "SetupDiGetClassDevsW", "SetupDiGetClassDevsExA", "SetupDiGetClassDevsExW", "SetupDiCreateDeviceInfoList", "SetupDiCreateDeviceInfoListExA", "SetupDiCreateDeviceInfoListExW", "SetupDiDestroyDeviceInfoList", "SetupDiGetDeviceInfoListDetailA", "SetupDiGetDeviceInfoListDetailW", "SetupDiEnumDeviceInfo", "SetupDiOpenDeviceInfoA", "SetupDiOpenDeviceInfoW", "SetupDiGetDeviceInstanceIdA", "SetupDiGetDeviceInstanceIdW", "SetupDiGetDeviceRegistryPropertyA", "SetupDiGetDeviceRegistryPropertyW", "SetupDiOpenDevRegKey", "SetupDiEnumDeviceInterfaces", "SetupDiGetDeviceInterfaceDetailA", "SetupDiGetDeviceInterfaceDetailW", "CM_Get_Parent", "CM_Get_Child", "CM_Get_Sibling", "CM_Get_Device_ID_Size", "CM_Get_Device_IDA", "CM_Get_Device_IDW", "CM_Locate_DevNodeA", "CM_Locate_DevNodeW", "CM_Get_DevNode_Status", "CM_Get_DevNode_Registry_PropertyW",
     /* batch 103: FormatMessage for Win32 HRESULTs */
     "FormatMessageW", "FormatMessageA",
+    /* batch 104: ReactOS COMCTL32 fixes */
+    "ImageList_ReplaceIcon",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

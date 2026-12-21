@@ -88,6 +88,13 @@ static int wieq50(const WCHAR *a, const WCHAR *b)
     while (*a && *b && up50(*a) == up50(*b)) { a++; b++; }
     return *a == 0 && *b == 0;
 }
+/* 0 when the first n characters match, case aside */
+static int nieq50(const WCHAR *a, const WCHAR *b, int n)
+{
+    int k;
+    for (k = 0; k < n; k++) if (!a[k] || up50(a[k]) != up50(b[k])) return 1;
+    return 0;
+}
 static void a2w50(const char *a, WCHAR *w, int cap)
 {
     if (!MultiByteToWideChar(CP_ACP, 0, a ? a : "", -1, w, cap)) w[0] = 0;
@@ -536,6 +543,8 @@ static HICON draw50(int what, int sz)
         SetRect(&rc, 1 * s, 3 * s, 15 * s, 14 * s); FillRect(dc, &rc, b); break;
     case I50_DRIVE:
         SetRect(&rc, 1 * s, 5 * s, 15 * s, 12 * s); FillRect(dc, &rc, b); break;
+    case I50_EXE:                                      /* a window, as Windows' default program icon */
+        SetRect(&rc, 1 * s, 2 * s, 15 * s, 14 * s); FillRect(dc, &rc, b); break;
     default:
         SetRect(&rc, 3 * s, 1 * s, 13 * s, 15 * s); FillRect(dc, &rc, b); break;
     }
@@ -560,14 +569,18 @@ static HICON draw50(int what, int sz)
         b = CreateSolidBrush(RGB(0, 192, 0));
         SetRect(&rc, 11 * s, 9 * s, 13 * s, 10 * s); FillRect(dc, &rc, b); DeleteObject(b);
         break;
+    case I50_EXE:
+        SetRect(&rc, 1 * s, 2 * s, 15 * s, 14 * s); FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));
+        SelectObject(dc, GetStockObject(NULL_BRUSH));
+        Rectangle(dc, 1 * s, 2 * s, 15 * s, 14 * s);
+        b = CreateSolidBrush(RGB(0, 0, 128));
+        SetRect(&rc, 2 * s, 3 * s, 14 * s, 5 * s); FillRect(dc, &rc, b); DeleteObject(b);
+        break;
     default:
         SetRect(&rc, 3 * s, 1 * s, 13 * s, 15 * s); FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));
         SelectObject(dc, GetStockObject(NULL_BRUSH));
         Rectangle(dc, 3 * s, 1 * s, 13 * s, 15 * s);
-        if (what == I50_EXE) {
-            b = CreateSolidBrush(RGB(0, 0, 128));
-            SetRect(&rc, 4 * s, 2 * s, 12 * s, 4 * s); FillRect(dc, &rc, b); DeleteObject(b);
-        } else {
+        {
             int y;
             for (y = 4; y <= 12; y += 2) { MoveToEx(dc, 5 * s, y * s, NULL); LineTo(dc, 11 * s, y * s); }
         }
@@ -750,7 +763,22 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
             }
             return 0;
         }
-    } else wcpy50(path, in, MAX_PATH);
+    } else {
+        /* NT object paths, as programs get them from the process list
+         * (measured: Process Explorer on NT 3.1 asked for
+         * "\DosDevices\C:\WINNT31\system32\csrss.exe") */
+        static const WCHAR *const pre[] = { L"\\DosDevices\\", L"\\??\\", L"\\\\?\\", NULL };
+        int k, n;
+        for (k = 0; pre[k]; k++) {
+            n = wlen50(pre[k]);
+            if (wlen50(in) > n && !nieq50(in, pre[k], n)) { in += n; break; }
+        }
+        if (!nieq50(in, L"\\SystemRoot\\", 12)) {
+            WCHAR w[MAX_PATH]; UINT m = GetWindowsDirectoryW(w, MAX_PATH);
+            if (m && m < MAX_PATH - 2) { wcpy50(path, w, MAX_PATH); wcpy50(path + m, in + 11, MAX_PATH - m); }
+            else wcpy50(path, in, MAX_PATH);
+        } else wcpy50(path, in, MAX_PATH);
+    }
     if (fl & F50_USEATTR) a = fattr;
     else {
         a = attr50(path);
