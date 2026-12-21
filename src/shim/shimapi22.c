@@ -456,17 +456,32 @@ static int mdimenu22(HWND h, WPARAM *w, LPARAM l)
     (void)l;
     return 1;
 }
+/* WM_ERASEBKGND sent with a DC to another window on NT 3.x: what that
+ * window's erase leaves in the DC stays the sender's (measured on NT 3.1:
+ * ReactOS's flat - transparent - toolbar has its parent erase its background
+ * through the toolbar's DC with the window origin moved; the toolbar's
+ * buttons were then outside the DC, RectVisible FALSE, nothing drawn - 7-Zip's
+ * "parent folder" button empty).  The DC is saved and restored around it, as
+ * Windows' own erase leaves it. */
+static int erase22(UINT m, WPARAM w)
+{
+    DWORD v = GetVersion();
+    if (m != WM_ERASEBKGND || !w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return SaveDC((HDC)w);
+}
 static HWND tbfwd22(HWND h, UINT m, LPARAM l);
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r;
+    LRESULT r; int sv;
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
+    sv = erase22(m, w);
     r = SendMessageA(h, m, w, l);
+    if (sv) RestoreDC((HDC)w, sv);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -516,14 +531,16 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
 }
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r;
+    LRESULT r; int sv;
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
+    sv = erase22(m, w);
     r = SendMessageW(h, m, w, l);
+    if (sv) RestoreDC((HDC)w, sv);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 

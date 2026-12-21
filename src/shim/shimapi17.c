@@ -77,6 +77,8 @@ typedef struct {
     int gdi_drawn;              /* GDI drew on it since the last sync         */
     int mapped;                 /* bits is a view of the caller's section     */
     BYTE *mapbase;
+    BYTE *gshadow;              /* what GetDIBits gave after the last sync:   */
+    int gvalid;                 /* the bitmap's own (quantized) form of shadow */
     int raw;                    /* the bitmap stores this very pixel format:   */
     DWORD rawstride;            /* rows go in and out with Set/GetBitmapBits   */
 } RX17_DIB;
@@ -239,7 +241,7 @@ static void syncraw17(RX17_DIB *d)
 /* Bring buffer, shadow and bitmap into agreement.  Caller holds the lock. */
 static void sync17(RX17_DIB *d)
 {
-    HDC sc; BITMAPINFO *bh; BYTE *tmp = NULL, *line = NULL; int y, sel = 0, y0;
+    HDC sc; BITMAPINFO *bh; BYTE *tmp = NULL, *line = NULL; int y, sel = 0, y0, pushed = 0;
     if (!d || !d->bm || !d->bits) return;
     real17();
     if (!r_SetDIBits || !r_GetDIBits) return;
@@ -260,22 +262,33 @@ static void sync17(RX17_DIB *d)
             for (y = 0; y < d->h; y++) {
                 BYTE *b = row17(d, d->bits, y), *s = row17(d, d->shadow, y);
                 BYTE *g = tmp + (DWORD)(d->h - 1 - y) * d->stride;
-                if (!memcmp(g, s, d->stride)) continue;            /* GDI left the row alone */
+                /* what GDI drew is what differs from the bitmap's own last
+                 * form (gshadow): a bitmap of fewer colours than the program's
+                 * holds every pixel a little differently, and against shadow
+                 * each pixel looked drawn on - its alpha and true colour were
+                 * lost at the first GDI call (measured on NT 3.1 with 16
+                 * colours: ReactOS's 32-bit toolbar images, alpha gone) */
+                BYTE *gs = d->gvalid ? d->gshadow + (DWORD)(d->h - 1 - y) * d->stride : s;
+                if (!memcmp(g, gs, d->stride)) continue;           /* GDI left the row alone */
                 if (d->bpp == 32) {
-                    DWORD *bp = (DWORD *)b, *sp = (DWORD *)s, *gp = (DWORD *)g; int x;
+                    DWORD *bp = (DWORD *)b, *sp = (DWORD *)s, *gp = (DWORD *)g, *gq = (DWORD *)gs; int x;
                     for (x = 0; x < d->w; x++) {
                         if (bp[x] != sp[x]) continue;               /* the program's pixel wins */
-                        if ((gp[x] ^ sp[x]) & 0x00FFFFFFUL) { bp[x] = gp[x] & 0x00FFFFFFUL; sp[x] = bp[x]; }
+                        if ((gp[x] ^ gq[x]) & 0x00FFFFFFUL) { bp[x] = gp[x] & 0x00FFFFFFUL; sp[x] = bp[x]; }
                     }
                 } else if (!memcmp(b, s, d->stride)) {
                     memcpy(b, g, d->stride); memcpy(s, g, d->stride);
                 }
             }
         }
+        if (tmp) {
+            if (!d->gshadow) d->gshadow = (BYTE *)VirtualAlloc(NULL, d->size ? d->size : 4, MEM_COMMIT, PAGE_READWRITE);
+            if (d->gshadow) { memcpy(d->gshadow, tmp, d->size); d->gvalid = 1; }
+        }
         d->gdi_drawn = 0;
     }
     /* rows the program changed: to the bitmap, in runs */
-    y0 = -1;
+    y0 = -1; pushed = 0;
     for (y = 0; y <= d->h; y++) {
         int diff = y < d->h && memcmp(row17(d, d->bits, y), row17(d, d->shadow, y), d->stride) != 0;
         if (diff && y0 < 0) y0 = y;
@@ -299,8 +312,12 @@ static void sync17(RX17_DIB *d)
                 r_SetDIBits(sc, d->bm, SCAN(d, y - 1), (UINT)n, row17(d, d->bits, y - 1), bh, DIB_RGB_COLORS);
             }
             for (k = y0; k < y; k++) memcpy(row17(d, d->shadow, k), row17(d, d->bits, k), d->stride);
-            y0 = -1;
+            y0 = -1; pushed = 1;
         }
+    }
+    if (pushed) {                                      /* the bitmap's own form of what it now holds */
+        if (!d->gshadow) d->gshadow = (BYTE *)VirtualAlloc(NULL, d->size ? d->size : 4, MEM_COMMIT, PAGE_READWRITE);
+        d->gvalid = d->gshadow && r_GetDIBits(sc, d->bm, 0, (UINT)d->h, d->gshadow, bh, DIB_RGB_COLORS) > 0;
     }
     ReleaseDC(NULL, sc);
     if (sel) r_SelectObject(d->dc, d->bm);
@@ -452,6 +469,7 @@ static void free17(RX17_DIB *d)
     if (d->mapped) UnmapViewOfFile(d->mapbase);
     else if (d->bits) VirtualFree(d->bits, 0, MEM_RELEASE);
     if (d->shadow) VirtualFree(d->shadow, 0, MEM_RELEASE);
+    if (d->gshadow) VirtualFree(d->gshadow, 0, MEM_RELEASE);
     if (d->bi) HeapFree(GetProcessHeap(), 0, d->bi);
     memset(d, 0, sizeof *d);
     InterlockedDecrement((LONG *)&g_n);
@@ -486,6 +504,20 @@ REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
     static P r; BOOL ok; RX17_DIB *d;
     if (!r) r = (P)G17("DeleteObject");
     if (!r) return FALSE;
+    /* a DIB section still selected into a DC: Windows refuses to delete it
+     * and the DC keeps drawing from it.  REX's stand-in would lose its
+     * pixels here (measured on NT 3.1: ReactOS's image list desaturates a
+     * disabled toolbar image into a DIB section, deletes it while selected
+     * and draws from the DC - 7-Zip's disabled "parent folder" button was
+     * empty) */
+    if (g_n) {
+        int sel;
+        lock17();
+        d = by_bm(o);
+        sel = d && d->dc;
+        unlock17();
+        if (sel) return FALSE;
+    }
     ok = r(o);
     if (ok && g_n) {
         lock17();
@@ -551,19 +583,59 @@ static int getobj17(HGDIOBJ o, int cb, void *out, int wide)
 REXAPI int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out) { return getobj17(o, cb, out, 0); }
 REXAPI int WINAPI rex_GetObjectW(HGDIOBJ o, int cb, void *out) { return getobj17(o, cb, out, 1); }
 
+static int hdr32_17(const BITMAPINFO *bi, int *topdown);
+/* GetDIBits of a whole 32-bit DIB section as 32-bit BI_RGB: the program's
+ * pixels, alpha included (the system's bitmap behind has no alpha and, on a
+ * 16-colour display, not the colours - ReactOS's image lists read the
+ * images they are given this way) */
 REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use)
 {
-    RX17_DIB *d;
+    RX17_DIB *d = NULL; int r, H, td = 0, sel = 0;
     real17();
-    if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
-    return r_GetDIBits ? r_GetDIBits(dc, bm, s, n, bits, bi, use) : 0;
+    if (g_n) {
+        lock17(); d = by_bm(bm);
+        if (d) {
+            sync17(d);
+            /* the system reads no bitmap selected into a DC (NT 3.1: GetDIBits
+             * failed - ReactOS's image lists read a DIB section that way) */
+            if (d->dc && r_SelectObject) {
+                if (!g_spare) g_spare = CreateBitmap(1, 1, 1, 1, NULL);
+                if (g_spare && r_SelectObject(d->dc, g_spare)) sel = 1;
+            }
+        }
+        unlock17();
+    }
+    r = r_GetDIBits ? r_GetDIBits(dc, bm, s, n, bits, bi, use) : 0;
+    if (sel) { lock17(); if (d->dc) r_SelectObject(d->dc, d->bm); unlock17(); }
+    if (d && bits && use == DIB_RGB_COLORS && s == 0 && (H = hdr32_17(bi, &td)) != 0) {
+        lock17();
+        if (r <= 0 && d->bm == bm && d->bpp == 32 && d->bits && bi->bmiHeader.biWidth == d->w && H == d->h && n >= (UINT)H) r = H;
+        if (d->bm == bm && d->bpp == 32 && d->bits && bi->bmiHeader.biWidth == d->w && H == d->h && n >= (UINT)H) {
+            int y;
+            for (y = 0; y < H; y++)                    /* output row y: image row y top-down, H-1-y bottom-up */
+                memcpy((BYTE *)bits + (DWORD)y * (DWORD)d->w * 4, row17(d, d->bits, td ? y : H - 1 - y), (size_t)d->w * 4);
+        }
+        unlock17();
+    }
+    return r;
 }
 REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *bits, const BITMAPINFO *bi, UINT use)
 {
-    RX17_DIB *d = NULL; int r;
+    RX17_DIB *d = NULL; int r, sel = 0;
     real17();
-    if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
+    if (g_n) {
+        lock17(); d = by_bm(bm);
+        if (d) {
+            sync17(d);
+            if (d->dc && r_SelectObject) {             /* as rex_GetDIBits */
+                if (!g_spare) g_spare = CreateBitmap(1, 1, 1, 1, NULL);
+                if (g_spare && r_SelectObject(d->dc, g_spare)) sel = 1;
+            }
+        }
+        unlock17();
+    }
     r = r_SetDIBits ? r_SetDIBits(dc, bm, s, n, bits, bi, use) : 0;
+    if (sel) { lock17(); if (d->dc) r_SelectObject(d->dc, d->bm); unlock17(); }
     if (d) { lock17(); if (d->bm) { d->gdi_drawn = 1; sync17(d); } unlock17(); }
     return r;
 }
@@ -786,6 +858,27 @@ REXAPI int WINAPI rex_StretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int 
     d = pre17(dc, NULL);
     r = ((P)f)(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, bi, use, rop);
     post17(d);
+    /* 32-bit pixels into a 32-bit DIB section, unscaled: the program's
+     * pixels as they are, alpha included (as copy17) */
+    if (r && d && bits && rop == SRCCOPY && use == DIB_RGB_COLORS && wd == ws && wd > 0 && hd == hs && hd > 0 &&
+        xs >= 0 && ys >= 0 && (H = hdr32_17(bi, &td)) != 0 && xs + wd <= bi->bmiHeader.biWidth && ys + hd <= H) {
+        POINT o1, o2;
+        if (GetWindowOrgEx(dc, &o1) && GetViewportOrgEx(dc, &o2) && !o1.x && !o1.y && !o2.x && !o2.y) {
+            lock17();
+            if (d->bm && d->bpp == 32 && d->bits) {
+                int k; DWORD sst = (DWORD)bi->bmiHeader.biWidth * 4;
+                for (k = 0; k < hd; k++) {
+                    int dy = yd + k, sr = td ? ys + k : ys + hd - 1 - k, x0 = xd, n = wd, sx = xs;
+                    if (dy < 0 || dy >= d->h) continue;
+                    if (x0 < 0) { sx -= x0; n += x0; x0 = 0; }
+                    if (x0 + n > d->w) n = d->w - x0;
+                    if (n <= 0) continue;
+                    memcpy(row17(d, d->bits, dy) + (DWORD)x0 * 4, (const BYTE *)bits + sst * (DWORD)sr + (DWORD)sx * 4, (size_t)n * 4);
+                }
+            }
+            unlock17();
+        }
+    }
     return r;
 }
 
@@ -879,6 +972,39 @@ REXAPI COLORREF WINAPI rex_GetPixel(HDC dc, int x, int y)
     return ((COLORREF (WINAPI *)(HDC, int, int))f)(dc, x, y);
 }
 /* a destination and a source DC */
+/* SRCCOPY from one DIB section to another of the same depth: the program's
+ * pixels are copied as they are.  Through the system's bitmaps behind them
+ * a 32-bit image loses its alpha and, on a 16-colour display, its colours
+ * (measured on NT 3.1: ReactOS's image lists copy an image out of the list
+ * this way before AlphaBlend - toolbar images with alpha came out black or
+ * as nothing) */
+static void copy17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy)
+{
+    RX17_DIB *d, *s; POINT o1, o2, o3, o4; int k, bpb;
+    if (!g_n || w <= 0 || h <= 0) return;
+    if (!GetWindowOrgEx(dc, &o1) || !GetViewportOrgEx(dc, &o2) || !GetWindowOrgEx(src, &o3) || !GetViewportOrgEx(src, &o4)) return;
+    if (o1.x || o1.y || o2.x || o2.y || o3.x || o3.y || o4.x || o4.y) return;
+    lock17();
+    d = by_dc(dc); s = by_dc(src);
+    if (d && s && d != s && d->bpp == s->bpp && (d->bpp == 24 || d->bpp == 32) && d->bits && s->bits) {
+        if (sx < 0) { x -= sx; w += sx; sx = 0; }
+        if (sy < 0) { y -= sy; h += sy; sy = 0; }
+        if (x < 0) { sx -= x; w += x; x = 0; }
+        if (y < 0) { sy -= y; h += y; y = 0; }
+        if (sx + w > s->w) w = s->w - sx;
+        if (sy + h > s->h) h = s->h - sy;
+        if (x + w > d->w) w = d->w - x;
+        if (y + h > d->h) h = d->h - y;
+        bpb = d->bpp / 8;
+        if (w > 0 && h > 0)
+            for (k = 0; k < h; k++) {
+                BYTE *dr = d->bits + d->stride * (DWORD)(d->topdown ? y + k : d->h - 1 - (y + k));
+                const BYTE *sr = s->bits + s->stride * (DWORD)(s->topdown ? sy + k : s->h - 1 - (sy + k));
+                memcpy(dr + x * bpb, sr + sx * bpb, (size_t)w * bpb);
+            }
+    }
+    unlock17();
+}
 REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     RX17_DIB *d; BOOL r;
@@ -886,6 +1012,7 @@ REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int s
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, rop);
     post17(d);
+    if (r && rop == SRCCOPY && d && src) copy17(dc, x, y, w, h, src, sx, sy);
     return r;
 }
 REXAPI BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, int sw, int sh, DWORD rop)

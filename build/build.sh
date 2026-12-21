@@ -433,8 +433,8 @@ build_test() {
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
-    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest; do
-        local tl=""; [ $t = lvtest ] && tl="library comctl32.lib"; [ $t = imgtest ] && tl="library comctl32.lib library shell32.lib"
+    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest; do
+        local tl=""; [ $t = lvtest ] && tl="library comctl32.lib"; [ $t = imgtest ] && tl="library comctl32.lib library shell32.lib"; [ $t = tbtest ] && tl="library comctl32.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
         wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \

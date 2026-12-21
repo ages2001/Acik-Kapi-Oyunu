@@ -1356,6 +1356,23 @@ static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITM
     BitBlt(dc, x, y, w, h, mdc, 0, 0, SRCCOPY);
     SelectObject(mdc, o);
 }
+/* a 32-bit DIB section REXSHIM stands in for (shimapi17.c): the program's
+ * own pixels, alpha included.  The system's bitmap behind it holds neither
+ * the alpha nor, on a 16-colour display, the colours (measured on NT 3.1:
+ * ReactOS's image lists draw 32-bit images through AlphaBlend from such a
+ * section - every toolbar image with alpha was drawn as nothing). */
+int rexsh_dib_bits(HDC dc, BYTE **bits, int *w, int *h, int *bpp, DWORD *stride, int *topdown);
+static int src_dib12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DWORD *out)
+{
+    BYTE *bits; int bw, bh, bpp, td, x, y; DWORD st;
+    if (!rexsh_dib_bits(src, &bits, &bw, &bh, &bpp, &st, &td) || bpp != 32 || !bits) return 0;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        int ix = sx + x * sw / w, iy = sy + y * sh / h;
+        if (ix < 0 || iy < 0 || ix >= bw || iy >= bh) { out[y * w + x] = 0; continue; }
+        out[y * w + x] = *(const DWORD *)(bits + st * (DWORD)(td ? iy : bh - 1 - iy) + 4 * ix);
+    }
+    return 1;
+}
 /* the source's alpha needs its real 32-bpp bits: only a DIB section has them */
 static int src_alpha12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DWORD *out)
 {
@@ -1389,7 +1406,8 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     dp = grab12(d, dx, dy, dw, dh, &m1, &b1, &i1);
     sp = grab_scaled12(s, sx, sy, sw, sh, dw, dh, &m2, &b2, &i2);
     if (dp && sp) {
-        if (fmt & 1) src_alpha12(s, sx, sy, sw, sh, dw, dh, sp);   /* AC_SRC_ALPHA: keep alpha */
+        if (!src_dib12(s, sx, sy, sw, sh, dw, dh, sp) && (fmt & 1))
+            src_alpha12(s, sx, sy, sw, sh, dw, dh, sp);   /* AC_SRC_ALPHA: keep alpha */
         tot = dw * dh;
         for (k = 0; k < tot; k++) {
             DWORD S = sp[k], D = dp[k];

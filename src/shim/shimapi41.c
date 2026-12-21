@@ -220,6 +220,88 @@ static HANDLE bmpfile41(const BYTE *d, DWORD n, UINT fl)
     return r;
 }
 
+/* a bitmap resource on NT 3.x: its USER32 reads no 32-bit BI_BITFIELDS image
+ * nor a BITMAPV4/V5 header (measured on NT 3.1: the ReactOS common controls'
+ * standard toolbar bitmaps, 32-bit with alpha, did not load - every toolbar
+ * button from them was empty).  The image is made a 32-bit BI_RGB one (alpha
+ * kept) for a DIB section, a 24-bit one for a device bitmap; other images go
+ * to the system as before. */
+HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT use, void **bits, HANDLE sec, DWORD off);
+static unsigned shift41(DWORD m) { unsigned k = 0; if (!m) return 0; while (!(m & 1)) { m >>= 1; k++; } return k; }
+static unsigned bits41(DWORD m) { unsigned k = 0; while (m) { k += m & 1; m >>= 1; } return k; }
+static BYTE chan41(DWORD px, DWORD m)
+{
+    unsigned sh = shift41(m), nb = bits41(m); DWORD v;
+    if (!m) return 0;
+    v = (px & m) >> sh;
+    if (nb >= 8) return (BYTE)(v >> (nb - 8));
+    return (BYTE)(v * 255 / ((1UL << nb) - 1));
+}
+static HANDLE bmpres41(HINSTANCE hi, LPCSTR nm, UINT fl)
+{
+    HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2);   /* RT_BITMAP */
+    HGLOBAL g; const BYTE *d; const BITMAPINFOHEADER *bh; DWORD n, rm, gm, bm, am, sst, dst, len;
+    int w, h, ah, y, x, dib = (fl & 0x2000) != 0, obpp; BITMAPINFOHEADER nh; BYTE *out; const BYTE *src;
+    HBITMAP r = NULL; void *bits = NULL;
+    if (!rs) return NULL;
+    g = LoadResource(hi, rs); d = g ? (const BYTE *)LockResource(g) : NULL; n = SizeofResource(hi, rs);
+    if (!d || n < 40) return NULL;
+    bh = (const BITMAPINFOHEADER *)d;
+    if (bh->biSize < 40 || bh->biPlanes != 1) return NULL;
+    if (!((bh->biBitCount == 32 || bh->biBitCount == 16) && (bh->biCompression == BI_BITFIELDS || bh->biCompression == BI_RGB)) &&
+        bh->biSize == 40) return NULL;                 /* the system reads it */
+    if (bh->biBitCount != 32 && bh->biBitCount != 16 && bh->biBitCount != 24) return NULL;
+    if (bh->biCompression != BI_RGB && bh->biCompression != BI_BITFIELDS) return NULL;
+    w = bh->biWidth; h = bh->biHeight; ah = h < 0 ? -h : h;
+    if (w <= 0 || ah <= 0 || w > 16384 || ah > 16384) return NULL;
+    if (bh->biCompression == BI_BITFIELDS) {
+        const DWORD *mk = (const DWORD *)(d + 40);     /* in a V4/V5 header, or after a plain one */
+        if (n < 52) return NULL;
+        rm = mk[0]; gm = mk[1]; bm = mk[2];
+        am = bh->biSize >= 56 ? mk[3] : 0;
+    } else if (bh->biBitCount == 16) { rm = 0x7C00; gm = 0x03E0; bm = 0x001F; am = 0; }
+    else { rm = 0xFF0000; gm = 0xFF00; bm = 0xFF; am = bh->biBitCount == 32 ? 0xFF000000UL : 0; }
+    src = d + bh->biSize + (bh->biSize == 40 && bh->biCompression == BI_BITFIELDS ? 12 : 0) + bh->biClrUsed * 4;
+    sst = ((DWORD)w * bh->biBitCount + 31) / 32 * 4;
+    if ((DWORD)(src - d) + sst * (DWORD)ah > n) return NULL;
+    obpp = dib ? 32 : 24;
+    dst = ((DWORD)w * obpp + 31) / 32 * 4; len = dst * (DWORD)ah;
+    out = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, len);
+    if (!out) return NULL;
+    for (y = 0; y < ah; y++) {
+        const BYTE *sp = src + sst * (DWORD)y; BYTE *dp = out + dst * (DWORD)y;
+        for (x = 0; x < w; x++) {
+            DWORD px;
+            if (bh->biBitCount == 32) px = (DWORD)sp[4 * x] | ((DWORD)sp[4 * x + 1] << 8) | ((DWORD)sp[4 * x + 2] << 16) | ((DWORD)sp[4 * x + 3] << 24);
+            else if (bh->biBitCount == 24) px = (DWORD)sp[3 * x] | ((DWORD)sp[3 * x + 1] << 8) | ((DWORD)sp[3 * x + 2] << 16);
+            else px = (DWORD)sp[2 * x] | ((DWORD)sp[2 * x + 1] << 8);
+            dp[0] = chan41(px, bm); dp[1] = chan41(px, gm); dp[2] = chan41(px, rm);
+            if (obpp == 32) { dp[3] = am ? chan41(px, am) : 0; dp += 4; } else dp += 3;
+        }
+    }
+    memset(&nh, 0, sizeof nh);
+    nh.biSize = 40; nh.biWidth = w; nh.biHeight = h; nh.biPlanes = 1; nh.biBitCount = (WORD)obpp; nh.biCompression = BI_RGB;
+    nh.biSizeImage = len;
+    if (dib) {
+        r = rex_CreateDIBSection(NULL, (const BITMAPINFO *)&nh, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (r && bits) memcpy(bits, out, len);
+        else if (r) { DeleteObject(r); r = NULL; }
+    }
+    if (!r) {
+        HDC dc = GetDC(NULL);
+        nh.biBitCount = 24;
+        if (obpp == 32) {                              /* the DIB section failed: a device bitmap from 24 bits */
+            DWORD s3 = ((DWORD)w * 24 + 31) / 32 * 4;
+            for (y = 0; y < ah; y++) for (x = 0; x < w; x++) memmove(out + s3 * y + 3 * x, out + dst * y + 4 * x, 3);
+            nh.biSizeImage = s3 * (DWORD)ah;
+        }
+        r = CreateDIBitmap(dc, &nh, CBM_INIT, out, (const BITMAPINFO *)&nh, DIB_RGB_COLORS);
+        ReleaseDC(NULL, dc);
+    }
+    HeapFree(GetProcessHeap(), 0, out);
+    return r;
+}
+
 /* a resource icon group: GRPICONDIR entries of 14 bytes, the image by id */
 static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
 {
@@ -269,7 +351,10 @@ static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl
         HeapFree(GetProcessHeap(), 0, d);
         return r;
     }
-    if (type == IMAGE_BITMAP) return LoadBitmapA(hi, nm);
+    if (type == IMAGE_BITMAP) {
+        HANDLE r = hi ? bmpres41(hi, nm, fl) : NULL;
+        return r ? r : LoadBitmapA(hi, nm);
+    }
     if (hi && (type == IMAGE_ICON || type == IMAGE_CURSOR)) {
         HANDLE r = icores41(hi, nm, type, cx, cy);
         if (r) return r;
