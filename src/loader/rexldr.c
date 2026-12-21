@@ -621,7 +621,8 @@ static void data_env(const char *progdir, char *out, int cb)
  * arrives through its own installer needs the same.  RetroExtender's folder
  * therefore holds those package descriptions as APPS\<id>\ (REXPKG.INI and
  * the settings files, without the program), and REXLDR applies the one whose
- * AppExe is found in the folder of the file it prepares:
+ * program it is (known_for: by AppExe, Product=, or a helper of the same
+ * product beside the AppExe; for a DLL the AppExe in its folder counts):
  *   - the new profile gets its CompatMode, ChildArgs and Env (+ Env.<tier>);
  *   - Neuter= / NeuterMaxTier= are applied to the DLL named there;
  *   - PebFix=1 is honoured on Windows 9x;
@@ -664,8 +665,73 @@ static int file_major(const char *path)
     FreeLibrary(v);
     return major;
 }
-/* the description (APPS\<id>) of the known program in folder dir, or 0 */
-static int known_app(const char *instdir, const char *dir, char *out)
+/* a text of a file's version resource ("ProductName"), "" when it has none.
+ * The *W functions on Windows NT: NT 3.1's convert nothing. */
+static void file_vertext(const char *path, const char *name, char *out, int cb)
+{
+    typedef DWORD (WINAPI *P_SZ)(LPCSTR, LPDWORD);    typedef DWORD (WINAPI *P_SZW)(LPCWSTR, LPDWORD);
+    typedef BOOL (WINAPI *P_GET)(LPCSTR, DWORD, DWORD, LPVOID); typedef BOOL (WINAPI *P_GETW)(LPCWSTR, DWORD, DWORD, LPVOID);
+    typedef BOOL (WINAPI *P_QRY)(LPCVOID, LPSTR, LPVOID *, PUINT); typedef BOOL (WINAPI *P_QRYW)(LPCVOID, LPWSTR, LPVOID *, PUINT);
+    static const char *const LANGS[] = { "040904B0", "040904E4", "000004B0", "000004E4", "04090000" };
+    HMODULE v = LoadLibraryA("VERSION.DLL"); int nt = !(GetVersion() & 0x80000000UL), i, n;
+    DWORD h = 0, size = 0, *tr = NULL; UINT fl = 0; void *buf = NULL, *val = NULL; char q[80], lang[12]; WCHAR wq[80], wp[MAX_PATH];
+    out[0] = 0;
+    if (!v) return;
+    if (nt) {
+        P_SZW sz = (P_SZW)GetProcAddress(v, "GetFileVersionInfoSizeW"); P_GETW get = (P_GETW)GetProcAddress(v, "GetFileVersionInfoW");
+        MultiByteToWideChar(CP_ACP, 0, path, -1, wp, MAX_PATH);
+        if (sz && get && (size = sz(wp, &h)) != 0 && (buf = calloc(1, size + 64)) != NULL && !get(wp, 0, size, buf)) { free(buf); buf = NULL; }
+    } else {
+        P_SZ sz = (P_SZ)GetProcAddress(v, "GetFileVersionInfoSizeA"); P_GET get = (P_GET)GetProcAddress(v, "GetFileVersionInfoA");
+        if (sz && get && (size = sz(path, &h)) != 0 && (buf = calloc(1, size + 64)) != NULL && !get(path, 0, size, buf)) { free(buf); buf = NULL; }
+    }
+    for (i = -1; buf && !out[0] && i < (int)(sizeof LANGS / sizeof LANGS[0]); i++) {
+        P_QRY qa = (P_QRY)GetProcAddress(v, "VerQueryValueA"); P_QRYW qw = (P_QRYW)GetProcAddress(v, "VerQueryValueW");
+        if (i < 0) {                                          /* the language the resource names first */
+            lstrcpyA(q, "\\VarFileInfo\\Translation");
+            MultiByteToWideChar(CP_ACP, 0, q, -1, wq, 80);
+            if (!(nt ? qw && qw(buf, wq, (LPVOID *)&tr, &fl) : qa && qa(buf, q, (LPVOID *)&tr, &fl)) || !tr || fl < 4) continue;
+            wsprintfA(lang, "%04X%04X", (unsigned)LOWORD(*tr), (unsigned)HIWORD(*tr));
+        } else lstrcpyA(lang, LANGS[i]);
+        wsprintfA(q, "\\StringFileInfo\\%s\\%s", lang, name);
+        MultiByteToWideChar(CP_ACP, 0, q, -1, wq, 80);
+        val = NULL; fl = 0;
+        if (nt) { if (qw && qw(buf, wq, &val, &fl) && val && fl) { n = WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)val, -1, out, cb, NULL, NULL); if (n <= 0) out[0] = 0; } }
+        else if (qa && qa(buf, q, &val, &fl) && val && fl) rex_strlcpy(out, (const char *)val, (size_t)cb);
+    }
+    free(buf);
+    FreeLibrary(v);
+    for (n = lstrlenA(out); n > 0 && out[n - 1] == ' '; n--) out[n - 1] = 0;        /* (Inno Setup pads with blanks) */
+}
+/* Is exe the program a description is for?  Its AppExe by name; its product
+ * (Product=, the version resource's ProductName) for programs whose file
+ * name changes with every release ("rufus-4.16_x86.exe"); or a helper of the
+ * same product or company beside the AppExe (plugin-container.exe beside
+ * firefox.exe).  A folder alone says nothing: in a folder of downloads every
+ * program was given the settings of the one RetroExtender knew (measured:
+ * Rufus with BOOTICE's Windows XP mode, "This version of Windows is no
+ * longer supported"). */
+static int known_for(const char *ini, const char *appexe, const char *exe)
+{
+    char want[80], prod[80], a[80], b[80]; static const char *const F[] = { "ProductName", "CompanyName" }; int i;
+    if (!rex_stricmp(rex_basename(appexe), rex_basename(exe))) return 1;
+    GetPrivateProfileStringA("Package", "Product", "", want, sizeof want, ini);
+    if (want[0]) {
+        file_vertext(exe, "ProductName", prod, sizeof prod);
+        if (!rex_stricmp(prod, want)) return 1;
+    }
+    if (GetFileAttributesA(appexe) == 0xFFFFFFFF) return 0;
+    for (i = 0; i < 2; i++) {
+        file_vertext(exe, F[i], a, sizeof a);
+        if (!a[0]) continue;
+        file_vertext(appexe, F[i], b, sizeof b);
+        if (!rex_stricmp(a, b)) return 1;
+    }
+    return 0;
+}
+/* the description (APPS\<id>) of the known program in folder dir, or 0.
+ * exe: the program asked about (NULL: a DLL of that folder) */
+static int known_app(const char *instdir, const char *dir, const char *exe, char *out)
 {
     char pat[MAX_PATH], apps[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int best = -1, bestok = 0;
     out[0] = 0;
@@ -674,15 +740,15 @@ static int known_app(const char *instdir, const char *dir, char *out)
     h = FindFirstFileA(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
-        char d[MAX_PATH], ini[MAX_PATH], exe[MAX_PATH], full[MAX_PATH], ver[32]; int pm, em, ok;
+        char d[MAX_PATH], ini[MAX_PATH], app[MAX_PATH], full[MAX_PATH], ver[32]; int pm, em, ok;
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
         rex_path_join(apps, fd.cFileName, d, MAX_PATH);
         rex_path_join(d, "REXPKG.INI", ini, MAX_PATH);
-        if (!GetPrivateProfileStringA("Package", "AppExe", "", exe, sizeof exe, ini) || !exe[0]) continue;
-        rex_path_join(dir, rex_basename(exe), full, MAX_PATH);
-        if (GetFileAttributesA(full) == 0xFFFFFFFF) continue;
+        if (!GetPrivateProfileStringA("Package", "AppExe", "", app, sizeof app, ini) || !app[0]) continue;
+        rex_path_join(dir, rex_basename(app), full, MAX_PATH);
+        if (exe ? !known_for(ini, full, exe) : GetFileAttributesA(full) == 0xFFFFFFFF) continue;
         GetPrivateProfileStringA("Package", "Version", "0", ver, sizeof ver, ini);
-        pm = atoi(ver); em = file_major(full);
+        pm = atoi(ver); em = file_major(GetFileAttributesA(full) != 0xFFFFFFFF ? full : exe);
         ok = em <= 0 || pm <= em;                           /* not newer than the program */
         if (best < 0 || (ok && !bestok) || (ok == bestok && (ok ? pm > best : pm < best))) {
             best = pm; bestok = ok; rex_strlcpy(out, d, MAX_PATH);
@@ -767,7 +833,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
     rex_dirname(exe, dir, MAX_PATH);
-    known_app(instdir, dir, app);
+    known_app(instdir, dir, exe, app);
     mode[0] = env[0] = ca[0] = 0;
     known_get(app, "CompatMode", mode, sizeof mode);
     known_get(app, "ChildArgs", ca, sizeof ca);
@@ -973,7 +1039,7 @@ static int prep_locked(const char *instdir, const char *arg)
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, path); deploy_vcrt(instdir, dir, path, 0); }
-    known_app(instdir, dir, app);
+    known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
     rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
     if (rc != REXPE_OK) {
