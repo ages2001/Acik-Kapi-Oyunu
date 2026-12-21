@@ -151,16 +151,17 @@ ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p)
     return r;
 }
 
+ULONG_PTR rexsh_class_proc(ULONG_PTR p, int uni);     /* shimapi94.c: the later static types for classes built on "STATIC" */
 REXAPI BOOL WINAPI rex_GetClassInfoW(HINSTANCE hi, LPCWSTR cls, LPWNDCLASSW wc)
 {
     BOOL r = GetClassInfoW(hi, cls, wc);
-    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)wc->lpfnWndProc);
+    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 1);
     return r;
 }
 REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls, LPWNDCLASSA wc)
 {
     BOOL r = GetClassInfoA(hi, cls, wc);
-    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)wc->lpfnWndProc);
+    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 0);
     return r;
 }
 
