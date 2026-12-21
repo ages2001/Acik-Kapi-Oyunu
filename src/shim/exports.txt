@@ -2284,6 +2284,10 @@ VkKeyScanExW                             rex_VkKeyScanExW
 WindowFromPhysicalPoint                  rex_WindowFromPhysicalPoint
 # shimapi143.c: Windows 95's static control on NT 3.x
 RexCtlFix                                rex_RexCtlFix
+# shimapi108.c: font names of later systems
+EnumFontFamiliesW                        rex_EnumFontFamiliesW
+# shimapi108.c: font names of later systems, GDI+ halftone palette
+GdipCreateHalftonePalette                rex_GdipCreateHalftonePalette
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

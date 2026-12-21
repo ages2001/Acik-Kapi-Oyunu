@@ -117,6 +117,16 @@ static int rexh_metrics(const char *fn)
     return 0;
 }
 
+/* EnumFontFamilies with the name of a font only later systems have
+ * (src/shim/shimapi108.c): NT 3.x */
+static int rexh_fontsub(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (!lstrcmpA(fn, "GdipCreateHalftonePalette")) return 1;      /* a stub in the ReactOS / Wine GDI+ (shimapi108.c) */
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return !lstrcmpA(fn, "EnumFontFamiliesW");
+}
+
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
  * hidden prefixes) and the answer to WM_NOTIFYFORMAT: USER32 of NT 3.1 / 3.5
  * has neither, the common controls need both (src/shim/shimapi22.c). */
@@ -644,6 +654,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
+    if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;

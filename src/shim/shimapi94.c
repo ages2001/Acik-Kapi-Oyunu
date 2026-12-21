@@ -179,34 +179,84 @@ static void etch94(HDC dc, int x0, int y0, int x1, int y1)
     else { MoveToEx(dc, x0 + 1, y0, NULL); LineTo(dc, x1 + 1, y1); }
     SelectObject(dc, o); DeleteObject(sh); DeleteObject(hi);
 }
+/* the text of an SS_OWNERDRAW static: NT 3.x keeps none for the types it does
+ * not know (measured: WM_GETTEXT answers 0 characters for type 0x0D) */
+static LRESULT def94(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    return IsWindowUnicode(h) ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);
+}
+static void paint94(HWND h, DWORD t)
+{
+    PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT rc;
+    GetClientRect(h, &rc);
+    if (t == 0x0D) {
+        DRAWITEMSTRUCT d; HWND par = GetParent(h);
+        memset(&d, 0, sizeof d);
+        d.CtlType = 5 /* ODT_STATIC */; d.CtlID = (UINT)GetDlgCtrlID(h); d.itemAction = ODA_DRAWENTIRE;
+        d.itemState = IsWindowEnabled(h) ? 0 : ODS_DISABLED; d.hwndItem = h; d.hDC = dc; d.rcItem = rc;
+        if (par) SendMessageA(par, WM_DRAWITEM, (WPARAM)d.CtlID, (LPARAM)&d);
+    } else if (t == 0x10) etch94(dc, rc.left, rc.top, rc.right, rc.top);
+    else if (t == 0x11) etch94(dc, rc.left, rc.top, rc.left, rc.bottom);
+    else {
+        etch94(dc, rc.left, rc.top, rc.right - 1, rc.top);            /* top, then left */
+        etch94(dc, rc.left, rc.top, rc.left, rc.bottom - 1);
+        etch94(dc, rc.left, rc.bottom - 2, rc.right - 1, rc.bottom - 2);
+        etch94(dc, rc.right - 2, rc.top, rc.right - 2, rc.bottom - 1);
+    }
+    EndPaint(h, &ps);
+}
 static LRESULT CALLBACK sta94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
     DWORD t = (DWORD)ref;
     (void)id;
-    if (m == WM_PAINT) {
-        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT rc;
-        GetClientRect(h, &rc);
-        if (t == 0x0D) {
-            DRAWITEMSTRUCT d; HWND par = GetParent(h);
-            memset(&d, 0, sizeof d);
-            d.CtlType = 5 /* ODT_STATIC */; d.CtlID = (UINT)GetDlgCtrlID(h); d.itemAction = ODA_DRAWENTIRE;
-            d.itemState = IsWindowEnabled(h) ? 0 : ODS_DISABLED; d.hwndItem = h; d.hDC = dc; d.rcItem = rc;
-            if (par) SendMessageA(par, WM_DRAWITEM, (WPARAM)d.CtlID, (LPARAM)&d);
-        } else if (t == 0x10) etch94(dc, rc.left, rc.top, rc.right, rc.top);
-        else if (t == 0x11) etch94(dc, rc.left, rc.top, rc.left, rc.bottom);
-        else {
-            etch94(dc, rc.left, rc.top, rc.right - 1, rc.top);            /* top, then left */
-            etch94(dc, rc.left, rc.top, rc.left, rc.bottom - 1);
-            etch94(dc, rc.left, rc.bottom - 2, rc.right - 1, rc.bottom - 2);
-            etch94(dc, rc.right - 2, rc.top, rc.right - 2, rc.bottom - 1);
-        }
-        EndPaint(h, &ps);
-        return 0;
-    }
+    if (m == WM_PAINT) { paint94(h, t); return 0; }
     if (m == WM_ERASEBKGND && t == 0x0D) return 1;               /* the owner paints it all */
     if (m == WM_SETTEXT || m == WM_ENABLE) InvalidateRect(h, NULL, TRUE);
+    if (t == 0x0D && (m == WM_SETTEXT || m == WM_GETTEXT || m == WM_GETTEXTLENGTH)) return def94(h, m, w, l);
     if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, sta94, 96);
     return rex_DefSubclassProc(h, m, w, l);
+}
+/* Classes a program builds on the system's "STATIC" (GetClassInfo, its own
+ * procedure in front: the Label of Windows Forms, TStaticText of the VCL):
+ * their windows are not of class "Static", so the procedure GetClassInfo
+ * answers on NT 3.x is this one, which knows the later types and hands the
+ * rest to the system's (measured on NT 3.1: a Windows Forms Label is an
+ * SS_OWNERDRAW static, its text was empty and nothing was drawn). */
+static WNDPROC g_st94[2];
+int rexsh_static_super(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi143.c: SS_NOTIFY, text styles */
+static LRESULT super94(HWND h, UINT m, WPARAM w, LPARAM l, int uni)
+{
+    DWORD t = (DWORD)GetWindowLongA(h, GWL_STYLE) & 0x1F; LRESULT r;
+    if ((m == WM_PAINT || m == WM_NCHITTEST || m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) && rexsh_static_super(h, m, w, l, &r)) return r;
+    if (t == 0x0D || (t >= 0x10 && t <= 0x12)) {
+        switch (m) {
+        case WM_PAINT: paint94(h, t); return 0;
+        case WM_ERASEBKGND: if (t == 0x0D) return 1; break;
+        case WM_SETTEXT: case WM_ENABLE: InvalidateRect(h, NULL, TRUE); if (m == WM_ENABLE) break;
+            /* fall through */
+        case WM_NCCREATE: case WM_GETTEXT: case WM_GETTEXTLENGTH:
+            return uni ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);
+        }
+    }
+    return uni ? CallWindowProcW(g_st94[1], h, m, w, l) : CallWindowProcA(g_st94[0], h, m, w, l);
+}
+static LRESULT CALLBACK super94a(HWND h, UINT m, WPARAM w, LPARAM l) { return super94(h, m, w, l, 0); }
+static LRESULT CALLBACK super94w(HWND h, UINT m, WPARAM w, LPARAM l) { return super94(h, m, w, l, 1); }
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);     /* shimapi80.c */
+/* the procedure GetClassInfo(Ex)A/W answers for one it got from the system */
+ULONG_PTR rexsh_class_proc(ULONG_PTR p, int uni)
+{
+    p = rexsh_wndproc_unthunk(p);
+    if (!p || !nt3x94()) return p;
+    if (!g_st94[0] || !g_st94[1]) {
+        WNDCLASSA a; WNDCLASSW w;
+        memset(&a, 0, sizeof a); memset(&w, 0, sizeof w);
+        if (GetClassInfoA(NULL, "STATIC", &a)) g_st94[0] = a.lpfnWndProc;
+        if (GetClassInfoW(NULL, L"STATIC", &w)) g_st94[1] = w.lpfnWndProc;
+        if (!g_st94[0] || !g_st94[1]) return p;
+    }
+    if (p == (ULONG_PTR)g_st94[uni ? 1 : 0]) return uni ? (ULONG_PTR)super94w : (ULONG_PTR)super94a;
+    return p;
 }
 REXAPI BOOL WINAPI rex_RexTabFix(HWND h)
 {

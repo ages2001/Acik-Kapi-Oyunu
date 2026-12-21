@@ -2167,6 +2167,30 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
  * Mozilla's setup.exe - access violation at 00004154, setup gone without a
  * word).  Each file is checked once per process. */
 static int has_rex_sec(const char *path);
+/* prepared by an older RetroExtender than the one this process runs with?
+ * REXLDR renews what is in the program's own folder when it starts the
+ * program, but not a shared folder the program loads from (measured: the
+ * .NET Framework's, whose GDIPLUS.DLL still went to the old REXSHIM). */
+static int older_rex(const char *f)
+{
+    static FILETIME t; static int got;
+    WIN32_FIND_DATAA d; HANDLE h;
+    if (!got) {
+        char ldr[MAX_PATH]; int k = (int)GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH - 14);
+        got = -1;
+        if (k > 0 && k < MAX_PATH - 14) {
+            while (k > 0 && ldr[k - 1] != '\\') k--;
+            lstrcpyA(ldr + k, "REXSHIM.DLL");
+            h = FindFirstFileA(ldr, &d);
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); t = d.ftLastWriteTime; got = 1; }
+        }
+    }
+    if (got < 0) return 0;
+    h = FindFirstFileA(f, &d);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return CompareFileTime(&d.ftLastWriteTime, &t) < 0;
+}
 static void follow_pre_dll_a(LPCSTR name, DWORD flags)
 {
     static char seen[48][MAX_PATH]; static int nseen;
@@ -2185,7 +2209,8 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
     for (i = 0; i < nseen; i++) if (!lstrcmpiA(seen[i], f)) break;
     if (i == nseen) {
         if (nseen < 48) lstrcpyA(seen[nseen++], f);
-        if (has_rex_sec(f) == 0) follow_prep_a(f);     /* (not prepared already, and a PE file) */
+        i = has_rex_sec(f);
+        if (i == 0 || (i == 1 && older_rex(f))) follow_prep_a(f);     /* (not prepared already, and a PE file) */
     }
     LeaveCriticalSection(&cs);
 }

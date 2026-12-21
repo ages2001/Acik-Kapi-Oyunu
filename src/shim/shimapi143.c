@@ -125,6 +125,30 @@ static LRESULT CALLBACK note143(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id,
     return rex_DefSubclassProc(h, m, w, l);
 }
 
+/* the same for a class built on "STATIC" (shimapi94.c's super94: the
+ * TStaticText of the VCL, Windows Forms' Label): 1, the message is answered */
+int rexsh_static_super(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
+{
+    DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE), t = st & 0x1F;
+    (void)l;
+    if (m == WM_PAINT && (t <= 2 || t == 0x0C) && (st & (S143_CENTER | S143_ELL | S143_EDIT))) {
+        PAINTSTRUCT ps; HDC dc = w ? (HDC)w : BeginPaint(h, &ps);
+        paint143(h, dc, st);
+        if (!w) EndPaint(h, &ps);
+        *r = 0;
+        return 1;
+    }
+    if (!(st & SS_NOTIFY)) return 0;
+    if (m == WM_NCHITTEST) { *r = HTCLIENT; return 1; }
+    if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) {
+        HWND p = GetParent(h);
+        if (p) SendMessageA(p, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(h), m == WM_LBUTTONDOWN ? 0 : 1), (LPARAM)h);
+        *r = 0;
+        return 1;
+    }
+    return 0;
+}
+
 /* name: the resource a template or CreateWindow names (a string or an ordinal), NULL when there is none */
 int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
 {
@@ -143,7 +167,10 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
         if (((ULONG_PTR)name >> 16) == 0 || *(const char *)name)
             b = wide ? rex_LoadImageW(hi, (LPCWSTR)name, IMAGE_BITMAP, 0, 0, 0) : rex_LoadImageA(hi, (LPCSTR)name, IMAGE_BITMAP, 0, 0, 0);
         if (b) { m = 0x0172 /* STM_SETIMAGE */; w = IMAGE_BITMAP; l = (LPARAM)b; rexsh_static_image(h, &m, &w, &l); SendMessageA(h, m, w, l); }
-    } else if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) rex_RexTabFix(h);
+    } else if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
+        /* an SS_OWNERDRAW static: USER32 did not keep the text it was created with */
+        if (rex_RexTabFix(h) && t == 0x0D && ((ULONG_PTR)name >> 16)) { if (wide) SetWindowTextW(h, (LPCWSTR)name); else SetWindowTextA(h, (LPCSTR)name); }
+    }
     else if ((t <= 2 || t == 0x0C) && (st & (S143_CENTER | S143_ELL | S143_EDIT)))
         rex_SetWindowSubclass(h, text143, 143, (DWORD_PTR)((st & 0x7FFFFFFFUL) | (st & WS_VISIBLE ? 0x80000000UL : 0)));
     if (st & SS_NOTIFY) rex_SetWindowSubclass(h, note143, 144, 0);
@@ -187,7 +214,7 @@ int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl)
                 any = 1;
                 if (!h) return 1;
                 if (c && (WORD)GetDlgCtrlID(c) == id)
-                    rexsh_static95(c, hi, t == 3 || t == 0x0E ? (*ti == 0xFFFF ? (const void *)(ULONG_PTR)ti[1] : *ti ? (const void *)ti : NULL) : NULL, 1);
+                    rexsh_static95(c, hi, *ti == 0xFFFF ? (const void *)(ULONG_PTR)ti[1] : *ti ? (const void *)ti : NULL, 1);
             }
         }
         if (c) c = GetWindow(c, GW_HWNDNEXT);
