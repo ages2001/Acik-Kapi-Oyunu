@@ -52,7 +52,7 @@ static int nicmp95(const WCHAR *a, const WCHAR *b, int n)
 }
 /* an image path as a file name: "\??\C:\x", "\DosDevices\C:\x", "\SystemRoot\x",
  * "System32\drivers\x" (relative to the Windows folder), a quoted path */
-static int file_of95(const WCHAR *img, char *out)
+static int file_of95r(const WCHAR *img, char *out)
 {
     WCHAR w[MAX_PATH]; char win[MAX_PATH]; int i = 0, j = 0;
     if (!img) return 0;
@@ -75,6 +75,19 @@ static int file_of95(const WCHAR *img, char *out)
         if (lstrlenA(win) + lstrlenA(t) + 2 >= MAX_PATH) return 0;
         lstrcpyA(out, win); lstrcatA(out, "\\"); lstrcatA(out, t); return 1;
     }
+}
+
+/* ... with one backslash between names: "C:\\TEMP\\\\x.sys" (GPU-Z 2.72 joins
+ * the temporary folder, its backslash and another): Win32 takes the empty
+ * name, the object manager's path does not (measured on NT 3.1: "The
+ * system cannot find the path specified" when the driver starts) */
+static int file_of95(const WCHAR *img, char *out)
+{
+    int i, k;
+    if (!file_of95r(img, out)) return 0;
+    for (i = k = 0; out[i]; i++) if (!(out[i] == '\\' && k > 1 && out[k - 1] == '\\')) out[k++] = out[i];
+    out[k] = 0;
+    return 1;
 }
 
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
@@ -189,6 +202,29 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
 
 /* StartService of an existing driver service: its image is prepared first
  * (a program that keeps its service installed, or one installed before) */
+static void kimg95(const WCHAR *img, WCHAR *nb);
+/* the service key whose ImagePath is old: ImagePath = nw */
+static void svckey95(const WCHAR *old, const WCHAR *nw)
+{
+    HKEY root, k; WCHAR key[260], v[MAX_PATH + 16]; DWORD i, n, t;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root) != ERROR_SUCCESS) return;
+    for (i = 0; RegEnumKeyW(root, i, key, 260) == ERROR_SUCCESS; i++) {
+        if (RegOpenKeyExW(root, key, 0, KEY_READ | KEY_SET_VALUE, &k) != ERROR_SUCCESS) continue;
+        n = sizeof v - sizeof(WCHAR);
+        if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)v, &n) == ERROR_SUCCESS) {
+            char fo[MAX_PATH], fv[MAX_PATH];
+            v[n / sizeof(WCHAR)] = 0;
+            if (!lstrcmpiW(v, old) || (file_of95(v, fv) && file_of95(old, fo) && !lstrcmpiA(fv, fo))) {
+                RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)nw, (DWORD)(lstrlenW(nw) + 1) * sizeof(WCHAR));
+                rexsh_trace("kernel driver: service image path set", NULL, 0, 0);
+                RegCloseKey(k);
+                break;
+            }
+        }
+        RegCloseKey(k);
+    }
+    RegCloseKey(root);
+}
 static void start95(SC_HANDLE s)
 {
     BYTE buf[2048]; DWORD need = 0; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf;
@@ -200,6 +236,14 @@ static void start95(SC_HANDLE s)
             WCHAR nb[MAX_PATH + 16];
             img95(c->lpBinaryPathName, nb);
             ChangeServiceConfigW(s, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, nb, NULL, NULL, NULL, NULL, NULL, NULL);
+        } else if (nt3x95()) {
+            /* a path the service controller cannot pass on (an empty name in it):
+             * the service's key gets the one img95 makes - in the registry, as
+             * NT 3.1's ChangeServiceConfigW ends the service controller (measured) */
+            WCHAR nb[MAX_PATH + 16], kb[MAX_PATH + 16]; const WCHAR *r = img95(c->lpBinaryPathName, nb);
+            kimg95(c->lpBinaryPathName, kb);
+            /* the kernel's own form ("\SystemRoot\...", "\DosDevices\C:\..."), as for ImDisk */
+            if (r == nb && lstrcmpiW(nb, c->lpBinaryPathName) && kb[0]) svckey95(c->lpBinaryPathName, kb);
         }
     }
 }

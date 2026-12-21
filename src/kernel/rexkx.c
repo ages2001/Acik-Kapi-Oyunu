@@ -1258,6 +1258,136 @@ int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceC
 
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
+
+/* ===================== GPU-Z's driver (GPU-Z-v8.sys) ===================== */
+/* PsSetCreateProcessNotifyRoutine (NT 4.0): NT 3.x has no notification.  A
+ * system thread of REXK compares the process list (ZwQuerySystemInformation,
+ * class 5: the process id at 44h, the parent's at 48h - as on NT 3.1, where
+ * the parent is not filled in) every half second and calls the routines for
+ * each new process (create) and each one that is gone - from that thread,
+ * not from the process's own creating thread, and up to half a second late. */
+typedef VOID (NTAPI *RX_PNOTIFY)(HANDLE, HANDLE, BOOLEAN);
+typedef NTSTATUS (NTAPI *t_ZwQSI)(ULONG, PVOID, ULONG, PULONG);
+typedef NTSTATUS (NTAPI *t_PsCreateSystemThread)(PHANDLE, ULONG, PVOID, HANDLE, PVOID, PKSTART_ROUTINE, PVOID);
+typedef NTSTATUS (NTAPI *t_KeDelay)(KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER);
+#define RX_PNMAX 8
+#define RX_PIDMAX 1024
+static RX_PNOTIFY s_pn[RX_PNMAX]; static KSPIN_LOCK s_pnlock; static LONG s_pnstarted;
+static ULONG s_pid[RX_PIDMAX], s_ppid[RX_PIDMAX]; static int s_npid = -1;
+
+static int pn_list(ULONG *pid, ULONG *ppid, int max)
+{
+    t_ZwQSI q = (t_ZwQSI)rk_find("ZwQuerySystemInformation");
+    ULONG size = 0x10000, ret = 0, off = 0; PUCHAR b; NTSTATUS st; int n = 0;
+    if (!q) return -1;
+    for (;;) {
+        b = (PUCHAR)s_ExAllocatePool(PagedPool, size);
+        if (!b) return -1;
+        st = q(5, b, size, &ret);
+        if (NT_SUCCESS(st)) break;
+        s_ExFreePool(b);
+        if (st != (NTSTATUS)0xC0000004L || size >= 0x400000) return -1;
+        size *= 2;
+    }
+    for (;;) {
+        ULONG next = *(ULONG *)(b + off);
+        if (off + 0x4C > size) break;
+        if (n < max) { pid[n] = *(ULONG *)(b + off + 0x44); ppid[n] = *(ULONG *)(b + off + 0x48); n++; }
+        if (!next) break;
+        off += next;
+    }
+    s_ExFreePool(b);
+    return n;
+}
+static void pn_call(HANDLE parent, HANDLE pid, BOOLEAN create)
+{
+    RX_PNOTIFY r[RX_PNMAX]; KIRQL o; int i;
+    s_KeAcquireSpinLock(&s_pnlock, &o);
+    for (i = 0; i < RX_PNMAX; i++) r[i] = s_pn[i];
+    s_KeReleaseSpinLock(&s_pnlock, o);
+    for (i = 0; i < RX_PNMAX; i++) if (r[i]) r[i](parent, pid, create);
+}
+static VOID NTAPI pn_thread(PVOID ctx)
+{
+    static ULONG cur[RX_PIDMAX], cpp[RX_PIDMAX];
+    t_KeDelay dl = (t_KeDelay)s_host("KeDelayExecutionThread");
+    LARGE_INTEGER t; int n, i, j;
+    (void)ctx;
+    t.QuadPart = -5000000;                                     /* 0.5 s */
+    for (;;) {
+        n = pn_list(cur, cpp, RX_PIDMAX);
+        if (n >= 0) {
+            if (s_npid >= 0) {
+                for (i = 0; i < n; i++) {                       /* new */
+                    for (j = 0; j < s_npid && s_pid[j] != cur[i]; j++) ;
+                    if (j == s_npid && cur[i]) pn_call((HANDLE)(ULONG_PTR)cpp[i], (HANDLE)(ULONG_PTR)cur[i], TRUE);
+                }
+                for (j = 0; j < s_npid; j++) {                  /* gone */
+                    for (i = 0; i < n && cur[i] != s_pid[j]; i++) ;
+                    if (i == n && s_pid[j]) pn_call((HANDLE)(ULONG_PTR)s_ppid[j], (HANDLE)(ULONG_PTR)s_pid[j], FALSE);
+                }
+            }
+            for (i = 0; i < n; i++) { s_pid[i] = cur[i]; s_ppid[i] = cpp[i]; }
+            s_npid = n;
+        }
+        if (!dl) break;
+        dl(KernelMode, FALSE, &t);
+    }
+}
+NTSTATUS NTAPI rk_impl_PsSetCreateProcessNotifyRoutine(RX_PNOTIFY r, BOOLEAN remove)
+{
+    KIRQL o; int i; NTSTATUS st = remove ? STATUS_PROCEDURE_NOT_FOUND : STATUS_INVALID_PARAMETER;
+    if (!r) return STATUS_INVALID_PARAMETER;
+    s_KeAcquireSpinLock(&s_pnlock, &o);
+    for (i = 0; i < RX_PNMAX; i++) {
+        if (remove && s_pn[i] == r) { s_pn[i] = NULL; st = STATUS_SUCCESS; break; }
+        if (!remove && !s_pn[i]) { s_pn[i] = r; st = STATUS_SUCCESS; break; }
+    }
+    s_KeReleaseSpinLock(&s_pnlock, o);
+    if (NT_SUCCESS(st) && !remove && InterlockedExchange(&s_pnstarted, 1) == 0) {
+        t_PsCreateSystemThread ct = (t_PsCreateSystemThread)s_host("PsCreateSystemThread");
+        HANDLE h;
+        if (!ct || !NT_SUCCESS(ct(&h, 0x1F03FF, NULL, NULL, NULL, (PKSTART_ROUTINE)pn_thread, NULL))) {
+            s_pnstarted = 0;
+            s_KeAcquireSpinLock(&s_pnlock, &o); s_pn[i] = NULL; s_KeReleaseSpinLock(&s_pnlock, o);
+            return STATUS_INSUFFICIENT_RESOURCES;
+        }
+        ((t_ZwClose)s_host("ZwClose"))(h);
+    }
+    return st;
+}
+/* the device objects of a driver, each referenced (Windows XP) */
+NTSTATUS NTAPI rk_impl_IoEnumerateDeviceObjectList(PDRIVER_OBJECT drv, PDEVICE_OBJECT *list, ULONG size, PULONG actual)
+{
+    PDEVICE_OBJECT d; ULONG n = 0, i = 0;
+    if (!drv || !actual) return STATUS_INVALID_PARAMETER;
+    for (d = drv->DeviceObject; d; d = d->NextDevice) n++;
+    *actual = n;
+    if (size < n * sizeof(PDEVICE_OBJECT) || !list) return STATUS_BUFFER_TOO_SMALL;
+    for (d = drv->DeviceObject; d && i < n; d = d->NextDevice) {
+        s_ObReferenceObjectByPointer(d, 0, NULL, KernelMode);
+        list[i++] = d;
+    }
+    return STATUS_SUCCESS;
+}
+/* the lowest device of a stack, referenced.  NT 3.x keeps only the upward
+ * link (AttachedDevice): its stacks are entered at the bottom, so the device
+ * itself is the one a driver gets here */
+PDEVICE_OBJECT NTAPI rk_impl_IoGetDeviceAttachmentBaseRef(PDEVICE_OBJECT d)
+{
+    if (!d) return NULL;
+    s_ObReferenceObjectByPointer(d, 0, NULL, KernelMode);
+    return d;
+}
+/* Plug and Play device properties: NT 3.x has no physical device objects,
+ * and Windows answers this for a device that is not one */
+NTSTATUS NTAPI rk_impl_IoGetDeviceProperty(PDEVICE_OBJECT d, ULONG prop, ULONG len, PVOID buf, PULONG ret)
+{
+    (void)d; (void)prop; (void)len; (void)buf;
+    if (ret) *ret = 0;
+    return STATUS_INVALID_DEVICE_REQUEST;
+}
+
 #define I(x) { #x, (PVOID)rk_impl_##x }
 #define IF(x, f) { #x, (PVOID)f }
 extern void rk_impl__allmul(void), rk_impl__aulldiv(void), rk_impl__aullrem(void), rk_impl__alldiv(void), rk_impl__allrem(void),
@@ -1322,6 +1452,7 @@ const RX_IMPL rkx_impl[] = {
     I(RtlUnicodeToMultiByteSize), I(RtlxAnsiStringToUnicodeSize), I(RtlxOemStringToUnicodeSize), I(RtlxUnicodeStringToAnsiSize),
     I(RtlxUnicodeStringToOemSize), I(RtlRandomEx), I(RtlCaptureStackBackTrace), I(RtlWalkFrameChain),
     I(KeRegisterBugCheckCallback), I(KeDeregisterBugCheckCallback), I(RexKDriverEntry),
+    I(PsSetCreateProcessNotifyRoutine), I(IoEnumerateDeviceObjectList), I(IoGetDeviceAttachmentBaseRef), I(IoGetDeviceProperty),
     { NULL, NULL }
 };
 

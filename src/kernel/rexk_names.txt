@@ -455,7 +455,7 @@ D IoDeviceObjectType
 F IoDisconnectInterrupt
 D IoDriverObjectType
 F IoEnqueueIrp
-F IoEnumerateDeviceObjectList
+I IoEnumerateDeviceObjectList
 F IoEnumerateRegisteredFiltersList
 F IoFastQueryNetworkAttributes
 I IofCallDriver
@@ -477,11 +477,11 @@ F IoGetBaseFileSystemDeviceObject
 F IoGetBootDiskInformation
 F IoGetConfigurationInformation
 F IoGetCurrentProcess
-F IoGetDeviceAttachmentBaseRef
+I IoGetDeviceAttachmentBaseRef
 F IoGetDeviceInterfaceAlias
 F IoGetDeviceInterfaces
 F IoGetDeviceObjectPointer
-F IoGetDeviceProperty
+I IoGetDeviceProperty
 F IoGetDeviceToVerify
 F IoGetDiskDeviceObject
 F IoGetDmaAdapter
@@ -1073,7 +1073,7 @@ F PsReturnProcessPagedPoolQuota
 F PsRevertThreadToSelf
 F PsRevertToSelf
 F PsSetContextThread
-F PsSetCreateProcessNotifyRoutine
+I PsSetCreateProcessNotifyRoutine
 F PsSetCreateThreadNotifyRoutine
 F PsSetJobUIRestrictionsClass
 F PsSetLegoNotifyRoutine
