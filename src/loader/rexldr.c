@@ -169,6 +169,12 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
         rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
         rex_dirname(src, g_ldir[1], MAX_PATH);
         if (!rex_stricmp(g_ldir[0], g_ldir[1])) g_ldir[1][0] = 0;
+        {   /* the system's own DLLs are not "beside the program" (MSCOREE.DLL is
+             * prepared from the system folder: KERNEL32's FindFirstFileW then
+             * counted as the program's, and long names were not found) */
+            char sd[MAX_PATH];
+            if (GetSystemDirectoryA(sd, MAX_PATH) && !rex_stricmp(g_ldir[1], sd)) g_ldir[1][0] = 0;
+        }
     }
 
     if (force_core) {   /* version spoof + dynamic fallback through REXCORE */
@@ -437,6 +443,15 @@ static int rosrt_need(const char *file, const char *rdir, const char *rini, char
         if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
             rex_strlcpy(set[n++], q, 40);
     free(im);
+    /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
+     * type libraries), more than REXSHIM's own OLE32 has */
+    if (file && (!rex_stricmp(rex_basename(file), "MSCORWKS.DLL") || !rex_stricmp(rex_basename(file), "CLR.DLL"))) {
+        im = rexpe_delay_dlls(file);
+        for (q = im; q && *q; q += lstrlenA(q) + 1)
+            if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
+                rex_strlcpy(set[n++], q, 40);
+        free(im);
+    }
     for (i = 0; i < n; i++) {                        /* (grows while it is walked) */
         rex_path_join(rdir, set[i], f, MAX_PATH);
         im = rexpe_import_dlls(f);
@@ -847,6 +862,49 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
     depth--;
     free(im);
 }
+/* the .NET Framework's own folders below the Windows folder: Microsoft.NET
+ * and the assembly cache.  Not Windows' files but a product's, put there by
+ * its installer - its native DLLs are prepared in place like a program's. */
+static int netfx_dir(const char *file, const char *win)
+{
+    int n = lstrlenA(win), k; const char *p;
+    if (n && win[n - 1] == '\\') n--;
+    if (lstrlenA(file) <= n + 1 || rexl_strnicmp(file, win, n) || file[n] != '\\') return 0;
+    p = file + n + 1;
+    for (k = 0; p[k] && p[k] != '\\'; k++) ;
+    if (!p[k]) return 0;
+    return (k == 13 && !rexl_strnicmp(p, "Microsoft.NET", 13)) || (k == 8 && !rexl_strnicmp(p, "assembly", 8)) ||
+           (k == 12 && !rexl_strnicmp(p, "MICROS~", 7) && !rexl_strnicmp(p + 8, ".NET", 4));      /* its 8.3 name on FAT */
+}
+/* A .NET program: Windows starts it through MSCOREE.DLL, its only import.
+ * The program itself stays as it is but for the subsystem version (4.0 or
+ * later in every one; NT 3.x starts only its own and older), and a copy of
+ * the system's MSCOREE.DLL prepared for this system goes beside it - the
+ * loader looks there first - with the runtime it needs. */
+static int prep_mscoree(const char *instdir, const char *dir, rex_tier_t tier, int is9x)
+{
+    char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
+    if (!GetSystemDirectoryA(sd, MAX_PATH)) return 0;
+    rex_path_join(sd, "MSCOREE.DLL", s, MAX_PATH);
+    rex_path_join(dir, "MSCOREE.DLL", d, MAX_PATH);
+    if (GetFileAttributesA(s) == 0xFFFFFFFFUL) { ldr_trace("REXLDR: .NET program, no MSCOREE.DLL in the system folder", s, 0, 0); return 0; }
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) return 1;
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, s); deploy_vcrt(instdir, dir, s, 0); }
+    rc = patch_one(s, d, g_prep_ini, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
+    ldr_trace("REXLDR MSCOREE.DLL for a .NET program", d, (DWORD)rc, 0);
+    if (rc != REXPE_OK) { DeleteFileA(d); return 0; }          /* nothing this system lacks: its own is used */
+    {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (t != INVALID_HANDLE_VALUE) {
+            SYSTEMTIME st; FILETIME ft;
+            GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); CloseHandle(t);
+        }
+    }
+    deploy(instdir, dir, "REXSHIM.DLL");
+    deploy(instdir, dir, "REXCORE.DLL");
+    if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+    prep_deps(instdir, d, d, dir);
+    return 1;
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
@@ -857,8 +915,19 @@ static int prep_locked(const char *instdir, const char *arg)
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
     GetWindowsDirectoryA(win, MAX_PATH);
-    if (under_dir(path, win)) return 3;
+    if (under_dir(path, win) && !netfx_dir(path, win)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    if (rexpe_managed(path) == 1) {
+        int ma, mi, ch = 0, mc = 0;
+        if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
+        rexh_subsys_max(&ma, &mi);
+        rexpe_lower_subsystem(path, ma, mi, &ch);
+        mc = prep_mscoree(instdir, dir, tier, is9x);
+        ldr_trace("REXLDR .NET program", path, (DWORD)ch, (DWORD)mc);
+        rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
+        if (GetFileAttributesA(prof) == 0xFFFFFFFF) make_profile(instdir, path, prof, tier);
+        return ch ? 0 : 1;
+    }
     if (rex_runtime(path)) {                         /* only kept up to date */
         if (rex_stricmp(dir, instdir)) deploy(instdir, dir, rex_basename(path));
         return 1;

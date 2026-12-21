@@ -446,6 +446,17 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (g_shim) { FARPROC s4 = p_GetProcAddress(g_shim, name); if (s4) return s4; }
         }
     }
+    /* activation contexts (Windows XP): a program that asks whether the system
+     * has them must hear that it has not.  REXSHIM's only say "not available"
+     * - they are for imports - and the Visual C++ 2005 / 2008 runtime then
+     * looked for its manifest and refused to start (measured on NT 3.1:
+     * "Initialization of MSVCR80.dll failed") */
+    if (r == NULL && ((ULONG_PTR)name >> 16) != 0) {
+        const char *q = name;
+        while (*q && !(q[0] == 'A' && !lstrcmpA(q, "ActCtx")) && rexl_strnicmp(q, "ActCtxSection", 13) && rexl_strnicmp(q, "ActCtxW", 7) &&
+               rexl_strnicmp(q, "ActCtxA", 7)) q++;
+        if (*q) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    }
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0) {   /* by name, not ordinal */
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) {
@@ -1615,6 +1626,20 @@ static int follow_on(void)
     return on;
 }
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
+/* the .NET Framework's own folders below the Windows folder: Microsoft.NET
+ * and the assembly cache.  Not Windows' files but a product's, put there by
+ * its installer - its native DLLs are prepared in place like a program's. */
+static int netfx_dir(const char *file, const char *win)
+{
+    int n = lstrlenA(win), k; const char *p;
+    if (n && win[n - 1] == '\\') n--;
+    if (lstrlenA(file) <= n + 1 || rexl_strnicmp(file, win, n) || file[n] != '\\') return 0;
+    p = file + n + 1;
+    for (k = 0; p[k] && p[k] != '\\'; k++) ;
+    if (!p[k]) return 0;
+    return (k == 13 && !rexl_strnicmp(p, "Microsoft.NET", 13)) || (k == 8 && !rexl_strnicmp(p, "assembly", 8)) ||
+           (k == 12 && !rexl_strnicmp(p, "MICROS~", 7) && !rexl_strnicmp(p + 8, ".NET", 4));      /* its 8.3 name on FAT */
+}
 static void follow_prep_a(const char *file)
 {
     typedef BOOL (WINAPI *CPA)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
@@ -1630,7 +1655,7 @@ static void follow_prep_a(const char *file)
         if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL")) return;
     }
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
-    if (n > 0 && lstrlenA(file) > n && rexl_strnicmp(file, win, n) == 0 && (file[n] == '\\' || win[n - 1] == '\\')) return;
+    if (n > 0 && lstrlenA(file) > n && rexl_strnicmp(file, win, n) == 0 && (file[n] == '\\' || win[n - 1] == '\\') && !netfx_dir(file, win)) return;
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
     {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
          * newer than REXLDR itself): no need to start it again */
@@ -2223,6 +2248,38 @@ static const char *winshadow_a(const char *name, char *out)
     rexc_trace("the prepared copy of a Windows folder file", out, 0, 0);
     return out;
 }
+/* LOAD_WITH_ALTERED_SEARCH_PATH on Windows NT 3.1, which does not know it: the
+ * DLLs a DLL loaded by its path imports are looked for in the program's
+ * folder, not in the DLL's (measured: MSCOREE loads the CLR's MSCORWKS.DLL
+ * that way - "MSVCR80.dll could not be found").  The DLL's folder is added to
+ * the end of PATH, the last place the loader looks, once for each folder.
+ * It stays there: taking it out again would race with other threads. */
+static void alt_path(const char *file)
+{
+    static char seen[24][MAX_PATH]; static int n;
+    char dir[MAX_PATH], *p; int i, k; DWORD v = GetVersion(), cb, e = GetLastError();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !file) return;
+    k = lstrlenA(file);
+    if (k >= MAX_PATH || k < 4 || file[1] != ':') return;
+    lstrcpyA(dir, file);
+    while (k > 0 && dir[k - 1] != '\\') k--;
+    if (k < 4) return;
+    dir[k - 1] = 0;
+    for (i = 0; i < n && i < 24; i++) if (!lstrcmpiA(seen[i], dir)) return;
+    if (n >= 24) return;
+    lstrcpyA(seen[n++], dir);
+    cb = GetEnvironmentVariableA("PATH", NULL, 0);
+    p = (char *)HeapAlloc(GetProcessHeap(), 0, cb + MAX_PATH + 4);
+    if (p) {
+        p[0] = 0;
+        if (cb) { GetEnvironmentVariableA("PATH", p, cb + 1); if (p[0]) lstrcatA(p, ";"); }
+        lstrcatA(p, dir);
+        SetEnvironmentVariableA("PATH", p);
+        rexc_trace("PATH: folder of a DLL loaded by its path", dir, 0, 0);
+        HeapFree(GetProcessHeap(), 0, p);
+    }
+    SetLastError(e);
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -2247,6 +2304,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         if (name && has_dir_a(name) && lfn_a(name, lb)) name = lb;    /* NT 3.1 FAT long names */
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
+        if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) alt_path(name);
         r = real(name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
@@ -2347,6 +2405,12 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) follow_pre_dll_a(a8, f2);
+        }
+        if ((f2 & 8) && !(f2 & 2) && name && has_dir_w(name)) {
+            char a8[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k]) alt_path(a8);
         }
         r = real(name, h, f2);
         if (!r && f2 > 3) r = real(name, h, f2 & 3);

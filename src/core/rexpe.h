@@ -85,6 +85,7 @@ char *rexpe_export_names(const char *path);
 int rexpe_export_find(const char *ex, const char *fn, const char **fwd);
 /* the DLL names an image imports: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_import_dlls(const char *path);
+char *rexpe_delay_dlls(const char *path);  /* ... and the DLLs it delay-loads */
 /* Windows 9x: resource IDs of 8000h and more become ID & 7FFFh (the 9x loader
  * refuses an image with such IDs); *changed = IDs renumbered */
 int rexpe_low_resids(const char *path, int *changed);
@@ -99,6 +100,7 @@ int rexpe_first_export(const char *path, char *name, int namesz);
 
 /* 1 when the image has a TLS directory (implicit thread-local storage) */
 int rexpe_has_tls(const char *path);
+int rexpe_managed(const char *path);      /* .NET: 1 IL only, 2 with native code, 0 no */
 /* the entry stub of a DLL with thread-local storage that calls
  * REXCORE!RexTlsEntry first (the image must import it already) */
 int rexpe_tls_entry(const char *path);

@@ -1671,6 +1671,28 @@ int rexpe_is_dll(const char *path)
     return dll;
 }
 
+/* a .NET assembly?  0 no; 1 its code is IL only and MSCOREE.DLL its only
+ * import: the CLR checks exactly that when it loads one ("one import
+ * descriptor, mscoree"), so such a file must never have its imports changed;
+ * 2 it has native code or imports as well (C++/CLI, System.Data): prepared
+ * like any other image */
+int rexpe_managed(const char *path)
+{
+    PEV v; int r = 0; long co, io; const u8 *d;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return 0;
+    if (v.nrva > 14 && v.dd[14].VirtualAddress && (co = rva2off(&v, v.dd[14].VirtualAddress)) >= 0 && co + 20 <= v.size) {
+        r = (*(u32 *)(v.base + co + 16) & 1) ? 1 : 2;           /* COMIMAGE_FLAGS_ILONLY */
+        if (r == 1 && v.dd[DDIR_IMPORT].VirtualAddress && (io = rva2off(&v, v.dd[DDIR_IMPORT].VirtualAddress)) >= 0 && io + 40 <= v.size) {
+            long no;
+            d = v.base + io;
+            no = rva2off(&v, *(const u32 *)(d + 12));
+            if (*(const u32 *)(d + 20 + 12) || no < 0 || no + 12 > v.size || !ieq((const char *)(v.base + no), "mscoree.dll")) r = 2;
+        }
+    }
+    pe_close(&v);
+    return r;
+}
+
 int rexpe_has_tls(const char *path)
 {
     PEV v; int rc, has;
@@ -1945,6 +1967,30 @@ char *rexpe_import_dlls(const char *path)
         IMPD *d = (IMPD *)(v.base + io + (long)k * (long)sizeof(IMPD)); long no;
         if (!d->Name && !d->FirstThunk) break;
         if ((no = rva2off(&v, d->Name)) >= 0) { size_t L = strlen((const char *)(v.base + no)) + 1; memcpy(w, v.base + no, L); w += L; }
+    }
+    *w = 0;
+done:
+    pe_close(&v);
+    return out;
+}
+
+/* the same for the DLLs it delay-loads (names as RVAs only; VC6's address
+ * form is skipped) */
+char *rexpe_delay_dlls(const char *path)
+{
+    PEV v; long io; u32 tot = 1, k; char *out = NULL, *w; int pass;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return NULL;
+    if (v.nrva < 14 || !v.dd[13].VirtualAddress || (io = rva2off(&v, v.dd[13].VirtualAddress)) < 0) goto done;
+    w = NULL;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass) { out = (char *)malloc(tot); if (!out) goto done; w = out; }
+        for (k = 0; k < 128 && io + (long)(k + 1) * 32 <= v.size; k++) {
+            u32 *d = (u32 *)(v.base + io + (long)k * 32); long no; u32 L;
+            if (!d[1]) break;
+            if (!(d[0] & 1) || (no = rva2off(&v, d[1])) < 0) continue;
+            L = (u32)strlen((const char *)(v.base + no)) + 1;
+            if (pass) { memcpy(w, v.base + no, L); w += L; } else tot += L;
+        }
     }
     *w = 0;
 done:
