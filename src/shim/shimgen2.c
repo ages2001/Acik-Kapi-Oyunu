@@ -84,32 +84,6 @@ BOOL WINAPI rexb_CredUnprotectA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4
 BOOL WINAPI rexb_CredUnprotectW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CredWriteDomainCredentialsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CredWriteDomainCredentialsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptContextAddRef(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptDecrypt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptDeriveKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptDuplicateKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEncrypt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProviderTypesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProviderTypesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProvidersA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProvidersW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptExportKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGenKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetDefaultProviderA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetDefaultProviderW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetKeyParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetProvParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetUserKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptHashSessionKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptImportKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetKeyParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetProvParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetProviderA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetProviderExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetProviderExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetProviderW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSignHashA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifySignatureW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_DecryptFileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_DecryptFileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_EnableTrace(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
@@ -293,49 +267,24 @@ BOOL WINAPI rexb_AvRtWaitOnThreadOrderingGroup(DWORD a0) { (void)a0; SetLastErro
 PVOID WINAPI rexb_AvSetMmMaxThreadCharacteristicsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 PVOID WINAPI rexb_AvSetMmMaxThreadCharacteristicsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 /* ---- bcrypt.dll ---- */
-LONG WINAPI rexb_BCryptAddContextFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptConfigureContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptConfigureContextFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptCreateContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptCreateMultiHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDecrypt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptDeleteContext(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDeriveKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDeriveKeyCapi(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDeriveKeyPBKDF2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDestroyKey(DWORD a0) { (void)a0; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDestroySecret(DWORD a0) { (void)a0; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDuplicateHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptDuplicateKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptEncrypt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptEnumAlgorithms(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptEnumContextFunctionProviders(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptEnumContextFunctions(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptEnumContexts(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptEnumProviders(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptEnumRegisteredProviders(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptExportKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptFinalizeKeyPair(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptGenerateKeyPair(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptGenerateSymmetricKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptGetFipsAlgorithmMode(DWORD a0) { (void)a0; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptImportKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptImportKeyPair(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptKeyDerivation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptProcessMultiOperations(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptQueryContextConfiguration(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptQueryContextFunctionConfiguration(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptQueryContextFunctionProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptQueryProviderRegistration(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptRegisterConfigChangeNotify(DWORD a0) { (void)a0; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptRemoveContextFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptResolveProviders(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptSecretAgreement(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptSetContextFunctionProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptSetProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptSignHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptUnregisterConfigChangeNotify(DWORD a0) { (void)a0; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_BCryptVerifySignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 /* ---- cfgmgr32.dll ---- */
 DWORD WINAPI rexb_CM_Add_Empty_Log_Conf(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Add_Empty_Log_Conf_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
@@ -603,181 +552,46 @@ BOOL WINAPI rexb_CredUnPackAuthenticationBufferA(DWORD a0, DWORD a1, DWORD a2, D
 BOOL WINAPI rexb_CredUnPackAuthenticationBufferW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 HRESULT WINAPI rexb_DllGetClassObject(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- crypt32.dll ---- */
-BOOL WINAPI rexb_CertAddCRLContextToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertAddCRLLinkToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddCTLContextToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertAddCTLLinkToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddCertificateContextToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddCertificateLinkToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddEncodedCRLToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddEncodedCTLToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddEncodedCertificateToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddEncodedCertificateToSystemStoreA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddEncodedCertificateToSystemStoreW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddEnhancedKeyUsageIdentifier(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertAddSerializedElementToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertAlgIdToOID(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertCompareCertificate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertCompareCertificateName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertCompareIntegerBlob(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertComparePublicKeyInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertControlStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertCreateCRLContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertCreateCTLContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_CertCreateCTLEntryFromCertificateContextProperties(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertCreateCertificateChainEngine(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertCreateContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertCreateSelfSignCertificate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertDeleteCRLFromStore(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertDeleteCTLFromStore(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertDeleteCertificateFromStore(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertDuplicateCRLContext(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertDuplicateCTLContext(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertDuplicateCertificateChain(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertDuplicateStore(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertEnumCTLsInStore(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertEnumPhysicalStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertEnumSubjectInSortedCTL(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertEnumSystemStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertEnumSystemStoreLocation(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertFindAttribute(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertFindCRLInStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertFindCTLInStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertFindCertificateInCRL(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertFindExtension(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertFindRDNAttr(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 PVOID WINAPI rexb_CertFindSubjectInCTL(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_CertFindSubjectInSortedCTL(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertFreeCTLContext(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertGetCRLContextProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertGetCRLFromStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertGetCTLContextProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertGetCertificateContextProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertGetIntendedKeyUsage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertGetIssuerCertificateFromStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 PVOID WINAPI rexb_CertGetServerOcspResponseContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertGetStoreProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CertGetSubjectCertificateFromStore(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertGetValidUsages(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertIsRDNAttrsInCertificateName(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertIsStrongHashToSign(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertIsValidCRLForCertificate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertIsWeakHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 PVOID WINAPI rexb_CertOpenServerOcspResponse(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CertOpenSystemStoreA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CertRegisterPhysicalStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertRegisterSystemStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertRemoveEnhancedKeyUsageIdentifier(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertResyncCertificateChainEngine(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertRetrieveLogoOrBiometricInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSaveStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertSelectCertificateChains(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSerializeCRLStoreElement(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSerializeCTLStoreElement(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSerializeCertificateStoreElement(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSetCRLContextProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSetCTLContextProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CertSetCertificateContextPropertiesFromCTLEntry(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSetCertificateContextProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSetEnhancedKeyUsage(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertSetStoreProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertStrToNameA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertStrToNameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertUnregisterPhysicalStore(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertUnregisterSystemStore(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertVerifyCRLRevocation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertVerifyCTLUsage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertVerifyCertificateChainPolicy(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertVerifyRevocation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertVerifySubjectCertificateContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CertVerifyValidityNesting(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptCloseAsyncHandle(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptCreateAsyncHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptCreateKeyIdentifierFromCSP(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptDecodeMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptDecodeObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptDecodeObjectEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptDecryptAndVerifyMessageSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptDecryptMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEncodeObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEncodeObjectEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEncryptMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptEnumKeyIdentifierProperties(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptEnumOIDFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptEnumOIDInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptExportPKCS8(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptExportPublicKeyInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptExportPublicKeyInfoEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptExportPublicKeyInfoFromBCryptKeyHandle(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptFindCertificateKeyProvInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CryptFindLocalizedName(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CryptFindOIDInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CryptFormatObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptFreeOIDFunctionAddress(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptGetAsyncParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetDefaultOIDDllList(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetDefaultOIDFunctionAddress(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptGetKeyIdentifierProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CryptGetMessageCertificates(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CryptGetOIDFunctionAddress(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptGetOIDFunctionValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptHashCertificate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptHashCertificate2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptHashMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptHashPublicKeyInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptHashToBeSigned(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptImportPKCS8(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptImportPublicKeyInfoEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptImportPublicKeyInfoEx2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CryptInitOIDFunctionSet(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_CryptInstallDefaultContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptInstallOIDFunctionAddress(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CryptMemAlloc(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CryptMemRealloc(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CryptMsgControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptMsgCountersign(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptMsgCountersignEncoded(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CryptMsgDuplicate(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CryptMsgEncodeAndSignCTL(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptMsgGetAndVerifySigner(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_CryptMsgOpenToDecode(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_CryptMsgOpenToEncode(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_CryptMsgSignCTL(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptMsgUpdate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptMsgVerifyCountersignatureEncoded(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptMsgVerifyCountersignatureEncodedEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptRegisterDefaultOIDFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptRegisterOIDFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptRegisterOIDInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptRetrieveTimeStamp(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptSetAsyncParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetKeyIdentifierProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSetOIDFunctionValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSignAndEncodeCertificate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptSignAndEncryptMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSignCertificate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptSignMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptSignMessageWithKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptStringToBinaryA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptStringToBinaryW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptUninstallDefaultContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptUnregisterDefaultOIDFunction(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptUnregisterOIDFunction(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptUnregisterOIDInfo(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptUpdateProtectedState(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifyCertificateSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifyCertificateSignatureEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifyDetachedMessageHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifyDetachedMessageSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifyMessageHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CryptVerifyMessageSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptVerifyMessageSignatureWithKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CryptVerifyTimeStampSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_PFXExportCertStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_PFXExportCertStoreEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_PFXImportCertStore(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_PFXIsPFXBlob(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_PFXVerifyPassword(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- dbghelp.dll ---- */
 BOOL WINAPI rexb_DbgHelpCreateUserDump(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_DbgHelpCreateUserDumpW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -1467,9 +1281,6 @@ DWORD WINAPI rexb_GetWriteWatch(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4
 BOOL WINAPI rexb_GetXStateFeaturesMask(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 DWORD WINAPI rexb_GlobalAddAtomExA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 DWORD WINAPI rexb_GlobalAddAtomExW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_IdnToAscii(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_IdnToNameprepUnicode(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexb_IdnToUnicode(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 BOOL WINAPI rexb_InitializeContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_InitializeSynchronizationBarrier(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_IsNLSDefinedString(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return FALSE; }
@@ -2983,47 +2794,10 @@ LONG WINAPI rexb_RpcSsGetContextBinding(DWORD a0, DWORD a1) { (void)a0; (void)a1
 LONG WINAPI rexb_RpcTestCancel(void) { return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 LONG WINAPI rexb_UuidCreateNil(DWORD a0) { (void)a0; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 /* ---- secur32.dll ---- */
-LONG WINAPI rexb_AcceptSecurityContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_AddCredentialsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_AddCredentialsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_AddSecurityPackageA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_AddSecurityPackageW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_ApplyControlToken(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_ChangeAccountPasswordA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_ChangeAccountPasswordW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_CompleteAuthToken(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_DecryptMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_DeleteSecurityContext(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_DeleteSecurityPackageA(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_DeleteSecurityPackageW(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_EncryptMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_EnumerateSecurityPackagesA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_EnumerateSecurityPackagesW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_ExportSecurityContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_FreeContextBuffer(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_FreeCredentialsHandle(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_ImpersonateSecurityContext(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_ImportSecurityContextA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_ImportSecurityContextW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-PVOID WINAPI rexb_InitSecurityInterfaceA(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-LONG WINAPI rexb_InitializeSecurityContextA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_InitializeSecurityContextW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_LsaCallAuthenticationPackage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_LsaEnumerateLogonSessions(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_LsaGetLogonSessionData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_LsaLookupAuthenticationPackage(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_LsaRegisterLogonProcess(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_LsaRegisterPolicyChangeNotification(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_LsaUnregisterPolicyChangeNotification(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
-LONG WINAPI rexb_MakeSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QueryContextAttributesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QueryContextAttributesW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QueryCredentialsAttributesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QueryCredentialsAttributesW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QuerySecurityContextToken(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QuerySecurityPackageInfoA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_QuerySecurityPackageInfoW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_RevertSecurityContext(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SaslAcceptSecurityContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SaslEnumerateProfilesA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SaslEnumerateProfilesW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
@@ -3035,8 +2809,6 @@ LONG WINAPI rexb_SaslIdentifyPackageW(DWORD a0, DWORD a1) { (void)a0; (void)a1; 
 LONG WINAPI rexb_SaslInitializeSecurityContextA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SaslInitializeSecurityContextW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SaslSetContextOption(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_SetContextAttributesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_SetContextAttributesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SetCredentialsAttributesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SetCredentialsAttributesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SspiCompareAuthIdentities(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
@@ -3053,7 +2825,6 @@ LONG WINAPI rexb_SspiPrepareForCredRead(DWORD a0, DWORD a1, DWORD a2, DWORD a3) 
 LONG WINAPI rexb_SspiPrepareForCredWrite(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SspiUnmarshalAuthIdentity(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_SspiValidateAuthIdentity(DWORD a0) { (void)a0; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
-LONG WINAPI rexb_VerifySignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 /* ---- setupapi.dll ---- */
 BOOL WINAPI rexb_SetupAddInstallSectionToDiskSpaceListA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupAddInstallSectionToDiskSpaceListW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -3446,77 +3217,21 @@ HRESULT WINAPI rexb_StgMakeUniqueName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DW
 BOOL WINAPI rexb_Win32DeleteFile(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_WriteCabinetState(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- urlmon.dll ---- */
-HRESULT WINAPI rexb_AsyncInstallDistributionUnit(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoGetClassObjectFromURL(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetCombineIUri(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetCombineUrl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetCombineUrlEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetCompareUrl(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetCreateSecurityManager(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetCreateZoneManager(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CoInternetGetProtocolFlags(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetGetSecurityUrl(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetGetSecurityUrlEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetIsFeatureEnabled(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CoInternetIsFeatureEnabledForIUri(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetIsFeatureEnabledForUrl(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetIsFeatureZoneElevationEnabled(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetParseIUri(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetParseUrl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetQueryInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CoInternetSetFeatureEnabled(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CompareSecurityIds(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CompatFlagsFromClsid(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CopyBindInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CopyStgMedium(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateAsyncBindCtx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateAsyncBindCtxEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateFormatEnumerator(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateIUriBuilder(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateURLMoniker(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateURLMonikerEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateURLMonikerEx2(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateUri(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateUriFromMultiByteString(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateUriWithFragment(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_FaultInIEFeature(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_FindMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_FindMediaTypeClass(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_FindMimeFromData(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_GetClassFileOrMime(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_GetClassURL(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_GetComponentIDFromCLSSPEC(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_GetSoftwareUpdateInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_HlinkGoBack(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_HlinkGoForward(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_HlinkNavigateMoniker(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_HlinkNavigateString(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_HlinkSimpleNavigateToMoniker(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_HlinkSimpleNavigateToString(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_IEInstallScope(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_IsAsyncMoniker(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_IsLoggingEnabledA(DWORD a0) { (void)a0; return FALSE; }
-BOOL WINAPI rexb_IsLoggingEnabledW(DWORD a0) { (void)a0; return FALSE; }
-HRESULT WINAPI rexb_IsValidURL(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_MkParseDisplayNameEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ObtainUserAgentString(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_RegisterBindStatusCallback(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_RegisterFormatEnumerator(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_RegisterMediaTypeClass(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_RegisterMediaTypes(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_RevokeBindStatusCallback(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_RevokeFormatEnumerator(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SetSoftwareUpdateAdvertisementState(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLDownloadToCacheFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLDownloadToCacheFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLDownloadToFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLDownloadToFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLOpenBlockingStreamA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLOpenBlockingStreamW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_URLOpenPullStreamA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLOpenPullStreamW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLOpenStreamA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_URLOpenStreamW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_WriteHitLogging(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- user32.dll ---- */
 BOOL WINAPI rexb_AddClipboardFormatListener(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -3756,126 +3471,11 @@ HRESULT WINAPI rexb_WerReportSetParameter(DWORD a0, DWORD a1, DWORD a2, DWORD a3
 HRESULT WINAPI rexb_WerReportSetUIOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_WerReportSubmit(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- wininet.dll ---- */
-BOOL WINAPI rexb_CommitUrlCacheEntryA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CommitUrlCacheEntryW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CreateMD5SSOHash(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CreateUrlCacheEntryA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_CreateUrlCacheEntryW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_DeleteUrlCacheEntry(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_DeleteUrlCacheEntryA(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_DeleteUrlCacheEntryW(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_DeleteUrlCacheGroup(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_DetectAutoProxyUrl(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FindCloseUrlCache(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-HANDLE WINAPI rexb_FindFirstUrlCacheEntryA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstUrlCacheEntryExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstUrlCacheEntryExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstUrlCacheEntryW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstUrlCacheGroup(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-BOOL WINAPI rexb_FindNextUrlCacheEntryA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FindNextUrlCacheEntryExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FindNextUrlCacheEntryExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FindNextUrlCacheEntryW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FindNextUrlCacheGroup(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpCommandA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpCommandW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpCreateDirectoryA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpCreateDirectoryW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpDeleteFileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpDeleteFileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_FtpFindFirstFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_FtpFindFirstFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_FtpGetCurrentDirectoryA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpGetCurrentDirectoryW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpGetFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_FtpGetFileEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpGetFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_FtpOpenFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_FtpOpenFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_FtpPutFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_FtpPutFileEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpPutFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpRemoveDirectoryA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpRemoveDirectoryW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpRenameFileA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpRenameFileW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpSetCurrentDirectoryA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_FtpSetCurrentDirectoryW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetUrlCacheEntryInfoA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetUrlCacheEntryInfoExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetUrlCacheEntryInfoExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetUrlCacheEntryInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetUrlCacheGroupAttributeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GetUrlCacheGroupAttributeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GopherCreateLocatorA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GopherCreateLocatorW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_GopherFindFirstFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_GopherFindFirstFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_GopherGetAttributeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GopherGetAttributeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GopherGetLocatorTypeA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_GopherGetLocatorTypeW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_GopherOpenFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_GopherOpenFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_InternetAutodial(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetAutodialHangup(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetCanonicalizeUrlA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetCanonicalizeUrlW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetClearAllPerSiteCookieDecisions(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetCombineUrlA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetCombineUrlW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetCreateUrlA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetCreateUrlW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetEnumPerSiteCookieDecisionA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetEnumPerSiteCookieDecisionW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetFindNextFileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetFindNextFileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetConnectedStateEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetCookieA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetCookieExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetCookieExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetCookieW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetLastResponseInfoA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetLastResponseInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetPerSiteCookieDecisionA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGetPerSiteCookieDecisionW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGoOnline(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGoOnlineA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetGoOnlineW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetInitializeAutoProxyDll(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetLockRequestFile(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetSetCookieA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetSetCookieW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_InternetSetDialState(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_InternetSetDialStateA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_InternetSetDialStateW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetSetOptionExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetSetOptionExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetSetPerSiteCookieDecisionA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetSetPerSiteCookieDecisionW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetTimeFromSystemTime(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetTimeFromSystemTimeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetTimeFromSystemTimeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetTimeToSystemTime(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetTimeToSystemTimeA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetTimeToSystemTimeW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_InternetUnlockRequestFile(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_ReadUrlCacheEntryStream(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_ResumeSuspendedDownload(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_RetrieveUrlCacheEntryFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_RetrieveUrlCacheEntryFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_RetrieveUrlCacheEntryStreamA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_RetrieveUrlCacheEntryStreamW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_SetUrlCacheEntryGroup(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetUrlCacheEntryGroupA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetUrlCacheEntryGroupW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetUrlCacheEntryInfoA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetUrlCacheEntryInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetUrlCacheGroupAttributeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetUrlCacheGroupAttributeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_UnlockUrlCacheEntryFileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_UnlockUrlCacheEntryFileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_UnlockUrlCacheEntryStream(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- winmm.dll ---- */
 UINT WINAPI rexb_joyConfigChanged(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 UINT WINAPI rexb_joyGetPosEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 8 /* MMSYSERR_NOTSUPPORTED */; }
@@ -3999,19 +3599,8 @@ HRESULT WINAPI rexb_UploadPrinterDriverPackageA(DWORD a0, DWORD a1, DWORD a2, DW
 HRESULT WINAPI rexb_UploadPrinterDriverPackageW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_XcvDataW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- wintrust.dll ---- */
-HRESULT WINAPI rexb_FindCertsByIssuer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_WTHelperCertCheckValidSignature(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_WTHelperCertIsSelfSigned(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_WTHelperGetProvCertFromChain(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_WTHelperGetProvPrivateDataFromChain(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_WTHelperGetProvSignerFromChain(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-HRESULT WINAPI rexb_WinVerifyTrustEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_WintrustAddActionID(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_WintrustAddDefaultForUsage(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_WintrustGetDefaultForUsage(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_WintrustLoadFunctionPointers(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_WintrustRemoveActionID(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_WintrustSetRegPolicyFlags(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- wlanapi.dll ---- */
 PVOID WINAPI rexb_WlanAllocateMemory(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 DWORD WINAPI rexb_WlanCloseHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
@@ -4051,8 +3640,6 @@ DWORD WINAPI rexb_WlanSetSecuritySettings(DWORD a0, DWORD a1, DWORD a2) { (void)
 int WINAPI rexb_GetAddrInfoExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_GetAddrInfoExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_GetHostNameW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-PVOID WINAPI rexb_InetNtopW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-int WINAPI rexb_InetPtonW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_SetAddrInfoExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_SetAddrInfoExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 BOOL WINAPI rexb_WSAConnectByList(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

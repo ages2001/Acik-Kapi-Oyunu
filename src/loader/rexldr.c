@@ -971,7 +971,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     DeleteFileA(tmp);
     /* first: the patch repoints imports at aliases.  (Not for a file of
-     * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
+     * RetroExtender's own folder - REXDW.DLL, REXNET.DLL, bound on first use.) */
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, path); deploy_vcrt(instdir, dir, path, 0); }
     known_app(instdir, dir, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }

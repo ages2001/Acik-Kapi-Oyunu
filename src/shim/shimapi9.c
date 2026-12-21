@@ -929,6 +929,10 @@ REXAPI RXSTATUS WINAPI rex_BCryptCloseAlgorithmProvider(PVOID h, ULONG flags)
     return RX_OK;
 }
 
+int rexsh_bcrypt_own(PVOID h)                   /* shimapi182.c: a handle of this file's? */
+{
+    return h && !IsBadReadPtr(h, sizeof(RX_BALG)) && ((RX_BALG *)h)->magic == RX_ALG_MAGIC;
+}
 REXAPI RXSTATUS WINAPI rex_BCryptGenRandom(PVOID h, PUCHAR buf, ULONG n, ULONG flags)
 {
     RX_BALG *a = (RX_BALG *)h;

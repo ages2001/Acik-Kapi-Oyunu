@@ -56,6 +56,7 @@
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
 REXAPI int WINAPI rex_StringFromGUID2(REFGUID g, LPOLESTR s, int n);          /* shimapi11.c */
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
+HRESULT rexsh_net_class(REFCLSID c, REFIID i, void **o);                                      /* shimapi182.c: REXNET.DLL */
 
 #define C49_NOTREG    ((HRESULT)0x80040154L)      /* REGDB_E_CLASSNOTREG      */
 #define C49_DLLNF     ((HRESULT)0x800401F8L)      /* CO_E_DLLNOTFOUND         */
@@ -388,7 +389,9 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
     if (o) { hr = qi49(o, iid, out); rel49(o); return hr; }
     if (!(ctx & (C49_INPROC | C49_HANDLER))) return C49_NOTREG;
     rex_CoGetTreatAsClass(c, &real);
-    return inproc49(&real, iid, out);
+    hr = inproc49(&real, iid, out);
+    /* URLMON's own classes (http:, file:, the URL moniker, ...) are in no registry of a system without URLMON */
+    return hr == C49_NOTREG ? rexsh_net_class(&real, iid, out) : hr;
 }
 
 /* CoCreateInstance where the system has no OLE32 (shimapi11.c) */

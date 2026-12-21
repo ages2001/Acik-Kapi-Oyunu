@@ -7,6 +7,7 @@ by ages2001
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
                            [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
                            [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
+                           [--net NET_DIR]
                            [--ucrt UCRT_DIR] [--vcrt VCRT_DIR]
 
 RECIPE_DIR   packages/<id>/ (REXPKG.INI, optional PACKS.INI and pack folders)
@@ -44,6 +45,12 @@ Wine's dwrite + FreeType, LGPL; tools/mkdwrite.sh makes runtime/dwrite/) next
 to the program, with its licence texts in REXDW/.  A program that imports or
 loads dwrite.dll then gets REXDW.DLL on hosts that have no DirectWrite; the
 32-bit or the 64-bit build is chosen by ICON_EXE's machine type.
+
+--net puts REXNET.DLL (WinINet, WinHTTP, URLMON, SChannel, certificates and
+the CryptoAPI for Windows versions without them: Wine + mbed TLS + Mozilla's
+root certificates; tools/mknet.sh makes runtime/net/) next to the program,
+with its licence texts in REXNET/.  REXSHIM loads it when the program calls
+the first of its functions; a system that has those DLLs keeps its own.
 
 --ucrt puts the app-local Universal CRT (ucrtbase.dll and the
 api-ms-win-crt-* / api-ms-win-core-* forwarders, Microsoft's redistributable
@@ -83,6 +90,14 @@ DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
                "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
 
 
+def machine(exe):
+    """x64 or x86, from the program's PE header"""
+    with open(exe, "rb") as fh:
+        img = fh.read(4096)
+    pe = int.from_bytes(img[0x3C:0x40], "little")
+    return "x64" if img[pe + 4:pe + 6] == b"\x64\x86" else "x86"
+
+
 def main(argv):
     rex = []
     args = []
@@ -94,6 +109,7 @@ def main(argv):
     fatnt = None
     fonts = None
     dwrite = None
+    net = None
     ucrt = None
     vcrt = None
     it = iter(argv)
@@ -112,6 +128,8 @@ def main(argv):
             fonts = next(it)
         elif a == "--dwrite":
             dwrite = next(it)
+        elif a == "--net":
+            net = next(it)
         elif a == "--ucrt":
             ucrt = next(it)
         elif a == "--vcrt":
@@ -153,11 +171,19 @@ def main(argv):
         for f in sorted(os.listdir(fonts)):
             if f.lower().endswith((".ttf", ".txt")):
                 shutil.copy(os.path.join(fonts, f), os.path.join(fo, f.upper()))
+    if net:
+        sub = machine(os.path.join(out, iconexe))
+        if os.path.exists(os.path.join(net, sub, "REXNET.DLL")):
+            shutil.copy(os.path.join(net, sub, "REXNET.DLL"), os.path.join(out, "REXNET.DLL"))
+            dd = os.path.join(out, "REXNET")
+            os.makedirs(dd, exist_ok=True)
+            for f, name in (("SOURCES.TXT", "SOURCES.TXT"), ("WINELGPL.TXT", "LGPL.TXT"),
+                            ("WINEAUTH.TXT", "AUTHORS.TXT"), ("MBEDTLS.TXT", "MBEDTLS.TXT")):
+                shutil.copy(os.path.join(net, f), os.path.join(dd, name))
+        else:
+            print("note: no %s REXNET.DLL in %s" % (sub, net))
     if dwrite:
-        with open(os.path.join(out, iconexe), "rb") as fh:
-            img = fh.read(4096)
-        pe = int.from_bytes(img[0x3C:0x40], "little")
-        sub = "x64" if img[pe + 4:pe + 6] == b"\x64\x86" else "x86"
+        sub = machine(os.path.join(out, iconexe))
         shutil.copy(os.path.join(dwrite, sub, "REXDW.DLL"), os.path.join(out, "REXDW.DLL"))
         dd = os.path.join(out, "REXDW")
         os.makedirs(dd, exist_ok=True)

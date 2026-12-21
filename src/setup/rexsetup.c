@@ -808,8 +808,16 @@ static int name_in_list(const char *name, const char *list)
     return 0;
 }
 
-/* every *.EXE / *.DLL under dir, except REX's own files (REXDW.DLL is not one
- * of them in this respect, see below) and the folders in
+/* REX's DLLs that are built like a program's - against the API of a newer
+ * Windows - and are bound like one: DirectWrite (docs/DIRECTWRITE.md) and the
+ * network DLL (tools/mknet.sh) */
+static int own_bound(const char *name)
+{
+    return !lstrcmpiA(name, "REXDW.DLL") || !lstrcmpiA(name, "REXNET.DLL");
+}
+
+/* every *.EXE / *.DLL under dir, except REX's own files (own_bound() ones are
+ * not in this respect) and the folders in
  * 'skip' (runtime packs are installers of their own and are never patched) */
 static void patch_tree(const char *dir, const char *skip)
 {
@@ -837,9 +845,7 @@ static void patch_tree(const char *dir, const char *skip)
             }
             rex_strlcpy(dirs[nd++], f, MAX_PATH);
         } else if ((rex_ends_with(n, ".EXE") || rex_ends_with(n, ".DLL"))
-                   && (rexl_strnicmp(n, "REX", 3) != 0 || !lstrcmpiA(n, "REXDW.DLL"))) {
-            /* REXDW.DLL (DirectWrite, docs/DIRECTWRITE.md) is built like a program's
-             * DLL - against the Windows 7 API - and is patched like one */
+                   && (rexl_strnicmp(n, "REX", 3) != 0 || own_bound(n))) {
             if (nf == cf) {
                 void *g = LocalAlloc(LPTR, (cf = cf ? cf * 2 : 64) * MAX_PATH);
                 if (!g) break;
@@ -1208,9 +1214,9 @@ bind:
             if (GetFileAttributesA(one) == 0xFFFFFFFF) { err("/PATCH: file not found in the install folder."); rex_ini_free(pkg); return 6; }
             /* RetroExtender's own files are not bound like a program's: REXSHIM.DLL
              * gets what it got at install time (on Windows 9x its *W imports go to
-             * REXUNI), REXDW.DLL is bound like a program's DLL, the others need nothing */
+             * REXUNI), REXDW.DLL and REXNET.DLL are bound like a program's, the others need nothing */
             if (!lstrcmpiA(rex_basename(one), "REXSHIM.DLL")) { if (dopatch && g_uni) patch_own_wide(instdir); }
-            else if (rexl_strnicmp(rex_basename(one), "REX", 3) != 0 || !lstrcmpiA(rex_basename(one), "REXDW.DLL")) { if (dopatch) patch_image(one); }
+            else if (rexl_strnicmp(rex_basename(one), "REX", 3) != 0 || own_bound(rex_basename(one))) { if (dopatch) patch_image(one); }
             if (dopatch && rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "Rebase", 1)) rebase_one(instdir, one);
             rex_ini_free(pkg);
             return 0;
