@@ -438,6 +438,36 @@ static void read_services(void)
 /* ---- the device: REXLDR's calibration of PsGetCurrentProcessId ---- */
 #define IOCTL_REXK_CALIBRATE CTL_CODE(FILE_DEVICE_UNKNOWN, 0x900, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define IOCTL_REXK_VERSION   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x901, METHOD_BUFFERED, FILE_ANY_ACCESS)
+/* the PCI functions of the machine, for REXSHIM's SetupDi on systems without
+ * Plug and Play (NT 3.x / 4.0): out = ULONG count, then per function
+ * { UCHAR bus, dev, fn, 0; ULONG cfg[16] } (the first 64 bytes of its
+ * configuration space).  Reading only. */
+#define IOCTL_REXK_PCILIST   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x902, METHOD_BUFFERED, FILE_ANY_ACCESS)
+static ULONG pci_list(PULONG out, ULONG cap)
+{
+    ULONG n = 0, bus, dev, fn, i, nfn; KIRQL o;
+    PUCHAR p = (PUCHAR)(out + 1);
+    if (cap < 4) return 0;
+    for (bus = 0; bus < 256; bus++)
+        for (dev = 0; dev < 32; dev++) {
+            CALL_IMP(rk_KeRaiseIrql)(HIGH_LEVEL, &o);
+            nfn = 1;
+            for (fn = 0; fn < nfn; fn++) {
+                ULONG slot = dev | (fn << 5), id = pci_read32(bus, slot, 0);
+                if ((id & 0xFFFF) == 0xFFFF || (id & 0xFFFF) == 0) { if (fn == 0) break; continue; }
+                if (fn == 0 && (pci_read32(bus, slot, 0x0C) & 0x00800000UL)) nfn = 8;   /* multi-function */
+                if (4 + (n + 1) * 68 <= cap) {
+                    PUCHAR e = p + n * 68;
+                    e[0] = (UCHAR)bus; e[1] = (UCHAR)dev; e[2] = (UCHAR)fn; e[3] = 0;
+                    for (i = 0; i < 16; i++) ((PULONG)(e + 4))[i] = pci_read32(bus, slot, i * 4);
+                }
+                n++;
+            }
+            CALL_IMP(rk_KeLowerIrql)(o);
+        }
+    out[0] = n;
+    return 4 + n * 68;
+}
 static UCHAR g_cand[0x100];                                  /* offsets / 4 still possible */
 static int g_calls;
 /* ETHREAD's Cid { UniqueProcess, UniqueThread }: the caller's ids side by side */
@@ -473,6 +503,10 @@ static NTSTATUS NTAPI rk_dispatch(PDEVICE_OBJECT d, PIRP irp)
             if (s->Parameters.DeviceIoControl.OutputBufferLength >= 4) { buf[0] = (ULONG)g_pidoff; info = 4; }
         } else if (code == IOCTL_REXK_VERSION && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
             buf[0] = 0x00010000UL; info = 4;
+        } else if (code == IOCTL_REXK_PCILIST && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
+            ULONG cap = s->Parameters.DeviceIoControl.OutputBufferLength, need = pci_list(buf, cap);
+            info = need;
+            if (need > cap) { info = 4 + ((cap - 4) / 68) * 68; st = STATUS_BUFFER_OVERFLOW; }
         } else st = STATUS_INVALID_DEVICE_REQUEST;
     }
     irp->IoStatus.Status = st;

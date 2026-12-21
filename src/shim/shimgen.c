@@ -96,13 +96,6 @@ LONG WINAPI rexg_LsaFreeReturnBuffer(DWORD a0) { (void)a0; return 0; }
 LONG WINAPI rexg_LsaLogonUser(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (LONG)0xC0000002L; }
 
 /* ---- setupapi.dll ---- */
-DWORD WINAPI rexg_CM_Get_Device_IDW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexg_SetupDiDestroyDeviceInfoList(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SetupDiEnumDeviceInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SetupDiEnumDeviceInterfaces(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-HANDLE WINAPI rexg_SetupDiGetClassDevsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-DWORD WINAPI rexg_SetupDiGetDeviceInterfaceDetailW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SetupDiGetDeviceRegistryPropertyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 
 /* ---- shlwapi.dll ---- */
 

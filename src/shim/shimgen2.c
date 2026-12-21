@@ -382,7 +382,6 @@ DWORD WINAPI rexb_CM_Free_Res_Des(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (voi
 DWORD WINAPI rexb_CM_Free_Res_Des_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Free_Res_Des_Handle(DWORD a0) { (void)a0; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Free_Resource_Conflict_Handle(DWORD a0) { (void)a0; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_Child(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Child_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Class_Key_NameA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Class_Key_NameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
@@ -402,12 +401,9 @@ DWORD WINAPI rexb_CM_Get_DevNode_Custom_Property_ExA(DWORD a0, DWORD a1, DWORD a
 DWORD WINAPI rexb_CM_Get_DevNode_Custom_Property_ExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_DevNode_PropertyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_DevNode_Registry_PropertyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_DevNode_Registry_PropertyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_DevNode_Registry_Property_ExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_DevNode_Registry_Property_ExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_DevNode_Status(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_DevNode_Status_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_Device_IDA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_ID_ExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_ID_ExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_ID_ListA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
@@ -418,7 +414,6 @@ DWORD WINAPI rexb_CM_Get_Device_ID_List_SizeA(DWORD a0, DWORD a1, DWORD a2) { (v
 DWORD WINAPI rexb_CM_Get_Device_ID_List_SizeW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_ID_List_Size_ExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_ID_List_Size_ExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_Device_ID_Size(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_ID_Size_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_Interface_AliasA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Device_Interface_AliasW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
@@ -450,7 +445,6 @@ DWORD WINAPI rexb_CM_Get_Next_Log_Conf(DWORD a0, DWORD a1, DWORD a2) { (void)a0;
 DWORD WINAPI rexb_CM_Get_Next_Log_Conf_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Next_Res_Des(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Next_Res_Des_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_Parent(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Parent_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Res_Des_Data(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Res_Des_Data_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
@@ -459,7 +453,6 @@ DWORD WINAPI rexb_CM_Get_Res_Des_Data_Size_Ex(DWORD a0, DWORD a1, DWORD a2, DWOR
 DWORD WINAPI rexb_CM_Get_Resource_Conflict_Count(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Resource_Conflict_DetailsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Resource_Conflict_DetailsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Get_Sibling(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Get_Sibling_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Intersect_Range_List(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Invert_Range_List(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
@@ -467,8 +460,6 @@ DWORD WINAPI rexb_CM_Is_Dock_Station_Present(DWORD a0) { (void)a0; return 0x13 /
 DWORD WINAPI rexb_CM_Is_Dock_Station_Present_Ex(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 0x13 /* CR_FAILURE */; }
 BOOL WINAPI rexb_CM_Is_Version_Available(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_CM_Is_Version_Available_Ex(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-DWORD WINAPI rexb_CM_Locate_DevNodeA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
-DWORD WINAPI rexb_CM_Locate_DevNodeW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Locate_DevNode_ExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Locate_DevNode_ExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Merge_Range_List(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
@@ -3106,9 +3097,6 @@ BOOL WINAPI rexb_SetupDiClassNameFromGuidW(DWORD a0, DWORD a1, DWORD a2, DWORD a
 PVOID WINAPI rexb_SetupDiCreateDevRegKeyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 PVOID WINAPI rexb_SetupDiCreateDevRegKeyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_SetupDiCreateDeviceInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_SetupDiCreateDeviceInfoList(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_SetupDiCreateDeviceInfoListExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_SetupDiCreateDeviceInfoListExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_SetupDiCreateDeviceInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiCreateDeviceInterfaceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 PVOID WINAPI rexb_SetupDiCreateDeviceInterfaceRegKeyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -3135,9 +3123,6 @@ BOOL WINAPI rexb_SetupDiGetClassDescriptionExW(DWORD a0, DWORD a1, DWORD a2, DWO
 BOOL WINAPI rexb_SetupDiGetClassDescriptionW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetClassDevPropertySheetsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetClassDevPropertySheetsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-PVOID WINAPI rexb_SetupDiGetClassDevsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_SetupDiGetClassDevsExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_SetupDiGetClassDevsExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_SetupDiGetClassImageIndex(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetClassImageList(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetClassImageListExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -3149,17 +3134,11 @@ BOOL WINAPI rexb_SetupDiGetClassRegistryPropertyW(DWORD a0, DWORD a1, DWORD a2, 
 BOOL WINAPI rexb_SetupDiGetCustomDevicePropertyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetCustomDevicePropertyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDeviceInfoListClass(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiGetDeviceInfoListDetailA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiGetDeviceInfoListDetailW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDeviceInstallParamsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDeviceInstallParamsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiGetDeviceInstanceIdA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiGetDeviceInstanceIdW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDeviceInterfaceAlias(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiGetDeviceInterfaceDetailA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDevicePropertyKeys(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDevicePropertyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiGetDeviceRegistryPropertyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDriverInfoDetailA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDriverInfoDetailW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiGetDriverInstallParamsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -3188,9 +3167,6 @@ BOOL WINAPI rexb_SetupDiLoadClassIcon(DWORD a0, DWORD a1, DWORD a2) { (void)a0; 
 PVOID WINAPI rexb_SetupDiOpenClassRegKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 PVOID WINAPI rexb_SetupDiOpenClassRegKeyExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 PVOID WINAPI rexb_SetupDiOpenClassRegKeyExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-PVOID WINAPI rexb_SetupDiOpenDevRegKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-BOOL WINAPI rexb_SetupDiOpenDeviceInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-BOOL WINAPI rexb_SetupDiOpenDeviceInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_SetupDiOpenDeviceInterfaceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 PVOID WINAPI rexb_SetupDiOpenDeviceInterfaceRegKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_SetupDiOpenDeviceInterfaceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

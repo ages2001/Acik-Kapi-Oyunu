@@ -360,7 +360,12 @@ static void *edge25(const void *tmpl)
         p = al25(p, base);
         st = ex ? *(const DWORD *)(p + 8) : *(const DWORD *)p;
         xs = *(const DWORD *)(p + 4);
-        if ((xs & 0x00020200UL) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME))) item[k++] = p;
+        {   const BYTE *cl = p + (ex ? 24 : 18);
+            /* ... and a static control with SS_SUNKEN (0x1000, Windows 95): NT 3.x's
+             * static draws no frame for it (GPU-Z's value fields were not there) */
+            int sunken = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0082 && (st & 0x1000);
+            if (((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME))) item[k++] = p;
+        }
         p += ex ? 24 : 18;
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;

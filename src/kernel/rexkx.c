@@ -1091,28 +1091,50 @@ int __cdecl rk_impl__except_handler3(PEXCEPTION_RECORD rec, RX_EH3 *reg, PCONTEX
  * with the unknown flags removed (a handle then belongs to the process the
  * driver runs in, as every handle did on those systems). */
 #define RX_OBJ_OLD 0x000001F2UL          /* INHERIT PERMANENT EXCLUSIVE CASE_INSENSITIVE OPENIF OPENLINK */
-static POBJECT_ATTRIBUTES rx_oa(POBJECT_ATTRIBUTES a, POBJECT_ATTRIBUTES t)
+/* "\??\X" names (NT 4.0's DOS device directory) are "\DosDevices\X" on
+ * NT 3.x - measured with GPU-Z 2.72's driver: its "\??\GPU-Z-v8" link,
+ * STATUS_OBJECT_PATH_NOT_FOUND; a "\??" link to "\DosDevices" does not help,
+ * NT 3.1's object manager does not create through it (STATUS_OBJECT_TYPE_MISMATCH) */
+typedef struct { OBJECT_ATTRIBUTES oa; UNICODE_STRING us; WCHAR b[300]; } RX_OAT;
+static int rx_qq(PCUNICODE_STRING in, UNICODE_STRING *out, WCHAR *b, int cap)
 {
-    if (!a || !(a->Attributes & ~RX_OBJ_OLD)) return a;
-    *t = *a; t->Attributes &= RX_OBJ_OLD;
-    return t;
+    static const WCHAR dd[] = L"\\DosDevices\\"; int n, i, k;
+    if (s_major != 3 || !in || !in->Buffer || in->Length < 8) return 0;
+    if (in->Buffer[0] != '\\' || in->Buffer[1] != '?' || in->Buffer[2] != '?' || in->Buffer[3] != '\\') return 0;
+    n = in->Length / 2;
+    if (n - 4 + 12 >= cap) return 0;
+    for (k = 0; dd[k]; k++) b[k] = dd[k];
+    for (i = 4; i < n; i++) b[k++] = in->Buffer[i];
+    b[k] = 0;
+    out->Buffer = b; out->Length = (USHORT)(k * 2); out->MaximumLength = (USHORT)(k * 2 + 2);
+    return 1;
+}
+static POBJECT_ATTRIBUTES rx_oa(POBJECT_ATTRIBUTES a, RX_OAT *t)
+{
+    int q;
+    if (!a) return a;
+    q = !a->RootDirectory && a->ObjectName && rx_qq(a->ObjectName, &t->us, t->b, 300);
+    if (!q && !(a->Attributes & ~RX_OBJ_OLD)) return a;
+    t->oa = *a; t->oa.Attributes &= RX_OBJ_OLD;
+    if (q) t->oa.ObjectName = &t->us;
+    return &t->oa;
 }
 typedef PVOID P;
 #define RXW_REAL(name) static NTSTATUS (NTAPI *rw_##name)()
 /* wrappers by argument count, the OBJECT_ATTRIBUTES argument at position k */
 #define RXW3(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3) \
-    { OBJECT_ATTRIBUTES t; P v[3] = { a1, a2, a3 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2]); }
+    { RX_OAT t; P v[3] = { a1, a2, a3 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2]); }
 #define RXW4(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4) \
-    { OBJECT_ATTRIBUTES t; P v[4] = { a1, a2, a3, a4 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3]); }
+    { RX_OAT t; P v[4] = { a1, a2, a3, a4 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3]); }
 #define RXW6(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6) \
-    { OBJECT_ATTRIBUTES t; P v[6] = { a1, a2, a3, a4, a5, a6 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5]); }
+    { RX_OAT t; P v[6] = { a1, a2, a3, a4, a5, a6 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5]); }
 #define RXW7(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6, P a7) \
-    { OBJECT_ATTRIBUTES t; P v[7] = { a1, a2, a3, a4, a5, a6, a7 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6]); }
+    { RX_OAT t; P v[7] = { a1, a2, a3, a4, a5, a6, a7 }; v[k - 1] = rx_oa(v[k - 1], &t); return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6]); }
 #define RXW11(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6, P a7, P a8, P a9, P a10, P a11) \
-    { OBJECT_ATTRIBUTES t; P v[11] = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 }; v[k - 1] = rx_oa(v[k - 1], &t); \
+    { RX_OAT t; P v[11] = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 }; v[k - 1] = rx_oa(v[k - 1], &t); \
       return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]); }
 #define RXW14(name, k) RXW_REAL(name); NTSTATUS NTAPI rk_w_##name(P a1, P a2, P a3, P a4, P a5, P a6, P a7, P a8, P a9, P a10, P a11, P a12, P a13, P a14) \
-    { OBJECT_ATTRIBUTES t; P v[14] = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 }; v[k - 1] = rx_oa(v[k - 1], &t); \
+    { RX_OAT t; P v[14] = { a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 }; v[k - 1] = rx_oa(v[k - 1], &t); \
       return rw_##name(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13]); }
 RXW11(ZwCreateFile, 3) RXW6(ZwOpenFile, 3) RXW3(ZwOpenKey, 3) RXW7(ZwCreateKey, 3) RXW7(ZwCreateSection, 3)
 RXW3(ZwOpenSection, 3) RXW3(ZwOpenSymbolicLinkObject, 3) RXW4(ZwCreateSymbolicLinkObject, 3) RXW3(ZwCreateDirectoryObject, 3)
@@ -1120,16 +1142,24 @@ RXW3(ZwOpenDirectoryObject, 3) RXW3(ZwOpenEvent, 3) RXW4(ZwOpenProcess, 3) RXW4(
 RXW7(PsCreateSystemThread, 3) RXW14(IoCreateFile, 3) RXW7(ObOpenObjectByName, 1)
 /* ZwCreateEvent(handle, access, oa, type, state) and ZwCreateTimer(handle, access, oa, type) */
 RXW_REAL(ZwCreateEvent); NTSTATUS NTAPI rk_w_ZwCreateEvent(P a1, P a2, POBJECT_ATTRIBUTES a3, P a4, P a5)
-{ OBJECT_ATTRIBUTES t; return rw_ZwCreateEvent(a1, a2, rx_oa(a3, &t), a4, a5); }
+{ RX_OAT t; return rw_ZwCreateEvent(a1, a2, rx_oa(a3, &t), a4, a5); }
 RXW4(ZwCreateTimer, 3)
-RXW_REAL(ZwDeleteFile); NTSTATUS NTAPI rk_w_ZwDeleteFile(POBJECT_ATTRIBUTES a1) { OBJECT_ATTRIBUTES t; return rw_ZwDeleteFile(rx_oa(a1, &t)); }
+RXW_REAL(ZwDeleteFile); NTSTATUS NTAPI rk_w_ZwDeleteFile(POBJECT_ATTRIBUTES a1) { RX_OAT t; return rw_ZwDeleteFile(rx_oa(a1, &t)); }
 RXW_REAL(ZwQueryFullAttributesFile); NTSTATUS NTAPI rk_w_ZwQueryFullAttributesFile(POBJECT_ATTRIBUTES a1, P a2)
-{ OBJECT_ATTRIBUTES t; return rw_ZwQueryFullAttributesFile(rx_oa(a1, &t), a2); }
+{ RX_OAT t; return rw_ZwQueryFullAttributesFile(rx_oa(a1, &t), a2); }
 /* the handle attributes as a number */
 RXW_REAL(ObOpenObjectByPointer); NTSTATUS NTAPI rk_w_ObOpenObjectByPointer(P a1, ULONG attr, P a3, P a4, P a5, P a6, P a7)
 { return rw_ObOpenObjectByPointer(a1, attr & RX_OBJ_OLD, a3, a4, a5, a6, a7); }
 RXW_REAL(ObReferenceObjectByName); NTSTATUS NTAPI rk_w_ObReferenceObjectByName(P a1, ULONG attr, P a3, P a4, P a5, P a6, P a7, P a8)
 { return rw_ObReferenceObjectByName(a1, attr & RX_OBJ_OLD, a3, a4, a5, a6, a7, a8); }
+
+/* symbolic links by name */
+RXW_REAL(IoCreateSymbolicLink); NTSTATUS NTAPI rk_w_IoCreateSymbolicLink(PUNICODE_STRING l, PUNICODE_STRING d)
+{ RX_OAT a, b; if (rx_qq(l, &a.us, a.b, 300)) l = &a.us; if (rx_qq(d, &b.us, b.b, 300)) d = &b.us; return rw_IoCreateSymbolicLink(l, d); }
+RXW_REAL(IoCreateUnprotectedSymbolicLink); NTSTATUS NTAPI rk_w_IoCreateUnprotectedSymbolicLink(PUNICODE_STRING l, PUNICODE_STRING d)
+{ RX_OAT a, b; if (rx_qq(l, &a.us, a.b, 300)) l = &a.us; if (rx_qq(d, &b.us, b.b, 300)) d = &b.us; return rw_IoCreateUnprotectedSymbolicLink(l, d); }
+RXW_REAL(IoDeleteSymbolicLink); NTSTATUS NTAPI rk_w_IoDeleteSymbolicLink(PUNICODE_STRING l)
+{ RX_OAT a; if (rx_qq(l, &a.us, a.b, 300)) l = &a.us; return rw_IoDeleteSymbolicLink(l); }
 
 typedef struct { const char *n; PVOID w; PVOID *real; } RX_WRAP;
 #define W(x) { #x, (PVOID)rk_w_##x, (PVOID *)&rw_##x }
@@ -1139,6 +1169,7 @@ const RX_WRAP rkx_wrap[] = {
     W(ZwOpenEvent), W(ZwOpenProcess), W(ZwOpenThread), W(ZwOpenTimer), W(PsCreateSystemThread), W(IoCreateFile),
     W(ObOpenObjectByName), W(ZwCreateEvent), W(ZwCreateTimer), W(ZwDeleteFile), W(ZwQueryFullAttributesFile),
     W(ObOpenObjectByPointer), W(ObReferenceObjectByName),
+    W(IoCreateSymbolicLink), W(IoCreateUnprotectedSymbolicLink), W(IoDeleteSymbolicLink),
     { NULL, NULL, NULL }
 };
 /* whether this system needs the wrappers (before Windows 2000) */

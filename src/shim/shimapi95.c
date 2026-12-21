@@ -177,13 +177,26 @@ static const WCHAR *img95(const WCHAR *img, WCHAR *nbuf)
     return img;
 }
 
+static int drvcopy95(const WCHAR *img, WCHAR *nb);
 REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, DWORD acc, DWORD type, DWORD start,
                                            DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep,
                                            LPCWSTR user, LPCWSTR pw)
 {
     WCHAR nb[MAX_PATH + 16];
-    if (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) { prepsys95(img); img = img95(img, nb); }
-    return CreateServiceW(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
+    SC_HANDLE h; int copied = 0;
+    if (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) {
+        prepsys95(img);
+        if (drvcopy95(img, nb)) { img = nb; copied = 1; } else img = img95(img, nb);
+    }
+    h = CreateServiceW(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
+    if (h && copied && n && lstrlenW(n) < 200) {
+        HKEY k; WCHAR key[300]; DWORD one = 1;
+        lstrcpyW(key, L"SYSTEM\\CurrentControlSet\\Services\\"); lstrcatW(key, n);
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_SET_VALUE, &k) == ERROR_SUCCESS) {
+            RegSetValueExW(k, L"RexCopy", 0, REG_DWORD, (const BYTE *)&one, sizeof one); RegCloseKey(k);
+        }
+    }
+    return h;
 }
 REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWORD acc, DWORD type, DWORD start,
                                            DWORD err, LPCSTR img, LPCSTR grp, LPDWORD tag, LPCSTR dep,
@@ -194,7 +207,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
         WCHAR w[MAX_PATH + 16], nb[MAX_PATH + 16]; const WCHAR *r;
         MultiByteToWideChar(CP_ACP, 0, img, -1, w, MAX_PATH);
         prepsys95(w);
-        r = img95(w, nb);
+        r = drvcopy95(w, nb) ? nb : img95(w, nb);
         if (r == nb) { WideCharToMultiByte(CP_ACP, 0, nb, -1, ab, sizeof ab, NULL, NULL); img = ab; }
     }
     return CreateServiceA(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
@@ -202,9 +215,49 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
 
 /* StartService of an existing driver service: its image is prepared first
  * (a program that keeps its service installed, or one installed before) */
+static int nicmpa95(const char *a, const char *b, int n);
+/* NT 3.x's kernel loads a driver from the Windows folder (measured on NT 3.1:
+ * "\SystemRoot\..." loads; GPU-Z 2.72's C:\TEMP\GPU-Z-v8.sys did not, as
+ * "C:\..." - "invalid name" - nor as "\DosDevices\C:\..." - "path not
+ * found").  A driver elsewhere is copied into System32\drivers under its own
+ * (8.3) name; nb gets "System32\drivers\NAME", and the service key RexCopy = 1
+ * (DeleteService removes the copy).  0: not needed (inside the Windows
+ * folder, not NT 3.x) or not possible. */
+static int drvcopy95(const WCHAR *img, WCHAR *nb)
+{
+    char f[MAX_PATH], sb[MAX_PATH], win[MAX_PATH], dst[MAX_PATH]; const char *sp, *b; int wl, i;
+    if (!nt3x95() || !img || !file_of95(img, f) || f[1] != ':') return 0;
+    sp = short95(f, sb);
+    wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (wl <= 0 || wl >= MAX_PATH - 40) return 0;
+    if (win[wl - 1] == '\\') win[--wl] = 0;
+    if (lstrlenA(sp) > wl && sp[wl] == '\\' && !nicmpa95(sp, win, wl)) return 0;
+    for (b = sp + lstrlenA(sp); b > sp && b[-1] != '\\' && b[-1] != ':'; b--) ;
+    if (!*b || lstrlenA(b) > 12) return 0;
+    wsprintfA(dst, "%s\\system32\\drivers\\%s", win, b);
+    SetFileAttributesA(dst, FILE_ATTRIBUTE_NORMAL);
+    if (!CopyFileA(sp, dst, FALSE)) { rexsh_trace("kernel driver: copy into System32\\drivers failed", dst, GetLastError(), 0); return 0; }
+    lstrcpyW(nb, L"System32\\drivers\\");
+    i = lstrlenW(nb);
+    MultiByteToWideChar(CP_ACP, 0, b, -1, nb + i, 16);
+    rexsh_trace("kernel driver: copied into System32\\drivers", dst, 0, 0);
+    return 1;
+}
+static int nicmpa95(const char *a, const char *b, int n)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        int x = (unsigned char)a[i], y = (unsigned char)b[i];
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y) return x - y;
+        if (!x) return 0;
+    }
+    return 0;
+}
 static void kimg95(const WCHAR *img, WCHAR *nb);
 /* the service key whose ImagePath is old: ImagePath = nw */
-static void svckey95(const WCHAR *old, const WCHAR *nw)
+static void svckey95(const WCHAR *old, const WCHAR *nw, int copy)
 {
     HKEY root, k; WCHAR key[260], v[MAX_PATH + 16]; DWORD i, n, t;
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root) != ERROR_SUCCESS) return;
@@ -216,6 +269,7 @@ static void svckey95(const WCHAR *old, const WCHAR *nw)
             v[n / sizeof(WCHAR)] = 0;
             if (!lstrcmpiW(v, old) || (file_of95(v, fv) && file_of95(old, fo) && !lstrcmpiA(fv, fo))) {
                 RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)nw, (DWORD)(lstrlenW(nw) + 1) * sizeof(WCHAR));
+                if (copy) { DWORD one = 1; RegSetValueExW(k, L"RexCopy", 0, REG_DWORD, (const BYTE *)&one, sizeof one); }
                 rexsh_trace("kernel driver: service image path set", NULL, 0, 0);
                 RegCloseKey(k);
                 break;
@@ -240,10 +294,8 @@ static void start95(SC_HANDLE s)
             /* a path the service controller cannot pass on (an empty name in it):
              * the service's key gets the one img95 makes - in the registry, as
              * NT 3.1's ChangeServiceConfigW ends the service controller (measured) */
-            WCHAR nb[MAX_PATH + 16], kb[MAX_PATH + 16]; const WCHAR *r = img95(c->lpBinaryPathName, nb);
-            kimg95(c->lpBinaryPathName, kb);
-            /* the kernel's own form ("\SystemRoot\...", "\DosDevices\C:\..."), as for ImDisk */
-            if (r == nb && lstrcmpiW(nb, c->lpBinaryPathName) && kb[0]) svckey95(c->lpBinaryPathName, kb);
+            WCHAR kb[MAX_PATH + 16];
+            if (drvcopy95(c->lpBinaryPathName, kb)) svckey95(c->lpBinaryPathName, kb, 1);
         }
     }
 }
@@ -424,5 +476,36 @@ int rexsh_svc_override(const char *name)
     return !lstrcmpA(name, "CreateServiceW") || !lstrcmpA(name, "CreateServiceA") ||
            !lstrcmpA(name, "StartServiceW") || !lstrcmpA(name, "StartServiceA") || !lstrcmpA(name, "NtLoadDriver") || !lstrcmpA(name, "NtUnloadDriver") ||
            ((BYTE)GetVersion() < 5 && (!lstrcmpA(name, "StartServiceCtrlDispatcherW") || !lstrcmpA(name, "StartServiceCtrlDispatcherA") ||
-                                       !lstrcmpA(name, "RegisterServiceCtrlHandlerW") || !lstrcmpA(name, "RegisterServiceCtrlHandlerA") || !lstrcmpA(name, "SetServiceStatus")));
+                                       !lstrcmpA(name, "RegisterServiceCtrlHandlerW") || !lstrcmpA(name, "RegisterServiceCtrlHandlerA") || !lstrcmpA(name, "SetServiceStatus") || !lstrcmpA(name, "DeleteService")));
+}
+
+/* DeleteService: a driver REXSHIM copied into System32\drivers (drvcopy95)
+ * goes with its service */
+REXAPI BOOL WINAPI rex_DeleteService(SC_HANDLE s)
+{
+    BYTE buf[2048]; DWORD need = 0; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf; char f[MAX_PATH];
+    int del = 0; BOOL r;
+    f[0] = 0;
+    if (nt3x95() && QueryServiceConfigW(s, c, sizeof buf, &need) && c->lpBinaryPathName &&
+        (c->dwServiceType & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) {
+        HKEY root, k; WCHAR key[260], v[MAX_PATH + 16]; DWORD i, n, t, one;
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root) == ERROR_SUCCESS) {
+            for (i = 0; !del && RegEnumKeyW(root, i, key, 260) == ERROR_SUCCESS; i++) {
+                if (RegOpenKeyExW(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+                n = sizeof v - sizeof(WCHAR);
+                if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)v, &n) == ERROR_SUCCESS) {
+                    v[n / sizeof(WCHAR)] = 0;
+                    n = sizeof one; one = 0;
+                    if (!lstrcmpiW(v, c->lpBinaryPathName) &&
+                        RegQueryValueExW(k, L"RexCopy", NULL, &t, (BYTE *)&one, &n) == ERROR_SUCCESS && one == 1)
+                        del = file_of95(v, f);
+                }
+                RegCloseKey(k);
+            }
+            RegCloseKey(root);
+        }
+    }
+    r = DeleteService(s);
+    if (r && del && f[0]) { SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileA(f)) MoveFileExA(f, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); }
+    return r;
 }

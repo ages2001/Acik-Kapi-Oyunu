@@ -2097,6 +2097,40 @@ InternetGetConnectedStateExA             rex_InternetGetConnectedStateExA
 InternetGetConnectedStateExW             rex_InternetGetConnectedStateExW
 InternetCheckConnectionA                 rex_InternetCheckConnectionA
 InternetCheckConnectionW                 rex_InternetCheckConnectionW
+# shimapi95.c: service deletion
+DeleteService                            rex_DeleteService
+# shimapi102.c: SetupDi and Configuration Manager device lists from PCI
+SetupDiGetClassDevsA                     rex_SetupDiGetClassDevsA
+SetupDiGetClassDevsW                     rex_SetupDiGetClassDevsW
+SetupDiGetClassDevsExA                   rex_SetupDiGetClassDevsExA
+SetupDiGetClassDevsExW                   rex_SetupDiGetClassDevsExW
+SetupDiCreateDeviceInfoList              rex_SetupDiCreateDeviceInfoList
+SetupDiCreateDeviceInfoListExA           rex_SetupDiCreateDeviceInfoListExA
+SetupDiCreateDeviceInfoListExW           rex_SetupDiCreateDeviceInfoListExW
+SetupDiDestroyDeviceInfoList             rex_SetupDiDestroyDeviceInfoList
+SetupDiGetDeviceInfoListDetailA          rex_SetupDiGetDeviceInfoListDetailA
+SetupDiGetDeviceInfoListDetailW          rex_SetupDiGetDeviceInfoListDetailW
+SetupDiEnumDeviceInfo                    rex_SetupDiEnumDeviceInfo
+SetupDiOpenDeviceInfoA                   rex_SetupDiOpenDeviceInfoA
+SetupDiOpenDeviceInfoW                   rex_SetupDiOpenDeviceInfoW
+SetupDiGetDeviceInstanceIdA              rex_SetupDiGetDeviceInstanceIdA
+SetupDiGetDeviceInstanceIdW              rex_SetupDiGetDeviceInstanceIdW
+SetupDiGetDeviceRegistryPropertyA        rex_SetupDiGetDeviceRegistryPropertyA
+SetupDiGetDeviceRegistryPropertyW        rex_SetupDiGetDeviceRegistryPropertyW
+SetupDiOpenDevRegKey                     rex_SetupDiOpenDevRegKey
+SetupDiEnumDeviceInterfaces              rex_SetupDiEnumDeviceInterfaces
+SetupDiGetDeviceInterfaceDetailA         rex_SetupDiGetDeviceInterfaceDetailA
+SetupDiGetDeviceInterfaceDetailW         rex_SetupDiGetDeviceInterfaceDetailW
+CM_Get_Parent                            rex_CM_Get_Parent
+CM_Get_Child                             rex_CM_Get_Child
+CM_Get_Sibling                           rex_CM_Get_Sibling
+CM_Get_Device_ID_Size                    rex_CM_Get_Device_ID_Size
+CM_Get_Device_IDA                        rex_CM_Get_Device_IDA
+CM_Get_Device_IDW                        rex_CM_Get_Device_IDW
+CM_Locate_DevNodeA                       rex_CM_Locate_DevNodeA
+CM_Locate_DevNodeW                       rex_CM_Locate_DevNodeW
+CM_Get_DevNode_Status                    rex_CM_Get_DevNode_Status
+CM_Get_DevNode_Registry_PropertyW        rex_CM_Get_DevNode_Registry_PropertyW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -2465,7 +2499,6 @@ CM_Free_Res_Des                                  rexb_CM_Free_Res_Des
 CM_Free_Res_Des_Ex                               rexb_CM_Free_Res_Des_Ex
 CM_Free_Res_Des_Handle                           rexb_CM_Free_Res_Des_Handle
 CM_Free_Resource_Conflict_Handle                 rexb_CM_Free_Resource_Conflict_Handle
-CM_Get_Child                                     rexb_CM_Get_Child
 CM_Get_Child_Ex                                  rexb_CM_Get_Child_Ex
 CM_Get_Class_Key_NameA                           rexb_CM_Get_Class_Key_NameA
 CM_Get_Class_Key_NameW                           rexb_CM_Get_Class_Key_NameW
@@ -2485,12 +2518,9 @@ CM_Get_DevNode_Custom_Property_ExA               rexb_CM_Get_DevNode_Custom_Prop
 CM_Get_DevNode_Custom_Property_ExW               rexb_CM_Get_DevNode_Custom_Property_ExW
 CM_Get_DevNode_PropertyW                         rexb_CM_Get_DevNode_PropertyW
 CM_Get_DevNode_Registry_PropertyA                rexb_CM_Get_DevNode_Registry_PropertyA
-CM_Get_DevNode_Registry_PropertyW                rexb_CM_Get_DevNode_Registry_PropertyW
 CM_Get_DevNode_Registry_Property_ExA             rexb_CM_Get_DevNode_Registry_Property_ExA
 CM_Get_DevNode_Registry_Property_ExW             rexb_CM_Get_DevNode_Registry_Property_ExW
-CM_Get_DevNode_Status                            rexb_CM_Get_DevNode_Status
 CM_Get_DevNode_Status_Ex                         rexb_CM_Get_DevNode_Status_Ex
-CM_Get_Device_IDA                                rexb_CM_Get_Device_IDA
 CM_Get_Device_ID_ExA                             rexb_CM_Get_Device_ID_ExA
 CM_Get_Device_ID_ExW                             rexb_CM_Get_Device_ID_ExW
 CM_Get_Device_ID_ListA                           rexb_CM_Get_Device_ID_ListA
@@ -2501,7 +2531,6 @@ CM_Get_Device_ID_List_SizeA                      rexb_CM_Get_Device_ID_List_Size
 CM_Get_Device_ID_List_SizeW                      rexb_CM_Get_Device_ID_List_SizeW
 CM_Get_Device_ID_List_Size_ExA                   rexb_CM_Get_Device_ID_List_Size_ExA
 CM_Get_Device_ID_List_Size_ExW                   rexb_CM_Get_Device_ID_List_Size_ExW
-CM_Get_Device_ID_Size                            rexb_CM_Get_Device_ID_Size
 CM_Get_Device_ID_Size_Ex                         rexb_CM_Get_Device_ID_Size_Ex
 CM_Get_Device_Interface_AliasA                   rexb_CM_Get_Device_Interface_AliasA
 CM_Get_Device_Interface_AliasW                   rexb_CM_Get_Device_Interface_AliasW
@@ -2533,7 +2562,6 @@ CM_Get_Next_Log_Conf                             rexb_CM_Get_Next_Log_Conf
 CM_Get_Next_Log_Conf_Ex                          rexb_CM_Get_Next_Log_Conf_Ex
 CM_Get_Next_Res_Des                              rexb_CM_Get_Next_Res_Des
 CM_Get_Next_Res_Des_Ex                           rexb_CM_Get_Next_Res_Des_Ex
-CM_Get_Parent                                    rexb_CM_Get_Parent
 CM_Get_Parent_Ex                                 rexb_CM_Get_Parent_Ex
 CM_Get_Res_Des_Data                              rexb_CM_Get_Res_Des_Data
 CM_Get_Res_Des_Data_Ex                           rexb_CM_Get_Res_Des_Data_Ex
@@ -2542,7 +2570,6 @@ CM_Get_Res_Des_Data_Size_Ex                      rexb_CM_Get_Res_Des_Data_Size_E
 CM_Get_Resource_Conflict_Count                   rexb_CM_Get_Resource_Conflict_Count
 CM_Get_Resource_Conflict_DetailsA                rexb_CM_Get_Resource_Conflict_DetailsA
 CM_Get_Resource_Conflict_DetailsW                rexb_CM_Get_Resource_Conflict_DetailsW
-CM_Get_Sibling                                   rexb_CM_Get_Sibling
 CM_Get_Sibling_Ex                                rexb_CM_Get_Sibling_Ex
 CM_Intersect_Range_List                          rexb_CM_Intersect_Range_List
 CM_Invert_Range_List                             rexb_CM_Invert_Range_List
@@ -2550,8 +2577,6 @@ CM_Is_Dock_Station_Present                       rexb_CM_Is_Dock_Station_Present
 CM_Is_Dock_Station_Present_Ex                    rexb_CM_Is_Dock_Station_Present_Ex
 CM_Is_Version_Available                          rexb_CM_Is_Version_Available
 CM_Is_Version_Available_Ex                       rexb_CM_Is_Version_Available_Ex
-CM_Locate_DevNodeA                               rexb_CM_Locate_DevNodeA
-CM_Locate_DevNodeW                               rexb_CM_Locate_DevNodeW
 CM_Locate_DevNode_ExA                            rexb_CM_Locate_DevNode_ExA
 CM_Locate_DevNode_ExW                            rexb_CM_Locate_DevNode_ExW
 CM_Merge_Range_List                              rexb_CM_Merge_Range_List
@@ -5160,9 +5185,6 @@ SetupDiClassNameFromGuidW                        rexb_SetupDiClassNameFromGuidW
 SetupDiCreateDevRegKeyA                          rexb_SetupDiCreateDevRegKeyA
 SetupDiCreateDevRegKeyW                          rexb_SetupDiCreateDevRegKeyW
 SetupDiCreateDeviceInfoA                         rexb_SetupDiCreateDeviceInfoA
-SetupDiCreateDeviceInfoList                      rexb_SetupDiCreateDeviceInfoList
-SetupDiCreateDeviceInfoListExA                   rexb_SetupDiCreateDeviceInfoListExA
-SetupDiCreateDeviceInfoListExW                   rexb_SetupDiCreateDeviceInfoListExW
 SetupDiCreateDeviceInfoW                         rexb_SetupDiCreateDeviceInfoW
 SetupDiCreateDeviceInterfaceA                    rexb_SetupDiCreateDeviceInterfaceA
 SetupDiCreateDeviceInterfaceRegKeyA              rexb_SetupDiCreateDeviceInterfaceRegKeyA
@@ -5189,9 +5211,6 @@ SetupDiGetClassDescriptionExW                    rexb_SetupDiGetClassDescription
 SetupDiGetClassDescriptionW                      rexb_SetupDiGetClassDescriptionW
 SetupDiGetClassDevPropertySheetsA                rexb_SetupDiGetClassDevPropertySheetsA
 SetupDiGetClassDevPropertySheetsW                rexb_SetupDiGetClassDevPropertySheetsW
-SetupDiGetClassDevsA                             rexb_SetupDiGetClassDevsA
-SetupDiGetClassDevsExA                           rexb_SetupDiGetClassDevsExA
-SetupDiGetClassDevsExW                           rexb_SetupDiGetClassDevsExW
 SetupDiGetClassImageIndex                        rexb_SetupDiGetClassImageIndex
 SetupDiGetClassImageList                         rexb_SetupDiGetClassImageList
 SetupDiGetClassImageListExA                      rexb_SetupDiGetClassImageListExA
@@ -5203,17 +5222,11 @@ SetupDiGetClassRegistryPropertyW                 rexb_SetupDiGetClassRegistryPro
 SetupDiGetCustomDevicePropertyA                  rexb_SetupDiGetCustomDevicePropertyA
 SetupDiGetCustomDevicePropertyW                  rexb_SetupDiGetCustomDevicePropertyW
 SetupDiGetDeviceInfoListClass                    rexb_SetupDiGetDeviceInfoListClass
-SetupDiGetDeviceInfoListDetailA                  rexb_SetupDiGetDeviceInfoListDetailA
-SetupDiGetDeviceInfoListDetailW                  rexb_SetupDiGetDeviceInfoListDetailW
 SetupDiGetDeviceInstallParamsA                   rexb_SetupDiGetDeviceInstallParamsA
 SetupDiGetDeviceInstallParamsW                   rexb_SetupDiGetDeviceInstallParamsW
-SetupDiGetDeviceInstanceIdA                      rexb_SetupDiGetDeviceInstanceIdA
-SetupDiGetDeviceInstanceIdW                      rexb_SetupDiGetDeviceInstanceIdW
 SetupDiGetDeviceInterfaceAlias                   rexb_SetupDiGetDeviceInterfaceAlias
-SetupDiGetDeviceInterfaceDetailA                 rexb_SetupDiGetDeviceInterfaceDetailA
 SetupDiGetDevicePropertyKeys                     rexb_SetupDiGetDevicePropertyKeys
 SetupDiGetDevicePropertyW                        rexb_SetupDiGetDevicePropertyW
-SetupDiGetDeviceRegistryPropertyA                rexb_SetupDiGetDeviceRegistryPropertyA
 SetupDiGetDriverInfoDetailA                      rexb_SetupDiGetDriverInfoDetailA
 SetupDiGetDriverInfoDetailW                      rexb_SetupDiGetDriverInfoDetailW
 SetupDiGetDriverInstallParamsA                   rexb_SetupDiGetDriverInstallParamsA
@@ -5242,9 +5255,6 @@ SetupDiLoadClassIcon                             rexb_SetupDiLoadClassIcon
 SetupDiOpenClassRegKey                           rexb_SetupDiOpenClassRegKey
 SetupDiOpenClassRegKeyExA                        rexb_SetupDiOpenClassRegKeyExA
 SetupDiOpenClassRegKeyExW                        rexb_SetupDiOpenClassRegKeyExW
-SetupDiOpenDevRegKey                             rexb_SetupDiOpenDevRegKey
-SetupDiOpenDeviceInfoA                           rexb_SetupDiOpenDeviceInfoA
-SetupDiOpenDeviceInfoW                           rexb_SetupDiOpenDeviceInfoW
 SetupDiOpenDeviceInterfaceA                      rexb_SetupDiOpenDeviceInterfaceA
 SetupDiOpenDeviceInterfaceRegKey                 rexb_SetupDiOpenDeviceInterfaceRegKey
 SetupDiOpenDeviceInterfaceW                      rexb_SetupDiOpenDeviceInterfaceW
@@ -6250,13 +6260,6 @@ LsaConnectUntrusted                      rexg_LsaConnectUntrusted
 LsaDeregisterLogonProcess                rexg_LsaDeregisterLogonProcess
 LsaFreeReturnBuffer                      rexg_LsaFreeReturnBuffer
 LsaLogonUser                             rexg_LsaLogonUser
-CM_Get_Device_IDW                        rexg_CM_Get_Device_IDW
-SetupDiDestroyDeviceInfoList             rexg_SetupDiDestroyDeviceInfoList
-SetupDiEnumDeviceInfo                    rexg_SetupDiEnumDeviceInfo
-SetupDiEnumDeviceInterfaces              rexg_SetupDiEnumDeviceInterfaces
-SetupDiGetClassDevsW                     rexg_SetupDiGetClassDevsW
-SetupDiGetDeviceInterfaceDetailW         rexg_SetupDiGetDeviceInterfaceDetailW
-SetupDiGetDeviceRegistryPropertyW        rexg_SetupDiGetDeviceRegistryPropertyW
 ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
