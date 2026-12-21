@@ -19,6 +19,7 @@
  * On NT 3.x these take their place, the same results otherwise.
  */
 #include <windows.h>
+#include <string.h>
 #include "rex.h"
 #include "shimhost.h"
 
@@ -161,10 +162,64 @@ static LRESULT CALLBACK cbx94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
     if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, cbx94, 95);
     return rex_DefSubclassProc(h, m, w, l);
 }
+/* ---- the static styles of Windows 95 (NT 3.x) ----
+ * SS_OWNERDRAW (0x0D) and the etched lines and frame (SS_ETCHEDHORZ 0x10,
+ * SS_ETCHEDVERT 0x11, SS_ETCHEDFRAME 0x12) came with Windows 95 / NT 4.0:
+ * NT 3.x's static control draws nothing for them (measured on NT 3.1:
+ * PuTTY's configuration panel title, an SS_OWNERDRAW static its dialog
+ * draws in WM_DRAWITEM, was not there).  The owner gets WM_DRAWITEM with
+ * ODT_STATIC; the etched ones are drawn as Windows draws them. */
+static void etch94(HDC dc, int x0, int y0, int x1, int y1)
+{
+    HPEN sh = CreatePen(PS_SOLID, 1, GetSysColor(COLOR_BTNSHADOW)), hi = CreatePen(PS_SOLID, 1, GetSysColor(COLOR_BTNHIGHLIGHT));
+    HGDIOBJ o = SelectObject(dc, sh);
+    MoveToEx(dc, x0, y0, NULL); LineTo(dc, x1, y1);
+    SelectObject(dc, hi);
+    if (y0 == y1) { MoveToEx(dc, x0, y0 + 1, NULL); LineTo(dc, x1, y1 + 1); }
+    else { MoveToEx(dc, x0 + 1, y0, NULL); LineTo(dc, x1 + 1, y1); }
+    SelectObject(dc, o); DeleteObject(sh); DeleteObject(hi);
+}
+static LRESULT CALLBACK sta94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    DWORD t = (DWORD)ref;
+    (void)id;
+    if (m == WM_PAINT) {
+        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT rc;
+        GetClientRect(h, &rc);
+        if (t == 0x0D) {
+            DRAWITEMSTRUCT d; HWND par = GetParent(h);
+            memset(&d, 0, sizeof d);
+            d.CtlType = 5 /* ODT_STATIC */; d.CtlID = (UINT)GetDlgCtrlID(h); d.itemAction = ODA_DRAWENTIRE;
+            d.itemState = IsWindowEnabled(h) ? 0 : ODS_DISABLED; d.hwndItem = h; d.hDC = dc; d.rcItem = rc;
+            if (par) SendMessageA(par, WM_DRAWITEM, (WPARAM)d.CtlID, (LPARAM)&d);
+        } else if (t == 0x10) etch94(dc, rc.left, rc.top, rc.right, rc.top);
+        else if (t == 0x11) etch94(dc, rc.left, rc.top, rc.left, rc.bottom);
+        else {
+            etch94(dc, rc.left, rc.top, rc.right - 1, rc.top);            /* top, then left */
+            etch94(dc, rc.left, rc.top, rc.left, rc.bottom - 1);
+            etch94(dc, rc.left, rc.bottom - 2, rc.right - 1, rc.bottom - 2);
+            etch94(dc, rc.right - 2, rc.top, rc.right - 2, rc.bottom - 1);
+        }
+        EndPaint(h, &ps);
+        return 0;
+    }
+    if (m == WM_ERASEBKGND && t == 0x0D) return 1;               /* the owner paints it all */
+    if (m == WM_SETTEXT || m == WM_ENABLE) InvalidateRect(h, NULL, TRUE);
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, sta94, 96);
+    return rex_DefSubclassProc(h, m, w, l);
+}
 REXAPI BOOL WINAPI rex_RexTabFix(HWND h)
 {
     char c[32], pc[32]; HWND par;
     if (!nt3x94() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
+    if (!lstrcmpiA(c, "Static")) {
+        DWORD t = (DWORD)GetWindowLongA(h, GWL_STYLE) & 0x1F;
+        if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
+            /* NT 3.x stores the type in the low 4 bits only: keep it here */
+            return rex_SetWindowSubclass(h, sta94, 96, (DWORD_PTR)t);
+        }
+        return FALSE;
+    }
     if (!lstrcmpiA(c, "ComboBox") && (par = GetParent(h)) != NULL && GetClassNameA(par, pc, sizeof pc) && !lstrcmpiA(pc, "ComboBoxEx32"))
         return rex_SetWindowSubclass(par, cbx94, 95, 0);
     if (lstrcmpiA(c, "SysTabControl32")) return FALSE;
