@@ -622,6 +622,10 @@ static const char *const REX_SHIM_APIS[] = {
     "IsNetDrive",
     /* batch 80: window classes by atom */
     "UnregisterClassW", "UnregisterClassA",
+    /* batch 108: font names of later systems */
+    "EnumFontFamiliesW",
+    /* batch 108: font names of later systems, GDI+ halftone palette */
+    "GdipCreateHalftonePalette",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

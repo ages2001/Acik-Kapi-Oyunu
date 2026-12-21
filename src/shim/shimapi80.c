@@ -151,6 +151,7 @@ ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p)
     return r;
 }
 
+ULONG_PTR rexsh_class_proc(ULONG_PTR p, int uni);     /* shimapi94.c: the later static types for classes built on "STATIC" */
 /* A class named by the atom RegisterClass gave (ATL and MFC do that): NT 3.1
  * takes it for CreateWindowEx only.  GetClassInfo answers "class does not
  * exist" and UnregisterClass ends the program - the server's thread for it
@@ -184,14 +185,14 @@ REXAPI BOOL WINAPI rex_GetClassInfoW(HINSTANCE hi, LPCWSTR cls0, LPWNDCLASSW wc)
 {
     WCHAR b[256]; LPCWSTR cls = rexsh_class_name_w(cls0, b);
     BOOL r = GetClassInfoW(hi, cls, wc);
-    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)wc->lpfnWndProc); if (cls != cls0) wc->lpszClassName = cls0; }
+    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 1); if (cls != cls0) wc->lpszClassName = cls0; }
     return r;
 }
 REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls0, LPWNDCLASSA wc)
 {
     char b[256]; LPCSTR cls = rexsh_class_name_a(cls0, b);
     BOOL r = GetClassInfoA(hi, cls, wc);
-    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)wc->lpfnWndProc); if (cls != cls0) wc->lpszClassName = cls0; }
+    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 0); if (cls != cls0) wc->lpszClassName = cls0; }
     return r;
 }
 

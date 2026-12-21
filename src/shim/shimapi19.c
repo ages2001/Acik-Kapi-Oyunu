@@ -185,17 +185,17 @@ REXAPI ATOM WINAPI rex_RegisterClassExA(const BYTE *wc)
     if (n) return n(cp);
     return RegisterClassA((const WNDCLASSA *)(cp + sizeof(UINT)));       /* no small icon before 95 / NT 3.51 */
 }
-ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);     /* shimapi80.c */
+ULONG_PTR rexsh_class_proc(ULONG_PTR p, int uni);     /* shimapi94.c */
 LPCSTR rexsh_class_name_a(LPCSTR cls, char *b);      /* shimapi80.c: a class atom's name (NT 3.x) */
 REXAPI BOOL WINAPI rex_GetClassInfoExA(HINSTANCE hi, LPCSTR cls0, BYTE *wc)
 {
     char cb[256]; LPCSTR cls = rexsh_class_name_a(cls0, cb);
     typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, BYTE *);
     P n = (P)host19("USER32.DLL", "GetClassInfoExA");
-    if (n) { BOOL r = n(hi, cls, wc); if (r && wc) ((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc); return r; }
+    if (n) { BOOL r = n(hi, cls, wc); if (r && wc) ((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc, 0); return r; }
     if (!wc) return FALSE;
     if (!GetClassInfoA(hi, cls, (WNDCLASSA *)(wc + sizeof(UINT)))) return FALSE;
-    ((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc);
+    ((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)((WNDCLASSA *)(wc + sizeof(UINT)))->lpfnWndProc, 0);
     if (cls != cls0) ((WNDCLASSA *)(wc + sizeof(UINT)))->lpszClassName = cls0;
     *(UINT *)wc = sizeof(UINT) + sizeof(WNDCLASSA) + sizeof(HICON);
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSA)) = NULL;
