@@ -2136,6 +2136,8 @@ FormatMessageW                           rex_FormatMessageW
 FormatMessageA                           rex_FormatMessageA
 # shimapi104.c: ReactOS COMCTL32 fixes
 ImageList_ReplaceIcon                    rex_ImageList_ReplaceIcon
+# shimapi17.c: the common controls' bitmaps as on a 32-bit display
+CreateCompatibleBitmap                   rex_CreateCompatibleBitmap
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

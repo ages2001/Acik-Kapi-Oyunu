@@ -995,6 +995,8 @@ static HICON resize12(HICON ic, int cx, int cy)
     DeleteObject(ii.hbmMask); if (ii.hbmColor) DeleteObject(ii.hbmColor);
     return r;
 }
+int rexsh_ros_caller(const void *ra);                   /* shimapi17.c */
+HBITMAP rexsh_ros_bitmap(int w, int h);
 REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, UINT, int, int, UINT);
@@ -1021,7 +1023,11 @@ REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
         if (!cy) cy = bm.bmHeight;
         sc = GetDC(NULL);
         s = CreateCompatibleDC(sc); d = CreateCompatibleDC(sc);
-        nb = (bm.bmBitsPixel == 1) ? CreateBitmap(cx, cy, 1, 1, NULL) : CreateCompatibleBitmap(sc, cx, cy);
+        nb = (bm.bmBitsPixel == 1) ? CreateBitmap(cx, cy, 1, 1, NULL) : NULL;
+        /* for ReactOS's common controls: as on a 32-bit display (shimapi17.c) */
+        if (!nb && rexsh_ros_caller(((void *const *)&h)[-1]) && cy <= 64 && (DWORD)cx * (DWORD)cy <= 65536UL &&
+            GetDeviceCaps(sc, BITSPIXEL) * GetDeviceCaps(sc, PLANES) < 32) nb = rexsh_ros_bitmap(cx, cy);
+        if (!nb) nb = CreateCompatibleBitmap(sc, cx, cy);
         ReleaseDC(NULL, sc);
         if (nb) {
             o1 = SelectObject(s, (HBITMAP)h); o2 = SelectObject(d, nb);

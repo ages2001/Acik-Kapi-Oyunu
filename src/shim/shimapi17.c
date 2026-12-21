@@ -1043,6 +1043,53 @@ REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, i
     return r;
 }
 
+/* ------------------------------------------------------------------------ */
+/*  The common controls' bitmaps as on a 32-bit display                     */
+/* ------------------------------------------------------------------------ */
+/* ReactOS's COMCTL32 (RXCOMCTL.DLL, given to NT 3.x) takes a bitmap
+ * compatible with the screen to be 32-bit, as on today's displays: a toolbar
+ * image from such a bitmap gets an alpha channel from its mask, and a disabled
+ * button is drawn from it greyed.  On a display of fewer colours the image
+ * had no alpha and the greyed button was drawn as nothing (measured on NT 3.1
+ * with 16 colours: Notepad++'s disabled toolbar buttons were empty).  Small
+ * screen-compatible bitmaps RXCOMCTL makes are 32-bit DIB sections here. */
+static BYTE *g_rosb, *g_rose;
+int rexsh_ros_caller(const void *ra)
+{
+    if (!g_rosb) {
+        HMODULE m = GetModuleHandleA("RXCOMCTL.DLL");
+        const IMAGE_DOS_HEADER *dh = (const IMAGE_DOS_HEADER *)m;
+        if (!m) return 0;
+        g_rose = (BYTE *)m + ((const IMAGE_NT_HEADERS *)((const BYTE *)m + dh->e_lfanew))->OptionalHeader.SizeOfImage;
+        g_rosb = (BYTE *)m;
+    }
+    return (const BYTE *)ra >= g_rosb && (const BYTE *)ra < g_rose;
+}
+HBITMAP rexsh_ros_bitmap(int w, int h)
+{
+    BITMAPINFO bi; void *bits = NULL; HBITMAP b;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    b = rex_CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (b && bits) memset(bits, 0, (size_t)w * (size_t)h * 4);
+    return b;
+}
+REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
+{
+    typedef HBITMAP (WINAPI *P)(HDC, int, int);
+    static P r;
+    const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
+    if (!r) r = (P)G17("CreateCompatibleBitmap");
+    if (w > 0 && h > 0 && h <= 64 && (DWORD)w * (DWORD)h <= 65536UL && !host_cds17() && rexsh_ros_caller(ra) &&
+        GetObjectType(dc) == OBJ_DC && GetDeviceCaps(dc, TECHNOLOGY) == DT_RASDISPLAY &&
+        GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) < 32) {
+        HBITMAP b = rexsh_ros_bitmap(w, h);
+        if (b) return b;
+    }
+    return r ? r(dc, w, h) : NULL;
+}
+
 /* Should a program's import of `name` be bound to REXSHIM on this host even
  * though the system exports it?  (REXCORE asks for run-time lookups.) */
 static const char *const g_dibsync[] = {
@@ -1053,7 +1100,7 @@ static const char *const g_dibsync[] = {
     "Pie", "Chord", "FillRgn", "FrameRgn", "PaintRgn", "InvertRgn", "SetPixel", "GetPixel", "ExtFloodFill",
     "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
     "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
-    "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC"
+    "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC", "CreateCompatibleBitmap"
 };
 int rexsh_glyph_override(const char *name);
 int rexsh_metrics_override(const char *name);

@@ -613,6 +613,7 @@ static const char *const REX_SHIM_APIS[] = {
     "FormatMessageW", "FormatMessageA",
     /* batch 104: ReactOS COMCTL32 fixes */
     "ImageList_ReplaceIcon",
+    "CreateCompatibleBitmap",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
