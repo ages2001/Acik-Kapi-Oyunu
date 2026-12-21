@@ -2138,6 +2138,9 @@ FormatMessageA                           rex_FormatMessageA
 ImageList_ReplaceIcon                    rex_ImageList_ReplaceIcon
 # shimapi17.c: the common controls' bitmaps as on a 32-bit display
 CreateCompatibleBitmap                   rex_CreateCompatibleBitmap
+# shimapi105.c: firmware tables before Vista
+EnumSystemFirmwareTables                 rex_EnumSystemFirmwareTables
+GetSystemFirmwareTable                   rex_GetSystemFirmwareTable
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -3448,7 +3451,6 @@ EnumResourceTypesExA                             rexb_EnumResourceTypesExA
 EnumResourceTypesExW                             rexb_EnumResourceTypesExW
 EnumSystemCodePagesA                             rexb_EnumSystemCodePagesA
 EnumSystemCodePagesW                             rexb_EnumSystemCodePagesW
-EnumSystemFirmwareTables                         rexb_EnumSystemFirmwareTables
 EnumSystemGeoID                                  rexb_EnumSystemGeoID
 EnumSystemLanguageGroupsA                        rexb_EnumSystemLanguageGroupsA
 EnumSystemLanguageGroupsW                        rexb_EnumSystemLanguageGroupsW
@@ -3560,7 +3562,6 @@ GetProcessorSystemCycleTime                      rexb_GetProcessorSystemCycleTim
 GetStringScripts                                 rexb_GetStringScripts
 GetSystemDefaultLocaleName                       rexb_GetSystemDefaultLocaleName
 GetSystemFileCacheSize                           rexb_GetSystemFileCacheSize
-GetSystemFirmwareTable                           rexb_GetSystemFirmwareTable
 GetSystemRegistryQuota                           rexb_GetSystemRegistryQuota
 GetSystemWindowsDirectoryA                       rexb_GetSystemWindowsDirectoryA
 GetSystemWow64DirectoryA                         rexb_GetSystemWow64DirectoryA

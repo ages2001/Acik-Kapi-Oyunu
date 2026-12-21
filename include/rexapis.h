@@ -614,6 +614,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 104: ReactOS COMCTL32 fixes */
     "ImageList_ReplaceIcon",
     "CreateCompatibleBitmap",
+    /* batch 105: firmware tables before Vista */
+    "EnumSystemFirmwareTables", "GetSystemFirmwareTable",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

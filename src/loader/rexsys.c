@@ -507,6 +507,26 @@ int rexsys_prep(const char *instdir, const char *path)
     char sys[MAX_PATH], kpath[MAX_PATH], hpath[MAX_PATH], npath[MAX_PATH], miss[200];
     BYTE *b; DWORD n, dir; SYSPE p; EXPSET k, h, nd; IMAGE_IMPORT_DESCRIPTOR *d; int have_nd;
     IMAGE_IMPORT_DESCRIPTOR *dk = NULL, *dh = NULL; int i, lacking = 0, refused = 0, already = 0, rc = 1, realigned = 0;
+    {   /* a copy prepared before the REXK.SYS now in RetroExtender's folder:
+         * prepared again from the original kept in _REX (measured on NT 3.1:
+         * CPU-Z found its service of an earlier day, the driver bound to an
+         * older REXK did not load and CPU-Z read no chipset) */
+        char dirp[MAX_PATH], bak[MAX_PATH], rk[MAX_PATH], *fp = NULL; const char *base = path + lstrlenA(path);
+        WIN32_FIND_DATAA f1, f2, f3; HANDLE h1, h2, h3;
+        while (base > path && base[-1] != '\\' && base[-1] != '/') base--;
+        if (GetFullPathNameA(path, MAX_PATH, dirp, &fp) && fp && lstrlenA(instdir) < MAX_PATH - 12) {
+            *fp = 0;
+            lstrcpyA(bak, dirp); lstrcatA(bak, "_REX\\"); lstrcatA(bak, base);
+            lstrcpyA(rk, instdir); lstrcatA(rk, "\\REXK.SYS");
+            h1 = FindFirstFileA(path, &f1); h2 = FindFirstFileA(bak, &f2); h3 = FindFirstFileA(rk, &f3);
+            if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && h3 != INVALID_HANDLE_VALUE &&
+                CompareFileTime(&f1.ftLastWriteTime, &f3.ftLastWriteTime) < 0 && CopyFileA(bak, path, FALSE))
+                rexsys_trace("PREPSYS: prepared before this REXK, prepared again from the original", path, 0, 0);
+            if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
+            if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
+            if (h3 != INVALID_HANDLE_VALUE) FindClose(h3);
+        }
+    }
     b = load_file(path, &n);
     if (!b || !open_pe(&p, b, n) || p.nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_NATIVE) {
         if (b) HeapFree(GetProcessHeap(), 0, b);
