@@ -1,0 +1,8 @@
+; REXK.SYS's own imports of HAL.DLL: functions Windows NT 3.1's HAL has
+LIBRARY hal.dll
+EXPORTS
+KeRaiseIrql@8
+KeLowerIrql@4
+HalGetBusData@20
+READ_PORT_ULONG@4
+WRITE_PORT_ULONG@8

@@ -20,3 +20,6 @@
 *.png    binary
 *.exe    binary
 *.dll    binary
+
+# other projects' releases, kept byte for byte
+runtime/** -text

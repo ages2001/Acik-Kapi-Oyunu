@@ -1,0 +1,18 @@
+; REXK.SYS's own imports of NTOSKRNL.EXE: functions Windows NT 3.1 has
+LIBRARY ntoskrnl.exe
+EXPORTS
+ExAllocatePool@8
+ExFreePool@4
+IoCompleteRequest@8
+KeGetPreviousMode@0
+MmAllocateContiguousMemory@12
+RtlLengthSecurityDescriptor@4
+KeQueryTickCount@4
+KeInitializeTimer@4
+KeInitializeDpc@12
+KeSetTimer@16
+IoGetCurrentProcess@0
+KeBugCheckEx@20
+IoCreateDevice@28
+IoCreateSymbolicLink@8
+RtlInitUnicodeString@8

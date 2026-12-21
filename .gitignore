@@ -4,6 +4,7 @@ build/obj/
 *.obj
 *.exp
 *.def
+!/src/**/*.def
 *.res
 *.map
 err

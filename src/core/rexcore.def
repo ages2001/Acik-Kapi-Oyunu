@@ -1,0 +1,4 @@
+LIBRARY REXCORE.DLL
+EXPORTS
+    RexCoreInit
+    RexCoreVersion
