@@ -601,6 +601,10 @@ static const char *const REX_SHIM_APIS[] = {
     "StartServiceCtrlDispatcherW", "StartServiceCtrlDispatcherA", "RegisterServiceCtrlHandlerW", "RegisterServiceCtrlHandlerA",
     /* batch 99: service status */
     "SetServiceStatus",
+    /* batch 100: PSAPI device-driver list */
+    "EnumDeviceDrivers", "GetDeviceDriverBaseNameA", "GetDeviceDriverBaseNameW", "GetDeviceDriverFileNameA", "GetDeviceDriverFileNameW", "K32EnumDeviceDrivers", "K32GetDeviceDriverBaseNameA", "K32GetDeviceDriverBaseNameW", "K32GetDeviceDriverFileNameA", "K32GetDeviceDriverFileNameW",
+    /* batch 101: WinINet HTTP client over Winsock */
+    "InternetOpenA", "InternetOpenW", "InternetConnectA", "InternetConnectW", "HttpOpenRequestA", "HttpOpenRequestW", "HttpAddRequestHeadersA", "HttpAddRequestHeadersW", "HttpSendRequestA", "HttpSendRequestW", "HttpSendRequestExA", "HttpSendRequestExW", "InternetWriteFile", "HttpEndRequestA", "HttpEndRequestW", "InternetReadFile", "InternetReadFileExA", "InternetReadFileExW", "InternetQueryDataAvailable", "HttpQueryInfoA", "HttpQueryInfoW", "InternetCrackUrlA", "InternetCrackUrlW", "InternetOpenUrlA", "InternetOpenUrlW", "InternetCloseHandle", "InternetSetStatusCallbackA", "InternetSetStatusCallbackW", "InternetSetStatusCallback", "InternetSetOptionA", "InternetSetOptionW", "InternetQueryOptionA", "InternetQueryOptionW", "InternetGetConnectedState", "InternetGetConnectedStateExA", "InternetGetConnectedStateExW", "InternetCheckConnectionA", "InternetCheckConnectionW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

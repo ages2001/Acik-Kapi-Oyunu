@@ -206,6 +206,9 @@ static long rva2off(PEV *v, u32 rva)
         u32 sz = v->sec[i].SizeOfRawData;
         if (sz < v->sec[i].VirtualSize) sz = v->sec[i].VirtualSize;
         if (rva >= va && rva < va + sz) {
+            /* the zero-filled tail past the file data (all of a UPX0
+             * section) is not in the file: GPU-Z 2.72 points there */
+            if (rva - va >= v->sec[i].SizeOfRawData) return -1;
             if (v->lf) pe_load(v, i);
             return (long)v->sec[i].PointerToRawData + (long)(rva - va);
         }

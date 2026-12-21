@@ -97,11 +97,11 @@ typedef struct {
     WCHAR *title, *instr, *expctl, *collctl, *verif;
     TDTXT content, expinfo, footer;     /* links taken out of the markup */
     TDLINK links[MAXL]; int nlinks;
-    struct { int id; HWND w; } btn[MAXB]; int nbtn;
+    struct { int id; HWND w; WCHAR *label, *note; } btn[MAXB]; int nbtn;   /* label / note: command links */
     HWND radio[MAXB]; int radioid[MAXB]; int nradio;
     HWND hverify, hexpando;
     HICON mainicon, footicon;
-    HFONT font, bold, ulfont;
+    HFONT font, bold, ulfont, cmdfont;
     HBRUSH face;
     int expanded, result, radiores, verifyres, done;
     int pmin, pmax, ppos, pstate, marquee, mpos;
@@ -314,6 +314,12 @@ static void strings34(TDS *t)
     t->collctl = str34(hi, t->c.pszCollapsedControlText);
     t->verif = str34(hi, t->c.pszVerificationText);
     links34(t, &t->footer, str34(hi, t->c.pszFooter));
+    /* "" is no element, as NULL */
+    if (t->expinfo.s && !t->expinfo.s[0]) txfree34(&t->expinfo);
+    if (t->footer.s && !t->footer.s[0]) txfree34(&t->footer);
+    if (t->content.s && !t->content.s[0]) txfree34(&t->content);
+    if (t->verif && !t->verif[0]) wfree34(&t->verif);
+    if (t->instr && !t->instr[0]) wfree34(&t->instr);
     t->mainicon = icon34(t, t->c.pszMainIcon, (t->c.dwFlags & TDF_USE_HICON_MAIN_) != 0);
     t->footicon = icon34(t, t->c.pszFooterIcon, (t->c.dwFlags & TDF_USE_HICON_FOOTER_) != 0);
 }
@@ -348,12 +354,13 @@ static void commons34(DWORD cb, int *ids, const WCHAR **txt, int *n)
     for (i = 0; i < 6; i++) if (cb & c[i].f) { ids[*n] = c[i].id; txt[*n] = c[i].t; (*n)++; }
 }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 /* make the controls once per page */
 static void build34(TDS *t)
 {
     int i, ids[6], nc; const WCHAR *ct[6];
     int cmdlinks = (t->c.dwFlags & (TDF_USE_COMMAND_LINKS_ | TDF_USE_COMMAND_LINKS_NO_ICON_)) != 0;
-    for (i = 0; i < t->nbtn; i++) if (t->btn[i].w) DestroyWindow(t->btn[i].w);
+    for (i = 0; i < t->nbtn; i++) { if (t->btn[i].w) DestroyWindow(t->btn[i].w); wfree34(&t->btn[i].label); wfree34(&t->btn[i].note); }
     for (i = 0; i < t->nradio; i++) if (t->radio[i]) DestroyWindow(t->radio[i]);
     if (t->hverify) DestroyWindow(t->hverify);
     if (t->hexpando) DestroyWindow(t->hexpando);
@@ -366,9 +373,19 @@ static void build34(TDS *t)
     }
     for (i = 0; i < (int)t->c.cButtons && t->nbtn < MAXB; i++) {
         WCHAR *s = str34(t->c.hInstance, t->c.pButtons[i].text);
-        if (s && cmdlinks) { int k; for (k = 0; s[k]; k++) if (s[k] == '\n') s[k] = ' '; }   /* the note line joins the label */
         t->btn[t->nbtn].id = t->c.pButtons[i].id;
-        t->btn[t->nbtn].w = ctl34(t, "BUTTON", s, BS_PUSHBUTTON | WS_TABSTOP | (i == 0 ? WS_GROUP : 0), t->c.pButtons[i].id);
+        t->btn[t->nbtn].label = t->btn[t->nbtn].note = NULL;
+        if (cmdlinks) {
+            /* a command link: label, then the note after the first line break;
+             * drawn here (BS_OWNERDRAW) as a full-width, left-aligned, wrapped
+             * entry, as comctl32 6 draws it */
+            int k = 0;
+            if (s) while (s[k] && s[k] != '\n') k++;
+            t->btn[t->nbtn].label = wdup34(s ? s : L"", k);
+            if (s && s[k] == '\n' && s[k + 1]) t->btn[t->nbtn].note = wdup34(s + k + 1, wl34(s + k + 1));
+            t->btn[t->nbtn].w = ctl34(t, "BUTTON", t->btn[t->nbtn].label, BS_OWNERDRAW | WS_TABSTOP | (i == 0 ? WS_GROUP : 0), t->c.pButtons[i].id);
+        } else
+            t->btn[t->nbtn].w = ctl34(t, "BUTTON", s, BS_PUSHBUTTON | WS_TABSTOP | (i == 0 ? WS_GROUP : 0), t->c.pButtons[i].id);
         t->nbtn++;
         wfree34(&s);
     }
@@ -379,8 +396,10 @@ static void build34(TDS *t)
         t->btn[t->nbtn].w = ctl34(t, "BUTTON", ct[i], BS_PUSHBUTTON | WS_TABSTOP, ids[i]);
         t->nbtn++;
     }
-    if (t->expinfo.s) t->hexpando = ctl34(t, "BUTTON", NULL, BS_PUSHBUTTON | WS_TABSTOP, ID_EXPANDO);
-    if (t->verif) t->hverify = ctl34(t, "BUTTON", t->verif, BS_AUTOCHECKBOX | WS_TABSTOP, ID_VERIFY);
+    /* an empty string is no element (GPU-Z 2.72 passes "" for the expanded
+     * information: no "details" button on Windows) */
+    if (t->expinfo.s && t->expinfo.s[0]) t->hexpando = ctl34(t, "BUTTON", NULL, BS_PUSHBUTTON | WS_TABSTOP, ID_EXPANDO);
+    if (t->verif && t->verif[0]) t->hverify = ctl34(t, "BUTTON", t->verif, BS_AUTOCHECKBOX | WS_TABSTOP, ID_VERIFY);
     if (t->hverify && (t->c.dwFlags & TDF_VERIFICATION_FLAG_CHECKED_)) SendMessageA(t->hverify, BM_SETCHECK, 1, 0);
     if (t->nradio && !(t->c.dwFlags & TDF_NO_DEFAULT_RADIO_BUTTON_)) {
         int k = 0;
@@ -407,6 +426,54 @@ static void btntext34(HWND w, WCHAR *tx, int n)
     tx[0] = 0;
     if (g) g(w, tx, n);
 }
+/* the left indent of a command link's text: the arrow, unless _NO_ICON */
+static int cmdindent34(TDS *t) { return (t->c.dwFlags & TDF_USE_COMMAND_LINKS_NO_ICON_) ? 8 : 30; }
+static int iscmd34(TDS *t, HWND w)
+{
+    int i;
+    for (i = 0; i < t->nbtn; i++) if (t->btn[i].w == w) return t->btn[i].label != NULL ? i + 1 : 0;
+    return 0;
+}
+/* a command link: white, a frame when pressed or focused, the green arrow,
+ * the label (larger, dark blue) and the note under it */
+static void drawcmd34(TDS *t, const DRAWITEMSTRUCT *di, int k)
+{
+    HDC dc = di->hDC; RECT r = di->rcItem, tr; HGDIOBJ o; int ind = cmdindent34(t), dis = (di->itemState & ODS_DISABLED) != 0;
+    int dn = (di->itemState & ODS_SELECTED) != 0, h;
+    FillRect(dc, &r, (HBRUSH)GetStockObject(WHITE_BRUSH));
+    if (dn || (di->itemState & ODS_FOCUS)) {
+        HPEN pn = CreatePen(PS_SOLID, 1, dn ? RGB(96, 96, 96) : RGB(160, 160, 160)); HGDIOBJ op = SelectObject(dc, pn);
+        HGDIOBJ ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+        Rectangle(dc, r.left, r.top, r.right, r.bottom);
+        SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(pn);
+    }
+    if (dn) OffsetRect(&r, 1, 1);
+    if (!(t->c.dwFlags & TDF_USE_COMMAND_LINKS_NO_ICON_)) {   /* the arrow: a shaft and a head */
+        POINT pt[7]; HBRUSH b = CreateSolidBrush(dis ? RGB(160, 160, 160) : RGB(0, 150, 50));
+        HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, GetStockObject(NULL_PEN));
+        int x = r.left + 8, y = r.top + 8;
+        pt[0].x = x;      pt[0].y = y + 4;  pt[1].x = x + 7;  pt[1].y = y + 4;  pt[2].x = x + 7;  pt[2].y = y;
+        pt[3].x = x + 14; pt[3].y = y + 6;  pt[4].x = x + 7;  pt[4].y = y + 12; pt[5].x = x + 7;  pt[5].y = y + 8;
+        pt[6].x = x;      pt[6].y = y + 8;
+        Polygon(dc, pt, 7);
+        SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(b);
+    }
+    SetBkMode(dc, TRANSPARENT);
+    SetRect(&tr, r.left + ind, r.top + 6, r.right - 6, r.bottom - 4);
+    o = SelectObject(dc, t->cmdfont);
+    SetTextColor(dc, dis ? GetSysColor(COLOR_GRAYTEXT) : RGB(21, 28, 85));
+    h = 0;
+    if (g_dtw) { RECT c = tr; g_dtw(dc, t->btn[k].label, -1, &c, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX); h = c.bottom - c.top;
+                 g_dtw(dc, t->btn[k].label, -1, &tr, DT_WORDBREAK | DT_NOPREFIX); }
+    SelectObject(dc, t->font);
+    if (t->btn[k].note && g_dtw) {
+        tr.top += h + 2;
+        SetTextColor(dc, dis ? GetSysColor(COLOR_GRAYTEXT) : RGB(64, 64, 64));
+        g_dtw(dc, t->btn[k].note, -1, &tr, DT_WORDBREAK | DT_NOPREFIX);
+    }
+    SelectObject(dc, o);
+}
+
 /* place everything; the window is sized to fit */
 static void layout34(TDS *t)
 {
@@ -445,16 +512,19 @@ static void layout34(TDS *t)
     for (i = 0; i < t->nradio; i++) { MoveWindow(t->radio[i], x0, y, W, lh + 4, FALSE); y += lh + 6; }
     if (t->nradio) y += m / 2;
     bh = lh + 10; gap = du;
-    for (i = 0; i < ncmd && i < t->nbtn; i++) {          /* command links: full-width buttons, one per line */
-        MoveWindow(t->btn[i].w, x0, y, W, bh + 6, FALSE); y += bh + 6 + gap / 2;
+    for (i = 0; i < ncmd && i < t->nbtn; i++) {          /* command links: full width, one per line, as tall as their text */
+        int tw = W - cmdindent34(t) - du, h = measure34(dc, t->cmdfont, t->btn[i].label, tw);
+        if (t->btn[i].note) h += 2 + measure34(dc, t->font, t->btn[i].note, tw);
+        if (h < lh) h = lh;
+        MoveWindow(t->btn[i].w, x0, y, W, h + 12, FALSE); y += h + 12 + gap / 2;
     }
     t->ybottom = y + m / 2;
     /* the button row: expando and verification on the left, buttons on the right */
     rowy = t->ybottom + m;
     left = m;
     if (t->hexpando) {
-        const WCHAR *e = t->expanded ? (t->expctl ? t->expctl : L"Hide details")
-                                     : (t->collctl ? t->collctl : (t->expctl ? t->expctl : L"See details"));
+        const WCHAR *ec = t->expctl && t->expctl[0] ? t->expctl : NULL, *cc = t->collctl && t->collctl[0] ? t->collctl : NULL;
+        const WCHAR *e = t->expanded ? (ec ? ec : L"Hide details") : (cc ? cc : (ec ? ec : L"See details"));
         int w = textw34(t, dc, e) + 4 * du;
         if (g_swtw) g_swtw(t->hexpando, e);
         MoveWindow(t->hexpando, left, rowy, w, bh, FALSE); left += w + gap;
@@ -476,6 +546,7 @@ static void layout34(TDS *t)
     if (first < left) first = left;
     for (x = first, i = ncmd; i < t->nbtn; i++) { MoveWindow(t->btn[i].w, x, rowy, bwid[i], bh, FALSE); x += bwid[i] + gap; }
     y = rowy + bh + m;
+    if (!t->hexpando && !t->hverify && ncmd >= t->nbtn) y = t->ybottom;   /* only command links: no button row */
     if (t->hverify) {
         RECT vr; POINT p;
         GetWindowRect(t->hverify, &vr); p.x = vr.left; p.y = vr.bottom; ScreenToClient(t->dlg, &p);
@@ -532,7 +603,7 @@ static void deflt34(TDS *t)
     if (k < 0 && t->nbtn) k = 0;                        /* none named: the first button */
     if (k < 0 || !t->btn[k].w) return;
     SendMessageA(t->dlg, DM_SETDEFID, (WPARAM)t->btn[k].id, 0);
-    SendMessageA(t->btn[k].w, BM_SETSTYLE, BS_DEFPUSHBUTTON, TRUE);
+    if (!t->btn[k].label) SendMessageA(t->btn[k].w, BM_SETSTYLE, BS_DEFPUSHBUTTON, TRUE);   /* (it would end a command link's BS_OWNERDRAW) */
     SetFocus(t->btn[k].w);
 }
 
@@ -639,6 +710,10 @@ static INT_PTR CALLBACK proc34(HWND d, UINT msg, WPARAM wp, LPARAM lp)
         t->bold = CreateFontIndirectA(&lf);
         if (!t->bold) t->bold = t->font;
         GetObjectA(t->font, sizeof lf, &lf);
+        lf.lfHeight = lf.lfHeight < 0 ? lf.lfHeight - lf.lfHeight / 5 : lf.lfHeight + lf.lfHeight / 5;
+        t->cmdfont = CreateFontIndirectA(&lf);          /* command link labels: a little larger */
+        if (!t->cmdfont) t->cmdfont = t->font;
+        GetObjectA(t->font, sizeof lf, &lf);
         lf.lfUnderline = TRUE;
         t->ulfont = CreateFontIndirectA(&lf);
         if (!t->ulfont) t->ulfont = t->font;
@@ -667,6 +742,12 @@ static INT_PTR CALLBACK proc34(HWND d, UINT msg, WPARAM wp, LPARAM lp)
         break;
     case WM_ERASEBKGND:
         return TRUE;
+    case WM_DRAWITEM: {
+        const DRAWITEMSTRUCT *di = (const DRAWITEMSTRUCT *)lp; int k;
+        if (!t || !di || di->CtlType != ODT_BUTTON || !(k = iscmd34(t, di->hwndItem))) break;
+        drawcmd34(t, di, k - 1);
+        return TRUE;
+    }
     case WM_CTLCOLORBTN: case WM_CTLCOLORSTATIC: {
         RECT r; POINT p;
         if (!t) break;
@@ -726,8 +807,10 @@ static INT_PTR CALLBACK proc34(HWND d, UINT msg, WPARAM wp, LPARAM lp)
             cb34(t, TDN_DESTROYED_, 0, 0);
             if (t->bold && t->bold != t->font) DeleteObject(t->bold);
             if (t->ulfont && t->ulfont != t->font) DeleteObject(t->ulfont);
+            if (t->cmdfont && t->cmdfont != t->font) DeleteObject(t->cmdfont);
+            { int i; for (i = 0; i < t->nbtn; i++) { wfree34(&t->btn[i].label); wfree34(&t->btn[i].note); } }
             if (t->face) DeleteObject(t->face);
-            t->bold = t->ulfont = NULL; t->face = NULL;
+            t->bold = t->ulfont = t->cmdfont = NULL; t->face = NULL;
         }
         break;
     /* ---- TDM_* ---- */

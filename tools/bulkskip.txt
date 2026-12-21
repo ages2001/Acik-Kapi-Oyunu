@@ -4762,13 +4762,8 @@ propsys.dll    VariantToUInt64Array                         no prototype in the 
 propsys.dll    VariantToUInt64ArrayAlloc                    no prototype in the headers
 propsys.dll    VariantToUInt64WithDefault                   no prototype in the headers
 propsys.dll    WinRTPropertyValueToPropVariant              no prototype in the headers
-psapi.dll      EnumDeviceDrivers                            no prototype in the headers
 psapi.dll      EnumPageFilesA                               no prototype in the headers
 psapi.dll      EnumPageFilesW                               no prototype in the headers
-psapi.dll      GetDeviceDriverBaseNameA                     no prototype in the headers
-psapi.dll      GetDeviceDriverBaseNameW                     no prototype in the headers
-psapi.dll      GetDeviceDriverFileNameA                     no prototype in the headers
-psapi.dll      GetDeviceDriverFileNameW                     no prototype in the headers
 psapi.dll      GetWsChanges                                 no prototype in the headers
 psapi.dll      GetWsChangesEx                               no prototype in the headers
 psapi.dll      InitializeProcessForWsWatch                  no prototype in the headers
@@ -6311,9 +6306,6 @@ wininet.dll    InternetSetCookieEx2                         no prototype in the 
 wininet.dll    InternetSetCookieExA                         int-like result, no uniform convention
 wininet.dll    InternetSetCookieExW                         int-like result, no uniform convention
 wininet.dll    InternetSetFilePointer                       int-like result, no uniform convention
-wininet.dll    InternetSetStatusCallback                    return type INTERNET_STATUS_CALLBACK not classified
-wininet.dll    InternetSetStatusCallbackA                   return type INTERNET_STATUS_CALLBACK not classified
-wininet.dll    InternetSetStatusCallbackW                   return type INTERNET_STATUS_CALLBACK not classified
 wininet.dll    InternetShowSecurityInfoByURL                no prototype in the headers
 wininet.dll    InternetShowSecurityInfoByURLA               no prototype in the headers
 wininet.dll    InternetShowSecurityInfoByURLW               no prototype in the headers

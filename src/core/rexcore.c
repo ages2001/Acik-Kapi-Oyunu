@@ -583,7 +583,16 @@ static void load_profile(HINSTANCE self)
             while (*p && *p != ';' && L < (int)sizeof item - 1) item[L++] = *p++;
             item[L] = 0;
             eq = strchr(item, '=');
-            if (eq && eq != item) { *eq = 0; SetEnvironmentVariableA(item, eq + 1); }
+            if (eq && eq != item) {
+                *eq = 0;
+                /* the data and temporary folders REXLDR chose: only while they are
+                 * there (a drive that is gone - a RAM disk that was not made again -
+                 * leaves the system's TEMP; measured: GPU-Z "Could not create
+                 * driver file" with TEMP on a missing R:) */
+                if ((!lstrcmpiA(item, "TEMP") || !lstrcmpiA(item, "TMP") || !lstrcmpiA(item, "REX_DATADIR")) &&
+                    GetFileAttributesA(eq + 1) == 0xFFFFFFFF && !CreateDirectoryA(eq + 1, NULL)) continue;
+                SetEnvironmentVariableA(item, eq + 1);
+            }
         }
     }
     rex_ini_free(ini);

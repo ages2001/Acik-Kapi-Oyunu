@@ -441,16 +441,28 @@ static DWORD vol_maxname(const char *path)
     if (!GetVolumeInformationA(root, NULL, 0, NULL, &maxc, &fl, NULL, 0)) return 0;
     return maxc;
 }
+/* a drive that does not keep its files: a RAM disk (ImDisk, Ramdisk drivers) */
+static int volatile_drive(char d)
+{
+    typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD);
+    P q = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueryDosDeviceA");
+    char n[3], t[512]; int i;
+    if (!q) return 0;
+    n[0] = d; n[1] = ':'; n[2] = 0;
+    if (!q(n, t, sizeof t)) return 0;
+    for (i = 0; t[i]; i++) if (t[i] >= 'a' && t[i] <= 'z') t[i] = (char)(t[i] - 32);
+    return strstr(t, "IMDISK") || strstr(t, "RAMDISK") || strstr(t, "\\DEVICE\\RAM");
+}
 static void data_env(const char *progdir, char *out, int cb)
 {
     char win[MAX_PATH], dd[MAX_PATH], tmp[MAX_PATH], r[4]; char drv = 0;
     out[0] = 0;
     if (!GetWindowsDirectoryA(win, MAX_PATH) || vol_maxname(win) >= 255 || vol_maxname(win) == 0) return;
-    if (progdir && vol_maxname(progdir) >= 255) drv = progdir[0];
+    if (progdir && vol_maxname(progdir) >= 255 && !volatile_drive(progdir[0])) drv = progdir[0];
     else {
         r[1] = ':'; r[2] = '\\'; r[3] = 0;
         for (r[0] = 'C'; r[0] <= 'Z' && !drv; r[0]++)
-            if (GetDriveTypeA(r) == DRIVE_FIXED && vol_maxname(r) >= 255) drv = r[0];
+            if (GetDriveTypeA(r) == DRIVE_FIXED && vol_maxname(r) >= 255 && !volatile_drive(r[0])) drv = r[0];
     }
     if (!drv) return;
     wsprintfA(dd, "%c:\\REXDATA", drv);

@@ -106,10 +106,19 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
 #define NA(n, p) char n[MAX_PATH * 2]; const char *n##_ = newpath26a(p, n, MAX_PATH * 2)
 #define OPENS26(d) ((d) == OPEN_EXISTING || (d) == TRUNCATE_EXISTING)
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
-    if (!OPENS26(disp)) { NW(c, f); return CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
-    { PW(b, f); return CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
+    HANDLE h;
+    if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
+    else { PW(b, f); h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
+    if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PATH_NOT_FOUND) {   /* REX_TRACE: a folder that is not there */
+        char a[300]; DWORD e = GetLastError();
+        a[0] = 0; if (f) WideCharToMultiByte(CP_ACP, 0, f, -1, a, sizeof a, NULL, NULL);
+        rexsh_trace("CreateFileW: path not found", a, disp, acc);
+        SetLastError(e);
+    }
+    return h;
 }
 int rexsh_p9_name(const char *full);                                             /* shimapi30.c: named pipes on Windows 9x */
 HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl);
