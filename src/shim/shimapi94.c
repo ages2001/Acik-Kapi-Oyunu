@@ -135,9 +135,38 @@ static LRESULT CALLBACK tab94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
     if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, tab94, 94);
     return rex_DefSubclassProc(h, m, w, l);
 }
+/* ---- the selection field of a ComboBoxEx (NT 3.x) ----
+ * The ComboBoxEx draws its item's icon centred in the rectangle of
+ * WM_DRAWITEM; for the selection field NT 3.x gives a rectangle taller than
+ * lower than the field the combo box shows (and clips to it), so the icon
+ * came out cut off (7-Zip's address bar on NT 3.1).  The rectangle becomes
+ * the whole field: the combo box's client area when closed. */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static LRESULT CALLBACK cbx94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    (void)id; (void)ref;
+    if (m == WM_DRAWITEM && l) {
+        DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)l;
+        if (d->CtlType == ODT_COMBOBOX && (d->itemState & 0x1000 /* ODS_COMBOBOXEDIT */ || d->itemID == (UINT)-1)) {
+            RECT cr;
+            GetClientRect(d->hwndItem, &cr);
+            /* measured on NT 3.1 (7-Zip): item 3..13, field 0..16 - the icon
+             * (16) was centred into 10 lines and cut by the clip region */
+            if (d->rcItem.bottom - d->rcItem.top < cr.bottom - cr.top) {
+                d->rcItem.top = cr.top; d->rcItem.bottom = cr.bottom;
+                SelectClipRgn(d->hDC, NULL);
+            }
+        }
+    }
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, cbx94, 95);
+    return rex_DefSubclassProc(h, m, w, l);
+}
 REXAPI BOOL WINAPI rex_RexTabFix(HWND h)
 {
-    char c[32];
-    if (!nt3x94() || !h || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "SysTabControl32")) return FALSE;
+    char c[32], pc[32]; HWND par;
+    if (!nt3x94() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
+    if (!lstrcmpiA(c, "ComboBox") && (par = GetParent(h)) != NULL && GetClassNameA(par, pc, sizeof pc) && !lstrcmpiA(pc, "ComboBoxEx32"))
+        return rex_SetWindowSubclass(par, cbx94, 95, 0);
+    if (lstrcmpiA(c, "SysTabControl32")) return FALSE;
     return rex_SetWindowSubclass(h, tab94, 94, 0);
 }

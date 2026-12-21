@@ -476,7 +476,8 @@ int rexsh_svc_override(const char *name)
     return !lstrcmpA(name, "CreateServiceW") || !lstrcmpA(name, "CreateServiceA") ||
            !lstrcmpA(name, "StartServiceW") || !lstrcmpA(name, "StartServiceA") || !lstrcmpA(name, "NtLoadDriver") || !lstrcmpA(name, "NtUnloadDriver") ||
            ((BYTE)GetVersion() < 5 && (!lstrcmpA(name, "StartServiceCtrlDispatcherW") || !lstrcmpA(name, "StartServiceCtrlDispatcherA") ||
-                                       !lstrcmpA(name, "RegisterServiceCtrlHandlerW") || !lstrcmpA(name, "RegisterServiceCtrlHandlerA") || !lstrcmpA(name, "SetServiceStatus") || !lstrcmpA(name, "DeleteService")));
+                                       !lstrcmpA(name, "RegisterServiceCtrlHandlerW") || !lstrcmpA(name, "RegisterServiceCtrlHandlerA") || !lstrcmpA(name, "SetServiceStatus") || !lstrcmpA(name, "DeleteService") ||
+                                      !lstrcmpA(name, "FormatMessageW") || !lstrcmpA(name, "FormatMessageA")));
 }
 
 /* DeleteService: a driver REXSHIM copied into System32\drivers (drvcopy95)
