@@ -1192,6 +1192,62 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
     }
 }
 
+/* COM components later Windows bring and this one lacks (MSXML 3): ROSRT.INI's
+ * [com] section names a DLL of ROSRT\ and one class id of it.  Where the
+ * class is not registered - or registered to a file that is gone - the DLL
+ * is copied to RetroExtender's COM\ folder, prepared there for this system
+ * and registered (rexcom.c).  Looked at whenever REXLDR starts a program: one
+ * registry key each.  The registry (Software\RetroExtender\Com) keeps the
+ * list for REXUNINS. */
+int rexcom_register(const char *dll, const char *module, int del);
+static void com_servers(const char *instdir)
+{
+    char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
+    rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
+    rex_path_join(rdir, "ROSRT.INI", ini, MAX_PATH);
+    rex_path_join(instdir, "COM", cdir, MAX_PATH);
+    if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
+    for (k = keys; *k; k += lstrlenA(k) + 1) {
+        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        if (GetPrivateProfileStringA("com", k, "", cls, sizeof cls, ini) < 38) continue;
+        rex_path_join(rdir, k, src, MAX_PATH);
+        rex_path_join(cdir, k, dst, MAX_PATH);
+        cur[0] = 0;
+        wsprintfA(key, "CLSID\\%s\\InprocServer32", cls);
+        if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &h) == ERROR_SUCCESS) {
+            have = RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)cur, &cb) == ERROR_SUCCESS && cur[0];
+            RegCloseKey(h);
+        }
+        if (have && rex_stricmp(cur, dst)) {                     /* the system's, or another product's */
+            if (ty == REG_EXPAND_SZ || cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL) continue;
+            have = 0;
+        }
+        if (GetFileAttributesA(src) == 0xFFFFFFFFUL) continue;
+        if (have && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
+        CreateDirectoryA(cdir, NULL);
+        if (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE)) { ldr_trace("REXLDR COM server: copy failed", dst, GetLastError(), 0); continue; }
+        ldr_trace("REXLDR COM server", dst, (DWORD)prep_inplace(instdir, dst), (DWORD)have);
+        if (!have && rexcom_register(src, dst, 0) > 0 &&
+            RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) {
+            RegSetValueExA(h, k, 0, REG_SZ, (const BYTE *)dst, (DWORD)lstrlenA(dst) + 1);
+            RegCloseKey(h);
+        }
+    }
+}
+/* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
+static void com_unregister(const char *instdir)
+{
+    HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
+        rex_path_join(instdir, "ROSRT", r, MAX_PATH);
+        rex_path_join(r, n, src, MAX_PATH);
+        rexcom_register(src, v, 1);
+    }
+    RegCloseKey(h);
+    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com");
+}
+
 /* the system's own MSIEXEC (its system folder only: one lying in the current
  * folder - a package's, or RetroExtender's test copy - is not the system's) */
 static int sys_msiexec(char *out)
@@ -1338,6 +1394,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); ExitProcess(0); }
+    }
+
     /* --- split the command line into <target> and the remaining args --- */
     {
         char *p = cmdline; char *t = target; int q = 0;
@@ -1473,6 +1535,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
 launch:
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
+    if (!nested) com_servers(instdir);
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
     SetEnvironmentVariableA("REX_LDR", self);

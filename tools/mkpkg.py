@@ -75,10 +75,14 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("comctl32.dll", "InitCommonControlsEx"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
-             ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", "")]
+             ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
+             ("hlink.dll", "")]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt
-ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll"]
+ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "hlink.dll"]
+# COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
+# class (one of the DLL's) is not (src/loader/rexcom.c)
+ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}")]
 DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
                "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
 
@@ -226,6 +230,11 @@ def main(argv):
         for dll in ROSRT_DEMAND:
             if os.path.exists(os.path.join(rd, dll.upper())):
                 lines.append("%s=1" % dll.upper())
+        lines.append("[com]")
+        for dll, cls in ROSRT_COM:
+            if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
+                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
+                lines.append("%s=%s" % (dll.upper(), cls))
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="\r\n") as fh:
             fh.write("\n".join(lines) + "\n")
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):
