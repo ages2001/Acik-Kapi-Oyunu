@@ -99,6 +99,7 @@ build_component() {
     if [ "$name" = shell ]; then build_shell; return; fi
     if [ "$name" = uni ]; then build_uni; return; fi
     if [ "$name" = kernel ]; then build_kernel; return; fi
+    if [ "$name" = dx ]; then build_dx; return; fi
     [ -f "$dir/sources.mk" ] || { echo "    (skip $name: no sources.mk yet)"; return 0; }
     local SRC="" KIND="exe" LIBS="" GUI="1" OUT="$name" RC=""
     . "$dir/sources.mk"
@@ -406,6 +407,21 @@ build_uni() {
 }
 
 # --------------------------------------------------------------------------
+# REXDX.DLL : DirectX for systems without it (src/dx). x86 only, Open Watcom.
+# Optimised for speed (inner loops); register calling convention inside.
+# --------------------------------------------------------------------------
+build_dx() {
+    [ "$REX_HAVE_WATCOM" = 1 ] || return 0
+    echo "[*] REXDX  (dll)"
+    local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
+    bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
+    rm -f "$BIN/x86/REXDX.dll"
+    wlink SYS nt_dll op quiet op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+        2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
+    [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
+}
+
+# --------------------------------------------------------------------------
 # test: REXTDRV.EXE, the in-guest validation driver (not shipped in bin/).
 # --------------------------------------------------------------------------
 build_test() {
@@ -423,6 +439,12 @@ build_test() {
         name "$OBJ/test/REXPROBE.exe" file {"$OBJ/nt31-rexprobe.obj"} \
         >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "REXPROBE"; }
     say x86 exe "build/obj/test/REXPROBE.exe"
+    # pictures through Direct3D 9 (from any DLL): compare two runs with tools/dxcmp.py
+    for t in d9test; do
+        wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
+    done
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
@@ -489,7 +511,7 @@ build_kernel() {
     say test sys "DRVPROBE.SYS"
 }
 
-COMPONENTS="shim core loader setup shell uni kernel"
+COMPONENTS="shim core loader setup shell uni kernel dx"
 
 case "${1:-all}" in
     clean)  rm -rf "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"; echo "cleaned"; exit 0;;
