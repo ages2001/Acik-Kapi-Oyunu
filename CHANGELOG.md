@@ -38,13 +38,9 @@ Windows 95 loader's rules for patched images. **by ages2001**
   REXK) on NT 3.1.
 - `tools/verify_build.py` checks that REXSHIM, REXCORE and REXLDR import
   nothing NT 3.1 lacks.
-
-### Fixed
-
 - GdiAlphaBlend / TransparentBlt no longer loop through ReactOS's MSIMG32
   beside a program.
 - FormatMessage gives the text of Win32 errors carried as HRESULTs on NT 3.x / 4.0.
-
 - **Kernel driver layer, REXK.SYS** (`src/kernel/`, `tools/mkrexk.py`,
   `src/loader/rexsys.c`, `src/shim/shimapi95.c`): a program's own kernel
   driver built for Windows XP or later is bound to REXK.SYS on NT 3.x - 2000
