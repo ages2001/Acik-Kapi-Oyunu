@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
-"""addbatch.py - wire a new REXSHIM source file (src/shim/shimapi<N>.c) into the build
+"""addbatch.py - export the functions of a REXSHIM source file (src/shim/shimapi<N>.c)
 
 by ages2001
 
     python3 tools/addbatch.py NUM "comment" [Name[=symbol] ...]
 
 Adds, for batch NUM:
-  * build/build.sh: shimapi<NUM> in the three REXSHIM object lists (mingw
-    x86, mingw x64, Open Watcom) and everywhere those lists are passed on;
   * src/shim/exports.txt: "Name  rex_Name" lines (or the given symbol) under
     a "# shimapi<NUM>.c: comment" heading, before the generated bulk stubs;
   * include/rexapis.h: the names, so the patcher knows REXSHIM has them.
-With no names only build.sh is changed.  Afterwards run
+build/build.sh compiles every .c file of src/shim by itself.  Afterwards run
     python3 tools/mkstubs.py && python3 tools/mkbulk.py && python3 tools/mkstubs.py
-    build/build.sh && build/build.sh test
+    build/build.sh shim && build/build.sh core && build/build.sh loader
     python3 tools/verify_build.py && python3 tools/checkconv.py
 """
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,23 +25,8 @@ def main():
         sys.exit(__doc__)
     num, comment, names = sys.argv[1], sys.argv[2], sys.argv[3:]
     mod = "shimapi" + num
-    p = os.path.join(ROOT, "build", "build.sh")
-    s = open(p).read()
-    if not re.search(r"\b%s(?![0-9])" % mod, s):   # not yet in the build (any position)
-        for tier, var, ext in (("x86", "o", "o"), ("x64", "o", "o"), ("nt31", "w", "obj")):
-            m = re.search(r'local %s1="\$OBJ/%s-shimapi\.%s"[^\n]*' % (var, tier, ext), s)
-            last = max(int(x) for x in re.findall(r' %s(\d+)="' % var, " " + m.group(0)))
-            line = m.group(0) + ' %s%d="$OBJ/%s-%s.%s"' % (var, last + 1, tier, mod, ext)
-            s = s[:m.start()] + line + s[m.end():]
-            # the lines of this tier's block that pass the list on
-            end = s.index("\n    fi\n", m.start())
-            blk = s[m.start():end]
-            blk = blk.replace(' shimgen2 shimgen; do', ' %s shimgen2 shimgen; do' % mod, 1)
-            blk = blk.replace('"$%s%d"' % (var, last), '"$%s%d" "$%s%d"' % (var, last, var, last + 1))
-            blk = blk.replace('$%s%d}' % (var, last), '$%s%d $%s%d}' % (var, last, var, last + 1))
-            s = s[:m.start()] + blk + s[end:]
-        open(p, "w").write(s)
-        print("build.sh: added", mod)
+    if not os.path.exists(os.path.join(ROOT, "src", "shim", mod + ".c")):
+        print("note: src/shim/%s.c does not exist yet (build.sh compiles every file of src/shim)" % mod)
     if not names:
         return
     pairs = []

@@ -34,3 +34,6 @@ graphify-out/cache/
 
 # the Visual C++ runtime DLLs: made at package time by tools/mkvcrt.py
 /runtime/vcrt/
+
+# Python
+__pycache__/
