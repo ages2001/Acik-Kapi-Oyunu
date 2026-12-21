@@ -107,9 +107,19 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
 #define OPENS26(d) ((d) == OPEN_EXISTING || (d) == TRUNCATE_EXISTING)
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+/* "\\.\Global\NAME": the global namespace of the terminal-server sessions of
+ * Windows 2000 and later; before, every device name is global - "\\.\NAME"
+ * (Process Explorer's "\\.\Global\PROCEXP152": path not found on NT 3.1) */
+static int global26(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; }
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
-    HANDLE h;
+    HANDLE h; WCHAR g26[MAX_PATH];
+    if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
+        (f[4] == 'G' || f[4] == 'g') && lstrlenW(f) < MAX_PATH) {
+        static const WCHAR gl[] = L"global\\"; int i, ok = 1;
+        for (i = 0; gl[i] && ok; i++) { WCHAR c = f[4 + i]; if (c >= 'A' && c <= 'Z') c = (WCHAR)(c + 32); ok = c == gl[i]; }
+        if (ok) { g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyW(g26 + 4, f + 11); f = g26; }
+    }
     if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
     else { PW(b, f); h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
     if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PATH_NOT_FOUND) {   /* REX_TRACE: a folder that is not there */
@@ -129,6 +139,12 @@ int rexsh_d9_is(HANDLE h);
 void rexsh_d9_closed(HANDLE h);
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
+    char g26[MAX_PATH];
+    if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
+        !rexl_strnicmp(f + 4, "Global\\", 7) && lstrlenA(f) < MAX_PATH) {
+        g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyA(g26 + 4, f + 11); f = g26;
+    }
+    {
     PA(b, f);
     if (f && f[0] == '\\' && (GetVersion() & 0x80000000UL)) {       /* Windows 9x: what it has no device for */
         if (rexsh_p9_name(f)) return rexsh_p9_open(f, acc, sa, fl);  /* "\\.\pipe\name" */
@@ -140,6 +156,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
     }
     if (!OPENS26(disp)) { NA(c, f); return CreateFileA(c_, acc, share, sa, disp, fl, tmpl); }
     return CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
+    }
 }
 
 REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { NW(b, d); return CreateDirectoryW(b_, sa); }

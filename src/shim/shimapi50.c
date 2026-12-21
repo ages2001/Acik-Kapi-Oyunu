@@ -731,6 +731,8 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     P h = (P)SH50("SHGetFileInfoW");
     WCHAR path[MAX_PATH]; const WCHAR *nm; DWORD a; int sm = (fl & F50_SMALL) != 0, isdir, isroot;
     int stock = -1; HICON ic = NULL; DWORD_PTR ret = 1;
+    { static int nt; char a[200]; a[0] = 0;
+      if (nt++ < 40) { if (in && !(fl & F50_PIDL)) WideCharToMultiByte(CP_ACP, 0, in, -1, a, sizeof a, NULL, NULL); rexsh_trace("SHGetFileInfoW", a, fl, fattr); } }
     if (h) return h(in, fattr, sfi, cb, fl);
     if (!in) return 0;
     if (fl & F50_PIDL) {

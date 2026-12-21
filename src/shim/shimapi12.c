@@ -1561,14 +1561,18 @@ REXAPI UINT WINAPI rex_ExtractIconExW(LPCWSTR file, int idx, HICON *large, HICON
     P h = (P)host12("SHELL32.DLL", "ExtractIconExW");
     PE ex = (PE)host12("SHELL32.DLL", "ExtractIconW");
     UINT i;
+    { static int nt; char a[200]; a[0] = 0;
+      if (nt++ < 40) { if (file) WideCharToMultiByte(CP_ACP, 0, file, -1, a, sizeof a, NULL, NULL); rexsh_trace("ExtractIconExW", a, (DWORD)idx, n); } }
     if (h) return h(file, idx, large, sm, n);
     if (!ex) return 0;
     if (idx == -1 && !large && !sm) return (UINT)(UINT_PTR)ex(GetModuleHandleA(NULL), file, (UINT)-1);
     for (i = 0; i < n; i++) {
         HICON ic = ex(GetModuleHandleA(NULL), file, (UINT)(idx + (int)i));
         if ((UINT_PTR)ic <= 1) break;
+        /* NT 3.x has no small icons: the large one made small (Process
+         * Explorer's process list showed no icons, the names moved right) */
+        if (sm) sm[i] = (HICON)rex_CopyImage(ic, 1 /* IMAGE_ICON */, 16, 16, 0);
         if (large) large[i] = ic; else DestroyIcon(ic);
-        if (sm) sm[i] = NULL;                /* no small icons before NT 4 */
     }
     return i;
 }

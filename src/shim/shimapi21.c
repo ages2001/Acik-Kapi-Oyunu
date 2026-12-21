@@ -837,6 +837,7 @@ REXAPI int WINAPI rex_SHFileOperationA(RX_FOPA *op)
     if (w.to) HeapFree(GetProcessHeap(), 0, (LPVOID)w.to);
     return r;
 }
+REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl);   /* shimapi12.c */
 REXAPI UINT WINAPI rex_ExtractIconExA(LPCSTR file, int idx, HICON *large, HICON *sm, UINT n)
 {
     typedef UINT (WINAPI *P)(LPCSTR, int, HICON *, HICON *, UINT);
@@ -850,8 +851,8 @@ REXAPI UINT WINAPI rex_ExtractIconExA(LPCSTR file, int idx, HICON *large, HICON 
     for (i = 0; i < n; i++) {
         HICON ic = ex(GetModuleHandleA(NULL), file, (UINT)(idx + (int)i));
         if ((UINT_PTR)ic <= 1) break;
+        if (sm) sm[i] = (HICON)rex_CopyImage(ic, 1 /* IMAGE_ICON */, 16, 16, 0);   /* NT 3.x: the large one made small */
         if (large) large[i] = ic; else DestroyIcon(ic);
-        if (sm) sm[i] = NULL;                /* no small icons before NT 4 */
     }
     return i;
 }
