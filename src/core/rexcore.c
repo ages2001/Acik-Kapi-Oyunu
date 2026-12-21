@@ -1148,6 +1148,16 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
     } else if (reason == DLL_PROCESS_DETACH) {
         rexc_trace("process end", reserved ? "ExitProcess" : "FreeLibrary", GetCurrentProcessId(), 0);
+        if (reserved && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
+            /* NT 3.x: REXK tells drivers' process-notify routines, here, in this
+             * process (PsSetCreateProcessNotifyRoutine, rexkx.c) */
+            HANDLE k = CreateFileA("\\\\.\\RexK", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            if (k != INVALID_HANDLE_VALUE) {
+                DWORD got;
+                DeviceIoControl(k, 0x0022240CUL /* IOCTL_REXK_PROCEXIT */, NULL, 0, NULL, 0, &got, NULL);
+                CloseHandle(k);
+            }
+        }
     }
     return TRUE;
 }

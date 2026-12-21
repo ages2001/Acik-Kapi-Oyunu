@@ -443,6 +443,9 @@ static void read_services(void)
  * { UCHAR bus, dev, fn, 0; ULONG cfg[16] } (the first 64 bytes of its
  * configuration space).  Reading only. */
 #define IOCTL_REXK_PCILIST   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x902, METHOD_BUFFERED, FILE_ANY_ACCESS)
+/* REXCORE at the end of a process: process-notify routines are told (rexkx.c) */
+#define IOCTL_REXK_PROCEXIT  CTL_CODE(FILE_DEVICE_UNKNOWN, 0x903, METHOD_BUFFERED, FILE_ANY_ACCESS)
+extern void rkx_pn_exit(void);
 static ULONG pci_list(PULONG out, ULONG cap)
 {
     ULONG n = 0, bus, dev, fn, i, nfn; KIRQL o;
@@ -503,6 +506,8 @@ static NTSTATUS NTAPI rk_dispatch(PDEVICE_OBJECT d, PIRP irp)
             if (s->Parameters.DeviceIoControl.OutputBufferLength >= 4) { buf[0] = (ULONG)g_pidoff; info = 4; }
         } else if (code == IOCTL_REXK_VERSION && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
             buf[0] = 0x00010000UL; info = 4;
+        } else if (code == IOCTL_REXK_PROCEXIT) {
+            rkx_pn_exit();
         } else if (code == IOCTL_REXK_PCILIST && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
             ULONG cap = s->Parameters.DeviceIoControl.OutputBufferLength, need = pci_list(buf, cap);
             info = need;

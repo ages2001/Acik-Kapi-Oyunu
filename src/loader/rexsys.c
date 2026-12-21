@@ -316,8 +316,18 @@ bad:
 static int needs_realign(const SYSPE *p)
 {
     DWORD fa = p->nt->OptionalHeader.FileAlignment, sa = p->nt->OptionalHeader.SectionAlignment;
+    IMAGE_SECTION_HEADER *sh; int i;
     if ((GetVersion() & 0xFF) != 3) return 0;            /* NT 4.0 and later load such drivers */
-    return (fa & 0x1FF) || fa == 0 || sa < fa;
+    if ((fa & 0x1FF) || fa == 0 || sa < fa) return 1;
+    /* a section with less file data than memory (zero-initialised data):
+     * NT 3.1's loader leaves that tail as it finds it - measured with GPU-Z
+     * 2.72's driver, whose .data has 0x200 bytes in the file of 0x474C; its
+     * object count there was not 0, and its unload called garbage (a bugcheck
+     * 1E).  realign() writes the whole memory image, the zeros included. */
+    sh = (IMAGE_SECTION_HEADER *)((BYTE *)&p->nt->OptionalHeader + p->nt->FileHeader.SizeOfOptionalHeader);
+    for (i = 0; i < p->nt->FileHeader.NumberOfSections; i++)
+        if (!(sh[i].Characteristics & IMAGE_SCN_MEM_DISCARDABLE) && sh[i].Misc.VirtualSize > sh[i].SizeOfRawData) return 1;
+    return 0;
 }
 
 /* ---- the entry stub on NT 3.x ----

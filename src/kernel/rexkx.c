@@ -1301,10 +1301,12 @@ typedef VOID (NTAPI *RX_PNOTIFY)(HANDLE, HANDLE, BOOLEAN);
 typedef NTSTATUS (NTAPI *t_ZwQSI)(ULONG, PVOID, ULONG, PULONG);
 typedef NTSTATUS (NTAPI *t_PsCreateSystemThread)(PHANDLE, ULONG, PVOID, HANDLE, PVOID, PKSTART_ROUTINE, PVOID);
 typedef NTSTATUS (NTAPI *t_KeDelay)(KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER);
+HANDLE NTAPI rk_impl_PsGetCurrentProcessId(VOID);                 /* rexk.c */
 #define RX_PNMAX 8
 #define RX_PIDMAX 1024
 static RX_PNOTIFY s_pn[RX_PNMAX]; static KSPIN_LOCK s_pnlock; static LONG s_pnstarted;
 static ULONG s_pid[RX_PIDMAX], s_ppid[RX_PIDMAX]; static int s_npid = -1;
+static ULONG s_gone[64]; static LONG s_ngone;                 /* exits told already (rkx_pn_exit) */
 
 static int pn_list(ULONG *pid, ULONG *ppid, int max)
 {
@@ -1353,9 +1355,15 @@ static VOID NTAPI pn_thread(PVOID ctx)
                     for (j = 0; j < s_npid && s_pid[j] != cur[i]; j++) ;
                     if (j == s_npid && cur[i]) pn_call((HANDLE)(ULONG_PTR)cpp[i], (HANDLE)(ULONG_PTR)cur[i], TRUE);
                 }
-                for (j = 0; j < s_npid; j++) {                  /* gone */
+                /* a process that is gone was told by rkx_pn_exit, in its own
+                 * context, if it ended through REXCORE; one that ended
+                 * otherwise is not told here: Windows calls the routine in the
+                 * exiting process, and a driver may touch that process's memory
+                 * (GPU-Z 2.72's did: a page fault in its routine, called from
+                 * this thread) */
+                for (j = 0; j < s_npid; j++) {
                     for (i = 0; i < n && cur[i] != s_pid[j]; i++) ;
-                    if (i == n && s_pid[j]) pn_call((HANDLE)(ULONG_PTR)s_ppid[j], (HANDLE)(ULONG_PTR)s_pid[j], FALSE);
+                    if (i == n) { int g; for (g = 0; g < 64; g++) if (s_gone[g] == s_pid[j]) s_gone[g] = 0; }
                 }
             }
             for (i = 0; i < n; i++) { s_pid[i] = cur[i]; s_ppid[i] = cpp[i]; }
@@ -1364,6 +1372,17 @@ static VOID NTAPI pn_thread(PVOID ctx)
         if (!dl) break;
         dl(KernelMode, FALSE, &t);
     }
+}
+/* IOCTL_REXK_PROCEXIT (REXCORE, at the end of a process, in its context):
+ * the routines are told now, as Windows tells them, in the exiting process */
+void rkx_pn_exit(void)
+{
+    HANDLE pid = rk_impl_PsGetCurrentProcessId();
+    int i, any = 0;
+    for (i = 0; i < RX_PNMAX; i++) if (s_pn[i]) any = 1;
+    if (!any || rkx_pidoff < 0) return;
+    s_gone[(ULONG)InterlockedIncrement(&s_ngone) & 63] = (ULONG)(ULONG_PTR)pid;
+    pn_call(NULL, pid, FALSE);
 }
 NTSTATUS NTAPI rk_impl_PsSetCreateProcessNotifyRoutine(RX_PNOTIFY r, BOOLEAN remove)
 {
