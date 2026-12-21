@@ -469,6 +469,23 @@ static int erase22(UINT m, WPARAM w)
     if (m != WM_ERASEBKGND || !w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return SaveDC((HDC)w);
 }
+/* WM_PAINT sent with a DC ("draw yourself into this") on NT 3.x: SendMessage
+ * goes through the USER server there and the DC does not arrive - the window
+ * got wParam 0, took BeginPaint's DC, whose clip was empty, and drew nothing
+ * (measured on NT 3.1: HxD's toolbars, Delphi's Toolbar2000, draw into a
+ * memory DC when they change size and copy that; the menu bar stayed empty
+ * after the window was maximized).  A window of the sender's own thread gets
+ * the message directly, as SendMessage does on later systems. */
+static int paint22(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
+{
+    DWORD v = GetVersion(); LONG p;
+    if (m != WM_PAINT || !w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    if (!IsWindow(h) || GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId()) return 0;
+    p = wide ? GetWindowLongW(h, -4) : GetWindowLongA(h, -4);      /* GWL_WNDPROC */
+    if (!p) return 0;
+    *r = wide ? CallWindowProcW((WNDPROC)(LONG_PTR)p, h, m, w, l) : CallWindowProcA((WNDPROC)(LONG_PTR)p, h, m, w, l);
+    return 1;
+}
 static HWND tbfwd22(HWND h, UINT m, LPARAM l);
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -479,6 +496,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
+    if (m == WM_PAINT && paint22(h, m, w, l, 0, &r)) return r;
     sv = erase22(m, w);
     r = SendMessageA(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
@@ -538,6 +556,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
+    if (m == WM_PAINT && paint22(h, m, w, l, 1, &r)) return r;
     sv = erase22(m, w);
     r = SendMessageW(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);

@@ -208,13 +208,20 @@ def main(argv):
                  "; or (value given) one without that export.  by ages2001", "[copy]"]
         for dll, need in ROSRT_SET:
             src = os.path.join(rosrt, dll)
+            # (the demand ones only with RetroExtender itself: REXSETUP copies
+            # what a package brings, and packages run on REXSHIM's COM)
+            if dll in ROSRT_DEMAND and base.upper() != "REX":
+                continue
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(rd, dll.upper()))
                 lines.append("%s=%s" % (dll.upper(), need_over.get(dll, need)))
-        # Windows Installer: REXLDR runs ROSRT\MSIEXEC.EXE for .msi packages and
-        # REXCORE for "msiexec" on systems without one (not copied to programs)
+        # Windows Installer: REXLDR runs MSI\MSIEXEC.EXE for .msi packages and
+        # REXCORE for "msiexec" on systems without one.  A folder of its own:
+        # the DLLs it needs are put beside it, ROSRT's stay as shipped
         if os.path.exists(os.path.join(rosrt, "msiexec.exe")) and os.path.exists(os.path.join(rd, "MSI.DLL")):
-            shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(rd, "MSIEXEC.EXE"))
+            md = os.path.join(out, "MSI")
+            os.makedirs(md, exist_ok=True)
+            shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(md, "MSIEXEC.EXE"))
         lines.append("[demand]")
         for dll in ROSRT_DEMAND:
             if os.path.exists(os.path.join(rd, dll.upper())):

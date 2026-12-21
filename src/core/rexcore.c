@@ -1379,14 +1379,14 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
  *  - "rundll32[.exe] dll,entry args" -> REXRUND.EXE (measured: ImDisk
  *    Toolkit's installer runs "rundll32 setupapi.dll,InstallHinfSection
  *    ..."; NT 3.1 has neither);
- *  - "msiexec[.exe] /i package.msi ..." -> ROSRT\MSIEXEC.EXE, ReactOS's
+ *  - "msiexec[.exe] /i package.msi ..." -> MSI\MSIEXEC.EXE, ReactOS's
  *    Windows Installer (measured on NT 3.1: a Visual C++ runtime package
  *    installed with it; setup programs start msiexec to install theirs).
  * Only where the system has no such tool on its path.  REXLDR is found as
  * REX_LDR names it, else beside REXCORE, and the tool beside REXLDR.
  * 1: OUT has the new command line. */
 static const struct { const WCHAR *name; const char *tool; } g_tools[] = {
-    { L"rundll32", "REXRUND.EXE" }, { L"msiexec", "ROSRT\\MSIEXEC.EXE" }
+    { L"rundll32", "REXRUND.EXE" }, { L"msiexec", "MSI\\MSIEXEC.EXE" }
 };
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {

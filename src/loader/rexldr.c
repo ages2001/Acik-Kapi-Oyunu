@@ -454,7 +454,10 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1;
         rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
         rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
-        if (GetFileAttributesA(rini) != 0xFFFFFFFF &&
+        /* never into ROSRT\ itself: the originals there stay as shipped (measured:
+         * MSIEXEC prepared in that folder patched them, and the next program got
+         * an OLE32 that wanted RXRPCRT4.DLL, which nobody had copied) */
+        if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             for (k = keys; *k; k += lstrlenA(k) + 1) {
@@ -1132,13 +1135,13 @@ static int sys_msiexec(char *out)
 /* Windows Installer records how to remove a product as "MsiExec.exe /X{...}"
  * (UninstallString, ModifyPath).  Where the system has no MSIEXEC that runs
  * nothing from Add/Remove Programs; after ReactOS's has installed, such
- * entries name RetroExtender's: "<REXLDR>" "<ROSRT>\MSIEXEC.EXE" /X{...}. */
+ * entries name RetroExtender's: "<REXLDR>" "<REX>\MSI\MSIEXEC.EXE" /X{...}. */
 static void msi_uninst_fix(const char *self, const char *instdir)
 {
     static const char *vals[] = { "UninstallString", "ModifyPath" };
     HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
     if (sys_msiexec(tool)) return;                   /* the system's runs them */
-    rex_path_join(instdir, "ROSRT\\MSIEXEC.EXE", tool, MAX_PATH);
+    rex_path_join(instdir, "MSI\\MSIEXEC.EXE", tool, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
                       KEY_READ, &root) != ERROR_SUCCESS) return;
     for (i = 0; RegEnumKeyA(root, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
@@ -1294,7 +1297,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where
-         * there is one, else ReactOS's in ROSRT\ through RetroExtender
+         * there is one, else ReactOS's in MSI\ through RetroExtender
          * (measured on NT 3.1: a Visual C++ runtime package installed) */
         static char margs[2048];
         int n = lstrlenA(target), patch = n > 4 && !lstrcmpiA(target + n - 4, ".msp");
@@ -1309,8 +1312,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
                 return 0;
             }
-            rex_path_join(instdir, "ROSRT\\MSIEXEC.EXE", target, MAX_PATH);
-            if (GetFileAttributesA(target) == 0xFFFFFFFFUL) die("RetroExtender's Windows Installer (ROSRT\\MSIEXEC.EXE) is missing.");
+            rex_path_join(instdir, "MSI\\MSIEXEC.EXE", target, MAX_PATH);
+            if (GetFileAttributesA(target) == 0xFFFFFFFFUL) die("RetroExtender's Windows Installer (MSI\\MSIEXEC.EXE) is missing.");
             args = margs;
             msi = 1;
             ldr_trace("REXLDR package -> Windows Installer", margs, 0, 0);
@@ -1421,7 +1424,7 @@ launch:
         DWORD code = 0;
         char rd[MAX_PATH];
         int rosmsi;
-        rex_path_join(instdir, "ROSRT", rd, MAX_PATH);
+        rex_path_join(instdir, "MSI", rd, MAX_PATH);
         rosmsi = msi || (!lstrcmpiA(base, "MSIEXEC.EXE") && under_dir(target, rd));
         if (nested || rosmsi) {
             WaitForSingleObject(pi.hProcess, INFINITE);

@@ -88,6 +88,24 @@ static void notify_assoc(void)
     }
 }
 
+/* a folder of copies RetroExtender made in its own install folder: gone with it */
+static void drop_copies(const char *dir)
+{
+    char pat[MAX_PATH], f[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h;
+    rex_path_join(dir, "*.*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            rex_path_join(dir, fd.cFileName, f, MAX_PATH);
+            SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
+            DeleteFileA(f);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    RemoveDirectoryA(dir);
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char logpath[MAX_PATH], self[MAX_PATH];
@@ -215,6 +233,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (lstrcmpiA(files[i], self) == 0) continue;
         SetFileAttributesA(files[i], FILE_ATTRIBUTE_NORMAL);
         DeleteFileA(files[i]);
+    }
+
+    /* RetroExtender itself: the prepared copies REXLDR made beside it (SHADOW\,
+     * the DLLs of its Windows Installer in MSI\) are in no log */
+    for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) {
+        static const char *sub[] = { "MSI\\_REX", "MSI", "SHADOW\\_REX", "SHADOW", "_REX" };
+        char d[MAX_PATH], s2[MAX_PATH]; int j;
+        rex_dirname(files[i], d, MAX_PATH);
+        for (j = 0; j < 5; j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2); }
     }
 
     /* directories: try now; schedule leftover (incl. this exe) for reboot */
