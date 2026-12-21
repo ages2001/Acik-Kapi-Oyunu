@@ -1101,14 +1101,17 @@ REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
     }
 }
 ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);     /* shimapi80.c */
-REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls, BYTE *wc)
+LPCWSTR rexsh_class_name_w(LPCWSTR cls, WCHAR *b);   /* shimapi80.c: a class atom's name (NT 3.x) */
+REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls0, BYTE *wc)
 {
+    WCHAR cb[256]; LPCWSTR cls = rexsh_class_name_w(cls0, cb);
     typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, BYTE *);
     P n = (P)U32("GetClassInfoExW");
     if (n) { BOOL r = n(hi, cls, wc); if (r && wc) ((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc); return r; }
     if (!wc) return FALSE;
     if (!GetClassInfoW(hi, cls, (WNDCLASSW *)(wc + sizeof(UINT)))) return FALSE;
     ((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_wndproc_unthunk((ULONG_PTR)((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc);
+    if (cls != cls0) ((WNDCLASSW *)(wc + sizeof(UINT)))->lpszClassName = cls0;
     *(UINT *)wc = sizeof(UINT) + sizeof(WNDCLASSW) + sizeof(HICON);
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSW)) = NULL;
     return TRUE;

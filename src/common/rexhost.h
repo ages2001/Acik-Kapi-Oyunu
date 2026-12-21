@@ -436,6 +436,7 @@ static int rexh_wndproc(const char *fn)
            !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA") ||
            !lstrcmpA(fn, "GetClassInfoW") || !lstrcmpA(fn, "GetClassInfoA") ||
            !lstrcmpA(fn, "GetClassInfoExW") || !lstrcmpA(fn, "GetClassInfoExA") ||
+           !lstrcmpA(fn, "UnregisterClassW") || !lstrcmpA(fn, "UnregisterClassA") ||
            !lstrcmpA(fn, "DefWindowProcW") || !lstrcmpA(fn, "DefWindowProcA");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
