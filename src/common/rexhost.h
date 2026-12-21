@@ -80,7 +80,7 @@ static int rexh_glyphs(const char *fn)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;
+    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "GetGlyphOutlineW") || !lstrcmpA(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
 }
@@ -523,25 +523,17 @@ static int rexh_priv(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 10) return 0;
     return !lstrcmpA(fn, "LookupPrivilegeValueA") || !lstrcmpA(fn, "LookupPrivilegeValueW");
 }
-/* NT 3.x's SHELL32 has ordinals 1-80 of its own: an import of ILClone (#18)
- * or the other item identifier list functions by ordinal would bind to
- * whatever NT 3.x numbers 18.  Where SHELL32 has no shell namespace (no
- * SHGetDesktopFolder) those ordinals are taken as absent, so the import goes
- * to REXSHIM under its name (rexordmap.h lists the same ordinals). */
+/* NT 3.x's SHELL32 numbers its own functions 1-80 (3.51: 1-122): an import of
+ * ILClone (#18) or SHChangeNotifyRegister (#2) by ordinal would bind to
+ * whatever NT 3.x numbers so.  Every ordinal of SHELL32 is taken as absent
+ * there, so the import goes to REXSHIM under its name (rexordmap.h); one
+ * with no name known stays unresolved rather than call another function. */
 static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
 {
-    static const unsigned short ns[] = { 16, 17, 18, 19, 21, 23, 24, 25, 28, 89, 152, 153, 154, 155,
-                                         162, 189, 190, 195, 196 };
-    int i;
+    DWORD v = GetVersion();
+    (void)o; (void)m;
     if (lstrcmpiA(dll, "shell32.dll") && lstrcmpiA(dll, "shell32")) return 0;
-    for (i = 0; i < (int)(sizeof ns / sizeof ns[0]); i++)
-        if (ns[i] == o) {
-            DWORD v = GetVersion();
-            /* NT 3.51's SHELL32 has SHGetDesktopFolder (a stub) and ordinals 1-122 of its own */
-            if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4) return 1;
-            return GetProcAddress(m, "SHGetDesktopFolder") == NULL;
-        }
-    return 0;
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
 /* Load a DLL to ask what the system has: the system folder's copy when there
  * is one (not a same-named copy in the current folder - an installer's
@@ -584,11 +576,12 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
            !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
 }
-/* VERSION.DLL's file functions on NT 3.1: the long names of FAT drives (shimapi90.c) */
+/* VERSION.DLL's file functions: the long names of FAT drives on NT 3.1
+ * (shimapi90.c), tools of Windows 7's system folder before it (shimapi140.c) */
 static int rexh_lfn(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1)) return 0;
     return !lstrcmpA(fn, "GetFileVersionInfoSizeW") || !lstrcmpA(fn, "GetFileVersionInfoW") ||
            !lstrcmpA(fn, "GetFileVersionInfoSizeA") || !lstrcmpA(fn, "GetFileVersionInfoA");
 }

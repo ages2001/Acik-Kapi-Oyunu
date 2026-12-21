@@ -162,7 +162,7 @@ def generate():
             if sz:
                 body.append(" ".join("(void)a%d;" % i for i in range(sz // 4)))
             if sle:
-                body.append("SetLastError(ERROR_CALL_NOT_IMPLEMENTED);")
+                body.append("rexsh_ni((const void *)rexg_%s);" % n)
             body.append("return %s;" % rv)
             src.append("%s WINAPI rexg_%s(%s) { %s }" % (rt, n, args, " ".join(body)))
             exp.append("%-40s rexg_%s" % (n, n))

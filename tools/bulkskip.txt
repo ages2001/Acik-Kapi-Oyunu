@@ -5374,7 +5374,6 @@ shell32.dll    Control_RunDLLW                              no prototype in the 
 shell32.dll    DllGetVersion                                no prototype in the headers
 shell32.dll    DllInstall                                   no prototype in the headers
 shell32.dll    DragQueryFile                                no prototype in the headers
-shell32.dll    DriveType                                    int-like result, no uniform convention
 shell32.dll    ExtractIconEx                                no prototype in the headers
 shell32.dll    ILCreateFromPath                             no prototype in the headers
 shell32.dll    IsLFNDrive                                   no prototype in the headers
@@ -5385,14 +5384,8 @@ shell32.dll    OpenAs_RunDLLW                               no prototype in the 
 shell32.dll    Options_RunDLL                               no prototype in the headers
 shell32.dll    Options_RunDLLA                              no prototype in the headers
 shell32.dll    Options_RunDLLW                              no prototype in the headers
-shell32.dll    PathGetShortPath                             must work (not stubbed)
-shell32.dll    PathIsExe                                    must work (not stubbed)
 shell32.dll    PathIsSlowA                                  must work (not stubbed)
 shell32.dll    PathIsSlowW                                  must work (not stubbed)
-shell32.dll    PathMakeUniqueName                           must work (not stubbed)
-shell32.dll    PathQualify                                  must work (not stubbed)
-shell32.dll    PathResolve                                  must work (not stubbed)
-shell32.dll    PathYetAnotherMakeUniqueName                 must work (not stubbed)
 shell32.dll    PickIconDlg                                  int-like result, no uniform convention
 shell32.dll    PifMgr_GetProperties                         int-like result, no uniform convention
 shell32.dll    PifMgr_SetProperties                         int-like result, no uniform convention
@@ -5400,7 +5393,6 @@ shell32.dll    PrepareDiscForBurnRunDllW                    no prototype in the 
 shell32.dll    PrintersGetCommand_RunDLL                    no prototype in the headers
 shell32.dll    PrintersGetCommand_RunDLLA                   no prototype in the headers
 shell32.dll    PrintersGetCommand_RunDLLW                   no prototype in the headers
-shell32.dll    RealDriveType                                int-like result, no uniform convention
 shell32.dll    RealShellExecuteExA                          no prototype in the headers
 shell32.dll    RealShellExecuteExW                          no prototype in the headers
 shell32.dll    RestartDialog                                int-like result, no uniform convention
@@ -5408,15 +5400,11 @@ shell32.dll    RestartDialogEx                              int-like result, no 
 shell32.dll    RunAsNewUser_RunDLLW                         no prototype in the headers
 shell32.dll    SHAddFromPropSheetExtArray                   int-like result, no uniform convention
 shell32.dll    SHBrowseForFolder                            no prototype in the headers
-shell32.dll    SHChangeNotifyRegister                       int-like result, no uniform convention
-shell32.dll    SHChangeNotifyRegisterThread                 returns void
-shell32.dll    SHChangeNotifySuspendResume                  no prototype in the headers
 shell32.dll    SHCreateLocalServerRunDll                    no prototype in the headers
 shell32.dll    SHDestroyPropSheetExtArray                   returns void
 shell32.dll    SHEnableServiceObject                        no prototype in the headers
 shell32.dll    SHExtractIconsW                              no prototype in the headers
 shell32.dll    SHFileOperation                              no prototype in the headers
-shell32.dll    SHFlushSFCache                               returns void
 shell32.dll    SHFreeNameMappings                           returns void
 shell32.dll    SHGetDiskFreeSpaceA                          no prototype in the headers
 shell32.dll    SHGetFileInfo                                no prototype in the headers
@@ -5426,7 +5414,6 @@ shell32.dll    SHGetIconOverlayIndexW                       int-like result, no 
 shell32.dll    SHGetNewLinkInfo                             no prototype in the headers
 shell32.dll    SHGetPathFromIDList                          no prototype in the headers
 shell32.dll    SHGetSetSettings                             returns void
-shell32.dll    SHHandleUpdateImage                          int-like result, no uniform convention
 shell32.dll    SHHelpShortcuts_RunDLL                       no prototype in the headers
 shell32.dll    SHHelpShortcuts_RunDLLA                      no prototype in the headers
 shell32.dll    SHHelpShortcuts_RunDLLW                      no prototype in the headers
@@ -5434,8 +5421,6 @@ shell32.dll    SHMapPIDLToSystemImageListIndex              int-like result, no 
 shell32.dll    SHReplaceFromPropSheetExtArray               int-like result, no uniform convention
 shell32.dll    SHSetInstanceExplorer                        returns void
 shell32.dll    SHShellFolderView_Message                    int-like result, no uniform convention
-shell32.dll    SHUpdateImageA                               returns void
-shell32.dll    SHUpdateImageW                               returns void
 shell32.dll    SHUpdateRecycleBinIcon                       no prototype in the headers
 shell32.dll    ShellExec_RunDLL                             no prototype in the headers
 shell32.dll    ShellExec_RunDLLA                            no prototype in the headers
@@ -5445,7 +5430,6 @@ shell32.dll    ShellHookProc                                no prototype in the 
 shell32.dll    Shell_GetCachedImageIndex                    int-like result, no uniform convention
 shell32.dll    Shell_GetCachedImageIndexA                   int-like result, no uniform convention
 shell32.dll    Shell_GetCachedImageIndexW                   int-like result, no uniform convention
-shell32.dll    Shell_MergeMenus                             int-like result, no uniform convention
 shell32.dll    Shell_NotifyIcon                             no prototype in the headers
 shell32.dll    StrNCmpA                                     no prototype in the headers
 shell32.dll    StrNCmpIA                                    no prototype in the headers

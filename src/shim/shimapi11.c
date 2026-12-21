@@ -1641,7 +1641,7 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
 }
 /* SHGetSpecialFolderLocation, SHGetPathFromIDListW, SHGetFileInfoW, SHBrowseForFolderW: shimapi50.c */
 /* SHFileOperationW: shimapi21.c */
-REXAPI void WINAPI rex_SHChangeNotify(LONG e, UINT f, LPCVOID a, LPCVOID b) { (void)e; (void)f; (void)a; (void)b; }
+/* SHChangeNotify: shimapi141.c */
 
 /* CryptoAPI on systems without it: the hash provider of shimapi9.c
  * (CryptAcquireContextA, CryptReleaseContext, CryptCreateHash, CryptHashData,

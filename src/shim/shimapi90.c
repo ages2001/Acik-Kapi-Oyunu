@@ -427,6 +427,8 @@ REXAPI BOOL WINAPI rex_RexLfnPathA(const char *in, char *out, int cap)
 }
 
 /* ---- VERSION.DLL opens the file itself: the short form first ---- */
+const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out);          /* shimapi140.c: tools of later Windows' system folder */
+const char *rexsh_sysfile_a(const char *in, char *out);
 typedef DWORD (WINAPI *GFVIS90)(LPCWSTR, LPDWORD);
 typedef BOOL (WINAPI *GFVI90)(LPCWSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GFVISA90)(LPCSTR, LPDWORD);
@@ -441,28 +443,34 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 {
     GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2];
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-    return p(rexsh_lfn(f, b, MAX_PATH * 2, 0), h);
+    return p(rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b), h);
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
 {
     GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2];
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    return p(rexsh_lfn(f, b, MAX_PATH * 2, 0), h, n, d);
+    return p(rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b), h, n, d);
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 {
     GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2];
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-    return p(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), h);
+    return p(rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b), h);
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
 {
     GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2];
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    return p(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), h, n, d);
+    return p(rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b), h, n, d);
+}
+/* (every Windows NT before Windows 7: the stand-ins of shimapi140.c) */
+static int nt60_90(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 1));
 }
 int rexsh_lfn_override(const char *name)
 {
-    return nt31_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
+    return nt60_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
                          !lstrcmpA(name, "GetFileVersionInfoSizeA") || !lstrcmpA(name, "GetFileVersionInfoA"));
 }

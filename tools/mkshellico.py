@@ -14,6 +14,9 @@ resources (res/rexshim.rc), in this order (ExtractIcon index):
     0 RXFOLDER  closed folder     1 RXFOPEN  open folder
     2 RXDOC     document          3 RXEXE    program
     4 RXDRIVE   drive
+    5 RXCHEVDN  "show more" arrow    6 RXCHEVUP  "show less" arrow
+                (COMDLG32's icons 577 / 578 of Windows 8 and later, which
+                programs load for their own expanders - Rufus; shimapi41.c)
 
 16-colour 32 and 16 px images only: ExtractIcon of NT 3.x cannot read
 32-bit ones (tools/icowrite.py).  Drawn here, pixel by pixel - no artwork of
@@ -82,6 +85,34 @@ def drive(s):
     return im
 
 
+def chevron(s, up, scale=8):
+    """a thin arrow head, drawn large and reduced (smooth edges in the 32-bit image)"""
+    big = Image.new("RGBA", (s * scale, s * scale), (0, 0, 0, 0)); d = ImageDraw.Draw(big); u = s * scale / 16.0
+    y0, y1 = (10.5, 5.5) if up else (5.5, 10.5)
+    w = max(round(1.4 * u), 1)
+    d.line([(3 * u, y0 * u), (8 * u, y1 * u), (13 * u, y0 * u)], fill=K, width=w, joint="curve")
+    return big.resize((s, s), Image.LANCZOS) if scale > 1 else big
+
+
+def build_chevron(up, name, out):
+    """16, 20, 24 and 32 px, each as a 32-bit and a 16-colour image"""
+    import struct
+    ents = []
+    for s in (16, 20, 24, 32):
+        im = chevron(s, up)
+        hard = im.copy(); hard.putdata([(0, 0, 0, 255) if a >= 110 else (0, 0, 0, 0) for (_, _, _, a) in im.getdata()])
+        for pic, deep, flat in ((im, (s,), ()), (hard, (), (s,))):
+            t = os.path.join(out, name + ".tmp")
+            write_ico(t, pic, deep=deep, flat=flat)
+            b = open(t, "rb").read(); os.remove(t)
+            sz, off = struct.unpack_from("<II", b, 6 + 8)
+            ents.append((b[6:14], b[off:off + sz]))
+    off = 6 + 16 * len(ents); dirs = b""; data = b""
+    for e8, img in ents:
+        dirs += e8 + struct.pack("<II", len(img), off + len(data)); data += img
+    open(os.path.join(out, name), "wb").write(struct.pack("<HHH", 0, 1, len(ents)) + dirs + data)
+
+
 def build(fn, name, out):
     big = fn(32)
     # icowrite resizes the base image; draw each size natively instead
@@ -119,6 +150,8 @@ def main():
     build(document, "RXDOC.ICO", out)
     build(program, "RXEXE.ICO", out)
     build(drive, "RXDRIVE.ICO", out)
+    build_chevron(False, "RXCHEVDN.ICO", out)
+    build_chevron(True, "RXCHEVUP.ICO", out)
 
 
 if __name__ == "__main__":
