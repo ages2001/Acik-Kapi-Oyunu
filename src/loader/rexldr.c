@@ -338,13 +338,25 @@ static int under_dir(const char *path, const char *dir)
 }
 
 /* copy a runtime file from REXLDR's folder unless the destination has one at least as new */
+/* RetroExtender's own runtime is never prepared.  Measured on NT 3.1: a
+ * program that loaded REXSHIM.DLL by its path had REXCORE ask for it, and
+ * the prepared copy called itself through REXCORE's GetProcAddress until the
+ * stack ran out - every program of that folder then failed to start
+ * (0xc00000fd, "failed to initialize properly"). */
+static int rex_runtime(const char *path)
+{
+    const char *b = rex_basename(path);
+    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL");
+}
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
     char s[MAX_PATH], d[MAX_PATH];
     rex_path_join(instdir, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
-    if (!file_newer(d, s) && !CopyFileA(s, d, FALSE)) {
+    /* (a copy prepared like a program's DLL by an earlier RetroExtender, see
+     * rex_runtime(): newer than the original, but replaced) */
+    if ((has_rex_section(d) || !file_newer(d, s)) && !CopyFileA(s, d, FALSE)) {
         /* in use by a running program (a service): moved aside, then copied */
         char bd[MAX_PATH];
         rex_path_join(dir, "_REX", bd, MAX_PATH);
@@ -844,6 +856,10 @@ static int prep_locked(const char *instdir, const char *arg)
     GetWindowsDirectoryA(win, MAX_PATH);
     if (under_dir(path, win)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    if (rex_runtime(path)) {                         /* only kept up to date */
+        if (rex_stricmp(dir, instdir)) deploy(instdir, dir, rex_basename(path));
+        return 1;
+    }
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
@@ -1104,6 +1120,15 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
     }
 }
 
+/* the system's own MSIEXEC (its system folder only: one lying in the current
+ * folder - a package's, or RetroExtender's test copy - is not the system's) */
+static int sys_msiexec(char *out)
+{
+    char d[MAX_PATH];
+    if (!GetSystemDirectoryA(d, MAX_PATH)) return 0;
+    rex_path_join(d, "MSIEXEC.EXE", out, MAX_PATH);
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;
+}
 /* Windows Installer records how to remove a product as "MsiExec.exe /X{...}"
  * (UninstallString, ModifyPath).  Where the system has no MSIEXEC that runs
  * nothing from Add/Remove Programs; after ReactOS's has installed, such
@@ -1112,17 +1137,16 @@ static void msi_uninst_fix(const char *self, const char *instdir)
 {
     static const char *vals[] = { "UninstallString", "ModifyPath" };
     HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
-    char *fp;
-    if (SearchPathA(NULL, "msiexec.exe", NULL, MAX_PATH, tool, &fp)) return;   /* the system's runs them */
+    if (sys_msiexec(tool)) return;                   /* the system's runs them */
     rex_path_join(instdir, "ROSRT\\MSIEXEC.EXE", tool, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
                       KEY_READ, &root) != ERROR_SUCCESS) return;
     for (i = 0; RegEnumKeyA(root, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
         if (RegOpenKeyExA(root, sub, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
         for (j = 0; j < 2; j++) {
-            cb = sizeof v; ty = 0;
-            if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || ty != REG_SZ) continue;
-            v[sizeof v - 1] = 0;
+            cb = sizeof v - 1; ty = 0;               /* (REG_EXPAND_SZ, written without its end mark) */
+            if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
+            v[cb] = 0;
             if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0) continue;
             wsprintfA(nv, "\"%s\" \"%s\" %s", self, tool, v + 12);
             RegSetValueExA(k, vals[j], 0, REG_SZ, (const BYTE *)nv, (DWORD)lstrlenA(nv) + 1);
@@ -1275,10 +1299,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         static char margs[2048];
         int n = lstrlenA(target), patch = n > 4 && !lstrcmpiA(target + n - 4, ".msp");
         if (n > 4 && (patch || !lstrcmpiA(target + n - 4, ".msi"))) {
-            char sys[MAX_PATH], *fp;
+            char sys[MAX_PATH];
             if ((int)(lstrlenA(target) + lstrlenA(args)) + 16 > (int)sizeof margs) die("The command line is too long.");
             wsprintfA(margs, "%s \"%s\"%s%s", patch ? "/p" : "/i", target, *args ? " " : "", args);
-            if (SearchPathA(NULL, "msiexec.exe", NULL, MAX_PATH, sys, &fp)) {
+            if (sys_msiexec(sys)) {
                 wsprintfA(cmd, "\"%s\" %s", sys, margs);
                 ZeroMemory(&si, sizeof si); si.cb = sizeof si;
                 if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) die("Windows Installer did not start.");

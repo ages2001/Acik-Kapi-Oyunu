@@ -1537,6 +1537,8 @@ static void front_child(const PROCESS_INFORMATION *pi)
     t = CreateThread(NULL, 0, front_thread, f, 0, &tid);
     if (t) CloseHandle(t); else { CloseHandle(f->proc); HeapFree(GetProcessHeap(), 0, f); }
 }
+BOOL WINAPI rexc_CreateProcessW(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID,
+                                LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
@@ -1565,6 +1567,22 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
             k = explorer_w(app ? wa : NULL, wc, ex, MAX_PATH + 4);
             if (k == 2) { if (pi) memset(pi, 0, sizeof *pi); return TRUE; }
             if (k == 1 && WideCharToMultiByte(CP_ACP, 0, ex, -1, ea, sizeof ea, NULL, NULL)) { app = NULL; cmd = ea; }
+        }
+    }
+    if (cmd && !(GetVersion() & 0x80000000UL)) {     /* system tools, as in the W form below */
+        static WCHAR ac[2048], ax[2048]; static char at[2048]; WCHAR wa[MAX_PATH];
+        wa[0] = 0;
+        if (app) MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH);
+        if (MultiByteToWideChar(CP_ACP, 0, cmd, -1, ac, 2048)) {
+            if (rundll_w(app ? wa : NULL, ac, ax, 2048)) {
+                if (WideCharToMultiByte(CP_ACP, 0, ax, -1, at, sizeof at, NULL, NULL)) { app = NULL; cmd = at; }
+            } else if (si && fmt31_w(app ? wa : NULL, ac, ax, 2048)) {
+                STARTUPINFOW w; WCHAR wd[MAX_PATH];
+                memcpy(&w, si, sizeof w);
+                w.cb = sizeof w; w.lpReserved = NULL; w.lpDesktop = NULL; w.lpTitle = NULL;
+                if (dir) MultiByteToWideChar(CP_ACP, 0, dir, -1, wd, MAX_PATH);
+                return rexc_CreateProcessW(app ? wa : NULL, ac, pa, ta, inh, flags, env, dir ? wd : NULL, &w, pi);
+            }
         }
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) follow_prep_a(f); }
@@ -1607,7 +1625,10 @@ static void follow_prep_a(const char *file)
     int n;
     if (!file || !file[0] || !follow_on()) return;
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
-    if (!lstrcmpiA(rex_basename(file), "REXLDR.EXE")) return;
+    {   /* RetroExtender's own files are never prepared (REXLDR: rex_runtime) */
+        const char *bn = rex_basename(file);
+        if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL")) return;
+    }
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (n > 0 && lstrlenA(file) > n && rexl_strnicmp(file, win, n) == 0 && (file[n] == '\\' || win[n - 1] == '\\')) return;
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
@@ -2848,6 +2869,40 @@ static DWORD edge_style(DWORD ex, DWORD st)
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
+/* CW_USEDEFAULT on Windows NT 3.x: a window without a size of its own gets a
+ * quarter of the screen (measured on NT 3.1 at 640x480: 320x240) and HxD's
+ * panels did not fit into it.  Windows 95 / NT 4.0 and later give three
+ * quarters of the width and of the height, one title bar further right and
+ * down for each window - the size programs of that time are laid out for.
+ * A size or place given at the program's start (STARTUPINFO) stands. */
+typedef struct { int x, y, hit; } RX_CASC;
+static BOOL CALLBACK casc_enum(HWND w, LPARAM lp)
+{
+    RX_CASC *c = (RX_CASC *)lp; RECT r;
+    if (IsWindowVisible(w) && !IsIconic(w) && GetWindowRect(w, &r) && r.left == c->x && r.top == c->y) { c->hit = 1; return FALSE; }
+    return TRUE;
+}
+static void default_place(DWORD st, int *x, int *y, int *w, int *h)
+{
+    STARTUPINFOA si; int sw, sh, step, k, n;
+    if (!nt3x() || (st & (WS_POPUP | WS_CHILD)) || *w != CW_USEDEFAULT) return;
+    if (*x == CW_USEDEFAULT && (st & WS_VISIBLE) && *y != CW_USEDEFAULT) return;   /* y: a show command */
+    memset(&si, 0, sizeof si); si.cb = sizeof si;
+    GetStartupInfoA(&si);
+    if (si.dwFlags & (STARTF_USESIZE | STARTF_USEPOSITION)) return;
+    sw = GetSystemMetrics(SM_CXSCREEN); sh = GetSystemMetrics(SM_CYSCREEN);
+    if (sw <= 0 || sh <= 0) return;
+    *w = sw * 3 / 4; *h = sh * 3 / 4;
+    if (*x != CW_USEDEFAULT) return;
+    step = GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYFRAME);
+    n = step > 0 ? (sh - *h) / step : 0;
+    *x = *y = 0;
+    for (k = 0; k <= n; k++) {                       /* the first place no window starts at */
+        RX_CASC c; c.x = c.y = k * step; c.hit = 0;
+        EnumWindows((WNDENUMPROC)casc_enum, (LPARAM)&c);
+        if (!c.hit) { *x = *y = k * step; break; }
+    }
+}
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
@@ -2863,6 +2918,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
         st = edge_style(ex, st);
+        default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
@@ -2886,6 +2942,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
         st = edge_style(ex, st);
+        default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (r) { ml_button(r, st); tab_fix(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
