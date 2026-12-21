@@ -620,6 +620,10 @@ static const char *const REX_SHIM_APIS[] = {
     "MD5Init", "MD5Update", "MD5Final", "BindImage", "ApplyPatchToFileW", "ApplyPatchToFileA", "CreateAssemblyCache", "LZClose", "ApphelpCheckRunAppEx", "SE_DynamicShim", "SdbInitDatabase", "SdbReleaseDatabase",
     /* batch 107: SHELL32 helpers newer than the system's */
     "IsNetDrive",
+    /* batch 108: font names of later systems */
+    "EnumFontFamiliesW",
+    /* batch 108: font names of later systems, GDI+ halftone palette */
+    "GdipCreateHalftonePalette",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

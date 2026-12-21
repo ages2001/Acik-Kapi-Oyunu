@@ -2145,6 +2145,30 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
  * Mozilla's setup.exe - access violation at 00004154, setup gone without a
  * word).  Each file is checked once per process. */
 static int has_rex_sec(const char *path);
+/* prepared by an older RetroExtender than the one this process runs with?
+ * REXLDR renews what is in the program's own folder when it starts the
+ * program, but not a shared folder the program loads from (measured: the
+ * .NET Framework's, whose GDIPLUS.DLL still went to the old REXSHIM). */
+static int older_rex(const char *f)
+{
+    static FILETIME t; static int got;
+    WIN32_FIND_DATAA d; HANDLE h;
+    if (!got) {
+        char ldr[MAX_PATH]; int k = (int)GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH - 14);
+        got = -1;
+        if (k > 0 && k < MAX_PATH - 14) {
+            while (k > 0 && ldr[k - 1] != '\\') k--;
+            lstrcpyA(ldr + k, "REXSHIM.DLL");
+            h = FindFirstFileA(ldr, &d);
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); t = d.ftLastWriteTime; got = 1; }
+        }
+    }
+    if (got < 0) return 0;
+    h = FindFirstFileA(f, &d);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return CompareFileTime(&d.ftLastWriteTime, &t) < 0;
+}
 static void follow_pre_dll_a(LPCSTR name, DWORD flags)
 {
     static char seen[48][MAX_PATH]; static int nseen;
@@ -2163,7 +2187,8 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
     for (i = 0; i < nseen; i++) if (!lstrcmpiA(seen[i], f)) break;
     if (i == nseen) {
         if (nseen < 48) lstrcpyA(seen[nseen++], f);
-        if (has_rex_sec(f) == 0) follow_prep_a(f);     /* (not prepared already, and a PE file) */
+        i = has_rex_sec(f);
+        if (i == 0 || (i == 1 && older_rex(f))) follow_prep_a(f);     /* (not prepared already, and a PE file) */
     }
     LeaveCriticalSection(&cs);
 }
@@ -2899,7 +2924,7 @@ static void ml_button(HWND w, DWORD st)
     if (f) f(w);
 }
 /* a tab control on NT 3.x: REXSHIM paints the strip beside its tabs (RexTabFix, shimapi94.c) */
-static void tab_fix(HWND w, DWORD st)
+static void tab_fix(HWND w, DWORD st, const void *name, BOOL wide)
 {
     typedef BOOL (WINAPI *P)(HWND);
     static P f; static int asked;
@@ -2910,7 +2935,11 @@ static void tab_fix(HWND w, DWORD st)
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexTabFix");
     }
-    if (f) f(w);
+    if (f && f(w) && (st & 0x1F) == 0x0D && ((ULONG_PTR)name >> 16)) {
+        /* an SS_OWNERDRAW static: USER32 did not keep the text it was created with */
+        char c[16];
+        if (GetClassNameA(w, c, sizeof c) && !lstrcmpiA(c, "Static")) { if (wide) SetWindowTextW(w, (LPCWSTR)name); else SetWindowTextA(w, (LPCSTR)name); }
+    }
 }
 /* the menu USER32 gave a window from its class: REXSHIM's fix-up on NT 3.x (RexMenuFix) */
 static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
@@ -2986,7 +3015,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { ml_button(r, st); tab_fix(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { ml_button(r, st); tab_fix(r, st, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return r;
         }
     }
@@ -3009,7 +3038,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { ml_button(r, st); tab_fix(r, st); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { ml_button(r, st); tab_fix(r, st, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return r;
         }
     }
