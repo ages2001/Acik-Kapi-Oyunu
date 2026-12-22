@@ -55,7 +55,7 @@ typedef BOOL (CALLBACK *MONITORENUMPROC)(HMONITOR, HDC, LPRECT, LPARAM);
 #define REXAPI
 
 /* The primary host monitor pseudo-handle used by the monitor fallbacks. */
-#define REX_PRIMARY_MONITOR ((HMONITOR)(ULONG_PTR)0x1)
+#define REX_PRIMARY_MONITOR ((HMONITOR)(ULONG_PTR)0x00010001)        /* also shimapi208.c, src/dx/d3d8.c (rx_monitor) */
 
 /* ======================================================================== */
 /*  Synchronisation                                                         */

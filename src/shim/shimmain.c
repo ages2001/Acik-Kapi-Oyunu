@@ -76,6 +76,7 @@ FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known)
     return rva ? (FARPROC)(b + rva) : NULL;
 }
 
+void rexsh_xmm_init(void);
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
@@ -89,6 +90,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_apt_init();
         rexsh_rng_init();
         rexsh_start_init();
+        rexsh_xmm_init();                 /* shimapi229.c */
         rexsh_fonts_attach(inst);
     } else if (reason == DLL_THREAD_DETACH) {
         rexsh_fls_thread();

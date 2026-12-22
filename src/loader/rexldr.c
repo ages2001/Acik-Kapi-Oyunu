@@ -2346,11 +2346,12 @@ static BOOL CALLBACK front_enum(HWND w, LPARAM l)
 static void bring_front(const PROCESS_INFORMATION *pi)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw;
+    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw; HWND was;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
-    f.pid = pi->dwProcessId; f.found = NULL;
-    while (GetTickCount() - t0 < 120000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine) */
+    f.pid = pi->dwProcessId; f.found = NULL; was = GetForegroundWindow();
+    while (GetTickCount() - t0 < 600000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine, a WPF program after two minutes) */
+        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) return;      /* the user has gone on to something else */
         if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {
