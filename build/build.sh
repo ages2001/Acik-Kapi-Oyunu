@@ -474,6 +474,10 @@ build_test() {
     wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/WMTEST.exe" file {"$OBJ/nt31-wmtest.obj"} library ole32.lib library winmm.lib \
         import "'_WMCreateSyncReader@12'" "'WMVCORE.DLL'.WMCreateSyncReader" import "'_WMCreateReader@12'" "'WMVCORE.DLL'.WMCreateReader" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "wmtest"; }
     say x86 exe "build/obj/test/WMTEST.exe"
+    # films and sounds by Video for Windows, MCI and the ACM
+    wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" src/test/vfwtest.c -fo="$OBJ/nt31-vfwtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc vfwtest"; }
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/VFWTEST.exe" file {"$OBJ/nt31-vfwtest.obj"} library vfw32.lib library msacm32.lib library winmm.lib library advapi32.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "vfwtest"; }
+    say x86 exe "build/obj/test/VFWTEST.exe"
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t

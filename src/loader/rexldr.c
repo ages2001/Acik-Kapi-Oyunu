@@ -175,16 +175,24 @@ static const char *local_file(const char *dll, char *out)
     }
     return NULL;
 }
+static void rosrt_file(const char *rdir, const char *rini, const char *name, char *out);
+static int rsrc_file(const char *name, char *out)
+{
+    char ini[MAX_PATH];
+    rex_path_join(g_rsrc, "ROSRT.INI", ini, MAX_PATH);
+    rosrt_file(g_rsrc, ini, name, out);
+    return GetFileAttributesA(out) != 0xFFFFFFFF;
+}
 static const char *local_ex(const char *dll)
 {
-    char f[MAX_PATH]; int i;
+    char f[MAX_PATH]; const char *own = NULL; int i;
     /* a ReactOS DLL put beside the program under an alias (RXCOMCTL.DLL for
      * COMCTL32.DLL, deploy_rosrt): the imports of that DLL go to the copy -
      * not to REXSHIM because the system's own lacks them (measured: PuTTY on
      * NT 3.1 had no category tree; its InitCommonControlsEx went to REXSHIM,
      * which loaded the system's COMCTL32 without a tree view) */
     { const char *h = rex_set_host(dll); if (h) dll = h; }
-    for (i = 0; i < g_nal; i++) if (!rex_stricmp(dll, g_al[i][0])) { dll = g_al[i][1]; break; }
+    for (i = 0; i < g_nal; i++) if (!rex_stricmp(dll, g_al[i][0])) { own = dll; dll = g_al[i][1]; break; }
     if (rexl_strnicmp(dll, "api-ms-win-crt-", 15) == 0 && local_file("ucrtbase.dll", f)) dll = "ucrtbase.dll";
     /* the other API sets a program ships are forwarders to KERNEL32 (the
      * imports are renamed to it): what they "export" is not there on this
@@ -194,6 +202,7 @@ static const char *local_ex(const char *dll)
     for (i = 0; i < g_nlx; i++) if (!rex_stricmp(g_lx[i].name, dll)) return g_lx[i].ex;
     if (lstrlenA(dll) >= 64) return NULL;
     i = local_file(dll, f) != NULL;
+    if (!i && own && g_nrset) i = rsrc_file(own, f);        /* its copy is only made after this file: what the one in ROSRT\ has */
     if (g_nlx >= G_LX_MAX) return NULL;
     rex_strlcpy(g_lx[g_nlx].name, dll, 64);
     g_lx[g_nlx].ex = i ? rexpe_export_names(f) : NULL;      /* (a DLL that is not there too: every function imported from it asks again) */
@@ -882,7 +891,7 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
             const char *nm = q; char o[MAX_PATH], d2[MAX_PATH];
             h = fnv_name(h, q); rex_path_join(sy, q, f, MAX_PATH); h = fnv_file(h, f);
             for (i = 0; i < g_nal; i++) if (!rex_stricmp(q, g_al[i][0])) { nm = g_al[i][1]; h = fnv_name(h, nm); break; }
-            if (!local_file(nm, f)) { h = fnv(h, "n", 1); continue; }
+            if (!local_file(nm, f)) { h = fnv(h, g_nrset && nm != q ? "r" : "n", 1); continue; }     /* ("r": its copy comes after this one) */
             rex_dirname(f, d2, MAX_PATH); rex_path_join(d2, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(f), d2, MAX_PATH);
             if (GetFileAttributesA(d2) != 0xFFFFFFFF) h = fnv_file(h, d2);                       /* the program's own, prepared: its original */
             else if (!rex_stricmp(g_ldir[1], g_rsrc) && has_rex_section(f)) h = fnv(h, "r", 1);  /* another runtime DLL */
@@ -924,7 +933,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
 {
     char err[200];
     {
-        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1; long nk, ik;
+        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40], as[64][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -946,8 +955,13 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
             }
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (nk = 0, k = keys; *k; k += lstrlenA(k) + 1) nk++;
-            for (ik = 0, k = keys; *k; k += lstrlenA(k) + 1, ik++) {
-                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
+            /* first the names of all of them, then the copies: each copy is patched
+             * with the names of the others, also of those that come after it (measured
+             * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
+             * one, because that one's copy RXMSVFW3.DLL was only made after it) */
+            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+                char need[128], s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; HMODULE m; int use, old, nal = g_nal;
+                as[ik][0] = 0;
                 ini_str("copy", k, "", need, sizeof need, rini);
                 m = GetModuleHandleA(k);
                 if (!m) m = rexh_probe_load(k, 1);
@@ -955,7 +969,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 old = m != NULL;
                 if (m && !GetModuleHandleA(k)) FreeLibrary(m);
                 if (!use) continue;
-                rex_strlcpy(dn, k, sizeof dn);
+                rex_strlcpy(dn, k, 16);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one
                      * already loaded) would be taken instead of a copy under the same
@@ -971,19 +985,25 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 rosrt_file(rdir, rini, k, s);
                 if (rex_stricmp(rex_basename(s), k)) {                /* (windowscodecs.dll is WINCODEC.DLL) */
-                    rex_strlcpy(dn, rex_basename(s), sizeof dn);
+                    rex_strlcpy(dn, rex_basename(s), 16);
                     if (g_nal < 40) { rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++; }
                 }
                 rex_path_join(dir, dn, d, MAX_PATH);
-                if (GetFileAttributesA(d) == 0xFFFFFFFF && in_pdir(dir, dn)) continue;      /* in the program's folder: that one is loaded (its alias stands) */
+                if (GetFileAttributesA(d) == 0xFFFFFFFF && in_pdir(dir, dn)) { dn[0] = 0; continue; }      /* in the program's folder: that one is loaded (its alias stands) */
                 /* one of the large ones copied on demand ([demand] of ROSRT.INI: the
                  * Windows Installer and COM DLLs) not needed by this file and not
                  * there: not copied, and no import goes to its alias.  The others
                  * go beside every program - programs load comctl32, riched20,
                  * gdiplus by name at run time as well */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
-                    if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; continue; }
+                    if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; dn[0] = 0; }
                 }
+            }
+            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+                char s[MAX_PATH], d[MAX_PATH];
+                if (!as[ik][0]) continue;
+                rosrt_file(rdir, rini, k, s);
+                rex_path_join(dir, as[ik], d, MAX_PATH);
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's
                      * section and is older than this REXSHIM): patched again, so that

@@ -1,6 +1,16 @@
 LIBRARY REXMEDIA.DLL
 EXPORTS
   winegstreamer_create_wm_sync_reader
+  RxPictureQuery
+  RxPictureOpen
+  RxPictureDecode
+  RxPictureReset
+  RxPictureClose
+  RxSoundQuery
+  RxSoundOpen
+  RxSoundConvert
+  RxSoundReset
+  RxSoundClose
   DllCanUnloadNow PRIVATE
   DllGetClassObject PRIVATE
   DllRegisterServer PRIVATE

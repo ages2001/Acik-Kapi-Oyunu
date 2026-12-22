@@ -91,3 +91,8 @@ FL_="$FB/libavformat/libavformat.a $FB/libavcodec/libavcodec.a $FB/libswscale/li
 "$T-gcc" -shared -nostdlib -o "$O/rexmedia.dll" $OBJS "$O/rexmedia.res.o" "$G/rexmedia.def" -L"$LIBD" -Wl,--start-group $FL_ -lstrmbase -lstrmiids -ldxguid "$O/libu.a" -lole32 -loleaut32 "$WB/libcrt.a" "$WB/libmusl.a" -lgcc -Wl,--end-group \
     -luser32 -ladvapi32 -lkernel32 -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/rexmedia.map" -s
 cp "$O/rexmedia.dll" "$OUT/rexmedia.dll"; ls -l "$OUT/rexmedia.dll"
+
+# ---- REXDOOR.DLL: what the registry names for MCI's film devices (needs KERNEL32 only)
+printf 'LIBRARY REXDOOR.DLL\nEXPORTS\n  DriverProc=DriverProc@20 PRIVATE\n' > "$O/rexdoor.def"
+"$T-gcc" -march=i586 -mtune=generic -O2 -Wall -fno-asynchronous-unwind-tables -fno-builtin -shared -nostdlib -o "$O/rexdoor.dll" "$G/rexdoor.c" "$O/rexdoor.def" -lkernel32 -Wl,-e,_DllMain@12 -Wl,--enable-stdcall-fixup -Wl,--image-base,0x6fd00000 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 -Wl,--major-subsystem-version,3 -Wl,--minor-subsystem-version,10 -s
+cp "$O/rexdoor.dll" "$OUT/rexdoor.dll"; ls -l "$OUT/rexdoor.dll"
