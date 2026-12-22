@@ -487,6 +487,7 @@ IsTokenRestricted                        rex_IsTokenRestricted
 CreateRestrictedToken                    rex_CreateRestrictedToken
 QueryServiceStatusEx                     rex_QueryServiceStatusEx
 ChangeServiceConfig2W                    rex_ChangeServiceConfig2W
+ChangeServiceConfig2A                    rex_ChangeServiceConfig2A
 RegDisablePredefinedCache                rex_RegDisablePredefinedCache
 RegisterTraceGuidsW                      rex_RegisterTraceGuidsW
 UnregisterTraceGuids                     rex_UnregisterTraceGuids
@@ -4960,7 +4961,6 @@ SetupDiSetSelectedDriverW                rex_SetupDiSetSelectedDriverW
 SetupDiUnremoveDevice                    rex_SetupDiUnremoveDevice
 SwDevicePropertySet                      rex_SwDevicePropertySet
 # shimapi231.c: tokens, programs as another user, services, encrypted files, levels of trust, trace sessions
-ChangeServiceConfig2A                    rex_ChangeServiceConfig2A
 CloseTrace                               rex_CloseTrace
 ControlServiceExA                        rex_ControlServiceExA
 ControlServiceExW                        rex_ControlServiceExW
@@ -5178,6 +5178,11 @@ AuditSetGlobalSaclW                              rexb_AuditSetGlobalSaclW
 AuditSetPerUserPolicy                            rexb_AuditSetPerUserPolicy
 AuditSetSecurity                                 rexb_AuditSetSecurity
 AuditSetSystemPolicy                             rexb_AuditSetSystemPolicy
+CloseTrace                                       rexb_CloseTrace
+ControlServiceExA                                rexb_ControlServiceExA
+ControlServiceExW                                rexb_ControlServiceExW
+ControlTraceA                                    rexb_ControlTraceA
+ControlTraceW                                    rexb_ControlTraceW
 ConvertToAutoInheritPrivateObjectSecurity        rexb_ConvertToAutoInheritPrivateObjectSecurity
 CredEnumerateA                                   rexb_CredEnumerateA
 CredFindBestCredentialA                          rexb_CredFindBestCredentialA

@@ -1496,6 +1496,8 @@ static int replace_file(const char *tmp, const char *path)
 }
 static int prep_inplace(const char *instdir, const char *arg);
 int rexsys_prep(const char *instdir, const char *path);              /* rexsys.c: REXLDR /PREPSYS */
+int rexwatch(DWORD pid, const char *name);                           /* rexwatch.c: REXLDR /SVCWATCH */
+void rexw_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 /* <_REX\name>.TIR: the system (tier) a file in place was prepared for */
 static void tier_mark(const char *backup, rex_tier_t tier)
@@ -2594,6 +2596,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
             ExitProcess((UINT)rexsys_prep(instdir, f));
+        }
+    }
+    {   /* REXLDR /SVCWATCH <process> <service>: started by REXSHIM beside a service program (shimapi118.c) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/SVCWATCH ", 10) == 0) {
+            DWORD pid = 0;
+            for (p += 10; *p >= '0' && *p <= '9'; p++) pid = pid * 10 + (DWORD)(*p - '0');
+            while (*p == ' ') p++;
+            ExitProcess((UINT)rexwatch(pid, p));
         }
     }
     {   /* REXLDR /SHADOW <file>: called by REXSHIM's INF installation, see shadow_file() */

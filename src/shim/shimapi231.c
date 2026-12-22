@@ -6,7 +6,7 @@
  *               GetWindowsAccountDomainSid CreatePrivateObjectSecurityEx / ...WithMultipleInheritance
  *               Get/SetSecurityDescriptorRMControl LsaLookupNames2
  *   programs    CreateProcessAsUserA CreateProcessWithTokenW CreateProcessWithLogonW
- *   services    ChangeServiceConfig2A/W ControlServiceExA/W, the text rex_QueryServiceConfig2 tells
+ *   services    ControlServiceExA/W
  *   event log   NotifyChangeEventLog (Windows NT 3.5)
  *   files       EncryptFileA/W DecryptFileA/W FileEncryptionStatusA/W QueryUsersOnEncryptedFile
  *               QueryRecoveryAgentsOnEncryptedFile FreeEncryptionCertificateHashList
@@ -243,51 +243,7 @@ REXAPI BOOL WINAPI rex_CreateProcessWithLogonW(LPCWSTR u, LPCWSTR d, LPCWSTR p, 
 /* ======================================================================== */
 /*  Services, the event log                                                 */
 /* ======================================================================== */
-/* the registry key of a service; Windows 2000 keeps its description there, and shows what it finds */
-static HKEY key231(SC_HANDLE h, REGSAM sam)
-{
-    BYTE b[4096]; QUERY_SERVICE_CONFIGW *q = (QUERY_SERVICE_CONFIGW *)b; WCHAR k[300], n[256]; DWORD c = 256, x; SC_HANDLE m; HKEY r = NULL; BOOL ok;
-    static const WCHAR root[] = L"SYSTEM\\CurrentControlSet\\Services\\";
-    if (!QueryServiceConfigW(h, q, sizeof b, &x) || !q->lpDisplayName) return NULL;
-    m = OpenSCManagerW(NULL, NULL, 1 /* SC_MANAGER_CONNECT */); if (!m) return NULL;
-    ok = GetServiceKeyNameW(m, q->lpDisplayName, n, &c); CloseServiceHandle(m); if (!ok) return NULL;
-    lstrcpyW(k, root); lstrcatW(k, n);
-    x = (DWORD)RegOpenKeyExW(HKEY_LOCAL_MACHINE, k, 0, sam, &r); if (x) { SetLastError(x); return NULL; }
-    return r;
-}
-int rexsh_svc_text(SC_HANDLE h, WCHAR *t, DWORD cch)                                  /* a service's description, 0: it has none (shimapi211.c) */
-{
-    HKEY k; DWORD ty = 0, n = (cch - 1) * sizeof(WCHAR); LONG r;
-    if (nine231() || (k = key231(h, KEY_READ)) == NULL) return 0;
-    r = RegQueryValueExW(k, L"Description", NULL, &ty, (LPBYTE)t, &n); RegCloseKey(k);
-    if (r || ty != REG_SZ || n < 2) return 0;
-    t[n / sizeof(WCHAR)] = 0;
-    return lstrlenW(t);
-}
-typedef struct { DWORD reset; PVOID msg, cmd; DWORD n; PVOID act; } SFA231;
-REXAPI BOOL WINAPI rex_ChangeServiceConfig2W(SC_HANDLE h, DWORD lv, LPVOID info)
-{
-    typedef BOOL (WINAPI *P)(SC_HANDLE, DWORD, LPVOID); P f = (P)rexl_proc("ADVAPI32.DLL", "ChangeServiceConfig2W"); SERVICE_STATUS st; HKEY k; LPCWSTR s; LONG r;
-    if (f) return f(h, lv, info);
-    if (nine231()) return no231(ERROR_CALL_NOT_IMPLEMENTED);
-    if (lv != 1 && lv != 2) return no231(ERROR_INVALID_LEVEL);
-    if (!QueryServiceStatus(h, &st) && GetLastError() == ERROR_INVALID_HANDLE) return FALSE;
-    if (!info) return TRUE;
-    if (lv == 2) return ((SFA231 *)info)->n ? no231(ERROR_NOT_SUPPORTED) : TRUE;      /* this service manager does nothing when a service fails */
-    s = *(LPCWSTR *)info; if (!s) return TRUE;
-    k = key231(h, KEY_SET_VALUE); if (!k) return FALSE;
-    r = s[0] ? RegSetValueExW(k, L"Description", 0, REG_SZ, (const BYTE *)s, (DWORD)(lstrlenW(s) + 1) * sizeof(WCHAR)) : RegDeleteValueW(k, L"Description"); RegCloseKey(k);
-    if (!s[0] && r == ERROR_FILE_NOT_FOUND) r = 0;
-    return r ? no231((DWORD)r) : TRUE;
-}
-REXAPI BOOL WINAPI rex_ChangeServiceConfig2A(SC_HANDLE h, DWORD lv, LPVOID info)
-{
-    typedef BOOL (WINAPI *P)(SC_HANDLE, DWORD, LPVOID); P f = (P)rexl_proc("ADVAPI32.DLL", "ChangeServiceConfig2A"); WCHAR *w; BOOL r;
-    if (f) return f(h, lv, info);
-    if (lv != 1 || !info) return rex_ChangeServiceConfig2W(h, lv, info);
-    w = wide231(*(LPCSTR *)info); r = rex_ChangeServiceConfig2W(h, 1, &w); drop231(w);
-    return r;
-}
+/* (ChangeServiceConfig2, QueryServiceConfig2: shimapi118.c) */
 typedef struct { DWORD reason; PVOID comment; SERVICE_STATUS st; DWORD pid, fl; } SCR231;
 BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE h, int lv, LPBYTE b, DWORD n, LPDWORD need);
 REXAPI BOOL WINAPI rex_ControlServiceExW(SC_HANDLE h, DWORD c, DWORD lv, PVOID p)

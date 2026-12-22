@@ -502,8 +502,7 @@ REXAPI BOOL WINAPI rex_IsTokenRestricted(HANDLE t) { (void)t; SetLastError(ERROR
 REXAPI BOOL WINAPI rex_CreateRestrictedToken(HANDLE t, DWORD f, DWORD n1, PVOID a, DWORD n2, PVOID b, DWORD n3, PVOID c, PHANDLE o)
 { (void)t; (void)f; (void)n1; (void)a; (void)n2; (void)b; (void)n3; (void)c; if (o) *o = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* the SDDL functions: shimapi38.c */
-/* QueryServiceStatusEx: shimapi234.c */
-/* ChangeServiceConfig2W, RegisterTraceGuidsW: shimapi231.c */
+/* QueryServiceStatusEx: shimapi234.c; ChangeServiceConfig2: shimapi118.c; RegisterTraceGuids: shimapi231.c */
 REXAPI LONG WINAPI rex_RegDisablePredefinedCache(void) { return ERROR_SUCCESS; }
 REXAPI ULONG WINAPI rex_UnregisterTraceGuids(ULONGLONG h) { (void)h; return ERROR_SUCCESS; }
 REXAPI ULONG WINAPI rex_TraceEvent(ULONGLONG h, PVOID e) { (void)h; (void)e; return ERROR_INVALID_HANDLE; }

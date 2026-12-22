@@ -408,24 +408,11 @@ REXAPI ULONG WINAPI rex_EventWriteString(ULONGLONG h, UCHAR level, ULONGLONG key
 /* ======================================================================== */
 /*  Services                                                                */
 /* ======================================================================== */
-int rexsh_svc_text(SC_HANDLE h, WCHAR *t, DWORD cch);                                 /* shimapi231.c */
-static BOOL conf211(SC_HANDLE h, DWORD lv, LPBYTE b, DWORD n, LPDWORD need, DWORD sz, int wide)
-{   /* the service manager before Windows 2000 keeps nothing to do after a failure; a description is where it is there, in the service's registry key */
-    SERVICE_STATUS st; WCHAR t[1024]; int L = 0;
-    if (!need) return no211(ERROR_INVALID_ADDRESS);
-    if (lv != 1 && lv != 2) return no211(ERROR_INVALID_LEVEL);
-    if (!QueryServiceStatus(h, &st) && GetLastError() == ERROR_INVALID_HANDLE) return FALSE;
-    if (lv == 1 && (L = rexsh_svc_text(h, t, 1024)) != 0) { if (wide) L = (L + 1) * (int)sizeof(WCHAR); else L = WideCharToMultiByte(CP_ACP, 0, t, -1, NULL, 0, NULL, NULL); }
-    *need = sz + (DWORD)L;
-    if (n < *need || !b) return no211(ERROR_INSUFFICIENT_BUFFER);
-    memset(b, 0, sz);
-    if (L) { *(void **)b = b + sz; if (wide) memcpy(b + sz, t, (size_t)L); else WideCharToMultiByte(CP_ACP, 0, t, -1, (char *)b + sz, L, NULL, NULL); }
-    return TRUE;
-}
+BOOL rexsh_svcconf2(SC_HANDLE s, DWORD lv, BYTE *b, DWORD n, DWORD *need, int wide);         /* shimapi118.c */
 REXAPI BOOL WINAPI rex_QueryServiceConfig2W(SC_HANDLE h, DWORD lv, LPBYTE b, DWORD n, LPDWORD need)
-{ typedef BOOL (WINAPI *P)(SC_HANDLE, DWORD, LPBYTE, DWORD, LPDWORD); A211(P, "QueryServiceConfig2W"); return f ? f(h, lv, b, n, need) : conf211(h, lv, b, n, need, lv == 1 ? sizeof(void *) : 4 + 4 * sizeof(void *) + (sizeof(void *) == 8 ? 4 : 0), 1); }
+{ typedef BOOL (WINAPI *P)(SC_HANDLE, DWORD, LPBYTE, DWORD, LPDWORD); A211(P, "QueryServiceConfig2W"); return f ? f(h, lv, b, n, need) : rexsh_svcconf2(h, lv, b, n, need, 1); }
 REXAPI BOOL WINAPI rex_QueryServiceConfig2A(SC_HANDLE h, DWORD lv, LPBYTE b, DWORD n, LPDWORD need)
-{ typedef BOOL (WINAPI *P)(SC_HANDLE, DWORD, LPBYTE, DWORD, LPDWORD); A211(P, "QueryServiceConfig2A"); return f ? f(h, lv, b, n, need) : conf211(h, lv, b, n, need, lv == 1 ? sizeof(void *) : 4 + 4 * sizeof(void *) + (sizeof(void *) == 8 ? 4 : 0), 0); }
+{ typedef BOOL (WINAPI *P)(SC_HANDLE, DWORD, LPBYTE, DWORD, LPDWORD); A211(P, "QueryServiceConfig2A"); return f ? f(h, lv, b, n, need) : rexsh_svcconf2(h, lv, b, n, need, 0); }
 /* the list with process numbers: Windows NT 3.x and 4.0 do not tell the process
  * of a service, 0 is what a stopped one has; the group is a filter they do not know */
 typedef struct { PVOID name, disp; SERVICE_STATUS st; DWORD pid, fl; } ESP211;

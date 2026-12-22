@@ -1984,13 +1984,43 @@ static HMODULE lfn_module(const char *n)
 /* the command line with its program token in short form (in out), and the
  * long names among the arguments of a system program */
 static int lfn_args_a(const char *prog, const char *args, char *out, int cap);
+/* The program a command line without quotation marks begins with, where its path
+ * has blanks: what stands before the first blank is tried, then before the next,
+ * until there is a file - CreateProcess does so, but NT 3.1 does not know the long
+ * names on its FAT, and REXCORE looked at the first piece alone (measured: the
+ * setup of the .NET Framework 3.0 starts C:\\WINNT31\\Microsoft.NET\\Framework\\v3.0\\
+ * Windows Communication Foundation\\ServiceModelReg.exe /r ... that way).
+ * file: its name for the system; the number of characters of cmd it takes, 0 = no
+ * blank in it, or no such file */
+static int bare_prog_a(const char *cmd, char *file)
+{
+    char t[MAX_PATH * 2 + 8]; int i, k, dir = 0, blank = 0; DWORD a;
+    for (i = 0; i < MAX_PATH * 2; i++) {
+        if (cmd[i] && cmd[i] != ' ' && cmd[i] != '\t') { if (cmd[i] == '\\' || cmd[i] == '/' || cmd[i] == ':') dir = 1; t[i] = cmd[i]; continue; }
+        if (!dir) return 0;                            /* (a name alone is searched for by the system) */
+        for (k = 0; k < 2 && i && t[i - 1] != ' ' && t[i - 1] != '\t'; k++) {
+            lstrcpyA(t + i, k ? ".exe" : "");
+            if (!lfn_a(t, file)) lstrcpyA(file, t);
+            a = GetFileAttributesA(file);
+            if (a != 0xFFFFFFFFUL && !(a & FILE_ATTRIBUTE_DIRECTORY)) return blank ? i : 0;
+        }
+        if (!cmd[i]) return 0;
+        t[i] = cmd[i]; blank = 1;
+    }
+    return 0;
+}
 static int lfn_cmd_a(const char *cmd, char *out, int cap)
 {
     char tok[MAX_PATH * 2], sh[MAX_PATH * 2]; const char *p = cmd, *rest; int n = 0, q = 0;
     if (!cmd) return 0;
     while (*p == ' ' || *p == '\t') p++;
     if (*p == '"') { q = 1; p++; while (*p && *p != '"' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = *p == '"' ? p + 1 : p; }
-    else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
+    else if ((n = bare_prog_a(p, sh)) != 0) {
+        rest = p + n; q = strchr(sh, ' ') != NULL;
+        if (lstrlenA(sh) + lstrlenA(rest) + 3 >= cap) return 0;
+        lstrcpyA(out, q ? "\"" : ""); lstrcatA(out, sh); if (q) lstrcatA(out, "\""); lstrcatA(out, rest);
+        return 1;
+    } else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
     tok[n] = 0;
     if (!n) return 0;
     if (!lfn_a(tok, sh)) {
@@ -2373,12 +2403,13 @@ static const char *inuse_of(const char *name, char *out)
  * the first token of the command line, searched as CreateProcess does */
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
 {
-    char tok[MAX_PATH], *fp; int n = 0;
+    char tok[MAX_PATH], lt[MAX_PATH * 2 + 8], *fp; int n = 0;
     if (app && app[0]) rex_strlcpy(tok, app, MAX_PATH);
     else if (cmd) {
         const char *p = cmd;
         while (*p == ' ' || *p == '\t') p++;
         if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) tok[n++] = *p++; }
+        else if (bare_prog_a(p, lt) && lstrlenA(lt) < MAX_PATH) { lstrcpyA(tok, lt); n = lstrlenA(tok); }
         else while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH - 1) tok[n++] = *p++;
         tok[n] = 0;
     } else return 0;
