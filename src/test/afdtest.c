@@ -51,7 +51,7 @@ int main(int argc, char **argv)
     u.s = nm; u.n = (USHORT)(lstrlenW(nm) * 2); u.max = u.n + 2; memset(&oa, 0, sizeof oa); oa.len = sizeof oa; oa.name = &u; port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
     st = p_cf(&dev, SYNCHRONIZE, &oa, &io, NULL, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, 1 /* FILE_OPEN */, 0, NULL, 0); check(st == 0, "the device opened: %lX", (DWORD)st); if (st) goto end;
     check(CreateIoCompletionPort(dev, port, 7, 0) == port, "its completion port: error %lu", GetLastError());
-    check(SetFileCompletionNotificationModes(dev, 2 /* FILE_SKIP_SET_EVENT_ON_HANDLE */), "notification mode: error %lu", GetLastError());
+    { BOOL (WINAPI *sm)(HANDLE, UCHAR) = (BOOL (WINAPI *)(HANDLE, UCHAR))GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetFileCompletionNotificationModes"); check(sm && sm(dev, 2 /* FILE_SKIP_SET_EVENT_ON_HANDLE */), "notification mode: error %lu", GetLastError()); }
     /* a connection to accept, made later */
     l = listener(&la); st = ask(&a, l, 0x1A9, -1); check(st == 0x103, "poll of a listener: %lX (expected 103)", (DWORD)st); check(!got(100), "nothing before there is a connection");
     th = CreateThread(NULL, 0, later, &la, 0, &id); t0 = GetTickCount(); want("a connection to accept", &a, 0x80, 5000); check(GetTickCount() - t0 < 2500, "after %lu ms (it was made after 300)", GetTickCount() - t0); WaitForSingleObject(th, 5000);
