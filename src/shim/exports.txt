@@ -3889,6 +3889,12 @@ CommDlgExtendedError                     rex_CommDlgExtendedError
 # shimapi158.c: dialog units of Windows 95 and plain brushes on NT 3.x
 MapDialogRect                            rex_MapDialogRect
 CreateSolidBrush                         rex_CreateSolidBrush
+# shimapi261.c: a true-colour view of displays with few colours
+GetDeviceCaps                            rex_GetDeviceCaps
+# shimapi261.c: CreateDIBitmap with colour masks
+CreateDIBitmap                           rex_CreateDIBitmap
+# shimapi261.c: EnableScrollBar (src/shim/shimapi80.c)
+EnableScrollBar                          rex_EnableScrollBar
 # shimapi190.c: ICMP echo and TransmitFile
 IcmpCreateFile                           rex_IcmpCreateFile
 IcmpCloseHandle                          rex_IcmpCloseHandle

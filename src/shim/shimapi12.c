@@ -716,10 +716,10 @@ REXAPI BOOL WINAPI rex_GetScrollInfo(HWND h, int bar, RX12_SI *si)
     if (si->fMask & (4 | 16)) si->nPos = si->nTrackPos = GetScrollPos(h, bar);
     return TRUE;
 }
+BOOL WINAPI rex_EnableScrollBar(HWND h, UINT bar, UINT arrows);     /* shimapi80.c */
 REXAPI int WINAPI rex_SetScrollInfo(HWND h, int bar, const RX12_SI *si, BOOL redraw)
 {
     typedef int (WINAPI *P)(HWND, int, const RX12_SI *, BOOL);
-    typedef BOOL (WINAPI *PE)(HWND, UINT, UINT);
     P n = (P)U32("SetScrollInfo");
     RX12_SB *b; int lo, hi, mx, pos, oldpos, need;
     if (n) return n(h, bar, si, redraw);
@@ -738,11 +738,10 @@ REXAPI int WINAPI rex_SetScrollInfo(HWND h, int bar, const RX12_SI *si, BOOL red
     GetScrollRange(h, bar, &lo, &hi);
     if (need) {
         if (lo != b->min || hi != mx) SetScrollRange(h, bar, b->min, mx, FALSE);
-        if (si->fMask & 8) { PE e = (PE)U32("EnableScrollBar"); if (e) e(h, (UINT)bar, 0 /* ESB_ENABLE_BOTH */); }
+        if (si->fMask & 8) rex_EnableScrollBar(h, (UINT)bar, 0 /* ESB_ENABLE_BOTH */);
     } else if (si->fMask & 8) {                                           /* SIF_DISABLENOSCROLL */
-        PE e = (PE)U32("EnableScrollBar");
         if (lo == hi) SetScrollRange(h, bar, 0, 1, FALSE);
-        if (e) e(h, (UINT)bar, 3 /* ESB_DISABLE_BOTH */);
+        rex_EnableScrollBar(h, (UINT)bar, 3 /* ESB_DISABLE_BOTH */);
     } else if (lo != hi) SetScrollRange(h, bar, b->min, b->min, FALSE);   /* hides the bar */
     if (pos != oldpos || redraw) SetScrollPos(h, bar, pos, redraw);
     return GetScrollPos(h, bar);

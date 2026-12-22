@@ -945,6 +945,12 @@ static const char *const REX_SHIM_APIS[] = {
     "CommDlgExtendedError",
     /* batch 158: dialog units of Windows 95 and plain brushes on NT 3.x */
     "MapDialogRect", "CreateSolidBrush",
+    /* batch 261: a true-colour view of displays with few colours */
+    "GetDeviceCaps",
+    /* batch 261: CreateDIBitmap with colour masks */
+    "CreateDIBitmap",
+    /* batch 261: EnableScrollBar (src/shim/shimapi80.c) */
+    "EnableScrollBar",
     /* batch 190: ICMP echo and TransmitFile */
     "IcmpCreateFile", "IcmpCloseHandle", "IcmpSendEcho", "IcmpSendEcho2", "IcmpSendEcho2Ex", "IcmpParseReplies", "Icmp6CreateFile", "Icmp6SendEcho2", "Icmp6ParseReplies", "TransmitFile",
     /* batch 205: information classes of processes and threads, processors, contexts, monitors' resolution */
