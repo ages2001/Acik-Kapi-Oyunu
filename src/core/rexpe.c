@@ -2136,11 +2136,24 @@ done:
  *
  * Position independent: no base relocation is needed.  REXPE_OK when the
  * stub is in place (or was already), REXPE_ERR_NOTFOUND when the image is
- * not such a DLL. */
+ * not such a DLL.
+ *
+ * rexpe_set_tlscb (Windows NT 3.x): the callbacks are REXCORE's to call, for
+ * every such DLL.  NT 3.1's NTDLL calls those of a DLL loaded at run time as
+ * well, or does not, by what the heap block of its module entry held before:
+ * the field that decides (TlsIndex) is never written for such a DLL (read in
+ * LdrpAllocateDataTableEntry, 7400h, and LdrShutdownThread, 569Fh).  Called by
+ * both, Chrome 159's thread end ran twice and copied from address 0 - "tab
+ * crashed", in some processes and not in others.  So the directory names an
+ * empty list, and the real one's address stands before it, beside the stub:
+ *     "REXT", RVA of the list, 0 */
+static int g_tlscb;
+void rexpe_set_tlscb(int on) { g_tlscb = on; }
 int rexpe_tls_entry(const char *path)
 {
+    long cbo = -1; u32 cbv = 0;
     PEV v; int rc, i, last = -1, q, k = 0, grow = 0, stub_sec = -1; long io, eo, chain_at = -1;
-    u32 slot = 0, ep, used, stubrva, newimg, chain_rva = 0, inner = 0, target; u8 c[48]; long rel;
+    u32 slot = 0, ep, used, stubrva, newimg, chain_rva = 0, inner = 0, target; u8 c[64]; long rel;
     SECH *s; FILE *f;
     rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
@@ -2195,7 +2208,7 @@ int rexpe_tls_entry(const char *path)
     rc = REXPE_ERR_FORMAT;
     if (rva2off(&v, s->VirtualAddress) < 0) goto done;         /* reads the section */
     used = alignup(s->VirtualSize, 4);
-    if (used + 40 > s->SizeOfRawData) {
+    if (used + 52 > s->SizeOfRawData) {
         /* no room left in the section's file data: one more file block, when the section ends the file */
         if (s->PointerToRawData + s->SizeOfRawData != (u32)v.size || !v.filealign) goto done;
         used = s->SizeOfRawData; grow = 1;
@@ -2213,6 +2226,16 @@ int rexpe_tls_entry(const char *path)
     } else {
         c[k++] = 0xB8; c[k++] = 1; c[k++] = 0; c[k++] = 0; c[k++] = 0;
         c[k++] = 0xC2; c[k++] = 0x0C; c[k++] = 0;
+    }
+    if (g_tlscb && (cbo = pe_peek(&v, v.dd[9].VirtualAddress, 24)) >= 0) {
+        u32 cb = *(u32 *)(v.base + cbo + 12);
+        if (!cb) cbo = -1;
+        else {
+            while (k & 3) c[k++] = 0xCC;
+            cb -= *(u32 *)(v.opt + 28);
+            memcpy(c + k, "REXT", 4); memcpy(c + k + 4, &cb, 4); memset(c + k + 8, 0, 4);
+            k += 12; cbv = *(u32 *)(v.opt + 28) + stubrva + (u32)k - 4; cbo += 12;
+        }
     }
     if (!grow) memcpy(v.base + s->PointerToRawData + used, c, (size_t)k);
     else s->SizeOfRawData += v.filealign;
@@ -2233,6 +2256,11 @@ int rexpe_tls_entry(const char *path)
         if (!f) rc = REXPE_ERR_WRITE;
         else { memcpy(blk, c, (size_t)k); if (fwrite(blk, 1, v.filealign, f) != v.filealign) rc = REXPE_ERR_WRITE; fclose(f); }
         free(blk);
+    }
+    if (rc == REXPE_OK && cbo >= 0) {        /* (last: an address in the image, so its relocation stays right) */
+        f = fopen(path, "r+b");
+        if (!f || fseek(f, cbo, SEEK_SET) || fwrite(&cbv, 4, 1, f) != 1) rc = REXPE_ERR_WRITE;
+        if (f && fclose(f)) rc = REXPE_ERR_WRITE;
     }
 done:
     pe_close(&v);

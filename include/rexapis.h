@@ -496,7 +496,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 24c: the access-control helpers of NT 4.0 on NT 3.x and 9x (the W / handle forms: above) */
     "SetEntriesInAclA", "GetExplicitEntriesFromAclA", "GetExplicitEntriesFromAclW", "GetNamedSecurityInfoA", "SetNamedSecurityInfoA",
     /* process ids as on Windows NT, for Windows 9x (src/common/rexpid.h) */
-    "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "TerminateProcess",
+    "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "TerminateProcess", "GetExitCodeProcess",
     "CryptDuplicateHash",
     /* batch 10: USERENV profile folders */
     "GetUserProfileDirectoryA", "GetUserProfileDirectoryW", "GetProfilesDirectoryA", "GetProfilesDirectoryW",

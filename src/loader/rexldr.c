@@ -470,7 +470,9 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             rexpe_set_delay_keep(NULL, 0);
             if (rc != REXPE_OK) return rc;
             if (np) {
-                int tr = rexpe_tls_entry(dst), th = 0;
+                int tr, th = 0;
+                rexpe_set_tlscb(tier == REX_TIER_NT31 || tier == REX_TIER_NT35);
+                tr = rexpe_tls_entry(dst);
                 if (tr == REXPE_OK && (GetVersion() & 0x80000000UL)) th = rexpe_tls_hide(dst);      /* Windows 95 loads no DLL with a TLS directory later */
                 ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, (DWORD)th);
             }

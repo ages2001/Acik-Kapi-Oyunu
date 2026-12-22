@@ -38,6 +38,7 @@ SetProcessDEPPolicy                      rex_SetProcessDEPPolicy
 GetCurrentProcessId                      rex_GetCurrentProcessId
 OpenProcess                              rex_OpenProcess
 TerminateProcess                         rex_TerminateProcess
+GetExitCodeProcess                       rex_GetExitCodeProcess
 GetWindowThreadProcessId                 rex_GetWindowThreadProcessId
 GetModuleHandleExA                       rex_GetModuleHandleExA
 GetLongPathNameA                         rex_GetLongPathNameA

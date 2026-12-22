@@ -1095,7 +1095,7 @@ static void install_hooks(void)
  *   Windows NT   every thread's TLS vector (TEB + 2Ch) is replaced, when the
  *                thread starts, by one with room for 64 more modules; a new
  *                module gets the next index and a block (template + zero
- *                fill, 16-byte aligned) in every thread, existing and
+ *                fill, aligned as the linker noted) in every thread, existing and
  *                future ones.
  *   Windows 9x   that vector is the thread's TlsAlloc array: the index is a
  *                TlsAlloc slot and the block its value, written for every
@@ -1106,7 +1106,9 @@ static void install_hooks(void)
  *                process; those are REXCORE's too, then.
  * The module's TLS callbacks are called as a loader with TLS support does.
  * Modules that were there when the process started are the loader's own and
- * are left alone.  x86 only.
+ * are left alone.  On Windows NT 3.x REXCORE calls the callbacks of every
+ * prepared DLL: its loader finds an empty list (rexpe_tls_entry says why).
+ * x86 only.
  */
 #ifndef _WIN64
 #ifdef __WATCOMC__
@@ -1145,16 +1147,24 @@ static const RX_TLSDIR *tls_dir2(HMODULE m, int *kind)
     return rva ? (const RX_TLSDIR *)(b + rva) : NULL;
 }
 static const RX_TLSDIR *tls_dir(HMODULE m) { int k; return tls_dir2(m, &k); }
+/* the module's list of callbacks; *own: the loader was given an empty one, the address of the real one stands before that */
+static RX_TLSCB *tls_calls(HMODULE m, const RX_TLSDIR *d, int *own)
+{
+    const DWORD *c = (const DWORD *)(ULONG_PTR)d->callbacks;
+    *own = c && !IsBadReadPtr(c - 2, 12) && c[-2] == 0x54584552UL /* "REXT" */ && !c[0];
+    return *own ? (RX_TLSCB *)((BYTE *)m + c[-1]) : (RX_TLSCB *)c;
+}
 static void tls_free_block(void *al) { if (al) HeapFree(GetProcessHeap(), 0, ((void **)al)[-1]); }
 /* thread t's block for module slot i (g_tls_cs held) */
 static void tls_block(RX_TLSTHR *t, int i)
 {
-    const RX_TLSDIR *d = tls_dir(g_tls_mod[i].mod); DWORD sz; BYTE *raw, *al;
+    const RX_TLSDIR *d = tls_dir(g_tls_mod[i].mod); DWORD sz, a; BYTE *raw, *al;
     if (!d || t->blk[i]) return;
     sz = (d->end - d->start) + d->zerofill;
-    raw = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sz + 32);
+    a = (d->chars >> 20) & 15; a = a > 5 ? 1UL << (a - 1) : 16;          /* what the linker noted (Chrome: 32), 16 at least */
+    raw = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sz + a + 16);
     if (!raw) return;
-    al = (BYTE *)(((DWORD)(ULONG_PTR)raw + 4 + 15) & ~15UL);
+    al = (BYTE *)(((DWORD)(ULONG_PTR)raw + 4 + a - 1) & ~(a - 1));
     ((void **)al)[-1] = raw;
     if (d->end > d->start) memcpy(al, (const void *)(ULONG_PTR)d->start, d->end - d->start);
     t->blk[i] = al;
@@ -1244,11 +1254,12 @@ static void tls_startup(void)
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
 {
 #ifndef _WIN64
-    const RX_TLSDIR *d; int i, slot = -1, kind; RX_TLSTHR *t;
+    const RX_TLSDIR *d; int i, slot = -1, kind, own; RX_TLSTHR *t; RX_TLSCB *cb;
     if (!g_tls_ready) return;
     d = tls_dir2(m, &kind);
     if (!d) return;
-    if (!kind) for (i = 0; i < g_tls_nstart; i++) if (g_tls_start[i] == m) return;          /* the loader's own */
+    cb = tls_calls(m, d, &own);
+    if (!kind) for (i = 0; i < g_tls_nstart; i++) if (g_tls_start[i] == m) { if (own) goto calls; return; }          /* the loader's own */
     if (kind == 2) goto calls;
     EnterCriticalSection(&g_tls_cs);
     for (i = 0; i < TLS_DYN; i++) if (g_tls_mod[i].live && g_tls_mod[i].mod == m) { slot = i; break; }
@@ -1280,10 +1291,7 @@ __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID re
         else if (!t->blk[slot]) { EnterCriticalSection(&g_tls_cs); tls_block(t, slot); LeaveCriticalSection(&g_tls_cs); }
     }
 calls:
-    if (d->callbacks) {
-        RX_TLSCB *cb = (RX_TLSCB *)(ULONG_PTR)d->callbacks;
-        while (!IsBadReadPtr(cb, sizeof *cb) && *cb) { (*cb)(m, reason, resv); cb++; }
-    }
+    if (cb) while (!IsBadReadPtr(cb, sizeof *cb) && *cb) { (*cb)(m, reason, resv); cb++; }
 #else
     (void)m; (void)reason; (void)resv;
 #endif
