@@ -624,6 +624,12 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumFontFamiliesW",
     /* batch 108: font names of later systems, GDI+ halftone palette */
     "GdipCreateHalftonePalette",
+    /* batch 109: ExpandEnvironmentStrings with a large buffer before Windows 2000 */
+    "ExpandEnvironmentStringsA", "ExpandEnvironmentStringsW",
+    /* batch 110: waitable timers, context help ids, UI languages, computer object names */
+    "CreateWaitableTimerA", "CreateWaitableTimerW", "CreateWaitableTimerExA", "OpenWaitableTimerA", "OpenWaitableTimerW", "SetWaitableTimer", "CancelWaitableTimer", "SetWindowContextHelpId", "GetWindowContextHelpId", "SetMenuContextHelpId", "GetMenuContextHelpId", "EnumUILanguagesA", "EnumUILanguagesW", "GetComputerObjectNameA", "GetComputerObjectNameW",
+    /* batch 111: reading INF files (SETUPAPI) */
+    "SetupOpenInfFileA", "SetupOpenInfFileW", "SetupOpenAppendInfFileA", "SetupOpenAppendInfFileW", "SetupCloseInfFile", "SetupFindFirstLineA", "SetupFindFirstLineW", "SetupFindNextLine", "SetupFindNextMatchLineA", "SetupFindNextMatchLineW", "SetupGetLineByIndexA", "SetupGetLineByIndexW", "SetupGetLineCountA", "SetupGetLineCountW", "SetupGetLineTextA", "SetupGetLineTextW", "SetupGetFieldCount", "SetupGetStringFieldA", "SetupGetStringFieldW", "SetupGetIntField", "SetupGetMultiSzFieldA", "SetupGetMultiSzFieldW", "SetupGetBinaryField", "SetupEnumInfSectionsA", "SetupEnumInfSectionsW", "SetupSetDirectoryIdA", "SetupSetDirectoryIdW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

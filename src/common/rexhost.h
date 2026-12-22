@@ -127,6 +127,15 @@ static int rexh_fontsub(const char *fn)
     return !lstrcmpA(fn, "EnumFontFamiliesW");
 }
 
+/* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+static int rexh_env(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !lstrcmpA(fn, "ExpandEnvironmentStringsA") || !lstrcmpA(fn, "ExpandEnvironmentStringsW");
+}
+
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
  * hidden prefixes) and the answer to WM_NOTIFYFORMAT: USER32 of NT 3.1 / 3.5
  * has neither, the common controls need both (src/shim/shimapi22.c). */
@@ -594,11 +603,13 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
            !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
 }
-/* VERSION.DLL's file functions on NT 3.1: the long names of FAT drives (shimapi90.c) */
+/* VERSION.DLL's file functions before Windows 2000: the long names of FAT
+ * drives (NT 3.1), the 16-bit system files without version information (NT
+ * 3.x), the runtime DLLs the system folder has not (shimapi90.c) */
 static int rexh_lfn(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
     return !lstrcmpA(fn, "GetFileVersionInfoSizeW") || !lstrcmpA(fn, "GetFileVersionInfoW") ||
            !lstrcmpA(fn, "GetFileVersionInfoSizeA") || !lstrcmpA(fn, "GetFileVersionInfoA");
 }
@@ -662,6 +673,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
+    if (fn[0] != '#' && rexh_env(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;

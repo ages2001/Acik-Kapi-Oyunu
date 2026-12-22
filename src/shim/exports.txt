@@ -2160,6 +2160,53 @@ IsNetDrive                               rex_IsNetDrive
 EnumFontFamiliesW                        rex_EnumFontFamiliesW
 # shimapi108.c: font names of later systems, GDI+ halftone palette
 GdipCreateHalftonePalette                rex_GdipCreateHalftonePalette
+# shimapi109.c: ExpandEnvironmentStrings with a large buffer before Windows 2000
+ExpandEnvironmentStringsA                rex_ExpandEnvironmentStringsA
+ExpandEnvironmentStringsW                rex_ExpandEnvironmentStringsW
+# shimapi110.c: waitable timers, context help ids, UI languages, computer object names
+CreateWaitableTimerA                     rex_CreateWaitableTimerA
+CreateWaitableTimerW                     rex_CreateWaitableTimerW
+CreateWaitableTimerExA                   rex_CreateWaitableTimerExA
+OpenWaitableTimerA                       rex_OpenWaitableTimerA
+OpenWaitableTimerW                       rex_OpenWaitableTimerW
+SetWaitableTimer                         rex_SetWaitableTimer
+CancelWaitableTimer                      rex_CancelWaitableTimer
+SetWindowContextHelpId                   rex_SetWindowContextHelpId
+GetWindowContextHelpId                   rex_GetWindowContextHelpId
+SetMenuContextHelpId                     rex_SetMenuContextHelpId
+GetMenuContextHelpId                     rex_GetMenuContextHelpId
+EnumUILanguagesA                         rex_EnumUILanguagesA
+EnumUILanguagesW                         rex_EnumUILanguagesW
+GetComputerObjectNameA                   rex_GetComputerObjectNameA
+GetComputerObjectNameW                   rex_GetComputerObjectNameW
+# shimapi111.c: reading INF files (SETUPAPI)
+SetupOpenInfFileA                        rex_SetupOpenInfFileA
+SetupOpenInfFileW                        rex_SetupOpenInfFileW
+SetupOpenAppendInfFileA                  rex_SetupOpenAppendInfFileA
+SetupOpenAppendInfFileW                  rex_SetupOpenAppendInfFileW
+SetupCloseInfFile                        rex_SetupCloseInfFile
+SetupFindFirstLineA                      rex_SetupFindFirstLineA
+SetupFindFirstLineW                      rex_SetupFindFirstLineW
+SetupFindNextLine                        rex_SetupFindNextLine
+SetupFindNextMatchLineA                  rex_SetupFindNextMatchLineA
+SetupFindNextMatchLineW                  rex_SetupFindNextMatchLineW
+SetupGetLineByIndexA                     rex_SetupGetLineByIndexA
+SetupGetLineByIndexW                     rex_SetupGetLineByIndexW
+SetupGetLineCountA                       rex_SetupGetLineCountA
+SetupGetLineCountW                       rex_SetupGetLineCountW
+SetupGetLineTextA                        rex_SetupGetLineTextA
+SetupGetLineTextW                        rex_SetupGetLineTextW
+SetupGetFieldCount                       rex_SetupGetFieldCount
+SetupGetStringFieldA                     rex_SetupGetStringFieldA
+SetupGetStringFieldW                     rex_SetupGetStringFieldW
+SetupGetIntField                         rex_SetupGetIntField
+SetupGetMultiSzFieldA                    rex_SetupGetMultiSzFieldA
+SetupGetMultiSzFieldW                    rex_SetupGetMultiSzFieldW
+SetupGetBinaryField                      rex_SetupGetBinaryField
+SetupEnumInfSectionsA                    rex_SetupEnumInfSectionsA
+SetupEnumInfSectionsW                    rex_SetupEnumInfSectionsW
+SetupSetDirectoryIdA                     rex_SetupSetDirectoryIdA
+SetupSetDirectoryIdW                     rex_SetupSetDirectoryIdW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -3394,7 +3441,6 @@ ApplicationRecoveryInProgress                    rexb_ApplicationRecoveryInProgr
 BindIoCompletionCallback                         rexb_BindIoCompletionCallback
 CancelDeviceWakeupRequest                        rexb_CancelDeviceWakeupRequest
 CancelTimerQueueTimer                            rexb_CancelTimerQueueTimer
-CancelWaitableTimer                              rexb_CancelWaitableTimer
 ChangeTimerQueueTimer                            rexb_ChangeTimerQueueTimer
 CheckNameLegalDOS8Dot3A                          rexb_CheckNameLegalDOS8Dot3A
 CheckNameLegalDOS8Dot3W                          rexb_CheckNameLegalDOS8Dot3W
@@ -3433,9 +3479,6 @@ CreateThreadpool                                 rexb_CreateThreadpool
 CreateThreadpoolCleanupGroup                     rexb_CreateThreadpoolCleanupGroup
 CreateThreadpoolIo                               rexb_CreateThreadpoolIo
 CreateTimerQueue                                 rexb_CreateTimerQueue
-CreateWaitableTimerA                             rexb_CreateWaitableTimerA
-CreateWaitableTimerExA                           rexb_CreateWaitableTimerExA
-CreateWaitableTimerW                             rexb_CreateWaitableTimerW
 DebugActiveProcessStop                           rexb_DebugActiveProcessStop
 DebugBreakProcess                                rexb_DebugBreakProcess
 DebugSetProcessKillOnExit                        rexb_DebugSetProcessKillOnExit
@@ -3476,8 +3519,6 @@ EnumSystemLanguageGroupsW                        rexb_EnumSystemLanguageGroupsW
 EnumTimeFormatsA                                 rexb_EnumTimeFormatsA
 EnumTimeFormatsEx                                rexb_EnumTimeFormatsEx
 EnumTimeFormatsW                                 rexb_EnumTimeFormatsW
-EnumUILanguagesA                                 rexb_EnumUILanguagesA
-EnumUILanguagesW                                 rexb_EnumUILanguagesW
 FindActCtxSectionGuid                            rexb_FindActCtxSectionGuid
 FindActCtxSectionStringA                         rexb_FindActCtxSectionStringA
 FindActCtxSectionStringW                         rexb_FindActCtxSectionStringW
@@ -3640,8 +3681,6 @@ NotifyUILanguageChange                           rexb_NotifyUILanguageChange
 OpenFileById                                     rexb_OpenFileById
 OpenPrivateNamespaceA                            rexb_OpenPrivateNamespaceA
 OpenPrivateNamespaceW                            rexb_OpenPrivateNamespaceW
-OpenWaitableTimerA                               rexb_OpenWaitableTimerA
-OpenWaitableTimerW                               rexb_OpenWaitableTimerW
 PrefetchVirtualMemory                            rexb_PrefetchVirtualMemory
 QueryActCtxSettingsW                             rexb_QueryActCtxSettingsW
 QueryActCtxW                                     rexb_QueryActCtxW
@@ -3715,7 +3754,6 @@ SetTimerQueueTimer                               rexb_SetTimerQueueTimer
 SetUserGeoID                                     rexb_SetUserGeoID
 SetVolumeMountPointA                             rexb_SetVolumeMountPointA
 SetVolumeMountPointW                             rexb_SetVolumeMountPointW
-SetWaitableTimer                                 rexb_SetWaitableTimer
 SetXStateFeaturesMask                            rexb_SetXStateFeaturesMask
 SystemTimeToTzSpecificLocalTimeEx                rexb_SystemTimeToTzSpecificLocalTimeEx
 TzSpecificLocalTimeToSystemTimeEx                rexb_TzSpecificLocalTimeToSystemTimeEx
@@ -5310,18 +5348,10 @@ SetupDiSetSelectedDriverW                        rexb_SetupDiSetSelectedDriverW
 SetupDiUnremoveDevice                            rexb_SetupDiUnremoveDevice
 SetupDuplicateDiskSpaceListA                     rexb_SetupDuplicateDiskSpaceListA
 SetupDuplicateDiskSpaceListW                     rexb_SetupDuplicateDiskSpaceListW
-SetupEnumInfSectionsA                            rexb_SetupEnumInfSectionsA
-SetupEnumInfSectionsW                            rexb_SetupEnumInfSectionsW
-SetupFindFirstLineA                              rexb_SetupFindFirstLineA
-SetupFindFirstLineW                              rexb_SetupFindFirstLineW
-SetupFindNextLine                                rexb_SetupFindNextLine
-SetupFindNextMatchLineA                          rexb_SetupFindNextMatchLineA
-SetupFindNextMatchLineW                          rexb_SetupFindNextMatchLineW
 SetupFreeSourceListA                             rexb_SetupFreeSourceListA
 SetupFreeSourceListW                             rexb_SetupFreeSourceListW
 SetupGetBackupInformationA                       rexb_SetupGetBackupInformationA
 SetupGetBackupInformationW                       rexb_SetupGetBackupInformationW
-SetupGetBinaryField                              rexb_SetupGetBinaryField
 SetupGetFileCompressionInfoExA                   rexb_SetupGetFileCompressionInfoExA
 SetupGetFileCompressionInfoExW                   rexb_SetupGetFileCompressionInfoExW
 SetupGetFileQueueCount                           rexb_SetupGetFileQueueCount
@@ -5330,13 +5360,6 @@ SetupGetInfFileListA                             rexb_SetupGetInfFileListA
 SetupGetInfFileListW                             rexb_SetupGetInfFileListW
 SetupGetInfInformationA                          rexb_SetupGetInfInformationA
 SetupGetInfInformationW                          rexb_SetupGetInfInformationW
-SetupGetIntField                                 rexb_SetupGetIntField
-SetupGetLineByIndexA                             rexb_SetupGetLineByIndexA
-SetupGetLineByIndexW                             rexb_SetupGetLineByIndexW
-SetupGetLineTextA                                rexb_SetupGetLineTextA
-SetupGetLineTextW                                rexb_SetupGetLineTextW
-SetupGetMultiSzFieldA                            rexb_SetupGetMultiSzFieldA
-SetupGetMultiSzFieldW                            rexb_SetupGetMultiSzFieldW
 SetupGetNonInteractiveMode                       rexb_SetupGetNonInteractiveMode
 SetupGetSourceFileLocationA                      rexb_SetupGetSourceFileLocationA
 SetupGetSourceFileLocationW                      rexb_SetupGetSourceFileLocationW
@@ -5344,8 +5367,6 @@ SetupGetSourceFileSizeA                          rexb_SetupGetSourceFileSizeA
 SetupGetSourceFileSizeW                          rexb_SetupGetSourceFileSizeW
 SetupGetSourceInfoA                              rexb_SetupGetSourceInfoA
 SetupGetSourceInfoW                              rexb_SetupGetSourceInfoW
-SetupGetStringFieldA                             rexb_SetupGetStringFieldA
-SetupGetStringFieldW                             rexb_SetupGetStringFieldW
 SetupGetTargetPathA                              rexb_SetupGetTargetPathA
 SetupGetTargetPathW                              rexb_SetupGetTargetPathW
 SetupInitDefaultQueueCallback                    rexb_SetupInitDefaultQueueCallback
@@ -5370,11 +5391,7 @@ SetupLogErrorA                                   rexb_SetupLogErrorA
 SetupLogErrorW                                   rexb_SetupLogErrorW
 SetupLogFileA                                    rexb_SetupLogFileA
 SetupLogFileW                                    rexb_SetupLogFileW
-SetupOpenAppendInfFileA                          rexb_SetupOpenAppendInfFileA
-SetupOpenAppendInfFileW                          rexb_SetupOpenAppendInfFileW
 SetupOpenFileQueue                               rexb_SetupOpenFileQueue
-SetupOpenInfFileA                                rexb_SetupOpenInfFileA
-SetupOpenInfFileW                                rexb_SetupOpenInfFileW
 SetupOpenLog                                     rexb_SetupOpenLog
 SetupOpenMasterInf                               rexb_SetupOpenMasterInf
 SetupPrepareQueueForRestoreA                     rexb_SetupPrepareQueueForRestoreA
@@ -5421,10 +5438,8 @@ SetupRemoveSectionFromDiskSpaceListA             rexb_SetupRemoveSectionFromDisk
 SetupRemoveSectionFromDiskSpaceListW             rexb_SetupRemoveSectionFromDiskSpaceListW
 SetupScanFileQueueA                              rexb_SetupScanFileQueueA
 SetupScanFileQueueW                              rexb_SetupScanFileQueueW
-SetupSetDirectoryIdA                             rexb_SetupSetDirectoryIdA
 SetupSetDirectoryIdExA                           rexb_SetupSetDirectoryIdExA
 SetupSetDirectoryIdExW                           rexb_SetupSetDirectoryIdExW
-SetupSetDirectoryIdW                             rexb_SetupSetDirectoryIdW
 SetupSetFileQueueAlternatePlatformA              rexb_SetupSetFileQueueAlternatePlatformA
 SetupSetFileQueueAlternatePlatformW              rexb_SetupSetFileQueueAlternatePlatformW
 SetupSetFileQueueFlags                           rexb_SetupSetFileQueueFlags
@@ -5679,7 +5694,6 @@ GetIconInfoExA                                   rexb_GetIconInfoExA
 GetIconInfoExW                                   rexb_GetIconInfoExW
 GetListBoxInfo                                   rexb_GetListBoxInfo
 GetMenuBarInfo                                   rexb_GetMenuBarInfo
-GetMenuContextHelpId                             rexb_GetMenuContextHelpId
 GetMenuInfo                                      rexb_GetMenuInfo
 GetMenuItemInfoA                                 rexb_GetMenuItemInfoA
 GetMenuItemRect                                  rexb_GetMenuItemRect
@@ -5716,7 +5730,6 @@ GetTitleBarInfo                                  rexb_GetTitleBarInfo
 GetUnpredictedMessagePos                         rexb_GetUnpredictedMessagePos
 GetUpdatedClipboardFormats                       rexb_GetUpdatedClipboardFormats
 GetUserObjectInformationA                        rexb_GetUserObjectInformationA
-GetWindowContextHelpId                           rexb_GetWindowContextHelpId
 GetWindowDisplayAffinity                         rexb_GetWindowDisplayAffinity
 GetWindowDpiAwarenessContext                     rexb_GetWindowDpiAwarenessContext
 GetWindowFeedbackSetting                         rexb_GetWindowFeedbackSetting
@@ -5764,7 +5777,6 @@ SetDialogDpiChangeBehavior                       rexb_SetDialogDpiChangeBehavior
 SetDisplayAutoRotationPreferences                rexb_SetDisplayAutoRotationPreferences
 SetDisplayConfig                                 rexb_SetDisplayConfig
 SetLayeredWindowAttributes                       rexb_SetLayeredWindowAttributes
-SetMenuContextHelpId                             rexb_SetMenuContextHelpId
 SetMenuInfo                                      rexb_SetMenuInfo
 SetMessageExtraInfo                              rexb_SetMessageExtraInfo
 SetPhysicalCursorPos                             rexb_SetPhysicalCursorPos
@@ -5773,7 +5785,6 @@ SetProcessRestrictionExemption                   rexb_SetProcessRestrictionExemp
 SetThreadDpiAwarenessContext                     rexb_SetThreadDpiAwarenessContext
 SetUserObjectInformationA                        rexb_SetUserObjectInformationA
 SetUserObjectInformationW                        rexb_SetUserObjectInformationW
-SetWindowContextHelpId                           rexb_SetWindowContextHelpId
 SetWindowDisplayAffinity                         rexb_SetWindowDisplayAffinity
 SetWindowFeedbackSetting                         rexb_SetWindowFeedbackSetting
 ShowWindowAsync                                  rexb_ShowWindowAsync

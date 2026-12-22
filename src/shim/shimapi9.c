@@ -492,6 +492,19 @@ static DWORD rrf_bit(DWORD type)
     return 0;
 }
 
+/* RegQueryValueEx as the program itself gets it: REXCORE's (NT 3.x' missing
+ * arguments, the version values of the compatibility mode) when it is there */
+static LONG query9(HKEY k, LPCWSTR n, LPDWORD t, LPBYTE d, LPDWORD cb)
+{
+    typedef LONG (WINAPI *P)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+    static P p;
+    if (!p) {
+        HMODULE c = GetModuleHandleA("REXCORE.DLL");
+        p = c ? (P)GetProcAddress(c, "RegQueryValueExW") : NULL;
+        if (!p) p = RegQueryValueExW;
+    }
+    return p(k, n, NULL, t, d, cb);
+}
 REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD flags,
                                     LPDWORD ptype, PVOID data, LPDWORD pcb)
 {
@@ -502,7 +515,7 @@ REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD fl
         if (r != ERROR_SUCCESS) return r;
     }
     cb = cap;
-    r = RegQueryValueExW(k, val, NULL, &type, (LPBYTE)data, data ? &cb : &cb);
+    r = query9(k, val, &type, (LPBYTE)data, &cb);
     if (r == ERROR_SUCCESS || r == ERROR_MORE_DATA) {
         DWORD allowed = flags & 0x0000FFFF;
         DWORD bit = rrf_bit(type);
