@@ -81,6 +81,7 @@ static int rexh_glyphs(const char *fn)
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "GetGlyphOutlineA");          /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 3 && !rexl_ncmp(fn, "GetFontData")) return 1;                 /* (tables that are not there, remembered) */
     return 0;
 }
 

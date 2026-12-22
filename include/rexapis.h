@@ -415,7 +415,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW", "TabbedTextOutA", "TabbedTextOutW",
     "GrayStringA", "GrayStringW", "ScrollDC",
     /* batch 18: text by glyph index */
-    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA",
+    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA", "GetFontData",
     /* batch 19: found by the import sweep */
     "InterlockedCompareExchange", "EnumSystemLocalesA", "GetStringTypeExW", "GetBinaryTypeA",
     "GetBinaryTypeW", "IsTextUnicode", "RegisterClassExA", "GetClassInfoExA",

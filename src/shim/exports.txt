@@ -3712,6 +3712,8 @@ ldap_count_values                        rex_ldap_count_values
 ldap_count_valuesW                       rex_ldap_count_valuesW
 ldap_result2error                        rex_ldap_result2error
 ldap_connect                             rex_ldap_connect
+# shimapi18.c: OpenType tables a font does not have, asked for once
+GetFontData                              rex_GetFontData
 # shimapi95.c: programs as services
 OpenServiceW                             rex_OpenServiceW
 OpenServiceA                             rex_OpenServiceA
