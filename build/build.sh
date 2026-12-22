@@ -467,8 +467,10 @@ build_test() {
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in $(grep -v "^#" src/test/probes.lst); do
-        local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
+    # (src/test/probes.lst: a name and the import libraries it wants on each line)
+    local cl l
+    for t in $(sed '/^#/d;s/ .*//' src/test/probes.lst); do
+        cl=""; for l in $(sed -n "s/^$t  *//p" src/test/probes.lst); do cl="$cl library $l"; done
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \

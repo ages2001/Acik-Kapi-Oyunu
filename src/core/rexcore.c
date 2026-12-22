@@ -467,6 +467,23 @@ static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     return g_shim ? p_GetProcAddress(g_shim, n) : NULL;
 }
+static int nt3x(void);
+/* The system's GetProcAddress.  NT 3.1's has room for 61 characters.  A name
+ * of 62 ends in the lowest byte of the caller's exception list: fs:[0] points
+ * elsewhere from then on, and the program is gone at its next exception; a
+ * longer one is refused with error 87 (both measured).  Such a name is looked
+ * up here in the module's own table.  Java's native methods are exports like
+ * that (_Java_java_net_DualStackPlainDatagramSocketImpl_socketClose@12). */
+static FARPROC sys_gpa(HMODULE mod, LPCSTR name)
+{
+    if (mod && ((ULONG_PTR)name >> 16) != 0 && nt3x() && lstrlenA(name) > 60) {
+        IMAGE_DATA_DIRECTORY *d; DWORD rva = exp_rva(mod, name, &d);
+        if (rva) return (FARPROC)((BYTE *)mod + rva);
+        SetLastError(ERROR_PROC_NOT_FOUND);
+        return NULL;
+    }
+    return p_GetProcAddress ? p_GetProcAddress(mod, name) : NULL;
+}
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
 {
     FARPROC r = sock11_proc(mod, name);
@@ -522,15 +539,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (g_uni) { FARPROC u = p_GetProcAddress(g_uni, name); if (u) return u; }
         }
     }
-    r = p_GetProcAddress ? p_GetProcAddress(mod, name) : NULL;
-    /* NT 3.1 refuses a name of more than some sixty characters (error 87): the
-     * module's table is read here.  (Measured: Java's native methods are such
-     * exports, _Java_java_security_AccessController_getStackAccessControlContext@8;
-     * the virtual machine ended before its first class was ready.) */
-    if (!r && ((ULONG_PTR)name >> 16) != 0 && lstrlenA(name) > 48) {
-        IMAGE_DATA_DIRECTORY *d; DWORD rva = exp_rva(mod, name, &d);
-        if (rva) return (FARPROC)((BYTE *)mod + rva);
-    }
+    r = sys_gpa(mod, name);
     /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
     if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
         const BYTE *c = (const BYTE *)r;
@@ -561,7 +570,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0) {   /* by name, not ordinal */
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) {
-            FARPROC s = p_GetProcAddress(g_shim, name);
+            FARPROC s = sys_gpa(g_shim, name);
             if (s) return s;
         }
     }

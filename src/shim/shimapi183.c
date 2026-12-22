@@ -46,7 +46,9 @@
  * only makes a new one: the program's socket then stands for the new one
  * (real), and every call of this file translates it.
  *
- * Not there: IPv6, sockets shared between processes (WSADuplicateSocket),
+ * IPv6 sockets carry IPv4 (shimapi260.c, in front of the table below).
+ *
+ * Not there: an IPv6 network, sockets shared between processes (WSADuplicateSocket),
  * keep-alive times per socket, DisconnectEx with TF_REUSE_SOCKET,
  * WSASendMsg / WSARecvMsg, quality of service.  (TransmitFile: shimapi190.c)
  *
@@ -122,6 +124,9 @@ static const char *const N183[H_N] = { "accept", "bind", "closesocket", "connect
 static FARPROC h183[H_N];
 static int up183;                   /* 1 = Winsock 1.1 only (this file does the work), 2 = the system has WS2_32, 3 = neither */
 
+void rexsh_v6_hook(FARPROC *socket_, FARPROC *close_, FARPROC *bind_, FARPROC *connect_, FARPROC *accept_, FARPROC *name_, FARPROC *peer_,
+                   FARPROC *recvfrom_, FARPROC *sendto_, FARPROC *set_, FARPROC *get_, FARPROC geterr_, FARPROC seterr_);       /* shimapi260.c */
+int rexsh_v6_shown(void);
 static int init183(void)
 {
     HMODULE m = NULL; char p[MAX_PATH]; UINT n; int i, r = 2; DWORD e;
@@ -136,6 +141,8 @@ static int init183(void)
     }
     for (i = 0; m && i < H_N; i++) h183[i] = GetProcAddress(m, N183[i]);
     if (!m || !h183[H_socket]) r = 3;
+    if (r == 1) rexsh_v6_hook(&h183[H_socket], &h183[H_closesocket], &h183[H_bind], &h183[H_connect], &h183[H_accept], &h183[H_getsockname], &h183[H_getpeername],
+                              &h183[H_recvfrom], &h183[H_sendto], &h183[H_setsockopt], &h183[H_getsockopt], h183[H_geterr], h183[H_seterr]);
     SetLastError(e);
     up183 = r;
     return r;
@@ -253,6 +260,15 @@ static SK *get(SOCK s)              /* also one that was made without us */
     if (k) return k;
     if (HF(PI_GSO, H_getsockopt)(s, 0xFFFF, 0x1008 /* SO_TYPE */, (char *)&t, &n)) return NULL;
     return fresh(s, 2, t, t == 1 ? 6 : t == 2 ? 17 : 0);
+}
+/* recv on a datagram socket that is not connected: Winsock 1.1 of NT 3.1
+ * answers WSAENOTCONN (measured), Winsock 2 gives the next datagram */
+static int recv183(SOCK r, char *b, int n, int fl)
+{
+    int k = HF(PI_RCV, H_recv)(r, b, n, fl), t = 0, l = sizeof t;
+    if (k >= 0 || gete183() != E_NOTCONN) return k;
+    if (HF(PI_GSO, H_getsockopt)(r, 0xFFFF, 0x1008 /* SO_TYPE */, (char *)&t, &l) || t != 2) return err183(E_NOTCONN);
+    return HF(PI_RCF, H_recvfrom)(r, b, n, fl, NULL, NULL);
 }
 static int isconn(SK *k)            /* also when connect() finished behind our back */
 {
@@ -383,7 +399,7 @@ static int step183(SK *k, OP *o, int ev, int e)
         for (;;) {
             while (o->i < o->nb && o->off >= o->b[o->i].len) { o->i++; o->off = 0; }
             if (o->i >= o->nb) break;
-            r = HF(PI_RCV, H_recv)(k->real, o->b[o->i].buf + o->off, (int)(o->b[o->i].len - o->off), (int)(o->fl & 7));
+            r = recv183(k->real, o->b[o->i].buf + o->off, (int)(o->b[o->i].len - o->off), (int)(o->fl & 7));
             if (r < 0) {
                 n = gete183();
                 if (n == E_WOULDBLOCK) {
@@ -469,8 +485,8 @@ static int step183(SK *k, OP *o, int ev, int e)
         if (!a->nb) { ULONG z = 0; HF(PI_IOC, H_ioctlsocket)(nw, (long)0x8004667E, &z); }
         memset(la, 0, sizeof la);
         HF(PI_SAP, H_getsockname)(nw, la, &l2);
-        if (o->ll >= 16) { memset(o->ab + o->rl, 0, o->ll); memcpy(o->ab + o->rl, la, 16); }
-        if (o->al >= 16) { memset(o->ab + o->rl + o->ll, 0, o->al); memcpy(o->ab + o->rl + o->ll, pa, 16); }
+        if (o->ll >= (DWORD)l2) { memset(o->ab + o->rl, 0, o->ll); memcpy(o->ab + o->rl, la, (size_t)l2); }       /* (28 bytes for IPv6) */
+        if (o->al >= (DWORD)pl) { memset(o->ab + o->rl + o->ll, 0, o->al); memcpy(o->ab + o->rl + o->ll, pa, (size_t)pl); }
         if (!o->rl) { finish(k, o, 0, 0); return 1; }
         /* ... and it completes with the first data: from here on it waits on the new socket, but reports for the listener */
         {
@@ -724,15 +740,18 @@ REXAPI int WINAPI rex_setsockopt(SOCK s, int lv, int o, const char *v, int n)
 typedef struct {                    /* WSAPROTOCOL_INFO, the part before the name */
     DWORD f1, f2, f3, f4, prov; GUID id; DWORD cat; int chain; DWORD e[7]; int ver, af, maxsa, minsa, type, proto, protomax, net, sec; DWORD msg, resv;
 } PI183;
-static void proto183(PI183 *p, void *name, int wide, int udp)
+static void proto183(PI183 *p, void *name, int wide, int what)       /* what: 1 UDP, 2 IPv6 */
 {
+    static const GUID id6 = { 0xF9EAB0C0, 0x26D4, 0x11D0, { 0xBB, 0xBF, 0x00, 0xAA, 0x00, 0x6C, 0x34, 0xE4 } };     /* the TCP/IPv6 service provider */
+    int udp = what & 1, v6 = what & 2;
     static const GUID id = { 0xE70F1AA0, 0xAB8B, 0x11CF, { 0x8C, 0xA3, 0x00, 0x80, 0x5F, 0x48, 0xA1, 0x92 } };      /* the TCP/IP service provider */
-    const char *t = udp ? "MSAFD Tcpip [UDP/IP]" : "MSAFD Tcpip [TCP/IP]"; int i;
+    const char *t = v6 ? (udp ? "MSAFD Tcpip [UDP/IPv6]" : "MSAFD Tcpip [TCP/IPv6]") : udp ? "MSAFD Tcpip [UDP/IP]" : "MSAFD Tcpip [TCP/IP]"; int i;
     memset(p, 0, sizeof *p);
     p->f1 = udp ? 0x20609 : 0x20066;                        /* XP1_*: IFS handles, connectionless ... / guaranteed delivery and order ... */
     p->prov = 8 /* PFL_MATCHES_PROTOCOL_ZERO */; p->id = id; p->cat = udp ? 1002 : 1001; p->chain = 1;
     p->ver = 2; p->af = 2; p->maxsa = p->minsa = 16; p->type = udp ? 2 : 1; p->proto = udp ? 17 : 6;
     p->msg = udp ? 65467 : 0;
+    if (v6) { p->id = id6; p->cat += 3; p->af = 23; p->maxsa = p->minsa = 28; }
     for (i = 0; ; i++) { if (wide) ((WCHAR *)name)[i] = (WCHAR)t[i]; else ((char *)name)[i] = t[i]; if (!t[i]) break; }
 }
 #define PIWSZ (sizeof(PI183) + 512)
@@ -752,7 +771,7 @@ REXAPI int WINAPI rex_getsockopt(SOCK s, int lv, int o, char *v, int *n)
         case 0x1006: *(DWORD *)v = k->rto; break;
         case 0x700C: *(DWORD *)v = isconn(k) ? (GetTickCount() - k->tcon) / 1000 : 0xFFFFFFFFUL; break;      /* SO_CONNECT_TIME */
         case 0x2003: *(DWORD *)v = k->type == 2 ? 65467 : 0; break;                                        /* SO_MAX_MSG_SIZE */
-        default: memset(v, 0, (size_t)need); proto183((PI183 *)v, v + sizeof(PI183), o == 0x2005, k->type == 2);    /* SO_PROTOCOL_INFO */
+        default: memset(v, 0, (size_t)need); proto183((PI183 *)v, v + sizeof(PI183), o == 0x2005, (k->type == 2) | (k->af == 23 ? 2 : 0));    /* SO_PROTOCOL_INFO */
         }
         unlock();
         if (!k) return err183(E_NOTSOCK);
@@ -775,7 +794,7 @@ REXAPI int WINAPI rex_recv(SOCK s, char *b, int n, int fl)
             r = wait183(v.r, 0, v.rto ? v.rto : INFINITE);
             if (r <= 0) { if (tot) return tot; return r ? r : err183(E_TIMEDOUT); }
         }
-        r = HF(PI_RCV, H_recv)(v.r, b + tot, n - tot, fl);
+        r = recv183(v.r, b + tot, n - tot, fl);
         if (r < 0) {
             if (!v.nb && v.as && gete183() == E_WOULDBLOCK) continue;
             return tot ? tot : r;
@@ -937,19 +956,20 @@ REXAPI int WINAPI rex_WSADuplicateSocketA(SOCK s, DWORD pid, void *info)
 static int enum183(const char *fn, int *want, void *buf, DWORD *len, int wide)
 {
     typedef int (WINAPI *P)(int *, void *, DWORD *);
-    P h = (P)ws2_183(fn); DWORD one = wide ? (DWORD)PIWSZ : (DWORD)PIASZ; int i, n = 0, got = 0, take[2]; char *b = (char *)buf;
+    P h = (P)ws2_183(fn); DWORD one = wide ? (DWORD)PIWSZ : (DWORD)PIASZ; int i, n = 0, got = 0, take[4], np; char *b = (char *)buf;
     if (h) return h(want, buf, len);
     NEED(-1)
     if (!len) return err183(E_FAULT);
-    for (i = 0; i < 2; i++) {
-        int pr = i ? 17 : 6, j;
+    np = rexsh_v6_shown() ? 4 : 2;                                  /* IPv6 sockets: shimapi260.c */
+    for (i = 0; i < np; i++) {
+        int pr = i & 1 ? 17 : 6, j;
         take[i] = !want;
         for (j = 0; want && want[j]; j++) if (want[j] == pr) take[i] = 1;
         n += take[i];
     }
     if (!buf || *len < n * one) { *len = n * one; return err183(E_NOBUFS); }
     memset(buf, 0, n * one);
-    for (i = 0; i < 2; i++) if (take[i]) { proto183((PI183 *)b, b + sizeof(PI183), wide, i); b += one; got++; }
+    for (i = 0; i < np; i++) if (take[i]) { proto183((PI183 *)b, b + sizeof(PI183), wide, i); b += one; got++; }
     return got;
 }
 REXAPI int WINAPI rex_WSAEnumProtocolsW(int *want, void *b, DWORD *n) { return enum183("WSAEnumProtocolsW", want, b, n, 1); }
@@ -1257,9 +1277,9 @@ REXAPI void WINAPI rex_GetAcceptExSockaddrs(void *buf, DWORD rl, DWORD ll, DWORD
     }
     (void)al;
     if (la) *la = (char *)buf + rl;
-    if (lan) *lan = 16;
+    if (lan) *lan = *(WORD *)((char *)buf + rl) == 23 ? 28 : 16;
     if (ra) *ra = (char *)buf + rl + ll;
-    if (ran) *ran = 16;
+    if (ran) *ran = *(WORD *)((char *)buf + rl + ll) == 23 ? 28 : 16;
 }
 static BOOL WINAPI connectex183(SOCK s, const void *a, int n, void *b, DWORD bl, DWORD *sent, LPOVERLAPPED ov)
 {
