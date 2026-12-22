@@ -656,6 +656,76 @@ static void ros_nokernel(const char *dll)
     CloseHandle(h);
     ldr_trace("ReactOS kernel calls answer 0", dll, hit, 0);
 }
+/* The patched form of a runtime DLL is the same for nearly every program: it
+ * depends on the REX that made it, on the system and on which of the DLLs it
+ * imports lie beside it.  It is kept in ROSRT\_C under a number made of all
+ * that, and the next program's copy is only copied (measured on NT 3.1: the
+ * fifteen DLLs of one folder take half a minute to patch, and every folder got
+ * them anew).  STAMP.TXT there says which REX the store is of. */
+static DWORD fnv(DWORD h, const void *p, int n) { const BYTE *b = (const BYTE *)p; while (n-- > 0) h = (h ^ *b++) * 16777619UL; return h; }
+static DWORD fnv_name(DWORD h, const char *n) { char c; for (; *n; n++) { c = *n; if (c >= 'a' && c <= 'z') c -= 32; h = fnv(h, &c, 1); } return fnv(h, "", 1); }
+static DWORD fnv_file(DWORD h, const char *f)            /* its size and time; a file that is not there counts too */
+{
+    WIN32_FIND_DATAA d; HANDLE x = FindFirstFileA(f, &d);
+    if (x == INVALID_HANDLE_VALUE) return fnv(h, "-", 1);
+    FindClose(x); h = fnv(h, &d.nFileSizeLow, 4);
+    return fnv(h, &d.ftLastWriteTime, 8);
+}
+/* cf: where the patched form of s for dir is kept, "" = nowhere */
+static void store_name(const char *s, const char *instdir, const char *dir, rex_tier_t tier, char *cf)
+{
+    char cd[MAX_PATH], st[MAX_PATH], f[MAX_PATH], sy[MAX_PATH], a[24], b[24]; DWORD stamp, h, v, n; int i, w; char *im, *q; HANDLE x;
+    cf[0] = 0; a[0] = 0;
+    rex_path_join(instdir, "REXSHIM.DLL", f, MAX_PATH);
+    if (GetFileAttributesA(f) == 0xFFFFFFFF) return;
+    stamp = fnv_file(2166136261UL, f);
+    v = GetVersion(); stamp = fnv(stamp, &v, 4); v = GetUserDefaultLangID(); stamp = fnv(stamp, &v, 4); v = (DWORD)tier; stamp = fnv(stamp, &v, 4);
+    h = fnv_file(fnv_name(stamp, rex_basename(s)), s);
+    /* the DLLs it imports: the system's, and what patch_one will find beside it */
+    rex_strlcpy(g_ldir[0], dir, MAX_PATH); rex_dirname(s, g_ldir[1], MAX_PATH);
+    if (!GetSystemDirectoryA(sy, MAX_PATH)) return;
+    for (w = 0; w < 2; w++) {
+        im = w ? rexpe_delay_dlls(s) : rexpe_import_dlls(s);
+        for (q = im; q && *q; q += lstrlenA(q) + 1) {
+            const char *nm = q; char o[MAX_PATH], d2[MAX_PATH];
+            h = fnv_name(h, q); rex_path_join(sy, q, f, MAX_PATH); h = fnv_file(h, f);
+            for (i = 0; i < g_nal; i++) if (!rex_stricmp(q, g_al[i][0])) { nm = g_al[i][1]; h = fnv_name(h, nm); break; }
+            if (!local_file(nm, f)) { h = fnv(h, "n", 1); continue; }
+            rex_dirname(f, d2, MAX_PATH); rex_path_join(d2, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(f), d2, MAX_PATH);
+            if (GetFileAttributesA(d2) != 0xFFFFFFFF) h = fnv_file(h, d2);                       /* the program's own, prepared: its original */
+            else if (!rex_stricmp(g_ldir[1], g_rsrc) && has_rex_section(f)) h = fnv(h, "r", 1);  /* another runtime DLL */
+            else { rex_dirname(f, d2, MAX_PATH); if (!rex_stricmp(d2, g_ldir[1])) h = fnv(h, "r", 1); else h = fnv_file(h, f); }
+        }
+        free(im);
+    }
+    rex_path_join(instdir, "ROSRT", cd, MAX_PATH); rex_path_join(cd, "_C", cd, MAX_PATH);
+    CreateDirectoryA(cd, NULL);
+    rex_path_join(cd, "STAMP.TXT", st, MAX_PATH); wsprintfA(b, "%08lX", stamp);
+    x = CreateFileA(st, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (x != INVALID_HANDLE_VALUE) { n = 0; ReadFile(x, a, 8, &n, NULL); a[n] = 0; CloseHandle(x); }
+    if (lstrlenA(a) != 8 || rex_stricmp(a, b)) {         /* of another REX: empty it */
+        WIN32_FIND_DATAA d;
+        rex_path_join(cd, "*.*", f, MAX_PATH);
+        x = FindFirstFileA(f, &d);
+        if (x != INVALID_HANDLE_VALUE) {
+            do if (!(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) { rex_path_join(cd, d.cFileName, f, MAX_PATH); SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL); DeleteFileA(f); } while (FindNextFileA(x, &d));
+            FindClose(x);
+        }
+        x = CreateFileA(st, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (x == INVALID_HANDLE_VALUE) return;           /* (a folder that cannot be written) */
+        WriteFile(x, b, 8, &n, NULL); CloseHandle(x);
+    }
+    wsprintfA(b, "%08lX.DLL", h);
+    rex_path_join(cd, b, cf, MAX_PATH);
+}
+static void store_put(const char *d, const char *cf)     /* not when the drive is nearly full */
+{
+    char t[MAX_PATH], r[4]; DWORD a, b, c, e;
+    r[0] = cf[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
+    if (cf[1] != ':' || !GetDiskFreeSpaceA(r, &a, &b, &c, &e) || (double)a * b * c < 64.0 * 1048576.0) return;
+    rex_strlcpy(t, cf, MAX_PATH); lstrcpyA(t + lstrlenA(t) - 3, "TMP");
+    if (!CopyFileA(d, t, FALSE) || !MoveFileA(t, cf)) DeleteFileA(t);      /* (another REXLDR may have been quicker) */
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -739,10 +809,18 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                         free_busy(d, bd);
                     }
                 }
-                if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
-                    CopyFileA(s, d, FALSE);
-                if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
-                if (!rex_stricmp(k, "IMM32.DLL")) ros_nokernel(d);
+                {
+                    char cf[MAX_PATH];
+                    if (is9x) cf[0] = 0; else store_name(s, instdir, dir, tier, cf);
+                    if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
+                    else {
+                        int ok = patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) == REXPE_OK;
+                        if (!ok) CopyFileA(s, d, FALSE);
+                        if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
+                        if (!rex_stricmp(k, "IMM32.DLL")) ros_nokernel(d);
+                        if (ok && cf[0]) store_put(d, cf);
+                    }
+                }
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
