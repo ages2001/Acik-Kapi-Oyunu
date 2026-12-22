@@ -2194,7 +2194,6 @@ kernel32.dll   BasepReleaseAppXContext                      no prototype in the 
 kernel32.dll   BasepReleaseSxsCreateProcessUtilityStruct    no prototype in the headers
 kernel32.dll   BasepReportFault                             no prototype in the headers
 kernel32.dll   BasepSetFileEncryptionCompression            no prototype in the headers
-kernel32.dll   CancelThreadpoolIo                           returns void
 kernel32.dll   CeipIsOptedIn                                no prototype in the headers
 kernel32.dll   CheckAllowDecryptedRemoteDestinationPolicy   no prototype in the headers
 kernel32.dll   CheckElevation                               no prototype in the headers
@@ -2205,10 +2204,6 @@ kernel32.dll   CloseConsoleHandle                           no prototype in the 
 kernel32.dll   ClosePackageInfo                             no prototype in the headers
 kernel32.dll   ClosePseudoConsole                           no prototype in the headers
 kernel32.dll   CloseState                                   no prototype in the headers
-kernel32.dll   CloseThreadpool                              returns void
-kernel32.dll   CloseThreadpoolCleanupGroup                  returns void
-kernel32.dll   CloseThreadpoolCleanupGroupMembers           returns void
-kernel32.dll   CloseThreadpoolIo                            returns void
 kernel32.dll   CmdBatNotification                           no prototype in the headers
 kernel32.dll   CompareCalendarDates                         no prototype in the headers
 kernel32.dll   ConsoleIMERoutine                            no prototype in the headers
@@ -2232,7 +2227,6 @@ kernel32.dll   DosPathToSessionPathA                        no prototype in the 
 kernel32.dll   DosPathToSessionPathW                        no prototype in the headers
 kernel32.dll   DuplicateConsoleHandle                       no prototype in the headers
 kernel32.dll   DuplicateEncryptionInfoFileExt               no prototype in the headers
-kernel32.dll   EnterSynchronizationBarrier                  must work (not stubbed)
 kernel32.dll   EnumSystemGeoNames                           no prototype in the headers
 kernel32.dll   EnumerateLocalComputerNamesA                 no prototype in the headers
 kernel32.dll   EnumerateLocalComputerNamesW                 no prototype in the headers
@@ -2386,7 +2380,6 @@ kernel32.dll   QuirkIsEnabledForPackage4Worker              no prototype in the 
 kernel32.dll   QuirkIsEnabledForPackageWorker               no prototype in the headers
 kernel32.dll   QuirkIsEnabledForProcessWorker               no prototype in the headers
 kernel32.dll   QuirkIsEnabledWorker                         no prototype in the headers
-kernel32.dll   RaiseFailFastException                       must work (not stubbed)
 kernel32.dll   RaiseInvalid16BitExeError                    no prototype in the headers
 kernel32.dll   ReadConsoleInputExA                          no prototype in the headers
 kernel32.dll   ReadConsoleInputExW                          no prototype in the headers
@@ -2440,14 +2433,12 @@ kernel32.dll   SetProcessUserModeExceptionPolicy            no prototype in the 
 kernel32.dll   SetProtectedPolicy                           no prototype in the headers
 kernel32.dll   SetTermsrvAppInstallMode                     no prototype in the headers
 kernel32.dll   SetThreadSelectedCpuSets                     no prototype in the headers
-kernel32.dll   SetThreadpoolThreadMaximum                   returns void
 kernel32.dll   SetUserGeoName                               no prototype in the headers
 kernel32.dll   SetVDMCurrentDirectories                     no prototype in the headers
 kernel32.dll   SetVolumeMountPointWStub                     no prototype in the headers
 kernel32.dll   ShowConsoleCursor                            no prototype in the headers
 kernel32.dll   SortCloseHandle                              no prototype in the headers
 kernel32.dll   SortGetHandle                                no prototype in the headers
-kernel32.dll   StartThreadpoolIo                            returns void
 kernel32.dll   TermsrvAppInstallMode                        no prototype in the headers
 kernel32.dll   TermsrvConvertSysRootToUserDir               no prototype in the headers
 kernel32.dll   TermsrvCreateRegEntry                        no prototype in the headers
@@ -2477,7 +2468,6 @@ kernel32.dll   VirtualBufferExceptionHandler                no prototype in the 
 kernel32.dll   VirtualFreeVlm                               no prototype in the headers
 kernel32.dll   VirtualProtectVlm                            no prototype in the headers
 kernel32.dll   VirtualQueryVlm                              no prototype in the headers
-kernel32.dll   WaitForThreadpoolIoCallbacks                 returns void
 kernel32.dll   WerGetFlagsWorker                            no prototype in the headers
 kernel32.dll   WerRegisterAdditionalProcess                 no prototype in the headers
 kernel32.dll   WerRegisterAppLocalDump                      no prototype in the headers

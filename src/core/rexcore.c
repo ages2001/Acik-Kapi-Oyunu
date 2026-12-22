@@ -2769,7 +2769,8 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
           }
       }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
-          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; } }
+          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
+          if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */

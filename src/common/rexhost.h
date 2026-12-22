@@ -22,6 +22,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "rexdlls.h"
+#include "rexfix.h"
 
 /* exports that NT 3.x has under the same name but with an older, different
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
@@ -785,6 +786,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
+    if (fn[0] != '#' && rexfix(fn)) return 1;            /* rexfix.h: has it, but answers otherwise */
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
