@@ -4436,6 +4436,8 @@ DuplicateHandle                          rex_DuplicateHandle
 NtOpenProcess                            rex_NtOpenProcess
 RtlGetUnloadEventTrace                   rex_RtlGetUnloadEventTrace
 RtlGetUnloadEventTraceEx                 rex_RtlGetUnloadEventTraceEx
+# shimapi196.c: watching a registry key without a thread to it (Windows 8)
+RegNotifyChangeKeyValue                  rex_RegNotifyChangeKeyValue
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -753,9 +753,17 @@ static int rexh_objns(const char *fn)
         "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
     };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (v & 0x80000000UL) return 0;
+    if ((LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 2)) && (!rexl_ncmp(fn, "CreateFileMappingW") || !rexl_ncmp(fn, "CreateFileMappingA"))) return 1;    /* (an access list without a name) */
+    if (LOBYTE(LOWORD(v)) >= 5) return 0;
     for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
     return 0;
+}
+/* watches on registry keys that outlive the calling thread, before Windows 8 (shimapi196.c) */
+static int rexh_regwatch(const char *fn)
+{
+    DWORD v = GetVersion();
+    return fn[0] == 'R' && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 2)) && !rexl_ncmp(fn, "RegNotifyChangeKeyValue");
 }
 /* CreateProcessAsUserW without a token means CreateProcess since Windows
  * XP; the older function wants one (shimapi11.c) */
@@ -862,7 +870,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn) || rexh_rights(fn))) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn) || rexh_rights(fn) || rexh_regwatch(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

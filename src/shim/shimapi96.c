@@ -20,6 +20,14 @@
  * mutex was never made, and CPU-Z did not load its driver at all ("CPU-Z
  * Errors").  Below Windows 2000 the prefix is dropped here, so every program
  * using the same name - REX's or not - still meets the same object.
+ *
+ * CreateFileMapping with an access list and no name: Windows NT before 8
+ * takes the list and does not keep to it.  Measured on NT 3.1: with an empty
+ * list a handle for reading was duplicated into one for writing; with a name
+ * the same is ERROR_ACCESS_DENIED.  Chromium shares memory with its processes
+ * this way, each of them tries the handle it is given and ends itself when
+ * one for reading can be made to write.  Such a section gets a name nobody
+ * knows (what Chromium itself did as long as it ran on Windows 7).
  */
 #include <windows.h>
 #include "rex.h"
@@ -76,10 +84,32 @@ REXAPI HANDLE WINAPI rex_CreateSemaphoreA(LPSECURITY_ATTRIBUTES sa, LONG init, L
 REXAPI HANDLE WINAPI rex_CreateSemaphoreW(LPSECURITY_ATTRIBUTES sa, LONG init, LONG max, LPCWSTR n) { return CreateSemaphoreW(sa, init, max, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_OpenSemaphoreA(DWORD acc, BOOL inh, LPCSTR n) { return OpenSemaphoreA(acc, inh, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_OpenSemaphoreW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenSemaphoreW(acc, inh, rexsh_objname_w(n)); }
+static int nolist96(void)                        /* Windows NT before 8: no access list for a section without a name */
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 2));
+}
+static int listed96(LPSECURITY_ATTRIBUTES sa)
+{
+    BOOL has = FALSE, def; PACL acl = NULL;
+    return sa && sa->lpSecurityDescriptor && nolist96() && GetSecurityDescriptorDacl(sa->lpSecurityDescriptor, &has, &acl, &def) && has && acl;
+}
+static HANDLE named96(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo)
+{
+    static DWORD seq; LARGE_INTEGER q; char n[64]; HANDLE h = NULL; int i;
+    for (i = 0; i < 16; i++) {
+        QueryPerformanceCounter(&q);
+        wsprintfA(n, "RexSect_%08lX%08lX%08lX%08lX", GetCurrentProcessId() * 2654435761UL ^ q.LowPart, ++seq * 69069UL + GetCurrentThreadId(), q.LowPart * 1664525UL + (DWORD)q.HighPart, GetTickCount() ^ (DWORD)(ULONG_PTR)&q);
+        h = CreateFileMappingA(f, sa, prot, hi, lo, n);
+        if (!h || GetLastError() != ERROR_ALREADY_EXISTS) break;                             /* (somebody else's: another name) */
+        CloseHandle(h); h = NULL; SetLastError(ERROR_ALREADY_EXISTS);
+    }
+    return h;
+}
 REXAPI HANDLE WINAPI rex_CreateFileMappingA(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCSTR n)
-{ return CreateFileMappingA(f, sa, prot, hi, lo, rexsh_objname_a(n)); }
+{ return !n && listed96(sa) ? named96(f, sa, prot, hi, lo) : CreateFileMappingA(f, sa, prot, hi, lo, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_CreateFileMappingW(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCWSTR n)
-{ return CreateFileMappingW(f, sa, prot, hi, lo, rexsh_objname_w(n)); }
+{ return !n && listed96(sa) ? named96(f, sa, prot, hi, lo) : CreateFileMappingW(f, sa, prot, hi, lo, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_OpenFileMappingA(DWORD acc, BOOL inh, LPCSTR n) { return OpenFileMappingA(acc, inh, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_OpenFileMappingW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenFileMappingW(acc, inh, rexsh_objname_w(n)); }
 
@@ -92,6 +122,7 @@ int rexsh_objns_override(const char *name)
         "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
     };
     int i;
+    if (nolist96() && (!rexl_ncmp(name, "CreateFileMappingW") || !rexl_ncmp(name, "CreateFileMappingA"))) return 1;
     if (!oldns96()) return 0;
     for (i = 0; fn[i]; i++) if (!rexl_ncmp(fn[i], name)) return 1;
     return 0;
