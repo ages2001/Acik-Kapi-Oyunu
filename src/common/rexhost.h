@@ -795,6 +795,12 @@ static int rexh_ctltext(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
+/* named pipes with an integrity label, for local clients only, the first of their name: Windows NT before Vista (shimapi194.c) */
+static int rexh_pipes(const char *fn)
+{
+    DWORD v = GetVersion();
+    return fn[0] == 'C' && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && (!rexl_ncmp(fn, "CreateNamedPipeW") || !rexl_ncmp(fn, "CreateNamedPipeA"));
+}
 /* the clip box of a window that reaches over the edge of the screen, before Vista (shimapi189.c) */
 static int rexh_clipbox(const char *fn)
 {
@@ -848,7 +854,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && rexh_clipbox(fn)) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

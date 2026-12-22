@@ -578,6 +578,18 @@ static RX_SID *trustee_sid(const RX_EA *e, int wide, void **tofree, DWORD *err)
     adv = GetModuleHandleA("ADVAPI32.DLL");
     sid = (BYTE *)HeapAlloc(GetProcessHeap(), 0, cb);
     if (!sid) { *err = ERROR_NOT_ENOUGH_MEMORY; return NULL; }
+    if (wide ? !lstrcmpiW((LPCWSTR)e->name, L"CURRENT_USER") : !lstrcmpiA((LPCSTR)e->name, "CURRENT_USER")) {     /* no account: the user this thread works for */
+        HANDLE h; BYTE b[256]; DWORD n = 0;
+        if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &h) && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &h)) *err = GetLastError();
+        else {
+            ok = GetTokenInformation(h, TokenUser, b, sizeof b, &n) && SIDLEN(*(PSID *)b) <= cb;
+            if (ok) memcpy(sid, *(PSID *)b, SIDLEN(*(PSID *)b)); else *err = GetLastError();
+            CloseHandle(h);
+        }
+        if (!ok) { HeapFree(GetProcessHeap(), 0, sid); return NULL; }
+        *tofree = sid;
+        return (RX_SID *)sid;
+    }
     if (wide) { WCHAR dom[256]; LAW f = adv ? (LAW)GetProcAddress(adv, "LookupAccountNameW") : NULL;
                 ok = f && f(NULL, (LPCWSTR)e->name, sid, &cb, dom, &cd, &use); }
     else      { char dom[256]; LAA f = adv ? (LAA)GetProcAddress(adv, "LookupAccountNameA") : NULL;

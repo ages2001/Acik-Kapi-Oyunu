@@ -4036,6 +4036,8 @@ DwmModifyPreviousDxFrameDuration         rex_DwmModifyPreviousDxFrameDuration
 DwmSetDxFrameDuration                    rex_DwmSetDxFrameDuration
 DwmSetPresentParameters                  rex_DwmSetPresentParameters
 # shimapi208.c: 
+# shimapi194.c: named pipes with an integrity label, local clients only, first instance
+CreateNamedPipeW                         rex_CreateNamedPipeW
 # shimapi193.c: what the Chromium family still lacked
 FreeAddrInfoExW                          rex_FreeAddrInfoExW
 GetAddrInfoExW                           rex_GetAddrInfoExW
