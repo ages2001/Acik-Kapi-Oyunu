@@ -534,6 +534,7 @@ HRESULT rx_swap_init(RXDEV *d, RXSWAP *s, D3DPRESENT_PARAMETERS *p, HWND focus, 
     if (s->full && p->Windowed) rx_cover(s->wnd, 0);
     s->full = !p->Windowed;
     if (s->full) rx_cover(s->wnd, 1);
+    s->pp = *p;
     return D3D_OK;
 }
 void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w)

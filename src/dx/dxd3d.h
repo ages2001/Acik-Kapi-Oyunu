@@ -164,9 +164,9 @@ typedef struct RXMASK {                         /* what a state block holds */
     BYTE mat, vp, sc, ib, decl, vs, ps, lt;
 } RXMASK;
 typedef struct RXSBLK { RXOBJ o; RXSTATE s; RXMASK m; } RXSBLK;
-typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags, interval, effect; RXSURF *bb[4]; DWORD last; } RXSWAP;
+typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags, interval, effect; RXSURF *bb[4]; DWORD last; D3DPRESENT_PARAMETERS pp; } RXSWAP;
 struct RXDEV {
-    RXOBJ o; int ver; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
+    RXOBJ o; int ver, type; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
     RXSTATE s; RXSBLK *rec;                     /* rec: Begin/EndStateBlock is recording */
     RXSWAP *sw; RXSURF *rt, *ds, *autods; RXRS r; int dirty, scene;
     struct RXPAL **pals; int npal, curpal; DWORD palx[256], palseq;  /* texture palettes (0 to 65535); palx: none set */

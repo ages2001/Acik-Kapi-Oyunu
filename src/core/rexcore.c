@@ -3809,6 +3809,11 @@ static int lfn_loaded_a(const char *n, char *out)
     SetLastError(e);
     return k && k < MAX_PATH;
 }
+/* A system DLL of later Windows versions that a set-up has put on this older one
+ * under a name of its own: a program shown Windows 7 asks for the later name (WPF's
+ * 3D rasteriser: RGB9RAST.DLL belongs to Windows Vista, RGB9RAST_2.DLL is what the
+ * .NET Framework 3.0 installs before it). */
+static const char *older_name(const char *n) { return n && (!lstrcmpiA(n, "RGB9Rast.dll") || !lstrcmpiA(n, "RGB9Rast")) ? "RGB9Rast_2.dll" : NULL; }
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -3854,6 +3859,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
+        if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); fcx_tell(fx); SetLastError(e); } }
         if (r && asked && !(f & 0x62)) long_note(asked, r);
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -4130,6 +4136,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 }
             }
             pre_free(&pre);
+            if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
             if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); fcx_tell(fx); SetLastError(e); }
         }

@@ -1018,6 +1018,8 @@ Direct3DCreate9                          rex_Direct3DCreate9
 Direct3DCreate9Ex                        rex_Direct3DCreate9Ex
 timeBeginPeriod                          rex_timeBeginPeriod
 timeEndPeriod                            rex_timeEndPeriod
+LoadCursorA                              rex_LoadCursorA
+LoadCursorW                              rex_LoadCursorW
 Direct3DShaderValidatorCreate9           rex_Direct3DShaderValidatorCreate9
 Direct3DCreate8                          rex_Direct3DCreate8
 lstrlenA                                 rex_lstrlenA

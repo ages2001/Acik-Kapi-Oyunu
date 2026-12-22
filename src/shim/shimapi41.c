@@ -507,7 +507,7 @@ static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl
         if (type == IMAGE_ICON && (r = sysico41(hi, nm, cx, cy)) != NULL) return r;
     }
     if (type == IMAGE_ICON) return LoadIconA(hi, nm);   /* the system's own (OIC_ / IDI_) */
-    if (type == IMAGE_CURSOR) return LoadCursorA(hi, nm);
+    if (type == IMAGE_CURSOR) { HCURSOR WINAPI rex_LoadCursorA(HINSTANCE m, LPCSTR n); return rex_LoadCursorA(hi, nm); }          /* (shimapi341.c) */
     SetLastError(ERROR_INVALID_PARAMETER);
     return NULL;
 }
