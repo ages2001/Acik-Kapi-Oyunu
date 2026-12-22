@@ -26,6 +26,12 @@
  * Env=REX_DEEPCOLOR=1; REX_DEEPCOLOR=0 switches it off.  All others get the
  * display's own numbers, because a program that does understand them has
  * pictures made for 16 colours.
+ *
+ * REX's own OPENGL32.DLL and REXDX.DLL get the display's own numbers in such a
+ * process, too: they bring a finished frame to the screen in its own layout
+ * and mix its colours there (src/dx/dxscreen.c).  Minecraft's LWJGL loads
+ * AWT.DLL; with the view OPENGL32 handed over 32-bit frames, and its title
+ * screen had the nearest of 16 colours everywhere (seen on NT 3.1).
  */
 #include <windows.h>
 #include "rex.h"
@@ -64,14 +70,26 @@ int rexsh_screen_dc(HDC dc)
     DWORD t = GetObjectType(dc);
     return (t == OBJ_DC || t == OBJ_MEMDC) && GetDeviceCaps(dc, TECHNOLOGY) == DT_RASDISPLAY;
 }
+/* does the code at ra belong to one of REX's own libraries that know planes? */
+int rexsh_knows_planes(const void *ra)
+{
+    static const char *const own[2] = { "OPENGL32.DLL", "REXDX.DLL" };
+    int i;
+    for (i = 0; i < 2; i++) {
+        const BYTE *b = (const BYTE *)GetModuleHandleA(own[i]);
+        if (b && (const BYTE *)ra >= b && (DWORD)((const BYTE *)ra - b) < ((const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.SizeOfImage) return 1;
+    }
+    return 0;
+}
 int WINAPI rex_GetDeviceCaps(HDC dc, int i)
 {
+    const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
     int r = GetDeviceCaps(dc, i);
     switch (i) {
     case BITSPIXEL: case PLANES: case NUMCOLORS: case SIZEPALETTE: case NUMRESERVED: case COLORRES: case RASTERCAPS: break;
     default: return r;
     }
-    if (!rexsh_deep_view() || !rexsh_screen_dc(dc)) return r;
+    if (!rexsh_deep_view() || !rexsh_screen_dc(dc) || rexsh_knows_planes(ra)) return r;
     switch (i) {
     case BITSPIXEL:  return 32;
     case PLANES:     return 1;

@@ -45,7 +45,7 @@
 #include "rexmem.h"                   /* memcmp for the whole of REXSHIM */
 
 #define REXAPI
-int rexsh_deep_view(void); int rexsh_screen_dc(HDC dc);         /* shimapi261.c */
+int rexsh_deep_view(void); int rexsh_screen_dc(HDC dc); int rexsh_knows_planes(const void *ra);         /* shimapi261.c */
 
 HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h);
 
@@ -2431,7 +2431,7 @@ REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
     static P r;
     const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
     if (!r) r = (P)G17("CreateCompatibleBitmap");
-    if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && rexsh_deep_view() && rexsh_screen_dc(dc)) {
+    if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && rexsh_deep_view() && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra)) {
         /* the process is shown a screen of 32 bits (shimapi261.c); a memory DC
          * passes on the format of the picture in it, a fresh one is monochrome */
         RX17_DIB *d = NULL; int deep;
