@@ -30,7 +30,7 @@ def main():
     lines, missing = [], []
     for ln in open(spec, encoding="latin1"):
         ln = ln.split("#")[0].strip()
-        g = re.match(r"(@|\d+)\s+(stdcall|cdecl|varargs|extern|stub|fastcall|thiscall|equate)\s+((?:-\S+\s+)*)(\S+?)(?:\(([^)]*)\))?(?:\s+(\S+))?$", ln)
+        g = re.match(r"(@|\d+)\s+(stdcall|cdecl|varargs|extern|stub|fastcall|thiscall|equate)\s+((?:-\S+\s+)*)(\S+?)\s*(?:\(([^)]*)\))?(?:\s+(\S+))?$", ln)
         if not g:
             continue
         ordn, kind, flags, name, args, impl = g.groups()

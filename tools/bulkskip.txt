@@ -487,7 +487,6 @@ cfgmgr32.dll   CMP_Init_Detection                           no prototype in the 
 cfgmgr32.dll   CMP_RegisterNotification                     no prototype in the headers
 cfgmgr32.dll   CMP_Report_LogOn                             no prototype in the headers
 cfgmgr32.dll   CMP_UnregisterNotification                   no prototype in the headers
-cfgmgr32.dll   CMP_WaitNoPendingInstallEvents               int-like result, no uniform convention
 cfgmgr32.dll   CMP_WaitServicesAvailable                    no prototype in the headers
 cfgmgr32.dll   CM_Add_Driver_PackageW                       no prototype in the headers
 cfgmgr32.dll   CM_Add_Driver_Package_ExW                    no prototype in the headers
@@ -2240,14 +2239,12 @@ kernel32.dll   CreateSocketHandle                           no prototype in the 
 kernel32.dll   CreateVirtualBuffer                          no prototype in the headers
 kernel32.dll   CtrlRoutine                                  no prototype in the headers
 kernel32.dll   DeactivateActCtxWorker                       no prototype in the headers
-kernel32.dll   DecodeSystemPointer                          must work (not stubbed)
 kernel32.dll   DeleteBoundaryDescriptor                     returns void
 kernel32.dll   DnsHostnameToComputerNameExW                 no prototype in the headers
 kernel32.dll   DosPathToSessionPathA                        no prototype in the headers
 kernel32.dll   DosPathToSessionPathW                        no prototype in the headers
 kernel32.dll   DuplicateConsoleHandle                       no prototype in the headers
 kernel32.dll   DuplicateEncryptionInfoFileExt               no prototype in the headers
-kernel32.dll   EncodeSystemPointer                          must work (not stubbed)
 kernel32.dll   EnterSynchronizationBarrier                  must work (not stubbed)
 kernel32.dll   EnumSystemGeoNames                           no prototype in the headers
 kernel32.dll   EnumerateLocalComputerNamesA                 no prototype in the headers
@@ -5060,7 +5057,6 @@ setupapi.dll   CMP_Init_Detection                           no prototype in the 
 setupapi.dll   CMP_RegisterNotification                     no prototype in the headers
 setupapi.dll   CMP_Report_LogOn                             no prototype in the headers
 setupapi.dll   CMP_UnregisterNotification                   no prototype in the headers
-setupapi.dll   CMP_WaitNoPendingInstallEvents               int-like result, no uniform convention
 setupapi.dll   CMP_WaitServicesAvailable                    no prototype in the headers
 setupapi.dll   CM_Add_Driver_PackageW                       no prototype in the headers
 setupapi.dll   CM_Apply_PowerScheme                         no prototype in the headers

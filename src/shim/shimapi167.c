@@ -1,0 +1,186 @@
+/*
+ * shimapi167.c - RetroExtender shim, batch 167: files REX prepared in place,
+ *                as programs know them
+ * by ages2001
+ *
+ * REXLDR changes a program or DLL where it lies and keeps the original in the
+ * folder _REX\ beside it.  For everybody who only reads or copies such a file
+ * it is the original:
+ *
+ *   opening for reading    the original's bytes.  Setups check the files of
+ *                          their source: Office 2007's found MSVCR80.DLL
+ *                          "not there" after its error reporter had been
+ *                          started from the same folder.
+ *   copying                a copy of the original, so that no prepared file is
+ *                          left somewhere without one
+ *   moving                 the original goes along
+ *   deleting               the original goes too
+ *   removing a folder      what is left in it is only REX's (runtime DLLs,
+ *                          profiles, originals of files that are gone): goes
+ *                          too, as an uninstaller expects
+ *
+ * Called by the file functions of shimapi26.c and 164.c, so on systems where
+ * those are REXSHIM's (Windows NT 3.x).
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#define REXSH_NO_DEVPATH                                /* the system's own file functions here */
+#include "shimhost.h"
+#include "rexlegacy.h"
+
+#define CAP167 (MAX_PATH * 2)
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void tr167(const char *what, const WCHAR *f)
+{ char a[MAX_PATH]; DWORD e = GetLastError(); a[0] = 0; WideCharToMultiByte(CP_ACP, 0, f, -1, a, MAX_PATH, NULL, NULL); a[MAX_PATH - 1] = 0; rexsh_trace(what, a, 0, 0); SetLastError(e); }
+
+/* does this PE file have REX's section?  -1: it cannot be read */
+static int has167(const WCHAR *f)
+{
+    HANDLE h = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    BYTE b[2048]; DWORD got = 0, pe; int r = -1; unsigned ns, oh, i;
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    if (ReadFile(h, b, sizeof b, &got, NULL)) {
+        r = 0;
+        if (got >= 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 24 < got && pe < got && !memcmp(b + pe, "PE\0\0", 4))
+            for (ns = *(WORD *)(b + pe + 6), oh = *(WORD *)(b + pe + 20), i = 0; i < ns && pe + 24 + oh + 40 * (i + 1) <= got; i++)
+                if (!memcmp(b + pe + 24 + oh + 40 * i, ".rex\0", 5)) r = 1;
+    }
+    CloseHandle(h);
+    return r;
+}
+static int base167(const WCHAR *p) { int i, k = 0; for (i = 0; p[i]; i++) if (p[i] == '\\' || p[i] == '/' || p[i] == ':') k = i + 1; return k; }
+static int same167(const WCHAR *a, const WCHAR *b, int n)
+{
+    int i;
+    for (i = 0; i < n; i++) { WCHAR x = a[i], y = b[i]; if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32; if (x != y) return 0; }
+    return 1;
+}
+/* The original of p, in out (CAP167), or p itself.  Most folders have no
+ * _REX\: the last one found so is remembered for a second. */
+static CRITICAL_SECTION g_cs167; static LONG volatile g_ci167;
+static WCHAR g_none167[CAP167]; static int g_nn167; static DWORD g_nt167;
+const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out)
+{
+    static const WCHAR rx[] = L"_REX"; int n, k, hit; DWORD a, e = GetLastError();
+    if (!p || (n = lstrlenW(p)) < 1 || n + 6 >= CAP167 || (p[0] == '\\' && p[1] == '\\' && (p[2] == '.' || p[2] == '?'))) return p;
+    k = base167(p);
+    if (!p[k]) return p;
+    rexl_cs_once(&g_ci167, &g_cs167);
+    EnterCriticalSection(&g_cs167);
+    hit = g_nn167 == k && GetTickCount() - g_nt167 < 1000 && same167(p, g_none167, k);
+    LeaveCriticalSection(&g_cs167);
+    if (hit) return p;
+    memcpy(out, p, k * sizeof(WCHAR)); memcpy(out + k, rx, sizeof rx);
+    a = GetFileAttributesW(out);
+    if (a == 0xFFFFFFFFUL || !(a & FILE_ATTRIBUTE_DIRECTORY)) {
+        EnterCriticalSection(&g_cs167);
+        memcpy(g_none167, p, k * sizeof(WCHAR)); g_nn167 = k; g_nt167 = GetTickCount();
+        LeaveCriticalSection(&g_cs167);
+        SetLastError(e);
+        return p;
+    }
+    out[k + 4] = '\\'; lstrcpyW(out + k + 5, p + k);
+    a = GetFileAttributesW(out);
+    if (a == 0xFFFFFFFFUL || (a & FILE_ATTRIBUTE_DIRECTORY) || has167(p) != 1 || has167(out) != 0) { SetLastError(e); return p; }
+    SetLastError(e);
+    tr167("read as it was before REX prepared it:", p);
+    return out;
+}
+const char *rexsh_orig_a(const char *p, char *out)
+{
+    WCHAR w[CAP167], o[CAP167]; const WCHAR *r;
+    if (!p || !MultiByteToWideChar(CP_ACP, 0, p, -1, w, CAP167)) return p;
+    r = rexsh_orig_w(w, o);
+    return r != w && WideCharToMultiByte(CP_ACP, 0, r, -1, out, CAP167, NULL, NULL) ? out : p;
+}
+
+/* "...\_REX\NAME" of a file; 0: no such folder */
+static int kept167(const WCHAR *p, WCHAR *out)
+{
+    int n = p ? lstrlenW(p) : 0, k; DWORD a;
+    if (n < 1 || n + 12 >= CAP167) return 0;
+    k = base167(p); memcpy(out, p, k * sizeof(WCHAR)); lstrcpyW(out + k, L"_REX");
+    a = GetFileAttributesW(out);
+    if (a == 0xFFFFFFFFUL || !(a & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    out[k + 4] = '\\'; lstrcpyW(out + k + 5, p + k);
+    return k + 5;
+}
+/* the marks REXLDR sets beside an original (rexl_mark83: NAME.xTR, .xNP, .xUP, .xNW) */
+static void marks167(const WCHAR *orig, int del, const WCHAR *to)
+{
+    static const char *const t[] = { "TR", "NP", "UP", "NW" }; char o[CAP167], m[CAP167], q[CAP167]; WCHAR w[CAP167], v[CAP167]; int i;
+    if (!WideCharToMultiByte(CP_ACP, 0, orig, -1, o, CAP167, NULL, NULL)) return;
+    if (to && !WideCharToMultiByte(CP_ACP, 0, to, -1, q, CAP167, NULL, NULL)) to = NULL;
+    for (i = 0; i < 4; i++) {
+        rexl_mark83(o, t[i], m, CAP167);
+        if (!m[0] || !MultiByteToWideChar(CP_ACP, 0, m, -1, w, CAP167) || GetFileAttributesW(w) == 0xFFFFFFFFUL) continue;
+        if (to && !i) { rexl_mark83(q, t[i], m, CAP167); if (m[0] && MultiByteToWideChar(CP_ACP, 0, m, -1, v, CAP167)) { DeleteFileW(v); MoveFileW(w, v); continue; } }
+        if (del) { SetFileAttributesW(w, FILE_ATTRIBUTE_NORMAL); DeleteFileW(w); }
+    }
+}
+/* p was deleted: so is what REX kept of it, and the folder when that was the last */
+void rexsh_orig_deleted(const WCHAR *p)
+{
+    WCHAR o[CAP167]; DWORD e = GetLastError(); int k = kept167(p, o);
+    if (k && GetFileAttributesW(p) == 0xFFFFFFFFUL) {
+        SetFileAttributesW(o, FILE_ATTRIBUTE_NORMAL); DeleteFileW(o); marks167(o, 1, NULL);
+        o[k - 1] = 0; RemoveDirectoryW(o);
+    }
+    SetLastError(e);
+}
+/* from was moved to to: its original follows */
+void rexsh_orig_moved(const WCHAR *from, const WCHAR *to)
+{
+    WCHAR o[CAP167], t[CAP167]; DWORD e = GetLastError(); int k = kept167(from, o), j;
+    if (k && to && GetFileAttributesW(o) != 0xFFFFFFFFUL && lstrlenW(to) + 12 < CAP167 && has167(to) == 1) {
+        j = base167(to); memcpy(t, to, j * sizeof(WCHAR)); lstrcpyW(t + j, L"_REX"); CreateDirectoryW(t, NULL);
+        t[j + 4] = '\\'; lstrcpyW(t + j + 5, to + j);
+        SetFileAttributesW(t, FILE_ATTRIBUTE_NORMAL); DeleteFileW(t);
+        if (MoveFileW(o, t)) marks167(o, 1, t);
+        o[k - 1] = 0; RemoveDirectoryW(o);
+    }
+    SetLastError(e);
+}
+
+/* Is all that is left in a folder REX's?  Then it goes (1), so that the folder can be removed. */
+static int drop167(const WCHAR *dir, int any)            /* any: every file in it, and the folder; else only look */
+{
+    WCHAR f[CAP167]; WIN32_FIND_DATAW fd; HANDLE h; int ok = 1;
+    if (lstrlenW(dir) + 20 >= CAP167) return 0;
+    lstrcpyW(f, dir); lstrcatW(f, L"\\*.*");
+    h = FindFirstFileW(f, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        WCHAR *n = fd.cFileName; int l = lstrlenW(n);
+        if (!lstrcmpW(n, L".") || !lstrcmpW(n, L"..")) continue;
+        if (lstrlenW(dir) + l + 8 >= CAP167) { ok = 0; break; }
+        lstrcpyW(f, dir); lstrcatW(f, L"\\"); lstrcatW(f, n);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (lstrcmpiW(n, L"_REX") && !(any && !lstrcmpiW(n, L"INUSE"))) { ok = 0; break; }
+            if (any) drop167(f, 1);
+            continue;
+        }
+        if (!any) {
+            static const WCHAR *const own[] = { L"_REXLFN.TXT", L"REXSHIM.DLL", L"REXCORE.DLL", L"REXUNI.DLL", L"REXNET.DLL", L"REXDX.DLL" }; int i; WCHAR o[CAP167];
+            for (i = 0; i < 6 && lstrcmpiW(n, own[i]); i++) ;
+            if (i < 6 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) continue;
+            /* a runtime DLL: REX's section, and no original (the program's own files have one) */
+            if ((kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) || has167(f) != 1) { ok = 0; break; }
+        } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f)) ok = 0; }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (any && lstrlenW(dir) > 5) { int k = base167(dir); if (!lstrcmpiW(dir + k, L"_REX") || !lstrcmpiW(dir + k, L"INUSE")) RemoveDirectoryW(dir); }
+    return ok;
+}
+int rexsh_orig_emptied(const WCHAR *dir)
+{
+    WCHAR o[CAP167]; DWORD a; int k; if (!dir || !dir[0]) return 0;
+    /* (only a folder REX has been in: runtime DLLs without REXSHIM do not occur) */
+    k = lstrlenW(dir); if (k + 16 >= CAP167) return 0;
+    lstrcpyW(o, dir); lstrcatW(o, L"\\REXSHIM.DLL"); a = GetFileAttributesW(o);
+    if (a == 0xFFFFFFFFUL) { lstrcpyW(o + k, L"\\_REX"); a = GetFileAttributesW(o); }
+    if (a == 0xFFFFFFFFUL || !drop167(dir, 0)) return 0;
+    tr167("only REX's files are left, removed:", dir);
+    return drop167(dir, 1);
+}

@@ -24,8 +24,12 @@ echo "[*] VC++ Redistributables AIO (abbodi1406/vcredist)"
 VC_TAG="${VCREDIST_TAG:-v0.107.0}"
 get vcredist "https://github.com/abbodi1406/vcredist/releases/download/$VC_TAG/VisualCppRedist_AIO_x86_x64.exe" \
     VisualCppRedist_AIO_x86_x64.exe
+# Visual C++ 6.0 SP6's own redistributable: MFC42.DLL and MSVCP60.DLL, which Windows 98 / 2000 brought first
+VC6_SHA=c2eb91d9c4448d50e46a32fecbcc3b418706d002beab9b5f4981de552098cee7
+get vcredist "https://download.microsoft.com/download/vc60pro/Update/2/W9XNT4/EN-US/VC6RedistSetup_deu.exe" VC6RedistSetup_deu.exe &&
+    { echo "$VC6_SHA  $RT/vcredist/VC6RedistSetup_deu.exe" | sha256sum -c --status || { echo "  not the known file: VC6RedistSetup_deu.exe" >&2; rm -f "$RT/vcredist/VC6RedistSetup_deu.exe"; }; } || true
 # the runtime DLLs REXLDR places beside programs (runtime/vcrt, tools/mkvcrt.py)
-if [ -s "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" ] && [ ! -s "$RT/vcrt/VCRT.INI" ]; then
+if [ -s "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" ] && { [ ! -s "$RT/vcrt/VCRT.INI" ] || [ ! -s "$RT/vcrt/MFC42.DLL" ]; }; then
     python3 "$(dirname "$0")/mkvcrt.py" "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" "$RT/vcrt" || echo "  FAILED vcrt" >&2
 fi
 

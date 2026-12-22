@@ -755,12 +755,16 @@ int rexsh_folder_fallback(int csidl, int create, char *out)
         if (!GetWindowsDirectoryA(root, MAX_PATH)) return 0;
         lstrcpyA(root + 2, "\\REXDATA");
     }
-    if (create) CreateDirectoryA(root, NULL);
+    /* The folders of a user are there on Windows, from the first log-on on:
+     * they are made when somebody asks, also without CSIDL_FLAG_CREATE
+     * (measured on NT 3.1: Mozilla's installer, "Error creating shortcut" for
+     * the desktop, whose folder nobody had made). */
+    CreateDirectoryA(root, NULL);
     lstrcpyA(out, root);
     if (*m[i].sub) {
         lstrcatA(out, "\\");
         lstrcatA(out, m[i].sub);
-        if (create) CreateDirectoryA(out, NULL);
+        CreateDirectoryA(out, NULL);
     }
     return 1;
 }

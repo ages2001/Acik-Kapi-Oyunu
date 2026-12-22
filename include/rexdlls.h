@@ -23,6 +23,7 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "ktmw32.dll",  "REXSHIM.DLL" },   /* Vista+ Kernel Transaction Manager */
     { "propsys.dll", "REXSHIM.DLL" },   /* Vista+ property system            */
     { "loadperf.dll", "REXSHIM.DLL" },  /* NT 4.0+: names of counters        */
+    { "shfolder.dll", "REXSHIM.DLL" },  /* SHGetFolderPath: IE 5+, Windows 2000+ */
     { "avrt.dll",    "REXSHIM.DLL" },   /* Vista+ MMCSS                      */
     { "credui.dll",  "REXSHIM.DLL" },   /* XP+ credential UI                 */
     { "d3d11.dll",   "REXSHIM.DLL" },   /* Vista+ (WDDM): "unsupported"      */
@@ -75,6 +76,32 @@ static const char *const REX_ALT_DLLS[][2] = {
     { "d3d9.dll",   "REXDX.DLL" }, { "d3d8.dll",    "REXDX.DLL" }, { "ddraw.dll",  "REXDX.DLL" },
     { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" }
 };
+/* API sets are names for functions of ordinary system DLLs: "api-ms-win-..."
+ * of Windows 7 and later, "api-ms-win-downlevel-..." of its updates (Internet
+ * Explorer 10 / 11).  What the name begins with, and the DLL that has the
+ * functions on a system without sets; the longer beginnings come first.
+ * (api-ms-win-crt-* is the C runtime, UCRTBASE.DLL, and handled apart.) */
+static const char *const REX_SETS[][2] = {
+    { "api-ms-win-downlevel-advapi32-", "ADVAPI32.DLL" }, { "api-ms-win-downlevel-kernel32-", "KERNEL32.DLL" },
+    { "api-ms-win-downlevel-normaliz-", "NORMALIZ.DLL" }, { "api-ms-win-downlevel-ole32-", "OLE32.DLL" },
+    { "api-ms-win-downlevel-shell32-", "SHELL32.DLL" }, { "api-ms-win-downlevel-shlwapi-", "SHLWAPI.DLL" },
+    { "api-ms-win-downlevel-user32-", "USER32.DLL" }, { "api-ms-win-downlevel-version-", "VERSION.DLL" },
+    { "api-ms-win-security-", "ADVAPI32.DLL" }, { "api-ms-win-service-", "ADVAPI32.DLL" }, { "api-ms-win-eventing-", "ADVAPI32.DLL" },
+    { "api-ms-win-core-registry-", "ADVAPI32.DLL" }, { "api-ms-win-core-com-", "OLE32.DLL" }, { "api-ms-win-core-version-", "VERSION.DLL" },
+    { "api-ms-win-core-", "KERNEL32.DLL" }
+};
+#define REX_SET_COUNT (int)(sizeof(REX_SETS)/sizeof(REX_SETS[0]))
+static const char *rex_set_host(const char *dll)             /* NULL: not one of them */
+{
+    int i, k;
+    if ((dll[0] | 32) != 'a' || (dll[1] | 32) != 'p' || (dll[2] | 32) != 'i' || dll[3] != '-') return NULL;
+    for (i = 0; i < REX_SET_COUNT; i++) {
+        const char *b = REX_SETS[i][0];
+        for (k = 0; b[k]; k++) { int c = (unsigned char)dll[k]; if (c >= 'A' && c <= 'Z') c += 32; if (c != b[k]) break; }
+        if (!b[k]) return REX_SETS[i][1];
+    }
+    return NULL;
+}
 #define REX_ALT_DLL_COUNT (int)(sizeof(REX_ALT_DLLS)/sizeof(REX_ALT_DLLS[0]))
 #define REX_MISSING_DLL_COUNT (int)(sizeof(REX_MISSING_DLLS)/sizeof(REX_MISSING_DLLS[0]))
 
