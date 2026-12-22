@@ -831,6 +831,7 @@ static int WINAPI impl12_DrawTextExW(HDC dc, LPWSTR s, int n, LPRECT r, UINT f, 
 DWORD *rexsh_icon_alpha(HICON h, int *cx, int *cy);             /* shimapi146.c: icons with alpha */
 HICON rexsh_icon_copy(HICON h, int cx, int cy);
 HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);
+HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h);        /* shimapi17.c: CreateCompatibleBitmap, also like a section of 32 bits (NT 4.0) */
 static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi);
 static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITMAPINFO *bi, DWORD *px);
 static void free12(void *p);
@@ -868,7 +869,7 @@ static BOOL WINAPI impl12_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int
                     DWORD c = (lb.lbColor & 0xFF) << 16 | (lb.lbColor & 0xFF00) | (lb.lbColor >> 16 & 0xFF);
                     for (k = 0; k < ax * ay; k++) dp[k] = c;
                 } else {
-                    if (!m1) { m1 = CreateCompatibleDC(dc); b1 = CreateCompatibleBitmap(dc, ax, ay); }
+                    if (!m1) { m1 = CreateCompatibleDC(dc); b1 = rexsh_compat_bitmap(dc, ax, ay); }
                     om = SelectObject(m1, b1); FillRect(m1, &r, bg); SelectObject(m1, om);
                     GetDIBits(m1, b1, 0, (UINT)ay, dp, &i1, DIB_RGB_COLORS);
                 }
@@ -893,7 +894,7 @@ static BOOL WINAPI impl12_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int
     if (!cy) cy = (fl & 8) ? GetSystemMetrics(SM_CYICON) : h;
     m = CreateCompatibleDC(dc);
     if (bg) {
-        RECT r; t = CreateCompatibleDC(dc); tb = CreateCompatibleBitmap(dc, cx, cy);
+        RECT r; t = CreateCompatibleDC(dc); tb = rexsh_compat_bitmap(dc, cx, cy);
         if (t && tb) { ot = SelectObject(t, tb); SetRect(&r, 0, 0, cx, cy); FillRect(t, &r, bg); tx = ty = 0; }
         else { if (t) DeleteDC(t); if (tb) DeleteObject(tb); t = dc; tb = NULL; }
     }
@@ -1322,7 +1323,7 @@ static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm,
     *mdc = NULL; *mbm = NULL; bi12(bi, w, h);
     if (rexsh_dib_emul() && (px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4)) != NULL) { if (rexsh_dib_rows(dc, x, y, w, h, px, 0)) return px; free12(px); }
     *mdc = CreateCompatibleDC(dc);
-    *mbm = CreateCompatibleBitmap(dc, w, h);
+    *mbm = rexsh_compat_bitmap(dc, w, h);
     if (!*mdc || !*mbm) return NULL;
     o = SelectObject(*mdc, *mbm);
     BitBlt(*mdc, 0, 0, w, h, dc, x, y, SRCCOPY);
@@ -1347,7 +1348,7 @@ static DWORD *grab_scaled12(HDC src, int sx, int sy, int sw, int sh, int w, int 
         free12(px);
     }
     *mdc = CreateCompatibleDC(src);
-    *mbm = CreateCompatibleBitmap(src, w, h);
+    *mbm = rexsh_compat_bitmap(src, w, h);
     if (!*mdc || !*mbm) return NULL;
     o = SelectObject(*mdc, *mbm);
     StretchBlt(*mdc, 0, 0, w, h, src, sx, sy, sw, sh, SRCCOPY);
@@ -1361,7 +1362,7 @@ static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITM
     HGDIOBJ o; HDC d2; HBITMAP b2 = NULL;
     if (rexsh_dib_emul() && rexsh_dib_rows(dc, x, y, w, h, px, 1)) return;
     if (!mbm) {                                          /* (grab12 took a section's pixels, and now it is none any more) */
-        if ((d2 = CreateCompatibleDC(dc)) != NULL && (b2 = CreateCompatibleBitmap(dc, w, h)) != NULL) put12(dc, x, y, w, h, d2, b2, bi, px);
+        if ((d2 = CreateCompatibleDC(dc)) != NULL && (b2 = rexsh_compat_bitmap(dc, w, h)) != NULL) put12(dc, x, y, w, h, d2, b2, bi, px);
         if (b2) DeleteObject(b2);
         if (d2) DeleteDC(d2);
         return;
@@ -1394,23 +1395,27 @@ static int src_dib12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DWOR
     }
     return 1;
 }
-/* the source's alpha needs its real 32-bpp bits: only a DIB section has them */
+/* the source's alpha needs its real 32-bpp bits: only a DIB section has them
+ * (GetDIBits of Windows NT 4.0 gives them, the bitmap selected or not).  Only
+ * the rows that are asked for are read. */
 static int src_alpha12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DWORD *out)
 {
     HBITMAP b = (HBITMAP)GetCurrentObject(src, OBJ_BITMAP);
-    BITMAP bm; BITMAPINFO bi; DWORD *all; int x, y, H;
+    BITMAP bm; BITMAPINFO bi; DWORD *all; int x, y, H, t, e;
     if (!b || !GetObjectA(b, sizeof bm, &bm) || bm.bmBitsPixel != 32) return 0;
     H = bm.bmHeight;
+    rexsh_dib_lp(src, &sx, &sy, &sw, &sh);
+    t = sy < 0 ? 0 : sy; e = sy + sh > H ? H : sy + sh;
+    if (sw <= 0 || t >= e) return 0;
     memset(&bi, 0, sizeof bi);
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = bm.bmWidth;
-    bi.bmiHeader.biHeight = -H; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
-    all = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)bm.bmWidth * H * 4);
+    bi.bmiHeader.biHeight = H; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    all = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)bm.bmWidth * (e - t) * 4);
     if (!all) return 0;
-    if (!GetDIBits(src, b, 0, (UINT)H, all, &bi, DIB_RGB_COLORS)) { free12(all); return 0; }
-    rexsh_dib_lp(src, &sx, &sy, &sw, &sh);
+    if (!GetDIBits(src, b, (UINT)(H - e), (UINT)(e - t), all, &bi, DIB_RGB_COLORS)) { free12(all); return 0; }     /* the bottom row first */
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
         int ix = sx + x * sw / w, iy = sy + y * sh / h;
-        out[y * w + x] = (ix >= 0 && iy >= 0 && ix < bm.bmWidth && iy < H) ? all[iy * bm.bmWidth + ix] : 0;
+        out[y * w + x] = (ix >= 0 && iy >= t && ix < bm.bmWidth && iy < e) ? all[(e - 1 - iy) * bm.bmWidth + ix] : 0;
     }
     free12(all);
     return 1;
@@ -1475,9 +1480,8 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     sp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)dw * dh * 4);
     if (!sp) return FALSE;
     if ((x = src_dib12(s, sx, sy, sw, sh, dw, dh, sp)) < 0) { free12(sp); SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (!x) {
+    if (!x && !src_alpha12(s, sx, sy, sw, sh, dw, dh, sp)) {               /* (32 bits: the pixels themselves, with their alpha) */
         free12(sp); sp = grab_scaled12(s, sx, sy, sw, sh, dw, dh, &m2, &b2, &i2);
-        if (sp && (fmt & 1)) src_alpha12(s, sx, sy, sw, sh, dw, dh, sp);   /* AC_SRC_ALPHA: keep alpha */
         if (b2) DeleteObject(b2);
         if (m2) DeleteDC(m2);
         if (!sp) return FALSE;
@@ -1527,7 +1531,7 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     }
     p17 = rexsh_dib_pre(d);
     if (solid) {                                         /* it covers everything: what is below is not asked for */
-        m1 = CreateCompatibleDC(d); b1 = CreateCompatibleBitmap(d, w, h); dp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);
+        m1 = CreateCompatibleDC(d); b1 = rexsh_compat_bitmap(d, w, h); dp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);
         memset(&i1, 0, sizeof i1); i1.bmiHeader.biSize = sizeof i1.bmiHeader; i1.bmiHeader.biWidth = w; i1.bmiHeader.biHeight = -h; i1.bmiHeader.biPlanes = 1; i1.bmiHeader.biBitCount = 32;
         if (!m1 || !b1) { free12(dp); dp = NULL; }
     } else dp = grab12(d, dx + b.left, dy + b.top, w, h, &m1, &b1, &i1);

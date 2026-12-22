@@ -42,6 +42,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexdibh.h"
 #include "rexmem.h"                   /* memcmp for the whole of REXSHIM */
 
 #define REXAPI
@@ -191,12 +192,29 @@ static void unmask17(const MASK17 *k, int bpp, const BYTE *p, DWORD *o, int w)
 /* A picture for a call of GDI: its header without masks, and where they are
  * not those of BI_RGB its `lines` rows as 32-bit pixels in b->tmp.  Returns
  * NULL where there are none (the caller goes on with its own), or no way. */
-typedef struct { BITMAPINFO bi; void *tmp; int bad; } BF17;
-static const BITMAPINFO *plain_bf17(const BITMAPINFO *bi, const void **bits, UINT lines, BF17 *b)
+typedef struct { BITMAPINFO bi; RGBQUAD more[255]; void *tmp; int bad; } BF17;       /* (more: the rest of a colour table) */
+/* A header longer than BITMAPINFOHEADER as that one, with its masks or its
+ * colours behind it, for a GDI that does not know longer ones (rexdibh.h).
+ * NULL: it may stay as it is. */
+static const BITMAPINFO *short17(const BITMAPINFO *bi, UINT use, BF17 *b)
+{
+    const BITMAPINFOHEADER *h = &bi->bmiHeader; DWORD n;
+    if (h->biSize <= sizeof *h || h->biSize > 0x1000 || (host_cds17() && !rexl_short_headers())) return NULL;
+    memcpy(&b->bi.bmiHeader, h, sizeof *h); b->bi.bmiHeader.biSize = sizeof *h;
+    if (h->biCompression == BI_BITFIELDS) memcpy(b->bi.bmiColors, (const BYTE *)bi + sizeof *h, 12);
+    else if (h->biBitCount && h->biBitCount <= 8) {
+        n = 1UL << h->biBitCount;
+        if (h->biClrUsed && h->biClrUsed < n) n = h->biClrUsed;
+        memcpy(b->bi.bmiColors, (const BYTE *)bi + h->biSize, n * (use == DIB_PAL_COLORS ? sizeof(WORD) : sizeof(RGBQUAD)));
+    }
+    return &b->bi;
+}
+static const BITMAPINFO *plain_bf17(const BITMAPINFO *bi, const void **bits, UINT lines, UINT use, BF17 *b)
 {
     MASK17 k; int t; DWORD w, st, y;
     b->tmp = NULL; b->bad = 0;
-    if (!bi || !*bits || host_cds17() || (t = mask17(bi, &k)) == 0) return NULL;
+    if (!bi || !*bits) return NULL;
+    if (host_cds17() || (t = mask17(bi, &k)) == 0) return short17(bi, use, b);
     if (t < 0 || bi->bmiHeader.biWidth <= 0) { b->bad = 1; return NULL; }
     memcpy(&b->bi.bmiHeader, &bi->bmiHeader, sizeof(BITMAPINFOHEADER));
     b->bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); b->bi.bmiHeader.biCompression = BI_RGB; b->bi.bmiHeader.biClrUsed = b->bi.bmiHeader.biClrImportant = 0;
@@ -1116,7 +1134,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
     P n = (P)host_cds17();
     const BITMAPINFOHEADER *h; DWORD stride, size, ncol, bisz, full; BYTE *mem, *base = NULL; HBITMAP bm = NULL;
     HDC sc; int i, hh, mapped = 0, mk; RX17_DIB *d = NULL; MASK17 k;
-    if (n) return n(dc, bi, use, bits, sec, off);
+    if (n) { BF17 b; const BITMAPINFO *q = bi ? short17(bi, use, &b) : NULL; return n(dc, q ? q : bi, use, bits, sec, off); }
     if (bits) *bits = NULL;
     if (!bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) || use != DIB_RGB_COLORS ||
         bi->bmiHeader.biWidth <= 0 || bi->bmiHeader.biHeight == 0 ||
@@ -1352,7 +1370,7 @@ REXAPI int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out) { return getobj17
  * compatible with the screen is today.  Images from one of fewer colours, or
  * from a 24-bit DIB section, had alpha 0, and a disabled toolbar button is
  * drawn with that alpha: nothing (measured on NT 3.1 with 16 colours:
- * BOOTICE's sector editor).  Its GetDIBits asks for 32 bits anyway, so the
+ * BOOTICE's sector editor; on NT 4.0 the same).  Its GetDIBits asks for 32 bits anyway, so the
  * depth it asks for here is 32.  The question is known by the code behind the
  * call: cmp word [bm.bmBitsPixel], 32 / jz. */
 static int asks32_17(const BYTE *ra)
@@ -1367,7 +1385,7 @@ REXAPI int WINAPI rex_GetObjectW(HGDIOBJ o, int cb, void *out)
 {
     const void *ra = ((void *const *)&o)[-1];          /* the caller (stdcall: just below the first argument) */
     int n = getobj17(o, cb, out, 1);
-    if (n == (int)sizeof(BITMAP) && cb == n && out && !host_cds17()) {
+    if (n == (int)sizeof(BITMAP) && cb == n && out) {
         BITMAP *b = (BITMAP *)out;
         if (b->bmPlanes * b->bmBitsPixel > 1 && b->bmPlanes * b->bmBitsPixel < 32 && asks32_17((const BYTE *)ra)) {
             b->bmPlanes = 1; b->bmBitsPixel = 32; b->bmWidthBytes = b->bmWidth * 4;
@@ -1448,8 +1466,18 @@ static int into17(RX17_DIB *d, UINT s, UINT n, const void *bits, const BITMAPINF
 }
 REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use)
 {
-    RX17_DIB *d = NULL; int r, H, td = 0, sel = 0;
+    RX17_DIB *d = NULL; int r, H, td = 0, sel = 0; BF17 b;
     real17();
+    if (bi && r_GetDIBits && host_cds17() && short17(bi, use, &b)) {
+        /* the caller's header keeps its length, and what GDI writes behind
+         * the short one goes to its place: behind the long one, the masks in it */
+        DWORD sz = bi->bmiHeader.biSize; WORD bpp = bi->bmiHeader.biBitCount;
+        r = r_GetDIBits(dc, bm, s, n, bits, &b.bi, use);
+        memcpy(&bi->bmiHeader.biWidth, &b.bi.bmiHeader.biWidth, sizeof(BITMAPINFOHEADER) - sizeof(DWORD));
+        if (b.bi.bmiHeader.biCompression == BI_BITFIELDS) memcpy((BYTE *)bi + sizeof(BITMAPINFOHEADER), b.bi.bmiColors, 12);
+        else if (r && bpp && bpp <= 8) memcpy((BYTE *)bi + sz, b.bi.bmiColors, (1UL << bpp) * (use == DIB_PAL_COLORS ? sizeof(WORD) : sizeof(RGBQUAD)));
+        return r;
+    }
     if (bi && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) && !host_cds17()) {
         BITMAPINFOHEADER *q = &bi->bmiHeader;
         if (!bits && !q->biBitCount && g_n) {
@@ -1564,7 +1592,7 @@ REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *
     RX17_DIB *d = NULL; int r, sel = 0, H, W, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     real17();
     if (!r_SetDIBits) return 0;
-    if ((q = plain_bf17(bi, &bits, n, &b)) != NULL) {
+    if ((q = plain_bf17(bi, &bits, n, use, &b)) != NULL) {
         r = rex_SetDIBits(dc, bm, s, n, bits, q, use);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
         return r;
@@ -1616,13 +1644,17 @@ REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWOR
         }
     }
     if (init == CBM_INIT) {
-        if ((q = plain_bf17(bi, &bits, n, &b)) != NULL) {
+        if ((q = plain_bf17(bi, &bits, n, use, &b)) != NULL) {
             BITMAPINFOHEADER o;
-            if (h && h->biSize >= sizeof *h && h->biCompression == BI_BITFIELDS) { memcpy(&o, h, sizeof o); o.biSize = sizeof o; o.biCompression = BI_RGB; h = &o; }
+            if (h && h->biSize >= sizeof *h && (h->biSize > sizeof *h || h->biCompression == BI_BITFIELDS)) { memcpy(&o, h, sizeof o); o.biSize = sizeof o; o.biCompression = BI_RGB; h = &o; }
             bm = r(dc, h, init, bits, q, use);
             if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
             return bm;
         } else if (b.bad) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    }
+    if (h && h->biSize > sizeof *h && h->biSize <= 0x1000 && host_cds17() && rexl_short_headers()) {
+        BITMAPINFOHEADER o; memcpy(&o, h, sizeof o); o.biSize = sizeof o; if (o.biCompression == BI_BITFIELDS) o.biCompression = BI_RGB;
+        return r(dc, &o, init, bits, bi, use);
     }
     return r(dc, h, init, bits, bi, use);
 }
@@ -1969,7 +2001,7 @@ REXAPI int WINAPI rex_StretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int 
     typedef int (WINAPI *P)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
     RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     REAL17(f, "GDI32.DLL", "StretchDIBits")
-    if ((q = plain_bf17(bi, &bits, (UINT)(bi && bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi ? bi->bmiHeader.biHeight : 0), &b)) != NULL) {
+    if ((q = plain_bf17(bi, &bits, (UINT)(bi && bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi ? bi->bmiHeader.biHeight : 0), use, &b)) != NULL) {
         r = rex_StretchDIBits(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, q, use, rop);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
         return r;
@@ -2012,7 +2044,7 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
     typedef int (WINAPI *P)(HDC, int, int, DWORD, DWORD, int, int, UINT, UINT, const void *, const BITMAPINFO *, UINT);
     RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     REAL17(f, "GDI32.DLL", "SetDIBitsToDevice")
-    if ((q = plain_bf17(bi, &bits, lines, &b)) != NULL) {
+    if ((q = plain_bf17(bi, &bits, lines, use, &b)) != NULL) {
         r = rex_SetDIBitsToDevice(dc, xd, yd, w, h, xs, ys, start, lines, bits, q, use);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
         return r;
@@ -2464,12 +2496,29 @@ HBITMAP rexsh_ros_bitmap(int w, int h)
     if (b && bits) memset(bits, 0, (size_t)w * (size_t)h * 4);
     return b;
 }
+/* A bitmap like the DIB section in a memory DC.  Windows NT 4.0 SP1 makes it
+ * from what GetObject says about the section, and that calls every one of 32
+ * bits BI_BITFIELDS, with masks of zero where it was made as BI_RGB: the call
+ * answers NULL without an error (measured; 24, 16, 8, 4 and 1 bits work).
+ * Programs copy 32-bit sections that way before they blend them: SumatraPDF's
+ * pictures and those of the common controls were not there. */
+HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h)
+{
+    typedef HBITMAP (WINAPI *P)(HDC, int, int); static P r;
+    typedef HBITMAP (WINAPI *P_CDS)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD); P_CDS cds;
+    HBITMAP b; DIBSECTION ds; BITMAPINFO bi; void *bits = NULL; HGDIOBJ s;
+    if (!r) r = (P)G17("CreateCompatibleBitmap");
+    b = r ? r(dc, w, h) : NULL;
+    if (b || w <= 0 || h <= 0 || GetObjectType(dc) != OBJ_MEMDC || (cds = (P_CDS)host_cds17()) == NULL) return b;
+    s = GetCurrentObject(dc, OBJ_BITMAP); memset(&ds, 0, sizeof ds);
+    if (!s || GetObjectA(s, sizeof ds, &ds) != sizeof ds || ds.dsBmih.biBitCount != 32) return NULL;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    return cds(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+}
 REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
 {
-    typedef HBITMAP (WINAPI *P)(HDC, int, int);
-    static P r;
     const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
-    if (!r) r = (P)G17("CreateCompatibleBitmap");
     if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && rexsh_deep_view() && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra)) {
         /* the process is shown a screen of 32 bits (shimapi261.c); a memory DC
          * passes on the format of the picture in it, a fresh one is monochrome */
@@ -2483,7 +2532,15 @@ REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
         HBITMAP b = rexsh_ros_bitmap(w, h);
         if (b) return b;
     }
-    return r ? r(dc, w, h) : NULL;
+    return rexsh_compat_bitmap(dc, w, h);
+}
+/* (rexh_dibhdr) */
+int rexsh_dibhdr_override(const char *name)
+{
+    static const char *const f[] = { "CreateDIBSection", "CreateDIBitmap", "SetDIBits", "GetDIBits", "SetDIBitsToDevice", "StretchDIBits", "CreateCompatibleBitmap", "GetObjectW" };
+    int i;
+    for (i = 0; i < (int)(sizeof f / sizeof f[0]); i++) if (!rexl_ncmp(name, f[i])) return rexl_short_headers();
+    return 0;
 }
 
 /* Should a program's import of `name` be bound to REXSHIM on this host even

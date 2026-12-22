@@ -29,6 +29,7 @@
 #define REXAPI
 int WINAPI rex_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT rc, UINT f);          /* shimapi22.c */
 int rexsh_fb_needed(HDC dc, const WCHAR *s, int n);                            /* shimapi148.c */
+HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h);                             /* shimapi17.c */
 
 #define MAGIC150 0x4D585231UL
 typedef struct { DWORD magic; UINT st; WCHAR text[1]; } IT150;
@@ -148,7 +149,7 @@ int rexsh_menu_ours(HWND h, UINT m, LPARAM l)
              * ExtTextOut and with DrawText; FillRect did) */
             const WCHAR *t = ((IT150 *)d->itemData)->text, *b; RECT r; HDC dc = CreateCompatibleDC(d->hDC), mem; HBITMAP bm, c; HGDIOBJ o, of, ob; BITMAP bi; HBRUSH br;
             int w0 = d->rcItem.right - d->rcItem.left, h0 = d->rcItem.bottom - d->rcItem.top, sel = (d->itemState & ODS_SELECTED) != 0, gray = (d->itemState & (ODS_GRAYED | ODS_DISABLED)) != 0, cx = LOWORD(GetMenuCheckMarkDimensions());
-            bm = dc ? CreateCompatibleBitmap(d->hDC, w0, h0) : NULL;
+            bm = dc ? rexsh_compat_bitmap(d->hDC, w0, h0) : NULL;
             if (!bm) { if (dc) DeleteDC(dc); return TRUE; }
             ob = SelectObject(dc, bm);
             SetRect(&r, 0, 0, w0, h0);
