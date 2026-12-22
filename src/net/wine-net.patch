@@ -2048,7 +2048,60 @@
  
 --- a/wininet/internet.c
 +++ b/wininet/internet.c
-@@ -4201,27 +4201,14 @@
+@@ -55,6 +55,12 @@
+ #include "internet.h"
+ #include "resource.h"
+ 
++/* the connection type as the settings show it (Internet Explorer 8); Firefox
++ * asks for this one and connects directly when it is refused */
++#ifndef INTERNET_PER_CONN_FLAGS_UI
++#define INTERNET_PER_CONN_FLAGS_UI 10
++#endif
++
+ WINE_DEFAULT_DEBUG_CHANNEL(wininet);
+ 
+ typedef struct
+@@ -1184,6 +1190,7 @@
+ 
+             switch (optionW->dwOption) {
+             case INTERNET_PER_CONN_FLAGS:
++            case INTERNET_PER_CONN_FLAGS_UI:
+                 optionW->Value.dwValue = global_proxy.flags;
+                 break;
+ 
+@@ -1268,6 +1275,7 @@
+                 break;
+ 
+             case INTERNET_PER_CONN_FLAGS:
++            case INTERNET_PER_CONN_FLAGS_UI:
+                 if(option->Value.dwValue & ~(PROXY_TYPE_PROXY | PROXY_TYPE_DIRECT))
+                     FIXME("Unhandled flags: 0x%lx\n", option->Value.dwValue);
+                 global_proxy.flags = option->Value.dwValue;
+@@ -3024,6 +3032,7 @@
+ 
+             switch (optionW->dwOption) {
+             case INTERNET_PER_CONN_FLAGS:
++            case INTERNET_PER_CONN_FLAGS_UI:
+                 optionW->Value.dwValue = pi.flags;
+                 break;
+ 
+@@ -3649,6 +3658,7 @@
+                 break;
+ 
+             case INTERNET_PER_CONN_FLAGS:
++            case INTERNET_PER_CONN_FLAGS_UI:
+                 if(option->Value.dwValue & ~(PROXY_TYPE_PROXY | PROXY_TYPE_DIRECT))
+                     FIXME("Unhandled flags: 0x%lx\n", option->Value.dwValue);
+                 pi.flags = option->Value.dwValue;
+@@ -3794,6 +3804,7 @@
+                 break;
+             case INTERNET_PER_CONN_AUTODISCOVERY_FLAGS:
+             case INTERNET_PER_CONN_FLAGS:
++            case INTERNET_PER_CONN_FLAGS_UI:
+             case INTERNET_PER_CONN_AUTOCONFIG_RELOAD_DELAY_MINS:
+                 optW->Value.dwValue = optA->Value.dwValue;
+                 break;
+@@ -4201,27 +4212,14 @@
    }
    else
    {

@@ -14,6 +14,7 @@
  * the user edits a profile.
  */
 #include <windows.h>
+#include "rexprep.h"
 #include "rex.h"
 #include "rexini.h"
 #include "rexstr.h"
@@ -373,7 +374,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (f < nh || rexh_has_dll(q)) continue;
                     for (f = 0; f < g_nal; f++) if (!rex_stricmp(h, g_al[f][0])) break;
                     if (f < g_nal) h = g_al[f][1];                       /* the runtime copy beside the program */
-                    else if (!rexh_has_dll(h)) for (f = 0; f < REX_MISSING_DLL_COUNT; f++) if (!rex_stricmp(h, REX_MISSING_DLLS[f][0])) h = REX_MISSING_DLLS[f][1];
+                    else if (!local_file(h, uc) && !rexh_has_dll(h)) for (f = 0; f < REX_MISSING_DLL_COUNT; f++) if (!rex_stricmp(h, REX_MISSING_DLLS[f][0])) h = REX_MISSING_DLLS[f][1];
                     rex_strlcpy(hs[nh], q, 64); ren[nr][0] = hs[nh++]; ren[nr][1] = h; nr++;
                     ldr_trace("REXLDR: API set", q, 0, 0);
                 }
@@ -416,11 +417,35 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 }
 
 /* Does the PE file have REX's section already (patched before)? */
-/* is FILE older than the REXSHIM.DLL of RetroExtender's folder? */
+/* REXPREP.TXT in RetroExtender's folder: the number of its way of preparing
+ * programs (tools/prepno.py).  It is written, and gets a new time, only when
+ * that number changes; what was prepared before that time is prepared again.
+ * Another REXSHIM.DLL with the same number is only copied beside the programs. */
+static void prep_ref(const char *instdir, char *out)
+{
+    static char ref[MAX_PATH], from[MAX_PATH]; HANDLE h; char b[16]; DWORD n = 0; SYSTEMTIME st; FILETIME ft;
+    if (!ref[0] || rex_stricmp(from, instdir)) {
+        rex_strlcpy(from, instdir, MAX_PATH); rex_path_join(instdir, "REXPREP.TXT", ref, MAX_PATH);
+        h = CreateFileA(ref, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b, 8, &n, NULL); CloseHandle(h); }
+        b[n < 9 ? n : 0] = 0;
+        if (lstrcmpA(b, REX_PREPNO)) {
+            h = CreateFileA(ref, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h == INVALID_HANDLE_VALUE) rex_path_join(instdir, "REXSHIM.DLL", ref, MAX_PATH);      /* a folder that cannot be written */
+            else {
+                WriteFile(h, REX_PREPNO "\r\n", 10, &n, NULL);
+                GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(h, NULL, NULL, &ft); CloseHandle(h);
+                ldr_trace("REXLDR: another way of preparing programs", REX_PREPNO, 0, 0);
+            }
+        }
+    }
+    rex_strlcpy(out, ref, MAX_PATH);
+}
+/* was FILE prepared in an older way than RetroExtender's present one? */
 static int older_than_shim(const char *file, const char *instdir)
 {
     char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
-    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
+    prep_ref(instdir, sh);
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
@@ -770,7 +795,7 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
     cf[0] = 0; a[0] = 0;
     rex_path_join(instdir, "REXSHIM.DLL", f, MAX_PATH);
     if (GetFileAttributesA(f) == 0xFFFFFFFF) return;
-    stamp = fnv_file(2166136261UL, f);
+    stamp = fnv_name(2166136261UL, REX_PREPNO);
     v = GetVersion(); stamp = fnv(stamp, &v, 4); v = GetUserDefaultLangID(); stamp = fnv(stamp, &v, 4); v = (DWORD)tier; stamp = fnv(stamp, &v, 4);
     h = fnv_file(fnv_name(stamp, rex_basename(s)), s);
     /* the DLLs it imports: the system's, and what patch_one will find beside it */
@@ -889,15 +914,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                      * section and is older than this REXSHIM): patched again, so that
                      * functions REXSHIM has taken over since reach it too (NT 3.1's
                      * SetRectEmpty(NULL) from the ReactOS common controls) */
-                    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
-                    if (!has_rex_section(d)) continue;
-                    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
-                    h1 = FindFirstFileA(d, &fa); h2 = FindFirstFileA(sh, &fb);
-                    if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
-                        CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
-                    if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
-                    if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
-                    if (!older) continue;
+                    if (!has_rex_section(d) || !older_than_shim(d, instdir)) continue;
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
                     {
@@ -1474,7 +1491,7 @@ static int prep_locked(const char *instdir, const char *arg)
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
     char win[MAX_PATH], prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
     rex_tier_t tier = rex_detect_tier();
-    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0;
+    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
@@ -1529,6 +1546,9 @@ static int prep_locked(const char *instdir, const char *arg)
         else ldr_trace("REXLDR cannot prepare again (older REX)", path, GetLastError(), 0);
     }
     if (!renew && has_rex_section(path)) {
+        char *im = rexpe_import_dlls(path); int none = !im || !*im;
+        free(im);
+        if (none) return 1;                      /* (resources only: nothing beside it) */
         /* prepared before: the runtime beside it follows REX's own (an update of RetroExtender) */
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
@@ -1569,6 +1589,25 @@ again:
         rex_path_join(bdir, base, b2, MAX_PATH); rexl_mark83(b2, "NW", tmp, MAX_PATH);
         goto again;
     }
+    if (rc == REXPE_ERR_NOTFOUND || rc == REXPE_ERR_NOIMPORT) {
+        /* no import to redirect, yet this system refuses the file as it is: a
+         * program marked for a newer Windows, or a DLL of resources without a
+         * relocation table (measured: OSETUPUI.DLL of Office 2007's setup -
+         * ERROR_BAD_EXE_FORMAT on NT 3.1) */
+        int ma, mi, ch = 0, one = 0, r, dll = rexpe_is_dll(path);
+        int fix = dll && (is9x || LOBYTE(LOWORD(GetVersion())) < 5) && rexpe_no_fixups(path);
+        rexh_subsys_max(&ma, &mi);
+        DeleteFileA(tmp);
+        if ((fix || !dll) && CopyFileA(path, tmp, FALSE)) {
+            SetFileAttributesA(tmp, FILE_ATTRIBUTE_NORMAL);
+            if (rexpe_lower_subsystem(tmp, ma, mi, &ch) == REXPE_OK && (fix || ch)) {
+                if (!is9x && LOBYTE(LOWORD(GetVersion())) < 4) rexpe_one_language(tmp, GetUserDefaultLangID(), &one);      /* NT 3.x resource search */
+                r = rexpe_mark(tmp, path, fix);
+                ldr_trace("REXLDR: made loadable, no imports to redirect", path, (DWORD)((ch << 16) | (fix << 8) | one), (DWORD)r);
+                if (r == REXPE_OK || !fix) { rc = REXPE_OK; bare = 1; }
+            }
+        }
+    }
     if (rc != REXPE_OK) {
         DeleteFileA(tmp);
         if (rc == REXPE_ERR_NOTFOUND || rc == REXPE_ERR_NOIMPORT) {
@@ -1581,7 +1620,16 @@ again:
             rexl_mark83(b2, "NP", mark, MAX_PATH);
             if (mark[0]) {
                 h = CreateFileA(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-                if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+                if (h != INVALID_HANDLE_VALUE) {
+                    /* the time by hand: NT 3.1 leaves that of a file that was
+                     * there and stays empty, and after an update of
+                     * RetroExtender the old mark counted for nothing
+                     * (measured: twelve REXLDR starts for each process of
+                     * Firefox 115) */
+                    SYSTEMTIME st; FILETIME ft;
+                    GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(h, NULL, NULL, &ft);
+                    CloseHandle(h);
+                }
             }
             return 1;
         }
@@ -1589,7 +1637,7 @@ again:
         ldr_trace(err, path, 0, 0);
         return 2;
     }
-    {   /* program features that cannot work on this host, for programs that
+    if (!bare) {   /* program features that cannot work on this host, for programs that
          * arrive through their own installer (REXSETUP packages say the
          * same with Neuter= / NeuterMaxTier=, packages/FF115/REXPKG.INI):
          * Mozilla's DLL blocklist hooks ntdll!LdrLoadDll in a way NT 3.x's
@@ -1605,10 +1653,12 @@ again:
             if (tier <= NT[i].max && !rex_stricmp(base, NT[i].dll))
                 rexpe_neuter_export(tmp, NT[i].fn, NT[i].argbytes);
     }
-    deploy(instdir, dir, "REXSHIM.DLL");
-    deploy(instdir, dir, "REXCORE.DLL");
-    if (is9x) deploy(instdir, dir, "REXUNI.DLL");
-    prep_deps(instdir, tmp, path, dir);          /* (of the patched file: API sets are ucrtbase there) */
+    if (!bare) {
+        deploy(instdir, dir, "REXSHIM.DLL");
+        deploy(instdir, dir, "REXCORE.DLL");
+        if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+        prep_deps(instdir, tmp, path, dir);      /* (of the patched file: API sets are ucrtbase there) */
+    }
     if (!rexpe_is_dll(path)) {
         rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
         if (GetFileAttributesA(prof) == 0xFFFFFFFF) {

@@ -518,6 +518,8 @@ typedef struct { UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu; HBITMAP
 #define MIIM_TYPE_ 0x10
 #define MIIM_STRING_ 0x40
 #define MIIM_FTYPE_ 0x100
+int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);   /* shimapi154.c */
+REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s);                       /* shimapi88.c */
 static UINT mflags12(const RX12_MII *m)
 {
     UINT f = 0;
@@ -547,6 +549,7 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     id = (f & MF_POPUP) ? (UINT_PTR)m->hSubMenu : ((m->fMask & MIIM_ID_) ? m->wID : 0);
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_)) text = m->dwTypeData;
     if (f & (MF_BITMAP | MF_OWNERDRAW)) text = m->dwTypeData;
+    if (f & MF_OWNERDRAW) text = (m->fMask & 0x20 /* MIIM_DATA */) ? (LPCWSTR)m->dwItemData : NULL;      /* what WM_MEASUREITEM and WM_DRAWITEM hand on */
     if (f & MF_SEPARATOR) text = NULL;
     return InsertMenuW(h, item, f, id, text);
 }
@@ -560,7 +563,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
 {
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, RX12_MII *);
     P n = (P)U32("GetMenuItemInfoW");
-    UINT st; int pos;
+    UINT st, kid; int pos, own = 0; HMENU sub; ULONG_PTR kdata;
     if (n) return n(h, item, bypos, m);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     pos = bypos ? (int)item : find12(h, item);
@@ -571,16 +574,20 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     if (pos < 0) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }
     st = GetMenuState(h, (UINT)pos, MF_BYPOSITION);
     if (st == 0xFFFFFFFFUL) { SetLastError(1456); return FALSE; }
+    sub = GetSubMenu(h, pos);
+    if (sub) st = (st & 0xFF) | MF_POPUP;          /* (the high byte counts the submenu's items) */
+    kid = sub ? (UINT)(UINT_PTR)sub : GetMenuItemID(h, pos); kdata = 0;
+    if (rexsh_mi_get(h, sub, kid, &kid, &kdata, &own, NULL, 0) && own) st |= MF_OWNERDRAW;     /* shimapi154.c */
     if (m->fMask & MIIM_STATE_) m->fState = st & (MF_GRAYED | MF_CHECKED | MF_HILITE | MF_DEFAULT);
     if (m->fMask & (MIIM_TYPE_ | MIIM_FTYPE_)) m->fType = st & (MF_SEPARATOR | MF_MENUBREAK | MF_MENUBARBREAK | MF_OWNERDRAW | MF_BITMAP | MF_RIGHTJUSTIFY);
-    if (m->fMask & MIIM_ID_) m->wID = (st & MF_POPUP) ? (UINT)(UINT_PTR)GetSubMenu(h, pos) : GetMenuItemID(h, pos);
-    if (m->fMask & MIIM_SUBMENU_) m->hSubMenu = (st & MF_POPUP) ? GetSubMenu(h, pos) : NULL;
+    if (m->fMask & MIIM_ID_) m->wID = kid;
+    if (m->fMask & MIIM_SUBMENU_) m->hSubMenu = sub;
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_)) {
         if (st & MF_SEPARATOR) { m->cch = 0; if (m->dwTypeData) m->dwTypeData[0] = 0; }
         else if (m->dwTypeData && m->cch) m->cch = (UINT)GetMenuStringW(h, (UINT)pos, m->dwTypeData, (int)m->cch, MF_BYPOSITION);
         else { WCHAR t[256]; m->cch = (UINT)GetMenuStringW(h, (UINT)pos, t, 256, MF_BYPOSITION); }
     }
-    if (m->fMask & 0x20 /* MIIM_DATA */) m->dwItemData = 0;
+    if (m->fMask & 0x20 /* MIIM_DATA */) m->dwItemData = kdata;
     return TRUE;
 }
 REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX12_MII *m)
@@ -593,19 +600,20 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_FTYPE_)) {
         RX12_MII cur; WCHAR t[256];
         memset(&cur, 0, sizeof cur);
-        cur.cbSize = sizeof cur; cur.fMask = MIIM_STATE_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_TYPE_;
+        cur.cbSize = sizeof cur; cur.fMask = MIIM_STATE_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_TYPE_ | 0x20;
         cur.dwTypeData = t; cur.cch = 256;
         if (!rex_GetMenuItemInfoW(h, item, bypos, &cur)) return FALSE;
         if (m->fMask & (MIIM_TYPE_ | MIIM_FTYPE_)) cur.fType = m->fType;
         if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_)) cur.dwTypeData = m->dwTypeData;
         if (m->fMask & MIIM_ID_) cur.wID = m->wID;
+        if (m->fMask & 0x20) cur.dwItemData = m->dwItemData;
         if (m->fMask & MIIM_SUBMENU_) cur.hSubMenu = m->hSubMenu;
         if (m->fMask & MIIM_STATE_) cur.fState = m->fState;
         cur.fMask |= MIIM_STATE_;
         {
             UINT f = mflags12(&cur);
             UINT_PTR id = (f & MF_POPUP) ? (UINT_PTR)cur.hSubMenu : cur.wID;
-            if (!ModifyMenuW(h, item, by | f, id, (f & MF_SEPARATOR) ? NULL : cur.dwTypeData)) return FALSE;
+            if (!rex88_ModifyMenuW(h, item, by | f, id, (f & MF_SEPARATOR) ? NULL : (f & MF_OWNERDRAW) ? (LPCWSTR)cur.dwItemData : cur.dwTypeData)) return FALSE;
         }
         return TRUE;
     }

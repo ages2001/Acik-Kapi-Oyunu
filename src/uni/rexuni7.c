@@ -22,6 +22,7 @@
 #include <windows.h>
 #include <stddef.h>
 #include <string.h>
+#include "rexggo.h"
 #include "rex.h"
 
 #define U
@@ -434,10 +435,19 @@ U BOOL WINAPI rexu_GetCharABCWidthsW(HDC dc, UINT first, UINT last, LPABC abc)
     }
     return TRUE;
 }
+/* No GGO_UNHINTED (0x100) and no cubic curves (GGO_BEZIER, 3) before Windows 2000; pictures with grey levels where the system gives none: rexggo.h */
+typedef struct { HDC dc; UINT ch, more; const MAT2 *m; } GGO7;
+static DWORD get7(void *ctx, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, void *buf) { GGO7 *g = (GGO7 *)ctx; return GetGlyphOutlineA(g->dc, g->ch, fmt | g->more, gm, cb, buf, g->m); }
 U DWORD WINAPI rexu_GetGlyphOutlineW(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, LPVOID buf, const MAT2 *m)
 {
+    UINT k = fmt & 0x7F; GGO7 g; DWORD r;
+    fmt &= ~0x100U;
     if (!(fmt & 0x80 /* GGO_GLYPH_INDEX */)) ch = wc2a7((WCHAR)ch);
-    return GetGlyphOutlineA(dc, ch, fmt, gm, cb, buf, m);
+    g.dc = dc; g.ch = ch; g.more = fmt & 0x80; g.m = m;
+    if (k == 3) return rexggo_bezier(get7, &g, gm, cb, buf);
+    r = GetGlyphOutlineA(dc, ch, fmt, gm, cb, buf, m);
+    if (r == GDI_ERROR && k >= 4 && k <= 6 && !(buf && cb)) r = rexggo_gray(get7, &g, k, gm, cb, buf);
+    return r;
 }
 U UINT WINAPI rexu_GetOutlineTextMetricsW(HDC dc, UINT cb, LPVOID otm)
 {
