@@ -414,7 +414,10 @@ int rexsh_bm_get32(HBITMAP bm, int w, int h, DWORD *px)
 {
     DWORD st, n; BYTE *t; int y, ok = 0;
     lock17();
-    if ((t = bmraw17(bm, w, h, &st)) != NULL && r_GetBitmapBits(bm, (LONG)(n = st * (DWORD)h), t) == (LONG)n) { for (y = 0; y < h; y++) fewfrom17(t + (DWORD)y * st, px + (DWORD)y * (DWORD)w, w); ok = 1; }
+    if ((t = bmraw17(bm, w, h, &st)) != NULL) {
+        n = st * (DWORD)h;
+        if (r_GetBitmapBits(bm, (LONG)n, t) == (LONG)n) { for (y = 0; y < h; y++) fewfrom17(t + (DWORD)y * st, px + (DWORD)y * (DWORD)w, w); ok = 1; }
+    }
     unlock17();
     return ok;
 }
@@ -837,6 +840,7 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
     unlock17();
     return rexsh_dcobj_post(dc, prev);
 }
+void rexsh_font_gone(HGDIOBJ o);                         /* shimapi18.c */
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
     typedef BOOL (WINAPI *P)(HGDIOBJ);
@@ -844,6 +848,7 @@ REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
     if (!r_DeleteObject) r_DeleteObject = (P)G17("DeleteObject");
     if (!r_DeleteObject) return FALSE;
     if (o == (HGDIOBJ)g_brh) g_brh = NULL;               /* (solid17: its number may come back with another colour) */
+    rexsh_font_gone(o);
     /* a bitmap still selected into a DC: DeleteObject answers TRUE, the DC
      * keeps drawing from it, and it goes with the DC or when another bitmap
      * takes its place (measured on NT 3.1 with its own bitmaps; the same up

@@ -81,6 +81,7 @@ static int rexh_glyphs(const char *fn)
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "GetGlyphOutlineA");          /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 3 && !rexl_ncmp(fn, "GetFontData")) return 1;                 /* (tables that are not there, remembered) */
     return 0;
 }
 
@@ -689,13 +690,15 @@ static int rexh_rect(const char *fn)
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
-/* a program's kernel driver service, Windows NT before Vista (shimapi95.c) */
+/* a program's kernel driver, or a program as a service, Windows NT before Vista (shimapi95.c) */
 static int rexh_svc(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;
     return !rexl_ncmp(fn, "CreateServiceW") || !rexl_ncmp(fn, "CreateServiceA") ||
            !rexl_ncmp(fn, "StartServiceW") || !rexl_ncmp(fn, "StartServiceA") || !rexl_ncmp(fn, "NtLoadDriver") || !rexl_ncmp(fn, "NtUnloadDriver") ||
+           !rexl_ncmp(fn, "OpenServiceW") || !rexl_ncmp(fn, "OpenServiceA") ||
+           (LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller */
            /* an own-process service with an empty name, before Windows 2000 (shimapi99.c) */
            (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "StartServiceCtrlDispatcherW") || !rexl_ncmp(fn, "StartServiceCtrlDispatcherA") ||
                                       !rexl_ncmp(fn, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(fn, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(fn, "SetServiceStatus") || !rexl_ncmp(fn, "DeleteService") ||

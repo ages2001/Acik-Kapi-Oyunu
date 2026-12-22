@@ -415,7 +415,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW", "TabbedTextOutA", "TabbedTextOutW",
     "GrayStringA", "GrayStringW", "ScrollDC",
     /* batch 18: text by glyph index */
-    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA",
+    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA", "GetFontData",
     /* batch 19: found by the import sweep */
     "InterlockedCompareExchange", "EnumSystemLocalesA", "GetStringTypeExW", "GetBinaryTypeA",
     "GetBinaryTypeW", "IsTextUnicode", "RegisterClassExA", "GetClassInfoExA",
@@ -586,7 +586,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 94: NULL-safe rectangle helpers on NT 3.x */
     "SetRectEmpty", "SetRect", "CopyRect", "IsRectEmpty", "InflateRect", "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect",
     /* batch 95: a program's kernel driver: REXLDR /PREPSYS, REXK.SYS */
-    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA",
+    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA", "OpenServiceW", "OpenServiceA", "ChangeServiceConfigW", "ChangeServiceConfigA",
     /* batch 96: object names: Global\\ / Local\\ before Windows 2000 */
     "CreateMutexA", "CreateMutexW", "OpenMutexA", "OpenMutexW", "CreateEventA", "CreateEventW", "OpenEventA", "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW", "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW",
     /* batch 97: processor topology: GetLogicalProcessorInformation(Ex) from CPUID */
