@@ -64,6 +64,7 @@ REXAPI HANDLE WINAPI rex_CreateToolhelp32Snapshot(DWORD flags, DWORD pid);   /* 
 REXAPI BOOL WINAPI rex_Thread32First(HANDLE s, LPVOID te);
 REXAPI BOOL WINAPI rex_Thread32Next(HANDLE s, LPVOID te);
 REXAPI INT_PTR WINAPI rex_DialogBoxIndirectParamW(HINSTANCE, LPCDLGTEMPLATEW, HWND, DLGPROC, LPARAM);  /* shimapi25.c */
+REXAPI BOOL WINAPI rex_EndDialog(HWND h, INT_PTR result);      /* (the loop of a dialog shown by it runs in shimapi25.c on NT 3.x: the system's would only hide the dialog) */
 
 typedef struct { DWORD dwSize, cntUsage, th32ThreadID, th32OwnerProcessID; LONG tpBasePri, tpDeltaPri; DWORD dwFlags; } TE78;
 
@@ -378,7 +379,7 @@ static INT_PTR CALLBACK cred78(HWND d, UINT m, WPARAM w, LPARAM l)
             GetDlgItemTextW(d, 102, c->pass, (int)c->np);
             if (c->save && c->showsave) *c->save = IsDlgButtonChecked(d, 103) == BST_CHECKED;
         }
-        EndDialog(d, LOWORD(w));
+        rex_EndDialog(d, LOWORD(w));
         return TRUE;
     }
     return FALSE;

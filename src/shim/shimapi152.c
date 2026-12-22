@@ -14,7 +14,11 @@
  * On NT 3.x every drop-down combo box a program makes, in a dialog or by
  * itself, is subclassed: before the list opens the control gets the height
  * for its items - at most 30, and no more than the larger free part of the
- * screen holds.  A list the program made higher stays so if it fits.
+ * screen holds.  Since Windows 95 a list is also never higher than its items
+ * need (without CBS_NOINTEGRALHEIGHT): NT 3.x showed the empty rest.
+ *
+ * Esc and Enter while the list is open close the list, not the dialog the
+ * combo box is in (since Windows 95).  NT 3.x's dialogs take the keys first.
  */
 #include <windows.h>
 #include "rex.h"
@@ -25,6 +29,7 @@ BOOL WINAPI rex_SetWindowSubclass(HWND w, SUB152 fn, UINT_PTR id, DWORD_PTR ref)
 BOOL WINAPI rex_RemoveWindowSubclass(HWND w, SUB152 fn, UINT_PTR id);
 LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp);
 
+static const char P_MAX152[] = "RexDropMax", P_SEL152[] = "RexDropSel";
 static void fit152(HWND h)
 {
     RECT r, d; int n, ih, room, rows, want, cur, sh = GetSystemMetrics(SM_CYSCREEN), ch;
@@ -36,17 +41,49 @@ static void fit152(HWND h)
     room = sh - r.bottom > r.top ? sh - r.bottom : r.top;
     rows = n < 1 ? 1 : n > 30 ? 30 : n;
     want = rows * ih + 2;
-    if (cur >= want && cur <= room) return;
+    if ((GetWindowLongA(h, GWL_STYLE) & CBS_OWNERDRAWVARIABLE) && n > 0) { int i; for (want = 2, i = 0; i < rows; i++) want += (int)SendMessageA(h, 0x0154, i, 0); }
+    {   /* the height the program gave: more than 30 items may show in it */
+        int own = (int)(ULONG_PTR)GetPropA(h, P_MAX152) - 1;
+        if (own < 0) { own = cur; SetPropA(h, P_MAX152, (HANDLE)(ULONG_PTR)(cur + 1)); }
+        if ((GetWindowLongA(h, GWL_STYLE) & CBS_NOINTEGRALHEIGHT) && own > want) want = own;
+        else if (n > 30 && own > want) want = n * ih + 2 < own ? n * ih + 2 : own;
+    }
+    SetPropA(h, P_SEL152, (HANDLE)(ULONG_PTR)(SendMessageA(h, CB_GETCURSEL, 0, 0) + 2));
+    if (cur == want && cur <= room) return;
     if (want > room) want = ((room - 2) / ih) * ih + 2;
     if (want < ih + 2) want = ih + 2;
     if (want == cur) return;
     SetWindowPos(h, NULL, 0, 0, r.right - r.left, ch + want, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+/* the keys that belong to an open list; 1 = done.  box: the combo box itself */
+static int keys152(HWND box, UINT m, WPARAM w, LRESULT *r)
+{
+    if ((m != WM_GETDLGCODE && m != WM_KEYDOWN) || !SendMessageA(box, 0x0157 /* CB_GETDROPPEDSTATE */, 0, 0)) return 0;
+    if (m == WM_GETDLGCODE) { *r = DLGC_WANTALLKEYS | DLGC_WANTARROWS | DLGC_WANTCHARS; return 1; }
+    if (w != VK_ESCAPE && w != VK_RETURN) return 0;
+    if (w == VK_ESCAPE) {
+        int s = (int)(ULONG_PTR)GetPropA(box, P_SEL152) - 2;
+        if ((GetWindowLongA(box, GWL_STYLE) & 3) == CBS_DROPDOWNLIST && s >= -1 && (int)SendMessageA(box, CB_GETCURSEL, 0, 0) != s) SendMessageA(box, CB_SETCURSEL, (WPARAM)s, 0);
+    }
+    SendMessageA(box, 0x014F /* CB_SHOWDROPDOWN */, FALSE, 0);
+    *r = 0;
+    return 1;
+}
+static LRESULT CALLBACK edit152(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    LRESULT r;
+    (void)id;
+    if (keys152((HWND)ref, m, w, &r)) return r;
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, edit152, 152);
+    return rex_DefSubclassProc(h, m, w, l);
+}
 static LRESULT CALLBACK combo152(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
+    LRESULT r;
     (void)id; (void)ref;
+    if (keys152(h, m, w, &r)) return r;
     if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_SYSKEYDOWN || (m == WM_KEYDOWN && w == VK_F4) || (m == 0x014F /* CB_SHOWDROPDOWN */ && w)) fit152(h);
-    else if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, combo152, 152);
+    else if (m == WM_NCDESTROY) { RemovePropA(h, P_MAX152); RemovePropA(h, P_SEL152); rex_RemoveWindowSubclass(h, combo152, 152); }
     return rex_DefSubclassProc(h, m, w, l);
 }
 void rexsh_combo_fix(HWND h)
@@ -54,6 +91,7 @@ void rexsh_combo_fix(HWND h)
     char c[16]; DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "ComboBox")) return;
     if ((GetWindowLongA(h, GWL_STYLE) & 3) != CBS_SIMPLE) rex_SetWindowSubclass(h, combo152, 152, 0);
+    if ((GetWindowLongA(h, GWL_STYLE) & 3) == CBS_DROPDOWN) { HWND e = GetWindow(h, GW_CHILD); if (e && GetClassNameA(e, c, sizeof c) && !lstrcmpiA(c, "Edit")) rex_SetWindowSubclass(e, edit152, 152, (DWORD_PTR)h); }
 }
 static BOOL CALLBACK each152(HWND h, LPARAM dlg) { if (GetParent(h) == (HWND)dlg) rexsh_combo_fix(h); return TRUE; }
 /* the ones of a dialog template (shimapi25.c, before the program's WM_INITDIALOG) */

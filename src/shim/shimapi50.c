@@ -1172,10 +1172,14 @@ static BYTE *template50(void)
     return (BYTE *)buf;
 }
 
+int rexsh_browse_tree(void *bi, int ansi, BYTE **out);   /* shimapi157.c: the tree, where the common controls are there */
+BYTE *rexsh_path_pidl(const WCHAR *path) { return frompath50(path); }
+int rexsh_pidl_path(const BYTE *p, WCHAR *out, int cap) { return topath50(p, out, cap); }
 static BYTE *browse50(B50_INFOW *bi, int ansi)
 {
     B50_STATE *st; BYTE *tpl, *r = NULL; INT_PTR rc;
     if (!bi) return NULL;
+    if (!is9x50() && rexsh_browse_tree(bi, ansi, &r)) return r;
     st = (B50_STATE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *st);
     tpl = template50();
     if (!st || !tpl) { if (st) HeapFree(GetProcessHeap(), 0, st); if (tpl) HeapFree(GetProcessHeap(), 0, tpl); return NULL; }
