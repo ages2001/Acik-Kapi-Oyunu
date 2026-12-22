@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus)
+#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -24,7 +24,8 @@ CPU="${CPU--march=i586 -mtune=generic}"
 G="$HERE/src/wine"
 W="$SRC/wine-$WV"
 mkdir -p "$SRC"
-if [ ! -d "$W/dlls/gdiplus" ]; then
+NEED=""; for M in "$@"; do [ -d "$W/dlls/$M" ] || NEED=1; done
+if [ -n "$NEED" ] || [ ! -d "$W/libs/musl" ]; then
     [ -s "$SRC/wine-$WV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/wine-$WV.tar.xz" "https://dl.winehq.org/wine/source/${WV%.*}.0/wine-$WV.tar.xz"
     tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
 fi
@@ -65,6 +66,7 @@ open(sys.argv[2], "w").write("LIBRARY msvcrt.dll\nEXPORTS\n" + "\n".join("%s%s" 
 PY
     "$T-dlltool" -d "$B/crt.def" -l "$CRT"
 fi
+# (the C runtime itself: nothing of it from outside, no built-in versions of its own functions)
 DEFS="-D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D__WINE_PE_BUILD"
 [ -z "${RN_TRACE:-}" ] || DEFS="$DEFS -DRN_TRACE"
 WINC="-I$HERE/src/net/compat -I$GEN -I$W/include -I$W/include/msvcrt"
@@ -82,13 +84,16 @@ for M in "$@"; do
     mkdir -p "$O"; OBJS=""; DLL="$M.dll"
     # (DELAYIMPORTS: src/wine/<module>_late.c finds those functions at the first call)
     LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$" | sed 's/^/-l/' | tr '\n' ' ')"
+    CF="$FL"; CLIB="$CRT $MUSL $CRT"
+    case "$M" in msvcrt) CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";; *) OWNLIB="";; esac
     for s in $(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\)\b'); do
+        ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
         o="$O/$(basename "${s%.*}")"
         case "$s" in
         *.c)  o="$o.o"
-              [ -f "$o" ] && [ "$o" -nt "$P/$s" ] && [ "$o" -nt "$0" ] || "$T-gcc" -c $FL -DWDLL="\"$M\"" -I"$P" $WINC -o "$o" "$P/$s";;
+              [ -f "$o" ] && [ "$o" -nt "$P/$s" ] && [ "$o" -nt "$0" ] || "$T-gcc" -c $CF -DWDLL="\"$M\"" -I"$P" $WINC -o "$o" "$P/$s";;
         *.rc) o="$o.res.o"
-              (cd "$P" && "$T-windres" --preprocessor-arg=-w -I "$HERE/src/net/compat" -I . -I "$GEN" -I "$W/include" -O coff -o "$o" "$s");;
+              (cd "$P" && "$T-windres" --preprocessor-arg=-w -I . -I "$GEN" -I "$W/include" -O coff -o "$o" "$s");;
         esac
         OBJS="$OBJS $o"
     done
@@ -97,8 +102,8 @@ for M in "$@"; do
     for s in exception setjmp; do "$T-gcc" -c $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"
     "$T-ar" rc "$O/libwx.a" "$O"/we_*.o "$O/uuid.o"
-    python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$')
-    "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/libwx.a" "$O/$M.def" $LIBS -luuid -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" "$MUSL" "$CRT" -lgcc \
+    python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
+    "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/libwx.a" "$O/$M.def" $LIBS -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
         -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
     cp "$O/$DLL" "$OUT/$DLL"
     ls -l "$OUT/$DLL"

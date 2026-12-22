@@ -1,0 +1,223 @@
+msvcrt.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvcrt, LGPL 2.1 or later
+
+* main.c: LdrAddRefDll came with Windows XP; the DLL stays loaded through one reference more.
+* mbcs.c, msvcrt.spec: functions and data of Microsoft's MSVCRT.DLL that Wine lists as stubs are in
+  src/wine/msvcrt_late.c: old programs import them.
+
+--- a/main.c	2026-12-22 08:23:47.703059042 +0300
++++ b/main.c	2026-12-22 08:23:47.754848278 +0300
+@@ -129,7 +129,10 @@
+ #endif
+ #if _MSVCR_VER == 0
+     /* don't allow unloading msvcrt, we can't setup file handles twice */
+-    LdrAddRefDll( LDR_ADDREF_DLL_PIN, hinstDLL );
++    {   /* RetroExtender: LdrAddRefDll came with Windows XP; one reference more does it too */
++        WCHAR name[MAX_PATH];
++        if (GetModuleFileNameW( hinstDLL, name, MAX_PATH )) LoadLibraryW( name );
++    }
+ #elif _MSVCR_VER >= 80
+     _set_printf_count_output(0);
+ #endif
+--- a/mbcs.c	2026-12-22 08:24:30.098785466 +0300
++++ b/mbcs.c	2026-12-22 08:24:30.653882947 +0300
+@@ -36,6 +36,7 @@
+ WINE_DEFAULT_DEBUG_CHANNEL(msvcrt);
+ 
+ unsigned char MSVCRT_mbctype[257] = { 0 };
++unsigned char MSVCRT__mbcasemap[257] = { 0 };       /* RetroExtender: old programs read it (mbctype.h of Visual C++ 4 - 6) */
+ 
+ /* It seems that the data about valid trail bytes is not available from kernel32
+  * so we have to store is here. The format is the same as for lead bytes in CPINFO */
+@@ -421,6 +422,7 @@
+         free_mbcinfo(MSVCRT_locale->mbcinfo);
+         MSVCRT_locale->mbcinfo = mbcinfo;
+         memcpy(MSVCRT_mbctype, MSVCRT_locale->mbcinfo->mbctype, sizeof(MSVCRT_mbctype));
++        memcpy(MSVCRT__mbcasemap, MSVCRT_locale->mbcinfo->mbcasemap, 256);
+         _unlock(_MB_CP_LOCK);
+     }
+     return 0;
+--- a/msvcrt.spec	2026-12-22 08:23:47.703008230 +0300
++++ b/msvcrt.spec	2026-12-22 08:24:30.652427625 +0300
+@@ -177,8 +177,8 @@
+ @ stdcall -arch=!i386 __C_specific_handler(ptr long ptr ptr)
+ @ cdecl __CppXcptFilter(long ptr)
+ # stub __CxxCallUnwindDelDtor
+-# stub __CxxCallUnwindDtor
+-# stub __CxxCallUnwindVecDtor
++@ stdcall __CxxCallUnwindDtor(ptr ptr)
++@ stdcall __CxxCallUnwindVecDtor(ptr ptr long long ptr)
+ @ cdecl __CxxDetectRethrow(ptr)
+ @ cdecl __CxxExceptionFilter(ptr ptr long ptr)
+ @ cdecl -norelay __CxxFrameHandler(ptr ptr ptr ptr)
+@@ -260,10 +260,10 @@
+ @ cdecl -arch=i386 __p__daylight()
+ @ cdecl -arch=i386 __p__dstbias()
+ @ cdecl -arch=i386 __p__environ()
+-@ stub -arch=i386 __p__fileinfo()
++@ cdecl -arch=i386 __p__fileinfo()
+ @ cdecl -arch=i386 __p__fmode()
+ @ cdecl -arch=i386 __p__iob() __iob_func
+-@ stub -arch=i386 __p__mbcasemap()
++@ cdecl -arch=i386 __p__mbcasemap()
+ @ cdecl -arch=i386 __p__mbctype()
+ @ cdecl -arch=i386 __p__osver()
+ @ cdecl -arch=i386 __p__pctype()
+@@ -350,7 +350,7 @@
+ @ cdecl _cexit()
+ @ cdecl _cgets(ptr)
+ # stub _cgets_s(ptr long ptr)
+-# stub _cgetws(ptr)
++@ cdecl _cgetws(ptr)
+ # stub _cgetws_s(ptr long ptr)
+ @ cdecl _chdir(str)
+ @ cdecl _chdrive(long)
+@@ -438,7 +438,7 @@
+ @ cdecl _fgetchar()
+ @ cdecl _fgetwchar()
+ @ cdecl _filbuf(ptr)
+-# extern _fileinfo
++@ extern _fileinfo MSVCRT__fileinfo
+ @ cdecl _filelength(long)
+ @ cdecl -ret64 _filelengthi64(long)
+ @ cdecl _fileno(ptr)
+@@ -508,7 +508,7 @@
+ @ cdecl _get_doserrno(ptr)
+ @ cdecl _get_environ(ptr)
+ @ cdecl _get_errno(ptr)
+-# stub _get_fileinfo(ptr)
++@ cdecl _get_fileinfo(ptr)
+ @ cdecl _get_fmode(ptr)
+ @ cdecl _get_heap_handle()
+ @ cdecl _get_osfhandle(long)
+@@ -520,7 +520,7 @@
+ @ cdecl _get_wenviron(ptr)
+ @ cdecl _get_winmajor(ptr)
+ @ cdecl _get_winminor(ptr)
+-# stub _get_winver(ptr)
++@ cdecl _get_winver(ptr)
+ @ cdecl _get_wpgmptr(ptr)
+ @ cdecl _get_terminate()
+ @ cdecl _get_tzname(ptr str long long)
+@@ -536,7 +536,7 @@
+ @ cdecl _getmaxstdio()
+ @ cdecl _getmbcp()
+ @ cdecl _getpid()
+-@ stub _getsystime(ptr)
++@ cdecl _getsystime(ptr)
+ @ cdecl _getw(ptr)
+ @ cdecl _getwch()
+ @ cdecl _getwche()
+@@ -550,7 +550,7 @@
+ @ cdecl _heapchk()
+ @ cdecl _heapmin()
+ @ cdecl _heapset(long)
+-@ stub _heapused(ptr ptr)
++@ cdecl _heapused(ptr ptr)
+ @ cdecl _heapwalk(ptr)
+ @ cdecl _hypot(double double)
+ @ cdecl _hypotf(float float)
+@@ -560,9 +560,9 @@
+ @ cdecl _i64tow_s(int64 ptr long long)
+ @ cdecl _initterm(ptr ptr)
+ @ cdecl _initterm_e(ptr ptr)
+-@ stub -arch=i386 _inp(long)
+-@ stub -arch=i386 _inpd(long)
+-@ stub -arch=i386 _inpw(long)
++@ cdecl -arch=i386 _inp(long)
++@ cdecl -arch=i386 _inpd(long)
++@ cdecl -arch=i386 _inpw(long)
+ @ cdecl _invalid_parameter(wstr wstr wstr long long)
+ @ extern _iob MSVCRT__iob
+ @ cdecl _isalnum_l(long ptr)
+@@ -575,25 +575,25 @@
+ @ cdecl _isgraph_l(long ptr)
+ @ cdecl _isleadbyte_l(long ptr)
+ @ cdecl _islower_l(long ptr)
+-@ stub _ismbbalnum(long)
++@ cdecl _ismbbalnum(long)
+ # stub _ismbbalnum_l(long ptr)
+-@ stub _ismbbalpha(long)
++@ cdecl _ismbbalpha(long)
+ # stub _ismbbalpha_l(long ptr)
+-@ stub _ismbbgraph(long)
++@ cdecl _ismbbgraph(long)
+ # stub _ismbbgraph_l(long ptr)
+-@ stub _ismbbkalnum(long)
++@ cdecl _ismbbkalnum(long)
+ # stub _ismbbkalnum_l(long ptr)
+ @ cdecl _ismbbkana(long)
+ @ cdecl _ismbbkana_l(long ptr)
+-@ stub _ismbbkprint(long)
++@ cdecl _ismbbkprint(long)
+ # stub _ismbbkprint_l(long ptr)
+-@ stub _ismbbkpunct(long)
++@ cdecl _ismbbkpunct(long)
+ # stub _ismbbkpunct_l(long ptr)
+ @ cdecl _ismbblead(long)
+ @ cdecl _ismbblead_l(long ptr)
+-@ stub _ismbbprint(long)
++@ cdecl _ismbbprint(long)
+ # stub _ismbbprint_l(long ptr)
+-@ stub _ismbbpunct(long)
++@ cdecl _ismbbpunct(long)
+ # stub _ismbbpunct_l(long ptr)
+ @ cdecl _ismbbtrail(long)
+ @ cdecl _ismbbtrail_l(long ptr)
+@@ -691,7 +691,7 @@
+ @ cdecl _mbbtombc(long)
+ @ cdecl _mbbtombc_l(long ptr)
+ @ cdecl _mbbtype(long long)
+-# extern _mbcasemap
++@ extern _mbcasemap MSVCRT__mbcasemap
+ @ cdecl _mbccpy(ptr ptr)
+ @ cdecl _mbccpy_l(ptr ptr ptr)
+ @ cdecl _mbccpy_s(ptr long ptr ptr)
+@@ -776,7 +776,7 @@
+ @ cdecl _mbsnccnt_l(str long ptr)
+ @ cdecl _mbsncmp(str str long)
+ @ cdecl _mbsncmp_l(str str long ptr)
+-@ stub _mbsncoll(str str long)
++@ cdecl _mbsncoll(str str long)
+ # stub _mbsncoll_l(str str long ptr)
+ @ cdecl _mbsncpy(ptr str long)
+ @ cdecl _mbsncpy_l(ptr str long ptr)
+@@ -786,7 +786,7 @@
+ @ cdecl _mbsnextc_l(str ptr)
+ @ cdecl _mbsnicmp(str str long)
+ @ cdecl _mbsnicmp_l(str str long ptr)
+-@ stub _mbsnicoll(str str long)
++@ cdecl _mbsnicoll(str str long)
+ # stub _mbsnicoll_l(str str long ptr)
+ @ cdecl _mbsninc(str long)
+ # stub _mbsninc_l(str long ptr)
+@@ -849,9 +849,9 @@
+ @ cdecl _open_osfhandle(long long)
+ @ extern _osplatform MSVCRT__osplatform
+ @ extern _osver MSVCRT__osver
+-@ stub -arch=i386 _outp(long long)
+-@ stub -arch=i386 _outpd(long long)
+-@ stub -arch=i386 _outpw(long long)
++@ cdecl -arch=i386 _outp(long long)
++@ cdecl -arch=i386 _outpd(long long)
++@ cdecl -arch=i386 _outpw(long long)
+ @ cdecl _pclose (ptr) _pclose
+ @ extern _pctype MSVCRT__pctype
+ @ extern _pgmptr MSVCRT__pgmptr
+@@ -901,7 +901,7 @@
+ @ cdecl _set_doserrno(long)
+ @ cdecl _set_errno(long)
+ @ cdecl _set_error_mode(long)
+-# stub _set_fileinfo(long)
++@ cdecl _set_fileinfo(long)
+ @ cdecl _set_fmode(long)
+ @ cdecl _set_output_format(long)
+ @ cdecl _set_sbh_threshold(long)
+@@ -912,7 +912,7 @@
+ @ cdecl _setmaxstdio(long)
+ @ cdecl _setmbcp(long)
+ @ cdecl _setmode(long long)
+-@ stub _setsystime(ptr long)
++@ cdecl _setsystime(ptr long)
+ @ cdecl _sleep(long)
+ @ varargs _snprintf(ptr long str)
+ @ varargs _snprintf_c(ptr long str)
