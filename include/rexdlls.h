@@ -65,10 +65,14 @@ static const char *const REX_MISSING_DLLS[][2] = {
  * exists: Winsock 2 -> Winsock 1.1 (the Winsock 2-only names are redirected to
  * REXSHIM first); DirectWrite (Windows 7+) -> REXDW.DLL, RetroExtender's build
  * of Wine's dwrite with FreeType, when the package carries it
- * (tools/mkdwrite.sh, mkpkg.py --dwrite; docs/DIRECTWRITE.md) */
+ * (tools/mkdwrite.sh, mkpkg.py --dwrite; docs/DIRECTWRITE.md); DirectX ->
+ * REXDX.DLL (src/dx), for programs that load it at run time (an import goes
+ * to REXSHIM's entry points, shimapi120.c, which call it) */
 static const char *const REX_ALT_DLLS[][2] = {
     { "ws2_32.dll", "WSOCK32.DLL" },
-    { "dwrite.dll", "REXDW.DLL" }
+    { "dwrite.dll", "REXDW.DLL" },
+    { "d3d9.dll",   "REXDX.DLL" }, { "d3d8.dll",    "REXDX.DLL" }, { "ddraw.dll",  "REXDX.DLL" },
+    { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" }
 };
 #define REX_ALT_DLL_COUNT (int)(sizeof(REX_ALT_DLLS)/sizeof(REX_ALT_DLLS[0]))
 #define REX_MISSING_DLL_COUNT (int)(sizeof(REX_MISSING_DLLS)/sizeof(REX_MISSING_DLLS[0]))

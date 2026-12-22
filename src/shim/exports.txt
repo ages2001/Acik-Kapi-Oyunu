@@ -2241,12 +2241,6 @@ SetupEnumInfSectionsW                    rex_SetupEnumInfSectionsW
 SetupSetDirectoryIdA                     rex_SetupSetDirectoryIdA
 SetupSetDirectoryIdW                     rex_SetupSetDirectoryIdW
 # shimapi144.c: CryptoAPI with keys over RSAENH.DLL; IMAGEHLP certificates, SHA-1 / MD4 of ADVAPI32
-ImageGetCertificateHeader                rex_ImageGetCertificateHeader
-ImageGetCertificateData                  rex_ImageGetCertificateData
-ImageEnumerateCertificates               rex_ImageEnumerateCertificates
-ImageAddCertificate                      rex_ImageAddCertificate
-ImageRemoveCertificate                   rex_ImageRemoveCertificate
-RtlGUIDFromString                        rex_RtlGUIDFromString
 A_SHAInit                                rex_A_SHAInit
 A_SHAUpdate                              rex_A_SHAUpdate
 A_SHAFinal                               rex_A_SHAFinal
@@ -2996,6 +2990,8 @@ WintrustLoadFunctionPointers             rexn_WintrustLoadFunctionPointers
 WintrustRemoveActionID                   rexn_WintrustRemoveActionID
 WintrustSetRegPolicyFlags                rexn_WintrustSetRegPolicyFlags
 # end of shimapi180.c
+# shimapi26.c: a temporary name that belongs to a folder
+GetTempFileNameA                         rex_GetTempFileNameA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

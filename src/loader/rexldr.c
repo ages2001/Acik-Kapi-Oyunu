@@ -35,6 +35,36 @@ static void die(const char *msg)
     ExitProcess(1);
 }
 
+/* A big game is copied once when it is prepared (376 MB took 3.5 minutes on
+ * NT 3.1 in the test machine): a small window says what is going on. */
+static HWND g_pwin; static char g_pname[64];
+static void prep_progress(long done, long total)
+{
+    static int last; int pc = (int)((double)done * 100.0 / total), i; char b[200]; MSG m; HFONT f; HDC dc; TEXTMETRICA tm;
+    if (total < 0x2000000L) return;                                     /* 32 MB: a moment */
+    if (!g_pwin) {
+        int w = 380, h, sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN); HWND t;
+        f = (HFONT)GetStockObject(ANSI_VAR_FONT); dc = GetDC(NULL); f = (HFONT)SelectObject(dc, f); GetTextMetricsA(dc, &tm); SelectObject(dc, f); ReleaseDC(NULL, dc);
+        h = 5 * tm.tmHeight + GetSystemMetrics(SM_CYCAPTION) + 2 * GetSystemMetrics(SM_CYDLGFRAME);
+        {   WNDCLASSA wc;                                               /* (white before Windows 95, grey from then on: what its static text has) */
+            memset(&wc, 0, sizeof wc); wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA(NULL); wc.lpszClassName = "RexPrepare"; wc.hCursor = LoadCursorA(NULL, IDC_WAIT);
+            wc.hbrBackground = (HBRUSH)(ULONG_PTR)((LOBYTE(LOWORD(GetVersion())) < 4 ? COLOR_WINDOW : COLOR_BTNFACE) + 1);
+            RegisterClassA(&wc);
+        }
+        g_pwin = CreateWindowA("RexPrepare", REX_NAME, WS_POPUP | WS_CAPTION | WS_DLGFRAME, (sw - w) / 2, (sh - h) / 2, w, h, NULL, NULL, GetModuleHandleA(NULL), NULL);
+        if (!g_pwin) return;
+        t = CreateWindowA("STATIC", "", WS_CHILD | WS_VISIBLE | SS_CENTER, 8, tm.tmHeight, w - 16 - 2 * GetSystemMetrics(SM_CXDLGFRAME), 3 * tm.tmHeight, g_pwin, (HMENU)1, NULL, NULL);
+        SendMessageA(t, WM_SETFONT, (WPARAM)GetStockObject(ANSI_VAR_FONT), 0);
+        last = -1; ShowWindow(g_pwin, SW_SHOWNORMAL); SetForegroundWindow(g_pwin);
+    }
+    if (pc != last) {
+        wsprintfA(b, "Preparing %s for this version of Windows.\nThis is done only once.\n%d %%", g_pname, pc);
+        SetDlgItemTextA(g_pwin, 1, b); UpdateWindow(g_pwin); last = pc;
+    }
+    for (i = 0; i < 20 && PeekMessageA(&m, NULL, 0, 0, PM_REMOVE); i++) DispatchMessageA(&m);
+    if (done >= total) { DestroyWindow(g_pwin); g_pwin = NULL; }
+}
+
 /* Is 'a' present and at least as new as 'b'?  A missing 'a' is never newer
  * (so the caller rebuilds it); a present 'a' with a missing 'b' counts as up
  * to date. */
@@ -261,8 +291,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 #ifndef _WIN64
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
+            rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
+            if (g_pwin) { DestroyWindow(g_pwin); g_pwin = NULL; }        /* (it ended early) */
             if (rc != REXPE_OK) return rc;
             if (np) { int tr = rexpe_tls_entry(dst); ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, 0); }
         }
@@ -319,12 +351,27 @@ static int free_busy(const char *path, const char *bdir)
     return 1;
 }
 
+/* A big file goes from one place to the other by renaming it, not by a copy:
+ * a game of 376 MB in one file (measured) needs the disk room and the time
+ * for one more copy of itself then, not for two.  1: from is now to. */
+#define BIG_FILE 0x800000UL
+static int move_big(const char *from, const char *to)
+{
+    WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA(from, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    if (!fd.nFileSizeHigh && fd.nFileSizeLow < BIG_FILE) return 0;
+    SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL);
+    DeleteFileA(to);
+    return MoveFileA(from, to);              /* (fails when it is in use, or to still exists: copied then) */
+}
+
 /* the original back over a prepared program, also one that is running (a
  * service started at boot, ImDisk's RAM disk starter on NT 3.1) */
 static int restore_orig(const char *backup, const char *path, const char *bdir)
 {
     SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
-    if (CopyFileA(backup, path, FALSE)) return 1;
+    if (move_big(backup, path) || CopyFileA(backup, path, FALSE)) return 1;
     return free_busy(path, bdir) && CopyFileA(backup, path, FALSE);
 }
 
@@ -364,7 +411,7 @@ static int under_dir(const char *path, const char *dir)
 static int rex_runtime(const char *path)
 {
     const char *b = rex_basename(path);
-    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL");
+    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL");
 }
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
@@ -376,9 +423,9 @@ static void deploy(const char *instdir, const char *dir, const char *name)
      * rex_runtime(): newer than the original, but replaced) */
     if ((has_rex_section(d) || !file_newer(d, s)) && !CopyFileA(s, d, FALSE)) {
         /* in use by a running program (a service): moved aside, then copied */
-        char bd[MAX_PATH];
+        char bd[MAX_PATH]; DWORD e = GetLastError();
         rex_path_join(dir, "_REX", bd, MAX_PATH);
-        if (free_busy(d, bd)) CopyFileA(s, d, FALSE);
+        if (!free_busy(d, bd) || !CopyFileA(s, d, FALSE)) ldr_trace("REXLDR could not renew", d, e, GetLastError());
     }
 }
 
@@ -997,7 +1044,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
     char *im = depth < 6 ? rexpe_import_dlls(file) : NULL, *q, dep[MAX_PATH];
     depth++;
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
-        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL")) continue;
+        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
         if (rex_stricmp(dir, instdir) && (GetFileAttributesA(dep) == 0xFFFFFFFF || has_rex_section(dep)) && foreign_sysdll(q)) {
             prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
@@ -1215,8 +1262,10 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     /* the original is kept, then the patched file takes its place */
     SetFileAttributesA(backup, FILE_ATTRIBUTE_NORMAL);
-    if (!CopyFileA(path, backup, FALSE) || !replace_file(tmp, path)) {
+    rc = move_big(path, backup);
+    if (rc ? !MoveFileA(tmp, path) : (!CopyFileA(path, backup, FALSE) || !replace_file(tmp, path))) {
         DWORD e = GetLastError();
+        if (rc) MoveFileA(backup, path);
         if ((e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED) && in_use(bdir, base, tmp, path)) return 4;
         DeleteFileA(tmp);
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
@@ -1323,7 +1372,7 @@ static int has_own_dlls(const char *dir)
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL")) continue;
+        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL") || !rex_stricmp(fd.cFileName, "REXDX.DLL")) continue;
         found = 1;
     } while (!found && FindNextFileA(h, &fd));
     FindClose(h);

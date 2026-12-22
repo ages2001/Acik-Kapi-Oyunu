@@ -792,6 +792,8 @@ static const char *const REX_SHIM_APIS[] = {
     "WinVerifyTrustEx", "WintrustAddActionID", "WintrustAddDefaultForUsage", "WintrustCertificateTrust",
     "WintrustGetRegPolicyFlags", "WintrustLoadFunctionPointers", "WintrustRemoveActionID", "WintrustSetRegPolicyFlags",
     /* end of batch 180 */
+    /* batch 26: a temporary name that belongs to a folder */
+    "GetTempFileNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
