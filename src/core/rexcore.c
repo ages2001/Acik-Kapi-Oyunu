@@ -3320,6 +3320,8 @@ static void em_off(UINT o)
 #include "rexdata.h"
 static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
 static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
+static LONG fcx_now(void);        /* below: the exception a DLL's start ended in (REX_TRACE) */
+static void fcx_tell(LONG since);
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
 /* A DLL of RetroExtender's RT\ folder asked for by its path: that is how a COM
@@ -3375,7 +3377,7 @@ static HMODULE api_set_31(LPCSTR asked, DWORD f)
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
-    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; LPCSTR asked = name; HMODULE as = api_set_31(name, f);
+    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; LPCSTR asked = name; HMODULE as = api_set_31(name, f); LONG fx = fcx_now();
     if (as) return as;
     if (!real) real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -3416,7 +3418,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
-        if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
+        if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); fcx_tell(fx); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
@@ -3459,7 +3461,7 @@ BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return data_free(m) ? TRUE : FreeLibra
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
-    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; char asked[MAX_PATH]; HMODULE as; int an0 = 0;
+    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; char asked[MAX_PATH]; HMODULE as; int an0 = 0; LONG fx = fcx_now();
     while (name && name[an0] && name[an0] < 128 && an0 < MAX_PATH - 1) { asked[an0] = (char)name[an0]; an0++; }     /* (see the A form) */
     asked[name && !name[an0] ? an0 : 0] = 0;
     if ((as = api_set_31(asked, f)) != NULL) return as;
@@ -3565,7 +3567,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             }
             pre_free(&pre);
             if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
-            if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
+            if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); fcx_tell(fx); SetLastError(e); }
         }
         pre_free(&pre);
         return (f & 0x22) ? r : shadow_of(r);
@@ -3988,16 +3990,90 @@ static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
         }
     }
     if (action_server() && GetCurrentThreadId() != g_firsttid) {
-        rexc_trace("custom action ended by an exception", NULL, er->ExceptionCode, 1603);
-        ExitThread(1603 /* ERROR_INSTALL_FAILURE */);
+        static DWORD ending; DWORD me = GetCurrentThreadId();
+        if (ending != me) {
+            ending = me;
+            rexc_trace("custom action ended by an exception", NULL, er->ExceptionCode, 1603);
+            ExitThread(1603 /* ERROR_INSTALL_FAILURE */);
+        }
+        /* the end of the thread is told to the DLLs, and one of them crashed in turn: ExitThread again would go round for ever
+         * (measured, 1,150 times until the stack was full, and the process with it).  NT 3.1's loader lock is a mutant the end
+         * of its owner releases; elsewhere it would stay locked, so there the process ends as before */
+        rexc_trace("custom action ended by an exception, and one more while its thread ended", NULL, er->ExceptionCode, 1603);
+        if (LOWORD(GetVersion()) == 0x0A03 /* 3.10 */) TerminateThread(GetCurrentThread(), 1603);
     }
     return g_prevfilt ? g_prevfilt(ep) : EXCEPTION_CONTINUE_SEARCH;
 }
+/* ---- the exception a DLL's start ended in (REX_TRACE=file) -----------------
+ * The loader catches an exception in a DLL's start code itself, and all
+ * LoadLibrary says is ERROR_NOACCESS.  With REX_TRACE set, REXCORE looks at the
+ * place where NTDLL hands an exception to the program (KiUserExceptionDispatcher,
+ * in this process only), keeps the last ones in raw form, and a LoadLibrary that
+ * failed writes the one of its thread to the trace file.  NT, x86, and only where
+ * the first instructions are the ones known. */
+#if defined(__i386__) || defined(_M_IX86)
+typedef struct { DWORD tid, code, at, info[2], reg[8], n, w[192]; } FCX;
+static FCX g_fcx[8]; static LONG g_fcxn; static DWORD g_fcxbad; static BYTE g_fcxcode[40]; static int g_fcxon;
+#if defined(__WATCOMC__)
+static DWORD fcx_top(void);
+#pragma aux fcx_top = "mov eax, fs:[4]" value [eax];
+#else
+static DWORD fcx_top(void) { DWORD r; __asm__("movl %%fs:4, %0" : "=r"(r)); return r; }
+#endif
+static void __cdecl fcx_note(const EXCEPTION_RECORD *r, const CONTEXT *c)       /* (nothing is called here: any code may have been interrupted) */
+{
+    FCX *x; DWORD at = (DWORD)(ULONG_PTR)r->ExceptionAddress, i, top = fcx_top(); const DWORD *sp = (const DWORD *)(ULONG_PTR)c->Esp;
+    if (at - g_fcxbad < 0x300 || r->ExceptionCode == 0x406D1388UL) return;       /* IsBadReadPtr and its neighbours; a thread's name for a debugger */
+    x = &g_fcx[(DWORD)rexl_add((long volatile *)&g_fcxn, 1) & 7];
+    x->tid = GetCurrentThreadId(); x->code = r->ExceptionCode; x->at = at;
+    for (i = 0; i < 2; i++) x->info[i] = i < r->NumberParameters ? (DWORD)r->ExceptionInformation[i] : 0;
+    x->reg[0] = c->Eax; x->reg[1] = c->Ebx; x->reg[2] = c->Ecx; x->reg[3] = c->Edx; x->reg[4] = c->Esi; x->reg[5] = c->Edi; x->reg[6] = c->Ebp; x->reg[7] = c->Esp;
+    for (i = 0; i < 192 && (DWORD)(ULONG_PTR)(sp + i) < top; i++) x->w[i] = sp[i];
+    x->n = i;
+}
+static void fcx_init(void)
+{
+    static const BYTE known[7] = { 0x8B, 0x4C, 0x24, 0x04, 0x8B, 0x1C, 0x24 };       /* mov ecx,[esp+4]; mov ebx,[esp]: NT 3.1 ... Windows XP */
+    static const BYTE call[9] = { 0x60, 0xFF, 0x74, 0x24, 36, 0xFF, 0x74, 0x24, 36 };       /* pushad; push the context; push the record */
+    HMODULE nt = GetModuleHandleA("NTDLL.DLL"); BYTE *p = nt ? (BYTE *)GetProcAddress(nt, "KiUserExceptionDispatcher") : NULL, *g = g_fcxcode; DWORD old, i;
+    if (g_fcxon || !p || (GetVersion() & 0x80000000UL) || IsBadReadPtr(p, 7)) return;
+    for (i = 0; i < 7; i++) if (p[i] != known[i]) return;
+    g_fcxbad = (DWORD)(ULONG_PTR)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "IsBadReadPtr");
+    for (i = 0; i < 9; i++) *g++ = call[i];
+    *g++ = 0xE8; *(DWORD *)g = (DWORD)(ULONG_PTR)fcx_note - (DWORD)(ULONG_PTR)(g + 4); g += 4;
+    *g++ = 0x83; *g++ = 0xC4; *g++ = 8; *g++ = 0x61;                                        /* add esp,8; popad */
+    for (i = 0; i < 7; i++) *g++ = known[i];
+    *g++ = 0xE9; *(DWORD *)g = (DWORD)(ULONG_PTR)(p + 7) - (DWORD)(ULONG_PTR)(g + 4);
+    if (!VirtualProtect(g_fcxcode, sizeof g_fcxcode, PAGE_EXECUTE_READWRITE, &old) || !VirtualProtect(p, 7, PAGE_EXECUTE_READWRITE, &old)) return;
+    *(DWORD *)(p + 1) = (DWORD)(ULONG_PTR)g_fcxcode - (DWORD)(ULONG_PTR)(p + 5); p[0] = 0xE9;       /* (the process has one thread yet) */
+    VirtualProtect(p, 7, old, &old); FlushInstructionCache(GetCurrentProcess(), p, 7);
+    g_fcxon = 1;
+}
+static void fcx_tell(LONG since)                        /* the last exception of this thread since then */
+{
+    LONG k; DWORD i, off, me = GetCurrentThreadId(), n = 0, err = GetLastError(); char line[300], mod[64]; FCX *x = NULL;
+    if (!g_fcxon) return;
+    for (k = g_fcxn; k > since && k > g_fcxn - 8; k--) if (g_fcx[k & 7].tid == me) { x = &g_fcx[k & 7]; break; }
+    if (!x) return;
+    if (!modof(x->at, mod, sizeof mod, &off)) { lstrcpyA(mod, "?"); off = x->at; }
+    wsprintfA(line, "  exception in it: %08lx at %s+%lx, info %08lx %08lx eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx ebp=%08lx esp=%08lx", x->code, mod, off, x->info[0], x->info[1],
+              x->reg[0], x->reg[1], x->reg[2], x->reg[3], x->reg[4], x->reg[5], x->reg[6], x->reg[7]);
+    rexc_trace(line, NULL, 0, 0);
+    for (i = 0; i < x->n && n < 40; i++) if (x->w[i] >= 0x10000 && modof(x->w[i], mod, sizeof mod, &off)) { wsprintfA(line, "  esp+%lx: %s+%lx", i * 4, mod, off); rexc_trace(line, NULL, 0, 0); n++; }
+    SetLastError(err);
+}
+static LONG fcx_now(void) { return g_fcxn; }
+#else
+static void fcx_init(void) { }
+static void fcx_tell(LONG since) { (void)since; }
+static LONG fcx_now(void) { return 0; }
+#endif
 static void crash_init(void)
 {
-    char v[8];
+    char v[8]; int tr = GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0;
     g_firsttid = GetCurrentThreadId();
-    if (GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0 || action_server()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
+    if (tr || action_server()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
+    if (tr) fcx_init();
 }
 /* ---- hang report (REX_HANGDUMP=seconds, with REX_TRACE=file) --------------
  * A program that stops without a crash leaves nothing to look at.  With
