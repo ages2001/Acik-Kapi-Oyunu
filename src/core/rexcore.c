@@ -4094,17 +4094,74 @@ LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWO
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegCreateKeyExA(HKEY k, LPCSTR sub, DWORD res, LPSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, k, sub, res, cls, opt, sam, sa, out, disp); }
+/* Installers ask the registry whether the Visual C++ runtime they need is
+ * there and otherwise want to download it, or stop (Winamp 5.92: "will not run
+ * until you install the required Microsoft VS2019 runtime").  RetroExtender
+ * puts the runtimes of its VCRT folder beside every program that uses them,
+ * so where the system has no such key, the program finds one that names what
+ * VCRT holds.  It is a key of RetroExtender's own; nothing is written under
+ * Microsoft's.  dev: the "Servicing" form (Install), else Installed. */
+static const struct { const char *key; int dev; WORD v[4]; } VCK[] = {
+    { "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x86", 0, { 14, 52, 37029, 0 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\14.0\\RuntimeMinimum", 1, { 14, 52, 37029, 0 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\14.0\\RuntimeAdditional", 1, { 14, 52, 37029, 0 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\12.0\\VC\\Runtimes\\x86", 0, { 12, 0, 40664, 0 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\12.0\\RuntimeMinimum", 1, { 12, 0, 40664, 0 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\11.0\\VC\\Runtimes\\x86", 0, { 11, 0, 61135, 400 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\11.0\\RuntimeMinimum", 1, { 11, 0, 61135, 400 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\10.0\\VC\\VCRedist\\x86", 0, { 10, 0, 40219, 473 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\10.0\\VC\\Runtimes\\x86", 0, { 10, 0, 40219, 473 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\9.0\\RED\\1033", 1, { 9, 0, 30729, 7523 } }
+};
+static LONG vc_key(LONG r0, HKEY k, const char *sub, PHKEY out)
+{
+    char t[200], f[MAX_PATH], own[80]; int i, n; HKEY h; DWORD d;
+    static const char *const nm[4] = { "Major", "Minor", "Bld", "Rbld" };
+    if ((r0 != ERROR_FILE_NOT_FOUND && r0 != ERROR_PATH_NOT_FOUND) || k != HKEY_LOCAL_MACHINE || !sub || !out) return r0;
+    while (*sub == '\\') sub++;
+    if (rexl_strnicmp(sub, "SOFTWARE\\", 9)) return r0;
+    lstrcpyA(t, "SOFTWARE\\"); n = 9;
+    if (!rexl_strnicmp(sub + 9, "Wow6432Node\\", 12)) sub += 12;
+    for (i = 9; sub[i] && n < 198; i++) t[n++] = sub[i];
+    while (n && t[n - 1] == '\\') n--;
+    t[n] = 0;
+    for (i = 0; i < (int)(sizeof VCK / sizeof VCK[0]); i++) if (!lstrcmpiA(t, VCK[i].key)) break;
+    if (i == (int)(sizeof VCK / sizeof VCK[0])) return r0;
+    n = (int)GetEnvironmentVariableA("REX_LDR", f, MAX_PATH - 16);
+    if (n <= 0 || n >= MAX_PATH - 16) return r0;
+    while (n > 0 && f[n - 1] != '\\') n--;
+    lstrcpyA(f + n, "VCRT\\VCRT.INI");
+    if (GetFileAttributesA(f) == 0xFFFFFFFFUL) return r0;             /* this RetroExtender came without them */
+    wsprintfA(own, "Software\\RetroExtender\\Runtimes\\%s%d", VCK[i].dev ? "Servicing" : "VC", (int)VCK[i].v[0] * 10 + (i & 1));
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, own, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &d) != ERROR_SUCCESS) return r0;
+    d = 1; RegSetValueExA(h, VCK[i].dev ? "Install" : "Installed", 0, REG_DWORD, (const BYTE *)&d, 4);
+    if (VCK[i].dev) { RegSetValueExA(h, "SP", 0, REG_DWORD, (const BYTE *)&d, 4); wsprintfA(t, "%d.%d.%d", (int)VCK[i].v[0], (int)VCK[i].v[1], (int)VCK[i].v[2]); }
+    else wsprintfA(t, VCK[i].v[0] >= 14 ? "v%d.%d.%d.%02d" : "v%d.%d.%d.%d", (int)VCK[i].v[0], (int)VCK[i].v[1], (int)VCK[i].v[2], (int)VCK[i].v[3]);
+    RegSetValueExA(h, "Version", 0, REG_SZ, (const BYTE *)t, (DWORD)lstrlenA(t) + 1);
+    if (!VCK[i].dev) for (n = 0; n < 4; n++) { d = VCK[i].v[n]; RegSetValueExA(h, nm[n], 0, REG_DWORD, (const BYTE *)&d, 4); }
+    rexc_trace("Visual C++ runtime: RetroExtender's", VCK[i].key, VCK[i].v[0], VCK[i].v[1]);
+    *out = h;
+    return ERROR_SUCCESS;
+}
+static LONG vc_key_w(LONG r0, HKEY k, LPCWSTR sub, PHKEY out)
+{
+    char a[200]; int i;
+    if ((r0 != ERROR_FILE_NOT_FOUND && r0 != ERROR_PATH_NOT_FOUND) || k != HKEY_LOCAL_MACHINE || !sub) return r0;
+    for (i = 0; i < 199 && sub[i]; i++) { if (sub[i] >= 128) return r0; a[i] = (char)sub[i]; }
+    a[i] = 0;
+    return sub[i] ? r0 : vc_key(r0, k, a, out);
+}
 LONG WINAPI rexc_RegOpenKeyExW(HKEY k, LPCWSTR sub, DWORD opt, REGSAM sam, PHKEY out)
 {
     static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1);
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out);
+    return vc_key_w(real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, out);
 }
 LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY out)
 {
     static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0);
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out);
+    return vc_key(real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, out);
 }
 
 /* CoCreateInstance: COM classes of newer Windows versions that REXSHIM
