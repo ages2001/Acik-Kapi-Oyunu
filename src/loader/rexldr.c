@@ -581,6 +581,23 @@ static void deploy(const char *instdir, const char *dir, const char *name)
     }
 }
 
+static void deploy_rex(const char *instdir, const char *dir, int is9x)
+{
+    if (!rex_stricmp(dir, instdir)) return;
+    deploy(instdir, dir, "REXSHIM.DLL");
+    deploy(instdir, dir, "REXCORE.DLL");
+    if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+}
+/* the folders all programs share: their copies of REX's own DLLs follow an update */
+static void deploy_shared(const char *instdir)
+{
+    static const char *const sub[] = { "RT", "COM" }; char d[MAX_PATH], f[MAX_PATH]; int i;
+    for (i = 0; i < 2; i++) {
+        rex_path_join(instdir, sub[i], d, MAX_PATH); rex_path_join(d, "REXSHIM.DLL", f, MAX_PATH);
+        if (GetFileAttributesA(f) != 0xFFFFFFFFUL) deploy_rex(instdir, d, (GetVersion() & 0x80000000UL) != 0);
+    }
+}
+
 /* the ReactOS runtime DLLs of REXLDR's ROSRT\ folder that the system has no
  * DLL of that name for (as REXSETUP does for packages), patched for this
  * host, into dir - unless dir has a file of that name already */
@@ -1423,7 +1440,10 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     rex_path_join(sd, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
     if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
-    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) return 1;
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) {
+        if (has_rex_section(d)) deploy_rex(instdir, dir, is9x);        /* (REX's own DLLs beside it follow every update: a .NET program has nothing else to renew) */
+        return 1;
+    }
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, s); deploy_vcrt(instdir, dir, s, 0); }
     rc = patch_one(s, d, g_prep_ini, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
     ldr_trace("REXLDR: prepared copy of a DLL of the system folder", d, (DWORD)rc, 0);
@@ -2268,6 +2288,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
     find_program(target);
+    deploy_shared(instdir);
     /* resolve to a full path */
     {
         char *fp;
