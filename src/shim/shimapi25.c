@@ -413,6 +413,8 @@ static HINSTANCE ccinst25(HINSTANCE hi, const WCHAR *c)
     if (!asked) { HMODULE m = GetModuleHandleA("REXCORE.DLL"); asked = 1; if (m) f = (P)GetProcAddress(m, "RexCcInst"); }
     return f ? f(hi, c, 1) : hi;
 }
+/* the module in whose name a class of RetroExtender's common controls is asked for (shimapi157.c) */
+HINSTANCE rexsh_ccinst(const WCHAR *c) { return ccinst25(GetModuleHandleA(NULL), c); }
 static void cc25(const void *tmpl, HINSTANCE *hi)
 {
     const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl), split; DWORD style;
