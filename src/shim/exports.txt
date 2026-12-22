@@ -2224,12 +2224,20 @@ EnumSystemCodePagesW                     rex_EnumSystemCodePagesW
 EnumSystemCodePagesA                     rex_EnumSystemCodePagesA
 EnumSystemLanguageGroupsW                rex_EnumSystemLanguageGroupsW
 EnumSystemLanguageGroupsA                rex_EnumSystemLanguageGroupsA
-# shimapi163.c: waitable timers, files in pieces, small things
+# shimapi163.c: files in pieces, small things
 # shimapi109.c: ExpandEnvironmentStrings with a large buffer before Windows 2000
 ExpandEnvironmentStringsA                rex_ExpandEnvironmentStringsA
 ExpandEnvironmentStringsW                rex_ExpandEnvironmentStringsW
 # shimapi110.c: waitable timers, context help ids, UI languages, computer object names
+CreateWaitableTimerA                     rex_CreateWaitableTimerA
+CreateWaitableTimerW                     rex_CreateWaitableTimerW
 CreateWaitableTimerExA                   rex_CreateWaitableTimerExA
+OpenWaitableTimerA                       rex_OpenWaitableTimerA
+OpenWaitableTimerW                       rex_OpenWaitableTimerW
+SetWaitableTimer                         rex_SetWaitableTimer
+CancelWaitableTimer                      rex_CancelWaitableTimer
+EnumUILanguagesA                         rex_EnumUILanguagesA
+EnumUILanguagesW                         rex_EnumUILanguagesW
 WriteFileGather                          rex_WriteFileGather
 ReadFileScatter                          rex_ReadFileScatter
 GetProcessWorkingSetSize                 rex_GetProcessWorkingSetSize
@@ -2248,6 +2256,7 @@ SetupOpenInfFileA                        rex_SetupOpenInfFileA
 SetupOpenInfFileW                        rex_SetupOpenInfFileW
 SetupOpenAppendInfFileA                  rex_SetupOpenAppendInfFileA
 SetupOpenAppendInfFileW                  rex_SetupOpenAppendInfFileW
+SetupCloseInfFile                        rex_SetupCloseInfFile
 SetupFindFirstLineA                      rex_SetupFindFirstLineA
 SetupFindFirstLineW                      rex_SetupFindFirstLineW
 SetupFindNextLine                        rex_SetupFindNextLine
@@ -2259,6 +2268,7 @@ SetupGetLineCountA                       rex_SetupGetLineCountA
 SetupGetLineCountW                       rex_SetupGetLineCountW
 SetupGetLineTextA                        rex_SetupGetLineTextA
 SetupGetLineTextW                        rex_SetupGetLineTextW
+SetupGetFieldCount                       rex_SetupGetFieldCount
 SetupGetStringFieldA                     rex_SetupGetStringFieldA
 SetupGetStringFieldW                     rex_SetupGetStringFieldW
 SetupGetIntField                         rex_SetupGetIntField
@@ -4063,7 +4073,6 @@ ApplicationRecoveryInProgress                    rexb_ApplicationRecoveryInProgr
 BindIoCompletionCallback                         rexb_BindIoCompletionCallback
 CancelDeviceWakeupRequest                        rexb_CancelDeviceWakeupRequest
 CancelTimerQueueTimer                            rexb_CancelTimerQueueTimer
-CancelWaitableTimer                              rexb_CancelWaitableTimer
 ChangeTimerQueueTimer                            rexb_ChangeTimerQueueTimer
 CheckNameLegalDOS8Dot3A                          rexb_CheckNameLegalDOS8Dot3A
 CheckNameLegalDOS8Dot3W                          rexb_CheckNameLegalDOS8Dot3W
@@ -4102,8 +4111,6 @@ CreateThreadpool                                 rexb_CreateThreadpool
 CreateThreadpoolCleanupGroup                     rexb_CreateThreadpoolCleanupGroup
 CreateThreadpoolIo                               rexb_CreateThreadpoolIo
 CreateTimerQueue                                 rexb_CreateTimerQueue
-CreateWaitableTimerA                             rexb_CreateWaitableTimerA
-CreateWaitableTimerW                             rexb_CreateWaitableTimerW
 DebugActiveProcessStop                           rexb_DebugActiveProcessStop
 DebugBreakProcess                                rexb_DebugBreakProcess
 DebugSetProcessKillOnExit                        rexb_DebugSetProcessKillOnExit
@@ -4130,8 +4137,6 @@ EnumResourceTypesExA                             rexb_EnumResourceTypesExA
 EnumResourceTypesExW                             rexb_EnumResourceTypesExW
 EnumSystemGeoID                                  rexb_EnumSystemGeoID
 EnumTimeFormatsEx                                rexb_EnumTimeFormatsEx
-EnumUILanguagesA                                 rexb_EnumUILanguagesA
-EnumUILanguagesW                                 rexb_EnumUILanguagesW
 FindActCtxSectionGuid                            rexb_FindActCtxSectionGuid
 FindActCtxSectionStringA                         rexb_FindActCtxSectionStringA
 FindActCtxSectionStringW                         rexb_FindActCtxSectionStringW
@@ -4286,8 +4291,6 @@ NotifyUILanguageChange                           rexb_NotifyUILanguageChange
 OpenFileById                                     rexb_OpenFileById
 OpenPrivateNamespaceA                            rexb_OpenPrivateNamespaceA
 OpenPrivateNamespaceW                            rexb_OpenPrivateNamespaceW
-OpenWaitableTimerA                               rexb_OpenWaitableTimerA
-OpenWaitableTimerW                               rexb_OpenWaitableTimerW
 PrefetchVirtualMemory                            rexb_PrefetchVirtualMemory
 QueryActCtxSettingsW                             rexb_QueryActCtxSettingsW
 QueryActCtxW                                     rexb_QueryActCtxW
@@ -4355,7 +4358,6 @@ SetTimerQueueTimer                               rexb_SetTimerQueueTimer
 SetUserGeoID                                     rexb_SetUserGeoID
 SetVolumeMountPointA                             rexb_SetVolumeMountPointA
 SetVolumeMountPointW                             rexb_SetVolumeMountPointW
-SetWaitableTimer                                 rexb_SetWaitableTimer
 SetXStateFeaturesMask                            rexb_SetXStateFeaturesMask
 SystemTimeToTzSpecificLocalTimeEx                rexb_SystemTimeToTzSpecificLocalTimeEx
 TzSpecificLocalTimeToSystemTimeEx                rexb_TzSpecificLocalTimeToSystemTimeEx

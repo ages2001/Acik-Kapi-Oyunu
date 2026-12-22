@@ -5112,7 +5112,6 @@ setupapi.dll   PnpIsFilePnpDriver                           no prototype in the 
 setupapi.dll   PnpRepairWindowsProtectedDriver              no prototype in the headers
 setupapi.dll   SetupBackupErrorA                            int-like result, no uniform convention
 setupapi.dll   SetupBackupErrorW                            int-like result, no uniform convention
-setupapi.dll   SetupCloseInfFile                            returns void
 setupapi.dll   SetupCloseLog                                returns void
 setupapi.dll   SetupCommitFileQueue                         no prototype in the headers
 setupapi.dll   SetupCopyErrorA                              int-like result, no uniform convention
@@ -5146,7 +5145,6 @@ setupapi.dll   SetupDiSetDeviceInterfacePropertyW           no prototype in the 
 setupapi.dll   SetupDiSetDevicePropertyW                    no prototype in the headers
 setupapi.dll   SetupEnumPublishedInfA                       no prototype in the headers
 setupapi.dll   SetupEnumPublishedInfW                       no prototype in the headers
-setupapi.dll   SetupGetFieldCount                           int-like result, no uniform convention
 setupapi.dll   SetupGetFileCompressionInfoA                 int-like result, no uniform convention
 setupapi.dll   SetupGetFileCompressionInfoW                 int-like result, no uniform convention
 setupapi.dll   SetupGetInfDriverStoreLocationA              no prototype in the headers
