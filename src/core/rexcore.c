@@ -933,6 +933,40 @@ static void fill_peb(void)
       *(ULONG *)(p + 0x64) = si.dwNumberOfProcessors ? si.dwNumberOfProcessors : 1; }
 }
 
+#ifndef _WIN64
+#if defined(__WATCOMC__)
+BYTE *rexc_peb(void);
+#pragma aux rexc_peb = "mov eax, fs:[30h]" value [eax] modify exact [eax];
+#endif
+/* Windows NT 3.1 ends its PEB before 80h; the page goes on with zeros.  What
+ * newer programs read there without asking whether it exists is filled in -
+ * only where the system left it empty (NT 3.5 and later have their own values):
+ *   64h NumberOfProcessors
+ *   A0h LoaderLock.  NT 3.1's loader is locked by a mutant in the kernel
+ *       (NtWaitForProcessMutant), so there is no such section; this one is
+ *       never owned.  Measured: Chrome 159's crashpad asks "does this thread
+ *       hold the loader lock?" (LoaderLock->OwningThread) at its start and
+ *       ended in an access violation.
+ *   A4h OS version, build, platform: as the compatibility mode says */
+static void nt31_peb(void)
+{
+    static CRITICAL_SECTION none; BYTE *p; SYSTEM_INFO si; DWORD v = GetVersion();
+    if (v & 0x80000000UL) return;
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (!p) return;
+    if (!*(ULONG *)(p + 0x64)) { GetSystemInfo(&si); *(ULONG *)(p + 0x64) = si.dwNumberOfProcessors ? si.dwNumberOfProcessors : 1; }
+    if (!*(void **)(p + 0xA0)) { InitializeCriticalSection(&none); *(void **)(p + 0xA0) = &none; }
+    if (!*(ULONG *)(p + 0xA4)) {
+        *(ULONG *)(p + 0xA4) = g_spoof_on ? g_os.major : LOBYTE(LOWORD(v)); *(ULONG *)(p + 0xA8) = g_spoof_on ? g_os.minor : HIBYTE(LOWORD(v));
+        *(USHORT *)(p + 0xAC) = (USHORT)(g_spoof_on ? g_os.build : HIWORD(v)); *(ULONG *)(p + 0xB0) = 2;
+    }
+}
+#endif
+
 /* RetroExtender's own programs never get the program-side hooks: REXLDR,
  * checking what a file it prepares needs, loads that file's dependencies -
  * a ReactOS runtime DLL it has just prepared imports REXCORE, so REXCORE came
@@ -1508,6 +1542,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         later_env();
         ldr_from_registry();
         fill_peb();
+#ifndef _WIN64
+        nt31_peb();
+#endif
         install_hooks();
         augment_exports();
         crash_init();
@@ -2457,6 +2494,10 @@ static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd)
 {
     WCHAR self[MAX_PATH]; LPCWSTR t; int n, end, la, lc; LPWSTR out;
     if (!g_childargs[0] || !cmd) return NULL;
+    {   /* crashpad's handler takes no switch it does not know and ends itself (Chrome 159: "invalid option") */
+        static const WCHAR ch[] = L"--type=crashpad-handler"; int i, k;
+        for (i = 0; cmd[i]; i++) { for (k = 0; ch[k] && cmd[i + k] == ch[k]; k++) ; if (!ch[k]) return NULL; }
+    }
     if (!GetModuleFileNameW(NULL, self, MAX_PATH)) return NULL;
     if (cmd[0] == '"') { t = cmd + 1; for (n = 0; t[n] && t[n] != '"'; n++) ; end = n + 1 + (t[n] == '"'); }
     else { t = cmd; for (n = 0; t[n] && t[n] != ' ' && t[n] != '\t'; n++) ; end = n; }
