@@ -17,6 +17,7 @@
 #include "rexprep.h"
 #include "rex.h"
 #include "rexini.h"
+#include "rexppid.h"
 #include "rexstr.h"
 #include "rexapis.h"
 #include "rexuniapis.h"
@@ -255,6 +256,7 @@ static void ldr_trace(const char *what, const char *detail, DWORD a, DWORD b)
     CloseHandle(h);
     SetLastError(e);
 }
+static void prep_note(const char *what, const char *detail) { ldr_trace("REXLDR: the file will not load:", what, 0, 0); ldr_trace("REXLDR: ...", detail, 0, 0); }
 
 /* RetroExtender's own .INI files (ROSRT.INI, the descriptions of known
  * programs), each read once: the preparation of one program asked them some
@@ -434,7 +436,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 #ifndef _WIN64
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
-            rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress);
+            rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
             rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
@@ -605,6 +607,23 @@ static void deploy(const char *instdir, const char *dir, const char *name)
         char bd[MAX_PATH]; DWORD e = GetLastError();
         rex_path_join(dir, "_REX", bd, MAX_PATH);
         if (!free_busy(d, bd) || !CopyFileA(s, d, FALSE)) ldr_trace("REXLDR could not renew", d, e, GetLastError());
+    }
+}
+
+static void deploy_rex(const char *instdir, const char *dir, int is9x)
+{
+    if (!rex_stricmp(dir, instdir)) return;
+    deploy(instdir, dir, "REXSHIM.DLL");
+    deploy(instdir, dir, "REXCORE.DLL");
+    if (is9x) deploy(instdir, dir, "REXUNI.DLL");
+}
+/* the folders all programs share: their copies of REX's own DLLs follow an update */
+static void deploy_shared(const char *instdir)
+{
+    static const char *const sub[] = { "RT", "COM" }; char d[MAX_PATH], f[MAX_PATH]; int i;
+    for (i = 0; i < 2; i++) {
+        rex_path_join(instdir, sub[i], d, MAX_PATH); rex_path_join(d, "REXSHIM.DLL", f, MAX_PATH);
+        if (GetFileAttributesA(f) != 0xFFFFFFFFUL) deploy_rex(instdir, d, (GetVersion() & 0x80000000UL) != 0);
     }
 }
 
@@ -1219,6 +1238,22 @@ static int known_for(const char *ini, const char *appexe, const char *exe)
     }
     return 0;
 }
+/* an Electron program, whatever its name: its EXE is Node.js (it exports
+ * napi_module_register, older ones node_module_register) and Chromium (it
+ * imports FFMPEG.DLL).  Those without a description of their own take the
+ * general one, APPS\EAPP. */
+static int electron_app(const char *exe)
+{
+    char *im, *ex = NULL, *q; const char *fw; int r = 0;
+    im = rexpe_import_dlls(exe);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, "FFMPEG.DLL")) r = 1;
+    free(im);
+    if (!r) return 0;
+    ex = rexpe_export_names(exe);
+    r = ex && (rexpe_export_find(ex, "napi_module_register", &fw) || rexpe_export_find(ex, "node_module_register", &fw));
+    free(ex);
+    return r;
+}
 /* the description (APPS\<id>) of the known program in folder dir, or 0.
  * exe: the program asked about (NULL: a DLL of that folder) */
 static int known_app(const char *instdir, const char *dir, const char *exe, char *out)
@@ -1249,6 +1284,10 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
         }
     } while (FindNextFileA(h, &fd));
     FindClose(h);
+    if (!out[0] && exe) {
+        rex_path_join(apps, "EAPP", pat, MAX_PATH);
+        if (GetFileAttributesA(pat) != 0xFFFFFFFF && electron_app(exe)) rex_strlcpy(out, pat, MAX_PATH);
+    }
     return out[0] != 0;
 }
 static void known_get(const char *app, const char *key, char *val, int cb)
@@ -1361,9 +1400,23 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
+    if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
+        char ip[MAX_PATH], aa[1024];
+        rex_path_join(app, "REXPKG.INI", ip, MAX_PATH);
+        GetPrivateProfileStringA("Package", "AppArgs", "", aa, sizeof aa, ip);
+        if (aa[0] == '-' && !strchr(aa, '%') && !strchr(aa, '{') && !strchr(aa, '<')) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Args", aa, prof);
+    }
     if (app[0]) { ldr_trace("REXLDR known program", app, 0, 0); known_files(app, dir, tier); }
 }
 
+/* NT 3.1 (rexppid.h): the program's parent is the one that started REXLDR for it, where that is known */
+static void note_start(const PROCESS_INFORMATION *pi)
+{
+    DWORD lo, hi, par = 0;
+    if (rexpp_born(GetCurrentProcess(), &lo, &hi)) par = rexpp_of(GetCurrentProcessId(), lo, hi);
+    rexpp_note(pi, par ? par : GetCurrentProcessId());
+    rexpp_go(pi, 0);
+}
 static rex_ini *g_prep_ini; static int g_prep_set, g_prep_force = 1, g_prep_auto = 1, g_prep_uni;
 /* put the finished file in place of the original in one step, so that no
  * other process ever finds half a file there */
@@ -1445,7 +1498,10 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     rex_path_join(sd, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
     if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
-    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) return 1;
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) {
+        if (has_rex_section(d)) deploy_rex(instdir, dir, is9x);        /* (REX's own DLLs beside it follow every update: a .NET program has nothing else to renew) */
+        return 1;
+    }
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, s); deploy_vcrt(instdir, dir, s, 0); }
     rc = patch_one(s, d, g_prep_ini, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
     ldr_trace("REXLDR: prepared copy of a DLL of the system folder", d, (DWORD)rc, 0);
@@ -1534,6 +1590,101 @@ static int in_use(const char *bdir, const char *base, const char *tmp, const cha
     if (!r) { DeleteFileA(tmp); r = has_rex_section(f); }    /* (the copy of a moment ago, loaded by another process) */
     ldr_trace("REXLDR: the file is open, prepared copy", r ? f : path, (DWORD)r, GetLastError());
     return r;
+}
+/* ---- every DLL of a program its own address ---------------------------------
+ * Linkers give every DLL the same one (10000000h).  Before Windows Vista the
+ * loader then changes the DLL's code in each process that loads it, and what
+ * it changes is no longer shared, neither with the file nor with the other
+ * processes.  Measured on NT 3.1 with Firefox 115 from Mozilla's installer on
+ * 384 MB: a second process needed 27 s for XUL.DLL (115 MB) alone, longer than
+ * Firefox waits for it.  REXSETUP has always given the DLLs of a package an
+ * address each (rexsetup.c, the measurements there); this is the same for
+ * programs that come through their own installer: a DLL that asks for one of
+ * the linkers' standard addresses is moved while it is patched.  From 3C000000h
+ * down, as in REXSETUP - in the order in which they are prepared.
+ * REXBASE.INI in the _REX folder of the program's uppermost prepared folder
+ * lists address and size of each; a DLL prepared again keeps its place.
+ * The DLLs of RetroExtender's own folder (REXDW.DLL and what it needs) are
+ * loaded into any program: they have the range above, where REXSHIM.DLL and
+ * its neighbours are linked to (build.sh: 3C000000h to 3C6FFFFFh). */
+#define PB_TOP     0x3C000000UL
+#define PB_BOTTOM  0x12000000UL
+#define PB_OTOP    0x40000000UL
+#define PB_OBOTTOM 0x3C700000UL
+static const char *pb_hex(const char *q, unsigned long *v)
+{
+    for (*v = 0; (*q >= '0' && *q <= '9') || (*q >= 'A' && *q <= 'F'); q++) *v = *v * 16 + (unsigned long)(*q <= '9' ? *q - '0' : *q - 'A' + 10);
+    return q;
+}
+/* the next line NAME=BASE,SIZE of the list; NULL at its end */
+static const char *pb_line(const char *q, const char **nm, int *nl, unsigned long *b, unsigned long *z)
+{
+    for (; *q; ) {
+        const char *l = q, *e = NULL;
+        for (; *q && *q != '\r' && *q != '\n'; q++) if (*q == '=') e = q;
+        while (*q == '\r' || *q == '\n') q++;
+        if (!e || *l == ';' || *l == '[') continue;
+        *nm = l; *nl = (int)(e - l); e = pb_hex(e + 1, b);
+        if (*e != ',' || (pb_hex(e + 1, z), !*z)) continue;
+        return q;
+    }
+    return NULL;
+}
+static unsigned long prep_base(const char *file, const char *path, const char *dir, const char *instdir)
+{
+    char ini[MAX_PATH], top[MAX_PATH], t[MAX_PATH], t2[MAX_PATH], line[MAX_PATH + 40], *txt = NULL; const char *rel, *q, *nm;
+    unsigned long base, size, need, at, b, z, same = 0, samez = 0, hi = PB_TOP, lo = PB_BOTTOM; int fl, i, nl, hit, dll, own = !rex_stricmp(dir, instdir); HANDLE h; DWORD n = 0, sz = 0;
+    if (LOBYTE(LOWORD(GetVersion())) >= 6) return 0;                     /* (moved once for all processes there) */
+    if (rexpe_span(file, &base, &size, &fl) != REXPE_OK || (fl & REXPE_SPAN_64) || !(fl & REXPE_SPAN_X86) || !size || rexpe_managed(file)) return 0;
+    dll = (fl & REXPE_SPAN_DLL) != 0;
+    if (own) { hi = PB_OTOP; lo = PB_OBOTTOM; }
+    rex_strlcpy(top, dir, MAX_PATH);                                     /* a plug-in's folder: the program's list */
+    rex_strlcpy(t, dir, MAX_PATH);
+    for (i = 0; i < (own ? 1 : 5); i++) {
+        rex_path_join(t, "_REX", t2, MAX_PATH); rex_path_join(t2, "REXBASE.INI", ini, MAX_PATH);
+        if (GetFileAttributesA(ini) != 0xFFFFFFFF) { rex_strlcpy(top, t, MAX_PATH); break; }
+        rex_dirname(t, t2, MAX_PATH);
+        if (lstrlenA(t2) <= 3 || !rex_stricmp(t, t2)) break;
+        rex_strlcpy(t, t2, MAX_PATH);
+    }
+    rex_path_join(top, "_REX", t2, MAX_PATH); rex_path_join(t2, "REXBASE.INI", ini, MAX_PATH);
+    rel = path + lstrlenA(top);
+    while (*rel == '\\') rel++;
+    h = CreateFileA(ini, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) { sz = GetFileSize(h, NULL); if (sz > 0x40000) sz = 0x40000; }
+    txt = (char *)malloc(sz + 1);
+    if (!txt) { if (h != INVALID_HANDLE_VALUE) CloseHandle(h); return 0; }
+    if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, txt, sz, &n, NULL)) n = 0; CloseHandle(h); }
+    txt[n] = 0;
+    need = (size + (size >> 7) + 0x2FFFFUL) & ~0xFFFFUL;                /* (with room for REX's section) */
+    for (q = txt; (q = pb_line(q, &nm, &nl, &b, &z)) != NULL; )
+        if (nl == lstrlenA(rel) && !rexl_strnicmp(nm, rel, nl)) { same = b; samez = z; }
+    if (same && samez >= need && (!own || same >= PB_OBOTTOM)) { free(txt); return dll && same != base ? same : 0; }          /* its place from before */
+    at = base & ~0xFFFFUL;
+    if (dll && (fl & REXPE_SPAN_MOVABLE)) {
+        /* its own address when its maker chose one and it is free, else the first room from the top */
+        hit = base == 0x10000000UL || base == 0x11000000UL || base < 0x01000000UL || (own && base < PB_TOP);
+        for (q = txt; !hit && (q = pb_line(q, &nm, &nl, &b, &z)) != NULL; ) if (at < b + z && b < at + need) hit = 1;
+        if (hit) {
+            at = hi - need;
+            do {
+                hit = 0;
+                for (q = txt; (q = pb_line(q, &nm, &nl, &b, &z)) != NULL; )
+                    if (at < b + z && b < at + need) { if (b < need + lo) { free(txt); return 0; } at = b - need; hit = 1; }
+            } while (hit);
+        }
+        if (at < lo && at != base) { free(txt); return 0; }
+    }
+    free(txt);
+    CreateDirectoryA(t2, NULL);
+    h = CreateFileA(ini, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!n) { static const char hd[] = "; RetroExtender: the load address of each prepared file (address,size)\r\n[bases]\r\n"; WriteFile(h, hd, sizeof hd - 1, &sz, NULL); }
+    else SetFilePointer(h, 0, NULL, FILE_END);
+    wsprintfA(line, "%s=%08lX,%08lX\r\n", rel, at, need);
+    WriteFile(h, line, lstrlenA(line), &sz, NULL);
+    CloseHandle(h);
+    return at != base ? at : 0;
 }
 static int prep_locked(const char *instdir, const char *arg)
 {
@@ -1630,8 +1781,12 @@ again:
      * program that reads it gets REXCORE's stand-in (a description may say no) */
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] != '0'); }
     rexpe_set_keeptail(renew);
+    {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
+        if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
+        rexpe_set_base(nb);
+    }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
-    rexpe_set_keeptail(0);
+    rexpe_set_keeptail(0); rexpe_set_base(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
         ldr_trace("REXLDR: not in place", err, (DWORD)rc, 0);
@@ -1776,6 +1931,82 @@ static int runtime_dll(const char *instdir, const char *name)
     if (m) { ReleaseMutex(m); CloseHandle(m); }
     return r;
 }
+/* ---- Control Panel applets of later systems on Windows NT 3.x ----
+ * CONTROL.EXE, a program of the system, loads every *.CPL of the system
+ * folder.  One that some product's setup put there for a later Windows gets a
+ * stand-in, which only needs what NT 3.x has and starts the applet through
+ * RetroExtender (src/cpl/rexcpl.c); the original goes to _REX\ beside it, as
+ * with every prepared file.  See rexcpl.c for what was measured. */
+#include "../cpl/rexcpl.h"
+/* 0: for this system, or not to be read; 1: made for Windows 4.0 or later; 2: a stand-in */
+static int cpl_kind(const char *f)
+{
+    HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); BYTE b[1024]; DWORD n = 0, pe; int r = 0; REXCPL_TAIL t;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x80 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 60)) + 24 + 52 <= n && pe < n && *(DWORD *)(b + pe) == 0x4550UL &&
+        *(WORD *)(b + pe + 24 + 48) >= 4) r = 1;
+    if (!r) { SetFilePointer(h, -(LONG)sizeof t, NULL, FILE_END); if (ReadFile(h, &t, sizeof t, &n, NULL) && n == sizeof t && t.magic == REXCPL_MAGIC) r = 2; }
+    CloseHandle(h);
+    return r;
+}
+static void cpl_standins(const char *instdir, const char *self)
+{
+    char sys[MAX_PATH], pat[MAX_PATH], f[MAX_PATH], rx[MAX_PATH], o[MAX_PATH], tmp[MAX_PATH], cmd[MAX_PATH * 5 + 40], todo[16][16]; WIN32_FIND_DATAA fd; HANDLE h, m; DWORD v = GetVersion(); int n = 0, i, nr = 0, outer;
+    STARTUPINFOA si; PROCESS_INFORMATION pi;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || GetEnvironmentVariableA("REX_CPL", tmp, 4)) return;
+    if (!GetSystemDirectoryA(sys, MAX_PATH)) return;
+    rex_path_join(sys, "_REX", rx, MAX_PATH);
+    rex_path_join(sys, "*.CPL", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do { rex_path_join(sys, fd.cFileName, f, MAX_PATH); if (n < 16 && lstrlenA(fd.cFileName) < 16 && cpl_kind(f) == 1) rex_strlcpy(todo[n++], fd.cFileName, 16); } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    rex_path_join(rx, "*.CPL", pat, MAX_PATH);                   /* the product was removed without RetroExtender */
+    h = FindFirstFileA(pat, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            rex_path_join(sys, fd.cFileName, f, MAX_PATH); rex_path_join(rx, fd.cFileName, o, MAX_PATH);
+            if (GetFileAttributesA(f) == 0xFFFFFFFFUL) { SetFileAttributesA(o, FILE_ATTRIBUTE_NORMAL); DeleteFileA(o); nr++; }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+        if (nr) RemoveDirectoryA(rx);                            /* (stays when there is something in it) */
+    }
+    if (!n) return;
+    m = CreateMutexA(NULL, FALSE, "RetroExtenderCpl");
+    if (m) WaitForSingleObject(m, 600000);
+    SetEnvironmentVariableA("REX_CPL", "1");
+    outer = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) == 0;
+    if (outer) SetEnvironmentVariableA("REX_LDR", self);         /* (so that the REXLDR below waits for its program) */
+    CreateDirectoryA(rx, NULL); SetFileAttributesA(rx, FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN);
+    for (i = 0; i < n; i++) {
+        DWORD code = 1; char *d;
+        rex_path_join(sys, todo[i], f, MAX_PATH); rex_path_join(rx, todo[i], o, MAX_PATH);
+        if (cpl_kind(f) != 1) continue;                          /* another REXLDR was faster */
+        rex_strlcpy(tmp, o, MAX_PATH); d = tmp + lstrlenA(tmp) - 1; *d = '_';                        /* NAME.CP_ */
+        SetFileAttributesA(tmp, FILE_ATTRIBUTE_NORMAL); DeleteFileA(tmp);
+        SetFileAttributesA(o, FILE_ATTRIBUTE_NORMAL);
+        if (!CopyFileA(f, o, FALSE)) { ldr_trace("Control Panel stand-in: no copy of the original", o, GetLastError(), 0); continue; }
+        wsprintfA(cmd, "\"%s\" \"%s\\REXRUND.EXE\" /CPLINFO \"%s\" \"%s\" \"%s\"", self, instdir, f, tmp, self);
+        ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+        if (!CreateProcessA(self, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) ldr_trace("Control Panel stand-in: REXLDR not started", cmd, GetLastError(), 0);      /* (NT 3.1 takes no quoted name from the command line) */
+        else {
+            WaitForSingleObject(pi.hProcess, 300000); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            code = cpl_kind(tmp) == 2 ? 0 : 1;
+        }
+        if (!code) {
+            SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
+            if (DeleteFileA(f) && MoveFileA(tmp, f)) ;
+            else { code = GetLastError(); if (GetFileAttributesA(f) == 0xFFFFFFFFUL) CopyFileA(o, f, FALSE); }
+        }
+        if (code) { DeleteFileA(tmp); DeleteFileA(o); }
+        ldr_trace(code ? "Control Panel stand-in FAILED" : "Control Panel stand-in for", f, code, 0);
+    }
+    RemoveDirectoryA(rx);                                        /* (only when nothing was done) */
+    SetEnvironmentVariableA("REX_CPL", NULL);
+    if (outer) SetEnvironmentVariableA("REX_LDR", NULL);
+    if (m) { ReleaseMutex(m); CloseHandle(m); }
+}
 /* REXLDR /SHADOW <file>: a program file a package put into the Windows
  * folder (an INF installs imdisk.exe, imdisk.cpl and its service there).
  * RetroExtender never changes files in the Windows folder; such a file is
@@ -1792,6 +2023,12 @@ static int shadow_file(const char *instdir, const char *arg)
     rex_path_join(instdir, "SHADOW", sd, MAX_PATH);
     CreateDirectoryA(sd, NULL);
     rex_path_join(sd, rex_basename(path), copy, MAX_PATH);
+    {   /* a Control Panel applet that has a stand-in: its original */
+        int n = lstrlenA(path); char d[MAX_PATH], b[MAX_PATH];
+        if (n > 4 && !rex_stricmp(path + n - 4, ".cpl") && cpl_kind(path) == 2) {
+            rex_dirname(path, d, MAX_PATH); rex_strlcpy(b, rex_basename(path), MAX_PATH); rex_path_join(d, "_REX", path, MAX_PATH); rex_strlcpy(d, path, MAX_PATH); rex_path_join(d, b, path, MAX_PATH);
+        }
+    }
     h = FindFirstFileA(path, &a);
     if (h == INVALID_HANDLE_VALUE) return 2;
     FindClose(h);
@@ -1837,13 +2074,17 @@ static int has_own_dlls(const char *dir)
 /* Windows NT 3.x: the first window of the program started is brought to the
  * front.  There it stayed behind Program Manager, from which REXLDR was
  * started (measured: PuTTY's configuration dialog on NT 3.1).  REXLDR, the
- * program the user started, may give the foreground away. */
+ * program the user started, may give the foreground away.  BringWindowToTop only
+ * when that was not enough: it waits until the program looks at its messages,
+ * and when that is the loop of its first message box, the window comes up
+ * before the box (the GTA 2 demo without its files: a black screen). */
 typedef struct { DWORD pid; HWND found; } FRONT_FIND;
 static BOOL CALLBACK front_enum(HWND w, LPARAM l)
 {
-    FRONT_FIND *f = (FRONT_FIND *)l; DWORD pid = 0;
+    FRONT_FIND *f = (FRONT_FIND *)l; DWORD pid = 0; HWND own;
     GetWindowThreadProcessId(w, &pid);
-    if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
+    /* (a dialog owned by a window nobody sees counts: REXRUND's, a Control Panel item) */
+    if (pid == f->pid && IsWindowVisible(w) && ((own = GetWindow(w, GW_OWNER)) == NULL || !IsWindowVisible(own))) { f->found = w; return FALSE; }
     return TRUE;
 }
 static void bring_front(const PROCESS_INFORMATION *pi)
@@ -1857,7 +2098,7 @@ static void bring_front(const PROCESS_INFORMATION *pi)
         if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {
-            if (sfw) sfw(f.found);
+            if (sfw) { sfw(f.found); Sleep(100); if (GetForegroundWindow() == f.found) return; }
             BringWindowToTop(f.found);
             return;
         }
@@ -2267,8 +2508,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
-            ExitProcess((UINT)shadow_file(instdir, f));
+            n = shadow_file(instdir, f);
+            cpl_standins(instdir, self);                         /* (an INF put an applet there) */
+            ExitProcess((UINT)n);
         }
+    }
+    {   /* REXLDR /CPL: called by REXSHIM when a program wrote a *.CPL to the system folder */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/CPL", 4) == 0 && (!p[4] || p[4] == ' ')) { cpl_standins(instdir, self); ExitProcess(0); }
     }
     {   /* REXLDR /RT <name.dll>: called by REXCORE, see runtime_dll() */
         const char *p = cmdline;
@@ -2328,7 +2576,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         offer_shortcut(self, instdir, target);
     }
 
+    cpl_standins(instdir, self);
     find_program(target);
+    deploy_shared(instdir);
     /* resolve to a full path */
     {
         char *fp;
@@ -2481,7 +2731,8 @@ launch:
     {   /* a text program: in this console, with its input and output; its exit code is this program's */
         int con = is_console(twin); DWORD code = 0;
         if (con) SetConsoleCtrlHandler(ctrl_c, TRUE);
-        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, 0, NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        note_start(&pi);
         CloseHandle(pi.hThread);
         if (con || nested) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
         CloseHandle(pi.hProcess);
@@ -2492,8 +2743,9 @@ launch:
     {
         BOOL inh = std_handles(&si);
         /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
-        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, 0, NULL, inplace ? NULL : twindir, &si, &pi))
+        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi))
             die("Failed to start the patched application.");
+        note_start(&pi);
         /* a command file that starts a console program goes on when that has
          * ended, and looks at its exit code */
         if (inh || console_exe(twin)) nested = 1;

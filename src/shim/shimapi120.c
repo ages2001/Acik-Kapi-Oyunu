@@ -74,18 +74,23 @@ FWD(DirectPlayLobbyCreateW, (const GUID *g, void **o, void *u, void *d, DWORD n)
 REXAPI void *WINAPI rex_Direct3DCreate9(UINT sdk) { typedef void *(WINAPI *P)(UINT); P f = (P)dx("Direct3DCreate9"); return f ? f(sdk) : NULL; }
 REXAPI void *WINAPI rex_Direct3DCreate8(UINT sdk) { typedef void *(WINAPI *P)(UINT); P f = (P)dx("Direct3DCreate8"); return f ? f(sdk) : NULL; }
 
-/* CoCreateInstance for the DirectX classes that have no entry in the registry
- * (shimapi16.c asks here before it says that there is no such class) */
-HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out)
+/* The DirectX classes, which have no entry in the registry: their class
+ * objects (shimapi280.c), and CoCreateInstance (shimapi16.c asks here before
+ * it says that there is no such class) */
+HRESULT rexsh_dx_class(const GUID *clsid, const GUID *iid, void **out)
 {
     static const DWORD id[10] = { 0xD7B70EE0UL, 0x3C305196UL, 0x593817A0UL, 0x47D4D946UL, 0x3901CC3FUL, 0x25E609E0UL, 0x25E609E4UL,      /* DirectDraw, 7, clipper; DirectSound, 8; DirectInput, 8 */
                                   0xD1EB6D20UL, 0x2FE8F810UL, 0x636B9F10UL };        /* DirectPlay, its lobby; DirectMusic */
-    static const GUID fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
-    typedef HRESULT (WINAPI *P)(const GUID *, const GUID *, void **); P f; void *c = NULL; HRESULT h; int k;
+    typedef HRESULT (WINAPI *P)(const GUID *, const GUID *, void **); P f; int k;
     for (k = 0; k < 10 && id[k] != clsid->Data1; k++) {}
-    if (k == 10 || (f = (P)dx("DllGetClassObject")) == NULL) return (HRESULT)0x80040154L;      /* REGDB_E_CLASSNOTREG */
-    h = f(clsid, &fac, &c);
-    if (h < 0) return (HRESULT)0x80040154L;
+    if (k == 10 || (f = (P)dx("DllGetClassObject")) == NULL || f(clsid, iid, out) < 0) { *out = NULL; return (HRESULT)0x80040154L; }      /* REGDB_E_CLASSNOTREG */
+    return S_OK;
+}
+HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out)
+{
+    static const GUID fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    void *c = NULL; HRESULT h = rexsh_dx_class(clsid, &fac, &c);
+    if (h < 0) return h;
     h = ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))(*(void ***)c)[3])(c, NULL, iid, out);
     ((ULONG (WINAPI *)(void *))(*(void ***)c)[2])(c);
     return h;

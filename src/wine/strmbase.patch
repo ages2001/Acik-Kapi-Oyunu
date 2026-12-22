@@ -1,0 +1,17 @@
+strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbase, LGPL 2.1 or later
+
+* renderer.c: a flush while paused asks for a new sample before the renderer is paused again (as
+  Windows does).
+
+--- a/renderer.c
++++ b/renderer.c
+@@ -483,6 +483,9 @@
+     reset_qos(filter);
+     strmbase_passthrough_invalidate_time(&filter->passthrough);
+     ResetEvent(filter->flush_event);
++    /* RetroExtender: a new sample is needed before it is paused again */
++    if (filter->filter.state == State_Paused && filter->sink.pin.peer)
++        ResetEvent(filter->state_event);
+ 
+     LeaveCriticalSection(&filter->filter.stream_cs);
+     return S_OK;

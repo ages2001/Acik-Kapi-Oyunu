@@ -1,0 +1,69 @@
+# console probes src/test/<name>.c that build.sh makes for NT 3.1, one a line, with the import libraries it wants (one a line, so that branches adding one do not collide)
+nettest wsock32.lib
+vertest
+winlist
+fonttest
+fstest
+seltest wsock32.lib
+dwtest
+hitest
+tltest
+cptest
+crtest
+pitest
+cltest
+runwait
+lctest
+fptest
+sdtest
+rdtest
+iptest
+autest
+shtest
+whtest
+actest
+dktest
+ldtest
+lktest
+initest
+sctest
+dptest
+iltest
+envtest
+sftest
+cwtest
+dltest
+nmtest
+oltest
+tvtest comctl32.lib
+retest
+ddtest ole32.lib shell32.lib uuid.lib
+cbxtest comctl32.lib
+drvtest
+tabtest comctl32.lib
+hndtest
+prctest
+modtest
+clstest
+hstest
+ws2test ws2_32.lib
+nctest wsock32.lib
+regset
+dxbench
+tmptest
+suatest
+lfntest
+mp3test
+dibtest
+loctest
+origtest
+wsptest
+tptest
+pingtest
+btntest
+v6test ws2_32.lib
+dbgrun
+natest
+fhtest
+cftest
+bftest

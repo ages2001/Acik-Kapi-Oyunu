@@ -52,6 +52,7 @@ RegOpenKeyExA rexc_RegOpenKeyExA
 RegOpenKeyW rexc_RegOpenKeyW
 RegOpenKeyA rexc_RegOpenKeyA
 CoCreateInstance rexc_CoCreateInstance
+CoGetClassObject rexc_CoGetClassObject
 ShellExecuteW rexc_ShellExecuteW
 ShellExecuteA rexc_ShellExecuteA
 ShellExecuteExW rexc_ShellExecuteExW

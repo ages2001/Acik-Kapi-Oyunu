@@ -106,8 +106,6 @@ REXAPI BOOL WINAPI rex_IsProcessorFeaturePresent(DWORD f)
     }
 }
 
-REXAPI BOOL WINAPI rex_SetProcessAffinityMask(HANDLE h, DWORD_PTR m)
-{ (void)h; (void)m; return TRUE; }
 
 /* ---- LSA (absent on 9x) ------------------------------------------------------ */
 REXAPI LONG WINAPI rex_LsaOpenPolicy(PVOID sys, PVOID attr, DWORD acc, PVOID *h)

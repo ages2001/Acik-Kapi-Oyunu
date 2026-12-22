@@ -27,7 +27,7 @@ static const char *const REX_CORE_APIS[] = {
     "RegEnumValueW", "RegEnumValueA",
     "RegCreateKeyExW", "RegCreateKeyExA",
     "RegOpenKeyExW", "RegOpenKeyExA", "RegOpenKeyW", "RegOpenKeyA",
-    "CoCreateInstance",
+    "CoCreateInstance", "CoGetClassObject",
     "ShellExecuteW", "ShellExecuteA", "ShellExecuteExW", "ShellExecuteExA",   /* "runas" where there is none */
 };
 #define REX_CORE_API_COUNT ((int)(sizeof REX_CORE_APIS / sizeof REX_CORE_APIS[0]))

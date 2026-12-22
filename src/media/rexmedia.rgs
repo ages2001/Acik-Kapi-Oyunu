@@ -1,0 +1,25 @@
+HKCR
+{
+    NoRemove CLSID
+    {
+        '{F9D8D64E-A144-47DC-8EE0-F53498372C29}' = s 'Media Files (RetroExtender)' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{272BFBFB-50D0-4078-B600-1E959C301337}' = s 'AVI Splitter' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{A8EDBF98-2442-42C5-85A1-AB05A580DF53}' = s 'MPEG-I Stream Splitter' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{3F839EC7-5EA6-49E1-80C2-1EA300F8B0E0}' = s 'Wave Parser' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{C9F285F8-4380-4121-971F-49A95316C27B}' = s 'MPEG Audio Decoder' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{5ED2E5F6-BF3E-4180-83A4-4847CC5B4EA3}' = s 'MPEG Video Decoder' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{84CD8E3E-B221-434A-8882-9D6C8DF490E1}' = s 'MPEG Layer-3 Decoder' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+        '{38BE3000-DBF4-11D0-860E-00A024CFEF6D}' = s 'MPEG Layer-3 Decoder' { InprocServer32 = s '%MODULE%' { val ThreadingModel = s 'Both' } }
+    }
+    NoRemove 'Media Type'
+    {
+        NoRemove '{E436EB83-524F-11CE-9F53-0020AF0BA770}'
+        {
+            '{FFFFFFFF-128F-4DD1-AD22-BECFA66CE7AA}'
+            {
+                val '0' = s '0,1,00,0'
+                val 'Source Filter' = s '{E436EBB5-524F-11CE-9F53-0020AF0BA770}'
+            }
+        }
+    }
+}

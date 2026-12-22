@@ -52,7 +52,7 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap",
+        "CreateCompatibleBitmap", "CreateDIBitmap",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
         "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
@@ -72,6 +72,22 @@ static int rexh_dibsync(const char *fn)
     return 0;
 }
 
+/* A display of planes is described in a way modern libraries misread; the
+ * ones known for it are shown a true-colour screen (src/shim/shimapi261.c).
+ * Bound where such a display is, and on every system its owner may switch to
+ * one: Windows NT up to 4.0 and Windows 9x. */
+static int rexh_deep(const char *fn)
+{
+    static int need = -1;
+    if (rexl_ncmp(fn, "GetDeviceCaps")) return 0;
+    if (need < 0) {
+        DWORD v = GetVersion(); HDC dc;
+        need = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;
+        if (!need && (dc = GetDC(NULL)) != NULL) { need = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) < 8; ReleaseDC(NULL, dc); }
+    }
+    return need;
+}
+
 /* Text by glyph index (src/shim/shimapi18.c): NT 3.x has no ETO_GLYPH_INDEX /
  * GGO_GLYPH_INDEX, and nothing before Windows 2000 knows GGO_UNHINTED, so
  * there REXSHIM's ExtTextOut / GetGlyphOutline stand in for the system's. */
@@ -81,6 +97,7 @@ static int rexh_glyphs(const char *fn)
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "GetGlyphOutlineA");          /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 3 && !rexl_ncmp(fn, "GetFontData")) return 1;                 /* (tables that are not there, remembered) */
     return 0;
 }
 
@@ -383,7 +400,8 @@ static int rexh_tok9x(const char *fn)
  * (shimapi240.c) */
 static int rexh_cs9x(const char *fn)
 {
-    if (!(GetVersion() & 0x80000000UL)) return 0;
+    /* NT 3.x: DeleteCriticalSection reads through the NULL of a section that was never initialised */
+    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) == 3 && !rexl_ncmp(fn, "DeleteCriticalSection");
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
@@ -514,7 +532,7 @@ static int rexh_wndproc(const char *fn)
            !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA") ||
            !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
            !rexl_ncmp(fn, "CallWindowProcW") || !rexl_ncmp(fn, "CallWindowProcA") ||
-           !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA");
+           !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA") || !rexl_ncmp(fn, "EnableScrollBar");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
  * 95 / NT 4.0), DC_BRUSH / DC_PEN (before 2000) - REXSHIM's GetStockObject,
@@ -712,13 +730,15 @@ static int rexh_rect(const char *fn)
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
-/* a program's kernel driver service, Windows NT before Vista (shimapi95.c) */
+/* a program's kernel driver, or a program as a service, Windows NT before Vista (shimapi95.c) */
 static int rexh_svc(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;
     return !rexl_ncmp(fn, "CreateServiceW") || !rexl_ncmp(fn, "CreateServiceA") ||
            !rexl_ncmp(fn, "StartServiceW") || !rexl_ncmp(fn, "StartServiceA") || !rexl_ncmp(fn, "NtLoadDriver") || !rexl_ncmp(fn, "NtUnloadDriver") ||
+           !rexl_ncmp(fn, "OpenServiceW") || !rexl_ncmp(fn, "OpenServiceA") ||
+           (LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller */
            /* an own-process service with an empty name, before Windows 2000 (shimapi99.c) */
            (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "StartServiceCtrlDispatcherW") || !rexl_ncmp(fn, "StartServiceCtrlDispatcherA") ||
                                       !rexl_ncmp(fn, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(fn, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(fn, "SetServiceStatus") || !rexl_ncmp(fn, "DeleteService") ||
@@ -796,6 +816,13 @@ static int rexh_str(const char *fn)
     for (i = 0; i < 9; i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
+/* The closing zero of a string in the registry, on Windows NT 3.x (shimapi123.c). */
+static int rexh_regset(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (fn[0] != 'R' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "RegSetValueExA") || !rexl_ncmp(fn, "RegSetValueExW");
+}
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
 static int rexh_filedlg(const char *fn)
@@ -803,6 +830,13 @@ static int rexh_filedlg(const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "CommDlgExtendedError") || !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
+}
+/* NT 3.x: dialog units of Windows 95, plain brushes on displays of few colours (shimapi158.c) */
+static int rexh_dlglook(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
@@ -819,6 +853,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
+    if (fn[0] != '#' && rexh_dlglook(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
@@ -827,6 +862,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
     if (fn[0] != '#' && rexh_metrics(fn)) return 1;
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
+    if (fn[0] != '#' && rexh_deep(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
     if (fn[0] != '#' && rexh_fback(fn)) return 1;
@@ -846,6 +882,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_ini(fn)) return 1;
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (rexh_str(fn)) return 1;
+    if (rexh_regset(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;

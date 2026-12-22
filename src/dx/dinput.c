@@ -1,5 +1,5 @@
 /*
- * dinput.c - RetroExtender DirectX: DirectInput 1 to 8, keyboard and mouse
+ * dinput.c - RetroExtender DirectX: DirectInput 1 to 8, keyboard, mouse, joysticks
  * by ages2001
  *
  * Where the input comes from: hooks on the thread of the program's window see
@@ -12,20 +12,31 @@
  * out by asking is not taken again from the message that comes later (when[]).
  * A program that waits for an event of ours gets a thread that looks for it.
  *
+ * GetDeviceState shows a key that was pressed as down for 50 ms from the first
+ * look on, also when it has been let go before: at a few pictures a second (no
+ * graphics card draws for us) a short press fell between two looks, or between
+ * two for the same picture, and was lost.
+ *
  * Mouse movement is the way of the pointer.  With exclusive access the pointer
  * is hidden and put back to the middle after every look, so that it never
  * meets the edge of the screen, and the window gets no mouse messages, as with
  * the real thing.
  *
+ * Joysticks and gamepads are those of the multimedia system (WINMM): up to six
+ * axes, a hat, 32 buttons, with range, dead zone and saturation as DirectInput
+ * has them.  They are read when the program looks, and by the thread for those
+ * that wait for an event.
+ *
  * One object serves the ANSI and the wide interface and all versions up to 7;
- * version 8's differs from the ninth method on.  Not there, and said so: joy-
- * sticks, force feedback, action maps.  The wheel exists where Windows has it
- * (not on NT 3.x and 95).
+ * version 8's differs from the ninth method on.  Not there, and said so: force
+ * feedback, action maps.  The wheel exists where Windows has it (not on NT 3.x
+ * and 95).
  */
 #define DIRECTINPUT_VERSION 0x0800
 #include "rexdx.h"
 #include <stddef.h>
 #include <objbase.h>
+#include <mmsystem.h>
 #include <dinput.h>
 #include "rexlegacy.h"
 
@@ -38,9 +49,16 @@ struct DID {
     FACE f[2]; long ref; DIO *di; DID *next; int mouse; HWND w; DWORD tid, coop;
     int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: time of a key's last change */
     int fmt; DWORD size; int ofs[NOBJ]; DWORD app[NOBJ], pov[8]; int npov, absax; /* the data format: where each object goes, -1 nowhere */
-    BYTE down[NOBJ], held[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
+    BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ], seen[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
     DIDEVICEOBJECTDATA *q; DWORD qn, qat, qc; int over;
+    struct JOY *joy;                                                /* a joystick (then mouse is 0) */
 };
+/* axes in WINMM's order: X Y Z R U V, for DirectInput X Y Z, rotation about Z, two sliders */
+#define JAX 6
+#define JBTN 32
+#define JPOV (JAX + JBTN)                                           /* objects: axes, buttons, the hat */
+typedef struct JOY { int id, axes, btns, hat; LONG lo[JAX], hi[JAX], rlo[JAX], rhi[JAX], v[JAX]; DWORD dead[JAX], sat[JAX], pov, ids, last; char name[40]; } JOY;
+#define AXIS(d, o) ((d)->joy ? (o) < JAX : (d)->mouse && (o) < MOUSE_BTN)
 static CRITICAL_SECTION g_cs; static LONG g_csi; static DID *g_devs; static DWORD g_seq; static HANDLE g_thr;
 static void in(void) { rexl_cs_once(&g_csi, &g_cs); EnterCriticalSection(&g_cs); }
 static HRESULT out(HRESULT h) { LeaveCriticalSection(&g_cs); return h; }
@@ -48,7 +66,7 @@ static int eq(const GUID *a, const GUID *b) { return !memcmp(a, b, 16); }
 
 /* ---- the objects of the two devices --------------------------------------------- */
 #define MOUSE_BTN 3                                                 /* objects of the mouse: x y z, then the buttons */
-static int nobj(DID *d) { return d->mouse ? MOUSE_BTN + 3 : NOBJ; }
+static int nobj(DID *d) { return d->joy ? JPOV + 1 : d->mouse ? MOUSE_BTN + 3 : NOBJ; }
 static BYTE g_vk[NOBJ];                                             /* the virtual key of a DIK_ code; 0: not asked for */
 static void keymap(void)
 {
@@ -62,12 +80,24 @@ static void keymap(void)
     for (i = 0; i < sizeof t / sizeof t[0]; i++) g_vk[t[i][0]] = t[i][1];
 }
 static int wheel(void) { return GetSystemMetrics(75 /* SM_MOUSEWHEELPRESENT */) != 0; }
-static int there(DID *d, int o) { return d->mouse ? o < nobj(d) && (o != 2 || wheel()) : (keymap(), g_vk[o] != 0 || o == DIK_NUMPADENTER); }
-static DWORD otype(DID *d, int o) { return (d->mouse && o < MOUSE_BTN ? DIDFT_RELAXIS : DIDFT_PSHBUTTON) | DIDFT_MAKEINSTANCE(o); }
-static const GUID *oguid(DID *d, int o) { return !d->mouse ? &GUID_Key : o == 0 ? &GUID_XAxis : o == 1 ? &GUID_YAxis : o == 2 ? &GUID_ZAxis : &GUID_Button; }
+static int there(DID *d, int o) { return d->joy ? (o < JAX ? d->joy->axes >> o & 1 : o < JPOV ? o - JAX < d->joy->btns : d->joy->hat) : d->mouse ? o < nobj(d) && (o != 2 || wheel()) : (keymap(), g_vk[o] != 0 || o == DIK_NUMPADENTER); }
+static DWORD otype(DID *d, int o)
+{
+    if (d->joy) return o < JAX ? DIDFT_ABSAXIS | DIDFT_MAKEINSTANCE(o) : o < JPOV ? DIDFT_PSHBUTTON | DIDFT_MAKEINSTANCE(o - JAX) : DIDFT_POV | DIDFT_MAKEINSTANCE(0);
+    return (d->mouse && o < MOUSE_BTN ? DIDFT_RELAXIS : DIDFT_PSHBUTTON) | DIDFT_MAKEINSTANCE(o);
+}
+static const GUID *oguid(DID *d, int o)
+{
+    static const GUID *const j[JAX] = { &GUID_XAxis, &GUID_YAxis, &GUID_ZAxis, &GUID_RzAxis, &GUID_Slider, &GUID_Slider };
+    if (d->joy) return o < JAX ? j[o] : o < JPOV ? &GUID_Button : &GUID_POV;
+    return !d->mouse ? &GUID_Key : o == 0 ? &GUID_XAxis : o == 1 ? &GUID_YAxis : o == 2 ? &GUID_ZAxis : &GUID_Button;
+}
+/* where the object is when no data format was set */
+static DWORD ofs0(DID *d, int o) { return (DWORD)(d->joy ? (o < JAX ? o * 4 : o < JPOV ? 28 + o - JAX : 24) : d->mouse ? (o < MOUSE_BTN ? o * 4 : 12 + o - MOUSE_BTN) : o); }
 static void oname(DID *d, int o, char *s)
 {
-    static const char *const ax[3] = { "X-axis", "Y-axis", "Wheel" };
+    static const char *const ax[3] = { "X-axis", "Y-axis", "Wheel" }, *const jx[JAX] = { "X Axis", "Y Axis", "Z Axis", "Z Rotation", "Slider 1", "Slider 2" };
+    if (d->joy) { if (o < JAX) lstrcpyA(s, jx[o]); else if (o < JPOV) wsprintfA(s, "Button %d", o - JAX); else lstrcpyA(s, "Hat Switch"); return; }
     if (d->mouse) { if (o < MOUSE_BTN) lstrcpyA(s, ax[o]); else wsprintfA(s, "Button %d", o - MOUSE_BTN); return; }
     if (GetKeyNameTextA((LONG)(((DWORD)(o & 0x7F) << 16) | (o & 0x80 && o != DIK_PAUSE ? 0x1000000UL : o == DIK_NUMLOCK ? 0x1000000UL : 0)), s, 64) <= 0) wsprintfA(s, "Key %d", o);
 }
@@ -84,6 +114,7 @@ static void key(DID *d, int o, int on, DWORD t)
 {
     if (o <= 0 || o >= NOBJ || d->down[o] == (on ? 0x80 : 0)) return;
     d->down[o] = (BYTE)(on ? 0x80 : 0); put(d, o, d->down[o], t, ++g_seq);
+    if (on) { d->tap[o] = t | 1; d->seen[o] = 0; }
     if (d->ev) SetEvent(d->ev);
 }
 static int async(DID *d, int vk, int o, int *tap)                    /* tap: pressed and let go between two looks, and no message has told of it */
@@ -126,6 +157,61 @@ static void mouse_look(DID *d, int quiet)
     }
     d->scan = t;
     if (moved && d->ev) SetEvent(d->ev);
+}
+/* the multimedia system's joystick; 0: it is not plugged in */
+static int joy_read(int id, JOYINFOEX *j)
+{
+    typedef MMRESULT (WINAPI *EX)(UINT, LPJOYINFOEX); static EX ex; static int asked; JOYINFO i;
+    if (!asked) { HMODULE m = GetModuleHandleA("WINMM.DLL"); ex = m ? (EX)GetProcAddress(m, "joyGetPosEx") : NULL; asked = 1; }
+    memset(j, 0, sizeof *j); j->dwSize = sizeof *j; j->dwFlags = JOY_RETURNALL | JOY_RETURNPOVCTS; j->dwPOV = 0xFFFF;
+    if (ex) return ex((UINT)id, j) == JOYERR_NOERROR;
+    if (joyGetPos((UINT)id, &i) != JOYERR_NOERROR) return 0;        /* Windows NT 3.x: three axes, four buttons */
+    j->dwXpos = i.wXpos; j->dwYpos = i.wYpos; j->dwZpos = i.wZpos; j->dwButtons = i.wButtons; return 1;
+}
+static int joy_caps(int id, JOYCAPSA *c)
+{
+    memset(c, 0, sizeof *c);
+    if (joyGetDevCapsA((UINT)id, c, sizeof *c) == JOYERR_NOERROR) return 1;
+    memset(c, 0, sizeof *c);
+    return joyGetDevCapsA((UINT)id, c, offsetof(JOYCAPSA, wRmin)) == JOYERR_NOERROR;       /* the structure Windows NT 3.x knows */
+}
+/* what the stick says, on the program's scale */
+static LONG joy_scale(const JOY *j, int k, LONG v)
+{
+    double t = j->hi[k] > j->lo[k] ? ((double)v - j->lo[k]) / ((double)j->hi[k] - j->lo[k]) : 0.5, x, z = j->dead[k] / 10000.0, y = j->sat[k] / 10000.0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    if (z > 0 || y < 1) { x = t * 2 - 1; t = x < 0 ? -x : x; t = t <= z ? 0 : t >= y ? 1 : (t - z) / (y - z); t = (x < 0 ? 1 - t : 1 + t) / 2; }
+    x = (double)j->rlo[k] + ((double)j->rhi[k] - j->rlo[k]) * t;
+    return (LONG)(x < 0 ? x - 0.5 : x + 0.5);
+}
+static int joy_look(DID *d, int quiet)
+{
+    JOY *j = d->joy; JOYINFOEX i; DWORD t = GetTickCount(), seq, p; LONG v; int k, moved = 0;
+    if (!quiet && t - j->last < 4) return 1;                        /* (reading a game port takes milliseconds) */
+    if (!joy_read(j->id, &i)) return 0;
+    j->last = t; seq = ++g_seq;
+    for (k = 0; k < JAX; k++) if (j->axes >> k & 1) {
+        v = joy_scale(j, k, (LONG)(&i.dwXpos)[k]); if (v == j->v[k]) continue;
+        j->v[k] = v; if (!quiet) { put(d, k, (DWORD)v, t, seq); moved = 1; }
+    }
+    p = !j->hat || (i.dwPOV & 0xFFFF) == 0xFFFF ? 0xFFFFFFFFUL : i.dwPOV;
+    if (p != j->pov) { j->pov = p; if (!quiet) { put(d, JPOV, p, t, seq); moved = 1; } }
+    for (k = 0; k < j->btns; k++) { int on = (int)(i.dwButtons >> k & 1); if (quiet) d->down[JAX + k] = (BYTE)(on ? 0x80 : 0); else key(d, JAX + k, on, t); }
+    if (moved && d->ev) SetEvent(d->ev);
+    return 1;
+}
+static JOY *joy_new(int id)
+{
+    JOYCAPSA c; JOYINFOEX i; JOY *j; int k;
+    if (!joy_caps(id, &c) || !joy_read(id, &i)) return NULL;
+    j = (JOY *)rx_alloc(sizeof *j); if (!j) return NULL;
+    j->id = id; j->btns = (int)(c.wNumButtons > JBTN ? JBTN : c.wNumButtons); j->hat = (c.wCaps & JOYCAPS_HASPOV) != 0; j->pov = 0xFFFFFFFFUL; j->ids = MAKELONG(c.wMid, c.wPid);
+    j->axes = 3 | (c.wCaps & JOYCAPS_HASZ || (!c.wCaps && !c.wNumAxes && c.wZmax > c.wZmin) ? 4 : 0) | (c.wCaps & JOYCAPS_HASR ? 8 : 0) | (c.wCaps & JOYCAPS_HASU ? 16 : 0) | (c.wCaps & JOYCAPS_HASV ? 32 : 0);
+    j->lo[0] = (LONG)c.wXmin; j->hi[0] = (LONG)c.wXmax; j->lo[1] = (LONG)c.wYmin; j->hi[1] = (LONG)c.wYmax; j->lo[2] = (LONG)c.wZmin; j->hi[2] = (LONG)c.wZmax;
+    j->lo[3] = (LONG)c.wRmin; j->hi[3] = (LONG)c.wRmax; j->lo[4] = (LONG)c.wUmin; j->hi[4] = (LONG)c.wUmax; j->lo[5] = (LONG)c.wVmin; j->hi[5] = (LONG)c.wVmax;
+    for (k = 0; k < JAX; k++) { j->rhi[k] = 65535; j->sat[k] = 10000; }
+    c.szPname[31] = 0; lstrcpyA(j->name, c.szPname[0] ? c.szPname : "Joystick");
+    return j;
 }
 static LRESULT CALLBACK kb_hook(int code, WPARAM wp, LPARAM lp)
 {
@@ -170,7 +256,7 @@ static DWORD WINAPI watcher(LPVOID p)
         for (d = g_devs; d; d = d->next) if (d->acq && d->ev) {
             n++;
             if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != d->w) continue;
-            if (d->mouse) mouse_look(d, 0); else if (GetTickCount() - d->scan >= 30) keys_ask(d, 0);
+            if (d->joy) joy_look(d, 0); else if (d->mouse) mouse_look(d, 0); else if (GetTickCount() - d->scan >= 30) keys_ask(d, 0);
         }
         if (!n) { CloseHandle(g_thr); g_thr = NULL; out(0); return 0; }
         out(0);
@@ -190,12 +276,16 @@ static HRESULT look(DID *d)
 {
     if (!d->acq) { if (d->lost) { d->lost = 0; return DIERR_INPUTLOST; } return DIERR_NOTACQUIRED; }
     if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) { let_go(d); return DIERR_INPUTLOST; }
-    if (d->mouse) mouse_look(d, 0);
+    if (d->joy) { if (!joy_look(d, 0)) { let_go(d); return DIERR_INPUTLOST; } }
+    else if (d->mouse) mouse_look(d, 0);
     else if (GetTickCount() - d->scan >= 10 && (!d->hk || (d->tid == GetCurrentThreadId() ? (GetQueueStatus(QS_KEY) >> 16) & QS_KEY : 0) || (!(d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)))) keys_ask(d, 0);
     return DI_OK;
 }
 
-static int isdev(const GUID *g) { return eq(g, &GUID_SysKeyboard) || eq(g, &GUID_SysKeyboardEm) || eq(g, &GUID_SysKeyboardEm2) ? 0 : eq(g, &GUID_SysMouse) || eq(g, &GUID_SysMouseEm) || eq(g, &GUID_SysMouseEm2) ? 1 : -1; }
+/* GUID_Joystick is the first one; the last byte counts */
+static GUID joyguid(int id) { GUID g = GUID_Joystick; g.Data4[7] = (BYTE)id; return g; }
+static int joyid(const GUID *g) { GUID a = *g; int id = a.Data4[7]; a.Data4[7] = 0; return eq(&a, &GUID_Joystick) && id < (int)joyGetNumDevs() ? id : -1; }
+static int isdev(const GUID *g) { return eq(g, &GUID_SysKeyboard) || eq(g, &GUID_SysKeyboardEm) || eq(g, &GUID_SysKeyboardEm2) ? 0 : eq(g, &GUID_SysMouse) || eq(g, &GUID_SysMouseEm) || eq(g, &GUID_SysMouseEm2) ? 1 : joyid(g) >= 0 ? 2 : -1; }
 
 /* ---- devices --------------------------------------------------------------------- */
 #define DEV(f) ((DID *)((FACE *)(f))->o)
@@ -218,24 +308,25 @@ static ULONG WINAPI v_Release(FACE *me)
     if (n > 0) return (ULONG)n;
     in(); let_go(d);
     for (pp = &g_devs; *pp; pp = &(*pp)->next) if (*pp == d) { *pp = d->next; break; }
-    out(0); di_let(d->di, &d->di->held); rx_free(d->q); rx_free(d);
+    out(0); di_let(d->di, &d->di->held); rx_free(d->q); rx_free(d->joy); rx_free(d);
     return 0;
 }
-static DWORD devtype(DID *d, int mouse, int v8) { (void)d; return v8 ? (mouse ? DI8DEVTYPE_MOUSE | (DI8DEVTYPEMOUSE_TRADITIONAL << 8) : DI8DEVTYPE_KEYBOARD | (DI8DEVTYPEKEYBOARD_PCENH << 8)) : (mouse ? 2 | (2 << 8) : 3 | (4 << 8)); }
+static DWORD devtype(DID *d, int mouse, int v8) { (void)d; if (mouse == 2) return v8 ? DI8DEVTYPE_JOYSTICK | (DI8DEVTYPEJOYSTICK_STANDARD << 8) : 4 | (2 << 8); return v8 ? (mouse ? DI8DEVTYPE_MOUSE | (DI8DEVTYPEMOUSE_TRADITIONAL << 8) : DI8DEVTYPE_KEYBOARD | (DI8DEVTYPEKEYBOARD_PCENH << 8)) : (mouse ? 2 | (2 << 8) : 3 | (4 << 8)); }
 static HRESULT WINAPI v_GetCapabilities(FACE *me, DIDEVCAPS *c)
 {
     DID *d = DEV(me); DWORD n; int o, b = 0;
     if (!c || ((n = c->dwSize) != sizeof(DIDEVCAPS) && n != sizeof(DIDEVCAPS_DX3))) return DIERR_INVALIDPARAM;
-    memset(c, 0, n); c->dwSize = n; c->dwFlags = DIDC_ATTACHED | DIDC_EMULATED; c->dwDevType = devtype(d, d->mouse, d->di->v8);
-    for (o = d->mouse ? MOUSE_BTN : 0; o < nobj(d); o++) if (there(d, o)) b++;
+    memset(c, 0, n); c->dwSize = n; c->dwFlags = DIDC_ATTACHED | DIDC_EMULATED | (d->joy ? DIDC_POLLEDDEVICE : 0); c->dwDevType = devtype(d, d->joy ? 2 : d->mouse, d->di->v8);
+    for (o = d->joy ? JAX : d->mouse ? MOUSE_BTN : 0; o < (d->joy ? JPOV : nobj(d)); o++) if (there(d, o)) b++;
     c->dwAxes = d->mouse ? 2 + wheel() : 0; c->dwButtons = b;
+    if (d->joy) { for (o = 0; o < JAX; o++) c->dwAxes += there(d, o); c->dwPOVs = d->joy->hat; }
     return DI_OK;
 }
 static void w_of(const char *a, WCHAR *w, int n) { if (!MultiByteToWideChar(CP_ACP, 0, a, -1, w, n)) w[0] = 0; }
 static void odesc(DID *d, int o, int wide, void *p, DWORD n)         /* DIDEVICEOBJECTINSTANCEA / W of n bytes */
 {
     DIDEVICEOBJECTINSTANCEA a; DIDEVICEOBJECTINSTANCEW *w;
-    memset(&a, 0, sizeof a); a.guidType = *oguid(d, o); a.dwOfs = d->mouse ? (o < 3 ? o * 4 : 12 + o - 3) : o; if (d->fmt && d->ofs[o] >= 0) a.dwOfs = d->ofs[o]; a.dwType = otype(d, o); if (d->mouse && o < MOUSE_BTN) a.dwFlags = DIDOI_ASPECTPOSITION; oname(d, o, a.tszName);
+    memset(&a, 0, sizeof a); a.guidType = *oguid(d, o); a.dwOfs = ofs0(d, o); if (d->fmt && d->ofs[o] >= 0) a.dwOfs = d->ofs[o]; a.dwType = otype(d, o); if (d->joy) a.dwFlags = DIDOI_POLLED | (o < JAX ? DIDOI_ASPECTPOSITION : 0); else if (d->mouse && o < MOUSE_BTN) a.dwFlags = DIDOI_ASPECTPOSITION; oname(d, o, a.tszName);
     if (!wide) { memcpy(p, &a, n); *(DWORD *)p = n; return; }
     w = (DIDEVICEOBJECTINSTANCEW *)p; memset(w, 0, n); memcpy(w, &a, offsetof(DIDEVICEOBJECTINSTANCEA, tszName)); w->dwSize = n; w_of(a.tszName, w->tszName, MAX_PATH);
 }
@@ -254,7 +345,7 @@ static int obj(DID *d, DWORD o, DWORD how)                           /* -1: none
 {
     int k;
     if (how == DIPH_DEVICE) return o ? -1 : -2;
-    for (k = 0; k < nobj(d); k++) if (there(d, k) && (how == DIPH_BYOFFSET ? (d->fmt ? d->ofs[k] >= 0 && (DWORD)d->ofs[k] == o : (DWORD)(d->mouse ? (k < 3 ? k * 4 : 12 + k - 3) : k) == o) : how == DIPH_BYID && o == otype(d, k))) return k;
+    for (k = 0; k < nobj(d); k++) if (there(d, k) && (how == DIPH_BYOFFSET ? (d->fmt ? d->ofs[k] >= 0 && (DWORD)d->ofs[k] == o : ofs0(d, k) == o) : how == DIPH_BYID && o == otype(d, k))) return k;
     return -1;
 }
 #define PROP(g) ((DWORD)(ULONG)(g))                                 /* (small numbers in place of a GUID's address) */
@@ -267,6 +358,19 @@ static HRESULT WINAPI v_GetProperty(FACE *me, const GUID *g, DIPROPHEADER *h)
     if (h->dwHow == DIPH_BYOFFSET && !d->fmt) return DIERR_OBJECTNOTFOUND;
     if (h->dwHow == DIPH_BYUSAGE) return DIERR_UNSUPPORTED;
     o = obj(d, h->dwObj, h->dwHow); if (o == -1) return h->dwHow == DIPH_DEVICE ? DIERR_INVALIDPARAM : DIERR_OBJECTNOTFOUND;
+    if (d->joy && PROP(g) != 1 && PROP(g) != 7 && PROP(g) != 22 && PROP(g) != 25) {
+        JOY *j = d->joy; int k = o < 0 ? 0 : o;
+        switch (PROP(g)) {
+        case 2: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; v->dwData = DIPROPAXISMODE_ABS; return DI_OK;
+        case 3: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; if (k >= JAX) return DIERR_UNSUPPORTED; v->dwData = 1; return DI_OK;
+        case 4: if (!phead(h, sizeof(DIPROPRANGE))) return DIERR_INVALIDPARAM; if (k >= JAX) return DIERR_UNSUPPORTED; ((DIPROPRANGE *)h)->lMin = j->rlo[k]; ((DIPROPRANGE *)h)->lMax = j->rhi[k]; return DI_OK;
+        case 5: case 6: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; if (k >= JAX) return DIERR_UNSUPPORTED; v->dwData = PROP(g) == 5 ? j->dead[k] : j->sat[k]; return DI_OK;
+        case 13: case 14: if (!phead(h, sizeof(DIPROPSTRING))) return DIERR_INVALIDPARAM; w_of(j->name, ((DIPROPSTRING *)h)->wsz, MAX_PATH); return DI_OK;
+        case 15: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; v->dwData = (DWORD)j->id; return DI_OK;                              /* DIPROP_JOYSTICKID */
+        case 24: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; v->dwData = j->ids; return DI_OK;                                    /* DIPROP_VIDPID */
+        }
+        return DIERR_UNSUPPORTED;
+    }
     switch (PROP(g)) {
     case 1: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; v->dwData = d->qn; return DI_OK;                                      /* DIPROP_BUFFERSIZE */
     case 2: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; if (!d->mouse) return DIERR_UNSUPPORTED; v->dwData = d->absax ? DIPROPAXISMODE_ABS : DIPROPAXISMODE_REL; return DI_OK;
@@ -295,12 +399,23 @@ static HRESULT WINAPI v_SetProperty(FACE *me, const GUID *g, const DIPROPHEADER 
         in(); if (d->acq) return out(DIERR_ACQUIRED);
         d->app[o] = (DWORD)((const DIPROPPOINTER *)h)->uData; return out(DI_OK);
     }
+    if (d->joy && PROP(g) >= 4 && PROP(g) <= 6) {                      /* range, dead zone, saturation: of one axis, or of all */
+        JOY *j = d->joy; int o, k; LONG lo = 0, hi = 0;
+        if (!phead(h, PROP(g) == 4 ? sizeof(DIPROPRANGE) : sizeof *v)) return DIERR_INVALIDPARAM;
+        if (PROP(g) == 4) { lo = ((const DIPROPRANGE *)h)->lMin; hi = ((const DIPROPRANGE *)h)->lMax; if (lo > hi) return DIERR_INVALIDPARAM; } else if (v->dwData > 10000) return DIERR_INVALIDPARAM;
+        if (h->dwHow == DIPH_BYUSAGE) return DIERR_UNSUPPORTED;
+        o = obj(d, h->dwObj, h->dwHow); if (o == -1) return h->dwHow == DIPH_DEVICE ? DIERR_INVALIDPARAM : DIERR_OBJECTNOTFOUND;
+        if (o >= JAX) return DIERR_UNSUPPORTED;
+        in(); if (d->acq && PROP(g) == 4 && d->di->ver < 0x0800) return out(DIERR_ACQUIRED);
+        for (k = 0; k < JAX; k++) if (o == -2 || k == o) { if (PROP(g) == 4) { j->rlo[k] = lo; j->rhi[k] = hi; } else if (PROP(g) == 5) j->dead[k] = v->dwData; else j->sat[k] = v->dwData; }
+        joy_look(d, 1); return out(DI_OK);
+    }
     if (PROP(g) != 1 && PROP(g) != 2) return PROP(g) == 3 || PROP(g) == 4 ? DIERR_READONLY : DIERR_UNSUPPORTED;
     if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM;
     if (h->dwHow != DIPH_DEVICE || h->dwObj) return PROP(g) == 1 ? DIERR_INVALIDPARAM : DIERR_UNSUPPORTED;
     in();
     if (d->acq) return out(DIERR_ACQUIRED);
-    if (PROP(g) == 2) { if (!d->mouse) return out(DIERR_UNSUPPORTED); d->absax = v->dwData == DIPROPAXISMODE_ABS; return out(DI_OK); }
+    if (PROP(g) == 2) { if (d->joy) return out(v->dwData == DIPROPAXISMODE_ABS ? DI_OK : DIERR_UNSUPPORTED); if (!d->mouse) return out(DIERR_UNSUPPORTED); d->absax = v->dwData == DIPROPAXISMODE_ABS; return out(DI_OK); }
     n = v->dwData > 1024 ? 1024 : v->dwData; rx_free(d->q); d->q = NULL; d->qn = d->qc = d->qat = 0; d->over = 0;
     if (n) { d->q = (DIDEVICEOBJECTDATA *)rx_alloc(n * sizeof *d->q); if (!d->q) return out(DIERR_OUTOFMEMORY); d->qn = n; }
     return out(DI_OK);
@@ -312,26 +427,39 @@ static HRESULT WINAPI v_Acquire(FACE *me)
     in();
     if (d->acq) return out(DI_NOEFFECT);
     if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) return out(DIERR_OTHERAPPHASPRIO);
-    memset(d->ax, 0, sizeof d->ax); memset(d->sum, 0, sizeof d->sum); d->lost = 0; d->acq = 1; d->scan = GetTickCount();      /* (the buffer keeps what is in it) */
-    d->tid = d->w ? GetWindowThreadProcessId(d->w, NULL) : 0;
+    memset(d->ax, 0, sizeof d->ax); memset(d->sum, 0, sizeof d->sum); memset(d->tap, 0, sizeof d->tap); d->lost = 0; d->acq = 1; d->scan = GetTickCount();      /* (the buffer keeps what is in it) */
+    if (d->joy && !joy_look(d, 1)) { d->acq = 0; return out(DIERR_UNPLUGGED); }
+    d->tid = d->w && !d->joy ? GetWindowThreadProcessId(d->w, NULL) : 0;
     if (d->tid) d->hk = SetWindowsHookExA(d->mouse ? WH_MOUSE : WH_KEYBOARD, d->mouse ? ms_hook : kb_hook, rx_inst, d->tid);
     if (d->mouse) { if (d->coop & DISCL_EXCLUSIVE) { ShowCursor(FALSE); d->hidden = 1; } GetCursorPos(&d->at); mouse_look(d, 1); }
-    else keys_ask(d, 1);
+    else if (!d->joy) keys_ask(d, 1);
     if (d->mouse && d->tid && wheel()) d->hw = SetWindowsHookExA(WH_GETMESSAGE, wh_hook, rx_inst, d->tid);
     if (d->ev && !g_thr) { DWORD id; g_thr = CreateThread(NULL, 0, watcher, NULL, 0, &id); }
     return out(DI_OK);
 }
 static HRESULT WINAPI v_Unacquire(FACE *me) { DID *d = DEV(me); in(); if (!d->acq) return out(DI_NOEFFECT); let_go(d); return out(DI_OK); }
+static BYTE shown(DID *d, int o, DWORD now)
+{
+    if (d->tap[o]) {
+        if (!d->seen[o] && (LONG)(now - d->tap[o]) < 1000) d->seen[o] = now | 1;
+        if (d->seen[o] && (LONG)(now - d->seen[o]) < 50) return 0x80;
+        d->tap[o] = 0;
+    }
+    return d->down[o];
+}
 static HRESULT WINAPI v_GetDeviceState(FACE *me, DWORD n, void *p)
 {
-    DID *d = DEV(me); HRESULT h; int o;
+    DID *d = DEV(me); HRESULT h; int o; DWORD now = GetTickCount();
     if (!p) return DIERR_INVALIDPARAM;
     in();
     if ((h = look(d)) != DI_OK) return out(h);
     if (n != d->size) return out(DIERR_INVALIDPARAM);
     memset(p, 0, n);
     for (o = 0; o < nobj(d); o++) if (d->ofs[o] >= 0) {
-        if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else ((BYTE *)p)[d->ofs[o]] = d->down[o];
+        if (d->joy && (o < JAX || o == JPOV)) *(LONG *)((BYTE *)p + d->ofs[o]) = o < JAX ? d->joy->v[o] : (LONG)d->joy->pov;
+        else if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else {
+            ((BYTE *)p)[d->ofs[o]] = shown(d, o, now);
+        }
     }
     for (o = 0; o < d->npov; o++) *(DWORD *)((BYTE *)p + d->pov[o]) = 0xFFFFFFFFUL;      /* a hat the device does not have: centred */
     return out(DI_OK);
@@ -343,7 +471,7 @@ static HRESULT WINAPI v_GetDeviceData(FACE *me, DWORD cb, DIDEVICEOBJECTDATA *r,
     in();
     if (!d->qn) return out(DIERR_NOTBUFFERED);
     h = look(d); if (h != DI_OK && (d->di->v8 || h != DIERR_NOTACQUIRED || !d->qc)) return out(h);      /* (up to version 7 the rest can still be fetched) */
-    m = *n < d->qc ? *n : d->qc;
+    m = *n < d->qc ? *n : d->qc; memset(d->tap, 0, sizeof d->tap);           /* who reads the events misses no key */
     if (r) for (k = 0; k < m; k++) memcpy((BYTE *)r + k * cb, &d->q[(d->qat + k) % d->qn], cb);
     *n = m; h = d->over && d->di->v8 ? DI_BUFFEROVERFLOW : DI_OK;
     if (!(fl & DIGDD_PEEK)) { d->qat = (d->qat + m) % d->qn; d->qc -= m; d->over = 0; }
@@ -361,7 +489,7 @@ static HRESULT WINAPI v_SetDataFormat(FACE *me, const DIDATAFORMAT *f)
         any = DIDFT_GETINSTANCE(e->dwType) == 0xFFFF; if (!any) first = last = DIDFT_GETINSTANCE(e->dwType);
         for (o = first; o <= last && o < nobj(d); o++) if (of[o] < 0 && there(d, o) && (e->dwType & 0xFF & otype(d, o)) && (!e->pguid || eq(e->pguid, oguid(d, o)))) break;
         if (o <= last && o < nobj(d)) {
-            if (e->dwOfs + (d->mouse && o < MOUSE_BTN ? 4 : 1) > f->dwDataSize) return out(DIERR_INVALIDPARAM);
+            if (e->dwOfs + (AXIS(d, o) || (d->joy && o == JPOV) ? 4 : 1) > f->dwDataSize) return out(DIERR_INVALIDPARAM);
             of[o] = (int)e->dwOfs;
         } else if (!(e->dwType & DIDFT_OPTIONAL)) return out(DIERR_INVALIDPARAM);
         else if ((e->dwType & DIDFT_POV) && np < 8 && e->dwOfs + 4 <= f->dwDataSize) pov[np++] = e->dwOfs;
@@ -390,10 +518,14 @@ static HRESULT WINAPI v_GetObjectInfo(FACE *me, void *p, DWORD o, DWORD how)
     k = obj(d, o, how); if (k < 0) return k == -2 ? DIERR_INVALIDPARAM : DIERR_OBJECTNOTFOUND;
     odesc(d, k, me->w, p, n); return DI_OK;
 }
-static void ddesc(int mouse, int v8, int wide, void *p, DWORD n)     /* DIDEVICEINSTANCEA / W of n bytes */
+static void ddesc(int mouse, const JOY *j, int v8, int wide, void *p, DWORD n)     /* DIDEVICEINSTANCEA / W of n bytes */
 {
     DIDEVICEINSTANCEA a; DIDEVICEINSTANCEW *w;
     memset(&a, 0, sizeof a); a.guidInstance = a.guidProduct = mouse ? GUID_SysMouse : GUID_SysKeyboard; a.dwDevType = devtype(NULL, mouse, v8); lstrcpyA(a.tszInstanceName, mouse ? "Mouse" : "Keyboard"); lstrcpyA(a.tszProductName, a.tszInstanceName);
+    if (j) {
+        static const GUID pv = { 0, 0, 0, { 0, 0, 'P', 'I', 'D', 'V', 'I', 'D' } };
+        a.guidInstance = joyguid(j->id); a.guidProduct = pv; a.guidProduct.Data1 = j->ids; a.dwDevType = devtype(NULL, 2, v8); lstrcpyA(a.tszInstanceName, j->name); lstrcpyA(a.tszProductName, j->name);
+    }
     if (!wide) { memcpy(p, &a, n); *(DWORD *)p = n; return; }
     w = (DIDEVICEINSTANCEW *)p; memset(w, 0, n); w->dwSize = n; w->guidInstance = a.guidInstance; w->guidProduct = a.guidProduct; w->dwDevType = a.dwDevType; w_of(a.tszInstanceName, w->tszInstanceName, MAX_PATH); w_of(a.tszProductName, w->tszProductName, MAX_PATH);
 }
@@ -402,17 +534,17 @@ static HRESULT WINAPI v_GetDeviceInfo(FACE *me, void *p)
     DWORD n; DID *d = DEV(me);
     if (!p) return DIERR_INVALIDPARAM;
     n = *(DWORD *)p; if (me->w ? n != sizeof(DIDEVICEINSTANCEW) && n != sizeof(DIDEVICEINSTANCE_DX3W) : n != sizeof(DIDEVICEINSTANCEA) && n != sizeof(DIDEVICEINSTANCE_DX3A)) return DIERR_INVALIDPARAM;
-    ddesc(d->mouse, d->di->v8, me->w, p, n); return DI_OK;
+    ddesc(d->mouse, d->joy, d->di->v8, me->w, p, n); return DI_OK;
 }
 static HRESULT panel(HWND w, DWORD fl) { if (w && !IsWindow(w)) return E_HANDLE; if (fl) return DIERR_INVALIDPARAM; return WinExec("CONTROL.EXE", SW_SHOW) > 31 ? DI_OK : DIERR_GENERIC; }
 static HRESULT WINAPI v_RunControlPanel(FACE *me, HWND w, DWORD fl) { (void)me; return panel(w, fl); }
-static HRESULT WINAPI v_Initialize(FACE *me, HINSTANCE i, DWORD v, const GUID *g) { (void)i; (void)v; return !g ? E_POINTER : isdev(g) == DEV(me)->mouse ? DI_OK : DIERR_DEVICENOTREG; }
+static HRESULT WINAPI v_Initialize(FACE *me, HINSTANCE i, DWORD v, const GUID *g) { DID *d = DEV(me); (void)i; (void)v; return !g ? E_POINTER : isdev(g) == (d->joy ? 2 : d->mouse) ? DI_OK : DIERR_DEVICENOTREG; }
 static HRESULT WINAPI v_CreateEffect(FACE *me, const GUID *g, void *e, void **o, void *u) { (void)me; (void)g; (void)e; (void)u; if (o) *o = NULL; return DIERR_UNSUPPORTED; }
 static HRESULT WINAPI v_EnumEffects(FACE *me, void *cb, void *c, DWORD t) { (void)me; (void)c; (void)t; return cb ? DI_OK : DIERR_INVALIDPARAM; }       /* (there are none) */
 static HRESULT WINAPI v_No2(FACE *me, void *a, void *b) { (void)me; (void)a; (void)b; return DIERR_UNSUPPORTED; }
 static HRESULT WINAPI v_No1(FACE *me, void *a) { (void)me; (void)a; return DIERR_UNSUPPORTED; }
 static HRESULT WINAPI v_EnumCreatedEffects(FACE *me, void *cb, void *c, DWORD fl) { (void)me; (void)c; return cb && !fl ? DI_OK : DIERR_INVALIDPARAM; }
-static HRESULT WINAPI v_Poll(FACE *me) { DID *d = DEV(me); HRESULT h; in(); h = look(d); return out(h == DI_OK ? DI_NOEFFECT : h); }              /* DI_NOEFFECT: needs no polling */
+static HRESULT WINAPI v_Poll(FACE *me) { DID *d = DEV(me); HRESULT h; in(); h = look(d); return out(h == DI_OK && !d->joy ? DI_NOEFFECT : h); }   /* DI_NOEFFECT: needs no polling */
 static HRESULT WINAPI v_No4(FACE *me, void *a, void *b, void *c, void *e) { (void)me; (void)a; (void)b; (void)c; (void)e; return DIERR_UNSUPPORTED; }
 static HRESULT WINAPI v_No3(FACE *me, void *a, void *b, void *c) { (void)me; (void)a; (void)b; (void)c; return DIERR_UNSUPPORTED; }
 #define V(f) ((const void *)(f))
@@ -424,19 +556,20 @@ static const void *const v_vt[] = { V(v_QI), V(v_AddRef), V(v_Release), V(v_GetC
 #define DIN(f) ((DIO *)((FACE *)(f))->o)
 static HRESULT device(FACE *me, const GUID *g, void **o, void *u, int wide)
 {
-    DID *d; DIO *di = DIN(me); int m, k;
+    DID *d; DIO *di = DIN(me); JOY *j = NULL; int m, k;
     if (!o) return E_POINTER;
     *o = NULL; if (!g) return E_POINTER;
     if (!di->ver) return DIERR_NOTINITIALIZED;
     m = isdev(g);
     if (u) return DIERR_NOAGGREGATION;
-    if (m < 0) { rx_once("DirectInput: devices other than keyboard and mouse"); return DIERR_DEVICENOTREG; }
-    d = (DID *)rx_alloc(sizeof *d); if (!d) return DIERR_OUTOFMEMORY;
+    if (m < 0) { rx_once("DirectInput: a device that is not there"); return DIERR_DEVICENOTREG; }
+    if (m == 2 && (j = joy_new(joyid(g))) == NULL) return DIERR_DEVICENOTREG;
+    d = (DID *)rx_alloc(sizeof *d); if (!d) { rx_free(j); return DIERR_OUTOFMEMORY; }
     for (k = 0; k < 2; k++) { d->f[k].vt = v_vt; d->f[k].o = d; d->f[k].w = k; }
     for (k = 0; k < NOBJ; k++) { d->ofs[k] = -1; d->app[k] = 0xFFFFFFFFUL; }
-    d->ref = 1; d->mouse = m; d->di = di; d->coop = DISCL_NONEXCLUSIVE | DISCL_BACKGROUND; d->gain = 10000; d->absax = m; rexl_add(&di->held, 1);
+    d->ref = 1; d->mouse = m == 1; d->joy = j; d->di = di; d->coop = DISCL_NONEXCLUSIVE | DISCL_BACKGROUND; d->gain = 10000; d->absax = m != 0; rexl_add(&di->held, 1);
     in(); d->next = g_devs; g_devs = d; out(0);
-    rx_log("DirectInput %lX: %s", di->ver, m ? "mouse" : "keyboard");
+    rx_log("DirectInput %lX: %s", di->ver, (LPSTR)(j ? j->name : m ? "mouse" : "keyboard"));
     *o = &d->f[wide]; return DI_OK;
 }
 static HRESULT WINAPI n_QI(FACE *me, const GUID *g, void **o)
@@ -468,7 +601,14 @@ static HRESULT WINAPI n_EnumDevices(FACE *me, DWORD type, LPDIENUMDEVICESCALLBAC
     for (m = 0; m < 2; m++) {
         int want = !t || (di->v8 ? t == DI8DEVCLASS_DEVICE - 1 || t == (DWORD)(m ? DI8DEVCLASS_POINTER : DI8DEVCLASS_KEYBOARD) || t == (DWORD)(m ? DI8DEVTYPE_MOUSE : DI8DEVTYPE_KEYBOARD) : t == (DWORD)(m ? 2 : 3));
         if (!want) continue;
-        ddesc(m, di->v8, me->w, &u, me->w ? (old ? sizeof(DIDEVICEINSTANCE_DX3W) : sizeof u.w) : (old ? sizeof(DIDEVICEINSTANCE_DX3A) : sizeof u.a));
+        ddesc(m, NULL, di->v8, me->w, &u, me->w ? (old ? sizeof(DIDEVICEINSTANCE_DX3W) : sizeof u.w) : (old ? sizeof(DIDEVICEINSTANCE_DX3A) : sizeof u.a));
+        if (cb(&u.a, c) == DIENUM_STOP) return DI_OK;
+    }
+    if (!t || t == 4 || t == DI8DEVTYPE_JOYSTICK || t == 1) for (m = 0; m < (int)joyGetNumDevs() && m < 32; m++) {      /* (class 1 of version 8, type 1 before: everything else) */
+        JOY *j;
+        if (t == 1 || (t == DI8DEVTYPE_JOYSTICK && !di->v8)) break;
+        if ((j = joy_new(m)) == NULL) continue;
+        ddesc(0, j, di->v8, me->w, &u, me->w ? (old ? sizeof(DIDEVICEINSTANCE_DX3W) : sizeof u.w) : (old ? sizeof(DIDEVICEINSTANCE_DX3A) : sizeof u.a)); rx_free(j);
         if (cb(&u.a, c) == DIENUM_STOP) break;
     }
     return DI_OK;

@@ -1,0 +1,118 @@
+/*
+ * shimapi158.c - RetroExtender shim, batch 158: dialogs of Windows 95 on
+ *                Windows NT 3.x - their units, and plain colours on displays
+ *                of few colours
+ * by ages2001
+ *
+ * Dialog units.  NT 3.x makes the font of every dialog template bold and
+ * derives the units from it: for "MS Sans Serif" 8 a unit is 7/4 of a pixel
+ * wide.  Since Windows 95 the font is as the template says and the unit 6/4
+ * (measured on NT 3.1: MapDialogRect answers 7 where Windows answers 6).  The
+ * dialogs of today's programs came out a sixth too wide - Winamp's setup did
+ * not fit on a screen of 640 pixels.  The dialogs REXSHIM relays (shimapi25.c)
+ * and that show the font as asked get the units of that font: before the
+ * program sees WM_INITDIALOG every control and the dialog itself are put where
+ * Windows 95 puts them, and MapDialogRect answers with the same units.
+ *
+ * Plain colours.  On a display of 16 or 256 colours GDI makes a solid brush of
+ * a colour the display does not have from dots of several colours, but the
+ * background of text (SetBkColor) is the nearest single colour.  The light
+ * greys that programs since Windows XP give their pages (235, 233, 231) became
+ * a pattern of dots with plain boxes behind each label.  A solid brush whose
+ * colour is close to one of the display's is made of that one (NT 3.x only).
+ */
+#define REXAPI
+#include <windows.h>
+#include "rex.h"
+#include "shimhost.h"
+#include "../common/rexlegacy.h"
+
+static int nt3x158(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
+
+/* ---- dialog units ---- */
+int rexsh_dlg_units(HWND h, int *bx, int *by);                            /* shimapi25.c: the units of a relayed dialog; 0: the system's */
+REXAPI BOOL WINAPI rex_MapDialogRect(HWND h, LPRECT r)
+{
+    int bx, by;
+    if (!r || !nt3x158() || !rexsh_dlg_units(h, &bx, &by)) return MapDialogRect(h, r);
+    r->left = MulDiv(r->left, bx, 4); r->right = MulDiv(r->right, bx, 4);
+    r->top = MulDiv(r->top, by, 8); r->bottom = MulDiv(r->bottom, by, 8);
+    return TRUE;
+}
+/* the units a font gives, as USER32 works them out */
+void rexsh_font_units(HFONT f, int *bx, int *by)
+{
+    static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    HDC dc = GetDC(NULL); HGDIOBJ o = f ? SelectObject(dc, f) : NULL; TEXTMETRICA tm; SIZE s;
+    s.cx = 0; tm.tmHeight = 0;
+    GetTextMetricsA(dc, &tm); GetTextExtentPointA(dc, abc, 52, &s);
+    *bx = (int)(s.cx / 26 + 1) / 2; *by = (int)tm.tmHeight;
+    if (o) SelectObject(dc, o);
+    ReleaseDC(NULL, dc);
+}
+/* Every control of the template and the dialog itself from the system's units
+ * (sx, sy) to these (bx, by).  tmpl: the template it was made from; at
+ * WM_INITDIALOG, before the program's procedure. */
+static const WORD *skip158(const WORD *p) { if (*p == 0xFFFF) return p + 2; while (*p) p++; return p + 1; }
+#define AL158(p, b) ((const WORD *)((const BYTE *)(b) + ((((const BYTE *)(p) - (const BYTE *)(b)) + 3) & ~(SIZE_T)3)))
+void rexsh_dlg_place(HWND h, const void *tmpl, int sx, int sy, int bx, int by)
+{
+    const WORD *b = (const WORD *)tmpl, *p; const short *q; int ex = b[0] == 1 && b[1] == 0xFFFF, n, i, w, ht; DWORD style; HWND c, k; RECT r; POINT o;
+    if (ex) { style = *(const DWORD *)(b + 6); n = b[8]; q = (const short *)(b + 9); p = b + 13; }
+    else { style = *(const DWORD *)b; n = b[4]; q = (const short *)(b + 5); p = b + 9; }
+    p = skip158(p); p = skip158(p); p = skip158(p);
+    if (style & DS_SETFONT) { p += ex ? 3 : 1; while (*p) p++; p++; }
+    GetWindowRect(h, &r);
+    w = r.right - r.left + MulDiv(q[2], bx, 4) - MulDiv(q[2], sx, 4); ht = r.bottom - r.top + MulDiv(q[3], by, 8) - MulDiv(q[3], sy, 8);
+    o.x = o.y = 0;
+    if (q[0] == (short)0x8000) { o.x = r.left; o.y = r.top; if ((GetWindowLongA(h, GWL_STYLE) & WS_CHILD) && GetParent(h)) ScreenToClient(GetParent(h), &o); }
+    else {
+        HWND own = GetWindow(h, GW_OWNER); int child = (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) != 0, sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
+        if (!child && own && !(style & DS_ABSALIGN)) ClientToScreen(own, &o);
+        o.x += MulDiv(q[0], bx, 4); o.y += MulDiv(q[1], by, 8);
+        if (!child) { if (o.x + w > sw) o.x = sw - w; if (o.y + ht > sh) o.y = sh - ht; if (o.x < 0) o.x = 0; if (o.y < 0) o.y = 0; }        /* on the screen, as USER32 does it */
+    }
+    SetWindowPos(h, NULL, o.x, o.y, w, ht, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+    c = GetWindow(h, GW_CHILD);
+    for (i = 0; i < n && i < 512 && c; i++) {
+        WORD id; int cy; char cl[16];
+        p = AL158(p, b);
+        q = (const short *)(ex ? p + 6 : p + 4); id = ex ? p[10] : p[8];
+        p += ex ? 12 : 9;
+        p = skip158(p); p = skip158(p); p += 1 + (*p + 1) / 2;
+        for (k = c; k && (WORD)GetDlgCtrlID(k) != id; k = GetWindow(k, GW_HWNDNEXT)) ;        /* (a control may have made others beside itself) */
+        if (!k) continue;
+        cy = MulDiv(q[3], by, 8);
+        if (GetClassNameA(k, cl, sizeof cl) && !lstrcmpiA(cl, "ComboBox") && (GetWindowLongA(k, GWL_STYLE) & 3) != CBS_SIMPLE) {
+            SetRect(&r, 0, 0, 0, 0); SendMessageA(k, 0x0152 /* CB_GETDROPPEDCONTROLRECT */, 0, (LPARAM)&r);
+            if (r.bottom - r.top > cy) cy = r.bottom - r.top;
+        }
+        SetWindowPos(k, NULL, MulDiv(q[0], bx, 4), MulDiv(q[1], by, 8), MulDiv(q[2], bx, 4), cy, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+        c = GetWindow(k, GW_HWNDNEXT);
+    }
+}
+
+/* ---- plain colours ---- */
+COLORREF rexsh_plain_colour(COLORREF c)
+{
+    static const BYTE v[20][3] = { {0,0,0}, {128,0,0}, {0,128,0}, {128,128,0}, {0,0,128}, {128,0,128}, {0,128,128}, {192,192,192}, {128,128,128}, {255,0,0}, {0,255,0}, {255,255,0},
+                                   {0,0,255}, {255,0,255}, {0,255,255}, {255,255,255}, {192,220,192}, {166,202,240}, {255,251,240}, {160,160,164} };
+    static int bpp = -1; int i, best = -1, r = GetRValue(c), g = GetGValue(c), b = GetBValue(c), dr, dg, db; long d, bd = 0x7FFFFFFFL;
+    if (c >> 24) return c;                                   /* PALETTEINDEX, PALETTERGB */
+    if (bpp < 0) { HDC dc = GetDC(NULL); i = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES); ReleaseDC(NULL, dc); bpp = nt3x158() ? i : 32; }
+    if (bpp > 8 || bpp < 4) return c;
+    for (i = 0; i < (bpp == 8 ? 20 : 16); i++) {
+        dr = r - v[i][0]; dg = g - v[i][1]; db = b - v[i][2]; d = (long)dr * dr + (long)dg * dg + (long)db * db;
+        if (d < bd) { bd = d; best = i; }
+    }
+    if (best < 0) return c;
+    dr = r - v[best][0]; dg = g - v[best][1]; db = b - v[best][2];
+    if (dr > 48 || dr < -48 || dg > 48 || dg < -48 || db > 48 || db < -48) return c;          /* too far: GDI's dots are closer to it */
+    return RGB(v[best][0], v[best][1], v[best][2]);
+}
+REXAPI HBRUSH WINAPI rex_CreateSolidBrush(COLORREF c) { return CreateSolidBrush(rexsh_plain_colour(c)); }
+
+int rexsh_dlglook_override(const char *name)                /* (rexh_dlglook in rexhost.h) */
+{
+    return nt3x158() && (!rexl_ncmp(name, "MapDialogRect") || !rexl_ncmp(name, "CreateSolidBrush"));
+}

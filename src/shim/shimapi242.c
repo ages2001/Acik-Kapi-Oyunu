@@ -39,6 +39,7 @@ typedef struct { USHORT Length, MaximumLength; WCHAR *Buffer; } USTR242;
 typedef struct { ULONG Length; HANDLE Root; USTR242 *Name; ULONG Attr; void *sd, *sq; } OA242;
 typedef struct { NTST Status; ULONG_PTR Information; } IOSB242;
 
+LONG WINAPI rex_NtQuerySystemTime(LARGE_INTEGER *t);                                                    /* shimapi206.c */
 BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov);                 /* shimapi26.c */
 BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov);
 BOOL WINAPI rex_ConnectNamedPipe(HANDLE h, LPOVERLAPPED ov);
@@ -88,17 +89,8 @@ REXAPI LONG WINAPI rex_RtlCompareString(const STR242 *a, const STR242 *b, BOOLEA
 REXAPI BOOLEAN WINAPI rex_RtlEqualString(const STR242 *a, const STR242 *b, BOOLEAN ci)
 { return (BOOLEAN)(a->Length == b->Length && !rex_RtlCompareString(a, b, ci)); }
 REXAPI ULONG WINAPI rex_RtlLengthSid(const BYTE *sid) { return 8 + 4 * (ULONG)sid[1]; }
-REXAPI NTST WINAPI rex_NtQuerySystemTime(LARGE_INTEGER *t)
-{
-    SYSTEMTIME s; FILETIME f;
-    if (!t) return ST_INVPARAM;
-    GetSystemTime(&s); SystemTimeToFileTime(&s, &f);
-    ((DWORD *)t)[0] = f.dwLowDateTime; ((DWORD *)t)[1] = f.dwHighDateTime;
-    return ST_OK;
-}
 
 /* ---- handles, waiting ------------------------------------------------------------------------------ */
-REXAPI NTST WINAPI rex_NtClose(HANDLE h) { return CloseHandle(h) ? ST_OK : st242(GetLastError()); }
 static DWORD ms242(const LARGE_INTEGER *t)                  /* NULL: for ever; below zero: from now on, in 100 ns; else a time */
 {
     LONGLONG v; LARGE_INTEGER now;
@@ -115,7 +107,6 @@ REXAPI NTST WINAPI rex_NtWaitForSingleObject(HANDLE h, BOOLEAN alert, const LARG
     if (r == WAIT_FAILED) return st242(GetLastError());
     return r == WAIT_TIMEOUT ? ST_TIMEOUT : r == WAIT_IO_COMPLETION ? ST_ALERTED : (NTST)r;
 }
-REXAPI NTST WINAPI rex_NtDelayExecution(BOOLEAN alert, const LARGE_INTEGER *t) { return SleepEx(ms242(t), alert) ? ST_ALERTED : ST_OK; }
 
 /* ---- sections ---------------------------------------------------------------------------------------- */
 REXAPI NTST WINAPI rex_NtCreateSection(HANDLE *out, ACCESS_MASK acc, const OA242 *oa, const LARGE_INTEGER *max, ULONG prot, ULONG attr, HANDLE file)
@@ -148,7 +139,8 @@ static NTST end242(BOOL ok, DWORD n, HANDLE ev, APC242 apc, void *ctx, IOSB242 *
     if (s == ST_OK || s == (NTST)0x80000005UL) { if (ev) SetEvent(ev); if (apc) apc(ctx, io, 0); }
     return s;
 }
-REXAPI NTST WINAPI rex_NtReadFile(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IOSB242 *io, void *buf, ULONG n, const LARGE_INTEGER *off, ULONG *key)
+/* (NtReadFile and NtWriteFile where the system has none: shimapi206.c, shimapi31.c) */
+LONG WINAPI rexsh_ntread9x(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IOSB242 *io, void *buf, ULONG n, const LARGE_INTEGER *off, ULONG *key)
 {
     DWORD got = 0; BOOL ok; (void)key;
     if (ev) ResetEvent(ev);
@@ -157,10 +149,11 @@ REXAPI NTST WINAPI rex_NtReadFile(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IO
     if (ok && !got && n && GetFileType(h) == FILE_TYPE_DISK) { SetLastError(ERROR_HANDLE_EOF); ok = FALSE; }
     return end242(ok, got, ev, apc, ctx, io);
 }
-REXAPI NTST WINAPI rex_NtWriteFile(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IOSB242 *io, const void *buf, ULONG n, const LARGE_INTEGER *off, ULONG *key)
+LONG WINAPI rexsh_ntwrite9x(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IOSB242 *io, const void *buf, ULONG n, const LARGE_INTEGER *off, ULONG *key)
 {
     DWORD put = 0; BOOL ok; (void)key;
     if (ev) ResetEvent(ev);
+    if (off && ((const DWORD *)off)[0] == 0xFFFFFFFFUL && ((const LONG *)off)[1] == -1) SetFilePointer(h, 0, NULL, FILE_END);      /* FILE_WRITE_TO_END_OF_FILE */
     if (off && ((const LONG *)off)[1] >= 0) { LONG hi = ((const LONG *)off)[1]; SetFilePointer(h, ((const LONG *)off)[0], &hi, FILE_BEGIN); }
     ok = rex_WriteFile(h, buf, n, &put, NULL);
     return end242(ok, put, ev, apc, ctx, io);
