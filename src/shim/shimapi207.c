@@ -197,7 +197,8 @@ REXAPI BOOL WINAPI rex_GetFileInformationByHandleEx(HANDLE h, int cls, LPVOID bu
     case 0: return st207(query207(h, b, size, 4));                                   /* FileBasicInfo */
     case 1: return st207(query207(h, b, size, 5));                                   /* FileStandardInfo */
     case 2:                                                                          /* FileNameInfo */
-        if (!nine207() && !rexsh_lfn_active()) {
+        /* (what is no file on a disk has no path to look for: Chrome's crash handler asks for the name of a pipe) */
+        if (!nine207() && (!rexsh_lfn_active() || GetFileType(h) != FILE_TYPE_DISK)) {
             st = query207(h, b, size, 9);
             if (st != (LONG)0xC0000003UL && st != (LONG)0xC000000DUL) return st207(st);
         }

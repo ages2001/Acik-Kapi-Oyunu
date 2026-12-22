@@ -1022,6 +1022,12 @@ static const char *const REX_SHIM_APIS[] = {
     "JetCloseTable", "JetGetTableColumnInfoW", "JetMove", "JetRetrieveColumn",
     /* batch 194: named pipes with an integrity label, local clients only, first instance */
     "CreateNamedPipeW",
+    /* batch 193: DirectWrite bound at load time */
+    "DWriteCreateFactory",
+    /* batch 195: the list of unloaded DLLs */
+    "RtlGetUnloadEventTrace", "RtlGetUnloadEventTraceEx",
+    /* batch 196: watching a registry key without a thread to it (Windows 8) */
+    "RegNotifyChangeKeyValue",
     /* batch 158: the later flags of SetWindowPos */
     "SetWindowPos", "DeferWindowPos",
     /* batch 214: time zones */

@@ -54,6 +54,11 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "NtQueryDirectoryFile", FX_ALLNT }, { "NtQueryInformationFile", FX_ALLNT },
     /* access rights of Windows Vista (shimapi222.c) */
     { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT }, { "DebugActiveProcess", FX_ALLNT },
+    { "NtDuplicateObject", FX_ALLNT },
+    /* an access list of a section without a name is not kept to (shimapi96.c) */
+    { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
+    /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
+    { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* a missing variable is no error, an empty value removes the variable (shimapi221.c) */

@@ -4727,6 +4727,13 @@ RtlDeleteResource                        rex_RtlDeleteResource
 RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
 RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
+# shimapi193.c: DirectWrite bound at load time
+DWriteCreateFactory                      rex_DWriteCreateFactory
+# shimapi195.c: the list of unloaded DLLs
+RtlGetUnloadEventTrace                   rex_RtlGetUnloadEventTrace
+RtlGetUnloadEventTraceEx                 rex_RtlGetUnloadEventTraceEx
+# shimapi196.c: watching a registry key without a thread to it (Windows 8)
+RegNotifyChangeKeyValue                  rex_RegNotifyChangeKeyValue
 # shimapi173.c: the Restart Manager
 RmAddFilter                              rex_RmAddFilter
 RmRemoveFilter                           rex_RmRemoveFilter

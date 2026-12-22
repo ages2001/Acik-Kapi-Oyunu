@@ -554,6 +554,7 @@ static int free_busy(const char *path, const char *bdir)
  * a game of 376 MB in one file (measured) needs the disk room and the time
  * for one more copy of itself then, not for two.  1: from is now to. */
 #define BIG_FILE 0x800000UL
+#define AGAIN_MIN 0x400000UL    /* from here on only what changes is written again (Chrome's DLL: 13 minutes for all of it, on NT 3.1 in QEMU) */
 #define MOVE_FILE 0x100000UL
 static int move_big(const char *from, const char *to)
 {
@@ -1609,6 +1610,13 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     prep_deps(instdir, d, d, dir);
     return 1;
 }
+static DWORD file_size(const char *f)
+{
+    HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); DWORD n;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL); CloseHandle(h);
+    return n == 0xFFFFFFFFUL ? 0 : n;
+}
 /* Can the prepared big file at path be prepared again without copying all of
  * it once more?  It must hold exactly the original's data behind the image:
  * .rex begins where the original ends (rounded up), and samples of the data
@@ -1782,7 +1790,7 @@ static int prep_locked(const char *instdir, const char *arg)
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
     char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
     rex_tier_t tier = rex_detect_tier();
-    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, bare = 0;
+    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, again = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
@@ -1821,14 +1829,15 @@ static int prep_locked(const char *instdir, const char *arg)
         /* a renewal in place (below) did not come to its end */
         if (restore_orig(backup, path, bdir)) { DeleteFileA(busy); ldr_trace("REXLDR: renewal was cut off, starts again", path, 0, 0); }
     }
-    if (busy[0] && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && (!tier_same(backup, tier) || older_than_shim(path, instdir)) && same_tail(backup, path)) {
+    if (busy[0] && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && (!tier_same(backup, tier) || older_than_shim(path, instdir)) &&
+        ((again = !is9x && tier_same(backup, tier) && file_size(path) >= AGAIN_MIN && rexpe_can_again(path, backup, prep_base(backup, path, dir, instdir))) != 0 || same_tail(backup, path))) {
         HANDLE h;
         SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
         h = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);        /* (not while it runs) */
         if (h != INVALID_HANDLE_VALUE) {
             CloseHandle(h);
             h = CreateFileA(busy, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); renew = 1; ldr_trace("REXLDR prepares again (in place)", path, 0, 0); }
+            if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); renew = 1; ldr_trace(again ? "REXLDR prepares again (only what changes)" : "REXLDR prepares again (in place)", path, 0, 0); }
         }
     }
     if (renew) ;
@@ -1879,7 +1888,7 @@ again:
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] != '0'); }
-    rexpe_set_keeptail(renew);
+    rexpe_set_keeptail(renew); rexpe_set_again(renew && again);
     {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
         rexpe_set_base(nb);
@@ -1887,7 +1896,7 @@ again:
         { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
-    rexpe_set_keeptail(0); rexpe_set_base(0); rexpe_set_maximage(0);
+    rexpe_set_keeptail(0); rexpe_set_again(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
         ldr_trace("REXLDR: not in place", err, (DWORD)rc, 0);

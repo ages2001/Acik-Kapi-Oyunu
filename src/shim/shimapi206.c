@@ -486,9 +486,11 @@ REXAPI LONG WINAPI rex_NtReadFile(HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOS
     if (f) return f(h, ev, apc, ctx, io, buf, len, off, key);
     return rexsh_ntread9x(h, ev, apc, ctx, io, buf, len, off, key);
 }
+DWORD rexsh_duprights222(HANDLE sp, HANDLE h, DWORD acc, DWORD opt);           /* shimapi222.c: rights since Vista */
 REXAPI LONG WINAPI rex_NtDuplicateObject(HANDLE sp, HANDLE sh, HANDLE tp, HANDLE *th, DWORD acc, ULONG attr, ULONG op)
 {
     typedef LONG (WINAPI *P)(HANDLE, HANDLE, HANDLE, HANDLE *, DWORD, ULONG, ULONG); P f = (P)nt206("NtDuplicateObject"); HANDLE x = NULL;
+    acc = rexsh_duprights222(sp, sh, acc, op);
     if (f) return f(sp, sh, tp, th, acc, attr, op);
     if (!DuplicateHandle(sp, sh, tp, &x, acc, (attr & 2) != 0, op & 3)) return st206(GetLastError());
     if (th) *th = x;

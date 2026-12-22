@@ -82,3 +82,5 @@ fntadd gdi32.lib
 postest
 thrstk
 apctest
+acctest
+w8test

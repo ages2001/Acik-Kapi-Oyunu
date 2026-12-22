@@ -3,7 +3,7 @@
  * by ages2001
  *
  *   kernel32  OpenProcess OpenThread DuplicateHandle QueryFullProcessImageNameA/W DebugActiveProcess
- *   ntdll     NtOpenProcess NtOpenThread
+ *   ntdll     NtOpenProcess NtOpenThread NtDuplicateObject (shimapi206.c)
  *
  * PROCESS_QUERY_LIMITED_INFORMATION (1000h), THREAD_QUERY_LIMITED_INFORMATION
  * (800h), THREAD_SET_LIMITED_INFORMATION (400h) and THREAD_RESUME (1000h) are
@@ -89,21 +89,36 @@ REXAPI LONG WINAPI rex_NtOpenProcess(PHANDLE out, DWORD access, PVOID oa, void *
     *out = h;
     return 0;
 }
-/* rights for a copy: what kind of object it is shows when the system refuses */
-REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE th, DWORD access, BOOL inh, DWORD opt)
+/* what is behind a handle of this process: 'P', 'T' or 0 */
+static int kind222(HANDLE h)
 {
-    BOOL r = (DuplicateHandle)(sp, sh, tp, th, access, inh, (opt & DUPLICATE_CLOSE_SOURCE) && !(opt & DUPLICATE_SAME_ACCESS) && (access & 0xFC00) && old222() ? opt & ~DUPLICATE_CLOSE_SOURCE : opt);
-    if (!r && GetLastError() == ERROR_ACCESS_DENIED && !(opt & DUPLICATE_SAME_ACCESS) && (access & 0xFC00) && old222()) {
-        r = (DuplicateHandle)(sp, sh, tp, th, process222(access), inh, opt & ~DUPLICATE_CLOSE_SOURCE);
-        if (!r) r = (DuplicateHandle)(sp, sh, tp, th, thread222(access), inh, opt & ~DUPLICATE_CLOSE_SOURCE);
-    }
-    /* (the source is closed whatever comes of the copy) */
-    if ((opt & DUPLICATE_CLOSE_SOURCE) && !(opt & DUPLICATE_SAME_ACCESS) && (access & 0xFC00) && old222()) {
-        DWORD e = GetLastError(); HANDLE x = NULL;
-        if ((DuplicateHandle)(sp, sh, GetCurrentProcess(), &x, 0, FALSE, DUPLICATE_CLOSE_SOURCE | DUPLICATE_SAME_ACCESS) && x) CloseHandle(x);
+    typedef LONG (WINAPI *P)(HANDLE, ULONG, PVOID, ULONG, PULONG); P q; ULONG b[80], n = 0; struct { WORD len, max; WCHAR *s; } *u = (void *)b;
+    if (h == GetCurrentProcess()) return 'P';
+    if (h == GetCurrentThread()) return 'T';
+    q = (P)rexl_proc("NTDLL.DLL", "NtQueryObject");
+    if (!q || q(h, 2 /* ObjectTypeInformation */, b, sizeof b, &n) < 0 || !u->s) return 0;
+    if (u->len == 14 && !memcmp(u->s, L"Process", 14)) return 'P';
+    return u->len == 12 && !memcmp(u->s, L"Thread", 12) ? 'T' : 0;
+}
+/* Rights for a copy.  NT 3.1 does not refuse a copy with 1000h alone: it
+ * hands out a handle without any rights, and what it was made for fails later
+ * (measured; Chrome 159 copies its own handle so, asks for its times and ended
+ * itself).  So the kind of object decides, before the system is asked. */
+DWORD rexsh_duprights222(HANDLE sp, HANDLE h, DWORD acc, DWORD opt)
+{
+    HANDLE x; int k; DWORD e;
+    if ((opt & DUPLICATE_SAME_ACCESS) || !(acc & 0xFC00) || !old222()) return acc;         /* (no other object has rights up there) */
+    if (sp == GetCurrentProcess() || h == GetCurrentProcess() || h == GetCurrentThread()) k = kind222(h);
+    else {
+        e = GetLastError(); k = 0;
+        if ((DuplicateHandle)(sp, h, GetCurrentProcess(), &x, 0, FALSE, DUPLICATE_SAME_ACCESS)) { k = kind222(x); CloseHandle(x); }
         SetLastError(e);
     }
-    return r;
+    return k == 'P' ? process222(acc) : k == 'T' ? thread222(acc) : acc;
+}
+REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE th, DWORD access, BOOL inh, DWORD opt)
+{
+    return (DuplicateHandle)(sp, sh, tp, th, rexsh_duprights222(sp, sh, access, opt), inh, opt);
 }
 /* a process that waits for itself as its debugger stands still for ever: refused, as later systems do */
 REXAPI BOOL WINAPI rex_DebugActiveProcess(DWORD pid)
