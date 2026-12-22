@@ -1914,11 +1914,13 @@ int rexsh_wsprintf_override(const char *name);
 int rexsh_watch_override(const char *name);
 int rexsh_ctltext_override(const char *name);
 int rexsh_prop_override(const char *name);
+int rexsh_fix_override(const char *fn);                   /* shimapi202.c */
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
     if (no_dibsec < 0) no_dibsec = host_cds17() == NULL;
     if (!name) return FALSE;
+    if (rexsh_fix_override(name)) return TRUE;            /* rexfix.h, shimapi202.c ... */
     if (rexsh_glyph_override(name)) return TRUE;          /* shimapi18.c */
     if (rexsh_metrics_override(name)) return TRUE;        /* shimapi19.c */
     if (rexsh_text_override(name)) return TRUE;           /* shimapi22.c */

@@ -1061,7 +1061,6 @@ BOOL WINAPI rexb_AddSecureMemoryCacheCallback(DWORD a0) { (void)a0; rexsh_ni((co
 BOOL WINAPI rexb_AllocateUserPhysicalPages(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AllocateUserPhysicalPages); return FALSE; }
 BOOL WINAPI rexb_AllocateUserPhysicalPagesNuma(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_AllocateUserPhysicalPagesNuma); return FALSE; }
 HRESULT WINAPI rexb_ApplicationRecoveryInProgress(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_BindIoCompletionCallback(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_BindIoCompletionCallback); return FALSE; }
 BOOL WINAPI rexb_CancelDeviceWakeupRequest(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CancelDeviceWakeupRequest); return FALSE; }
 BOOL WINAPI rexb_CheckNameLegalDOS8Dot3A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CheckNameLegalDOS8Dot3A); return FALSE; }
 BOOL WINAPI rexb_CheckNameLegalDOS8Dot3W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CheckNameLegalDOS8Dot3W); return FALSE; }
@@ -1095,15 +1094,11 @@ PVOID WINAPI rexb_CreateRemoteThreadEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, D
 PVOID WINAPI rexb_CreateSemaphoreExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CreateSemaphoreExA); return NULL; }
 BOOLEAN WINAPI rexb_CreateSymbolicLinkTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateSymbolicLinkTransactedA); return FALSE; }
 BOOLEAN WINAPI rexb_CreateSymbolicLinkTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateSymbolicLinkTransactedW); return FALSE; }
-PVOID WINAPI rexb_CreateThreadpool(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CreateThreadpool); return NULL; }
-PVOID WINAPI rexb_CreateThreadpoolCleanupGroup(void) { rexsh_ni((const void *)rexb_CreateThreadpoolCleanupGroup); return NULL; }
-PVOID WINAPI rexb_CreateThreadpoolIo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateThreadpoolIo); return NULL; }
 BOOL WINAPI rexb_DebugActiveProcessStop(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DebugActiveProcessStop); return FALSE; }
 BOOL WINAPI rexb_DebugBreakProcess(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DebugBreakProcess); return FALSE; }
 BOOL WINAPI rexb_DebugSetProcessKillOnExit(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DebugSetProcessKillOnExit); return FALSE; }
 BOOL WINAPI rexb_DeleteFileTransactedA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DeleteFileTransactedA); return FALSE; }
 BOOL WINAPI rexb_DeleteFileTransactedW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DeleteFileTransactedW); return FALSE; }
-BOOL WINAPI rexb_DeleteSynchronizationBarrier(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteSynchronizationBarrier); return FALSE; }
 BOOL WINAPI rexb_DeleteVolumeMountPointA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteVolumeMountPointA); return FALSE; }
 BOOL WINAPI rexb_DeleteVolumeMountPointW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteVolumeMountPointW); return FALSE; }
 DWORD WINAPI rexb_DisableThreadProfiling(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DisableThreadProfiling); return 0; }
@@ -1192,7 +1187,6 @@ BOOL WINAPI rexb_GetNamedPipeClientComputerNameA(DWORD a0, DWORD a1, DWORD a2) {
 BOOL WINAPI rexb_GetNamedPipeClientComputerNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetNamedPipeClientComputerNameW); return FALSE; }
 BOOL WINAPI rexb_GetNamedPipeClientSessionId(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetNamedPipeClientSessionId); return FALSE; }
 BOOL WINAPI rexb_GetNamedPipeServerSessionId(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetNamedPipeServerSessionId); return FALSE; }
-BOOL WINAPI rexb_GetOverlappedResultEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetOverlappedResultEx); return FALSE; }
 BOOL WINAPI rexb_GetProcessDEPPolicy(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetProcessDEPPolicy); return FALSE; }
 BOOL WINAPI rexb_GetProcessGroupAffinity(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetProcessGroupAffinity); return FALSE; }
 BOOL WINAPI rexb_GetProcessInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetProcessInformation); return FALSE; }
@@ -1221,7 +1215,6 @@ BOOL WINAPI rexb_GetXStateFeaturesMask(DWORD a0, DWORD a1) { (void)a0; (void)a1;
 DWORD WINAPI rexb_GlobalAddAtomExA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GlobalAddAtomExA); return 0; }
 DWORD WINAPI rexb_GlobalAddAtomExW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GlobalAddAtomExW); return 0; }
 BOOL WINAPI rexb_InitializeContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_InitializeContext); return FALSE; }
-BOOL WINAPI rexb_InitializeSynchronizationBarrier(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_InitializeSynchronizationBarrier); return FALSE; }
 BOOL WINAPI rexb_IsNLSDefinedString(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return FALSE; }
 BOOL WINAPI rexb_IsNativeVhdBoot(DWORD a0) { (void)a0; return FALSE; }
 BOOL WINAPI rexb_IsNormalizedString(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return FALSE; }
@@ -1255,7 +1248,6 @@ BOOL WINAPI rexb_QueryIdleProcessorCycleTime(DWORD a0, DWORD a1) { (void)a0; (vo
 BOOL WINAPI rexb_QueryIdleProcessorCycleTimeEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_QueryIdleProcessorCycleTimeEx); return FALSE; }
 BOOL WINAPI rexb_QueryProcessAffinityUpdateMode(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QueryProcessAffinityUpdateMode); return FALSE; }
 DWORD WINAPI rexb_QueryThreadProfiling(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QueryThreadProfiling); return 0; }
-BOOL WINAPI rexb_QueryThreadpoolStackInformation(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QueryThreadpoolStackInformation); return FALSE; }
 HANDLE WINAPI rexb_ReOpenFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ReOpenFile); return INVALID_HANDLE_VALUE; }
 DWORD WINAPI rexb_ReadThreadProfilingData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ReadThreadProfilingData); return 0; }
 PVOID WINAPI rexb_RegisterBadMemoryNotification(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_RegisterBadMemoryNotification); return NULL; }
@@ -1306,10 +1298,6 @@ BOOL WINAPI rexb_SetSystemTimeAdjustment(DWORD a0, DWORD a1) { (void)a0; (void)a
 BOOL WINAPI rexb_SetThreadIdealProcessorEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetThreadIdealProcessorEx); return FALSE; }
 BOOL WINAPI rexb_SetThreadInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetThreadInformation); return FALSE; }
 BOOL WINAPI rexb_SetThreadPriorityBoost(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetThreadPriorityBoost); return FALSE; }
-BOOL WINAPI rexb_SetThreadpoolStackInformation(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetThreadpoolStackInformation); return FALSE; }
-BOOL WINAPI rexb_SetThreadpoolThreadMinimum(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetThreadpoolThreadMinimum); return FALSE; }
-BOOL WINAPI rexb_SetThreadpoolTimerEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetThreadpoolTimerEx); return FALSE; }
-BOOL WINAPI rexb_SetThreadpoolWaitEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetThreadpoolWaitEx); return FALSE; }
 PVOID WINAPI rexb_SetTimerQueueTimer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SetTimerQueueTimer); return NULL; }
 BOOL WINAPI rexb_SetUserGeoID(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetUserGeoID); return FALSE; }
 BOOL WINAPI rexb_SetVolumeMountPointA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetVolumeMountPointA); return FALSE; }
@@ -1939,7 +1927,6 @@ HRESULT WINAPI rexb_CreateBindCtx(DWORD a0, DWORD a1) { (void)a0; (void)a1; retu
 HRESULT WINAPI rexb_CreateClassMoniker(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateDataAdviseHolder(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateDataCache(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_CreateErrorInfo(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateFileMoniker(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateGenericComposite(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateILockBytesOnHGlobal(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2026,7 +2013,6 @@ PVOID WINAPI rexb_SNB_UserUnmarshal(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (v
 PVOID WINAPI rexb_STGMEDIUM_UserMarshal(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_STGMEDIUM_UserMarshal); return NULL; }
 PVOID WINAPI rexb_STGMEDIUM_UserUnmarshal(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_STGMEDIUM_UserUnmarshal); return NULL; }
 HRESULT WINAPI rexb_SetConvertStg(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SetErrorInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 PVOID WINAPI rexb_StgConvertVariantToProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_StgConvertVariantToProperty); return NULL; }
 HRESULT WINAPI rexb_StgCreateDocfile(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_StgCreateDocfileOnILockBytes(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }

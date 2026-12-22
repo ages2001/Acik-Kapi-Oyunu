@@ -278,21 +278,7 @@ REXAPI BOOL WINAPI rex_QueryFullProcessImageNameW(HANDLE p, DWORD flags, LPWSTR 
 }
 
 
-/* interrupt time from KUSER_SHARED_DATA (NT): 100 ns units since boot */
-REXAPI BOOL WINAPI rex_QueryUnbiasedInterruptTime(PULONGLONG t)
-{
-    if (!t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (is_nt()) {
-        volatile LONG *ks = (volatile LONG *)0x7FFE0008;   /* Low, High1, High2 */
-        LONG hi, lo;
-        do { hi = ks[1]; lo = ks[0]; } while (hi != ks[2]);
-        *t = ((ULONGLONG)(ULONG)hi << 32) | (ULONG)lo;
-    } else {
-        *t = (ULONGLONG)GetTickCount() * 10000u;
-    }
-    return TRUE;
-}
-
+/* QueryUnbiasedInterruptTime: shimapi200.c */
 REXAPI BOOL WINAPI rex_SetThreadStackGuarantee(PULONG sz)
 {
     if (sz) *sz = 0;
@@ -1319,21 +1305,7 @@ REXAPI HRESULT WINAPI rex_PropVariantToString(const void *pv, PWSTR out, UINT cc
     return lstrlenW(s) < (int)cch ? S_OK : (HRESULT)0x8007007AL;   /* STRSAFE truncation */
 }
 
-REXAPI HRESULT WINAPI rex_RoActivateInstance(PVOID cls, void **inst)
-{ (void)cls; if (inst) *inst = NULL; return (HRESULT)0x80040154L; }   /* REGDB_E_CLASSNOTREG */
-REXAPI HRESULT WINAPI rex_RoGetActivationFactory(PVOID cls, REFIID r, void **f)
-{ (void)cls; (void)r; if (f) *f = NULL; return (HRESULT)0x80040154L; }
-REXAPI HRESULT WINAPI rex_RoInitialize(int t) { (void)t; return RX_E_NOTIMPL; }
-REXAPI void WINAPI rex_RoUninitialize(void) { }
-REXAPI HRESULT WINAPI rex_WindowsCreateString(PCWSTR s, UINT32 n, PVOID *h)
-{ (void)s; (void)n; if (h) *h = NULL; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_WindowsCreateStringReference(PCWSTR s, UINT32 n, PVOID hdr, PVOID *h)
-{ (void)s; (void)n; (void)hdr; if (h) *h = NULL; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_WindowsDeleteString(PVOID h) { (void)h; return S_OK; }
-REXAPI PCWSTR WINAPI rex_WindowsGetStringRawBuffer(PVOID h, UINT32 *n)
-{ (void)h; if (n) *n = 0; return L""; }
-REXAPI HRESULT WINAPI rex_WindowsCompareStringOrdinal(PVOID a, PVOID b, INT32 *r)
-{ (void)a; (void)b; if (r) *r = 0; return S_OK; }   /* only NULL (empty) strings exist here */
+/* RoInitialize ..., WindowsCreateString ...: shimapi204.c */
 
 REXAPI BOOL WINAPI rex_DwmDefWindowProc(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 { (void)h; (void)m; (void)w; (void)l; if (r) *r = 0; return FALSE; }
