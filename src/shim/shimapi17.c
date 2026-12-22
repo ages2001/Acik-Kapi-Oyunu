@@ -255,7 +255,7 @@ static void syncraw17(RX17_DIB *d)
  * with GetPixel - and then the colours are found here, from a table, and the
  * bytes travel raw.  With 256 colours only the fixed ones count, as for GDI in
  * a DC with the default palette; a DC with another palette is GDI's. */
-#define KEYCOL17   0x000C0B0DUL                       /* see KEY17 below */
+#define ISKEY17(v) (((v) & 0xFFFFFFUL) == 0x0C0B0DUL || ((v) & 0xFFFFFFUL) == 0x0D0B0CUL)      /* see below, haskey17 */
 #define STANDCOL17 0x00800080UL
 static struct { int state, bpp, n; BYTE val[20]; DWORD rgb[20], pal[256]; BYTE lut[32768]; } g_few;
 static BYTE near17(DWORD c)
@@ -278,9 +278,9 @@ static BYTE few1_17(DWORD c)
 static void fewto17(const DWORD *s, BYTE *o, int w)    /* 32-bit pixels -> stored bytes */
 {
     DWORD last = ~s[0]; BYTE v = 0; int x;
-    if (g_few.bpp == 8) { for (x = 0; x < w; x++) { if (s[x] != last) { last = s[x]; v = few1_17((last & 0xFFFFFFUL) == KEYCOL17 ? STANDCOL17 : last); } o[x] = v; } return; }
+    if (g_few.bpp == 8) { for (x = 0; x < w; x++) { if (s[x] != last) { last = s[x]; v = few1_17(ISKEY17(last) ? STANDCOL17 : last); } o[x] = v; } return; }
     for (x = 0; x < w; x++) {
-        if (s[x] != last) { last = s[x]; v = few1_17((last & 0xFFFFFFUL) == KEYCOL17 ? STANDCOL17 : last); }
+        if (s[x] != last) { last = s[x]; v = few1_17(ISKEY17(last) ? STANDCOL17 : last); }
         if (x & 1) o[x >> 1] |= v; else o[x >> 1] = (BYTE)(v << 4);
     }
 }
@@ -430,15 +430,14 @@ int rexsh_dib_emul(void) { return host_cds17() == NULL; }
 int rexsh_few_dc(HDC dc) { int r; if (host_cds17()) return 0; lock17(); r = fewfmt17() && defpal17(dc); unlock17(); return r; }
 
 /* GDI+ fills the memory DC it hands out for a bitmap with an alpha channel
- * (GdipGetDC) with the colour 0x0C0B0D and takes every pixel that still has
- * it afterwards for "not drawn on".  A display of 256 colours or less makes
+ * (GdipGetDC) with the colour 0x0C0B0D - Wine's from 11.0 on 0x0D0B0C - and
+ * takes every pixel that still has it afterwards for "not drawn on".  A display of 256 colours or less makes
  * black of it, and black drawn over black cannot be told from nothing drawn
  * (measured on NT 3.1 with 16 colours: Windows Forms' check marks, radio
  * buttons and arrows, all drawn in black with DrawFrameControl, were not
  * there).  In the bitmap such a pixel is therefore dark magenta, a colour
  * controls are not drawn in; the program's own pixel keeps its value until
  * something else is drawn there. */
-#define KEY17   KEYCOL17
 #define STAND17 STANDCOL17
 static int fewcolours17(void)
 {
@@ -449,7 +448,7 @@ static int fewcolours17(void)
 static int haskey17(const RX17_DIB *d, int y)
 {
     const DWORD *p = (const DWORD *)row17(d, d->bits, y); int x;
-    for (x = 0; x < d->w; x++) if (p[x] == KEY17) return 1;
+    for (x = 0; x < d->w; x++) if (ISKEY17(p[x])) return 1;
     return 0;
 }
 
@@ -522,7 +521,7 @@ static void sync17(RX17_DIB *d)
                         for (k = 0; k < c; k++) {
                             DWORD *q = (DWORD *)(line + (DWORD)k * d->stride); int x;
                             memcpy(q, row17(d, d->bits, y - 1 - done - k), d->stride);
-                            if (key) for (x = 0; x < d->w; x++) if (q[x] == KEY17) q[x] = STAND17;
+                            if (key) for (x = 0; x < d->w; x++) if (ISKEY17(q[x])) q[x] = STAND17;
                         }
                         r_SetDIBits(sc, d->bm, SCAN(d, y - 1 - done), (UINT)c, line, bh, DIB_RGB_COLORS);
                         done += c;

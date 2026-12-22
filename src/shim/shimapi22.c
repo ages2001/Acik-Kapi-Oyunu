@@ -443,8 +443,12 @@ static int ex22(HDC dc, const void *s, int n, LPRECT rc, UINT f, RX_DTP *dtp, in
     if (!rc) return 0;
     r = *rc;
     if (dtp && dtp->cbSize >= sizeof(RX_DTP)) {
-        TEXTMETRICA tm; GetTextMetricsA(dc, &tm);
-        lm = dtp->iLeftMargin * tm.tmAveCharWidth; rm = dtp->iRightMargin * tm.tmAveCharWidth;
+        /* pixels, whatever the documentation says ("units equal to the average
+         * character width"): Windows Forms' TextRenderer passes a sixth of the
+         * font's height, and its MeasureText is known to add some 7 pixels to a
+         * text, not 40 (measured on NT 3.1: every menu item and label of a tool
+         * strip was that much too wide) */
+        lm = dtp->iLeftMargin; rm = dtp->iRightMargin;
         r.left += lm; r.right -= rm;
         if (f & DT_TABSTOP) {
             /* the old way to pass a tab length shares its bits with other flags */
