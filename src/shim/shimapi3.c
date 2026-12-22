@@ -27,36 +27,7 @@ typedef void *REX_HANIMBUFFER;
 
 
 /* ---- UxTheme additions missing on XP ------------------------------------ */
-typedef LONG (WINAPI *PFN_DTT)(REX_HTHEME, HDC, int, int, LPCWSTR, int, DWORD,
-                               LPRECT, const void *);
-REXAPI LONG WINAPI
-rex_DrawThemeTextEx(REX_HTHEME th, HDC dc, int part, int state, LPCWSTR text,
-                    int cch, DWORD flags, LPRECT rc, const void *opts)
-{
-    /* Fall back to the plain DrawThemeText present on XP. */
-    HMODULE ux = GetModuleHandleA("uxtheme.dll");
-    (void)opts;
-    if (ux) {
-        PFN_DTT p = (PFN_DTT)GetProcAddress(ux, "DrawThemeText");
-        if (p) return p(th, dc, part, state, text, cch, flags, rc, NULL);
-    }
-    return S_OK;
-}
-
-REXAPI LONG WINAPI
-rex_GetThemeTransitionDuration(REX_HTHEME th, int part, int s1, int s2,
-                               int prop, DWORD *out)
-{ (void)th;(void)part;(void)s1;(void)s2;(void)prop; if (out) *out = 0; return S_OK; }
-
-/* Buffered-paint animation (Vista+) - report "nothing animating". */
-REXAPI REX_HANIMBUFFER WINAPI
-rex_BeginBufferedAnimation(HWND h, HDC dc, LPRECT target, int fmt,
-                           void *paintp, void *animp, HDC *from, HDC *to)
-{ (void)h;(void)dc;(void)target;(void)fmt;(void)paintp;(void)animp;
-  if (from) *from = NULL; if (to) *to = NULL; return NULL; }
-REXAPI LONG WINAPI
-rex_EndBufferedAnimation(REX_HANIMBUFFER b, BOOL update)
-{ (void)b;(void)update; return S_OK; }
+/* DrawThemeTextEx, GetThemeTransitionDuration, the buffers and Begin-/EndBufferedAnimation: shimapi238.c */
 REXAPI BOOL WINAPI
 rex_BufferedPaintRenderAnimation(HWND h, HDC dc)
 { (void)h;(void)dc; return FALSE; }

@@ -73,14 +73,27 @@ REXAPI BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE h, int lv, LPBYTE b, DWORD
 /* ======================================================================== */
 static int cls234(HWND w, const char *n) { char c[32]; c[0] = 0; GetClassNameA(w, c, sizeof c); return !lstrcmpiA(c, n); }
 typedef struct { DWORD cb; RECT item, button; DWORD st; HWND combo, edit, list; } CBI234;
-typedef struct { HWND combo, own, same, any; int n; RECT r; } FL234;
+typedef struct { HWND combo, own, same, any, all[32]; int n; RECT r; } FL234;
 static BOOL CALLBACK list234(HWND w, LPARAM l)
 {
     FL234 *f = (FL234 *)l; RECT r;
     if (!cls234(w, "ComboLBox")) return TRUE;
-    f->n++; f->any = w; if (GetWindow(w, GW_OWNER) == f->combo || GetParent(w) == f->combo) f->own = w;
+    if (f->n < 32) f->all[f->n] = w; f->n++; f->any = w; if (GetWindow(w, GW_OWNER) == f->combo || GetParent(w) == f->combo) f->own = w;
     if (GetWindowRect(w, &r) && EqualRect(&r, &f->r)) f->same = w;
     return TRUE;
+}
+/* NT 3.1's lists know nothing of their combo box: no owner, the desktop for a
+ * parent, and until they are shown for the first time a place counted from the
+ * box (measured).  The box knows its list: the control's record, whose address
+ * stands in the window's own words, holds the handle. */
+static HWND kept234(HWND h, const FL234 *f)
+{
+    const DWORD *p; int i, k;
+    if (GetVersion() & 0x80000000UL) return NULL;
+    p = (const DWORD *)(ULONG_PTR)GetWindowLongA(h, 0);
+    if (!p || ((ULONG_PTR)p & 3) || IsBadReadPtr(p, 160)) return NULL;
+    for (i = 0; i < 40; i++) for (k = 0; k < f->n && k < 32; k++) if (p[i] == (DWORD)(ULONG_PTR)f->all[k]) return f->all[k];
+    return NULL;
 }
 REXAPI BOOL WINAPI rex_GetComboBoxInfo(HWND h, CBI234 *o)
 {
@@ -92,8 +105,10 @@ REXAPI BOOL WINAPI rex_GetComboBoxInfo(HWND h, CBI234 *o)
     o->combo = h; o->edit = NULL; o->list = NULL;
     for (c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) { if (cls234(c, "Edit")) o->edit = c; else if (cls234(c, "ComboLBox") || cls234(c, "ListBox")) o->list = c; }
     if (!o->list) {      /* it lies on the desktop: this one's by its owner, or by the place the control names */
-        memset(&fl, 0, sizeof fl); fl.combo = h; SendMessageA(h, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&fl.r); EnumThreadWindows(GetWindowThreadProcessId(h, NULL), list234, (LPARAM)&fl);
-        o->list = fl.own ? fl.own : fl.same ? fl.same : fl.n == 1 ? fl.any : NULL;
+        DWORD tid = GetWindowThreadProcessId(h, NULL);
+        memset(&fl, 0, sizeof fl); fl.combo = h; SendMessageA(h, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&fl.r);
+        for (c = GetWindow(GetDesktopWindow(), GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) if (GetWindowThreadProcessId(c, NULL) == tid) list234(c, (LPARAM)&fl);         /* (a child of the desktop, not a top-level window: EnumThreadWindows leaves it out on NT 3.1) */
+        o->list = kept234(h, &fl); if (!o->list) o->list = fl.own ? fl.own : fl.same ? fl.same : fl.n == 1 ? fl.any : NULL;
     }
     if (o->edit) { GetWindowRect(o->edit, &o->item); MapWindowPoints(NULL, h, (POINT *)&o->item, 2); }
     else { o->item = r; o->item.right -= cx; InflateRect(&o->item, -1, -1); if (kind == CBS_DROPDOWNLIST) o->edit = h; }
@@ -237,6 +252,7 @@ REXAPI BOOL WINAPI rex_K32QueryWorkingSet(HANDLE p, PVOID b, DWORD cb)
     if (f) return f(p, b, cb);
     q = nine234() ? NULL : (QV234)rexl_proc("NTDLL.DLL", "NtQueryVirtualMemory"); if (!q) return no234(ERROR_CALL_NOT_IMPLEMENTED);
     st = q(p, NULL, 1 /* MemoryWorkingSetList */, b, cb, &n);
+    if (st == (LONG)0xC0000003L || st == (LONG)0xC000000DL) return no234(ERROR_NOT_SUPPORTED);      /* NT 3.1 has no such list */
     return st < 0 ? no234(nterr234(st)) : TRUE;
 }
 /* One block for each address asked about: whether it is in memory, how often

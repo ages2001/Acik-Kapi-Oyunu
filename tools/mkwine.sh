@@ -159,9 +159,13 @@ for M in "$@"; do
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
     riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/we_uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    mlang)    LIBS="-loleaut32 $LIBS"; OWNLIB="";;
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
+    imagehlp) LIBS="-ldbghelp $LIBS"; OWNLIB=""; export SPEC_IMPORT=DBGHELP;;   # (loaded at the first call in Wine)
     windowscodecs) plib tiff jpeg png zlib; CF="$FL $PINC"; LIBS="-lwtiff -lwjpeg -lwpng -lwzlib $(echo "$LIBS" | sed 's/-lwindowscodecs\b//')"; OWNLIB="";;
     msi)      ilib mspatcha; OWNLIB="";;
+    uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
+              sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
     msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac

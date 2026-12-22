@@ -5,8 +5,10 @@ by ages2001
 
 A Wine .spec file lists a DLL's exports: "@ stdcall Name(args) [implementation]", with an ordinal or "@", flags
 (-private, -noname, -arch=..., -ordinal) and stubs.  Written are the ones OBJ define, under their plain names (the
-objects spell a stdcall function _Name@bytes); forwards ("dll.function") are kept as forwards.
+objects spell a stdcall function _Name@bytes); forwards ("dll.function") are kept as forwards.  Functions the
+module takes from another one and gives on (-import) become forwards to the DLL named in SPEC_IMPORT.
 """
+import os
 import re
 import subprocess
 import sys
@@ -45,6 +47,8 @@ def main():
             extra += " PRIVATE"
         if "." in impl:
             lines.append("  %s=%s%s" % (name, impl, extra)); continue
+        if impl not in syms and "-import" in flags and os.environ.get("SPEC_IMPORT"):
+            lines.append("  %s=%s.%s%s" % (name, os.environ["SPEC_IMPORT"], impl, extra)); continue
         if impl not in syms:
             missing.append(name); continue
         real = syms[impl][0]

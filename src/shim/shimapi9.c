@@ -85,20 +85,7 @@ int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread);
 int rexsh_p9_known(HANDLE h);
 int rexsh_rdc_cancel(HANDLE h);                         /* shimapi42.c */
 int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov);
-REXAPI BOOL WINAPI rex_CancelIoEx(HANDLE h, LPOVERLAPPED ov)
-{
-    typedef BOOL (WINAPI *P)(HANDLE);
-    P f = (P)proc9("KERNEL32.DLL", "CancelIo");
-    if (rexsh_rdc_cancel(h)) return TRUE;            /* a directory watch of REXSHIM's (shimapi42.c) */
-    if (rexsh_sock_cancel(h, ov)) return TRUE;       /* a socket of the Winsock 2 layer (shimapi183.c) */
-    if (!is_nt()) {                                  /* a named pipe of ours (shimapi30.c) */
-        if (rexsh_p9_cancel(h, ov, 1)) return TRUE;
-        if (rexsh_p9_known(h)) { SetLastError(ERROR_NOT_FOUND); return FALSE; }
-    }
-    if (!f) { SetLastError(ERROR_NOT_FOUND); return FALSE; }
-    return f(h);           /* cancels the calling thread's I/O on that handle */
-}
-
+/* CancelIoEx, NtCancelIoFileEx: shimapi57.c */
 REXAPI BOOL WINAPI rex_CancelSynchronousIo(HANDLE thread)
 {
     (void)thread;
@@ -147,37 +134,7 @@ REXAPI BOOL WINAPI rex_QueryMemoryResourceNotification(HANDLE h, PBOOL state)
     return TRUE;
 }
 
-/* ---- PROC_THREAD_ATTRIBUTE_LIST ----------------------------------------- */
-typedef struct { DWORD_PTR attr; SIZE_T size; PVOID value; } RX_PTA;
-typedef struct { DWORD flags, count, used, pad; RX_PTA a[1]; } RX_PTAL;
-
-REXAPI BOOL WINAPI rex_InitializeProcThreadAttributeList(void *list, DWORD count, DWORD flags, PSIZE_T size)
-{
-    SIZE_T need = sizeof(RX_PTAL) + (count ? count - 1 : 0) * sizeof(RX_PTA);
-    if (!size || flags) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (!list || *size < need) {
-        *size = need;
-        SetLastError(ERROR_INSUFFICIENT_BUFFER);
-        return FALSE;
-    }
-    memset(list, 0, need);
-    ((RX_PTAL *)list)->count = count;
-    return TRUE;
-}
-
-REXAPI BOOL WINAPI rex_UpdateProcThreadAttribute(void *list, DWORD flags, DWORD_PTR attr,
-                                                 PVOID value, SIZE_T size, PVOID prev, PSIZE_T retsz)
-{
-    RX_PTAL *l = (RX_PTAL *)list;
-    (void)prev; (void)retsz;
-    if (!l || flags) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (l->used >= l->count) { SetLastError(ERROR_GEN_FAILURE); return FALSE; }
-    l->a[l->used].attr = attr; l->a[l->used].size = size; l->a[l->used].value = value;
-    l->used++;
-    return TRUE;
-}
-
-REXAPI void WINAPI rex_DeleteProcThreadAttributeList(void *list) { (void)list; }
+/* PROC_THREAD_ATTRIBUTE_LIST: shimapi62.c */
 
 /* ---- locales by name ------------------------------------------------------ */
 typedef BOOL (CALLBACK *RX_LOCEX)(LPWSTR, DWORD, LPARAM);
@@ -1096,13 +1053,9 @@ REXAPI HRESULT WINAPI rex_SHGetKnownFolderPath(const RX_GUID *id, DWORD flags, H
     return S_OK;
 }
 
-REXAPI HRESULT WINAPI rex_SHGetKnownFolderIDList(const RX_GUID *id, DWORD flags, HANDLE tok, PVOID *pidl)
-{ (void)id; (void)flags; (void)tok; if (pidl) *pidl = NULL; return RX_E_NOTIMPL; }
+/* SHGetKnownFolderIDList: shimapi239.c */
 /* SHCreateItemFromParsingName: shimapi16.c (IShellItem over a path) */
-REXAPI HRESULT WINAPI rex_SHGetPropertyStoreForWindow(HWND h, REFIID r, void **v)
-{ (void)h; (void)r; if (v) *v = NULL; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_SHGetStockIconInfo(int id, UINT f, PVOID info)
-{ (void)id; (void)f; (void)info; return RX_E_NOTIMPL; }
+/* SHGetPropertyStoreForWindow, PSCreateMemoryPropertyStore: shimapi239.c */
 REXAPI HRESULT WINAPI rex_SHOpenWithDialog(HWND h, const void *info)
 { (void)h; (void)info; return RX_E_NOTIMPL; }
 
@@ -1118,11 +1071,6 @@ REXAPI BOOL WINAPI rex_GetTouchInputInfo(HANDLE h, UINT n, PVOID p, int cb)
 REXAPI BOOL WINAPI rex_GetGestureInfo(HANDLE h, PVOID p) { (void)h; (void)p; SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
 REXAPI BOOL WINAPI rex_SetGestureConfig(HWND h, DWORD r, UINT n, PVOID p, UINT cb)
 { (void)h; (void)r; (void)n; (void)p; (void)cb; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
-REXAPI LONG WINAPI rex_GetDisplayConfigBufferSizes(UINT32 f, UINT32 *np, UINT32 *nm)
-{ (void)f; if (np) *np = 0; if (nm) *nm = 0; return ERROR_NOT_SUPPORTED; }
-REXAPI LONG WINAPI rex_QueryDisplayConfig(UINT32 f, UINT32 *np, PVOID p, UINT32 *nm, PVOID m, PVOID t)
-{ (void)f; (void)np; (void)p; (void)nm; (void)m; (void)t; return ERROR_NOT_SUPPORTED; }
-REXAPI LONG WINAPI rex_DisplayConfigGetDeviceInfo(PVOID p) { (void)p; return ERROR_NOT_SUPPORTED; }
 REXAPI BOOL WINAPI rex_ChangeWindowMessageFilterEx(HWND h, UINT m, DWORD a, PVOID p)
 { (void)h; (void)m; (void)a; (void)p; return TRUE; }
 
@@ -1230,9 +1178,6 @@ REXAPI DWORD WINAPI rex_CredUIPromptForWindowsCredentialsW(PVOID ui, DWORD err, 
     if (cbout) *cbout = 0;
     return ERROR_NOT_SUPPORTED;
 }
-
-REXAPI HRESULT WINAPI rex_PSCreateMemoryPropertyStore(REFIID r, void **v)
-{ (void)r; if (v) *v = NULL; return RX_E_NOTIMPL; }
 
 /* PROPVARIANT: vt @0, value @8 */
 REXAPI HRESULT WINAPI rex_PropVariantToString(const void *pv, PWSTR out, UINT cch)
@@ -1424,15 +1369,6 @@ REXAPI BOOL WINAPI rex_QueryThreadCycleTime(HANDLE t, ULONGLONG *c)
 REXAPI HRESULT WINAPI rex_GetApplicationRestartSettings(HANDLE p, PWSTR cmd, PDWORD cch, PDWORD f)
 { (void)p; (void)cmd; (void)cch; (void)f; return (HRESULT)0x80070490L; }   /* not found */
 REXAPI DWORD WINAPI rex_WTSGetActiveConsoleSessionId(void) { return 0; }
-
-int rexsh_afd_cancel(HANDLE h, void *io, LONG *st);                                 /* shimapi264.c */
-REXAPI RXSTATUS WINAPI rex_NtCancelIoFileEx(HANDLE h, PVOID iosb, PVOID out)
-{
-    typedef RXSTATUS (WINAPI *P)(HANDLE, PVOID);
-    P f = (P)proc9("NTDLL.DLL", "NtCancelIoFile"); LONG st;
-    if (rexsh_afd_cancel(h, iosb, &st)) { if (out) { *(LONG *)out = st; ((ULONG_PTR *)out)[1] = 0; } return (RXSTATUS)st; }
-    return f ? f(h, out) : RX_NOT_SUPPORTED;
-}
 
 /* ---- ws2_32 --------------------------------------------------------------- */
 REXAPI int WINAPI rex_WSCGetProviderInfo(LPGUID id, int type, PBYTE info, size_t *sz, DWORD f, LPINT err)

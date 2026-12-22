@@ -21,8 +21,6 @@
  *       window is noted and hears nothing, except that nobody tells it of a locked
  *       workstation (open).  WPF registers every window that is transparent for each
  *       pixel - its menus and tool tips.
- *   WindowFromPhysicalPoint (Windows Vista)   points are not scaled before Vista:
- *       WindowFromPoint.
  */
 #include <windows.h>
 #include "rex.h"
@@ -69,9 +67,4 @@ REXAPI BOOL WINAPI rex_WTSUnRegisterSessionNotification(HWND w)
     LeaveCriticalSection(&g_scs119);
     if (!ok) SetLastError(ERROR_INVALID_WINDOW_HANDLE);
     return ok;
-}
-REXAPI HWND WINAPI rex_WindowFromPhysicalPoint(POINT p)
-{
-    typedef HWND (WINAPI *P)(POINT); P f = (P)rexl_proc("USER32.DLL", "WindowFromPhysicalPoint");
-    return f ? f(p) : WindowFromPoint(p);
 }

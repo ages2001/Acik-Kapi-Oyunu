@@ -31,22 +31,27 @@ static int served161(LPCSTR a, LPCWSTR w)
     return e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND;
 }
 static BOOL one161(LPCSTR a, LPCWSTR w, DWORD ms) { return w ? (WaitNamedPipeW)(w, ms) : (WaitNamedPipeA)(a, ms); }
+/* Its waiters are not woken by a new instance, nor by one that listens again
+ * (Wine's pipe test: 100 ms were not enough): so it is asked anew every 30 ms,
+ * and every half second whether there is a server at all. */
 static BOOL wait161(LPCSTR a, LPCWSTR w, DWORD tmo)
 {
-    DWORD t0 = GetTickCount(), step = 1;
+    DWORD t0 = GetTickCount(), seen = 0, gone, step;
     if (!nt3_161()) return one161(a, w, tmo);
     for (;;) {
-        DWORD gone = GetTickCount() - t0; BOOL last = 0;
-        if (tmo == NMPWAIT_USE_DEFAULT_WAIT && step > 1) return one161(a, w, tmo);      /* a server is there: its own time */
-        if (tmo != NMPWAIT_WAIT_FOREVER && tmo != NMPWAIT_USE_DEFAULT_WAIT) {
-            if (gone >= tmo) { SetLastError(ERROR_SEM_TIMEOUT); return FALSE; }
-            if (tmo - gone <= step) { step = tmo - gone; last = 1; }
+        if (one161(a, w, 1)) return TRUE;
+        if (GetLastError() != ERROR_SEM_TIMEOUT) return FALSE;
+        gone = GetTickCount() - t0;
+        if (!seen || gone - seen >= 500) {
+            int s = served161(a, w); if (s == 2) return TRUE;
+            if (!s) { SetLastError(ERROR_FILE_NOT_FOUND); return FALSE; }
+            if (tmo == NMPWAIT_USE_DEFAULT_WAIT) return one161(a, w, tmo);                    /* a server is there: its own time */
+            seen = gone ? gone : 1;
         }
+        if (tmo == NMPWAIT_WAIT_FOREVER) step = 30;
+        else { if (gone >= tmo) { SetLastError(ERROR_SEM_TIMEOUT); return FALSE; } step = tmo - gone < 30 ? tmo - gone : 30; }
         if (one161(a, w, step)) return TRUE;
         if (GetLastError() != ERROR_SEM_TIMEOUT) return FALSE;
-        if (!served161(a, w)) { SetLastError(ERROR_FILE_NOT_FOUND); return FALSE; }
-        if (last) { SetLastError(ERROR_SEM_TIMEOUT); return FALSE; }
-        step = 500;
     }
 }
 BOOL rexsh_pipe_wait(LPCSTR name, DWORD tmo) { return wait161(name, NULL, tmo); }        /* shimapi30.c */

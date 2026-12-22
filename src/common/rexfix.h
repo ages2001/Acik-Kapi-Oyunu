@@ -80,6 +80,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "SymGetSymFromName", FX_NT351 }, { "SymLoadModule", FX_NT351 }, { "SymUnDName", FX_NT351 },
     /* a mouse read as raw input: where the cursor may go, where it was put; how often it was hidden (shimapi235.c, shimapi14.c) */
     { "ClipCursor", FX_PRE2K | FX_W2K }, { "GetClipCursor", FX_PRE2K | FX_W2K }, { "SetCursorPos", FX_PRE2K | FX_W2K }, { "ShowCursor", FX_OLDNT | FX_W95 },
+    /* a buffer that holds what is written into it (shimapi194.c) */
+    { "CreatePipe", FX_ALLNT }, { "TransactNamedPipe", FX_NT3 }, { "WaitCommEvent", FX_NT3 }, { "LockFileEx", FX_NT3 }, { "GetStartupInfoA", FX_NT3 }, { "GetStartupInfoW", FX_NT3 }, { "GetNamedPipeInfo", FX_ALLNT },
+    /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
+    { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* "leave this time alone" (shimapi32.c) */
     { "SetFileTime", FX_OLDNT },
     /* a missing variable is no error, an empty value removes the variable (shimapi221.c) */

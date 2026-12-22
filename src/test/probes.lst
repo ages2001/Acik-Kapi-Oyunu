@@ -98,3 +98,8 @@ mixtest winmm.lib user32.lib
 dwptest user32.lib
 vshtest
 dsktest
+sitest advapi32.lib
+iotest
+dhtest
+rgtest gdi32.lib
+altest

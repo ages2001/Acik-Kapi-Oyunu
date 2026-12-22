@@ -122,7 +122,9 @@ static void t_run(void)
     if (!CreateProcessWithTokenW) return;
     GetModuleFileNameW(NULL, cmd, MAX_PATH); lstrcatW(cmd, L" /7");              /* this program again, it ends with 7 (NT 3.1's command processor gives no number of its own back) */
     memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; memset(&pi, 0, sizeof pi); t = mytok(TOKEN_ALL_ACCESS);
-    ok = CreateProcessWithTokenW(t, 0, NULL, cmd, 0, NULL, NULL, &si, &pi); if (ok) { WaitForSingleObject(pi.hProcess, 20000); GetExitCodeProcess(pi.hProcess, &x); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } OK3(ok && x == 7, "a program with this user's token: %lu, exit code %lu", LE(), x);
+    OK2(t != NULL, "this user's token: %lu", LE()); { DWORD ty = 0, k; ok = GetTokenInformation(t, (TOKEN_INFORMATION_CLASS)8, &ty, 4, &k); OK3(ok && ty == 1, "a primary one: %lu, %lu", LE(), ty); }
+    ERR(); ok = CreateProcessWithTokenW(t, 0, NULL, cmd, 0, NULL, NULL, &si, &pi); OK3(ok, "a program with this user's token: %lu, process %p", LE(), pi.hProcess);
+    if (ok) { DWORD w; ERR(); w = WaitForSingleObject(pi.hProcess, 60000); OK3(w == 0, "it ends: %lu, %lu", w, LE()); ok = GetExitCodeProcess(pi.hProcess, &x); OK3(ok && x == 7, "its exit code: %lu, %lu", x, LE()); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
     ERR(); ok = CreateProcessWithTokenW(t, 0, NULL, NULL, 0, NULL, NULL, &si, &pi); OK2(!ok && LE() == ERROR_INVALID_PARAMETER, "no program: %lu", LE()); CloseHandle(t);
     ERR(); ok = CreateProcessWithLogonW(L"nobody", L".", L"", 0, NULL, cmd, 0, NULL, NULL, &si, &pi); OK2(!ok && LE() == 1058, "another user: %lu", LE());
 }
@@ -135,7 +137,7 @@ static void t_svc(void)
     ok = QueryServiceConfig2A(s, 1, (LPBYTE)b, sizeof b, &n); OK3(ok && !*(char **)b, "no description yet: %lu, %lu", LE(), n);
     ok = ChangeServiceConfig2A(s, 1, &text); OK2(ok, "one is set: %lu", LE()); ok = QueryServiceConfig2A(s, 1, (LPBYTE)b, sizeof b, &n); OK3(ok && *(char **)b && !lstrcmpA(*(char **)b, text), "and read: %lu, %s", LE(), ok && *(char **)b ? *(char **)b : "-");
     ERR(); ok = QueryServiceConfig2W(s, 1, (LPBYTE)b, 4, &n); OK3(!ok && LE() == ERROR_INSUFFICIENT_BUFFER && n == 4 + 28, "too small: %lu, %lu", LE(), n);
-    { DWORD act[2] = { 1, 1000 }; struct { DWORD r; char *a, *c; DWORD n; void *p; } fa; memset(&fa, 0, sizeof fa); fa.n = 1; fa.p = act; ERR(); ok = ChangeServiceConfig2A(s, 2, &fa); OK2(!ok && LE() == ERROR_NOT_SUPPORTED, "started again after a failure: %lu", LE()); }
+    { DWORD act[2] = { 1, 1000 }; struct { DWORD r; char *a, *c; DWORD n; void *p; } fa; memset(&fa, 0, sizeof fa); fa.n = 1; fa.p = act; ERR(); ok = ChangeServiceConfig2A(s, 2, &fa); OK2(ok, "started again after a failure: %lu", LE()); ok = QueryServiceConfig2A(s, 2, (LPBYTE)b, sizeof b, &n); OK4(ok && ((DWORD *)b)[3] == 1 && (*(DWORD **)(b + 16))[0] == 1 && (*(DWORD **)(b + 16))[1] == 1000, "and read: %lu, %lu bytes, %lu actions", LE(), n, ((DWORD *)b)[3]); }
     { DWORD rs[11]; memset(rs, 0, sizeof rs); ERR(); ok = ControlServiceExA(s, SERVICE_CONTROL_STOP, 1, rs); OK3(!ok && LE() == ERROR_SERVICE_NOT_ACTIVE, "stopping it: %lu, state %lu", LE(), rs[3]); ERR(); ok = ControlServiceExA(s, SERVICE_CONTROL_STOP, 2, rs); OK2(!ok && LE() == ERROR_INVALID_LEVEL, "another level: %lu", LE()); }
     OK2(DeleteService(s), "deleted: %lu", LE()); CloseServiceHandle(s); CloseServiceHandle(m);
 }
@@ -187,6 +189,7 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && !lstrcmpA(argv[1], "/7")) return 7;
     if (t_begin(argc, argv)) return 2;
-    t_dev(); t_hid(); t_tok(); t_names(); t_run(); t_svc(); t_files(); t_reg(); t_safer(); t_trace();
+#define TK(n) { HANDLE q_ = mytok(TOKEN_ALL_ACCESS); OK3(q_ != NULL, "%d: this program's token: %lu", n, LE()); if (q_) CloseHandle(q_); }
+    TK(0) t_dev(); TK(1) t_hid(); TK(2) t_tok(); TK(3) t_names(); TK(4) t_run(); TK(5) t_svc(); t_files(); t_reg(); t_safer(); t_trace();
     return t_end("DVTEST");
 }

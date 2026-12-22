@@ -38,6 +38,7 @@ import collections
 import datetime
 import gzip
 import hashlib
+import json
 import mmap
 import os
 import re
@@ -1216,6 +1217,10 @@ class Model:
             p = l.split()
             if len(p) >= 2 and p[0][0] != "#":
                 r["stub" if p[1].startswith(("rexb_", "rexg_")) else "real"].add(p[0])
+        r["ords"] = {(d.lower(), int(o)): n for d, o, n in re.findall(r'\{ *"([^"]+)", *(\d+), *"([^"]+)" *\}', open(os.path.join(ROOT, "include", "rexordmap.h")).read())}
+        for k, v in json.load(open(os.path.join(HERE, "ords.json"))).items():        # (tools/mkords.py)
+            d, o = k.split("#")
+            r["ords"].setdefault((d.lower(), int(o)), v)
         for l in open(os.path.join(ROOT, "src", "uni", "exports.txt")):
             p = l.split()
             if len(p) >= 2 and p[0][0] != "#":
@@ -1259,6 +1264,8 @@ class Model:
     def status(self, dll, fn):
         c = self.api.canon(dll, fn)
         have = self.sys.get(dll) if dll in self.sys else self.sys.get(c)
+        if fn[0] == "#" and not (have and fn in have):             # by number: the name RetroExtender knows for it
+            fn = self.ords.get((c, int(fn[1:]))) or self.ords.get((dll, int(fn[1:])), fn)
         if c == "ws2_32.dll" and have is None:
             have = self.sys.get("wsock32.dll")
         if self.nine and have and fn in have and fn[-1] == "W" and c in ("kernel32.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "shell32.dll"):
@@ -1274,7 +1281,8 @@ class Model:
             if self.keep.match(dll):
                 return "rex"
         rt = self.rt.get(c)
-        if rt is not None and (have is None or self.need[c] and self.need[c] not in have):
+        need = [x for x in self.need[c].split(",") if x] if rt is not None else ()
+        if rt is not None and (have is None or any(x not in have for x in need)):
             if fn in rt:
                 return "rex"
         s = self.shim(fn)
@@ -1284,8 +1292,8 @@ class Model:
             return "rex"
         if s:
             return s
-        if have is None and c not in self.gone and dll not in self.gone and c not in self.alt and rt is None and not dll.startswith("api-ms-win-core-"):
-            return "nodll"
+        if have is None and c not in self.gone and dll not in self.gone and c not in self.alt and rt is None and not dll.startswith("api-ms-win-core-") and c != "kernelbase.dll":
+            return "nodll"                                         # (LoadLibrary gives KERNEL32 for KERNELBASE, rexcore.c)
         return "none"
 
 

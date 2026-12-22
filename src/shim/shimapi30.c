@@ -901,10 +901,15 @@ REXAPI BOOL WINAPI rex_GetNamedPipeHandleStateA(HANDLE h, LPDWORD state, LPDWORD
     UnmapViewOfFile(me);
     return TRUE;
 }
+DWORD rexsh_pipe194_told(DWORD q);
 REXAPI BOOL WINAPI rex_GetNamedPipeInfo(HANDLE h, LPDWORD flags, LPDWORD ob, LPDWORD ib, LPDWORD maxi)
 {
     P9 *me;
-    if (!is9x30() || !(me = view_h30(h))) return (GetNamedPipeInfo)(h, flags, ob, ib, maxi);
+    if (!is9x30() || !(me = view_h30(h))) {                      /* Windows NT: CreatePipe and CreateNamedPipe make the buffers somewhat larger (shimapi194.c) */
+        BOOL r = (GetNamedPipeInfo)(h, flags, ob, ib, maxi);
+        if (r && !is9x30()) { if (ob) *ob = rexsh_pipe194_told(*ob); if (ib) *ib = rexsh_pipe194_told(*ib); }
+        return r;
+    }
     note30(h);
     if (flags) *flags = (me->end ? 0 : PIPE_SERVER_END) | (me->type ? PIPE_TYPE_MESSAGE : 0);
     if (ob) *ob = me->outbuf;
@@ -948,10 +953,18 @@ REXAPI BOOL WINAPI rex_GetNamedPipeServerProcessId(HANDLE h, PULONG pid)
     return FALSE;
 }
 
+int rexsh_port_io(int kind, HANDLE h, void *in, DWORD nin, void *out, DWORD nout, DWORD code, LPOVERLAPPED ov, DWORD *got, BOOL *ret);      /* shimapi57.c */
+void rexsh_io_going(HANDLE h, LPOVERLAPPED ov);
 REXAPI BOOL WINAPI rex_TransactNamedPipe(HANDLE h, LPVOID in, DWORD nin, LPVOID out, DWORD nout, LPDWORD got, LPOVERLAPPED ov)
 {
     P9 *me; DWORD rmode, done = 0, err = 0; BOOL r;
-    if (!is9x30() || !(me = view_h30(h))) return (TransactNamedPipe)(h, in, nin, out, nout, got, ov);
+    if (!is9x30() && ov && rexsh_port_io(4 /* a control code of the pipe's file system */, h, in, nin, out, nout, 0x0011C017UL /* FSCTL_PIPE_TRANSCEIVE */, ov, got, &r)) return r;
+    if (!is9x30() || !(me = view_h30(h))) {
+        if (ov && !is9x30() && LOBYTE(LOWORD(GetVersion())) < 4) ov->Internal = 0x103;       /* (see BEGIN26 in shimapi26.c) */
+        r = (TransactNamedPipe)(h, in, nin, out, nout, got, ov);
+        if (!r && ov && !is9x30() && GetLastError() == ERROR_IO_PENDING) rexsh_io_going(h, ov);
+        return r;
+    }
     note30(h);
     rmode = me->rmode;
     UnmapViewOfFile(me);
@@ -978,6 +991,7 @@ REXAPI BOOL WINAPI rex_CallNamedPipeA(LPCSTR name, LPVOID in, DWORD nin, LPVOID 
     return r;
 }
 
+int rexsh_d9_is(HANDLE h);                                                       /* shimapi26.c: a directory's handle */
 REXAPI BOOL WINAPI rex_FlushFileBuffers(HANDLE h)
 {
     P9 *me, *p; HANDLE hp, lk; DWORD e; int empty;

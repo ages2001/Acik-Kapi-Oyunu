@@ -22,7 +22,7 @@
  *             systems covers), GetTextExtentPointI (average-width estimate),
  *             SetLayout (left-to-right only), GetICMProfileW, the OpenGL pixel
  *             format calls (no OpenGL before NT 3.5: they fail as with no ICD)
- *   others    PrintDlgExW (E_NOTIMPL -> callers fall back to PrintDlgW),
+ *   others    (PrintDlgExW: shimapi237.c)
  *             GetDefaultPrinterW (WIN.INI [windows] device=), IsOS,
  *             the msi.dll calls Firefox makes (no Windows Installer)
  */
@@ -612,13 +612,7 @@ REXAPI BOOL WINAPI rex_SwapBuffers(HDC dc)
 /* ======================================================================== */
 /*  comdlg32 / winspool / shlwapi / msi                                     */
 /* ======================================================================== */
-REXAPI HRESULT WINAPI rex_PrintDlgExW(LPVOID pd)
-{
-    typedef HRESULT (WINAPI *P)(LPVOID);
-    P h = (P)host14("COMDLG32.DLL", "PrintDlgExW");
-    if (h) return h(pd);
-    return (HRESULT)0x80004001L;               /* E_NOTIMPL: use PrintDlgW */
-}
+/* PrintDlgEx: shimapi237.c */
 
 /* the default printer is WIN.INI's [windows] device=<name>,<driver>,<port> */
 REXAPI BOOL WINAPI rex_GetDefaultPrinterW(LPWSTR buf, LPDWORD pcch)

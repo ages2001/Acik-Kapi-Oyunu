@@ -1078,6 +1078,28 @@ static const char *const REX_SHIM_APIS[] = {
     "QueryPerformanceCounter",
     /* batch 263: DBGHELP: names from the export tables, the frames of the stack, its version */
     "ImagehlpApiVersion", "ImagehlpApiVersionEx", "SymSetOptions", "SymGetOptions", "SymInitialize", "SymInitializeW", "SymCleanup", "SymRefreshModuleList", "SymSetSearchPath", "SymSetSearchPathW", "SymGetSearchPath", "SymGetSearchPathW", "SymGetSymFromAddr64", "SymGetSymFromAddr", "SymFromAddrW", "SymGetModuleBase64", "SymGetModuleBase", "SymGetModuleInfo64", "SymGetModuleInfoW64", "SymLoadModule64", "SymGetLineFromAddr64", "SymGetLineFromAddr", "SymFunctionTableAccess64", "SymFunctionTableAccess", "StackWalk64",
+    /* batch 237: the screen as Windows 7 describes it, stock icons, the newer print dialog */
+    "DisplayConfigSetDeviceInfo", "PrintDlgExA", "SetDisplayConfig",
+    /* batch 194: a pipe's buffer holds as much as it says */
+    "CreatePipe",
+    /* batch 14: how often the cursor is shown */
+    "ShowCursor",
+    /* batch 238: drawing into a buffer, text of a theme, input contexts, sessions, profiles */
+    "BeginBufferedPaint", "BufferedPaintClear", "BufferedPaintSetAlpha", "EndBufferedPaint", "GetBufferedPaintBits", "GetBufferedPaintDC", "GetBufferedPaintTargetDC", "GetBufferedPaintTargetRect", "ImmAssociateContextEx", "LoadUserProfileA", "LoadUserProfileW", "OpenThemeDataForDpi", "SetWindowThemeAttribute", "UnloadUserProfile", "WTSEnumerateSessionsA", "WTSEnumerateSessionsExA", "WTSEnumerateSessionsExW", "WTSEnumerateSessionsW", "WTSFreeMemoryExA", "WTSFreeMemoryExW",
+    /* batch 239: the shell's items and property stores */
+    "IStream_Read", "IStream_Reset", "IStream_Size", "IStream_Write", "SHBindToFolderIDListParent", "SHBindToFolderIDListParentEx", "SHCreateItemFromIDList", "SHCreateItemFromRelativeName", "SHCreateItemInKnownFolder", "SHCreateItemWithParent", "SHCreateShellItemArray", "SHCreateShellItemArrayFromDataObject", "SHCreateShellItemArrayFromIDLists", "SHCreateShellItemArrayFromShellItem", "SHCreateStdEnumFmtEtc", "SHDefExtractIconA", "SHDefExtractIconW", "SHDoDragDrop", "SHEmptyRecycleBinA", "SHEmptyRecycleBinW", "SHGetFolderPathEx", "SHGetIDListFromObject", "SHGetItemFromDataObject", "SHGetItemFromObject", "SHGetKnownFolderItem", "SHGetNameFromIDList", "SHGetPropertyStoreFromIDList", "SHGetPropertyStoreFromParsingName", "SHQueryRecycleBinA", "SHQueryRecycleBinW",
+    /* batch 16: file dialogs */
+    "SHCreateAssociationRegistration",
+    /* batch 58: COM's contexts before Windows 2000, helpers of NTDLL */
+    "CoAllowSetForegroundWindow", "CoGetDefaultContext", "CoGetObjectContext", "CoWaitForMultipleHandles", "RtlComputeCrc32", "RtlImageRvaToSection", "RtlImageRvaToVa", "RtlIsCurrentProcess", "SHLoadIndirectString", "StgCreateStorageEx", "StgOpenStorageEx", "_alldiv", "_allmul", "_allrem", "_aulldiv", "_aullrem",
+    /* batch 59: small differences of processes */
+    "GetStartupInfoA", "GetStartupInfoW", "GetSystemRegistryQuota",
+    /* batch 26: files */
+    "WaitCommEvent",
+    /* batch 239: the shell's items and property stores */
+    "InitPropVariantFromFileTime", "PSCoerceToCanonicalValue", "PSGetNameFromPropertyKey", "PSGetPropertyKeyFromName", "PSPropertyKeyFromString", "PSStringFromPropertyKey",
+    /* batch 62: programs started with an attribute list */
+    "RexAttrAfter", "RexAttrBefore",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

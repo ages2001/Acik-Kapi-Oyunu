@@ -130,7 +130,9 @@ REXAPI BOOL WINAPI rex_InitializeSynchronizationBarrier(LPVOID bar, LONG total, 
 }
 REXAPI BOOL WINAPI rex_EnterSynchronizationBarrier(LPVOID bar, DWORD flags)
 {
-    BAR200 *b = (BAR200 *)bar; LONG round = b->round; EQ200 e;
+    BAR200 *b = (BAR200 *)bar; LONG round; EQ200 e;
+    if (flags & ~7UL) RaiseException((DWORD)0xC000000DL, 0, 0, NULL);        /* (a wrong flag is STATUS_INVALID_PARAMETER as an exception) */
+    round = b->round;
     rexl_add(&b->inside, 1);
     if (rexl_add(&b->left, -1) == 0) {                   /* the last one: the next round begins */
         b->left = b->total;
