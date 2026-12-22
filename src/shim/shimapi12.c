@@ -834,6 +834,7 @@ HICON rexsh_icon_copy(HICON h, int cx, int cy);
 HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);
 HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h);        /* shimapi17.c: CreateCompatibleBitmap, also like a section of 32 bits (NT 4.0) */
 static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi);
+void *rexsh_dib_pre(HDC dc);
 static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITMAPINFO *bi, DWORD *px);
 static void free12(void *p);
 /* An icon's two bitmaps and its size.  A monochrome icon has no colour bitmap: its mask
@@ -1354,6 +1355,7 @@ static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITM
     }
     if (!rexsh_bm_put32(mbm, w, h, px)) SetDIBits(mdc, mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
     o = SelectObject(mdc, mbm);
+    if (rexsh_dib_emul()) rexsh_dib_pre(mdc);             /* (it may be a section itself: from its pixels into GDI's bitmap) */
     BitBlt(dc, x, y, w, h, mdc, 0, 0, SRCCOPY);
     SelectObject(mdc, o);
 }

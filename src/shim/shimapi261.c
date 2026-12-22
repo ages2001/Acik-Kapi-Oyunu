@@ -35,6 +35,10 @@
  * first 16 colours of its palette of 256 and WHITENESS means the last of them
  * (seen); with the view it looks as it does everywhere.
  *
+ * .NET programs are left out of that rule (their compilers call themselves
+ * linker 8 and later, too): Windows Forms and WPF look at the depth of the
+ * display and have their own way of drawing for few colours.
+ *
  * Lazarus: its LCL makes a bitmap "of the display's depth" as a DIB section
  * whose colour table it leaves unset (custombitmap.inc,
  * CreateDefaultBitmapHandle: a header with room for one colour) and reads the
@@ -53,6 +57,9 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#ifndef IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR
+#define IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR 14
+#endif
 
 static const char *const g_noplanes[] = { "AWT.DLL" };         /* Java */
 
@@ -99,6 +106,7 @@ static int late261(void)
     const BYTE *b = (const BYTE *)GetModuleHandleA(NULL); const IMAGE_NT_HEADERS *n;
     if (!b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
     n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (n->OptionalHeader.NumberOfRvaAndSizes > IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR && n->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR].VirtualAddress) return 0;      /* .NET */
     return n->OptionalHeader.MajorLinkerVersion >= 8;
 }
 /* is this process shown a true-colour screen? */
