@@ -13,7 +13,7 @@
  *   STORAGE_QUERY_PROPERTY           an ATDISK disk's model, firmware, serial
  *       number (rexsh_atdisk, for shimapi26.c)
  *   STORAGE_GET_DEVICE_NUMBER        the device's name (NtQueryObject:
- *       "\Device\Harddisk0\Partition1", "\Device\CdRom0", "\Device\Floppy0")
+ *       "\Device\Harddisk0\Partition1", "\Device\CdRom0")
  *   DISK_GET_DRIVE_GEOMETRY_EX       DISK_GET_DRIVE_GEOMETRY and the size
  *   DISK_GET_LENGTH_INFO             DISK_GET_PARTITION_INFO, else cylinders x
  *       heads x sectors
@@ -70,8 +70,7 @@ static int name151(HANDLE h, WCHAR *name, int *kind, DWORD *num, DWORD *part)
         *kind = 7; NUM151(16, *num)
         if (!memcmp(a + i, "\\partition", 10)) { k = i + 10; NUM151(k, *part) }
     } else if (!memcmp(a, "\\device\\cdrom", 13)) { *kind = 2; NUM151(13, *num) }
-    else if (!memcmp(a, "\\device\\floppy", 14)) { *kind = 7; NUM151(14, *num) }
-    else return 0;
+    else return 0;                                                                /* (a floppy drive has no device number up to Windows XP) */
     if (a[i] == '\\') name[i] = 0;                                                /* (a volume: "...\Partition1\") */
     (void)p;
     return 1;
