@@ -95,10 +95,10 @@ wlib() {
     [ -d "$W/libs/$n" ] || return 1
     mkdir -p "$d.new" "$LIBD"
     [ ! -s "$LIBD/lib$n.a" ] || [ "$G/$n.patch" -nt "$LIBD/lib$n.a" ] || return 0
-    for s in "$W/libs/$n"/*.c; do sed '/DebugInfo->Spare\[0\] *=/d' "$s" > "$d.new/$(basename "$s")"; done         # (a field of Windows NT's critical sections only)
+    for s in "$W/libs/$n"/*.c "$W/libs/$n"/src/*.c; do [ -f "$s" ] || continue; sed '/DebugInfo->Spare\[0\] *=/d' "$s" > "$d.new/$(basename "$s")"; done         # (a field of Windows NT's critical sections only)
     [ ! -f "$G/$n.patch" ] || (cd "$d.new" && patch -s -p1 < "$G/$n.patch")
     update "$d.new" "$d"; find "$d.new" -type f -delete
-    for s in "$d"/*.c; do [ "${s%.c}.o" -nt "$s" ] && [ "${s%.c}.o" -nt "$d/.hdr" ] || compile $FL $WINC -o "${s%.c}.o" "$s"; done
+    for s in "$d"/*.c; do [ "${s%.c}.o" -nt "$s" ] && [ "${s%.c}.o" -nt "$d/.hdr" ] || compile $FL $WINC $(sed -n 's/^EXTRADEFS *= *//p' "$W/libs/$n/Makefile.in") -I"$W/libs/$n/inc" -o "${s%.c}.o" "$s"; done
     "$T-ar" rc "$LIBD/lib$n.a" "$d"/*.o
 }
 LIBD="$B/lib${RN_TRACE:+t}"
@@ -160,6 +160,7 @@ for M in "$@"; do
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
     windowscodecs) plib tiff jpeg png zlib; CF="$FL $PINC"; LIBS="-lwtiff -lwjpeg -lwpng -lwzlib $(echo "$LIBS" | sed 's/-lwindowscodecs\b//')"; OWNLIB="";;
     msi)      ilib mspatcha; OWNLIB="";;
+    msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac
     if [ "$(cat "$O/.opt" 2>/dev/null)" != "$CF" ]; then find "$O" -name '*.o' -delete; printf '%s' "$CF" > "$O/.opt"; fi       # other options: everything anew
@@ -212,17 +213,16 @@ for M in "$@"; do
     for s in "$G/${M}"_*.c; do                                       # ours: delay-loaded functions and additions
         [ -f "$s" ] || continue
         o="$O/x$(basename "${s%.c}").o"; OBJS="$OBJS $o"
-        [ -n "$(find "$o" -newer "$s" -newer "$HERE/src/dx/dxscreen.c" -newer "$HERE/src/dx/dxfmt.c" 2>/dev/null)" ] || compile $FL $WINC -I"$P" -I"$HERE/src/common" -o "$o" "$s"
+        [ -n "$(find "$o" -newer "$s" -newer "$HERE/src/dx/dxscreen.c" -newer "$HERE/src/dx/dxfmt.c" 2>/dev/null)" ] || compile $FL $WINC -I"$P" -I"$HERE/src/common" -I"$W/dlls" -I"$W/libs/gsm/inc" -o "$o" "$s"
     done
     compile $FL -DWDLL="\"$M\"" $WINC -o "$O/wdbg.o" "$G/wdbg.c"
-    for s in exception setjmp dll_canunload dll_main; do [ -s "$O/we_$s.o" ] || compile $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    for s in exception setjmp dll_canunload dll_main dll_register; do [ -s "$O/we_$s.o" ] || compile $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     "$T-gcc" -c $CPU -O2 -Wall -o "$O/we_wreg.o" "$G/wreg.c"         # registration from the DLL's own scripts
+    "$T-gcc" -c $CPU -O2 -Wall -fno-builtin -o "$O/we_wcrt.o" "$G/wcrt.c"     # what MSVCRT.DLL has not
     [ -s "$O/we_uuid.o" ] || "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/we_uuid.o" "$W/libs/uuid/uuid.c"
     "$T-ar" rc "$O/libwx.a" "$O"/we_*.o
-    if grep -q "DllRegisterServer" "$P/$M.spec" && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllRegisterServer"; then
-        compile $FL $WINC -o "$O/dll_register.o" "$W/dlls/winecrt0/dll_register.c"; OBJS="$OBJS $O/dll_register.o"
-    fi
     if grep -q "DllCanUnloadNow" "$P/$M.spec" && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllCanUnloadNow"; then OBJS="$OBJS $O/we_dll_canunload.o"; fi
+    if grep -q "DllRegisterServer" "$P/$M.spec" && grep -qi "makedep .*register\|WINE_REGISTRY" "$P"/*.idl "$P"/*.rc 2>/dev/null && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllRegisterServer"; then OBJS="$OBJS $O/we_dll_register.o"; fi
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
     "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/$M.def" -L"$LIBD" -Wl,--start-group "$O/libwx.a" $LIBS $XL -Wl,--end-group -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
         -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s

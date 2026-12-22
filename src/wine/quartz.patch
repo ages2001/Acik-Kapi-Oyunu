@@ -561,7 +561,38 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      }
  
      LeaveCriticalSection(&filter->render_cs);
-@@ -489,7 +555,9 @@
+@@ -466,9 +532,30 @@
+ 
+ static HRESULT dsound_render_sink_query_accept(struct strmbase_pin *iface, const AM_MEDIA_TYPE * pmt)
+ {
++    struct dsound_render *filter = impl_from_strmbase_pin(iface);
++    const WAVEFORMATEX *format = (const WAVEFORMATEX *)pmt->pbFormat;
++    IDirectSoundBuffer *buffer;
++    DSBUFFERDESC desc;
++
+     if (!IsEqualIID(&pmt->majortype, &MEDIATYPE_Audio))
+         return S_FALSE;
+ 
++    /* RetroExtender: as Windows, only what DirectSound plays - decoders with
++     * several output types go by this answer */
++    if (IsEqualGUID(&pmt->formattype, &FORMAT_WaveFormatEx) && pmt->cbFormat >= sizeof(PCMWAVEFORMAT) && format && filter->dsound)
++    {
++        memset(&desc, 0, sizeof(desc));
++        desc.dwSize = sizeof(desc);
++        desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_GLOBALFOCUS | DSBCAPS_GETCURRENTPOSITION2;
++        desc.dwBufferBytes = max(format->nAvgBytesPerSec / 10, 64);
++        if (format->nBlockAlign)
++            desc.dwBufferBytes -= desc.dwBufferBytes % format->nBlockAlign;
++        desc.lpwfxFormat = (WAVEFORMATEX *)format;
++        if (FAILED(IDirectSound8_CreateSoundBuffer(filter->dsound, &desc, &buffer, NULL)))
++            return S_FALSE;
++        IDirectSoundBuffer_Release(buffer);
++    }
++
+     return S_OK;
+ }
+ 
+@@ -489,7 +576,9 @@
      buf_desc.dwBufferBytes = filter->buf_size;
      buf_desc.lpwfxFormat = (WAVEFORMATEX *)format;
      hr = IDirectSound8_CreateSoundBuffer(filter->dsound, &buf_desc, &filter->dsbuffer, NULL);
@@ -572,7 +603,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      if (FAILED(hr))
          ERR("Failed to create sound buffer, hr %#lx.\n", hr);
  
-@@ -533,11 +601,12 @@
+@@ -533,11 +622,12 @@
  
      EnterCriticalSection(&filter->render_cs);
      filter->eos = TRUE;
@@ -586,7 +617,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      return S_OK;
  }
  
-@@ -568,19 +637,22 @@
+@@ -568,19 +658,22 @@
          filter->eos = FALSE;
      }
  
@@ -620,7 +651,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      LeaveCriticalSection(&filter->filter.stream_cs);
      return S_OK;
-@@ -662,13 +734,14 @@
+@@ -662,13 +755,14 @@
  {
      struct dsound_render *filter = impl_from_strmbase_filter(iface);
  
@@ -636,7 +667,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      filter->render_thread_shutdown = false;
      if (!(filter->render_thread = CreateThread(NULL, 0, render_thread_run, filter, 0, NULL)))
-@@ -683,14 +756,40 @@
+@@ -683,14 +777,40 @@
      IFilterGraph *graph = filter->filter.graph;
      IMediaEventSink *event_sink;
  
@@ -679,7 +710,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
              && SUCCEEDED(IFilterGraph_QueryInterface(graph,
              &IID_IMediaEventSink, (void **)&event_sink)))
      {
-@@ -708,8 +807,21 @@
+@@ -708,8 +828,21 @@
  
      if (filter->sink.pin.peer)
      {
@@ -1730,7 +1761,11 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  }
 --- a/window.c
 +++ b/window.c
-@@ -24,13 +24,53 @@
+@@ -21,16 +21,57 @@
+ #include "quartz_private.h"
+ 
+ #define WM_QUARTZ_DESTROY (WM_USER + WM_DESTROY)
++#define WM_QUARTZ_DRAW (WM_USER + WM_PAINT)      /* RetroExtender: from MCIQTZ32, the last picture into a DC (wparam) at a place (lparam) */
  
  WINE_DEFAULT_DEBUG_CHANNEL(quartz);
  
@@ -1785,7 +1820,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  static LRESULT CALLBACK WndProcW(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
  {
      struct video_window *window = (struct video_window *)GetWindowLongPtrW(hwnd, 0);
-@@ -72,6 +112,26 @@
+@@ -72,10 +113,32 @@
      case WM_SIZE:
          if (window->default_dst)
              GetClientRect(window->hwnd, &window->dst);
@@ -1812,7 +1847,13 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          break;
      case WM_QUARTZ_DESTROY:
          DestroyWindow(hwnd);
-@@ -101,6 +161,8 @@
+         return 0;
++    case WM_QUARTZ_DRAW:
++        return wparam && !IsBadReadPtr((void *)lparam, sizeof(RECT)) && window->ops->repaint && rxq_draw(hwnd, (HDC)wparam, (const RECT *)lparam);
+     case WM_CLOSE:
+     {
+         IFilterGraph *graph = window->pFilter->graph;
+@@ -101,6 +164,8 @@
  
      winclass.lpfnWndProc = WndProcW;
      winclass.cbWndExtra = sizeof(window);
@@ -1821,7 +1862,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      winclass.lpszClassName = class_name;
      if (!RegisterClassW(&winclass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
      {
-@@ -241,6 +303,9 @@
+@@ -241,6 +306,9 @@
      style = (style & ~WS_VISIBLE);
      if (IsWindowVisible(window->hwnd))
          style |= WS_VISIBLE;
@@ -1831,7 +1872,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      SetWindowLongW(window->hwnd, GWL_STYLE, style);
      SetWindowPos(window->hwnd, 0, 0, 0, 0, 0,
-@@ -264,7 +329,9 @@
+@@ -264,7 +332,9 @@
  
      TRACE("window %p, style %#lx.\n", window, style);
  
@@ -1842,7 +1883,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          return E_FAIL;
      return S_OK;
  }
-@@ -338,7 +405,9 @@
+@@ -338,7 +408,9 @@
  {
      struct video_window *This = impl_from_IVideoWindow(iface);
  
@@ -1853,7 +1894,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      return S_OK;
  }
-@@ -347,7 +416,11 @@
+@@ -347,7 +419,11 @@
  {
      struct video_window *This = impl_from_IVideoWindow(iface);
  
@@ -1866,7 +1907,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      return S_OK;
  }
-@@ -549,7 +622,11 @@
+@@ -549,7 +625,11 @@
  {
      struct video_window *This = impl_from_IVideoWindow(iface);
  
@@ -1879,7 +1920,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      return S_OK;
  }
-@@ -560,6 +637,9 @@
+@@ -560,6 +640,9 @@
  
      TRACE("window %p, colour %#lx.\n", This, Color);
  
@@ -1889,7 +1930,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      return S_OK;
  }
  
-@@ -686,8 +766,18 @@
+@@ -686,8 +769,18 @@
  {
      struct video_window *This = impl_from_IVideoWindow(iface);
  
@@ -1909,7 +1950,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      return S_OK;
  }
  
-@@ -695,7 +785,11 @@
+@@ -695,7 +788,11 @@
  {
      struct video_window *window = impl_from_IVideoWindow(iface);
  
@@ -1922,7 +1963,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      return S_OK;
  }
-@@ -704,7 +798,11 @@
+@@ -704,7 +801,11 @@
  {
      struct video_window *This = impl_from_IVideoWindow(iface);
  
@@ -1935,7 +1976,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      return S_OK;
  }
-@@ -1202,7 +1300,7 @@
+@@ -1202,7 +1303,7 @@
  
      TRACE("window %p, size %p, image %p.\n", window, size, image);
  
