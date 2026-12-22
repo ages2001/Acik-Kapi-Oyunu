@@ -521,6 +521,14 @@ static int rex_runtime(const char *path)
     const char *b = rex_basename(path);
     return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL");
 }
+/* (a copy that was cut off - the machine stopped in the middle - is newer than its original, but no copy) */
+static int same_size(const char *a, const char *b)
+{
+    WIN32_FIND_DATAA x, y; HANDLE h = FindFirstFileA(a, &x), g = FindFirstFileA(b, &y); int r = h != INVALID_HANDLE_VALUE && g != INVALID_HANDLE_VALUE && x.nFileSizeLow == y.nFileSizeLow;
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    if (g != INVALID_HANDLE_VALUE) FindClose(g);
+    return r;
+}
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
     char s[MAX_PATH], d[MAX_PATH];
@@ -529,7 +537,7 @@ static void deploy(const char *instdir, const char *dir, const char *name)
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
     /* (a copy prepared like a program's DLL by an earlier RetroExtender, see
      * rex_runtime(): newer than the original, but replaced) */
-    if ((has_rex_section(d) || !file_newer(d, s)) && !CopyFileA(s, d, FALSE)) {
+    if ((has_rex_section(d) || !file_newer(d, s) || !same_size(d, s)) && !CopyFileA(s, d, FALSE)) {
         /* in use by a running program (a service): moved aside, then copied */
         char bd[MAX_PATH]; DWORD e = GetLastError();
         rex_path_join(dir, "_REX", bd, MAX_PATH);
@@ -612,14 +620,68 @@ static int rosrt_add(char (*set)[40], int n, const char *q, const char *rini)
     rex_strlcpy(set[n], q, 40);
     return n + 1;
 }
+/* A system that has COM itself keeps it: OLE32, OLEAUT32 or RPCRT4 of the
+ * runtime come beside a program only when it asks for a function that neither
+ * the system's older DLL nor REXSHIM has.  Two OLE32 in one process know
+ * nothing of each other's apartments, dragging to and from Explorer goes
+ * through the system's, and a BSTR of one OLEAUT32 is not to be freed by the
+ * other.  (Measured on Windows 95: 7-Zip's installer, which wants no more than
+ * CoInitialize and CoCreateInstance, got ReactOS's OLE32 because the system's
+ * has no CoInitializeEx, and with it an RPCRT4 that wants NtCancelIoFile.)
+ * 1: file can do with the system's */
+static int system_will_do(const char *file, const char *dll, const char *rini)
+{
+    char v[8], *n, *q; HMODULE m; int i, r = 1;
+    GetPrivateProfileStringA("demand", dll, "\001", v, sizeof v, rini);
+    if (v[0] == 1) return 0;
+    m = GetModuleHandleA(dll);
+    if (!m) m = rexh_probe_load(dll, 1);
+    if (!m) return 0;
+    n = rexpe_import_names(file, dll);
+    for (q = n; q && r && *q; q += lstrlenA(q) + 1) {
+        if (*q == '#') { if (!GetProcAddress(m, (LPCSTR)(ULONG_PTR)atoi(q + 1))) r = 0; continue; }
+        if (GetProcAddress(m, q)) continue;
+        for (i = 0; i < REX_SHIM_API_COUNT && strcmp(REX_SHIM_APIS[i], q); i++) ;
+        if (i == REX_SHIM_API_COUNT) r = 0;                        /* (a "not available" answer of REXSHIM does not count) */
+        if (!r) ldr_trace("REXLDR: the system's DLL is too old for it", q, 0, 0);
+    }
+    free(n);
+    return r;
+}
 static char g_rt_want[40];               /* REXLDR /RT: this one, whatever imports it */
-static int rosrt_need(const char *file, const char *rdir, const char *rini, char (*set)[40])
+/* the same question for the program's own DLLs that load with it: one OLE32 for all of them */
+static int rosrt_local(const char *file, const char *dir, const char *rini, char (*set)[40], int n, int depth)
+{
+    static char seen[48][40]; static int nseen; char *im = rexpe_import_dlls(file), *q, f[MAX_PATH]; int i;
+    if (!depth) nseen = 0;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) {
+        char *im2, *p;
+        if (lstrlenA(q) >= 40 || rex_runtime(q)) continue;
+        for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], q)) break;
+        if (i < nseen || nseen == 48) continue;
+        rex_path_join(dir, q, f, MAX_PATH);
+        if (GetFileAttributesA(f) == 0xFFFFFFFF) continue;
+        rex_strlcpy(seen[nseen++], q, 40);
+        im2 = rexpe_import_dlls(f);
+        for (p = im2; p && *p; p += lstrlenA(p) + 1) {
+            char v[8];
+            GetPrivateProfileStringA("demand", p, "\001", v, sizeof v, rini);
+            if (v[0] != 1 && rexh_has_dll(p) && !system_will_do(f, p, rini)) n = rosrt_add(set, n, p, rini);
+        }
+        free(im2);
+        if (depth < 4) n = rosrt_local(f, dir, rini, set, n, depth + 1);
+    }
+    free(im);
+    return n;
+}
+static int rosrt_need(const char *file, const char *dir, const char *rdir, const char *rini, char (*set)[40])
 {
     int n = 0, i; char *im, *q, f[MAX_PATH];
     if (g_rt_want[0]) { rex_strlcpy(set[n++], g_rt_want, 40); file = NULL; }
     im = file ? rexpe_import_dlls(file) : NULL;
-    for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, q, rini);
     free(im);
+    if (file && rexpe_is_dll(file) == 0) n = rosrt_local(file, dir, rini, set, n, 0);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
      * type libraries), more than REXSHIM's own OLE32 has */
     if (file && (!rex_stricmp(rex_basename(file), "MSCORWKS.DLL") || !rex_stricmp(rex_basename(file), "CLR.DLL"))) {
@@ -630,7 +692,7 @@ static int rosrt_need(const char *file, const char *rdir, const char *rini, char
     for (i = 0; i < n; i++) {                        /* (grows while it is walked) */
         rosrt_file(rdir, rini, set[i], f);
         im = rexpe_import_dlls(f);
-        for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
+        for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(f, q, rini)) n = rosrt_add(set, n, q, rini);
         free(im);
     }
     return n;
@@ -772,7 +834,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
          * an OLE32 that wanted RXRPCRT4.DLL, which nobody had copied) */
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
-            nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            nset = file ? rosrt_need(file, dir, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
                 char dv[8], d[MAX_PATH];
@@ -781,8 +843,9 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 rex_path_join(dir, k, d, MAX_PATH);
                 if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
+            g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (k = keys; *k; k += lstrlenA(k) + 1) {
-                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
+                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
                 m = GetModuleHandleA(k);
                 if (!m) m = rexh_probe_load(k, 1);
@@ -812,14 +875,14 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 rex_path_join(dir, dn, d, MAX_PATH);
                 /* one of the large ones copied on demand ([demand] of ROSRT.INI: the
                  * Windows Installer and COM DLLs) not needed by this file and not
-                 * there: not copied (its alias stands).  The others go beside every
-                 * program - programs load comctl32, riched20, gdiplus by name at run
-                 * time as well */
+                 * there: not copied, and no import goes to its alias.  The others
+                 * go beside every program - programs load comctl32, riched20,
+                 * gdiplus by name at run time as well */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
                     char dv[8];
-                    if (g_rt_want[0] || dllonly) continue;
+                    if (g_rt_want[0] || dllonly) { g_nal = nal; continue; }
                     GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);   /* (an empty value counts) */
-                    if (dv[0] != 1) continue;
+                    if (dv[0] != 1) { g_nal = nal; continue; }
                 }
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's

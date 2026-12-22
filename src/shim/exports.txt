@@ -3579,6 +3579,9 @@ GetPropW                                 rex_GetPropW
 GetPropA                                 rex_GetPropA
 RemovePropW                              rex_RemovePropW
 RemovePropA                              rex_RemovePropA
+# shimapi240.c: critical sections filled in at compile time, Windows 9x
+EnterCriticalSection                     rex_EnterCriticalSection
+DeleteCriticalSection                    rex_DeleteCriticalSection
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
