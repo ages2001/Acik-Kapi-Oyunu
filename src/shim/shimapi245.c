@@ -677,6 +677,7 @@ static int smart245(DK245 *d, DWORD code, const void *in, DWORD ni, BYTE *out, D
     { DWORD e = GetLastError(); (CloseHandle)(h); *len = got; SetLastError(ok ? 0 : e ? e : ERROR_NOT_SUPPORTED); }
     return ok;
 }
+static const char *pad245(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r)
 {
     DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd; char l;
@@ -720,7 +721,9 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
             DVFACT f; int dn = d->kind == 1 ? d->unit - 0x80 : !cd && where245(d, &disk, &one) ? (int)disk : -1;
             if (dn >= 0 && in && ni >= 8 && !((const DWORD *)in)[0] && ((const DWORD *)in)[1] <= 1 && dv9x_fact(dn, &f)) {
                 if (((const DWORD *)in)[1] == 0) {
-                    BYTE t[40 + 140]; const char *w[4]; DWORD at = 40, k, L; w[0] = f.vendor; w[1] = f.product; w[2] = f.rev; w[3] = f.serial;
+                    BYTE t[40 + 140]; char pv[9], pp[17], pr[5]; const char *w[4]; DWORD at = 40, k, L; w[3] = f.serial;
+                    /* (filled up with blanks to 8, 16 and 4 as the disk itself answers and Windows gives it: BOOTICE puts them together) */
+                    w[0] = pad245(pv, f.vendor, 8); w[1] = pad245(pp, f.product, 16); w[2] = pad245(pr, f.rev, 4);
                     memset(t, 0, sizeof t); *(DWORD *)t = 40; t[8] = (BYTE)f.type; t[10] = (BYTE)f.removable; *(DWORD *)(t + 28) = (DWORD)f.bus;       /* STORAGE_DEVICE_DESCRIPTOR */
                     for (k = 0; k < 4; k++) if (w[k][0]) { L = (DWORD)lstrlenA(w[k]) + 1; memcpy(t + at, w[k], L); *(DWORD *)(t + 12 + 4 * k) = at; at += L; }
                     *(DWORD *)(t + 4) = at; NEED245(8) len = no < at ? no : at; memcpy(out, t, len);
