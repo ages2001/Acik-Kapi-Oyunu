@@ -434,6 +434,7 @@ REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
     return r;
 }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
 /* DrawTextEx on a host without it: the margins and the tab length of DRAWTEXTPARAMS */
 typedef struct { UINT cbSize; int iTabLength, iLeftMargin, iRightMargin; UINT uiLengthDrawn; } RX_DTP;
 
@@ -456,8 +457,25 @@ static int ex22(HDC dc, const void *s, int n, LPRECT rc, UINT f, RX_DTP *dtp, in
             else f &= ~(UINT)DT_TABSTOP;
         }
     } else f &= ~(UINT)DT_TABSTOP;
-    if (wide) ret = text22(dc, (const WCHAR *)s, n, &r, f, (WCHAR *)s, &used);
-    else ret = atext22(dc, (LPCSTR)s, n, &r, f, &used);
+    {   /* REX_TRACE_TEXT=1: every DrawTextEx in the trace */
+        static int tr = -1; char b[8];
+        if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_TEXT", b, sizeof b) > 0 && b[0] == '1';
+        if (tr) {
+            char t[200]; int i, k = wsprintfA(t, "DrawTextEx %ld,%ld-%ld,%ld flags %X margins %d,%d dc %lX: ", rc->left, rc->top, rc->right, rc->bottom, f, lm, rm, (DWORD)(ULONG_PTR)dc);
+            for (i = 0; k < 190 && (n < 0 || i < n); i++) { WCHAR c = wide ? ((const WCHAR *)s)[i] : (BYTE)((const char *)s)[i]; if (!c) break; t[k++] = (char)(c < 0x80 ? c : '?'); }
+            t[k] = 0; rexsh_trace(t, "", 0, 0);
+        }
+    }
+    {   /* cut off at the rectangle, not at its margins: a text wider than the
+         * room between them starts to the left of it (measured: Windows Forms
+         * gives a label one pixel less than it measured, and the first column
+         * of the text was missing) */
+        int sv = (lm || rm) && !(f & (DT_NOCLIP | DT_CALCRECT)) ? SaveDC(dc) : 0;
+        if (sv) IntersectClipRect(dc, rc->left, rc->top, rc->right, rc->bottom);
+        if (wide) ret = text22(dc, (const WCHAR *)s, n, &r, sv ? f | DT_NOCLIP : f, (WCHAR *)s, &used);
+        else ret = atext22(dc, (LPCSTR)s, n, &r, sv ? f | DT_NOCLIP : f, &used);
+        if (sv) RestoreDC(dc, sv);
+    }
     if (f & DT_CALCRECT) { rc->right = r.right + rm; rc->bottom = r.bottom; }
     if (dtp && dtp->cbSize >= sizeof(RX_DTP)) dtp->uiLengthDrawn = (UINT)used;
     return ret;
