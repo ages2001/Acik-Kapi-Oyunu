@@ -1,0 +1,1001 @@
+quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, LGPL 2.1 or later
+
+* filesource.c: plain reads by the I/O thread instead of overlapped ones on a completion port
+  (Windows NT 3.1 has no completion ports, Windows 95 no overlapped files); a flush waits for the
+  read that is going on.
+* filtergraph.c: a filter that renders only a part of a file is taken when no other one renders all
+  of it; VFW_S_AUDIO_NOT_RENDERED and VFW_S_VIDEO_NOT_RENDERED say what is missing.
+* videorenderer.c, window.c: pictures by src/wine/quartz_screen.c; the window paints itself
+  (WM_PAINT: the last picture, the border colour around it), hides the pointer, tells its restored
+  place; full screen keeps the proportions and goes back to the old place; its class has the name
+  it has on Windows.  The default renderer is this one, not the video mixing renderer.
+* systemclock.c: single milliseconds.
+
+--- a/filesource.c
++++ b/filesource.c
+@@ -47,7 +47,13 @@
+ {
+     IMediaSample *sample;
+     DWORD_PTR cookie;
+-    OVERLAPPED ovl;
++    /* RetroExtender: no overlapped I/O - Windows NT 3.1 has no completion
++     * ports and Windows 95 no overlapped files; the I/O thread reads */
++    enum { REQUEST_QUEUED, REQUEST_READING, REQUEST_DONE } state;
++    LONGLONG offset;
++    LONG length;
++    BYTE *data;
++    DWORD size;
+ };
+ 
+ struct async_reader
+@@ -60,13 +66,15 @@
+ 
+     LPOLESTR pszFileName;
+     AM_MEDIA_TYPE mt;
+-    HANDLE file, port, io_thread;
++    HANDLE file, io_thread;
++    CRITICAL_SECTION io_cs;
++    BOOL shutdown;
+     LARGE_INTEGER file_size;
+     CRITICAL_SECTION sample_cs;
+     BOOL flushing;
+     struct request *requests;
+     unsigned int max_requests;
+-    CONDITION_VARIABLE sample_cv;
++    CONDITION_VARIABLE sample_cv, io_cv;
+ };
+ 
+ static const struct strmbase_source_ops source_ops;
+@@ -84,6 +92,31 @@
+ static const IFileSourceFilterVtbl FileSource_Vtbl;
+ static const IAsyncReaderVtbl FileAsyncReader_Vtbl;
+ 
++static HANDLE open_file(const WCHAR *filename)
++{
++    HANDLE file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
++
++    /* (sharing for deleting: not on Windows 95) */
++    if (file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_PARAMETER)
++        file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
++    return file;
++}
++
++/* one reader at a time: the file has one position */
++static BOOL sync_read(struct async_reader *filter, LONGLONG offset, LONG length, BYTE *buffer, DWORD *read_len)
++{
++    LONG high = offset >> 32;
++    BOOL ret = FALSE;
++
++    *read_len = 0;
++    EnterCriticalSection(&filter->io_cs);
++    if (SetFilePointer(filter->file, (LONG)offset, &high, FILE_BEGIN) != INVALID_SET_FILE_POINTER || GetLastError() == NO_ERROR)
++        ret = ReadFile(filter->file, buffer, length, read_len, NULL);
++    LeaveCriticalSection(&filter->io_cs);
++    TRACE("Returning %lu bytes.\n", *read_len);
++    return ret;
++}
++
+ static int byte_from_hex_char(WCHAR c)
+ {
+     if ('0' <= c && c <= '9') return c - '0';
+@@ -211,8 +244,7 @@
+         }
+     }
+ 
+-    if ((file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
+-            OPEN_EXISTING, 0, NULL)) == INVALID_HANDLE_VALUE)
++    if ((file = open_file(filename)) == INVALID_HANDLE_VALUE)
+     {
+         WARN("Failed to open file %s, error %lu.\n", debugstr_w(filename), GetLastError());
+         return FALSE;
+@@ -319,32 +351,31 @@
+ 
+     if (filter->pszFileName)
+     {
+-        unsigned int i;
+-
+         if (filter->source.pin.peer)
+             IPin_Disconnect(filter->source.pin.peer);
+ 
+         IPin_Disconnect(&filter->source.pin.IPin_iface);
+ 
+-        if (filter->requests)
+-        {
+-            for (i = 0; i < filter->max_requests; ++i)
+-                CloseHandle(filter->requests[i].ovl.hEvent);
+-            free(filter->requests);
+-        }
+-        CloseHandle(filter->file);
+         strmbase_source_cleanup(&filter->source);
+ 
+         free(filter->pszFileName);
+         FreeMediaType(&filter->mt);
+     }
+ 
++    EnterCriticalSection(&filter->sample_cs);
++    filter->shutdown = TRUE;
++    WakeConditionVariable(&filter->io_cv);
++    LeaveCriticalSection(&filter->sample_cs);
++    if (filter->io_thread)
++    {
++        WaitForSingleObject(filter->io_thread, INFINITE);
++        CloseHandle(filter->io_thread);
++    }
++    if (filter->file)
++        CloseHandle(filter->file);
++    free(filter->requests);
+     DeleteCriticalSection(&filter->sample_cs);
+-
+-    PostQueuedCompletionStatus(filter->port, 0, 1, NULL);
+-    WaitForSingleObject(filter->io_thread, INFINITE);
+-    CloseHandle(filter->io_thread);
+-    CloseHandle(filter->port);
++    DeleteCriticalSection(&filter->io_cs);
+ 
+     strmbase_filter_cleanup(&filter->filter);
+     free(filter);
+@@ -375,36 +406,32 @@
+ {
+     struct async_reader *filter = arg;
+     struct request *req;
+-    OVERLAPPED *ovl;
+-    ULONG_PTR key;
+-    DWORD size;
+-    BOOL ret;
+-
+-    SetThreadDescription(GetCurrentThread(), L"wine_qz_async_reader_io");
++    unsigned int i;
+ 
+-    for (;;)
++    EnterCriticalSection(&filter->sample_cs);
++    while (!filter->shutdown)
+     {
+-        ret = GetQueuedCompletionStatus(filter->port, &size, &key, &ovl, INFINITE);
+-
+-        if (ret && key)
+-            break;
+-
+-        EnterCriticalSection(&filter->sample_cs);
+-
+-        req = CONTAINING_RECORD(ovl, struct request, ovl);
+-        TRACE("Got sample %Iu.\n", req - filter->requests);
+-        assert(req >= filter->requests && req < filter->requests + filter->max_requests);
+-
+-        if (ret)
+-            WakeConditionVariable(&filter->sample_cv);
+-        else
++        for (i = 0, req = NULL; i < filter->max_requests && filter->requests; ++i)
++        {
++            if (filter->requests[i].sample && filter->requests[i].state == REQUEST_QUEUED
++                    && (!req || filter->requests[i].offset < req->offset))
++                req = &filter->requests[i];
++        }
++        if (!req)
+         {
+-            ERR("GetQueuedCompletionStatus() returned failure, error %lu.\n", GetLastError());
+-            req->sample = NULL;
++            SleepConditionVariableCS(&filter->io_cv, &filter->sample_cs, INFINITE);
++            continue;
+         }
+ 
++        req->state = REQUEST_READING;
+         LeaveCriticalSection(&filter->sample_cs);
++        if (!sync_read(filter, req->offset, req->length, req->data, &req->size))
++            ERR("Failed to read, error %lu.\n", GetLastError());
++        EnterCriticalSection(&filter->sample_cs);
++        req->state = REQUEST_DONE;
++        WakeAllConditionVariable(&filter->sample_cv);
+     }
++    LeaveCriticalSection(&filter->sample_cs);
+ 
+     return 0;
+ }
+@@ -422,9 +449,9 @@
+     object->IAsyncReader_iface.lpVtbl = &FileAsyncReader_Vtbl;
+ 
+     InitializeCriticalSectionEx(&object->sample_cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
++    InitializeCriticalSection(&object->io_cs);
+     InitializeConditionVariable(&object->sample_cv);
+-    object->port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+-    object->io_thread = CreateThread(NULL, 0, io_thread, object, 0, NULL);
++    InitializeConditionVariable(&object->io_cv);
+ 
+     TRACE("Created file source %p.\n", object);
+     *out = &object->filter.IUnknown_inner;
+@@ -452,6 +479,7 @@
+ static HRESULT WINAPI FileSource_Load(IFileSourceFilter * iface, LPCOLESTR pszFileName, const AM_MEDIA_TYPE * pmt)
+ {
+     struct async_reader *This = impl_from_IFileSourceFilter(iface);
++    DWORD size_low, size_high = 0;
+     HANDLE hFile;
+ 
+     TRACE("%p->(%s, %p)\n", This, debugstr_w(pszFileName), pmt);
+@@ -462,14 +490,14 @@
+ 
+     /* open file */
+     /* FIXME: check the sharing values that native uses */
+-    hFile = CreateFileW(pszFileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
++    hFile = open_file(pszFileName);
+ 
+     if (hFile == INVALID_HANDLE_VALUE)
+     {
+         return HRESULT_FROM_WIN32(GetLastError());
+     }
+ 
+-    if (!GetFileSizeEx(hFile, &This->file_size))
++    if ((size_low = GetFileSize(hFile, &size_high)) == INVALID_FILE_SIZE && GetLastError() != NO_ERROR)
+     {
+         WARN("Could not get file size.\n");
+         CloseHandle(hFile);
+@@ -491,9 +519,14 @@
+     strmbase_source_init(&This->source, &This->filter, L"Output", &source_ops);
+     BaseFilterImpl_IncrementPinVersion(&This->filter);
+ 
++    This->file_size.LowPart = size_low;
++    This->file_size.HighPart = size_high;
++    EnterCriticalSection(&This->io_cs);
++    if (This->file)
++        CloseHandle(This->file);
+     This->file = hFile;
++    LeaveCriticalSection(&This->io_cs);
+     This->flushing = FALSE;
+-    This->requests = NULL;
+ 
+     if (!pmt)
+     {
+@@ -655,8 +688,8 @@
+         IMemAllocator *preferred, ALLOCATOR_PROPERTIES *props, IMemAllocator **ret_allocator)
+ {
+     struct async_reader *filter = impl_from_IAsyncReader(iface);
++    struct request *requests;
+     IMemAllocator *allocator;
+-    unsigned int i;
+     HRESULT hr;
+ 
+     TRACE("filter %p, preferred %p, props %p, ret_allocator %p.\n", filter, preferred, props, ret_allocator);
+@@ -678,23 +711,20 @@
+         return hr;
+     }
+ 
+-    if (filter->requests)
+-    {
+-        for (i = 0; i < filter->max_requests; ++i)
+-            CloseHandle(filter->requests[i].ovl.hEvent);
+-        free(filter->requests);
+-    }
+-
+-    filter->max_requests = props->cBuffers;
+-    TRACE("Maximum request count: %u.\n", filter->max_requests);
+-    if (!(filter->requests = calloc(filter->max_requests, sizeof(filter->requests[0]))))
++    if (!(requests = calloc(props->cBuffers, sizeof(*requests))))
+     {
+         IMemAllocator_Release(allocator);
+         return E_OUTOFMEMORY;
+     }
+ 
+-    for (i = 0; i < filter->max_requests; ++i)
+-        filter->requests[i].ovl.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
++    EnterCriticalSection(&filter->sample_cs);
++    free(filter->requests);
++    filter->requests = requests;
++    filter->max_requests = props->cBuffers;
++    LeaveCriticalSection(&filter->sample_cs);
++    TRACE("Maximum request count: %u.\n", filter->max_requests);
++    if (!filter->io_thread)
++        filter->io_thread = CreateThread(NULL, 0, io_thread, filter, 0, NULL);
+ 
+     *ret_allocator = allocator;
+     return S_OK;
+@@ -738,19 +768,16 @@
+     assert(i < filter->max_requests);
+     req = &filter->requests[i];
+ 
+-    req->ovl.Offset = BYTES_FROM_MEDIATIME(start);
+-    req->ovl.OffsetHigh = BYTES_FROM_MEDIATIME(start) >> 32;
++    req->offset = BYTES_FROM_MEDIATIME(start);
++    req->length = BYTES_FROM_MEDIATIME(end - start);
++    req->data = data;
++    req->size = 0;
++    req->state = REQUEST_QUEUED;
++    req->cookie = cookie;
+     /* No reference is taken. */
+-
+-    if (ReadFile(filter->file, data, BYTES_FROM_MEDIATIME(end - start), NULL, &req->ovl)
+-            || GetLastError() == ERROR_IO_PENDING)
+-    {
+-        hr = S_OK;
+-        req->sample = sample;
+-        req->cookie = cookie;
+-    }
+-    else
+-        hr = HRESULT_FROM_WIN32(GetLastError());
++    req->sample = sample;
++    hr = S_OK;
++    WakeConditionVariable(&filter->io_cv);
+ 
+     LeaveCriticalSection(&filter->sample_cs);
+     return hr;
+@@ -780,15 +807,14 @@
+         for (i = 0; i < filter->max_requests; ++i)
+         {
+             struct request *req = &filter->requests[i];
+-            DWORD size;
+ 
+-            if (req->sample && GetOverlappedResult(filter->file, &req->ovl, &size, FALSE))
++            if (req->sample && req->state == REQUEST_DONE)
+             {
+                 REFERENCE_TIME start, end;
+ 
+-                IMediaSample_SetActualDataLength(req->sample, size);
+-                start = MEDIATIME_FROM_BYTES(((ULONGLONG)req->ovl.OffsetHigh << 32) + req->ovl.Offset);
+-                end = start + MEDIATIME_FROM_BYTES(size);
++                IMediaSample_SetActualDataLength(req->sample, req->size);
++                start = MEDIATIME_FROM_BYTES(req->offset);
++                end = start + MEDIATIME_FROM_BYTES(req->size);
+                 IMediaSample_SetTime(req->sample, &start, &end);
+ 
+                 *sample = req->sample;
+@@ -806,27 +832,6 @@
+     return VFW_E_TIMEOUT;
+ }
+ 
+-static BOOL sync_read(HANDLE file, LONGLONG offset, LONG length, BYTE *buffer, DWORD *read_len)
+-{
+-    OVERLAPPED ovl = {0};
+-    BOOL ret;
+-
+-    ovl.hEvent = (HANDLE)((ULONG_PTR)CreateEventW(NULL, TRUE, FALSE, NULL) | 1);
+-    ovl.Offset = (DWORD)offset;
+-    ovl.OffsetHigh = offset >> 32;
+-
+-    *read_len = 0;
+-
+-    ret = ReadFile(file, buffer, length, NULL, &ovl);
+-    if (ret || GetLastError() == ERROR_IO_PENDING)
+-        ret = GetOverlappedResult(file, &ovl, read_len, TRUE);
+-
+-    TRACE("Returning %lu bytes.\n", *read_len);
+-
+-    CloseHandle(ovl.hEvent);
+-    return ret;
+-}
+-
+ static HRESULT WINAPI FileAsyncReader_SyncReadAligned(IAsyncReader *iface, IMediaSample *sample)
+ {
+     struct async_reader *filter = impl_from_IAsyncReader(iface);
+@@ -847,7 +852,7 @@
+     if (SUCCEEDED(hr))
+     {
+         length = BYTES_FROM_MEDIATIME(end_time - start_time);
+-        ret = sync_read(filter->file, BYTES_FROM_MEDIATIME(start_time), length, buffer, &read_len);
++        ret = sync_read(filter, BYTES_FROM_MEDIATIME(start_time), length, buffer, &read_len);
+         if (ret)
+             hr = (read_len == length) ? S_OK : S_FALSE;
+         else if (GetLastError() == ERROR_HANDLE_EOF)
+@@ -873,7 +878,7 @@
+     TRACE("filter %p, offset %s, length %ld, buffer %p.\n",
+             filter, wine_dbgstr_longlong(offset), length, buffer);
+ 
+-    ret = sync_read(filter->file, offset, length, buffer, &read_len);
++    ret = sync_read(filter, offset, length, buffer, &read_len);
+     if (ret)
+         hr = (read_len == length) ? S_OK : S_FALSE;
+     else if (GetLastError() == ERROR_HANDLE_EOF)
+@@ -905,10 +910,14 @@
+     EnterCriticalSection(&filter->sample_cs);
+ 
+     filter->flushing = TRUE;
++    WakeAllConditionVariable(&filter->sample_cv);
+     for (i = 0; i < filter->max_requests; ++i)
++    {
++        /* RetroExtender: the I/O thread may be writing into this sample */
++        while (filter->requests[i].sample && filter->requests[i].state == REQUEST_READING)
++            SleepConditionVariableCS(&filter->sample_cv, &filter->sample_cs, INFINITE);
+         filter->requests[i].sample = NULL;
+-    CancelIoEx(filter->file, NULL);
+-    WakeAllConditionVariable(&filter->sample_cv);
++    }
+ 
+     LeaveCriticalSection(&filter->sample_cs);
+ 
+--- a/filtergraph.c
++++ b/filtergraph.c
+@@ -1087,11 +1087,29 @@
+ static HRESULT autoplug(struct filter_graph *graph, IPin *source, IPin *sink,
+         BOOL render_to_existing, unsigned int recursion_depth);
+ 
++/* RetroExtender: what a pin gives: picture, sound or something else */
++static BOOL pin_has_type(IPin *pin, const GUID *majortype)
++{
++    IEnumMediaTypes *enummt;
++    AM_MEDIA_TYPE *mt;
++    BOOL ret = FALSE;
++
++    if (FAILED(IPin_EnumMediaTypes(pin, &enummt)))
++        return FALSE;
++    if (IEnumMediaTypes_Next(enummt, 1, &mt, NULL) == S_OK)
++    {
++        ret = IsEqualGUID(&mt->majortype, majortype);
++        DeleteMediaType(mt);
++    }
++    IEnumMediaTypes_Release(enummt);
++    return ret;
++}
++
+ static HRESULT autoplug_through_sink(struct filter_graph *graph, IPin *source,
+         IBaseFilter *filter, IPin *middle_sink, IPin *sink,
+         BOOL render_to_existing, unsigned int recursion_depth)
+ {
+-    BOOL any = FALSE, all = TRUE;
++    BOOL any = FALSE, all = TRUE, sound_only = TRUE, picture_only = TRUE;
+     IPin *middle_source, *peer;
+     IEnumPins *source_enum;
+     PIN_DIRECTION dir;
+@@ -1139,6 +1157,13 @@
+         }
+ 
+         hr = autoplug(graph, middle_source, sink, render_to_existing, recursion_depth + 1);
++        if (hr != S_OK && !sink)
++        {
++            if (!pin_has_type(middle_source, &MEDIATYPE_Audio))
++                sound_only = FALSE;
++            if (!pin_has_type(middle_source, &MEDIATYPE_Video))
++                picture_only = FALSE;
++        }
+         IPin_Release(middle_source);
+         if (SUCCEEDED(hr) && sink)
+         {
+@@ -1156,6 +1181,11 @@
+     {
+         if (all)
+             return S_OK;
++        /* RetroExtender: the sound without a sound device, the picture alone */
++        if (any && sound_only)
++            return VFW_S_AUDIO_NOT_RENDERED;
++        if (any && picture_only)
++            return VFW_S_VIDEO_NOT_RENDERED;
+         if (any)
+             return VFW_S_PARTIAL_RENDER;
+     }
+@@ -1254,6 +1284,52 @@
+     return hr;
+ }
+ 
++/* RetroExtender: a filter that renders only a part of a file - an AVI splitter
++ * whose pictures have a codec no decoder is there for - is taken when no other
++ * filter renders all of it.  What it brought into the graph goes out again. */
++#define MAX_BEFORE 64
++static unsigned int filters_before(struct filter_graph *graph, IBaseFilter **before)
++{
++    struct filter *filter;
++    unsigned int count = 0;
++
++    LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
++    {
++        if (count == MAX_BEFORE)
++            break;
++        before[count++] = filter->filter;
++    }
++    return count;
++}
++
++static void remove_added_filters(struct filter_graph *graph, IBaseFilter **before, unsigned int count)
++{
++    struct filter *filter;
++    unsigned int i;
++    BOOL again = TRUE;
++
++    while (again)
++    {
++        again = FALSE;
++        LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
++        {
++            for (i = 0; i < count && before[i] != filter->filter; ++i)
++                ;
++            if (i == count)
++            {
++                again = SUCCEEDED(IFilterGraph2_RemoveFilter(&graph->IFilterGraph2_iface, filter->filter));
++                break;
++            }
++        }
++    }
++}
++
++/* is it only the sound, and is there nothing that could play it? */
++static BOOL partial_is_final(HRESULT hr)
++{
++    return hr == VFW_S_AUDIO_NOT_RENDERED && !waveOutGetNumDevs();
++}
++
+ /* Common helper for IGraphBuilder::Connect() and IGraphBuilder::Render(), which
+  * share most of the same code. Render() calls this with a NULL sink. */
+ static HRESULT autoplug(struct filter_graph *graph, IPin *source, IPin *sink,
+@@ -1266,7 +1342,9 @@
+     IFilterMapper2 *mapper;
+     IBaseFilter *filter;
+     GUID *types = NULL;
+-    IMoniker *moniker;
++    IMoniker *moniker, *partial = NULL;
++    IBaseFilter *before[MAX_BEFORE];
++    unsigned int before_count = filters_before(graph, before);
+     HRESULT hr;
+ 
+     TRACE("Trying to autoplug %p to %p, recursion depth %u.\n", source, sink, recursion_depth);
+@@ -1313,10 +1391,20 @@
+             render_to_existing, 0, NULL, NULL, NULL)))
+         goto out;
+ 
+-    while (IEnumMoniker_Next(enummoniker, 1, &moniker, NULL) == S_OK)
++    for (;;)
+     {
+         IPropertyBag *bag;
+         VARIANT var;
++        BOOL again = FALSE;
++
++        if (IEnumMoniker_Next(enummoniker, 1, &moniker, NULL) != S_OK)
++        {
++            if (!partial)
++                break;
++            moniker = partial;
++            partial = NULL;
++            again = TRUE;
++        }
+ 
+         VariantInit(&var);
+         IMoniker_BindToStorage(moniker, NULL, NULL, &IID_IPropertyBag, (void **)&bag);
+@@ -1336,39 +1424,53 @@
+         }
+ 
+         hr = create_filter(graph, moniker, &filter);
+-        IMoniker_Release(moniker);
+         if (FAILED(hr))
+         {
+             ERR("Failed to create filter for %s, hr %#lx.\n", debugstr_w(V_BSTR(&var)), hr);
+-            VariantClear(&var);
+-            continue;
++            goto next;
+         }
+ 
+         if (callback && FAILED(hr = IAMGraphBuilderCallback_CreatedFilter(callback, filter)))
+         {
+             TRACE("Filter rejected by IAMGraphBuilderCallback::CreatedFilter(), hr %#lx.\n", hr);
+             IBaseFilter_Release(filter);
+-            continue;
++            goto next;
+         }
+ 
+         hr = IFilterGraph2_AddFilter(&graph->IFilterGraph2_iface, filter, V_BSTR(&var));
+-        VariantClear(&var);
+         if (FAILED(hr))
+         {
+             ERR("Failed to add filter, hr %#lx.\n", hr);
+             IBaseFilter_Release(filter);
+-            continue;
++            goto next;
+         }
+ 
+         hr = autoplug_through_filter(graph, source, filter, sink, render_to_existing, recursion_depth);
+-        if (SUCCEEDED(hr))
++        if (hr == S_OK || (SUCCEEDED(hr) && (sink || again || partial_is_final(hr) || before_count == MAX_BEFORE)))
+         {
+             IBaseFilter_Release(filter);
++            VariantClear(&var);
++            IMoniker_Release(moniker);
++            if (partial)
++                IMoniker_Release(partial);
++            IEnumMoniker_Release(enummoniker);
+             goto out;
+         }
+ 
+         IFilterGraph2_RemoveFilter(&graph->IFilterGraph2_iface, filter);
+         IBaseFilter_Release(filter);
++        if (SUCCEEDED(hr))
++        {
++            TRACE("%s renders a part only, hr %#lx.\n", debugstr_w(V_BSTR(&var)), hr);
++            remove_added_filters(graph, before, before_count);
++            if (!partial)
++                IMoniker_AddRef(partial = moniker);
++        }
++next:
++        VariantClear(&var);
++        IMoniker_Release(moniker);
++        if (again)
++            break;
+     }
+     IEnumMoniker_Release(enummoniker);
+ 
+@@ -1442,7 +1544,7 @@
+     IEnumPins* penumpins = NULL;
+     struct filter *filter;
+     HRESULT hr;
+-    BOOL partial = FALSE;
++    HRESULT partial = S_OK;     /* RetroExtender: what is missing */
+     BOOL any = FALSE;
+ 
+     TRACE("(%p/%p)->(%s, %s)\n", This, iface, debugstr_w(lpcwstrFile), debugstr_w(lpcwstrPlayList));
+@@ -1473,7 +1575,7 @@
+                 if (SUCCEEDED(hr))
+                     any = TRUE;
+                 if (hr != S_OK)
+-                    partial = TRUE;
++                    partial = (SUCCEEDED(hr) && partial == S_OK) ? hr : VFW_S_PARTIAL_RENDER;
+             }
+             IPin_Release(ppinreader);
+         }
+@@ -1485,9 +1587,9 @@
+                 ERR("Failed to remove source filter, hr %#lx.\n", hr);
+             hr = VFW_E_CANNOT_RENDER;
+         }
+-        else if (partial)
++        else if (partial != S_OK)
+         {
+-            hr = VFW_S_PARTIAL_RENDER;
++            hr = partial;
+         }
+         else
+         {
+--- a/quartz_private.h
++++ b/quartz_private.h
+@@ -85,7 +85,8 @@
+     RECT src, dst;
+     BOOL default_dst;
+ 
+-    BOOL AutoShow;
++    BOOL AutoShow, hide_cursor;                 /* RetroExtender: the pointer, */
++    LONG border_color, background_palette;      /* ... the colour around the picture */
+     HWND hwnd;
+     HWND hwndDrain;
+     HWND hwndOwner;
+@@ -98,6 +99,7 @@
+ {
+     void (*get_default_rect)(struct video_window *window, RECT *rect);
+     HRESULT (*get_current_image)(struct video_window *window, LONG *size, LONG *image);
++    BOOL (*repaint)(struct video_window *window);       /* RetroExtender: the picture once more */
+ };
+ 
+ void video_window_cleanup(struct video_window *window);
+@@ -106,6 +108,8 @@
+         struct strmbase_filter *filter, struct strmbase_pin *pin, const struct video_window_ops *ops);
+ void video_window_unregister_class(void);
+ 
++#include "quartz_screen.h"      /* RetroExtender */
++
+ HRESULT WINAPI BaseControlWindowImpl_QueryInterface(IVideoWindow *iface, REFIID iid, void **out);
+ ULONG WINAPI BaseControlWindowImpl_AddRef(IVideoWindow *iface);
+ ULONG WINAPI BaseControlWindowImpl_Release(IVideoWindow *iface);
+--- a/systemclock.c
++++ b/systemclock.c
+@@ -26,6 +26,7 @@
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+ 
+ static LONG cookie_counter;
++static LONG clock_count;      /* RetroExtender: while there is a clock timeGetTime() counts single milliseconds */
+ 
+ struct advise_sink
+ {
+@@ -120,6 +121,8 @@
+ 
+         DeleteCriticalSection(&clock->cs);
+         free(clock);
++        if (!InterlockedDecrement(&clock_count))
++            timeEndPeriod(1);
+     }
+     return refcount;
+ }
+@@ -342,6 +345,9 @@
+     list_init(&object->sinks);
+     InitializeCriticalSectionEx(&object->cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+ 
++    if (InterlockedIncrement(&clock_count) == 1)
++        timeBeginPeriod(1);
++
+     TRACE("Created system clock %p.\n", object);
+     *out = &object->IUnknown_inner;
+ 
+--- a/videorenderer.c
++++ b/videorenderer.c
+@@ -48,6 +48,7 @@
+     LONG FullScreenMode;
+ 
+     DWORD saved_style;
++    RECT saved_rect;
+ };
+ 
+ static inline struct video_renderer *impl_from_video_window(struct video_window *iface)
+@@ -96,6 +97,11 @@
+         return hr;
+     }
+ 
++    /* RetroExtender: colours mixed where the display has 16 or 256, only what
++     * has changed (quartz_screen.c) */
++    if (rxq_show(filter->window.hwnd, get_bitmap_header(&filter->renderer.sink.pin.mt), pbSrcStream, &src, &dst))
++        return S_OK;
++
+     dc = GetDC(filter->window.hwnd);
+     StretchDIBits(dc, dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top,
+             src.left, src.top, src.right - src.left, src.bottom - src.top, pbSrcStream,
+@@ -166,9 +172,7 @@
+ 
+     TRACE("(%p)->()\n", This);
+ 
+-    if (This->window.AutoShow)
+-        /* Black it out */
+-        RedrawWindow(This->window.hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE);
++    /* RetroExtender: the last picture stays, as on Windows */
+ }
+ 
+ static void video_renderer_init_stream(struct strmbase_renderer *iface)
+@@ -263,10 +267,19 @@
+     return S_OK;
+ }
+ 
++/* RetroExtender: for WM_PAINT */
++static BOOL video_renderer_repaint(struct video_window *iface)
++{
++    struct video_renderer *filter = impl_from_video_window(iface);
++
++    return filter->renderer.sink.pin.peer && rxq_repaint(iface->hwnd);
++}
++
+ static const struct video_window_ops window_ops =
+ {
+     .get_default_rect = video_renderer_get_default_rect,
+     .get_current_image = video_renderer_get_current_image,
++    .repaint = video_renderer_repaint,
+ };
+ 
+ static HRESULT WINAPI VideoWindow_get_FullScreenMode(IVideoWindow *iface,
+@@ -289,7 +302,7 @@
+     struct video_renderer *filter = impl_from_IVideoWindow(iface);
+     HWND window = filter->window.hwnd;
+ 
+-    FIXME("filter %p, fullscreen %ld.\n", filter, fullscreen);
++    TRACE("filter %p, fullscreen %ld.\n", filter, fullscreen);
+ 
+     if (fullscreen == filter->FullScreenMode)
+         return S_FALSE;
+@@ -297,12 +310,31 @@
+     if (fullscreen)
+     {
+         filter->saved_style = GetWindowLongW(window, GWL_STYLE);
++        GetWindowRect(window, &filter->saved_rect);
++        if (filter->window.hwndOwner)
++            MapWindowPoints(NULL, filter->window.hwndOwner, (POINT *)&filter->saved_rect, 2);
+         ShowWindow(window, SW_HIDE);
+         SetParent(window, NULL);
+         SetWindowLongW(window, GWL_STYLE, WS_POPUP);
+         SetWindowPos(window, HWND_TOP, 0, 0,
+                 GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), SWP_SHOWWINDOW);
+         GetWindowRect(window, &filter->window.dst);
++        /* RetroExtender: the picture keeps its proportions */
++        if (filter->VideoWidth > 0 && filter->VideoHeight > 0)
++        {
++            LONG w = filter->window.dst.right, h = filter->window.dst.bottom;
++            LONG fit = MulDiv(w, filter->VideoHeight, filter->VideoWidth);
++
++            if (fit <= h)
++                SetRect(&filter->window.dst, 0, (h - fit) / 2, w, (h - fit) / 2 + fit);
++            else
++            {
++                fit = MulDiv(h, filter->VideoWidth, filter->VideoHeight);
++                SetRect(&filter->window.dst, (w - fit) / 2, 0, (w - fit) / 2 + fit, h);
++            }
++            filter->window.default_dst = FALSE;
++        }
++        InvalidateRect(window, NULL, FALSE);
+     }
+     else
+     {
+@@ -310,8 +342,11 @@
+         SetParent(window, filter->window.hwndOwner);
+         SetWindowLongW(window, GWL_STYLE, filter->saved_style);
+         GetClientRect(window, &filter->window.dst);
+-        SetWindowPos(window, 0, filter->window.dst.left, filter->window.dst.top,
+-                filter->window.dst.right, filter->window.dst.bottom, SWP_NOZORDER | SWP_SHOWWINDOW);
++        /* RetroExtender: back to where the window was */
++        filter->window.default_dst = TRUE;
++        SetWindowPos(window, 0, filter->saved_rect.left, filter->saved_rect.top, filter->saved_rect.right - filter->saved_rect.left,
++                filter->saved_rect.bottom - filter->saved_rect.top, SWP_NOZORDER | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
++        GetClientRect(window, &filter->window.dst);
+     }
+     filter->FullScreenMode = fullscreen;
+ 
+@@ -503,10 +538,7 @@
+ 
+ HRESULT video_renderer_default_create(IUnknown *outer, IUnknown **out)
+ {
+-    HRESULT hr;
+-
+-    if (SUCCEEDED(hr = vmr7_create(outer, out)))
+-        return hr;
+-
++    /* RetroExtender: the video mixing renderer needs a display driver with
++     * DirectDraw; systems with one have a DirectShow of their own */
+     return video_renderer_create(outer, out);
+ }
+--- a/window.c
++++ b/window.c
+@@ -24,13 +24,53 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+ 
+-static const WCHAR class_name[] = L"wine_quartz_window";
++static const WCHAR class_name[] = L"VideoRenderer";      /* RetroExtender: its name on Windows */
+ 
+ static inline struct video_window *impl_from_IVideoWindow(IVideoWindow *iface)
+ {
+     return CONTAINING_RECORD(iface, struct video_window, IVideoWindow_iface);
+ }
+ 
++/* RetroExtender: Wine's window has no WM_PAINT: what covered a paused film
++ * stayed, and so did what was around the picture */
++static void paint_window(struct video_window *window)
++{
++    PAINTSTRUCT ps;
++    HBRUSH brush;
++    RECT client;
++    BOOL shown;
++    HDC dc;
++
++    if (!(dc = BeginPaint(window->hwnd, &ps)))
++        return;
++    shown = window->ops->repaint && window->ops->repaint(window);
++    GetClientRect(window->hwnd, &client);
++    if ((brush = CreateSolidBrush(window->border_color & 0xffffff)))
++    {
++        const RECT *dst = &window->dst;
++
++        if (!shown)
++            FillRect(dc, &client, brush);
++        else
++        {
++            RECT part[4];
++            unsigned int i;
++
++            SetRect(&part[0], 0, 0, client.right, dst->top);
++            SetRect(&part[1], 0, dst->bottom, client.right, client.bottom);
++            SetRect(&part[2], 0, dst->top, dst->left, dst->bottom);
++            SetRect(&part[3], dst->right, dst->top, client.right, dst->bottom);
++            for (i = 0; i < ARRAY_SIZE(part); ++i)
++            {
++                if (part[i].right > part[i].left && part[i].bottom > part[i].top)
++                    FillRect(dc, &part[i], brush);
++            }
++        }
++        DeleteObject(brush);
++    }
++    EndPaint(window->hwnd, &ps);
++}
++
+ static LRESULT CALLBACK WndProcW(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+ {
+     struct video_window *window = (struct video_window *)GetWindowLongPtrW(hwnd, 0);
+@@ -72,6 +112,26 @@
+     case WM_SIZE:
+         if (window->default_dst)
+             GetClientRect(window->hwnd, &window->dst);
++        InvalidateRect(hwnd, NULL, FALSE);
++        break;
++    case WM_ERASEBKGND:
++        return 1;
++    case WM_PAINT:
++        paint_window(window);
++        return 0;
++    case WM_QUERYNEWPALETTE:
++        InvalidateRect(hwnd, NULL, FALSE);
++        return 1;
++    case WM_PALETTECHANGED:
++        if ((HWND)wparam != hwnd)
++            InvalidateRect(hwnd, NULL, FALSE);
++        break;
++    case WM_SETCURSOR:
++        if (window->hide_cursor && LOWORD(lparam) == HTCLIENT)
++        {
++            SetCursor(NULL);
++            return TRUE;
++        }
+         break;
+     case WM_QUARTZ_DESTROY:
+         DestroyWindow(hwnd);
+@@ -101,6 +161,8 @@
+ 
+     winclass.lpfnWndProc = WndProcW;
+     winclass.cbWndExtra = sizeof(window);
++    winclass.style = CS_DBLCLKS;
++    winclass.hCursor = LoadCursorW(NULL, (const WCHAR *)IDC_ARROW);
+     winclass.lpszClassName = class_name;
+     if (!RegisterClassW(&winclass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+     {
+@@ -338,7 +400,9 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("window %p, palette %ld, stub!\n", This, BackgroundPalette);
++    TRACE("window %p, palette %ld.\n", This, BackgroundPalette);
++
++    This->background_palette = BackgroundPalette;
+ 
+     return S_OK;
+ }
+@@ -347,7 +411,11 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p): stub !!!\n", This, iface, pBackgroundPalette);
++    TRACE("window %p, palette %p.\n", This, pBackgroundPalette);
++
++    if (!pBackgroundPalette)
++        return E_POINTER;
++    *pBackgroundPalette = This->background_palette;
+ 
+     return S_OK;
+ }
+@@ -549,7 +617,11 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p): stub !!!\n", This, iface, Color);
++    TRACE("window %p, colour %p.\n", This, Color);
++
++    if (!Color)
++        return E_POINTER;
++    *Color = This->border_color;
+ 
+     return S_OK;
+ }
+@@ -560,6 +632,9 @@
+ 
+     TRACE("window %p, colour %#lx.\n", This, Color);
+ 
++    This->border_color = Color;
++    InvalidateRect(This->hwnd, NULL, FALSE);
++
+     return S_OK;
+ }
+ 
+@@ -686,8 +761,18 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p, %p, %p, %p): stub !!!\n", This, iface, pLeft, pTop, pWidth, pHeight);
++    WINDOWPLACEMENT placement = {.length = sizeof(placement)};
+ 
++    TRACE("window %p, left %p, top %p, width %p, height %p.\n", This, pLeft, pTop, pWidth, pHeight);
++
++    if (!pLeft || !pTop || !pWidth || !pHeight)
++        return E_POINTER;
++    if (!GetWindowPlacement(This->hwnd, &placement))
++        return E_FAIL;
++    *pLeft = placement.rcNormalPosition.left;
++    *pTop = placement.rcNormalPosition.top;
++    *pWidth = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
++    *pHeight = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
+     return S_OK;
+ }
+ 
+@@ -695,7 +780,11 @@
+ {
+     struct video_window *window = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("window %p, hide %ld, stub!\n", window, hide);
++    TRACE("window %p, hide %ld.\n", window, hide);
++
++    if (hide != OAFALSE && hide != OATRUE)
++        return E_INVALIDARG;
++    window->hide_cursor = hide != OAFALSE;
+ 
+     return S_OK;
+ }
+@@ -704,7 +793,11 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p): stub !!!\n", This, iface, CursorHidden);
++    TRACE("window %p, hidden %p.\n", This, CursorHidden);
++
++    if (!CursorHidden)
++        return E_POINTER;
++    *CursorHidden = This->hide_cursor ? OATRUE : OAFALSE;
+ 
+     return S_OK;
+ }

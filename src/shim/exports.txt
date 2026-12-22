@@ -3579,6 +3579,8 @@ GetPropW                                 rex_GetPropW
 GetPropA                                 rex_GetPropA
 RemovePropW                              rex_RemovePropW
 RemovePropA                              rex_RemovePropA
+# shimapi280.c: class objects of the classes REXSHIM adds (DirectX, DirectShow)
+RexCoGetClassObject                      rex_RexCoGetClassObject
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

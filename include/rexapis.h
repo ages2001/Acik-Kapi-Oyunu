@@ -901,6 +901,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 112 */
     /* batch 188: window properties named by a global atom on NT 3.x */
     "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
+    /* batch 280: class objects of the classes REXSHIM adds (DirectX, DirectShow) */
+    "RexCoGetClassObject",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
