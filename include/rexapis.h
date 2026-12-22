@@ -1118,6 +1118,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlNormalizeString", "RtlIsNormalizedString", "RtlIdnToAscii", "RtlIdnToUnicode", "RtlIdnToNameprepUnicode", "RtlLocaleNameToLcid", "RtlLcidToLocaleName", "RtlIsValidLocaleName",
     /* batch 63: what later systems tell of a process */
     "RtlGetNativeSystemInformation",
+    /* batch 247: small answers of 9x: the user's name without a logon */
+    "GetUserNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

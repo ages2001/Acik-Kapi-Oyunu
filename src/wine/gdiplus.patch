@@ -183,3 +183,14 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      free(glyph_indices);
  }
  
+--- a/region.c
++++ b/region.c
+@@ -20,6 +20,8 @@
+ 
+ #include <assert.h>
+ #include <stdarg.h>
++float __cdecl fmaxf(float, float);      /* (musl's: MSVCRT.DLL has none) */
++float __cdecl fminf(float, float);
+ 
+ #include "windef.h"
+ #include "winbase.h"

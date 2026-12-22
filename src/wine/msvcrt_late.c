@@ -25,6 +25,7 @@
 #include <winbase.h>
 #include <winuser.h>
 #include <wincon.h>
+#include <stdio.h>
 
 /* ---- found at the first call ---- */
 static FARPROC late(HMODULE *m, const char *dll, const char *name) { if (!*m) *m = LoadLibraryA(dll); return *m ? GetProcAddress(*m, name) : NULL; }
