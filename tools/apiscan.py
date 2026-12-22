@@ -36,6 +36,7 @@ import collections
 import datetime
 import gzip
 import hashlib
+import mmap
 import os
 import re
 import shutil
@@ -43,6 +44,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -71,6 +73,20 @@ def b36(n):
 # ---------------------------------------------------------------------------
 class NotPE(Exception):
     pass
+
+
+class Map(mmap.mmap):
+    """a file as bytes, without reading it (an installer can have a gigabyte)"""
+
+    def __new__(cls, f):
+        with open(f, "rb") as fh:
+            return super().__new__(cls, fh.fileno(), 0, access=mmap.ACCESS_READ)
+
+    def index(self, x, a=0):
+        r = self.find(x, a)
+        if r < 0:
+            raise ValueError("not found")
+        return r
 
 
 class Image:
@@ -494,7 +510,7 @@ def looked_up(img, api, imported, own):
         if s and s not in imported and s not in own and m.start(1) not in img.names:
             cand.setdefault(s, []).append(m.start(1))
     # Go: strings without an end mark, {address, length} pairs in the data
-    go = b"Go build ID" in d[:0x2000] or b"\xff Go buildinf:" in d or b"runtime.goexit" in d
+    go = b"Go build ID" in d[:0x2000] or d.find(b"\xff Go buildinf:") >= 0 or d.find(b"runtime.goexit") >= 0
     out = set()
     if cand:
         va = {}
@@ -780,23 +796,23 @@ def unpack(f, out, depth=0, log=None):
     if k == "msi":
         r = run(["msiextract", "-C", out, f]) if tool("msiextract") else None
         if (r is None or r.returncode or not any(fs for _, _, fs in os.walk(out))) and SEVEN:
-            r = run([SEVEN, "x", "-y", "-bso0", "-bsp0", "-o" + out, f])
+            r = run([SEVEN, "x", "-mmt=1", "-y", "-bso0", "-bsp0", "-o" + out, f])
         return True
     if k in ("zip", "7z", "cab", "arc", "stream"):
-        r = run([SEVEN, "x", "-y", "-bso0", "-bsp0", "-o" + out, "-p-", f])
+        r = run([SEVEN, "x", "-mmt=1", "-y", "-bso0", "-bsp0", "-o" + out, "-p-", f])
         if r.returncode > 1:
             said("7z: %s: %s" % (os.path.basename(f), r.stdout.decode("latin1").strip().split("\n")[-1][:200]))
         if k == "stream":                                        # .tar inside
             for x in os.listdir(out):
                 p = os.path.join(out, x)
                 if os.path.isfile(p) and (x.endswith(".tar") or run([SEVEN, "l", p]).stdout.find(b"Type = tar") >= 0):
-                    run([SEVEN, "x", "-y", "-bso0", "-bsp0", "-o" + out, p])
+                    run([SEVEN, "x", "-mmt=1", "-y", "-bso0", "-bsp0", "-o" + out, p])
                     os.unlink(p)
         if k == "arc":                                           # rpm: cpio inside; deb: data.tar.*
             for x in os.listdir(out):
                 p = os.path.join(out, x)
                 if os.path.isfile(p) and (x.endswith((".cpio", ".tar")) or x.startswith("data.tar") or ".cpio." in x):
-                    unpack(p, out, depth + 1, log) if kind_of(p) else run([SEVEN, "x", "-y", "-bso0", "-bsp0", "-o" + out, p])
+                    unpack(p, out, depth + 1, log) if kind_of(p) else run([SEVEN, "x", "-mmt=1", "-y", "-bso0", "-bsp0", "-o" + out, p])
                     if os.path.exists(p):
                         os.unlink(p)
         return True
@@ -815,9 +831,8 @@ def unpack(f, out, depth=0, log=None):
     over = (ct if cs and end <= ct <= size else size) - end
     if over < 20000 and im.dirs[2][1] < 200000 and b".wixburn" not in d[:4096]:
         return False
-    with open(f, "rb") as fh:
-        d = fh.read() if size < 900 << 20 else b""
-    if over > 20000 and (b"Inno Setup" in d[:4 << 20] or b"Inno Setup Setup Data" in d):
+    d = Map(f)
+    if over > 20000 and (b"Inno Setup" in d[:4 << 20] or d.find(b"Inno Setup Setup Data") >= 0):
         r = run(["innoextract", "-s", "-m", "-d", out, f])
         if r.returncode == 0:
             return True
@@ -830,7 +845,7 @@ def unpack(f, out, depth=0, log=None):
             a = []
             if ty[0] == "PE":                                    # the archive behind the program part
                 a = ["-t#"] if ty[-1] not in ("Nsis", "7z", "zip", "Cab", "Rar", "Rar5") else []
-            r = run([SEVEN, "x", "-y", "-bso0", "-bsp0", "-o" + out, "-p-"] + a + [f])
+            r = run([SEVEN, "x", "-mmt=1", "-y", "-bso0", "-bsp0", "-o" + out, "-p-"] + a + [f])
             if any(fs for _, _, fs in os.walk(out)):
                 return True
     # archives stored whole inside the program (bundles, self-extractors, resources)
@@ -851,7 +866,8 @@ def unpack(f, out, depth=0, log=None):
             if ln > 20000:
                 p = os.path.join(out, "part%d%s" % (got, ext))
                 with open(p, "wb") as fh:
-                    fh.write(d[i:i + ln])
+                    for q in range(i, i + ln, 1 << 20):
+                        fh.write(d[q:min(q + (1 << 20), i + ln)])
                 got += 1
                 n += 1
                 if ext != ".cab":
@@ -917,15 +933,15 @@ def clean(name):
 
 def scan_image(path, api, log):
     """one line of the data file: what this image needs"""
-    with open(path, "rb") as fh:
-        d = fh.read()
+    if os.path.getsize(path) < 0x200:
+        raise NotPE
+    d = Map(path)
     fl = ""
     im = Image(d)
     if any(s[5] in (b"UPX0", b"UPX1") for s in im.sec) or b"UPX!" in d[:0x1000]:
         t = path + ".upx"
         if tool("upx") and run(["upx", "-q", "-d", "-o", t, path]).returncode == 0:
-            with open(t, "rb") as fh:
-                d = fh.read()
+            d = Map(t)
             im = Image(d)
             fl = "U"
         if os.path.exists(t):
@@ -964,7 +980,7 @@ def scan_image(path, api, log):
                         f += x
                         break
             use["p"].add((dll, f))
-    if names & {"GetProcAddress", "LdrGetProcedureAddress", "GetProcAddressForCaller"} or b"GetProcAddress\0" in d:
+    if names & {"GetProcAddress", "LdrGetProcedureAddress", "GetProcAddressForCaller"} or d.find(b"GetProcAddress\0") >= 0:
         fl += "g"
         for dll, f in looked_up(im, api, names, im.exports()):
             use["l"].add((dll, f))
@@ -1095,8 +1111,19 @@ def remote_zip(url, pattern, out, log):
     return size
 
 
+SLOW = {"community.chocolatey.org": 20}
+
+
+def free_mb():
+    try:
+        with open("/proc/meminfo") as fh:
+            return int(re.search(r"MemAvailable:\s*(\d+)", fh.read()).group(1)) >> 10
+    except (OSError, AttributeError):
+        return 1 << 20
+
+
 def fetch(ids, corpus, api, tmp, log, force=False):
-    lst = read_list()
+    lst, last = read_list(), ""
     for x in os.listdir(tmp):                                    # what a run that was stopped left behind
         if x.startswith("f_"):
             shutil.rmtree(os.path.join(tmp, x), ignore_errors=True)
@@ -1107,6 +1134,12 @@ def fetch(ids, corpus, api, tmp, log, force=False):
         if i in corpus.progs and not force and not ids:
             continue
         name, ver, kind, url, o = lst[i]
+        while free_mb() < 1800:                                  # the machine is shared: others' work first
+            time.sleep(20)
+        host = url.split("/")[2]
+        if host in SLOW and host == last:                        # these ask for slow visitors: one package, then a pause
+            time.sleep(SLOW[host])
+        last = host
         w = tempfile.mkdtemp(dir=tmp, prefix="f_")
         tempfile.tempdir = w
         try:
@@ -1143,8 +1176,8 @@ def fetch(ids, corpus, api, tmp, log, force=False):
             corpus.progs[i] = pr
             corpus.save()
             log("%-14s %-34s %-12s %-8s %4d images, %5d MB" % (i, name[:34], ver[:12], pr.arch, len(pr.images), pr.size >> 20))
-        except OSError as e:
-            log("%s: %s" % (i, e))
+        except (OSError, MemoryError, ValueError, struct.error) as e:
+            log("%s: %s %s" % (i, type(e).__name__, e))
         finally:
             shutil.rmtree(w, ignore_errors=True)
 
@@ -1341,7 +1374,7 @@ def main():
     a = ap.parse_args()
     if a.cmd in ("fetch", "scan"):                               # (a machine others use too)
         import resource
-        resource.setrlimit(resource.RLIMIT_DATA, (700 << 20, 700 << 20))
+        resource.setrlimit(resource.RLIMIT_DATA, (450 << 20, 450 << 20))
     log = lambda s: (print(s), sys.stdout.flush())
     if a.cmd == "winapi":
         return build_winapi(a.args[0])

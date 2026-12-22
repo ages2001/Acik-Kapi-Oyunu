@@ -88,7 +88,7 @@ static void text85(HWND h)
     if (!dc) return;
     f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0);
     if (f) of = (HFONT)SelectObject(dc, f);
-    br = par ? (HBRUSH)SendMessageA(par, WM_CTLCOLORBTN, (WPARAM)dc, (LPARAM)h) : NULL;
+    br = par ? (HBRUSH)SendMessageA(par, WM_CTLCOLORBTN, (WPARAM)dc, (LPARAM)h) : NULL;      /* (becomes WM_CTLCOLORSTATIC on its way, shimapi80.c) */
     SetRect(&tr, x, 0, rc.right, rc.bottom);
     if (br) FillRect(dc, &tr, br);
     else { HBRUSH b = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); FillRect(dc, &tr, b); DeleteObject(b); SetBkColor(dc, GetSysColor(COLOR_WINDOW)); SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT)); }
@@ -291,3 +291,34 @@ void rexsh_mlbuttons(HWND dlg)
 {
     if (dlg && nt3x85()) EnumChildWindows(dlg, each85, 0);
 }
+
+/* ---- the background of an owner-drawn button ----
+ * Since Windows 95 / NT 4.0 the button clears it with the brush its parent
+ * answers to WM_CTLCOLORBTN.  NT 3.1's button does not ask: it takes the
+ * brush that the last button painted on the whole desktop got (measured: a
+ * probe and WINSRV.DLL, which keeps that brush in one variable) - the link on
+ * the last page of NSIS's wizards, an owner-drawn button on a white page,
+ * stood on a grey strip because "Finish" had been painted before it. */
+typedef LRESULT (CALLBACK *RX85_SUB)(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+BOOL WINAPI rex_SetWindowSubclass(HWND w, RX85_SUB fn, UINT_PTR id, DWORD_PTR ref);       /* shimapi19.c */
+BOOL WINAPI rex_RemoveWindowSubclass(HWND w, RX85_SUB fn, UINT_PTR id);
+LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK own85(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    (void)id; (void)ref;
+    if (m == WM_ERASEBKGND && w && (GetWindowLongA(h, GWL_STYLE) & 0x0F) == BS_OWNERDRAW) {
+        HWND p = GetParent(h); RECT r; HBRUSH b = p ? (HBRUSH)SendMessageA(p, WM_CTLCOLORBTN, w, (LPARAM)h) : NULL;
+        if (b) { GetClientRect(h, &r); FillRect((HDC)w, &r, b); return 1; }
+    }
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, own85, 85);
+    return rex_DefSubclassProc(h, m, w, l);
+}
+/* called for each button of a dialog, each one a program creates, and when a style is changed to BS_OWNERDRAW */
+void rexsh_ownbutton(HWND h)
+{
+    char c[16];
+    if (nt3x85() && (GetWindowLongA(h, GWL_STYLE) & (WS_CHILD | 0x0F)) == (WS_CHILD | BS_OWNERDRAW) && GetClassNameA(h, c, sizeof c) && !lstrcmpiA(c, "Button"))
+        rex_SetWindowSubclass(h, own85, 85, 0);
+}
+static BOOL CALLBACK ownenum85(HWND h, LPARAM l) { (void)l; rexsh_ownbutton(h); return TRUE; }
+void rexsh_ownbuttons(HWND dlg) { EnumChildWindows(dlg, ownenum85, 0); }

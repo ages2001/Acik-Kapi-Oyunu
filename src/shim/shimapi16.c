@@ -758,6 +758,8 @@ HRESULT rexsh_nlm_create(const GUID *clsid, const GUID *iid, void **out);    /* 
 HRESULT rexsh_link_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi51.c */
 HRESULT rexsh_netcfg_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi168.c */
 HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out);     /* shimapi120.c */
+HRESULT rexsh_dshow_create(const GUID *clsid, const GUID *iid, void **out);  /* shimapi280.c */
+HRESULT rexsh_class_object(const GUID *clsid, const GUID *iid, void **out);
 REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out)
 {
     HRESULT hr;
@@ -776,5 +778,51 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_dx_create(clsid, iid, out);                       /* DirectDraw, DirectSound, DirectInput (shimapi120.c) */
     if (hr != RX_NOCLASS) return hr;
+    hr = rexsh_dshow_create(clsid, iid, out);                    /* DirectShow (shimapi280.c) */
+    if (hr != RX_NOCLASS) return hr;
     return rexsh_nlm_create(clsid, iid, out);                    /* CLSID_NetworkListManager (shimapi147.c) */
+}
+
+/* A class factory for the same classes: .NET's runtime, ATL and others ask
+ * CoGetClassObject and create the object through it (measured on NT 3.1:
+ * Windows Forms' OpenFileDialog, "Retrieving the COM class factory for
+ * component with CLSID {DC1C5A9C-...} failed", 80040154). */
+static const GUID RX_IID_IClassFactory = { 0x00000001, 0x0000, 0x0000, { 0xC0,0,0,0,0,0,0,0x46 } };
+typedef struct rx_fac { const void *v; LONG ref; GUID cls; } rx_fac;
+static HRESULT WINAPI fac_QI(rx_fac *t, const GUID *iid, void **out)
+{
+    if (!out) return RX_POINTER;
+    if (iid && (guid_eq(iid, &RX_IID_IUnknown) || guid_eq(iid, &RX_IID_IClassFactory))) { InterlockedIncrement(&t->ref); *out = t; return S_OK; }
+    *out = NULL;
+    return RX_NOIFACE;
+}
+static ULONG WINAPI fac_AddRef(rx_fac *t) { return (ULONG)InterlockedIncrement(&t->ref); }
+static ULONG WINAPI fac_Release(rx_fac *t) { LONG r = InterlockedDecrement(&t->ref); if (!r) HeapFree(GetProcessHeap(), 0, t); return (ULONG)r; }
+static HRESULT WINAPI fac_Create(rx_fac *t, void *outer, const GUID *iid, void **out)
+{
+    if (!out) return RX_POINTER;
+    *out = NULL;
+    if (outer) return (HRESULT)0x80040110L;                      /* CLASS_E_NOAGGREGATION */
+    return rex_RexCoCreateInstance(&t->cls, iid, out);
+}
+static HRESULT WINAPI fac_Lock(rx_fac *t, BOOL on) { (void)t; (void)on; return S_OK; }
+static const void *const g_fac_vtbl[] = { (void *)fac_QI, (void *)fac_AddRef, (void *)fac_Release, (void *)fac_Create, (void *)fac_Lock };
+REXAPI HRESULT WINAPI rex_RexGetClassObject(const GUID *clsid, const GUID *iid, void **out)
+{
+    void *o = NULL; rx_fac *f; HRESULT hr;
+    if (!out) return RX_POINTER;
+    *out = NULL;
+    if (!clsid || !iid) return RX_INVALID;
+    hr = rexsh_class_object(clsid, iid, out);                    /* DirectX's, DirectShow's own (shimapi280.c) */
+    if (hr != RX_NOCLASS) return hr;
+    *out = NULL;
+    hr = rex_RexCoCreateInstance(clsid, &RX_IID_IUnknown, &o);   /* one of ours? */
+    if (hr < 0 || !o) return RX_NOCLASS;
+    (*(ULONG (WINAPI ***)(void *))o)[2](o);
+    f = (rx_fac *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *f);
+    if (!f) return RX_OOM;
+    f->v = g_fac_vtbl; f->ref = 1; f->cls = *clsid;
+    hr = fac_QI(f, iid, out);
+    fac_Release(f);
+    return hr;
 }

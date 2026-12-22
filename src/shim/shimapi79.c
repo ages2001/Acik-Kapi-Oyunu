@@ -513,19 +513,6 @@ REXAPI void WINAPI rex_PathStripPathA(LPSTR p)
     LPSTR f = rex_PathFindFileNameA(p);
     if (f && f != p) memmove(p, f, lstrlenA(f) + 1);
 }
-REXAPI BOOL WINAPI rex_PathStripToRootA(LPSTR p)
-{
-    if (!p) return FALSE;
-    if (p[0] && p[1] == ':') { if (p[2] == '\\') p[3] = 0; else p[2] = 0; return TRUE; }
-    if (p[0] == '\\' && p[1] == '\\') {
-        char *x = strchr(p + 2, '\\');
-        if (x) { x = strchr(x + 1, '\\'); if (x) *x = 0; }
-        return TRUE;
-    }
-    if (p[0] == '\\') { p[1] = 0; return TRUE; }
-    p[0] = 0;
-    return FALSE;
-}
 REXAPI void WINAPI rex_PathQuoteSpacesA(LPSTR p)
 {
     int n;

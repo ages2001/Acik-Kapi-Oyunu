@@ -245,8 +245,6 @@ U void WINAPI rexu_OutputDebugStringW(LPCWSTR s)
 U int WINAPI rexu_lstrlenW(LPCWSTR s){ int n=0; if(s) while(s[n]) n++; return n; }
 U LPWSTR WINAPI rexu_lstrcpyW(LPWSTR d, LPCWSTR s){ LPWSTR r=d; while((*d++=*s++)!=0); return r; }
 U LPWSTR WINAPI rexu_lstrcatW(LPWSTR d, LPCWSTR s){ LPWSTR r=d; while(*d)d++; while((*d++=*s++)!=0); return r; }
-U int WINAPI rexu_lstrcmpiW(LPCWSTR a, LPCWSTR b)
-{ char x[1024],y[1024]; w2a(a,x,sizeof x); w2a(b,y,sizeof y); return lstrcmpiA(x,y); }
 
 /* ======================================================================== */
 /*  advapi32 - registry (names + REG_SZ data conversion)                    */

@@ -246,8 +246,13 @@ static int put_zero(FILE *of, u32 n)
 }
 static int g_keeptail;
 void rexpe_set_keeptail(int on) { g_keeptail = on; }
+static u32 g_newbase;
+static int pe_move(PEV *v, u32 newbase);
+void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
+static void (*g_note)(const char *, const char *);
+void rexpe_set_note(void (*fn)(const char *what, const char *detail)) { g_note = fn; }
 /* the changed image as a new file with one section more: the bytes in memory,
  * the rest of the input file as it is, and the section's len bytes at offset
  * at, filled up to raw */
@@ -913,6 +918,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     memset(preskip, 0, sizeof preskip);
     rc = pe_open(infile, &v, err, errsz);
     if (rc != REXPE_OK) return rc;
+    if (g_newbase) pe_move(&v, g_newbase);           /* (one that cannot be moved stays where it is) */
     tsz = v.is64 ? 8u : 4u;
     impdir_rva = v.dd[DDIR_IMPORT].VirtualAddress;
     if (!impdir_rva) { pe_close(&v); seterr(err,errsz,"no import directory"); return REXPE_ERR_NOIMPORT; }
@@ -1072,6 +1078,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
                     while (dll[L] && dll[L] != '.' && q2 + L < 90) { unk[q2 + L] = dll[L]; L++; }
                     unk[q2 + L] = 0;
                     nm = unk;
+                    if (g_note) g_note("import by a number without a name", unk);
                 }
                 blob_align(&bl, 2);
                 hn = secVA + bl.len;
@@ -1554,6 +1561,35 @@ int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
     return REXPE_OK;
 }
 
+/* Windows 95 / 98 / ME commit the pages of a stack one by one, when the page
+ * below is touched for the first time.  Its exception dispatcher cannot do
+ * that for itself: an exception raised with less room left in the page than
+ * the dispatcher needs ends the program ("invalid page fault in KERNEL32.DLL
+ * at bff858cd", measured on Windows 95 with Notepad++ 8.9.9.1 in a new
+ * thread).  A program built today has one page to begin with and raises
+ * exceptions all the time.  So more of its stack is there from the start,
+ * for the first thread and for every thread created without a size. */
+int rexpe_stack_commit(const char *path, unsigned long min)
+{
+    PEV v; int rc; u32 *res, *com; FILE *of;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    if (v.is64) { pe_close(&v); return REXPE_ERR_NOTFOUND; }
+    res = (u32 *)(v.opt + 72); com = (u32 *)(v.opt + 76);
+    if (min > *res / 2) min = *res / 2;
+    min &= ~0xFFFUL;
+    if (*com < min) {
+        *com = (u32)min;
+        of = fopen(path, "r+b");
+        if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
+        fseek(of, (long)((u8 *)com - v.base), SEEK_SET);
+        fwrite(com, 4, 1, of);
+        fclose(of);
+    }
+    pe_close(&v);
+    return REXPE_OK;
+}
+
 /* NT 3.1's LdrFindResource_U tries a list of languages (the one asked for, its primary, 0,
  * 0x400, 0x800, the thread's, the defaults, 0x409, "the first") with a binary search per
  * language.  When a search runs out of entries on its "lower half" side instead of ending on
@@ -1748,47 +1784,58 @@ static u8 *fix_at(PEV *v, u32 rva, u32 n)
     return NULL;
 }
 
-int rexpe_rebase(const char *path, unsigned long newbase, int *changed)
+/* every entry of the relocation table applied to the image in memory, and its
+ * new address into the header.  Two passes: first only look (an entry that
+ * cannot be applied leaves the image untouched), then apply. */
+static int pe_move(PEV *v, u32 newbase)
 {
-    PEV v; int rc; u32 old, delta, pos = 0, dsz; long ro; u8 *rel; int pass;
-    if (changed) *changed = 0;
-    rc = pe_open2(path, &v, NULL, 0, 1);
-    if (rc != REXPE_OK) return rc;
-    if (v.is64 || (v.fh->Characteristics & 0x0001) || (newbase & 0xFFFFUL)) { pe_close(&v); return REXPE_ERR_FORMAT; }
-    old = *(u32 *)(v.opt + 28);
-    delta = (u32)newbase - old;
-    if (!delta) { pe_close(&v); return REXPE_OK; }
-    dsz = (v.nrva > 5 && v.dd[5].VirtualAddress) ? v.dd[5].Size : 0;
-    ro = dsz ? rva2off(&v, v.dd[5].VirtualAddress) : -1;
-    if (dsz && (ro < 0 || ro + (long)dsz > v.size)) { pe_close(&v); return REXPE_ERR_FORMAT; }
-    rel = dsz ? v.base + ro : NULL;
-    /* two passes over the table: first only look (an entry that cannot be
-     * applied in the file leaves the file untouched), then apply */
+    u32 delta, pos, dsz; long ro; u8 *rel; int pass;
+    if (v->is64 || (v->fh->Characteristics & 0x0001) || (newbase & 0xFFFFUL)) return REXPE_ERR_FORMAT;
+    delta = newbase - *(u32 *)(v->opt + 28);
+    if (!delta) return REXPE_OK;
+    dsz = (v->nrva > 5 && v->dd[5].VirtualAddress) ? v->dd[5].Size : 0;
+    ro = dsz ? rva2off(v, v->dd[5].VirtualAddress) : -1;
+    if (dsz && (ro < 0 || ro + (long)dsz > v->size)) return REXPE_ERR_FORMAT;
+    rel = dsz ? v->base + ro : NULL;
     for (pass = 0; pass < 2; pass++) {
         for (pos = 0; pos + 8 <= dsz; ) {
-            u32 page = *(u32 *)(rel + pos), bsz = *(u32 *)(rel + pos + 4), k, n;
+            u32 page = *(u32 *)(rel + pos), bsz = *(u32 *)(rel + pos + 4), k, n; u8 *pg;
             if (!bsz) break;                               /* padding at the end of the table */
-            if (bsz < 8 || (bsz & 1) || pos + bsz > dsz) { pe_close(&v); return REXPE_ERR_FORMAT; }
+            if (bsz < 8 || (bsz & 1) || pos + bsz > dsz) return REXPE_ERR_FORMAT;
             n = (bsz - 8) / 2;
+            pg = fix_at(v, page, 0x1000);                  /* the whole page in one section: no search for each entry */
             for (k = 0; k < n; k++) {
-                u16 e = *(u16 *)(rel + pos + 8 + 2 * k); u32 type = e >> 12, rva = page + (e & 0xFFF); u8 *t;
+                u16 e = *(u16 *)(rel + pos + 8 + 2 * k); u32 type = e >> 12, o = e & 0xFFF; u8 *t;
                 if (type == 0) continue;                   /* IMAGE_REL_BASED_ABSOLUTE: filler */
                 if (type == 3) {                           /* HIGHLOW */
-                    t = fix_at(&v, rva, 4);
-                    if (!t) { pe_close(&v); return REXPE_ERR_FORMAT; }
+                    t = pg && o <= 0xFFC ? pg + o : fix_at(v, page + o, 4);
+                    if (!t) return REXPE_ERR_FORMAT;
                     if (pass) *(u32 *)t += delta;
                 } else if (type == 1 || type == 2) {       /* HIGH / LOW: one half of the address */
-                    t = fix_at(&v, rva, 2);
-                    if (!t || (type == 1 && (delta & 0xFFFF))) { pe_close(&v); return REXPE_ERR_FORMAT; }
+                    t = fix_at(v, page + o, 2);
+                    if (!t || (type == 1 && (delta & 0xFFFF))) return REXPE_ERR_FORMAT;
                     if (pass) *(u16 *)t = (u16)(*(u16 *)t + (type == 1 ? (delta >> 16) : (delta & 0xFFFF)));
-                } else { pe_close(&v); return REXPE_ERR_FORMAT; }       /* a kind x86 images do not carry */
+                } else return REXPE_ERR_FORMAT;            /* a kind x86 images do not carry */
             }
             pos += bsz;
         }
     }
-    *(u32 *)(v.opt + 28) = (u32)newbase;
-    rc = pe_writeback(&v, path);
-    if (rc == REXPE_OK && changed) *changed = 1;
+    *(u32 *)(v->opt + 28) = newbase;
+    return REXPE_OK;
+}
+
+int rexpe_rebase(const char *path, unsigned long newbase, int *changed)
+{
+    PEV v; int rc; u32 old;
+    if (changed) *changed = 0;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    old = v.is64 ? 0 : *(u32 *)(v.opt + 28);
+    rc = pe_move(&v, (u32)newbase);
+    if (rc == REXPE_OK && old != (u32)newbase) {
+        rc = pe_writeback(&v, path);
+        if (rc == REXPE_OK && changed) *changed = 1;
+    }
     pe_close(&v);
     return rc;
 }
@@ -1863,6 +1910,39 @@ int rexpe_has_tls(const char *path)
     return has;
 }
 
+/* Windows 95 loads a DLL with a TLS directory only together with the program:
+ * LoadLibrary fails with ERROR_DLL_INIT_FAILED before the DLL's entry point is
+ * called (KERNEL32 of 95 RTM, bff95e3b: a directory, and the module was not
+ * there at process start).  REXCORE looks after the storage itself, called by
+ * the entry stub (rexpe_tls_entry), so on 9x the directory's address moves
+ * from the VirtualAddress field to the Size field, which that loader does not
+ * read.  Bit 31: no code of the DLL uses thread-local storage at all (no
+ * access to fs:[2Ch]) - every DLL built by GCC has a directory, for its
+ * callbacks - and it needs none of the 64 TlsAlloc indexes. */
+int rexpe_tls_hide(const char *path)
+{
+    PEV v; int rc, i, uses = 0; u32 k, a;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    rc = REXPE_ERR_NOTFOUND;
+    if (v.is64 || v.nrva <= 9 || !v.dd[9].VirtualAddress) goto done;
+    for (i = 0; i < v.nsec && !uses; i++) {
+        SECH *s = &v.sec[i]; const u8 *p; u32 len = s->SizeOfRawData;
+        if (!(s->Characteristics & (0x20000000UL | SCN_CODE)) || !len) continue;
+        if (rva2off(&v, s->VirtualAddress) < 0) continue;      /* (reads the section) */
+        if (s->VirtualSize && s->VirtualSize < len) len = s->VirtualSize;
+        p = v.base + s->PointerToRawData;
+        for (k = 0; k + 7 <= len; k++)
+            if (p[k] == 0x64 && ((p[k + 1] == 0xA1 && p[k + 2] == 0x2C && !p[k + 3] && !p[k + 4] && !p[k + 5]) ||
+                                 (p[k + 1] == 0x8B && (p[k + 2] & 0xC7) == 0x05 && p[k + 3] == 0x2C && !p[k + 4] && !p[k + 5] && !p[k + 6]))) { uses = 1; break; }
+    }
+    a = v.dd[9].VirtualAddress;
+    v.dd[9].Size = a | (uses ? 0 : 0x80000000UL); v.dd[9].VirtualAddress = 0;
+    rc = pe_writeback(&v, path);
+done:
+    pe_close(&v);
+    return rc;
+}
 /* A DLL with thread-local storage that is loaded at run time: systems older
  * than Windows Vista give it no TLS index (its _tls_index stays 0 and its
  * code then uses another module's block).  REXCORE assigns one - but has to

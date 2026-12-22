@@ -7,7 +7,18 @@
 #include <stddef.h>
 #include "rexdx.h"
 #include <objbase.h>
+/* Microsoft's headers of Direct3D 8 and 9 pack their structures to 4 bytes on
+ * x86, Open Watcom's do not say so: D3DADAPTER_IDENTIFIER9 had 1104 bytes, and
+ * GetAdapterIdentifier wrote four behind the caller's 1100 (measured: Java 8's
+ * AWT.DLL, c0000409, a stack cookie). */
+#ifndef _WIN64
+#pragma pack(push, 4)
+#endif
 #include <d3d9.h>
+#ifndef _WIN64
+#pragma pack(pop)
+typedef char rx_ident9_size[sizeof(D3DADAPTER_IDENTIFIER9) == 1100 ? 1 : -1];
+#endif
 
 /* ---- images ------------------------------------------------------------- */
 typedef struct RXLEV {                  /* one image: a texture level, a render target, a depth buffer */

@@ -207,7 +207,7 @@ build_shim() {
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexshim_nt.exp" $w 2>/dev/null
         wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexshim.rc -fo="$OBJ/nt31-REXSHIM.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXSHIM"; }
         rm -f "$BIN/x86/REXSHIM.dll"
-        wlink SYS nt_dll op quiet op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSHIM.res" name "$BIN/x86/REXSHIM.dll" \
+        wlink SYS nt_dll op quiet op offset=0x3C000000 op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSHIM.res" name "$BIN/x86/REXSHIM.dll" \
             file {$w} @"$OBJ/rexshim_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXSHIM link issue"; }
         [ -f "$BIN/x86/REXSHIM.dll" ] && say x86 dll "REXSHIM.dll"
@@ -260,7 +260,7 @@ build_core() {
         # REXCORE for NT 3.1: exact exports via the wdis-derived EXPORT list.
         wc_cc "$dir/rexcore.c" >/dev/null
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexcore_nt.exp" "$OBJ/nt31-rexcore.obj" 2>/dev/null
-        wlink SYS nt_dll op quiet op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
+        wlink SYS nt_dll op quiet op offset=0x3C400000 op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
             file {"$OBJ/nt31-rexcore.obj" $co} @"$OBJ/rexcore_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXCORE link issue"
         [ -f "$BIN/x86/REXCORE.dll" ] && say x86 dll "REXCORE.dll"
@@ -316,8 +316,16 @@ build_setup() {
         # REXRUND.EXE: RUNDLL32 for NT 3.x (REXCORE starts it in RUNDLL32's place)
         wcc386 -bt=nt -q -s -sg -w2 -oaxt $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" \
             "src/loader/rexrund.c" -fo="$OBJ/nt31-rexrund.obj" 2>"$OBJ/err" || { fail "nt31 rexrund compile issue"; cat "$OBJ/err" | head -3; }
-        wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
+        # ... with the Control Panel stand-in as its resource 1 (src/cpl/rexcpl.c); its data section is called .rex, as in every prepared file
+        wcc386 -bt=nt -q -s -w2 -oaxt -zl -zls $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" src/cpl/rexcpl.c -fo="$OBJ/nt31-rexcpl.obj" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 rexcpl compile issue"; }
+        printf '%s\n' "format windows nt dll initinstance terminstance" "runtime windows=3.10" "op quiet" "op osversion=3.10" "libpath %WATCOM%/lib386/nt" "op nodefaultlibs" "op start='_DllMain@12'" "name '$OBJ/REXCPL.DLL'" "file '$OBJ/nt31-rexcpl.obj'" "library kernel32.lib,user32.lib" \
+            "export CPlApplet='_CPlApplet@16'" "export RexCplStandIn='_RexCplStandIn@0'" > "$OBJ/rexcpl.lnk"
+        wlink @"$OBJ/rexcpl.lnk" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 REXCPL link issue"; }
+        python3 -I tools/cplsect.py "$OBJ/REXCPL.DLL" || fail "REXCPL sections"
+        wrc -q -r -bt=nt -i="$OBJ" -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexrund.rc -fo="$OBJ/nt31-REXRUND.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXRUND"; }
+        wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 op resource="$OBJ/nt31-REXRUND.res" name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
+        python3 -I tools/mark40.py "$BIN/x86/REXRUND.exe" || fail "REXRUND mark"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
         # REXLDR.COM: REXLDR as a console program, what a command prompt starts for "REXLDR" (src/loader/rexldrc.c)
         local m; for m in rexcom rexsys; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
@@ -390,35 +398,29 @@ build_shell() {
 # names via the generated .def, same scheme as REXSHIM.
 # --------------------------------------------------------------------------
 build_uni() {
-    local dir="src/uni"
+    local dir="src/uni" s o=() w=()
     echo "[*] REXUNI  (dll)"
+    python3 "$HERE/tools/mkuniapi.py"
+    local src="rexuni rexuni2 rexuni3 rexuni4 rexuni5 rexuni6 rexuni7 rexuni8 rexuni9 rexuni10"
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
-        local o="$OBJ/x86-rexuni.o" o2="$OBJ/x86-rexuni2.o" o3="$OBJ/x86-rexuni3.o" o4="$OBJ/x86-rexuni4.o" o5="$OBJ/x86-rexuni5.o" o6="$OBJ/x86-rexuni6.o" o7="$OBJ/x86-rexuni7.o"
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni.c"  -o "$o"  2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni2.c" -o "$o2" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni2 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni3.c" -o "$o3" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni3 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni4.c" -o "$o4" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni4 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni5.c" -o "$o5" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni5 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni6.c" -o "$o6" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni6 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni7.c" -o "$o7" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni7 x86"; }
-        "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXUNI.DLL "$OBJ/REXUNI32.def" "$o" "$o2" "$o3" "$o4" "$o5" "$o6" "$o7"
-        "${REX_MINGW32}-gcc" -shared "$o" "$o2" "$o3" "$o4" "$o5" "$o6" "$o7" "$OBJ/REXUNI32.def" $MG_OSVER \
+        for s in $src; do
+            "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/$s.c" -o "$OBJ/x86-$s.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "$s x86"; }
+            o+=("$OBJ/x86-$s.o")
+        done
+        "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXUNI.DLL "$OBJ/REXUNI32.def" "${o[@]}"
+        "${REX_MINGW32}-gcc" -shared "${o[@]}" "$OBJ/REXUNI32.def" $MG_OSVER \
             -o "$MGX86/REXUNI.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXUNI x86"; }
         say mgx86 dll "REXUNI.dll"
     fi
     # universal x86 Watcom build (used on Windows 9x)
     if [ "$REX_HAVE_WATCOM" = 1 ]; then
-        local w="$OBJ/nt31-rexuni.obj" w2="$OBJ/nt31-rexuni2.obj" w3="$OBJ/nt31-rexuni3.obj" w4="$OBJ/nt31-rexuni4.obj" w5="$OBJ/nt31-rexuni5.obj" w6="$OBJ/nt31-rexuni6.obj" w7="$OBJ/nt31-rexuni7.obj"
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni.c"  -fo="$w"  2>"$OBJ/err" || { rm -f "$w"; cat "$OBJ/err"; fail "wcc rexuni"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni2.c" -fo="$w2" 2>"$OBJ/err" || { rm -f "$w2"; cat "$OBJ/err"; fail "wcc rexuni2"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni3.c" -fo="$w3" 2>"$OBJ/err" || { rm -f "$w3"; cat "$OBJ/err"; fail "wcc rexuni3"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni4.c" -fo="$w4" 2>"$OBJ/err" || { rm -f "$w4"; cat "$OBJ/err"; fail "wcc rexuni4"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni5.c" -fo="$w5" 2>"$OBJ/err" || { rm -f "$w5"; cat "$OBJ/err"; fail "wcc rexuni5"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni6.c" -fo="$w6" 2>"$OBJ/err" || { rm -f "$w6"; cat "$OBJ/err"; fail "wcc rexuni6"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni7.c" -fo="$w7" 2>"$OBJ/err" || { rm -f "$w7"; cat "$OBJ/err"; fail "wcc rexuni7"; }
-        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "$w" "$w2" "$w3" "$w4" "$w5" "$w6" "$w7" 2>/dev/null
-        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {$w $w2 $w3 $w4 $w5 $w6 $w7} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
+        for s in $src; do
+            wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/$s.c" -fo="$OBJ/nt31-$s.obj" 2>"$OBJ/err" || { rm -f "$OBJ/nt31-$s.obj"; cat "$OBJ/err"; fail "wcc $s"; }
+            w+=("$OBJ/nt31-$s.obj")
+        done
+        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "${w[@]}" 2>/dev/null
+        wlink SYS nt_dll op quiet op offset=0x3C500000 op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
         [ -f "$BIN/x86/REXUNI.dll" ] && say x86 dll "REXUNI.dll"
     fi
 }
@@ -433,7 +435,7 @@ build_dx() {
     local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
     bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXDX.dll"
-    wlink SYS nt_dll op quiet op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+    wlink SYS nt_dll op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
         2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
     [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
 }
@@ -463,12 +465,18 @@ build_test() {
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} library "$WATCOM/lib386/nt/directx/dxguid.lib" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
+    # a film played as a game does it (DirectShow)
+    wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" src/test/grtest.c -fo="$OBJ/nt31-grtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc grtest"; }
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/GRTEST.exe" file {"$OBJ/nt31-grtest.obj"} library ole32.lib library strmiids.lib library uuid.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "grtest"; }
+    say x86 exe "build/obj/test/GRTEST.exe"
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest mp3test dibtest loctest origtest wsptest btntest tptest; do
-        local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
+    # (src/test/probes.lst: a name and the import libraries it wants on each line)
+    local cl l
+    for t in $(sed '/^#/d;s/ .*//' src/test/probes.lst); do
+        cl=""; for l in $(sed -n "s/^$t  *//p" src/test/probes.lst); do cl="$cl library $l"; done
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \
@@ -476,7 +484,7 @@ build_test() {
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
-    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest; do
+    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest unitest; do
         local tl=""; [ $t = lvtest ] && tl="library comctl32.lib"; [ $t = imgtest ] && tl="library comctl32.lib library shell32.lib"; [ $t = tbtest ] && tl="library comctl32.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }

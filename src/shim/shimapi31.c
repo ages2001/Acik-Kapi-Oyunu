@@ -299,24 +299,14 @@ REXAPI LONG WINAPI rex_NtSetInformationFile(HANDLE h, IOSB31 *io, PVOID buf, ULO
     }
     return finish31(io, cls == 13 || cls == 10 ? ST_NOT_SUPPORTED : ST_INVALID_CLASS, 0);   /* disposition, rename: need the name */
 }
+LONG WINAPI rexsh_ntwrite9x(HANDLE, HANDLE, PVOID, PVOID, PVOID, PVOID, ULONG, PLARGE_INTEGER, PULONG);         /* shimapi242.c */
 REXAPI LONG WINAPI rex_NtWriteFile(HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOSB31 *io, PVOID buf, ULONG len,
                                    PLARGE_INTEGER off, PULONG key)
 {
     typedef LONG (WINAPI *P)(HANDLE, HANDLE, PVOID, PVOID, IOSB31 *, PVOID, ULONG, PLARGE_INTEGER, PULONG);
     P real = (P)host31("NTDLL.DLL", "NtWriteFile");
-    DWORD done = 0;
-    (void)key;
     if (real) return real(h, ev, apc, ctx, io, buf, len, off, key);
-    if (apc) return finish31(io, ST_NOT_SUPPORTED, 0);
-    if (off && !(off->HighPart == -1 && (off->LowPart == 0xFFFFFFFEUL || off->LowPart == 0xFFFFFFFFUL))) {
-        LONG hi = off->HighPart;
-        if (SetFilePointer(h, (LONG)off->LowPart, &hi, FILE_BEGIN) == 0xFFFFFFFFUL && GetLastError() != NO_ERROR)
-            return finish31(io, st_of31(GetLastError()), 0);
-    } else if (off && off->LowPart == 0xFFFFFFFFUL)        /* FILE_WRITE_TO_END_OF_FILE */
-        SetFilePointer(h, 0, NULL, FILE_END);
-    if (!WriteFile(h, buf, len, &done, NULL)) return finish31(io, st_of31(GetLastError()), done);
-    if (ev) SetEvent(ev);
-    return finish31(io, ST_OK, done);
+    return rexsh_ntwrite9x(h, ev, apc, ctx, io, buf, len, off, key);
 }
 /* NtDeleteKey: Windows 9x deletes a key by its parent and name, and a key
  * handle leads to neither - refused as not implemented, which programs

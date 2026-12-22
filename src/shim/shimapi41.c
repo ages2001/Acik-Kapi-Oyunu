@@ -11,7 +11,7 @@
  *   IMAGE_ICON / IMAGE_CURSOR  from a file (.ico / .cur) or from the
  *       module's RT_GROUP_ICON / RT_GROUP_CURSOR resource: the entry closest
  *       to the size asked (cx / cy, LR_DEFAULTSIZE = the system metric, 0 =
- *       the image's own size) and to the display's colour depth; 1, 4, 8,
+ *       the image for that metric in its own size) and to the display's colour depth; 1, 4, 8,
  *       16, 24 and 32 bits per pixel (the alpha is kept beside the icon,
  *       shimapi146.c, and becomes the mask the system draws with); scaled to the size asked
  *       (nearest pixel); made with CreateIconIndirect, so the same on every
@@ -19,7 +19,8 @@
  *       images of some programs) are decoded (shimapi86.c); at the same
  *       size another entry is preferred;
  *   IMAGE_BITMAP  from a .bmp file or a resource; LR_CREATEDIBSECTION gives
- *       a DIB section where the system has them;
+ *       a DIB section; LR_LOADTRANSPARENT, LR_LOADMAP3DCOLORS, LR_MONOCHROME
+ *       and a size other than the image's (plain41);
  *   LookupIconIdFromDirectoryEx  the same choice, for a resource directory.
  * Other flags (LR_SHARED, LR_DEFAULTCOLOR ...) change nothing here.
  */
@@ -179,10 +180,16 @@ static HICON buildany41(const BYTE *b, DWORD sz, BOOL icon, int hx, int hy, int 
 
 static void size41(UINT type, UINT fl, int *cx, int *cy)
 {
+    if (type == IMAGE_BITMAP) return;                   /* (its own size) */
     if (*cx == 0 && (fl & 0x40)) *cx = GetSystemMetrics(type == IMAGE_CURSOR ? SM_CXCURSOR : SM_CXICON);   /* LR_DEFAULTSIZE */
     if (*cy == 0 && (fl & 0x40)) *cy = GetSystemMetrics(type == IMAGE_CURSOR ? SM_CYCURSOR : SM_CYICON);
 }
 
+/* No size given and no LR_DEFAULTSIZE: the image that suits the system's icon
+ * size, in its own size (LookupIconIdFromDirectoryEx, which LoadImage chooses
+ * with, takes SM_CXICON for 0) - the 64 x 64 one of Winamp's error reporter
+ * hung out of its window */
+static int own41(int c, UINT type, int y) { return c > 0 ? c : GetSystemMetrics(type == IMAGE_CURSOR ? (y ? SM_CYCURSOR : SM_CXCURSOR) : (y ? SM_CYICON : SM_CXICON)); }
 static HANDLE icofile41(const BYTE *d, DWORD n, UINT type, int cx, int cy)
 {
     RX_ICE e[64]; int cnt, i, k; WORD t;
@@ -201,14 +208,10 @@ static HANDLE icofile41(const BYTE *d, DWORD n, UINT type, int cx, int cy)
         if (e[i].bits && !e[i].png && sz >= 16) { WORD b; memcpy(&b, e[i].bits + 14, 2); e[i].bpp = b; }
         if (!e[i].bits) e[i].png = 2;                   /* unusable */
     }
-    if (cx <= 0 || cy <= 0) {                           /* the image's own size: the largest that is not PNG */
-        int bw = 0;
-        for (i = 0; i < cnt; i++) if (!e[i].png && e[i].w > bw) bw = e[i].w;
-        if (!bw) for (i = 0; i < cnt; i++) if (e[i].png < 2 && e[i].w > bw) bw = e[i].w;   /* PNG images only */
-        if (cx <= 0) cx = bw; if (cy <= 0) cy = bw;
-    }
-    k = pick41(e, cnt, cx, cy);
+    k = pick41(e, cnt, own41(cx, type, 0), own41(cy, type, 1));
     if (k < 0) { SetLastError(ERROR_INVALID_DATA); return NULL; }
+    if (cx <= 0) cx = e[k].w;
+    if (cy <= 0) cy = e[k].h;
     return (HANDLE)buildany41(e[k].bits, e[k].size, type == IMAGE_ICON, t == 2 ? e[k].hx : 0, t == 2 ? e[k].hy : 0, cx, cy);
 }
 
@@ -268,9 +271,17 @@ static BYTE chan41(DWORD px, DWORD m)
     if (nb >= 8) return (BYTE)(v >> (nb - 8));
     return (BYTE)(v * 255 / ((1UL << nb) - 1));
 }
+/* a resource by its name; on Windows 9x a number of 8000h or more is looked
+ * up under the number REXSETUP / REXLDR gave it (rexpe_low_resids) */
+static HRSRC find41(HINSTANCE hi, LPCSTR nm, UINT type)
+{
+    HRSRC r = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)type); ULONG_PTR v = (ULONG_PTR)nm;
+    if (!r && hi && (GetVersion() & 0x80000000UL) && !(v >> 16) && v >= 0x8000) r = FindResourceA(hi, (LPCSTR)(v & 0x7FFF), (LPCSTR)(ULONG_PTR)type);
+    return r;
+}
 static HANDLE bmpres41(HINSTANCE hi, LPCSTR nm, UINT fl)
 {
-    HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2);   /* RT_BITMAP */
+    HRSRC rs = find41(hi, nm, 2);                         /* RT_BITMAP */
     HGLOBAL g; const BYTE *d; const BITMAPINFOHEADER *bh; DWORD n, rm, gm, bm, am, sst, dst, len;
     int w, h, ah, y, x, dib = (fl & 0x2000) != 0, obpp; BITMAPINFOHEADER nh; BYTE *out; const BYTE *src;
     HBITMAP r = NULL; void *bits = NULL;
@@ -333,10 +344,87 @@ static HANDLE bmpres41(HINSTANCE hi, LPCSTR nm, UINT fl)
     return r;
 }
 
+/* Any other image: up to 8 bits per pixel, 24 bits, run-length coded, with the
+ * header of OS/2 1.x.  Its colours are changed as asked (LR_LOADTRANSPARENT:
+ * the one of the first pixel becomes the window's; LR_LOADMAP3DCOLORS: three
+ * greys become those of the buttons) - Winamp loads the check marks of its
+ * lists that way, they stood in pink squares - and it is a DIB section when
+ * one is asked for.  d: header and colours; bits: the pixels, or NULL behind
+ * the colours. */
+static HBITMAP size1_41(HBITMAP r, int w, int h, int cx, int cy, const BITMAPINFO *bi, UINT fl)
+{
+    HDC s, t, dc; HBITMAP q; HGDIOBJ a, b; void *pv = NULL; BITMAPINFO *n;
+    if (!cx) cx = w;
+    if (!cy) cy = h;
+    if (!r || (cx == w && cy == h) || cx < 0 || cy < 0) return r;
+    dc = GetDC(NULL); s = CreateCompatibleDC(dc); t = CreateCompatibleDC(dc);
+    if (fl & 1) q = CreateBitmap(cx, cy, 1, 1, NULL);
+    else if ((fl & 0x2000) && (n = (BITMAPINFO *)HeapAlloc(GetProcessHeap(), 0, 40 + 1024)) != NULL) {
+        memcpy(n, bi, 40 + 1024); n->bmiHeader.biWidth = cx; n->bmiHeader.biHeight = cy; n->bmiHeader.biSizeImage = 0; n->bmiHeader.biCompression = BI_RGB;
+        q = rex_CreateDIBSection(NULL, n, DIB_RGB_COLORS, &pv, NULL, 0); HeapFree(GetProcessHeap(), 0, n);
+    } else q = CreateCompatibleBitmap(dc, cx, cy);
+    if (q && s && t) {
+        a = SelectObject(s, r); b = SelectObject(t, q);
+        SetStretchBltMode(t, COLORONCOLOR); StretchBlt(t, 0, 0, cx, cy, s, 0, 0, w, h, SRCCOPY);
+        SelectObject(s, a); SelectObject(t, b); DeleteObject(r); r = q;
+    }
+    if (s) DeleteDC(s);
+    if (t) DeleteDC(t);
+    ReleaseDC(NULL, dc);
+    return r;
+}
+static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy, UINT fl)
+{
+    struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } x; BITMAPINFO *bi = (BITMAPINFO *)&x; DWORD hs, off, len; int w, h, ah, bpp, nc = 0, i; HDC dc; HBITMAP r = NULL; void *pv = NULL;
+    if (n < 12) return NULL;
+    hs = *(const DWORD *)d; memset(&x, 0, sizeof x); x.h.biSize = 40; x.h.biPlanes = 1; x.h.biCompression = BI_RGB;
+    if (hs == 12) {
+        const BITMAPCOREHEADER *c = (const BITMAPCOREHEADER *)d;
+        w = c->bcWidth; h = (short)c->bcHeight; bpp = c->bcBitCount; nc = bpp <= 8 ? 1 << bpp : 0; off = 12 + 3 * nc;
+        if (off > n) return NULL;
+        for (i = 0; i < nc; i++) { x.c[i].rgbBlue = d[12 + 3 * i]; x.c[i].rgbGreen = d[13 + 3 * i]; x.c[i].rgbRed = d[14 + 3 * i]; }
+    } else {
+        const BITMAPINFOHEADER *c = (const BITMAPINFOHEADER *)d; int k;
+        if (hs < 40 || n < 40) return NULL;
+        w = c->biWidth; h = c->biHeight; bpp = c->biBitCount; x.h.biCompression = c->biCompression; x.h.biSizeImage = c->biSizeImage;
+        k = c->biClrUsed ? (int)c->biClrUsed : bpp <= 8 ? 1 << bpp : 0; nc = bpp <= 8 ? (k < (1 << bpp) ? k : 1 << bpp) : 0; off = hs + 4 * k;
+        if (off > n || k < 0) return NULL;
+        memcpy(x.c, d + hs, nc * 4);
+        if (c->biCompression == BI_BITFIELDS) return NULL;
+    }
+    ah = h < 0 ? -h : h;
+    if (w <= 0 || ah <= 0 || w > 32767 || ah > 32767 || (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 24)) return NULL;
+    if (!bits) bits = d + off;
+    if (bits >= d + n) return NULL;
+    x.h.biWidth = w; x.h.biHeight = h; x.h.biBitCount = (WORD)bpp; x.h.biClrUsed = nc;
+    if (bpp <= 8) {
+        COLORREF to; int k = x.h.biCompression == BI_RGB ? bits[0] >> (8 - bpp) : nc;
+        if ((fl & 0x20 /* LR_LOADTRANSPARENT */) && k < nc) { to = GetSysColor(fl & 0x1000 ? COLOR_BTNFACE : COLOR_WINDOW); x.c[k].rgbRed = GetRValue(to); x.c[k].rgbGreen = GetGValue(to); x.c[k].rgbBlue = GetBValue(to); }
+        if (fl & 0x1000 /* LR_LOADMAP3DCOLORS */) for (i = 0; i < nc; i++) {
+            BYTE g = x.c[i].rgbRed; int c = g == 128 ? COLOR_BTNSHADOW : g == 192 ? COLOR_BTNFACE : g == 223 ? COLOR_BTNFACE /* (COLOR_3DLIGHT: NT 3.x has none) */ : -1;
+            if (c < 0 || x.c[i].rgbGreen != g || x.c[i].rgbBlue != g) continue;
+            to = GetSysColor(c); x.c[i].rgbRed = GetRValue(to); x.c[i].rgbGreen = GetGValue(to); x.c[i].rgbBlue = GetBValue(to);
+        }
+    }
+    len = (((DWORD)w * bpp + 31) / 32 * 4) * (DWORD)ah;
+    dc = GetDC(NULL);
+    if (fl & 0x2000) {
+        DWORD comp = x.h.biCompression, sz = x.h.biSizeImage;
+        x.h.biCompression = BI_RGB; x.h.biSizeImage = 0;
+        r = rex_CreateDIBSection(NULL, bi, DIB_RGB_COLORS, &pv, NULL, 0);
+        x.h.biCompression = comp; x.h.biSizeImage = sz;
+        if (r && pv && comp == BI_RGB) memcpy(pv, bits, len < n - (DWORD)(bits - d) ? len : n - (DWORD)(bits - d));
+        else if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS);
+    } else if (fl & 1 /* LR_MONOCHROME */) { r = CreateBitmap(w, ah, 1, 1, NULL); if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS); }
+    if (!r) r = CreateDIBitmap(dc, &x.h, CBM_INIT, bits, bi, DIB_RGB_COLORS);
+    ReleaseDC(NULL, dc);
+    return size1_41(r, w, ah, cx, cy, bi, fl);
+}
+
 /* a resource icon group: GRPICONDIR entries of 14 bytes, the image by id */
 static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
 {
-    HRSRC rs = FindResourceA(hi, name, (LPCSTR)(ULONG_PTR)(type == IMAGE_ICON ? 14 : 12));   /* RT_GROUP_ICON / RT_GROUP_CURSOR */
+    HRSRC rs = find41(hi, name, type == IMAGE_ICON ? 14 : 12);                                /* RT_GROUP_ICON / RT_GROUP_CURSOR */
     HGLOBAL g; const BYTE *d; RX_ICE e[64]; int cnt, i, k; DWORD n;
     if (!rs) return NULL;
     g = LoadResource(hi, rs); d = g ? (const BYTE *)LockResource(g) : NULL; n = SizeofResource(hi, rs);
@@ -352,18 +440,17 @@ static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
         e[i].id = (WORD)(p[12] | (p[13] << 8));
         e[i].png = 0;
     }
-    if (cx <= 0 || cy <= 0) { int bw = 0; for (i = 0; i < cnt; i++) if (e[i].w > bw && e[i].w < 256) bw = e[i].w; if (cx <= 0) cx = bw; if (cy <= 0) cy = bw; }
     for (;;) {
         HRSRC ri; HGLOBAL gi; const BYTE *b; DWORD sz; WORD hx = 0, hy = 0;
-        k = pick41(e, cnt, cx, cy);
+        k = pick41(e, cnt, own41(cx, type, 0), own41(cy, type, 1));
         if (k < 0) { SetLastError(ERROR_INVALID_DATA); return NULL; }
-        ri = FindResourceA(hi, (LPCSTR)(ULONG_PTR)e[k].id, (LPCSTR)(ULONG_PTR)(type == IMAGE_ICON ? 3 : 1));
+        ri = find41(hi, (LPCSTR)(ULONG_PTR)e[k].id, type == IMAGE_ICON ? 3 : 1);
         gi = ri ? LoadResource(hi, ri) : NULL; b = gi ? (const BYTE *)LockResource(gi) : NULL; sz = ri ? SizeofResource(hi, ri) : 0;
         if (!b) return NULL;
         if (type == IMAGE_CURSOR) { hx = (WORD)(b[0] | (b[1] << 8)); hy = (WORD)(b[2] | (b[3] << 8)); b += 4; sz -= 4; }
         if (sz >= 8 && !memcmp(b, "\x89PNG", 4) && !e[k].png) { e[k].png = 1; continue; }   /* a PNG: another of its size first */
         {
-            HANDLE r = (HANDLE)buildany41(b, sz, type == IMAGE_ICON, hx, hy, cx, cy);
+            HANDLE r = (HANDLE)buildany41(b, sz, type == IMAGE_ICON, hx, hy, cx > 0 ? cx : e[k].w, cy > 0 ? cy : e[k].h);
             if (r) return r;
             e[k].png = 2;                                  /* unreadable: the next best */
         }
@@ -399,12 +486,18 @@ static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl
         if (!((ULONG_PTR)nm >> 16)) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }   /* OEM images: no file */
         d = readfile41(nm, &n);
         if (!d) return NULL;
-        r = type == IMAGE_BITMAP ? bmpfile41(d, n, fl) : icofile41(d, n, type, cx, cy);
+        r = NULL;
+        if (type == IMAGE_BITMAP) { DWORD off; if (n > 26 && d[0] == 'B' && d[1] == 'M') { memcpy(&off, d + 10, 4); if (off > 26 && off < n) r = (HANDLE)plain41(d + 14, n - 14, d + off, cx, cy, fl); } if (!r) r = bmpfile41(d, n, fl); }
+        else r = icofile41(d, n, type, cx, cy);
         HeapFree(GetProcessHeap(), 0, d);
         return r;
     }
     if (type == IMAGE_BITMAP) {
         HANDLE r = hi ? bmpres41(hi, nm, fl) : NULL;
+        if (!r && hi && ((fl & 0x3021) || cx || cy)) {      /* what LoadBitmap does not know */
+            HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2); HGLOBAL g = rs ? LoadResource(hi, rs) : NULL; const BYTE *p = g ? (const BYTE *)LockResource(g) : NULL;
+            if (p) r = (HANDLE)plain41(p, SizeofResource(hi, rs), NULL, cx, cy, fl);
+        }
         return r ? r : LoadBitmapA(hi, nm);
     }
     if (hi && (type == IMAGE_ICON || type == IMAGE_CURSOR)) {
@@ -429,11 +522,14 @@ static int nt3x41(void)
 }
 /* Windows NT 4.0 - XP read no PNG image of an icon (Vista): their
  * LoadImage / LoadIcon fail for an icon with PNG images only, and REXSHIM's
- * reading is tried then */
+ * reading is tried then.  Windows 9x reads no 32-bit image either (measured
+ * on Windows 95: Notepad++ 8.9.9.1, "LoadIcon() function return null"), nor
+ * a bitmap resource with a V4 / V5 header (the common controls' standard
+ * toolbar pictures: 7-Zip's parent folder button was empty). */
 static int prevista41(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4 && LOBYTE(LOWORD(v)) < 6;
+    return LOBYTE(LOWORD(v)) >= 4 && LOBYTE(LOWORD(v)) < 6;
 }
 /* an icon of SHELL32 by its Windows 95 number (shimapi142.c) */
 UINT rexsh_shell_icon(int idx);
@@ -452,7 +548,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
     P f = (P)host41("USER32.DLL", "LoadImageA");
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
-        if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
+        if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR || (GetVersion() & 0x80000000UL)) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
         if (!r && t == IMAGE_ICON && !(fl & 0x10)) r = sysico41(hi, n, cx, cy);
         return r;
     }
@@ -466,11 +562,11 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
 REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCWSTR, UINT, int, int, UINT);
-    P f = (GetVersion() & 0x80000000UL) ? NULL : (P)host41("USER32.DLL", "LoadImageW");
+    P f = (GetVersion() & 0x80000000UL) ? (P)rexsh_gpa(GetModuleHandleA("USER32.DLL"), "LoadImageW") : (P)host41("USER32.DLL", "LoadImageW");      /* (9x: REXUNI's) */
     char a[MAX_PATH * 2];
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
-        if (r || !prevista41() || (t != IMAGE_ICON && t != IMAGE_CURSOR) || (!hi && !(fl & 0x10))) return r;
+        if (r || !prevista41() || (t != IMAGE_ICON && t != IMAGE_CURSOR && !(GetVersion() & 0x80000000UL)) || (!hi && !(fl & 0x10))) return r;
     }
     if ((ULONG_PTR)n >> 16) {
         if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0;

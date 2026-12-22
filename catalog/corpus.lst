@@ -61,3 +61,296 @@ py-pygame | pygame (SDL2) | 2.6.1 | lib | https://files.pythonhosted.org/package
 py-opencv | OpenCV | 5.1.0.95 | lib | https://files.pythonhosted.org/packages/a0/fb/2a03c688595f0c1541c31fe5a767072102f7bed82e3122e9348723c347fb/opencv_python_headless-5.1.0.95-cp37-abi3-win32.whl
 py-cmake | CMake | 4.5.1 | dev | https://files.pythonhosted.org/packages/52/33/d402a2da37716c5beaffe4ef3d82abc8019835596bb553e18b14e4396c09/cmake-4.5.1-py3-none-win32.whl
 py-uv | uv | 0.14.0 | dev | https://files.pythonhosted.org/packages/64/f0/b254ce0bc88d76e319cc04e8c0f89ae3289e82c9dd4285e2a6872fff15f3/uv-0.14.0-py3-none-win32.whl
+; ---- from their makers' own servers
+chrome162 | Google Chrome for Testing | 159.0.8154.112 | browser | https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/win32/chrome-win32.zip
+chrome113 | Google Chrome for Testing | 113.0.5672.63 | browser | https://storage.googleapis.com/chrome-for-testing-public/113.0.5672.63/win32/chrome-win32.zip
+opera95 | Opera | 95.0.4635.25 | browser | https://get.geo.opera.com/pub/opera/desktop/95.0.4635.25/win/Opera_95.0.4635.25_Setup.exe
+openttd12 | OpenTTD | 12.2 | game | https://cdn.openttd.org/openttd-releases/12.2/openttd-12.2-windows-win32.zip
+scummvm26 | ScummVM | 2026.4.0 | game | https://downloads.scummvm.org/frs/scummvm/2026.4.0/scummvm-2026.4.0-win32.zip
+scummvm29 | ScummVM | 2.9.0 | game | https://downloads.scummvm.org/frs/scummvm/2.9.0/scummvm-2.9.0-win32.zip
+retroarch | RetroArch | 1.19.1 | game | https://buildbot.libretro.com/stable/1.19.1/windows/x86/RetroArch.7z
+ppsspp117 | PPSSPP | 1.17.1 | game | https://www.ppsspp.org/files/1_17_1/ppsspp_win.zip
+zeroad26 | 0 A.D. | alpha 26 | game | https://releases.wildfiregames.com/0ad-0.0.26-alpha-win32.exe
+freeciv114 | Freeciv | 1.14.2 | game | https://files.freeciv.org/packages/windows/freeciv-1.14.2-win32.zip
+minecraftinst | Minecraft Launcher installer | current | game | https://launcher.mojang.com/download/MinecraftInstaller.exe
+steamsetup | Steam setup | current | game | https://steamcdn-a.akamaihd.net/client/installer/SteamSetup.exe
+gimp210b | GIMP | 2.10.38 | graphics | https://download.gimp.org/gimp/v2.10/windows/gimp-2.10.38-setup-1.exe | arch=x86
+php86 | PHP | 8.6.1 | dev | https://windows.php.net/downloads/releases/php-8.6.1-Win32-vs18-x86.zip
+php81 | PHP | 8.1.34 | dev | https://windows.php.net/downloads/releases/php-8.1.34-Win32-vs16-x86.zip
+sqlite355 | SQLite DLL | 3.55.0 | lib | https://www.sqlite.org/2026/sqlite-dll-win-x86-3550000.zip
+sysinternals | Sysinternals Suite | current | tool | https://download.sysinternals.com/files/SysinternalsSuite.zip | arch=x86
+autohotkey2 | AutoHotkey | 2.0.18 | tool | https://www.autohotkey.com/download/2.0/AutoHotkey_2.0.18.zip | arch=x86
+sublime3 | Sublime Text 3 | build 3211 | dev | https://download.sublimetext.com/Sublime%20Text%20Build%203211.zip
+sublime4 | Sublime Text 4 | build 4200 | dev | https://download.sublimetext.com/sublime_text_build_4200_x64.zip
+telegram | Telegram Desktop | 7.5.3 | net | https://td.telegram.org/win-x86/td-setup-win-x86-7.5.3.exe
+teamviewer | TeamViewer | current | net | https://download.teamviewer.com/download/TeamViewer_Setup.exe
+viber | Viber | current | net | https://download.cdn.viber.com/cdn/desktop/windows/ViberSetup.exe
+spotify | Spotify setup | current | media | https://download.scdn.co/SpotifySetup.exe
+signal | Signal Desktop | 8.39.3 | net | https://updates.signal.org/desktop/signal-desktop-win-x64-8.39.3.exe
+discord | Discord | 0.0.309 | net | https://dl.discordapp.net/apps/win/0.0.309/DiscordSetup.exe
+firefox140 | Mozilla Firefox ESR | 140.0 | browser | https://archive.mozilla.org/pub/firefox/releases/140.0esr/win32/en-US/Firefox%20Setup%20140.0esr.exe
+lo258 | LibreOffice | 25.8.7 | office | https://download.documentfoundation.org/libreoffice/stable/25.8.7/win/x86/LibreOffice_25.8.7_Win_x86.msi
+node20 | Node.js | 20.20.2 | dev | https://nodejs.org/dist/v20.20.2/node-v20.20.2-win-x86.zip
+node16 | Node.js | 16.20.2 | dev | https://nodejs.org/dist/v16.20.2/node-v16.20.2-win-x86.zip
+rustc199 | Rust compiler | 1.99.0 | dev | https://static.rust-lang.org/dist/rustc-1.99.0-i686-pc-windows-msvc.tar.xz
+zulu17 | Azul Zulu JDK | 17.62.17 | dev | https://cdn.azul.com/zulu/bin/zulu17.62.17-ca-jdk17.0.17-win_i686.zip
+qemu2212 | QEMU | 2022-12-30 | tool | https://qemu.weilnetz.de/w32/qemu-w32-setup-20221230.exe
+virtualbox52 | VirtualBox | 5.2.44 | tool | https://download.virtualbox.org/virtualbox/5.2.44/VirtualBox-5.2.44-139111-Win.exe | arch=x86
+vscodenow | Visual Studio Code | current | dev | https://update.code.visualstudio.com/latest/win32-x64-archive/stable
+; ---- Chocolatey gallery (packages that carry the maker's program inside)
+ch-audacity | audacity | 3.7.9 | media | https://community.chocolatey.org/api/v2/package/audacity/3.7.9
+ch-obsstudio | obs-studio | 33.0.3 | media | https://community.chocolatey.org/api/v2/package/obs-studio.install/33.0.3
+ch-hedgewars | hedgewars | 1.1.0 | game | https://community.chocolatey.org/api/v2/package/hedgewars/1.1.0
+ch-minetest | minetest | 5.18.1 | game | https://community.chocolatey.org/api/v2/package/minetest/5.18.1
+ch-godot | godot | 4.8.0 | dev | https://community.chocolatey.org/api/v2/package/godot/4.8.0 | arch=x86
+ch-dosbox | dosbox | 0.74.3.0 | game | https://community.chocolatey.org/api/v2/package/dosbox/0.74.3.0
+ch-teeworlds | teeworlds | 0.7.5 | game | https://community.chocolatey.org/api/v2/package/teeworlds/0.7.5
+ch-putty | putty | 0.85.0 | net | https://community.chocolatey.org/api/v2/package/putty.portable/0.85.0
+ch-winscp | winscp | 6.7.2 | net | https://community.chocolatey.org/api/v2/package/winscp.portable/6.7.2
+ch-filezilla | filezilla | 3.72.1 | net | https://community.chocolatey.org/api/v2/package/filezilla/3.72.1
+ch-notepadplusplus | notepadplusplus | 8.9.9.1 | dev | https://community.chocolatey.org/api/v2/package/notepadplusplus.install/8.9.9.1
+ch-sumatrapdf | sumatrapdf | 3.6.1 | office | https://community.chocolatey.org/api/v2/package/sumatrapdf.portable/3.6.1
+ch-irfanview | irfanview | 4.76.0 | graphics | https://community.chocolatey.org/api/v2/package/irfanview/4.76.0
+ch-everything | everything | 1.4.11032 | tool | https://community.chocolatey.org/api/v2/package/everything/1.4.11032
+ch-autohotkey | autohotkey | 2.1.0-alpha9 | tool | https://community.chocolatey.org/api/v2/package/autohotkey.portable/2.1.0-alpha9
+ch-keepass | keepass | 2.62.0 | tool | https://community.chocolatey.org/api/v2/package/keepass.portable/2.62.0
+ch-keepassxc | keepassxc | 2.8.0 | tool | https://community.chocolatey.org/api/v2/package/keepassxc/2.8.0
+ch-mpchc | mpc-hc | 1.7.13.20180702 | media | https://community.chocolatey.org/api/v2/package/mpc-hc/1.7.13.20180702
+ch-mpcbe | mpc-be | 1.9.3 | media | https://community.chocolatey.org/api/v2/package/mpc-be/1.9.3
+ch-foobar2000 | foobar2000 | 2.26.4 | media | https://community.chocolatey.org/api/v2/package/foobar2000/2.26.4
+ch-qbittorrent | qbittorrent | 5.3.1 | net | https://community.chocolatey.org/api/v2/package/qbittorrent/5.3.1
+ch-hexchat | hexchat | 2.16.2 | net | https://community.chocolatey.org/api/v2/package/hexchat/2.16.2
+ch-krita | krita | 5.3.4.1 | graphics | https://community.chocolatey.org/api/v2/package/krita/5.3.4.1
+ch-inkscape | inkscape | 1.4.4 | graphics | https://community.chocolatey.org/api/v2/package/inkscape/1.4.4
+ch-vim | vim | 9.2.1563 | dev | https://community.chocolatey.org/api/v2/package/vim/9.2.1563
+ch-wiztree | wiztree | 4.34.0 | tool | https://community.chocolatey.org/api/v2/package/wiztree/4.34.0
+ch-hwinfo | hwinfo | 8.30.0 | tool | https://community.chocolatey.org/api/v2/package/hwinfo.portable/8.30.0
+ch-crystaldiskinfo | crystaldiskinfo | 9.9.5 | tool | https://community.chocolatey.org/api/v2/package/crystaldiskinfo.portable/9.9.5
+ch-crystaldiskmark | crystaldiskmark | 9.0.3 | tool | https://community.chocolatey.org/api/v2/package/crystaldiskmark/9.0.3
+ch-wget | wget | 1.25.0 | net | https://community.chocolatey.org/api/v2/package/wget/1.25.0
+ch-curl | curl | 8.23.0 | net | https://community.chocolatey.org/api/v2/package/curl/8.23.0
+ch-youtubedl | youtube-dl | 2026.11.29-nightly | net | https://community.chocolatey.org/api/v2/package/youtube-dl/2026.11.29-nightly
+ch-ytdlp | yt-dlp | 2026.12.18.232715-nightly | net | https://community.chocolatey.org/api/v2/package/yt-dlp/2026.12.18.232715-nightly
+ch-ffmpeg | ffmpeg | 9.1.0 | media | https://community.chocolatey.org/api/v2/package/ffmpeg/9.1.0
+ch-handbrake | handbrake | 1.12.0 | media | https://community.chocolatey.org/api/v2/package/handbrake.install/1.12.0
+ch-mkvtoolnix | mkvtoolnix | 104.0.0 | media | https://community.chocolatey.org/api/v2/package/mkvtoolnix/104.0.0
+ch-mediainfo | mediainfo | 26.12.0 | media | https://community.chocolatey.org/api/v2/package/mediainfo/26.12.0
+ch-smplayer | smplayer | 26.8.29 | media | https://community.chocolatey.org/api/v2/package/smplayer/26.8.29
+ch-mame | mame | 0.280.0 | game | https://community.chocolatey.org/api/v2/package/mame/0.280.0
+ch-dolphin | dolphin | 2609.2.0 | game | https://community.chocolatey.org/api/v2/package/dolphin/2609.2.0
+ch-innosetup | innosetup | 6.7.1 | dev | https://community.chocolatey.org/api/v2/package/innosetup/6.7.1
+ch-wixtoolset | wixtoolset | 3.14.1.20250415 | dev | https://community.chocolatey.org/api/v2/package/wixtoolset/3.14.1.20250415
+ch-cmake | cmake | 4.5.2 | dev | https://community.chocolatey.org/api/v2/package/cmake.portable/4.5.2
+ch-php | php | 8.6.1 | dev | https://community.chocolatey.org/api/v2/package/php/8.6.1
+ch-graphviz | graphviz | 16.1.2 | graphics | https://community.chocolatey.org/api/v2/package/graphviz/16.1.2
+ch-ghostscript | ghostscript | 10.8.1 | office | https://community.chocolatey.org/api/v2/package/ghostscript.app/10.8.1
+ch-pandoc | pandoc | 3.15.0 | office | https://community.chocolatey.org/api/v2/package/pandoc/3.15.0
+ch-ripgrep | ripgrep | 16.0.0 | dev | https://community.chocolatey.org/api/v2/package/ripgrep/16.0.0
+ch-fd | fd | 10.5.2 | dev | https://community.chocolatey.org/api/v2/package/fd/10.5.2
+ch-hugoextended | hugo-extended | 0.172.4 | dev | https://community.chocolatey.org/api/v2/package/hugo-extended/0.172.4
+ch-dockercli | docker-cli | 29.9.3 | dev | https://community.chocolatey.org/api/v2/package/docker-cli/29.9.3
+ch-kubernetescli | kubernetes-cli | 1.38.0 | dev | https://community.chocolatey.org/api/v2/package/kubernetes-cli/1.38.0
+ch-tightvnc | tightvnc | 2.8.90 | net | https://community.chocolatey.org/api/v2/package/tightvnc/2.8.90
+ch-ultravnc | ultravnc | 1.8300.0 | net | https://community.chocolatey.org/api/v2/package/ultravnc/1.8300.0
+ch-wireshark | wireshark | 4.6.10 | net | https://community.chocolatey.org/api/v2/package/wireshark/4.6.10
+ch-nmap | nmap | 7.993.0 | net | https://community.chocolatey.org/api/v2/package/nmap/7.993.0
+ch-openvpn | openvpn | 2.7.10.1 | net | https://community.chocolatey.org/api/v2/package/openvpn/2.7.10.1
+ch-wireguard | wireguard | 1.1.1 | net | https://community.chocolatey.org/api/v2/package/wireguard/1.1.1
+ch-freeplane | freeplane | 1.13.5 | office | https://community.chocolatey.org/api/v2/package/freeplane/1.13.5
+ch-librecad | librecad | 2.2.1.5 | graphics | https://community.chocolatey.org/api/v2/package/librecad/2.2.1.5
+ch-meshlab | meshlab | 2025.7.0 | graphics | https://community.chocolatey.org/api/v2/package/meshlab/2025.7.0
+ch-clementine | clementine | 1.4.11 | media | https://community.chocolatey.org/api/v2/package/clementine/1.4.11
+ch-mp3tag | mp3tag | 3.37.2 | media | https://community.chocolatey.org/api/v2/package/mp3tag/3.37.2
+; ---- MSYS2, 32-bit
+ms-sdl2 | SDL2 (MSYS2) | 2.32.10-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-SDL2-2.32.10-1-any.pkg.tar.zst
+ms-sdl3 | SDL3 (MSYS2) | 3.4.10-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-sdl3-3.4.10-1-any.pkg.tar.zst
+ms-sdl2mixer | SDL2_mixer (MSYS2) | 2.8.2-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-SDL2_mixer-2.8.2-1-any.pkg.tar.zst
+ms-sdl2image | SDL2_image (MSYS2) | 2.8.8-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-SDL2_image-2.8.8-1-any.pkg.tar.zst
+ms-allegro | Allegro (MSYS2) | 5.2.11.1-3 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-allegro-5.2.11.1-3-any.pkg.tar.zst
+ms-sfml | SFML (MSYS2) | 3.0.2-3 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-sfml-3.0.2-3-any.pkg.tar.zst
+ms-glfw | GLFW (MSYS2) | 3.4-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-glfw-3.4-1-any.pkg.tar.zst
+ms-openal | OpenAL-Soft (MSYS2) | 1.25.2-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-openal-1.25.2-1-any.pkg.tar.zst
+ms-angleproject | ANGLE (MSYS2) | 2.1.r21358.2e285bb5-5 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-angleproject-2.1.r21358.2e285bb5-5-any.pkg.tar.zst
+ms-mesa | Mesa (MSYS2) | 24.3.3-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-mesa-24.3.3-1-any.pkg.tar.zst
+ms-gtk2 | GTK2 (MSYS2) | 2.24.33-6 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gtk2-2.24.33-6-any.pkg.tar.zst
+ms-gtk3 | GTK3 (MSYS2) | 3.24.51-2 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gtk3-3.24.51-2-any.pkg.tar.zst
+ms-gtk4 | GTK4 (MSYS2) | 4.18.2-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gtk4-4.18.2-1-any.pkg.tar.zst
+ms-glib2 | GLib (MSYS2) | 2.90.1-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-glib2-2.90.1-1-any.pkg.tar.zst
+ms-qt5base | Qt5 (MSYS2) | 5.15.16 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-qt5-base-5.15.16%2Bkde%2Br130-2-any.pkg.tar.zst
+ms-qt6base | Qt6 (MSYS2) | 6.4.3-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-qt6-base-6.4.3-1-any.pkg.tar.zst
+ms-fltk | FLTK (MSYS2) | 1.4.2-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-fltk-1.4.2-1-any.pkg.tar.zst
+ms-gstreamer | GStreamer (MSYS2) | 1.24.10-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gstreamer-1.24.10-1-any.pkg.tar.zst
+ms-gstpluginsbad | GStreamer-plugins-bad (MSYS2) | 1.24.10-2 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gst-plugins-bad-1.24.10-2-any.pkg.tar.zst
+ms-gstpluginsgood | GStreamer-plugins-good (MSYS2) | 1.22.9-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gst-plugins-good-1.22.9-1-any.pkg.tar.zst
+ms-gstpluginsbase | GStreamer-plugins-base (MSYS2) | 1.24.10-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gst-plugins-base-1.24.10-1-any.pkg.tar.zst
+ms-ffmpeg | FFmpeg (MSYS2) | 8.1.2-2 | media | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-ffmpeg-8.1.2-2-any.pkg.tar.zst
+ms-mpv | mpv (MSYS2) | 0.37.0-1 | media | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-mpv-0.37.0-1-any.pkg.tar.zst
+ms-fluidsynth | FluidSynth (MSYS2) | 2.6.2-1 | media | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-fluidsynth-2.6.2-1-any.pkg.tar.zst
+ms-sox | SoX (MSYS2) | 14.4.2.r3239.f3094754-1 | media | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-sox-14.4.2.r3239.f3094754-1-any.pkg.tar.zst
+ms-portaudio | PortAudio (MSYS2) | 1~19.7.0-7 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-portaudio-1~19.7.0-7-any.pkg.tar.zst
+ms-libsndfile | libsndfile (MSYS2) | 1.2.2-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-libsndfile-1.2.2-1-any.pkg.tar.zst
+ms-imagemagick | ImageMagick (MSYS2) | 7.1.1.23-1 | graphics | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-imagemagick-7.1.1.23-1-any.pkg.tar.zst
+ms-gimp | GIMP (MSYS2) | 3.2.0-1 | graphics | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gimp-3.2.0-1-any.pkg.tar.zst
+ms-inkscape | Inkscape (MSYS2) | 1.3.2-2 | graphics | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-inkscape-1.3.2-2-any.pkg.tar.zst
+ms-kate | Kate (MSYS2) | 23.08.4-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-kate-23.08.4-1-any.pkg.tar.zst
+ms-okular | Okular (MSYS2) | 23.08.4-1 | office | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-okular-23.08.4-1-any.pkg.tar.zst
+ms-kicad | KiCad (MSYS2) | 6.0.11-3 | graphics | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-kicad-6.0.11-3-any.pkg.tar.zst
+ms-openscad | OpenSCAD (MSYS2) | 2021.01-14 | graphics | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-openscad-2021.01-14-any.pkg.tar.zst
+ms-evince | Evince (MSYS2) | 3.38.0-6 | office | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-evince-3.38.0-6-any.pkg.tar.zst
+ms-geany | Geany (MSYS2) | 1.38.0-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-geany-1.38.0-1-any.pkg.tar.zst
+ms-scite | SciTE (MSYS2) | 4.4.6-2 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-scite-4.4.6-2-any.pkg.tar.zst
+ms-emacs | Emacs (MSYS2) | 29.1-3 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-emacs-29.1-3-any.pkg.tar.zst
+ms-godot | Godot (MSYS2) | 3.5.1-3 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-godot-3.5.1-3-any.pkg.tar.zst
+ms-scummvm | ScummVM (MSYS2) | 2.7.1-1 | game | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-scummvm-2.7.1-1-any.pkg.tar.zst
+ms-dosbox | DOSBox (MSYS2) | 0.80.1-1 | game | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-dosbox-0.80.1-1-any.pkg.tar.zst
+ms-hexchat | HexChat (MSYS2) | 2.16.1-5 | net | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-hexchat-2.16.1-5-any.pkg.tar.zst
+ms-pidgin | Pidgin (MSYS2) | 2.14.12-1 | net | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-pidgin-2.14.12-1-any.pkg.tar.zst
+ms-quassel | Quassel (MSYS2) | 0.14.0-2 | net | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-quassel-0.14.0-2-any.pkg.tar.zst
+ms-qemu | QEMU (MSYS2) | 8.2.0-1 | tool | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-qemu-8.2.0-1-any.pkg.tar.zst
+ms-octave | Octave (MSYS2) | 9.4.0-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-octave-9.4.0-1-any.pkg.tar.zst
+ms-gnuplot | gnuplot (MSYS2) | 6.0.2-1 | graphics | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gnuplot-6.0.2-1-any.pkg.tar.zst
+ms-nodejs | Node.js (MSYS2) | 21.5.0-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-nodejs-21.5.0-1-any.pkg.tar.zst
+ms-mono | Mono (MSYS2) | 6.12.0.122-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-mono-6.12.0.122-1-any.pkg.tar.zst
+ms-python | Python (MSYS2) | 3.14.11-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-python-3.14.11-1-any.pkg.tar.zst
+ms-ruby | Ruby (MSYS2) | 4.0.9-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-ruby-4.0.9-1-any.pkg.tar.zst
+ms-perl | Perl (MSYS2) | 5.32.1-6 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-perl-5.32.1-6-any.pkg.tar.zst
+ms-lldb | LLDB (MSYS2) | 19.1.4-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-lldb-19.1.4-1-any.pkg.tar.zst
+ms-clang | Clang (MSYS2) | 21.1.8-4 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-clang-21.1.8-4-any.pkg.tar.zst
+ms-gdb | GDB (MSYS2) | 18.1-3 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gdb-18.1-3-any.pkg.tar.zst
+ms-rust | Rust (MSYS2) | 1.94.0-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-rust-1.94.0-1-any.pkg.tar.zst
+ms-go | Go (MSYS2) | 1.26.1-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-go-1.26.1-1-any.pkg.tar.zst
+ms-gcc | GCC (MSYS2) | 16.2.0-7 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-gcc-16.2.0-7-any.pkg.tar.zst
+ms-git | Git (MSYS2) | 2.56.1.2-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-git-2.56.1.2-1-any.pkg.tar.zst
+ms-cmake | CMake (MSYS2) | 4.5.1-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-cmake-4.5.1-1-any.pkg.tar.zst
+ms-nsis | NSIS (MSYS2) | 3.12-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-nsis-3.12-1-any.pkg.tar.zst
+ms-curl | curl (MSYS2) | 8.24.0-1 | net | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-curl-8.24.0-1-any.pkg.tar.zst
+ms-openssl | OpenSSL (MSYS2) | 4.1.1-3 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-openssl-4.1.1-3-any.pkg.tar.zst
+ms-libuv | libuv (MSYS2) | 1.53.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-libuv-1.53.0-1-any.pkg.tar.zst
+ms-icu | ICU (MSYS2) | 76.1-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-icu-76.1-1-any.pkg.tar.zst
+ms-boost | Boost (MSYS2) | 1.90.0-3 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-boost-1.90.0-3-any.pkg.tar.zst
+ms-opencv | OpenCV (MSYS2) | 4.8.1-3 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-opencv-4.8.1-3-any.pkg.tar.zst
+ms-libusb | libusb (MSYS2) | 1.0.26-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-libusb-1.0.26-1-any.pkg.tar.zst
+ms-hidapi | HIDAPI (MSYS2) | 0.15.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-hidapi-0.15.0-1-any.pkg.tar.zst
+ms-dbus | D-Bus (MSYS2) | 1.16.2-3 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-dbus-1.16.2-3-any.pkg.tar.zst
+ms-libgit2 | libgit2 (MSYS2) | 1.9.6-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-libgit2-1.9.6-1-any.pkg.tar.zst
+ms-postgresql | PostgreSQL (MSYS2) | 16.1-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-postgresql-16.1-1-any.pkg.tar.zst
+ms-sqlite3 | SQLite (MSYS2) | 3.54.1-1 | dev | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-sqlite3-3.54.1-1-any.pkg.tar.zst
+ms-poppler | Poppler (MSYS2) | 26.02.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-poppler-26.02.0-1-any.pkg.tar.zst
+ms-libtorrentrasterbar | libtorrent (MSYS2) | 2.0.9-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-libtorrent-rasterbar-2.0.9-1-any.pkg.tar.zst
+ms-kwindowsystemqt5 | KWindowSystem (MSYS2) | 5.114.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-kwindowsystem-qt5-5.114.0-1-any.pkg.tar.zst
+ms-kioqt5 | KIO (MSYS2) | 5.114.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-kio-qt5-5.114.0-1-any.pkg.tar.zst
+ms-knotificationsqt5 | KNotifications (MSYS2) | 5.114.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-knotifications-qt5-5.114.0-1-any.pkg.tar.zst
+ms-solidqt5 | Solid (MSYS2) | 5.114.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-solid-qt5-5.114.0-1-any.pkg.tar.zst
+ms-kwalletqt5 | KWallet (MSYS2) | 5.114.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-kwallet-qt5-5.114.0-1-any.pkg.tar.zst
+ms-libsoup3 | libsoup (MSYS2) | 3.6.6-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-libsoup3-3.6.6-1-any.pkg.tar.zst
+ms-librsvg | librsvg (MSYS2) | 2.62.0-1 | lib | https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-librsvg-2.62.0-1-any.pkg.tar.zst
+; ---- NuGet, native libraries and run-times
+nu-microsoftwebwebvie-1.0.4402.50 | WebView2 SDK loader | 1.0.4402.50 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg
+nu-skiasharpnativeass | Skia (SkiaSharp) | 4.159.0 | lib | https://api.nuget.org/v3-flatcontainer/skiasharp.nativeassets.win32/4.159.0/skiasharp.nativeassets.win32.4.159.0.nupkg
+nu-harfbuzzsharpnativ | HarfBuzz (HarfBuzzSharp) | 15.0.0.100 | lib | https://api.nuget.org/v3-flatcontainer/harfbuzzsharp.nativeassets.win32/15.0.0.100/harfbuzzsharp.nativeassets.win32.15.0.0.100.nupkg
+nu-microsoftmlonnxrun | ONNX Runtime | 1.32.0 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg
+nu-ortdirectml | ONNX Runtime DirectML | 1.24.4 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg
+nu-sdl2redist | SDL2 (Visual C++) | 2.0.5 | lib | https://api.nuget.org/v3-flatcontainer/sdl2.redist/2.0.5/sdl2.redist.2.0.5.nupkg
+nu-microsoftdxsdkd3dx | DirectX June 2010 D3DX | 9.29.952.8 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.dxsdk.d3dx/9.29.952.8/microsoft.dxsdk.d3dx.9.29.952.8.nupkg
+nu-microsoftxaudio2re | XAudio2 redist | 1.2.13 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.xaudio2.redist/1.2.13/microsoft.xaudio2.redist.1.2.13.nupkg
+nu-libgit2sharpnative | libgit2 (LibGit2Sharp) | 2.0.324 | lib | https://api.nuget.org/v3-flatcontainer/libgit2sharp.nativebinaries/2.0.324/libgit2sharp.nativebinaries.2.0.324.nupkg
+nu-aspnet11 | ASP.NET Core runtime | 11.0.1 | dev | https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.win-x86/11.0.1/microsoft.aspnetcore.app.runtime.win-x86.11.0.1.nupkg
+nu-net6 | .NET runtime | 6.0.36 | dev | https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x86/6.0.36/microsoft.netcore.app.runtime.win-x86.6.0.36.nupkg
+nu-microsoftchakracor | ChakraCore | 1.11.24 | dev | https://api.nuget.org/v3-flatcontainer/microsoft.chakracore/1.11.24/microsoft.chakracore.1.11.24.nupkg
+nu-opencvsharp4runtim | OpenCV (OpenCvSharp) | 4.14.0.20261127 | lib | https://api.nuget.org/v3-flatcontainer/opencvsharp4.runtime.win/4.14.0.20261127/opencvsharp4.runtime.win.4.14.0.20261127.nupkg
+nu-magicknetq8x86 | ImageMagick (Magick.NET) | 15.1.2 | lib | https://api.nuget.org/v3-flatcontainer/magick.net-q8-x86/15.1.2/magick.net-q8-x86.15.1.2.nupkg
+nu-librdkafkaredist | librdkafka | 2.16.0 | lib | https://api.nuget.org/v3-flatcontainer/librdkafka.redist/2.16.0/librdkafka.redist.2.16.0.nupkg
+nu-sqlitepclrawlibesq | SQLite (SQLitePCLRaw) | 3.53.3 | lib | https://api.nuget.org/v3-flatcontainer/sqlitepclraw.lib.e_sqlite3/3.53.3/sqlitepclraw.lib.e_sqlite3.3.53.3.nupkg
+nu-avaloniaanglewindo | ANGLE (Avalonia) | 2.2.0.20230930 | lib | https://api.nuget.org/v3-flatcontainer/avalonia.angle.windows.natives/2.2.0.20230930/avalonia.angle.windows.natives.2.2.0.20230930.nupkg
+nu-ultznativeglfw | GLFW (Silk.NET) | 3.4.0 | lib | https://api.nuget.org/v3-flatcontainer/ultz.native.glfw/3.4.0/ultz.native.glfw.3.4.0.nupkg
+nu-ultznativesdl | SDL (Silk.NET) | 2.32.10 | lib | https://api.nuget.org/v3-flatcontainer/ultz.native.sdl/2.32.10/ultz.native.sdl.2.32.10.nupkg
+nu-ultznativeassimp | Assimp | 6.0.2 | lib | https://api.nuget.org/v3-flatcontainer/ultz.native.assimp/6.0.2/ultz.native.assimp.6.0.2.nupkg
+nu-silknetopenalsoftn | OpenAL Soft (Silk.NET) | 1.23.1 | lib | https://api.nuget.org/v3-flatcontainer/silk.net.openal.soft.native/1.23.1/silk.net.openal.soft.native.1.23.1.nupkg
+nu-silknetvulkanloade | Vulkan loader | 2025.9.12 | lib | https://api.nuget.org/v3-flatcontainer/silk.net.vulkan.loader.native/2025.9.12/silk.net.vulkan.loader.native.2025.9.12.nupkg
+nu-ppysdl3cs | SDL3 (osu!) | 2026.1217.0 | lib | https://api.nuget.org/v3-flatcontainer/ppy.sdl3-cs/2026.1217.0/ppy.sdl3-cs.2026.1217.0.nupkg
+nu-ppyosuframeworknat | osu! framework natives | 2026.1029.0 | game | https://api.nuget.org/v3-flatcontainer/ppy.osu.framework.nativelibs/2026.1029.0/ppy.osu.framework.nativelibs.2026.1029.0.nupkg
+nu-d3d12 | Direct3D 12 Agility SDK | 1.621.0 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.621.0/microsoft.direct3d.d3d12.1.621.0.nupkg
+nu-dxc | DirectX shader compiler | 101.7.2207.25 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.dxc/101.7.2207.25/microsoft.direct3d.dxc.101.7.2207.25.nupkg
+nu-warp | Direct3D WARP | 1.0.23 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.warp/1.0.23/microsoft.direct3d.warp.1.0.23.nupkg
+nu-microsoftwindowsap-1.4 | Windows App SDK | 1.4.240802001 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.windowsappsdk/1.4.240802001/microsoft.windowsappsdk.1.4.240802001.nupkg
+nu-microsoftgraphicsw | Win2D | 1.4.0 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.graphics.win2d/1.4.0/microsoft.graphics.win2d.1.4.0.nupkg
+nu-microsoftdatasqlcl | SQL Client SNI | 8.0.0 | lib | https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlclient.sni.runtime/8.0.0/microsoft.data.sqlclient.sni.runtime.8.0.0.nupkg
+nu-monogameframeworkd-3.8.1.303 | MonoGame DesktopGL | 3.8.1.303 | lib | https://api.nuget.org/v3-flatcontainer/monogame.framework.desktopgl/3.8.1.303/monogame.framework.desktopgl.3.8.1.303.nupkg
+nu-tesseract | Tesseract (.NET) | 5.2.0 | lib | https://api.nuget.org/v3-flatcontainer/tesseract/5.2.0/tesseract.5.2.0.nupkg
+nu-grpccore | gRPC core | 2.46.6 | lib | https://api.nuget.org/v3-flatcontainer/grpc.core/2.46.6/grpc.core.2.46.6.nupkg
+nu-cpprestsdkv141 | C++ REST SDK | 2.10.12.1 | lib | https://api.nuget.org/v3-flatcontainer/cpprestsdk.v141/2.10.12.1/cpprestsdk.v141.2.10.12.1.nupkg
+nu-wxwidgets | wxWidgets (NuGet) | 3.2.8 | lib | https://api.nuget.org/v3-flatcontainer/wxwidgets/3.2.8/wxwidgets.3.2.8.nupkg
+nu-pythonx86 | Python (NuGet) | 3.15.3 | dev | https://api.nuget.org/v3-flatcontainer/pythonx86/3.15.3/pythonx86.3.15.3.nupkg
+; ---- Python wheels, 32-bit
+py-ruff | Ruff | 0.17.8 | dev | https://files.pythonhosted.org/packages/68/99/0965ccbdb7243221b33c89b9a7a4fbe58b3097794eeef86bd38afd405b47/ruff-0.17.8-py3-none-win32.whl
+py-kivydepssdl2 | SDL2 (Kivy) | 0.7.0 | lib | https://files.pythonhosted.org/packages/ba/f5/78f1606ff7da41b796e092127439ce505676711200bb565487326e5fed57/kivy_deps.sdl2-0.7.0-cp39-cp39-win32.whl
+py-kivydepsgstreamer | GStreamer (Kivy) | 0.3.3 | lib | https://files.pythonhosted.org/packages/47/5b/3c5fb8d90e103bdac3275cba1dca4056ba620c67d63c6bbd26fcb101c857/kivy_deps.gstreamer-0.3.3-cp39-cp39-win32.whl
+py-kivydepsangle | ANGLE (Kivy) | 0.4.0 | lib | https://files.pythonhosted.org/packages/3a/0c/430e68efbe76eb6f942314ec46b9cb5630037a218dd5c04ff3568b7d1787/kivy_deps.angle-0.4.0-cp39-cp39-win32.whl
+py-kivy | Kivy | 2.3.0.dev0 | lib | https://files.pythonhosted.org/packages/e8/67/413b2459a75d28851252ad7f2a62d2e0c1ed27060638141885079ff45316/Kivy-2.3.0.dev0-cp39-cp39-win32.whl
+py-panda3d | Panda3D | 1.10.16 | game | https://files.pythonhosted.org/packages/e9/e5/37d68b1c5599b96b57e5ba67ae7a16ff9f6c1ba639b6132b01f260467da2/panda3d-1.10.16-cp39-cp39-win32.whl
+py-cefpython3 | CEF 66 (cefpython) | 66.1 | browser | https://files.pythonhosted.org/packages/a2/42/a9f3fc0a8f8220789bd64a2f48bbafa23581811922069793750f8366c3bd/cefpython3-66.1-py2.py3-none-win32.whl
+py-numpy | NumPy | 2.5.5 | lib | https://files.pythonhosted.org/packages/4d/3e/09a62f920e5869888387ba988eeba560057c1f718404cc737e5dbc07e81e/numpy-2.5.5-cp315-cp315-win32.whl
+py-scipy-1.9.1 | SciPy | 1.9.1 | lib | https://files.pythonhosted.org/packages/86/37/503d622ac36588f8474a634d83a14d3898e1c1ff19a42db809956e4e8e3e/scipy-1.9.1-cp39-cp39-win32.whl
+py-pandas-2.0.3 | pandas | 2.0.3 | lib | https://files.pythonhosted.org/packages/26/7d/d8aa0a2c4f3f5f8ea59fb946c8eafe8f508090ca73e2b08a9af853c1103e/pandas-2.0.3-cp39-cp39-win32.whl
+py-pillow | Pillow | 13.0.0 | lib | https://files.pythonhosted.org/packages/44/b1/67fc37388382bc036a74f04da5bb6fcbf90ec3ac1f45893e06176c373fd3/pillow-13.0.0-cp315-cp315-win32.whl
+py-grpcio | gRPC | 1.86.1 | lib | https://files.pythonhosted.org/packages/32/d0/e9532448da629bcdf71875a9754b4a7438debc88279dc5425ebc7fa47ee8/grpcio-1.86.1-cp315-cp315-win32.whl
+py-cryptography | cryptography | 48.0.1 | lib | https://files.pythonhosted.org/packages/36/bf/ed70785c496e89d7e73b7cda2d21f2447fd6d4e821714b8d04ff217fed92/cryptography-48.0.1-cp39-abi3-win32.whl
+py-pyqtwebengineqt5 | Qt WebEngine 5.15 | 5.15.2 | browser | https://files.pythonhosted.org/packages/4d/25/42925450ba25cc8a2748cbb602f9ccca6c01c45bf23810c3b3219e917962/PyQtWebEngine_Qt5-5.15.2-py3-none-win32.whl
+py-psutil | psutil | 7.1.1 | lib | https://files.pythonhosted.org/packages/90/2d/c933e7071ba60c7862813f2c7108ec4cf8304f1c79660efeefd0de982258/psutil-7.1.1-cp37-abi3-win32.whl
+py-matplotlib | Matplotlib | 3.7.5 | lib | https://files.pythonhosted.org/packages/31/b4/e77bc11394d858bdf15e356980fceb4ac9604b0fa8212ef3ca4f1dc166b8/matplotlib-3.7.5-cp39-cp39-win32.whl
+py-glfw | GLFW-python | 2.11.1 | lib | https://files.pythonhosted.org/packages/0c/8d/556909d13c089f03038b45d4746e46d1fd0385fcb150d218fedf92838f93/glfw-2.11.1-py2.py3-none-win32.whl
+py-sounddevice | PortAudio-python | 0.5.6 | lib | https://files.pythonhosted.org/packages/c5/6f/6292145099f72a153a710245f46ae43e5fb6c77bec1b6086cb76c12dc280/sounddevice-0.5.6-py3-none-win32.whl
+py-soundfile | libsndfile-python | 0.14.0 | lib | https://files.pythonhosted.org/packages/d9/34/c9e80783d83eab739a9531fdee03675d53e0bf1b2ccb4bb3af5844675046/soundfile-0.14.0-py2.py3-none-win32.whl
+py-pyaudio | PyAudio | 0.2.14 | lib | https://files.pythonhosted.org/packages/05/4d/8e96cb4e350870b4c8b73f18903804dd9c2d99792beeddf7e7f7c74ed1bd/PyAudio-0.2.14-cp39-cp39-win32.whl
+py-imageioffmpeg | FFmpeg (imageio) | 0.8.2 | media | https://files.pythonhosted.org/packages/02/be/ccd6e880df4dd7ced9ffa16c90ee39f15aa1464fe2a9ab5280f6f9e17d35/imageio_ffmpeg-0.8.2-py3-none-win32.whl
+py-gevent | gevent | 25.9.1 | lib | https://files.pythonhosted.org/packages/a8/40/8acba57c18ab5aacd1a88a82590c7ca43292b710a2265b75ad7056c5225b/gevent-25.9.1-cp39-cp39-win32.whl
+py-pymupdf | MuPDF | 1.28.2 | office | https://files.pythonhosted.org/packages/52/60/1fb6e64676f7500ebe89054b9e5bbbe14d3101c92d5f1a40ac9a35227673/pymupdf-1.28.2-cp310-abi3-win32.whl
+py-pikepdf | QPDF | 7.2.0 | office | https://files.pythonhosted.org/packages/63/b7/54718aba6563e28e65608e33df4e6436cffb7d99ec322f819dce26a1573f/pikepdf-7.2.0-cp39-cp39-win32.whl
+py-pypdfium2 | PDFium | 5.16.0 | office | https://files.pythonhosted.org/packages/24/77/dec39785bbfcf98b09e2166cc35880eebaa7dfd07825ae4acb1334d51909/pypdfium2-5.16.0-py3-none-win32.whl
+py-pyinstaller | PyInstaller | 6.22.3 | dev | https://files.pythonhosted.org/packages/c5/87/cf28cfd42ceca889171e6dd5e7f1553d4372db83d047049ffb7cf95fcbd4/pyinstaller-6.22.3-py3-none-win32.whl
+py-cxfreeze | cx_Freeze | 8.4.1 | dev | https://files.pythonhosted.org/packages/ea/9c/053565ee19483a66d615cb4b0b7d182a769aeff6fda3bd63c03214439a0f/cx_freeze-8.4.1-cp39-cp39-win32.whl
+py-ziglang | Zig | 0.17.1 | dev | https://files.pythonhosted.org/packages/c3/9e/6333441c72f2099c7c181213309982e53ec3cb157f5b86a3a0155a06896b/ziglang-0.17.1-py3-none-win32.whl
+py-clangformat | clang-format | 23.1.8 | dev | https://files.pythonhosted.org/packages/67/2f/f2e2e38ec00771875e0cf459173422a96500c0c39778fdccaf01ab10ce13/clang_format-23.1.8-py2.py3-none-win32.whl
+py-ninja | Ninja | 1.13.2 | dev | https://files.pythonhosted.org/packages/79/e7/fb0e828e89ac77ef77183a0834f17c4108e66088732fed86a3cc3c776a7a/ninja-1.13.2-py3-none-win32.whl
+py-moderngl | ModernGL | 5.13.0 | lib | https://files.pythonhosted.org/packages/03/01/ffd4062d983a5288588f88209621479b0b49c567f4de4df3c46093780a16/moderngl-5.13.0-cp39-cp39-win32.whl
+py-freetypepy | FreeType | 2.1.0.post1 | lib | https://files.pythonhosted.org/packages/83/32/9170c919c489d2de18a15add5e86c3fbb82c015f073f31c64a7bcd0cdeb2/freetype_py-2.1.0.post1-py2.py3-none-win32.whl
+py-pyside2 | Qt 5 (PySide2) | 5.15.2.1 | lib | https://files.pythonhosted.org/packages/c9/ae/a8c2b9d7b19a787a9f96ddead3f38e4e7b041ec7ae901953dfa7a2fe2fff/PySide2-5.15.2.1-5.15.2-cp35.cp36.cp37.cp38.cp39.cp310-none-win32.whl
+py-maturin | maturin | 1.16.0 | dev | https://files.pythonhosted.org/packages/6e/9b/3104f62dbb428f9e26e35cba2c80cfc42ba9bb1dc4968882c19d1bfe594b/maturin-1.16.0-py3-none-win32.whl
+py-pydanticcore | pydantic-core | 2.50.5 | lib | https://files.pythonhosted.org/packages/f4/39/aae7e3187162752675094b970cb6294bf10ba091f33eebc35376d1b3f0aa/pydantic_core-2.50.5-cp315-cp315-win32.whl
+py-watchfiles | watchfiles | 1.3.0 | lib | https://files.pythonhosted.org/packages/25/9d/b9deb52f1e4528ffe44338c5ebab95c32ed79203082da661de50288e130a/watchfiles-1.3.0-cp314-cp314t-win32.whl
+py-pyside6essentials | Qt 6 (PySide6) | 6.12.1 | lib | https://files.pythonhosted.org/packages/6f/f0/8db372b4730d9a847edd7c1007f23a468e5ee529a322a2e7d26fc788186f/pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl
+py-pyqt6qt6 | Qt 6 (PyQt6) | 6.12.1 | lib | https://files.pythonhosted.org/packages/28/c6/26fd9524059e71a2ae89c5c8bd7e8f2358e49641b0273471e3f9ad13f902/pyqt6_qt6-6.12.1-py3-none-win_amd64.whl
+py-pyqt6webengineqt6 | Qt WebEngine 6 | 6.140.1 | browser | https://files.pythonhosted.org/packages/a7/6f/09843c197a03de27a20255d8971b491f78cccb48f34d44022b6c50fe6747/pyqt6_webengine_qt6-6.140.1-py3-none-win_amd64.whl
+py-llvmlite | LLVM (llvmlite) | 0.41.1 | lib | https://files.pythonhosted.org/packages/07/73/0aef09cf017a4f8b9c0eb371d273e7bb3e514992c4f1d8ed09e8f81f4602/llvmlite-0.41.1-cp39-cp39-win32.whl
+py-numba | Numba | 0.57.1 | lib | https://files.pythonhosted.org/packages/e4/87/b1c92c4dcc29789c7971899edc4984bf229bd8153807bab30ad8eed03aa1/numba-0.57.1-cp39-cp39-win32.whl
+py-h5py | HDF5 (h5py) | 2.10.0 | lib | https://files.pythonhosted.org/packages/bc/13/0adae355e77c38856bf0c92de0562b9e6e0b1814610a6a414cf860a6b532/h5py-2.10.0-cp38-cp38-win32.whl
+py-pyzmq | ZeroMQ | 27.3.0 | lib | https://files.pythonhosted.org/packages/e4/a8/337f61d2e05fc8e632a4ed1c27c9b07db8e298fbd6127fdb373eac15c766/pyzmq-27.3.0-cp39-cp39-win32.whl
+py-pythonmagicbin | libmagic | 0.4.14 | lib | https://files.pythonhosted.org/packages/5a/5d/10b9ac745d9fd2f7151a2ab901e6bb6983dbd70e87c71111f54859d1ca2e/python_magic_bin-0.4.14-py2.py3-none-win32.whl
+py-pygamece | pygame-ce | 2.5.8 | game | https://files.pythonhosted.org/packages/63/92/c99ed51479f2d2a5d7fc9d5aa3b880e4c0fcc87f30cb95ecf325f35dd2fd/pygame_ce-2.5.8-cp315-cp315-win32.whl
+py-pymunk | Chipmunk | 7.4.0 | game | https://files.pythonhosted.org/packages/74/1d/690c4631dd93bd6fdc434c57d10a96c5fadcf29d0bdaa66dac3a99f41ca1/pymunk-7.4.0-cp39-cp39-win32.whl
+py-pyopenglaccelerate | PyOpenGL | 4.0.0 | lib | https://files.pythonhosted.org/packages/8c/50/78fe6f66381dbaf85b6f54d78d5d229a56232618ba5c82a9cd4068013c96/pyopengl_accelerate-4.0.0-cp39-cp39-win32.whl
+py-raylib | raylib | 6.2.0.0 | game | https://files.pythonhosted.org/packages/7e/28/fe9081257f6c3d08d217f318a34d6e34668940fc7e56e02f558c8841b091/raylib-6.2.0.0-cp39-cp39-win32.whl
+py-pyxel | Pyxel | 3.0.8 | game | https://files.pythonhosted.org/packages/4d/0f/bc6af732abeba4a1a562f5359780f86b7bc269eca238575edb161a03fe92/pyxel-3.0.8-cp311-abi3-win32.whl
+py-playwright | Playwright | 1.66.1 | dev | https://files.pythonhosted.org/packages/b6/72/cbe01c48985b1a22719509b02fbda244f20b0c58412f8b5b63a08caf9c0c/playwright-1.66.1-py3-none-win32.whl
+; ---- npm, native modules
+np-esbuildwin32ia32 | esbuild (npm) | 0.28.2 | dev | https://registry.npmjs.org/@esbuild/win32-ia32/-/win32-ia32-0.28.2.tgz
+np-swccorewin32ia32msvc | SWC (npm) | 1.16.32 | dev | https://registry.npmjs.org/@swc/core-win32-ia32-msvc/-/core-win32-ia32-msvc-1.16.32.tgz
+np-rolluprollupwin32ia32m | Rollup (npm) | 5.2.0 | dev | https://registry.npmjs.org/@rollup/rollup-win32-ia32-msvc/-/rollup-win32-ia32-msvc-5.2.0.tgz
+np-imgsharpwin32ia32 | sharp/libvips (npm) | 0.35.6 | lib | https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.6.tgz
+np-parcelwatcherwin32ia32 | Parcel-watcher (npm) | 2.5.6 | lib | https://registry.npmjs.org/@parcel/watcher-win32-ia32/-/watcher-win32-ia32-2.5.6.tgz
+np-7zipbin | 7-Zip-command-line (npm) | 5.2.0 | tool | https://registry.npmjs.org/7zip-bin/-/7zip-bin-5.2.0.tgz
+np-ffmpeginstallerwin32ia | FFmpeg (npm) | 4.1.0 | media | https://registry.npmjs.org/@ffmpeg-installer/win32-ia32/-/win32-ia32-4.1.0.tgz
+np-ffprobeinstallerwin32i | FFprobe (npm) | 5.1.0 | media | https://registry.npmjs.org/@ffprobe-installer/win32-ia32/-/win32-ia32-5.1.0.tgz
+np-nodepty | node-pty (npm) | 0.10.1 | dev | https://registry.npmjs.org/node-pty/-/node-pty-0.10.1.tgz
+np-serialportbindingscpp | serialport (npm) | 13.0.1 | lib | https://registry.npmjs.org/@serialport/bindings-cpp/-/bindings-cpp-13.0.1.tgz
+np-tailwindcssoxidewin32i | Tailwind-Oxide (npm) | 0.0.0-insiders.8fb9ae8f | dev | https://registry.npmjs.org/@tailwindcss/oxide-win32-ia32-msvc/-/oxide-win32-ia32-msvc-0.0.0-insiders.8fb9ae8f.tgz
+np-electronwinstaller | Electron-winstaller (npm) | 5.4.4 | dev | https://registry.npmjs.org/electron-winstaller/-/electron-winstaller-5.4.4.tgz
+np-sentrycliwin32i686 | Sentry-CLI (npm) | 3.8.4 | dev | https://registry.npmjs.org/@sentry/cli-win32-i686/-/cli-win32-i686-3.8.4.tgz
+np-turbowindows32 | Turbo (npm) | 1.4.7 | dev | https://registry.npmjs.org/turbo-windows-32/-/turbo-windows-32-1.4.7.tgz
+np-bcrypt | bcrypt (npm) | 6.0.0 | lib | https://registry.npmjs.org/bcrypt/-/bcrypt-6.0.0.tgz
+np-koffi | koffi (npm) | 3.5.1 | lib | https://registry.npmjs.org/koffi/-/koffi-3.5.1.tgz
+np-usb | node-usb (npm) | 3.3.1 | lib | https://registry.npmjs.org/usb/-/usb-3.3.1.tgz
+np-ffinapi | ffi-napi (npm) | 4.0.3 | lib | https://registry.npmjs.org/ffi-napi/-/ffi-napi-4.0.3.tgz
+np-nodehid | node-hid (npm) | 3.5.0 | lib | https://registry.npmjs.org/node-hid/-/node-hid-3.5.0.tgz
+np-robotjs | RobotJS (npm) | 0.9.1 | lib | https://registry.npmjs.org/robotjs/-/robotjs-0.9.1.tgz
+np-oxcparserbindingwin32i | Oxc (npm) | 0.164.0 | dev | https://registry.npmjs.org/@oxc-parser/binding-win32-ia32-msvc/-/binding-win32-ia32-msvc-0.164.0.tgz

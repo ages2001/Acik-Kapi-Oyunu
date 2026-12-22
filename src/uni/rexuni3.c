@@ -74,15 +74,6 @@ static char *walist(LPCWSTR w, char *buf, int cb)
 /* ======================================================================== */
 /*  kernel32                                                                */
 /* ======================================================================== */
-U int WINAPI rexu_CompareStringW(LCID lc, DWORD f, LPCWSTR a, int na, LPCWSTR b, int nb)
-{
-    char x[2048], y[2048]; int lx, ly;
-    lx = WideCharToMultiByte(CP_ACP, 0, a, na, x, sizeof x - 1, NULL, NULL);
-    ly = WideCharToMultiByte(CP_ACP, 0, b, nb, y, sizeof y - 1, NULL, NULL);
-    if (na == -1 && lx) lx--;
-    if (nb == -1 && ly) ly--;
-    return CompareStringA(lc, f, x, lx, y, ly);
-}
 
 U BOOL WINAPI rexu_CopyFileExW(LPCWSTR s, LPCWSTR d, void *prog, LPVOID data, LPBOOL cancel, DWORD f)
 {
@@ -460,6 +451,15 @@ U BOOL WINAPI rexu_ExtTextOutW(HDC dc, int x, int y, UINT o, const RECT *r, LPCW
     if (xf && (o & 0x0010 /* ETO_GLYPH_INDEX */)) {
         l = xf(dc, x, y, o, r, (const WORD *)s, n, dx);
         if (l != -1) return (BOOL)l;
+    }
+    /* a font that is no TrueType one (MS Sans Serif) has no glyph indices:
+     * REXSHIM's GetGlyphIndices gives its characters, and so they are drawn
+     * (measured on Windows 95: with the flag this GDI draws both bytes of each
+     * one, a bar after every letter - the ReactOS RichEdit, licence text of
+     * Notepad++'s installer) */
+    if (sys && (o & 0x0010) && s && n) {
+        TEXTMETRICA tm;
+        if (GetTextMetricsA(dc, &tm) && !(tm.tmPitchAndFamily & TMPF_TRUETYPE)) o &= ~0x0010U;
     }
     if (sys) return sys(dc, x, y, o, r, s, n, dx);
     l = WideCharToMultiByte(CP_ACP, 0, s, (int)n, a, sizeof a, NULL, NULL);
