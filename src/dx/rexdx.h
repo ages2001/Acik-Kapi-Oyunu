@@ -1,0 +1,100 @@
+/*
+ * rexdx.h - RetroExtender DirectX (REXDX.DLL): what its parts share
+ * by ages2001
+ *
+ * REXDX is DirectX for the Windows versions that have none (Windows NT 3.x,
+ * Windows 95 before anybody installed it) or an older one (NT 4.0 ends at
+ * DirectX 3): DirectDraw 1-7, Direct3D 8 and 9, DirectInput, DirectSound.
+ * There is no display or sound driver to ask for help there, so everything
+ * is done by the processor and shown with GDI, heard through waveOut.
+ *
+ *   dxmain.c    entry points, memory, trace
+ *   dxfmt.c     pixel formats, DXT textures, copying images
+ *   dxscreen.c  a finished frame to the screen (any colour depth of GDI)
+ *   dxras.c     the rasteriser: triangles, texture stages, blending, depth
+ *   dxtnl.c     vertices: fetch, transform, light, fog, clip
+ *   dxres.c     Direct3D objects both versions share: device state, textures,
+ *               buffers, surfaces, state blocks
+ *   d3d9.c, d3d8.c   the two interfaces
+ *   ddraw.c, dinput.c, dsound.c
+ *
+ * Rule of the house: what is not done says so - a capability bit that is not
+ * set, an error code - and never reports success.
+ *
+ * Imports only what Windows NT 3.1 has (tools/verify_build.py checks).
+ */
+#ifndef REXDX_H
+#define REXDX_H
+
+#include <windows.h>
+#include <string.h>
+
+/* ---- dxmain.c ---------------------------------------------------------- */
+void *rx_alloc(DWORD n);                        /* zeroed; NULL when there is none */
+void  rx_free(void *p);
+void  rx_log(const char *fmt, ...);             /* a line in REX_TRACE's file */
+void  rx_once(const char *what);                /* the same, once per text: things a program asked for and did not get */
+extern HINSTANCE rx_inst;
+extern int rx_tracing;
+#define RXN 256                                 /* longest run of pixels handled at once */
+
+int rx_f2i(double v);                           /* nearest integer, without the C library's rounding mode changes */
+#ifdef __WATCOMC__
+#pragma aux rx_f2i = "sub esp,4" "fistp dword ptr [esp]" "pop eax" parm [8087] value [eax] modify exact [eax];
+#endif
+#define RX_MIN(a, b) ((a) < (b) ? (a) : (b))
+#define RX_MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/* ---- dxfmt.c ----------------------------------------------------------- */
+/* formats carry Direct3D's numbers everywhere, DirectDraw included */
+#define RXF_R8G8B8   20
+#define RXF_A8R8G8B8 21
+#define RXF_X8R8G8B8 22
+#define RXF_R5G6B5   23
+#define RXF_X1R5G5B5 24
+#define RXF_A1R5G5B5 25
+#define RXF_A4R4G4B4 26
+#define RXF_R3G3B2   27
+#define RXF_A8       28
+#define RXF_X4R4G4B4 30
+#define RXF_A8B8G8R8 32
+#define RXF_X8B8G8R8 33
+#define RXF_P8       41
+#define RXF_L8       50
+#define RXF_A8L8     51
+#define RXF_A4L4     52
+#define RXF_V8U8     60
+#define RXF_D32      71
+#define RXF_D15S1    73
+#define RXF_D24S8    75
+#define RXF_D24X8    77
+#define RXF_D16      80
+#define RXF_DXT(n) ((DWORD)'D' | ((DWORD)'X' << 8) | ((DWORD)'T' << 16) | ((DWORD)('0' + (n)) << 24))
+
+typedef struct { DWORD fmt; int bits; int an, rn, gn, bn; int as, rs, gs, bs; } RXFMT;     /* width and position of the channels */
+const RXFMT *rx_fmt(DWORD fmt);                 /* NULL: not a colour format this library draws with */
+int   rx_isdxt(DWORD fmt);
+int   rx_isdepth(DWORD fmt);
+int   rx_pitch(DWORD fmt, int w);               /* bytes from row to row (DXT: from block row to block row), a multiple of 4 */
+int   rx_rows(DWORD fmt, int h);                /* rows (DXT: block rows) */
+void  rx_to32(DWORD fmt, const BYTE *s, DWORD *d, int n, const DWORD *pal);          /* to A8R8G8B8; no alpha in the format: FF */
+void  rx_from32(DWORD fmt, const DWORD *s, BYTE *d, int n);
+void  rx_dxt32(DWORD fmt, const BYTE *s, int pitch, int w, int h, DWORD *d, int dpitch);  /* a whole DXT image to A8R8G8B8, dpitch in pixels */
+DWORD rx_color(DWORD fmt, DWORD argb);          /* one colour in the format */
+
+typedef struct { BYTE *bits; int pitch, w, h; DWORD fmt; const DWORD *pal; } RXIMG;
+#define RX_FLT_POINT  0
+#define RX_FLT_LINEAR 1
+int   rx_copy(const RXIMG *d, const RECT *dr, const RXIMG *s, const RECT *sr, int filter);   /* scaled, any formats; 1 done */
+void  rx_fill(const RXIMG *d, const RECT *r, DWORD raw);                                     /* a raw pixel value */
+
+/* ---- dxscreen.c -------------------------------------------------------- */
+#define RXS_STRETCH 1                           /* the picture fills dst; otherwise 1:1 from its left top corner */
+void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags);
+int  rx_screen_bpp(void);
+DWORD rx_screen_fmt(void);                      /* the Direct3D format closest to the screen's */
+void rx_cover(HWND w, int on);                  /* full screen: the window covers the screen (on) or goes back (off) */
+HDC  rx_dc_open(const RXIMG *im, HBITMAP *bm, void **bits);      /* a DC with the picture in it ... */
+void rx_dc_close(HDC dc, HBITMAP bm, void *bits, const RXIMG *im, int back);   /* ... and what was drawn back into it */
+
+#endif /* REXDX_H */

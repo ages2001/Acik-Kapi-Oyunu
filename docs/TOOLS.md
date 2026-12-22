@@ -63,6 +63,13 @@ network problems that show up in a program only as time-outs.
 Wine's dwrite + FreeType) from source and `mkpkg.py --dwrite runtime/dwrite`
 puts it into a package - see `docs/DIRECTWRITE.md`.
 
+`tools/mknet.sh` builds `runtime/net/x86/REXNET.DLL` (WinINet, WinHTTP,
+URLMON, SChannel, CRYPT32, WINTRUST, BCRYPT and the CryptoAPI: Wine's modules
+on mbed TLS, with Mozilla's root certificates) from source and
+`mkpkg.py --net runtime/net` puts it into a package - see `docs/NETWORK.md`.
+`tools/mknetshim.py` writes REXSHIM's doors to it (`src/shim/shimapi180.c`).
+`tools/netsrc.py` fetches mbed TLS, `tools/mkroots.py` packs the certificates.
+
 `mkpkg.py --fonts runtime/fonts` adds the font pack as `REXFONTS/` (see
 `docs/RUNTIME-PACKS.md`); `tools/ttcsplit.py COLLECTION.ttc INDEX OUT.ttf`
 writes one font of a TrueType collection as a plain `.ttf` (NT 3.1 and

@@ -238,6 +238,30 @@ static void syncraw17(RX17_DIB *d)
     if (tmp) VirtualFree(tmp, 0, MEM_RELEASE);
 }
 
+/* GDI+ fills the memory DC it hands out for a bitmap with an alpha channel
+ * (GdipGetDC) with the colour 0x0C0B0D and takes every pixel that still has
+ * it afterwards for "not drawn on".  A display of 256 colours or less makes
+ * black of it, and black drawn over black cannot be told from nothing drawn
+ * (measured on NT 3.1 with 16 colours: Windows Forms' check marks, radio
+ * buttons and arrows, all drawn in black with DrawFrameControl, were not
+ * there).  In the bitmap such a pixel is therefore dark magenta, a colour
+ * controls are not drawn in; the program's own pixel keeps its value until
+ * something else is drawn there. */
+#define KEY17   0x000C0B0DUL
+#define STAND17 0x00800080UL
+static int fewcolours17(void)
+{
+    static int r = -1;
+    if (r < 0) { HDC dc = GetDC(NULL); r = dc && GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) <= 8; ReleaseDC(NULL, dc); }
+    return r;
+}
+static int haskey17(const RX17_DIB *d, int y)
+{
+    const DWORD *p = (const DWORD *)row17(d, d->bits, y); int x;
+    for (x = 0; x < d->w; x++) if (p[x] == KEY17) return 1;
+    return 0;
+}
+
 /* Bring buffer, shadow and bitmap into agreement.  Caller holds the lock. */
 static void sync17(RX17_DIB *d)
 {
@@ -293,17 +317,21 @@ static void sync17(RX17_DIB *d)
         int diff = y < d->h && memcmp(row17(d, d->bits, y), row17(d, d->shadow, y), d->stride) != 0;
         if (diff && y0 < 0) y0 = y;
         if (!diff && y0 >= 0) {
-            int n = y - y0, k;
+            int n = y - y0, k, key = 0;
+            if (d->bpp == 32 && fewcolours17()) for (k = y0; k < y && !key; k++) key = haskey17(d, k);
             /* the run y0 .. y-1 (top to bottom) is scan lines SCAN(y-1) .. SCAN(y0) */
-            if (d->topdown) {
-                if (!line) line = (BYTE *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)d->stride * (SIZE_T)(n > 64 ? 64 : n));
+            if (d->topdown || key) {
+                if (!line) line = (BYTE *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)d->stride * 64);
                 if (line) {
                     int done = 0;
                     while (done < n) {
                         int c = n - done > 64 ? 64 : n - done;
                         /* bottom-up chunk: last buffer rows first */
-                        for (k = 0; k < c; k++)
-                            memcpy(line + (DWORD)k * d->stride, row17(d, d->bits, y - 1 - done - k), d->stride);
+                        for (k = 0; k < c; k++) {
+                            DWORD *q = (DWORD *)(line + (DWORD)k * d->stride); int x;
+                            memcpy(q, row17(d, d->bits, y - 1 - done - k), d->stride);
+                            if (key) for (x = 0; x < d->w; x++) if (q[x] == KEY17) q[x] = STAND17;
+                        }
                         r_SetDIBits(sc, d->bm, SCAN(d, y - 1 - done), (UINT)c, line, bh, DIB_RGB_COLORS);
                         done += c;
                     }
@@ -1196,8 +1224,8 @@ int rexsh_dnd_override(const char *name);
 int rexsh_rect_override(const char *name);
 int rexsh_svc_override(const char *name);
 int rexsh_objns_override(const char *name);
-int rexsh_trust_override(const char *name);
 int rexsh_fontsub_override(const char *name);
+int rexsh_env_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1208,6 +1236,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_text_override(name)) return TRUE;           /* shimapi22.c */
     if (rexsh_fback_override(name)) return TRUE;          /* shimapi148.c: characters from another font */
     if (rexsh_fontsub_override(name)) return TRUE;        /* shimapi108.c */
+    if (rexsh_env_override(name)) return TRUE;            /* shimapi109.c: ExpandEnvironmentStrings, large buffers */
     if (rexsh_spi_override(name)) return TRUE;            /* shimapi23.c */
     if (rexsh_res_override(name)) return TRUE;            /* shimapi25.c */
     if (rexsh_devpath_override(name)) return TRUE;        /* shimapi26.c */
@@ -1238,8 +1267,9 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
-    if (rexsh_trust_override(name)) return TRUE;          /* shimapi144.c: WinVerifyTrust of the runtime WINTRUST */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !lstrcmpA(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!lstrcmpA(name, "WaitNamedPipeA") || !lstrcmpA(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

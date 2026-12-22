@@ -221,8 +221,6 @@ static UINT modname142(HWND h, void *s, UINT n, int wide)
 }
 REXAPI UINT WINAPI rex_GetWindowModuleFileNameA(HWND h, LPSTR s, UINT n) { typedef UINT (WINAPI *P)(HWND, LPSTR, UINT); HOST142(P, "GetWindowModuleFileNameA"); return f ? f(h, s, n) : modname142(h, s, n, 0); }
 REXAPI UINT WINAPI rex_GetWindowModuleFileNameW(HWND h, LPWSTR s, UINT n) { typedef UINT (WINAPI *P)(HWND, LPWSTR, UINT); HOST142(P, "GetWindowModuleFileNameW"); return f ? f(h, s, n) : modname142(h, s, n, 1); }
-REXAPI BOOL WINAPI rex_SetWindowContextHelpId(HWND h, DWORD id) { typedef BOOL (WINAPI *P)(HWND, DWORD); HOST142(P, "SetWindowContextHelpId"); return f ? f(h, id) : IsWindow(h) && SetPropA(h, "RexHelpId", (HANDLE)(ULONG_PTR)id); }
-REXAPI DWORD WINAPI rex_GetWindowContextHelpId(HWND h) { typedef DWORD (WINAPI *P)(HWND); HOST142(P, "GetWindowContextHelpId"); return f ? f(h) : (DWORD)(ULONG_PTR)GetPropA(h, "RexHelpId"); }
 
 /* TileWindows / CascadeWindows: the list given, or the parent's visible children, in rc or the parent's client area */
 static int arrange142(HWND p, UINT how, const RECT *rc, UINT n, const HWND *list, HWND *out, RECT *area)

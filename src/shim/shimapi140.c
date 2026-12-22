@@ -74,17 +74,6 @@ const char *rexsh_sysfile_a(const char *in, char *out)
     SetLastError(e);
     return in;
 }
-const WCHAR *rexsh_rootcerts(const WCHAR *in, WCHAR *out)          /* in: any name about to be opened (not mapped yet) */
-{
-    static const char U[] = "/etc/ssl/certs/ca-certificates.crt"; char a[MAX_PATH]; int i;
-    if (!in || in[0] != '/') return in;
-    for (i = 0; U[i]; i++) if (in[i] != (WCHAR)U[i]) return in;
-    if (in[i] || !rexdir140(a) || lstrlenA(a) + 20 >= MAX_PATH) return in;
-    lstrcatA(a, "ROSRT\\CACERT.PEM");
-    for (i = 0; a[i]; i++) out[i] = (WCHAR)(BYTE)a[i];
-    out[i] = 0;
-    return out;
-}
 const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out)
 {
     char a[MAX_PATH], o[MAX_PATH]; int i;

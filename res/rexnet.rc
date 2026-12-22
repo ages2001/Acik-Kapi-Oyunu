@@ -1,0 +1,30 @@
+/*
+ * rexnet.rc - REXNET.DLL: version, root certificates
+ * by ages2001
+ */
+#include <winver.h>
+ROOTS RCDATA "ROOTS.BIN"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904E4"
+    BEGIN
+      VALUE "CompanyName", "ages2001"
+      VALUE "FileDescription", "RetroExtender Internet, TLS and certificate functions"
+      VALUE "InternalName", "REXNET"
+      VALUE "LegalCopyright", "Wine: LGPL 2.1+; mbed TLS: Apache 2.0 / GPL 2.0+; RetroExtender: GPL 2.0"
+      VALUE "OriginalFilename", "REXNET.DLL"
+      VALUE "ProductName", "RetroExtender"
+      VALUE "ProductVersion", "1.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1252
+  END
+END

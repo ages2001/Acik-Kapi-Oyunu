@@ -19,7 +19,7 @@ except ImportError:
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tiercheck  # noqa: E402
 
-X86 = ["REXSHIM.dll", "REXCORE.dll", "REXUNI.dll", "REXPROP.dll",
+X86 = ["REXSHIM.dll", "REXCORE.dll", "REXUNI.dll", "REXDX.dll", "REXPROP.dll",
        "REXPATCH.exe", "REXLDR.exe", "REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe"]
 X64 = ["REXSHIM.dll", "REXCORE.dll", "REXPROP.dll",
        "REXPATCH.exe", "REXLDR.exe", "REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe"]
@@ -80,7 +80,8 @@ print("loadability: %d x86 binaries checked on %s"
 #    ones named here are meant to be installed through REX (they probe what
 #    REX provides) or are built for the newer tiers only.
 import glob
-NEEDS_REX = {"VERTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe"}
+NEEDS_REX = {"VERTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
+             "WS2TEST.exe"}
 probes = sorted(glob.glob("build/obj/test/*.exe"))
 for f in probes:
     if os.path.basename(f) in NEEDS_REX:
@@ -108,7 +109,7 @@ if pefile and os.path.isfile("tools/osexp/nt31.gz"):
         w = ln.split()
         if w:
             nt31[w[0].upper()] = set(w[1:])
-    for f in ("bin/x86/REXSHIM.dll", "bin/x86/REXCORE.dll", "bin/x86/REXLDR.exe"):
+    for f in ("bin/x86/REXSHIM.dll", "bin/x86/REXCORE.dll", "bin/x86/REXLDR.exe", "bin/x86/REXDX.dll"):
         if not os.path.isfile(f):
             continue
         pe = pefile.PE(f, fast_load=True)
@@ -121,7 +122,7 @@ if pefile and os.path.isfile("tools/osexp/nt31.gz"):
             if miss:
                 bad += 1
                 print("NT 3.1 LACKS %s imports of %s: %s" % (d.dll.decode(), f, " ".join(miss)))
-    print("NT 3.1 imports of REXSHIM, REXCORE, REXLDR checked")
+    print("NT 3.1 imports of REXSHIM, REXCORE, REXLDR, REXDX checked")
 
 if bad:
     print("\n%d problem(s)" % bad)

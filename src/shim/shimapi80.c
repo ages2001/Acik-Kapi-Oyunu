@@ -153,16 +153,47 @@ ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p)
 }
 
 ULONG_PTR rexsh_class_proc(ULONG_PTR p, int uni);     /* shimapi94.c: the later static types for classes built on "STATIC" */
-REXAPI BOOL WINAPI rex_GetClassInfoW(HINSTANCE hi, LPCWSTR cls, LPWNDCLASSW wc)
+/* A class named by the atom RegisterClass gave (ATL and MFC do that): NT 3.1
+ * takes it for CreateWindowEx only.  GetClassInfo answers "class does not
+ * exist" and UnregisterClass ends the program - the server's thread for it
+ * dies, c0000037 (measured with CLSTEST; Office 2007's setup before its first
+ * window).  Class atoms are of the same table as the clipboard format names,
+ * so GetClipboardFormatName tells the name, which is passed instead. */
+LPCWSTR rexsh_class_name_w(LPCWSTR cls, WCHAR *b)
 {
+    if (((ULONG_PTR)cls >> 16) || !cls || !nt3x80() || !GetClipboardFormatNameW((UINT)(ULONG_PTR)cls, b, 256)) return cls;
+    return b;
+}
+LPCSTR rexsh_class_name_a(LPCSTR cls, char *b)
+{
+    if (((ULONG_PTR)cls >> 16) || !cls || !nt3x80() || !GetClipboardFormatNameA((UINT)(ULONG_PTR)cls, b, 256)) return cls;
+    return b;
+}
+REXAPI BOOL WINAPI rex_UnregisterClassW(LPCWSTR cls, HINSTANCE hi)
+{
+    WCHAR b[256]; LPCWSTR n = rexsh_class_name_w(cls, b);
+    if (!((ULONG_PTR)n >> 16) && nt3x80()) { SetLastError(1411 /* ERROR_CLASS_DOES_NOT_EXIST */); return FALSE; }
+    return UnregisterClassW(n, hi ? hi : GetModuleHandleA(NULL));
+}
+REXAPI BOOL WINAPI rex_UnregisterClassA(LPCSTR cls, HINSTANCE hi)
+{
+    char b[256]; LPCSTR n = rexsh_class_name_a(cls, b);
+    if (!((ULONG_PTR)n >> 16) && nt3x80()) { SetLastError(1411); return FALSE; }
+    return UnregisterClassA(n, hi ? hi : GetModuleHandleA(NULL));
+}
+
+REXAPI BOOL WINAPI rex_GetClassInfoW(HINSTANCE hi, LPCWSTR cls0, LPWNDCLASSW wc)
+{
+    WCHAR b[256]; LPCWSTR cls = rexsh_class_name_w(cls0, b);
     BOOL r = GetClassInfoW(hi, cls, wc);
-    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 1);
+    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 1); if (cls != cls0) wc->lpszClassName = cls0; }
     return r;
 }
-REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls, LPWNDCLASSA wc)
+REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls0, LPWNDCLASSA wc)
 {
+    char b[256]; LPCSTR cls = rexsh_class_name_a(cls0, b);
     BOOL r = GetClassInfoA(hi, cls, wc);
-    if (r && wc) wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 0);
+    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 0); if (cls != cls0) wc->lpszClassName = cls0; }
     return r;
 }
 
@@ -311,5 +342,6 @@ int rexsh_wndproc_override(const char *name)
            !lstrcmpA(name, "RegisterClassExW") || !lstrcmpA(name, "RegisterClassExA") ||
            !lstrcmpA(name, "GetClassInfoW") || !lstrcmpA(name, "GetClassInfoA") ||
            !lstrcmpA(name, "GetClassInfoExW") || !lstrcmpA(name, "GetClassInfoExA") ||
+           !lstrcmpA(name, "UnregisterClassW") || !lstrcmpA(name, "UnregisterClassA") ||
            !lstrcmpA(name, "DefWindowProcW") || !lstrcmpA(name, "DefWindowProcA");
 }

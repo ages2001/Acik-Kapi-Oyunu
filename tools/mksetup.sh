@@ -5,14 +5,14 @@
 #   tools/mksetup.sh [OUT_DIR]            default: ./SETUP
 #
 # SETUP\REXSETUP.EXE installs RetroExtender itself: the launcher (REXLDR.EXE)
-# with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXCFG, REXPATCH),
-# DirectWrite (REXDW.DLL) and the fonts (REXFONTS\) for programs that need
-# them, the ReactOS runtime DLLs (ROSRT\), the Visual C++ runtimes (VCRT\,
-# tools/mkvcrt.py), the descriptions of known programs
-# (APPS\, tools/mkapps.py), WINSIMD for the systems that need it, the manual
-# and the licence.  Every name is 8.3, so the folder can be copied to any
+# with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXDX, REXCFG, REXPATCH),
+# DirectWrite (REXDW.DLL), the network DLL (REXNET.DLL) and the fonts
+# (REXFONTS\) for programs that need them, the ReactOS runtime DLLs (ROSRT\),
+# the Visual C++ runtimes (VCRT\, tools/mkvcrt.py), the descriptions of known
+# programs (APPS\, tools/mkapps.py), WINSIMD for the systems that need it, the
+# manual and the licence.  Every name is 8.3, so the folder can be copied to any
 # medium.  Needs the built binaries in bin/x86 and the runtime/ folders
-# (tools/fetchpacks.sh, tools/mkdwrite.sh).
+# (tools/fetchpacks.sh, tools/mkdwrite.sh, tools/mknet.sh).
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$HERE/SETUP}"
@@ -29,7 +29,7 @@ sed 's/\r$//; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"
 sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
 python3 "$HERE/tools/mkpkg.py" "$HERE/packages/REX" "$PAY" "$OUT" REXLDR.EXE REX \
     --rosrt "$HERE/runtime/rosrt" --winsimd "$HERE/runtime/winsimd" \
-    --fonts "$HERE/runtime/fonts" --dwrite "$HERE/runtime/dwrite" \
+    --fonts "$HERE/runtime/fonts" --dwrite "$HERE/runtime/dwrite" --net "$HERE/runtime/net" \
     $( [ -s "$HERE/runtime/vcrt/VCRT.INI" ] && echo --vcrt "$HERE/runtime/vcrt" )
 # every name must be 8.3
 bad="$(cd "$OUT" && find . | awk -F/ '{ n=$NF; if (n==".") next; split(n,a,"."); if (length(a[1])>8 || length(a[2])>3 || n ~ /\..*\./) print }')"

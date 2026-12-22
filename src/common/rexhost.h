@@ -36,7 +36,8 @@ static int rexl_api_set(const char *d)
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
 static int rexh_nt3_misfit(const char *fn)
 {
-    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW" };
+    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW",
+                                       "WaitNamedPipeA", "WaitNamedPipeW" };         /* (shimapi161.c) */
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++)
@@ -138,6 +139,14 @@ static int rexh_fback(const char *fn)
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
     return 0;
 }
+/* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+static int rexh_env(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !lstrcmpA(fn, "ExpandEnvironmentStringsA") || !lstrcmpA(fn, "ExpandEnvironmentStringsW");
+}
 
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
  * hidden prefixes) and the answer to WM_NOTIFYFORMAT: USER32 of NT 3.1 / 3.5
@@ -237,7 +246,7 @@ static int rexh_devpath(const char *fn)
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
         "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetVolumeInformationW",
-        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW",
+        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
@@ -459,6 +468,7 @@ static int rexh_wndproc(const char *fn)
            !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA") ||
            !lstrcmpA(fn, "GetClassInfoW") || !lstrcmpA(fn, "GetClassInfoA") ||
            !lstrcmpA(fn, "GetClassInfoExW") || !lstrcmpA(fn, "GetClassInfoExA") ||
+           !lstrcmpA(fn, "UnregisterClassW") || !lstrcmpA(fn, "UnregisterClassA") ||
            !lstrcmpA(fn, "DefWindowProcW") || !lstrcmpA(fn, "DefWindowProcA");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
@@ -603,8 +613,10 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
            !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
 }
-/* VERSION.DLL's file functions: the long names of FAT drives on NT 3.1
- * (shimapi90.c), tools of Windows 7's system folder before it (shimapi140.c) */
+/* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
+ * 16-bit system files without version information (NT 3.x), the runtime DLLs
+ * the system folder has not (shimapi90.c), tools of Windows 7's system folder
+ * before it (shimapi140.c) */
 static int rexh_lfn(const char *fn)
 {
     DWORD v = GetVersion();
@@ -655,23 +667,38 @@ static int rexh_objns(const char *fn)
     for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
     return 0;
 }
-/* shimapi144.c: WinVerifyTrust where WINTRUST.DLL is a runtime DLL of REX */
-static int rexh_trust(const char *fn)
+/* CreateProcessAsUserW without a token means CreateProcess since Windows
+ * XP; the older function wants one (shimapi11.c) */
+static int rexh_asuser(const char *fn)
 {
-    char p[MAX_PATH + 16]; int n;
-    if (lstrcmpA(fn, "WinVerifyTrust")) return 0;
-    n = (int)GetSystemDirectoryA(p, MAX_PATH);
-    lstrcpyA(p + (n > 0 ? n : 0), "\\WINTRUST.DLL");
-    return GetFileAttributesA(p) == 0xFFFFFFFFUL;
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !lstrcmpA(fn, "CreateProcessAsUserW");
+}
+/* shimapi183.c: Winsock 2 on a system with Winsock 1.1 only (NT 3.x, Windows 95):
+ * the calls WSOCK32 has too go through REXSHIM's layer when the program imports
+ * WS2_32.  1 = take it, 0 = leave it, -1 = not one of these names.  (Another
+ * DLL's "connect" or "send" is that DLL's.) */
+static int rexh_sock11(const char *dll, const char *fn)
+{
+    static const char *const n[] = { "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
+        "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket",
+        "WSAAsyncSelect", "WSAStartup", NULL };
+    static int no = -1; int i;
+    for (i = 0; n[i] && lstrcmpA(n[i], fn); i++) ;
+    if (!n[i]) return -1;
+    if (lstrcmpiA(dll, "ws2_32.dll") && lstrcmpiA(dll, "ws2_32")) return lstrcmpiA(dll, "wsock32.dll") ? 0 : -1;
+    if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
+    return no ? 1 : -1;
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
+    if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
-    if (fn[0] != '#' && rexh_trust(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
@@ -683,6 +710,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_text(fn)) return 1;
     if (fn[0] != '#' && rexh_fback(fn)) return 1;
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
+    if (fn[0] != '#' && rexh_env(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;

@@ -24,9 +24,10 @@
  *   - without RSAENH.DLL everything that needs a key fails with the
  *     provider's own error codes, as before.
  *
- * Also what the ReactOS CRYPT32, WINTRUST and RSAENH import from system DLLs
- * that older Windows do not have: IMAGEHLP's certificate functions,
- * RtlGUIDFromString, A_SHAInit / Update / Final, MD4Init / Update / Final.
+ * (In a full RetroExtender the CryptoAPI is REXNET.DLL's, shimapi180.c: these
+ * functions are what is behind it, for packages without REXNET.DLL.)
+ *
+ * Also ADVAPI32's A_SHAInit / Update / Final and MD4Init / Update / Final.
  */
 #include <windows.h>
 #include <string.h>
@@ -515,116 +516,7 @@ REXAPI BOOL WINAPI rex_CryptDecrypt(H144 kh, H144 hh, BOOL final, DWORD flags, B
     return hh ? rex_CryptHashData(hh, d, *n, 0) : TRUE;
 }
 
-/* ---- IMAGEHLP: the certificates at the end of an image ----------------------- */
-typedef struct { DWORD len; WORD rev, type; } WCERT144;       /* WIN_CERTIFICATE without its data */
-static BOOL rd144(HANDLE f, DWORD at, void *b, DWORD n)
-{ DWORD g = 0; return SetFilePointer(f, (LONG)at, NULL, FILE_BEGIN) != 0xFFFFFFFFUL && ReadFile(f, b, n, &g, NULL) && g == n; }
-/* the security directory: file offset and size (0: none) */
-static int secdir144(HANDLE f, DWORD *at, DWORD *size)
-{
-    BYTE h[0x40], nt[0x18 + 0x70 + 5 * 8]; DWORD o, dd;
-    *at = *size = 0;
-    if (!rd144(f, 0, h, sizeof h) || h[0] != 'M' || h[1] != 'Z') { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    o = *(DWORD *)(h + 0x3C);
-    if (!rd144(f, o, nt, sizeof nt) || memcmp(nt, "PE\0\0", 4)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    dd = 0x18 + (*(WORD *)(nt + 0x18) == 0x20B ? 0x70 : 0x60) + 4 * 8;
-    *at = *(DWORD *)(nt + dd); *size = *(DWORD *)(nt + dd + 4);
-    return 1;
-}
-/* certificate number idx: its file offset and length */
-static int cert144(HANDLE f, DWORD idx, DWORD *at, DWORD *len)
-{
-    DWORD o, size, end; WCERT144 c;
-    if (!secdir144(f, &o, &size)) return 0;
-    end = o + size;
-    while (o && o + sizeof c <= end) {
-        if (!rd144(f, o, &c, sizeof c) || c.len < sizeof c) break;
-        if (!idx--) { *at = o; *len = c.len; return 1; }
-        o += (c.len + 7) & ~7UL;
-    }
-    SetLastError(ERROR_INVALID_PARAMETER);
-    return 0;
-}
-REXAPI BOOL WINAPI rex_ImageGetCertificateHeader(HANDLE f, DWORD idx, WCERT144 *c)
-{ DWORD at, len; return c && cert144(f, idx, &at, &len) && rd144(f, at, c, sizeof *c); }
-REXAPI BOOL WINAPI rex_ImageGetCertificateData(HANDLE f, DWORD idx, WCERT144 *c, DWORD *need)
-{
-    DWORD at, len;
-    if (!need) return fail144(ERROR_INVALID_PARAMETER);
-    if (!cert144(f, idx, &at, &len)) return FALSE;
-    if (*need < len) { *need = len; return fail144(ERROR_INSUFFICIENT_BUFFER); }
-    if (!c) return fail144(ERROR_INVALID_PARAMETER);
-    *need = len;
-    return rd144(f, at, c, len);
-}
-REXAPI BOOL WINAPI rex_ImageEnumerateCertificates(HANDLE f, WORD type, DWORD *count, DWORD *ids, DWORD n)
-{
-    DWORD i, k = 0, at, len; WCERT144 c;
-    if (!count) return fail144(ERROR_INVALID_PARAMETER);
-    *count = 0;
-    if (!secdir144(f, &at, &len)) return FALSE;
-    for (i = 0; cert144(f, i, &at, &len); i++) {
-        if (!rd144(f, at, &c, sizeof c)) return FALSE;
-        if (type != 0xFF && c.type != type) continue;                          /* CERT_SECTION_TYPE_ANY */
-        if (ids && k < n) ids[k] = i;
-        k++;
-    }
-    *count = k;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_ImageAddCertificate(HANDLE f, WCERT144 *c, DWORD *idx) { (void)f; (void)c; (void)idx; return fail144(ERROR_NOT_SUPPORTED); }
-REXAPI BOOL WINAPI rex_ImageRemoveCertificate(HANDLE f, DWORD idx) { (void)f; (void)idx; return fail144(ERROR_NOT_SUPPORTED); }
-
-/* ---- WINTRUST ---------------------------------------------------------------
- * WinVerifyTrust of the runtime DLL answers GetLastError() when it finds no
- * trust provider for the action - and nothing has set that: 0, "trusted"
- * (measured with CRTEST on NT 3.1 before the providers were registered: 0 for
- * a file nobody had looked at).  It is set beforehand here, so that a machine
- * without the providers says TRUST_E_PROVIDER_UNKNOWN.  Only where the system
- * has no WINTRUST.DLL of its own (rexhost.h rexh_trust is the same test). */
-int rexsh_trust_override(const char *name)
-{
-    static int own = -1;
-    if (lstrcmpA(name, "WinVerifyTrust")) return 0;
-    if (own < 0) {
-        char p[MAX_PATH + 16]; int n = (int)GetSystemDirectoryA(p, MAX_PATH);
-        lstrcpyA(p + (n > 0 ? n : 0), "\\WINTRUST.DLL");
-        own = GetFileAttributesA(p) != 0xFFFFFFFFUL;
-    }
-    return !own;
-}
-REXAPI LONG WINAPI rex_WinVerifyTrust(HWND w, const GUID *act, void *data)
-{
-    typedef HMODULE (WINAPI *ND)(LPCSTR);
-    typedef LONG (WINAPI *WV)(HWND, const GUID *, void *);
-    HMODULE m = GetModuleHandleA("WINTRUST.DLL"), core; WV f; LONG r;
-    if (!m && (core = GetModuleHandleA("REXCORE.DLL")) != NULL) { ND nd = (ND)(GetProcAddress)(core, "RexNeedDll"); if (nd) m = nd("WINTRUST.DLL"); }
-    f = m ? (WV)GetProcAddress(m, "WinVerifyTrust") : NULL;
-    if (!f) { SetLastError(0x800B0001UL); return (LONG)0x800B0001L; }              /* TRUST_E_PROVIDER_UNKNOWN */
-    SetLastError(0x800B0001UL);
-    r = f(w, act, data);
-    rexsh_trace("WinVerifyTrust", "", (DWORD)r, 0);
-    return r;
-}
-
-/* ---- NTDLL, ADVAPI32: what the runtime DLLs import --------------------------- */
-typedef struct { WORD n, max; LPWSTR s; } USTR144;
-REXAPI LONG WINAPI rex_RtlGUIDFromString(const USTR144 *u, GUID *g)
-{
-    static const signed char at[16] = { 7, 5, 3, 1, 12, 10, 17, 15, 20, 22, 25, 27, 29, 31, 33, 35 }; int i; BYTE *b = (BYTE *)g;
-    if (!u || !g || u->n < 76 || !u->s || u->s[0] != '{' || u->s[37] != '}' || u->s[9] != '-' || u->s[14] != '-' || u->s[19] != '-' || u->s[24] != '-') return (LONG)0xC000000DL;
-    for (i = 0; i < 16; i++) {
-        int k, v = 0;
-        for (k = 0; k < 2; k++) {
-            WCHAR c = u->s[at[i] + k]; int d = c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1;
-            if (d < 0) return (LONG)0xC000000DL;
-            v = v * 16 + d;
-        }
-        b[i] = (BYTE)v;
-    }
-    return 0;
-}
-/* SHA-1 in the caller's 116 bytes: { ULONG unknown[6]; state[5]; count[2]; BYTE buffer[64]; } */
+/* ---- ADVAPI32: SHA-1 and MD4 contexts ---------------------------------------- */
 typedef struct { DWORD x[6], st[5], cnt[2]; BYTE b[64]; } SHA144;
 REXAPI void WINAPI rex_A_SHAInit(SHA144 *c)
 { c->st[0] = 0x67452301UL; c->st[1] = 0xEFCDAB89UL; c->st[2] = 0x98BADCFEUL; c->st[3] = 0x10325476UL; c->st[4] = 0xC3D2E1F0UL; c->cnt[0] = c->cnt[1] = 0; }

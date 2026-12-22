@@ -662,7 +662,7 @@ static int app_lacks(const char *dll, const char *fn, void *ctx)
 static void patch_image(const char *file)
 {
     char tmp[MAX_PATH], e[160];
-    const char *ren[64][2];
+    const char *ren[128][2];
     const char *pre[8][2];
     static char prebuf[8][2][MAX_PATH];
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
@@ -688,18 +688,18 @@ static void patch_image(const char *file)
         for (d = 0; d < g_nalias && nr < 48; d++) {            /* aliased runtime copies */
             ren[nr][0] = g_alias[d][0]; ren[nr][1] = g_alias[d][1]; nr++;
         }
-        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 62; d++)
+        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             if (!app_has_dll(REX_MISSING_DLLS[d][0])) {         /* host lacks it */
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 63; d++)
+        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 126; d++)
             if (!app_has_dll(REX_ALT_DLLS[d][0]) && app_has_dll(REX_ALT_DLLS[d][1])) {
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         /* API sets (Windows 7+): every api-ms-win-core-* contract is served
          * by KERNEL32 on older systems, the functions it lacks by REXSHIM
          * (rexh_lacks checks api-set names against KERNEL32) */
-        if (nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        if (nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
     }
@@ -808,8 +808,16 @@ static int name_in_list(const char *name, const char *list)
     return 0;
 }
 
-/* every *.EXE / *.DLL under dir, except REX's own files (REXDW.DLL is not one
- * of them in this respect, see below) and the folders in
+/* REX's DLLs that are built like a program's - against the API of a newer
+ * Windows - and are bound like one: DirectWrite (docs/DIRECTWRITE.md) and the
+ * network DLL (tools/mknet.sh) */
+static int own_bound(const char *name)
+{
+    return !lstrcmpiA(name, "REXDW.DLL") || !lstrcmpiA(name, "REXNET.DLL");
+}
+
+/* every *.EXE / *.DLL under dir, except REX's own files (own_bound() ones are
+ * not in this respect) and the folders in
  * 'skip' (runtime packs are installers of their own and are never patched) */
 static void patch_tree(const char *dir, const char *skip)
 {
@@ -837,9 +845,7 @@ static void patch_tree(const char *dir, const char *skip)
             }
             rex_strlcpy(dirs[nd++], f, MAX_PATH);
         } else if ((rex_ends_with(n, ".EXE") || rex_ends_with(n, ".DLL"))
-                   && (rexl_strnicmp(n, "REX", 3) != 0 || !lstrcmpiA(n, "REXDW.DLL"))) {
-            /* REXDW.DLL (DirectWrite, docs/DIRECTWRITE.md) is built like a program's
-             * DLL - against the Windows 7 API - and is patched like one */
+                   && (rexl_strnicmp(n, "REX", 3) != 0 || own_bound(n))) {
             if (nf == cf) {
                 void *g = LocalAlloc(LPTR, (cf = cf ? cf * 2 : 64) * MAX_PATH);
                 if (!g) break;
@@ -1208,9 +1214,9 @@ bind:
             if (GetFileAttributesA(one) == 0xFFFFFFFF) { err("/PATCH: file not found in the install folder."); rex_ini_free(pkg); return 6; }
             /* RetroExtender's own files are not bound like a program's: REXSHIM.DLL
              * gets what it got at install time (on Windows 9x its *W imports go to
-             * REXUNI), REXDW.DLL is bound like a program's DLL, the others need nothing */
+             * REXUNI), REXDW.DLL and REXNET.DLL are bound like a program's, the others need nothing */
             if (!lstrcmpiA(rex_basename(one), "REXSHIM.DLL")) { if (dopatch && g_uni) patch_own_wide(instdir); }
-            else if (rexl_strnicmp(rex_basename(one), "REX", 3) != 0 || !lstrcmpiA(rex_basename(one), "REXDW.DLL")) { if (dopatch) patch_image(one); }
+            else if (rexl_strnicmp(rex_basename(one), "REX", 3) != 0 || own_bound(rex_basename(one))) { if (dopatch) patch_image(one); }
             if (dopatch && rex_ini_get_bool(pkg, REX_PROFILE_SECTION, "Rebase", 1)) rebase_one(instdir, one);
             rex_ini_free(pkg);
             return 0;

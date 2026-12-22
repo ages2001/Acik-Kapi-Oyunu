@@ -30,7 +30,8 @@ extern "C" {
 /*
  * Redirect each imported name in 'names' to 'shimdll'.
  *   infile  - source binary (never modified)
- *   outfile - patched copy to create (may equal infile to patch in place)
+ *   outfile - patched copy to create (may equal infile to patch in place, but
+ *             not for a file of 4 MB and more with data behind its last section)
  *   shimdll - e.g. "REXSHIM.DLL"
  *   names   - array of exact imported symbol names to redirect
  *   nnames  - count
@@ -80,6 +81,8 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
 void rexpe_set_pebfix(int on);
 /* rebuild imports for loaders that bind by FirstThunk (Windows NT 3.1) */
 void rexpe_set_iatrel(int on);
+/* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
+void rexpe_set_progress(void (*fn)(long done, long total));
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_export_names(const char *path);
 int rexpe_export_find(const char *ex, const char *fn, const char **fwd);

@@ -84,11 +84,13 @@ static int is_nt(void) { return (GetVersion() & 0x80000000UL) == 0; }
 int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread);
 int rexsh_p9_known(HANDLE h);
 int rexsh_rdc_cancel(HANDLE h);                         /* shimapi42.c */
+int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov);
 REXAPI BOOL WINAPI rex_CancelIoEx(HANDLE h, LPOVERLAPPED ov)
 {
     typedef BOOL (WINAPI *P)(HANDLE);
     P f = (P)proc9("KERNEL32.DLL", "CancelIo");
     if (rexsh_rdc_cancel(h)) return TRUE;            /* a directory watch of REXSHIM's (shimapi42.c) */
+    if (rexsh_sock_cancel(h, ov)) return TRUE;       /* a socket of the Winsock 2 layer (shimapi183.c) */
     if (!is_nt()) {                                  /* a named pipe of ours (shimapi30.c) */
         if (rexsh_p9_cancel(h, ov, 1)) return TRUE;
         if (rexsh_p9_known(h)) { SetLastError(ERROR_NOT_FOUND); return FALSE; }
@@ -492,6 +494,19 @@ static DWORD rrf_bit(DWORD type)
     return 0;
 }
 
+/* RegQueryValueEx as the program itself gets it: REXCORE's (NT 3.x' missing
+ * arguments, the version values of the compatibility mode) when it is there */
+static LONG query9(HKEY k, LPCWSTR n, LPDWORD t, LPBYTE d, LPDWORD cb)
+{
+    typedef LONG (WINAPI *P)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+    static P p;
+    if (!p) {
+        HMODULE c = GetModuleHandleA("REXCORE.DLL");
+        p = c ? (P)GetProcAddress(c, "RegQueryValueExW") : NULL;
+        if (!p) p = RegQueryValueExW;
+    }
+    return p(k, n, NULL, t, d, cb);
+}
 REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD flags,
                                     LPDWORD ptype, PVOID data, LPDWORD pcb)
 {
@@ -502,7 +517,7 @@ REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD fl
         if (r != ERROR_SUCCESS) return r;
     }
     cb = cap;
-    r = RegQueryValueExW(k, val, NULL, &type, (LPBYTE)data, data ? &cb : &cb);
+    r = query9(k, val, &type, (LPBYTE)data, &cb);
     if (r == ERROR_SUCCESS || r == ERROR_MORE_DATA) {
         DWORD allowed = flags & 0x0000FFFF;
         DWORD bit = rrf_bit(type);
@@ -929,6 +944,10 @@ REXAPI RXSTATUS WINAPI rex_BCryptCloseAlgorithmProvider(PVOID h, ULONG flags)
     return RX_OK;
 }
 
+int rexsh_bcrypt_own(PVOID h)                   /* shimapi182.c: a handle of this file's? */
+{
+    return h && !IsBadReadPtr(h, sizeof(RX_BALG)) && ((RX_BALG *)h)->magic == RX_ALG_MAGIC;
+}
 REXAPI RXSTATUS WINAPI rex_BCryptGenRandom(PVOID h, PUCHAR buf, ULONG n, ULONG flags)
 {
     RX_BALG *a = (RX_BALG *)h;

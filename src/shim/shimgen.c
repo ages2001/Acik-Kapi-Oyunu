@@ -9,14 +9,6 @@
 #include "rex.h"
 
 /* ---- crypt32.dll ---- */
-DWORD WINAPI rexg_CertCloseStore(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_CertCloseStore); return 0; }
-DWORD WINAPI rexg_CertDuplicateCertificateContext(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_CertDuplicateCertificateContext); return 0; }
-DWORD WINAPI rexg_CertFindCertificateInStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexg_CertFindCertificateInStore); return 0; }
-DWORD WINAPI rexg_CertFreeCertificateContext(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_CertFreeCertificateContext); return 0; }
-DWORD WINAPI rexg_CertOpenStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_CertOpenStore); return 0; }
-DWORD WINAPI rexg_CryptImportPublicKeyInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_CryptImportPublicKeyInfo); return 0; }
-DWORD WINAPI rexg_CryptMsgClose(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_CryptMsgClose); return 0; }
-DWORD WINAPI rexg_CryptMsgGetParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_CryptMsgGetParam); return 0; }
 
 /* ---- dbghelp.dll ---- */
 DWORD WINAPI rexg_EnumerateLoadedModules64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_EnumerateLoadedModules64); return 0; }
@@ -61,17 +53,23 @@ DWORD WINAPI rexg_ImmSetOpenStatus(DWORD a0, DWORD a1) { (void)a0; (void)a1; rex
 /* ---- iphlpapi.dll ---- */
 
 /* ---- ole32.dll ---- */
+HRESULT WINAPI rexg_CLIPFORMAT_UserFree(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
+HRESULT WINAPI rexg_CLIPFORMAT_UserSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoAllowSetForegroundWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoCreateFreeThreadedMarshaler(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoGetCallerTID(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoInitializeSecurity(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoRegisterChannelHook(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_DoDragDrop(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L; }
+HRESULT WINAPI rexg_HWND_UserFree(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
+HRESULT WINAPI rexg_HWND_UserSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleDuplicateData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleFlushClipboard(void) { return S_OK; }
 HRESULT WINAPI rexg_OleGetClipboard(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleQueryLinkFromData(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleSetClipboard(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
+HRESULT WINAPI rexg_STGMEDIUM_UserFree(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
+HRESULT WINAPI rexg_STGMEDIUM_UserSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_StgCreateStorageEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L; }
 
 /* ---- oleacc.dll ---- */
@@ -88,16 +86,14 @@ HRESULT WINAPI rexg_OleCreatePropertyFrame(DWORD a0, DWORD a1, DWORD a2, DWORD a
 /* ---- psapi.dll ---- */
 
 /* ---- secur32.dll ---- */
-DWORD WINAPI rexg_GetUserNameExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_GetUserNameExW); return 0 /* FALSE */; }
-PVOID WINAPI rexg_InitSecurityInterfaceW(void) { rexsh_ni((const void *)rexg_InitSecurityInterfaceW); return NULL; }
-LONG WINAPI rexg_LsaConnectUntrusted(DWORD a0) { (void)a0; return (LONG)0xC0000002L; }
-LONG WINAPI rexg_LsaDeregisterLogonProcess(DWORD a0) { (void)a0; return 0; }
-LONG WINAPI rexg_LsaFreeReturnBuffer(DWORD a0) { (void)a0; return 0; }
-LONG WINAPI rexg_LsaLogonUser(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (LONG)0xC0000002L; }
 
 /* ---- setupapi.dll ---- */
 
 /* ---- shlwapi.dll ---- */
+DWORD WINAPI rexg_UrlCanonicalizeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_UrlCanonicalizeW); return 0; }
+DWORD WINAPI rexg_UrlCombineW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_UrlCombineW); return 0; }
+DWORD WINAPI rexg_UrlCompareW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_UrlCompareW); return 0; }
+DWORD WINAPI rexg_UrlGetPartW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_UrlGetPartW); return 0; }
 
 /* ---- userenv.dll ---- */
 
@@ -109,7 +105,6 @@ HRESULT WINAPI rexg_ScriptShape(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4
 /* ---- wininet.dll ---- */
 
 /* ---- wintrust.dll ---- */
-LONG WINAPI rexg_WTHelperProvDataFromStateData(DWORD a0) { (void)a0; return (LONG)0x800B0001L /* TRUST_E_PROVIDER_UNKNOWN */; }
 
 /* ---- ws2_32.dll ---- */
 int WINAPI rexg_WSCEnumProtocols(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1; }

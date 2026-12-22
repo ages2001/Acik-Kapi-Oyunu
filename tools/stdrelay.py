@@ -14,6 +14,10 @@ when it ends: start time, the first line the guest sent (for a proxy:
 "CONNECT host:port ..."), seconds until the service's first byte, bytes up
 and down, seconds the connection lived.  That shows whether a slow page
 waits for the service or for the guest.
+
+With REX_RELAY_DUMP=<directory> what went up and what came down is kept in
+<directory>/HHMMSS-PID.up and .down (a TLS handshake that a server does not
+answer can be read there).
 """
 import os
 import socket
@@ -25,6 +29,11 @@ import time
 def main():
     log = os.environ.get("REX_RELAY_LOG")
     t0 = time.time()
+    dump = os.environ.get("REX_RELAY_DUMP")
+    df = [None, None]
+    if dump:
+        n = os.path.join(dump, time.strftime("%H%M%S", time.localtime(t0)) + "-%d" % os.getpid())
+        df = [open(n + ".up", "wb", 0), open(n + ".down", "wb", 0)]
     st = {"first": b"", "up": 0, "down": 0, "t1": None}
     s = socket.create_connection((sys.argv[1], int(sys.argv[2])))
 
@@ -37,6 +46,8 @@ def main():
                 if not st["up"]:
                     st["first"] = d.split(b"\r\n", 1)[0][:120]
                 st["up"] += len(d)
+                if df[0]:
+                    df[0].write(d)
                 s.sendall(d)
         except OSError:
             pass
@@ -54,6 +65,8 @@ def main():
             if st["t1"] is None:
                 st["t1"] = time.time() - t0
             st["down"] += len(d)
+            if df[1]:
+                df[1].write(d)
             os.write(1, d)
     except OSError:
         pass

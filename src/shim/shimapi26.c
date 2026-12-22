@@ -32,7 +32,7 @@
  *             FindFirstFileA MoveFileW MoveFileA MoveFileExW MoveFileExA
  *             CopyFileW CopyFileA GetFullPathNameW GetDiskFreeSpaceW
  *             GetVolumeInformationW GetDriveTypeW SetCurrentDirectoryW
- *             GetTempFileNameW
+ *             GetTempFileNameW GetTempFileNameA
  *             ReadFile WriteFile (a NULL byte-count pointer, see below)
  *             ConnectNamedPipe CloseHandle (emulated completion ports; the
  *             named pipes of Windows 9x are in shimapi30.c)
@@ -105,7 +105,6 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
 #define NW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = newpath26(p, n, MAX_PATH * 2)
 #define NA(n, p) char n[MAX_PATH * 2]; const char *n##_ = newpath26a(p, n, MAX_PATH * 2)
 #define OPENS26(d) ((d) == OPEN_EXISTING || (d) == TRUNCATE_EXISTING)
-const WCHAR *rexsh_rootcerts(const WCHAR *in, WCHAR *out);
 const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out);          /* shimapi140.c: tools of later Windows' system folder */
 const char *rexsh_sysfile_a(const char *in, char *out);
 #define READS26(acc) (!((acc) & (GENERIC_WRITE | GENERIC_ALL | DELETE)))
@@ -124,7 +123,6 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         for (i = 0; gl[i] && ok; i++) { WCHAR c = f[4 + i]; if (c >= 'A' && c <= 'Z') c = (WCHAR)(c + 32); ok = c == gl[i]; }
         if (ok) { g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyW(g26 + 4, f + 11); f = g26; }
     }
-    if (f && f[0] == '/') f = rexsh_rootcerts(f, g26);                       /* the runtime CRYPT32's certificate file */
     if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
     else {
         PW(b, f);
@@ -282,8 +280,22 @@ REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, L
 REXAPI UINT WINAPI rex_GetDriveTypeW(LPCWSTR r) { PW(b, r); return GetDriveTypeW(b_); }
 REXAPI BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR d) { PW(b, d); return SetCurrentDirectoryW(b_); }
 REXAPI BOOL WINAPI rex_SetCurrentDirectoryA(LPCSTR d) { PA(b, d); return SetCurrentDirectoryA(b_); }
+/* A name that belongs to a folder: CreateFile(CREATE_NEW) answers "access
+ * denied" for it on Windows NT 3.1 and not "file exists" as later, and
+ * GetTempFileName gives up with 0 / ERROR_ACCESS_DENIED - the next call
+ * looks at the next number (measured, src/test/tmptest.c).  The numbers
+ * start again with every start of Windows, so a folder left behind by a
+ * program that was cut off (a Multimedia Fusion game's C:\TEMP\MRT6.TMP)
+ * kept that program from starting ever after: "Cannot create subdirectory
+ * in temporary directory !". */
+#define TEMPTRY(call) \
+    UINT r; int i = 0; \
+    do r = call; while (!r && !uniq && GetLastError() == ERROR_ACCESS_DENIED && ++i < 100); \
+    return r
 REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
-{ PW(b, dir); return GetTempFileNameW(b_, pre, uniq, out); }
+{ PW(b, dir); { TEMPTRY(GetTempFileNameW(b_, pre, uniq, out)); } }
+REXAPI UINT WINAPI rex_GetTempFileNameA(LPCSTR dir, LPCSTR pre, UINT uniq, LPSTR out)
+{ PA(b, dir); { TEMPTRY(GetTempFileNameA(b_, pre, uniq, out)); } }
 
 /* GetFullPathName keeps the prefix: "\\?\C:\a\..\b" -> "\\?\C:\b" */
 REXAPI DWORD WINAPI rex_GetFullPathNameW(LPCWSTR f, DWORD cap, LPWSTR out, LPWSTR *part)
@@ -320,7 +332,7 @@ static const char *const NAMES26[] = {
     "RemoveDirectoryW", "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW",
     "GetFileAttributesA", "SetFileAttributesW", "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA",
     "MoveFileW", "MoveFileA", "MoveFileExW", "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW",
-    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW",
+    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
     /* long names on NT 3.1's FAT (shimapi90.c) */
     "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA"
 };

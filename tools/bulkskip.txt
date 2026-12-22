@@ -378,12 +378,7 @@ avifil32.dll   AVIStreamStart                               int-like result, no 
 avifil32.dll   AVIStreamTimeToSample                        int-like result, no uniform convention
 avifil32.dll   EditStreamSetInfo                            no prototype in the headers
 avifil32.dll   EditStreamSetName                            no prototype in the headers
-bcrypt.dll     BCryptAddContextFunctionProvider             no prototype in the headers
-bcrypt.dll     BCryptFreeBuffer                             returns void
-bcrypt.dll     BCryptRegisterProvider                       no prototype in the headers
-bcrypt.dll     BCryptRemoveContextFunctionProvider          no prototype in the headers
 bcrypt.dll     BCryptSetAuditingInterface                   no prototype in the headers
-bcrypt.dll     BCryptUnregisterProvider                     no prototype in the headers
 bcrypt.dll     GetAsymmetricEncryptionInterface             no prototype in the headers
 bcrypt.dll     GetCipherInterface                           no prototype in the headers
 bcrypt.dll     GetHashInterface                             no prototype in the headers
@@ -488,7 +483,6 @@ bluetoothapis.dll InstallIncomingComPort                       no prototype in t
 bluetoothapis.dll ShouldForceAuthentication                    no prototype in the headers
 cabinet.dll    DeleteExtractedFiles                         no prototype in the headers
 cabinet.dll    DllGetVersion                                no prototype in the headers
-cabinet.dll    Extract                                      no prototype in the headers
 cabinet.dll    GetDllVersion                                no prototype in the headers
 cfgmgr32.dll   CMP_GetBlockedDriverInfo                     no prototype in the headers
 cfgmgr32.dll   CMP_GetServerSideDeviceInstallFlags          no prototype in the headers
@@ -616,23 +610,12 @@ credui.dll     CredUIStoreSSOCredW                          int-like result, no 
 crypt32.dll    CertAddRefServerOcspResponse                 returns void
 crypt32.dll    CertAddRefServerOcspResponseContext          returns void
 crypt32.dll    CertCloseServerOcspResponse                  returns void
-crypt32.dll    CertEnumCRLContextProperties                 int-like result, no uniform convention
-crypt32.dll    CertEnumCTLContextProperties                 int-like result, no uniform convention
-crypt32.dll    CertEnumCertificateContextProperties         int-like result, no uniform convention
 crypt32.dll    CertFreeCertificateChainList                 returns void
 crypt32.dll    CertFreeServerOcspResponseContext            returns void
-crypt32.dll    CertGetPublicKeyLength                       int-like result, no uniform convention
-crypt32.dll    CertOIDToAlgId                               int-like result, no uniform convention
-crypt32.dll    CertRDNValueToStrA                           int-like result, no uniform convention
-crypt32.dll    CertRDNValueToStrW                           int-like result, no uniform convention
-crypt32.dll    CertRemoveStoreFromCollection                returns void
-crypt32.dll    CertVerifyCRLTimeValidity                    int-like result, no uniform convention
 crypt32.dll    CreateFileU                                  no prototype in the headers
 crypt32.dll    CryptAcquireContextU                         no prototype in the headers
 crypt32.dll    CryptEnumProvidersU                          no prototype in the headers
-crypt32.dll    CryptGetMessageSignerCount                   int-like result, no uniform convention
 crypt32.dll    CryptLoadSip                                 no prototype in the headers
-crypt32.dll    CryptMemFree                                 returns void
 crypt32.dll    CryptMsgCalculateEncodedLength               int-like result, no uniform convention
 crypt32.dll    CryptObjectLocatorFree                       no prototype in the headers
 crypt32.dll    CryptObjectLocatorGet                        no prototype in the headers
@@ -641,18 +624,8 @@ crypt32.dll    CryptObjectLocatorGetUpdated                 no prototype in the 
 crypt32.dll    CryptObjectLocatorInitialize                 no prototype in the headers
 crypt32.dll    CryptObjectLocatorIsChanged                  no prototype in the headers
 crypt32.dll    CryptObjectLocatorRelease                    no prototype in the headers
-crypt32.dll    CryptSIPAddProvider                          no prototype in the headers
-crypt32.dll    CryptSIPCreateIndirectData                   no prototype in the headers
 crypt32.dll    CryptSIPGetCaps                              no prototype in the headers
 crypt32.dll    CryptSIPGetSealedDigest                      no prototype in the headers
-crypt32.dll    CryptSIPGetSignedDataMsg                     no prototype in the headers
-crypt32.dll    CryptSIPLoad                                 no prototype in the headers
-crypt32.dll    CryptSIPPutSignedDataMsg                     no prototype in the headers
-crypt32.dll    CryptSIPRemoveProvider                       no prototype in the headers
-crypt32.dll    CryptSIPRemoveSignedDataMsg                  no prototype in the headers
-crypt32.dll    CryptSIPRetrieveSubjectGuid                  no prototype in the headers
-crypt32.dll    CryptSIPRetrieveSubjectGuidForCatalogFile    no prototype in the headers
-crypt32.dll    CryptSIPVerifyIndirectData                   no prototype in the headers
 crypt32.dll    CryptSetProviderU                            no prototype in the headers
 crypt32.dll    CryptSignHashU                               no prototype in the headers
 crypt32.dll    CryptVerifySignatureU                        no prototype in the headers
@@ -663,7 +636,6 @@ crypt32.dll    I_CertProcessSslHandshake                    no prototype in the 
 crypt32.dll    I_CertProtectFunction                        no prototype in the headers
 crypt32.dll    I_CertSrvProtectFunction                     no prototype in the headers
 crypt32.dll    I_CertSyncStore                              no prototype in the headers
-crypt32.dll    I_CertUpdateStore                            no prototype in the headers
 crypt32.dll    I_CryptAddRefLruEntry                        no prototype in the headers
 crypt32.dll    I_CryptAddSmartCardCertToStore               no prototype in the headers
 crypt32.dll    I_CryptAllocTls                              no prototype in the headers
@@ -3181,7 +3153,6 @@ msvfw32.dll    ICMThunk32                                   no prototype in the 
 msvfw32.dll    ICSeqCompressFrameEnd                        returns void
 mswsock.dll    EnumProtocolsA                               no prototype in the headers
 mswsock.dll    EnumProtocolsW                               no prototype in the headers
-mswsock.dll    GetAcceptExSockaddrs                         returns void
 mswsock.dll    GetAddressByNameA                            no prototype in the headers
 mswsock.dll    GetAddressByNameW                            no prototype in the headers
 mswsock.dll    GetNameByTypeA                               no prototype in the headers
@@ -3232,12 +3203,7 @@ mswsock.dll    Tcpip6_WSHSetSocketInformation               no prototype in the 
 mswsock.dll    Tcpip6_WSHStringToAddress                    no prototype in the headers
 mswsock.dll    WSPStartup                                   no prototype in the headers
 mswsock.dll    s_perror                                     no prototype in the headers
-ncrypt.dll     BCryptAddContextFunctionProvider             no prototype in the headers
-ncrypt.dll     BCryptFreeBuffer                             returns void
-ncrypt.dll     BCryptRegisterProvider                       no prototype in the headers
-ncrypt.dll     BCryptRemoveContextFunctionProvider          no prototype in the headers
 ncrypt.dll     BCryptSetAuditingInterface                   no prototype in the headers
-ncrypt.dll     BCryptUnregisterProvider                     no prototype in the headers
 ncrypt.dll     GetIsolationServerInterface                  no prototype in the headers
 ncrypt.dll     GetKeyStorageInterface                       no prototype in the headers
 ncrypt.dll     GetSChannelInterface                         no prototype in the headers
@@ -3848,8 +3814,6 @@ odbc32.dll     SearchStatusCode                             no prototype in the 
 odbc32.dll     VFreeErrors                                  no prototype in the headers
 odbc32.dll     VRetrieveDriverErrorsRowCol                  no prototype in the headers
 odbc32.dll     ValidateErrorQueue                           no prototype in the headers
-ole32.dll      CLIPFORMAT_UserFree                          returns void
-ole32.dll      CLIPFORMAT_UserSize                          int-like result, no uniform convention
 ole32.dll      CLSIDFromOle1Class                           no prototype in the headers
 ole32.dll      CoBuildVersion                               int-like result, no uniform convention
 ole32.dll      CoCreateObjectInContext                      no prototype in the headers
@@ -3915,8 +3879,6 @@ ole32.dll      HPALETTE_UserFree                            returns void
 ole32.dll      HPALETTE_UserSize                            int-like result, no uniform convention
 ole32.dll      HRGN_UserFree                                returns void
 ole32.dll      HRGN_UserSize                                int-like result, no uniform convention
-ole32.dll      HWND_UserFree                                returns void
-ole32.dll      HWND_UserSize                                int-like result, no uniform convention
 ole32.dll      HkOleRegisterObject                          no prototype in the headers
 ole32.dll      IsValidIid                                   no prototype in the headers
 ole32.dll      IsValidInterface                             no prototype in the headers
@@ -3932,8 +3894,6 @@ ole32.dll      ReadOleStg                                   no prototype in the 
 ole32.dll      ReadStringStream                             no prototype in the headers
 ole32.dll      SNB_UserFree                                 returns void
 ole32.dll      SNB_UserSize                                 int-like result, no uniform convention
-ole32.dll      STGMEDIUM_UserFree                           returns void
-ole32.dll      STGMEDIUM_UserSize                           int-like result, no uniform convention
 ole32.dll      SetDocumentBitStg                            no prototype in the headers
 ole32.dll      StgConvertPropertyToVariant                  no prototype in the headers
 ole32.dll      StgOpenStorageOnHandle                       no prototype in the headers
@@ -5091,12 +5051,8 @@ secur32.dll    CollectLsaPerformanceData                    no prototype in the 
 secur32.dll    CredMarshalTargetInfo                        no prototype in the headers
 secur32.dll    CredParseUserNameWithType                    no prototype in the headers
 secur32.dll    CredUnmarshalTargetInfo                      no prototype in the headers
-secur32.dll    GetComputerObjectNameA                       no prototype in the headers
-secur32.dll    GetComputerObjectNameW                       no prototype in the headers
 secur32.dll    GetSecurityUserInfo                          no prototype in the headers
-secur32.dll    GetUserNameExA                               no prototype in the headers
 secur32.dll    OpenLsaPerformanceData                       no prototype in the headers
-secur32.dll    SealMessage                                  no prototype in the headers
 secur32.dll    SeciAllocateAndSetCallFlags                  no prototype in the headers
 secur32.dll    SeciAllocateAndSetIPAddress                  no prototype in the headers
 secur32.dll    SeciFreeCallContext                          no prototype in the headers
@@ -5106,9 +5062,6 @@ secur32.dll    SecpTranslateNameEx                          no prototype in the 
 secur32.dll    SspiFreeAuthIdentity                         returns void
 secur32.dll    SspiLocalFree                                returns void
 secur32.dll    SspiZeroAuthIdentity                         returns void
-secur32.dll    TranslateNameA                               no prototype in the headers
-secur32.dll    TranslateNameW                               no prototype in the headers
-secur32.dll    UnsealMessage                                no prototype in the headers
 setupapi.dll   CMP_GetBlockedDriverInfo                     no prototype in the headers
 setupapi.dll   CMP_GetServerSideDeviceInstallFlags          no prototype in the headers
 setupapi.dll   CMP_Init_Detection                           no prototype in the headers
@@ -5162,7 +5115,6 @@ setupapi.dll   PnpIsFilePnpDriver                           no prototype in the 
 setupapi.dll   PnpRepairWindowsProtectedDriver              no prototype in the headers
 setupapi.dll   SetupBackupErrorA                            int-like result, no uniform convention
 setupapi.dll   SetupBackupErrorW                            int-like result, no uniform convention
-setupapi.dll   SetupCloseInfFile                            returns void
 setupapi.dll   SetupCloseLog                                returns void
 setupapi.dll   SetupCommitFileQueue                         no prototype in the headers
 setupapi.dll   SetupCopyErrorA                              int-like result, no uniform convention
@@ -5196,7 +5148,6 @@ setupapi.dll   SetupDiSetDeviceInterfacePropertyW           no prototype in the 
 setupapi.dll   SetupDiSetDevicePropertyW                    no prototype in the headers
 setupapi.dll   SetupEnumPublishedInfA                       no prototype in the headers
 setupapi.dll   SetupEnumPublishedInfW                       no prototype in the headers
-setupapi.dll   SetupGetFieldCount                           int-like result, no uniform convention
 setupapi.dll   SetupGetFileCompressionInfoA                 int-like result, no uniform convention
 setupapi.dll   SetupGetFileCompressionInfoW                 int-like result, no uniform convention
 setupapi.dll   SetupGetInfDriverStoreLocationA              no prototype in the headers
@@ -5204,8 +5155,6 @@ setupapi.dll   SetupGetInfDriverStoreLocationW              no prototype in the 
 setupapi.dll   SetupGetInfPublishedNameA                    no prototype in the headers
 setupapi.dll   SetupGetInfPublishedNameW                    no prototype in the headers
 setupapi.dll   SetupGetInfSections                          no prototype in the headers
-setupapi.dll   SetupGetLineCountA                           int-like result, no uniform convention
-setupapi.dll   SetupGetLineCountW                           int-like result, no uniform convention
 setupapi.dll   SetupGetThreadLogToken                       no prototype in the headers
 setupapi.dll   SetupInstallLogCloseEventGroup               no prototype in the headers
 setupapi.dll   SetupInstallLogCreateEventGroup              no prototype in the headers
@@ -5685,7 +5634,6 @@ tapi32.dll     tapiRequestMediaCall                         no prototype in the 
 tapi32.dll     tapiRequestMediaCallA                        no prototype in the headers
 tapi32.dll     tapiRequestMediaCallW                        no prototype in the headers
 urlmon.dll     AsyncGetClassBits                            no prototype in the headers
-urlmon.dll     BindAsyncMoniker                             no prototype in the headers
 urlmon.dll     CAuthenticateHostUI_CreateInstance           no prototype in the headers
 urlmon.dll     CDLGetLongPathNameA                          no prototype in the headers
 urlmon.dll     CDLGetLongPathNameW                          no prototype in the headers
@@ -5696,11 +5644,9 @@ urlmon.dll     CoInternetGetMobileBrowserForceDesktopMode   no prototype in the 
 urlmon.dll     CoInternetSetMobileBrowserAppCompatMode      no prototype in the headers
 urlmon.dll     CoInternetSetMobileBrowserForceDesktopMode   no prototype in the headers
 urlmon.dll     CreateUriPriv                                no prototype in the headers
-urlmon.dll     Extract                                      no prototype in the headers
 urlmon.dll     FileBearsMarkOfTheWeb                        no prototype in the headers
 urlmon.dll     GetAddSitesFileUrl                           no prototype in the headers
 urlmon.dll     GetIDNFlagsForUri                            no prototype in the headers
-urlmon.dll     GetIUriPriv                                  no prototype in the headers
 urlmon.dll     GetIUriPriv2                                 no prototype in the headers
 urlmon.dll     GetLabelsFromNamedHost                       no prototype in the headers
 urlmon.dll     GetMarkOfTheWeb                              no prototype in the headers
@@ -5719,18 +5665,14 @@ urlmon.dll     PrivateCoInstall                             no prototype in the 
 urlmon.dll     QueryAssociations                            no prototype in the headers
 urlmon.dll     QueryClsidAssociation                        no prototype in the headers
 urlmon.dll     RegisterWebPlatformPermanentSecurityManager  no prototype in the headers
-urlmon.dll     ReleaseBindInfo                              must work (not stubbed)
 urlmon.dll     ResetUrlmonLanguageData                      no prototype in the headers
 urlmon.dll     RestrictHTTP2                                no prototype in the headers
 urlmon.dll     SetAccessForIEAppContainer                   no prototype in the headers
 urlmon.dll     ShouldDisplayPunycodeForUri                  no prototype in the headers
-urlmon.dll     ShouldShowIntranetWarningSecband             no prototype in the headers
 urlmon.dll     ShowTrustAlertDialog                         no prototype in the headers
 urlmon.dll     URLDownloadA                                 no prototype in the headers
 urlmon.dll     URLDownloadW                                 no prototype in the headers
 urlmon.dll     UnregisterWebPlatformPermanentSecurityManager no prototype in the headers
-urlmon.dll     UrlMkGetSessionOption                        must work (not stubbed)
-urlmon.dll     UrlMkSetSessionOption                        must work (not stubbed)
 urlmon.dll     UrlmonCleanupCurrentThread                   no prototype in the headers
 urlmon.dll     ZonesReInit                                  no prototype in the headers
 user32.dll     AddVisualIdentifier                          no prototype in the headers
@@ -6153,32 +6095,13 @@ winhttp.dll    WinHttpConnectionGetProxyList                no prototype in the 
 winhttp.dll    WinHttpConnectionSetPolicyEntries            no prototype in the headers
 winhttp.dll    WinHttpConnectionSetProxyInfo                no prototype in the headers
 winhttp.dll    WinHttpConnectionUpdateIfIndexTable          no prototype in the headers
-winhttp.dll    WinHttpCreateProxyResolver                   no prototype in the headers
-winhttp.dll    WinHttpFreeProxyResult                       no prototype in the headers
-winhttp.dll    WinHttpFreeProxyResultEx                     no prototype in the headers
-winhttp.dll    WinHttpFreeProxySettings                     no prototype in the headers
-winhttp.dll    WinHttpGetProxyForUrlEx                      no prototype in the headers
-winhttp.dll    WinHttpGetProxyForUrlEx2                     no prototype in the headers
 winhttp.dll    WinHttpGetProxyForUrlHvsi                    no prototype in the headers
-winhttp.dll    WinHttpGetProxyResult                        no prototype in the headers
-winhttp.dll    WinHttpGetProxyResultEx                      no prototype in the headers
-winhttp.dll    WinHttpGetProxySettingsVersion               no prototype in the headers
 winhttp.dll    WinHttpGetTunnelSocket                       no prototype in the headers
 winhttp.dll    WinHttpPacJsWorkerMain                       no prototype in the headers
 winhttp.dll    WinHttpProbeConnectivity                     no prototype in the headers
-winhttp.dll    WinHttpReadProxySettings                     no prototype in the headers
 winhttp.dll    WinHttpReadProxySettingsHvsi                 no prototype in the headers
-winhttp.dll    WinHttpResetAutoProxy                        no prototype in the headers
 winhttp.dll    WinHttpSaveProxyCredentials                  no prototype in the headers
-winhttp.dll    WinHttpSetDefaultProxyConfiguration          no prototype in the headers
 winhttp.dll    WinHttpSetProxySettingsPerUser               no prototype in the headers
-winhttp.dll    WinHttpWebSocketClose                        no prototype in the headers
-winhttp.dll    WinHttpWebSocketCompleteUpgrade              no prototype in the headers
-winhttp.dll    WinHttpWebSocketQueryCloseStatus             no prototype in the headers
-winhttp.dll    WinHttpWebSocketReceive                      no prototype in the headers
-winhttp.dll    WinHttpWebSocketSend                         no prototype in the headers
-winhttp.dll    WinHttpWebSocketShutdown                     no prototype in the headers
-winhttp.dll    WinHttpWriteProxySettings                    no prototype in the headers
 wininet.dll    AppCacheCheckManifest                        no prototype in the headers
 wininet.dll    AppCacheCloseHandle                          no prototype in the headers
 wininet.dll    AppCacheCreateAndCommitFile                  no prototype in the headers
@@ -6198,34 +6121,17 @@ wininet.dll    AppCacheGetInfo                              no prototype in the 
 wininet.dll    AppCacheGetManifestUrl                       no prototype in the headers
 wininet.dll    AppCacheLookup                               no prototype in the headers
 wininet.dll    CommitUrlCacheEntryBinaryBlob                no prototype in the headers
-wininet.dll    CreateUrlCacheContainerA                     no prototype in the headers
-wininet.dll    CreateUrlCacheContainerW                     no prototype in the headers
 wininet.dll    CreateUrlCacheEntryExW                       no prototype in the headers
-wininet.dll    CreateUrlCacheGroup                          return type GROUPID not classified
-wininet.dll    DeleteIE3Cache                               no prototype in the headers
-wininet.dll    DeleteUrlCacheContainerA                     no prototype in the headers
-wininet.dll    DeleteUrlCacheContainerW                     no prototype in the headers
-wininet.dll    DeleteWpadCacheForNetworks                   no prototype in the headers
 wininet.dll    DispatchAPICall                              no prototype in the headers
 wininet.dll    DoConnectoidsExist                           no prototype in the headers
 wininet.dll    ExportCookieFileA                            no prototype in the headers
 wininet.dll    ExportCookieFileW                            no prototype in the headers
-wininet.dll    FindFirstUrlCacheContainerA                  no prototype in the headers
-wininet.dll    FindFirstUrlCacheContainerW                  no prototype in the headers
-wininet.dll    FindNextUrlCacheContainerA                   no prototype in the headers
-wininet.dll    FindNextUrlCacheContainerW                   no prototype in the headers
 wininet.dll    FindP3PPolicySymbol                          no prototype in the headers
 wininet.dll    ForceNexusLookup                             no prototype in the headers
 wininet.dll    ForceNexusLookupExW                          no prototype in the headers
 wininet.dll    FreeP3PObject                                no prototype in the headers
-wininet.dll    FreeUrlCacheSpaceA                           no prototype in the headers
-wininet.dll    FreeUrlCacheSpaceW                           no prototype in the headers
-wininet.dll    FtpGetFileSize                               int-like result, no uniform convention
-wininet.dll    GetDiskInfoA                                 no prototype in the headers
 wininet.dll    GetP3PPolicy                                 no prototype in the headers
 wininet.dll    GetP3PRequestStatus                          no prototype in the headers
-wininet.dll    GetUrlCacheConfigInfoA                       no prototype in the headers
-wininet.dll    GetUrlCacheConfigInfoW                       no prototype in the headers
 wininet.dll    GetUrlCacheEntryBinaryBlob                   no prototype in the headers
 wininet.dll    GetUrlCacheHeaderData                        no prototype in the headers
 wininet.dll    HttpCheckDavCompliance                       no prototype in the headers
@@ -6249,17 +6155,10 @@ wininet.dll    HttpWebSocketSend                            no prototype in the 
 wininet.dll    HttpWebSocketShutdown                        no prototype in the headers
 wininet.dll    ImportCookieFileA                            no prototype in the headers
 wininet.dll    ImportCookieFileW                            no prototype in the headers
-wininet.dll    IncrementUrlCacheHeaderData                  no prototype in the headers
 wininet.dll    InternetAlgIdToStringA                       no prototype in the headers
 wininet.dll    InternetAlgIdToStringW                       no prototype in the headers
 wininet.dll    InternetAutodialCallback                     no prototype in the headers
-wininet.dll    InternetConfirmZoneCrossing                  int-like result, no uniform convention
-wininet.dll    InternetConfirmZoneCrossingA                 int-like result, no uniform convention
-wininet.dll    InternetConfirmZoneCrossingW                 int-like result, no uniform convention
 wininet.dll    InternetConvertUrlFromWireToWideChar         no prototype in the headers
-wininet.dll    InternetDial                                 int-like result, no uniform convention
-wininet.dll    InternetDialA                                int-like result, no uniform convention
-wininet.dll    InternetDialW                                int-like result, no uniform convention
 wininet.dll    InternetFortezzaCommand                      no prototype in the headers
 wininet.dll    InternetFreeCookies                          no prototype in the headers
 wininet.dll    InternetFreeProxyInfoList                    no prototype in the headers
@@ -6267,45 +6166,20 @@ wininet.dll    InternetGetCertByURL                         no prototype in the 
 wininet.dll    InternetGetCertByURLA                        no prototype in the headers
 wininet.dll    InternetGetCookieEx2                         no prototype in the headers
 wininet.dll    InternetGetProxyForUrl                       no prototype in the headers
-wininet.dll    InternetGetSecurityInfoByURL                 no prototype in the headers
-wininet.dll    InternetGetSecurityInfoByURLA                no prototype in the headers
-wininet.dll    InternetGetSecurityInfoByURLW                no prototype in the headers
-wininet.dll    InternetHangUp                               int-like result, no uniform convention
-wininet.dll    InternetQueryFortezzaStatus                  no prototype in the headers
 wininet.dll    InternetSecurityProtocolToStringA            no prototype in the headers
 wininet.dll    InternetSecurityProtocolToStringW            no prototype in the headers
 wininet.dll    InternetSetCookieEx2                         no prototype in the headers
-wininet.dll    InternetSetCookieExA                         int-like result, no uniform convention
-wininet.dll    InternetSetCookieExW                         int-like result, no uniform convention
-wininet.dll    InternetSetFilePointer                       int-like result, no uniform convention
-wininet.dll    InternetShowSecurityInfoByURL                no prototype in the headers
-wininet.dll    InternetShowSecurityInfoByURLA               no prototype in the headers
-wininet.dll    InternetShowSecurityInfoByURLW               no prototype in the headers
 wininet.dll    InternetWriteFileExA                         no prototype in the headers
 wininet.dll    InternetWriteFileExW                         no prototype in the headers
 wininet.dll    IsDomainLegalCookieDomainA                   no prototype in the headers
-wininet.dll    IsDomainLegalCookieDomainW                   no prototype in the headers
-wininet.dll    IsHostInProxyBypassList                      no prototype in the headers
 wininet.dll    IsProfilesEnabled                            no prototype in the headers
-wininet.dll    IsUrlCacheEntryExpiredA                      no prototype in the headers
-wininet.dll    IsUrlCacheEntryExpiredW                      no prototype in the headers
-wininet.dll    LoadUrlCacheContent                          no prototype in the headers
 wininet.dll    MapResourceToPolicy                          no prototype in the headers
-wininet.dll    ParseX509EncodedCertificateForListBoxEntry   no prototype in the headers
 wininet.dll    PerformOperationOverUrlCacheA                no prototype in the headers
-wininet.dll    PrivacyGetZonePreferenceW                    int-like result, no uniform convention
-wininet.dll    PrivacySetZonePreferenceW                    int-like result, no uniform convention
 wininet.dll    ReadUrlCacheEntryStreamEx                    no prototype in the headers
-wininet.dll    RegisterUrlCacheNotification                 no prototype in the headers
-wininet.dll    RunOnceUrlCache                              no prototype in the headers
-wininet.dll    SetUrlCacheConfigInfoA                       no prototype in the headers
-wininet.dll    SetUrlCacheConfigInfoW                       no prototype in the headers
 wininet.dll    SetUrlCacheHeaderData                        no prototype in the headers
 wininet.dll    ShowCertificate                              no prototype in the headers
-wininet.dll    ShowClientAuthCerts                          no prototype in the headers
 wininet.dll    ShowSecurityInfo                             no prototype in the headers
 wininet.dll    ShowX509EncodedCertificate                   no prototype in the headers
-wininet.dll    UnlockUrlCacheEntryFile                      no prototype in the headers
 wininet.dll    UpdateUrlCacheContentPath                    no prototype in the headers
 wininet.dll    UrlCacheCheckEntriesExist                    no prototype in the headers
 wininet.dll    UrlCacheCloseEntryHandle                     no prototype in the headers
@@ -6420,42 +6294,18 @@ winspool.drv   StartDocDlgW                                 no prototype in the 
 winspool.drv   UnRegisterForPrintAsyncNotifications         no prototype in the headers
 wintrust.dll   AddPersonalTrustDBPages                      no prototype in the headers
 wintrust.dll   CatalogCompactHashDatabase                   no prototype in the headers
-wintrust.dll   CryptCATAdminAddCatalog                      no prototype in the headers
 wintrust.dll   CryptCATAdminPauseServiceForBackup           no prototype in the headers
-wintrust.dll   CryptCATAdminRemoveCatalog                   no prototype in the headers
-wintrust.dll   CryptCATAdminResolveCatalogPath              no prototype in the headers
 wintrust.dll   CryptCATAllocSortedMemberInfo                no prototype in the headers
-wintrust.dll   CryptCATCDFClose                             no prototype in the headers
 wintrust.dll   CryptCATCDFEnumAttributes                    no prototype in the headers
 wintrust.dll   CryptCATCDFEnumAttributesWithCDFTag          no prototype in the headers
-wintrust.dll   CryptCATCDFEnumCatAttributes                 no prototype in the headers
 wintrust.dll   CryptCATCDFEnumMembers                       no prototype in the headers
 wintrust.dll   CryptCATCDFEnumMembersByCDFTag               no prototype in the headers
-wintrust.dll   CryptCATCDFEnumMembersByCDFTagEx             no prototype in the headers
-wintrust.dll   CryptCATCDFOpen                              no prototype in the headers
-wintrust.dll   CryptCATClose                                no prototype in the headers
-wintrust.dll   CryptCATEnumerateAttr                        no prototype in the headers
-wintrust.dll   CryptCATEnumerateCatAttr                     no prototype in the headers
-wintrust.dll   CryptCATEnumerateMember                      no prototype in the headers
 wintrust.dll   CryptCATFreeSortedMemberInfo                 no prototype in the headers
-wintrust.dll   CryptCATGetAttrInfo                          no prototype in the headers
-wintrust.dll   CryptCATGetCatAttrInfo                       no prototype in the headers
-wintrust.dll   CryptCATGetMemberInfo                        no prototype in the headers
 wintrust.dll   CryptCATHandleFromStore                      no prototype in the headers
-wintrust.dll   CryptCATOpen                                 no prototype in the headers
-wintrust.dll   CryptCATPersistStore                         no prototype in the headers
-wintrust.dll   CryptCATPutAttrInfo                          no prototype in the headers
-wintrust.dll   CryptCATPutCatAttrInfo                       no prototype in the headers
-wintrust.dll   CryptCATPutMemberInfo                        no prototype in the headers
 wintrust.dll   CryptCATStoreFromHandle                      no prototype in the headers
 wintrust.dll   CryptCATVerifyMember                         no prototype in the headers
-wintrust.dll   CryptSIPCreateIndirectData                   no prototype in the headers
 wintrust.dll   CryptSIPGetInfo                              no prototype in the headers
 wintrust.dll   CryptSIPGetRegWorkingFlags                   no prototype in the headers
-wintrust.dll   CryptSIPGetSignedDataMsg                     no prototype in the headers
-wintrust.dll   CryptSIPPutSignedDataMsg                     no prototype in the headers
-wintrust.dll   CryptSIPRemoveSignedDataMsg                  no prototype in the headers
-wintrust.dll   CryptSIPVerifyIndirectData                   no prototype in the headers
 wintrust.dll   DriverCleanupPolicy                          no prototype in the headers
 wintrust.dll   DriverFinalPolicy                            no prototype in the headers
 wintrust.dll   DriverInitializePolicy                       no prototype in the headers
@@ -6463,7 +6313,6 @@ wintrust.dll   GenericChainCertificateTrust                 no prototype in the 
 wintrust.dll   GenericChainFinalProv                        no prototype in the headers
 wintrust.dll   HTTPSCertificateTrust                        no prototype in the headers
 wintrust.dll   HTTPSFinalProv                               no prototype in the headers
-wintrust.dll   IsCatalogFile                                no prototype in the headers
 wintrust.dll   MsCatConstructHashTag                        no prototype in the headers
 wintrust.dll   MsCatFreeHashTag                             no prototype in the headers
 wintrust.dll   OfficeCleanupPolicy                          no prototype in the headers
@@ -6488,36 +6337,17 @@ wintrust.dll   TrustOpenStores                              no prototype in the 
 wintrust.dll   WTHelperCertFindIssuerCertificate            no prototype in the headers
 wintrust.dll   WTHelperCheckCertUsage                       no prototype in the headers
 wintrust.dll   WTHelperGetAgencyInfo                        no prototype in the headers
-wintrust.dll   WTHelperGetFileHandle                        no prototype in the headers
 wintrust.dll   WTHelperGetFileHash                          no prototype in the headers
-wintrust.dll   WTHelperGetFileName                          no prototype in the headers
-wintrust.dll   WTHelperGetKnownUsages                       no prototype in the headers
 wintrust.dll   WTHelperIsInRootStore                        no prototype in the headers
 wintrust.dll   WTHelperOpenKnownStores                      no prototype in the headers
-wintrust.dll   WVTAsn1CatMemberInfoDecode                   no prototype in the headers
-wintrust.dll   WVTAsn1CatMemberInfoEncode                   no prototype in the headers
-wintrust.dll   WVTAsn1CatNameValueDecode                    no prototype in the headers
-wintrust.dll   WVTAsn1CatNameValueEncode                    no prototype in the headers
-wintrust.dll   WVTAsn1SpcFinancialCriteriaInfoDecode        no prototype in the headers
-wintrust.dll   WVTAsn1SpcFinancialCriteriaInfoEncode        no prototype in the headers
-wintrust.dll   WVTAsn1SpcIndirectDataContentDecode          no prototype in the headers
-wintrust.dll   WVTAsn1SpcIndirectDataContentEncode          no prototype in the headers
-wintrust.dll   WVTAsn1SpcLinkDecode                         no prototype in the headers
-wintrust.dll   WVTAsn1SpcLinkEncode                         no prototype in the headers
 wintrust.dll   WVTAsn1SpcMinimalCriteriaInfoDecode          no prototype in the headers
 wintrust.dll   WVTAsn1SpcMinimalCriteriaInfoEncode          no prototype in the headers
-wintrust.dll   WVTAsn1SpcPeImageDataDecode                  no prototype in the headers
-wintrust.dll   WVTAsn1SpcPeImageDataEncode                  no prototype in the headers
 wintrust.dll   WVTAsn1SpcSigInfoDecode                      no prototype in the headers
 wintrust.dll   WVTAsn1SpcSigInfoEncode                      no prototype in the headers
 wintrust.dll   WVTAsn1SpcSpAgencyInfoDecode                 no prototype in the headers
 wintrust.dll   WVTAsn1SpcSpAgencyInfoEncode                 no prototype in the headers
-wintrust.dll   WVTAsn1SpcSpOpusInfoDecode                   no prototype in the headers
-wintrust.dll   WVTAsn1SpcSpOpusInfoEncode                   no prototype in the headers
 wintrust.dll   WVTAsn1SpcStatementTypeDecode                no prototype in the headers
 wintrust.dll   WVTAsn1SpcStatementTypeEncode                no prototype in the headers
-wintrust.dll   WintrustCertificateTrust                     no prototype in the headers
-wintrust.dll   WintrustGetRegPolicyFlags                    returns void
 wintrust.dll   WintrustSetDefaultIncludePEPageHashes        returns void
 winusb.dll     WinUsb_AbortPipe                             no prototype in the headers
 winusb.dll     WinUsb_AbortPipeAsync                        no prototype in the headers
@@ -6626,7 +6456,6 @@ ws2_32.dll     WspiapiQueryDNS                              no prototype in the 
 ws2_32.dll     WspiapiStrdup                                no prototype in the headers
 wsock32.dll    EnumProtocolsA                               no prototype in the headers
 wsock32.dll    EnumProtocolsW                               no prototype in the headers
-wsock32.dll    GetAcceptExSockaddrs                         returns void
 wsock32.dll    GetAddressByNameA                            no prototype in the headers
 wsock32.dll    GetAddressByNameW                            no prototype in the headers
 wsock32.dll    GetNameByTypeA                               no prototype in the headers
