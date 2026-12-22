@@ -2135,6 +2135,45 @@ done:
     return out;
 }
 
+/* the functions it imports from one of them: "name\0#12\0\0" (an ordinal as
+ * '#' and its number; malloc, NULL when it does not import that DLL) */
+char *rexpe_import_names(const char *path, const char *dll)
+{
+    PEV v; long io, no, to; u32 tot = 1, k, j, sz; char *out = NULL, *w = NULL; int pass, hit = 0;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return NULL;
+    if (v.nrva < 2 || !v.dd[1].VirtualAddress || (io = rva2off(&v, v.dd[1].VirtualAddress)) < 0) goto done;
+    sz = v.is64 ? 8 : 4;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass) { if (!hit || (out = (char *)malloc(tot)) == NULL) goto done; w = out; }
+        for (k = 0; ; k++) {
+            IMPD *d = (IMPD *)(v.base + io + (long)k * (long)sizeof(IMPD));
+            if (!d->Name && !d->FirstThunk) break;
+            if ((no = rva2off(&v, d->Name)) < 0 || !ieq((const char *)(v.base + no), dll)) continue;
+            hit = 1;
+            if ((to = rva2off(&v, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk)) < 0) continue;
+            for (j = 0; to + (long)((j + 1) * sz) <= v.size; j++) {
+                u32 lo = *(u32 *)(v.base + to + j * sz), hi = v.is64 ? *(u32 *)(v.base + to + j * sz + 4) : 0;
+                char num[16]; const char *n; u32 L;
+                if (!lo && !hi) break;
+                if ((v.is64 ? hi : lo) & 0x80000000UL) {
+                    u32 o = lo & 0xFFFF; int q = 15;
+                    num[q] = 0; do { num[--q] = (char)('0' + o % 10); o /= 10; } while (o);
+                    num[--q] = '#'; n = num + q;
+                } else {
+                    if ((no = rva2off(&v, lo)) < 0) continue;
+                    n = (const char *)(v.base + no + 2);
+                }
+                L = (u32)strlen(n) + 1;
+                if (pass) { memcpy(w, n, L); w += L; } else tot += L;
+            }
+        }
+    }
+    *w = 0;
+done:
+    pe_close(&v);
+    return out;
+}
+
 /* the same for the DLLs it delay-loads (names as RVAs only; VC6's address
  * form is skipped) */
 char *rexpe_delay_dlls(const char *path)

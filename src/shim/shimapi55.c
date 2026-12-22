@@ -129,6 +129,27 @@ NULL55(ldap_next_attributeW, (void *ld, void *e, void *ber), (ld, e, ber))
 NULL55(ldap_get_values_len, (void *ld, void *e, const char *a), (ld, e, a))
 NULL55(ldap_get_values_lenW, (void *ld, void *e, const WCHAR *a), (ld, e, a))
 
+/* what Outlook's address book asks for as well (batch 171) */
+NULL55(ldap_get_values, (void *ld, void *e, const char *a), (ld, e, a))
+NULL55(ldap_get_valuesW, (void *ld, void *e, const WCHAR *a), (ld, e, a))
+CALL55(ldap_abandon, (void *ld, ULONG id), (ld, id))
+CALL55(ldap_connect, (void *ld, void *timeout), (ld, timeout))
+CALL55(ldap_result2error, (void *ld, void *res, ULONG freeit), (ld, res, freeit))
+CALL55(ldap_search_ext, (void *ld, const char *base, ULONG scope, const char *flt, char **attrs, ULONG only, void *sc, void *cc, ULONG tl, ULONG sl, ULONG *id), (ld, base, scope, flt, attrs, only, sc, cc, tl, sl, id))
+CALL55(ldap_search_extW, (void *ld, const WCHAR *base, ULONG scope, const WCHAR *flt, WCHAR **attrs, ULONG only, void *sc, void *cc, ULONG tl, ULONG sl, ULONG *id), (ld, base, scope, flt, attrs, only, sc, cc, tl, sl, id))
+REXAPI ULONG __cdecl rex_ldap_result(void *ld, ULONG id, ULONG all, void *timeout, void **res)
+{ typedef ULONG (__cdecl *P)(void *, ULONG, ULONG, void *, void **); P h = (P)L55("ldap_result"); if (h) return h(ld, id, all, timeout, res); if (res) *res = NULL; last55 = LDAP_PARAM_ERROR55; return 0xFFFFFFFFUL; }
+REXAPI ULONG __cdecl rex_ldap_count_entries(void *ld, void *res)
+{ typedef ULONG (__cdecl *P)(void *, void *); P h = (P)L55("ldap_count_entries"); if (h) return h(ld, res); return 0; }
+REXAPI ULONG __cdecl rex_ldap_count_values(char **v)
+{ typedef ULONG (__cdecl *P)(char **); P h = (P)L55("ldap_count_values"); ULONG n = 0; if (h) return h(v); while (v && v[n]) n++; return n; }
+REXAPI ULONG __cdecl rex_ldap_count_valuesW(WCHAR **v)
+{ typedef ULONG (__cdecl *P)(WCHAR **); P h = (P)L55("ldap_count_valuesW"); ULONG n = 0; if (h) return h(v); while (v && v[n]) n++; return n; }
+REXAPI ULONG __cdecl rex_ldap_value_free(char **v)
+{ typedef ULONG (__cdecl *P)(char **); P h = (P)L55("ldap_value_free"); if (h) return h(v); return LDAP_SUCCESS55; }
+REXAPI ULONG __cdecl rex_ldap_value_freeW(WCHAR **v)
+{ typedef ULONG (__cdecl *P)(WCHAR **); P h = (P)L55("ldap_value_freeW"); if (h) return h(v); return LDAP_SUCCESS55; }
+
 REXAPI ULONG __cdecl rex_ldap_msgfree(void *m)
 { typedef ULONG (__cdecl *P)(void *); P h = (P)L55("ldap_msgfree"); if (h) return h(m); return LDAP_SUCCESS55; }
 REXAPI ULONG __cdecl rex_ldap_value_free_len(void *v)

@@ -433,6 +433,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectDrawCreateClipper", "DirectDrawEnumerateA", "DirectDrawEnumerateW",
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
     "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate8",
+    "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
+    "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",
     "D3DPERF_BeginEvent", "D3DPERF_EndEvent", "D3DPERF_GetStatus", "D3DPERF_SetMarker",
     /* batch 21: OLE Automation types, shell file operations, OLE dialogs */
     "SafeArrayAllocDescriptor", "SafeArrayAllocDescriptorEx", "SafeArrayAllocData", "SafeArrayCreate",
@@ -825,6 +827,19 @@ static const char *const REX_SHIM_APIS[] = {
     "GetProcessVersion", "OleCreateFontIndirect", "OleCreatePictureIndirect", "OleCreatePropertyFrameIndirect", "OleCreatePropertyFrame", "OleLoadPictureEx", "OleTranslateColor", "OleIconToCursor",
     /* batch 170: what components of Windows 7 ask of the system */
     "GetWriteWatch", "ResetWriteWatch", "GetFileVersionInfoExW", "GetFileVersionInfoExA", "GetFileVersionInfoSizeExW", "GetFileVersionInfoSizeExA", "RegDeleteKeyExA", "EncodeSystemPointer", "DecodeSystemPointer", "GetTimeZoneInformationForYear",
+    /* batch 171: what the programs of Office 2007 ask of DLLs the older systems lack */
+    "SHCreateFileExtractIconW", "SHCreateShellItem", "SetDefaultPrinterA", "SetDefaultPrinterW", "TTGetEmbeddingType", "TTIsEmbeddingEnabled", "TTIsEmbeddingEnabledForFacename", "TTEnableEmbeddingForFacename",
+    "TTEmbedFont", "TTEmbedFontEx", "TTEmbedFontFromFileA", "TTLoadEmbeddedFont", "TTDeleteEmbeddedFont", "TTGetEmbeddedFontInfo", "DsMakeSpnW", "DsMakeSpnA",
+    "DsFreeNameResultW", "DsFreeNameResultA", "DsGetDcNameW", "DsGetDcNameA", "DsGetSiteNameW", "DsGetSiteNameA", "NetGetJoinInformation", "RasDialDlgW",
+    "RasDialDlgA", "RasPhonebookDlgW", "RasPhonebookDlgA", "RasEntryDlgW", "RasEntryDlgA", "TraceRegisterExW", "TraceRegisterExA", "TraceDeregisterW",
+    "TraceDeregisterA", "TraceDeregisterExW", "TraceDeregisterExA", "TraceGetConsoleW", "TraceGetConsoleA", "TracePrintfW", "TracePrintfA", "TracePrintfExW",
+    "TracePrintfExA", "TraceVprintfExW", "TraceVprintfExA", "TracePutsExW", "TracePutsExA", "TraceDumpExW", "TraceDumpExA", "SnmpUtilMemAlloc",
+    "SnmpUtilMemReAlloc", "SnmpUtilMemFree", "SfcIsFileProtected", "SfcGetNextProtectedFile", "SfcIsKeyProtected", "HidD_GetHidGuid", "HidP_MaxUsageListLength", "ADsOpenObject",
+    "ADsGetObject", "ADsSetLastError", "ADsGetLastError", "AllocADsMem", "FreeADsMem", "ReallocADsMem", "AllocADsStr", "FreeADsStr",
+    "ReallocADsStr", "ADsBuildVarArrayStr", "ADsBuildVarArrayInt", "DsBindW", "DsBindA", "DsBindWithCredW", "DsBindWithCredA", "DsUnBindW",
+    "DsUnBindA", "DsCrackNamesW", "DsCrackNamesA", "DsServerRegisterSpnW", "DsServerRegisterSpnA", "ldap_abandon", "ldap_count_entries", "ldap_result",
+    "ldap_get_values", "ldap_get_valuesW", "ldap_value_free", "ldap_value_freeW", "ldap_search_ext", "ldap_search_extW", "ldap_count_values", "ldap_count_valuesW",
+    "ldap_result2error", "ldap_connect",
     /* batch 166: dates, times, locales and language names where a system has only part of the functions */
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 185: wsprintf with the formats of later systems */
@@ -907,6 +922,10 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 112 */
     /* batch 188: window properties named by a global atom on NT 3.x */
     "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
+    /* batch 189: the clip box of a window that reaches over the edge of the screen, before Vista */
+    "GetClipBox",
+    /* batch 240: critical sections filled in at compile time, Windows 9x */
+    "EnterCriticalSection", "DeleteCriticalSection",
     /* batch 200: waiting on an address, barriers, interrupt times, failing fast */
     "WaitOnAddress", "WakeByAddressSingle", "WakeByAddressAll", "RtlWaitOnAddress", "RtlWakeAddressSingle", "RtlWakeAddressAll", "InitializeSynchronizationBarrier", "EnterSynchronizationBarrier", "DeleteSynchronizationBarrier", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "RtlQueryUnbiasedInterruptTime", "GetOverlappedResultEx", "CompareObjectHandles", "RaiseFailFastException",
     /* batch 201: the thread pool: pools, groups, I/O objects, ntdll's names */
@@ -937,6 +956,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RegLoadMUIStringA", "RegLoadMUIStringW", "RegCopyTreeA", "RegCopyTreeW", "RegRenameKey", "RegConnectRegistryExA", "RegConnectRegistryExW", "RegOpenCurrentUser", "RegOpenUserClassesRoot", "RegDisableReflectionKey", "RegEnableReflectionKey", "RegQueryReflectionKey", "InitiateShutdownA", "InitiateShutdownW", "InitiateSystemShutdownExA", "InitiateSystemShutdownExW", "IsWellKnownSid", "EqualDomainSid", "AddMandatoryAce", "BuildSecurityDescriptorA", "BuildSecurityDescriptorW", "GetEffectiveRightsFromAclA", "GetEffectiveRightsFromAclW", "GetAuditedPermissionsFromAclA", "GetAuditedPermissionsFromAclW", "EventActivityIdControl", "EventWriteEx", "EventWriteString", "QueryServiceConfig2A", "QueryServiceConfig2W", "EnumServicesStatusExA", "EnumServicesStatusExW", "LogonUserExW", "LoadPackagedLibrary", "GetCurrentPackageInfo", "GetCurrentPackagePath", "GetPackagePathByFullName", "GetStagedPackagePathByFullName", "GetPackagesByPackageFamily", "FindPackagesByPackageFamily", "OpenPackageInfoByFullName", "ClosePackageInfo", "GetPackageInfo", "GetPackagePath", "GetPackageId", "GetApplicationUserModelId", "PackageFamilyNameFromFullName", "PackageIdFromFullName", "GetSystemWindowsDirectoryA", "GetConsoleProcessList", "SetSearchPathMode",
     /* batch 212: atoms as later Windows answers */
     "AddAtomA", "AddAtomW", "FindAtomA", "FindAtomW", "GlobalAddAtomA", "GlobalAddAtomW", "GlobalFindAtomA", "GlobalFindAtomW", "GetAtomNameA", "GetAtomNameW", "GlobalGetAtomNameA", "GlobalGetAtomNameW",
+    /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */
+    "CommDlgExtendedError",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

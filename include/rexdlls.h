@@ -62,7 +62,11 @@ static const char *const REX_MISSING_DLLS[][2] = {
     /* the rest of REXNET.DLL's (shimapi182.c): SSPI under its other names, certificate retrieval */
     { "schannel.dll", "REXSHIM.DLL" }, { "security.dll", "REXSHIM.DLL" }, { "sspicli.dll", "REXSHIM.DLL" },
     { "cryptnet.dll", "REXSHIM.DLL" }, { "normaliz.dll", "REXSHIM.DLL" },
-    { "winsta.dll",   "REXSHIM.DLL" }    /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
+    { "winsta.dll",   "REXSHIM.DLL" },   /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
+    /* shimapi171.c: font embedding, directory services, dial-up networking, tracing, file protection */
+    { "t2embed.dll",  "REXSHIM.DLL" }, { "ntdsapi.dll",  "REXSHIM.DLL" }, { "activeds.dll", "REXSHIM.DLL" },
+    { "rasdlg.dll",   "REXSHIM.DLL" }, { "rasapi32.dll", "REXSHIM.DLL" }, { "mprapi.dll",   "REXSHIM.DLL" },
+    { "rtutils.dll",  "REXSHIM.DLL" }, { "snmpapi.dll",  "REXSHIM.DLL" }, { "sfc.dll",      "REXSHIM.DLL" }, { "sfc_os.dll", "REXSHIM.DLL" }
 };
 
 /* DLLs served by another DLL when absent - used only where the replacement
@@ -78,7 +82,8 @@ static const char *const REX_ALT_DLLS[][2] = {
     /* parts of ADVAPI32 and KERNEL32 that have DLLs of their own since Windows 7 */
     { "cryptsp.dll", "ADVAPI32.DLL" }, { "cryptbase.dll", "ADVAPI32.DLL" }, { "sechost.dll", "ADVAPI32.DLL" }, { "kernelbase.dll", "KERNEL32.DLL" },
     { "d3d9.dll",   "REXDX.DLL" }, { "d3d8.dll",    "REXDX.DLL" }, { "ddraw.dll",  "REXDX.DLL" },
-    { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" }
+    { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" },
+    { "dplayx.dll", "REXDX.DLL" }, { "dplay.dll", "REXDX.DLL" }, { "dmusic.dll", "REXDX.DLL" }
 };
 /* API sets are names for functions of ordinary system DLLs: "api-ms-win-..."
  * of Windows 7 and later, "api-ms-win-downlevel-..." of its updates (Internet

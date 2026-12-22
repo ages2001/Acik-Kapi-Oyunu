@@ -434,10 +434,11 @@ REXAPI ULONG WINAPI rex_vDbgPrintExWithPrefix(const char *pre, ULONG id, ULONG l
 REXAPI BOOLEAN WINAPI rex_RtlDllShutdownInProgress(void) { return FALSE; }
 REXAPI LONG WINAPI rex_RtlIsThreadWithinLoaderCallout(void) { return 0; }
 
-/* Rtl critical sections, as kernel32's (9x has no ntdll exports for them) */
+/* Rtl critical sections, as kernel32's (9x has no ntdll exports for them; shimapi240.c) */
+VOID WINAPI rex_EnterCriticalSection(LPCRITICAL_SECTION c); VOID WINAPI rex_DeleteCriticalSection(LPCRITICAL_SECTION c);
 REXAPI LONG WINAPI rex_RtlInitializeCriticalSection(LPCRITICAL_SECTION c) { InitializeCriticalSection(c); return 0; }
-REXAPI LONG WINAPI rex_RtlDeleteCriticalSection(LPCRITICAL_SECTION c) { DeleteCriticalSection(c); return 0; }
-REXAPI LONG WINAPI rex_RtlEnterCriticalSection(LPCRITICAL_SECTION c) { EnterCriticalSection(c); return 0; }
+REXAPI LONG WINAPI rex_RtlDeleteCriticalSection(LPCRITICAL_SECTION c) { rex_DeleteCriticalSection(c); return 0; }
+REXAPI LONG WINAPI rex_RtlEnterCriticalSection(LPCRITICAL_SECTION c) { rex_EnterCriticalSection(c); return 0; }
 REXAPI LONG WINAPI rex_RtlLeaveCriticalSection(LPCRITICAL_SECTION c) { LeaveCriticalSection(c); return 0; }
 REXAPI void WINAPI rex_RtlAssert(PVOID a, PVOID f, ULONG l, PCHAR m) { (void)a; (void)f; (void)l; (void)m; }
 REXAPI void WINAPI rex_RtlRaiseException(EXCEPTION_RECORD *r)

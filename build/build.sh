@@ -22,6 +22,7 @@ BIN="$HERE/bin"
 INC="-Iinclude -Isrc/common -Ibuild/obj"      # (build/obj: rexprep.h)
 mkdir -p "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"
 python3 -I tools/prepno.py "$OBJ/rexprep.h" || { echo "ERROR: prepno.py" >&2; exit 1; }
+python3 -I tools/mkovr.py "$OBJ/rexovr.h" || { echo "ERROR: mkovr.py" >&2; exit 1; }
 [ "$REX_HAVE_MINGW32" = 1 ] || rm -f "$OBJ"/x86-*.o        # (checkconv.py reads them: no stale ones)
 
 COMMON_SRC="src/common/rexos.c src/common/rexini.c src/common/rexstr.c src/common/rexlog.c"

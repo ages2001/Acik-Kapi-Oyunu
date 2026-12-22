@@ -42,6 +42,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexmem.h"                   /* memcmp for the whole of REXSHIM */
 
 #define REXAPI
 
@@ -254,7 +255,7 @@ static void syncraw17(RX17_DIB *d)
  * with GetPixel - and then the colours are found here, from a table, and the
  * bytes travel raw.  With 256 colours only the fixed ones count, as for GDI in
  * a DC with the default palette; a DC with another palette is GDI's. */
-#define KEYCOL17   0x000C0B0DUL                       /* see KEY17 below */
+#define ISKEY17(v) (((v) & 0xFFFFFFUL) == 0x0C0B0DUL || ((v) & 0xFFFFFFUL) == 0x0D0B0CUL)      /* see below, haskey17 */
 #define STANDCOL17 0x00800080UL
 static struct { int state, bpp, n; BYTE val[20]; DWORD rgb[20], pal[256]; BYTE lut[32768]; } g_few;
 static BYTE near17(DWORD c)
@@ -277,9 +278,9 @@ static BYTE few1_17(DWORD c)
 static void fewto17(const DWORD *s, BYTE *o, int w)    /* 32-bit pixels -> stored bytes */
 {
     DWORD last = ~s[0]; BYTE v = 0; int x;
-    if (g_few.bpp == 8) { for (x = 0; x < w; x++) { if (s[x] != last) { last = s[x]; v = few1_17((last & 0xFFFFFFUL) == KEYCOL17 ? STANDCOL17 : last); } o[x] = v; } return; }
+    if (g_few.bpp == 8) { for (x = 0; x < w; x++) { if (s[x] != last) { last = s[x]; v = few1_17(ISKEY17(last) ? STANDCOL17 : last); } o[x] = v; } return; }
     for (x = 0; x < w; x++) {
-        if (s[x] != last) { last = s[x]; v = few1_17((last & 0xFFFFFFUL) == KEYCOL17 ? STANDCOL17 : last); }
+        if (s[x] != last) { last = s[x]; v = few1_17(ISKEY17(last) ? STANDCOL17 : last); }
         if (x & 1) o[x >> 1] |= v; else o[x >> 1] = (BYTE)(v << 4);
     }
 }
@@ -429,15 +430,14 @@ int rexsh_dib_emul(void) { return host_cds17() == NULL; }
 int rexsh_few_dc(HDC dc) { int r; if (host_cds17()) return 0; lock17(); r = fewfmt17() && defpal17(dc); unlock17(); return r; }
 
 /* GDI+ fills the memory DC it hands out for a bitmap with an alpha channel
- * (GdipGetDC) with the colour 0x0C0B0D and takes every pixel that still has
- * it afterwards for "not drawn on".  A display of 256 colours or less makes
+ * (GdipGetDC) with the colour 0x0C0B0D - Wine's from 11.0 on 0x0D0B0C - and
+ * takes every pixel that still has it afterwards for "not drawn on".  A display of 256 colours or less makes
  * black of it, and black drawn over black cannot be told from nothing drawn
  * (measured on NT 3.1 with 16 colours: Windows Forms' check marks, radio
  * buttons and arrows, all drawn in black with DrawFrameControl, were not
  * there).  In the bitmap such a pixel is therefore dark magenta, a colour
  * controls are not drawn in; the program's own pixel keeps its value until
  * something else is drawn there. */
-#define KEY17   KEYCOL17
 #define STAND17 STANDCOL17
 static int fewcolours17(void)
 {
@@ -448,7 +448,7 @@ static int fewcolours17(void)
 static int haskey17(const RX17_DIB *d, int y)
 {
     const DWORD *p = (const DWORD *)row17(d, d->bits, y); int x;
-    for (x = 0; x < d->w; x++) if (p[x] == KEY17) return 1;
+    for (x = 0; x < d->w; x++) if (ISKEY17(p[x])) return 1;
     return 0;
 }
 
@@ -521,7 +521,7 @@ static void sync17(RX17_DIB *d)
                         for (k = 0; k < c; k++) {
                             DWORD *q = (DWORD *)(line + (DWORD)k * d->stride); int x;
                             memcpy(q, row17(d, d->bits, y - 1 - done - k), d->stride);
-                            if (key) for (x = 0; x < d->w; x++) if (q[x] == KEY17) q[x] = STAND17;
+                            if (key) for (x = 0; x < d->w; x++) if (ISKEY17(q[x])) q[x] = STAND17;
                         }
                         r_SetDIBits(sc, d->bm, SCAN(d, y - 1 - done), (UINT)c, line, bh, DIB_RGB_COLORS);
                         done += c;
@@ -1849,12 +1849,6 @@ static const char *const g_dibsync[] = {
     "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn",
     "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC"
 };
-int rexsh_glyph_override(const char *name);
-int rexsh_metrics_override(const char *name);
-int rexsh_text_override(const char *name);
-int rexsh_fback_override(const char *name);
-int rexsh_spi_override(const char *name);
-int rexsh_res_override(const char *name);
 /* FillRect with a system colour index + 1 as brush: does the host translate
  * it?  Asked with a monochrome memory DC (its brush is white): filling with
  * "window text + 1" must give a black pixel where window text is dark.
@@ -1877,93 +1871,13 @@ static int sysbrush17(const char *name)
     }
     return need;
 }
-int rexsh_devpath_override(const char *name);
-int rexsh_dispdc_override(const char *name);
-int rexsh_sysinfo_override(const char *name);
-int rexsh_pid_override(const char *name);
-int rexsh_pipe9x_override(const char *name);
-int rexsh_dir9x_override(const char *name);
-int rexsh_nls_override(LPCSTR name);
-int rexsh_tok9x_override(const char *name);
-int rexsh_token_override(const char *name);
-int rexsh_stubw9x_override(const char *name);
-int rexsh_priv_override(const char *name);
-int rexsh_ini_override(const char *name);
-int rexsh_cmp_override(const char *name);
-int rexsh_ilk_override(const char *name);
-int rexsh_dlgnav_override(const char *name);
-int rexsh_pic_override(const char *name);
-int rexsh_wndproc_override(const char *name);
-int rexsh_stock_override(const char *name);
-int rexsh_verq_override(const char *name);
-int rexsh_utf8_override(const char *name);
-int rexsh_lcid_override(const char *name);
-int rexsh_img_override(const char *name);
-int rexsh_defsub_override(const char *name);
-int rexsh_menu_override(const char *name);
-int rexsh_filedlg_override(const char *name);          /* shimapi155.c */
-int rexsh_lfn_override(const char *name);
-int rexsh_dnd_override(const char *name);
-int rexsh_rect_override(const char *name);
-int rexsh_svc_override(const char *name);
-int rexsh_objns_override(const char *name);
-int rexsh_fontsub_override(const char *name);
-int rexsh_env_override(const char *name);
-int rexsh_map_override(const char *name);
-int rexsh_regcon_override(const char *name);
-int rexsh_wsprintf_override(const char *name);
-int rexsh_ctltext_override(const char *name);
-int rexsh_prop_override(const char *name);
-int rexsh_fix_override(const char *fn);                   /* shimapi202.c */
+#include "rexovr.h"
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
     if (no_dibsec < 0) no_dibsec = host_cds17() == NULL;
     if (!name) return FALSE;
-    if (rexsh_fix_override(name)) return TRUE;            /* rexfix.h, shimapi202.c ... */
-    if (rexsh_glyph_override(name)) return TRUE;          /* shimapi18.c */
-    if (rexsh_metrics_override(name)) return TRUE;        /* shimapi19.c */
-    if (rexsh_text_override(name)) return TRUE;           /* shimapi22.c */
-    if (rexsh_fback_override(name)) return TRUE;          /* shimapi148.c: characters from another font */
-    if (rexsh_fontsub_override(name)) return TRUE;        /* shimapi108.c */
-    if (rexsh_env_override(name)) return TRUE;            /* shimapi109.c: ExpandEnvironmentStrings, large buffers */
-    if (rexsh_map_override(name)) return TRUE;            /* shimapi115.c: a signed .NET program's own header */
-    if (rexsh_regcon_override(name)) return TRUE;         /* shimapi116.c: the registry of "another" computer that is this one */
-    if (rexsh_spi_override(name)) return TRUE;            /* shimapi23.c */
-    if (rexsh_res_override(name)) return TRUE;            /* shimapi25.c */
-    if (rexsh_devpath_override(name)) return TRUE;        /* shimapi26.c */
-    if (rexsh_dispdc_override(name)) return TRUE;         /* shimapi12.c */
-    if (rexsh_sysinfo_override(name)) return TRUE;        /* shimapi29.c */
-    if (rexsh_pid_override(name)) return TRUE;            /* shimapi.c: process ids on Windows 9x */
-    if (rexsh_pipe9x_override(name)) return TRUE;         /* shimapi30.c: named pipes on Windows 9x */
-    if (rexsh_dir9x_override(name)) return TRUE;          /* shimapi32.c: directory handles on Windows 9x */
-    if (rexsh_stubw9x_override(name)) return TRUE;        /* shimapi61.c: *W stubs of 9x SHELL32 */
-    if (rexsh_nls_override(name)) return TRUE;            /* shimapi33.c: later LCTYPEs in GetLocaleInfo */
-    if (rexsh_tok9x_override(name)) return TRUE;          /* shimapi60.c: access tokens on Windows 9x */
-    if (rexsh_token_override(name)) return TRUE;          /* shimapi48.c: token rights before Windows 2000 */
-    if (rexsh_priv_override(name)) return TRUE;           /* shimapi48.c: privileges newer than the system */
-    if (rexsh_ini_override(name)) return TRUE;            /* shimapi72.c: profile files in UTF-16 */
-    if (rexsh_cmp_override(name)) return TRUE;            /* shimapi73.c: blanks under NORM_IGNORECASE on NT 3.1 */
-    if (rexsh_ilk_override(name)) return TRUE;            /* shimapi75.c: Interlocked results on NT 3.x and 95 */
-    if (rexsh_dlgnav_override(name)) return TRUE;         /* shimapi76.c: dialogs that hold dialogs, NT 3.x */
-    if (rexsh_pic_override(name)) return TRUE;            /* shimapi77.c: pictures as DIB sections before XP */
-    if (rexsh_wndproc_override(name)) return TRUE;        /* shimapi80.c: stack-safe window procedures, NT 3.x */
-    if (rexsh_stock_override(name)) return TRUE;          /* shimapi81.c: DEFAULT_GUI_FONT, DC_BRUSH, DC_PEN */
-    if (rexsh_verq_override(name)) return TRUE;           /* shimapi81.c: VerQueryValue's sub-block copied, NT 3.x */
-    if (rexsh_utf8_override(name)) return TRUE;           /* shimapi82.c: CP_UTF8 in the code-page queries */
-    if (rexsh_lcid_override(name)) return TRUE;           /* shimapi83.c: LOCALE_INVARIANT, linguistic flags */
-    if (rexsh_img_override(name)) return TRUE;            /* shimapi41.c: icons and image files on NT 3.x */
-    if (rexsh_defsub_override(name)) return TRUE;         /* shimapi87.c: WM_PRINT through DefSubclassProc */
-    if (rexsh_menu_override(name)) return TRUE;           /* shimapi88.c: menu item text on NT 3.x */
-    if (rexsh_filedlg_override(name)) return TRUE;        /* shimapi155.c: Open and Save dialogs on NT 3.x */
-    if (rexsh_lfn_override(name)) return TRUE;            /* shimapi90.c: long names on NT 3.1 FAT */
-    if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
-    if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
-    if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
-    if (rexsh_prop_override(name)) return TRUE;           /* shimapi188.c: window properties named by an atom, NT 3.x */
-    if (rexsh_ctltext_override(name)) return TRUE;        /* shimapi187.c: texts the system draws, NT 3.x */
-    if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
-    if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
+    if (rexsh_any_override(name)) return TRUE;            /* all of them: rexovr.h, made by tools/mkovr.py */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !rexl_ncmp(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!rexl_ncmp(name, "WaitNamedPipeA") || !rexl_ncmp(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */
     if (sysbrush17(name)) return TRUE;
