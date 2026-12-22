@@ -4,11 +4,14 @@
  *
  *   kernel32  GetEnvironmentVariableA/W SetEnvironmentVariableA/W
  *
- * Measured on Windows NT 3.1 (Wine's environ test, src/test/vztest.c):
- *   - the size of a variable that is not there, GetEnvironmentVariable(name,
- *     NULL, 0), is 1 and not 0.  Programs ask that way whether a variable is
- *     set (NeedCurrentDirectoryForExePath, Go's and .NET's getenv, ...) and
- *     took every one for set and empty;
+ * Measured on Windows NT 3.1 (Wine's environ test, src/test/vztest.c, and a
+ * program without RetroExtender):
+ *   - GetEnvironmentVariable of a variable that is not there gives 0 and leaves
+ *     the last error as it was, where later systems have ERROR_ENVVAR_NOT_FOUND
+ *     (since when was not measured; NT 3.5 and 3.51 get the same functions).
+ *     Programs tell a missing variable from an empty one that way (.NET's,
+ *     Go's and Qt's getenv: "0 and the error is not ERROR_ENVVAR_NOT_FOUND"
+ *     means empty) and took every one for set and empty;
  *   - SetEnvironmentVariable(name, "") removes the variable; later systems keep
  *     it with an empty value, for the process and for those it starts.
  *
