@@ -1203,42 +1203,89 @@ REXAPI UINT WINAPI rex_SendInput(UINT n, const BYTE *in, int cb)
     }
     return i;
 }
-/* TrackMouseEvent: TME_LEAVE (and TME_HOVER) through a polling timer */
+/* TrackMouseEvent (Windows 98 / NT 4.0), with a timer on the tracked window.
+ * One window at a time is tracked, as there is one mouse: when the next one
+ * asks, the mouse has left the one before, which is told at once.  (Every
+ * window had only its own timer before, and a timer that found another
+ * window tracked said nothing: the menu and tool bars of Windows Forms
+ * stayed lit when the mouse went from one to the other - seen on NT 3.1.) */
 #define RX12_TME_ID 0x5245
+#define TME12_HOVER 1
+#define TME12_LEAVE 2
+#define TME12_NC    0x10
 typedef struct { DWORD cbSize, dwFlags; HWND hwnd; DWORD dwHoverTime; } RX12_TME;
-static HWND g_tme_w; static DWORD g_tme_f;
+static struct { HWND w; DWORD fl, hover, t0; POINT p0; } g_tme;
+static int over12(HWND h, DWORD fl, POINT p)              /* is the mouse in the part of the window that is tracked? */
+{
+    RECT r; POINT c; int in;
+    if (WindowFromPoint(p) != h) return 0;
+    c = p; GetClientRect(h, &r); ScreenToClient(h, &c);
+    in = PtInRect(&r, c);
+    return (fl & TME12_NC) ? !in : in;
+}
+static void left12(void)
+{
+    HWND w = g_tme.w; DWORD fl = g_tme.fl;
+    g_tme.w = NULL; g_tme.fl = 0;
+    if (!w || !IsWindow(w)) return;
+    KillTimer(w, RX12_TME_ID);
+    if (fl & TME12_LEAVE) PostMessageA(w, (fl & TME12_NC) ? 0x02A2 /* WM_NCMOUSELEAVE */ : 0x02A3 /* WM_MOUSELEAVE */, 0, 0);
+}
 static VOID CALLBACK tme12(HWND h, UINT m, UINT_PTR id, DWORD t)
 {
-    POINT p; RECT r;
+    POINT p; DWORD now;
     (void)m; (void)t;
+    if (g_tme.w != h) { KillTimer(h, id); return; }
     GetCursorPos(&p);
-    GetWindowRect(h, &r);
-    if (p.x < r.left || p.x >= r.right || p.y < r.top || p.y >= r.bottom || WindowFromPoint(p) != h) {
-        KillTimer(h, id);
-        if (g_tme_w == h && (g_tme_f & 2)) PostMessageA(h, 0x02A3 /* WM_MOUSELEAVE */, 0, 0);
-        g_tme_w = NULL;
+    if (!over12(h, g_tme.fl, p)) { left12(); return; }
+    if (!(g_tme.fl & TME12_HOVER)) return;
+    now = GetTickCount();
+    if (p.x < g_tme.p0.x - 2 || p.x > g_tme.p0.x + 2 || p.y < g_tme.p0.y - 2 || p.y > g_tme.p0.y + 2) { g_tme.p0 = p; g_tme.t0 = now; return; }
+    if (now - g_tme.t0 < g_tme.hover) return;
+    g_tme.fl &= ~(DWORD)TME12_HOVER;                          /* once, until it is asked for again */
+    if (g_tme.fl & TME12_NC) PostMessageA(h, 0x02A0 /* WM_NCMOUSEHOVER */, (WPARAM)SendMessageA(h, WM_NCHITTEST, 0, MAKELPARAM(p.x, p.y)), MAKELPARAM(p.x, p.y));
+    else {
+        WPARAM k = 0;
+        if (GetKeyState(VK_LBUTTON) < 0) k |= MK_LBUTTON;
+        if (GetKeyState(VK_RBUTTON) < 0) k |= MK_RBUTTON;
+        if (GetKeyState(VK_MBUTTON) < 0) k |= MK_MBUTTON;
+        if (GetKeyState(VK_SHIFT) < 0) k |= MK_SHIFT;
+        if (GetKeyState(VK_CONTROL) < 0) k |= MK_CONTROL;
+        ScreenToClient(h, &p);
+        PostMessageA(h, 0x02A1 /* WM_MOUSEHOVER */, k, MAKELPARAM(p.x, p.y));
     }
+    if (!(g_tme.fl & TME12_LEAVE)) left12();
 }
 REXAPI BOOL WINAPI rex_TrackMouseEvent(RX12_TME *t)
 {
     typedef BOOL (WINAPI *P)(RX12_TME *);
-    P n = (P)U32("TrackMouseEvent");
+    P n = (P)U32("TrackMouseEvent"); DWORD f;
     /* (not COMCTL32's _TrackMouseEvent: ReactOS's, beside the program on
      * NT 3.1, calls USER32's TrackMouseEvent - which is this function: the
      * two called each other until the stack ran out, HxD's setup on NT 3.1) */
     if (n) return n(t);
-    if (!t) return FALSE;
-    if (t->dwFlags & 0x40000000UL) {          /* TME_QUERY */
-        t->dwFlags = g_tme_f; t->hwnd = g_tme_w;
+    if (!t || t->cbSize < sizeof *t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    f = t->dwFlags;
+    if (f & 0x40000000UL) {                   /* TME_QUERY */
+        t->dwFlags = g_tme.fl; t->hwnd = g_tme.w; t->dwHoverTime = g_tme.hover;
         return TRUE;
     }
-    if (t->dwFlags & 0x80000000UL) {          /* TME_CANCEL */
-        if (g_tme_w) KillTimer(g_tme_w, RX12_TME_ID);
-        g_tme_w = NULL; g_tme_f = 0;
+    if (!IsWindow(t->hwnd)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
+    if (f & 0x80000000UL) {                   /* TME_CANCEL: of this window, what it names */
+        if (g_tme.w == t->hwnd) {
+            g_tme.fl &= ~(f & (TME12_HOVER | TME12_LEAVE));
+            if (!(g_tme.fl & (TME12_HOVER | TME12_LEAVE))) { KillTimer(g_tme.w, RX12_TME_ID); g_tme.w = NULL; g_tme.fl = 0; }
+        }
         return TRUE;
     }
-    g_tme_w = t->hwnd; g_tme_f = t->dwFlags;
-    return SetTimer(t->hwnd, RX12_TME_ID, 100, tme12) != 0;
+    if (g_tme.w && g_tme.w != t->hwnd) left12();
+    if (g_tme.w != t->hwnd) { g_tme.w = t->hwnd; g_tme.fl = 0; if (!SetTimer(t->hwnd, RX12_TME_ID, 50, tme12)) { g_tme.w = NULL; return FALSE; } }
+    g_tme.fl = (g_tme.fl & (TME12_HOVER | TME12_LEAVE)) | (f & (TME12_HOVER | TME12_LEAVE | TME12_NC));
+    if (f & TME12_HOVER) {
+        g_tme.hover = t->dwHoverTime && t->dwHoverTime != 0xFFFFFFFFUL ? t->dwHoverTime : 400;
+        GetCursorPos(&g_tme.p0); g_tme.t0 = GetTickCount();
+    }
+    return TRUE;
 }
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
 {

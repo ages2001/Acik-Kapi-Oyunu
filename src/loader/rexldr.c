@@ -252,25 +252,29 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
+        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[128];
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
         }
-        /* a DLL the runtime folder has keeps its name in the delay-import table
-         * (one it imports statically is beside it by now): REXCORE takes it
-         * from RT\ when it is asked for */
-#define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF && !local_file(n, uc))
+        /* a DLL the runtime folder has keeps its name in the delay-import table:
+         * REXCORE takes it from RT\ when it is asked for.  One imported
+         * statically is beside the file by now, or else REXSHIM's functions
+         * are taken (measured on NT 3.1: GDIPLUS.DLL beside a program that only
+         * loads it at run time - "ole32.dll could not be found") */
+#define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF)
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
         for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             /* a DLL the host lacks goes to REXSHIM - unless it is beside the
              * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
              * its msi imports sent to REXSHIM, which has a few of them) */
-            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc) && !IN_ROSRT(REX_MISSING_DLLS[d][0])) {
+            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
+                if (IN_ROSRT(REX_MISSING_DLLS[d][0])) dk[ndk++] = REX_MISSING_DLLS[d][0];
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
         for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
-            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1]) && !IN_ROSRT(REX_ALT_DLLS[d][0])) {
+            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
+                if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
@@ -292,8 +296,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
             rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress);
+            rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
+            rexpe_set_delay_keep(NULL, 0);
             if (g_pwin) { DestroyWindow(g_pwin); g_pwin = NULL; }        /* (it ended early) */
             if (rc != REXPE_OK) return rc;
             if (np) { int tr = rexpe_tls_entry(dst); ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, 0); }

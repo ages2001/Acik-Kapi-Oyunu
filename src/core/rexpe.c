@@ -418,6 +418,8 @@ void rexpe_set_pebfix(int on) { g_pebfix = on; }
  * IAT slots (which the code calls through) before any of its code runs. */
 static int g_iatrel = 0;
 void rexpe_set_iatrel(int on) { g_iatrel = on; }
+static const char *const *g_dkeep; static int g_ndkeep;
+void rexpe_set_delay_keep(const char *const *names, int n) { g_dkeep = names; g_ndkeep = n; }
 
 typedef struct { u32 rva; int kind; } PEBSITE;     /* kind 0: 64 A1, 1: 64 8B /r */
 
@@ -977,6 +979,8 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
             nrva = (dd[0] & 1) ? dd[1] : (u32)((u64)dd[1] - ib);
             dn = rva2off(&v, nrva);
             if (dn < 0) continue;
+            for (r = 0; r < g_ndkeep && !ieq((const char *)(v.base + dn), g_dkeep[r]); r++) ;
+            if (r < g_ndkeep) continue;
             for (r = 0; r < nren; r++)
                 if (iwild((const char *)(v.base + dn), ren[r][0])) {
                     dlyfld[ndly] = (long)((u8 *)&dd[1] - v.base); dlyren[ndly] = r;
