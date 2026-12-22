@@ -48,6 +48,7 @@ static int rexdir140(char *out)
     *q = 0;
     return out[0] != 0;
 }
+int rexsh_home(char *out) { return rexdir140(out); }                     /* shimapi65.c */
 static int name140(const char *p)          /* a listed tool of the system folder that is not there */
 {
     char sd[MAX_PATH]; int i, n = (int)GetSystemDirectoryA(sd, MAX_PATH);

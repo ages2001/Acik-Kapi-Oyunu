@@ -242,10 +242,13 @@ static int ifaceW26(const WCHAR *f, DWORD acc, WCHAR *w, HANDLE *h)
  * no files. */
 #define CON26(c) (((c)[0] | 32) == 'c' && ((c)[1] | 32) == 'o' && ((c)[2] | 32) == 'n')
 #define ATTR26(acc, f) do { if ((acc) && !((acc) & (GENERIC_READ | GENERIC_ALL | FILE_READ_ATTRIBUTES)) && (f) && !CON26(f) && old26()) (acc) |= FILE_READ_ATTRIBUTES; } while (0)
+HANDLE rexsh_pipe66_open(LPCWSTR name, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl); void rexsh_pipe66_closed(HANDLE h);     /* shimapi66.c */
+static int is9x_26(void) { return (GetVersion() & 0x80000000UL) != 0; }
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH], i26[64]; int ri;
     if ((ri = ifaceW26(f, acc, i26, &h)) != 0) { if (ri == 2) return h; f = i26; }
+    if (ISPIPE26(f) && !is9x_26()) { ATTR26(acc, f); h = rexsh_pipe66_open(f, acc, share, sa, disp, fl, tmpl); pipe26(h); return h; }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* FILE_DELETE_CHILD: NT 3.1's FAT refuses the whole call with "access denied" (Wine's file test) */
     share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
@@ -291,6 +294,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
 {
     char g26[MAX_PATH], i26[64]; int ri; HANDLE hi26;
     if ((ri = iface26(f, acc, i26, &hi26)) != 0) { if (ri == 2) return hi26; f = i26; }
+    if (ISPIPE26(f) && !is9x_26()) { WCHAR w[MAX_PATH]; if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) return rex_CreateFileW(w, acc, share, sa, disp, fl, tmpl); }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
     share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
@@ -812,6 +816,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     BOOL r;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
     if (rexsh_port_close(h)) return TRUE;
+    rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */

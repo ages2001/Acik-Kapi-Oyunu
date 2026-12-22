@@ -11,6 +11,7 @@ tltest
 cptest
 crtest
 pitest
+cwtest
 cltest
 runwait
 lctest
@@ -100,6 +101,10 @@ vshtest
 dsktest
 sitest advapi32.lib
 iotest
-dhtest
+dhtest dbghelp.lib
 rgtest gdi32.lib
 altest
+pitest
+cwtest
+nltest
+hwtest

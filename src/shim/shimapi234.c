@@ -84,16 +84,19 @@ static BOOL CALLBACK list234(HWND w, LPARAM l)
 }
 /* NT 3.1's lists know nothing of their combo box: no owner, the desktop for a
  * parent, and until they are shown for the first time a place counted from the
- * box (measured).  The box knows its list: the control's record, whose address
- * stands in the window's own words, holds the handle. */
+ * box; what the box knows of its list lies in the server's memory (measured:
+ * the window's own words read 0).  But what is said to the box about its
+ * entries goes on to the list: it is given another language for a moment, and
+ * the list whose language changes with it is the one.  Nothing is drawn. */
 static HWND kept234(HWND h, const FL234 *f)
 {
-    const DWORD *p; int i, k;
-    if (GetVersion() & 0x80000000UL) return NULL;
-    p = (const DWORD *)(ULONG_PTR)GetWindowLongA(h, 0);
-    if (!p || ((ULONG_PTR)p & 3) || IsBadReadPtr(p, 160)) return NULL;
-    for (i = 0; i < 40; i++) for (k = 0; k < f->n && k < 32; k++) if (p[i] == (DWORD)(ULONG_PTR)f->all[k]) return f->all[k];
-    return NULL;
+    LRESULT was[32], old = SendMessageA(h, CB_GETLOCALE, 0, 0), l; int k, n = f->n < 32 ? f->n : 32; HWND w = NULL; LCID other = LOWORD(old) == 0x409 ? 0x407 : 0x409;
+    if (!n || old == 0 || old == CB_ERR) return NULL;
+    for (k = 0; k < n; k++) was[k] = SendMessageA(f->all[k], LB_GETLOCALE, 0, 0);
+    l = SendMessageA(h, CB_SETLOCALE, (WPARAM)other, 0); if (l == CB_ERR) return NULL;
+    for (k = 0; k < n && !w; k++) if (SendMessageA(f->all[k], LB_GETLOCALE, 0, 0) != was[k]) w = f->all[k];
+    SendMessageA(h, CB_SETLOCALE, (WPARAM)old, 0);
+    return w;
 }
 REXAPI BOOL WINAPI rex_GetComboBoxInfo(HWND h, CBI234 *o)
 {

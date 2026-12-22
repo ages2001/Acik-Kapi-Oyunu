@@ -2239,7 +2239,6 @@ kernel32.dll   GetDateFormatAWorker                         no prototype in the 
 kernel32.dll   GetDateFormatWWorker                         no prototype in the headers
 kernel32.dll   GetEncryptedFileVersionExt                   no prototype in the headers
 kernel32.dll   GetEraNameCountedString                      no prototype in the headers
-kernel32.dll   GetGeoInfoEx                                 no prototype in the headers
 kernel32.dll   GetHandleContext                             no prototype in the headers
 kernel32.dll   GetNamedPipeAttribute                        no prototype in the headers
 kernel32.dll   GetNextVDMCommand                            no prototype in the headers
@@ -2369,7 +2368,6 @@ kernel32.dll   SetNamedPipeAttribute                        no prototype in the 
 kernel32.dll   SetProcessUserModeExceptionPolicy            no prototype in the headers
 kernel32.dll   SetProtectedPolicy                           no prototype in the headers
 kernel32.dll   SetTermsrvAppInstallMode                     no prototype in the headers
-kernel32.dll   SetUserGeoName                               no prototype in the headers
 kernel32.dll   SetVDMCurrentDirectories                     no prototype in the headers
 kernel32.dll   SetVolumeMountPointWStub                     no prototype in the headers
 kernel32.dll   ShowConsoleCursor                            no prototype in the headers

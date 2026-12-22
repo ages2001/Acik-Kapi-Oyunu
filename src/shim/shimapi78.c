@@ -198,7 +198,7 @@ PASS78(NtQueryEvent, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l,
 PASS78(NtQueryMutant, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
 PASS78(NtQuerySemaphore, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
 /* NtQueryInformationThread, NtSetInformationThread: shimapi232.c */
-PASS78(NtSetInformationProcess, (HANDLE h, int c, PVOID b, ULONG l), (h, c, b, l))
+/* NtQueryInformationProcess, NtSetInformationProcess: shimapi63.c */
 PASS78(NtOpenSymbolicLinkObject, (PHANDLE h, DWORD a, PVOID oa), (h, a, oa))
 PASS78(NtQuerySymbolicLinkObject, (HANDLE h, PVOID s, PULONG r), (h, s, r))
 /* NtLoadDriver / NtUnloadDriver: shimapi95.c (a program's kernel driver) */

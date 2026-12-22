@@ -73,6 +73,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 }, { "GetDiskFreeSpaceExA", FX_NT4 }, { "GetDiskFreeSpaceExW", FX_NT4 },
     /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
     { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
+    /* ... and about a process (shimapi63.c) */
+    { "NtQueryInformationProcess", FX_ALLNT }, { "NtSetInformationProcess", FX_ALLNT },
+    /* TOKEN_ALL_ACCESS of Windows 2000 (shimapi64.c) */
+    { "NtOpenProcessToken", FX_OLDNT }, { "NtOpenThreadToken", FX_OLDNT }, { "DuplicateTokenEx", FX_OLDNT },
     /* AreFileApisANSI wants to know (shimapi234.c) */
     { "SetFileApisToOEM", FX_NT31 },
     /* IMAGEHLP of Windows NT 3.51: these have no process handle yet (compared as REX_ARGS below) */
@@ -81,7 +85,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a mouse read as raw input: where the cursor may go, where it was put; how often it was hidden (shimapi235.c, shimapi14.c) */
     { "ClipCursor", FX_PRE2K | FX_W2K }, { "GetClipCursor", FX_PRE2K | FX_W2K }, { "SetCursorPos", FX_PRE2K | FX_W2K }, { "ShowCursor", FX_OLDNT | FX_W95 },
     /* a buffer that holds what is written into it (shimapi194.c) */
-    { "CreatePipe", FX_ALLNT }, { "TransactNamedPipe", FX_NT3 }, { "WaitCommEvent", FX_NT3 }, { "LockFileEx", FX_NT3 }, { "GetStartupInfoA", FX_NT3 }, { "GetStartupInfoW", FX_NT3 }, { "GetNamedPipeInfo", FX_ALLNT },
+    { "CreatePipe", FX_ALLNT }, { "DisconnectNamedPipe", FX_ALLNT }, { "TransactNamedPipe", FX_NT3 }, { "WaitCommEvent", FX_NT3 }, { "LockFileEx", FX_NT3 }, { "GetStartupInfoA", FX_NT3 }, { "GetStartupInfoW", FX_NT3 }, { "GetNamedPipeInfo", FX_ALLNT },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* "leave this time alone" (shimapi32.c) */

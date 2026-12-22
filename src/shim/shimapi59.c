@@ -37,7 +37,8 @@ REXAPI void WINAPI rex_GetStartupInfoA(LPSTARTUPINFOA s)
 {
     HANDLE h[3];
     GetStartupInfoA(s);
-    if ((s->dwFlags & STARTF_USESTDHANDLES) && std59(h)) { s->hStdInput = h[0]; s->hStdOutput = h[1]; s->hStdError = h[2]; }
+    if (!(s->dwFlags & STARTF_USESTDHANDLES)) s->hStdInput = s->hStdOutput = s->hStdError = INVALID_HANDLE_VALUE;       /* (the narrow form says so; the wide one leaves them) */
+    else if (std59(h)) { s->hStdInput = h[0]; s->hStdOutput = h[1]; s->hStdError = h[2]; }
 }
 REXAPI void WINAPI rex_GetStartupInfoW(LPSTARTUPINFOW s)
 {
