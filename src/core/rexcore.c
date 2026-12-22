@@ -76,6 +76,23 @@ static BOOL  (WINAPI *p_GetVersionExW)(LPOSVERSIONINFOW)         = NULL;
 static FARPROC (WINAPI *p_GetProcAddress)(HMODULE, LPCSTR)       = NULL;
 
 /* ---- IAT patch helper --------------------------------------------------- */
+/* A slot that a later descriptor fills as well: rexpe.c gave that import to
+ * another DLL, and the name in this descriptor is only the keeper's.  (On
+ * NT 4.0 Process Explorer's keeper was CreateFileW: every import REXSHIM and
+ * REXCORE had taken over was called as CreateFileW, LoadLibraryExW first.) */
+static int slot_taken(unsigned char *base, IMAGE_IMPORT_DESCRIPTOR *imp, void **slot)
+{
+    for (imp++; imp->Name; imp++) {
+        IMAGE_THUNK_DATA *oft, *ft;
+        if (!imp->FirstThunk || !imp->OriginalFirstThunk) continue;
+        ft  = (IMAGE_THUNK_DATA *)(base + imp->FirstThunk);
+        oft = (IMAGE_THUNK_DATA *)(base + imp->OriginalFirstThunk);
+        for (; oft->u1.Function && (void **)&ft->u1.Function <= slot; oft++, ft++)
+            if ((void **)&ft->u1.Function == slot) return 1;
+    }
+    return 0;
+}
+
 static void *patch_iat(HMODULE mod, const char *dllhint,
                        const char *func, void *newfn)
 {
@@ -125,6 +142,7 @@ static void *patch_iat(HMODULE mod, const char *dllhint,
             if (lstrcmpiA((const char *)ibn->Name, func) == 0) {
                 DWORD old;
                 void **slot = (void **)&ft->u1.Function;
+                if (slot_taken(base, imp, slot)) continue;
                 if (VirtualProtect(slot, sizeof(void *), PAGE_READWRITE, &old)) {
                     original = *slot;
                     *slot = newfn;
