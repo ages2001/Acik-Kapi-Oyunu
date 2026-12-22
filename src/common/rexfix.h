@@ -61,10 +61,12 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
+    /* no MWMO_INPUTAVAILABLE (shimapi217.c) */
+    { "MsgWaitForMultipleObjectsEx", FX_NT4 },
     /* index 0 is a system DLL's, and programs write to it by mistake (shimapi300.c) */
     { "TlsAlloc", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsSetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
-    { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 },
+    { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 }, { "GetDiskFreeSpaceExA", FX_NT4 }, { "GetDiskFreeSpaceExW", FX_NT4 },
     /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
     { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
     /* AreFileApisANSI wants to know (shimapi234.c) */

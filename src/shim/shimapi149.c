@@ -1,6 +1,6 @@
 /*
  * shimapi149.c - RetroExtender shim, batch 149: fonts of later systems by
- *                their kind (Windows NT 3.x)
+ *                their kind (Windows NT 3.x and 4.0)
  * by ages2001
  *
  * A font name NT 3.1 does not have ends in its font mapper.  Measured there
@@ -23,33 +23,54 @@
 #define REXAPI
 static const WCHAR *const FIXED149[] = { L"Consolas", L"Lucida Console", L"Cascadia Mono", L"Cascadia Code", L"Andale Mono", L"Lucida Sans Typewriter", L"DejaVu Sans Mono", L"Monaco", L"Menlo", L"Courier Std", NULL };
 static const WCHAR *const SERIF149[] = { L"Cambria", L"Georgia", L"Palatino Linotype", L"Book Antiqua", L"Constantia", L"Garamond", L"Times", L"Sylfaen", L"Century Schoolbook", L"Bookman Old Style", NULL };
-static int nt3_149(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
+static int nt149(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) ? 0 : LOBYTE(LOWORD(v)); }
 static FARPROC g149(const char *fn) { HMODULE m = GetModuleHandleA("GDI32.DLL"); return m ? GetProcAddress(m, fn) : NULL; }
 static int CALLBACK one149(const LOGFONTW *l, const TEXTMETRICW *t, DWORD ty, LPARAM p) { (void)l; (void)t; (void)ty; *(int *)p = 1; return 0; }
-
-static void face149(WCHAR *f)
+static int there149(const WCHAR *f)                              /* a font of that name, or the user's entry for it */
 {
-    static WCHAR last[8][LF_FACESIZE]; static signed char kind[8]; static int at;         /* the names met last: 0 leave, 1 fixed, 2 serif */
-    int i, k = 0, there = 0; HDC dc;
-    if (!f[0] || !nt3_149()) return;
-    for (i = 0; i < 8; i++) if (last[i][0] && !lstrcmpiW(last[i], f)) { k = kind[i]; goto have; }
-    for (i = 0; FIXED149[i]; i++) if (!lstrcmpiW(f, FIXED149[i])) k = 1;
-    for (i = 0; SERIF149[i]; i++) if (!lstrcmpiW(f, SERIF149[i])) k = 2;
-    if (k) {
-        typedef int (WINAPI *P)(HDC, LPCWSTR, FONTENUMPROCW, LPARAM); P en = (P)g149("EnumFontFamiliesW"); HKEY key; DWORD n = 0, ty;
-        dc = GetDC(NULL);
-        if (en) en(dc, f, (FONTENUMPROCW)one149, (LPARAM)&there);
-        ReleaseDC(NULL, dc);
-        if (!there && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes", 0, KEY_READ, &key) == ERROR_SUCCESS) {
-            there = RegQueryValueExW(key, f, NULL, &ty, NULL, &n) == ERROR_SUCCESS;
-            RegCloseKey(key);
-        }
-        if (there) k = 0;
+    typedef int (WINAPI *P)(HDC, LPCWSTR, FONTENUMPROCW, LPARAM); P en = (P)g149("EnumFontFamiliesW"); HKEY key; DWORD n = 0, ty; int there = 0; HDC dc = GetDC(NULL);
+    if (en) en(dc, f, (FONTENUMPROCW)one149, (LPARAM)&there);
+    ReleaseDC(NULL, dc);
+    if (!there && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes", 0, KEY_READ, &key) == ERROR_SUCCESS) {
+        there = RegQueryValueExW(key, f, NULL, &ty, NULL, &n) == ERROR_SUCCESS;
+        RegCloseKey(key);
     }
-    i = at; at = (at + 1) & 7;
-    lstrcpyW(last[i], f); kind[i] = (signed char)k;
+    return there;
+}
+/* The face for a font of height h (a LOGFONT's), width w, family bits pf that
+ * is asked for by the name F: 1, F has another name now.
+ *
+ * NT 4.0 (measured on SP1, probe GDXTEST) takes the bold System font for a
+ * name it does not know, whatever the weight: Rufus (Segoe UI), WinRAR
+ * (MS Shell Dlg 2) and BOOTICE looked shouted.  There every name without a
+ * font is given one of its kind: MS Sans Serif in the sizes it has, else
+ * Arial, for everything that is neither fixed nor serif. */
+int rexsh_face(WCHAR *f, int h, int w, int pf, int cs)
+{
+    static WCHAR last[16][LF_FACESIZE]; static signed char kind[16]; static DWORD at[16]; static int next; static int cons = -1;      /* the names met last: 0 leave, 1 fixed, 2 serif, 3 another one */
+    int i, k = 0, nt = nt149(); DWORD now;
+    if (!f[0] || !nt || nt > 4 || (cs == SYMBOL_CHARSET && nt == 4)) return 0;
+    now = GetTickCount();
+    for (i = 0; i < 16; i++) if (last[i][0] && !lstrcmpiW(last[i], f)) { k = kind[i]; if (nt == 3 || now - at[i] < 2000) goto have; break; }      /* (a program may bring its fonts at any time) */
+    if (i == 16) { i = next; next = (next + 1) & 15; }
+    k = nt == 4 ? 3 : 0;
+    { int j; for (j = 0; FIXED149[j]; j++) if (!lstrcmpiW(f, FIXED149[j])) k = 1; for (j = 0; SERIF149[j]; j++) if (!lstrcmpiW(f, SERIF149[j])) k = 2; }
+    if (k && there149(f)) k = 0;
+    lstrcpyW(last[i], f); kind[i] = (signed char)k; at[i] = now;
 have:
-    if (k) lstrcpyW(f, k == 1 ? L"Courier New" : L"Times New Roman");
+    if (!k) return 0;
+    if (k == 3) { if ((pf & 3) == FIXED_PITCH || (pf & 0xF0) == FF_MODERN) k = 1; else if ((pf & 0xF0) == FF_ROMAN) k = 2; }
+    if (k == 1) {
+        if (cons < 0) cons = nt == 4 && there149(L"Lucida Console");
+        lstrcpyW(f, cons ? L"Lucida Console" : L"Courier New");
+    } else if (k == 2) lstrcpyW(f, L"Times New Roman");
+    else {
+        static const BYTE em[6] = { 11, 13, 16, 19, 24, 32 }, cell[6] = { 13, 16, 20, 24, 29, 37 };                 /* MS Sans Serif 8 to 24 at 96 dots an inch */
+        int fit = !h;
+        for (i = 0; i < 6 && !fit; i++) { int d = h < 0 ? -h - em[i] : h - cell[i]; if (d >= -1 && d <= 1) fit = 1; }
+        lstrcpyW(f, fit && !w ? L"MS Sans Serif" : L"Arial");
+    }
+    return 1;
 }
 REXAPI HFONT WINAPI rex_CreateFontIndirectW(const LOGFONTW *l)
 {
@@ -58,7 +79,7 @@ REXAPI HFONT WINAPI rex_CreateFontIndirectW(const LOGFONTW *l)
     if (!f) return NULL;
     if (!l) return f(l);
     w = *l; w.lfFaceName[LF_FACESIZE - 1] = 0;
-    face149(w.lfFaceName);
+    rexsh_face(w.lfFaceName, (int)w.lfHeight, (int)w.lfWidth, w.lfPitchAndFamily, w.lfCharSet);
     return f(&w);
 }
 REXAPI HFONT WINAPI rex_CreateFontIndirectA(const LOGFONTA *l)
@@ -68,10 +89,8 @@ REXAPI HFONT WINAPI rex_CreateFontIndirectA(const LOGFONTA *l)
     if (!f) return NULL;
     if (!l) return f(l);
     a = *l; a.lfFaceName[LF_FACESIZE - 1] = 0;
-    if (nt3_149() && a.lfFaceName[0] && MultiByteToWideChar(CP_ACP, 0, a.lfFaceName, -1, n, LF_FACESIZE)) {
-        face149(n);
+    if (a.lfFaceName[0] && MultiByteToWideChar(CP_ACP, 0, a.lfFaceName, -1, n, LF_FACESIZE) && rexsh_face(n, (int)a.lfHeight, (int)a.lfWidth, a.lfPitchAndFamily, a.lfCharSet))
         WideCharToMultiByte(CP_ACP, 0, n, -1, a.lfFaceName, LF_FACESIZE, NULL, NULL);
-    }
     return f(&a);
 }
 #define ARGS149(C) int h, int w, int e, int o, int wt, DWORD it, DWORD un, DWORD so, DWORD cs, DWORD op, DWORD cp, DWORD q, DWORD pf, C face

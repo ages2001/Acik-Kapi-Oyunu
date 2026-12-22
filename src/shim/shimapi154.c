@@ -38,6 +38,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h);                /* shimapi17.c */
 
 #define REXAPI
 void rexsh_dc_changed(void);                             /* shimapi17.c */
@@ -166,7 +167,7 @@ int rexsh_od_item(WNDPROC old, int uni, HWND h, UINT m, WPARAM w, LPARAM l, LRES
         c = *d; x = d->rcItem.left; y = d->rcItem.top; cx = d->rcItem.right - x; cy = d->rcItem.bottom - y;
         if (rexsh_mi_subid((HMENU)(UINT_PTR)d->itemID, &id)) c.itemID = id;
         if (cx <= 0 || cy <= 0) { *r = call154(old, uni, h, m, w, (LPARAM)&c); return 1; }
-        dc = CreateCompatibleDC(d->hDC); bm = dc ? CreateCompatibleBitmap(d->hDC, cx, cy) : NULL;
+        dc = CreateCompatibleDC(d->hDC); bm = dc ? rexsh_compat_bitmap(d->hDC, cx, cy) : NULL;
         if (!bm) { if (dc) DeleteDC(dc); *r = call154(old, uni, h, m, w, (LPARAM)&c); return 1; }
         ob = SelectObject(dc, bm); of = SelectObject(dc, GetCurrentObject(d->hDC, OBJ_FONT));
         BitBlt(dc, 0, 0, cx, cy, d->hDC, x, y, SRCCOPY);

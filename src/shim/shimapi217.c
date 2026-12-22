@@ -17,7 +17,11 @@
  *   kernel32  QueueUserAPC QueueUserAPC2 SleepEx WaitForSingleObjectEx
  *             WaitForMultipleObjectsEx SignalObjectAndWait GetOverlappedResult
  *   user32    MsgWaitForMultipleObjectsEx: MWMO_ALERTABLE, MWMO_INPUTAVAILABLE
- *             (its other flags were passed over before)
+ *             (its other flags were passed over before).  NT 4.0 has the
+ *             function without MWMO_INPUTAVAILABLE (Windows 98 / 2000): it
+ *             answers error 87 at once (USER32: test ecx, 0FFFFFFFCh), and
+ *             Winamp's setup ran in a circle.  There the queue is asked first
+ *             and the flag left out.
  *   ntdll     NtDelayExecution NtWaitForSingleObject NtWaitForMultipleObjects
  *             NtTestAlert
  */
@@ -213,10 +217,26 @@ REXAPI LONG WINAPI rex_NtTestAlert(void)
  * MsgWaitForMultipleObjects of NT 3.x and 95 knows only "all or one".  With
  * MWMO_INPUTAVAILABLE a message that was already looked at counts too: without
  * it a program that peeks and then waits sleeps over its own messages. */
+static DWORD qs217(DWORD q)                               /* the kinds of messages this system can be asked for */
+{
+    DWORD v = GetVersion(); int a = LOBYTE(LOWORD(v)); DWORD known = (v & 0x80000000UL) || a == 3 ? 0xFFUL : a == 4 || (a == 5 && !HIBYTE(LOWORD(v))) ? 0x1FFUL : 0xFFFFUL;
+    if ((q & 0x100 /* QS_ALLPOSTMESSAGE */) && !(known & 0x100)) q |= QS_POSTMESSAGE;
+    return q & known;
+}
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
 {
     typedef DWORD (WINAPI *P)(DWORD, const HANDLE *, DWORD, DWORD, DWORD); P f = (P)rexl_proc("USER32.DLL", "MsgWaitForMultipleObjectsEx"); DWORD t0, left, r, s, k; HANDLE hs[MAXIMUM_WAIT_OBJECTS]; T217 *t = NULL; BOOL all = (fl & 1) != 0, own;
-    if (f) return f(n, h, ms, wake, fl);
+    wake = qs217(wake);
+    if (f) {
+        DWORD v = GetVersion();
+        if (!(fl & 4) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4 || (fl & ~7UL)) return f(n, h, ms, wake, fl);
+        if (!all && (HIWORD(GetQueueStatus(wake)) & wake)) {
+            if ((fl & 2) && (SleepEx)(0, TRUE) == WAIT_IO_COMPLETION) return WAIT_IO_COMPLETION;
+            if (n) { r = WaitForMultipleObjects(n, h, FALSE, 0); if (r == WAIT_FAILED || r < WAIT_OBJECT_0 + n || (r >= WAIT_ABANDONED_0 && r < WAIT_ABANDONED_0 + n)) return r; }
+            return WAIT_OBJECT_0 + n;
+        }
+        return f(n, h, ms, wake, fl & 3);
+    }
     if (n >= MAXIMUM_WAIT_OBJECTS || (n && !h) || (fl & ~7UL)) { SetLastError(ERROR_INVALID_PARAMETER); return WAIT_FAILED; }
     t0 = GetTickCount(); left = ms; own = rexsh_apc_own();
     for (k = 0; k < n; k++) hs[k] = h[k];

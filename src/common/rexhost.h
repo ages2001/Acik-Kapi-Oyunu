@@ -23,6 +23,7 @@
 #include "rex.h"
 #include "rexdlls.h"
 #include "rexfix.h"
+#include "rexdibh.h"
 
 /* The common controls programs of today are written for have this function
  * (version 5.80, Internet Explorer 5).  Where the system's COMCTL32.DLL has
@@ -76,6 +77,20 @@ static int rexh_dibsync(const char *fn)
     if (!need) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
         if (!rexl_ncmp(fn, names[i])) return 1;
+    return 0;
+}
+
+/* DIB sections, but a GDI from before the longer bitmap headers (rexdibh.h):
+ * REXSHIM's functions give it the header it knows.  CreateCompatibleBitmap of
+ * those systems makes no bitmap like a section of 32 bits (NULL; measured on
+ * NT 4.0 SP1). */
+static int rexh_dibhdr(const char *fn)
+{
+    static const char *const names[] = { "CreateDIBSection", "CreateDIBitmap", "SetDIBits", "GetDIBits", "SetDIBitsToDevice", "StretchDIBits", "CreateCompatibleBitmap",
+                                         "GetObjectW" };        /* (what the common controls of RetroExtender ask: rex_GetObjectW) */
+    int i;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
+        if (!rexl_ncmp(fn, names[i])) return rexl_short_headers();
     return 0;
 }
 
@@ -150,15 +165,15 @@ static int rexh_fontsub(const char *fn)
     return !rexl_ncmp(fn, "EnumFontFamiliesW");
 }
 
-/* text with characters the font lacks, taken from another font: NT 3.x
- * (src/shim/shimapi148.c) */
+/* text with characters the font lacks, taken from another font: NT 3.x and
+ * 4.0 (src/shim/shimapi148.c) */
 static int rexh_fback(const char *fn)
 {
     static const char *const n[] = { "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA",
                                      "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA",
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
@@ -423,7 +438,7 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly);
 static int rexh_sysil(const char *fn)
 {
     static int old = -1; DWORD v = GetVersion();
-    if (rexl_ncmp(fn, "SHGetFileInfoA") && rexl_ncmp(fn, "SHGetFileInfo")) return 0;
+    if (rexl_ncmp(fn, "SHGetFileInfoA") && rexl_ncmp(fn, "SHGetFileInfo") && ((v & 0x80000000UL) || rexl_ncmp(fn, "SHGetFileInfoW"))) return 0;      /* (9x: the wide one is a stub, taken over anyway) */
     if (old < 0) {
         HMODULE m = NULL;
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) m = rexh_probe_load("COMCTL32.DLL", 1);
@@ -589,6 +604,8 @@ static int rexh_img(const char *fn)
            /* icons of any size and with alpha before Windows XP (shimapi146.c) */
            !rexl_ncmp(fn, "GetIconInfo") || !rexl_ncmp(fn, "DestroyIcon") || !rexl_ncmp(fn, "CopyIcon") || !rexl_ncmp(fn, "CreateIconIndirect") ||
            !rexl_ncmp(fn, "DrawIcon") || !rexl_ncmp(fn, "DrawIconEx") || !rexl_ncmp(fn, "CopyImage") ||
+           /* NT 4.0 loads no bitmap resource with a V4 / V5 header */
+           (LOBYTE(LOWORD(v)) == 4 && !(v & 0x80000000UL) && (!rexl_ncmp(fn, "LoadBitmapA") || !rexl_ncmp(fn, "LoadBitmapW"))) ||
            (LOBYTE(LOWORD(v)) == 3 && (!rexl_ncmp(fn, "ExtractIconA") || !rexl_ncmp(fn, "ExtractIconW")));
 }
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
@@ -808,7 +825,7 @@ static int rexh_wsprintf(const char *fn)
 static int rexh_ctltext(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
 /* named pipes with an integrity label, for local clients only, the first of their name: Windows NT before Vista (shimapi194.c) */
@@ -864,7 +881,8 @@ static int rexh_filedlg(const char *fn)
 static int rexh_dlglook(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (LOBYTE(LOWORD(v)) == 4) return !rexl_ncmp(fn, "CreateSolidBrush");      /* NT 4.0: the colours only */
     return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
@@ -892,6 +910,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
     if (fn[0] != '#' && rexh_metrics(fn)) return 1;
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
+    if (fn[0] != '#' && rexh_dibhdr(fn)) return 1;
     if (fn[0] != '#' && rexh_deep(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;

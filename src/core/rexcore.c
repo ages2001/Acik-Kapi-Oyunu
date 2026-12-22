@@ -1751,7 +1751,9 @@ static char *env_nt31(LPVOID env, DWORD *flags)
     return a;
 }
 
-/* "explorer.exe <file>" where the system has no Explorer (Windows NT 3.x):
+/* "explorer.exe <file>" where the system has no Explorer (Windows NT 3.x) or
+ * one that opens folders only (NT 4.0, Windows 95: "The path ... does not
+ * exist or is not a directory"; Internet Explorer 4's opens files):
  * installers start the program they installed that way, to run it without
  * their own rights (Notepad++'s "Run Notepad++" on the last page did
  * nothing on NT 3.51).  The file is started as Explorer would: a program
@@ -1766,8 +1768,8 @@ static void lfn_w(WCHAR *f, int cap)            /* a long name of NT 3.1's FAT i
 }
 static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
-    const WCHAR *p, *t; int n = 0, q; WCHAR name[MAX_PATH]; WCHAR *fp; char probe[MAX_PATH], *fpa;
-    if (!nt3x() || !cmd) return 0;
+    const WCHAR *p, *t; int n = 0, q, folders = 0; WCHAR name[MAX_PATH]; WCHAR *fp; char probe[MAX_PATH], *fpa; DWORD v = GetVersion();
+    if (!cmd || (!nt3x() && LOBYTE(LOWORD(v)) != 4)) return 0;
     p = cmd;
     while (*p == ' ' || *p == '\t') p++;
     if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) name[n++] = *p++; if (*p == '"') p++; }
@@ -1776,7 +1778,7 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     if (app && app[0]) { for (n = 0; app[n] && n < MAX_PATH - 1; n++) name[n] = app[n]; name[n] = 0; }
     for (t = name + n; t > name && t[-1] != '\\' && t[-1] != '/'; t--) ;
     if (lstrcmpiW(t, L"explorer.exe") && lstrcmpiW(t, L"explorer")) return 0;
-    if (SearchPathA(NULL, "explorer.exe", NULL, MAX_PATH, probe, &fpa)) return 0;    /* the system has one */
+    if (SearchPathA(NULL, "explorer.exe", NULL, MAX_PATH, probe, &fpa)) { if (nt3x()) return 0; folders = 1; }    /* the system has one */
     while (*p == ' ' || *p == '\t') p++;
     if (!*p) return 0;
     q = (*p == '"');
@@ -1786,6 +1788,12 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     name[n] = 0;
     while (n > 0 && name[n - 1] == ' ') name[--n] = 0;
     if (!n) return 0;
+    if (folders) {                                                          /* an existing file goes past it; folders and /switches are its own */
+        char a[MAX_PATH * 2]; DWORD at;
+        if (name[0] == '/' || !WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof a, NULL, NULL)) return 0;
+        at = GetFileAttributesA(a);
+        if (at == 0xFFFFFFFFUL || (at & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    }
     if (n > 4 && (!lstrcmpiW(name + n - 4, L".exe") || !lstrcmpiW(name + n - 4, L".com"))) {
         WCHAR full[MAX_PATH];
         if (!GetFullPathNameW(name, MAX_PATH, full, &fp)) return 0;
@@ -1812,7 +1820,8 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
  *  - "msiexec[.exe] /i package.msi ..." -> MSI\MSIEXEC.EXE, ReactOS's
  *    Windows Installer (measured on NT 3.1: a Visual C++ runtime package
  *    installed with it; setup programs start msiexec to install theirs).
- * Only where the system has no such tool on its path.  REXLDR is found as
+ * Only where the system has no such tool on its path, or the DLL is a
+ * program's own.  REXLDR is found as
  * REX_LDR names it, else beside REXCORE, and the tool beside REXLDR.
  * 1: OUT has the new command line. */
 static const struct { const WCHAR *name; const char *tool; int none; } g_tools[] = {
@@ -1823,6 +1832,23 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     { L"regsvr32", "REXRUND.EXE", 2 },               /* its /REGSVR32 mode */
     { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
+/* do the arguments of RUNDLL32 / REGSVR32 name a DLL of a program, not of Windows? */
+static int program_dll(const WCHAR *p)
+{
+    WCHAR n[MAX_PATH]; char a[MAX_PATH], full[MAX_PATH], *fp; int i;
+    for (;;) {
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p != '/' && *p != '-') break;                                  /* REGSVR32 /s ... */
+        while (*p && *p != ' ' && *p != '\t') p++;
+    }
+    i = 0;
+    if (*p == '"') { p++; while (*p && *p != '"' && i < MAX_PATH - 1) n[i++] = *p++; }
+    else while (*p && *p != ',' && *p != ' ' && *p != '\t' && i < MAX_PATH - 1) n[i++] = *p++;
+    n[i] = 0;
+    if (!i || !WideCharToMultiByte(CP_ACP, 0, n, -1, a, MAX_PATH, NULL, NULL)) return 0;
+    if (!SearchPathA(NULL, a, ".dll", MAX_PATH, full, &fp)) return 0;
+    return !rexl_windows_file(full);
+}
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; WCHAR name[MAX_PATH], base[MAX_PATH]; int n = 0, k; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
@@ -1855,8 +1881,11 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         /* the system has one.  (Not RetroExtender's own: the search begins in the
          * program's folder, and MSIEXEC.EXE found itself - a package started with
          * it had no server for its custom actions and waited for ever, measured
-         * on NT 3.1) */
-        if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa) && rexl_strnicmp(probe, rund, n)) return 0;
+         * on NT 3.1).  It serves the system's DLLs: one that a program brings
+         * runs with RetroExtender (measured on NT 4.0 SP1: Winamp's setup,
+         * "RUNDLL: Error loading ...\\ShellDispatch.dll") */
+        if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa) && rexl_strnicmp(probe, rund, n) &&
+            !((k == 0 || g_tools[k].none == 2) && program_dll(p))) return 0;
     }
     if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
         rexc_trace("CreateProcess: system tool asked for, RetroExtender's not found", rund, 0, 0);

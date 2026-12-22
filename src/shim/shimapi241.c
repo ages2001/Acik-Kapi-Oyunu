@@ -100,7 +100,7 @@ HANDLE rexsh_il_mirror(HANDLE sys, int idx)
 int rexsh_sysil_override(const char *name)
 {
     static int old = -1;
-    if (rexl_ncmp(name, "SHGetFileInfoA") && rexl_ncmp(name, "SHGetFileInfo")) return 0;
+    if (rexl_ncmp(name, "SHGetFileInfoA") && rexl_ncmp(name, "SHGetFileInfo") && ((GetVersion() & 0x80000000UL) || rexl_ncmp(name, "SHGetFileInfoW"))) return 0;
     if (old < 0) {
         DWORD v = GetVersion(); HMODULE m = NULL;
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) { m = syscc241(); if (!m) m = (LoadLibraryA)("COMCTL32.DLL"); }

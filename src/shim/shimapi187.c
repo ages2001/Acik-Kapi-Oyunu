@@ -16,7 +16,10 @@
  * never for a text the user edits or a list.  What has no near character
  * stays.
  *
- * SetWindowText and SetDlgItemText (bound on NT 3.x, rexh_ctltext in
+ * NT 4.0 has the same fonts (measured on SP1: bars for the bullets in Winamp's
+ * setup).
+ *
+ * SetWindowText and SetDlgItemText (bound on NT 3.x and 4.0, rexh_ctltext in
  * rexhost.h), WM_SETTEXT through SendMessage (shimapi22.c), windows a program
  * creates (RexCtlFix, shimapi143.c) and the controls of a dialog template
  * (shimapi25.c).
@@ -30,7 +33,7 @@
 int rexsh_font_has(HDC dc, WCHAR c);                             /* shimapi18.c */
 #define SUSPECT187(c) ((c) >= 0x100 || ((c) >= 0x80 && (c) < 0xA0))
 
-static int nt3_187(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; } return is; }
+static int nt3_187(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; } return is; }
 
 /* the nearest text for c; NULL: none */
 static const char *near187(WCHAR c)
@@ -65,6 +68,17 @@ static const char *near187(WCHAR c)
     case 0x02DC: return "~";
     }
     return NULL;
+}
+/* the text IN as the font of DC can show it, for a dialog template (shimapi25.c): its length, 0 nothing to change */
+int rexsh_near_text(HDC dc, const WCHAR *in, WCHAR *out, int cap)
+{
+    int i, o = 0, changed = 0; const char *s;
+    for (i = 0; in[i] && o < cap - 6; i++) {
+        if (SUSPECT187(in[i]) && (s = near187(in[i])) != NULL && !rexsh_font_has(dc, in[i])) { while (*s) out[o++] = (WCHAR)(BYTE)*s++; changed = 1; }
+        else out[o++] = in[i];
+    }
+    out[o] = 0;
+    return changed ? o : 0;
 }
 /* does the system draw this window's text?  1: with the window's font, 2: as a caption */
 static int kind187(HWND h)

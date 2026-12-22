@@ -84,6 +84,7 @@ print("loadability: %d x86 binaries checked on %s"
 import glob
 NEEDS_REX = {"VERTEST.exe", "GRTEST.exe", "WMTEST.exe", "VFWTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
              "WS2TEST.exe", "V6TEST.exe", "NCTEST.exe", "GLTEST.exe", "GLCMP.exe",
+             "PALTEST.exe", "GDXTEST.exe",      # DIB sections: REX's, or those of NT 3.5 and later
              "UNITEST.exe"}      # the UNICODE layer: menu item functions of Windows 98 and later
 probes = sorted(glob.glob("build/obj/test/*.exe"))
 for f in probes:

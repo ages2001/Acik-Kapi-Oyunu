@@ -495,9 +495,9 @@ static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl
     }
     if (type == IMAGE_BITMAP) {
         HANDLE r = hi ? bmpres41(hi, nm, fl) : NULL;
-        if (!r && hi && ((fl & 0x3021) || cx || cy)) {      /* what LoadBitmap does not know */
-            HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2); HGLOBAL g = rs ? LoadResource(hi, rs) : NULL; const BYTE *p = g ? (const BYTE *)LockResource(g) : NULL;
-            if (p) r = (HANDLE)plain41(p, SizeofResource(hi, rs), NULL, cx, cy, fl);
+        if (!r && hi) {                                     /* what LoadBitmap does not know: flags, a size, a long header */
+            HRSRC rs = find41(hi, nm, 2); HGLOBAL g = rs ? LoadResource(hi, rs) : NULL; const BYTE *p = g ? (const BYTE *)LockResource(g) : NULL;
+            if (p && ((fl & 0x3021) || cx || cy || *(const DWORD *)p > sizeof(BITMAPINFOHEADER))) r = (HANDLE)plain41(p, SizeofResource(hi, rs), NULL, cx, cy, fl);
         }
         return r ? r : LoadBitmapA(hi, nm);
     }
@@ -575,16 +575,28 @@ static int shellico41(HINSTANCE *hi, LPCSTR *n)
 /* LoadBitmap, where REXSHIM keeps the sections (rexh_dibsync): a large picture of 256
  * colours or more - an installer's, a program's first window - by way of
  * rex_CreateDIBitmap, which mixes its colours on a display of few */
+int rexsh_dib_emul(void);                                /* shimapi17.c */
 static HBITMAP large41(HINSTANCE hi, LPCSTR nm)
 {
     HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2); HGLOBAL g = rs ? LoadResource(hi, rs) : NULL; const BITMAPINFOHEADER *h = g ? (const BITMAPINFOHEADER *)LockResource(g) : NULL;
-    if (!h || SizeofResource(hi, rs) < sizeof *h || h->biSize < sizeof *h || h->biBitCount < 8 || h->biCompression != BI_RGB || h->biWidth < 48 || (h->biHeight < 48 && h->biHeight > -48)) return NULL;
+    if (!rexsh_dib_emul() || !h || SizeofResource(hi, rs) < sizeof *h || h->biSize < sizeof *h || h->biBitCount < 8 || h->biCompression != BI_RGB || h->biWidth < 48 || (h->biHeight < 48 && h->biHeight > -48)) return NULL;
     return plain41((const BYTE *)h, SizeofResource(hi, rs), NULL, 0, 0, 0);
+}
+/* Windows NT 4.0 answers NULL, without an error, for a bitmap resource with a
+ * BITMAPV4HEADER or BITMAPV5HEADER (measured on SP1, LoadBitmap and
+ * LoadImage: the common controls' standard toolbar pictures) */
+static HBITMAP loadbm41(HINSTANCE hi, LPCSTR nm, HBITMAP b)
+{
+    DWORD e;
+    if (b || !hi || nt3x41() || !prevista41()) return b;
+    e = GetLastError(); b = (HBITMAP)load41(hi, nm, IMAGE_BITMAP, 0, 0, 0);
+    if (!b) SetLastError(e);
+    return b;
 }
 REXAPI HBITMAP WINAPI rex_LoadBitmapA(HINSTANCE hi, LPCSTR nm)
 {
     HBITMAP b = hi ? large41(hi, nm) : NULL;
-    return b ? b : LoadBitmapA(hi, nm);
+    return b ? b : loadbm41(hi, nm, LoadBitmapA(hi, nm));
 }
 REXAPI HBITMAP WINAPI rex_LoadBitmapW(HINSTANCE hi, LPCWSTR nm)
 {
@@ -593,7 +605,7 @@ REXAPI HBITMAP WINAPI rex_LoadBitmapW(HINSTANCE hi, LPCWSTR nm)
     else if (hi && WideCharToMultiByte(CP_ACP, 0, nm, -1, a, sizeof a, NULL, NULL)) b = large41(hi, a);
     if (b) return b;
     f = (P)host41("USER32.DLL", "LoadBitmapW");
-    if (f) return f(hi, nm);
+    if (f) { b = f(hi, nm); return b || ((ULONG_PTR)nm >> 16) ? b : loadbm41(hi, (LPCSTR)nm, b); }
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
     return NULL;
 }
@@ -605,7 +617,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
         HANDLE r = !(fl & 0x10) && alpha41(hi, n, t, cx, cy) ? load41(hi, n, t, cx, cy, fl) : NULL;
         if (r) return r;
         r = f(hi, n, t, cx, cy, fl);
-        if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR || (GetVersion() & 0x80000000UL)) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
+        if (!r && prevista41() && (hi || (fl & 0x10))) { DWORD e = GetLastError(); r = load41(hi, n, t, cx, cy, fl); if (!r) SetLastError(e); }
         if (!r && t == IMAGE_ICON && !(fl & 0x10)) r = sysico41(hi, n, cx, cy);
         return r;
     }
@@ -627,7 +639,7 @@ REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int
     }
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
-        if (r || !prevista41() || (t != IMAGE_ICON && t != IMAGE_CURSOR && !(GetVersion() & 0x80000000UL)) || (!hi && !(fl & 0x10))) return r;
+        if (r || !prevista41() || (!hi && !(fl & 0x10))) return r;
     }
     if ((ULONG_PTR)n >> 16) {
         if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0;
@@ -699,6 +711,7 @@ int rexsh_img_override(const char *name)
                         /* shimapi146.c, as rexh_img */
                         !rexl_ncmp(name, "GetIconInfo") || !rexl_ncmp(name, "DestroyIcon") || !rexl_ncmp(name, "CopyIcon") || !rexl_ncmp(name, "CreateIconIndirect") ||
                         !rexl_ncmp(name, "DrawIcon") || !rexl_ncmp(name, "DrawIconEx") || !rexl_ncmp(name, "CopyImage") ||
+                        (LOBYTE(LOWORD(GetVersion())) == 4 && !(GetVersion() & 0x80000000UL) && (!rexl_ncmp(name, "LoadBitmapA") || !rexl_ncmp(name, "LoadBitmapW"))) ||
                         (nt3x41() && (!rexl_ncmp(name, "ExtractIconA") || !rexl_ncmp(name, "ExtractIconW"))));
 }
 

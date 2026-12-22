@@ -19,7 +19,8 @@
  * background of text (SetBkColor) is the nearest single colour.  The light
  * greys that programs since Windows XP give their pages (235, 233, 231) became
  * a pattern of dots with plain boxes behind each label.  A solid brush whose
- * colour is close to one of the display's is made of that one (NT 3.x only).
+ * colour is close to one of the display's is made of that one (NT 3.x and 4.0:
+ * SumatraPDF's page, Process Explorer's columns).
  *
  * Flags of SetWindowPos.  SWP_NOSENDCHANGING (400h), SWP_DEFERERASE (2000h) and
  * SWP_ASYNCWINDOWPOS (4000h) came later.  NT 3.1 takes flags up to 3FFh (its
@@ -35,6 +36,7 @@
 #include "../common/rexlegacy.h"
 
 static int nt3x158(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
+static int nt4_158(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4; }
 
 /* ---- dialog units ---- */
 int rexsh_dlg_units(HWND h, int *bx, int *by);                            /* shimapi25.c: the units of a relayed dialog; 0: the system's */
@@ -136,7 +138,7 @@ COLORREF rexsh_plain_colour(COLORREF c)
                                    {0,0,255}, {255,0,255}, {0,255,255}, {255,255,255}, {192,220,192}, {166,202,240}, {255,251,240}, {160,160,164} };
     static int bpp = -1; int i, best = -1, r = GetRValue(c), g = GetGValue(c), b = GetBValue(c), dr, dg, db; long d, bd = 0x7FFFFFFFL;
     if (c >> 24) return c;                                   /* PALETTEINDEX, PALETTERGB */
-    if (bpp < 0) { HDC dc = GetDC(NULL); i = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES); ReleaseDC(NULL, dc); bpp = nt3x158() ? i : 32; }
+    if (bpp < 0) { HDC dc = GetDC(NULL); i = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES); ReleaseDC(NULL, dc); bpp = nt3x158() || nt4_158() ? i : 32; }
     if (bpp > 8 || bpp < 4) return c;
     for (i = 0; i < (bpp == 8 ? 20 : 16); i++) {
         dr = r - v[i][0]; dg = g - v[i][1]; db = b - v[i][2]; d = (long)dr * dr + (long)dg * dg + (long)db * db;
@@ -224,5 +226,6 @@ REXAPI HDWP WINAPI rex_DeferWindowPos(HDWP d, HWND h, HWND a, int x, int y, int 
 
 int rexsh_dlglook_override(const char *name)                /* (rexh_dlglook in rexhost.h) */
 {
+    if (nt4_158()) return !rexl_ncmp(name, "CreateSolidBrush");
     return nt3x158() && (!rexl_ncmp(name, "MapDialogRect") || !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos") || !rexl_ncmp(name, "DeferWindowPos"));
 }
