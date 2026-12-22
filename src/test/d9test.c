@@ -1,7 +1,7 @@
 /* d9test.c - Direct3D 9 pictures from any implementation, to be compared with each other
  *     D9TEST.EXE OUTDIR [DLL [SCENE]]
  * draws the scenes below into a 320x240 render target with the DLL named
- * (default d3d9.dll) and saves each as OUTDIR\D9nn.BMP; OUTDIR\D9TEST.TXT has
+ * (default, or -: d3d9.dll) and saves each as OUTDIR\D9nn.BMP; OUTDIR\D9TEST.TXT has
  * the caps, results of calls and times.  tools/dxcmp.py compares two folders.
  * by ages2001 (RetroExtender test) */
 #include <windows.h>
@@ -14,10 +14,14 @@
 #define H 240
 #define PI 3.14159265f
 static IDirect3DDevice9 *D; static IDirect3DSurface9 *g_rt, *g_sys, *g_bb; static FILE *f; static char g_dir[260]; static HWND g_w;
-#define C(m, a) D->lpVtbl->m a
-#define RS(s, v) D->lpVtbl->SetRenderState(D, s, (DWORD)(v))
-#define TSS(i, s, v) D->lpVtbl->SetTextureStageState(D, i, s, (DWORD)(v))
-#define SMP(i, s, v) D->lpVtbl->SetSamplerState(D, i, s, (DWORD)(v))
+#ifdef D8TEST
+#include "d8call.h"                                                 /* the same scenes on a version 8 device (d8test.c) */
+#define NAME "D8"
+#define DLL8 "d3d8.dll"
+#else
+#include "d9call.h"
+#define NAME "D9"
+#endif
 static DWORD fd(float v) { return *(DWORD *)&v; }
 typedef struct { float x, y, z, w; DWORD c; float u, v; } TL;      /* XYZRHW | DIFFUSE | TEX1 */
 #define FTL (D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1)
@@ -57,14 +61,14 @@ static IDirect3DTexture9 *tex(int k, int n, int levels, int fmt)
 {
     IDirect3DTexture9 *t = NULL; D3DLOCKED_RECT lr; int l, x, y; HRESULT h;
     h = C(CreateTexture, (D, n, n, levels, 0, (D3DFORMAT)fmt, D3DPOOL_MANAGED, &t, NULL)); if (h) { fprintf(f, "CreateTexture %d %d: %08lx\r\n", n, fmt, h); return NULL; }
-    for (l = 0; l < (int)t->lpVtbl->GetLevelCount(t); l++) {
+    for (l = 0; l < (int)T_LEVELS(t); l++) {
         int s = n >> l ? n >> l : 1;
-        if (t->lpVtbl->LockRect(t, l, &lr, NULL, 0)) continue;
+        if (T_LOCK(t, l, &lr, NULL, 0)) continue;
         for (y = 0; y < s; y++) for (x = 0; x < s; x++) {
             DWORD c = l && k == 3 ? (l == 1 ? 0xFF00FF00UL : l == 2 ? 0xFFFFFF00UL : l == 3 ? 0xFFFF00FFUL : 0xFF00FFFFUL) : texel(k, x << l, y << l, n);
             putpix((BYTE *)lr.pBits + y * lr.Pitch, fmt, x, c);
         }
-        t->lpVtbl->UnlockRect(t, l);
+        T_UNLOCK(t, l);
     }
     return t;
 }
@@ -184,7 +188,7 @@ static void s_rtt(void)
     IDirect3DTexture9 *r = NULL, *t = tex(0, 64, 1, D3DFMT_A8R8G8B8); IDirect3DSurface9 *s = NULL; HRESULT h; RECT a, b; int k; static const int fm[4] = { D3DFMT_A8R8G8B8, D3DFMT_R5G6B5, D3DFMT_X1R5G5B5, D3DFMT_X8R8G8B8 };
     for (k = 0; k < 4; k++) {
         h = C(CreateTexture, (D, 128, 128, 1, D3DUSAGE_RENDERTARGET, (D3DFORMAT)fm[k], D3DPOOL_DEFAULT, &r, NULL)); fprintf(f, "render target texture %d: %08lx\r\n", fm[k], h); if (h) continue;
-        r->lpVtbl->GetSurfaceLevel(r, 0, &s); C(SetRenderTarget, (D, 0, s)); C(SetDepthStencilSurface, (D, NULL)); C(Clear, (D, 0, NULL, D3DCLEAR_TARGET, 0x00800000UL, 1, 0)); settex(0, t); quad(16, 16, 64, 64, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); quad(70, 60, 40, 40, 0xC0FF8080UL, 0, 0, 1, 1, 0);
+        T_SURF(r, 0, &s); C(SetRenderTarget, (D, 0, s)); C(SetDepthStencilSurface, (D, NULL)); C(Clear, (D, 0, NULL, D3DCLEAR_TARGET, 0x00800000UL, 1, 0)); settex(0, t); quad(16, 16, 64, 64, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); quad(70, 60, 40, 40, 0xC0FF8080UL, 0, 0, 1, 1, 0);
         C(SetRenderTarget, (D, 0, g_rt)); settex(0, r); RS(D3DRS_ALPHABLENDENABLE, 1); RS(D3DRS_SRCBLEND, 5); RS(D3DRS_DESTBLEND, 6); SMP(0, D3DSAMP_MAGFILTER, 2); SMP(0, D3DSAMP_MINFILTER, 2); quad((float)(k * 78 + 4), 5, 74, 74, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); RS(D3DRS_ALPHABLENDENABLE, 0); SMP(0, D3DSAMP_MAGFILTER, 1); SMP(0, D3DSAMP_MINFILTER, 1); settex(0, NULL);
         SetRect(&a, 0, 0, 128, 128); SetRect(&b, k * 78 + 4, 85, k * 78 + 74, 150); h = C(StretchRect, (D, s, &a, g_rt, &b, D3DTEXF_POINT)); if (h) fprintf(f, "StretchRect: %08lx\r\n", h);
         SetRect(&b, k * 78 + 4, 155, k * 78 + 74, 230); h = C(StretchRect, (D, s, &a, g_rt, &b, D3DTEXF_LINEAR)); if (h) fprintf(f, "StretchRect: %08lx\r\n", h);
@@ -202,9 +206,9 @@ static void s_dxt(void)
     static const DWORD fm[3] = { MAKEFOURCC('D', 'X', 'T', '1'), MAKEFOURCC('D', 'X', 'T', '3'), MAKEFOURCC('D', 'X', 'T', '5') }; int i, x, y, k; RS(D3DRS_ALPHABLENDENABLE, 1); RS(D3DRS_SRCBLEND, 5); RS(D3DRS_DESTBLEND, 6); srand(5);
     for (i = 0; i < 3; i++) {
         IDirect3DTexture9 *t = NULL; D3DLOCKED_RECT lr; HRESULT h = C(CreateTexture, (D, 64, 64, 1, 0, (D3DFORMAT)fm[i], D3DPOOL_MANAGED, &t, NULL)); if (h) { fprintf(f, "DXT %d: %08lx\r\n", i, h); continue; }
-        t->lpVtbl->LockRect(t, 0, &lr, NULL, 0);
+        T_LOCK(t, 0, &lr, NULL, 0);
         for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) { BYTE *b = (BYTE *)lr.pBits + y * lr.Pitch + x * (i ? 16 : 8); if (i) for (k = 0; k < 8; k++) *b++ = (BYTE)(rand() >> 4); { WORD *w = (WORD *)b; w[0] = p565(texel(2, x * 4, y * 4, 64)); w[1] = (WORD)(rand() * 7); w[2] = (WORD)rand(); w[3] = (WORD)(rand() * 3); } }
-        t->lpVtbl->UnlockRect(t, 0); settex(0, t); quad((float)(i * 100 + 10), 10, 90, 90, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); quad((float)(i * 100 + 10), 110, 64, 64, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); settex(0, NULL); rel(t);
+        T_UNLOCK(t, 0); settex(0, t); quad((float)(i * 100 + 10), 10, 90, 90, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); quad((float)(i * 100 + 10), 110, 64, 64, 0xFFFFFFFFUL, 0, 0, 1, 1, 0); settex(0, NULL); rel(t);
     }
 }
 static void s_wrap(void)
@@ -224,7 +228,7 @@ static void s_texgen(void)
 static void s_cube(void)
 {
     IDirect3DCubeTexture9 *t = NULL; int k, x, y; HRESULT h = C(CreateCubeTexture, (D, 32, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, &t, NULL)); if (h) { fprintf(f, "cube: %08lx\r\n", h); return; }
-    for (k = 0; k < 6; k++) { D3DLOCKED_RECT lr; static const DWORD c[6] = { 0xFF0000, 0x800000, 0xFF00, 0x8000, 0xFF, 0x80 }; t->lpVtbl->LockRect(t, (D3DCUBEMAP_FACES)k, 0, &lr, NULL, 0); for (y = 0; y < 32; y++) for (x = 0; x < 32; x++) ((DWORD *)((BYTE *)lr.pBits + y * lr.Pitch))[x] = c[k] | ((x / 4 + y / 4) & 1 ? 0x404040 : 0) | (x < 6 && y < 6 ? 0xFFFFFF : 0); t->lpVtbl->UnlockRect(t, (D3DCUBEMAP_FACES)k, 0); }
+    for (k = 0; k < 6; k++) { D3DLOCKED_RECT lr; static const DWORD c[6] = { 0xFF0000, 0x800000, 0xFF00, 0x8000, 0xFF, 0x80 }; Q_LOCK(t, k, 0, &lr, NULL, 0); for (y = 0; y < 32; y++) for (x = 0; x < 32; x++) ((DWORD *)((BYTE *)lr.pBits + y * lr.Pitch))[x] = c[k] | ((x / 4 + y / 4) & 1 ? 0x404040 : 0) | (x < 6 && y < 6 ? 0xFFFFFF : 0); Q_UNLOCK(t, k, 0); }
     RS(D3DRS_ZENABLE, 1); RS(D3DRS_CULLMODE, D3DCULL_CCW); C(SetTexture, (D, 0, (IDirect3DBaseTexture9 *)t)); TSS(0, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR); TSS(0, D3DTSS_TEXTURETRANSFORMFLAGS, 3); cam(0.3f, 0.3f, -1.2f, 0, 4); sphere(1, 0xFFFFFFFFUL); TSS(0, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACENORMAL); cam(0.3f, 0.3f, 1.2f, 0, 4); sphere(1, 0xFFFFFFFFUL); settex(0, NULL); rel(t);
 }
 static void s_lines(void)
@@ -233,7 +237,7 @@ static void s_lines(void)
     C(SetFVF, (D, FTL)); C(DrawPrimitiveUP, (D, D3DPT_LINELIST, 12, v, sizeof v[0])); for (i = 0; i < 10; i++) { v[i].x = 180.0f + i * 14; v[i].y = i & 1 ? 20.0f : 90.0f; v[i].c = i & 1 ? 0xFF00FF00UL : 0xFFFFFF00UL; } C(DrawPrimitiveUP, (D, D3DPT_LINESTRIP, 9, v, sizeof v[0])); for (i = 0; i < 24; i++) { v[i].x = 170.0f + i * 6; v[i].y = 110.0f + (i * 7) % 20; } C(DrawPrimitiveUP, (D, D3DPT_POINTLIST, 24, v, sizeof v[0])); RS(D3DRS_POINTSIZE, fd(6)); for (i = 0; i < 8; i++) { v[i].x = 180.0f + i * 16; v[i].y = 150; } C(DrawPrimitiveUP, (D, D3DPT_POINTLIST, 8, v, sizeof v[0])); RS(D3DRS_POINTSIZE, fd(1));
     v[0].x = 240; v[0].y = 200; for (i = 0; i < 9; i++) { float a = i * PI / 4; v[i + 1].x = 240 + 34 * (float)cos(a); v[i + 1].y = 200 + 34 * (float)sin(a); v[i + 1].c = i & 1 ? 0xFF0080FFUL : 0xFFFF8000UL; } C(DrawPrimitiveUP, (D, D3DPT_TRIANGLEFAN, 8, v, sizeof v[0])); RS(D3DRS_FILLMODE, 2); RS(D3DRS_ZENABLE, 1); cam(0.4f, 0.2f, -2.2f, -1.6f, 6); sphere(1.1f, 0xFFFFFFFFUL);
 }
-static void s_scis(void) { RECT r; IDirect3DStateBlock9 *b = NULL; IDirect3DTexture9 *t = tex(0, 64, 1, D3DFMT_X8R8G8B8); settex(0, t); RS(D3DRS_SCISSORTESTENABLE, 1); SetRect(&r, 30, 20, 150, 130); C(SetScissorRect, (D, &r)); quad(0, 0, W, H, 0xFFFFFFFFUL, 0, 0, 5, 4, 0); C(BeginStateBlock, (D)); RS(D3DRS_SCISSORTESTENABLE, 0); TSS(0, D3DTSS_COLOROP, 3); settex(0, NULL); C(EndStateBlock, (D, &b)); SetRect(&r, 160, 20, 300, 130); C(SetScissorRect, (D, &r)); C(Clear, (D, 0, NULL, D3DCLEAR_TARGET, 0xFF00FF00UL, 1, 0)); if (b) b->lpVtbl->Apply(b); quad(100, 150, 100, 60, 0xFFFF00FFUL, 0, 0, 1, 1, 0); rel(b); rel(t); }
+static void s_scis(void) { RECT r; IDirect3DStateBlock9 *b = NULL; IDirect3DTexture9 *t = tex(0, 64, 1, D3DFMT_X8R8G8B8); settex(0, t); RS(D3DRS_SCISSORTESTENABLE, 1); SetRect(&r, 30, 20, 150, 130); C(SetScissorRect, (D, &r)); quad(0, 0, W, H, 0xFFFFFFFFUL, 0, 0, 5, 4, 0); C(BeginStateBlock, (D)); RS(D3DRS_SCISSORTESTENABLE, 0); TSS(0, D3DTSS_COLOROP, 3); settex(0, NULL); C(EndStateBlock, (D, &b)); SetRect(&r, 160, 20, 300, 130); C(SetScissorRect, (D, &r)); C(Clear, (D, 0, NULL, D3DCLEAR_TARGET, 0xFF00FF00UL, 1, 0)); if (b) SB_APPLY(b); quad(100, 150, 100, 60, 0xFFFF00FFUL, 0, 0, 1, 1, 0); if (b) SB_FREE(b); rel(t); }
 static void s_clipz(void) { IDirect3DTexture9 *t = tex(0, 64, 0, D3DFMT_X8R8G8B8); float p[4]; settex(0, t); SMP(0, D3DSAMP_MAGFILTER, 2); SMP(0, D3DSAMP_MINFILTER, 2); cam(0, 0.4f, 0, -0.7f, 2); floorq(16); p[0] = 1; p[1] = 0; p[2] = 0; p[3] = 0; C(SetClipPlane, (D, 0, p)); RS(D3DRS_CLIPPLANEENABLE, 1); cam(0, 0.4f, 0, 1.2f, 2); floorq(16); rel(t); settex(0, NULL); }
 static void s_two(void) { IDirect3DTexture9 *a = tex(0, 64, 0, D3DFMT_X8R8G8B8), *b = tex(1, 64, 0, D3DFMT_A8R8G8B8); RS(D3DRS_ZENABLE, 1); RS(D3DRS_LIGHTING, 1); material(0); light(0, D3DLIGHT_DIRECTIONAL, 1, 1, 1, 0.3f, -0.5f, 1); RS(D3DRS_AMBIENT, 0x404040); settex(0, a); settex(1, b); TSS(1, D3DTSS_COLOROP, 13); TSS(1, D3DTSS_COLORARG1, 2); TSS(1, D3DTSS_COLORARG2, 1); TSS(1, D3DTSS_TEXCOORDINDEX, 0); SMP(0, D3DSAMP_MAGFILTER, 2); SMP(0, D3DSAMP_MINFILTER, 2); SMP(1, D3DSAMP_MAGFILTER, 2); SMP(1, D3DSAMP_MINFILTER, 2); RS(D3DRS_CULLMODE, D3DCULL_CCW); cam(0.3f, 0.7f, 0, 0, 3.2f); sphere(1.4f, 0xFFFFFFFFUL); settex(0, NULL); settex(1, NULL); rel(a); rel(b); }
 /* what 2D games draw: hundreds of upright rectangles - whole, soft, faded, tinted, mirrored, scaled, half a pixel off, over the edge, as list, strip, fan, with indexes - and a sky */
@@ -270,23 +274,20 @@ static const struct { const char *n; void (*f)(void); } g_s[] = { { "gouraud and
 static void save(int n)
 {
     D3DLOCKED_RECT lr; char p[300]; FILE *o; BITMAPFILEHEADER bf; BITMAPINFOHEADER bi; int y, x; BYTE row[W * 3]; HRESULT h = C(GetRenderTargetData, (D, g_rt, g_sys));
-    if (h || g_sys->lpVtbl->LockRect(g_sys, &lr, NULL, D3DLOCK_READONLY)) { fprintf(f, "read back: %08lx\r\n", h); return; }
-    sprintf(p, "%s\\D9%02d.BMP", g_dir, n); o = fopen(p, "wb"); if (!o) return;
+    if (h || S_LOCK(g_sys, &lr, NULL, D3DLOCK_READONLY)) { fprintf(f, "read back: %08lx\r\n", h); return; }
+    sprintf(p, "%s\\" NAME "%02d.BMP", g_dir, n); o = fopen(p, "wb"); if (!o) return;
     memset(&bf, 0, sizeof bf); bf.bfType = 0x4D42; bf.bfOffBits = 54; bf.bfSize = 54 + sizeof row * H; memset(&bi, 0, sizeof bi); bi.biSize = 40; bi.biWidth = W; bi.biHeight = H; bi.biPlanes = 1; bi.biBitCount = 24; fwrite(&bf, 14, 1, o); fwrite(&bi, 40, 1, o);
     for (y = H - 1; y >= 0; y--) { BYTE *q = (BYTE *)lr.pBits + y * lr.Pitch; for (x = 0; x < W; x++) memcpy(row + x * 3, q + x * 4, 3); fwrite(row, sizeof row, 1, o); }
-    fclose(o); g_sys->lpVtbl->UnlockRect(g_sys);
+    fclose(o); S_UNLOCK(g_sys);
 }
 int main(int ac, char **av)
 {
-    WNDCLASSA wc; HMODULE m; IDirect3D9 *(WINAPI *mk)(UINT); IDirect3D9 *d; D3DPRESENT_PARAMETERS pp; HRESULT h; D3DCAPS9 c; D3DADAPTER_IDENTIFIER9 id; IDirect3DSurface9 *z = NULL; int i, only = ac > 3 ? atoi(av[3]) : -1; char p[300]; MSG q;
+    WNDCLASSA wc; HRESULT h; D3DCAPS9 c; IDirect3DSurface9 *z = NULL; int i, only = ac > 3 ? atoi(av[3]) : -1; char p[1100]; MSG q;
     if (ac < 2) return 1;
-    lstrcpyA(g_dir, av[1]); sprintf(p, "%s\\D9TEST.TXT", g_dir); f = fopen(p, "wb"); if (!f) return 2;
-    m = LoadLibraryA(ac > 2 ? av[2] : "d3d9.dll"); mk = m ? (IDirect3D9 *(WINAPI *)(UINT))GetProcAddress(m, "Direct3DCreate9") : NULL; if (!mk) { fprintf(f, "no Direct3DCreate9: error %lu\r\n", GetLastError()); return 3; }
-    memset(&wc, 0, sizeof wc); wc.lpfnWndProc = wp; wc.hInstance = GetModuleHandleA(NULL); wc.lpszClassName = "RexD9"; RegisterClassA(&wc); g_w = CreateWindowExA(0, "RexD9", "D9TEST", WS_POPUP | WS_VISIBLE, 0, 0, W * 2, H * 2, NULL, NULL, wc.hInstance, NULL);
-    d = mk(32); if (!d) { fprintf(f, "Direct3DCreate9: NULL\r\n"); return 4; }
-    d->lpVtbl->GetAdapterIdentifier(d, 0, 0, &id); fprintf(f, "%s - %s\r\n", id.Driver, id.Description);
-    memset(&pp, 0, sizeof pp); pp.Windowed = TRUE; pp.SwapEffect = D3DSWAPEFFECT_DISCARD; pp.BackBufferFormat = D3DFMT_X8R8G8B8; pp.BackBufferWidth = W; pp.BackBufferHeight = H; pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
-    h = d->lpVtbl->CreateDevice(d, 0, D3DDEVTYPE_HAL, g_w, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &pp, &D); fprintf(f, "CreateDevice: %08lx\r\n", h); if (h) { fclose(f); return 5; }
+    lstrcpyA(g_dir, av[1]); sprintf(p, "%s\\" NAME "TEST.TXT", g_dir); f = fopen(p, "wb"); if (!f) return 2;
+    i = dx_open(ac > 2 && av[2][0] != '-' ? av[2] : NULL, p); fprintf(f, "%s\r\n", p); if (!i) { fclose(f); return 3; }
+    memset(&wc, 0, sizeof wc); wc.lpfnWndProc = wp; wc.hInstance = GetModuleHandleA(NULL); wc.lpszClassName = "RexD9"; RegisterClassA(&wc); g_w = CreateWindowExA(0, "RexD9", NAME "TEST", WS_POPUP | WS_VISIBLE, 0, 0, W * 2, H * 2, NULL, NULL, wc.hInstance, NULL);
+    h = dx_device(g_w, W, H, D3DFMT_X8R8G8B8, 0, 0, &D); fprintf(f, "CreateDevice: %08lx\r\n", h); if (h) { fclose(f); return 5; }
     C(GetDeviceCaps, (D, &c)); fprintf(f, "caps: Raster %08lx Texture %08lx Filter %08lx Ops %08lx Misc %08lx vs %08lx ps %08lx\r\n", c.RasterCaps, c.TextureCaps, c.TextureFilterCaps, c.TextureOpCaps, c.PrimitiveMiscCaps, c.VertexShaderVersion, c.PixelShaderVersion);
     h = C(CreateRenderTarget, (D, W, H, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &g_rt, NULL)); if (h) fprintf(f, "CreateRenderTarget: %08lx\r\n", h);
     C(CreateOffscreenPlainSurface, (D, W, H, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &g_sys, NULL)); C(CreateDepthStencilSurface, (D, W, H, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, &z, NULL)); C(GetBackBuffer, (D, 0, 0, D3DBACKBUFFER_TYPE_MONO, &g_bb));
@@ -296,6 +297,6 @@ int main(int ac, char **av)
         fprintf(f, "%2d %-42s %8.2f ms\r\n", i, g_s[i].n, (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fr.QuadPart); fflush(f); save(i);
         C(StretchRect, (D, g_rt, NULL, g_bb, NULL, D3DTEXF_NONE)); C(Present, (D, NULL, NULL, NULL, NULL)); while (PeekMessageA(&q, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&q); if (ac > 4) Sleep(atoi(av[4]));
     }
-    rel(g_bb); rel(z); rel(g_sys); rel(g_rt); fprintf(f, "device references left: %lu\r\n", D->lpVtbl->Release(D)); fprintf(f, "Direct3D references left: %lu\r\n", d->lpVtbl->Release(d)); fclose(f);
+    rel(g_bb); rel(z); rel(g_sys); rel(g_rt); fprintf(f, "device references left: %lu\r\n", ((IUnknown *)D)->lpVtbl->Release((IUnknown *)D)); fprintf(f, "Direct3D references left: %lu\r\n", ((IUnknown *)g_d3d)->lpVtbl->Release((IUnknown *)g_d3d)); fclose(f);
     return 0;
 }

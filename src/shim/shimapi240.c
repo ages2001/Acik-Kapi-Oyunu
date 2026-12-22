@@ -19,7 +19,8 @@
  *                                      stub): on the lock of the section
  *   (LeaveCriticalSection of 9x ignores what is not initialised.)
  *
- * On Windows NT all of them are the system's own.
+ * On Windows NT all of them are the system's own, but for DeleteCriticalSection
+ * on NT 3.x (below).
  */
 #include <windows.h>
 #include <string.h>
@@ -82,8 +83,18 @@ REXAPI VOID WINAPI rex_EnterCriticalSection(LPCRITICAL_SECTION c)
     if ((g_9x < 0 ? setup240() : g_9x) && *(DWORD volatile *)c != g_tag) init240(c);
     EnterCriticalSection(c);
 }
+/* Windows NT 3.x: deleting a section that was never initialised, or a second
+ * time, reads through its NULL DebugInfo (measured on NT 3.1, NTDLL+a3fe:
+ * Winamp ended at the last page of its setup, its download manager deletes a
+ * static section it had not used).  Since Windows 2000 it is let pass. */
+static int nt3x240(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 REXAPI VOID WINAPI rex_DeleteCriticalSection(LPCRITICAL_SECTION c)
 {
+    if (nt3x240() && !*(void *volatile *)c) {
+        if (c->LockSemaphore) CloseHandle(c->LockSemaphore);
+        ZeroMemory(c, sizeof *c);
+        return;
+    }
     if ((g_9x < 0 ? setup240() : g_9x) && *(DWORD volatile *)c != g_tag) return;
     DeleteCriticalSection(c);
 }
@@ -103,6 +114,6 @@ int try240(LPCRITICAL_SECTION c)
 /* asked by RexWantsOverride (shimapi17.c), and by rexh_cs9x in rexhost.h for imports */
 int rexsh_cs9x_override(const char *name)
 {
-    if (!(GetVersion() & 0x80000000UL)) return 0;
+    if (!(GetVersion() & 0x80000000UL)) return nt3x240() && !rexl_ncmp(name, "DeleteCriticalSection");
     return !rexl_ncmp(name, "EnterCriticalSection") || !rexl_ncmp(name, "DeleteCriticalSection") || !rexl_ncmp(name, "TryEnterCriticalSection");
 }

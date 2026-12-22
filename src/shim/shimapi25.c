@@ -127,6 +127,8 @@ typedef struct RX_DLG {
     DLGPROC proc; LPARAM lp; HFONT font, given; int center, ml, tmpl_font; RX_MODAL *modal; WNDPROC oldwp;
     HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
+    HMENU menu;                                          /* a menu the system could not load, until WM_INITDIALOG (menu25) */
+    const void *place; int bx, by;                       /* the template, until WM_INITDIALOG; the dialog's units when they are not the system's (shimapi158.c) */
 } RX_DLG;
 
 /* An extended template as a classic one.  Returns the buffer (HeapFree) and fills the font of *d. */
@@ -203,6 +205,9 @@ void rexsh_ownbuttons(HWND dlg);                                /* shimapi85.c: 
 void rexsh_dlgcombos(HWND dlg);
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
+int rexsh_btn_static(HWND c);
+void rexsh_font_units(HFONT f, int *bx, int *by);               /* shimapi158.c: dialog units */
+void rexsh_dlg_place(HWND h, const void *tmpl, int sx, int sy, int bx, int by);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
 ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl);   /* shimapi143.c: Windows 95's static control on NT 3.x */
@@ -247,8 +252,19 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_SETFONT && d->font && d->tmpl_font) { w = (WPARAM)d->font; d->tmpl_font = 0; }     /* the system's bold one */
     if (m == WM_INITDIALOG) {
         d->tmpl_font = 0;
+        if (d->menu) {                        /* the window grows by the menu bar */
+            RECT a, b, r;
+            GetClientRect(h, &a); SetMenu(h, d->menu); GetClientRect(h, &b); GetWindowRect(h, &r);
+            SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top + a.bottom - b.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            d->menu = NULL;
+        }
         if (d->font) {
             EnumChildWindows(h, font25, (LPARAM)d->font);
+            if (d->place && nt3x25()) {
+                RECT u; int bx, by;
+                SetRect(&u, 0, 0, 4, 8); MapDialogRect(h, &u); rexsh_font_units(d->font, &bx, &by);
+                if (bx > 0 && by > 0 && u.right > 0 && u.bottom > 0 && (bx != u.right || by != u.bottom)) { rexsh_dlg_place(h, d->place, u.right, u.bottom, bx, by); d->bx = bx; d->by = by; }
+            }
             if (!d->oldwp && nt3x25()) {
                 d->given = d->font;
                 d->oldwp = (WNDPROC)SETPROC25(h, IsWindowUnicode(h), fontwp25);
@@ -266,12 +282,13 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
         if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
+        d->place = NULL;
         rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
         if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
         l = d->lp;
     }
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();
-    if (look && m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */
+    if (look && ((m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) || (m == WM_CTLCOLORBTN && rexsh_btn_static((HWND)l)))) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */
     r = d->proc ? d->proc(h, m, w, l) : FALSE;
     if (look && !r) r = (INT_PTR)rexsh_look3d(m, (HDC)w, (HWND)l);                               /* shimapi145.c: Windows 95's dialog colours */
     if (m == WM_NCDESTROY) {
@@ -281,6 +298,15 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         free25(d);
     }
     return r;
+}
+
+/* the units of a dialog that has not the system's (shimapi158.c) */
+int rexsh_dlg_units(HWND h, int *bx, int *by)
+{
+    RX_DLG *d = h ? (RX_DLG *)GetPropA(h, g_prop) : NULL;
+    if (!d || !d->bx) return 0;
+    *bx = d->bx; *by = d->by;
+    return 1;
 }
 
 /* DWL_DLGPROC of a relayed dialog: the program's procedure behind the relay
@@ -416,7 +442,7 @@ static void cc25(const void *tmpl)
 static int nt3x25(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
 static void *edge25(const void *tmpl)
 {
-    const BYTE *base = (const BYTE *)tmpl, *p, *item[512]; int n, i, k = 0, ex = isex25(tmpl); DWORD style; SIZE_T len; BYTE *c;
+    const BYTE *base = (const BYTE *)tmpl, *p, *item[512], *late[512]; int n, i, k = 0, nl = 0, ex = isex25(tmpl); DWORD style; SIZE_T len; BYTE *c;
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return NULL;
     if (ex) { style = *(const DWORD *)(base + 12); n = *(const WORD *)(base + 16); p = base + 26; }
@@ -436,19 +462,56 @@ static void *edge25(const void *tmpl)
              * each of BOOTICE's (WS_EX_STATICEDGE) */
             int button = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0080;
             if (!button && ((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME)) && k < 512) item[k++] = p;
+            if (!ex && (xs & ~0x3FUL)) late[nl++] = p;
         }
         p += ex ? 24 : 18;
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;
     }
-    if (!k && (ex || style25(style) == style)) return NULL;
+    if (!k && (ex || (style25(style) == style && !nl && !(*(const DWORD *)(base + 4) & ~0x3FUL)))) return NULL;
     len = (SIZE_T)(p - base);
     c = (BYTE *)mem25(len + 4);
     if (!c) return NULL;
     memcpy(c, base, len);
     for (i = 0; i < k; i++) *(DWORD *)(c + (item[i] - base) + (ex ? 8 : 0)) |= WS_BORDER;
-    if (!ex) *(DWORD *)c = style25(style);
+    /* extended styles NT 3.x does not know: it refuses the whole dialog (error 87,
+     * WS_EX_APPWINDOW of ImDisk's; the extended templates: classic25) */
+    for (i = 0; i < nl; i++) *(DWORD *)(c + (late[i] - base) + 4) &= 0x3F;
+    if (!ex) { *(DWORD *)c = style25(style); *(DWORD *)(c + 4) &= 0x3F; }
     return c;
+}
+
+/* The menu of a dialog template is loaded by the system: a MENUEX resource
+ * (Windows 95) is none to NT 3.x and the dialog is not made at all (measured
+ * on NT 3.1: ImDisk's Control Panel item, "Failed to launch").  Such a dialog
+ * is made without it (the copy of the template this returns) and gets the menu
+ * REXSHIM builds (*menu) before the program's WM_INITDIALOG. */
+static int nomenuex25(void);
+static int ismenuex25(const void *t);
+REXAPI HMENU WINAPI rex_LoadMenuW(HINSTANCE hi, LPCWSTR name);
+static void *menu25(HINSTANCE hi, const void *tmpl, HMENU *menu)
+{
+    const BYTE *base = (const BYTE *)tmpl, *p, *q; int n, i, pass, ex = isex25(tmpl), hdr = ex ? 26 : 18; DWORD style; const WORD *w = (const WORD *)(base + hdr); LPCWSTR name; HRSRC rs; HGLOBAL g; const void *t; RX_OUT o;
+    if (!*w || !nt3x25() || !nomenuex25()) return NULL;
+    name = *w == 0xFFFF ? MAKEINTRESOURCEW(w[1]) : (LPCWSTR)w;
+    rs = FindResourceW(hi, name, (LPCWSTR)RT_MENU); g = rs ? LoadResource(hi, rs) : NULL; t = g ? LockResource(g) : NULL;
+    if (!t || !ismenuex25(t) || (*menu = rex_LoadMenuW(hi, name)) == NULL) return NULL;
+    style = *(const DWORD *)(ex ? base + 12 : base); n = *(const WORD *)(ex ? base + 16 : base + 8);
+    o.b = NULL; o.cap = 0;
+    for (pass = 0; pass < 2; pass++) {
+        o.n = 0; put25(&o, base, hdr); put16(&o, 0);
+        p = skipsz25(base + hdr); q = skipsz25(skipsz25(p));                 /* class, title */
+        if (style & DS_SETFONT) { q += ex ? 6 : 2; q = skipsz25(q); }
+        put25(&o, p, (SIZE_T)(q - p));
+        for (i = 0, p = q; i < n; i++) {
+            p = al25(p, base); pad25(&o);
+            q = skipsz25(skipsz25(p + (ex ? 24 : 18))); q += 2 + *(const WORD *)q;
+            put25(&o, p, (SIZE_T)(q - p)); p = q;
+        }
+        pad25(&o);
+        if (!pass) { o.cap = o.n + 16; o.b = (BYTE *)mem25(o.cap); if (!o.b) { DestroyMenu(*menu); *menu = NULL; return NULL; } }
+    }
+    return o.b;
 }
 
 /* Does the template hold a check box or radio button with BS_MULTILINE or
@@ -483,12 +546,13 @@ int rexsh_dlgnav_msg(MSG *m);
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
-    RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r; int ml = 0, st = 0;
+    RX_DLG *d; void *conv = NULL, *edged = NULL, *bare = NULL; const void *use = tmpl; INT_PTR r; int ml = 0, st = 0; HMENU menu = NULL;
     if (proc) proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)proc);   /* shimapi80.c: NT 3.x only */
     if (tmpl) cc25(tmpl);
+    if (tmpl && (bare = menu25(hi, tmpl, &menu)) != NULL) { tmpl = bare; use = bare; }
     if (tmpl) { void *e = edge25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
     if (tmpl) { ml = ml25(tmpl); st = rexsh_dlgstatics(NULL, hi, tmpl); }
-    if (!tmpl || (!noex25() && !ml && !st && !rexsh_app40())) {
+    if (!tmpl || (!noex25() && !ml && !st && !menu && !rexsh_app40())) {
         if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
         else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
         if (edged) free25(edged);
@@ -497,7 +561,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
     d = (RX_DLG *)mem25(sizeof *d);
     if (!d) return modal ? -1 : 0;
-    d->proc = proc; d->lp = lp; d->ml = ml; d->hi = hi; d->tmpl = st ? tmpl : NULL; d->tmpl_font = 1;
+    d->proc = proc; d->lp = lp; d->ml = ml; d->hi = hi; d->tmpl = st ? tmpl : NULL; d->tmpl_font = 1; d->place = tmpl; d->menu = menu;
     if (isex25(tmpl) && !noex25()) ;                       /* the system reads it (relayed for ml only) */
     else if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
     else oldfont25(tmpl, d);
@@ -547,6 +611,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     { RX_DLG *pend = (RX_DLG *)TlsGetValue(g_tls); if (pend && (pend == d || !d)) { TlsSetValue(g_tls, NULL); free25(pend); } }   /* the dialog never came to life */
     free25(conv);
     free25(edged);
+    free25(bare);
     return r;
 }
 static const void *res25(HINSTANCE hi, const void *name, const void *type, int wide)
