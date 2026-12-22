@@ -48,7 +48,7 @@ struct DIO { FACE f[2]; long ref, held; int v8; DWORD ver; };         /* held: d
 struct DID {
     FACE f[2]; long ref; DIO *di; DID *next; int mouse; HWND w; DWORD tid, coop;
     int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: a message has told of the key */
-    DWORD ask[NOBJ], told; BYTE pend[NOBJ];                          /* ask: which of two keys is it? told: time of the newest event; pend: changes seen before their messages came */
+    DWORD ask[NOBJ], told; int asks; RECT clip; POINT home; BYTE pend[NOBJ];                          /* ask: which of two keys is it? told: time of the newest event; pend: changes seen before their messages came */
     int fmt; DWORD size; int ofs[NOBJ]; DWORD app[NOBJ], pov[8]; int npov, absax; /* the data format: where each object goes, -1 nowhere */
     BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ], seen[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
     DIDEVICEOBJECTDATA *q; DWORD qn, qat, qc; int over;
@@ -129,10 +129,19 @@ static int async(DID *d, int vk, int o, int *tap)                    /* tap: pre
 {
     int s = GetAsyncKeyState(vk); *tap = !(s & 0x8000) && (s & 1) && !d->down[o] && (LONG)(d->when[o] - d->scan) <= 0; return (s & 0x8000) != 0;
 }
+/* Windows NT 3.1 tells the state of a key only to the thread whose window is in
+ * front, and 0 to every other one (read in WINSRV: 76728956; NT 3.51 tells it
+ * to all threads of that process).  Such a thread must not take the 0 for "let go". */
+static int blind(void)
+{
+    static int old = -1; if (old < 0) { DWORD v = GetVersion(); old = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 51; }
+    return old && GetWindowThreadProcessId(GetForegroundWindow(), NULL) != GetCurrentThreadId();
+}
 static int down_now(int vk) { return vk && (GetAsyncKeyState(vk) & 0x8000) != 0; }
 static void keys_ask(DID *d, int quiet)                             /* every key, one by one */
 {
     int o, p, on, tap; DWORD t = GetTickCount();
+    if (blind()) { if (quiet) { memset(d->down, 0, sizeof d->down); memset(d->held, 0, sizeof d->held); memset(d->pend, 0, sizeof d->pend); } return; }
     keymap();
     for (o = 1; o < NOBJ; o++) if (g_vk[o]) {
         on = async(d, g_vk[o], o, &tap); p = g_two[o];
@@ -143,8 +152,8 @@ static void keys_ask(DID *d, int quiet)                             /* every key
             /* Two keys, one virtual key: which of them it was only the message says.  A program that takes its messages hears of it there; one that does not gets the first of the two, a little later. */
             if (d->down[p]) { if (!on && !down_now(g_vk[p])) { key(d, p, 0, t); if (d->hk) d->pend[p]++; } continue; }
             if (d->hk) {
-                if ((on || tap) && !d->ask[o]) d->ask[o] = t | 1;
-                if (!d->ask[o] || t - d->ask[o] < 60) continue;
+                if ((on || tap) && !d->ask[o]) { d->ask[o] = t | 1; d->asks = 0; }
+                if (!d->ask[o] || (LONG)(t - d->ask[o]) < (d->asks++ < 3 ? 500 : 60)) continue;       /* (a slow program looks twice before it takes its messages) */
                 tap = !on; d->ask[o] = 0;
             }
         }
@@ -152,6 +161,15 @@ static void keys_ask(DID *d, int quiet)                             /* every key
         if (d->down[o] != (on ? 0x80 : 0)) { key(d, o, on, t); if (d->hk) d->pend[o]++; }
     }
     d->scan = t;
+}
+/* Where the pointer stays while the mouse is used exclusively: in the program's
+ * window, so that a click never reaches (and starts) anything else. */
+static void cage(DID *d, RECT *r)
+{
+    RECT s; POINT p; p.x = p.y = 0;
+    SetRect(&s, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    if (d->w && !IsIconic(d->w) && GetClientRect(d->w, r) && ClientToScreen(d->w, &p)) { OffsetRect(r, p.x, p.y); if (IntersectRect(r, r, &s) && r->right - r->left > 7 && r->bottom - r->top > 7) return; }
+    *r = s;
 }
 static void mouse_look(DID *d, int quiet)
 {
@@ -164,10 +182,10 @@ static void mouse_look(DID *d, int quiet)
     }
     d->at = p;
     if (d->coop & DISCL_EXCLUSIVE) {
-        POINT c; c.x = GetSystemMetrics(SM_CXSCREEN) / 2; c.y = GetSystemMetrics(SM_CYSCREEN) / 2;
+        RECT r; POINT c; cage(d, &r); c.x = (r.left + r.right) / 2; c.y = (r.top + r.bottom) / 2;
         if ((c.x != p.x || c.y != p.y) && SetCursorPos(c.x, c.y)) d->at = c;
     }
-    for (k = 0; k < 3; k++) {
+    if (!blind()) for (k = 0; k < 3; k++) {
         int o = MOUSE_BTN + (swap && k < 2 ? 1 - k : k);
         on = async(d, vk[k], o, &tap);
         if (quiet) { d->down[o] = (BYTE)(on ? 0x80 : 0); continue; }
@@ -276,28 +294,30 @@ static LRESULT CALLBACK wh_hook(int code, WPARAM wp, LPARAM lp)       /* WM_MOUS
     return CallNextHookEx(h, code, wp, lp);
 }
 /* for programs that wait for the event instead of looking at their messages */
+static HWND toplevel(HWND w) { HWND p; while (w && (GetWindowLongA(w, GWL_STYLE) & WS_CHILD) && (p = GetParent(w)) != NULL) w = p; return w; }
 static DWORD WINAPI watcher(LPVOID p)
 {
-    DID *d; int n; (void)p;
+    DID *d; int n, look; DWORD t, last = 0; (void)p;
     for (;;) {
-        Sleep(10); in(); n = 0;
+        Sleep(10); in(); n = 0; t = GetTickCount(); look = blind();
         for (d = g_devs; d; d = d->next) if (d->acq && d->ev) {
             n++;
-            if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != d->w) continue;
-            if (d->joy) joy_look(d, 0); else if (d->mouse) mouse_look(d, 0); else if (GetTickCount() - d->scan >= 30) keys_ask(d, 0);
+            if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) continue;
+            if (d->joy) joy_look(d, 0); else if (d->mouse) mouse_look(d, 0); else if (!look && t - d->scan >= 30) keys_ask(d, 0);
+            if (look && !d->joy && t - last >= 50) SetEvent(d->ev);  /* only the program's own thread can see the keys: let it look */
         }
+        if (t - last >= 50) last = t;
         if (!n) { CloseHandle(g_thr); g_thr = NULL; out(0); return 0; }
         out(0);
     }
 }
-static HWND toplevel(HWND w) { HWND p; while (w && (GetWindowLongA(w, GWL_STYLE) & WS_CHILD) && (p = GetParent(w)) != NULL) w = p; return w; }
 static void let_go(DID *d)
 {
     if (!d->acq) return;
     d->acq = 0;
     if (d->hk) { UnhookWindowsHookEx(d->hk); d->hk = NULL; }
     if (d->hw) { UnhookWindowsHookEx(d->hw); d->hw = NULL; }
-    if (d->hidden) { ShowCursor(TRUE); d->hidden = 0; }
+    if (d->hidden) { ClipCursor(&d->clip); SetCursorPos(d->home.x, d->home.y); ShowCursor(TRUE); d->hidden = 0; }
 }
 /* DI_OK: the device is ours and what it knows is fresh */
 static HRESULT look(DID *d)
@@ -467,7 +487,7 @@ static HRESULT WINAPI v_Acquire(FACE *me)
     if (d->joy && !joy_look(d, 1)) { d->acq = d->lost = 0; return out(DIERR_UNPLUGGED); }
     d->tid = d->w && !d->joy ? GetWindowThreadProcessId(d->w, NULL) : 0;
     if (d->tid) d->hk = SetWindowsHookExA(d->mouse ? WH_MOUSE : WH_KEYBOARD, d->mouse ? ms_hook : kb_hook, rx_inst, d->tid);
-    if (d->mouse) { if (d->coop & DISCL_EXCLUSIVE) { ShowCursor(FALSE); d->hidden = 1; } GetCursorPos(&d->at); mouse_look(d, 1); }
+    if (d->mouse) { if (d->coop & DISCL_EXCLUSIVE) { RECT r; ShowCursor(FALSE); d->hidden = 1; GetCursorPos(&d->home); GetClipCursor(&d->clip); cage(d, &r); ClipCursor(&r); } GetCursorPos(&d->at); mouse_look(d, 1); }
     else if (!d->joy) keys_ask(d, 1);
     if (d->mouse && d->tid && wheel()) d->hw = SetWindowsHookExA(WH_GETMESSAGE, wh_hook, rx_inst, d->tid);
     if (d->ev && !g_thr) { DWORD id; g_thr = CreateThread(NULL, 0, watcher, NULL, 0, &id); }
