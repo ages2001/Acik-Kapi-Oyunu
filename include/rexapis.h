@@ -823,6 +823,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SetupCopyOEMInfA", "SetupCopyOEMInfW", "CMP_WaitNoPendingInstallEvents",
     /* batch 169: what MFC42.DLL and Visual Basic 5 ask for */
     "GetProcessVersion", "OleCreateFontIndirect", "OleCreatePictureIndirect", "OleCreatePropertyFrameIndirect", "OleCreatePropertyFrame", "OleLoadPictureEx", "OleTranslateColor", "OleIconToCursor",
+    /* batch 170: what components of Windows 7 ask of the system */
+    "VirtualAlloc", "GetWriteWatch", "ResetWriteWatch", "GetFileVersionInfoExW", "GetFileVersionInfoExA", "GetFileVersionInfoSizeExW", "GetFileVersionInfoSizeExA", "RegDeleteKeyExA", "EncodeSystemPointer", "DecodeSystemPointer", "GetTimeZoneInformationForYear",
     /* batch 166: dates, times, locales and language names where a system has only part of the functions */
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 185: wsprintf with the formats of later systems */

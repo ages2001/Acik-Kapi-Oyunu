@@ -173,6 +173,7 @@ static const char *local_ex(const char *dll)
      * not to REXSHIM because the system's own lacks them (measured: PuTTY on
      * NT 3.1 had no category tree; its InitCommonControlsEx went to REXSHIM,
      * which loaded the system's COMCTL32 without a tree view) */
+    { const char *h = rex_set_host(dll); if (h) dll = h; }
     for (i = 0; i < g_nal; i++) if (!rex_stricmp(dll, g_al[i][0])) { dll = g_al[i][1]; break; }
     if (rexl_strnicmp(dll, "api-ms-win-crt-", 15) == 0 && local_file("ucrtbase.dll", f)) dll = "ucrtbase.dll";
     /* the other API sets a program ships are forwarders to KERNEL32 (the
@@ -352,6 +353,24 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                         rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
                         ldr_trace("REXLDR: import by its short name", q, 0, 0);
                     }
+                }
+                free(im);
+            }
+        }
+        if (auto_redir) {       /* API sets: each import by the DLL that has its functions here (rexdlls.h) */
+            static char hs[24][64]; int nh = 0, w, f; char *im, *q;
+            for (w = 0; w < 2; w++) {
+                im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
+                for (q = im; q && *q && nh < 24 && nr < 126; q += lstrlenA(q) + 1) {
+                    const char *h = rex_set_host(q);
+                    if (!h || !rex_stricmp(h, "KERNEL32.DLL") || lstrlenA(q) >= 64) continue;
+                    for (f = 0; f < nh && rex_stricmp(hs[f], q); f++) ;
+                    if (f < nh || rexh_has_dll(q)) continue;
+                    for (f = 0; f < g_nal; f++) if (!rex_stricmp(h, g_al[f][0])) break;
+                    if (f < g_nal) h = g_al[f][1];                       /* the runtime copy beside the program */
+                    else if (!rexh_has_dll(h)) for (f = 0; f < REX_MISSING_DLL_COUNT; f++) if (!rex_stricmp(h, REX_MISSING_DLLS[f][0])) h = REX_MISSING_DLLS[f][1];
+                    rex_strlcpy(hs[nh], q, 64); ren[nr][0] = hs[nh++]; ren[nr][1] = h; nr++;
+                    ldr_trace("REXLDR: API set", q, 0, 0);
                 }
                 free(im);
             }
@@ -578,31 +597,34 @@ static int rosrt_in(char (*set)[40], int n, const char *dll)
     for (i = 0; i < n; i++) if (!rex_stricmp(set[i], dll)) return 1;
     return 0;
 }
+static int rosrt_add(char (*set)[40], int n, const char *q, const char *rini)
+{
+    char v[8]; const char *h = rex_set_host(q);
+    if (h && rexh_has_dll(q)) h = NULL;                                  /* (Windows 7 and later have the sets themselves) */
+    if (h) q = h;
+    if (n >= 32 || lstrlenA(q) >= 40 || (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] == 1) || rosrt_in(set, n, q)) return n;
+    rex_strlcpy(set[n], q, 40);
+    return n + 1;
+}
 static char g_rt_want[40];               /* REXLDR /RT: this one, whatever imports it */
 static int rosrt_need(const char *file, const char *rdir, const char *rini, char (*set)[40])
 {
-    int n = 0, i; char *im, *q, f[MAX_PATH], v[8];
+    int n = 0, i; char *im, *q, f[MAX_PATH];
     if (g_rt_want[0]) { rex_strlcpy(set[n++], g_rt_want, 40); file = NULL; }
     im = file ? rexpe_import_dlls(file) : NULL;
-    for (q = im; q && *q; q += lstrlenA(q) + 1)
-        if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
-            rex_strlcpy(set[n++], q, 40);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
     free(im);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
      * type libraries), more than REXSHIM's own OLE32 has */
     if (file && (!rex_stricmp(rex_basename(file), "MSCORWKS.DLL") || !rex_stricmp(rex_basename(file), "CLR.DLL"))) {
         im = rexpe_delay_dlls(file);
-        for (q = im; q && *q; q += lstrlenA(q) + 1)
-            if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
-                rex_strlcpy(set[n++], q, 40);
+        for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
         free(im);
     }
     for (i = 0; i < n; i++) {                        /* (grows while it is walked) */
         rosrt_file(rdir, rini, set[i], f);
         im = rexpe_import_dlls(f);
-        for (q = im; q && *q; q += lstrlenA(q) + 1)
-            if (n < 32 && lstrlenA(q) < 40 && (GetPrivateProfileStringA("copy", q, "\001", v, sizeof v, rini), v[0] != 1) && !rosrt_in(set, n, q))
-                rex_strlcpy(set[n++], q, 40);
+        for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
         free(im);
     }
     return n;

@@ -3451,6 +3451,18 @@ OleCreatePropertyFrame                   rex_OleCreatePropertyFrame
 OleLoadPictureEx                         rex_OleLoadPictureEx
 OleTranslateColor                        rex_OleTranslateColor
 OleIconToCursor                          rex_OleIconToCursor
+# shimapi170.c: what components of Windows 7 ask of the system
+VirtualAlloc                             rex_VirtualAlloc
+GetWriteWatch                            rex_GetWriteWatch
+ResetWriteWatch                          rex_ResetWriteWatch
+GetFileVersionInfoExW                    rex_GetFileVersionInfoExW
+GetFileVersionInfoExA                    rex_GetFileVersionInfoExA
+GetFileVersionInfoSizeExW                rex_GetFileVersionInfoSizeExW
+GetFileVersionInfoSizeExA                rex_GetFileVersionInfoSizeExA
+RegDeleteKeyExA                          rex_RegDeleteKeyExA
+EncodeSystemPointer                      rex_EncodeSystemPointer
+DecodeSystemPointer                      rex_DecodeSystemPointer
+GetTimeZoneInformationForYear            rex_GetTimeZoneInformationForYear
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -3600,7 +3612,6 @@ RegConnectRegistryExW                            rexb_RegConnectRegistryExW
 RegCopyTreeA                                     rexb_RegCopyTreeA
 RegCopyTreeW                                     rexb_RegCopyTreeW
 RegCreateKeyTransactedA                          rexb_RegCreateKeyTransactedA
-RegDeleteKeyExA                                  rexb_RegDeleteKeyExA
 RegDeleteKeyTransactedA                          rexb_RegDeleteKeyTransactedA
 RegDeleteKeyValueA                               rexb_RegDeleteKeyValueA
 RegDisablePredefinedCacheEx                      rexb_RegDisablePredefinedCacheEx
@@ -4637,14 +4648,12 @@ GetThreadIOPendingFlag                           rexb_GetThreadIOPendingFlag
 GetThreadIdealProcessorEx                        rexb_GetThreadIdealProcessorEx
 GetThreadInformation                             rexb_GetThreadInformation
 GetThreadPriorityBoost                           rexb_GetThreadPriorityBoost
-GetTimeZoneInformationForYear                    rexb_GetTimeZoneInformationForYear
 GetUILanguageInfo                                rexb_GetUILanguageInfo
 GetUserDefaultGeoName                            rexb_GetUserDefaultGeoName
 GetVolumeInformationByHandleW                    rexb_GetVolumeInformationByHandleW
 GetVolumeNameForVolumeMountPointA                rexb_GetVolumeNameForVolumeMountPointA
 GetVolumePathNameA                               rexb_GetVolumePathNameA
 GetVolumePathNamesForVolumeNameA                 rexb_GetVolumePathNamesForVolumeNameA
-GetWriteWatch                                    rexb_GetWriteWatch
 GetXStateFeaturesMask                            rexb_GetXStateFeaturesMask
 GlobalAddAtomExA                                 rexb_GlobalAddAtomExA
 GlobalAddAtomExW                                 rexb_GlobalAddAtomExW
@@ -4693,7 +4702,6 @@ RemoveSecureMemoryCacheCallback                  rexb_RemoveSecureMemoryCacheCal
 ReplacePartitionUnit                             rexb_ReplacePartitionUnit
 RequestDeviceWakeup                              rexb_RequestDeviceWakeup
 RequestWakeupLatency                             rexb_RequestWakeupLatency
-ResetWriteWatch                                  rexb_ResetWriteWatch
 SetCachedSigningLevel                            rexb_SetCachedSigningLevel
 SetCommConfig                                    rexb_SetCommConfig
 SetComputerNameExA                               rexb_SetComputerNameExA

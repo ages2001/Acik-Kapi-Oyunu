@@ -2239,14 +2239,12 @@ kernel32.dll   CreateSocketHandle                           no prototype in the 
 kernel32.dll   CreateVirtualBuffer                          no prototype in the headers
 kernel32.dll   CtrlRoutine                                  no prototype in the headers
 kernel32.dll   DeactivateActCtxWorker                       no prototype in the headers
-kernel32.dll   DecodeSystemPointer                          must work (not stubbed)
 kernel32.dll   DeleteBoundaryDescriptor                     returns void
 kernel32.dll   DnsHostnameToComputerNameExW                 no prototype in the headers
 kernel32.dll   DosPathToSessionPathA                        no prototype in the headers
 kernel32.dll   DosPathToSessionPathW                        no prototype in the headers
 kernel32.dll   DuplicateConsoleHandle                       no prototype in the headers
 kernel32.dll   DuplicateEncryptionInfoFileExt               no prototype in the headers
-kernel32.dll   EncodeSystemPointer                          must work (not stubbed)
 kernel32.dll   EnterSynchronizationBarrier                  must work (not stubbed)
 kernel32.dll   EnumSystemGeoNames                           no prototype in the headers
 kernel32.dll   EnumerateLocalComputerNamesA                 no prototype in the headers
