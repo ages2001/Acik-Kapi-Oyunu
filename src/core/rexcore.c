@@ -2493,6 +2493,10 @@ static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd)
 {
     WCHAR self[MAX_PATH]; LPCWSTR t; int n, end, la, lc; LPWSTR out;
     if (!g_childargs[0] || !cmd) return NULL;
+    {   /* crashpad's handler takes no switch it does not know and ends itself (Chrome 159: "invalid option") */
+        static const WCHAR ch[] = L"--type=crashpad-handler"; int i, k;
+        for (i = 0; cmd[i]; i++) { for (k = 0; ch[k] && cmd[i + k] == ch[k]; k++) ; if (!ch[k]) return NULL; }
+    }
     if (!GetModuleFileNameW(NULL, self, MAX_PATH)) return NULL;
     if (cmd[0] == '"') { t = cmd + 1; for (n = 0; t[n] && t[n] != '"'; n++) ; end = n + 1 + (t[n] == '"'); }
     else { t = cmd; for (n = 0; t[n] && t[n] != ' ' && t[n] != '\t'; n++) ; end = n; }
