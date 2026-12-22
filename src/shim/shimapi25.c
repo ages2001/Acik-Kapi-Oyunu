@@ -377,7 +377,12 @@ static int ccname25(const WCHAR *c)
                                        "tooltips_class32", "NativeFontCtl" };
     int i, k;
     for (i = 0; i < (int)(sizeof pre / sizeof pre[0]); i++) {
-        for (k = 0; pre[i][k] && c[k] && (WCHAR)(BYTE)pre[i][k] == c[k]; k++) ;
+        for (k = 0; pre[i][k] && c[k]; k++) {               /* capitals or not: "SYSTABCONTROL32" in COMCTL32's own wizard */
+            WCHAR x = (WCHAR)(BYTE)pre[i][k], y = c[k];
+            if (x >= 'A' && x <= 'Z') x += 32;
+            if (y >= 'A' && y <= 'Z') y += 32;
+            if (x != y) break;
+        }
         if (!pre[i][k]) return 1;
     }
     return 0;

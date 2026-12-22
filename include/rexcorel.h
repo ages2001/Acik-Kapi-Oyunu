@@ -17,6 +17,7 @@ static const char *const REX_CORE_APIS[] = {
     "CreateProcessW", "CreateProcessA", "WinExec", "SetUnhandledExceptionFilter",
     "GetKernelObjectSecurity", "GetSecurityInfo", "GetNamedSecurityInfoW",
     "LoadLibraryExA", "LoadLibraryExW", "LoadLibraryA", "LoadLibraryW", "GetModuleHandleA", "GetModuleHandleW", "FreeLibrary",
+    "GetModuleFileNameA", "GetModuleFileNameW",      /* a program on a CD runs as a prepared copy (rexcd.h) */
     "MultiByteToWideChar", "WideCharToMultiByte",
     "CreateThread", "CreateRemoteThread", "VirtualAlloc",
     "CreateWindowExW", "CreateWindowExA",

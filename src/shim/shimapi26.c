@@ -242,6 +242,10 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
 }
 int rexsh_p9_name(const char *full);                                             /* shimapi30.c: named pipes on Windows 9x */
 HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl);
+extern LONG g_dk245n;                                                         /* shimapi245.c: disks as devices on 9x */
+int rexsh_dk9_open(const char *f, DWORD acc, HANDLE *h); void rexsh_dk9_volume(HANDLE h, char letter, DWORD acc); void rexsh_dk9_close(HANDLE h);
+int rexsh_dk9_rw(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *ov, int write, BOOL *r); int rexsh_dk9_seek(HANDLE h, LONGLONG off, DWORD how, LONGLONG *now, BOOL *r);
+int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r);
 static int vol9_name(const char *f);
 static HANDLE vol9_open(char letter);
 int rexsh_d9_open(LPCSTR name, DWORD acc, DWORD disp, DWORD fl, LPSECURITY_ATTRIBUTES sa, HANDLE *out);   /* shimapi32.c */
@@ -261,7 +265,14 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
     if ((fl & FILE_FLAG_DELETE_ON_CLOSE) && old26()) { DWORD at = GetFileAttributesA(b_); if (at != 0xFFFFFFFFUL && (at & FILE_ATTRIBUTE_READONLY)) { SetLastError(ERROR_ACCESS_DENIED); return INVALID_HANDLE_VALUE; } }     /* (see CreateFileW) */
     if (f && f[0] == '\\' && (GetVersion() & 0x80000000UL)) {       /* Windows 9x: what it has no device for */
         if (rexsh_p9_name(f)) return rexsh_p9_open(f, acc, sa, fl);  /* "\\.\pipe\name" */
-        if (vol9_name(f)) return vol9_open(f[4]);                    /* "\\.\X:" */
+        {   HANDLE dh;
+            if (rexsh_dk9_open(f, acc, &dh)) return dh;              /* "\\.\PhysicalDriveN" */
+            if (vol9_name(f)) {                                      /* "\\.\X:" */
+                dh = vol9_open(f[4]);
+                if (dh != INVALID_HANDLE_VALUE) { rexsh_dk9_volume(dh, f[4], acc); SetLastError(0); }
+                return dh;
+            }
+        }
     }
     if ((fl & FILE_FLAG_BACKUP_SEMANTICS) && (GetVersion() & 0x80000000UL)) {   /* Windows 9x: a directory (shimapi32.c) */
         HANDLE d;
@@ -684,6 +695,7 @@ static BOOL rw9x(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, i
 {
     BOOL r; DWORD e;
     if (rexsh_d9_is(h)) { *done = 0; SetLastError(ERROR_INVALID_FUNCTION); return FALSE; }   /* a directory */
+    if (g_dk245n && rexsh_dk9_rw(h, buf, n, done, ov, write, &r)) return r;
     if (rexsh_p9_known(h) && rexsh_p9_rw(h, buf, n, done, ov, write, &r)) return r;
     if (ov) {
         if (GetFileType(h) == FILE_TYPE_DISK) return rw9x26(h, buf, n, done, ov, write);
@@ -751,6 +763,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {
         if (rexsh_p9_close(h, &r)) return r;
+        if (g_dk245n) rexsh_dk9_close(h);
         vol9_close(h);
         rexsh_d9_closed(h);
     }
@@ -862,7 +875,8 @@ static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD
  *       ProductId and RevisionLevel (read in the registry of Windows 95; a
  *       drive the real-mode BIOS serves has no entry, and then the
  *       descriptor carries no strings and "bus unknown")
- * Every other control code fails on such a handle with
+ * Reading, writing and the other control codes: shimapi245.c, with the
+ * disks themselves.  A code it has no answer for fails with
  * ERROR_INVALID_FUNCTION: it would mean something else to VWIN32. */
 #define VOL9_MAX 16
 static struct { HANDLE h; char letter; } g_vol9[VOL9_MAX];
@@ -946,6 +960,8 @@ static int vol9_device(char letter, char *man, char *prod, char *rev, DWORD cap,
     RegCloseKey(dyn);
     return found;
 }
+static BOOL vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret);
+BOOL rexsh_vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret) { return vol9_query(vw, letter, in, inlen, out, outlen, ret); }      /* (shimapi245.c) */
 static BOOL vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret)
 {
     struct { DWORD ebx, edx, ecx, eax, edi, esi, flags; } r; DWORD cb = 0, total = 40, bus = 0, type = 0; int removable = 0, i;
@@ -975,11 +991,21 @@ static BOOL vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYT
     return TRUE;
 }
 
+REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)            /* (taken over on 9x only: a disk's position) */
+{
+    BOOL r; LONGLONG now = 0;
+    if (!g_dk245n || !rexsh_dk9_seek(h, hi ? (LONGLONG)*hi << 32 | (DWORD)lo : (LONGLONG)lo, how, &now, &r)) return (SetFilePointer)(h, lo, hi, how);
+    if (!r) return INVALID_SET_FILE_POINTER;
+    if (hi) *hi = (LONG)(now >> 32);
+    else if (now >> 32) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_SET_FILE_POINTER; }
+    return (DWORD)now;
+}
 int rexsh_diskctl(HANDLE h, DWORD code, BYTE *out, DWORD outlen, LPDWORD ret);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
     BOOL ok; DWORD e; int r; char letter;
+    if (g_dk245n && is9x26() && rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) return ok;
     if (is9x26() && (letter = vol9_letter(h)) != 0) {
         if (code == IOCTL_STORAGE_QUERY_PROPERTY_26) return vol9_query(h, letter, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
         SetLastError(ERROR_INVALID_FUNCTION);
@@ -1007,7 +1033,7 @@ int rexsh_devpath_override(const char *name)
     int i;
     if (stor26() && !rexl_ncmp(name, "DeviceIoControl")) return 1;     /* NT 3.x and 4.0 */
     if (is9x26())                                    /* positioned I/O, drive handles; the pipe names: shimapi30.c */
-        return !rexl_ncmp(name, "ReadFile") || !rexl_ncmp(name, "WriteFile") || !rexl_ncmp(name, "DeviceIoControl");
+        return !rexl_ncmp(name, "ReadFile") || !rexl_ncmp(name, "WriteFile") || !rexl_ncmp(name, "DeviceIoControl") || !rexl_ncmp(name, "SetFilePointer");
     if (!old26()) return 0;
     if (!rexl_ncmp(name, "ReadFile") || !rexl_ncmp(name, "WriteFile")) return 1;
     if (!rexl_ncmp(name, "ConnectNamedPipe") || !rexl_ncmp(name, "CloseHandle")) return 1;

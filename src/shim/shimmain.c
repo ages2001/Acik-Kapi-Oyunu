@@ -28,6 +28,7 @@ void rexsh_apt_init(void);   /* shimapi11.c: COM apartment slot */
 void rexsh_rng_init(void);   /* shimapi9.c: software random generator lock */
 void rexsh_fonts_attach(HINSTANCE self);   /* shimapi27.c: the package's REXFONTS folder */
 void rexsh_fonts_detach(void);
+void rexsh_dk9_exit(void);   /* shimapi245.c: the DOS memory of the disk layer on 9x */
 void rexsh_start_init(void);  /* shimapi24.c: process start time for GetProcessTimes on 9x */
 void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their maker */
 void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
@@ -107,6 +108,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_job_exit();
         rexsh_tray_exit();
         rexsh_fonts_detach();
+        rexsh_dk9_exit();
     }
     return TRUE;
 }

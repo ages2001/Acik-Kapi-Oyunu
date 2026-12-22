@@ -29,6 +29,7 @@
 #include "rexlegacy.h"
 #include "rexwdir.h"
 #include "rexprog.h"
+#include "rexcd.h"
 #include "rexosver.h"
 #include "../setup/rexshort.h"
 #include <string.h>
@@ -1082,7 +1083,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
  *
  * Exit code: 0 prepared now, 1 nothing to do (already prepared, or nothing
  * the host lacks), 2 error, 3 refused (system file), 4 the file is open
- * elsewhere, its prepared copy is <folder>\_REX\INUSE\<name>.
+ * elsewhere, its prepared copy is <folder>\_REX\INUSE\<name>, 5 the folder
+ * cannot be written: a copy is prepared (rexcd.h).
  */
 /* Where a program keeps its data when the Windows drive keeps only 8.3 names
  * (Windows NT 3.1 on FAT): today's programs name their files freely (a
@@ -1785,6 +1787,86 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
     CloseHandle(h);
     return at != base ? at : 0;
 }
+/* ---- a folder that cannot be written (rexcd.h) ---- */
+static int prep_locked(const char *instdir, const char *arg);
+static int ro_folder(const char *dir)
+{
+    char t[MAX_PATH]; HANDLE h; DWORD e;
+    if (dir[0] && dir[1] == ':') { t[0] = dir[0]; lstrcpyA(t + 1, ":\\"); if (GetDriveTypeA(t) == DRIVE_CDROM) return 1; }
+    rex_path_join(dir, "_REX", t, MAX_PATH);
+    if (GetFileAttributesA(t) != 0xFFFFFFFFUL) return 0;
+    rex_path_join(dir, "REXRW.TMP", t, MAX_PATH);
+    h = CreateFileA(t, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); DeleteFileA(t); return 0; }
+    e = GetLastError();
+    return e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
+}
+/* a program's image without the data behind it (a setup program's archive, up
+ * to a whole CD of it): that is read from the original (REXCORE).  1: copied */
+static int copy_image(const char *from, const char *to)
+{
+    static BYTE b[16384]; HANDLE f, t; DWORD n = 0, w, end = 0, pe, all, k; FILETIME ft; int ok = 0;
+    SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL);
+    if (rexpe_is_dll(from) == 1) { ok = CopyFileA(from, to, FALSE); SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL); return ok; }
+    f = CreateFileA(from, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    all = GetFileSize(f, NULL);
+    if (ReadFile(f, b, 4096, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 24 < n && !memcmp(b + pe, "PE\0\0", 4)) {
+        unsigned ns = *(unsigned short *)(b + pe + 6), oh = *(unsigned short *)(b + pe + 20), i;
+        for (i = 0; i < ns && pe + 24 + oh + 40 * (i + 1) <= n; i++) { k = *(DWORD *)(b + pe + 24 + oh + 40 * i + 16) + *(DWORD *)(b + pe + 24 + oh + 40 * i + 20); if (*(DWORD *)(b + pe + 24 + oh + 40 * i + 16) && k > end) end = k; }
+        if (i < ns) end = 0;
+    }
+    if (!end || end > all || all - end < 0x100000UL) end = all;
+    SetFilePointer(f, 0, NULL, FILE_BEGIN);
+    t = CreateFileA(to, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (t != INVALID_HANDLE_VALUE) {
+        for (ok = 1; ok && end; end -= n) { k = end > sizeof b ? (DWORD)sizeof b : end; ok = ReadFile(f, b, k, &n, NULL) && n == k && WriteFile(t, b, n, &w, NULL) && w == n; if (!ok) break; }
+        if (ok && GetFileTime(f, NULL, NULL, &ft)) SetFileTime(t, NULL, NULL, &ft);
+        CloseHandle(t); if (!ok) DeleteFileA(to);
+    }
+    CloseHandle(f);
+    return ok;
+}
+static int file_time(const char *f, FILETIME *t) { WIN32_FIND_DATAA d; HANDLE h = FindFirstFileA(f, &d); if (h == INVALID_HANDLE_VALUE) return 0; FindClose(h); *t = d.ftLastWriteTime; return 1; }
+/* the file, and the DLLs of its folder that it is bound to */
+static int cd_copy(const char *path, const char *cd, int deep)
+{
+    static char seen[64][40]; static int nseen; char to[MAX_PATH], bk[MAX_PATH], dir[MAX_PATH], dep[MAX_PATH], *im, *q; const char *b = rex_basename(path); FILETIME a, o; int i, ok = 0;
+    if (!deep) nseen = 0;
+    for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], b)) return 1;
+    if (nseen < 64) rex_strlcpy(seen[nseen++], b, 40);
+    rex_path_join(cd, b, to, MAX_PATH); rex_path_join(cd, "_REX", dir, MAX_PATH); rex_path_join(dir, b, bk, MAX_PATH);
+    if (file_time(path, &a) && GetFileAttributesA(to) != 0xFFFFFFFFUL && file_time(has_rex_section(to) ? bk : to, &o)) {      /* there: of the same day and hour? */
+        LONG c = CompareFileTime(&a, &o); ok = !c;
+        if (c) { FILETIME lo = c < 0 ? a : o, hi = c < 0 ? o : a; ok = hi.dwHighDateTime == lo.dwHighDateTime && hi.dwLowDateTime - lo.dwLowDateTime <= 20000000UL; }   /* (FAT keeps two seconds) */
+    }
+    if (!ok) { SetFileAttributesA(bk, FILE_ATTRIBUTE_NORMAL); DeleteFileA(bk); ok = copy_image(path, to); ldr_trace(ok ? "REXLDR: copy of a file that cannot be prepared where it is" : "REXLDR: no copy", to, GetLastError(), 0); }
+    rex_dirname(path, dir, MAX_PATH);
+    im = ok && deep < 6 ? rexpe_import_dlls(path) : NULL;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) { rex_path_join(dir, q, dep, MAX_PATH); if (GetFileAttributesA(dep) != 0xFFFFFFFFUL && !rex_runtime(dep)) cd_copy(dep, cd, deep + 1); }
+    free(im);
+    return ok;
+}
+/* 5: prepared as a copy (REXCORE finds it by rexcd_dir), 1: nothing to prepare, 2: failed */
+static int prep_cd(const char *instdir, const char *path, const char *dir)
+{
+    char cd[MAX_PATH], f[MAX_PATH], h2[MAX_PATH]; HANDLE h; DWORD n; int r;
+    rex_path_join(instdir, "CD", cd, MAX_PATH); CreateDirectoryA(cd, NULL);
+    if (!rexcd_dir(path, instdir, cd)) return 2;
+    CreateDirectoryA(cd, NULL);
+    rex_path_join(cd, "HOME.TXT", f, MAX_PATH);
+    if (GetFileAttributesA(f) == 0xFFFFFFFFUL) {
+        rex_strlcpy(h2, dir, MAX_PATH); n = (DWORD)lstrlenA(h2); if (n && h2[n - 1] != '\\' && n < MAX_PATH - 1) { h2[n++] = '\\'; h2[n] = 0; }
+        h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h == INVALID_HANDLE_VALUE) { ldr_trace("REXLDR: no folder for the copy", cd, GetLastError(), 0); return 2; }
+        WriteFile(h, h2, n, &n, NULL); CloseHandle(h);
+    }
+    if (!cd_copy(path, cd, 0)) return 2;
+    rex_path_join(cd, rex_basename(path), f, MAX_PATH);
+    r = prep_locked(instdir, f);
+    ldr_trace("REXLDR: the prepared copy of a file that cannot be written", f, (DWORD)r, 0);
+    return r > 1 ? 2 : has_rex_section(f) || (rexpe_managed(f) == 1 && !r) ? 5 : 1;
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
@@ -1806,6 +1888,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
+    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir)) return prep_cd(instdir, path, dir);
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
@@ -2470,6 +2553,14 @@ static int prep_shared(const char *instdir)
         }
         RemoveDirectoryA(t);
     }
+    rex_path_join(instdir, "RT", t, MAX_PATH);                          /* after an update: what was asked for at run time (runtime_dll) */
+    if (GetFileAttributesA(t) != 0xFFFFFFFFUL) {
+        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        if (m) WaitForSingleObject(m, 600000);
+        deploy_rosrt(instdir, t, rex_detect_tier(), is9x, NULL);
+        deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
+        if (m) { ReleaseMutex(m); CloseHandle(m); }
+    }
     com_servers(instdir); type_libs(instdir);
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
         for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }
@@ -2816,6 +2907,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         prc = prep_inplace(instdir, target);
         ldr_trace("REXLDR in place", target, (DWORD)prc, 0);
         if (prc == 0 || prc == 1) { inplace = 1; goto launch; }
+        if (prc == 5) {                                      /* on a CD: its copy runs, and is told it is the original */
+            char cd[MAX_PATH];
+            if (rexcd_dir(target, instdir, cd)) {
+                rex_path_join(cd, base, twin, MAX_PATH);
+                if (GetFileAttributesA(twin) != 0xFFFFFFFFUL) {
+                    if (ini) rex_ini_free(ini);
+                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); ini = rex_ini_load(profile);
+                    inplace = 2; goto launch;
+                }
+            }
+        }
         /* refused (system folder) or not writable: the twin below */
     }
 
@@ -2841,8 +2943,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         char err[200];
         int rc = patch_one(target, twin, ini, instdir, twindir, force_core, auto_redir, uni_redir, tier, err, sizeof err);
         if (rc != REXPE_OK && rc != REXPE_ERR_NOTFOUND) {
-            char m[300];
-            wsprintfA(m, "Could not prepare the application:\n%s\n(%s)", rexpe_strerror(rc), err);
+            char m[300 + MAX_PATH];
+            wsprintfA(m, "Could not prepare %s:\n%s\n(%s)", target, rexpe_strerror(rc), err);
             die(m);
         }
         if (rc == REXPE_ERR_NOTFOUND)       /* nothing to redirect: run as-is */
@@ -2850,7 +2952,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
 launch:
-    if (inplace) rex_strlcpy(twin, target, MAX_PATH);
+    if (inplace == 1) rex_strlcpy(twin, target, MAX_PATH);
     {   /* Program Manager's File / Run makes the started program's folder the
          * current one.  That was REXLDR's own, where no program expects to be
          * (measured on NT 3.1: a game that starts "./GameModule.elb" ended at
@@ -2870,8 +2972,8 @@ launch:
 
     /* environment + launch */
     SetEnvironmentVariableA("REX_PROFILE", profile);
-    if (args && *args) wsprintfA(cmd, "\"%s\" %s", twin, args);
-    else               wsprintfA(cmd, "\"%s\"", twin);
+    if (args && *args) wsprintfA(cmd, "\"%s\" %s", inplace == 2 ? target : twin, args);
+    else               wsprintfA(cmd, "\"%s\"", inplace == 2 ? target : twin);
 
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     ZeroMemory(&pi, sizeof pi);

@@ -223,8 +223,9 @@ static int rexh_res(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
         for (i = 0; i < 8; i++) if (!rexl_ncmp(fn, names[i])) return 1;
     /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
-     * files; REXSHIM does the positioned read / write (shimapi26.c) */
-    if (v & 0x80000000UL) return !rexl_ncmp(fn, "ReadFile") || !rexl_ncmp(fn, "WriteFile");
+     * files; REXSHIM does the positioned read / write (shimapi26.c), and keeps
+     * the position in a disk opened as a device (shimapi245.c) */
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "ReadFile") || !rexl_ncmp(fn, "WriteFile") || !rexl_ncmp(fn, "SetFilePointer");
     if (LOBYTE(LOWORD(v)) >= 4) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
@@ -296,7 +297,8 @@ static int rexh_devpath(const char *fn)
     };
     DWORD v = GetVersion(); int i;
     /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
-     * files; REXSHIM does the positioned read / write (shimapi26.c) */
+     * files; REXSHIM does the positioned read / write (shimapi26.c), and keeps
+     * the position in a disk opened as a device (shimapi245.c) */
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "ReadFile") || !rexl_ncmp(fn, "WriteFile");
     if (LOBYTE(LOWORD(v)) >= 4) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;

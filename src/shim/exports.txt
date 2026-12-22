@@ -5200,6 +5200,8 @@ SetCursorPos                             rex_SetCursorPos
 DeregisterShellHookWindow                rex_DeregisterShellHookWindow
 IsWinEventHookInstalled                  rex_IsWinEventHookInstalled
 RegisterShellHookWindow                  rex_RegisterShellHookWindow
+# shimapi245.c: disks and drives as devices on the systems based on DOS
+SetFilePointer                           rex_SetFilePointer
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
