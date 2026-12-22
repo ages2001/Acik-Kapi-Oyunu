@@ -114,6 +114,7 @@ static const WCHAR *face25(const WCHAR *f)
 typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable; } RX_MODAL;
 typedef struct RX_DLG {
     DLGPROC proc; LPARAM lp; HFONT font; int center, ml; RX_MODAL *modal;
+    HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
 } RX_DLG;
 
@@ -185,6 +186,7 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
     return TRUE;
 }
 void rexsh_mlbuttons(HWND dlg);
+int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl);   /* shimapi143.c: Windows 95's static control on NT 3.x */
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r;
@@ -215,6 +217,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
             SetWindowPos(h, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
         if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
+        if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
         l = d->lp;
     }
     r = d->proc ? d->proc(h, m, w, l) : FALSE;
@@ -410,12 +413,12 @@ int rexsh_dlgnav_msg(MSG *m);
 ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
-    RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r; int ml = 0;
+    RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r; int ml = 0, st = 0;
     if (proc) proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)proc);   /* shimapi80.c: NT 3.x only */
     if (tmpl) cc25(tmpl);
     if (tmpl) { void *e = edge25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
-    if (tmpl) ml = ml25(tmpl);
-    if (!tmpl || (!noex25() && !ml)) {
+    if (tmpl) { ml = ml25(tmpl); st = rexsh_dlgstatics(NULL, hi, tmpl); }
+    if (!tmpl || (!noex25() && !ml && !st)) {
         if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
         else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
         if (edged) free25(edged);
@@ -424,7 +427,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
     d = (RX_DLG *)mem25(sizeof *d);
     if (!d) return modal ? -1 : 0;
-    d->proc = proc; d->lp = lp; d->ml = ml;
+    d->proc = proc; d->lp = lp; d->ml = ml; d->hi = hi; d->tmpl = st ? tmpl : NULL;
     if (isex25(tmpl) && !noex25()) ;                       /* the system reads it (relayed for ml only) */
     else if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
     else oldfont25(tmpl, d);

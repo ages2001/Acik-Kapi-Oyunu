@@ -284,7 +284,8 @@ def main():
            " * REXSHIM has no hand-written code for.  Each pops exactly its caller's",
            " * arguments and returns the documented failure of its return type; none",
            " * reports success.  The rules are in the script.", " */",
-           "#include <windows.h>", "#include \"rex.h\"", ""]
+           "#include <windows.h>", "#include \"rex.h\"",
+           "void rexsh_ni(const void *f);     /* shimapi142.c: ERROR_CALL_NOT_IMPLEMENTED, and the name in REX_TRACE */", ""]
     cur = None
     for dfile, name, size, (ct, rv, sle) in gen:
         if dfile != cur:
@@ -294,7 +295,7 @@ def main():
         args = ", ".join("DWORD a%d" % i for i in range(n)) or "void"
         body = (" ".join("(void)a%d;" % i for i in range(n)) + " ") if n else ""
         if sle:
-            body += "SetLastError(ERROR_CALL_NOT_IMPLEMENTED); "
+            body += "rexsh_ni((const void *)rexb_%s); " % name
         src.append("%s WINAPI rexb_%s(%s) { %sreturn %s; }" % (ct, name, args, body, rv))
     open(OUT, "w").write("\n".join(src) + "\n")
     names = [g[1] for g in gen]

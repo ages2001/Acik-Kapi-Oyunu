@@ -32,7 +32,7 @@
  *             FindFirstFileA MoveFileW MoveFileA MoveFileExW MoveFileExA
  *             CopyFileW CopyFileA GetFullPathNameW GetDiskFreeSpaceW
  *             GetVolumeInformationW GetDriveTypeW SetCurrentDirectoryW
- *             GetTempFileNameW
+ *             GetTempFileNameW GetTempFileNameA
  *             ReadFile WriteFile (a NULL byte-count pointer, see below)
  *             ConnectNamedPipe CloseHandle (emulated completion ports; the
  *             named pipes of Windows 9x are in shimapi30.c)
@@ -105,6 +105,9 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
 #define NW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = newpath26(p, n, MAX_PATH * 2)
 #define NA(n, p) char n[MAX_PATH * 2]; const char *n##_ = newpath26a(p, n, MAX_PATH * 2)
 #define OPENS26(d) ((d) == OPEN_EXISTING || (d) == TRUNCATE_EXISTING)
+const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out);          /* shimapi140.c: tools of later Windows' system folder */
+const char *rexsh_sysfile_a(const char *in, char *out);
+#define READS26(acc) (!((acc) & (GENERIC_WRITE | GENERIC_ALL | DELETE)))
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 /* "\\.\Global\NAME": the global namespace of the terminal-server sessions of
@@ -121,7 +124,11 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         if (ok) { g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyW(g26 + 4, f + 11); f = g26; }
     }
     if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
-    else { PW(b, f); h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl); }
+    else {
+        PW(b, f);
+        if (READS26(acc)) b_ = rexsh_sysfile(b_, b);
+        h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl);
+    }
     if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PATH_NOT_FOUND) {   /* REX_TRACE: a folder that is not there */
         char a[300]; DWORD e = GetLastError();
         a[0] = 0; if (f) WideCharToMultiByte(CP_ACP, 0, f, -1, a, sizeof a, NULL, NULL);
@@ -155,6 +162,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
         if (rexsh_d9_open(b_, acc, disp, fl, sa, &d)) return d;
     }
     if (!OPENS26(disp)) { NA(c, f); return CreateFileA(c_, acc, share, sa, disp, fl, tmpl); }
+    if (READS26(acc)) b_ = rexsh_sysfile_a(b_, b);
     return CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
     }
 }
@@ -184,8 +192,8 @@ REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f)
     }
     return r;
 }
-REXAPI DWORD WINAPI rex_GetFileAttributesW(LPCWSTR f) { PW(b, f); return GetFileAttributesW(b_); }
-REXAPI DWORD WINAPI rex_GetFileAttributesA(LPCSTR f) { PA(b, f); return GetFileAttributesA(b_); }
+REXAPI DWORD WINAPI rex_GetFileAttributesW(LPCWSTR f) { PW(b, f); return GetFileAttributesW(rexsh_sysfile(b_, b)); }
+REXAPI DWORD WINAPI rex_GetFileAttributesA(LPCSTR f) { PA(b, f); return GetFileAttributesA(rexsh_sysfile_a(b_, b)); }
 REXAPI BOOL WINAPI rex_SetFileAttributesW(LPCWSTR f, DWORD a) { PW(b, f); return SetFileAttributesW(b_, a); }
 REXAPI BOOL WINAPI rex_SetFileAttributesA(LPCSTR f, DWORD a) { PA(b, f); return SetFileAttributesA(b_, a); }
 HANDLE rexsh_lfn_first(const WCHAR *pattern, HANDLE h, WIN32_FIND_DATAW *fd, const WCHAR *pat);    /* shimapi90.c */
@@ -196,6 +204,14 @@ int rexsh_lfn_active(void);
 REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd)
 {
     PW(b, f);
+    {   WCHAR sf[MAX_PATH]; const WCHAR *s1 = rexsh_sysfile(b_, sf), *q;
+        if (s1 == sf) {                              /* found under the name asked for */
+            HANDLE h = FindFirstFileW(sf, fd);
+            for (q = b_ + lstrlenW(b_); q > b_ && q[-1] != '\\'; q--) ;
+            if (h != INVALID_HANDLE_VALUE) lstrcpyW(fd->cFileName, q);
+            return h;
+        }
+    }
     if (rexsh_lfn_active()) {
         WCHAR q[MAX_PATH * 2], pat[MAX_PATH]; const WCHAR *s2 = rexsh_lfn_pattern(b_, q, pat);
         return rexsh_lfn_first(s2, FindFirstFileW(s2, fd), fd, pat);
@@ -213,6 +229,14 @@ static void fda26(const WIN32_FIND_DATAW *w, LPWIN32_FIND_DATAA a)
 REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd)
 {
     PA(b, f);
+    {   char sf[MAX_PATH]; const char *s1 = rexsh_sysfile_a(b_, sf), *q;
+        if (s1 == sf) {
+            HANDLE h = FindFirstFileA(sf, fd);
+            for (q = b_ + lstrlenA(b_); q > b_ && q[-1] != '\\'; q--) ;
+            if (h != INVALID_HANDLE_VALUE) lstrcpyA(fd->cFileName, q);
+            return h;
+        }
+    }
     if (rexsh_lfn_active() && fd) {                  /* NT 3.1: through the W form, for the long names */
         WCHAR w[MAX_PATH * 2], q[MAX_PATH * 2], pat[MAX_PATH]; WIN32_FIND_DATAW wd; HANDLE h; const WCHAR *s2;
         if (!MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) return FindFirstFileA(b_, fd);
@@ -256,8 +280,22 @@ REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, L
 REXAPI UINT WINAPI rex_GetDriveTypeW(LPCWSTR r) { PW(b, r); return GetDriveTypeW(b_); }
 REXAPI BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR d) { PW(b, d); return SetCurrentDirectoryW(b_); }
 REXAPI BOOL WINAPI rex_SetCurrentDirectoryA(LPCSTR d) { PA(b, d); return SetCurrentDirectoryA(b_); }
+/* A name that belongs to a folder: CreateFile(CREATE_NEW) answers "access
+ * denied" for it on Windows NT 3.1 and not "file exists" as later, and
+ * GetTempFileName gives up with 0 / ERROR_ACCESS_DENIED - the next call
+ * looks at the next number (measured, src/test/tmptest.c).  The numbers
+ * start again with every start of Windows, so a folder left behind by a
+ * program that was cut off (a Multimedia Fusion game's C:\TEMP\MRT6.TMP)
+ * kept that program from starting ever after: "Cannot create subdirectory
+ * in temporary directory !". */
+#define TEMPTRY(call) \
+    UINT r; int i = 0; \
+    do r = call; while (!r && !uniq && GetLastError() == ERROR_ACCESS_DENIED && ++i < 100); \
+    return r
 REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
-{ PW(b, dir); return GetTempFileNameW(b_, pre, uniq, out); }
+{ PW(b, dir); { TEMPTRY(GetTempFileNameW(b_, pre, uniq, out)); } }
+REXAPI UINT WINAPI rex_GetTempFileNameA(LPCSTR dir, LPCSTR pre, UINT uniq, LPSTR out)
+{ PA(b, dir); { TEMPTRY(GetTempFileNameA(b_, pre, uniq, out)); } }
 
 /* GetFullPathName keeps the prefix: "\\?\C:\a\..\b" -> "\\?\C:\b" */
 REXAPI DWORD WINAPI rex_GetFullPathNameW(LPCWSTR f, DWORD cap, LPWSTR out, LPWSTR *part)
@@ -294,7 +332,7 @@ static const char *const NAMES26[] = {
     "RemoveDirectoryW", "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW",
     "GetFileAttributesA", "SetFileAttributesW", "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA",
     "MoveFileW", "MoveFileA", "MoveFileExW", "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW",
-    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW",
+    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
     /* long names on NT 3.1's FAT (shimapi90.c) */
     "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA"
 };

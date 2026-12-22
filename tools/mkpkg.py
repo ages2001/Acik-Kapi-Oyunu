@@ -7,6 +7,7 @@ by ages2001
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
                            [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
                            [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
+                           [--net NET_DIR]
                            [--ucrt UCRT_DIR] [--vcrt VCRT_DIR]
 
 RECIPE_DIR   packages/<id>/ (REXPKG.INI, optional PACKS.INI and pack folders)
@@ -15,7 +16,7 @@ ICON_EXE     the executable whose icon becomes the shortcut icon
 ICON_BASE    <= 5 chars: writes BASE.ICO, BASEU.ICO (red X), BASE16/BASEU16
 
 REX runtime copied from bin/x86: REXSETUP, REXUNINS, REXCFG, REXSHIM, REXUNI,
-REXCORE (override with --rex); --sys adds REXLDR and REXK.SYS for a program
+REXCORE, REXDX (override with --rex); --sys adds REXLDR and REXK.SYS for a program
 that loads a kernel driver of its own (REXLDR /PREPSYS binds it).  --winsimd puts the WINSIMD runtime pack
 (BIN/i386 WINSIMD.EXE/.SYS, WINSINFO.EXE, BIN/9x WINSIMD.VXD of an ages2001/
 WINSIMD release) into OUT_DIR/winsimd/ for a PACKS.INI that lists "winsimd".  Nothing in the payload is modified here -
@@ -44,6 +45,12 @@ Wine's dwrite + FreeType, LGPL; tools/mkdwrite.sh makes runtime/dwrite/) next
 to the program, with its licence texts in REXDW/.  A program that imports or
 loads dwrite.dll then gets REXDW.DLL on hosts that have no DirectWrite; the
 32-bit or the 64-bit build is chosen by ICON_EXE's machine type.
+
+--net puts REXNET.DLL (WinINet, WinHTTP, URLMON, SChannel, certificates and
+the CryptoAPI for Windows versions without them: Wine + mbed TLS + Mozilla's
+root certificates; tools/mknet.sh makes runtime/net/) next to the program,
+with its licence texts in REXNET/.  REXSHIM loads it when the program calls
+the first of its functions; a system that has those DLLs keeps its own.
 
 --ucrt puts the app-local Universal CRT (ucrtbase.dll and the
 api-ms-win-crt-* / api-ms-win-core-* forwarders, Microsoft's redistributable
@@ -76,23 +83,70 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
-             ("hlink.dll", ""), ("urlmon.dll", "CreateURLMoniker")]
+             ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", ""),
+             ("hlink.dll", "")]
 # copied only beside a program that imports them, directly or through another
-# of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt
-ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "hlink.dll", "urlmon.dll"]
+# of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
+# into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
+ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll",
+                "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
 ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("ole32.dll", "{00000320-0000-0000-C000-000000000046},name"),
              ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
-             ("urlmon.dll", "{79EAC9E0-BAF9-11CE-8C82-00AA004BA90B},name"),
              ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name")]
+# servers whose registration only their own DllRegisterServer can write: the
+# registry key (below HKEY_CLASSES_ROOT) that shows they are registered;
+# REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+
+# finds the decoders of windowscodecs.dll through their registration
+ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{7ED96837-96F0-4812-B211-F13C24117ED3}\\Instance"}
+
+
+# names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
+# pointed at it, REXCORE looks it up when the real name is asked for
+ROSRT_83 = {"windowscodecs.dll": "wincodec.dll"}
+
+
+def rosrt_ini(folder, full, need_over={}):
+    """the text of ROSRT.INI for the DLLs that are in folder (full: RetroExtender's own package)"""
+    have = {f.lower() for f in os.listdir(folder)}
+    have |= {d for d, f in ROSRT_83.items() if f in have}
+    lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
+             "; https://reactos.org - sources at https://github.com/reactos/reactos).",
+             "; REXSETUP copies a DLL next to the program when the host has no such DLL,",
+             "; or (value given) one without that export.  by ages2001", "[copy]"]
+    use = [(d, n) for d, n in ROSRT_SET if d in have and (full or d not in ROSRT_DEMAND)]
+    lines += ["%s=%s" % (d.upper(), need_over.get(d, n)) for d, n in use]
+    lines += ["[demand]"] + ["%s=1" % d.upper() for d in ROSRT_DEMAND if full and d in have]
+    lines += ["[file]"] + ["%s=%s" % (d.upper(), f.upper()) for d, f in ROSRT_83.items() if full and d in have]
+    lines += ["[register]"] + ["%s=%s" % (d.upper(), k) for d, k in ROSRT_REGISTER.items() if full and d in have]
+    lines += ["[com]"] + ["%s=%s" % (d.upper(), c) for d, c in ROSRT_COM if full and d in have]
+    return "\r\n".join(lines) + "\r\n"
+
+
 DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
-               "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
+               "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll", "REXDX.dll"]
+
+
+def machine(exe):
+    """x64 or x86, from the program's PE header"""
+    with open(exe, "rb") as fh:
+        img = fh.read(4096)
+    pe = int.from_bytes(img[0x3C:0x40], "little")
+    return "x64" if img[pe + 4:pe + 6] == b"\x64\x86" else "x86"
 
 
 def main(argv):
+    if argv[:1] == ["--rosrt-ini"]:              # --rosrt-ini FOLDER [OUT.INI]: for a hand-made installation (tests)
+        t = rosrt_ini(argv[1], True)
+        if len(argv) > 2:
+            with open(argv[2], "w", newline="") as fh:
+                fh.write(t)
+        else:
+            sys.stdout.write(t)
+        return 0
     rex = []
     args = []
     winsimd = None
@@ -103,6 +157,7 @@ def main(argv):
     fatnt = None
     fonts = None
     dwrite = None
+    net = None
     ucrt = None
     vcrt = None
     it = iter(argv)
@@ -121,6 +176,8 @@ def main(argv):
             fonts = next(it)
         elif a == "--dwrite":
             dwrite = next(it)
+        elif a == "--net":
+            net = next(it)
         elif a == "--ucrt":
             ucrt = next(it)
         elif a == "--vcrt":
@@ -162,11 +219,19 @@ def main(argv):
         for f in sorted(os.listdir(fonts)):
             if f.lower().endswith((".ttf", ".txt")):
                 shutil.copy(os.path.join(fonts, f), os.path.join(fo, f.upper()))
+    if net:
+        sub = machine(os.path.join(out, iconexe))
+        if os.path.exists(os.path.join(net, sub, "REXNET.DLL")):
+            shutil.copy(os.path.join(net, sub, "REXNET.DLL"), os.path.join(out, "REXNET.DLL"))
+            dd = os.path.join(out, "REXNET")
+            os.makedirs(dd, exist_ok=True)
+            for f, name in (("SOURCES.TXT", "SOURCES.TXT"), ("WINELGPL.TXT", "LGPL.TXT"),
+                            ("WINEAUTH.TXT", "AUTHORS.TXT"), ("MBEDTLS.TXT", "MBEDTLS.TXT")):
+                shutil.copy(os.path.join(net, f), os.path.join(dd, name))
+        else:
+            print("note: no %s REXNET.DLL in %s" % (sub, net))
     if dwrite:
-        with open(os.path.join(out, iconexe), "rb") as fh:
-            img = fh.read(4096)
-        pe = int.from_bytes(img[0x3C:0x40], "little")
-        sub = "x64" if img[pe + 4:pe + 6] == b"\x64\x86" else "x86"
+        sub = machine(os.path.join(out, iconexe))
         shutil.copy(os.path.join(dwrite, sub, "REXDW.DLL"), os.path.join(out, "REXDW.DLL"))
         dd = os.path.join(out, "REXDW")
         os.makedirs(dd, exist_ok=True)
@@ -211,10 +276,6 @@ def main(argv):
     if rosrt:
         rd = os.path.join(out, "ROSRT")
         os.makedirs(rd, exist_ok=True)
-        lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
-                 "; https://reactos.org - sources at https://github.com/reactos/reactos).",
-                 "; REXSETUP copies a DLL next to the program when the host has no such DLL,",
-                 "; or (value given) one without that export.  by ages2001", "[copy]"]
         for dll, need in ROSRT_SET:
             src = os.path.join(rosrt, dll)
             # (the demand ones only with RetroExtender itself: REXSETUP copies
@@ -222,8 +283,7 @@ def main(argv):
             if dll in ROSRT_DEMAND and base.upper() != "REX":
                 continue
             if os.path.exists(src):
-                shutil.copy(src, os.path.join(rd, dll.upper()))
-                lines.append("%s=%s" % (dll.upper(), need_over.get(dll, need)))
+                shutil.copy(src, os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
         # Windows Installer: REXLDR runs MSI\MSIEXEC.EXE for .msi packages and
         # REXCORE for "msiexec" on systems without one.  A folder of its own:
         # the DLLs it needs are put beside it, ROSRT's stay as shipped
@@ -231,17 +291,11 @@ def main(argv):
             md = os.path.join(out, "MSI")
             os.makedirs(md, exist_ok=True)
             shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(md, "MSIEXEC.EXE"))
-        lines.append("[demand]")
-        for dll in ROSRT_DEMAND:
-            if os.path.exists(os.path.join(rd, dll.upper())):
-                lines.append("%s=1" % dll.upper())
-        lines.append("[com]")
-        for dll, cls in ROSRT_COM:
+        for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
                 shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
-                lines.append("%s=%s" % (dll.upper(), cls))
-        with open(os.path.join(rd, "ROSRT.INI"), "w", newline="\r\n") as fh:
-            fh.write("\n".join(lines) + "\n")
+        with open(os.path.join(rd, "ROSRT.INI"), "w", newline="") as fh:
+            fh.write(rosrt_ini(rd, base.upper() == "REX", need_over))
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):
         shutil.copy(os.path.join(ROOT, "bin", "x86", f), os.path.join(out, f.upper()))
     subprocess.run([sys.executable, os.path.join(HERE, "mkappico.py"),

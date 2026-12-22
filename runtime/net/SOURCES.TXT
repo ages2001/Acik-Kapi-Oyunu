@@ -1,0 +1,17 @@
+REXNET.DLL - Internet, TLS, certificates and CryptoAPI for Windows versions without them (RetroExtender, by ages2001)
+
+Built by tools/mknet.sh from:
+
+  Wine 11.0: wininet, winhttp, urlmon, crypt32, cryptnet, cryptui, wintrust, secur32, bcrypt, rsaenh,
+      advapi32 (crypt.c), kernelbase (path.c), ole32 (bindctx.c), winecrt0, libs/tomcrypt, libs/zlib, libs/uuid
+      https://dl.winehq.org/wine/source/      GNU Lesser General Public License 2.1 or later (WINELGPL.TXT)
+      changed by src/net/wine-net.patch of the RetroExtender sources
+      (LibTomCrypt: public domain / WTFPL; zlib: zlib licence)
+  mbed TLS 3.6.8        https://github.com/Mbed-TLS/mbedtls
+      Apache License 2.0 or GNU General Public License 2.0 or later (MBEDTLS.TXT); used under the GPL
+  Mozilla's root certificate list (certdata.txt of the Firefox sources, NSS)
+      113 roots (4 with a date limit), 121056 bytes
+  src/net/ of the RetroExtender sources (GPL 2.0)
+
+REXNET.DLL as a whole is distributed under the GPL 2.0; its Wine parts stay under the LGPL 2.1 or later.
+You may replace it with your own build: tools/mknet.sh rebuilds it from the sources named above.

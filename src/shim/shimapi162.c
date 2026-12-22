@@ -15,7 +15,7 @@
  *                                        others are not in NT 3.1 and say so
  *   SetCalendarInfoA / W                 the two digit year limit
  *   SetLocaleInfoA / W                   the values Control Panel keeps
- *   EnumUILanguagesA / W, EnumSystemCodePagesA / W, EnumSystemLanguageGroupsA / W,
+ *   EnumSystemCodePagesA / W, EnumSystemLanguageGroupsA / W,
  *   EnumLanguageGroupLocalesA / W
  *
  * Called on NT 3.1 only: every later system has its own (REXPATCH and REXCORE
@@ -371,15 +371,6 @@ REXAPI BOOL WINAPI rex_SetLocaleInfoW(LCID l, LCTYPE t, LPCWSTR s)
 REXAPI BOOL WINAPI rex_SetLocaleInfoA(LCID l, LCTYPE t, LPCSTR s) { WCHAR w[160]; if (!s || !MultiByteToWideChar(CP_ACP, 0, s, -1, w, 160)) return bad162(ERROR_INVALID_PARAMETER); return rex_SetLocaleInfoW(l, t & ~0x40000000UL, w); }
 
 /* ---- languages and code pages ------------------------------------------- */
-REXAPI BOOL WINAPI rex_EnumUILanguagesW(BOOL (CALLBACK *f)(LPWSTR, LONG_PTR), DWORD fl, LONG_PTR p)
-{
-    char a[8]; WCHAR w[8]; (void)fl;
-    if (!f) return bad162(ERROR_INVALID_PARAMETER);
-    wsprintfA(a, "%04x", (UINT)GetSystemDefaultLangID()); MultiByteToWideChar(CP_ACP, 0, a, -1, w, 8);
-    f(w, p); return TRUE;
-}
-REXAPI BOOL WINAPI rex_EnumUILanguagesA(BOOL (CALLBACK *f)(LPSTR, LONG_PTR), DWORD fl, LONG_PTR p)
-{ char a[8]; (void)fl; if (!f) return bad162(ERROR_INVALID_PARAMETER); wsprintfA(a, "%04x", (UINT)GetSystemDefaultLangID()); f(a, p); return TRUE; }
 static BOOL ecp162(void *f, int wide)
 {
     static const WORD c[] = { 37, 437, 500, 708, 720, 737, 775, 850, 852, 855, 857, 858, 860, 861, 862, 863, 864, 865, 866, 869, 874, 875, 932, 936, 949, 950, 1026,

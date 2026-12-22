@@ -14,7 +14,7 @@
  *             GetCurrencyFormatW (number format + the locale's symbol)
  *   user32    CharNextExA, RealGetWindowClassW
  *   gdi32     RemoveFontResourceExW, DescribePixelFormat, GetPixelFormat
- *   winsock   WSAAccept, WSAHtonl / WSAHtons / WSANtohl / WSANtohs
+ *   winsock   WSAHtonl / WSAHtons / WSANtohl / WSANtohs
  *   ole       CoGetMalloc (an IMalloc over the process heap where OLE32 is
  *             missing), OleIsCurrentClipboard, SystemTimeToVariantTime
  *   others    WNetGetUniversalNameW, DnsQuery_W / DnsRecordListFree,
@@ -183,19 +183,6 @@ static FARPROC sk15(const char *fn)
 }
 static void wsaset15(int e) { typedef void (WINAPI *P)(int); P s = (P)sk15("WSASetLastError"); if (s) s(e); }
 
-REXAPI UINT_PTR WINAPI rex_WSAAccept(UINT_PTR s, void *addr, int *len, LPVOID cond, DWORD_PTR data)
-{
-    typedef UINT_PTR (WINAPI *P)(UINT_PTR, void *, int *, LPVOID, DWORD_PTR);
-    typedef UINT_PTR (WINAPI *PA)(UINT_PTR, void *, int *);
-    P h = (P)host15("WS2_32.DLL", "WSAAccept");
-    PA acc = (PA)sk15("accept");
-    if (h) return h(s, addr, len, cond, data);
-    (void)data;
-    /* a condition callback decides before the connection is accepted,
-     * which Winsock 1.1 cannot do */
-    if (cond || !acc) { wsaset15(10045); return (UINT_PTR)~(UINT_PTR)0; }
-    return acc(s, addr, len);
-}
 static unsigned long swap32_15(unsigned long v)
 { return ((v & 0xFF) << 24) | ((v & 0xFF00) << 8) | ((v >> 8) & 0xFF00) | ((v >> 24) & 0xFF); }
 REXAPI int WINAPI rex_WSAHtonl(UINT_PTR s, unsigned long v, unsigned long *out)

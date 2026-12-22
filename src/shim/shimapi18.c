@@ -310,6 +310,8 @@ typedef BOOL (WINAPI *P_ETOA)(HDC, int, int, UINT, const RECT *, LPCSTR, UINT, c
 #define RX_ETO_GLYPH_INDEX 0x0010
 #define RX_ETO_KNOWN_NT3   0x0006          /* ETO_OPAQUE | ETO_CLIPPED */
 
+REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
+REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCSTR s, UINT n, const INT *dx);
 static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WORD *g, UINT n, const INT *dx)
 {
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
@@ -327,41 +329,43 @@ static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WOR
     if (b != w) HeapFree(GetProcessHeap(), 0, b);
     return ok;
 }
-/* ETO_PDY (0x2000, Windows 2000): the distances are pairs, along the line and
- * across it.  Older systems take the array for plain distances: the second
- * character stood on the third, the total was half of it.  ReactOS's USP10
- * passes pairs for every text it draws, so all text of its RichEdit was
- * spaced wrongly there (measured on NT 3.1: Office 2007's setup, the product
- * key field).  Pairs without a step across the line become plain distances;
- * others are drawn character by character. */
+/* ETO_PDY (Windows 2000): the distances are pairs - along the line and up
+ * from it.  Older systems read the pairs as one distance per character, so
+ * every second letter was drawn on top of the one before (measured on NT
+ * 3.1: all text of the ReactOS RichEdit, whose USP10 always writes pairs -
+ * Rufus's update policy).  Without vertical distances the pairs become plain
+ * ones; with them each character is drawn at its place. */
 #define RX_ETO_PDY 0x2000
-REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
-static BOOL eto_pdy(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx)
+static BOOL eto_pdy(HDC dc, int x, int y, UINT opt, const RECT *rc, const void *s, UINT n, const INT *dx, int wide)
 {
-    INT w[256], *b = w; UINT i; BOOL ok = TRUE;
-    opt &= ~RX_ETO_PDY;
-    for (i = 0; i < n && !dx[2 * i + 1]; i++) ;
-    if (i == n) {
-        if (n > 256) b = (INT *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(INT));
-        if (!b) return FALSE;
-        for (i = 0; i < n; i++) b[i] = dx[2 * i];
-        ok = rex_ExtTextOutW(dc, x, y, opt, rc, s, n, b);
-        if (b != w) HeapFree(GetProcessHeap(), 0, b);
+    INT b[256], *p = b; UINT i, v = 0; BOOL ok = TRUE; int two = wide || (opt & RX_ETO_GLYPH_INDEX);
+    opt &= ~(UINT)RX_ETO_PDY;
+    if (!dx || !n) return wide ? rex_ExtTextOutW(dc, x, y, opt, rc, (LPCWSTR)s, n, NULL) : rex_ExtTextOutA(dc, x, y, opt, rc, (LPCSTR)s, n, NULL);
+    for (i = 0; i < n; i++) if (dx[2 * i + 1]) v = 1;
+    if (!v) {
+        if (n > 256) p = (INT *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(INT));
+        if (!p) return FALSE;
+        for (i = 0; i < n; i++) p[i] = dx[2 * i];
+        ok = wide ? rex_ExtTextOutW(dc, x, y, opt, rc, (LPCWSTR)s, n, p) : rex_ExtTextOutA(dc, x, y, opt, rc, (LPCSTR)s, n, p);
+        if (p != b) HeapFree(GetProcessHeap(), 0, p);
         return ok;
     }
-    if (opt & ETO_OPAQUE) { rex_ExtTextOutW(dc, x, y, opt, rc, s, 0, NULL); opt &= ~ETO_OPAQUE; }
+    if (rc && (opt & 2 /* ETO_OPAQUE */)) rex_ExtTextOutW(dc, x, y, 2, rc, NULL, 0, NULL);
+    opt &= ~(UINT)2;
     for (i = 0; i < n; i++) {
-        if (!rex_ExtTextOutW(dc, x, y, opt, rc, s + i, 1, NULL)) ok = FALSE;
+        const char *c = (const char *)s + (two ? 2 : 1) * i;
+        if (!(wide ? rex_ExtTextOutW(dc, x, y, opt, rc, (LPCWSTR)c, 1, NULL) : rex_ExtTextOutA(dc, x, y, opt, rc, c, 1, NULL))) ok = FALSE;
         x += dx[2 * i]; y -= dx[2 * i + 1];
     }
     return ok;
 }
+static int before2000_18(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5; }
 REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx)
 {
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    if ((opt & RX_ETO_PDY) && s && dx && n && pre2k_18()) return eto_pdy(dc, x, y, opt, rc, s, n, dx);
+    if ((opt & RX_ETO_PDY) && before2000_18()) return eto_pdy(dc, x, y, opt, rc, s, n, dx, 1);
     if (nt3_18()) {
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;           /* ETO_RTLREADING, ETO_PDY, ... are later additions */
@@ -376,6 +380,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
     P_ETOA f = (P_ETOA)p18("ExtTextOutA");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if ((opt & RX_ETO_PDY) && before2000_18()) return eto_pdy(dc, x, y, opt, rc, s, n, dx, 0);
     if (nt3_18()) {
         /* with ETO_GLYPH_INDEX the "string" is an array of 16-bit glyph indices here too */
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
@@ -421,8 +426,7 @@ int rexsh_glyph_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(name, "ExtTextOutW") || !lstrcmpA(name, "ExtTextOutA"))) return 1;
-    if (LOBYTE(LOWORD(v)) == 4 && !lstrcmpA(name, "ExtTextOutW")) return 1;      /* ETO_PDY */
+    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "ExtTextOutW") || !lstrcmpA(name, "ExtTextOutA"))) return 1;   /* NT 4.0: ETO_PDY only */
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "GetGlyphOutlineW") || !lstrcmpA(name, "GetGlyphOutlineA"))) return 1;
     return 0;
 }

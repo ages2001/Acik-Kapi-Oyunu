@@ -84,11 +84,13 @@ static int is_nt(void) { return (GetVersion() & 0x80000000UL) == 0; }
 int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread);
 int rexsh_p9_known(HANDLE h);
 int rexsh_rdc_cancel(HANDLE h);                         /* shimapi42.c */
+int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov);
 REXAPI BOOL WINAPI rex_CancelIoEx(HANDLE h, LPOVERLAPPED ov)
 {
     typedef BOOL (WINAPI *P)(HANDLE);
     P f = (P)proc9("KERNEL32.DLL", "CancelIo");
     if (rexsh_rdc_cancel(h)) return TRUE;            /* a directory watch of REXSHIM's (shimapi42.c) */
+    if (rexsh_sock_cancel(h, ov)) return TRUE;       /* a socket of the Winsock 2 layer (shimapi183.c) */
     if (!is_nt()) {                                  /* a named pipe of ours (shimapi30.c) */
         if (rexsh_p9_cancel(h, ov, 1)) return TRUE;
         if (rexsh_p9_known(h)) { SetLastError(ERROR_NOT_FOUND); return FALSE; }
@@ -492,6 +494,19 @@ static DWORD rrf_bit(DWORD type)
     return 0;
 }
 
+/* RegQueryValueEx as the program itself gets it: REXCORE's (NT 3.x' missing
+ * arguments, the version values of the compatibility mode) when it is there */
+static LONG query9(HKEY k, LPCWSTR n, LPDWORD t, LPBYTE d, LPDWORD cb)
+{
+    typedef LONG (WINAPI *P)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+    static P p;
+    if (!p) {
+        HMODULE c = GetModuleHandleA("REXCORE.DLL");
+        p = c ? (P)GetProcAddress(c, "RegQueryValueExW") : NULL;
+        if (!p) p = RegQueryValueExW;
+    }
+    return p(k, n, NULL, t, d, cb);
+}
 REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD flags,
                                     LPDWORD ptype, PVOID data, LPDWORD pcb)
 {
@@ -502,7 +517,7 @@ REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD fl
         if (r != ERROR_SUCCESS) return r;
     }
     cb = cap;
-    r = RegQueryValueExW(k, val, NULL, &type, (LPBYTE)data, data ? &cb : &cb);
+    r = query9(k, val, &type, (LPBYTE)data, &cb);
     if (r == ERROR_SUCCESS || r == ERROR_MORE_DATA) {
         DWORD allowed = flags & 0x0000FFFF;
         DWORD bit = rrf_bit(type);
@@ -929,6 +944,10 @@ REXAPI RXSTATUS WINAPI rex_BCryptCloseAlgorithmProvider(PVOID h, ULONG flags)
     return RX_OK;
 }
 
+int rexsh_bcrypt_own(PVOID h)                   /* shimapi182.c: a handle of this file's? */
+{
+    return h && !IsBadReadPtr(h, sizeof(RX_BALG)) && ((RX_BALG *)h)->magic == RX_ALG_MAGIC;
+}
 REXAPI RXSTATUS WINAPI rex_BCryptGenRandom(PVOID h, PUCHAR buf, ULONG n, ULONG flags)
 {
     RX_BALG *a = (RX_BALG *)h;
@@ -1615,137 +1634,4 @@ REXAPI const char *WINAPI rex_inet_ntop(int af, const void *src, char *dst, size
 /* ======================================================================== */
 /*  CryptoAPI where ADVAPI32 has none: a provider that hashes                */
 /* ======================================================================== */
-/* CryptoAPI came with Windows NT 4.0 and Windows 95 OSR2; NT 3.x and the
- * first Windows 95 have no Crypt* functions at all.  Programs use it far
- * more often for a digest than for keys - Firefox derives registry and
- * directory names from an MD5 of its install path and reported "Failed to
- * check for Maintenance Service Registry Key" at every start on NT 3.1.
- * On such a system CryptAcquireContext gives a provider that can hash (MD5,
- * SHA-1, SHA-256/384/512 - rexhash.h, tested against the standard vectors)
- * and produce random bytes.  It has no key containers: everything that
- * needs a key (CryptGenKey, CryptImportKey, signing, encryption) fails with
- * the provider's own error codes, and CryptAcquireContext refuses
- * CRYPT_NEWKEYSET / CRYPT_DELETEKEYSET.  Where the system has CryptoAPI
- * these functions are not used. */
-#define RX_NTE_BAD_ALGID       ((DWORD)0x80090008L)
-#define RX_NTE_BAD_HASH        ((DWORD)0x80090002L)
-#define RX_NTE_BAD_HASH_STATE  ((DWORD)0x8009000CL)
-#define RX_NTE_BAD_UID         ((DWORD)0x80090001L)
-#define RX_NTE_BAD_KEY         ((DWORD)0x80090003L)
-#define RX_NTE_BAD_TYPE        ((DWORD)0x8009000AL)
-#define RX_NTE_BAD_FLAGS       ((DWORD)0x80090009L)
-#define RX_NTE_BAD_KEYSET      ((DWORD)0x80090016L)
-#define RX_NTE_PROV_TYPE       ((DWORD)0x80090017L)
-typedef struct { DWORD magic; DWORD type; } RX_CPROV;
-typedef struct { DWORD magic; DWORD algid; int done; RXH_CTX ctx; BYTE val[64]; } RX_CHASH;
-#define RX_CPROV_MAGIC 0x56505852UL       /* 'RXPV' */
-#define RX_CHASH_MAGIC 0x48435852UL       /* 'RXCH' */
-static RX_CPROV *cprov(ULONG_PTR h)
-{ RX_CPROV *p = (RX_CPROV *)h; return (p && !IsBadReadPtr(p, sizeof *p) && p->magic == RX_CPROV_MAGIC) ? p : NULL; }
-static RX_CHASH *chash(ULONG_PTR h)
-{ RX_CHASH *p = (RX_CHASH *)h; return (p && !IsBadWritePtr(p, sizeof *p) && p->magic == RX_CHASH_MAGIC) ? p : NULL; }
-static BOOL cfail(DWORD e) { SetLastError(e); return FALSE; }
-
-REXAPI BOOL WINAPI rex_CryptAcquireContextA(ULONG_PTR *h, LPCSTR cont, LPCSTR prov, DWORD type, DWORD flags)
-{
-    RX_CPROV *p;
-    (void)cont; (void)prov;
-    if (!h) return cfail(ERROR_INVALID_PARAMETER);
-    *h = 0;
-    if (type != 1 && type != 24 && type != 12 && type != 3 && type != 13)     /* RSA_FULL, RSA_AES, RSA_SCHANNEL, DSS, DSS_DH */
-        return cfail(RX_NTE_PROV_TYPE);
-    if (flags & (0x8 | 0x10)) return cfail(RX_NTE_BAD_KEYSET);                 /* CRYPT_NEWKEYSET, CRYPT_DELETEKEYSET: no containers */
-    p = (RX_CPROV *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *p);
-    if (!p) return cfail(ERROR_NOT_ENOUGH_MEMORY);
-    p->magic = RX_CPROV_MAGIC; p->type = type;
-    *h = (ULONG_PTR)p;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptReleaseContext(ULONG_PTR h, DWORD flags)
-{
-    RX_CPROV *p = cprov(h);
-    (void)flags;
-    if (!p) return cfail(ERROR_INVALID_PARAMETER);
-    p->magic = 0; HeapFree(GetProcessHeap(), 0, p);
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptCreateHash(ULONG_PTR prov, DWORD algid, ULONG_PTR key, DWORD flags, ULONG_PTR *out)
-{
-    RX_CHASH *c; int alg;
-    if (out) *out = 0;
-    if (!cprov(prov)) return cfail(RX_NTE_BAD_UID);
-    if (!out) return cfail(ERROR_INVALID_PARAMETER);
-    if (flags) return cfail(RX_NTE_BAD_FLAGS);
-    switch (algid) {
-    case 0x8003: alg = RXH_MD5; break;    case 0x8004: alg = RXH_SHA1; break;
-    case 0x800C: alg = RXH_SHA256; break; case 0x800D: alg = RXH_SHA384; break;
-    case 0x800E: alg = RXH_SHA512; break;
-    default: return cfail(RX_NTE_BAD_ALGID);
-    }
-    if (key) return cfail(RX_NTE_BAD_KEY);                /* keyed hashes need keys this provider has not */
-    c = (RX_CHASH *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *c);
-    if (!c) return cfail(ERROR_NOT_ENOUGH_MEMORY);
-    c->magic = RX_CHASH_MAGIC; c->algid = algid;
-    rxh_init(&c->ctx, alg);
-    *out = (ULONG_PTR)c;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptDestroyHash(ULONG_PTR h)
-{
-    RX_CHASH *c = chash(h);
-    if (!c) return cfail(RX_NTE_BAD_HASH);
-    c->magic = 0; HeapFree(GetProcessHeap(), 0, c);
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptDuplicateHash(ULONG_PTR h, DWORD *res, DWORD flags, ULONG_PTR *out)
-{
-    RX_CHASH *c = chash(h), *d;
-    (void)res; (void)flags;
-    if (!c) return cfail(RX_NTE_BAD_HASH);
-    if (!out) return cfail(ERROR_INVALID_PARAMETER);
-    d = (RX_CHASH *)HeapAlloc(GetProcessHeap(), 0, sizeof *d);
-    if (!d) return cfail(ERROR_NOT_ENOUGH_MEMORY);
-    *d = *c; *out = (ULONG_PTR)d;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptHashData(ULONG_PTR h, const BYTE *data, DWORD n, DWORD flags)
-{
-    RX_CHASH *c = chash(h);
-    if (!c) return cfail(RX_NTE_BAD_HASH);
-    if (flags) return cfail(RX_NTE_BAD_FLAGS);
-    if (c->done) return cfail(RX_NTE_BAD_HASH_STATE);     /* the value has been taken */
-    if (n && !data) return cfail(ERROR_INVALID_PARAMETER);
-    rxh_update(&c->ctx, data, n);
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptGetHashParam(ULONG_PTR h, DWORD param, BYTE *data, DWORD *n, DWORD flags)
-{
-    RX_CHASH *c = chash(h); DWORD size, need; DWORD v;
-    (void)flags;
-    if (!c) return cfail(RX_NTE_BAD_HASH);
-    if (!n) return cfail(ERROR_INVALID_PARAMETER);
-    size = rxh_size(c->ctx.alg);
-    switch (param) {
-    case 1: need = 4; v = c->algid; break;                /* HP_ALGID */
-    case 4: need = 4; v = size; break;                    /* HP_HASHSIZE */
-    case 2: need = size; v = 0; break;                    /* HP_HASHVAL */
-    default: return cfail(RX_NTE_BAD_TYPE);
-    }
-    if (!data) { *n = need; return TRUE; }
-    if (*n < need) { *n = need; return cfail(ERROR_MORE_DATA); }
-    if (param == 2) {
-        if (!c->done) { rxh_final(&c->ctx, c->val); c->done = 1; }
-        memcpy(data, c->val, size);
-    } else memcpy(data, &v, 4);
-    *n = need;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_CryptSetHashParam(ULONG_PTR h, DWORD param, const BYTE *data, DWORD flags)
-{
-    RX_CHASH *c = chash(h);
-    (void)flags;
-    if (!c) return cfail(RX_NTE_BAD_HASH);
-    if (param != 2 || !data) return cfail(RX_NTE_BAD_TYPE);       /* HP_HASHVAL: a value computed elsewhere */
-    memcpy(c->val, data, rxh_size(c->ctx.alg)); c->done = 1;
-    return TRUE;
-}
+/* (CryptAcquireContext and the rest of CryptoAPI: shimapi144.c) */

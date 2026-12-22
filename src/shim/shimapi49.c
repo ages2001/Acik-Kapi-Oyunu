@@ -56,6 +56,7 @@
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
 REXAPI int WINAPI rex_StringFromGUID2(REFGUID g, LPOLESTR s, int n);          /* shimapi11.c */
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
+HRESULT rexsh_net_class(REFCLSID c, REFIID i, void **o);                                      /* shimapi182.c: REXNET.DLL */
 
 #define C49_NOTREG    ((HRESULT)0x80040154L)      /* REGDB_E_CLASSNOTREG      */
 #define C49_DLLNF     ((HRESULT)0x800401F8L)      /* CO_E_DLLNOTFOUND         */
@@ -388,7 +389,9 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
     if (o) { hr = qi49(o, iid, out); rel49(o); return hr; }
     if (!(ctx & (C49_INPROC | C49_HANDLER))) return C49_NOTREG;
     rex_CoGetTreatAsClass(c, &real);
-    return inproc49(&real, iid, out);
+    hr = inproc49(&real, iid, out);
+    /* URLMON's own classes (http:, file:, the URL moniker, ...) are in no registry of a system without URLMON */
+    return hr == C49_NOTREG ? rexsh_net_class(&real, iid, out) : hr;
 }
 
 /* CoCreateInstance where the system has no OLE32 (shimapi11.c) */
@@ -406,12 +409,13 @@ HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid,
 }
 
 typedef struct { const GUID *iid; void *itf; HRESULT hr; } C49_MQI;
+HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv);      /* shimapi11.c */
 REXAPI HRESULT WINAPI rex_CoCreateInstanceEx(REFCLSID c, LPUNKNOWN outer, DWORD ctx, LPVOID server, DWORD n, C49_MQI *res)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, LPVOID, DWORD, C49_MQI *);
     typedef HRESULT (WINAPI *CCI)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
     P h = (P)host49("OLE32.DLL", "CoCreateInstanceEx");
-    CCI cci = (CCI)GetProcAddress(GetModuleHandleA("REXSHIM.DLL"), "CoCreateInstance");
+    CCI cci = (CCI)rex_CoCreateInstance;
     void *unk = NULL; HRESULT hr; DWORD k, got = 0;
     if (h) return h(c, outer, ctx, server, n, res);
     if (!n || !res) return E_INVALIDARG;

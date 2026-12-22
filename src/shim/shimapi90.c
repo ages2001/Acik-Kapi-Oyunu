@@ -258,10 +258,52 @@ static const WCHAR *map90(const WCHAR *in, WCHAR *out, int cap, int create)
     return out;
 }
 
+/* A DLL of RetroExtender's runtime folder where Windows would have it: a
+ * program asks for <system32>\\msi.dll before it uses the Windows Installer
+ * (measured: the .NET Framework 2.0 SP1 setup wants version 3.1 of that file
+ * and said "You must install Windows Installer 3.1").  On a system without
+ * the file, reading it, its attributes and its version means ROSRT's. */
+static int vsys90(const WCHAR *in, WCHAR *out, int cap)
+{
+    static int st = -1, sn, rn; static WCHAR sd[MAX_PATH], rt[MAX_PATH]; int i, n; DWORD e;
+    if (!in || !in[0] || in[1] != ':') return 0;
+    if (st < 0) {
+        char a[MAX_PATH]; int k = (int)GetEnvironmentVariableA("REX_LDR", a, MAX_PATH);
+        sn = (int)GetSystemDirectoryW(sd, MAX_PATH);
+        if (k > 0 && k < MAX_PATH - 8) {
+            while (k > 0 && a[k - 1] != '\\') k--;
+            a[k] = 0; lstrcatA(a, "ROSRT\\");
+            if (MultiByteToWideChar(CP_ACP, 0, a, -1, rt, MAX_PATH)) rn = lstrlenW(rt);
+        }
+        st = sn > 0 && sn < MAX_PATH && rn > 0;
+    }
+    if (!st) return 0;
+    for (i = 0; i < sn; i++) if (CharUpperW((LPWSTR)(ULONG_PTR)in[i]) != CharUpperW((LPWSTR)(ULONG_PTR)sd[i])) return 0;
+    if (in[sn] != '\\' || (n = lstrlenW(in + sn + 1)) < 5 || n > 40 || lstrcmpiW(in + sn + 1 + n - 4, L".dll")) return 0;
+    for (i = sn + 1; in[i]; i++) if (in[i] == '\\' || in[i] == '/' || in[i] == '*' || in[i] == '?') return 0;
+    e = GetLastError();
+    if (rn + n + 1 > cap || GetFileAttributesW(in) != 0xFFFFFFFFUL) { SetLastError(e); return 0; }
+    {
+        WCHAR o[MAX_PATH]; char nm[48], a[MAX_PATH];
+        lstrcpyW(o, rt); lstrcpyW(o + rn, in + sn + 1);
+        if (GetFileAttributesW(o) == 0xFFFFFFFFUL) {          /* a name that is no 8.3 one: ROSRT.INI [file] */
+            char ini[MAX_PATH];
+            WideCharToMultiByte(CP_ACP, 0, in + sn + 1, -1, nm, sizeof nm, NULL, NULL);
+            WideCharToMultiByte(CP_ACP, 0, rt, -1, ini, sizeof ini, NULL, NULL); lstrcatA(ini, "ROSRT.INI");
+            if (!GetPrivateProfileStringA("file", nm, "", a, sizeof a, ini) || !MultiByteToWideChar(CP_ACP, 0, a, -1, o + rn, MAX_PATH - rn) || GetFileAttributesW(o) == 0xFFFFFFFFUL) { SetLastError(e); return 0; }
+        }
+        lstrcpyW(out, o);
+        WideCharToMultiByte(CP_ACP, 0, out, -1, a, sizeof a, NULL, NULL);
+        rexsh_trace("runtime DLL for a system file", a, 0, 0);
+    }
+    SetLastError(e);
+    return 1;
+}
 /* ---- for shimapi26.c and the other path-taking batches ---- */
 const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 {
     WCHAR tmp[MAX_PATH * 2]; const WCHAR *r;
+    if (in && nt31_90() && !create && in != out && vsys90(in, out, cap)) return out;
     if (!in || !nt31_90() || !needs90(in)) return in;
     if (in == out) { cpyn90(tmp, in, MAX_PATH * 2); in = tmp; }
     r = map90(in, out, cap, create);
@@ -272,6 +314,7 @@ const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
     WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r;
     if (!in || !nt31_90()) return in;
     if (!MultiByteToWideChar(CP_ACP, 0, in, -1, w, MAX_PATH * 2)) return in;
+    if (!create && vsys90(w, o, MAX_PATH * 2)) return WideCharToMultiByte(CP_ACP, 0, o, -1, out, cap, NULL, NULL) ? out : in;
     if (!needs90(w)) return in;
     r = map90(w, o, MAX_PATH * 2, create);
     if (r == w) return in;
@@ -427,6 +470,8 @@ REXAPI BOOL WINAPI rex_RexLfnPathA(const char *in, char *out, int cap)
 }
 
 /* ---- VERSION.DLL opens the file itself: the short form first ---- */
+const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out);          /* shimapi140.c: tools of later Windows' system folder */
+const char *rexsh_sysfile_a(const char *in, char *out);
 typedef DWORD (WINAPI *GFVIS90)(LPCWSTR, LPDWORD);
 typedef BOOL (WINAPI *GFVI90)(LPCWSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GFVISA90)(LPCSTR, LPDWORD);
@@ -440,36 +485,77 @@ static FARPROC ver90(const char *fn)
     if (!m) m = LoadLibraryA("VERSION.DLL");
     return m ? GetProcAddress(m, fn) : NULL;
 }
+/* The 16-bit USER.EXE, GDI.EXE and KRNL386.EXE of NT 3.1 have no version
+ * resource (measured: GetFileVersionInfoSize answers 0).  Setup programs take
+ * the language of the system from <system32>\user.exe - the installers of
+ * Visual Studio and of the .NET Framework do, without a check, and crashed.
+ * Such a file answers with the information of its 32-bit counterpart. */
+static LPCWSTR sys16n(LPCWSTR f, WCHAR *b)
+{
+    static const WCHAR *const n16[3] = { L"user.exe", L"gdi.exe", L"krnl386.exe" }; static const WCHAR *const n32[3] = { L"user32.dll", L"gdi32.dll", L"kernel32.dll" };
+    WCHAR s[MAX_PATH]; int n, k; LPCWSTR p = f;
+    if (!f || !(n = (int)GetSystemDirectoryW(s, MAX_PATH)) || n >= MAX_PATH - 16) return NULL;
+    for (k = 0; f[k]; k++) if (f[k] == '\\' || f[k] == '/' || f[k] == ':') p = f + k + 1;
+    if (p != f) {                                             /* a path: only the system folder's */
+        if (p - f != n + 1) return NULL;
+        for (k = 0; k < n; k++) if (CharUpperW((LPWSTR)(ULONG_PTR)f[k]) != CharUpperW((LPWSTR)(ULONG_PTR)s[k])) return NULL;
+    }
+    for (k = 0; k < 3; k++) if (!lstrcmpiW(p, n16[k])) { lstrcpyW(b, s); lstrcatW(b, L"\\"); lstrcatW(b, n32[k]); return b; }
+    return NULL;
+}
+static LPCWSTR sys16w(LPCWSTR f, WCHAR *b)
+{
+    if (!nt31_90() && vsys90(f, b, MAX_PATH)) return b;        /* (NT 3.1: rexsh_lfn has done it) */
+    if ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) != 3) return NULL;
+    return sys16n(f, b);
+}
+static LPCSTR sys16a(LPCSTR f, char *b)
+{
+    WCHAR w[MAX_PATH], o[MAX_PATH]; LPCWSTR r;
+    if (!f || !MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) return NULL;
+    r = sys16w(w, o);
+    return r && WideCharToMultiByte(CP_ACP, 0, r, -1, b, MAX_PATH, NULL, NULL) ? b : NULL;
+}
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 {
-    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2]; DWORD n; LPCWSTR s = rexsh_lfn(f, b, MAX_PATH * 2, 0);
+    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
     if (s && nt31_90() && (n = rexsh_fvi_size(s)) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-    return p(s, h);
+    r = p(s, h);
+    return r || (u = sys16w(f, b)) == NULL ? r : p(u, h);
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2]; int r; LPCWSTR s = rexsh_lfn(f, b, MAX_PATH * 2, 0);
+    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2]; int r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
     if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) return r;
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    return p(s, h, n, d);
+    r = p(s, h, n, d);
+    return r || (u = sys16w(f, b)) == NULL ? r : p(u, h, n, d);
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 {
-    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; DWORD n; LPCSTR s = rexsh_lfn_a(f, b, MAX_PATH * 2, 0);
+    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; DWORD n, r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
     if (nt31_90() && wide90(s, w) && (n = rexsh_fvi_size(w)) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-    return p(s, h);
+    r = p(s, h);
+    return r || (u = sys16a(f, b)) == NULL ? r : p(u, h);
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; int r; LPCSTR s = rexsh_lfn_a(f, b, MAX_PATH * 2, 0);
+    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
     if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(w, n, d)) >= 0) return r;
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    return p(s, h, n, d);
+    r = p(s, h, n, d);
+    return r || (u = sys16a(f, b)) == NULL ? r : p(u, h, n, d);
+}
+/* (every Windows NT before Windows 7: the stand-ins of shimapi140.c) */
+static int nt60_90(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 1));
 }
 int rexsh_lfn_override(const char *name)
 {
-    return nt31_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
+    return nt60_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
                          !lstrcmpA(name, "GetFileVersionInfoSizeA") || !lstrcmpA(name, "GetFileVersionInfoA"));
 }

@@ -61,30 +61,68 @@ static FARPROC h10(const char *dll, const char *fn)
 /* ======================================================================== */
 /*  ntdll C helpers (exported by NT's ntdll, imported by name)              */
 /* ======================================================================== */
+/* Word by word (x86 and x64 take unaligned words): the byte loops here before
+ * were the hot spot of whole installations - ReactOS's msi.dll moves the rows
+ * of its tables with memmove for every record it adds (measured on NT 3.1 with
+ * the .NET Framework 2.0 SP1 setup). */
+typedef unsigned long U10;                             /* 32 bits on every Windows */
+#define UW10(p, i) (((U10 *)(p))[i])
+#define UR10(p, i) (((const U10 *)(p))[i])
+static void up_10(unsigned char *a, const unsigned char *b, size_t n)
+{
+    while (n && ((ULONG_PTR)a & 3)) { *a++ = *b++; n--; }
+    for (; n >= 32; n -= 32, a += 32, b += 32) {
+        UW10(a, 0) = UR10(b, 0); UW10(a, 1) = UR10(b, 1); UW10(a, 2) = UR10(b, 2); UW10(a, 3) = UR10(b, 3);
+        UW10(a, 4) = UR10(b, 4); UW10(a, 5) = UR10(b, 5); UW10(a, 6) = UR10(b, 6); UW10(a, 7) = UR10(b, 7);
+    }
+    for (; n >= 4; n -= 4, a += 4, b += 4) UW10(a, 0) = UR10(b, 0);
+    for (; n; n--) *a++ = *b++;
+}
 REXAPI void *__cdecl rex_memcpy(void *d, const void *s, size_t n)
 {
-    unsigned char *a = (unsigned char *)d; const unsigned char *b = (const unsigned char *)s;
-    while (n--) *a++ = *b++;
+    up_10((unsigned char *)d, (const unsigned char *)s, n);
     return d;
 }
 REXAPI void *__cdecl rex_memmove(void *d, const void *s, size_t n)
 {
     unsigned char *a = (unsigned char *)d; const unsigned char *b = (const unsigned char *)s;
-    if (a < b) while (n--) *a++ = *b++;
-    else { a += n; b += n; while (n--) *--a = *--b; }
+    if (a <= b || a >= b + n) { up_10(a, b, n); return d; }
+    a += n; b += n;                                    /* from the end: the target lies behind the source */
+    while (n && ((ULONG_PTR)a & 3)) { *--a = *--b; n--; }
+    for (; n >= 32; n -= 32) {
+        a -= 32; b -= 32;
+        UW10(a, 7) = UR10(b, 7); UW10(a, 6) = UR10(b, 6); UW10(a, 5) = UR10(b, 5); UW10(a, 4) = UR10(b, 4);
+        UW10(a, 3) = UR10(b, 3); UW10(a, 2) = UR10(b, 2); UW10(a, 1) = UR10(b, 1); UW10(a, 0) = UR10(b, 0);
+    }
+    for (; n >= 4; n -= 4) { a -= 4; b -= 4; UW10(a, 0) = UR10(b, 0); }
+    for (; n; n--) *--a = *--b;
     return d;
 }
 REXAPI void *__cdecl rex_memset(void *d, int c, size_t n)
 {
-    unsigned char *a = (unsigned char *)d;
-    while (n--) *a++ = (unsigned char)c;
+    unsigned char *a = (unsigned char *)d; U10 w = (unsigned char)c;
+    w |= w << 8; w |= w << 16;
+    while (n && ((ULONG_PTR)a & 3)) { *a++ = (unsigned char)c; n--; }
+    for (; n >= 32; n -= 32, a += 32) {
+        UW10(a, 0) = w; UW10(a, 1) = w; UW10(a, 2) = w; UW10(a, 3) = w; UW10(a, 4) = w; UW10(a, 5) = w; UW10(a, 6) = w; UW10(a, 7) = w;
+    }
+    for (; n >= 4; n -= 4, a += 4) UW10(a, 0) = w;
+    for (; n; n--) *a++ = (unsigned char)c;
     return d;
+}
+/* how many bytes are the same */
+static size_t same10(const unsigned char *a, const unsigned char *b, size_t n)
+{
+    size_t i = 0;
+    for (; i + 16 <= n; i += 16) if (UR10(a + i, 0) != UR10(b + i, 0) || UR10(a + i, 1) != UR10(b + i, 1) || UR10(a + i, 2) != UR10(b + i, 2) || UR10(a + i, 3) != UR10(b + i, 3)) break;
+    for (; i + 4 <= n && UR10(a + i, 0) == UR10(b + i, 0); i += 4) ;
+    for (; i < n && a[i] == b[i]; i++) ;
+    return i;
 }
 REXAPI int __cdecl rex_memcmp(const void *x, const void *y, size_t n)
 {
-    const unsigned char *a = (const unsigned char *)x, *b = (const unsigned char *)y;
-    for (; n; n--, a++, b++) if (*a != *b) return *a < *b ? -1 : 1;
-    return 0;
+    const unsigned char *a = (const unsigned char *)x, *b = (const unsigned char *)y; size_t i = same10(a, b, n);
+    return i == n ? 0 : a[i] < b[i] ? -1 : 1;
 }
 
 typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } RX10_USTR;
@@ -130,9 +168,7 @@ REXAPI BOOLEAN WINAPI rex_RtlEqualUnicodeString(const RX10_USTR *a, const RX10_U
 }
 REXAPI SIZE_T WINAPI rex_RtlCompareMemory(const void *x, const void *y, SIZE_T n)
 {
-    const unsigned char *a = (const unsigned char *)x, *b = (const unsigned char *)y; SIZE_T i;
-    for (i = 0; i < n && a[i] == b[i]; i++) ;
-    return i;
+    return same10((const unsigned char *)x, (const unsigned char *)y, n);
 }
 
 /* ---- the Windows version, as the program is to see it ----------------------
