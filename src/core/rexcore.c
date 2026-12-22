@@ -3291,6 +3291,10 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
     if (!real) real = (REX_VA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "VirtualAlloc");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     r = real(a, n, type, prot);
+    /* MEM_WRITE_WATCH ("which pages were written", Windows XP) and
+     * MEM_TOP_DOWN: a system that does not know such a flag refuses the
+     * whole call (GetWriteWatch then names every page, shimapi170.c) */
+    if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: the pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows */

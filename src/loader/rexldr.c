@@ -368,7 +368,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (f < nh || rexh_has_dll(q)) continue;
                     for (f = 0; f < g_nal; f++) if (!rex_stricmp(h, g_al[f][0])) break;
                     if (f < g_nal) h = g_al[f][1];                       /* the runtime copy beside the program */
-                    else if (!rexh_has_dll(h)) for (f = 0; f < REX_MISSING_DLL_COUNT; f++) if (!rex_stricmp(h, REX_MISSING_DLLS[f][0])) h = REX_MISSING_DLLS[f][1];
+                    else if (!local_file(h, uc) && !rexh_has_dll(h)) for (f = 0; f < REX_MISSING_DLL_COUNT; f++) if (!rex_stricmp(h, REX_MISSING_DLLS[f][0])) h = REX_MISSING_DLLS[f][1];
                     rex_strlcpy(hs[nh], q, 64); ren[nr][0] = hs[nh++]; ren[nr][1] = h; nr++;
                     ldr_trace("REXLDR: API set", q, 0, 0);
                 }
