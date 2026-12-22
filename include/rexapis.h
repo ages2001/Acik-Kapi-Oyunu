@@ -627,9 +627,10 @@ static const char *const REX_SHIM_APIS[] = {
     /* shimapi163.c: files in pieces, small things */
     "WriteFileGather", "ReadFileScatter", "GetProcessWorkingSetSize", "SetProcessWorkingSetSize", "GetCharacterPlacementA", "GetCharacterPlacementW", "GetFontLanguageInfo", "SetICMMode", "SHBindToParent", "WNetGetUniversalNameA", "GetCurrentHwProfileW", "CredUIConfirmCredentialsA", "CredUIConfirmCredentialsW",
     /* shimapi164.c: long file names on NT 3.1 */
-    "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "ExtractIconW", "ExtractIconA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
+    "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
     /* shimapi165.c: page setup, menu item places, private data and others; timer queues: shimapi12.c */
     "PageSetupDlgW", "PageSetupDlgA", "GetMenuItemRect", "MenuItemFromPoint", "SetLayeredWindowAttributes", "SHGetImageList", "GetSystemDefaultLocaleName", "EnumLanguageGroupLocalesW", "EnumLanguageGroupLocalesA", "LsaStorePrivateData", "LsaRetrievePrivateData", "WNetAddConnection3W", "WNetAddConnection3A", "WNetGetProviderNameW", "WNetGetProviderNameA", "GetProfileType", "CreateTimerQueue", "DeleteTimerQueue", "DeleteTimerQueueEx", "ChangeTimerQueueTimer",
+    "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
     /* shimapi162.c: regional formats and calendars */
     "GetNumberFormatA", "GetCurrencyFormatA", "EnumDateFormatsW", "EnumDateFormatsA", "EnumDateFormatsExW", "EnumDateFormatsExA", "EnumTimeFormatsW", "EnumTimeFormatsA", "GetCalendarInfoW", "GetCalendarInfoA", "SetCalendarInfoW", "SetCalendarInfoA", "EnumCalendarInfoW", "EnumCalendarInfoA", "EnumCalendarInfoExW", "EnumCalendarInfoExA", "SetLocaleInfoW", "SetLocaleInfoA", "EnumSystemCodePagesW", "EnumSystemCodePagesA", "EnumSystemLanguageGroupsW", "EnumSystemLanguageGroupsA",
     /* batch 141: SHELL32's functions known by number, change notifications */
@@ -656,8 +657,16 @@ static const char *const REX_SHIM_APIS[] = {
     "SetupOpenInfFileA", "SetupOpenInfFileW", "SetupOpenAppendInfFileA", "SetupOpenAppendInfFileW", "SetupCloseInfFile", "SetupFindFirstLineA", "SetupFindFirstLineW", "SetupFindNextLine", "SetupFindNextMatchLineA", "SetupFindNextMatchLineW", "SetupGetLineByIndexA", "SetupGetLineByIndexW", "SetupGetLineCountA", "SetupGetLineCountW", "SetupGetLineTextA", "SetupGetLineTextW", "SetupGetFieldCount", "SetupGetStringFieldA", "SetupGetStringFieldW", "SetupGetIntField", "SetupGetMultiSzFieldA", "SetupGetMultiSzFieldW", "SetupGetBinaryField", "SetupEnumInfSectionsA", "SetupEnumInfSectionsW", "SetupSetDirectoryIdA", "SetupSetDirectoryIdW",
     /* batch 144: CryptoAPI with keys over RSAENH.DLL; IMAGEHLP certificates, SHA-1 / MD4 of ADVAPI32 */
     "CryptContextAddRef", "CryptGetProvParam", "CryptSetProvParam", "CryptEnumProvidersA", "CryptEnumProvidersW", "CryptEnumProviderTypesA", "CryptEnumProviderTypesW", "CryptGetDefaultProviderA", "CryptGetDefaultProviderW", "CryptHashSessionKey", "CryptSignHashA", "CryptVerifySignatureW", "CryptGenKey", "CryptDeriveKey", "CryptImportKey", "CryptExportKey", "CryptGetUserKey", "CryptDuplicateKey", "CryptGetKeyParam", "CryptSetKeyParam", "CryptEncrypt", "CryptDecrypt", "ImageGetCertificateHeader", "ImageGetCertificateData", "ImageEnumerateCertificates", "ImageAddCertificate", "ImageRemoveCertificate", "RtlGUIDFromString", "A_SHAInit", "A_SHAUpdate", "A_SHAFinal", "MD4Init", "MD4Update", "MD4Final",
-    /* batch 144: CryptoAPI with keys, WinVerifyTrust */
-    "WinVerifyTrust",
+    /* batch 145: Windows 95's dialog colours on NT 3.x */
+    "GetWindowLongA", "GetWindowLongW",
+    /* batch 146: icons with an alpha channel before Windows XP */
+    "GetIconInfo", "DestroyIcon", "CopyIcon", "CreateIconIndirect",
+    /* batch 146: icons as they are: size and alpha */
+    "CreateIconFromResource", "ExtractIconA", "ExtractIconW",
+    /* batch 22: SendDlgItemMessage as SendMessage */
+    "SendDlgItemMessageA", "SendDlgItemMessageW",
+    /* batch 148: a character the font lacks from another font */
+    "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA", "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW",
     /* batch 183: Winsock 2 on Winsock 1.1 */
     "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup", "AcceptEx", "GetAcceptExSockaddrs", "WSAEnumNetworkEvents", "WSAWaitForMultipleEvents", "WSAGetOverlappedResult", "WSARecvDisconnect", "WSAPoll", "WSAEnumProtocolsA", "WSAEnumProtocolsW", "RexSock11",
     /* batch 180: REXNET.DLL (tools/mknetshim.py) */
@@ -802,6 +811,63 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 180 */
     /* batch 26: a temporary name that belongs to a folder */
     "GetTempFileNameA",
+    /* batch 112: RXSETUP.DLL (tools/mkrosdoor.py) */
+    "DoesUserHavePrivilege", "IsUserAdmin", "SetupAddInstallSectionToDiskSpaceListA", "SetupAddInstallSectionToDiskSpaceListW",
+    "SetupAddSectionToDiskSpaceListA", "SetupAddSectionToDiskSpaceListW", "SetupAddToDiskSpaceListA", "SetupAddToDiskSpaceListW",
+    "SetupAddToSourceListA", "SetupAddToSourceListW", "SetupAdjustDiskSpaceListA", "SetupAdjustDiskSpaceListW",
+    "SetupBackupErrorA", "SetupBackupErrorW", "SetupCancelTemporarySourceList", "SetupCloseFileQueue",
+    "SetupCloseLog", "SetupCommitFileQueue", "SetupCommitFileQueueA", "SetupCommitFileQueueW",
+    "SetupConfigureWmiFromInfSectionA", "SetupConfigureWmiFromInfSectionW", "SetupCopyErrorA", "SetupCopyErrorW",
+    "SetupCopyOEMInfA", "SetupCopyOEMInfW", "SetupCreateDiskSpaceListA", "SetupCreateDiskSpaceListW",
+    "SetupDecompressOrCopyFileA", "SetupDecompressOrCopyFileW", "SetupDefaultQueueCallback", "SetupDefaultQueueCallbackA",
+    "SetupDefaultQueueCallbackW", "SetupDeleteErrorA", "SetupDeleteErrorW", "SetupDestroyDiskSpaceList",
+    "SetupDiClassGuidsFromNameA", "SetupDiClassGuidsFromNameExA", "SetupDiClassGuidsFromNameExW", "SetupDiClassGuidsFromNameW",
+    "SetupDiClassNameFromGuidA", "SetupDiClassNameFromGuidExA", "SetupDiClassNameFromGuidExW", "SetupDiClassNameFromGuidW",
+    "SetupDiGetActualSectionToInstallA", "SetupDiGetActualSectionToInstallExA", "SetupDiGetActualSectionToInstallExW", "SetupDiGetActualSectionToInstallW",
+    "SetupDiGetClassDescriptionA", "SetupDiGetClassDescriptionExA", "SetupDiGetClassDescriptionExW", "SetupDiGetClassDescriptionW",
+    "SetupDiGetINFClassA", "SetupDiGetINFClassW", "SetupDiInstallClassA", "SetupDiInstallClassExA",
+    "SetupDiInstallClassExW", "SetupDiInstallClassW", "SetupDuplicateDiskSpaceListA", "SetupDuplicateDiskSpaceListW",
+    "SetupFreeSourceListA", "SetupFreeSourceListW", "SetupGetBackupInformationA", "SetupGetBackupInformationW",
+    "SetupGetFileCompressionInfoA", "SetupGetFileCompressionInfoExA", "SetupGetFileCompressionInfoExW", "SetupGetFileCompressionInfoW",
+    "SetupGetFileQueueCount", "SetupGetFileQueueFlags", "SetupGetInfFileListA", "SetupGetInfFileListW",
+    "SetupGetInfInformationA", "SetupGetInfInformationW", "SetupGetInfSections", "SetupGetNonInteractiveMode",
+    "SetupGetSourceFileLocationA", "SetupGetSourceFileLocationW", "SetupGetSourceFileSizeA", "SetupGetSourceFileSizeW",
+    "SetupGetSourceInfoA", "SetupGetSourceInfoW", "SetupGetTargetPathA", "SetupGetTargetPathW",
+    "SetupInitDefaultQueueCallback", "SetupInitDefaultQueueCallbackEx", "SetupInitializeFileLogA", "SetupInitializeFileLogW",
+    "SetupInstallFileA", "SetupInstallFileExA", "SetupInstallFileExW", "SetupInstallFileW",
+    "SetupInstallFilesFromInfSectionA", "SetupInstallFilesFromInfSectionW", "SetupInstallFromInfSectionA", "SetupInstallFromInfSectionW",
+    "SetupInstallServicesFromInfSectionA", "SetupInstallServicesFromInfSectionExA", "SetupInstallServicesFromInfSectionExW", "SetupInstallServicesFromInfSectionW",
+    "SetupIterateCabinetA", "SetupIterateCabinetW", "SetupLogErrorA", "SetupLogErrorW",
+    "SetupLogFileA", "SetupLogFileW", "SetupOpenFileQueue", "SetupOpenLog",
+    "SetupOpenMasterInf", "SetupPrepareQueueForRestoreA", "SetupPrepareQueueForRestoreW", "SetupPromptForDiskA",
+    "SetupPromptForDiskW", "SetupQueryDrivesInDiskSpaceListA", "SetupQueryDrivesInDiskSpaceListW", "SetupQueryFileLogA",
+    "SetupQueryFileLogW", "SetupQueryInfFileInformationA", "SetupQueryInfFileInformationW", "SetupQueryInfOriginalFileInformationA",
+    "SetupQueryInfOriginalFileInformationW", "SetupQueryInfVersionInformationA", "SetupQueryInfVersionInformationW", "SetupQuerySourceListA",
+    "SetupQuerySourceListW", "SetupQuerySpaceRequiredOnDriveA", "SetupQuerySpaceRequiredOnDriveW", "SetupQueueCopyA",
+    "SetupQueueCopyIndirectA", "SetupQueueCopyIndirectW", "SetupQueueCopySectionA", "SetupQueueCopySectionW",
+    "SetupQueueCopyW", "SetupQueueDefaultCopyA", "SetupQueueDefaultCopyW", "SetupQueueDeleteA",
+    "SetupQueueDeleteSectionA", "SetupQueueDeleteSectionW", "SetupQueueDeleteW", "SetupQueueRenameA",
+    "SetupQueueRenameSectionA", "SetupQueueRenameSectionW", "SetupQueueRenameW", "SetupRemoveFileLogEntryA",
+    "SetupRemoveFileLogEntryW", "SetupRemoveFromDiskSpaceListA", "SetupRemoveFromDiskSpaceListW", "SetupRemoveFromSourceListA",
+    "SetupRemoveFromSourceListW", "SetupRemoveInstallSectionFromDiskSpaceListA", "SetupRemoveInstallSectionFromDiskSpaceListW", "SetupRemoveSectionFromDiskSpaceListA",
+    "SetupRemoveSectionFromDiskSpaceListW", "SetupRenameErrorA", "SetupRenameErrorW", "SetupScanFileQueue",
+    "SetupScanFileQueueA", "SetupScanFileQueueW", "SetupSetDirectoryIdExA", "SetupSetDirectoryIdExW",
+    "SetupSetFileQueueAlternatePlatformA", "SetupSetFileQueueAlternatePlatformW", "SetupSetFileQueueFlags", "SetupSetNonInteractiveMode",
+    "SetupSetPlatformPathOverrideA", "SetupSetPlatformPathOverrideW", "SetupSetSourceListA", "SetupSetSourceListW",
+    "SetupTermDefaultQueueCallback", "SetupTerminateFileLog", "SetupUninstallNewlyCopiedInfs", "SetupUninstallOEMInfA",
+    "SetupUninstallOEMInfW", "SetupVerifyInfFileA", "SetupVerifyInfFileW", "UnicodeToMultiByte",
+    "pSetupAccessRunOnceNodeList", "pSetupAddMiniIconToList", "pSetupAddTagToGroupOrderListEntry", "pSetupCaptureAndConvertAnsiArg",
+    "pSetupCenterWindowRelativeToParent", "pSetupConcatenatePaths", "pSetupDestroyRunOnceNodeList", "pSetupDoesUserHavePrivilege",
+    "pSetupDuplicateString", "pSetupEnablePrivilege", "pSetupFree", "pSetupGuidFromString",
+    "pSetupHandleFailedVerification", "pSetupInstallCatalog", "pSetupIsGuidNull", "pSetupIsLocalSystem",
+    "pSetupIsUserAdmin", "pSetupMakeSurePathExists", "pSetupMalloc", "pSetupModifyGlobalFlags",
+    "pSetupMultiByteToUnicode", "pSetupOpenAndMapFileForRead", "pSetupOutOfMemory", "pSetupQueryMultiSzValueToArray",
+    "pSetupRealloc", "pSetupRegistryDelnode", "pSetupRetrieveServiceConfig", "pSetupShouldDeviceBeExcluded",
+    "pSetupStringFromGuid", "pSetupUnicodeToMultiByte", "pSetupUnmapAndCloseFile", "pSetupVerifyCatalogFile",
+    "pSetupVerifyQueuedCatalogs", "pSetupWriteLogEntry", "pSetupWriteLogError",
+    /* end of batch 112 */
+    /* batch 113: SETUPAPI's module, LZ32 as KERNEL32, RtlIsTextUnicode */
+    "GetExpandedNameA", "GetExpandedNameW", "LZInit", "LZOpenFileA", "LZOpenFileW", "LZCopy", "CopyLZFile", "LZRead", "LZSeek", "LZStart", "LZDone", "RtlIsTextUnicode", "I_ScPnPGetServiceName",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

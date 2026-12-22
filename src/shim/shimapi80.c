@@ -129,8 +129,9 @@ static LONG fix80(HWND h, int i, LONG v, int cls)
     return v;
 }
 
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
+int rexsh_dlgproc(HWND h, LONG set, int doset, LONG *old);     /* shimapi25.c: the procedure behind the dialog relay */
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
 
@@ -232,6 +233,7 @@ static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
 static const char P_SIZE80[] = "RexLastSize", P_AT80[] = "RexLastPlace", P_SEEN80[] = "RexSizeSeen";
 typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
 LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
+HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
@@ -239,6 +241,11 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     if (m == 0x0317) {                                   /* WM_PRINT: Windows 95 / NT 4.0 */
         *r = rexsh_print(h, (HDC)w, (DWORD)l, IsWindowUnicode(h) ? (RX80_SEND)SendMessageW : (RX80_SEND)SendMessageA);
         return 1;
+    }
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC) {      /* the colours Windows 95 gives controls (shimapi145.c) */
+        HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l);
+        if (b) { *r = (LRESULT)b; return 1; }
+        return 0;
     }
     if (m == 0x0080) {                                   /* WM_SETICON */
         const char *p = w ? P_IBIG80 : P_ISMALL80;
@@ -329,6 +336,7 @@ int rexsh_wndproc_override(const char *name)
 {
     if (!nt3x80()) return 0;
     return !lstrcmpA(name, "SetWindowLongW") || !lstrcmpA(name, "SetWindowLongA") ||
+           !lstrcmpA(name, "GetWindowLongW") || !lstrcmpA(name, "GetWindowLongA") ||
            !lstrcmpA(name, "SetClassLongW") || !lstrcmpA(name, "SetClassLongA") ||
            !lstrcmpA(name, "RegisterClassW") || !lstrcmpA(name, "RegisterClassA") ||
            !lstrcmpA(name, "RegisterClassExW") || !lstrcmpA(name, "RegisterClassExA") ||

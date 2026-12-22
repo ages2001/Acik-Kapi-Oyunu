@@ -1,7 +1,8 @@
 /*
  * tmptest.c - TMPTEST.EXE: GetTempFileName and names that are taken, by files
  *             and by folders; then what installers do with such a name (delete
- *             the file, make a folder of that name)
+ *             the file, make a folder of that name); a folder that held long
+ *             names and is emptied has to go
  * by ages2001
  *
  *   TMPTEST X:\DIR\OUT.TXT       works in X:\DIR\TT
@@ -41,6 +42,14 @@ int main(int c, char **v)
     for (i = n + 1; i < n + 3; i++) { wsprintfA(x, "%s\\zzz%x.tmp", d, i); h = CreateFileA(x, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); CloseHandle(h); }
     one(o, d, "next two are files", 0); one(o, d, "again", 1);
     h = CreateFileA(d, GENERIC_READ, 0, NULL, CREATE_NEW, 0, NULL); fprintf(o, "CreateFile(CREATE_NEW) on a folder: %d err %lu\n", h != INVALID_HANDLE_VALUE, GetLastError());
+    for (k = 0; k < 2; k++) {
+        WCHAR w[300]; BOOL r;
+        wsprintfA(b, "%s\\LF", d); fprintf(o, "folder %s: made %d", b, CreateDirectoryA(b, NULL));
+        for (i = 0; i < 2; i++) { wsprintfA(x, "%s\\%s", b, i ? "another long name.sft" : "a long file name.mvx"); h = CreateFileA(x, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); fprintf(o, ", file %d", h != INVALID_HANDLE_VALUE); CloseHandle(h); }
+        MultiByteToWideChar(CP_ACP, 0, b, -1, w, 300);
+        fprintf(o, ", delete %d", DeleteFileA(x)); SetLastError(0); r = k ? RemoveDirectoryW(w) : RemoveDirectoryA(b); fprintf(o, ", RemoveDirectory%c with one left %d (%lu)", k ? 'W' : 'A', r, GetLastError());
+        wsprintfA(x, "%s\\a long file name.mvx", b); fprintf(o, ", delete %d", DeleteFileA(x)); SetLastError(0); r = k ? RemoveDirectoryW(w) : RemoveDirectoryA(b); fprintf(o, ", then %d (%lu), attributes %lx\n", r, r ? 0 : GetLastError(), GetFileAttributesA(b));
+    }
     fprintf(o, "done\n"); fclose(o);
     return 0;
 }

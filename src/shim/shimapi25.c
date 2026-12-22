@@ -100,6 +100,17 @@ static int subst25(const WCHAR *face)
     }
     return ok;
 }
+/* A dialog that is a page of another one (DS_CONTROL, Windows 95) has no title
+ * bar whatever its template says: USER32 takes WS_CAPTION and WS_SYSMENU away.
+ * NT 3.x does not know the style (the licence page of NSIS installers had an
+ * empty title bar and hid what lies below it). */
+#define RX_DS_CONTROL 0x0400
+static DWORD style25(DWORD style)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || !(style & RX_DS_CONTROL)) return style;
+    return style & ~(DWORD)(WS_CAPTION | WS_SYSMENU);
+}
 static const WCHAR *face25(const WCHAR *f)
 {
     static const WCHAR sans[] = { 'M','S',' ','S','a','n','s',' ','S','e','r','i','f',0 };
@@ -130,7 +141,7 @@ static void *classic25(const void *tmpl, RX_DLG *d)
         p = b + 4 + 4;                                   /* dlgVer, signature, helpID */
         ex = *(const DWORD *)p; style = *(const DWORD *)(p + 4); n = *(const WORD *)(p + 8);
         d->center = (style & RX_DS_CENTER) != 0;
-        put32(&o, style & ~(DWORD)RX_DS_FIXEDSYS); put32(&o, ex & known); put16(&o, n);
+        put32(&o, style25(style) & ~(DWORD)RX_DS_FIXEDSYS); put32(&o, ex & known); put16(&o, n);
         put25(&o, p + 10, 8);                            /* x, y, cx, cy */
         p += 18;
         q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;       /* menu */
@@ -186,10 +197,14 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
     return TRUE;
 }
 void rexsh_mlbuttons(HWND dlg);
+int rexsh_app40(void);                                          /* shimapi145.c */
+int rexsh_edit_static(HWND c);
+HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
+ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl);   /* shimapi143.c: Windows 95's static control on NT 3.x */
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r;
+    RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r; int look;
     if (!d) {
         d = (RX_DLG *)TlsGetValue(g_tls);
         if (!d) return FALSE;
@@ -220,7 +235,10 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
         l = d->lp;
     }
+    look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();
+    if (look && m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */
     r = d->proc ? d->proc(h, m, w, l) : FALSE;
+    if (look && !r) r = (INT_PTR)rexsh_look3d(m, (HDC)w, (HWND)l);                               /* shimapi145.c: Windows 95's dialog colours */
     if (m == WM_GETFONT && !r && d->font) { SetWindowLongA(h, DWL_MSGRESULT, (LONG)(LONG_PTR)d->font); return TRUE; }
     if (m == WM_NCDESTROY) {
         RemovePropA(h, g_prop);
@@ -229,6 +247,18 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         free25(d);
     }
     return r;
+}
+
+/* DWL_DLGPROC of a relayed dialog: the program's procedure behind the relay
+ * (shimapi145.c, shimapi80.c).  0: not one of them. */
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
+int rexsh_dlgproc(HWND h, LONG set, int doset, LONG *old)
+{
+    RX_DLG *d = h ? (RX_DLG *)GetPropA(h, g_prop) : NULL;
+    if (!d) return 0;
+    *old = (LONG)rexsh_wndproc_unthunk((ULONG_PTR)d->proc);
+    if (doset) d->proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)set);
+    return 1;
 }
 
 /* Can the host create an extended dialog itself? */
@@ -347,7 +377,8 @@ static void cc25(const void *tmpl)
 /* 3D edges on Windows NT 3.x: a control whose template gives it only
  * WS_EX_CLIENTEDGE / WS_EX_STATICEDGE (the frame of edit and list boxes since
  * Windows 95) has no frame there - white on a white dialog.  A copy of the
- * template with WS_BORDER for those controls; NULL when none needs it. */
+ * template with WS_BORDER for those controls (and, for a classic template,
+ * without the title bar of a DS_CONTROL dialog); NULL when none needs it. */
 static int nt3x25(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
 static void *edge25(const void *tmpl)
 {
@@ -367,18 +398,19 @@ static void *edge25(const void *tmpl)
             /* ... and a static control with SS_SUNKEN (0x1000, Windows 95): NT 3.x's
              * static draws no frame for it (GPU-Z's value fields were not there) */
             int sunken = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0082 && (st & 0x1000);
-            if (((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME))) item[k++] = p;
+            if (((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME)) && k < 512) item[k++] = p;
         }
         p += ex ? 24 : 18;
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;
     }
-    if (!k) return NULL;
+    if (!k && (ex || style25(style) == style)) return NULL;
     len = (SIZE_T)(p - base);
     c = (BYTE *)mem25(len + 4);
     if (!c) return NULL;
     memcpy(c, base, len);
     for (i = 0; i < k; i++) *(DWORD *)(c + (item[i] - base) + (ex ? 8 : 0)) |= WS_BORDER;
+    if (!ex) *(DWORD *)c = style25(style);
     return c;
 }
 
@@ -410,7 +442,6 @@ static int ml25(const void *tmpl)
 int rexsh_dlgnav_on(void);
 int rexsh_dlgnav_msg(MSG *m);
 /* one dialog from a template in memory; modal or not, A or W */
-ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
     RX_DLG *d; void *conv = NULL, *edged = NULL; const void *use = tmpl; INT_PTR r; int ml = 0, st = 0;
@@ -418,7 +449,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (tmpl) cc25(tmpl);
     if (tmpl) { void *e = edge25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
     if (tmpl) { ml = ml25(tmpl); st = rexsh_dlgstatics(NULL, hi, tmpl); }
-    if (!tmpl || (!noex25() && !ml && !st)) {
+    if (!tmpl || (!noex25() && !ml && !st && !rexsh_app40())) {
         if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
         else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
         if (edged) free25(edged);

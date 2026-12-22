@@ -634,40 +634,40 @@ static void typename50(const WCHAR *path, DWORD a, WCHAR *out, int cap)
     wcpy50(out + k, L" File", cap - k);
 }
 /* "file,index" of the type's DefaultIcon, else the icon of its program */
-static HICON typeicon50(const WCHAR *path)
+HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);          /* shimapi146.c: in the size asked for */
+static HICON one50(const WCHAR *file, int idx, int sz)
 {
     typedef HICON (WINAPI *XI)(HINSTANCE, LPCSTR, UINT);
+    XI xi = (XI)host50("SHELL32.DLL", "ExtractIconA"); char a[MAX_PATH]; HICON ic = rexsh_extract_icon(file, idx, sz, sz);
+    if (ic) return ic;
+    if (!xi || idx < 0) return NULL;                   /* negative: a resource id, not for ExtractIcon */
+    w2a50(file, a, MAX_PATH);
+    ic = xi(GetModuleHandleA(NULL), a, (UINT)idx);
+    return (UINT_PTR)ic > 1 ? ic : NULL;
+}
+static HICON typeicon50(const WCHAR *path, int sz, int nofile)     /* nofile: only the name counts (SHGFI_USEFILEATTRIBUTES) */
+{
     typedef HINSTANCE (WINAPI *FE)(LPCSTR, LPCSTR, LPSTR);
-    XI xi = (XI)host50("SHELL32.DLL", "ExtractIconA");
     FE fe = (FE)host50("SHELL32.DLL", "FindExecutableA");
-    const WCHAR *e = ext50(path); char pid[128], key[160], val[MAX_PATH + 16], a[MAX_PATH];
+    const WCHAR *e = ext50(path); char pid[128], key[160], val[MAX_PATH + 16], a[MAX_PATH]; WCHAR w[MAX_PATH];
     LONG n = sizeof val; HICON ic;
-    if (!xi) return NULL;
-    if (e && (wieq50(e, L".exe") || wieq50(e, L".dll") || wieq50(e, L".ico"))) {
-        w2a50(path, a, MAX_PATH);
-        ic = xi(GetModuleHandleA(NULL), a, 0);
-        return (UINT_PTR)ic > 1 ? ic : NULL;
-    }
+    if (e && (wieq50(e, L".exe") || wieq50(e, L".dll") || wieq50(e, L".ico"))) return nofile ? NULL : one50(path, 0, sz);
     if (e && progid50(e, pid, sizeof pid)) {
         wsprintfA(key, "%s\\DefaultIcon", pid);
         if (RegQueryValueA(HKEY_CLASSES_ROOT, key, val, &n) == ERROR_SUCCESS && val[0]) {
             char *c = strrchr(val, ','); int idx = 0;
             if (c) { *c = 0; idx = atoi(c + 1); }
             if (val[0] == '"') { memmove(val, val + 1, strlen(val)); c = strchr(val, '"'); if (c) *c = 0; }
-            if (idx >= 0) {                            /* negative: a resource id, not for ExtractIcon */
-                ic = xi(GetModuleHandleA(NULL), val, (UINT)idx);
-                if ((UINT_PTR)ic > 1) return ic;
-            }
+            a2w50(val, w, MAX_PATH);
+            ic = one50(w, idx, sz);
+            if (ic) return ic;
         }
     }
     if (fe) {
         char exe[MAX_PATH];
         w2a50(path, a, MAX_PATH);
         exe[0] = 0;
-        if ((UINT_PTR)fe(a, NULL, exe) > 32 && exe[0]) {
-            ic = xi(GetModuleHandleA(NULL), exe, 0);
-            if ((UINT_PTR)ic > 1) return ic;
-        }
+        if ((UINT_PTR)fe(a, NULL, exe) > 32 && exe[0]) { a2w50(exe, w, MAX_PATH); ic = one50(w, 0, sz); if (ic) return ic; }
     }
     return NULL;
 }
@@ -689,7 +689,8 @@ static int iladd50(int sm, HICON ic)
     int k;
     if (!cr || !rp) return -1;
     if (!il50[sm]) {                                   /* made on first use, with the stock icons */
-        il50[sm] = cr(sm ? 16 : 32, sm ? 16 : 32, 0x0001 | 0x0004 /* ILC_MASK | ILC_COLOR4 */, 8, 8);
+        /* (ReactOS's: 32 bits, so icons keep their colours and alpha) */
+        il50[sm] = cr(sm ? 16 : 32, sm ? 16 : 32, 0x0001 | (cc[0] == 'R' ? 0x0020 : 0x0004) /* ILC_MASK | ILC_COLOR32, ILC_COLOR4 */, 8, 8);
         if (!il50[sm]) return -1;
         for (k = 0; k < I50_N; k++) ilstock50[sm][k] = rp(il50[sm], -1, stock50(k, sm));
     }
@@ -795,7 +796,7 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     if (fl & (F50_ICON | F50_SYSINDEX | F50_ICONLOC)) {
         if (isroot) stock = I50_DRIVE;
         else if (isdir) stock = (fl & F50_OPEN) ? I50_OPEN : I50_FOLDER;
-        else if (!(fl & F50_USEATTR)) ic = typeicon50(path);
+        else ic = typeicon50(path, sm ? 16 : 32, (fl & F50_USEATTR) != 0);
         if (stock < 0 && !ic) {
             const WCHAR *e = ext50(path);
             stock = (e && (wieq50(e, L".exe") || wieq50(e, L".com"))) ? I50_EXE : I50_DOC;
