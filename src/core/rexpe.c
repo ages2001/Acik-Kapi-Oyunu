@@ -244,6 +244,8 @@ static int put_zero(FILE *of, u32 n)
     for (; n; n -= k) { k = n > sizeof z ? (u32)sizeof z : n; if (fwrite(z, 1, k, of) != k) return 0; }
     return 1;
 }
+static int g_keeptail;
+void rexpe_set_keeptail(int on) { g_keeptail = on; }
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 /* the changed image as a new file with one section more: the bytes in memory,
@@ -252,6 +254,14 @@ void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 static int pe_put(PEV *v, const char *infile, const char *outfile, u32 at, const void *data, u32 len, u32 raw)
 {
     FILE *of, *f = NULL; int ok; long left = v->size - v->mem; u8 *cb = NULL; size_t k;
+    if (left > 0 && g_keeptail) {
+        of = fopen(outfile, "r+b");
+        if (!of) return REXPE_ERR_WRITE;
+        ok = fwrite(v->base, 1, (size_t)v->mem, of) == (size_t)v->mem && !fseek(of, v->size, SEEK_SET) &&
+             put_zero(of, at - (u32)v->size) && fwrite(data, 1, len, of) == len && put_zero(of, raw - len);
+        if (fclose(of)) ok = 0;
+        return ok ? REXPE_OK : REXPE_ERR_WRITE;
+    }
     if (left > 0) {                          /* (an input that is also the output would be gone by then) */
         const char *a = infile, *b = outfile;
         while (*a && *a == *b) { a++; b++; }
