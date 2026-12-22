@@ -16,9 +16,7 @@
  *             fibers, NT 3.51+ / 98+), volume enumeration and process
  *             snapshots (documented "not supported" results)
  *   rpcrt4    UuidCreateSequential (a random UUID, RPC_S_UUID_LOCAL_ONLY)
- *   ws2_32    WSASend / WSARecv / WSASendTo / WSARecvFrom / WSAConnect /
- *             WSASocketA / WSAStringToAddressW / WSADuplicateSocketW over
- *             Winsock 1.1 (WSOCK32 on NT 3.x / 95), without overlapped I/O
+ *   ws2_32    WSAStringToAddressW (Winsock 2's data calls: shimapi183.c)
  *   iphlpapi  if_nametoindex / if_indextoname / GetIfTable2Ex /
  *             ConvertInterfaceLuidToNameW (no interface table)
  *   crypt32   the certificate-store enumeration OpenSSL's CAPI engine uses
@@ -578,72 +576,6 @@ static FARPROC sk13(const char *fn)
     return f ? f : host13("WSOCK32.DLL", fn);
 }
 static int wsaerr13(int e) { typedef void (WINAPI *P)(int); P s = (P)sk13("WSASetLastError"); if (s) s(e); return -1; }
-REXAPI int WINAPI rex_WSASend(UINT_PTR s, RX13_WSABUF *b, DWORD n, LPDWORD sent, DWORD fl, LPVOID ov, LPVOID cr)
-{
-    typedef int (WINAPI *P)(UINT_PTR, const char *, int, int);
-    P snd = (P)sk13("send"); DWORD i, tot = 0;
-    if (ov || cr) return wsaerr13(10045);          /* WSAEOPNOTSUPP: no overlapped sockets */
-    if (!snd) return wsaerr13(10045);
-    for (i = 0; i < n; i++) {
-        int r = snd(s, b[i].buf, (int)b[i].len, (int)fl);
-        if (r < 0) return -1;
-        tot += (DWORD)r;
-        if ((ULONG)r < b[i].len) break;
-    }
-    if (sent) *sent = tot;
-    return 0;
-}
-REXAPI int WINAPI rex_WSASendTo(UINT_PTR s, RX13_WSABUF *b, DWORD n, LPDWORD sent, DWORD fl, const void *to, int tl, LPVOID ov, LPVOID cr)
-{
-    typedef int (WINAPI *P)(UINT_PTR, const char *, int, int, const void *, int);
-    P st = (P)sk13("sendto");
-    int r;
-    if (ov || cr || !st || n < 1) return wsaerr13(10045);
-    r = st(s, b[0].buf, (int)b[0].len, (int)fl, to, tl);
-    if (r < 0) return -1;
-    if (sent) *sent = (DWORD)r;
-    return 0;
-}
-REXAPI int WINAPI rex_WSARecv(UINT_PTR s, RX13_WSABUF *b, DWORD n, LPDWORD got, LPDWORD fl, LPVOID ov, LPVOID cr)
-{
-    typedef int (WINAPI *P)(UINT_PTR, char *, int, int);
-    P rcv = (P)sk13("recv");
-    int r;
-    if (ov || cr || !rcv || n < 1) return wsaerr13(10045);
-    r = rcv(s, b[0].buf, (int)b[0].len, fl ? (int)*fl : 0);
-    if (r < 0) return -1;
-    if (got) *got = (DWORD)r;
-    if (fl) *fl = 0;
-    return 0;
-}
-REXAPI int WINAPI rex_WSARecvFrom(UINT_PTR s, RX13_WSABUF *b, DWORD n, LPDWORD got, LPDWORD fl, void *from, int *fl2, LPVOID ov, LPVOID cr)
-{
-    typedef int (WINAPI *P)(UINT_PTR, char *, int, int, void *, int *);
-    P rf = (P)sk13("recvfrom");
-    int r;
-    if (ov || cr || !rf || n < 1) return wsaerr13(10045);
-    r = rf(s, b[0].buf, (int)b[0].len, fl ? (int)*fl : 0, from, fl2);
-    if (r < 0) return -1;
-    if (got) *got = (DWORD)r;
-    if (fl) *fl = 0;
-    return 0;
-}
-REXAPI int WINAPI rex_WSAConnect(UINT_PTR s, const void *a, int l, PVOID cd, PVOID cdr, PVOID sq, PVOID gq)
-{
-    typedef int (WINAPI *P)(UINT_PTR, const void *, int);
-    P c = (P)sk13("connect");
-    (void)cd; (void)cdr; (void)sq; (void)gq;
-    return c ? c(s, a, l) : wsaerr13(10045);
-}
-REXAPI UINT_PTR WINAPI rex_WSASocketA(int af, int type, int proto, PVOID info, UINT g, DWORD fl)
-{
-    typedef UINT_PTR (WINAPI *P)(int, int, int);
-    P so = (P)sk13("socket");
-    (void)info; (void)g; (void)fl;
-    return so ? so(af, type, proto) : (UINT_PTR)~0;
-}
-REXAPI int WINAPI rex_WSADuplicateSocketW(UINT_PTR s, DWORD pid, PVOID info)
-{ (void)s; (void)pid; (void)info; return wsaerr13(10022 /* WSAEINVAL */); }
 /* "a.b.c.d" / "a.b.c.d:port" into a sockaddr_in (IPv4 only on Winsock 1.1) */
 REXAPI int WINAPI rex_WSAStringToAddressW(LPWSTR str, int fam, PVOID info, BYTE *sa, LPINT len)
 {

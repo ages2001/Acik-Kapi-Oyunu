@@ -3159,7 +3159,6 @@ msvfw32.dll    ICMThunk32                                   no prototype in the 
 msvfw32.dll    ICSeqCompressFrameEnd                        returns void
 mswsock.dll    EnumProtocolsA                               no prototype in the headers
 mswsock.dll    EnumProtocolsW                               no prototype in the headers
-mswsock.dll    GetAcceptExSockaddrs                         returns void
 mswsock.dll    GetAddressByNameA                            no prototype in the headers
 mswsock.dll    GetAddressByNameW                            no prototype in the headers
 mswsock.dll    GetNameByTypeA                               no prototype in the headers
@@ -6489,7 +6488,6 @@ ws2_32.dll     WspiapiQueryDNS                              no prototype in the 
 ws2_32.dll     WspiapiStrdup                                no prototype in the headers
 wsock32.dll    EnumProtocolsA                               no prototype in the headers
 wsock32.dll    EnumProtocolsW                               no prototype in the headers
-wsock32.dll    GetAcceptExSockaddrs                         returns void
 wsock32.dll    GetAddressByNameA                            no prototype in the headers
 wsock32.dll    GetAddressByNameW                            no prototype in the headers
 wsock32.dll    GetNameByTypeA                               no prototype in the headers

@@ -774,6 +774,8 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumFontFamiliesW",
     /* batch 108: font names of later systems, GDI+ halftone palette */
     "GdipCreateHalftonePalette",
+    /* batch 183: Winsock 2 on Winsock 1.1 */
+    "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup", "AcceptEx", "GetAcceptExSockaddrs", "WSAEnumNetworkEvents", "WSAWaitForMultipleEvents", "WSAGetOverlappedResult", "WSARecvDisconnect", "WSAPoll", "WSAEnumProtocolsA", "WSAEnumProtocolsW", "RexSock11",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

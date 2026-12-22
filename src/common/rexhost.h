@@ -645,10 +645,27 @@ static int rexh_objns(const char *fn)
     for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
     return 0;
 }
+/* shimapi183.c: Winsock 2 on a system with Winsock 1.1 only (NT 3.x, Windows 95):
+ * the calls WSOCK32 has too go through REXSHIM's layer when the program imports
+ * WS2_32.  1 = take it, 0 = leave it, -1 = not one of these names.  (Another
+ * DLL's "connect" or "send" is that DLL's.) */
+static int rexh_sock11(const char *dll, const char *fn)
+{
+    static const char *const n[] = { "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
+        "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket",
+        "WSAAsyncSelect", "WSAStartup", NULL };
+    static int no = -1; int i;
+    for (i = 0; n[i] && lstrcmpA(n[i], fn); i++) ;
+    if (!n[i]) return -1;
+    if (lstrcmpiA(dll, "ws2_32.dll") && lstrcmpiA(dll, "ws2_32")) return lstrcmpiA(dll, "wsock32.dll") ? 0 : -1;
+    if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
+    return no ? 1 : -1;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
+    if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

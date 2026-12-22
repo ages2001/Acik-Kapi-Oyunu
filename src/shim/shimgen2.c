@@ -1815,7 +1815,6 @@ PVOID WINAPI rexb_ICOpenFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void
 PVOID WINAPI rexb_ICSeqCompressFrame(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 BOOL WINAPI rexb_ICSeqCompressFrameStart(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- mswsock.dll ---- */
-BOOL WINAPI rexb_AcceptEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_TransmitFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* ---- ncrypt.dll ---- */
 LONG WINAPI rexb_NCryptCreateClaim(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
@@ -3649,10 +3648,6 @@ int WINAPI rexb_WSAEnumNameSpaceProvidersA(DWORD a0, DWORD a1) { (void)a0; (void
 int WINAPI rexb_WSAEnumNameSpaceProvidersExA(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSAEnumNameSpaceProvidersExW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSAEnumNameSpaceProvidersW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_WSAEnumNetworkEvents(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_WSAEnumProtocolsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_WSAEnumProtocolsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-BOOL WINAPI rexb_WSAGetOverlappedResult(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_WSAGetQOSByName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 int WINAPI rexb_WSAGetServiceClassInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSAGetServiceClassInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
@@ -3662,14 +3657,11 @@ int WINAPI rexb_WSAInstallServiceClassA(DWORD a0) { (void)a0; SetLastError(ERROR
 int WINAPI rexb_WSAInstallServiceClassW(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 UINT_PTR WINAPI rexb_WSAJoinLeaf(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT_PTR)~0 /* INVALID_SOCKET */; }
 int WINAPI rexb_WSANSPIoctl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_WSAPoll(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSAProviderConfigChange(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_WSARecvDisconnect(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSARemoveServiceClass(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSASendMsg(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSASetServiceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSASetServiceW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_WSAWaitForMultipleEvents(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1 /* SOCKET_ERROR */; }
 /* ---- wtsapi32.dll ---- */
 BOOL WINAPI rexb_WTSConnectSessionA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 BOOL WINAPI rexb_WTSConnectSessionW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }

@@ -18,7 +18,6 @@
  *   ole32     CoFileTimeNow, CoGetCurrentProcess, CLSIDFromProgID,
  *             GetHGlobalFromStream (hosts without OLE32)
  *   winsock   WSACreateEvent, WSACloseEvent, WSASetEvent, WSAResetEvent,
- *             WSAEventSelect, WSASendDisconnect, WSADuplicateSocketA,
  *             WSAStringToAddressA, WSAAddressToStringA / W (Winsock 1.1)
  *   shell32   SHCreateDirectory, SHCreateDirectoryExA / W, SHGetSettings
  *   others    ImageNtHeader, GetModuleInformation, StrCmpLogicalW,
@@ -431,30 +430,6 @@ REXAPI BOOL WINAPI rex_WSASetEvent(HANDLE e)
 REXAPI BOOL WINAPI rex_WSAResetEvent(HANDLE e)
 { typedef BOOL (WINAPI *P)(HANDLE); P h = (P)host19("WS2_32.DLL", "WSAResetEvent"); return h ? h(e) : ResetEvent(e); }
 /* Winsock 1.1 signals through window messages (WSAAsyncSelect), not events */
-REXAPI int WINAPI rex_WSAEventSelect(UINT_PTR s, HANDLE e, long ev)
-{
-    typedef int (WINAPI *P)(UINT_PTR, HANDLE, long);
-    P h = (P)host19("WS2_32.DLL", "WSAEventSelect");
-    if (h) return h(s, e, ev);
-    return wsaerr19(10045 /* WSAEOPNOTSUPP */);
-}
-REXAPI int WINAPI rex_WSASendDisconnect(UINT_PTR s, PVOID data)
-{
-    typedef int (WINAPI *P)(UINT_PTR, PVOID);
-    typedef int (WINAPI *PS)(UINT_PTR, int);
-    P h = (P)host19("WS2_32.DLL", "WSASendDisconnect");
-    PS sd = (PS)sk19("shutdown");
-    (void)data;
-    if (h) return h(s, data);
-    return sd ? sd(s, 1 /* SD_SEND */) : wsaerr19(10045);
-}
-REXAPI int WINAPI rex_WSADuplicateSocketA(UINT_PTR s, DWORD pid, PVOID info)
-{
-    typedef int (WINAPI *P)(UINT_PTR, DWORD, PVOID);
-    P h = (P)host19("WS2_32.DLL", "WSADuplicateSocketA");
-    if (h) return h(s, pid, info);
-    return wsaerr19(10045);
-}
 int WINAPI rex_WSAStringToAddressW(LPWSTR str, int fam, PVOID info, BYTE *sa, LPINT len);    /* shimapi13.c */
 REXAPI int WINAPI rex_WSAStringToAddressA(LPSTR str, int fam, PVOID info, BYTE *sa, LPINT len)
 {

@@ -2778,6 +2778,36 @@ WintrustSetRegPolicyFlags                rexn_WintrustSetRegPolicyFlags
 EnumFontFamiliesW                        rex_EnumFontFamiliesW
 # shimapi108.c: font names of later systems, GDI+ halftone palette
 GdipCreateHalftonePalette                rex_GdipCreateHalftonePalette
+# shimapi183.c: Winsock 2 on Winsock 1.1
+accept                                   rex_accept
+bind                                     rex_bind
+closesocket                              rex_closesocket
+connect                                  rex_connect
+getpeername                              rex_getpeername
+getsockname                              rex_getsockname
+getsockopt                               rex_getsockopt
+ioctlsocket                              rex_ioctlsocket
+listen                                   rex_listen
+recv                                     rex_recv
+recvfrom                                 rex_recvfrom
+select                                   rex_select
+send                                     rex_send
+sendto                                   rex_sendto
+setsockopt                               rex_setsockopt
+shutdown                                 rex_shutdown
+socket                                   rex_socket
+WSAAsyncSelect                           rex_WSAAsyncSelect
+WSAStartup                               rex_WSAStartup
+AcceptEx                                 rex_AcceptEx
+GetAcceptExSockaddrs                     rex_GetAcceptExSockaddrs
+WSAEnumNetworkEvents                     rex_WSAEnumNetworkEvents
+WSAWaitForMultipleEvents                 rex_WSAWaitForMultipleEvents
+WSAGetOverlappedResult                   rex_WSAGetOverlappedResult
+WSARecvDisconnect                        rex_WSARecvDisconnect
+WSAPoll                                  rex_WSAPoll
+WSAEnumProtocolsA                        rex_WSAEnumProtocolsA
+WSAEnumProtocolsW                        rex_WSAEnumProtocolsW
+RexSock11                                rex_RexSock11
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -4561,7 +4591,6 @@ ICImageDecompress                                rexb_ICImageDecompress
 ICOpenFunction                                   rexb_ICOpenFunction
 ICSeqCompressFrame                               rexb_ICSeqCompressFrame
 ICSeqCompressFrameStart                          rexb_ICSeqCompressFrameStart
-AcceptEx                                         rexb_AcceptEx
 TransmitFile                                     rexb_TransmitFile
 NCryptCreateClaim                                rexb_NCryptCreateClaim
 NCryptDeriveKey                                  rexb_NCryptDeriveKey
@@ -6368,10 +6397,6 @@ WSAEnumNameSpaceProvidersA                       rexb_WSAEnumNameSpaceProvidersA
 WSAEnumNameSpaceProvidersExA                     rexb_WSAEnumNameSpaceProvidersExA
 WSAEnumNameSpaceProvidersExW                     rexb_WSAEnumNameSpaceProvidersExW
 WSAEnumNameSpaceProvidersW                       rexb_WSAEnumNameSpaceProvidersW
-WSAEnumNetworkEvents                             rexb_WSAEnumNetworkEvents
-WSAEnumProtocolsA                                rexb_WSAEnumProtocolsA
-WSAEnumProtocolsW                                rexb_WSAEnumProtocolsW
-WSAGetOverlappedResult                           rexb_WSAGetOverlappedResult
 WSAGetQOSByName                                  rexb_WSAGetQOSByName
 WSAGetServiceClassInfoA                          rexb_WSAGetServiceClassInfoA
 WSAGetServiceClassInfoW                          rexb_WSAGetServiceClassInfoW
@@ -6381,14 +6406,11 @@ WSAInstallServiceClassA                          rexb_WSAInstallServiceClassA
 WSAInstallServiceClassW                          rexb_WSAInstallServiceClassW
 WSAJoinLeaf                                      rexb_WSAJoinLeaf
 WSANSPIoctl                                      rexb_WSANSPIoctl
-WSAPoll                                          rexb_WSAPoll
 WSAProviderConfigChange                          rexb_WSAProviderConfigChange
-WSARecvDisconnect                                rexb_WSARecvDisconnect
 WSARemoveServiceClass                            rexb_WSARemoveServiceClass
 WSASendMsg                                       rexb_WSASendMsg
 WSASetServiceA                                   rexb_WSASetServiceA
 WSASetServiceW                                   rexb_WSASetServiceW
-WSAWaitForMultipleEvents                         rexb_WSAWaitForMultipleEvents
 WTSConnectSessionA                               rexb_WTSConnectSessionA
 WTSConnectSessionW                               rexb_WTSConnectSessionW
 WTSDisconnectSession                             rexb_WTSDisconnectSession

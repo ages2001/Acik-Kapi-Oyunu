@@ -48,6 +48,23 @@ only for certificates issued before a date are treated so.
 * Certificate revocation is checked only when the program asks for it.
 * The x64 build has not been made yet.
 
+## Winsock 2 on Winsock 1.1
+
+A program that imports WS2_32 on Windows NT 3.x or Windows 95 gets WSOCK32
+and, for everything Winsock 1.1 lacks or does differently, REXSHIM's layer
+(`src/shim/shimapi183.c`): `WSAEventSelect` / `WSAEnumNetworkEvents`,
+overlapped `WSARecv` / `WSASend` / `WSARecvFrom` / `WSASendTo` with events and
+completion ports, `ConnectEx` / `AcceptEx` (through `WSAIoctl`), `WSAPoll`,
+receive and send time-outs, `MSG_WAITALL`, `SO_PROTOCOL_INFO`, cancelling.
+A thread with a hidden window takes Winsock 1.1's window messages
+(`WSAAsyncSelect`) and moves the waiting operations on.  Not there: IPv6,
+completion routines on NT 3.1 (it has no way to queue one), sockets shared
+between processes, keep-alive times per socket, `TransmitFile`,
+`WSASendMsg` / `WSARecvMsg`, quality of service.
+
+`WS2TEST.EXE` (`src/test/ws2test.c`) checks 62 things over 127.0.0.1; all are
+right on Windows NT 3.1.
+
 ## Tests
 
 Seen on Windows NT 3.1 (QEMU, through an HTTP proxy with CONNECT):
