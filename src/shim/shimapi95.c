@@ -184,7 +184,13 @@ static int svccmd95(const WCHAR *img, char *out)
     }
     if (!sp || sp[0] == 0 || sp[1] != ':') return 0;
     wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
-    if (wl > 0 && wl < MAX_PATH && lstrlenA(sp) > wl && sp[wl] == '\\' && !nicmpa95(sp, win, wl)) return 0;
+    if (wl > 0 && wl < MAX_PATH && lstrlenA(sp) > wl && sp[wl] == '\\' && !nicmpa95(sp, win, wl)) {
+        /* the system's own: in the Windows folder itself or in SYSTEM32.  Other folders in it
+         * are other people's (C:\\WINNT\\Microsoft.NET\\Framework\\v2.0.50727\\mscorsvw.exe) */
+        const char *q = sp + wl + 1;
+        for (n = 0; q[n] && q[n] != '\\'; n++) ;
+        if (!q[n] || (n == 8 && !nicmpa95(q, "SYSTEM32", 8)) || (n == 6 && !nicmpa95(q, "SYSTEM", 6))) return 0;
+    }
     if (runldr95("/PREP", sp, &code)) rexsh_trace("service program: REXLDR /PREP", sp, code, 0);
     if (sp == f && !v31) return 0;                               /* a name the system knows; it takes quotes as well */
     if (lstrlenA(sp) + lstrlenA(args) >= 2 * MAX_PATH - 2) return 0;
