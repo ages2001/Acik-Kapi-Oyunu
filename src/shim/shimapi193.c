@@ -11,6 +11,9 @@
  *              one's own (credentials, blobs) is not there.
  *   propsys    InitPropVariantFromStringVector
  *   user32     IsWindowArranged: no window is "snapped" before Windows 10
+ *   dwrite     DWriteCreateFactory for DLLs that are bound to DWRITE.DLL when
+ *              they are loaded (Chrome's); who loads it by name gets REXDW.DLL
+ *              itself (REXCORE, include/rexdlls.h)
  *   userenv    EnterCriticalPolicySection, LeaveCriticalPolicySection: a real
  *              lock between the programs that ask
  *   uiautomationcore  UiaDisconnectProvider (no client holds one)
@@ -36,6 +39,7 @@
 #include "rexlegacy.h"
 
 #define REXAPI
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                    /* shimapi11.c */
 void WINAPI rex_CoTaskMemFree(LPVOID p);
 
@@ -170,6 +174,23 @@ REXAPI HRESULT WINAPI rex_InitPropVariantFromStringVector(const WCHAR *const *s,
     v->vt = 0x101F;                                             /* VT_VECTOR | VT_LPWSTR */
     v->n = n; v->p = a;
     return S_OK;
+}
+
+/* ---- dwrite ------------------------------------------------------------------------ */
+REXAPI HRESULT WINAPI rex_DWriteCreateFactory(int type, const GUID *iid, void **out)
+{
+    typedef HRESULT (WINAPI *P)(int, const GUID *, void **); typedef HMODULE (WINAPI *PN)(LPCSTR); static P f; static int asked; HMODULE m, c; PN need;
+    if (!asked) {
+        m = GetModuleHandleA("DWRITE.DLL");
+        if (!m) m = GetModuleHandleA("REXDW.DLL");
+        if (!m && (c = GetModuleHandleA("REXCORE.DLL")) != NULL && (need = (PN)GetProcAddress(c, "RexNeedDll")) != NULL) m = need("DWRITE.DLL");
+        if (m) f = (P)GetProcAddress(m, "DWriteCreateFactory");
+        asked = 1;
+        rexsh_trace("DWriteCreateFactory", m ? "" : "no DirectWrite", (DWORD)(ULONG_PTR)m, f != NULL);
+    }
+    if (f) return f(type, iid, out);
+    if (out) *out = NULL;
+    return (HRESULT)0x80004001L;                                /* E_NOTIMPL */
 }
 
 /* ---- user32, uiautomationcore, userenv ------------------------------------------ */
