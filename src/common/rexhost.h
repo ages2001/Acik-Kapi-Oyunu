@@ -859,6 +859,14 @@ static int rexh_clipbox(const char *fn)
 {
     return fn[0] == 'G' && LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(fn, "GetClipBox");
 }
+/* the number of the caret's timer message on NT 3.x (shimapi361.c) */
+static int rexh_caret(const char *fn)
+{
+    static const char *const n[] = { "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA" }; int i; DWORD v = GetVersion();
+    if ((fn[0] != 'P' && fn[0] != 'G' && fn[0] != 'D') || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    for (i = 0; i < 6; i++) if (!rexl_ncmp(fn, n[i])) return 1;
+    return 0;
+}
 /* window properties named by a global atom on NT 3.x (shimapi188.c) */
 static int rexh_prop(const char *fn)
 {
@@ -915,7 +923,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn))) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn) || rexh_caret(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

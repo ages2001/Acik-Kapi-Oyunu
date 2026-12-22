@@ -97,7 +97,9 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
-             ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", "")]
+             ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", ""),
+             # the running object table's server (REXSHIM batch 360 starts it)
+             ("rxrpcss.dll", "")]
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
 ROSRT_OWN = ["rexnls.dll"]
 # copied only beside a program that imports them, directly or through another
@@ -108,7 +110,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.d
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll"]
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "rxrpcss.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)

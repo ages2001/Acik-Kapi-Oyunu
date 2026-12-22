@@ -5460,6 +5460,13 @@ RtlIsValidLocaleName                     rexn_RtlIsValidLocaleName
 RtlGetNativeSystemInformation            rex_RtlGetNativeSystemInformation
 # shimapi247.c: small answers of 9x: the user's name without a logon
 GetUserNameA                             rex_GetUserNameA
+# shimapi361.c: the caret's timer message on Windows NT 3.x
+PeekMessageW                             rex_PeekMessageW
+PeekMessageA                             rex_PeekMessageA
+GetMessageW                              rex_GetMessageW
+GetMessageA                              rex_GetMessageA
+DispatchMessageW                         rex_DispatchMessageW
+DispatchMessageA                         rex_DispatchMessageA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -30,9 +30,19 @@
 
 static int old189(void) { static int is = -1; if (is < 0) is = LOBYTE(LOWORD(GetVersion())) < 6; return is; }
 
+/* NT 3.1 says COMPLEXREGION for every box, an empty one included, and leaves
+ * that as 0,0-0,0; elsewhere it is the DC's place of the bitmap's 0,0. */
+int rexsh_region_kind(HDC dc, int t);                        /* shimapi17.c */
+static int box189(HDC dc, LPRECT r)
+{
+    int t = GetClipBox(dc, r);
+    if (t != COMPLEXREGION || !r) return t;
+    if (r->right <= r->left || r->bottom <= r->top) { if (r->left == 0 && r->top == 0) DPtoLP(dc, (POINT *)r, 2); return NULLREGION; }
+    return GetObjectType(dc) == OBJ_MEMDC ? rexsh_region_kind(dc, t) : t;      /* (of a window's visible part nothing is known) */
+}
 REXAPI int WINAPI rex_GetClipBox(HDC dc, LPRECT r)
 {
-    int t = GetClipBox(dc, r), sw, sh; HWND w; POINT o, a, b; RECT c, k;
+    int t = box189(dc, r), sw, sh; HWND w; POINT o, a, b; RECT c, k;
     if (t == ERROR || t == NULLREGION || !r || !old189() || r->right <= r->left || r->bottom <= r->top) return t;
     if (GetObjectType(dc) != OBJ_DC || !(w = WindowFromDC(dc)) || (GetWindowLongA(w, GWL_STYLE) & WS_CHILD)) return t;
     if (GetMapMode(dc) != MM_TEXT || !GetWindowOrgEx(dc, &a) || !GetViewportOrgEx(dc, &b) || a.x != b.x || a.y != b.y) return t;

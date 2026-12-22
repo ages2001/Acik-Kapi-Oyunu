@@ -110,3 +110,4 @@ nltest
 hwtest
 alptest
 wgttest
+clptest user32.lib gdi32.lib

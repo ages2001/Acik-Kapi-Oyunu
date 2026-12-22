@@ -1120,6 +1120,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlGetNativeSystemInformation",
     /* batch 247: small answers of 9x: the user's name without a logon */
     "GetUserNameA",
+    /* batch 361: the caret's timer message on Windows NT 3.x */
+    "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
