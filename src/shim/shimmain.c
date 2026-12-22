@@ -33,8 +33,8 @@ void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their 
 void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
 void rexsh_fls_thread(void);  /* shimapi208.c: what a thread kept in fibre-local storage goes to its callbacks */
 void rexsh_desc_thread(void); /* ... and its name */
-void rexsh_apc_thread(void);  /* shimapi153.c: ... and the calls queued to it */
 
+void rexsh_apc_thread(void);              /* shimapi217.c */
 static const BYTE *g_self0, *g_self1;                    /* REXSHIM.DLL in memory */
 static struct { const char *name; HMODULE h; } g_sys[] = { { "KERNEL32", 0 }, { "NTDLL", 0 }, { "USER32", 0 }, { "GDI32", 0 }, { "ADVAPI32", 0 } };
 #define NSYS ((int)(sizeof g_sys / sizeof g_sys[0]))

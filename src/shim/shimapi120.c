@@ -80,11 +80,11 @@ REXAPI void *WINAPI rex_Direct3DCreate8(UINT sdk) { typedef void *(WINAPI *P)(UI
  * it says that there is no such class) */
 HRESULT rexsh_dx_class(const GUID *clsid, const GUID *iid, void **out)
 {
-    static const DWORD id[10] = { 0xD7B70EE0UL, 0x3C305196UL, 0x593817A0UL, 0x47D4D946UL, 0x3901CC3FUL, 0x25E609E0UL, 0x25E609E4UL,      /* DirectDraw, 7, clipper; DirectSound, 8; DirectInput, 8 */
-                                  0xD1EB6D20UL, 0x2FE8F810UL, 0x636B9F10UL };        /* DirectPlay, its lobby; DirectMusic */
+    static const DWORD id[11] = { 0xD7B70EE0UL, 0x3C305196UL, 0x593817A0UL, 0x47D4D946UL, 0x3901CC3FUL, 0x25E609E0UL, 0x25E609E4UL,      /* DirectDraw, 7, clipper; DirectSound, 8; DirectInput, 8 */
+                                  0xD1EB6D20UL, 0x2FE8F810UL, 0x636B9F10UL, 0xEF985E71UL };        /* DirectPlay, its lobby; DirectMusic; DirectSound's I3DL2 reverb */
     typedef HRESULT (WINAPI *P)(const GUID *, const GUID *, void **); P f; int k;
-    for (k = 0; k < 10 && id[k] != clsid->Data1; k++) {}
-    if (k == 10 || (f = (P)dx("DllGetClassObject")) == NULL || f(clsid, iid, out) < 0) { *out = NULL; return (HRESULT)0x80040154L; }      /* REGDB_E_CLASSNOTREG */
+    for (k = 0; k < 11 && id[k] != clsid->Data1; k++) {}
+    if (k == 11 || (f = (P)dx("DllGetClassObject")) == NULL || f(clsid, iid, out) < 0) { *out = NULL; return (HRESULT)0x80040154L; }      /* REGDB_E_CLASSNOTREG */
     return S_OK;
 }
 HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out)

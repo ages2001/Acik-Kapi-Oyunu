@@ -14,8 +14,8 @@
  * reset timer is a manual reset event, a synchronization timer an auto reset
  * one, and the system closes it with CloseHandle.  One thread of the program
  * sets the events when their time has come, and queues the completion routine
- * to the thread that has set the timer (QueueUserAPC, shimapi153.c; where that
- * is not possible SetWaitableTimer answers FALSE with ERROR_NOT_SUPPORTED).
+ * for the thread that set the timer (Windows NT 3.x: shimapi217.c; Windows 95
+ * has no waitable timers and refuses one here with ERROR_NOT_SUPPORTED).
  */
 #include <windows.h>
 #include <string.h>
@@ -37,10 +37,10 @@ typedef struct T110 {
     HANDLE ev;               /* our own handle of the same event                      */
     ULONGLONG due;           /* on clock110(), in 100 ns; 0 = not set                 */
     ULONGLONG period;
-    PVOID fn, arg; HANDLE th; int queued;      /* completion routine, the thread it goes to, one is on its way */
+    void *fn; ULONG_PTR arg; DWORD tid;      /* the routine, for the thread that set the timer */
 } T110;
-DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data);                       /* shimapi12.c */
-int rexsh_has_apc(void);                                                                     /* shimapi153.c */
+int rexsh_apc_own(void); int rexsh_apc_put(DWORD tid, void *fn, int kind, ULONG_PTR a, DWORD lo, DWORD hi, void *tag); void rexsh_apc_drop(void *tag);      /* shimapi217.c */
+
 static T110 *g_t110; static CRITICAL_SECTION g_cs110; static LONG g_csi110; static HANDLE g_wake110;
 static void lock110(void) { rexl_cs_once(&g_csi110, &g_cs110); EnterCriticalSection(&g_cs110); }
 #define unlock110() LeaveCriticalSection(&g_cs110)
@@ -53,22 +53,6 @@ static ULONGLONG clock110(void)
     last = t;
     return (((ULONGLONG)hi << 32) | t) * 10000;
 }
-static T110 *find110(HANDLE h, int add);
-typedef struct { HANDLE h; PVOID fn, arg; FILETIME at; } DONE110;
-static void WINAPI done110(ULONG_PTR p)                /* in the thread that has set the timer */
-{
-    DONE110 d = *(DONE110 *)p; T110 *t;
-    HeapFree(GetProcessHeap(), 0, (void *)p);
-    lock110(); t = find110(d.h, 0); if (t) t->queued = 0; unlock110();
-    ((void (WINAPI *)(LPVOID, DWORD, DWORD))d.fn)(d.arg, d.at.dwLowDateTime, d.at.dwHighDateTime);
-}
-static void routine110(T110 *t)                        /* (a periodic one that has not been made yet is not queued twice) */
-{
-    DONE110 *d; SYSTEMTIME st;
-    if (!t->fn || !t->th || t->queued || (d = (DONE110 *)HeapAlloc(GetProcessHeap(), 0, sizeof *d)) == NULL) return;
-    d->h = t->h; d->fn = t->fn; d->arg = t->arg; GetSystemTime(&st); SystemTimeToFileTime(&st, &d->at);
-    if (rex_QueueUserAPC(done110, t->th, (ULONG_PTR)d)) t->queued = 1; else HeapFree(GetProcessHeap(), 0, d);
-}
 static DWORD WINAPI thread110(LPVOID p)
 {
     (void)p;
@@ -78,7 +62,8 @@ static DWORD WINAPI thread110(LPVOID p)
         now = clock110();
         for (t = g_t110; t; t = t->next) {
             if (t->due && t->due <= now) {
-                SetEvent(t->ev); routine110(t);
+                SetEvent(t->ev);
+                if (t->fn) { SYSTEMTIME st; FILETIME ft; GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); rexsh_apc_put(t->tid, t->fn, 1, t->arg, ft.dwLowDateTime, ft.dwHighDateTime, t); }
                 t->due = t->period ? t->due + ((now - t->due) / t->period + 1) * t->period : 0;
             }
             if (t->due && (!best || t->due < best)) best = t->due;
@@ -115,7 +100,7 @@ static HANDLE made110(HANDLE h)
     if (!h) return NULL;
     lock110();
     for (q = &g_t110; (t = *q) != NULL; q = &t->next)
-        if (t->h == h) { *q = t->next; CloseHandle(t->ev); if (t->th) CloseHandle(t->th); HeapFree(GetProcessHeap(), 0, t); break; }
+        if (t->h == h) { *q = t->next; CloseHandle(t->ev); HeapFree(GetProcessHeap(), 0, t); break; }
     unlock110();
     SetLastError(e);                                  /* ERROR_ALREADY_EXISTS of a named one */
     return h;
@@ -163,7 +148,7 @@ REXAPI BOOL WINAPI rex_SetWaitableTimer(HANDLE h, const LARGE_INTEGER *due, LONG
     P r = (P)k110("SetWaitableTimer"); T110 *t; ULONGLONG at; BOOL ok = FALSE;
     if (r) return r(h, due, period, fn, arg, resume);
     if (!due || period < 0) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (fn && !rexsh_has_apc()) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+    if (fn && !rexsh_apc_own()) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }     /* (Windows 95) */
     if (due->QuadPart < 0) at = (ULONGLONG)-due->QuadPart;
     else {
         SYSTEMTIME st; FILETIME ft; ULONGLONG now;                 /* an absolute time (UTC) */
@@ -175,12 +160,10 @@ REXAPI BOOL WINAPI rex_SetWaitableTimer(HANDLE h, const LARGE_INTEGER *due, LONG
     t = find110(h, 1);
     if (t) {
         ResetEvent(t->ev);
+        rexsh_apc_drop(t); t->fn = fn; t->arg = (ULONG_PTR)arg; t->tid = GetCurrentThreadId();
         t->due = clock110() + at; if (!t->due) t->due = 1;
         t->period = (ULONGLONG)period * 10000;
-        if (t->th) { CloseHandle(t->th); t->th = NULL; }
-        t->fn = fn; t->arg = arg; t->queued = 0;
-        if (fn && !DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &t->th, 0, FALSE, DUPLICATE_SAME_ACCESS)) { t->th = NULL; t->fn = NULL; t->due = 0; }
-        ok = !fn || t->th;
+        ok = TRUE;
     }
     unlock110();
     if (ok) SetEvent(g_wake110);
@@ -193,7 +176,7 @@ REXAPI BOOL WINAPI rex_CancelWaitableTimer(HANDLE h)
     if (r) return r(h);
     lock110();
     t = find110(h, 0);
-    if (t) { t->due = t->period = 0; t->fn = NULL; if (t->th) { CloseHandle(t->th); t->th = NULL; } }      /* (the signal state stays, as documented) */
+    if (t) { t->due = t->period = 0; rexsh_apc_drop(t); }                    /* (the signal state stays, as documented) */
     unlock110();
     return TRUE;
 }

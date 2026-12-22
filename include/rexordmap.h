@@ -156,12 +156,15 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "msi.dll",       92, "MsiOpenDatabaseW" },
     { "msi.dll",      241, "MsiExtractPatchXMLDataA" },
     { "msi.dll",      242, "MsiExtractPatchXMLDataW" },
+    { "msi.dll",      282, "MsiGetPatchFileListA" },
+    { "msi.dll",      283, "MsiGetPatchFileListW" },
     { "msi.dll",      118, "MsiRecordGetStringW" },
     { "msi.dll",      159, "MsiViewExecute" },
     { "msi.dll",      160, "MsiViewFetch" },
     { "winspool.drv", 201, "GetDefaultPrinterA" },
     { "winspool.drv", 202, "SetDefaultPrinterA" },
     { "winspool.drv", 204, "SetDefaultPrinterW" },
+    { "d3d12.dll", 101, "D3D12CreateDevice" },
     /* SHELL32 6.0: OneNote 2007 and Office's shell extension import it by number */
     { "shell32.dll", 743, "SHCreateFileExtractIconW" },
     /* ACTIVEDS (shimapi171.c): it has no names for the linker */

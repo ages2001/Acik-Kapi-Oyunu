@@ -254,50 +254,6 @@ REXAPI USHORT WINAPI rex_RtlCaptureStackBackTrace(ULONG skip, ULONG n, PVOID *fr
 /* ======================================================================== */
 /*  Time zones                                                              */
 /* ======================================================================== */
-static void st_add_minutes(SYSTEMTIME *st, LONG minutes)
-{
-    FILETIME ft; ULARGE_INTEGER u;
-    SystemTimeToFileTime(st, &ft);
-    u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
-    u.QuadPart += (ULONGLONG)((LONGLONG)minutes * 600000000LL);
-    ft.dwLowDateTime = u.LowPart; ft.dwHighDateTime = u.HighPart;
-    FileTimeToSystemTime(&ft, st);
-}
-
-static LONG st_diff_minutes(const SYSTEMTIME *a, const SYSTEMTIME *b)
-{
-    FILETIME fa, fb; ULARGE_INTEGER ua, ub;
-    SystemTimeToFileTime(a, &fa); SystemTimeToFileTime(b, &fb);
-    ua.LowPart = fa.dwLowDateTime; ua.HighPart = fa.dwHighDateTime;
-    ub.LowPart = fb.dwLowDateTime; ub.HighPart = fb.dwHighDateTime;
-    return (LONG)(((LONGLONG)ua.QuadPart - (LONGLONG)ub.QuadPart) / 600000000LL);
-}
-
-REXAPI BOOL WINAPI rex_TzSpecificLocalTimeToSystemTime(TIME_ZONE_INFORMATION *tz,
-                                                       const SYSTEMTIME *local, SYSTEMTIME *utc)
-{
-    typedef BOOL (WINAPI *P)(TIME_ZONE_INFORMATION *, const SYSTEMTIME *, SYSTEMTIME *);
-    P toLocal = (P)proc("KERNEL32.DLL", "SystemTimeToTzSpecificLocalTime");
-    TIME_ZONE_INFORMATION cur;
-    SYSTEMTIME guess, back;
-    if (!local || !utc) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (!tz) { GetTimeZoneInformation(&cur); tz = &cur; }
-    guess = *local;
-    st_add_minutes(&guess, tz->Bias + tz->StandardBias);        /* standard time */
-    if (toLocal && toLocal(tz, &guess, &back)) {
-        st_add_minutes(&guess, st_diff_minutes(&back, local));  /* DST correction */
-        *utc = guess;
-        return TRUE;
-    }
-    if (tz == &cur) {        /* 9x: the host's own zone, via the file-time API */
-        FILETIME lf, uf;
-        if (SystemTimeToFileTime(local, &lf) && LocalFileTimeToFileTime(&lf, &uf))
-            return FileTimeToSystemTime(&uf, utc);
-    }
-    *utc = guess;
-    return TRUE;
-}
-
 /* ======================================================================== */
 /*  Process / module / heap                                                 */
 /* ======================================================================== */
@@ -346,56 +302,7 @@ REXAPI BOOL WINAPI rex_HeapQueryInformation(HANDLE h, int cls, PVOID info, SIZE_
     return FALSE;
 }
 
-/* SetDllDirectory: the hosts below XP SP1 have no per-process extra search
- * directory.  Callers use it to *remove* the current directory from the
- * search path (SetDllDirectory("")) as hardening; accepting it keeps them
- * running with the host's classic search order. */
-static WCHAR g_dlldir[MAX_PATH];
-/* A folder that is named is searched: it goes to the end of this process's
- * PATH, the last place the loader looks (Winamp's Shared\).  It stays there,
- * as the folders REXCORE adds. */
-const char *rexsh_devpath_a(const char *in, char *buf, int cap);              /* shimapi26.c: its short name on NT 3.1's FAT */
-static void dllpath4(void)
-{
-    char a[MAX_PATH * 2], b[MAX_PATH * 2], *p; const char *d; DWORD n, e = GetLastError(); int k, i, j;
-    if (!g_dlldir[0] || !WideCharToMultiByte(CP_ACP, 0, g_dlldir, -1, a, sizeof a, NULL, NULL)) return;
-    d = rexsh_devpath_a(a, b, sizeof b); if (!d || strchr(d, ';')) d = a;
-    k = lstrlenA(d);
-    n = GetEnvironmentVariableA("PATH", NULL, 0);
-    p = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n + MAX_PATH * 2 + 4);
-    if (!p) return;
-    if (n) GetEnvironmentVariableA("PATH", p, n + 1);
-    for (i = 0; p[i]; i = j + (p[j] != 0)) {                     /* there already? */
-        for (j = i; p[j] && p[j] != ';'; j++) ;
-        if (j - i == k && !rexl_strnicmp(p + i, d, k)) break;
-    }
-    if (!p[i]) { if (p[0]) lstrcatA(p, ";"); lstrcatA(p, d); SetEnvironmentVariableA("PATH", p); }
-    HeapFree(GetProcessHeap(), 0, p);
-    SetLastError(e);
-}
-REXAPI BOOL WINAPI rex_SetDllDirectoryW(LPCWSTR d)
-{
-    int i = 0;
-    if (d) while (d[i] && i < MAX_PATH - 1) { g_dlldir[i] = d[i]; i++; }
-    g_dlldir[i] = 0;
-    dllpath4();
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_SetDllDirectoryA(LPCSTR d)
-{
-    int i = 0;
-    if (d) while (d[i] && i < MAX_PATH - 1) { g_dlldir[i] = (WCHAR)(unsigned char)d[i]; i++; }
-    g_dlldir[i] = 0;
-    dllpath4();
-    return TRUE;
-}
-REXAPI DWORD WINAPI rex_GetDllDirectoryW(DWORD n, LPWSTR buf)
-{
-    DWORD l = 0;
-    while (g_dlldir[l]) l++;
-    if (buf && n > l) { memcpy(buf, g_dlldir, (l + 1) * sizeof(WCHAR)); return l; }
-    return l + 1;
-}
+/* SetDllDirectory, GetDllDirectory: shimapi226.c */
 
 REXAPI BOOL WINAPI rex_AttachConsole(DWORD pid)
 { (void)pid; SetLastError(ERROR_INVALID_HANDLE); return FALSE; }

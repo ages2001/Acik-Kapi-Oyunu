@@ -90,24 +90,7 @@ REXAPI BOOLEAN WINAPI rex_RtlEqualString(const STR242 *a, const STR242 *b, BOOLE
 { return (BOOLEAN)(a->Length == b->Length && !rex_RtlCompareString(a, b, ci)); }
 REXAPI ULONG WINAPI rex_RtlLengthSid(const BYTE *sid) { return 8 + 4 * (ULONG)sid[1]; }
 
-/* ---- handles, waiting ------------------------------------------------------------------------------ */
-static DWORD ms242(const LARGE_INTEGER *t)                  /* NULL: for ever; below zero: from now on, in 100 ns; else a time */
-{
-    LONGLONG v; LARGE_INTEGER now;
-    if (!t) return INFINITE;
-    memcpy(&v, t, 8);
-    if (v > 0) { LONGLONG n; rex_NtQuerySystemTime(&now); memcpy(&n, &now, 8); v = n - v; if (v >= 0) return 0; }
-    v = -v;
-    v = (v + 9999) / 10000;
-    return v >= (LONGLONG)0xFFFFFFFEUL ? 0xFFFFFFFEUL : (DWORD)v;
-}
-DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL alert);               /* shimapi153.c */
-REXAPI NTST WINAPI rex_NtWaitForSingleObject(HANDLE h, BOOLEAN alert, const LARGE_INTEGER *t)
-{
-    DWORD r = rex_WaitForSingleObjectEx(h, ms242(t), alert);
-    if (r == WAIT_FAILED) return st242(GetLastError());
-    return r == WAIT_TIMEOUT ? ST_TIMEOUT : r == WAIT_IO_COMPLETION ? ST_ALERTED : (NTST)r;
-}
+/* NtWaitForSingleObject, NtWaitForMultipleObjects, NtTestAlert: shimapi217.c */
 
 /* ---- sections ---------------------------------------------------------------------------------------- */
 REXAPI NTST WINAPI rex_NtCreateSection(HANDLE *out, ACCESS_MASK acc, const OA242 *oa, const LARGE_INTEGER *max, ULONG prot, ULONG attr, HANDLE file)

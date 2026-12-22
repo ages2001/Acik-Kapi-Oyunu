@@ -216,7 +216,7 @@ DWORD rexsh_real_pid(HANDLE h)                  /* the system's id (for REXSHIM'
 /* what the program sees (rexpid.h: the complement on Windows 9x) */
 REXAPI DWORD WINAPI rex_GetProcessId(HANDLE h) { return rexpid_flip(rexsh_real_pid(h)); }
 REXAPI DWORD WINAPI rex_GetCurrentProcessId(void) { return rexpid_flip(GetCurrentProcessId()); }
-REXAPI HANDLE WINAPI rex_OpenProcess(DWORD access, BOOL inherit, DWORD pid) { return OpenProcess(access, inherit, rexpid_flip(pid)); }
+/* OpenProcess: shimapi222.c */
 /* Windows 9x: Chromium ends helper processes with TerminateProcess(GetCurrentProcess(), code) and
  * crashes on purpose when that returns.  Measured on Windows 95 (Electron 44 utility process):
  * it returned.  A process that asks to end itself and comes back here ends with ExitProcess. */
@@ -255,79 +255,11 @@ int rexsh_pid_override(const char *name)
 /* ======================================================================== */
 /*  Module helpers                                                          */
 /* ======================================================================== */
-REXAPI BOOL WINAPI
-rex_GetModuleHandleExA(DWORD flags, LPCSTR name, HMODULE *out)
-{
-    HMODULE h;
-    if (out == NULL) return FALSE;
-    if (flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery((LPCVOID)name, &mbi, sizeof(mbi)) == 0) return FALSE;
-        h = (HMODULE)mbi.AllocationBase;
-    } else {
-        h = GetModuleHandleA(name);
-    }
-    if (h == NULL) { *out = NULL; return FALSE; }
-    if ((flags & GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT) == 0) {
-        char path[MAX_PATH];
-        if (GetModuleFileNameA(h, path, MAX_PATH)) LoadLibraryA(path); /* pin */
-    }
-    *out = h;
-    return TRUE;
-}
+/* GetModuleHandleExA/W: shimapi227.c */
 
 /* ======================================================================== */
 /*  Long path names                                                         */
 /* ======================================================================== */
-REXAPI DWORD WINAPI
-rex_GetLongPathNameA(LPCSTR shortp, LPSTR buf, DWORD cch)
-{
-    char work[MAX_PATH];
-    char out[MAX_PATH];
-    int  oi = 0, i = 0;
-
-    if (shortp == NULL) return 0;
-    rexl_strcpyn(work, shortp, MAX_PATH);
-    out[0] = '\0';
-
-    /* Preserve a drive or UNC prefix verbatim. */
-    if (work[0] && work[1] == ':') { out[oi++]=work[0]; out[oi++]=':'; i=2;
-        if (work[2]=='\\'||work[2]=='/') out[oi++]=work[i++]; }
-    else if (work[0]=='\\'&&work[1]=='\\') { out[oi++]='\\'; out[oi++]='\\'; i=2; }
-
-    while (work[i]) {
-        char comp[MAX_PATH]; int ci = 0;
-        WIN32_FIND_DATAA fd;
-        HANDLE fh;
-        char probe[MAX_PATH];
-        while (work[i] && work[i] != '\\' && work[i] != '/')
-            comp[ci++] = work[i++];
-        comp[ci] = '\0';
-        while (work[i] == '\\' || work[i] == '/') i++;
-
-        out[oi] = '\0';
-        rexl_strcpyn(probe, out, MAX_PATH);
-        if (oi && out[oi-1] != '\\' && out[oi-1] != ':') lstrcatA(probe, "\\");
-        lstrcatA(probe, comp);
-
-        fh = FindFirstFileA(probe, &fd);
-        if (fh != INVALID_HANDLE_VALUE) {
-            if (oi && out[oi-1] != '\\' && out[oi-1] != ':') out[oi++]='\\';
-            rexl_strcpyn(out+oi, fd.cFileName, MAX_PATH-oi);
-            oi += lstrlenA(out+oi);
-            FindClose(fh);
-        } else {
-            if (oi && out[oi-1] != '\\' && out[oi-1] != ':') out[oi++]='\\';
-            rexl_strcpyn(out+oi, comp, MAX_PATH-oi);
-            oi += lstrlenA(out+oi);
-        }
-    }
-    out[oi] = '\0';
-
-    if (buf && cch > (DWORD)oi) { lstrcpyA(buf, out); return (DWORD)oi; }
-    return (DWORD)oi + 1;               /* required size incl. NUL           */
-}
-
 /* ======================================================================== */
 /*  Large-file positioning                                                  */
 /* ======================================================================== */

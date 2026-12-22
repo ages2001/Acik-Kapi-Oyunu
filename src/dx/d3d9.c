@@ -29,7 +29,7 @@ void rx_caps(D3DCAPS9 *c)
                     D3DPRASTERCAPS_SCISSORTEST | D3DPRASTERCAPS_SLOPESCALEDEPTHBIAS | D3DPRASTERCAPS_DEPTHBIAS;
     c->ZCmpCaps = c->AlphaCmpCaps = 0xFF; c->SrcBlendCaps = 0x3FFF; c->DestBlendCaps = 0x3FFF;
     c->ShadeCaps = D3DPSHADECAPS_COLORGOURAUDRGB | D3DPSHADECAPS_SPECULARGOURAUDRGB | D3DPSHADECAPS_ALPHAGOURAUDBLEND | D3DPSHADECAPS_FOGGOURAUD;
-    c->TextureCaps = D3DPTEXTURECAPS_PERSPECTIVE | D3DPTEXTURECAPS_ALPHA | D3DPTEXTURECAPS_ALPHAPALETTE | D3DPTEXTURECAPS_PROJECTED | D3DPTEXTURECAPS_CUBEMAP | D3DPTEXTURECAPS_MIPMAP;
+    c->TextureCaps = D3DPTEXTURECAPS_PERSPECTIVE | D3DPTEXTURECAPS_ALPHA | D3DPTEXTURECAPS_PROJECTED | D3DPTEXTURECAPS_CUBEMAP | D3DPTEXTURECAPS_MIPMAP;
     c->TextureFilterCaps = D3DPTFILTERCAPS_MINFPOINT | D3DPTFILTERCAPS_MINFLINEAR | D3DPTFILTERCAPS_MIPFPOINT | D3DPTFILTERCAPS_MIPFLINEAR | D3DPTFILTERCAPS_MAGFPOINT | D3DPTFILTERCAPS_MAGFLINEAR;
     c->CubeTextureFilterCaps = D3DPTFILTERCAPS_MINFPOINT | D3DPTFILTERCAPS_MINFLINEAR | D3DPTFILTERCAPS_MAGFPOINT | D3DPTFILTERCAPS_MAGFLINEAR;
     c->TextureAddressCaps = D3DPTADDRESSCAPS_WRAP | D3DPTADDRESSCAPS_MIRROR | D3DPTADDRESSCAPS_CLAMP | D3DPTADDRESSCAPS_BORDER | D3DPTADDRESSCAPS_INDEPENDENTUV | D3DPTADDRESSCAPS_MIRRORONCE;
@@ -65,6 +65,12 @@ HRESULT rx_checkfmt(DWORD usage, DWORD type, DWORD f)
     int ok;
     if (usage & (D3DUSAGE_DMAP | 0x100000UL /* vertex texture */ | 0x10000UL | 0x40000UL /* sRGB */ | 0x8000UL /* bump */)) return D3DERR_NOTAVAILABLE;
     if (type == 4 || type == 2) return D3DERR_NOTAVAILABLE;            /* volumes */
+    /* Palette textures work, but nobody is invited to use them: they are kept
+     * twice here (5 bytes a point, a 32-bit texture 4), and an engine that is
+     * offered them squeezes its pictures into 256 colours while it loads
+     * (RenderWare 3: three minutes of an emulated PC on NT 3.1).  Most cards
+     * of the years of Direct3D 8 and 9 did not have them either. */
+    if (f == RXF_P8) return D3DERR_NOTAVAILABLE;
     if (type == 1) ok = (usage & D3DUSAGE_DEPTHSTENCIL) ? rx_isdepth(f) : (usage & D3DUSAGE_RENDERTARGET) ? rx_can_target(f) : rx_can_texture(f);
     else if (type == 3 || type == 5) ok = (usage & D3DUSAGE_DEPTHSTENCIL) ? 0 : (usage & D3DUSAGE_RENDERTARGET) ? rx_can_target(f) : rx_can_texture(f);
     else if (type == 6) ok = f == D3DFMT_VERTEXDATA; else ok = f == D3DFMT_INDEX16 || f == D3DFMT_INDEX32;
@@ -328,7 +334,7 @@ static D3D9_API dv_GetSmp(IDirect3DDevice9 *T, DWORD i, D3DSAMPLERSTATETYPE s, D
 static D3D9_API dv_SetSmp(IDirect3DDevice9 *T, DWORD i, D3DSAMPLERSTATETYPE s, DWORD v) { DEV(T); int k = smpi(i); if (k >= 0) rx_smp(d, (DWORD)k, s, v); return D3D_OK; }
 static D3D9_API dv_Validate(IDirect3DDevice9 *T, DWORD *n) { DEV(T); HRESULT h = rx_validate(d); if (n && h == D3D_OK) *n = 1; return h; }
 static D3D9_API dv_SetPal(IDirect3DDevice9 *T, UINT n, CONST PALETTEENTRY *e) { DEV(T); return rx_setpal(d, n, e); }
-static D3D9_API dv_GetPal(IDirect3DDevice9 *T, UINT n, PALETTEENTRY *e) { DEV(T); if (!e || n >= 64 || !d->pals[n]) return HR_BAD; memcpy(e, d->pals[n], 1024); return D3D_OK; }
+static D3D9_API dv_GetPal(IDirect3DDevice9 *T, UINT n, PALETTEENTRY *e) { DEV(T); if (!e || n >= (UINT)d->npal || !d->pals[n]) return HR_BAD; memcpy(e, d->pals[n]->e, 1024); return D3D_OK; }
 static D3D9_API dv_SetCurPal(IDirect3DDevice9 *T, UINT n) { DEV(T); return rx_palette(d, n); }
 static D3D9_API dv_GetCurPal(IDirect3DDevice9 *T, UINT *n) { DEV(T); if (!n) return HR_BAD; *n = (UINT)d->curpal; return D3D_OK; }
 static D3D9_API dv_SetScis(IDirect3DDevice9 *T, CONST RECT *r) { DEV(T); if (!r) return HR_BAD; ST->sc = *r; MK(sc); return D3D_OK; }

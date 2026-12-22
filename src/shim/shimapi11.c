@@ -117,11 +117,42 @@ REXAPI BOOL WINAPI rex_GetVersionExW(LPOSVERSIONINFOW v)
     return TRUE;
 }
 
+#if defined(__WATCOMC__) && !defined(_WIN64)
+void *teb11_(void);
+#pragma aux teb11_ = "mov eax, fs:[18h]" value [eax] modify exact [eax];
+#define REX4_TEB11() teb11_()
+#else
+#define REX4_TEB11() ((void *)NtCurrentTeb())
+#endif
+/* Windows NT: PEB, process parameters, environment (offsets 30h, 10h, 48h: the
+ * same from NT 3.1 on); taken when it begins like the ANSI block does */
+static LPWCH env11(void)
+{
+#if defined(_WIN64)
+    return NULL;
+#else
+    typedef LPCH (WINAPI *P)(void);
+    BYTE *p; WCHAR *e, *w; int n = 0, i; LPCH a; P g;
+    if (GetVersion() & 0x80000000UL) return NULL;
+    p = *(BYTE **)((BYTE *)REX4_TEB11() + 0x30); if (IsBadReadPtr(p, 0x14)) return NULL;
+    p = *(BYTE **)(p + 0x10); if (IsBadReadPtr(p, 0x4C)) return NULL;
+    e = *(WCHAR **)(p + 0x48); if (!e || IsBadReadPtr(e, 4)) return NULL;
+    g = (P)host11("KERNEL32.DLL", "GetEnvironmentStrings"); a = g ? g() : NULL;      /* (the one name NT 3.1 has) */
+    for (i = 0; a && i < 8 && a[i] && (BYTE)a[i] < 128; i++) if (e[i] != (WCHAR)a[i]) return NULL;
+    while (e[n] || e[n + 1]) n++;
+    n += 2;
+    w = (LPWCH)HeapAlloc(GetProcessHeap(), 0, n * sizeof(WCHAR));
+    if (w) memcpy(w, e, n * sizeof(WCHAR));
+    return w;
+#endif
+}
 REXAPI LPWCH WINAPI rex_GetEnvironmentStringsW(void)
 {
     typedef LPCH (WINAPI *P)(void);
     P g = (P)host11("KERNEL32.DLL", "GetEnvironmentStringsA");
     LPCH a; int n = 0; LPWCH w;
+    /* the process's own block, in UTF-16: what an ANSI copy cannot hold stays */
+    if ((w = env11()) != NULL) return w;
     if (!g) g = (P)host11("KERNEL32.DLL", "GetEnvironmentStrings");
     a = g ? g() : NULL;
     if (!a) return NULL;
@@ -353,44 +384,6 @@ REXAPI DWORD WINAPI rex_GetProcessHeaps(DWORD n, PHANDLE h) { if (n && h) h[0] =
 REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastError(ERROR_NO_MORE_ITEMS); return FALSE; }
 REXAPI BOOL WINAPI rex_AreFileApisANSI(void) { return TRUE; }
 
-REXAPI BOOL WINAPI rex_SystemTimeToTzSpecificLocalTime(const TIME_ZONE_INFORMATION *tz, const SYSTEMTIME *u, LPSYSTEMTIME l)
-{
-    FILETIME a, b;
-    if (!u || !l) return FALSE;
-    if (tz) {                                     /* the given zone's standard bias */
-        ULONGLONG v; SystemTimeToFileTime(u, &a);
-        v = ((ULONGLONG)a.dwHighDateTime << 32 | a.dwLowDateTime) - (ULONGLONG)((LONGLONG)tz->Bias * 600000000LL);
-        a.dwHighDateTime = (DWORD)(v >> 32); a.dwLowDateTime = (DWORD)v;
-        return FileTimeToSystemTime(&a, l);
-    }
-    return SystemTimeToFileTime(u, &a) && FileTimeToLocalFileTime(&a, &b) && FileTimeToSystemTime(&b, l);
-}
-DWORD rexsh_pathname11(LPCWSTR s, LPWSTR l, DWORD n, int shortnames);
-REXAPI DWORD WINAPI rex_GetShortPathNameW(LPCWSTR l, LPWSTR s, DWORD n)
-{
-    typedef DWORD (WINAPI *PW)(LPCWSTR, LPWSTR, DWORD);
-    PW w = is_nt11() ? (PW)host11("KERNEL32.DLL", "GetShortPathNameW") : NULL;
-    if (w) return w(l, s, n);
-    return rexsh_pathname11(l, s, n, 1);                /* below, with GetLongPathNameW */
-}
-
-/* Windows NT 3.1 has neither form; the ANSI one through the Unicode one */
-REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n)
-{
-    typedef DWORD (WINAPI *PA)(LPCSTR, LPSTR, DWORD);
-    PA a = (PA)host11("KERNEL32.DLL", "GetShortPathNameA");
-    WCHAR wl[MAX_PATH], ws[MAX_PATH]; char out[MAX_PATH]; DWORD r; int k;
-    if (a) return a(l, s, n);
-    if (!l || !MultiByteToWideChar(CP_ACP, 0, l, -1, wl, MAX_PATH)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    r = rexsh_pathname11(wl, ws, MAX_PATH, 1);
-    if (!r || r >= MAX_PATH) return 0;
-    k = WideCharToMultiByte(CP_ACP, 0, ws, -1, out, MAX_PATH, NULL, NULL);
-    if (k <= 0) return 0;
-    if ((DWORD)k > n || !s) return (DWORD)k;            /* the size needed, with the terminator */
-    lstrcpyA(s, out);
-    return (DWORD)k - 1;
-}
-
 /* ---- user-mode I/O completion ports -----------------------------------
  *
  * Windows NT 3.1 and Windows 9x have no I/O completion ports.  A port here is
@@ -597,13 +590,25 @@ int rexsh_p9_is(HANDLE h);
 int rexsh_p9_known(HANDLE h);
 int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread);
 
+int rexsh_port_close(HANDLE h);
 REXAPI HANDLE WINAPI rex_CreateIoCompletionPort(HANDLE file, HANDLE port, ULONG_PTR key, DWORD conc)
 {
     RX_PORT *p; int i;
     (void)conc;
     if (port && !port_live11(port)) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
-    if (file != INVALID_HANDLE_VALUE && !port) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (port && file == INVALID_HANDLE_VALUE) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    if (file != INVALID_HANDLE_VALUE && is_nt11()) {
+        /* a file opened for synchronous transfers cannot have a port (FileModeInformation) */
+        typedef LONG (WINAPI *Q)(HANDLE, PVOID, PVOID, ULONG, int); Q q = (Q)host11("NTDLL.DLL", "NtQueryInformationFile"); ULONG io[2], mode = 0;
+        if (q && q(file, io, &mode, sizeof mode, 16) >= 0 && (mode & 0x30 /* FILE_SYNCHRONOUS_IO_ALERT, _NONALERT */)) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    }
+    if (file != INVALID_HANDLE_VALUE && !port) {    /* a port for this file: made, then the file goes to it */
+        port = rex_CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, conc);
+        if (!port) return NULL;
+        if (rex_CreateIoCompletionPort(file, port, key, conc)) { SetLastError(0); return port; }
+        { DWORD e = GetLastError(); rexsh_port_close(port); SetLastError(e); }
+        return NULL;
+    }
     if (port) {                                      /* associate a file handle */
         /* Windows 9x has no overlapped file I/O; REXSHIM's named pipes do it themselves */
         if (!is_nt11() && !rexsh_p9_is(file)) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -676,14 +681,6 @@ REXAPI BOOL WINAPI rex_CancelIo(HANDLE h)
 }
 
 BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail);
-REXAPI BOOL WINAPI rex_CopyFileExW(LPCWSTR s, LPCWSTR d, PVOID prog, LPVOID data, LPBOOL cancel, DWORD f)
-{
-    char a[MAX_PATH * 2], b[MAX_PATH * 2];
-    (void)prog; (void)data; (void)cancel;
-    if (is_nt11()) return rex_CopyFileW(s, d, (f & 1) != 0);         /* (long names, prepared files: shimapi26.c) */
-    return CopyFileA(pa11(s, a, sizeof a), pa11(d, b, sizeof b), (f & 1) != 0);
-}
-
 /* GetDiskFreeSpaceEx takes any directory of the volume; the GetDiskFreeSpace
  * it is built on here (NT 3.x, Windows 95 RTM) only the root ("E:\", or
  * "\\server\share\"), and answers ERROR_INVALID_NAME for anything else.
@@ -786,76 +783,6 @@ REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op,
     u = (P)p11("REXUNI.DLL", "FindFirstFileW");
     if (!u) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
     return u(p, (LPWIN32_FIND_DATAW)fd);
-}
-
-/* GetLongPathNameW / GetShortPathNameW where the system has neither (or
- * only an ANSI GetShortPathName): every component after the root is looked
- * up with FindFirstFile and replaced by its long name, or by its 8.3 name
- * (cAlternateFileName; the long name where it is already 8.3).  The root is
- * kept as written: "X:", "\\server\share", "\\?\X:", "\\?\UNC\server\share"
- * (the "\\?\" forms are looked up without the prefix, which NT 3.x and 9x do
- * not know).  "." and ".." stay.  A component that does not exist:
- * ERROR_FILE_NOT_FOUND, as the system answers.  Size rules as documented:
- * too small a buffer - the size needed with the NUL; else the length. */
-static DWORD pathname11(LPCWSTR s, LPWSTR l, DWORD n, int shortnames)
-{
-    WCHAR out[MAX_PATH * 2], pb[MAX_PATH * 2]; int i = 0, o = 0, p = 0, len, k;
-    if (!s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    len = wl11(s);
-    if (len >= MAX_PATH * 2 - 1) { SetLastError(ERROR_FILENAME_EXCED_RANGE); return 0; }
-    /* the root */
-    if (len >= 8 && s[0] == '\\' && s[1] == '\\' && s[2] == '?' && s[3] == '\\' &&
-        (s[4] | 32) == 'u' && (s[5] | 32) == 'n' && (s[6] | 32) == 'c' && s[7] == '\\') {
-        int sl = 0;
-        for (k = 0; k < 8; k++) out[o++] = s[k];
-        pb[p++] = '\\'; pb[p++] = '\\';
-        for (i = 8; i < len && !(s[i] == '\\' && ++sl == 2); i++) { out[o++] = s[i]; pb[p++] = s[i]; }
-    } else if (len >= 4 && s[0] == '\\' && s[1] == '\\' && s[2] == '?' && s[3] == '\\') {
-        for (k = 0; k < 4; k++) out[o++] = s[k];
-        i = 4;
-        if (len >= 6 && s[5] == ':') { out[o++] = s[4]; out[o++] = ':'; pb[p++] = s[4]; pb[p++] = ':'; i = 6; }
-    } else if (len >= 2 && s[0] == '\\' && s[1] == '\\') {
-        int sl = 0;
-        for (i = 0; i < len && !(i > 2 && s[i] == '\\' && ++sl == 2); i++) { out[o++] = s[i]; pb[p++] = s[i]; }
-    } else if (len >= 2 && s[1] == ':') {
-        out[o++] = s[0]; out[o++] = ':'; pb[p++] = s[0]; pb[p++] = ':'; i = 2;
-    }
-    while (i < len) {
-        if (s[i] == '\\' || s[i] == '/') { out[o++] = '\\'; pb[p++] = '\\'; i++; continue; }
-        {
-            int st = i; WCHAR comp[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; char q[MAX_PATH * 2];
-            while (i < len && s[i] != '\\' && s[i] != '/') i++;
-            for (k = 0; k < i - st && k < MAX_PATH - 1; k++) comp[k] = s[st + k];
-            comp[k] = 0;
-            if (!(k == 1 && comp[0] == '.') && !(k == 2 && comp[0] == '.' && comp[1] == '.')) {
-                WCHAR probe[MAX_PATH * 2];
-                if (p + k >= MAX_PATH * 2) { SetLastError(ERROR_FILENAME_EXCED_RANGE); return 0; }
-                memcpy(probe, pb, p * sizeof(WCHAR));
-                memcpy(probe + p, comp, (k + 1) * sizeof(WCHAR));
-                h = FindFirstFileA(pa11(probe, q, sizeof q), &fd);
-                if (h == INVALID_HANDLE_VALUE) { SetLastError(ERROR_FILE_NOT_FOUND); return 0; }
-                FindClose(h);
-                aw11(shortnames && fd.cAlternateFileName[0] ? fd.cAlternateFileName : fd.cFileName, comp, MAX_PATH);
-                k = wl11(comp);
-            }
-            if (o + k >= MAX_PATH * 2 || p + k >= MAX_PATH * 2) { SetLastError(ERROR_FILENAME_EXCED_RANGE); return 0; }
-            memcpy(out + o, comp, k * sizeof(WCHAR)); o += k;
-            memcpy(pb + p, comp, k * sizeof(WCHAR)); p += k;
-        }
-    }
-    out[o] = 0;
-    if (!l || n < (DWORD)o + 1) return (DWORD)o + 1;
-    memcpy(l, out, (o + 1) * sizeof(WCHAR));
-    return (DWORD)o;
-}
-REXAPI DWORD WINAPI rex_GetLongPathNameW(LPCWSTR s, LPWSTR l, DWORD n) { return pathname11(s, l, n, 0); }
-DWORD rexsh_pathname11(LPCWSTR s, LPWSTR l, DWORD n, int shortnames) { return pathname11(s, l, n, shortnames); }
-
-DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL alert);               /* shimapi153.c */
-REXAPI DWORD WINAPI rex_SignalObjectAndWait(HANDLE sig, HANDLE w, DWORD ms, BOOL alertable)
-{
-    if (!SetEvent(sig) && !ReleaseMutex(sig) && !ReleaseSemaphore(sig, 1, NULL)) return WAIT_FAILED;
-    return alertable ? rex_WaitForSingleObjectEx(w, ms, TRUE) : WaitForSingleObject(w, ms);
 }
 
 REXAPI LPVOID WINAPI rex_VirtualAllocEx(HANDLE p, LPVOID a, SIZE_T n, DWORD t, DWORD pr)

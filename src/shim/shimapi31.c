@@ -200,12 +200,14 @@ static LONG finish31(IOSB31 *io, LONG st, ULONG_PTR info)
     if (io) { io->Status = st; io->Information = info; }
     return st;
 }
+/* Windows NT: the long names and the classes of later systems (shimapi220.c) */
+LONG rexsh_nt_queryfile(void *q, HANDLE h, IOSB31 *io, PVOID buf, ULONG len, int cls);
 REXAPI LONG WINAPI rex_NtQueryInformationFile(HANDLE h, IOSB31 *io, PVOID buf, ULONG len, int cls)
 {
     typedef LONG (WINAPI *P)(HANDLE, IOSB31 *, PVOID, ULONG, int);
     P real = (P)host31("NTDLL.DLL", "NtQueryInformationFile");
     BY_HANDLE_FILE_INFORMATION fi; BYTE *o = (BYTE *)buf;
-    if (real) return real(h, io, buf, len, cls);
+    if (real) return rexsh_nt_queryfile((void *)real, h, io, buf, len, cls);
     if (!buf) return finish31(io, (LONG)0xC0000005UL, 0);
     if (cls == 14) {                                       /* FilePositionInformation */
         LONG hi = 0; DWORD lo;
