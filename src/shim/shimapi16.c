@@ -758,6 +758,8 @@ HRESULT rexsh_nlm_create(const GUID *clsid, const GUID *iid, void **out);    /* 
 HRESULT rexsh_link_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi51.c */
 HRESULT rexsh_netcfg_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi168.c */
 HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out);     /* shimapi120.c */
+HRESULT rexsh_dshow_create(const GUID *clsid, const GUID *iid, void **out);  /* shimapi280.c */
+HRESULT rexsh_class_object(const GUID *clsid, const GUID *iid, void **out);
 REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out)
 {
     HRESULT hr;
@@ -775,6 +777,8 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     hr = rexsh_netcfg_create(clsid, iid, out);                   /* CLSID_CNetCfg (shimapi168.c) */
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_dx_create(clsid, iid, out);                       /* DirectDraw, DirectSound, DirectInput (shimapi120.c) */
+    if (hr != RX_NOCLASS) return hr;
+    hr = rexsh_dshow_create(clsid, iid, out);                    /* DirectShow (shimapi280.c) */
     if (hr != RX_NOCLASS) return hr;
     return rexsh_nlm_create(clsid, iid, out);                    /* CLSID_NetworkListManager (shimapi147.c) */
 }
@@ -809,6 +813,9 @@ REXAPI HRESULT WINAPI rex_RexGetClassObject(const GUID *clsid, const GUID *iid, 
     if (!out) return RX_POINTER;
     *out = NULL;
     if (!clsid || !iid) return RX_INVALID;
+    hr = rexsh_class_object(clsid, iid, out);                    /* DirectX's, DirectShow's own (shimapi280.c) */
+    if (hr != RX_NOCLASS) return hr;
+    *out = NULL;
     hr = rex_RexCoCreateInstance(clsid, &RX_IID_IUnknown, &o);   /* one of ours? */
     if (hr < 0 || !o) return RX_NOCLASS;
     (*(ULONG (WINAPI ***)(void *))o)[2](o);

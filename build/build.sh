@@ -463,6 +463,10 @@ build_test() {
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} library "$WATCOM/lib386/nt/directx/dxguid.lib" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
+    # a film played as a game does it (DirectShow)
+    wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" src/test/grtest.c -fo="$OBJ/nt31-grtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc grtest"; }
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/GRTEST.exe" file {"$OBJ/nt31-grtest.obj"} library ole32.lib library strmiids.lib library uuid.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "grtest"; }
+    say x86 exe "build/obj/test/GRTEST.exe"
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
