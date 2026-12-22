@@ -11,7 +11,7 @@
  * the compressor leaves of a loud tone, how fast the reverb dies.  After that
  * the same through sound buffers: the answers of SetFX and GetObjectInPath
  * (those of Windows, known from Wine's tests), and a short beep with an echo,
- * for the recording: 440 Hz, 100 ms, then again 300 ms later at half of it.
+ * for the recording: 440 Hz, 100 ms, then again 300 ms later as loud (half and half).
  */
 #include <windows.h>
 #include <math.h>

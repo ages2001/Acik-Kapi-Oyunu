@@ -157,7 +157,10 @@ for M in "$@"; do
     if [ "$M" = rexnls ]; then mknls; continue; fi
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete
-        mkdir -p "$N"; cp -r "$W/dlls/$M/." "$N/"
+        mkdir -p "$N"
+        PS="$(sed -n 's/^PARENTSRC *= *//p' "$W/dlls/$M/Makefile.in")"      # (one source for many versions: D3DX9_24 to 43, XAUDIO2_0 to 7)
+        [ -z "$PS" ] || (cd "$W/dlls/$M/$PS" && find . -maxdepth 1 -type f ! -name Makefile.in ! -name '*.spec' -exec cp {} "$N/" \;)
+        cp -r "$W/dlls/$M/." "$N/"
         sed -i '/DebugInfo->Spare\[0\] *=/d' "$N"/*.c
         [ ! -f "$G/$M.patch" ] || (cd "$N" && patch -s -p1 < "$G/$M.patch")
         update "$N" "$P"; find "$N" -type f -delete; touch "$P/.done"
@@ -183,12 +186,14 @@ for M in "$@"; do
     msi)      ilib mspatcha; OWNLIB="";;
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
+    xaudio2_*|xactengine*|xapofx*|x3daudio*)                   # (FAudio, libs/faudio: what it wants of Media Foundation at the first use)
+              wlib mfuuid; compile $FL $WINC -o "$O/we_mf.o" "$G/faudio_late.c"; LIBS="$LIBS -lmfuuid"; OWNLIB="";;
     msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac
     if [ "$(cat "$O/.opt" 2>/dev/null)" != "$CF" ]; then find "$O" -name '*.o' -delete; printf '%s' "$CF" > "$O/.opt"; fi       # other options: everything anew
     SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\)\b')"
-    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
+    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep '^-D' | tr '\n' ' ') $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
     for s in $SRCS; do                                               # headers of its own first
         case "$s" in
         *.idl) ! grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";;

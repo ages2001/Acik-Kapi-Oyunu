@@ -13,6 +13,7 @@ void *__cdecl memcpy(void *, const void *, size_t);
 
 float __cdecl ceilf(float x) { return (float)ceil(x); }
 float __cdecl floorf(float x) { return (float)floor(x); }
+float __cdecl sqrtf(float x) { long double r; __asm__("fsqrt" : "=t" (r) : "0" ((long double)x)); return (float)r; }
 /* the sign bits, as the C runtime of Visual C++ 2013 gives them */
 int __cdecl _dsign(double x) { union { double d; unsigned long long u; } v; v.d = x; return (int)((v.u >> 48) & 0x8000); }
 int __cdecl _fdsign(float x) { union { float f; unsigned u; } v; v.f = x; return (int)((v.u >> 16) & 0x8000); }
