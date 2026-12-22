@@ -1058,6 +1058,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ClipCursor", "GetClipCursor", "GetRawInputBuffer", "SetCursorPos",
     /* batch 236: events of windows, the shell's hook messages */
     "DeregisterShellHookWindow", "IsWinEventHookInstalled", "RegisterShellHookWindow",
+    /* batch 153: the version of the common controls a program works with (RXCOMCTL.DLL) */
+    "RexCcVersion",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

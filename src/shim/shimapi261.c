@@ -22,10 +22,18 @@
  *   EnumDisplaySettings      32 bits, where REXSHIM answers it (shimapi14.c)
  *
  * It is on for a process that has loaded one of the libraries below, which
- * are known not to understand planes, and for a program whose profile says
- * Env=REX_DEEPCOLOR=1; REX_DEEPCOLOR=0 switches it off.  All others get the
- * display's own numbers, because a program that does understand them has
- * pictures made for 16 colours.
+ * are known not to understand planes, for programs made with Lazarus, and for
+ * a program whose profile says Env=REX_DEEPCOLOR=1; REX_DEEPCOLOR=0 switches
+ * it off.  All others get the display's own numbers, because a program that
+ * does understand them has pictures made for 16 colours.
+ *
+ * Lazarus: its LCL makes a bitmap "of the display's depth" as a DIB section
+ * whose colour table it leaves unset (custombitmap.inc,
+ * CreateDefaultBitmapHandle: a header with room for one colour) and reads the
+ * colour numbers back as shades of grey (win32proc.pp,
+ * FillRawImageDescriptionColors).  Seen on NT 3.1: every small picture of
+ * PeaZip black with white stripes.  It is the same on a Windows of today set
+ * to 256 colours; the LCL is made for screens without a palette.
  *
  * REX's own OPENGL32.DLL and REXDX.DLL get the display's own numbers in such a
  * process, too: they bring a finished frame to the screen in its own layout
@@ -52,6 +60,30 @@ int rexsh_few_colours(void)
     }
     return few;
 }
+/* A program made with Lazarus: the class of its window layer, TWin32WidgetSet,
+ * is named in its class tables (a Pascal string: the length comes first).
+ * Free Pascal's linker and GNU's have version numbers below 5; the files of
+ * Microsoft's are not searched. */
+static int lazarus261(void)
+{
+    static const char name[] = "\017TWin32WidgetSet";
+    const BYTE *b = (const BYTE *)GetModuleHandleA(NULL), *p, *e; const IMAGE_NT_HEADERS *n; const IMAGE_SECTION_HEADER *s; int i; unsigned k;
+    if (!b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
+    n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (n->OptionalHeader.MajorLinkerVersion >= 5) return 0;
+    s = (const IMAGE_SECTION_HEADER *)((const BYTE *)&n->OptionalHeader + n->FileHeader.SizeOfOptionalHeader);
+    for (i = 0; i < n->FileHeader.NumberOfSections; i++, s++) {
+        DWORD c = s->Misc.VirtualSize && s->Misc.VirtualSize < s->SizeOfRawData ? s->Misc.VirtualSize : s->SizeOfRawData;
+        if (!(s->Characteristics & IMAGE_SCN_CNT_INITIALIZED_DATA) || !(s->Characteristics & IMAGE_SCN_MEM_READ) || c < sizeof name || c > 0x4000000UL ||
+            s->VirtualAddress > n->OptionalHeader.SizeOfImage || c > n->OptionalHeader.SizeOfImage - s->VirtualAddress || !lstrcmpA((const char *)s->Name, ".rsrc")) continue;
+        for (p = b + s->VirtualAddress, e = p + c - sizeof name; p < e; p++) {
+            if (*p != 15 || p[1] != 'T' || p[2] != 'W') continue;
+            for (k = 3; k < sizeof name - 1 && p[k] == (BYTE)name[k]; k++) ;
+            if (k == sizeof name - 1) return 1;
+        }
+    }
+    return 0;
+}
 /* is this process shown a true-colour screen? */
 int rexsh_deep_view(void)
 {
@@ -59,7 +91,7 @@ int rexsh_deep_view(void)
     int i;
     if (st < 0) {
         char v[8]; DWORD n = GetEnvironmentVariableA("REX_DEEPCOLOR", v, sizeof v);
-        st = !rexsh_few_colours() ? 0 : n && n < sizeof v ? v[0] == '1' : 2;
+        st = !rexsh_few_colours() ? 0 : n && n < sizeof v ? v[0] == '1' : lazarus261() ? 1 : 2;
     }
     if (st == 2) for (i = 0; i < (int)(sizeof g_noplanes / sizeof g_noplanes[0]); i++) if (GetModuleHandleA(g_noplanes[i])) st = 1;
     return st == 1;

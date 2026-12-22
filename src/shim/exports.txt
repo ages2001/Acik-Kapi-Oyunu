@@ -5045,6 +5045,8 @@ SetCursorPos                             rex_SetCursorPos
 DeregisterShellHookWindow                rex_DeregisterShellHookWindow
 IsWinEventHookInstalled                  rex_IsWinEventHookInstalled
 RegisterShellHookWindow                  rex_RegisterShellHookWindow
+# shimapi153.c: the version of the common controls a program works with (RXCOMCTL.DLL)
+RexCcVersion                             RexCcVersion
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

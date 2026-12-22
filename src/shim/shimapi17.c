@@ -1446,10 +1446,32 @@ static int into17(RX17_DIB *d, UINT s, UINT n, const void *bits, const BITMAPINF
     sync17(d);
     return (int)n;
 }
+/* The colours of a DIB of 1, 4 or 8 bits when only the header is asked for:
+ * those every later system answers with.  NT 3.1 fills in the two of the
+ * bitmap and leaves the others black (CBTEST).  COMCTL32 makes image lists of
+ * 4 and 8 bits with that table: every picture in them was black (PeaZip). */
+static void stdtab17(RGBQUAD *c, int bpp)
+{
+    static const DWORD v[20] = { 0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0, 0xC0DCC0, 0xA6CAF0,
+                                 0xFFFBF0, 0xA0A0A4, 0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF };
+    int i; DWORD *q = (DWORD *)c;
+    if (bpp == 1) { q[0] = 0; q[1] = 0xFFFFFFUL; }
+    else if (bpp == 4) for (i = 0; i < 16; i++) q[i] = i < 7 ? v[i] : i == 7 ? 0x808080UL : i == 8 ? 0xC0C0C0UL : v[i + 4];
+    else for (i = 0; i < 256; i++) q[i] = i < 10 ? v[i] : i >= 246 ? v[i - 236] : (DWORD)(i & 7) << 21 | (DWORD)(i >> 3 & 7) << 13 | (DWORD)(i >> 6) << 6;
+}
 REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use)
 {
     RX17_DIB *d = NULL; int r, H, td = 0, sel = 0;
     real17();
+    if (!bits && bi && use == DIB_RGB_COLORS && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) && !host_cds17() && bi->bmiHeader.biBitCount >= 1 && bi->bmiHeader.biBitCount <= 8) {
+        int own; DWORD u = bi->bmiHeader.biClrUsed;
+        lock17(); d = by_bm(bm); own = d && d->bpp == bi->bmiHeader.biBitCount; unlock17(); d = NULL;
+        if (!own && (bi->bmiHeader.biBitCount == 1 || bi->bmiHeader.biBitCount == 4 || bi->bmiHeader.biBitCount == 8) && r_GetDIBits) {
+            r = r_GetDIBits(dc, bm, s, n, NULL, bi, use);
+            if (r) { stdtab17((RGBQUAD *)((BYTE *)bi + bi->bmiHeader.biSize), bi->bmiHeader.biBitCount); bi->bmiHeader.biClrUsed = u; }
+            return r;
+        }
+    }
     if (bi && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) && !host_cds17()) {
         BITMAPINFOHEADER *q = &bi->bmiHeader;
         if (!bits && !q->biBitCount && g_n) {
@@ -1544,11 +1566,13 @@ REXAPI HBRUSH WINAPI rex_CreatePatternBrush(HBITMAP bm)
     pattern17(NULL, bm);
     return r ? r(bm) : NULL;
 }
+COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
 REXAPI HBRUSH WINAPI rex_CreateBrushIndirect(const LOGBRUSH *lb)
 {
     typedef HBRUSH (WINAPI *P)(const LOGBRUSH *); static P r;
     if (!r) r = (P)G17("CreateBrushIndirect");
     if (lb) pattern17(lb, NULL);
+    if (lb && lb->lbStyle == BS_SOLID) { LOGBRUSH l = *lb; l.lbColor = rexsh_plain_colour(l.lbColor); return r ? r(&l) : NULL; }        /* as CreateSolidBrush (shimapi158.c) */
     return r ? r(lb) : NULL;
 }
 REXAPI HPEN WINAPI rex_ExtCreatePen(DWORD style, DWORD w, const LOGBRUSH *lb, DWORD n, const DWORD *st)
@@ -1594,6 +1618,7 @@ REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *
     if (d) { lock17(); if (d->bm) { d->gdi_drawn = 1; sync17(d); } unlock17(); }
     return r;
 }
+static HBITMAP like17(HDC dc, int w, int h);
 /* a picture into a new bitmap compatible with dc: colour masks as above, and
  * where the process is shown a screen of 32 bits (shimapi261.c), one of those */
 REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWORD init, const void *bits, const BITMAPINFO *bi, UINT use)
@@ -1605,6 +1630,10 @@ REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWOR
     n = !bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ? 0 : (UINT)(bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight);
     if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && rexsh_deep_view() && rexsh_screen_dc(dc) &&
         (bm = rex_CreateCompatibleBitmap(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
+        if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
+        return bm;
+    }
+    if (h && h->biSize >= sizeof *h && dc && (!init || init == CBM_INIT) && h->biWidth > 0 && h->biHeight && (bm = like17(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
         if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
         return bm;
     }
@@ -2464,6 +2493,24 @@ HBITMAP rexsh_ros_bitmap(int w, int h)
     if (b && bits) memset(bits, 0, (size_t)w * (size_t)h * 4);
     return b;
 }
+/* A memory DC with a DIB section in it: one of the same format, as every
+ * later system makes it.  Lazarus copies a picture with its alpha channel that
+ * way (CreateDIBitmap for the DC it is in); of the display's 16 colours it was
+ * a black square (PeaZip on NT 3.1, CBTEST).  NULL: no such DC. */
+static HBITMAP like17(HDC dc, int w, int h)
+{
+    struct { BITMAPINFOHEADER h; DWORD c[256]; } b; RX17_DIB *d; void *bits = NULL; int i, n;
+    if (w <= 0 || h <= 0 || !g_n || host_cds17() || GetObjectType(dc) != OBJ_MEMDC) return NULL;
+    memset(&b, 0, sizeof b);
+    lock17();
+    if ((d = by_dc(dc)) != NULL && d->bpp > 1) {             /* (a monochrome one: GDI's own is the same) */
+        b.h.biSize = sizeof b.h; b.h.biWidth = w; b.h.biHeight = h; b.h.biPlanes = 1; b.h.biBitCount = (WORD)d->bpp; b.h.biCompression = BI_RGB;
+        if (d->bpp <= 8) { n = (int)nct17(d); if (n > 256) n = 256; for (i = 0; i < n; i++) b.c[i] = *(const DWORD *)&ct17(d)[i]; }
+        else if (d->mk && d->bi) { b.h.biCompression = BI_BITFIELDS; memcpy(b.c, masks17(d->bi), 12); }
+    }
+    unlock17();
+    return b.h.biSize ? rex_CreateDIBSection(dc, (const BITMAPINFO *)&b, DIB_RGB_COLORS, &bits, NULL, 0) : NULL;
+}
 REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
 {
     typedef HBITMAP (WINAPI *P)(HDC, int, int);
@@ -2483,6 +2530,7 @@ REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
         HBITMAP b = rexsh_ros_bitmap(w, h);
         if (b) return b;
     }
+    if (dc && w <= 8192 && h <= 8192) { HBITMAP b = like17(dc, w, h); if (b) return b; }
     return r ? r(dc, w, h) : NULL;
 }
 

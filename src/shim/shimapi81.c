@@ -104,6 +104,7 @@ REXAPI HGDIOBJ WINAPI rex_GetStockObject(int i)
     return NULL;
 }
 
+COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
 /* select the DC's own brush / pen of its colour in place of the sentinel;
  * answers what was selected (the sentinel for the DC's previous own one) */
 static HGDIOBJ dcsel81(HDC dc, int brush)
@@ -112,7 +113,7 @@ static HGDIOBJ dcsel81(HDC dc, int brush)
     lock81();
     e = entry81(dc, 1);
     prev = brush ? (HGDIOBJ)e->b : (HGDIOBJ)e->p;
-    n = brush ? (HGDIOBJ)CreateSolidBrush(e->bc) : (HGDIOBJ)CreatePen(PS_SOLID, 0, e->pc);
+    n = brush ? (HGDIOBJ)CreateSolidBrush(rexsh_plain_colour(e->bc)) : (HGDIOBJ)CreatePen(PS_SOLID, 0, e->pc);
     old = n ? SelectObject(dc, n) : NULL;
     if (n) {
         if (brush) e->b = (HBRUSH)n; else e->p = (HPEN)n;

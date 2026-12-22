@@ -750,6 +750,8 @@ typedef DWORD (WINAPI *GFVIS90)(LPCWSTR, LPDWORD);
 typedef BOOL (WINAPI *GFVI90)(LPCWSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GFVISA90)(LPCSTR, LPDWORD);
 typedef BOOL (WINAPI *GFVIA90)(LPCSTR, DWORD, DWORD, LPVOID);
+const WCHAR *rexsh_ccfile(const WCHAR *f, WCHAR *out);                /* shimapi153.c: "comctl32.dll" is the program's own copy */
+void rexsh_ccver(const WCHAR *file, void *data, DWORD n);
 DWORD rexsh_fvi_size(LPCWSTR file);                                  /* shimapi160.c: read from the file itself */
 int rexsh_fvi_get(LPCWSTR file, DWORD cb, LPVOID buf);
 static LPCWSTR wide90(const char *a, WCHAR *w) { return a && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH * 2) ? w : NULL; }
@@ -829,7 +831,7 @@ static LPCWSTR cpl90(LPCWSTR s, WCHAR *o)
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 {
-    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2], o[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = cpl90(rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b), o);
+    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2], o[MAX_PATH * 2], cc[MAX_PATH]; DWORD n, r; LPCWSTR u, s = cpl90(rexsh_sysfile(rexsh_lfn(f = rexsh_ccfile(f, cc), b, MAX_PATH * 2, 0), b), o);
     if (s && nt31_90() && (n = rexsh_fvi_size(s)) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = p(s, h);
@@ -837,16 +839,19 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2], o[MAX_PATH * 2]; int r; LPCWSTR u, s = cpl90(rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b), o);
-    if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) { if (r) fvi_mode(s, d, n); return r; }
+    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2], o[MAX_PATH * 2], cc[MAX_PATH]; int r; LPCWSTR u, s = cpl90(rexsh_sysfile(rexsh_lfn(f = rexsh_ccfile(f, cc), b, MAX_PATH * 2, 0), b), o);
+    if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) { if (r) { fvi_mode(s, d, n); rexsh_ccver(s, d, n); } return r; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
-    if (r) fvi_mode(s, d, n);
+    if (r) { fvi_mode(s, d, n); rexsh_ccver(s, d, n); }
     return r || (u = sys16w(f, b)) == NULL ? r : p(u, h, n, d);
 }
+/* "comctl32.dll" asked for in ANSI: the wide functions above know the program's copy (NT: both hand out the same block) */
+static int cc90(LPCSTR f, WCHAR *w) { WCHAR o[MAX_PATH]; return f && !(GetVersion() & 0x80000000UL) && lstrlenA(f) == 12 && wide90(f, w) && rexsh_ccfile(w, o) == o; }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 {
     GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; DWORD n, r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
+    if (cc90(f, w)) return rex_GetFileVersionInfoSizeW(w, h);
     if (nt31_90() && wide90(s, w) && (n = rexsh_fvi_size(cpl90(w, o))) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = p(s, h);
@@ -855,6 +860,7 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
 {
     GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
+    if (cc90(f, w)) return rex_GetFileVersionInfoW(w, h, n, d);
     if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(cpl90(w, o), n, d)) >= 0) { if (r) fvi_mode(w, d, n); return r; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
