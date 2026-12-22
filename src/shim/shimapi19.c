@@ -304,10 +304,15 @@ REXAPI BOOL WINAPI rex_SetWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id, DWORD
 REXAPI BOOL WINAPI rex_GetWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id, DWORD_PTR *ref)
 {
     typedef BOOL (WINAPI *P)(HWND, RX19_SUB, UINT_PTR, DWORD_PTR *);
-    P h = (P)host19("COMCTL32.DLL", "GetWindowSubclass");
+    /* the ReactOS COMCTL32 beside the program (RXCOMCTL.DLL) comes first: the
+     * program's SetWindowSubclass is that DLL's.  It and Wine's write through
+     * ref without looking (rexldr.c, ros_over). */
+    HMODULE rx = GetModuleHandleA("RXCOMCTL.DLL"); DWORD_PTR none = 0;
+    P h = rx ? (P)GetProcAddress(rx, (LPCSTR)411) : NULL;
     RX19_WIN *s; int i;
+    if (!h) h = (P)host19("COMCTL32.DLL", "GetWindowSubclass");
     if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)411);
-    if (h) return h(w, fn, id, ref);
+    if (h) return h(w, fn, id, ref ? ref : &none);
     s = (RX19_WIN *)GetPropA(w, g_prop19);
     if (s) for (i = 0; i < s->n; i++)
         if (s->e[i].fn == fn && s->e[i].id == id) { if (ref) *ref = s->e[i].ref; return TRUE; }
