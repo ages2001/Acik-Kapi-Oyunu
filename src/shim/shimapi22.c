@@ -535,11 +535,13 @@ static int paint22(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
     return 1;
 }
 static HWND tbfwd22(HWND h, UINT m, LPARAM l);
+int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv;
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
+    if (m == WM_SETTEXT && l && rexsh_settext(h, l, 0, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
@@ -601,6 +603,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     LRESULT r; int sv;
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
+    if (m == WM_SETTEXT && l && rexsh_settext(h, l, 1, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;

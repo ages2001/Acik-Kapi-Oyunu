@@ -1,0 +1,56 @@
+/*
+ * dxcom.c - RetroExtender DirectX: the class objects, for CoCreateInstance
+ * by ages2001
+ *
+ * Programs may create DirectDraw, DirectSound and DirectInput as COM classes.
+ * With DirectX installed the registry names its DLLs for them; without it
+ * REXSHIM's CoCreateInstance finds these here (shimapi120.c).  An object made
+ * this way is told by Initialize() what to work with.
+ */
+#include "rexdx.h"
+#include <objbase.h>
+#include "rexlegacy.h"
+
+HRESULT rx_ddraw_com(const GUID *id, void **o);                     /* ddraw.c */
+HRESULT rx_clipper_com(const GUID *id, void **o);
+HRESULT rx_dsound_com(const GUID *id, void **o);                    /* dsound.c */
+HRESULT rx_dinput_com(int v8, const GUID *id, void **o);            /* dinput.c */
+static HRESULT di7(const GUID *id, void **o) { return rx_dinput_com(0, id, o); }
+static HRESULT di8(const GUID *id, void **o) { return rx_dinput_com(1, id, o); }
+
+typedef struct { const void *vt; GUID id; HRESULT (*make)(const GUID *, void **); } CLS;
+static HRESULT WINAPI f_QI(CLS *me, const GUID *g, void **o)
+{
+    if (!o) return E_POINTER;
+    *o = NULL;
+    if (memcmp(g, &IID_IUnknown, 16) && memcmp(g, &IID_IClassFactory, 16)) return E_NOINTERFACE;
+    *o = me; return S_OK;
+}
+static ULONG WINAPI f_AddRef(CLS *me) { (void)me; return 2; }        /* (they are static) */
+static ULONG WINAPI f_Release(CLS *me) { (void)me; return 1; }
+static HRESULT WINAPI f_CreateInstance(CLS *me, void *outer, const GUID *id, void **o)
+{
+    if (!o) return E_POINTER;
+    *o = NULL;
+    return outer ? CLASS_E_NOAGGREGATION : me->make(id, o);
+}
+static HRESULT WINAPI f_LockServer(CLS *me, BOOL on) { (void)me; (void)on; return S_OK; }
+#define V(f) ((const void *)(f))
+static const void *const f_vt[] = { V(f_QI), V(f_AddRef), V(f_Release), V(f_CreateInstance), V(f_LockServer) };
+static CLS g_cls[] = {
+    { f_vt, { 0xD7B70EE0, 0x4340, 0x11CF, { 0xB0, 0x63, 0x00, 0x20, 0xAF, 0xC2, 0xCD, 0x35 } }, rx_ddraw_com },        /* CLSID_DirectDraw */
+    { f_vt, { 0x3C305196, 0x50DB, 0x11D3, { 0x9C, 0xFE, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5 } }, rx_ddraw_com },        /* CLSID_DirectDraw7 */
+    { f_vt, { 0x593817A0, 0x7DB3, 0x11CF, { 0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56 } }, rx_clipper_com },      /* CLSID_DirectDrawClipper */
+    { f_vt, { 0x47D4D946, 0x62E8, 0x11CF, { 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, rx_dsound_com },       /* CLSID_DirectSound */
+    { f_vt, { 0x3901CC3F, 0x84B5, 0x4FA4, { 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B } }, rx_dsound_com },       /* CLSID_DirectSound8 */
+    { f_vt, { 0x25E609E0, 0xB259, 0x11CF, { 0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, di7 },                 /* CLSID_DirectInput */
+    { f_vt, { 0x25E609E4, 0xB259, 0x11CF, { 0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, di8 } };               /* CLSID_DirectInput8 */
+HRESULT WINAPI rxe_DllGetClassObject(const GUID *c, const GUID *id, void **o)
+{
+    int k;
+    if (!o) return E_INVALIDARG;
+    *o = NULL;
+    for (k = 0; k < sizeof g_cls / sizeof g_cls[0]; k++) if (!memcmp(c, &g_cls[k].id, 16)) return f_QI(&g_cls[k], id, o);
+    return CLASS_E_CLASSNOTAVAILABLE;
+}
+HRESULT WINAPI rxe_DllCanUnloadNow(void) { return S_FALSE; }

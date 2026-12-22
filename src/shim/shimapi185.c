@@ -130,7 +130,7 @@ REXAPI int __cdecl rex_wsprintfW(LPWSTR out, LPCWSTR f, ...)
 int rexsh_wsprintf_override(const char *name)
 {
     static int old = -1;
-    if (rexl_ncmp(name, "wsprintfA") && rexl_ncmp(name, "wsprintfW") && rexl_ncmp(name, "wvsprintfA") && rexl_ncmp(name, "wvsprintfW")) return 0;
+    if (name[0] != 'w' || (rexl_ncmp(name, "wsprintfA") && rexl_ncmp(name, "wsprintfW") && rexl_ncmp(name, "wvsprintfA") && rexl_ncmp(name, "wvsprintfW"))) return 0;
     if (old < 0) { char b[40]; b[0] = 0; wsprintfA(b, "%p", (void *)0x12AB); old = lstrlenA(b) < 8; }
     return old;
 }

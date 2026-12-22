@@ -260,7 +260,10 @@ REXAPI BOOL WINAPI rex_GetTextExtentExPointW(HDC dc, LPCWSTR s, int n, int max, 
         if (a != ab) HeapFree(GetProcessHeap(), 0, a);
         return TRUE;
     }
-    return f ? f(dc, s, n, max, fit, dx, z) : FALSE;
+    if (!f || !f(dc, s, n, max, fit, dx, z)) return FALSE;
+    /* the size is that of the whole string: NT 3.1 answers 0 x 0 when asked
+     * with a limit of 0 (measured; GDI+ does, for text of several fonts) */
+    return z && n > 0 && !z->cx && !z->cy ? extw148(dc, s, n, z) : TRUE;
 }
 REXAPI BOOL WINAPI rex_GetTextExtentExPointA(HDC dc, LPCSTR s, int n, int max, LPINT fit, LPINT dx, LPSIZE z)
 {

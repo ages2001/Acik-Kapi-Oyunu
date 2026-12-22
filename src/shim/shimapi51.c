@@ -525,7 +525,7 @@ static void prep51(const WCHAR *path)
     wsprintfA(cmd, "\"%s\" /PREP \"%s\"", ldr, f);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 300000UL);
+        WaitForSingleObject(pi.hProcess, INFINITE);         /* (as long as it takes, see rexcore.c run_ldr) */
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
     rexsh_trace("shell link: target prepared", f, 0, 0);

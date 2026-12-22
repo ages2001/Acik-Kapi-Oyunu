@@ -564,6 +564,19 @@ static u32 emit_entry(BLOB *bl, u32 secVA, u32 copy, u32 target)
     return at;
 }
 
+/* The common language runtime refuses an image with a section marked as code
+ * and writable at once (PEDecoder::CheckNTHeaders; System.Data.dll of .NET
+ * 2.0 on NT 3.1: "DLL initialization routine failed").  Made writable for
+ * its import address table, such a section is one of data - the execute bit
+ * says what may run. */
+static void cor_sections(PEV *v, int n)
+{
+    int i;
+    if (v->nrva <= 14 || !v->dd[14].VirtualAddress) return;
+    for (i = 0; i < n; i++)
+        if ((v->sec[i].Characteristics & (SCN_WRITE | SCN_CODE)) == (SCN_WRITE | SCN_CODE))
+            v->sec[i].Characteristics = (v->sec[i].Characteristics & ~SCN_CODE) | SCN_IDATA;
+}
 /* Make the pages [lo, hi) of section q writable.  When the section is not
  * writable already and its other pages can stay as they are (4 KB section
  * alignment, room in the headers), it is split at page boundaries into up to
@@ -1000,6 +1013,19 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         }
     }
 
+    /* bound imports: the slots hold addresses, right for one version of the
+     * other DLLs, and the time stamp says of which.  The rebuilt table has no
+     * time stamps, and NT 3.1 binds by what is in the slots: the names go
+     * back there, as in a file that was never bound (measured: a prepared DLL
+     * that had been bound did not load, ERROR_NOACCESS) */
+    for (i = 0; i < ndesc; i++)
+        if (desc[i].TimeDateStamp && desc[i].OriginalFirstThunk) {
+            long fo = rva2off(&v, desc[i].FirstThunk), oo = rva2off(&v, desc[i].OriginalFirstThunk); int w = v.is64 ? 8 : 4; long k;
+            if (fo < 0 || oo < 0) continue;
+            for (k = 0; oo + w * (k + 1) <= v.size && fo + w * (k + 1) <= v.size && (*(u32 *)(v.base + oo + w * k) || (w == 8 && *(u32 *)(v.base + oo + w * k + 4))); k++)
+                memcpy(v.base + fo + w * k, v.base + oo + w * k, (size_t)w);
+            desc[i].TimeDateStamp = 0; desc[i].ForwarderChain = 0;
+        }
     /* the new section's address is known from the section table alone:
      * the blob starts here so pass 1 can already point entries into it */
     memset(&bl, 0, sizeof bl);
@@ -1342,6 +1368,7 @@ place:
             memcpy((u8 *)(v.sec + v.nsec), &ns2, sizeof ns2);
         }
         v.fh->NumberOfSections = (u16)(v.nsec + 1);
+        cor_sections(&v, v.nsec + 1);
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;
         if (v.nrva > DDIR_BOUND) { v.dd[DDIR_BOUND].VirtualAddress = 0; v.dd[DDIR_BOUND].Size = 0; }
@@ -1444,22 +1471,32 @@ int rexpe_redirect_dll(const char *infile, const char *outfile,
 
 int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
 {
-    PEV v; int rc; u16 *maj, *min; FILE *of;
+    PEV v; int rc; u16 *maj, *min; u32 lf, *keep, *res; FILE *of;
     if (changed) *changed = 0;
     rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     maj = (u16 *)(v.opt + 48);            /* same offset in PE32 and PE32+ */
     min = (u16 *)(v.opt + 50);
-    if (*maj > major || (*maj == major && *min > minor)) {
-        /* the program's own number stays readable in the reserved field after
-         * it (Win32VersionValue, which NT 3.x does not look at; NT 4.0 and
-         * later take a version from it, so only there): shimapi145.c */
-        if (major == 3) *(u32 *)(v.opt + 52) = ((u32)*maj << 16) | *min;
-        *maj = (u16)major; *min = (u16)minor;
+    lf = *(u32 *)(v.base + 0x3C); keep = (u32 *)(v.base + 0x38); res = (u32 *)(v.opt + 52);
+    if (*maj > major || (*maj == major && *min > minor) || (major == 3 && *res >= 0x30000UL && *res < 0xB0000UL)) {
+        /* the program's own number stays readable in the last two of the DOS
+         * header's reserved words, right before the PE header's offset
+         * (shimapi145.c, shimapi115.c).  Not in the reserved field behind the
+         * version (Win32VersionValue): the common language runtime refuses an
+         * image with a number there (measured: .NET 2.0 SP1 on NT 3.1, every
+         * program ended with 8007000B).  Files an older RetroExtender
+         * prepared that way are set right. */
+        u32 own = *maj > major || (*maj == major && *min > minor) ? ((u32)*maj << 16) | *min : *res;
+        if (major == 3) {
+            *res = 0;
+            if (lf >= 0x40 && *keep == 0) *keep = own;
+        }
+        if (*maj > major || (*maj == major && *min > minor)) { *maj = (u16)major; *min = (u16)minor; }
         of = fopen(path, "r+b");
         if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, (long)((u8 *)maj - v.base), SEEK_SET);
         fwrite(maj, 2, 4, of);            /* the two adjacent u16 fields, the reserved one   */
+        if (lf >= 0x40) { fseek(of, 0x38L, SEEK_SET); fwrite(keep, 4, 1, of); }
         fclose(of);
         if (changed) *changed = 1;
     }
@@ -1618,6 +1655,7 @@ int rexpe_iat_writable(const char *path, int *changed)
         if (hit && !(v.sec[i].Characteristics & SCN_WRITE)) { v.sec[i].Characteristics |= SCN_WRITE; n++; }
     }
     if (n) {
+        cor_sections(&v, v.nsec);
         rc = pe_writeback(&v, path);
         if (rc != REXPE_OK) { pe_close(&v); return rc; }
         if (changed) *changed = n;
@@ -1870,6 +1908,7 @@ int rexpe_tls_entry(const char *path)
     else s->SizeOfRawData += v.filealign;
     s->VirtualSize = used + (u32)k;
     s->Characteristics |= 0x20000000UL | SCN_READ | SCN_CODE;
+    cor_sections(&v, v.nsec);
     newimg = alignup(s->VirtualAddress + s->VirtualSize, v.secalign);
     if (newimg > *(u32 *)(v.opt + 56)) *(u32 *)(v.opt + 56) = newimg;   /* SizeOfImage */
     if (chain_at >= 0) {                    /* REX's NT 3.1 entry: copy, then the stub */

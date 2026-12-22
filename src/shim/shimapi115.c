@@ -6,8 +6,8 @@
  * MapViewOfFile / MapViewOfFileEx
  *   Windows NT 3.x starts no program that asks for a later subsystem version
  *   than its own, so REXLDR writes 3.10 into the header of a .NET program and
- *   keeps the program's own number in the reserved field behind it (rexpe.c,
- *   rexpe_lower_subsystem).  Nothing else of such a file changes - but many
+ *   keeps the program's own number in reserved words of the DOS header
+ *   (rexpe.c, rexpe_lower_subsystem).  Nothing else of such a file changes - but many
  *   .NET programs are signed ("strong name"), and the common language runtime
  *   computes the signature's hash over the file, header included.  Measured
  *   with RegSvcs.exe of .NET 2.0: "Strong name validation failed", 8013141A.
@@ -41,17 +41,19 @@ int rexsh_map_override(const char *name)
 }
 static void own_header115(BYTE *p)
 {
-    MEMORY_BASIC_INFORMATION mi; DWORD pe, own, old, e = GetLastError(); BYTE *opt;
+    MEMORY_BASIC_INFORMATION mi; DWORD pe, own, old, x, e = GetLastError(); BYTE *opt;
     if (p[0] == 'M' && p[1] == 'Z' && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize >= 0x200) {
         pe = *(const DWORD *)(p + 0x3C);
         if (pe >= 0x40 && pe < mi.RegionSize - 0x108 && *(const DWORD *)(p + pe) == 0x00004550UL) {
-            opt = p + pe + 24; own = *(const DWORD *)(opt + 52);
+            opt = p + pe + 24; own = *(const DWORD *)(p + 0x38);
+            if (HIWORD(own) < 3 || HIWORD(own) > 10 || LOWORD(own) >= 100) own = *(const DWORD *)(opt + 52);      /* (an older RetroExtender kept it there) */
             if (!own) own = 0x00040000UL;                  /* (prepared before the number was kept: 4.0, what every compiler of the time wrote) */
             if (*(const WORD *)opt == 0x10B && *(const WORD *)(opt + 48) == 3 && *(const WORD *)(opt + 50) <= 51 && HIWORD(own) >= 3 && HIWORD(own) <= 10 && LOWORD(own) < 100 &&
                 *(const DWORD *)(opt + 92) > 14 && *(const DWORD *)(opt + 96 + 14 * 8)) {        /* the CLR header: a .NET image */
-                if (VirtualProtect(opt + 48, 8, PAGE_WRITECOPY, &old)) {
+                if (VirtualProtect(p, pe + 0x80, PAGE_WRITECOPY, &old)) {
+                    if (*(const DWORD *)(p + 0x38) == own) *(DWORD *)(p + 0x38) = 0;
                     *(WORD *)(opt + 48) = HIWORD(own); *(WORD *)(opt + 50) = LOWORD(own); *(DWORD *)(opt + 52) = 0;
-                    VirtualProtect(opt + 48, 8, PAGE_READONLY, &old);
+                    VirtualProtect(p, pe + 0x80, old, &x);
                     rexsh_trace("a .NET program mapped: its own header", "", own, 0);
                 } else rexsh_trace("a .NET program mapped: header not writable", "", own, GetLastError());
             }
@@ -62,13 +64,13 @@ static void own_header115(BYTE *p)
 REXAPI LPVOID WINAPI rex_MapViewOfFile(HANDLE h, DWORD acc, DWORD hi, DWORD lo, SIZE_T n)
 {
     BYTE *p = (BYTE *)MapViewOfFile(h, acc, hi, lo, n);
-    if (p && !hi && !lo && acc == FILE_MAP_READ && (n == 0 || n >= 0x200)) own_header115(p);
+    if (p && !hi && !lo && !(acc & FILE_MAP_WRITE) && (n == 0 || n >= 0x200)) own_header115(p);
     return p;
 }
 REXAPI LPVOID WINAPI rex_MapViewOfFileEx(HANDLE h, DWORD acc, DWORD hi, DWORD lo, SIZE_T n, LPVOID at)
 {
     BYTE *p = (BYTE *)MapViewOfFileEx(h, acc, hi, lo, n, at);
-    if (p && !hi && !lo && acc == FILE_MAP_READ && (n == 0 || n >= 0x200)) own_header115(p);
+    if (p && !hi && !lo && !(acc & FILE_MAP_WRITE) && (n == 0 || n >= 0x200)) own_header115(p);
     return p;
 }
 

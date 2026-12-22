@@ -494,7 +494,7 @@ UINT rexsh_shell_icon(int idx)
 }
 REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int cy, HICON *out, UINT *ids, UINT n, UINT fl)
 {
-    typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], *fp; PEI142 q; HOST142(P, "PrivateExtractIconsW");
+    typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], *fp; PEI142 q; BOOL (WINAPI *fr)(HMODULE); HOST142(P, "PrivateExtractIconsW");
     if (f) return f(file, idx, cx, cy, out, ids, n, fl);
     if (!file || !SearchPathW(NULL, file, NULL, MAX_PATH, full, &fp)) return 0xFFFFFFFF;
     q.cx = LOWORD(cx); q.cy = LOWORD(cy);                                    /* (the high words: a second size, not given) */
@@ -516,7 +516,11 @@ REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int c
         if (ids) ids[0] = 0;
         return out[0] != NULL;
     }
-    m = LoadLibraryExW(full, NULL, LOAD_LIBRARY_AS_DATAFILE);
+    {   /* (REXCORE's: NT 3.1 has no data files, core/rexdata.h) */
+        HMODULE c = GetModuleHandleA("REXCORE.DLL"); HMODULE (WINAPI *ll)(LPCWSTR, HANDLE, DWORD) = c ? (HMODULE (WINAPI *)(LPCWSTR, HANDLE, DWORD))GetProcAddress(c, "LoadLibraryExW") : NULL;
+        fr = c ? (BOOL (WINAPI *)(HMODULE))GetProcAddress(c, "FreeLibrary") : NULL;
+        m = ll && fr ? ll(full, NULL, LOAD_LIBRARY_AS_DATAFILE) : LoadLibraryExW(full, NULL, LOAD_LIBRARY_AS_DATAFILE);
+    }
     if (!m) return 0xFFFFFFFF;
     if (!out || idx == -1) {                                                 /* how many are there? */
         q.at = 0; q.want = -1;
@@ -531,7 +535,7 @@ REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int c
         out[k] = q.ico; if (ids) ids[k] = q.id;
         got++;
     }
-    FreeLibrary(m);
+    if (fr) fr(m); else FreeLibrary(m);
     return got;
 }
 REXAPI UINT WINAPI rex_PrivateExtractIconsA(LPCSTR file, int idx, int cx, int cy, HICON *out, UINT *ids, UINT n, UINT fl)

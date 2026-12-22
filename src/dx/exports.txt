@@ -22,3 +22,11 @@ DirectDrawEnumerateA                     rxe_DirectDrawEnumerateA
 DirectDrawEnumerateW                     rxe_DirectDrawEnumerateW
 DirectDrawEnumerateExA                   rxe_DirectDrawEnumerateExA
 DirectDrawEnumerateExW                   rxe_DirectDrawEnumerateExW
+# dinput, dinput8
+DirectInputCreateA                       rxe_DirectInputCreateA
+DirectInputCreateW                       rxe_DirectInputCreateW
+DirectInputCreateEx                      rxe_DirectInputCreateEx
+DirectInput8Create                       rxe_DirectInput8Create
+# COM classes
+DllGetClassObject                        rxe_DllGetClassObject
+DllCanUnloadNow                          rxe_DllCanUnloadNow

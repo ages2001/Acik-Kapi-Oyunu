@@ -1041,12 +1041,36 @@ static LONG raw17(HBITMAP bm, LONG n, BYTE *p, int put)
 }
 REXAPI LONG WINAPI rex_GetBitmapBits(HBITMAP bm, LONG n, void *p) { LONG r = raw17(bm, n, (BYTE *)p, 0); realraw17(); return r >= 0 ? r : r_GetBitmapBits ? r_GetBitmapBits(bm, n, p) : 0; }
 REXAPI LONG WINAPI rex_SetBitmapBits(HBITMAP bm, DWORD n, const void *p) { LONG r = raw17(bm, (LONG)n, (BYTE *)p, 1); realraw17(); return r >= 0 ? r : r_SetBitmapBits ? r_SetBitmapBits(bm, n, p) : 0; }
+/* a bitmap about to become the pattern of a brush or pen: what the program
+ * wrote into its pixel buffer first (GDI+ makes its hatch brushes that way,
+ * through CreateBrushIndirect and ExtCreatePen: they came out black) */
+static void pattern17(const LOGBRUSH *lb, HBITMAP bm)
+{
+    RX17_DIB *d;
+    if (lb) { if (lb->lbStyle != BS_PATTERN && lb->lbStyle != 7 /* BS_PATTERN8X8 */) return; bm = (HBITMAP)(ULONG_PTR)lb->lbHatch; }
+    if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
+}
 REXAPI HBRUSH WINAPI rex_CreatePatternBrush(HBITMAP bm)
 {
-    typedef HBRUSH (WINAPI *P)(HBITMAP); static P r; RX17_DIB *d;
+    typedef HBRUSH (WINAPI *P)(HBITMAP); static P r;
     if (!r) r = (P)G17("CreatePatternBrush");
-    if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
+    pattern17(NULL, bm);
     return r ? r(bm) : NULL;
+}
+REXAPI HBRUSH WINAPI rex_CreateBrushIndirect(const LOGBRUSH *lb)
+{
+    typedef HBRUSH (WINAPI *P)(const LOGBRUSH *); static P r;
+    if (!r) r = (P)G17("CreateBrushIndirect");
+    if (lb) pattern17(lb, NULL);
+    return r ? r(lb) : NULL;
+}
+REXAPI HPEN WINAPI rex_ExtCreatePen(DWORD style, DWORD w, const LOGBRUSH *lb, DWORD n, const DWORD *st)
+{
+    typedef HPEN (WINAPI *P)(DWORD, DWORD, const LOGBRUSH *, DWORD, const DWORD *); static P r;
+    if (!r) r = (P)G17("ExtCreatePen");
+    if (!r) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    if (lb) pattern17(lb, NULL);
+    return r(style, w, lb, n, st);
 }
 REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *bits, const BITMAPINFO *bi, UINT use)
 {
@@ -1821,7 +1845,7 @@ static const char *const g_dibsync[] = {
     "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC", "CreateCompatibleBitmap",
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
     "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
-    "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
+    "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
     "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn",
     "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC"
 };
@@ -1885,7 +1909,11 @@ int rexsh_objns_override(const char *name);
 int rexsh_fontsub_override(const char *name);
 int rexsh_env_override(const char *name);
 int rexsh_map_override(const char *name);
+int rexsh_regcon_override(const char *name);
 int rexsh_wsprintf_override(const char *name);
+int rexsh_watch_override(const char *name);
+int rexsh_ctltext_override(const char *name);
+int rexsh_prop_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1898,6 +1926,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_fontsub_override(name)) return TRUE;        /* shimapi108.c */
     if (rexsh_env_override(name)) return TRUE;            /* shimapi109.c: ExpandEnvironmentStrings, large buffers */
     if (rexsh_map_override(name)) return TRUE;            /* shimapi115.c: a signed .NET program's own header */
+    if (rexsh_regcon_override(name)) return TRUE;         /* shimapi116.c: the registry of "another" computer that is this one */
     if (rexsh_spi_override(name)) return TRUE;            /* shimapi23.c */
     if (rexsh_res_override(name)) return TRUE;            /* shimapi25.c */
     if (rexsh_devpath_override(name)) return TRUE;        /* shimapi26.c */
@@ -1928,7 +1957,10 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
+    if (rexsh_prop_override(name)) return TRUE;           /* shimapi188.c: window properties named by an atom, NT 3.x */
+    if (rexsh_ctltext_override(name)) return TRUE;        /* shimapi187.c: texts the system draws, NT 3.x */
     if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
+    if (rexsh_watch_override(name)) return TRUE;          /* shimapi170.c: MEM_WRITE_WATCH before Windows XP */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !rexl_ncmp(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!rexl_ncmp(name, "WaitNamedPipeA") || !rexl_ncmp(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */

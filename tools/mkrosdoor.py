@@ -36,8 +36,8 @@ OUT = os.path.join(ROOT, "src", "shim", "shimapi112.c")
 # Plug and Play.  Those about classes and INF files alone are RXSETUP.DLL's
 DEV = re.compile(r"^(SetupDi|CM_|CMP_)")
 DEVOK = re.compile(r"^SetupDi(GetActualSectionToInstall|GetINFClass|InstallClass|ClassGuidsFromName|ClassNameFromGuid|GetClassDescription)")
-# REXSHIM's own: it prepares the drivers it copies (shimapi98.c)
-OWN = {"InstallHinfSection", "InstallHinfSectionA", "InstallHinfSectionW"}
+# REXSHIM's own: it prepares the drivers it copies (shimapi98.c); it writes down where an INF came from (shimapi168.c)
+OWN = {"InstallHinfSection", "InstallHinfSectionA", "InstallHinfSectionW", "SetupCopyOEMInfA", "SetupCopyOEMInfW"}
 SKIP = re.compile(r"^(pSetup(StringTable|Get|Set)|My|Driver|Pnp|Extension|.*Wizard|Install?Catalog|VerifyCatalog)")
 INVALID = {"SetupOpenInfFileA", "SetupOpenInfFileW", "SetupOpenMasterInf", "SetupOpenFileQueue", "SetupInitializeFileLogA", "SetupInitializeFileLogW"}
 FAIL = {"SetupPromptReboot": "-1", "SetupPromptForDiskA": "1", "SetupPromptForDiskW": "1", "SetupCopyErrorA": "1", "SetupCopyErrorW": "1",

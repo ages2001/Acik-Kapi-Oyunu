@@ -496,6 +496,12 @@ HRESULT WINAPI rxe_DirectSoundCreate8(LPCGUID g, LPDIRECTSOUND8 *o, LPUNKNOWN u)
     *o = (LPDIRECTSOUND8)d;
     return DS_OK;
 }
+HRESULT rx_dsound_com(const GUID *id, void **o)                      /* CoCreateInstance: Initialize() comes later */
+{
+    DSDEV *d = (DSDEV *)rx_alloc(sizeof *d); HRESULT h;
+    if (!d) return DSERR_OUTOFMEMORY;
+    d->vt = &g_dsvt; d->ref = 1; h = d_QI((IDirectSound8 *)d, id, o); d_Release((IDirectSound8 *)d); return h;
+}
 HRESULT WINAPI rxe_DirectSoundCreate(LPCGUID g, LPDIRECTSOUND *o, LPUNKNOWN u) { return rxe_DirectSoundCreate8(g, (LPDIRECTSOUND8 *)o, u); }
 HRESULT WINAPI rxe_DirectSoundEnumerateA(LPDSENUMCALLBACKA cb, LPVOID x)
 {
