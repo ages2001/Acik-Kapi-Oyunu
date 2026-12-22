@@ -334,15 +334,19 @@ static FARPROC shell146(const char *fn)
     if (!m) m = LoadLibraryA("SHELL32.DLL");
     return m ? GetProcAddress(m, fn) : NULL;
 }
+const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);     /* shimapi90.c: a long name on an 8.3 drive */
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
 REXAPI HICON WINAPI rex_ExtractIconW(HINSTANCE hi, LPCWSTR file, UINT idx)
 {
-    typedef HICON (WINAPI *P)(HINSTANCE, LPCWSTR, UINT); P f = (P)shell146("ExtractIconW"); HICON h;
+    typedef HICON (WINAPI *P)(HINSTANCE, LPCWSTR, UINT); P f = (P)shell146("ExtractIconW"); HICON h; WCHAR b[MAX_PATH * 2];
+    if (file) file = rexsh_lfn(file, b, MAX_PATH * 2, 0);
     if (idx != (UINT)-1 && (h = rexsh_extract_icon(file, (int)idx, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON))) != NULL) return h;
     return f ? f(hi, file, idx) : NULL;
 }
 REXAPI HICON WINAPI rex_ExtractIconA(HINSTANCE hi, LPCSTR file, UINT idx)
 {
-    typedef HICON (WINAPI *P)(HINSTANCE, LPCSTR, UINT); P f = (P)shell146("ExtractIconA"); HICON h; WCHAR w[MAX_PATH];
+    typedef HICON (WINAPI *P)(HINSTANCE, LPCSTR, UINT); P f = (P)shell146("ExtractIconA"); HICON h; WCHAR w[MAX_PATH]; char b[MAX_PATH * 2];
+    if (file) file = rexsh_lfn_a(file, b, MAX_PATH * 2, 0);
     if (idx != (UINT)-1 && file && MultiByteToWideChar(CP_ACP, 0, file, -1, w, MAX_PATH) &&
         (h = rexsh_extract_icon(w, (int)idx, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON))) != NULL) return h;
     return f ? f(hi, file, idx) : NULL;

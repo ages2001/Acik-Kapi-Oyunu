@@ -88,8 +88,7 @@ static HANDLE open72(const WCHAR *file, DWORD access, DWORD disp)
     }
     return CreateFileW(w, access, FILE_SHARE_READ, NULL, disp, FILE_ATTRIBUTE_NORMAL, NULL);
 }
-/* the name to open: the short form where the drive has no long names */
-const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);     /* the text of a UTF-16LE profile file (without its mark, NUL terminated,
+/* the text of a UTF-16LE profile file (without its mark, NUL terminated,
  * from the process heap), or NULL when the file is not one */
 static WCHAR *load72(const WCHAR *file, DWORD *chars)
 {

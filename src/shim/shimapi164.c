@@ -17,7 +17,7 @@
  *             GetEnhMetaFile CopyEnhMetaFile CreateEnhMetaFile
  *             GetMetaFile CopyMetaFile CreateMetaFile
  *   user32    WinHelp
- *   shell32   ExtractIcon FindExecutable
+ *   shell32   FindExecutable (ExtractIcon: shimapi146.c)
  *   winmm     sndPlaySound PlaySound mmioOpen mciSendString mciSendCommand
  *
  * Programs get these only on NT 3.1 (rexhost.h, rexh_path31).  A path that has
@@ -116,8 +116,6 @@ REXAPI BOOL WINAPI rex_WinHelpA(HWND w, LPCSTR f, UINT cmd, ULONG_PTR data)
     }
     return p ? p(w, x, cmd, data) : FALSE;
 }
-WRAP(HICON, NULL, W1, ExtractIconW, (HINSTANCE h, LPCWSTR f, UINT i), f, 0, "SHELL32.DLL", (HINSTANCE, LPCWSTR, UINT), (h, x, i))
-WRAP(HICON, NULL, A1, ExtractIconA, (HINSTANCE h, LPCSTR f, UINT i), f, 0, "SHELL32.DLL", (HINSTANCE, LPCSTR, UINT), (h, x, i))
 REXAPI HINSTANCE WINAPI rex_FindExecutableW(LPCWSTR f, LPCWSTR dir, LPWSTR out)
 {
     typedef HINSTANCE (WINAPI *P)(LPCWSTR, LPCWSTR, LPWSTR); P p = (P)sys164("SHELL32.DLL", "FindExecutableW");
