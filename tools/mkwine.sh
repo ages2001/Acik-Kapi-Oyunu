@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt)
+#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt, riched20)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -85,7 +85,20 @@ for M in "$@"; do
     # (DELAYIMPORTS: src/wine/<module>_late.c finds those functions at the first call)
     LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$" | sed 's/^/-l/' | tr '\n' ' ')"
     CF="$FL"; CLIB="$CRT $MUSL $CRT"
-    case "$M" in msvcrt) CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";; *) OWNLIB="";; esac
+    case "$M" in
+    msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
+    riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    *)        OWNLIB="";;
+    esac
+    # a type library of its own: header for the sources, the library as a resource
+    for s in $(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.idl\b'); do
+        n="$(basename "$s" .idl)"
+        "$T-widl" -h -I "$W/include" -I "$GEN" -o "$P/$n.h" "$P/$s"
+        grep -q "makedep .*typelib" "$P/$s" || continue
+        "$T-widl" -t -I "$W/include" -I "$GEN" -L "$HERE/runtime/rosrt" -o "$P/$n.tlb" "$P/$s"
+        echo "1 TYPELIB $n.tlb" > "$P/$n.tlb.rc"
+        (cd "$P" && "$T-windres" -O coff -o "$O/$n.res.o" "$n.tlb.rc"); OBJS="$OBJS $O/$n.res.o"
+    done
     for s in $(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\)\b'); do
         ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
         o="$O/$(basename "${s%.*}")"
