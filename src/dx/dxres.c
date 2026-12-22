@@ -387,7 +387,6 @@ void rx_prepare(RXDEV *d)
 /* a draw call: vertices from the streams (up NULL) or from the program's memory */
 /* REX_TRACE: where the time goes, a line every five seconds */
 static struct { DWORD since, frames, calls, prims; double draw, show, wait; } g_st;
-static double now(void) { static LARGE_INTEGER f; LARGE_INTEGER c; if (!f.QuadPart) QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return f.QuadPart ? (double)c.QuadPart * 1000.0 / (double)f.QuadPart : 0; }
 static void stats(void)
 {
     DWORD t = GetTickCount(); int k;
@@ -447,10 +446,10 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
     if (rx_tracing) {
         if (g_calls < 0) { char b[16]; g_calls = GetEnvironmentVariableA("REX_DXCALLS", b, sizeof b) ? atoi(b) : 0; }
         if (g_calls > 0 && (GetKeyState(VK_SCROLL) & 1)) tell(d, prim, count, start, basev, &s, idx, isz);
-        t0 = now();
+        t0 = rx_now();
     }
     h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
-    if (rx_tracing) { g_st.draw += now() - t0; g_st.calls++; g_st.prims += count; }
+    if (rx_tracing) { g_st.draw += rx_now() - t0; g_st.calls++; g_st.prims += count; }
     d->rt->l->dirty = 1;
     return h;
 }
@@ -499,17 +498,17 @@ void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w)
     RXIMG m; RXDEV *d = s->o.dev; double t0 = 0, t1 = 0;
     if (!w) w = s->wnd;
     if (!w || !IsWindow(w) || IsIconic(w)) return;
-    if (rx_tracing) t0 = now();
+    if (rx_tracing) t0 = rx_now();
     /* one picture per 1/60 s, as a monitor would allow - programs without a clock of their own rely on it */
     if (s->interval != D3DPRESENT_INTERVAL_IMMEDIATE) {
         DWORD t = GetTickCount(), step = s->interval >= 2 && s->interval <= 4 ? s->interval * 17 : 16;
         while (t - s->last < step && s->last) { Sleep(1); t = GetTickCount(); }
         s->last = t;
     }
-    if (rx_tracing) t1 = now();
+    if (rx_tracing) t1 = rx_now();
     image(s->bb[0]->l, NULL, &m);
     if (d->gamma) rx_gamma(&m, d->gamma, w, src, dst); else rx_show(w, &m, src, dst, RXS_STRETCH);
-    if (rx_tracing) { g_st.wait += t1 - t0; g_st.show += now() - t1; stats(); }
+    if (rx_tracing) { g_st.wait += t1 - t0; g_st.show += rx_now() - t1; stats(); }
 }
 void rx_gamma(const RXIMG *m, const D3DGAMMARAMP *g, HWND w, const RECT *src, const RECT *dst)       /* the picture through the ramp */
 {

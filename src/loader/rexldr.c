@@ -201,8 +201,10 @@ static int fwd_lacks(const char *fwd, void *ctx)
 /* functions of the ReactOS COMCTL32 (RXCOMCTL.DLL) that REXSHIM wraps to
  * give Windows' behaviour (measured on NT 3.1: its ImageList_ReplaceIcon at
  * an index past the end returned the index but added nothing - Process
- * Explorer's process list had no icons) */
-static const char *const ros_over[] = { "ImageList_ReplaceIcon", NULL };
+ * Explorer's process list had no icons; its GetWindowSubclass writes the
+ * reference data through the pointer given, also when that is NULL - "is it
+ * subclassed?" - and Notepad++'s Plugins Admin ended there) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", "GetWindowSubclass", "#411", NULL };
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;
@@ -731,6 +733,10 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
     char err[200];
     {
         char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1;
+        /* for a DLL only what it imports: the program's own folder has the rest
+         * (measured: every folder of .NET's assembly cache with native code
+         * in it got the whole set, 12 MB) */
+        int dllonly = file && rexpe_is_dll(file) == 1;
         rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
         rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
         /* never into ROSRT\ itself: the originals there stay as shipped (measured:
@@ -745,7 +751,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (g_nrset >= 64) break;
                 GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);
                 rex_path_join(dir, k, d, MAX_PATH);
-                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0]) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
+                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
@@ -783,7 +789,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                  * time as well */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
                     char dv[8];
-                    if (g_rt_want[0]) continue;
+                    if (g_rt_want[0] || dllonly) continue;
                     GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);   /* (an empty value counts) */
                     if (dv[0] != 1) continue;
                 }
@@ -1810,10 +1816,63 @@ static void com_servers(const char *instdir)
         }
     }
 }
+/* Type libraries later Windows bring: OLE Automation's own (STDOLE2.TLB,
+ * STDOLE32.TLB), which nearly every other type library refers to.  Without
+ * them no call between processes can be made whose interface is described by
+ * one (measured on NT 3.1: .NET's NGEN and its service, 80029C4A - "error
+ * loading type library").  ROSRT.INI [typelib]: file={id},version,name */
+static void type_libs(const char *instdir)
+{
+    char rdir[MAX_PATH], ini[MAX_PATH], keys[512], *k;
+    rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
+    rex_path_join(rdir, "ROSRT.INI", ini, MAX_PATH);
+    if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("typelib", NULL, "", keys, sizeof keys, ini)) return;
+    for (k = keys; *k; k += lstrlenA(k) + 1) {
+        char v[160], key[260], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], *ver, *nm; HKEY h; DWORD cb, disp, ty; int n;
+        if (GetPrivateProfileStringA("typelib", k, "", v, sizeof v, ini) < 42 || v[38] != ',') continue;
+        v[38] = 0; ver = v + 39;
+        for (nm = ver; *nm && *nm != ','; nm++) ;
+        if (*nm) *nm++ = 0;
+        wsprintfA(key, "TypeLib\\%s\\%s\\0\\win32", v, ver); n = lstrlenA(key) - 8;
+        if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &h) == ERROR_SUCCESS) {
+            cb = sizeof cur; cur[0] = 0; ty = 0;
+            if (RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)cur, &cb) != ERROR_SUCCESS) cur[0] = 0;
+            RegCloseKey(h);
+            if (cur[0] && (cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL)) continue;          /* there is one */
+        }
+        rex_path_join(rdir, k, src, MAX_PATH);
+        rex_path_join(instdir, "COM", dst, MAX_PATH); CreateDirectoryA(dst, NULL); rex_path_join(dst, k, dst, MAX_PATH);
+        if (GetFileAttributesA(src) == 0xFFFFFFFFUL || (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE))) continue;
+        if (RegCreateKeyExA(HKEY_CLASSES_ROOT, key, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) != ERROR_SUCCESS) continue;
+        RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)dst, (DWORD)lstrlenA(dst) + 1); RegCloseKey(h);
+        key[n] = 0;                                                                /* ...\version */
+        if (RegCreateKeyExA(HKEY_CLASSES_ROOT, key, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) {
+            RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)nm, (DWORD)lstrlenA(nm) + 1); RegCloseKey(h);
+        }
+        lstrcpyA(key + n, "\\FLAGS");
+        if (RegCreateKeyExA(HKEY_CLASSES_ROOT, key, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) { RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)"0", 2); RegCloseKey(h); }
+        key[n] = 0;
+        if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib", 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) {
+            RegSetValueExA(h, k, 0, REG_SZ, (const BYTE *)key, (DWORD)lstrlenA(key) + 1); RegCloseKey(h);
+        }
+        ldr_trace("REXLDR type library", dst, 0, 0);
+    }
+}
+static void type_libs_out(void)
+{
+    static const char *const part[] = { "\\0\\win32", "\\0", "\\FLAGS", "" };
+    HKEY h; char n[64], v[200], f[MAX_PATH]; DWORD cn, cv, i, j;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++)
+        for (j = 0; j < 4; j++) { wsprintfA(f, "%s%s", v, part[j]); RegDeleteKeyA(HKEY_CLASSES_ROOT, f); }
+    RegCloseKey(h);
+    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib");
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
     HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
+    type_libs_out();
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
         rex_path_join(instdir, "ROSRT", r, MAX_PATH);
@@ -1860,6 +1919,30 @@ static void msi_uninst_fix(const char *self, const char *instdir)
         RegCloseKey(k);
     }
     RegCloseKey(root);
+}
+
+/* a console program (subsystem 3)? */
+static int console_exe(const char *f)
+{
+    BYTE b[1024]; DWORD n = 0, pe; int r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n >= 0x100 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n - 0x80) r = *(WORD *)(b + pe + 24 + 68) == 3;
+    CloseHandle(h);
+    return r;
+}
+/* "REXLDR program > file" in a command window: the program gets the file, as if it had been started itself */
+static BOOL std_handles(STARTUPINFOA *si)
+{
+    static const DWORD id[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE }; HANDLE h[3]; int i, any = 0;
+    if (GetVersion() & 0x80000000UL) return FALSE;               /* (9x gives a windowed program none) */
+    for (i = 0; i < 3; i++) {
+        DWORD t = 0; h[i] = GetStdHandle(id[i]);
+        if (h[i] && h[i] != INVALID_HANDLE_VALUE) t = GetFileType(h[i]);
+        if (t == FILE_TYPE_DISK || t == FILE_TYPE_PIPE) any = 1;
+    }
+    if (!any) return FALSE;
+    si->dwFlags |= STARTF_USESTDHANDLES; si->hStdInput = h[0]; si->hStdOutput = h[1]; si->hStdError = h[2];
+    return TRUE;
 }
 
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
@@ -2150,7 +2233,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
 launch:
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
-    if (!nested) com_servers(instdir);
+    if (!nested) { com_servers(instdir); type_libs(instdir); }
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
     SetEnvironmentVariableA("REX_LDR", self);
@@ -2174,9 +2257,15 @@ launch:
         return (int)code;
     }
 #endif
-    /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
-    if (!CreateProcessA(twin, cmd, NULL, NULL, FALSE, 0, NULL, inplace ? NULL : twindir, &si, &pi))
-        die("Failed to start the patched application.");
+    {
+        BOOL inh = std_handles(&si);
+        /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
+        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, 0, NULL, inplace ? NULL : twindir, &si, &pi))
+            die("Failed to start the patched application.");
+        /* a command file that starts a console program goes on when that has
+         * ended, and looks at its exit code */
+        if (inh || console_exe(twin)) nested = 1;
+    }
     bring_front(&pi);
     CloseHandle(pi.hThread);
     {

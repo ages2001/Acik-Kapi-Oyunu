@@ -1194,10 +1194,6 @@ BOOL WINAPI rexb_GetNamedPipeClientComputerNameW(DWORD a0, DWORD a1, DWORD a2) {
 BOOL WINAPI rexb_GetNamedPipeClientSessionId(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetNamedPipeClientSessionId); return FALSE; }
 BOOL WINAPI rexb_GetNamedPipeServerSessionId(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetNamedPipeServerSessionId); return FALSE; }
 BOOL WINAPI rexb_GetOverlappedResultEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetOverlappedResultEx); return FALSE; }
-DWORD WINAPI rexb_GetPrivateProfileSectionNamesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPrivateProfileSectionNamesA); return 0; }
-DWORD WINAPI rexb_GetPrivateProfileSectionNamesW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPrivateProfileSectionNamesW); return 0; }
-BOOL WINAPI rexb_GetPrivateProfileStructA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetPrivateProfileStructA); return FALSE; }
-BOOL WINAPI rexb_GetPrivateProfileStructW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetPrivateProfileStructW); return FALSE; }
 BOOL WINAPI rexb_GetProcessDEPPolicy(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetProcessDEPPolicy); return FALSE; }
 BOOL WINAPI rexb_GetProcessGroupAffinity(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetProcessGroupAffinity); return FALSE; }
 BOOL WINAPI rexb_GetProcessInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetProcessInformation); return FALSE; }
@@ -1344,8 +1340,6 @@ BOOL WINAPI rexb_Wow64GetThreadSelectorEntry(DWORD a0, DWORD a1, DWORD a2) { (vo
 BOOL WINAPI rexb_Wow64RevertWow64FsRedirection(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_Wow64RevertWow64FsRedirection); return FALSE; }
 BOOL WINAPI rexb_Wow64SetThreadContext(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_Wow64SetThreadContext); return FALSE; }
 DWORD WINAPI rexb_Wow64SuspendThread(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_Wow64SuspendThread); return 0xFFFFFFFFUL; }
-BOOL WINAPI rexb_WritePrivateProfileStructA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WritePrivateProfileStructA); return FALSE; }
-BOOL WINAPI rexb_WritePrivateProfileStructW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WritePrivateProfileStructW); return FALSE; }
 BOOL WINAPI rexb_ZombifyActCtx(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_ZombifyActCtx); return FALSE; }
 /* ---- ktmw32.dll ---- */
 BOOL WINAPI rexb_CommitComplete(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CommitComplete); return FALSE; }

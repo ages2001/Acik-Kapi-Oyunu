@@ -712,7 +712,11 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
     hh = h->biHeight < 0 ? -h->biHeight : h->biHeight;
     stride = ((DWORD)h->biWidth * h->biBitCount + 31) / 32 * 4;
     size = stride * (DWORD)hh;
-    ncol = h->biClrUsed ? h->biClrUsed : (h->biBitCount <= 8 ? 1UL << h->biBitCount : 0);
+    /* (colours used: at most what the depth can have, and nothing above 256
+     * colours, where Windows does not look at it - measured: GDI+ leaves the
+     * field of its 32-bit hatch patterns unset, and the header was copied
+     * together with a megabyte of the stack behind it) */
+    ncol = h->biBitCount <= 8 ? (h->biClrUsed && h->biClrUsed < (1UL << h->biBitCount) ? h->biClrUsed : 1UL << h->biBitCount) : 0;
     if (h->biCompression == BI_BITFIELDS && ncol < 3) ncol = 3;
     bisz = h->biSize + ncol * 4;
     if (sec) {
@@ -755,8 +759,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
             d->shadow = (BYTE *)VirtualAlloc(NULL, size ? size : 4, MEM_COMMIT, PAGE_READWRITE);
             if (d->bi && d->shadow) {
                 memcpy(d->bi, bi, bisz);
-                if (h->biCompression == BI_BITFIELDS && h->biClrUsed == 0 && h->biBitCount > 8)
-                    d->bi->bmiHeader.biClrUsed = 0;
+                if (h->biBitCount > 8 || h->biClrUsed > ncol) d->bi->bmiHeader.biClrUsed = 0;
                 d->bits = mem; d->bisz = bisz; d->stride = stride; d->size = size;
                 d->w = h->biWidth; d->h = hh; d->bpp = h->biBitCount; d->topdown = h->biHeight < 0;
                 d->mapped = mapped; d->mapbase = base;
@@ -1837,6 +1840,8 @@ int rexsh_svc_override(const char *name);
 int rexsh_objns_override(const char *name);
 int rexsh_fontsub_override(const char *name);
 int rexsh_env_override(const char *name);
+int rexsh_map_override(const char *name);
+int rexsh_wsprintf_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1848,6 +1853,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_fback_override(name)) return TRUE;          /* shimapi148.c: characters from another font */
     if (rexsh_fontsub_override(name)) return TRUE;        /* shimapi108.c */
     if (rexsh_env_override(name)) return TRUE;            /* shimapi109.c: ExpandEnvironmentStrings, large buffers */
+    if (rexsh_map_override(name)) return TRUE;            /* shimapi115.c: a signed .NET program's own header */
     if (rexsh_spi_override(name)) return TRUE;            /* shimapi23.c */
     if (rexsh_res_override(name)) return TRUE;            /* shimapi25.c */
     if (rexsh_devpath_override(name)) return TRUE;        /* shimapi26.c */
@@ -1878,6 +1884,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
+    if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !rexl_ncmp(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!rexl_ncmp(name, "WaitNamedPipeA") || !rexl_ncmp(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */

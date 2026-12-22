@@ -84,20 +84,24 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
              ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", ""),
-             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("opengl32.dll", ""), ("glu32.dll", "")]
+             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", ""), ("glu32.dll", "")]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll",
                 "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll", "rxsetup.dll",
-                "atl.dll", "atl80.dll", "atl100.dll", "opengl32.dll", "glu32.dll"]
+                "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
 ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("ole32.dll", "{00000320-0000-0000-C000-000000000046},name"),
              ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
-             ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name")]
+             ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name"),
+             ("actxprxy.dll", "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}")]
+# type libraries a system may lack: registered by REXLDR from <REX>\COM\
+ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE Automation"),
+                 ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation")]
 # servers whose registration only their own DllRegisterServer can write: the
 # registry key (below HKEY_CLASSES_ROOT) that shows they are registered;
 # REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+
@@ -124,6 +128,7 @@ def rosrt_ini(folder, full, need_over={}):
     lines += ["[file]"] + ["%s=%s" % (d.upper(), f.upper()) for d, f in ROSRT_83.items() if full and d in have]
     lines += ["[register]"] + ["%s=%s" % (d.upper(), k) for d, k in ROSRT_REGISTER.items() if full and d in have]
     lines += ["[com]"] + ["%s=%s" % (d.upper(), c) for d, c in ROSRT_COM if full and d in have]
+    lines += ["[typelib]"] + ["%s=%s" % (d.upper(), c) for d, c in ROSRT_TYPELIB if full and d in have]
     return "\r\n".join(lines) + "\r\n"
 
 

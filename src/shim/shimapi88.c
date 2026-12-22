@@ -336,5 +336,6 @@ int rexsh_menu_override(const char *name)
            !rexl_ncmp(name, "InsertMenuItemW") || !rexl_ncmp(name, "InsertMenuItemA") ||
            !rexl_ncmp(name, "SetMenuItemInfoW") || !rexl_ncmp(name, "SetMenuItemInfoA") ||
            !rexl_ncmp(name, "GetMenuStringW") || !rexl_ncmp(name, "GetMenuStringA") || !rexl_ncmp(name, "GetMenuState") ||
-           !rexl_ncmp(name, "CheckMenuItem") || !rexl_ncmp(name, "EnableMenuItem");
+           !rexl_ncmp(name, "CheckMenuItem") || !rexl_ncmp(name, "EnableMenuItem") ||
+           !rexl_ncmp(name, "TrackPopupMenu") || !rexl_ncmp(name, "TrackPopupMenuEx");       /* shimapi150.c */
 }
