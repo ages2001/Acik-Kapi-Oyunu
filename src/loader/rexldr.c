@@ -1258,7 +1258,11 @@ static int match_file(const char *dir, const char *m)
     t = strchr(m, ':');
     if (t && t - m < MAX_PATH) f[t++ - m] = 0;
     rex_path_join(dir, f, full, MAX_PATH);
-    if (GetFileAttributesA(full) == 0xFFFFFFFF) return 0;
+    if (GetFileAttributesA(full) == 0xFFFFFFFF) {
+        char sh[16];                                  /* ParameterInfo.xml on NT 3.1's FAT */
+        if (!lfn83(dir, f, sh)) return 0;
+        rex_path_join(dir, sh, full, MAX_PATH);
+    }
     if (!t || !*t) return 1;
     h = CreateFileA(full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return 0;

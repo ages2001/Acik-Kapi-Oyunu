@@ -4026,10 +4026,18 @@ static int twin_path(const char *f, char *out)             /* the other way */
     lstrcpyA(out, g_twin); lstrcpyA(out + g_twinn, f + g_homen);
     return 1;
 }
+/* everywhere else REXSHIM's answer (shimapi227.c): the long name on NT 3.1's
+ * FAT drives, the error of later systems for a buffer that is too small */
+static FARPROC shim_modname(const char *n)
+{
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    return g_shim && p_GetProcAddress ? p_GetProcAddress(g_shim, n) : NULL;
+}
 DWORD WINAPI rexc_GetModuleFileNameA(HMODULE m, LPSTR b, DWORD n)
 {
-    char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return GetModuleFileNameA(m, b, n);
+    typedef DWORD (WINAPI *P)(HMODULE, LPSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
+    if (!real) { real = (P)shim_modname("GetModuleFileNameA"); if (!real) real = GetModuleFileNameA; }
+    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
     k = (DWORD)lstrlenA(o);
     if (k >= n) { memcpy(b, o, n); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, o, k + 1); SetLastError(0);
@@ -4039,6 +4047,7 @@ DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
 {
     typedef DWORD (WINAPI *P)(HMODULE, LPWSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; WCHAR w[MAX_PATH]; DWORD r, k;
     if (!real && (GetVersion() & 0x80000000UL)) { if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL"); if (g_uni) real = (P)p_GetProcAddress(g_uni, "GetModuleFileNameW"); }
+    if (!real) real = (P)shim_modname("GetModuleFileNameW");
     if (!real) real = GetModuleFileNameW;
     if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
     k = (DWORD)lstrlenW(w);
