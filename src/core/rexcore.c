@@ -2233,6 +2233,9 @@ static int ll_same(const char *a, const char *b)
 static void follow_pre_dll_a(LPCSTR name, DWORD flags);
 static int older_rex(const char *f);
 static void alt_path(const char *dll);
+typedef struct { HMODULE h[32]; int n; } PRE;            /* DLLs loaded before the one that imports them */
+static void pre_deps(const char *file, PRE *p, int depth);
+static void pre_free(PRE *p);
 /* A DLL of RetroExtender's runtime folder (ROSRT\) the program has not and
  * the system has not, asked for at run time: REXLDR puts it into RT\ on
  * first use, prepared for this system (rexldr.c runtime_dll), and it loads
@@ -2241,7 +2244,7 @@ static void alt_path(const char *dll);
  * finds the picture decoders inside it through CLSID\...\Instance). */
 static HMODULE rt_dll(const char *base)
 {
-    char src[MAX_PATH], own[MAX_PATH], ini[MAX_PATH], key[160], fn[40]; int k; HMODULE m; DWORD e;
+    char src[MAX_PATH], own[MAX_PATH], ini[MAX_PATH], key[160], fn[40]; int k; HMODULE m; DWORD e; PRE pre;
     k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 80);
     if (k <= 0 || k >= MAX_PATH - 80) return NULL;
     while (k > 0 && own[k - 1] != '\\') k--;
@@ -2254,10 +2257,10 @@ static HMODULE rt_dll(const char *base)
     lstrcatA(own, "RT\\"); lstrcatA(own, fn);
     if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", base); rexc_trace("REXLDR /RT", base, c, 0); }
     if (GetFileAttributesA(own) == 0xFFFFFFFFUL) return NULL;
-    alt_path(own);
+    alt_path(own); pre.n = 0; pre_deps(own, &pre, 0);
     m = LoadLibraryExA(own, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);
     if (!m) m = LoadLibraryA(own);
-    e = GetLastError();
+    e = GetLastError(); pre_free(&pre);
     rexc_trace("runtime DLL", own, (DWORD)(ULONG_PTR)m, m ? 0 : e);
     if (m && GetPrivateProfileStringA("register", base, "", key, sizeof key, ini) > 0) {
         HKEY h; static int busy;
@@ -2559,6 +2562,67 @@ static void path_add(const char *file)
     }
     SetLastError(e);
 }
+/* PATH comes last, after the system folder - and a product may have put a DLL
+ * of the same name there, built for a later system (measured on NT 3.1: the
+ * .NET Framework 2.0 SP1 setup installs MSVCR80.DLL into it; FUSION.DLL then
+ * got that one instead of the prepared copy beside it, "entry point not
+ * found", and everything after it crashed).  So on that system the DLLs FILE
+ * imports that lie beside it are loaded first, by their paths; what is loaded
+ * is taken by its name.  PRE holds them until FILE itself is loaded. */
+static void pre_deps(const char *file, PRE *p, int depth)
+{
+    DWORD v = GetVersion(), e = GetLastError(), sz; HANDLE f, m = NULL; const BYTE *b = NULL; char dir[MAX_PATH], own[MAX_PATH]; int k, i;
+    REX_LLA real;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !file || file[1] != ':' || depth > 6) return;
+    k = lstrlenA(file);
+    if (k >= MAX_PATH) return;
+    lstrcpyA(dir, file);
+    while (k > 0 && dir[k - 1] != '\\') k--;
+    if (k < 3) return;
+    dir[k] = 0;
+    if (GetModuleFileNameA(NULL, own, MAX_PATH) && !rexl_strnicmp(own, dir, k)) {      /* the program's own folder is searched first anyway */
+        for (i = k; own[i] && own[i] != '\\'; i++) ;
+        if (!own[i]) return;
+    }
+    real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
+    f = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) { SetLastError(e); return; }
+    sz = GetFileSize(f, NULL);
+    if (sz != 0xFFFFFFFFUL && sz > 0x200) m = CreateFileMappingA(f, NULL, PAGE_READONLY, 0, 0, NULL);
+    if (m) b = (const BYTE *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
+    if (b && real) {
+        DWORD pe = *(const DWORD *)(b + 0x3C), va, o, ns, q; const BYTE *sec;
+#define OFF_PRE(rva, res) do { DWORD r_ = (rva); (res) = 0; for (q = 0; q < ns; q++) { const BYTE *s_ = sec + 40 * q; DWORD a_ = *(const DWORD *)(s_ + 12), l_ = *(const DWORD *)(s_ + 16); \
+        if (r_ >= a_ && r_ - a_ < l_) { (res) = r_ - a_ + *(const DWORD *)(s_ + 20); break; } } if ((res) >= sz) (res) = 0; } while (0)
+        if (b[0] == 'M' && b[1] == 'Z' && pe < sz - 0x180 && !memcmp(b + pe, "PE\0\0", 4)) {
+            ns = *(const WORD *)(b + pe + 6); sec = b + pe + 24 + *(const WORD *)(b + pe + 20); va = *(const DWORD *)(b + pe + 24 + (*(const WORD *)(b + pe + 24) == 0x20B ? 112 : 96) + 8);
+            if (ns > 96 || (DWORD)(sec - b) + 40 * ns > sz) ns = 0;
+            OFF_PRE(va, o);
+            for (i = 0; va && o && i < 200 && o + 20 * (DWORD)(i + 1) <= sz; i++) {
+                const DWORD *d = (const DWORD *)(b + o + 20 * i); DWORD no; const char *nm; char full[MAX_PATH];
+                if (!d[3]) break;
+                OFF_PRE(d[3], no);
+                if (!no) continue;
+                nm = (const char *)b + no;
+                for (q = 0; no + q < sz && nm[q] && q < 64; q++) ;
+                if (no + q >= sz || nm[q] || k + (int)q >= MAX_PATH || GetModuleHandleA(nm)) continue;
+                lstrcpyA(full, dir); lstrcatA(full, nm);
+                if (GetFileAttributesA(full) == 0xFFFFFFFFUL) continue;
+                pre_deps(full, p, depth + 1);
+                if (p->n < 32 && !GetModuleHandleA(nm)) {
+                    HMODULE h = real(full, NULL, 0);
+                    rexc_trace("loaded first, for the DLL that imports it", full, (DWORD)(ULONG_PTR)h, h ? 0 : GetLastError());
+                    if (h) p->h[p->n++] = h;
+                }
+            }
+        }
+    }
+    if (b) UnmapViewOfFile((LPVOID)b);
+    if (m) CloseHandle(m);
+    CloseHandle(f);
+    SetLastError(e);
+}
+static void pre_free(PRE *p) { DWORD e = GetLastError(); while (p->n > 0) FreeLibrary(p->h[--p->n]); SetLastError(e); }
 /* A DLL loaded by its path without LOAD_WITH_ALTERED_SEARCH_PATH: Windows
  * looks for the DLLs it imports in the program's folder and the system's.
  * What RetroExtender put beside the DLL for this system (a ReactOS or Visual
@@ -2573,14 +2637,15 @@ static int dll_dir_retry(DWORD f2, int hasdir)
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
-    char sys[MAX_PATH], nbuf[MAX_PATH];
+    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
     if (!real) real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     /* NT 3.1's LoadLibrary writes into the name it is given: a name in a
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
-    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; } }
+    pre.n = 0;
+    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; pre_deps(name, &pre, 0); } }
     {
         DWORD f2; HMODULE r; char abuf[MAX_PATH], lb[MAX_PATH * 2];
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
@@ -2595,17 +2660,18 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
-        if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) alt_path(name);
+        if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
         r = real(name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
         if (!r && name && dll_dir_retry(f2, has_dir_a(name))) {
-            alt_path(name);
+            alt_path(name); pre_deps(name, &pre, 0);
             r = real(name, h, f2 | 8);
             if (!r) r = real(name, h, f2 & 3);
         }
         if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
-        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { r = real(fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = real(fb, h, f2 & 3); } } if (!r) SetLastError(e); }
+        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = real(fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = real(fb, h, f2 & 3); } } if (!r) SetLastError(e); }
+        pre_free(&pre);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
@@ -2648,7 +2714,8 @@ BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return FreeLibrary(shadow_real(m)); }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
-    WCHAR sys[MAX_PATH], nbuf[MAX_PATH];
+    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
+    pre.n = 0;
     if (!real) {
         if (GetVersion() & 0x80000000UL) {
             if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
@@ -2662,7 +2729,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         char an[MAX_PATH], shb[MAX_PATH]; int i;
         for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
         an[i] = 0;
-        if (!name[i] && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; }
+        if (!name[i] && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; pre_deps(shb, &pre, 0); }
     }
     if (name && !has_dir_w(name) && lstrlenW(name) < 40) {   /* the ReactOS alias (see ros_alias_a) */
         char an[48], ab[MAX_PATH]; const char *r2; int i;
@@ -2711,7 +2778,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
-            if (!name[k]) alt_path(a8);
+            if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
         }
         r = real(name, h, f2);
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
@@ -2719,7 +2786,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
-            if (!name[k]) alt_path(a8);
+            if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
             r = real(name, h, f2 | 8);
             if (!r) r = real(name, h, f2 & 3);
         }
@@ -2732,13 +2799,16 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
                 char fb[MAX_PATH];
                 if (winshadow2_a(a8, fb, 1) == fb) {
                     HMODULE (WINAPI *lla)(LPCSTR, HANDLE, DWORD) = (HMODULE (WINAPI *)(LPCSTR, HANDLE, DWORD))GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
+                    pre_deps(fb, &pre, 0);
                     r = lla ? lla(fb, h, f2 & 3) : NULL;
                     if (!r && lla && dll_dir_retry(f2, 1)) { alt_path(fb); r = lla(fb, h, f2 & 3); }
                 }
             }
+            pre_free(&pre);
             if (!r && !name[k]) r = ll_standin(a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
         }
+        pre_free(&pre);
         return (f & 0x22) ? r : shadow_of(r);
     }
 }

@@ -95,11 +95,19 @@ static int  g_nal = 0;
 static char g_ldir[2][MAX_PATH];
 static struct { char name[64]; char *ex; int dir; } g_lx[24];
 static int g_nlx;
+/* deploy_rosrt: the runtime DLLs that come beside the program, all from one
+ * folder - what else lies there is not the program's (measured on NT 3.1:
+ * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
+static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
 static const char *local_file(const char *dll, char *out)
 {
-    int d;
+    int d, i;
     for (d = 0; d < 2; d++) {
         if (!g_ldir[d][0]) continue;
+        if (g_nrset && !rex_stricmp(g_ldir[d], g_rsrc)) {
+            for (i = 0; i < g_nrset && rex_stricmp(g_rset[i], dll); i++) ;
+            if (i == g_nrset) continue;
+        }
         rex_path_join(g_ldir[d], dll, out, MAX_PATH);
         if (GetFileAttributesA(out) != 0xFFFFFFFF) return out;
     }
@@ -566,6 +574,14 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            rex_strlcpy(g_rsrc, rdir, MAX_PATH);
+            for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
+                char dv[8], d[MAX_PATH];
+                if (g_nrset >= 64) break;
+                GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);
+                rex_path_join(dir, k, d, MAX_PATH);
+                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0]) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
+            }
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -641,6 +657,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     }
                 }
             }
+            g_nrset = 0;
         }
     }
 }
