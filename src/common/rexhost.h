@@ -36,7 +36,8 @@ static int rexl_api_set(const char *d)
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
 static int rexh_nt3_misfit(const char *fn)
 {
-    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW" };
+    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW",
+                                       "WaitNamedPipeA", "WaitNamedPipeW" };         /* (shimapi161.c) */
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++)
@@ -80,7 +81,7 @@ static int rexh_glyphs(const char *fn)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;
+    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "GetGlyphOutlineW") || !lstrcmpA(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
 }
@@ -125,6 +126,15 @@ static int rexh_fontsub(const char *fn)
     if (!lstrcmpA(fn, "GdipCreateHalftonePalette")) return 1;      /* a stub in the ReactOS / Wine GDI+ (shimapi108.c) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !lstrcmpA(fn, "EnumFontFamiliesW");
+}
+
+/* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+static int rexh_env(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !lstrcmpA(fn, "ExpandEnvironmentStringsA") || !lstrcmpA(fn, "ExpandEnvironmentStringsW");
 }
 
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
@@ -446,6 +456,7 @@ static int rexh_wndproc(const char *fn)
            !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA") ||
            !lstrcmpA(fn, "GetClassInfoW") || !lstrcmpA(fn, "GetClassInfoA") ||
            !lstrcmpA(fn, "GetClassInfoExW") || !lstrcmpA(fn, "GetClassInfoExA") ||
+           !lstrcmpA(fn, "UnregisterClassW") || !lstrcmpA(fn, "UnregisterClassA") ||
            !lstrcmpA(fn, "DefWindowProcW") || !lstrcmpA(fn, "DefWindowProcA");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
@@ -533,25 +544,17 @@ static int rexh_priv(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 10) return 0;
     return !lstrcmpA(fn, "LookupPrivilegeValueA") || !lstrcmpA(fn, "LookupPrivilegeValueW");
 }
-/* NT 3.x's SHELL32 has ordinals 1-80 of its own: an import of ILClone (#18)
- * or the other item identifier list functions by ordinal would bind to
- * whatever NT 3.x numbers 18.  Where SHELL32 has no shell namespace (no
- * SHGetDesktopFolder) those ordinals are taken as absent, so the import goes
- * to REXSHIM under its name (rexordmap.h lists the same ordinals). */
+/* NT 3.x's SHELL32 numbers its own functions 1-80 (3.51: 1-122): an import of
+ * ILClone (#18) or SHChangeNotifyRegister (#2) by ordinal would bind to
+ * whatever NT 3.x numbers so.  Every ordinal of SHELL32 is taken as absent
+ * there, so the import goes to REXSHIM under its name (rexordmap.h); one
+ * with no name known stays unresolved rather than call another function. */
 static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
 {
-    static const unsigned short ns[] = { 16, 17, 18, 19, 21, 23, 24, 25, 28, 89, 152, 153, 154, 155,
-                                         162, 189, 190, 195, 196 };
-    int i;
+    DWORD v = GetVersion();
+    (void)o; (void)m;
     if (lstrcmpiA(dll, "shell32.dll") && lstrcmpiA(dll, "shell32")) return 0;
-    for (i = 0; i < (int)(sizeof ns / sizeof ns[0]); i++)
-        if (ns[i] == o) {
-            DWORD v = GetVersion();
-            /* NT 3.51's SHELL32 has SHGetDesktopFolder (a stub) and ordinals 1-122 of its own */
-            if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4) return 1;
-            return GetProcAddress(m, "SHGetDesktopFolder") == NULL;
-        }
-    return 0;
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
 /* Load a DLL to ask what the system has: the system folder's copy when there
  * is one (not a same-named copy in the current folder - an installer's
@@ -594,11 +597,14 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
            !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
 }
-/* VERSION.DLL's file functions on NT 3.1: the long names of FAT drives (shimapi90.c) */
+/* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
+ * 16-bit system files without version information (NT 3.x), the runtime DLLs
+ * the system folder has not (shimapi90.c), tools of Windows 7's system folder
+ * before it (shimapi140.c) */
 static int rexh_lfn(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1)) return 0;
     return !lstrcmpA(fn, "GetFileVersionInfoSizeW") || !lstrcmpA(fn, "GetFileVersionInfoW") ||
            !lstrcmpA(fn, "GetFileVersionInfoSizeA") || !lstrcmpA(fn, "GetFileVersionInfoA");
 }
@@ -645,11 +651,36 @@ static int rexh_objns(const char *fn)
     for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
     return 0;
 }
+/* CreateProcessAsUserW without a token means CreateProcess since Windows
+ * XP; the older function wants one (shimapi11.c) */
+static int rexh_asuser(const char *fn)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !lstrcmpA(fn, "CreateProcessAsUserW");
+}
+/* shimapi183.c: Winsock 2 on a system with Winsock 1.1 only (NT 3.x, Windows 95):
+ * the calls WSOCK32 has too go through REXSHIM's layer when the program imports
+ * WS2_32.  1 = take it, 0 = leave it, -1 = not one of these names.  (Another
+ * DLL's "connect" or "send" is that DLL's.) */
+static int rexh_sock11(const char *dll, const char *fn)
+{
+    static const char *const n[] = { "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
+        "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket",
+        "WSAAsyncSelect", "WSAStartup", NULL };
+    static int no = -1; int i;
+    for (i = 0; n[i] && lstrcmpA(n[i], fn); i++) ;
+    if (!n[i]) return -1;
+    if (lstrcmpiA(dll, "ws2_32.dll") && lstrcmpiA(dll, "ws2_32")) return lstrcmpiA(dll, "wsock32.dll") ? 0 : -1;
+    if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
+    return no ? 1 : -1;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
+    if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
@@ -662,6 +693,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
+    if (fn[0] != '#' && rexh_env(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;

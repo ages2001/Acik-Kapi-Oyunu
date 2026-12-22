@@ -55,6 +55,9 @@ static const char *const REX_MISSING_DLLS[][2] = {
     /* ReactOS's NT 6 helpers its own DLLs import (msi.dll) */
     { "kernel32_vista.dll", "REXSHIM.DLL" }, { "advapi32_vista.dll", "REXSHIM.DLL" },
     { "urlmon.dll",   "REXSHIM.DLL" },   /* URL monikers: IE 3+, not on NT 3.x (shimapi78.c) */
+    /* the rest of REXNET.DLL's (shimapi182.c): SSPI under its other names, certificate retrieval */
+    { "schannel.dll", "REXSHIM.DLL" }, { "security.dll", "REXSHIM.DLL" }, { "sspicli.dll", "REXSHIM.DLL" },
+    { "cryptnet.dll", "REXSHIM.DLL" }, { "normaliz.dll", "REXSHIM.DLL" },
     { "winsta.dll",   "REXSHIM.DLL" }    /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
 };
 

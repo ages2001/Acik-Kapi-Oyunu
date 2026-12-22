@@ -788,10 +788,12 @@ HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl)
     return INVALID_HANDLE_VALUE;
 }
 
+BOOL rexsh_pipe_wait(LPCSTR name, DWORD tmo);          /* shimapi161.c: Windows NT 3.1's */
 REXAPI BOOL WINAPI rex_WaitNamedPipeA(LPCSTR name, DWORD tmo)
 {
     char low[P9_NAME], key[P9_KEY]; DWORD hash, t0 = GetTickCount(), def = 50; int i;
-    if (!is9x30() || !pname30(name, low)) return (WaitNamedPipeA)(name, tmo);
+    if (!is9x30()) return rexsh_pipe_wait(name, tmo);
+    if (!pname30(name, low)) return (WaitNamedPipeA)(name, tmo);
     hash = hash30(low);
     for (;;) {
         int any = 0, ready = 0;

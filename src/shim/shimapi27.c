@@ -334,6 +334,23 @@ REXAPI int WINAPI RexXformText(HDC dc, int x, int y, UINT opt, const RECT *rc, c
  */
 static char g_fontdir[MAX_PATH];
 
+/* the pack's Marlett (arrows, check marks and window buttons that programs
+ * draw as text) only where Windows has none: NT 3.x */
+static int sys_marlett27(void)
+{
+    static int have = -1; char d[MAX_PATH]; int i, n;
+    static const char *const at[] = { "\\FONTS\\MARLETT.TTF", "\\SYSTEM\\MARLETT.TTF", "\\MARLETT.TTF" };
+    if (have >= 0) return have;
+    have = 0;
+    for (i = 0; i < 3 && !have; i++) {
+        n = (int)(i < 2 ? GetWindowsDirectoryA(d, MAX_PATH - 24) : GetSystemDirectoryA(d, MAX_PATH - 24));
+        if (n <= 0 || n >= MAX_PATH - 24) continue;
+        lstrcpyA(d + n, at[i]);
+        if (GetFileAttributesA(d) != 0xFFFFFFFFUL) have = 1;
+    }
+    return have;
+}
+
 static void fonts27(int add)
 {
     WIN32_FIND_DATAA fd; HANDLE h; char pat[MAX_PATH + 16], f[MAX_PATH + 16];
@@ -344,6 +361,7 @@ static void fonts27(int add)
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
         if (lstrlenA(g_fontdir) + lstrlenA(fd.cFileName) >= MAX_PATH) continue;
+        if (!lstrcmpiA(fd.cFileName, "MARLETT.TTF") && sys_marlett27()) continue;
         lstrcpyA(f, g_fontdir); lstrcatA(f, fd.cFileName);
         if (add) AddFontResourceA(f); else RemoveFontResourceA(f);
     } while (FindNextFileA(h, &fd));

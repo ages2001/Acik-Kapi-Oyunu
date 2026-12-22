@@ -316,6 +316,12 @@ build_setup() {
         wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
+        # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
+        wc_cc "src/loader/rexnone.c" >/dev/null
+        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
+            file {"$OBJ/nt31-rexnone.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
+        [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
     fi
 }
 
@@ -450,8 +456,8 @@ build_test() {
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest dxbench tmptest; do
-        local cl=""; { [ $t = nettest ] || [ $t = seltest ]; } && cl="library wsock32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest; do
+        local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \

@@ -878,7 +878,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     unsigned char *allstolen = NULL;   /* per descriptor: no keeper left   */
     signed char *rento = NULL;         /* per descriptor: rename target    */
     int *dfirst = NULL, *dlast = NULL; /* per descriptor: its range of st[] */
-    u32 rva_k32 = 0, descpos, rva_ren[64]; int nrn = 0;
+    u32 rva_k32 = 0, descpos, rva_ren[128]; int nrn = 0;
     u32 rva_pre[16][3];                 /* per preload: dll name, INT, IAT   */
     unsigned char preskip[16]; int r0, npreuse = 0;
     long dlyfld[64]; int dlyren[64], ndly = 0, dlyva = 0;   /* delay-import renames */
@@ -892,7 +892,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (nrenamed) *nrenamed = 0;
     if (ngroups > 16) ngroups = 16;
     gbuild(groups, ngroups);
-    if (nren > 64) nren = 64;
+    if (nren > 128) nren = 128;
     if (npre > 16) npre = 16;
     if (npre < 0 || !pre) npre = 0;
     memset(preskip, 0, sizeof preskip);
