@@ -12,8 +12,6 @@
  * service, no Bluetooth radio, no filter driver.  Everything else fails with
  * "not implemented".  Never a success for something that did not happen.
  *
- *   rstrtmgr  RmStartSession RmJoinSession RmRegisterResources RmGetList
- *             RmShutdown RmRestart RmCancelCurrentTask RmEndSession
  *   authz     resource managers, client contexts, AuthzAccessCheck
  *   dxva2     the physical monitors of a display (none has DDC/CI here)
  *   d2d1      the matrix, trigonometry and colour functions
@@ -40,123 +38,6 @@ static void free215(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
 static WCHAR *dup215(LPCWSTR s) { size_t n; WCHAR *w; if (!s) return NULL; n = (size_t)lstrlenW(s) + 1; w = (WCHAR *)mem215(n * sizeof(WCHAR)); if (w) memcpy(w, s, n * sizeof(WCHAR)); return w; }
 #define ENOTIMPL_ ((HRESULT)0x80004001L)
 #define P_ ULONG_PTR
-
-/* ======================================================================== */
-/*  Restart Manager (Windows Vista)                                         */
-/* ======================================================================== */
-/* The programs that use a set of files, for an installer: the processes named
- * by number and those that have one of the files loaded (files a process only
- * holds open are not seen).  Sessions belong to this process. */
-typedef struct { DWORD pid; FILETIME start; } RMU215;
-typedef struct { RMU215 u; WCHAR app[256], svc[64]; int type; ULONG status; DWORD session; BOOL restart; } RMP215;
-#define RM_MAX 16
-static struct { BOOL on; WCHAR key[33]; WCHAR **file; UINT nfile; RMU215 *proc; UINT nproc; BOOL shut; volatile LONG stop; } g_rm[RM_MAX];
-static CRITICAL_SECTION g_rmcs; static LONG g_rmi;
-static int rm215(DWORD h) { rexl_cs_once(&g_rmi, &g_rmcs); return h < RM_MAX && g_rm[h].on; }
-HANDLE WINAPI rex_CreateToolhelp32Snapshot(DWORD fl, DWORD pid); BOOL WINAPI rex_Process32FirstW(HANDLE s, PVOID pe); BOOL WINAPI rex_Process32NextW(HANDLE s, PVOID pe); BOOL WINAPI rex_Module32FirstW(HANDLE s, LPVOID me); BOOL WINAPI rex_Module32NextW(HANDLE s, LPVOID me);   /* shimapi29.c */
-typedef struct { DWORD size, usage, pid; ULONG_PTR heap; DWORD module, threads, parent; LONG pri; DWORD fl; WCHAR exe[MAX_PATH]; } PE215;
-typedef struct { DWORD size, module, pid, gl, pr; BYTE *base; DWORD cb; HMODULE h; WCHAR name[256], path[MAX_PATH]; } ME215;
-static BOOL times215(DWORD pid, FILETIME *c) { HANDLE h = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pid); FILETIME a, b, d; BOOL r; memset(c, 0, sizeof *c); if (!h) return FALSE; r = GetProcessTimes(h, c, &a, &b, &d); CloseHandle(h); return r; }
-typedef struct { DWORD pid; HWND w; } WN215;
-static BOOL CALLBACK win215(HWND w, LPARAM p) { WN215 *n = (WN215 *)p; DWORD pid = 0; GetWindowThreadProcessId(w, &pid); if (pid == n->pid && IsWindowVisible(w) && !GetWindow(w, GW_OWNER)) { n->w = w; return FALSE; } return TRUE; }
-static const WCHAR *leaf215(const WCHAR *p) { const WCHAR *b = p; for (; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1; return b; }
-REXAPI DWORD WINAPI rex_RmStartSession(DWORD *h, DWORD fl, WCHAR *key)
-{
-    int i, k; static LONG n; DWORD v;
-    if (!h || !key || fl) return ERROR_BAD_ARGUMENTS;
-    rm215(0); EnterCriticalSection(&g_rmcs);
-    for (i = 0; i < RM_MAX && g_rm[i].on; i++) ;
-    if (i < RM_MAX) {
-        memset(&g_rm[i], 0, sizeof g_rm[i]); g_rm[i].on = TRUE;
-        v = GetTickCount() ^ GetCurrentProcessId() << 12;
-        for (k = 0; k < 32; k++) { if (k && !(k & 7)) v = v * 1664525UL + 1013904223UL + (DWORD)InterlockedIncrement(&n); g_rm[i].key[k] = (WCHAR)"0123456789abcdef"[v >> ((k & 7) * 4) & 15]; }
-        memcpy(key, g_rm[i].key, sizeof g_rm[i].key); *h = (DWORD)i;
-    }
-    LeaveCriticalSection(&g_rmcs);
-    return i < RM_MAX ? ERROR_SUCCESS : ERROR_MAX_SESSIONS_REACHED;
-}
-REXAPI DWORD WINAPI rex_RmJoinSession(DWORD *h, const WCHAR *key)
-{ int i; if (!h || !key) return ERROR_BAD_ARGUMENTS; for (i = 0; i < RM_MAX; i++) if (rm215((DWORD)i) && !lstrcmpW(g_rm[i].key, key)) { *h = (DWORD)i; return ERROR_SUCCESS; } return ERROR_SESSION_CREDENTIAL_CONFLICT; }
-REXAPI DWORD WINAPI rex_RmRegisterResources(DWORD h, UINT nf, LPCWSTR *f, UINT np, RMU215 *p, UINT ns, LPCWSTR *s)
-{
-    WCHAR **nw; RMU215 *pw; UINT i; DWORD e = ERROR_SUCCESS;
-    if (!rm215(h)) return ERROR_INVALID_HANDLE;
-    if ((nf && !f) || (np && !p) || (ns && !s)) return ERROR_BAD_ARGUMENTS;
-    EnterCriticalSection(&g_rmcs);
-    nw = (WCHAR **)mem215((g_rm[h].nfile + nf) * sizeof *nw); pw = (RMU215 *)mem215((g_rm[h].nproc + np) * sizeof *pw);
-    if (!nw || !pw) { free215(nw); free215(pw); e = ERROR_OUTOFMEMORY; }
-    else {
-        if (g_rm[h].nfile) memcpy(nw, g_rm[h].file, g_rm[h].nfile * sizeof *nw);
-        if (g_rm[h].nproc) memcpy(pw, g_rm[h].proc, g_rm[h].nproc * sizeof *pw);
-        for (i = 0; i < nf; i++) if (f[i]) nw[g_rm[h].nfile++] = dup215(f[i]);
-        for (i = 0; i < np; i++) pw[g_rm[h].nproc++] = p[i];
-        free215(g_rm[h].file); free215(g_rm[h].proc); g_rm[h].file = nw; g_rm[h].proc = pw;
-    }
-    LeaveCriticalSection(&g_rmcs);
-    return e;                                             /* (services: Windows' own ones are not closed for an installer) */
-}
-/* the processes a session means; list may be NULL; the number found */
-static UINT users215(DWORD h, RMP215 *list, UINT cap)
-{
-    HANDLE s = rex_CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0), m; PE215 *pe; ME215 *me; UINT n = 0, i; BOOL ok, hit; FILETIME t; WN215 w; DWORD self = GetCurrentProcessId();
-    if (s == INVALID_HANDLE_VALUE) return 0;
-    pe = (PE215 *)mem215(sizeof *pe); me = (ME215 *)mem215(sizeof *me);
-    if (pe && me) for (pe->size = sizeof *pe, ok = rex_Process32FirstW(s, pe); ok; pe->size = sizeof *pe, ok = rex_Process32NextW(s, pe)) {
-        if (!pe->pid || pe->pid == self) continue;
-        times215(pe->pid, &t); hit = FALSE;
-        for (i = 0; i < g_rm[h].nproc && !hit; i++) if (g_rm[h].proc[i].pid == pe->pid && !CompareFileTime(&g_rm[h].proc[i].start, &t)) hit = TRUE;
-        if (!hit && g_rm[h].nfile && (m = rex_CreateToolhelp32Snapshot(8 /* TH32CS_SNAPMODULE */, pe->pid)) != INVALID_HANDLE_VALUE) {
-            for (me->size = sizeof *me, ok = rex_Module32FirstW(m, me); ok && !hit; me->size = sizeof *me, ok = rex_Module32NextW(m, me))
-                for (i = 0; i < g_rm[h].nfile && !hit; i++) if (g_rm[h].file[i] && !lstrcmpiW(g_rm[h].file[i], me->path)) hit = TRUE;
-            CloseHandle(m);
-        }
-        if (!hit) continue;
-        if (list && n < cap) {
-            RMP215 *r = list + n; const WCHAR *l = leaf215(pe->exe); int k;
-            memset(r, 0, sizeof *r); r->u.pid = pe->pid; r->u.start = t; r->status = 1 /* RmStatusRunning */;
-            for (k = 0; k < 255 && l[k]; k++) r->app[k] = l[k];
-            w.pid = pe->pid; w.w = NULL; EnumWindows(win215, (LPARAM)&w); r->type = w.w ? 1 /* RmMainWindow */ : 0 /* RmUnknownApp */;
-        }
-        n++;
-    }
-    free215(pe); free215(me); CloseHandle(s);
-    return n;
-}
-REXAPI DWORD WINAPI rex_RmGetList(DWORD h, UINT *need, UINT *cnt, RMP215 *list, LPDWORD why)
-{
-    UINT n;
-    if (!rm215(h)) return ERROR_INVALID_HANDLE;
-    if (!need || !cnt || !why || (*cnt && !list)) return ERROR_BAD_ARGUMENTS;
-    n = users215(h, list, list ? *cnt : 0); *need = n; *why = 0;                        /* RmRebootReasonNone */
-    if (n > *cnt) return ERROR_MORE_DATA;
-    *cnt = n;
-    return ERROR_SUCCESS;
-}
-/* ask each of them to close, as at the end of a session; force: end it */
-REXAPI DWORD WINAPI rex_RmShutdown(DWORD h, ULONG fl, void (CALLBACK *fn)(UINT))
-{
-    RMP215 *l; UINT n, i, bad = 0; DWORD_PTR r; WN215 w; HANDLE p; DWORD t0;
-    if (!rm215(h)) return ERROR_INVALID_HANDLE;
-    n = users215(h, NULL, 0); l = (RMP215 *)mem215((n + 4) * sizeof *l); if (!l) return ERROR_OUTOFMEMORY;
-    n = users215(h, l, n + 4); g_rm[h].stop = 0; g_rm[h].shut = TRUE;
-    for (i = 0; i < n; i++) {
-        if (g_rm[h].stop) { free215(l); return ERROR_CANCELLED; }
-        w.pid = l[i].u.pid; w.w = NULL; EnumWindows(win215, (LPARAM)&w); p = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, l[i].u.pid);
-        if (w.w && SendMessageTimeoutA(w.w, WM_QUERYENDSESSION, 0, 1 /* ENDSESSION_CLOSEAPP */, SMTO_ABORTIFHUNG, 5000, &r) && r) PostMessageA(w.w, WM_CLOSE, 0, 0);
-        for (t0 = GetTickCount(); p && WaitForSingleObject(p, 200) == WAIT_TIMEOUT && GetTickCount() - t0 < (w.w ? 30000UL : 200UL) && !g_rm[h].stop; ) ;
-        if (p && WaitForSingleObject(p, 0) == WAIT_TIMEOUT && (fl & 1 /* RmForceShutdown */)) { TerminateProcess(p, 1); WaitForSingleObject(p, 5000); }
-        if (!p || WaitForSingleObject(p, 0) == WAIT_TIMEOUT) bad++;
-        if (p) CloseHandle(p);
-        if (fn) fn((i + 1) * 100 / n);
-    }
-    free215(l);
-    return bad ? 351 /* ERROR_FAIL_SHUTDOWN */ : ERROR_SUCCESS;
-}
-/* no program of these systems says that it can be started again */
-REXAPI DWORD WINAPI rex_RmRestart(DWORD h, DWORD fl, void (CALLBACK *fn)(UINT)) { if (!rm215(h)) return ERROR_INVALID_HANDLE; if (fl) return ERROR_BAD_ARGUMENTS; if (!g_rm[h].shut) return 776 /* ERROR_REQUEST_OUT_OF_SEQUENCE */; if (fn) fn(100); return ERROR_SUCCESS; }
-REXAPI DWORD WINAPI rex_RmCancelCurrentTask(DWORD h) { if (!rm215(h)) return ERROR_INVALID_HANDLE; g_rm[h].stop = 1; return ERROR_SUCCESS; }
-REXAPI DWORD WINAPI rex_RmEndSession(DWORD h)
-{ UINT i; if (!rm215(h)) return ERROR_INVALID_HANDLE; EnterCriticalSection(&g_rmcs); for (i = 0; i < g_rm[h].nfile; i++) free215(g_rm[h].file[i]); free215(g_rm[h].file); free215(g_rm[h].proc); g_rm[h].file = NULL; g_rm[h].proc = NULL; g_rm[h].nfile = g_rm[h].nproc = 0; g_rm[h].on = FALSE; LeaveCriticalSection(&g_rmcs); return ERROR_SUCCESS; }
 
 /* ======================================================================== */
 /*  Authz (Windows XP): access checks for a user without a token            */

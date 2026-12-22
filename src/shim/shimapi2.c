@@ -598,32 +598,6 @@ REXAPI DWORD WINAPI rex_SetThreadErrorMode(DWORD mode, LPDWORD old)
     return TRUE;
 }
 
-REXAPI BOOL WINAPI
-rex_GetModuleHandleExW(DWORD flags, LPCWSTR name, HMODULE *out)
-{
-    HMODULE h;
-    if (!out) return FALSE;
-    if (flags & 0x00000004 /*FROM_ADDRESS*/) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery((LPCVOID)name, &mbi, sizeof(mbi)) == 0) return FALSE;
-        h = (HMODULE)mbi.AllocationBase;
-    } else if (GetVersion() & 0x80000000UL) {              /* 9x: GetModuleHandleW is a stub */
-        char an[MAX_PATH * 2];
-        if (name && !WideCharToMultiByte(CP_ACP, 0, name, -1, an, sizeof an, NULL, NULL)) an[0] = 0;
-        h = GetModuleHandleA(name ? an : NULL);
-    } else h = GetModuleHandleW(name);
-    if (h && !(flags & 0x00000002 /*UNCHANGED_REFCOUNT*/)) {
-        /* Take a reference, as XP does - through the ANSI functions, which
-         * work on every host (the 9x *W ones are stubs: no reference was
-         * taken there, and NSPR's FreeLibraryAndExitThread at the end of each
-         * of its threads then unloaded nss3.dll under the running ones). */
-        char path[MAX_PATH];
-        if (GetModuleFileNameA(h, path, MAX_PATH)) LoadLibraryA(path);
-    }
-    *out = h;
-    return h != NULL;
-}
-
 /* psapi's GetModuleFileNameExA / GetModuleBaseNameA: the K32 forms (shimapi6.c, shimapi29.c) */
 DWORD WINAPI rex_K32GetModuleFileNameExA(HANDLE p, HMODULE m, LPSTR b, DWORD n);
 DWORD WINAPI rex_K32GetModuleBaseNameA(HANDLE p, HMODULE m, LPSTR b, DWORD n);

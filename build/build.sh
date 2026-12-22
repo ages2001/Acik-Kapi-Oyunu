@@ -469,6 +469,15 @@ build_test() {
     wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" src/test/grtest.c -fo="$OBJ/nt31-grtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc grtest"; }
     wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/GRTEST.exe" file {"$OBJ/nt31-grtest.obj"} library ole32.lib library strmiids.lib library uuid.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "grtest"; }
     say x86 exe "build/obj/test/GRTEST.exe"
+    # a Windows Media file read as a game does it that plays the player's own music
+    wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" src/test/wmtest.c -fo="$OBJ/nt31-wmtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc wmtest"; }
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/WMTEST.exe" file {"$OBJ/nt31-wmtest.obj"} library ole32.lib library winmm.lib \
+        import "'_WMCreateSyncReader@12'" "'WMVCORE.DLL'.WMCreateSyncReader" import "'_WMCreateReader@12'" "'WMVCORE.DLL'.WMCreateReader" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "wmtest"; }
+    say x86 exe "build/obj/test/WMTEST.exe"
+    # films and sounds by Video for Windows, MCI and the ACM
+    wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" src/test/vfwtest.c -fo="$OBJ/nt31-vfwtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc vfwtest"; }
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/VFWTEST.exe" file {"$OBJ/nt31-vfwtest.obj"} library vfw32.lib library msacm32.lib library winmm.lib library advapi32.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "vfwtest"; }
+    say x86 exe "build/obj/test/VFWTEST.exe"
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
@@ -484,7 +493,7 @@ build_test() {
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
-    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest unitest; do
+    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest unitest fdtest; do
         local tl=""; [ $t = lvtest ] && tl="library comctl32.lib"; [ $t = imgtest ] && tl="library comctl32.lib library shell32.lib"; [ $t = tbtest ] && tl="library comctl32.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }

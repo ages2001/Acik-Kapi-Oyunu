@@ -32,4 +32,13 @@ static const char *const REX_CORE_APIS[] = {
 };
 #define REX_CORE_API_COUNT ((int)(sizeof REX_CORE_APIS / sizeof REX_CORE_APIS[0]))
 
+/* Bound to REXCORE.DLL only where a program gets RetroExtender's common
+ * controls while the system has older ones of its own (Windows 95, NT 4.0
+ * before Internet Explorer: rexh_cc_split in rexhost.h): the window classes
+ * of the two are kept apart there ("Two sets of common controls", rexcore.c). */
+static const char *const REX_CC_APIS[] = {
+    "RegisterClassW", "RegisterClassExW", "UnregisterClassW", "GetClassInfoA", "GetClassInfoW", "GetClassInfoExA", "GetClassInfoExW",
+};
+#define REX_CC_API_COUNT ((int)(sizeof REX_CC_APIS / sizeof REX_CC_APIS[0]))
+
 #endif

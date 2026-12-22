@@ -175,16 +175,24 @@ static const char *local_file(const char *dll, char *out)
     }
     return NULL;
 }
+static void rosrt_file(const char *rdir, const char *rini, const char *name, char *out);
+static int rsrc_file(const char *name, char *out)
+{
+    char ini[MAX_PATH];
+    rex_path_join(g_rsrc, "ROSRT.INI", ini, MAX_PATH);
+    rosrt_file(g_rsrc, ini, name, out);
+    return GetFileAttributesA(out) != 0xFFFFFFFF;
+}
 static const char *local_ex(const char *dll)
 {
-    char f[MAX_PATH]; int i;
+    char f[MAX_PATH]; const char *own = NULL; int i;
     /* a ReactOS DLL put beside the program under an alias (RXCOMCTL.DLL for
      * COMCTL32.DLL, deploy_rosrt): the imports of that DLL go to the copy -
      * not to REXSHIM because the system's own lacks them (measured: PuTTY on
      * NT 3.1 had no category tree; its InitCommonControlsEx went to REXSHIM,
      * which loaded the system's COMCTL32 without a tree view) */
     { const char *h = rex_set_host(dll); if (h) dll = h; }
-    for (i = 0; i < g_nal; i++) if (!rex_stricmp(dll, g_al[i][0])) { dll = g_al[i][1]; break; }
+    for (i = 0; i < g_nal; i++) if (!rex_stricmp(dll, g_al[i][0])) { own = dll; dll = g_al[i][1]; break; }
     if (rexl_strnicmp(dll, "api-ms-win-crt-", 15) == 0 && local_file("ucrtbase.dll", f)) dll = "ucrtbase.dll";
     /* the other API sets a program ships are forwarders to KERNEL32 (the
      * imports are renamed to it): what they "export" is not there on this
@@ -194,6 +202,7 @@ static const char *local_ex(const char *dll)
     for (i = 0; i < g_nlx; i++) if (!rex_stricmp(g_lx[i].name, dll)) return g_lx[i].ex;
     if (lstrlenA(dll) >= 64) return NULL;
     i = local_file(dll, f) != NULL;
+    if (!i && own && g_nrset) i = rsrc_file(own, f);        /* its copy is only made after this file: what the one in ROSRT\ has */
     if (g_nlx >= G_LX_MAX) return NULL;
     rex_strlcpy(g_lx[g_nlx].name, dll, 64);
     g_lx[g_nlx].ex = i ? rexpe_export_names(f) : NULL;      /* (a DLL that is not there too: every function imported from it asks again) */
@@ -306,7 +315,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 {
     int nredir = 0, rc;
     static char listbuf[4096];
-    rexpe_group grp[4]; int ng = 0;
+    rexpe_group grp[6]; int ng = 0;
     static const char *vec[256];
 
     {   /* the program's own DLLs: the destination folder, then the source's */
@@ -326,6 +335,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     if (force_core) {   /* version spoof + dynamic fallback through REXCORE */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        if (rexh_cc_split()) {               /* two sets of common controls: rexcore.c keeps their window classes apart */
+            grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CC_APIS; grp[ng].n = REX_CC_API_COUNT;
+            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        }
     }
     /* REXSHIM (auto list, or an explicit "Redirect=" list) */
     if (auto_redir) {
@@ -824,30 +837,6 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
     }
     return n;
 }
-/* ReactOS's msi.dll reports every property of an installation with its value
- * to the setup program's log - also those the package lists in
- * MsiHiddenProperties, which Windows shows as asterisks (measured: Office
- * 2007's setup log in TEMP held the product key in clear text).  Its message
- * "Property(S): [1] = [2]" becomes "Property(S): [1]" in the copy put beside a
- * program: names without values. */
-static void msi_private(const char *dll)
-{
-    static const WCHAR pat[] = L"Property(S): [1] = [2]";
-    HANDLE h = CreateFileA(dll, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), m; BYTE *b; DWORD n, i, hit = 0;
-    const DWORD L = sizeof pat;
-    if (h == INVALID_HANDLE_VALUE) { ldr_trace("MSI.DLL: property values stay in the log", dll, GetLastError(), 0); return; }
-    n = GetFileSize(h, NULL);
-    m = CreateFileMappingA(h, NULL, PAGE_READWRITE, 0, 0, NULL);
-    b = m ? (BYTE *)MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0) : NULL;
-    if (b) {
-        for (i = 0; i + L <= n; i += 2)
-            if (b[i] == 'P' && !memcmp(b + i, pat, L)) { memset(b + i + 16 * sizeof(WCHAR), 0, L - 16 * sizeof(WCHAR)); hit++; }
-        UnmapViewOfFile(b);
-    }
-    if (m) CloseHandle(m);
-    CloseHandle(h);
-    ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
-}
 /* ReactOS's imm32.dll holds calls straight into ReactOS's kernel ("mov eax,
  * number; mov edx, 7FFE0300h; call [edx]; ret n").  No Windows before XP has
  * anything at that address: the call goes wherever the bytes there point
@@ -909,7 +898,7 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
             const char *nm = q; char o[MAX_PATH], d2[MAX_PATH];
             h = fnv_name(h, q); rex_path_join(sy, q, f, MAX_PATH); h = fnv_file(h, f);
             for (i = 0; i < g_nal; i++) if (!rex_stricmp(q, g_al[i][0])) { nm = g_al[i][1]; h = fnv_name(h, nm); break; }
-            if (!local_file(nm, f)) { h = fnv(h, "n", 1); continue; }
+            if (!local_file(nm, f)) { h = fnv(h, g_nrset && nm != q ? "r" : "n", 1); continue; }     /* ("r": its copy comes after this one) */
             rex_dirname(f, d2, MAX_PATH); rex_path_join(d2, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(f), d2, MAX_PATH);
             if (GetFileAttributesA(d2) != 0xFFFFFFFF) h = fnv_file(h, d2);                       /* the program's own, prepared: its original */
             else if (!rex_stricmp(g_ldir[1], g_rsrc) && has_rex_section(f)) h = fnv(h, "r", 1);  /* another runtime DLL */
@@ -969,7 +958,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
     static char done[32][MAX_PATH]; static int ndone;
     if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40]; int nset = -1; long nk, ik;
+        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[64][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -990,10 +979,15 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
             }
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (nk = 0, k = keys; *k; k += lstrlenA(k) + 1) nk++;
-            for (ik = 0, k = keys; *k; k += lstrlenA(k) + 1, ik++) {
-                char s[MAX_PATH], d[MAX_PATH], dn[16]; int old, nal = g_nal;
+            /* first the names of all of them, then the copies: each copy is patched
+             * with the names of the others, also of those that come after it (measured
+             * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
+             * one, because that one's copy RXMSVFW3.DLL was only made after it) */
+            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+                char s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; int old, nal = g_nal;
+                as[ik][0] = 0;
                 if (!rosrt_use((int)ik, k, rini, &old)) continue;
-                rex_strlcpy(dn, k, sizeof dn);
+                rex_strlcpy(dn, k, 16);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one
                      * already loaded) would be taken instead of a copy under the same
@@ -1009,19 +1003,25 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 rosrt_file(rdir, rini, k, s);
                 if (rex_stricmp(rex_basename(s), k)) {                /* (windowscodecs.dll is WINCODEC.DLL) */
-                    rex_strlcpy(dn, rex_basename(s), sizeof dn);
+                    rex_strlcpy(dn, rex_basename(s), 16);
                     if (g_nal < 40) { rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++; }
                 }
                 rex_path_join(dir, dn, d, MAX_PATH);
-                if (GetFileAttributesA(d) == 0xFFFFFFFF && in_pdir(dir, dn)) continue;      /* in the program's folder: that one is loaded (its alias stands) */
+                if (GetFileAttributesA(d) == 0xFFFFFFFF && in_pdir(dir, dn)) { dn[0] = 0; continue; }      /* in the program's folder: that one is loaded (its alias stands) */
                 /* one of the large ones copied on demand ([demand] of ROSRT.INI: the
                  * Windows Installer and COM DLLs) not needed by this file and not
                  * there: not copied, and no import goes to its alias.  The others
                  * go beside every program - programs load comctl32, riched20,
                  * gdiplus by name at run time as well */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
-                    if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; continue; }
+                    if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; dn[0] = 0; }
                 }
+            }
+            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+                char s[MAX_PATH], d[MAX_PATH];
+                if (!as[ik][0]) continue;
+                rosrt_file(rdir, rini, k, s);
+                rex_path_join(dir, as[ik], d, MAX_PATH);
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's
                      * section and is older than this REXSHIM): patched again, so that
@@ -1044,7 +1044,6 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     else {
                         int ok = patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) == REXPE_OK;
                         if (!ok) CopyFileA(s, d, FALSE);
-                        if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
                         if (!rex_stricmp(k, "IMM32.DLL")) ros_nokernel(d);
                         if (ok && cf[0]) store_put(d, cf);
                     }
@@ -1292,6 +1291,15 @@ static int electron_app(const char *exe)
     free(ex);
     return r;
 }
+/* a browser of the Chromium family, whatever its name: its EXE imports the
+ * family's start-up DLL (chrome_elf.dll, msedge_elf.dll).  APPS\CHROMIUM */
+static int chromium_app(const char *exe)
+{
+    char *im = rexpe_import_dlls(exe), *q; int r = 0, n;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if ((n = lstrlenA(q)) > 8 && !rex_stricmp(q + n - 8, "_ELF.DLL")) r = 1;
+    free(im);
+    return r;
+}
 /* the description (APPS\<id>) of the known program in folder dir, or 0.
  * exe: the program asked about (NULL: a DLL of that folder) */
 static int known_app(const char *instdir, const char *dir, const char *exe, char *out)
@@ -1325,6 +1333,8 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
     if (!out[0] && exe) {
         rex_path_join(apps, "EAPP", pat, MAX_PATH);
         if (GetFileAttributesA(pat) != 0xFFFFFFFF && electron_app(exe)) rex_strlcpy(out, pat, MAX_PATH);
+        rex_path_join(apps, "CHROMIUM", pat, MAX_PATH);
+        if (!out[0] && GetFileAttributesA(pat) != 0xFFFFFFFF && chromium_app(exe)) rex_strlcpy(out, pat, MAX_PATH);
     }
     return out[0] != 0;
 }
@@ -1400,6 +1410,22 @@ static void known_neuter(const char *app, const char *path, const char *name, re
 }
 /* A new profile for the program at exe: what its description says, else what
  * the program that started it ran with (REX_PROFILE), else the defaults. */
+/* The Windows a program's file asks for: the system starts none whose subsystem
+ * version is newer than itself, so a program made for 10.0 only (Chromium since
+ * version 110) runs on nothing older and is not told that it does.  A file that
+ * is prepared has a lower number; the original is in _REX\. */
+static const char *asked_mode(const char *exe)
+{
+    char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
+    rex_dirname(exe, d, MAX_PATH); rex_path_join(d, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(exe), d, MAX_PATH);
+    h = CreateFileA(GetFileAttributesA(d) != 0xFFFFFFFF ? d : exe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
+            v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+        CloseHandle(h);
+    }
+    return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
+}
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
@@ -1419,10 +1445,11 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         /* Today's programs and their installers refuse a Windows older than
          * Windows 7 by its version number alone (Mozilla's Firefox 115
          * installer on NT 3.1: "requires Microsoft Windows 7 or newer"), so
-         * the default is the Windows 7 SP1 compatibility mode - unless the
-         * machine has a system-wide mode, which CompatMode=default selects. */
+         * the default is the Windows 7 SP1 compatibility mode, or the newer one
+         * the program's file asks for - unless the machine has a system-wide
+         * mode, which CompatMode=default selects. */
         rexos_global_get(gm, sizeof gm);
-        lstrcpyA(mode, gm[0] ? "default" : "WIN7");
+        lstrcpyA(mode, gm[0] ? "default" : asked_mode(exe));
     }
     /* the data folders: the starting program's, else by the drives (data_env) */
     de[0] = 0;
@@ -1854,9 +1881,11 @@ again:
     {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
         rexpe_set_base(nb);
+        /* the largest image of the kernels before Windows XP (rexpe.c pe_slim; read in NT 3.1's) */
+        { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
-    rexpe_set_keeptail(0); rexpe_set_base(0);
+    rexpe_set_keeptail(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
         ldr_trace("REXLDR: not in place", err, (DWORD)rc, 0);
@@ -2784,6 +2813,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
 launch:
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
+    {   /* Program Manager's File / Run makes the started program's folder the
+         * current one.  That was REXLDR's own, where no program expects to be
+         * (measured on NT 3.1: a game that starts "./GameModule.elb" ended at
+         * once, another one did not find its settings).  A folder somebody
+         * chose - a shortcut's, a command prompt's - stays. */
+        char cur[MAX_PATH], own[MAX_PATH]; int k;
+        rex_strlcpy(own, instdir, MAX_PATH); k = lstrlenA(own); if (k > 3 && own[k - 1] == '\\') own[k - 1] = 0;
+        if (inplace && !nested && GetCurrentDirectoryA(MAX_PATH, cur) && !lstrcmpiA(cur, own) && targdir[0] && lstrcmpiA(targdir, own)) {
+            SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
+        }
+    }
     if (!nested) { com_servers(instdir); type_libs(instdir); }
     rexg_end();
     /* the programs this one starts, and the DLLs it loads at run time, are

@@ -189,6 +189,22 @@ static void std_keys(void)
     }
 }
 
+/* The time zones of today's Windows that this system has not in its registry
+ * (NT 3.1 has none at all): Java, .NET, Go and Qt read them there.  With
+ * RetroExtender itself only; REXUNINS takes them out again with it.  Without the
+ * rights for it REXCORE tries again when a program asks (src/shim/shimapi214.c). */
+static void time_zones(const char *instdir)
+{
+    char p[MAX_PATH]; HMODULE m; int (WINAPI *f)(int);
+    rex_path_join(instdir, "REXLDR.EXE", p, MAX_PATH);
+    if (GetFileAttributesA(p) == 0xFFFFFFFFUL) return;
+    rex_path_join(instdir, "REXSHIM.DLL", p, MAX_PATH);
+    m = LoadLibraryA(p); if (!m) return;
+    f = (int (WINAPI *)(int))GetProcAddress(m, "RexTimeZones");
+    if (f) f(1);
+    FreeLibrary(m);
+}
+
 static void apply_packs(const char *instdir, rex_tier_t tier)
 {
     char path[MAX_PATH], ids[1024];
@@ -782,12 +798,16 @@ static void patch_image(const char *file)
     const char *pre[8][2];
     static char prebuf[8][2][MAX_PATH];
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
-    rexpe_group grp[4];
+    rexpe_group grp[6];
     logline("BIND", file);
     stage_file(file, 1);
     if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        if (rexh_cc_split()) {               /* two sets of common controls: rexcore.c keeps their window classes apart */
+            grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CC_APIS; grp[ng].n = REX_CC_API_COUNT;
+            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        }
     }
     if (g_autoredir) {
         grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_SHIM_APIS;
@@ -1449,6 +1469,7 @@ bind:
             logline("FILE", profile);
             fontsub_ui(rex_ini_get(pkg, REX_PROFILE_SECTION, "Env", ""));
             std_keys();
+            time_zones(instdir);
         }
     }
 
