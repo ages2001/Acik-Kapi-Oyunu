@@ -63,7 +63,9 @@ static CRITICAL_SECTION g_cs; static LONG g_csi;
 /* ---- the system's DPMI services --------------------------------------------------------- */
 static FARPROC g_vx; static DWORD g_a, g_b, g_c, g_d, g_si, g_di, g_cf, g_spv; static int g_ask;
 static WORD g_seg, g_sel; static BYTE *g_lin; static void *g_w16;
-#define BUF245 0x4000UL                                                   /* 32 sectors a time */
+static DWORD g_buf245, g_t16, g_targ16; static FARPROC g_qt16; static int g_own16;      /* g_buf245: the size of the buffer in DOS memory, what a disk's command block needs left out */
+#define MOST245 0x4000UL                                                  /* 32 sectors a time */
+#define BUF245 g_buf245
 static FARPROC k32_245(DWORD n)
 {
     BYTE *b = (BYTE *)(GetModuleHandleA)("KERNEL32.DLL"); DWORD *d, a; IMAGE_EXPORT_DIRECTORY *x;
@@ -116,23 +118,97 @@ static void w16_245(int in)
     f = g_w16 ? (SL)k32_245(in ? 97 : 98) : NULL;
     if (f) f(g_w16);
 }
+/* DOS memory.  The system's virtual machine has next to none left: the 16-bit kernel takes it all when Windows starts
+ * (DPMI answers "8, not enough", measured on Windows 95 RTM), and gives of it with GlobalDosAlloc - called through
+ * QT_Thunk, the system's own way from 32 to 16 bits (it wants 40h free bytes below EBP and pops nothing of ours). */
+#ifdef __WATCOMC__
+__declspec(naked) static DWORD __cdecl long16(void)                      /* g_t16(DWORD g_targ16) */
+{
+    __asm {
+        push ebp
+        mov ebp, esp
+        sub esp, 40h
+        push ebx
+        push esi
+        push edi
+        push g_targ16
+        mov edx, g_t16
+        call dword ptr g_qt16
+        and eax, 0FFFFh
+        shl edx, 16
+        or eax, edx
+        lea esp, [ebp-4Ch]
+        pop edi
+        pop esi
+        pop ebx
+        mov esp, ebp
+        pop ebp
+        ret
+    }
+}
+__declspec(naked) static DWORD __cdecl word16(void)                      /* g_t16(WORD g_targ16) */
+{
+    __asm {
+        push ebp
+        mov ebp, esp
+        sub esp, 40h
+        push ebx
+        push esi
+        push edi
+        mov eax, g_targ16
+        push ax
+        mov edx, g_t16
+        call dword ptr g_qt16
+        and eax, 0FFFFh
+        lea esp, [ebp-4Ch]
+        pop edi
+        pop esi
+        pop ebx
+        mov esp, ebp
+        pop ebp
+        ret
+    }
+}
+#else
+static DWORD long16(void) { return 0; }
+static DWORD word16(void) { return 0; }
+#endif
+static DWORD kernel16(const char *fn)                                    /* a function of KRNL386.EXE, 16:16 */
+{
+    typedef DWORD (WINAPI *LL)(LPCSTR); typedef void (WINAPI *FL)(DWORD); typedef DWORD (WINAPI *GP)(DWORD, LPCSTR);
+    LL ll = (LL)k32_245(35); FL fl = (FL)k32_245(36); GP gp = (GP)k32_245(37); DWORD m, r;
+    if (!g_qt16) g_qt16 = (GetProcAddress)((GetModuleHandleA)("KERNEL32.DLL"), "QT_Thunk");
+    if (!g_qt16 || !ll || !fl || !gp) return 0;
+    m = ll("KRNL386.EXE");
+    if (m < 32) return 0;
+    r = gp(m, fn); fl(m);
+    return r;
+}
 static int ready245(void)
 {
-    DWORD v = GetVersion();
+    DWORD v = GetVersion(), r;
     if (!(v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4) return 0;           /* (Windows 3.1 has no such door) */
     if (g_lin) return 1;
     if (!g_ask) { g_ask = 1; g_vx = k32_245(1); }
     if (!g_vx) return 0;
+    g_own16 = 0; g_buf245 = MOST245;
     w16_245(1);
-    g_a = 0x0100; g_b = BUF245 / 16 + 2; g_c = g_d = g_si = g_di = 0; int31();      /* DOS memory */
+    g_a = 0x0100; g_b = MOST245 / 16 + 2; g_c = g_d = g_si = g_di = 0; int31();
     w16_245(0);
-    if (g_cf || !(g_a & 0xFFFF)) { rexsh_trace("disks: no DOS memory", "", g_a, g_cf); return 0; }
+    if (g_cf || !(g_a & 0xFFFF)) {
+        g_t16 = kernel16("GlobalDosAlloc"); g_targ16 = MOST245 + 32; r = g_t16 ? long16() : 0;
+        if (!r) { g_targ16 = 0x800UL + 32; g_buf245 = 0x800UL; r = g_t16 ? long16() : 0; }        /* (four sectors, then) */
+        if (!r) { rexsh_trace("disks: no DOS memory", "", g_t16, g_b); return 0; }
+        g_a = r >> 16; g_d = r & 0xFFFF; g_own16 = 1;
+    }
     g_seg = (WORD)g_a; g_sel = (WORD)g_d; g_lin = (BYTE *)((DWORD)g_seg << 4);
+    rexsh_trace("disks: DOS memory", g_own16 ? "of the 16-bit kernel" : "of DPMI", g_seg, g_buf245);
     return 1;
 }
 static void gone245(void)
 {
     if (!g_lin) return;
+    if (g_own16) { g_t16 = kernel16("GlobalDosFree"); g_targ16 = g_sel; if (g_t16) word16(); g_lin = NULL; g_seg = g_sel = 0; return; }
     w16_245(1); g_a = 0x0101; g_d = g_sel; g_b = g_c = g_si = g_di = 0; int31(); w16_245(0);
     g_lin = NULL; g_seg = g_sel = 0;
 }
