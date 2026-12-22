@@ -1385,14 +1385,11 @@ DWORD WINAPI rexb_GetExtendedUdpTable(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DW
 DWORD WINAPI rexb_GetFriendlyIfIndex(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetIcmpStatistics(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetIcmpStatisticsEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
-DWORD WINAPI rexb_GetIfEntry2(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetIfStackTable(DWORD a0) { (void)a0; return 50; }
-DWORD WINAPI rexb_GetIfTable2(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetInvertedIfStackTable(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetIpErrorString(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_GetIpForwardEntry2(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetIpForwardTable2(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
-DWORD WINAPI rexb_GetIpInterfaceTable(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_GetIpNetEntry2(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetIpNetTable(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_GetIpNetTable2(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
@@ -1423,7 +1420,6 @@ DWORD WINAPI rexb_GetUdpStatistics(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_GetUdpStatisticsEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_GetUdpTable(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_GetUniDirectionalAdapterInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
-DWORD WINAPI rexb_GetUnicastIpAddressEntry(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_IpReleaseAddress(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_IpRenewAddress(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_LookupPersistentTcpPortReservation(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }

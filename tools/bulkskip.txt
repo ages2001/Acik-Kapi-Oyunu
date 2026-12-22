@@ -1978,7 +1978,6 @@ iphlpapi.dll   GetCurrentThreadCompartmentId                must work (not stubb
 iphlpapi.dll   GetCurrentThreadCompartmentScope             no prototype in the headers
 iphlpapi.dll   GetDefaultCompartmentId                      no prototype in the headers
 iphlpapi.dll   GetDnsSettings                               no prototype in the headers
-iphlpapi.dll   GetIfEntry2Ex                                no prototype in the headers
 iphlpapi.dll   GetInterfaceCompartmentId                    no prototype in the headers
 iphlpapi.dll   GetInterfaceCurrentTimestampCapabilities     no prototype in the headers
 iphlpapi.dll   GetInterfaceDnsSettings                      no prototype in the headers
