@@ -38,7 +38,7 @@ static DWORD thread222(DWORD a)
 {
     if (!old222() || !(a & 0xFC00)) return a;
     if (a & 0x0800) a |= THREAD_QUERY_INFORMATION;
-    if (a & 0x0400) a |= THREAD_SET_INFORMATION;
+    if (a & 0x0400) a |= THREAD_SET_INFORMATION | THREAD_QUERY_INFORMATION;     /* (a name is kept by the number of the thread: shimapi208.c) */
     if (a & 0x1000) a |= THREAD_SUSPEND_RESUME;
     return a & (COMMON222 | 0x3FF);
 }

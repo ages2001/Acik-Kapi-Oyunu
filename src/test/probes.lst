@@ -73,3 +73,6 @@ nsptest
 vztest advapi32.lib
 nftest
 aptest advapi32.lib
+vehtest
+dvtest advapi32.lib
+ritest user32.lib gdi32.lib advapi32.lib

@@ -215,10 +215,9 @@ static int memkey39(DWORD fl, BYTE *key)
     }
     return -1;
 }
-static BOOL mem39(PVOID p, DWORD n, DWORD fl)
+BOOL rexsh_memcrypt(PVOID p, DWORD n, DWORD fl)      /* (any length: shimapi231.c asks for blocks of 8) */
 {
     BYTE key[32], nonce[16]; int r;
-    if (!p || n % 16) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     r = memkey39(fl, key);
     if (r < 0) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (!r) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
@@ -227,6 +226,7 @@ static BOOL mem39(PVOID p, DWORD n, DWORD fl)
     memset(key, 0, 32);
     return TRUE;
 }
+static BOOL mem39(PVOID p, DWORD n, DWORD fl) { if (!p || n % 16) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } return rexsh_memcrypt(p, n, fl); }
 REXAPI BOOL WINAPI rex_CryptProtectMemory(PVOID p, DWORD n, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(PVOID, DWORD, DWORD);
