@@ -62,7 +62,13 @@ static void data_onelang(BYTE *r, DWORD n)                  /* r: the resource d
 }
 static HMODULE data_load_w(LPCWSTR name)
 {
-    WCHAR full[MAX_PATH], *fp; HANDLE f, m; const BYTE *v = NULL, *s; BYTE *b = NULL; DWORD n, pe, opt, dd, soi, soh, ns, i, rr = 0, rs = 0, e = ERROR_BAD_EXE_FORMAT; int k, ok = 0;
+    WCHAR full[MAX_PATH], nb[MAX_PATH], *fp; HANDLE f, m; const BYTE *v = NULL, *s; BYTE *b = NULL; DWORD n, pe, opt, dd, soi, soh, ns, i, rr = 0, rs = 0, e = ERROR_BAD_EXE_FORMAT; int k, ok = 0;
+    {   /* a long name on a drive that has none (NT 3.1, FAT): .NET's mscoree.tlb in Framework\v2.0.50727, which OLEAUT32 reads this way */
+        char an[MAX_PATH], lb[MAX_PATH * 2];
+        for (k = 0; name[k] && k < MAX_PATH - 1 && name[k] < 0x80; k++) an[k] = (char)name[k];
+        an[k] = 0;
+        if (!name[k] && (has_dir_a(an) ? lfn_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) { for (k = 0; lb[k]; k++) nb[k] = (WCHAR)(BYTE)lb[k]; nb[k] = 0; name = nb; }
+    }
     if (!SearchPathW(NULL, name, L".dll", MAX_PATH, full, &fp)) { SetLastError(ERROR_FILE_NOT_FOUND); return NULL; }
     f = CreateFileW(full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) f = CreateFileW(full, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
