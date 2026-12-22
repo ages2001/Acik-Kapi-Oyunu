@@ -73,3 +73,12 @@ nsptest
 vztest advapi32.lib
 nftest
 aptest advapi32.lib
+svctest advapi32.lib
+sxstest ole32.lib
+mspxml ole32.lib
+rmtest
+resdll
+fntadd gdi32.lib
+postest
+thrstk
+apctest

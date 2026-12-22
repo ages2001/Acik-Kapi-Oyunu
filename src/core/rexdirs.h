@@ -24,11 +24,11 @@
 #define LLS_ALL  0x1F00UL
 typedef int (WINAPI *LLS_DIRS)(DWORD *, WCHAR *, int, int);
 /* the folders the program has named, "a;b" (one: only SetDllDirectory's); how many */
-static int lls_dirs(DWORD *def, WCHAR *out, int cap, int one)
+static int lls_dirs(DWORD *def, WCHAR *out, int cap, int one)                          /* out NULL: only whether there are any */
 {
     static LLS_DIRS f; static int asked;
     if (!asked && g_shim) { asked = 1; f = (LLS_DIRS)p_GetProcAddress(g_shim, "RexDllDirs"); }
-    *def = 0; out[0] = 0;
+    *def = 0; if (out) out[0] = 0;
     return f ? f(def, out, cap, one) : 0;
 }
 static int lls_there(const char *p)
@@ -47,27 +47,40 @@ static int lls_try(const char *dir, const char *name, char *out)                
     if (name[n - 1] == '.') out[k + n - 1] = 0; else if (!dot) lstrcatA(out, ".DLL");
     return lls_there(out);
 }
+/* The folders are behind PATH as well, for the DLLs a DLL imports: those the
+ * system's loader looks for itself (Winamp's plug-ins import libmp4v2.dll from
+ * the Shared\ it gave to SetDllDirectory; found by worker `apps`), and REXLDR,
+ * which prepares them, looks there too.  By their short names on NT 3.1's FAT. */
+static void lls_onpath(const WCHAR *w)
+{
+    const WCHAR *q; char d[MAX_PATH], s[MAX_PATH * 2]; int k;
+    for (; *w; w = *q ? q + 1 : q) {
+        for (q = w; *q && *q != ';'; q++) ;
+        k = WideCharToMultiByte(CP_ACP, 0, w, (int)(q - w), d, MAX_PATH - 4, NULL, NULL);
+        if (k <= 0) continue;
+        d[k] = 0; if (lfn_a(d, s) && lstrlenA(s) < MAX_PATH - 4) { lstrcpyA(d, s); k = lstrlenA(d); }
+        lstrcpyA(d + k, d[k - 1] == '\\' ? "x" : "\\x"); path_add(d);
+    }
+}
 /* name: as asked for, *fl: the flags, on return without those of the search.
  * 0: load it as it is; 1: out is the file; 2: it is in none of the folders; 3: flags that do not go together */
-static int lls_find(const char *name, DWORD *fl, char *out)
+static int lls_find(const char *name, DWORD *fl, char *out, DWORD *eff)                /* *eff: with the default ones, where the call named none */
 {
     DWORD def, f = *fl; WCHAR *w, *p, *q; char d[MAX_PATH]; int r = 2, n, k, dir = has_dir_a(name), whole, own = 0, e = (int)GetLastError();
     if (ll_flags(LLS_SYS, 0) == LLS_SYS) return 0;                                    /* this loader knows them */
     if ((f & 8) && (f & LLS_ALL)) return 3;
+    if (!(f & LLS_ALL) && !lls_dirs(&def, NULL, 0, 0) && !def) return 0;
     w = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, 4096 * sizeof(WCHAR)); if (!w) return 0;
     n = lls_dirs(&def, w, 4096, 0);
     if (!(f & LLS_ALL) && def) f |= def | (f & 8 ? LLS_DIR : 0);
     whole = name[0] == '\\' || name[0] == '/' || (name[0] && name[1] == ':' && (name[2] == '\\' || name[2] == '/'));
     if ((f & LLS_DIR) && !whole) { HeapFree(GetProcessHeap(), 0, w); return 3; }
+    *eff = f;
     *fl = (f & ~LLS_ALL) | (f & LLS_DIR ? 8 : 0);                                      /* LOAD_WITH_ALTERED_SEARCH_PATH */
-    if (f & (LLS_USER | LLS_DEF)) for (p = w; n && *p; p = q) {                        /* for the DLLs it imports: behind PATH */
-        for (q = p; *q && *q != ';'; q++) ;
-        k = WideCharToMultiByte(CP_ACP, 0, p, (int)(q - p), d, MAX_PATH - 4, NULL, NULL);
-        if (k > 0) { lstrcpyA(d + k, d[k - 1] == '\\' ? "x" : "\\x"); path_add(d); }
-        if (*q) q++;
-    }
+    if (f & (LLS_USER | LLS_DEF)) lls_onpath(w);
+    else if (!(f & LLS_ALL)) { n = lls_dirs(&def, w, 4096, 1); own = 1; if (n) lls_onpath(w); }
     if (whole || name[1] == ':' || (!dir && GetModuleHandleA(name))) { HeapFree(GetProcessHeap(), 0, w); SetLastError((DWORD)e); return 0; }      /* a path, or loaded already */
-    if (!(f & LLS_ALL)) { n = lls_dirs(&def, w, 4096, 1); own = 1; if (!n) { HeapFree(GetProcessHeap(), 0, w); return 0; } }
+    if (own && !n) { HeapFree(GetProcessHeap(), 0, w); return 0; }
     if (own || (f & (LLS_APP | LLS_DEF))) {
         k = (int)GetModuleFileNameA(NULL, d, MAX_PATH);
         while (k > 0 && d[k - 1] != '\\') k--;

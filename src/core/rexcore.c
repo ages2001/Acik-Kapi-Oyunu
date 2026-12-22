@@ -403,7 +403,7 @@ static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
 }
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
-    GPC *c = NULL; int hit = 0;
+    GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
     if (((ULONG_PTR)name >> 16) == 0 && mod) {
@@ -420,8 +420,9 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
             char m[MAX_PATH]; DWORD e = GetLastError();
             m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
             rexc_trace("GetProcAddress: none", name, (DWORD)(ULONG_PTR)mod, 0);
-            SetLastError(e);
+            SetLastError(mod && !m[0] ? ERROR_MOD_NOT_FOUND : e);
         }
+        if (r) SetLastError(e0);                       /* (NT 3.1 leaves 31 behind) */
         if (r && c && InterlockedExchange(&g_gpcw, 1) == 0) {      /* (one writer at a time; a second one leaves it) */
             if (!c->mod) {
                 int i; for (i = 0; name[i]; i++) c->name[i] = name[i];
@@ -556,7 +557,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         if (g_spoof_on && !rexl_ncmp(name, "GetVersionExA")) return (FARPROC)my_GetVersionExA;
         if (!rexl_ncmp(name, "GetVersionExW"))               return (FARPROC)my_GetVersionExW;
         /* 9x: the kernel's *W exports are stubs - prefer REXUNI's working ones */
-        if ((GetVersion() & 0x80000000UL) && name[0] && name[lstrlenA(name) - 1] == 'W') {
+        if ((GetVersion() & 0x80000000UL) && name[0] && (name[lstrlenA(name) - 1] == 'W' || name[lstrlenA(name) - 1] == 'A')) {      /* (a few A ones too: menu items) */
             if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
             if (g_uni) { FARPROC u = p_GetProcAddress(g_uni, name); if (u) return u; }
         }
@@ -701,8 +702,9 @@ static void load_profile(HINSTANCE self)
      * (a browser's sandbox switches), not the installer's. */
     GetModuleFileNameA(NULL, exe, MAX_PATH);
     rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
-    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0)
-        rex_strlcpy(prof, envp, MAX_PATH);
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0) rex_strlcpy(prof, envp, MAX_PATH); }
+    else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
+                                                             * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
     if (!ini) { global_mode(); return; }
 
@@ -931,6 +933,40 @@ static void fill_peb(void)
     { SYSTEM_INFO si; GetSystemInfo(&si);
       *(ULONG *)(p + 0x64) = si.dwNumberOfProcessors ? si.dwNumberOfProcessors : 1; }
 }
+
+#ifndef _WIN64
+#if defined(__WATCOMC__)
+BYTE *rexc_peb(void);
+#pragma aux rexc_peb = "mov eax, fs:[30h]" value [eax] modify exact [eax];
+#endif
+/* Windows NT 3.1 ends its PEB before 80h; the page goes on with zeros.  What
+ * newer programs read there without asking whether it exists is filled in -
+ * only where the system left it empty (NT 3.5 and later have their own values):
+ *   64h NumberOfProcessors
+ *   A0h LoaderLock.  NT 3.1's loader is locked by a mutant in the kernel
+ *       (NtWaitForProcessMutant), so there is no such section; this one is
+ *       never owned.  Measured: Chrome 159's crashpad asks "does this thread
+ *       hold the loader lock?" (LoaderLock->OwningThread) at its start and
+ *       ended in an access violation.
+ *   A4h OS version, build, platform: as the compatibility mode says */
+static void nt31_peb(void)
+{
+    static CRITICAL_SECTION none; BYTE *p; SYSTEM_INFO si; DWORD v = GetVersion();
+    if (v & 0x80000000UL) return;
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (!p) return;
+    if (!*(ULONG *)(p + 0x64)) { GetSystemInfo(&si); *(ULONG *)(p + 0x64) = si.dwNumberOfProcessors ? si.dwNumberOfProcessors : 1; }
+    if (!*(void **)(p + 0xA0)) { InitializeCriticalSection(&none); *(void **)(p + 0xA0) = &none; }
+    if (!*(ULONG *)(p + 0xA4)) {
+        *(ULONG *)(p + 0xA4) = g_spoof_on ? g_os.major : LOBYTE(LOWORD(v)); *(ULONG *)(p + 0xA8) = g_spoof_on ? g_os.minor : HIBYTE(LOWORD(v));
+        *(USHORT *)(p + 0xAC) = (USHORT)(g_spoof_on ? g_os.build : HIWORD(v)); *(ULONG *)(p + 0xB0) = 2;
+    }
+}
+#endif
 
 /* RetroExtender's own programs never get the program-side hooks: REXLDR,
  * checking what a file it prepares needs, loads that file's dependencies -
@@ -1494,6 +1530,7 @@ static void tls_off_zero(void)
 static void tls_off_zero(void) { }
 #endif
 
+#include "rexstart.h"
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
@@ -1507,6 +1544,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         later_env();
         ldr_from_registry();
         fill_peb();
+#ifndef _WIN64
+        nt31_peb();
+#endif
         install_hooks();
         augment_exports();
         crash_init();
@@ -1516,6 +1556,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
+        first_thread(reserved);
 #else
         if (!g_hangsec || !(GetVersion() & 0x80000000UL)) rexl_disable_thread_calls(inst);
 #endif
@@ -1625,7 +1666,7 @@ BOOL WINAPI rexc_GetProductInfo(DWORD a, DWORD b, DWORD c, DWORD d, PDWORD type)
     if (!f) { if (type) *type = 0; return FALSE; }
     return f(a, b, c, d, type);
 }
-FARPROC WINAPI rexc_GetProcAddress(HMODULE m, LPCSTR n) { return my_GetProcAddress(m, n); }
+FARPROC WINAPI rexc_GetProcAddress(HMODULE m, LPCSTR n) { DWORD e = GetLastError(); FARPROC p = my_GetProcAddress(m, n); if (p) SetLastError(e); return p; }
 /* CreateProcessW: STARTUPINFOEX (EXTENDED_STARTUPINFO_PRESENT, Vista+) is
  * reduced to a plain STARTUPINFO for older kernels - its attribute list
  * (parent process, handle list, mitigation policies) has no equivalent
@@ -2456,6 +2497,10 @@ static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd)
 {
     WCHAR self[MAX_PATH]; LPCWSTR t; int n, end, la, lc; LPWSTR out;
     if (!g_childargs[0] || !cmd) return NULL;
+    {   /* crashpad's handler takes no switch it does not know and ends itself (Chrome 159: "invalid option") */
+        static const WCHAR ch[] = L"--type=crashpad-handler"; int i, k;
+        for (i = 0; cmd[i]; i++) { for (k = 0; ch[k] && cmd[i + k] == ch[k]; k++) ; if (!ch[k]) return NULL; }
+    }
     if (!GetModuleFileNameW(NULL, self, MAX_PATH)) return NULL;
     if (cmd[0] == '"') { t = cmd + 1; for (n = 0; t[n] && t[n] != '"'; n++) ; end = n + 1 + (t[n] == '"'); }
     else { t = cmd; for (n = 0; t[n] && t[n] != ' ' && t[n] != '\t'; n++) ; end = n; }
@@ -2509,8 +2554,14 @@ static void follow_shell_w(LPCWSTR verb, LPCWSTR file, LPCWSTR dir)
 }
 static FARPROC shell_real(const char *name)
 {
-    HMODULE s = GetModuleHandleA("SHELL32.DLL"); FARPROC f;
+    HMODULE s = GetModuleHandleA("SHELL32.DLL"); FARPROC f; int n = lstrlenA(name);
     if (!s) s = LoadLibraryA("SHELL32.DLL");
+    if ((GetVersion() & 0x80000000UL) && n && name[n - 1] == 'W' && p_GetProcAddress) {
+        /* Windows 9x: a stub that gives 0 (measured on Windows 95:
+         * ShellExecuteW - no web address and no document opened), or missing */
+        if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
+        if (g_uni && (f = p_GetProcAddress(g_uni, name)) != NULL) return f;
+    }
     f = (s && p_GetProcAddress) ? p_GetProcAddress(s, name) : NULL;
     if (f && !(GetVersion() & 0x80000000UL)) {          /* NT 3.5x: SHELL32's stub of the function */
         const BYTE *c = (const BYTE *)f;
@@ -2983,6 +3034,8 @@ HMODULE WINAPI rexc_NeedDll(LPCSTR name)
     if (!m) m = rexc_LoadLibraryA(name);
     return m;
 }
+static int lls_there(const char *p);                       /* rexdirs.h */
+static HMODULE g_standin_got[REX_MISSING_DLL_COUNT];
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
@@ -3001,6 +3054,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
      * its neighbours - the module itself, GetProcAddress falling back to
      * REXSHIM */
     { char pre[16]; for (i = 0; i < 15 && base[i]; i++) pre[i] = base[i]; pre[i] = 0;      /* (NT 3.1 has no lstrcpyn) */
+      if (b != name && (!rexl_strnicmp(base, "api-ms-win-", 11) || !rexl_strnicmp(base, "ext-ms-win-", 11)) && !lls_there(name)) return NULL;      /* by a path: only a file that is there */
       if (i >= 15) {
           pre[15] = 0;
           if (ll_same(pre, "api-ms-win-crt-")) {
@@ -3050,6 +3104,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
         if (ll_same(base, REX_MISSING_DLLS[i][0])) {
             HMODULE m = ll(REX_MISSING_DLLS[i][1]);
             if (m && ll_same(REX_MISSING_DLLS[i][1], "REXSHIM.DLL")) lstrcpyA(g_standin_last, base);   /* for imports by ordinal */
+            if (m) g_standin_got[i] = m;               /* GetModuleHandle knows it from now on */
             return m;
         }
     return NULL;
@@ -3398,8 +3453,66 @@ static void rt_fresh_w(LPCWSTR name)
     a[i] = 0;
     if (!name[i]) rt_fresh(a);
 }
-HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m; rt_fresh(name); m = load_ex_a(name, h, f); em_off(o); return m; }
-HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m; rt_fresh_w(name); m = load_ex_w(name, h, f); em_off(o); return m; }
+#include "rexdirs.h"
+static int api_set_a(LPCSTR n);
+/* the file the search flags mean; 1: *m is the answer already */
+static int lls_go(LPCSTR *name, DWORD *f, char *buf, HMODULE *m)                          /* buf: MAX_PATH */
+{
+    DWORD asked = *f, eff = *f; char al[MAX_PATH]; const char *r;
+    switch (lls_find(*name, f, buf, &eff)) {
+    case 1: *name = buf; return 0;
+    case 2:                                          /* RetroExtender's DLL for one this system has not is one of the system's */
+        if ((eff & (LLS_SYS | LLS_DEF)) || api_set_a(*name)) {      /* ... and an API set is found from everywhere */
+            if ((*m = net_rt(*name, *f)) != NULL) return 1;
+            r = (*f & 0x62) ? *name : ros_alias_a(*name, *f, al);
+            if (r == al) { lstrcpyA(buf, al); *name = buf; return 0; }
+            if ((*m = ll_standin(*name, *f)) != NULL) return 1;
+        }
+        rexc_trace("LoadLibrary: in none of the folders asked for", *name, ERROR_MOD_NOT_FOUND, asked);
+        SetLastError(ERROR_MOD_NOT_FOUND);
+        return 1;
+    case 3: SetLastError(ERROR_INVALID_PARAMETER); *m = NULL; return 1;
+    }
+    return 0;
+}
+/* the end of every load.  It worked: the caller sees no error of ours, and who
+ * wants to know of new DLLs is told.  NT 3.1 has "device not functioning" (31)
+ * for a file another program keeps for itself: what opening it says instead. */
+static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
+{
+    if (!m && name && GetLastError() == ERROR_GEN_FAILURE) {
+        char lb[MAX_PATH * 2]; HANDLE t = CreateFileA(lfn_a(name, lb) ? lb : name, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (t != INVALID_HANDLE_VALUE) { CloseHandle(t); SetLastError(ERROR_GEN_FAILURE); } else if (GetLastError() == ERROR_FILE_NOT_FOUND) SetLastError(ERROR_GEN_FAILURE);
+    }
+    em_off(o);
+    if (m) { dlls_changed(); SetLastError(e); }
+    return m;
+}
+HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
+{
+    DWORD e = GetLastError(); UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0;
+    while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
+    if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
+    o = em_on();
+    if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
+    return ll_done(m, e, o, name);
+}
+HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
+{
+    DWORD e = GetLastError(); UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
+    while (n > 0 && name[n - 1] == ' ') n--;
+    if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
+    for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
+    an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
+    o = em_on();
+    if (!i || !lls_go(&a, &f, fb, &m)) {
+        if (i && a != an && MultiByteToWideChar(CP_ACP, 0, a, -1, nb, MAX_PATH)) name = nb;
+        rt_fresh_w(name); m = load_ex_w(name, h, f);
+    }
+    return ll_done(m, e, o, i ? a : NULL);
+}
 /* The file of an API set (api-ms-win-crt-runtime-l1-1-0.dll beside a program):
  * forwarders only, no code.  NT 3.1 does not load such a file (ERROR_BAD_EXE_
  * FORMAT, measured with Firefox 115's) - there the DLL it stands for is given
@@ -3479,10 +3592,39 @@ static HMODULE alias_module(const char *n)
     for (b = al + lstrlenA(al); b > al && b[-1] != '\\'; b--) ;
     return GetModuleHandleA(b);
 }
+/* GetModuleHandle of an API set: the DLL it stands for, once that is loaded.
+ * Programs built with today's Visual C++ ask for api-ms-win-core-synch-l1-2-0
+ * and take what they find there; a set nobody knows is not there. */
+static HMODULE standin_module(const char *n);
+static HMODULE api_set_module(const char *n)
+{
+    char b[80]; const char *h; int i, k = lstrlenA(n); HMODULE m;
+    if (has_dir_a(n) || k > 74) return NULL;
+    if (!api_set_a(n)) return standin_module(n);
+    lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
+    if (!b[i]) lstrcpyA(b + i, ".dll");
+    if (!rexl_strnicmp(b, "api-ms-win-crt-", 15)) return GetModuleHandleA("ucrtbase.dll");
+    h = rex_set_host(b);
+    if (!h) return NULL;
+    if (h[0] == 'K' || h[0] == 'k') return GetModuleHandleA("kernel32.dll");
+    m = GetModuleHandleA(h);
+    if (!m) m = alias_module(h);
+    return m ? m : standin_module(h);
+}
+/* ... and of a DLL this system lacks, once the program has loaded it: what it got */
+static HMODULE standin_module(const char *n)
+{
+    char b[80]; int i, k = lstrlenA(n);
+    if (k > 74) return NULL;
+    lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
+    if (!b[i]) lstrcpyA(b + i, ".dll");
+    for (i = 0; i < REX_MISSING_DLL_COUNT; i++) if (g_standin_got[i] && ll_same(b, REX_MISSING_DLLS[i][0])) return g_standin_got[i];
+    return NULL;
+}
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
     HMODULE m = GetModuleHandleA(n);
-    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) SetLastError(e); }
+    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
@@ -3494,13 +3636,14 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         a[i] = 0;
         m = alias_module(a);
         if (!m && !n[i]) m = lfn_module(a);
+        if (!m && !n[i]) m = api_set_module(a);
         if (!m) SetLastError(e);
     }
     return n ? shadow_of(m) : m;
 }
 /* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
  * stands for: NT 3.1's loader, given an address that is no module, faulted */
-BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return data_free(m) ? TRUE : FreeLibrary(shadow_real(m)); }
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = data_free(m) ? TRUE : FreeLibrary(shadow_real(m)); if (r) dlls_changed(); return r; }
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
@@ -3989,6 +4132,26 @@ static int modof(DWORD a, char *name, int cb, DWORD *off)
     *off = a - (DWORD)(ULONG_PTR)mi.AllocationBase;
     return 1;
 }
+/* ReactOS's Windows Installer runs the custom actions of a package in one
+ * process, "msiexec -Embedding", each in a thread it waits for.  An exception an
+ * action did not handle ended that process with the system's message, and the
+ * next action found nobody at the other end of the pipe (error 232): the whole
+ * installation was given up, although the package allowed the first action to
+ * fail (measured on NT 3.1: the custom action for OneNote's printer in Office
+ * 2007's last package).  Windows' own installer starts another process then;
+ * here the action ends alone, as one that failed. */
+static DWORD g_firsttid;
+static int action_server(void)
+{
+    static int r = -1; char f[MAX_PATH]; const char *b, *c; int n;
+    if (r >= 0) return r;
+    r = 0;
+    if (!GetModuleFileNameA(NULL, f, sizeof f)) return 0;
+    for (b = f + lstrlenA(f); b > f && b[-1] != '\\' && b[-1] != '/'; b--) ;
+    if (lstrlenA(b) != 11 || rexl_strnicmp(b, "MSIEXEC.EXE", 11)) return 0;
+    for (c = GetCommandLineA(), n = lstrlenA("-Embedding"); *c; c++) if (!rexl_strnicmp(c, "-Embedding", n)) { r = 1; break; }
+    return r;
+}
 static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {
     static LONG once; char line[300], mod[64]; DWORD off, *sp, *sp0, *end, n = 0; MEMORY_BASIC_INFORMATION mi;
@@ -4018,12 +4181,17 @@ static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
                 }
         }
     }
+    if (action_server() && GetCurrentThreadId() != g_firsttid) {
+        rexc_trace("custom action ended by an exception", NULL, er->ExceptionCode, 1603);
+        ExitThread(1603 /* ERROR_INSTALL_FAILURE */);
+    }
     return g_prevfilt ? g_prevfilt(ep) : EXCEPTION_CONTINUE_SEARCH;
 }
 static void crash_init(void)
 {
     char v[8];
-    if (GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
+    g_firsttid = GetCurrentThreadId();
+    if (GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0 || action_server()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
 }
 /* ---- hang report (REX_HANGDUMP=seconds, with REX_TRACE=file) --------------
  * A program that stops without a crash leaves nothing to look at.  With
@@ -4313,11 +4481,131 @@ static void default_place(DWORD st, int *x, int *y, int *w, int *h)
         if (!c.hit) { *x = *y = k * step; break; }
     }
 }
+/* ---- Two sets of common controls ------------------------------------------
+ * Windows 95 and NT 4.0 have a COMCTL32.DLL that is too old for today's
+ * programs; they get ReactOS's as RXCOMCTL.DLL.  Both register the same
+ * window classes ("SysListView32", "ToolbarWindow32" ...) for the whole
+ * process, and the first one wins: the system's own dialogs then ran on
+ * RetroExtender's controls and gave them image lists of the system's
+ * COMCTL32, which are something else to them.  Measured on Windows 95: the
+ * Open dialog ended in a blue screen (exception 06 at 0000:001B), or did not
+ * come up at all (Notepad++, PuTTY).
+ * So the classes RXCOMCTL.DLL registers are made local to its module, and are
+ * registered again for a module of the program when it first needs one: when
+ * it makes such a window, asks for the class, or names it in a dialog
+ * template (REXSHIM, shimapi25.c).  A window class of the program's module
+ * goes before a global one, so the program's windows are RetroExtender's
+ * controls and the system's windows are the system's. */
+typedef struct { WCHAR n[40]; WNDCLASSW c; } RX_CCLS;
+static RX_CCLS g_ccls[48]; static int g_nccls;
+static HMODULE g_ccm; static HINSTANCE g_cci2[64]; static int g_ncci2;
+static HMODULE cc_module(void) { return GetModuleHandleA("RXCOMCTL.DLL"); }
+static int cc_from(const void *ret)                       /* does the call come from RXCOMCTL.DLL? */
+{
+    HMODULE m = cc_module(); const BYTE *b = (const BYTE *)m;
+    if (!m) return 0;
+    return (const BYTE *)ret >= b && (const BYTE *)ret < b + ((const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.SizeOfImage;
+}
+/* what the name would be bound to without this: REXUNI's on 9x, REXSHIM's where it takes over, else the system's */
+static FARPROC cc_next(const char *n)
+{
+    typedef int (WINAPI *PW)(const char *); HMODULE u = GetModuleHandleA("USER32.DLL"); FARPROC f; PW w; int k = lstrlenA(n);
+    if ((GetVersion() & 0x80000000UL) && n[k - 1] == 'W') {
+        if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
+        if (g_uni && (f = GetProcAddress(g_uni, n)) != NULL) return f;
+    }
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    w = g_shim ? (PW)GetProcAddress(g_shim, "RexWantsOverride") : NULL;
+    if (w && w(n) && (f = GetProcAddress(g_shim, n)) != NULL) return f;
+    f = u ? GetProcAddress(u, n) : NULL;
+    return f || !g_shim ? f : GetProcAddress(g_shim, n);
+}
+static int cc_find(const void *cls, int wide)
+{
+    int i, k;
+    if (!g_nccls || !((ULONG_PTR)cls >> 16)) return -1;
+    for (i = 0; i < g_nccls; i++) {
+        const WCHAR *n = g_ccls[i].n;
+        for (k = 0; k < 40; k++) {
+            WCHAR a = wide ? ((const WCHAR *)cls)[k] : (WCHAR)((const BYTE *)cls)[k], b = n[k];
+            if (a >= 'A' && a <= 'Z') a += 32;
+            if (b >= 'A' && b <= 'Z') b += 32;
+            if (a != b) break;
+            if (!a) return i;
+        }
+    }
+    return -1;
+}
+typedef ATOM (WINAPI *RX_RCW)(const WNDCLASSW *); typedef BOOL (WINAPI *RX_GCW)(HINSTANCE, LPCWSTR, LPWNDCLASSW); typedef BOOL (WINAPI *RX_UCW)(LPCWSTR, HINSTANCE);
+static RX_RCW cc_rcw(void) { static RX_RCW f; if (!f) f = (RX_RCW)cc_next("RegisterClassW"); return f; }
+static RX_GCW cc_gcw(void) { static RX_GCW f; if (!f) f = (RX_GCW)cc_next("GetClassInfoW"); return f; }
+/* the module whose class is meant when INST wants a window of class CLS:
+ * INST itself, with the class registered for it, or RXCOMCTL.DLL */
+HINSTANCE WINAPI RexCcInst(HINSTANCE inst, const void *cls, int wide)
+{
+    int k = cc_find(cls, wide), i; WNDCLASSW w; RX_RCW reg = cc_rcw(); RX_GCW get = cc_gcw();
+    if (k < 0) return inst;
+    if (!inst || inst == (HINSTANCE)g_ccm || !reg || !get) return (HINSTANCE)g_ccm;
+    memset(&w, 0, sizeof w);
+    if (get(inst, g_ccls[k].n, &w) && (w.lpfnWndProc == g_ccls[k].c.lpfnWndProc || !(w.style & CS_GLOBALCLASS))) return inst;      /* there, or the program's own of that name */
+    w = g_ccls[k].c; w.hInstance = inst; w.lpszClassName = g_ccls[k].n;
+    if (!reg(&w)) { rexc_trace("a control class could not be registered for this module", "", (DWORD)(ULONG_PTR)inst, GetLastError()); return (HINSTANCE)g_ccm; }
+    for (i = 0; i < g_ncci2 && g_cci2[i] != inst; i++) ;
+    if (i == g_ncci2 && i < 64) g_cci2[g_ncci2++] = inst;
+    return inst;
+}
+static ATOM cc_register(const WNDCLASSW *c)
+{
+    RX_CCLS *e; int k = cc_find(c->lpszClassName, 1); ATOM a; RX_RCW reg = cc_rcw(); WNDCLASSW w;
+    if (!reg) return 0;
+    if (g_ccm != cc_module()) { g_ccm = cc_module(); g_nccls = 0; k = -1; }
+    w = *c; w.style &= ~(UINT)CS_GLOBALCLASS; w.hInstance = (HINSTANCE)g_ccm;
+    a = reg(&w);
+    if (k < 0 && ((ULONG_PTR)c->lpszClassName >> 16) && lstrlenW(c->lpszClassName) < 40 && g_nccls < 48) k = g_nccls;
+    if (k < 0) return a;
+    e = &g_ccls[k]; lstrcpyW(e->n, c->lpszClassName); e->c = w; e->c.lpszClassName = e->n;
+    if (k == g_nccls) g_nccls++;
+    return a;
+}
+ATOM WINAPI rexc_RegisterClassW(const WNDCLASSW *c)
+{
+    RX_RCW f = cc_rcw(); const void *ret = ((void *const *)&c)[-1];
+    if (c && (c->style & CS_GLOBALCLASS) && cc_from(ret)) return cc_register(c);
+    return f ? f(c) : 0;
+}
+ATOM WINAPI rexc_RegisterClassExW(const WNDCLASSEXW *c)
+{
+    typedef ATOM (WINAPI *P)(const WNDCLASSEXW *); static P f; const void *ret = ((void *const *)&c)[-1];
+    if (c && (c->style & CS_GLOBALCLASS) && cc_from(ret)) {
+        WNDCLASSW w; w.style = c->style; w.lpfnWndProc = c->lpfnWndProc; w.cbClsExtra = c->cbClsExtra; w.cbWndExtra = c->cbWndExtra; w.hInstance = c->hInstance; w.hIcon = c->hIcon;
+        w.hCursor = c->hCursor; w.hbrBackground = c->hbrBackground; w.lpszMenuName = c->lpszMenuName; w.lpszClassName = c->lpszClassName;
+        return cc_register(&w);
+    }
+    if (!f) f = (P)cc_next("RegisterClassExW");
+    return f ? f(c) : 0;
+}
+BOOL WINAPI rexc_UnregisterClassW(LPCWSTR n, HINSTANCE inst)
+{
+    static RX_UCW f; const void *ret = ((void *const *)&n)[-1]; int k, i; BOOL r;
+    if (!f) f = (RX_UCW)cc_next("UnregisterClassW");
+    if (!f) return FALSE;
+    if ((k = cc_find(n, 1)) < 0 || !cc_from(ret)) return f(n, inst);
+    for (i = 0; i < g_ncci2; i++) f(n, g_cci2[i]);
+    r = f(n, (HINSTANCE)g_ccm);
+    if (k < --g_nccls) { g_ccls[k] = g_ccls[g_nccls]; g_ccls[k].c.lpszClassName = g_ccls[k].n; }
+    return r;
+}
+BOOL WINAPI rexc_GetClassInfoW(HINSTANCE i, LPCWSTR n, LPWNDCLASSW c) { RX_GCW f = cc_gcw(); return f ? f(RexCcInst(i, n, 1), n, c) : FALSE; }
+BOOL WINAPI rexc_GetClassInfoA(HINSTANCE i, LPCSTR n, LPWNDCLASSA c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, LPWNDCLASSA); static P f; if (!f) f = (P)cc_next("GetClassInfoA"); return f ? f(RexCcInst(i, n, 0), n, c) : FALSE; }
+BOOL WINAPI rexc_GetClassInfoExW(HINSTANCE i, LPCWSTR n, LPWNDCLASSEXW c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, LPWNDCLASSEXW); static P f; if (!f) f = (P)cc_next("GetClassInfoExW"); return f ? f(RexCcInst(i, n, 1), n, c) : FALSE; }
+BOOL WINAPI rexc_GetClassInfoExA(HINSTANCE i, LPCSTR n, LPWNDCLASSEXA c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, LPWNDCLASSEXA); static P f; if (!f) f = (P)cc_next("GetClassInfoExA"); return f ? f(RexCcInst(i, n, 0), n, c) : FALSE; }
+
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
     static REX_CWW real = NULL;
     if (!real) real = (REX_CWW)user32_fn("CreateWindowExW", 1);
+    if (g_nccls) inst = RexCcInst(inst, cls, 1);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (parent == RX_HWND_MESSAGE && no_msgonly()) {
         parent = NULL; menu = NULL;
@@ -4342,6 +4630,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
 {
     static REX_CWA real = NULL;
     if (!real) real = (REX_CWA)user32_fn("CreateWindowExA", 0);
+    if (g_nccls) inst = RexCcInst(inst, cls, 0);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (parent == RX_HWND_MESSAGE && no_msgonly()) {
         parent = NULL; menu = NULL;
@@ -4691,11 +4980,34 @@ static LONG reg_create(REX_RCK real, HKEY k, const void *sub, int wide, DWORD re
     if (!disp && nt3_host()) disp = &dd;
     return real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
 }
+/* Java, .NET, Go, Qt and ICU read the list of time zones from the registry.  NT
+ * 3.1 has none (measured), older systems than Windows 10 lack today's zones
+ * ("Turkey Standard Time"): asked for one that is not there, REXSHIM adds what
+ * is missing, once (shimapi214.c). */
+static int zones_made(const void *sub, int wide)
+{
+    static int done; static const char T[] = "\\time zones"; int i, j; int (WINAPI *f)(int);
+#define ZC_(q) (wide ? ((const WCHAR *)sub)[q] : (WCHAR)(BYTE)((const char *)sub)[q])
+    if (done || !sub) return 0;
+    for (i = 0; ZC_(i); i++) {
+        for (j = 0; T[j] && (ZC_(i + j) == (WCHAR)T[j] || (T[j] >= 'a' && ZC_(i + j) == (WCHAR)(T[j] - 32))); j++) ;
+        if (!T[j] && (!ZC_(i + j) || ZC_(i + j) == '\\')) break;
+    }
+    if (!ZC_(i)) return 0;
+#undef ZC_
+    done = 1; f = g_shim ? (int (WINAPI *)(int))p_GetProcAddress(g_shim, "RexTimeZones") : NULL;
+    j = f ? f(1) : 0;
+    rexc_trace("time zones added to the registry", NULL, (DWORD)j, 0);
+    return j > 0;
+}
 static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt, REGSAM sam, PHKEY out)
 {
-    WCHAR nb[512];
+    WCHAR nb[512]; LONG r; const void *name; REGSAM mask;
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return user_class(real(k, nt9_name(k, sub, wide, nb, 512), opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, wide, sam, out);
+    name = nt9_name(k, sub, wide, nb, 512); mask = pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam;
+    r = real(k, name, opt, mask, out);
+    if (r == ERROR_FILE_NOT_FOUND && zones_made(name, wide)) r = real(k, name, opt, mask, out);
+    return user_class(r, k, sub, wide, sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }
@@ -4831,9 +5143,14 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "RegOpenKeyW", (FARPROC)rexc_RegOpenKeyW },
     { "RegOpenKeyA", (FARPROC)rexc_RegOpenKeyA },
 };
+static const struct { const char *n; FARPROC f; } g_over_cc[] = {                    /* (REX_CC_APIS, rexcorel.h) */
+    { "RegisterClassW", (FARPROC)rexc_RegisterClassW }, { "RegisterClassExW", (FARPROC)rexc_RegisterClassExW }, { "UnregisterClassW", (FARPROC)rexc_UnregisterClassW },
+    { "GetClassInfoA", (FARPROC)rexc_GetClassInfoA }, { "GetClassInfoW", (FARPROC)rexc_GetClassInfoW }, { "GetClassInfoExA", (FARPROC)rexc_GetClassInfoExA }, { "GetClassInfoExW", (FARPROC)rexc_GetClassInfoExW },
+};
 static FARPROC override_of(LPCSTR name)
 {
     int i;
+    if (g_nccls) for (i = 0; i < (int)(sizeof g_over_cc / sizeof g_over_cc[0]); i++) if (!rexl_ncmp(name, g_over_cc[i].n)) return g_over_cc[i].f;
     for (i = 0; i < (int)(sizeof g_over / sizeof g_over[0]); i++) {
         const char *a = name, *b = g_over[i].n;       /* (NT 3.1's lstrcmpA converts both through the heap) */
         while (*a && *a == *b) { a++; b++; }

@@ -622,10 +622,11 @@ U DWORD WINAPI rexu_SetClassLongW(HWND h, int i, LONG v)
 }
 
 /* ---- windows -------------------------------------------------------------------- */
+HMENU rexu4_class_menu(HINSTANCE h, LPCSTR n);              /* rexuni4.c */
 U HWND WINAPI rexu_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR title, DWORD style,
     int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
-    UBUFA c, t; PEND p, **q; HWND r; LPCSTR ca, ta; char ord[4];
+    UBUFA c, t; PEND p, **q; HWND r; LPCSTR ca, ta; char ord[4]; HMENU cm = NULL;
     ca = name_a(&c, cls);
     t.heap = NULL;
     p.name = NULL; p.an = NULL;
@@ -634,7 +635,12 @@ U HWND WINAPI rexu_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR title, DWORD s
     else { ta = rexu8_a(&t, title, -1); p.name = title; p.an = ta; }
     p.tid = GetCurrentThreadId();
     lock8(); p.next = g_pend; g_pend = &p; unlock8();
+    if (!menu && !(style & WS_CHILD)) {                       /* the class's menu, when it has characters the code page lacks */
+        WNDCLASSA wc;
+        if (GetClassInfoA(inst, ca, &wc) && wc.lpszMenuName) menu = cm = rexu4_class_menu(inst, wc.lpszMenuName);
+    }
     r = CreateWindowExA(ex, ca, ta, style, x, y, w, h, parent, menu, inst, param);
+    if (cm && !r) { DWORD e = GetLastError(); DestroyMenu(cm); SetLastError(e); }
     lock8(); for (q = &g_pend; *q; q = &(*q)->next) if (*q == &p) { *q = p.next; break; } unlock8();
     {   DWORD e = GetLastError(); rexu8_fa(&c); rexu8_fa(&t); SetLastError(e); }
     return r;

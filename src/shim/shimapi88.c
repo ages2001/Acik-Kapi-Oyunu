@@ -127,6 +127,22 @@ static void gone88(HMENU h, UINT f, UINT_PTR id)
     if (nt3x88() && h && !(f & MF_SEPARATOR)) rexsh_mi_gone(h, (f & MF_POPUP) ? (HMENU)id : NULL, (UINT)id);
 }
 static int isstr88(UINT f) { return !(f & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)); }
+/* An item keeps its text when it becomes owner-drawn (Windows 98 / 2000), and
+ * the program reads it back while it draws; on NT 3.x the item's data takes
+ * the text's place.  Text and data go into the table (shimapi154.c) before.
+ * Measured: Winamp gives its menus the look of the skin that way - they came
+ * up with arrows and check marks and no words. */
+static void owned88(HMENU h, int pos, HMENU sub, UINT id, const void *data)
+{
+    WCHAR t[256]; ULONG_PTR d = (ULONG_PTR)data; int own = 0;
+    if (!nt3x88() || !h) return;
+    t[0] = 0;
+    if (pos >= 0) {
+        if (!sub && !id) return;
+        if (!rexsh_mi_get(h, sub, id, NULL, NULL, &own, NULL, 0) || !own) GetMenuStringW(h, (UINT)pos, t, 256, MF_BYPOSITION);
+    }
+    rexsh_mi_note(h, sub, id, NULL, 1, &d, t[0] ? t : NULL);
+}
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static void mtrace88(const char *what, UINT f, UINT_PTR id, const WCHAR *w)
@@ -145,6 +161,7 @@ REXAPI BOOL WINAPI rex88_InsertMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWS
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     gone88(h, f, id);
+    if (f & MF_OWNERDRAW) owned88(h, -1, (f & MF_POPUP) ? (HMENU)id : NULL, (UINT)id, s);
     return InsertMenuW(h, p, f, id, s);
 }
 REXAPI BOOL WINAPI rex88_InsertMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCSTR s)
@@ -153,6 +170,7 @@ REXAPI BOOL WINAPI rex88_InsertMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCST
     if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     gone88(h, f, id);
+    if (f & MF_OWNERDRAW) owned88(h, -1, (f & MF_POPUP) ? (HMENU)id : NULL, (UINT)id, s);
     return InsertMenuA(h, p, f, id, s);
 }
 REXAPI BOOL WINAPI rex88_AppendMenuW(HMENU h, UINT f, UINT_PTR id, LPCWSTR s)
@@ -161,6 +179,7 @@ REXAPI BOOL WINAPI rex88_AppendMenuW(HMENU h, UINT f, UINT_PTR id, LPCWSTR s)
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     gone88(h, f, id);
+    if (f & MF_OWNERDRAW) owned88(h, -1, (f & MF_POPUP) ? (HMENU)id : NULL, (UINT)id, s);
     return AppendMenuW(h, f, id, s);
 }
 REXAPI BOOL WINAPI rex88_AppendMenuA(HMENU h, UINT f, UINT_PTR id, LPCSTR s)
@@ -169,6 +188,7 @@ REXAPI BOOL WINAPI rex88_AppendMenuA(HMENU h, UINT f, UINT_PTR id, LPCSTR s)
     if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     gone88(h, f, id);
+    if (f & MF_OWNERDRAW) owned88(h, -1, (f & MF_POPUP) ? (HMENU)id : NULL, (UINT)id, s);
     return AppendMenuA(h, f, id, s);
 }
 /* Owner-drawn items in a menu bar: NT 3.x draws a submenu arrow in each and
@@ -203,6 +223,17 @@ static int keepsub88(HMENU h, UINT *p, UINT f, UINT_PTR id)
     *p = (UINT)i;
     return RemoveMenu(h, (UINT)i, MF_BYPOSITION);
 }
+/* ModifyMenu: the item becomes owner-drawn (its text is noted), or it is one no longer */
+static void changed88(HMENU h, UINT p, UINT f, UINT_PTR id, const void *s)
+{
+    HMENU sub; UINT cur; int own = 0;
+    if (!nt3x88() || !h || !(f & MF_BYPOSITION)) return;
+    sub = GetSubMenu(h, (int)p); cur = sub ? 0 : GetMenuItemID(h, (int)p);
+    if (f & MF_OWNERDRAW) {
+        owned88(h, (int)p, sub, cur, s);
+        if (!sub && !(f & MF_POPUP) && (UINT)id != cur) { UINT n = (UINT)id; rexsh_mi_note(h, NULL, cur, &n, 1, NULL, NULL); }
+    } else if (rexsh_mi_get(h, sub, cur, NULL, NULL, &own, NULL, 0) && own) rexsh_mi_note(h, sub, cur, NULL, 0, NULL, NULL);
+}
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
     WCHAR b[256]; const WCHAR *t;
@@ -211,6 +242,7 @@ REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWS
     if ((f & MF_OWNERDRAW) && isbar88(h)) { mtrace88("menu bar item kept as text", f, id, NULL); return TRUE; }
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    changed88(h, p, f, id, s);
     if (keepsub88(h, &p, f, id)) return InsertMenuW(h, p, f | MF_BYPOSITION, id, s);
     return ModifyMenuW(h, p, f, id, s);
 }
@@ -220,6 +252,7 @@ REXAPI BOOL WINAPI rex88_ModifyMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCST
     bycmd88(&h, &p, &f);
     if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
+    changed88(h, p, f, id, s);
     if (keepsub88(h, &p, f, id)) return InsertMenuA(h, p, f | MF_BYPOSITION, id, s);
     return ModifyMenuA(h, p, f, id, s);
 }
@@ -253,7 +286,7 @@ static int note88(HMENU h, UINT item, BOOL bypos, const RX88_MII *m, RX88_MII *k
         UINT f = bypos ? MF_BYPOSITION : 0, p = item; HMENU in = h;
         bycmd88(&in, &p, &f);
         if (!(f & MF_BYPOSITION)) return 0;
-        h = in; sub = GetSubMenu(h, (int)p); id = sub ? 0 : GetMenuItemID(h, (int)p);
+        h = in; item = p; sub = GetSubMenu(h, (int)p); id = sub ? 0 : GetMenuItemID(h, (int)p);
         if ((m->fMask & 4 /* MIIM_SUBMENU */) && m->hSubMenu) sub = m->hSubMenu;
     } else {
         if (m->fMask & 4) sub = m->hSubMenu;
@@ -267,6 +300,10 @@ static int note88(HMENU h, UINT item, BOOL bypos, const RX88_MII *m, RX88_MII *k
         if (IsBadReadPtr(s, 2)) s = NULL;
     }
     if (own != 1 && !(m->fMask & (0x20 /* MIIM_DATA */)) && !(sub && (m->fMask & 2))) return 0;           /* nothing NT 3.x would lose */
+    if (own == 1 && !s && set) {                                       /* (it was text until now: owned88) */
+        int was = 0;
+        if (!rexsh_mi_get(h, sub, id, NULL, NULL, &was, NULL, 0) || !was) { t[0] = 0; if (GetMenuStringW(h, item, t, 256, MF_BYPOSITION) > 0) s = t; }
+    }
     if (own == 1 && s && isbar88(h)) {
         memcpy(k, q, q->cbSize < sizeof *k ? q->cbSize : sizeof *k);
         k->fType &= ~MF_OWNERDRAW; own = 0;
@@ -328,14 +365,27 @@ REXAPI BOOL WINAPI rex88_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, const 
     return f(h, item, bypos, mii88(m, &c, b, 256, 0));
 }
 
+static void cpyn88(WCHAR *d, const WCHAR *s, int n) { int i; for (i = 0; i < n - 1 && s[i]; i++) d[i] = s[i]; d[i] = 0; }
+/* the text of an owner-drawn item, as Windows 98 / 2000 still know it; 0: another item, or none kept */
+static int owntext88(HMENU h, UINT item, UINT f, WCHAR *t, int cap)
+{
+    HMENU sub; int own = 0;
+    if (!nt3x88() || !h || !(f & MF_BYPOSITION)) return 0;
+    sub = GetSubMenu(h, (int)item);
+    return rexsh_mi_get(h, sub, sub ? 0 : GetMenuItemID(h, (int)item), NULL, NULL, &own, t, cap) && own ? lstrlenW(t) : 0;
+}
 REXAPI int WINAPI rex88_GetMenuStringW(HMENU h, UINT item, LPWSTR s, int n, UINT f)
 {
+    WCHAR t[256]; int k;
     bycmd88(&h, &item, &f);
+    if ((k = owntext88(h, item, f, t, 256)) != 0) { if (!s || n <= 0) return k; cpyn88(s, t, n); return k < n ? k : n - 1; }
     return GetMenuStringW(h, item, s, n, f);
 }
 REXAPI int WINAPI rex88_GetMenuStringA(HMENU h, UINT item, LPSTR s, int n, UINT f)
 {
+    WCHAR t[256]; char a[512];
     bycmd88(&h, &item, &f);
+    if (owntext88(h, item, f, t, 256) && WideCharToMultiByte(CP_ACP, 0, t, -1, a, sizeof a, NULL, NULL)) { int k = lstrlenA(a); if (!s || n <= 0) return k; { int i; for (i = 0; i < n - 1 && a[i]; i++) s[i] = a[i]; s[i] = 0; } return k < n ? k : n - 1; }
     return GetMenuStringA(h, item, s, n, f);
 }
 REXAPI UINT WINAPI rex88_GetMenuState(HMENU h, UINT item, UINT f)
