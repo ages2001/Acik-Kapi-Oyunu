@@ -2159,6 +2159,8 @@ IsNetDrive                               rex_IsNetDrive
 # shimapi80.c: window classes by atom
 UnregisterClassW                         rex_UnregisterClassW
 UnregisterClassA                         rex_UnregisterClassA
+# shimapi161.c: named pipes of Windows NT 3.1
+WaitNamedPipeW                           rex_WaitNamedPipeW
 # shimapi108.c: font names of later systems
 EnumFontFamiliesW                        rex_EnumFontFamiliesW
 # shimapi108.c: font names of later systems, GDI+ halftone palette

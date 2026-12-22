@@ -1199,6 +1199,8 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !lstrcmpA(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!lstrcmpA(name, "WaitNamedPipeA") || !lstrcmpA(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
     if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||

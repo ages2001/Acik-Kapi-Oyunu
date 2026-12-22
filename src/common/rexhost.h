@@ -36,7 +36,8 @@ static int rexl_api_set(const char *d)
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
 static int rexh_nt3_misfit(const char *fn)
 {
-    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW" };
+    static const char *const bad[] = { "EnumDisplayDevicesA", "EnumDisplayDevicesW",
+                                       "WaitNamedPipeA", "WaitNamedPipeW" };         /* (shimapi161.c) */
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++)
@@ -647,11 +648,19 @@ static int rexh_objns(const char *fn)
     for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
     return 0;
 }
+/* CreateProcessAsUserW without a token means CreateProcess since Windows
+ * XP; the older function wants one (shimapi11.c) */
+static int rexh_asuser(const char *fn)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !lstrcmpA(fn, "CreateProcessAsUserW");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;

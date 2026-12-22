@@ -622,6 +622,8 @@ static const char *const REX_SHIM_APIS[] = {
     "IsNetDrive",
     /* batch 80: window classes by atom */
     "UnregisterClassW", "UnregisterClassA",
+    /* shimapi161.c: named pipes of Windows NT 3.1 */
+    "WaitNamedPipeW",
     /* batch 108: font names of later systems */
     "EnumFontFamiliesW",
     /* batch 108: font names of later systems, GDI+ halftone palette */
