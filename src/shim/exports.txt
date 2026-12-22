@@ -7316,9 +7316,7 @@ InternetSetDialState                             rexb_InternetSetDialState
 InternetSetDialStateA                            rexb_InternetSetDialStateA
 InternetSetDialStateW                            rexb_InternetSetDialStateW
 joyConfigChanged                                 rexb_joyConfigChanged
-joyGetPosEx                                      rex_joyGetPosEx
-joyGetDevCapsA                                   rex_joyGetDevCapsA
-joyGetDevCapsW                                   rex_joyGetDevCapsW
+joyGetPosEx                                      rexb_joyGetPosEx
 mciGetDeviceIDFromElementIDA                     rexb_mciGetDeviceIDFromElementIDA
 midiConnect                                      rexb_midiConnect
 midiDisconnect                                   rexb_midiDisconnect
