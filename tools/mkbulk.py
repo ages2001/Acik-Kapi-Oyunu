@@ -84,7 +84,13 @@ wininet.h wincrypt.h setupapi.h cfgmgr32.h imm.h uxtheme.h dwmapi.h usp10.h powr
 bcrypt.h ncrypt.h avrt.h oleacc.h tlhelp32.h winsvc.h aclapi.h sddl.h wintrust.h dbghelp.h winreg.h
 evntprov.h evntrace.h winperf.h ntsecapi.h wincred.h winsafer.h shobjidl.h propsys.h objbase.h urlmon.h
 mswsock.h dde.h ddeml.h lzexpand.h winnls.h wincon.h vfw.h msi.h msiquery.h wlanapi.h netioapi.h
-windns.h hidsdi.h ktmw32.h werapi.h appmodel.h pathcch.h shcore.h""".split()
+windns.h hidsdi.h ktmw32.h werapi.h appmodel.h pathcch.h shcore.h
+bluetoothapis.h winusb.h winscard.h winevt.h tdh.h esent.h authz.h restartmanager.h physicalmonitorenumerationapi.h
+lowlevelmonitorconfigurationapi.h highlevelmonitorconfigurationapi.h icm.h sql.h sqlext.h sqlucode.h tbs.h fltuser.h newdev.h
+ndfapi.h http.h compressapi.h d3dcompiler.h virtdisk.h mfapi.h mfidl.h mfreadwrite.h mfplay.h evr.h webauthn.h adshlp.h dhcpcsdk.h mprapi.h ras.h rasdlg.h
+clusapi.h ntdsapi.h sensapi.h mapi.h winhttp.h magnification.h uiautomationcoreapi.h xinput.h dsgetdc.h dmort.h odbcinst.h
+wsdapi.h fwpmu.h nb30.h snmp.h mgmtapi.h resapi.h vdmdbg.h sfc.h srrestoreptapi.h p2p.h qos2.h iscsidsc.h slpublic.h
+winldap.h tapi.h mscat.h loadperf.h pdh.h rpcdce.h rpcasync.h midles.h dxva2api.h gpedit.h wlantypes.h""".split()
 
 # DLL -> what an int-like (DWORD / UINT / int / LONG / ULONG) result means there:
 #   "zero"  0 is the failure (count, size, handle-like value)
@@ -107,15 +113,21 @@ DLLS = {
     "pdh": None, "icmp": None, "wldap32": None, "ntdsapi": 120, "mprapi": 120, "winhttp": None,
     "cabinet": None, "comsvcs": None, "msdmo": None, "dxgi": None, "d3d11": None, "d2d1": None,
     "dwrite": None, "xinput1_3": 1167, "winusb": None, "bluetoothapis": None, "virtdisk": 50,
-    "fltlib": None, "wevtapi": None, "mfplat": None, "esent": None, "authz": None, "wscapi": None,
+    "fltlib": None, "wevtapi": None, "mfplat": None, "esent": -112, "authz": None, "wscapi": None,
+    # (ESENT: JET_errDisabledFunctionality; HTTPAPI: the driver's service does not exist)
+    "httpapi": 1060, "tdh": 120, "dxva2": None, "ndfapi": None, "newdev": None, "tbs": None, "bthprops": None, "evr": None,
+    "mf": None, "mfplay": None, "mfreadwrite": None, "d3dcompiler_47": None, "webauthn": None, "magnification": None, "clusapi": 120,
+    "resutils": 120, "fwpuclnt": 120, "rasdlg": None, "wsdapi": None, "qwave": None, "p2p": None, "slc": None, "sfc": None,
+    "srclient": None, "vdmdbg": None, "snmpapi": None, "mgmtapi": None, "iscsidsc": 120, "gpedit": None, "activeds": None,
+    "dhcpcsvc": 120, "dhcpcsvc6": 120, "odbccp32": None, "rstrtmgr": 120, "uiautomationcore": None, "winhttp": None, "mapi32": None,
 }
 LIBNAME = {"winspool": "winspool"}          # lib<name>.a
-DLLFILE = {"winspool": "winspool.drv"}
+DLLFILE = {"winspool": "winspool.drv", "bthprops": "bthprops.cpl"}
 
 INT_TYPES = {"DWORD", "UINT", "int", "INT", "LONG", "ULONG", "WORD", "USHORT", "SHORT", "ATOM", "COLORREF",
              "LCID", "LANGID", "LRESULT", "INT_PTR", "UINT_PTR", "LONG_PTR", "DWORD_PTR", "ULONG_PTR", "SIZE_T",
              "unsigned long", "long", "unsigned int", "unsigned", "short", "unsigned short", "UCHAR", "BYTE",
-             "LPARAM", "WPARAM", "HFILE", "LSTATUS", "GEOID", "u_long", "u_short", "CLIPFORMAT", "MCIDEVICEID"}
+             "LPARAM", "WPARAM", "HFILE", "LSTATUS", "GEOID", "u_long", "u_short", "CLIPFORMAT", "MCIDEVICEID", "JET_ERR"}
 SKIP_TYPES = {"void", "VOID", "ULONGLONG", "LONGLONG", "DWORD64", "ULONG64", "LONG64", "DWORDLONG", "double",
               "float", "LARGE_INTEGER", "ULARGE_INTEGER", "TRACEHANDLE", "__int64", "unsigned __int64",
               "long long", "unsigned long long", "INT64", "UINT64", "FLOAT", "DATE", "CY"}
@@ -132,6 +144,9 @@ TYPED = {
     "DNS_STATUS": ("LONG", "120 /* ERROR_CALL_NOT_IMPLEMENTED */", False),
     "SOCKET": ("UINT_PTR", "(UINT_PTR)~0 /* INVALID_SOCKET */", True),
     "INSTALLSTATE": ("int", "-1 /* INSTALLSTATE_UNKNOWN */", False),
+    "SQLRETURN": ("SHORT", "-1 /* SQL_ERROR */", False),
+    "RETCODE": ("SHORT", "-1 /* SQL_ERROR */", False),
+    "ADSVALUE": ("DWORD", "0", True),
 }
 # a stub cannot be honest for these (see RULES)
 UNSAFE = re.compile(

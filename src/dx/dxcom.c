@@ -18,6 +18,7 @@ HRESULT rx_dinput_com(int v8, const GUID *id, void **o);            /* dinput.c 
 HRESULT rx_dplay_com(const GUID *id, void **o);                     /* dplay.c */
 HRESULT rx_dplobby_com(const GUID *id, void **o);
 HRESULT rx_dmusic_com(const GUID *id, void **o);
+HRESULT rx_i3dl2_com(const GUID *id, void **o);                     /* dsfx.c */
 static HRESULT ds7(const GUID *id, void **o) { return rx_dsound_com(0, id, o); }
 static HRESULT ds8(const GUID *id, void **o) { return rx_dsound_com(1, id, o); }
 static HRESULT di7(const GUID *id, void **o) { return rx_dinput_com(0, id, o); }
@@ -52,7 +53,8 @@ static CLS g_cls[] = {
     { f_vt, { 0x25E609E4, 0xB259, 0x11CF, { 0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, di8 },                 /* CLSID_DirectInput8 */
     { f_vt, { 0xD1EB6D20, 0x8923, 0x11D0, { 0x9D, 0x97, 0x00, 0xA0, 0xC9, 0x0A, 0x43, 0xCB } }, rx_dplay_com },        /* CLSID_DirectPlay */
     { f_vt, { 0x2FE8F810, 0xB2A5, 0x11D0, { 0xA7, 0x87, 0x00, 0x00, 0xF8, 0x03, 0xAB, 0xFC } }, rx_dplobby_com },      /* CLSID_DirectPlayLobby */
-    { f_vt, { 0x636B9F10, 0x0C7D, 0x11D1, { 0x95, 0xB2, 0x00, 0x20, 0xAF, 0xDC, 0x74, 0x21 } }, rx_dmusic_com } };     /* CLSID_DirectMusic */
+    { f_vt, { 0x636B9F10, 0x0C7D, 0x11D1, { 0x95, 0xB2, 0x00, 0x20, 0xAF, 0xDC, 0x74, 0x21 } }, rx_dmusic_com },       /* CLSID_DirectMusic */
+    { f_vt, { 0xEF985E71, 0xD5C7, 0x42D4, { 0xBA, 0x4D, 0x2D, 0x07, 0x3E, 0x2E, 0x96, 0xF4 } }, rx_i3dl2_com } };      /* CLSID_DirectSoundI3DL2ReverbDMO */
 HRESULT WINAPI rxe_DllGetClassObject(const GUID *c, const GUID *id, void **o)
 {
     int k;

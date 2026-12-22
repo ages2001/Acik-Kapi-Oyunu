@@ -1012,7 +1012,7 @@ REXAPI DWORD WINAPI rex_GetFileType(HANDLE h)
     return t;
 }
 
-REXAPI BOOL WINAPI rex_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait)
+BOOL WINAPI rex9_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait)
 {
     if (!is9x30() || !ov || !rexsh_p9_is(h)) return (GetOverlappedResult)(h, ov, n, wait);
     while (ov->Internal == ST_PENDING) {

@@ -33,14 +33,12 @@
  *              NtDuplicateObject NtQueryValueKey NtSetValueKey NtQueryKey
  *              NtQuerySystemTime NtDelayExecution, and the file functions above
  *              on top of KERNEL32
- *   kernelbase IsApiSetImplemented, ntdll ApiSetQueryApiSetPresence
  */
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
-#include "rexdlls.h"
 
 #ifndef REXAPI
 #define REXAPI
@@ -223,6 +221,7 @@ static LONG create9x206(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, ULON
 /* ---- NtCreateFile NtOpenFile NtDeleteFile -------------------------------------------- */
 typedef LONG (WINAPI *PCF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
 typedef LONG (WINAPI *POF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, ULONG, ULONG);
+static LONG attrs206(const OA206 *oa, BYTE *b, BYTE *s);
 REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, PLARGE_INTEGER alloc, ULONG attr, ULONG share,
                                     ULONG disp, ULONG op, PVOID ea, ULONG eal)
 {
@@ -233,6 +232,10 @@ REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB2
         oa = &o;
     }
     oa = fix206(oa, &x, disp != 1 && disp != 4);
+    if ((op & 0x1000 /* FILE_DELETE_ON_CLOSE */) && disp != 2 && LOBYTE(LOWORD(GetVersion())) < 4) {                      /* NT 3.1 deletes a read-only file so; later systems do not */
+        LARGE_INTEGER b[5];
+        if (attrs206(oa, (BYTE *)b, NULL) >= 0 && (*(DWORD *)&b[4] & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY)) == FILE_ATTRIBUTE_READONLY) { unfix206(&x); return (LONG)0xC0000121L; }   /* STATUS_CANNOT_DELETE */
+    }
     st = f(h, acc, oa, io, alloc, attr, share, disp, opts206(op), ea, eal);
     unfix206(&x);
     return st;
@@ -468,9 +471,11 @@ REXAPI LONG WINAPI rex_NtQueryKey(HANDLE k, int cls, PVOID out, ULONG len, PULON
 }
 
 /* ---- handles, reading, waiting: Windows 9x --------------------------------------------------- */
+void rexsh_mask_closed(HANDLE h);                                                    /* shimapi220.c */
 REXAPI LONG WINAPI rex_NtClose(HANDLE h)
 {
     typedef LONG (WINAPI *P)(HANDLE); P f = (P)nt206("NtClose");
+    rexsh_mask_closed(h);
     if (f) return f(h);
     return CloseHandle(h) ? S_OK206 : S_HANDLE206;
 }
@@ -481,11 +486,11 @@ REXAPI LONG WINAPI rex_NtReadFile(HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOS
     if (f) return f(h, ev, apc, ctx, io, buf, len, off, key);
     return rexsh_ntread9x(h, ev, apc, ctx, io, buf, len, off, key);
 }
-DWORD rexsh_duprights195(HANDLE sp, HANDLE h, DWORD acc, DWORD opt);           /* shimapi195.c: rights since Vista */
+DWORD rexsh_duprights222(HANDLE sp, HANDLE h, DWORD acc, DWORD opt);           /* shimapi222.c: rights since Vista */
 REXAPI LONG WINAPI rex_NtDuplicateObject(HANDLE sp, HANDLE sh, HANDLE tp, HANDLE *th, DWORD acc, ULONG attr, ULONG op)
 {
     typedef LONG (WINAPI *P)(HANDLE, HANDLE, HANDLE, HANDLE *, DWORD, ULONG, ULONG); P f = (P)nt206("NtDuplicateObject"); HANDLE x = NULL;
-    acc = rexsh_duprights195(sp, sh, acc, op);
+    acc = rexsh_duprights222(sp, sh, acc, op);
     if (f) return f(sp, sh, tp, th, acc, attr, op);
     if (!DuplicateHandle(sp, sh, tp, &x, acc, (attr & 2) != 0, op & 3)) return st206(GetLastError());
     if (th) *th = x;
@@ -509,10 +514,11 @@ static DWORD ms206(const LARGE_INTEGER *t)
     d = (-d + 9999) / 10000;
     return d >= 0x7FFFFFFF ? 0x7FFFFFFFUL : (DWORD)d;
 }
+void rexsh_apc_ready(void);                                                          /* shimapi217.c: calls queued for this thread on NT 3.x */
 REXAPI LONG WINAPI rex_NtDelayExecution(BOOLEAN alert, const LARGE_INTEGER *t)
 {
     typedef LONG (WINAPI *P)(BOOLEAN, const LARGE_INTEGER *); P f = (P)nt206("NtDelayExecution");
-    if (f) return f(alert, t);
+    if (f) { if (alert) rexsh_apc_ready(); return f(alert, t); }
     return SleepEx(ms206(t), alert) ? 0xC0 : S_OK206;                                /* STATUS_USER_APC */
 }
 
@@ -670,27 +676,3 @@ static LONG acest206(BOOL ok)
 REXAPI LONG WINAPI rex_RtlAddAccessAllowedAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid) { return acest206(rex_AddAccessAllowedAceEx(a, rev, fl, mask, sid)); }
 REXAPI LONG WINAPI rex_RtlAddAccessDeniedAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid) { return acest206(rex_AddAccessDeniedAceEx(a, rev, fl, mask, sid)); }
 
-/* ---- API sets: is there a DLL behind the name? -------------------------------------------------------------- */
-static int apiset206(const char *n)
-{
-    char a[80]; int i;
-    for (i = 0; n[i] && i < 74; i++) a[i] = (char)(n[i] >= 'A' && n[i] <= 'Z' ? n[i] + 32 : n[i]);
-    a[i] = 0;
-    if (rexl_strnicmp(a, "api-", 4) && rexl_strnicmp(a, "ext-", 4)) return 0;
-    if (i < 5 || rexl_strnicmp(a + i - 4, ".dll", 4)) { a[i++] = '.'; a[i++] = 'd'; a[i++] = 'l'; a[i++] = 'l'; a[i] = 0; }
-    return rex_set_host(a) != NULL;
-}
-REXAPI BOOL WINAPI rex_IsApiSetImplemented(LPCSTR n)
-{
-    typedef BOOL (WINAPI *P)(LPCSTR); P f = (P)rexl_proc("KERNELBASE.DLL", "IsApiSetImplemented");
-    return f ? f(n) : n && apiset206(n);
-}
-REXAPI LONG WINAPI rex_ApiSetQueryApiSetPresence(const US206 *n, BOOLEAN *yes)
-{
-    typedef LONG (WINAPI *P)(const US206 *, BOOLEAN *); P f = (P)nt206("ApiSetQueryApiSetPresence"); char a[80]; int i;
-    if (f) return f(n, yes);
-    if (!n || !yes) return S_PARAM206;
-    for (i = 0; i < n->n / 2 && i < 74; i++) a[i] = (char)n->s[i];
-    a[i] = 0; *yes = (BOOLEAN)apiset206(a);
-    return S_OK206;
-}

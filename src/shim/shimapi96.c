@@ -122,7 +122,6 @@ int rexsh_objns_override(const char *name)
         "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
     };
     int i;
-    if (nolist96() && (!rexl_ncmp(name, "CreateFileMappingW") || !rexl_ncmp(name, "CreateFileMappingA"))) return 1;
     if (!oldns96()) return 0;
     for (i = 0; fn[i]; i++) if (!rexl_ncmp(fn[i], name)) return 1;
     return 0;

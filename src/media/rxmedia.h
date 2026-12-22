@@ -15,6 +15,11 @@ bool rx_stream_media_type(wg_parser_stream_t stream, AM_MEDIA_TYPE *mt);
 HRESULT rx_transform_create(const AM_MEDIA_TYPE *in, const AM_MEDIA_TYPE *out, const struct wg_transform_attrs *attrs, bool whole, wg_transform_t *transform);
 /* another output format while the decoder goes on */
 HRESULT rx_transform_set_output(wg_transform_t transform, const AM_MEDIA_TYPE *out);
+/* what the file says of itself: its i-th entry under Windows Media's name (name: 80 characters; *value: free() it); false: no more */
+bool rx_parser_tag(wg_parser_t parser, unsigned i, WCHAR *name, WCHAR **value);
+struct rx_info { INT64 bitrate; DWORD packet; bool guarded, pictures, asf; };       /* packet: the longest of an ASF file; guarded: encrypted by its publisher */
+void rx_parser_info(wg_parser_t parser, struct rx_info *info);
+DWORD rx_stream_bitrate(wg_parser_stream_t stream);
 /* asked of the pin before a decoder: does it give whole frames? */
 extern const GUID IID_RxWholeFrames;     /* rxmain.c */
 

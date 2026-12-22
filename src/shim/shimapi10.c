@@ -235,26 +235,9 @@ REXAPI RXSTATUS WINAPI rex_RtlGetVersion(OSVERSIONINFOW *vi)
 /* ---- VerSetConditionMask / VerifyVersionInfo ----------------------------- */
 REXAPI ULONGLONG WINAPI rex_VerSetConditionMask(ULONGLONG mask, DWORD type, BYTE cond)
 {
-    int i;
-    if (!type) return mask;
-    for (i = 0; i < 8; i++)
-        if (type & (1u << i)) {
-            mask &= ~((ULONGLONG)7 << (3 * i));
-            mask |= (ULONGLONG)(cond & 7) << (3 * i);
-        }
+    static const BYTE order[8] = { 7, 6, 5, 4, 3, 2, 1, 0 }; int i;          /* one field for each call, the highest one; what was set before stays */
+    for (i = 0; i < 8; i++) if (type & (1u << order[i])) return mask | (ULONGLONG)(cond & 7) << (3 * order[i]);
     return mask;
-}
-
-static int cmp10(DWORD have, DWORD want, int cond)
-{
-    switch (cond) {
-    case 1: return have == want;              /* VER_EQUAL */
-    case 2: return have > want;               /* VER_GREATER */
-    case 3: return have >= want;              /* VER_GREATER_EQUAL */
-    case 4: return have < want;               /* VER_LESS */
-    case 5: return have <= want;              /* VER_LESS_EQUAL */
-    }
-    return 1;
 }
 
 /* OSVERSIONINFOEXW: size, major, minor, build, platform, CSD[128], spmaj@276,
@@ -262,52 +245,49 @@ static int cmp10(DWORD have, DWORD want, int cond)
  * Type bits: MINOR 1, MAJOR 2, BUILD 4, PLATFORMID 8, SP-MINOR 0x10,
  * SP-MAJOR 0x20, SUITENAME 0x40, PRODUCT_TYPE 0x80; the condition of type
  * bit n sits in mask bits 3n..3n+2. */
+/* the rules of the later systems (Wine's ntdll/version.c, LGPL 2.1 or later): a
+ * field further down is only looked at while the ones above are equal, and it
+ * takes the condition over from them where its own does not go with it */
+static BYTE cond10(BYTE *last, BYTE c)
+{
+    switch (*last) {
+    case 0: *last = c; break;
+    case 1: if (c >= 1 && c <= 5) { *last = c; return c; } break;
+    case 2: case 3: if (c >= 1 && c <= 3) return c; break;
+    case 4: case 5: if (c == 1 || c == 4 || c == 5) return c; break;
+    }
+    if (!c) *last |= 0x10;
+    return (BYTE)(*last & 0xF);
+}
+static int val10(DWORD l, DWORD r, BYTE c)                                      /* VER_EQUAL 1, GREATER 2, GREATER_EQUAL 3, LESS 4, LESS_EQUAL 5 */
+{ switch (c) { case 1: return l == r; case 2: return l > r; case 3: return l >= r; case 4: return l < r; case 5: return l <= r; } return 0; }
 REXAPI BOOL WINAPI rex_VerifyVersionInfoW(OSVERSIONINFOW *want, DWORD type, ULONGLONG mask)
 {
-    VER10 v; DWORD hv[4], wv[4]; int i, c, ex;
-    BYTE *w = (BYTE *)want;
-    if (!want || !type || !ver10(&v)) { SetLastError(ERROR_BAD_ARGUMENTS); return FALSE; }
-    ex = want->dwOSVersionInfoSize >= 284;
-    if (type & 0x80 /* PRODUCT_TYPE */) {
-        c = (int)((mask >> 21) & 7);
-        if (!cmp10(v.product, ex ? w[282] : 0, c ? c : 1)) goto no;
-    }
+    VER10 v; DWORD hv[4], wv[4]; int i, ex, go = 1, ok = 1; BYTE *w = (BYTE *)want, last = 0, c;
+    static const DWORD bits[4] = { 0x02, 0x01, 0x20, 0x10 }; static const int shift[4] = { 3, 0, 15, 12 };     /* major, minor, service pack major, minor */
+    if (!want || !type || !mask || !ver10(&v)) { SetLastError(ERROR_BAD_ARGUMENTS); return FALSE; }
+    ex = 1; (void)ex;                                                                                             /* (the size the caller gives is not looked at) */
+    if ((type & 0x80 /* PRODUCT_TYPE */) && !val10(v.product, w[282], (BYTE)((mask >> 21) & 7))) goto no;
     if (type & 0x40 /* SUITENAME */) {
-        WORD ws = ex ? *(WORD *)(w + 280) : 0;
-        c = (int)((mask >> 18) & 7);
-        if (c == 6 /* VER_AND */) { if ((v.suite & ws) != ws) goto no; }
-        else if (c == 7 /* VER_OR */) { if (!(v.suite & ws) && ws) goto no; }
-        else if (!cmp10(v.suite, ws, c ? c : 1)) goto no;
-    }
-    if (type & 0x08 /* PLATFORMID */) {
-        c = (int)((mask >> 9) & 7);
-        if (!cmp10(v.plat, want->dwPlatformId, c ? c : 1)) goto no;
-    }
-    if (type & 0x04 /* BUILDNUMBER */) {
-        c = (int)((mask >> 6) & 7);
-        if (!cmp10(v.build, want->dwBuildNumber, c ? c : 1)) goto no;
-    }
-    /* major / minor / service pack major / minor are compared as one number,
-     * most significant field first, as the real function does */
-    hv[0] = v.major; hv[1] = v.minor; hv[2] = v.sp; hv[3] = 0;
-    wv[0] = want->dwMajorVersion; wv[1] = want->dwMinorVersion;
-    wv[2] = ex ? *(WORD *)(w + 276) : 0;
-    wv[3] = ex ? *(WORD *)(w + 278) : 0;
-    {
-        static const DWORD bits[4] = { 0x02, 0x01, 0x20, 0x10 };   /* MAJOR, MINOR, SP-MAJOR, SP-MINOR */
-        static const int shift[4] = { 3, 0, 15, 12 };
-        for (i = 0; i < 4; i++) {
-            if (!(type & bits[i])) continue;
-            c = (int)((mask >> shift[i]) & 7);
-            if (hv[i] != wv[i]) { if (!cmp10(hv[i], wv[i], c)) goto no; return TRUE; }
-            if (c == 2 || c == 4) {     /* strictly greater/less: decided by a later field */
-                int j, any = 0;
-                for (j = i + 1; j < 4; j++) if (type & bits[j]) any = 1;
-                if (!any) goto no;
-            }
+        WORD ws = *(WORD *)(w + 280);
+        switch ((int)((mask >> 18) & 7)) {
+        case 6: if ((v.suite & ws) != ws) goto no; break;                                                         /* VER_AND */
+        case 7: if (!(v.suite & ws) && ws) goto no; break;                                                        /* VER_OR */
+        default: SetLastError(ERROR_BAD_ARGUMENTS); return FALSE;
         }
     }
-    return TRUE;
+    if ((type & 0x08 /* PLATFORMID */) && !val10(v.plat, want->dwPlatformId, (BYTE)((mask >> 9) & 7))) goto no;
+    if ((type & 0x04 /* BUILDNUMBER */) && !val10(v.build, want->dwBuildNumber, (BYTE)((mask >> 6) & 7))) goto no;
+    hv[0] = v.major; hv[1] = v.minor; hv[2] = v.sp; hv[3] = 0;
+    wv[0] = want->dwMajorVersion; wv[1] = want->dwMinorVersion;
+    wv[2] = type & 0x20 ? *(WORD *)(w + 276) : 0; wv[3] = type & 0x10 ? *(WORD *)(w + 278) : 0;
+    for (i = 0; i < 4 && go; i++) {
+        if (!(type & bits[i])) continue;
+        c = cond10(&last, (BYTE)((mask >> shift[i]) & 7));
+        ok = val10(hv[i], wv[i], c);
+        go = hv[i] == wv[i] && c >= 1 && c <= 5;
+    }
+    if (ok) return TRUE;
 no:
     SetLastError(ERROR_OLD_WIN_VERSION);
     return FALSE;
@@ -318,12 +298,12 @@ REXAPI BOOL WINAPI rex_VerifyVersionInfoA(OSVERSIONINFOA *want, DWORD type, ULON
     BYTE w[284];
     memset(w, 0, sizeof w);
     if (!want) { SetLastError(ERROR_BAD_ARGUMENTS); return FALSE; }
-    ((OSVERSIONINFOW *)w)->dwOSVersionInfoSize = want->dwOSVersionInfoSize >= 156 ? 284 : 276;
+    ((OSVERSIONINFOW *)w)->dwOSVersionInfoSize = 284;
     ((OSVERSIONINFOW *)w)->dwMajorVersion = want->dwMajorVersion;
     ((OSVERSIONINFOW *)w)->dwMinorVersion = want->dwMinorVersion;
     ((OSVERSIONINFOW *)w)->dwBuildNumber = want->dwBuildNumber;
     ((OSVERSIONINFOW *)w)->dwPlatformId = want->dwPlatformId;
-    if (want->dwOSVersionInfoSize >= 156) memcpy(w + 276, (BYTE *)want + 148, 8);
+    if (type & 0xF0) memcpy(w + 276, (BYTE *)want + 148, 8);           /* (the fields of OSVERSIONINFOEX: only asked for by who has them) */
     return rex_VerifyVersionInfoW((OSVERSIONINFOW *)w, type, mask);
 }
 
@@ -469,84 +449,12 @@ REXAPI BOOL WINAPI rex_GlobalMemoryStatusEx(RX10_MSEX *m)
 }
 
 int n43_dnsname(int type, char *out, int cap);                 /* shimapi43.c */
-REXAPI BOOL WINAPI rex_GetComputerNameExA(int type, LPSTR buf, LPDWORD n)
-{
-    typedef BOOL (WINAPI *P)(int, LPSTR, LPDWORD);
-    HMODULE k = GetModuleHandleA("KERNEL32.DLL"), self = GetModuleHandleA("REXSHIM.DLL");
-    P h = (P)GetProcAddress(k, "GetComputerNameExA");
-    MEMORY_BASIC_INFORMATION mi;
-    char dn[300]; int dl;
-    if (h && self && VirtualQuery((LPCVOID)h, &mi, sizeof mi) && mi.AllocationBase == (PVOID)self) h = NULL;
-    if (h) return h(type, buf, n);
-    if (!n || type < 0 || type > 7) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    dl = n43_dnsname(type, dn, sizeof dn);             /* DNS names: TCP/IP settings (shimapi43.c) */
-    if (dl < 0) return GetComputerNameA(buf, n);       /* NetBIOS names */
-    if (!buf || *n <= (DWORD)dl) { *n = (DWORD)dl + 1; SetLastError(ERROR_MORE_DATA); return FALSE; }
-    memcpy(buf, dn, (size_t)dl + 1);
-    *n = (DWORD)dl;
-    return TRUE;
-}
-
-REXAPI BOOL WINAPI rex_GetVolumePathNameW(LPCWSTR path, LPWSTR out, DWORD n)
-{
-    WCHAR r[MAX_PATH]; int L = 0;
-    if (!path || !out || n < 4) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (path[0] && path[1] == ':') { r[0] = path[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0; L = 3; }
-    else if (path[0] == '\\' && path[1] == '\\') {             /* \\server\share\ */
-        int sl = 0;
-        while (path[L] && L < MAX_PATH - 2) { r[L] = path[L]; if (path[L] == '\\' && ++sl == 4) { L++; break; } L++; }
-        if (sl < 4) r[L++] = '\\';
-        r[L] = 0;
-    } else {
-        DWORD k = GetCurrentDirectoryA(0, NULL); char cd[MAX_PATH];
-        (void)k;
-        GetCurrentDirectoryA(MAX_PATH, cd);
-        r[0] = (WCHAR)cd[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0; L = 3;
-    }
-    if ((DWORD)L + 1 > n) { SetLastError(ERROR_FILENAME_EXCED_RANGE); return FALSE; }
-    memcpy(out, r, (L + 1) * sizeof(WCHAR));
-    return TRUE;
-}
-
 /* Module32FirstW / NextW: shimapi29.c (Toolhelp) */
 
 REXAPI BOOL WINAPI rex_ProcessIdToSessionId(DWORD pid, DWORD *sid)
 { (void)pid; if (!sid) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } *sid = 0; return TRUE; }
 
-/* OpenThread (Windows ME, 2000).  Windows NT has had the native call from
- * the start: NtOpenThread with the thread id in a CLIENT_ID.  Windows 95 /
- * 98 have no way from a thread id to a handle that this code knows of -
- * there only the calling thread can be opened (by duplicating its handle). */
-DWORD rexsh_rights195(DWORD a, int thread);      /* shimapi195.c: rights since Vista */
-REXAPI HANDLE WINAPI rex_OpenThread(DWORD access, BOOL inh, DWORD tid)
-{
-    typedef HANDLE (WINAPI *P)(DWORD, BOOL, DWORD);
-    typedef LONG (WINAPI *NOT_)(PHANDLE, ULONG, PVOID, PVOID);
-    P host = (P)p10("KERNEL32.DLL", "OpenThread");
-    access = rexsh_rights195(access, 1);
-    if (host) return host(access, inh, tid);
-    if (!(GetVersion() & 0x80000000UL)) {
-        NOT_ nt = (NOT_)p10("NTDLL.DLL", "NtOpenThread");
-        struct { ULONG Length; HANDLE Root; PVOID Name; ULONG Attributes; PVOID Sd, Qos; } oa;
-        struct { HANDLE Process, Thread; } cid;
-        HANDLE h = NULL; LONG st;
-        if (nt) {
-            memset(&oa, 0, sizeof oa); oa.Length = sizeof oa; oa.Attributes = inh ? 2 /* OBJ_INHERIT */ : 0;
-            cid.Process = NULL; cid.Thread = (HANDLE)(ULONG_PTR)tid;
-            st = nt(&h, access, &oa, &cid);
-            if (st >= 0 && h) return h;
-            SetLastError(st == (LONG)0xC0000022L ? ERROR_ACCESS_DENIED : ERROR_INVALID_PARAMETER);
-            return NULL;
-        }
-    }
-    if (tid == GetCurrentThreadId()) {       /* a real handle to ourselves */
-        HANDLE h = NULL;
-        if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &h, access, inh, 0)) return h;
-    }
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return NULL;
-}
-
+/* OpenThread: shimapi222.c */
 REXAPI BOOL WINAPI rex_ReplaceFileA(LPCSTR replaced, LPCSTR repl, LPCSTR backup, DWORD f, PVOID e, PVOID r)
 {
     (void)f; (void)e; (void)r;

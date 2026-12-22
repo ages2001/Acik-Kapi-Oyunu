@@ -80,6 +80,7 @@ static HMODULE data_load_w(LPCWSTR name)
     if (f == INVALID_HANDLE_VALUE) f = CreateFileW(full, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return NULL;
     n = GetFileSize(f, NULL);
+    if (!n) e = ERROR_FILE_INVALID;                          /* (what mapping an empty file says) */
     m = n != 0xFFFFFFFFUL && n > 0x100 ? CreateFileMappingA(f, NULL, PAGE_READONLY, 0, 0, NULL) : NULL;
     if (m) v = (const BYTE *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
     if (v && v[0] == 'M' && v[1] == 'Z' && (pe = DW_(v + 0x3C)) < n - 0x100 && !memcmp(v + pe, "PE\0\0", 4)) {

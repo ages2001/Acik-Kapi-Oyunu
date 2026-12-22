@@ -57,8 +57,3 @@ REXAPI LONG WINAPI rex_RegNotifyChangeKeyValue(HKEY k, BOOL sub, DWORD filter, H
     LeaveCriticalSection(&g_cs196);
     return r == -1 ? RegNotifyChangeKeyValue(k, sub, filter, ev, TRUE) : r;
 }
-int rexsh_regwatch_override(const char *n)
-{
-    DWORD v = GetVersion();
-    return n[0] == 'R' && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 2)) && !rexl_ncmp(n, "RegNotifyChangeKeyValue");
-}

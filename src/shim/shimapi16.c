@@ -35,6 +35,8 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);         /* shimapi25.c */
+
 #define REXAPI
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                    /* shimapi11.c */
 void WINAPI rex_CoTaskMemFree(LPVOID p);
@@ -441,7 +443,11 @@ static HRESULT WINAPI fd_Show(rx_fd *t, HWND owner)
         if (afil) HeapFree(GetProcessHeap(), 0, afil);
         HeapFree(GetProcessHeap(), 0, abuf);
     }
-    if (!ok) hr = (HRESULT)0x800704C7L;                 /* HRESULT_FROM_WIN32(ERROR_CANCELLED) */
+    if (!ok) {
+        typedef DWORD (WINAPI *PE)(void); PE er = (PE)GetProcAddress(cd, "CommDlgExtendedError"); DWORD e = er ? er() : 0;
+        if (e) rexsh_trace("the file dialog did not come up (CommDlgExtendedError)", "", e, GetLastError());
+        hr = (HRESULT)0x800704C7L;                      /* HRESULT_FROM_WIN32(ERROR_CANCELLED) */
+    }
     else {
         if (folders) {                                  /* drop the placeholder name */
             int n = (int)(leaf16(wbuf) - wbuf);

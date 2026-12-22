@@ -1,0 +1,51 @@
+--- a/ticket.c
++++ b/ticket.c
+@@ -33,6 +33,18 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(prntvpt);
+ 
++/* RetroExtender: any parser the system has (the .NET Framework's setup brings MSXML 6 to one that has none) */
++static HRESULT new_document(REFIID iid, void **doc)
++{
++    const CLSID *c[] = { &CLSID_DOMDocument30, &CLSID_DOMDocument60, &CLSID_DOMDocument40, &CLSID_DOMDocument26, &CLSID_DOMDocument };
++    HRESULT hr = E_FAIL;
++    unsigned i;
++
++    for (i = 0; i < ARRAY_SIZE(c); i++)
++        if (SUCCEEDED(hr = CoCreateInstance(c[i], NULL, CLSCTX_INPROC_SERVER, iid, doc))) break;
++    return hr;
++}
++
+ struct size
+ {
+     int width;
+@@ -616,8 +628,7 @@
+     VARIANT_BOOL ret;
+     HRESULT hr;
+ 
+-    hr = CoCreateInstance(&CLSID_DOMDocument30, NULL, CLSCTX_INPROC_SERVER,
+-                          &IID_IXMLDOMDocument2, (void **)&doc);
++    hr = new_document(&IID_IXMLDOMDocument2, (void **)&doc);
+     if (hr != S_OK) return hr;
+ 
+     V_VT(&src) = VT_UNKNOWN;
+@@ -1163,8 +1174,7 @@
+     IXMLDOMElement *root = NULL;
+     VARIANT var;
+ 
+-    hr = CoCreateInstance(&CLSID_DOMDocument, NULL, CLSCTX_INPROC_SERVER,
+-                          &IID_IXMLDOMDocument, (void **)&doc);
++    hr = new_document(&IID_IXMLDOMDocument, (void **)&doc);
+     if (hr != S_OK) return hr;
+ 
+     hr = IXMLDOMDocument_createElement(doc, (BSTR)L"psf:PrintTicket", &root);
+@@ -1740,8 +1750,7 @@
+     IXMLDOMElement *root = NULL;
+     VARIANT var;
+ 
+-    hr = CoCreateInstance(&CLSID_DOMDocument, NULL, CLSCTX_INPROC_SERVER,
+-                          &IID_IXMLDOMDocument, (void **)&doc);
++    hr = new_document(&IID_IXMLDOMDocument, (void **)&doc);
+     if (hr != S_OK) return hr;
+ 
+     hr = IXMLDOMDocument_createElement(doc, (BSTR)L"psf:PrintCapabilities", &root);

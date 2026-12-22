@@ -44,6 +44,20 @@ static void cpinfo82(UINT cp, CPINFO *ci)
     ci->DefaultChar[0] = '?';
 }
 
+/* CP_ACP, CP_OEMCP, CP_MACCP, CP_THREAD_ACP (Windows 2000: the ANSI code page
+ * of the thread's locale, the system's where that locale has none) */
+int WINAPI rex_GetLocaleInfoW(LCID lc, LCTYPE t, LPWSTR out, int cch);          /* shimapi33.c */
+static UINT page82(UINT cp)
+{
+    DWORD v = 0, e;
+    switch (cp) {
+    case 0: return GetACP();
+    case 1: return GetOEMCP();
+    case 2: return 10000;
+    case 3: e = GetLastError(); if (!rex_GetLocaleInfoW(GetThreadLocale(), 0x20001004UL, (LPWSTR)&v, 2)) v = 0; SetLastError(e); return v ? v : GetACP();
+    }
+    return cp;
+}
 REXAPI BOOL WINAPI rex_GetCPInfo(UINT cp, LPCPINFO ci)
 {
     if (OURS82(cp)) {
@@ -51,7 +65,8 @@ REXAPI BOOL WINAPI rex_GetCPInfo(UINT cp, LPCPINFO ci)
         cpinfo82(cp, ci);
         return TRUE;
     }
-    return GetCPInfo(cp, ci);
+    if (GetCPInfo(cp, ci)) return TRUE;
+    return cp <= 3 && GetCPInfo(page82(cp), ci);
 }
 
 /* CPINFOEXA: MaxCharSize, DefaultChar[2], LeadByte[12], UnicodeDefaultChar,
@@ -66,7 +81,7 @@ REXAPI BOOL WINAPI rex_GetCPInfoExA(UINT cp, DWORD fl, CPXA82 *x)
     CPINFO ci;
     if (h && !OURS82(cp)) return h(cp, fl, x);
     if (!x) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (cp == CP_ACP) cp = GetACP(); else if (cp == CP_OEMCP) cp = GetOEMCP();
+    cp = page82(cp);
     if (!rex_GetCPInfo(cp, &ci)) return FALSE;
     memset(x, 0, sizeof *x);
     x->MaxCharSize = ci.MaxCharSize; memcpy(x->DefaultChar, ci.DefaultChar, 2); memcpy(x->LeadByte, ci.LeadByte, 12);

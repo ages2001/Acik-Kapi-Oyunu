@@ -26,7 +26,7 @@
  *   ndfapi     network diagnostics           E_NOTIMPL
  *   tbs        the TPM                       TBS_E_TPM_NOT_FOUND
  *   powrprof   power plans                   ERROR_FILE_NOT_FOUND
- *   d3d12      Direct3D 12                   DXGI_ERROR_UNSUPPORTED
+ *   (d3d12, dcomp, bthprops, tbs, wevtapi: shimapi215.c and 223)
  *   dcomp      DirectComposition             DXGI_ERROR_UNSUPPORTED
  *   winusb     USB devices without a driver  ERROR_NOT_SUPPORTED
  *   bthprops   Bluetooth                     no radio (ERROR_NO_MORE_ITEMS)
@@ -155,26 +155,6 @@ REXAPI int WINAPI rex_GetAddrInfoExCancel(HANDLE *cancel)
 
 /* ---- propsys ------------------------------------------------------------------ */
 typedef struct { WORD vt, r1, r2, r3; ULONG n; void *p; } PVV193;                       /* PROPVARIANT with a CALPWSTR */
-REXAPI HRESULT WINAPI rex_InitPropVariantFromStringVector(const WCHAR *const *s, ULONG n, PVV193 *v)
-{
-    typedef HRESULT (WINAPI *P)(const WCHAR *const *, ULONG, PVV193 *);
-    HMODULE m = GetModuleHandleA("PROPSYS.DLL"); P h = m ? (P)GetProcAddress(m, "InitPropVariantFromStringVector") : NULL; WCHAR **a; ULONG i; int k;
-    if (h) return h(s, n, v);
-    if (!v) return E_INVALIDARG;
-    memset(v, 0, 8 + sizeof(ULONG_PTR) + sizeof(void *));
-    if (n && !s) return E_INVALIDARG;
-    a = (WCHAR **)rex_CoTaskMemAlloc((n ? n : 1) * sizeof *a);
-    if (!a) return E_OUTOFMEMORY;
-    for (i = 0; i < n; i++) {
-        for (k = 0; s[i] && s[i][k]; k++) ;
-        a[i] = (WCHAR *)rex_CoTaskMemAlloc((SIZE_T)(k + 1) * sizeof(WCHAR));
-        if (!a[i]) { while (i--) rex_CoTaskMemFree(a[i]); rex_CoTaskMemFree(a); return E_OUTOFMEMORY; }
-        memcpy(a[i], s[i] ? s[i] : L"", (SIZE_T)k * sizeof(WCHAR)); a[i][k] = 0;
-    }
-    v->vt = 0x101F;                                             /* VT_VECTOR | VT_LPWSTR */
-    v->n = n; v->p = a;
-    return S_OK;
-}
 
 /* ---- dwrite ------------------------------------------------------------------------ */
 REXAPI HRESULT WINAPI rex_DWriteCreateFactory(int type, const GUID *iid, void **out)
@@ -194,51 +174,23 @@ REXAPI HRESULT WINAPI rex_DWriteCreateFactory(int type, const GUID *iid, void **
 }
 
 /* ---- user32, uiautomationcore, userenv ------------------------------------------ */
-REXAPI BOOL WINAPI rex_IsWindowArranged(HWND w)
-{
-    typedef BOOL (WINAPI *P)(HWND); P h = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "IsWindowArranged");
-    if (h) return h(w);
-    if (!IsWindow(w)) SetLastError(ERROR_INVALID_WINDOW_HANDLE);
-    return FALSE;
-}
-REXAPI HRESULT WINAPI rex_UiaDisconnectProvider(void *p) { return p ? S_OK : E_INVALIDARG; }
-REXAPI HANDLE WINAPI rex_EnterCriticalPolicySection(BOOL machine)
-{
-    HANDLE h = CreateMutexA(NULL, FALSE, machine ? "RexMachinePolicy" : "RexUserPolicy");
-    if (h) WaitForSingleObject(h, INFINITE);
-    return h;
-}
-REXAPI BOOL WINAPI rex_LeaveCriticalPolicySection(HANDLE h) { BOOL r; if (!h) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; } r = ReleaseMutex(h); return CloseHandle(h) && r; }
 
 /* ---- parts of Windows that are not there ------------------------------------------ */
 #define U193 (void)
 static BOOL no193(DWORD e) { SetLastError(e); return FALSE; }
 #define EVT193 15007                                            /* ERROR_EVT_CHANNEL_NOT_FOUND */
-REXAPI HANDLE WINAPI rex_EvtQuery(HANDLE s, LPCWSTR path, LPCWSTR q, DWORD fl) { U193 s; U193 path; U193 q; U193 fl; no193(EVT193); return NULL; }
 REXAPI HANDLE WINAPI rex_EvtCreateRenderContext(DWORD n, LPCWSTR *paths, DWORD fl) { U193 n; U193 paths; U193 fl; no193(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-REXAPI BOOL WINAPI rex_EvtNext(HANDLE rs, DWORD n, HANDLE *ev, DWORD tmo, DWORD fl, DWORD *got) { U193 rs; U193 n; U193 ev; U193 tmo; U193 fl; if (got) *got = 0; return no193(ERROR_INVALID_HANDLE); }
 REXAPI BOOL WINAPI rex_EvtRender(HANDLE c, HANDLE f, DWORD fl, DWORD cb, void *buf, DWORD *used, DWORD *props) { U193 c; U193 f; U193 fl; U193 cb; U193 buf; if (used) *used = 0; if (props) *props = 0; return no193(ERROR_INVALID_HANDLE); }
-REXAPI BOOL WINAPI rex_EvtClose(HANDLE h) { U193 h; return no193(ERROR_INVALID_HANDLE); }
 
 REXAPI HRESULT WINAPI rex_NdfCreateWebIncident(LPCWSTR url, HANDLE *h) { U193 url; if (h) *h = NULL; return E_NOTIMPL; }
 REXAPI HRESULT WINAPI rex_NdfExecuteDiagnosis(HANDLE h, HWND w) { U193 h; U193 w; return E_NOTIMPL; }
 REXAPI HRESULT WINAPI rex_NdfCloseIncident(HANDLE h) { U193 h; return E_NOTIMPL; }
 
 #define NOTPM193 0x8028400FUL                                   /* TBS_E_TPM_NOT_FOUND */
-REXAPI DWORD WINAPI rex_Tbsi_GetDeviceInfo(DWORD cb, void *info) { U193 cb; U193 info; return NOTPM193; }
-REXAPI DWORD WINAPI rex_Tbsi_Context_Create(const void *p, HANDLE *c) { U193 p; if (c) *c = NULL; return NOTPM193; }
-REXAPI DWORD WINAPI rex_Tbsip_Context_Close(HANDLE c) { U193 c; return 0x80284004UL; }                                  /* TBS_E_INVALID_CONTEXT */
-REXAPI DWORD WINAPI rex_Tbsip_Submit_Command(HANDLE c, DWORD loc, DWORD prio, const BYTE *in, DWORD n, BYTE *out, DWORD *m) { U193 c; U193 loc; U193 prio; U193 in; U193 n; U193 out; U193 m; return 0x80284004UL; }
+                                  /* TBS_E_INVALID_CONTEXT */
 
-REXAPI DWORD WINAPI rex_PowerGetActiveScheme(HKEY k, GUID **g) { U193 k; if (g) *g = NULL; return ERROR_FILE_NOT_FOUND; }
-REXAPI DWORD WINAPI rex_PowerReadACValue(HKEY k, const GUID *s, const GUID *sub, const GUID *set, DWORD *t, BYTE *b, DWORD *n) { U193 k; U193 s; U193 sub; U193 set; U193 t; U193 b; U193 n; return ERROR_FILE_NOT_FOUND; }
-REXAPI DWORD WINAPI rex_PowerReadDCValue(HKEY k, const GUID *s, const GUID *sub, const GUID *set, DWORD *t, BYTE *b, DWORD *n) { return rex_PowerReadACValue(k, s, sub, set, t, b, n); }
 
 #define UNSUP193 ((HRESULT)0x887A0004L)                         /* DXGI_ERROR_UNSUPPORTED */
-REXAPI HRESULT WINAPI rex_D3D12CreateDevice(void *ad, int level, const GUID *iid, void **out) { U193 ad; U193 level; U193 iid; if (out) *out = NULL; return UNSUP193; }
-REXAPI HRESULT WINAPI rex_DCompositionCreateDevice(void *dx, const GUID *iid, void **out) { U193 dx; U193 iid; if (out) *out = NULL; return UNSUP193; }
-REXAPI HRESULT WINAPI rex_DCompositionCreateDevice2(void *dx, const GUID *iid, void **out) { U193 dx; U193 iid; if (out) *out = NULL; return UNSUP193; }
-REXAPI HRESULT WINAPI rex_DCompositionCreateSurfaceHandle(DWORD acc, void *sa, HANDLE *h) { U193 acc; U193 sa; if (h) *h = NULL; return UNSUP193; }
 
 REXAPI BOOL WINAPI rex_WinUsb_Initialize(HANDLE d, HANDLE *h) { U193 d; if (h) *h = NULL; return no193(ERROR_NOT_SUPPORTED); }
 REXAPI BOOL WINAPI rex_WinUsb_Free(HANDLE h) { U193 h; return no193(ERROR_INVALID_HANDLE); }
@@ -252,18 +204,7 @@ typedef struct { BYTE type, req; WORD val, idx, len; } SETUP193;                
 REXAPI BOOL WINAPI rex_WinUsb_ControlTransfer(HANDLE h, SETUP193 s, BYTE *b, DWORD n, DWORD *got, LPOVERLAPPED ov) { U193 h; U193 s; U193 b; U193 n; U193 ov; if (got) *got = 0; return no193(ERROR_INVALID_HANDLE); }
 
 #define NOBT193 ERROR_NO_MORE_ITEMS
-REXAPI HANDLE WINAPI rex_BluetoothFindFirstRadio(const void *p, HANDLE *r) { U193 p; if (r) *r = NULL; no193(NOBT193); return NULL; }
-REXAPI BOOL WINAPI rex_BluetoothFindRadioClose(HANDLE f) { U193 f; return no193(ERROR_INVALID_HANDLE); }
-REXAPI HANDLE WINAPI rex_BluetoothFindFirstDevice(const void *p, void *i) { U193 p; U193 i; no193(NOBT193); return NULL; }
-REXAPI BOOL WINAPI rex_BluetoothFindNextDevice(HANDLE f, void *i) { U193 f; U193 i; return no193(ERROR_INVALID_HANDLE); }
-REXAPI BOOL WINAPI rex_BluetoothFindDeviceClose(HANDLE f) { U193 f; return no193(ERROR_INVALID_HANDLE); }
-REXAPI DWORD WINAPI rex_BluetoothGetRadioInfo(HANDLE r, void *i) { U193 r; U193 i; return ERROR_INVALID_HANDLE; }
-REXAPI BOOL WINAPI rex_BluetoothIsConnectable(HANDLE r) { U193 r; return FALSE; }
-REXAPI BOOL WINAPI rex_BluetoothEnableDiscovery(HANDLE r, BOOL on) { U193 r; U193 on; return FALSE; }
-REXAPI BOOL WINAPI rex_BluetoothEnableIncomingConnections(HANDLE r, BOOL on) { U193 r; U193 on; return FALSE; }
 REXAPI DWORD WINAPI rex_BluetoothSdpGetElementData(BYTE *s, ULONG n, void *d) { U193 s; U193 n; U193 d; return ERROR_NOT_SUPPORTED; }
-REXAPI DWORD WINAPI rex_BluetoothSdpGetContainerElementData(BYTE *s, ULONG n, void **e, void *d) { U193 s; U193 n; U193 e; U193 d; return ERROR_NOT_SUPPORTED; }
-REXAPI DWORD WINAPI rex_BluetoothSdpGetAttributeValue(BYTE *s, ULONG n, USHORT a, void *d) { U193 s; U193 n; U193 a; U193 d; return ERROR_NOT_SUPPORTED; }
 
 #define NOJET193 (-112L)                                        /* JET_errDisabledFunctionality */
 REXAPI long WINAPI rex_JetCreateInstanceW(ULONG_PTR *i, LPCWSTR n) { U193 n; if (i) *i = 0; return NOJET193; }
