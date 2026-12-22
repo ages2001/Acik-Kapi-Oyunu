@@ -778,11 +778,11 @@ int rexsh_metrics_override(const char *name)
 {
     typedef int (WINAPI *P)(int);
     static int need = -1, needc = -1;
-    if (!lstrcmpA(name, "GetSystemMetrics")) {
+    if (!rexl_ncmp(name, "GetSystemMetrics")) {
         if (need < 0) { P r = (P)host19("USER32.DLL", "GetSystemMetrics"); need = nt3minor19() == 10 || nt3minor19() == 50 || (r && r(78) == 0); }
         return need;
     }
-    if (!lstrcmpA(name, "GetSysColor")) {
+    if (!rexl_ncmp(name, "GetSysColor")) {
         if (needc < 0) needc = syscolors19() < 31;
         return needc;
     }

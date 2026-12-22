@@ -335,6 +335,6 @@ REXAPI HRESULT WINAPI rex_RevokeDragDrop(HWND h)
 int rexsh_dnd_override(const char *name)
 {
     if (!nt3x93()) return 0;
-    return !lstrcmpA(name, "RegisterDragDrop") || !lstrcmpA(name, "RevokeDragDrop") ||
-           !lstrcmpA(name, "DragQueryFileW") || !lstrcmpA(name, "DragQueryFileA");
+    return !rexl_ncmp(name, "RegisterDragDrop") || !rexl_ncmp(name, "RevokeDragDrop") ||
+           !rexl_ncmp(name, "DragQueryFileW") || !rexl_ncmp(name, "DragQueryFileA");
 }

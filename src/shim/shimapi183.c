@@ -1353,6 +1353,6 @@ REXAPI BOOL WINAPI rex_RexSock11(LPCSTR name)
 {
     int i;
     if (init183() != 1) return FALSE;
-    for (i = 0; i < (int)(sizeof L183 / sizeof L183[0]); i++) if (!lstrcmpA(name, L183[i])) return TRUE;
+    for (i = 0; i < (int)(sizeof L183 / sizeof L183[0]); i++) if (!rexl_ncmp(name, L183[i])) return TRUE;
     return FALSE;
 }

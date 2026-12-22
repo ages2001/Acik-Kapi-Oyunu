@@ -521,12 +521,12 @@ REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n)
 
 int rexsh_img_override(const char *name)
 {
-    return (nt3x41() || prevista41()) && (!lstrcmpA(name, "LoadImageA") || !lstrcmpA(name, "LoadImageW") ||
-                        !lstrcmpA(name, "LoadIconA") || !lstrcmpA(name, "LoadIconW") || !lstrcmpA(name, "CreateIconFromResourceEx") || !lstrcmpA(name, "CreateIconFromResource") ||
+    return (nt3x41() || prevista41()) && (!rexl_ncmp(name, "LoadImageA") || !rexl_ncmp(name, "LoadImageW") ||
+                        !rexl_ncmp(name, "LoadIconA") || !rexl_ncmp(name, "LoadIconW") || !rexl_ncmp(name, "CreateIconFromResourceEx") || !rexl_ncmp(name, "CreateIconFromResource") ||
                         /* shimapi146.c, as rexh_img */
-                        !lstrcmpA(name, "GetIconInfo") || !lstrcmpA(name, "DestroyIcon") || !lstrcmpA(name, "CopyIcon") || !lstrcmpA(name, "CreateIconIndirect") ||
-                        !lstrcmpA(name, "DrawIcon") || !lstrcmpA(name, "DrawIconEx") || !lstrcmpA(name, "CopyImage") ||
-                        (nt3x41() && (!lstrcmpA(name, "ExtractIconA") || !lstrcmpA(name, "ExtractIconW"))));
+                        !rexl_ncmp(name, "GetIconInfo") || !rexl_ncmp(name, "DestroyIcon") || !rexl_ncmp(name, "CopyIcon") || !rexl_ncmp(name, "CreateIconIndirect") ||
+                        !rexl_ncmp(name, "DrawIcon") || !rexl_ncmp(name, "DrawIconEx") || !rexl_ncmp(name, "CopyImage") ||
+                        (nt3x41() && (!rexl_ncmp(name, "ExtractIconA") || !rexl_ncmp(name, "ExtractIconW"))));
 }
 
 /* CreateIconFromResourceEx of a PNG image (shimapi19.c) */

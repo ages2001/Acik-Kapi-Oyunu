@@ -1172,8 +1172,7 @@ REXAPI HRESULT WINAPI rex_SHQueryUserNotificationState(int *st)
 /* ======================================================================== */
 REXAPI BOOL WINAPI rex_SetProcessDPIAware(void) { return TRUE; }
 REXAPI BOOL WINAPI rex_IsProcessDPIAware(void) { return FALSE; }
-REXAPI BOOL WINAPI rex_GetLayeredWindowAttributes(HWND h, COLORREF *k, BYTE *a, DWORD *f)
-{ (void)h; (void)k; (void)a; (void)f; SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+/* GetLayeredWindowAttributes: shimapi28.c */
 REXAPI BOOL WINAPI rex_RegisterTouchWindow(HWND h, ULONG f) { (void)h; (void)f; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
 REXAPI BOOL WINAPI rex_UnregisterTouchWindow(HWND h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_GetTouchInputInfo(HANDLE h, UINT n, PVOID p, int cb)

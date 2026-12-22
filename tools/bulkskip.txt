@@ -252,7 +252,6 @@ advapi32.dll   SystemFunction032                            no prototype in the 
 advapi32.dll   SystemFunction033                            no prototype in the headers
 advapi32.dll   SystemFunction034                            no prototype in the headers
 advapi32.dll   SystemFunction035                            no prototype in the headers
-advapi32.dll   TraceMessageVa                               no prototype in the headers
 advapi32.dll   TrusteeAccessToObjectA                       no prototype in the headers
 advapi32.dll   TrusteeAccessToObjectW                       no prototype in the headers
 advapi32.dll   UninstallApplication                         no prototype in the headers
@@ -1736,7 +1735,6 @@ gdi32.dll      GdiDllInitialize                             no prototype in the 
 gdi32.dll      GdiDrawStream                                no prototype in the headers
 gdi32.dll      GdiEndDocEMF                                 no prototype in the headers
 gdi32.dll      GdiEndPageEMF                                no prototype in the headers
-gdi32.dll      GdiEntry13                                   no prototype in the headers
 gdi32.dll      GdiFullscreenControl                         no prototype in the headers
 gdi32.dll      GdiGetBitmapBitsSize                         no prototype in the headers
 gdi32.dll      GdiGetDC                                     no prototype in the headers
@@ -2243,7 +2241,6 @@ kernel32.dll   CreateVirtualBuffer                          no prototype in the 
 kernel32.dll   CtrlRoutine                                  no prototype in the headers
 kernel32.dll   DeactivateActCtxWorker                       no prototype in the headers
 kernel32.dll   DecodeSystemPointer                          must work (not stubbed)
-kernel32.dll   DelayLoadFailureHook                         no prototype in the headers
 kernel32.dll   DeleteBoundaryDescriptor                     returns void
 kernel32.dll   DnsHostnameToComputerNameExW                 no prototype in the headers
 kernel32.dll   DosPathToSessionPathA                        no prototype in the headers

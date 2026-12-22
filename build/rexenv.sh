@@ -31,6 +31,13 @@ fi
 command -v "${REX_MINGW32}-gcc" >/dev/null 2>&1 && REX_HAVE_MINGW32=1 || REX_HAVE_MINGW32=0
 command -v "${REX_MINGW64}-gcc" >/dev/null 2>&1 && REX_HAVE_MINGW64=1 || REX_HAVE_MINGW64=0
 
+# The i686 mingw build is a compile check only, nothing of it is shipped:
+# CHECK32=1 does it.  QUICK=1 leaves the x64 build out too (for a test on a
+# 32-bit Windows; build everything before a commit).
+[ "${CHECK32:-0}" = 1 ] || REX_HAVE_MINGW32=0
+[ "${QUICK:-0}" = 1 ] && REX_HAVE_MINGW64=0
+:
+
 export REX_HAVE_WATCOM REX_HAVE_MINGW32 REX_HAVE_MINGW64 REX_MINGW32 REX_MINGW64
 
 rex_toolinfo() {

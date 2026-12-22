@@ -110,7 +110,7 @@ int rexsh_rect_override(const char *name)
                                      "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect" };
     int i;
     if (!nt3x94()) return 0;
-    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(name, n[i])) return 1;
+    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(name, n[i])) return 1;
     return 0;
 }
 
