@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...; rexnls)
+#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...; rexnls; rxrpcss)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -24,7 +24,7 @@ CPU="${CPU--march=i586 -mtune=generic}"
 G="$HERE/src/wine"
 W="$SRC/wine-$WV"
 mkdir -p "$SRC"
-NEED=""; for M in "$@"; do [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
+NEED=""; for M in "$@"; do [ "$M" != rxrpcss ] || continue; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
 if [ -n "$NEED" ] || [ ! -d "$W/libs/musl" ]; then
     [ -s "$SRC/wine-$WV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/wine-$WV.tar.xz" "https://dl.winehq.org/wine/source/${WV%.*}.0/wine-$WV.tar.xz"
     tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/nls" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
@@ -157,13 +157,39 @@ mknls() {
     "$T-gcc" -shared -nostdlib -o "$OUT/rexnls.dll" "$d/kb.o" "$d/nt.o" "$d/own.o" "$d/data.o" "$d/rexnls.def" -Wl,-e,_DllMain@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,--image-base,0x6C000000 -s -ladvapi32 -lkernel32 -lgcc
     ls -l "$OUT/rexnls.dll"
 }
+# RXRPCSS.DLL: the server of the running object table (Wine's programs/rpcss) with a start of its own (src/wine/rxrpcss.c)
+mkrpcss() {
+    local d="$B/rxrpcss" f="$CPU -O2 -ffunction-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing $DEFS -DWDLL=\"rxrpcss\"" s
+    mkdir -p "$d"
+    [ -s "$SRC/programs/wine-$WV/programs/rpcss/irotp.c" ] || { mkdir -p "$SRC/programs"; tar -C "$SRC/programs" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/programs/rpcss"; }
+    cp "$SRC/programs/wine-$WV/programs/rpcss/"* "$d/"
+    sed -i 's/^static CRITICAL_SECTION csRunningObjectTable = .*/static CRITICAL_SECTION csRunningObjectTable = { NULL, -1, 0, 0, 0, 0 };/; /^static CRITICAL_SECTION csRunningObjectTable;$/d; /^static CRITICAL_SECTION_DEBUG critsect_debug/,/^};/d' "$d/irotp.c"
+    sed -i 's/^static CRITICAL_SECTION csEpm = .*/static CRITICAL_SECTION csEpm = { NULL, -1, 0, 0, 0, 0 };/; /^static CRITICAL_SECTION csEpm;$/d; /^static CRITICAL_SECTION_DEBUG critsect_debug/,/^};/d' "$d/epmp.c"
+    for s in irot epm; do
+        "$T-widl" --win32 -h -I "$d" -I "$GEN" -I "$W/include" -o "$d/$s.h" "$d/$s.idl"
+        "$T-widl" --win32 -s -I "$d" -I "$GEN" -I "$W/include" -o "$d/${s}_s.c" "$d/$s.idl"
+        compile $f -DEH_UNWINDING=2 -DEH_EXIT_UNWIND=4 -DEH_NESTED_CALL=16 -I"$d" $WINC -o "$d/${s}_s.o" "$d/${s}_s.c"
+    done
+    compile $f -I"$d" $WINC -o "$d/rxrpcss.o" "$G/rxrpcss.c"
+    compile $f -I"$d" $WINC -o "$d/epmp.o" "$d/epmp.c"
+    compile $f $WINC -o "$d/wdbg.o" "$G/wdbg.c"
+    for s in exception setjmp; do compile $f $WINC -o "$d/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    printf 'LIBRARY RXRPCSS.DLL\nEXPORTS\nRpcssMain = RpcssMain@16\n' > "$d/rxrpcss.def"
+    "$T-gcc" -shared -nostdlib -o "$OUT/rxrpcss.dll" "$d/rxrpcss.o" "$d/epmp.o" "$d/irot_s.o" "$d/epm_s.o" "$d/wdbg.o" "$d/we_exception.o" "$d/we_setjmp.o" "$d/rxrpcss.def" \
+        -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxrpcss.map" -s -lrpcrt4 -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
+    ls -l "$OUT/rxrpcss.dll"
+}
 for M in "$@"; do
     P="$B/$M"; O="$B/$M.obj${RN_TRACE:+t}"
     echo "[*] $M"
     if [ "$M" = rexnls ]; then mknls; continue; fi
+    if [ "$M" = rxrpcss ]; then mkrpcss; continue; fi
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete
-        mkdir -p "$N"; cp -r "$W/dlls/$M/." "$N/"
+        mkdir -p "$N"
+        PS="$(sed -n 's/^PARENTSRC *= *//p' "$W/dlls/$M/Makefile.in")"      # (one source for many versions: D3DX9_24 to 43, XAUDIO2_0 to 7)
+        [ -z "$PS" ] || (cd "$W/dlls/$M/$PS" && find . -maxdepth 1 -type f ! -name Makefile.in ! -name '*.spec' -exec cp {} "$N/" \;)
+        cp -r "$W/dlls/$M/." "$N/"
         sed -i '/DebugInfo->Spare\[0\] *=/d' "$N"/*.c
         [ ! -f "$G/$M.patch" ] || (cd "$N" && patch -s -p1 < "$G/$M.patch")
         update "$N" "$P"; find "$N" -type f -delete; touch "$P/.done"
@@ -181,6 +207,7 @@ for M in "$@"; do
     done
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
+    riched32) ilib riched20; OWNLIB="";;                         # (the window procedure is RICHED20.DLL's)
     riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/we_uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
     mlang)    LIBS="-loleaut32 $LIBS"; OWNLIB="";;
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
@@ -189,12 +216,14 @@ for M in "$@"; do
     msi)      ilib mspatcha; OWNLIB="";;
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
+    xaudio2_*|xactengine*|xapofx*|x3daudio*)                   # (FAudio, libs/faudio: what it wants of Media Foundation at the first use)
+              wlib mfuuid; compile $FL $WINC -o "$O/we_mf.o" "$G/faudio_late.c"; LIBS="$LIBS -lmfuuid"; OWNLIB="";;
     msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac
     if [ "$(cat "$O/.opt" 2>/dev/null)" != "$CF" ]; then find "$O" -name '*.o' -delete; printf '%s' "$CF" > "$O/.opt"; fi       # other options: everything anew
     SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\)\b')"
-    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
+    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep '^-D' | tr '\n' ' ') $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
     for s in $SRCS; do                                               # headers of its own first
         case "$s" in
         *.idl) ! grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";;
@@ -254,7 +283,7 @@ for M in "$@"; do
     if grep -q "DllRegisterServer" "$P/$M.spec" && grep -qi "makedep .*register\|WINE_REGISTRY" "$P"/*.idl "$P"/*.rc 2>/dev/null && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllRegisterServer"; then OBJS="$OBJS $O/we_dll_register.o"; fi
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
     "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/$M.def" -L"$LIBD" -Wl,--start-group "$O/libwx.a" $LIBS $XL -Wl,--end-group -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
-        -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
+        -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--exclude-all-symbols -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
     cp "$O/$DLL" "$OUT/$DLL"
     ls -l "$OUT/$DLL"
 done

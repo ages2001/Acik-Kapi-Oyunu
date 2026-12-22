@@ -365,6 +365,7 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     if (!nt3x80()) return 0;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
     if (m == WM_NCPAINT) { shaft80(h); return 0; }
+    if (m == WM_NCACTIVATE && l == -1L) { *r = TRUE; return 1; }     /* "do not paint": a window that draws its own title bar (Office 2007) */
     if (m == 0x0317) {                                   /* WM_PRINT: Windows 95 / NT 4.0 */
         *r = rexsh_print(h, (HDC)w, (DWORD)l, IsWindowUnicode(h) ? (RX80_SEND)SendMessageW : (RX80_SEND)SendMessageA);
         return 1;

@@ -223,6 +223,7 @@ static DWORD qs217(DWORD q)                               /* the kinds of messag
     if ((q & 0x100 /* QS_ALLPOSTMESSAGE */) && !(known & 0x100)) q |= QS_POSTMESSAGE;
     return q & known;
 }
+void rexsh_drawn(void);                                  /* shimapi202.c */
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
 {
     typedef DWORD (WINAPI *P)(DWORD, const HANDLE *, DWORD, DWORD, DWORD); P f = (P)rexl_proc("USER32.DLL", "MsgWaitForMultipleObjectsEx"); DWORD t0, left, r, s, k; HANDLE hs[MAXIMUM_WAIT_OBJECTS]; T217 *t = NULL; BOOL all = (fl & 1) != 0, own;
@@ -238,7 +239,7 @@ REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DW
         return f(n, h, ms, wake, fl & 3);
     }
     if (n >= MAXIMUM_WAIT_OBJECTS || (n && !h) || (fl & ~7UL)) { SetLastError(ERROR_INVALID_PARAMETER); return WAIT_FAILED; }
-    t0 = GetTickCount(); left = ms; own = rexsh_apc_own();
+    t0 = GetTickCount(); left = ms; own = rexsh_apc_own(); rexsh_drawn();
     for (k = 0; k < n; k++) hs[k] = h[k];
     if ((fl & 2 /* MWMO_ALERTABLE */) && own && !all && n < MAXIMUM_WAIT_OBJECTS - 2) {
         rexsh_apc_ready();

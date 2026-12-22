@@ -4032,10 +4032,18 @@ static int twin_path(const char *f, char *out)             /* the other way */
     lstrcpyA(out, g_twin); lstrcpyA(out + g_twinn, f + g_homen);
     return 1;
 }
+/* everywhere else REXSHIM's answer (shimapi227.c): the long name on NT 3.1's
+ * FAT drives, the error of later systems for a buffer that is too small */
+static FARPROC shim_modname(const char *n)
+{
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    return g_shim && p_GetProcAddress ? p_GetProcAddress(g_shim, n) : NULL;
+}
 DWORD WINAPI rexc_GetModuleFileNameA(HMODULE m, LPSTR b, DWORD n)
 {
-    char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return GetModuleFileNameA(m, b, n);
+    typedef DWORD (WINAPI *P)(HMODULE, LPSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
+    if (!real) { real = (P)shim_modname("GetModuleFileNameA"); if (!real) real = GetModuleFileNameA; }
+    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
     k = (DWORD)lstrlenA(o);
     if (k >= n) { memcpy(b, o, n); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, o, k + 1); SetLastError(0);
@@ -4045,6 +4053,7 @@ DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
 {
     typedef DWORD (WINAPI *P)(HMODULE, LPWSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; WCHAR w[MAX_PATH]; DWORD r, k;
     if (!real && (GetVersion() & 0x80000000UL)) { if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL"); if (g_uni) real = (P)p_GetProcAddress(g_uni, "GetModuleFileNameW"); }
+    if (!real) real = (P)shim_modname("GetModuleFileNameW");
     if (!real) real = GetModuleFileNameW;
     if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
     k = (DWORD)lstrlenW(w);
@@ -4386,6 +4395,7 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
     conv_init();
+    if (!cap) d = NULL;          /* only the length is asked: where to is not looked at (Snes9x passes a pointer it has not set yet: by chance the source's) */
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         if (cp == 65000 ? fl != 0 : (fl & ~8UL) != 0) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
@@ -4419,6 +4429,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
     conv_init();
+    if (!cap) d = NULL;
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
         /* (every character can be written: a program must not ask which could not) */
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d || def || used) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }

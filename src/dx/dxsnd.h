@@ -28,6 +28,7 @@ typedef struct DSBUF {
     DSBPOSITIONNOTIFY *ntf; int nntf;
     DS3DBUFFER d3, d3n; int late;               /* DSBCAPS_CTRL3D: as heard, as set with DS3D_DEFERRED */
     float gl, gr, pitch;                        /* what the place in space does to left, right and frequency */
+    struct DSFXE *fx; int nfx, locked; BYTE *fxd; long fxahead;     /* SetFX: the effects; the sound behind them, as long as the buffer; how many frames of it are ready from pos on */
 } DSBUF;
 typedef struct DSDEV { const void *vt; LONG ref; HWND wnd; DWORD level; int init, v8; DSBUF *prim; DS3DLISTENER li, lin; int late; } DSDEV;
 

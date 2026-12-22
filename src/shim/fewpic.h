@@ -128,7 +128,7 @@ static void fp_spread(BYTE *f, BYTE *t, int bw, int bh)
  * for the dark half; a colour far from the wanted one costs extra. */
 #define FP_MAX 20
 #define FP_CELL(r, g, b) (((r) >> 4) << 8 | ((g) >> 4) << 4 | (b) >> 4)
-static struct { int ok, n; DWORD own[FP_MAX]; BYTE cell[512]; int q[FP_MAX][3], lum[FP_MAX], at[16], lv[16]; long rgb[FP_MAX][3]; BYTE val[FP_MAX], have[512], pat[4096][16]; } g_mix;      /* ok: -1 = not wanted */
+static struct { int ok, n; DWORD own[2 * FP_MAX]; BYTE cell[512]; int q[FP_MAX][3], lum[FP_MAX], at[16], lv[16]; long rgb[FP_MAX][3]; BYTE val[FP_MAX], have[512], pat[4096][16]; } g_mix;      /* ok: -1 = not wanted */
 static const BYTE g_fpbay[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 static int fp_curve(int v)
 {
@@ -146,13 +146,14 @@ static void fp_init(const DWORD *rgb, const BYTE *val, int n, int nt31)       /*
     int i, k;
     g_mix.n = n; memset(g_mix.cell, 0, sizeof g_mix.cell);
     for (i = 0; i < n; i++) {
-        DWORD c = rgb[i] & 0xFFFFFFUL; g_mix.own[i] = c;
-        for (k = 0; k < 27; k++) {                                  /* the cells it lies in or next to */
-            int r = (int)(c >> 16) + k % 3 - 1, g = (int)((c >> 8) & 255) + k / 3 % 3 - 1, b = (int)(c & 255) + k / 9 - 1, x;
+        DWORD c = rgb[i] & 0xFFFFFFUL; g_mix.own[2 * i] = c;
+        for (k = 0; k < 9 && nt31; k++) if (c == vga[k]) { c = n31[k]; break; }
+        g_mix.own[2 * i + 1] = c;                                   /* (by its name and as the driver shows it) */
+        for (k = 0; k < 54; k++) {                                  /* the cells it lies in or next to */
+            DWORD o = g_mix.own[2 * i + (k >= 27)]; int j = k % 27, r = (int)(o >> 16) + j % 3 - 1, g = (int)((o >> 8) & 255) + j / 3 % 3 - 1, b = (int)(o & 255) + j / 9 - 1, x;
             if (r < 0 || g < 0 || b < 0 || r > 255 || g > 255 || b > 255) continue;
             x = FP_CELL(r, g, b); g_mix.cell[x >> 3] |= (BYTE)(1 << (x & 7));
         }
-        for (k = 0; k < 9 && nt31; k++) if (c == vga[k]) { c = n31[k]; break; }
         g_mix.rgb[i][0] = (long)(c >> 16); g_mix.rgb[i][1] = (long)((c >> 8) & 255); g_mix.rgb[i][2] = (long)(c & 255); g_mix.val[i] = val[i];
         for (k = 0; k < 3; k++) g_mix.q[i][k] = fp_curve((int)g_mix.rgb[i][k]);
         g_mix.lum[i] = g_mix.q[i][0] * 77 + g_mix.q[i][1] * 150 + g_mix.q[i][2] * 29;
@@ -167,11 +168,11 @@ static int fp_own(DWORD c)
 {
     int i, r = (int)(c >> 16) & 255, g = (int)(c >> 8) & 255, b = (int)c & 255, k = FP_CELL(r, g, b);
     if (!(g_mix.cell[k >> 3] & (1 << (k & 7)))) return 0;
-    for (i = 0; i < g_mix.n; i++) {
+    for (i = 0; i < 2 * g_mix.n; i++) {
         int x = r - (int)(g_mix.own[i] >> 16), y = g - (int)((g_mix.own[i] >> 8) & 255), z = b - (int)(g_mix.own[i] & 255);
         if (x >= -1 && x <= 1 && y >= -1 && y <= 1 && z >= -1 && z <= 1) break;
     }
-    return i < g_mix.n;
+    return i < 2 * g_mix.n;
 }
 static const BYTE *fp_mix(DWORD c)                     /* a colour's 16 places: what is stored there */
 {

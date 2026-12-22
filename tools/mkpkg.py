@@ -84,8 +84,8 @@ ROOT = os.path.dirname(HERE)
 ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("comctl32.dll", "GetMUILanguage"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
-             ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
-             ("ole32.dll", "CoInitializeEx,CoCreateFreeThreadedMarshaler"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""), ("mspatcha.dll", ""),
+             ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("riched32.dll", ""), ("msftedit.dll", ""),
+             ("ole32.dll", "CoInitializeEx,CoCreateFreeThreadedMarshaler"), ("oleaut32.dll", "VarBstrCat"), ("olepro32.dll", ""), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""), ("mspatcha.dll", ""),
              ("windowscodecs.dll", ""), ("prntvpt.dll", ""),
              # Wine's: symbols, stacks, small dumps (Windows 2000's own and XP's know less: a program that asks them for more gets this one)
              ("dbghelp.dll", "SymSetSearchPathW,MiniDumpWriteDump"), ("imagehlp.dll", "SymInitialize"),
@@ -97,18 +97,20 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
-             ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", "")]
+             ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", ""),
+             # the running object table's server (REXSHIM batch 360 starts it)
+             ("rxrpcss.dll", "")]
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
 ROSRT_OWN = ["rexnls.dll"]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
-ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
+ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "riched32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
                 "windowscodecs.dll", "prntvpt.dll", "dbghelp.dll", "imagehlp.dll", "oleacc.dll", "xmllite.dll", "mlang.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll"]
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "rxrpcss.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)

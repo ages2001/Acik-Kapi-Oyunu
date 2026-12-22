@@ -36,5 +36,17 @@ int rexsh_pseudo(DWORD n, const HANDLE *h)
 { DWORD i; if (n <= MAXIMUM_WAIT_OBJECTS && h) for (i = 0; i < n; i++) if ((ULONG_PTR)h[i] >= (ULONG_PTR)-6) return 1; return 0; }
 REXAPI DWORD WINAPI rex_WaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms)
 { DWORD r; if (rexsh_pseudo(n, h)) { SetLastError(ERROR_INVALID_HANDLE); return WAIT_FAILED; } r = WaitForMultipleObjects(n, h, all, ms); return all ? all202(r, n) : r; }
+/* Before it waits for messages a program's last drawing calls have to be on the
+ * screen.  Where USER is part of the kernel (NT 4.0 and later) every call of it
+ * empties GDI's batch; NT 3.x waits here for an event, without a word to the
+ * server, and the batch stays (Word 2007 on NT 3.1: the end of what was typed
+ * did not appear until the next key; read in its USER32: only DrawFrame calls
+ * GdiFlush). */
+void rexsh_drawn(void)
+{
+    static int nt3 = -1;
+    if (nt3 < 0) { DWORD v = GetVersion(); nt3 = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
+    if (nt3) { DWORD e = GetLastError(); GdiFlush(); SetLastError(e); }
+}
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjects(DWORD n, LPHANDLE h, BOOL all, DWORD ms, DWORD mask)
-{ DWORD r = MsgWaitForMultipleObjects(n, h, all, ms, mask); return all ? all202(r, n + 1) : r; }        /* (n: the message queue) */
+{ DWORD r; rexsh_drawn(); r = MsgWaitForMultipleObjects(n, h, all, ms, mask); return all ? all202(r, n + 1) : r; }        /* (n: the message queue) */

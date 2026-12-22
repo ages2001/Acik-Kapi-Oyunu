@@ -245,6 +245,7 @@ static int ifaceW26(const WCHAR *f, DWORD acc, WCHAR *w, HANDLE *h)
 #define ATTR26(acc, f) do { if ((acc) && !((acc) & (GENERIC_READ | GENERIC_ALL | FILE_READ_ATTRIBUTES)) && (f) && !CON26(f) && old26()) (acc) |= FILE_READ_ATTRIBUTES; } while (0)
 HANDLE rexsh_pipe66_open(LPCWSTR name, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl); void rexsh_pipe66_closed(HANDLE h);     /* shimapi66.c */
 static int is9x_26(void) { return (GetVersion() & 0x80000000UL) != 0; }
+const WCHAR *rexsh_compfont(const WCHAR *asked, const WCHAR *real, WCHAR *out);          /* shimapi342.c: WPF's lists of fonts */
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH], i26[64]; int ri;
@@ -263,7 +264,9 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
     if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); MADE26(h != INVALID_HANDLE_VALUE, c_); rexsh_cpl_open(h, c_); }
     else {
         PW(b, f);
+        WCHAR cf26[MAX_PATH]; const WCHAR *cf;
         if (READS26(acc)) b_ = rexsh_sysfile(b_, b);
+        if (acc == GENERIC_READ && disp == OPEN_EXISTING && (cf = rexsh_compfont(f, b_, cf26)) != NULL) b_ = cf;
         h = INVALID_HANDLE_VALUE;
         if (disp == OPEN_EXISTING && ONLYREADS26(acc, fl) && old26()) {
             WCHAR o26[MAX_PATH * 2]; const WCHAR *q; int did = 0;
@@ -599,10 +602,19 @@ REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LP
 { DWORD x; PW(b, r); return GetDiskFreeSpaceW(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceA(LPCSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
 { DWORD x; PA(b, r); return GetDiskFreeSpaceA(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
+/* A FAT volume of NT 3.1 says "names of 12 characters"; with the long names
+ * RetroExtender keeps there (shimapi90.c) the answer is VFAT's.  Word 2007
+ * proposed "WindowsN.docx" for a document that begins with "Windows NT". */
+static void vfat26(LPDWORD maxc, LPDWORD fl)
+{
+    if (!maxc && !fl) return;
+    if (maxc && *maxc == 12) *maxc = 255; else if (maxc) return;
+    if (fl) *fl |= FILE_CASE_PRESERVED_NAMES | FILE_UNICODE_ON_DISK;
+}
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
-{ PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
+{ BOOL ok; DWORD m; PW(b, r); ok = GetVolumeInformationW(b_, name, nn, ser, maxc ? maxc : &m, fl, fs, nf); if (ok && rexsh_lfn_active()) vfat26(maxc ? maxc : &m, fl); return ok; }
 REXAPI BOOL WINAPI rex_GetVolumeInformationA(LPCSTR r, LPSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPSTR fs, DWORD nf)
-{ PA(b, r); return GetVolumeInformationA(b_, name, nn, ser, maxc, fl, fs, nf); }
+{ BOOL ok; DWORD m; PA(b, r); ok = GetVolumeInformationA(b_, name, nn, ser, maxc ? maxc : &m, fl, fs, nf); if (ok && rexsh_lfn_active()) vfat26(maxc ? maxc : &m, fl); return ok; }
 /* "X:" is the drive too since Windows 2000 (measured on NT 3.1: no such root) */
 static UINT type26(UINT t, char c, char c1, char c2)
 {

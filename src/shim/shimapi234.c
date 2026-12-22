@@ -55,6 +55,7 @@ static DWORD process234(SC_HANDLE h)
     CloseHandle(t);
     return n == 1 ? hit : 0;
 }
+int rexsh_rpcss_state(SC_HANDLE h, SERVICE_STATUS *s);         /* shimapi360.c */
 REXAPI BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE h, int lv, LPBYTE b, DWORD n, LPDWORD need)
 {
     typedef BOOL (WINAPI *P)(SC_HANDLE, int, LPBYTE, DWORD, LPDWORD); P f = (P)rexl_proc("ADVAPI32.DLL", "QueryServiceStatusEx"); SSP234 *s = (SSP234 *)b; SERVICE_STATUS st;
@@ -62,7 +63,7 @@ REXAPI BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE h, int lv, LPBYTE b, DWORD
     if (nine234()) return no234(ERROR_CALL_NOT_IMPLEMENTED);
     if (lv != 0) return no234(ERROR_INVALID_LEVEL);
     if (!need || (n && !b)) return no234(ERROR_INVALID_ADDRESS);
-    if (!QueryServiceStatus(h, &st)) return FALSE;
+    if (!rexsh_rpcss_state(h, &st) && !QueryServiceStatus(h, &st)) return FALSE;
     *need = sizeof *s; if (n < sizeof *s) return no234(ERROR_INSUFFICIENT_BUFFER);
     s->st = st; s->fl = 0; s->pid = st.dwCurrentState == SERVICE_STOPPED ? 0 : process234(h);
     return TRUE;

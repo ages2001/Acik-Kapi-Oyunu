@@ -56,6 +56,9 @@ void **rxgl_slot(struct gl_context *g);                  /* rexwgl.c: where the 
  * pictures.  On a real processor they are about as fast; in an emulator, which
  * does the 80-bit numbers of the x87 in software, a run of 16 pixels in
  * perspective takes a fraction of the time (REX_GL_SSE=0: do without). */
+/* (Direct3D's pixel shaders: a triangle of OpenGL's has none, RXRS.ps is NULL) */
+const DWORD *rx_ps_run(RXRS *r, const void *p, const DWORD *dif, const DWORD *spc, int n, BYTE *kill, int *killed) { *killed = 0; return dif; }
+int rx_ps_needs(const void *p, const BYTE **look, const BYTE **set, const BYTE **proj, const BYTE **raw) { return 0; }
 void rx_ras_begin_s(RXRS *r); void rx_tri_s(RXRS *r, const RXV *a, const RXV *b, const RXV *c); int rx_rect_s(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXV *d);
 static void (*p_begin)(RXRS *) = rx_ras_begin; static void (*p_tri)(RXRS *, const RXV *, const RXV *, const RXV *) = rx_tri;
 static int (*p_rect)(RXRS *, const RXV *, const RXV *, const RXV *, const RXV *) = rx_rect;

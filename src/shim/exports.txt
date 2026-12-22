@@ -5458,8 +5458,13 @@ RtlLcidToLocaleName                      rexn_RtlLcidToLocaleName
 RtlIsValidLocaleName                     rexn_RtlIsValidLocaleName
 # shimapi63.c: what later systems tell of a process
 RtlGetNativeSystemInformation            rex_RtlGetNativeSystemInformation
-# shimapi247.c: small answers of 9x: the user's name without a logon
-GetUserNameA                             rex_GetUserNameA
+# shimapi361.c: the caret's timer message on Windows NT 3.x
+PeekMessageW                             rex_PeekMessageW
+PeekMessageA                             rex_PeekMessageA
+GetMessageW                              rex_GetMessageW
+GetMessageA                              rex_GetMessageA
+DispatchMessageW                         rex_DispatchMessageW
+DispatchMessageA                         rex_DispatchMessageA
 # shimapi247.c: small answers of 9x
 GetLogicalDriveStringsA                  rex_GetLogicalDriveStringsA
 # shimapi248.c: NTDLL's empty functions of Windows 9x: heaps, image header, strings, performance counter
@@ -5474,6 +5479,10 @@ RtlImageNtHeader                         rex_RtlImageNtHeader
 RtlMultiByteToUnicodeN                   rex_RtlMultiByteToUnicodeN
 RtlUnicodeToMultiByteN                   rex_RtlUnicodeToMultiByteN
 NtQueryPerformanceCounter                rex_NtQueryPerformanceCounter
+# shimapi247.c: small answers of 9x: the user's name without a logon
+GetUserNameA                             rex_GetUserNameA
+# shimapi362.c: RedrawWindow with a region on Windows NT 3.1
+RedrawWindow                             rex_RedrawWindow
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
