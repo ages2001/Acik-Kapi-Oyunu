@@ -9,6 +9,7 @@
  */
 #include <stdlib.h>
 #include "dxd3d.h"
+#include "dxsh.h"
 #include "rexlegacy.h"
 
 static float asf(DWORD v) { union { DWORD d; float f; } u; u.d = v; return u.f; }
@@ -395,7 +396,9 @@ void rx_prepare(RXDEV *d)
     r->tf = RS(D3DRS_TEXTUREFACTOR);
     for (i = 0; i < 8; i++) {
         const DWORD *t = s->tss[i], *q = s->smp[i]; RXSTG *g = &r->s[i]; RXT *x = s->tex[i]; float b;
-        if (t[D3DTSS_COLOROP] <= 1) break;
+        if (s->ps ? i >= 6 : t[D3DTSS_COLOROP] <= 1) break;
+        for (k = 0; k < 4; k++) g->bem[k] = asf(t[D3DTSS_BUMPENVMAT00 + k]);
+        g->bem[4] = asf(t[D3DTSS_BUMPENVLSCALE]); g->bem[5] = asf(t[D3DTSS_BUMPENVLOFFSET]);
         g->cop = (int)t[D3DTSS_COLOROP]; g->aop = (int)t[D3DTSS_ALPHAOP]; g->ca[0] = t[D3DTSS_COLORARG0]; g->ca[1] = t[D3DTSS_COLORARG1]; g->ca[2] = t[D3DTSS_COLORARG2];
         g->aa[0] = t[D3DTSS_ALPHAARG0]; g->aa[1] = t[D3DTSS_ALPHAARG1]; g->aa[2] = t[D3DTSS_ALPHAARG2]; g->k = t[D3DTSS_CONSTANT]; g->temp = (t[D3DTSS_RESULTARG] & 15) == 5;
         if (!x) {                                /* no texture: what would read it passes on what comes in (measured with Wine, whose tests follow Windows) */
@@ -410,13 +413,17 @@ void rx_prepare(RXDEV *d)
         if (x && x->x.fmt == RXF_P8 && d->ver >= 8) {   /* (a texture that always comes with its own palette is taken apart once) */
             RXPAL *p = d->curpal < d->npal ? d->pals[d->curpal] : NULL; DWORD v = 0x10000UL + (p ? p->seq : 0);
             x->x.pal = p ? p->x : d->palx; if (x->agf != v) { int f, l; x->agf = v; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
-        r->proj[i] = (t[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
+        r->proj[i] = r->vproj[i] = (t[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0 && !(s->ps && SH_VER(((RXSH *)s->ps)->fn[0]) >= 0x104);
         /* two textures of one size at the same coordinates: interpolated once */
         g->set = i;
-        if (x && !(t[D3DTSS_TEXCOORDINDEX] >> 16) && !t[D3DTSS_TEXTURETRANSFORMFLAGS])
+        if (x && !s->vs && !s->ps && !(t[D3DTSS_TEXCOORDINDEX] >> 16) && !t[D3DTSS_TEXTURETRANSFORMFLAGS])
             for (k = 0; k < i; k++) if (r->s[k].tex && r->s[k].set == k && s->tss[k][D3DTSS_TEXCOORDINDEX] == t[D3DTSS_TEXCOORDINDEX] && !s->tss[k][D3DTSS_TEXTURETRANSFORMFLAGS] && r->s[k].tex->lev[0][0].w == x->x.lev[0][0].w && r->s[k].tex->lev[0][0].h == x->x.lev[0][0].h) { g->set = k; break; }
     }
-    r->nst = i;
+    r->nst = i; r->ps = NULL; r->setmask = 0;
+    if (s->ps) {
+        const BYTE *look, *set, *proj, *raw; r->ps = ((RXSH *)s->ps)->prog; rx_ps_begin(r->ps, (const float (*)[4])s->pc); rx_ps_needs(r->ps, &look, &set, &proj, &raw);
+        for (i = 0; i < 8; i++) { if (look[i] & 5) r->setmask |= 1 << set[i]; if (raw[i]) r->setmask |= 1 << i; }
+    } else for (i = 0; i < r->nst; i++) if (r->s[i].tex && r->s[i].set == i) r->setmask |= 1 << i;
     rx_ras_begin(r);
 }
 /* a draw call: vertices from the streams (up NULL) or from the program's memory */
@@ -463,7 +470,6 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
 {
     double t0 = 0; RXSRC s; int i; const void *idx = NULL; int isz = 2; UINT nv = rx_prim_verts(prim, count); HRESULT h;
     if (!d->s.decl || !d->rt || prim < 1 || prim > 6) return D3DERR_INVALIDCALL;
-    if (d->s.vs || d->s.ps) { rx_once("a vertex or pixel shader is set: not drawn"); return D3DERR_INVALIDCALL; }
     memset(&s, 0, sizeof s);
     if (up) { s.p[0] = (const BYTE *)up; s.stride[0] = upst; s.left[0] = 0xFFFFFFFFUL; }
     else for (i = 0; i < 16; i++) if (d->s.str[i].b && d->s.str[i].off < d->s.str[i].b->size) { s.p[i] = d->s.str[i].b->p + d->s.str[i].off; s.stride[i] = d->s.str[i].stride; s.left[i] = d->s.str[i].b->size - d->s.str[i].off; }

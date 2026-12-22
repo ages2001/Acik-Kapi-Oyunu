@@ -11,6 +11,7 @@
 #include <math.h>
 #include "dxd3d.h"
 #include "dxfix.h"
+#include "dxsh.h"
 
 /* ---- matrices (row vectors: v * M) ----------------------------------------- */
 #define MM(a, r, c) (((const float *)(a))[(r) * 4 + (c)])
@@ -129,6 +130,7 @@ typedef struct {
     int fog; float fs, fe, fd;                  /* fog per vertex: 0 no, 1 exp, 2 exp2, 3 linear, 4 the specular alpha; + 8 by distance */
     int nst, tci[8], ts[8], ttf[8]; int needcam, needn;
     int nplane; float plane[6][4]; float gx, gy;
+    int vs, nin; struct { VEL e; float *to; } in[16];                    /* a vertex shader: its inputs */
     int nl; const D3DLIGHT9 *l[RX_LIGHTS]; float lp[RX_LIGHTS][3], ld[RX_LIGHTS][3];       /* (from here on not cleared) */
 } TNL;
 
@@ -157,12 +159,17 @@ static void setup(RXDEV *d, const RXSRC *src, TNL *t)
     const RXSTATE *s = &d->s; int i, j, vb = (int)RS(D3DRS_VERTEXBLEND); D3DMATRIX inv;
     memset(t, 0, offsetof(TNL, l));
     pick(d, src, t);
-    t->nst = d->r.nst;
+    if (s->vs) {                                 /* a vertex shader does all of it */
+        signed char reg[64]; const RXDECL *e = s->decl;
+        t->vs = 1; t->rhw = 0; rx_vs_begin(d, ((RXSH *)s->vs)->prog, reg);
+        for (i = 0; i < e->n && t->nin < 16; i++) if (reg[i] >= 0 && e->e[i].Stream < 16 && src->p[e->e[i].Stream]) { VEL *v = &t->in[t->nin].e; v->p = src->p[e->e[i].Stream] + e->e[i].Offset; v->st = src->stride[e->e[i].Stream]; v->ty = e->e[i].Type; t->in[t->nin++].to = rx_vs_input(reg[i]); }
+    }
+    t->nst = d->r.ps ? 8 : d->r.nst;
     /* textures: which coordinates, generated or transformed how */
     for (i = 0; i < t->nst; i++) {
         t->ts[i] = (int)(s->tss[i][D3DTSS_TEXCOORDINDEX] & 7); t->tci[i] = (int)(s->tss[i][D3DTSS_TEXCOORDINDEX] >> 16);
         t->ttf[i] = (int)s->tss[i][D3DTSS_TEXTURETRANSFORMFLAGS];
-        if (!d->r.s[i].tex || d->r.s[i].set != i) { t->ts[i] = -1; continue; }          /* none, or an earlier stage's */
+        if (!(d->r.setmask >> i & 1)) { t->ts[i] = -1; continue; }          /* no texture, or an earlier stage's */
         if (!t->rhw && t->tci[i]) { t->needcam = 1; if (t->tci[i] != 2) t->needn = 1; }
     }
     t->gx = 7000.0f / RX_MAX((float)s->vp.Width * 0.5f, 1.0f); t->gy = 7000.0f / RX_MAX((float)s->vp.Height * 0.5f, 1.0f);
@@ -171,6 +178,10 @@ static void setup(RXDEV *d, const RXSRC *src, TNL *t)
         t->fog = (int)RS(D3DRS_FOGVERTEXMODE); if (t->rhw || t->fog < 1 || t->fog > 3) t->fog = 4;
         t->fs = asf(RS(D3DRS_FOGSTART)); t->fe = asf(RS(D3DRS_FOGEND)); t->fd = asf(RS(D3DRS_FOGDENSITY));
         if (t->fog != 4) { t->needcam = 1; if (RS(D3DRS_RANGEFOGENABLE)) t->fog |= 8; }
+    }
+    if (t->vs) {                                 /* clip planes are in its output's space */
+        for (i = 0; i < 6; i++) if (RS(D3DRS_CLIPPLANEENABLE) & (1UL << i)) memcpy(t->plane[t->nplane++], s->clip[i], 16);
+        t->needcam = t->needn = 0; return;
     }
     if (t->rhw) return;
     t->nblend = vb >= 1 && vb <= 3 ? vb + 1 : 1; t->nw = vb >= 1 && vb <= 3 ? vb : 0;
@@ -254,6 +265,13 @@ static void lit(const TNL *t, const D3DMATERIAL9 *m, const RXDEV *d, const float
 static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize, int part)
 {
     float p[4], c[4], N[3], cam[3], cd[4], cs[4], v[4]; int k, s; const DWORD *q; const int blend = t->nblend > 1 || t->indexed;
+    if (t->vs) {
+        if (part == 2) return;
+        for (k = 0; k < t->nin; k++) get(t->in[k].e.p + t->in[k].e.st * i, t->in[k].e.ty, t->in[k].to);
+        rx_vs_run(o, psize);
+        for (s = 0; s < t->nst; s++) if (d->r.vproj[s]) { k = t->ttf[s] & 7; o->t[s][2] = o->t[s][k > 1 ? k - 1 : 3]; }
+        return;
+    }
     if (part == 1 && !blend) {
         get(t->pos.p + t->pos.st * i, t->pos.ty, p);
         if (t->psz.p) { get(t->psz.p + t->psz.st * i, t->psz.ty, v); *psize = v[0]; }
@@ -309,6 +327,7 @@ static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize, int par
         if (!t->spc.p) { o->s[0] = o->s[1] = o->s[2] = 0; o->s[3] = 255.0f; }
         else { get(t->spc.p + t->spc.st * i, t->spc.ty, cs); o->s[0] = cl255(cs[2]); o->s[1] = cl255(cs[1]); o->s[2] = cl255(cs[0]); o->s[3] = cl255(cs[3]); }
     }
+    o->sa = o->s[3];
     o->sc = (DWORD)rx_f2i(o->s[0]) | ((DWORD)rx_f2i(o->s[1]) << 8) | ((DWORD)rx_f2i(o->s[2]) << 16);
     if (t->fog && t->fog != 4) {
         float z = t->fog & 8 ? (float)sqrt(dot3(cam, cam)) : cam[2] < 0 ? -cam[2] : cam[2], f;
@@ -344,8 +363,8 @@ static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize, int par
             for (k = n + 1; k < 4; k++) v[k] = 0;
             xf4(&d->s.xf[RXXF_TEX + s], v[0], v[1], v[2], v[3], w); memcpy(v, w, sizeof v); n = cnt;
         }
-        if (d->r.proj[s]) v[2] = v[RX_MAX(n, 2) - 1];
-        u[0] = v[0]; u[1] = v[1]; u[2] = v[2];
+        if (d->r.vproj[s]) v[2] = v[RX_MAX(n, 2) - 1];
+        u[0] = v[0]; u[1] = v[1]; u[2] = v[2]; u[3] = v[3];
     }
 }
 
@@ -478,7 +497,7 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
     static TNL g_t; TNL *t = &g_t; RXV *V; float *psz; BYTE *done; UINT i, need; float size = asf(RS(D3DRS_POINTSIZE)); int e;
     if (!count) return D3D_OK;
     setup(d, src, t);
-    if (!t->pos.p) return D3DERR_INVALIDCALL;
+    if (!t->pos.p && !t->vs) return D3DERR_INVALIDCALL;
     if (idx) {                                   /* the range that is really used, not the one the program names */
         UINT n = rx_prim_verts(prim, count), lo = 0xFFFFFFFFUL, hi = 0, v;
         for (i = 0; i < n; i++) { v = isz == 2 ? ((const WORD *)idx)[i] : ((const DWORD *)idx)[i]; if (v < lo) lo = v; if (v > hi) hi = v; }

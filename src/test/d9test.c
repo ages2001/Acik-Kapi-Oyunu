@@ -22,6 +22,14 @@ static IDirect3DDevice9 *D; static IDirect3DSurface9 *g_rt, *g_sys, *g_bb; stati
 #include "d9call.h"
 #define NAME "D9"
 #endif
+#ifdef SHADERS                                                     /* scenes with shaders (shdtest.c, sh8test.c) */
+#undef NAME
+#ifdef D8TEST
+#define NAME "S8"
+#else
+#define NAME "SH"
+#endif
+#endif
 static DWORD fd(float v) { return *(DWORD *)&v; }
 typedef struct { float x, y, z, w; DWORD c; float u, v; } TL;      /* XYZRHW | DIFFUSE | TEX1 */
 #define FTL (D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1)
@@ -268,9 +276,13 @@ static void s_game(void)
     }
     settex(0, NULL); for (i = 0; i < 5; i++) rel(t[i]);
 }
+#ifdef SHADERS
+#include "shscenes.h"
+#else
 static const struct { const char *n; void (*f)(void); } g_s[] = { { "gouraud and flat triangle", s_tri }, { "sprites", s_sprite }, { "floor, point, no mip maps", s_floor1 }, { "floor, trilinear", s_floor2 }, { "floor, which mip level", s_floor3 }, { "three kinds of light", s_lit },
     { "depth", s_z }, { "fog: vertex, table linear, exp, exp2", s_fog }, { "alpha test functions", s_atest }, { "blend factors", s_blend }, { "blend operations, write masks", s_blendop }, { "texture stage operations", s_ops }, { "stencil", s_stencil }, { "render to texture, StretchRect", s_rtt },
     { "texture formats", s_fmts }, { "DXT", s_dxt }, { "address modes", s_wrap }, { "texture coordinate generation", s_texgen }, { "cube map", s_cube }, { "lines, points, fan, wire frame", s_lines }, { "scissor, state block", s_scis }, { "near plane, user clip plane", s_clipz }, { "two textures, light", s_two }, { "a 2D game", s_game } };
+#endif
 static void save(int n)
 {
     D3DLOCKED_RECT lr; char p[300]; FILE *o; BITMAPFILEHEADER bf; BITMAPINFOHEADER bi; int y, x; BYTE row[W * 3]; HRESULT h = C(GetRenderTargetData, (D, g_rt, g_sys));

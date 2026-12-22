@@ -265,10 +265,21 @@ void * WINAPI rxe_Direct3DShaderValidatorCreate9(void)
 static void say(void *who, int id, const char *text) { char b[300]; wsprintfA(b, "a %s shader was refused: %.200s (%d)", (const char *)who, text, id); rx_once(b); }
 HRESULT rx_sh_new(RXDEV *d, int ps, const DWORD *fn, const void *vt, RXSH **o)
 {
-    RXSH *s;
+    RXSH *s; int n = 0;
     *o = NULL;
-    if (fn) { SHCHECK c; if (rx_sh_begin(&c, fn[0], say, ps ? "pixel" : "vertex")) { SHI i; int n = 1, l; do { l = rx_sh_ins(fn[0], fn + n, 0x4000, &i); rx_sh_check(&c, fn + n, l ? l : 1); n += l; } while (l && i.op != SH_END && !c.errors); if (!c.errors) rx_sh_finish(&c); } rx_once(ps ? "a pixel shader" : "a vertex shader"); return D3DERR_INVALIDCALL; }
+    if (fn) {
+        SHCHECK c; SHI i; int l;
+        if (!rx_sh_begin(&c, fn[0], say, ps ? "pixel" : "vertex") || (ps != 0) == (SH_VS(fn[0]) != 0)) return D3DERR_INVALIDCALL;
+        if (d->ver < 9 && !ps) memset(c.in, 15, sizeof c.in);                /* (version 8 declares its inputs outside of the program) */
+        for (n = 1; ; n += l) { l = rx_sh_ins(fn[0], fn + n, 0x4000, &i); rx_sh_check(&c, fn + n, l ? l : 1); if (!l || c.errors) return D3DERR_INVALIDCALL; if (i.op == SH_END) break; }
+        n++; rx_sh_finish(&c); if (c.errors) return D3DERR_INVALIDCALL;
+        if (SH_VER(fn[0]) >= (ps ? 0x200 : 0x300)) { char b[60]; wsprintfA(b, "%s shaders of version %d.%d", ps ? "pixel" : "vertex", (int)(fn[0] >> 8 & 255), (int)(fn[0] & 255)); rx_once(b); return D3DERR_INVALIDCALL; }
+    }
     s = (RXSH *)rx_obj(sizeof *s, ps ? RXO_PS : RXO_VS, d, vt); if (!s) return E_OUTOFMEMORY;
+    if (fn) {
+        s->fn = (DWORD *)rx_alloc((DWORD)n * 4); if (s->fn) { memcpy(s->fn, fn, n * 4); s->nfn = n; s->prog = ps ? rx_ps_make(fn, n) : rx_vs_make(fn, n, d->ver >= 9); }
+        if (!s->prog) { rx_release(s); return E_OUTOFMEMORY; }
+    }
     s->ps = ps; s->handle = (++d->nsh << 1) | 1; s->next = d->sh; d->sh = s; *o = s;
     return D3D_OK;
 }
@@ -278,5 +289,6 @@ void rx_sh_free(RXSH *s)
     RXDEV *d = s->o.dev; RXSH **pp;
     for (pp = &d->sh; *pp; pp = &(*pp)->next) if (*pp == s) { *pp = s->next; break; }
     if (s->decl) rx_release(s->decl);
+    if (s->ps) rx_free(s->prog); else rx_vs_free(s->prog);
     rx_free(s->dtok); rx_free(s->fn);
 }

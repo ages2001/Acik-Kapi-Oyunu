@@ -30,6 +30,15 @@ typedef struct {
 int  rx_sh_ins(DWORD ver, const DWORD *t, int n, SHI *o);     /* one instruction from t, n DWORDs are there; its length, 0: not one of this version */
 const char *rx_sh_name(DWORD ver, int op);
 
+/* dxvs.c */
+void *rx_vs_make(const DWORD *fn, int n, int nine); void rx_vs_free(void *p);
+void rx_vs_begin(RXDEV *d, void *p, signed char *reg); float *rx_vs_input(int reg); void rx_vs_run(RXV *o, float *psize);
+
+/* dxps.c */
+void *rx_ps_make(const DWORD *fn, int n); void rx_ps_begin(const void *p, const float (*pc)[4]);
+const DWORD *rx_ps_run(RXRS *r, const void *p, const DWORD *dif, const DWORD *spc, int n, BYTE *kill, int *killed);
+int  rx_ps_needs(const void *p, const BYTE **look, const BYTE **set, const BYTE **proj, const BYTE **raw);
+
 /* ---- checking ------------------------------------------------------------ */
 typedef void (*SHSAY)(void *who, int id, const char *text);
 typedef struct {

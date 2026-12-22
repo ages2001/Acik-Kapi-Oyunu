@@ -19,6 +19,7 @@
 #include <math.h>
 #include "dxd3d.h"
 #include "dxfix.h"
+#include "dxsh.h"
 
 typedef const DWORD *CP;
 #define CH(v, k) (((v) >> (k)) & 0xFF)
@@ -204,6 +205,36 @@ static CP sample(RXRS *r, int s, DWORD *o, DWORD *o2, int n)
         return o;
     }
     return fetch(r, t, l, AT(l, lv), lin, o, n);
+}
+
+/* ---- for pixel shaders ------------------------------------------------------ */
+const DWORD *rx_sample(RXRS *r, int s, int n)
+{
+    static DWORD b[2][RXN + 8]; int i;
+    if (!r->s[s].tex) return r->black;
+    { CP p = sample(r, s, b[0], b[1], n); if (p == r->black && r->s[s].tex->nface == 1) for (i = 0; i < n; i++) b[0][i] = 0; return p; }
+}
+void rx_sample_at(RXRS *r, int s, const int *U, const int *V, DWORD *o, int n)
+{
+    const RXSTG *t = &r->s[s]; RXTEX *x = t->tex; const RXLEV *b = &x->lev[0][0]; int i, k, m, u, v; DWORD q, w;
+    for (i = 0; i < n; i += m) {                 /* eight neighbours share a level; how far they move along the line stands for both directions */
+        m = n - i < 8 ? n - i : 8;
+        if (m > 1) { u = ABSI(U[i + m - 1] - U[i]) / (m - 1); v = ABSI(V[i + m - 1] - V[i]) / (m - 1); rx_lod(r, s, u, v, u, v); } else if (!i) rx_lod(r, s, 0, 0, 0, 0);
+        for (k = i; k < i + m; k++) {
+            RXLEV *l = &x->lev[0][r->lv[s]]; q = *fetch(r, t, l, SCALED(U[k], l->w, b->w, r->lv[s]), SCALED(V[k], l->h, b->h, r->lv[s]), 0, 0, r->lin[s], &w, 1);
+            if (r->frc[s]) { l++; q = lerp4(q, *fetch(r, t, l, SCALED(U[k], l->w, b->w, r->lv[s] + 1), SCALED(V[k], l->h, b->h, r->lv[s] + 1), 0, 0, r->lin[s], &w, 1), (DWORD)r->frc[s]); }
+            o[k] = q;
+        }
+    }
+}
+DWORD rx_sample_dir(RXRS *r, int s, float a, float b, float c)
+{
+    const RXSTG *t = &r->s[s]; RXTEX *x = t->tex; float A = a < 0 ? -a : a, B = b < 0 ? -b : b, C = c < 0 ? -c : c, u, v, m; int f; DWORD q;
+    if (!x) return 0xFF000000UL;
+    if (x->nface != 6) { int U = rx_f2i(a * x->lev[0][0].w * 65536.0f), V = rx_f2i(b * x->lev[0][0].h * 65536.0f); return *fetch(r, t, &x->lev[0][0], U, V, 0, 0, t->mag == 2, &q, 1); }
+    if (A >= B && A >= C) { f = a < 0; m = A; u = a < 0 ? c : -c; v = -b; } else if (B >= C) { f = 2 + (b < 0); m = B; u = a; v = b < 0 ? -c : c; } else { f = 4 + (c < 0); m = C; u = c < 0 ? -a : a; v = -b; }
+    if (m <= 0) return 0;
+    m = 0.5f / m; return *fetch(r, t, &x->lev[f][0], rx_f2i((u * m + 0.5f) * x->lev[f][0].w * 65536.0f), rx_f2i((v * m + 0.5f) * x->lev[f][0].h * 65536.0f), 0, 0, t->mag == 2, &q, 1);
 }
 
 /* ---- texture stages ------------------------------------------------------- */
@@ -406,7 +437,7 @@ void rx_pix(RXRS *r, int y, int x, int n)
     DWORD *zb = r->zb && (r->ztest || r->stencil || r->zwrite) ? (DWORD *)(r->zb->bits + y * r->zb->pitch) + x : NULL; BYTE *m = NULL;
     CP dif, spc = NULL, cur, tmp, res; DWORD *B0 = r->bufs[0], *Ba = r->bufs[1], *Bb = r->bufs[2], *Bc = r->bufs[3], *Bt; int i, s, c, late = 0;
     if (zb && !r->stencil) {
-        late = (r->atest || r->ckey) && r->zwrite;
+        late = (r->atest || r->ckey || r->ps) && r->zwrite;
         c = ztest(r, zb, r->m, n, r->zwrite && !late);
         if (!c) return;
         if (c < n) m = r->m;
@@ -418,7 +449,11 @@ void rx_pix(RXRS *r, int y, int x, int n)
         else { int p[4], d[4]; memcpy(p, r->I + r->as, 12); memcpy(d, r->J + r->as, 12); p[3] = 0; d[3] = 0; Bt = r->bufs[5]; ramp(p, d, Bt, n); spc = Bt; }
     }
     cur = dif; tmp = r->black;
-    for (s = 0; s < r->nst; s++) {
+    if (r->ps) {
+        BYTE *w = r->m; int gone; if (!m) memset(w, 1, n);
+        cur = rx_ps_run(r, r->ps, dif, spc ? spc : r->black, n, w, &gone);
+        if (gone) { for (i = 0, c = 0; i < n; i++) c += w[i] != 0; if (!c) return; m = w; }
+    } else for (s = 0; s < r->nst; s++) {
         const RXSTG *t = &r->s[s]; CP tx = r->black, a0, a1, a2, col, al; DWORD *o = r->bufs[8 + s * 2];
         if (t->use) tx = sample(r, s, r->bufs[6], r->bufs[7], n);
         if (t->ckey && t->use) {                 /* holes of a colour key: whatever comes later, these pixels stay as they are */
@@ -443,7 +478,7 @@ void rx_pix(RXRS *r, int y, int x, int n)
         if (res == r->bufs[6]) { memcpy(o, res, n * 4); res = o; }        /* (the next stage's texture goes there) */
         if (t->temp) tmp = res; else cur = res;
     }
-    if (r->spec && spc) { if (!(r->sk && !(r->ksv & 0xFFFFFFUL))) { for (i = 0; i < n; i++) B0[i] = adds(cur[i], spc[i] & 0xFFFFFFUL); cur = B0; } }
+    if (r->spec && spc && !r->ps) { if (!(r->sk && !(r->ksv & 0xFFFFFFUL))) { for (i = 0; i < n; i++) B0[i] = adds(cur[i], spc[i] & 0xFFFFFFUL); cur = B0; } }
     if (r->fog) {
         const int k = r->fog == 1 ? r->af : RX_FOGAT; int f = r->I[k]; const int df = r->J[k]; const DWORD fc = r->fogc;
         if (!(f >= 0xFF8000 && f + df * (n - 1) >= 0xFF8000)) {
@@ -629,7 +664,7 @@ static void span(RXRS *r, int y, int x, int n)
         r->fw = w; r->fdw = 0;
         if (r->fast && r->dk && fastrow(r, y, x, n)) return;
         while (n > 0) {
-            m = n < RXN ? n : RXN; if (zfog) r->fz = ZFLOAT(r->Z);
+            m = r->ps ? 64 : RXN; if (m > n) m = n; if (zfog) r->fz = ZFLOAT(r->Z);          /* (a shader's registers hold 64 pixels) */
             whole(r, m); rx_pix(r, y, x, m);
             x += m; n -= m; if (n <= 0) break;
             r->Z += mulq(r->dZ, (DWORD)m);
@@ -847,7 +882,7 @@ int rx_takestex(int op, const DWORD *a)
 }
 void rx_ras_begin(RXRS *r)
 {
-    int i, k, n = 0, sb = r->sb, db = r->db;
+    int i, k, n = 0, sb = r->sb, db = r->db; const BYTE *look = NULL, *set = NULL, *proj = NULL, *raw = NULL;
     if (!g_rcp[1]) for (i = 1; i <= RXN; i++) g_rcp[i] = 1.0f / i;
     if (r->black[0] != 0xFF000000UL) fillk(r->black, 0xFF000000UL, RXN);
     if (r->tf != r->ktfv || !r->nb) { r->ktfv = r->tf; fillk(r->ktf, r->tf, RXN); }
@@ -872,17 +907,32 @@ void rx_ras_begin(RXRS *r)
         else if (sb == 2 && db == 6) r->blend = 4; else if ((sb == 1 && db == 3) || (sb == 9 && db == 1)) r->blend = 5; else if (sb == 1 && db == 4) r->blend = 6;
         else if (sb == 2 && db == 1) r->blend = 0; else if (sb == 1 && db == 2) r->blend = 8; else r->blend = 9;
     } else if (!r->cwm) r->blend = 8;
-    r->needa = r->blend || r->atest || (r->rt && !r->rtnoa);
+    r->needa = r->blend || r->atest || (r->rt && !r->rtnoa) || r->ps;
     for (i = 0; i < r->nst; i++) if (!r->s[i].same || (r->s[i].cop >= 12 && r->s[i].cop <= 23) || ((r->s[i].ca[0] | r->s[i].ca[1] | r->s[i].ca[2]) & 0x20)) r->needa = 1;
     /* what is interpolated */
     r->al[n++] = RXV_F(z); r->al[n++] = RXV_F(q);
     r->ad = n; for (k = 0; k < 4; k++) r->al[n++] = RXV_F(d) + k;
     r->as = r->af = -1;
-    r->needs = r->spec;
-    for (i = 0; i < r->nst; i++) for (k = 0; k < 3; k++) if ((r->s[i].ca[k] & 15) == 4 || (r->s[i].aa[k] & 15) == 4) r->needs = 1;
+    r->needs = r->ps ? (rx_ps_needs(r->ps, &look, &set, &proj, &raw) & 2) != 0 : r->spec;
+    if (r->ps) r->spec = 0;
+    if (!r->ps) for (i = 0; i < r->nst; i++) for (k = 0; k < 3; k++) if ((r->s[i].ca[k] & 15) == 4 || (r->s[i].aa[k] & 15) == 4) r->needs = 1;
     if (r->needs) { r->as = n; for (k = 0; k < 3; k++) r->al[n++] = RXV_F(s) + k; }
     if (r->fog == 1) { r->af = n; r->al[n++] = RXV_F(s) + 3; }
+    r->rawat = n; r->asa = 0;
+    if (r->ps) {
+        r->asa = n; r->al[n++] = RXV_F(sa);
+        for (i = 0; i < 8; i++) if (raw[i]) { r->raw[i] = n; for (k = 0; k < raw[i]; k++) r->al[n++] = RXV_F(t) + i * 4 + k; }
+    }
     r->nused = 0; r->anyproj = 0; r->lod = 0; r->ta = n;
+    if (r->ps) {                                 /* the shader says which stage reads its texture along the line, and with whose coordinates */
+        for (i = 0; i < r->nst; i++) {
+            r->s[i].use = 0; if (!look[i] || !r->s[i].tex) continue;
+            if (r->s[i].min != r->s[i].mag || (r->s[i].mip && r->s[i].tex->nlev > 1)) r->lod = 1;
+            if (!(look[i] & 5) || n + 3 > RX_FOGAT) continue;
+            r->s[i].use = 1; r->s[i].set = i; r->used[r->nused++] = i; r->at[i] = n; if (proj[i]) r->proj[i] = 1; if (r->proj[i]) r->anyproj = 1;
+            r->al[n++] = RXV_F(t) + set[i] * 4; r->al[n++] = RXV_F(t) + set[i] * 4 + 1; if (r->proj[i] || r->s[i].tex->nface == 6) r->al[n++] = RXV_F(t) + set[i] * 4 + (proj[i] == 4 ? 3 : 2);
+        }
+    } else {
     for (i = 0; i < r->nst; i++) r->s[i].use = r->s[i].tex && (rx_takestex(r->s[i].cop, r->s[i].ca) || (!r->s[i].same && rx_takestex(r->s[i].aop, r->s[i].aa)));
     for (i = 0; i < r->nst; i++) if (r->s[i].use && (r->s[i].min != r->s[i].mag || (r->s[i].mip && r->s[i].tex->nlev > 1))) r->lod = 1;
     for (i = 0; i < r->nst; i++) if (r->s[i].use) {
@@ -891,6 +941,7 @@ void rx_ras_begin(RXRS *r)
         if (k < r->nused) continue;
         r->used[r->nused++] = s; r->at[s] = n; if (r->proj[s]) r->anyproj = 1;
         { int c = r->proj[s] ? 3 : 2; for (k = i; k < r->nst; k++) if (r->s[k].use && r->s[k].set == s && r->s[k].tex->nface == 6) c = 3; for (k = 0; k < c; k++) r->al[n++] = RXV_F(t) + s * 4 + k; }
+    }
     }
     r->na = n;
     for (i = 0; i < r->ta; i++) r->mul[i] = 65536.0f;
@@ -904,7 +955,7 @@ void rx_ras_begin(RXRS *r)
     for (i = r->ckey = 0; i < r->nst; i++) if (r->s[i].ckey && r->s[i].use) r->ckey = 1;
     /* the plain cases of fastrow() */
     r->fast = 0;
-    if (r->rt32 && !r->ckey && r->nst <= 1 && !r->fog && !r->spec && r->as < 0 && r->blend <= 6 && r->cwm == 0xFFFFFFFFUL && !(r->zb && (r->ztest || r->stencil || r->zwrite)) &&
+    if (r->rt32 && !r->ps && !r->ckey && r->nst <= 1 && !r->fog && !r->spec && r->as < 0 && r->blend <= 6 && r->cwm == 0xFFFFFFFFUL && !(r->zb && (r->ztest || r->stencil || r->zwrite)) &&
         (!r->atest || r->atest == 8 || (r->blend && ((r->atest == 7 && r->aref == 1) || (r->atest == 5 && r->aref == 0))))) {
         const RXSTG *t = &r->s[0]; int a1 = (int)t->ca[1], a2 = (int)t->ca[2], op = r->nst ? t->cop : 3;       /* arguments: 0 diffuse, 1 current (the same in the first stage), 2 texture */
         if (!r->nst) r->fast = 1;
@@ -916,7 +967,7 @@ void rx_ras_begin(RXRS *r)
     }
     /* the usual surface of dxfix.c */
     r->solid = 0;
-    if (r->rt32 && r->nst == 1 && r->zb && r->ztest && r->zfunc == 4 && !r->stencil && !r->ckey && !r->spec && r->as < 0 && !r->anyproj && (r->blend < 2 || r->blend == 3) && r->cwm == 0xFFFFFFFFUL && r->atest != 1) {
+    if (r->rt32 && !r->ps && r->nst == 1 && r->zb && r->ztest && r->zfunc == 4 && !r->stencil && !r->ckey && !r->spec && r->as < 0 && !r->anyproj && (r->blend < 2 || r->blend == 3) && r->cwm == 0xFFFFFFFFUL && r->atest != 1) {
         const RXSTG *t = &r->s[0]; int a1 = (int)t->ca[1], a2 = (int)t->ca[2];
         r->solid = t->use && t->tex->nface == 1 && t->same && !t->temp && t->cop == 4 && ((a1 < 2 && a2 == 2) || (a1 == 2 && a2 < 2)) && t->min == 2 && t->mag == 2 && rx_fix_begin(r);
     }

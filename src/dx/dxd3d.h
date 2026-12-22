@@ -41,6 +41,7 @@ typedef struct RXV {
     float x, y, z, q;                   /* screen position; q = 1/w  (dxtnl.c, before the viewport: clip space x y z w) */
     float d[4], s[4];                   /* b g r a 0..255; s[3] is the fog factor 0..255 */
     float t[8][4];
+    float sa;                           /* the specular colour's own alpha (s[3] is taken) */
     DWORD dc, sc;                       /* d and s packed (s without fog) */
     DWORD clip;
     int X, Y, Z;                        /* the place on the screen once more: 1/256 pixel, depth 2^-31 (rx_fix_xy) */
@@ -57,6 +58,7 @@ typedef struct RXSTG {                  /* a texture stage */
     RXTEX *tex; int set, use;           /* coordinates: t[set] of the vertex; use: some argument is the texture */
     int mag, min, mip, au, av, bias16, top; DWORD border;      /* filters: 1 point 2 linear, mip 0 none; bias in 1/16 level */
     DWORD k;                            /* D3DTSS_CONSTANT */
+    float bem[6];                       /* bump environment: matrix 00 01 10 11, luminance scale and offset */
 } RXSTG;
 typedef struct RXSTC { int func, mask, wmask, ref, fail, zfail, pass; } RXSTC;
 #define RX_MAXAT 44
@@ -82,6 +84,7 @@ typedef struct RXRS {
     int fog, fogm; DWORD fogc; float fs, fe, fd;               /* fog: 1 factor from the vertex, 2 from w, 3 from z */
     int spec, needs, flat, cull, fill, needa, ptsprite;        /* needs: some step reads the specular colour */
     int proj[8], anyproj;               /* coordinate set divided by its third value at every pixel */
+    const void *ps; int asa, raw[8], rawat, setmask, vproj[8];         /* a pixel shader (dxps.c): where the specular alpha and coordinates as plain vectors start; which outputs t[] of a vertex are wanted; those whose last value is the divisor */
     int nst, ckey; RXSTG s[8]; DWORD tf;                       /* ckey: some stage has a colour key */
     int used[8], nused;                 /* texture coordinate sets in use */
     int na, al[RX_MAXAT], ad, as, af, at[8], ta;   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets (each; all: ta) start */
@@ -116,6 +119,9 @@ int  rx_fix_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXGEO *
 void rx_fix_run(RXRS *r, int y, int x, int n);
 void rx_lod(RXRS *r, int s, int ux, int vx, int uy, int vy);  /* stage s: by how much its coordinates move along x and y (16.16 texels) */
 void rx_pix(RXRS *r, int y, int x, int n);                    /* n pixels from I, J, Z, dZ, lv */
+const DWORD *rx_sample(RXRS *r, int s, int n);                /* stage s along the line, in a buffer of its own */
+void rx_sample_at(RXRS *r, int s, const int *U, const int *V, DWORD *o, int n);                 /* ... at places of its own (texels of level 0, 16.16) */
+DWORD rx_sample_dir(RXRS *r, int s, float x, float y, float z);                                  /* ... of a cube, in that direction */
 float rx_fogf(const RXRS *r, float w);                        /* 0 all fog .. 1 none, at depth w */
 #define RX_ZSCALE 2147483391.0                                /* depth 1; the upper half of zc, zx, zy, Z, dZ counts these */
 void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st);  /* flags: 1 target 2 depth 4 stencil */
@@ -212,7 +218,7 @@ void rx_rec_draw(RXDEV *d, int prim, UINT count, const RXSRC *s, const void *idx
 /* dxsh.c: vertex and pixel shaders */
 struct RXSH {
     RXOBJ o; int ps; DWORD handle; DWORD *fn; int nfn;      /* fn: the tokens, nfn DWORDs with the end mark; NULL: a declaration only (Direct3D 8) */
-    RXDECL *decl; DWORD *dtok; int ndtok; BYTE reg[32]; float c[96][4]; BYTE cset[96];         /* Direct3D 8: the declaration belongs to it; reg: input register of its elements; constants set with it */
+    RXDECL *decl; DWORD *dtok; int ndtok; BYTE reg[32]; float c[96][4]; BYTE cset[96]; void *prog;         /* Direct3D 8: the declaration belongs to it; reg: input register of its elements; constants set with it */
     RXSH *next;
 };
 HRESULT rx_sh_new(RXDEV *d, int ps, const DWORD *fn, const void *vt, RXSH **o);

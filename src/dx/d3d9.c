@@ -8,7 +8,9 @@
  * occlusion queries, more than one swap chain or render target.
  */
 #include <math.h>
+#include <stdlib.h>
 #include "dxd3d.h"
+#include "dxsh.h"
 #include "rexlegacy.h"
 
 #define D3D9_API HRESULT STDMETHODCALLTYPE
@@ -44,6 +46,10 @@ void rx_caps(D3DCAPS9 *c)
     c->MaxPrimitiveCount = 0xFFFFF; c->MaxVertexIndex = 0xFFFFFF; c->MaxStreams = 16; c->MaxStreamStride = 508;
     c->DevCaps2 = D3DDEVCAPS2_STREAMOFFSET | D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES | D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET;
     c->NumberOfAdaptersInGroup = 1; c->DeclTypes = 0x3FF; c->NumSimultaneousRTs = 1;
+    /* Shaders: as far as dxvs.c goes.  REX_DXVS=<version, 0 11 20> tells a program less. */
+    { char b[8]; int v = GetEnvironmentVariableA("REX_DXVS", b, sizeof b) ? atoi(b) : 20;
+      c->VertexShaderVersion = D3DVS_VERSION(v >= 20 ? 2 : v >= 11 ? 1 : 0, v >= 20 ? 0 : v >= 11 ? 1 : 0); c->MaxVertexShaderConst = v >= 11 ? 256 : 0; if (v >= 20) { c->VS20Caps.NumTemps = 12; c->VS20Caps.StaticFlowControlDepth = 1; } }
+    { char b[8]; int v = GetEnvironmentVariableA("REX_DXPS", b, sizeof b) ? atoi(b) : 14; c->PixelShaderVersion = D3DPS_VERSION(v >= 11 ? 1 : 0, v >= 14 ? 4 : v >= 11 ? v - 10 : 0); c->PixelShader1xMaxValue = v >= 11 ? 8.0f : 0; }
     c->StretchRectFilterCaps = D3DPTFILTERCAPS_MINFPOINT | D3DPTFILTERCAPS_MINFLINEAR | D3DPTFILTERCAPS_MAGFPOINT | D3DPTFILTERCAPS_MAGFLINEAR;
 }
 /* the display modes a program may choose: the usual ones (shown in a window
@@ -182,6 +188,15 @@ static D3D9_API vd_GetDeclaration(IDirect3DVertexDeclaration9 *T, D3DVERTEXELEME
     return D3D_OK;
 }
 static const IDirect3DVertexDeclaration9Vtbl v_vd = { vd_QI, vd_AddRef, vd_Release, vd_GetDevice, vd_GetDeclaration };
+
+/* ---- shaders (the work: dxsh.c, dxvs.c) ---------------------------------------------------- */
+static HRESULT code(RXSH *s, void *p, UINT *n) { if (!n) return HR_BAD; if (p && *n < (UINT)s->nfn * 4) return HR_BAD; *n = (UINT)s->nfn * 4; if (p) memcpy(p, s->fn, *n); return D3D_OK; }
+UNK(vs, IDirect3DVertexShader9, &IID_IDirect3DVertexShader9, NULL, NULL) GDEV(vs, IDirect3DVertexShader9)
+static D3D9_API vs_GetFunction(IDirect3DVertexShader9 *T, void *p, UINT *n) { return code((RXSH *)T, p, n); }
+static const IDirect3DVertexShader9Vtbl v_vs = { vs_QI, vs_AddRef, vs_Release, vs_GetDevice, vs_GetFunction };
+UNK(ps, IDirect3DPixelShader9, &IID_IDirect3DPixelShader9, NULL, NULL) GDEV(ps, IDirect3DPixelShader9)
+static D3D9_API ps_GetFunction(IDirect3DPixelShader9 *T, void *p, UINT *n) { return code((RXSH *)T, p, n); }
+static const IDirect3DPixelShader9Vtbl v_ps = { ps_QI, ps_AddRef, ps_Release, ps_GetDevice, ps_GetFunction };
 
 /* ---- state blocks ------------------------------------------------------------------------------ */
 UNK(sb, IDirect3DStateBlock9, &IID_IDirect3DStateBlock9, NULL, NULL) GDEV(sb, IDirect3DStateBlock9)
@@ -363,9 +378,9 @@ static D3D9_API dv_SetDecl(IDirect3DDevice9 *T, IDirect3DVertexDeclaration9 *v) 
 static D3D9_API dv_GetDecl(IDirect3DDevice9 *T, IDirect3DVertexDeclaration9 **o) { DEV(T); if (!o) return HR_BAD; *o = (IDirect3DVertexDeclaration9 *)d->s.decl; if (*o) rx_addref(*o); return D3D_OK; }
 static D3D9_API dv_SetFVF(IDirect3DDevice9 *T, DWORD f) { DEV(T); return f ? rx_fvf(d, f, &v_vd) : D3D_OK; }
 static D3D9_API dv_GetFVF(IDirect3DDevice9 *T, DWORD *f) { DEV(T); if (!f) return HR_BAD; *f = d->s.fvf; return D3D_OK; }
-static D3D9_API dv_MkVS(IDirect3DDevice9 *T, CONST DWORD *f, IDirect3DVertexShader9 **o) { (void)T; (void)f; if (o) *o = NULL; rx_once("a vertex shader"); return HR_BAD; }
-static D3D9_API dv_SetVS(IDirect3DDevice9 *T, IDirect3DVertexShader9 *s) { DEV(T); if (s) return HR_BAD; MK(vs); return D3D_OK; }
-static D3D9_API dv_GetVS(IDirect3DDevice9 *T, IDirect3DVertexShader9 **o) { (void)T; if (!o) return HR_BAD; *o = NULL; return D3D_OK; }
+static D3D9_API dv_MkVS(IDirect3DDevice9 *T, CONST DWORD *f, IDirect3DVertexShader9 **o) { DEV(T); RXSH *s; HRESULT h; if (!f || !o) return HR_BAD; *o = NULL; h = rx_sh_new(d, 0, f, &v_vs, &s); if (h == D3D_OK) *o = (IDirect3DVertexShader9 *)s; return h; }
+static D3D9_API dv_SetVS(IDirect3DDevice9 *T, IDirect3DVertexShader9 *s) { DEV(T); rx_bind(&ST->vs, (RXOBJ *)s); MK(vs); return D3D_OK; }
+static D3D9_API dv_GetVS(IDirect3DDevice9 *T, IDirect3DVertexShader9 **o) { DEV(T); if (!o) return HR_BAD; *o = (IDirect3DVertexShader9 *)d->s.vs; if (*o) rx_addref(*o); return D3D_OK; }
 #define CONSTS(NAME, TY, CTY, F, N, W) \
     static D3D9_API dv_Set##NAME(IDirect3DDevice9 *T, UINT s, CONST CTY *v, UINT n) { DEV(T); UINT i; if (!v || s + n > N) return HR_BAD; memcpy((TY *)ST->F + s * W, v, n * W * sizeof(TY)); for (i = 0; i < n; i++) { MK(F[s + i]); } return D3D_OK; } \
     static D3D9_API dv_Get##NAME(IDirect3DDevice9 *T, UINT s, CTY *v, UINT n) { DEV(T); if (!v || s + n > N) return HR_BAD; memcpy(v, (TY *)d->s.F + s * W, n * W * sizeof(TY)); return D3D_OK; }
@@ -376,9 +391,9 @@ static D3D9_API dv_SetFreq(IDirect3DDevice9 *T, UINT i, UINT f) { DEV(T); if (i 
 static D3D9_API dv_GetFreq(IDirect3DDevice9 *T, UINT i, UINT *f) { DEV(T); if (i >= 16 || !f) return HR_BAD; *f = d->s.str[i].freq; return D3D_OK; }
 static D3D9_API dv_SetIB(IDirect3DDevice9 *T, IDirect3DIndexBuffer9 *b) { DEV(T); rx_bind((RXOBJ **)&ST->ib, (RXOBJ *)b); MK(ib); return D3D_OK; }
 static D3D9_API dv_GetIB(IDirect3DDevice9 *T, IDirect3DIndexBuffer9 **o) { DEV(T); if (!o) return HR_BAD; *o = (IDirect3DIndexBuffer9 *)d->s.ib; if (*o) rx_addref(*o); return D3D_OK; }
-static D3D9_API dv_MkPS(IDirect3DDevice9 *T, CONST DWORD *f, IDirect3DPixelShader9 **o) { (void)T; (void)f; if (o) *o = NULL; rx_once("a pixel shader"); return HR_BAD; }
-static D3D9_API dv_SetPS(IDirect3DDevice9 *T, IDirect3DPixelShader9 *s) { DEV(T); if (s) return HR_BAD; MK(ps); return D3D_OK; }
-static D3D9_API dv_GetPS(IDirect3DDevice9 *T, IDirect3DPixelShader9 **o) { (void)T; if (!o) return HR_BAD; *o = NULL; return D3D_OK; }
+static D3D9_API dv_MkPS(IDirect3DDevice9 *T, CONST DWORD *f, IDirect3DPixelShader9 **o) { DEV(T); RXSH *s; HRESULT h; if (!f || !o) return HR_BAD; *o = NULL; h = rx_sh_new(d, 1, f, &v_ps, &s); if (h == D3D_OK) *o = (IDirect3DPixelShader9 *)s; return h; }
+static D3D9_API dv_SetPS(IDirect3DDevice9 *T, IDirect3DPixelShader9 *s) { DEV(T); rx_bind(&ST->ps, (RXOBJ *)s); MK(ps); return D3D_OK; }
+static D3D9_API dv_GetPS(IDirect3DDevice9 *T, IDirect3DPixelShader9 **o) { DEV(T); if (!o) return HR_BAD; *o = (IDirect3DPixelShader9 *)d->s.ps; if (*o) rx_addref(*o); return D3D_OK; }
 static D3D9_API dv_RectP(IDirect3DDevice9 *T, UINT h, CONST float *s, CONST D3DRECTPATCH_INFO *i) { (void)T; (void)h; (void)s; (void)i; return HR_BAD; }
 static D3D9_API dv_TriP(IDirect3DDevice9 *T, UINT h, CONST float *s, CONST D3DTRIPATCH_INFO *i) { (void)T; (void)h; (void)s; (void)i; return HR_BAD; }
 static D3D9_API dv_DelP(IDirect3DDevice9 *T, UINT h) { (void)T; (void)h; return HR_BAD; }
@@ -440,7 +455,7 @@ static D3D9_API d9_MkDev(IDirect3D9 *T, UINT a, D3DDEVTYPE t, HWND w, DWORD f, D
 }
 static const IDirect3D9Vtbl v_d9 = { d9_QI, d9_AddRef, d9_Release, d9_RegSW, d9_Count, d9_Ident, d9_ModeCount, d9_Modes, d9_Mode, d9_ChkType, d9_ChkFmt, d9_ChkMS, d9_ChkDS, d9_ChkConv, d9_Caps, d9_Mon, d9_MkDev };
 const RXTAB rx_tabs_d9[] = { RXTAB_OF(v_d9, "IDirect3D9"), RXTAB_OF(v_dv, "IDirect3DDevice9"), RXTAB_OF(v_sf, "IDirect3DSurface9"), RXTAB_OF(v_tx, "IDirect3DTexture9"), RXTAB_OF(v_cx, "IDirect3DCubeTexture9"), RXTAB_OF(v_vb, "IDirect3DVertexBuffer9"), RXTAB_OF(v_ib, "IDirect3DIndexBuffer9"),
-    RXTAB_OF(v_vd, "IDirect3DVertexDeclaration9"), RXTAB_OF(v_sb, "IDirect3DStateBlock9"), RXTAB_OF(v_qu, "IDirect3DQuery9"), RXTAB_OF(v_sw, "IDirect3DSwapChain9"), { NULL, 0, NULL } };
+    RXTAB_OF(v_vd, "IDirect3DVertexDeclaration9"), RXTAB_OF(v_vs, "IDirect3DVertexShader9"), RXTAB_OF(v_ps, "IDirect3DPixelShader9"), RXTAB_OF(v_sb, "IDirect3DStateBlock9"), RXTAB_OF(v_qu, "IDirect3DQuery9"), RXTAB_OF(v_sw, "IDirect3DSwapChain9"), { NULL, 0, NULL } };
 IDirect3D9 *WINAPI rxe_Direct3DCreate9(UINT sdk)
 {
     if ((sdk & 0x7FFFFFFFUL) != 32 && (sdk & 0x7FFFFFFFUL) != 31) return NULL;

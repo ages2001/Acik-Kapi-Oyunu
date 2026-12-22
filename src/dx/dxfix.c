@@ -230,7 +230,8 @@ int rx_fix_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXGEO *g
             k = r->act[i];
             if (k < r->ad + 4) { j = k - r->ad; m = BYTEAT(a->dc, j) << 16; plane(f, k, g, m, (BYTEAT(b->dc, j) << 16) - m, (BYTEAT(c->dc, j) << 16) - m); }
             else if (k < r->ta) {
-                if (k == r->af) { m = rx_f2i(a->s[3] * r->mul[k]); plane(f, k, g, m, rx_f2i(b->s[3] * r->mul[k]) - m, rx_f2i(c->s[3] * r->mul[k]) - m); }
+                if (k >= r->rawat) { const int i4 = r->al[k]; const float w = r->mul[k]; m = rx_f2i(((const float *)a)[i4] * w); plane(f, k, g, m, rx_f2i(((const float *)b)[i4] * w) - m, rx_f2i(((const float *)c)[i4] * w) - m); }
+                else if (k == r->af) { m = rx_f2i(a->s[3] * r->mul[k]); plane(f, k, g, m, rx_f2i(b->s[3] * r->mul[k]) - m, rx_f2i(c->s[3] * r->mul[k]) - m); }
                 else { j = k - r->as; m = BYTEAT(a->sc, j) << 16; plane(f, k, g, m, (BYTEAT(b->sc, j) << 16) - m, (BYTEAT(c->sc, j) << 16) - m); }
             } else if (r->solid) { if (k == r->ta) plane(f, k, g, a->U, b->U - a->U, c->U - a->U); else plane(f, k, g, a->V, b->V - a->V, c->V - a->V); }
             else { m = rx_f2i(t[k][0] * 65536.0f); plane(f, k, g, m, rx_f2i(t[k][1] * 65536.0f) - m, rx_f2i(t[k][2] * 65536.0f) - m); }
