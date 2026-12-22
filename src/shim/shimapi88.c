@@ -331,11 +331,11 @@ void rexsh_menu_fix(HMENU m, const void *tmpl, DWORD size)
 int rexsh_menu_override(const char *name)
 {
     if (!nt3x88()) return 0;
-    return !lstrcmpA(name, "InsertMenuW") || !lstrcmpA(name, "InsertMenuA") || !lstrcmpA(name, "AppendMenuW") ||
-           !lstrcmpA(name, "AppendMenuA") || !lstrcmpA(name, "ModifyMenuW") || !lstrcmpA(name, "ModifyMenuA") ||
-           !lstrcmpA(name, "InsertMenuItemW") || !lstrcmpA(name, "InsertMenuItemA") ||
-           !lstrcmpA(name, "SetMenuItemInfoW") || !lstrcmpA(name, "SetMenuItemInfoA") ||
-           !lstrcmpA(name, "GetMenuStringW") || !lstrcmpA(name, "GetMenuStringA") || !lstrcmpA(name, "GetMenuState") ||
-           !lstrcmpA(name, "CheckMenuItem") || !lstrcmpA(name, "EnableMenuItem") ||
-           !lstrcmpA(name, "TrackPopupMenu") || !lstrcmpA(name, "TrackPopupMenuEx");       /* shimapi150.c */
+    return !rexl_ncmp(name, "InsertMenuW") || !rexl_ncmp(name, "InsertMenuA") || !rexl_ncmp(name, "AppendMenuW") ||
+           !rexl_ncmp(name, "AppendMenuA") || !rexl_ncmp(name, "ModifyMenuW") || !rexl_ncmp(name, "ModifyMenuA") ||
+           !rexl_ncmp(name, "InsertMenuItemW") || !rexl_ncmp(name, "InsertMenuItemA") ||
+           !rexl_ncmp(name, "SetMenuItemInfoW") || !rexl_ncmp(name, "SetMenuItemInfoA") ||
+           !rexl_ncmp(name, "GetMenuStringW") || !rexl_ncmp(name, "GetMenuStringA") || !rexl_ncmp(name, "GetMenuState") ||
+           !rexl_ncmp(name, "CheckMenuItem") || !rexl_ncmp(name, "EnableMenuItem") ||
+           !rexl_ncmp(name, "TrackPopupMenu") || !rexl_ncmp(name, "TrackPopupMenuEx");       /* shimapi150.c */
 }

@@ -107,5 +107,5 @@ LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX87_SEND send)
 /* DefSubclassProc on NT 3.x: REXSHIM's (shimapi19.c), for WM_PRINT */
 int rexsh_defsub_override(const char *name)
 {
-    return rexsh_nt3x87() && !lstrcmpA(name, "DefSubclassProc");
+    return rexsh_nt3x87() && !rexl_ncmp(name, "DefSubclassProc");
 }

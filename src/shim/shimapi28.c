@@ -25,10 +25,19 @@
  * snapshot.  If the windows behind change while the popup is open, its
  * transparent and half-transparent parts keep showing the old content until
  * it is shown again.  Mouse clicks on fully transparent parts go to the
- * popup, not through it.  SetLayeredWindowAttributes (one alpha for a whole
- * ordinary window) is not emulated.
+ * popup, not through it.
  *
- *   user32    UpdateLayeredWindow
+ * SetLayeredWindowAttributes is about an ordinary window that paints itself:
+ *   - a colour key: after the window painted, its pixels of that colour are
+ *     put back to the backdrop (shaped splash screens and skins; controls in
+ *     the window paint on their own and are not looked at);
+ *   - one alpha for the whole window: below 16 the window is not drawn at all
+ *     and the screen behind stays - programs keep windows at 0 to catch the
+ *     mouse, and fade windows in from 0; from 16 up it is drawn solid, as
+ *     Windows itself does in display modes that cannot blend.
+ *
+ *   user32    UpdateLayeredWindow SetLayeredWindowAttributes
+ *             GetLayeredWindowAttributes
  */
 #include <windows.h>
 #include <string.h>
@@ -62,7 +71,11 @@ typedef struct {
     BYTE *back;                 /* backdrop, 24-bit bottom-up DIB rows, or NULL */
     DWORD *pic; int pw, ph;     /* the program's picture, top-down BGRA, as handed over */
     BYTE mode, calpha; COLORREF key; BYTE peralpha;
+    BYTE attr, aalpha; COLORREF akey; DWORD aflags;            /* SetLayeredWindowAttributes: set, its values */
 } LW28;
+#define LWA_COLORKEY28 1
+#define LWA_ALPHA28    2
+#define UNSEEN28(e) ((e)->attr && ((e)->aflags & LWA_ALPHA28) && (e)->aalpha < 16)
 
 #define LW_MAX 24
 static LW28 g_lw[LW_MAX];
@@ -188,6 +201,30 @@ static void present28(LW28 *e)
     HeapFree(GetProcessHeap(), 0, out);
 }
 
+/* the backdrop on the window: all of it, or where the window has its key colour */
+static void attr28(LW28 *e, int whole)
+{
+    RECT wr; int w, h, x, y, any = 0; BYTE *cur; DWORD st; HDC dc; BITMAPINFOHEADER bi; COLORREF k; BYTE kb, kg, kr;
+    if (!e->attr || !IsWindowVisible(e->h) || !GetWindowRect(e->h, &wr)) return;
+    if (!whole && !(e->aflags & LWA_COLORKEY28)) return;
+    w = wr.right - wr.left; h = wr.bottom - wr.top;
+    if (w <= 0 || h <= 0 || !e->back || e->x != wr.left || e->y != wr.top || e->w != w || e->hgt != h) return;      /* no backdrop of this place */
+    if ((dc = GetWindowDC(e->h)) == NULL) return;
+    st = stride24(w); bih24(&bi, w, h);
+    if (whole) SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, e->back, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+    else if ((cur = grab28(wr.left, wr.top, w, h)) != NULL) {
+        k = GetNearestColor(dc, e->akey); if (k == CLR_INVALID) k = e->akey;
+        kb = GetBValue(k); kg = GetGValue(k); kr = GetRValue(k);
+        for (y = 0; y < h; y++) {
+            BYTE *d = cur + (DWORD)y * st; const BYTE *b = e->back + (DWORD)y * st;
+            for (x = 0; x < w; x++, d += 3, b += 3) if (d[0] == kb && d[1] == kg && d[2] == kr) { d[0] = b[0]; d[1] = b[1]; d[2] = b[2]; any = 1; }
+        }
+        if (any) SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, cur, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+        HeapFree(GetProcessHeap(), 0, cur);
+    }
+    ReleaseDC(e->h, dc);
+}
+
 static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     LW28 *e; WNDPROC old = NULL; int wide = 0; LRESULT r;
@@ -211,6 +248,12 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
         RECT wr;
         if (GetWindowRect(h, &wr)) backdrop28(e, wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top, 1);
     }
+    if (e && UNSEEN28(e)) {                           /* alpha 0: nothing of it is drawn */
+        if (m == WM_PAINT) { unlock28(); ValidateRect(h, NULL); return 0; }
+        if (m == WM_ERASEBKGND) { unlock28(); return 1; }
+        if (m == WM_NCPAINT) { unlock28(); return 0; }
+        if (m == WM_NCACTIVATE) { unlock28(); return TRUE; }
+    }
     unlock28();
     if (!old) return wide ? DefWindowProcW(h, m, wp, lp) : DefWindowProcA(h, m, wp, lp);
     if (m == WM_NCDESTROY) {
@@ -228,9 +271,51 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
         (m == WM_SHOWWINDOW && wp)) {
         lock28();
         e = find28(h, 0);
-        if (e) present28(e);
+        if (e && e->attr) attr28(e, 0);
+        else if (e) present28(e);
         unlock28();
     }
+    return r;
+}
+
+REXAPI BOOL WINAPI rex_SetLayeredWindowAttributes(HWND h, COLORREF key, BYTE alpha, DWORD fl)
+{
+    typedef BOOL (WINAPI *P)(HWND, COLORREF, BYTE, DWORD);
+    P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetLayeredWindowAttributes");
+    LW28 *e; int was, is; DWORD pid = 0;
+    if (n) return n(h, key, alpha, fl);
+    if (!h || !IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
+    if (fl & ~3UL) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }     /* (Windows 8 is the first with layered children) */
+    GetWindowThreadProcessId(h, &pid);
+    if (pid && pid != GetCurrentProcessId()) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
+    lock28();
+    e = find28(h, 1);
+    if (!e) { unlock28(); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    if (!e->old) {
+        e->wide = !(GetVersion() & 0x80000000UL) && IsWindowUnicode(h);
+        e->old = (WNDPROC)SETPROC28(h, e->wide, proc28);
+        if (!e->old) { free28(e); unlock28(); SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
+    }
+    was = UNSEEN28(e);
+    e->attr = 1; e->akey = key; e->aflags = fl; if (fl & LWA_ALPHA28) e->aalpha = alpha; else e->aalpha = 255;
+    is = UNSEEN28(e);
+    if (is && !was) attr28(e, 1);                     /* it was there: the screen behind comes back */
+    unlock28();
+    if (IsWindowVisible(h) && ((was && !is) || (!is && (fl & LWA_COLORKEY28))))
+        RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+    return TRUE;
+}
+REXAPI BOOL WINAPI rex_GetLayeredWindowAttributes(HWND h, COLORREF *key, BYTE *alpha, DWORD *fl)
+{
+    typedef BOOL (WINAPI *P)(HWND, COLORREF *, BYTE *, DWORD *);
+    P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "GetLayeredWindowAttributes"); LW28 *e; BOOL r = FALSE;
+    if (n) return n(h, key, alpha, fl);
+    lock28();
+    e = find28(h, 0);
+    if (e && e->attr) { if (key) *key = e->akey; if (alpha) *alpha = e->aalpha; if (fl) *fl = e->aflags; r = TRUE; }
+    unlock28();
+    if (!r) SetLastError(ERROR_INVALID_PARAMETER);    /* not set, or UpdateLayeredWindow's window */
     return r;
 }
 
@@ -312,6 +397,7 @@ REXAPI BOOL WINAPI rex_UpdateLayeredWindow(HWND h, HDC d, POINT *p, SIZE *s, HDC
     lock28();
     e = find28(h, 0);
     if (!e) { unlock28(); HeapFree(GetProcessHeap(), 0, pic); return TRUE; }      /* destroyed meanwhile */
+    e->attr = 0;
     if (e->pic) HeapFree(GetProcessHeap(), 0, e->pic);
     e->pic = pic; e->pw = nw; e->ph = nh;
     e->mode = (BYTE)((f & ULW_COLORKEY28) ? ULW_COLORKEY28 : (f & ULW_ALPHA28) ? ULW_ALPHA28 : ULW_OPAQUE28);

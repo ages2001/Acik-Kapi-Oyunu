@@ -747,13 +747,13 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
 int rexsh_devpath_override(const char *name)
 {
     int i;
-    if (stor26() && !lstrcmpA(name, "DeviceIoControl")) return 1;     /* NT 3.x and 4.0 */
+    if (stor26() && !rexl_ncmp(name, "DeviceIoControl")) return 1;     /* NT 3.x and 4.0 */
     if (is9x26())                                    /* positioned I/O, drive handles; the pipe names: shimapi30.c */
-        return !lstrcmpA(name, "ReadFile") || !lstrcmpA(name, "WriteFile") || !lstrcmpA(name, "DeviceIoControl");
+        return !rexl_ncmp(name, "ReadFile") || !rexl_ncmp(name, "WriteFile") || !rexl_ncmp(name, "DeviceIoControl");
     if (!old26()) return 0;
-    if (!lstrcmpA(name, "ReadFile") || !lstrcmpA(name, "WriteFile")) return 1;
-    if (!lstrcmpA(name, "ConnectNamedPipe") || !lstrcmpA(name, "CloseHandle")) return 1;
+    if (!rexl_ncmp(name, "ReadFile") || !rexl_ncmp(name, "WriteFile")) return 1;
+    if (!rexl_ncmp(name, "ConnectNamedPipe") || !rexl_ncmp(name, "CloseHandle")) return 1;
     for (i = 0; i < (int)(sizeof NAMES26 / sizeof NAMES26[0]); i++)
-        if (!lstrcmpA(name, NAMES26[i])) return 1;
+        if (!rexl_ncmp(name, NAMES26[i])) return 1;
     return 0;
 }

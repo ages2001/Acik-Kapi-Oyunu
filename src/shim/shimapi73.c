@@ -92,7 +92,7 @@ REXAPI int WINAPI rex_lstrcmpiA(LPCSTR a, LPCSTR b)
 int rexsh_cmp_override(const char *name)
 {
     static int old = -1;
-    if (lstrcmpA(name, "lstrcmpiW") && lstrcmpA(name, "lstrcmpiA") && lstrcmpA(name, "CompareStringW") && lstrcmpA(name, "CompareStringA")) return 0;
+    if (rexl_ncmp(name, "lstrcmpiW") && rexl_ncmp(name, "lstrcmpiA") && rexl_ncmp(name, "CompareStringW") && rexl_ncmp(name, "CompareStringA")) return 0;
     if (old < 0) old = !(GetVersion() & 0x80000000UL) && lstrcmpiA(" ", "\r") == 0;
     return old;
 }

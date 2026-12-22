@@ -335,13 +335,13 @@ REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 int rexsh_wndproc_override(const char *name)
 {
     if (!nt3x80()) return 0;
-    return !lstrcmpA(name, "SetWindowLongW") || !lstrcmpA(name, "SetWindowLongA") ||
-           !lstrcmpA(name, "GetWindowLongW") || !lstrcmpA(name, "GetWindowLongA") ||
-           !lstrcmpA(name, "SetClassLongW") || !lstrcmpA(name, "SetClassLongA") ||
-           !lstrcmpA(name, "RegisterClassW") || !lstrcmpA(name, "RegisterClassA") ||
-           !lstrcmpA(name, "RegisterClassExW") || !lstrcmpA(name, "RegisterClassExA") ||
-           !lstrcmpA(name, "GetClassInfoW") || !lstrcmpA(name, "GetClassInfoA") ||
-           !lstrcmpA(name, "GetClassInfoExW") || !lstrcmpA(name, "GetClassInfoExA") ||
-           !lstrcmpA(name, "UnregisterClassW") || !lstrcmpA(name, "UnregisterClassA") ||
-           !lstrcmpA(name, "DefWindowProcW") || !lstrcmpA(name, "DefWindowProcA");
+    return !rexl_ncmp(name, "SetWindowLongW") || !rexl_ncmp(name, "SetWindowLongA") ||
+           !rexl_ncmp(name, "GetWindowLongW") || !rexl_ncmp(name, "GetWindowLongA") ||
+           !rexl_ncmp(name, "SetClassLongW") || !rexl_ncmp(name, "SetClassLongA") ||
+           !rexl_ncmp(name, "RegisterClassW") || !rexl_ncmp(name, "RegisterClassA") ||
+           !rexl_ncmp(name, "RegisterClassExW") || !rexl_ncmp(name, "RegisterClassExA") ||
+           !rexl_ncmp(name, "GetClassInfoW") || !rexl_ncmp(name, "GetClassInfoA") ||
+           !rexl_ncmp(name, "GetClassInfoExW") || !rexl_ncmp(name, "GetClassInfoExA") ||
+           !rexl_ncmp(name, "UnregisterClassW") || !rexl_ncmp(name, "UnregisterClassA") ||
+           !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA");
 }

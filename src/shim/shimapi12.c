@@ -293,76 +293,7 @@ REXAPI DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data)
     return 0;
 }
 
-/* QueueUserWorkItem: one thread per item (no pool before NT 5) */
-typedef struct { LPTHREAD_START_ROUTINE fn; PVOID ctx; } RX12_WI;
-static DWORD WINAPI wi12(LPVOID p)
-{
-    RX12_WI w = *(RX12_WI *)p;
-    free12(p);
-    return w.fn(w.ctx);
-}
-REXAPI BOOL WINAPI rex_QueueUserWorkItem(LPTHREAD_START_ROUTINE fn, PVOID ctx, ULONG fl)
-{
-    typedef BOOL (WINAPI *P)(LPTHREAD_START_ROUTINE, PVOID, ULONG);
-    P h = (P)K32("QueueUserWorkItem");
-    RX12_WI *w; HANDLE t; DWORD id;
-    if (h) return h(fn, ctx, fl);
-    w = (RX12_WI *)HeapAlloc(GetProcessHeap(), 0, sizeof *w);
-    if (!w) return FALSE;
-    w->fn = fn; w->ctx = ctx;
-    t = CreateThread(NULL, 0, wi12, w, 0, &id);
-    if (!t) { free12(w); return FALSE; }
-    CloseHandle(t);
-    return TRUE;
-}
-
-/* CreateTimerQueueTimer: a thread per timer, waiting on its own event */
-typedef VOID (CALLBACK *RX12_WAITCB)(PVOID, BOOLEAN);
-typedef struct { RX12_WAITCB cb; PVOID ctx; DWORD due, period; HANDLE stop, th; } RX12_TQT;
-static DWORD WINAPI tqt12(LPVOID p)
-{
-    RX12_TQT *t = (RX12_TQT *)p;
-    DWORD wait = t->due;
-    for (;;) {
-        if (WaitForSingleObject(t->stop, wait) != WAIT_TIMEOUT) break;
-        t->cb(t->ctx, TRUE);
-        if (!t->period) break;
-        wait = t->period;
-    }
-    return 0;
-}
-REXAPI BOOL WINAPI rex_CreateTimerQueueTimer(PHANDLE out, HANDLE q, RX12_WAITCB cb, PVOID ctx, DWORD due, DWORD per, ULONG fl)
-{
-    typedef BOOL (WINAPI *P)(PHANDLE, HANDLE, RX12_WAITCB, PVOID, DWORD, DWORD, ULONG);
-    P h = (P)K32("CreateTimerQueueTimer");
-    RX12_TQT *t; DWORD id;
-    if (h) return h(out, q, cb, ctx, due, per, fl);
-    if (!out || !cb) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    t = (RX12_TQT *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
-    if (!t) return FALSE;
-    t->cb = cb; t->ctx = ctx; t->due = due; t->period = per;
-    t->stop = CreateEventA(NULL, TRUE, FALSE, NULL);
-    t->th = t->stop ? CreateThread(NULL, 0, tqt12, t, 0, &id) : NULL;
-    if (!t->th) { if (t->stop) CloseHandle(t->stop); free12(t); return FALSE; }
-    *out = (HANDLE)t;
-    return TRUE;
-}
-/* the matching delete: REXSHIM's timers are RX12_TQT, the host's are not */
-REXAPI BOOL WINAPI rex_DeleteTimerQueueTimer(HANDLE q, HANDLE tm, HANDLE ev)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, HANDLE, HANDLE);
-    P h = (P)K32("DeleteTimerQueueTimer");
-    RX12_TQT *t = (RX12_TQT *)tm;
-    if (h && K32("CreateTimerQueueTimer")) return h(q, tm, ev);   /* the host made it */
-    if (!t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    SetEvent(t->stop);
-    if (ev != NULL) WaitForSingleObject(t->th, INFINITE);   /* INVALID_HANDLE_VALUE: wait */
-    CloseHandle(t->th); CloseHandle(t->stop);
-    free12(t);
-    if (ev && ev != INVALID_HANDLE_VALUE) SetEvent(ev);
-    return TRUE;
-}
-
+/* QueueUserWorkItem and the timer queues: shimapi114.c */
 /* Process32First / Next: shimapi29.c (Toolhelp) */
 REXAPI BOOL WINAPI rex_BaseCheckAppcompatCache(LPCWSTR a, HANDLE f, PVOID e, PULONG r)
 { (void)a; (void)f; (void)e; if (r) *r = 0; return TRUE; }
@@ -1325,7 +1256,7 @@ REXAPI HDC WINAPI rex_CreateICW(LPCWSTR drv, LPCWSTR dev, LPCWSTR port, const DE
 /* asked by RexWantsOverride (shimapi17.c) */
 int rexsh_dispdc_override(const char *name)
 {
-    if (lstrcmpA(name, "CreateDCA") && lstrcmpA(name, "CreateDCW") && lstrcmpA(name, "CreateICA") && lstrcmpA(name, "CreateICW"))
+    if (rexl_ncmp(name, "CreateDCA") && rexl_ncmp(name, "CreateDCW") && rexl_ncmp(name, "CreateICA") && rexl_ncmp(name, "CreateICW"))
         return 0;
     return U32("GetMonitorInfoA") == NULL;
 }

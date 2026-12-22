@@ -475,7 +475,7 @@ int rexsh_glyph_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "ExtTextOutW") || !lstrcmpA(name, "ExtTextOutA"))) return 1;   /* NT 4.0: ETO_PDY only */
-    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "GetGlyphOutlineW") || !lstrcmpA(name, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(name, "ExtTextOutW") || !rexl_ncmp(name, "ExtTextOutA"))) return 1;   /* NT 4.0: ETO_PDY only */
+    if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(name, "GetGlyphOutlineW") || !rexl_ncmp(name, "GetGlyphOutlineA"))) return 1;
     return 0;
 }

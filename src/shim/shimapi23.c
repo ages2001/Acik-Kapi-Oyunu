@@ -360,8 +360,8 @@ REXAPI BOOL WINAPI rex_SystemParametersInfoW(UINT a, UINT par, PVOID pv, UINT in
 int rexsh_spi_override(const char *name)
 {
     static int old = -1;
-    if (lstrcmpA(name, "SystemParametersInfoA") && lstrcmpA(name, "SystemParametersInfoW")) return 0;
-    if (GetVersion() & 0x80000000UL) return lstrcmpA(name, "SystemParametersInfoA") == 0;   /* 9x: the W twin is REXUNI's */
+    if (rexl_ncmp(name, "SystemParametersInfoA") && rexl_ncmp(name, "SystemParametersInfoW")) return 0;
+    if (GetVersion() & 0x80000000UL) return rexl_ncmp(name, "SystemParametersInfoA") == 0;   /* 9x: the W twin is REXUNI's */
     if (old < 0) { BOOL b = FALSE; old = !SystemParametersInfoA(0x1042, 0, &b, 0); }
     return old;
 }

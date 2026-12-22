@@ -317,6 +317,6 @@ int rexsh_fback_override(const char *name)
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     int i;
     if (!nt3_148()) return 0;
-    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(name, n[i])) return 1;
+    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(name, n[i])) return 1;
     return 0;
 }

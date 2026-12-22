@@ -21,6 +21,7 @@ MGX86="$OBJ/mgx86"
 BIN="$HERE/bin"
 INC="-Iinclude -Isrc/common"
 mkdir -p "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"
+[ "$REX_HAVE_MINGW32" = 1 ] || rm -f "$OBJ"/x86-*.o        # (checkconv.py reads them: no stale ones)
 
 COMMON_SRC="src/common/rexos.c src/common/rexini.c src/common/rexstr.c src/common/rexlog.c"
 
@@ -257,7 +258,7 @@ build_core() {
         # REXCORE for NT 3.1: exact exports via the wdis-derived EXPORT list.
         wc_cc "$dir/rexcore.c" >/dev/null
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexcore_nt.exp" "$OBJ/nt31-rexcore.obj" 2>/dev/null
-        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
+        wlink SYS nt_dll op quiet op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
             file {"$OBJ/nt31-rexcore.obj" $co} @"$OBJ/rexcore_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXCORE link issue"
         [ -f "$BIN/x86/REXCORE.dll" ] && say x86 dll "REXCORE.dll"
@@ -528,7 +529,8 @@ case "${1:-all}" in
     common) build_common; exit 0;;
     all)    # start from empty output folders so a failed step can never leave a
             # stale binary behind to be shipped
-            rm -rf "$BIN/x86" "$BIN/x64" "$MGX86"; mkdir -p "$BIN/x86" "$BIN/x64" "$MGX86"
+            # (QUICK=1 does not build the x64 files: they stay)
+            rm -rf "$BIN/x86" "$MGX86"; [ "${QUICK:-0}" = 1 ] || rm -rf "$BIN/x64"; mkdir -p "$BIN/x86" "$BIN/x64" "$MGX86"
             rex_toolinfo; build_common; for c in $COMPONENTS; do build_component "$c"; done;;
     test)   build_common; build_test;;
     *)      build_common; build_component "$1";;

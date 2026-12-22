@@ -24,6 +24,7 @@
 #define REXAPI
 #include <windows.h>
 #include <string.h>
+#include "rex.h"
 #include "../common/rexlegacy.h"
 
 typedef HRESULT (WINAPI *P_OLPP)(LPCOLESTR, LPUNKNOWN, DWORD, COLORREF, REFIID, LPVOID *);
@@ -156,6 +157,6 @@ REXAPI HRESULT WINAPI rex_OleLoadPicture(LPVOID stream, LONG size, BOOL runmode,
 int rexsh_pic_override(const char *name)
 {
     DWORD v = GetVersion();
-    if (lstrcmpA(name, "OleLoadPicturePath") && lstrcmpA(name, "OleLoadPicture")) return 0;
+    if (rexl_ncmp(name, "OleLoadPicturePath") && rexl_ncmp(name, "OleLoadPicture")) return 0;
     return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0);
 }
