@@ -197,6 +197,7 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
     return TRUE;
 }
 void rexsh_mlbuttons(HWND dlg);
+void rexsh_dlgcombos(HWND dlg);
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
@@ -262,6 +263,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
         if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
+        rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
         l = d->lp;
     }
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();
@@ -426,7 +428,10 @@ static void *edge25(const void *tmpl)
             /* ... and a static control with SS_SUNKEN (0x1000, Windows 95): NT 3.x's
              * static draws no frame for it (GPU-Z's value fields were not there) */
             int sunken = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0082 && (st & 0x1000);
-            if (((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME)) && k < 512) item[k++] = p;
+            /* a button has its own frame: WS_BORDER put a second, black one around
+             * each of BOOTICE's (WS_EX_STATICEDGE) */
+            int button = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0080;
+            if (!button && ((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME)) && k < 512) item[k++] = p;
         }
         p += ex ? 24 : 18;
         p = skipsz25(p); p = skipsz25(p);

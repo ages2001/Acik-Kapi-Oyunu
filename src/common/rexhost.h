@@ -140,7 +140,8 @@ static int rexh_fontsub(const char *fn)
 static int rexh_fback(const char *fn)
 {
     static const char *const n[] = { "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA",
-                                     "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA" };
+                                     "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA",
+                                     "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
@@ -260,7 +261,7 @@ static int rexh_devpath(const char *fn)
         "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW", "RemoveDirectoryW",
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
-        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetVolumeInformationW",
+        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW",
         "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
@@ -626,7 +627,8 @@ static int rexh_menu(const char *fn)
            !rexl_ncmp(fn, "InsertMenuItemW") || !rexl_ncmp(fn, "InsertMenuItemA") ||
            !rexl_ncmp(fn, "SetMenuItemInfoW") || !rexl_ncmp(fn, "SetMenuItemInfoA") ||
            !rexl_ncmp(fn, "GetMenuStringW") || !rexl_ncmp(fn, "GetMenuStringA") || !rexl_ncmp(fn, "GetMenuState") ||
-           !rexl_ncmp(fn, "CheckMenuItem") || !rexl_ncmp(fn, "EnableMenuItem");
+           !rexl_ncmp(fn, "CheckMenuItem") || !rexl_ncmp(fn, "EnableMenuItem") ||
+           !rexl_ncmp(fn, "TrackPopupMenu") || !rexl_ncmp(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }
 /* Windows NT 3.1 keeps 8.3 names on FAT; REXSHIM keeps the long ones
  * (shimapi90.c).  The functions that take a file's path beside those of
@@ -729,7 +731,7 @@ static int rexh_sock11(const char *dll, const char *fn)
 static int rexh_wsprintf(const char *fn)
 {
     static int old = -1;
-    if (lstrcmpA(fn, "wsprintfA") && lstrcmpA(fn, "wsprintfW") && lstrcmpA(fn, "wvsprintfA") && lstrcmpA(fn, "wvsprintfW")) return 0;
+    if (rexl_ncmp(fn, "wsprintfA") && rexl_ncmp(fn, "wsprintfW") && rexl_ncmp(fn, "wvsprintfA") && rexl_ncmp(fn, "wvsprintfW")) return 0;
     if (old < 0) { char b[40]; b[0] = 0; wsprintfA(b, "%p", (void *)0x12AB); old = lstrlenA(b) < 8; }
     return old;
 }

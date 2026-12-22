@@ -212,12 +212,14 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
     if (st & SS_NOTIFY) rex_SetWindowSubclass(h, note143, 144, 0);
     return 1;
 }
+void rexsh_combo_fix(HWND h);
 /* REXCORE, after a program created a control on NT 3.x */
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
 {
     char c[32];
     if (!nt3_143() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
+    if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
     return rex_RexTabFix(h);
 }
 

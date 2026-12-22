@@ -26,10 +26,15 @@
  * configuration header, the class and class GUID by its class code, the
  * generic description Windows gives such a device, the vendor's name for
  * the manufacturer, "PCI bus b, device d, function f" as location, bus
- * number and address.  Device interfaces, driver keys and hardware keys do
- * not exist on these systems: the calls answer ERROR_NO_MORE_ITEMS /
- * ERROR_INVALID_DATA / ERROR_KEY_DOES_NOT_EXIST, as Windows does for a
- * device without them.  Without REXK.SYS the list is empty.
+ * number and address.  Driver keys and hardware keys do not exist on these
+ * systems: the calls answer ERROR_INVALID_DATA / ERROR_KEY_DOES_NOT_EXIST, as
+ * Windows does for a device without them.  Without REXK.SYS the list is empty.
+ *
+ * Device interfaces: disks, CD-ROM drives, floppy drives and volumes (measured:
+ * BOOTICE 1.3.4 lists the disks by GUID_DEVINTERFACE_DISK and showed drive A:
+ * only).  The interface path is the name the system has for the device -
+ * "\\.\PhysicalDrive0", "\\.\D:" - which CreateFile opens as it opens the
+ * long names of later systems.  Other interface classes are empty.
  */
 #include <windows.h>
 #include <string.h>
@@ -177,11 +182,44 @@ static const char *vendor102(WORD v)
     return "(Standard system devices)";
 }
 
+/* ---- disks, drives, volumes: the devices MAXDEV + n -------------------------- */
+#define MAXIF 48
+enum { IF_NONE, IF_DISK, IF_CDROM, IF_FLOPPY, IF_VOLUME };
+typedef struct { int kind, num; char path[24]; } RX102_IF;
+static RX102_IF g_if[MAXIF]; static int g_nif;
+static const GUID G_DISKDRIVE = { 0x4d36e967, 0xe325, 0x11ce, { 0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+static const GUID G_CDCLASS   = { 0x4d36e965, 0xe325, 0x11ce, { 0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+static const GUID G_FDCLASS   = { 0x4d36e980, 0xe325, 0x11ce, { 0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
+static const GUID G_VOLCLASS  = { 0x71a27cdd, 0x812a, 0x11d0, { 0xbe, 0xc7, 0x08, 0x00, 0x2b, 0xe2, 0x09, 0x2f } };
+static const BYTE G_IFTAIL[12] = { 0xBF, 0xB6, 0xD0, 0x11, 0x94, 0xF2, 0x00, 0xA0, 0xC9, 0x1E, 0xFB, 0x8B };         /* 53f563xx-b6bf-11d0-94f2-00a0c91efb8b */
+static int ifkind102(const GUID *g)
+{
+    if (!g || memcmp((const BYTE *)g + 4, G_IFTAIL, 12)) return IF_NONE;
+    switch (g->Data1) {
+    case 0x53f56307UL: return IF_DISK;  case 0x53f56308UL: return IF_CDROM;
+    case 0x53f56311UL: return IF_FLOPPY; case 0x53f5630dUL: return IF_VOLUME;
+    }
+    return IF_NONE;
+}
+static const GUID *ifclass102(int k) { return k == IF_DISK ? &G_DISKDRIVE : k == IF_CDROM ? &G_CDCLASS : k == IF_FLOPPY ? &G_FDCLASS : &G_VOLCLASS; }
+static int addif102(int kind, int num, const char *path)
+{
+    int i;
+    for (i = 0; i < g_nif; i++) if (g_if[i].kind == kind && !lstrcmpiA(g_if[i].path, path)) return i;
+    if (g_nif == MAXIF) return -1;
+    g_if[g_nif].kind = kind; g_if[g_nif].num = num; lstrcpyA(g_if[g_nif].path, path);
+    return g_nif++;
+}
 /* ---- ids ------------------------------------------------------------------ */
 static int instid102(int i, char *b)
 {
     RX102_DEV *d;
     if (i < 0) return wsprintfA(b, "HTREE\\ROOT\\0");
+    if (i >= MAXDEV) {
+        RX102_IF *f = &g_if[i - MAXDEV];
+        if (f->kind == IF_VOLUME) return wsprintfA(b, "STORAGE\\VOLUME\\%c", 'A' + f->num);
+        return wsprintfA(b, "%s\\%s\\%d", f->kind == IF_FLOPPY ? "FDC" : "IDE", f->kind == IF_DISK ? "DISKDRIVE" : f->kind == IF_CDROM ? "CDROMDRIVE" : "GENERIC_FLOPPY_DRIVE", f->num);
+    }
     d = &g_dev[i];
     return wsprintfA(b, "PCI\\VEN_%04X&DEV_%04X&SUBSYS_%04X%04X&REV_%02X\\3&267A616A&0&%02X",
                      d->ven, d->did, d->sdid, d->sven, d->rev, (d->dev << 3) | d->fn);
@@ -215,7 +253,7 @@ static int guidstr102(const GUID *g, char *b)
 
 /* ---- device information sets ------------------------------------------ */
 #define SETMAGIC 0x53444552UL   /* "REDS" */
-typedef struct { DWORD magic; GUID cls; int hascls; int n; int idx[MAXDEV]; } RX102_SET;
+typedef struct { DWORD magic; GUID cls; int hascls; int n; int idx[MAXDEV]; int isif; } RX102_SET;       /* isif: a set of interfaces, one per device */
 typedef struct { DWORD cbSize; GUID ClassGuid; DWORD DevInst; ULONG_PTR Reserved; } RX102_DID;
 
 #define DIGCF_DEFAULT_ 0x01
@@ -247,7 +285,31 @@ static HANDLE classdevs102(const GUID *g, const char *enumr, DWORD fl)
     if (!(fl & DIGCF_ALLCLASSES_) && !g) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
     s = newset102((fl & DIGCF_ALLCLASSES_) ? NULL : g);
     if (!s) return INVALID_HANDLE_VALUE;
-    if (fl & DIGCF_DEVICEINTERFACE_) { SetLastError(0); return (HANDLE)s; }   /* no device interfaces on these systems */
+    if (fl & DIGCF_DEVICEINTERFACE_) {
+        int kind = ifkind102(g), k; char pth[24], root[4]; DWORD dr = GetLogicalDrives();
+        s->isif = 1;
+        lock102();
+        if (kind == IF_DISK) for (i = 0; i < 16; i++) {
+            HANDLE h;
+            wsprintfA(pth, "\\\\.\\PhysicalDrive%d", i);
+            h = CreateFileA(pth, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            if (h == INVALID_HANDLE_VALUE) { if (GetLastError() == ERROR_ACCESS_DENIED || GetLastError() == ERROR_SHARING_VIOLATION) ; else break; }
+            else CloseHandle(h);
+            if ((k = addif102(kind, i, pth)) >= 0) s->idx[s->n++] = MAXDEV + k;
+        }
+        else if (kind) for (i = 0; i < 26; i++) {
+            UINT t;
+            if (!((dr >> i) & 1)) continue;
+            root[0] = (char)('A' + i); root[1] = ':'; root[2] = '\\'; root[3] = 0; t = GetDriveTypeA(root);
+            if (kind == IF_CDROM ? t != DRIVE_CDROM : kind == IF_FLOPPY ? (t != DRIVE_REMOVABLE || i > 1) : t != DRIVE_FIXED && !(t == DRIVE_REMOVABLE && i > 1)) continue;
+            wsprintfA(pth, "\\\\.\\%c:", 'A' + i);
+            if ((k = addif102(kind, i, pth)) >= 0) s->idx[s->n++] = MAXDEV + k;
+        }
+        unlock102();
+        rexsh_trace("SetupDiGetClassDevs: interfaces of class (Data1); found", NULL, g ? g->Data1 : 0, (DWORD)s->n);
+        SetLastError(0);
+        return (HANDLE)s;
+    }
     if (enumr && enumr[0] && lstrcmpiA(enumr, "PCI")) { SetLastError(0); return (HANDLE)s; }
     lock102();
     for (i = 0; i < g_ndev; i++)
@@ -335,7 +397,7 @@ REXAPI BOOL WINAPI rex_SetupDiGetDeviceInfoListDetailA(HANDLE h, BYTE *det)
 }
 static void fill102(RX102_DID *dd, int i)
 {
-    memcpy(&dd->ClassGuid, cguid102(&g_dev[i]), sizeof(GUID));
+    memcpy(&dd->ClassGuid, i >= MAXDEV ? ifclass102(g_if[i - MAXDEV].kind) : cguid102(&g_dev[i]), sizeof(GUID));
     dd->DevInst = DN_OF(i);
     dd->Reserved = (ULONG_PTR)(i + 1);
 }
@@ -354,6 +416,7 @@ static int dev102(const RX102_DID *dd)
     int i;
     if (!dd || dd->cbSize != sizeof(RX102_DID)) { SetLastError(ERROR_INVALID_PARAMETER); return -1; }
     i = IX_OF(dd->DevInst);
+    if (i >= MAXDEV && i < MAXDEV + g_nif) return i;
     if (i < 0 || i >= g_ndev) { SetLastError(ERROR_NO_SUCH_DEVINST); return -1; }
     return i;
 }
@@ -361,6 +424,7 @@ static int byid102(const char *id)
 {
     char b[200]; int i;
     for (i = 0; i < g_ndev; i++) { instid102(i, b); if (!lstrcmpiA(b, id)) return i; }
+    for (i = 0; i < g_nif; i++) { instid102(MAXDEV + i, b); if (!lstrcmpiA(b, id)) return MAXDEV + i; }
     return -1;
 }
 REXAPI BOOL WINAPI rex_SetupDiOpenDeviceInfoA(HANDLE h, LPCSTR id, HWND w, DWORD fl, RX102_DID *dd)
@@ -416,6 +480,22 @@ static int prop102(int i, DWORD p, DWORD *type, char *b, int *istext)
 {
     RX102_DEV *d = &g_dev[i]; int n;
     *istext = 1; *type = REG_SZ;
+    if (i >= MAXDEV) {                                                                     /* a disk, a drive, a volume */
+        RX102_IF *f = &g_if[i - MAXDEV]; int kd = f->kind;
+        switch (p) {
+        case 0x00: case 0x0C: return wsprintfA(b, "%s", kd == IF_DISK ? "Disk drive" : kd == IF_CDROM ? "CD-ROM Drive" : kd == IF_FLOPPY ? "Floppy disk drive" : "Generic volume") + 1;
+        case 0x01: case 0x02: *type = REG_MULTI_SZ; n = wsprintfA(b, "%s", kd == IF_DISK ? "GenDisk" : kd == IF_CDROM ? "GenCdRom" : kd == IF_FLOPPY ? "GenFloppyDisk" : "STORAGE\\Volume") + 1; b[n++] = 0; return n;
+        case 0x04: return wsprintfA(b, "%s", kd == IF_DISK ? "disk" : kd == IF_CDROM ? "cdrom" : kd == IF_FLOPPY ? "flpydisk" : "volsnap") + 1;
+        case 0x07: return wsprintfA(b, "%s", kd == IF_DISK ? "DiskDrive" : kd == IF_CDROM ? "CDROM" : kd == IF_FLOPPY ? "FloppyDisk" : "Volume") + 1;
+        case 0x08: return guidstr102(ifclass102(kd), b) + 1;
+        case 0x0B: return wsprintfA(b, "(Standard disk drives)") + 1;
+        case 0x16: return wsprintfA(b, "%s", kd == IF_VOLUME ? "STORAGE" : kd == IF_FLOPPY ? "FDC" : "IDE") + 1;
+        }
+        *istext = 0; *type = REG_DWORD;
+        if (p == 0x0A || p == 0x22) { *(DWORD *)b = 0; return 4; }
+        if (p == 0x0F) { *(DWORD *)b = kd == IF_FLOPPY ? 0x04 /* REMOVABLE */ : 0; return 4; }
+        return -1;
+    }
     switch (p) {
     case 0x00: n = wsprintfA(b, "%s", desc102(d)) + 1; return n;                          /* SPDRP_DEVICEDESC */
     case 0x01: *type = REG_MULTI_SZ; return hwids102(d, b, 0);                             /* HARDWAREID */
@@ -473,23 +553,49 @@ REXAPI HKEY WINAPI rex_SetupDiOpenDevRegKey(HANDLE h, RX102_DID *dd, DWORD scope
     SetLastError(ERROR_KEY_DOES_NOT_EXIST);
     return (HKEY)INVALID_HANDLE_VALUE;
 }
-REXAPI BOOL WINAPI rex_SetupDiEnumDeviceInterfaces(HANDLE h, RX102_DID *dd, const GUID *g, DWORD k, PVOID out)
+/* SP_DEVICE_INTERFACE_DATA */
+typedef struct { DWORD cbSize; GUID cls; DWORD flags; ULONG_PTR res; } RX102_DIF;
+REXAPI BOOL WINAPI rex_SetupDiEnumDeviceInterfaces(HANDLE h, RX102_DID *dd, const GUID *g, DWORD k, RX102_DIF *out)
 {
-    (void)dd; (void)k; (void)out;
-    rexsh_trace("SetupDiEnumDeviceInterfaces: none (interface class Data1)", NULL, g ? g->Data1 : 0, 0);
-    if (!set102(h)) return FALSE;
+    RX102_SET *s = set102(h); int i, at = 0;
+    if (!s) return FALSE;
+    if (!out || out->cbSize != sizeof *out) { SetLastError(ERROR_INVALID_USER_BUFFER); return FALSE; }
+    lock102();
+    if (s->isif && g && ifkind102(g)) for (i = 0; i < s->n; i++) {
+        if (s->idx[i] < MAXDEV || g_if[s->idx[i] - MAXDEV].kind != ifkind102(g) || (dd && dd->DevInst != DN_OF(s->idx[i]))) continue;
+        if (at++ != (int)k) continue;
+        out->cls = *g; out->flags = 1 /* SPINT_ACTIVE */; out->res = (ULONG_PTR)(s->idx[i] + 1);
+        unlock102();
+        return TRUE;
+    }
+    unlock102();
+    if (!k) rexsh_trace("SetupDiEnumDeviceInterfaces: none (interface class Data1)", NULL, g ? g->Data1 : 0, 0);
     SetLastError(ERROR_NO_MORE_ITEMS);
     return FALSE;
+}
+/* SP_DEVICE_INTERFACE_DETAIL_DATA: cbSize (5 or 6), then the path */
+static BOOL ifdetail102(HANDLE h, const RX102_DIF *id, BYTE *det, DWORD n, PDWORD need, RX102_DID *dd, int wide)
+{
+    int i; char pth[24]; DWORD want; int L;
+    if (!set102(h)) return FALSE;
+    if (!id || id->cbSize != sizeof *id) { SetLastError(ERROR_INVALID_USER_BUFFER); return FALSE; }
+    lock102();
+    i = (int)id->res - 1;
+    if (i < MAXDEV || i >= MAXDEV + g_nif) { unlock102(); SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    lstrcpyA(pth, g_if[i - MAXDEV].path);
+    if (dd && dd->cbSize == sizeof(RX102_DID)) fill102(dd, i);
+    unlock102();
+    L = lstrlenA(pth) + 1; want = 4 + (DWORD)L * (wide ? 2 : 1);
+    if (want < (wide ? 6U : 5U)) want = wide ? 6 : 5;
+    if (need) *need = want;
+    if (!det || n < want) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if (wide) MultiByteToWideChar(CP_ACP, 0, pth, L, (LPWSTR)(det + 4), L); else memcpy(det + 4, pth, (size_t)L);
+    return TRUE;
 }
 REXAPI BOOL WINAPI rex_SetupDiGetDeviceInterfaceDetailW(HANDLE h, PVOID id, PVOID det, DWORD n, PDWORD need, RX102_DID *dd)
-{
-    (void)id; (void)det; (void)n; (void)need; (void)dd;
-    if (!set102(h)) return FALSE;
-    SetLastError(ERROR_NO_MORE_ITEMS);
-    return FALSE;
-}
+{ return ifdetail102(h, (const RX102_DIF *)id, (BYTE *)det, n, need, dd, 1); }
 REXAPI BOOL WINAPI rex_SetupDiGetDeviceInterfaceDetailA(HANDLE h, PVOID id, PVOID det, DWORD n, PDWORD need, RX102_DID *dd)
-{ return rex_SetupDiGetDeviceInterfaceDetailW(h, id, det, n, need, dd); }
+{ return ifdetail102(h, (const RX102_DIF *)id, (BYTE *)det, n, need, dd, 0); }
 
 /* ---- Configuration Manager ---------------------------------------------- */
 #define CR_SUCCESS_ 0
@@ -499,7 +605,7 @@ REXAPI BOOL WINAPI rex_SetupDiGetDeviceInterfaceDetailA(HANDLE h, PVOID id, PVOI
 #define CR_NO_SUCH_DEVNODE_ 0x0D
 #define CR_NO_SUCH_VALUE_ 0x25
 
-static int okdn102(DWORD dn) { return dn == 1 || (IX_OF(dn) >= 0 && IX_OF(dn) < g_ndev); }
+static int okdn102(DWORD dn) { return dn == 1 || (IX_OF(dn) >= 0 && IX_OF(dn) < g_ndev) || (IX_OF(dn) >= MAXDEV && IX_OF(dn) < MAXDEV + g_nif); }
 REXAPI DWORD WINAPI rex_CM_Get_Parent(PDWORD out, DWORD dn, ULONG fl)
 {
     (void)fl;
@@ -507,7 +613,7 @@ REXAPI DWORD WINAPI rex_CM_Get_Parent(PDWORD out, DWORD dn, ULONG fl)
     lock102();
     if (!okdn102(dn)) { unlock102(); return CR_INVALID_DEVNODE_; }
     if (dn == 1) { unlock102(); return CR_NO_SUCH_DEVNODE_; }
-    *out = g_dev[IX_OF(dn)].parent >= 0 ? DN_OF(g_dev[IX_OF(dn)].parent) : 1;
+    *out = IX_OF(dn) < MAXDEV && g_dev[IX_OF(dn)].parent >= 0 ? DN_OF(g_dev[IX_OF(dn)].parent) : 1;
     unlock102();
     return CR_SUCCESS_;
 }
@@ -538,7 +644,7 @@ REXAPI DWORD WINAPI rex_CM_Get_Sibling(PDWORD out, DWORD dn, ULONG fl)
     lock102();
     if (!okdn102(dn) || dn == 1) { unlock102(); return dn == 1 ? CR_NO_SUCH_DEVNODE_ : CR_INVALID_DEVNODE_; }
     i = IX_OF(dn);
-    k = kids102(g_dev[i].parent >= 0 ? DN_OF(g_dev[i].parent) : 1, i);
+    k = i >= MAXDEV ? -1 : kids102(g_dev[i].parent >= 0 ? DN_OF(g_dev[i].parent) : 1, i);
     unlock102();
     if (k < 0) return CR_NO_SUCH_DEVNODE_;
     *out = DN_OF(k);

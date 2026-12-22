@@ -3604,9 +3604,17 @@ static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
     }
     if (f) f(w, inst, cls, wide);
 }
-static DWORD edge_style(DWORD ex, DWORD st)
+static int is_button(const void *cls, BOOL wide)
+{
+    static const char b[] = "button"; int i;
+    if (!cls || ((ULONG_PTR)cls >> 16) == 0) return 0;
+    for (i = 0; b[i]; i++) if (((wide ? ((const WCHAR *)cls)[i] : ((const char *)cls)[i]) | 0x20) != b[i]) return 0;
+    return wide ? !((const WCHAR *)cls)[i] : !((const char *)cls)[i];
+}
+static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
 {
     DWORD v = GetVersion();
+    if (is_button(cls, wide)) return st;                /* it has its own frame */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return st;
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
@@ -3659,7 +3667,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = edge_style(ex, st);
+        st = edge_style(ex, st, cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
@@ -3683,7 +3691,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = edge_style(ex, st);
+        st = edge_style(ex, st, cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
