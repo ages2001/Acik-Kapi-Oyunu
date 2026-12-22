@@ -51,6 +51,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexclass.h"
 
 #define REXAPI
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
@@ -320,7 +321,7 @@ static int regval49(const GUID *c, const char *sub, char *out, DWORD cap)
     clsid49(c, key + 6);
     memcpy(key, "CLSID\\", 6);
     if (sub) { strcat(key, "\\"); strcat(key, sub); }
-    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    if (rexl_class_key(key, KEY_READ, &k) != ERROR_SUCCESS) return 0;
     r = RegQueryValueExA(k, NULL, NULL, &type, (LPBYTE)raw, &n);
     RegCloseKey(k);
     if (r != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || n < 2) return 0;

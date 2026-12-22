@@ -113,7 +113,7 @@ static int g_nlx;
 /* deploy_rosrt: the runtime DLLs that come beside the program, all from one
  * folder - what else lies there is not the program's (measured on NT 3.1:
  * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
-static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
+static char g_rset[96][40], g_rsrc[MAX_PATH]; static int g_nrset;
 /* A file with a long name on a drive that keeps 8.3 names (NT 3.1 on FAT):
  * REXSHIM (shimapi90.c) lists the names in the folder's _REXLFN.TXT, a line
  * "SHORT<tab>long".  An import of such a DLL ("webengine.dll" of ASP.NET's
@@ -302,6 +302,13 @@ static void set_ldirs(const char *dstdir, const char *src)
     rex_dirname(src, g_ldir[1], MAX_PATH);
     rex_strlcpy(g_ldir[2], rex_stricmp(g_pdir, g_ldir[0]) && rex_stricmp(g_pdir, g_ldir[1]) ? g_pdir : "", MAX_PATH);
 }
+/* a DLL's name in a list of names (each with its NUL, an empty one at the end) */
+static int ldr_named(const char *list, const char *dll)
+{
+    const char *q;
+    for (q = list; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, dll)) return 1;
+    return 0;
+}
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -363,7 +370,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[128];
+        const char *ren[256][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[256];      /* (rexpe.c takes 256) */
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
@@ -375,25 +382,32 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
          * loads it at run time - "ole32.dll could not be found") */
 #define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF)
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
-        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
-            /* a DLL the host lacks goes to REXSHIM - unless it is beside the
-             * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
-             * its msi imports sent to REXSHIM, which has a few of them) */
-            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
-                if (IN_ROSRT(REX_MISSING_DLLS[d][0])) dk[ndk++] = REX_MISSING_DLLS[d][0];
-                ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
+        if (auto_redir) {
+            char *im = rexpe_import_dlls(src), *dl = rexpe_delay_dlls(src);       /* the DLLs this file names, at load and later */
+            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 180; d++) {
+                /* a DLL the host lacks goes to REXSHIM - unless it is beside the
+                 * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
+                 * its msi imports sent to REXSHIM, which has a few of them) */
+                const char *n = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][0] : REX_ABSENT_DLLS[d - REX_MISSING_DLL_COUNT];
+                if (!ldr_named(im, n) && !ldr_named(dl, n)) continue;
+                if (rexh_has_dll(n) || local_file(n, uc)) continue;
+                if (IN_ROSRT(n)) dk[ndk++] = n;
+                ren[nr][0] = n; ren[nr][1] = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][1] : "REXSHIM.DLL"; nr++;
+                if (d >= REX_MISSING_DLL_COUNT) ldr_trace("REXLDR: a later system's DLL, answered by REXSHIM", n, 0, 0);
             }
-        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
+            free(im); free(dl);
+        }
+        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 200; d++)
             if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
                 if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        for (d = 0; d < g_nal && nr < 204; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
         {   /* the program's own DLLs with long names on an 8.3 drive: by their short names */
             static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q;
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
-                for (q = im; q && *q && nl < 24 && nr < 124; q += lstrlenA(q) + 1) {
+                for (q = im; q && *q && nl < 24 && nr < 228; q += lstrlenA(q) + 1) {
                     if (lstrlenA(q) >= 64) continue;
                     /* API sets a program ships are forwarders to KERNEL32 and
                      * UCRTBASE, whose names their imports get (below and in
@@ -414,7 +428,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             static char hs[24][64]; int nh = 0, w, f; char *im, *q;
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
-                for (q = im; q && *q && nh < 24 && nr < 126; q += lstrlenA(q) + 1) {
+                for (q = im; q && *q && nh < 24 && nr < 254; q += lstrlenA(q) + 1) {
                     const char *h = rex_set_host(q);
                     if (!h || (!rex_stricmp(h, "KERNEL32.DLL") && !rexl_strnicmp(q, "api-", 4)) || lstrlenA(q) >= 64) continue;
                     for (f = 0; f < nh && rex_stricmp(hs[f], q); f++) ;
@@ -428,7 +442,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 free(im);
             }
         }
-        if (auto_redir && nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        if (auto_redir && nr < 256 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
         {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */
@@ -603,11 +617,24 @@ static int same_size(const char *a, const char *b)
     if (g != INVALID_HANDLE_VALUE) FindClose(g);
     return r;
 }
+/* One run of REXLDR looks at a folder once.  Every DLL that loads with the file
+ * being prepared asks for the same runtime beside it again (measured on NT 3.1
+ * with Office 2007's Setup: the DLL of a custom action imports thirteen others,
+ * each of them went through the list of forty runtime DLLs - ten seconds, the
+ * file itself took three).  1: name was there before in this run */
+static int once(char (*done)[MAX_PATH], int max, int *n, const char *name)
+{
+    int i;
+    for (i = 0; i < *n; i++) if (!rex_stricmp(done[i], name)) return 1;
+    if (*n < max) rex_strlcpy(done[(*n)++], name, MAX_PATH);
+    return 0;
+}
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
-    char s[MAX_PATH], d[MAX_PATH];
+    static char done[48][MAX_PATH]; static int ndone; char s[MAX_PATH], d[MAX_PATH];
     rex_path_join(instdir, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
+    if (once(done, 48, &ndone, d)) return;
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
     /* (a copy prepared like a program's DLL by an earlier RetroExtender, see
      * rex_runtime(): newer than the original, but replaced) */
@@ -929,11 +956,29 @@ static void store_put(const char *d, const char *cf)     /* not when the drive i
     if (g_store_move && MoveFileA(d, cf)) return;
     if (!CopyFileA(d, t, FALSE) || !MoveFileA(t, cf)) DeleteFileA(t);      /* (another REXLDR may have been quicker) */
 }
+/* What the system has of the n-th DLL of ROSRT.INI's list: asked once for all
+ * files of a run.  1: the runtime's is to be used; *old: the system has one,
+ * too old */
+static int rosrt_use(int n, const char *k, const char *rini, int *old)
+{
+    static struct { char asked, use, old; } q[128]; char need[128]; HMODULE m; int use;
+    if (n < 128 && q[n].asked) { *old = q[n].old; return q[n].use; }
+    ini_str("copy", k, "", need, sizeof need, rini);
+    m = GetModuleHandleA(k);
+    if (!m) m = rexh_probe_load(k, 1);
+    use = !m || (need[0] && !GetProcAddress(m, need));
+    *old = m != NULL;
+    if (m && !GetModuleHandleA(k)) FreeLibrary(m);
+    if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
+    return use;
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
+    static char done[32][MAX_PATH]; static int ndone;
+    if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40], as[64][16]; int nset = -1; long nk, ik;
+        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[96][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -943,13 +988,12 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         /* never into ROSRT\ itself: the originals there stay as shipped (measured:
          * MSIEXEC prepared in that folder patched them, and the next program got
          * an OLE32 that wanted RXRPCRT4.DLL, which nobody had copied) */
-        if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
-            GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
+        if (rex_stricmp(dir, rdir) && (keys[0] || (GetFileAttributesA(rini) != 0xFFFFFFFF && GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)))) {
             nset = file ? rosrt_need(file, dir, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
                 char d[MAX_PATH];
-                if (g_nrset >= 64) break;
+                if (g_nrset >= 96) break;
                 rex_path_join(dir, k, d, MAX_PATH);
                 if (rosrt_in(set, nset, k) || (!ini_has("demand", k, rini) && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
@@ -959,16 +1003,10 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
              * with the names of the others, also of those that come after it (measured
              * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
              * one, because that one's copy RXMSVFW3.DLL was only made after it) */
-            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
-                char need[128], s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; HMODULE m; int use, old, nal = g_nal;
+            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
+                char s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; int old, nal = g_nal;
                 as[ik][0] = 0;
-                ini_str("copy", k, "", need, sizeof need, rini);
-                m = GetModuleHandleA(k);
-                if (!m) m = rexh_probe_load(k, 1);
-                use = !m || (need[0] && !GetProcAddress(m, need));
-                old = m != NULL;
-                if (m && !GetModuleHandleA(k)) FreeLibrary(m);
-                if (!use) continue;
+                if (!rosrt_use((int)ik, k, rini, &old)) continue;
                 rex_strlcpy(dn, k, 16);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one
@@ -999,7 +1037,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; dn[0] = 0; }
                 }
             }
-            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH];
                 if (!as[ik][0]) continue;
                 rosrt_file(rdir, rini, k, s);
@@ -1478,6 +1516,29 @@ static int tier_same(const char *backup, rex_tier_t tier)
  * by the system's loader and not through REXCORE: prepared too (Firefox's
  * AccessibleMarshal.dll -> vcruntime140 -> ucrtbase).  file: where the
  * patched image is now; self: the path it has or will have. */
+/* neither beside the DLL nor beside the program: the PATH of the program that
+ * loads it, where its SetDllDirectory folders are (Winamp's plug-ins import
+ * libmp4v2.dll from Shared\: not prepared, it did not load) */
+static int dep_on_path(const char *instdir, const char *name, char *out)
+{
+    static char *pt; char s[MAX_PATH], win[MAX_PATH], d[MAX_PATH], sh[16]; const char *p; int n, k;
+    if (!pt) { DWORD c = GetEnvironmentVariableA("PATH", NULL, 0); pt = (char *)calloc(1, c + 2); if (!pt) return 0; if (c) GetEnvironmentVariableA("PATH", pt, c + 1); }
+    if (!GetSystemDirectoryA(s, MAX_PATH) || !GetWindowsDirectoryA(win, MAX_PATH)) return 0;
+    rex_path_join(s, name, d, MAX_PATH);
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL) return 0;             /* the system's comes first */
+    for (p = pt; *p; p += n + (p[n] != 0)) {
+        for (n = 0; p[n] && p[n] != ';'; n++) ;
+        if (n < 3 || n >= MAX_PATH - 16 || p[1] != ':') continue;
+        for (k = 0; k < n; k++) d[k] = p[k];
+        if (k > 3 && d[k - 1] == '\\') k--;
+        d[k] = 0;
+        if (under_dir(d, win) || !rex_stricmp(d, win) || under_dir(d, instdir) || !rex_stricmp(d, instdir)) continue;
+        rex_path_join(d, name, out, MAX_PATH);
+        if (GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+        if (lfn83(d, name, sh)) { rex_path_join(d, sh, out, MAX_PATH); if (GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1; }
+    }
+    return 0;
+}
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, rex_tier_t tier, int is9x);
 static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
@@ -1498,6 +1559,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
+        if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
         if (i < nseen) continue;                              /* once per run */
@@ -1717,6 +1779,14 @@ static int prep_locked(const char *instdir, const char *arg)
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
     if (rexl_windows_file(path)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    if (!rex_stricmp(rex_basename(dir), "_REX")) {
+        /* the original of a file prepared before, met by a program that looks
+         * through every folder: never prepared itself, there would be no end
+         * to it (on NT 3.x REXSHIM does not show it such folders) */
+        char up[MAX_PATH], q[MAX_PATH];
+        rex_dirname(dir, up, MAX_PATH); rex_path_join(up, rex_basename(path), q, MAX_PATH);
+        if (GetFileAttributesA(q) != 0xFFFFFFFF) return 1;
+    }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
     if (rexpe_managed(path) == 1) {

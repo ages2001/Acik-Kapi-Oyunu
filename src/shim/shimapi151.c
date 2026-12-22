@@ -151,6 +151,7 @@ int rexsh_diskctl(HANDLE h, DWORD code, BYTE *out, DWORD outlen, LPDWORD ret)
         if (ret) *ret = need;
         return 1; }
     case C_EXTENTS:
+        if (outlen < 32) { SetLastError(ERROR_INVALID_PARAMETER); return -1; }                /* (measured on later systems: Wine's volume test) */
         if (!name151(h, n, &kind, &num, &part) || kind != 7 || part == 0xFFFFFFFFUL || !old151(h, O_PART, &p, sizeof p, &got)) return 0;
         NEED151(32)
         memset(out, 0, 32);

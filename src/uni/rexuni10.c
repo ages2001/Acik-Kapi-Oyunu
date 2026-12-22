@@ -17,6 +17,7 @@
 #include "rex.h"
 #include "rexlegacy.h"
 #include "unitab.h"
+#include "unifit.h"
 
 #define U
 #define N_CASE (int)(sizeof UT_CASE / sizeof UT_CASE[0])
@@ -142,6 +143,40 @@ static int ansi10(LPCWSTR s, int n)
     }
     return 1;
 }
+/* ---- text on the screen: a character that looks like it (unifit.h) -------- */
+static const struct { WORD a, b; char c; } FIT10[] = {
+    {0x2000, 0x200A, ' '}, {0x2010, 0x2015, '-'}, {0x2018, 0x201B, '\''}, {0x201C, 0x201F, '"'}, {0x2022, 0x2023, '*'}, {0x2024, 0x2026, '.'},
+    {0x202F, 0x202F, ' '}, {0x2032, 0x2032, '\''}, {0x2033, 0x2033, '"'}, {0x2039, 0x2039, '<'}, {0x203A, 0x203A, '>'}, {0x2043, 0x2043, '-'},
+    {0x2044, 0x2044, '/'}, {0x205F, 0x205F, ' '}, {0x2190, 0x2190, '<'}, {0x2191, 0x2191, '^'}, {0x2192, 0x2192, '>'}, {0x2193, 0x2193, 'v'},
+    {0x21D0, 0x21D0, '<'}, {0x21D2, 0x21D2, '>'}, {0x2212, 0x2212, '-'}, {0x2215, 0x2215, '/'}, {0x2217, 0x2219, '*'}, {0x221A, 0x221A, 'v'},
+    {0x2223, 0x2223, '|'}, {0x2236, 0x2236, ':'}, {0x223C, 0x223C, '~'}, {0x2264, 0x2264, '<'}, {0x2265, 0x2265, '>'}, {0x2500, 0x2501, '-'},
+    {0x2502, 0x2503, '|'}, {0x250C, 0x254B, '+'}, {0x2550, 0x2550, '='}, {0x2551, 0x2551, '|'}, {0x2552, 0x256C, '+'}, {0x2588, 0x2593, '#'},
+    {0x25A0, 0x25AB, '#'}, {0x25B2, 0x25B5, '^'}, {0x25B6, 0x25BB, '>'}, {0x25BC, 0x25BF, 'v'}, {0x25C0, 0x25C5, '<'}, {0x25C6, 0x25C9, '*'},
+    {0x25CB, 0x25CB, 'o'}, {0x25CF, 0x25CF, '*'}, {0x25E6, 0x25E6, 'o'}, {0x2605, 0x2606, '*'}, {0x2610, 0x2612, '#'}, {0x2713, 0x2714, 'v'},
+    {0x2715, 0x2718, 'x'}, {0x274C, 0x274C, 'x'}, {0x274E, 0x274E, 'x'}, {0x2795, 0x2795, '+'}, {0x2796, 0x2796, '-'}, {0x27A1, 0x27A1, '>'},
+    {0x2B05, 0x2B05, '<'}, {0x2B06, 0x2B06, '^'}, {0x2B07, 0x2B07, 'v'}, {0x3000, 0x3000, ' '}
+};
+WCHAR rexu_fit(WCHAR c)
+{
+    int a = 0, b = (int)(sizeof FIT10 / sizeof FIT10[0]) - 1;
+    if (c < 0x80 || ansi10(&c, 1)) return c;
+    if (c >= 0xFF01 && c <= 0xFF5E) return (WCHAR)(c - 0xFEE0);    /* the fullwidth forms */
+    while (a < b) { int m = (a + b + 1) / 2; if (FIT10[m].a <= c) a = m; else b = m - 1; }
+    return c >= FIT10[a].a && c <= FIT10[a].b ? (WCHAR)(BYTE)FIT10[a].c : c;
+}
+int rexu_fit_a(LPCWSTR w, int n, char *a, int cb)
+{
+    BOOL bad = FALSE; int k = WideCharToMultiByte(CP_ACP, 0, w, n, a, cb, NULL, &bad), i; WCHAR *t;
+    if (!bad) return k;
+    if (n < 0) n = len10(w) + 1;
+    t = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR));
+    if (!t) return k;
+    for (i = 0; i < n; i++) t[i] = rexu_fit(w[i]);
+    k = WideCharToMultiByte(CP_ACP, 0, t, n, a, cb, NULL, NULL);
+    HeapFree(GetProcessHeap(), 0, t);
+    return k;
+}
+
 #define LC10_CASE   0x01000300UL         /* LCMAP_LOWERCASE | LCMAP_UPPERCASE | LCMAP_LINGUISTIC_CASING */
 #define LC10_KEY    0x00000400UL
 #define LC10_REV    0x00000800UL

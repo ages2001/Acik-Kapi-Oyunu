@@ -11,6 +11,18 @@
 #include "rex.h"
 void rexsh_ni(const void *f);     /* shimapi142.c: ERROR_CALL_NOT_IMPLEMENTED, and the name in REX_TRACE */
 
+/* ---- activeds.dll ---- */
+HRESULT WINAPI rexb_ADsBuildEnumerator(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ADsDecodeBinaryData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ADsEncodeBinaryData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ADsEnumerateNext(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ADsFreeEnumerator(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AdsTypeToPropVariant(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_BinarySDToSecurityDescriptor(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_DllCanUnloadNow(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_DllGetClassObject(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PropVariantToAdsType(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SecurityDescriptorToBinarySD(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- advapi32.dll ---- */
 BOOL WINAPI rexb_AccessCheckByType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; rexsh_ni((const void *)rexb_AccessCheckByType); return FALSE; }
 BOOL WINAPI rexb_AccessCheckByTypeAndAuditAlarmA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13, DWORD a14, DWORD a15) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; (void)a14; (void)a15; rexsh_ni((const void *)rexb_AccessCheckByTypeAndAuditAlarmA); return FALSE; }
@@ -91,6 +103,9 @@ BOOL WINAPI rexb_EncryptFileW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_
 BOOL WINAPI rexb_EncryptionDisable(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_EncryptionDisable); return FALSE; }
 DWORD WINAPI rexb_EnumerateTraceGuids(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
 DWORD WINAPI rexb_EnumerateTraceGuidsEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_EventAccessControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_EventAccessQuery(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_EventAccessRemove(DWORD a0) { (void)a0; return 120; }
 BOOL WINAPI rexb_FileEncryptionStatusA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_FileEncryptionStatusA); return FALSE; }
 BOOL WINAPI rexb_FileEncryptionStatusW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_FileEncryptionStatusW); return FALSE; }
 DWORD WINAPI rexb_FlushTraceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
@@ -173,6 +188,32 @@ DWORD WINAPI rexb_TreeSetNamedSecurityInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD 
 DWORD WINAPI rexb_TreeSetNamedSecurityInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return 120; }
 DWORD WINAPI rexb_UpdateTraceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 DWORD WINAPI rexb_UpdateTraceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+/* ---- authz.dll ---- */
+BOOL WINAPI rexb_AuthzAddSidsToContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_AuthzAddSidsToContext); return FALSE; }
+BOOL WINAPI rexb_AuthzCachedAccessCheck(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_AuthzCachedAccessCheck); return FALSE; }
+BOOL WINAPI rexb_AuthzEnumerateSecurityEventSources(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_AuthzEnumerateSecurityEventSources); return FALSE; }
+BOOL WINAPI rexb_AuthzEvaluateSacl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_AuthzEvaluateSacl); return FALSE; }
+BOOL WINAPI rexb_AuthzFreeAuditEvent(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_AuthzFreeAuditEvent); return FALSE; }
+BOOL WINAPI rexb_AuthzFreeCentralAccessPolicyCache(void) { rexsh_ni((const void *)rexb_AuthzFreeCentralAccessPolicyCache); return FALSE; }
+BOOL WINAPI rexb_AuthzInitializeCompoundContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AuthzInitializeCompoundContext); return FALSE; }
+BOOL WINAPI rexb_AuthzInitializeContextFromAuthzContext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_AuthzInitializeContextFromAuthzContext); return FALSE; }
+BOOL WINAPI rexb_AuthzInitializeObjectAccessAuditEvent(void) { rexsh_ni((const void *)rexb_AuthzInitializeObjectAccessAuditEvent); return FALSE; }
+BOOL WINAPI rexb_AuthzInitializeObjectAccessAuditEvent2(void) { rexsh_ni((const void *)rexb_AuthzInitializeObjectAccessAuditEvent2); return FALSE; }
+BOOL WINAPI rexb_AuthzInitializeRemoteResourceManager(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_AuthzInitializeRemoteResourceManager); return FALSE; }
+BOOL WINAPI rexb_AuthzInitializeResourceManagerEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AuthzInitializeResourceManagerEx); return FALSE; }
+BOOL WINAPI rexb_AuthzInstallSecurityEventSource(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_AuthzInstallSecurityEventSource); return FALSE; }
+BOOL WINAPI rexb_AuthzModifyClaims(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_AuthzModifyClaims); return FALSE; }
+BOOL WINAPI rexb_AuthzModifySecurityAttributes(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AuthzModifySecurityAttributes); return FALSE; }
+BOOL WINAPI rexb_AuthzModifySids(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_AuthzModifySids); return FALSE; }
+BOOL WINAPI rexb_AuthzOpenObjectAudit(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_AuthzOpenObjectAudit); return FALSE; }
+BOOL WINAPI rexb_AuthzRegisterCapChangeNotification(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AuthzRegisterCapChangeNotification); return FALSE; }
+BOOL WINAPI rexb_AuthzRegisterSecurityEventSource(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AuthzRegisterSecurityEventSource); return FALSE; }
+BOOL WINAPI rexb_AuthzReportSecurityEvent(void) { rexsh_ni((const void *)rexb_AuthzReportSecurityEvent); return FALSE; }
+BOOL WINAPI rexb_AuthzReportSecurityEventFromParams(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_AuthzReportSecurityEventFromParams); return FALSE; }
+BOOL WINAPI rexb_AuthzSetAppContainerInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_AuthzSetAppContainerInformation); return FALSE; }
+BOOL WINAPI rexb_AuthzUninstallSecurityEventSource(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_AuthzUninstallSecurityEventSource); return FALSE; }
+BOOL WINAPI rexb_AuthzUnregisterCapChangeNotification(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_AuthzUnregisterCapChangeNotification); return FALSE; }
+BOOL WINAPI rexb_AuthzUnregisterSecurityEventSource(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_AuthzUnregisterSecurityEventSource); return FALSE; }
 /* ---- avifil32.dll ---- */
 HRESULT WINAPI rexb_AVIBuildFilterA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_AVIBuildFilterW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -250,6 +291,14 @@ LONG WINAPI rexb_BCryptRegisterConfigChangeNotify(DWORD a0) { (void)a0; return (
 LONG WINAPI rexb_BCryptResolveProviders(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptSetContextFunctionProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_BCryptUnregisterConfigChangeNotify(DWORD a0) { (void)a0; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
+/* ---- bluetoothapis.dll ---- */
+HRESULT WINAPI rexb_BluetoothRegisterForAuthenticationEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+BOOL WINAPI rexb_BluetoothSdpEnumAttributes(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_BluetoothSdpEnumAttributes); return FALSE; }
+HRESULT WINAPI rexb_BluetoothSendAuthenticationResponseEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+BOOL WINAPI rexb_BluetoothUnregisterAuthentication(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_BluetoothUnregisterAuthentication); return FALSE; }
+/* ---- bthprops.cpl ---- */
+HRESULT WINAPI rexb_BluetoothAuthenticateDeviceEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+BOOL WINAPI rexb_BluetoothDisplayDeviceProperties(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_BluetoothDisplayDeviceProperties); return FALSE; }
 /* ---- cfgmgr32.dll ---- */
 DWORD WINAPI rexb_CM_Add_Empty_Log_Conf(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Add_Empty_Log_Conf_Ex(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 0x13 /* CR_FAILURE */; }
@@ -440,6 +489,129 @@ DWORD WINAPI rexb_CM_Unregister_Device_InterfaceA(DWORD a0, DWORD a1) { (void)a0
 DWORD WINAPI rexb_CM_Unregister_Device_InterfaceW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Unregister_Device_Interface_ExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
 DWORD WINAPI rexb_CM_Unregister_Device_Interface_ExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 0x13 /* CR_FAILURE */; }
+/* ---- clusapi.dll ---- */
+PVOID WINAPI rexb_AddClusterNode(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_AddClusterNode); return NULL; }
+DWORD WINAPI rexb_AddClusterResourceDependency(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_AddClusterResourceNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_BackupClusterDatabase(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+BOOL WINAPI rexb_CanResourceBeDependent(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CanResourceBeDependent); return FALSE; }
+DWORD WINAPI rexb_ChangeClusterResourceGroup(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+BOOL WINAPI rexb_CloseCluster(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseCluster); return FALSE; }
+BOOL WINAPI rexb_CloseClusterGroup(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseClusterGroup); return FALSE; }
+BOOL WINAPI rexb_CloseClusterNetInterface(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseClusterNetInterface); return FALSE; }
+BOOL WINAPI rexb_CloseClusterNetwork(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseClusterNetwork); return FALSE; }
+BOOL WINAPI rexb_CloseClusterNode(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseClusterNode); return FALSE; }
+BOOL WINAPI rexb_CloseClusterNotifyPort(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseClusterNotifyPort); return FALSE; }
+BOOL WINAPI rexb_CloseClusterResource(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseClusterResource); return FALSE; }
+DWORD WINAPI rexb_ClusterCloseEnum(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterGetEnumCount(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterGroupCloseEnum(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterGroupControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterGroupEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterGroupGetEnumCount(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_ClusterGroupOpenEnum(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClusterGroupOpenEnum); return NULL; }
+DWORD WINAPI rexb_ClusterNetInterfaceControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterNetworkCloseEnum(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterNetworkControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterNetworkEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterNetworkGetEnumCount(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_ClusterNetworkOpenEnum(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClusterNetworkOpenEnum); return NULL; }
+DWORD WINAPI rexb_ClusterNodeCloseEnum(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterNodeControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterNodeEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterNodeGetEnumCount(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_ClusterNodeOpenEnum(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClusterNodeOpenEnum); return NULL; }
+PVOID WINAPI rexb_ClusterOpenEnum(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClusterOpenEnum); return NULL; }
+DWORD WINAPI rexb_ClusterRegBatchCloseNotification(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterRegBatchReadCommand(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_ClusterRegCloseBatch(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_ClusterRegCloseBatchNotifyPort(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterRegCloseKey(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterRegCreateBatch(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_ClusterRegCreateBatchNotifyPort(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_ClusterRegCreateKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_ClusterRegDeleteKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_ClusterRegDeleteValue(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_ClusterRegEnumKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterRegEnumValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_ClusterRegGetBatchNotification(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_ClusterRegGetKeySecurity(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_ClusterRegOpenKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_ClusterRegQueryInfoKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterRegQueryValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterRegSetKeySecurity(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_ClusterRegSetValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterResourceCloseEnum(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterResourceControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_ClusterResourceEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterResourceGetEnumCount(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_ClusterResourceOpenEnum(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClusterResourceOpenEnum); return NULL; }
+DWORD WINAPI rexb_ClusterResourceTypeCloseEnum(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_ClusterResourceTypeControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return 120; }
+DWORD WINAPI rexb_ClusterResourceTypeEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_ClusterResourceTypeGetEnumCount(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_ClusterResourceTypeOpenEnum(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ClusterResourceTypeOpenEnum); return NULL; }
+PVOID WINAPI rexb_CreateCluster(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CreateCluster); return NULL; }
+PVOID WINAPI rexb_CreateClusterGroup(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CreateClusterGroup); return NULL; }
+PVOID WINAPI rexb_CreateClusterNotifyPort(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateClusterNotifyPort); return NULL; }
+PVOID WINAPI rexb_CreateClusterResource(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateClusterResource); return NULL; }
+DWORD WINAPI rexb_CreateClusterResourceType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DeleteClusterGroup(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_DeleteClusterResource(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_DeleteClusterResourceType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DestroyCluster(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_EvictClusterNode(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_EvictClusterNodeEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FailClusterResource(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_GetClusterFromGroup(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetClusterFromGroup); return NULL; }
+PVOID WINAPI rexb_GetClusterFromNetInterface(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetClusterFromNetInterface); return NULL; }
+PVOID WINAPI rexb_GetClusterFromNetwork(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetClusterFromNetwork); return NULL; }
+PVOID WINAPI rexb_GetClusterFromNode(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetClusterFromNode); return NULL; }
+PVOID WINAPI rexb_GetClusterFromResource(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetClusterFromResource); return NULL; }
+PVOID WINAPI rexb_GetClusterGroupKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetClusterGroupKey); return NULL; }
+DWORD WINAPI rexb_GetClusterInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+PVOID WINAPI rexb_GetClusterKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetClusterKey); return NULL; }
+DWORD WINAPI rexb_GetClusterNetInterface(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+PVOID WINAPI rexb_GetClusterNetInterfaceKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetClusterNetInterfaceKey); return NULL; }
+DWORD WINAPI rexb_GetClusterNetworkId(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+PVOID WINAPI rexb_GetClusterNetworkKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetClusterNetworkKey); return NULL; }
+DWORD WINAPI rexb_GetClusterNodeId(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+PVOID WINAPI rexb_GetClusterNodeKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetClusterNodeKey); return NULL; }
+DWORD WINAPI rexb_GetClusterNotify(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_GetClusterQuorumResource(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_GetClusterResourceDependencyExpression(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+PVOID WINAPI rexb_GetClusterResourceKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetClusterResourceKey); return NULL; }
+BOOL WINAPI rexb_GetClusterResourceNetworkName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetClusterResourceNetworkName); return FALSE; }
+PVOID WINAPI rexb_GetClusterResourceTypeKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetClusterResourceTypeKey); return NULL; }
+DWORD WINAPI rexb_GetNodeClusterState(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_MoveClusterGroup(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_OfflineClusterGroup(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_OfflineClusterResource(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_OnlineClusterGroup(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_OnlineClusterResource(DWORD a0) { (void)a0; return 120; }
+PVOID WINAPI rexb_OpenCluster(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_OpenCluster); return NULL; }
+PVOID WINAPI rexb_OpenClusterGroup(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_OpenClusterGroup); return NULL; }
+PVOID WINAPI rexb_OpenClusterNetInterface(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_OpenClusterNetInterface); return NULL; }
+PVOID WINAPI rexb_OpenClusterNetwork(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_OpenClusterNetwork); return NULL; }
+PVOID WINAPI rexb_OpenClusterNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_OpenClusterNode); return NULL; }
+PVOID WINAPI rexb_OpenClusterResource(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_OpenClusterResource); return NULL; }
+DWORD WINAPI rexb_PauseClusterNode(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_RegisterClusterNotify(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_RemoveClusterResourceDependency(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_RemoveClusterResourceNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_RestoreClusterDatabase(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_ResumeClusterNode(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_SetClusterGroupName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_SetClusterGroupNodeList(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_SetClusterName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_SetClusterNetworkName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_SetClusterNetworkPriorityOrder(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_SetClusterQuorumResource(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_SetClusterResourceDependencyExpression(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_SetClusterResourceName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_SetClusterServiceAccountPassword(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
 /* ---- comctl32.dll ---- */
 PVOID WINAPI rexb_CreatePropertySheetPageA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CreatePropertySheetPageA); return NULL; }
 PVOID WINAPI rexb_CreatePropertySheetPageW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CreatePropertySheetPageW); return NULL; }
@@ -513,7 +685,6 @@ BOOL WINAPI rexb_CredPackAuthenticationBufferA(DWORD a0, DWORD a1, DWORD a2, DWO
 BOOL WINAPI rexb_CredPackAuthenticationBufferW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CredPackAuthenticationBufferW); return FALSE; }
 BOOL WINAPI rexb_CredUnPackAuthenticationBufferA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_CredUnPackAuthenticationBufferA); return FALSE; }
 BOOL WINAPI rexb_CredUnPackAuthenticationBufferW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_CredUnPackAuthenticationBufferW); return FALSE; }
-HRESULT WINAPI rexb_DllGetClassObject(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- crypt32.dll ---- */
 BOOL WINAPI rexb_CertAddCRLLinkToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CertAddCRLLinkToStore); return FALSE; }
 BOOL WINAPI rexb_CertAddCTLLinkToStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CertAddCTLLinkToStore); return FALSE; }
@@ -555,6 +726,26 @@ BOOL WINAPI rexb_CryptUninstallDefaultContext(DWORD a0, DWORD a1, DWORD a2) { (v
 BOOL WINAPI rexb_CryptUpdateProtectedState(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CryptUpdateProtectedState); return FALSE; }
 BOOL WINAPI rexb_CryptVerifyMessageSignatureWithKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptVerifyMessageSignatureWithKey); return FALSE; }
 BOOL WINAPI rexb_CryptVerifyTimeStampSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_CryptVerifyTimeStampSignature); return FALSE; }
+/* ---- d3d9.dll ---- */
+BOOL WINAPI rexb_D3DPERF_QueryRepeatFrame(void) { rexsh_ni((const void *)rexb_D3DPERF_QueryRepeatFrame); return FALSE; }
+HRESULT WINAPI rexb_Direct3DCreate9Ex(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- d3dcompiler_47.dll ---- */
+HRESULT WINAPI rexb_D3DCompile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DCompile2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DCompileFromFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DCreateBlob(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DDisassemble(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DGetBlobPart(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DGetDebugInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DGetInputAndOutputSignatureBlob(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DGetInputSignatureBlob(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DGetOutputSignatureBlob(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DLoadModule(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DPreprocess(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DReadFileToBlob(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DReflect(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DStripShader(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_D3DWriteBlobToFile(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- dbghelp.dll ---- */
 BOOL WINAPI rexb_DbgHelpCreateUserDump(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DbgHelpCreateUserDump); return FALSE; }
 BOOL WINAPI rexb_DbgHelpCreateUserDumpW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DbgHelpCreateUserDumpW); return FALSE; }
@@ -714,6 +905,11 @@ BOOL WINAPI rexb_SymUnDName64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1
 BOOL WINAPI rexb_SymUnloadModule(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymUnloadModule); return FALSE; }
 BOOL WINAPI rexb_SymUnloadModule64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymUnloadModule64); return FALSE; }
 BOOL WINAPI rexb_UnmapDebugInformation(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_UnmapDebugInformation); return FALSE; }
+/* ---- dhcpcsvc.dll ---- */
+DWORD WINAPI rexb_DhcpDeRegisterParamChange(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DhcpRegisterParamChange(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_DhcpRemoveDNSRegistrations(void) { return 120; }
+DWORD WINAPI rexb_DhcpUndoRequestParams(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 /* ---- dnsapi.dll ---- */
 LONG WINAPI rexb_DnsAcquireContextHandle_A(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120 /* ERROR_CALL_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_DnsAcquireContextHandle_W(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120 /* ERROR_CALL_NOT_IMPLEMENTED */; }
@@ -752,6 +948,369 @@ HRESULT WINAPI rexb_DwmRenderGesture(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (
 HRESULT WINAPI rexb_DwmShowContact(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_DwmTetherContact(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_DwmTransitionOwnedWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- dxva2.dll ---- */
+HRESULT WINAPI rexb_GetNumberOfPhysicalMonitorsFromIDirect3DDevice9(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetPhysicalMonitorsFromIDirect3DDevice9(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- esent.dll ---- */
+DWORD WINAPI rexb_JetAddColumnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetAddColumnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetAttachDatabase2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetAttachDatabaseA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetAttachDatabaseW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetBackupA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetBackupInstanceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetBackupInstanceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetBackupW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetBeginExternalBackup(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetBeginExternalBackupInstance(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetBeginSessionA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetBeginTransaction(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetBeginTransaction2(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetCloseDatabase(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetCloseFile(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetCloseFileInstance(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetCommitTransaction(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetCompactA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetCompactW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetComputeStats(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetCreateDatabase2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetCreateDatabase2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetCreateDatabaseA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetCreateDatabaseW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetCreateIndex2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetCreateIndex2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetCreateIndexA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetCreateIndexW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetCreateInstance2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetCreateInstance2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetCreateInstanceA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetCreateTableA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetCreateTableColumnIndex2A(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetCreateTableColumnIndex2W(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetCreateTableColumnIndexA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetCreateTableColumnIndexW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetCreateTableW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetDefragment2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetDefragment2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetDefragmentA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetDefragmentW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetDelete(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetDeleteColumn2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetDeleteColumn2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetDeleteColumnA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDeleteColumnW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDeleteIndexA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDeleteIndexW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDeleteTableA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDeleteTableW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDetachDatabase2A(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDetachDatabase2W(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetDetachDatabaseA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetDetachDatabaseW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetDupCursor(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetDupSession(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetEnableMultiInstanceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetEnableMultiInstanceW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetEndExternalBackup(void) { return -112; }
+DWORD WINAPI rexb_JetEndExternalBackupInstance(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetEndExternalBackupInstance2(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetEndSession(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetEnumerateColumns(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -112; }
+DWORD WINAPI rexb_JetEscrowUpdate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -112; }
+DWORD WINAPI rexb_JetExternalRestore2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -112; }
+DWORD WINAPI rexb_JetExternalRestore2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -112; }
+DWORD WINAPI rexb_JetExternalRestoreA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -112; }
+DWORD WINAPI rexb_JetExternalRestoreW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -112; }
+DWORD WINAPI rexb_JetFreeBuffer(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetGetAttachInfoA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetGetAttachInfoInstanceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetAttachInfoInstanceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetAttachInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetGetBookmark(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetColumnInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetGetColumnInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetGetCurrentIndexA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetCurrentIndexW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetCursorInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetDatabaseFileInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetDatabaseFileInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetDatabaseInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetDatabaseInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetIndexInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetGetIndexInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetGetInstanceInfoA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetGetInstanceInfoW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetGetInstanceMiscInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetLS(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetLock(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetGetLogInfoA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetGetLogInfoInstance2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetLogInfoInstance2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetLogInfoInstanceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetLogInfoInstanceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetLogInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetGetObjectInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -112; }
+DWORD WINAPI rexb_JetGetObjectInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -112; }
+DWORD WINAPI rexb_JetGetRecordPosition(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetRecordSize(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetSecondaryIndexBookmark(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -112; }
+DWORD WINAPI rexb_JetGetSystemParameterA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetGetSystemParameterW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetGetTableColumnInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetGetTableIndexInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetGetTableIndexInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetGetTableInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetTableInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetGetThreadStats(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetGetTruncateLogInfoInstanceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetTruncateLogInfoInstanceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGetVersion(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetGotoBookmark(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetGotoPosition(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetGotoSecondaryIndexBookmark(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetGrowDatabase(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetIdle(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetIndexRecordCount(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetInit2(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetInit3A(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetInit3W(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetIntersectIndexes(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetMakeKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotAbort(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotEnd(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotFreezeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotFreezeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotGetFreezeInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotGetFreezeInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotPrepare(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotPrepareInstance(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotThaw(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotTruncateLog(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetOSSnapshotTruncateLogInstance(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetOpenDatabaseA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetOpenFileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetOpenFileInstanceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetOpenFileInstanceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetOpenFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetOpenTableA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetOpenTempTable(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetOpenTempTable2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetOpenTempTable3(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetOpenTemporaryTable(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetPrepareUpdate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetReadFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetReadFileInstance(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetRegisterCallback(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetRenameColumnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetRenameColumnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetRenameTableA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetRenameTableW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetResetSessionContext(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetResetTableSequential(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetRestore2A(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetRestore2W(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetRestoreA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetRestoreInstanceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetRestoreInstanceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetRestoreW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetRetrieveColumns(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetRetrieveKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetRollback(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetSeek(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetSetColumn(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetSetColumnDefaultValueA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetSetColumnDefaultValueW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -112; }
+DWORD WINAPI rexb_JetSetColumns(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndex2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndex2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndex3A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndex3W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndex4A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndex4W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndexA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetSetCurrentIndexW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetSetDatabaseSizeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetSetDatabaseSizeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetSetIndexRange(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetSetLS(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetSetSessionContext(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetSetSystemParameterA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetSetTableSequential(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -112; }
+DWORD WINAPI rexb_JetStopBackup(void) { return -112; }
+DWORD WINAPI rexb_JetStopBackupInstance(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetStopService(void) { return -112; }
+DWORD WINAPI rexb_JetStopServiceInstance(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetTerm2(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -112; }
+DWORD WINAPI rexb_JetTruncateLog(void) { return -112; }
+DWORD WINAPI rexb_JetTruncateLogInstance(DWORD a0) { (void)a0; return -112; }
+DWORD WINAPI rexb_JetUnregisterCallback(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -112; }
+DWORD WINAPI rexb_JetUpdate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -112; }
+DWORD WINAPI rexb_JetUpdate2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -112; }
+/* ---- evr.dll ---- */
+HRESULT WINAPI rexb_DllRegisterServer(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_DllUnregisterServer(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFConvertColorInfoFromDXVA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFConvertColorInfoToDXVA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFConvertFromFP16Array(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFConvertToFP16Array(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCopyImage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoMediaTypeFromBitMapInfoHeader(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoMediaTypeFromSubtype(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoMixer(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoMixerAndPresenter(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoPresenter(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoSampleAllocator(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetPlaneSize(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitVideoFormat(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitVideoFormat_RGB(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+BOOL WINAPI rexb_MFIsFormatYUV(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_MFIsFormatYUV); return FALSE; }
+/* ---- fwpuclnt.dll ---- */
+DWORD WINAPI rexb_FwpmCalloutAdd0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmCalloutCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmCalloutDeleteById0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmCalloutDeleteByKey0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmCalloutDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmCalloutEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmCalloutGetById0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmCalloutGetByKey0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmCalloutGetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_FwpmCalloutSetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmCalloutSubscribeChanges0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmCalloutSubscriptionsGet0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmCalloutUnsubscribeChanges0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmEngineClose0(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_FwpmEngineGetOption0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmEngineGetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmEngineOpen0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmEngineSetOption0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmEngineSetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_FwpmFilterAdd0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmFilterCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmFilterDeleteById0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmFilterDeleteByKey0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmFilterDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmFilterEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmFilterGetById0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmFilterGetByKey0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmFilterGetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_FwpmFilterSetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmFilterSubscribeChanges0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmFilterSubscriptionsGet0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmFilterUnsubscribeChanges0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmGetAppIdFromFileName0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmIPsecTunnelDeleteByKey0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmLayerCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmLayerDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmLayerEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmLayerGetById0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmLayerGetByKey0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmLayerGetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_FwpmLayerSetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmNetEventCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmNetEventDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmNetEventEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmNetEventEnum1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmNetEventSubscribe0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmNetEventSubscriptionsGet0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmNetEventUnsubscribe0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmNetEventsGetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmNetEventsSetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_FwpmProviderAdd0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextAdd0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextAdd1(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextDeleteById0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextDeleteByKey0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextEnum1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextGetById0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextGetById1(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextGetByKey0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextGetByKey1(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextGetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextSetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextSubscribeChanges0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextSubscriptionsGet0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderContextUnsubscribeChanges0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmProviderCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderDeleteByKey0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmProviderDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmProviderEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmProviderGetByKey0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderGetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_FwpmProviderSetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_FwpmProviderSubscribeChanges0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmProviderSubscriptionsGet0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmProviderUnsubscribeChanges0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmSessionCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmSessionDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmSessionEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerAdd0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerDeleteByKey0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerGetByKey0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerGetSecurityInfoByKey0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerSubscribeChanges0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerSubscriptionsGet0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_FwpmSubLayerUnsubscribeChanges0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmSystemPortsGet0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmSystemPortsSubscribe0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_FwpmSystemPortsUnsubscribe0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmTransactionAbort0(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_FwpmTransactionBegin0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_FwpmTransactionCommit0(DWORD a0) { (void)a0; return 120; }
+DWORD WINAPI rexb_IPsecDospGetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_IPsecDospGetStatistics0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IPsecDospSetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_IPsecDospStateCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IPsecDospStateDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IPsecDospStateEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecGetStatistics0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IPsecGetStatistics1(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IPsecSaContextAddInbound0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextAddInbound1(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextAddOutbound0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextAddOutbound1(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextCreate0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextCreate1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaContextCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IPsecSaContextDeleteById0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IPsecSaContextDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IPsecSaContextEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaContextEnum1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaContextExpire0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IPsecSaContextGetById0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextGetById1(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaContextGetSpi0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaContextGetSpi1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaContextSetSpi0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaContextUpdate0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IPsecSaCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IPsecSaDbGetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_IPsecSaDbSetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_IPsecSaDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IPsecSaEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IPsecSaEnum1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IkeextGetStatistics0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IkeextGetStatistics1(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IkeextSaCreateEnumHandle0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IkeextSaDbGetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_IkeextSaDbSetSecurityInfo0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_IkeextSaDeleteById0(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_IkeextSaDestroyEnumHandle0(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_IkeextSaEnum0(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IkeextSaEnum1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_IkeextSaGetById0(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_IkeextSaGetById1(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_WSAImpersonateSocketPeer(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_WSAQuerySocketSecurity(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_WSARevertImpersonation(void) { return 120; }
+DWORD WINAPI rexb_WSASetSocketPeerTargetName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_WSASetSocketSecurity(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
 /* ---- gdi32.dll ---- */
 DWORD WINAPI rexb_AddFontResourceExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AddFontResourceExA); return 0; }
 BOOL WINAPI rexb_CheckColorsInGamut(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CheckColorsInGamut); return FALSE; }
@@ -815,6 +1374,13 @@ BOOL WINAPI rexb_SetICMProfileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_
 BOOL WINAPI rexb_SetICMProfileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetICMProfileW); return FALSE; }
 BOOL WINAPI rexb_UpdateICMRegKeyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_UpdateICMRegKeyA); return FALSE; }
 BOOL WINAPI rexb_UpdateICMRegKeyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_UpdateICMRegKeyW); return FALSE; }
+/* ---- gpedit.dll ---- */
+HRESULT WINAPI rexb_BrowseForGPO(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_CreateGPOLink(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_DeleteAllGPOLinks(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_DeleteGPOLink(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ExportRSoPData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ImportRSoPData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- hid.dll ---- */
 BOOLEAN WINAPI rexb_HidD_FlushQueue(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_HidD_FlushQueue); return FALSE; }
 BOOLEAN WINAPI rexb_HidD_GetAttributes(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_HidD_GetAttributes); return FALSE; }
@@ -853,6 +1419,41 @@ LONG WINAPI rexb_HidP_SetUsages(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4
 LONG WINAPI rexb_HidP_TranslateUsagesToI8042ScanCodes(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_HidP_UnsetUsages(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
 LONG WINAPI rexb_HidP_UsageListDifference(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */; }
+/* ---- httpapi.dll ---- */
+DWORD WINAPI rexb_HttpAddFragmentToCache(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 1060; }
+DWORD WINAPI rexb_HttpAddUrl(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1060; }
+DWORD WINAPI rexb_HttpAddUrlToUrlGroup(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1060; }
+DWORD WINAPI rexb_HttpCancelHttpRequest(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1060; }
+DWORD WINAPI rexb_HttpCloseRequestQueue(DWORD a0) { (void)a0; return 1060; }
+DWORD WINAPI rexb_HttpCloseServerSession(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1060; }
+DWORD WINAPI rexb_HttpCloseUrlGroup(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1060; }
+DWORD WINAPI rexb_HttpCreateHttpHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1060; }
+DWORD WINAPI rexb_HttpCreateRequestQueue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 1060; }
+DWORD WINAPI rexb_HttpCreateServerSession(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1060; }
+DWORD WINAPI rexb_HttpCreateUrlGroup(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1060; }
+DWORD WINAPI rexb_HttpDeleteServiceConfiguration(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 1060; }
+DWORD WINAPI rexb_HttpFlushResponseCache(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1060; }
+DWORD WINAPI rexb_HttpInitialize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1060; }
+DWORD WINAPI rexb_HttpQueryRequestQueueProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 1060; }
+DWORD WINAPI rexb_HttpQueryServerSessionProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1060; }
+DWORD WINAPI rexb_HttpQueryServiceConfiguration(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 1060; }
+DWORD WINAPI rexb_HttpQueryUrlGroupProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1060; }
+DWORD WINAPI rexb_HttpReadFragmentFromCache(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 1060; }
+DWORD WINAPI rexb_HttpReceiveClientCertificate(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 1060; }
+DWORD WINAPI rexb_HttpReceiveHttpRequest(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 1060; }
+DWORD WINAPI rexb_HttpReceiveRequestEntityBody(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 1060; }
+DWORD WINAPI rexb_HttpRemoveUrl(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1060; }
+DWORD WINAPI rexb_HttpRemoveUrlFromUrlGroup(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1060; }
+DWORD WINAPI rexb_HttpSendHttpResponse(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return 1060; }
+DWORD WINAPI rexb_HttpSendResponseEntityBody(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return 1060; }
+DWORD WINAPI rexb_HttpSetRequestQueueProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1060; }
+DWORD WINAPI rexb_HttpSetServerSessionProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 1060; }
+DWORD WINAPI rexb_HttpSetServiceConfiguration(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 1060; }
+DWORD WINAPI rexb_HttpSetUrlGroupProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 1060; }
+DWORD WINAPI rexb_HttpShutdownRequestQueue(DWORD a0) { (void)a0; return 1060; }
+DWORD WINAPI rexb_HttpTerminate(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1060; }
+DWORD WINAPI rexb_HttpWaitForDemandStart(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1060; }
+DWORD WINAPI rexb_HttpWaitForDisconnect(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1060; }
 /* ---- imm32.dll ---- */
 PVOID WINAPI rexb_ImmAssociateContext(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ImmAssociateContext); return NULL; }
 BOOL WINAPI rexb_ImmConfigureIMEA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ImmConfigureIMEA); return FALSE; }
@@ -1009,6 +1610,67 @@ DWORD WINAPI rexb_SetSessionCompartmentId(DWORD a0, DWORD a1) { (void)a0; (void)
 DWORD WINAPI rexb_SetTcpEntry(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_SetUnicastIpAddressEntry(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_UnenableRouter(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
+/* ---- iscsidsc.dll ---- */
+HRESULT WINAPI rexb_AddISNSServerA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddISNSServerW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddIScsiConnectionA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddIScsiConnectionW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddIScsiSendTargetPortalA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddIScsiSendTargetPortalW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddIScsiStaticTargetA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_AddIScsiStaticTargetW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiIKEInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiIKEInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiInitiatorNodeNameA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiInitiatorNodeNameW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiSessionListA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiSessionListW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiTargetInformationA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiTargetInformationW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_GetIScsiVersionInformation(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_LoginIScsiTargetA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_LoginIScsiTargetW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_LogoutIScsiTarget(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RefreshISNSServerA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RefreshISNSServerW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RefreshIScsiSendTargetPortalA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RefreshIScsiSendTargetPortalW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveISNSServerA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveISNSServerW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiConnection(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiPersistentTargetA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiPersistentTargetW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiSendTargetPortalA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiSendTargetPortalW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiStaticTargetA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemoveIScsiStaticTargetW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemovePersistentIScsiDeviceA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_RemovePersistentIScsiDeviceW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportActiveIScsiTargetMappingsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportActiveIScsiTargetMappingsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportISNSServerListA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportISNSServerListW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiInitiatorListA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiInitiatorListW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiPersistentLoginsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiPersistentLoginsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiSendTargetPortalsA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiSendTargetPortalsExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiSendTargetPortalsExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiSendTargetPortalsW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiTargetPortalsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiTargetPortalsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiTargetsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ReportIScsiTargetsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SendScsiInquiry(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SendScsiReadCapacity(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SendScsiReportLuns(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SetIScsiGroupPresharedKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SetIScsiInitiatorCHAPSharedSecret(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SetIScsiInitiatorNodeNameA(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SetIScsiInitiatorNodeNameW(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SetIScsiTunnelModeOuterAddressA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SetIScsiTunnelModeOuterAddressW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- kernel32.dll ---- */
 BOOL WINAPI rexb_AddConsoleAliasA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AddConsoleAliasA); return FALSE; }
 BOOL WINAPI rexb_AddConsoleAliasW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AddConsoleAliasW); return FALSE; }
@@ -1028,16 +1690,12 @@ BOOL WINAPI rexb_CheckTokenMembershipEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) 
 BOOLEAN WINAPI rexb_ClosePrivateNamespace(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClosePrivateNamespace); return FALSE; }
 BOOL WINAPI rexb_CommConfigDialogA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CommConfigDialogA); return FALSE; }
 BOOL WINAPI rexb_CommConfigDialogW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CommConfigDialogW); return FALSE; }
-BOOL WINAPI rexb_CopyFileExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CopyFileExA); return FALSE; }
 BOOL WINAPI rexb_CopyFileTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CopyFileTransactedA); return FALSE; }
 BOOL WINAPI rexb_CopyFileTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CopyFileTransactedW); return FALSE; }
 PVOID WINAPI rexb_CreateBoundaryDescriptorA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CreateBoundaryDescriptorA); return NULL; }
 PVOID WINAPI rexb_CreateBoundaryDescriptorW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CreateBoundaryDescriptorW); return NULL; }
 BOOL WINAPI rexb_CreateDirectoryTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateDirectoryTransactedA); return FALSE; }
 BOOL WINAPI rexb_CreateDirectoryTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateDirectoryTransactedW); return FALSE; }
-PVOID WINAPI rexb_CreateFileMappingFromApp(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CreateFileMappingFromApp); return NULL; }
-PVOID WINAPI rexb_CreateFileMappingNumaA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CreateFileMappingNumaA); return NULL; }
-PVOID WINAPI rexb_CreateFileMappingNumaW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CreateFileMappingNumaW); return NULL; }
 HANDLE WINAPI rexb_CreateFileTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_CreateFileTransactedA); return INVALID_HANDLE_VALUE; }
 HANDLE WINAPI rexb_CreateFileTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_CreateFileTransactedW); return INVALID_HANDLE_VALUE; }
 BOOL WINAPI rexb_CreateHardLinkTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateHardLinkTransactedA); return FALSE; }
@@ -1054,8 +1712,6 @@ BOOL WINAPI rexb_DebugBreakProcess(DWORD a0) { (void)a0; rexsh_ni((const void *)
 BOOL WINAPI rexb_DebugSetProcessKillOnExit(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DebugSetProcessKillOnExit); return FALSE; }
 BOOL WINAPI rexb_DeleteFileTransactedA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DeleteFileTransactedA); return FALSE; }
 BOOL WINAPI rexb_DeleteFileTransactedW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DeleteFileTransactedW); return FALSE; }
-BOOL WINAPI rexb_DeleteVolumeMountPointA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteVolumeMountPointA); return FALSE; }
-BOOL WINAPI rexb_DeleteVolumeMountPointW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteVolumeMountPointW); return FALSE; }
 DWORD WINAPI rexb_DisableThreadProfiling(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DisableThreadProfiling); return 0; }
 BOOL WINAPI rexb_DnsHostnameToComputerNameA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DnsHostnameToComputerNameA); return FALSE; }
 BOOL WINAPI rexb_DnsHostnameToComputerNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DnsHostnameToComputerNameW); return FALSE; }
@@ -1075,14 +1731,7 @@ HANDLE WINAPI rexb_FindFirstFileNameTransactedW(DWORD a0, DWORD a1, DWORD a2, DW
 HANDLE WINAPI rexb_FindFirstFileTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_FindFirstFileTransactedA); return INVALID_HANDLE_VALUE; }
 HANDLE WINAPI rexb_FindFirstFileTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_FindFirstFileTransactedW); return INVALID_HANDLE_VALUE; }
 HANDLE WINAPI rexb_FindFirstStreamTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_FindFirstStreamTransactedW); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstVolumeA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_FindFirstVolumeA); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstVolumeMountPointA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FindFirstVolumeMountPointA); return INVALID_HANDLE_VALUE; }
-HANDLE WINAPI rexb_FindFirstVolumeMountPointW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FindFirstVolumeMountPointW); return INVALID_HANDLE_VALUE; }
-BOOL WINAPI rexb_FindNextVolumeA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FindNextVolumeA); return FALSE; }
-BOOL WINAPI rexb_FindNextVolumeMountPointA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FindNextVolumeMountPointA); return FALSE; }
-BOOL WINAPI rexb_FindNextVolumeMountPointW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FindNextVolumeMountPointW); return FALSE; }
 DWORD WINAPI rexb_FindStringOrdinal(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_FindStringOrdinal); return 0; }
-BOOL WINAPI rexb_FindVolumeMountPointClose(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_FindVolumeMountPointClose); return FALSE; }
 BOOL WINAPI rexb_FreeUserPhysicalPages(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FreeUserPhysicalPages); return FALSE; }
 BOOL WINAPI rexb_GetAppContainerAce(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetAppContainerAce); return FALSE; }
 HRESULT WINAPI rexb_GetApplicationRecoveryCallback(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -1109,18 +1758,15 @@ BOOL WINAPI rexb_GetConsoleDisplayMode(DWORD a0) { (void)a0; rexsh_ni((const voi
 BOOL WINAPI rexb_GetConsoleHistoryInfo(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetConsoleHistoryInfo); return FALSE; }
 DWORD WINAPI rexb_GetConsoleOriginalTitleA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetConsoleOriginalTitleA); return 0; }
 DWORD WINAPI rexb_GetConsoleOriginalTitleW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetConsoleOriginalTitleW); return 0; }
-BOOL WINAPI rexb_GetConsoleScreenBufferInfoEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetConsoleScreenBufferInfoEx); return FALSE; }
 BOOL WINAPI rexb_GetConsoleSelectionInfo(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetConsoleSelectionInfo); return FALSE; }
 BOOL WINAPI rexb_GetDefaultCommConfigA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetDefaultCommConfigA); return FALSE; }
 BOOL WINAPI rexb_GetDefaultCommConfigW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetDefaultCommConfigW); return FALSE; }
 BOOL WINAPI rexb_GetDevicePowerState(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetDevicePowerState); return FALSE; }
-DWORD WINAPI rexb_GetDllDirectoryA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetDllDirectoryA); return 0; }
 DWORD WINAPI rexb_GetDurationFormat(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_GetDurationFormat); return 0; }
 DWORD WINAPI rexb_GetDurationFormatEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_GetDurationFormatEx); return 0; }
 BOOL WINAPI rexb_GetFileAttributesTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetFileAttributesTransactedA); return FALSE; }
 BOOL WINAPI rexb_GetFileAttributesTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetFileAttributesTransactedW); return FALSE; }
 BOOL WINAPI rexb_GetFileBandwidthReservation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_GetFileBandwidthReservation); return FALSE; }
-BOOL WINAPI rexb_GetFileMUIInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetFileMUIInfo); return FALSE; }
 BOOL WINAPI rexb_GetFileMUIPath(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_GetFileMUIPath); return FALSE; }
 DWORD WINAPI rexb_GetFirmwareEnvironmentVariableA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetFirmwareEnvironmentVariableA); return 0; }
 DWORD WINAPI rexb_GetFirmwareEnvironmentVariableExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetFirmwareEnvironmentVariableExA); return 0; }
@@ -1144,9 +1790,6 @@ DWORD WINAPI rexb_GetThreadErrorMode(void) { rexsh_ni((const void *)rexb_GetThre
 BOOL WINAPI rexb_GetThreadIOPendingFlag(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetThreadIOPendingFlag); return FALSE; }
 BOOL WINAPI rexb_GetUILanguageInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetUILanguageInfo); return FALSE; }
 DWORD WINAPI rexb_GetUserDefaultGeoName(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetUserDefaultGeoName); return 0; }
-BOOL WINAPI rexb_GetVolumeNameForVolumeMountPointA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetVolumeNameForVolumeMountPointA); return FALSE; }
-BOOL WINAPI rexb_GetVolumePathNameA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetVolumePathNameA); return FALSE; }
-BOOL WINAPI rexb_GetVolumePathNamesForVolumeNameA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetVolumePathNamesForVolumeNameA); return FALSE; }
 DWORD WINAPI rexb_GlobalAddAtomExA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GlobalAddAtomExA); return 0; }
 DWORD WINAPI rexb_GlobalAddAtomExW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GlobalAddAtomExW); return 0; }
 BOOL WINAPI rexb_IsNLSDefinedString(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return FALSE; }
@@ -1162,10 +1805,8 @@ BOOL WINAPI rexb_K32GetWsChangesEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (vo
 BOOL WINAPI rexb_K32InitializeProcessForWsWatch(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_K32InitializeProcessForWsWatch); return FALSE; }
 BOOL WINAPI rexb_MapUserPhysicalPages(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_MapUserPhysicalPages); return FALSE; }
 BOOL WINAPI rexb_MapUserPhysicalPagesScatter(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_MapUserPhysicalPagesScatter); return FALSE; }
-PVOID WINAPI rexb_MapViewOfFileFromApp(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_MapViewOfFileFromApp); return NULL; }
 BOOL WINAPI rexb_MoveFileTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_MoveFileTransactedA); return FALSE; }
 BOOL WINAPI rexb_MoveFileTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_MoveFileTransactedW); return FALSE; }
-BOOL WINAPI rexb_MoveFileWithProgressA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_MoveFileWithProgressA); return FALSE; }
 BOOL WINAPI rexb_NeedCurrentDirectoryForExePathA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_NeedCurrentDirectoryForExePathA); return FALSE; }
 DWORD WINAPI rexb_NormalizeString(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_NormalizeString); return 0; }
 BOOL WINAPI rexb_NotifyUILanguageChange(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_NotifyUILanguageChange); return FALSE; }
@@ -1173,8 +1814,6 @@ PVOID WINAPI rexb_OpenPrivateNamespaceA(DWORD a0, DWORD a1) { (void)a0; (void)a1
 PVOID WINAPI rexb_OpenPrivateNamespaceW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_OpenPrivateNamespaceW); return NULL; }
 BOOL WINAPI rexb_QueryActCtxSettingsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_QueryActCtxSettingsW); return FALSE; }
 BOOL WINAPI rexb_QueryActCtxW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_QueryActCtxW); return FALSE; }
-BOOL WINAPI rexb_QueryIdleProcessorCycleTime(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QueryIdleProcessorCycleTime); return FALSE; }
-BOOL WINAPI rexb_QueryIdleProcessorCycleTimeEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_QueryIdleProcessorCycleTimeEx); return FALSE; }
 BOOL WINAPI rexb_QueryProcessAffinityUpdateMode(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QueryProcessAffinityUpdateMode); return FALSE; }
 DWORD WINAPI rexb_QueryThreadProfiling(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QueryThreadProfiling); return 0; }
 DWORD WINAPI rexb_ReadThreadProfilingData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ReadThreadProfilingData); return 0; }
@@ -1193,13 +1832,8 @@ BOOL WINAPI rexb_SetConsoleDisplayMode(DWORD a0, DWORD a1, DWORD a2) { (void)a0;
 BOOL WINAPI rexb_SetConsoleHistoryInfo(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetConsoleHistoryInfo); return FALSE; }
 BOOL WINAPI rexb_SetConsoleNumberOfCommandsA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetConsoleNumberOfCommandsA); return FALSE; }
 BOOL WINAPI rexb_SetConsoleNumberOfCommandsW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetConsoleNumberOfCommandsW); return FALSE; }
-BOOL WINAPI rexb_SetConsoleScreenBufferInfoEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetConsoleScreenBufferInfoEx); return FALSE; }
-BOOL WINAPI rexb_SetCurrentConsoleFontEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetCurrentConsoleFontEx); return FALSE; }
 BOOL WINAPI rexb_SetDefaultCommConfigA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDefaultCommConfigA); return FALSE; }
 BOOL WINAPI rexb_SetDefaultCommConfigW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDefaultCommConfigW); return FALSE; }
-BOOL WINAPI rexb_SetDynamicTimeZoneInformation(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetDynamicTimeZoneInformation); return FALSE; }
-BOOL WINAPI rexb_SetEnvironmentStringsA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetEnvironmentStringsA); return FALSE; }
-BOOL WINAPI rexb_SetEnvironmentStringsW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetEnvironmentStringsW); return FALSE; }
 BOOL WINAPI rexb_SetFileAttributesTransactedA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetFileAttributesTransactedA); return FALSE; }
 BOOL WINAPI rexb_SetFileAttributesTransactedW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetFileAttributesTransactedW); return FALSE; }
 BOOL WINAPI rexb_SetFileBandwidthReservation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SetFileBandwidthReservation); return FALSE; }
@@ -1221,10 +1855,6 @@ BOOL WINAPI rexb_SetSystemPowerState(DWORD a0, DWORD a1) { (void)a0; (void)a1; r
 BOOL WINAPI rexb_SetSystemTimeAdjustment(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetSystemTimeAdjustment); return FALSE; }
 PVOID WINAPI rexb_SetTimerQueueTimer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SetTimerQueueTimer); return NULL; }
 BOOL WINAPI rexb_SetUserGeoID(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetUserGeoID); return FALSE; }
-BOOL WINAPI rexb_SetVolumeMountPointA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetVolumeMountPointA); return FALSE; }
-BOOL WINAPI rexb_SetVolumeMountPointW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetVolumeMountPointW); return FALSE; }
-BOOL WINAPI rexb_SystemTimeToTzSpecificLocalTimeEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SystemTimeToTzSpecificLocalTimeEx); return FALSE; }
-BOOL WINAPI rexb_TzSpecificLocalTimeToSystemTimeEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_TzSpecificLocalTimeToSystemTimeEx); return FALSE; }
 HRESULT WINAPI rexb_UnregisterApplicationRecoveryCallback(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_UnregisterBadMemoryNotification(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_UnregisterBadMemoryNotification); return FALSE; }
 BOOL WINAPI rexb_VerifyScripts(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_VerifyScripts); return FALSE; }
@@ -1273,6 +1903,151 @@ BOOL WINAPI rexb_SetEnlistmentRecoveryInformation(DWORD a0, DWORD a1, DWORD a2) 
 BOOL WINAPI rexb_SetResourceManagerCompletionPort(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetResourceManagerCompletionPort); return FALSE; }
 BOOL WINAPI rexb_SetTransactionInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SetTransactionInformation); return FALSE; }
 BOOL WINAPI rexb_SinglePhaseReject(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SinglePhaseReject); return FALSE; }
+/* ---- mf.dll ---- */
+HRESULT WINAPI rexb_CreateNamedPropertyStore(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreate3GPMediaSink(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFContentInfo(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFIndexer(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFIndexerByteStream(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFMediaSink(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFMediaSinkActivate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFMultiplexer(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFProfile(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFProfileFromPresentationDescriptor(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateASFSplitter(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateAggregateSource(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateAudioRenderer(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateAudioRendererActivate(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMP3MediaSink(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMPEG4MediaSink(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMediaSession(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateNetSchemePlugin(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreatePMPMediaSession(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreatePMPServer(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreatePresentationClock(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreatePresentationDescriptorFromASFProfile(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateProxyLocator(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateRemoteDesktopPlugin(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSampleCopierMFT(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSampleGrabberSinkActivate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSequencerSource(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSimpleTypeHandler(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSourceResolver(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateStandardQualityManager(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTopoLoader(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTopology(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTopologyNode(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTranscodeProfile(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTranscodeSinkActivate(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTranscodeTopology(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoRenderer(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoRendererActivate(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetService(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetSupportedMimeTypes(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetSupportedSchemes(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetTopoNodeCurrentType(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFRequireProtectedEnvironment(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFShutdownObject(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTranscodeGetAudioOutputAvailableTypes(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- mfplat.dll ---- */
+HRESULT WINAPI rexb_CreatePropertyStore(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFAddPeriodicCallback(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFAllocateSerialWorkQueue(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFAllocateWorkQueue(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFAllocateWorkQueueEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFAverageTimePerFrameToFrameRate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFBeginCreateFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFBeginRegisterWorkQueueWithMMCSS(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFBeginRegisterWorkQueueWithMMCSSEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFBeginUnregisterWorkQueueWithMMCSS(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCalculateBitmapImageSize(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCalculateImageSize(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCancelCreateFile(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCancelWorkItem(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+BOOL WINAPI rexb_MFCompareFullToPartialMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_MFCompareFullToPartialMediaType); return FALSE; }
+HRESULT WINAPI rexb_MFCreate2DMediaBuffer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateAMMediaTypeFromMFMediaType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateAudioMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateLegacyMediaBufferOnMFMediaBuffer(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMFByteStreamWrapper(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMFVideoFormatFromMFMediaType(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMediaBufferFromMediaType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMediaExtensionActivate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateMediaTypeFromRepresentation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreatePathFromURL(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSystemTimeSource(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTempFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateTransformActivate(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoMediaTypeFromBitMapInfoHeaderEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateVideoSampleAllocatorEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateWICBitmapBuffer(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFDeserializeAttributesFromStream(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFEndCreateFile(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFEndRegisterWorkQueueWithMMCSS(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFEndUnregisterWorkQueueWithMMCSS(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetAttributesAsBlob(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetAttributesAsBlobSize(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetContentProtectionSystemCLSID(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetMFTMerit(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetPluginControl(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetTimerPeriodicity(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetWorkQueueMMCSSClass(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetWorkQueueMMCSSPriority(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFGetWorkQueueMMCSSTaskId(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+PVOID WINAPI rexb_MFHeapAlloc(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_MFHeapAlloc); return NULL; }
+HRESULT WINAPI rexb_MFInitAMMediaTypeFromMFMediaType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitAttributesFromBlob(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitMediaTypeFromAMMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitMediaTypeFromMFVideoFormat(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitMediaTypeFromMPEG1VideoInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitMediaTypeFromMPEG2VideoInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitMediaTypeFromVideoInfoHeader(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInitMediaTypeFromVideoInfoHeader2(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFInvokeCallback(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFLockPlatform(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFLockSharedWorkQueue(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFLockWorkQueue(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFPutWaitingWorkItem(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFPutWorkItem(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFPutWorkItem2(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFPutWorkItemEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFPutWorkItemEx2(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFRegisterLocalByteStreamHandler(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFRegisterLocalSchemeHandler(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFRegisterPlatformWithMMCSS(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFRemovePeriodicCallback(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFScheduleWorkItem(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFScheduleWorkItemEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFSerializePresentationDescriptor(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTGetInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTRegister(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13, DWORD a14) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; (void)a14; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTRegisterLocal(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTRegisterLocalByCLSID(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTUnregister(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTUnregisterLocal(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFTUnregisterLocalByCLSID(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFUnlockPlatform(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFUnlockWorkQueue(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFUnregisterPlatformFromMMCSS(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFUnwrapMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFValidateMediaTypeSize(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFWrapMediaType(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- mfreadwrite.dll ---- */
+HRESULT WINAPI rexb_MFCreateSinkWriterFromMediaSink(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSinkWriterFromURL(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSourceReaderFromByteStream(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MFCreateSourceReaderFromURL(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- mgmtapi.dll ---- */
+BOOL WINAPI rexb_SnmpMgrClose(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SnmpMgrClose); return FALSE; }
+BOOL WINAPI rexb_SnmpMgrCtl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SnmpMgrCtl); return FALSE; }
+BOOL WINAPI rexb_SnmpMgrGetTrap(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SnmpMgrGetTrap); return FALSE; }
+BOOL WINAPI rexb_SnmpMgrGetTrapEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SnmpMgrGetTrapEx); return FALSE; }
+BOOL WINAPI rexb_SnmpMgrOidToStr(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SnmpMgrOidToStr); return FALSE; }
+PVOID WINAPI rexb_SnmpMgrOpen(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SnmpMgrOpen); return NULL; }
+BOOL WINAPI rexb_SnmpMgrStrToOid(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SnmpMgrStrToOid); return FALSE; }
+BOOL WINAPI rexb_SnmpMgrTrapListen(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SnmpMgrTrapListen); return FALSE; }
 /* ---- mpr.dll ---- */
 DWORD WINAPI rexb_WNetConnectionDialog1A(DWORD a0) { (void)a0; return 1222; }
 DWORD WINAPI rexb_WNetConnectionDialog1W(DWORD a0) { (void)a0; return 1222; }
@@ -1388,6 +2163,82 @@ DWORD WINAPI rexb_MprSetupIpInIpInterfaceFriendlyNameCreate(DWORD a0, DWORD a1) 
 DWORD WINAPI rexb_MprSetupIpInIpInterfaceFriendlyNameDelete(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
 DWORD WINAPI rexb_MprSetupIpInIpInterfaceFriendlyNameEnum(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
 DWORD WINAPI rexb_MprSetupIpInIpInterfaceFriendlyNameFree(DWORD a0) { (void)a0; return 120; }
+/* ---- mscms.dll ---- */
+BOOL WINAPI rexb_AssociateColorProfileWithDeviceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AssociateColorProfileWithDeviceA); return FALSE; }
+BOOL WINAPI rexb_AssociateColorProfileWithDeviceW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AssociateColorProfileWithDeviceW); return FALSE; }
+BOOL WINAPI rexb_CheckBitmapBits(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_CheckBitmapBits); return FALSE; }
+BOOL WINAPI rexb_CheckColors(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CheckColors); return FALSE; }
+BOOL WINAPI rexb_CloseColorProfile(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CloseColorProfile); return FALSE; }
+BOOL WINAPI rexb_ConvertColorNameToIndex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ConvertColorNameToIndex); return FALSE; }
+BOOL WINAPI rexb_ConvertIndexToColorName(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ConvertIndexToColorName); return FALSE; }
+PVOID WINAPI rexb_CreateColorTransformA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateColorTransformA); return NULL; }
+PVOID WINAPI rexb_CreateColorTransformW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CreateColorTransformW); return NULL; }
+BOOL WINAPI rexb_CreateDeviceLinkProfile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CreateDeviceLinkProfile); return FALSE; }
+PVOID WINAPI rexb_CreateMultiProfileTransform(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CreateMultiProfileTransform); return NULL; }
+BOOL WINAPI rexb_CreateProfileFromLogColorSpaceA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CreateProfileFromLogColorSpaceA); return FALSE; }
+BOOL WINAPI rexb_CreateProfileFromLogColorSpaceW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CreateProfileFromLogColorSpaceW); return FALSE; }
+BOOL WINAPI rexb_DeleteColorTransform(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteColorTransform); return FALSE; }
+BOOL WINAPI rexb_DisassociateColorProfileFromDeviceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DisassociateColorProfileFromDeviceA); return FALSE; }
+BOOL WINAPI rexb_DisassociateColorProfileFromDeviceW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DisassociateColorProfileFromDeviceW); return FALSE; }
+BOOL WINAPI rexb_EnumColorProfilesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_EnumColorProfilesA); return FALSE; }
+BOOL WINAPI rexb_EnumColorProfilesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_EnumColorProfilesW); return FALSE; }
+BOOL WINAPI rexb_GetColorDirectoryA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetColorDirectoryA); return FALSE; }
+BOOL WINAPI rexb_GetColorDirectoryW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetColorDirectoryW); return FALSE; }
+BOOL WINAPI rexb_GetColorProfileElement(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_GetColorProfileElement); return FALSE; }
+BOOL WINAPI rexb_GetColorProfileElementTag(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetColorProfileElementTag); return FALSE; }
+BOOL WINAPI rexb_GetColorProfileFromHandle(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetColorProfileFromHandle); return FALSE; }
+BOOL WINAPI rexb_GetColorProfileHeader(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetColorProfileHeader); return FALSE; }
+BOOL WINAPI rexb_GetCountColorProfileElements(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetCountColorProfileElements); return FALSE; }
+BOOL WINAPI rexb_GetNamedProfileInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetNamedProfileInfo); return FALSE; }
+BOOL WINAPI rexb_GetPS2ColorRenderingDictionary(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetPS2ColorRenderingDictionary); return FALSE; }
+BOOL WINAPI rexb_GetPS2ColorRenderingIntent(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetPS2ColorRenderingIntent); return FALSE; }
+BOOL WINAPI rexb_GetPS2ColorSpaceArray(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_GetPS2ColorSpaceArray); return FALSE; }
+BOOL WINAPI rexb_GetStandardColorSpaceProfileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetStandardColorSpaceProfileA); return FALSE; }
+BOOL WINAPI rexb_GetStandardColorSpaceProfileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetStandardColorSpaceProfileW); return FALSE; }
+BOOL WINAPI rexb_InstallColorProfileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_InstallColorProfileA); return FALSE; }
+BOOL WINAPI rexb_InstallColorProfileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_InstallColorProfileW); return FALSE; }
+BOOL WINAPI rexb_IsColorProfileTagPresent(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return FALSE; }
+BOOL WINAPI rexb_IsColorProfileValid(DWORD a0, DWORD a1) { (void)a0; (void)a1; return FALSE; }
+PVOID WINAPI rexb_OpenColorProfileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_OpenColorProfileA); return NULL; }
+PVOID WINAPI rexb_OpenColorProfileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_OpenColorProfileW); return NULL; }
+BOOL WINAPI rexb_RegisterCMMA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RegisterCMMA); return FALSE; }
+BOOL WINAPI rexb_RegisterCMMW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RegisterCMMW); return FALSE; }
+BOOL WINAPI rexb_SelectCMM(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SelectCMM); return FALSE; }
+BOOL WINAPI rexb_SetColorProfileElement(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SetColorProfileElement); return FALSE; }
+BOOL WINAPI rexb_SetColorProfileElementReference(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetColorProfileElementReference); return FALSE; }
+BOOL WINAPI rexb_SetColorProfileElementSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetColorProfileElementSize); return FALSE; }
+BOOL WINAPI rexb_SetColorProfileHeader(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetColorProfileHeader); return FALSE; }
+BOOL WINAPI rexb_SetStandardColorSpaceProfileA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetStandardColorSpaceProfileA); return FALSE; }
+BOOL WINAPI rexb_SetStandardColorSpaceProfileW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetStandardColorSpaceProfileW); return FALSE; }
+BOOL WINAPI rexb_TranslateBitmapBits(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; rexsh_ni((const void *)rexb_TranslateBitmapBits); return FALSE; }
+BOOL WINAPI rexb_TranslateColors(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_TranslateColors); return FALSE; }
+BOOL WINAPI rexb_UninstallColorProfileA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_UninstallColorProfileA); return FALSE; }
+BOOL WINAPI rexb_UninstallColorProfileW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_UninstallColorProfileW); return FALSE; }
+BOOL WINAPI rexb_UnregisterCMMA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_UnregisterCMMA); return FALSE; }
+BOOL WINAPI rexb_UnregisterCMMW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_UnregisterCMMW); return FALSE; }
+BOOL WINAPI rexb_WcsAssociateColorProfileWithDevice(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WcsAssociateColorProfileWithDevice); return FALSE; }
+BOOL WINAPI rexb_WcsCheckColors(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WcsCheckColors); return FALSE; }
+PVOID WINAPI rexb_WcsCreateIccProfile(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WcsCreateIccProfile); return NULL; }
+BOOL WINAPI rexb_WcsDisassociateColorProfileFromDevice(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WcsDisassociateColorProfileFromDevice); return FALSE; }
+BOOL WINAPI rexb_WcsEnumColorProfiles(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WcsEnumColorProfiles); return FALSE; }
+BOOL WINAPI rexb_WcsEnumColorProfilesSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WcsEnumColorProfilesSize); return FALSE; }
+BOOL WINAPI rexb_WcsGetDefaultColorProfile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WcsGetDefaultColorProfile); return FALSE; }
+BOOL WINAPI rexb_WcsGetDefaultColorProfileSize(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_WcsGetDefaultColorProfileSize); return FALSE; }
+BOOL WINAPI rexb_WcsGetDefaultRenderingIntent(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WcsGetDefaultRenderingIntent); return FALSE; }
+BOOL WINAPI rexb_WcsGetUsePerUserProfiles(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WcsGetUsePerUserProfiles); return FALSE; }
+PVOID WINAPI rexb_WcsOpenColorProfileA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WcsOpenColorProfileA); return NULL; }
+PVOID WINAPI rexb_WcsOpenColorProfileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WcsOpenColorProfileW); return NULL; }
+BOOL WINAPI rexb_WcsSetDefaultColorProfile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_WcsSetDefaultColorProfile); return FALSE; }
+BOOL WINAPI rexb_WcsSetDefaultRenderingIntent(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WcsSetDefaultRenderingIntent); return FALSE; }
+BOOL WINAPI rexb_WcsSetUsePerUserProfiles(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WcsSetUsePerUserProfiles); return FALSE; }
+BOOL WINAPI rexb_WcsTranslateColors(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_WcsTranslateColors); return FALSE; }
+/* ---- msdmo.dll ---- */
+HRESULT WINAPI rexb_MoCopyMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MoCreateMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MoDeleteMediaType(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MoDuplicateMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MoFreeMediaType(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_MoInitMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- msi.dll ---- */
 DWORD WINAPI rexb_MsiAdvertiseProductA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 DWORD WINAPI rexb_MsiAdvertiseProductExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
@@ -1637,7 +2488,30 @@ LONG WINAPI rexb_NCryptKeyDerivation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWO
 LONG WINAPI rexb_NCryptNotifyChangeKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_NCryptSecretAgreement(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_NCryptVerifyClaim(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
+/* ---- ndfapi.dll ---- */
+HRESULT WINAPI rexb_NdfCreateConnectivityIncident(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_NdfCreateDNSIncident(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_NdfCreateSharingIncident(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_NdfCreateWebIncidentEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- netapi32.dll ---- */
+DWORD WINAPI rexb_DsAddressToSiteNamesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsAddressToSiteNamesExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
+DWORD WINAPI rexb_DsAddressToSiteNamesExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
+DWORD WINAPI rexb_DsAddressToSiteNamesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsDeregisterDnsHostRecordsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
+DWORD WINAPI rexb_DsDeregisterDnsHostRecordsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
+DWORD WINAPI rexb_DsEnumerateDomainTrustsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsEnumerateDomainTrustsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsGetDcNextA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsGetDcNextW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsGetDcOpenA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 50; }
+DWORD WINAPI rexb_DsGetDcOpenW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 50; }
+DWORD WINAPI rexb_DsGetDcSiteCoverageA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
+DWORD WINAPI rexb_DsGetDcSiteCoverageW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
+DWORD WINAPI rexb_DsGetForestTrustInformationW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsMergeForestTrustInformationW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+DWORD WINAPI rexb_DsValidateSubnetNameA(DWORD a0) { (void)a0; return 50; }
+DWORD WINAPI rexb_DsValidateSubnetNameW(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_I_NetLogonControl(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
 DWORD WINAPI rexb_I_NetLogonControl2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
 DWORD WINAPI rexb_NetAddAlternateComputerName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
@@ -1778,6 +2652,280 @@ DWORD WINAPI rexb_RxNetAccessEnum(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD 
 DWORD WINAPI rexb_RxNetAccessGetInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
 DWORD WINAPI rexb_RxNetAccessGetUserPerms(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
 DWORD WINAPI rexb_RxNetAccessSetInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 50; }
+/* ---- ntdsapi.dll ---- */
+DWORD WINAPI rexb_DsAddSidHistoryA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_DsAddSidHistoryW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_DsBindToISTGA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsBindToISTGW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsBindWithSpnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsBindWithSpnExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsBindWithSpnExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsBindWithSpnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsBindingSetTimeout(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsClientMakeSpnForTargetServerA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsClientMakeSpnForTargetServerW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsCrackSpnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+DWORD WINAPI rexb_DsCrackSpnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return 120; }
+BOOL WINAPI rexb_DsCrackUnquotedMangledRdnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_DsCrackUnquotedMangledRdnA); return FALSE; }
+BOOL WINAPI rexb_DsCrackUnquotedMangledRdnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_DsCrackUnquotedMangledRdnW); return FALSE; }
+DWORD WINAPI rexb_DsGetDomainControllerInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsGetDomainControllerInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsGetRdnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsGetSpnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return 120; }
+DWORD WINAPI rexb_DsGetSpnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return 120; }
+DWORD WINAPI rexb_DsInheritSecurityIdentityA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsInheritSecurityIdentityW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+BOOL WINAPI rexb_DsIsMangledDnA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DsIsMangledDnA); return FALSE; }
+BOOL WINAPI rexb_DsIsMangledDnW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DsIsMangledDnW); return FALSE; }
+BOOL WINAPI rexb_DsIsMangledRdnValueA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DsIsMangledRdnValueA); return FALSE; }
+BOOL WINAPI rexb_DsIsMangledRdnValueW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DsIsMangledRdnValueW); return FALSE; }
+DWORD WINAPI rexb_DsListDomainsInSiteA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsListDomainsInSiteW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsListInfoForServerA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsListInfoForServerW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsListRolesA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsListRolesW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsListServersForDomainInSiteA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsListServersForDomainInSiteW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsListServersInSiteA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsListServersInSiteW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsListSitesA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsListSitesW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsMakePasswordCredentialsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsMakePasswordCredentialsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsMapSchemaGuidsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsMapSchemaGuidsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsQuerySitesByCostA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsQuerySitesByCostW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsQuoteRdnValueA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsQuoteRdnValueW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsRemoveDsDomainA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsRemoveDsDomainW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_DsRemoveDsServerA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsRemoveDsServerW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsReplicaAddA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_DsReplicaAddW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_DsReplicaConsistencyCheck(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 120; }
+DWORD WINAPI rexb_DsReplicaDelA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsReplicaDelW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsReplicaGetInfo2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return 120; }
+DWORD WINAPI rexb_DsReplicaGetInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsReplicaModifyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return 120; }
+DWORD WINAPI rexb_DsReplicaModifyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return 120; }
+DWORD WINAPI rexb_DsReplicaSyncA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsReplicaSyncAllA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsReplicaSyncAllW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
+DWORD WINAPI rexb_DsReplicaSyncW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsReplicaUpdateRefsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsReplicaUpdateRefsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsReplicaVerifyObjectsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsReplicaVerifyObjectsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsUnquoteRdnValueA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsUnquoteRdnValueW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_DsWriteAccountSpnA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_DsWriteAccountSpnW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+/* ---- odbc32.dll ---- */
+BOOL WINAPI rexb_ODBCSetTryWaitValue(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_ODBCSetTryWaitValue); return FALSE; }
+SHORT WINAPI rexb_SQLAllocConnect(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLAllocEnv(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLAllocHandle(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLAllocHandleStd(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLAllocStmt(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBindCol(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBindParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBindParameter(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBrowseConnect(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBrowseConnectA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBrowseConnectW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLBulkOperations(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLCancel(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLCloseCursor(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColAttribute(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColAttributeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColAttributeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColAttributes(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColAttributesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColAttributesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColumnPrivileges(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColumnPrivilegesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColumnPrivilegesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColumns(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColumnsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLColumnsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLConnect(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLConnectA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLConnectW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLCopyDesc(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDataSources(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDataSourcesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDataSourcesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDescribeCol(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDescribeColA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDescribeColW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDescribeParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDisconnect(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDriverConnect(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDriverConnectA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDriverConnectW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDrivers(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDriversA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLDriversW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLEndTran(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLError(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLErrorA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLErrorW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLExecDirect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLExecDirectA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLExecDirectW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLExecute(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLExtendedFetch(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLFetch(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLFetchScroll(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLForeignKeys(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLForeignKeysA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLForeignKeysW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLFreeConnect(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLFreeEnv(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLFreeHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLFreeStmt(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetConnectAttr(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetConnectAttrA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetConnectAttrW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetConnectOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetConnectOptionA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetConnectOptionW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetCursorName(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetCursorNameA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetCursorNameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetData(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDescField(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDescFieldA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDescFieldW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDescRec(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDescRecA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDescRecW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDiagField(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDiagFieldA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDiagFieldW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDiagRec(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDiagRecA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetDiagRecW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetEnvAttr(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetFunctions(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetStmtAttr(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetStmtAttrA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetStmtAttrW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetStmtOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetTypeInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetTypeInfoA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLGetTypeInfoW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLMoreResults(DWORD a0) { (void)a0; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLNativeSql(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLNativeSqlA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLNativeSqlW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLNumParams(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLNumResultCols(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLParamData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLParamOptions(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPrepare(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPrepareA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPrepareW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPrimaryKeys(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPrimaryKeysA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPrimaryKeysW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLProcedureColumns(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLProcedureColumnsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLProcedureColumnsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLProcedures(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLProceduresA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLProceduresW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPutData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLRowCount(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetConnectAttr(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetConnectAttrA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetConnectAttrW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetConnectOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetConnectOptionA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetConnectOptionW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetCursorName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetCursorNameA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetCursorNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetDescField(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetDescFieldW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetDescRec(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetEnvAttr(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetPos(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetScrollOptions(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetStmtAttr(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetStmtAttrW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSetStmtOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSpecialColumns(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSpecialColumnsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLSpecialColumnsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLStatistics(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLStatisticsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLStatisticsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTablePrivileges(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTablePrivilegesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTablePrivilegesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTables(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTablesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTablesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLTransact(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return -1 /* SQL_ERROR */; }
+/* ---- odbccp32.dll ---- */
+BOOL WINAPI rexb_SQLConfigDataSource(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLConfigDataSource); return FALSE; }
+BOOL WINAPI rexb_SQLConfigDataSourceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLConfigDataSourceW); return FALSE; }
+BOOL WINAPI rexb_SQLConfigDriver(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SQLConfigDriver); return FALSE; }
+BOOL WINAPI rexb_SQLConfigDriverW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SQLConfigDriverW); return FALSE; }
+BOOL WINAPI rexb_SQLCreateDataSource(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SQLCreateDataSource); return FALSE; }
+BOOL WINAPI rexb_SQLCreateDataSourceW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SQLCreateDataSourceW); return FALSE; }
+BOOL WINAPI rexb_SQLGetAvailableDrivers(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLGetAvailableDrivers); return FALSE; }
+BOOL WINAPI rexb_SQLGetAvailableDriversW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLGetAvailableDriversW); return FALSE; }
+BOOL WINAPI rexb_SQLGetConfigMode(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLGetConfigMode); return FALSE; }
+BOOL WINAPI rexb_SQLGetInstalledDrivers(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SQLGetInstalledDrivers); return FALSE; }
+BOOL WINAPI rexb_SQLGetInstalledDriversW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SQLGetInstalledDriversW); return FALSE; }
+BOOL WINAPI rexb_SQLGetTranslator(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SQLGetTranslator); return FALSE; }
+BOOL WINAPI rexb_SQLGetTranslatorW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SQLGetTranslatorW); return FALSE; }
+BOOL WINAPI rexb_SQLInstallDriver(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SQLInstallDriver); return FALSE; }
+BOOL WINAPI rexb_SQLInstallDriverEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SQLInstallDriverEx); return FALSE; }
+BOOL WINAPI rexb_SQLInstallDriverExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SQLInstallDriverExW); return FALSE; }
+BOOL WINAPI rexb_SQLInstallDriverManager(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SQLInstallDriverManager); return FALSE; }
+BOOL WINAPI rexb_SQLInstallDriverManagerW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SQLInstallDriverManagerW); return FALSE; }
+BOOL WINAPI rexb_SQLInstallDriverW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SQLInstallDriverW); return FALSE; }
+BOOL WINAPI rexb_SQLInstallODBC(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLInstallODBC); return FALSE; }
+BOOL WINAPI rexb_SQLInstallODBCW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLInstallODBCW); return FALSE; }
+BOOL WINAPI rexb_SQLInstallTranslator(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SQLInstallTranslator); return FALSE; }
+BOOL WINAPI rexb_SQLInstallTranslatorEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SQLInstallTranslatorEx); return FALSE; }
+BOOL WINAPI rexb_SQLInstallTranslatorExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SQLInstallTranslatorExW); return FALSE; }
+BOOL WINAPI rexb_SQLInstallTranslatorW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SQLInstallTranslatorW); return FALSE; }
+SHORT WINAPI rexb_SQLInstallerError(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLInstallerErrorW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return -1 /* SQL_ERROR */; }
+BOOL WINAPI rexb_SQLManageDataSources(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLManageDataSources); return FALSE; }
+SHORT WINAPI rexb_SQLPostInstallerError(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+SHORT WINAPI rexb_SQLPostInstallerErrorW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return -1 /* SQL_ERROR */; }
+BOOL WINAPI rexb_SQLReadFileDSN(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SQLReadFileDSN); return FALSE; }
+BOOL WINAPI rexb_SQLReadFileDSNW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SQLReadFileDSNW); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveDSNFromIni(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLRemoveDSNFromIni); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveDSNFromIniW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLRemoveDSNFromIniW); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveDefaultDataSource(void) { rexsh_ni((const void *)rexb_SQLRemoveDefaultDataSource); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveDriver(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SQLRemoveDriver); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveDriverManager(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLRemoveDriverManager); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveDriverW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SQLRemoveDriverW); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveTranslator(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SQLRemoveTranslator); return FALSE; }
+BOOL WINAPI rexb_SQLRemoveTranslatorW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SQLRemoveTranslatorW); return FALSE; }
+BOOL WINAPI rexb_SQLSetConfigMode(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLSetConfigMode); return FALSE; }
+BOOL WINAPI rexb_SQLValidDSN(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLValidDSN); return FALSE; }
+BOOL WINAPI rexb_SQLValidDSNW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SQLValidDSNW); return FALSE; }
+BOOL WINAPI rexb_SQLWriteDSNToIni(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SQLWriteDSNToIni); return FALSE; }
+BOOL WINAPI rexb_SQLWriteDSNToIniW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SQLWriteDSNToIniW); return FALSE; }
+BOOL WINAPI rexb_SQLWriteFileDSN(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLWriteFileDSN); return FALSE; }
+BOOL WINAPI rexb_SQLWriteFileDSNW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLWriteFileDSNW); return FALSE; }
+BOOL WINAPI rexb_SQLWritePrivateProfileString(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLWritePrivateProfileString); return FALSE; }
+BOOL WINAPI rexb_SQLWritePrivateProfileStringW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SQLWritePrivateProfileStringW); return FALSE; }
 /* ---- ole32.dll ---- */
 HRESULT WINAPI rexb_BindMoniker(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 PVOID WINAPI rexb_CLIPFORMAT_UserMarshal(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CLIPFORMAT_UserMarshal); return NULL; }
@@ -1845,7 +2993,6 @@ HRESULT WINAPI rexb_CreateOleAdviseHolder(DWORD a0) { (void)a0; return (HRESULT)
 HRESULT WINAPI rexb_CreatePointerMoniker(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateStdProgressIndicator(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_DcomChannelSetHResult(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_DllRegisterServer(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_FmtIdToPropStgName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_FreePropVariantArray(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_GetClassFile(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -1947,8 +3094,6 @@ HRESULT WINAPI rexb_AccessibleObjectFromPoint(DWORD a0, DWORD a1, DWORD a2, DWOR
 HRESULT WINAPI rexb_CreateStdAccessibleObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateStdAccessibleProxyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateStdAccessibleProxyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_DllCanUnloadNow(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_DllUnregisterServer(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_WindowFromAccessibleObject(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- oleaut32.dll ---- */
 HRESULT WINAPI rexb_BstrFromVector(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2279,6 +3424,201 @@ BOOL WINAPI rexb_wglUseFontBitmapsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (v
 BOOL WINAPI rexb_wglUseFontBitmapsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_wglUseFontBitmapsW); return FALSE; }
 BOOL WINAPI rexb_wglUseFontOutlinesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_wglUseFontOutlinesA); return FALSE; }
 BOOL WINAPI rexb_wglUseFontOutlinesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_wglUseFontOutlinesW); return FALSE; }
+/* ---- p2p.dll ---- */
+HRESULT WINAPI rexb_PeerCollabAddContact(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabAsyncInviteContact(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabAsyncInviteEndpoint(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabCancelInvitation(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabCloseHandle(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabDeleteContact(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabDeleteEndpointData(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabDeleteObject(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabEnumApplicationRegistrationInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabEnumApplications(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabEnumContacts(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabEnumEndpoints(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabEnumObjects(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabEnumPeopleNearMe(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabExportContact(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetAppLaunchInfo(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetApplicationRegistrationInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetContact(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetEndpointName(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetEventData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetInvitationResponse(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetPresenceInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabGetSigninOptions(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabInviteContact(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabInviteEndpoint(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabParseContact(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabQueryContactData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabRefreshEndpointData(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabRegisterApplication(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabRegisterEvent(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabSetEndpointName(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabSetObject(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabSetPresenceInfo(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabShutdown(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabSignin(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabSignout(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabStartup(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabSubscribeEndpointData(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabUnregisterApplication(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabUnregisterEvent(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabUnsubscribeEndpointData(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCollabUpdateContact(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerCreatePeerName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerEndEnumeration(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerEnumGroups(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerEnumIdentities(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGetItemCount(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGetNextItem(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupAddRecord(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupClose(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupCloseDirectConnection(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupConnect(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupConnectByAddress(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupCreate(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupCreateInvitation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupCreatePasswordInvitation(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupDelete(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupDeleteRecord(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupEnumConnections(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupEnumMembers(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupEnumRecords(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupExportConfig(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupExportDatabase(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupGetEventData(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupGetProperties(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupGetRecord(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupGetStatus(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupImportConfig(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupImportDatabase(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupIssueCredentials(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupJoin(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupOpen(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupOpenDirectConnection(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupParseInvitation(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupPasswordJoin(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupPeerTimeToUniversalTime(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupRegisterEvent(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupSearchRecords(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupSendData(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupSetProperties(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupShutdown(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupStartup(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupUniversalTimeToPeerTime(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupUnregisterEvent(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerGroupUpdateRecord(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerHostNameToPeerName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityCreate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityDelete(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityExport(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityGetCryptKey(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityGetDefault(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityGetFriendlyName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityGetXML(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentityImport(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerIdentitySetFriendlyName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerNameToPeerHostName(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpEndResolve(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpGetCloudInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpGetEndpoint(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpRegister(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpResolve(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpShutdown(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpStartResolve(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpStartup(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpUnregister(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_PeerPnrpUpdateRegistration(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- pdh.dll ---- */
+PVOID WINAPI rexb_PdhBindInputDataSourceA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhBindInputDataSourceA); return NULL; }
+PVOID WINAPI rexb_PdhBindInputDataSourceW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhBindInputDataSourceW); return NULL; }
+PVOID WINAPI rexb_PdhBrowseCountersA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhBrowseCountersA); return NULL; }
+PVOID WINAPI rexb_PdhBrowseCountersHA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhBrowseCountersHA); return NULL; }
+PVOID WINAPI rexb_PdhBrowseCountersHW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhBrowseCountersHW); return NULL; }
+PVOID WINAPI rexb_PdhBrowseCountersW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhBrowseCountersW); return NULL; }
+PVOID WINAPI rexb_PdhCalculateCounterFromRawValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhCalculateCounterFromRawValue); return NULL; }
+PVOID WINAPI rexb_PdhCloseLog(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhCloseLog); return NULL; }
+PVOID WINAPI rexb_PdhCollectQueryDataEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhCollectQueryDataEx); return NULL; }
+PVOID WINAPI rexb_PdhCollectQueryDataWithTime(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhCollectQueryDataWithTime); return NULL; }
+PVOID WINAPI rexb_PdhComputeCounterStatistics(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhComputeCounterStatistics); return NULL; }
+PVOID WINAPI rexb_PdhConnectMachineA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhConnectMachineA); return NULL; }
+PVOID WINAPI rexb_PdhConnectMachineW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhConnectMachineW); return NULL; }
+PVOID WINAPI rexb_PdhCreateSQLTablesA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhCreateSQLTablesA); return NULL; }
+PVOID WINAPI rexb_PdhCreateSQLTablesW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhCreateSQLTablesW); return NULL; }
+PVOID WINAPI rexb_PdhEnumLogSetNamesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhEnumLogSetNamesA); return NULL; }
+PVOID WINAPI rexb_PdhEnumLogSetNamesW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhEnumLogSetNamesW); return NULL; }
+PVOID WINAPI rexb_PdhEnumMachinesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhEnumMachinesA); return NULL; }
+PVOID WINAPI rexb_PdhEnumMachinesHA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhEnumMachinesHA); return NULL; }
+PVOID WINAPI rexb_PdhEnumMachinesHW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhEnumMachinesHW); return NULL; }
+PVOID WINAPI rexb_PdhEnumMachinesW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhEnumMachinesW); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectItemsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_PdhEnumObjectItemsA); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectItemsHA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_PdhEnumObjectItemsHA); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectItemsHW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_PdhEnumObjectItemsHW); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectItemsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_PdhEnumObjectItemsW); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhEnumObjectsA); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectsHA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhEnumObjectsHA); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectsHW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhEnumObjectsHW); return NULL; }
+PVOID WINAPI rexb_PdhEnumObjectsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhEnumObjectsW); return NULL; }
+PVOID WINAPI rexb_PdhExpandCounterPathA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhExpandCounterPathA); return NULL; }
+PVOID WINAPI rexb_PdhExpandCounterPathW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhExpandCounterPathW); return NULL; }
+PVOID WINAPI rexb_PdhExpandWildCardPathA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhExpandWildCardPathA); return NULL; }
+PVOID WINAPI rexb_PdhExpandWildCardPathHA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhExpandWildCardPathHA); return NULL; }
+PVOID WINAPI rexb_PdhExpandWildCardPathHW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhExpandWildCardPathHW); return NULL; }
+PVOID WINAPI rexb_PdhExpandWildCardPathW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhExpandWildCardPathW); return NULL; }
+PVOID WINAPI rexb_PdhFormatFromRawValue(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhFormatFromRawValue); return NULL; }
+PVOID WINAPI rexb_PdhGetCounterInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetCounterInfoA); return NULL; }
+PVOID WINAPI rexb_PdhGetCounterInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetCounterInfoW); return NULL; }
+PVOID WINAPI rexb_PdhGetCounterTimeBase(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhGetCounterTimeBase); return NULL; }
+PVOID WINAPI rexb_PdhGetDataSourceTimeRangeA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDataSourceTimeRangeA); return NULL; }
+PVOID WINAPI rexb_PdhGetDataSourceTimeRangeH(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDataSourceTimeRangeH); return NULL; }
+PVOID WINAPI rexb_PdhGetDataSourceTimeRangeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDataSourceTimeRangeW); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfCounterA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhGetDefaultPerfCounterA); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfCounterHA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhGetDefaultPerfCounterHA); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfCounterHW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhGetDefaultPerfCounterHW); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfCounterW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhGetDefaultPerfCounterW); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfObjectA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDefaultPerfObjectA); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfObjectHA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDefaultPerfObjectHA); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfObjectHW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDefaultPerfObjectHW); return NULL; }
+PVOID WINAPI rexb_PdhGetDefaultPerfObjectW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetDefaultPerfObjectW); return NULL; }
+PVOID WINAPI rexb_PdhGetDllVersion(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhGetDllVersion); return NULL; }
+PVOID WINAPI rexb_PdhGetFormattedCounterArrayA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhGetFormattedCounterArrayA); return NULL; }
+PVOID WINAPI rexb_PdhGetFormattedCounterArrayW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhGetFormattedCounterArrayW); return NULL; }
+PVOID WINAPI rexb_PdhGetLogFileSize(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhGetLogFileSize); return NULL; }
+PVOID WINAPI rexb_PdhGetLogSetGUID(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhGetLogSetGUID); return NULL; }
+PVOID WINAPI rexb_PdhGetRawCounterArrayA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetRawCounterArrayA); return NULL; }
+PVOID WINAPI rexb_PdhGetRawCounterArrayW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhGetRawCounterArrayW); return NULL; }
+PVOID WINAPI rexb_PdhGetRawCounterValue(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhGetRawCounterValue); return NULL; }
+PVOID WINAPI rexb_PdhLookupPerfIndexByNameA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhLookupPerfIndexByNameA); return NULL; }
+PVOID WINAPI rexb_PdhLookupPerfIndexByNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhLookupPerfIndexByNameW); return NULL; }
+PVOID WINAPI rexb_PdhLookupPerfNameByIndexA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhLookupPerfNameByIndexA); return NULL; }
+PVOID WINAPI rexb_PdhLookupPerfNameByIndexW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhLookupPerfNameByIndexW); return NULL; }
+PVOID WINAPI rexb_PdhMakeCounterPathA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhMakeCounterPathA); return NULL; }
+PVOID WINAPI rexb_PdhMakeCounterPathW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhMakeCounterPathW); return NULL; }
+PVOID WINAPI rexb_PdhOpenLogA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_PdhOpenLogA); return NULL; }
+PVOID WINAPI rexb_PdhOpenLogW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_PdhOpenLogW); return NULL; }
+PVOID WINAPI rexb_PdhOpenQueryH(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_PdhOpenQueryH); return NULL; }
+PVOID WINAPI rexb_PdhParseCounterPathA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhParseCounterPathA); return NULL; }
+PVOID WINAPI rexb_PdhParseCounterPathW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhParseCounterPathW); return NULL; }
+PVOID WINAPI rexb_PdhParseInstanceNameA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhParseInstanceNameA); return NULL; }
+PVOID WINAPI rexb_PdhParseInstanceNameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_PdhParseInstanceNameW); return NULL; }
+PVOID WINAPI rexb_PdhReadRawLogRecord(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_PdhReadRawLogRecord); return NULL; }
+PVOID WINAPI rexb_PdhSelectDataSourceA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhSelectDataSourceA); return NULL; }
+PVOID WINAPI rexb_PdhSelectDataSourceW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_PdhSelectDataSourceW); return NULL; }
+PVOID WINAPI rexb_PdhSetCounterScaleFactor(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhSetCounterScaleFactor); return NULL; }
+PVOID WINAPI rexb_PdhSetDefaultRealTimeDataSource(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhSetDefaultRealTimeDataSource); return NULL; }
+PVOID WINAPI rexb_PdhSetLogSetRunID(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhSetLogSetRunID); return NULL; }
+PVOID WINAPI rexb_PdhSetQueryTimeRange(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhSetQueryTimeRange); return NULL; }
+PVOID WINAPI rexb_PdhUpdateLogA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhUpdateLogA); return NULL; }
+PVOID WINAPI rexb_PdhUpdateLogFileCatalog(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhUpdateLogFileCatalog); return NULL; }
+PVOID WINAPI rexb_PdhUpdateLogW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhUpdateLogW); return NULL; }
+PVOID WINAPI rexb_PdhValidatePathA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhValidatePathA); return NULL; }
+PVOID WINAPI rexb_PdhValidatePathExA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhValidatePathExA); return NULL; }
+PVOID WINAPI rexb_PdhValidatePathExW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PdhValidatePathExW); return NULL; }
+PVOID WINAPI rexb_PdhValidatePathW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhValidatePathW); return NULL; }
+PVOID WINAPI rexb_PdhVerifySQLDBA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhVerifySQLDBA); return NULL; }
+PVOID WINAPI rexb_PdhVerifySQLDBW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_PdhVerifySQLDBW); return NULL; }
 /* ---- propsys.dll ---- */
 HRESULT WINAPI rexb_PSCoerceToCanonicalValue(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSCreateAdapterFromPropertyStore(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2344,6 +3684,18 @@ HRESULT WINAPI rexb_PSRegisterPropertySchema(DWORD a0) { (void)a0; return (HRESU
 HRESULT WINAPI rexb_PSSetPropertyValue(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSStringFromPropertyKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSUnregisterPropertySchema(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- qwave.dll ---- */
+BOOL WINAPI rexb_QOSAddSocketToFlow(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_QOSAddSocketToFlow); return FALSE; }
+BOOL WINAPI rexb_QOSCancel(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QOSCancel); return FALSE; }
+BOOL WINAPI rexb_QOSCloseHandle(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_QOSCloseHandle); return FALSE; }
+BOOL WINAPI rexb_QOSCreateHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_QOSCreateHandle); return FALSE; }
+BOOL WINAPI rexb_QOSEnumerateFlows(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_QOSEnumerateFlows); return FALSE; }
+BOOL WINAPI rexb_QOSNotifyFlow(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_QOSNotifyFlow); return FALSE; }
+BOOL WINAPI rexb_QOSQueryFlow(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_QOSQueryFlow); return FALSE; }
+BOOL WINAPI rexb_QOSRemoveSocketFromFlow(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_QOSRemoveSocketFromFlow); return FALSE; }
+BOOL WINAPI rexb_QOSSetFlow(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_QOSSetFlow); return FALSE; }
+BOOL WINAPI rexb_QOSStartTrackingClient(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_QOSStartTrackingClient); return FALSE; }
+BOOL WINAPI rexb_QOSStopTrackingClient(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_QOSStopTrackingClient); return FALSE; }
 /* ---- rasapi32.dll ---- */
 DWORD WINAPI rexb_RasClearConnectionStatistics(DWORD a0) { (void)a0; return 120; }
 DWORD WINAPI rexb_RasClearLinkStatistics(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
@@ -2464,6 +3816,15 @@ LONG WINAPI rexb_I_RpcServerUseProtseqEp2A(DWORD a0, DWORD a1, DWORD a2, DWORD a
 LONG WINAPI rexb_I_RpcServerUseProtseqEp2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 LONG WINAPI rexb_I_RpcStopMonitorAssociation(DWORD a0) { (void)a0; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 LONG WINAPI rexb_I_RpcTurnOnEEInfoPropagation(void) { return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesBufferHandleReset(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesDecodeBufferHandleCreate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesDecodeIncrementalHandleCreate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesEncodeDynBufferHandleCreate(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesEncodeFixedBufferHandleCreate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesEncodeIncrementalHandleCreate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesHandleFree(DWORD a0) { (void)a0; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesIncrementalHandleReset(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+LONG WINAPI rexb_MesInqProcEncodingId(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 PVOID WINAPI rexb_NdrAllocate(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_NdrAllocate); return NULL; }
 PVOID WINAPI rexb_NdrByteCountPointerMarshall(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_NdrByteCountPointerMarshall); return NULL; }
 PVOID WINAPI rexb_NdrByteCountPointerUnmarshall(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_NdrByteCountPointerUnmarshall); return NULL; }
@@ -2594,6 +3955,10 @@ LONG WINAPI rexb_RpcSsContextLockShared(DWORD a0, DWORD a1) { (void)a0; (void)a1
 LONG WINAPI rexb_RpcSsGetContextBinding(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 LONG WINAPI rexb_RpcTestCancel(void) { return 1764 /* RPC_S_CANNOT_SUPPORT */; }
 LONG WINAPI rexb_UuidCreateNil(DWORD a0) { (void)a0; return 1764 /* RPC_S_CANNOT_SUPPORT */; }
+/* ---- rstrtmgr.dll ---- */
+DWORD WINAPI rexb_RmAddFilter(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 120; }
+DWORD WINAPI rexb_RmGetFilterList(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_RmRemoveFilter(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 /* ---- secur32.dll ---- */
 LONG WINAPI rexb_ChangeAccountPasswordA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_ChangeAccountPasswordW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
@@ -2748,7 +4113,6 @@ HRESULT WINAPI rexb_SHAssocEnumHandlers(DWORD a0, DWORD a1, DWORD a2) { (void)a0
 HRESULT WINAPI rexb_SHAssocEnumHandlersForProtocolByApplication(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHBindToFolderIDListParent(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHBindToFolderIDListParentEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SHBindToObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCLSIDFromString(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCoCreateInstance(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateAssociationRegistration(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2780,8 +4144,6 @@ HRESULT WINAPI rexb_SHEvaluateSystemCommandTemplate(DWORD a0, DWORD a1, DWORD a2
 BOOL WINAPI rexb_SHFindFiles(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SHFindFiles); return FALSE; }
 PVOID WINAPI rexb_SHFind_InitMenuPopup(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SHFind_InitMenuPopup); return NULL; }
 HRESULT WINAPI rexb_SHGetAttributesFromDataObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SHGetDataFromIDListA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SHGetDataFromIDListW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetDriveMedia(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetIDListFromObject(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetInstanceExplorer(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2794,7 +4156,6 @@ BOOL WINAPI rexb_SHGetNewLinkInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD
 BOOL WINAPI rexb_SHGetNewLinkInfoW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SHGetNewLinkInfoW); return FALSE; }
 HRESULT WINAPI rexb_SHGetPropertyStoreFromIDList(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetPropertyStoreFromParsingName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SHGetRealIDL(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetSetFolderCustomSettings(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetTemporaryPropertyForItem(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHGetUnreadMailCountW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2831,6 +4192,24 @@ BOOL WINAPI rexb_Shell_GetImageLists(DWORD a0, DWORD a1) { (void)a0; (void)a1; r
 BOOL WINAPI rexb_SignalFileOpen(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SignalFileOpen); return FALSE; }
 HRESULT WINAPI rexb_StgMakeUniqueName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_WriteCabinetState(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_WriteCabinetState); return FALSE; }
+/* ---- slc.dll ---- */
+HRESULT WINAPI rexb_SLGetGenuineInformation(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLGetInstalledSAMLicenseApplications(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLGetSAMLicense(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLGetWindowsInformation(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLGetWindowsInformationDWORD(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLInstallSAMLicense(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLSetGenuineInformation(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_SLUninstallSAMLicense(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- snmpapi.dll ---- */
+PVOID WINAPI rexb_SnmpUtilIdsToA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SnmpUtilIdsToA); return NULL; }
+PVOID WINAPI rexb_SnmpUtilOidToA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SnmpUtilOidToA); return NULL; }
+/* ---- tdh.dll ---- */
+DWORD WINAPI rexb_TdhEnumerateProviderFieldInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_TdhEnumerateProviders(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
+DWORD WINAPI rexb_TdhGetEventMapInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
+DWORD WINAPI rexb_TdhGetProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return 120; }
+DWORD WINAPI rexb_TdhQueryProviderFieldInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
 /* ---- urlmon.dll ---- */
 HRESULT WINAPI rexb_CoInternetGetProtocolFlags(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CoInternetIsFeatureEnabledForIUri(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2854,10 +4233,8 @@ BOOL WINAPI rexb_CancelShutdown(void) { rexsh_ni((const void *)rexb_CancelShutdo
 BOOL WINAPI rexb_ChangeWindowMessageFilter(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ChangeWindowMessageFilter); return FALSE; }
 PVOID WINAPI rexb_CreateDesktopExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_CreateDesktopExA); return NULL; }
 PVOID WINAPI rexb_CreateDesktopExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_CreateDesktopExW); return NULL; }
-DWORD WINAPI rexb_DefRawInputProc(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_DefRawInputProc); return 0; }
 BOOL WINAPI rexb_DeregisterShellHookWindow(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeregisterShellHookWindow); return FALSE; }
 DWORD WINAPI rexb_DisplayConfigSetDeviceInfo(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DisplayConfigSetDeviceInfo); return 0; }
-BOOL WINAPI rexb_EnableMouseInPointer(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_EnableMouseInPointer); return FALSE; }
 BOOL WINAPI rexb_EvaluateProximityToPolygon(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_EvaluateProximityToPolygon); return FALSE; }
 BOOL WINAPI rexb_EvaluateProximityToRect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_EvaluateProximityToRect); return FALSE; }
 BOOL WINAPI rexb_GetAltTabInfoA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetAltTabInfoA); return FALSE; }
@@ -2869,36 +4246,12 @@ BOOL WINAPI rexb_GetGestureConfig(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD 
 BOOL WINAPI rexb_GetGestureExtraArgs(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetGestureExtraArgs); return FALSE; }
 DWORD WINAPI rexb_GetGuiResources(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetGuiResources); return 0; }
 DWORD WINAPI rexb_GetMouseMovePointsEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetMouseMovePointsEx); return 0; }
-BOOL WINAPI rexb_GetPointerCursorId(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerCursorId); return FALSE; }
-BOOL WINAPI rexb_GetPointerDevice(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerDevice); return FALSE; }
-BOOL WINAPI rexb_GetPointerDeviceCursors(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerDeviceCursors); return FALSE; }
-BOOL WINAPI rexb_GetPointerDeviceProperties(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerDeviceProperties); return FALSE; }
-BOOL WINAPI rexb_GetPointerDeviceRects(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerDeviceRects); return FALSE; }
-BOOL WINAPI rexb_GetPointerDevices(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerDevices); return FALSE; }
-BOOL WINAPI rexb_GetPointerFrameInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerFrameInfo); return FALSE; }
-BOOL WINAPI rexb_GetPointerFrameInfoHistory(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetPointerFrameInfoHistory); return FALSE; }
-BOOL WINAPI rexb_GetPointerFramePenInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerFramePenInfo); return FALSE; }
-BOOL WINAPI rexb_GetPointerFramePenInfoHistory(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetPointerFramePenInfoHistory); return FALSE; }
-BOOL WINAPI rexb_GetPointerFrameTouchInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerFrameTouchInfo); return FALSE; }
-BOOL WINAPI rexb_GetPointerFrameTouchInfoHistory(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetPointerFrameTouchInfoHistory); return FALSE; }
-BOOL WINAPI rexb_GetPointerInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerInfo); return FALSE; }
-BOOL WINAPI rexb_GetPointerInfoHistory(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerInfoHistory); return FALSE; }
-BOOL WINAPI rexb_GetPointerInputTransform(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerInputTransform); return FALSE; }
-BOOL WINAPI rexb_GetPointerPenInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerPenInfo); return FALSE; }
-BOOL WINAPI rexb_GetPointerPenInfoHistory(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerPenInfoHistory); return FALSE; }
-BOOL WINAPI rexb_GetPointerTouchInfo(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerTouchInfo); return FALSE; }
-BOOL WINAPI rexb_GetPointerTouchInfoHistory(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetPointerTouchInfoHistory); return FALSE; }
-BOOL WINAPI rexb_GetPointerType(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetPointerType); return FALSE; }
 DWORD WINAPI rexb_GetRawInputBuffer(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetRawInputBuffer); return 0; }
 BOOL WINAPI rexb_GetRawPointerDeviceData(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetRawPointerDeviceData); return FALSE; }
 DWORD WINAPI rexb_GetUnpredictedMessagePos(void) { rexsh_ni((const void *)rexb_GetUnpredictedMessagePos); return 0; }
-BOOL WINAPI rexb_GetWindowDisplayAffinity(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetWindowDisplayAffinity); return FALSE; }
 BOOL WINAPI rexb_GetWindowFeedbackSetting(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetWindowFeedbackSetting); return FALSE; }
 BOOL WINAPI rexb_InheritWindowMonitor(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_InheritWindowMonitor); return FALSE; }
-BOOL WINAPI rexb_InitializeTouchInjection(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_InitializeTouchInjection); return FALSE; }
-BOOL WINAPI rexb_InjectTouchInput(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_InjectTouchInput); return FALSE; }
 BOOL WINAPI rexb_IsImmersiveProcess(DWORD a0) { (void)a0; return FALSE; }
-BOOL WINAPI rexb_IsMouseInPointerEnabled(void) { return FALSE; }
 BOOL WINAPI rexb_IsWinEventHookInstalled(DWORD a0) { (void)a0; return FALSE; }
 BOOL WINAPI rexb_IsWow64Message(void) { return FALSE; }
 BOOL WINAPI rexb_LockWorkStation(void) { rexsh_ni((const void *)rexb_LockWorkStation); return FALSE; }
@@ -2906,11 +4259,9 @@ PVOID WINAPI rexb_OpenDesktopW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a
 PVOID WINAPI rexb_OpenWindowStationW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_OpenWindowStationW); return NULL; }
 DWORD WINAPI rexb_PackTouchHitTestingProximityEvaluation(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PackTouchHitTestingProximityEvaluation); return 0; }
 PVOID WINAPI rexb_RegisterDeviceNotificationA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RegisterDeviceNotificationA); return NULL; }
-BOOL WINAPI rexb_RegisterPointerDeviceNotifications(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_RegisterPointerDeviceNotifications); return FALSE; }
 BOOL WINAPI rexb_RegisterPointerInputTarget(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_RegisterPointerInputTarget); return FALSE; }
 BOOL WINAPI rexb_RegisterPointerInputTargetEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RegisterPointerInputTargetEx); return FALSE; }
 BOOL WINAPI rexb_RegisterShellHookWindow(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_RegisterShellHookWindow); return FALSE; }
-BOOL WINAPI rexb_RegisterTouchHitTestingWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_RegisterTouchHitTestingWindow); return FALSE; }
 BOOL WINAPI rexb_SetDialogControlDpiChangeBehavior(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDialogControlDpiChangeBehavior); return FALSE; }
 BOOL WINAPI rexb_SetDialogDpiChangeBehavior(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDialogDpiChangeBehavior); return FALSE; }
 BOOL WINAPI rexb_SetDisplayAutoRotationPreferences(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetDisplayAutoRotationPreferences); return FALSE; }
@@ -2918,9 +4269,7 @@ DWORD WINAPI rexb_SetDisplayConfig(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD
 BOOL WINAPI rexb_SetProcessRestrictionExemption(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetProcessRestrictionExemption); return FALSE; }
 BOOL WINAPI rexb_SetUserObjectInformationA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetUserObjectInformationA); return FALSE; }
 BOOL WINAPI rexb_SetUserObjectInformationW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetUserObjectInformationW); return FALSE; }
-BOOL WINAPI rexb_SetWindowDisplayAffinity(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetWindowDisplayAffinity); return FALSE; }
 BOOL WINAPI rexb_SetWindowFeedbackSetting(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SetWindowFeedbackSetting); return FALSE; }
-BOOL WINAPI rexb_SkipPointerFrameMessages(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SkipPointerFrameMessages); return FALSE; }
 BOOL WINAPI rexb_SoundSentry(void) { rexsh_ni((const void *)rexb_SoundSentry); return FALSE; }
 BOOL WINAPI rexb_UnregisterPointerInputTarget(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_UnregisterPointerInputTarget); return FALSE; }
 BOOL WINAPI rexb_UnregisterPointerInputTargetEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_UnregisterPointerInputTargetEx); return FALSE; }
@@ -2943,13 +4292,11 @@ BOOL WINAPI rexb_LoadUserProfileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexs
 BOOL WINAPI rexb_LoadUserProfileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_LoadUserProfileW); return FALSE; }
 BOOL WINAPI rexb_RefreshPolicy(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_RefreshPolicy); return FALSE; }
 BOOL WINAPI rexb_RefreshPolicyEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_RefreshPolicyEx); return FALSE; }
-BOOL WINAPI rexb_RegisterGPNotification(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_RegisterGPNotification); return FALSE; }
 HRESULT WINAPI rexb_RsopAccessCheckByType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_RsopFileAccessCheck(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_RsopResetPolicySettingStatus(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_RsopSetPolicySettingStatus(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_UnloadUserProfile(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_UnloadUserProfile); return FALSE; }
-BOOL WINAPI rexb_UnregisterGPNotification(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_UnregisterGPNotification); return FALSE; }
 /* ---- uxtheme.dll ---- */
 PVOID WINAPI rexb_BeginBufferedPaint(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_BeginBufferedPaint); return NULL; }
 HRESULT WINAPI rexb_BufferedPaintClear(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2962,6 +4309,16 @@ HRESULT WINAPI rexb_GetBufferedPaintTargetRect(DWORD a0, DWORD a1) { (void)a0; (
 HRESULT WINAPI rexb_GetThemeBitmap(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_GetThemeStream(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SetWindowThemeAttribute(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- vdmdbg.dll ---- */
+BOOL WINAPI rexb_VDMBreakThread(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_VDMBreakThread); return FALSE; }
+BOOL WINAPI rexb_VDMDetectWOW(void) { rexsh_ni((const void *)rexb_VDMDetectWOW); return FALSE; }
+BOOL WINAPI rexb_VDMGetModuleSelector(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_VDMGetModuleSelector); return FALSE; }
+BOOL WINAPI rexb_VDMGetSelectorModule(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_VDMGetSelectorModule); return FALSE; }
+BOOL WINAPI rexb_VDMGlobalFirst(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_VDMGlobalFirst); return FALSE; }
+BOOL WINAPI rexb_VDMGlobalNext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_VDMGlobalNext); return FALSE; }
+BOOL WINAPI rexb_VDMKillWOW(void) { rexsh_ni((const void *)rexb_VDMKillWOW); return FALSE; }
+BOOL WINAPI rexb_VDMModuleFirst(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_VDMModuleFirst); return FALSE; }
+BOOL WINAPI rexb_VDMModuleNext(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_VDMModuleNext); return FALSE; }
 /* ---- virtdisk.dll ---- */
 DWORD WINAPI rexb_AddVirtualDiskParent(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_ApplySnapshotVhdSet(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
@@ -2987,6 +4344,14 @@ DWORD WINAPI rexb_QueryChangesVirtualDisk(DWORD a0, DWORD a1, DWORD a2, DWORD a3
 DWORD WINAPI rexb_ResizeVirtualDisk(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
 DWORD WINAPI rexb_SetVirtualDiskInformation(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_SetVirtualDiskMetadata(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
+/* ---- webauthn.dll ---- */
+HRESULT WINAPI rexb_WebAuthNAuthenticatorGetAssertion(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WebAuthNAuthenticatorMakeCredential(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WebAuthNCancelCurrentOperation(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WebAuthNGetCancellationId(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+PVOID WINAPI rexb_WebAuthNGetErrorName(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_WebAuthNGetErrorName); return NULL; }
+HRESULT WINAPI rexb_WebAuthNGetW3CExceptionDOMError(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WebAuthNIsUserVerifyingPlatformAuthenticatorAvailable(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- wer.dll ---- */
 HRESULT WINAPI rexb_WerAddExcludedApplication(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_WerRemoveExcludedApplication(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2997,6 +4362,22 @@ HRESULT WINAPI rexb_WerReportCreate(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (v
 HRESULT WINAPI rexb_WerReportSetParameter(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_WerReportSetUIOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_WerReportSubmit(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+/* ---- wevtapi.dll ---- */
+BOOL WINAPI rexb_EvtFormatMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexb_EvtFormatMessage); return FALSE; }
+BOOL WINAPI rexb_EvtGetChannelConfigProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_EvtGetChannelConfigProperty); return FALSE; }
+BOOL WINAPI rexb_EvtGetEventInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_EvtGetEventInfo); return FALSE; }
+BOOL WINAPI rexb_EvtGetEventMetadataProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_EvtGetEventMetadataProperty); return FALSE; }
+BOOL WINAPI rexb_EvtGetLogInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_EvtGetLogInfo); return FALSE; }
+BOOL WINAPI rexb_EvtGetObjectArrayProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_EvtGetObjectArrayProperty); return FALSE; }
+BOOL WINAPI rexb_EvtGetObjectArraySize(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_EvtGetObjectArraySize); return FALSE; }
+BOOL WINAPI rexb_EvtGetPublisherMetadataProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_EvtGetPublisherMetadataProperty); return FALSE; }
+BOOL WINAPI rexb_EvtGetQueryInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_EvtGetQueryInfo); return FALSE; }
+BOOL WINAPI rexb_EvtNextChannelPath(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_EvtNextChannelPath); return FALSE; }
+BOOL WINAPI rexb_EvtNextPublisherId(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_EvtNextPublisherId); return FALSE; }
+BOOL WINAPI rexb_EvtSaveChannelConfig(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_EvtSaveChannelConfig); return FALSE; }
+BOOL WINAPI rexb_EvtSeek(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_EvtSeek); return FALSE; }
+BOOL WINAPI rexb_EvtSetChannelConfigProperty(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_EvtSetChannelConfigProperty); return FALSE; }
+BOOL WINAPI rexb_EvtUpdateBookmark(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_EvtUpdateBookmark); return FALSE; }
 /* ---- wininet.dll ---- */
 BOOL WINAPI rexb_FtpGetFileEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_FtpGetFileEx); return FALSE; }
 BOOL WINAPI rexb_FtpPutFileEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_FtpPutFileEx); return FALSE; }
@@ -3005,7 +4386,6 @@ BOOL WINAPI rexb_InternetSetDialStateA(DWORD a0, DWORD a1, DWORD a2) { (void)a0;
 BOOL WINAPI rexb_InternetSetDialStateW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_InternetSetDialStateW); return FALSE; }
 /* ---- winmm.dll ---- */
 UINT WINAPI rexb_joyConfigChanged(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_joyGetPosEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 DWORD WINAPI rexb_mciGetDeviceIDFromElementIDA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_mciGetDeviceIDFromElementIDA); return 0; }
 UINT WINAPI rexb_midiConnect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 UINT WINAPI rexb_midiDisconnect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
@@ -3126,8 +4506,30 @@ BOOL WINAPI rexb_XcvDataW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWOR
 /* ---- wintrust.dll ---- */
 BOOL WINAPI rexb_WTHelperCertIsSelfSigned(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WTHelperCertIsSelfSigned); return FALSE; }
 BOOL WINAPI rexb_WintrustGetDefaultForUsage(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WintrustGetDefaultForUsage); return FALSE; }
+/* ---- winusb.dll ---- */
+BOOL WINAPI rexb_WinUsb_AbortPipe(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WinUsb_AbortPipe); return FALSE; }
+BOOL WINAPI rexb_WinUsb_FlushPipe(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WinUsb_FlushPipe); return FALSE; }
+BOOL WINAPI rexb_WinUsb_GetAdjustedFrameNumber(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WinUsb_GetAdjustedFrameNumber); return FALSE; }
+BOOL WINAPI rexb_WinUsb_GetCurrentAlternateSetting(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WinUsb_GetCurrentAlternateSetting); return FALSE; }
+BOOL WINAPI rexb_WinUsb_GetCurrentFrameNumber(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WinUsb_GetCurrentFrameNumber); return FALSE; }
+BOOL WINAPI rexb_WinUsb_GetDescriptor(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WinUsb_GetDescriptor); return FALSE; }
+BOOL WINAPI rexb_WinUsb_GetPipePolicy(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WinUsb_GetPipePolicy); return FALSE; }
+BOOL WINAPI rexb_WinUsb_GetPowerPolicy(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WinUsb_GetPowerPolicy); return FALSE; }
+PVOID WINAPI rexb_WinUsb_ParseConfigurationDescriptor(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WinUsb_ParseConfigurationDescriptor); return NULL; }
+PVOID WINAPI rexb_WinUsb_ParseDescriptors(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WinUsb_ParseDescriptors); return NULL; }
+BOOL WINAPI rexb_WinUsb_QueryDeviceInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WinUsb_QueryDeviceInformation); return FALSE; }
+BOOL WINAPI rexb_WinUsb_QueryInterfaceSettings(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WinUsb_QueryInterfaceSettings); return FALSE; }
+BOOL WINAPI rexb_WinUsb_QueryPipe(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WinUsb_QueryPipe); return FALSE; }
+BOOL WINAPI rexb_WinUsb_QueryPipeEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WinUsb_QueryPipeEx); return FALSE; }
+BOOL WINAPI rexb_WinUsb_ReadIsochPipe(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WinUsb_ReadIsochPipe); return FALSE; }
+BOOL WINAPI rexb_WinUsb_ReadIsochPipeAsap(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_WinUsb_ReadIsochPipeAsap); return FALSE; }
+BOOL WINAPI rexb_WinUsb_RegisterIsochBuffer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WinUsb_RegisterIsochBuffer); return FALSE; }
+BOOL WINAPI rexb_WinUsb_SetPipePolicy(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WinUsb_SetPipePolicy); return FALSE; }
+BOOL WINAPI rexb_WinUsb_SetPowerPolicy(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WinUsb_SetPowerPolicy); return FALSE; }
+BOOL WINAPI rexb_WinUsb_UnregisterIsochBuffer(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_WinUsb_UnregisterIsochBuffer); return FALSE; }
+BOOL WINAPI rexb_WinUsb_WriteIsochPipe(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WinUsb_WriteIsochPipe); return FALSE; }
+BOOL WINAPI rexb_WinUsb_WriteIsochPipeAsap(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WinUsb_WriteIsochPipeAsap); return FALSE; }
 /* ---- wlanapi.dll ---- */
-PVOID WINAPI rexb_WlanAllocateMemory(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_WlanAllocateMemory); return NULL; }
 DWORD WINAPI rexb_WlanCloseHandle(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_WlanConnect(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
 DWORD WINAPI rexb_WlanDeleteProfile(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
@@ -3163,7 +4565,6 @@ DWORD WINAPI rexb_WlanSetPsdIEDataList(DWORD a0, DWORD a1, DWORD a2, DWORD a3) {
 DWORD WINAPI rexb_WlanSetSecuritySettings(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 /* ---- ws2_32.dll ---- */
 int WINAPI rexb_GetAddrInfoExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_GetAddrInfoExA); return -1 /* SOCKET_ERROR */; }
-int WINAPI rexb_GetAddrInfoExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_GetAddrInfoExW); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_GetHostNameW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetHostNameW); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_SetAddrInfoExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; rexsh_ni((const void *)rexb_SetAddrInfoExA); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_SetAddrInfoExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; rexsh_ni((const void *)rexb_SetAddrInfoExW); return -1 /* SOCKET_ERROR */; }
@@ -3188,6 +4589,30 @@ int WINAPI rexb_WSARemoveServiceClass(DWORD a0) { (void)a0; rexsh_ni((const void
 int WINAPI rexb_WSASendMsg(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_WSASendMsg); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSASetServiceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WSASetServiceA); return -1 /* SOCKET_ERROR */; }
 int WINAPI rexb_WSASetServiceW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WSASetServiceW); return -1 /* SOCKET_ERROR */; }
+/* ---- wsdapi.dll ---- */
+PVOID WINAPI rexb_WSDAllocateLinkedMemory(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_WSDAllocateLinkedMemory); return NULL; }
+HRESULT WINAPI rexb_WSDCreateDeviceHost(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateDeviceHostAdvanced(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateDeviceProxy(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateDeviceProxyAdvanced(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateDiscoveryProvider(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateDiscoveryPublisher(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateHttpAddress(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateHttpMessageParameters(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateOutboundAttachment(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateUdpAddress(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDCreateUdpMessageParameters(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDGenerateFault(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDGenerateFaultEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDGetConfigurationOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDSetConfigurationOption(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLAddChild(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLAddSibling(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLBuildAnyForSingleElement(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLCleanupElement(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLCreateContext(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLGetNameFromBuiltinNamespace(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_WSDXMLGetValueFromAny(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- wtsapi32.dll ---- */
 BOOL WINAPI rexb_WTSConnectSessionA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WTSConnectSessionA); return FALSE; }
 BOOL WINAPI rexb_WTSConnectSessionW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WTSConnectSessionW); return FALSE; }
@@ -3227,3 +4652,10 @@ BOOL WINAPI rexb_WTSVirtualChannelQuery(DWORD a0, DWORD a1, DWORD a2, DWORD a3) 
 BOOL WINAPI rexb_WTSVirtualChannelRead(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_WTSVirtualChannelRead); return FALSE; }
 BOOL WINAPI rexb_WTSVirtualChannelWrite(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_WTSVirtualChannelWrite); return FALSE; }
 BOOL WINAPI rexb_WTSWaitSystemEvent(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_WTSWaitSystemEvent); return FALSE; }
+/* ---- xinput1_3.dll ---- */
+DWORD WINAPI rexb_XInputGetBatteryInformation(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1167; }
+DWORD WINAPI rexb_XInputGetCapabilities(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1167; }
+DWORD WINAPI rexb_XInputGetDSoundAudioDeviceGuids(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1167; }
+DWORD WINAPI rexb_XInputGetKeystroke(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 1167; }
+DWORD WINAPI rexb_XInputGetState(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1167; }
+DWORD WINAPI rexb_XInputSetState(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1167; }

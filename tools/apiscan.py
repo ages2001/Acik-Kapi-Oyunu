@@ -14,6 +14,8 @@ by ages2001
     apiscan.py summary [--arch x86]  numbers for every system
     apiscan.py dlls [--sys nt31]     whole DLLs that are missing
     apiscan.py show ID|FUNCTION|DLL  a program's needs / who needs a function
+    apiscan.py gaps ID... [--ways sdlp]
+                                     some programs side by side: what is missing on which systems
     apiscan.py classes [--top N]     COM classes and Windows Runtime classes by number of programs
     apiscan.py table                 the table of programs for docs/CORPUS.md
     apiscan.py winapi WINESRC        build tools/winapi.gz (names of today's Windows API)
@@ -1282,6 +1284,7 @@ class Model:
         return "none"
 
 
+GUESS = {"exit", "time", "block", "OutOfMemory", "PostError", "CorExitProcess"}
 NOISE = {"Extract", "Escape", "Rectangle", "Polygon", "Ellipse", "Open", "Close", "Collect", "Load", "Save", "Free", "Alloc", "GetSize", "Sleep", "Beep"}
 # the wide functions Windows 95 / 98 do implement
 NINE_W = set("""lstrlenW lstrcpyW lstrcatW GetCommandLineW MessageBoxW MessageBoxExW TextOutW ExtTextOutW GetTextExtentPointW GetTextExtentPoint32W
@@ -1444,6 +1447,22 @@ def main():
                     r = [(im[0], k, dl) for im in p.images for k in "sdlp" for dl, f in im[4][k] if f == x or dl == x]
                     if r:
                         log("%-14s %s" % (p.id, " ".join(sorted({"%s:%s" % (k, n) for n, k, _ in r}))[:200]))
+    elif a.cmd == "gaps":                                        # these programs side by side: what is missing, on which systems
+        ps = [co.progs[x] for x in a.args if x in co.progs]
+        ms, tab = [Model(o, api) for o in SYSTEMS], {}
+        for p in ps:
+            for (dll, fn), k in needs(p, a.arch).items():
+                if k not in a.ways:
+                    continue
+                if k == "l" and (dll == "opengl32.dll" or fn in GUESS):              # (extensions a driver is asked for; words that are names, too)
+                    continue
+                st = "".join({"none": "n", "nodll": "n", "w-stub": "n", "stub": "u"}.get(m.status(dll, fn), ".") for m in ms)
+                if st.strip("."):
+                    e = tab.setdefault((api.canon(dll, fn)[:-4], fn), {"st": st, "by": {}})
+                    e["by"][p.id] = k
+        log("; n = nobody has it, u = only the answer 'not available', . = there; systems: " + " ".join(SYSNAME[o] for o in SYSTEMS))
+        for (dll, fn), e in sorted(tab.items(), key=lambda t: (min("sdpl".index(k) for k in t[1]["by"].values()), "n" not in t[1]["st"], t[0])):
+            log("%s  %s  %-22s %-42s %s" % (min(e["by"].values(), key="sdpl".index), e["st"], dll, fn, ",".join(sorted(e["by"]))))
     elif a.cmd == "classes":
         c = collections.defaultdict(set)
         for p in co.progs.values():
