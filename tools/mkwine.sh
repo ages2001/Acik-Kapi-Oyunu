@@ -72,6 +72,23 @@ DEFS="-D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D_
 WINC="-I$HERE/src/net/compat -I$GEN -I$W/include -I$W/include/msvcrt"
 FL="$CPU -O2 -ffunction-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing $DEFS -w -Werror=implicit-function-declaration -Werror=int-conversion"
 
+# a library Wine carries for a module ("$(ZLIB_PE_LIBS)": libs/zlib), as libNAME.a;
+# what a source that uses it is compiled with (Wine's configure: ZLIB_PE_CFLAGS ...)
+libcf() {
+    printf %s "-I$W/libs/$1 -I$W/libs/$1/include "
+    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC";; vkd3d) printf %s "-DLIBVKD3D_SOURCE";; esac
+}
+mklib() {
+    local L="$W/libs/$1" A="$B/lib_$1.a" s o D
+    [ ! -s "$A" ] || return 0
+    [ -d "$L" ] || { tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/libs/$1"; }
+    D="$(sed -n 's/^EXTRADEFS *= *//p' "$L/Makefile.in")"; mkdir -p "$B/$1.lib"
+    for s in $(sed -n '/^SOURCES/,$p' "$L/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.c\b'); do
+        o="$B/$1.lib/$(echo "${s%.c}" | tr / _).o"
+        "$T-gcc" -c $FL $D $(libcf "$1") -I"$L/src" $WINC -o "$o" "$L/$s"
+    done
+    "$T-ar" rc "$A" "$B/$1.lib"/*.o
+}
 for M in "$@"; do
     P="$B/$M"; O="$B/$M.obj${RN_TRACE:+t}"
     echo "[*] $M"
@@ -83,11 +100,16 @@ for M in "$@"; do
     fi
     mkdir -p "$O"; OBJS=""; DLL="$M.dll"
     # (DELAYIMPORTS: src/wine/<module>_late.c finds those functions at the first call)
-    LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$" | sed 's/^/-l/' | tr '\n' ' ')"
-    CF="$FL"; CLIB="$CRT $MUSL $CRT"
+    LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$\|^kernelbase$" | sed 's/^/-l/' | tr '\n' ' ')"
+    CF="$FL $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in")"; CLIB="$CRT $MUSL $CRT"; XL=""
+    for n in $(grep -o '\$([A-Z0-9]*_PE_LIBS)' "$P/Makefile.in" | sed 's/^\$(//; s/_PE_LIBS)$//' | tr A-Z a-z | sort -u); do
+        [ "$n" != musl ] || continue
+        mklib "$n"; XL="$XL $B/lib_$n.a"; CF="$CF $(libcf "$n")"
+    done
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
     riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
     *)        OWNLIB="";;
     esac
     # a type library of its own: header for the sources, the library as a resource
@@ -115,11 +137,11 @@ for M in "$@"; do
         o="$O/x$(basename "${s%.c}").o"; "$T-gcc" -c $FL $WINC -o "$o" "$s"; OBJS="$OBJS $o"
     done
     "$T-gcc" -c $FL -DWDLL="\"$M\"" $WINC -o "$O/wdbg.o" "$G/wdbg.c"
-    for s in exception setjmp; do "$T-gcc" -c $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    for s in exception setjmp dll_main; do "$T-gcc" -c $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"
     "$T-ar" rc "$O/libwx.a" "$O"/we_*.o "$O/uuid.o"
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
-    "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/libwx.a" "$O/$M.def" $LIBS -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
+    "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/libwx.a" "$O/$M.def" $LIBS $XL -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
         -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
     cp "$O/$DLL" "$OUT/$DLL"
     ls -l "$OUT/$DLL"
