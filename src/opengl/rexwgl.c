@@ -18,7 +18,10 @@
  *   - pixel formats: 32 and 24 bits, double and single buffered, depth 24 or
  *     16 with or without stencil and accumulation buffer
  *   - what is not done says so: no swap interval (GDI knows no retrace),
- *     no bitmaps as targets, no font outlines, no layers, no GL above 2.1
+ *     no bitmaps as targets, no font outlines, no layers
+ *   - Mesa 8 ends at OpenGL 2.1.  A context of version 3 or of a core profile
+ *     comes from a newer Mesa in files of its own ("OpenGL 3" below), where
+ *     they are installed; without them it is refused as Windows does
  */
 #include <windows.h>
 #include "main/glheader.h"
@@ -247,6 +250,125 @@ static void drv_readbuf(struct gl_context *ctx, GLenum b) { front_wanted(ctx, b)
 static void (*g_prim)(struct gl_context *, GLenum);
 static void drv_prim(struct gl_context *ctx, GLenum mode) { rxt_prim(ctx); g_prim(ctx, mode); }
 
+/* ---- OpenGL 3 ------------------------------------------------------------
+ * REXGL3.DLL and REXGAL3.DLL are a newer Mesa with its interpreting driver
+ * (softpipe, OpenGL 3.3; tools/mkgl3.sh): 20 MB, and slow where this file's
+ * Mesa has its own rasteriser.  So they are loaded only when a program asks
+ * wglCreateContextAttribsARB for version 3 or a core profile, and serve only
+ * the contexts made so; everything else stays here, in one process side by
+ * side.  A program knows one OPENGL32.DLL: the gl... functions it imports jump
+ * through Mesa's table of functions, and that table is filled with the other
+ * DLL's functions while one of its contexts is current. */
+WGL int WINAPI wglGetPixelFormat(HDC dc);
+static void WINAPI big_none(void) { rx_once("a function of OpenGL that the other Mesa does not know"); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); }
+typedef struct { HGLRC h; DWORD tid; HDC dc, rdc; } BIG;
+static BIG g_big[32]; static DWORD g_btls = 0xFFFFFFFFUL; static const char P_BIG[] = "RexGL.Three";
+static struct {
+    HMODULE m; int tried, first; struct _glapi_table *tab;
+    HGLRC (WINAPI *cc)(HDC); BOOL (WINAPI *mc)(HDC, HGLRC); BOOL (WINAPI *del)(HGLRC); BOOL (WINAPI *share)(HGLRC, HGLRC); BOOL (WINAPI *swap)(HDC); PROC (WINAPI *gpa)(LPCSTR);
+    int (WINAPI *choose)(HDC, const PIXELFORMATDESCRIPTOR *); BOOL (WINAPI *set)(HDC, int, const PIXELFORMATDESCRIPTOR *);
+    HGLRC (WINAPI *cca)(HDC, HGLRC, const int *); int (WINAPI *sdib)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
+} B3;
+static BIG *big_of(const void *h) { int i; for (i = 0; h && i < 32; i++) if (g_big[i].h == h) return &g_big[i]; return NULL; }
+static BIG *big_cur(void) { return g_btls == 0xFFFFFFFFUL ? NULL : (BIG *)TlsGetValue(g_btls); }
+/* a finished picture on its way to GDI: by the same way as Mesa 8's, mixed for screens of few colours */
+static int WINAPI big_show(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int ws, int hs, const void *bits, const BITMAPINFO *bi, UINT use, DWORD rop)
+{
+    HWND w = WindowFromDC(dc); const BITMAPINFOHEADER *h = &bi->bmiHeader;
+    if (w && bits && h->biBitCount == 32 && h->biCompression == BI_RGB && rop == SRCCOPY && wd == ws && hd == hs && wd > 0 && hd > 0) {
+        RXIMG im; int W = h->biWidth, H = h->biHeight < 0 ? -h->biHeight : h->biHeight; RECT s, d;
+        memset(&im, 0, sizeof im); im.w = W; im.h = H; im.fmt = RXF_X8R8G8B8;
+        if (h->biHeight < 0) { im.bits = (BYTE *)bits; im.pitch = W * 4; } else { im.bits = (BYTE *)bits + (H - 1) * W * 4; im.pitch = -W * 4; ys = H - ys - hs; }
+        SetRect(&s, xs, ys, xs + ws, ys + hs); SetRect(&d, xd, yd, xd + wd, yd + hd);
+        rx_show(w, &im, &s, &d, 0);
+        return hs;
+    }
+    return B3.sdib ? B3.sdib(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, bi, use, rop) : 0;
+}
+/* the import `name` of module m is p from now on; what it was */
+static void *rebind(HMODULE m, const char *name, void *p)
+{
+    BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); IMAGE_IMPORT_DESCRIPTOR *d; void *a[2] = { NULL, NULL }; HMODULE g; DWORD o;
+    if ((g = GetModuleHandleA("GDI32.DLL")) != NULL) a[0] = (void *)GetProcAddress(g, name);
+    if ((g = GetModuleHandleA("REXSHIM.DLL")) != NULL) a[1] = (void *)GetProcAddress(g, name);
+    if (!nt->OptionalHeader.DataDirectory[1].VirtualAddress) return NULL;
+    for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + nt->OptionalHeader.DataDirectory[1].VirtualAddress); d->FirstThunk; d++) {
+        void **t = (void **)(b + d->FirstThunk);
+        for (; *t; t++) if (*t == a[0] || *t == a[1]) {
+            void *was = *t;
+            if (!VirtualProtect(t, sizeof *t, PAGE_READWRITE, &o)) return NULL;
+            *t = p; VirtualProtect(t, sizeof *t, o, &o);
+            return was;
+        }
+    }
+    return NULL;
+}
+static PROC big_proc(const char *n) { PROC p = GetProcAddress(B3.m, n); return p ? p : B3.gpa(n); }
+static int big_load(void)
+{
+    HMODULE g; int i, n, have = 0; void **t;
+    if (B3.tried) return B3.m != NULL;
+    B3.tried = 1;
+    B3.m = LoadLibraryA("REXGL3.DLL");
+    if (!B3.m) { rx_log("OpenGL 3: REXGL3.DLL does not load, error %lu", GetLastError()); return 0; }
+#define P3(f, n) *(PROC *)&B3.f = GetProcAddress(B3.m, n)
+    P3(cc, "wglCreateContext"); P3(mc, "wglMakeCurrent"); P3(del, "wglDeleteContext"); P3(share, "wglShareLists"); P3(swap, "wglSwapBuffers"); P3(gpa, "wglGetProcAddress"); P3(choose, "wglChoosePixelFormat"); P3(set, "wglSetPixelFormat");
+    if (B3.gpa) *(PROC *)&B3.cca = B3.gpa("wglCreateContextAttribsARB");
+    g_btls = TlsAlloc(); n = (int)_glapi_get_dispatch_table_size(); B3.tab = (struct _glapi_table *)calloc(n, sizeof(void *));
+    if (!B3.cc || !B3.mc || !B3.del || !B3.swap || !B3.choose || !B3.set || !B3.cca || !B3.tab || g_btls == 0xFFFFFFFFUL) { rx_log("OpenGL 3: REXGL3.DLL lacks a function"); B3.m = NULL; return 0; }
+    g = GetModuleHandleA("REXGAL3.DLL");
+    if (g) *(void **)&B3.sdib = rebind(g, "StretchDIBits", (void *)big_show);
+    for (t = (void **)B3.tab, i = 0; i < n; i++) { const char *f = _glapi_get_proc_name(i); t[i] = f ? (void *)big_proc(f) : NULL; if (t[i]) have++; else t[i] = (void *)big_none; }
+    rx_log("OpenGL 3: REXGL3.DLL at %lx, %lu functions, pictures %s", (DWORD)(ULONG_PTR)B3.m, (DWORD)have, B3.sdib ? "through here" : "by GDI");
+    return 1;
+}
+/* the window's pixel format told to the other Mesa (its numbers are different) */
+static void big_window(HDC dc, int pf)
+{
+    HWND w = WindowFromDC(dc); PIXELFORMATDESCRIPTOR d;
+    if (w && GetPropA(w, P_BIG)) return;
+    describe(pf, &d); B3.set(dc, B3.choose(dc, &d), &d);
+    if (w) SetPropA(w, P_BIG, (HANDLE)1);
+}
+static HGLRC big_create(HDC dc, int pf, HGLRC share, const int *a)
+{
+    HGLRC h; int i;
+    if (!big_load()) { SetLastError(0xC0072095UL); return NULL; }                 /* ERROR_INVALID_VERSION_ARB, as a driver without it */
+    if (share && !big_of(share)) { SetLastError(0xC0072054UL); return NULL; }      /* ERROR_INCOMPATIBLE_DEVICE_CONTEXTS_ARB */
+    big_window(dc, pf);
+    /* its wglCreateContextAttribsARB begins with the wglCreateContext of "OPENGL32.DLL" - this file's - until its own has been called once */
+    if (!B3.first) { B3.first = 1; h = B3.cc(dc); if (h) B3.del(h); }
+    h = B3.cca(dc, share, a);
+    if (!h) { rx_log("OpenGL 3: no context, error %lx", GetLastError()); return NULL; }
+    EnterCriticalSection(&g_cs); for (i = 0; i < 32; i++) if (!g_big[i].h) { memset(&g_big[i], 0, sizeof g_big[i]); g_big[i].h = h; break; } LeaveCriticalSection(&g_cs);
+    if (i == 32) { B3.del(h); SetLastError(ERROR_NO_SYSTEM_RESOURCES); return NULL; }
+    rx_log("OpenGL 3 context %lx", (DWORD)(ULONG_PTR)h);
+    return h;
+}
+static BOOL big_leave(void)                                                       /* none of them is current in this thread any more */
+{
+    BIG *b = big_cur();
+    if (!b) return TRUE;
+    b->tid = 0; TlsSetValue(g_btls, NULL); B3.mc(NULL, NULL);
+    _glapi_set_context(NULL); _glapi_set_dispatch(NULL);
+    return TRUE;
+}
+static BOOL big_current(HDC dc, HDC rdc, BIG *b)
+{
+    BOOL (WINAPI *mcr)(HDC, HDC, HGLRC) = NULL; BIG *o = big_cur(); int pf = wglGetPixelFormat(dc); BOOL ok;
+    if (b->tid && b->tid != GetCurrentThreadId()) { SetLastError(ERROR_BUSY); return FALSE; }
+    if (!pf) { SetLastError(ERROR_INVALID_PIXEL_FORMAT); return FALSE; }
+    if (_mesa_get_current_context()) { RCTX *c = (RCTX *)_mesa_get_current_context(); c->tid = 0; _mesa_make_current(NULL, NULL, NULL); }
+    big_window(dc, pf);
+    if (rdc != dc) { big_window(rdc, pf); *(PROC *)&mcr = B3.gpa("wglMakeContextCurrentARB"); }
+    ok = mcr ? mcr(dc, rdc, b->h) : B3.mc(dc, b->h);
+    if (!ok) { rx_log("OpenGL 3: context %lx not made current, error %lx", (DWORD)(ULONG_PTR)b->h, GetLastError()); return FALSE; }
+    if (o && o != b) o->tid = 0;
+    b->tid = GetCurrentThreadId(); b->dc = dc; b->rdc = rdc; TlsSetValue(g_btls, b);
+    _glapi_check_multithread(); _glapi_set_dispatch(B3.tab);
+    return TRUE;
+}
+
 /* ---- contexts ----------------------------------------------------------- */
 static RCTX *new_ctx(int pf, RCTX *share)
 {
@@ -284,7 +406,9 @@ WGL HGLRC WINAPI wglCreateContext(HDC dc)
 WGL HGLRC WINAPI wglCreateLayerContext(HDC dc, int layer) { if (layer) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; } return wglCreateContext(dc); }
 static BOOL make_current(HDC dc, HDC rdc, RCTX *c)
 {
-    RFB *d, *r; int pf; RCTX *o = cur();
+    RFB *d, *r; int pf; RCTX *o = cur(); BIG *b = big_of(c);
+    if (b) return big_current(dc, rdc, b);
+    big_leave();
     if (!c) {
         if (o) { o->tid = 0; _mesa_make_current(NULL, NULL, NULL); }
         return TRUE;
@@ -306,11 +430,17 @@ static BOOL make_current(HDC dc, HDC rdc, RCTX *c)
     return TRUE;
 }
 WGL BOOL WINAPI wglMakeCurrent(HDC dc, HGLRC h) { return make_current(dc, dc, (RCTX *)h); }
-WGL HGLRC WINAPI wglGetCurrentContext(void) { return (HGLRC)cur(); }
-WGL HDC WINAPI wglGetCurrentDC(void) { RCTX *c = cur(); return c ? c->dc : NULL; }
+WGL HGLRC WINAPI wglGetCurrentContext(void) { BIG *b = big_cur(); return b ? b->h : (HGLRC)cur(); }
+WGL HDC WINAPI wglGetCurrentDC(void) { BIG *b = big_cur(); RCTX *c = cur(); return b ? b->dc : c ? c->dc : NULL; }
 WGL BOOL WINAPI wglDeleteContext(HGLRC h)
 {
-    RCTX *c = (RCTX *)h; int i;
+    RCTX *c = (RCTX *)h; int i; BIG *b = big_of(h);
+    if (b) {
+        if (b->tid && b->tid != GetCurrentThreadId()) { SetLastError(ERROR_BUSY); return FALSE; }
+        if (big_cur() == b) big_leave();
+        b->h = NULL;
+        return B3.del(h);
+    }
     if (!is_ctx(c)) return FALSE;
     if (c->tid && c->tid != GetCurrentThreadId()) { SetLastError(ERROR_BUSY); return FALSE; }
     EnterCriticalSection(&g_cs);
@@ -320,13 +450,15 @@ WGL BOOL WINAPI wglDeleteContext(HGLRC h)
     _mesa_meta_free(&c->gl);
     rxt_free(&c->gl);
     _swsetup_DestroyContext(&c->gl); _tnl_DestroyContext(&c->gl); _vbo_DestroyContext(&c->gl); _swrast_DestroyContext(&c->gl);
-    _mesa_free_context_data(&c->gl);
+    _mesa_free_context_data(&c->gl);                     /* (makes it current for a moment, which empties the table of functions) */
     free(c);
+    if (big_cur()) _glapi_set_dispatch(B3.tab);
     LeaveCriticalSection(&g_cs);
     return TRUE;
 }
 WGL BOOL WINAPI wglShareLists(HGLRC a, HGLRC b)
 {
+    if (big_of(a) && big_of(b)) return B3.share(a, b);
     if (!is_ctx(a) || !is_ctx(b)) return FALSE;
     return _mesa_share_state(&((RCTX *)b)->gl, &((RCTX *)a)->gl);
 }
@@ -339,6 +471,7 @@ WGL BOOL WINAPI wglCopyContext(HGLRC a, HGLRC b, UINT mask)
 WGL BOOL WINAPI wglSwapBuffers(HDC dc)
 {
     HWND w = WindowFromDC(dc); RCTX *c = cur(); RFB *f;
+    if (B3.m && w && GetPropA(w, P_BIG) && !(c && c->dc == dc)) return B3.swap(dc);
     EnterCriticalSection(&g_cs); f = find_fb(w, dc); LeaveCriticalSection(&g_cs);
     if (!f) { SetLastError(wglGetPixelFormat(dc) ? 0 : ERROR_INVALID_PIXEL_FORMAT); return wglGetPixelFormat(dc) != 0; }
     if (c && c->gl.WinSysDrawBuffer == &f->base) _mesa_notifySwapBuffers(&c->gl);
@@ -398,11 +531,11 @@ WGL BOOL WINAPI wglUseFontOutlinesW(HDC dc, DWORD f, DWORD n, DWORD l, FLOAT dev
 { rx_once("wglUseFontOutlines"); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 
 /* ---- WGL extensions ----------------------------------------------------- */
-static const char g_ext[] = "WGL_ARB_extensions_string WGL_EXT_extensions_string WGL_ARB_pixel_format WGL_ARB_make_current_read WGL_ARB_create_context";
+static const char g_ext[] = "WGL_ARB_extensions_string WGL_EXT_extensions_string WGL_ARB_pixel_format WGL_ARB_make_current_read WGL_ARB_create_context WGL_ARB_create_context_profile";
 static const char *WINAPI ext_arb(HDC dc) { return g_ext; }
 static const char *WINAPI ext_ext(void) { return g_ext; }
 static BOOL WINAPI mcr(HDC d, HDC r, HGLRC c) { return make_current(d, r, (RCTX *)c); }
-static HDC WINAPI cur_read(void) { RCTX *c = cur(); return c ? c->rdc : NULL; }
+static HDC WINAPI cur_read(void) { BIG *b = big_cur(); RCTX *c = cur(); return b ? b->rdc : c ? c->rdc : NULL; }
 /* the value of a WGL_ARB_pixel_format attribute; 0: unknown name */
 static int attrib(int pf, int a, int *v)
 {
@@ -466,9 +599,11 @@ static BOOL WINAPI pf_choose(HDC dc, const int *ia, const FLOAT *fa, UINT max, i
 static HGLRC WINAPI create_attribs(HDC dc, HGLRC share, const int *a)
 {
     int maj = 1, min = 0, pf = wglGetPixelFormat(dc), prof = 0; RCTX *c;
-    if (!pf || (share && !is_ctx(share))) return NULL;
-    for (; a && a[0]; a += 2) { if (a[0] == 0x2091) maj = a[1]; else if (a[0] == 0x2092) min = a[1]; else if (a[0] == 0x9126) prof = a[1]; }
-    if (maj > 2 || (maj == 2 && min > 1) || prof) { SetLastError(prof ? 0x2096 : 0x2095); return NULL; }     /* ERROR_INVALID_PROFILE_ARB, ERROR_INVALID_VERSION_ARB */
+    const int *q;
+    if (!pf) return NULL;
+    for (q = a; q && q[0]; q += 2) { if (q[0] == 0x2091) maj = q[1]; else if (q[0] == 0x2092) min = q[1]; else if (q[0] == 0x9126) prof = q[1]; }
+    if (maj > 2 || (maj == 2 && min > 1)) return big_create(dc, pf, share, a);         /* (the profile counts from version 3.2 on only) */
+    if (share && !is_ctx(share)) return NULL;
     EnterCriticalSection(&g_cs); c = new_ctx(pf, (RCTX *)share); LeaveCriticalSection(&g_cs);
     return (HGLRC)c;
 }
@@ -480,6 +615,7 @@ WGL PROC WINAPI wglGetProcAddress(LPCSTR n)
     int i, o; void **t; static void *nop; PROC p;
     if (!n || !((ULONG_PTR)n >> 16)) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     for (i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (!strcmp(n, own[i].n)) return (PROC)own[i].p;
+    if (big_cur()) { if ((p = B3.gpa(n)) == NULL) SetLastError(ERROR_PROC_NOT_FOUND); return p; }
     o = _glapi_get_proc_offset(n); t = (void **)_glapi_get_dispatch();
     /* a function Mesa knows by name and does not do has the entry all unused places have */
     if (o >= 0 && t && cur()) {
