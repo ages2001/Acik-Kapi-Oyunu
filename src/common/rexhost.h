@@ -52,7 +52,7 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap", "CreateDIBitmap",
+        "CreateCompatibleBitmap", "CreateDIBitmap", "LoadBitmapA", "LoadBitmapW",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
         "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
@@ -156,7 +156,7 @@ static int rexh_fback(const char *fn)
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
- * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi214.c) */
 static int rexh_env(const char *fn)
 {
     DWORD v = GetVersion();
@@ -277,8 +277,8 @@ static int rexh_devpath(const char *fn)
         "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW", "RemoveDirectoryW",
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
-        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW",
-        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetVolumeInformationA",
+        "GetDriveTypeW", "GetDriveTypeA", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
@@ -795,6 +795,12 @@ static int rexh_ctltext(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
+/* named pipes with an integrity label, for local clients only, the first of their name: Windows NT before Vista (shimapi194.c) */
+static int rexh_pipes(const char *fn)
+{
+    DWORD v = GetVersion();
+    return fn[0] == 'C' && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && (!rexl_ncmp(fn, "CreateNamedPipeW") || !rexl_ncmp(fn, "CreateNamedPipeA"));
+}
 /* the clip box of a window that reaches over the edge of the screen, before Vista (shimapi189.c) */
 static int rexh_clipbox(const char *fn)
 {
@@ -823,6 +829,13 @@ static int rexh_regset(const char *fn)
     if (fn[0] != 'R' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "RegSetValueExA") || !rexl_ncmp(fn, "RegSetValueExW");
 }
+/* A joystick's description in the larger structure of Windows 95, on Windows NT 3.x (shimapi124.c). */
+static int rexh_joy(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (fn[0] != 'j' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "joyGetDevCapsA") || !rexl_ncmp(fn, "joyGetDevCapsW");
+}
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
 static int rexh_filedlg(const char *fn)
@@ -836,7 +849,7 @@ static int rexh_dlglook(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush");
+    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
@@ -848,7 +861,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && rexh_clipbox(fn)) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
@@ -883,6 +896,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (rexh_str(fn)) return 1;
     if (rexh_regset(fn)) return 1;
+    if (rexh_joy(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;

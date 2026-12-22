@@ -6,8 +6,7 @@
  * embeddable build) and its bundled OpenSSL / sqlite / libffi, for Windows
  * 2000 and the older systems:
  *
- *   kernel32  AddDllDirectory / RemoveDllDirectory (recorded; the folders are
- *             searched through SetDllDirectoryW where the host has it),
+ *   kernel32  (AddDllDirectory, RemoveDllDirectory: shimapi226.c now)
  *             CopyFile2, GetCurrentThreadStackLimits (from the TEB and the
  *             stack's allocation), GetActiveProcessorCount, GetErrorMode,
  *             NeedCurrentDirectoryForExePathW, GetComputerNameExW,
@@ -56,68 +55,9 @@ static FARPROC host13(const char *dll, const char *fn)
 #define K13(fn) host13("KERNEL32.DLL", fn)
 static int wl13(LPCWSTR s) { int n = 0; if (s) while (s[n]) n++; return n; }
 
-/* ---- DLL directories ---------------------------------------------------- */
-typedef struct rx13_dd { struct rx13_dd *next; WCHAR path[MAX_PATH]; } RX13_DD;
-static RX13_DD *g_dd;
-REXAPI PVOID WINAPI rex_AddDllDirectory(LPCWSTR path)
-{
-    typedef PVOID (WINAPI *P)(LPCWSTR);
-    typedef BOOL (WINAPI *PS)(LPCWSTR);
-    P h = (P)K13("AddDllDirectory"); PS sd = (PS)K13("SetDllDirectoryW");
-    RX13_DD *d; int n = wl13(path);
-    if (h) return h(path);
-    if (!path || !n || n >= MAX_PATH) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
-    d = (RX13_DD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *d);
-    if (!d) return NULL;
-    memcpy(d->path, path, (n + 1) * sizeof(WCHAR));
-    d->next = g_dd; g_dd = d;
-    if (sd) sd(path);                     /* XP SP1+: one extra search folder */
-    return (PVOID)d;
-}
-REXAPI BOOL WINAPI rex_RemoveDllDirectory(PVOID cookie)
-{
-    typedef BOOL (WINAPI *P)(PVOID);
-    P h = (P)K13("RemoveDllDirectory");
-    RX13_DD **pp;
-    if (h) return h(cookie);
-    for (pp = &g_dd; *pp; pp = &(*pp)->next)
-        if (*pp == (RX13_DD *)cookie) { RX13_DD *d = *pp; *pp = d->next; HeapFree(GetProcessHeap(), 0, d); return TRUE; }
-    SetLastError(ERROR_INVALID_PARAMETER);
-    return FALSE;
-}
-
-/* SetDefaultDllDirectories (Windows 8, Windows 7 with KB2533623): the flags
- * are checked and kept; LoadLibraryEx's LOAD_LIBRARY_SEARCH_* flags are
- * mapped by REXCORE.  An older loader cannot be restricted to the given
- * folders; what it can do is not search the current folder, which
- * SetDllDirectoryW("") turns off where the host has it (XP SP1+).
- * Programs fail to start when this call fails (Process Explorer 17 exits
- * with its error code, measured on NT 3.51). */
-static DWORD g_defdirs13;
-REXAPI BOOL WINAPI rex_SetDefaultDllDirectories(DWORD f)
-{
-    typedef BOOL (WINAPI *P)(DWORD);
-    typedef BOOL (WINAPI *PS)(LPCWSTR);
-    P h = (P)K13("SetDefaultDllDirectories"); PS sd;
-    if (h) return h(f);
-    if (!f || (f & ~0x00001F00UL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    g_defdirs13 = f;
-    sd = (PS)K13("SetDllDirectoryW");
-    if (sd) sd(L"");
-    return TRUE;
-}
+/* DLL directories: shimapi226.c */
 
 /* ---- files, system ------------------------------------------------------ */
-/* COPYFILE2_EXTENDED_PARAMETERS: dwSize, dwCopyFlags, pfCancel, pProgressRoutine, pvCallbackContext */
-REXAPI HRESULT WINAPI rex_CopyFile2(LPCWSTR src, LPCWSTR dst, const DWORD *params)
-{
-    typedef HRESULT (WINAPI *P)(LPCWSTR, LPCWSTR, const DWORD *);
-    P h = (P)K13("CopyFile2");
-    BOOL fail = params && params[0] >= 8 && (params[1] & 1 /* COPY_FILE_FAIL_IF_EXISTS */);
-    if (h) return h(src, dst, params);
-    if (CopyFileW(src, dst, fail)) return S_OK;
-    return HRESULT_FROM_WIN32(GetLastError());
-}
 static ULONG_PTR teb13(int off)
 {
     ULONG_PTR v;
@@ -165,6 +105,7 @@ REXAPI UINT WINAPI rex_GetErrorMode(void)
     SetErrorMode(m);
     return m;
 }
+DWORD WINAPI rex_GetEnvironmentVariableA(LPCSTR name, LPSTR buf, DWORD n);
 REXAPI BOOL WINAPI rex_NeedCurrentDirectoryForExePathW(LPCWSTR name)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR);
@@ -172,30 +113,9 @@ REXAPI BOOL WINAPI rex_NeedCurrentDirectoryForExePathW(LPCWSTR name)
     int i;
     if (h) return h(name);
     for (i = 0; name && name[i]; i++) if (name[i] == '\\' || name[i] == '/') return TRUE;
-    return GetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", NULL, 0) == 0;
+    return rex_GetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", NULL, 0) == 0;     /* (an empty one counts as set: shimapi221.c) */
 }
 int n43_dnsname(int type, char *out, int cap);                 /* shimapi43.c */
-REXAPI BOOL WINAPI rex_GetComputerNameExW(int type, LPWSTR buf, LPDWORD n)
-{
-    typedef BOOL (WINAPI *P)(int, LPWSTR, LPDWORD);
-    P h = (P)K13("GetComputerNameExW");
-    WCHAR nm[300]; DWORD L = MAX_COMPUTERNAME_LENGTH + 1;
-    char dn[300]; int dl;
-    if (h) return h(type, buf, n);
-    if (!n || type < 0 || type > 7) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    /* the DNS names (1-3, 5-7) from the TCP/IP settings (shimapi43.c), the
-     * NetBIOS name (0, 4) from the system */
-    dl = n43_dnsname(type, dn, sizeof dn);
-    if (dl >= 0) {
-        for (L = 0; L < (DWORD)dl; L++) nm[L] = (WCHAR)(BYTE)dn[L];
-        nm[L] = 0;
-    }
-    else if (!GetComputerNameW(nm, &L)) return FALSE;
-    if (!buf || *n <= L) { *n = L + 1; SetLastError(ERROR_MORE_DATA); return FALSE; }
-    memcpy(buf, nm, (L + 1) * sizeof(WCHAR));
-    *n = L;
-    return TRUE;
-}
 /* PathCchSkipRoot, PathCchCombineEx: shimapi203.c */
 HANDLE WINAPI rex_CreateWaitableTimerW(LPSECURITY_ATTRIBUTES sa, BOOL manual, LPCWSTR name);                          /* shimapi110.c */
 BOOL WINAPI rex_SetWaitableTimer(HANDLE h, const LARGE_INTEGER *due, LONG period, PVOID fn, PVOID arg, BOOL resume);
@@ -460,23 +380,6 @@ REXAPI BOOL WINAPI rex_IsThreadAFiber(void)
     v = *(DWORD *)(fb_tib() + 0x10);                    /* NT: 1E00h ("Version") in a thread that is no fiber */
     return v != 0 && v != 0x1E00;
 #endif
-}
-REXAPI HANDLE WINAPI rex_FindFirstVolumeW(LPWSTR n, DWORD c)
-{ typedef HANDLE (WINAPI *P)(LPWSTR, DWORD); P h = (P)K13("FindFirstVolumeW");
-  if (h) return h(n, c); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return INVALID_HANDLE_VALUE; }
-REXAPI BOOL WINAPI rex_FindNextVolumeW(HANDLE f, LPWSTR n, DWORD c)
-{ typedef BOOL (WINAPI *P)(HANDLE, LPWSTR, DWORD); P h = (P)K13("FindNextVolumeW");
-  if (h) return h(f, n, c); SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
-REXAPI BOOL WINAPI rex_FindVolumeClose(HANDLE f)
-{ typedef BOOL (WINAPI *P)(HANDLE); P h = (P)K13("FindVolumeClose"); return h ? h(f) : TRUE; }
-REXAPI BOOL WINAPI rex_GetVolumePathNamesForVolumeNameW(LPCWSTR v, LPWSTR n, DWORD c, PDWORD r)
-{
-    typedef BOOL (WINAPI *P)(LPCWSTR, LPWSTR, DWORD, PDWORD);
-    P h = (P)K13("GetVolumePathNamesForVolumeNameW");
-    if (h) return h(v, n, c, r);
-    if (r) *r = 0;
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
 }
 REXAPI DWORD WINAPI rex_PssCaptureSnapshot(HANDLE p, DWORD f, DWORD c, PVOID *s)
 { typedef DWORD (WINAPI *P)(HANDLE, DWORD, DWORD, PVOID *); P h = (P)K13("PssCaptureSnapshot");

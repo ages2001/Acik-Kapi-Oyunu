@@ -237,6 +237,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         RegDeleteKeyA(HKEY_LOCAL_MACHINE, regkey);
     }
 
+    /* RetroExtender itself: the time zones it put into the registry (REXSETUP, time_zones) */
+    for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXSHIM.DLL")) {
+        int j; HMODULE m = NULL; int (WINAPI *f)(int);
+        for (j=0;j<nf;j++) if (!lstrcmpiA(rex_basename(files[j]), "REXLDR.EXE")) { m = LoadLibraryA(files[i]); break; }
+        f = m ? (int (WINAPI *)(int))GetProcAddress(m, "RexTimeZones") : NULL;
+        if (f) f(2);
+        if (m) FreeLibrary(m);
+        break;
+    }
     /* files (skip our own running image; delete it after reboot) */
     for (i=0;i<nf;i++) {
         if (lstrcmpiA(files[i], self) == 0) continue;

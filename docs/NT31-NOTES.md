@@ -101,6 +101,7 @@ Measured with small probes and in the programs named, all on build 511.
 | `CreateProcess` with no application name takes no quoted program name from the command line | takes it | REX's own programs always give the name |
 | `DeleteCriticalSection` reads through the NULL of a section that was never initialised | lets it pass (Windows 2000) | shimapi240.c; Winamp ended there |
 | CONTROL.EXE loads every `*.CPL` of the system folder; it asks with `CPL_NEWINQUIRE` first and takes the ANSI form (244 bytes) only | | applets of later systems get a stand-in (src/cpl/rexcpl.c) |
+| `SetWindowPos` and `DeferWindowPos` refuse every flag above `0x3FF`: `SWP_NOSENDCHANGING` (400h) and `SWP_DEFERERASE` (2000h) with error 87, `SWP_ASYNCWINDOWPOS` (4000h) with 1004 - and then do nothing, the window keeps its place and size (`POSTEST`; WINSRV: `test eax, 0FFFFFC00h`). Winamp's skinned main window kept the 275 x 116 pixels it was made with. `SetWindowPlacement` takes its later flag. | `shimapi158.c`: the system is asked once which it refuses; those are left out, `WM_WINDOWPOSCHANGING` is held back at the window procedure, and the window of another thread is moved by a thread of REXSHIM's, in order. |
 
 The display of a plain VM is the VGA's: 640 x 480, 16 colours.  GDI makes
 other solid colours from dots, but `SetBkColor` takes the nearest single one;
@@ -162,6 +163,8 @@ them (they are in REXCORE's always-redirected set):
 | Of the national language functions only `GetLocaleInfoW`, `GetDateFormatW`, `GetTimeFormatW`, `CompareStringW`, `LCMapStringW`, `FoldStringW` and `GetStringTypeW`. | The rest from these (`shimapi12.c`, `15`, `33`, `162`, `166`). A REXSHIM function that asked the system for an A form took every locale except US English for missing (`IsValidLocale`: Office 2007's Spanish proofing package was refused, 1623). |
 | `GetClipBox` answers `COMPLEXREGION` for every region that is not empty, a plain rectangle included. | Who wants to know asks the region itself: `GetClipRgn`, `GetRegionData` (`clip17` in `shimapi17.c`). |
 | `GetDIBits` of more than 64 KB with a negative height returns the bands of 64 KB in the wrong order (400 x 300 pixels of 32 bits begin with row 260). The writing functions are right. | Read bottom up and turned over (`shimapi17.c`). |
+| `GetDIBits` for 1, 4 or 8 bits a pixel writes the whole colour table (2, 16, 256 entries) after the header, whatever `biClrUsed` says, and the table is one of its own: the numbers it gives are not those of the program's table. A header with room for the 24 colours it names is written over at its end (measured: Winamp's visualisation, the next `HeapAlloc` faulted for ever). | The stand-in for DIB sections (`shimapi17.c`) reads the bitmap behind a section of up to 8 bits in 32 bits and looks the colours up in the program's own table; `PALTEST` compares with other systems. |
+| A search with `FindFirstFile` / `FindNextFile` on FAT meets a file again that was replaced while the search went on (its new directory entry lies further back). REXLDR replaces a plug-in when it is loaded - inside the very loop that lists the plug-ins (measured: Winamp loaded every one of its parts twice and ended). | `shimapi26.c` gives each name once a search. |
 | On a display of 16 or 256 colours each DIB transfer looks for the nearest colour of every pixel in CSRSS: 88 ms for `SetDIBits` of 400 x 300 pixels, and Office 2007's Setup spent half of its time with one moving highlight. | The stored form is asked of the display once, the colours are found in REXSHIM and the bytes travel raw: 9 ms. Drawing on 16, 24 and 32-bit sections does not pass through the display's colours any more (`DIBTEST`: the same pixels as a true-colour GDI). |
 | A symbol TrueType font whose `name` table has no platform 3 / encoding 0 entries is refused by `AddFontResource` (error 31). | `tools/mkmarlett.py` writes them; without a Marlett font arrows and check marks appear as "6", "a", "r". |
 
@@ -230,6 +233,12 @@ ReactOS's `msi.dll`:
   each patch is for and gives up without it.  It is answered from the patch's
   and its transforms' summary information (`shimapi172.c`, probe `MSPXML`).
 
+* `<Windows>\winsxs`, the store of side-by-side assemblies, with its folders
+  `manifests` and `policies` does not exist.  SXS.DLL copies into it without
+  making it, and Windows Installer gives the package up (Office 2007 after its
+  last file).  `CopyFile` makes the folders when something is to be stored
+  there (`winsxs26` in `shimapi26.c`, probe `SXSTEST`).
+
 ### Every GDI call goes to another process
 
 GDI32 sends each call to CSRSS and waits (an LPC message, two changes of the
@@ -242,7 +251,9 @@ address space).  What costs nothing on later systems can take the machine:
   of Office 2007's Setup) takes two thirds of the processor from the
   installation behind it.  Measured in one run: three packages in 35 minutes
   with the window in sight, five in five minutes once Program Manager covered
-  it.
+  it.  Half of the drawing was `AlphaBlend` onto a back buffer of the display's
+  own 16 colours, which went through CSRSS as a whole each time; sections of 16
+  and 256 colours are drawn on in place now (`shimapi17.c`, `DIBTEST ... few`).
 
 ### Two volumes on the second disk
 

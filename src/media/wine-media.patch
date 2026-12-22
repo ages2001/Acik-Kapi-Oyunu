@@ -11,6 +11,10 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
 * quartz_transform.c: the pictures the decoder still holds are delivered before the end of the
   stream; a jump empties the decoder; a new output format does not begin a new decoder; does the
   pin before it give whole frames?
+* wm_reader.c (IWMSyncReader, behind WMVCORE.DLL): no thread of its own for reading either.  All
+  attributes of a file by name and by index (title, author, bit rate ...; Wine has two of them),
+  names and bit rates of streams, the length of a sample; a range up to the end of the file after
+  one that ended before it; the functions are safe after Close.
 
 --- a/quartz_parser.c
 +++ b/quartz_parser.c
@@ -278,7 +282,15 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          {
              wg_sample_queue_destroy(filter->sample_queue);
              return hr;
-@@ -307,6 +314,49 @@
+@@ -137,6 +144,7 @@
+ 
+         EnterCriticalSection(&filter->filter.stream_cs);
+         wg_transform_destroy(filter->transform);
++        filter->transform = 0;          /* RetroExtender: the streaming thread may be about to tell the end */
+         wg_sample_queue_destroy(filter->sample_queue);
+         LeaveCriticalSection(&filter->filter.stream_cs);
+         FreeMediaType(&filter->source_mt);
+@@ -307,6 +315,49 @@
              && !memcmp(a->pbFormat, b->pbFormat, a->cbFormat);
  }
  
@@ -328,7 +340,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  static HRESULT WINAPI transform_sink_receive(struct strmbase_sink *pin, IMediaSample *sample)
  {
      struct transform *filter = impl_from_strmbase_filter(pin->pin.filter);
-@@ -336,8 +386,6 @@
+@@ -336,8 +387,6 @@
  
      if ((hr = IMediaSample_GetMediaType(output_sample, &mt)) == S_OK)
      {
@@ -337,7 +349,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          if (compare_media_types(mt, &filter->source_mt))
          {
              DeleteMediaType(mt);
-@@ -353,10 +401,9 @@
+@@ -353,10 +402,9 @@
              filter->source_mt = *mt;
              CoTaskMemFree(mt);
  
@@ -351,7 +363,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          }
      }
      else if (hr != S_FALSE)
-@@ -366,51 +413,46 @@
+@@ -366,51 +414,46 @@
  
      hr = wg_sample_create_quartz(sample, &wg_sample);
      if (FAILED(hr))
@@ -433,7 +445,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static const struct strmbase_sink_ops sink_ops =
-@@ -418,6 +460,8 @@
+@@ -418,6 +461,8 @@
      .base.pin_query_accept = transform_sink_query_accept,
      .base.pin_query_interface = transform_sink_query_interface,
      .pfnReceive = transform_sink_receive,
@@ -442,7 +454,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  };
  
  static HRESULT transform_source_query_accept(struct strmbase_pin *pin, const AM_MEDIA_TYPE *mt)
-@@ -800,7 +844,7 @@
+@@ -800,7 +845,7 @@
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
@@ -451,7 +463,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -939,7 +983,7 @@
+@@ -939,7 +984,7 @@
  
      if (FAILED(hr = check_video_transform_support(&input_format, &output_format)))
      {
@@ -460,7 +472,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -1057,7 +1101,7 @@
+@@ -1057,7 +1102,7 @@
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
@@ -469,3 +481,1187 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
+--- a/wm_reader.c
++++ b/wm_reader.c
+@@ -19,6 +19,7 @@
+ #include "gst_private.h"
+ #include "initguid.h"
+ #include "wmsdk.h"
++#include "rxmedia.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(wmvcore);
+ 
+@@ -37,6 +38,8 @@
+ 
+     IWMReaderAllocatorEx *output_allocator;
+     IWMReaderAllocatorEx *stream_allocator;
++
++    DWORD settings[16];         /* RetroExtender: the values of output_settings */
+ };
+ 
+ struct wm_reader
+@@ -53,30 +56,60 @@
+     LONG refcount;
+ 
+     CRITICAL_SECTION cs;
+-    CRITICAL_SECTION shutdown_cs;
+     QWORD start_time;
+     QWORD file_size;
+ 
+     WCHAR *filename;
+     IStream *source_stream;
+     HANDLE file;
+-    HANDLE read_thread;
+-    HANDLE read_sem;
+-    bool read_thread_shutdown;
+     wg_parser_t wg_parser;
+ 
+     struct wm_stream *streams;
+     WORD stream_count;
+ };
+ 
++static bool is_audio_stream(const struct wm_stream *stream)
++{
++    switch (stream->format.major_type)
++    {
++        case WG_MAJOR_TYPE_AUDIO:
++        case WG_MAJOR_TYPE_AUDIO_MPEG1:
++        case WG_MAJOR_TYPE_AUDIO_MPEG4:
++        case WG_MAJOR_TYPE_AUDIO_WMA:
++            return true;
++        default:
++            return false;
++    }
++}
++
++/* RetroExtender: outputs are the sound streams first, then the others (Wine's tests show it on Windows:
++ * a file whose stream 1 is video and 2 is audio has audio at output 0); in Wine 11.0 they have the order of the streams */
+ static struct wm_stream *get_stream_by_output_number(struct wm_reader *reader, DWORD output)
+ {
+-    if (output < reader->stream_count)
+-        return &reader->streams[output];
++    DWORD n = output;
++    WORD pass, i;
++
++    for (pass = 0; pass < 2; ++pass)
++        for (i = 0; i < reader->stream_count; ++i)
++            if (is_audio_stream(&reader->streams[i]) == !pass && !n--)
++                return &reader->streams[i];
+     WARN("Invalid output number %lu.\n", output);
+     return NULL;
+ }
+ 
++static DWORD get_output_number(const struct wm_stream *stream)
++{
++    const struct wm_reader *reader = stream->reader;
++    const bool audio = is_audio_stream(stream);
++    DWORD n = 0;
++    WORD i;
++
++    for (i = 0; i < reader->stream_count; ++i)
++        if (is_audio_stream(&reader->streams[i]) == audio ? i < stream->index : !audio)
++            ++n;
++    return n;
++}
++
+ struct output_props
+ {
+     IWMOutputMediaProps IWMOutputMediaProps_iface;
+@@ -288,8 +321,15 @@
+ 
+ static HRESULT WINAPI buffer_GetLength(INSSBuffer *iface, DWORD *size)
+ {
+-    FIXME("iface %p, size %p, stub!\n", iface, size);
+-    return E_NOTIMPL;
++    struct buffer *buffer = impl_from_INSSBuffer(iface);
++
++    TRACE("buffer %p, size %p.\n", buffer, size);
++
++    if (!size)
++        return E_INVALIDARG;
++
++    *size = buffer->size;
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI buffer_SetLength(INSSBuffer *iface, DWORD size)
+@@ -449,10 +489,35 @@
+     return E_NOTIMPL;
+ }
+ 
++static HRESULT copy_name(const WCHAR *from, WCHAR *name, WORD *len)
++{
++    const WORD size = wcslen(from) + 1, capacity = len ? *len : 0;
++
++    if (!len)
++        return E_INVALIDARG;
++    *len = size;
++    if (!name)
++        return S_OK;
++    if (capacity < size)
++        return ASF_E_BUFFERTOOSMALL;
++    memcpy(name, from, size * sizeof(WCHAR));
++    return S_OK;
++}
++
+ static HRESULT WINAPI stream_config_GetStreamName(IWMStreamConfig *iface, WCHAR *name, WORD *len)
+ {
+-    FIXME("iface %p, name %p, len %p, stub!\n", iface, name, len);
+-    return E_NOTIMPL;
++    struct stream_config *config = impl_from_IWMStreamConfig(iface);
++    WCHAR title[128] = {0};
++    char *tag;
++
++    TRACE("config %p, name %p, len %p.\n", config, name, len);
++
++    if (config->stream->wg_stream && (tag = wg_parser_stream_get_tag(config->stream->wg_stream, WG_PARSER_TAG_NAME)))
++    {
++        MultiByteToWideChar(CP_UTF8, 0, tag, -1, title, ARRAY_SIZE(title) - 1);
++        free(tag);
++    }
++    return copy_name(title, name, len);         /* (most streams have none) */
+ }
+ 
+ static HRESULT WINAPI stream_config_SetStreamName(IWMStreamConfig *iface, const WCHAR *name)
+@@ -463,8 +528,14 @@
+ 
+ static HRESULT WINAPI stream_config_GetConnectionName(IWMStreamConfig *iface, WCHAR *name, WORD *len)
+ {
+-    FIXME("iface %p, name %p, len %p, stub!\n", iface, name, len);
+-    return E_NOTIMPL;
++    struct stream_config *config = impl_from_IWMStreamConfig(iface);
++    WCHAR number[16];
++
++    TRACE("config %p, name %p, len %p.\n", config, name, len);
++
++    /* what connects the stream with its output here: its number */
++    swprintf(number, ARRAY_SIZE(number), L"%u", config->stream->index + 1);
++    return copy_name(number, name, len);
+ }
+ 
+ static HRESULT WINAPI stream_config_SetConnectionName(IWMStreamConfig *iface, const WCHAR *name)
+@@ -475,8 +546,15 @@
+ 
+ static HRESULT WINAPI stream_config_GetBitrate(IWMStreamConfig *iface, DWORD *bitrate)
+ {
+-    FIXME("iface %p, bitrate %p, stub!\n", iface, bitrate);
+-    return E_NOTIMPL;
++    struct stream_config *config = impl_from_IWMStreamConfig(iface);
++
++    TRACE("config %p, bitrate %p.\n", config, bitrate);
++
++    if (!bitrate)
++        return E_INVALIDARG;
++
++    *bitrate = rx_stream_bitrate(config->stream->wg_stream);
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI stream_config_SetBitrate(IWMStreamConfig *iface, DWORD bitrate)
+@@ -540,8 +618,8 @@
+ 
+ static HRESULT WINAPI stream_props_GetType(IWMMediaProps *iface, GUID *major_type)
+ {
+-    FIXME("iface %p, major_type %p, stub!\n", iface, major_type);
+-    return E_NOTIMPL;
++    struct stream_config *config = impl_from_IWMMediaProps(iface);
++    return IWMStreamConfig_GetStreamType(&config->IWMStreamConfig_iface, major_type);
+ }
+ 
+ static HRESULT WINAPI stream_props_GetMediaType(IWMMediaProps *iface, WM_MEDIA_TYPE *mt, DWORD *size)
+@@ -591,92 +669,31 @@
+     stream_props_SetMediaType,
+ };
+ 
+-static DWORD CALLBACK read_thread(void *arg)
++/* RetroExtender: the parser asks for the data in the thread that needs them; Wine 11.0 has a thread that reads */
++static int read_source(void *arg, LONGLONG offset, void *data, int size)
+ {
+     struct wm_reader *reader = arg;
+-    IStream *stream = reader->source_stream;
+-    HANDLE file = reader->file;
+-    size_t buffer_size = 4096;
+-    uint64_t file_size = reader->file_size;
+-    void *data;
+-
+-    if (!(data = malloc(buffer_size)))
+-        return 0;
+-
+-    TRACE("Starting read thread for reader %p.\n", reader);
+-
+-    while (true)
+-    {
+-        LARGE_INTEGER large_offset;
+-        uint64_t offset;
+-        ULONG ret_size;
+-        uint32_t size;
+-        HRESULT hr;
+-
+-        EnterCriticalSection(&reader->shutdown_cs);
+-        if (reader->read_thread_shutdown)
+-        {
+-            LeaveCriticalSection(&reader->shutdown_cs);
+-            break;
+-        }
+-        LeaveCriticalSection(&reader->shutdown_cs);
+-
+-        if (!wg_parser_get_next_read_offset(reader->wg_parser, &offset, &size))
+-            continue;
+-
+-        if (offset >= file_size)
+-            size = 0;
+-        else if (offset + size >= file_size)
+-            size = file_size - offset;
+-
+-        if (!size)
+-        {
+-            wg_parser_push_data(reader->wg_parser, data, 0);
+-            continue;
+-        }
+-
+-        if (!array_reserve(&data, &buffer_size, size, 1))
+-        {
+-            free(data);
+-            return 0;
+-        }
+-
+-        ret_size = 0;
+-        hr = S_OK;
+-        large_offset.QuadPart = offset;
++    LARGE_INTEGER large_offset;
++    ULONG ret_size = 0;
++    HRESULT hr;
+ 
+-        WaitForSingleObject(reader->read_sem, INFINITE);
+-        if (file)
+-        {
+-            if (!SetFilePointerEx(file, large_offset, NULL, FILE_BEGIN)
+-                    || !ReadFile(file, data, size, &ret_size, NULL))
+-            {
+-                ERR("Failed to read %u bytes at offset %I64u, error %lu.\n", size, offset, GetLastError());
+-                wg_parser_push_data(reader->wg_parser, NULL, 0);
+-                hr = E_FAIL;
+-            }
+-        }
+-        else
++    large_offset.QuadPart = offset;
++    if (reader->file)
++    {
++        if (!SetFilePointerEx(reader->file, large_offset, NULL, FILE_BEGIN)
++                || !ReadFile(reader->file, data, size, &ret_size, NULL))
+         {
+-            if (SUCCEEDED(hr = IStream_Seek(stream, large_offset, STREAM_SEEK_SET, NULL)))
+-                hr = IStream_Read(stream, data, size, &ret_size);
+-            if (FAILED(hr))
+-            {
+-                ERR("Failed to read %u bytes at offset %I64u, hr %#lx.\n", size, offset, hr);
+-                wg_parser_push_data(reader->wg_parser, NULL, 0);
+-            }
++            ERR("Failed to read %d bytes at offset %I64d, error %lu.\n", size, offset, GetLastError());
++            return -1;
+         }
+-        ReleaseSemaphore(reader->read_sem, 1, NULL);
+-        if (FAILED(hr)) continue;
+-
+-        if (ret_size != size)
+-            ERR("Unexpected short read: requested %u bytes, got %lu.\n", size, ret_size);
+-        wg_parser_push_data(reader->wg_parser, data, ret_size);
+     }
+-
+-    free(data);
+-    TRACE("Reader is shutting down; exiting.\n");
+-    return 0;
++    else if (FAILED(hr = IStream_Seek(reader->source_stream, large_offset, STREAM_SEEK_SET, NULL))
++            || FAILED(hr = IStream_Read(reader->source_stream, data, size, &ret_size)))
++    {
++        ERR("Failed to read %d bytes at offset %I64d, hr %#lx.\n", size, offset, hr);
++        return -1;
++    }
++    return ret_size;
+ }
+ 
+ static struct wm_reader *impl_from_IWMProfile3(IWMProfile3 *iface)
+@@ -997,85 +1014,205 @@
+     return IUnknown_Release(reader->outer);
+ }
+ 
++/* RetroExtender: the attributes of a file.  Wine 11.0 knows Duration and Seekable, and only by name. */
++struct attribute
++{
++    WCHAR name[80];
++    WMT_ATTR_DATATYPE type;
++    DWORD size;                 /* of the value, in bytes */
++    union { QWORD q; DWORD d; } u;
++    WCHAR *text;                /* a string's value */
++};
++
++static bool stream_has_type(const struct wm_reader *reader, bool video)
++{
++    WORD i;
++
++    for (i = 0; i < reader->stream_count; ++i)
++        if (is_audio_stream(&reader->streams[i]) != video)
++            return true;
++    return false;
++}
++
++/* what the reader can say of every file, then what the file says of itself; false: there are no more */
++static bool get_attribute(struct wm_reader *reader, unsigned int index, struct attribute *attr)
++{
++    static const struct { const WCHAR *name; WMT_ATTR_DATATYPE type; } known[] =
++    {
++        {L"Duration", WMT_TYPE_QWORD}, {L"Bitrate", WMT_TYPE_DWORD}, {L"Seekable", WMT_TYPE_BOOL}, {L"Broadcast", WMT_TYPE_BOOL}, {L"Is_Protected", WMT_TYPE_BOOL},
++        {L"HasAudio", WMT_TYPE_BOOL}, {L"HasImage", WMT_TYPE_BOOL}, {L"HasVideo", WMT_TYPE_BOOL}, {L"CurrentBitrate", WMT_TYPE_DWORD},
++        {L"HasAttachedImages", WMT_TYPE_BOOL}, {L"FileSize", WMT_TYPE_QWORD},
++    };
++    struct rx_info info;
++
++    memset(attr, 0, sizeof(*attr));
++    if (index >= ARRAY_SIZE(known))
++    {
++        if (!rx_parser_tag(reader->wg_parser, index - ARRAY_SIZE(known), attr->name, &attr->text))
++            return false;
++        attr->type = WMT_TYPE_STRING;
++        attr->size = (wcslen(attr->text) + 1) * sizeof(WCHAR);
++        if (!wcsicmp(attr->name, L"IsVBR"))
++        {
++            attr->type = WMT_TYPE_BOOL;
++            attr->size = sizeof(BOOL);
++            attr->u.d = attr->text[0] && wcscmp(attr->text, L"0");
++        }
++        return true;
++    }
++
++    rx_parser_info(reader->wg_parser, &info);
++    wcscpy(attr->name, known[index].name);
++    attr->type = known[index].type;
++    attr->size = attr->type == WMT_TYPE_QWORD ? sizeof(QWORD) : sizeof(DWORD);
++    switch (index)
++    {
++        case 0: attr->u.q = wg_parser_stream_get_duration(wg_parser_get_stream(reader->wg_parser, 0)); break;
++        case 1: case 8: attr->u.d = info.bitrate; break;
++        case 2: attr->u.d = TRUE; break;
++        case 4: attr->u.d = info.guarded; break;
++        case 5: attr->u.d = stream_has_type(reader, false); break;
++        case 7: attr->u.d = stream_has_type(reader, true); break;
++        case 9: attr->u.d = info.pictures; break;
++        case 10: attr->u.q = reader->file_size; break;
++    }
++    return true;
++}
++
++static HRESULT copy_attribute(const struct attribute *attr, WMT_ATTR_DATATYPE *type, BYTE *value, DWORD *size)
++{
++    const DWORD capacity = *size;
++
++    *size = attr->size;
++    if (value && capacity < attr->size)
++        return ASF_E_BUFFERTOOSMALL;
++    if (type)
++        *type = attr->type;
++    if (value)
++        memcpy(value, attr->type == WMT_TYPE_STRING ? (const void *)attr->text : &attr->u, attr->size);
++    return S_OK;
++}
++
++static HRESULT count_attributes(struct wm_reader *reader, WORD stream_number, const WCHAR *name, WORD *indices, WORD *count)
++{
++    const WORD capacity = *count;
++    struct attribute attr;
++    unsigned int i;
++    HRESULT hr = S_OK;
++
++    EnterCriticalSection(&reader->cs);
++    *count = 0;
++    if (!reader->wg_parser)
++        hr = NS_E_INVALID_REQUEST;
++    else if (stream_number && stream_number != 0xffff)
++        hr = stream_number <= reader->stream_count ? S_OK : E_INVALIDARG;       /* (a stream of its own has none) */
++    else for (i = 0; get_attribute(reader, i, &attr); ++i)
++    {
++        free(attr.text);
++        if (name && wcscmp(name, attr.name))
++            continue;
++        if (indices && *count < capacity)
++            indices[*count] = i;
++        ++*count;
++    }
++    LeaveCriticalSection(&reader->cs);
++    if (hr == S_OK && indices && *count > capacity)
++        hr = ASF_E_BUFFERTOOSMALL;
++    return hr;
++}
++
++static HRESULT attribute_by_index(struct wm_reader *reader, WORD stream_number, WORD index, WCHAR *name, WORD *name_len,
++        WMT_ATTR_DATATYPE *type, BYTE *value, DWORD *size)
++{
++    struct attribute attr;
++    HRESULT hr, hr2;
++
++    if (!name_len || !size)
++        return E_INVALIDARG;
++
++    EnterCriticalSection(&reader->cs);
++    if (!reader->wg_parser)
++        hr = NS_E_INVALID_REQUEST;
++    else if ((stream_number && stream_number != 0xffff) || !get_attribute(reader, index, &attr))
++        hr = E_INVALIDARG;
++    else
++    {
++        hr = copy_name(attr.name, name, name_len);
++        hr2 = copy_attribute(&attr, type, value, size);
++        if (SUCCEEDED(hr))
++            hr = hr2;
++        free(attr.text);
++    }
++    LeaveCriticalSection(&reader->cs);
++    return hr;
++}
++
+ static HRESULT WINAPI header_info_GetAttributeCount(IWMHeaderInfo3 *iface, WORD stream_number, WORD *count)
+ {
+-    FIXME("iface %p, stream_number %u, count %p, stub!\n", iface, stream_number, count);
+-    return E_NOTIMPL;
++    struct wm_reader *reader = impl_from_IWMHeaderInfo3(iface);
++
++    TRACE("reader %p, stream_number %u, count %p.\n", reader, stream_number, count);
++
++    if (!count)
++        return E_INVALIDARG;
++    return count_attributes(reader, stream_number, NULL, NULL, count);
+ }
+ 
+ static HRESULT WINAPI header_info_GetAttributeByIndex(IWMHeaderInfo3 *iface, WORD index, WORD *stream_number,
+         WCHAR *name, WORD *name_len, WMT_ATTR_DATATYPE *type, BYTE *value, WORD *size)
+ {
+-    FIXME("iface %p, index %u, stream_number %p, name %p, name_len %p, type %p, value %p, size %p, stub!\n",
+-            iface, index, stream_number, name, name_len, type, value, size);
+-    return E_NOTIMPL;
++    struct wm_reader *reader = impl_from_IWMHeaderInfo3(iface);
++    DWORD length = size ? *size : 0;
++    HRESULT hr;
++
++    TRACE("reader %p, index %u, stream_number %p, name %p, name_len %p, type %p, value %p, size %p.\n",
++            reader, index, stream_number, name, name_len, type, value, size);
++
++    if (!stream_number || !size)
++        return E_INVALIDARG;
++    hr = attribute_by_index(reader, *stream_number, index, name, name_len, type, value, &length);
++    *size = min(length, 0xffff);
++    return hr;
+ }
+ 
+ static HRESULT WINAPI header_info_GetAttributeByName(IWMHeaderInfo3 *iface, WORD *stream_number,
+         const WCHAR *name, WMT_ATTR_DATATYPE *type, BYTE *value, WORD *size)
+ {
+     struct wm_reader *reader = impl_from_IWMHeaderInfo3(iface);
+-    const WORD req_size = *size;
++    HRESULT hr = ASF_E_NOTFOUND;
++    struct attribute attr;
++    unsigned int i;
++    DWORD length;
+ 
+     TRACE("reader %p, stream_number %p, name %s, type %p, value %p, size %u.\n",
+             reader, stream_number, debugstr_w(name), type, value, *size);
+ 
+-    if (!stream_number)
++    if (!stream_number || !name || !size)
+         return E_INVALIDARG;
+ 
+-    if (!wcscmp(name, L"Duration"))
++    if (*stream_number && *stream_number != 0xffff)
+     {
+-        QWORD duration;
+-
+-        if (*stream_number)
+-        {
+-            WARN("Requesting duration for stream %u, returning ASF_E_NOTFOUND.\n", *stream_number);
+-            return ASF_E_NOTFOUND;
+-        }
+-
+-        *size = sizeof(QWORD);
+-        if (!value)
+-        {
+-            *type = WMT_TYPE_QWORD;
+-            return S_OK;
+-        }
+-        if (req_size < *size)
+-            return ASF_E_BUFFERTOOSMALL;
+-
+-        *type = WMT_TYPE_QWORD;
+-        EnterCriticalSection(&reader->cs);
+-        duration = wg_parser_stream_get_duration(wg_parser_get_stream(reader->wg_parser, 0));
+-        LeaveCriticalSection(&reader->cs);
+-        TRACE("Returning duration %s.\n", debugstr_time(duration));
+-        memcpy(value, &duration, sizeof(QWORD));
+-        return S_OK;
++        WARN("Requesting %s of stream %u, returning ASF_E_NOTFOUND.\n", debugstr_w(name), *stream_number);
++        return ASF_E_NOTFOUND;
+     }
+-    else if (!wcscmp(name, L"Seekable"))
+-    {
+-        if (*stream_number)
+-        {
+-            WARN("Requesting duration for stream %u, returning ASF_E_NOTFOUND.\n", *stream_number);
+-            return ASF_E_NOTFOUND;
+-        }
+ 
+-        *size = sizeof(BOOL);
+-        if (!value)
++    length = *size;
++    EnterCriticalSection(&reader->cs);
++    if (!reader->wg_parser)
++        hr = NS_E_INVALID_REQUEST;
++    else for (i = 0; hr == ASF_E_NOTFOUND && get_attribute(reader, i, &attr); ++i)
++    {
++        if (!wcsicmp(name, attr.name))
+         {
+-            *type = WMT_TYPE_BOOL;
+-            return S_OK;
++            hr = copy_attribute(&attr, type, value, &length);
++            *size = min(length, 0xffff);
+         }
+-        if (req_size < *size)
+-            return ASF_E_BUFFERTOOSMALL;
+-
+-        *type = WMT_TYPE_BOOL;
+-        *(BOOL *)value = TRUE;
+-        return S_OK;
+-    }
+-    else
+-    {
+-        FIXME("Unknown attribute %s.\n", debugstr_w(name));
+-        return ASF_E_NOTFOUND;
++        free(attr.text);
+     }
++    LeaveCriticalSection(&reader->cs);
++    if (hr == ASF_E_NOTFOUND)
++        WARN("The file has no %s.\n", debugstr_w(name));
++    return hr;
+ }
+ 
+ static HRESULT WINAPI header_info_SetAttribute(IWMHeaderInfo3 *iface, WORD stream_number,
+@@ -1088,8 +1225,12 @@
+ 
+ static HRESULT WINAPI header_info_GetMarkerCount(IWMHeaderInfo3 *iface, WORD *count)
+ {
+-    FIXME("iface %p, count %p, stub!\n", iface, count);
+-    return E_NOTIMPL;
++    TRACE("iface %p, count %p.\n", iface, count);
++
++    if (!count)
++        return E_INVALIDARG;
++    *count = 0;                 /* (what a file has of them is not read) */
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI header_info_GetMarker(IWMHeaderInfo3 *iface,
+@@ -1113,8 +1254,12 @@
+ 
+ static HRESULT WINAPI header_info_GetScriptCount(IWMHeaderInfo3 *iface, WORD *count)
+ {
+-    FIXME("iface %p, count %p, stub!\n", iface, count);
+-    return E_NOTIMPL;
++    TRACE("iface %p, count %p.\n", iface, count);
++
++    if (!count)
++        return E_INVALIDARG;
++    *count = 0;                 /* (what a file has of them is not read) */
++    return S_OK;
+ }
+ 
+ static HRESULT WINAPI header_info_GetScript(IWMHeaderInfo3 *iface, WORD index, WCHAR *type,
+@@ -1155,26 +1300,34 @@
+ 
+ static HRESULT WINAPI header_info_GetAttributeCountEx(IWMHeaderInfo3 *iface, WORD stream_number, WORD *count)
+ {
+-    FIXME("iface %p, stream_number %u, count %p, stub!\n", iface, stream_number, count);
+-    return E_NOTIMPL;
++    return header_info_GetAttributeCount(iface, stream_number, count);
+ }
+ 
+ static HRESULT WINAPI header_info_GetAttributeIndices(IWMHeaderInfo3 *iface, WORD stream_number,
+         const WCHAR *name, WORD *lang_index, WORD *indices, WORD *count)
+ {
+-    FIXME("iface %p, stream_number %u, name %s, lang_index %p, indices %p, count %p, stub!\n",
+-            iface, stream_number, debugstr_w(name), lang_index, indices, count);
+-    return E_NOTIMPL;
++    struct wm_reader *reader = impl_from_IWMHeaderInfo3(iface);
++
++    TRACE("reader %p, stream_number %u, name %s, lang_index %p, indices %p, count %p.\n",
++            reader, stream_number, debugstr_w(name), lang_index, indices, count);
++
++    if (!count)
++        return E_INVALIDARG;
++    return count_attributes(reader, stream_number, name, indices, count);
+ }
+ 
+ static HRESULT WINAPI header_info_GetAttributeByIndexEx(IWMHeaderInfo3 *iface,
+         WORD stream_number, WORD index, WCHAR *name, WORD *name_len,
+         WMT_ATTR_DATATYPE *type, WORD *lang_index, BYTE *value, DWORD *size)
+ {
+-    FIXME("iface %p, stream_number %u, index %u, name %p, name_len %p,"
+-            " type %p, lang_index %p, value %p, size %p, stub!\n",
+-            iface, stream_number, index, name, name_len, type, lang_index, value, size);
+-    return E_NOTIMPL;
++    struct wm_reader *reader = impl_from_IWMHeaderInfo3(iface);
++
++    TRACE("reader %p, stream_number %u, index %u, name %p, name_len %p, type %p, lang_index %p, value %p, size %p.\n",
++            reader, stream_number, index, name, name_len, type, lang_index, value, size);
++
++    if (lang_index)
++        *lang_index = 0;
++    return attribute_by_index(reader, stream_number, index, name, name_len, type, value, size);
+ }
+ 
+ static HRESULT WINAPI header_info_ModifyAttribute(IWMHeaderInfo3 *iface, WORD stream_number,
+@@ -1314,8 +1467,20 @@
+ 
+ static HRESULT WINAPI packet_size_GetMaxPacketSize(IWMPacketSize2 *iface, DWORD *size)
+ {
+-    FIXME("iface %p, size %p, stub!\n", iface, size);
+-    return E_NOTIMPL;
++    struct wm_reader *reader = impl_from_IWMPacketSize2(iface);
++    struct rx_info info = {0};
++
++    TRACE("reader %p, size %p.\n", reader, size);
++
++    if (!size)
++        return E_INVALIDARG;
++
++    EnterCriticalSection(&reader->cs);
++    if (reader->wg_parser)
++        rx_parser_info(reader->wg_parser, &info);
++    LeaveCriticalSection(&reader->cs);
++    *size = info.packet;
++    return info.packet ? S_OK : NS_E_INVALID_REQUEST;
+ }
+ 
+ static HRESULT WINAPI packet_size_SetMaxPacketSize(IWMPacketSize2 *iface, DWORD size)
+@@ -1471,34 +1636,54 @@
+     }
+ }
+ 
++/* RetroExtender: what Windows answers about the settings of an output (Wine's tests; Wine 11.0 has three of them, write only).
++ * The first of each pair is for sound. */
++static const struct output_setting
++{
++    const WCHAR *name;
++    WMT_ATTR_DATATYPE type;
++    HRESULT get[2], set[2];
++    DWORD value;                /* unless it was set */
++    bool ignored;               /* it has no effect here */
++}
++output_settings[] =
++{
++    {L"DeliverOnReceive",         WMT_TYPE_BOOL,  {S_OK, S_OK}, {S_OK, S_OK}, FALSE},
++    {L"EarlyDataDelivery",        WMT_TYPE_DWORD, {S_OK, S_OK}, {S_OK, S_OK}, 0},
++    {L"StreamLanguage",           WMT_TYPE_WORD,  {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, {S_OK, S_OK}, 0},
++    {L"EnableDiscreteOutput",     WMT_TYPE_BOOL,  {S_OK, E_INVALIDARG}, {S_OK, E_INVALIDARG}, FALSE, true},
++    {L"SpeakerConfig",            WMT_TYPE_DWORD, {S_OK, E_INVALIDARG}, {S_OK, E_INVALIDARG}, ~0u, true},
++    {L"DynamicRangeControl",      WMT_TYPE_DWORD, {S_OK, E_INVALIDARG}, {S_OK, E_INVALIDARG}, ~0u, true},
++    {L"EnableWMAProSPDIFOutput",  WMT_TYPE_BOOL,  {E_INVALIDARG, E_INVALIDARG}, {S_OK, E_INVALIDARG}, FALSE, true},
++    {L"AllowInterlacedOutput",    WMT_TYPE_BOOL,  {E_INVALIDARG, S_OK}, {E_INVALIDARG, S_OK}, FALSE},
++    {L"EnableFrameInterpolation", WMT_TYPE_BOOL,  {E_INVALIDARG, S_OK}, {E_INVALIDARG, S_OK}, FALSE, true},
++    {L"SoftwareScaling",          WMT_TYPE_BOOL,  {E_INVALIDARG, S_OK}, {E_INVALIDARG, S_OK}, TRUE},
++    {L"VideoSampleDurations",     WMT_TYPE_BOOL,  {E_INVALIDARG, S_OK}, {E_INVALIDARG, S_OK}, FALSE},
++    {L"NeedsPreviousSample",      WMT_TYPE_BOOL,  {E_INVALIDARG, NS_E_INVALID_REQUEST}, {E_INVALIDARG, E_INVALIDARG}, FALSE},
++    /* these are the asynchronous reader's */
++    {L"DedicatedDeliveryThread",  WMT_TYPE_BOOL,  {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, FALSE},
++    {L"JustInTimeDecode",         WMT_TYPE_BOOL,  {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, FALSE},
++    {L"SingleOutputBuffer",       WMT_TYPE_BOOL,  {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, {NS_E_INVALID_REQUEST, NS_E_INVALID_REQUEST}, FALSE},
++};
++C_ASSERT(ARRAY_SIZE(output_settings) <= ARRAY_SIZE(((struct wm_stream *)0)->settings));
++
+ static HRESULT init_stream(struct wm_reader *reader)
+ {
+     wg_parser_t wg_parser;
+     HRESULT hr;
+-    WORD i;
++    WORD i, j;
+ 
+     if (!(wg_parser = wg_parser_create(FALSE)))
+         return E_OUTOFMEMORY;
+ 
+     reader->wg_parser = wg_parser;
+-    reader->read_thread_shutdown = false;
+-
+-    if (!(reader->read_sem = CreateSemaphoreA(NULL, 1, LONG_MAX, NULL)))
+-    {
+-        hr = E_OUTOFMEMORY;
+-        goto out_destroy_parser;
+-    }
+-
+-    if (!(reader->read_thread = CreateThread(NULL, 0, read_thread, reader, 0, NULL)))
+-    {
+-        hr = E_OUTOFMEMORY;
+-        goto out_destroy_parser;
+-    }
++    rx_parser_set_reader(wg_parser, read_source, reader);
+ 
+     if (FAILED(hr = wg_parser_connect(reader->wg_parser, reader->file_size, reader->filename)))
+     {
+-        ERR("Failed to connect parser, hr %#lx.\n", hr);
+-        goto out_shutdown_thread;
++        WARN("Failed to connect parser, hr %#lx.\n", hr);
++        hr = hr == E_FAIL ? NS_E_INVALID_INPUT_FORMAT : hr;
++        goto out_disconnect_parser;
+     }
+ 
+     reader->stream_count = wg_parser_get_stream_count(reader->wg_parser);
+@@ -1517,6 +1702,8 @@
+         stream->reader = reader;
+         stream->index = i;
+         stream->selection = WMT_ON;
++        for (j = 0; j < ARRAY_SIZE(output_settings); ++j)
++            stream->settings[j] = output_settings[j].value;
+         wg_parser_stream_get_current_format(stream->wg_stream, &stream->format);
+         if (stream->format.major_type == WG_MAJOR_TYPE_AUDIO)
+         {
+@@ -1549,31 +1736,10 @@
+      * Now that they're all enabled seek back to the start again. */
+     wg_parser_stream_seek(reader->streams[0].wg_stream, 1.0, 0, 0,
+             AM_SEEKING_AbsolutePositioning, AM_SEEKING_NoPositioning);
+-    /* Pause the read thread */
+-    if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-    {
+-        ERR("Failed to wait for read semaphore.\n");
+-        goto out_disconnect_parser;
+-    }
+     return S_OK;
+ 
+ out_disconnect_parser:
+     wg_parser_disconnect(reader->wg_parser);
+-
+-out_shutdown_thread:
+-    EnterCriticalSection(&reader->shutdown_cs);
+-    reader->read_thread_shutdown = true;
+-    LeaveCriticalSection(&reader->shutdown_cs);
+-    WaitForSingleObject(reader->read_thread, INFINITE);
+-    CloseHandle(reader->read_thread);
+-    reader->read_thread = NULL;
+-
+-out_destroy_parser:
+-    if (reader->read_sem)
+-    {
+-        CloseHandle(reader->read_sem);
+-        reader->read_sem = NULL;
+-    }
+     wg_parser_destroy(reader->wg_parser);
+     reader->wg_parser = 0;
+ 
+@@ -1586,21 +1752,10 @@
+     HRESULT hr;
+     WORD i;
+ 
+-    ReleaseSemaphore(reader->read_sem, 1, NULL);
+-
+     free_stream_buffers(reader);
+ 
+     wg_parser_disconnect(reader->wg_parser);
+ 
+-    EnterCriticalSection(&reader->shutdown_cs);
+-    reader->read_thread_shutdown = true;
+-    LeaveCriticalSection(&reader->shutdown_cs);
+-    WaitForSingleObject(reader->read_thread, INFINITE);
+-    CloseHandle(reader->read_thread);
+-    CloseHandle(reader->read_sem);
+-    reader->read_thread = NULL;
+-    reader->read_sem = NULL;
+-
+     wg_parser_destroy(reader->wg_parser);
+     reader->wg_parser = 0;
+ 
+@@ -1608,23 +1763,11 @@
+         return E_OUTOFMEMORY;
+ 
+     reader->wg_parser = wg_parser;
+-    reader->read_thread_shutdown = false;
+-    if (!(reader->read_sem = CreateSemaphoreA(NULL, 1, LONG_MAX, NULL)))
+-    {
+-        hr = E_OUTOFMEMORY;
+-        goto out_destroy_parser;
+-    }
+-
+-    if (!(reader->read_thread = CreateThread(NULL, 0, read_thread, reader, 0, NULL)))
+-    {
+-        hr = E_OUTOFMEMORY;
+-        goto out_destroy_parser;
+-    }
+-
++    rx_parser_set_reader(wg_parser, read_source, reader);
+     if (FAILED(hr = wg_parser_connect(reader->wg_parser, reader->file_size, reader->filename)))
+     {
+         ERR("Failed to connect parser, hr %#lx.\n", hr);
+-        goto out_shutdown_thread;
++        goto out_disconnect_parser;
+     }
+ 
+     assert(reader->stream_count == wg_parser_get_stream_count(reader->wg_parser));
+@@ -1645,29 +1788,11 @@
+      * Now that they're all enabled seek back to the start again. */
+     wg_parser_stream_seek(reader->streams[0].wg_stream, 1.0, 0, 0,
+             AM_SEEKING_AbsolutePositioning, AM_SEEKING_NoPositioning);
+-    if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-    {
+-        ERR("Failed to wait for read semaphore.\n");
+-        goto out_shutdown_thread;
+-    }
+ 
+     return S_OK;
+ 
+-out_shutdown_thread:
+-    EnterCriticalSection(&reader->shutdown_cs);
+-    reader->read_thread_shutdown = true;
+-    LeaveCriticalSection(&reader->shutdown_cs);
+-    WaitForSingleObject(reader->read_thread, INFINITE);
+-    CloseHandle(reader->read_thread);
+-    reader->read_thread = NULL;
+-
+-out_destroy_parser:
+-    if (reader->read_sem)
+-    {
+-        CloseHandle(reader->read_sem);
+-        reader->read_sem = NULL;
+-    }
+-    free_stream_buffers(reader);
++out_disconnect_parser:
++    wg_parser_disconnect(reader->wg_parser);
+     wg_parser_destroy(reader->wg_parser);
+     reader->wg_parser = 0;
+ 
+@@ -1734,7 +1859,7 @@
+     struct buffer *buffer;
+ 
+     if (!stream->read_compressed && stream->output_allocator)
+-        return IWMReaderAllocatorEx_AllocateForOutputEx(stream->output_allocator, stream->index,
++        return IWMReaderAllocatorEx_AllocateForOutputEx(stream->output_allocator, get_output_number(stream),
+                 size, sample, 0, 0, 0, NULL);
+ 
+     if (stream->read_compressed && stream->stream_allocator)
+@@ -1892,7 +2017,6 @@
+         IWMSyncReader2_Close(&reader->IWMSyncReader2_iface);
+ 
+         DeleteCriticalSection(&reader->cs);
+-        DeleteCriticalSection(&reader->shutdown_cs);
+ 
+         free(reader);
+     }
+@@ -1933,6 +2057,7 @@
+ static HRESULT WINAPI reader_Close(IWMSyncReader2 *iface)
+ {
+     struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
++    WORD i;
+ 
+     TRACE("reader %p.\n", reader);
+ 
+@@ -1944,23 +2069,14 @@
+         return NS_E_INVALID_REQUEST;
+     }
+ 
+-    ReleaseSemaphore(reader->read_sem, 1, NULL);
+-
+     free_stream_buffers(reader);
+ 
+     wg_parser_disconnect(reader->wg_parser);
+ 
+-    EnterCriticalSection(&reader->shutdown_cs);
+-    reader->read_thread_shutdown = true;
+-    LeaveCriticalSection(&reader->shutdown_cs);
+-    WaitForSingleObject(reader->read_thread, INFINITE);
+-    CloseHandle(reader->read_thread);
+-    CloseHandle(reader->read_sem);
+-    reader->read_thread = NULL;
+-    reader->read_sem = NULL;
+-
+     wg_parser_destroy(reader->wg_parser);
+     reader->wg_parser = 0;
++    for (i = 0; i < reader->stream_count; ++i)
++        reader->streams[i].wg_stream = 0;
+ 
+     if (reader->source_stream)
+         IStream_Release(reader->source_stream);
+@@ -2032,9 +2148,14 @@
+     if (!stream_number && !output_number && !ret_stream_number)
+         return E_INVALIDARG;
+ 
+-    ReleaseSemaphore(reader->read_sem, 1, NULL);
+     EnterCriticalSection(&reader->cs);
+ 
++    if (!reader->wg_parser)
++    {
++        LeaveCriticalSection(&reader->cs);
++        return NS_E_INVALID_REQUEST;
++    }
++
+     if (!stream_number)
+         stream = NULL;
+     else if (!(stream = wm_reader_get_stream_by_stream_number(reader, stream_number)))
+@@ -2067,13 +2188,11 @@
+         stream->eos = true;
+ 
+     if (output_number && hr == S_OK)
+-        *output_number = stream_number - 1;
++        *output_number = get_output_number(&reader->streams[stream_number - 1]);
+     if (ret_stream_number && (hr == S_OK || stream_number))
+         *ret_stream_number = stream_number;
+ 
+     LeaveCriticalSection(&reader->cs);
+-    if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-        ERR("Failed to wait for read thread to pause.\n");
+     return hr;
+ }
+ 
+@@ -2198,11 +2317,15 @@
+         WORD stream_number, DWORD *output)
+ {
+     struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
++    struct wm_stream *stream;
+ 
+     TRACE("reader %p, stream_number %u, output %p.\n", reader, stream_number, output);
+ 
+-    *output = stream_number - 1;
+-    return S_OK;
++    EnterCriticalSection(&reader->cs);
++    if ((stream = wm_reader_get_stream_by_stream_number(reader, stream_number)))
++        *output = get_output_number(stream);
++    LeaveCriticalSection(&reader->cs);
++    return stream ? S_OK : E_INVALIDARG;
+ }
+ 
+ static HRESULT WINAPI reader_GetOutputProps(IWMSyncReader2 *iface,
+@@ -2226,12 +2349,48 @@
+     return *props ? S_OK : E_OUTOFMEMORY;
+ }
+ 
++static int find_output_setting(const WCHAR *name)
++{
++    unsigned int i;
++
++    for (i = 0; name && i < ARRAY_SIZE(output_settings); ++i)
++        if (!wcsicmp(name, output_settings[i].name))
++            return i;
++    return -1;
++}
++
+ static HRESULT WINAPI reader_GetOutputSetting(IWMSyncReader2 *iface, DWORD output_num, const WCHAR *name,
+         WMT_ATTR_DATATYPE *type, BYTE *value, WORD *length)
+ {
+-    struct wm_reader *This = impl_from_IWMSyncReader2(iface);
+-    FIXME("(%p)->(%lu %s %p %p %p): stub!\n", This, output_num, debugstr_w(name), type, value, length);
+-    return E_NOTIMPL;
++    struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
++    const int index = find_output_setting(name);
++    struct wm_stream *stream;
++    HRESULT hr;
++    WORD size;
++
++    TRACE("reader %p, output_num %lu, name %s, type %p, value %p, length %p.\n",
++            reader, output_num, debugstr_w(name), type, value, length);
++
++    if (!type || !length)
++        return E_INVALIDARG;
++
++    EnterCriticalSection(&reader->cs);
++    if (!reader->wg_parser)
++        hr = E_UNEXPECTED;
++    else if (index < 0 || !(stream = get_stream_by_output_number(reader, output_num)))
++        hr = E_INVALIDARG;
++    else if (SUCCEEDED(hr = output_settings[index].get[!is_audio_stream(stream)]))
++    {
++        size = output_settings[index].type == WMT_TYPE_WORD ? sizeof(WORD) : sizeof(DWORD);
++        if (value && *length < size)
++            hr = ASF_E_BUFFERTOOSMALL;
++        else if (value)
++            memcpy(value, &stream->settings[index], size);
++        *length = size;
++        *type = output_settings[index].type;
++    }
++    LeaveCriticalSection(&reader->cs);
++    return hr;
+ }
+ 
+ static HRESULT WINAPI reader_GetReadStreamSamples(IWMSyncReader2 *iface, WORD stream_number, BOOL *compressed)
+@@ -2259,11 +2418,15 @@
+         DWORD output, WORD *stream_number)
+ {
+     struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
++    struct wm_stream *stream;
+ 
+     TRACE("reader %p, output %lu, stream_number %p.\n", reader, output, stream_number);
+ 
+-    *stream_number = output + 1;
+-    return S_OK;
++    EnterCriticalSection(&reader->cs);
++    if ((stream = get_stream_by_output_number(reader, output)))
++        *stream_number = stream->index + 1;
++    LeaveCriticalSection(&reader->cs);
++    return stream ? S_OK : E_INVALIDARG;
+ }
+ 
+ static HRESULT WINAPI reader_GetStreamSelected(IWMSyncReader2 *iface,
+@@ -2410,10 +2573,9 @@
+         return E_FAIL;
+     }
+ 
+-    ReleaseSemaphore(reader->read_sem, 1, NULL);
+     EnterCriticalSection(&reader->cs);
+ 
+-    if (!(stream = get_stream_by_output_number(reader, output)))
++    if (!reader->wg_parser || !(stream = get_stream_by_output_number(reader, output)))
+     {
+         hr = E_INVALIDARG;
+         goto out;
+@@ -2457,6 +2619,7 @@
+         goto out;
+     }
+ 
++    free_stream_buffers(reader);
+     stream->format = format;
+     wg_parser_stream_enable(stream->wg_stream, &format);
+ 
+@@ -2478,8 +2641,6 @@
+ 
+ out:
+     LeaveCriticalSection(&reader->cs);
+-    if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-        ERR("Failed to wait for read thread to pause.\n");
+     return hr;
+ }
+ 
+@@ -2487,30 +2648,31 @@
+         const WCHAR *name, WMT_ATTR_DATATYPE type, const BYTE *value, WORD size)
+ {
+     struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
++    const int index = find_output_setting(name);
++    struct wm_stream *stream;
++    HRESULT hr;
+ 
+     TRACE("reader %p, output %lu, name %s, type %#x, value %p, size %u.\n",
+             reader, output, debugstr_w(name), type, value, size);
+ 
+-    if (!wcscmp(name, L"VideoSampleDurations"))
+-    {
+-        FIXME("Ignoring VideoSampleDurations setting.\n");
+-        return S_OK;
+-    }
+-    if (!wcscmp(name, L"EnableDiscreteOutput"))
+-    {
+-        FIXME("Ignoring EnableDiscreteOutput setting.\n");
+-        return S_OK;
+-    }
+-    if (!wcscmp(name, L"SpeakerConfig"))
+-    {
+-        FIXME("Ignoring SpeakerConfig setting.\n");
+-        return S_OK;
+-    }
+-    else
++    EnterCriticalSection(&reader->cs);
++    if (!reader->wg_parser)
++        hr = E_UNEXPECTED;
++    else if (index < 0 || !value || !(stream = get_stream_by_output_number(reader, output)))
++        hr = E_INVALIDARG;
++    else if (SUCCEEDED(hr = output_settings[index].set[!is_audio_stream(stream)]))
+     {
+-        FIXME("Unknown setting %s; returning E_NOTIMPL.\n", debugstr_w(name));
+-        return E_NOTIMPL;
++        if (type != output_settings[index].type || size != (type == WMT_TYPE_WORD ? sizeof(WORD) : sizeof(DWORD)))
++            hr = E_INVALIDARG;
++        else
++        {
++            stream->settings[index] = type == WMT_TYPE_WORD ? *(const WORD *)value : *(const DWORD *)value;
++            if (output_settings[index].ignored && stream->settings[index] != output_settings[index].value)
++                FIXME("%s %lu has no effect.\n", debugstr_w(name), stream->settings[index]);
++        }
+     }
++    LeaveCriticalSection(&reader->cs);
++    return hr;
+ }
+ 
+ static HRESULT WINAPI reader_SetRange(IWMSyncReader2 *iface, QWORD start, LONGLONG duration)
+@@ -2520,20 +2682,26 @@
+ 
+     TRACE("reader %p, start %I64u, duration %I64d.\n", reader, start, duration);
+ 
+-    ReleaseSemaphore(reader->read_sem, 1, NULL);
+     EnterCriticalSection(&reader->cs);
+ 
++    if (!reader->wg_parser)
++    {
++        LeaveCriticalSection(&reader->cs);
++        return NS_E_INVALID_REQUEST;
++    }
++
++    /* (a sample of which a part was given out is not what the next call wants) */
++    free_stream_buffers(reader);
+     reader->start_time = start;
+ 
+-    wg_parser_stream_seek(reader->streams[0].wg_stream, 1.0, start, start + duration,
+-            AM_SEEKING_AbsolutePositioning, duration ? AM_SEEKING_AbsolutePositioning : AM_SEEKING_NoPositioning);
++    /* (a duration of 0 is up to the end of the file, whatever the range was before) */
++    wg_parser_stream_seek(reader->streams[0].wg_stream, 1.0, start, duration ? start + duration : 0,
++            AM_SEEKING_AbsolutePositioning, AM_SEEKING_AbsolutePositioning);
+ 
+     for (i = 0; i < reader->stream_count; ++i)
+         reader->streams[i].eos = false;
+ 
+     LeaveCriticalSection(&reader->cs);
+-    if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-        ERR("Failed to wait for read thread to pause.\n");
+     return S_OK;
+ }
+ 
+@@ -2580,7 +2748,6 @@
+     if (!count)
+         return E_INVALIDARG;
+ 
+-    ReleaseSemaphore(reader->read_sem, 1, NULL);
+     EnterCriticalSection(&reader->cs);
+ 
+     for (i = 0; i < count; ++i)
+@@ -2589,8 +2756,6 @@
+         {
+             LeaveCriticalSection(&reader->cs);
+             WARN("Invalid stream number %u; returning NS_E_INVALID_REQUEST.\n", stream_numbers[i]);
+-            if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-                ERR("Failed to wait for read thread to pause.\n");
+             return NS_E_INVALID_REQUEST;
+         }
+     }
+@@ -2624,8 +2789,6 @@
+     }
+ 
+     LeaveCriticalSection(&reader->cs);
+-    if (WaitForSingleObject(reader->read_sem, INFINITE) != WAIT_OBJECT_0)
+-        ERR("Failed to wait for read thread to pause.\n");
+     return S_OK;
+ }
+ 
+@@ -2688,7 +2851,6 @@
+         return E_INVALIDARG;
+     }
+ 
+-    stream = reader->streams + output;
+     if ((*allocator = stream->output_allocator))
+         IWMReaderAllocatorEx_AddRef(*allocator);
+ 
+@@ -2785,9 +2947,6 @@
+ 
+     TRACE("out %p.\n", out);
+ 
+-    if (!init_gstreamer())
+-        return E_FAIL;
+-
+     if (!(object = calloc(1, sizeof(*object))))
+         return E_OUTOFMEMORY;
+ 
+@@ -2802,8 +2961,7 @@
+     object->outer = outer ? outer : &object->IUnknown_inner;
+     object->refcount = 1;
+ 
+-    InitializeCriticalSectionEx(&object->cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-    InitializeCriticalSectionEx(&object->shutdown_cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
++    InitializeCriticalSection(&object->cs);
+ 
+     TRACE("Created reader %p.\n", object);
+     *out = outer ? (void *)&object->IUnknown_inner : (void *)&object->IWMSyncReader2_iface;

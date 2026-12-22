@@ -5,6 +5,7 @@
 #  1. every shipped binary is present (bin/x86 = universal NT 3.1..XP + 9x,
 #     bin/x64 = XP x64);
 #  2. the shim DLLs export their full API sets under the exact Win32 names;
+#  (5. below: every function of REXSHIM's own is known to the patcher)
 #  3. every bin/x86 binary loads on NT 3.1, Windows 95 RTM, Windows 98 FE and
 #     Windows 2000 (tools/tiercheck.py against the real system export tables).
 import os
@@ -81,7 +82,7 @@ print("loadability: %d x86 binaries checked on %s"
 #    ones named here are meant to be installed through REX (they probe what
 #    REX provides) or are built for the newer tiers only.
 import glob
-NEEDS_REX = {"VERTEST.exe", "GRTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
+NEEDS_REX = {"VERTEST.exe", "GRTEST.exe", "WMTEST.exe", "VFWTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
              "WS2TEST.exe", "V6TEST.exe", "NCTEST.exe", "GLTEST.exe", "GLCMP.exe",
              "UNITEST.exe"}      # the UNICODE layer: menu item functions of Windows 98 and later
 probes = sorted(glob.glob("build/obj/test/*.exe"))
@@ -125,6 +126,22 @@ if pefile and os.path.isfile("tools/osexp/nt31.gz"):
                 bad += 1
                 print("NT 3.1 LACKS %s imports of %s: %s" % (d.dll.decode(), f, " ".join(miss)))
     print("NT 3.1 imports of REXSHIM, REXCORE, REXLDR, REXDX checked")
+
+# 5. a function of REXSHIM's own (exports.txt: rex_*) that the patcher's list
+#    (include/rexapis.h) does not have is never put in place where the system
+#    has the DLL (measured: Chrome 159 went on calling NT 3.1's CreateNamedPipeW).
+#    Meant so: REX's own names, and DLLs replaced as a whole ("whole-DLL redirect").
+skip, away = False, []
+for ln in open("src/shim/exports.txt"):
+    if ln.startswith("#"):
+        skip = "whole-DLL redirect" in ln
+        continue
+    w = ln.split()
+    if len(w) > 1 and w[1].startswith("rex_") and not skip and not w[0].startswith(("Rex", "?")) and w[0] not in SHIM_APIS:
+        away.append(w[0])
+if away:
+    bad += 1
+    print("NOT IN include/rexapis.h (tools/addbatch.py adds both):", " ".join(away[:40]))
 
 if bad:
     print("\n%d problem(s)" % bad)
