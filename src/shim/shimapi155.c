@@ -19,6 +19,8 @@
  * request is brought into that form, long names go in and come back (NT 3.1's
  * FAT drives, shimapi90.c), and several chosen files come back as the
  * Explorer dialog gives them: folder, NUL, name, NUL, ..., NUL.
+ * Programs made for the Explorer dialog get that one first (shimapi156.c);
+ * this is for the others, and where it cannot be shown.
  */
 #include <windows.h>
 #include <commdlg.h>
@@ -81,9 +83,13 @@ static void multi155(OPENFILENAMEW *o)
     memcpy(s, t, (SIZE_T)(n + 1) * sizeof(WCHAR));
     HeapFree(GetProcessHeap(), 0, t);
 }
-static BOOL ofw155(OPENFILENAMEW *o, const char *fn)
+int rexsh_filedlg(OPENFILENAMEW *o, void *orig, int ansi, int save);        /* shimapi156.c: the dialog of Windows 95; -1 = not for this request */
+void rexsh_filedlg_other(void);
+static BOOL ofw155(OPENFILENAMEW *o, const char *fn, void *orig, int ansi)
 {
     OFW155 f = (OFW155)cdlg155(fn); OPENFILENAMEW c; BOOL r; WCHAR dir[MAX_PATH * 2], file[MAX_PATH * 2]; const WCHAR *p; int ex;
+    if (o && nt3_155() && o->lStructSize >= SIZE155 && o->lpstrFile && o->nMaxFile) { int k = rexsh_filedlg(o, orig, ansi, fn[3] == 'S'); if (k >= 0) return k; }
+    rexsh_filedlg_other();
     if (!f) return FALSE;
     if (!o || !nt3_155() || o->lStructSize < SIZE155) return f(o);
     memset(&c, 0, sizeof c); memcpy(&c, o, SIZE155);
@@ -112,8 +118,8 @@ static BOOL ofw155(OPENFILENAMEW *o, const char *fn)
     }
     return r;
 }
-REXAPI BOOL WINAPI rex_GetOpenFileNameW(OPENFILENAMEW *o) { return ofw155(o, "GetOpenFileNameW"); }
-REXAPI BOOL WINAPI rex_GetSaveFileNameW(OPENFILENAMEW *o) { return ofw155(o, "GetSaveFileNameW"); }
+REXAPI BOOL WINAPI rex_GetOpenFileNameW(OPENFILENAMEW *o) { return ofw155(o, "GetOpenFileNameW", o, 0); }
+REXAPI BOOL WINAPI rex_GetSaveFileNameW(OPENFILENAMEW *o) { return ofw155(o, "GetSaveFileNameW", o, 0); }
 
 static WCHAR *wide155(const char *s, int list)             /* list: a filter, ended by two NULs */
 {
@@ -139,7 +145,7 @@ static BOOL ofa155(OPENFILENAMEA *o, int save)
     c.lpstrFile = file; c.lpstrCustomFilter = NULL; c.nMaxCustFilter = 0;
     c.lpstrFilter = wide155(o->lpstrFilter, 1); c.lpstrInitialDir = wide155(o->lpstrInitialDir, 0); c.lpstrTitle = wide155(o->lpstrTitle, 0); c.lpstrDefExt = wide155(o->lpstrDefExt, 0);
     if (o->lpstrFileTitle && o->nMaxFileTitle) { title = (WCHAR *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (SIZE_T)(o->nMaxFileTitle + 2) * sizeof(WCHAR)); c.lpstrFileTitle = title; if (!title) c.nMaxFileTitle = 0; }
-    r = ofw155(&c, save ? "GetSaveFileNameW" : "GetOpenFileNameW");
+    r = ofw155(&c, save ? "GetSaveFileNameW" : "GetOpenFileNameW", o, 1);
     if (r) {
         for (n = 0; file[n] || ((o->Flags & OFN_ALLOWMULTISELECT) && (o->Flags & EXPLORER155) && file[n + 1]); n++) ;
         n += ((o->Flags & OFN_ALLOWMULTISELECT) && (o->Flags & EXPLORER155)) ? 2 : 1;
@@ -155,5 +161,5 @@ REXAPI BOOL WINAPI rex_GetSaveFileNameA(OPENFILENAMEA *o) { return ofa155(o, 1);
 
 int rexsh_filedlg_override(const char *name)
 {
-    return nt3_155() && (!rexl_ncmp(name, "GetOpenFileNameW") || !rexl_ncmp(name, "GetOpenFileNameA") || !rexl_ncmp(name, "GetSaveFileNameW") || !rexl_ncmp(name, "GetSaveFileNameA"));
+    return nt3_155() && (!rexl_ncmp(name, "CommDlgExtendedError") || !rexl_ncmp(name, "GetOpenFileNameW") || !rexl_ncmp(name, "GetOpenFileNameA") || !rexl_ncmp(name, "GetSaveFileNameW") || !rexl_ncmp(name, "GetSaveFileNameA"));
 }

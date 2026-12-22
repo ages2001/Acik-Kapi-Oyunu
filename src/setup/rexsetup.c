@@ -711,6 +711,13 @@ static void patch_image(const char *file)
             }
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
+        for (d = 0; d < REX_KIN_COUNT && nr < 127; d++)        /* KERNELBASE, COMBASE ... */
+            if (!app_has_dll(REX_KIN[d][0])) {
+                const char *h = REX_KIN[d][1], *al = alias_of(h); int k;
+                if (al) h = al;
+                else if (!app_has_dll(h)) for (k = 0; k < REX_MISSING_DLL_COUNT; k++) if (!rex_stricmp(h, REX_MISSING_DLLS[k][0])) h = REX_MISSING_DLLS[k][1];
+                ren[nr][0] = REX_KIN[d][0]; ren[nr][1] = h; nr++;
+            }
     }
     /* TLS preloads into the host EXEs (every target here is pre-Vista) */
     if (g_tlspre[0] && name_in_list(base_name(file), g_tlshosts)) {
