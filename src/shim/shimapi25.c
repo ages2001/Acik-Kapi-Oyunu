@@ -199,6 +199,7 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
 void rexsh_textfix(HWND h);                                     /* shimapi187.c: characters the system's fonts lack */
 static BOOL CALLBACK text25(HWND c, LPARAM l) { (void)l; rexsh_textfix(c); return TRUE; }
 void rexsh_mlbuttons(HWND dlg);
+void rexsh_ownbuttons(HWND dlg);                                /* shimapi85.c: the background of owner-drawn buttons */
 void rexsh_dlgcombos(HWND dlg);
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
@@ -266,7 +267,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
         if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
         rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
-        if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); }
+        if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
         l = d->lp;
     }
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();

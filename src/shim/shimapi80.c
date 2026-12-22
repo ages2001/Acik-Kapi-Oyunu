@@ -172,8 +172,30 @@ static LONG fix80(HWND h, int i, LONG v, int cls)
 }
 
 int rexsh_dlgproc(HWND h, LONG set, int doset, LONG *old);     /* shimapi25.c: the procedure behind the dialog relay */
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
+/* A window hears of a new style since Windows 95 / NT 3.51: WM_STYLECHANGING,
+ * WM_STYLECHANGED.  The common controls live on it - a list set from "List"
+ * to "Details" with SetWindowLong(GWL_STYLE) stayed as it was on NT 3.1.
+ * (NT 3.51 sends them itself.) */
+static int styles80(HWND h, int i)
+{
+    DWORD v = GetVersion(), pid = 0;
+    if ((i != GWL_STYLE && i != GWL_EXSTYLE) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 51) return 0;
+    GetWindowThreadProcessId(h, &pid);
+    return pid == GetCurrentProcessId();                             /* the message carries a pointer */
+}
+void rexsh_ownbutton(HWND h);                                      /* shimapi85.c */
+static LONG style80(HWND h, int i, LONG v, int wide)
+{
+    struct { DWORD o, n; } s; LONG r;
+    s.o = (DWORD)GetWindowLongA(h, i); s.n = (DWORD)v;
+    SendMessageA(h, 0x007C /* WM_STYLECHANGING */, (WPARAM)i, (LPARAM)&s);
+    r = wide ? SetWindowLongW(h, i, (LONG)s.n) : SetWindowLongA(h, i, (LONG)s.n);
+    if (s.o != s.n) SendMessageA(h, 0x007D /* WM_STYLECHANGED */, (WPARAM)i, (LPARAM)&s);
+    if (i == GWL_STYLE && (s.n & 0x0F) == BS_OWNERDRAW && (s.o & 0x0F) != BS_OWNERDRAW) rexsh_ownbutton(h);
+    return r;
+}
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 1); return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
 
