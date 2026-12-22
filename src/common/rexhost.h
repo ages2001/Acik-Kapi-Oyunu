@@ -650,6 +650,9 @@ static int rexh_net(const char *fn)
         return !nt || maj < 5 || (maj == 5 && mnr < 1);
     return 0;
 }
+/* who checks a signature gets the original of a file REX prepared (shimapi246.c), on every system */
+static int rexh_signed(const char *fn)
+{ return !rexl_ncmp(fn, "CryptQueryObject") || !rexl_ncmp(fn, "WinVerifyTrust") || !rexl_ncmp(fn, "WinVerifyTrustEx"); }
 /* Token rights (shimapi48.c): TOKEN_ALL_ACCESS of today's headers includes
  * TOKEN_ADJUST_SESSIONID, which NT before 5.0 does not grant */
 static int rexh_token(const char *fn)
@@ -961,6 +964,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_lcid(fn)) return 1;
     if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
+    if (fn[0] != '#' && rexh_signed(fn)) return 1;
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;

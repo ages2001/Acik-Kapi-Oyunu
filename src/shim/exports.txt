@@ -2722,7 +2722,7 @@ CryptMsgSignCTL                          rexn_CryptMsgSignCTL
 CryptMsgUpdate                           rexn_CryptMsgUpdate
 CryptMsgVerifyCountersignatureEncoded    rexn_CryptMsgVerifyCountersignatureEncoded
 CryptMsgVerifyCountersignatureEncodedEx  rexn_CryptMsgVerifyCountersignatureEncodedEx
-CryptQueryObject                         rexn_CryptQueryObject
+CryptQueryObject                         rexo_CryptQueryObject
 CryptRegisterDefaultOIDFunction          rexn_CryptRegisterDefaultOIDFunction
 CryptRegisterOIDFunction                 rexn_CryptRegisterOIDFunction
 CryptRegisterOIDInfo                     rexn_CryptRegisterOIDInfo
@@ -3130,8 +3130,8 @@ WinHttpWebSocketSend                     rexn_WinHttpWebSocketSend
 WinHttpWebSocketShutdown                 rexn_WinHttpWebSocketShutdown
 WinHttpWriteData                         rexn_WinHttpWriteData
 WinHttpWriteProxySettings                rexn_WinHttpWriteProxySettings
-WinVerifyTrust                           rexn_WinVerifyTrust
-WinVerifyTrustEx                         rexn_WinVerifyTrustEx
+WinVerifyTrust                           rexo_WinVerifyTrust
+WinVerifyTrustEx                         rexo_WinVerifyTrustEx
 WintrustAddActionID                      rexn_WintrustAddActionID
 WintrustAddDefaultForUsage               rexn_WintrustAddDefaultForUsage
 WintrustCertificateTrust                 rexn_WintrustCertificateTrust
