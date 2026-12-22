@@ -2302,23 +2302,59 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
  * through REXSHIM, which never prepares a file of the Windows folder in
  * place): that copy is the one loaded or started.  NAME as given when there
  * is none. */
-static const char *winshadow_a(const char *name, char *out)
+/* is the image marked for a newer Windows than this one?  Then it is no file
+ * of this Windows, wherever it lies. */
+static int newer_image(const char *file)
+{
+    HANDLE h = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    BYTE b[1024]; DWORD got = 0, pe, v = GetVersion(); int r = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &got, NULL) && got >= 0x40 && b[0] == 'M' && b[1] == 'Z') {
+        pe = *(DWORD *)(b + 0x3C);
+        if (pe < got && got - pe > 0x50 && b[pe] == 'P' && b[pe + 1] == 'E' && !b[pe + 2]) {
+            WORD ma = *(WORD *)(b + pe + 24 + 48), mi = *(WORD *)(b + pe + 24 + 50);       /* subsystem version */
+            r = ma > LOBYTE(LOWORD(v)) || (ma == LOBYTE(LOWORD(v)) && mi > HIBYTE(LOWORD(v)) && mi != 10);
+        }
+    }
+    CloseHandle(h);
+    return r;
+}
+static int shadow_make(const char *file)
+{
+    typedef BOOL (WINAPI *CPA)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
+                               LPVOID, LPCSTR, LPSTARTUPINFOA, LPPROCESS_INFORMATION);
+    CPA cpa = (CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
+    char ldr[MAX_PATH], cmd[2 * MAX_PATH + 16]; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
+    if (!cpa || !GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return 0;
+    wsprintfA(cmd, "\"%s\" /SHADOW \"%s\"", ldr, file);
+    memset(&si, 0, sizeof si); si.cb = sizeof si;
+    if (cpa(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 300000UL);
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    rexc_trace("REXLDR /SHADOW", file, code, 0);
+    return code == 0;
+}
+/* ... and a DLL a product put into the Windows folder itself (measured on NT
+ * 3.1: the .NET Framework's MSCOREE.DLL, which ReactOS's msi.dll loads -
+ * "The procedure entry point InterlockedCompareExchange could not be
+ * located in KERNEL32.dll", a message box in the middle of an installation):
+ * on NT 3.x its prepared copy is made when it is first asked for.  force:
+ * the system could not load it (any system). */
+static const char *winshadow2_a(const char *name, char *out, int force)
 {
     static int have = -1; static char sd[MAX_PATH];
-    char full[MAX_PATH], win[MAX_PATH], *fp; int n;
+    char full[MAX_PATH], win[MAX_PATH], *fp; int n; DWORD v = GetVersion();
     if (!name || !name[0]) return name;
     if (have < 0) {
-        char ldr[MAX_PATH]; DWORD a;
+        char ldr[MAX_PATH];
         have = 0;
         if (GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) {
             char *q = ldr + lstrlenA(ldr);
             while (q > ldr && q[-1] != '\\') q--;
             *q = 0;
-            if (lstrlenA(ldr) + 8 < MAX_PATH) {
-                lstrcpyA(sd, ldr); lstrcatA(sd, "SHADOW");
-                a = GetFileAttributesA(sd);
-                have = a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY);
-            }
+            if (lstrlenA(ldr) + 8 < MAX_PATH) { lstrcpyA(sd, ldr); lstrcatA(sd, "SHADOW"); have = 1; }
         }
     }
     if (!have) return name;
@@ -2327,11 +2363,20 @@ static const char *winshadow_a(const char *name, char *out)
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (n <= 0 || lstrlenA(full) <= n || rexl_strnicmp(full, win, n) != 0 || (full[n] != '\\' && win[n - 1] != '\\')) return name;
     if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
+    if (netfx_dir(full, win)) return name;                /* prepared in place */
     lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
-    if (GetFileAttributesA(out) == 0xFFFFFFFFUL) return name;
+    if (GetFileAttributesA(out) == 0xFFFFFFFFUL) {
+        static char tried[8][16]; static int nt; int i; const char *b = rex_basename(full);
+        if (!force && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3)) return name;
+        if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || !newer_image(full)) return name;
+        for (i = 0; i < nt; i++) if (!lstrcmpiA(tried[i], b)) return name;
+        if (nt < 8) lstrcpyA(tried[nt++], b);
+        if (!shadow_make(full) || GetFileAttributesA(out) == 0xFFFFFFFFUL) return name;
+    }
     rexc_trace("the prepared copy of a Windows folder file", out, 0, 0);
     return out;
 }
+static const char *winshadow_a(const char *name, char *out) { return winshadow2_a(name, out, 0); }
 /* LOAD_WITH_ALTERED_SEARCH_PATH on Windows NT 3.1, which does not know it: the
  * DLLs a DLL loaded by its path imports are looked for in the program's
  * folder, not in the DLL's (measured: MSCOREE loads the CLR's MSCORWKS.DLL
@@ -2385,7 +2430,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
-    { static char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; } }
+    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; } }
     {
         DWORD f2; HMODULE r; char abuf[MAX_PATH], lb[MAX_PATH * 2];
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
@@ -2409,6 +2454,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
             if (!r) r = real(name, h, f2 & 3);
         }
         if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
+        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { r = real(fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = real(fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
@@ -2461,7 +2507,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     }
     if (name && lstrlenW(name) < MAX_PATH) { lstrcpyW(nbuf, name); name = nbuf; }   /* see the A form */
-    if (name) {   /* the prepared copy of a Windows folder file (see the A form) */
+    if (name && !(f & 0x62)) {   /* the prepared copy of a Windows folder file (see the A form) */
         char an[MAX_PATH], shb[MAX_PATH]; int i;
         for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
         an[i] = 0;
@@ -2527,6 +2573,14 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k] && follow_dll_a(a8)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); if (!r) e = GetLastError(); }
+            if (!r && !name[k] && !(f & 0x62)) {        /* a Windows folder file the system cannot load (see the A form) */
+                char fb[MAX_PATH];
+                if (winshadow2_a(a8, fb, 1) == fb) {
+                    HMODULE (WINAPI *lla)(LPCSTR, HANDLE, DWORD) = (HMODULE (WINAPI *)(LPCSTR, HANDLE, DWORD))GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
+                    r = lla ? lla(fb, h, f2 & 3) : NULL;
+                    if (!r && lla && dll_dir_retry(f2, 1)) { alt_path(fb); r = lla(fb, h, f2 & 3); }
+                }
+            }
             if (!r && !name[k]) r = ll_standin(a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
         }
