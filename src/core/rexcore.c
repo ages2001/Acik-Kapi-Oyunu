@@ -4320,6 +4320,7 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
     conv_init();
+    if (!cap) d = NULL;          /* only the length is asked: where to is not looked at (Snes9x passes a pointer it has not set yet: by chance the source's) */
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         if (cp == 65000 ? fl != 0 : (fl & ~8UL) != 0) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
@@ -4353,6 +4354,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
     conv_init();
+    if (!cap) d = NULL;
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
         /* (every character can be written: a program must not ask which could not) */
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d || def || used) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
