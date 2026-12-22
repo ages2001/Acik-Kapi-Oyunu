@@ -421,9 +421,15 @@ REXAPI RXSTATUS WINAPI rex_NtQuerySection(HANDLE h, int cls, PVOID buf, SIZE_T l
     if (ret) *ret = sizeof *b;
     return RX10_OK;
 }
+int rexsh_afd_ioctl(HANDLE h, HANDLE ev, void *apc, void *ctx, void *io, ULONG code, const void *in, ULONG nin, void *out, ULONG nout, LONG *st);
 REXAPI RXSTATUS WINAPI rex_NtDeviceIoControlFile(HANDLE h, HANDLE e, PVOID apc, PVOID ctx, PVOID io, ULONG code,
                                                  PVOID in, ULONG nin, PVOID out, ULONG nout)
-{ (void)h; (void)e; (void)apc; (void)ctx; (void)io; (void)code; (void)in; (void)nin; (void)out; (void)nout; return RX10_NOTIMPL; }
+{
+    typedef RXSTATUS (WINAPI *P)(HANDLE, HANDLE, PVOID, PVOID, PVOID, ULONG, PVOID, ULONG, PVOID, ULONG);
+    HMODULE nt = GetModuleHandleA("NTDLL.DLL"); P f = nt ? (P)GetProcAddress(nt, "NtDeviceIoControlFile") : NULL; LONG st;
+    if (rexsh_afd_ioctl(h, e, apc, ctx, io, code, in, nin, out, nout, &st)) return (RXSTATUS)st;        /* waiting for sockets by \Device\Afd (shimapi264.c) */
+    return f && (FARPROC)f != (FARPROC)rex_NtDeviceIoControlFile ? f(h, e, apc, ctx, io, code, in, nin, out, nout) : RX10_NOTIMPL;
+}
 REXAPI RXSTATUS WINAPI rex_NtOpenDirectoryObject(PHANDLE h, DWORD a, PVOID oa)
 { (void)a; (void)oa; if (h) *h = NULL; return RX10_NOTIMPL; }
 REXAPI RXSTATUS WINAPI rex_NtQueryDirectoryObject(HANDLE h, PVOID b, ULONG l, BOOLEAN one, BOOLEAN rs, PULONG ctx, PULONG ret)
