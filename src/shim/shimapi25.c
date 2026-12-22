@@ -100,6 +100,17 @@ static int subst25(const WCHAR *face)
     }
     return ok;
 }
+/* A dialog that is a page of another one (DS_CONTROL, Windows 95) has no title
+ * bar whatever its template says: USER32 takes WS_CAPTION and WS_SYSMENU away.
+ * NT 3.x does not know the style (the licence page of NSIS installers had an
+ * empty title bar and hid what lies below it). */
+#define RX_DS_CONTROL 0x0400
+static DWORD style25(DWORD style)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || !(style & RX_DS_CONTROL)) return style;
+    return style & ~(DWORD)(WS_CAPTION | WS_SYSMENU);
+}
 static const WCHAR *face25(const WCHAR *f)
 {
     static const WCHAR sans[] = { 'M','S',' ','S','a','n','s',' ','S','e','r','i','f',0 };
@@ -130,7 +141,7 @@ static void *classic25(const void *tmpl, RX_DLG *d)
         p = b + 4 + 4;                                   /* dlgVer, signature, helpID */
         ex = *(const DWORD *)p; style = *(const DWORD *)(p + 4); n = *(const WORD *)(p + 8);
         d->center = (style & RX_DS_CENTER) != 0;
-        put32(&o, style & ~(DWORD)RX_DS_FIXEDSYS); put32(&o, ex & known); put16(&o, n);
+        put32(&o, style25(style) & ~(DWORD)RX_DS_FIXEDSYS); put32(&o, ex & known); put16(&o, n);
         put25(&o, p + 10, 8);                            /* x, y, cx, cy */
         p += 18;
         q = skipsz25(p); put25(&o, p, (SIZE_T)(q - p)); p = q;       /* menu */
@@ -366,7 +377,8 @@ static void cc25(const void *tmpl)
 /* 3D edges on Windows NT 3.x: a control whose template gives it only
  * WS_EX_CLIENTEDGE / WS_EX_STATICEDGE (the frame of edit and list boxes since
  * Windows 95) has no frame there - white on a white dialog.  A copy of the
- * template with WS_BORDER for those controls; NULL when none needs it. */
+ * template with WS_BORDER for those controls (and, for a classic template,
+ * without the title bar of a DS_CONTROL dialog); NULL when none needs it. */
 static int nt3x25(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
 static void *edge25(const void *tmpl)
 {
@@ -386,18 +398,19 @@ static void *edge25(const void *tmpl)
             /* ... and a static control with SS_SUNKEN (0x1000, Windows 95): NT 3.x's
              * static draws no frame for it (GPU-Z's value fields were not there) */
             int sunken = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0082 && (st & 0x1000);
-            if (((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME))) item[k++] = p;
+            if (((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME)) && k < 512) item[k++] = p;
         }
         p += ex ? 24 : 18;
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;
     }
-    if (!k) return NULL;
+    if (!k && (ex || style25(style) == style)) return NULL;
     len = (SIZE_T)(p - base);
     c = (BYTE *)mem25(len + 4);
     if (!c) return NULL;
     memcpy(c, base, len);
     for (i = 0; i < k; i++) *(DWORD *)(c + (item[i] - base) + (ex ? 8 : 0)) |= WS_BORDER;
+    if (!ex) *(DWORD *)c = style25(style);
     return c;
 }
 

@@ -39,8 +39,13 @@
  */
 #include <windows.h>
 
-typedef void (CALLBACK *RUNW)(HWND, HINSTANCE, LPWSTR, int);
-typedef void (CALLBACK *RUNA)(HWND, HINSTANCE, LPSTR, int);
+/* Many entry points are not what RUNDLL32 documents: they take no arguments,
+ * or leave them on the stack.  RUNDLL32 puts the stack back itself (measured:
+ * Notepad++'s installer runs "NppShell.dll",CleanupDll, a function without
+ * parameters - the return from here then went to an address on the stack). */
+void run_entry(FARPROC f, HWND w, HINSTANCE hi, const void *args, int show);
+#pragma aux run_entry = "mov esi, esp" "push edi" "push edx" "push ecx" "push ebx" "call eax" "mov esp, esi" \
+    parm [eax] [ebx] [ecx] [edx] [edi] modify [eax ebx ecx edx esi edi];
 
 static void fail(const char *what, const char *detail)
 {
@@ -165,7 +170,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
 {
     LPWSTR cmd = after_program(GetCommandLineW()), args, comma;
     WCHAR dll[MAX_PATH], ent[128]; char enta[140], da[MAX_PATH], argsa[2048];
-    HMODULE h; RUNW fw = NULL; RUNA fa = NULL; HWND owner; int n = 0, q = 0;
+    HMODULE h; FARPROC fw = NULL, fa = NULL; HWND owner; int n = 0, q = 0;
     (void)prev;
     while (*unused == ' ') unused++;
     if (is_mode(unused, "/REGSVR32")) return regsvr32(unused + 9);
@@ -208,9 +213,9 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
     {
         char w[150];
         lstrcpyA(w, enta); lstrcatA(w, "W");
-        fw = (RUNW)GetProcAddress(h, w);
-        if (!fw) fa = (RUNA)GetProcAddress(h, enta);
-        if (!fw && !fa) { lstrcpyA(w, enta); lstrcatA(w, "A"); fa = (RUNA)GetProcAddress(h, w); }
+        fw = GetProcAddress(h, w);
+        if (!fw) fa = GetProcAddress(h, enta);
+        if (!fw && !fa) { lstrcpyA(w, enta); lstrcatA(w, "A"); fa = GetProcAddress(h, w); }
     }
     if (!fw && !fa) {
         char m[400];
@@ -220,8 +225,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
     }
     /* RUNDLL32's owner window: hidden */
     owner = CreateWindowA("STATIC", "RunDLL", WS_POPUP, 0, 0, 0, 0, NULL, NULL, hi, NULL);
-    if (fw) fw(owner, hi, args, show ? show : SW_SHOWNORMAL);
-    else fa(owner, hi, argsa, show ? show : SW_SHOWNORMAL);
+    run_entry(fw ? fw : fa, owner, hi, fw ? (const void *)args : (const void *)argsa, show ? show : SW_SHOWNORMAL);
     if (owner) DestroyWindow(owner);
     return 0;
 }
