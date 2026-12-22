@@ -1000,6 +1000,19 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         }
     }
 
+    /* bound imports: the slots hold addresses, right for one version of the
+     * other DLLs, and the time stamp says of which.  The rebuilt table has no
+     * time stamps, and NT 3.1 binds by what is in the slots: the names go
+     * back there, as in a file that was never bound (measured: a prepared DLL
+     * that had been bound did not load, ERROR_NOACCESS) */
+    for (i = 0; i < ndesc; i++)
+        if (desc[i].TimeDateStamp && desc[i].OriginalFirstThunk) {
+            long fo = rva2off(&v, desc[i].FirstThunk), oo = rva2off(&v, desc[i].OriginalFirstThunk); int w = v.is64 ? 8 : 4; long k;
+            if (fo < 0 || oo < 0) continue;
+            for (k = 0; oo + w * (k + 1) <= v.size && fo + w * (k + 1) <= v.size && (*(u32 *)(v.base + oo + w * k) || (w == 8 && *(u32 *)(v.base + oo + w * k + 4))); k++)
+                memcpy(v.base + fo + w * k, v.base + oo + w * k, (size_t)w);
+            desc[i].TimeDateStamp = 0; desc[i].ForwarderChain = 0;
+        }
     /* the new section's address is known from the section table alone:
      * the blob starts here so pass 1 can already point entries into it */
     memset(&bl, 0, sizeof bl);

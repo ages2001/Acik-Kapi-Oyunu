@@ -2893,6 +2893,9 @@ static void em_off(UINT o)
     if (n != (o | SEM_FAILCRITICALERRORS)) SetErrorMode(n);       /* the DLL has set its own */
     SetLastError(e);
 }
+#include "rexdata.h"
+static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
+static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
@@ -2903,6 +2906,10 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
     char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
     if (!real) real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    if (name && (f & 0x62) && data_own()) {                 /* as a data file, on a system that loads it for good (rexdata.h) */
+        WCHAR wn[MAX_PATH]; HMODULE d; int i = MultiByteToWideChar(CP_ACP, 0, name, -1, wn, MAX_PATH);
+        if (i) { d = data_load_w(wn); if (!d) { DWORD e = GetLastError(); rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } return d; }
+    }
     /* NT 3.1's LoadLibrary writes into the name it is given: a name in a
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
@@ -2924,16 +2931,16 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
-        r = real(name, h, f2);
+        r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
-        if (!r && f2 > 3) r = real(name, h, f2 & 3);
+        if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3);
         if (!r && name && dll_dir_retry(f2, has_dir_a(name))) {
             alt_path(name); pre_deps(name, &pre, 0);
-            r = real(name, h, f2 | 8);
-            if (!r) r = real(name, h, f2 & 3);
+            r = try_a(real, name, h, f2 | 8);
+            if (!r) r = try_a(real, name, h, f2 & 3);
         }
-        if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
-        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = real(fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = real(fb, h, f2 & 3); } } if (!r) SetLastError(e); }
+        if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
+        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -2974,7 +2981,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 }
 /* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
  * stands for: NT 3.1's loader, given an address that is no module, faulted */
-BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return FreeLibrary(shadow_real(m)); }
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return data_free(m) ? TRUE : FreeLibrary(shadow_real(m)); }
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
@@ -2987,6 +2994,11 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
         }
         if (!real) real = (REX_LLW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExW");
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    }
+    if (name && (f & 0x62) && data_own()) {                 /* as a data file (see the A form) */
+        HMODULE d = data_load_w(name);
+        if (!d) { DWORD e = GetLastError(); char a8[MAX_PATH]; a8[0] = 0; WideCharToMultiByte(CP_ACP, 0, name, -1, a8, MAX_PATH, NULL, NULL); a8[MAX_PATH - 1] = 0; rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
+        return d;
     }
     if (name && lstrlenW(name) < MAX_PATH) { lstrcpyW(nbuf, name); name = nbuf; }   /* see the A form */
     if (name && !(f & 0x62)) {   /* the prepared copy of a Windows folder file (see the A form) */
@@ -3044,28 +3056,28 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
         }
-        r = real(name, h, f2);
-        if (!r && f2 > 3) r = real(name, h, f2 & 3);
+        r = try_w(real, name, h, f2);
+        if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3);
         if (!r && name && dll_dir_retry(f2, has_dir_w(name))) {
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
-            r = real(name, h, f2 | 8);
-            if (!r) r = real(name, h, f2 & 3);
+            r = try_w(real, name, h, f2 | 8);
+            if (!r) r = try_w(real, name, h, f2 & 3);
         }
         if (!r && name) {
             DWORD e = GetLastError(); char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
-            if (!name[k] && follow_dll_a(a8)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); if (!r) e = GetLastError(); }
+            if (!name[k] && follow_dll_a(a8)) { r = try_w(real, name, h, f2); if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3); if (!r) e = GetLastError(); }
             if (!r && !name[k] && !(f & 0x62)) {        /* a Windows folder file the system cannot load (see the A form) */
                 char fb[MAX_PATH];
                 if (winshadow2_a(a8, fb, 1) == fb) {
                     HMODULE (WINAPI *lla)(LPCSTR, HANDLE, DWORD) = (HMODULE (WINAPI *)(LPCSTR, HANDLE, DWORD))GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
                     pre_deps(fb, &pre, 0);
-                    r = lla ? lla(fb, h, f2 & 3) : NULL;
-                    if (!r && lla && dll_dir_retry(f2, 1)) { alt_path(fb); r = lla(fb, h, f2 & 3); }
+                    r = lla ? try_a(lla, fb, h, f2 & 3) : NULL;
+                    if (!r && lla && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(lla, fb, h, f2 & 3); }
                 }
             }
             pre_free(&pre);
