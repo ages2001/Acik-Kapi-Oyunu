@@ -268,6 +268,18 @@ REXAPI BOOL WINAPI rex_GetSecurityDescriptorControl(PSECURITY_DESCRIPTOR p, PWOR
     if (rev) *rev = d->Revision;
     return TRUE;
 }
+/* Windows 2000: the bits about inheriting (automatic, asked for, protected
+ * from it).  Older systems keep them with the descriptor and pass nothing on
+ * by themselves, which is what "protected" asks for (measured: HxDs.dll of
+ * Office 2007 makes its data folder only when this succeeds). */
+REXAPI BOOL WINAPI rex_SetSecurityDescriptorControl(PSECURITY_DESCRIPTOR p, DWORD mask, DWORD bits)
+{
+    RX_SD *d = (RX_SD *)p; WORD m = (WORD)mask, b = (WORD)bits;
+    if (!d || d->Revision != 1) return fail24(ERROR_UNKNOWN_REVISION);
+    if ((m & ~0x3F00) || (b & ~m)) return fail24(ERROR_INVALID_PARAMETER);
+    d->Control = (WORD)((d->Control & ~m) | b);
+    return TRUE;
+}
 static BOOL setacl24(PSECURITY_DESCRIPTOR p, BOOL present, PACL acl, BOOL deflt, int sacl)
 {
     RX_SD *d = (RX_SD *)p; WORD bp = sacl ? 0x10 : 0x04, bd = sacl ? 0x20 : 0x08;

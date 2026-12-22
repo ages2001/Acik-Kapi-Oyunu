@@ -457,7 +457,7 @@ static const char *const REX_SHIM_APIS[] = {
     "AllocateAndInitializeSid", "FreeSid", "InitializeAcl", "IsValidAcl", "GetAclInformation",
     "FindFirstFreeAce", "GetAce", "DeleteAce", "AddAce", "AddAccessAllowedAce",
     "AddAccessDeniedAce", "AddAuditAccessAce", "InitializeSecurityDescriptor",
-    "IsValidSecurityDescriptor", "GetSecurityDescriptorLength", "GetSecurityDescriptorControl",
+    "IsValidSecurityDescriptor", "GetSecurityDescriptorLength", "GetSecurityDescriptorControl", "SetSecurityDescriptorControl", "AddAuditAccessAceEx",
     "SetSecurityDescriptorDacl", "SetSecurityDescriptorSacl", "GetSecurityDescriptorDacl",
     "GetSecurityDescriptorSacl", "SetSecurityDescriptorOwner", "SetSecurityDescriptorGroup",
     "GetSecurityDescriptorOwner", "GetSecurityDescriptorGroup", "MakeSelfRelativeSD",
@@ -624,6 +624,10 @@ static const char *const REX_SHIM_APIS[] = {
     "UnregisterClassW", "UnregisterClassA",
     /* shimapi161.c: named pipes of Windows NT 3.1 */
     "WaitNamedPipeW",
+    /* shimapi163.c: waitable timers, files in pieces, small things */
+    "CreateWaitableTimerA", "CreateWaitableTimerW", "OpenWaitableTimerA", "OpenWaitableTimerW", "SetWaitableTimer", "CancelWaitableTimer", "WriteFileGather", "ReadFileScatter", "GetProcessWorkingSetSize", "SetProcessWorkingSetSize", "GetCharacterPlacementA", "GetCharacterPlacementW", "GetFontLanguageInfo", "SetICMMode", "SHBindToParent", "WNetGetUniversalNameA", "GetUserNameExA", "GetUserNameExW", "GetCurrentHwProfileW", "CredUIConfirmCredentialsA", "CredUIConfirmCredentialsW", "SetupCloseInfFile", "SetupGetFieldCount",
+    /* shimapi162.c: regional formats and calendars */
+    "GetNumberFormatA", "GetCurrencyFormatA", "EnumDateFormatsW", "EnumDateFormatsA", "EnumDateFormatsExW", "EnumDateFormatsExA", "EnumTimeFormatsW", "EnumTimeFormatsA", "GetCalendarInfoW", "GetCalendarInfoA", "SetCalendarInfoW", "SetCalendarInfoA", "EnumCalendarInfoW", "EnumCalendarInfoA", "EnumCalendarInfoExW", "EnumCalendarInfoExA", "SetLocaleInfoW", "SetLocaleInfoA", "EnumUILanguagesW", "EnumUILanguagesA", "EnumSystemCodePagesW", "EnumSystemCodePagesA", "EnumSystemLanguageGroupsW", "EnumSystemLanguageGroupsA",
     /* batch 108: font names of later systems */
     "EnumFontFamiliesW",
     /* batch 108: font names of later systems, GDI+ halftone palette */

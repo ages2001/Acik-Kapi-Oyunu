@@ -1136,6 +1136,8 @@ InitializeSecurityDescriptor             rex_InitializeSecurityDescriptor
 IsValidSecurityDescriptor                rex_IsValidSecurityDescriptor
 GetSecurityDescriptorLength              rex_GetSecurityDescriptorLength
 GetSecurityDescriptorControl             rex_GetSecurityDescriptorControl
+SetSecurityDescriptorControl             rex_SetSecurityDescriptorControl
+AddAuditAccessAceEx                      rex_AddAuditAccessAceEx
 SetSecurityDescriptorDacl                rex_SetSecurityDescriptorDacl
 SetSecurityDescriptorSacl                rex_SetSecurityDescriptorSacl
 GetSecurityDescriptorDacl                rex_GetSecurityDescriptorDacl
@@ -2165,6 +2167,55 @@ WaitNamedPipeW                           rex_WaitNamedPipeW
 EnumFontFamiliesW                        rex_EnumFontFamiliesW
 # shimapi108.c: font names of later systems, GDI+ halftone palette
 GdipCreateHalftonePalette                rex_GdipCreateHalftonePalette
+# shimapi162.c: regional formats and calendars (NT 3.1)
+GetNumberFormatA                         rex_GetNumberFormatA
+GetCurrencyFormatA                       rex_GetCurrencyFormatA
+EnumDateFormatsW                         rex_EnumDateFormatsW
+EnumDateFormatsA                         rex_EnumDateFormatsA
+EnumDateFormatsExW                       rex_EnumDateFormatsExW
+EnumDateFormatsExA                       rex_EnumDateFormatsExA
+EnumTimeFormatsW                         rex_EnumTimeFormatsW
+EnumTimeFormatsA                         rex_EnumTimeFormatsA
+GetCalendarInfoW                         rex_GetCalendarInfoW
+GetCalendarInfoA                         rex_GetCalendarInfoA
+SetCalendarInfoW                         rex_SetCalendarInfoW
+SetCalendarInfoA                         rex_SetCalendarInfoA
+EnumCalendarInfoW                        rex_EnumCalendarInfoW
+EnumCalendarInfoA                        rex_EnumCalendarInfoA
+EnumCalendarInfoExW                      rex_EnumCalendarInfoExW
+EnumCalendarInfoExA                      rex_EnumCalendarInfoExA
+SetLocaleInfoW                           rex_SetLocaleInfoW
+SetLocaleInfoA                           rex_SetLocaleInfoA
+EnumUILanguagesW                         rex_EnumUILanguagesW
+EnumUILanguagesA                         rex_EnumUILanguagesA
+EnumSystemCodePagesW                     rex_EnumSystemCodePagesW
+EnumSystemCodePagesA                     rex_EnumSystemCodePagesA
+EnumSystemLanguageGroupsW                rex_EnumSystemLanguageGroupsW
+EnumSystemLanguageGroupsA                rex_EnumSystemLanguageGroupsA
+# shimapi163.c: waitable timers, files in pieces, small things
+CreateWaitableTimerA                     rex_CreateWaitableTimerA
+CreateWaitableTimerW                     rex_CreateWaitableTimerW
+OpenWaitableTimerA                       rex_OpenWaitableTimerA
+OpenWaitableTimerW                       rex_OpenWaitableTimerW
+SetWaitableTimer                         rex_SetWaitableTimer
+CancelWaitableTimer                      rex_CancelWaitableTimer
+WriteFileGather                          rex_WriteFileGather
+ReadFileScatter                          rex_ReadFileScatter
+GetProcessWorkingSetSize                 rex_GetProcessWorkingSetSize
+SetProcessWorkingSetSize                 rex_SetProcessWorkingSetSize
+GetCharacterPlacementA                   rex_GetCharacterPlacementA
+GetCharacterPlacementW                   rex_GetCharacterPlacementW
+GetFontLanguageInfo                      rex_GetFontLanguageInfo
+SetICMMode                               rex_SetICMMode
+SHBindToParent                           rex_SHBindToParent
+WNetGetUniversalNameA                    rex_WNetGetUniversalNameA
+GetUserNameExA                           rex_GetUserNameExA
+GetUserNameExW                           rex_GetUserNameExW
+GetCurrentHwProfileW                     rex_GetCurrentHwProfileW
+CredUIConfirmCredentialsA                rex_CredUIConfirmCredentialsA
+CredUIConfirmCredentialsW                rex_CredUIConfirmCredentialsW
+SetupCloseInfFile                        rex_SetupCloseInfFile
+SetupGetFieldCount                       rex_SetupGetFieldCount
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -2176,7 +2227,6 @@ AccessCheckByTypeResultListAndAuditAlarmByHandleW rexb_AccessCheckByTypeResultLi
 AccessCheckByTypeResultListAndAuditAlarmW        rexb_AccessCheckByTypeResultListAndAuditAlarmW
 AddAccessAllowedObjectAce                        rexb_AddAccessAllowedObjectAce
 AddAccessDeniedObjectAce                         rexb_AddAccessDeniedObjectAce
-AddAuditAccessAceEx                              rexb_AddAuditAccessAceEx
 AddAuditAccessObjectAce                          rexb_AddAuditAccessObjectAce
 AddConditionalAce                                rexb_AddConditionalAce
 AddMandatoryAce                                  rexb_AddMandatoryAce
@@ -2373,7 +2423,6 @@ SaferRecordEventLogEntry                         rexb_SaferRecordEventLogEntry
 SaferSetLevelInformation                         rexb_SaferSetLevelInformation
 SaferSetPolicyInformation                        rexb_SaferSetPolicyInformation
 SetPrivateObjectSecurityEx                       rexb_SetPrivateObjectSecurityEx
-SetSecurityDescriptorControl                     rexb_SetSecurityDescriptorControl
 SetServiceBits                                   rexb_SetServiceBits
 StartTraceA                                      rexb_StartTraceA
 StartTraceW                                      rexb_StartTraceW
@@ -3142,12 +3191,9 @@ EnumICMProfilesA                                 rexb_EnumICMProfilesA
 EnumICMProfilesW                                 rexb_EnumICMProfilesW
 GdiGradientFill                                  rexb_GdiGradientFill
 GdiTransparentBlt                                rexb_GdiTransparentBlt
-GetCharacterPlacementA                           rexb_GetCharacterPlacementA
-GetCharacterPlacementW                           rexb_GetCharacterPlacementW
 GetColorSpace                                    rexb_GetColorSpace
 GetDeviceGammaRamp                               rexb_GetDeviceGammaRamp
 GetEnhMetaFilePixelFormat                        rexb_GetEnhMetaFilePixelFormat
-GetFontLanguageInfo                              rexb_GetFontLanguageInfo
 GetICMProfileA                                   rexb_GetICMProfileA
 GetLogColorSpaceA                                rexb_GetLogColorSpaceA
 GetLogColorSpaceW                                rexb_GetLogColorSpaceW
@@ -3190,7 +3236,6 @@ ScriptTextOut                                    rexb_ScriptTextOut
 ScriptXtoCP                                      rexb_ScriptXtoCP
 SetColorSpace                                    rexb_SetColorSpace
 SetDeviceGammaRamp                               rexb_SetDeviceGammaRamp
-SetICMMode                                       rexb_SetICMMode
 SetICMProfileA                                   rexb_SetICMProfileA
 SetICMProfileW                                   rexb_SetICMProfileW
 UpdateICMRegKeyA                                 rexb_UpdateICMRegKeyA
@@ -3399,7 +3444,6 @@ ApplicationRecoveryInProgress                    rexb_ApplicationRecoveryInProgr
 BindIoCompletionCallback                         rexb_BindIoCompletionCallback
 CancelDeviceWakeupRequest                        rexb_CancelDeviceWakeupRequest
 CancelTimerQueueTimer                            rexb_CancelTimerQueueTimer
-CancelWaitableTimer                              rexb_CancelWaitableTimer
 ChangeTimerQueueTimer                            rexb_ChangeTimerQueueTimer
 CheckNameLegalDOS8Dot3A                          rexb_CheckNameLegalDOS8Dot3A
 CheckNameLegalDOS8Dot3W                          rexb_CheckNameLegalDOS8Dot3W
@@ -3438,9 +3482,7 @@ CreateThreadpool                                 rexb_CreateThreadpool
 CreateThreadpoolCleanupGroup                     rexb_CreateThreadpoolCleanupGroup
 CreateThreadpoolIo                               rexb_CreateThreadpoolIo
 CreateTimerQueue                                 rexb_CreateTimerQueue
-CreateWaitableTimerA                             rexb_CreateWaitableTimerA
 CreateWaitableTimerExA                           rexb_CreateWaitableTimerExA
-CreateWaitableTimerW                             rexb_CreateWaitableTimerW
 DebugActiveProcessStop                           rexb_DebugActiveProcessStop
 DebugBreakProcess                                rexb_DebugBreakProcess
 DebugSetProcessKillOnExit                        rexb_DebugSetProcessKillOnExit
@@ -3455,16 +3497,8 @@ DisableThreadProfiling                           rexb_DisableThreadProfiling
 DnsHostnameToComputerNameA                       rexb_DnsHostnameToComputerNameA
 DnsHostnameToComputerNameW                       rexb_DnsHostnameToComputerNameW
 EnableThreadProfiling                            rexb_EnableThreadProfiling
-EnumCalendarInfoA                                rexb_EnumCalendarInfoA
-EnumCalendarInfoExA                              rexb_EnumCalendarInfoExA
 EnumCalendarInfoExEx                             rexb_EnumCalendarInfoExEx
-EnumCalendarInfoExW                              rexb_EnumCalendarInfoExW
-EnumCalendarInfoW                                rexb_EnumCalendarInfoW
-EnumDateFormatsA                                 rexb_EnumDateFormatsA
-EnumDateFormatsExA                               rexb_EnumDateFormatsExA
 EnumDateFormatsExEx                              rexb_EnumDateFormatsExEx
-EnumDateFormatsExW                               rexb_EnumDateFormatsExW
-EnumDateFormatsW                                 rexb_EnumDateFormatsW
 EnumLanguageGroupLocalesA                        rexb_EnumLanguageGroupLocalesA
 EnumLanguageGroupLocalesW                        rexb_EnumLanguageGroupLocalesW
 EnumResourceLanguagesExA                         rexb_EnumResourceLanguagesExA
@@ -3473,16 +3507,8 @@ EnumResourceNamesExA                             rexb_EnumResourceNamesExA
 EnumResourceNamesExW                             rexb_EnumResourceNamesExW
 EnumResourceTypesExA                             rexb_EnumResourceTypesExA
 EnumResourceTypesExW                             rexb_EnumResourceTypesExW
-EnumSystemCodePagesA                             rexb_EnumSystemCodePagesA
-EnumSystemCodePagesW                             rexb_EnumSystemCodePagesW
 EnumSystemGeoID                                  rexb_EnumSystemGeoID
-EnumSystemLanguageGroupsA                        rexb_EnumSystemLanguageGroupsA
-EnumSystemLanguageGroupsW                        rexb_EnumSystemLanguageGroupsW
-EnumTimeFormatsA                                 rexb_EnumTimeFormatsA
 EnumTimeFormatsEx                                rexb_EnumTimeFormatsEx
-EnumTimeFormatsW                                 rexb_EnumTimeFormatsW
-EnumUILanguagesA                                 rexb_EnumUILanguagesA
-EnumUILanguagesW                                 rexb_EnumUILanguagesW
 FindActCtxSectionGuid                            rexb_FindActCtxSectionGuid
 FindActCtxSectionStringA                         rexb_FindActCtxSectionStringA
 FindActCtxSectionStringW                         rexb_FindActCtxSectionStringW
@@ -3508,9 +3534,7 @@ FreeUserPhysicalPages                            rexb_FreeUserPhysicalPages
 GetAppContainerAce                               rexb_GetAppContainerAce
 GetApplicationRecoveryCallback                   rexb_GetApplicationRecoveryCallback
 GetCachedSigningLevel                            rexb_GetCachedSigningLevel
-GetCalendarInfoA                                 rexb_GetCalendarInfoA
 GetCalendarInfoEx                                rexb_GetCalendarInfoEx
-GetCalendarInfoW                                 rexb_GetCalendarInfoW
 GetCommConfig                                    rexb_GetCommConfig
 GetCompressedFileSizeA                           rexb_GetCompressedFileSizeA
 GetCompressedFileSizeTransactedA                 rexb_GetCompressedFileSizeTransactedA
@@ -3536,7 +3560,6 @@ GetConsoleOriginalTitleW                         rexb_GetConsoleOriginalTitleW
 GetConsoleProcessList                            rexb_GetConsoleProcessList
 GetConsoleScreenBufferInfoEx                     rexb_GetConsoleScreenBufferInfoEx
 GetConsoleSelectionInfo                          rexb_GetConsoleSelectionInfo
-GetCurrencyFormatA                               rexb_GetCurrencyFormatA
 GetDefaultCommConfigA                            rexb_GetDefaultCommConfigA
 GetDefaultCommConfigW                            rexb_GetDefaultCommConfigW
 GetDevicePowerState                              rexb_GetDevicePowerState
@@ -3567,7 +3590,6 @@ GetNamedPipeClientComputerNameA                  rexb_GetNamedPipeClientComputer
 GetNamedPipeClientComputerNameW                  rexb_GetNamedPipeClientComputerNameW
 GetNamedPipeClientSessionId                      rexb_GetNamedPipeClientSessionId
 GetNamedPipeServerSessionId                      rexb_GetNamedPipeServerSessionId
-GetNumberFormatA                                 rexb_GetNumberFormatA
 GetOverlappedResultEx                            rexb_GetOverlappedResultEx
 GetPrivateProfileSectionNamesA                   rexb_GetPrivateProfileSectionNamesA
 GetPrivateProfileSectionNamesW                   rexb_GetPrivateProfileSectionNamesW
@@ -3580,7 +3602,6 @@ GetProcessIoCounters                             rexb_GetProcessIoCounters
 GetProcessMitigationPolicy                       rexb_GetProcessMitigationPolicy
 GetProcessPriorityBoost                          rexb_GetProcessPriorityBoost
 GetProcessVersion                                rexb_GetProcessVersion
-GetProcessWorkingSetSize                         rexb_GetProcessWorkingSetSize
 GetProcessWorkingSetSizeEx                       rexb_GetProcessWorkingSetSizeEx
 GetProcessorSystemCycleTime                      rexb_GetProcessorSystemCycleTime
 GetStringScripts                                 rexb_GetStringScripts
@@ -3645,8 +3666,6 @@ NotifyUILanguageChange                           rexb_NotifyUILanguageChange
 OpenFileById                                     rexb_OpenFileById
 OpenPrivateNamespaceA                            rexb_OpenPrivateNamespaceA
 OpenPrivateNamespaceW                            rexb_OpenPrivateNamespaceW
-OpenWaitableTimerA                               rexb_OpenWaitableTimerA
-OpenWaitableTimerW                               rexb_OpenWaitableTimerW
 PrefetchVirtualMemory                            rexb_PrefetchVirtualMemory
 QueryActCtxSettingsW                             rexb_QueryActCtxSettingsW
 QueryActCtxW                                     rexb_QueryActCtxW
@@ -3656,7 +3675,6 @@ QueryProcessAffinityUpdateMode                   rexb_QueryProcessAffinityUpdate
 QueryThreadProfiling                             rexb_QueryThreadProfiling
 QueryThreadpoolStackInformation                  rexb_QueryThreadpoolStackInformation
 ReOpenFile                                       rexb_ReOpenFile
-ReadFileScatter                                  rexb_ReadFileScatter
 ReadThreadProfilingData                          rexb_ReadThreadProfilingData
 RegisterBadMemoryNotification                    rexb_RegisterBadMemoryNotification
 RemoveDirectoryTransactedA                       rexb_RemoveDirectoryTransactedA
@@ -3667,8 +3685,6 @@ RequestDeviceWakeup                              rexb_RequestDeviceWakeup
 RequestWakeupLatency                             rexb_RequestWakeupLatency
 ResetWriteWatch                                  rexb_ResetWriteWatch
 SetCachedSigningLevel                            rexb_SetCachedSigningLevel
-SetCalendarInfoA                                 rexb_SetCalendarInfoA
-SetCalendarInfoW                                 rexb_SetCalendarInfoW
 SetCommConfig                                    rexb_SetCommConfig
 SetComputerNameExA                               rexb_SetComputerNameExA
 SetComputerNameExW                               rexb_SetComputerNameExW
@@ -3695,14 +3711,11 @@ SetFirmwareEnvironmentVariableA                  rexb_SetFirmwareEnvironmentVari
 SetFirmwareEnvironmentVariableExA                rexb_SetFirmwareEnvironmentVariableExA
 SetFirmwareEnvironmentVariableExW                rexb_SetFirmwareEnvironmentVariableExW
 SetFirmwareEnvironmentVariableW                  rexb_SetFirmwareEnvironmentVariableW
-SetLocaleInfoA                                   rexb_SetLocaleInfoA
-SetLocaleInfoW                                   rexb_SetLocaleInfoW
 SetMessageWaitingIndicator                       rexb_SetMessageWaitingIndicator
 SetProcessAffinityUpdateMode                     rexb_SetProcessAffinityUpdateMode
 SetProcessInformation                            rexb_SetProcessInformation
 SetProcessMitigationPolicy                       rexb_SetProcessMitigationPolicy
 SetProcessPriorityBoost                          rexb_SetProcessPriorityBoost
-SetProcessWorkingSetSize                         rexb_SetProcessWorkingSetSize
 SetProcessWorkingSetSizeEx                       rexb_SetProcessWorkingSetSizeEx
 SetSearchPathMode                                rexb_SetSearchPathMode
 SetStdHandleEx                                   rexb_SetStdHandleEx
@@ -3720,7 +3733,6 @@ SetTimerQueueTimer                               rexb_SetTimerQueueTimer
 SetUserGeoID                                     rexb_SetUserGeoID
 SetVolumeMountPointA                             rexb_SetVolumeMountPointA
 SetVolumeMountPointW                             rexb_SetVolumeMountPointW
-SetWaitableTimer                                 rexb_SetWaitableTimer
 SetXStateFeaturesMask                            rexb_SetXStateFeaturesMask
 SystemTimeToTzSpecificLocalTimeEx                rexb_SystemTimeToTzSpecificLocalTimeEx
 TzSpecificLocalTimeToSystemTimeEx                rexb_TzSpecificLocalTimeToSystemTimeEx
@@ -3741,7 +3753,6 @@ Wow64GetThreadSelectorEntry                      rexb_Wow64GetThreadSelectorEntr
 Wow64RevertWow64FsRedirection                    rexb_Wow64RevertWow64FsRedirection
 Wow64SetThreadContext                            rexb_Wow64SetThreadContext
 Wow64SuspendThread                               rexb_Wow64SuspendThread
-WriteFileGather                                  rexb_WriteFileGather
 WritePrivateProfileStructA                       rexb_WritePrivateProfileStructA
 WritePrivateProfileStructW                       rexb_WritePrivateProfileStructW
 ZombifyActCtx                                    rexb_ZombifyActCtx
@@ -3794,7 +3805,6 @@ WNetGetResourceInformationA                      rexb_WNetGetResourceInformation
 WNetGetResourceInformationW                      rexb_WNetGetResourceInformationW
 WNetGetResourceParentA                           rexb_WNetGetResourceParentA
 WNetGetResourceParentW                           rexb_WNetGetResourceParentW
-WNetGetUniversalNameA                            rexb_WNetGetUniversalNameA
 WNetUseConnectionA                               rexb_WNetUseConnectionA
 WNetUseConnectionW                               rexb_WNetUseConnectionW
 MprAdminBufferFree                               rexb_MprAdminBufferFree
@@ -5475,7 +5485,6 @@ SHAssocEnumHandlersForProtocolByApplication      rexb_SHAssocEnumHandlersForProt
 SHBindToFolderIDListParent                       rexb_SHBindToFolderIDListParent
 SHBindToFolderIDListParentEx                     rexb_SHBindToFolderIDListParentEx
 SHBindToObject                                   rexb_SHBindToObject
-SHBindToParent                                   rexb_SHBindToParent
 SHCLSIDFromString                                rexb_SHCLSIDFromString
 SHChangeNotification_Lock                        rexb_SHChangeNotification_Lock
 SHChangeNotification_Unlock                      rexb_SHChangeNotification_Unlock
@@ -6292,7 +6301,6 @@ CreateStdDispatch                        rexg_CreateStdDispatch
 DispGetIDsOfNames                        rexg_DispGetIDsOfNames
 LoadRegTypeLib                           rexg_LoadRegTypeLib
 OleCreatePropertyFrame                   rexg_OleCreatePropertyFrame
-GetUserNameExW                           rexg_GetUserNameExW
 InitSecurityInterfaceW                   rexg_InitSecurityInterfaceW
 LsaConnectUntrusted                      rexg_LsaConnectUntrusted
 LsaDeregisterLogonProcess                rexg_LsaDeregisterLogonProcess

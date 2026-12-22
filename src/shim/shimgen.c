@@ -94,7 +94,6 @@ HRESULT WINAPI rexg_OleCreatePropertyFrame(DWORD a0, DWORD a1, DWORD a2, DWORD a
 /* ---- psapi.dll ---- */
 
 /* ---- secur32.dll ---- */
-DWORD WINAPI rexg_GetUserNameExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0 /* FALSE */; }
 PVOID WINAPI rexg_InitSecurityInterfaceW(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
 LONG WINAPI rexg_LsaConnectUntrusted(DWORD a0) { (void)a0; return (LONG)0xC0000002L; }
 LONG WINAPI rexg_LsaDeregisterLogonProcess(DWORD a0) { (void)a0; return 0; }

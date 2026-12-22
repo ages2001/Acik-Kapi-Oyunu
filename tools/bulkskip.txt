@@ -82,7 +82,6 @@ advapi32.dll   FreeEncryptedFileMetadata                    no prototype in the 
 advapi32.dll   FreeEncryptionCertificateHashList            returns void
 advapi32.dll   GetAccessPermissionsForObjectA               no prototype in the headers
 advapi32.dll   GetAccessPermissionsForObjectW               no prototype in the headers
-advapi32.dll   GetCurrentHwProfileW                         must work (not stubbed)
 advapi32.dll   GetEncryptedFileMetadata                     no prototype in the headers
 advapi32.dll   GetInformationCodeAuthzLevelW                no prototype in the headers
 advapi32.dll   GetInformationCodeAuthzPolicyW               no prototype in the headers
@@ -609,8 +608,6 @@ comdlg32.dll   dwLBSubclass                                 no prototype in the 
 comdlg32.dll   dwOKSubclass                                 no prototype in the headers
 credui.dll     CredUICmdLinePromptForCredentialsA           int-like result, no uniform convention
 credui.dll     CredUICmdLinePromptForCredentialsW           int-like result, no uniform convention
-credui.dll     CredUIConfirmCredentialsA                    int-like result, no uniform convention
-credui.dll     CredUIConfirmCredentialsW                    int-like result, no uniform convention
 credui.dll     CredUIParseUserNameA                         int-like result, no uniform convention
 credui.dll     CredUIParseUserNameW                         int-like result, no uniform convention
 credui.dll     CredUIPromptForWindowsCredentialsA           int-like result, no uniform convention
@@ -5094,7 +5091,6 @@ secur32.dll    CredUnmarshalTargetInfo                      no prototype in the 
 secur32.dll    GetComputerObjectNameA                       no prototype in the headers
 secur32.dll    GetComputerObjectNameW                       no prototype in the headers
 secur32.dll    GetSecurityUserInfo                          no prototype in the headers
-secur32.dll    GetUserNameExA                               no prototype in the headers
 secur32.dll    OpenLsaPerformanceData                       no prototype in the headers
 secur32.dll    SealMessage                                  no prototype in the headers
 secur32.dll    SeciAllocateAndSetCallFlags                  no prototype in the headers
@@ -5162,7 +5158,6 @@ setupapi.dll   PnpIsFilePnpDriver                           no prototype in the 
 setupapi.dll   PnpRepairWindowsProtectedDriver              no prototype in the headers
 setupapi.dll   SetupBackupErrorA                            int-like result, no uniform convention
 setupapi.dll   SetupBackupErrorW                            int-like result, no uniform convention
-setupapi.dll   SetupCloseInfFile                            returns void
 setupapi.dll   SetupCloseLog                                returns void
 setupapi.dll   SetupCommitFileQueue                         no prototype in the headers
 setupapi.dll   SetupCopyErrorA                              int-like result, no uniform convention
@@ -5196,7 +5191,6 @@ setupapi.dll   SetupDiSetDeviceInterfacePropertyW           no prototype in the 
 setupapi.dll   SetupDiSetDevicePropertyW                    no prototype in the headers
 setupapi.dll   SetupEnumPublishedInfA                       no prototype in the headers
 setupapi.dll   SetupEnumPublishedInfW                       no prototype in the headers
-setupapi.dll   SetupGetFieldCount                           int-like result, no uniform convention
 setupapi.dll   SetupGetFileCompressionInfoA                 int-like result, no uniform convention
 setupapi.dll   SetupGetFileCompressionInfoW                 int-like result, no uniform convention
 setupapi.dll   SetupGetInfDriverStoreLocationA              no prototype in the headers
