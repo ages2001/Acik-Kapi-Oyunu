@@ -469,10 +469,16 @@ REXAPI int WINAPI rex_WSAStringToAddressA(LPSTR str, int fam, PVOID info, BYTE *
     w[i] = 0;
     return rex_WSAStringToAddressW(w, fam, info, sa, len);
 }
-/* a sockaddr_in as "a.b.c.d" or "a.b.c.d:port" */
+/* a sockaddr_in as "a.b.c.d" or "a.b.c.d:port", a sockaddr_in6 as "a:b::c%scope" or "[a:b::c%scope]:port" */
+LONG WINAPI rex_RtlIpv6AddressToStringExA(const BYTE *a, ULONG scope, WORD port, LPSTR s, PULONG len);      /* shimapi181.c */
 static int addr2str19(const BYTE *sa, DWORD salen, char *out)
 {
     unsigned port;
+    if (sa && salen >= 24 && *(const USHORT *)sa == 23 /* AF_INET6 */) {
+        ULONG n = 80, sc = 0; WORD p6;
+        memcpy(&p6, sa + 2, 2); if (salen >= 28) memcpy(&sc, sa + 24, 4);
+        return rex_RtlIpv6AddressToStringExA(sa + 8, sc, p6, out, &n) ? 0 : (int)n;
+    }
     if (!sa || salen < 16 || *(const USHORT *)sa != 2 /* AF_INET */) return 0;
     port = ((unsigned)sa[2] << 8) | sa[3];
     if (port) wsprintfA(out, "%u.%u.%u.%u:%u", sa[4], sa[5], sa[6], sa[7], port);
@@ -483,11 +489,11 @@ REXAPI int WINAPI rex_WSAAddressToStringA(const BYTE *sa, DWORD salen, PVOID inf
 {
     typedef int (WINAPI *P)(const BYTE *, DWORD, PVOID, LPSTR, LPDWORD);
     P h = (P)host19("WS2_32.DLL", "WSAAddressToStringA");
-    char b[32]; int n;
+    char b[80]; int n;
     if (h) return h(sa, salen, info, out, len);
     if (!len) return wsaerr19(10014);
     n = addr2str19(sa, salen, b);
-    if (!n) return wsaerr19(10022 /* WSAEINVAL: not an IPv4 address */);
+    if (!n) return wsaerr19(10022 /* WSAEINVAL: not an address */);
     if (!out || *len < (DWORD)n) { *len = (DWORD)n; return wsaerr19(10014); }
     lstrcpyA(out, b); *len = (DWORD)n;
     return 0;
@@ -496,7 +502,7 @@ REXAPI int WINAPI rex_WSAAddressToStringW(const BYTE *sa, DWORD salen, PVOID inf
 {
     typedef int (WINAPI *P)(const BYTE *, DWORD, PVOID, LPWSTR, LPDWORD);
     P h = (P)host19("WS2_32.DLL", "WSAAddressToStringW");
-    char b[32]; int n, i;
+    char b[80]; int n, i;
     if (h) return h(sa, salen, info, out, len);
     if (!len) return wsaerr19(10014);
     n = addr2str19(sa, salen, b);

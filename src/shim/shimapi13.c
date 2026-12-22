@@ -577,12 +577,21 @@ static FARPROC sk13(const char *fn)
     return f ? f : host13("WSOCK32.DLL", fn);
 }
 static int wsaerr13(int e) { typedef void (WINAPI *P)(int); P s = (P)sk13("WSASetLastError"); if (s) s(e); return -1; }
-/* "a.b.c.d" / "a.b.c.d:port" into a sockaddr_in (IPv4 only on Winsock 1.1) */
+/* "a.b.c.d" / "a.b.c.d:port" into a sockaddr_in, "[a:b::c%scope]:port" into a sockaddr_in6 */
+LONG WINAPI rex_RtlIpv6StringToAddressExW(LPCWSTR s, BYTE *a, PULONG scope, PWORD port);         /* shimapi181.c */
 REXAPI int WINAPI rex_WSAStringToAddressW(LPWSTR str, int fam, PVOID info, BYTE *sa, LPINT len)
 {
     unsigned long part[4] = { 0, 0, 0, 0 }; unsigned port = 0; int i = 0, k;
     (void)info;
     if (!str || !sa || !len) return wsaerr13(10014 /* WSAEFAULT */);
+    if (fam == 23 /* AF_INET6 */) {
+        BYTE a[16]; ULONG sc = 0; WORD p6 = 0;
+        if (*len < 28) { *len = 28; return wsaerr13(10014); }
+        if (rex_RtlIpv6StringToAddressExW(str, a, &sc, &p6)) return wsaerr13(10022);
+        memset(sa, 0, 28); *(USHORT *)sa = 23; memcpy(sa + 2, &p6, 2); memcpy(sa + 8, a, 16); memcpy(sa + 24, &sc, 4);
+        *len = 28;
+        return 0;
+    }
     if (fam != 2 /* AF_INET */) return wsaerr13(10047 /* WSAEAFNOSUPPORT */);
     if (*len < 16) { *len = 16; return wsaerr13(10014); }
     for (k = 0; str[k] && i < 4; k++) {
