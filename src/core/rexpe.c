@@ -249,6 +249,25 @@ void rexpe_set_keeptail(int on) { g_keeptail = on; }
 static u32 g_newbase;
 static int pe_move(PEV *v, u32 newbase);
 void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
+static u32 g_maximage;
+void rexpe_set_maximage(unsigned long n) { g_maximage = (u32)n; }
+/* NT 3.1's kernel takes no image of more than 256 MB (MiVerifyImageHeader:
+ * SizeOfImage above 10000000h is STATUS_INVALID_IMAGE_FORMAT; read in
+ * NTOSKRNL, measured with Chrome 159's CHROME.DLL, 259 MB).  An image that has
+ * just been given an address of its own needs its relocation table no more: it
+ * goes, when it is what stands last, and REX's section takes its place. */
+static void pe_slim(PEV *v)
+{
+    SECH *l = &v->sec[v->nsec - 1]; int i;
+    if (!g_maximage || v->is64 || *(u32 *)(v->opt + v->sizeofimage_off) <= g_maximage || v->nsec < 2 || v->nrva <= 5) return;
+    if (!v->dd[5].VirtualAddress || l->VirtualAddress != v->dd[5].VirtualAddress || l->VirtualAddress >= g_maximage) return;
+    for (i = 0; i < v->nsec - 1; i++) if (v->sec[i].VirtualAddress > l->VirtualAddress) return;
+    *(u32 *)(v->opt + v->sizeofimage_off) = l->VirtualAddress;
+    memset(l, 0, sizeof *l);
+    v->nsec--; v->headers_end -= (u32)sizeof *l; v->fh->NumberOfSections = (u16)v->nsec;
+    v->dd[5].VirtualAddress = v->dd[5].Size = 0;
+    v->fh->Characteristics |= 0x0001;                          /* IMAGE_FILE_RELOCS_STRIPPED */
+}
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 static void (*g_note)(const char *, const char *);
@@ -918,7 +937,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     memset(preskip, 0, sizeof preskip);
     rc = pe_open(infile, &v, err, errsz);
     if (rc != REXPE_OK) return rc;
-    if (g_newbase) pe_move(&v, g_newbase);           /* (one that cannot be moved stays where it is) */
+    if (g_newbase && pe_move(&v, g_newbase) == REXPE_OK) pe_slim(&v);           /* (one that cannot be moved stays where it is) */
     tsz = v.is64 ? 8u : 4u;
     impdir_rva = v.dd[DDIR_IMPORT].VirtualAddress;
     if (!impdir_rva) { pe_close(&v); seterr(err,errsz,"no import directory"); return REXPE_ERR_NOIMPORT; }
@@ -1379,7 +1398,7 @@ place:
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;
         if (v.nrva > DDIR_BOUND) { v.dd[DDIR_BOUND].VirtualAddress = 0; v.dd[DDIR_BOUND].Size = 0; }
-        if (newreloc_rva) { v.dd[5].VirtualAddress = newreloc_rva; v.dd[5].Size = newreloc_sz; }
+        if (newreloc_rva && !(v.fh->Characteristics & 0x0001)) { v.dd[5].VirtualAddress = newreloc_rva; v.dd[5].Size = newreloc_sz; }
         *(u32 *)(v.opt + v.sizeofimage_off) = alignup(secVA + bl.len, v.secalign);
 
         rc = pe_put(&v, infile, outfile, secRaw, bl.p, bl.len, rawsz);

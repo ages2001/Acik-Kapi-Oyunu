@@ -1812,9 +1812,11 @@ again:
     {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
         rexpe_set_base(nb);
+        /* the largest image of the kernels before Windows XP (rexpe.c pe_slim; read in NT 3.1's) */
+        { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
-    rexpe_set_keeptail(0); rexpe_set_base(0);
+    rexpe_set_keeptail(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
         ldr_trace("REXLDR: not in place", err, (DWORD)rc, 0);
