@@ -96,3 +96,4 @@ qpctest
 stacks
 mixtest winmm.lib user32.lib
 dwptest user32.lib
+vshtest

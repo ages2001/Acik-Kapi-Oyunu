@@ -432,7 +432,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectSoundCaptureEnumerateW", "DirectDrawCreate", "DirectDrawCreateEx",
     "DirectDrawCreateClipper", "DirectDrawEnumerateA", "DirectDrawEnumerateW",
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
-    "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate8",
+    "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DShaderValidatorCreate9", "Direct3DCreate8",
     "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
     "RegSetValueExA", "RegSetValueExW", "joyGetPosEx", "joyGetDevCapsA", "joyGetDevCapsW",
     "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",

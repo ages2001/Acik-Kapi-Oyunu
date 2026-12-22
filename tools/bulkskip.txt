@@ -699,7 +699,6 @@ d3d11.dll      OpenAdapter10                                no prototype in the 
 d3d11.dll      OpenAdapter10_2                              no prototype in the headers
 d3d9.dll       D3DPERF_SetOptions                           returns void
 d3d9.dll       D3DPERF_SetRegion                            returns void
-d3d9.dll       Direct3DShaderValidatorCreate9               no prototype in the headers
 d3dcompiler_47.dll D3DAssemble                                  no prototype in the headers
 d3dcompiler_47.dll D3DCompressShaders                           no prototype in the headers
 d3dcompiler_47.dll D3DCreateFunctionLinkingGraph                no prototype in the headers

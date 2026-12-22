@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <math.h>
 #include "dxd3d.h"
+#include "dxfix.h"
+#include "dxsh.h"
 
 /* ---- matrices (row vectors: v * M) ----------------------------------------- */
 #define MM(a, r, c) (((const float *)(a))[(r) * 4 + (c)])
@@ -128,6 +130,7 @@ typedef struct {
     int fog; float fs, fe, fd;                  /* fog per vertex: 0 no, 1 exp, 2 exp2, 3 linear, 4 the specular alpha; + 8 by distance */
     int nst, tci[8], ts[8], ttf[8]; int needcam, needn;
     int nplane; float plane[6][4]; float gx, gy;
+    int vs, nin; struct { VEL e; float *to; } in[16];                    /* a vertex shader: its inputs */
     int nl; const D3DLIGHT9 *l[RX_LIGHTS]; float lp[RX_LIGHTS][3], ld[RX_LIGHTS][3];       /* (from here on not cleared) */
 } TNL;
 
@@ -156,12 +159,17 @@ static void setup(RXDEV *d, const RXSRC *src, TNL *t)
     const RXSTATE *s = &d->s; int i, j, vb = (int)RS(D3DRS_VERTEXBLEND); D3DMATRIX inv;
     memset(t, 0, offsetof(TNL, l));
     pick(d, src, t);
-    t->nst = d->r.nst;
+    if (s->vs) {                                 /* a vertex shader does all of it */
+        signed char reg[64]; const RXDECL *e = s->decl;
+        t->vs = 1; t->rhw = 0; rx_vs_begin(d, ((RXSH *)s->vs)->prog, reg);
+        for (i = 0; i < e->n && t->nin < 16; i++) if (reg[i] >= 0 && e->e[i].Stream < 16 && src->p[e->e[i].Stream]) { VEL *v = &t->in[t->nin].e; v->p = src->p[e->e[i].Stream] + e->e[i].Offset; v->st = src->stride[e->e[i].Stream]; v->ty = e->e[i].Type; t->in[t->nin++].to = rx_vs_input(reg[i]); }
+    }
+    t->nst = d->r.ps ? 8 : d->r.nst;
     /* textures: which coordinates, generated or transformed how */
     for (i = 0; i < t->nst; i++) {
         t->ts[i] = (int)(s->tss[i][D3DTSS_TEXCOORDINDEX] & 7); t->tci[i] = (int)(s->tss[i][D3DTSS_TEXCOORDINDEX] >> 16);
         t->ttf[i] = (int)s->tss[i][D3DTSS_TEXTURETRANSFORMFLAGS];
-        if (!d->r.s[i].tex || d->r.s[i].set != i) { t->ts[i] = -1; continue; }          /* none, or an earlier stage's */
+        if (!(d->r.setmask >> i & 1)) { t->ts[i] = -1; continue; }          /* no texture, or an earlier stage's */
         if (!t->rhw && t->tci[i]) { t->needcam = 1; if (t->tci[i] != 2) t->needn = 1; }
     }
     t->gx = 7000.0f / RX_MAX((float)s->vp.Width * 0.5f, 1.0f); t->gy = 7000.0f / RX_MAX((float)s->vp.Height * 0.5f, 1.0f);
@@ -170,6 +178,10 @@ static void setup(RXDEV *d, const RXSRC *src, TNL *t)
         t->fog = (int)RS(D3DRS_FOGVERTEXMODE); if (t->rhw || t->fog < 1 || t->fog > 3) t->fog = 4;
         t->fs = asf(RS(D3DRS_FOGSTART)); t->fe = asf(RS(D3DRS_FOGEND)); t->fd = asf(RS(D3DRS_FOGDENSITY));
         if (t->fog != 4) { t->needcam = 1; if (RS(D3DRS_RANGEFOGENABLE)) t->fog |= 8; }
+    }
+    if (t->vs) {                                 /* clip planes are in its output's space */
+        for (i = 0; i < 6; i++) if (RS(D3DRS_CLIPPLANEENABLE) & (1UL << i)) memcpy(t->plane[t->nplane++], s->clip[i], 16);
+        t->needcam = t->needn = 0; return;
     }
     if (t->rhw) return;
     t->nblend = vb >= 1 && vb <= 3 ? vb + 1 : 1; t->nw = vb >= 1 && vb <= 3 ? vb : 0;
@@ -247,17 +259,37 @@ static void lit(const TNL *t, const D3DMATERIAL9 *m, const RXDEV *d, const float
     for (k = 0; k < 3; k++) { D[2 - k] = cl255(me[k] + ma[k] * am[k] + md[k] * df[k]); S[2 - k] = cl255(ms[k] * sp[k]); }
     D[3] = cl255(md[3]);
 }
-static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize)
+/* One vertex: where it is (part 1), what it looks like (part 2), or both (3).
+ * Of a level's vertices more than half belong to triangles outside of the
+ * picture or seen from behind; those never get to part 2. */
+static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize, int part)
 {
-    float p[4], c[4], N[3], cam[3], cd[4], cs[4], v[4]; int k, s; const DWORD *q;
-    cam[0] = cam[1] = cam[2] = 0;
-    get(t->pos.p + t->pos.st * i, t->pos.ty, p);
-    if (t->psz.p) { get(t->psz.p + t->psz.st * i, t->psz.ty, v); *psize = v[0]; }
-    if (t->rhw) { o->x = p[0]; o->y = p[1]; o->z = p[2]; o->q = p[3]; cam[0] = cam[1] = cam[2] = 0; N[0] = N[1] = N[2] = 0; }
-    else {
-        N[0] = N[1] = N[2] = 0;
+    float p[4], c[4], N[3], cam[3], cd[4], cs[4], v[4]; int k, s; const DWORD *q; const int blend = t->nblend > 1 || t->indexed;
+    if (t->vs) {
+        if (part == 2) return;
+        for (k = 0; k < t->nin; k++) get(t->in[k].e.p + t->in[k].e.st * i, t->in[k].e.ty, t->in[k].to);
+        rx_vs_run(o, psize);
+        for (s = 0; s < t->nst; s++) if (d->r.vproj[s]) { k = t->ttf[s] & 7; o->t[s][2] = o->t[s][k > 1 ? k - 1 : 3]; }
+        return;
+    }
+    if (part == 1 && !blend) {
+        get(t->pos.p + t->pos.st * i, t->pos.ty, p);
+        if (t->psz.p) { get(t->psz.p + t->psz.st * i, t->psz.ty, v); *psize = v[0]; }
+        if (t->rhw) { o->x = p[0]; o->y = p[1]; o->z = p[2]; o->q = p[3]; }
+        else if (t->pos.ty == 2) {               /* (its w is 1) */
+            const float *m = (const float *)&t->wvp;
+            o->x = p[0] * m[0] + p[1] * m[4] + p[2] * m[8] + m[12]; o->y = p[0] * m[1] + p[1] * m[5] + p[2] * m[9] + m[13];
+            o->z = p[0] * m[2] + p[1] * m[6] + p[2] * m[10] + m[14]; o->q = p[0] * m[3] + p[1] * m[7] + p[2] * m[11] + m[15];
+        } else xf4(&t->wvp, p[0], p[1], p[2], p[3], &o->x);
+        return;
+    }
+    cam[0] = cam[1] = cam[2] = 0; N[0] = N[1] = N[2] = 0;
+    if (part != 2 || t->needcam || blend) get(t->pos.p + t->pos.st * i, t->pos.ty, p);
+    if (t->psz.p && part != 2) { get(t->psz.p + t->psz.st * i, t->psz.ty, v); *psize = v[0]; }
+    if (t->rhw) { if (part != 2) { o->x = p[0]; o->y = p[1]; o->z = p[2]; o->q = p[3]; } }
+    else if (part != 2 || t->needcam || t->needn || blend) {
         if (t->needn && t->nrm.p) get(t->nrm.p + t->nrm.st * i, t->nrm.ty, v); else v[0] = v[1] = v[2] = 0;
-        if (t->nblend > 1 || t->indexed) {
+        if (blend) {
             float w[4], ix[4], sum = 0, a[4], b[3], n[3]; memset(p + 3, 0, 4);
             w[0] = 1; ix[0] = 0; ix[1] = 1; ix[2] = 2; ix[3] = 3;
             if (t->wgt.p) get(t->wgt.p + t->wgt.st * i, t->wgt.ty, w);
@@ -273,13 +305,14 @@ static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize)
             cam[0] = b[0]; cam[1] = b[1]; cam[2] = b[2];
             xf4(&d->s.xf[RXXF_PROJ], b[0], b[1], b[2], 1, c);
         } else {
-            xf4(&t->wvp, p[0], p[1], p[2], p[3], c);
+            if (part != 2) xf4(&t->wvp, p[0], p[1], p[2], p[3], c);
             if (t->needcam) { float a[4]; xf4(&t->wv[0], p[0], p[1], p[2], p[3], a); cam[0] = a[0]; cam[1] = a[1]; cam[2] = a[2]; }
             if (t->needn) xf3(&t->nm, v, N);
         }
         if (t->ncam) norm3(N);
-        o->x = c[0]; o->y = c[1]; o->z = c[2]; o->q = c[3];
+        if (part != 2) { o->x = c[0]; o->y = c[1]; o->z = c[2]; o->q = c[3]; }
     }
+    if (part == 1) return;                       /* (blended: the work is done twice, but only for what is seen) */
     /* colours */
     if (t->light) {
         if (t->dif.p) get(t->dif.p + t->dif.st * i, t->dif.ty, cd);
@@ -294,6 +327,7 @@ static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize)
         if (!t->spc.p) { o->s[0] = o->s[1] = o->s[2] = 0; o->s[3] = 255.0f; }
         else { get(t->spc.p + t->spc.st * i, t->spc.ty, cs); o->s[0] = cl255(cs[2]); o->s[1] = cl255(cs[1]); o->s[2] = cl255(cs[0]); o->s[3] = cl255(cs[3]); }
     }
+    o->sa = o->s[3];
     o->sc = (DWORD)rx_f2i(o->s[0]) | ((DWORD)rx_f2i(o->s[1]) << 8) | ((DWORD)rx_f2i(o->s[2]) << 16);
     if (t->fog && t->fog != 4) {
         float z = t->fog & 8 ? (float)sqrt(dot3(cam, cam)) : cam[2] < 0 ? -cam[2] : cam[2], f;
@@ -329,8 +363,8 @@ static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize)
             for (k = n + 1; k < 4; k++) v[k] = 0;
             xf4(&d->s.xf[RXXF_TEX + s], v[0], v[1], v[2], v[3], w); memcpy(v, w, sizeof v); n = cnt;
         }
-        if (d->r.proj[s]) v[2] = v[RX_MAX(n, 2) - 1];
-        u[0] = v[0]; u[1] = v[1]; u[2] = v[2];
+        if (d->r.vproj[s]) v[2] = v[RX_MAX(n, 2) - 1];
+        u[0] = v[0]; u[1] = v[1]; u[2] = v[2]; u[3] = v[3];
     }
 }
 
@@ -340,13 +374,21 @@ static void view(const RXDEV *d, RXV *v)
     const D3DVIEWPORT9 *p = &d->s.vp; float w = v->q != 0 ? 1.0f / v->q : 1.0f;
     v->x = (float)p->X + (1.0f + v->x * w) * (float)p->Width * 0.5f; v->y = (float)p->Y + (1.0f - v->y * w) * (float)p->Height * 0.5f;
     v->z = p->MinZ + v->z * w * (p->MaxZ - p->MinZ); v->q = w;
+    rx_fix_xy(v);
 }
+/* Which planes is it outside of?  Numbers above 0 can be compared by their
+ * bits, and a comparison of floats is dear on a slow FPU. */
 static DWORD outcode(const TNL *t, const RXV *v)
 {
-    float w = v->q; DWORD c = 0; int i;
-    if (v->x < -w) c |= 0x10000UL; if (v->x > w) c |= 0x20000UL; if (v->y < -w) c |= 0x40000UL; if (v->y > w) c |= 0x80000UL;
-    if (v->z < 0) c |= 1; if (v->z > w) c |= 2; if (w < 1e-6f) c |= 4;
-    if (v->x < -w * t->gx) c |= 8; if (v->x > w * t->gx) c |= 16; if (v->y < -w * t->gy) c |= 32; if (v->y > w * t->gy) c |= 64;
+    float w = v->q; DWORD c = 0; int i; const int *b = (const int *)&v->x; const int q = b[3], x = b[0] & 0x7FFFFFFF, y = b[1] & 0x7FFFFFFF, z = b[2];
+    if (q < 0x358637BD) {                        /* w below 0.000001 */
+        c = 4; if (v->x < -w) c |= 0x10000UL; if (v->x > w) c |= 0x20000UL; if (v->y < -w) c |= 0x40000UL; if (v->y > w) c |= 0x80000UL;
+        if (v->z < 0) c |= 1; if (v->z > w) c |= 2;
+    } else {
+        if (x > q) c |= b[0] < 0 ? 0x10000UL : 0x20000UL; if (y > q) c |= b[1] < 0 ? 0x40000UL : 0x80000UL;
+        if (z < 0) { if (z & 0x7FFFFFFF) c |= 1; } else if (z > q) c |= 2;
+    }
+    if (c) { if (v->x < -w * t->gx) c |= 8; if (v->x > w * t->gx) c |= 16; if (v->y < -w * t->gy) c |= 32; if (v->y > w * t->gy) c |= 64; }
     for (i = 0; i < t->nplane; i++) if (v->x * t->plane[i][0] + v->y * t->plane[i][1] + v->z * t->plane[i][2] + w * t->plane[i][3] < 0) c |= 128UL << i;
     return c;
 }
@@ -380,7 +422,7 @@ static void clipped(RXDEV *d, const TNL *t, const RXV *a, const RXV *b, const RX
         n = m; cur ^= 1;
         if (n < 3) return;
     }
-    for (i = 0; i < n; i++) { view(d, &p[cur][i]); if (d->r.flat) { p[cur][i].dc = dc; p[cur][i].sc = sc; } }
+    for (i = 0; i < n; i++) { p[cur][i].clip = 0; view(d, &p[cur][i]); if (p[cur][i].clip) return; if (d->r.solid) rx_fix_attr(&d->r, &p[cur][i]); if (d->r.flat) { p[cur][i].dc = dc; p[cur][i].sc = sc; } }
     for (i = 1; i + 1 < n; i++) rx_tri(&d->r, &p[cur][0], &p[cur][i], &p[cur][i + 1]);
 }
 
@@ -388,16 +430,17 @@ UINT rx_prim_verts(int prim, UINT n)
 {
     switch (prim) { case 1: return n; case 2: return n * 2; case 3: return n + 1; case 4: return n * 3; case 5: case 6: return n + 2; default: return 0; }
 }
-/* vertex i of the call, when the first triangle asks for it */
+/* vertex i of the call, when the first triangle asks for it: its place */
 static void one(RXDEV *d, const TNL *t, RXV *V, float *psz, BYTE *done, UINT i, UINT first, float size, int prim)
 {
     RXV *v = &V[i];
-    done[i] = 1; psz[i] = size; vertex(d, t, first + i, v, &psz[i]);
+    done[i] = 1; psz[i] = size; vertex(d, t, first + i, v, &psz[i], 1);
     if (t->rhw) {
         v->clip = 0;
-        if (v->x < -16000.0f) v->clip |= 0x10008UL; else if (v->x > 16000.0f) v->clip |= 0x20010UL;
-        if (v->y < -16000.0f) v->clip |= 0x40020UL; else if (v->y > 16000.0f) v->clip |= 0x80040UL;
+        if (v->x < -8000.0f) v->clip |= 0x10008UL; else if (v->x > 8000.0f) v->clip |= 0x20010UL;
+        if (v->y < -8000.0f) v->clip |= 0x40020UL; else if (v->y > 8000.0f) v->clip |= 0x80040UL;
         if (!(v->x == v->x) || !(v->y == v->y)) v->clip = 0xFFFFFFFFUL;
+        if (!v->clip) rx_fix_xy(v);
         return;
     }
     v->clip = outcode(t, v);
@@ -410,6 +453,12 @@ static void one(RXDEV *d, const TNL *t, RXV *V, float *psz, BYTE *done, UINT i, 
             if (q > 0) psz[i] *= (float)d->s.vp.Height * (float)sqrt(1.0f / q);
         }
     }
+}
+/* and what it looks like, when a triangle is really drawn */
+static void looks(RXDEV *d, const TNL *t, RXV *v, BYTE *done, UINT i, UINT first)
+{
+    float s; done[i] = 3; vertex(d, t, first + i, v, &s, 2);
+    if (d->r.solid) rx_fix_attr(&d->r, v);
 }
 static UINT ix(const void *idx, int isz, UINT i) { return !idx ? i : isz == 2 ? ((const WORD *)idx)[i] : ((const DWORD *)idx)[i]; }
 /* triangle i (corners a, b, c) and the next one as one rectangle */
@@ -428,8 +477,8 @@ static int quad(RXDEV *d, const TNL *t, int prim, UINT i, RXRS *r, RXV *V, float
     else if (prim == 5) { e[0] = ix(idx, isz, i) - minv; e[1] = ix(idx, isz, i + 1 + (i & 1)) - minv; e[2] = ix(idx, isz, i + 2 - (i & 1)) - minv; }
     else { e[0] = ix(idx, isz, i + 1) - minv; e[1] = ix(idx, isz, i + 2) - minv; e[2] = ix(idx, isz, 0) - minv; }
     v[0] = &V[a]; v[1] = &V[b]; v[2] = &V[c];
-    if (v[0]->x != v[1]->x && v[0]->y != v[1]->y && v[0]->x != v[2]->x && v[0]->y != v[2]->y) return 0;       /* (not upright) */
-    for (k = 0; k < 3; k++) { if (e[k] >= nv) return 0; if (!done[e[k]]) one(d, t, V, psz, done, e[k], minv + basev, size, prim); n[k] = &V[e[k]]; if (n[k]->clip & 0xFFFF) return 0; m[k] = 0; }
+    if (r->solid || (v[0]->X != v[1]->X && v[0]->Y != v[1]->Y && v[0]->X != v[2]->X && v[0]->Y != v[2]->Y)) return 0;       /* (not upright) */
+    for (k = 0; k < 3; k++) { if (e[k] >= nv) return 0; if (!done[e[k]]) one(d, t, V, psz, done, e[k], minv + basev, size, prim); n[k] = &V[e[k]]; if (n[k]->clip & 0xFFFF) return 0; if (done[e[k]] == 1) looks(d, t, &V[e[k]], done, e[k], minv + basev); m[k] = 0; }
     for (k = 0; k < 3; k++) {
         for (j = 0; j < 3; j++) if (!m[j] && same(r, v[k], n[j])) { m[j] = 1; break; }
         if (j == 3) { if (free1 >= 0) return 0; free1 = k; }
@@ -448,7 +497,7 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
     static TNL g_t; TNL *t = &g_t; RXV *V; float *psz; BYTE *done; UINT i, need; float size = asf(RS(D3DRS_POINTSIZE)); int e;
     if (!count) return D3D_OK;
     setup(d, src, t);
-    if (!t->pos.p) return D3DERR_INVALIDCALL;
+    if (!t->pos.p && !t->vs) return D3DERR_INVALIDCALL;
     if (idx) {                                   /* the range that is really used, not the one the program names */
         UINT n = rx_prim_verts(prim, count), lo = 0xFFFFFFFFUL, hi = 0, v;
         for (i = 0; i < n; i++) { v = isz == 2 ? ((const WORD *)idx)[i] : ((const DWORD *)idx)[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -469,19 +518,21 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
     if (d->vbufn < need) { rx_free(d->vbuf); d->vbuf = (BYTE *)rx_alloc(need + 1024); d->vbufn = d->vbuf ? need + 1024 : 0; if (!d->vbuf) return E_OUTOFMEMORY; }
     V = (RXV *)d->vbuf; psz = (float *)(V + nv); done = (BYTE *)(psz + nv); memset(done, 0, nv);
 #define NEED(i) if (!done[i]) one(d, t, V, psz, done, (i), minv + basev, size, prim)
+#define LOOKS(i) if (done[i] == 1) looks(d, t, &V[i], done, (i), minv + basev)
 #define VX(k) (ix(idx, isz, (k)) - minv)
     for (i = 0; i < count; i++) {
         UINT a, b, c; const RXV *p, *q, *w;
         switch (prim) {
-        case 1: a = VX(i); if (a >= nv) continue; NEED(a); if (!V[a].clip) { float s = psz[a], mx = asf(RS(D3DRS_POINTSIZE_MAX)), mn = asf(RS(D3DRS_POINTSIZE_MIN)); if (s > mx) s = mx; if (s < mn) s = mn; rx_point(&d->r, &V[a], s > 64 ? 64.0f : s); } continue;
+        case 1: a = VX(i); if (a >= nv) continue; NEED(a); if (!V[a].clip) LOOKS(a); if (!V[a].clip) { float s = psz[a], mx = asf(RS(D3DRS_POINTSIZE_MAX)), mn = asf(RS(D3DRS_POINTSIZE_MIN)); if (s > mx) s = mx; if (s < mn) s = mn; rx_point(&d->r, &V[a], s > 64 ? 64.0f : s); } continue;
         case 2: case 3:
             a = VX(prim == 2 ? i * 2 : i); b = VX(prim == 2 ? i * 2 + 1 : i + 1);
             if (a >= nv || b >= nv) continue;
             NEED(a); NEED(b);
             if (V[a].clip & V[b].clip) continue;
+            LOOKS(a); LOOKS(b);
             if (!((V[a].clip | V[b].clip) & 0xFFFF)) rx_line(&d->r, &V[a], &V[b]);
             else if (!t->rhw) {                  /* cut the line at each plane */
-                RXV s = V[a], f = V[b]; int k, out = 0; if (!(s.clip & 0xFFFF)) { vertex(d, t, (UINT)((long)(minv + a) + basev), &s, &size); } if (!(f.clip & 0xFFFF)) vertex(d, t, (UINT)((long)(minv + b) + basev), &f, &size);
+                RXV s = V[a], f = V[b]; int k, out = 0; if (!(s.clip & 0xFFFF)) { vertex(d, t, (UINT)((long)(minv + a) + basev), &s, &size, 3); } if (!(f.clip & 0xFFFF)) vertex(d, t, (UINT)((long)(minv + b) + basev), &f, &size, 3);
                 for (k = 0; k < 7 + t->nplane && !out; k++) { float da = pdist(t, k, &s), db = pdist(t, k, &f); RXV m; if (da < 0 && db < 0) out = 1; else if (da < 0) { lerpv(&m, &s, &f, da / (da - db)); s = m; } else if (db < 0) { lerpv(&m, &s, &f, da / (da - db)); f = m; } }
                 if (!out) { view(d, &s); view(d, &f); rx_line(&d->r, &s, &f); }
             }
@@ -491,19 +542,21 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
         case 6: a = VX(i + 1); b = VX(i + 2); c = VX(0); break;
         default: return D3DERR_INVALIDCALL;
         }
-        if (a >= nv || b >= nv || c >= nv) continue;
+        if (a >= nv || b >= nv || c >= nv || a == b || b == c || a == c) continue;        /* (strips are sewn together with triangles of no area) */
         NEED(a); NEED(b); NEED(c);
         p = &V[a]; q = &V[b]; w = &V[c];
         if (p->clip & q->clip & w->clip) continue;                     /* all outside of the same plane */
         if (!((p->clip | q->clip | w->clip) & 0xFFFF)) {
+            if (d->r.cull > 1) { __int64 s = cros(q->X - p->X, w->Y - p->Y, w->X - p->X, q->Y - p->Y); if (d->r.cull == 2 ? s >= 0 : s <= 0) continue; }        /* seen from behind */
+            LOOKS(a); LOOKS(b); LOOKS(c);
             if (i + 1 < count && prim >= 4 && quad(d, t, prim, i, &d->r, V, psz, done, idx, isz, basev, minv, nv, size, a, b, c)) { i++; continue; }
             rx_tri(&d->r, p, q, w); continue;
         }
         {
             /* corners that need no clipping were already put into the viewport: from the start again */
             RXV s[3]; const RXV *o[3]; UINT v[3]; int k; float dummy; DWORD code = (p->clip | q->clip | w->clip) & 0xFFFF;
-            o[0] = p; o[1] = q; o[2] = w; v[0] = a; v[1] = b; v[2] = c;
-            for (k = 0; k < 3; k++) if (o[k]->clip & 0xFFFF && !t->rhw) s[k] = *o[k]; else vertex(d, t, (UINT)((long)(minv + v[k]) + basev), &s[k], &dummy);
+            o[0] = p; o[1] = q; o[2] = w; v[0] = a; v[1] = b; v[2] = c; LOOKS(a); LOOKS(b); LOOKS(c);
+            for (k = 0; k < 3; k++) if (o[k]->clip & 0xFFFF && !t->rhw) s[k] = *o[k]; else vertex(d, t, (UINT)((long)(minv + v[k]) + basev), &s[k], &dummy, 3);
             if (t->rhw) {                        /* far outside of the screen: back to clip space */
                 const D3DVIEWPORT9 *vp = &d->s.vp;
                 for (k = 0; k < 3; k++) { float W = s[k].q != 0 ? 1.0f / s[k].q : 1.0f, X = s[k].x, Y = s[k].y; if (!(X == X) || !(Y == Y)) break; s[k].x = ((X - vp->X) / (vp->Width * 0.5f) - 1) * W; s[k].y = (1 - (Y - vp->Y) / (vp->Height * 0.5f)) * W; s[k].z *= W; s[k].q = W; }

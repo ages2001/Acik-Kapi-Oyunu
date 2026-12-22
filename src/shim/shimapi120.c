@@ -73,6 +73,7 @@ FWD(DirectPlayEnumerateW, (void *cb, void *c), (cb, c), (void)0, RX_DPERR_NOSP)
 FWD(DirectPlayLobbyCreateA, (const GUID *g, void **o, void *u, void *d, DWORD n), (g, o, u, d, n), NUL(o), RX_DPERR_NOSP)
 FWD(DirectPlayLobbyCreateW, (const GUID *g, void **o, void *u, void *d, DWORD n), (g, o, u, d, n), NUL(o), RX_DPERR_NOSP)
 REXAPI void *WINAPI rex_Direct3DCreate9(UINT sdk) { typedef void *(WINAPI *P)(UINT); P f = (P)dx("Direct3DCreate9"); return f ? f(sdk) : NULL; }
+REXAPI void *WINAPI rex_Direct3DShaderValidatorCreate9(void) { typedef void *(WINAPI *P)(void); P f = (P)dx("Direct3DShaderValidatorCreate9"); return f ? f() : NULL; }
 REXAPI void *WINAPI rex_Direct3DCreate8(UINT sdk) { typedef void *(WINAPI *P)(UINT); P f = (P)dx("Direct3DCreate8"); return f ? f(sdk) : NULL; }
 
 /* The DirectX classes, which have no entry in the registry: their class

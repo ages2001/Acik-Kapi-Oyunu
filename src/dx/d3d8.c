@@ -117,6 +117,9 @@ static void caps(BYTE *o)
     c.Caps2 |= 0x80000UL; c.Caps3 = 0x20;                            /* CANRENDERWINDOWED; ALPHA_FULLSCREEN_FLIP_OR_DISCARD */
     c.PrimitiveMiscCaps &= 0xFFF; c.RasterCaps = (c.RasterCaps & 0x7FFFFFUL) | 0x4000;        /* ZBIAS instead of DEPTHBIAS */
     c.SrcBlendCaps &= 0x1FFF; c.DestBlendCaps &= 0x1FFF; c.StencilCaps &= 0xFF; c.VertexProcessingCaps &= 0x7F;
+    if ((c.VertexShaderVersion & 0xFFFF) > 0x101) c.VertexShaderVersion = 0xFFFE0101UL;
+    if (c.MaxVertexShaderConst > 96) c.MaxVertexShaderConst = 96;
+    if ((c.PixelShaderVersion & 0xFFFF) > 0x104) c.PixelShaderVersion = 0xFFFF0104UL;
     memcpy(o, &c, CAPS8);
 }
 static HRESULT WINAPI d_GetDeviceCaps(RXDEV *d, BYTE *c) { (void)d; if (!c) return BAD; caps(c); return D3D_OK; }
