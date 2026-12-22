@@ -127,7 +127,7 @@ static int winusb323(DUTREE *u)
     return ok;
 }
 const char *du_letters(int slot) { return slot >= 0 && slot < DU_SLOT ? g_wlet[slot] : ""; }
-void du_hasletters(int dev, const char *let) { int i; for (i = 0; i < g_u.nslot; i++) if (g_u.s[i].dev == dev && !g_wlet[i][0]) lstrcpynA(g_wlet[i], let, sizeof g_wlet[i]); }
+void du_hasletters(int dev, const char *let) { int i; for (i = 0; i < g_u.nslot; i++) if (g_u.s[i].dev == dev && !g_wlet[i][0]) rexl_strcpyn(g_wlet[i], let, sizeof g_wlet[i]); }
 /* the device behind an entry of WINUSB's in the registry, "WINUSB\VID_46F4&PID_0001\B00D03F0P1"; -1 */
 int du_byname(const char *name)
 { int i, n, k = 0; for (i = 0; name[i]; i++) if (name[i] == '\\' || name[i] == '&') k = i + 1; for (i = 0; i < DU_DEV; i++) if (g_u.d[i].on && g_wpath[i][0]) { n = lstrlenA(g_wpath[i]); if (!rexl_strnicmp(g_wpath[i], name + k, (size_t)n) && (!name[k + n] || lstrlenA(name + k) == n + 2)) return i; } return -1; }       /* (its disk's entry has two figures more, the unit) */
