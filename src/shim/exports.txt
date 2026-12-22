@@ -3872,6 +3872,17 @@ GetSaveFileNameW                         rex_GetSaveFileNameW
 GetSaveFileNameA                         rex_GetSaveFileNameA
 # shimapi156.c: the Explorer's Open and Save dialogs on NT 3.x
 CommDlgExtendedError                     rex_CommDlgExtendedError
+# shimapi190.c: ICMP echo and TransmitFile
+IcmpCreateFile                           rex_IcmpCreateFile
+IcmpCloseHandle                          rex_IcmpCloseHandle
+IcmpSendEcho                             rex_IcmpSendEcho
+IcmpSendEcho2                            rex_IcmpSendEcho2
+IcmpSendEcho2Ex                          rex_IcmpSendEcho2Ex
+IcmpParseReplies                         rex_IcmpParseReplies
+Icmp6CreateFile                          rex_Icmp6CreateFile
+Icmp6SendEcho2                           rex_Icmp6SendEcho2
+Icmp6ParseReplies                        rex_Icmp6ParseReplies
+TransmitFile                             rex_TransmitFile
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -5555,7 +5566,6 @@ ICImageDecompress                                rexb_ICImageDecompress
 ICOpenFunction                                   rexb_ICOpenFunction
 ICSeqCompressFrame                               rexb_ICSeqCompressFrame
 ICSeqCompressFrameStart                          rexb_ICSeqCompressFrameStart
-TransmitFile                                     rexb_TransmitFile
 NCryptCreateClaim                                rexb_NCryptCreateClaim
 NCryptDeriveKey                                  rexb_NCryptDeriveKey
 NCryptEnumAlgorithms                             rexb_NCryptEnumAlgorithms

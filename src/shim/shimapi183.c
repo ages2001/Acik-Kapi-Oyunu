@@ -48,7 +48,7 @@
  *
  * Not there: IPv6, sockets shared between processes (WSADuplicateSocket),
  * keep-alive times per socket, DisconnectEx with TF_REUSE_SOCKET,
- * WSASendMsg / WSARecvMsg, TransmitFile, quality of service.
+ * WSASendMsg / WSARecvMsg, quality of service.  (TransmitFile: shimapi190.c)
  *
  * On a system with WS2_32.DLL nothing here is bound (rexh_sock11() in
  * rexhost.h); the Winsock 2 names then lead to the system's.
@@ -277,6 +277,8 @@ static int wait183(SOCK r, int w, DWORD ms)
     n = HF(PI_SEL, H_select)(0, w ? NULL : &a, w ? &a : NULL, w == 2 ? &x : NULL, ms == INFINITE ? NULL : &t);
     return n > 0 ? 1 : n;
 }
+
+int rexsh_sock_wait_write(SOCK s, DWORD ms) { init183(); return wait183(real183(s), 1, ms); }         /* shimapi190.c */
 
 /* ---- the thread with the window ------------------------------------------ */
 #define MSG0 (WM_USER + 0x200)
@@ -1297,12 +1299,14 @@ static BOOL WINAPI disconnectex183(SOCK s, LPOVERLAPPED ov, DWORD fl, DWORD resv
 }
 
 /* ---- WSAIoctl ------------------------------------------------------------- */
+BOOL WINAPI rex_TransmitFile(SOCK s, HANDLE f, DWORD n, DWORD per, LPOVERLAPPED ov, void *b, DWORD fl);      /* shimapi190.c */
 REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, DWORD nout, DWORD *ret, LPOVERLAPPED ov, CROUT cr)
 {
     typedef int (WINAPI *P)(SOCK, DWORD, void *, DWORD, void *, DWORD, DWORD *, LPOVERLAPPED, CROUT);
     static const GUID gCon = { 0x25A207B9, 0xDDF3, 0x4660, { 0x8E, 0xE9, 0x76, 0xE5, 0x8C, 0x74, 0x06, 0x3E } };
     static const GUID gAcc = { 0xB5367DF1, 0xCBAC, 0x11CF, { 0x95, 0xCA, 0x00, 0x80, 0x5F, 0x48, 0xA1, 0x92 } };
     static const GUID gAdr = { 0xB5367DF2, 0xCBAC, 0x11CF, { 0x95, 0xCA, 0x00, 0x80, 0x5F, 0x48, 0xA1, 0x92 } };
+    static const GUID gTrf = { 0xB5367DF0, 0xCBAC, 0x11CF, { 0x95, 0xCA, 0x00, 0x80, 0x5F, 0x48, 0xA1, 0x92 } };
     static const GUID gDis = { 0x7FDA2E11, 0x8630, 0x436F, { 0xA0, 0x31, 0xF5, 0x36, 0xA6, 0xEE, 0xC1, 0x57 } };
     P h = (P)ws2_183("WSAIoctl"); int e = 0; DWORD n = 0;
     if (h) return h(s, c, in, nin, out, nout, ret, ov, cr);
@@ -1322,6 +1326,7 @@ REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, 
         else if (!memcmp(in, &gAcc, 16)) f = (FARPROC)rex_AcceptEx;
         else if (!memcmp(in, &gAdr, 16)) f = (FARPROC)rex_GetAcceptExSockaddrs;
         else if (!memcmp(in, &gDis, 16)) f = (FARPROC)disconnectex183;
+        else if (!memcmp(in, &gTrf, 16)) f = (FARPROC)rex_TransmitFile;
         if (!f) { e = E_INVAL; break; }
         *(FARPROC *)out = f; n = sizeof(FARPROC);
         break; }

@@ -2006,15 +2006,6 @@ iphlpapi.dll   GetSessionCompartmentId                      return type NET_IF_C
 iphlpapi.dll   GetTcpStatisticsEx2                          no prototype in the headers
 iphlpapi.dll   GetUdpStatisticsEx2                          no prototype in the headers
 iphlpapi.dll   GetWPAOACSupportLevel                        no prototype in the headers
-iphlpapi.dll   Icmp6CreateFile                              no prototype in the headers
-iphlpapi.dll   Icmp6ParseReplies                            no prototype in the headers
-iphlpapi.dll   Icmp6SendEcho2                               no prototype in the headers
-iphlpapi.dll   IcmpCloseHandle                              no prototype in the headers
-iphlpapi.dll   IcmpCreateFile                               no prototype in the headers
-iphlpapi.dll   IcmpParseReplies                             no prototype in the headers
-iphlpapi.dll   IcmpSendEcho                                 no prototype in the headers
-iphlpapi.dll   IcmpSendEcho2                                no prototype in the headers
-iphlpapi.dll   IcmpSendEcho2Ex                              no prototype in the headers
 iphlpapi.dll   InitializeCompartmentEntry                   no prototype in the headers
 iphlpapi.dll   InitializeIpForwardEntry                     returns void
 iphlpapi.dll   InitializeIpInterfaceEntry                   returns void

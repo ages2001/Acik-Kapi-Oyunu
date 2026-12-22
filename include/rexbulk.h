@@ -459,7 +459,7 @@ static const char *const REX_BULK_APIS[] = {
     "MsiViewClose", "MsiViewGetColumnInfo", "MsiViewModify", "DrawDibStart", "DrawDibStop",
     "GetOpenFileNamePreviewA", "GetOpenFileNamePreviewW", "GetSaveFileNamePreviewA",
     "GetSaveFileNamePreviewW", "ICCompressorChoose", "ICImageCompress", "ICImageDecompress", "ICOpenFunction",
-    "ICSeqCompressFrame", "ICSeqCompressFrameStart", "TransmitFile", "NCryptCreateClaim", "NCryptDeriveKey",
+    "ICSeqCompressFrame", "ICSeqCompressFrameStart", "NCryptCreateClaim", "NCryptDeriveKey",
     "NCryptEnumAlgorithms", "NCryptEnumStorageProviders", "NCryptIsAlgSupported", "NCryptKeyDerivation",
     "NCryptNotifyChangeKey", "NCryptSecretAgreement", "NCryptVerifyClaim", "I_NetLogonControl",
     "I_NetLogonControl2", "NetAddAlternateComputerName", "NetAddServiceAccount", "NetAlertRaise",

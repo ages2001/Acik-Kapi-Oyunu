@@ -1525,9 +1525,14 @@ static int in_use(const char *bdir, const char *base, const char *tmp, const cha
  * the linkers' standard addresses is moved while it is patched.  From 3C000000h
  * down, as in REXSETUP - in the order in which they are prepared.
  * REXBASE.INI in the _REX folder of the program's uppermost prepared folder
- * lists address and size of each; a DLL prepared again keeps its place. */
-#define PB_TOP    0x3C000000UL
-#define PB_BOTTOM 0x12000000UL
+ * lists address and size of each; a DLL prepared again keeps its place.
+ * The DLLs of RetroExtender's own folder (REXDW.DLL and what it needs) are
+ * loaded into any program: they have the range above, where REXSHIM.DLL and
+ * its neighbours are linked to (build.sh: 3C000000h to 3C6FFFFFh). */
+#define PB_TOP     0x3C000000UL
+#define PB_BOTTOM  0x12000000UL
+#define PB_OTOP    0x40000000UL
+#define PB_OBOTTOM 0x3C700000UL
 static const char *pb_hex(const char *q, unsigned long *v)
 {
     for (*v = 0; (*q >= '0' && *q <= '9') || (*q >= 'A' && *q <= 'F'); q++) *v = *v * 16 + (unsigned long)(*q <= '9' ? *q - '0' : *q - 'A' + 10);
@@ -1547,16 +1552,17 @@ static const char *pb_line(const char *q, const char **nm, int *nl, unsigned lon
     }
     return NULL;
 }
-static unsigned long prep_base(const char *file, const char *path, const char *dir)
+static unsigned long prep_base(const char *file, const char *path, const char *dir, const char *instdir)
 {
     char ini[MAX_PATH], top[MAX_PATH], t[MAX_PATH], t2[MAX_PATH], line[MAX_PATH + 40], *txt = NULL; const char *rel, *q, *nm;
-    unsigned long base, size, need, at, b, z, same = 0, samez = 0; int fl, i, nl, hit, dll; HANDLE h; DWORD n = 0, sz = 0;
+    unsigned long base, size, need, at, b, z, same = 0, samez = 0, hi = PB_TOP, lo = PB_BOTTOM; int fl, i, nl, hit, dll, own = !rex_stricmp(dir, instdir); HANDLE h; DWORD n = 0, sz = 0;
     if (LOBYTE(LOWORD(GetVersion())) >= 6) return 0;                     /* (moved once for all processes there) */
     if (rexpe_span(file, &base, &size, &fl) != REXPE_OK || (fl & REXPE_SPAN_64) || !(fl & REXPE_SPAN_X86) || !size || rexpe_managed(file)) return 0;
     dll = (fl & REXPE_SPAN_DLL) != 0;
+    if (own) { hi = PB_OTOP; lo = PB_OBOTTOM; }
     rex_strlcpy(top, dir, MAX_PATH);                                     /* a plug-in's folder: the program's list */
     rex_strlcpy(t, dir, MAX_PATH);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < (own ? 1 : 5); i++) {
         rex_path_join(t, "_REX", t2, MAX_PATH); rex_path_join(t2, "REXBASE.INI", ini, MAX_PATH);
         if (GetFileAttributesA(ini) != 0xFFFFFFFF) { rex_strlcpy(top, t, MAX_PATH); break; }
         rex_dirname(t, t2, MAX_PATH);
@@ -1575,21 +1581,21 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
     need = (size + (size >> 7) + 0x2FFFFUL) & ~0xFFFFUL;                /* (with room for REX's section) */
     for (q = txt; (q = pb_line(q, &nm, &nl, &b, &z)) != NULL; )
         if (nl == lstrlenA(rel) && !rexl_strnicmp(nm, rel, nl)) { same = b; samez = z; }
-    if (same && samez >= need) { free(txt); return dll && same != base ? same : 0; }          /* its place from before */
+    if (same && samez >= need && (!own || same >= PB_OBOTTOM)) { free(txt); return dll && same != base ? same : 0; }          /* its place from before */
     at = base & ~0xFFFFUL;
     if (dll && (fl & REXPE_SPAN_MOVABLE)) {
         /* its own address when its maker chose one and it is free, else the first room from the top */
-        hit = base == 0x10000000UL || base == 0x11000000UL || base < 0x01000000UL;
+        hit = base == 0x10000000UL || base == 0x11000000UL || base < 0x01000000UL || (own && base < PB_TOP);
         for (q = txt; !hit && (q = pb_line(q, &nm, &nl, &b, &z)) != NULL; ) if (at < b + z && b < at + need) hit = 1;
         if (hit) {
-            at = PB_TOP - need;
+            at = hi - need;
             do {
                 hit = 0;
                 for (q = txt; (q = pb_line(q, &nm, &nl, &b, &z)) != NULL; )
-                    if (at < b + z && b < at + need) { if (b < need + PB_BOTTOM) { free(txt); return 0; } at = b - need; hit = 1; }
+                    if (at < b + z && b < at + need) { if (b < need + lo) { free(txt); return 0; } at = b - need; hit = 1; }
             } while (hit);
         }
-        if (at < PB_BOTTOM && at != base) { free(txt); return 0; }
+        if (at < lo && at != base) { free(txt); return 0; }
     }
     free(txt);
     CreateDirectoryA(t2, NULL);
@@ -1696,7 +1702,7 @@ again:
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
     rexpe_set_keeptail(renew);
-    {   unsigned long nb = prep_base(renew ? backup : path, path, dir);
+    {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
         rexpe_set_base(nb);
     }
