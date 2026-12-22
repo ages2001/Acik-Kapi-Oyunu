@@ -37,6 +37,26 @@ void rx_free(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
 int rx_f2i(double v) { int r; __asm__ __volatile__ ("fistpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
 #endif
 
+/* SSE2: the processor has it, and an instruction of it runs.  (Without the
+ * system's help - Windows before 98 and 2000, unless WINSIMD is there - it is
+ * an invalid instruction.) */
+#ifdef __WATCOMC__
+static DWORD features(void);
+#pragma aux features = "pushfd" "pop eax" "mov ecx,eax" "xor eax,200000h" "push eax" "popfd" "pushfd" "pop eax" "xor eax,ecx" "test eax,200000h" "mov edx,0" "jz none" "mov eax,1" "cpuid" "none:" value [edx] modify exact [eax ebx ecx edx];
+static void tryit(void);
+#pragma aux tryit = 0x66 0x0F 0xEF 0xC0 /* pxor xmm0, xmm0 */ modify exact [];
+int rx_has_sse2(void)
+{
+    static int n = -1;
+    if (n >= 0) return n;
+    n = 0; if (!(features() & 0x04000000UL)) return 0;
+    _try { tryit(); n = 1; } _except (EXCEPTION_EXECUTE_HANDLER) { n = 0; }
+    return n;
+}
+#else
+int rx_has_sse2(void) { return 0; }
+#endif
+
 /* REX_TRACE=<file>: lines beside REXCORE's */
 void rx_log(const char *fmt, ...)
 {

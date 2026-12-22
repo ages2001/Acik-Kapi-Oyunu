@@ -30,7 +30,7 @@ typedef struct RXLEV {                  /* one image: a texture level, a render 
 } RXLEV;
 #define RX_LEVELS 13
 typedef struct RXTEX {                  /* what the rasteriser knows of a texture */
-    RXLEV lev[6][RX_LEVELS]; int nlev, nface, keyed; DWORD fmt; const DWORD *pal;
+    RXLEV lev[6][RX_LEVELS]; int nlev, nface, keyed, vol; DWORD fmt; const DWORD *pal;      /* vol: a volume with that many slices, one below the other in each level */
 } RXTEX;
 int  rx_lev_init(RXLEV *l, DWORD fmt, int w, int h);          /* memory for it; 0 = none */
 void rx_lev_free(RXLEV *l);
@@ -84,6 +84,7 @@ typedef struct RXRS {
     int fog, fogm; DWORD fogc; float fs, fe, fd;               /* fog: 1 factor from the vertex, 2 from w, 3 from z */
     int spec, needs, flat, cull, fill, needa, ptsprite;        /* needs: some step reads the specular colour */
     int proj[8], anyproj;               /* coordinate set divided by its third value at every pixel */
+    const void *sm; RXLEV *rtx[3]; DWORD cwmx[3];                      /* a pixel shader 2.0 or later (dxsm.c) draws everything itself; targets 1 to 3 */
     const void *ps; int asa, raw[8], rawat, setmask, vproj[8];         /* a pixel shader (dxps.c): where the specular alpha and coordinates as plain vectors start; which outputs t[] of a vertex are wanted; those whose last value is the divisor */
     int nst, ckey; RXSTG s[8]; DWORD tf;                       /* ckey: some stage has a colour key */
     int used[8], nused;                 /* texture coordinate sets in use */
@@ -124,6 +125,11 @@ void rx_sample_at(RXRS *r, int s, const int *U, const int *V, DWORD *o, int n); 
 DWORD rx_sample_dir(RXRS *r, int s, float x, float y, float z);                                  /* ... of a cube, in that direction */
 float rx_fogf(const RXRS *r, float w);                        /* 0 all fog .. 1 none, at depth w */
 #define RX_ZSCALE 2147483391.0                                /* depth 1; the upper half of zc, zx, zy, Z, dZ counts these */
+extern int rx_counting; extern DWORD rx_drawn;                 /* occlusion queries that are open; pixels drawn while there are any */
+/* for dxsm.c */
+extern void (*rx_tri_sm)(RXRS *r, const RXV *a, const RXV *b, const RXV *c); extern void (*rx_dot_sm)(RXRS *r, const RXV *v, int x, int y);
+void rx_edge(const RXV *a, const RXV *b, int y, int *X, int *dX); void rx_zsetup(RXRS *r, const RXV *a, const RXV *b, const RXV *c); void rx_zone(RXRS *r, float z);
+int  rx_cmpf(int f, DWORD a, DWORD b); BYTE rx_sop(int op, BYTE v, int ref); void rx_out32(const RXRS *r, DWORD *d, const DWORD *c, const BYTE *m, int n);
 void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st);  /* flags: 1 target 2 depth 4 stencil */
 
 /* ---- the objects of both Direct3D versions ------------------------------- */
@@ -168,7 +174,7 @@ typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags
 struct RXDEV {
     RXOBJ o; int ver; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
     RXSTATE s; RXSBLK *rec;                     /* rec: Begin/EndStateBlock is recording */
-    RXSWAP *sw; RXSURF *rt, *ds, *autods; RXRS r; int dirty, scene;
+    RXSWAP *sw; RXSURF *rt, *rtx[3], *ds, *autods; RXRS r; int dirty, scene;
     struct RXPAL **pals; int npal, curpal; DWORD palx[256], palseq;  /* texture palettes (0 to 65535); palx: none set */
     BYTE *vbuf; DWORD vbufn;                    /* transformed vertices */
     D3DGAMMARAMP *gamma; int cursor; void *own; /* the front end's */
@@ -191,6 +197,7 @@ int rx_can_target(DWORD f); int rx_can_texture(DWORD f);
 RXDECL *rx_decl(RXDEV *d, const D3DVERTEXELEMENT9 *e, int n, DWORD fvf, const void *vt);
 void rx_tss_smp(RXDEV *d, DWORD s, DWORD n, DWORD v);          /* Direct3D 6 to 8: filters and addressing are texture stage states */
 RXSURF *rx_surf(RXDEV *d, DWORD fmt, UINT w, UINT h, DWORD usage, DWORD pool, int lockable, const void *vt);
+HRESULT rx_vol_new(RXDEV *d, UINT w, UINT h, UINT dp, UINT n, DWORD usage, DWORD fmt, DWORD pool, const void *vt, RXT **out);
 HRESULT rx_tex_new(RXDEV *d, int cube, UINT w, UINT h, UINT n, DWORD usage, DWORD fmt, DWORD pool, const void *vt, RXT **out);
 RXSURF *rx_tex_surf(RXT *t, int face, UINT lv, const void *vt);
 HRESULT rx_lock(RXLEV *l, D3DLOCKED_RECT *o, const RECT *r);
@@ -218,10 +225,13 @@ void rx_rec_draw(RXDEV *d, int prim, UINT count, const RXSRC *s, const void *idx
 /* dxsh.c: vertex and pixel shaders */
 struct RXSH {
     RXOBJ o; int ps; DWORD handle; DWORD *fn; int nfn;      /* fn: the tokens, nfn DWORDs with the end mark; NULL: a declaration only (Direct3D 8) */
-    RXDECL *decl; DWORD *dtok; int ndtok; BYTE reg[32]; float c[96][4]; BYTE cset[96]; void *prog;         /* Direct3D 8: the declaration belongs to it; reg: input register of its elements; constants set with it */
+    RXDECL *decl; DWORD *dtok; int ndtok; BYTE reg[32]; float c[96][4]; BYTE cset[96]; void *prog, *sm;         /* Direct3D 8: the declaration belongs to it; reg: input register of its elements; constants set with it */
     RXSH *next;
 };
 HRESULT rx_sh_new(RXDEV *d, int ps, const DWORD *fn, const void *vt, RXSH **o);
 RXSH *rx_sh_find(RXDEV *d, int ps, DWORD handle);
 void rx_sh_free(RXSH *s);                                     /* what it has besides itself */
+/* dxsm.c: version 2 and 3 */
+void *rx_sm_make(const DWORD *fn, int n); void rx_sm_free(void *p); int rx_sm_is(const void *p, int vs); int rx_sm_format(DWORD f); int rx_sm_ready(void); extern int rx_smlevel;     /* rx_smlevel: the shader version offered, 0 11 14 20 30 */
+void rx_sm_begin(RXDEV *d); void rx_sm_vbegin(RXDEV *d, const void *p, signed char *reg); float *rx_sm_vinput(int reg, int c); void rx_sm_vrun(const void *p, RXV *o, float *psize, int n, int fixed);
 #endif
