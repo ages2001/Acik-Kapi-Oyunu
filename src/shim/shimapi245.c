@@ -58,7 +58,7 @@ typedef struct { DWORD s; WORD n; void *p; } PKT245;                      /* Int
 typedef struct {
     HANDLE h; int kind;                                                   /* 1 a hard disk (unit 80h ...), 2 a drive (unit 0 = A:) */
     int unit, ext, fat32; DWORD acc, bps, heads, secs, locked; LONGLONG pos, size;     /* size in bytes; ext: Int 13h functions 42h - 48h */
-    int raw, haslet; DWORD let;                                           /* raw: 1 + the driver's index (WINUSB), 0: a disk of the BIOS; let: the drive letters on it */
+    int raw, haslet, news; DWORD let;                                           /* raw: 1 + the driver's index (WINUSB), 0: a disk of the BIOS; let: the drive letters on it; news: 1 written to */
 } DK245;
 #define MAX245 32
 static DK245 g_dk[MAX245];
@@ -343,6 +343,33 @@ static int own245(DK245 *d)
     }
     return 0;
 }
+/* The system mounts a drive once and keeps where its tables are.  When somebody has written another file system
+ * there, it goes on with the old places (measured on 95: a stick an image was written to showed rubbish, and
+ * writing would have spoilt it).  It looks again after the lock FORMAT takes: level 0, and level 0 once more
+ * with "for formatting" (DX = 4).  Refused while files are open there: nothing is done then. */
+static void remount245(HANDLE vw, int unit)
+{
+    DIOC245 r; DK245 v; int fat32, n = 0, k;
+    memset(&v, 0, sizeof v); v.h = vw; v.kind = 2; v.unit = unit;
+    if (lock245(&v, 0, 1)) for (n = 1, fat32 = 1; fat32 >= 0 && n < 2; fat32--) {
+        memset(&r, 0, sizeof r); r.eax = 0x440D; r.ecx = fat32 ? 0x484AUL : 0x084AUL; r.ebx = (DWORD)unit + 1; r.edx = 4;
+        if (dioc245(vw, 1, &r)) n = 2;
+    }
+    forget245(unit);
+    for (k = 0; k < n; k++) lock245(&v, 0, 0);
+    rexsh_trace(n == 2 ? "drive: mounted again" : "drive: not mounted again (files are open there?)", "", (DWORD)unit, (DWORD)n);
+}
+static void news245(DK245 *d)                                             /* what was written is there: the drives it is on are looked at again */
+{
+    DWORD m; int L;
+    if (!d->news || !ready245()) return;
+    d->news = 0; m = d->kind == 2 ? 1UL << d->unit : let245(d);
+    for (L = 2; L < 26; L++) if ((m >> L) & 1) {
+        int i, held = 0;
+        for (i = 0; i < MAX245; i++) if (g_dk[i].h && g_dk[i].locked && ((g_dk[i].kind == 2 && g_dk[i].unit == L) || (g_dk[i].kind == 1 && ((let245(&g_dk[i]) >> L) & 1)))) { held = 1; g_dk[i].news = 1; }      /* (when that lock is given back) */
+        if (!held) remount245(d->h, L);
+    }
+}
 /* FSCTL_LOCK_VOLUME: level 0, nobody else reads or writes; refused while a file is open there.  On a disk of the
  * BIOS's the lock of the disk, on one of the driver's that of each drive on it. */
 static int hold245(DK245 *d, int on)
@@ -379,6 +406,7 @@ static int rawlock245(DK245 *d, int on)
 static int sectors245(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)
 {
     DWORD k, most = BUF245 / d->bps; int lv = 0, ok = 1;
+    if (write && (d->kind == 1 ? at + n > 1 : !at)) d->news = 1;           /* (a disk's first sector alone changes no drive) */
     if (d->raw) {
         if (write && !rawlock245(d, 1)) { SetLastError(ERROR_ACCESS_DENIED); return 0; }
         ok = raw_rw(d, at, n, b, write);
@@ -515,7 +543,7 @@ void rexsh_dk9_close(HANDLE h)
     if (!g_dk245n) return;
     IN245
     d = find245(h);
-    if (d) { if (d->locked == 1) hold245(d, 0); d->h = NULL; if (!InterlockedDecrement(&g_dk245n)) gone245(); }
+    if (d) { if (d->locked == 1) hold245(d, 0); d->locked = 0; news245(d); d->h = NULL; if (!InterlockedDecrement(&g_dk245n)) gone245(); }
     OUT245
     SetLastError(e);
 }
@@ -711,9 +739,9 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         for (i = 0; i < MAX245; i++) if (g_dk[i].h && g_dk[i].locked && g_dk[i].kind == d->kind && g_dk[i].unit == d->unit) e = ERROR_ACCESS_DENIED;
         if (!e) { if (own245(d)) d->locked = 2; else if (hold245(d, 1)) d->locked = 1; else e = ERROR_ACCESS_DENIED; }      /* 2: the program holds the disk (or the drive on it) already; a disk can be locked as on Windows NT, which has a file system for it, "raw" */
         break;
-    case 0x0009001CUL: if (!d->locked) e = ERROR_NOT_LOCKED; else { if (d->locked == 1) hold245(d, 0); d->locked = 0; } break;   /* FSCTL_UNLOCK_VOLUME */
+    case 0x0009001CUL: if (!d->locked) e = ERROR_NOT_LOCKED; else { if (d->locked == 1) hold245(d, 0); d->locked = 0; news245(d); } break;   /* FSCTL_UNLOCK_VOLUME */
     case 0x00090020UL: case 0x00070140UL:                                         /* FSCTL_DISMOUNT_VOLUME, IOCTL_DISK_UPDATE_PROPERTIES: nothing of it stays in the caches */
-        if (d->kind == 2 && d->unit > 1 && !cd && ready245()) forget245(d->unit); else if (d->kind == 1) d->haslet = 0;
+        if (d->kind == 2 && d->unit > 1 && !cd && ready245()) forget245(d->unit); else if (d->kind == 1) { news245(d); d->haslet = 0; }
         break;
     case 0x00090028UL: case 0x00070024UL:                                         /* FSCTL_IS_VOLUME_MOUNTED, IOCTL_DISK_IS_WRITABLE */
     case 0x002D4800UL: case 0x002D0800UL: case 0x00074800UL: break;                  /* IOCTL_STORAGE_CHECK_VERIFY, 2, IOCTL_DISK_CHECK_VERIFY */
