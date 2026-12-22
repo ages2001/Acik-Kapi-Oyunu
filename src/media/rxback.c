@@ -128,10 +128,12 @@ struct deco                                /* a decoder and what follows it */
     INT64 pts, dur;                        /* of the frame, 100 ns; AV_NOPTS_VALUE */
     INT64 next;                            /* where the one after it begins, for frames without a time */
     INT64 late;                            /* pictures before this time are too late to be seen (notify_qos) */
+    int seek_frame;                        /* MPEG sound: look for the first frame, at most in so many packets */
     int skipping; unsigned given, tardy;   /* pictures (for the trace) */
     bool video, key_seen;
 };
 
+static bool is_mpa(enum AVCodecID id) { return id == AV_CODEC_ID_MP1 || id == AV_CODEC_ID_MP2 || id == AV_CODEC_ID_MP3; }
 static void deco_close(struct deco *d)
 {
     if (d->given | d->tardy) WARN("%s: %u pictures, %u more came too late.\n", d->dec ? avcodec_get_name(d->dec->codec_id) : "?", d->given, d->tardy);
@@ -158,6 +160,7 @@ static bool deco_open(struct deco *d, const AVCodecParameters *par, AVRational t
         d->dec->thread_count = 1;
         d->dec->workaround_bugs = FF_BUG_AUTODETECT;
         if ((r = avcodec_open2(d->dec, c, NULL)) >= 0 && parse) d->prs = av_parser_init(par->codec_id);
+        d->seek_frame = is_mpa(par->codec_id) ? 8 : 0;
     }
     LeaveCriticalSection(&g_codecs);
     if (r >= 0 && (d->frame = av_frame_alloc()) && (d->out = av_packet_alloc())) return true;
@@ -172,6 +175,7 @@ static void deco_flush(struct deco *d, INT64 next)
     avcodec_flush_buffers(d->dec);
     if (d->prs) { enum AVCodecID id = d->dec->codec_id; EnterCriticalSection(&g_codecs); av_parser_close(d->prs); d->prs = av_parser_init(id); LeaveCriticalSection(&g_codecs); }
     av_frame_unref(d->frame); d->have = false; d->snd_size = 0;
+    d->seek_frame = is_mpa(d->dec->codec_id) ? 8 : 0;
     d->next = next; d->late = INT64_MIN; d->dec->skip_frame = AVDISCARD_DEFAULT; d->skipping = 0;
     if (d->swr) swr_close(d->swr), d->in_rate = 0;
 }
@@ -954,10 +958,32 @@ HRESULT wg_transform_push_data(wg_transform_t transform, struct wg_sample *sampl
     LeaveCriticalSection(&t->cs);
     return hr;
 }
+/* MPEG sound after a jump: the data begin in the middle of a frame, and the
+ * time they bring belongs to the first frame that begins in them (the parser
+ * gave it to the rest of the frame before, and everything after that counted
+ * from 0: 1.5 s of sound from before the place of the jump were heard) */
+static int mpa_len(const BYTE *h)                       /* bytes of the frame with this header, 0: it is none */
+{
+    static const WORD kbit[2][3][15] = {
+        {{0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448}, {0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384}, {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320}},
+        {{0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256}, {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160}, {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160}}};
+    static const int hz[3] = {44100, 48000, 32000};
+    int ver = (h[1] >> 3) & 3, layer = 4 - ((h[1] >> 1) & 3), b = h[2] >> 4, r = (h[2] >> 2) & 3, pad = (h[2] >> 1) & 1, k;
+    if (h[0] != 0xff || (h[1] & 0xe0) != 0xe0 || ver == 1 || layer == 4 || !b || b == 15 || r == 3) return 0;
+    r = hz[r] >> (ver == 3 ? 0 : ver == 2 ? 1 : 2); k = kbit[ver != 3][layer - 1][b] * 1000;
+    return layer == 1 ? (12 * k / r + pad) * 4 : (layer == 3 && ver != 3 ? 72 : 144) * k / r + pad;
+}
+static int mpa_start(const BYTE *p, int n)              /* where the first frame begins; n: nowhere */
+{
+    int i, l;
+    for (i = 0; i + 4 <= n; i++)
+        if ((l = mpa_len(p + i)) && (i + l + 4 > n || mpa_len(p + i + l))) return i;
+    return n;
+}
 /* data for the decoder; false: there are none */
 static bool trf_feed(struct wg_transform *t)
 {
-    struct deco *d = &t->d; AVPacket *k, *o; uint8_t *p; int r, n = 0;
+    struct deco *d = &t->d; AVPacket *k, *o; uint8_t *p; int r, n = 0; bool first = false;
 
     for (;;)
     {
@@ -977,8 +1003,16 @@ static bool trf_feed(struct wg_transform *t)
             }
         }
         k = t->part;
+        if (d->prs && d->seek_frame)
+        {
+            t->part_off = mpa_start(k->data, k->size);
+            if ((int)t->part_off == k->size && --d->seek_frame) { av_packet_free(&t->part); continue; }
+            if ((int)t->part_off == k->size) t->part_off = 0;           /* (bit rates nobody can know: the decoder shall see) */
+            d->seek_frame = 0; first = true;
+        }
         if (!d->prs) { r = avcodec_send_packet(d->dec, k); av_packet_free(&t->part); if (r < 0) WARN("Decoder refuses a packet: %s\n", averr(r)); return true; }
-        r = av_parser_parse2(d->prs, d->dec, &p, &n, k->data + t->part_off, k->size - (int)t->part_off, t->part_off ? AV_NOPTS_VALUE : k->pts, AV_NOPTS_VALUE, 0);
+        r = av_parser_parse2(d->prs, d->dec, &p, &n, k->data + t->part_off, k->size - (int)t->part_off, t->part_off && !first ? AV_NOPTS_VALUE : k->pts, AV_NOPTS_VALUE, 0);
+        first = false;
         t->part_off += max(r, 0);
         if (n > 0)
         {

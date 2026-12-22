@@ -328,7 +328,7 @@ static D3D9_API dv_GetSmp(IDirect3DDevice9 *T, DWORD i, D3DSAMPLERSTATETYPE s, D
 static D3D9_API dv_SetSmp(IDirect3DDevice9 *T, DWORD i, D3DSAMPLERSTATETYPE s, DWORD v) { DEV(T); int k = smpi(i); if (k >= 0) rx_smp(d, (DWORD)k, s, v); return D3D_OK; }
 static D3D9_API dv_Validate(IDirect3DDevice9 *T, DWORD *n) { DEV(T); HRESULT h = rx_validate(d); if (n && h == D3D_OK) *n = 1; return h; }
 static D3D9_API dv_SetPal(IDirect3DDevice9 *T, UINT n, CONST PALETTEENTRY *e) { DEV(T); return rx_setpal(d, n, e); }
-static D3D9_API dv_GetPal(IDirect3DDevice9 *T, UINT n, PALETTEENTRY *e) { DEV(T); if (!e || n >= 64 || !d->pals[n]) return HR_BAD; memcpy(e, d->pals[n], 1024); return D3D_OK; }
+static D3D9_API dv_GetPal(IDirect3DDevice9 *T, UINT n, PALETTEENTRY *e) { DEV(T); if (!e || n >= (UINT)d->npal || !d->pals[n]) return HR_BAD; memcpy(e, d->pals[n]->e, 1024); return D3D_OK; }
 static D3D9_API dv_SetCurPal(IDirect3DDevice9 *T, UINT n) { DEV(T); return rx_palette(d, n); }
 static D3D9_API dv_GetCurPal(IDirect3DDevice9 *T, UINT *n) { DEV(T); if (!n) return HR_BAD; *n = (UINT)d->curpal; return D3D_OK; }
 static D3D9_API dv_SetScis(IDirect3DDevice9 *T, CONST RECT *r) { DEV(T); if (!r) return HR_BAD; ST->sc = *r; MK(sc); return D3D_OK; }

@@ -21,6 +21,9 @@
 #include <winbase.h>
 #include <guiddef.h>
 
+#ifndef __WINE_PRINTF_ATTR
+#define __WINE_PRINTF_ATTR(fmt, args) __attribute__((format(printf, fmt, args)))
+#endif
 extern int rn_dbg_level;           /* 0 off, 1 problems, 2 every call: rnmain.c */
 int rn_dbg_printf(int cls, const char *chan, const char *func, const char *fmt, ...);
 const char *rn_dbg_sprintf(const char *fmt, ...);
@@ -46,8 +49,8 @@ const char *rn_dbgstr_guid(const GUID *g);
 #define WARN_(ch)         WARN
 #define FIXME_(ch)        FIXME
 #define ERR_(ch)          ERR
-#define MESSAGE           ERR
-#define WINE_MESSAGE      ERR
+#define MESSAGE(...)      do { if (rn_dbg_level >= 1) rn_dbg_printf(3, "", __func__, __VA_ARGS__); } while (0)      /* (needs no channel) */
+#define WINE_MESSAGE      MESSAGE
 #define WINE_TRACE        TRACE
 #define WINE_WARN         WARN
 #define WINE_FIXME        FIXME

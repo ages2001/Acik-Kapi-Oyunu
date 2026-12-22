@@ -590,21 +590,7 @@ rex_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int sc,
 /* ======================================================================== */
 /*  Process / module helpers                                                */
 /* ======================================================================== */
-DWORD WINAPI rex_K32GetModuleFileNameExA(HANDLE p, HMODULE m, LPSTR b, DWORD n);     /* shimapi6.c */
-REXAPI BOOL WINAPI
-rex_QueryFullProcessImageNameA(HANDLE proc, DWORD flags, LPSTR buf, PDWORD sz)
-{
-    DWORD n;
-    (void)flags;
-    if (!buf || !sz || !*sz) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (proc == GetCurrentProcess()) n = GetModuleFileNameA(NULL, buf, *sz);
-    else n = rex_K32GetModuleFileNameExA(proc, NULL, buf, *sz);     /* another process: from its module list */
-    if (n == 0) return FALSE;
-    if (n >= *sz) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-    *sz = n;
-    return TRUE;
-}
-
+/* QueryFullProcessImageNameA: shimapi222.c */
 REXAPI DWORD WINAPI rex_SetThreadErrorMode(DWORD mode, LPDWORD old)
 {
     DWORD prev = SetErrorMode(mode);
