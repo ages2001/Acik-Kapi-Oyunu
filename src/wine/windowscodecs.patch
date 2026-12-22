@@ -1,0 +1,52 @@
+windowscodecs.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/windowscodecs, LGPL 2.1 or later
+
+* libtiff.c: its messages went to Wine's debug channels, which are not here.
+* windowscodecs.spec: the five functions of src/wine/windowscodecs_late.c.
+
+--- a/libtiff.c	2026-12-22 14:42:41.761590196 +0300
++++ b/libtiff.c	2026-12-22 14:42:41.834962976 +0300
+@@ -38,16 +38,11 @@
+ 
+ static void tiff_error_handler( const char *module, const char *format, va_list args )
+ {
+-    if (!ERR_ON(tiff)) return;
+-    if (wine_dbg_vlog( __WINE_DBCL_ERR, &__wine_dbch_tiff, module, format, args ) != -1)
+-        __wine_dbg_output( "\n" );
++    /* (libtiff reports a broken file by its return values too) */
+ }
+ 
+ static void tiff_warning_handler( const char *module, const char *format, va_list args )
+ {
+-    if (!WARN_ON(tiff)) return;
+-    if (wine_dbg_vlog( __WINE_DBCL_WARN, &__wine_dbch_tiff, module, format, args ) != -1)
+-        __wine_dbg_output( "\n" );
+ }
+ 
+ static tsize_t tiff_stream_read(thandle_t client_data, tdata_t data, tsize_t size)
+--- a/windowscodecs.spec	2026-12-22 14:47:14.241182967 +0300
++++ b/windowscodecs.spec	2026-12-22 14:47:14.332622297 +0300
+@@ -2,8 +2,8 @@
+ @ stdcall -private DllGetClassObject(ptr ptr ptr)
+ @ stdcall -private DllRegisterServer()
+ @ stdcall -private DllUnregisterServer()
+-@ stub IEnumString_Next_WIC_Proxy
+-@ stub IEnumString_Reset_WIC_Proxy
++@ stdcall IEnumString_Next_WIC_Proxy(ptr long ptr ptr)
++@ stdcall IEnumString_Reset_WIC_Proxy(ptr)
+ @ stdcall IPropertyBag2_Write_Proxy(ptr long ptr ptr)
+ @ stdcall IWICBitmapClipper_Initialize_Proxy(ptr ptr ptr) IWICBitmapClipper_Initialize_Proxy_W
+ @ stdcall IWICBitmapCodecInfo_DoesSupportAnimation_Proxy(ptr ptr) IWICBitmapCodecInfo_DoesSupportAnimation_Proxy_W
+@@ -109,10 +109,10 @@
+ @ stdcall WICCreateBitmapFromSectionEx(long long ptr long long long long ptr)
+ @ stdcall WICCreateColorContext_Proxy(ptr ptr)
+ @ stdcall WICCreateImagingFactory_Proxy(long ptr)
+-@ stub WICGetMetadataContentSize
++@ stdcall WICGetMetadataContentSize(ptr ptr ptr)
+ @ stdcall WICMapGuidToShortName(ptr long ptr ptr)
+ @ stdcall WICMapSchemaToName(ptr wstr long ptr ptr)
+ @ stdcall WICMapShortNameToGuid(wstr ptr)
+-@ stub WICMatchMetadataContent
+-@ stub WICSerializeMetadataContent
++@ stdcall WICMatchMetadataContent(ptr ptr ptr ptr)
++@ stdcall WICSerializeMetadataContent(ptr ptr long ptr)
+ @ stdcall WICSetEncoderFormat_Proxy(ptr ptr ptr ptr)

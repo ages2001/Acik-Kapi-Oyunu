@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt, riched20; DirectShow: quartz, devenum, msdmo, qedit ...)
+#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -90,6 +90,19 @@ wlib() {
     "$T-ar" rc "$LIBD/lib$n.a" "$d"/*.o
 }
 LIBD="$B/lib${RN_TRACE:+t}"
+# the picture libraries (libs/tiff, jpeg, png, zlib): plain C, in the files Makefile.in names
+plib() {
+    local n s d o
+    for n in "$@"; do
+        d="$B/p_$n"; mkdir -p "$d" "$LIBD"
+        for s in $(sed -n '/^SOURCES/,$p' "$W/libs/$n/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.c\b'); do
+            o="$d/$(basename "${s%.c}").o"
+            [ -f "$o" ] || compile $CPU -O2 -w -ffunction-sections -fno-asynchronous-unwind-tables -D_ACRTIMP= -D_CRTIMP= -D_MSVCR_VER=0 -D__WINE_PE_BUILD $PINC $WINC -o "$o" "$W/libs/$n/$s"
+        done
+        "$T-ar" rc "$LIBD/libw$n.a" "$d"/*.o
+    done
+}
+PINC="-DFAR= -DZ_SOLO -I$W/libs/tiff/libtiff -I$W/libs/jpeg -I$W/libs/png -I$W/libs/zlib"
 
 for M in "$@"; do
     P="$B/$M"; O="$B/$M.obj${RN_TRACE:+t}"
@@ -108,7 +121,8 @@ for M in "$@"; do
     CF="$FL"; CLIB="$CRT $MUSL $CRT"; PROXY=""
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
-    riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/we_uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    windowscodecs) plib tiff jpeg png zlib; CF="$FL $PINC"; LIBS="-lwtiff -lwjpeg -lwpng -lwzlib $(echo "$LIBS" | sed 's/-lwindowscodecs\b//')"; OWNLIB="";;
     *)        OWNLIB="";;
     esac
     SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\)\b')"
@@ -118,7 +132,7 @@ for M in "$@"; do
     done
     for s in $SRCS; do
         ! grep -qx "$s" "$G/$M.skip" 2>/dev/null || continue             # not wanted here (src/wine/<module>.skip)
-        ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
+        [ "$M/$s" = windowscodecs/uuid.c ] || ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
         o="$O/$(basename "${s%.*}")"
         case "$s" in
         *.c)  o="$o.o"
@@ -152,8 +166,8 @@ for M in "$@"; do
     compile $FL -DWDLL="\"$M\"" $WINC -o "$O/wdbg.o" "$G/wdbg.c"
     for s in exception setjmp dll_canunload dll_main; do compile $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     "$T-gcc" -c $CPU -O2 -Wall -o "$O/we_wreg.o" "$G/wreg.c"         # registration from the DLL's own scripts
-    "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"
-    "$T-ar" rc "$O/libwx.a" "$O"/we_*.o "$O/uuid.o"
+    "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/we_uuid.o" "$W/libs/uuid/uuid.c"
+    "$T-ar" rc "$O/libwx.a" "$O"/we_*.o
     if grep -q "DllCanUnloadNow" "$P/$M.spec" && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllCanUnloadNow"; then OBJS="$OBJS $O/we_dll_canunload.o"; fi
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
     "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/$M.def" -L"$LIBD" -Wl,--start-group "$O/libwx.a" $LIBS -Wl,--end-group -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \

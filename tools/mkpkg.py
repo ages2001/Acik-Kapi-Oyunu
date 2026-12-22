@@ -83,7 +83,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
-             ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", ""),
+             ("windowscodecs.dll", ""),
              ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", ""), ("glu32.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", "")]
@@ -91,7 +91,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll",
-                "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll", "rxsetup.dll",
+                "windowscodecs.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
@@ -108,8 +108,10 @@ ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE
 # servers whose registration only their own DllRegisterServer can write: the
 # registry key (below HKEY_CLASSES_ROOT) that shows they are registered;
 # REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+
-# finds the decoders of windowscodecs.dll through their registration
-ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{7ED96837-96F0-4812-B211-F13C24117ED3}\\Instance"}
+# finds the decoders of windowscodecs.dll through their registration.  (The key
+# is one the DLL of ReactOS did not write - the reader of JPEG's APP1 block -
+# so that Wine 11.0's registers itself where that one was before)
+ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE62FC}\\InprocServer32"}
 
 
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
