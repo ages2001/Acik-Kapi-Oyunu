@@ -30,7 +30,6 @@ LONG WINAPI rexg_DnsQuery_A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DW
 /* ---- hid.dll ---- */
 
 /* ---- imm32.dll ---- */
-DWORD WINAPI rexg_ImmAssociateContextEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_ImmAssociateContextEx); return 0; }
 DWORD WINAPI rexg_ImmGetCompositionFontW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmGetCompositionFontW); return 0; }
 DWORD WINAPI rexg_ImmGetCompositionStringA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_ImmGetCompositionStringA); return 0; }
 DWORD WINAPI rexg_ImmGetCompositionStringW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_ImmGetCompositionStringW); return 0; }
@@ -52,7 +51,6 @@ DWORD WINAPI rexg_ImmSetOpenStatus(DWORD a0, DWORD a1) { (void)a0; (void)a1; rex
 /* ---- ole32.dll ---- */
 HRESULT WINAPI rexg_CLIPFORMAT_UserFree(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CLIPFORMAT_UserSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_CoAllowSetForegroundWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoCreateFreeThreadedMarshaler(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoGetCallerTID(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoInitializeSecurity(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L; }
@@ -67,7 +65,6 @@ HRESULT WINAPI rexg_OleQueryLinkFromData(DWORD a0) { (void)a0; return (HRESULT)0
 HRESULT WINAPI rexg_OleSetClipboard(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_STGMEDIUM_UserFree(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_STGMEDIUM_UserSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_StgCreateStorageEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L; }
 
 /* ---- oleacc.dll ---- */
 HRESULT WINAPI rexg_AccessibleObjectFromWindow(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L; }

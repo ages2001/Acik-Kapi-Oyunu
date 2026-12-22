@@ -422,6 +422,19 @@ U int WINAPI rexu_EnumFontFamiliesW(HDC dc, LPCWSTR fam, RX7_FEW fn, LPARAM lp)
     c.fn = fn; c.lp = lp;
     return EnumFontFamiliesA(dc, fam ? wa7(fam, f, sizeof f) : NULL, (FONTENUMPROCA)fe7, (LPARAM)&c);
 }
+/* EnumFonts hands over a LOGFONT and a TEXTMETRIC, no more */
+static int CALLBACK ef7(const LOGFONTA *lf, const TEXTMETRICA *tm, DWORD type, LPARAM p)
+{
+    RX7_FE *c = (RX7_FE *)p; LOGFONTW l; TEXTMETRICW t;
+    lfa2w(lf, &l); tma2w(tm, &t);
+    return c->fn(&l, &t, type, c->lp);
+}
+U int WINAPI rexu_EnumFontsW(HDC dc, LPCWSTR face, RX7_FEW fn, LPARAM lp)
+{
+    char f[LF_FACESIZE]; RX7_FE c;
+    c.fn = fn; c.lp = lp;
+    return EnumFontsA(dc, face ? wa7(face, f, sizeof f) : NULL, (FONTENUMPROCA)ef7, (LPARAM)&c);
+}
 /* DEVMODEW -> DEVMODEA: names narrowed, the fields between them copied */
 static DEVMODEA *dm7(const DEVMODEW *w, DEVMODEA *a)
 {
@@ -444,6 +457,37 @@ U HDC WINAPI rexu_CreateDCW(LPCWSTR drv, LPCWSTR dev, LPCWSTR port, const DEVMOD
         return CreateDCA("DISPLAY", NULL, NULL, NULL);
     return CreateDCA(drv ? a : NULL, dev ? b : NULL, wa7(port, c, sizeof c), dm7(dm, &d));
 }
+U HDC WINAPI rexu_ResetDCW(HDC dc, const DEVMODEW *dm) { DEVMODEA d; return ResetDCA(dc, dm7(dm, &d)); }
+/* "program\0picture\0\0": the count is that of the characters, NULs included */
+U UINT WINAPI rexu_GetEnhMetaFileDescriptionW(HENHMETAFILE h, UINT n, LPWSTR out)
+{
+    UINT k = GetEnhMetaFileDescriptionA(h, 0, NULL), w; char *a;
+    if (!k || k == (UINT)GDI_ERROR) return k;
+    a = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, k + 2);
+    if (!a) return (UINT)GDI_ERROR;
+    k = GetEnhMetaFileDescriptionA(h, k, a);
+    w = (UINT)MultiByteToWideChar(CP_ACP, 0, a, (int)k, NULL, 0);
+    if (out && n) { if (n < w) w = n; MultiByteToWideChar(CP_ACP, 0, a, (int)k, out, (int)w); }
+    HeapFree(GetProcessHeap(), 0, a);
+    return w;
+}
+U DWORD WINAPI rexu_GetTabbedTextExtentW(HDC dc, LPCWSTR s, int n, int nt, const INT *tabs)
+{
+    char b[1024]; int k;
+    if (n < 0) n = wl7(s);
+    k = WideCharToMultiByte(CP_ACP, 0, s, n, b, sizeof b, NULL, NULL);
+    return GetTabbedTextExtentA(dc, b, k, nt, (LPINT)tabs);
+}
+U HCURSOR WINAPI rexu_LoadCursorFromFileW(LPCWSTR f)
+{   /* (a small number names one of the system's cursors in the registry) */
+    char b[MAX_PATH];
+    return LoadCursorFromFileA(((ULONG_PTR)f >> 16) ? wa7(f, b, sizeof b) : (LPCSTR)f);
+}
+U BOOL WINAPI rexu_SetVolumeLabelW(LPCWSTR root, LPCWSTR name) { char r[MAX_PATH], b[64]; return SetVolumeLabelA(wa7(root, r, sizeof r), wa7(name, b, sizeof b)); }
+U void WINAPI rexu_FatalAppExitW(UINT act, LPCWSTR text) { char b[1024]; FatalAppExitA(act, wa7(text, b, sizeof b)); }
+U LONG WINAPI rexu_RegReplaceKeyW(HKEY k, LPCWSTR sub, LPCWSTR neu, LPCWSTR old)
+{ char a[MAX_PATH], b[MAX_PATH], c[MAX_PATH]; return RegReplaceKeyA(k, wa7(sub, a, sizeof a), wa7(neu, b, sizeof b), wa7(old, c, sizeof c)); }
+U LONG WINAPI rexu_RegRestoreKeyW(HKEY k, LPCWSTR f, DWORD fl) { char b[MAX_PATH]; return RegRestoreKeyA(k, wa7(f, b, sizeof b), fl); }
 U HMETAFILE WINAPI rexu_GetMetaFileW(LPCWSTR f) { char b[MAX_PATH]; return GetMetaFileA(wa7(f, b, sizeof b)); }
 U HMETAFILE WINAPI rexu_CopyMetaFileW(HMETAFILE h, LPCWSTR f) { char b[MAX_PATH]; return CopyMetaFileA(h, wa7(f, b, sizeof b)); }
 U HENHMETAFILE WINAPI rexu_GetEnhMetaFileW(LPCWSTR f) { char b[MAX_PATH]; return GetEnhMetaFileA(wa7(f, b, sizeof b)); }

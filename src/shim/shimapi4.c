@@ -352,16 +352,7 @@ REXAPI BOOL WINAPI rex_PrintWindow(HWND h, HDC dc, UINT flags)
     return TRUE;
 }
 
-REXAPI int WINAPI rex_GetWindowRgnBox(HWND h, LPRECT rc)
-{
-    typedef int (WINAPI *P)(HWND, HRGN);
-    P gwr = (P)proc("USER32.DLL", "GetWindowRgn");
-    HRGN r = CreateRectRgn(0, 0, 0, 0);
-    int t = ERROR;
-    if (r && gwr && gwr(h, r) != ERROR) t = GetRgnBox(r, rc);
-    if (r) DeleteObject(r);
-    return t;
-}
+/* GetWindowRgnBox: shimapi28.c */
 
 /* raw input (Windows XP): shimapi235.c */
 
@@ -371,7 +362,7 @@ REXAPI int WINAPI rex_GetWindowRgnBox(HWND h, LPRECT rc)
 typedef LONG (WINAPI *PFN_UNK_REL)(void *);
 typedef LONG (WINAPI *PFN_PDN)(void *, HWND, void *, LPWSTR, ULONG *, void **, ULONG *);
 
-void *rexsh_pidl_from_path(const WCHAR *p);   /* shimapi50.c */
+long rexsh_desktop_folder(void **out);        /* shimapi262.c */
 REXAPI LONG WINAPI rex_SHParseDisplayName(LPCWSTR name, void *bc, void **pidl,
                                            ULONG in, ULONG *out)
 {
@@ -380,16 +371,10 @@ REXAPI LONG WINAPI rex_SHParseDisplayName(LPCWSTR name, void *bc, void **pidl,
     void *sf = NULL; LONG hr; ULONG a = in;
     if (pidl) *pidl = NULL;
     if (out) *out = 0;
-    if (!gdf || gdf(&sf) < 0 || !sf) {             /* no shell namespace (NT 3.x): file-system PIDLs */
-        if (!name || !pidl) return E_INVALIDARG;
-        *pidl = rexsh_pidl_from_path(name);
-        if (!*pidl) return (LONG)0x80070002L;      /* HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) */
-        if (out) {
-            DWORD at = GetFileAttributesW(name);
-            *out = (at != 0xFFFFFFFFUL && (at & FILE_ATTRIBUTE_DIRECTORY)) ? (in & 0x20000000UL) : 0;
-        }
-        return S_OK;
-    }
+    if (!name || !pidl) return E_INVALIDARG;
+    if (!gdf) { if (rexsh_desktop_folder(&sf) < 0) sf = NULL; }       /* no shell namespace (NT 3.x): the folders of shimapi262.c */
+    else if (gdf(&sf) < 0) sf = NULL;
+    if (!sf) return E_FAIL;
     hr = ((PFN_PDN)(*(void ***)sf)[3])(sf, NULL, bc, (LPWSTR)name, NULL, pidl, in ? &a : NULL);
     ((PFN_UNK_REL)(*(void ***)sf)[2])(sf);
     if (hr >= 0 && out) *out = a & in;
@@ -425,8 +410,7 @@ REXAPI LONG WINAPI rex_SHOpenFolderAndSelectItems(const void *folder, UINT n,
 /* ======================================================================== */
 /*  ole32 (COM+ context/interception: absent below XP)                      */
 /* ======================================================================== */
-REXAPI LONG WINAPI rex_CoGetContextToken(ULONG_PTR *tok)
-{ if (tok) *tok = 0; return E_NOTIMPL; }
+/* CoGetContextToken: shimapi58.c */
 REXAPI LONG WINAPI rex_CoGetInterceptor(REFIID i, void *outer, REFIID r, void **ppv)
 { (void)i;(void)outer;(void)r; if (ppv) *ppv = NULL; return E_NOTIMPL; }
 REXAPI LONG WINAPI rex_CoGetInterceptorFromTypeInfo(REFIID i, void *outer, void *ti, REFIID r, void **ppv)

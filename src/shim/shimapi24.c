@@ -375,7 +375,7 @@ REXAPI BOOL WINAPI rex_LockFileEx(HANDLE h, DWORD fl, DWORD res, DWORD lo, DWORD
 {
     P_LFX host = (P_LFX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "LockFileEx");
     BOOL r;
-    if (host) return host(h, fl, res, lo, hi, ov);
+    if (host) { if (ov && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) ov->Internal = 0x103; return host(h, fl, res, lo, hi, ov); }        /* (see BEGIN26 in shimapi26.c) */
     r = lock9x24(h, fl, lo, hi, ov);
     if (!r) rexsh_trace("LockFileEx", (fl & LOCKFILE_EXCLUSIVE_LOCK) ? "exclusive" : "shared", ov ? ov->Offset : 0, lo);
     return r;

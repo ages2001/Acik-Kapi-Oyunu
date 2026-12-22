@@ -311,3 +311,19 @@ FindTextW                                rexu_FindTextW
 ReplaceTextW                             rexu_ReplaceTextW
 PrintDlgW                                rexu_PrintDlgW
 PageSetupDlgW                            rexu_PageSetupDlgW
+# batch 11: rectangles of a console, fonts and devices, what else the wide stubs of 9x leave out
+EnumFontsW                       rexu_EnumFontsW
+ResetDCW                         rexu_ResetDCW
+GetEnhMetaFileDescriptionW       rexu_GetEnhMetaFileDescriptionW
+GetTabbedTextExtentW             rexu_GetTabbedTextExtentW
+LoadCursorFromFileW              rexu_LoadCursorFromFileW
+SetVolumeLabelW                  rexu_SetVolumeLabelW
+FatalAppExitW                    rexu_FatalAppExitW
+RegReplaceKeyW                   rexu_RegReplaceKeyW
+RegRestoreKeyW                   rexu_RegRestoreKeyW
+GetConsoleTitleW                 rexu_GetConsoleTitleW
+WriteConsoleOutputW              rexu_WriteConsoleOutputW
+ReadConsoleOutputW               rexu_ReadConsoleOutputW
+WriteConsoleOutputCharacterW     rexu_WriteConsoleOutputCharacterW
+ReadConsoleOutputCharacterW      rexu_ReadConsoleOutputCharacterW
+ScrollConsoleScreenBufferW       rexu_ScrollConsoleScreenBufferW

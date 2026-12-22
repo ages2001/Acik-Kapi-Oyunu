@@ -366,17 +366,17 @@ REXAPI LPVOID WINAPI rex_MapViewOfFileExNuma(HANDLE m, DWORD acc, DWORD hi, DWOR
 /* A thread in another process with attributes: the processors it may use and the
  * one it likes best can be given; everything else in a list belongs to
  * CreateProcess.  (The list is REX's own, shimapi9.c: these systems have none.) */
-typedef struct { DWORD flags, count, used, pad; struct { DWORD_PTR attr; SIZE_T size; PVOID value; } a[1]; } PTAL205;
+#include "attrlist.h"
 typedef struct { DWORD_PTR Mask; WORD Group, Reserved[3]; } GAFF205;
 REXAPI HANDLE WINAPI rex_CreateRemoteThreadEx(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID arg,
                                               DWORD fl, LPVOID list, LPDWORD id)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, LPVOID, LPDWORD);
     typedef HANDLE (WINAPI *PR)(HANDLE, LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, LPDWORD);
-    const PTAL205 *l = (const PTAL205 *)list; const PN205 *ideal = NULL; const GAFF205 *aff = NULL; HANDLE t; DWORD i, dummy, how;
+    const RXAL *l = (const RXAL *)list; const PN205 *ideal = NULL; const GAFF205 *aff = NULL; HANDLE t; DWORD i, dummy, how;
     HOST205(P, "CreateRemoteThreadEx");
     if (f) return f(h, sa, st, fn, arg, fl, list, id);
-    for (i = 0; l && i < l->used; i++) {
+    for (i = 0; l && i < l->count; i++) {
         if (l->a[i].attr == 0x30003 && l->a[i].size == sizeof(GAFF205)) aff = (const GAFF205 *)l->a[i].value;        /* ..._GROUP_AFFINITY */
         else if (l->a[i].attr == 0x30005 && l->a[i].size == sizeof(PN205)) ideal = (const PN205 *)l->a[i].value;     /* ..._IDEAL_PROCESSOR */
         else { SetLastError(ERROR_NOT_SUPPORTED); return NULL; }
@@ -604,6 +604,9 @@ REXAPI BOOL WINAPI rex_GetSystemCpuSetInformation(CPUSET205 *b, ULONG n, PULONG 
     typedef BOOL (WINAPI *P)(CPUSET205 *, ULONG, PULONG, HANDLE, ULONG); HOST205(P, "GetSystemCpuSetInformation"); DWORD i, c = ncpu205();
     if (f) return f(b, n, ret, h, fl);
     if (fl || !ret) return no205(ERROR_INVALID_PARAMETER);
+    *ret = 0;
+    if (h && !isproc205(h)) return FALSE;
+    if (!b && n) return no205(ERROR_NOACCESS);
     *ret = c * 32;
     if (n < c * 32 || !b) return no205(ERROR_INSUFFICIENT_BUFFER);
     memset(b, 0, c * 32);

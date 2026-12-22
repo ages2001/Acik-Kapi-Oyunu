@@ -149,7 +149,8 @@ REXAPI BOOL WINAPI rex_QueryFullProcessImageNameA(HANDLE p, DWORD flags, LPSTR b
     if (!size) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (!rex_QueryFullProcessImageNameW(p, flags, w, &n)) return FALSE;
     k = WideCharToMultiByte(CP_ACP, 0, w, (int)n, NULL, 0, NULL, NULL);
-    if ((DWORD)k >= *size || !buf) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if ((DWORD)k >= *size) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if (!buf) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }          /* (the W form writes through it) */
     WideCharToMultiByte(CP_ACP, 0, w, (int)n, buf, k, NULL, NULL); buf[k] = 0; *size = (DWORD)k;
     return TRUE;
 }

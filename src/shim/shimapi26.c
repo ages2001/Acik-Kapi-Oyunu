@@ -207,11 +207,18 @@ static void pipe26(HANDLE h)
  * everything here. */
 #define DATA26 (GENERIC_READ | GENERIC_WRITE | GENERIC_EXECUTE | GENERIC_ALL | 0x02000000UL | DELETE | FILE_READ_DATA | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_EXECUTE)
 #define SHARE26(acc, share, disp, fl) (!((acc) & DATA26) && ((disp) == OPEN_EXISTING || (disp) == OPEN_ALWAYS) && !((fl) & FILE_FLAG_DELETE_ON_CLOSE) && (share) < 7 && old26() ? 7 : (share))
+/* Later systems let every handle ask for its file's attributes; NT 3.1 gives
+ * one that was opened to write exactly the rights of that: GetNamedPipeInfo and
+ * GetFileInformationByHandle are refused (measured: a pipe's writing end has
+ * 120116h, 120196h on later systems).  Not for the console's names, which are
+ * no files. */
+#define CON26(c) (((c)[0] | 32) == 'c' && ((c)[1] | 32) == 'o' && ((c)[2] | 32) == 'n')
+#define ATTR26(acc, f) do { if ((acc) && !((acc) & (GENERIC_READ | GENERIC_ALL | FILE_READ_ATTRIBUTES)) && (f) && !CON26(f) && old26()) (acc) |= FILE_READ_ATTRIBUTES; } while (0)
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH];
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* FILE_DELETE_CHILD: NT 3.1's FAT refuses the whole call with "access denied" (Wine's file test) */
-    share = SHARE26(acc, share, disp, fl);
+    share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
         (f[4] == 'G' || f[4] == 'g') && lstrlenW(f) < MAX_PATH) {
         static const WCHAR gl[] = L"global\\"; int i, ok = 1;
@@ -251,7 +258,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
 {
     char g26[MAX_PATH];
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
-    share = SHARE26(acc, share, disp, fl);
+    share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
         !rexl_strnicmp(f + 4, "Global\\", 7) && lstrlenA(f) < MAX_PATH) {
         g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyA(g26 + 4, f + 11); f = g26;
@@ -629,10 +636,25 @@ static const char *const NAMES26[] = {
  * program dies with an access violation inside ReadFile; Firefox did, on a
  * page that reads a file that way.  On NT 3.x both come here and get a place
  * to store the count. */
-int rexsh_port_pre(HANDLE h, LPOVERLAPPED ov, void *state);                      /* shimapi11.c: emulated completion ports */
-BOOL rexsh_port_post(HANDLE h, void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes);
+int rexsh_port_io(int kind, HANDLE h, void *in, DWORD nin, void *out, DWORD nout, DWORD code, LPOVERLAPPED ov, DWORD *got, BOOL *ret);      /* shimapi57.c: transfers on emulated completion ports */
+enum { IO26_READ, IO26_WRITE, IO26_LISTEN, IO26_DEV, IO26_FS };
+void rexsh_io_going(HANDLE h, LPOVERLAPPED ov);                                 /* ... and who began one without a port */
+/* NT 3.1's ReadFile, WriteFile ... leave the OVERLAPPED's status as it was until
+ * the transfer ends; later systems write STATUS_PENDING there first of all, and
+ * HasOverlappedIoCompleted and GetOverlappedResult look at nothing else (a
+ * server of Wine's pipe test took a caller for connected that was not there). */
+#define BEGIN26(ov) do { if ((ov) && old26()) (ov)->Internal = 0x103; } while (0)
+#define GOING26(r, h, ov) do { if (!(r) && (ov) && GetLastError() == ERROR_IO_PENDING) rexsh_io_going(h, ov); } while (0)
+/* Its pipes say "pending" of every transfer that had to wait in the queue for a
+ * moment, and it is over when the call comes back: later systems say so. */
+static BOOL done26(BOOL r, LPDWORD n, LPOVERLAPPED ov)
+{
+    if (r || !ov || !old26() || GetLastError() != ERROR_IO_PENDING || (LONG)ov->Internal < 0 || ov->Internal == 0x103) return r;
+    if (n) *n = (DWORD)ov->InternalHigh;
+    SetLastError(ERROR_SUCCESS);
+    return TRUE;
+}
 int rexsh_port_close(HANDLE h);
-typedef struct { void *a; ULONG_PTR b; HANDLE c, d; } IOST26;
 
 /* Windows 9x: a disk file cannot be read or written with an OVERLAPPED
  * structure at all - ReadFile / WriteFile answer ERROR_INVALID_PARAMETER.
@@ -703,29 +725,22 @@ static BOOL rw9x(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, i
 static int eof26(HANDLE h) { return old26() && GetFileType(h) == FILE_TYPE_DISK; }
 REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov)
 {
-    DWORD dummy = 0; IOST26 st; BOOL r; DWORD e;
+    DWORD dummy = 0; BOOL r;
     if (!got) got = &dummy;
     if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
-    if (!rexsh_port_pre(h, ov, &st)) {
-        r = (ReadFile)(h, buf, n, got, ov);
-        return r && ov && n && !*got && eof26(h) ? (SetLastError(ERROR_HANDLE_EOF), FALSE) : r;
-    }
-    r = (ReadFile)(h, buf, n, got, ov); e = r ? 0 : GetLastError();
-    if (r && n && !*got && eof26(h)) { r = FALSE; e = ERROR_HANDLE_EOF; }
-    return rexsh_port_post(h, &st, ov, r, e, *got);
+    if (ov && rexsh_port_io(IO26_READ, h, NULL, 0, buf, n, 0, ov, NULL, &r)) { *got = 0; return r; }
+    BEGIN26(ov); r = (ReadFile)(h, buf, n, got, ov); r = done26(r, got, ov); GOING26(r, h, ov);
+    return r && ov && n && !*got && eof26(h) ? (SetLastError(ERROR_HANDLE_EOF), FALSE) : r;
 }
 REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov)
 {
-    DWORD dummy = 0; IOST26 st; BOOL r;
+    DWORD dummy = 0; BOOL r;
     if (!put) put = &dummy;
     if (is9x26()) return rw9x(h, (LPVOID)buf, n, put, ov, 1);
-    if (!rexsh_port_pre(h, ov, &st)) {
-        r = (WriteFile)(h, buf, n, put, ov);
-        if (!r && GetLastError() == ERROR_NOACCESS) SetLastError(ERROR_INVALID_USER_BUFFER);     /* (what later systems say for a bad buffer) */
-        return r;
-    }
-    r = (WriteFile)(h, buf, n, put, ov);
-    return rexsh_port_post(h, &st, ov, r, r ? 0 : GetLastError(), *put);
+    if (ov && rexsh_port_io(IO26_WRITE, h, (void *)buf, n, NULL, 0, 0, ov, NULL, &r)) { *put = 0; return r; }
+    BEGIN26(ov); r = (WriteFile)(h, buf, n, put, ov); r = done26(r, put, ov); GOING26(r, h, ov);
+    if (!r && GetLastError() == ERROR_NOACCESS) SetLastError(ERROR_INVALID_USER_BUFFER);         /* (what later systems say for a bad buffer) */
+    return r;
 }
 /* ConnectNamedPipe and CloseHandle: for the emulated completion ports of
  * NT 3.1 (shimapi11.c) - a pending connect completes into the port its pipe
@@ -733,18 +748,25 @@ REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LP
  * the named pipes and drive handles of Windows 9x. */
 REXAPI BOOL WINAPI rex_ConnectNamedPipe(HANDLE h, LPOVERLAPPED ov)
 {
-    IOST26 st; BOOL r;
+    BOOL r;
     if (is9x26() && rexsh_p9_connect(h, ov, &r)) return r;
-    if (!rexsh_port_pre(h, ov, &st)) return (ConnectNamedPipe)(h, ov);
-    r = (ConnectNamedPipe)(h, ov);
-    return rexsh_port_post(h, &st, ov, r, r ? 0 : GetLastError(), 0);
+    if (!is9x26() && ov && rexsh_port_io(IO26_LISTEN, h, NULL, 0, NULL, 0, 0, ov, NULL, &r)) return r;
+    BEGIN26(ov); r = (ConnectNamedPipe)(h, ov);
+    if (r && old26()) {                                 /* a pipe that does not wait: TRUE for "it listens from now on"; later systems say what the second call says, ERROR_PIPE_LISTENING */
+        DWORD st = 0;
+        if ((GetNamedPipeHandleStateA)(h, &st, NULL, NULL, NULL, NULL, 0) && (st & PIPE_NOWAIT)) { BEGIN26(ov); r = (ConnectNamedPipe)(h, ov); }
+    }
+    GOING26(r, h, ov);
+    return r;
 }
 int rexsh_job_close(HANDLE h);                          /* shimapi40.c */
 void rexsh_rdc_close(HANDLE h);                         /* shimapi42.c */
 void rexsh_mask_closed(HANDLE h);
+int rexsh_kept(HANDLE h);
 REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r;
+    if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
@@ -985,7 +1007,8 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         SetLastError(ERROR_INVALID_FUNCTION);
         return FALSE;
     }
-    ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov);
+    if (ov && !is9x26() && rexsh_port_io(code >> 16 == 9 ? IO26_FS : IO26_DEV, h, in, inlen, out, outlen, code, ov, ret, &ok)) return ok;
+    BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov);
     if (!ok && stor26() && code != IOCTL_STORAGE_QUERY_PROPERTY_26) {                /* the disk codes of Windows 2000 / XP (shimapi151.c) */
         e = GetLastError();
         r = rexsh_diskctl(h, code, (BYTE *)out, outlen, ret);
@@ -1015,3 +1038,6 @@ int rexsh_devpath_override(const char *name)
         if (!rexl_ncmp(name, NAMES26[i])) return 1;
     return 0;
 }
+
+/* the other calls that may be on their way for a while: the same note (NT 3.1) */
+REXAPI BOOL WINAPI rex_WaitCommEvent(HANDLE h, LPDWORD ev, LPOVERLAPPED ov) { BOOL r; BEGIN26(ov); r = (WaitCommEvent)(h, ev, ov); GOING26(r, h, ov); return r; }

@@ -144,152 +144,30 @@ static LPCWSTR leaf16(LPCWSTR p)
     return l;
 }
 
-typedef struct rx_item { void *const *v; LONG ref; LPWSTR path; } rx_item;
-static HRESULT WINAPI it_QI(rx_item *t, const GUID *iid, void **out)
-{
-    if (!out) return RX_POINTER;
-    if (iid && (guid_eq(iid, &RX_IID_IUnknown) || guid_eq(iid, &RX_IID_IShellItem))) {
-        InterlockedIncrement(&t->ref); *out = t; return S_OK;
-    }
-    *out = NULL; return RX_NOIFACE;
-}
-static ULONG WINAPI it_AddRef(rx_item *t) { return (ULONG)InterlockedIncrement(&t->ref); }
-static ULONG WINAPI it_Release(rx_item *t)
-{
-    LONG r = InterlockedDecrement(&t->ref);
-    if (r == 0) { HeapFree(GetProcessHeap(), 0, t->path); HeapFree(GetProcessHeap(), 0, t); }
-    return (ULONG)r;
-}
-static HRESULT WINAPI it_Bind(rx_item *t, void *bc, const GUID *bhid, const GUID *iid, void **out)
-{ (void)t; (void)bc; (void)bhid; (void)iid; if (out) *out = NULL; return RX_NOTIMPL; }
-static rx_item *item_new(LPCWSTR path);
-static HRESULT WINAPI it_GetParent(rx_item *t, rx_item **out)
-{
-    LPWSTR p; int n; rx_item *r;
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    p = hdup(t->path);
-    if (!p) return RX_OOM;
-    n = (int)(leaf16(p) - p);
-    if (n <= 0) { HeapFree(GetProcessHeap(), 0, p); return (HRESULT)0x80004005L; }
-    if (n > 3) n--;                             /* keep "C:\" whole */
-    p[n] = 0;
-    r = item_new(p);
-    HeapFree(GetProcessHeap(), 0, p);
-    if (!r) return RX_OOM;
-    *out = r;
-    return S_OK;
-}
-static HRESULT WINAPI it_GetDisplayName(rx_item *t, DWORD sigdn, LPWSTR *out)
-{
-    if (!out) return RX_POINTER;
-    /* SIGDN_NORMALDISPLAY / PARENTRELATIVE*: the last component; else the path */
-    if (sigdn == 0 || sigdn == 0x80018001UL || sigdn == 0x80031001UL || sigdn == 0x8007c001UL)
-        *out = cdup(leaf16(t->path));
-    else
-        *out = cdup(t->path);
-    return *out ? S_OK : RX_OOM;
-}
-static HRESULT WINAPI it_GetAttributes(rx_item *t, DWORD mask, DWORD *out)
-{
-    DWORD a = GetFileAttributesW(t->path), r = 0x40000000UL;       /* SFGAO_FILESYSTEM */
-    if (!out) return RX_POINTER;
-    if (a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY)) r |= 0x20000000UL;   /* SFGAO_FOLDER */
-    *out = r & mask;
-    return S_OK;
-}
-static HRESULT WINAPI it_Compare(rx_item *t, rx_item *o, DWORD hint, int *order)
-{
-    HRESULT hr; LPWSTR op = NULL;
-    (void)hint;
-    if (!o || !order) return RX_POINTER;
-    hr = ((HRESULT (WINAPI *)(void *, DWORD, LPWSTR *))o->v[5])(o, 0x80058000UL, &op);
-    if (hr < 0 || !op) return (HRESULT)0x80004005L;
-    *order = lstrcmpiW(t->path, op);
-    rex_CoTaskMemFree(op);
-    return *order ? S_FALSE : S_OK;
-}
-static void *const g_item_vtbl[] = {
-    (void *)it_QI, (void *)it_AddRef, (void *)it_Release, (void *)it_Bind, (void *)it_GetParent,
-    (void *)it_GetDisplayName, (void *)it_GetAttributes, (void *)it_Compare
-};
-static rx_item *item_new(LPCWSTR path)
-{
-    rx_item *t = (rx_item *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
-    if (!t) return NULL;
-    t->v = g_item_vtbl; t->ref = 1; t->path = hdup(path);
-    if (!t->path) { HeapFree(GetProcessHeap(), 0, t); return NULL; }
-    return t;
-}
-/* the file-system path of any IShellItem (ours directly, a foreign one by asking) */
+/* the items are those of shimapi239.c, over the system's own folders or REXSHIM's */
+typedef struct rx_item { void *const *v; } rx_item;
+void *rexsh_shell_item(LPCWSTR path); void *rexsh_shell_items(void **it, DWORD n);
+static ULONG it_AddRef(rx_item *t) { return ((ULONG (WINAPI *)(void *))t->v[1])(t); }
+static ULONG it_Release(rx_item *t) { return ((ULONG (WINAPI *)(void *))t->v[2])(t); }
+static rx_item *item_new(LPCWSTR path) { return (rx_item *)rexsh_shell_item(path); }
+/* the file-system path of any IShellItem */
 static LPWSTR item_path(void *item)
 {
     rx_item *t = (rx_item *)item; LPWSTR p = NULL, r;
     if (!t) return NULL;
-    if (t->v == g_item_vtbl) return hdup(t->path);
     if (((HRESULT (WINAPI *)(void *, DWORD, LPWSTR *))t->v[5])(t, 0x80058000UL, &p) < 0 || !p) return NULL;
     r = hdup(p);
     rex_CoTaskMemFree(p);
     return r;
 }
 
-typedef struct rx_arr { void *const *v; LONG ref; DWORD n; rx_item **it; } rx_arr;
-static HRESULT WINAPI ar_QI(rx_arr *t, const GUID *iid, void **out)
-{
-    if (!out) return RX_POINTER;
-    if (iid && (guid_eq(iid, &RX_IID_IUnknown) || guid_eq(iid, &RX_IID_IShellItemArray))) {
-        InterlockedIncrement(&t->ref); *out = t; return S_OK;
-    }
-    *out = NULL; return RX_NOIFACE;
-}
-static ULONG WINAPI ar_AddRef(rx_arr *t) { return (ULONG)InterlockedIncrement(&t->ref); }
-static ULONG WINAPI ar_Release(rx_arr *t)
-{
-    LONG r = InterlockedDecrement(&t->ref); DWORD i;
-    if (r == 0) {
-        for (i = 0; i < t->n; i++) if (t->it[i]) it_Release(t->it[i]);
-        HeapFree(GetProcessHeap(), 0, t->it); HeapFree(GetProcessHeap(), 0, t);
-    }
-    return (ULONG)r;
-}
-static HRESULT WINAPI ar_NotImpl4(rx_arr *t, void *a, const GUID *b, const GUID *c, void **out)
-{ (void)t; (void)a; (void)b; (void)c; if (out) *out = NULL; return RX_NOTIMPL; }
-static HRESULT WINAPI ar_NotImpl3(rx_arr *t, DWORD a, const GUID *c, void **out)
-{ (void)t; (void)a; (void)c; if (out) *out = NULL; return RX_NOTIMPL; }
-static HRESULT WINAPI ar_GetAttributes(rx_arr *t, DWORD flags, DWORD mask, DWORD *out)
-{ (void)t; (void)flags; if (!out) return RX_POINTER; *out = 0x40000000UL & mask; return S_OK; }
-static HRESULT WINAPI ar_GetCount(rx_arr *t, DWORD *n) { if (!n) return RX_POINTER; *n = t->n; return S_OK; }
-static HRESULT WINAPI ar_GetItemAt(rx_arr *t, DWORD i, rx_item **out)
-{
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    if (i >= t->n) return RX_INVALID;
-    it_AddRef(t->it[i]); *out = t->it[i];
-    return S_OK;
-}
-static HRESULT WINAPI ar_Enum(rx_arr *t, void **out) { (void)t; if (out) *out = NULL; return RX_NOTIMPL; }
-static void *const g_arr_vtbl[] = {
-    (void *)ar_QI, (void *)ar_AddRef, (void *)ar_Release, (void *)ar_NotImpl4, (void *)ar_NotImpl3,
-    (void *)ar_NotImpl3, (void *)ar_GetAttributes, (void *)ar_GetCount, (void *)ar_GetItemAt, (void *)ar_Enum
-};
+typedef struct rx_arr { void *const *v; } rx_arr;                       /* an IShellItemArray of shimapi239.c */
+static ULONG ar_AddRef(rx_arr *t) { return ((ULONG (WINAPI *)(void *))t->v[1])(t); }
+static ULONG ar_Release(rx_arr *t) { return ((ULONG (WINAPI *)(void *))t->v[2])(t); }
+static DWORD ar_n(rx_arr *t) { DWORD n = 0; ((HRESULT (WINAPI *)(void *, DWORD *))t->v[7])(t, &n); return n; }
+static rx_item *ar_item(rx_arr *t, DWORD i) { rx_item *o = NULL; ((HRESULT (WINAPI *)(void *, DWORD, rx_item **))t->v[8])(t, i, &o); return o; }      /* with a reference */
 
-/* SHCreateItemFromParsingName for hosts without it (before Vista) */
-REXAPI HRESULT WINAPI rex_SHCreateItemFromParsingName(LPCWSTR path, void *bc, const GUID *iid, void **out)
-{
-    typedef HRESULT (WINAPI *P)(LPCWSTR, void *, const GUID *, void **);
-    HMODULE sh = GetModuleHandleA("SHELL32.DLL");
-    P h = sh ? (P)GetProcAddress(sh, "SHCreateItemFromParsingName") : NULL;
-    rx_item *t; HRESULT hr;
-    if (h) return h(path, bc, iid, out);
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    if (!path || !path[0] || !iid) return RX_INVALID;
-    t = item_new(path);
-    if (!t) return RX_OOM;
-    hr = it_QI(t, iid, out);
-    it_Release(t);
-    return hr;
-}
+/* SHCreateItemFromParsingName, SHCreateShellItem ...: shimapi239.c */
 
 /* ======================================================================== */
 /*  IFileOpenDialog / IFileSaveDialog over GetOpenFileName / GetSaveFileName */
@@ -356,25 +234,23 @@ static void wtoa16(LPCWSTR w, int wn, char *a, int an)
 static rx_arr *arr_from(LPCWSTR buf, int multi)
 {
     /* buf: one path, or (Explorer multi-select) dir\0name\0name\0\0 */
-    rx_arr *a = (rx_arr *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *a);
-    LPCWSTR p; DWORD n = 0, i = 0; int dl = wl16(buf);
-    if (!a) return NULL;
-    a->v = g_arr_vtbl; a->ref = 1;
+    LPCWSTR p; DWORD n = 0, i = 0; int dl = wl16(buf); void **it; rx_arr *a;
     if (multi && buf[dl + 1]) { for (p = buf + dl + 1; *p; p += wl16(p) + 1) n++; }
     else { multi = 0; n = 1; }
-    a->it = (rx_item **)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n * sizeof *a->it);
-    if (!a->it) { HeapFree(GetProcessHeap(), 0, a); return NULL; }
-    if (!multi) { a->it[0] = item_new(buf); a->n = a->it[0] ? 1 : 0; return a; }
-    for (p = buf + dl + 1; *p && i < n; p += wl16(p) + 1) {
+    it = (void **)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n * sizeof *it);
+    if (!it) return NULL;
+    if (!multi) { it[0] = item_new(buf); i = it[0] ? 1 : 0; }
+    else for (p = buf + dl + 1; *p && i < n; p += wl16(p) + 1) {
         WCHAR full[MAX_PATH * 2]; int k = dl;
         if (dl + wl16(p) + 2 >= (int)(sizeof full / sizeof full[0])) continue;
         memcpy(full, buf, dl * sizeof(WCHAR));
         if (k && full[k - 1] != '\\') full[k++] = '\\';
         lstrcpyW(full + k, p);
-        a->it[i] = item_new(full);
-        if (a->it[i]) i++;
+        it[i] = item_new(full);
+        if (it[i]) i++;
     }
-    a->n = i;
+    a = (rx_arr *)rexsh_shell_items(it, i);
+    HeapFree(GetProcessHeap(), 0, it);
     return a;
 }
 static HRESULT WINAPI fd_Show(rx_fd *t, HWND owner)
@@ -455,7 +331,7 @@ static HRESULT WINAPI fd_Show(rx_fd *t, HWND owner)
             if (n > 0) wbuf[n] = 0;
         }
         t->res = arr_from(wbuf, multi);
-        if (!t->res || !t->res->n) hr = RX_OOM;
+        if (!t->res || !ar_n(t->res)) hr = RX_OOM;
     }
     HeapFree(GetProcessHeap(), 0, wbuf);
     return hr;
@@ -508,7 +384,7 @@ static HRESULT WINAPI fd_SetFileName(rx_fd *t, LPCWSTR s) { set_str(&t->name, s)
 static HRESULT WINAPI fd_GetFileName(rx_fd *t, LPWSTR *out)
 {
     if (!out) return RX_POINTER;
-    if (t->res && t->res->n) *out = cdup(leaf16(t->res->it[0]->path));
+    if (t->res && ar_n(t->res)) { rx_item *o = ar_item(t->res, 0); LPWSTR q = item_path(o); if (o) it_Release(o); *out = cdup(leaf16(q)); if (q) HeapFree(GetProcessHeap(), 0, q); }
     else *out = cdup(t->name);
     return *out ? S_OK : RX_OOM;
 }
@@ -518,8 +394,8 @@ static HRESULT WINAPI fd_GetResult(rx_fd *t, rx_item **out)
 {
     if (!out) return RX_POINTER;
     *out = NULL;
-    if (!t->res || !t->res->n) return (HRESULT)0x8000FFFFL;         /* E_UNEXPECTED */
-    it_AddRef(t->res->it[0]); *out = t->res->it[0];
+    if (!t->res || !ar_n(t->res)) return (HRESULT)0x8000FFFFL;      /* E_UNEXPECTED */
+    *out = ar_item(t->res, 0);
     return S_OK;
 }
 static HRESULT WINAPI fd_AddPlace(rx_fd *t, void *item, int where) { (void)t; (void)item; (void)where; return S_OK; }
@@ -795,4 +671,14 @@ REXAPI HRESULT WINAPI rex_RexGetClassObject(const GUID *clsid, const GUID *iid, 
     hr = fac_QI(f, iid, out);
     fac_Release(f);
     return hr;
+}
+
+/* The same object as CoCreateInstance(CLSID_ApplicationAssociationRegistration) gives. */
+REXAPI HRESULT WINAPI rex_SHCreateAssociationRegistration(const GUID *iid, void **out)
+{
+    typedef HRESULT (WINAPI *P)(const GUID *, void **); HMODULE sh = GetModuleHandleA("SHELL32.DLL"); P h = sh ? (P)GetProcAddress(sh, "SHCreateAssociationRegistration") : NULL;
+    if (h) return h(iid, out);
+    if (!out) return RX_POINTER;
+    *out = NULL;
+    return iid ? make_aar(iid, out) : RX_INVALID;
 }

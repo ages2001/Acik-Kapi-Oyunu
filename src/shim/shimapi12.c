@@ -1086,23 +1086,7 @@ REXAPI int WINAPI rex_ToAsciiEx(UINT vk, UINT sc, const BYTE *ks, LPWORD ch, UIN
 /* NotifyWinEvent, SetWinEventHook: shimapi236.c */
 REXAPI BOOL WINAPI rex_SetProcessDefaultLayout(DWORD l) { return l == 0; }
 /* UpdateLayeredWindow: shimapi28.c */
-REXAPI int WINAPI rex_GetWindowRgn(HWND h, HRGN r)
-{
-    typedef int (WINAPI *P)(HWND, HRGN);
-    P n = (P)U32("GetWindowRgn");
-    if (n) return n(h, r);
-    return 0;                                      /* ERROR: the window has no region */
-}
-REXAPI int WINAPI rex_SetWindowRgn(HWND h, HRGN r, BOOL redraw)
-{
-    typedef int (WINAPI *P)(HWND, HRGN, BOOL);
-    P n = (P)U32("SetWindowRgn");
-    if (n) return n(h, r, redraw);
-    /* no window regions before NT 4 / 95: the window stays rectangular; the
-     * region is the system's on success, so it is freed here */
-    if (r) DeleteObject(r);
-    return 1;
-}
+/* SetWindowRgn, GetWindowRgn: shimapi28.c */
 /* SendInput over keybd_event / mouse_event */
 REXAPI UINT WINAPI rex_SendInput(UINT n, const BYTE *in, int cb)
 {

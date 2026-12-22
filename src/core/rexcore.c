@@ -1667,11 +1667,11 @@ BOOL WINAPI rexc_GetProductInfo(DWORD a, DWORD b, DWORD c, DWORD d, PDWORD type)
     return f(a, b, c, d, type);
 }
 FARPROC WINAPI rexc_GetProcAddress(HMODULE m, LPCSTR n) { DWORD e = GetLastError(); FARPROC p = my_GetProcAddress(m, n); if (p) SetLastError(e); return p; }
-/* CreateProcessW: STARTUPINFOEX (EXTENDED_STARTUPINFO_PRESENT, Vista+) is
- * reduced to a plain STARTUPINFO for older kernels - its attribute list
- * (parent process, handle list, mitigation policies) has no equivalent
- * there; inheritance follows bInheritHandles as on XP.  On 9x the call goes
- * to REXUNI's working CreateProcessW. */
+/* CreateProcess with a STARTUPINFOEX (EXTENDED_STARTUPINFO_PRESENT, Vista+):
+ * older kernels get a plain STARTUPINFO, and REXSHIM does what the attribute
+ * list asks for - which handles the child may have, its parent, its jobs -
+ * while the child is still suspended (shimapi62.c).  On 9x the call goes to
+ * REXUNI's working CreateProcessW. */
 typedef BOOL (WINAPI *REX_CPW)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
                                BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
 typedef BOOL (WINAPI *REX_CPA)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
@@ -2141,25 +2141,63 @@ static void front_child(const PROCESS_INFORMATION *pi)
 }
 BOOL WINAPI rexc_CreateProcessW(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID,
                                 LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
+/* A command line that names no program - empty, a blank first, quotation marks
+ * around blanks: later systems say ERROR_INVALID_PARAMETER, NT 3.x looks for a
+ * file without a name and says "not found" (Wine's process test). */
+static int noprog(const WCHAR *w, const char *a)
+{
+    int i = 0;
+#define C_(k) (w ? w[k] : (WCHAR)(BYTE)a[k])
+    if (GetVersion() & 0x80000000UL) return 0;
+    if (!C_(0) || C_(0) == ' ' || C_(0) == '\t') return 1;
+    if (C_(0) != '"') return 0;
+    do i++; while (C_(i) == ' ' || C_(i) == '\t');
+    return !C_(i) || C_(i) == '"';
+#undef C_
+}
+static BOOL attr_before(const void *si, BOOL *inh, void **st)
+{
+    typedef BOOL (WINAPI *P)(const void *, BOOL *, void **); P f;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    f = g_shim ? (P)p_GetProcAddress(g_shim, "RexAttrBefore") : NULL;
+    *st = NULL;
+    return f ? f(si, inh, st) : TRUE;
+}
+static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
+{
+    typedef BOOL (WINAPI *P)(void *, BOOL, LPPROCESS_INFORMATION, DWORD, DWORD *);
+    P f = st && g_shim ? (P)p_GetProcAddress(g_shim, "RexAttrAfter") : NULL; DWORD pp = 0;
+    if (!f) return ok;
+    ok = f(st, ok, pi, flags, &pp);
+    if (ok && pp) rexpp_note(pi, pp);                             /* NT 3.1: the parent it asked for */
+    return ok;
+}
+static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
+    STARTUPINFOA plain; void *st; BOOL ok;
+    if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    if (!attr_before(si, &inh, &st)) return FALSE;
+    memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    ok = cp_a(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    return st ? attr_after(st, ok, pi, flags) : ok;
+}
+static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
+{
     static REX_CPA real = NULL;
-    STARTUPINFOA plain; char found[MAX_PATH];
+    char found[MAX_PATH];
     if (!real) real = (REX_CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     {   /* NT 3.1 FAT: long names in their short form */
         static char la[MAX_PATH * 2], lc[2048], ld[MAX_PATH * 2];
         if (app && lfn_a(app, la)) app = la;
         if (cmd && lfn_cmd_a(cmd, lc, sizeof lc)) cmd = lc;
         if (dir && lfn_a(dir, ld)) dir = ld;
-    }
-    if ((flags & 0x00080000UL) && LOBYTE(LOWORD(GetVersion())) < 6 && si) {
-        memcpy(&plain, si, sizeof plain);
-        plain.cb = sizeof plain;
-        si = &plain;
-        flags &= ~0x00080000UL;
     }
     if (nt3x() && cmd) {
         WCHAR wa[MAX_PATH], wc[1024], ex[MAX_PATH + 4]; static char ea[2 * MAX_PATH + 8]; int k;
@@ -2765,12 +2803,23 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
         return r;
     }
 }
+static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
+    STARTUPINFOW plain; void *st; BOOL ok;
+    if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    if (!attr_before(si, &inh, &st)) return FALSE;
+    memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    ok = cp_w(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    return st ? attr_after(st, ok, pi, flags) : ok;
+}
+static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
+{
     static REX_CPW real = NULL;
-    STARTUPINFOW plain;
     DWORD v = GetVersion();
     if (!real) {
         if (v & 0x80000000UL) {
@@ -2780,6 +2829,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
         if (!real) real = (REX_CPW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessW");
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     }
+    if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     {   /* NT 3.1 FAT: long names in their short form (through the ANSI form) */
         static WCHAR wa2[MAX_PATH * 2], wc2[2048], wd2[MAX_PATH * 2];
         char a[MAX_PATH * 2], o[2048];
@@ -2789,12 +2839,6 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             MultiByteToWideChar(CP_ACP, 0, o, -1, wc2, 2048)) cmd = wc2;
         if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
             MultiByteToWideChar(CP_ACP, 0, o, -1, wd2, MAX_PATH * 2)) dir = wd2;
-    }
-    if ((flags & 0x00080000UL) && LOBYTE(LOWORD(v)) < 6 && si) {
-        memcpy(&plain, si, sizeof plain);
-        plain.cb = sizeof plain;
-        si = &plain;
-        flags &= ~0x00080000UL;
     }
     {
         WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd);

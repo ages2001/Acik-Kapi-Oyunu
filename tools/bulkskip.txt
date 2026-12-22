@@ -4006,7 +4006,6 @@ propsys.dll    GetProxyDllInfo                              no prototype in the 
 propsys.dll    InitPropVariantFromBooleanVector             no prototype in the headers
 propsys.dll    InitPropVariantFromBuffer                    no prototype in the headers
 propsys.dll    InitPropVariantFromDoubleVector              no prototype in the headers
-propsys.dll    InitPropVariantFromFileTime                  no prototype in the headers
 propsys.dll    InitPropVariantFromFileTimeVector            no prototype in the headers
 propsys.dll    InitPropVariantFromGUIDAsString              no prototype in the headers
 propsys.dll    InitPropVariantFromInt16Vector               no prototype in the headers
@@ -4617,11 +4616,7 @@ setupapi.dll   pSetupValidateDriverPackage                  no prototype in the 
 shcore.dll     DllGetActivationFactory                      no prototype in the headers
 shcore.dll     GetProcessReference                          no prototype in the headers
 shcore.dll     IStream_Copy                                 no prototype in the headers
-shcore.dll     IStream_Read                                 no prototype in the headers
 shcore.dll     IStream_ReadStr                              no prototype in the headers
-shcore.dll     IStream_Reset                                no prototype in the headers
-shcore.dll     IStream_Size                                 no prototype in the headers
-shcore.dll     IStream_Write                                no prototype in the headers
 shcore.dll     IStream_WriteStr                             no prototype in the headers
 shcore.dll     IUnknown_AtomicRelease                       no prototype in the headers
 shcore.dll     IUnknown_GetSite                             no prototype in the headers
@@ -4699,7 +4694,6 @@ shell32.dll    SHEnableServiceObject                        no prototype in the 
 shell32.dll    SHExtractIconsW                              no prototype in the headers
 shell32.dll    SHFreeNameMappings                           returns void
 shell32.dll    SHGetDiskFreeSpaceA                          no prototype in the headers
-shell32.dll    SHGetFolderPathEx                            no prototype in the headers
 shell32.dll    SHGetIconOverlayIndexA                       int-like result, no uniform convention
 shell32.dll    SHGetIconOverlayIndexW                       int-like result, no uniform convention
 shell32.dll    SHGetSetSettings                             returns void

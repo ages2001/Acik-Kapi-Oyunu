@@ -36,8 +36,17 @@
  *     mouse, and fade windows in from 0; from 16 up it is drawn solid, as
  *     Windows itself does in display modes that cannot blend.
  *
+ * SetWindowRgn (Windows NT 3.51, 95) cuts a window to a shape: round corners,
+ * skins, balloons.  Windows NT 3.1 and 3.5 know rectangles only, so the shape
+ * is made the same way: after everything that paints the window or its frame,
+ * what lies outside of the region gets the backdrop again, and the mouse falls
+ * through there to the program's other windows (WM_NCHITTEST: HTTRANSPARENT).
+ * A child window has its parent for a backdrop: the parent is asked to erase
+ * those parts (WM_ERASEBKGND), as the common controls do for their corners.
+ *
  *   user32    UpdateLayeredWindow SetLayeredWindowAttributes
  *             GetLayeredWindowAttributes
+ *             SetWindowRgn GetWindowRgn GetWindowRgnBox
  */
 #include <windows.h>
 #include <string.h>
@@ -72,12 +81,13 @@ typedef struct {
     DWORD *pic; int pw, ph;     /* the program's picture, top-down BGRA, as handed over */
     BYTE mode, calpha; COLORREF key; BYTE peralpha;
     BYTE attr, aalpha; COLORREF akey; DWORD aflags;            /* SetLayeredWindowAttributes: set, its values */
+    HRGN rgn; int child;                                       /* SetWindowRgn: the shape, from the window's corner */
 } LW28;
 #define LWA_COLORKEY28 1
 #define LWA_ALPHA28    2
 #define UNSEEN28(e) ((e)->attr && ((e)->aflags & LWA_ALPHA28) && (e)->aalpha < 16)
 
-#define LW_MAX 24
+#define LW_MAX 128
 static LW28 g_lw[LW_MAX];
 static CRITICAL_SECTION g_lwcs; static LONG g_lwcsi;
 static void lock28(void) { rexl_cs_once(&g_lwcsi, &g_lwcs); EnterCriticalSection(&g_lwcs); }
@@ -102,6 +112,7 @@ static void free28(LW28 *e)
 {
     if (e->back) HeapFree(GetProcessHeap(), 0, e->back);
     if (e->pic) HeapFree(GetProcessHeap(), 0, e->pic);
+    if (e->rgn) DeleteObject(e->rgn);
     ZeroMemory(e, sizeof *e);
 }
 
@@ -225,12 +236,49 @@ static void attr28(LW28 *e, int whole)
     ReleaseDC(e->h, dc);
 }
 
-static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
+/* ---- a shape --------------------------------------------------------------- */
+/* What lies outside of the region gets what is behind the window.  The parent
+ * of a child is asked with the lock given back: its procedure may do anything. */
+static void shape28(HWND h)
 {
-    LW28 *e; WNDPROC old = NULL; int wide = 0; LRESULT r;
+    LW28 *e; RECT wr; int w, x, k, child = 0; HRGN out; HDC dc; BITMAPINFOHEADER bi; HWND par;
     lock28();
     e = find28(h, 0);
-    if (e) { old = e->old; wide = e->wide; }
+    if (!e || !e->rgn || !IsWindowVisible(h) || !GetWindowRect(h, &wr) || (w = wr.right - wr.left) <= 0 || (x = wr.bottom - wr.top) <= 0) { unlock28(); return; }
+    out = CreateRectRgn(0, 0, w, x);
+    if (!out || CombineRgn(out, out, e->rgn, RGN_DIFF) == NULLREGION) { unlock28(); if (out) DeleteObject(out); return; }
+    child = e->child;
+    dc = GetDCEx(h, NULL, DCX_WINDOW | DCX_CACHE);             /* (its children, too, end at the shape) */
+    if (dc && !child && e->back && e->x == wr.left && e->y == wr.top && e->w == w && e->hgt == x) {
+        SelectClipRgn(dc, out); bih24(&bi, w, x);
+        SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)x, 0, 0, 0, (UINT)x, e->back, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+        SelectClipRgn(dc, NULL);
+    }
+    unlock28();
+    if (dc && child && (par = GetParent(h)) != NULL) {
+        POINT o; o.x = wr.left; o.y = wr.top; ScreenToClient(par, &o);
+        k = SaveDC(dc);
+        if (k) { SelectClipRgn(dc, out); SetWindowOrgEx(dc, o.x, o.y, NULL); SetBrushOrgEx(dc, -o.x & 7, -o.y & 7, NULL); SendMessageA(par, WM_ERASEBKGND, (WPARAM)dc, 0); RestoreDC(dc, k); }
+    }
+    if (dc) ReleaseDC(h, dc);
+    DeleteObject(out);
+}
+static int hit28(HWND h, LPARAM lp)                            /* 1: the point is on the window, not beside its shape */
+{
+    LW28 *e; RECT wr; int r = 1;
+    lock28(); e = find28(h, 0);
+    if (e && e->rgn && GetWindowRect(h, &wr)) r = PtInRegion(e->rgn, (short)LOWORD(lp) - wr.left, (short)HIWORD(lp) - wr.top);
+    unlock28();
+    return r;
+}
+
+static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    LW28 *e; WNDPROC old = NULL; int wide = 0, shaped = 0; LRESULT r;
+    if (m == WM_NCHITTEST && !hit28(h, lp)) return HTTRANSPARENT;
+    lock28();
+    e = find28(h, 0);
+    if (e) { old = e->old; wide = e->wide; shaped = e->rgn != NULL; }
     if (e && m == WM_WINDOWPOSCHANGING && lp) {
         WINDOWPOS *p = (WINDOWPOS *)lp; RECT wr; int vis = IsWindowVisible(h);
         if (GetWindowRect(h, &wr)) {
@@ -275,9 +323,63 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
         else if (e) present28(e);
         unlock28();
     }
+    if (shaped && (m == WM_PAINT || m == WM_NCPAINT || m == WM_NCACTIVATE || m == WM_SETTEXT || m == WM_ERASEBKGND || m == WM_WINDOWPOSCHANGED || (m == WM_SHOWWINDOW && wp))) shape28(h);
     return r;
 }
 
+/* the window's entry, its procedure ours from now on (in the lock) */
+static LW28 *take28(HWND h)
+{
+    LW28 *e = find28(h, 1);
+    if (!e) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return NULL; }
+    if (!e->old) {
+        e->wide = !(GetVersion() & 0x80000000UL) && IsWindowUnicode(h);
+        e->old = (WNDPROC)SETPROC28(h, e->wide, proc28);
+        if (!e->old) { free28(e); SetLastError(ERROR_ACCESS_DENIED); return NULL; }
+    }
+    return e;
+}
+REXAPI int WINAPI rex_SetWindowRgn(HWND h, HRGN r, BOOL redraw)
+{
+    typedef int (WINAPI *P)(HWND, HRGN, BOOL); P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetWindowRgn"); LW28 *e; DWORD pid = 0; HRGN was; RECT wr; int vis, need = 0;
+    if (n) return n(h, r, redraw);
+    if (!IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return 0; }
+    if (r && GetObjectType(r) != OBJ_REGION) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) { SetLastError(ERROR_ACCESS_DENIED); return 0; }
+    lock28();
+    e = find28(h, 0);
+    if (!r && (!e || !e->rgn)) { unlock28(); return 1; }                       /* it is a rectangle already */
+    e = take28(h);
+    if (!e) { unlock28(); return 0; }
+    was = e->rgn; e->rgn = r; e->child = (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) != 0;
+    vis = IsWindowVisible(h);
+    if (r && vis && !e->child && GetWindowRect(h, &wr) && (!e->back || e->x != wr.left || e->y != wr.top || e->w != wr.right - wr.left || e->hgt != wr.bottom - wr.top)) need = 1;
+    unlock28();
+    if (was && was != r) DeleteObject(was);
+    if (need) {   /* it is on the screen and nobody has seen what is behind it: it goes away for a moment */
+        SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
+        Sleep(60);                                                             /* the windows of others paint themselves */
+        SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    } else if (redraw && vis) RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+    return 1;
+}
+REXAPI int WINAPI rex_GetWindowRgn(HWND h, HRGN r)
+{
+    typedef int (WINAPI *P)(HWND, HRGN); P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "GetWindowRgn"); LW28 *e; int k = ERROR;
+    if (n) return n(h, r);
+    if (!IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return ERROR; }
+    lock28(); e = find28(h, 0); if (e && e->rgn) k = CombineRgn(r, e->rgn, NULL, RGN_COPY); unlock28();
+    return k;
+}
+REXAPI int WINAPI rex_GetWindowRgnBox(HWND h, LPRECT r)
+{   /* Windows XP */
+    typedef int (WINAPI *P)(HWND, LPRECT); P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "GetWindowRgnBox"); HRGN t; int k;
+    if (n) return n(h, r);
+    if (!r) return ERROR;
+    t = CreateRectRgn(0, 0, 0, 0); k = rex_GetWindowRgn(h, t); if (k != ERROR) k = GetRgnBox(t, r); DeleteObject(t);
+    return k;
+}
 REXAPI BOOL WINAPI rex_SetLayeredWindowAttributes(HWND h, COLORREF key, BYTE alpha, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(HWND, COLORREF, BYTE, DWORD);
@@ -290,13 +392,8 @@ REXAPI BOOL WINAPI rex_SetLayeredWindowAttributes(HWND h, COLORREF key, BYTE alp
     GetWindowThreadProcessId(h, &pid);
     if (pid && pid != GetCurrentProcessId()) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     lock28();
-    e = find28(h, 1);
-    if (!e) { unlock28(); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
-    if (!e->old) {
-        e->wide = !(GetVersion() & 0x80000000UL) && IsWindowUnicode(h);
-        e->old = (WNDPROC)SETPROC28(h, e->wide, proc28);
-        if (!e->old) { free28(e); unlock28(); SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
-    }
+    e = take28(h);
+    if (!e) { unlock28(); return FALSE; }
     was = UNSEEN28(e);
     e->attr = 1; e->akey = key; e->aflags = fl; if (fl & LWA_ALPHA28) e->aalpha = alpha; else e->aalpha = 255;
     is = UNSEEN28(e);

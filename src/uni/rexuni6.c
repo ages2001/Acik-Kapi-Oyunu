@@ -378,6 +378,70 @@ U BOOL WINAPI rexu_SetConsoleTitleW(LPCWSTR t)
     a[sizeof a - 1] = 0;
     return SetConsoleTitleA(a);
 }
+U DWORD WINAPI rexu_GetConsoleTitleW(LPWSTR b, DWORD n)
+{
+    char a[1024]; DWORD k; int w;
+    if (!b || !n) return 0;
+    k = GetConsoleTitleA(a, sizeof a); b[0] = 0;
+    if (!k) return 0;
+    w = MultiByteToWideChar(CP_ACP, 0, a, -1, NULL, 0);
+    if ((DWORD)w > n) { WCHAR t[1024]; MultiByteToWideChar(CP_ACP, 0, a, -1, t, 1024); memcpy(b, t, (n - 1) * sizeof(WCHAR)); b[n - 1] = 0; }
+    else MultiByteToWideChar(CP_ACP, 0, a, -1, b, w);
+    return (DWORD)(w - 1);
+}
+/* ---- rectangles of characters: each cell converted by itself ------------- */
+static char narrow6(WCHAR w)
+{
+    char c[4]; BOOL d = FALSE;
+    if (w >= 32 && w < 127) return (char)w;
+    if (!w) return 0;
+    return WideCharToMultiByte(GetConsoleOutputCP(), 0, &w, 1, c, sizeof c, "?", &d) == 1 ? c[0] : '?';
+}
+static WCHAR wide6(char c) { WCHAR w = 0; if (c >= 32 && c < 127) return (WCHAR)c; if (c) MultiByteToWideChar(GetConsoleOutputCP(), 0, &c, 1, &w, 1); return w; }
+U BOOL WINAPI rexu_WriteConsoleOutputW(HANDLE h, const CHAR_INFO *b, COORD size, COORD at, PSMALL_RECT r)
+{
+    DWORD n = (DWORD)size.X * (DWORD)size.Y, i; CHAR_INFO *a; BOOL ok;
+    if (size.X <= 0 || size.Y <= 0 || !b) return WriteConsoleOutputA(h, b, size, at, r);
+    a = (CHAR_INFO *)HeapAlloc(GetProcessHeap(), 0, n * sizeof *a);
+    if (!a) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    for (i = 0; i < n; i++) { a[i].Attributes = b[i].Attributes; a[i].Char.UnicodeChar = 0; a[i].Char.AsciiChar = narrow6(b[i].Char.UnicodeChar); }
+    ok = WriteConsoleOutputA(h, a, size, at, r);
+    HeapFree(GetProcessHeap(), 0, a);
+    return ok;
+}
+U BOOL WINAPI rexu_ReadConsoleOutputW(HANDLE h, PCHAR_INFO b, COORD size, COORD at, PSMALL_RECT r)
+{   /* the cells outside of what was read stay the caller's */
+    DWORD x, y; BOOL ok = ReadConsoleOutputA(h, b, size, at, r);
+    if (ok && b && r && r->Right >= r->Left && r->Bottom >= r->Top)
+        for (y = 0; y <= (DWORD)(r->Bottom - r->Top); y++) for (x = 0; x <= (DWORD)(r->Right - r->Left); x++)
+            if ((DWORD)at.Y + y < (DWORD)size.Y && (DWORD)at.X + x < (DWORD)size.X) { CHAR_INFO *c = &b[((DWORD)at.Y + y) * (DWORD)size.X + (DWORD)at.X + x]; c->Char.UnicodeChar = wide6(c->Char.AsciiChar); }
+    return ok;
+}
+U BOOL WINAPI rexu_WriteConsoleOutputCharacterW(HANDLE h, LPCWSTR s, DWORD n, COORD at, LPDWORD done)
+{
+    char *a = (char *)HeapAlloc(GetProcessHeap(), 0, n + 1); DWORD i; BOOL ok;
+    if (!a) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    for (i = 0; i < n; i++) a[i] = narrow6(s[i]);
+    ok = WriteConsoleOutputCharacterA(h, a, n, at, done);
+    HeapFree(GetProcessHeap(), 0, a);
+    return ok;
+}
+U BOOL WINAPI rexu_ReadConsoleOutputCharacterW(HANDLE h, LPWSTR s, DWORD n, COORD at, LPDWORD got)
+{
+    char *a = (char *)HeapAlloc(GetProcessHeap(), 0, n + 1); DWORD i, k = 0; BOOL ok;
+    if (!a) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    ok = ReadConsoleOutputCharacterA(h, a, n, at, &k);
+    for (i = 0; ok && i < k; i++) s[i] = wide6(a[i]);
+    if (got) *got = k;
+    HeapFree(GetProcessHeap(), 0, a);
+    return ok;
+}
+U BOOL WINAPI rexu_ScrollConsoleScreenBufferW(HANDLE h, const SMALL_RECT *r, const SMALL_RECT *clip, COORD to, const CHAR_INFO *fill)
+{
+    CHAR_INFO c;
+    if (fill) { c.Attributes = fill->Attributes; c.Char.UnicodeChar = 0; c.Char.AsciiChar = narrow6(fill->Char.UnicodeChar); }
+    return ScrollConsoleScreenBufferA(h, r, clip, to, fill ? &c : NULL);
+}
 U BOOL WINAPI rexu_WriteConsoleInputW(HANDLE h, const INPUT_RECORD *b, DWORD n, LPDWORD done)
 {   /* key events carry the character in the console code page */
     INPUT_RECORD *a; DWORD i; BOOL ok;

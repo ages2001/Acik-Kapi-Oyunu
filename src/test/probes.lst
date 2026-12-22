@@ -85,3 +85,8 @@ fntadd gdi32.lib
 postest
 thrstk
 apctest
+sitest advapi32.lib
+iotest
+dhtest
+rgtest gdi32.lib
+altest

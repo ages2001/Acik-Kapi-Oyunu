@@ -115,7 +115,7 @@ static void t_misc(void)
     if (QueryServiceStatusEx) {
         SC_HANDLE m = OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT), s = OpenServiceA(m, "EventLog", SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG); DWORD st[9]; ERR(); ok = QueryServiceStatusEx(s, 0, NULL, 0, &n); OK3(!ok && LE() == ERROR_INSUFFICIENT_BUFFER && n == 36, "a service's state: %lu, %lu", LE(), n); ok = QueryServiceStatusEx(s, 0, (LPBYTE)st, sizeof st, &n); OK3(ok && st[1] == SERVICE_RUNNING, "runs: %lu, process %lu", st[1], st[7]); CloseServiceHandle(s); CloseServiceHandle(m);
     }
-    if (QueryWorkingSetEx) { struct { PVOID v; ULONG_PTR a; } x[2]; static BYTE pg[4096]; pg[0] = 1; x[0].v = pg; x[1].v = (PVOID)0x70000000; ERR(); ok = QueryWorkingSetEx(GetCurrentProcess(), x, sizeof x); OK4(ok && (x[0].a & 1) && !(x[1].a & 1), "pages in memory: %lu, %lx %lx", LE(), x[0].a, x[1].a); }
+    if (QueryWorkingSetEx) { struct { PVOID v; ULONG_PTR a; } x[2]; static BYTE pg[4096]; pg[0] = 1; x[0].v = pg; x[1].v = (PVOID)0x70000000; ERR(); ok = QueryWorkingSetEx(GetCurrentProcess(), x, sizeof x); if (!ok) x[0].a = x[1].a = 0; OK4(ok ? (x[0].a & 1) && !(x[1].a & 1) : LE() == ERROR_NOT_SUPPORTED, "pages in memory: %lu, %lx %lx", LE(), x[0].a, x[1].a); }
     if (PathUnExpandEnvStringsA) { GetWindowsDirectoryA(b, 260); lstrcatA(b, "\\x.txt"); ok = PathUnExpandEnvStringsA(b, c, sizeof c); OK3(ok && !lstrcmpiA(c, "%SystemRoot%\\x.txt"), "a path with a variable: %d %s", ok, c); }
     if (AreFileApisANSI) OK1(AreFileApisANSI(), "ANSI");
     if (OpenInputDesktop) { HANDLE h = OpenInputDesktop(0, FALSE, 0x02000000UL); OK2(h != NULL, "the user's desktop: %lu", LE()); if (h) CloseDesktop((HDESK)h); }

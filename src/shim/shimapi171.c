@@ -132,38 +132,7 @@ REXAPI HRESULT WINAPI rex_SHCreateFileExtractIconW(LPCWSTR file, DWORD attr, con
     return hr;
 }
 
-/* An IShellItem from item id lists: the folder's list and the item's below it,
- * or one whole list.  Items with a path only (REXSHIM's IShellItem is one). */
-REXAPI HRESULT WINAPI rex_SHCreateShellItem(const BYTE *parent, void *folder, const BYTE *item, void **out)
-{
-    static const GUID SI = { 0x43826D1E, 0xE718, 0x42EE, { 0xBC,0x55,0xA1,0xE2,0x61,0xC3,0x7B,0xFE } };
-    static const GUID PF2 = { 0x1AC3D9F0, 0x175C, 0x11D1, { 0x95,0xBE,0x00,0x60,0x97,0x97,0xEA,0x4F } };
-    WCHAR path[MAX_PATH]; BYTE *all = NULL, *own = NULL; const BYTE *p; DWORD a = 0, b = 0; HRESULT hr = S_OK;
-    if (!out) return POINTER171;
-    *out = NULL;
-    if (!item) return HR171(ERROR_INVALID_PARAMETER);
-    if (!parent && folder) {                              /* the folder knows its own list: IPersistFolder2::GetCurFolder */
-        void *pf = NULL;
-        hr = (*(HRESULT (WINAPI ***)(void *, const GUID *, void **))folder)[0](folder, &PF2, &pf);
-        if (hr != S_OK || !pf) return HR171(ERROR_INVALID_PARAMETER);
-        hr = (*(HRESULT (WINAPI ***)(void *, BYTE **))pf)[5](pf, &own);
-        (*(ULONG (WINAPI ***)(void *))pf)[2](pf);
-        if (hr != S_OK || !own) return HR171(ERROR_INVALID_PARAMETER);
-        parent = own;
-    }
-    for (p = parent; p && *(const WORD *)p; p += *(const WORD *)p) a += *(const WORD *)p;
-    for (p = item; *(const WORD *)p; p += *(const WORD *)p) b += *(const WORD *)p;
-    all = (BYTE *)get171(a + b + 2);
-    if (!all) hr = NOMEM171;
-    else {
-        if (a) memcpy(all, parent, a);
-        memcpy(all + a, item, b);
-        hr = rex_SHGetPathFromIDListW(all, path) && path[0] ? rex_SHCreateItemFromParsingName(path, NULL, &SI, out) : NOTIMPL171;
-        put171(all);
-    }
-    if (own) { FARPROC f = GetProcAddress(GetModuleHandleA("OLE32.DLL") ? GetModuleHandleA("OLE32.DLL") : GetModuleHandleA("REXSHIM.DLL"), "CoTaskMemFree"); if (f) ((void (WINAPI *)(void *))f)(own); }
-    return hr;
-}
+/* SHCreateShellItem: shimapi239.c */
 
 /* ======================================================================== */
 /*  WINSPOOL: the default printer (Windows 2000), kept in [windows] device=  */

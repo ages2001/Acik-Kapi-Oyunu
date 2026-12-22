@@ -77,14 +77,21 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-# (dll, export whose absence also calls for the ReactOS copy)
+# (dll, export whose absence also calls for the ReactOS copy; for the ones of
+# ROSRT_DEMAND several, with commas: NT 3.5's OLE32 has CoInitializeEx but no
+# CoCreateFreeThreadedMarshaler, NT 3.51's the other way round, and NT 3.5's
+# OPENGL32 is OpenGL 1.0, without glBindTexture)
 ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("comctl32.dll", "InitCommonControlsEx"), ("msvcrt.dll", ""), ("gdiplus.dll", ""),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
-             ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""), ("mspatcha.dll", ""),
+             ("ole32.dll", "CoInitializeEx,CoCreateFreeThreadedMarshaler"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""), ("mspatcha.dll", ""),
              ("windowscodecs.dll", ""), ("prntvpt.dll", ""),
-             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", ""), ("glu32.dll", ""),
+             # Wine's: symbols, stacks, small dumps (Windows 2000's own and XP's know less: a program that asks them for more gets this one)
+             ("dbghelp.dll", "SymSetSearchPathW,MiniDumpWriteDump"), ("imagehlp.dll", "SymInitialize"),
+             # Wine's: accessibility, XML in a stream, code pages and languages by name
+             ("oleacc.dll", ""), ("xmllite.dll", ""), ("mlang.dll", ""),
+             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", "glBindTexture"), ("glu32.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
@@ -93,7 +100,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
-                "windowscodecs.dll", "prntvpt.dll", "hlink.dll", "rxsetup.dll",
+                "windowscodecs.dll", "prntvpt.dll", "dbghelp.dll", "imagehlp.dll", "oleacc.dll", "xmllite.dll", "mlang.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciavi32.dll", "mciqtz32.dll", "rexdoor.dll"]
@@ -114,7 +121,9 @@ ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE
 # finds the decoders of windowscodecs.dll through their registration.  (The key
 # is one the DLL of ReactOS did not write - the reader of JPEG's APP1 block -
 # so that Wine 11.0's registers itself where that one was before)
-ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE62FC}\\InprocServer32"}
+ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE62FC}\\InprocServer32",
+                  "oleacc.dll": "CLSID\\{03022430-ABC4-11D0-BDE2-00AA001A1953}\\InprocServer32",
+                  "mlang.dll": "CLSID\\{275C23E2-3747-11D0-9FEA-00AA003F8646}\\InprocServer32"}
 
 
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are

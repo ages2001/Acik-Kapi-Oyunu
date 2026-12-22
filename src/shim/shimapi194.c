@@ -84,6 +84,16 @@ static LPSECURITY_ATTRIBUTES sa194(LPSECURITY_ATTRIBUTES sa, int nonet, SA194 *t
     t->sa.nLength = sizeof t->sa; t->sa.lpSecurityDescriptor = &t->sd; t->sa.bInheritHandle = sa ? sa->bInheritHandle : FALSE;
     return &t->sa;
 }
+/* The pipe driver counts bytes of its own with every piece of data it keeps: 28
+ * on NT 3.1 (measured: 1, 100, ... 65536 bytes each need a buffer of 28 more, a
+ * pipe of 1000 takes 26 writes of 10), 24 on later ones.  A program that makes
+ * a pipe as large as what it writes, and reads only then, waits for ever; so
+ * the buffer becomes somewhat larger than it says. */
+static DWORD more194(DWORD n) { return n && n < 0x10000000UL ? n + 28 + n / 8 : n; }
+/* what a pipe made here answers when it is asked for its sizes: the ones the program gave */
+DWORD rexsh_pipe194_told(DWORD q) { DWORD n; if (q < 29 || q >= 0x10000000UL) return q; for (n = (q - 28) / 9 * 8; more194(n) < q; n++) ; return more194(n) == q ? n : q; }
+REXAPI BOOL WINAPI rex_CreatePipe(PHANDLE r, PHANDLE w, LPSECURITY_ATTRIBUTES sa, DWORD n)
+{ return CreatePipe(r, w, sa, GetVersion() & 0x80000000UL ? n : more194(n ? n : 4096)); }
 REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo, LPSECURITY_ATTRIBUTES sa)
 {
     SA194 t; int bad, v = nt194(); HANDLE h; DWORD e, n = 0; LPSECURITY_ATTRIBUTES s;
@@ -93,9 +103,10 @@ REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWOR
         return rex_CreateNamedPipeA(a, om, pm, maxi, ob, ib, tmo, sa);
     }
     if (v >= 6) return CreateNamedPipeW(name, om, pm, maxi, ob, ib, tmo, sa);
+    if (!name) { SetLastError(ERROR_PATH_NOT_FOUND); return INVALID_HANDLE_VALUE; }
     s = sa194(sa, (pm & LOCAL194) != 0, &t, &bad);
     if (bad) { free194(&t); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return INVALID_HANDLE_VALUE; }
-    h = CreateNamedPipeW(name, v < 5 ? om & ~FIRST194 : om, pm & ~LOCAL194, maxi, ob, ib, tmo, s);
+    h = CreateNamedPipeW(name, v < 5 ? om & ~FIRST194 : om, pm & ~LOCAL194, maxi, more194(ob), more194(ib), tmo, s);
     e = GetLastError();
     free194(&t);
     if (h != INVALID_HANDLE_VALUE && v < 5 && (om & FIRST194) && GetNamedPipeHandleStateA(h, NULL, &n, NULL, NULL, NULL, 0) && n > 1) { CloseHandle(h); h = INVALID_HANDLE_VALUE; e = ERROR_ACCESS_DENIED; }
@@ -107,7 +118,8 @@ REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWOR
 HANDLE rexsh_pipe194_a(LPCSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo, LPSECURITY_ATTRIBUTES sa)
 {
     WCHAR w[MAX_PATH];
-    if (!name || !MultiByteToWideChar(CP_ACP, 0, name, -1, w, MAX_PATH)) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
+    if (!name) { SetLastError(ERROR_PATH_NOT_FOUND); return INVALID_HANDLE_VALUE; }        /* (Wine's pipe test) */
+    if (!MultiByteToWideChar(CP_ACP, 0, name, -1, w, MAX_PATH)) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
     return rex_CreateNamedPipeW(w, om, pm, maxi, ob, ib, tmo, sa);
 }
 int rexsh_pipe194_override(const char *n) { int v; return n[0] == 'C' && !rexl_ncmp(n, "CreateNamedPipeW") && (v = nt194()) > 0 && v < 6 ? 1 : n[0] == 'C' && !rexl_ncmp(n, "CreateNamedPipeA") && (v = nt194()) > 0 && v < 6; }

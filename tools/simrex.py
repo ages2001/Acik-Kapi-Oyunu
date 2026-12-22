@@ -24,7 +24,7 @@ if rosrt:
     for dll, need in mkpkg.ROSRT_SET:
         src=os.path.join(rosrt, dll); need=need_over.get(dll, need)
         if not os.path.exists(src) or dll in local: continue
-        if dll in w and (not need or need in w[dll]): continue
+        if dll in w and all(x in w[dll] for x in need.split(',') if x): continue
         local[dll]=t.exports_of(src); pes.append(src)
 import os as _os; R=_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))+'/'
 shim=t.exports_of(R+'bin/x86/REXSHIM.dll'); uni=t.exports_of(R+'bin/x86/REXUNI.dll')

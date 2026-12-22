@@ -327,6 +327,21 @@ static void hnt_learn(void)
     if (hnt_query(e, &f0) && f0 == 0 && hnt_replace(e, TRUE) && hnt_query(e, &f1) && f1 == HANDLE_FLAG_INHERIT) g_hint = 1;
     CloseHandle(e);
 }
+/* HANDLE_FLAG_PROTECT_FROM_CLOSE: these systems do not know it.  Where every
+ * CloseHandle of the program comes through REXSHIM it is kept here, and
+ * CloseHandle (shimapi26.c) refuses such a handle. */
+static HANDLE g_keep11[64]; static volatile LONG g_nkeep11;
+static int keeps11(void) { static int v = -1; if (v < 0) { DWORD x = GetVersion(); v = (x & 0x80000000UL) || LOWORD(x) == 0x0A03; } return v; }            /* Windows 9x and NT 3.1 */
+int rexsh_kept(HANDLE h) { int i; if (!g_nkeep11) return 0; for (i = 0; i < 64; i++) if (g_keep11[i] == h) return 1; return 0; }
+static BOOL keep11(HANDLE h, int on)
+{
+    int i, at = -1;
+    for (i = 0; i < 64; i++) { if (g_keep11[i] == h) { if (!on) { g_keep11[i] = NULL; InterlockedDecrement((LONG *)&g_nkeep11); } return TRUE; } if (at < 0 && !g_keep11[i]) at = i; }
+    if (!on) return TRUE;
+    if (at < 0 || !keeps11()) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+    g_keep11[at] = h; InterlockedIncrement((LONG *)&g_nkeep11);
+    return TRUE;
+}
 REXAPI BOOL WINAPI rex_GetHandleInformation(HANDLE h, LPDWORD f)
 {
     typedef BOOL (WINAPI *P)(HANDLE, LPDWORD);
@@ -336,7 +351,7 @@ REXAPI BOOL WINAPI rex_GetHandleInformation(HANDLE h, LPDWORD f)
         P real = (P)host11("KERNEL32.DLL", "GetHandleInformation");
         if (real) return real(h, f);
         if (!hnt_query(h, &v)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-        *f = v;
+        *f = v | (rexsh_kept(h) ? HANDLE_FLAG_PROTECT_FROM_CLOSE : 0);
         SetLastError(0);
         return TRUE;
     }
@@ -345,7 +360,7 @@ REXAPI BOOL WINAPI rex_GetHandleInformation(HANDLE h, LPDWORD f)
     {
         DWORD *e = ht9_entry(h, g_hi9);
         if (!e || !e[1]) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-        *f = (e[0] & 0x80000000UL) ? HANDLE_FLAG_INHERIT : 0;
+        *f = ((e[0] & 0x80000000UL) ? HANDLE_FLAG_INHERIT : 0) | (rexsh_kept(h) ? HANDLE_FLAG_PROTECT_FROM_CLOSE : 0);
     }
     return TRUE;
 }
@@ -356,7 +371,7 @@ REXAPI BOOL WINAPI rex_SetHandleInformation(HANDLE h, DWORD mask, DWORD flags)
         P real = (P)host11("KERNEL32.DLL", "SetHandleInformation");
         DWORD cur = 0;
         if (real) return real(h, mask, flags);
-        if (mask & flags & HANDLE_FLAG_PROTECT_FROM_CLOSE) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+        if (mask & HANDLE_FLAG_PROTECT_FROM_CLOSE) { DWORD i; if (!rex_GetHandleInformation(h, &i)) return FALSE; if (!keep11(h, (flags & HANDLE_FLAG_PROTECT_FROM_CLOSE) != 0)) return FALSE; }
         if (!(mask & HANDLE_FLAG_INHERIT)) return TRUE;
         if (g_hint < 0) hnt_learn();
         if (g_hint <= 0) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -364,7 +379,6 @@ REXAPI BOOL WINAPI rex_SetHandleInformation(HANDLE h, DWORD mask, DWORD flags)
         if (cur == (flags & HANDLE_FLAG_INHERIT)) return TRUE;
         return hnt_replace(h, (flags & HANDLE_FLAG_INHERIT) != 0);
     }
-    if (mask & flags & HANDLE_FLAG_PROTECT_FROM_CLOSE) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
     if (g_hi9 < 0) ht9_learn();
     if (g_hi9 <= 0) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     {
@@ -378,7 +392,7 @@ REXAPI BOOL WINAPI rex_SetHandleInformation(HANDLE h, DWORD mask, DWORD flags)
         SetThreadPriority(th, pri);
         if (!e || !e[1]) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
     }
-    return TRUE;
+    return mask & HANDLE_FLAG_PROTECT_FROM_CLOSE ? keep11(h, (flags & HANDLE_FLAG_PROTECT_FROM_CLOSE) != 0) : TRUE;
 }
 REXAPI DWORD WINAPI rex_GetProcessHeaps(DWORD n, PHANDLE h) { if (n && h) h[0] = GetProcessHeap(); return 1; }
 REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastError(ERROR_NO_MORE_ITEMS); return FALSE; }
@@ -392,17 +406,15 @@ REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastEr
  *   - PostQueuedCompletionStatus, as on a real port;
  *   - overlapped I/O on a file handle associated with the port (NT 3.1 only:
  *     it has overlapped I/O, 9x has none for files and pipes).  ReadFile,
- *     WriteFile and ConnectNamedPipe are bound to REXSHIM there
- *     (shimapi26.c); for an associated handle they give the operation an
- *     event of REXSHIM's own, and a watcher thread turns each finished
- *     operation into a packet - byte count from the OVERLAPPED, the port's
- *     key for the handle, and the error of a failed operation, which
- *     GetQueuedCompletionStatus reports the way a real port does (FALSE with
- *     the OVERLAPPED returned).  An operation that completes at once also
- *     queues its packet, as on a real port.  An OVERLAPPED whose hEvent has
- *     the low bit set is left alone (the documented way to keep an operation
- *     off the port).  CloseHandle (also bound) ends an association and
- *     closes a port.
+ *     WriteFile, ConnectNamedPipe, DeviceIoControl and TransactNamedPipe are
+ *     bound to REXSHIM there; for an associated handle a thread of REXSHIM's
+ *     begins the transfer and turns its end into a packet (shimapi57.c) -
+ *     byte count from the OVERLAPPED, the port's key for the handle, and the
+ *     error of a failed operation, which GetQueuedCompletionStatus reports
+ *     the way a real port does (FALSE with the OVERLAPPED returned).  An
+ *     OVERLAPPED whose hEvent has the low bit set is left alone (the
+ *     documented way to keep an operation off the port).  CloseHandle (also
+ *     bound) ends an association and closes a port.
  *
  * On Windows 9x associating a file handle fails with
  * ERROR_CALL_NOT_IMPLEMENTED; nothing is pretended.  The one kind of handle
@@ -418,13 +430,8 @@ typedef struct { DWORD magic; CRITICAL_SECTION cs; HANDLE sem; RX_PKT *head, *ta
 typedef struct { HANDLE h; RX_PORT *port; ULONG_PTR key; } RX_ASSOC;
 #define RX_ASSOC_MAX 512
 #define RX_PORTS_MAX 32
-#define RX_PEND_MAX  63
-typedef struct { HANDLE ev, appev; LPOVERLAPPED ov; RX_PORT *port; ULONG_PTR key; } RX_PEND;
-typedef struct rx_watch { HANDLE thread, wake; RX_PEND p[RX_PEND_MAX]; int n; struct rx_watch *next; } RX_WATCH;
-
 static RX_ASSOC g_assoc[RX_ASSOC_MAX]; static volatile LONG g_nassoc;
 static RX_PORT *g_ports[RX_PORTS_MAX]; static volatile LONG g_nports;
-static RX_WATCH *g_watch;
 static CRITICAL_SECTION g_pcs; static LONG g_pcsi;
 static void plock11(void) { rexl_cs_once(&g_pcsi, &g_pcs); EnterCriticalSection(&g_pcs); }
 #define punlock11() LeaveCriticalSection(&g_pcs)
@@ -454,60 +461,6 @@ static BOOL post11(RX_PORT *p, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWOR
 
 REXAPI ULONG WINAPI rex_RtlNtStatusToDosError(LONG s);
 
-static DWORD WINAPI watch11(LPVOID arg)
-{
-    RX_WATCH *w = (RX_WATCH *)arg;
-    for (;;) {
-        HANDLE hs[RX_PEND_MAX + 1]; int n, i; DWORD r; RX_PEND d;
-        plock11();
-        hs[0] = w->wake;
-        n = w->n;
-        for (i = 0; i < n; i++) hs[1 + i] = w->p[i].ev;
-        punlock11();
-        r = WaitForMultipleObjects((DWORD)n + 1, hs, FALSE, INFINITE);
-        if (r == WAIT_OBJECT_0 || r >= WAIT_OBJECT_0 + (DWORD)n + 1) {
-            if (r == WAIT_FAILED) Sleep(10);
-            continue;
-        }
-        plock11();
-        for (i = 0; i < w->n && w->p[i].ev != hs[r - WAIT_OBJECT_0]; i++) ;
-        if (i == w->n) { punlock11(); continue; }
-        d = w->p[i];
-        w->p[i] = w->p[--w->n];
-        punlock11();
-        {   /* the OVERLAPPED is only read here: the program may reuse it as
-             * soon as it learns of the completion (GetOverlappedResult) */
-            LONG st = (LONG)d.ov->Internal; DWORD bytes = (DWORD)d.ov->InternalHigh;
-            CloseHandle(d.ev);
-            if (d.appev) SetEvent(d.appev);             /* the program's own event, as the system signals it */
-            post11(d.port, bytes, d.key, d.ov, st ? rex_RtlNtStatusToDosError(st) : 0);
-        }
-    }
-}
-
-static int pend11(const RX_PEND *d)
-{
-    RX_WATCH *w; DWORD tid; int ok = 0;
-    plock11();
-    for (w = g_watch; w && w->n >= RX_PEND_MAX; w = w->next) ;
-    if (!w) {
-        w = (RX_WATCH *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *w);
-        if (w) {
-            w->wake = CreateEventA(NULL, FALSE, FALSE, NULL);
-            w->thread = w->wake ? CreateThread(NULL, 0, watch11, w, 0, &tid) : NULL;
-            if (!w->thread) { if (w->wake) CloseHandle(w->wake); HeapFree(GetProcessHeap(), 0, w); w = NULL; }
-            else { w->next = g_watch; g_watch = w; }
-        }
-    }
-    if (w) { w->p[w->n++] = *d; SetEvent(w->wake); ok = 1; }
-    punlock11();
-    return ok;
-}
-
-/* for the I/O wrappers (shimapi26.c).  pre: is h associated?  Then *ev is an
- * event put into ov->hEvent for the call, *st what post needs.  post: the
- * call returned r with last error e. */
-typedef struct { RX_PORT *port; ULONG_PTR key; HANDLE ev, appev; } RX_IOST;
 /* SetFileCompletionNotificationModes (Windows Vista): what a program does not
  * want to hear about an operation that is finished at once - no packet (1), the
  * file itself not signalled (2: it is not, in any case, when there is an event).
@@ -539,56 +492,13 @@ REXAPI BOOL WINAPI rex_SetFileCompletionNotificationModes(HANDLE h, UCHAR m)
     if (at < 0) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
     return TRUE;
 }
-int rexsh_port_pre(HANDLE h, LPOVERLAPPED ov, void *state)
-{
-    RX_IOST *s = (RX_IOST *)state; int i, hit = 0;
-    if (!g_nassoc || !ov || ((ULONG_PTR)ov->hEvent & 1)) return 0;
-    plock11();
-    for (i = 0; i < RX_ASSOC_MAX; i++)
-        if (g_assoc[i].h == h && g_assoc[i].port) { s->port = g_assoc[i].port; s->key = g_assoc[i].key; hit = 1; break; }
-    punlock11();
-    if (!hit) return 0;
-    s->ev = CreateEventA(NULL, TRUE, FALSE, NULL);
-    if (!s->ev) return 0;
-    s->appev = ov->hEvent;
-    ov->hEvent = s->ev;
-    return 1;
-}
-BOOL rexsh_port_post(HANDLE h, void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes)
-{
-    RX_IOST *s = (RX_IOST *)state; int mode = r ? rexsh_port_mode(h) : 0;
-    if (r) {                                         /* done at once: the packet is queued all the same */
-        ov->hEvent = s->appev; CloseHandle(s->ev);
-        if (s->appev) SetEvent(s->appev);
-        if (!(mode & 1)) post11(s->port, bytes, s->key, ov, 0);
-        return TRUE;
-    }
-    if (e == ERROR_IO_PENDING) {
-        RX_PEND d;
-        /* the system took the event when the operation started: the
-         * program's own goes back now, in the program's thread, and the
-         * watcher never writes to the OVERLAPPED */
-        ov->hEvent = s->appev;
-        if (s->appev) ResetEvent(s->appev);             /* not signalled before the operation ends */
-        d.ev = s->ev; d.appev = s->appev; d.ov = ov; d.port = s->port; d.key = s->key;
-        if (pend11(&d)) { SetLastError(ERROR_IO_PENDING); return FALSE; }
-        /* no watcher: wait here, then report as a completed call */
-        WaitForSingleObject(s->ev, INFINITE);
-        CloseHandle(s->ev);
-        if (s->appev) SetEvent(s->appev);
-        post11(s->port, (DWORD)ov->InternalHigh, s->key, ov, ov->Internal ? rex_RtlNtStatusToDosError((LONG)ov->Internal) : 0);
-        SetLastError(ERROR_IO_PENDING);
-        return FALSE;
-    }
-    ov->hEvent = s->appev; CloseHandle(s->ev);       /* failed outright: no packet, as on a real port */
-    SetLastError(e);
-    return FALSE;
-}
+void rexsh_io_closed(HANDLE h);                          /* shimapi57.c */
 /* CloseHandle on these hosts: 1 = it was a port (closed), 0 = go on with the real call */
 int rexsh_port_close(HANDLE h)
 {
     int i, was = 0;
     if (!g_nassoc && !g_nports && !g_nmodes) return 0;
+    if (g_nassoc) rexsh_io_closed(h);                    /* transfers on it that were not begun yet never are */
     plock11();
     if (g_nmodes) for (i = 0; i < RX_ASSOC_MAX; i++) if (g_modes[i].h == h) { g_modes[i].h = NULL; g_modes[i].m = 0; g_nmodes--; break; }
     for (i = 0; i < RX_ASSOC_MAX; i++)
@@ -697,22 +607,7 @@ REXAPI BOOL WINAPI rex_GetQueuedCompletionStatus(HANDLE port, LPDWORD bytes, PUL
 /* ======================================================================== */
 /*  kernel32 - NT 3.5x / 95                                                  */
 /* ======================================================================== */
-int rexsh_rdc_cancel(HANDLE h);                         /* shimapi42.c */
-int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov);       /* shimapi183.c */
-REXAPI BOOL WINAPI rex_CancelIo(HANDLE h)
-{
-    typedef BOOL (WINAPI *P)(HANDLE);
-    P real;
-    if (rexsh_rdc_cancel(h)) return TRUE;            /* a directory watch of REXSHIM's */
-    if (rexsh_sock_cancel(h, NULL)) return TRUE;     /* a socket of the Winsock 2 layer */
-    if (!is_nt11()) {                                /* a named pipe of ours: its pending operations end as aborted */
-        if (rexsh_p9_cancel(h, NULL, 0) || rexsh_p9_known(h)) return TRUE;
-        real = (P)host11("KERNEL32.DLL", "CancelIo");                /* Windows 98 / ME */
-        if (real) return real(h);
-    }
-    return TRUE;                                     /* nothing pending we could cancel */
-}
-
+/* CancelIo: shimapi57.c */
 BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail);
 /* GetDiskFreeSpaceEx takes any directory of the volume; the GetDiskFreeSpace
  * it is built on here (NT 3.x, Windows 95 RTM) only the root ("E:\", or
@@ -1585,32 +1480,4 @@ REXAPI void WINAPI rex_BuildTrusteeWithSidW(PVOID t, PSID s)
 }
 REXAPI BOOL WINAPI rex_LogonUserW(LPCWSTR u, LPCWSTR d, LPCWSTR p, DWORD t, DWORD pr, PHANDLE h)
 { (void)u; (void)d; (void)p; (void)t; (void)pr; if (h) *h = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-REXAPI BOOL WINAPI rex_CreateProcessAsUserW(HANDLE tok, LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa,
-                                           LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD f, LPVOID env, LPCWSTR dir,
-                                           LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
-{
-    typedef BOOL (WINAPI *PU)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
-                              LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
-    typedef BOOL (WINAPI *PC)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
-                              LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
-    if (!is_nt11()) {
-        PC u = (PC)p11("REXUNI.DLL", "CreateProcessW");
-        if (!u) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-        return u(app, cmd, pa, ta, inh, f, env, dir, si, pi);
-    }
-    if (tok) {                                        /* another user's: the system's own (NT 3.51 and later) */
-        PU h = (PU)host11("ADVAPI32.DLL", "CreateProcessAsUserW");
-        if (h) return h(tok, app, cmd, pa, ta, inh, f & ~0x00080000UL, env, dir, si, pi);
-    }
-    {   /* no token, or none the system could use: as the program's own child -
-         * through REXCORE's CreateProcess, which prepares the program and
-         * knows RetroExtender's stand-ins for system tools.  ReactOS's
-         * msi.dll starts "<system>\\msiexec.exe -Embedding" with this function
-         * and no token, and waits for it without looking at the result
-         * (measured on NT 3.1: Office 2007's installation stood still) */
-        HMODULE c = GetModuleHandleA("REXCORE.DLL");
-        PC r = c ? (PC)GetProcAddress(c, "CreateProcessW") : NULL;
-        if (r) return r(app, cmd, pa, ta, inh, f & ~0x00080000UL, env, dir, si, pi);
-    }
-    return CreateProcessW(app, cmd, pa, ta, inh, f & ~0x00080000UL, env, dir, si, pi);
-}
+/* CreateProcessAsUserW: shimapi62.c */

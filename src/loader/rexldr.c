@@ -946,7 +946,16 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
     ini_str("copy", k, "", need, sizeof need, rini);
     m = GetModuleHandleA(k);
     if (!m) m = rexh_probe_load(k, 1);
-    use = !m || (need[0] && !GetProcAddress(m, need));
+    use = !m;
+    {   /* one function or several, with commas between: any of them missing calls for the runtime's */
+        char *b = need, *e;
+        while (!use && *b) {
+            for (e = b; *e && *e != ','; e++) ;
+            if (*e) *e++ = 0;
+            if (*b && !GetProcAddress(m, b)) use = 1;
+            b = e;
+        }
+    }
     *old = m != NULL;
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
     if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
