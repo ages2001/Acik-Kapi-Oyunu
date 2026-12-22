@@ -171,8 +171,13 @@ REXAPI BOOL WINAPI rex_GetFileTime(HANDLE h, LPFILETIME c, LPFILETIME a, LPFILET
     if (w) *w = fi.ftLastWriteTime;
     return TRUE;
 }
+/* a time of all ones: "leave it, and do not change it for what is done with this
+ * handle" (Windows 2000); before that an invalid time.  -2: from now on again */
+static const FILETIME *time32(const FILETIME *t) { return t && t->dwHighDateTime == 0xFFFFFFFFUL && t->dwLowDateTime >= 0xFFFFFFFEUL ? NULL : t; }
 REXAPI BOOL WINAPI rex_SetFileTime(HANDLE h, const FILETIME *c, const FILETIME *a, const FILETIME *w)
 {
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) { c = time32(c); a = time32(a); w = time32(w); }
     if (!rexsh_d9_is(h)) return SetFileTime(h, c, a, w);
     SetLastError(ERROR_ACCESS_DENIED);
     return FALSE;
@@ -192,7 +197,7 @@ typedef LONG (WINAPI *NTQO)(HANDLE, int, PVOID, ULONG, PULONG);
 
 static int wl32(const WCHAR *s) { int n = 0; while (s[n]) n++; return n; }   /* (lstrlenW / lstrcpynW: not on every host) */
 /* the object name of an open file, NT: L"\\Device\\...\\path" into out */
-static int ntname32(HANDLE h, WCHAR *out, int cch)
+int rexsh_ntname(HANDLE h, WCHAR *out, int cch)
 {
     NTQO q = (NTQO)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryObject");
     static BYTE buf[sizeof(USTR32) + 2 * (MAX_PATH * 4) + 8]; ULONG ret = 0; USTR32 *u = (USTR32 *)buf; int n;
@@ -209,7 +214,7 @@ static int ntname32(HANDLE h, WCHAR *out, int cch)
     return n;
 }
 /* "\\Device\\X\\rest" -> drive letter + rest; 0 when no drive maps to it */
-static int dosof32(const WCHAR *nt, WCHAR *drive, const WCHAR **rest)
+int rexsh_nt_to_dos(const WCHAR *nt, WCHAR *drive, const WCHAR **rest)
 {
     char d[3]; WCHAR t[MAX_PATH]; char ta[MAX_PATH]; int c;
     for (c = 'A'; c <= 'Z'; c++) {
@@ -228,68 +233,7 @@ static int dosof32(const WCHAR *nt, WCHAR *drive, const WCHAR **rest)
     }
     return 0;
 }
-static DWORD give32(const WCHAR *s, LPWSTR buf, DWORD cch)
-{
-    DWORD n = (DWORD)wl32(s);
-    if (!buf || cch <= n) return n + 1;
-    memcpy(buf, s, (n + 1) * 2);
-    return n;
-}
-REXAPI DWORD WINAPI rex_GetFinalPathNameByHandleW(HANDLE h, LPWSTR buf, DWORD cch, DWORD flags)
-{
-    static WCHAR nt[MAX_PATH * 4], out[MAX_PATH * 4 + 8];       /* (callers are serialised below) */
-    static CRITICAL_SECTION cs; static LONG csi;
-    DWORD vol = flags & 7, r; WCHAR drive; const WCHAR *rest; char p[MAX_PATH * 2];
-    if (vol == 1 /* VOLUME_NAME_GUID */) { SetLastError(ERROR_PATH_NOT_FOUND); return 0; }
-    rexl_cs_once(&csi, &cs);
-    EnterCriticalSection(&cs);
-    if (rexsh_d9_path(h, p, sizeof p)) {                         /* 9x: a directory of ours */
-        int n = MultiByteToWideChar(CP_ACP, 0, p, -1, nt + 4, MAX_PATH * 4 - 4);
-        if (!n) { LeaveCriticalSection(&cs); return 0; }
-        nt[0] = '\\'; nt[1] = '\\'; nt[2] = '?'; nt[3] = '\\';
-        if (vol == 4 /* NONE */) r = give32(nt + 6, buf, cch);
-        else if (vol == 2 /* NT: there is no device name on 9x */) { LeaveCriticalSection(&cs); SetLastError(ERROR_PATH_NOT_FOUND); return 0; }
-        else r = give32(nt, buf, cch);
-        LeaveCriticalSection(&cs);
-        if (r > cch || !buf) SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-        return r;
-    }
-    if (!is9x32() && ntname32(h, nt, MAX_PATH * 4)) {
-        if (vol == 2) r = give32(nt, buf, cch);
-        else if (!dosof32(nt, &drive, &rest)) { LeaveCriticalSection(&cs); SetLastError(ERROR_PATH_NOT_FOUND); return 0; }
-        else if (vol == 4) r = give32(*rest ? rest : L"\\", buf, cch);
-        else {
-            out[0] = '\\'; out[1] = '\\'; out[2] = '?'; out[3] = '\\'; out[4] = drive; out[5] = ':';
-            { const WCHAR *q = *rest ? rest : L"\\"; int i = 0; while (q[i] && i < MAX_PATH * 4 - 1) { out[6 + i] = q[i]; i++; } out[6 + i] = 0; }
-            r = give32(out, buf, cch);
-        }
-        LeaveCriticalSection(&cs);
-        if (r > cch || !buf) SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-        return r;
-    }
-    LeaveCriticalSection(&cs);
-    {   /* 9x files (or no object name): the mapped-file way, "C:\path" */
-        char a[MAX_PATH * 2]; DWORD n = rexsh_final_mapped_a(h, a, sizeof a);
-        WCHAR w[MAX_PATH * 2 + 8];
-        if (!n) return 0;
-        w[0] = '\\'; w[1] = '\\'; w[2] = '?'; w[3] = '\\';
-        if (!MultiByteToWideChar(CP_ACP, 0, a, -1, w + 4, MAX_PATH * 2)) return 0;
-        if (vol == 4) return give32(w + 6, buf, cch);
-        if (vol == 2) { SetLastError(ERROR_PATH_NOT_FOUND); return 0; }
-        return give32(w, buf, cch);
-    }
-}
-
-REXAPI DWORD WINAPI rex_GetFinalPathNameByHandleA(HANDLE h, LPSTR buf, DWORD cch, DWORD flags)
-{
-    WCHAR w[MAX_PATH * 4 + 8]; char a[MAX_PATH * 4 + 8]; DWORD n = rex_GetFinalPathNameByHandleW(h, w, MAX_PATH * 4 + 8, flags), L;
-    if (!n || n > MAX_PATH * 4) return n;
-    if (!WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL)) return 0;
-    L = (DWORD)lstrlenA(a);
-    if (!buf || cch <= L) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return L + 1; }
-    memcpy(buf, a, L + 1);
-    return L;
-}
+/* GetFinalPathNameByHandleA/W: shimapi228.c */
 
 /* asked by RexWantsOverride (shimapi17.c) */
 int rexsh_dir9x_override(const char *name)

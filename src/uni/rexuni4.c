@@ -57,7 +57,7 @@ static char *wm4(LPCWSTR w, char *buf, int cb)
  * into its code page itself, with "_" for what that does not have.  Where a
  * template has such characters, a copy with similar ones is used (NULL: it has
  * none).  The copy is as long, so nothing moves. */
-static const BYTE *res4(HINSTANCE h, LPCSTR n, LPCSTR type, DWORD *cb)
+static const BYTE *res4(HINSTANCE h, LPCSTR n, LPCSTR type, DWORD *cb)      /* (never as an argument beside cb: C leaves the order open) */
 {
     HRSRC r = FindResourceA(h, n, type); const BYTE *p = r ? (const BYTE *)LockResource(LoadResource(h, r)) : NULL;
     *cb = p ? SizeofResource(h, r) : 0;
@@ -129,7 +129,7 @@ static DWORD dlg_cb(const void *t)
 
 U HMENU WINAPI rexu_LoadMenuW(HINSTANCE h, LPCWSTR n)
 {
-    char a[256]; LPCSTR r = resname(n, a, sizeof a); DWORD cb; BYTE *c = fit_menu(res4(h, r, (LPCSTR)RT_MENU, &cb), cb); HMENU m;
+    char a[256]; LPCSTR r = resname(n, a, sizeof a); DWORD cb; const BYTE *t = res4(h, r, (LPCSTR)RT_MENU, &cb); BYTE *c = fit_menu(t, cb); HMENU m;
     if (!c) return LoadMenuA(h, r);
     m = LoadMenuIndirectA((const MENUTEMPLATEA *)c); free4(c);
     return m;
@@ -139,7 +139,7 @@ U HMENU WINAPI rexu_LoadMenuW(HINSTANCE h, LPCWSTR n)
  * that the system would not show */
 HMENU rexu4_class_menu(HINSTANCE h, LPCSTR n)
 {
-    DWORD cb; BYTE *c = fit_menu(res4(h, n, (LPCSTR)RT_MENU, &cb), cb); HMENU m = c ? LoadMenuIndirectA((const MENUTEMPLATEA *)c) : NULL;
+    DWORD cb; const BYTE *t = res4(h, n, (LPCSTR)RT_MENU, &cb); BYTE *c = fit_menu(t, cb); HMENU m = c ? LoadMenuIndirectA((const MENUTEMPLATEA *)c) : NULL;
     free4(c);
     return m;
 }
@@ -174,12 +174,12 @@ void rexu5_dlgend(LPARAM l);
     r = call; e = GetLastError(); if (proc) rexu5_dlgend(c); free4(copy); SetLastError(e); return r; }
 U INT_PTR WINAPI rexu_DialogBoxParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
 {
-    char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; BYTE *f = fit_dlg(res4(h, n, (LPCSTR)RT_DIALOG, &cb), cb);
+    char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; const BYTE *r4 = res4(h, n, (LPCSTR)RT_DIALOG, &cb); BYTE *f = fit_dlg(r4, cb);
     DLG_CALL(INT_PTR, f ? DialogBoxIndirectParamA(h, (LPCDLGTEMPLATEA)f, par, p, c) : DialogBoxParamA(h, n, par, p, c), f);
 }
 U HWND WINAPI rexu_CreateDialogParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
 {
-    char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; BYTE *f = fit_dlg(res4(h, n, (LPCSTR)RT_DIALOG, &cb), cb);
+    char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; const BYTE *r4 = res4(h, n, (LPCSTR)RT_DIALOG, &cb); BYTE *f = fit_dlg(r4, cb);
     DLG_CALL(HWND, f ? CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)f, par, p, c) : CreateDialogParamA(h, n, par, p, c), f);
 }
 U INT_PTR WINAPI rexu_DialogBoxIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)

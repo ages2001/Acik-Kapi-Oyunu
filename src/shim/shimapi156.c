@@ -155,6 +155,7 @@ static HMODULE g_cc156;
 static LRESULT CALLBACK defview156(HWND h, UINT m, WPARAM w, LPARAM l);
 static FARPROC cc156(const char *fn) { return g_cc156 ? GetProcAddress(g_cc156, fn) : NULL; }
 static LRESULT CALLBACK nameproc156(HWND h, UINT m, WPARAM w, LPARAM l);
+static int nt3_156(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 int rexsh_cc_ready(void)
 {
     typedef HMODULE (WINAPI *ND)(LPCSTR); typedef BOOL (WINAPI *ICX)(const DWORD *);
@@ -168,6 +169,7 @@ int rexsh_cc_ready(void)
     if (!icx) return 0;
     ic[0] = 8; ic[1] = 0x0F;                             /* list, tree, bar, tab classes */
     icx(ic);
+    if (!nt3_156()) return 1;                            /* (a real shell has a "SHELLDLL_DefView" of its own, its Open dialog needs it) */
     memset(&wc, 0, sizeof wc);
     wc.style = CS_GLOBALCLASS; wc.lpfnWndProc = defview156; wc.hInstance = GetModuleHandleA("REXSHIM.DLL"); wc.hCursor = LoadCursorA(NULL, IDC_ARROW); wc.lpszClassName = L"SHELLDLL_DefView"; wc.cbWndExtra = sizeof(void *);
     RegisterClassW(&wc);

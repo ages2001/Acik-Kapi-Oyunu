@@ -1249,18 +1249,31 @@ extern void rk_impl_RexKDriverEntry(void);
  * driver raises to HIGH_LEVEL, reads an MSR and waits 5 ms on
  * KeQueryPerformanceCounter - on NT 3.1 for ever (the system stood still).
  * With a time stamp counter REXK counts with it instead, its rate measured
- * against the system's counter when REXK starts. */
+ * against the system's counter when REXK starts.  NT 4.0's HAL for one
+ * processor counts the same way (measured on SP1: CPU-Z froze it at
+ * "Processors"), later ones may ("Standard PC"): so the system is asked. */
 typedef LARGE_INTEGER (NTAPI *t_KeQueryPerformanceCounter)(PLARGE_INTEGER);
 typedef VOID (NTAPI *t_KeStallExecutionProcessor)(ULONG);
 static t_KeQueryPerformanceCounter s_qpc;
 static ULONGLONG s_tscfreq;
 static ULONGLONG rdtsc97(void) { ULONG lo, hi; __asm__ volatile ("rdtsc" : "=a"(lo), "=d"(hi)); return ((ULONGLONG)hi << 32) | lo; }
+/* does the system's counter stand still while interrupts are off?  25 ms, two and a half clock interrupts */
+static int qpc_stands(t_KeStallExecutionProcessor stall)
+{
+    LARGE_INTEGER f, p0, p1; ULONG fl; int i;
+    __asm__ volatile ("pushfl; popl %0; cli" : "=r"(fl));
+    p0 = s_qpc(&f);
+    for (i = 0; i < 5; i++) stall(5000);
+    p1 = s_qpc(NULL);
+    __asm__ volatile ("pushl %0; popfl" : : "r"(fl) : "cc");
+    return f.QuadPart > 0 && (p1.QuadPart - p0.QuadPart) * 1000 < 15 * f.QuadPart;
+}
 static void tsc_calibrate(PVOID (*h)(const char *))
 {
     t_KeStallExecutionProcessor stall = (t_KeStallExecutionProcessor)h("KeStallExecutionProcessor");
     ULONG a, b, c, d; LARGE_INTEGER f, p0, p1; ULONGLONG t0, t1;
     s_qpc = (t_KeQueryPerformanceCounter)h("KeQueryPerformanceCounter");
-    if (!s_qpc || !stall || s_major >= 4) return;                 /* NT 4.0 and later: the system's */
+    if (!s_qpc || !stall || (s_major >= 4 && !qpc_stands(stall))) return;
     __asm__ volatile ("pushfl; popl %%eax; movl %%eax, %%ecx; xorl $0x200000, %%eax; pushl %%eax; popfl; pushfl; popl %%eax; pushl %%ecx; popfl; xorl %%ecx, %%eax"
                       : "=a"(a) : : "ecx");
     if (!(a & 0x200000)) return;

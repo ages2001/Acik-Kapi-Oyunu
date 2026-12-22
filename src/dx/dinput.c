@@ -48,7 +48,7 @@ struct DIO { FACE f[2]; long ref, held; int v8; DWORD ver; };         /* held: d
 struct DID {
     FACE f[2]; long ref; DIO *di; DID *next; int mouse; HWND w; DWORD tid, coop;
     int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: a message has told of the key */
-    DWORD ask[NOBJ], told; int asks; RECT clip; POINT home; BYTE pend[NOBJ];                          /* ask: which of two keys is it? told: time of the newest event; pend: changes seen before their messages came */
+    DWORD ask[NOBJ], told, looked; int asks; RECT clip; POINT home; BYTE pend[NOBJ];                          /* ask: which of two keys is it? told: time of the newest event; pend: changes seen before their messages came */
     int fmt; DWORD size; int ofs[NOBJ]; DWORD app[NOBJ], pov[8]; int npov, absax; /* the data format: where each object goes, -1 nowhere */
     BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ], seen[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
     DIDEVICEOBJECTDATA *q; DWORD qn, qat, qc; int over;
@@ -494,10 +494,12 @@ static HRESULT WINAPI v_Acquire(FACE *me)
     return out(DI_OK);
 }
 static HRESULT WINAPI v_Unacquire(FACE *me) { DID *d = DEV(me); in(); d->lost = 0; if (!d->acq) return out(DI_NOEFFECT); let_go(d); return out(DI_OK); }
-static BYTE shown(DID *d, int o, DWORD now)
+/* (last: when the program looked before.  A press since then counts however long ago it was - at a picture every five seconds, seen on NT 3.1,
+ * hardly any would be younger than a second -, unless the program did not look for ten seconds: it was loading something.) */
+static BYTE shown(DID *d, int o, DWORD now, DWORD last)
 {
     if (d->tap[o]) {
-        if (!d->seen[o] && (LONG)(now - d->tap[o]) < 1000) d->seen[o] = now | 1;
+        if (!d->seen[o] && ((LONG)(now - d->tap[o]) < 1000 || (now - last < 10000 && (LONG)(d->tap[o] - last) >= 0))) d->seen[o] = now | 1;
         if (d->seen[o] && (LONG)(now - d->seen[o]) < 50) return 0x80;
         d->tap[o] = 0;
     }
@@ -505,16 +507,17 @@ static BYTE shown(DID *d, int o, DWORD now)
 }
 static HRESULT WINAPI v_GetDeviceState(FACE *me, DWORD n, void *p)
 {
-    DID *d = DEV(me); HRESULT h; int o; DWORD now = GetTickCount();
+    DID *d = DEV(me); HRESULT h; int o; DWORD now = GetTickCount(), last;
     if (!p) return DIERR_INVALIDPARAM;
     in();
     if ((h = look(d)) != DI_OK) return out(h);
+    last = d->looked; d->looked = now;
     if (n != d->size) return out(DIERR_INVALIDPARAM);
     memset(p, 0, n);
     for (o = 0; o < nobj(d); o++) if (d->ofs[o] >= 0) {
         if (d->joy && (o < JAX || o == JPOV)) *(LONG *)((BYTE *)p + d->ofs[o]) = o < JAX ? d->joy->v[o] : (LONG)d->joy->pov;
         else if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else {
-            ((BYTE *)p)[d->ofs[o]] = shown(d, o, now);
+            ((BYTE *)p)[d->ofs[o]] = shown(d, o, now, last);
         }
     }
     for (o = 0; o < d->npov; o++) *(DWORD *)((BYTE *)p + d->pov[o]) = 0xFFFFFFFFUL;      /* a hat the device does not have: centred */

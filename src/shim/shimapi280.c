@@ -28,8 +28,8 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 #define M280_NOTREG ((HRESULT)0x80040154L)      /* REGDB_E_CLASSNOTREG */
 #define M280_REV    "1"                         /* another registration than before: count it up */
 
-static const char *const dll280[] = { "DEVENUM.DLL", "QUARTZ.DLL", "REXMEDIA.DLL", "QEDIT.DLL", "QCAP.DLL", "AMSTREAM.DLL", "QASF.DLL" };
-enum { D_ENUM, D_QUARTZ, D_MEDIA, D_EDIT, D_CAP, D_AMS, D_ASF, D_N };
+static const char *const dll280[] = { "DEVENUM.DLL", "QUARTZ.DLL", "REXMEDIA.DLL", "QEDIT.DLL", "QCAP.DLL", "AMSTREAM.DLL", "QASF.DLL", "AVIFIL32.DLL" };
+enum { D_ENUM, D_QUARTZ, D_MEDIA, D_EDIT, D_CAP, D_AMS, D_ASF, D_AVI, D_N };
 
 static const struct { GUID id; BYTE dll; } cls280[] = {
     { { 0xE436EBB3UL, 0x524F, 0x11CE, { 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70 } }, D_QUARTZ },     /* FilterGraph (the first: "is there a DirectShow?") */
@@ -82,7 +82,12 @@ static const struct { GUID id; BYTE dll; } cls280[] = {
     { { 0x49C47CE5UL, 0x9BA4, 0x11D0, { 0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45 } }, D_AMS },        /* AMMultiMediaStream */
     { { 0xF2468580UL, 0xAF8A, 0x11D0, { 0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45 } }, D_AMS },        /* AMAudioData */
     { { 0x94297043UL, 0xBD82, 0x4DFD, { 0xB0, 0xDE, 0x81, 0x77, 0x73, 0x9C, 0x6D, 0x20 } }, D_ASF },        /* DMOWrapperFilter */
-    { { 0x187463A0UL, 0x5BB7, 0x11D3, { 0xAC, 0xBE, 0x00, 0x80, 0xC7, 0x5E, 0x24, 0x6E } }, D_ASF }         /* WMAsfReader */
+    { { 0x187463A0UL, 0x5BB7, 0x11D3, { 0xAC, 0xBE, 0x00, 0x80, 0xC7, 0x5E, 0x24, 0x6E } }, D_ASF },        /* WMAsfReader */
+    /* Video for Windows' own classes: where the system has no AVIFIL32.DLL either (NT 3.x) */
+    { { 0x00020000UL, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } }, D_AVI },        /* AVIFile */
+    { { 0x00020001UL, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } }, D_AVI },        /* ICMStream */
+    { { 0x00020003UL, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } }, D_AVI },        /* WAVFile */
+    { { 0x0002000FUL, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } }, D_AVI }         /* ACMStream */
 };
 #define N280 ((int)(sizeof cls280 / sizeof cls280[0]))
 
@@ -122,6 +127,20 @@ static int have280(void)
     return !ok;
 }
 
+/* 1: the system (or a program's installer) has brought a DirectShow */
+int rexsh_dshow_native(void)
+{
+    char p[MAX_PATH], q[MAX_PATH]; DWORD n = sizeof p, ty; HKEY h; int ok;
+    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, "CLSID\\{E436EBB3-524F-11CE-9F53-0020AF0BA770}\\InprocServer32", 0, KEY_READ, &h) != ERROR_SUCCESS) return 0;
+    ok = RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)p, &n) == ERROR_SUCCESS && n > 1;
+    RegCloseKey(h);
+    if (!ok) return 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return 1;
+    n = sizeof q; ok = RegQueryValueExA(h, "QUARTZ.DLL", NULL, &ty, (BYTE *)q, &n) == ERROR_SUCCESS && !lstrcmpiA(p, q);      /* ours */
+    RegCloseKey(h);
+    return !ok;
+}
+
 /* Registers them all.  QUARTZ's registration makes monikers of DEVENUM's, and
  * DEVENUM's writes its categories with QUARTZ's filter mapper: DEVENUM comes
  * first (its classes; the categories fail there) and once more after QUARTZ.
@@ -153,7 +172,7 @@ HRESULT rexsh_dshow_class(const GUID *clsid, const GUID *iid, void **out)
     static LONG once; int k; HMODULE m; P get; HRESULT hr;
     for (k = 0; k < N280 && !same280(&cls280[k].id, clsid); k++) {}
     if (k == N280 || (m = need280(cls280[k].dll)) == NULL || (get = (P)GetProcAddress(m, "DllGetClassObject")) == NULL) return M280_NOTREG;
-    if (!InterlockedExchange(&once, 1)) setup280();               /* (asked for again from in there: the classes are made, the registry fills) */
+    if (cls280[k].dll != D_AVI && !InterlockedExchange(&once, 1)) setup280();      /* (asked for again from in there: the classes are made, the registry fills) */
     hr = get(clsid, iid, out);
     rexsh_trace("DirectShow class", dll280[cls280[k].dll], clsid->Data1, (DWORD)hr);
     return hr == (HRESULT)0x80040111L ? M280_NOTREG : hr;         /* CLASS_E_CLASSNOTAVAILABLE */
