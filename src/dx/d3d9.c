@@ -436,7 +436,7 @@ static D3D9_API d9_ChkMS(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, BOOL 
 static D3D9_API d9_ChkDS(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, D3DFORMAT r, D3DFORMAT z) { (void)T; (void)f; if (a) return HR_BAD; return t == D3DDEVTYPE_HAL && rx_can_target(r) && rx_isdepth(z) ? D3D_OK : D3DERR_NOTAVAILABLE; }
 static D3D9_API d9_ChkConv(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT s, D3DFORMAT q) { (void)T; if (a) return HR_BAD; return t == D3DDEVTYPE_HAL && rx_can_target(q) && rx_can_target(s) ? D3D_OK : D3DERR_NOTAVAILABLE; }
 static D3D9_API d9_Caps(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DCAPS9 *c) { (void)T; if (a || !c) return HR_BAD; if (t != D3DDEVTYPE_HAL) return D3DERR_NOTAVAILABLE; rx_caps(c); return D3D_OK; }
-static HMONITOR STDMETHODCALLTYPE d9_Mon(IDirect3D9 *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)(LONG_PTR)0x00010001; }          /* (the primary monitor's handle in REXSHIM) */
+static HMONITOR STDMETHODCALLTYPE d9_Mon(IDirect3D9 *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)rx_monitor(); }          /* (the primary monitor's handle in REXSHIM) */
 static D3D9_API d9_MkDev(IDirect3D9 *T, UINT a, D3DDEVTYPE t, HWND w, DWORD f, D3DPRESENT_PARAMETERS *p, IDirect3DDevice9 **o)
 {
     RXDEV *d; HRESULT h;

@@ -2186,9 +2186,10 @@ static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
 static DWORD WINAPI front_thread(LPVOID p)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount();
+    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
-    while (GetTickCount() - t0 < 120000) {       /* (preparing its files can take a program this long on NT 3.1) */
+    while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
+        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
         if (!f->proc) Sleep(200);
         else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
         EnumWindows(front_enum1, (LPARAM)f);

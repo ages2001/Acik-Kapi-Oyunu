@@ -389,7 +389,7 @@ REXAPI LANGID WINAPI rex_GetUserDefaultUILanguage(void) { typedef LANGID (WINAPI
 /* ======================================================================== */
 /*  user32: one monitor                                                     */
 /* ======================================================================== */
-#define MON208 ((HANDLE)(ULONG_PTR)0x1)                                              /* REX_PRIMARY_MONITOR of shimapi.c */
+#define MON208 ((HANDLE)(ULONG_PTR)0x00010001)                                         /* REX_PRIMARY_MONITOR of shimapi.c */
 static HANDLE mon208(const RECT *r, DWORD fl)
 {
     int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN), on = r != NULL && r->left < w && r->top < h && r->right > 0 && r->bottom > 0;

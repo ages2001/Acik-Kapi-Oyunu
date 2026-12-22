@@ -328,7 +328,16 @@ static HRESULT WINAPI o_CheckDeviceFormat(RXOBJ *T, UINT a, DWORD t, DWORD af, D
 static HRESULT WINAPI o_CheckDeviceMultiSampleType(RXOBJ *T, UINT a, DWORD t, DWORD f, BOOL win, DWORD ms) { (void)T; (void)f; (void)win; if (a) return BAD; return t == 1 && ms <= 1 ? D3D_OK : D3DERR_NOTAVAILABLE; }
 static HRESULT WINAPI o_CheckDepthStencilMatch(RXOBJ *T, UINT a, DWORD t, DWORD af, DWORD rf, DWORD zf) { (void)T; (void)af; if (a) return BAD; return t == 1 && rx_can_target(rf) && rx_isdepth(zf) ? D3D_OK : D3DERR_NOTAVAILABLE; }
 static HRESULT WINAPI o_GetDeviceCaps(RXOBJ *T, UINT a, DWORD t, BYTE *c) { (void)T; if (a || !c) return BAD; if (t != 1) return t == 2 || t == 3 ? D3DERR_NOTAVAILABLE : BAD; caps(c); return D3D_OK; }
-static HMONITOR WINAPI o_GetAdapterMonitor(RXOBJ *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)0x00010001; }
+/* The monitor's handle: the system's (Windows 98, 2000 and later), else the one
+ * REXSHIM's EnumDisplayMonitors and MonitorFromPoint give out.  WPF looks for the
+ * adapter's among those it has enumerated, and shows nothing when it is not there. */
+HANDLE rx_monitor(void)
+{
+    typedef HANDLE (WINAPI *P)(POINT, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "MonitorFromPoint"); POINT p; HANDLE h;
+    p.x = p.y = 0; h = f ? f(p, 1) : NULL;
+    return h ? h : (HANDLE)(ULONG_PTR)0x00010001;
+}
+static HMONITOR WINAPI o_GetAdapterMonitor(RXOBJ *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)rx_monitor(); }
 static HRESULT WINAPI o_CreateDevice(RXOBJ *T, UINT a, DWORD t, HWND w, DWORD b, PP8 *pp, RXDEV **o)
 {
     RXDEV *d; D3DPRESENT_PARAMETERS p; HRESULT h;
