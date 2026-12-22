@@ -1843,6 +1843,7 @@ int rexsh_env_override(const char *name);
 int rexsh_map_override(const char *name);
 int rexsh_wsprintf_override(const char *name);
 int rexsh_ctltext_override(const char *name);
+int rexsh_prop_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1885,6 +1886,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
+    if (rexsh_prop_override(name)) return TRUE;           /* shimapi188.c: window properties named by an atom, NT 3.x */
     if (rexsh_ctltext_override(name)) return TRUE;        /* shimapi187.c: texts the system draws, NT 3.x */
     if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */

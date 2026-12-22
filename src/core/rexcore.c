@@ -1990,7 +1990,10 @@ static DWORD run_ldr(const char *verb, const char *arg)
     wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, arg);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (cpa(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 300000UL);
+        /* as long as it takes: Firefox's 117 MB XUL.DLL takes six minutes on
+         * NT 3.1 in the emulator, and going on without it means loading a file
+         * this system cannot (measured: "ktmw32.dll could not be found") */
+        WaitForSingleObject(pi.hProcess, INFINITE);
         GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }

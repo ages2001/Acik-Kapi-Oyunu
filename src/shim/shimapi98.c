@@ -350,7 +350,7 @@ static int shadow98(const WCHAR *file, WCHAR *out)
     wsprintfA(cmd, "\"%s\" /SHADOW \"%s\"", ldr, fa);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (!CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) return 0;
-    WaitForSingleObject(pi.hProcess, 300000UL);
+    WaitForSingleObject(pi.hProcess, INFINITE);         /* (as long as it takes, see rexcore.c run_ldr) */
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     tr98("INF: prepared copy in RetroExtender's SHADOW folder", file, code);
