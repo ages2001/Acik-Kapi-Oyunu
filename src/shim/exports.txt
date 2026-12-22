@@ -4920,6 +4920,8 @@ HBRUSH_UserUnmarshal                     rex_HBRUSH_UserUnmarshal
 HBRUSH_UserFree                          rex_HBRUSH_UserFree
 I_RpcExceptionFilter                     rex_I_RpcExceptionFilter
 # shimapi229.c: vectored exception handlers, NTDLL's later functions
+NtSecureConnectPort                      rex_NtSecureConnectPort
+ZwSecureConnectPort                      rex_NtSecureConnectPort
 AddVectoredContinueHandler               rex_AddVectoredContinueHandler
 RemoveVectoredContinueHandler            rex_RemoveVectoredContinueHandler
 RtlAddVectoredExceptionHandler           rex_AddVectoredExceptionHandler
