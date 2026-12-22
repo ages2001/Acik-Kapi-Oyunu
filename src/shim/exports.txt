@@ -9685,6 +9685,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-# batch 119: WPF
-NtSecureConnectPort                      rex_NtSecureConnectPort
-ZwSecureConnectPort                      rex_NtSecureConnectPort
