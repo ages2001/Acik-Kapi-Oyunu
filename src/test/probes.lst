@@ -67,3 +67,8 @@ natest
 fhtest
 cftest
 bftest
+svctest advapi32.lib
+sxstest ole32.lib
+mspxml ole32.lib
+rmtest
+resdll

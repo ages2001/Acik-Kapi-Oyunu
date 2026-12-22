@@ -4364,6 +4364,18 @@ RtlDeleteResource                        rex_RtlDeleteResource
 RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
 RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
+# shimapi173.c: the Restart Manager
+RmStartSession                           rex_RmStartSession
+RmJoinSession                            rex_RmJoinSession
+RmEndSession                             rex_RmEndSession
+RmRegisterResources                      rex_RmRegisterResources
+RmGetList                                rex_RmGetList
+RmShutdown                               rex_RmShutdown
+RmRestart                                rex_RmRestart
+RmCancelCurrentTask                      rex_RmCancelCurrentTask
+RmAddFilter                              rex_RmAddFilter
+RmRemoveFilter                           rex_RmRemoveFilter
+RmGetFilterList                          rex_RmGetFilterList
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
