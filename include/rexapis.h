@@ -833,9 +833,16 @@ static const char *const REX_SHIM_APIS[] = {
     "GetDiskFreeSpaceA",
     /* batch 114: work items, timer queues, SetLayeredWindowAttributes, small ends of ntdll, shlwapi and tracing */
     "CreateTimerQueue", "DeleteTimerQueue", "DeleteTimerQueueEx", "ChangeTimerQueueTimer", "CancelTimerQueueTimer", "DbgPrintEx", "vDbgPrintEx", "RtlInitializeSListHead", "RtlInterlockedPushEntrySList", "RtlInterlockedPopEntrySList", "RtlInterlockedFlushSList", "RtlQueryDepthSList", "RtlFirstEntrySList", "NtYieldExecution", "ZwYieldExecution", "NtSetSystemInformation", "ZwSetSystemInformation", "DelayLoadFailureHook", "TraceMessage", "TraceMessageVa", "GdiEntry13", "UrlIsW", "UrlIsA", "UrlIsOpaqueW", "UrlIsOpaqueA", "UrlIsNoHistoryW", "UrlIsNoHistoryA", "SetLayeredWindowAttributes",
+    /* batch 186: volume information of an open file */
+    "GetVolumeInformationByHandleW",
+    /* batch 187: texts of buttons, labels and captions with characters the bitmap fonts lack */
+    "SetWindowTextW", "SetWindowTextA", "SetDlgItemTextW", "SetDlgItemTextA",
     /* batch 115: a signed .NET program's own header; names of performance counters */
     "MapViewOfFile", "MapViewOfFileEx", "LoadPerfCounterTextStringsW", "LoadPerfCounterTextStringsA", "UnloadPerfCounterTextStringsW", "UnloadPerfCounterTextStringsA",
     /* batch 17: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC */
+    "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
+    /* batch 116: RegConnectRegistry of this computer */
+    "RegConnectRegistryA", "RegConnectRegistryW",
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
     /* batch 112: RXSETUP.DLL (tools/mkrosdoor.py) */
     "DoesUserHavePrivilege", "IsUserAdmin", "SetupAddInstallSectionToDiskSpaceListA", "SetupAddInstallSectionToDiskSpaceListW",
@@ -892,6 +899,8 @@ static const char *const REX_SHIM_APIS[] = {
     "pSetupUnmapAndCloseFile", "pSetupVerifyCatalogFile", "pSetupVerifyQueuedCatalogs", "pSetupWriteLogEntry",
     "pSetupWriteLogError",
     /* end of batch 112 */
+    /* batch 188: window properties named by a global atom on NT 3.x */
+    "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

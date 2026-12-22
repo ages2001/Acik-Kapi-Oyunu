@@ -462,7 +462,7 @@ static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
     const char *n;
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
-    else n = !lstrcmpA(name, "GetWindowSubclass") || !lstrcmpA(name, "ImageList_ReplaceIcon") ? name : NULL;
+    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") ? name : NULL;
     if (!n || !mod || mod != GetModuleHandleA("RXCOMCTL.DLL")) return NULL;
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     return g_shim ? p_GetProcAddress(g_shim, n) : NULL;
@@ -1990,7 +1990,10 @@ static DWORD run_ldr(const char *verb, const char *arg)
     wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, arg);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (cpa(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 300000UL);
+        /* as long as it takes: Firefox's 117 MB XUL.DLL takes six minutes on
+         * NT 3.1 in the emulator, and going on without it means loading a file
+         * this system cannot (measured: "ktmw32.dll could not be found") */
+        WaitForSingleObject(pi.hProcess, INFINITE);
         GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
@@ -3621,13 +3624,14 @@ static void ml_button(HWND w, DWORD st)
 }
 /* a control on NT 3.x: REXSHIM paints the strip beside a tab control's tabs
  * (shimapi94.c) and gives static controls what Windows 95's have (RexCtlFix,
- * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names) */
+ * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names), and the
+ * texts it and its title bars cannot show are written with others */
 static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide)
 {
     typedef BOOL (WINAPI *P)(HWND, HINSTANCE, const void *, BOOL);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -3921,9 +3925,43 @@ static LONG ver_answer(int r, const char *s, DWORD v, int wide, LPDWORD t, LPBYT
     }
     return ERROR_SUCCESS;
 }
+/* HKEY_PERFORMANCE_DATA with "Counter 009", "Help 009": the names of the
+ * performance counters as a list of strings, since Windows NT 3.5.  NT 3.1
+ * takes the text for an object to measure and answers with performance data
+ * (REG_BINARY; measured - the .NET Framework's counters ended with an
+ * InvalidCastException); it keeps the names in the registry, Perflib\009. */
+static int perf_names(HKEY k, const char *n, int wide, LPDWORD t, LPBYTE d, LPDWORD cb, LONG *r)
+{
+    static const char base[] = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib\\"; const char *v; char sub[100]; int i, l; HKEY h; DWORD ver = GetVersion();
+    if (k != HKEY_PERFORMANCE_DATA || (ver & 0x80000000UL) || LOBYTE(LOWORD(ver)) != 3 || HIBYTE(LOWORD(ver)) >= 50) return 0;
+    if (!rexl_strnicmp(n, "Counter", 7)) { v = "Counters"; l = 7; } else if (!rexl_strnicmp(n, "Help", 4)) { v = "Help"; l = 4; }
+    else if (!rexl_strnicmp(n, "Explain", 7)) { v = "Help"; l = 7; } else return 0;
+    if (n[l] && n[l] != ' ') return 0;
+    while (n[l] == ' ') l++;
+    for (i = 0; n[l + i]; i++) if (i >= 4 || !((n[l + i] >= '0' && n[l + i] <= '9') || ((n[l + i] | 32) >= 'a' && (n[l + i] | 32) <= 'f'))) return 0;
+    lstrcpyA(sub, base); lstrcatA(sub, n[l] ? n + l : "009");
+    *r = ERROR_FILE_NOT_FOUND;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, sub, 0, KEY_READ, &h) == ERROR_SUCCESS) {
+        if (wide) {
+            typedef LONG (WINAPI *P)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD); P f = (P)GetProcAddress(GetModuleHandleA("ADVAPI32.DLL"), "RegQueryValueExW"); WCHAR w[12];
+            for (i = 0; v[i]; i++) w[i] = (WCHAR)(BYTE)v[i];
+            w[i] = 0;
+            if (f) *r = f(h, w, NULL, t, d, cb);
+        } else *r = RegQueryValueExA(h, v, NULL, t, d, cb);
+        RegCloseKey(h);
+        if (t && (*r == ERROR_SUCCESS || *r == ERROR_MORE_DATA)) *t = REG_MULTI_SZ;
+    }
+    return 1;
+}
 LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
     static REX_RQV real; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExW", 1);
+    if (k == HKEY_PERFORMANCE_DATA && n) {
+        char a[32]; int i; LONG r;
+        for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
+        a[i] = 0;
+        if (!n[i] && perf_names(k, a, 1, t, d, cb, &r)) return r;
+    }
     if (n && g_spoof_on && ((n[0] | 32) == 'c' || (n[0] | 32) == 'p')) {
         char a[32], s[128]; DWORD v = 0; int i, r;
         for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
@@ -3934,7 +3972,8 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
 }
 LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
-    static REX_RQV real; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExA", 0);
+    static REX_RQV real; LONG pr; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExA", 0);
+    if (k == HKEY_PERFORMANCE_DATA && n && perf_names(k, n, 0, t, d, cb, &pr)) return pr;
     if (n && g_spoof_on && ((n[0] | 32) == 'c' || (n[0] | 32) == 'p')) {
         char s[128]; DWORD v = 0; int r = ver_value(k, n, s, &v);
         if (r) return ver_answer(r, s, v, 0, t, d, cb);
