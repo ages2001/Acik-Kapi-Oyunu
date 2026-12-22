@@ -29,6 +29,7 @@
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
 static int own_child(const char *f);
+static void add_args(const char *args);
 static DWORD first_flags(const char *f, DWORD flags);
 static void first_init(void);
 static int has_rex_sec(const char *path);
@@ -696,6 +697,8 @@ static void load_profile(HINSTANCE self)
             g_childargs[i] = (WCHAR)(BYTE)v[i];
         g_childargs[i] = 0;
     }
+    v = rex_ini_get(ini, REX_PROFILE_SECTION, "Args", NULL);
+    if (v && *v) add_args(v);
     v = rex_ini_get(ini, REX_PROFILE_SECTION, "Env", NULL);
     if (v) {
         char item[512]; const char *p = v;
@@ -718,6 +721,51 @@ static void load_profile(HINSTANCE self)
         }
     }
     rex_ini_free(ini);
+}
+
+/* Args=--switch ... : switches the program needs on this system (an Electron
+ * program's --no-sandbox) and does not get from the shortcut its own installer
+ * made.  They go into its command line before its code runs, after its name -
+ * before any "--" - and only those that are not there.  Not for its helper
+ * processes (--type=..., they have ChildArgs) and not where Electron runs as
+ * plain Node.js, which refuses switches it does not know.
+ * KERNEL32's GetCommandLineA / W are "mov eax, [pointer]; ret" from NT 3.1 to
+ * XP (looked up in NT 3.1's): the pointer is set to the longer line, so every
+ * DLL of the process sees it.  Elsewhere the line stays as it is. */
+static void add_args(const char *args)
+{
+    HMODULE k = GetModuleHandleA("KERNEL32.DLL"); const BYTE *fa = (const BYTE *)GetProcAddress(k, "GetCommandLineA"), *fw = (const BYTE *)GetProcAddress(k, "GetCommandLineW");
+    const char *a; char *na; WCHAR *nw; const WCHAR *w; int i, n, end, q, la, lx = 0, k2; char add[1024], v[8];
+#ifndef _WIN64
+    if (!fa || !fw || fa[0] != 0xA1 || fa[5] != 0xC3 || fw[0] != 0xA1 || fw[5] != 0xC3) return;
+#else
+    return;
+#endif
+    if (GetEnvironmentVariableA("ELECTRON_RUN_AS_NODE", v, sizeof v) > 0) return;
+    a = GetCommandLineA(); w = GetCommandLineW();
+    if (!a || !w || strstr(a, " --type=")) return;
+    add[0] = 0;
+    while (*args) {                                    /* which are missing? */
+        while (*args == ' ') args++;
+        for (n = 0; args[n] && args[n] != ' '; n++) ;
+        if (!n) break;
+        for (i = 0; a[i]; i++) if ((i == 0 || a[i - 1] == ' ') && !rexl_strnicmp(a + i, args, n) && (!a[i + n] || a[i + n] == ' ' || a[i + n] == '=')) break;
+        if (!a[i] && lx + n + 2 < (int)sizeof add) { add[lx++] = ' '; for (i = 0; i < n; i++) add[lx++] = args[i]; add[lx] = 0; }
+        args += n;
+    }
+    if (!lx) return;
+    la = lstrlenA(a);
+    for (end = 0, q = 0; a[end] && (q || (a[end] != ' ' && a[end] != '\t')); end++) if (a[end] == '"') q = !q;       /* the program's name */
+    na = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(la + lx + 1));
+    nw = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(lstrlenW(w) + lx + 1) * sizeof(WCHAR));
+    if (!na || !nw) return;
+    memcpy(na, a, (size_t)end); memcpy(na + end, add, (size_t)lx); lstrcpyA(na + end + lx, a + end);
+    for (k2 = 0, q = 0; w[k2] && (q || (w[k2] != ' ' && w[k2] != '\t')); k2++) { nw[k2] = w[k2]; if (w[k2] == '"') q = !q; }
+    for (i = 0; i < lx; i++) nw[k2 + i] = (WCHAR)(BYTE)add[i];
+    lstrcpyW(nw + k2 + lx, w + k2);
+#ifndef _WIN64
+    if (!IsBadWritePtr(*(void **)(fa + 1), 4) && !IsBadWritePtr(*(void **)(fw + 1), 4)) { **(char ***)(fa + 1) = na; **(WCHAR ***)(fw + 1) = nw; }
+#endif
 }
 
 /* ---- environment variables of Windows 2000 and later -------------------

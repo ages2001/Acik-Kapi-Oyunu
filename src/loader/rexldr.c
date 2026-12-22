@@ -1183,6 +1183,22 @@ static int known_for(const char *ini, const char *appexe, const char *exe)
     }
     return 0;
 }
+/* an Electron program, whatever its name: its EXE is Node.js (it exports
+ * napi_module_register, older ones node_module_register) and Chromium (it
+ * imports FFMPEG.DLL).  Those without a description of their own take the
+ * general one, APPS\EAPP. */
+static int electron_app(const char *exe)
+{
+    char *im, *ex = NULL, *q; const char *fw; int r = 0;
+    im = rexpe_import_dlls(exe);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, "FFMPEG.DLL")) r = 1;
+    free(im);
+    if (!r) return 0;
+    ex = rexpe_export_names(exe);
+    r = ex && (rexpe_export_find(ex, "napi_module_register", &fw) || rexpe_export_find(ex, "node_module_register", &fw));
+    free(ex);
+    return r;
+}
 /* the description (APPS\<id>) of the known program in folder dir, or 0.
  * exe: the program asked about (NULL: a DLL of that folder) */
 static int known_app(const char *instdir, const char *dir, const char *exe, char *out)
@@ -1213,6 +1229,10 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
         }
     } while (FindNextFileA(h, &fd));
     FindClose(h);
+    if (!out[0] && exe) {
+        rex_path_join(apps, "EAPP", pat, MAX_PATH);
+        if (GetFileAttributesA(pat) != 0xFFFFFFFF && electron_app(exe)) rex_strlcpy(out, pat, MAX_PATH);
+    }
     return out[0] != 0;
 }
 static void known_get(const char *app, const char *key, char *val, int cb)
@@ -1325,6 +1345,12 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
+    if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
+        char ip[MAX_PATH], aa[1024];
+        rex_path_join(app, "REXPKG.INI", ip, MAX_PATH);
+        GetPrivateProfileStringA("Package", "AppArgs", "", aa, sizeof aa, ip);
+        if (aa[0] == '-' && !strchr(aa, '%') && !strchr(aa, '{') && !strchr(aa, '<')) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Args", aa, prof);
+    }
     if (app[0]) { ldr_trace("REXLDR known program", app, 0, 0); known_files(app, dir, tier); }
 }
 
