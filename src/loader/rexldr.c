@@ -629,6 +629,33 @@ static void msi_private(const char *dll)
     CloseHandle(h);
     ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
 }
+/* ReactOS's imm32.dll holds calls straight into ReactOS's kernel ("mov eax,
+ * number; mov edx, 7FFE0300h; call [edx]; ret n").  No Windows before XP has
+ * anything at that address: the call goes wherever the bytes there point
+ * (measured on NT 3.1: Office 2007's error reporter calls ImmDisableIME first
+ * of all and ended at 3F3F3F3Fh).  Most of these functions ask before whether
+ * there are input methods at all; in the copy put beside a program the calls
+ * of the others answer 0, "not done". */
+static void ros_nokernel(const char *dll)
+{
+    static const BYTE pat[] = { 0xBA, 0x00, 0x03, 0xFE, 0x7F, 0xFF, 0x12 };
+    HANDLE h = CreateFileA(dll, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), m; BYTE *b; DWORD n, i, hit = 0;
+    if (h == INVALID_HANDLE_VALUE) { ldr_trace("ReactOS kernel calls stay", dll, GetLastError(), 0); return; }
+    n = GetFileSize(h, NULL);
+    m = CreateFileMappingA(h, NULL, PAGE_READWRITE, 0, 0, NULL);
+    b = m ? (BYTE *)MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0) : NULL;
+    if (b) {
+        for (i = 5; i + sizeof pat < n; i++)
+            if (b[i] == 0xBA && b[i - 5] == 0xB8 && !b[i - 2] && !b[i - 1] && !memcmp(b + i, pat, sizeof pat)) {
+                b[i - 5] = 0x31; b[i - 4] = 0xC0;                       /* xor eax, eax */
+                memset(b + i - 3, 0x90, 3 + sizeof pat); hit++;
+            }
+        UnmapViewOfFile(b);
+    }
+    if (m) CloseHandle(m);
+    CloseHandle(h);
+    ldr_trace("ReactOS kernel calls answer 0", dll, hit, 0);
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -715,6 +742,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
                 if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
+                if (!rex_stricmp(k, "IMM32.DLL")) ros_nokernel(d);
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
