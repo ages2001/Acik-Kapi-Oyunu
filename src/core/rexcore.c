@@ -1446,6 +1446,12 @@ static char *env_nt31(LPVOID env, DWORD *flags)
  * directly (the new command line in out, 1), anything else through
  * ShellExecute (2).  0: not such a call. */
 static FARPROC shell_real(const char *name);
+static int lfn_a(const char *in, char *out);
+static void lfn_w(WCHAR *f, int cap)            /* a long name of NT 3.1's FAT in its short form, in place */
+{
+    char a[MAX_PATH * 2], o[2048];
+    if (WideCharToMultiByte(CP_ACP, 0, f, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o)) MultiByteToWideChar(CP_ACP, 0, o, -1, f, cap);
+}
 static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; int n = 0, q; WCHAR name[MAX_PATH]; WCHAR *fp; char probe[MAX_PATH], *fpa;
@@ -1471,6 +1477,7 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     if (n > 4 && (!lstrcmpiW(name + n - 4, L".exe") || !lstrcmpiW(name + n - 4, L".com"))) {
         WCHAR full[MAX_PATH];
         if (!GetFullPathNameW(name, MAX_PATH, full, &fp)) return 0;
+        lfn_w(full, MAX_PATH);
         if (lstrlenW(full) + 3 > cap) return 0;
         out[0] = '"'; lstrcpyW(out + 1, full); lstrcatW(out, L"\"");
         return 1;
@@ -1479,6 +1486,7 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         typedef HINSTANCE (WINAPI *P)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
         P f = (P)shell_real("ShellExecuteW");
         if (!f) return 0;
+        lfn_w(name, MAX_PATH);
         f(NULL, L"open", name, NULL, NULL, SW_SHOWNORMAL);
         return 2;
     }
