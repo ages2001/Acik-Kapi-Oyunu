@@ -25,6 +25,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "shimhost.h"
 
 int WINAPI rex_GetLocaleInfoW(LCID, LCTYPE, LPWSTR, int);                       /* shimapi33.c */
 BOOL WINAPI rex_EnumSystemLocalesW(BOOL (CALLBACK *)(LPWSTR), DWORD);

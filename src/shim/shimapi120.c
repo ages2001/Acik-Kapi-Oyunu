@@ -15,6 +15,7 @@
  */
 #include <windows.h>
 #include "rex.h"
+#include "shimhost.h"
 #define REXAPI
 
 static FARPROC dx(const char *fn)
