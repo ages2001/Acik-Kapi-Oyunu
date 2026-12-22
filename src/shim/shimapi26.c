@@ -100,6 +100,17 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
     return buf;
 }
 
+/* the long names of what is gone (NT 3.1's FAT, shimapi90.c; both keep the last
+ * error).  check: the call that should have made it failed - only if it is not there */
+void rexsh_lfn_gone(const WCHAR *p, int check);
+void rexsh_lfn_recase(const WCHAR *p, const WCHAR *newpath);
+int rexsh_lfn_emptied(const WCHAR *dir);
+int rexsh_lfn_active(void);
+static void gone26a(const char *p, int check)
+{ WCHAR w[MAX_PATH * 2]; if (rexsh_lfn_active() && p && MultiByteToWideChar(CP_ACP, 0, p, -1, w, MAX_PATH * 2)) rexsh_lfn_gone(w, check); }
+#define MADE26(r, p) (void)((r) ? 0 : (rexsh_lfn_gone(p, 1), 0))
+#define MADE26A(r, p) (void)((r) ? 0 : (gone26a(p, 1), 0))
+
 #define PW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = rexsh_devpath(p, n, MAX_PATH * 2)
 #define PA(n, p) char n[MAX_PATH * 2]; const char *n##_ = rexsh_devpath_a(p, n, MAX_PATH * 2)
 #define NW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = newpath26(p, n, MAX_PATH * 2)
@@ -123,7 +134,7 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         for (i = 0; gl[i] && ok; i++) { WCHAR c = f[4 + i]; if (c >= 'A' && c <= 'Z') c = (WCHAR)(c + 32); ok = c == gl[i]; }
         if (ok) { g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyW(g26 + 4, f + 11); f = g26; }
     }
-    if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
+    if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); MADE26(h != INVALID_HANDLE_VALUE, c_); }
     else {
         PW(b, f);
         if (READS26(acc)) b_ = rexsh_sysfile(b_, b);
@@ -161,23 +172,36 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
         HANDLE d;
         if (rexsh_d9_open(b_, acc, disp, fl, sa, &d)) return d;
     }
-    if (!OPENS26(disp)) { NA(c, f); return CreateFileA(c_, acc, share, sa, disp, fl, tmpl); }
+    if (!OPENS26(disp)) { HANDLE h; NA(c, f); h = CreateFileA(c_, acc, share, sa, disp, fl, tmpl); MADE26A(h != INVALID_HANDLE_VALUE, c_); return h; }
     if (READS26(acc)) b_ = rexsh_sysfile_a(b_, b);
     return CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
     }
 }
 
-REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { NW(b, d); return CreateDirectoryW(b_, sa); }
-REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { NA(b, d); return CreateDirectoryA(b_, sa); }
+REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { BOOL r; NW(b, d); r = CreateDirectoryW(b_, sa); MADE26(r, b_); return r; }
+REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { BOOL r; NA(b, d); r = CreateDirectoryA(b_, sa); MADE26A(r, b_); return r; }
 REXAPI BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR t, LPCWSTR d, LPSECURITY_ATTRIBUTES sa)
-{ PW(a, t); NW(b, d); return CreateDirectoryExW(a_, b_, sa); }
-REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return RemoveDirectoryW(b_); }
-REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d) { PA(b, d); return RemoveDirectoryA(b_); }
+{ BOOL r; PW(a, t); NW(b, d); r = CreateDirectoryExW(a_, b_, sa); MADE26(r, b_); return r; }
+/* a folder whose files are all gone still holds the list of their long names */
+static BOOL rmdir26(const WCHAR *p)
+{
+    BOOL r = RemoveDirectoryW(p);
+    if (!r && rexsh_lfn_active()) { DWORD e = GetLastError(); if (rexsh_lfn_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(e); }
+    if (r) rexsh_lfn_gone(p, 0);
+    return r;
+}
+REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return rmdir26(b_); }
+REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d)
+{
+    WCHAR w[MAX_PATH * 2]; PA(b, d);
+    return rexsh_lfn_active() && b_ && MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2) ? rmdir26(w) : RemoveDirectoryA(b_);
+}
 void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
 REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
 {
     BOOL r; PW(b, f);
     r = DeleteFileW(b_);
+    if (r) rexsh_lfn_gone(b_, 0);
     if (f) { DWORD e = GetLastError(); rexsh_link_deleted_w(f); SetLastError(e); }
     return r;
 }
@@ -185,6 +209,7 @@ REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f)
 {
     BOOL r; PA(b, f);
     r = DeleteFileA(b_);
+    if (r) gone26a(b_, 0);
     if (f) {
         WCHAR w[MAX_PATH]; DWORD e = GetLastError();
         if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) rexsh_link_deleted_w(w);
@@ -267,12 +292,32 @@ REXAPI BOOL WINAPI rex_FindClose(HANDLE h)
     if (rexsh_lfn_active()) rexsh_lfn_closed(h);
     return FindClose(h);
 }
-REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { PW(a, s); NW(b, d); return MoveFileW(a_, b_); }
-REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d) { PA(a, s); NA(b, d); return MoveFileA(a_, b_); }
-REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { PW(a, s); NW(b, d); return MoveFileExW(a_, b_, fl); }
-REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl) { PA(a, s); NA(b, d); return MoveFileExA(a_, b_, fl); }
-REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { PW(a, s); NW(b, d); return CopyFileW(a_, b_, fail); }
-REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { PA(a, s); NA(b, d); return CopyFileA(a_, b_, fail); }
+/* from (a) to (b), asked for as d: which long names are true now */
+static BOOL moved26(BOOL r, const WCHAR *a, const WCHAR *b, const WCHAR *d, DWORD fl)
+{
+    if (!b || !rexsh_lfn_active() || (fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) return r;
+    if (!r) rexsh_lfn_gone(b, 1);
+    else if (lstrcmpiW(a, b)) rexsh_lfn_gone(a, 0);
+    else rexsh_lfn_recase(b, d);
+    return r;
+}
+REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { PW(a, s); NW(b, d); return moved26(MoveFileW(a_, b_), a_, b_, d, 0); }
+REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { PW(a, s); NW(b, d); return moved26(MoveFileExW(a_, b_, fl), a_, b_, d, fl); }
+REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { BOOL r; PW(a, s); NW(b, d); r = CopyFileW(a_, b_, fail); MADE26(r, b_); return r; }
+#define WIDE26(w, a) (rexsh_lfn_active() && (a) && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH * 2))
+REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
+{
+    WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
+    if (WIDE26(ws, s) && (!d || WIDE26(wd, d))) return rex_MoveFileExW(ws, d ? wd : NULL, fl);
+    { PA(a, s); NA(b, d); return MoveFileExA(a_, b_, fl); }
+}
+REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
+{
+    WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
+    if (WIDE26(ws, s) && WIDE26(wd, d)) return rex_MoveFileW(ws, wd);
+    { PA(a, s); NA(b, d); return MoveFileA(a_, b_); }
+}
+REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { BOOL r; PA(a, s); NA(b, d); r = CopyFileA(a_, b_, fail); MADE26A(r, b_); return r; }
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
 { PW(b, r); return GetDiskFreeSpaceW(b_, spc, bps, fc, tc); }
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
