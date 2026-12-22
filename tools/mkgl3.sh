@@ -47,8 +47,25 @@ def names(src, dst):
 a, b = sys.argv[1:3]
 names(a + '/opengl32.dll', b + '/rexgl3.dll'); names(a + '/libgallium_wgl.dll', b + '/rexgal3.dll'); names(a + '/libwinpthread-1.dll', b + '/rexpthr.dll')
 PY
+# softpipe makes 128 texture caches of 256 KB for each of 6 kinds of shaders: 200 MB for every context, of which a
+# program with one texture touches one.  NT 3.1 counts them against its paging file ("Out of Virtual Memory" with the
+# second context).  OpenGL offers 32 textures a shader here, so the first 32 are enough: 50 MB.
+python3 -I - "$G/rexgal3.dll" <<'PY' || exit 1
+import sys
+f = sys.argv[1]; d = bytearray(open(f, 'rb').read())
+for old, new in ((b'\x8D\xAE\x00\xFE\xFF\xFF\xEB\x0F', b'\x8D\xAE\x80\xFF\xFF\xFF\xEB\x0F'),        # lea ebp, [esi - 200h]: 128 pointers -> 32
+                 (b'\x89\x85\x80\x55\x00\x00\x85\xC0\x75\xE7', b'\x89\x85\x00\x54\x00\x00\x85\xC0\x75\xE7'),   # mov [ebp + 5580h], eax: the first ones all the same
+                 (b'\x66\x90' * 8 + b'\x8B\x4C\x24\x04\x8B\x41\x0C\x85\xC0\x74\x32\x31\xC0',                         # sp_flush_tex_tile_cache: a cache that is not there is empty
+                  b'\x8B\x4C\x24\x04\x85\xC9\x75\x01\xC3\xEB\x09\x90\x90\x90\x90\x90' + b'\xEB\xEE\x90\x90\x8B\x41\x0C\x85\xC0\x74\x32\x31\xC0'),
+                 (b'\x8B\x43\x0C\x31\xED\x85\xC0\x0F\x85\x43\xFE\xFF\xFF\x8B\x83\x9C\x00\x04\x00\x85\xC0\x0F\x85\xE5\xFE\xFF\xFF\xE9\x58\xFF\xFF\xFF' + b'\x90' * 16,                                                      # sp_tex_tile_cache_set_sampler_view: nothing to take away from it either
+                  b'\xE9\x1B\x00\x00\x00\x85\xC0\x0F\x85\x43\xFE\xFF\xFF\x8B\x83\x9C\x00\x04\x00\x85\xC0\x0F\x85\xE5\xFE\xFF\xFF\xE9\x58\xFF\xFF\xFF' + b'\x31\xED\x85\xDB\x74\x05\x8B\x43\x0C\xEB\xDA\xE9\x7D\xFF\xFF\xFF')):
+    if d.count(new) == 1 and d.count(old) == 0: continue
+    if d.count(old) != 1: sys.exit('rexgal3.dll: the place where the texture caches are made was not found (another version of Mesa?)')
+    i = d.index(old); d[i:i + len(new)] = new
+open(f, 'wb').write(d); print('texture caches: 32 for each kind of shader')
+PY
 i686-w64-mingw32-gcc -shared -O2 -march=i586 -Wall -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$G/rexgh.dll" "$HERE/src/opengl/rexgh.c"
 { printf 'REXGL3.DLL, REXGAL3.DLL: Mesa 24.3.3, https://www.mesa3d.org (MIT licence)\r\nREXPTHR.DLL: winpthreads of the mingw-w64 project, https://www.mingw-w64.org (MIT and Zope licences)\r\nin the 32-bit builds of MSYS2, %s:\r\n' "$U"; echo "$P" | sed 's/$/\r/'
-  printf 'The names of the DLLs in their import tables were changed by tools/mkgl3.sh; nothing else.\r\nREXGH.DLL: src/opengl/rexgh.c of RetroExtender (GPL 2.0).\r\n'; } > "$G/SOURCES.TXT"
+  printf 'The names of the DLLs in their import tables were changed by tools/mkgl3.sh, and the number of softpipe's texture caches (32 instead of 128 a shader).\r\nREXGH.DLL: src/opengl/rexgh.c of RetroExtender (GPL 2.0).\r\n'; } > "$G/SOURCES.TXT"
 for f in $(find "$SRC/x/mingw32/share/licenses" -type f | sort); do printf '\r\n==== %s\r\n\r\n' "${f#$SRC/x/mingw32/share/licenses/}"; tr -d '\r' < "$f" | sed 's/$/\r/'; done > "$G/LICENCES.TXT"
 ls -la "$G"

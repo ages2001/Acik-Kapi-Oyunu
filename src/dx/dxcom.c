@@ -18,7 +18,7 @@ HRESULT rx_dinput_com(int v8, const GUID *id, void **o);            /* dinput.c 
 HRESULT rx_dplay_com(const GUID *id, void **o);                     /* dplay.c */
 HRESULT rx_dplobby_com(const GUID *id, void **o);
 HRESULT rx_dmusic_com(const GUID *id, void **o);
-HRESULT rx_i3dl2_com(const GUID *id, void **o);                     /* dsfx.c */
+HRESULT rx_fx_com(const GUID *cls, const GUID *id, void **o);       /* dsfx.c: DirectSound's effects */
 static HRESULT ds7(const GUID *id, void **o) { return rx_dsound_com(0, id, o); }
 static HRESULT ds8(const GUID *id, void **o) { return rx_dsound_com(1, id, o); }
 static HRESULT di7(const GUID *id, void **o) { return rx_dinput_com(0, id, o); }
@@ -38,7 +38,7 @@ static HRESULT WINAPI f_CreateInstance(CLS *me, void *outer, const GUID *id, voi
 {
     if (!o) return E_POINTER;
     *o = NULL;
-    return outer ? CLASS_E_NOAGGREGATION : me->make(id, o);
+    return outer ? CLASS_E_NOAGGREGATION : me->make ? me->make(id, o) : rx_fx_com(&me->id, id, o);
 }
 static HRESULT WINAPI f_LockServer(CLS *me, BOOL on) { (void)me; (void)on; return S_OK; }
 #define V(f) ((const void *)(f))
@@ -54,7 +54,12 @@ static CLS g_cls[] = {
     { f_vt, { 0xD1EB6D20, 0x8923, 0x11D0, { 0x9D, 0x97, 0x00, 0xA0, 0xC9, 0x0A, 0x43, 0xCB } }, rx_dplay_com },        /* CLSID_DirectPlay */
     { f_vt, { 0x2FE8F810, 0xB2A5, 0x11D0, { 0xA7, 0x87, 0x00, 0x00, 0xF8, 0x03, 0xAB, 0xFC } }, rx_dplobby_com },      /* CLSID_DirectPlayLobby */
     { f_vt, { 0x636B9F10, 0x0C7D, 0x11D1, { 0x95, 0xB2, 0x00, 0x20, 0xAF, 0xDC, 0x74, 0x21 } }, rx_dmusic_com },       /* CLSID_DirectMusic */
-    { f_vt, { 0xEF985E71, 0xD5C7, 0x42D4, { 0xBA, 0x4D, 0x2D, 0x07, 0x3E, 0x2E, 0x96, 0xF4 } }, rx_i3dl2_com } };      /* CLSID_DirectSoundI3DL2ReverbDMO */
+#define FXC(a, b, c, d, e, f, g, h, i, j, k) { f_vt, { a, b, c, { d, e, f, g, h, i, j, k } }, NULL }        /* GUID_DSFX_STANDARD_... */
+    FXC(0xDAFD8210, 0x5711, 0x4B91, 0x9F, 0xE3, 0xF7, 0x5B, 0x7A, 0xE2, 0x79, 0xBF), FXC(0xEFE6629C, 0x81F7, 0x4281, 0xBD, 0x91, 0xC9, 0xD6, 0x04, 0xA9, 0x5A, 0xF6),      /* GARGLE, CHORUS */
+    FXC(0xEFCA3D92, 0xDFD8, 0x4672, 0xA6, 0x03, 0x74, 0x20, 0x89, 0x4B, 0xAD, 0x98), FXC(0xEF3E932C, 0xD40B, 0x4F51, 0x8C, 0xCF, 0x3F, 0x98, 0xF1, 0xB2, 0x9D, 0x5D),      /* FLANGER, ECHO */
+    FXC(0xEF114C90, 0xCD1D, 0x484E, 0x96, 0xE5, 0x09, 0xCF, 0xAF, 0x91, 0x2A, 0x21), FXC(0xEF011F79, 0x4000, 0x406D, 0x87, 0xAF, 0xBF, 0xFB, 0x3F, 0xC3, 0x9D, 0x57),      /* DISTORTION, COMPRESSOR */
+    FXC(0x120CED89, 0x3BF4, 0x4173, 0xA1, 0x32, 0x3C, 0xB4, 0x06, 0xCF, 0x32, 0x31), FXC(0xEF985E71, 0xD5C7, 0x42D4, 0xBA, 0x4D, 0x2D, 0x07, 0x3E, 0x2E, 0x96, 0xF4),      /* PARAMEQ, I3DL2REVERB */
+    FXC(0x87FC0268, 0x9A55, 0x4360, 0x95, 0xAA, 0x00, 0x4A, 0x1D, 0x9D, 0xE2, 0x6C) };                                                                                    /* WAVES_REVERB */
 HRESULT WINAPI rxe_DllGetClassObject(const GUID *c, const GUID *id, void **o)
 {
     int k;
