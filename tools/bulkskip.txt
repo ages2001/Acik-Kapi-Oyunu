@@ -3854,8 +3854,6 @@ odbc32.dll     SearchStatusCode                             no prototype in the 
 odbc32.dll     VFreeErrors                                  no prototype in the headers
 odbc32.dll     VRetrieveDriverErrorsRowCol                  no prototype in the headers
 odbc32.dll     ValidateErrorQueue                           no prototype in the headers
-ole32.dll      CLIPFORMAT_UserFree                          returns void
-ole32.dll      CLIPFORMAT_UserSize                          int-like result, no uniform convention
 ole32.dll      CLSIDFromOle1Class                           no prototype in the headers
 ole32.dll      CoBuildVersion                               int-like result, no uniform convention
 ole32.dll      CoCreateObjectInContext                      no prototype in the headers
@@ -3921,8 +3919,6 @@ ole32.dll      HPALETTE_UserFree                            returns void
 ole32.dll      HPALETTE_UserSize                            int-like result, no uniform convention
 ole32.dll      HRGN_UserFree                                returns void
 ole32.dll      HRGN_UserSize                                int-like result, no uniform convention
-ole32.dll      HWND_UserFree                                returns void
-ole32.dll      HWND_UserSize                                int-like result, no uniform convention
 ole32.dll      HkOleRegisterObject                          no prototype in the headers
 ole32.dll      IsValidIid                                   no prototype in the headers
 ole32.dll      IsValidInterface                             no prototype in the headers
@@ -3938,8 +3934,6 @@ ole32.dll      ReadOleStg                                   no prototype in the 
 ole32.dll      ReadStringStream                             no prototype in the headers
 ole32.dll      SNB_UserFree                                 returns void
 ole32.dll      SNB_UserSize                                 int-like result, no uniform convention
-ole32.dll      STGMEDIUM_UserFree                           returns void
-ole32.dll      STGMEDIUM_UserSize                           int-like result, no uniform convention
 ole32.dll      SetDocumentBitStg                            no prototype in the headers
 ole32.dll      StgConvertPropertyToVariant                  no prototype in the headers
 ole32.dll      StgOpenStorageOnHandle                       no prototype in the headers
@@ -6236,7 +6230,6 @@ wininet.dll    ForceNexusLookupExW                          no prototype in the 
 wininet.dll    FreeP3PObject                                no prototype in the headers
 wininet.dll    FreeUrlCacheSpaceA                           no prototype in the headers
 wininet.dll    FreeUrlCacheSpaceW                           no prototype in the headers
-wininet.dll    FtpGetFileSize                               int-like result, no uniform convention
 wininet.dll    GetDiskInfoA                                 no prototype in the headers
 wininet.dll    GetP3PPolicy                                 no prototype in the headers
 wininet.dll    GetP3PRequestStatus                          no prototype in the headers
@@ -6293,7 +6286,6 @@ wininet.dll    InternetSecurityProtocolToStringW            no prototype in the 
 wininet.dll    InternetSetCookieEx2                         no prototype in the headers
 wininet.dll    InternetSetCookieExA                         int-like result, no uniform convention
 wininet.dll    InternetSetCookieExW                         int-like result, no uniform convention
-wininet.dll    InternetSetFilePointer                       int-like result, no uniform convention
 wininet.dll    InternetShowSecurityInfoByURL                no prototype in the headers
 wininet.dll    InternetShowSecurityInfoByURLA               no prototype in the headers
 wininet.dll    InternetShowSecurityInfoByURLW               no prototype in the headers

@@ -208,6 +208,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)ldr, &cb) == ERROR_SUCCESS && ty == REG_SZ)
                 for (i = 0; i < nf; i++) if (!lstrcmpiA(files[i], ldr)) {
                     HKEY cv; DWORD made = 0, mc = sizeof made;
+                    {   /* the COM servers REXLDR registered (rexcom.c) */
+                        char cl[MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi;
+                        wsprintfA(cl, "\"%s\" /UNREGCOM", ldr);
+                        ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+                        if (CreateProcessA(ldr, cl, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+                            WaitForSingleObject(pi.hProcess, 60000);
+                            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+                        }
+                    }
                     RegDeleteValueA(k, "Loader");
                     /* the ProgramFilesDir REXLDR wrote on NT 3.x (rexldr.c) */
                     if (RegQueryValueExA(k, "MadeProgramFilesDir", NULL, NULL, (BYTE *)&made, &mc) == ERROR_SUCCESS && made &&
@@ -238,10 +247,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* RetroExtender itself: the prepared copies REXLDR made beside it (SHADOW\,
      * the DLLs of its Windows Installer in MSI\) are in no log */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) {
-        static const char *sub[] = { "MSI\\_REX", "MSI", "SHADOW\\_REX", "SHADOW", "_REX" };
+        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "_REX" };
         char d[MAX_PATH], s2[MAX_PATH]; int j;
         rex_dirname(files[i], d, MAX_PATH);
-        for (j = 0; j < 5; j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2); }
+        for (j = 0; j < 7; j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2); }
     }
 
     /* directories: try now; schedule leftover (incl. this exe) for reboot */

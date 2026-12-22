@@ -1725,13 +1725,28 @@ REXAPI BOOL WINAPI rex_CreateProcessAsUserW(HANDLE tok, LPCWSTR app, LPWSTR cmd,
                                            LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD f, LPVOID env, LPCWSTR dir,
                                            LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    (void)tok;
+    typedef BOOL (WINAPI *PU)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
+                              LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
+    typedef BOOL (WINAPI *PC)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
+                              LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
     if (!is_nt11()) {
-        typedef BOOL (WINAPI *P)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
-                                 LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
-        P u = (P)p11("REXUNI.DLL", "CreateProcessW");
+        PC u = (PC)p11("REXUNI.DLL", "CreateProcessW");
         if (!u) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
         return u(app, cmd, pa, ta, inh, f, env, dir, si, pi);
+    }
+    if (tok) {                                        /* another user's: the system's own (NT 3.51 and later) */
+        PU h = (PU)host11("ADVAPI32.DLL", "CreateProcessAsUserW");
+        if (h) return h(tok, app, cmd, pa, ta, inh, f & ~0x00080000UL, env, dir, si, pi);
+    }
+    {   /* no token, or none the system could use: as the program's own child -
+         * through REXCORE's CreateProcess, which prepares the program and
+         * knows RetroExtender's stand-ins for system tools.  ReactOS's
+         * msi.dll starts "<system>\\msiexec.exe -Embedding" with this function
+         * and no token, and waits for it without looking at the result
+         * (measured on NT 3.1: Office 2007's installation stood still) */
+        HMODULE c = GetModuleHandleA("REXCORE.DLL");
+        PC r = c ? (PC)GetProcAddress(c, "CreateProcessW") : NULL;
+        if (r) return r(app, cmd, pa, ta, inh, f & ~0x00080000UL, env, dir, si, pi);
     }
     return CreateProcessW(app, cmd, pa, ta, inh, f & ~0x00080000UL, env, dir, si, pi);
 }

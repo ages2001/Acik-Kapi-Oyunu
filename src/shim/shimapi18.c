@@ -327,11 +327,41 @@ static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WOR
     if (b != w) HeapFree(GetProcessHeap(), 0, b);
     return ok;
 }
+/* ETO_PDY (0x2000, Windows 2000): the distances are pairs, along the line and
+ * across it.  Older systems take the array for plain distances: the second
+ * character stood on the third, the total was half of it.  ReactOS's USP10
+ * passes pairs for every text it draws, so all text of its RichEdit was
+ * spaced wrongly there (measured on NT 3.1: Office 2007's setup, the product
+ * key field).  Pairs without a step across the line become plain distances;
+ * others are drawn character by character. */
+#define RX_ETO_PDY 0x2000
+REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
+static BOOL eto_pdy(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx)
+{
+    INT w[256], *b = w; UINT i; BOOL ok = TRUE;
+    opt &= ~RX_ETO_PDY;
+    for (i = 0; i < n && !dx[2 * i + 1]; i++) ;
+    if (i == n) {
+        if (n > 256) b = (INT *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(INT));
+        if (!b) return FALSE;
+        for (i = 0; i < n; i++) b[i] = dx[2 * i];
+        ok = rex_ExtTextOutW(dc, x, y, opt, rc, s, n, b);
+        if (b != w) HeapFree(GetProcessHeap(), 0, b);
+        return ok;
+    }
+    if (opt & ETO_OPAQUE) { rex_ExtTextOutW(dc, x, y, opt, rc, s, 0, NULL); opt &= ~ETO_OPAQUE; }
+    for (i = 0; i < n; i++) {
+        if (!rex_ExtTextOutW(dc, x, y, opt, rc, s + i, 1, NULL)) ok = FALSE;
+        x += dx[2 * i]; y -= dx[2 * i + 1];
+    }
+    return ok;
+}
 REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx)
 {
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if ((opt & RX_ETO_PDY) && s && dx && n && pre2k_18()) return eto_pdy(dc, x, y, opt, rc, s, n, dx);
     if (nt3_18()) {
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;           /* ETO_RTLREADING, ETO_PDY, ... are later additions */
@@ -392,6 +422,7 @@ int rexsh_glyph_override(const char *name)
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
     if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(name, "ExtTextOutW") || !lstrcmpA(name, "ExtTextOutA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 4 && !lstrcmpA(name, "ExtTextOutW")) return 1;      /* ETO_PDY */
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "GetGlyphOutlineW") || !lstrcmpA(name, "GetGlyphOutlineA"))) return 1;
     return 0;
 }

@@ -76,14 +76,24 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
-             ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", "")]
+             ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", ""),
+             ("hlink.dll", ""), ("urlmon.dll", "CreateURLMoniker")]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll",
-                "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll"]
-# COM servers: the registry key (below HKEY_CLASSES_ROOT) that shows they are
-# registered; REXCORE calls DllRegisterServer once when it is not there.  GDI+
+                "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll", "urlmon.dll"]
+# COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
+# class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
+# with the DLL's bare name (it is beside each program that uses it)
+ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
+             ("ole32.dll", "{00000320-0000-0000-C000-000000000046},name"),
+             ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
+             ("urlmon.dll", "{79EAC9E0-BAF9-11CE-8C82-00AA004BA90B},name"),
+             ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name")]
+# servers whose registration only their own DllRegisterServer can write: the
+# registry key (below HKEY_CLASSES_ROOT) that shows they are registered;
+# REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+
 # finds the decoders of windowscodecs.dll through their registration
 ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{7ED96837-96F0-4812-B211-F13C24117ED3}\\Instance"}
 
@@ -106,6 +116,7 @@ def rosrt_ini(folder, full, need_over={}):
     lines += ["[demand]"] + ["%s=1" % d.upper() for d in ROSRT_DEMAND if full and d in have]
     lines += ["[file]"] + ["%s=%s" % (d.upper(), f.upper()) for d, f in ROSRT_83.items() if full and d in have]
     lines += ["[register]"] + ["%s=%s" % (d.upper(), k) for d, k in ROSRT_REGISTER.items() if full and d in have]
+    lines += ["[com]"] + ["%s=%s" % (d.upper(), c) for d, c in ROSRT_COM if full and d in have]
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -250,6 +261,9 @@ def main(argv):
             md = os.path.join(out, "MSI")
             os.makedirs(md, exist_ok=True)
             shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(md, "MSIEXEC.EXE"))
+        for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
+            if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
+                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="") as fh:
             fh.write(rosrt_ini(rd, base.upper() == "REX", need_over))
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):

@@ -707,6 +707,43 @@ static LONG open_named_key(const WCHAR *name, REGSAM sam, HKEY *out)
     }
     return ERROR_INVALID_PARAMETER;
 }
+/* A service ("name", "\\\\machine\\name") or a kernel object with a name (event,
+ * mutex, semaphore, file mapping): opened for the access its security needs
+ * (measured: Windows Installer packages with a "SecureObjects" action set the
+ * rights of the service they install - Office 2007's "ose" - by its name) */
+typedef struct { HANDLE h, scm; int svc; } NOBJ24;
+static DWORD open_nobj(const WCHAR *name, int type, DWORD acc, NOBJ24 *o)
+{
+    typedef HANDLE (WINAPI *OSM)(LPCWSTR, LPCWSTR, DWORD); typedef HANDLE (WINAPI *OSV)(HANDLE, LPCWSTR, DWORD);
+    o->h = o->scm = NULL; o->svc = type == SE_SERVICE;
+    if (o->svc) {
+        OSM om = (OSM)adv24("OpenSCManagerW"); OSV os = (OSV)adv24("OpenServiceW"); WCHAR m[80]; const WCHAR *n = name; int i = 0;
+        if (!om || !os) return ERROR_CALL_NOT_IMPLEMENTED;
+        if (n[0] == '\\' && n[1] == '\\') {
+            m[0] = m[1] = '\\';
+            for (i = 2; n[i] && n[i] != '\\' && i < 79; i++) m[i] = n[i];
+            m[i] = 0; if (n[i] != '\\') return ERROR_INVALID_NAME;
+            n += i + 1;
+        }
+        o->scm = om(i ? m : NULL, NULL, SC_MANAGER_CONNECT);
+        if (!o->scm) return GetLastError();
+        o->h = os(o->scm, n, acc);
+    } else {
+        o->h = OpenEventW(acc, FALSE, name);
+        if (!o->h && GetLastError() == ERROR_INVALID_HANDLE) o->h = OpenMutexW(acc, FALSE, name);
+        if (!o->h && GetLastError() == ERROR_INVALID_HANDLE) o->h = OpenSemaphoreW(acc, FALSE, name);
+        if (!o->h && GetLastError() == ERROR_INVALID_HANDLE) o->h = OpenFileMappingW(acc, FALSE, name);
+    }
+    return o->h ? ERROR_SUCCESS : GetLastError();
+}
+static void close_nobj(NOBJ24 *o)
+{
+    DWORD e = GetLastError(); BOOL (WINAPI *cs)(HANDLE) = (BOOL (WINAPI *)(HANDLE))adv24("CloseServiceHandle");
+    if (o->svc) { if (cs) { if (o->h) cs(o->h); if (o->scm) cs(o->scm); } }
+    else if (o->h) CloseHandle(o->h);
+    SetLastError(e);
+}
+#define NOBJ_TYPE(t) ((t) == SE_SERVICE || (t) == SE_KERNEL)
 /* the descriptor of an object, LocalAlloc'ed (self-relative) */
 static DWORD sd_get(HANDLE h, const WCHAR *name, int type, DWORD si, PVOID *sdout)
 {
@@ -717,6 +754,13 @@ static DWORD sd_get(HANDLE h, const WCHAR *name, int type, DWORD si, PVOID *sdou
     DWORD need = 256, tries; BYTE *sd; HKEY key = NULL; DWORD err = ERROR_SUCCESS; REGSAM sam = READ_CONTROL | ((si & 8) ? ACCESS_SYSTEM_SECURITY : 0);
     si &= 0xF;
     if (type == SE_REGKEY && name) { err = (DWORD)open_named_key(name, sam, &key); if (err) return err; h = (HANDLE)key; }
+    if (NOBJ_TYPE(type) && name) {
+        NOBJ24 o;
+        err = open_nobj(name, type, (DWORD)sam, &o);
+        if (!err) err = sd_get(o.h, NULL, type, si, sdout);
+        close_nobj(&o);
+        return err;
+    }
     for (tries = 0; tries < 3; tries++) {
         BOOL ok = FALSE;
         sd = (BYTE *)LocalAlloc(LPTR, need);
@@ -781,6 +825,13 @@ static DWORD sec_set(HANDLE h, const WCHAR *name, int type, DWORD si, PSID o, PS
         err = (DWORD)open_named_key(name, sam, &key);
         if (err) return err;
         h = (HANDLE)key;
+    }
+    if (NOBJ_TYPE(type) && name) {
+        NOBJ24 ob;
+        err = open_nobj(name, type, ((si & 4) ? WRITE_DAC : 0) | ((si & 3) ? WRITE_OWNER : 0) | ((si & 8) ? ACCESS_SYSTEM_SECURITY : 0), &ob);
+        if (!err) err = sec_set(ob.h, NULL, type, si, o, g, d, s);
+        close_nobj(&ob);
+        return err;
     }
     SetLastError(0);
     if (type == SE_FILE && name)         { SFS f = (SFS)adv24("SetFileSecurityW"); ok = f && f(name, si, &sd); }

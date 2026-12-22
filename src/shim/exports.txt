@@ -2156,6 +2156,11 @@ SdbInitDatabase                          rex_SdbInitDatabase
 SdbReleaseDatabase                       rex_SdbReleaseDatabase
 # shimapi107.c: SHELL32 helpers newer than the system's
 IsNetDrive                               rex_IsNetDrive
+# shimapi80.c: window classes by atom
+UnregisterClassW                         rex_UnregisterClassW
+UnregisterClassA                         rex_UnregisterClassA
+# shimapi161.c: named pipes of Windows NT 3.1
+WaitNamedPipeW                           rex_WaitNamedPipeW
 # shimapi108.c: font names of later systems
 EnumFontFamiliesW                        rex_EnumFontFamiliesW
 # shimapi108.c: font names of later systems, GDI+ halftone palette
@@ -6273,17 +6278,23 @@ ImmSetCandidateWindow                    rexg_ImmSetCandidateWindow
 ImmSetCompositionFontW                   rexg_ImmSetCompositionFontW
 ImmSetCompositionWindow                  rexg_ImmSetCompositionWindow
 ImmSetOpenStatus                         rexg_ImmSetOpenStatus
+CLIPFORMAT_UserFree                      rexg_CLIPFORMAT_UserFree
+CLIPFORMAT_UserSize                      rexg_CLIPFORMAT_UserSize
 CoAllowSetForegroundWindow               rexg_CoAllowSetForegroundWindow
 CoCreateFreeThreadedMarshaler            rexg_CoCreateFreeThreadedMarshaler
 CoGetCallerTID                           rexg_CoGetCallerTID
 CoInitializeSecurity                     rexg_CoInitializeSecurity
 CoRegisterChannelHook                    rexg_CoRegisterChannelHook
 DoDragDrop                               rexg_DoDragDrop
+HWND_UserFree                            rexg_HWND_UserFree
+HWND_UserSize                            rexg_HWND_UserSize
 OleDuplicateData                         rexg_OleDuplicateData
 OleFlushClipboard                        rexg_OleFlushClipboard
 OleGetClipboard                          rexg_OleGetClipboard
 OleQueryLinkFromData                     rexg_OleQueryLinkFromData
 OleSetClipboard                          rexg_OleSetClipboard
+STGMEDIUM_UserFree                       rexg_STGMEDIUM_UserFree
+STGMEDIUM_UserSize                       rexg_STGMEDIUM_UserSize
 StgCreateStorageEx                       rexg_StgCreateStorageEx
 AccessibleObjectFromWindow               rexg_AccessibleObjectFromWindow
 LresultFromObject                        rexg_LresultFromObject
@@ -6298,9 +6309,15 @@ LsaConnectUntrusted                      rexg_LsaConnectUntrusted
 LsaDeregisterLogonProcess                rexg_LsaDeregisterLogonProcess
 LsaFreeReturnBuffer                      rexg_LsaFreeReturnBuffer
 LsaLogonUser                             rexg_LsaLogonUser
+UrlCanonicalizeW                         rexg_UrlCanonicalizeW
+UrlCombineW                              rexg_UrlCombineW
+UrlCompareW                              rexg_UrlCompareW
+UrlGetPartW                              rexg_UrlGetPartW
 ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
+FtpGetFileSize                           rexg_FtpGetFileSize
+InternetSetFilePointer                   rexg_InternetSetFilePointer
 WTHelperProvDataFromStateData            rexg_WTHelperProvDataFromStateData
 WinVerifyTrust                           rexg_WinVerifyTrust
 WSCEnumProtocols                         rexg_WSCEnumProtocols

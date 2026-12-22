@@ -79,7 +79,7 @@ echo "[*] ReactOS runtime DLLs (reactos/reactos 0.4.15 release; LGPL / GPL)"
 # systems that lack them (NT 3.x, Windows 95): tools/mkpkg.py --rosrt runtime/rosrt
 ROS_TAG="${ROS_TAG:-0.4.15-release}"
 ROS_ZIP="${ROS_ZIP:-ReactOS-0.4.15-release-1-gdbb43bbaeb2-x86-iso.zip}"
-if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ ! -s "$RT/rosrt/msi.dll" ] || [ ! -s "$RT/rosrt/sxs.dll" ]; then
+if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ ! -s "$RT/rosrt/msi.dll" ] || [ ! -s "$RT/rosrt/sxs.dll" ] || [ ! -s "$RT/rosrt/hlink.dll" ] || [ ! -s "$RT/rosrt/msxml3.dll" ] || [ ! -s "$RT/rosrt/urlmon.dll" ]; then
     mkdir -p "$RT/rosrt"
     T="$(mktemp -d)"
     if curl -fsSL -m 900 -o "$T/ros.zip" "https://github.com/reactos/reactos/releases/download/$ROS_TAG/$ROS_ZIP"; then
@@ -87,7 +87,7 @@ if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ !
         "$Z" x -y -o"$T/iso" "$T/ros.zip" >/dev/null && "$Z" x -y -o"$T/x" "$T"/iso/*.iso reactos/reactos.cab >/dev/null &&
         "$Z" x -y -o"$T/cab" "$T/x/reactos/reactos.cab" comctl32.dll gdiplus.dll msimg32.dll usp10.dll \
              shlwapi.dll msvcrt.dll imm32.dll riched20.dll msftedit.dll \
-             rpcrt4.dll ole32.dll oleaut32.dll cabinet.dll sxs.dll msi.dll msiexec.exe >/dev/null &&
+             rpcrt4.dll ole32.dll oleaut32.dll cabinet.dll sxs.dll msi.dll msiexec.exe hlink.dll msxml3.dll urlmon.dll >/dev/null &&
         cp "$T"/cab/*.dll "$T"/cab/*.exe "$RT/rosrt/" && echo "  have rosrt/ ($(ls "$RT/rosrt" | wc -l) DLLs)"
     else
         echo "  FAILED rosrt (ReactOS release)" >&2

@@ -679,6 +679,9 @@ int rexsh_folder_fallback(int csidl, int create, char *out)
         { 0x27, "MYPICS" },   { 0x0d, "MYMUSIC" },  { 0x0e, "MYVIDEO" },  { 0x15, "TEMPLATE" },
         { 0x09, "SENDTO" },   { 0x02, "PROGRAMS" }, { 0x0b, "STARTMNU" }, { 0x07, "STARTUP" },
         { 0x17, "PROGRAMS" }, { 0x16, "STARTMNU" }, { 0x18, "STARTUP" },  { 0x28, "" },
+        { 0x13, "NETHOOD" },  { 0x1b, "PRNHOOD" },  { 0x1d, "STARTUP" },  { 0x1e, "STARTUP" },
+        { 0x1f, "FAVORITE" }, { 0x2d, "TEMPLATE" }, { 0x2f, "ADMTOOLS" }, { 0x30, "ADMTOOLS" },
+        { 0x35, "MYMUSIC" },  { 0x36, "MYPICS" },   { 0x37, "MYVIDEO" },  { 0x3b, "CDBURN" },
     };
     char root[MAX_PATH]; int i, n;
     csidl &= 0xFF;
@@ -690,7 +693,17 @@ int rexsh_folder_fallback(int csidl, int create, char *out)
         lstrcatA(out, "\\FONTS");
         if (GetFileAttributesA(out) == 0xFFFFFFFF) GetSystemDirectoryA(out, MAX_PATH);
         return 1;
-    case 0x26: case 0x2a: case 0x2b:                                      /* Program Files */
+    case 0x26: case 0x2a: case 0x2b: case 0x2c:                           /* Program Files, its Common Files */
+        {   /* where the registry says (REXLDR writes it on NT 3.x): installers
+             * and Windows Installer read it there, both must agree */
+            HKEY k; DWORD ty = 0, cb = MAX_PATH - 1; int ok = 0;
+            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+                ok = RegQueryValueExA(k, csidl == 0x2b || csidl == 0x2c ? "CommonFilesDir" : "ProgramFilesDir", NULL, &ty, (BYTE *)out, &cb) == ERROR_SUCCESS &&
+                     ty == REG_SZ && out[0];
+                RegCloseKey(k);
+            }
+            if (ok) { if (create) CreateDirectoryA(out, NULL); return 1; }
+        }
         if (!GetWindowsDirectoryA(out, MAX_PATH)) return 0;
         lstrcpyA(out + 2, "\\WIN32APP");          /* NT 3.x's own folder for programs */
         if (GetFileAttributesA(out) == 0xFFFFFFFF) lstrcpyA(out + 2, "\\PROGRAMS");
