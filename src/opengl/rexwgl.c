@@ -493,9 +493,24 @@ WGL BOOL WINAPI wglCopyContext(HGLRC a, HGLRC b, UINT mask)
     _mesa_copy_context(&((RCTX *)a)->gl, &((RCTX *)b)->gl, mask);
     return TRUE;
 }
+/* WGL_EXT_swap_control.  Nothing here knows when the screen's beam is at its
+ * top, so an interval of n is kept by the clock: not more than 60 / n pictures
+ * a second, and none is waited for that comes late anyway. */
+static int g_ival = 1;
+static BOOL WINAPI set_ival(int n) { if (n < 0) { SetLastError(ERROR_INVALID_DATA); return FALSE; } g_ival = n; return TRUE; }
+static int WINAPI get_ival(void) { return g_ival; }
+static void pace(void)
+{
+    static double next; static LARGE_INTEGER fq; LARGE_INTEGER t; double now, per = g_ival / 60.0, left;
+    if (!g_ival || (!fq.QuadPart && !QueryPerformanceFrequency(&fq)) || !fq.QuadPart) return;
+    QueryPerformanceCounter(&t); now = (double)t.QuadPart / (double)fq.QuadPart; next += per;
+    if (next < now || next > now + 2 * per) { next = now; return; }
+    while ((left = next - now) > 0) { Sleep(left > 0.016 ? (DWORD)((left - 0.015) * 1000) + 1 : 0); QueryPerformanceCounter(&t); now = (double)t.QuadPart / (double)fq.QuadPart; }
+}
 WGL BOOL WINAPI wglSwapBuffers(HDC dc)
 {
     HWND w = WindowFromDC(dc); RCTX *c = cur(); RFB *f;
+    pace();
     if (B3.m && w && GetPropA(w, P_BIG) && !(c && c->dc == dc)) return B3.swap(dc);
     EnterCriticalSection(&g_cs); f = find_fb(w, dc); LeaveCriticalSection(&g_cs);
     if (!f) { SetLastError(wglGetPixelFormat(dc) ? 0 : ERROR_INVALID_PIXEL_FORMAT); return wglGetPixelFormat(dc) != 0; }
@@ -556,7 +571,7 @@ WGL BOOL WINAPI wglUseFontOutlinesW(HDC dc, DWORD f, DWORD n, DWORD l, FLOAT dev
 { rx_once("wglUseFontOutlines"); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 
 /* ---- WGL extensions ----------------------------------------------------- */
-static const char g_ext[] = "WGL_ARB_extensions_string WGL_EXT_extensions_string WGL_ARB_pixel_format WGL_ARB_make_current_read WGL_ARB_create_context WGL_ARB_create_context_profile";
+static const char g_ext[] = "WGL_ARB_extensions_string WGL_EXT_extensions_string WGL_ARB_pixel_format WGL_ARB_make_current_read WGL_ARB_create_context WGL_ARB_create_context_profile WGL_EXT_swap_control";
 static const char *WINAPI ext_arb(HDC dc) { return g_ext; }
 static const char *WINAPI ext_ext(void) { return g_ext; }
 static BOOL WINAPI mcr(HDC d, HDC r, HGLRC c) { return make_current(d, r, (RCTX *)c); }
@@ -636,7 +651,8 @@ WGL PROC WINAPI wglGetProcAddress(LPCSTR n)
 {
     static const struct { const char *n; void *p; } own[] = {
         { "wglGetExtensionsStringARB", ext_arb }, { "wglGetExtensionsStringEXT", ext_ext }, { "wglMakeContextCurrentARB", mcr }, { "wglGetCurrentReadDCARB", cur_read },
-        { "wglGetPixelFormatAttribivARB", pf_iv }, { "wglGetPixelFormatAttribfvARB", pf_fv }, { "wglChoosePixelFormatARB", pf_choose }, { "wglCreateContextAttribsARB", create_attribs } };
+        { "wglGetPixelFormatAttribivARB", pf_iv }, { "wglGetPixelFormatAttribfvARB", pf_fv }, { "wglChoosePixelFormatARB", pf_choose }, { "wglCreateContextAttribsARB", create_attribs },
+        { "wglSwapIntervalEXT", set_ival }, { "wglGetSwapIntervalEXT", get_ival } };
     int i, o; void **t; static void *nop; PROC p;
     if (!n || !((ULONG_PTR)n >> 16)) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     for (i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (!strcmp(n, own[i].n)) return (PROC)own[i].p;
