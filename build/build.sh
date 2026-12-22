@@ -390,35 +390,29 @@ build_shell() {
 # names via the generated .def, same scheme as REXSHIM.
 # --------------------------------------------------------------------------
 build_uni() {
-    local dir="src/uni"
+    local dir="src/uni" s o=() w=()
     echo "[*] REXUNI  (dll)"
+    python3 "$HERE/tools/mkuniapi.py"
+    local src="rexuni rexuni2 rexuni3 rexuni4 rexuni5 rexuni6 rexuni7 rexuni8 rexuni9"
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
-        local o="$OBJ/x86-rexuni.o" o2="$OBJ/x86-rexuni2.o" o3="$OBJ/x86-rexuni3.o" o4="$OBJ/x86-rexuni4.o" o5="$OBJ/x86-rexuni5.o" o6="$OBJ/x86-rexuni6.o" o7="$OBJ/x86-rexuni7.o"
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni.c"  -o "$o"  2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni2.c" -o "$o2" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni2 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni3.c" -o "$o3" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni3 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni4.c" -o "$o4" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni4 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni5.c" -o "$o5" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni5 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni6.c" -o "$o6" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni6 x86"; }
-        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni7.c" -o "$o7" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni7 x86"; }
-        "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXUNI.DLL "$OBJ/REXUNI32.def" "$o" "$o2" "$o3" "$o4" "$o5" "$o6" "$o7"
-        "${REX_MINGW32}-gcc" -shared "$o" "$o2" "$o3" "$o4" "$o5" "$o6" "$o7" "$OBJ/REXUNI32.def" $MG_OSVER \
+        for s in $src; do
+            "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/$s.c" -o "$OBJ/x86-$s.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "$s x86"; }
+            o+=("$OBJ/x86-$s.o")
+        done
+        "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXUNI.DLL "$OBJ/REXUNI32.def" "${o[@]}"
+        "${REX_MINGW32}-gcc" -shared "${o[@]}" "$OBJ/REXUNI32.def" $MG_OSVER \
             -o "$MGX86/REXUNI.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXUNI x86"; }
         say mgx86 dll "REXUNI.dll"
     fi
     # universal x86 Watcom build (used on Windows 9x)
     if [ "$REX_HAVE_WATCOM" = 1 ]; then
-        local w="$OBJ/nt31-rexuni.obj" w2="$OBJ/nt31-rexuni2.obj" w3="$OBJ/nt31-rexuni3.obj" w4="$OBJ/nt31-rexuni4.obj" w5="$OBJ/nt31-rexuni5.obj" w6="$OBJ/nt31-rexuni6.obj" w7="$OBJ/nt31-rexuni7.obj"
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni.c"  -fo="$w"  2>"$OBJ/err" || { rm -f "$w"; cat "$OBJ/err"; fail "wcc rexuni"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni2.c" -fo="$w2" 2>"$OBJ/err" || { rm -f "$w2"; cat "$OBJ/err"; fail "wcc rexuni2"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni3.c" -fo="$w3" 2>"$OBJ/err" || { rm -f "$w3"; cat "$OBJ/err"; fail "wcc rexuni3"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni4.c" -fo="$w4" 2>"$OBJ/err" || { rm -f "$w4"; cat "$OBJ/err"; fail "wcc rexuni4"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni5.c" -fo="$w5" 2>"$OBJ/err" || { rm -f "$w5"; cat "$OBJ/err"; fail "wcc rexuni5"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni6.c" -fo="$w6" 2>"$OBJ/err" || { rm -f "$w6"; cat "$OBJ/err"; fail "wcc rexuni6"; }
-        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni7.c" -fo="$w7" 2>"$OBJ/err" || { rm -f "$w7"; cat "$OBJ/err"; fail "wcc rexuni7"; }
-        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "$w" "$w2" "$w3" "$w4" "$w5" "$w6" "$w7" 2>/dev/null
-        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {$w $w2 $w3 $w4 $w5 $w6 $w7} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
+        for s in $src; do
+            wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/$s.c" -fo="$OBJ/nt31-$s.obj" 2>"$OBJ/err" || { rm -f "$OBJ/nt31-$s.obj"; cat "$OBJ/err"; fail "wcc $s"; }
+            w+=("$OBJ/nt31-$s.obj")
+        done
+        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "${w[@]}" 2>/dev/null
+        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
         [ -f "$BIN/x86/REXUNI.dll" ] && say x86 dll "REXUNI.dll"
     fi
 }

@@ -49,6 +49,8 @@ RegCreateKeyExW rexc_RegCreateKeyExW
 RegCreateKeyExA rexc_RegCreateKeyExA
 RegOpenKeyExW rexc_RegOpenKeyExW
 RegOpenKeyExA rexc_RegOpenKeyExA
+RegOpenKeyW rexc_RegOpenKeyW
+RegOpenKeyA rexc_RegOpenKeyA
 CoCreateInstance rexc_CoCreateInstance
 ShellExecuteW rexc_ShellExecuteW
 ShellExecuteA rexc_ShellExecuteA

@@ -451,26 +451,6 @@ U HANDLE WINAPI rexu_GetPropW(HWND h, LPCWSTR s) { char a[256]; return GetPropA(
 U BOOL WINAPI rexu_SetPropW(HWND h, LPCWSTR s, HANDLE d) { char a[256]; return SetPropA(h, rname(s, a, sizeof a), d); }
 U HANDLE WINAPI rexu_RemovePropW(HWND h, LPCWSTR s) { char a[256]; return RemovePropA(h, rname(s, a, sizeof a)); }
 
-LRESULT WINAPI rexu_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l);
-U LRESULT WINAPI rexu_SendMessageTimeoutW(HWND h, UINT m, WPARAM w, LPARAM l, UINT f, UINT to, PDWORD_PTR r)
-{
-    /* the text-carrying messages go through the converting SendMessageW;
-     * broadcasts and plain messages keep their timeout */
-    if (m == WM_SETTEXT || m == WM_GETTEXT || m == WM_SETTINGCHANGE) {
-        if (m == WM_SETTINGCHANGE && h == HWND_BROADCAST) {
-            char a[256];
-            return SendMessageTimeoutA(h, m, w, l && ((ULONG_PTR)l >> 16) ? (LPARAM)wa6((LPCWSTR)l, a, sizeof a) : l,
-                                       f, to, r);
-        }
-        if (r) *r = (DWORD_PTR)rexu_SendMessageW(h, m, w, l);
-        else rexu_SendMessageW(h, m, w, l);
-        return 1;
-    }
-    return SendMessageTimeoutA(h, m, w, l, f, to, r);
-}
-
-U DWORD WINAPI rexu_SetClassLongW(HWND h, int i, LONG v) { return SetClassLongA(h, i, v); }
-
 U int WINAPI rexu_MessageBoxIndirectW(const MSGBOXPARAMSW *p)
 {
     MSGBOXPARAMSA a; char t[2048], c[512], ic[256];

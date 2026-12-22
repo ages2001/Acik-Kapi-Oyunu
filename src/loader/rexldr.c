@@ -25,6 +25,7 @@
 #include "rexcorel.h"
 #include "rexbulk.h"
 #include "rexlegacy.h"
+#include "rexwdir.h"
 #include "rexosver.h"
 #include "../setup/rexshort.h"
 #include <string.h>
@@ -1406,20 +1407,6 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
     depth--;
     free(im);
 }
-/* the .NET Framework's own folders below the Windows folder: Microsoft.NET
- * and the assembly cache.  Not Windows' files but a product's, put there by
- * its installer - its native DLLs are prepared in place like a program's. */
-static int netfx_dir(const char *file, const char *win)
-{
-    int n = lstrlenA(win), k; const char *p;
-    if (n && win[n - 1] == '\\') n--;
-    if (lstrlenA(file) <= n + 1 || rexl_strnicmp(file, win, n) || file[n] != '\\') return 0;
-    p = file + n + 1;
-    for (k = 0; p[k] && p[k] != '\\'; k++) ;
-    if (!p[k]) return 0;
-    return (k == 13 && !rexl_strnicmp(p, "Microsoft.NET", 13)) || (k == 8 && !rexl_strnicmp(p, "assembly", 8)) ||
-           (k == 12 && !rexl_strnicmp(p, "MICROS~", 7) && !rexl_strnicmp(p + 8, ".NET", 4));      /* its 8.3 name on FAT */
-}
 /* A DLL of the system folder that is not Windows' own (its subsystem version
  * is higher than the system's: some product's installer put it there): a copy
  * prepared for this system goes beside the program that imports it - the
@@ -1524,14 +1511,13 @@ static int in_use(const char *bdir, const char *base, const char *tmp, const cha
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
-    char win[MAX_PATH], prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
+    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
-    GetWindowsDirectoryA(win, MAX_PATH);
-    if (under_dir(path, win) && !netfx_dir(path, win)) return 3;
+    if (rexl_windows_file(path)) return 3;
     rex_dirname(path, dir, MAX_PATH);
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
@@ -1773,11 +1759,10 @@ static int runtime_dll(const char *instdir, const char *name)
  * The copy is made again when the original is newer.  0: done. */
 static int shadow_file(const char *instdir, const char *arg)
 {
-    char path[MAX_PATH], win[MAX_PATH], sd[MAX_PATH], copy[MAX_PATH], *fp; int r;
+    char path[MAX_PATH], sd[MAX_PATH], copy[MAX_PATH], *fp; int r;
     WIN32_FIND_DATAA a, b; HANDLE h;
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
-    GetWindowsDirectoryA(win, MAX_PATH);
-    if (!under_dir(path, win)) return prep_inplace(instdir, path);
+    if (!rexl_windows_file(path)) return prep_inplace(instdir, path);
     rex_path_join(instdir, "SHADOW", sd, MAX_PATH);
     CreateDirectoryA(sd, NULL);
     rex_path_join(sd, rex_basename(path), copy, MAX_PATH);
@@ -2310,9 +2295,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
     {   /* a program of the Windows folder that RetroExtender keeps a prepared
          * copy of (REXLDR /SHADOW): the copy runs */
-        char win[MAX_PATH], sh[MAX_PATH], sd[MAX_PATH];
-        GetWindowsDirectoryA(win, MAX_PATH);
-        if (under_dir(target, win)) {
+        char sh[MAX_PATH], sd[MAX_PATH];
+        if (rexl_windows_file(target)) {
             rex_path_join(instdir, "SHADOW", sd, MAX_PATH);
             rex_path_join(sd, rex_basename(target), sh, MAX_PATH);
             if (GetFileAttributesA(sh) != 0xFFFFFFFFUL && !shadow_file(instdir, target)) {

@@ -290,3 +290,19 @@ SendNotifyMessageW                       rexu_SendNotifyMessageW
 GetFileVersionInfoSizeW                  rexu_GetFileVersionInfoSizeW
 GetFileVersionInfoW                      rexu_GetFileVersionInfoW
 VerQueryValueW                           rexu_VerQueryValueW
+# batch 8: window procedures and messages
+IsWindowUnicode                          rexu_IsWindowUnicode
+CreateMDIWindowW                         rexu_CreateMDIWindowW
+SendMessageCallbackW                     rexu_SendMessageCallbackW
+CallMsgFilterW                           rexu_CallMsgFilterW
+CallNextHookEx                           rexu_CallNextHookEx
+# batch 9: the common dialogs
+GetOpenFileNameW                         rexu_GetOpenFileNameW
+GetSaveFileNameW                         rexu_GetSaveFileNameW
+GetFileTitleW                            rexu_GetFileTitleW
+ChooseFontW                              rexu_ChooseFontW
+ChooseColorW                             rexu_ChooseColorW
+FindTextW                                rexu_FindTextW
+ReplaceTextW                             rexu_ReplaceTextW
+PrintDlgW                                rexu_PrintDlgW
+PageSetupDlgW                            rexu_PageSetupDlgW

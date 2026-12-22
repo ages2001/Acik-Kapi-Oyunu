@@ -554,7 +554,7 @@ static int rexh_lcid(const char *fn)
 static int rexh_img(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;   /* NT 4.0 - XP: PNG icon images */
+    if (LOBYTE(LOWORD(v)) >= 6) return 0;                         /* 9x, NT 4.0 - XP: PNG icon images; 9x: 32-bit ones too */
     return !rexl_ncmp(fn, "LoadImageA") || !rexl_ncmp(fn, "LoadImageW") || !rexl_ncmp(fn, "LoadIconA") || !rexl_ncmp(fn, "LoadIconW") || !rexl_ncmp(fn, "CreateIconFromResourceEx") || !rexl_ncmp(fn, "CreateIconFromResource") ||
            /* icons of any size and with alpha before Windows XP (shimapi146.c) */
            !rexl_ncmp(fn, "GetIconInfo") || !rexl_ncmp(fn, "DestroyIcon") || !rexl_ncmp(fn, "CopyIcon") || !rexl_ncmp(fn, "CreateIconIndirect") ||

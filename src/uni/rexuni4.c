@@ -63,31 +63,19 @@ U HANDLE WINAPI rexu_LoadImageW(HINSTANCE h, LPCWSTR n, UINT t, int cx, int cy, 
 
 /* ---- dialogs --------------------------------------------------------------- */
 INT_PTR CALLBACK rexu5_dlgthunk(HWND h, UINT m, WPARAM wp, LPARAM lp);
-LPARAM rexu5_dlgctx(DLGPROC app, LPARAM lp);
-#define DLGWRAP(proc, lp) (proc ? rexu5_dlgthunk : NULL), (proc ? rexu5_dlgctx(proc, lp) : lp)
-U INT_PTR WINAPI rexu_DialogBoxParamW(HINSTANCE h, LPCWSTR t, HWND p, DLGPROC proc, LPARAM lp)
-{ char a[256]; return DialogBoxParamA(h, resname(t, a, sizeof a), p, DLGWRAP(proc, lp)); }
-U HWND WINAPI rexu_CreateDialogParamW(HINSTANCE h, LPCWSTR t, HWND p, DLGPROC proc, LPARAM lp)
-{ char a[256]; return CreateDialogParamA(h, resname(t, a, sizeof a), p, DLGWRAP(proc, lp)); }
-U INT_PTR WINAPI rexu_DialogBoxIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND p, DLGPROC proc, LPARAM lp)
-{ return DialogBoxIndirectParamA(h, (LPCDLGTEMPLATEA)t, p, DLGWRAP(proc, lp)); }   /* templates are Unicode */
-U HWND WINAPI rexu_CreateDialogIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND p, DLGPROC proc, LPARAM lp)
-{ return CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)t, p, DLGWRAP(proc, lp)); }
-
-U BOOL WINAPI rexu_SetDlgItemTextW(HWND d, int id, LPCWSTR s)
-{ char a[2048]; return SetDlgItemTextA(d, id, wa4(s, a, sizeof a)); }
-U UINT WINAPI rexu_GetDlgItemTextW(HWND d, int id, LPWSTR s, int n)
-{
-    char a[2048]; UINT r = GetDlgItemTextA(d, id, a, sizeof a);
-    if (!s || n <= 0) return r;
-    aw4(a, -1, s, n);
-    return (UINT)wlen4(s);
-}
-
-/* the window-text and get/set-text messages go through rexu_SendMessageW */
-LRESULT WINAPI rexu_SendMessageW(HWND h, UINT m, WPARAM wp, LPARAM lp);
-U LRESULT WINAPI rexu_SendDlgItemMessageW(HWND d, int id, UINT m, WPARAM wp, LPARAM lp)
-{ return rexu_SendMessageW(GetDlgItem(d, id), m, wp, lp); }
+LPARAM rexu5_dlgbegin(DLGPROC app, LPARAM lp);
+void rexu5_dlgend(LPARAM l);
+#define DLG_CALL(R, call) \
+    R r; DWORD e; LPARAM c = proc ? rexu5_dlgbegin(proc, lp) : lp; DLGPROC p = proc ? (DLGPROC)rexu5_dlgthunk : NULL; \
+    r = call; e = GetLastError(); if (proc) rexu5_dlgend(c); SetLastError(e); return r
+U INT_PTR WINAPI rexu_DialogBoxParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
+{ char a[256]; DLG_CALL(INT_PTR, DialogBoxParamA(h, resname(t, a, sizeof a), par, p, c)); }
+U HWND WINAPI rexu_CreateDialogParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
+{ char a[256]; DLG_CALL(HWND, CreateDialogParamA(h, resname(t, a, sizeof a), par, p, c)); }
+U INT_PTR WINAPI rexu_DialogBoxIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)
+{ DLG_CALL(INT_PTR, DialogBoxIndirectParamA(h, (LPCDLGTEMPLATEA)t, par, p, c)); }   /* templates are Unicode */
+U HWND WINAPI rexu_CreateDialogIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)
+{ DLG_CALL(HWND, CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)t, par, p, c)); }
 
 /* ---- menus ------------------------------------------------------------------ */
 #define REX_MF_NOSTRING (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)
@@ -170,19 +158,6 @@ U BOOL WINAPI rexu_GetMenuItemInfoW(HMENU m, UINT i, BOOL byp, void *mii)
 }
 
 /* ---- window class / long / keyboard / clipboard ------------------------- */
-U BOOL WINAPI rexu_GetClassInfoW(HINSTANCE h, LPCWSTR cls, LPWNDCLASSW wc)
-{
-    WNDCLASSA a; char n[256]; BOOL r;
-    r = GetClassInfoA(h, resname(cls, n, sizeof n), &a);
-    if (!r) return FALSE;
-    memcpy(wc, &a, sizeof a);                    /* same layout */
-    wc->lpszClassName = cls;
-    wc->lpszMenuName = intres(a.lpszMenuName) ? (LPCWSTR)a.lpszMenuName : NULL;
-    return TRUE;
-}
-U LONG WINAPI rexu_GetWindowLongW(HWND h, int i) { return GetWindowLongA(h, i); }
-U LONG WINAPI rexu_SetWindowLongW(HWND h, int i, LONG v) { return SetWindowLongA(h, i, v); }
-U DWORD WINAPI rexu_GetClassLongW(HWND h, int i) { return GetClassLongA(h, i); }
 U UINT WINAPI rexu_MapVirtualKeyW(UINT c, UINT t) { return MapVirtualKeyA(c, t); }
 U UINT WINAPI rexu_RegisterClipboardFormatW(LPCWSTR n)
 { char a[256]; return RegisterClipboardFormatA(wa4(n, a, sizeof a)); }
@@ -274,7 +249,6 @@ U HINSTANCE WINAPI rexu_ShellExecuteW(HWND h, LPCWSTR op, LPCWSTR f, LPCWSTR p, 
 }
 
 /* ---- accelerators / system parameters ------------------------------------ */
-U int WINAPI rexu_TranslateAcceleratorW(HWND h, HACCEL a, LPMSG m) { return TranslateAcceleratorA(h, a, m); }
 
 static void lf_a2w(const LOGFONTA *a, LOGFONTW *w)
 {

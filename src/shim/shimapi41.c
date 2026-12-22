@@ -268,9 +268,17 @@ static BYTE chan41(DWORD px, DWORD m)
     if (nb >= 8) return (BYTE)(v >> (nb - 8));
     return (BYTE)(v * 255 / ((1UL << nb) - 1));
 }
+/* a resource by its name; on Windows 9x a number of 8000h or more is looked
+ * up under the number REXSETUP / REXLDR gave it (rexpe_low_resids) */
+static HRSRC find41(HINSTANCE hi, LPCSTR nm, UINT type)
+{
+    HRSRC r = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)type); ULONG_PTR v = (ULONG_PTR)nm;
+    if (!r && hi && (GetVersion() & 0x80000000UL) && !(v >> 16) && v >= 0x8000) r = FindResourceA(hi, (LPCSTR)(v & 0x7FFF), (LPCSTR)(ULONG_PTR)type);
+    return r;
+}
 static HANDLE bmpres41(HINSTANCE hi, LPCSTR nm, UINT fl)
 {
-    HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2);   /* RT_BITMAP */
+    HRSRC rs = find41(hi, nm, 2);                         /* RT_BITMAP */
     HGLOBAL g; const BYTE *d; const BITMAPINFOHEADER *bh; DWORD n, rm, gm, bm, am, sst, dst, len;
     int w, h, ah, y, x, dib = (fl & 0x2000) != 0, obpp; BITMAPINFOHEADER nh; BYTE *out; const BYTE *src;
     HBITMAP r = NULL; void *bits = NULL;
@@ -336,7 +344,7 @@ static HANDLE bmpres41(HINSTANCE hi, LPCSTR nm, UINT fl)
 /* a resource icon group: GRPICONDIR entries of 14 bytes, the image by id */
 static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
 {
-    HRSRC rs = FindResourceA(hi, name, (LPCSTR)(ULONG_PTR)(type == IMAGE_ICON ? 14 : 12));   /* RT_GROUP_ICON / RT_GROUP_CURSOR */
+    HRSRC rs = find41(hi, name, type == IMAGE_ICON ? 14 : 12);                                /* RT_GROUP_ICON / RT_GROUP_CURSOR */
     HGLOBAL g; const BYTE *d; RX_ICE e[64]; int cnt, i, k; DWORD n;
     if (!rs) return NULL;
     g = LoadResource(hi, rs); d = g ? (const BYTE *)LockResource(g) : NULL; n = SizeofResource(hi, rs);
@@ -357,7 +365,7 @@ static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
         HRSRC ri; HGLOBAL gi; const BYTE *b; DWORD sz; WORD hx = 0, hy = 0;
         k = pick41(e, cnt, cx, cy);
         if (k < 0) { SetLastError(ERROR_INVALID_DATA); return NULL; }
-        ri = FindResourceA(hi, (LPCSTR)(ULONG_PTR)e[k].id, (LPCSTR)(ULONG_PTR)(type == IMAGE_ICON ? 3 : 1));
+        ri = find41(hi, (LPCSTR)(ULONG_PTR)e[k].id, type == IMAGE_ICON ? 3 : 1);
         gi = ri ? LoadResource(hi, ri) : NULL; b = gi ? (const BYTE *)LockResource(gi) : NULL; sz = ri ? SizeofResource(hi, ri) : 0;
         if (!b) return NULL;
         if (type == IMAGE_CURSOR) { hx = (WORD)(b[0] | (b[1] << 8)); hy = (WORD)(b[2] | (b[3] << 8)); b += 4; sz -= 4; }
@@ -429,11 +437,12 @@ static int nt3x41(void)
 }
 /* Windows NT 4.0 - XP read no PNG image of an icon (Vista): their
  * LoadImage / LoadIcon fail for an icon with PNG images only, and REXSHIM's
- * reading is tried then */
+ * reading is tried then.  Windows 9x reads no 32-bit image either (measured
+ * on Windows 95: Notepad++ 8.9.9.1, "LoadIcon() function return null"). */
 static int prevista41(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4 && LOBYTE(LOWORD(v)) < 6;
+    return LOBYTE(LOWORD(v)) >= 4 && LOBYTE(LOWORD(v)) < 6;
 }
 /* an icon of SHELL32 by its Windows 95 number (shimapi142.c) */
 UINT rexsh_shell_icon(int idx);
@@ -466,7 +475,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
 REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCWSTR, UINT, int, int, UINT);
-    P f = (GetVersion() & 0x80000000UL) ? NULL : (P)host41("USER32.DLL", "LoadImageW");
+    P f = (GetVersion() & 0x80000000UL) ? (P)rexsh_gpa(GetModuleHandleA("USER32.DLL"), "LoadImageW") : (P)host41("USER32.DLL", "LoadImageW");      /* (9x: REXUNI's) */
     char a[MAX_PATH * 2];
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
