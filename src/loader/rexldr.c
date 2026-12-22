@@ -1418,7 +1418,16 @@ again:
             rexl_mark83(b2, "NP", mark, MAX_PATH);
             if (mark[0]) {
                 h = CreateFileA(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-                if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+                if (h != INVALID_HANDLE_VALUE) {
+                    /* the time by hand: NT 3.1 leaves that of a file that was
+                     * there and stays empty, and after an update of
+                     * RetroExtender the old mark counted for nothing
+                     * (measured: twelve REXLDR starts for each process of
+                     * Firefox 115) */
+                    SYSTEMTIME st; FILETIME ft;
+                    GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(h, NULL, NULL, &ft);
+                    CloseHandle(h);
+                }
             }
             return 1;
         }
