@@ -16,8 +16,9 @@
  *     at 2Bh, options from 2Ch, the data as data part; answer: 12, code and
  *     type at 8 and 9 (type as NT's ICMP.DLL takes it, code from the request's
  *     order - no error answer could be provoked in the test network), sender
- *     at 12, a number that counts this stream's requests at 18h, time to live
- *     at 2Ch, option length at 2Eh, type of service at 2Fh, options from 30h.
+ *     at 12, a number that counts the requests at 18h (the driver's: it does
+ *     not begin again when the stream is opened anew), time to live at 2Ch,
+ *     option length at 2Eh, type of service at 2Fh, options from 30h.
  *
  * All pings of a process share one stream; it is open only while one is under
  * way, so other programs can ping as well.  Not there: IPv6 (the Icmp6
@@ -68,11 +69,11 @@ typedef int (WINAPI *P_OS)(const char *); typedef int (WINAPI *P_PM)(int, SB *, 
 typedef int (WINAPI *P_GM)(int, SB *, SB *, int *); typedef int (WINAPI *P_PL)(PF *, int, int);
 static P_OS os190; static P_PM pm190; static P_GM gm190; static P_PL pl190;
 typedef struct WAITER {
-    struct WAITER *next; DWORD seq, dst; HANDLE ev; volatile int done;
+    struct WAITER *next; DWORD seq, dst; HANDLE ev; volatile int done; const char *req; int rn;
     BYTE ctl[0x80]; int cl; char *data; int dl, dmax;
 } WAITER;
 static CRITICAL_SECTION cs190; static LONG cs190i;
-static int fd190 = -1, users190, reader190; static DWORD seq190; static WAITER *list190;
+static int fd190 = -1, users190, reader190, based190; static DWORD seq190, base190; static WAITER *list190;      /* seq: requests on this stream; base: the driver's number of the first */
 static void lock190(void) { rexl_cs_once(&cs190i, &cs190); EnterCriticalSection(&cs190); }
 static void unlock190(void) { LeaveCriticalSection(&cs190); }
 
@@ -108,7 +109,7 @@ static DWORD open190(void)
     c.maxlen = sizeof b; c.len = 0;
     if (gm190(fd, &c, NULL, &fl) < 0) { CloseHandle((HANDLE)(ULONG_PTR)fd); return ERROR_GEN_FAILURE; }
     if (b[4]) { CloseHandle((HANDLE)(ULONG_PTR)fd); return b[4] == 1 ? ERROR_BUSY : ERROR_GEN_FAILURE; }
-    fd190 = fd; seq190 = 0;
+    fd190 = fd; seq190 = 0; based190 = 0;
     return 0;
 }
 /* one answer from the stream to the ping it belongs to (lock held) */
@@ -120,10 +121,15 @@ static void take190(void)
     memset(c, 0, sizeof c);
     cb.maxlen = sizeof c; cb.len = 0; cb.buf = (char *)c; db.maxlen = 0x10000; db.len = 0; db.buf = d;
     if (gm190(fd190, &cb, &db, &fl) >= 0 && *(DWORD *)c == 12 && cb.len >= 0x30) {
-        for (w = list190; w; w = w->next) if (!w->done) { n++; one = w; }
-        for (w = list190; w; w = w->next)
-            if (!w->done && (c[9] == 0 ? w->seq == *(DWORD *)(c + 0x18) && w->dst == *(DWORD *)(c + 12)
-                                       : w->dst == *(DWORD *)(c + 0x10) || w->dst == *(DWORD *)(c + 0x1C) || w->dst == *(DWORD *)(c + 0x20))) break;
+        WAITER *f = NULL; DWORD num = *(DWORD *)(c + 0x18);
+        for (w = list190; w; w = w->next) {                 /* (the newest is first: the last match is the oldest) */
+            if (w->done) continue;
+            n++; one = w;
+            if (c[9] == 0 ? w->dst == *(DWORD *)(c + 12) && (based190 ? w->seq == num - base190 : w->rn == db.len && !memcmp(w->req, d, (size_t)w->rn))
+                          : w->dst == *(DWORD *)(c + 0x10) || w->dst == *(DWORD *)(c + 0x1C) || w->dst == *(DWORD *)(c + 0x20)) f = w;
+        }
+        w = f;
+        if (w && c[9] == 0 && !based190) { based190 = 1; base190 = num - w->seq; }
         if (!w && n == 1 && c[9] != 0 && c[9] != 8) w = one;
         if (w) {
             memcpy(w->ctl, c, sizeof c); w->cl = cb.len;
@@ -155,7 +161,7 @@ static DWORD echo31(DWORD dst, void *req, WORD rn, IPOPT *o, void *rep, DWORD rs
 {
     WAITER w, **pp; REPLY *r = (REPLY *)rep; BYTE c[0x80]; SB cb, db; DWORD e = 0, t0 = GetTickCount(), left, got = 0; LARGE_INTEGER q; int ol = 0; PF p;
     memset(&w, 0, sizeof w);
-    w.dst = dst; w.dmax = rn > 64 ? rn : 64;
+    w.dst = dst; w.dmax = rn > 64 ? rn : 64; w.req = (const char *)req; w.rn = rn;
     w.ev = CreateEventA(NULL, TRUE, FALSE, NULL); w.data = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w.dmax);
     if (!w.ev || !w.data) { e = ERROR_NOT_ENOUGH_MEMORY; goto out; }
     memset(c, 0, sizeof c);
