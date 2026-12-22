@@ -650,7 +650,7 @@ static void maptab17(const RX17_DIB *d)
 }
 static void syncidx17(RX17_DIB *d)
 {
-    int y, x, sel = 0, ylast = -1; DWORD n = d->fstride * (DWORD)d->h, used = ((DWORD)d->w * g_few.bpp + 7) / 8;
+    int y, x, sel = 0, ylast = -1, pic, chg, band = -1; const DWORD *up = NULL, *dn = NULL; DWORD n = d->fstride * (DWORD)d->h, used = ((DWORD)d->w * g_few.bpp + 7) / 8;
     if (!line17(d->w)) return;
     if (d->dc && r_SelectObject) {
         if (!g_spare) g_spare = CreateBitmap(1, 1, 1, 1, NULL);
@@ -673,10 +673,14 @@ static void syncidx17(RX17_DIB *d)
         }
         d->gdi_drawn = 0;
     }
-    for (y = 0; y < d->h; y++) {
-        BYTE *b = row17(d, d->bits, y), *s = row17(d, d->shadow, y), *q = d->few + (DWORD)y * d->fstride, *o = (BYTE *)(g_fline + d->w + 1);
-        if (!memcmp(b, s, d->stride)) continue;
-        if (g_few.bpp == 8) for (x = 0; x < d->w; x++) o[x] = d->map[IDX17(b, d->bpp, x)];
+    pic = pics17(d, &chg);                                 /* (a picture of 256 colours is one, too) */
+    for (y = 0; y < d->h && chg; y++) {
+        BYTE *b = row17(d, d->bits, y), *s = row17(d, d->shadow, y), *q = d->few + (DWORD)y * d->fstride, *o = (BYTE *)(g_fline + d->w + 1); int k = y >> 4, bw = FP_BLOCKS(d->w);
+        if (!g_chg[y]) continue;
+        if (pic && anypic17(d->pics + k * bw, bw)) {
+            if (band != k) { band = k; up = k ? row32_17(d, (k << 4) - 1, g_near) : NULL; dn = (k << 4) + 16 < d->h ? row32_17(d, (k << 4) + 16, g_near + g_nearn) : NULL; }
+            mixto17(row32_17(d, y, g_fline), up, dn, o, d->w, 0, y, d->pics + k * bw, bw, (BYTE *)(g_near + 2 * g_nearn));
+        } else if (g_few.bpp == 8) for (x = 0; x < d->w; x++) o[x] = d->map[IDX17(b, d->bpp, x)];
         else for (x = 0; x < d->w; x++) { BYTE v = d->map[IDX17(b, d->bpp, x)]; if (x & 1) o[x >> 1] |= v; else o[x >> 1] = (BYTE)(v << 4); }
         if (memcmp(o, q, used)) { memcpy(q, o, used); ylast = y; }
         memcpy(s, b, d->stride);

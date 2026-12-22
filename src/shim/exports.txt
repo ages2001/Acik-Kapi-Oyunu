@@ -487,6 +487,7 @@ IsTokenRestricted                        rex_IsTokenRestricted
 CreateRestrictedToken                    rex_CreateRestrictedToken
 QueryServiceStatusEx                     rex_QueryServiceStatusEx
 ChangeServiceConfig2W                    rex_ChangeServiceConfig2W
+ChangeServiceConfig2A                    rex_ChangeServiceConfig2A
 RegDisablePredefinedCache                rex_RegDisablePredefinedCache
 RegisterTraceGuidsW                      rex_RegisterTraceGuidsW
 UnregisterTraceGuids                     rex_UnregisterTraceGuids
@@ -4812,7 +4813,6 @@ AuditSetGlobalSaclW                              rexb_AuditSetGlobalSaclW
 AuditSetPerUserPolicy                            rexb_AuditSetPerUserPolicy
 AuditSetSecurity                                 rexb_AuditSetSecurity
 AuditSetSystemPolicy                             rexb_AuditSetSystemPolicy
-ChangeServiceConfig2A                            rexb_ChangeServiceConfig2A
 CloseTrace                                       rexb_CloseTrace
 ControlServiceExA                                rexb_ControlServiceExA
 ControlServiceExW                                rexb_ControlServiceExW

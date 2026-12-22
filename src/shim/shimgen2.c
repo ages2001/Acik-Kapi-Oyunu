@@ -57,7 +57,6 @@ BOOLEAN WINAPI rexb_AuditSetGlobalSaclW(DWORD a0, DWORD a1) { (void)a0; (void)a1
 BOOLEAN WINAPI rexb_AuditSetPerUserPolicy(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_AuditSetPerUserPolicy); return FALSE; }
 BOOLEAN WINAPI rexb_AuditSetSecurity(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_AuditSetSecurity); return FALSE; }
 BOOLEAN WINAPI rexb_AuditSetSystemPolicy(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_AuditSetSystemPolicy); return FALSE; }
-BOOL WINAPI rexb_ChangeServiceConfig2A(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ChangeServiceConfig2A); return FALSE; }
 DWORD WINAPI rexb_CloseTrace(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
 BOOL WINAPI rexb_ControlServiceExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ControlServiceExA); return FALSE; }
 BOOL WINAPI rexb_ControlServiceExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ControlServiceExW); return FALSE; }

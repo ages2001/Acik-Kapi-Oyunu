@@ -521,8 +521,7 @@ REXAPI BOOL WINAPI rex_CreateRestrictedToken(HANDLE t, DWORD f, DWORD n1, PVOID 
 /* the SDDL functions: shimapi38.c */
 REXAPI BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE s, int l, LPBYTE b, DWORD n, LPDWORD need)
 { (void)s; (void)l; (void)b; (void)n; if (need) *need = 0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-REXAPI BOOL WINAPI rex_ChangeServiceConfig2W(SC_HANDLE s, DWORD l, LPVOID i)
-{ (void)s; (void)l; (void)i; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+/* ChangeServiceConfig2: shimapi118.c */
 REXAPI LONG WINAPI rex_RegDisablePredefinedCache(void) { return ERROR_SUCCESS; }
 REXAPI ULONG WINAPI rex_RegisterTraceGuidsW(PVOID cb, PVOID ctx, const GUID *g, ULONG n, PVOID r, LPCWSTR m, LPCWSTR res, ULONGLONG *h)
 { (void)cb; (void)ctx; (void)g; (void)n; (void)r; (void)m; (void)res; if (h) *h = 0; return ERROR_CALL_NOT_IMPLEMENTED; }

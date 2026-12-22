@@ -137,7 +137,7 @@ static const char *const REX_SHIM_APIS[] = {
     "CheckTokenMembership", "IsTokenRestricted", "CreateRestrictedToken",
     "ConvertSidToStringSidW", "ConvertSidToStringSidA", "ConvertStringSidToSidW",
     "ConvertStringSecurityDescriptorToSecurityDescriptorW", "QueryServiceStatusEx",
-    "ChangeServiceConfig2W", "RegDisablePredefinedCache", "RegisterTraceGuidsW",
+    "ChangeServiceConfig2W", "ChangeServiceConfig2A", "RegDisablePredefinedCache", "RegisterTraceGuidsW",
     "UnregisterTraceGuids", "TraceEvent", "GetTraceLoggerHandle", "CertGetCertificateChain",
     "CertFreeCertificateChain", "CertFindChainInStore", "CertGetNameStringW",
     "CertGetNameStringA", "CryptAcquireCertificatePrivateKey", "CryptQueryObject",

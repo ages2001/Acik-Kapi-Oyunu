@@ -28,6 +28,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexlegacy.h"
 
 #define REXAPI
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -264,6 +265,49 @@ static void exists95(const WCHAR *n, const WCHAR *img, int copied)
     RegCloseKey(k);
     SetLastError(e);
 }
+/* Which service is behind a handle?  Remembered when it is made or opened here
+ * (a program may have asked for the right to change it only, not to read it). */
+static struct { SC_HANDLE h; WCHAR n[128]; } g_sh95[64]; static int g_shn95; static CRITICAL_SECTION g_shc95; static LONG g_shi95;
+static SC_HANDLE note95(SC_HANDLE h, LPCWSTR n)
+{
+    int i; DWORD e = GetLastError();
+    if (!h || !n || lstrlenW(n) >= 128) return h;
+    rexl_cs_once(&g_shi95, &g_shc95); EnterCriticalSection(&g_shc95);
+    for (i = 0; i < 64 && g_sh95[i].h != h; i++) ;
+    if (i == 64) i = g_shn95++ & 63;
+    g_sh95[i].h = h; lstrcpyW(g_sh95[i].n, n);
+    LeaveCriticalSection(&g_shc95); SetLastError(e);
+    return h;
+}
+static SC_HANDLE notea95(SC_HANDLE h, LPCSTR n) { WCHAR w[128]; return h && n && MultiByteToWideChar(CP_ACP, 0, n, -1, w, 128) ? note95(h, w) : h; }
+/* its key in the registry; NULL: the last error says why */
+HKEY rexsh_svckey(SC_HANDLE s, REGSAM acc)
+{
+    BYTE buf[4096]; DWORD need = 0, i, n, t; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf; HKEY root, k = NULL; WCHAR key[260], v[2 * MAX_PATH], d[260]; LONG r;
+    if ((r = RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root)) != ERROR_SUCCESS) { SetLastError((DWORD)r); return NULL; }
+    key[0] = 0;
+    rexl_cs_once(&g_shi95, &g_shc95); EnterCriticalSection(&g_shc95);
+    for (i = 0; i < 64; i++) if (s && g_sh95[i].h == s) lstrcpyW(key, g_sh95[i].n);
+    LeaveCriticalSection(&g_shc95);
+    if (key[0]) {
+        r = RegOpenKeyExW(root, key, 0, acc, &k); RegCloseKey(root);
+        if (r != ERROR_SUCCESS) { SetLastError((DWORD)r); return NULL; }
+        return k;
+    }
+    if (!QueryServiceConfigW(s, c, sizeof buf, &need)) { DWORD e = GetLastError(); RegCloseKey(root); SetLastError(e); return NULL; }
+    for (i = 0; RegEnumKeyW(root, i, key, 260) == ERROR_SUCCESS; i++) {
+        if (RegOpenKeyExW(root, key, 0, KEY_READ | acc, &k) != ERROR_SUCCESS) { k = NULL; continue; }
+        n = sizeof v - sizeof(WCHAR); v[0] = 0; if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)v, &n) == ERROR_SUCCESS) v[n / sizeof(WCHAR)] = 0;
+        n = sizeof d - sizeof(WCHAR); d[0] = 0; if (RegQueryValueExW(k, L"DisplayName", NULL, &t, (BYTE *)d, &n) == ERROR_SUCCESS) d[n / sizeof(WCHAR)] = 0;
+        if ((!c->lpBinaryPathName || !lstrcmpiW(v, c->lpBinaryPathName)) && (!c->lpDisplayName || !lstrcmpiW(key, c->lpDisplayName) || !lstrcmpiW(d, c->lpDisplayName))) break;
+        RegCloseKey(k); k = NULL;
+    }
+    RegCloseKey(root);
+    if (!k) SetLastError(ERROR_SERVICE_DOES_NOT_EXIST);
+    return k;
+}
+int rexsh_ldrpath(char *out) { return GetEnvironmentVariableA("REX_LDR", out, MAX_PATH) || ldr_beside95(out); }
+
 /* The accounts LocalService and NetworkService came with Windows XP.  Before it
  * services run as LocalSystem, or as a user with a password; one asked for under
  * one of those two names becomes LocalSystem's there (measured on NT 3.1: the
@@ -300,7 +344,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, D
             RegSetValueExW(k, L"RexCopy", 0, REG_DWORD, (const BYTE *)&one, sizeof one); RegCloseKey(k);
         }
     }
-    return h;
+    return note95(h, n);
 }
 REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWORD acc, DWORD type, DWORD start,
                                            DWORD err, LPCSTR img, LPCSTR grp, LPDWORD tag, LPCSTR dep,
@@ -325,7 +369,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
         if (MultiByteToWideChar(CP_ACP, 0, n, -1, wn, 260) && MultiByteToWideChar(CP_ACP, 0, img, -1, wi, MAX_PATH + 16)) exists95(wn, wi, copied);
         SetLastError(e);
     }
-    return h;
+    return notea95(h, n);
 }
 
 /* StartService of an existing driver service: its image is prepared first
@@ -453,9 +497,9 @@ static void svcfix95(const WCHAR *name)
     SetLastError(e);
 }
 #define STARTS95(acc) (((acc) & (SERVICE_START | GENERIC_EXECUTE | GENERIC_ALL | MAXIMUM_ALLOWED)) != 0)
-REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (old95() && STARTS95(acc)) svcfix95(n); return OpenServiceW(m, n, acc); }
+REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (old95() && STARTS95(acc)) svcfix95(n); return note95(OpenServiceW(m, n, acc), n); }
 REXAPI SC_HANDLE WINAPI rex_OpenServiceA(SC_HANDLE m, LPCSTR n, DWORD acc)
-{ WCHAR w[260]; if (old95() && STARTS95(acc) && n && MultiByteToWideChar(CP_ACP, 0, n, -1, w, 260)) svcfix95(w); return OpenServiceA(m, n, acc); }
+{ WCHAR w[260]; if (old95() && STARTS95(acc) && n && MultiByteToWideChar(CP_ACP, 0, n, -1, w, 260)) svcfix95(w); return notea95(OpenServiceA(m, n, acc), n); }
 
 /* ChangeServiceConfig on NT 3.1: the system's own ends the service controller
  * (measured by shimapi98.c: the call hung, SCREG.EXE wrote to address 0, every
@@ -466,18 +510,8 @@ REXAPI SC_HANDLE WINAPI rex_OpenServiceA(SC_HANDLE m, LPCSTR n, DWORD acc)
 static int v31_95(void) { return nt3x95() && HIBYTE(LOWORD(GetVersion())) < 50; }
 static BOOL chgcfg95(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPCWSTR dep, LPCWSTR user, LPCWSTR dn)
 {
-    BYTE buf[4096]; DWORD need = 0, i, n, t; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf; HKEY root, k = NULL; WCHAR key[260], v[2 * MAX_PATH], d[260];
-    if (!QueryServiceConfigW(s, c, sizeof buf, &need)) return FALSE;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root) != ERROR_SUCCESS) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
-    for (i = 0; RegEnumKeyW(root, i, key, 260) == ERROR_SUCCESS; i++) {
-        if (RegOpenKeyExW(root, key, 0, KEY_READ | KEY_SET_VALUE, &k) != ERROR_SUCCESS) { k = NULL; continue; }
-        n = sizeof v - sizeof(WCHAR); v[0] = 0; if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)v, &n) == ERROR_SUCCESS) v[n / sizeof(WCHAR)] = 0;
-        n = sizeof d - sizeof(WCHAR); d[0] = 0; if (RegQueryValueExW(k, L"DisplayName", NULL, &t, (BYTE *)d, &n) == ERROR_SUCCESS) d[n / sizeof(WCHAR)] = 0;
-        if ((!c->lpBinaryPathName || !lstrcmpiW(v, c->lpBinaryPathName)) && (!c->lpDisplayName || !lstrcmpiW(key, c->lpDisplayName) || !lstrcmpiW(d, c->lpDisplayName))) break;
-        RegCloseKey(k); k = NULL;
-    }
-    RegCloseKey(root);
-    if (!k) { SetLastError(ERROR_SERVICE_DOES_NOT_EXIST); return FALSE; }
+    DWORD n; HKEY k = rexsh_svckey(s, KEY_SET_VALUE);
+    if (!k) return FALSE;
 #define TXT95(name, ty, val) RegSetValueExW(k, name, 0, ty, (const BYTE *)(val), (DWORD)(lstrlenW(val) + 1) * sizeof(WCHAR))
     if (type != SERVICE_NO_CHANGE) RegSetValueExW(k, L"Type", 0, REG_DWORD, (const BYTE *)&type, 4);
     if (start != SERVICE_NO_CHANGE) RegSetValueExW(k, L"Start", 0, REG_DWORD, (const BYTE *)&start, 4);
