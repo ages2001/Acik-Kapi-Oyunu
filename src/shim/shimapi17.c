@@ -418,7 +418,11 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
     hh = h->biHeight < 0 ? -h->biHeight : h->biHeight;
     stride = ((DWORD)h->biWidth * h->biBitCount + 31) / 32 * 4;
     size = stride * (DWORD)hh;
-    ncol = h->biClrUsed ? h->biClrUsed : (h->biBitCount <= 8 ? 1UL << h->biBitCount : 0);
+    /* (colours used: at most what the depth can have, and nothing above 256
+     * colours, where Windows does not look at it - measured: GDI+ leaves the
+     * field of its 32-bit hatch patterns unset, and the header was copied
+     * together with a megabyte of the stack behind it) */
+    ncol = h->biBitCount <= 8 ? (h->biClrUsed && h->biClrUsed < (1UL << h->biBitCount) ? h->biClrUsed : 1UL << h->biBitCount) : 0;
     if (h->biCompression == BI_BITFIELDS && ncol < 3) ncol = 3;
     bisz = h->biSize + ncol * 4;
     if (sec) {
@@ -461,8 +465,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
             d->shadow = (BYTE *)VirtualAlloc(NULL, size ? size : 4, MEM_COMMIT, PAGE_READWRITE);
             if (d->bi && d->shadow) {
                 memcpy(d->bi, bi, bisz);
-                if (h->biCompression == BI_BITFIELDS && h->biClrUsed == 0 && h->biBitCount > 8)
-                    d->bi->bmiHeader.biClrUsed = 0;
+                if (h->biBitCount > 8 || h->biClrUsed > ncol) d->bi->bmiHeader.biClrUsed = 0;
                 d->bits = mem; d->bisz = bisz; d->stride = stride; d->size = size;
                 d->w = h->biWidth; d->h = hh; d->bpp = h->biBitCount; d->topdown = h->biHeight < 0;
                 d->mapped = mapped; d->mapbase = base;

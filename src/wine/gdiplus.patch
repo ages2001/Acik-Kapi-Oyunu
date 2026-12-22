@@ -1,0 +1,110 @@
+gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus, LGPL 2.1 or later
+
+* graphics.c: MLANG.DLL is asked for at run time, and not needed: without it a font that has the
+  characters is looked for among the usual ones.
+
+--- a/graphics.c	2026-12-22 07:26:17.905020445 +0300
++++ b/graphics.c	2026-12-22 07:26:17.973706593 +0300
+@@ -5443,6 +5443,58 @@
+     return GdipIsVisibleRect(graphics, (REAL)x, (REAL)y, (REAL)width, (REAL)height, result);
+ }
+ 
++/* RetroExtender: MLANG.DLL (Internet Explorer 5) only where the system has it */
++static IMLangFontLink *get_mlang_fontlink(void)
++{
++    static HRESULT (WINAPI *get)(IMLangFontLink **);
++    static LONG asked;
++    IMLangFontLink *link = NULL;
++
++    if (!asked)
++    {
++        HMODULE mlang = LoadLibraryW(L"mlang.dll");
++        if (mlang) get = (void *)GetProcAddress(mlang, "GetGlobalFontLinkObject");
++        asked = 1;
++    }
++    return get && SUCCEEDED(get(&link)) ? link : NULL;
++}
++
++/* ... and a font with the characters found by trying without it */
++static HFONT find_font_with(HDC hdc, const WCHAR *string, LONG length, HFONT base, LONG *processed)
++{
++    static const WCHAR *const names[] = { L"Microsoft Sans Serif", L"Tahoma", L"Segoe UI", L"Lucida Sans Unicode",
++        L"Arial", L"DejaVu Sans", L"Segoe UI Symbol", L"Arial Unicode MS", L"MS Gothic", L"SimSun", L"Gulim", L"FreeSerif" };
++    LOGFONTW lf;
++    WORD glyphs[32];
++    LONG n = min(length, ARRAY_SIZE(glyphs)), ok;
++    int i;
++
++    *processed = 1;
++    if (!GetObjectW(base, sizeof(lf), &lf)) return NULL;
++    for (i = 0; i < ARRAY_SIZE(names); i++)
++    {
++        WCHAR face[LF_FACESIZE];
++        HFONT font, old;
++
++        lstrcpyW(lf.lfFaceName, names[i]);
++        lf.lfCharSet = DEFAULT_CHARSET;
++        if (!(font = CreateFontIndirectW(&lf))) continue;
++        old = SelectObject(hdc, font);
++        ok = 0;
++        if (GetTextFaceW(hdc, ARRAY_SIZE(face), face) && !lstrcmpiW(face, names[i]) &&
++            GetGlyphIndicesW(hdc, string, n, glyphs, GGI_MARK_NONEXISTING_GLYPHS) != GDI_ERROR)
++            while (ok < n && glyphs[ok] != 0xffff) ok++;
++        SelectObject(hdc, old);
++        if (ok)
++        {
++            *processed = ok;
++            return font;
++        }
++        DeleteObject(font);
++    }
++    return NULL;
++}
++
+ /* Populates gdip_font_link_info struct based on the base_font and input string */
+ static void generate_font_link_info(struct gdip_format_string_info *info, DWORD length, GDIPCONST GpFont *base_font)
+ {
+@@ -5467,7 +5519,7 @@
+         if (info->string[progress] == '\r' || info->string[progress] == '\n')
+             glyph_indices[progress] = 0;
+ 
+-    GetGlobalFontLinkObject(&iMLFL);
++    iMLFL = get_mlang_fontlink();
+ 
+     get_font_hfont(info->graphics, base_font, NULL, &hfont, NULL, NULL);
+ 
+@@ -5487,15 +5539,24 @@
+         }
+         else
+         {
++            if (!iMLFL)
++            {
++                map_hfont = find_font_with(info->hdc, &info->string[progress], length - progress, hfont, &processed);
++                hr = map_hfont ? S_OK : E_FAIL;
++            }
++            else
++            {
+             IMLangFontLink_GetStrCodePages(iMLFL, &info->string[progress], length - progress,
+                                             0, &string_codepages, &processed);
+             hr = IMLangFontLink_MapFont(iMLFL, info->hdc, string_codepages, hfont, &map_hfont);
++            }
+             if (SUCCEEDED(hr))
+             {
+                 old_font = SelectObject(info->hdc, map_hfont);
+                 stat = GdipCreateFontFromDC(info->hdc, &gpfont);
+                 SelectObject(info->hdc, old_font);
+-                IMLangFontLink_ReleaseFont(iMLFL, map_hfont);
++                if (iMLFL) IMLangFontLink_ReleaseFont(iMLFL, map_hfont);
++                else DeleteObject(map_hfont);
+                 if (stat == Ok)
+                     section->font = gpfont;
+                 else
+@@ -5511,7 +5572,7 @@
+     }
+ 
+     DeleteObject(hfont);
+-    IMLangFontLink_Release(iMLFL);
++    if (iMLFL) IMLangFontLink_Release(iMLFL);
+     free(glyph_indices);
+ }
+ 
