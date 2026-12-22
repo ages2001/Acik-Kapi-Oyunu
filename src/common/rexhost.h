@@ -377,6 +377,15 @@ static int rexh_tok9x(const char *fn)
     return 0;
 }
 
+/* Windows 9x: a critical section filled in at compile time, as Wine, ReactOS
+ * and C libraries of today do, is refused there; ours initialises it first
+ * (shimapi240.c) */
+static int rexh_cs9x(const char *fn)
+{
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
+}
+
 /* GetLocaleInfo: a host that refuses LOCALE_SISO639LANGNAME (NT 3.1,
  * measured with LCTEST) gets REXSHIM's, which answers the later LCTYPEs from
  * its locale name table and passes everything else on (shimapi33.c). */
@@ -828,6 +837,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pipe9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_cs9x(fn)) return 1;
     /* an API set the host lacks: the functions of the DLL behind it */
     { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }
     m = GetModuleHandleA(dll);
