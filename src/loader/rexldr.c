@@ -14,6 +14,7 @@
  * the user edits a profile.
  */
 #include <windows.h>
+#include "rexprep.h"
 #include "rex.h"
 #include "rexini.h"
 #include "rexstr.h"
@@ -416,11 +417,35 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 }
 
 /* Does the PE file have REX's section already (patched before)? */
-/* is FILE older than the REXSHIM.DLL of RetroExtender's folder? */
+/* REXPREP.TXT in RetroExtender's folder: the number of its way of preparing
+ * programs (tools/prepno.py).  It is written, and gets a new time, only when
+ * that number changes; what was prepared before that time is prepared again.
+ * Another REXSHIM.DLL with the same number is only copied beside the programs. */
+static void prep_ref(const char *instdir, char *out)
+{
+    static char ref[MAX_PATH], from[MAX_PATH]; HANDLE h; char b[16]; DWORD n = 0; SYSTEMTIME st; FILETIME ft;
+    if (!ref[0] || rex_stricmp(from, instdir)) {
+        rex_strlcpy(from, instdir, MAX_PATH); rex_path_join(instdir, "REXPREP.TXT", ref, MAX_PATH);
+        h = CreateFileA(ref, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b, 8, &n, NULL); CloseHandle(h); }
+        b[n < 9 ? n : 0] = 0;
+        if (lstrcmpA(b, REX_PREPNO)) {
+            h = CreateFileA(ref, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h == INVALID_HANDLE_VALUE) rex_path_join(instdir, "REXSHIM.DLL", ref, MAX_PATH);      /* a folder that cannot be written */
+            else {
+                WriteFile(h, REX_PREPNO "\r\n", 10, &n, NULL);
+                GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(h, NULL, NULL, &ft); CloseHandle(h);
+                ldr_trace("REXLDR: another way of preparing programs", REX_PREPNO, 0, 0);
+            }
+        }
+    }
+    rex_strlcpy(out, ref, MAX_PATH);
+}
+/* was FILE prepared in an older way than RetroExtender's present one? */
 static int older_than_shim(const char *file, const char *instdir)
 {
     char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
-    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
+    prep_ref(instdir, sh);
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
@@ -708,7 +733,7 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
     cf[0] = 0; a[0] = 0;
     rex_path_join(instdir, "REXSHIM.DLL", f, MAX_PATH);
     if (GetFileAttributesA(f) == 0xFFFFFFFF) return;
-    stamp = fnv_file(2166136261UL, f);
+    stamp = fnv_name(2166136261UL, REX_PREPNO);
     v = GetVersion(); stamp = fnv(stamp, &v, 4); v = GetUserDefaultLangID(); stamp = fnv(stamp, &v, 4); v = (DWORD)tier; stamp = fnv(stamp, &v, 4);
     h = fnv_file(fnv_name(stamp, rex_basename(s)), s);
     /* the DLLs it imports: the system's, and what patch_one will find beside it */
@@ -826,15 +851,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                      * section and is older than this REXSHIM): patched again, so that
                      * functions REXSHIM has taken over since reach it too (NT 3.1's
                      * SetRectEmpty(NULL) from the ReactOS common controls) */
-                    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
-                    if (!has_rex_section(d)) continue;
-                    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
-                    h1 = FindFirstFileA(d, &fa); h2 = FindFirstFileA(sh, &fb);
-                    if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
-                        CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
-                    if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
-                    if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
-                    if (!older) continue;
+                    if (!has_rex_section(d) || !older_than_shim(d, instdir)) continue;
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
                     {
