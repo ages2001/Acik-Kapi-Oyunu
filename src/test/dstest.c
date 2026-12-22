@@ -3,7 +3,7 @@
  *            recording can be measured
  * by ages2001
  *
- *   DSTEST OUT.TXT [DLL [3d]]   DLL: REXDX.DLL (default) or DSOUND.DLL
+ *   DSTEST OUT.TXT [DLL [3d | fx]]   DLL: REXDX.DLL (default) or DSOUND.DLL
  *
  * Every line of OUT.TXT is one check: what was asked, what came back.  The
  * sounds are, in this order, 600 ms each with 300 ms of silence between:
@@ -15,11 +15,15 @@
  *      sweep from 300 to 1200 Hz - a gap or a repeat shows as a jump
  * With 3d: only 3D sounds, 440 Hz at half of full scale, 300 ms each; what
  * each has to be (left, right of full scale, Hz) stands in its line.
+ * With fx: DirectSound's reverb as a media object, no sound card needed: its
+ * answers, and what a click turns into, measured (REXDX.DLL, or DSDMO.DLL).
  * tools/sndcmp.py measures the recording (QEMU: -audiodev wav).
  */
 #include <windows.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <mmsystem.h>
 #include <dsound.h>
 
@@ -91,6 +95,74 @@ static void space(void)
     say("references: 3D buffer", (HRESULT)IDirectSound3DBuffer_Release(q)); say("references: buffer", (HRESULT)IDirectSoundBuffer_Release(b)); say("references: listener", (HRESULT)IDirectSound3DListener_Release(l)); say("references: primary buffer", (HRESULT)IDirectSoundBuffer_Release(p));
 }
 
+/* ---- fx: the I3DL2 reverb, driven like RenderWare's sound library does it ---- */
+typedef struct { GUID major, sub; BOOL fixed, temporal; ULONG sample; GUID form; void *unk; ULONG cb; BYTE *fmt; } MTYPE;
+typedef struct { void *buf; DWORD status; __int64 t, len; } OUTBUF;
+typedef struct { LONG room, roomhf; float roll, decay, hfratio; LONG refl; float refldelay; LONG rev; float revdelay, diffusion, density, hfref; } I3D;
+typedef struct { const void *const *vt; long ref; BYTE *p; DWORD n, max; } BUF;
+static HRESULT WINAPI b_QI(BUF *b, const GUID *g, void **o) { (void)b; (void)g; *o = NULL; return E_NOINTERFACE; }
+static ULONG WINAPI b_AddRef(BUF *b) { return (ULONG)++b->ref; }
+static ULONG WINAPI b_Release(BUF *b) { return (ULONG)--b->ref; }
+static HRESULT WINAPI b_SetLength(BUF *b, DWORD n) { if (n > b->max) return E_INVALIDARG; b->n = n; return S_OK; }
+static HRESULT WINAPI b_GetMax(BUF *b, DWORD *n) { *n = b->max; return S_OK; }
+static HRESULT WINAPI b_Get(BUF *b, BYTE **p, DWORD *n) { if (p) *p = b->p; if (n) *n = b->n; return S_OK; }
+static const void *const b_vt[] = { (const void *)b_QI, (const void *)b_AddRef, (const void *)b_Release, (const void *)b_SetLength, (const void *)b_GetMax, (const void *)b_Get };
+#define M(o, k) ((*(void ***)(o))[k])
+static int g_bad; static void want(const char *t, double lo, double hi, double got) { int bad = got < lo || got > hi; g_bad += bad; fprintf(out, "%-52s %10.3f to %10.3f: %10.3f%s\n", t, lo, hi, got, bad ? "  WRONG" : ""); fflush(out); }
+static void wanth(const char *t, HRESULT w, HRESULT h) { int bad = w != h; g_bad += bad; fprintf(out, "%-52s %08lX: %08lX%s\n", t, (unsigned long)w, (unsigned long)h, bad ? "  WRONG" : ""); fflush(out); }
+#define FXR 44100
+#define FXN (FXR * 5 / 2)
+static short g_s[FXN * 2];
+/* a tone of 20 ms (hz 0: one click), then silence, through the effect on the spot, and how it dies away: seconds for 60 dB, energy of what was added against what went in, first sample of it in ms */
+static void decay(void *ip, void *mo, double hz, double *t60, double *en, double *first)
+{
+    static double e[FXN]; double in = 0, sum = 0, a = 0, b = 0; int i, k = hz > 0 ? FXR / 50 : 1, f = -1, i5 = -1, i35 = -1; short *d = (short *)malloc(k * 2);
+    ((HRESULT (WINAPI *)(void *))M(mo, 16))(mo);                          /* Flush */
+    memset(g_s, 0, sizeof g_s);
+    for (i = 0; i < k; i++) { double v = hz > 0 ? 0.4 * sin(PI2 * hz * i / FXR) * sin(PI2 * i / (2.0 * k)) : 0.9; d[i] = g_s[i * 2] = g_s[i * 2 + 1] = (short)(v * 32767); in += 2.0 * d[i] * d[i]; }
+    for (i = 0; i < FXN; i += 1050) ((HRESULT (WINAPI *)(void *, ULONG, BYTE *, __int64, DWORD))M(ip, 3))(ip, 4 * (FXN - i < 1050 ? FXN - i : 1050), (BYTE *)(g_s + i * 2), 0, 0);
+    for (i = 0; i < k; i++) { g_s[i * 2] -= d[i]; g_s[i * 2 + 1] -= d[i]; }        /* without the dry sound */
+    for (i = 0; i < FXN; i++) { a = g_s[i * 2]; b = g_s[i * 2 + 1]; if (f < 0 && (a > 8 || a < -8)) f = i; e[i] = a * a + b * b; sum += e[i]; }
+    for (a = sum, i = 0; i < FXN; i++) { if (i5 < 0 && a < sum * 0.31623) i5 = i; if (i35 < 0 && a < sum * 0.000316) i35 = i; a -= e[i]; }
+    *en = sum / in; *first = f * 1000.0 / FXR; *t60 = i5 >= 0 && i35 > i5 ? (double)(i35 - i5) * 2 / FXR : 0; free(d);
+}
+static int effect(HMODULE m)
+{
+    static const GUID cl = { 0xEF985E71, 0xD5C7, 0x42D4, { 0xBA, 0x4D, 0x2D, 0x07, 0x3E, 0x2E, 0x96, 0xF4 } }, cf = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, imo = { 0xD8AD0F58, 0x5494, 0x4102, { 0x97, 0xC5, 0xEC, 0x79, 0x8E, 0x59, 0xBC, 0xF4 } },
+        ipl = { 0x651B9AD0, 0x0FC7, 0x4AA9, { 0x95, 0x38, 0xD8, 0x99, 0x31, 0x01, 0x07, 0x41 } }, ifx = { 0x4B166A6A, 0x0D66, 0x43F3, { 0x80, 0xE3, 0xEE, 0x62, 0x80, 0xDE, 0xE1, 0xA4 } },
+        audio = { 0x73647561, 0, 0x10, { 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71 } }, pcm = { 1, 0, 0x10, { 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71 } }, wave = { 0x05589F81, 0xC356, 0x11CE, { 0xBF, 0x01, 0, 0xAA, 0, 0x55, 0x59, 0x5A } };
+    HRESULT (WINAPI *gc)(const GUID *, const GUID *, void **) = (void *)GetProcAddress(m, "DllGetClassObject"); void *c = NULL, *mo = NULL, *ip = NULL, *fx = NULL, *m2 = NULL; I3D p; MTYPE t; WAVEFORMATEX w; double t60, en, first, e0; DWORD fl, st; int i; BUF bi, bo; OUTBUF o; static short a[4096], b[4096], r[4096];
+#define SETT(ob, k, fl) ((HRESULT (WINAPI *)(void *, DWORD, const MTYPE *, DWORD))M(ob, k))(ob, 0, &t, fl)
+#define ALL(pp) ((HRESULT (WINAPI *)(void *, I3D *))M(fx, 3))(fx, pp)
+    if (!gc) { say("no DllGetClassObject", 1); return 1; }
+    wanth("class object", S_OK, gc(&cl, &cf, &c)); if (!c) return 1;
+    wanth("CreateInstance(IMediaObject)", S_OK, ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))M(c, 3))(c, NULL, &imo, &mo)); if (!mo) return 1;
+    wanth("IMediaObjectInPlace", S_OK, ((HRESULT (WINAPI *)(void *, const GUID *, void **))M(mo, 0))(mo, &ipl, &ip)); wanth("IDirectSoundFXI3DL2Reverb", S_OK, ((HRESULT (WINAPI *)(void *, const GUID *, void **))M(mo, 0))(mo, &ifx, &fx)); if (!ip || !fx) return 1;
+    memset(&p, 0, sizeof p); wanth("GetAllParameters", S_OK, ((HRESULT (WINAPI *)(void *, I3D *))M(fx, 4))(fx, &p)); want("  decay time at the beginning", 1.489, 1.491, p.decay); want("  reverb level at the beginning", 200, 200, p.rev);
+    i = p.room; p.room = 1; wanth("room level above 0", E_INVALIDARG, ALL(&p)); p.room = i;
+    memset(&t, 0, sizeof t); t.major = audio; t.sub = pcm; t.form = wave; t.cb = sizeof w; t.fmt = (BYTE *)&w; fmt(&w, FXR, 2, 24); wanth("SetInputType, 24 bits", (HRESULT)0x80040205L, SETT(mo, 8, 0));
+    fmt(&w, FXR, 2, 16); wanth("SetInputType, 16 bits stereo", S_OK, SETT(mo, 8, 0)); w.nChannels = 1; w.nBlockAlign = 2; wanth("SetOutputType, mono", (HRESULT)0x80040205L, SETT(mo, 9, 0)); fmt(&w, FXR, 2, 16); wanth("SetOutputType, stereo", S_OK, SETT(mo, 9, 0));
+    p.room = 0; p.roomhf = 0; p.refl = -10000; p.refldelay = 0.010f; p.rev = 0; p.revdelay = 0.020f; p.decay = 1.0f; p.hfratio = 1.0f; wanth("SetAllParameters", S_OK, ALL(&p));
+    decay(ip, mo, 0, &t60, &en, &first); want("click, decay 1.0 s: seconds for 60 dB", 0.93, 1.07, t60); want("  energy added (reverb 0 dB: 1)", 0.6, 1.6, en); want("  begins after 30 ms and the first comb's 25", 55, 57, first); e0 = en;
+    p.decay = 0.4f; ALL(&p); decay(ip, mo, 0, &t60, &en, &first); want("click, decay 0.4 s", 0.36, 0.44, t60); want("  energy as before", e0 * 0.6, e0 * 1.6, en);
+    p.decay = 1.0f; p.rev = -2000; ALL(&p); decay(ip, mo, 0, &t60, &en, &first); want("click, reverb -20 dB: energy, dB", -20.7, -19.3, 10 * log10(en / e0));
+    p.rev = 0; p.hfratio = 0.4f; ALL(&p); decay(ip, mo, 300, &t60, &en, &first); want("300 Hz, decay 1.0 s, heights 0.4: seconds", 0.9, 1.1, t60); decay(ip, mo, 5000, &t60, &en, &first); want("5000 Hz, the same: seconds", 0.34, 0.48, t60);
+    p.rev = -10000; p.refl = 0; ALL(&p); decay(ip, mo, 0, &t60, &en, &first); want("first reflections alone begin after 10 ms", 9.9, 10.2, first); want("  their energy (0 dB: 1)", 0.8, 1.2, en);
+    p.room = -10000; ALL(&p); decay(ip, mo, 0, &t60, &en, &first); want("room off: nothing is added", 0, 0, en);
+    /* the other way round: buffers in and out, against Process with the same sound */
+    wanth("CreateInstance, a second one", S_OK, ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))M(c, 3))(c, NULL, &imo, &m2)); wanth("SetInputType", S_OK, SETT(m2, 8, 0)); wanth("SetOutputType", S_OK, SETT(m2, 9, 0));
+    ((HRESULT (WINAPI *)(void *, DWORD))M(fx, 5))(fx, 0); ((HRESULT (WINAPI *)(void *))M(mo, 16))(mo);
+    for (i = 0; i < 4096; i++) a[i] = r[i] = (short)(9000 * sin(PI2 * (i / 2) * (i & 1 ? 700.0 : 440.0) / FXR));
+    ((HRESULT (WINAPI *)(void *, ULONG, BYTE *, __int64, DWORD))M(ip, 3))(ip, sizeof r, (BYTE *)r, 0, 0);
+    bi.vt = bo.vt = b_vt; bi.ref = bo.ref = 1; bi.p = (BYTE *)a; bi.n = bi.max = sizeof a; bo.p = (BYTE *)b; bo.n = 0; bo.max = 5000;
+    ((HRESULT (WINAPI *)(void *, DWORD, DWORD *))M(m2, 20))(m2, 0, &fl); want("GetInputStatus: takes data", 1, 1, fl);
+    wanth("ProcessInput", S_OK, ((HRESULT (WINAPI *)(void *, DWORD, void *, DWORD, __int64, __int64))M(m2, 21))(m2, 0, &bi, 1, 0, 0)); wanth("ProcessInput again", (HRESULT)0x80040204L, ((HRESULT (WINAPI *)(void *, DWORD, void *, DWORD, __int64, __int64))M(m2, 21))(m2, 0, &bi, 1, 0, 0));
+    memset(&o, 0, sizeof o); o.buf = &bo; wanth("ProcessOutput, room for 5000 of 8192", S_OK, ((HRESULT (WINAPI *)(void *, DWORD, DWORD, OUTBUF *, DWORD *))M(m2, 22))(m2, 0, 1, &o, &st)); want("  bytes", 5000, 5000, bo.n); want("  there is more", 1, 1, (o.status & 0x1000000) != 0);
+    bo.p = (BYTE *)b + 5000; bo.n = 0; bo.max = 3192; wanth("ProcessOutput, the rest", S_OK, ((HRESULT (WINAPI *)(void *, DWORD, DWORD, OUTBUF *, DWORD *))M(m2, 22))(m2, 0, 1, &o, &st)); want("  bytes", 3192, 3192, bo.n); want("  there is more", 0, 0, (o.status & 0x1000000) != 0); want("  the input buffer was given back", 1, 1, bi.ref);
+    want("  the same as with Process", 0, 0, memcmp(b, r, sizeof r)); wanth("ProcessOutput without input", S_FALSE, ((HRESULT (WINAPI *)(void *, DWORD, DWORD, OUTBUF *, DWORD *))M(m2, 22))(m2, 0, 1, &o, &st));
+    want("references of the second one", 0, 0, ((ULONG (WINAPI *)(void *))M(m2, 2))(m2)); ((ULONG (WINAPI *)(void *))M(ip, 2))(ip); ((ULONG (WINAPI *)(void *))M(fx, 2))(fx); want("references of the first one", 0, 0, ((ULONG (WINAPI *)(void *))M(mo, 2))(mo));
+    fprintf(out, "%d wrong\n", g_bad); return 0;
+}
 int main(int argc, char **argv)
 {
     typedef HRESULT (WINAPI *CRE)(LPCGUID, LPDIRECTSOUND8 *, LPUNKNOWN); typedef HRESULT (WINAPI *ENU)(LPDSENUMCALLBACKA, LPVOID);
@@ -98,6 +170,7 @@ int main(int argc, char **argv)
     LONG v; HWND w; void *q1, *q2; const char *dll = argc > 2 ? argv[2] : "REXDX.DLL";
     if (argc < 2 || !(out = fopen(argv[1], "w"))) return 1;
     m = LoadLibraryA(dll); if (!m) { fprintf(out, "%s: not loaded (%lu)\n", dll, GetLastError()); return 1; }
+    if (argc > 3 && !lstrcmpiA(argv[3], "fx")) { i = effect(m); fclose(out); return (int)i; }
     cre = (CRE)GetProcAddress(m, "DirectSoundCreate8"); enu = (ENU)GetProcAddress(m, "DirectSoundEnumerateA");
     if (!cre || !enu) { fprintf(out, "%s: no DirectSound\n", dll); return 1; }
     say("DirectSoundEnumerate", enu(list, NULL));

@@ -6,7 +6,10 @@
  *
  * Converts SID strings and security descriptor strings with the DLL named
  * (ADVAPI32.DLL of a system that has them, or REXSHIM.DLL) and back, and
- * writes each result as text and as bytes, so two systems' answers compare.
+ * writes each result as text and as bytes, so two systems' answers compare,
+ * and whether a mutex can be made with the descriptor.  (REXSHIM leaves the
+ * mandatory labels of Windows Vista, "ML", out: a mutex with one is refused on
+ * NT 3.1, error 1314.)
  */
 #include <windows.h>
 #include <stdio.h>
@@ -45,7 +48,9 @@ int main(int argc, char **argv)
         PVOID sd = NULL; ULONG n = 0; LPWSTR w = NULL; BOOL r;
         SetLastError(0); r = d2s(sds[i], 1, &sd, &n);
         fprintf(out, "sd "); pw(sds[i]); fprintf(out, " -> %d err %lu size %lu ", r, GetLastError(), n);
-        if (r) { hex((BYTE *)sd, n); if (sd2 && sd2(sd, 1, 0x1F, &w, NULL)) { fprintf(out, " back "); pw(w); LocalFree(w); } LocalFree(sd); }
+        if (r) { hex((BYTE *)sd, n); if (sd2 && sd2(sd, 1, 0x1F, &w, NULL)) { fprintf(out, " back "); pw(w); LocalFree(w); }
+            { SECURITY_ATTRIBUTES a; HANDLE h; a.nLength = sizeof a; a.lpSecurityDescriptor = sd; a.bInheritHandle = FALSE; SetLastError(0); h = CreateMutexA(&a, FALSE, NULL); fprintf(out, h ? " mutex yes" : " mutex NO (%lu)", GetLastError()); if (h) CloseHandle(h); }
+            LocalFree(sd); }
         fprintf(out, "\n");
     }
     fclose(out);

@@ -1,0 +1,98 @@
+msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32, LGPL 2.1 or later
+
+* internal.c: the codecs in this DLL (msacm32_media.c: ADPCM, G.711, GSM 6.10, MP3 and more) come
+  after the ones that are installed; reading the registry's list did not go past the first long value.
+* format.c: suggested formats are asked of the driver that is open.
+
+--- a/format.c
++++ b/format.c
+@@ -578,7 +578,6 @@
+     unsigned int			i, j;
+ 
+     if (fdwEnum & ACM_FORMATENUMF_SUGGEST) {
+-        HDRVR hdrvr;
+         ACMDRVFORMATSUGGEST adfs;
+         pafd->dwFormatIndex = 0;
+         memset(&aftd, 0, sizeof(aftd));
+@@ -608,8 +607,8 @@
+                 !(pafd->fdwSupport & ACMDRIVERDETAILS_SUPPORTF_HARDWARE))
+                 continue;
+ 
+-            hdrvr = OpenDriver(padid->pszFileName,0,0);
+-            SendDriverMessage(hdrvr,ACMDM_FORMAT_SUGGEST,(LPARAM)&adfs,(fdwEnum & 0x000000FFL));
++            /* (RetroExtender: the driver is open; Wine 11.0 opens it once more by its file and leaves it open) */
++            MSACM_Message(had, ACMDM_FORMAT_SUGGEST, (LPARAM)&adfs, (fdwEnum & 0x000000FFL));
+ 
+             if (acmFormatDetailsW(had, pafd, ACM_FORMATDETAILSF_FORMAT) != MMSYSERR_NOERROR)
+                 continue;
+--- a/internal.c
++++ b/internal.c
+@@ -314,7 +314,8 @@
+ 
+     padid->pACMDriverList = NULL;
+     
+-    if (pLocalDriver) {
++    /* RetroExtender: a codec of this DLL has a name; it comes after the installed ones */
++    if (pLocalDriver && !pszFileName) {
+         padid->pPrevACMDriverID = NULL;
+         padid->pNextACMDriverID = MSACM_pFirstACMDriverID;
+         if (MSACM_pFirstACMDriverID)
+@@ -332,16 +333,37 @@
+ 	    MSACM_pFirstACMDriverID = padid;
+     }
+     /* disable the driver if we cannot load the cache */
+-    if ((!padid->pszDriverAlias || !MSACM_ReadCache(padid)) && !MSACM_FillCache(padid)) {
++    if ((pLocalDriver || !padid->pszDriverAlias || !MSACM_ReadCache(padid)) && !MSACM_FillCache(padid)) {
+ 	WARN("Couldn't load cache for ACM driver (%s)\n", debugstr_w(pszFileName));
+ 	MSACM_UnregisterDriver(padid);
+ 	return NULL;
+     }
+ 
+-    if (pLocalDriver) padid->fdwSupport |= ACMDRIVERDETAILS_SUPPORTF_LOCAL;
++    if (pLocalDriver && !pszFileName) padid->fdwSupport |= ACMDRIVERDETAILS_SUPPORTF_LOCAL;
+     return padid;
+ }
+ 
++/* RetroExtender: msacm32_media.c */
++DRIVERPROC rxa_codec(int n, const WCHAR **alias);
++
++static void MSACM_RegisterOwnDrivers(void)
++{
++    PWINE_ACMDRIVERID padid;
++    const WCHAR *alias;
++    DRIVERPROC proc;
++    int i;
++
++    for (i = 0; (proc = rxa_codec(i, &alias)); ++i)
++    {
++        /* (the system has this one: it is in the list) */
++        for (padid = MSACM_pFirstACMDriverID; padid; padid = padid->pNextACMDriverID)
++            if (padid->pszDriverAlias && !wcsicmp(padid->pszDriverAlias, alias))
++                break;
++        if (!padid)
++            MSACM_RegisterDriver(alias, L"msacm32.dll", MSACM_RegisterLocalDriver(MSACM_hInstance32, proc));
++    }
++}
++
+ /***********************************************************************
+  *           MSACM_RegisterAllDrivers()
+  */
+@@ -377,6 +399,8 @@
+ 	    if (!wcsnicmp(valname, msacmW, ARRAY_SIZE(msacmW)))
+ 		MSACM_RegisterDriver(valname, buf, 0);
+ 	    ++i;
++	    cnt = ARRAY_SIZE(valname);
++	    bufLen = sizeof(buf);
+ 	}
+     	RegCloseKey( hKey );
+     }
+@@ -392,8 +416,8 @@
+ 	    *name = '=';
+ 	}
+     }
++    MSACM_RegisterOwnDrivers();
+     MSACM_ReorderDriversByPriority();
+-    MSACM_RegisterDriver(L"msacm32.dll", L"msacm32.dll", 0);
+ }
+ 
+ /***********************************************************************

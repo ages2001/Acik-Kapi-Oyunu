@@ -23,6 +23,7 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "wevtapi.dll", "REXSHIM.DLL" }, { "ndfapi.dll", "REXSHIM.DLL" }, { "tbs.dll", "REXSHIM.DLL" }, { "d3d12.dll", "REXSHIM.DLL" },
     { "dcomp.dll", "REXSHIM.DLL" }, { "winusb.dll", "REXSHIM.DLL" }, { "bthprops.cpl", "REXSHIM.DLL" }, { "esent.dll", "REXSHIM.DLL" },
     { "bcryptprimitives.dll", "REXSHIM.DLL" },   /* Windows 7: ProcessPrng (shimapi205.c) */
+    { "rstrtmgr.dll", "REXSHIM.DLL" },  /* Vista+: Restart Manager (shimapi173.c) */
     { "ncrypt.dll",  "REXSHIM.DLL" },   /* Vista+ CNG key storage           */
     { "bcrypt.dll",  "REXSHIM.DLL" },   /* Vista+ CNG primitives (RNG, hash) */
     { "ktmw32.dll",  "REXSHIM.DLL" },   /* Vista+ Kernel Transaction Manager */

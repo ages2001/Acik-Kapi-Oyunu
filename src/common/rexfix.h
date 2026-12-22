@@ -31,6 +31,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
+    { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
@@ -68,6 +69,12 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "SetFileTime", FX_OLDNT },
     /* a missing variable is no error, an empty value removes the variable (shimapi221.c) */
     { "GetEnvironmentVariableA", FX_NT3 }, { "GetEnvironmentVariableW", FX_NT3 }, { "SetEnvironmentVariableA", FX_NT3 }, { "SetEnvironmentVariableW", FX_NT3 },
+    /* a failure leaves garbage in "how much is needed" (shimapi174.c) */
+    { "EnumPrinterDriversW", FX_NT3 }, { "EnumPrinterDriversA", FX_NT3 }, { "EnumPrintersW", FX_NT3 }, { "EnumPrintersA", FX_NT3 },
+    { "EnumPortsW", FX_NT3 }, { "EnumPortsA", FX_NT3 }, { "EnumMonitorsW", FX_NT3 }, { "EnumMonitorsA", FX_NT3 },
+    { "EnumPrintProcessorsW", FX_NT3 }, { "EnumPrintProcessorsA", FX_NT3 }, { "EnumFormsW", FX_NT3 }, { "EnumFormsA", FX_NT3 },
+    { "GetPrinterW", FX_NT3 }, { "GetPrinterA", FX_NT3 }, { "GetPrinterDriverW", FX_NT3 }, { "GetPrinterDriverA", FX_NT3 },
+    { "GetPrinterDriverDirectoryW", FX_NT3 }, { "GetPrinterDriverDirectoryA", FX_NT3 }, { "GetPrintProcessorDirectoryW", FX_NT3 }, { "GetPrintProcessorDirectoryA", FX_NT3 },
     { 0, 0 }
 };
 static int rexfix_system(void)

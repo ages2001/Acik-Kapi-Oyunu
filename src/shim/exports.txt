@@ -3598,6 +3598,10 @@ SetMenu                                  rex_SetMenu
 CallWindowProcW                          rex_CallWindowProcW
 CallWindowProcA                          rex_CallWindowProcA
 # shimapi116.c: RegConnectRegistry of this computer
+LoadBitmapA                              rex_LoadBitmapA
+LoadBitmapW                              rex_LoadBitmapW
+IsValidDevmodeA                          rex_IsValidDevmodeA
+IsValidDevmodeW                          rex_IsValidDevmodeW
 RegConnectRegistryA                      rex_RegConnectRegistryA
 RegConnectRegistryW                      rex_RegConnectRegistryW
 # shimapi168.c: the network configuration (INetCfg); where an INF came from
@@ -4041,6 +4045,8 @@ SHBindToObject                           rex_SHBindToObject
 SHGetDataFromIDListA                     rex_SHGetDataFromIDListA
 SHGetDataFromIDListW                     rex_SHGetDataFromIDListW
 SHGetRealIDL                             rex_SHGetRealIDL
+# shimapi194.c: named pipes with an integrity label, local clients only, first instance
+CreateNamedPipeW                         rex_CreateNamedPipeW
 # shimapi193.c: what the Chromium family still lacked
 FreeAddrInfoExW                          rex_FreeAddrInfoExW
 GetAddrInfoExW                           rex_GetAddrInfoExW
@@ -4720,6 +4726,37 @@ RtlDeleteResource                        rex_RtlDeleteResource
 RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
 RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
+# shimapi173.c: the Restart Manager
+RmAddFilter                              rex_RmAddFilter
+RmRemoveFilter                           rex_RmRemoveFilter
+RmGetFilterList                          rex_RmGetFilterList
+# shimapi172.c: which files of a product patches bring
+MsiGetPatchFileListW                     rex_MsiGetPatchFileListW
+MsiGetPatchFileListA                     rex_MsiGetPatchFileListA
+# shimapi174.c: what the print spooler answers when it fails, Windows NT 3.x
+EnumPrinterDriversW                      rex_EnumPrinterDriversW
+EnumPrinterDriversA                      rex_EnumPrinterDriversA
+EnumPrintersW                            rex_EnumPrintersW
+EnumPrintersA                            rex_EnumPrintersA
+EnumPortsW                               rex_EnumPortsW
+EnumPortsA                               rex_EnumPortsA
+EnumMonitorsW                            rex_EnumMonitorsW
+EnumMonitorsA                            rex_EnumMonitorsA
+EnumPrintProcessorsW                     rex_EnumPrintProcessorsW
+EnumPrintProcessorsA                     rex_EnumPrintProcessorsA
+EnumFormsW                               rex_EnumFormsW
+EnumFormsA                               rex_EnumFormsA
+GetPrinterW                              rex_GetPrinterW
+GetPrinterA                              rex_GetPrinterA
+GetPrinterDriverW                        rex_GetPrinterDriverW
+GetPrinterDriverA                        rex_GetPrinterDriverA
+GetPrinterDriverDirectoryW               rex_GetPrinterDriverDirectoryW
+GetPrinterDriverDirectoryA               rex_GetPrinterDriverDirectoryA
+GetPrintProcessorDirectoryW              rex_GetPrintProcessorDirectoryW
+GetPrintProcessorDirectoryA              rex_GetPrintProcessorDirectoryA
+# shimapi158.c: the later flags of SetWindowPos
+SetWindowPos                             rex_SetWindowPos
+DeferWindowPos                           rex_DeferWindowPos
 # shimapi214.c: time zones
 RexTimeZones                             rex_RexTimeZones
 # shimapi227.c: modules: GetModuleHandleEx, GetModuleFileName, the loader's names, API sets
@@ -8830,9 +8867,6 @@ RpcSsContextLockShared                           rexb_RpcSsContextLockShared
 RpcSsGetContextBinding                           rexb_RpcSsGetContextBinding
 RpcTestCancel                                    rexb_RpcTestCancel
 UuidCreateNil                                    rexb_UuidCreateNil
-RmAddFilter                                      rexb_RmAddFilter
-RmGetFilterList                                  rexb_RmGetFilterList
-RmRemoveFilter                                   rexb_RmRemoveFilter
 ChangeAccountPasswordA                           rexb_ChangeAccountPasswordA
 ChangeAccountPasswordW                           rexb_ChangeAccountPasswordW
 LsaRegisterPolicyChangeNotification              rexb_LsaRegisterPolicyChangeNotification
@@ -9297,8 +9331,6 @@ GetPrinterDriver2A                               rexb_GetPrinterDriver2A
 GetPrinterDriver2W                               rexb_GetPrinterDriver2W
 GetPrinterDriverPackagePathA                     rexb_GetPrinterDriverPackagePathA
 GetPrinterDriverPackagePathW                     rexb_GetPrinterDriverPackagePathW
-IsValidDevmodeA                                  rexb_IsValidDevmodeA
-IsValidDevmodeW                                  rexb_IsValidDevmodeW
 OpenPrinter2A                                    rexb_OpenPrinter2A
 OpenPrinter2W                                    rexb_OpenPrinter2W
 SetPortA                                         rexb_SetPortA

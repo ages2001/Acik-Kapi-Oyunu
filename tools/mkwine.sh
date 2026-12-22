@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt, riched20; DirectShow: quartz, devenum, msdmo, qedit ...)
+#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -95,13 +95,28 @@ wlib() {
     [ -d "$W/libs/$n" ] || return 1
     mkdir -p "$d.new" "$LIBD"
     [ ! -s "$LIBD/lib$n.a" ] || [ "$G/$n.patch" -nt "$LIBD/lib$n.a" ] || return 0
-    for s in "$W/libs/$n"/*.c; do sed '/DebugInfo->Spare\[0\] *=/d' "$s" > "$d.new/$(basename "$s")"; done         # (a field of Windows NT's critical sections only)
+    for s in "$W/libs/$n"/*.c "$W/libs/$n"/src/*.c; do [ -f "$s" ] || continue; sed '/DebugInfo->Spare\[0\] *=/d' "$s" > "$d.new/$(basename "$s")"; done         # (a field of Windows NT's critical sections only)
     [ ! -f "$G/$n.patch" ] || (cd "$d.new" && patch -s -p1 < "$G/$n.patch")
     update "$d.new" "$d"; find "$d.new" -type f -delete
-    for s in "$d"/*.c; do [ "${s%.c}.o" -nt "$s" ] && [ "${s%.c}.o" -nt "$d/.hdr" ] || compile $FL $WINC -o "${s%.c}.o" "$s"; done
+    for s in "$d"/*.c; do [ "${s%.c}.o" -nt "$s" ] && [ "${s%.c}.o" -nt "$d/.hdr" ] || compile $FL $WINC $(sed -n 's/^EXTRADEFS *= *//p' "$W/libs/$n/Makefile.in") -I"$W/libs/$n/inc" -o "${s%.c}.o" "$s"; done
     "$T-ar" rc "$LIBD/lib$n.a" "$d"/*.o
 }
 LIBD="$B/lib${RN_TRACE:+t}"
+# the picture libraries (libs/tiff, jpeg, png, zlib): plain C, in the files Makefile.in names
+plib() {
+    local n s d o
+    for n in "$@"; do
+        d="$B/p_$n"; mkdir -p "$d" "$LIBD"
+        for s in $(sed -n '/^SOURCES/,$p' "$W/libs/$n/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.c\b'); do
+            o="$d/$(basename "${s%.c}").o"
+            [ -f "$o" ] || compile $CPU -O2 -w -ffunction-sections -fno-asynchronous-unwind-tables -D_ACRTIMP= -D_CRTIMP= -D_MSVCR_VER=0 -D__WINE_PE_BUILD $PINC $WINC -o "$o" "$W/libs/$n/$s"
+        done
+        "$T-ar" rc "$LIBD/libw$n.a" "$d"/*.o
+    done
+}
+# an import library from Wine's list of a DLL's functions, where mingw-w64 has none
+ilib() { mkdir -p "$LIBD"; [ -s "$LIBD/lib$1.a" ] || REX_WINE_SRC="$SRC" python3 -I -c "import sys; sys.path.insert(0, '$HERE/tools'); import mkwtest as m; m.OUT = '$LIBD'; m.implib('$1')"; }
+PINC="-DFAR= -DZ_SOLO -I$W/libs/tiff/libtiff -I$W/libs/jpeg -I$W/libs/png -I$W/libs/zlib"
 
 # a library Wine carries for a module ("$(ZLIB_PE_LIBS)": libs/zlib), as libNAME.a;
 # what a source that uses it is compiled with (Wine's configure: ZLIB_PE_CFLAGS ...)
@@ -136,28 +151,36 @@ for M in "$@"; do
     for s in $LIBS; do s="${s#-l}"; [ "$s" = uuid ] || wlib "$s" || true; done
     CF="$FL $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in")"; CLIB="$CRT $MUSL $CRT"; PROXY=""; XL=""
     for n in $(grep -o '\$([A-Z0-9]*_PE_LIBS)' "$P/Makefile.in" | sed 's/^\$(//; s/_PE_LIBS)$//' | tr A-Z a-z | sort -u); do
-        [ "$n" != musl ] || continue
+        case "$n" in musl|tiff|jpeg|png) continue;; esac              # (the picture libraries need each other: plib)
         mklib "$n"; XL="$XL $B/lib_$n.a"; CF="$CF $(libcf "$n")"
     done
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
-    riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/we_uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
+    windowscodecs) plib tiff jpeg png zlib; CF="$FL $PINC"; LIBS="-lwtiff -lwjpeg -lwpng -lwzlib $(echo "$LIBS" | sed 's/-lwindowscodecs\b//')"; OWNLIB="";;
+    msi)      ilib mspatcha; OWNLIB="";;
+    msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac
     if [ "$(cat "$O/.opt" 2>/dev/null)" != "$CF" ]; then find "$O" -name '*.o' -delete; printf '%s' "$CF" > "$O/.opt"; fi       # other options: everything anew
-    SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\)\b')"
-    WL="$T-widl --win32 --nostdinc -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
+    SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\)\b')"
+    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
     for s in $SRCS; do                                               # headers of its own first
-        case "$s" in *.idl) ! grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";; esac
+        case "$s" in
+        *.idl) ! grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";;
+        *.y)   [ "$P/${s%.y}.tab.c" -nt "$P/$s" ] || bison -Wno-other --defines="$P/${s%.y}.tab.h" -o "$P/${s%.y}.tab.c" "$P/$s";;                  # (a parser: SQL, conditions)
+        esac
     done
     for s in $SRCS; do
         ! grep -qx "$s" "$G/$M.skip" 2>/dev/null || continue             # not wanted here (src/wine/<module>.skip)
-        ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
+        [ "$M/$s" = windowscodecs/uuid.c ] || ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
         o="$O/$(basename "${s%.*}")"
         case "$s" in
         *.c)  o="$o.o"
               [ -f "$o" ] && [ "$o" -nt "$P/$s" ] && [ "$o" -nt "$P/.hdr" ] || compile $CF -DWDLL="\"$M\"" -I"$P" -I"$G" $WINC -o "$o" "$P/$s";;
+        *.y)  o="$o.tab.o"
+              [ -f "$o" ] && [ "$o" -nt "$P/$s" ] || compile $CF -DWDLL="\"$M\"" -I"$P" -I"$G" $WINC -o "$o" "$P/${s%.y}.tab.c";;
         *.rc) o="$o.res.o"
               (cd "$P" && "$T-windres" --preprocessor-arg=-w -I . -I "$GEN" -I "$W/include" -O coff -o "$o" "$s");;
         *.idl)                                                       # COM: registration scripts, type libraries, proxies
@@ -167,6 +190,13 @@ for M in "$@"; do
                   grep -q "pragma makedep .*\b$1\b" "$P/$s" || continue
                   $WL -o "$i$2.res" "$P/$s"
                   "$T-windres" -J res -O coff -i "$i$2.res" -o "$i$2.res.o"; o="$o $i$2.res.o"
+              done
+              for k in "client -c _c" "server -s _s"; do                 # remote procedure calls of its own
+                  set -- $k
+                  grep -q "pragma makedep .*\b$1\b" "$P/$s" || continue
+                  [ "$i$3.c" -nt "$P/$s" ] || $WL $2 -o "$i$3.c" "$P/$s"
+                  [ "$i$3.o" -nt "$i$3.c" ] || compile $CF -DEH_UNWINDING=2 -DEH_EXIT_UNWIND=4 -DEH_NESTED_CALL=16 -I"$P" $WINC -o "$i$3.o" "$i$3.c"
+                  o="$o $i$3.o"
               done
               if grep -q "pragma makedep .*\bproxy\b" "$P/$s"; then
                   [ "${i}_p.c" -nt "$P/$s" ] || $WL -p -o "${i}_p.c" "$P/$s"
@@ -183,14 +213,16 @@ for M in "$@"; do
     for s in "$G/${M}"_*.c; do                                       # ours: delay-loaded functions and additions
         [ -f "$s" ] || continue
         o="$O/x$(basename "${s%.c}").o"; OBJS="$OBJS $o"
-        [ -n "$(find "$o" -newer "$s" -newer "$HERE/src/dx/dxscreen.c" -newer "$HERE/src/dx/dxfmt.c" 2>/dev/null)" ] || compile $FL $WINC -I"$HERE/src/common" -o "$o" "$s"
+        [ -n "$(find "$o" -newer "$s" -newer "$HERE/src/dx/dxscreen.c" -newer "$HERE/src/dx/dxfmt.c" 2>/dev/null)" ] || compile $FL $WINC -I"$P" -I"$HERE/src/common" -I"$W/dlls" -I"$W/libs/gsm/inc" -o "$o" "$s"
     done
     compile $FL -DWDLL="\"$M\"" $WINC -o "$O/wdbg.o" "$G/wdbg.c"
-    for s in exception setjmp dll_canunload dll_main; do [ -s "$O/we_$s.o" ] || compile $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    for s in exception setjmp dll_canunload dll_main dll_register; do [ -s "$O/we_$s.o" ] || compile $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     "$T-gcc" -c $CPU -O2 -Wall -o "$O/we_wreg.o" "$G/wreg.c"         # registration from the DLL's own scripts
-    [ -s "$O/uuid.o" ] || "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"
-    "$T-ar" rc "$O/libwx.a" "$O"/we_*.o "$O/uuid.o"
+    "$T-gcc" -c $CPU -O2 -Wall -fno-builtin -o "$O/we_wcrt.o" "$G/wcrt.c"     # what MSVCRT.DLL has not
+    [ -s "$O/we_uuid.o" ] || "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/we_uuid.o" "$W/libs/uuid/uuid.c"
+    "$T-ar" rc "$O/libwx.a" "$O"/we_*.o
     if grep -q "DllCanUnloadNow" "$P/$M.spec" && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllCanUnloadNow"; then OBJS="$OBJS $O/we_dll_canunload.o"; fi
+    if grep -q "DllRegisterServer" "$P/$M.spec" && grep -qi "makedep .*register\|WINE_REGISTRY" "$P"/*.idl "$P"/*.rc 2>/dev/null && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllRegisterServer"; then OBJS="$OBJS $O/we_dll_register.o"; fi
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
     "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/$M.def" -L"$LIBD" -Wl,--start-group "$O/libwx.a" $LIBS $XL -Wl,--end-group -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
         -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
