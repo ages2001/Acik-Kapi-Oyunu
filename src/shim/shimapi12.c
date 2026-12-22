@@ -1565,6 +1565,17 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
         free12(sp);
         return TRUE;
     }
+    /* another section (24 or 16 bits, or a display's own 256 or 16 colours):
+     * in its own pixels too, without a bitmap in between */
+    if (rexsh_dib_emul() && (dp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4)) != NULL) {
+        ok = rexsh_dib_rows(d, dx + b.left, dy + b.top, w, h, dp, 0);
+        if (ok) {
+            for (y = 0; y < h; y++) blend12(dp + y * w, sp + (b.top + y) * dw + b.left, w, sca, fmt & 1);
+            rexsh_dib_rows(d, dx + b.left, dy + b.top, w, h, dp, 1);
+        }
+        free12(dp);
+        if (ok) { free12(sp); return TRUE; }
+    }
     p17 = rexsh_dib_pre(d);
     if (solid) {                                         /* it covers everything: what is below is not asked for */
         m1 = CreateCompatibleDC(d); b1 = CreateCompatibleBitmap(d, w, h); dp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);

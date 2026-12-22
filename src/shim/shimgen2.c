@@ -1488,8 +1488,6 @@ DWORD WINAPI rexb_MsiEnumProductsExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWO
 DWORD WINAPI rexb_MsiEnumProductsW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 120; }
 DWORD WINAPI rexb_MsiEnumRelatedProductsA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 DWORD WINAPI rexb_MsiEnumRelatedProductsW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
-DWORD WINAPI rexb_MsiExtractPatchXMLDataA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
-DWORD WINAPI rexb_MsiExtractPatchXMLDataW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 DWORD WINAPI rexb_MsiFormatRecordA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 DWORD WINAPI rexb_MsiFormatRecordW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 120; }
 int WINAPI rexb_MsiGetComponentPathA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1 /* INSTALLSTATE_UNKNOWN */; }

@@ -219,6 +219,31 @@ ReactOS's `msi.dll`:
   program's log, those the package hides included - a product key too.
   REXLDR's copy of the DLL names the properties only.
 
+* The service controller knows neither the long name of a file (FAT has none
+  on NT 3.1) nor quotes round the path in a service's command line: a service
+  registered as every setup does it starts with error 2.  `CreateService`,
+  `ChangeServiceConfig`, `OpenService` and `StartService` give it the 8.3 path
+  and prepare the program (`shimapi95.c`, probe `SVCTEST`).
+* `ChangeServiceConfig` with a changed command line ends the service
+  controller itself; the values are written into the service's key instead.
+* A service pack asks Windows Installer 3.0's `MsiExtractPatchXMLData` what
+  each patch is for and gives up without it.  It is answered from the patch's
+  and its transforms' summary information (`shimapi172.c`, probe `MSPXML`).
+
+### Every GDI call goes to another process
+
+GDI32 sends each call to CSRSS and waits (an LPC message, two changes of the
+address space).  What costs nothing on later systems can take the machine:
+
+* Uniscribe asks a font for its OpenType tables at every piece of text it
+  shapes.  Fonts of 1993 have none, but each question went to CSRSS; the
+  answer "no such table" is kept for the font now (`rex_GetFontData`).
+* A window that draws itself again thirty times a second (the progress page
+  of Office 2007's Setup) takes two thirds of the processor from the
+  installation behind it.  Measured in one run: three packages in 35 minutes
+  with the window in sight, five in five minutes once Program Manager covered
+  it.
+
 ### Two volumes on the second disk
 
 NT 3.1 stops with 0x0A while it starts when the second disk has a second
