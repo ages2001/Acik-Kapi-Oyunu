@@ -555,7 +555,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         if (g_spoof_on && !rexl_ncmp(name, "GetVersionExA")) return (FARPROC)my_GetVersionExA;
         if (!rexl_ncmp(name, "GetVersionExW"))               return (FARPROC)my_GetVersionExW;
         /* 9x: the kernel's *W exports are stubs - prefer REXUNI's working ones */
-        if ((GetVersion() & 0x80000000UL) && name[0] && name[lstrlenA(name) - 1] == 'W') {
+        if ((GetVersion() & 0x80000000UL) && name[0] && (name[lstrlenA(name) - 1] == 'W' || name[lstrlenA(name) - 1] == 'A')) {      /* (a few A ones too: menu items) */
             if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
             if (g_uni) { FARPROC u = p_GetProcAddress(g_uni, name); if (u) return u; }
         }
@@ -2506,8 +2506,14 @@ static void follow_shell_w(LPCWSTR verb, LPCWSTR file, LPCWSTR dir)
 }
 static FARPROC shell_real(const char *name)
 {
-    HMODULE s = GetModuleHandleA("SHELL32.DLL"); FARPROC f;
+    HMODULE s = GetModuleHandleA("SHELL32.DLL"); FARPROC f; int n = lstrlenA(name);
     if (!s) s = LoadLibraryA("SHELL32.DLL");
+    if ((GetVersion() & 0x80000000UL) && n && name[n - 1] == 'W' && p_GetProcAddress) {
+        /* Windows 9x: a stub that gives 0 (measured on Windows 95:
+         * ShellExecuteW - no web address and no document opened), or missing */
+        if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
+        if (g_uni && (f = p_GetProcAddress(g_uni, name)) != NULL) return f;
+    }
     f = (s && p_GetProcAddress) ? p_GetProcAddress(s, name) : NULL;
     if (f && !(GetVersion() & 0x80000000UL)) {          /* NT 3.5x: SHELL32's stub of the function */
         const BYTE *c = (const BYTE *)f;
@@ -4258,11 +4264,131 @@ static void default_place(DWORD st, int *x, int *y, int *w, int *h)
         if (!c.hit) { *x = *y = k * step; break; }
     }
 }
+/* ---- Two sets of common controls ------------------------------------------
+ * Windows 95 and NT 4.0 have a COMCTL32.DLL that is too old for today's
+ * programs; they get ReactOS's as RXCOMCTL.DLL.  Both register the same
+ * window classes ("SysListView32", "ToolbarWindow32" ...) for the whole
+ * process, and the first one wins: the system's own dialogs then ran on
+ * RetroExtender's controls and gave them image lists of the system's
+ * COMCTL32, which are something else to them.  Measured on Windows 95: the
+ * Open dialog ended in a blue screen (exception 06 at 0000:001B), or did not
+ * come up at all (Notepad++, PuTTY).
+ * So the classes RXCOMCTL.DLL registers are made local to its module, and are
+ * registered again for a module of the program when it first needs one: when
+ * it makes such a window, asks for the class, or names it in a dialog
+ * template (REXSHIM, shimapi25.c).  A window class of the program's module
+ * goes before a global one, so the program's windows are RetroExtender's
+ * controls and the system's windows are the system's. */
+typedef struct { WCHAR n[40]; WNDCLASSW c; } RX_CCLS;
+static RX_CCLS g_ccls[48]; static int g_nccls;
+static HMODULE g_ccm; static HINSTANCE g_cci2[64]; static int g_ncci2;
+static HMODULE cc_module(void) { return GetModuleHandleA("RXCOMCTL.DLL"); }
+static int cc_from(const void *ret)                       /* does the call come from RXCOMCTL.DLL? */
+{
+    HMODULE m = cc_module(); const BYTE *b = (const BYTE *)m;
+    if (!m) return 0;
+    return (const BYTE *)ret >= b && (const BYTE *)ret < b + ((const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.SizeOfImage;
+}
+/* what the name would be bound to without this: REXUNI's on 9x, REXSHIM's where it takes over, else the system's */
+static FARPROC cc_next(const char *n)
+{
+    typedef int (WINAPI *PW)(const char *); HMODULE u = GetModuleHandleA("USER32.DLL"); FARPROC f; PW w; int k = lstrlenA(n);
+    if ((GetVersion() & 0x80000000UL) && n[k - 1] == 'W') {
+        if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
+        if (g_uni && (f = GetProcAddress(g_uni, n)) != NULL) return f;
+    }
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    w = g_shim ? (PW)GetProcAddress(g_shim, "RexWantsOverride") : NULL;
+    if (w && w(n) && (f = GetProcAddress(g_shim, n)) != NULL) return f;
+    f = u ? GetProcAddress(u, n) : NULL;
+    return f || !g_shim ? f : GetProcAddress(g_shim, n);
+}
+static int cc_find(const void *cls, int wide)
+{
+    int i, k;
+    if (!g_nccls || !((ULONG_PTR)cls >> 16)) return -1;
+    for (i = 0; i < g_nccls; i++) {
+        const WCHAR *n = g_ccls[i].n;
+        for (k = 0; k < 40; k++) {
+            WCHAR a = wide ? ((const WCHAR *)cls)[k] : (WCHAR)((const BYTE *)cls)[k], b = n[k];
+            if (a >= 'A' && a <= 'Z') a += 32;
+            if (b >= 'A' && b <= 'Z') b += 32;
+            if (a != b) break;
+            if (!a) return i;
+        }
+    }
+    return -1;
+}
+typedef ATOM (WINAPI *RX_RCW)(const WNDCLASSW *); typedef BOOL (WINAPI *RX_GCW)(HINSTANCE, LPCWSTR, LPWNDCLASSW); typedef BOOL (WINAPI *RX_UCW)(LPCWSTR, HINSTANCE);
+static RX_RCW cc_rcw(void) { static RX_RCW f; if (!f) f = (RX_RCW)cc_next("RegisterClassW"); return f; }
+static RX_GCW cc_gcw(void) { static RX_GCW f; if (!f) f = (RX_GCW)cc_next("GetClassInfoW"); return f; }
+/* the module whose class is meant when INST wants a window of class CLS:
+ * INST itself, with the class registered for it, or RXCOMCTL.DLL */
+HINSTANCE WINAPI RexCcInst(HINSTANCE inst, const void *cls, int wide)
+{
+    int k = cc_find(cls, wide), i; WNDCLASSW w; RX_RCW reg = cc_rcw(); RX_GCW get = cc_gcw();
+    if (k < 0) return inst;
+    if (!inst || inst == (HINSTANCE)g_ccm || !reg || !get) return (HINSTANCE)g_ccm;
+    memset(&w, 0, sizeof w);
+    if (get(inst, g_ccls[k].n, &w) && (w.lpfnWndProc == g_ccls[k].c.lpfnWndProc || !(w.style & CS_GLOBALCLASS))) return inst;      /* there, or the program's own of that name */
+    w = g_ccls[k].c; w.hInstance = inst; w.lpszClassName = g_ccls[k].n;
+    if (!reg(&w)) { rexc_trace("a control class could not be registered for this module", "", (DWORD)(ULONG_PTR)inst, GetLastError()); return (HINSTANCE)g_ccm; }
+    for (i = 0; i < g_ncci2 && g_cci2[i] != inst; i++) ;
+    if (i == g_ncci2 && i < 64) g_cci2[g_ncci2++] = inst;
+    return inst;
+}
+static ATOM cc_register(const WNDCLASSW *c)
+{
+    RX_CCLS *e; int k = cc_find(c->lpszClassName, 1); ATOM a; RX_RCW reg = cc_rcw(); WNDCLASSW w;
+    if (!reg) return 0;
+    if (g_ccm != cc_module()) { g_ccm = cc_module(); g_nccls = 0; k = -1; }
+    w = *c; w.style &= ~(UINT)CS_GLOBALCLASS; w.hInstance = (HINSTANCE)g_ccm;
+    a = reg(&w);
+    if (k < 0 && ((ULONG_PTR)c->lpszClassName >> 16) && lstrlenW(c->lpszClassName) < 40 && g_nccls < 48) k = g_nccls;
+    if (k < 0) return a;
+    e = &g_ccls[k]; lstrcpyW(e->n, c->lpszClassName); e->c = w; e->c.lpszClassName = e->n;
+    if (k == g_nccls) g_nccls++;
+    return a;
+}
+ATOM WINAPI rexc_RegisterClassW(const WNDCLASSW *c)
+{
+    RX_RCW f = cc_rcw(); const void *ret = ((void *const *)&c)[-1];
+    if (c && (c->style & CS_GLOBALCLASS) && cc_from(ret)) return cc_register(c);
+    return f ? f(c) : 0;
+}
+ATOM WINAPI rexc_RegisterClassExW(const WNDCLASSEXW *c)
+{
+    typedef ATOM (WINAPI *P)(const WNDCLASSEXW *); static P f; const void *ret = ((void *const *)&c)[-1];
+    if (c && (c->style & CS_GLOBALCLASS) && cc_from(ret)) {
+        WNDCLASSW w; w.style = c->style; w.lpfnWndProc = c->lpfnWndProc; w.cbClsExtra = c->cbClsExtra; w.cbWndExtra = c->cbWndExtra; w.hInstance = c->hInstance; w.hIcon = c->hIcon;
+        w.hCursor = c->hCursor; w.hbrBackground = c->hbrBackground; w.lpszMenuName = c->lpszMenuName; w.lpszClassName = c->lpszClassName;
+        return cc_register(&w);
+    }
+    if (!f) f = (P)cc_next("RegisterClassExW");
+    return f ? f(c) : 0;
+}
+BOOL WINAPI rexc_UnregisterClassW(LPCWSTR n, HINSTANCE inst)
+{
+    static RX_UCW f; const void *ret = ((void *const *)&n)[-1]; int k, i; BOOL r;
+    if (!f) f = (RX_UCW)cc_next("UnregisterClassW");
+    if (!f) return FALSE;
+    if ((k = cc_find(n, 1)) < 0 || !cc_from(ret)) return f(n, inst);
+    for (i = 0; i < g_ncci2; i++) f(n, g_cci2[i]);
+    r = f(n, (HINSTANCE)g_ccm);
+    if (k < --g_nccls) { g_ccls[k] = g_ccls[g_nccls]; g_ccls[k].c.lpszClassName = g_ccls[k].n; }
+    return r;
+}
+BOOL WINAPI rexc_GetClassInfoW(HINSTANCE i, LPCWSTR n, LPWNDCLASSW c) { RX_GCW f = cc_gcw(); return f ? f(RexCcInst(i, n, 1), n, c) : FALSE; }
+BOOL WINAPI rexc_GetClassInfoA(HINSTANCE i, LPCSTR n, LPWNDCLASSA c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, LPWNDCLASSA); static P f; if (!f) f = (P)cc_next("GetClassInfoA"); return f ? f(RexCcInst(i, n, 0), n, c) : FALSE; }
+BOOL WINAPI rexc_GetClassInfoExW(HINSTANCE i, LPCWSTR n, LPWNDCLASSEXW c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, LPWNDCLASSEXW); static P f; if (!f) f = (P)cc_next("GetClassInfoExW"); return f ? f(RexCcInst(i, n, 1), n, c) : FALSE; }
+BOOL WINAPI rexc_GetClassInfoExA(HINSTANCE i, LPCSTR n, LPWNDCLASSEXA c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, LPWNDCLASSEXA); static P f; if (!f) f = (P)cc_next("GetClassInfoExA"); return f ? f(RexCcInst(i, n, 0), n, c) : FALSE; }
+
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
     static REX_CWW real = NULL;
     if (!real) real = (REX_CWW)user32_fn("CreateWindowExW", 1);
+    if (g_nccls) inst = RexCcInst(inst, cls, 1);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (parent == RX_HWND_MESSAGE && no_msgonly()) {
         parent = NULL; menu = NULL;
@@ -4287,6 +4413,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
 {
     static REX_CWA real = NULL;
     if (!real) real = (REX_CWA)user32_fn("CreateWindowExA", 0);
+    if (g_nccls) inst = RexCcInst(inst, cls, 0);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (parent == RX_HWND_MESSAGE && no_msgonly()) {
         parent = NULL; menu = NULL;
@@ -4767,9 +4894,14 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "RegOpenKeyW", (FARPROC)rexc_RegOpenKeyW },
     { "RegOpenKeyA", (FARPROC)rexc_RegOpenKeyA },
 };
+static const struct { const char *n; FARPROC f; } g_over_cc[] = {                    /* (REX_CC_APIS, rexcorel.h) */
+    { "RegisterClassW", (FARPROC)rexc_RegisterClassW }, { "RegisterClassExW", (FARPROC)rexc_RegisterClassExW }, { "UnregisterClassW", (FARPROC)rexc_UnregisterClassW },
+    { "GetClassInfoA", (FARPROC)rexc_GetClassInfoA }, { "GetClassInfoW", (FARPROC)rexc_GetClassInfoW }, { "GetClassInfoExA", (FARPROC)rexc_GetClassInfoExA }, { "GetClassInfoExW", (FARPROC)rexc_GetClassInfoExW },
+};
 static FARPROC override_of(LPCSTR name)
 {
     int i;
+    if (g_nccls) for (i = 0; i < (int)(sizeof g_over_cc / sizeof g_over_cc[0]); i++) if (!rexl_ncmp(name, g_over_cc[i].n)) return g_over_cc[i].f;
     for (i = 0; i < (int)(sizeof g_over / sizeof g_over[0]); i++) {
         const char *a = name, *b = g_over[i].n;       /* (NT 3.1's lstrcmpA converts both through the heap) */
         while (*a && *a == *b) { a++; b++; }

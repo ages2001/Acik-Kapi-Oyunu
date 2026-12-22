@@ -60,3 +60,11 @@ ShellExecuteExA rexc_ShellExecuteExA
 RexPeb RexPeb
 RexHostVersion  RexHostVersion
 RexMixedImage   RexMixedImage
+RegisterClassW rexc_RegisterClassW
+RegisterClassExW rexc_RegisterClassExW
+UnregisterClassW rexc_UnregisterClassW
+GetClassInfoA rexc_GetClassInfoA
+GetClassInfoW rexc_GetClassInfoW
+GetClassInfoExA rexc_GetClassInfoExA
+GetClassInfoExW rexc_GetClassInfoExW
+RexCcInst       RexCcInst

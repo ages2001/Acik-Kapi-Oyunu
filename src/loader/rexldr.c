@@ -299,7 +299,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 {
     int nredir = 0, rc;
     static char listbuf[4096];
-    rexpe_group grp[4]; int ng = 0;
+    rexpe_group grp[6]; int ng = 0;
     static const char *vec[256];
 
     {   /* the program's own DLLs: the destination folder, then the source's */
@@ -319,6 +319,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     if (force_core) {   /* version spoof + dynamic fallback through REXCORE */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        if (rexh_cc_split()) {               /* two sets of common controls: rexcore.c keeps their window classes apart */
+            grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CC_APIS; grp[ng].n = REX_CC_API_COUNT;
+            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        }
     }
     /* REXSHIM (auto list, or an explicit "Redirect=" list) */
     if (auto_redir) {

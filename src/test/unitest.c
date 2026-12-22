@@ -66,6 +66,17 @@ static WORD *item(WORD *p, DWORD st, int x, int y, int cx, int cy, WORD id, WORD
     *p++ = (WORD)x; *p++ = (WORD)y; *p++ = (WORD)cx; *p++ = (WORD)cy; *p++ = id; *p++ = 0xFFFF; *p++ = atom; p = str(p, t); *p++ = 0;
     return p;
 }
+static void menu(const char *n, HMENU m)
+{
+    int i, k = m ? GetMenuItemCount(m) : -1; char b[64], x[200]; WCHAR w[64];
+    out("  %s: %d items", n, k);
+    for (i = 0; i < k; i++) {
+        int c = GetMenuStringA(m, i, b, sizeof b, MF_BYPOSITION), j; x[0] = 0;
+        for (j = 0; j < c && j < 40; j++) wsprintfA(x + 2 * j, "%02x", (BYTE)b[j]);
+        w[0] = 0; GetMenuStringW(m, i, w, 64, MF_BYPOSITION);
+        out("    %d state %04x submenu %d ANSI %d [%s] UTF-16 '%s'", i, (unsigned)GetMenuState(m, i, MF_BYPOSITION) & 0xFFF, GetSubMenu(m, i) != NULL, c, x, show(w));
+    }
+}
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE pi, LPSTR cl, int sh)
 {
     WNDCLASSW c; HWND h, e, lb, cb, d; WCHAR b[400], big[3000]; char a[400]; LRESULT r; int i; static DWORD tm[600]; WORD *p; DWORD res; MSG g;
@@ -127,6 +138,27 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE pi, LPSTR cl, int sh)
     cb = CreateWindowExW(0, L"COMBOBOX", NULL, WS_CHILD | CBS_DROPDOWNLIST, 0, 130, 100, 60, h, (HMENU)104, hi, NULL);
     SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)L"eins"); SendMessageW(cb, CB_INSERTSTRING, 0, (LPARAM)L"n\xfcll"); SendMessageW(cb, CB_SETCURSEL, 0, 0);
     r = SendMessageW(cb, CB_GETLBTEXT, 0, (LPARAM)b); out("  CB_GETLBTEXT %ld '%s'", (long)r, show(b)); GetWindowTextW(cb, b, 400); out("  combo text '%s'", show(b));
+
+    out("Menus");
+    {   static const WORD t[] = { 0, 0, MF_POPUP, '&', 'O', 'n', 'e', 0, 0x80, 1, 'x', 0, MF_POPUP, 'A', 0, 0x80, 2, 'C', 0, 0, 3, 'D', 0, 0, 0, 0,
+                                  MF_POPUP, 0x25BC, 0, 0x80, 4, 'y', 'z', 0, MF_POPUP, 'A', 'b', 0, 0x80, 6, 'q', 0, 0x80, 5, 0x2715, 0, 0, 0 };
+        HMENU m = LoadMenuIndirectA((const MENUTEMPLATEA *)t), k = CreatePopupMenu();
+        menu("LoadMenuIndirectA", m); m = LoadMenuIndirectW((const MENUTEMPLATEW *)t); menu("LoadMenuIndirectW", m); menu("its second submenu", m ? GetSubMenu(m, 1) : NULL);
+        InsertMenuW(k, 0, MF_BYPOSITION | MF_POPUP, (UINT)CreatePopupMenu(), L"A"); InsertMenuW(k, 1, MF_BYPOSITION, 7, L"B"); InsertMenuW(k, 2, MF_BYPOSITION | MF_SEPARATOR, 0, L"text"); AppendMenuW(k, MF_STRING, 8, L"\x2715 \xe9");
+        menu("InsertMenuW", k);
+        {   struct { MENUITEMINFOW i; HBITMAP b; } mi; WCHAR tx[64]; BOOL g; int q;
+            for (q = 0; q < 3; q++) {
+                memset(&mi, 0, sizeof mi); mi.i.cbSize = sizeof mi; mi.i.fMask = MIIM_SUBMENU | 0x100 /* MIIM_FTYPE */ | MIIM_ID | MIIM_STATE;
+                g = GetMenuItemInfoW(k, q, TRUE, &mi.i); out("  item %d info %d type %x state %x id %u submenu %d", q, g, mi.i.fType, mi.i.fState, mi.i.wID < 100 ? mi.i.wID : 999, mi.i.hSubMenu != NULL);
+                mi.i.fState = MFS_GRAYED; out("  written back %d", SetMenuItemInfoW(k, q, TRUE, &mi.i));
+            }
+            memset(&mi, 0, sizeof mi); mi.i.cbSize = sizeof mi; mi.i.fMask = 0x40 /* MIIM_STRING */; mi.i.dwTypeData = L"new text"; out("  text only %d", SetMenuItemInfoW(k, 1, TRUE, &mi.i));
+            memset(&mi, 0, sizeof mi); mi.i.cbSize = sizeof mi; mi.i.fMask = 0x40; g = GetMenuItemInfoW(k, 1, TRUE, &mi.i); out("  length %d %u", g, mi.i.cch);
+            mi.i.dwTypeData = tx; mi.i.cch = 5; g = GetMenuItemInfoW(k, 1, TRUE, &mi.i); out("  cut %d %u '%s'", g, mi.i.cch, show(tx));
+            memset(&mi, 0, sizeof mi); mi.i.cbSize = sizeof mi; mi.i.fMask = 0x40 | 0x100 | MIIM_ID | MIIM_SUBMENU; mi.i.fType = MFT_STRING; mi.i.wID = 9; mi.i.hSubMenu = CreatePopupMenu(); mi.i.dwTypeData = L"inserted"; out("  InsertMenuItemW %d", InsertMenuItemW(k, 1, TRUE, &mi.i));
+            menu("afterwards", k);
+        }
+    }
 
     out("Dialog");
     p = (WORD *)tm; *(DWORD *)p = WS_POPUP | WS_CAPTION | DS_SETFONT; p += 2; *(DWORD *)p = 0; p += 2; *p++ = 2; *p++ = 10; *p++ = 10; *p++ = 150; *p++ = 80; *p++ = 0; *p++ = 0; p = str(p, L"Dialog \xe9"); *p++ = 8; p = str(p, L"MS Sans Serif");
