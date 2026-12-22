@@ -1775,12 +1775,6 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     if (n > 4 && !lstrcmpiW(base + n - 4, L".exe")) base[n - 4] = 0;
     for (k = 0; k < (int)(sizeof g_tools / sizeof g_tools[0]) && lstrcmpiW(base, g_tools[k].name); k++) ;
     if (k == (int)(sizeof g_tools / sizeof g_tools[0])) return 0;
-    {
-        char a[MAX_PATH + 4];
-        WideCharToMultiByte(CP_ACP, 0, g_tools[k].name, -1, a, MAX_PATH, NULL, NULL);
-        lstrcatA(a, ".exe");
-        if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa)) return 0;          /* the system has one */
-    }
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) {
         MEMORY_BASIC_INFORMATION mbi; char *q;
         if (!VirtualQuery((LPCVOID)rundll_w, &mbi, sizeof mbi) || !GetModuleFileNameA((HMODULE)mbi.AllocationBase, ldr, MAX_PATH - 12)) return 0;
@@ -1788,7 +1782,17 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         lstrcpyA(q, "REXLDR.EXE");
     }
     lstrcpyA(rund, ldr);
-    { char *q; for (q = rund + lstrlenA(rund); q > rund && q[-1] != '\\'; q--) ; lstrcpyA(q, g_tools[k].tool); }
+    { char *q; for (q = rund + lstrlenA(rund); q > rund && q[-1] != '\\'; q--) ; n = (int)(q - rund); lstrcpyA(q, g_tools[k].tool); }
+    {
+        char a[MAX_PATH + 4];
+        WideCharToMultiByte(CP_ACP, 0, g_tools[k].name, -1, a, MAX_PATH, NULL, NULL);
+        lstrcatA(a, ".exe");
+        /* the system has one.  (Not RetroExtender's own: the search begins in the
+         * program's folder, and MSIEXEC.EXE found itself - a package started with
+         * it had no server for its custom actions and waited for ever, measured
+         * on NT 3.1) */
+        if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa) && rexl_strnicmp(probe, rund, n)) return 0;
+    }
     if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
         rexc_trace("CreateProcess: system tool asked for, RetroExtender's not found", rund, 0, 0);
         return 0;
