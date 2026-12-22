@@ -246,6 +246,9 @@ static int put_zero(FILE *of, u32 n)
 }
 static int g_keeptail;
 void rexpe_set_keeptail(int on) { g_keeptail = on; }
+static u32 g_newbase;
+static int pe_move(PEV *v, u32 newbase);
+void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 /* the changed image as a new file with one section more: the bytes in memory,
@@ -913,6 +916,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     memset(preskip, 0, sizeof preskip);
     rc = pe_open(infile, &v, err, errsz);
     if (rc != REXPE_OK) return rc;
+    if (g_newbase) pe_move(&v, g_newbase);           /* (one that cannot be moved stays where it is) */
     tsz = v.is64 ? 8u : 4u;
     impdir_rva = v.dd[DDIR_IMPORT].VirtualAddress;
     if (!impdir_rva) { pe_close(&v); seterr(err,errsz,"no import directory"); return REXPE_ERR_NOIMPORT; }
@@ -1748,47 +1752,58 @@ static u8 *fix_at(PEV *v, u32 rva, u32 n)
     return NULL;
 }
 
-int rexpe_rebase(const char *path, unsigned long newbase, int *changed)
+/* every entry of the relocation table applied to the image in memory, and its
+ * new address into the header.  Two passes: first only look (an entry that
+ * cannot be applied leaves the image untouched), then apply. */
+static int pe_move(PEV *v, u32 newbase)
 {
-    PEV v; int rc; u32 old, delta, pos = 0, dsz; long ro; u8 *rel; int pass;
-    if (changed) *changed = 0;
-    rc = pe_open2(path, &v, NULL, 0, 1);
-    if (rc != REXPE_OK) return rc;
-    if (v.is64 || (v.fh->Characteristics & 0x0001) || (newbase & 0xFFFFUL)) { pe_close(&v); return REXPE_ERR_FORMAT; }
-    old = *(u32 *)(v.opt + 28);
-    delta = (u32)newbase - old;
-    if (!delta) { pe_close(&v); return REXPE_OK; }
-    dsz = (v.nrva > 5 && v.dd[5].VirtualAddress) ? v.dd[5].Size : 0;
-    ro = dsz ? rva2off(&v, v.dd[5].VirtualAddress) : -1;
-    if (dsz && (ro < 0 || ro + (long)dsz > v.size)) { pe_close(&v); return REXPE_ERR_FORMAT; }
-    rel = dsz ? v.base + ro : NULL;
-    /* two passes over the table: first only look (an entry that cannot be
-     * applied in the file leaves the file untouched), then apply */
+    u32 delta, pos, dsz; long ro; u8 *rel; int pass;
+    if (v->is64 || (v->fh->Characteristics & 0x0001) || (newbase & 0xFFFFUL)) return REXPE_ERR_FORMAT;
+    delta = newbase - *(u32 *)(v->opt + 28);
+    if (!delta) return REXPE_OK;
+    dsz = (v->nrva > 5 && v->dd[5].VirtualAddress) ? v->dd[5].Size : 0;
+    ro = dsz ? rva2off(v, v->dd[5].VirtualAddress) : -1;
+    if (dsz && (ro < 0 || ro + (long)dsz > v->size)) return REXPE_ERR_FORMAT;
+    rel = dsz ? v->base + ro : NULL;
     for (pass = 0; pass < 2; pass++) {
         for (pos = 0; pos + 8 <= dsz; ) {
-            u32 page = *(u32 *)(rel + pos), bsz = *(u32 *)(rel + pos + 4), k, n;
+            u32 page = *(u32 *)(rel + pos), bsz = *(u32 *)(rel + pos + 4), k, n; u8 *pg;
             if (!bsz) break;                               /* padding at the end of the table */
-            if (bsz < 8 || (bsz & 1) || pos + bsz > dsz) { pe_close(&v); return REXPE_ERR_FORMAT; }
+            if (bsz < 8 || (bsz & 1) || pos + bsz > dsz) return REXPE_ERR_FORMAT;
             n = (bsz - 8) / 2;
+            pg = fix_at(v, page, 0x1000);                  /* the whole page in one section: no search for each entry */
             for (k = 0; k < n; k++) {
-                u16 e = *(u16 *)(rel + pos + 8 + 2 * k); u32 type = e >> 12, rva = page + (e & 0xFFF); u8 *t;
+                u16 e = *(u16 *)(rel + pos + 8 + 2 * k); u32 type = e >> 12, o = e & 0xFFF; u8 *t;
                 if (type == 0) continue;                   /* IMAGE_REL_BASED_ABSOLUTE: filler */
                 if (type == 3) {                           /* HIGHLOW */
-                    t = fix_at(&v, rva, 4);
-                    if (!t) { pe_close(&v); return REXPE_ERR_FORMAT; }
+                    t = pg && o <= 0xFFC ? pg + o : fix_at(v, page + o, 4);
+                    if (!t) return REXPE_ERR_FORMAT;
                     if (pass) *(u32 *)t += delta;
                 } else if (type == 1 || type == 2) {       /* HIGH / LOW: one half of the address */
-                    t = fix_at(&v, rva, 2);
-                    if (!t || (type == 1 && (delta & 0xFFFF))) { pe_close(&v); return REXPE_ERR_FORMAT; }
+                    t = fix_at(v, page + o, 2);
+                    if (!t || (type == 1 && (delta & 0xFFFF))) return REXPE_ERR_FORMAT;
                     if (pass) *(u16 *)t = (u16)(*(u16 *)t + (type == 1 ? (delta >> 16) : (delta & 0xFFFF)));
-                } else { pe_close(&v); return REXPE_ERR_FORMAT; }       /* a kind x86 images do not carry */
+                } else return REXPE_ERR_FORMAT;            /* a kind x86 images do not carry */
             }
             pos += bsz;
         }
     }
-    *(u32 *)(v.opt + 28) = (u32)newbase;
-    rc = pe_writeback(&v, path);
-    if (rc == REXPE_OK && changed) *changed = 1;
+    *(u32 *)(v->opt + 28) = newbase;
+    return REXPE_OK;
+}
+
+int rexpe_rebase(const char *path, unsigned long newbase, int *changed)
+{
+    PEV v; int rc; u32 old;
+    if (changed) *changed = 0;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    old = v.is64 ? 0 : *(u32 *)(v.opt + 28);
+    rc = pe_move(&v, (u32)newbase);
+    if (rc == REXPE_OK && old != (u32)newbase) {
+        rc = pe_writeback(&v, path);
+        if (rc == REXPE_OK && changed) *changed = 1;
+    }
     pe_close(&v);
     return rc;
 }
