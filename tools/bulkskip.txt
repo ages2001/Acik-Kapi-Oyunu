@@ -1,9 +1,6 @@
 ; Functions tools/mkbulk.py did not generate, and why (see the script's RULES).
 ; A program importing one of these on a system that lacks it needs a real
 ; implementation in REXSHIM - until then that import stays unresolved there.
-advapi32.dll   A_SHAFinal                                   no prototype in the headers
-advapi32.dll   A_SHAInit                                    no prototype in the headers
-advapi32.dll   A_SHAUpdate                                  no prototype in the headers
 advapi32.dll   AddUsersToEncryptedFile                      int-like result, no uniform convention
 advapi32.dll   AddUsersToEncryptedFileEx                    no prototype in the headers
 advapi32.dll   AuditFree                                    returns void
@@ -156,9 +153,6 @@ advapi32.dll   LsaSetQuotasForAccount                       no prototype in the 
 advapi32.dll   LsaSetSecret                                 no prototype in the headers
 advapi32.dll   LsaSetSecurityObject                         no prototype in the headers
 advapi32.dll   LsaSetSystemAccessAccount                    no prototype in the headers
-advapi32.dll   MD4Final                                     no prototype in the headers
-advapi32.dll   MD4Init                                      no prototype in the headers
-advapi32.dll   MD4Update                                    no prototype in the headers
 advapi32.dll   MSChapSrvChangePassword                      no prototype in the headers
 advapi32.dll   MSChapSrvChangePassword2                     no prototype in the headers
 advapi32.dll   MakeAbsoluteSD2                              no prototype in the headers

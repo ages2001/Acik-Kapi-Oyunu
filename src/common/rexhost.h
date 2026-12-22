@@ -638,6 +638,15 @@ static int rexh_objns(const char *fn)
     for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
     return 0;
 }
+/* shimapi144.c: WinVerifyTrust where WINTRUST.DLL is a runtime DLL of REX */
+static int rexh_trust(const char *fn)
+{
+    char p[MAX_PATH + 16]; int n;
+    if (lstrcmpA(fn, "WinVerifyTrust")) return 0;
+    n = (int)GetSystemDirectoryA(p, MAX_PATH);
+    lstrcpyA(p + (n > 0 ? n : 0), "\\WINTRUST.DLL");
+    return GetFileAttributesA(p) == 0xFFFFFFFFUL;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
@@ -645,6 +654,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
+    if (fn[0] != '#' && rexh_trust(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;

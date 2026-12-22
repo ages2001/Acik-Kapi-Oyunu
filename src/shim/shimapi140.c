@@ -16,6 +16,13 @@
  * (src/loader/rexnone.c).  A name belongs here only when its absence breaks
  * programs that never ask - a tool programs look for before they offer
  * something (PowerShell, DISM) must stay absent.
+ *
+ * The second list is one name long: the root certificates.  Windows keeps
+ * them in the registry; a system without CryptoAPI has none, and then no
+ * signature and no server can be trusted.  The runtime CRYPT32.DLL (ReactOS,
+ * from Wine) also reads them from the file where Unix systems keep them,
+ * "/etc/ssl/certs/ca-certificates.crt": there it finds ROSRT\CACERT.PEM,
+ * Mozilla's list.
  */
 #include <windows.h>
 #include <string.h>
@@ -66,6 +73,17 @@ const char *rexsh_sysfile_a(const char *in, char *out)
     }
     SetLastError(e);
     return in;
+}
+const WCHAR *rexsh_rootcerts(const WCHAR *in, WCHAR *out)          /* in: any name about to be opened (not mapped yet) */
+{
+    static const char U[] = "/etc/ssl/certs/ca-certificates.crt"; char a[MAX_PATH]; int i;
+    if (!in || in[0] != '/') return in;
+    for (i = 0; U[i]; i++) if (in[i] != (WCHAR)U[i]) return in;
+    if (in[i] || !rexdir140(a) || lstrlenA(a) + 20 >= MAX_PATH) return in;
+    lstrcatA(a, "ROSRT\\CACERT.PEM");
+    for (i = 0; a[i]; i++) out[i] = (WCHAR)(BYTE)a[i];
+    out[i] = 0;
+    return out;
 }
 const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out)
 {

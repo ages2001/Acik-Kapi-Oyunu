@@ -110,7 +110,6 @@ HRESULT WINAPI rexg_ScriptShape(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4
 
 /* ---- wintrust.dll ---- */
 LONG WINAPI rexg_WTHelperProvDataFromStateData(DWORD a0) { (void)a0; return (LONG)0x800B0001L /* TRUST_E_PROVIDER_UNKNOWN */; }
-LONG WINAPI rexg_WinVerifyTrust(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x800B0001L /* TRUST_E_PROVIDER_UNKNOWN */; }
 
 /* ---- ws2_32.dll ---- */
 int WINAPI rexg_WSCEnumProtocols(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1; }

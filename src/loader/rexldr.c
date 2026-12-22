@@ -462,6 +462,8 @@ static int rosrt_need(const char *file, const char *rdir, const char *rini, char
     }
     return n;
 }
+static const char *g_ros_force;             /* REXLDR /NEED: this one too, whatever file imports */
+static int g_trust_reg; static char g_trust_dir[MAX_PATH];   /* a WINTRUST.DLL was put beside a program: trust_register() */
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -475,6 +477,10 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            if (g_ros_force && nset < 32 && !rosrt_in(set, nset, g_ros_force)) rex_strlcpy(set[nset++], g_ros_force, 40);
+            /* CRYPT32 loads WINTRUST for the signatures inside files (its
+             * "subject interface packages"), not as an import */
+            if (nset < 32 && rosrt_in(set, nset, "CRYPT32.DLL") && !rosrt_in(set, nset, "WINTRUST.DLL")) rex_strlcpy(set[nset++], "WINTRUST.DLL", 40);
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -534,6 +540,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
+                if (!rex_stricmp(k, "WINTRUST.DLL")) { g_trust_reg = 1; rex_strlcpy(g_trust_dir, dir, MAX_PATH); }
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
@@ -1114,6 +1121,52 @@ static int prep_inplace(const char *instdir, const char *arg)
     return r;
 }
 
+/* REXLDR /NEED <dll> <folder>: a program in <folder> asked at run time for a
+ * runtime DLL of ROSRT\ (LoadLibrary, a delay load; REXCORE's late_ros): it
+ * is put there with the ones it needs.  0: it is there now. */
+static int need_dll(const char *instdir, const char *dll, const char *dir)
+{
+    char src[MAX_PATH], rdir[MAX_PATH], d[MAX_PATH]; rex_tier_t tier = rex_detect_tier();
+    HANDLE m;
+    if (strchr(dll, '\\') || lstrlenA(dll) >= 40) return 2;
+    rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
+    rex_path_join(rdir, dll, src, MAX_PATH);
+    if (GetFileAttributesA(src) == 0xFFFFFFFF) return 2;
+    m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+    if (m) WaitForSingleObject(m, 600000);
+    g_ros_force = dll;
+    deploy_rosrt(instdir, dir, tier, (GetVersion() & 0x80000000UL) != 0, src);
+    g_ros_force = NULL;
+    if (m) { ReleaseMutex(m); CloseHandle(m); }
+    rex_path_join(dir, dll, d, MAX_PATH);
+    ldr_trace("REXLDR /NEED", d, GetFileAttributesA(d), 0);
+    return GetFileAttributesA(d) == 0xFFFFFFFF ? 1 : 0;
+}
+/* The trust provider is found through the registry (which DLL verifies which
+ * kind of signature): WINTRUST registers itself.  Done once on a machine,
+ * when the DLL first went beside a program, with REXRUND in REGSVR32's
+ * place - outside the preparation's mutex, which that REXLDR takes too. */
+static void trust_register(const char *self, const char *instdir)
+{
+    static const char key[] = "Software\\Microsoft\\Cryptography\\Providers\\Trust\\FinalPolicy\\{00AAC56B-CD44-11D0-8CC2-00C04FC295EE}";
+    char cmd[3 * MAX_PATH + 80], rund[MAX_PATH]; HKEY k; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFF;
+    if (!g_trust_reg) return;
+    g_trust_reg = 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS) { RegCloseKey(k); return; }
+    rex_path_join(instdir, "REXRUND.EXE", rund, MAX_PATH);
+    if (GetFileAttributesA(rund) == 0xFFFFFFFF) return;
+    wsprintfA(cmd, "\"%s\" \"%s\" /CALL \"%s\\WINTRUST.DLL\" DllRegisterServer mssip32DllRegisterServer SoftpubDllRegisterServer",
+              self, rund, g_trust_dir);
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    SetEnvironmentVariableA("REX_LDR", self);
+    if (CreateProcessA(self, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 120000);
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    ldr_trace("REXLDR trust provider registered", g_trust_dir, code, 0);
+}
+
 /* REXLDR /SHADOW <file>: a program file a package put into the Windows
  * folder (an INF installs imdisk.exe, imdisk.cpl and its service there).
  * RetroExtender never changes files in the Windows folder; such a file is
@@ -1389,6 +1442,24 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             ExitProcess((UINT)shadow_file(instdir, f));
         }
     }
+    {   /* REXLDR /NEED <dll> "<folder>": called by REXCORE, see need_dll() */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/NEED ", 6) == 0) {
+            char d[64], f[MAX_PATH]; int n = 0, r;
+            p += 6;
+            while (*p == ' ') p++;
+            while (*p && *p != ' ' && n < 63) d[n++] = *p++;
+            d[n] = 0; n = 0;
+            while (*p == ' ') p++;
+            if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) f[n++] = *p++; }
+            else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
+            f[n] = 0;
+            r = need_dll(instdir, d, f);
+            trust_register(self, instdir);
+            ExitProcess((UINT)r);
+        }
+    }
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -1400,7 +1471,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
-            ExitProcess((UINT)prep_inplace(instdir, f));
+            n = prep_inplace(instdir, f);
+            trust_register(self, instdir);
+            ExitProcess((UINT)n);
         }
     }
 
@@ -1469,6 +1542,25 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
     rex_dirname(target, targdir, MAX_PATH);
     rex_strlcpy(base, rex_basename(target), MAX_PATH);
+    if (!rex_stricmp(targdir, instdir) && !rex_stricmp(base, "REXRUND.EXE")) {
+        /* it runs other programs' DLLs, and those load their runtime from
+         * the folder of the running program first: not from RetroExtender's
+         * own (whose copies are for REXLDR and REXCFG), but from a folder of
+         * its own, where the runtime is put and kept up to date like beside
+         * any program (measured on NT 3.1: "memchr could not be located in
+         * NTDLL.DLL" from an MSVCRT.DLL there).  As MSI\MSIEXEC.EXE. */
+        char rd[MAX_PATH], rt[MAX_PATH];
+        rex_path_join(instdir, "RUND", rd, MAX_PATH);
+        CreateDirectoryA(rd, NULL);
+        rex_path_join(rd, base, rt, MAX_PATH);
+        if (!file_newer(rt, target)) {
+            char bk[MAX_PATH];
+            rex_path_join(rd, "_REX\\REXRUND.EXE", bk, MAX_PATH);
+            SetFileAttributesA(rt, FILE_ATTRIBUTE_NORMAL);
+            if (CopyFileA(target, rt, FALSE)) DeleteFileA(bk);
+        }
+        if (GetFileAttributesA(rt) != 0xFFFFFFFFUL) { rex_strlcpy(target, rt, MAX_PATH); rex_strlcpy(targdir, rd, MAX_PATH); }
+    }
 
     /* profile <target>.RXP */
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
@@ -1538,6 +1630,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
 launch:
+    trust_register(self, instdir);
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */

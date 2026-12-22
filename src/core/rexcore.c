@@ -1411,7 +1411,8 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     { L"rundll32", "REXRUND.EXE", 0 }, { L"msiexec", "MSI\\MSIEXEC.EXE", 0 },
     /* a tool of Windows 7 that programs take for granted: not here, and
      * whoever starts it is told so (src/shim/shimapi140.c, rexnone.c) */
-    { L"bcdboot", "REXNONE.EXE", 1 }
+    { L"bcdboot", "REXNONE.EXE", 1 },
+    { L"regsvr32", "REXRUND.EXE", 2 }                /* its /REGSVR32 mode */
 };
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
@@ -1449,8 +1450,8 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         return 0;
     }
     while (*p == ' ' || *p == '\t') p++;
-    if (lstrlenA(ldr) + lstrlenA(rund) + lstrlenW(p) + 8 > cap) return 0;
-    if (g_tools[k].none) {                           /* started as it is: "<REX>\REXNONE.EXE" tool arguments */
+    if (lstrlenA(ldr) + lstrlenA(rund) + lstrlenW(p) + 24 > cap) return 0;
+    if (g_tools[k].none == 1) {                      /* started as it is: "<REX>\REXNONE.EXE" tool arguments */
         WCHAR wr[MAX_PATH];
         MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
         out[0] = '"'; lstrcpyW(out + 1, wr); lstrcatW(out, L"\" "); lstrcatW(out, g_tools[k].name); lstrcatW(out, L" ");
@@ -1463,6 +1464,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         MultiByteToWideChar(CP_ACP, 0, ldr, -1, wl, MAX_PATH);
         MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
         out[0] = '"'; lstrcpyW(out + 1, wl); lstrcatW(out, L"\" \""); lstrcatW(out, wr); lstrcatW(out, L"\" ");
+        if (g_tools[k].none == 2) lstrcatW(out, L"/REGSVR32 ");
         lstrcatW(out, p);
     }
     rexc_trace("CreateProcess: system tool -> RetroExtender's", rund, 0, 0);
@@ -2098,6 +2100,7 @@ static int ll_same(const char *a, const char *b)
     return *a == *b;
 }
 static void follow_pre_dll_a(LPCSTR name, DWORD flags);
+HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name);
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
@@ -2213,6 +2216,65 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
         if (i == 0 || (i == 1 && older_rex(f))) follow_prep_a(f);     /* (not prepared already, and a PE file) */
     }
     LeaveCriticalSection(&cs);
+}
+/* A runtime DLL of RetroExtender's ROSRT folder that the program has not got
+ * beside it, because nothing it is made of imports it: asked for at run time
+ * only (a UPX-packed program's delay loads - Rufus's WINTRUST; REXSHIM's
+ * CryptoAPI, which needs RSAENH).  REXLDR /NEED puts it there; only the ones
+ * of ROSRT.INI's [late] list, bare names or names in the system folder.
+ * OUT: its path beside the program.  0: no such DLL. */
+static int late_ros(const char *name, char *out)
+{
+    char ldr[MAX_PATH], base[48], f[MAX_PATH], cmd[3 * MAX_PATH]; const char *b = name; char *q; int i, n, k;
+    static char tried[16][48]; static int ntried;
+    if (!name || !name[0] || !follow_on()) return 0;
+    if (has_dir_a(name)) {
+        char sd[MAX_PATH]; int sl = (int)GetSystemDirectoryA(sd, MAX_PATH);
+        if (sl <= 0 || sl >= MAX_PATH || rexl_strnicmp(name, sd, sl) || name[sl] != '\\' || has_dir_a(name + sl + 1)) return 0;
+        b = name + sl + 1;
+    }
+    n = lstrlenA(b);
+    if (n < 1 || n > 40) return 0;
+    lstrcpyA(base, b);
+    for (i = 0; i < n && base[i] != '.'; i++) ;
+    if (i == n) lstrcatA(base, ".dll");
+    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return 0;
+    lstrcpyA(f, ldr);
+    for (q = f + lstrlenA(f); q > f && q[-1] != '\\'; q--) ;
+    if ((q - f) + 20 + lstrlenA(base) >= MAX_PATH) return 0;
+    lstrcpyA(q, "ROSRT\\"); lstrcatA(q, base);
+    if (GetFileAttributesA(f) == 0xFFFFFFFFUL) return 0;
+    lstrcpyA(q, "ROSRT\\ROSRT.INI");
+    if (GetPrivateProfileIntA("late", base, 0, f) == 0) return 0;
+    k = (int)GetModuleFileNameA(NULL, out, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH) return 0;
+    while (k > 0 && out[k - 1] != '\\') k--;
+    if (k + lstrlenA(base) >= MAX_PATH) return 0;
+    lstrcpyA(out + k, base);
+    if (GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+    for (i = 0; i < ntried; i++) if (!lstrcmpiA(tried[i], base)) return 0;            /* once per process */
+    if (ntried < 16) lstrcpyA(tried[ntried++], base);
+    {
+        typedef BOOL (WINAPI *CPA)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCSTR, LPSTARTUPINFOA, LPPROCESS_INFORMATION);
+        CPA cpa = (CPA)p_GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA"); STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL; char d[MAX_PATH];
+        lstrcpyA(d, out); d[k > 3 ? k - 1 : k] = 0;
+        wsprintfA(cmd, "\"%s\" /NEED %s \"%s\"", ldr, base, d);
+        memset(&si, 0, sizeof si); si.cb = sizeof si;
+        if (cpa && cpa(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+            WaitForSingleObject(pi.hProcess, 300000UL);
+            GetExitCodeProcess(pi.hProcess, &code);
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        }
+        rexc_trace("REXLDR /NEED", out, code, 0);
+    }
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;
+}
+/* for REXSHIM (its CryptoAPI and RSAENH.DLL): the runtime DLL, loaded */
+HMODULE WINAPI rexc_NeedDll(LPCSTR name)
+{
+    char p[MAX_PATH]; HMODULE m = GetModuleHandleA(name);
+    if (m) return m;
+    return late_ros(name, p) ? rexc_LoadLibraryA(p) : NULL;
 }
 /* A ReactOS runtime DLL REX put beside the program under its alias name
  * (RX + six letters of the name: the system has an older DLL of the real
@@ -2361,6 +2423,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = real(name, h, f2 & 3);
         if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
+        if (!r && !(f2 & 2)) { char lt[MAX_PATH]; if (late_ros(name, lt)) r = real(lt, h, f2 & 1); }
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
@@ -2471,6 +2534,10 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k] && follow_dll_a(a8)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); if (!r) e = GetLastError(); }
+            if (!r && !name[k] && !(f2 & 2)) {
+                char lt[MAX_PATH]; WCHAR lw[MAX_PATH];
+                if (late_ros(a8, lt)) { for (k = 0; lt[k]; k++) lw[k] = (WCHAR)(BYTE)lt[k]; lw[k] = 0; r = real(lw, h, f2 & 1); k = 0; while (name[k] && k < MAX_PATH - 1 && name[k] < 128) k++; }
+            }
             if (!r && !name[k]) r = ll_standin(a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
         }

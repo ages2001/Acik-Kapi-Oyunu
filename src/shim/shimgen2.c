@@ -85,32 +85,10 @@ BOOL WINAPI rexb_CredUnprotectA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4
 BOOL WINAPI rexb_CredUnprotectW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CredUnprotectW); return FALSE; }
 BOOL WINAPI rexb_CredWriteDomainCredentialsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CredWriteDomainCredentialsA); return FALSE; }
 BOOL WINAPI rexb_CredWriteDomainCredentialsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CredWriteDomainCredentialsW); return FALSE; }
-BOOL WINAPI rexb_CryptContextAddRef(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CryptContextAddRef); return FALSE; }
-BOOL WINAPI rexb_CryptDecrypt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptDecrypt); return FALSE; }
-BOOL WINAPI rexb_CryptDeriveKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CryptDeriveKey); return FALSE; }
-BOOL WINAPI rexb_CryptDuplicateKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CryptDuplicateKey); return FALSE; }
-BOOL WINAPI rexb_CryptEncrypt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CryptEncrypt); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProviderTypesA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptEnumProviderTypesA); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProviderTypesW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptEnumProviderTypesW); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProvidersA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptEnumProvidersA); return FALSE; }
-BOOL WINAPI rexb_CryptEnumProvidersW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptEnumProvidersW); return FALSE; }
-BOOL WINAPI rexb_CryptExportKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptExportKey); return FALSE; }
-BOOL WINAPI rexb_CryptGenKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CryptGenKey); return FALSE; }
-BOOL WINAPI rexb_CryptGetDefaultProviderA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CryptGetDefaultProviderA); return FALSE; }
-BOOL WINAPI rexb_CryptGetDefaultProviderW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CryptGetDefaultProviderW); return FALSE; }
-BOOL WINAPI rexb_CryptGetKeyParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CryptGetKeyParam); return FALSE; }
-BOOL WINAPI rexb_CryptGetProvParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_CryptGetProvParam); return FALSE; }
-BOOL WINAPI rexb_CryptGetUserKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CryptGetUserKey); return FALSE; }
-BOOL WINAPI rexb_CryptHashSessionKey(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CryptHashSessionKey); return FALSE; }
-BOOL WINAPI rexb_CryptImportKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptImportKey); return FALSE; }
-BOOL WINAPI rexb_CryptSetKeyParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CryptSetKeyParam); return FALSE; }
-BOOL WINAPI rexb_CryptSetProvParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CryptSetProvParam); return FALSE; }
 BOOL WINAPI rexb_CryptSetProviderA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CryptSetProviderA); return FALSE; }
 BOOL WINAPI rexb_CryptSetProviderExA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CryptSetProviderExA); return FALSE; }
 BOOL WINAPI rexb_CryptSetProviderExW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CryptSetProviderExW); return FALSE; }
 BOOL WINAPI rexb_CryptSetProviderW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CryptSetProviderW); return FALSE; }
-BOOL WINAPI rexb_CryptSignHashA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptSignHashA); return FALSE; }
-BOOL WINAPI rexb_CryptVerifySignatureW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_CryptVerifySignatureW); return FALSE; }
 BOOL WINAPI rexb_DecryptFileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DecryptFileA); return FALSE; }
 BOOL WINAPI rexb_DecryptFileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_DecryptFileW); return FALSE; }
 DWORD WINAPI rexb_EnableTrace(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 120; }
