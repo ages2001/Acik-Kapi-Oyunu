@@ -2047,10 +2047,43 @@ static int lfn_search_a(const char *name, char *out)
     }
     return 0;
 }
+/* DLLs loaded by a path with a long name (NT 3.1's FAT: under the short one).
+ * Loaded, a DLL answers to its bare name wherever its file is: WPF loads
+ * "...\v3.0\WPF\wpfgfx_v0300.dll" and then calls into "wpfgfx_v0300.dll",
+ * which was looked for in vain (System.DllNotFoundException). */
+static struct { char *name, *file; HMODULE m; } g_long[64]; static int g_nlong;
+static const char *base_a(const char *n) { const char *b = n; for (; *n; n++) if (*n == '\\' || *n == '/' || *n == ':') b = n + 1; return b; }
+static void long_note(const char *asked, HMODULE m)       /* a load by path has worked */
+{
+    char f[MAX_PATH]; const char *b = base_a(asked), *fb; int i, k, dot = 0; char *p;
+    if (!m || b == asked || !*b || !GetModuleFileNameA(m, f, MAX_PATH)) return;
+    for (fb = base_a(f), i = 0; fb[i] && fb[i] != '~'; i++) ;
+    if (!fb[i] || !lstrcmpiA(fb, b)) return;                 /* not under a short name */
+    for (i = 0; b[i]; i++) if (b[i] == '.') dot = 1;
+    if (i > 200) return;
+    for (k = 0; k < g_nlong; k++) if (g_long[k].m == m && !rexl_strnicmp(g_long[k].name, b, i)) return;
+    for (k = 0; k < g_nlong; k++) { char t[MAX_PATH]; if (!GetModuleFileNameA(g_long[k].m, t, MAX_PATH) || lstrcmpiA(t, g_long[k].file)) break; }     /* one that has gone */
+    if (k == 64) return;
+    p = (char *)HeapAlloc(GetProcessHeap(), 0, (DWORD)(i + 5 + lstrlenA(f) + 1)); if (!p) return;
+    lstrcpyA(p, b); if (!dot) lstrcatA(p, ".dll");
+    g_long[k].name = p; p += lstrlenA(p) + 1; lstrcpyA(p, f); g_long[k].file = p; g_long[k].m = m;
+    if (k == g_nlong) g_nlong++;
+}
+static HMODULE long_loaded(const char *n)                 /* by its bare name, with or without ".dll" */
+{
+    int i, k, dot = 0; for (i = 0; n[i]; i++) if (n[i] == '.') dot = 1;
+    for (k = 0; k < g_nlong; k++) {
+        const char *l = g_long[k].name; char t[MAX_PATH];
+        if (rexl_strnicmp(l, n, i) || (dot ? l[i] != 0 : lstrcmpiA(l + i, ".dll") != 0)) continue;
+        if (GetModuleFileNameA(g_long[k].m, t, MAX_PATH) && !lstrcmpiA(t, g_long[k].file)) return g_long[k].m;
+    }
+    return NULL;
+}
 /* the module a long name means: loaded from the file with its short name */
 static HMODULE lfn_module(const char *n)
 {
     char sp[MAX_PATH * 2], f[MAX_PATH]; const char *b; HMODULE m;
+    if (!has_dir_a(n) && (m = long_loaded(n)) != NULL) return m;
     if (has_dir_a(n) ? !lfn_a(n, sp) : !lfn_search_a(n, sp)) return NULL;
     for (b = sp + lstrlenA(sp); b > sp && b[-1] != '\\'; b--) ;
     m = GetModuleHandleA(b);
@@ -3767,6 +3800,14 @@ static HMODULE api_set_31(LPCSTR asked, DWORD f)
     DWORD v = GetVersion();
     return !(f & 0x62) && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && api_set_a(asked) ? ll_standin(asked, f) : NULL;
 }
+/* the file of a DLL that is loaded and known by this bare long name (long_note) */
+static int lfn_loaded_a(const char *n, char *out)
+{
+    DWORD e = GetLastError(), k; HMODULE m = g_nlong ? long_loaded(n) : NULL;
+    k = m ? GetModuleFileNameA(m, out, MAX_PATH) : 0;
+    SetLastError(e);
+    return k && k < MAX_PATH;
+}
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -3795,7 +3836,8 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         /* the ReactOS DLL beside the program, also for a system folder path
          * the system has no file for (after LOAD_LIBRARY_SEARCH_SYSTEM32 above) */
         name = ros_alias_a(name, f, abuf);
-        if (name && (has_dir_a(name) ? lfn_dll_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
+        if (name && !has_dir_a(name) && !(f & 0x62) && lfn_loaded_a(name, lb)) name = lb;     /* one that is loaded already, by its long name */
+        else if (name && (has_dir_a(name) ? lfn_dll_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
@@ -3812,6 +3854,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); fcx_tell(fx); SetLastError(e); } }
+        if (r && asked && !(f & 0x62)) long_note(asked, r);
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
@@ -4040,7 +4083,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             char an[MAX_PATH], lb[MAX_PATH * 2]; int i;
             for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
             an[i] = 0;
-            if (!name[i] && (has_dir_a(an) ? lfn_dll_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) {
+            if (!name[i] && ((!has_dir_a(an) && !(f & 0x62) && lfn_loaded_a(an, lb)) || (has_dir_a(an) ? lfn_dll_a(an, lb) : lfn_search_a(an, lb))) && lstrlenA(lb) < MAX_PATH) {
                 for (i = 0; lb[i]; i++) nbuf[i] = (WCHAR)(BYTE)lb[i];
                 nbuf[i] = 0; name = nbuf;
             }
@@ -4090,6 +4133,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); fcx_tell(fx); SetLastError(e); }
         }
         pre_free(&pre);
+        if (r && asked[0] && !(f & 0x62)) long_note(asked, r);
         return (f & 0x22) ? r : shadow_of(r);
     }
 }

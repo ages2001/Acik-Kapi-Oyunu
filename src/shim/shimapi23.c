@@ -72,12 +72,14 @@ static void small23(LOGFONTA *lf)
         memset(lf, 0, sizeof *lf);
         GetObjectA(GetStockObject(ANSI_VAR_FONT), sizeof *lf, lf);
     }
+    if (!lf->lfWeight) lf->lfWeight = FW_NORMAL;       /* NT 3.1 leaves it at "any"; WPF takes 1 to 999 only */
 }
 /* the system font: captions and menus of a system without NONCLIENTMETRICS */
 static void big23(LOGFONTA *lf)
 {
     memset(lf, 0, sizeof *lf);
     GetObjectA(GetStockObject(SYSTEM_FONT), sizeof *lf, lf);
+    if (!lf->lfWeight) lf->lfWeight = FW_NORMAL;
 }
 static int get23(UINT a, int def)
 {
