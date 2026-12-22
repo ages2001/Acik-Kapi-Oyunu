@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "rex.h"
+#include "rexwide9.h"
 #include "rexpid.h"
 #include "rexlegacy.h"
 #include "rexini.h"
@@ -1030,9 +1031,12 @@ static void install_hooks(void)
  *                fill, 16-byte aligned) in every thread, existing and
  *                future ones.
  *   Windows 9x   that vector is the thread's TlsAlloc array: the index is a
- *                TlsAlloc slot and the block its value.  Threads that
- *                existed before the DLL was loaded - other than the one
- *                loading it - have no block.
+ *                TlsAlloc slot and the block its value, written for every
+ *                thread REXCORE was told of.  Windows 95 refuses a DLL with
+ *                a TLS directory in LoadLibrary, so REXLDR has put the
+ *                directory's address where its loader does not look
+ *                (rexpe_tls_hide) - also for DLLs that come with the
+ *                process; those are REXCORE's too, then.
  * The module's TLS callbacks are called as a loader with TLS support does.
  * Modules that were there when the process started are the loader's own and
  * are left alone.  x86 only.
@@ -1061,15 +1065,19 @@ static RX_TLSMOD g_tls_mod[TLS_DYN];
 static RX_TLSTHR *g_tls_thr, *g_tls_dead;
 static DWORD g_tls_slot = 0xFFFFFFFFUL;      /* TlsAlloc: this thread's RX_TLSTHR */
 
-static const RX_TLSDIR *tls_dir(HMODULE m)
+/* *kind: 0 the loader sees it, 1 hidden from it, 2 hidden and nobody uses the storage (callbacks only) */
+static const RX_TLSDIR *tls_dir2(HMODULE m, int *kind)
 {
     BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS *nt; DWORD rva;
+    *kind = 0;
     if (!b || IsBadReadPtr(b, 0x40) || *(WORD *)b != IMAGE_DOS_SIGNATURE) return NULL;
     nt = (IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C));
     if (IsBadReadPtr(nt, sizeof *nt) || nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.NumberOfRvaAndSizes <= 9) return NULL;
     rva = nt->OptionalHeader.DataDirectory[9].VirtualAddress;
+    if (!rva && (rva = nt->OptionalHeader.DataDirectory[9].Size) != 0) { *kind = (rva & 0x80000000UL) ? 2 : 1; rva &= 0x7FFFFFFFUL; }
     return rva ? (const RX_TLSDIR *)(b + rva) : NULL;
 }
+static const RX_TLSDIR *tls_dir(HMODULE m) { int k; return tls_dir2(m, &k); }
 static void tls_free_block(void *al) { if (al) HeapFree(GetProcessHeap(), 0, ((void **)al)[-1]); }
 /* thread t's block for module slot i (g_tls_cs held) */
 static void tls_block(RX_TLSTHR *t, int i)
@@ -1083,7 +1091,7 @@ static void tls_block(RX_TLSTHR *t, int i)
     ((void **)al)[-1] = raw;
     if (d->end > d->start) memcpy(al, (const void *)(ULONG_PTR)d->start, d->end - d->start);
     t->blk[i] = al;
-    if (g_tls_9x) { if (t->tid == GetCurrentThreadId()) TlsSetValue(g_tls_mod[i].index, al); }
+    if (g_tls_9x && t->tid == GetCurrentThreadId()) TlsSetValue(g_tls_mod[i].index, al);
     else if (t->vec) t->vec[g_tls_mod[i].index] = al;
 }
 static void tls_thread_attach(void)
@@ -1103,7 +1111,7 @@ static void tls_thread_attach(void)
             tls_setvec(nv);
             t->vec = nv;
         }
-    }
+    } else t->vec = tls_vec();
     EnterCriticalSection(&g_tls_cs);
     for (i = 0; i < TLS_DYN; i++) if (g_tls_mod[i].live) tls_block(t, i);
     t->next = g_tls_thr; g_tls_thr = t;
@@ -1144,7 +1152,7 @@ static void tls_startup(void)
         if (mi.State == MEM_COMMIT && mi.AllocationBase == mi.BaseAddress && !IsBadReadPtr(mi.BaseAddress, 0x40) &&
             *(WORD *)mi.BaseAddress == IMAGE_DOS_SIGNATURE) {
             if (g_tls_nstart < 256) g_tls_start[g_tls_nstart++] = (HMODULE)mi.BaseAddress;
-            if (tls_dir((HMODULE)mi.BaseAddress)) n++;
+            { int k; if (tls_dir2((HMODULE)mi.BaseAddress, &k) && !k) n++; }
         }
         p = (BYTE *)mi.BaseAddress + mi.RegionSize;
     }
@@ -1169,11 +1177,12 @@ static void tls_startup(void)
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
 {
 #ifndef _WIN64
-    const RX_TLSDIR *d; int i, slot = -1; RX_TLSTHR *t;
+    const RX_TLSDIR *d; int i, slot = -1, kind; RX_TLSTHR *t;
     if (!g_tls_ready) return;
-    for (i = 0; i < g_tls_nstart; i++) if (g_tls_start[i] == m) return;          /* the loader's own */
-    d = tls_dir(m);
+    d = tls_dir2(m, &kind);
     if (!d) return;
+    if (!kind) for (i = 0; i < g_tls_nstart; i++) if (g_tls_start[i] == m) return;          /* the loader's own */
+    if (kind == 2) goto calls;
     EnterCriticalSection(&g_tls_cs);
     for (i = 0; i < TLS_DYN; i++) if (g_tls_mod[i].live && g_tls_mod[i].mod == m) { slot = i; break; }
     if (reason == DLL_PROCESS_ATTACH) {
@@ -1203,6 +1212,7 @@ __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID re
         if (!t) tls_thread_attach();                      /* a thread REXCORE was not told of */
         else if (!t->blk[slot]) { EnterCriticalSection(&g_tls_cs); tls_block(t, slot); LeaveCriticalSection(&g_tls_cs); }
     }
+calls:
     if (d->callbacks) {
         RX_TLSCB *cb = (RX_TLSCB *)(ULONG_PTR)d->callbacks;
         while (!IsBadReadPtr(cb, sizeof *cb) && *cb) { (*cb)(m, reason, resv); cb++; }
@@ -1458,6 +1468,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         tls_off_zero();
+#ifndef _WIN64
+        rexw9_bind(inst);       /* Windows 9x: working *W functions for REXCORE's own calls */
+#endif
         load_profile(inst);
         perm_modules();
         later_env();
@@ -4477,6 +4490,13 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
             if (!real) real = (REX_CCI)GetProcAddress(g_shim, "CoCreateInstance");   /* no OLE32: NT 3.1 */
         }
         init = 1;
+    }
+    if ((GetVersion() & 0x80000000UL) && own && !outer && out && clsid && clsid->Data1 == 0x00021401UL && clsid->Data4[0] == 0xC0) {
+        /* CLSID_ShellLink on Windows 9x: the shell's object has no
+         * IShellLinkW; REXSHIM's works through it (shimapi51.c) */
+        HRESULT h2 = own(clsid, iid, out);
+        if (h2 >= 0) return h2;
+        *out = NULL;
     }
     hr = real ? real(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
     if (hr < 0 && own && !outer && out) {

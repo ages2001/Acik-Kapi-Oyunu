@@ -62,3 +62,4 @@ tptest
 pingtest
 btntest
 v6test ws2_32.lib
+dbgrun
