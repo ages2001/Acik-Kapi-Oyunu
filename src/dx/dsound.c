@@ -6,11 +6,12 @@
  * blocks and keeps a few of them queued at waveOut.  Buffers are memory, 8 or
  * 16 bits, mono or stereo, any rate from 100 to 200000 Hz (linear
  * interpolation), with volume, pan, frequency, looping, duplicates, position
- * notifications.  The play cursor is what has been heard (the block that
+ * notifications.  A buffer with DSBCAPS_CTRLFX can have effects (dsfx.c): they
+ * work on a copy of its sound, just before that is mixed.  The play cursor is what has been heard (the block that
  * waveOut finished last), the write cursor what has been mixed.
  *
- * 3D buffers and the listener: ds3d.c.  Not there, and said so: effects,
- * recording, property sets.
+ * 3D buffers and the listener: ds3d.c.  Not there, and said so: recording,
+ * property sets.
  *
  * The waveOut devices are asked for 44.1 kHz stereo first and for less when
  * they refuse.  (The finished blocks are found by looking, not by a callback:
@@ -65,6 +66,21 @@ static void name(const void *p, DWORD pos, DWORD frac, DWORD step, DWORD last, D
 }
 KERNEL(mix8m, S8, 1) KERNEL(mix8s, S8, 2) KERNEL(mix16m, S16, 1) KERNEL(mix16s, S16, 2)
 
+typedef struct DSFXE { GUID cls; void *mo, *ip; } DSFXE;
+HRESULT rx_fx_ask(void *mo, const GUID *id, void **o); void rx_fx_close(void *mo, void *ip); void rx_fx_run(void *ip, BYTE *d, DWORD n);                /* dsfx.c */
+HRESULT rx_fx_open(const GUID *cls, WAVEFORMATEX *w, void **mo, void **ip);
+/* the next frames (need of them from the present place on) go through the effects */
+static void feed(DSBUF *b, DWORD fr, long need)
+{
+    DWORD a = b->wf.nBlockAlign, at, k; int i;
+    if (!b->loop && need > (long)(fr - b->pos)) need = (long)(fr - b->pos);
+    while (b->fxahead < need) {
+        at = (b->pos + (DWORD)b->fxahead) % fr; k = RX_MIN((DWORD)(need - b->fxahead), fr - at);
+        memcpy(b->fxd + at * a, b->mem->d + at * a, k * a);
+        for (i = 0; i < b->nfx; i++) rx_fx_run(b->fx[i].ip, b->fxd + at * a, k * a);
+        b->fxahead += (long)k;
+    }
+}
 static void mix(DSBUF *b, int *acc, int n, int mute)
 {
     DWORD fr = b->size / b->wf.nBlockAlign, step = (DWORD)(((double)b->freq * b->pitch / g_of.nSamplesPerSec) * 65536.0 + 0.5);
@@ -74,12 +90,13 @@ static void mix(DSBUF *b, int *acc, int n, int mute)
         int k = left >= n ? n : (int)left;
         if ((double)k * step + b->frac < (double)(fr - b->pos) * 65536.0 && k < n) k++;
         if (k < 1) k = 1;
+        if (b->nfx) feed(b, fr, (long)(((double)b->frac + (double)k * step) / 65536.0) + 2);
         if (!mute && (b->lv || b->rv))
             (b->wf.wBitsPerSample == 8 ? b->wf.nChannels == 2 ? mix8s : mix8m : b->wf.nChannels == 2 ? mix16s : mix16m)
-                (b->mem->d, b->pos, b->frac, step, fr - 1, b->loop ? 0 : fr - 1, b->lv, b->rv, acc, k);
-        {   double e = (double)b->pos * 65536.0 + b->frac + (double)k * step; b->pos = (DWORD)(e / 65536.0); b->frac = (DWORD)(e - b->pos * 65536.0); }
+                (b->nfx ? b->fxd : b->mem->d, b->pos, b->frac, step, fr - 1, b->loop ? 0 : fr - 1, b->lv, b->rv, acc, k);
+        {   double e = (double)b->pos * 65536.0 + b->frac + (double)k * step; DWORD was = b->pos; b->pos = (DWORD)(e / 65536.0); b->frac = (DWORD)(e - b->pos * 65536.0); b->fxahead -= (long)(b->pos - was); if (b->fxahead < 0) b->fxahead = 0; }
         acc += 2 * k; n -= k;
-        if (b->pos >= fr) { if (b->loop) b->pos %= fr; else { b->play = 0; b->pos = 0; b->frac = 0; b->endq = g_queued + 1; } }
+        if (b->pos >= fr) { if (b->loop) b->pos %= fr; else { b->play = 0; b->pos = 0; b->frac = 0; b->fxahead = 0; b->endq = g_queued + 1; } }
     }
 }
 static DWORD g_fpid;                             /* whose window is in front */
@@ -210,6 +227,7 @@ static DSBUF *buf_new(DSDEV *d, DWORD flags, DWORD size, const WAVEFORMATEX *f, 
     enter(); b->next = g_bufs; g_bufs = b; leave();
     return b;
 }
+static void fx_drop(DSFXE *e, int n, BYTE *d) { int i; for (i = 0; i < n; i++) rx_fx_close(e[i].mo, e[i].ip); rx_free(e); rx_free(d); }
 static void buf_free(DSBUF *b)
 {
     DSBUF **p;
@@ -217,6 +235,7 @@ static void buf_free(DSBUF *b)
     for (p = &g_bufs; *p; p = &(*p)->next) if (*p == b) { *p = b->next; break; }
     if (b->dev && b->dev->prim == b) b->dev->prim = NULL;
     leave();
+    if (b->nfx) fx_drop(b->fx, b->nfx, b->fxd);
     if (!rexl_add(&b->mem->ref, -1)) rx_free(b->mem);
     rx_free(b->ntf); rx_free(b);
 }
@@ -287,10 +306,11 @@ static DSAPI b_Lock(IDirectSoundBuffer8 *T, DWORD at, DWORD n, LPVOID *p1, LPDWO
     *p1 = b->mem->d + at; *n1 = k;
     if (p2) *p2 = k < n ? b->mem->d : NULL;
     if (n2) *n2 = k < n && p2 ? n - k : 0;
+    b->locked++;
     return DS_OK;
 }
-static DSAPI b_Unlock(IDirectSoundBuffer8 *T, LPVOID p1, DWORD n1, LPVOID p2, DWORD n2) { (void)T; (void)p1; (void)n1; (void)p2; (void)n2; return DS_OK; }
-static void set_pos(DSBUF *b, DWORD frame) { int i; b->pos = b->heard = frame; b->frac = 0; b->endq = 0; for (i = 0; i < NBLK; i++) b->at[i] = frame; }
+static DSAPI b_Unlock(IDirectSoundBuffer8 *T, LPVOID p1, DWORD n1, LPVOID p2, DWORD n2) { B(T); (void)p1; (void)n1; (void)p2; (void)n2; if (b->locked) b->locked--; return DS_OK; }
+static void set_pos(DSBUF *b, DWORD frame) { int i; b->pos = b->heard = frame; b->frac = 0; b->fxahead = 0; b->endq = 0; for (i = 0; i < NBLK; i++) b->at[i] = frame; }
 static DSAPI b_Play(IDirectSoundBuffer8 *T, DWORD r1, DWORD pr, DWORD fl)
 {
     B(T); (void)r1; (void)pr;
@@ -352,9 +372,37 @@ static DSAPI b_SetFrequency(IDirectSoundBuffer8 *T, DWORD v)
     return DS_OK;
 }
 static DSAPI b_Restore(IDirectSoundBuffer8 *T) { (void)T; return DS_OK; }
-static DSAPI b_SetFX(IDirectSoundBuffer8 *T, DWORD n, LPDSEFFECTDESC e, LPDWORD r) { (void)T; (void)n; (void)e; (void)r; rx_once("DirectSound: effects"); return n ? DSERR_FXUNAVAILABLE : DSERR_CONTROLUNAVAIL; }
-static DSAPI b_AcquireResources(IDirectSoundBuffer8 *T, DWORD f, DWORD n, LPDWORD r) { (void)T; (void)f; (void)n; (void)r; return DS_OK; }
-static DSAPI b_GetObjectInPath(IDirectSoundBuffer8 *T, REFGUID a, DWORD i, REFGUID r, LPVOID *o) { (void)T; (void)a; (void)i; (void)r; if (o) *o = NULL; return DSERR_OBJECTNOTFOUND; }
+/* the effects in their order (what is answered when: Wine's tests on Windows) */
+static DSAPI b_SetFX(IDirectSoundBuffer8 *T, DWORD n, LPDSEFFECTDESC e, LPDWORD r)
+{
+    B(T); DSFXE *f = NULL, *of; BYTE *d = NULL, *od; DWORD i, k; HRESULT h = DS_OK; int on;
+    if (n ? !e : e || r) return DSERR_INVALIDPARAM;
+    if (!(b->flags & DSBCAPS_CTRLFX)) return DSERR_CONTROLUNAVAIL;
+    if (b->play || b->locked) return DSERR_INVALIDCALL;
+    for (i = 0; i < n; i++) if (e[i].dwSize != sizeof *e) return DSERR_INVALIDPARAM;
+    if (r) for (i = 0; i < n; i++) r[i] = DSFXR_UNKNOWN;
+    if (n && ((f = (DSFXE *)rx_alloc(n * sizeof *f)) == NULL || (d = (BYTE *)rx_alloc(b->size)) == NULL)) { rx_free(f); return DSERR_OUTOFMEMORY; }
+    for (i = 0; i < n; i++) {
+        f[i].cls = e[i].guidDSFXClass;
+        h = (e[i].dwFlags & (DSFX_LOCHARDWARE | DSFX_LOCSOFTWARE)) == DSFX_LOCHARDWARE ? DSERR_FXUNAVAILABLE : rx_fx_open(&f[i].cls, &b->wf, &f[i].mo, &f[i].ip);
+        if (h != DS_OK) break;
+        if (r) r[i] = DSFXR_PRESENT;
+    }
+    if (h != DS_OK) { rx_log("sound: effect %08lX: %08lX", e[i].guidDSFXClass.Data1, h); fx_drop(f, (int)i, d); f = NULL; d = NULL; n = 0; }
+    else if (r) for (k = 0; k < n; k++) r[k] = DSFXR_LOCSOFTWARE;
+    enter(); of = b->fx; od = b->fxd; on = b->nfx; b->fx = f; b->fxd = d; b->nfx = (int)n; b->fxahead = 0; leave();
+    if (on) fx_drop(of, on, od);
+    return h;
+}
+static DSAPI b_AcquireResources(IDirectSoundBuffer8 *T, DWORD f, DWORD n, LPDWORD r) { B(T); DWORD i; (void)f; if (n && (!r || n != (DWORD)b->nfx)) return DSERR_INVALIDPARAM; for (i = 0; i < n; i++) r[i] = DSFXR_LOCSOFTWARE; return DS_OK; }
+static DSAPI b_GetObjectInPath(IDirectSoundBuffer8 *T, REFGUID a, DWORD i, REFGUID r, LPVOID *o)
+{
+    static const GUID all = { 0xAA114DE5, 0xC262, 0x4169, { 0xA1, 0xC8, 0x23, 0xD6, 0x98, 0xCC, 0x73, 0xB5 } };
+    B(T); int k;
+    if (!o) return DSERR_INVALIDPARAM;
+    for (k = 0; k < b->nfx; k++) if ((is(a, &all) || is(a, &b->fx[k].cls)) && !i--) return rx_fx_ask(b->fx[k].mo, r, o);
+    return DSERR_OBJECTNOTFOUND;
+}
 static const IDirectSoundBuffer8Vtbl g_bvt = { b_QI, b_AddRef, b_Release, b_GetCaps, b_GetCurrentPosition, b_GetFormat, b_GetVolume, b_GetPan, b_GetFrequency, b_GetStatus, b_Initialize, b_Lock, b_Play,
     b_SetCurrentPosition, b_SetFormat, b_SetVolume, b_SetPan, b_SetFrequency, b_Stop, b_Unlock, b_Restore, b_SetFX, b_AcquireResources, b_GetObjectInPath };
 
@@ -427,11 +475,10 @@ static DSAPI d_CreateSoundBuffer(IDirectSound8 *T, LPCDSBUFFERDESC e, LPDIRECTSO
     if (u) return DSERR_NOAGGREGATION;
     if (!d->init) return DSERR_UNINITIALIZED;
     if (!e || (e->dwSize != sizeof(DSBUFFERDESC) && e->dwSize != sizeof(DSBUFFERDESC1))) return DSERR_INVALIDPARAM;
-    if (e->dwFlags & DSBCAPS_CTRLFX) { rx_once("DirectSound: effects"); return DSERR_CONTROLUNAVAIL; }
     if (d->v8 && (e->dwFlags & DSBCAPS_CTRL3D) && (e->dwFlags & DSBCAPS_CTRLPAN)) return DSERR_INVALIDPARAM;       /* (up to version 7 both, and stereo, are let through) */
     if (e->dwFlags & DSBCAPS_PRIMARYBUFFER) {
         static const WAVEFORMATEX pf = { WAVE_FORMAT_PCM, 2, 22050, 88200, 4, 16, 0 };
-        if (e->lpwfxFormat || e->dwBufferBytes) return DSERR_INVALIDPARAM;
+        if (e->lpwfxFormat || e->dwBufferBytes || (e->dwFlags & DSBCAPS_CTRLFX)) return DSERR_INVALIDPARAM;
         if (d->prim) { d->prim->flags |= e->dwFlags; b_AddRef((IDirectSoundBuffer8 *)d->prim); *o = (LPDIRECTSOUNDBUFFER)d->prim; return DS_OK; }
         b = buf_new(d, e->dwFlags, 32768, &pf, NULL);
         if (!b) return DSERR_OUTOFMEMORY;
