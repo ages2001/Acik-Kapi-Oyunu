@@ -5460,6 +5460,8 @@ RtlIsValidLocaleName                     rexn_RtlIsValidLocaleName
 RtlGetNativeSystemInformation            rex_RtlGetNativeSystemInformation
 # shimapi247.c: small answers of 9x: the user's name without a logon
 GetUserNameA                             rex_GetUserNameA
+# shimapi247.c: small answers of 9x
+GetLogicalDriveStringsA                  rex_GetLogicalDriveStringsA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

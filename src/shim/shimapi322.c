@@ -22,6 +22,12 @@
  * its drive letter answers with; a disk without a letter gets the number that
  * is left, when only one is.  Nothing is made up: what no entry says is not
  * there.
+ *
+ * USB: with the WINUSB driver the registry has "WINUSB\VID_46F4&PID_0001\B00D03F0P1"
+ * of the class DiskDrive and no maker, product or letter; the driver itself knows
+ * them (shimapi323.c).  Its devices are listed as Windows 2000 lists USB devices,
+ * a stick as "USBSTOR\DISK&VEN_...&PROD_...\<serial number>&0" below its device:
+ * what programs look at to tell a stick from a hard disk.
  */
 #include <windows.h>
 #include <string.h>
@@ -32,6 +38,8 @@
 
 #ifdef _WIN64
 void dv9x_scan(void) { }
+int dv9x_pci(int bus, int dev, int fn) { (void)bus; (void)dev; (void)fn; return -1; }
+int dv9x_fact(int disk, DVFACT *f) { (void)disk; (void)f; return 0; }
 #else
 HANDLE WINAPI rex_CreateFileA(LPCSTR n, DWORD a, DWORD sh, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD f, HANDLE t);
 BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD c, LPVOID in, DWORD ni, LPVOID out, DWORD no, LPDWORD r, LPOVERLAPPED o);
@@ -43,6 +51,7 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 #define RW322 (FILE_SHARE_READ | FILE_SHARE_WRITE)
 typedef struct { char id[260], up[260]; int node; } PR322;                 /* its name, and the same as a child's instance begins with */
 static PR322 *g_p; static int g_np;
+static struct { char name[100]; } g_wu[24]; static int g_nwu;            /* entries of WINUSB's */
 
 static int str322(HKEY k, const char *name, char *out, DWORD cap)
 {
@@ -78,11 +87,13 @@ static int disk322(int letter, int *part)
     rex_CloseHandle(h);
     return d;
 }
+static int inst322(const char *id, const char *w) { int i, k = 0; for (i = 0; id[i]; i++) if (id[i] == '\\') k = i + 1; return begins322(id + k, w); }
 /* one present device: its entry NAME in HKLM\Enum */
-static void one322(const char *name)
+static void one322(const char *name, int usb)
 {
     HKEY k; char b[600], cl[40], man[40], prod[60], let[40]; int i, neu, kind = DV_OTHER, n, c, floppy = begins322(name, "FLOP\\"); DVNODE *d; PR322 *p;
     if (g_np == MAX322 || lstrlenA(name) >= 250) return;
+    if (!usb && (begins322(name, "WINUSB\\") || inst322(name, "WINUSB&"))) { if (g_nwu < 24 && lstrlenA(name) < 100) lstrcpyA(g_wu[g_nwu++].name, name); return; }
     wsprintfA(b, "Enum\\%s", name);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, b, 0, KEY_READ, &k) != ERROR_SUCCESS) return;
     str322(k, "Class", cl, sizeof cl); str322(k, "CurrentDriveLetterAssignment", let, sizeof let);
@@ -137,49 +148,72 @@ static void parents322(void)
         dv_any(g_p[i].node)->parent = best;
     }
 }
+int dv9x_pci(int bus, int dev, int fn) { int i; DVNODE *n; for (i = 0; i < dv_count(); i++) if ((n = dv_node(i)) != NULL && n->kind == DV_PCI && n->use == (bus << 8 | dev << 3 | fn)) return i; return -1; }
+static void padded322(char *o, const char *s, int n) { int i; for (i = 0; i < n; i++) o[i] = s[0] ? *s++ : '_'; o[n] = 0; for (i = 0; i < n; i++) if (o[i] == ' ' || o[i] == ',') o[i] = '_'; }
+/* a disk on USB, place N of the driver's list: named by the stick's serial number, below its USB device */
+static void stick322(DUTREE *u, int n)
+{
+    DUSLOT *t = &u->s[n]; DUDEV *v = &u->d[t->dev]; char id[300], a[12], b[20], c[8], w[80]; int i, neu; DVNODE *d;
+    dv_clean(a, t->vendor, 8, 0); dv_clean(b, t->product, 16, 0); dv_clean(c, t->rev, 4, 0);
+    if (v->serial[0]) { char s[44]; dv_clean(s, v->serial, 39, 0); wsprintfA(id, "USBSTOR\\DISK&VEN_%s&PROD_%s&REV_%s\\%s&%d", a, b, c, s, t->lun); }
+    else wsprintfA(id, "USBSTOR\\DISK&VEN_%s&PROD_%s&REV_%s\\6&%lX&0&%d", a, b, c, dv_hash(dv_any(v->node)->t[DVT_ID]), t->lun);
+    i = dv_add(DV_DISK, v->node, id, &neu); if (i < 0) return;
+    d = dv_any(i); d->kind = DV_DISK; d->num = -1; d->use = n; dv_set(i, DVT_DOS, NULL); g_p[g_np].node = i; lstrcpyA(g_p[g_np].id, id); g_p[g_np].up[0] = 0; g_np++;
+    if (!neu) return;
+    rexsh_trace("devices: new", id, (DWORD)i, 7);
+    dv_set(i, DVT_DESC, "Disk drive"); dv_set(i, DVT_MFG, "(Standard disk drives)"); dv_set(i, DVT_SERVICE, "disk"); dv_class(i, 0x4D36E967UL, "DiskDrive");
+    wsprintfA(w, "%s%s%s USB Device", t->vendor, t->vendor[0] ? " " : "", t->product); dv_set(i, DVT_FRIENDLY, w);
+    padded322(a, t->vendor, 8); padded322(b, t->product, 16); padded322(c, t->rev, 4);
+    dv_set(i, DVT_HW, NULL); wsprintfA(id, "USBSTOR\\Disk%s%s%s", a, b, c); dv_more(i, DVT_HW, id); wsprintfA(id, "USBSTOR\\Disk%s%s", a, b); dv_more(i, DVT_HW, id); wsprintfA(id, "USBSTOR\\Disk%s", a); dv_more(i, DVT_HW, id); dv_more(i, DVT_HW, "USBSTOR\\GenDisk"); dv_more(i, DVT_HW, "GenDisk");
+    dv_set(i, DVT_COMPAT, NULL); dv_more(i, DVT_COMPAT, "USBSTOR\\Disk"); dv_more(i, DVT_COMPAT, "USBSTOR\\RAW");
+    d->caps = v->serial[0] ? 0x10 : 0; d->removal = 3; d->has = DVH_CAPS | DVH_REMOVAL;                    /* CM_REMOVAL_POLICY_EXPECT_SURPRISE_REMOVAL */
+}
+/* what \\.\PhysicalDriveN is, where a USB driver has told (shimapi245.c asks: the registry has nothing of it) */
+int dv9x_fact(int disk, DVFACT *f)
+{
+    int i, r = 0; DVNODE *n; DUTREE *u; char q[4]; const char *l;
+    dv_fresh(3000); dv_lock();
+    for (i = 0; i < dv_count() && !r; i++) if ((n = dv_node(i)) != NULL && n->kind == DV_DISK && n->num == disk && n->use >= 0 && (u = du_tree())->ok && n->use < u->nslot && u->s[n->use].dev >= 0) {
+        DUSLOT *t = &u->s[n->use];
+        memset(f, 0, sizeof *f); f->bus = 7; f->type = 0; f->port = f->path = f->target = f->lun = f->ctl = -1; f->slot = n->use; f->removable = 0;
+        l = du_letters(n->use); if (l[0]) { q[0] = l[0]; q[1] = ':'; q[2] = '\\'; q[3] = 0; f->removable = GetDriveTypeA(q) == DRIVE_REMOVABLE; }       /* (as the system has it) */
+        lstrcpyA(f->vendor, t->vendor); lstrcpyA(f->product, t->product); lstrcpyA(f->rev, t->rev); lstrcpyA(f->serial, u->d[t->dev].serial);
+        r = 1;
+    }
+    dv_unlock();
+    return r;
+}
 void dv9x_scan(void)
 {
-    HKEY dyn, k; char sub[64], hw[260], p[40], id[300], r[4]; DWORD i, m; HANDLE h[16]; int n, L, part, left = 0, lone = -1, lonen = -1, neu; DVNODE *d;
+    HKEY dyn, k; char sub[64], hw[260], p[40], id[300], r[4]; DWORD i, m; HANDLE h[16]; int n, L, part, left = 0, lone = -1, lonen = -1, neu; DVNODE *d; DUTREE *u;
     if (!g_p) g_p = (PR322 *)HeapAlloc(GetProcessHeap(), 0, sizeof(PR322) * MAX322);
     if (!g_p) return;
-    g_np = 0;
+    g_np = g_nwu = 0;
     if (RegOpenKeyExA(DYN322, "Config Manager\\Enum", 0, KEY_READ, &dyn) == ERROR_SUCCESS) {
         for (i = 0; RegEnumKeyA(dyn, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
             if (RegOpenKeyExA(dyn, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
-            if (str322(k, "HardWareKey", hw, sizeof hw)) one322(hw);
+            if (str322(k, "HardWareKey", hw, sizeof hw)) one322(hw, 0);
             RegCloseKey(k);
         }
         RegCloseKey(dyn);
     }
     parents322();
+    du_scan(); u = du_tree();
+    for (n = 0; n < g_nwu; n++) {
+        L = u->ok ? du_byname(g_wu[n].name) : -1; if (L < 0) { one322(g_wu[n].name, 1); continue; }
+        wsprintfA(id, "Enum\\%s", g_wu[n].name); if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, id, 0, KEY_READ, &k) == ERROR_SUCCESS) { if (str322(k, "CurrentDriveLetterAssignment", p, sizeof p)) du_hasletters(L, p); RegCloseKey(k); }
+    }      /* (the driver says nothing of it: as the registry has it) */
+    if (g_nwu) parents322();
     /* the disks that answer, and whose they are; held open so that the memory for the disk services is asked for once */
     for (n = 0; n < 16; n++) { wsprintfA(p, "\\\\.\\PhysicalDrive%d", n); h[n] = rex_CreateFileA(p, 0, RW322, NULL, OPEN_EXISTING, 0, NULL); if (h[n] == INVALID_HANDLE_VALUE) h[n] = NULL; }
     for (n = 0; n < g_np; n++) { d = dv_any(g_p[n].node); if (d->cls.Data1 == 0x4D36E967UL) { d->kind = DV_DISK; d->num = -1; dv_set(g_p[n].node, DVT_DOS, NULL); } }
+    for (n = 0; u->ok && n < u->nslot && g_np < MAX322; n++) if (u->s[n].on && u->s[n].dev >= 0 && u->d[u->s[n].dev].node >= 0) stick322(u, n);
     m = GetLogicalDrives(); r[1] = ':'; r[2] = '\\'; r[3] = 0;
-    for (L = 2; L < 26; L++) {
-        int t, dk, par = -1; char let[40]; if (!((m >> L) & 1)) continue;
-        r[0] = (char)('A' + L); t = (int)GetDriveTypeA(r); if (t != DRIVE_FIXED && t != DRIVE_REMOVABLE) continue;
-        dk = disk322(L, &part); if (dk < 0) continue;
-        for (n = 0; n < g_np && par < 0; n++) if ((d = dv_any(g_p[n].node))->kind == DV_DISK) {
-            char *q; wsprintfA(id, "Enum\\%s", g_p[n].id); if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, id, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
-            if (str322(k, "CurrentDriveLetterAssignment", let, sizeof let)) for (q = let; *q; q++) if ((*q | 32) == 'a' + L) par = g_p[n].node;
-            RegCloseKey(k);
-        }
-        if (par >= 0) dv_any(par)->num = dk;
-        /* its volume, named by the disk's signature and its place as on Windows XP */
-        { BYTE b[8 + 32 * 32]; DWORD got = 0, sig = 0, *q = (DWORD *)b; char o[20], l[20]; HANDLE v;
-          if (dk < 16 && h[dk] && rex_DeviceIoControl(h[dk], 0x0007400CUL /* IOCTL_DISK_GET_DRIVE_LAYOUT */, NULL, 0, b, sizeof b, &got, NULL)) sig = q[1];
-          wsprintfA(p, "\\\\.\\%c:", 'A' + L); v = rex_CreateFileA(p, 0, RW322, NULL, OPEN_EXISTING, 0, NULL); o[0] = l[0] = '0'; o[1] = l[1] = 0;
-          if (v != INVALID_HANDLE_VALUE) {
-              if (rex_DeviceIoControl(v, 0x00074004UL /* IOCTL_DISK_GET_PARTITION_INFO */, NULL, 0, b, 64, &got, NULL) && got >= 24) { if (q[1]) wsprintfA(o, "%lX%08lX", q[1], q[0]); else wsprintfA(o, "%lX", q[0]); if (q[3]) wsprintfA(l, "%lX%08lX", q[3], q[2]); else wsprintfA(l, "%lX", q[2]); }
-              rex_CloseHandle(v);
-          }
-          if (t == DRIVE_FIXED) wsprintfA(id, "STORAGE\\VOLUME\\1&30A96598&0&SIGNATURE%lXOFFSET%sLENGTH%s", sig, o, l);
-          else wsprintfA(id, "STORAGE\\REMOVABLEMEDIA\\7&%lX&0&RM%s%s", dv_hash(par >= 0 ? dv_any(par)->t[DVT_ID] : p), part > 1 ? "&" : "", part > 1 ? (wsprintfA(l, "%d", part), l) : ""); }
-        n = dv_add(DV_VOLUME, par, id, &neu); if (n < 0) continue;
-        d = dv_any(n); d->num = L; d->use = dk; d->use2 = part; dv_set(n, DVT_DOS, p); if (!neu) continue;
-        dv_set(n, DVT_DESC, "Generic volume"); dv_set(n, DVT_MFG, "Microsoft"); dv_class(n, DVC_VOLUME, "Volume"); dv_set(n, DVT_HW, NULL); dv_more(n, DVT_HW, t == DRIVE_FIXED ? "STORAGE\\Volume" : "STORAGE\\RemovableMedia");
-        d->caps = 0; d->removal = t == DRIVE_FIXED ? 1 : 3; d->has = DVH_CAPS | DVH_REMOVAL;
+    for (n = 0; n < g_np; n++) if ((d = dv_any(g_p[n].node))->kind == DV_DISK) {      /* by the letters */
+        char let[40], *q; let[0] = 0;
+        if (d->use >= 0) lstrcpyA(let, du_letters(d->use));
+        else { wsprintfA(id, "Enum\\%s", g_p[n].id); if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, id, 0, KEY_READ, &k) == ERROR_SUCCESS) { str322(k, "CurrentDriveLetterAssignment", let, sizeof let); RegCloseKey(k); } }
+        for (q = let; *q && d->num < 0; q++) if ((*q | 32) >= 'c' && (*q | 32) <= 'z' && ((m >> ((*q | 32) - 'a')) & 1)) d->num = disk322((*q | 32) - 'a', &part);
     }
     /* a disk without a letter, and a number nobody has */
     for (n = 0; n < g_np; n++) { d = dv_any(g_p[n].node); if (d->kind == DV_DISK && d->num < 0) { left++; lone = g_p[n].node; } }
@@ -194,8 +228,29 @@ void dv9x_scan(void)
             if (have >= 0 && neu) { dv_set(have, DVT_DESC, "Disk drive"); dv_set(have, DVT_FRIENDLY, "Disk drive"); dv_set(have, DVT_SERVICE, "disk"); dv_class(have, 0x4D36E967UL, "DiskDrive"); dv_set(have, DVT_HW, NULL); dv_more(have, DVT_HW, "GenDisk"); dv_any(have)->num = n; dv_any(have)->has = DVH_CAPS | DVH_REMOVAL; dv_any(have)->removal = 1; }
         }
         if (have >= 0) dv_set(have, DVT_DOS, p);
-        rex_CloseHandle(h[n]);
     }
+    m = GetLogicalDrives();
+    for (L = 2; L < 26; L++) {
+        int t, dk, par = -1; if (!((m >> L) & 1)) continue;
+        r[0] = (char)('A' + L); t = (int)GetDriveTypeA(r); if (t != DRIVE_FIXED && t != DRIVE_REMOVABLE) continue;
+        dk = disk322(L, &part); if (dk < 0) continue;
+        for (n = 0; n < dv_count() && par < 0; n++) if ((d = dv_node(n)) != NULL && d->kind == DV_DISK && d->num == dk) par = n;
+        /* its volume, named by the disk's signature and its place as on Windows XP */
+        { BYTE b[8 + 32 * 32]; DWORD got = 0, sig = 0, *q = (DWORD *)b; char o[20], l[20]; HANDLE v;
+          if (dk < 16 && h[dk] && rex_DeviceIoControl(h[dk], 0x0007400CUL /* IOCTL_DISK_GET_DRIVE_LAYOUT */, NULL, 0, b, sizeof b, &got, NULL)) sig = q[1];
+          wsprintfA(p, "\\\\.\\%c:", 'A' + L); v = rex_CreateFileA(p, 0, RW322, NULL, OPEN_EXISTING, 0, NULL); o[0] = l[0] = '0'; o[1] = l[1] = 0;
+          if (v != INVALID_HANDLE_VALUE) {
+              if (rex_DeviceIoControl(v, 0x00074004UL /* IOCTL_DISK_GET_PARTITION_INFO */, NULL, 0, b, 64, &got, NULL) && got >= 24) { if (q[1]) wsprintfA(o, "%lX%08lX", q[1], q[0]); else wsprintfA(o, "%lX", q[0]); if (q[3]) wsprintfA(l, "%lX%08lX", q[3], q[2]); else wsprintfA(l, "%lX", q[2]); }
+              rex_CloseHandle(v);
+          }
+          if (t == DRIVE_FIXED) wsprintfA(id, "STORAGE\\VOLUME\\1&30A96598&0&SIGNATURE%lXOFFSET%sLENGTH%s", sig, o, l);
+          else { l[0] = 0; if (part > 1) wsprintfA(l, "&%d", part); wsprintfA(id, "STORAGE\\REMOVABLEMEDIA\\7&%lX&0&RM%s", dv_hash(par >= 0 ? dv_any(par)->t[DVT_ID] : p), l); } }
+        n = dv_add(DV_VOLUME, par, id, &neu); if (n < 0) continue;
+        d = dv_any(n); d->num = L; d->use = dk; d->use2 = part; dv_set(n, DVT_DOS, p); if (!neu) continue;
+        dv_set(n, DVT_DESC, "Generic volume"); dv_set(n, DVT_MFG, "Microsoft"); dv_class(n, DVC_VOLUME, "Volume"); dv_set(n, DVT_HW, NULL); dv_more(n, DVT_HW, t == DRIVE_FIXED ? "STORAGE\\Volume" : "STORAGE\\RemovableMedia");
+        d->caps = 0; d->removal = t == DRIVE_FIXED ? 1 : 3; d->has = DVH_CAPS | DVH_REMOVAL;
+    }
+    for (n = 0; n < 16; n++) if (h[n]) rex_CloseHandle(h[n]);
     /* a disk nobody can open has no interface: it stays in the tree, as a device */
     for (n = 0; n < g_np; n++) { d = dv_any(g_p[n].node); if (d->kind == DV_DISK && !d->t[DVT_DOS]) { d->kind = DV_OTHER; rexsh_trace("devices: a disk without a number", g_p[n].id, 0, 0); } }
 }

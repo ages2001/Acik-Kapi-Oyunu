@@ -1120,6 +1120,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlGetNativeSystemInformation",
     /* batch 247: small answers of 9x: the user's name without a logon */
     "GetUserNameA",
+    /* batch 247: small answers of 9x */
+    "GetLogicalDriveStringsA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
