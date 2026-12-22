@@ -1962,7 +1962,6 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_prop_override(name)) return TRUE;           /* shimapi188.c: window properties named by an atom, NT 3.x */
     if (rexsh_ctltext_override(name)) return TRUE;        /* shimapi187.c: texts the system draws, NT 3.x */
     if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
-    if (rexsh_watch_override(name)) return TRUE;          /* shimapi170.c: MEM_WRITE_WATCH before Windows XP */
     if (rexsh_cs9x_override(name)) return TRUE;           /* shimapi240.c: critical sections filled in at compile time, 9x */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !rexl_ncmp(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
