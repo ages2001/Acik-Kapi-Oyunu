@@ -82,7 +82,7 @@ void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, fl
 /* ---- the objects of both Direct3D versions ------------------------------- */
 /* An interface pointer is a pointer to one of these: vt first.  ref counts
  * what the program holds, iref what the device holds (a texture that is set). */
-typedef struct RXDEV RXDEV;
+typedef struct RXDEV RXDEV; typedef struct RXSH RXSH;
 typedef struct RXPRIV { struct RXPRIV *next; GUID id; DWORD size, flags; } RXPRIV;     /* the data follows */
 typedef struct RXOBJ { const void *vt; long ref, iref; int type; RXDEV *dev; RXPRIV *priv; } RXOBJ;
 enum { RXO_D3D, RXO_DEV, RXO_SURF, RXO_TEX, RXO_CUBE, RXO_VB, RXO_IB, RXO_DECL, RXO_VS, RXO_PS, RXO_SBLK, RXO_SWAP, RXO_QUERY };
@@ -124,6 +124,7 @@ struct RXDEV {
     PALETTEENTRY *pals[64]; int curpal; DWORD palx[256], palseq;
     BYTE *vbuf; DWORD vbufn;                    /* transformed vertices */
     D3DGAMMARAMP *gamma; int cursor; void *own; /* the front end's */
+    RXSH *sh; DWORD nsh;                        /* shaders made for it */
 };
 /* dxtnl.c */
 typedef struct { const BYTE *p[16]; UINT stride[16], left[16]; } RXSRC;       /* left: bytes there from p on */
@@ -161,5 +162,15 @@ HRESULT rx_clearcall(RXDEV *d, DWORD n, const D3DRECT *r, DWORD fl, DWORD c, flo
 HRESULT rx_swap_init(RXDEV *d, RXSWAP *s, D3DPRESENT_PARAMETERS *p, HWND focus, const void *svt); void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w);
 void rx_gamma(const RXIMG *m, const D3DGAMMARAMP *g, HWND w, const RECT *src, const RECT *dst);
 HRESULT rx_dev_init(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *swvt, const void *svt); HRESULT rx_dev_reset(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *svt);
-HRESULT rx_palette(RXDEV *d, UINT n);
+HRESULT rx_palette(RXDEV *d, UINT n); HRESULT rx_setpal(RXDEV *d, UINT n, const PALETTEENTRY *e);
+HRESULT rx_front(RXDEV *d, RXSURF *s); void rx_setgamma(RXDEV *d, const D3DGAMMARAMP *g); HRESULT rx_validate(RXDEV *d); HRESULT rx_fvf(RXDEV *d, DWORD f, const void *vt); void rx_state8(RXDEV *d);
+/* dxsh.c: vertex and pixel shaders */
+struct RXSH {
+    RXOBJ o; int ps; DWORD handle; DWORD *fn; int nfn;      /* fn: the tokens, nfn DWORDs with the end mark; NULL: a declaration only (Direct3D 8) */
+    RXDECL *decl; DWORD *dtok; int ndtok; BYTE reg[32]; float c[96][4]; BYTE cset[96];         /* Direct3D 8: the declaration belongs to it; reg: input register of its elements; constants set with it */
+    RXSH *next;
+};
+HRESULT rx_sh_new(RXDEV *d, int ps, const DWORD *fn, const void *vt, RXSH **o);
+RXSH *rx_sh_find(RXDEV *d, int ps, DWORD handle);
+void rx_sh_free(RXSH *s);                                     /* what it has besides itself */
 #endif
