@@ -289,12 +289,18 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWS
     if (!sec) r = read72(t, 2, NULL, NULL, out, size, NULL);
     else if (!key) r = read72(t, 1, sec, NULL, out, size, NULL);
     else {
+        /* the default may lie in the output buffer itself (IrfanView 4.76:
+         * GetPrivateProfileStringW(.., buf, buf, ..) - its list of file types
+         * came back empty and no folder had a next picture) */
+        WCHAR *own = NULL;
+        if (def && out && def >= out && def < out + size && (own = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(lstrlenW(def) + 1) * sizeof(WCHAR))) != NULL) def = lstrcpyW(own, def);
         r = read72(t, 0, sec, key, out, size, &found);
         if (!found && out && size) {
             if (!def) def = L"";
             copyn72(out, def, (int)size);
             r = (DWORD)lstrlenW(out);
         }
+        if (own) HeapFree(GetProcessHeap(), 0, own);
     }
     HeapFree(GetProcessHeap(), 0, t);
     tr72(found || !key || !sec ? "ini get" : "ini get (default)", sec, key, file, r);

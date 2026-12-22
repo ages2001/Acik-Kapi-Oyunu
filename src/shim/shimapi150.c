@@ -90,11 +90,44 @@ static void back150(SET150 *s)
     if (s->r) HeapFree(GetProcessHeap(), 0, s->r);
 }
 
+/* The same for a menu that opens from a menu bar, once the program has filled
+ * it (WM_INITMENUPOPUP, shimapi154.c): one higher than the screen runs off its
+ * lower edge on NT 3.x and the last items cannot be reached (IrfanView's
+ * File, Edit and Image menus at 640 x 480).  *set keeps what is to be put
+ * back when the menus are closed, or when the same menu is filled again. */
+void rexsh_menu_unfit(void **set, HMENU m)
+{
+    SET150 *s = (SET150 *)*set; int i, k = 0;
+    if (!s) return;
+    if (!m) { back150(s); HeapFree(GetProcessHeap(), 0, s); *set = NULL; return; }
+    for (i = 0; i < s->n; i++) {
+        SET150 one;
+        if (s->r[i].m != m) { s->r[k++] = s->r[i]; continue; }
+        memset(&one, 0, sizeof one);
+        one.r = (REC150 *)HeapAlloc(GetProcessHeap(), 0, sizeof(REC150)); one.n = 1;
+        if (one.r) { one.r[0] = s->r[i]; back150(&one); }
+    }
+    s->n = k;
+}
+void rexsh_menu_fit(void **set, HMENU m)
+{
+    SET150 *s = (SET150 *)*set; HGDIOBJ o;
+    if (!nt3_150() || !m) return;
+    if (!s) { s = (SET150 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *s); if (!s) return; *set = s; }
+    s->limit = GetSystemMetrics(SM_CYSCREEN) - 4; s->dc = CreateCompatibleDC(NULL);
+    o = SelectObject(s->dc, GetStockObject(SYSTEM_FONT));
+    walk150(m, s, 8);                                     /* (not into its submenus: they come with a message of their own) */
+    SelectObject(s->dc, o); DeleteDC(s->dc); s->dc = NULL;
+}
+int rexsh_menu_ours(HWND h, UINT m, LPARAM l);
+
 /* ---- the owner window while such a menu is up ---- */
 static WNDPROC g_old150; static HWND g_own150; static int g_uni150;
 static int ours150(ULONG_PTR d) { return d > 0xFFFF && !IsBadReadPtr((const void *)d, sizeof(IT150)) && ((const IT150 *)d)->magic == MAGIC150; }
-static LRESULT CALLBACK proc150(HWND h, UINT m, WPARAM w, LPARAM l)
+/* 1 = the message was for one of the items above, and is done */
+int rexsh_menu_ours(HWND h, UINT m, LPARAM l)
 {
+    (void)h;
     if (m == WM_MEASUREITEM && l) {
         MEASUREITEMSTRUCT *q = (MEASUREITEMSTRUCT *)l;
         if (q->CtlType == ODT_MENU && ours150(q->itemData)) {
@@ -140,6 +173,11 @@ static LRESULT CALLBACK proc150(HWND h, UINT m, WPARAM w, LPARAM l)
             return TRUE;
         }
     }
+    return 0;
+}
+static LRESULT CALLBACK proc150(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (rexsh_menu_ours(h, m, l)) return TRUE;
     {   /* items the program draws itself: shimapi154.c */
         LRESULT r;
         if (rexsh_od_item(g_old150, g_uni150, h, m, w, l, &r)) return r;

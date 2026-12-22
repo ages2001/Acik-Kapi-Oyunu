@@ -759,6 +759,14 @@ static int rexh_prop(const char *fn)
     return !rexl_ncmp(fn, "GetPropW") || !rexl_ncmp(fn, "GetPropA") || !rexl_ncmp(fn, "SetPropW") || !rexl_ncmp(fn, "SetPropA") ||
            !rexl_ncmp(fn, "RemovePropW") || !rexl_ncmp(fn, "RemovePropA");
 }
+/* The Open and Save dialogs on Windows NT 3.x: the structure of later
+ * systems and the Explorer flags (shimapi155.c). */
+static int rexh_filedlg(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
@@ -777,6 +785,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
+    if (fn[0] != '#' && rexh_filedlg(fn)) return 1;
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
     if (fn[0] != '#' && rexh_metrics(fn)) return 1;
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;

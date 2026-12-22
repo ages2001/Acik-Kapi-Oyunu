@@ -184,13 +184,23 @@ int rexsh_od_item(WNDPROC old, int uni, HWND h, UINT m, WPARAM w, LPARAM l, LRES
     return 0;
 }
 #define MAX154 8
-static struct { HWND h; WNDPROC old; int uni; } g_sub154[MAX154];
+static struct { HWND h; WNDPROC old; int uni; void *fit; } g_sub154[MAX154];
+int rexsh_menu_ours(HWND h, UINT m, LPARAM l);                    /* shimapi150.c: menus higher than the screen, text in any script */
+void rexsh_menu_fit(void **set, HMENU m);
+void rexsh_menu_unfit(void **set, HMENU m);
 static int slot154(HWND h) { int i; for (i = MAX154 - 1; i >= 0; i--) if (g_sub154[i].h == h) return i; return -1; }
 static LRESULT CALLBACK proc154(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int i = slot154(h);
     if (i < 0) return DefWindowProcA(h, m, w, l);
+    if (rexsh_menu_ours(h, m, l)) return TRUE;
     if (rexsh_od_item(g_sub154[i].old, g_sub154[i].uni, h, m, w, l, &r)) return r;
+    if (m == WM_INITMENUPOPUP && w && !HIWORD(l)) {
+        rexsh_menu_unfit(&g_sub154[i].fit, (HMENU)w);
+        r = call154(g_sub154[i].old, g_sub154[i].uni, h, m, w, l);
+        rexsh_menu_fit(&g_sub154[i].fit, (HMENU)w);
+        return r;
+    }
     return call154(g_sub154[i].old, g_sub154[i].uni, h, m, w, l);
 }
 /* DefWindowProc (shimapi80.c) got the command that opens the menu bar: it
@@ -215,6 +225,7 @@ int rexsh_menuloop(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
     if (IsWindow(o) && (WNDPROC)(ULONG_PTR)(uni ? GetWindowLongPtrW(o, -4) : GetWindowLongPtrA(o, -4)) == proc154) {
         if (uni) SetWindowLongPtrW(o, -4 /* GWLP_WNDPROC */, (LONG_PTR)g_sub154[i].old); else SetWindowLongPtrA(o, -4, (LONG_PTR)g_sub154[i].old);
     }
+    rexsh_menu_unfit(&g_sub154[i].fit, NULL);
     g_sub154[i].h = NULL;
     return 1;
 }

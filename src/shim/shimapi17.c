@@ -1901,6 +1901,7 @@ int rexsh_lcid_override(const char *name);
 int rexsh_img_override(const char *name);
 int rexsh_defsub_override(const char *name);
 int rexsh_menu_override(const char *name);
+int rexsh_filedlg_override(const char *name);          /* shimapi155.c */
 int rexsh_lfn_override(const char *name);
 int rexsh_dnd_override(const char *name);
 int rexsh_rect_override(const char *name);
@@ -1953,6 +1954,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_img_override(name)) return TRUE;            /* shimapi41.c: icons and image files on NT 3.x */
     if (rexsh_defsub_override(name)) return TRUE;         /* shimapi87.c: WM_PRINT through DefSubclassProc */
     if (rexsh_menu_override(name)) return TRUE;           /* shimapi88.c: menu item text on NT 3.x */
+    if (rexsh_filedlg_override(name)) return TRUE;        /* shimapi155.c: Open and Save dialogs on NT 3.x */
     if (rexsh_lfn_override(name)) return TRUE;            /* shimapi90.c: long names on NT 3.1 FAT */
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
