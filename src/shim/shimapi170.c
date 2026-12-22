@@ -6,13 +6,13 @@
  * The script engines of Internet Explorer 9 - 11, the common libraries of
  * Windows 7 and collectors of memory in general:
  *
- *   VirtualAlloc with MEM_WRITE_WATCH   (Windows XP) "tell me later which
- *            pages were written".  A system that does not know the flag
- *            refuses the whole call; it gets it without the flag.
- *   GetWriteWatch, ResetWriteWatch      without the system's help every page
- *            may have been written, and that is the answer: all of them.  The
- *            callers look at each reported page again, so a page too many
- *            costs time and one too few would lose objects.
+ *   GetWriteWatch, ResetWriteWatch      (Windows XP) which pages of memory
+ *            allocated with MEM_WRITE_WATCH were written.  Without the
+ *            system's help every page may have been, and that is the answer:
+ *            all of them.  The callers look at each reported page again, so a
+ *            page too many costs time and one too few would lose objects.
+ *            (REXCORE's VirtualAlloc leaves the flag out where the system
+ *            does not know it.)
  *   GetFileVersionInfo(Size)Ex          the flags choose between a file and
  *            its language file; older systems have one file only
  *   RegDeleteKeyExA, EncodeSystemPointer, DecodeSystemPointer
@@ -27,18 +27,9 @@
 #ifndef REXAPI
 #define REXAPI
 #endif
-#define WATCH170   0x00200000UL                             /* MEM_WRITE_WATCH */
-#define TOPDOWN170 0x00100000UL                             /* MEM_TOP_DOWN */
-void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
 static FARPROC k170(const char *n) { return GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), n); }
 
-REXAPI LPVOID WINAPI rex_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
-{
-    LPVOID p = VirtualAlloc(a, n, type, prot); DWORD e;
-    if (p || !(type & (WATCH170 | TOPDOWN170)) || ((e = GetLastError()) != ERROR_INVALID_PARAMETER && e != ERROR_NOT_SUPPORTED)) return p;
-    return VirtualAlloc(a, n, type & ~(WATCH170 | TOPDOWN170), prot);
-}
 REXAPI UINT WINAPI rex_GetWriteWatch(DWORD fl, PVOID base, SIZE_T size, PVOID *addr, ULONG_PTR *cnt, DWORD *gran)
 {
     typedef UINT (WINAPI *P)(DWORD, PVOID, SIZE_T, PVOID *, ULONG_PTR *, DWORD *); static P f; static int seen; static DWORD page; ULONG_PTR k = 0, p, end;
@@ -57,14 +48,6 @@ REXAPI UINT WINAPI rex_ResetWriteWatch(LPVOID base, SIZE_T size)
     if (f) return f(base, size);
     if (!base || !size) { SetLastError(ERROR_INVALID_PARAMETER); return ERROR_INVALID_PARAMETER; }
     return 0;                                               /* (the next question is answered with "all" again) */
-}
-/* installed over the system's VirtualAlloc before Windows XP (rexhost.h, shimapi17.c) */
-int rexsh_watch_override(const char *n)
-{
-    static int old = -1;
-    if (rexl_ncmp(n, "VirtualAlloc")) return 0;
-    if (old < 0) old = k170("GetWriteWatch") == NULL;
-    return old;
 }
 
 /* ---- version resources ---- */

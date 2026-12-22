@@ -200,18 +200,16 @@ static BOOL CALLBACK lex_cb(LPSTR s)
     return !g_lex_stop;
 }
 
+BOOL WINAPI rex_EnumSystemLocalesA(LOCALE_ENUMPROCA fn, DWORD fl);
 REXAPI BOOL WINAPI rex_EnumSystemLocalesEx(RX_LOCEX fn, DWORD flags, LPARAM lp, LPVOID res)
 {
     BOOL r;
-    typedef BOOL (WINAPI *PE)(LOCALE_ENUMPROCA, DWORD);
-    PE en = (PE)proc9("KERNEL32.DLL", "EnumSystemLocalesA");
     (void)flags; (void)res;
-    if (!en) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     if (!fn) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     rexl_cs_once(&g_lex_init, &g_lex_cs);
     EnterCriticalSection(&g_lex_cs);
     g_lex_fn = fn; g_lex_lp = lp; g_lex_stop = 0;
-    r = en(lex_cb, LCID_INSTALLED);
+    r = rex_EnumSystemLocalesA(lex_cb, LCID_INSTALLED);     /* shimapi19.c */
     LeaveCriticalSection(&g_lex_cs);
     return r;
 }

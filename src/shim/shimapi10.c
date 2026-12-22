@@ -657,8 +657,7 @@ int rexsh_folder_fallback(int csidl, int create, char *out)
     case 0x25: case 0x29: return GetSystemDirectoryA(out, MAX_PATH) != 0; /* System  */
     case 0x14:                                                            /* Fonts   */
         if (!GetWindowsDirectoryA(out, MAX_PATH)) return 0;
-        lstrcatA(out, "\\FONTS");
-        if (GetFileAttributesA(out) == 0xFFFFFFFF) GetSystemDirectoryA(out, MAX_PATH);
+        lstrcatA(out, "\\FONTS");                     /* (NT 3.x: \SYSTEM is meant, shimapi90.c fonts90) */
         return 1;
     case 0x26: case 0x2a: case 0x2b: case 0x2c:                           /* Program Files, its Common Files */
         {   /* where the registry says (REXLDR writes it on NT 3.x): installers

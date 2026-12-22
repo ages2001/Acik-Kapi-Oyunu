@@ -462,6 +462,8 @@ REXAPI LONG WINAPI rex_RtlRunOnceExecuteOnce(PINIT_ONCE io, PINIT_ONCE_FN fn, PV
 /*  Locale-name family  (Vista+).                                           */
 /* ======================================================================== */
 #include "rexlcid.h"     /* REX_LCIDS: every locale identifier Microsoft assigned, with its name (tools/mklcid.py) */
+/* one after the other, 0 at the end: for hosts that cannot list their locales (shimapi19.c) */
+LCID rexsh_locale_at(int i) { return i >= 0 && i < (int)(sizeof REX_LCIDS / sizeof REX_LCIDS[0]) ? REX_LCIDS[i].lcid : 0; }
 
 /* The name of a locale: from the table - it has the script tags and the
  * names of locales this system has no data for (the language IDs in a

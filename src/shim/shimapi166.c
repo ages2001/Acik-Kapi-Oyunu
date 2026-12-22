@@ -68,10 +68,35 @@ REXAPI BOOL WINAPI rex_IsValidLocaleName(LPCWSTR n)
 #define CPACP_   0x40000000UL
 typedef int (WINAPI *DTW166)(LCID, DWORD, const SYSTEMTIME *, LPCWSTR, LPWSTR, int);
 typedef int (WINAPI *DTA166)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
+/* a picture with quoted text ("HH':'mm"): NT 3.1 stops at the first quote.  The text is taken over, each part between goes to the system */
+static int quoted166(LPCWSTR fmt) { for (; fmt && *fmt; fmt++) if (*fmt == '\'') return sys166("KERNEL32.DLL", "GetTimeFormatA") == NULL; return 0; }
+static int parts166(DTW166 s, LCID l, DWORD f, const SYSTEMTIME *t, LPCWSTR fmt, LPWSTR out, int n)
+{
+    WCHAR o[512], seg[128]; int k = 0, i, r; SYSTEMTIME now;
+    if (!t) { GetLocalTime(&now); t = &now; }
+    while (*fmt && k < 500) {
+        if (*fmt == '\'') {
+            for (fmt++; *fmt && k < 500; fmt++) if (*fmt != '\'') o[k++] = *fmt; else if (fmt[1] == '\'') o[k++] = *fmt++; else break;
+            if (*fmt) fmt++;
+            continue;
+        }
+        for (i = 0; *fmt && *fmt != '\'' && i < 127; ) seg[i++] = *fmt++;
+        seg[i] = 0;
+        r = s(l, f, t, seg, o + k, 511 - k);
+        if (!r) return 0;
+        k += r - 1;                                      /* (the end counts) */
+    }
+    o[k++] = 0;
+    if (!n) return k;
+    if (n < k || !out) { SetLastError(n < k ? ERROR_INSUFFICIENT_BUFFER : ERROR_INVALID_PARAMETER); return 0; }
+    memcpy(out, o, k * sizeof(WCHAR));
+    return k;
+}
 static int fmtw166(int time, LCID l, DWORD f, const SYSTEMTIME *t, LPCWSTR fmt, LPWSTR out, int n)
 {
     DTW166 s = (DTW166)sys166("KERNEL32.DLL", time ? "GetTimeFormatW" : "GetDateFormatW"); WCHAR pic[80]; int r; DWORD e, f2; LCID l2;
     if (!s) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    if (quoted166(fmt)) return parts166(s, rexsh_lcid_map(l), f & ~(CPACP_ | (time ? 0 : ALTCAL_ | LTR_ | RTL_ | AUTOL_)), t, fmt, out, n);
     r = s(l, f, t, fmt, out, n);
     if (r || ((e = GetLastError()) != ERROR_INVALID_FLAGS && e != ERROR_INVALID_PARAMETER)) return r;
     /* a flag or a locale newer than the system? */
