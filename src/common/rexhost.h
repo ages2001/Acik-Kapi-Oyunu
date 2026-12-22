@@ -81,6 +81,7 @@ static int rexh_glyphs(const char *fn)
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
     if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 4 && !lstrcmpA(fn, "ExtTextOutW")) return 1;      /* pairs of distances (ETO_PDY, 2000) */
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "GetGlyphOutlineW") || !lstrcmpA(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
 }
