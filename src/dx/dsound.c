@@ -9,40 +9,19 @@
  * notifications.  The play cursor is what has been heard (the block that
  * waveOut finished last), the write cursor what has been mixed.
  *
- * Not there, and said so: 3D sound, effects, recording, property sets.
+ * 3D buffers and the listener: ds3d.c.  Not there, and said so: effects,
+ * recording, property sets.
  *
  * The waveOut devices are asked for 44.1 kHz stereo first and for less when
  * they refuse.  (The finished blocks are found by looking, not by a callback:
  * Windows NT 3.1 does not know CALLBACK_EVENT, and a callback function runs
  * in the driver's context there.)
  */
-#include <math.h>
-#include <stddef.h>
-#include "rexdx.h"
-#include <mmsystem.h>
-#include <mmreg.h>
-#include <objbase.h>
-#include <dsound.h>
-#include "rexlegacy.h"
+#include "dxsnd.h"
 
-#define DSAPI HRESULT STDMETHODCALLTYPE
-#define NBLK 8                                  /* blocks at most; g_nq of them in use */
 #ifndef DSBNOTIFICATIONS_MAX
 #define DSBNOTIFICATIONS_MAX 100000
 #endif
-
-typedef struct { LONG ref; BYTE d[4]; } DSMEM;  /* sample memory: duplicates share it */
-typedef struct DSBUF {
-    const void *vt, *nvt;                       /* the buffer and its notify interface */
-    LONG ref, nref; struct DSDEV *dev; struct DSBUF *next;
-    DSMEM *mem; DWORD flags, size; WAVEFORMATEX wf;
-    LONG vol, pan; DWORD freq; int lv, rv;      /* 0..4096 */
-    DWORD pos, frac;                            /* mixed up to this frame + frac / 65536 */
-    DWORD at[NBLK], heard; int endq;            /* pos behind each block; what was heard; blocks until the end is heard */
-    int play, loop;
-    DSBPOSITIONNOTIFY *ntf; int nntf;
-} DSBUF;
-typedef struct DSDEV { const void *vt; LONG ref; HWND wnd; DWORD level; int init; DSBUF *prim; } DSDEV;
 
 static CRITICAL_SECTION g_cs; static long g_cs_st;
 static DSBUF *g_bufs; static int g_devs;
@@ -58,7 +37,12 @@ static int amp(LONG v) { return v <= DSBVOLUME_MIN ? 0 : v >= 0 ? 4096 : rx_f2i(
 static void levels(DSBUF *b)
 {
     b->lv = amp(b->vol - (b->pan > 0 ? b->pan : 0)); b->rv = amp(b->vol + (b->pan < 0 ? b->pan : 0));
+    if (b->flags & DSBCAPS_CTRL3D) { rx_3d_place(b); b->lv = rx_f2i(b->lv * b->gl); b->rv = rx_f2i(b->rv * b->gr); }
 }
+void rx_snd_in(void) { enter(); }
+void rx_snd_out(void) { leave(); }
+DSBUF *rx_snd_first(void) { return g_bufs; }
+void rx_snd_levels(DSBUF *b) { levels(b); }
 #ifdef __WATCOMC__
 #pragma disable_message(201)                    /* "unreachable code": the other channel count's branch below */
 #endif
@@ -83,7 +67,7 @@ KERNEL(mix8m, S8, 1) KERNEL(mix8s, S8, 2) KERNEL(mix16m, S16, 1) KERNEL(mix16s, 
 
 static void mix(DSBUF *b, int *acc, int n, int mute)
 {
-    DWORD fr = b->size / b->wf.nBlockAlign, step = (DWORD)(((double)b->freq / g_of.nSamplesPerSec) * 65536.0 + 0.5);
+    DWORD fr = b->size / b->wf.nBlockAlign, step = (DWORD)(((double)b->freq * b->pitch / g_of.nSamplesPerSec) * 65536.0 + 0.5);
     if (!step) step = 1;
     while (n > 0 && b->play) {
         double left = ((double)(fr - b->pos) * 65536.0 - b->frac) / step;          /* output frames to the buffer's end */
@@ -219,7 +203,7 @@ static DSBUF *buf_new(DSDEV *d, DWORD flags, DWORD size, const WAVEFORMATEX *f, 
     b->mem = share ? share : (DSMEM *)rx_alloc(size + sizeof(DSMEM));
     if (!b->mem) { rx_free(b); return NULL; }
     rexl_add(&b->mem->ref, 1);
-    b->vt = &g_bvt; b->nvt = &g_nvt; b->ref = 1; b->dev = d; b->flags = flags; b->size = size;
+    b->vt = &g_bvt; b->nvt = &g_nvt; b->rc[0] = b->alive = 1; b->dev = d; b->flags = flags; b->size = size; rx_3d_init(b);
     memcpy(&b->wf, f, 16); b->wf.wFormatTag = WAVE_FORMAT_PCM; b->wf.cbSize = 0; b->wf.nAvgBytesPerSec = f->nSamplesPerSec * f->nBlockAlign;
     b->freq = f->nSamplesPerSec; levels(b);
     if (!share && b->wf.wBitsPerSample == 8) memset(b->mem->d, 0x80, size);
@@ -236,19 +220,26 @@ static void buf_free(DSBUF *b)
     if (!rexl_add(&b->mem->ref, -1)) rx_free(b->mem);
     rx_free(b->ntf); rx_free(b);
 }
-static ULONG STDMETHODCALLTYPE b_AddRef(IDirectSoundBuffer8 *T) { return (ULONG)rexl_add(&((DSBUF *)T)->ref, 1); }
-static ULONG STDMETHODCALLTYPE b_Release(IDirectSoundBuffer8 *T) { B(T); LONG r = rexl_add(&b->ref, -1); if (!r) buf_free(b); return (ULONG)r; }
+ULONG rx_buf_hold(DSBUF *b, int k) { LONG r = rexl_add(&b->rc[k], 1); if (r == 1) rexl_add(&b->alive, 1); return (ULONG)r; }
+ULONG rx_buf_let(DSBUF *b, int k) { LONG r = rexl_add(&b->rc[k], -1); if (!r && !rexl_add(&b->alive, -1)) buf_free(b); return (ULONG)(r < 0 ? 0 : r); }
+static ULONG STDMETHODCALLTYPE b_AddRef(IDirectSoundBuffer8 *T) { B(T); return rx_buf_hold(b, 0); }
+static ULONG STDMETHODCALLTYPE b_Release(IDirectSoundBuffer8 *T) { B(T); return rx_buf_let(b, 0); }
 static DSAPI b_QI(IDirectSoundBuffer8 *T, REFIID r, void **o)
 {
-    B(T);
+    static const GUID kps = { 0x31efac30, 0x515c, 0x11d0, { 0xa9, 0xaa, 0, 0xaa, 0, 0x61, 0xbe, 0x93 } };      /* IID_IKsPropertySet */
+    B(T); int k;
     if (!o) return E_POINTER;
     *o = NULL;
-    if (is(r, &IID_IUnknown) || is(r, &IID_IDirectSoundBuffer) || (is(r, &IID_IDirectSoundBuffer8) && !(b->flags & DSBCAPS_PRIMARYBUFFER))) *o = T;
-    else if (is(r, &IID_IDirectSoundNotify) && (b->flags & DSBCAPS_CTRLPOSITIONNOTIFY)) *o = &b->nvt;
-    else { rx_once("DirectSound: an interface of a sound buffer (3D, property set ...)"); return E_NOINTERFACE; }
-    rexl_add(&b->ref, 1);
+    if (is(r, &IID_IUnknown) || is(r, &IID_IDirectSoundBuffer) || (is(r, &IID_IDirectSoundBuffer8) && !(b->flags & DSBCAPS_PRIMARYBUFFER))) { *o = T; k = 0; }
+    else if (is(r, &IID_IDirectSoundNotify) && (b->flags & DSBCAPS_CTRLPOSITIONNOTIFY)) { *o = &b->nvt; k = 1; }
+    else if (is(r, &IID_IDirectSound3DBuffer) && (b->flags & DSBCAPS_CTRL3D) && !(b->flags & DSBCAPS_PRIMARYBUFFER)) { *o = &b->v3; k = 2; }
+    else if (is(r, &IID_IDirectSound3DListener) && (b->flags & DSBCAPS_CTRL3D) && (b->flags & DSBCAPS_PRIMARYBUFFER)) { *o = &b->vl; k = 3; }
+    else if (is(r, &kps)) { *o = &b->vk; k = 4; }
+    else { rx_once("DirectSound: an interface of a sound buffer"); return E_NOINTERFACE; }
+    rx_buf_hold(b, k);
     return S_OK;
 }
+DSAPI rx_buf_QI(DSBUF *b, REFIID r, void **o) { return b_QI((IDirectSoundBuffer8 *)b, r, o); }
 static DSAPI b_GetCaps(IDirectSoundBuffer8 *T, LPDSBCAPS c)
 {
     B(T);
@@ -368,8 +359,8 @@ static const IDirectSoundBuffer8Vtbl g_bvt = { b_QI, b_AddRef, b_Release, b_GetC
     b_SetCurrentPosition, b_SetFormat, b_SetVolume, b_SetPan, b_SetFrequency, b_Stop, b_Unlock, b_Restore, b_SetFX, b_AcquireResources, b_GetObjectInPath };
 
 static DSAPI n_QI(IDirectSoundNotify *T, REFIID r, void **o) { N(T); return b_QI((IDirectSoundBuffer8 *)b, r, o); }
-static ULONG STDMETHODCALLTYPE n_AddRef(IDirectSoundNotify *T) { N(T); return b_AddRef((IDirectSoundBuffer8 *)b); }
-static ULONG STDMETHODCALLTYPE n_Release(IDirectSoundNotify *T) { N(T); return b_Release((IDirectSoundBuffer8 *)b); }
+static ULONG STDMETHODCALLTYPE n_AddRef(IDirectSoundNotify *T) { N(T); return rx_buf_hold(b, 1); }
+static ULONG STDMETHODCALLTYPE n_Release(IDirectSoundNotify *T) { N(T); return rx_buf_let(b, 1); }
 static DSAPI n_Set(IDirectSoundNotify *T, DWORD n, LPCDSBPOSITIONNOTIFY p)
 {
     N(T); DSBPOSITIONNOTIFY *c = NULL; DWORD i;
@@ -424,7 +415,7 @@ static DSAPI d_QI(IDirectSound8 *T, REFIID r, void **o)
 {
     if (!o) return E_POINTER;
     *o = NULL;
-    if (!is(r, &IID_IUnknown) && !is(r, &IID_IDirectSound) && !is(r, &IID_IDirectSound8)) return E_NOINTERFACE;
+    if (!is(r, &IID_IUnknown) && !is(r, &IID_IDirectSound) && !(((DSDEV *)T)->v8 && is(r, &IID_IDirectSound8))) return E_NOINTERFACE;
     *o = T; d_AddRef(T);
     return S_OK;
 }
@@ -436,11 +427,12 @@ static DSAPI d_CreateSoundBuffer(IDirectSound8 *T, LPCDSBUFFERDESC e, LPDIRECTSO
     if (u) return DSERR_NOAGGREGATION;
     if (!d->init) return DSERR_UNINITIALIZED;
     if (!e || (e->dwSize != sizeof(DSBUFFERDESC) && e->dwSize != sizeof(DSBUFFERDESC1))) return DSERR_INVALIDPARAM;
-    if (e->dwFlags & (DSBCAPS_CTRL3D | DSBCAPS_CTRLFX)) { rx_once("DirectSound: 3D buffers, effects"); return DSERR_CONTROLUNAVAIL; }
+    if (e->dwFlags & DSBCAPS_CTRLFX) { rx_once("DirectSound: effects"); return DSERR_CONTROLUNAVAIL; }
+    if (d->v8 && (e->dwFlags & DSBCAPS_CTRL3D) && (e->dwFlags & DSBCAPS_CTRLPAN)) return DSERR_INVALIDPARAM;       /* (up to version 7 both, and stereo, are let through) */
     if (e->dwFlags & DSBCAPS_PRIMARYBUFFER) {
         static const WAVEFORMATEX pf = { WAVE_FORMAT_PCM, 2, 22050, 88200, 4, 16, 0 };
         if (e->lpwfxFormat || e->dwBufferBytes) return DSERR_INVALIDPARAM;
-        if (d->prim) { b_AddRef((IDirectSoundBuffer8 *)d->prim); *o = (LPDIRECTSOUNDBUFFER)d->prim; return DS_OK; }
+        if (d->prim) { d->prim->flags |= e->dwFlags; b_AddRef((IDirectSoundBuffer8 *)d->prim); *o = (LPDIRECTSOUNDBUFFER)d->prim; return DS_OK; }
         b = buf_new(d, e->dwFlags, 32768, &pf, NULL);
         if (!b) return DSERR_OUTOFMEMORY;
         d->prim = b; *o = (LPDIRECTSOUNDBUFFER)b;
@@ -448,10 +440,12 @@ static DSAPI d_CreateSoundBuffer(IDirectSound8 *T, LPCDSBUFFERDESC e, LPDIRECTSO
     }
     if (!e->lpwfxFormat || e->dwBufferBytes < DSBSIZE_MIN || e->dwBufferBytes > DSBSIZE_MAX) return DSERR_INVALIDPARAM;
     if (!fmt_ok(e->lpwfxFormat)) { rx_log("sound: format %u, %u channels, %u bits not done", e->lpwfxFormat->wFormatTag, e->lpwfxFormat->nChannels, e->lpwfxFormat->wBitsPerSample); return DSERR_BADFORMAT; }
-    n = e->dwBufferBytes; n -= n % e->lpwfxFormat->nBlockAlign;
+    if (d->v8 && (e->dwFlags & DSBCAPS_CTRL3D) && e->lpwfxFormat->nChannels != 1) return DSERR_INVALIDPARAM;
+    n = e->dwBufferBytes + e->lpwfxFormat->nBlockAlign - 1; n -= n % e->lpwfxFormat->nBlockAlign;
     b = n ? buf_new(d, e->dwFlags & ~DSBCAPS_LOCHARDWARE, n, e->lpwfxFormat, NULL) : NULL;
     if (!b) return DSERR_OUTOFMEMORY;
     *o = (LPDIRECTSOUNDBUFFER)b;
+    if ((e->dwFlags & DSBCAPS_CTRL3D) && e->dwSize == sizeof(DSBUFFERDESC) && (is(&e->guid3DAlgorithm, &DS3DALG_HRTF_FULL) || is(&e->guid3DAlgorithm, &DS3DALG_HRTF_LIGHT))) return DS_NO_VIRTUALIZATION;
     return DS_OK;
 }
 static DSAPI d_GetCaps(IDirectSound8 *T, LPDSCAPS c)
@@ -472,7 +466,7 @@ static DSAPI d_DuplicateSoundBuffer(IDirectSound8 *T, LPDIRECTSOUNDBUFFER s, LPD
     if (a->flags & DSBCAPS_PRIMARYBUFFER) return DSERR_INVALIDCALL;
     b = buf_new(d, a->flags, a->size, &a->wf, a->mem);
     if (!b) return DSERR_OUTOFMEMORY;
-    b->vol = a->vol; b->pan = a->pan; b->freq = a->freq; levels(b);
+    enter(); b->vol = a->vol; b->pan = a->pan; b->freq = a->freq; b->d3 = a->d3; levels(b); leave();
     *o = (LPDIRECTSOUNDBUFFER)b;
     return DS_OK;
 }
@@ -491,7 +485,7 @@ static DSAPI d_VerifyCertification(IDirectSound8 *T, LPDWORD c) { (void)T; if (!
 static const IDirectSound8Vtbl g_dsvt = { d_QI, d_AddRef, d_Release, d_CreateSoundBuffer, d_GetCaps, d_DuplicateSoundBuffer, d_SetCooperativeLevel, d_Compact, d_GetSpeakerConfig, d_SetSpeakerConfig, d_Initialize, d_VerifyCertification };
 const RXTAB rx_tabs_ds[] = { RXTAB_OF(g_dsvt, "IDirectSound8"), RXTAB_OF(g_bvt, "IDirectSoundBuffer8"), RXTAB_OF(g_nvt, "IDirectSoundNotify"), { NULL, 0, NULL } };
 
-HRESULT WINAPI rxe_DirectSoundCreate8(LPCGUID g, LPDIRECTSOUND8 *o, LPUNKNOWN u)
+static HRESULT create(LPCGUID g, LPDIRECTSOUND8 *o, LPUNKNOWN u, int v8)
 {
     DSDEV *d; HRESULT r;
     if (!o) return DSERR_INVALIDPARAM;
@@ -499,19 +493,20 @@ HRESULT WINAPI rxe_DirectSoundCreate8(LPCGUID g, LPDIRECTSOUND8 *o, LPUNKNOWN u)
     if (u) return DSERR_NOAGGREGATION;
     d = (DSDEV *)rx_alloc(sizeof *d);
     if (!d) return DSERR_OUTOFMEMORY;
-    d->vt = &g_dsvt; d->ref = 1;
+    d->vt = &g_dsvt; d->ref = 1; d->v8 = v8; rx_3d_listener(d);
     r = d_Initialize((IDirectSound8 *)d, g);
     if (r != DS_OK) { rx_free(d); return r; }
     *o = (LPDIRECTSOUND8)d;
     return DS_OK;
 }
-HRESULT rx_dsound_com(const GUID *id, void **o)                      /* CoCreateInstance: Initialize() comes later */
+HRESULT WINAPI rxe_DirectSoundCreate8(LPCGUID g, LPDIRECTSOUND8 *o, LPUNKNOWN u) { return create(g, o, u, 1); }
+HRESULT rx_dsound_com(int v8, const GUID *id, void **o)                      /* CoCreateInstance: Initialize() comes later */
 {
     DSDEV *d = (DSDEV *)rx_alloc(sizeof *d); HRESULT h;
     if (!d) return DSERR_OUTOFMEMORY;
-    d->vt = &g_dsvt; d->ref = 1; h = d_QI((IDirectSound8 *)d, id, o); d_Release((IDirectSound8 *)d); return h;
+    d->vt = &g_dsvt; d->ref = 1; d->v8 = v8; rx_3d_listener(d); h = d_QI((IDirectSound8 *)d, id, o); d_Release((IDirectSound8 *)d); return h;
 }
-HRESULT WINAPI rxe_DirectSoundCreate(LPCGUID g, LPDIRECTSOUND *o, LPUNKNOWN u) { return rxe_DirectSoundCreate8(g, (LPDIRECTSOUND8 *)o, u); }
+HRESULT WINAPI rxe_DirectSoundCreate(LPCGUID g, LPDIRECTSOUND *o, LPUNKNOWN u) { return create(g, (LPDIRECTSOUND8 *)o, u, 0); }
 HRESULT WINAPI rxe_DirectSoundEnumerateA(LPDSENUMCALLBACKA cb, LPVOID x)
 {
     UINT i, n = waveOutGetNumDevs(); GUID g = g_id;

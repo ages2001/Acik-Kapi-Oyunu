@@ -67,6 +67,6 @@ void rx_once(const char *what)
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r)
 {
     (void)r;
-    if (why == DLL_PROCESS_ATTACH) { rx_inst = inst; rx_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; if (rx_tracing) { rx_spy(rx_tabs_dd); rx_spy(rx_tabs_d3); rx_spy(rx_tabs_d8); rx_spy(rx_tabs_d9); rx_spy(rx_tabs_ds); rx_spy(rx_tabs_di); rx_spy(rx_tabs_dp); } }
+    if (why == DLL_PROCESS_ATTACH) { rx_inst = inst; rx_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; if (rx_tracing) { rx_spy(rx_tabs_dd); rx_spy(rx_tabs_d3); rx_spy(rx_tabs_d8); rx_spy(rx_tabs_d9); rx_spy(rx_tabs_ds); rx_spy(rx_tabs_d3s); rx_spy(rx_tabs_di); rx_spy(rx_tabs_dp); } }
     return TRUE;
 }
