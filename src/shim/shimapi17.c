@@ -560,21 +560,37 @@ static void post17(RX17_DIB *d)
 void *rexsh_dib_pre(HDC dc) { return pre17(dc, NULL); }
 void rexsh_dib_post(void *d) { post17((RX17_DIB *)d); }
 
+/* The clip box of a DC whose clip region is no more than a rectangle; 0 = it
+ * is more.  Windows NT 3.1's GetClipBox calls every region complex: there the
+ * region itself is asked. */
+static int clip17(HDC dc, RECT *c)
+{
+    static HRGN rg; struct { RGNDATAHEADER h; RECT r[2]; } b; int t = GetClipBox(dc, c);
+    if (t == NULLREGION) { SetRectEmpty(c); return 1; }
+    if (t != COMPLEXREGION) return t == SIMPLEREGION;
+    if (!rg && (rg = CreateRectRgn(0, 0, 0, 0)) == NULL) return 0;
+    if (GetMetaRgn(dc, rg) > 0) return 0;
+    t = GetClipRgn(dc, rg);
+    if (!t) return 1;                                   /* the program set none: the whole bitmap */
+    b.h.nCount = 9;
+    return t > 0 && GetRegionData(rg, sizeof b, (RGNDATA *)&b) > 0 && b.h.nCount <= 1;
+}
 /* Can a call that draws whole pixels on this DC be done in the program's own
  * pixels, without GDI?  Its coordinates must be the bitmap's and its clip
- * region no more than a rectangle (*c).  The caller holds the lock. */
+ * region no more than a rectangle (*c; NULL = the DC is only read, clipping
+ * does not count).  The caller holds the lock. */
 static RX17_DIB *plain17(HDC dc, RECT *c)
 {
-    RX17_DIB *d = by_dc(dc); POINT o; int t;
+    RX17_DIB *d = by_dc(dc); POINT o;
     if (!d || d->bpp < 16 || !d->bits || GetMapMode(dc) != MM_TEXT) return NULL;
     if (!GetWindowOrgEx(dc, &o) || o.x || o.y || !GetViewportOrgEx(dc, &o) || o.x || o.y) return NULL;
-    t = GetClipBox(dc, c);
-    if (t != SIMPLEREGION && t != NULLREGION) return NULL;
-    if (t == NULLREGION) SetRectEmpty(c);
-    if (c->left < 0) c->left = 0;
-    if (c->top < 0) c->top = 0;
-    if (c->right > d->w) c->right = d->w;
-    if (c->bottom > d->h) c->bottom = d->h;
+    if (c) {
+        if (!clip17(dc, c)) return NULL;
+        if (c->left < 0) c->left = 0;
+        if (c->top < 0) c->top = 0;
+        if (c->right > d->w) c->right = d->w;
+        if (c->bottom > d->h) c->bottom = d->h;
+    }
     if (d->gdi_drawn) sync17(d);                       /* what GDI drew there before */
     return d;
 }
@@ -1317,11 +1333,11 @@ REXAPI COLORREF WINAPI rex_GetPixel(HDC dc, int x, int y)
  * ones; copy17 mends the result where they are not. */
 static int blit17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy)
 {
-    RX17_DIB *d, *s; RECT c, e; int k, bpb, ok = 0;
+    RX17_DIB *d, *s; RECT c; int k, bpb, ok = 0;
     if (g_n < 2 || w <= 0 || h <= 0) return 0;
     lock17();
     s = by_dc(src);
-    if (s && s->bpp >= 24 && (d = by_dc(dc)) != NULL && d->bpp == s->bpp && plain17(src, &e) && plain17(dc, &c)) {
+    if (s && s->bpp >= 24 && (d = by_dc(dc)) != NULL && d->bpp == s->bpp && plain17(src, NULL) && plain17(dc, &c)) {
         ok = 1; bpb = d->bpp / 8;
         /* the source's edges, then the target's */
         if (sx < 0) { x -= sx; w += sx; sx = 0; }
