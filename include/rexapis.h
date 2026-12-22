@@ -860,7 +860,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 17: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC */
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
     /* batch 116: RegConnectRegistry of this computer */
-    "RegConnectRegistryA", "RegConnectRegistryW",
+    "IsValidDevmodeA", "IsValidDevmodeW", "LoadBitmapA", "LoadBitmapW", "RegConnectRegistryA", "RegConnectRegistryW",
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
     /* batch 153: names without A or W (SHELL32, USER32, AVIFIL32, ... export them for the A form; ReplaceFile is the W form) */
     "DragQueryFile", "ExtractIconEx", "SHBrowseForFolder", "SHFileOperation", "SHGetFileInfo", "SHGetNewLinkInfo", "SHGetPathFromIDList", "ShellExecuteEx", "Shell_NotifyIcon", "BroadcastSystemMessage", "GetAltTabInfo", "GetWindowModuleFileName", "RealGetWindowClass", "lstrcpyn", "ReplaceFile", "PdhOpenQuery", "InstallHinfSection", "AVIBuildFilter", "AVIFileCreateStream", "AVIFileInfo", "AVIFileOpen", "AVISaveV", "AVIStreamInfo", "AVIStreamOpenFromFile", "EditStreamSetInfo", "EditStreamSetName", "GetOpenFileNamePreview", "CreatePropertySheetPage", "ImageList_LoadImage",
@@ -1003,6 +1003,31 @@ static const char *const REX_SHIM_APIS[] = {
     "GetDllDirectoryA", "LdrAddDllDirectory", "LdrRemoveDllDirectory", "LdrSetDefaultDllDirectories", "LdrSetDllDirectory", "LdrGetDllDirectory", "RexDllDirs",
     /* batch 242: HeapFree of nothing and NTDLL functions on Windows 9x */
     "HeapFree", "RtlInitString", "RtlCompareString", "RtlEqualString", "RtlLengthSid", "NtQuerySystemTime", "NtClose", "NtWaitForSingleObject", "NtDelayExecution", "NtCreateSection", "NtReadFile", "NtWriteFile", "NtFsControlFile", "NtCancelIoFile", "RtlInitializeResource", "RtlDeleteResource", "RtlAcquireResourceExclusive", "RtlAcquireResourceShared", "RtlReleaseResource",
+    /* batch 173: the Restart Manager */
+    "RmStartSession", "RmJoinSession", "RmEndSession", "RmRegisterResources", "RmGetList", "RmShutdown", "RmRestart", "RmCancelCurrentTask", "RmAddFilter", "RmRemoveFilter", "RmGetFilterList",
+    /* batch 172: which files of a product patches bring */
+    "MsiGetPatchFileListW", "MsiGetPatchFileListA",
+    /* batch 174: what the print spooler answers when it fails, Windows NT 3.x */
+    "EnumPrinterDriversW", "EnumPrinterDriversA", "EnumPrintersW", "EnumPrintersA", "EnumPortsW", "EnumPortsA", "EnumMonitorsW", "EnumMonitorsA", "EnumPrintProcessorsW", "EnumPrintProcessorsA", "EnumFormsW", "EnumFormsA", "GetPrinterW", "GetPrinterA", "GetPrinterDriverW", "GetPrinterDriverA", "GetPrinterDriverDirectoryW", "GetPrinterDriverDirectoryA", "GetPrintProcessorDirectoryW", "GetPrintProcessorDirectoryA",
+    /* batch 191: this computer's part in a domain */
+    "DsRoleGetPrimaryDomainInformation", "DsRoleFreeMemory", "NetGetAadJoinInformation", "NetFreeAadJoinInformation",
+    /* batch 193: what the Chromium family still lacked */
+    "FreeAddrInfoExW", "GetAddrInfoExW", "GetAddrInfoExCancel", "InitPropVariantFromStringVector", "IsWindowArranged", "UiaDisconnectProvider", "EnterCriticalPolicySection", "LeaveCriticalPolicySection",
+    "EvtQuery", "EvtCreateRenderContext", "EvtNext", "EvtRender", "EvtClose", "NdfCreateWebIncident", "NdfExecuteDiagnosis", "NdfCloseIncident",
+    "Tbsi_GetDeviceInfo", "Tbsi_Context_Create", "Tbsip_Context_Close", "Tbsip_Submit_Command", "PowerGetActiveScheme", "PowerReadACValue", "PowerReadDCValue", "D3D12CreateDevice",
+    "DCompositionCreateDevice", "DCompositionCreateDevice2", "DCompositionCreateSurfaceHandle", "WinUsb_Initialize", "WinUsb_Free", "WinUsb_GetAssociatedInterface", "WinUsb_GetOverlappedResult", "WinUsb_ReadPipe",
+    "WinUsb_WritePipe", "WinUsb_ResetPipe", "WinUsb_SetCurrentAlternateSetting", "WinUsb_ControlTransfer", "BluetoothFindFirstRadio", "BluetoothFindRadioClose", "BluetoothFindFirstDevice", "BluetoothFindNextDevice",
+    "BluetoothFindDeviceClose", "BluetoothGetRadioInfo", "BluetoothIsConnectable", "BluetoothEnableDiscovery", "BluetoothEnableIncomingConnections", "BluetoothSdpGetElementData", "BluetoothSdpGetContainerElementData", "BluetoothSdpGetAttributeValue",
+    "JetCreateInstanceW", "JetSetSystemParameterW", "JetInit", "JetTerm", "JetBeginSessionW", "JetAttachDatabase2W", "JetOpenDatabaseW", "JetOpenTableW",
+    "JetCloseTable", "JetGetTableColumnInfoW", "JetMove", "JetRetrieveColumn",
+    /* batch 194: named pipes with an integrity label, local clients only, first instance */
+    "CreateNamedPipeW",
+    /* batch 158: the later flags of SetWindowPos */
+    "SetWindowPos", "DeferWindowPos",
+    /* batch 214: time zones */
+    "RexTimeZones",
+    /* batch 227: modules: GetModuleHandleEx, GetModuleFileName, the loader's names, API sets */
+    "GetModuleFileNameA", "GetModuleFileNameW", "LdrGetDllHandle", "LdrGetDllHandleEx", "LdrGetDllFullName", "LdrAddRefDll", "ApiSetQueryApiSetPresenceEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

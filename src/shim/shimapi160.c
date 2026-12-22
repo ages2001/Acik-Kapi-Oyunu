@@ -13,8 +13,11 @@
  * compares file versions the same way.
  *
  * Here the resource is found in the file: sections, resource directory,
- * type 16 (RT_VERSION), the first name, the language of the user, a neutral
- * or an English one, else the first.  Called by the GetFileVersionInfo
+ * type 16 (RT_VERSION), the name 1 (else the first), and of its languages the
+ * one FindResource takes: the neutral one, the user's, English, else the
+ * first.  (NETFX35_X86.EXE has two: a neutral one with its real version and
+ * an English one of the self-extractor it is made of.  The setup of the .NET
+ * Framework 3.5 SP1 compares it: "File version mismatch".)  Called by the GetFileVersionInfo
  * functions of shimapi90.c before the system's (which still reads 16-bit
  * files).
  *
@@ -91,12 +94,14 @@ static const BYTE *vf_find(LPCWSTR file, VF160 *x, DWORD *len)
     r = b + off;
     d = dir_ent(r, rn, 0, 16, &isdir);                   /* RT_VERSION */
     if (!d || !isdir) return NULL;
-    d = dir_ent(r, rn, d, 0xFFFF, &isdir);
+    i = d; d = dir_ent(r, rn, i, 1, &isdir);             /* VS_VERSION_INFO */
+    if (!d) d = dir_ent(r, rn, i, 0xFFFF, &isdir);
     if (!d) return NULL;
     if (isdir) {
         DWORD l = 0, lg = GetUserDefaultLangID();
-        l = dir_ent(r, rn, d, lg, &isdir);
-        if (!l) l = dir_ent(r, rn, d, 0, &isdir);
+        l = dir_ent(r, rn, d, 0, &isdir);
+        if (!l) l = dir_ent(r, rn, d, lg, &isdir);
+        if (!l) l = dir_ent(r, rn, d, lg & 0x3FF, &isdir);
         if (!l) l = dir_ent(r, rn, d, 0x0409, &isdir);
         if (!l) l = dir_ent(r, rn, d, 0xFFFF, &isdir);
         if (!l || isdir) return NULL;

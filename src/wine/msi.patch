@@ -1,0 +1,303 @@
+msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.1 or later
+
+* table.c: the search for a row by its primary key compares the key columns in place and begins
+  behind the row found last; new rows move pointers, not rows.  One patch of the .NET Framework
+  2.0 SP2 took 13 minutes in it.
+* files.c, media.c: a file in use gets another name and the new one its place at once, as Windows
+  Installer does it; before, the new one came at the next start.
+* action.c: the log has asterisks for the properties a package lists in MsiHiddenProperties.
+
+--- a/table.c	2026-12-22 15:08:48.580477136 +0300
++++ b/table.c	2026-12-22 15:09:05.021046767 +0300
+@@ -62,6 +62,7 @@
+     BYTE **data;
+     BOOL *data_persistent;
+     UINT row_count;
++    UINT found;                    /* the row table_find_row found last */
+     struct list entry;
+     struct column_info *colinfo;
+     UINT col_count;
+@@ -591,6 +592,7 @@
+         return ERROR_FUNCTION_FAILED;
+ 
+     table->row_count = 0;
++    table->found = 0;
+     table->data = NULL;
+     table->data_persistent = NULL;
+     table->colinfo = NULL;
+@@ -727,6 +729,7 @@
+ 
+     table->ref_count = 0;
+     table->row_count = 0;
++    table->found = 0;
+     table->data = NULL;
+     table->data_persistent = NULL;
+     table->colinfo = NULL;
+@@ -1497,7 +1500,7 @@
+     if (*num == -1)
+         *num = tv->table->row_count;
+ 
+-    sz = (*row_count + 1) * sizeof (BYTE*);
++    sz = ((*row_count + 256) & ~255) * sizeof (BYTE*);          /* (room for more: realloc has nothing to do then) */
+     if( *data_ptr )
+         p = realloc( *data_ptr, sz );
+     else
+@@ -1508,7 +1511,7 @@
+         return ERROR_NOT_ENOUGH_MEMORY;
+     }
+ 
+-    sz = (*row_count + 1) * sizeof (BOOL);
++    sz = ((*row_count + 256) & ~255) * sizeof (BOOL);
+     if( *data_persist_ptr )
+         b = realloc( *data_persist_ptr, sz );
+     else
+@@ -1725,7 +1728,8 @@
+ static UINT TABLE_insert_row( struct tagMSIVIEW *view, MSIRECORD *rec, UINT row, BOOL temporary )
+ {
+     struct table_view *tv = (struct table_view *)view;
+-    UINT i, r;
++    UINT r;
++    BYTE *last;
+ 
+     TRACE("%p %p %s\n", tv, rec, temporary ? "TRUE" : "FALSE" );
+ 
+@@ -1742,13 +1746,13 @@
+     if( r != ERROR_SUCCESS )
+         return r;
+ 
+-    /* shift the rows to make room for the new row */
+-    for (i = tv->table->row_count - 1; i > row; i--)
+-    {
+-        memmove(&(tv->table->data[i][0]),
+-                &(tv->table->data[i - 1][0]), tv->row_size);
+-        tv->table->data_persistent[i] = tv->table->data_persistent[i - 1];
+-    }
++    /* shift the rows to make room for the new row (their pointers: a patch adds
++     * thousands of rows to a table of thousands) */
++    last = tv->table->data[tv->table->row_count - 1];
++    memmove(tv->table->data + row + 1, tv->table->data + row, (tv->table->row_count - 1 - row) * sizeof(*tv->table->data));
++    memmove(tv->table->data_persistent + row + 1, tv->table->data_persistent + row,
++            (tv->table->row_count - 1 - row) * sizeof(*tv->table->data_persistent));
++    tv->table->data[row] = last;
+ 
+     /* Re-set the persistence flag */
+     tv->table->data_persistent[row] = !temporary;
+@@ -1782,13 +1786,10 @@
+         tv->columns[i].hash_table = NULL;
+     }
+ 
+-    for (i = row + 1; i < num_rows; i++)
+-    {
+-        memcpy(tv->table->data[i - 1], tv->table->data[i], tv->row_size);
+-        tv->table->data_persistent[i - 1] = tv->table->data_persistent[i];
+-    }
+-
+-    free(tv->table->data[num_rows - 1]);
++    free(tv->table->data[row]);
++    memmove(tv->table->data + row, tv->table->data + row + 1, (num_rows - 1 - row) * sizeof(*tv->table->data));
++    memmove(tv->table->data_persistent + row, tv->table->data_persistent + row + 1,
++            (num_rows - 1 - row) * sizeof(*tv->table->data_persistent));
+ 
+     return ERROR_SUCCESS;
+ }
+@@ -3134,53 +3135,61 @@
+     return data;
+ }
+ 
+-static UINT row_matches( struct table_view *tv, UINT row, const UINT *data, UINT *column )
++/* The row with the primary key of a record.  Every row a patch or a transform
++ * changes or adds is looked for, in tables of ten thousand rows (CLR.MSP of the
++ * .NET Framework 2.0 SP2 took 13 minutes for it on a 250 MIPS machine): the
++ * key columns are compared in place, and the search begins behind the row
++ * found last - a transform names the rows mostly in the table's own order. */
++static UINT table_find_row( struct table_view *tv, MSIRECORD *rec, UINT *row, UINT *column )
+ {
+-    UINT i, r, x, ret = ERROR_FUNCTION_FAILED;
++    struct { UINT offset, size, value; } key[32];
++    UINT i, k, n, keys = 0, last = 0, count = tv->table->row_count, *data;
+ 
+-    for( i=0; i<tv->num_cols; i++ )
++    data = record_to_row( tv, rec );
++    if( !data )
++        return ERROR_FUNCTION_FAILED;
++    for( i = 0; i < tv->num_cols; i++ )
+     {
+         if ( ~tv->columns[i].type & MSITYPE_KEY )
+             continue;
+-
+-        /* turn the transform column value into a row value */
+-        r = TABLE_fetch_int( &tv->view, row, i+1, &x );
+-        if ( r != ERROR_SUCCESS )
+-        {
+-            ERR("TABLE_fetch_int shouldn't fail here\n");
+-            break;
+-        }
+-
+-        /* if this key matches, move to the next column */
+-        if ( x != data[i] )
++        if ( keys == ARRAY_SIZE(key) || tv->columns[i].offset >= tv->row_size )
+         {
+-            ret = ERROR_FUNCTION_FAILED;
+-            break;
++            ERR("column %u, %u keys\n", i, keys);
++            free( data );
++            return ERROR_FUNCTION_FAILED;
+         }
+-        if (column) *column = i;
+-        ret = ERROR_SUCCESS;
++        key[keys].offset = tv->columns[i].offset;
++        key[keys].size = bytes_per_column( tv->db, &tv->columns[i], LONG_STR_BYTES );
++        key[keys++].value = data[i];
++        last = i;
+     }
+-    return ret;
+-}
+-
+-static UINT table_find_row( struct table_view *tv, MSIRECORD *rec, UINT *row, UINT *column )
+-{
+-    UINT i, r = ERROR_FUNCTION_FAILED, *data;
++    free( data );
++    if (!keys || !count) return ERROR_FUNCTION_FAILED;
+ 
+-    data = record_to_row( tv, rec );
+-    if( !data )
+-        return r;
+-    for( i = 0; i < tv->table->row_count; i++ )
++    i = tv->table->found + 1;
++    if (i >= count) i = 0;
++    for( n = 0; n < count; n++ )
+     {
+-        r = row_matches( tv, i, data, column );
+-        if( r == ERROR_SUCCESS )
++        const BYTE *r = tv->table->data[i];
++
++        for( k = 0; k < keys; k++ )
++        {
++            const BYTE *p = r + key[k].offset;
++            UINT v = key[k].value;
++
++            if (*(const WORD UNALIGNED *)p != (WORD)v) break;
++            if (key[k].size == 3 ? p[2] != v >> 16 : key[k].size == 4 ? *(const WORD UNALIGNED *)(p + 2) != v >> 16 : v >> 16 != 0) break;
++        }
++        if (k == keys)
+         {
++            tv->table->found = i;
+             *row = i;
+-            break;
++            if (column) *column = last;
++            return ERROR_SUCCESS;
+         }
++        if (++i == count) i = 0;
+     }
+-    free( data );
+-    return r;
++    return ERROR_FUNCTION_FAILED;
+ }
+ 
+ struct transform_data
+--- a/files.c	2026-12-22 15:23:41.289833606 +0300
++++ b/files.c	2026-12-22 15:23:41.366877118 +0300
+@@ -148,6 +148,33 @@
+     return ret;
+ }
+ 
++/* A file in use.  Windows Installer gives it another name - that is allowed for a
++ * program or a DLL that runs - and puts the new one into its place at once: what
++ * comes later in the installation finds it (REGSVCS.EXE of the .NET Framework
++ * ran the old runtime with the new class library, because the setup program had
++ * the old one loaded).  The old one goes at the next start of the system. */
++BOOL msi_move_aside( MSIPACKAGE *package, const WCHAR *path )
++{
++    WCHAR *dir, *tmp, *p;
++    BOOL ret = FALSE;
++
++    if (!(dir = wcsdup( path ))) return FALSE;
++    if ((p = wcsrchr( dir, '\\' ))) *p = 0;
++    if ((tmp = malloc( (lstrlenW( dir ) + 16) * sizeof(WCHAR) )) && msi_get_temp_file_name( package, dir, L"msi", tmp ))
++    {
++        msi_delete_file( package, tmp );
++        if ((ret = msi_move_file( package, path, tmp, 0 )))
++        {
++            TRACE("%s is in use, now %s\n", debugstr_w(path), debugstr_w(tmp));
++            msi_move_file( package, tmp, NULL, MOVEFILE_DELAY_UNTIL_REBOOT );
++            package->need_reboot_at_end = 1;
++        }
++    }
++    free( tmp );
++    free( dir );
++    return ret;
++}
++
+ static BOOL apply_filepatch( MSIPACKAGE *package, const WCHAR *patch, const WCHAR *old, const WCHAR *new )
+ {
+     BOOL ret;
+@@ -449,6 +476,9 @@
+         gle = copy_file_attributes( package, file, source );
+         TRACE("Overwriting existing file: %d\n", gle);
+     }
++    if ((gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE || gle == ERROR_ACCESS_DENIED) &&
++        msi_move_aside( package, file->TargetPath ))
++        gle = copy_file_attributes( package, file, source );
+     if (gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE)
+     {
+         WCHAR *tmpfileW, *pathW, *p;
+--- a/media.c	2026-12-22 15:23:41.289877852 +0300
++++ b/media.c	2026-12-22 15:23:41.379194757 +0300
+@@ -441,6 +441,13 @@
+             if (handle != INVALID_HANDLE_VALUE) goto done;
+             err = GetLastError();
+         }
++        if ((err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE || err == ERROR_ACCESS_DENIED) &&
++            msi_move_aside( data->package, path ))
++        {
++            handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
++            if (handle != INVALID_HANDLE_VALUE) goto done;
++            err = GetLastError();
++        }
+         if (err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE)
+         {
+             WCHAR *tmpfileW, *tmppathW, *p;
+--- a/action.c	2026-12-22 15:08:48.580582974 +0300
++++ b/action.c	2026-12-22 15:08:48.678452191 +0300
+@@ -5349,12 +5349,31 @@
+     return rc;
+ }
+ 
++/* a property the package lists in MsiHiddenProperties: Windows shows asterisks
++ * for its value (Office 2007's log had the product key in it otherwise) */
++static BOOL hidden_property(MSIPACKAGE *package, const WCHAR *name)
++{
++    WCHAR *list = msi_dup_property(package->db, L"MsiHiddenProperties"), *p, *q;
++    int len = name ? lstrlenW(name) : 0;
++    BOOL ret = FALSE;
++
++    for (p = list; p && *p && len && !ret; p = q)
++    {
++        for (q = p; *q && *q != ';'; q++) ;
++        ret = q - p == len && !memcmp(p, name, len * sizeof(WCHAR));
++        if (*q) q++;
++    }
++    free(list);
++    return ret;
++}
++
+ static UINT iterate_properties(MSIRECORD *record, void *param)
+ {
+     MSIRECORD *uirow;
+ 
+     uirow = MSI_CloneRecord(record);
+     if (!uirow) return ERROR_OUTOFMEMORY;
++    if (hidden_property(param, MSI_RecordGetString(record, 1))) MSI_RecordSetStringW(uirow, 2, L"**********");
+     MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
+     MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
+     msiobj_release(&uirow->hdr);
+--- a/msipriv.h	2026-12-22 15:23:41.289901512 +0300
++++ b/msipriv.h	2026-12-22 15:23:41.366694057 +0300
+@@ -1106,6 +1106,7 @@
+ extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
+ extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
+ extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
++extern BOOL msi_move_aside( MSIPACKAGE *, const WCHAR * );
+ extern BYTE *msi_get_file_version_info( MSIPACKAGE *, const WCHAR * );
+ extern BOOL msi_create_full_path( MSIPACKAGE *, const WCHAR * );
+ extern DWORD msi_get_disk_file_size( MSIPACKAGE *, const WCHAR * );

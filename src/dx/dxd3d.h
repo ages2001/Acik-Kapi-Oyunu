@@ -71,6 +71,7 @@ typedef struct RXRS {
     int used[8], nused;                 /* texture coordinate sets in use */
     int na, al[RX_MAXAT], ad, as, af, at[8];   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets start */
     int nact, act[RX_MAXAT], lod;       /* those that change in this triangle; a stage needs the mip level */
+    int solid;                          /* the usual surface in space, see quick() */
     int fast;                           /* a plain sprite or area, see fastrow(): 1 diffuse, 2 texture, 3 texture x diffuse */
     /* ---- the triangle being drawn */
     float x0, y0, w; int persp, back; RXGR g[RX_MAXAT];

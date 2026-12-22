@@ -133,8 +133,11 @@ InsertMenuW                              rexu_InsertMenuW
 ModifyMenuW                              rexu_ModifyMenuW
 GetMenuStringW                           rexu_GetMenuStringW
 InsertMenuItemW                          rexu_InsertMenuItemW
+InsertMenuItemA                          rexu_InsertMenuItemA
 SetMenuItemInfoW                         rexu_SetMenuItemInfoW
+SetMenuItemInfoA                         rexu_SetMenuItemInfoA
 GetMenuItemInfoW                         rexu_GetMenuItemInfoW
+GetMenuItemInfoA                         rexu_GetMenuItemInfoA
 GetClassInfoW                            rexu_GetClassInfoW
 GetWindowLongW                           rexu_GetWindowLongW
 SetWindowLongW                           rexu_SetWindowLongW

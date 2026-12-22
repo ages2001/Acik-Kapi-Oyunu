@@ -34,7 +34,10 @@ for M in "$@"; do
     "$T-gcc" -c -O1 -march=i586 -w $D $INC -o "$O/testlist.o" "$O/testlist.c"
     "$T-gcc" -c -O1 -w $D $INC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"; "$T-ar" rc "$O/libu.a" "$O/uuid.o"
     L="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|^uuid$\|[$]' | sed 's/^/-l/' | tr '\n' ' ')"
+    # (import libraries MinGW does not have: from the DLL tools/mkwine.sh built)
+    IL="$B/wtest/lib"; mkdir -p "$IL"
+    for l in $L; do n="${l#-l}"; [ -f "$("$T-gcc" -print-file-name=lib$n.a)" ] || [ ! -f "$B/$n.obj/$n.def" ] || python3 -I "$HERE/tools/implib.py" "$B/$n.obj/$n.def" "$IL/lib$n.a" "$T-dlltool"; done
     X="$(echo "$M" | tr a-z A-Z | cut -c1-6)_T.EXE"
-    "$T-gcc" -static-libgcc -o "$B/wtest/$X" $OBJS "$O/testlist.o" "$O/wdbg.o" -L"$B/lib" -Wl,--start-group -lstrmbase -lstrmiids -ldxguid "$O/libu.a" $L -Wl,--end-group -luser32 -lgdi32 -ladvapi32 -lole32 -loleaut32 -lwinmm -Wl,--subsystem,console:3.10 -Wl,--enable-stdcall-fixup -s
+    "$T-gcc" -static-libgcc -o "$B/wtest/$X" $OBJS "$O/testlist.o" "$O/wdbg.o" -L"$B/lib" -L"$IL" -Wl,--start-group -lstrmbase -lstrmiids -ldxguid "$O/libu.a" $L -Wl,--end-group -luser32 -lgdi32 -ladvapi32 -lole32 -loleaut32 -lwinmm -Wl,--subsystem,console:3.10 -Wl,--enable-stdcall-fixup -s
     ls -l "$B/wtest/$X"
 done

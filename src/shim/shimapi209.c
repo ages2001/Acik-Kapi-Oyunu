@@ -956,7 +956,7 @@ __declspec(naked) void C209 rexsh_unwindto(PVOID frame)
         push 0
         push 0
         push eax
-        call RtlUnwind
+        call dword ptr RtlUnwind
         pop edi
         pop esi
         pop ebx

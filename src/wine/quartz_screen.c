@@ -56,6 +56,25 @@ int rxq_repaint(HWND w)
     unlock();
     return ok;
 }
+/* the last picture of the window into any DC, in place d (MCI's "update hdc"); 0: it is not known here */
+int rxq_draw(HWND w, HDC dc, const RECT *d)
+{
+    int ok = 0; RECT c;
+    lock();
+    if (w == S.k.w && S.prevok && S.bm && GetClientRect(w, &c) && c.right > 0 && c.bottom > 0) {
+        int dw = d->right - d->left, dh = d->bottom - d->top; HPALETTE op = S.bpp == 8 && S.hp ? SelectPalette(dc, S.hp, FALSE) : NULL;
+        if (op) RealizePalette(dc);
+        if (dw == c.right && dh == c.bottom) ok = BitBlt(dc, d->left + S.k.x0, d->top + S.k.y0, S.bw, S.bh, S.mdc, 0, 0, SRCCOPY);
+        else {
+            int m = SetStretchBltMode(dc, COLORONCOLOR);
+            ok = StretchBlt(dc, d->left + MulDiv(S.k.x0, dw, c.right), d->top + MulDiv(S.k.y0, dh, c.bottom), MulDiv(S.bw, dw, c.right), MulDiv(S.bh, dh, c.bottom), S.mdc, 0, 0, S.bw, S.bh, SRCCOPY);
+            SetStretchBltMode(dc, m);
+        }
+        if (op) SelectPalette(dc, op, TRUE);
+    }
+    unlock();
+    return ok;
+}
 /* the window is gone, or shows something else now */
 void rxq_forget(HWND w)
 {

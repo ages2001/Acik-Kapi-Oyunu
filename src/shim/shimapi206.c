@@ -33,14 +33,12 @@
  *              NtDuplicateObject NtQueryValueKey NtSetValueKey NtQueryKey
  *              NtQuerySystemTime NtDelayExecution, and the file functions above
  *              on top of KERNEL32
- *   kernelbase IsApiSetImplemented, ntdll ApiSetQueryApiSetPresence
  */
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
-#include "rexdlls.h"
 
 #ifndef REXAPI
 #define REXAPI
@@ -676,27 +674,3 @@ static LONG acest206(BOOL ok)
 REXAPI LONG WINAPI rex_RtlAddAccessAllowedAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid) { return acest206(rex_AddAccessAllowedAceEx(a, rev, fl, mask, sid)); }
 REXAPI LONG WINAPI rex_RtlAddAccessDeniedAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid) { return acest206(rex_AddAccessDeniedAceEx(a, rev, fl, mask, sid)); }
 
-/* ---- API sets: is there a DLL behind the name? -------------------------------------------------------------- */
-static int apiset206(const char *n)
-{
-    char a[80]; int i;
-    for (i = 0; n[i] && i < 74; i++) a[i] = (char)(n[i] >= 'A' && n[i] <= 'Z' ? n[i] + 32 : n[i]);
-    a[i] = 0;
-    if (rexl_strnicmp(a, "api-", 4) && rexl_strnicmp(a, "ext-", 4)) return 0;
-    if (i < 5 || rexl_strnicmp(a + i - 4, ".dll", 4)) { a[i++] = '.'; a[i++] = 'd'; a[i++] = 'l'; a[i++] = 'l'; a[i] = 0; }
-    return rex_set_host(a) != NULL;
-}
-REXAPI BOOL WINAPI rex_IsApiSetImplemented(LPCSTR n)
-{
-    typedef BOOL (WINAPI *P)(LPCSTR); P f = (P)rexl_proc("KERNELBASE.DLL", "IsApiSetImplemented");
-    return f ? f(n) : n && apiset206(n);
-}
-REXAPI LONG WINAPI rex_ApiSetQueryApiSetPresence(const US206 *n, BOOLEAN *yes)
-{
-    typedef LONG (WINAPI *P)(const US206 *, BOOLEAN *); P f = (P)nt206("ApiSetQueryApiSetPresence"); char a[80]; int i;
-    if (f) return f(n, yes);
-    if (!n || !yes) return S_PARAM206;
-    for (i = 0; i < n->n / 2 && i < 74; i++) a[i] = (char)n->s[i];
-    a[i] = 0; *yes = (BOOLEAN)apiset206(a);
-    return S_OK206;
-}
