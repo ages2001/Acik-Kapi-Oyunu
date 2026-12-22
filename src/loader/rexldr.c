@@ -254,10 +254,12 @@ static void ldr_trace(const char *what, const char *detail, DWORD a, DWORD b)
 }
 
 /* the file of a runtime DLL: its own name, or the 8.3 one ROSRT.INI [file] gives it */
+static int ini_has(const char *sec, const char *key, const char *ini);
 static void rosrt_file(const char *rdir, const char *rini, const char *name, char *out)
 {
     char fn[MAX_PATH];
-    GetPrivateProfileStringA("file", name, name, fn, sizeof fn, rini);
+    if (!ini_has("file", name, rini)) rex_strlcpy(fn, name, MAX_PATH);
+    else GetPrivateProfileStringA("file", name, name, fn, sizeof fn, rini);
     rex_path_join(rdir, fn, out, MAX_PATH);
 }
 static void set_ldirs(const char *dstdir, const char *src)
@@ -569,11 +571,24 @@ static int same_size(const char *a, const char *b)
     if (g != INVALID_HANDLE_VALUE) FindClose(g);
     return r;
 }
+/* One run of REXLDR looks at a folder once.  Every DLL that loads with the file
+ * being prepared asks for the same runtime beside it again (measured on NT 3.1
+ * with Office 2007's Setup: the DLL of a custom action imports thirteen others,
+ * each of them went through the list of forty runtime DLLs - ten seconds, the
+ * file itself took three).  1: name was there before in this run */
+static int once(char (*done)[MAX_PATH], int max, int *n, const char *name)
+{
+    int i;
+    for (i = 0; i < *n; i++) if (!rex_stricmp(done[i], name)) return 1;
+    if (*n < max) rex_strlcpy(done[(*n)++], name, MAX_PATH);
+    return 0;
+}
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
-    char s[MAX_PATH], d[MAX_PATH];
+    static char done[48][MAX_PATH]; static int ndone; char s[MAX_PATH], d[MAX_PATH];
     rex_path_join(instdir, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
+    if (once(done, 48, &ndone, d)) return;
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
     /* (a copy prepared like a program's DLL by an earlier RetroExtender, see
      * rex_runtime(): newer than the original, but replaced) */
@@ -639,7 +654,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
         const char *want = q; HMODULE m; int i;
         if (!rexl_strnicmp(q, "api-ms-win-crt-", 15)) { if (ucrt++) continue; want = "ucrtbase.dll"; }
-        if (!GetPrivateProfileStringA("copy", want, "", sn, sizeof sn, ini) || !sn[0]) continue;
+        if (!ini_has("copy", want, ini) || !GetPrivateProfileStringA("copy", want, "", sn, sizeof sn, ini) || !sn[0]) continue;
         if (sxs && vcrt_sxs(want)) continue;
         rex_path_join(dir, want, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;         /* the program's own copy */
@@ -679,7 +694,20 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
  * 7-Zip's installer, "class not registered msctls_progress32"). */
 static int ini_has(const char *sec, const char *key, const char *ini)
 {
-    char v[8];
+    /* the names of the two or three sections asked for are read once: a look
+     * into a file costs NT 3.1 some milliseconds, and it is asked hundreds of
+     * times */
+    static struct { char sec[16], ini[MAX_PATH], keys[4096]; } c[4]; static int nc; char v[8]; int i; const char *k;
+    for (i = 0; i < nc; i++) if (!rex_stricmp(c[i].sec, sec) && !rex_stricmp(c[i].ini, ini)) break;
+    if (i == nc && nc < 4 && lstrlenA(sec) < 16) {
+        DWORD n = GetPrivateProfileStringA(sec, NULL, "", c[i].keys, sizeof c[i].keys - 2, ini);
+        if (n < sizeof c[i].keys - 8) { c[i].keys[n] = c[i].keys[n + 1] = 0; rex_strlcpy(c[i].sec, sec, 16); rex_strlcpy(c[i].ini, ini, MAX_PATH); nc++; }
+        else i = 4;                                                   /* (a longer list is asked key by key) */
+    }
+    if (i < nc) {
+        for (k = c[i].keys; *k; k += lstrlenA(k) + 1) if (!rex_stricmp(k, key)) return 1;
+        return 0;
+    }
     GetPrivateProfileStringA(sec, key, "?", v, sizeof v, ini);
     return v[0] != '?';
 }
@@ -893,11 +921,29 @@ static void store_put(const char *d, const char *cf)     /* not when the drive i
     rex_strlcpy(t, cf, MAX_PATH); lstrcpyA(t + lstrlenA(t) - 3, "TMP");
     if (!CopyFileA(d, t, FALSE) || !MoveFileA(t, cf)) DeleteFileA(t);      /* (another REXLDR may have been quicker) */
 }
+/* What the system has of the n-th DLL of ROSRT.INI's list: asked once for all
+ * files of a run.  1: the runtime's is to be used; *old: the system has one,
+ * too old */
+static int rosrt_use(int n, const char *k, const char *rini, int *old)
+{
+    static struct { char asked, use, old; } q[128]; char need[128]; HMODULE m; int use;
+    if (n < 128 && q[n].asked) { *old = q[n].old; return q[n].use; }
+    GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
+    m = GetModuleHandleA(k);
+    if (!m) m = rexh_probe_load(k, 1);
+    use = !m || (need[0] && !GetProcAddress(m, need));
+    *old = m != NULL;
+    if (m && !GetModuleHandleA(k)) FreeLibrary(m);
+    if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
+    return use;
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
+    static char done[32][MAX_PATH]; static int ndone;
+    if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1;
+        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40]; int nset = -1, at;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -907,8 +953,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         /* never into ROSRT\ itself: the originals there stay as shipped (measured:
          * MSIEXEC prepared in that folder patched them, and the next program got
          * an OLE32 that wanted RXRPCRT4.DLL, which nobody had copied) */
-        if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
-            GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
+        if (rex_stricmp(dir, rdir) && (keys[0] || (GetFileAttributesA(rini) != 0xFFFFFFFF && GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)))) {
             nset = file ? rosrt_need(file, dir, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
@@ -918,15 +963,9 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (rosrt_in(set, nset, k) || (!ini_has("demand", k, rini) && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
-            for (k = keys; *k; k += lstrlenA(k) + 1) {
-                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
-                GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
-                m = GetModuleHandleA(k);
-                if (!m) m = rexh_probe_load(k, 1);
-                use = !m || (need[0] && !GetProcAddress(m, need));
-                old = m != NULL;
-                if (m && !GetModuleHandleA(k)) FreeLibrary(m);
-                if (!use) continue;
+            for (at = 0, k = keys; *k; k += lstrlenA(k) + 1, at++) {
+                char s[MAX_PATH], d[MAX_PATH], dn[16]; int old, nal = g_nal;
+                if (!rosrt_use(at, k, rini, &old)) continue;
                 rex_strlcpy(dn, k, sizeof dn);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one
