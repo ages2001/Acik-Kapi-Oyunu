@@ -4187,6 +4187,13 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
         }
         init = 1;
     }
+    if ((GetVersion() & 0x80000000UL) && own && !outer && out && clsid && clsid->Data1 == 0x00021401UL && clsid->Data4[0] == 0xC0) {
+        /* CLSID_ShellLink on Windows 9x: the shell's object has no
+         * IShellLinkW; REXSHIM's works through it (shimapi51.c) */
+        HRESULT h2 = own(clsid, iid, out);
+        if (h2 >= 0) return h2;
+        *out = NULL;
+    }
     hr = real ? real(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
     if (hr < 0 && own && !outer && out) {
         HRESULT h2 = own(clsid, iid, out);
