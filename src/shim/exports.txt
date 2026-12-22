@@ -4679,6 +4679,8 @@ RtlDeleteResource                        rex_RtlDeleteResource
 RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
 RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
+# shimapi214.c: time zones
+RexTimeZones                             rex_RexTimeZones
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6407,12 +6409,10 @@ GetConsoleDisplayMode                            rexb_GetConsoleDisplayMode
 GetConsoleHistoryInfo                            rexb_GetConsoleHistoryInfo
 GetConsoleOriginalTitleA                         rexb_GetConsoleOriginalTitleA
 GetConsoleOriginalTitleW                         rexb_GetConsoleOriginalTitleW
-GetConsoleScreenBufferInfoEx                     rexb_GetConsoleScreenBufferInfoEx
 GetConsoleSelectionInfo                          rexb_GetConsoleSelectionInfo
 GetDefaultCommConfigA                            rexb_GetDefaultCommConfigA
 GetDefaultCommConfigW                            rexb_GetDefaultCommConfigW
 GetDevicePowerState                              rexb_GetDevicePowerState
-GetDllDirectoryA                                 rexb_GetDllDirectoryA
 GetDurationFormat                                rexb_GetDurationFormat
 GetDurationFormatEx                              rexb_GetDurationFormatEx
 GetFileAttributesTransactedA                     rexb_GetFileAttributesTransactedA
@@ -6483,7 +6483,6 @@ SetConsoleDisplayMode                            rexb_SetConsoleDisplayMode
 SetConsoleHistoryInfo                            rexb_SetConsoleHistoryInfo
 SetConsoleNumberOfCommandsA                      rexb_SetConsoleNumberOfCommandsA
 SetConsoleNumberOfCommandsW                      rexb_SetConsoleNumberOfCommandsW
-SetConsoleScreenBufferInfoEx                     rexb_SetConsoleScreenBufferInfoEx
 SetDefaultCommConfigA                            rexb_SetDefaultCommConfigA
 SetDefaultCommConfigW                            rexb_SetDefaultCommConfigW
 SetFileAttributesTransactedA                     rexb_SetFileAttributesTransactedA

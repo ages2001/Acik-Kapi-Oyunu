@@ -122,6 +122,44 @@ static void modern214(const char *key, const char *std, char *out, int cap)
     lstrcpyA(out, n);
     if (key && key[0] && !ends214(n, "Time") && !ends214(n, ")") && lstrcmpiA(n, "UTC") && !strstr(n, "UTC")) lstrcatA(out, " Standard Time");
 }
+/* The zones of today's Windows, for a system whose registry has no list of them
+ * (Windows NT 3.1, measured) or not this one ("Turkey Standard Time" before
+ * Windows 10).  A number in the place of a key's handle stands for a row. */
+#include "shimtz.h"
+#define NZ214 ((DWORD)(sizeof ZONES_TZ / sizeof ZONES_TZ[0]))
+#define ROW214(i) ((HKEY)(ULONG_PTR)(0x7A000001UL + (i)))
+#define ISROW214(k) ((ULONG_PTR)(k) >= 0x7A000001UL && (ULONG_PTR)(k) < 0x7A000001UL + NZ214)
+#define ROWOF214(k) ((DWORD)((ULONG_PTR)(k) - 0x7A000001UL))
+static void close214(HKEY k) { if (!ISROW214(k)) RegCloseKey(k); }
+static HKEY row214(const char *name)
+{
+    DWORD i;
+    for (i = 0; i < NZ214; i++) if (!lstrcmpiA(ZONES_TZ[i].name, name) || (ZONES_TZ[i].std[0] && !lstrcmpiA(ZONES_TZ[i].std, name))) return ROW214(i);
+    return NULL;
+}
+static void date214(const BYTE *r, SYSTEMTIME *s)
+{
+    memset(s, 0, sizeof *s);
+    s->wMonth = r[0]; s->wDayOfWeek = r[1]; s->wDay = r[2]; s->wHour = r[3]; s->wMinute = r[4];
+    if (r[3] == 23 && r[4] == 59) { s->wSecond = 59; s->wMilliseconds = 999; }
+}
+/* a row's rules in a year (0: now) */
+static void fill214(DWORD i, DWORD year, TZI214 *t)
+{
+    int k, n = ZONES_TZ[i].n, at = ZONES_TZ[i].at; const BYTE *r = ZONES_TZ[i].r;
+    memset(t, 0, sizeof *t); t->bias = ZONES_TZ[i].bias; t->dltb = ZONES_TZ[i].dlt;
+    if (year && n && year <= (DWORD)ZONES_TZ[i].last) {
+        for (k = at + n - 1; k > at && (DWORD)YEARS_TZ[k].year > year; k--) ;
+        t->bias = YEARS_TZ[k].bias; t->dltb = YEARS_TZ[k].dlt; r = YEARS_TZ[k].r;
+    }
+    date214(r, &t->std); date214(r + 5, &t->dlt);
+}
+/* the name of a row's daylight time */
+static void dlt214(DWORD i, char *out)                                               /* out: 64 */
+{
+    const char *n = ZONES_TZ[i].std[0] ? ZONES_TZ[i].std : ZONES_TZ[i].name, *q = strstr(n, "Standard");
+    lstrcpyA(out, n); if (q) { lstrcpyA(out + (q - n), "Daylight"); lstrcatA(out, q + 8); }
+}
 static BOOL text214(HKEY k, const char *name, char *out, DWORD cap) { DWORD n = cap - 1, ty = 0; memset(out, 0, cap); return RegQueryValueExA(k, name, NULL, &ty, (BYTE *)out, &n) == ERROR_SUCCESS && ty == REG_SZ && out[0]; }
 /* the i-th key of the list, open; its name and the newer one */
 static HKEY nth214(HKEY r, DWORD i, char *key, char *now, DWORD *err)
@@ -137,7 +175,8 @@ static HKEY nth214(HKEY r, DWORD i, char *key, char *now, DWORD *err)
 static HKEY find214(const char *name, char *now)
 {
     HKEY r, k = NULL; DWORD i, e; char key[128], m[128], std[128]; int pass;
-    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, root214(), 0, KEY_READ, &r)) return NULL;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, root214(), 0, KEY_READ, &r)) r = NULL;
+    if (!r) goto table;
     if (name[0] && !RegOpenKeyExA(r, name, 0, KEY_READ, &k)) { text214(k, "Std", std, sizeof std); modern214(name, std, now, 128); RegCloseKey(r); return k; }
     for (pass = 0; pass < 2; pass++)
         for (i = 0; ; i++) {
@@ -147,11 +186,23 @@ static HKEY find214(const char *name, char *now)
             RegCloseKey(k);
         }
     RegCloseKey(r);
-    return NULL;
+table:
+    k = row214(name);
+    if (!k) { modern214(NULL, name, m, sizeof m); k = row214(m); }                    /* (an older name: "GFT Standard Time") */
+    if (k) lstrcpyA(now, ZONES_TZ[ROWOF214(k)].name);
+    return k;
 }
 static BOOL rules214(HKEY k, DWORD year, BOOL dynamic, TIME_ZONE_INFORMATION *z)
 {
     TZI214 t; DWORD n = sizeof t, ty; HKEY d; char y[16], b[64]; LONG r = 1;
+    if (ISROW214(k)) {
+        ty = ROWOF214(k); fill214(ty, dynamic ? year : 0, &t); memset(z, 0, sizeof *z);
+        z->Bias = t.bias; z->StandardBias = t.stdb; z->DaylightBias = t.dltb; z->StandardDate = t.std; z->DaylightDate = t.dlt;
+        MultiByteToWideChar(CP_ACP, 0, ZONES_TZ[ty].std[0] ? ZONES_TZ[ty].std : ZONES_TZ[ty].name, -1, z->StandardName, 32);
+        dlt214(ty, b); MultiByteToWideChar(CP_ACP, 0, b, -1, z->DaylightName, 32);
+        z->StandardName[31] = z->DaylightName[31] = 0;
+        return TRUE;
+    }
     if (dynamic && !RegOpenKeyExA(k, "Dynamic DST", 0, KEY_READ, &d)) {
         wsprintfA(y, "%lu", year); r = RegQueryValueExA(d, y, NULL, &ty, (BYTE *)&t, &n); RegCloseKey(d);
         if (n != sizeof t) r = 1;
@@ -183,7 +234,7 @@ REXAPI DWORD WINAPI rex_GetDynamicTimeZoneInformation(PVOID out)
     }
     if (!now[0] && std[0]) {
         k = find214(std, now);
-        if (k) RegCloseKey(k); else modern214(NULL, std, now, sizeof now);
+        if (k) close214(k); else modern214(NULL, std, now, sizeof now);
     }
     MultiByteToWideChar(CP_ACP, 0, now, -1, d->Key, 128); d->Key[127] = 0;
     return r;
@@ -210,11 +261,14 @@ REXAPI DWORD WINAPI rex_EnumDynamicTimeZoneInformation(DWORD i, PVOID out)
     typedef DWORD (WINAPI *P)(DWORD, PVOID); P f = (P)rexl_proc("ADVAPI32.DLL", "EnumDynamicTimeZoneInformation"); DTZ214 d; HKEY r, k; char key[128], now[128]; DWORD e;
     if (f) return f(i, out);
     if (!out) return ERROR_INVALID_PARAMETER;
-    e = (DWORD)RegOpenKeyExA(HKEY_LOCAL_MACHINE, root214(), 0, KEY_READ, &r); if (e) return e;
-    k = nth214(r, i, key, now, &e); RegCloseKey(r); if (!k) return e;
+    e = (DWORD)RegOpenKeyExA(HKEY_LOCAL_MACHINE, root214(), 0, KEY_READ, &r);
+    if (e) {                                                                         /* no list */
+        if (i >= NZ214) return ERROR_NO_MORE_ITEMS;
+        k = ROW214(i); lstrcpyA(now, ZONES_TZ[i].name); e = 0;
+    } else { k = nth214(r, i, key, now, &e); RegCloseKey(r); if (!k) return e; }
     memset(&d, 0, sizeof d);
     if (!rules214(k, 0, FALSE, (TIME_ZONE_INFORMATION *)&d)) e = GetLastError();
-    RegCloseKey(k); if (e) return e;
+    close214(k); if (e) return e;
     MultiByteToWideChar(CP_ACP, 0, now, -1, d.Key, 128);
     memcpy(out, &d, sizeof d);
     return ERROR_SUCCESS;
@@ -225,6 +279,11 @@ REXAPI DWORD WINAPI rex_GetDynamicTimeZoneInformationEffectiveYears(const void *
     if (f) return f(in, first, last);
     if (!d || !first || !last) return ERROR_INVALID_PARAMETER;
     if (!WideCharToMultiByte(CP_ACP, 0, d->Key, -1, a, sizeof a, NULL, NULL) || (k = find214(a, now)) == NULL) return e;
+    if (ISROW214(k)) {
+        v = ROWOF214(k); if (!ZONES_TZ[v].n) return e;
+        *first = (DWORD)YEARS_TZ[ZONES_TZ[v].at].year; *last = (DWORD)ZONES_TZ[v].last;
+        return 0;
+    }
     if (!RegOpenKeyExA(k, "Dynamic DST", 0, KEY_READ, &y)) {
         if (!RegQueryValueExA(y, "FirstEntry", NULL, &ty, (BYTE *)&v, &n) && !RegQueryValueExA(y, "LastEntry", NULL, &tz, (BYTE *)&w, &m) && ty == REG_DWORD && tz == REG_DWORD) { *first = v; *last = w; e = 0; }
         RegCloseKey(y);
@@ -245,9 +304,47 @@ REXAPI BOOL WINAPI rex_GetTimeZoneInformationForYear(USHORT year, const void *in
         return no214(ERROR_FILE_NOT_FOUND);
     }
     ok = rules214(k, year, !d->NoDaylight, z);
-    RegCloseKey(k);
+    close214(k);
     if (ok && d->NoDaylight) { memset(&z->DaylightDate, 0, sizeof z->DaylightDate); memset(&z->StandardDate, 0, sizeof z->StandardDate); }
     return ok;
+}
+/* The list itself, for programs that read it from the registry - Java, .NET, Go,
+ * Qt, ICU do.  op 1: every zone that is not there is written down (as today's
+ * Windows has it, without the names of TZRES.DLL's texts), op 2: those are
+ * taken away again.  The number of keys written or removed, -1: not allowed.
+ * REXSETUP and REXUNINS call it; REXCORE does when a program asks for the key
+ * and there is none. */
+REXAPI int WINAPI rex_RexTimeZones(int op)
+{
+    HKEY r, k, d; DWORD i, y, v, one = 1; int n = 0, a; char b[64], nm[16]; TZI214 t; LONG e; const char *s;
+    e = RegCreateKeyExA(HKEY_LOCAL_MACHINE, root214(), 0, "", 0, KEY_ALL_ACCESS, NULL, &r, &v); if (e) return -1;
+    for (i = 0; i < NZ214; i++) {
+        if (op == 2) {
+            if (RegOpenKeyExA(r, ZONES_TZ[i].name, 0, KEY_ALL_ACCESS, &k)) continue;
+            v = 4; e = RegQueryValueExA(k, "RexAdded", NULL, NULL, (BYTE *)&y, &v); if (!e) RegDeleteKeyA(k, "Dynamic DST");
+            RegCloseKey(k); if (!e && !RegDeleteKeyA(r, ZONES_TZ[i].name)) n++;
+            continue;
+        }
+        if (!RegOpenKeyExA(r, ZONES_TZ[i].name, 0, KEY_READ, &k)) {                    /* there: NT 3.5 - XP know its rules by themselves */
+            RegCloseKey(k); continue;
+        }
+        if (RegCreateKeyExA(r, ZONES_TZ[i].name, 0, "", 0, KEY_ALL_ACCESS, NULL, &k, &v)) continue;
+        s = ZONES_TZ[i].std[0] ? ZONES_TZ[i].std : ZONES_TZ[i].name; RegSetValueExA(k, "Std", 0, REG_SZ, (const BYTE *)s, (DWORD)lstrlenA(s) + 1);
+        dlt214(i, b); RegSetValueExA(k, "Dlt", 0, REG_SZ, (const BYTE *)b, (DWORD)lstrlenA(b) + 1);
+        s = ZONES_TZ[i].shown; RegSetValueExA(k, "Display", 0, REG_SZ, (const BYTE *)s, (DWORD)lstrlenA(s) + 1);
+        fill214(i, 0, &t); RegSetValueExA(k, "TZI", 0, REG_BINARY, (const BYTE *)&t, sizeof t);
+        RegSetValueExA(k, "RexAdded", 0, REG_DWORD, (const BYTE *)&one, 4);
+        a = ZONES_TZ[i].at;
+        if (ZONES_TZ[i].n && !RegCreateKeyExA(k, "Dynamic DST", 0, "", 0, KEY_ALL_ACCESS, NULL, &d, &v)) {
+            for (y = (DWORD)YEARS_TZ[a].year; y <= (DWORD)ZONES_TZ[i].last; y++) { fill214(i, y, &t); wsprintfA(nm, "%lu", y); RegSetValueExA(d, nm, 0, REG_BINARY, (const BYTE *)&t, sizeof t); }
+            v = (DWORD)YEARS_TZ[a].year; RegSetValueExA(d, "FirstEntry", 0, REG_DWORD, (const BYTE *)&v, 4);
+            v = (DWORD)ZONES_TZ[i].last; RegSetValueExA(d, "LastEntry", 0, REG_DWORD, (const BYTE *)&v, 4);
+            RegCloseKey(d);
+        }
+        RegCloseKey(k); n++;
+    }
+    RegCloseKey(r);
+    return n;
 }
 /* the forms with a named zone: its rules of that year */
 static BOOL ex214(const void *in, const SYSTEMTIME *a, SYSTEMTIME *b, BOOL local)

@@ -24,11 +24,11 @@
 #define LLS_ALL  0x1F00UL
 typedef int (WINAPI *LLS_DIRS)(DWORD *, WCHAR *, int, int);
 /* the folders the program has named, "a;b" (one: only SetDllDirectory's); how many */
-static int lls_dirs(DWORD *def, WCHAR *out, int cap, int one)
+static int lls_dirs(DWORD *def, WCHAR *out, int cap, int one)                          /* out NULL: only whether there are any */
 {
     static LLS_DIRS f; static int asked;
     if (!asked && g_shim) { asked = 1; f = (LLS_DIRS)p_GetProcAddress(g_shim, "RexDllDirs"); }
-    *def = 0; out[0] = 0;
+    *def = 0; if (out) out[0] = 0;
     return f ? f(def, out, cap, one) : 0;
 }
 static int lls_there(const char *p)
@@ -54,6 +54,7 @@ static int lls_find(const char *name, DWORD *fl, char *out)
     DWORD def, f = *fl; WCHAR *w, *p, *q; char d[MAX_PATH]; int r = 2, n, k, dir = has_dir_a(name), whole, own = 0, e = (int)GetLastError();
     if (ll_flags(LLS_SYS, 0) == LLS_SYS) return 0;                                    /* this loader knows them */
     if ((f & 8) && (f & LLS_ALL)) return 3;
+    if (!(f & LLS_ALL) && !lls_dirs(&def, NULL, 0, 0) && !def) return 0;
     w = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, 4096 * sizeof(WCHAR)); if (!w) return 0;
     n = lls_dirs(&def, w, 4096, 0);
     if (!(f & LLS_ALL) && def) f |= def | (f & 8 ? LLS_DIR : 0);

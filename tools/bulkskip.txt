@@ -2248,8 +2248,6 @@ kernel32.dll   GetConsoleCursorMode                         no prototype in the 
 kernel32.dll   GetConsoleFontInfo                           no prototype in the headers
 kernel32.dll   GetConsoleFontSize                           return type COORD not classified
 kernel32.dll   GetConsoleHardwareState                      no prototype in the headers
-kernel32.dll   GetConsoleInputExeNameA                      no prototype in the headers
-kernel32.dll   GetConsoleInputExeNameW                      no prototype in the headers
 kernel32.dll   GetConsoleInputWaitHandle                    no prototype in the headers
 kernel32.dll   GetConsoleKeyboardLayoutNameA                no prototype in the headers
 kernel32.dll   GetConsoleKeyboardLayoutNameW                no prototype in the headers
@@ -2379,8 +2377,6 @@ kernel32.dll   SetConsoleCursorMode                         no prototype in the 
 kernel32.dll   SetConsoleFont                               no prototype in the headers
 kernel32.dll   SetConsoleHardwareState                      no prototype in the headers
 kernel32.dll   SetConsoleIcon                               no prototype in the headers
-kernel32.dll   SetConsoleInputExeNameA                      no prototype in the headers
-kernel32.dll   SetConsoleInputExeNameW                      no prototype in the headers
 kernel32.dll   SetConsoleKeyShortcuts                       no prototype in the headers
 kernel32.dll   SetConsoleLocalEUDC                          no prototype in the headers
 kernel32.dll   SetConsoleMaximumWindowSize                  no prototype in the headers
