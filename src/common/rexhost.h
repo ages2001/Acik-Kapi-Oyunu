@@ -725,12 +725,21 @@ static int rexh_sock11(const char *dll, const char *fn)
     if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
     return no ? 1 : -1;
 }
+/* USER32's wsprintf family without %p and %I64 (before Windows 2000, shimapi185.c) */
+static int rexh_wsprintf(const char *fn)
+{
+    static int old = -1;
+    if (lstrcmpA(fn, "wsprintfA") && lstrcmpA(fn, "wsprintfW") && lstrcmpA(fn, "wvsprintfA") && lstrcmpA(fn, "wvsprintfW")) return 0;
+    if (old < 0) { char b[40]; b[0] = 0; wsprintfA(b, "%p", (void *)0x12AB); old = lstrlenA(b) < 8; }
+    return old;
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

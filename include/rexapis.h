@@ -811,6 +811,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 180 */
     /* batch 26: a temporary name that belongs to a folder */
     "GetTempFileNameA",
+    /* batch 184: section names and structures of profile files */
+    "GetPrivateProfileSectionNamesA", "GetPrivateProfileSectionNamesW", "GetPrivateProfileStructA", "GetPrivateProfileStructW", "WritePrivateProfileStructA", "WritePrivateProfileStructW",
     /* batch 112: RXSETUP.DLL (tools/mkrosdoor.py) */
     "DoesUserHavePrivilege", "IsUserAdmin", "SetupAddInstallSectionToDiskSpaceListA", "SetupAddInstallSectionToDiskSpaceListW",
     "SetupAddSectionToDiskSpaceListA", "SetupAddSectionToDiskSpaceListW", "SetupAddToDiskSpaceListA", "SetupAddToDiskSpaceListW",
@@ -870,6 +872,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetExpandedNameA", "GetExpandedNameW", "LZInit", "LZOpenFileA", "LZOpenFileW", "LZCopy", "CopyLZFile", "LZRead", "LZSeek", "LZStart", "LZDone", "RtlIsTextUnicode", "I_ScPnPGetServiceName",
     /* batch 166: dates, times, locales and language names where a system has only part of the functions */
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
+    /* batch 185: wsprintf with the formats of later systems */
+    "wsprintfA", "wsprintfW", "wvsprintfA", "wvsprintfW",
     /* batch 114: work items, timer queues, SetLayeredWindowAttributes, small ends of ntdll, shlwapi and tracing */
     "CreateTimerQueue", "DeleteTimerQueue", "DeleteTimerQueueEx", "ChangeTimerQueueTimer", "CancelTimerQueueTimer", "DbgPrintEx", "vDbgPrintEx", "RtlInitializeSListHead", "RtlInterlockedPushEntrySList", "RtlInterlockedPopEntrySList", "RtlInterlockedFlushSList", "RtlQueryDepthSList", "RtlFirstEntrySList", "NtYieldExecution", "ZwYieldExecution", "NtSetSystemInformation", "ZwSetSystemInformation", "DelayLoadFailureHook", "TraceMessage", "TraceMessageVa", "GdiEntry13", "UrlIsW", "UrlIsA", "UrlIsOpaqueW", "UrlIsOpaqueA", "UrlIsNoHistoryW", "UrlIsNoHistoryA", "SetLayeredWindowAttributes",
     /* batch 115: a signed .NET program's own header; names of performance counters */

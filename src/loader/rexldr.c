@@ -201,8 +201,10 @@ static int fwd_lacks(const char *fwd, void *ctx)
 /* functions of the ReactOS COMCTL32 (RXCOMCTL.DLL) that REXSHIM wraps to
  * give Windows' behaviour (measured on NT 3.1: its ImageList_ReplaceIcon at
  * an index past the end returned the index but added nothing - Process
- * Explorer's process list had no icons) */
-static const char *const ros_over[] = { "ImageList_ReplaceIcon", NULL };
+ * Explorer's process list had no icons; its GetWindowSubclass writes the
+ * reference data through the pointer given, also when that is NULL - "is it
+ * subclassed?" - and Notepad++'s Plugins Admin ended there) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", "GetWindowSubclass", "#411", NULL };
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;

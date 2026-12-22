@@ -456,9 +456,21 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
     if (is(n)) return p_GetProcAddress(g_shim, n);
     return o >= 10 && o <= 12 ? p_GetProcAddress(mod, n) : NULL;
 }
+/* functions of the ReactOS COMCTL32 that REXSHIM wraps, as REXLDR binds them
+ * for imports (rexldr.c, ros_over) */
+static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
+{
+    const char *n;
+    if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
+    else n = !lstrcmpA(name, "GetWindowSubclass") || !lstrcmpA(name, "ImageList_ReplaceIcon") ? name : NULL;
+    if (!n || !mod || mod != GetModuleHandleA("RXCOMCTL.DLL")) return NULL;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    return g_shim ? p_GetProcAddress(g_shim, n) : NULL;
+}
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
 {
     FARPROC r = sock11_proc(mod, name);
+    if (!r) r = rxcc_proc(mod, name);
     if (r) return r;
     if (((ULONG_PTR)name >> 16) != 0) {
         char fdll[MAX_PATH], ffn[256];
@@ -1147,15 +1159,87 @@ static DWORD g_hangsec;         /* REX_HANGDUMP seconds (0: off) */
  * written by REXLDR) is used then, and set for its children too.  (Measured:
  * Firefox started from the icon its installer made on NT 3.51 had no
  * DirectWrite.) */
+static void update_start(const char *ldr);
 static void ldr_from_registry(void)
 {
     char v[MAX_PATH]; HKEY k; DWORD cb = sizeof v, ty = 0;
     if (GetEnvironmentVariableA("REX_LDR", v, 8) > 0) return;
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ, &k) != ERROR_SUCCESS) return;
     if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)v, &cb) == ERROR_SUCCESS && ty == REG_SZ && cb > 1 && cb <= sizeof v &&
-        GetFileAttributesA(v) != 0xFFFFFFFFUL)
+        GetFileAttributesA(v) != 0xFFFFFFFFUL) {
         SetEnvironmentVariableA("REX_LDR", v);
+        update_start(v);
+    }
     RegCloseKey(k);
+}
+/* A prepared program started from its own icon after RetroExtender was
+ * updated has the older REXSHIM.DLL beside it, while REXLDR prepares every DLL
+ * it loads for the new one.  Measured on NT 3.1 with Notepad++: "The procedure
+ * entry point SearchPathA could not be located in REXSHIM.DLL", then "An
+ * exception occurred due to plugin: NppExport.dll".  So such a start goes
+ * through REXLDR, which brings the program up to date and starts it with the
+ * same arguments; this process ends before any code of the program has run.
+ * A console program keeps its console and its files: it is prepared here
+ * (REXLDR /PREP) and started from this process, which waits for it and passes
+ * its exit code on.  Services are left alone (their manager waits for the very
+ * process it started), and so is Windows 9x, where this was not tried. */
+static int older_rex(const char *f);
+static DWORD run_ldr(const char *verb, const char *arg);
+static int service_exe(const char *base)
+{
+    HKEY k, s; char name[128], img[2 * MAX_PATH]; DWORD i, cb, ty; FILETIME ft; int r = 0, a, n = lstrlenA(base);
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    for (i = 0; !r; i++) {
+        cb = sizeof name;
+        if (RegEnumKeyExA(k, i, name, &cb, NULL, NULL, NULL, &ft) != ERROR_SUCCESS) break;
+        if (RegOpenKeyExA(k, name, 0, KEY_READ, &s) != ERROR_SUCCESS) continue;
+        cb = sizeof img - 1; ty = 0; img[0] = 0;
+        if (RegQueryValueExA(s, "ImagePath", NULL, &ty, (BYTE *)img, &cb) == ERROR_SUCCESS && (ty == REG_SZ || ty == REG_EXPAND_SZ)) {
+            img[cb < sizeof img ? cb : sizeof img - 1] = 0;
+            for (a = 0; img[a] && !r; a++) if (!rexl_strnicmp(img + a, base, n)) r = 1;
+        }
+        RegCloseKey(s);
+    }
+    RegCloseKey(k);
+    return r;
+}
+static void update_start(const char *ldr)
+{
+    typedef BOOL (WINAPI *CPA)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
+                               LPVOID, LPCSTR, LPSTARTUPINFOA, LPPROCESS_INFORMATION);
+    char exe[MAX_PATH], sh[MAX_PATH], *c; const char *a = GetCommandLineA(); const BYTE *b = (const BYTE *)GetModuleHandleA(NULL);
+    STARTUPINFOA si; PROCESS_INFORMATION pi; int k; DWORD code = 0;
+    CPA cpa = (CPA)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "CreateProcessA");
+    if ((GetVersion() & 0x80000000UL) || !cpa || !a || !b) return;
+    k = (int)GetModuleFileNameA(NULL, exe, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH - 14) return;
+    lstrcpyA(sh, exe);
+    while (k > 0 && sh[k - 1] != '\\') k--;
+    lstrcpyA(sh + k, "REXSHIM.DLL");
+    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL || !older_rex(sh) || service_exe(exe + k)) return;
+    rexc_trace("RetroExtender is newer than the one beside this program: brought up to date first", exe, 0, 0);
+    memset(&si, 0, sizeof si); memset(&pi, 0, sizeof pi);
+    GetStartupInfoA(&si); si.cb = sizeof si;
+    if (*(const WORD *)(b + *(const DWORD *)(b + 0x3C) + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_CUI) {
+        c = (char *)HeapAlloc(GetProcessHeap(), 0, (DWORD)lstrlenA(a) + 1);
+        if (!c) return;
+        lstrcpyA(c, a);
+        run_ldr("/PREP", exe);
+        if (!cpa(exe, c, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) { HeapFree(GetProcessHeap(), 0, c); return; }
+        SetConsoleCtrlHandler(NULL, TRUE);                    /* Ctrl+C is the program's */
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0;
+    } else {
+        if (*a == '"') { a++; while (*a && *a != '"') a++; if (*a) a++; } else while (*a && *a != ' ' && *a != '\t') a++;
+        while (*a == ' ' || *a == '\t') a++;
+        c = (char *)HeapAlloc(GetProcessHeap(), 0, (DWORD)(lstrlenA(ldr) + lstrlenA(exe) + lstrlenA(a)) + 16);
+        if (!c) return;
+        lstrcpyA(c, "\""); lstrcatA(c, ldr); lstrcatA(c, "\" \""); lstrcatA(c, exe); lstrcatA(c, "\" "); lstrcatA(c, a);
+        SetEnvironmentVariableA("REX_LDR", NULL);             /* (REXLDR would wait for the program's end) */
+        k = cpa(ldr, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+        if (!k) { SetEnvironmentVariableA("REX_LDR", ldr); HeapFree(GetProcessHeap(), 0, c); return; }
+    }
+    TerminateProcess(GetCurrentProcess(), code);
 }
 
 /* Shadow export images (profile ExportTables=1).  Some programs read the
@@ -1499,6 +1583,12 @@ static char *env_nt31(LPVOID env, DWORD *flags)
  * directly (the new command line in out, 1), anything else through
  * ShellExecute (2).  0: not such a call. */
 static FARPROC shell_real(const char *name);
+static int lfn_a(const char *in, char *out);
+static void lfn_w(WCHAR *f, int cap)            /* a long name of NT 3.1's FAT in its short form, in place */
+{
+    char a[MAX_PATH * 2], o[2048];
+    if (WideCharToMultiByte(CP_ACP, 0, f, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o)) MultiByteToWideChar(CP_ACP, 0, o, -1, f, cap);
+}
 static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; int n = 0, q; WCHAR name[MAX_PATH]; WCHAR *fp; char probe[MAX_PATH], *fpa;
@@ -1524,6 +1614,7 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     if (n > 4 && (!lstrcmpiW(name + n - 4, L".exe") || !lstrcmpiW(name + n - 4, L".com"))) {
         WCHAR full[MAX_PATH];
         if (!GetFullPathNameW(name, MAX_PATH, full, &fp)) return 0;
+        lfn_w(full, MAX_PATH);
         if (lstrlenW(full) + 3 > cap) return 0;
         out[0] = '"'; lstrcpyW(out + 1, full); lstrcatW(out, L"\"");
         return 1;
@@ -1532,6 +1623,7 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         typedef HINSTANCE (WINAPI *P)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
         P f = (P)shell_real("ShellExecuteW");
         if (!f) return 0;
+        lfn_w(name, MAX_PATH);
         f(NULL, L"open", name, NULL, NULL, SW_SHOWNORMAL);
         return 2;
     }
