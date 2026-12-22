@@ -1125,7 +1125,15 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
 --- a/filtergraph.c
 +++ b/filtergraph.c
-@@ -1087,11 +1087,29 @@
+@@ -148,6 +148,7 @@
+     REFERENCE_TIME stream_start, stream_elapsed;
+     REFERENCE_TIME stream_stop;
+     LONGLONG current_pos;
++    BOOL stepped;                       /* RetroExtender: single pictures were shown (IVideoFrameStep) */
+ 
+     unsigned int needs_async_run : 1;
+     unsigned int threaded : 1;
+@@ -1087,11 +1088,29 @@
  static HRESULT autoplug(struct filter_graph *graph, IPin *source, IPin *sink,
          BOOL render_to_existing, unsigned int recursion_depth);
  
@@ -1156,7 +1164,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      IPin *middle_source, *peer;
      IEnumPins *source_enum;
      PIN_DIRECTION dir;
-@@ -1139,6 +1157,13 @@
+@@ -1139,6 +1158,13 @@
          }
  
          hr = autoplug(graph, middle_source, sink, render_to_existing, recursion_depth + 1);
@@ -1170,7 +1178,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          IPin_Release(middle_source);
          if (SUCCEEDED(hr) && sink)
          {
-@@ -1156,6 +1181,11 @@
+@@ -1156,6 +1182,11 @@
      {
          if (all)
              return S_OK;
@@ -1182,7 +1190,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          if (any)
              return VFW_S_PARTIAL_RENDER;
      }
-@@ -1254,6 +1284,52 @@
+@@ -1254,6 +1285,52 @@
      return hr;
  }
  
@@ -1235,7 +1243,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  /* Common helper for IGraphBuilder::Connect() and IGraphBuilder::Render(), which
   * share most of the same code. Render() calls this with a NULL sink. */
  static HRESULT autoplug(struct filter_graph *graph, IPin *source, IPin *sink,
-@@ -1266,7 +1342,9 @@
+@@ -1266,7 +1343,9 @@
      IFilterMapper2 *mapper;
      IBaseFilter *filter;
      GUID *types = NULL;
@@ -1246,7 +1254,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      HRESULT hr;
  
      TRACE("Trying to autoplug %p to %p, recursion depth %u.\n", source, sink, recursion_depth);
-@@ -1313,10 +1391,20 @@
+@@ -1313,10 +1392,20 @@
              render_to_existing, 0, NULL, NULL, NULL)))
          goto out;
  
@@ -1268,7 +1276,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
          VariantInit(&var);
          IMoniker_BindToStorage(moniker, NULL, NULL, &IID_IPropertyBag, (void **)&bag);
-@@ -1336,39 +1424,53 @@
+@@ -1336,39 +1425,53 @@
          }
  
          hr = create_filter(graph, moniker, &filter);
@@ -1329,7 +1337,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      }
      IEnumMoniker_Release(enummoniker);
  
-@@ -1442,7 +1544,7 @@
+@@ -1442,7 +1545,7 @@
      IEnumPins* penumpins = NULL;
      struct filter *filter;
      HRESULT hr;
@@ -1338,7 +1346,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      BOOL any = FALSE;
  
      TRACE("(%p/%p)->(%s, %s)\n", This, iface, debugstr_w(lpcwstrFile), debugstr_w(lpcwstrPlayList));
-@@ -1473,7 +1575,7 @@
+@@ -1473,7 +1576,7 @@
                  if (SUCCEEDED(hr))
                      any = TRUE;
                  if (hr != S_OK)
@@ -1347,7 +1355,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
              }
              IPin_Release(ppinreader);
          }
-@@ -1485,9 +1587,9 @@
+@@ -1485,9 +1588,9 @@
                  ERR("Failed to remove source filter, hr %#lx.\n", hr);
              hr = VFW_E_CANNOT_RENDER;
          }
@@ -1359,7 +1367,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          }
          else
          {
-@@ -1796,11 +1898,14 @@
+@@ -1796,11 +1899,14 @@
      if (!stream_start && graph->refClock)
      {
          IReferenceClock_GetTime(graph->refClock, &graph->stream_start);
@@ -1377,7 +1385,34 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      if (SUCCEEDED(IMediaSeeking_GetStopPosition(&graph->IMediaSeeking_iface, &stream_stop)))
          graph->stream_stop = stream_stop;
-@@ -1925,6 +2030,17 @@
+@@ -1875,6 +1981,18 @@
+     LeaveCriticalSection(&graph->cs);
+ }
+ 
++/* RetroExtender: after single pictures (IVideoFrameStep) the sound is behind
++ * them: everything starts again from the picture that is shown. */
++static void catch_up(struct filter_graph *graph)
++{
++    LONGLONG pos = graph->current_pos;
++
++    if (graph->stepped && graph->state == State_Paused)
++        IMediaSeeking_SetPositions(&graph->IMediaSeeking_iface, &pos,
++                AM_SEEKING_AbsolutePositioning, NULL, AM_SEEKING_NoPositioning);
++    graph->stepped = FALSE;
++}
++
+ static HRESULT WINAPI MediaControl_Run(IMediaControl *iface)
+ {
+     struct filter_graph *graph = impl_from_IMediaControl(iface);
+@@ -1893,6 +2011,7 @@
+         return S_OK;
+     }
+ 
++    catch_up(graph);
+     sort_filters(graph);
+ 
+     EnterCriticalSection(&graph->event_cs);
+@@ -1925,6 +2044,17 @@
              return hr;
          }
      }
@@ -1395,7 +1430,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      graph->state = State_Running;
  
-@@ -2380,7 +2496,8 @@
+@@ -2380,7 +2510,8 @@
          IReferenceClock_GetTime(graph->refClock, &time);
          if (time)
          {
@@ -1405,7 +1440,16 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
              if (ret > graph->stream_stop)
                  ret = graph->stream_stop;
          }
-@@ -5139,8 +5256,12 @@
+@@ -2444,6 +2575,8 @@
+ 
+     EnterCriticalSection(&graph->cs);
+ 
++    if ((current_flags & 0x7) != AM_SEEKING_NoPositioning)
++        graph->stepped = FALSE;
+     state = graph->state;
+     if (state == State_Running && !graph->needs_async_run)
+         IMediaControl_Pause(&graph->IMediaControl_iface);
+@@ -5139,8 +5272,16 @@
      {
          REFERENCE_TIME time;
          IReferenceClock_GetTime(graph->refClock, &time);
@@ -1416,10 +1460,108 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +            /* RetroExtender: (the second pause counted the time before the first one again) */
 +            graph->stream_elapsed += time - graph->stream_start;
 +            graph->current_pos += time - graph->stream_start;
++            /* (EC_COMPLETE has put the position to the end already: Media Player
++             * Classic showed 01:05 of 00:32 after the film) */
++            if (graph->current_pos > graph->stream_stop)
++                graph->current_pos = graph->stream_stop;
 +        }
      }
  
      LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
+@@ -5177,6 +5318,7 @@
+         return S_OK;
+     }
+ 
++    catch_up(graph);
+     sort_filters(graph);
+ 
+     hr = graph_start(graph, start);
+@@ -5639,22 +5781,79 @@
+     return IUnknown_Release(graph->outer_unk);
+ }
+ 
++/* RetroExtender: the pictures go on one by one in the paused graph (strmbase's
++ * renderer.c does it); sound keeps its place and follows when the graph runs
++ * again. */
++extern BOOL rx_renderer_step(IBaseFilter *iface, LONG frames, void (*done)(void *, REFERENCE_TIME, BOOL), void *arg);
++
++static void step_done(void *arg, REFERENCE_TIME time, BOOL cancelled)
++{
++    struct filter_graph *graph = arg;
++
++    TRACE("graph %p, time %s, cancelled %d.\n", graph, debugstr_time(time), cancelled);
++
++    EnterCriticalSection(&graph->event_cs);
++    if (time > graph->stream_elapsed)
++    {
++        graph->current_pos += time - graph->stream_elapsed;
++        graph->stream_elapsed = time;
++        graph->stepped = TRUE;
++    }
++    LeaveCriticalSection(&graph->event_cs);
++    IMediaEventSink_Notify(&graph->IMediaEventSink_iface, EC_STEP_COMPLETE, cancelled, 0);
++}
++
++static BOOL graph_step(struct filter_graph *graph, LONG frames)
++{
++    struct filter *filter;
++    BOOL ret = FALSE;
++
++    EnterCriticalSection(&graph->cs);
++    LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
++        if ((ret = rx_renderer_step(filter->filter, frames, step_done, graph)))
++            break;
++    LeaveCriticalSection(&graph->cs);
++    return ret;
++}
++
+ static HRESULT WINAPI VideoFrameStep_Step(IVideoFrameStep *iface, DWORD frame_count, IUnknown *filter)
+ {
+-    FIXME("iface %p, frame_count %lu, filter %p, stub!\n", iface, frame_count, filter);
+-    return E_NOTIMPL;
++    struct filter_graph *graph = impl_from_IVideoFrameStep(iface);
++    OAFilterState state;
++    HRESULT hr;
++
++    TRACE("graph %p, frame_count %lu, filter %p.\n", graph, frame_count, filter);
++
++    if (!frame_count)
++        return E_INVALIDARG;
++    if (!graph_step(graph, -1))
++        return VFW_E_FRAME_STEP_UNSUPPORTED;
++    if (graph->state != State_Paused)
++    {
++        if (FAILED(hr = IMediaFilter_Pause(&graph->IMediaFilter_iface)))
++            return hr;
++        IMediaControl_GetState(&graph->IMediaControl_iface, 2000, &state);
++    }
++    return graph_step(graph, frame_count) ? S_OK : VFW_E_FRAME_STEP_UNSUPPORTED;
+ }
+ 
+ static HRESULT WINAPI VideoFrameStep_CanStep(IVideoFrameStep *iface, LONG multiple, IUnknown *filter)
+ {
+-    FIXME("iface %p, multiple %ld, filter %p, stub!\n", iface, multiple, filter);
+-    return E_NOTIMPL;
++    struct filter_graph *graph = impl_from_IVideoFrameStep(iface);
++
++    TRACE("graph %p, multiple %ld, filter %p.\n", graph, multiple, filter);
++
++    return graph_step(graph, -1) ? S_OK : S_FALSE;
+ }
+ 
+ static HRESULT WINAPI VideoFrameStep_CancelStep(IVideoFrameStep *iface)
+ {
+-    FIXME("iface %p, stub!\n", iface);
+-    return E_NOTIMPL;
++    struct filter_graph *graph = impl_from_IVideoFrameStep(iface);
++
++    TRACE("graph %p.\n", graph);
++
++    graph_step(graph, 0);
++    return S_OK;
+ }
+ 
+ static const IVideoFrameStepVtbl VideoFrameStep_vtbl =
 --- a/quartz_private.h
 +++ b/quartz_private.h
 @@ -64,6 +64,8 @@

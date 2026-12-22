@@ -410,16 +410,27 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
          * -> WM_SIZE until the USER server's stack in CSRSS overflowed
          * (measured on NT 3.1 with gdb: c00000fd in winsrv.dll, then
          * STATUS_PORT_DISCONNECTED in HxD).  The size and place last passed
-         * on are kept per window and an unchanged pair is not sent again. */
-        RECT c; POINT o; HANDLE sz, at;
+         * on are kept per window and an unchanged pair is not sent again.
+         * Only what is really passed on counts: a message that says
+         * SWP_NOCLIENTSIZE brings no WM_SIZE.  MFC shows and sizes a control
+         * bar with two entries of one DeferWindowPos; the first message
+         * (shown) finds the final size already, and the second, the one with
+         * the WM_SIZE, was left out - Media Player Classic's volume slider
+         * stayed at its place of the full screen (measured:
+         * the bar 401 points wide, the slider at 580; src/test/dwptest.c). */
+        const WINDOWPOS *p = (const WINDOWPOS *)l; int size = !(p->flags & 0x0800 /* SWP_NOCLIENTSIZE */), place = !(p->flags & 0x1000 /* SWP_NOCLIENTMOVE */);
+        RECT c; POINT o; HANDLE sz, at; int seen;
         o.x = o.y = 0;
-        if (GetClientRect(h, &c) && ClientToScreen(h, &o)) {
+        if ((size || place) && GetClientRect(h, &c) && ClientToScreen(h, &o)) {
             sz = (HANDLE)(ULONG_PTR)MAKELONG((WORD)c.right, (WORD)c.bottom);
             at = (HANDLE)(ULONG_PTR)MAKELONG((WORD)o.x, (WORD)o.y);
-            if (GetPropA(h, P_SIZE80) == sz && GetPropA(h, P_AT80) == at && GetPropA(h, P_SEEN80)) {
+            seen = (int)(ULONG_PTR)GetPropA(h, P_SEEN80);
+            if ((!size || ((seen & 1) && GetPropA(h, P_SIZE80) == sz)) && (!place || ((seen & 2) && GetPropA(h, P_AT80) == at))) {
                 *r = 0; return 1;
             }
-            SetPropA(h, P_SIZE80, sz); SetPropA(h, P_AT80, at); SetPropA(h, P_SEEN80, (HANDLE)1);
+            if (size) SetPropA(h, P_SIZE80, sz);
+            if (place) SetPropA(h, P_AT80, at);
+            SetPropA(h, P_SEEN80, (HANDLE)(ULONG_PTR)(seen | (size ? 1 : 0) | (place ? 2 : 0)));
         }
         return 0;
     }

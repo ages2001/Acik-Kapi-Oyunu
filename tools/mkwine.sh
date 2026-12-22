@@ -122,7 +122,7 @@ PINC="-DFAR= -DZ_SOLO -I$W/libs/tiff/libtiff -I$W/libs/jpeg -I$W/libs/png -I$W/l
 # what a source that uses it is compiled with (Wine's configure: ZLIB_PE_CFLAGS ...)
 libcf() {
     printf %s "-I$W/libs/$1 -I$W/libs/$1/include "
-    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC";; vkd3d) printf %s "-DLIBVKD3D_SOURCE";; esac
+    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC";; vkd3d) printf %s "-DLIBVKD3D_SOURCE";; mpg123) printf %s "-I$W/libs/mpg123/src/include -I$W/libs/mpg123/src/compat";; esac
 }
 mklib() {
     local L="$W/libs/$1" A="$B/lib_$1.a" s o D

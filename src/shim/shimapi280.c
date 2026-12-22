@@ -166,12 +166,14 @@ static void setup280(void)
 }
 
 /* the class object of one of these classes; REGDB_E_CLASSNOTREG for any other */
+HRESULT rexsh_mf_class(const GUID *clsid, const GUID *iid, void **out);      /* shimapi282.c: Media Foundation's */
 HRESULT rexsh_dshow_class(const GUID *clsid, const GUID *iid, void **out)
 {
     typedef HRESULT (WINAPI *P)(const GUID *, const GUID *, void **);
     static LONG once; int k; HMODULE m; P get; HRESULT hr;
     for (k = 0; k < N280 && !same280(&cls280[k].id, clsid); k++) {}
-    if (k == N280 || (m = need280(cls280[k].dll)) == NULL || (get = (P)GetProcAddress(m, "DllGetClassObject")) == NULL) return M280_NOTREG;
+    if (k == N280) return rexsh_mf_class(clsid, iid, out);
+    if ((m = need280(cls280[k].dll)) == NULL || (get = (P)GetProcAddress(m, "DllGetClassObject")) == NULL) return M280_NOTREG;
     if (cls280[k].dll != D_AVI && !InterlockedExchange(&once, 1)) setup280();      /* (asked for again from in there: the classes are made, the registry fills) */
     hr = get(clsid, iid, out);
     rexsh_trace("DirectShow class", dll280[cls280[k].dll], clsid->Data1, (DWORD)hr);

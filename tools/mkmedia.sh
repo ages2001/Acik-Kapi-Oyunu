@@ -92,6 +92,27 @@ FL_="$FB/libavformat/libavformat.a $FB/libavcodec/libavcodec.a $FB/libswscale/li
     -luser32 -ladvapi32 -lkernel32 -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/rexmedia.map" -s
 cp "$O/rexmedia.dll" "$OUT/rexmedia.dll"; ls -l "$OUT/rexmedia.dll"
 
+# ---- REXMF.DLL: Media Foundation's transforms and sources, on REXMEDIA.DLL (tools/mkwine.sh mfplat first: its import library)
+Q="$B/wsrc/mf"; OM="$O/mf"; mkdir -p "$OM"
+if [ ! -f "$Q/.done" ] || [ "$G/wine-mf.patch" -nt "$Q/.done" ]; then
+    mkdir -p "$Q"
+    for f in aac_decoder video_decoder wma_decoder resampler color_convert video_processor media_source mfplat; do sed '/DebugInfo->Spare\[0\] *=/d' "$W/dlls/winegstreamer/$f.c" > "$Q/$f.c"; done
+    (cd "$Q" && patch -s -p1 < "$G/wine-mf.patch"); touch "$Q/.done"
+fi
+[ -s "$WB/mfplat.obj/mfplat.def" ] || "$HERE/tools/mkwine.sh" rtworkq mfplat
+[ "$LIBD/libmfplat.a" -nt "$WB/mfplat.obj/mfplat.def" ] || python3 -I "$HERE/tools/implib.py" "$WB/mfplat.obj/mfplat.def" "$LIBD/libmfplat.a" "$T-dlltool"
+python3 -I "$HERE/tools/implib.py" "$G/rexmedia.def" "$OM/librexmedia.a" "$T-dlltool"
+echo "[*] REXMF"
+FL="${FL/WDLL=\"REXMEDIA\"/WDLL=\"REXMF\"}"; OBJS=""; O_="$O"; O="$OM"
+for f in aac_decoder video_decoder wma_decoder resampler color_convert video_processor media_source mfplat; do one "$Q/$f.c"; done
+one "$P/wg_sample.c"; one "$G/rxmf.c" -Wall -Wno-unused; one "$HERE/src/wine/wdbg.c"; for f in exception setjmp; do one "$W/dlls/winecrt0/$f.c"; done
+O="$O_"
+for f in wmcodecdspuuid mfuuid dmoguids; do [ -s "$LIBD/lib$f.a" ] || { echo "lib$f.a is not there: tools/mkwine.sh mf"; exit 1; }; done
+"$T-windres" -I "$G" -O coff -o "$OM/rexmf.res.o" "$G/rexmf.rc"
+"$T-gcc" -shared -nostdlib -o "$OM/rexmf.dll" $OBJS "$OM/rexmf.res.o" "$G/rexmf.def" -L"$LIBD" -L"$OM" -Wl,--start-group -lrexmedia -lmfplat -lmsdmo -lmfuuid -lwmcodecdspuuid -ldmoguids -lstrmbase -lstrmiids -ldxguid "$O/libu.a" -lole32 -loleaut32 "$WB/libcrt.a" "$WB/libmusl.a" -lgcc -Wl,--end-group \
+    -luser32 -ladvapi32 -lkernel32 -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -s
+cp "$OM/rexmf.dll" "$OUT/rexmf.dll"; ls -l "$OUT/rexmf.dll"
+
 # ---- REXDOOR.DLL: what the registry names for MCI's film devices (needs KERNEL32 only)
 printf 'LIBRARY REXDOOR.DLL\nEXPORTS\n  DriverProc=DriverProc@20 PRIVATE\n' > "$O/rexdoor.def"
 "$T-windres" -O coff -o "$O/rexdoor.res.o" "$G/rexdoor.rc"

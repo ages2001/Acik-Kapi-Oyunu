@@ -11,6 +11,37 @@ EXPORTS
   RxSoundConvert
   RxSoundReset
   RxSoundClose
+  rx_mf_create
+  rx_mf_output
+  rx_mf_set_output
+  rx_parser_set_reader
+  wg_parser_create
+  wg_parser_destroy
+  wg_parser_connect
+  wg_parser_disconnect
+  wg_parser_get_stream_count
+  wg_parser_get_stream
+  wg_parser_stream_get_current_format
+  wg_parser_stream_get_codec_format
+  wg_parser_stream_enable
+  wg_parser_stream_disable
+  wg_parser_stream_get_buffer
+  wg_parser_stream_copy_buffer
+  wg_parser_stream_release_buffer
+  wg_parser_stream_notify_qos
+  wg_parser_stream_get_duration
+  wg_parser_stream_get_tag
+  wg_parser_stream_seek
+  wg_transform_create_quartz
+  wg_transform_destroy
+  wg_transform_flush
+  wg_transform_drain
+  wg_transform_get_status
+  wg_transform_notify_qos
+  wg_transform_push_data
+  wg_transform_read_data
+  check_audio_transform_support
+  check_video_transform_support
   DllCanUnloadNow PRIVATE
   DllGetClassObject PRIVATE
   DllRegisterServer PRIVATE
