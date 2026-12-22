@@ -77,7 +77,7 @@ static void lut_channel(WORD *l, int levels, int mul)      /* l[16][256]: level 
 static int curve(int v) { return v <= 0 ? 0 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
 static void init_palette16(HDC dc)
 {
-    PALETTEENTRY pe[16]; int i, k, n, c, lum[16], q[16][3], lv[16]; long pen[16]; BYTE cell[16][3];
+    PALETTEENTRY pe[16]; int i, k, n, c, lum[16], q[16][3], lv[16], at[16]; long pen[16]; BYTE cell[16][3];
     static const DWORD vga[16] = { 0, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0x808080, 0xC0C0C0, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF };
     static const DWORD n31[9] = { 0, 0xA80057, 0x00A857, 0xA8A857, 0x0000A8, 0xA857A8, 0x57A8A8, 0x87888F, 0xC0C7C8 };
     S.pat = (BYTE *)rx_alloc(65536); if (!S.pat) return;
@@ -87,15 +87,16 @@ static void init_palette16(HDC dc)
         cell[i][0] = (BYTE)(pe[i].peRed >> 4); cell[i][1] = (BYTE)(pe[i].peGreen >> 4); cell[i][2] = (BYTE)(pe[i].peBlue >> 4);
         if (LOWORD(GetVersion()) == 0x0A03 && i < 9 && (((DWORD)pe[i].peRed << 16) | ((DWORD)pe[i].peGreen << 8) | pe[i].peBlue) == vga[i])
             { pe[i].peRed = (BYTE)(n31[i] >> 16); pe[i].peGreen = (BYTE)(n31[i] >> 8); pe[i].peBlue = (BYTE)n31[i]; }
-        q[i][0] = curve(pe[i].peRed); q[i][1] = curve(pe[i].peGreen); q[i][2] = curve(pe[i].peBlue); lv[i] = curve(i * 17);
+        q[i][0] = curve(pe[i].peRed); q[i][1] = curve(pe[i].peGreen); q[i][2] = curve(pe[i].peBlue);
         lum[i] = q[i][0] * 77 + q[i][1] * 150 + q[i][2] * 29;
     }
+    for (i = 0; i < 16; i++) { at[i] = !i ? 0 : i == 15 ? 255 : i * 16 + 8; lv[i] = curve(at[i]); }      /* (put() cuts the lower bits off: the middle of what falls together) */
     for (c = 0; c < 4096; c++) {
         int r = lv[c >> 8], g = lv[(c >> 4) & 15], b = lv[c & 15], er = 0, eg = 0, eb = 0; BYTE cd[16];
         for (i = 0; i < 16; i++) if (cell[i][0] == c >> 8 && cell[i][1] == ((c >> 4) & 15) && cell[i][2] == (c & 15)) break;
         if (i < 16) { memset(S.pat + c * 16, i, 16); continue; }         /* one of the screen's own colours: pure */
         for (i = 0; i < 16; i++) {
-            long dr = (c >> 8) * 17 - pe[i].peRed, dg = ((c >> 4) & 15) * 17 - pe[i].peGreen, db = (c & 15) * 17 - pe[i].peBlue;
+            long dr = at[c >> 8] - pe[i].peRed, dg = at[(c >> 4) & 15] - pe[i].peGreen, db = at[c & 15] - pe[i].peBlue;
             pen[i] = (dr * dr * 3 + dg * dg * 4 + db * db * 2) * 77;
         }
         for (n = 0; n < 16; n++) {

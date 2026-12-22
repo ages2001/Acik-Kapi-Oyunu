@@ -451,8 +451,8 @@ static void *edge25(const void *tmpl)
     return c;
 }
 
-/* Does the template hold a check box or radio button with BS_MULTILINE
- * (NT 3.x draws one line only; shimapi85.c)? */
+/* Does the template hold a check box or radio button with BS_MULTILINE or
+ * BS_PUSHLIKE, or a button with BS_BITMAP or BS_ICON (shimapi85.c)? */
 static int ml25(const void *tmpl)
 {
     const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl); DWORD style;
@@ -468,8 +468,10 @@ static int ml25(const void *tmpl)
         p += ex ? 24 : 18;
         c = p;
         t = st & 0x0F;
-        if ((st & 0x2000) && !(st & 0x1020) && *(const WORD *)c == 0xFFFF && *(const WORD *)(c + 2) == 0x0080 &&
-            (t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 9)) return 1;
+        if (*(const WORD *)c == 0xFFFF && *(const WORD *)(c + 2) == 0x0080) {
+            int check = t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 9;
+            if (check ? (st & 0x10C0) || ((st & 0x2000) && !(st & 0x20)) : t <= 1 && (st & 0xC0)) return 1;
+        }
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;
     }
