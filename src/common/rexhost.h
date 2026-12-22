@@ -97,6 +97,7 @@ static int rexh_glyphs(const char *fn)
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "GetGlyphOutlineA");          /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 3 && !rexl_ncmp(fn, "GetFontData")) return 1;                 /* (tables that are not there, remembered) */
     return 0;
 }
 
@@ -403,6 +404,22 @@ static int rexh_cs9x(const char *fn)
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
+/* SHGetFileInfo answers with the shell's image list, which the common
+ * controls REX puts beside programs cannot read (shimapi241.c): where the
+ * system's COMCTL32 has no InitCommonControlsEx (95, NT 4.0) */
+static HMODULE rexh_probe_load(const char *dll, int sysonly);
+static int rexh_sysil(const char *fn)
+{
+    static int old = -1; DWORD v = GetVersion();
+    if (rexl_ncmp(fn, "SHGetFileInfoA") && rexl_ncmp(fn, "SHGetFileInfo")) return 0;
+    if (old < 0) {
+        HMODULE m = NULL;
+        if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) m = rexh_probe_load("COMCTL32.DLL", 1);
+        old = m && !GetProcAddress(m, "InitCommonControlsEx");
+    }
+    return old;
+}
+
 /* GetLocaleInfo: a host that refuses LOCALE_SISO639LANGNAME (NT 3.1,
  * measured with LCTEST) gets REXSHIM's, which answers the later LCTYPEs from
  * its locale name table and passes everything else on (shimapi33.c). */
@@ -705,13 +722,15 @@ static int rexh_rect(const char *fn)
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
-/* a program's kernel driver service, Windows NT before Vista (shimapi95.c) */
+/* a program's kernel driver, or a program as a service, Windows NT before Vista (shimapi95.c) */
 static int rexh_svc(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;
     return !rexl_ncmp(fn, "CreateServiceW") || !rexl_ncmp(fn, "CreateServiceA") ||
            !rexl_ncmp(fn, "StartServiceW") || !rexl_ncmp(fn, "StartServiceA") || !rexl_ncmp(fn, "NtLoadDriver") || !rexl_ncmp(fn, "NtUnloadDriver") ||
+           !rexl_ncmp(fn, "OpenServiceW") || !rexl_ncmp(fn, "OpenServiceA") ||
+           (LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller */
            /* an own-process service with an empty name, before Windows 2000 (shimapi99.c) */
            (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "StartServiceCtrlDispatcherW") || !rexl_ncmp(fn, "StartServiceCtrlDispatcherA") ||
                                       !rexl_ncmp(fn, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(fn, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(fn, "SetServiceStatus") || !rexl_ncmp(fn, "DeleteService") ||
@@ -789,6 +808,13 @@ static int rexh_str(const char *fn)
     for (i = 0; i < 9; i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
+/* The closing zero of a string in the registry, on Windows NT 3.x (shimapi123.c). */
+static int rexh_regset(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (fn[0] != 'R' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "RegSetValueExA") || !rexl_ncmp(fn, "RegSetValueExW");
+}
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
 static int rexh_filedlg(const char *fn)
@@ -840,6 +866,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_ini(fn)) return 1;
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (rexh_str(fn)) return 1;
+    if (rexh_regset(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;
@@ -857,6 +884,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_cs9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_sysil(fn)) return 1;
     /* an API set the host lacks: the functions of the DLL behind it */
     { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }
     m = GetModuleHandleA(dll);

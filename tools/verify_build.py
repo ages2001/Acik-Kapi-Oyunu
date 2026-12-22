@@ -81,7 +81,7 @@ print("loadability: %d x86 binaries checked on %s"
 #    ones named here are meant to be installed through REX (they probe what
 #    REX provides) or are built for the newer tiers only.
 import glob
-NEEDS_REX = {"VERTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
+NEEDS_REX = {"VERTEST.exe", "GRTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
              "WS2TEST.exe", "V6TEST.exe", "NCTEST.exe", "GLTEST.exe", "GLCMP.exe"}
 probes = sorted(glob.glob("build/obj/test/*.exe"))
 for f in probes:

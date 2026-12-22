@@ -12,6 +12,10 @@
  * out by asking is not taken again from the message that comes later (when[]).
  * A program that waits for an event of ours gets a thread that looks for it.
  *
+ * GetDeviceState shows a key that was pressed and let go since the last look
+ * as down once: at a few pictures a second (no graphics card draws for us) a
+ * short press fell between two looks and was lost.
+ *
  * Mouse movement is the way of the pointer.  With exclusive access the pointer
  * is hidden and put back to the middle after every look, so that it never
  * meets the edge of the screen, and the window gets no mouse messages, as with
@@ -38,7 +42,7 @@ struct DID {
     FACE f[2]; long ref; DIO *di; DID *next; int mouse; HWND w; DWORD tid, coop;
     int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: time of a key's last change */
     int fmt; DWORD size; int ofs[NOBJ]; DWORD app[NOBJ], pov[8]; int npov, absax; /* the data format: where each object goes, -1 nowhere */
-    BYTE down[NOBJ], held[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
+    BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
     DIDEVICEOBJECTDATA *q; DWORD qn, qat, qc; int over;
 };
 static CRITICAL_SECTION g_cs; static LONG g_csi; static DID *g_devs; static DWORD g_seq; static HANDLE g_thr;
@@ -84,6 +88,7 @@ static void key(DID *d, int o, int on, DWORD t)
 {
     if (o <= 0 || o >= NOBJ || d->down[o] == (on ? 0x80 : 0)) return;
     d->down[o] = (BYTE)(on ? 0x80 : 0); put(d, o, d->down[o], t, ++g_seq);
+    if (on) d->tap[o] = t | 1;
     if (d->ev) SetEvent(d->ev);
 }
 static int async(DID *d, int vk, int o, int *tap)                    /* tap: pressed and let go between two looks, and no message has told of it */
@@ -331,7 +336,9 @@ static HRESULT WINAPI v_GetDeviceState(FACE *me, DWORD n, void *p)
     if (n != d->size) return out(DIERR_INVALIDPARAM);
     memset(p, 0, n);
     for (o = 0; o < nobj(d); o++) if (d->ofs[o] >= 0) {
-        if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else ((BYTE *)p)[d->ofs[o]] = d->down[o];
+        if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else {
+            ((BYTE *)p)[d->ofs[o]] = d->down[o] || (d->tap[o] && GetTickCount() - d->tap[o] < 1000) ? 0x80 : 0; d->tap[o] = 0;
+        }
     }
     for (o = 0; o < d->npov; o++) *(DWORD *)((BYTE *)p + d->pov[o]) = 0xFFFFFFFFUL;      /* a hat the device does not have: centred */
     return out(DI_OK);

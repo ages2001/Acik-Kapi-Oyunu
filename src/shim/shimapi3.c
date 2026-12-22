@@ -23,17 +23,8 @@ typedef void *REX_HPAINTBUFFER;
 typedef void *REX_HANIMBUFFER;
 
 /* ---- DWM (whole dwmapi.dll is Vista+) ----------------------------------- */
-REXAPI LONG WINAPI
-rex_DwmSetWindowAttribute(HWND h, DWORD attr, LPCVOID pv, DWORD cb)
-{ (void)h;(void)attr;(void)pv;(void)cb; return S_OK; }   /* accept, do nothing */
 
-REXAPI LONG WINAPI
-rex_DwmIsCompositionEnabled(BOOL *enabled)
-{ if (enabled) *enabled = FALSE; return S_OK; }           /* no composition    */
 
-REXAPI LONG WINAPI
-rex_DwmExtendFrameIntoClientArea(HWND h, const void *margins)
-{ (void)h;(void)margins; return S_OK; }
 
 /* ---- UxTheme additions missing on XP ------------------------------------ */
 typedef LONG (WINAPI *PFN_DTT)(REX_HTHEME, HDC, int, int, LPCWSTR, int, DWORD,

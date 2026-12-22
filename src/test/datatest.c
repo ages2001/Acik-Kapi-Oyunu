@@ -6,7 +6,8 @@
  *   DATATEST REXCORE.DLL FOLDER FILE...
  *
  * Each FILE is loaded with LOAD_LIBRARY_AS_DATAFILE, its resources are looked
- * at and it is freed again.  Then a DLL that imports a function nobody has is
+ * at and it is freed again (on NT 3.1's FAT give one by its long name, too:
+ * D:\O12\Office.en-us\osetupui.dll).  Then a DLL that imports a function nobody has is
  * made in FOLDER (VERSION.DLL of the system with one import's name changed),
  * loaded - which fails - and looked for: it must not stay in the process, a
  * thread started after it must run, and the right file under the same name

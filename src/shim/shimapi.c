@@ -126,10 +126,6 @@ REXAPI PVOID WINAPI rex_DecodePointer(PVOID p)
 /* ======================================================================== */
 /*  Fibre-local storage -> thread-local storage                            */
 /* ======================================================================== */
-REXAPI DWORD WINAPI rex_FlsAlloc(PVOID cb)           { (void)cb; return TlsAlloc(); }
-REXAPI BOOL  WINAPI rex_FlsFree(DWORD i)             { return TlsFree(i); }
-REXAPI PVOID WINAPI rex_FlsGetValue(DWORD i)         { return TlsGetValue(i); }
-REXAPI BOOL  WINAPI rex_FlsSetValue(DWORD i, PVOID v){ return TlsSetValue(i, v); }
 
 /* ======================================================================== */
 /*  System information / timing                                             */
@@ -159,13 +155,8 @@ REXAPI ULONGLONG WINAPI rex_GetTickCount64(void)
 
 REXAPI DWORD WINAPI rex_GetCurrentProcessorNumber(void) { return 0; }
 
-REXAPI BOOL WINAPI rex_IsDebuggerPresent(void) { return FALSE; }
 
-REXAPI BOOL WINAPI rex_HeapSetInformation(HANDLE h, int cls, PVOID info, SIZE_T len)
-{ (void)h; (void)cls; (void)info; (void)len; return TRUE; }
 
-REXAPI BOOL WINAPI rex_SetProcessDEPPolicy(DWORD flags)
-{ (void)flags; return TRUE; }
 
 /* Windows 9x has no call that turns a process handle into a process id.
  * Two handles to one process share the kernel object in the handle table
@@ -361,12 +352,6 @@ rex_SetFilePointerEx(HANDLE h, LARGE_INTEGER mv, PLARGE_INTEGER newp, DWORD meth
 /* ======================================================================== */
 /*  Monitor (single-display fallback)                                       */
 /* ======================================================================== */
-REXAPI HMONITOR WINAPI rex_MonitorFromWindow(HWND hw, DWORD flags)
-{ (void)hw; (void)flags; return REX_PRIMARY_MONITOR; }
-REXAPI HMONITOR WINAPI rex_MonitorFromPoint(POINT pt, DWORD flags)
-{ (void)pt; (void)flags; return REX_PRIMARY_MONITOR; }
-REXAPI HMONITOR WINAPI rex_MonitorFromRect(LPCRECT r, DWORD flags)
-{ (void)r; (void)flags; return REX_PRIMARY_MONITOR; }
 REXAPI BOOL WINAPI rex_GetMonitorInfoA(HMONITOR m, LPMONITORINFO mi)
 {
     (void)m;

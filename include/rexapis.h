@@ -415,7 +415,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW", "TabbedTextOutA", "TabbedTextOutW",
     "GrayStringA", "GrayStringW", "ScrollDC",
     /* batch 18: text by glyph index */
-    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA",
+    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA", "GetFontData",
     /* batch 19: found by the import sweep */
     "InterlockedCompareExchange", "EnumSystemLocalesA", "GetStringTypeExW", "GetBinaryTypeA",
     "GetBinaryTypeW", "IsTextUnicode", "RegisterClassExA", "GetClassInfoExA",
@@ -434,6 +434,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
     "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate8",
     "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
+    "RegSetValueExA", "RegSetValueExW",
     "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",
     "D3DPERF_BeginEvent", "D3DPERF_EndEvent", "D3DPERF_GetStatus", "D3DPERF_SetMarker",
     /* batch 21: OLE Automation types, shell file operations, OLE dialogs */
@@ -586,7 +587,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 94: NULL-safe rectangle helpers on NT 3.x */
     "SetRectEmpty", "SetRect", "CopyRect", "IsRectEmpty", "InflateRect", "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect",
     /* batch 95: a program's kernel driver: REXLDR /PREPSYS, REXK.SYS */
-    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA",
+    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA", "OpenServiceW", "OpenServiceA", "ChangeServiceConfigW", "ChangeServiceConfigA",
     /* batch 96: object names: Global\\ / Local\\ before Windows 2000 */
     "CreateMutexA", "CreateMutexW", "OpenMutexA", "OpenMutexW", "CreateEventA", "CreateEventW", "OpenEventA", "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW", "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW",
     /* batch 97: processor topology: GetLogicalProcessorInformation(Ex) from CPUID */
@@ -946,6 +947,18 @@ static const char *const REX_SHIM_APIS[] = {
     "CreateDIBitmap",
     /* batch 261: EnableScrollBar (src/shim/shimapi80.c) */
     "EnableScrollBar",
+    /* batch 190: ICMP echo and TransmitFile */
+    "IcmpCreateFile", "IcmpCloseHandle", "IcmpSendEcho", "IcmpSendEcho2", "IcmpSendEcho2Ex", "IcmpParseReplies", "Icmp6CreateFile", "Icmp6SendEcho2", "Icmp6ParseReplies", "TransmitFile",
+    /* batch 205: information classes of processes and threads, processors, contexts, monitors' resolution */
+    "GetCurrentProcessorNumberEx", "GetProcessGroupAffinity", "GetThreadIdealProcessorEx", "SetThreadIdealProcessorEx", "SetThreadInformation", "GetThreadInformation", "SetProcessInformation", "GetProcessInformation", "GetProcessMitigationPolicy", "SetProcessMitigationPolicy", "SetProcessPriorityBoost", "GetProcessPriorityBoost", "SetThreadPriorityBoost", "GetThreadPriorityBoost", "GetProcessIoCounters", "GetLargePageMinimum", "PrefetchVirtualMemory", "VirtualAllocExNuma", "MapViewOfFileExNuma", "CreateRemoteThreadEx", "GetFirmwareType", "GetTempPath2A", "GetTempPath2W", "WerSetFlags", "WerGetFlags", "GetSystemWow64DirectoryA", "GetSystemWow64DirectoryW", "Wow64DisableWow64FsRedirection", "Wow64RevertWow64FsRedirection", "Wow64EnableWow64FsRedirection", "GetEnabledXStateFeatures", "InitializeContext", "InitializeContext2", "CopyContext", "LocateXStateFeature", "GetXStateFeaturesMask", "SetXStateFeaturesMask", "AppPolicyGetProcessTerminationMethod", "AppPolicyGetThreadInitializationType", "AppPolicyGetShowDeveloperDiagnostic", "AppPolicyGetWindowingModel", "AppPolicyGetLifecycleManagement", "AppPolicyGetMediaFoundationCodecLoading", "AppPolicyGetClrCompat", "AppPolicyGetCreateFileAccess", "GetSystemCpuSetInformation", "GetProcessDefaultCpuSets", "GetThreadSelectedCpuSets", "SetProcessDefaultCpuSets", "SetThreadSelectedCpuSets", "IsTouchWindow", "UpdateLayeredWindowIndirect", "GetAwarenessFromDpiAwarenessContext", "GetDpiForMonitor", "SetProcessDpiAwareness", "GetProcessDpiAwareness", "GetScaleFactorForMonitor", "GetScaleFactorForDevice", "GetDpiForShellUIComponent", "GetFeatureEnabledState", "GetFeatureVariant", "RecordFeatureUsage", "RecordFeatureError", "SubscribeFeatureStateChangeNotification", "UnsubscribeFeatureStateChangeNotification", "ProcessPrng",
+    /* batch 206: native file, key and token functions as Windows 7 and later have them; NTDLL of Windows 95 / 98 */
+    "NtCreateFile", "NtOpenFile", "NtDeleteFile", "NtCreateNamedPipeFile", "NtQueryAttributesFile", "NtQueryFullAttributesFile", "NtOpenKeyEx", "RtlFormatCurrentUserKeyPath", "NtQueryValueKey", "NtSetValueKey", "NtQueryKey", "NtClose", "NtReadFile", "NtDuplicateObject", "NtQuerySystemTime", "NtDelayExecution", "NtOpenProcessTokenEx", "NtOpenThreadTokenEx", "NtPowerInformation", "NtQueryTimerResolution", "NtSetTimerResolution", "RtlDowncaseUnicodeChar", "RtlDowncaseUnicodeString", "RtlDosPathNameToNtPathName_U_WithStatus", "RtlGetNtVersionNumbers", "RtlVerifyVersionInfo", "RtlNtStatusToDosErrorNoTeb", "RtlGetCurrentPeb", "RtlGetDeviceFamilyInfoEnum", "RtlIsMultiSessionSku", "RtlTryEnterCriticalSection", "RtlInitializeConditionVariable", "RtlWakeConditionVariable", "RtlWakeAllConditionVariable", "RtlSleepConditionVariableCS", "RtlSleepConditionVariableSRW", "RtlAddAccessAllowedAceEx", "RtlAddAccessDeniedAceEx", "IsApiSetImplemented", "ApiSetQueryApiSetPresence",
+    /* batch 207: files by handle: all classes of information, opening again, by number, streams, hard links */
+    "GetFileInformationByHandleEx", "SetFileInformationByHandle", "CreateFile2", "ReOpenFile", "OpenFileById", "FindFirstStreamW", "FindNextStreamW", "FindFirstFileNameW", "FindNextFileNameW", "CreateHardLinkA", "CreateHardLinkW",
+    /* batch 208: functions that only answered a constant: fibre-local storage with callbacks, affinity, thread names, power settings, DWM without composition ... */
+    "FlsAlloc", "FlsFree", "FlsGetValue", "FlsSetValue", "IsDebuggerPresent", "GetProcessAffinityMask", "SetProcessAffinityMask", "HeapLock", "HeapUnlock", "HeapValidate", "HeapSetInformation", "SetProcessDEPPolicy", "GetProcessDEPPolicy", "GetSystemTimeAdjustment", "SetThreadDescription", "GetThreadDescription", "WerRegisterRuntimeExceptionModule", "WerUnregisterRuntimeExceptionModule", "RegisterApplicationRestart", "UnregisterApplicationRestart", "RegisterApplicationRecoveryCallback", "GetSystemDefaultUILanguage", "GetUserDefaultUILanguage", "MonitorFromPoint", "MonitorFromRect", "MonitorFromWindow", "CloseTouchInputHandle", "CloseGestureInfoHandle", "UnregisterTouchWindow", "RegisterPowerSettingNotification", "UnregisterPowerSettingNotification", "PowerSettingRegisterNotification", "PowerSettingUnregisterNotification", "PowerRegisterSuspendResumeNotification", "PowerUnregisterSuspendResumeNotification", "RegisterSuspendResumeNotification", "UnregisterSuspendResumeNotification", "DwmSetWindowAttribute", "DwmGetWindowAttribute", "DwmExtendFrameIntoClientArea", "DwmEnableBlurBehindWindow", "DwmFlush", "DwmEnableMMCSS", "DwmGetCompositionTimingInfo", "DwmInvalidateIconicBitmaps", "DwmSetIconicThumbnail", "DwmSetIconicLivePreviewBitmap", "DwmEnableComposition", "DwmRegisterThumbnail", "DwmUnregisterThumbnail", "DwmUpdateThumbnailProperties", "DwmQueryThumbnailSourceSize", "DwmGetTransportAttributes", "DwmModifyPreviousDxFrameDuration", "DwmSetDxFrameDuration", "DwmSetPresentParameters", "DwmIsCompositionEnabled", "DwmGetColorizationColor", "GetThemeSysFont", "GetThemeSysBool", "GetThemeSysInt", "SetCurrentProcessExplicitAppUserModelID", "GetCurrentProcessExplicitAppUserModelID", "SHQueryUserNotificationState",
+    /* batch 208:  */
+    "HeapCompact",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
