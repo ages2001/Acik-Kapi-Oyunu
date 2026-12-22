@@ -73,6 +73,8 @@ static const char *const REX_MISSING_DLLS[][2] = {
 static const char *const REX_ALT_DLLS[][2] = {
     { "ws2_32.dll", "WSOCK32.DLL" },
     { "dwrite.dll", "REXDW.DLL" },
+    /* parts of ADVAPI32 and KERNEL32 that have DLLs of their own since Windows 7 */
+    { "cryptsp.dll", "ADVAPI32.DLL" }, { "cryptbase.dll", "ADVAPI32.DLL" }, { "sechost.dll", "ADVAPI32.DLL" }, { "kernelbase.dll", "KERNEL32.DLL" },
     { "d3d9.dll",   "REXDX.DLL" }, { "d3d8.dll",    "REXDX.DLL" }, { "ddraw.dll",  "REXDX.DLL" },
     { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" },
     { "dplayx.dll", "REXDX.DLL" }, { "dplay.dll", "REXDX.DLL" }, { "dmusic.dll", "REXDX.DLL" }

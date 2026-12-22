@@ -931,7 +931,7 @@ REXAPI int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out) { return getobj17
  * list from the mask only for images that come in 32 bits - what a bitmap
  * compatible with the screen is today.  Images from one of fewer colours, or
  * from a 24-bit DIB section, had alpha 0, and a disabled toolbar button is
- * drawn with that alpha: nothing (measured on NT 3.1 with 256 colours:
+ * drawn with that alpha: nothing (measured on NT 3.1 with 16 colours:
  * BOOTICE's sector editor).  Its GetDIBits asks for 32 bits anyway, so the
  * depth it asks for here is 32.  The question is known by the code behind the
  * call: cmp word [bm.bmBitsPixel], 32 / jz. */
@@ -1902,6 +1902,7 @@ int rexsh_lcid_override(const char *name);
 int rexsh_img_override(const char *name);
 int rexsh_defsub_override(const char *name);
 int rexsh_menu_override(const char *name);
+int rexsh_filedlg_override(const char *name);          /* shimapi155.c */
 int rexsh_lfn_override(const char *name);
 int rexsh_dnd_override(const char *name);
 int rexsh_rect_override(const char *name);
@@ -1912,7 +1913,6 @@ int rexsh_env_override(const char *name);
 int rexsh_map_override(const char *name);
 int rexsh_regcon_override(const char *name);
 int rexsh_wsprintf_override(const char *name);
-int rexsh_watch_override(const char *name);
 int rexsh_ctltext_override(const char *name);
 int rexsh_prop_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
@@ -1955,6 +1955,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_img_override(name)) return TRUE;            /* shimapi41.c: icons and image files on NT 3.x */
     if (rexsh_defsub_override(name)) return TRUE;         /* shimapi87.c: WM_PRINT through DefSubclassProc */
     if (rexsh_menu_override(name)) return TRUE;           /* shimapi88.c: menu item text on NT 3.x */
+    if (rexsh_filedlg_override(name)) return TRUE;        /* shimapi155.c: Open and Save dialogs on NT 3.x */
     if (rexsh_lfn_override(name)) return TRUE;            /* shimapi90.c: long names on NT 3.1 FAT */
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
@@ -1962,7 +1963,6 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_prop_override(name)) return TRUE;           /* shimapi188.c: window properties named by an atom, NT 3.x */
     if (rexsh_ctltext_override(name)) return TRUE;        /* shimapi187.c: texts the system draws, NT 3.x */
     if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
-    if (rexsh_watch_override(name)) return TRUE;          /* shimapi170.c: MEM_WRITE_WATCH before Windows XP */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !rexl_ncmp(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!rexl_ncmp(name, "WaitNamedPipeA") || !rexl_ncmp(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */

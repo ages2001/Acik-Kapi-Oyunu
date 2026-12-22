@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-INC = ["include", os.path.join("src", "common")]
+INC = ["include", os.path.join("src", "common"), os.path.join("build", "obj")]
 RX = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
 _deps = {}
 
