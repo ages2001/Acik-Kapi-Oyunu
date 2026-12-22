@@ -531,6 +531,14 @@ static void prep51(const WCHAR *path)
     rexsh_trace("shell link: target prepared", f, 0, 0);
     SetLastError(e);
 }
+/* Program Manager comes to the front for ShowGroup (measured on NT 3.1: it
+ * covered the last page of Pale Moon's setup).  What was in front before - the
+ * setup program - goes there again. */
+static void front51(HWND was)
+{
+    HWND now = GetForegroundWindow(); char c[16];
+    if (was && now != was && IsWindow(was) && IsWindowVisible(was) && now && GetClassNameA(now, c, sizeof c) && !lstrcmpiA(c, "Progman")) SetForegroundWindow(was);
+}
 /* A link file of those folders deleted (a setup program taking a component
  * away deletes its .lnk): its Program Manager item goes too.  Measured: ImDisk
  * Toolkit's setup removed MountImg.exe and "Mount Image File.lnk", the item
@@ -540,7 +548,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };
     WCHAR d[MAX_PATH], group[MAX_PATH], name[MAX_PATH]; const WCHAR *sub = NULL;
     char g[MAX_PATH + 2], nm[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH * 2 + 32];
-    int k, kind = -1; DWORD inst = 0; HCONV conv; HSZ svc;
+    int k, kind = -1; DWORD inst = 0; HCONV conv; HSZ svc; HWND was;
     if (!file || is9x51() || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;
     k = wlen51(file);
     if (k < 5 || file[k - 4] != '.' || (file[k - 3] | 32) != 'l' || (file[k - 2] | 32) != 'n' || (file[k - 1] | 32) != 'k') return;
@@ -559,6 +567,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
     w2a51(group, tmp, sizeof tmp); arg51(g, sizeof g, tmp);
     w2a51(name, tmp, sizeof tmp); arg51(nm, sizeof nm, tmp);
     if (DdeInitializeA(&inst, dde51, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) return;
+    was = GetForegroundWindow();
     svc = DdeCreateStringHandleA(inst, "PROGMAN", CP_WINANSI);
     conv = DdeConnect(inst, svc, svc, NULL);
     DdeFreeStringHandle(inst, svc);
@@ -569,6 +578,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
             if (exec51(inst, conv, c2)) rexsh_trace("shell link: Program Manager item removed", c2, 0, 0);
         }
         DdeDisconnect(conv);
+        front51(was);
     }
     DdeUninitialize(inst);
 }
@@ -576,7 +586,7 @@ static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
     const WCHAR *sub = NULL; int k, kind = -1, r, ix;
-    DWORD inst = 0; HCONV conv; HSZ svc; P51 *v;
+    DWORD inst = 0; HCONV conv; HSZ svc; P51 *v; HWND was;
     if (!is9x51() && GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;   /* a real shell */
     if (is9x51()) return;                              /* Windows 9x always has its shell */
     v = (P51 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *v);
@@ -631,6 +641,7 @@ static void progman51(L51 *o, const WCHAR *file)
     if (v->tmp[0] && rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     arg51(v->wd, sizeof v->wd, v->tmp);
     if (DdeInitializeA(&inst, dde51, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) { HeapFree(GetProcessHeap(), 0, v); return; }
+    was = GetForegroundWindow();
     svc = DdeCreateStringHandleA(inst, "PROGMAN", CP_WINANSI);
     conv = DdeConnect(inst, svc, svc, NULL);
     DdeFreeStringHandle(inst, svc);
@@ -646,6 +657,7 @@ static void progman51(L51 *o, const WCHAR *file)
               (o->show == SW_SHOWMINNOACTIVE || o->show == SW_SHOWMINIMIZED) ? 1 : 0);
     if (!exec51(inst, conv, v->c2)) rexsh_trace("shell link: Program Manager AddItem failed", v->c2, DdeGetLastError(inst), 0);
     DdeDisconnect(conv);
+    front51(was);
     DdeUninitialize(inst);
     HeapFree(GetProcessHeap(), 0, v);
 }

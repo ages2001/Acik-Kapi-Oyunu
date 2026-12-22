@@ -3883,6 +3883,11 @@ Icmp6CreateFile                          rex_Icmp6CreateFile
 Icmp6SendEcho2                           rex_Icmp6SendEcho2
 Icmp6ParseReplies                        rex_Icmp6ParseReplies
 TransmitFile                             rex_TransmitFile
+# shimapi191.c: this computer's part in a domain
+DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
+DsRoleFreeMemory                         rex_DsRoleFreeMemory
+NetGetAadJoinInformation                 rex_NetGetAadJoinInformation
+NetFreeAadJoinInformation                rex_NetFreeAadJoinInformation
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

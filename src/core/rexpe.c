@@ -251,6 +251,8 @@ static int pe_move(PEV *v, u32 newbase);
 void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
+static void (*g_note)(const char *, const char *);
+void rexpe_set_note(void (*fn)(const char *what, const char *detail)) { g_note = fn; }
 /* the changed image as a new file with one section more: the bytes in memory,
  * the rest of the input file as it is, and the section's len bytes at offset
  * at, filled up to raw */
@@ -1076,6 +1078,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
                     while (dll[L] && dll[L] != '.' && q2 + L < 90) { unk[q2 + L] = dll[L]; L++; }
                     unk[q2 + L] = 0;
                     nm = unk;
+                    if (g_note) g_note("import by a number without a name", unk);
                 }
                 blob_align(&bl, 2);
                 hn = secVA + bl.len;
