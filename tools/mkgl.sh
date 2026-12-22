@@ -16,7 +16,7 @@
 #                                 pictures of the windows (instead of Mesa's own)
 #   src/opengl/rextri.c           triangles through REXDX.DLL's rasteriser, many
 #                                 times faster than Mesa's with two textures or fog
-#   src/dx/dxras.c, dxscreen.c, dxfmt.c   that rasteriser, a finished picture to
+#   src/dx/dxras.c, dxfix.c, dxscreen.c, dxfmt.c   that rasteriser, a finished picture to
 #                                 the screen, shared with REXDX.DLL ($REX_DX_SRC,
 #                                 default src/dx)
 #   src/opengl/pyfix.py           Mesa's Python 2 generator scripts for Python 3
@@ -89,10 +89,10 @@ MC=$(for f in $(lst mesa/sources.mak MESA_SOURCES); do echo mesa/$f; done | grep
 MX=$(for f in $(lst mesa/sources.mak MESA_CXX_SOURCES); do echo mesa/$f; done)
 echo "[*] Mesa: $(echo $MC $MX $GLC $GCC | wc -w) files"
 cc "$B/o" $T-gcc $FL -std=gnu99 $DEF $INC -- $MC $GCC mapi/glapi/glapi_dispatch.c mapi/glapi/glapi_entrypoint.c mapi/glapi/glapi_getproc.c mapi/glapi/glapi_nop.c mapi/glapi/glthread.c mapi/glapi/glapi.c mapi/mapi/u_current.c mapi/mapi/u_execmem.c mapi/mapi/u_thread.c
-for f in "$G/rexwgl.c" "$G/rextri.c" "$DX/dxras.c" "$DX/dxscreen.c" "$DX/dxfmt.c"; do $T-gcc $FL -Wall -Wno-unused -std=gnu99 $DEF $INC -c -o "$B/o/rex_$(basename "$f" .c).o" "$f"; done
+for f in "$G/rexwgl.c" "$G/rextri.c" "$DX/dxras.c" "$DX/dxfix.c" "$DX/dxscreen.c" "$DX/dxfmt.c"; do $T-gcc $FL -Wall -Wno-unused -std=gnu99 $DEF $INC -c -o "$B/o/rex_$(basename "$f" .c).o" "$f"; done
 # the rasteriser once more with its floating point in SSE2, under names of its own (rextri.c chooses)
-TWO=$(for f in rx_lev_init rx_lev_free rx_lev_texels rx_tri rx_rect rx_line rx_point rx_takestex rx_ras_begin rx_clear; do echo "-D$f=${f}_s"; done)
-$T-gcc $FL -march=pentium4 -mfpmath=sse -mstackrealign -Wall -Wno-unused -std=gnu99 $DEF $INC $TWO -c -o "$B/o/rex_dxras_sse.o" "$DX/dxras.c"
+TWO=$($T-nm -g --defined-only "$B/o/rex_dxras.o" "$B/o/rex_dxfix.o" | sed -n 's/^.* _\(rx_[a-z0-9_]*\)$/-D\1=\1_s/p' | sort -u)
+for f in dxras dxfix; do $T-gcc $FL -march=pentium4 -mfpmath=sse -mstackrealign -Wall -Wno-unused -std=gnu99 $DEF $INC $TWO -c -o "$B/o/rex_${f}_sse.o" "$DX/$f.c"; done
 cc "$B/o" $T-g++ $FL -std=gnu++98 -fpermissive -fno-exceptions -fno-rtti -fno-threadsafe-statics $DEF $INC -- $MX $GLC glsl/builtin_function.cpp
 $T-g++ $FL -fno-exceptions -fno-rtti -c -o "$B/o/rex_cxx.o" "$G/rexcxx.cpp"
 echo "[*] link"
@@ -107,6 +107,6 @@ t = html.unescape(re.sub(r'<[^>]*>', '', open(sys.argv[1], encoding='latin1').re
 t = t[t.index('The default Mesa license is as follows'):t.index('Attention, Contributors')].strip()
 open(sys.argv[2], 'w', newline='\r\n', encoding='ascii', errors='replace').write('OPENGL32.DLL is built from the Mesa 3-D graphics library, https://www.mesa3d.org\n\n' + re.sub(r'\n{3,}', '\n\n', t) + '\n')
 P
-printf 'OPENGL32.DLL: Mesa %s (software rasteriser), https://archive.mesa3d.org/older-versions/%s.x/%s/MesaLib-%s.tar.bz2\r\nwith src/opengl/rexwgl.c, rextri.c and rexcxx.cpp, src/dx/dxras.c, dxscreen.c and dxfmt.c of RetroExtender (GPL 2.0);\r\nbuilt by tools/mkgl.sh, %s, sha256 of the archive %s\r\n' \
+printf 'OPENGL32.DLL: Mesa %s (software rasteriser), https://archive.mesa3d.org/older-versions/%s.x/%s/MesaLib-%s.tar.bz2\r\nwith src/opengl/rexwgl.c, rextri.c and rexcxx.cpp, src/dx/dxras.c, dxfix.c, dxscreen.c and dxfmt.c of RetroExtender (GPL 2.0);\r\nbuilt by tools/mkgl.sh, %s, sha256 of the archive %s\r\n' \
     "$V" "${V%%.*}" "$V" "$V" "$($T-gcc --version | head -1)" "$(sha256sum "$SRC/MesaLib-$V.tar.bz2" | cut -c1-64)" > "$OUT/opengl/SOURCES.TXT"
 ls -la "$OUT/rosrt/opengl32.dll"

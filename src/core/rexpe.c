@@ -234,7 +234,8 @@ static void move_sec(PEV *v, int i)
  * free) everything behind the header moves up by one unit of the file's
  * alignment.  In memory nothing changes: the header has a page of its own,
  * and it may fill it.  Not where data follows the last section - who put it
- * there may look for it at a fixed place.  1: there is room (now). */
+ * there may look for it at a fixed place - unless it is GCC's symbol table and
+ * its names (BlastEm), which the header points to.  1: there is room (now). */
 static int pe_grow(PEV *v)
 {
     u32 a = v->filealign ? v->filealign : 0x200, h = v->sizeofheaders, lo = 0xFFFFFFFFUL, end = 0; int i; DDIR *g;
@@ -244,6 +245,10 @@ static int pe_grow(PEV *v)
         if (v->sec[i].VirtualAddress < lo) lo = v->sec[i].VirtualAddress;
         if (v->sec[i].SizeOfRawData && v->sec[i].PointerToRawData < h) return 0;
         if (v->sec[i].SizeOfRawData && e > end) end = e;
+    }
+    if (v->fh->PointerToSymbolTable && v->fh->PointerToSymbolTable >= end && v->fh->PointerToSymbolTable <= alignup(end, a) && v->fh->NumberOfSymbols < 0x1000000UL) {
+        u32 t = v->fh->PointerToSymbolTable + 18 * v->fh->NumberOfSymbols;
+        if (t + 4 <= (u32)v->size && *(u32 *)(v->base + t) >= 4 && *(u32 *)(v->base + t) <= (u32)v->size - t) end = t + *(u32 *)(v->base + t);
     }
     if (a > PE_ROOM || h + a > lo || h > (u32)v->size || v->lf || v->mem != v->size || (u32)v->size > alignup(end, a) || v->headers_end + sizeof(SECH) > h + a) return 0;
     g = v->nrva > 6 ? &v->dd[6] : NULL;                               /* the debug directory names places in the file */
