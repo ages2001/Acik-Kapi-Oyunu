@@ -975,6 +975,19 @@ static const char *const REX_SHIM_APIS[] = {
     "CommDlgExtendedError",
     /* batch 242: HeapFree of nothing and NTDLL functions on Windows 9x */
     "HeapFree", "RtlInitString", "RtlCompareString", "RtlEqualString", "RtlLengthSid", "NtQuerySystemTime", "NtClose", "NtWaitForSingleObject", "NtDelayExecution", "NtCreateSection", "NtReadFile", "NtWriteFile", "NtFsControlFile", "NtCancelIoFile", "RtlInitializeResource", "RtlDeleteResource", "RtlAcquireResourceExclusive", "RtlAcquireResourceShared", "RtlReleaseResource",
+    /* batch 191: this computer's part in a domain */
+    "DsRoleGetPrimaryDomainInformation", "DsRoleFreeMemory", "NetGetAadJoinInformation", "NetFreeAadJoinInformation",
+    /* batch 193: what the Chromium family still lacked */
+    "FreeAddrInfoExW", "GetAddrInfoExW", "GetAddrInfoExCancel", "InitPropVariantFromStringVector", "IsWindowArranged", "UiaDisconnectProvider", "EnterCriticalPolicySection", "LeaveCriticalPolicySection",
+    "EvtQuery", "EvtCreateRenderContext", "EvtNext", "EvtRender", "EvtClose", "NdfCreateWebIncident", "NdfExecuteDiagnosis", "NdfCloseIncident",
+    "Tbsi_GetDeviceInfo", "Tbsi_Context_Create", "Tbsip_Context_Close", "Tbsip_Submit_Command", "PowerGetActiveScheme", "PowerReadACValue", "PowerReadDCValue", "D3D12CreateDevice",
+    "DCompositionCreateDevice", "DCompositionCreateDevice2", "DCompositionCreateSurfaceHandle", "WinUsb_Initialize", "WinUsb_Free", "WinUsb_GetAssociatedInterface", "WinUsb_GetOverlappedResult", "WinUsb_ReadPipe",
+    "WinUsb_WritePipe", "WinUsb_ResetPipe", "WinUsb_SetCurrentAlternateSetting", "WinUsb_ControlTransfer", "BluetoothFindFirstRadio", "BluetoothFindRadioClose", "BluetoothFindFirstDevice", "BluetoothFindNextDevice",
+    "BluetoothFindDeviceClose", "BluetoothGetRadioInfo", "BluetoothIsConnectable", "BluetoothEnableDiscovery", "BluetoothEnableIncomingConnections", "BluetoothSdpGetElementData", "BluetoothSdpGetContainerElementData", "BluetoothSdpGetAttributeValue",
+    "JetCreateInstanceW", "JetSetSystemParameterW", "JetInit", "JetTerm", "JetBeginSessionW", "JetAttachDatabase2W", "JetOpenDatabaseW", "JetOpenTableW",
+    "JetCloseTable", "JetGetTableColumnInfoW", "JetMove", "JetRetrieveColumn",
+    /* batch 194: named pipes with an integrity label, local clients only, first instance */
+    "CreateNamedPipeW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
