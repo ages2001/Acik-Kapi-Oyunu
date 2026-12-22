@@ -373,26 +373,20 @@ bcrypt.dll     GetSecretAgreementInterface                  no prototype in the 
 bcrypt.dll     GetSignatureInterface                        no prototype in the headers
 bluetoothapis.dll BluetoothAddressToString                     no prototype in the headers
 bluetoothapis.dll BluetoothDisconnectDevice                    no prototype in the headers
-bluetoothapis.dll BluetoothEnableDiscovery                     no prototype in the headers
-bluetoothapis.dll BluetoothEnableIncomingConnections           no prototype in the headers
 bluetoothapis.dll BluetoothEnumerateInstalledServices          no prototype in the headers
 bluetoothapis.dll BluetoothEnumerateInstalledServicesEx        no prototype in the headers
 bluetoothapis.dll BluetoothEnumerateLocalServices              no prototype in the headers
 bluetoothapis.dll BluetoothFindBrowseGroupClose                no prototype in the headers
 bluetoothapis.dll BluetoothFindClassIdClose                    no prototype in the headers
-bluetoothapis.dll BluetoothFindDeviceClose                     no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstBrowseGroup                no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstClassId                    no prototype in the headers
-bluetoothapis.dll BluetoothFindFirstDevice                     no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstProfileDescriptor          no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstProtocolDescriptorStack    no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstProtocolEntry              no prototype in the headers
-bluetoothapis.dll BluetoothFindFirstRadio                      no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstService                    no prototype in the headers
 bluetoothapis.dll BluetoothFindFirstServiceEx                  no prototype in the headers
 bluetoothapis.dll BluetoothFindNextBrowseGroup                 no prototype in the headers
 bluetoothapis.dll BluetoothFindNextClassId                     no prototype in the headers
-bluetoothapis.dll BluetoothFindNextDevice                      no prototype in the headers
 bluetoothapis.dll BluetoothFindNextProfileDescriptor           no prototype in the headers
 bluetoothapis.dll BluetoothFindNextProtocolDescriptorStack     no prototype in the headers
 bluetoothapis.dll BluetoothFindNextProtocolEntry               no prototype in the headers
@@ -401,7 +395,6 @@ bluetoothapis.dll BluetoothFindNextService                     no prototype in t
 bluetoothapis.dll BluetoothFindProfileDescriptorClose          no prototype in the headers
 bluetoothapis.dll BluetoothFindProtocolDescriptorStackClose    no prototype in the headers
 bluetoothapis.dll BluetoothFindProtocolEntryClose              no prototype in the headers
-bluetoothapis.dll BluetoothFindRadioClose                      no prototype in the headers
 bluetoothapis.dll BluetoothFindServiceClose                    no prototype in the headers
 bluetoothapis.dll BluetoothGATTAbortReliableWrite              no prototype in the headers
 bluetoothapis.dll BluetoothGATTBeginReliableWrite              no prototype in the headers
@@ -418,18 +411,13 @@ bluetoothapis.dll BluetoothGATTSetDescriptorValue              no prototype in t
 bluetoothapis.dll BluetoothGATTUnregisterEvent                 no prototype in the headers
 bluetoothapis.dll BluetoothGetDeviceInfo                       no prototype in the headers
 bluetoothapis.dll BluetoothGetLocalServiceInfo                 no prototype in the headers
-bluetoothapis.dll BluetoothGetRadioInfo                        no prototype in the headers
 bluetoothapis.dll BluetoothGetServicePnpInstance               no prototype in the headers
-bluetoothapis.dll BluetoothIsConnectable                       no prototype in the headers
 bluetoothapis.dll BluetoothIsDiscoverable                      no prototype in the headers
 bluetoothapis.dll BluetoothIsVersionAvailable                  no prototype in the headers
 bluetoothapis.dll BluetoothRegisterForAuthentication           no prototype in the headers
 bluetoothapis.dll BluetoothRegisterForAuthenticationEx         no prototype in the headers
 bluetoothapis.dll BluetoothRemoveDevice                        no prototype in the headers
 bluetoothapis.dll BluetoothSdpEnumAttributes                   no prototype in the headers
-bluetoothapis.dll BluetoothSdpGetAttributeValue                no prototype in the headers
-bluetoothapis.dll BluetoothSdpGetContainerElementData          no prototype in the headers
-bluetoothapis.dll BluetoothSdpGetElementData                   no prototype in the headers
 bluetoothapis.dll BluetoothSdpGetString                        no prototype in the headers
 bluetoothapis.dll BluetoothSendAuthenticationResponse          no prototype in the headers
 bluetoothapis.dll BluetoothSendAuthenticationResponseEx        no prototype in the headers
@@ -1069,7 +1057,6 @@ esent.dll      JetAddColumnW                                no prototype in the 
 esent.dll      JetAttachDatabase                            no prototype in the headers
 esent.dll      JetAttachDatabase2                           no prototype in the headers
 esent.dll      JetAttachDatabase2A                          no prototype in the headers
-esent.dll      JetAttachDatabase2W                          no prototype in the headers
 esent.dll      JetAttachDatabaseA                           no prototype in the headers
 esent.dll      JetAttachDatabaseW                           no prototype in the headers
 esent.dll      JetAttachDatabaseWithStreaming               no prototype in the headers
@@ -1085,13 +1072,11 @@ esent.dll      JetBeginExternalBackup                       no prototype in the 
 esent.dll      JetBeginExternalBackupInstance               no prototype in the headers
 esent.dll      JetBeginSession                              no prototype in the headers
 esent.dll      JetBeginSessionA                             no prototype in the headers
-esent.dll      JetBeginSessionW                             no prototype in the headers
 esent.dll      JetBeginTransaction                          no prototype in the headers
 esent.dll      JetBeginTransaction2                         no prototype in the headers
 esent.dll      JetCloseDatabase                             no prototype in the headers
 esent.dll      JetCloseFile                                 no prototype in the headers
 esent.dll      JetCloseFileInstance                         no prototype in the headers
-esent.dll      JetCloseTable                                no prototype in the headers
 esent.dll      JetCommitTransaction                         no prototype in the headers
 esent.dll      JetCompact                                   no prototype in the headers
 esent.dll      JetCompactA                                  no prototype in the headers
@@ -1120,7 +1105,6 @@ esent.dll      JetCreateInstance2                           no prototype in the 
 esent.dll      JetCreateInstance2A                          no prototype in the headers
 esent.dll      JetCreateInstance2W                          no prototype in the headers
 esent.dll      JetCreateInstanceA                           no prototype in the headers
-esent.dll      JetCreateInstanceW                           no prototype in the headers
 esent.dll      JetCreateTable                               no prototype in the headers
 esent.dll      JetCreateTableA                              no prototype in the headers
 esent.dll      JetCreateTableColumnIndex                    no prototype in the headers
@@ -1237,7 +1221,6 @@ esent.dll      JetGetSystemParameterA                       no prototype in the 
 esent.dll      JetGetSystemParameterW                       no prototype in the headers
 esent.dll      JetGetTableColumnInfo                        no prototype in the headers
 esent.dll      JetGetTableColumnInfoA                       no prototype in the headers
-esent.dll      JetGetTableColumnInfoW                       no prototype in the headers
 esent.dll      JetGetTableIndexInfo                         no prototype in the headers
 esent.dll      JetGetTableIndexInfoA                        no prototype in the headers
 esent.dll      JetGetTableIndexInfoW                        no prototype in the headers
@@ -1255,14 +1238,12 @@ esent.dll      JetGotoSecondaryIndexBookmark                no prototype in the 
 esent.dll      JetGrowDatabase                              no prototype in the headers
 esent.dll      JetIdle                                      no prototype in the headers
 esent.dll      JetIndexRecordCount                          no prototype in the headers
-esent.dll      JetInit                                      no prototype in the headers
 esent.dll      JetInit2                                     no prototype in the headers
 esent.dll      JetInit3                                     no prototype in the headers
 esent.dll      JetInit3A                                    no prototype in the headers
 esent.dll      JetInit3W                                    no prototype in the headers
 esent.dll      JetIntersectIndexes                          no prototype in the headers
 esent.dll      JetMakeKey                                   no prototype in the headers
-esent.dll      JetMove                                      no prototype in the headers
 esent.dll      JetOSSnapshotAbort                           no prototype in the headers
 esent.dll      JetOSSnapshotEnd                             no prototype in the headers
 esent.dll      JetOSSnapshotFreeze                          no prototype in the headers
@@ -1278,7 +1259,6 @@ esent.dll      JetOSSnapshotTruncateLog                     no prototype in the 
 esent.dll      JetOSSnapshotTruncateLogInstance             no prototype in the headers
 esent.dll      JetOpenDatabase                              no prototype in the headers
 esent.dll      JetOpenDatabaseA                             no prototype in the headers
-esent.dll      JetOpenDatabaseW                             no prototype in the headers
 esent.dll      JetOpenFile                                  no prototype in the headers
 esent.dll      JetOpenFileA                                 no prototype in the headers
 esent.dll      JetOpenFileInstance                          no prototype in the headers
@@ -1290,7 +1270,6 @@ esent.dll      JetOpenFileSectionInstanceW                  no prototype in the 
 esent.dll      JetOpenFileW                                 no prototype in the headers
 esent.dll      JetOpenTable                                 no prototype in the headers
 esent.dll      JetOpenTableA                                no prototype in the headers
-esent.dll      JetOpenTableW                                no prototype in the headers
 esent.dll      JetOpenTempTable                             no prototype in the headers
 esent.dll      JetOpenTempTable2                            no prototype in the headers
 esent.dll      JetOpenTempTable3                            no prototype in the headers
@@ -1318,7 +1297,6 @@ esent.dll      JetRestoreInstance                           no prototype in the 
 esent.dll      JetRestoreInstanceA                          no prototype in the headers
 esent.dll      JetRestoreInstanceW                          no prototype in the headers
 esent.dll      JetRestoreW                                  no prototype in the headers
-esent.dll      JetRetrieveColumn                            no prototype in the headers
 esent.dll      JetRetrieveColumns                           no prototype in the headers
 esent.dll      JetRetrieveKey                               no prototype in the headers
 esent.dll      JetRetrieveTaggedColumnList                  no prototype in the headers
@@ -1351,7 +1329,6 @@ esent.dll      JetSetResourceParam                          no prototype in the 
 esent.dll      JetSetSessionContext                         no prototype in the headers
 esent.dll      JetSetSystemParameter                        no prototype in the headers
 esent.dll      JetSetSystemParameterA                       no prototype in the headers
-esent.dll      JetSetSystemParameterW                       no prototype in the headers
 esent.dll      JetSetTableSequential                        no prototype in the headers
 esent.dll      JetSnapshotStart                             no prototype in the headers
 esent.dll      JetSnapshotStartA                            no prototype in the headers
@@ -1361,7 +1338,6 @@ esent.dll      JetStopBackup                                no prototype in the 
 esent.dll      JetStopBackupInstance                        no prototype in the headers
 esent.dll      JetStopService                               no prototype in the headers
 esent.dll      JetStopServiceInstance                       no prototype in the headers
-esent.dll      JetTerm                                      no prototype in the headers
 esent.dll      JetTerm2                                     no prototype in the headers
 esent.dll      JetTracing                                   no prototype in the headers
 esent.dll      JetTruncateLog                               no prototype in the headers
@@ -4372,7 +4348,6 @@ powrprof.dll   PowerDeleteScheme                            no prototype in the 
 powrprof.dll   PowerDuplicateScheme                         no prototype in the headers
 powrprof.dll   PowerEnumerate                               no prototype in the headers
 powrprof.dll   PowerEnumerateSettings                       no prototype in the headers
-powrprof.dll   PowerGetActiveScheme                         no prototype in the headers
 powrprof.dll   PowerGetActualOverlayScheme                  no prototype in the headers
 powrprof.dll   PowerGetAdaptiveStandbyDiagnostics           no prototype in the headers
 powrprof.dll   PowerGetEffectiveOverlayScheme               no prototype in the headers
@@ -4393,11 +4368,9 @@ powrprof.dll   PowerOpenSystemPowerKey                      no prototype in the 
 powrprof.dll   PowerOpenUserPowerKey                        no prototype in the headers
 powrprof.dll   PowerPolicyToGUIDFormat                      no prototype in the headers
 powrprof.dll   PowerReadACDefaultIndex                      no prototype in the headers
-powrprof.dll   PowerReadACValue                             no prototype in the headers
 powrprof.dll   PowerReadACValueIndex                        no prototype in the headers
 powrprof.dll   PowerReadACValueIndexEx                      no prototype in the headers
 powrprof.dll   PowerReadDCDefaultIndex                      no prototype in the headers
-powrprof.dll   PowerReadDCValue                             no prototype in the headers
 powrprof.dll   PowerReadDCValueIndex                        no prototype in the headers
 powrprof.dll   PowerReadDCValueIndexEx                      no prototype in the headers
 powrprof.dll   PowerReadDescription                         no prototype in the headers
@@ -4481,7 +4454,6 @@ propsys.dll    InitPropVariantFromPropVariantVectorElem     no prototype in the 
 propsys.dll    InitPropVariantFromResource                  no prototype in the headers
 propsys.dll    InitPropVariantFromStrRet                    no prototype in the headers
 propsys.dll    InitPropVariantFromStringAsVector            no prototype in the headers
-propsys.dll    InitPropVariantFromStringVector              no prototype in the headers
 propsys.dll    InitPropVariantFromUInt16Vector              no prototype in the headers
 propsys.dll    InitPropVariantFromUInt32Vector              no prototype in the headers
 propsys.dll    InitPropVariantFromUInt64Vector              no prototype in the headers
@@ -5620,7 +5592,6 @@ user32.dll     IsThreadDesktopComposited                    no prototype in the 
 user32.dll     IsThreadMessageQueueAttached                 no prototype in the headers
 user32.dll     IsThreadTSFEventAware                        no prototype in the headers
 user32.dll     IsTopLevelWindow                             no prototype in the headers
-user32.dll     IsWindowArranged                             no prototype in the headers
 user32.dll     IsWindowInDestroy                            no prototype in the headers
 user32.dll     IsWindowRedirectedForPrint                   no prototype in the headers
 user32.dll     LoadKeyboardLayoutEx                         no prototype in the headers
@@ -5760,13 +5731,11 @@ user32.dll     WINNLSGetIMEHotkey                           no prototype in the 
 user32.dll     WaitForRedirectionStartComplete              no prototype in the headers
 user32.dll     Win32PoolAllocationStats                     no prototype in the headers
 user32.dll     _UserTestTokenForInteractive                 no prototype in the headers
-userenv.dll    EnterCriticalPolicySection                   must work (not stubbed)
 userenv.dll    ForceSyncFgPolicy                            no prototype in the headers
 userenv.dll    GetAppliedGPOListA                           int-like result, no uniform convention
 userenv.dll    GetAppliedGPOListW                           int-like result, no uniform convention
 userenv.dll    GetNextFgPolicyRefreshInfo                   no prototype in the headers
 userenv.dll    GetPreviousFgPolicyRefreshInfo               no prototype in the headers
-userenv.dll    LeaveCriticalPolicySection                   must work (not stubbed)
 userenv.dll    ProcessGroupPolicyCompleted                  int-like result, no uniform convention
 userenv.dll    ProcessGroupPolicyCompletedEx                int-like result, no uniform convention
 userenv.dll    RsopLoggingEnabled                           no prototype in the headers
@@ -5852,9 +5821,7 @@ wer.dll        WerpSvcReportFromMachineQueue                no prototype in the 
 wevtapi.dll    EvtArchiveExportedLog                        no prototype in the headers
 wevtapi.dll    EvtCancel                                    no prototype in the headers
 wevtapi.dll    EvtClearLog                                  no prototype in the headers
-wevtapi.dll    EvtClose                                     no prototype in the headers
 wevtapi.dll    EvtCreateBookmark                            no prototype in the headers
-wevtapi.dll    EvtCreateRenderContext                       no prototype in the headers
 wevtapi.dll    EvtExportLog                                 no prototype in the headers
 wevtapi.dll    EvtFormatMessage                             no prototype in the headers
 wevtapi.dll    EvtGetChannelConfigProperty                  no prototype in the headers
@@ -5875,7 +5842,6 @@ wevtapi.dll    EvtIntReportEventAndSourceAsync              no prototype in the 
 wevtapi.dll    EvtIntRetractConfig                          no prototype in the headers
 wevtapi.dll    EvtIntSysprepCleanup                         no prototype in the headers
 wevtapi.dll    EvtIntWriteXmlEventToLocalLogfile            no prototype in the headers
-wevtapi.dll    EvtNext                                      no prototype in the headers
 wevtapi.dll    EvtNextChannelPath                           no prototype in the headers
 wevtapi.dll    EvtNextEventMetadata                         no prototype in the headers
 wevtapi.dll    EvtNextPublisherId                           no prototype in the headers
@@ -5886,8 +5852,6 @@ wevtapi.dll    EvtOpenLog                                   no prototype in the 
 wevtapi.dll    EvtOpenPublisherEnum                         no prototype in the headers
 wevtapi.dll    EvtOpenPublisherMetadata                     no prototype in the headers
 wevtapi.dll    EvtOpenSession                               no prototype in the headers
-wevtapi.dll    EvtQuery                                     no prototype in the headers
-wevtapi.dll    EvtRender                                    no prototype in the headers
 wevtapi.dll    EvtSaveChannelConfig                         no prototype in the headers
 wevtapi.dll    EvtSeek                                      no prototype in the headers
 wevtapi.dll    EvtSetChannelConfigProperty                  no prototype in the headers
@@ -6165,18 +6129,13 @@ wintrust.dll   WVTAsn1SpcStatementTypeEncode                no prototype in the 
 wintrust.dll   WintrustSetDefaultIncludePEPageHashes        returns void
 winusb.dll     WinUsb_AbortPipe                             no prototype in the headers
 winusb.dll     WinUsb_AbortPipeAsync                        no prototype in the headers
-winusb.dll     WinUsb_ControlTransfer                       no prototype in the headers
 winusb.dll     WinUsb_FlushPipe                             no prototype in the headers
-winusb.dll     WinUsb_Free                                  no prototype in the headers
 winusb.dll     WinUsb_GetAdjustedFrameNumber                no prototype in the headers
-winusb.dll     WinUsb_GetAssociatedInterface                no prototype in the headers
 winusb.dll     WinUsb_GetCurrentAlternateSetting            no prototype in the headers
 winusb.dll     WinUsb_GetCurrentFrameNumber                 no prototype in the headers
 winusb.dll     WinUsb_GetDescriptor                         no prototype in the headers
-winusb.dll     WinUsb_GetOverlappedResult                   no prototype in the headers
 winusb.dll     WinUsb_GetPipePolicy                         no prototype in the headers
 winusb.dll     WinUsb_GetPowerPolicy                        no prototype in the headers
-winusb.dll     WinUsb_Initialize                            no prototype in the headers
 winusb.dll     WinUsb_ParseConfigurationDescriptor          no prototype in the headers
 winusb.dll     WinUsb_ParseDescriptors                      no prototype in the headers
 winusb.dll     WinUsb_QueryDeviceInformation                no prototype in the headers
@@ -6185,23 +6144,17 @@ winusb.dll     WinUsb_QueryPipe                             no prototype in the 
 winusb.dll     WinUsb_QueryPipeEx                           no prototype in the headers
 winusb.dll     WinUsb_ReadIsochPipe                         no prototype in the headers
 winusb.dll     WinUsb_ReadIsochPipeAsap                     no prototype in the headers
-winusb.dll     WinUsb_ReadPipe                              no prototype in the headers
 winusb.dll     WinUsb_RegisterIsochBuffer                   no prototype in the headers
-winusb.dll     WinUsb_ResetPipe                             no prototype in the headers
 winusb.dll     WinUsb_ResetPipeAsync                        no prototype in the headers
-winusb.dll     WinUsb_SetCurrentAlternateSetting            no prototype in the headers
 winusb.dll     WinUsb_SetCurrentAlternateSettingAsync       no prototype in the headers
 winusb.dll     WinUsb_SetPipePolicy                         no prototype in the headers
 winusb.dll     WinUsb_SetPowerPolicy                        no prototype in the headers
 winusb.dll     WinUsb_UnregisterIsochBuffer                 no prototype in the headers
 winusb.dll     WinUsb_WriteIsochPipe                        no prototype in the headers
 winusb.dll     WinUsb_WriteIsochPipeAsap                    no prototype in the headers
-winusb.dll     WinUsb_WritePipe                             no prototype in the headers
 wlanapi.dll    WlanFreeMemory                               returns void
 wlanapi.dll    WlanSetProfileEapUserData                    no prototype in the headers
 ws2_32.dll     FreeAddrInfoEx                               returns void
-ws2_32.dll     FreeAddrInfoExW                              returns void
-ws2_32.dll     GetAddrInfoExCancel                          no prototype in the headers
 ws2_32.dll     GetAddrInfoExOverlappedResult                no prototype in the headers
 ws2_32.dll     ProcessSocketNotifications                   no prototype in the headers
 ws2_32.dll     WPUCompleteOverlappedRequest                 no prototype in the headers
