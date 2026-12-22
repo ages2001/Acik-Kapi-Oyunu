@@ -171,8 +171,17 @@ REXAPI BOOL WINAPI rex_CreateDirectoryW(LPCWSTR d, LPSECURITY_ATTRIBUTES sa) { N
 REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { NA(b, d); return CreateDirectoryA(b_, sa); }
 REXAPI BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR t, LPCWSTR d, LPSECURITY_ATTRIBUTES sa)
 { PW(a, t); NW(b, d); return CreateDirectoryExW(a_, b_, sa); }
-REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return RemoveDirectoryW(b_); }
-REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d) { PA(b, d); return RemoveDirectoryA(b_); }
+int rexsh_lfn_rmdir(const WCHAR *dir);                                     /* shimapi90.c: a folder with nothing but REX's list of long names */
+REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return RemoveDirectoryW(b_) || rexsh_lfn_rmdir(b_); }
+REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d)
+{
+    WCHAR w[MAX_PATH * 2]; DWORD e; PA(b, d);
+    if (RemoveDirectoryA(b_)) return TRUE;
+    e = GetLastError();
+    if (e != ERROR_DIR_NOT_EMPTY || !b_ || !MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) { SetLastError(e); return FALSE; }
+    SetLastError(e);
+    return rexsh_lfn_rmdir(w);
+}
 void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
 REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
 {

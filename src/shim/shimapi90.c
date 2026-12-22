@@ -412,6 +412,34 @@ const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap)
 }
 int rexsh_lfn_active(void) { return nt31_90(); }
 
+/* RemoveDirectory said "not empty": when all the folder holds is the list of
+ * long names - which the program is never shown - the folder is empty to it.
+ * (Measured on NT 3.1: Mario Forever deletes its files one by one, sees no
+ * more, tries RemoveDirectory eleven times and leaves C:\TEMP\MRTn.TMP.)
+ * 1: the folder is gone; 0: the last error is RemoveDirectory's. */
+int rexsh_lfn_rmdir(const WCHAR *dir)
+{
+    WCHAR f[MAX_PATH + 16]; WIN32_FIND_DATAW fd; HANDLE h; int i, map = 0, other = 0; DWORD e = GetLastError();
+    if (e != ERROR_DIR_NOT_EMPTY || !dir || !nt31_90() || (i = lstrlenW(dir)) == 0 || i > MAX_PATH) return 0;
+    lstrcpyW(f, dir); if (f[i - 1] != '\\' && f[i - 1] != '/') f[i++] = '\\';
+    f[i] = '*'; f[i + 1] = '.'; f[i + 2] = '*'; f[i + 3] = 0;
+    h = FindFirstFileW(f, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.cFileName[0] == '.' && (!fd.cFileName[1] || (fd.cFileName[1] == '.' && !fd.cFileName[2]))) continue;
+            if (lstrcmpiW(fd.cFileName, MAPNAME)) other = 1; else map = 1;
+        } while (!other && FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (map && !other) {
+        lstrcpyW(f + i, MAPNAME);
+        if (DeleteFileW(f) && RemoveDirectoryW(dir)) return 1;
+        e = GetLastError();
+    }
+    SetLastError(e);
+    return 0;
+}
+
 /* the search pattern to give the system: a wildcard last component that is
  * no 8.3 pattern ("*.lang") is searched as "*.*" and matched here against
  * the long names (HxD's language file "HxD Hex Editor.lang" was not found:
