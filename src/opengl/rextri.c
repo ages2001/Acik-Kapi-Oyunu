@@ -34,6 +34,7 @@
 #include "main/mtypes.h"
 #include "main/texformat.h"
 #include "main/state.h"
+#include "drivers/common/meta.h"
 #include "program/prog_instruction.h"
 #include "swrast/swrast.h"
 #include "swrast/s_context.h"
@@ -49,6 +50,25 @@ typedef struct RXTRI {
 } RXTRI;
 void **rxgl_slot(struct gl_context *g);                  /* rexwgl.c: where the context keeps it */
 #define T(ctx) ((RXTRI *)*rxgl_slot(ctx))
+
+/* The rasteriser is in this DLL twice (tools/mkgl.sh): as every processor
+ * understands it, and with its floating point in SSE2.  Both give the same
+ * pictures.  On a real processor they are about as fast; in an emulator, which
+ * does the 80-bit numbers of the x87 in software, a run of 16 pixels in
+ * perspective takes a fraction of the time (REX_GL_SSE=0: do without). */
+void rx_ras_begin_s(RXRS *r); void rx_tri_s(RXRS *r, const RXV *a, const RXV *b, const RXV *c); int rx_rect_s(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXV *d);
+static void (*p_begin)(RXRS *) = rx_ras_begin; static void (*p_tri)(RXRS *, const RXV *, const RXV *, const RXV *) = rx_tri;
+static int (*p_rect)(RXRS *, const RXV *, const RXV *, const RXV *, const RXV *) = rx_rect;
+static void pick(void)
+{
+    typedef BOOL (WINAPI *P)(DWORD); static const char *const m[2] = { "KERNEL32.DLL", "REXSHIM.DLL" }; static int done; P f = NULL; char b[8]; int i;
+    if (done) return;
+    done = 1;
+    if (GetEnvironmentVariableA("REX_GL_SSE", b, sizeof b) && b[0] == '0') return;
+    for (i = 0; i < 2 && !f; i++) { HMODULE h = GetModuleHandleA(m[i]); if (h) f = (P)GetProcAddress(h, "IsProcessorFeaturePresent"); }
+    if (!f || !f(10)) return;                            /* PF_XMMI64_INSTRUCTIONS_AVAILABLE: the processor has it and the system keeps its registers */
+    p_begin = rx_ras_begin_s; p_tri = rx_tri_s; p_rect = rx_rect_s;
+}
 
 /* ---- the state ---- */
 static int factor(GLenum f, int *o, int *ca)
@@ -218,13 +238,13 @@ static int compile(struct gl_context *ctx, RXTRI *t)
     if (sw->_BackfaceCullSign != 0) r->cull = (sw->_BackfaceCullSign < 0) == (sw->_BackfaceSign > 0) ? 3 : 2;
     /* (outlines are drawn in between; an offset and the colour of the back are found for each half by itself) */
     t->join = ctx->Polygon.FrontMode == GL_FILL && ctx->Polygon.BackMode == GL_FILL && !ctx->Polygon.OffsetFill && !(ctx->Light.Enabled && ctx->Light.Model.TwoSide);
-    rx_ras_begin(r);
+    p_begin(r);
     if (r->fast > 1) { RXLEV *l = &r->s[0].tex->lev[0][0]; int k = r->s[0].set; memset(t->rows[k], 0, l->h); l->rows = t->rows[k]; }
     return 1;
 }
 
 /* ---- triangles ---- */
-static void flush(RXTRI *t) { if (t->nheld) { t->nheld = 0; rx_tri(&t->r, &t->v[0], &t->v[1], &t->v[2]); } }
+static void flush(RXTRI *t) { if (t->nheld) { t->nheld = 0; p_tri(&t->r, &t->v[0], &t->v[1], &t->v[2]); } }
 static int put(const RXTRI *t, const SWvertex *s, RXV *v)        /* 0: a projected texture */
 {
     const GLfloat *p = s->attrib[FRAG_ATTRIB_WPOS]; int i;
@@ -261,7 +281,7 @@ static void triangle(struct gl_context *ctx, const SWvertex *a, const SWvertex *
             if (!put(t, b, &t->v[3])) { flush(t); t->slow(ctx, a, b, c); return; }
             if (t->flat) one(&t->v[3], &t->v[2]);        /* (both halves end with the vertex that gives the colour) */
             t->nheld = 0;
-            if (!rx_rect(&t->r, &t->v[0], &t->v[1], &t->v[2], &t->v[3])) { rx_tri(&t->r, &t->v[0], &t->v[1], &t->v[2]); rx_tri(&t->r, &t->v[1], &t->v[3], &t->v[2]); }
+            if (!p_rect(&t->r, &t->v[0], &t->v[1], &t->v[2], &t->v[3])) { p_tri(&t->r, &t->v[0], &t->v[1], &t->v[2]); p_tri(&t->r, &t->v[1], &t->v[3], &t->v[2]); }
             return;
         }
         flush(t);
@@ -288,12 +308,39 @@ void rxt_init(struct gl_context *ctx)
 {
     SWcontext *sw = SWRAST_CONTEXT(ctx); RXTRI *t; char b[8];
     if (GetEnvironmentVariableA("REX_GL_MESA", b, sizeof b) && b[0] == '1') return;
+    pick();
     t = (RXTRI *)rx_alloc(sizeof *t);
     if (!t) return;                                      /* Mesa draws them */
     *rxgl_slot(ctx) = t;
     sw->choose_triangle = choose; sw->Driver.SpanRenderStart = start; sw->Driver.SpanRenderFinish = finish;
 }
 void rxt_free(struct gl_context *ctx) { rx_free(T(ctx)); *rxgl_slot(ctx) = NULL; }
+
+/* ---- a part of the picture into a texture (glCopyTexSubImage2D, glCopyTexImage2D) ----
+ * Mesa reads it as floating point numbers and turns them back.  Both are kept
+ * the same way here, so the rows are copied.  (Minecraft blurs its title
+ * screen this way, seven times 256 x 256 pixels for a frame.) */
+void rxt_copytex(struct gl_context *ctx, struct gl_texture_image *im, GLint tx, GLint ty, struct gl_renderbuffer *rb, GLint x, GLint y, GLsizei w, GLsizei h)
+{
+    int alpha = im->TexFormat == MESA_FORMAT_ARGB8888; GLubyte *s = NULL, *d = NULL; GLint ss, ds; int i, k;
+    if (rb && w > 0 && h > 0 && !ctx->_ImageTransferState && im->TexObject->Target == GL_TEXTURE_2D && ((alpha && im->_BaseFormat == GL_RGBA) || (im->TexFormat == MESA_FORMAT_XRGB8888 && im->_BaseFormat == GL_RGB)) &&
+        (rb->Format == MESA_FORMAT_ARGB8888 || rb->Format == MESA_FORMAT_XRGB8888)) {
+        ctx->Driver.MapRenderbuffer(ctx, rb, x, y, w, h, GL_MAP_READ_BIT, &s, &ss);
+        if (s) {
+            ctx->Driver.MapTextureImage(ctx, im, 0, tx, ty, w, h, GL_MAP_WRITE_BIT, &d, &ds);
+            if (d) {
+                for (i = 0; i < h; i++, s += ss, d += ds) {
+                    if (alpha && rb->Format == MESA_FORMAT_XRGB8888) for (k = 0; k < w; k++) ((DWORD *)d)[k] = ((const DWORD *)s)[k] | 0xFF000000UL;
+                    else memmove(d, s, w * 4);           /* (a texture may be copied onto itself) */
+                }
+                ctx->Driver.UnmapTextureImage(ctx, im, 0);
+            }
+            ctx->Driver.UnmapRenderbuffer(ctx, rb);
+            if (d) return;
+        }
+    }
+    _mesa_meta_CopyTexSubImage2D(ctx, im, tx, ty, rb, x, y, w, h);
+}
 
 /* ---- where textures and buffers are kept ---- */
 gl_format rxt_texformat(struct gl_context *ctx, GLint internal, GLenum format, GLenum type)
