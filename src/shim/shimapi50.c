@@ -54,8 +54,10 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexclass.h"
 
 #define REXAPI
+int rexsh_user_choice(const char *what, char *pid, DWORD cap);                /* shimapi192.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                                  /* shimapi11.c */
 void WINAPI rex_CoTaskMemFree(LPVOID p);
@@ -547,11 +549,19 @@ static int progid50(const WCHAR *ext, char *pid, int cap)
 {
     char e[64]; LONG n = cap; HKEY k;
     w2a50(ext, e, sizeof e);
-    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, e, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    if (rexsh_user_choice(e, pid, (DWORD)cap)) return 1;     /* the user's default program (shimapi192.c) */
+    if (rexl_class_key(e, KEY_READ, &k) != ERROR_SUCCESS) return 0;
     pid[0] = 0;
     if (RegQueryValueA(k, NULL, pid, &n) != ERROR_SUCCESS) pid[0] = 0;
     RegCloseKey(k);
     return pid[0] != 0;
+}
+static int classval50(const char *key, char *val, LONG *n)
+{
+    HKEY k; LONG e = rexl_class_key(key, KEY_READ, &k);
+    if (e != ERROR_SUCCESS) return 0;
+    e = RegQueryValueA(k, NULL, val, n); RegCloseKey(k);
+    return e == ERROR_SUCCESS;
 }
 static const WCHAR *ext50(const WCHAR *p)
 {
@@ -567,7 +577,7 @@ static void typename50(const WCHAR *path, DWORD a, WCHAR *out, int cap)
         else wcpy50(out, L"File Folder", cap);
         return;
     }
-    if (e && progid50(e, pid, sizeof pid) && RegQueryValueA(HKEY_CLASSES_ROOT, pid, nm, &n) == ERROR_SUCCESS && nm[0]) {
+    if (e && progid50(e, pid, sizeof pid) && classval50(pid, nm, &n) && nm[0]) {
         a2w50(nm, out, cap); return;
     }
     if (e && (wieq50(e, L".exe") || wieq50(e, L".com"))) { wcpy50(out, L"Application", cap); return; }
@@ -596,7 +606,7 @@ static HICON typeicon50(const WCHAR *path, int sz, int nofile)     /* nofile: on
     if (e && (wieq50(e, L".exe") || wieq50(e, L".dll") || wieq50(e, L".ico"))) return nofile ? NULL : one50(path, 0, sz);
     if (e && progid50(e, pid, sizeof pid)) {
         wsprintfA(key, "%s\\DefaultIcon", pid);
-        if (RegQueryValueA(HKEY_CLASSES_ROOT, key, val, &n) == ERROR_SUCCESS && val[0]) {
+        if (classval50(key, val, &n) && val[0]) {
             char *c = strrchr(val, ','); int idx = 0;
             if (c) { *c = 0; idx = atoi(c + 1); }
             if (val[0] == '"') { memmove(val, val + 1, strlen(val)); c = strchr(val, '"'); if (c) *c = 0; }
