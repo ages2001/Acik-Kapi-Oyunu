@@ -1553,7 +1553,8 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     /* a tool of Windows 7 that programs take for granted: not here, and
      * whoever starts it is told so (src/shim/shimapi140.c, rexnone.c) */
     { L"bcdboot", "REXNONE.EXE", 1 },
-    { L"regsvr32", "REXRUND.EXE", 2 }                /* its /REGSVR32 mode */
+    { L"regsvr32", "REXRUND.EXE", 2 },               /* its /REGSVR32 mode */
+    { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
@@ -1618,7 +1619,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         MultiByteToWideChar(CP_ACP, 0, ldr, -1, wl, MAX_PATH);
         MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
         out[0] = '"'; lstrcpyW(out + 1, wl); lstrcatW(out, L"\" \""); lstrcatW(out, wr); lstrcatW(out, L"\" ");
-        if (g_tools[k].none == 2) lstrcatW(out, L"/REGSVR32 ");
+        if (g_tools[k].none > 1) lstrcatW(out, g_tools[k].none == 2 ? L"/REGSVR32 " : g_tools[k].none == 3 ? L"/LODCTR " : L"/UNLODCTR ");
         lstrcatW(out, p);
     }
     rexc_trace("CreateProcess: system tool -> RetroExtender's", rund, 0, 0);
@@ -1929,6 +1930,31 @@ static void follow_prep_a(const char *file)
         if (i == g_ninuse && i < 8) { lstrcpyA(g_inuse[i], file); g_ninuse = i + 1; }
     }
     SetLastError(e);
+}
+/* A mixed .NET assembly (C++/CLI: IL and machine code in one file).  The
+ * runtime opens it for its metadata, keeps it open and only then loads it -
+ * too late to replace it, and a copy under another path is another assembly
+ * to it (measured on NT 3.1: System.EnterpriseServices, System.Data - "DLL
+ * initialization routine failed").  REXSHIM's CreateFile calls this when the
+ * runtime opens one: it is prepared first, and the runtime reads the original
+ * (same metadata, and the signature is still right).  1: out is its path. */
+__declspec(dllexport) int WINAPI RexMixedImage(const char *file, int prepared, char *out)
+{
+    int k = lstrlenA(file);
+    if (k + 6 >= MAX_PATH) return 0;
+    if (prepared) {                                      /* by this RetroExtender, or by an older one? */
+        char sh[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h1, h2; int n = (int)GetEnvironmentVariableA("REX_LDR", sh, MAX_PATH - 12);
+        while (n > 0 && sh[n - 1] != '\\') n--;
+        lstrcpyA(sh + n, "REXSHIM.DLL");
+        h1 = FindFirstFileA(file, &a); h2 = FindFirstFileA(sh, &b);
+        if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) < 0) prepared = 0;
+        if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
+        if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
+    }
+    if (!prepared) follow_prep_a(file);
+    while (k > 0 && file[k - 1] != '\\') k--;
+    memcpy(out, file, (size_t)k); lstrcpyA(out + k, "_REX\\"); lstrcatA(out, file + k);
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;
 }
 /* the prepared copy of a DLL that could not be replaced (above); NULL: none */
 static void path_add(const char *file);

@@ -28,6 +28,12 @@
  * Exit codes as REGSVR32's: 0, 1 arguments, 3 DLL not loaded, 4 no such
  * function, 5 the function failed.  REXCORE starts it in REGSVR32's place.
  *
+ *   REXRUND /LODCTR file.ini           REXRUND /UNLODCTR service
+ *
+ * LODCTR's and UNLODCTR's work (names of performance counters): REXSHIM's
+ * LoadPerfCounterTextStrings / UnloadPerfCounterTextStrings; the exit code
+ * is their result.  Installers run them (.NET Framework 2.0).
+ *
  *   REXRUND /CALL dll function ...     (REXLDR, trust_register)
  *
  * As RUNDLL32 does: the entry point is looked for as <entry>W (given the
@@ -174,6 +180,11 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
     (void)prev;
     while (*unused == ' ') unused++;
     if (is_mode(unused, "/REGSVR32")) return regsvr32(unused + 9);
+    if (is_mode(unused, "/LODCTR") || is_mode(unused, "/UNLODCTR")) {
+        typedef DWORD (WINAPI *PLP)(LPSTR, BOOL); int un = unused[1] == 'U' || unused[1] == 'u';
+        HMODULE m = LoadLibraryA("REXSHIM.DLL"); PLP f = m ? (PLP)GetProcAddress(m, un ? "UnloadPerfCounterTextStringsA" : "LoadPerfCounterTextStringsA") : NULL;
+        return f ? (int)f(unused + 1, TRUE) : (int)ERROR_CALL_NOT_IMPLEMENTED;        /* ("LODCTR file": the first word is the program) */
+    }
     if (is_mode(unused, "/CALL")) return callfns(unused + 5);
     /* "dll,entry args" - the DLL may be quoted */
     if (*cmd == '"') { q = 1; cmd++; }

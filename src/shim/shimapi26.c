@@ -125,6 +125,42 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
  * Windows 2000 and later; before, every device name is global - "\\.\NAME"
  * (Process Explorer's "\\.\Global\PROCEXP152": path not found on NT 3.1) */
 static int global26(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; }
+/* A .NET assembly with machine code in it, opened by the runtime: prepared
+ * before it is read, and the original read (REXCORE, RexMixedImage).
+ * b: the path as it was opened; h: open on it.  The handle to use. */
+static HANDLE mixed26(const WCHAR *b, HANDLE h, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD fl)
+{
+    typedef int (WINAPI *P)(const char *, int, char *); static P f; static int asked;
+    BYTE q[1536]; DWORD n = 0, pe, va, i, ns, rs, e = GetLastError(); char a[MAX_PATH], o[MAX_PATH]; const BYTE *s; int k = lstrlenW(b), rex = 0; HANDLE h2;
+    if (k < 8 || k >= MAX_PATH || (b[k - 1] | 32) != 'l' || (b[k - 2] | 32) != 'l' || (b[k - 3] | 32) != 'd' || b[k - 4] != '.' || b[1] != ':' ||
+        !GetModuleHandleA("MSCOREE.DLL")) return h;                                           /* only DLLs, only in a .NET process */
+    if (!ReadFile(h, q, sizeof q, &n, NULL)) n = 0;
+    SetFilePointer(h, 0, NULL, FILE_BEGIN);
+    SetLastError(e);
+    if (n < 0x200 || q[0] != 'M' || q[1] != 'Z' || (pe = *(const DWORD *)(q + 0x3C)) > n - 0x100 || *(const DWORD *)(q + pe) != 0x4550UL) return h;
+    if (*(const WORD *)(q + pe + 24) != 0x10B || *(const DWORD *)(q + pe + 24 + 92) < 15 || !(va = *(const DWORD *)(q + pe + 24 + 96 + 14 * 8))) return h;
+    ns = *(const WORD *)(q + pe + 6); s = q + pe + 24 + *(const WORD *)(q + pe + 20);
+    for (i = 0, rs = 0; i < ns && s + 40 * (i + 1) <= q + n; i++) {
+        const DWORD *d = (const DWORD *)(s + 40 * i);
+        if (!rexl_strnicmp((const char *)d, ".rex", 4)) rex = 1;
+        if (va >= d[3] && va - d[3] < d[4]) rs = va - d[3] + d[5];                            /* where the CLR header is */
+    }
+    if (!rs) return h;
+    {   DWORD cor[5]; n = 0;
+        SetFilePointer(h, (LONG)rs, NULL, FILE_BEGIN);
+        if (!ReadFile(h, cor, sizeof cor, &n, NULL)) n = 0;
+        SetFilePointer(h, 0, NULL, FILE_BEGIN); SetLastError(e);
+        if (n != sizeof cor || (cor[4] & 1)) return h;                                        /* IL only: the runtime loads it itself */
+    }
+    if (!asked) { HMODULE m = GetModuleHandleA("REXCORE.DLL"); if (m) f = (P)GetProcAddress(m, "RexMixedImage"); asked = 1; }
+    if (!f || !WideCharToMultiByte(CP_ACP, 0, b, -1, a, MAX_PATH, NULL, NULL)) return h;
+    CloseHandle(h);                                      /* (it may be replaced now) */
+    if (f(a, rex, o)) {
+        h2 = CreateFileA(o, acc, share, sa, OPEN_EXISTING, fl, NULL);
+        if (h2 != INVALID_HANDLE_VALUE) { rexsh_trace("a .NET assembly with machine code: the original is read", o, (DWORD)rex, 0); SetLastError(e); return h2; }
+    }
+    return CreateFileW(b, acc, share, sa, OPEN_EXISTING, fl, NULL);
+}
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH];
@@ -139,6 +175,7 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         PW(b, f);
         if (READS26(acc)) b_ = rexsh_sysfile(b_, b);
         h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl);
+        if (h != INVALID_HANDLE_VALUE && disp == OPEN_EXISTING && acc == GENERIC_READ && b_) h = mixed26(b_, h, acc, share, sa, fl);
     }
     if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PATH_NOT_FOUND) {   /* REX_TRACE: a folder that is not there */
         char a[300]; DWORD e = GetLastError();

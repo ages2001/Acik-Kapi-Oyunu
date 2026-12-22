@@ -1226,6 +1226,7 @@ int rexsh_svc_override(const char *name);
 int rexsh_objns_override(const char *name);
 int rexsh_fontsub_override(const char *name);
 int rexsh_env_override(const char *name);
+int rexsh_map_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1237,6 +1238,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_fback_override(name)) return TRUE;          /* shimapi148.c: characters from another font */
     if (rexsh_fontsub_override(name)) return TRUE;        /* shimapi108.c */
     if (rexsh_env_override(name)) return TRUE;            /* shimapi109.c: ExpandEnvironmentStrings, large buffers */
+    if (rexsh_map_override(name)) return TRUE;            /* shimapi115.c: a signed .NET program's own header */
     if (rexsh_spi_override(name)) return TRUE;            /* shimapi23.c */
     if (rexsh_res_override(name)) return TRUE;            /* shimapi25.c */
     if (rexsh_devpath_override(name)) return TRUE;        /* shimapi26.c */
