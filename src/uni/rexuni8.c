@@ -38,6 +38,7 @@
 #include "rex.h"
 #include "rexlegacy.h"
 #include "unimsg.h"
+#include "unifit.h"
 
 #define U
 #ifndef WM_NOTIFYFORMAT
@@ -57,12 +58,12 @@ char *rexu8_a(UBUFA *o, LPCWSTR w, int n)
     if (!w) return NULL;
     if (n < 0) { n = 0; while (w[n]) n++; }
     if (!n) { o->b[0] = 0; return o->b; }
-    k = n < (int)sizeof o->b ? WideCharToMultiByte(CP_ACP, 0, w, n, o->b, sizeof o->b - 1, NULL, NULL) : 0;
+    k = n < (int)sizeof o->b ? rexu_fit_a(w, n, o->b, sizeof o->b - 1) : 0;
     if (k > 0) { o->b[k] = 0; return o->b; }
-    k = WideCharToMultiByte(CP_ACP, 0, w, n, NULL, 0, NULL, NULL);
+    k = rexu_fit_a(w, n, NULL, 0);
     o->heap = (char *)mem8((DWORD)k + 2);
     if (!o->heap) { o->b[0] = 0; return o->b; }
-    if (k) k = WideCharToMultiByte(CP_ACP, 0, w, n, o->heap, k + 1, NULL, NULL);
+    if (k) k = rexu_fit_a(w, n, o->heap, k + 1);
     o->heap[k] = 0;
     return o->heap;
 }
