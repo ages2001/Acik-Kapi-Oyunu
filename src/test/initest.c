@@ -76,6 +76,40 @@ static void one(const char *path, const char *what)
     v = gi(L"Settings", L"RTL", -1, wp);
     fprintf(out, "  read back RTL = %d (0 expected), NumFields = %d (3 expected)\n", (int)v, (int)gi(L"Settings", L"NumFields", -1, wp));
 }
+/* section names and structures (Windows 95 / NT 4.0; NT 3.1 has neither) */
+typedef DWORD (WINAPI *P_SNW)(LPWSTR, DWORD, LPCWSTR);
+typedef DWORD (WINAPI *P_SNA)(LPSTR, DWORD, LPCSTR);
+typedef BOOL (WINAPI *P_STW)(LPCWSTR, LPCWSTR, LPVOID, UINT, LPCWSTR);
+typedef BOOL (WINAPI *P_STA)(LPCSTR, LPCSTR, LPVOID, UINT, LPCSTR);
+static void listw(const char *what, DWORD r, const WCHAR *w, DWORD n)
+{
+    DWORD i;
+    fprintf(out, "  %s = %lu:", what, r);
+    for (i = 0; i < n; i++) if (w[i]) fputc(w[i] < 0x80 ? (char)w[i] : '?', out); else fprintf(out, "|");
+    fprintf(out, "\n");
+}
+static void names(const char *path)
+{
+    P_SNW nw = (P_SNW)fn("GetPrivateProfileSectionNamesW"); P_SNA na = (P_SNA)fn("GetPrivateProfileSectionNamesA");
+    P_STW rw = (P_STW)fn("GetPrivateProfileStructW"), ww = (P_STW)fn("WritePrivateProfileStructW");
+    P_STA ra = (P_STA)fn("GetPrivateProfileStructA"), wa = (P_STA)fn("WritePrivateProfileStructA");
+    P_WRW wr = (P_WRW)fn("WritePrivateProfileStringW");
+    WCHAR wp[MAX_PATH], w[64]; char a[64]; BYTE d[5], b[8]; DWORD r; BOOL ok; int i;
+    MultiByteToWideChar(CP_ACP, 0, path, -1, wp, MAX_PATH);
+    if (!nw || !na || !rw || !ww || !ra || !wa) { fprintf(out, "  section names, structures: not exported here\n"); return; }
+    memset(w, 0x55, sizeof w); r = nw(w, 64, wp); listw("GetPrivateProfileSectionNamesW, 64 characters", r, w, 20);
+    memset(w, 0x55, sizeof w); r = nw(w, 12, wp); listw("GetPrivateProfileSectionNamesW, 12 characters", r, w, 12);
+    memset(a, 0x55, sizeof a); r = na(a, 64, path); for (i = 0; i < 64; i++) w[i] = (BYTE)a[i]; listw("GetPrivateProfileSectionNamesA, 64 characters", r, w, 20);
+    d[0] = 1; d[1] = 0xAB; d[2] = 0xFF; d[3] = 0; d[4] = 0x80;
+    SetLastError(0); ok = ww(L"Place", L"Window", d, 5, wp); fprintf(out, "  WritePrivateProfileStructW = %d err=%lu\n", ok, GetLastError());
+    { P_STRA ga = (P_STRA)fn("GetPrivateProfileStringA"); a[0] = 0; ga("Place", "Window", "", a, sizeof a, path); fprintf(out, "  as text '%s' (01ABFF00802B expected)\n", a); }
+    memset(b, 0, sizeof b); SetLastError(0); ok = rw(L"Place", L"Window", b, 5, wp); fprintf(out, "  GetPrivateProfileStructW = %d err=%lu %s\n", ok, GetLastError(), memcmp(b, d, 5) ? "differs" : "equal");
+    memset(b, 0, sizeof b); SetLastError(0); ok = ra("Place", "Window", b, 5, path); fprintf(out, "  GetPrivateProfileStructA = %d err=%lu %s\n", ok, GetLastError(), memcmp(b, d, 5) ? "differs" : "equal");
+    SetLastError(0); ok = ra("Place", "Window", b, 4, path); fprintf(out, "  ... with 4 bytes = %d err=%lu\n", ok, GetLastError());
+    wr(L"Place", L"Window", L"01ABFF00802C", wp);
+    SetLastError(0); ok = ra("Place", "Window", b, 5, path); fprintf(out, "  ... with a wrong sum = %d err=%lu\n", ok, GetLastError());
+    SetLastError(0); ok = wa("Place", "Window", NULL, 0, path); { P_STRA ga = (P_STRA)fn("GetPrivateProfileStringA"); a[0] = 0; ga("Place", "Window", "gone", a, sizeof a, path); fprintf(out, "  WritePrivateProfileStructA(no data) = %d, the key is '%s'\n", ok, a); }
+}
 int main(int argc, char **argv)
 {
     char dir[MAX_PATH], pu[MAX_PATH], pa[MAX_PATH], *p; FILE *f; char ab[256]; int i;
@@ -112,7 +146,9 @@ int main(int argc, char **argv)
     ab[i] = 0;
     f = fopen(pa, "wb"); if (f) { fwrite(ab, 1, i, f); fclose(f); }
     one(pu, "UTF-16LE with byte order mark");
+    names(pu);
     one(pa, "ANSI");
+    names(pa);
     fprintf(out, "done\n");
     fclose(out);
     return 0;

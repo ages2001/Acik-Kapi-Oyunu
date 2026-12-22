@@ -794,6 +794,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 180 */
     /* batch 26: a temporary name that belongs to a folder */
     "GetTempFileNameA",
+    /* batch 184: section names and structures of profile files */
+    "GetPrivateProfileSectionNamesA", "GetPrivateProfileSectionNamesW", "GetPrivateProfileStructA", "GetPrivateProfileStructW", "WritePrivateProfileStructA", "WritePrivateProfileStructW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
