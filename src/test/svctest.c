@@ -9,10 +9,12 @@
  * with a quoted command line, starts it, asks it for its arguments, stops it.
  * Then the same with a service whose key holds the long name, as an older
  * RetroExtender left it.  ChangeServiceConfig, after which the controller must
- * still answer.  Everything is removed at the end.
+ * still answer.  Who may use the service, changed as WiX's custom action does it
+ * (Office 2007's "ose").  Everything is removed at the end.
  */
 #include <windows.h>
 #include <winsvc.h>
+#include <aclapi.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -51,6 +53,34 @@ static void run(const char *how)
 }
 static void image(char *t, int n) { HKEY k; DWORD ty, z = n; t[0] = 0; if (!RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\" NAME, 0, KEY_READ, &k)) { RegQueryValueExA(k, "ImagePath", NULL, &ty, (BYTE *)t, &z); RegCloseKey(k); } }
 
+/* INTERACTIVE may do what 413 says: WiX's ExecSecureObjects, call by call */
+#define FN(f) FARPROC p_##f = GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), #f)
+static int aces(const WCHAR *w, PSID who, DWORD *mask)
+{
+    PACL a = NULL; PSECURITY_DESCRIPTOR d = NULL; DWORD i, r; int n = 0; FN(GetNamedSecurityInfoW);
+    r = ((DWORD (WINAPI *)(const WCHAR *, int, DWORD, void *, void *, PACL *, void *, PSECURITY_DESCRIPTOR *))p_GetNamedSecurityInfoW)(w, SE_SERVICE, DACL_SECURITY_INFORMATION, NULL, NULL, &a, NULL, &d);
+    if (r) { printf("     GetNamedSecurityInfoW: %lu\n", r); return -1; }
+    for (i = 0; a && i < a->AceCount; i++) { ACCESS_ALLOWED_ACE *e; if (GetAce(a, i, (LPVOID *)&e)) { n++; if (who && e->Header.AceType == ACCESS_ALLOWED_ACE_TYPE && EqualSid((PSID)&e->SidStart, who)) *mask = e->Mask; } }
+    LocalFree(d);
+    return n;
+}
+static void rights(void)
+{
+    static const WCHAR w[] = { 'R','e','x','S','v','c','T','e','s','t',0 }, it[] = { 'I','N','T','E','R','A','C','T','I','V','E',0 };
+    BYTE sid[80]; WCHAR dom[80]; DWORD ns = sizeof sid, nd = 80, r, mask = 0; SID_NAME_USE u; EXPLICIT_ACCESSW ea; PACL a = NULL, b = NULL; PSECURITY_DESCRIPTOR d = NULL; int n;
+    FN(LookupAccountNameW); FN(BuildTrusteeWithSidW); FN(SetEntriesInAclW); FN(GetNamedSecurityInfoW); FN(SetNamedSecurityInfoW);
+    is("INTERACTIVE is known", ((BOOL (WINAPI *)(void *, const WCHAR *, PSID, DWORD *, WCHAR *, DWORD *, SID_NAME_USE *))p_LookupAccountNameW)(NULL, it, sid, &ns, dom, &nd, &u) != 0, 1);
+    n = aces(w, sid, &mask); is("the service's list of rights", n > 0, 1); printf("     %d entries, INTERACTIVE %08lx\n", n, mask);
+    r = ((DWORD (WINAPI *)(const WCHAR *, int, DWORD, void *, void *, PACL *, void *, PSECURITY_DESCRIPTOR *))p_GetNamedSecurityInfoW)(w, SE_SERVICE, DACL_SECURITY_INFORMATION, NULL, NULL, &a, NULL, &d);
+    is("GetNamedSecurityInfo", r, 0); if (r) return;
+    memset(&ea, 0, sizeof ea); ea.grfAccessPermissions = 413; ea.grfAccessMode = SET_ACCESS; ea.grfInheritance = SUB_CONTAINERS_AND_OBJECTS_INHERIT;
+    ((void (WINAPI *)(void *, PSID))p_BuildTrusteeWithSidW)(&ea.Trustee, sid);
+    r = ((DWORD (WINAPI *)(ULONG, void *, PACL, PACL *))p_SetEntriesInAclW)(1, &ea, a, &b); is("SetEntriesInAcl", r, 0);
+    r = ((DWORD (WINAPI *)(const WCHAR *, int, DWORD, PSID, PSID, PACL, PACL))p_SetNamedSecurityInfoW)(w, SE_SERVICE, DACL_SECURITY_INFORMATION, NULL, NULL, b, NULL); is("SetNamedSecurityInfo", r, 0);
+    mask = 0; n = aces(w, sid, &mask); is("INTERACTIVE has them now", (long)mask, 413); printf("     %d entries\n", n);
+    LocalFree(b); LocalFree(d);
+}
+
 int main(int c, char **v)
 {
     char me[MAX_PATH], dir[MAX_PATH], prg[MAX_PATH], line[700], t[700]; SC_HANDLE s; HKEY k; QUERY_SERVICE_CONFIGA *qc = (QUERY_SERVICE_CONFIGA *)t; DWORD need;
@@ -77,6 +107,7 @@ int main(int c, char **v)
         if (CreateProcessA(NULL, q, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { WaitForSingleObject(pi.hProcess, 120000); GetExitCodeProcess(pi.hProcess, &x); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
         is("a service with the long name in its key starts, too", x, 0); image(t, sizeof t); printf("     ImagePath: %s\n", t);
     }
+    rights();
     is("ChangeServiceConfig", ChangeServiceConfigA(s, SERVICE_NO_CHANGE, SERVICE_DISABLED, SERVICE_NO_CHANGE, NULL, NULL, NULL, NULL, NULL, NULL, "Another name"), 1);
     { SC_HANDLE m2 = OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT); is("the controller still answers", m2 != NULL, 1); if (m2) CloseServiceHandle(m2); }
     if (QueryServiceConfigA(s, qc, sizeof t, &need)) printf("     now: start %lu, \"%s\"\n", qc->dwStartType, qc->lpDisplayName);
