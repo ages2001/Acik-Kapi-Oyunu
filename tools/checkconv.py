@@ -25,6 +25,8 @@ LIBS = "/usr/i686-w64-mingw32/lib"
 VARARGS = {"ShellMessageBoxA", "ShellMessageBoxW", "TraceMessage"}
 # stdcall by the SDK headers (WINOLEAPI), but without "@N" in mingw-w64's import library
 UNMARKED = {"CoIncrementMTAUsage", "CoDecrementMTAUsage"}
+# mingw-w64's import library contradicts its own header and the SDK's (four arguments)
+SIZES = {"GetPackagePath": {16}}
 
 
 def expected():
@@ -36,6 +38,7 @@ def expected():
                 cd.add(m.group(1))
             else:
                 std.setdefault(m.group(1), set()).add(int(m.group(2)))
+    std.update(SIZES)
     return std, cd
 
 

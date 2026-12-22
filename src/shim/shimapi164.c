@@ -252,10 +252,13 @@ static int try164(const WCHAR *dir, int n, const WCHAR *file, const WCHAR *ext, 
     if (!dot && ext) lstrcatW(out, ext);
     return GetFileAttributesW(out) != 0xFFFFFFFFUL;
 }
+WCHAR *rexsh_safepath(void);                                                          /* shimapi211.c: the current folder last (SetSearchPathMode) */
 REXAPI DWORD WINAPI rex_SearchPathW(LPCWSTR path, LPCWSTR file, LPCWSTR ext, DWORD n, LPWSTR out, LPWSTR *part)
 {
     typedef DWORD (WINAPI *P)(LPCWSTR, LPCWSTR, LPCWSTR, DWORD, LPWSTR, LPWSTR *); P p = (P)sys164("KERNEL32.DLL", "SearchPathW");
-    DWORD r = p && file ? p(path, file, ext, n, out, part) : 0, e = GetLastError(); WCHAR *all, *s, *q, f[PL], full[PL], *fp = NULL; int ok = 0, k; DWORD cap;
+    DWORD r, e; WCHAR *all, *s, *q, f[PL], full[PL], *fp = NULL; int ok = 0, k; DWORD cap;
+    if (!path && (all = rexsh_safepath()) != NULL) { r = rex_SearchPathW(all, file, ext, n, out, part); e = GetLastError(); HeapFree(GetProcessHeap(), 0, all); SetLastError(e); return r; }
+    r = p && file ? p(path, file, ext, n, out, part) : 0; e = GetLastError();
     if (r || !file || !*file) return r;
     if (!path) {
         cap = GetEnvironmentVariableW(L"PATH", NULL, 0) + 4 * MAX_PATH + 8;
@@ -291,7 +294,9 @@ REXAPI DWORD WINAPI rex_SearchPathW(LPCWSTR path, LPCWSTR file, LPCWSTR ext, DWO
 REXAPI DWORD WINAPI rex_SearchPathA(LPCSTR path, LPCSTR file, LPCSTR ext, DWORD n, LPSTR out, LPSTR *part)
 {
     typedef DWORD (WINAPI *P)(LPCSTR, LPCSTR, LPCSTR, DWORD, LPSTR, LPSTR *); P p = (P)sys164("KERNEL32.DLL", "SearchPathA");
-    DWORD r = p && file ? p(path, file, ext, n, out, part) : 0, e = GetLastError(); WCHAR *w = NULL, wf[PL], we[64], o[PL], *op = NULL; char a[PL]; int k;
+    DWORD r, e; WCHAR *w = NULL, wf[PL], we[64], o[PL], *op = NULL; char a[PL]; int k;
+    if (!path && !(GetVersion() & 0x80000000UL) && (w = rexsh_safepath()) != NULL) { HeapFree(GetProcessHeap(), 0, w); w = NULL; r = 0; e = ERROR_FILE_NOT_FOUND; }     /* (through the W form) */
+    else { r = p && file ? p(path, file, ext, n, out, part) : 0; e = GetLastError(); }
     if (r || !file || !*file) return r;
     if (!MultiByteToWideChar(CP_ACP, 0, file, -1, wf, PL) || (ext && !MultiByteToWideChar(CP_ACP, 0, ext, -1, we, 64))) { SetLastError(e); return 0; }
     if (path) {

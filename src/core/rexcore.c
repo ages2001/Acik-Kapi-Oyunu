@@ -469,6 +469,24 @@ static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     return g_shim ? p_GetProcAddress(g_shim, n) : NULL;
 }
+/* A C function (strlen, log ...) REXSHIM has for the programs bound to NTDLL,
+ * MSVCRT or CRTDLL: is the one asked for in a DLL of that kind?  Any other DLL
+ * that lacks it - a plug-in with an optional "log" - says so. */
+static int c_name(LPCSTR name)
+{
+    typedef BOOL (WINAPI *P)(LPCSTR); static P f; static int asked;
+    if (!asked) { asked = 1; if (g_shim) f = (P)p_GetProcAddress(g_shim, "RexCName"); }
+    return f && f(name);
+}
+static int c_home(HMODULE mod)
+{
+    static const char *const D[] = { "NTDLL.", "MSVC", "RXMSVCRT.", "CRTDLL.", "UCRTBASE.", "REXSHIM.", "KERNEL" };
+    char f[MAX_PATH]; const char *b = f, *q; int i;
+    if (!mod || !GetModuleFileNameA(mod, f, sizeof f)) return 1;
+    for (q = f; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
+    for (i = 0; i < (int)(sizeof D / sizeof D[0]); i++) if (!rexl_strnicmp(b, D[i], lstrlenA(D[i]))) return 1;
+    return 0;
+}
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
 {
     FARPROC r = sock11_proc(mod, name);
@@ -556,6 +574,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) {
             FARPROC s = p_GetProcAddress(g_shim, name);
+            if (s && c_name(name) && !c_home(mod)) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
             if (s) return s;
         }
     }
@@ -3219,7 +3238,7 @@ HMODULE WINAPI rexc_LoadLibraryW(LPCWSTR name) { return rexc_LoadLibraryExW(name
  * MB_ERR_INVALID_CHARS honoured); every other code page goes to the host. */
 typedef int (WINAPI *REX_MB2W)(UINT, DWORD, LPCSTR, int, LPWSTR, int);
 typedef int (WINAPI *REX_W2MB)(UINT, DWORD, LPCWSTR, int, LPSTR, int, LPCSTR, LPBOOL);
-static REX_MB2W g_mb2w; static REX_W2MB g_w2mb; static int g_utf8_host = -1, g_cp3_host = 1, g_cp42_host = 1;
+static REX_MB2W g_mb2w; static REX_W2MB g_w2mb; static int g_utf8_host = -1, g_utf7_host = 1, g_cp3_host = 1, g_cp42_host = 1;
 static void conv_init(void)
 {
     HMODULE k = GetModuleHandleA("kernel32.dll");
@@ -3229,6 +3248,7 @@ static void conv_init(void)
         WCHAR w[2];
         g_cp3_host = g_mb2w && g_mb2w(3, 0, "a", 1, w, 2) == 1;
         g_cp42_host = g_mb2w && g_mb2w(42, 0, "a", 1, w, 2) == 1;
+        g_utf7_host = g_mb2w && g_mb2w(65000, 0, "a", 1, w, 2) == 1;
         g_utf8_host = g_mb2w && g_mb2w(65001, 0, "a", 1, w, 2) == 1;
     }
 }
@@ -3271,35 +3291,38 @@ static int w_to_sym(LPCWSTR s, int n, LPSTR d, int cap)
     for (i = 0; i < n; i++) d[i] = (char)(s[i] & 0xFF);
     return n;
 }
+/* A sequence that is no character - a wrong first byte, an overlong form
+ * (C0 80), half of a surrogate pair (ED A0 80), more than 10FFFF - gives U+FFFD
+ * for each byte that cannot be the beginning of one, as since Windows Vista. */
 static int utf8_to_w(DWORD fl, const unsigned char *s, int n, LPWSTR d, int cap)
 {
     int i = 0, o = 0;
     if (n < 0) { n = 0; while (s[n]) n++; n++; }
     while (i < n) {
-        unsigned c = s[i], cp, need, k;
+        unsigned c = s[i], cp, need, k, lo = 0x80, hi = 0xBF; int bad = 0;
         if (c < 0x80) { cp = c; need = 0; }
-        else if ((c & 0xE0) == 0xC0) { cp = c & 0x1F; need = 1; }
-        else if ((c & 0xF0) == 0xE0) { cp = c & 0x0F; need = 2; }
-        else if ((c & 0xF8) == 0xF0) { cp = c & 0x07; need = 3; }
-        else { if (fl & 8) { SetLastError(1113); return 0; } cp = 0xFFFD; need = 0; }
+        else if (c >= 0xC2 && c <= 0xDF) { cp = c & 0x1F; need = 1; }
+        else if (c >= 0xE0 && c <= 0xEF) { cp = c & 0x0F; need = 2; if (c == 0xE0) lo = 0xA0; else if (c == 0xED) hi = 0x9F; }
+        else if (c >= 0xF0 && c <= 0xF4) { cp = c & 0x07; need = 3; if (c == 0xF0) lo = 0x90; else if (c == 0xF4) hi = 0x8F; }
+        else { cp = 0; need = 0; bad = 1; }
         for (k = 1; k <= need; k++) {
-            if (i + (int)k >= n || (s[i + k] & 0xC0) != 0x80) { if (fl & 8) { SetLastError(1113); return 0; } cp = 0xFFFD; need = k - 1; break; }
-            cp = (cp << 6) | (s[i + k] & 0x3F);
+            if (i + (int)k >= n || s[i + k] < lo || s[i + k] > hi) { bad = 1; need = k - 1; break; }
+            cp = (cp << 6) | (s[i + k] & 0x3F); lo = 0x80; hi = 0xBF;
         }
+        if (bad) { if (fl & 8) { SetLastError(1113 /* ERROR_NO_UNICODE_TRANSLATION */); return 0; } cp = 0xFFFD; }
         i += (int)need + 1;
-        if (cp >= 0x10000 && cp <= 0x10FFFF) {
+        if (cp >= 0x10000) {
             if (d) { if (o + 2 > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
                      cp -= 0x10000; d[o] = (WCHAR)(0xD800 + (cp >> 10)); d[o + 1] = (WCHAR)(0xDC00 + (cp & 0x3FF)); }
             o += 2;
         } else {
-            if (cp > 0x10FFFF) cp = 0xFFFD;
             if (d) { if (o + 1 > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } d[o] = (WCHAR)cp; }
             o++;
         }
     }
     return o;
 }
-static int w_to_utf8(LPCWSTR s, int n, unsigned char *d, int cap)
+static int w_to_utf8(DWORD fl, LPCWSTR s, int n, unsigned char *d, int cap)
 {
     int i = 0, o = 0;
     if (n < 0) { n = 0; while (s[n]) n++; n++; }
@@ -3308,7 +3331,7 @@ static int w_to_utf8(LPCWSTR s, int n, unsigned char *d, int cap)
         unsigned char b[4];
         if (cp >= 0xD800 && cp < 0xDC00 && i < n && s[i] >= 0xDC00 && s[i] < 0xE000)
             cp = 0x10000 + ((cp - 0xD800) << 10) + (s[i++] - 0xDC00);
-        else if (cp >= 0xD800 && cp < 0xE000) cp = 0xFFFD;
+        else if (cp >= 0xD800 && cp < 0xE000) { if (fl & 0x80) { SetLastError(1113); return 0; } cp = 0xFFFD; }      /* WC_ERR_INVALID_CHARS */
         if (cp < 0x80) { b[0] = (unsigned char)cp; len = 1; }
         else if (cp < 0x800) { b[0] = (unsigned char)(0xC0 | (cp >> 6)); b[1] = (unsigned char)(0x80 | (cp & 0x3F)); len = 2; }
         else if (cp < 0x10000) { b[0] = (unsigned char)(0xE0 | (cp >> 12)); b[1] = (unsigned char)(0x80 | ((cp >> 6) & 0x3F)); b[2] = (unsigned char)(0x80 | (cp & 0x3F)); len = 3; }
@@ -3318,12 +3341,82 @@ static int w_to_utf8(LPCWSTR s, int n, unsigned char *d, int cap)
     }
     return o;
 }
+/* UTF-7 (CP_UTF7, 65000; Windows NT 4.0 and 98): letters as they are, the rest
+ * as UTF-16 in base 64 between "+" and "-".  After Wine 11.0's
+ * dlls/kernelbase/locale.c (LGPL 2.1 or later), its answers to broken text
+ * included. */
+static int b64_of(int c)
+{
+    return c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+}
+static int utf7_to_w(const unsigned char *s, int n, LPWSTR d, int cap)
+{
+    int i = 0, o = 0, off = 0; DWORD pair = 0; WCHAR w; int have;
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    while (i < n) {
+        if (s[i] != '+') { w = s[i++]; have = 1; }
+        else {
+            if (++i >= n) break;
+            if (s[i] == '-') { w = '+'; i++; have = 1; }                              /* a plus sign: "+-" */
+            else {
+                have = 0;
+                do {
+                    int v;
+                    if (s[i] == '-') { i++; off = 0; break; }
+                    if (s[i] >= 0x80) break;                                          /* (what was begun is kept then, as Windows does it) */
+                    v = b64_of(s[i]);
+                    if (v < 0) { off = 0; break; }
+                    pair = (pair << 6) | (DWORD)v; off += 6;
+                    if (off >= 16) {
+                        if (cap) { if (o >= cap) goto full; d[o] = (WCHAR)(pair >> (off - 16)); }
+                        o++; off -= 16;
+                    }
+                    i++;
+                } while (i < n);
+            }
+        }
+        if (have) { if (cap) { if (o >= cap) goto full; d[o] = w; } o++; }
+    }
+    return o;
+full:
+    SetLastError(ERROR_INSUFFICIENT_BUFFER);
+    return 0;
+}
+static int plain7(WCHAR c)                                      /* written as it is */
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == 0 || c == 9 || c == 10 || c == 13 || c == ' ' ||
+           c == '\'' || c == '(' || c == ')' || c == ',' || c == '-' || c == '.' || c == '/' || c == ':' || c == '?';
+}
+static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
+{
+    static const char B[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    int i = 0, o = 0;
+#define OUT7(c) do { if (cap) { if (o >= cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } d[o] = (char)(c); } o++; } while (0)
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    while (i < n) {
+        if (s[i] == '+') { OUT7('+'); OUT7('-'); i++; }
+        else if (plain7(s[i])) { OUT7(s[i]); i++; }
+        else {
+            unsigned off = 0; DWORD pair = 0;
+            OUT7('+');
+            while (i < n && !plain7(s[i])) {
+                pair = (pair << 16) | s[i]; off += 16; i++;
+                while (off >= 6) { off -= 6; OUT7(B[(pair >> off) & 0x3F]); }
+            }
+            if (off) { if (cap && o + 1 >= cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } OUT7(B[(pair << (6 - off)) & 0x3F]); }     /* (not without room for the "-") */
+            OUT7('-');
+        }
+    }
+    return o;
+#undef OUT7
+}
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
     conv_init();
-    if (cp == 65001 && !g_utf8_host) {
-        if (!s || n == 0 || (cap < 0)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-        return utf8_to_w(fl, (const unsigned char *)s, n, cap ? d : NULL, cap);
+    if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (cp == 65000 ? fl != 0 : (fl & ~8UL) != 0) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return cp == 65000 ? utf7_to_w((const unsigned char *)s, n, d, cap) : utf8_to_w(fl, (const unsigned char *)s, n, cap ? d : NULL, cap);
     }
     if (cp == 42 && !g_cp42_host) {
         if (!s || n == 0 || cap < 0) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
@@ -3331,6 +3424,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_mb2w) return 0;
+    if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }           /* (NT 3.1: ERROR_INVALID_PARAMETER) */
     {
         /* MB_ERR_INVALID_CHARS (8) arrived with NT 3.5 / 95: Windows NT 3.1
          * rejects any flag above 7 with ERROR_INVALID_PARAMETER, which the
@@ -3349,10 +3443,11 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
     conv_init();
-    if (cp == 65001 && !g_utf8_host) {
-        if (!s || n == 0 || cap < 0) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-        if (used) *used = FALSE;
-        return w_to_utf8(s, n, cap ? (unsigned char *)d : NULL, cap);
+    if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
+        /* (every character can be written: a program must not ask which could not) */
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d || def || used) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (cp == 65000 ? fl != 0 : (fl & ~0x80UL) != 0) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return cp == 65000 ? w_to_utf7(s, n, d, cap) : w_to_utf8(fl, s, n, cap ? (unsigned char *)d : NULL, cap);
     }
     if (cp == 42 && !g_cp42_host) {
         if (!s || n == 0 || cap < 0 || fl || def || used) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
@@ -3360,6 +3455,7 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_w2mb) return 0;
+    if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }         /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
     {
         /* WC_NO_BEST_FIT_CHARS (0x400, 98 / 2000) and WC_ERR_INVALID_CHARS
          * (0x80, Vista) are refused by older hosts: retry without them. */
