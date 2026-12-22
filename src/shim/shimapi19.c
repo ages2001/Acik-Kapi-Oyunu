@@ -219,6 +219,17 @@ REXAPI HICON WINAPI rex_CreateIconFromResourceEx(PBYTE bits, DWORD cb, BOOL icon
         DWORD v = GetVersion();
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) return rexsh_png_icon(bits, cb, icon, cx, cy);
     }
+    if (bits && icon && cb > sizeof(BITMAPINFOHEADER) && ((const BITMAPINFOHEADER *)bits)->biSize == sizeof(BITMAPINFOHEADER) && ((const BITMAPINFOHEADER *)bits)->biBitCount == 32) {
+        /* 32 bits with an alpha channel: Windows XP's.  The systems before it look at the mask alone, which such images
+         * often leave empty (Rufus 4.16 on Windows 95: black squares for its arrows, and its thin icons without the half
+         * transparent points most of their lines are made of).  NULL: no alpha in it, the system's way. */
+        DWORD v = GetVersion(); HICON r = NULL;
+        if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) {
+            if (fl & 0x40 /* LR_DEFAULTSIZE */) { if (!cx) cx = GetSystemMetrics(SM_CXICON); if (!cy) cy = GetSystemMetrics(SM_CYICON); }
+            r = rexsh_png_icon(bits, cb, icon, cx, cy);
+        }
+        if (r) return r;
+    }
     if (bits && icon && rexsh_icon_table()) {          /* NT 3.1: every size and depth (shimapi146.c) */
         HICON r;
         if (fl & 0x40 /* LR_DEFAULTSIZE */) { if (!cx) cx = GetSystemMetrics(SM_CXICON); if (!cy) cy = GetSystemMetrics(SM_CYICON); }

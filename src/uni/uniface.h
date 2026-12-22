@@ -57,9 +57,14 @@ static const char *rexface_for(const char *f, int height, int turned, BYTE pitch
     if (k == 3) return "Times New Roman";
     return !turned && height >= -16 && height <= 20 ? "MS Sans Serif" : "Arial";
 }
+/* Half bold (600, FW_SEMIBOLD: headings of today's programs): Windows 95 takes the regular face and thickens it, but
+ * says the width of the bold one - the letters of "Drive Properties" in Rufus 4.16 touched each other (WGTTEST: 154
+ * points said, 137 drawn; from 650 on it takes the bold face, 151 and 151).  Windows NT takes the bold one at 600. */
+static int rexface_weight(int w) { return (GetVersion() & 0x80000000UL) && w > 550 && w < 650 ? FW_BOLD : w; }
 static void rexface_lf(LOGFONTA *l)
 {
     const char *n; l->lfFaceName[LF_FACESIZE - 1] = 0;
+    l->lfWeight = rexface_weight((int)l->lfWeight);
     n = rexface_for(l->lfFaceName, (int)l->lfHeight, l->lfEscapement != 0 || l->lfWidth != 0, l->lfPitchAndFamily, l->lfCharSet);
     if (n) lstrcpyA(l->lfFaceName, n);
 }
