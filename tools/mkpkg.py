@@ -85,6 +85,8 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""), ("mspatcha.dll", ""),
              ("windowscodecs.dll", ""), ("prntvpt.dll", ""),
              ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", ""), ("glu32.dll", ""),
+             # OpenGL 3.x for OPENGL32.DLL (tools/mkgl3.sh, not in the repository)
+             ("rexgl3.dll", ""), ("rexgal3.dll", ""), ("rexpthr.dll", ""), ("rexgh.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
@@ -95,6 +97,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
                 "windowscodecs.dll", "prntvpt.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
+                "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
@@ -125,6 +128,8 @@ ROSRT_83 = {"windowscodecs.dll": "wincodec.dll"}
 def rosrt_ini(folder, full, need_over={}):
     """the text of ROSRT.INI for the DLLs that are in folder (full: RetroExtender's own package)"""
     have = {f.lower() for f in os.listdir(folder)}
+    if full and os.path.isdir(os.path.join(folder, "..", "gl3")):       # runtime/gl3 beside runtime/rosrt
+        have |= {f.lower() for f in os.listdir(os.path.join(folder, "..", "gl3"))}
     have |= {d for d, f in ROSRT_83.items() if f in have}
     lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
              "; https://reactos.org - sources at https://github.com/reactos/reactos).",
@@ -292,6 +297,8 @@ def main(argv):
         os.makedirs(rd, exist_ok=True)
         for dll, need in ROSRT_SET:
             src = os.path.join(rosrt, dll)
+            if not os.path.exists(src):
+                src = os.path.join(rosrt, "..", "gl3", dll)
             # (the demand ones only with RetroExtender itself: REXSETUP copies
             # what a package brings, and packages run on REXSHIM's COM)
             if dll in ROSRT_DEMAND and base.upper() != "REX":
@@ -304,6 +311,10 @@ def main(argv):
                 g = os.path.join(rosrt, "..", "opengl", f)
                 if os.path.exists(g):
                     shutil.copy(g, os.path.join(rd, name))
+        # REXGL3.DLL and REXGAL3.DLL are a newer Mesa (MIT), fetched by tools/mkgl3.sh
+        if os.path.exists(os.path.join(rd, "REXGL3.DLL")):
+            for f, name in (("LICENCES.TXT", "GL3LIC.TXT"), ("SOURCES.TXT", "GL3SRC.TXT")):
+                shutil.copy(os.path.join(rosrt, "..", "gl3", f), os.path.join(rd, name))
         # Windows Installer: REXLDR runs MSI\MSIEXEC.EXE for .msi packages and
         # REXCORE for "msiexec" on systems without one.  A folder of its own:
         # the DLLs it needs are put beside it, ROSRT's stay as shipped

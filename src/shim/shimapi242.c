@@ -161,8 +161,9 @@ REXAPI NTST WINAPI rex_NtFsControlFile(HANDLE h, HANDLE ev, APC242 apc, void *ct
     }
     return end242(ok, got, ev, apc, ctx, io);
 }
+int rexsh_afd_cancel(HANDLE h, void *io, LONG *st);                                 /* shimapi264.c */
 REXAPI NTST WINAPI rex_NtCancelIoFile(HANDLE h, IOSB242 *io)
-{ BOOL ok = rex_CancelIo(h); NTST s = ok ? ST_OK : st242(GetLastError()); if (io) { io->Status = s; io->Information = 0; } return s; }
+{ LONG a; BOOL ok = rexsh_afd_cancel(h, NULL, &a) || rex_CancelIo(h); NTST s = ok ? ST_OK : st242(GetLastError()); if (io) { io->Status = s; io->Information = 0; } return s; }
 
 /* ---- RTL_RESOURCE: many readers or one writer ------------------------------------------------------------- */
 typedef struct { CRITICAL_SECTION cs; HANDLE rsem; ULONG rwait; HANDLE wsem; ULONG wwait; LONG active; DWORD owner; DWORD boost; void *dbg; } RES242;     /* active: readers, or -1 per entry of the writer */

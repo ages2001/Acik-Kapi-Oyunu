@@ -5273,6 +5273,32 @@ RegisterShellHookWindow                  rex_RegisterShellHookWindow
 SetFilePointer                           rex_SetFilePointer
 # shimapi197.c: a performance counter that never goes back
 QueryPerformanceCounter                  rex_QueryPerformanceCounter
+# shimapi263.c: DBGHELP: names from the export tables, the frames of the stack, its version
+ImagehlpApiVersion                       rex_ImagehlpApiVersion
+ImagehlpApiVersionEx                     rex_ImagehlpApiVersionEx
+SymSetOptions                            rex_SymSetOptions
+SymGetOptions                            rex_SymGetOptions
+SymInitialize                            rex_SymInitialize
+SymInitializeW                           rex_SymInitializeW
+SymCleanup                               rex_SymCleanup
+SymRefreshModuleList                     rex_SymRefreshModuleList
+SymSetSearchPath                         rex_SymSetSearchPath
+SymSetSearchPathW                        rex_SymSetSearchPathW
+SymGetSearchPath                         rex_SymGetSearchPath
+SymGetSearchPathW                        rex_SymGetSearchPathW
+SymGetSymFromAddr64                      rex_SymGetSymFromAddr64
+SymGetSymFromAddr                        rex_SymGetSymFromAddr
+SymFromAddrW                             rex_SymFromAddrW
+SymGetModuleBase64                       rex_SymGetModuleBase64
+SymGetModuleBase                         rex_SymGetModuleBase
+SymGetModuleInfo64                       rex_SymGetModuleInfo64
+SymGetModuleInfoW64                      rex_SymGetModuleInfoW64
+SymLoadModule64                          rex_SymLoadModule64
+SymGetLineFromAddr64                     rex_SymGetLineFromAddr64
+SymGetLineFromAddr                       rex_SymGetLineFromAddr
+SymFunctionTableAccess64                 rex_SymFunctionTableAccess64
+SymFunctionTableAccess                   rex_SymFunctionTableAccess
+StackWalk64                              rex_StackWalk64
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -5913,8 +5939,6 @@ ImageDirectoryEntryToData                        rexb_ImageDirectoryEntryToData
 ImageDirectoryEntryToDataEx                      rexb_ImageDirectoryEntryToDataEx
 ImageRvaToSection                                rexb_ImageRvaToSection
 ImageRvaToVa                                     rexb_ImageRvaToVa
-ImagehlpApiVersion                               rexb_ImagehlpApiVersion
-ImagehlpApiVersionEx                             rexb_ImagehlpApiVersionEx
 MakeSureDirectoryPathExists                      rexb_MakeSureDirectoryPathExists
 MapDebugInformation                              rexb_MapDebugInformation
 MiniDumpReadDumpStream                           rexb_MiniDumpReadDumpStream
@@ -5925,7 +5949,6 @@ SymAddSourceStream                               rexb_SymAddSourceStream
 SymAddSourceStreamW                              rexb_SymAddSourceStreamW
 SymAddSymbol                                     rexb_SymAddSymbol
 SymAddSymbolW                                    rexb_SymAddSymbolW
-SymCleanup                                       rexb_SymCleanup
 SymDeleteSymbol                                  rexb_SymDeleteSymbol
 SymDeleteSymbolW                                 rexb_SymDeleteSymbolW
 SymEnumLines                                     rexb_SymEnumLines
@@ -5956,17 +5979,14 @@ SymFindExecutableImage                           rexb_SymFindExecutableImage
 SymFindExecutableImageW                          rexb_SymFindExecutableImageW
 SymFindFileInPath                                rexb_SymFindFileInPath
 SymFindFileInPathW                               rexb_SymFindFileInPathW
-SymFromAddrW                                     rexb_SymFromAddrW
 SymFromIndex                                     rexb_SymFromIndex
 SymFromIndexW                                    rexb_SymFromIndexW
 SymFromName                                      rexb_SymFromName
 SymFromNameW                                     rexb_SymFromNameW
 SymFromToken                                     rexb_SymFromToken
 SymFromTokenW                                    rexb_SymFromTokenW
-SymFunctionTableAccess                           rexb_SymFunctionTableAccess
 SymGetHomeDirectory                              rexb_SymGetHomeDirectory
 SymGetHomeDirectoryW                             rexb_SymGetHomeDirectoryW
-SymGetLineFromAddr                               rexb_SymGetLineFromAddr
 SymGetLineFromAddrW64                            rexb_SymGetLineFromAddrW64
 SymGetLineFromName                               rexb_SymGetLineFromName
 SymGetLineFromName64                             rexb_SymGetLineFromName64
@@ -5977,15 +5997,10 @@ SymGetLineNextW64                                rexb_SymGetLineNextW64
 SymGetLinePrev                                   rexb_SymGetLinePrev
 SymGetLinePrev64                                 rexb_SymGetLinePrev64
 SymGetLinePrevW64                                rexb_SymGetLinePrevW64
-SymGetModuleBase                                 rexb_SymGetModuleBase
 SymGetModuleInfo                                 rexb_SymGetModuleInfo
 SymGetModuleInfoW                                rexb_SymGetModuleInfoW
-SymGetModuleInfoW64                              rexb_SymGetModuleInfoW64
-SymGetOptions                                    rexb_SymGetOptions
 SymGetScope                                      rexb_SymGetScope
 SymGetScopeW                                     rexb_SymGetScopeW
-SymGetSearchPath                                 rexb_SymGetSearchPath
-SymGetSearchPathW                                rexb_SymGetSearchPathW
 SymGetSourceFile                                 rexb_SymGetSourceFile
 SymGetSourceFileFromToken                        rexb_SymGetSourceFileFromToken
 SymGetSourceFileFromTokenW                       rexb_SymGetSourceFileFromTokenW
@@ -5994,8 +6009,6 @@ SymGetSourceFileTokenW                           rexb_SymGetSourceFileTokenW
 SymGetSourceFileW                                rexb_SymGetSourceFileW
 SymGetSourceVarFromToken                         rexb_SymGetSourceVarFromToken
 SymGetSourceVarFromTokenW                        rexb_SymGetSourceVarFromTokenW
-SymGetSymFromAddr                                rexb_SymGetSymFromAddr
-SymGetSymFromAddr64                              rexb_SymGetSymFromAddr64
 SymGetSymFromName                                rexb_SymGetSymFromName
 SymGetSymFromName64                              rexb_SymGetSymFromName64
 SymGetSymNext                                    rexb_SymGetSymNext
@@ -6007,7 +6020,6 @@ SymGetSymbolFileW                                rexb_SymGetSymbolFileW
 SymGetTypeFromName                               rexb_SymGetTypeFromName
 SymGetTypeFromNameW                              rexb_SymGetTypeFromNameW
 SymGetTypeInfo                                   rexb_SymGetTypeInfo
-SymInitializeW                                   rexb_SymInitializeW
 SymLoadModule                                    rexb_SymLoadModule
 SymMatchFileName                                 rexb_SymMatchFileName
 SymMatchFileNameW                                rexb_SymMatchFileNameW
@@ -6017,7 +6029,6 @@ SymNext                                          rexb_SymNext
 SymNextW                                         rexb_SymNextW
 SymPrev                                          rexb_SymPrev
 SymPrevW                                         rexb_SymPrevW
-SymRefreshModuleList                             rexb_SymRefreshModuleList
 SymRegisterCallback                              rexb_SymRegisterCallback
 SymRegisterCallback64                            rexb_SymRegisterCallback64
 SymRegisterFunctionEntryCallback                 rexb_SymRegisterFunctionEntryCallback
@@ -6028,8 +6039,6 @@ SymSetContext                                    rexb_SymSetContext
 SymSetHomeDirectory                              rexb_SymSetHomeDirectory
 SymSetHomeDirectoryW                             rexb_SymSetHomeDirectoryW
 SymSetParentWindow                               rexb_SymSetParentWindow
-SymSetSearchPath                                 rexb_SymSetSearchPath
-SymSetSearchPathW                                rexb_SymSetSearchPathW
 SymSrvDeltaName                                  rexb_SymSrvDeltaName
 SymSrvDeltaNameW                                 rexb_SymSrvDeltaNameW
 SymSrvGetFileIndexInfo                           rexb_SymSrvGetFileIndexInfo
@@ -9592,14 +9601,6 @@ XInputSetState                                   rexb_XInputSetState
 # end of generated bulk stubs
 # generated stubs (tools/mkstubs.py)
 EnumerateLoadedModules64                 rexg_EnumerateLoadedModules64
-StackWalk64                              rexg_StackWalk64
-SymFunctionTableAccess64                 rexg_SymFunctionTableAccess64
-SymGetLineFromAddr64                     rexg_SymGetLineFromAddr64
-SymGetModuleBase64                       rexg_SymGetModuleBase64
-SymGetModuleInfo64                       rexg_SymGetModuleInfo64
-SymInitialize                            rexg_SymInitialize
-SymLoadModule64                          rexg_SymLoadModule64
-SymSetOptions                            rexg_SymSetOptions
 DhcpRequestParams                        rexg_DhcpRequestParams
 DnsQuery_A                               rexg_DnsQuery_A
 ImmAssociateContextEx                    rexg_ImmAssociateContextEx

@@ -38,11 +38,17 @@ public class JCON3 {
 
     static class Fib extends RecursiveTask<Integer> { final int n; Fib(int n) { this.n = n; } protected Integer compute() { if (n < 15) return f(n); Fib a = new Fib(n - 1); a.fork(); return new Fib(n - 2).compute() + a.join(); } static int f(int n) { return n < 2 ? n : f(n - 1) + f(n - 2); } }
 
+    static void clean(Path p) throws IOException {
+        if (Files.isDirectory(p)) Files.walkFileTree(p, new SimpleFileVisitor<Path>() {
+            public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException { Files.delete(f); return FileVisitResult.CONTINUE; }
+            public FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException { Files.delete(d); return FileVisitResult.CONTINUE; }
+        });
+    }
     public static void main(String[] a) throws Exception {
         if (a.length > 0 && a[0].equals("-echo")) { BufferedReader r = new BufferedReader(new InputStreamReader(System.in)); String s; int n = 0; while ((s = r.readLine()) != null) { System.out.println("out " + s); n++; } System.err.println("err " + n + " " + System.getenv("REX_JCON3")); System.exit(n); }
         if (a.length > 0) log = new PrintWriter(new OutputStreamWriter(new FileOutputStream(a[0]), "UTF-8"));
         if (a.length > 1) part = a[1];
-        dir = Paths.get(System.getProperty("java.io.tmpdir"), "JCON3 folder"); if (!Files.isDirectory(dir)) Files.createDirectory(dir);
+        dir = Paths.get(System.getProperty("java.io.tmpdir"), "JCON3 folder"); clean(dir); Files.createDirectory(dir);       // (what a run that was stopped left there)
         new T("java") { Object run() { return System.getProperty("java.version") + ", " + System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version") + " on " + System.getProperty("os.name") + " " + System.getProperty("os.version"); } }.go();
         new T("thread pools") { Object run() throws Exception { ExecutorService e = Executors.newFixedThreadPool(6); final AtomicLong s = new AtomicLong(); List<Future<Integer>> l = new ArrayList<Future<Integer>>(); for (int i = 0; i < 200; i++) { final int k = i; l.add(e.submit(new Callable<Integer>() { public Integer call() { s.addAndGet(k); return k * k; } })); } int q = 0; for (Future<Integer> f : l) q += f.get(); e.shutdown(); need(e.awaitTermination(10, TimeUnit.SECONDS), "end"); need(s.get() == 19900 && q == 2646700, s + " " + q); return "200 tasks"; } }.go();
         new T("timed tasks") { Object run() throws Exception { ScheduledExecutorService e = Executors.newScheduledThreadPool(2); final CountDownLatch c = new CountDownLatch(5); long t = System.nanoTime(); e.scheduleAtFixedRate(new Runnable() { public void run() { c.countDown(); } }, 50, 100, TimeUnit.MILLISECONDS); need(c.await(10, TimeUnit.SECONDS), "latch"); t = (System.nanoTime() - t) / 1000000; e.shutdownNow(); need(t >= 430 && t < 3000, t + " ms"); return "5 times in " + t + " ms"; } }.go();

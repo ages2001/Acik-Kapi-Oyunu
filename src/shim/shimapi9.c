@@ -1425,11 +1425,12 @@ REXAPI HRESULT WINAPI rex_GetApplicationRestartSettings(HANDLE p, PWSTR cmd, PDW
 { (void)p; (void)cmd; (void)cch; (void)f; return (HRESULT)0x80070490L; }   /* not found */
 REXAPI DWORD WINAPI rex_WTSGetActiveConsoleSessionId(void) { return 0; }
 
+int rexsh_afd_cancel(HANDLE h, void *io, LONG *st);                                 /* shimapi264.c */
 REXAPI RXSTATUS WINAPI rex_NtCancelIoFileEx(HANDLE h, PVOID iosb, PVOID out)
 {
     typedef RXSTATUS (WINAPI *P)(HANDLE, PVOID);
-    P f = (P)proc9("NTDLL.DLL", "NtCancelIoFile");
-    (void)iosb;
+    P f = (P)proc9("NTDLL.DLL", "NtCancelIoFile"); LONG st;
+    if (rexsh_afd_cancel(h, iosb, &st)) { if (out) { *(LONG *)out = st; ((ULONG_PTR *)out)[1] = 0; } return (RXSTATUS)st; }
     return f ? f(h, out) : RX_NOT_SUPPORTED;
 }
 

@@ -604,10 +604,12 @@ REXAPI SOCK WINAPI rex_socket(int af, int type, int proto)
     if (s != NOSOCK && up183 == 1) { lock(); fresh(s, af, type, proto ? proto : type == 1 ? 6 : type == 2 ? 17 : 0); unlock(); }
     return s;
 }
+void rexsh_afd_gone(UINT_PTR s);
 REXAPI int WINAPI rex_closesocket(SOCK s)
 {
     SK *k; SOCK r = s;
     NEED(-1)
+    rexsh_afd_gone(s);                              /* polls for it end with "closed here" (shimapi264.c) */
     if (up183 == 1) {
         lock();
         k = find(s);

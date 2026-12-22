@@ -225,10 +225,12 @@ static ULONG share206(DWORD acc, ULONG share, ULONG disp, ULONG op)
 typedef LONG (WINAPI *PCF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
 typedef LONG (WINAPI *POF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, ULONG, ULONG);
 static LONG attrs206(const OA206 *oa, BYTE *b, BYTE *s);
+int rexsh_afd_open(const WCHAR *name, int len, HANDLE *h, LONG *st);
 REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, PLARGE_INTEGER alloc, ULONG attr, ULONG share,
                                     ULONG disp, ULONG op, PVOID ea, ULONG eal)
 {
     PCF f = (PCF)nt206("NtCreateFile"); FIX206 x; LONG st; WCHAR w[80]; OA206 o; US206 u;
+    if (oa && oa->name && h && rexsh_afd_open(oa->name->s, oa->name->n / 2, h, &st)) { if (io) { *(ULONG_PTR *)io = (ULONG_PTR)st; ((ULONG_PTR *)io)[1] = 1; } return st; }      /* \Device\Afd where there is none (shimapi264.c) */
     if (!f) return create9x206(h, acc, oa, io, attr, share, disp, op);
     if (npof206(oa, w)) {                                                            /* the other end of a nameless pipe */
         o = *oa; u.s = w; u.n = (USHORT)(lstrlenW(w) * 2); u.max = (USHORT)(u.n + 2); o.root = NULL; o.name = &u; o.attr |= 0x40;

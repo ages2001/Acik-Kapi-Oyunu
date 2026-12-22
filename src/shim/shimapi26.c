@@ -754,12 +754,14 @@ REXAPI BOOL WINAPI rex_ConnectNamedPipe(HANDLE h, LPOVERLAPPED ov)
 int rexsh_job_close(HANDLE h);                          /* shimapi40.c */
 void rexsh_rdc_close(HANDLE h);                         /* shimapi42.c */
 void rexsh_mask_closed(HANDLE h);
+void rexsh_afd_close(HANDLE h);
 REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r;
     if (rexsh_port_close(h)) return TRUE;
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
+    rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {
         if (rexsh_p9_close(h, &r)) return r;

@@ -110,6 +110,17 @@ static int rexh_deep(const char *fn)
     return need;
 }
 
+/* \Device\Afd, by which newer programs wait for sockets, came with Windows
+ * NT 3.5: on 3.1 REXSHIM stands in for it (src/shim/shimapi264.c). */
+static int rexh_afd(const char *fn)
+{
+    static const char *const names[] = { "NtDeviceIoControlFile", "NtCreateFile", "NtCancelIoFile" };
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    for (i = 0; i < 3; i++) if (!rexl_ncmp(fn, names[i])) return 1;
+    return 0;
+}
+
 /* Text by glyph index (src/shim/shimapi18.c): NT 3.x has no ETO_GLYPH_INDEX /
  * GGO_GLYPH_INDEX, and nothing before Windows 2000 knows GGO_UNHINTED, so
  * there REXSHIM's ExtTextOut / GetGlyphOutline stand in for the system's. */
@@ -915,6 +926,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
     if (fn[0] != '#' && rexh_dibhdr(fn)) return 1;
     if (fn[0] != '#' && rexh_deep(fn)) return 1;
+    if (fn[0] != '#' && rexh_afd(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
     if (fn[0] != '#' && rexh_fback(fn)) return 1;
