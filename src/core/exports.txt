@@ -16,6 +16,7 @@ RexCompatInfo   RexCompatInfo
 RexStarted      RexStarted
 CreateProcessW  rexc_CreateProcessW
 CreateProcessA  rexc_CreateProcessA
+WinExec         rexc_WinExec
 SetUnhandledExceptionFilter  rexc_SetUnhandledExceptionFilter
 GetKernelObjectSecurity rexc_GetKernelObjectSecurity
 GetSecurityInfo rexc_GetSecurityInfo

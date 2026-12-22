@@ -1903,7 +1903,7 @@ static DWORD WINAPI front_thread(LPVOID p)
     typedef BOOL (WINAPI *SFW)(HWND);
     FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
-    while (GetTickCount() - t0 < 30000) {
+    while (GetTickCount() - t0 < 120000) {       /* (preparing its files can take a program this long on NT 3.1) */
         if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
         EnumWindows(front_enum1, (LPARAM)f);
         if (f->found) { if (sfw) sfw(f->found); BringWindowToTop(f->found); break; }
@@ -1983,6 +1983,29 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     front_child(pi);
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
+}
+
+/* WinExec: the way older 32-bit programs start another one.  By CreateProcess
+ * here, so that the other program is prepared like any child.  Measured on
+ * NT 3.1: InstallShield 5's SETUP.EXE (the GTA 2 demo's) starts its engine
+ * _INS5576._MP with it, NT refused the file - made for Windows 4.0 - and the
+ * set-up said "unable to run a program needed ... Error 105". */
+UINT WINAPI rexc_WinExec(LPCSTR cmd, UINT show)
+{
+    typedef DWORD (WINAPI *WII)(HANDLE, DWORD);
+    STARTUPINFOA si; PROCESS_INFORMATION pi; char *c; DWORD e; BOOL ok; WII wii;
+    if (!cmd || (c = (char *)HeapAlloc(GetProcessHeap(), 0, lstrlenA(cmd) + 1)) == NULL) return 0;
+    lstrcpyA(c, cmd);                            /* (CreateProcess may write into it) */
+    memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)show; memset(&pi, 0, sizeof pi);
+    ok = rexc_CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+    e = GetLastError(); HeapFree(GetProcessHeap(), 0, c);
+    if (!ok) { rexc_trace("WinExec", cmd, e, 0); return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? (UINT)e : e == ERROR_BAD_EXE_FORMAT || e == ERROR_BAD_FORMAT ? ERROR_BAD_FORMAT : 0; }
+    if (pi.hProcess) {                           /* as Windows does it: until the new program waits for input, ten seconds at most */
+        wii = (WII)GetProcAddress(GetModuleHandleA("USER32.DLL"), "WaitForInputIdle");
+        if (wii) wii(pi.hProcess, 10000);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    return 33;
 }
 
 /* ---- following child programs and run-time DLLs (REX_LDR) ----------------
@@ -4329,6 +4352,7 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "GetProcAddress",          (FARPROC)rexc_GetProcAddress },
     { "CreateProcessW",          (FARPROC)rexc_CreateProcessW },
     { "CreateProcessA",          (FARPROC)rexc_CreateProcessA },
+    { "WinExec",                 (FARPROC)rexc_WinExec },
     { "ShellExecuteExW",         (FARPROC)rexc_ShellExecuteExW },
     { "ShellExecuteExA",         (FARPROC)rexc_ShellExecuteExA },
     { "ShellExecuteW",           (FARPROC)rexc_ShellExecuteW },

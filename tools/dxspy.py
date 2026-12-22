@@ -12,7 +12,7 @@ import re, sys, os
 
 def tables(inc):
     t = {}
-    for h in ("ddraw.h", "d3d.h", "d3d8.h", "d3d9.h", "dsound.h", "dinput.h", "unknwn.h"):
+    for h in ("ddraw.h", "d3d.h", "d3d8.h", "d3d9.h", "dsound.h", "dinput.h", "unknwn.h", "dplay.h", "dplobby.h", "dmusicc.h"):
         p = os.path.join(inc, h)
         if not os.path.exists(p): continue
         s = open(p, errors="replace").read()

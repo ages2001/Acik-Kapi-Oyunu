@@ -755,6 +755,14 @@ static int rexh_prop(const char *fn)
     return !rexl_ncmp(fn, "GetPropW") || !rexl_ncmp(fn, "GetPropA") || !rexl_ncmp(fn, "SetPropW") || !rexl_ncmp(fn, "SetPropA") ||
            !rexl_ncmp(fn, "RemovePropW") || !rexl_ncmp(fn, "RemovePropA");
 }
+/* lstrlen, lstrcpy, lstrcat of a NULL kill a program on NT 3.1 only (shimapi122.c) */
+static int rexh_str(const char *fn)
+{
+    static const char *const n[] = { "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat" }; int i; DWORD v = GetVersion();
+    if (fn[0] != 'l' || fn[1] != 's' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    for (i = 0; i < 9; i++) if (!rexl_ncmp(fn, n[i])) return 1;
+    return 0;
+}
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
 static int rexh_filedlg(const char *fn)
@@ -803,6 +811,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_nls(fn)) return 1;
     if (fn[0] != '#' && rexh_ini(fn)) return 1;
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
+    if (rexh_str(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;

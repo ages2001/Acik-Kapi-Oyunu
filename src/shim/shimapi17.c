@@ -1891,6 +1891,7 @@ int rexsh_stubw9x_override(const char *name);
 int rexsh_priv_override(const char *name);
 int rexsh_ini_override(const char *name);
 int rexsh_cmp_override(const char *name);
+int rexsh_str_override(const char *name);
 int rexsh_ilk_override(const char *name);
 int rexsh_dlgnav_override(const char *name);
 int rexsh_pic_override(const char *name);
@@ -1944,6 +1945,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_priv_override(name)) return TRUE;           /* shimapi48.c: privileges newer than the system */
     if (rexsh_ini_override(name)) return TRUE;            /* shimapi72.c: profile files in UTF-16 */
     if (rexsh_cmp_override(name)) return TRUE;            /* shimapi73.c: blanks under NORM_IGNORECASE on NT 3.1 */
+    if (rexsh_str_override(name)) return TRUE;            /* shimapi122.c: lstrlen, lstrcpy, lstrcat of a NULL on NT 3.1 */
     if (rexsh_ilk_override(name)) return TRUE;            /* shimapi75.c: Interlocked results on NT 3.x and 95 */
     if (rexsh_dlgnav_override(name)) return TRUE;         /* shimapi76.c: dialogs that hold dialogs, NT 3.x */
     if (rexsh_pic_override(name)) return TRUE;            /* shimapi77.c: pictures as DIB sections before XP */
