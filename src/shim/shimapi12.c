@@ -40,6 +40,7 @@
 LCID rexsh_lcid_map(LCID lc);             /* shimapi83.c */
 int rexsh_noinv(void);
 #include "rexlegacy.h"
+#include "rexgtr.h"
 
 /* constants the oldest SDK headers (Open Watcom's NT 3.1 set) may lack */
 #ifndef MFS_GRAYED
@@ -2078,12 +2079,14 @@ REXAPI BOOL WINAPI rex_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int cy
 }
 REXAPI BOOL WINAPI rex_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
 {
+    GTR("AlphaBlend", d, s, 10, dx);
     rexsh_dib_pre(s);                                    /* (the target: in there, when GDI draws on it) */
     return impl12_GdiAlphaBlend(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
 }
 REXAPI BOOL WINAPI rex_TransparentBlt(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, UINT key)
 {
     void *p17; BOOL r17;
+    GTR("TransparentBlt", d, s, 10, dx);
     rexsh_dib_pre(s);
     p17 = rexsh_dib_pre(d);
     r17 = impl12_TransparentBlt(d, dx, dy, dw, dh, s, sx, sy, sw, sh, key);

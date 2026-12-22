@@ -33,6 +33,7 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 #include "rexggo.h"
+#include "rexgtr.h"
 
 #define REXAPI
 #define RX_GDI_ERROR 0xFFFFFFFFUL
@@ -415,6 +416,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *r
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    GTR("ExtTextOutW", dc, NULL, 7, x);
     if ((opt & RX_ETO_PDY) && before2000_18()) return eto_pdy(dc, x, y, opt, rc, s, n, dx, 1);
     if (nt3_18()) {
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
@@ -432,6 +434,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
     P_ETOA f = (P_ETOA)p18("ExtTextOutA");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    GTR("ExtTextOutA", dc, NULL, 7, x);
     if ((opt & RX_ETO_PDY) && before2000_18()) return eto_pdy(dc, x, y, opt, rc, s, n, dx, 0);
     if (nt3_18()) {
         /* with ETO_GLYPH_INDEX the "string" is an array of 16-bit glyph indices here too */

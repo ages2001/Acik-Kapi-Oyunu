@@ -43,6 +43,7 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 #include "rexmem.h"                   /* memcmp for the whole of REXSHIM */
+#include "rexgtr.h"
 
 #define REXAPI
 int rexsh_deep_view(void); int rexsh_screen_dc(HDC dc);         /* shimapi261.c */
@@ -1464,27 +1465,27 @@ typedef ULONG_PTR A;
 #define REAL17(var, dll, name) static FARPROC var; if (!var) var = p17(dll, name); if (!var) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
 
 #define W1(dll, name) REXAPI A WINAPI rex_##name(HDC dc) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC))f)(dc); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 0, dc); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC))f)(dc); post17(d); return r; }
 #define W2(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A))f)(dc, a); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 1, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A))f)(dc, a); post17(d); return r; }
 #define W3(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 2, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); post17(d); return r; }
 #define W4(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A))f)(dc, a, b, c); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 3, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A))f)(dc, a, b, c); post17(d); return r; }
 #define W5(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A))f)(dc, a, b, c, e); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 4, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A))f)(dc, a, b, c, e); post17(d); return r; }
 #define W6(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e, A g) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A))f)(dc, a, b, c, e, g); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 5, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A))f)(dc, a, b, c, e, g); post17(d); return r; }
 #define W7(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e, A g, A h) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 6, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h); post17(d); return r; }
 #define W8(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e, A g, A h, A i) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 7, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i); post17(d); return r; }
 #define W9(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e, A g, A h, A i, A j) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i, j); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 8, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i, j); post17(d); return r; }
 #define W12(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e, A g, A h, A i, A j, A k, A l, A m) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i, j, k, l, m); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 11, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i, j, k, l, m); post17(d); return r; }
 #define W13(dll, name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e, A g, A h, A i, A j, A k, A l, A m, A n) \
-{ RX17_DIB *d; A r; REAL17(f, dll, #name) d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i, j, k, l, m, n); post17(d); return r; }
+{ RX17_DIB *d; A r; REAL17(f, dll, #name) GTR(#name, dc, NULL, 12, a); d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A, A, A, A, A, A, A, A, A, A, A))f)(dc, a, b, c, e, g, h, i, j, k, l, m, n); post17(d); return r; }
 
 /* ---- a 32-bit image straight to the screen ---------------------------------
  * Programs that keep their own frame buffer (cairo's image surfaces, so every
@@ -1696,6 +1697,7 @@ REXAPI int WINAPI rex_StretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int 
     typedef int (WINAPI *P)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
     RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     REAL17(f, "GDI32.DLL", "StretchDIBits")
+    GTR("StretchDIBits", dc, NULL, 12, xd);
     if ((q = plain_bf17(bi, &bits, (UINT)(bi && bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi ? bi->bmiHeader.biHeight : 0), &b)) != NULL) {
         r = rex_StretchDIBits(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, q, use, rop);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
@@ -1747,6 +1749,7 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
     typedef int (WINAPI *P)(HDC, int, int, DWORD, DWORD, int, int, UINT, UINT, const void *, const BITMAPINFO *, UINT);
     RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     REAL17(f, "GDI32.DLL", "SetDIBitsToDevice")
+    GTR("SetDIBitsToDevice", dc, NULL, 11, xd);
     if ((q = plain_bf17(bi, &bits, lines, &b)) != NULL) {
         r = rex_SetDIBitsToDevice(dc, xd, yd, w, h, xs, ys, start, lines, bits, q, use);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
@@ -1825,6 +1828,7 @@ REXAPI BOOL WINAPI rex_PatBlt(HDC dc, int x, int y, int w, int h, DWORD rop)
 {
     RX17_DIB *d; BOOL r; DWORD c;
     REAL17(f, "GDI32.DLL", "PatBlt")
+    GTR("PatBlt", dc, NULL, 5, x);
     if (g_n && w > 0 && h > 0 && by_dc(dc)) {
         if (rop == BLACKNESS || rop == WHITENESS) { if (fill17(dc, x, y, w, h, rop == WHITENESS ? 0xFFFFFFFFUL : 0xFF000000UL, 0)) return TRUE; }
         else if (rop == DSTINVERT) { if (fill17(dc, x, y, w, h, 0, 1)) return TRUE; }
@@ -1988,6 +1992,7 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
     static FARPROC f; RX17_DIB *d; int r;
     if (!f) f = U17("FillRect");
     if (!f) return 0;
+    GTR("FillRect", dc, NULL, 2, rc);
     if ((ULONG_PTR)br >= 1 && (ULONG_PTR)br <= 31) {
         HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)br - 1);
         if (sb) br = sb;
@@ -2108,6 +2113,7 @@ REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int s
 {
     RX17_DIB *d; BOOL r;
     REAL17(f, "GDI32.DLL", "BitBlt")
+    GTR("BitBlt", dc, src, 8, x);
     if (g_n && blit17(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, rop);
@@ -2119,6 +2125,7 @@ REXAPI BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, i
 {
     RX17_DIB *d; BOOL r;
     REAL17(f, "GDI32.DLL", "StretchBlt")
+    GTR("StretchBlt", dc, src, 10, x);
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, sw, sh, rop);
     post17(d);
@@ -2128,6 +2135,7 @@ REXAPI BOOL WINAPI rex_MaskBlt(HDC dc, int x, int y, int w, int h, HDC src, int 
 {
     RX17_DIB *d; BOOL r;
     REAL17(f, "GDI32.DLL", "MaskBlt")
+    GTR("MaskBlt", dc, src, 11, x);
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, HBITMAP, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, mask, mx, my, rop);
     post17(d);
@@ -2253,4 +2261,57 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     for (i = 0; i < (int)(sizeof g_dibsync / sizeof g_dibsync[0]); i++)
         if (!rexl_ncmp(name, g_dibsync[i])) return TRUE;
     return FALSE;
+}
+
+/* ------------------------------------------------------------------------ */
+/*  REX_GDITRACE (rexgtr.h)                                                 */
+/* ------------------------------------------------------------------------ */
+int rexsh_gtr = 1;
+static char *gtrdc17(HDC dc, char *o)
+{
+    typedef HWND (WINAPI *P_WD)(HDC); static P_WD wd; static int asked; HWND w; RECT r; POINT v, g, q; HRGN rg;
+    int t = GetObjectType(dc);
+    if (!asked) { wd = (P_WD)U17("WindowFromDC"); asked = 1; }
+    o += wsprintfA(o, " {%lx", (DWORD)(ULONG_PTR)dc);
+    v.x = v.y = g.x = g.y = q.x = q.y = 0;
+    GetViewportOrgEx(dc, &v); GetWindowOrgEx(dc, &g);
+    if (t == OBJ_MEMDC) {
+        BITMAP b; HBITMAP h = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP); RX17_DIB *d; memset(&b, 0, sizeof b);
+        lock17(); d = by_bm(h); if (d) o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); unlock17();
+        if (!d) { GetObjectA(h, sizeof b, &b); o += wsprintfA(o, " bmp %dx%dx%d", (int)b.bmWidth, (int)b.bmHeight, b.bmPlanes * b.bmBitsPixel); }
+    } else {
+        char c[40]; c[0] = 0; w = wd ? wd(dc) : NULL; GetDCOrgEx(dc, &q);
+        if (w) { GetClassNameA(w, c, sizeof c); GetWindowRect(w, &r); o += wsprintfA(o, " wnd %lx [%s] at %d,%d-%d,%d org %d,%d", (DWORD)(ULONG_PTR)w, c, (int)r.left, (int)r.top, (int)r.right, (int)r.bottom, (int)q.x, (int)q.y); }
+        else o += wsprintfA(o, " type %d org %d,%d", t, (int)q.x, (int)q.y);
+    }
+    if (v.x | v.y | g.x | g.y) o += wsprintfA(o, " vp %d,%d wo %d,%d", (int)v.x, (int)v.y, (int)g.x, (int)g.y);
+    if (GetMapMode(dc) != MM_TEXT) o += wsprintfA(o, " mm %d", GetMapMode(dc));
+    if (GetClipBox(dc, &r) != ERROR) o += wsprintfA(o, " box %d,%d-%d,%d", (int)r.left, (int)r.top, (int)r.right, (int)r.bottom);
+    if ((rg = CreateRectRgn(0, 0, 0, 0)) != NULL) { if (GetClipRgn(dc, rg) == 1 && GetRgnBox(rg, &r)) o += wsprintfA(o, " clip %d,%d-%d,%d", (int)r.left, (int)r.top, (int)r.right, (int)r.bottom); DeleteObject(rg); }
+    return o + wsprintfA(o, "}");
+}
+void rexsh_gdi_trace(const char *fn, HDC dc, HDC src, int n, const void *first)
+{
+    static HANDLE f; static int st; static LONG in; char p[MAX_PATH], b[1400], *o = b; const LONG *a = (const LONG *)first; int i; DWORD k, e = GetLastError();
+    if (!st) {
+        st = GetEnvironmentVariableA("REX_GDITRACE", p, sizeof p) > 0 ? 1 : -1;
+        if (st > 0) { f = CreateFileA(p, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) st = -1; }
+    }
+    if (st < 0) { rexsh_gtr = 0; SetLastError(e); return; }
+    if (!(GetKeyState(VK_SCROLL) & 1) || rexl_cas((long volatile *)&in, 1, 0) != 0) { SetLastError(e); return; }
+    o += wsprintfA(o, "%lu %lu %s(", GetTickCount(), GetCurrentThreadId(), fn);
+    for (i = 0; i < n; i++) o += wsprintfA(o, a[i] > -100000 && a[i] < 100000 ? "%s%ld" : "%s%lxh", i ? "," : "", a[i]);
+    *o++ = ')';
+    if (!lstrcmpA(fn, "FillRect") && a[0]) { const RECT *r = (const RECT *)(ULONG_PTR)a[0]; LOGBRUSH l; memset(&l, 0, sizeof l); GetObjectA((HGDIOBJ)(ULONG_PTR)a[1], sizeof l, &l);
+        o += wsprintfA(o, " rect %d,%d-%d,%d brush %d %06lx", (int)r->left, (int)r->top, (int)r->right, (int)r->bottom, (int)l.lbStyle, l.lbColor); }
+    o = gtrdc17(dc, o); if (src) o = gtrdc17(src, o);
+    if (fn[0] == 'E' && fn[1] == 'x' && fn[3] == 'T') {
+        const RECT *r = (const RECT *)(ULONG_PTR)a[3];
+        if (r) o += wsprintfA(o, " rect %d,%d-%d,%d", (int)r->left, (int)r->top, (int)r->right, (int)r->bottom);
+        if (a[4] && !(a[2] & 0x10) && fn[10] == 'W') { *o++ = ' '; *o++ = '"'; for (i = 0; i < a[5] && i < 40; i++) { WCHAR w = ((const WCHAR *)(ULONG_PTR)a[4])[i]; *o++ = w > 31 && w < 127 ? (char)w : '?'; } *o++ = '"'; }
+    }
+    if (fn[0] == 'E' || fn[0] == 'T') o += wsprintfA(o, " text %06lx on %06lx mode %d", GetTextColor(dc), GetBkColor(dc), GetBkMode(dc));
+    *o++ = '\r'; *o++ = '\n';
+    SetFilePointer(f, 0, NULL, FILE_END); WriteFile(f, b, (DWORD)(o - b), &k, NULL);
+    in = 0; SetLastError(e);
 }
