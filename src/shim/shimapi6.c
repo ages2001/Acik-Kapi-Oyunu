@@ -110,6 +110,7 @@ BOOL  rexps_enum_modules(HANDLE p, HMODULE *m, DWORD cb, DWORD *need);
 DWORD rexps_module_name(HANDLE p, HMODULE m, WCHAR *buf, DWORD n, int base_only);
 BOOL  rexps_module_info(HANDLE p, HMODULE m, void *mi, DWORD cb);
 BOOL  rexps_memory_info(HANDLE p, DWORD *pmc, DWORD cb);
+BOOL  rexps_memory_asked(BOOL (WINAPI *f)(HANDLE, PVOID, DWORD), HANDLE p, DWORD *pmc, DWORD cb);
 DWORD rexps_image_name(HANDLE p, WCHAR *buf, DWORD n);
 DWORD rexps_mapped_name(HANDLE p, void *addr, WCHAR *buf, DWORD n);
 BOOL  rexps_empty_ws(HANDLE p);
@@ -148,8 +149,11 @@ PSAPI_FWD(K32GetModuleBaseNameW, "GetModuleBaseNameW", DWORD,
           (HANDLE p, HMODULE m, LPWSTR b, DWORD n), (p, m, b, n), rexps_module_name(p, m, b, n, 1))
 PSAPI_FWD(K32GetModuleInformation, "GetModuleInformation", BOOL,
           (HANDLE p, HMODULE m, PVOID i, DWORD cb), (p, m, i, cb), rexps_module_info(p, m, i, cb))
-PSAPI_FWD(K32GetProcessMemoryInfo, "GetProcessMemoryInfo", BOOL,
-          (HANDLE p, PVOID c, DWORD cb), (p, c, cb), rexps_memory_info(p, (DWORD *)c, cb))
+REXAPI BOOL WINAPI rex_K32GetProcessMemoryInfo(HANDLE p, PVOID c, DWORD cb)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, PVOID, DWORD); P f = (P)proc6("PSAPI.DLL", "GetProcessMemoryInfo");
+    return f ? rexps_memory_asked(f, p, (DWORD *)c, cb) : rexps_memory_info(p, (DWORD *)c, cb);
+}
 PSAPI_FWD(K32GetMappedFileNameA, "GetMappedFileNameA", DWORD,
           (HANDLE p, LPVOID a, LPSTR b, DWORD n), (p, a, b, n), ps_mapped_a(p, a, b, n))
 PSAPI_FWD(K32GetMappedFileNameW, "GetMappedFileNameW", DWORD,

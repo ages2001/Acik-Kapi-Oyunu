@@ -1957,12 +1957,13 @@ REXAPI BOOL WINAPI rex_GetCurrentHwProfileA(LPVOID hw)
 }
 /* psapi's GetProcessMemoryInfo; without PSAPI.DLL from the system's counters (shimapi29.c) */
 BOOL rexps_memory_info(HANDLE p, DWORD *pmc, DWORD cb);
+BOOL rexps_memory_asked(BOOL (WINAPI *f)(HANDLE, PVOID, DWORD), HANDLE p, DWORD *pmc, DWORD cb);
 REXAPI BOOL WINAPI rex_GetProcessMemoryInfo(HANDLE p, DWORD *pmc, DWORD cb)
 {
     typedef BOOL (WINAPI *P)(HANDLE, DWORD *, DWORD);
     P h = (P)host12("PSAPI.DLL", "GetProcessMemoryInfo");
     if (!h) h = (P)host12("KERNEL32.DLL", "K32GetProcessMemoryInfo");
-    if (h) return h(p, pmc, cb);
+    if (h) return rexps_memory_asked((BOOL (WINAPI *)(HANDLE, PVOID, DWORD))h, p, pmc, cb);
     return rexps_memory_info(p, pmc, cb);
 }
 /* GetIfEntry: shimapi43.c */
