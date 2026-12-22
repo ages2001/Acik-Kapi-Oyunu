@@ -4403,7 +4403,7 @@ typedef HRESULT (WINAPI *REX_CCI)(const GUID *, void *, DWORD, const GUID *, voi
 typedef HRESULT (WINAPI *REX_RCI)(const GUID *, const GUID *, void **);
 /* CoGetClassObject: the class objects of those classes and of the ones that
  * are RetroExtender's altogether (DirectX, DirectShow - src/shim/shimapi280.c),
- * for a program that creates its objects through them */
+ * for a program that creates its objects through them (.NET's runtime) */
 typedef HRESULT (WINAPI *REX_GCO)(const GUID *, DWORD, void *, const GUID *, void **);
 static REX_CCI g_cci; static REX_GCO g_gco; static REX_RCI g_cciown, g_gcoown;
 static void com_init(void)
@@ -4415,7 +4415,7 @@ static void com_init(void)
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {
-        g_cciown = (REX_RCI)GetProcAddress(g_shim, "RexCoCreateInstance"); g_gcoown = (REX_RCI)GetProcAddress(g_shim, "RexCoGetClassObject");
+        g_cciown = (REX_RCI)GetProcAddress(g_shim, "RexCoCreateInstance"); g_gcoown = (REX_RCI)GetProcAddress(g_shim, "RexGetClassObject");
         if (!g_cci) g_cci = (REX_CCI)GetProcAddress(g_shim, "CoCreateInstance");   /* no OLE32: NT 3.1 */
         if (!g_gco) g_gco = (REX_GCO)GetProcAddress(g_shim, "CoGetClassObject");
     }
@@ -4446,34 +4446,8 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     HRESULT hr;
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
-    if (hr < 0 && g_gcoown && out && (!ctx || (ctx & 1))) {                        /* CLSCTX_INPROC_SERVER */
+    if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
-        *out = NULL;
-    }
-    return hr;
-}
-
-/* the same for a class factory (.NET's runtime creates COM objects through it) */
-HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *info, const GUID *iid, void **out)
-{
-    typedef HRESULT (WINAPI *P)(const GUID *, DWORD, void *, const GUID *, void **);
-    static P real = NULL; static REX_RCI own = NULL; static int init = 0;
-    HRESULT hr;
-    if (!init) {
-        HMODULE o = GetModuleHandleA("OLE32.DLL");
-        if (!o) o = LoadLibraryA("OLE32.DLL");
-        if (o) real = (P)GetProcAddress(o, "CoGetClassObject");
-        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-        if (g_shim) {
-            own = (REX_RCI)GetProcAddress(g_shim, "RexGetClassObject");
-            if (!real) real = (P)GetProcAddress(g_shim, "CoGetClassObject");
-        }
-        init = 1;
-    }
-    hr = real ? real(clsid, ctx, info, iid, out) : (HRESULT)0x80040154L;
-    if (hr < 0 && own && !info && out) {
-        HRESULT h2 = own(clsid, iid, out);
-        if (h2 >= 0) return h2;
         *out = NULL;
     }
     return hr;

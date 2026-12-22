@@ -3720,8 +3720,6 @@ GetPropW                                 rex_GetPropW
 GetPropA                                 rex_GetPropA
 RemovePropW                              rex_RemovePropW
 RemovePropA                              rex_RemovePropA
-# shimapi280.c: class objects of the classes REXSHIM adds (DirectX, DirectShow)
-RexCoGetClassObject                      rex_RexCoGetClassObject
 # shimapi189.c: the clip box of a window that reaches over the edge of the screen, before Vista
 GetClipBox                               rex_GetClipBox
 # shimapi240.c: critical sections filled in at compile time, Windows 9x

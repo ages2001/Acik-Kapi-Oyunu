@@ -168,10 +168,9 @@ HRESULT rexsh_dshow_create(const GUID *clsid, const GUID *iid, void **out)
     return hr;
 }
 
-/* the class objects of the classes REXSHIM adds to the system's (REXCORE asks
- * after the system's CoGetClassObject, as RexCoCreateInstance for objects) */
+/* the class objects of classes that are in no registry (shimapi16.c: RexGetClassObject, shimapi49.c) */
 HRESULT rexsh_dx_class(const GUID *clsid, const GUID *iid, void **out);      /* shimapi120.c */
-REXAPI HRESULT WINAPI rex_RexCoGetClassObject(const GUID *clsid, const GUID *iid, void **out)
+HRESULT rexsh_class_object(const GUID *clsid, const GUID *iid, void **out)
 {
     HRESULT hr;
     if (!clsid || !iid || !out) return E_INVALIDARG;
