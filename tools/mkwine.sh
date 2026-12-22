@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt; DirectShow: quartz, devenum, msdmo, qedit ...)
+#   tools/mkwine.sh MODULE...            (gdiplus, msvcrt, riched20; DirectShow: quartz, devenum, msdmo, qedit ...)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -106,8 +106,17 @@ for M in "$@"; do
     LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$" | sed 's/^/-l/' | tr '\n' ' ')"
     for s in $LIBS; do s="${s#-l}"; [ "$s" = uuid ] || wlib "$s" || true; done
     CF="$FL"; CLIB="$CRT $MUSL $CRT"; PROXY=""
-    case "$M" in msvcrt) CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";; *) OWNLIB="";; esac
-    for s in $(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\)\b'); do
+    case "$M" in
+    msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
+    riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
+    *)        OWNLIB="";;
+    esac
+    SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\)\b')"
+    WL="$T-widl --win32 --nostdinc -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
+    for s in $SRCS; do                                               # headers of its own first
+        case "$s" in *.idl) ! grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";; esac
+    done
+    for s in $SRCS; do
         ! grep -qx "$s" "$G/$M.skip" 2>/dev/null || continue             # not wanted here (src/wine/<module>.skip)
         ! grep -q "pragma makedep implib" "$P/$s" || continue        # for Wine's import library only
         o="$O/$(basename "${s%.*}")"
@@ -117,19 +126,18 @@ for M in "$@"; do
         *.rc) o="$o.res.o"
               (cd "$P" && "$T-windres" --preprocessor-arg=-w -I . -I "$GEN" -I "$W/include" -O coff -o "$o" "$s");;
         *.idl)                                                       # COM: registration scripts, type libraries, proxies
-              WL="$T-widl --win32 --nostdinc -I $P -I $GEN -I $W/include -L $OUT"; i="$o"; o=""
+              i="$o"; o=""
               for k in "register _r" "regtypelib _t" "typelib _l"; do
                   set -- $k
-                  grep -q "pragma makedep $1\b" "$P/$s" || continue
+                  grep -q "pragma makedep .*\b$1\b" "$P/$s" || continue
                   $WL -o "$i$2.res" "$P/$s"
                   "$T-windres" -J res -O coff -i "$i$2.res" -o "$i$2.res.o"; o="$o $i$2.res.o"
               done
-              if grep -q "pragma makedep proxy\b" "$P/$s"; then
-                  [ "${i}_p.c" -nt "$P/$s" ] || { $WL -h -o "$P/$(basename "$i").h" "$P/$s"; $WL -p -o "${i}_p.c" "$P/$s"; }
+              if grep -q "pragma makedep .*\bproxy\b" "$P/$s"; then
+                  [ "${i}_p.c" -nt "$P/$s" ] || $WL -p -o "${i}_p.c" "$P/$s"
                   [ "${i}_p.o" -nt "${i}_p.c" ] || compile $CF -DEH_UNWINDING=2 -DEH_EXIT_UNWIND=4 -DEH_NESTED_CALL=16 -I"$P" $WINC -o "${i}_p.o" "${i}_p.c"      # (names of an older Wine)
                   o="$o ${i}_p.o"; PROXY="$PROXY $(basename "$i")"
-              fi
-              if grep -q "pragma makedep header\b" "$P/$s"; then $WL -h -o "$GEN/$(basename "$i").h" "$P/$s"; fi;;
+              fi;;
         esac
         OBJS="$OBJS $o"
     done

@@ -95,6 +95,7 @@ char *rexpe_export_names(const char *path);
 int rexpe_export_find(const char *ex, const char *fn, const char **fwd);
 /* the DLL names an image imports: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_import_dlls(const char *path);
+char *rexpe_import_names(const char *path, const char *dll);   /* what it imports from one of them: names, "#12" for an ordinal */
 char *rexpe_delay_dlls(const char *path);  /* ... and the DLLs it delay-loads */
 /* Windows 9x: resource IDs of 8000h and more become ID & 7FFFh (the 9x loader
  * refuses an image with such IDs); *changed = IDs renumbered */
@@ -140,6 +141,8 @@ int rexpe_redirect_dll(const char *infile, const char *outfile,
  * this to EXEs.
  */
 int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed);
+int rexpe_no_fixups(const char *path);                        /* a DLL of resources, without a relocation table */
+int rexpe_mark(const char *path, const char *orig, int fixups); /* a .rex section without imports: "changed by RetroExtender" */
 
 /*
  * Preferred load addresses.  A DLL that cannot be mapped at the address in

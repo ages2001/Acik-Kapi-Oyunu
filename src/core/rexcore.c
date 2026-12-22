@@ -28,6 +28,10 @@
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int own_child(const char *f);
+static DWORD first_flags(const char *f, DWORD flags);
+static void first_init(void);
+static int has_rex_sec(const char *path);
 static void follow_prep_a(const char *file);
 static const char *winshadow_a(const char *name, char *out);
 
@@ -259,42 +263,37 @@ static FARPROC override_of(LPCSTR name);
  * value.  REXCORE reads the export table itself and resolves the forwarder
  * through itself (so a missing target still reaches REXSHIM). */
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name);
-static int fwd_of(HMODULE mod, LPCSTR name, char *dll, int dn, char *fn, int fnn)
+static DWORD exp_rva(HMODULE mod, LPCSTR name, IMAGE_DATA_DIRECTORY **dir)      /* a named export's place in the module, read from its table; 0: none */
 {
     BYTE *b = (BYTE *)mod; IMAGE_NT_HEADERS *nt; IMAGE_DATA_DIRECTORY *d;
-    IMAGE_EXPORT_DIRECTORY *ed; DWORD *names, *funcs; WORD *ords; DWORD i;
+    IMAGE_EXPORT_DIRECTORY *ed; DWORD *names; DWORD i, lo = 0, hi; int c;
     if (!b || IsBadReadPtr(b, 0x40) || *(WORD *)b != 0x5A4D) return 0;
     nt = (IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C));
     if (IsBadReadPtr(nt, sizeof *nt) || nt->Signature != 0x4550) return 0;
-    d = &nt->OptionalHeader.DataDirectory[0];
+    *dir = d = &nt->OptionalHeader.DataDirectory[0];
     if (!d->VirtualAddress || !d->Size) return 0;
     ed = (IMAGE_EXPORT_DIRECTORY *)(b + d->VirtualAddress);
     names = (DWORD *)(b + ed->AddressOfNames);
-    funcs = (DWORD *)(b + ed->AddressOfFunctions);
-    ords  = (WORD *)(b + ed->AddressOfNameOrdinals);
-    {   /* (the names are sorted, as the system's own search needs them) */
-        DWORD lo = 0, hi = ed->NumberOfNames; int c = 1;
-        while (lo < hi) {
-            i = (lo + hi) / 2; c = rexl_ncmp(name, (const char *)(b + names[i]));
-            if (!c) break;
-            if (c < 0) hi = i; else lo = i + 1;
-        }
-        if (c) return 0;
+    for (hi = ed->NumberOfNames; lo < hi; ) {      /* (the names are sorted, as the system's own search needs them) */
+        i = (lo + hi) / 2; c = rexl_ncmp(name, (const char *)(b + names[i]));
+        if (!c) return ((DWORD *)(b + ed->AddressOfFunctions))[((WORD *)(b + ed->AddressOfNameOrdinals))[i]];
+        if (c < 0) hi = i; else lo = i + 1;
     }
-    {
-        DWORD rva = funcs[ords[i]];
-        const char *f, *dot;
-        int k;
-        if (rva < d->VirtualAddress || rva >= d->VirtualAddress + d->Size) return 0;   /* real code */
-        f = (const char *)(b + rva);
-        dot = f; while (*dot && *dot != '.') dot++;
-        if (!*dot || dot - f + 5 >= dn) return 0;
-        for (k = 0; f + k < dot; k++) dll[k] = f[k];
-        lstrcpyA(dll + k, ".DLL");
-        for (k = 0; dot[1 + k] && k < fnn - 1; k++) fn[k] = dot[1 + k];
-        fn[k] = 0;
-        return 1;
-    }
+    return 0;
+}
+static int fwd_of(HMODULE mod, LPCSTR name, char *dll, int dn, char *fn, int fnn)
+{
+    IMAGE_DATA_DIRECTORY *d; DWORD rva = exp_rva(mod, name, &d);
+    const char *f, *dot; int k;
+    if (!rva || rva < d->VirtualAddress || rva >= d->VirtualAddress + d->Size) return 0;   /* real code */
+    f = (const char *)mod + rva;
+    dot = f; while (*dot && *dot != '.') dot++;
+    if (!*dot || dot - f + 5 >= dn) return 0;
+    for (k = 0; f + k < dot; k++) dll[k] = f[k];
+    lstrcpyA(dll + k, ".DLL");
+    for (k = 0; dot[1 + k] && k < fnn - 1; k++) fn[k] = dot[1 + k];
+    fn[k] = 0;
+    return 1;
 }
 
 /* A DLL the host lacks that LoadLibrary gave REXSHIM for (ll_standin): the
@@ -523,6 +522,14 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = p_GetProcAddress ? p_GetProcAddress(mod, name) : NULL;
+    /* NT 3.1 refuses a name of more than some sixty characters (error 87): the
+     * module's table is read here.  (Measured: Java's native methods are such
+     * exports, _Java_java_security_AccessController_getStackAccessControlContext@8;
+     * the virtual machine ended before its first class was ready.) */
+    if (!r && ((ULONG_PTR)name >> 16) != 0 && lstrlenA(name) > 48) {
+        IMAGE_DATA_DIRECTORY *d; DWORD rva = exp_rva(mod, name, &d);
+        if (rva) return (FARPROC)((BYTE *)mod + rva);
+    }
     /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
     if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
         const BYTE *c = (const BYTE *)r;
@@ -1402,6 +1409,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         augment_exports();
         crash_init();
         hang_init();
+        first_init();
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
@@ -1829,7 +1837,9 @@ static HMODULE lfn_module(const char *n)
     m = GetModuleHandleA(b);
     return m && GetModuleFileNameA(m, f, MAX_PATH) && !lstrcmpiA(f, sp) ? m : NULL;
 }
-/* the command line with its program token in short form (in out) */
+/* the command line with its program token in short form (in out), and the
+ * long names among the arguments of a system program */
+static int lfn_args_a(const char *prog, const char *args, char *out, int cap);
 static int lfn_cmd_a(const char *cmd, char *out, int cap)
 {
     char tok[MAX_PATH * 2], sh[MAX_PATH * 2]; const char *p = cmd, *rest; int n = 0, q = 0;
@@ -1838,11 +1848,45 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
     if (*p == '"') { q = 1; p++; while (*p && *p != '"' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = *p == '"' ? p + 1 : p; }
     else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
     tok[n] = 0;
-    if (!n || !lfn_a(tok, sh)) return 0;
+    if (!n) return 0;
+    if (!lfn_a(tok, sh)) {
+        n = (int)(rest - cmd);
+        if (n + 1 >= cap || !lfn_args_a(tok, rest, out + n, cap - n)) return 0;
+        memcpy(out, cmd, (size_t)n);
+        return 1;
+    }
     if (lstrlenA(sh) + lstrlenA(rest) + 3 >= cap) return 0;
     if (q) { out[0] = '"'; lstrcpyA(out + 1, sh); lstrcatA(out, "\""); } else lstrcpyA(out, sh);
     lstrcatA(out, rest);
     return 1;
+}
+
+/* The arguments of one of the system's own programs (NOTEPAD, WRITE, ...)
+ * with the long names among them in short form: such a program does not run
+ * under RetroExtender and knows no long name (NT 3.1's FAT drives). */
+static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
+{
+    char exe[MAX_PATH], win[MAX_PATH], tok[MAX_PATH * 2], sh[MAX_PATH * 2]; int n, o = 0, changed = 0; const char *p = args; DWORD v = GetVersion();
+    if (!args || !args[0] || !prog || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (!child_exe_a(prog, NULL, exe) || n <= 0 || rexl_strnicmp(exe, win, n) || exe[n] != '\\') return 0;
+    while (*p) {
+        int q = *p == '"', k = 0; const char *b;
+        if (*p == ' ' || *p == '\t') { if (o >= cap - 1) return 0; out[o++] = *p++; continue; }
+        b = p; if (q) p++;
+        while (*p && (q ? *p != '"' : (*p != ' ' && *p != '\t'))) { if (k < MAX_PATH * 2 - 1) tok[k++] = *p; p++; }
+        if (q && *p == '"') p++;
+        tok[k] = 0;
+        if (has_dir_a(tok) && lfn_a(tok, sh)) {
+            if (o + lstrlenA(sh) + 1 >= cap) return 0;
+            lstrcpyA(out + o, sh); o += lstrlenA(sh); changed = 1;
+        } else { if (o + (int)(p - b) + 1 >= cap) return 0; memcpy(out + o, b, (size_t)(p - b)); o += (int)(p - b); }
+    }
+    out[o] = 0;
+    /* one long name with blanks, not quoted ("notepad C:\Program Files\X\readme.txt") */
+    if (!changed && args[0] != '"' && lfn_a(args, sh) && GetFileAttributesA(sh) != 0xFFFFFFFFUL && lstrlenA(sh) < cap) { lstrcpyA(out, sh); changed = 1; }
+    return changed;
 }
 
 /* A window of a program started from this one comes to the front on
@@ -1862,7 +1906,7 @@ static DWORD WINAPI front_thread(LPVOID p)
     typedef BOOL (WINAPI *SFW)(HWND);
     FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
-    while (GetTickCount() - t0 < 30000) {
+    while (GetTickCount() - t0 < 120000) {       /* (preparing its files can take a program this long on NT 3.1) */
         if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
         EnumWindows(front_enum1, (LPARAM)f);
         if (f->found) { if (sfw) sfw(f->found); BringWindowToTop(f->found); break; }
@@ -1932,7 +1976,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
             }
         }
     }
-    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) follow_prep_a(f); }
+    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
@@ -1942,6 +1986,29 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     front_child(pi);
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
+}
+
+/* WinExec: the way older 32-bit programs start another one.  By CreateProcess
+ * here, so that the other program is prepared like any child.  Measured on
+ * NT 3.1: InstallShield 5's SETUP.EXE (the GTA 2 demo's) starts its engine
+ * _INS5576._MP with it, NT refused the file - made for Windows 4.0 - and the
+ * set-up said "unable to run a program needed ... Error 105". */
+UINT WINAPI rexc_WinExec(LPCSTR cmd, UINT show)
+{
+    typedef DWORD (WINAPI *WII)(HANDLE, DWORD);
+    STARTUPINFOA si; PROCESS_INFORMATION pi; char *c; DWORD e; BOOL ok; WII wii;
+    if (!cmd || (c = (char *)HeapAlloc(GetProcessHeap(), 0, lstrlenA(cmd) + 1)) == NULL) return 0;
+    lstrcpyA(c, cmd);                            /* (CreateProcess may write into it) */
+    memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)show; memset(&pi, 0, sizeof pi);
+    ok = rexc_CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+    e = GetLastError(); HeapFree(GetProcessHeap(), 0, c);
+    if (!ok) { rexc_trace("WinExec", cmd, e, 0); return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? (UINT)e : e == ERROR_BAD_EXE_FORMAT || e == ERROR_BAD_FORMAT ? ERROR_BAD_FORMAT : 0; }
+    if (pi.hProcess) {                           /* as Windows does it: until the new program waits for input, ten seconds at most */
+        wii = (WII)GetProcAddress(GetModuleHandleA("USER32.DLL"), "WaitForInputIdle");
+        if (wii) wii(pi.hProcess, 10000);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    return 33;
 }
 
 /* ---- following child programs and run-time DLLs (REX_LDR) ----------------
@@ -1985,6 +2052,16 @@ static DWORD run_ldr(const char *verb, const char *arg)
     char ldr[MAX_PATH], cmd[2 * MAX_PATH + 32];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return code;
+    {   /* the folder of this program: a DLL of another folder finds what it imports there */
+        static int said; int k;
+        if (!said) {
+            said = 1; k = (int)GetModuleFileNameA(NULL, cmd, MAX_PATH);
+            while (k > 0 && cmd[k - 1] != '\\') k--;
+            if (k > 3) k--;                                    /* (a drive's root keeps its backslash) */
+            cmd[k > 0 ? k : 0] = 0;
+            if (k > 0) SetEnvironmentVariableA("REX_PROGDIR", cmd);
+        }
+    }
     if (!cpa) cpa = (CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!cpa) return code;
     wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, arg);
@@ -2000,6 +2077,16 @@ static DWORD run_ldr(const char *verb, const char *arg)
     return code;
 }
 static char g_inuse[8][MAX_PATH]; static int g_ninuse;
+/* the file whose time says since when programs are prepared as they are now:
+ * REXPREP.TXT beside REXLDR (see there), or REXLDR itself */
+static void prep_file(const char *ldr, char *out)
+{
+    int n = lstrlenA(ldr);
+    lstrcpyA(out, ldr);
+    while (n > 0 && ldr[n - 1] != '\\') n--;
+    if (n + 12 < MAX_PATH) lstrcpyA(out + n, "REXPREP.TXT");
+    if (GetFileAttributesA(out) == 0xFFFFFFFFUL) lstrcpyA(out, ldr);
+}
 static void follow_prep_a(const char *file)
 {
     char ldr[MAX_PATH], win[MAX_PATH];
@@ -2017,16 +2104,18 @@ static void follow_prep_a(const char *file)
     {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
          * newer than REXLDR itself): no need to start it again */
         char mark[MAX_PATH]; int k = lstrlenA(file);
-        WIN32_FILE_ATTRIBUTE_DATA a, b;
-        typedef BOOL (WINAPI *GFAE)(LPCSTR, int, void *);
-        static GFAE gfae; static int got;
-        if (!got) { got = 1; gfae = (GFAE)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetFileAttributesExA"); }
         while (k > 0 && file[k - 1] != '\\') k--;
-        if (gfae && k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
-            char b2[MAX_PATH];
+        if (k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
+            char b2[MAX_PATH]; WIN32_FIND_DATAA a; HANDLE h; static FILETIME lt; static int got;
             memcpy(b2, file, (size_t)k); lstrcpyA(b2 + k, "_REX\\"); lstrcatA(b2, file + k);
             rexl_mark83(b2, "NP", mark, MAX_PATH);
-            if (gfae(mark, 0, &a) && gfae(ldr, 0, &b) && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) >= 0) return;
+            /* (GetFileAttributesEx came with NT 4.0: asked for, it was never
+             * there on NT 3.x and the marks were not looked at) */
+            if (!got) { char rf[MAX_PATH]; prep_file(ldr, rf); h = FindFirstFileA(rf, &a); if (h != INVALID_HANDLE_VALUE) { FindClose(h); lt = a.ftLastWriteTime; got = 1; } }
+            if (got && mark[0] && (h = FindFirstFileA(mark, &a)) != INVALID_HANDLE_VALUE) {
+                FindClose(h);
+                if (CompareFileTime(&a.ftLastWriteTime, &lt) >= 0) { SetLastError(e); return; }
+            }
         }
     }
     code = run_ldr("/PREP", file);
@@ -2050,9 +2139,8 @@ __declspec(dllexport) int WINAPI RexMixedImage(const char *file, int prepared, c
     int k = lstrlenA(file);
     if (k + 6 >= MAX_PATH) return 0;
     if (prepared) {                                      /* by this RetroExtender, or by an older one? */
-        char sh[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h1, h2; int n = (int)GetEnvironmentVariableA("REX_LDR", sh, MAX_PATH - 12);
-        while (n > 0 && sh[n - 1] != '\\') n--;
-        lstrcpyA(sh + n, "REXSHIM.DLL");
+        char ld[MAX_PATH], sh[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h1, h2;
+        ld[0] = 0; GetEnvironmentVariableA("REX_LDR", ld, MAX_PATH); prep_file(ld, sh);
         h1 = FindFirstFileA(file, &a); h2 = FindFirstFileA(sh, &b);
         if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) < 0) prepared = 0;
         if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
@@ -2095,15 +2183,73 @@ static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
     if (SearchPathA(NULL, tok, ".exe", MAX_PATH, out, &fp)) return 1;
     return GetFullPathNameA(tok, MAX_PATH, out, &fp) != 0 && GetFileAttributesA(out) != 0xFFFFFFFFUL;
 }
-static void follow_child_w(LPCWSTR app, LPCWSTR cmd)
+/* a child that is this very program (a browser's processes): running, so
+ * prepared; and up to date, or REXCORE would have sent the start through
+ * REXLDR - no need to ask it for each of them */
+static int own_child(const char *f)
+{
+    static char own[MAX_PATH];
+    if (!own[0] && !GetModuleFileNameA(NULL, own, MAX_PATH)) return 0;
+    return !lstrcmpiA(own, f) && has_rex_sec(f) == 1 && !older_rex(f);
+}
+/* ---- a child of the same program comes first while it starts --------------
+ * Measured on NT 3.1 with Firefox 115 ESR: a content process was created while
+ * the browser process kept the only processor busy with threads of its own; the
+ * child's first instruction ran 8.4 s later.  Firefox gives a new process 10 s
+ * to connect to its pipe (ProcessConnection in ipc_channel_win.cc), then closes
+ * the pipe: "Your tab just crashed", or no add-ons.  NT 3.x runs the program in
+ * front at a higher base priority (9 against 7, measured); newer systems give
+ * it a longer time slice only, so a child is never left out there.
+ * On NT 3.x such a child is therefore created in the high priority class.  It
+ * goes back to the normal one as soon as it has opened a named pipe (REXSHIM
+ * calls RexStarted), after 10 s at the latest.  An event named after the
+ * program tells the child that the class was set here and not by a user. */
+static LONG g_first;
+static int first_name(char *o)
+{
+    char own[MAX_PATH]; DWORD h = 5381; int i;
+    if (!GetModuleFileNameA(NULL, own, MAX_PATH)) return 0;
+    for (i = 0; own[i]; i++) h = h * 33 + (BYTE)(own[i] >= 'a' && own[i] <= 'z' ? own[i] - 32 : own[i]);
+    wsprintfA(o, "REXFIRST%08lX", h);
+    return 1;
+}
+static DWORD first_flags(const char *f, DWORD flags)
+{
+    static HANDLE ev; char n[24];
+    if (!nt3x() || (flags & (NORMAL_PRIORITY_CLASS | IDLE_PRIORITY_CLASS | HIGH_PRIORITY_CLASS | REALTIME_PRIORITY_CLASS |
+                             0x4000 /* below normal */ | 0x8000 /* above normal */)) || !own_child(f)) return flags;
+    if (!ev && first_name(n)) ev = CreateEventA(NULL, TRUE, FALSE, n);        /* there as long as this process is */
+    return ev ? flags | HIGH_PRIORITY_CLASS : flags;
+}
+void WINAPI RexStarted(void)
+{
+    if (!g_first || !InterlockedExchange(&g_first, 0)) return;
+    if (GetPriorityClass(GetCurrentProcess()) == HIGH_PRIORITY_CLASS)         /* else: the program has chosen one itself */
+        SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+    rexc_trace("started: normal priority again", "", 0, 0);
+}
+static DWORD WINAPI first_limit(LPVOID p) { (void)p; Sleep(10000); RexStarted(); return 0; }
+static void first_init(void)
+{
+    char n[24]; HANDLE e; DWORD id;
+    if (!nt3x() || GetPriorityClass(GetCurrentProcess()) != HIGH_PRIORITY_CLASS || !first_name(n)) return;
+    if (!(e = OpenEventA(SYNCHRONIZE, FALSE, n))) return;
+    CloseHandle(e);
+    g_first = 1;
+    if ((e = CreateThread(NULL, 0, first_limit, NULL, 0, &id)) != NULL) CloseHandle(e);
+    else RexStarted();
+}
+static DWORD follow_child_w(LPCWSTR app, LPCWSTR cmd, DWORD flags)
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH];
-    if (!follow_on()) return;
+    if (!follow_on()) return flags;
     a[0] = c[0] = 0;
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
     if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, sizeof c, NULL, NULL);
     c[sizeof c - 1] = 0;
-    if (child_exe_a(app ? a : NULL, c, f)) follow_prep_a(f);
+    if (!child_exe_a(app ? a : NULL, c, f)) return flags;
+    if (!own_child(f)) follow_prep_a(f);
+    return first_flags(f, flags);
 }
 /* a DLL that did not load: prepare it and say whether to try again */
 static int follow_dll_a(LPCSTR name)
@@ -2221,6 +2367,35 @@ static int norunas(void)
     DWORD v = GetVersion();
     return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;
 }
+/* the file, its folder and what a system program gets, in short form on NT
+ * 3.1's FAT drives: SHELL32 knows no long names (measured: IrfanView's setup
+ * could not start "C:\Program Files\IrfanView\i_view32.exe", error 123) */
+typedef struct { char f[MAX_PATH * 2], d[MAX_PATH * 2], p[2048]; } SHL_A;
+typedef struct { WCHAR f[MAX_PATH * 2], d[MAX_PATH * 2], p[2048]; } SHL_W;
+static void shl_a(SHL_A *b, LPCSTR *file, LPCSTR *dir, LPCSTR *params)
+{
+    LPCSTR prog = *file;
+    if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p;
+    if (*file && lfn_a(*file, b->f)) *file = b->f;
+    if (*dir && lfn_a(*dir, b->d)) *dir = b->d;
+}
+static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
+{
+    SHL_A *a; char f[MAX_PATH * 2], d[MAX_PATH * 2], *p; LPCSTR pf = NULL, pd = NULL, pp = NULL; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return;
+    a = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *a); p = (char *)HeapAlloc(GetProcessHeap(), 0, 4096);
+    if (a && p) {
+        if (*file && WideCharToMultiByte(CP_ACP, 0, *file, -1, f, sizeof f, NULL, NULL)) pf = f;
+        if (*dir && WideCharToMultiByte(CP_ACP, 0, *dir, -1, d, sizeof d, NULL, NULL)) pd = d;
+        if (*params && WideCharToMultiByte(CP_ACP, 0, *params, -1, p, 4096, NULL, NULL)) pp = p;
+        shl_a(a, &pf, &pd, &pp);
+        if (pf == a->f && MultiByteToWideChar(CP_ACP, 0, a->f, -1, b->f, MAX_PATH * 2)) *file = b->f;
+        if (pd == a->d && MultiByteToWideChar(CP_ACP, 0, a->d, -1, b->d, MAX_PATH * 2)) *dir = b->d;
+        if (pp == a->p && MultiByteToWideChar(CP_ACP, 0, a->p, -1, b->p, 2048)) *params = b->p;
+    }
+    if (a) HeapFree(GetProcessHeap(), 0, a);
+    if (p) HeapFree(GetProcessHeap(), 0, p);
+}
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
@@ -2228,6 +2403,17 @@ BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
     if (e && e->cb >= sizeof *e && e->verb && !lstrcmpiW(e->verb, L"runas") && norunas()) e->verb = NULL;
     if (e && e->cb >= sizeof *e) follow_shell_w(e->verb, e->file, e->dir);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if (e && e->cb >= sizeof *e) {
+        SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
+        if (b) {
+            LPCWSTR f = e->file, d = e->dir, p = e->params; BOOL r;
+            shl_w(b, &e->file, &e->dir, &e->params);
+            r = real(e);
+            e->file = f; e->dir = d; e->params = p;
+            { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
+            return r;
+        }
+    }
     return real(e);
 }
 BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
@@ -2237,6 +2423,17 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
     if (e && e->cb >= sizeof *e && e->verb && !lstrcmpiA(e->verb, "runas") && norunas()) e->verb = NULL;
     if (e && e->cb >= sizeof *e) follow_shell_a(e->verb, e->file, e->dir);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if (e && e->cb >= sizeof *e) {
+        SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
+        if (b) {
+            LPCSTR f = e->file, d = e->dir, p = e->params; BOOL r;
+            shl_a(b, &e->file, &e->dir, &e->params);
+            r = real(e);
+            e->file = f; e->dir = d; e->params = p;
+            { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
+            return r;
+        }
+    }
     return real(e);
 }
 HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR params, LPCWSTR dir, INT show)
@@ -2247,7 +2444,11 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
     follow_shell_w(verb, file, dir);
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     {
-        HINSTANCE r = real(h, verb, file, params, dir, show);
+        SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); LPCWSTR f0 = file; HINSTANCE r;
+        if (b) shl_w(b, &file, &dir, &params);
+        r = real(h, verb, file, params, dir, show);
+        file = f0;
+        if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
         if ((INT_PTR)r <= 32) {
             char a[MAX_PATH]; a[0] = 0;
             if (file) WideCharToMultiByte(CP_ACP, 0, file, -1, a, MAX_PATH, NULL, NULL);
@@ -2263,7 +2464,13 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
     if (verb && !lstrcmpiA(verb, "runas") && norunas()) verb = NULL;
     follow_shell_a(verb, file, dir);
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
-    return real(h, verb, file, params, dir, show);
+    {
+        SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); HINSTANCE r;
+        if (b) shl_a(b, &file, &dir, &params);
+        r = real(h, verb, file, params, dir, show);
+        if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
+        return r;
+    }
 }
 BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2321,7 +2528,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             if (child_exe_a(app ? ca : NULL, cc, ce) && winshadow_a(ce, shb) == shb &&
                 MultiByteToWideChar(CP_ACP, 0, shb, -1, wsh, MAX_PATH)) app = wsh;
         }
-        follow_child_w(app, cmd);
+        flags = follow_child_w(app, cmd, flags);
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
         {
             static WCHAR fcmd[2048]; HANDLE rd = NULL, nul = NULL; STARTUPINFOW fsi;
@@ -2494,6 +2701,8 @@ static void pre_free(PRE *p);
 static HMODULE rt_dll(const char *base)
 {
     char src[MAX_PATH], own[MAX_PATH], ini[MAX_PATH], key[160], fn[40]; int k; HMODULE m; DWORD e; PRE pre;
+    /* where the system has a COMCTL32 of its own (NT 3.x) the runtime's goes by this name (rexldr.c) */
+    const char *file = !lstrcmpiA(base, "RXCOMCTL.DLL") ? "COMCTL32.DLL" : base;
     k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 80);
     if (k <= 0 || k >= MAX_PATH - 80) return NULL;
     while (k > 0 && own[k - 1] != '\\') k--;
@@ -2501,10 +2710,10 @@ static HMODULE rt_dll(const char *base)
     lstrcpyA(ini, own); lstrcatA(ini, "ROSRT\\ROSRT.INI");
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL) return NULL;
     GetPrivateProfileStringA("file", base, base, fn, sizeof fn, ini);        /* (windowscodecs.dll is WINCODEC.DLL) */
-    lstrcpyA(src, own); lstrcatA(src, "ROSRT\\"); lstrcatA(src, fn);
+    lstrcpyA(src, own); lstrcatA(src, "ROSRT\\"); lstrcatA(src, file == base ? fn : file);
     if (GetFileAttributesA(src) == 0xFFFFFFFFUL) return NULL;
     lstrcatA(own, "RT\\"); lstrcatA(own, fn);
-    if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", base); rexc_trace("REXLDR /RT", base, c, 0); }
+    if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
     if (GetFileAttributesA(own) == 0xFFFFFFFFUL) return NULL;
     alt_path(own); pre.n = 0; pre_deps(own, &pre, 0);
     m = LoadLibraryExA(own, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);
@@ -2552,10 +2761,16 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
     { char pre[16]; for (i = 0; i < 15 && base[i]; i++) pre[i] = base[i]; pre[i] = 0;      /* (NT 3.1 has no lstrcpyn) */
       if (i >= 15) {
           pre[15] = 0;
-          if (ll_same(pre, "api-ms-win-crt-")) { HMODULE u = GetModuleHandleA("ucrtbase.dll"); if (!u) u = ll("ucrtbase.dll"); if (u) return u; }
+          if (ll_same(pre, "api-ms-win-crt-")) {
+              HMODULE u = GetModuleHandleA("ucrtbase.dll"), v;
+              if (!u) return ll("ucrtbase.dll");
+              if (GetModuleFileNameA(u, sys, MAX_PATH) && (v = ll(sys)) != NULL && v != u) FreeLibrary(v);     /* one more reference: the caller may free it */
+              return u;
+          }
       }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
-          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; } }
+          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
+          if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
@@ -2903,10 +3118,28 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_w(name, h, f); em_off(o); return m; }
+/* The file of an API set (api-ms-win-crt-runtime-l1-1-0.dll beside a program):
+ * forwarders only, no code.  NT 3.1 does not load such a file (ERROR_BAD_EXE_
+ * FORMAT, measured with Firefox 115's) - there the DLL it stands for is given
+ * at once, elsewhere when the file did not load.  Asked by the name the program
+ * used: on NT 3.1's FAT the file itself is called API-M~17.DLL. */
+static int api_set_a(LPCSTR n)
+{
+    LPCSTR b;
+    if (!n) return 0;
+    for (b = n; *n; n++) if (*n == '\\' || *n == '/' || *n == ':') b = n + 1;
+    return !rexl_strnicmp(b, "api-ms-win-", 11) || !rexl_strnicmp(b, "ext-ms-win-", 11);
+}
+static HMODULE api_set_31(LPCSTR asked, DWORD f)
+{
+    DWORD v = GetVersion();
+    return !(f & 0x62) && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && api_set_a(asked) ? ll_standin(asked, f) : NULL;
+}
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
-    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
+    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; LPCSTR asked = name; HMODULE as = api_set_31(name, f);
+    if (as) return as;
     if (!real) real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (name && (f & 0x62) && data_own()) {                 /* as a data file, on a system that loads it for good (rexdata.h) */
@@ -2945,7 +3178,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
-        if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
+        if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
@@ -2988,7 +3221,10 @@ BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return data_free(m) ? TRUE : FreeLibra
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
-    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
+    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; char asked[MAX_PATH]; HMODULE as; int an0 = 0;
+    while (name && name[an0] && name[an0] < 128 && an0 < MAX_PATH - 1) { asked[an0] = (char)name[an0]; an0++; }     /* (see the A form) */
+    asked[name && !name[an0] ? an0 : 0] = 0;
+    if ((as = api_set_31(asked, f)) != NULL) return as;
     pre.n = 0;
     if (!real) {
         if (GetVersion() & 0x80000000UL) {
@@ -3084,7 +3320,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 }
             }
             pre_free(&pre);
-            if (!r && !name[k]) r = ll_standin(a8, f2);
+            if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
         }
         pre_free(&pre);
@@ -3294,6 +3530,10 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
     if (!real) real = (REX_VA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "VirtualAlloc");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     r = real(a, n, type, prot);
+    /* MEM_WRITE_WATCH ("which pages were written", Windows XP) and
+     * MEM_TOP_DOWN: a system that does not know such a flag refuses the
+     * whole call (GetWriteWatch then names every page, shimapi170.c) */
+    if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: the pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows */
@@ -4018,17 +4258,74 @@ LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWO
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegCreateKeyExA(HKEY k, LPCSTR sub, DWORD res, LPSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, k, sub, res, cls, opt, sam, sa, out, disp); }
+/* Installers ask the registry whether the Visual C++ runtime they need is
+ * there and otherwise want to download it, or stop (Winamp 5.92: "will not run
+ * until you install the required Microsoft VS2019 runtime").  RetroExtender
+ * puts the runtimes of its VCRT folder beside every program that uses them,
+ * so where the system has no such key, the program finds one that names what
+ * VCRT holds.  It is a key of RetroExtender's own; nothing is written under
+ * Microsoft's.  dev: the "Servicing" form (Install), else Installed. */
+static const struct { const char *key; int dev; WORD v[4]; } VCK[] = {
+    { "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x86", 0, { 14, 52, 37029, 0 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\14.0\\RuntimeMinimum", 1, { 14, 52, 37029, 0 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\14.0\\RuntimeAdditional", 1, { 14, 52, 37029, 0 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\12.0\\VC\\Runtimes\\x86", 0, { 12, 0, 40664, 0 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\12.0\\RuntimeMinimum", 1, { 12, 0, 40664, 0 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\11.0\\VC\\Runtimes\\x86", 0, { 11, 0, 61135, 400 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\11.0\\RuntimeMinimum", 1, { 11, 0, 61135, 400 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\10.0\\VC\\VCRedist\\x86", 0, { 10, 0, 40219, 473 } },
+    { "SOFTWARE\\Microsoft\\VisualStudio\\10.0\\VC\\Runtimes\\x86", 0, { 10, 0, 40219, 473 } },
+    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\9.0\\RED\\1033", 1, { 9, 0, 30729, 7523 } }
+};
+static LONG vc_key(LONG r0, HKEY k, const char *sub, PHKEY out)
+{
+    char t[200], f[MAX_PATH], own[80]; int i, n; HKEY h; DWORD d;
+    static const char *const nm[4] = { "Major", "Minor", "Bld", "Rbld" };
+    if ((r0 != ERROR_FILE_NOT_FOUND && r0 != ERROR_PATH_NOT_FOUND) || k != HKEY_LOCAL_MACHINE || !sub || !out) return r0;
+    while (*sub == '\\') sub++;
+    if (rexl_strnicmp(sub, "SOFTWARE\\", 9)) return r0;
+    lstrcpyA(t, "SOFTWARE\\"); n = 9;
+    if (!rexl_strnicmp(sub + 9, "Wow6432Node\\", 12)) sub += 12;
+    for (i = 9; sub[i] && n < 198; i++) t[n++] = sub[i];
+    while (n && t[n - 1] == '\\') n--;
+    t[n] = 0;
+    for (i = 0; i < (int)(sizeof VCK / sizeof VCK[0]); i++) if (!lstrcmpiA(t, VCK[i].key)) break;
+    if (i == (int)(sizeof VCK / sizeof VCK[0])) return r0;
+    n = (int)GetEnvironmentVariableA("REX_LDR", f, MAX_PATH - 16);
+    if (n <= 0 || n >= MAX_PATH - 16) return r0;
+    while (n > 0 && f[n - 1] != '\\') n--;
+    lstrcpyA(f + n, "VCRT\\VCRT.INI");
+    if (GetFileAttributesA(f) == 0xFFFFFFFFUL) return r0;             /* this RetroExtender came without them */
+    wsprintfA(own, "Software\\RetroExtender\\Runtimes\\%s%d", VCK[i].dev ? "Servicing" : "VC", (int)VCK[i].v[0] * 10 + (i & 1));
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, own, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &d) != ERROR_SUCCESS) return r0;
+    d = 1; RegSetValueExA(h, VCK[i].dev ? "Install" : "Installed", 0, REG_DWORD, (const BYTE *)&d, 4);
+    if (VCK[i].dev) { RegSetValueExA(h, "SP", 0, REG_DWORD, (const BYTE *)&d, 4); wsprintfA(t, "%d.%d.%d", (int)VCK[i].v[0], (int)VCK[i].v[1], (int)VCK[i].v[2]); }
+    else wsprintfA(t, VCK[i].v[0] >= 14 ? "v%d.%d.%d.%02d" : "v%d.%d.%d.%d", (int)VCK[i].v[0], (int)VCK[i].v[1], (int)VCK[i].v[2], (int)VCK[i].v[3]);
+    RegSetValueExA(h, "Version", 0, REG_SZ, (const BYTE *)t, (DWORD)lstrlenA(t) + 1);
+    if (!VCK[i].dev) for (n = 0; n < 4; n++) { d = VCK[i].v[n]; RegSetValueExA(h, nm[n], 0, REG_DWORD, (const BYTE *)&d, 4); }
+    rexc_trace("Visual C++ runtime: RetroExtender's", VCK[i].key, VCK[i].v[0], VCK[i].v[1]);
+    *out = h;
+    return ERROR_SUCCESS;
+}
+static LONG vc_key_w(LONG r0, HKEY k, LPCWSTR sub, PHKEY out)
+{
+    char a[200]; int i;
+    if ((r0 != ERROR_FILE_NOT_FOUND && r0 != ERROR_PATH_NOT_FOUND) || k != HKEY_LOCAL_MACHINE || !sub) return r0;
+    for (i = 0; i < 199 && sub[i]; i++) { if (sub[i] >= 128) return r0; a[i] = (char)sub[i]; }
+    a[i] = 0;
+    return sub[i] ? r0 : vc_key(r0, k, a, out);
+}
 LONG WINAPI rexc_RegOpenKeyExW(HKEY k, LPCWSTR sub, DWORD opt, REGSAM sam, PHKEY out)
 {
     static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1);
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out);
+    return vc_key_w(real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, out);
 }
 LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY out)
 {
     static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0);
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out);
+    return vc_key(real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, out);
 }
 
 /* CoCreateInstance: COM classes of newer Windows versions that REXSHIM
@@ -4069,6 +4366,7 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "GetProcAddress",          (FARPROC)rexc_GetProcAddress },
     { "CreateProcessW",          (FARPROC)rexc_CreateProcessW },
     { "CreateProcessA",          (FARPROC)rexc_CreateProcessA },
+    { "WinExec",                 (FARPROC)rexc_WinExec },
     { "ShellExecuteExW",         (FARPROC)rexc_ShellExecuteExW },
     { "ShellExecuteExA",         (FARPROC)rexc_ShellExecuteExA },
     { "ShellExecuteW",           (FARPROC)rexc_ShellExecuteW },

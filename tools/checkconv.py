@@ -23,6 +23,12 @@ LIBS = "/usr/i686-w64-mingw32/lib"
 # functions with a variable argument list that the import library names @0:
 # cdecl in the SDK headers (WINAPIV), on every Windows
 VARARGS = {"ShellMessageBoxA", "ShellMessageBoxW", "TraceMessage"}
+# stdcall by the SDK headers (WINOLEAPI), but without "@N" in mingw-w64's import library
+UNMARKED = {"CoIncrementMTAUsage", "CoDecrementMTAUsage"}
+
+# where the import library is wrong: rtutils.h declares four arguments, and
+# MDIINK.DLL of Office 2007 pushes four and leaves them to the function
+CORRECT = {"TraceVprintfExA": 16, "TraceVprintfExW": 16}
 
 
 def expected():
@@ -67,12 +73,12 @@ def main():
             if sym not in have:
                 continue
             n = have[sym]
-            if name in VARARGS and n < 0:
+            if (name in VARARGS and n < 0) or CORRECT.get(name) == n:
                 continue
             if name in std and n not in std[name]:
                 print("%s: %s is %s, the system's takes %s bytes" % (tag, name, "cdecl" if n < 0 else "stdcall@%d" % n, "/".join(map(str, sorted(std[name])))))
                 bad += 1
-            elif name in cd and name not in std and n > 0:
+            elif name in cd and name not in std and name not in UNMARKED and n > 0:
                 print("%s: %s is stdcall@%d, the system's is cdecl" % (tag, name, n))
                 bad += 1
     print("checkconv: %d mismatch(es)" % bad)

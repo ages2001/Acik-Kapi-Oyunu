@@ -1469,6 +1469,56 @@ int rexpe_redirect_dll(const char *infile, const char *outfile,
     return rc;
 }
 
+/* A DLL without a relocation table that is not marked as stripped of one: the
+ * linkers from Visual C++ 2002 on write that for a DLL of resources only, in
+ * which nothing needs relocating.  NT 3.1's loader takes the missing table for
+ * "cannot be moved": when the preferred address is taken (0x400000, the
+ * program's own, is these DLLs' usual one) it refuses the DLL with
+ * STATUS_INVALID_IMAGE_FORMAT, error 193 (measured, and read in NTDLL). */
+int rexpe_no_fixups(const char *path)
+{
+    PEV v; int r;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return 0;
+    r = (v.fh->Characteristics & 0x2001) == 0x2000 && v.nrva > 5 && !v.dd[5].VirtualAddress;
+    pe_close(&v);
+    return r;
+}
+
+/* A section named .rex without imports in it: the sign that a file was changed,
+ * for one that has none to redirect - whoever reads the file gets the original
+ * then (shimapi167.c) and an update of RetroExtender starts from that.
+ * fixups: with an empty relocation table (one block that names nothing), what
+ * the linkers of the nineties wrote for a DLL of resources, see above.
+ * path is the changed copy of orig, the latter as long as the former. */
+int rexpe_mark(const char *path, const char *orig, int fixups)
+{
+    PEV v; int rc, s; u32 end = 0, raw, rawsz, data[5]; SECH ns;
+    rc = pe_open(path, &v, NULL, 0);
+    if (rc != REXPE_OK) return rc;
+    if (v.headers_end + sizeof(SECH) > v.sizeofheaders) { pe_close(&v); return REXPE_ERR_NOROOM; }
+    for (s = 0; s < v.nsec; s++) {
+        u32 e = v.sec[s].VirtualAddress + (v.sec[s].VirtualSize ? v.sec[s].VirtualSize : v.sec[s].SizeOfRawData);
+        if (e > end) end = e;
+    }
+    end = alignup(end, v.secalign);
+    rawsz = v.filealign ? v.filealign : 0x200;
+    raw = alignup((u32)v.size, rawsz);
+    memset(&ns, 0, sizeof ns);
+    memcpy(ns.Name, ".rex\0\0\0\0", 8);
+    ns.VirtualSize = sizeof data; ns.VirtualAddress = end; ns.SizeOfRawData = rawsz; ns.PointerToRawData = raw;
+    ns.Characteristics = SCN_IDATA | SCN_READ;
+    memcpy((u8 *)(v.sec + v.nsec), &ns, sizeof ns);
+    v.fh->NumberOfSections = (u16)(v.nsec + 1);
+    *(u32 *)(v.opt + v.sizeofimage_off) = alignup(end + sizeof data, v.secalign);
+    memset(data, 0, sizeof data);
+    memcpy(data, "REX", 4);
+    data[2] = end; data[3] = 12;                 /* page, size of the block; two entries of type 0 (nothing) follow */
+    if (fixups && v.nrva > 5) { v.dd[5].VirtualAddress = end + 8; v.dd[5].Size = 12; }
+    rc = pe_put(&v, orig, path, raw, data, sizeof data, rawsz);
+    pe_close(&v);
+    return rc;
+}
+
 int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
 {
     PEV v; int rc; u16 *maj, *min; u32 lf, *keep, *res; FILE *of;
@@ -2078,6 +2128,45 @@ char *rexpe_import_dlls(const char *path)
         IMPD *d = (IMPD *)(v.base + io + (long)k * (long)sizeof(IMPD)); long no;
         if (!d->Name && !d->FirstThunk) break;
         if ((no = rva2off(&v, d->Name)) >= 0) { size_t L = strlen((const char *)(v.base + no)) + 1; memcpy(w, v.base + no, L); w += L; }
+    }
+    *w = 0;
+done:
+    pe_close(&v);
+    return out;
+}
+
+/* the functions it imports from one of them: "name\0#12\0\0" (an ordinal as
+ * '#' and its number; malloc, NULL when it does not import that DLL) */
+char *rexpe_import_names(const char *path, const char *dll)
+{
+    PEV v; long io, no, to; u32 tot = 1, k, j, sz; char *out = NULL, *w = NULL; int pass, hit = 0;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return NULL;
+    if (v.nrva < 2 || !v.dd[1].VirtualAddress || (io = rva2off(&v, v.dd[1].VirtualAddress)) < 0) goto done;
+    sz = v.is64 ? 8 : 4;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass) { if (!hit || (out = (char *)malloc(tot)) == NULL) goto done; w = out; }
+        for (k = 0; ; k++) {
+            IMPD *d = (IMPD *)(v.base + io + (long)k * (long)sizeof(IMPD));
+            if (!d->Name && !d->FirstThunk) break;
+            if ((no = rva2off(&v, d->Name)) < 0 || !ieq((const char *)(v.base + no), dll)) continue;
+            hit = 1;
+            if ((to = rva2off(&v, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk)) < 0) continue;
+            for (j = 0; to + (long)((j + 1) * sz) <= v.size; j++) {
+                u32 lo = *(u32 *)(v.base + to + j * sz), hi = v.is64 ? *(u32 *)(v.base + to + j * sz + 4) : 0;
+                char num[16]; const char *n; u32 L;
+                if (!lo && !hi) break;
+                if ((v.is64 ? hi : lo) & 0x80000000UL) {
+                    u32 o = lo & 0xFFFF; int q = 15;
+                    num[q] = 0; do { num[--q] = (char)('0' + o % 10); o /= 10; } while (o);
+                    num[--q] = '#'; n = num + q;
+                } else {
+                    if ((no = rva2off(&v, lo)) < 0) continue;
+                    n = (const char *)(v.base + no + 2);
+                }
+                L = (u32)strlen(n) + 1;
+                if (pass) { memcpy(w, n, L); w += L; } else tot += L;
+            }
+        }
     }
     *w = 0;
 done:

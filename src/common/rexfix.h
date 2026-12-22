@@ -1,0 +1,49 @@
+/*
+ * rexfix.h - functions a system has but answers otherwise than the later ones
+ * by ages2001
+ *
+ * One table for both sides: REXLDR / REXSETUP bind a program's import of such a
+ * function to REXSHIM on the systems named (rexhost.h, rexh_lacks), and
+ * REXCORE's GetProcAddress gives REXSHIM's there (RexWantsOverride,
+ * shimapi17.c).  Each entry was measured, by Wine's conformance tests or by a
+ * probe of src/test (docs/WINETEST.md says what differs).
+ */
+#ifndef REXFIX_H
+#define REXFIX_H
+
+#define FX_NT31  0x01
+#define FX_NT35  0x02
+#define FX_NT351 0x04
+#define FX_NT4   0x08
+#define FX_W95   0x10
+#define FX_W98   0x20                                    /* 98 and ME */
+#define FX_W2K   0x40
+#define FX_XP    0x80
+#define FX_NT3   (FX_NT31 | FX_NT35 | FX_NT351)
+#define FX_OLDNT (FX_NT3 | FX_NT4)
+#define FX_9X    (FX_W95 | FX_W98)
+
+static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
+    /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
+    { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    { 0, 0 }
+};
+static int rexfix_system(void)
+{
+    static int me = 0; DWORD v; int a, b;
+    if (me) return me;
+    v = GetVersion(); a = LOBYTE(LOWORD(v)); b = HIBYTE(LOWORD(v));
+    if (v & 0x80000000UL) me = a == 4 && b < 10 ? FX_W95 : FX_W98;
+    else if (a == 3) me = b < 50 ? FX_NT31 : b < 51 ? FX_NT35 : FX_NT351;
+    else if (a == 4) me = FX_NT4;
+    else if (a == 5 && b == 0) me = FX_W2K;
+    else me = FX_XP;
+    return me;
+}
+static int rexfix(const char *fn)
+{
+    int i, me = rexfix_system();
+    for (i = 0; REX_FIXES[i].fn; i++) if ((REX_FIXES[i].on & me) && !rexl_ncmp(fn, REX_FIXES[i].fn)) return 1;
+    return 0;
+}
+#endif

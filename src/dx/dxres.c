@@ -43,6 +43,7 @@ static void destroy(RXOBJ *o)
         break; }
     case RXO_VB: case RXO_IB: rx_free(((RXBUF *)o)->p); break;
     case RXO_DECL: rx_free(((RXDECL *)o)->e); break;
+    case RXO_VS: case RXO_PS: rx_sh_free((RXSH *)o); break;
     case RXO_SBLK: state_free(&((RXSBLK *)o)->s); break;
     case RXO_SWAP: for (i = 0; i < 4; i++) rx_bind((RXOBJ **)&((RXSWAP *)o)->bb[i], NULL); break;
     default: break;
@@ -233,6 +234,14 @@ RXBUF *rx_buf(RXDEV *d, int type, UINT size, DWORD usage, DWORD fvf, DWORD fmt, 
     return b;
 }
 
+RXDECL *rx_decl(RXDEV *d, const D3DVERTEXELEMENT9 *e, int n, DWORD fvf, const void *vt)
+{
+    RXDECL *v = (RXDECL *)rx_obj(sizeof *v, RXO_DECL, d, vt); if (!v) return NULL;
+    v->e = (D3DVERTEXELEMENT9 *)rx_alloc((n + 1) * sizeof *e); if (!v->e) { rx_release(v); return NULL; }
+    memcpy(v->e, e, n * sizeof *e); v->n = n; v->fvf = fvf;
+    return v;
+}
+
 /* ---- the device's state ------------------------------------------------------- */
 static const struct { BYTE n; BYTE f; float v; DWORD d; } g_def[] = {          /* what is not 0 at the start; f: v counts */
     { D3DRS_ZENABLE, 0, 0, 0 }, { D3DRS_FILLMODE, 0, 0, 3 }, { D3DRS_SHADEMODE, 0, 0, 2 }, { D3DRS_ZWRITEENABLE, 0, 0, 1 }, { D3DRS_LASTPIXEL, 0, 0, 1 },
@@ -270,6 +279,24 @@ void rx_state_init(RXDEV *d)
 void rx_rs(RXDEV *d, DWORD n, DWORD v) { if (n < 210) { ST->rs[n] = v; MARK(rs[n]); } }
 void rx_tss(RXDEV *d, DWORD s, DWORD n, DWORD v) { if (s < 8 && n < 33) { ST->tss[s][n] = v; MARK(tss[s][n]); } }
 void rx_smp(RXDEV *d, DWORD s, DWORD n, DWORD v) { if (s < RX_TEXS && n < 14) { ST->smp[s][n] = v; MARK(smp[s][n]); } }
+void rx_tss_smp(RXDEV *d, DWORD s, DWORD n, DWORD v)
+{
+    int old = d->ver < 8;                        /* version 6 and 7 have filter numbers of their own: mag 1 point 2 linear 3 and 4 cubic 5 anisotropic, mip 1 none 2 point 3 linear */
+    switch (n) {
+    case 12: if (old) { rx_smp(d, s, D3DSAMP_ADDRESSU, v); rx_smp(d, s, D3DSAMP_ADDRESSV, v); rx_tss(d, s, 13, v); rx_tss(d, s, 14, v); } break;
+    case 13: rx_smp(d, s, D3DSAMP_ADDRESSU, v); break;
+    case 14: rx_smp(d, s, D3DSAMP_ADDRESSV, v); break;
+    case 15: rx_smp(d, s, D3DSAMP_BORDERCOLOR, v); break;
+    case 16: rx_smp(d, s, D3DSAMP_MAGFILTER, old ? (v == 1 ? 1 : 2) : v); break;
+    case 17: rx_smp(d, s, D3DSAMP_MINFILTER, old ? (v == 1 ? 1 : 2) : v); break;
+    case 18: rx_smp(d, s, D3DSAMP_MIPFILTER, old && v ? v - 1 : v); break;
+    case 19: rx_smp(d, s, D3DSAMP_MIPMAPLODBIAS, v); break;
+    case 20: rx_smp(d, s, D3DSAMP_MAXMIPLEVEL, v); break;
+    case 21: rx_smp(d, s, D3DSAMP_MAXANISOTROPY, v); break;
+    case 25: if (!old) rx_smp(d, s, D3DSAMP_ADDRESSW, v); break;
+    default: break;
+    }
+}
 void rx_tex(RXDEV *d, DWORD s, RXT *t) { if (s < RX_TEXS) { rx_bind((RXOBJ **)&ST->tex[s], (RXOBJ *)t); MARK(tex[s]); } }
 int rx_xfi(DWORD st) { return st == 2 ? RXXF_VIEW : st == 3 ? RXXF_PROJ : st >= 16 && st < 24 ? RXXF_TEX + (int)st - 16 : st >= 256 && st < 512 ? RXXF_WORLD + (int)st - 256 : -1; }
 HRESULT rx_xf(RXDEV *d, DWORD st, const D3DMATRIX *m, int mul)
@@ -346,6 +373,7 @@ void rx_prepare(RXDEV *d)
     r->clip.left = (long)v->X; r->clip.top = (long)v->Y; r->clip.right = RX_MIN((long)(v->X + v->Width), r->rt->w); r->clip.bottom = RX_MIN((long)(v->Y + v->Height), r->rt->h);
     if (RS(D3DRS_SCISSORTESTENABLE)) { r->clip.left = RX_MAX(r->clip.left, s->sc.left); r->clip.top = RX_MAX(r->clip.top, s->sc.top); r->clip.right = RX_MIN(r->clip.right, s->sc.right); r->clip.bottom = RX_MIN(r->clip.bottom, s->sc.bottom); }
     r->ztest = RS(D3DRS_ZENABLE) && r->zb; r->zwrite = r->ztest && RS(D3DRS_ZWRITEENABLE); r->zfunc = (int)RS(D3DRS_ZFUNC); r->zbias = asf(RS(D3DRS_DEPTHBIAS)); r->zslope = asf(RS(D3DRS_SLOPESCALEDEPTHBIAS));
+    if (d->ver <= 8 && RS(47)) { r->zbias = (float)RS(47) * (-1.0f / 65536.0f); r->zslope = -(float)RS(47); }       /* D3DRS_ZBIAS, 0 to 16: that much nearer */
     r->stencil = RS(D3DRS_STENCILENABLE) && r->zb && d->ds->l->fmt == RXF_D24S8; r->twoside = RS(D3DRS_TWOSIDEDSTENCILMODE) != 0;
     for (i = 0; i < 2; i++) {
         int b = i ? D3DRS_CCW_STENCILFAIL : D3DRS_STENCILFAIL;
@@ -370,11 +398,16 @@ void rx_prepare(RXDEV *d)
         if (t[D3DTSS_COLOROP] <= 1) break;
         g->cop = (int)t[D3DTSS_COLOROP]; g->aop = (int)t[D3DTSS_ALPHAOP]; g->ca[0] = t[D3DTSS_COLORARG0]; g->ca[1] = t[D3DTSS_COLORARG1]; g->ca[2] = t[D3DTSS_COLORARG2];
         g->aa[0] = t[D3DTSS_ALPHAARG0]; g->aa[1] = t[D3DTSS_ALPHAARG1]; g->aa[2] = t[D3DTSS_ALPHAARG2]; g->k = t[D3DTSS_CONSTANT]; g->temp = (t[D3DTSS_RESULTARG] & 15) == 5;
+        if (!x) {                                /* no texture: what would read it passes on what comes in (measured with Wine, whose tests follow Windows) */
+            if (rx_takestex(g->cop, g->ca)) { g->cop = 2; g->ca[1] = 1; }
+            if (rx_takestex(g->aop, g->aa)) { g->aop = 2; g->aa[1] = 1; }
+        }
         g->same = g->cop == g->aop && g->ca[1] == g->aa[1] && (g->cop == 2 || g->ca[2] == g->aa[2]) && (g->cop < 25 || g->ca[0] == g->aa[0]) && !(g->cop >= 18 && g->cop <= 23);
         g->tex = x ? &x->x : NULL; g->mag = flt(q[D3DSAMP_MAGFILTER]); g->min = flt(q[D3DSAMP_MINFILTER]); g->mip = q[D3DSAMP_MIPFILTER] > 1 ? 2 : (int)q[D3DSAMP_MIPFILTER];
         g->au = (int)q[D3DSAMP_ADDRESSU]; g->av = (int)q[D3DSAMP_ADDRESSV]; g->border = q[D3DSAMP_BORDERCOLOR]; b = asf(q[D3DSAMP_MIPMAPLODBIAS]); g->bias16 = b > 15 ? 240 : b < -15 ? -240 : rx_f2i(b * 16.0f);
         g->top = RX_MAX((int)q[D3DSAMP_MAXMIPLEVEL], x ? x->lod : 0);
-        if (x && x->x.fmt == RXF_P8) { x->x.pal = d->palx; if (x->agf != 0x10000UL + d->palseq) { int f, l; x->agf = 0x10000UL + d->palseq; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
+        g->ckey = x && x->x.keyed;
+        if (x && x->x.fmt == RXF_P8 && d->ver >= 8) { x->x.pal = d->palx; if (x->agf != 0x10000UL + d->palseq) { int f, l; x->agf = 0x10000UL + d->palseq; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
         r->proj[i] = (t[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
         /* two textures at the same coordinates: interpolated once */
         g->set = i;
@@ -558,6 +591,61 @@ HRESULT rx_dev_reset(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *svt)
     if (d->rec) { RXSBLK *b = d->rec; d->rec = NULL; rx_release(b); }
     return targets(d, svt);
 }
+/* ---- what the two front ends (d3d8.c, d3d9.c) have in common ------------------------ */
+HRESULT rx_front(RXDEV *d, RXSURF *s)        /* the picture on the screen, as a program would photograph it */
+{
+    RXIMG a, b; RECT r; POINT p = { 0, 0 };
+    if (!s || s->l->fmt != RXF_A8R8G8B8 || s->pool != D3DPOOL_SYSTEMMEM) return D3DERR_INVALIDCALL;
+    a.bits = s->l->bits; a.pitch = s->l->pitch; a.w = s->l->w; a.h = s->l->h; a.fmt = RXF_X8R8G8B8; a.pal = NULL;
+    b.bits = d->sw->bb[0]->l->bits; b.pitch = d->sw->bb[0]->l->pitch; b.w = d->sw->w; b.h = d->sw->h; b.fmt = d->sw->fmt; b.pal = NULL;
+    if (d->sw->full) return rx_copy(&a, NULL, &b, NULL, RX_FLT_POINT) ? D3D_OK : D3DERR_INVALIDCALL;
+    rx_fill(&a, NULL, 0xFF000000UL); GetClientRect(d->sw->wnd, &r); ClientToScreen(d->sw->wnd, &p); OffsetRect(&r, p.x, p.y);        /* (the window's part of it) */
+    rx_copy(&a, &r, &b, NULL, RX_FLT_LINEAR);
+    return D3D_OK;
+}
+void rx_setgamma(RXDEV *d, const D3DGAMMARAMP *g)
+{
+    int i, same = 1;
+    if (!g) return;
+    for (i = 0; i < 256; i++) if ((g->red[i] >> 8) != i || (g->green[i] >> 8) != i || (g->blue[i] >> 8) != i) same = 0;
+    if (same) { rx_free(d->gamma); d->gamma = NULL; return; }
+    if (!d->gamma) d->gamma = (D3DGAMMARAMP *)rx_alloc(sizeof *g);
+    if (d->gamma) *d->gamma = *g;
+}
+HRESULT rx_validate(RXDEV *d)                    /* are the texture stages something that can be drawn? */
+{
+    int i;
+    if (d->s.ps) return D3D_OK;
+    for (i = 0; i < 8 && d->s.tss[i][D3DTSS_COLOROP] > 1; i++) {
+        DWORD a = d->s.tss[i][D3DTSS_COLOROP], b = d->s.tss[i][D3DTSS_ALPHAOP];
+        if (a == 17 || a == 22 || a == 23 || a > 26) return D3DERR_UNSUPPORTEDCOLOROPERATION;
+        if (b == 17 || b == 22 || b == 23 || b > 26) return D3DERR_UNSUPPORTEDALPHAOPERATION;
+    }
+    return D3D_OK;
+}
+HRESULT rx_setpal(RXDEV *d, UINT n, const PALETTEENTRY *e)
+{
+    if (!e || n >= 64) return D3DERR_INVALIDCALL;
+    if (!d->pals[n]) d->pals[n] = (PALETTEENTRY *)rx_alloc(1024);
+    if (!d->pals[n]) return E_OUTOFMEMORY;
+    memcpy(d->pals[n], e, 1024); if ((int)n == d->curpal) rx_palette(d, n);
+    return D3D_OK;
+}
+HRESULT rx_fvf(RXDEV *d, DWORD f, const void *vt)  /* a vertex format as the vertex declaration */
+{
+    D3DVERTEXELEMENT9 e[24]; int n; RXDECL *v; RXSTATE *s = ST;
+    if (s->decl && s->fvf == f && s->decl->fvf == f) { MARK(decl); return D3D_OK; }
+    n = rx_fvf_decl(f, e); if (!n) return D3DERR_INVALIDCALL;
+    v = rx_decl(d, e, n, f, vt); if (!v) return E_OUTOFMEMORY;
+    rx_bind((RXOBJ **)&s->decl, &v->o); s->fvf = f; MARK(decl); rx_release(v);
+    return D3D_OK;
+}
+void rx_state8(RXDEV *d)                         /* what Direct3D 8 begins with: filters and addressing among the texture stage states */
+{
+    int i;
+    for (i = 0; i < 8; i++) { DWORD *t = d->s.tss[i]; t[13] = t[14] = t[16] = t[17] = t[21] = t[25] = 1; }
+}
+
 static void rx_dev_free(RXDEV *d)
 {
     int i;

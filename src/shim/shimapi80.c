@@ -20,6 +20,17 @@
  *     push ebp / mov ebp,esp / push the 4 arguments / call proc /
  *     mov esp,ebp / pop ebp / ret 16
  *
+ * CallWindowProc through one of USER32's A/W translation handles
+ * (0xFFFFxxxx): WM_PAINT's wParam arrives as a number that is no DC (sent
+ * 00230014, received 005d0004, measured on NT 3.1 - the other messages with
+ * a DC are translated right).  The common controls draw into the DC they get
+ * there; Delphi's VCL paints every
+ * control that has others in it that way (BeginPaint, SaveDC, ExcludeClipRect,
+ * CallWindowProcA(.., WM_PAINT, dc, 0)), and its page controls and tool bars
+ * drew nothing (measured on NT 3.1: UltraISO's Configuration dialog without
+ * tabs; TABP).  REXSHIM's CallWindowProc remembers the DC, the thunk of the
+ * procedure at the other end puts it back.
+ *
  * RegisterClass / RegisterClassEx on Windows NT 3.x keep a class whose
  * hInstance is NULL under NULL; CreateWindowEx with the program's module
  * then does not find it (ERROR_CANNOT_FIND_WND_CLASS - Process Explorer 17
@@ -36,7 +47,8 @@
 #include "shimhost.h"
 #include "../common/rexlegacy.h"
 
-#define TH80 32                       /* bytes per thunk */
+#define TH80 64                       /* bytes per thunk */
+#define AT80 31                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -74,6 +86,30 @@ static int system80(ULONG_PTR a)
     return !lstrcmpiA(f, s);
 }
 
+/* WM_PAINT's DC on its way through CallWindowProc, one per thread that paints */
+static struct { HWND h; HDC dc; DWORD tid; } g_pdc80[8];
+static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - hwnd, msg, wParam, lParam at f + 2 */
+{
+    int i; DWORD t;
+    t = GetCurrentThreadId();
+    for (i = 0; i < 8; i++) if (g_pdc80[i].h == (HWND)f[2] && g_pdc80[i].tid == t) { f[4] = (ULONG_PTR)g_pdc80[i].dc; g_pdc80[i].h = NULL; return; }
+}
+static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
+{
+    LRESULT r; int i = 8;
+    if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {
+        lock80();
+        for (i = 0; i < 8 && g_pdc80[i].h; i++) ;
+        if (i < 8) { g_pdc80[i].tid = GetCurrentThreadId(); g_pdc80[i].dc = (HDC)w; g_pdc80[i].h = h; }
+        LeaveCriticalSection(&g_cs80);
+    }
+    r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
+    if (i < 8) g_pdc80[i].h = NULL;
+    return r;
+}
+REXAPI LRESULT WINAPI rex_CallWindowProcW(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) { return callwp80(p, h, m, w, l, 1); }
+REXAPI LRESULT WINAPI rex_CallWindowProcA(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) { return callwp80(p, h, m, w, l, 0); }
+
 /* the thunk calling `proc`, made once per procedure */
 ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
 {
@@ -87,7 +123,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     for (p = g_pg80; p; p = p->next)
         for (i = 1; i <= p->used; i++) {
             t = (BYTE *)p + i * TH80;
-            if (*(ULONG_PTR *)(t + 16) == proc) { LeaveCriticalSection(&g_cs80); return (ULONG_PTR)t; }
+            if (*(ULONG_PTR *)(t + AT80) == proc) { LeaveCriticalSection(&g_cs80); return (ULONG_PTR)t; }
         }
     if (system80(proc)) { LeaveCriticalSection(&g_cs80); return proc; }
     for (p = g_pg80; p && p->used >= 4096 / TH80 - 1; p = p->next) ;
@@ -100,12 +136,18 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
+    t[i++] = 0x83; t[i++] = 0x7D; t[i++] = 0x0C; t[i++] = WM_PAINT;   /* cmp dword [ebp+0Ch], WM_PAINT */
+    t[i++] = 0x75; t[i++] = 0x09;                    /* jne +9            */
+    t[i++] = 0x55;                                   /* push ebp          */
+    t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
+    t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
+    t[i++] = 0x59;                                   /* pop ecx           */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x08;     /* push [ebp+08h]    */
     t[i++] = 0xB8;                                   /* mov eax, proc     */
-    *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset 16)    */
+    *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset AT80)  */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
     t[i++] = 0x8B; t[i++] = 0xE5;                    /* mov esp,ebp       */
     t[i++] = 0x5D;                                   /* pop ebp           */
@@ -146,7 +188,7 @@ ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p)
 #ifndef _WIN64
     if (!p || !g_pg80) return p;
     lock80();
-    if (in_pages80(p) && (p & 0xFFF) && (p & (TH80 - 1)) == 0) r = *(ULONG_PTR *)(p + 16);   /* a thunk, not a page header */
+    if (in_pages80(p) && (p & 0xFFF) && (p & (TH80 - 1)) == 0) r = *(ULONG_PTR *)(p + AT80);   /* a thunk, not a page header */
     LeaveCriticalSection(&g_cs80);
 #endif
     return r;
@@ -316,9 +358,13 @@ static void deftrace80(HWND h, UINT m, WPARAM w, LPARAM l)
     } else rexsh_trace("DefWindowProc nested", c, (DWORD)m, (DWORD)(m == WM_SIZE ? (DWORD)l : (DWORD)depth80));
     (void)w;
 }
+/* the command that opens the menu bar (SC_MOUSEMENU, SC_KEYMENU): shimapi154.c */
+int rexsh_menuloop(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);
+#define MENULOOP80(m, w) ((m) == WM_SYSCOMMAND && (((w) & 0xFFF0) == 0xF090 || ((w) & 0xFFF0) == 0xF100) && nt3x80())
 REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
+    if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 1, &r)) return r;
     if (defmsg80(h, m, w, l, &r)) return r;
     depth80++; deftrace80(h, m, w, l);
     r = DefWindowProcW(h, m, w, l);
@@ -328,6 +374,7 @@ REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
+    if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 0, &r)) return r;
     if (defmsg80(h, m, w, l, &r)) return r;
     return DefWindowProcA(h, m, w, l);
 }
@@ -343,5 +390,6 @@ int rexsh_wndproc_override(const char *name)
            !rexl_ncmp(name, "GetClassInfoW") || !rexl_ncmp(name, "GetClassInfoA") ||
            !rexl_ncmp(name, "GetClassInfoExW") || !rexl_ncmp(name, "GetClassInfoExA") ||
            !rexl_ncmp(name, "UnregisterClassW") || !rexl_ncmp(name, "UnregisterClassA") ||
+           !rexl_ncmp(name, "CallWindowProcW") || !rexl_ncmp(name, "CallWindowProcA") ||
            !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA");
 }
