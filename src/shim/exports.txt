@@ -1025,6 +1025,9 @@ lstrcpy                                  rex_lstrcpyA
 lstrcat                                  rex_lstrcatA
 RegSetValueExA                           rex_RegSetValueExA
 RegSetValueExW                           rex_RegSetValueExW
+joyGetPosEx                              rex_joyGetPosEx
+joyGetDevCapsA                           rex_joyGetDevCapsA
+joyGetDevCapsW                           rex_joyGetDevCapsW
 DirectPlayCreate                         rex_DirectPlayCreate
 DirectPlayEnumerateA                     rex_DirectPlayEnumerateA
 DirectPlayEnumerateW                     rex_DirectPlayEnumerateW
@@ -7317,7 +7320,6 @@ InternetSetDialState                             rexb_InternetSetDialState
 InternetSetDialStateA                            rexb_InternetSetDialStateA
 InternetSetDialStateW                            rexb_InternetSetDialStateW
 joyConfigChanged                                 rexb_joyConfigChanged
-joyGetPosEx                                      rexb_joyGetPosEx
 mciGetDeviceIDFromElementIDA                     rexb_mciGetDeviceIDFromElementIDA
 midiConnect                                      rexb_midiConnect
 midiDisconnect                                   rexb_midiDisconnect
