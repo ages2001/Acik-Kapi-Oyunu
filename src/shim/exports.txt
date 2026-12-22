@@ -3712,6 +3712,11 @@ ldap_count_values                        rex_ldap_count_values
 ldap_count_valuesW                       rex_ldap_count_valuesW
 ldap_result2error                        rex_ldap_result2error
 ldap_connect                             rex_ldap_connect
+# shimapi95.c: programs as services
+OpenServiceW                             rex_OpenServiceW
+OpenServiceA                             rex_OpenServiceA
+ChangeServiceConfigW                     rex_ChangeServiceConfigW
+ChangeServiceConfigA                     rex_ChangeServiceConfigA
 # shimapi188.c: window properties named by a global atom on NT 3.x
 SetPropW                                 rex_SetPropW
 SetPropA                                 rex_SetPropA
