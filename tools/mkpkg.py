@@ -15,7 +15,7 @@ ICON_EXE     the executable whose icon becomes the shortcut icon
 ICON_BASE    <= 5 chars: writes BASE.ICO, BASEU.ICO (red X), BASE16/BASEU16
 
 REX runtime copied from bin/x86: REXSETUP, REXUNINS, REXCFG, REXSHIM, REXUNI,
-REXCORE (override with --rex); --sys adds REXLDR and REXK.SYS for a program
+REXCORE, REXDX (override with --rex); --sys adds REXLDR and REXK.SYS for a program
 that loads a kernel driver of its own (REXLDR /PREPSYS binds it).  --winsimd puts the WINSIMD runtime pack
 (BIN/i386 WINSIMD.EXE/.SYS, WINSINFO.EXE, BIN/9x WINSIMD.VXD of an ages2001/
 WINSIMD release) into OUT_DIR/winsimd/ for a PACKS.INI that lists "winsimd".  Nothing in the payload is modified here -
@@ -80,7 +80,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll"]
 DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
-               "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
+               "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll", "REXDX.dll"]
 
 
 def main(argv):

@@ -5,7 +5,7 @@
 #   tools/mksetup.sh [OUT_DIR]            default: ./SETUP
 #
 # SETUP\REXSETUP.EXE installs RetroExtender itself: the launcher (REXLDR.EXE)
-# with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXCFG, REXPATCH),
+# with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXDX, REXCFG, REXPATCH),
 # DirectWrite (REXDW.DLL) and the fonts (REXFONTS\) for programs that need
 # them, the ReactOS runtime DLLs (ROSRT\), the Visual C++ runtimes (VCRT\,
 # tools/mkvcrt.py), the descriptions of known programs

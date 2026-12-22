@@ -352,7 +352,7 @@ static int under_dir(const char *path, const char *dir)
 static int rex_runtime(const char *path)
 {
     const char *b = rex_basename(path);
-    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL");
+    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL");
 }
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
@@ -851,7 +851,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
     char *im = depth < 6 ? rexpe_import_dlls(file) : NULL, *q, dep[MAX_PATH];
     depth++;
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
-        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL")) continue;
+        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
@@ -1100,7 +1100,7 @@ static int has_own_dlls(const char *dir)
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL")) continue;
+        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL") || !rex_stricmp(fd.cFileName, "REXDX.DLL")) continue;
         found = 1;
     } while (!found && FindNextFileA(h, &fd));
     FindClose(h);

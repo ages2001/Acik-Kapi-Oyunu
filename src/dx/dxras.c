@@ -458,43 +458,50 @@ static void divide(const RXRS *r, const float *A, float *P)          /* projecte
         P[j] = A[j] * q; P[j + 1] = A[j + 1] * q;
     }
 }
-/* n pixels of the current triangle from (x, y) */
+/* n pixels of the current triangle from (x, y).  Only values that change in
+ * this triangle are followed (act): on a processor whose floating point is
+ * slow - and in an emulator - they are most of the work of a small run. */
 static void span(RXRS *r, int y, int x, int n)
 {
-    float fx = (float)x - r->x0, fy = (float)y - r->y0, A[RX_MAXAT], w, z; int k, i, m, na = r->na;
-    for (k = 0; k < na; k++) A[k] = r->g[k].v + fx * r->g[k].dx + fy * r->g[k].dy;
-    z = A[0];
+    float fx = (float)x - r->x0, fy = (float)y - r->y0, A[RX_MAXAT], w, z = 0; int k, i, j, m; const int na = r->nact, *act = r->act; const RXGR *g = r->g;
+    const int dep = r->zb != NULL || r->fog == 3;
+    if (dep) z = g[0].v + fx * g[0].dx + fy * g[0].dy;
+    for (i = 0; i < na; i++) { k = act[i]; A[k] = g[k].v + fx * g[k].dx + fy * g[k].dy; }
     if (!r->persp) {                             /* the same depth everywhere: straight lines all the way */
         w = r->w;
-        for (k = 2; k < na; k++) { r->P[k] = A[k] * w; r->D[k] = r->g[k].dx * w; }
-        for (i = 0; i < r->nused; i++) { int s = r->used[i], j = r->at[s]; r->ux[s] = r->g[j].dy * w; r->uy[s] = r->g[j + 1].dy * w; }
+        if (w != 1.0f) for (i = 0; i < na; i++) { k = act[i]; r->P[k] = A[k] * w; r->D[k] = g[k].dx * w; }
+        else for (i = 0; i < na; i++) { k = act[i]; r->P[k] = A[k]; r->D[k] = g[k].dx; }
+        if (r->lod) for (i = 0; i < r->nused; i++) { int s = r->used[i]; j = r->at[s]; r->ux[s] = g[j].dy * w; r->uy[s] = g[j + 1].dy * w; }
         r->fw = w; r->fdw = 0;
         while (n > 0) {
-            m = n < RXN ? n : RXN; setz(r, z, r->g[0].dx); pix(r, y, x, m);
+            m = n < RXN ? n : RXN; if (dep) setz(r, z, g[0].dx);
+            pix(r, y, x, m);
             x += m; n -= m; if (n <= 0) break;
-            z += m * r->g[0].dx; for (k = 2; k < na; k++) r->P[k] += m * r->D[k];
+            if (dep) z += m * g[0].dx;
+            for (i = 0; i < na; i++) { k = act[i]; r->P[k] += m * r->D[k]; }
         }
         return;
     }
+    A[1] = g[1].v + fx * g[1].dx + fy * g[1].dy;
     w = A[1] > 1e-20f ? 1.0f / A[1] : 1e20f;
-    for (k = 2; k < na; k++) r->P[k] = A[k] * w;
+    for (i = 0; i < na; i++) { k = act[i]; r->P[k] = A[k] * w; }
     if (r->anyproj) divide(r, A, r->P);
     while (n > 0) {
-        float N[RX_MAXAT], w1;
-        m = n < 16 ? n : 16;
-        for (k = 1; k < na; k++) A[k] += m * r->g[k].dx;
-        w1 = A[1] > 1e-20f ? 1.0f / A[1] : 1e20f;
-        for (k = 2; k < na; k++) N[k] = A[k] * w1;
+        float N[RX_MAXAT], w1, q;
+        m = n < 16 ? n : 16; q = g_rcp[m];
+        A[1] += m * g[1].dx; w1 = A[1] > 1e-20f ? 1.0f / A[1] : 1e20f;
+        for (i = 0; i < na; i++) { k = act[i]; A[k] += m * g[k].dx; N[k] = A[k] * w1; }
         if (r->anyproj) divide(r, A, N);
-        for (k = 2; k < na; k++) r->D[k] = (N[k] - r->P[k]) * g_rcp[m];
-        for (i = 0; i < r->nused; i++) {         /* down the screen: for the mip level */
-            int s = r->used[i], j = r->at[s];
-            r->ux[s] = (r->g[j].dy - r->P[j] * r->g[1].dy) * w; r->uy[s] = (r->g[j + 1].dy - r->P[j + 1] * r->g[1].dy) * w;
+        for (i = 0; i < na; i++) { k = act[i]; r->D[k] = (N[k] - r->P[k]) * q; }
+        if (r->lod) for (i = 0; i < r->nused; i++) {         /* down the screen: for the mip level */
+            int s = r->used[i]; j = r->at[s];
+            r->ux[s] = (g[j].dy - r->P[j] * g[1].dy) * w; r->uy[s] = (g[j + 1].dy - r->P[j + 1] * g[1].dy) * w;
         }
-        r->fw = w; r->fdw = (w1 - w) * g_rcp[m]; setz(r, z, r->g[0].dx);
+        r->fw = w; if (r->fog == 2) r->fdw = (w1 - w) * q;
+        if (dep) { setz(r, z, g[0].dx); z += m * g[0].dx; }
         pix(r, y, x, m);
-        x += m; n -= m; z += m * r->g[0].dx; w = w1;
-        for (k = 2; k < na; k++) r->P[k] = N[k];
+        x += m; n -= m; w = w1;
+        for (i = 0; i < na; i++) { k = act[i]; r->P[k] = N[k]; }
     }
 }
 
@@ -532,9 +539,14 @@ void rx_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c)
     r->x0 = a->x; r->y0 = a->y; inv = 1.0f / det;
     r->dk = r->ad < 0 || r->flat || (a->dc == b->dc && b->dc == c->dc); r->sk = r->as >= 0 && (r->flat || (a->sc == b->sc && b->sc == c->sc));
     constants(r, a->dc, a->sc);
+    r->nact = 0;
     for (k = 0; k < r->na; k++) {
         int i = r->al[k]; float p = ((const float *)a)[i], v1 = ((const float *)b)[i], v2 = ((const float *)c)[i];
-        if (k > 1) { if ((k >= r->ad && k < r->ad + 4 && r->dk) || (r->as >= 0 && k >= r->as && k < r->as + 3 && r->sk)) { r->g[k].v = r->g[k].dx = r->g[k].dy = 0; continue; } p *= a->q; v1 *= b->q; v2 *= c->q; }
+        if (k > 1) {
+            if ((k >= r->ad && k < r->ad + 4 && r->dk) || (r->as >= 0 && k >= r->as && k < r->as + 3 && r->sk)) continue;          /* one colour */
+            r->act[r->nact++] = k;
+            if (r->persp || a->q != 1.0f) { p *= a->q; v1 *= b->q; v2 *= c->q; }
+        }
         v1 -= p; v2 -= p;
         r->g[k].v = p; r->g[k].dx = (v1 * y2 - v2 * y1) * inv; r->g[k].dy = (v2 * x1 - v1 * x2) * inv;
     }
@@ -627,13 +639,14 @@ void rx_ras_begin(RXRS *r)
     for (i = 0; i < r->nst; i++) for (k = 0; k < 3; k++) if ((r->s[i].ca[k] & 15) == 4 || (r->s[i].aa[k] & 15) == 4) r->needs = 1;
     if (r->needs) { r->as = n; for (k = 0; k < 3; k++) r->al[n++] = RXV_F(s) + k; }
     if (r->fog == 1) { r->af = n; r->al[n++] = RXV_F(s) + 3; }
-    r->nused = 0; r->anyproj = 0;
+    r->nused = 0; r->anyproj = 0; r->lod = 0;
+    for (i = 0; i < r->nst; i++) if (r->s[i].tex && (r->s[i].min != r->s[i].mag || (r->s[i].mip && r->s[i].tex->nlev > 1))) r->lod = 1;
     for (i = 0; i < r->nst; i++) if (r->s[i].tex) {
         int s = r->s[i].set;
         for (k = 0; k < r->nused; k++) if (r->used[k] == s) break;
         if (k < r->nused) continue;
         r->used[r->nused++] = s; r->at[s] = n; if (r->proj[s]) r->anyproj = 1;
-        for (k = 0; k < 3; k++) r->al[n++] = RXV_F(t) + s * 4 + k;
+        { int c = r->proj[s] ? 3 : 2; for (k = i; k < r->nst; k++) if (r->s[k].tex && r->s[k].set == s && r->s[k].tex->nface == 6) c = 3; for (k = 0; k < c; k++) r->al[n++] = RXV_F(t) + s * 4 + k; }
     }
     r->na = n;
 }

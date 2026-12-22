@@ -1652,7 +1652,7 @@ static void follow_prep_a(const char *file)
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     {   /* RetroExtender's own files are never prepared (REXLDR: rex_runtime) */
         const char *bn = rex_basename(file);
-        if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL")) return;
+        if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL")) return;
     }
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (n > 0 && lstrlenA(file) > n && rexl_strnicmp(file, win, n) == 0 && (file[n] == '\\' || win[n - 1] == '\\') && !netfx_dir(file, win)) return;
@@ -2121,7 +2121,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
                     while (k > 0 && own[k - 1] != '\\') k--;
                     lstrcpyA(own + k, REX_ALT_DLLS[i][1]);
                     if (k > 0 && GetFileAttributesA(own) != 0xFFFFFFFFUL) {
-                        follow_pre_dll_a(own, 0);              /* bound for this system on first use */
+                        if (!ll_same(REX_ALT_DLLS[i][1], "REXDX.DLL")) follow_pre_dll_a(own, 0);      /* bound for this system on first use (REXDX needs nothing) */
                         m = ll(own);
                         rexc_trace("stand-in from RetroExtender's folder", own, (DWORD)(ULONG_PTR)m, 0);
                     }

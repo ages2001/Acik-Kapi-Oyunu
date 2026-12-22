@@ -23,7 +23,7 @@
  *   shell32   SHCreateDirectory, SHCreateDirectoryExA / W, SHGetSettings
  *   others    ImageNtHeader, GetModuleInformation, StrCmpLogicalW,
  *             IsNetworkAlive / IsDestinationReachable (no answer: they fail),
- *             DirectSound* / Direct3DCreate9 on systems without DirectX
+ *             (DirectSound*, Direct3DCreate9 ...: now shimapi120.c)
  */
 #include <windows.h>
 #include <string.h>
@@ -663,49 +663,6 @@ REXAPI BOOL WINAPI rex_IsDestinationReachableW(LPCWSTR dest, PVOID qoc)
     return FALSE;
 }
 
-/* ======================================================================== */
-/*  DirectX entry points on a system without that DirectX                   */
-/*                                                                          */
-/*  Bound only where the DLL is absent (NT 3.x has no DirectX at all, NT    */
-/*  4.0 stops at DirectX 3, Windows 95 has none until it is installed).     */
-/*  Each reports that there is no such device; programs with a fallback     */
-/*  (sound off, software rendering) take it.                                */
-/* ======================================================================== */
-#define RX_DSERR_NODRIVER ((HRESULT)0x88780078L)
-#define RX_DDERR_NODD     ((HRESULT)0x887600DEL)     /* DDERR_NODIRECTDRAWSUPPORT */
-#define RX_DIERR_NODEV    ((HRESULT)0x80040154L)     /* DIERR_DEVICENOTREG */
-REXAPI HRESULT WINAPI rex_DirectSoundCreate(const GUID *g, void **ds, void *outer)
-{ (void)g; (void)outer; if (ds) *ds = NULL; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundCreate8(const GUID *g, void **ds, void *outer)
-{ (void)g; (void)outer; if (ds) *ds = NULL; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundCaptureCreate(const GUID *g, void **ds, void *outer)
-{ (void)g; (void)outer; if (ds) *ds = NULL; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundCaptureCreate8(const GUID *g, void **ds, void *outer)
-{ (void)g; (void)outer; if (ds) *ds = NULL; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundEnumerateA(void *cb, void *ctx) { (void)cb; (void)ctx; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundEnumerateW(void *cb, void *ctx) { (void)cb; (void)ctx; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundCaptureEnumerateA(void *cb, void *ctx) { (void)cb; (void)ctx; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectSoundCaptureEnumerateW(void *cb, void *ctx) { (void)cb; (void)ctx; return RX_DSERR_NODRIVER; }
-REXAPI HRESULT WINAPI rex_DirectDrawCreate(GUID *g, void **dd, void *outer)
-{ (void)g; (void)outer; if (dd) *dd = NULL; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectDrawCreateEx(GUID *g, void **dd, const GUID *iid, void *outer)
-{ (void)g; (void)iid; (void)outer; if (dd) *dd = NULL; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectDrawCreateClipper(DWORD fl, void **c, void *outer)
-{ (void)fl; (void)outer; if (c) *c = NULL; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectDrawEnumerateA(void *cb, void *ctx) { (void)cb; (void)ctx; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectDrawEnumerateW(void *cb, void *ctx) { (void)cb; (void)ctx; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectDrawEnumerateExA(void *cb, void *ctx, DWORD fl) { (void)cb; (void)ctx; (void)fl; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectDrawEnumerateExW(void *cb, void *ctx, DWORD fl) { (void)cb; (void)ctx; (void)fl; return RX_DDERR_NODD; }
-REXAPI HRESULT WINAPI rex_DirectInputCreateA(HINSTANCE hi, DWORD ver, void **di, void *outer)
-{ (void)hi; (void)ver; (void)outer; if (di) *di = NULL; return RX_DIERR_NODEV; }
-REXAPI HRESULT WINAPI rex_DirectInputCreateW(HINSTANCE hi, DWORD ver, void **di, void *outer)
-{ (void)hi; (void)ver; (void)outer; if (di) *di = NULL; return RX_DIERR_NODEV; }
-REXAPI HRESULT WINAPI rex_DirectInputCreateEx(HINSTANCE hi, DWORD ver, const GUID *iid, void **di, void *outer)
-{ (void)hi; (void)ver; (void)iid; (void)outer; if (di) *di = NULL; return RX_DIERR_NODEV; }
-REXAPI HRESULT WINAPI rex_DirectInput8Create(HINSTANCE hi, DWORD ver, const GUID *iid, void **di, void *outer)
-{ (void)hi; (void)ver; (void)iid; (void)outer; if (di) *di = NULL; return RX_DIERR_NODEV; }
-REXAPI void *WINAPI rex_Direct3DCreate9(UINT sdk) { (void)sdk; return NULL; }
-REXAPI void *WINAPI rex_Direct3DCreate8(UINT sdk) { (void)sdk; return NULL; }
 /* ---- GetSystemMetrics / GetSysColor ------------------------------------------
  * What the host's USER32 does with an index newer than itself, read from each
  * system's own code and (NT 3.1) from a run of METRICS.EXE:
