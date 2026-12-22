@@ -684,11 +684,12 @@ REXAPI BOOL WINAPI rex_CancelIo(HANDLE h)
     return TRUE;                                     /* nothing pending we could cancel */
 }
 
+BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail);
 REXAPI BOOL WINAPI rex_CopyFileExW(LPCWSTR s, LPCWSTR d, PVOID prog, LPVOID data, LPBOOL cancel, DWORD f)
 {
     char a[MAX_PATH * 2], b[MAX_PATH * 2];
     (void)prog; (void)data; (void)cancel;
-    if (is_nt11()) return CopyFileW(s, d, (f & 1) != 0);
+    if (is_nt11()) return rex_CopyFileW(s, d, (f & 1) != 0);         /* (long names, prepared files: shimapi26.c) */
     return CopyFileA(pa11(s, a, sizeof a), pa11(d, b, sizeof b), (f & 1) != 0);
 }
 
