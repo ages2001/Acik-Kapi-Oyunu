@@ -39,7 +39,7 @@
 #define PEND217 0x103UL                                   /* STATUS_PENDING */
 static BOOL no217(DWORD e) { SetLastError(e); return FALSE; }
 
-typedef struct R217 { struct R217 *next; void *fn; int kind; ULONG_PTR a; DWORD lo, hi; void *tag; } R217;
+typedef struct R217 { struct R217 *next; void *fn; int kind; ULONG_PTR a; DWORD lo, hi; void *tag; } R217;      /* (kind 2: NtQueueApcThread's three numbers in a, lo, hi) */
 typedef struct T217 { struct T217 *next; DWORD tid; HANDLE rd, wr; OVERLAPPED ov; BYTE b; LONG kicked; BOOL up; R217 *first, *last; HANDLE msg; } T217;
 static T217 *g_t217, *g_free217; static CRITICAL_SECTION g_cs217; static LONG g_i217; static int g_need = -1;
 static void lock217(void) { rexl_cs_once(&g_i217, &g_cs217); EnterCriticalSection(&g_cs217); }
@@ -75,7 +75,9 @@ static void CALLBACK done217(DWORD err, DWORD n, LPOVERLAPPED ov)
         lock217(); r = t->first; if (r) { t->first = r->next; if (!t->first) t->last = NULL; } unlock217();
         if (!r) break;
         c = *r; HeapFree(GetProcessHeap(), 0, r);          /* (it may leave this thread by a jump) */
-        if (c.kind == 1) ((void (CALLBACK *)(void *, DWORD, DWORD))c.fn)((void *)c.a, c.lo, c.hi); else ((PAPCFUNC)c.fn)(c.a);
+        if (c.kind == 1) ((void (CALLBACK *)(void *, DWORD, DWORD))c.fn)((void *)c.a, c.lo, c.hi); 
+        else if (c.kind == 2) ((void (NTAPI *)(ULONG_PTR, ULONG_PTR, ULONG_PTR))c.fn)(c.a, c.lo, c.hi);
+        else ((PAPCFUNC)c.fn)(c.a);
     }
 }
 /* before an alertable wait of the calling thread */
@@ -127,6 +129,7 @@ int rexsh_apc_put(DWORD tid, void *fn, int kind, ULONG_PTR a, DWORD lo, DWORD hi
     if (!ok) HeapFree(GetProcessHeap(), 0, r);
     return ok;
 }
+int rexsh_apc_put3(DWORD tid, void *fn, ULONG_PTR a, ULONG_PTR b, ULONG_PTR c) { return rexsh_apc_put(tid, fn, 2, a, (DWORD)b, (DWORD)c, NULL); }      /* (32-bit systems only) */
 /* a timer that is set again or cancelled: its call that waits is taken back */
 void rexsh_apc_drop(void *tag)
 {
@@ -159,8 +162,9 @@ REXAPI BOOL WINAPI rex_QueueUserAPC2(PAPCFUNC fn, HANDLE th, ULONG_PTR data, int
 REXAPI DWORD WINAPI rex_SleepEx(DWORD ms, BOOL al) { if (al) rexsh_apc_ready(); return (SleepEx)(ms, al); }
 REXAPI DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL al) { if (al) rexsh_apc_ready(); return (WaitForSingleObjectEx)(h, ms, al); }
 static DWORD all217(DWORD r, DWORD n) { if (r > WAIT_OBJECT_0 && r < WAIT_OBJECT_0 + n) return WAIT_OBJECT_0; if (r > WAIT_ABANDONED_0 && r < WAIT_ABANDONED_0 + n) return WAIT_ABANDONED_0; return r; }
+int rexsh_pseudo(DWORD n, const HANDLE *h);                                          /* shimapi202.c */
 REXAPI DWORD WINAPI rex_WaitForMultipleObjectsEx(DWORD n, const HANDLE *h, BOOL all, DWORD ms, BOOL al)
-{ DWORD r; if (al) rexsh_apc_ready(); r = (WaitForMultipleObjectsEx)(n, h, all, ms, al); return all ? all217(r, n) : r; }      /* (all of them: shimapi202.c) */
+{ DWORD r; if (rexsh_pseudo(n, h)) { SetLastError(ERROR_INVALID_HANDLE); return WAIT_FAILED; } if (al) rexsh_apc_ready(); r = (WaitForMultipleObjectsEx)(n, h, all, ms, al); return all ? all217(r, n) : r; }      /* (all of them: shimapi202.c) */
 /* signal one object, wait for another: two steps here, before Windows NT 4.0 */
 REXAPI DWORD WINAPI rex_SignalObjectAndWait(HANDLE sig, HANDLE w, DWORD ms, BOOL al)
 {
@@ -196,6 +200,7 @@ REXAPI LONG WINAPI rex_NtWaitForSingleObject(HANDLE h, BOOLEAN al, PLARGE_INTEGE
 REXAPI LONG WINAPI rex_NtWaitForMultipleObjects(ULONG n, const HANDLE *h, int any, BOOLEAN al, PLARGE_INTEGER t)
 {
     static NM217 f; if (!f) f = (NM217)rexl_proc("NTDLL.DLL", "NtWaitForMultipleObjects");
+    if (rexsh_pseudo(n, h)) return (LONG)0xC0000008L;                                 /* STATUS_INVALID_HANDLE */
     if (al) rexsh_apc_ready();
     return f ? f(n, h, any, al, t) : !n || n > MAXIMUM_WAIT_OBJECTS ? (LONG)0xC00000EFL : st217((WaitForMultipleObjectsEx)(n, h, !any, ms217(t), al));      /* STATUS_INVALID_PARAMETER_1 */
 }
@@ -263,19 +268,28 @@ REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DW
 DWORD WINAPI rex_RtlNtStatusToDosError(LONG st);                                                 /* shimapi11.c */
 int rexsh_p9_is(HANDLE h);
 BOOL WINAPI rex9_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait);           /* shimapi30.c: pipes of Windows 9x */
-REXAPI BOOL WINAPI rex_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait)
+/* the Ex form waits first and looks then (Windows 8); a handle with its lowest
+ * bit set asks for the old way: look first, and an end of the wait is no error */
+static BOOL result217(HANDLE h, LPOVERLAPPED ov, LPDWORD n, DWORD ms, BOOL alert, int ex)
 {
-    ULONG_PTR st;
-    if (GetVersion() & 0x80000000UL) return rex9_GetOverlappedResult(h, ov, n, wait);
+    ULONG_PTR st = PEND217; int old = !ex || ((ULONG_PTR)h & 1); DWORD r;
     if (!ov || !n) return no217(ERROR_INVALID_PARAMETER);
-    st = *(volatile ULONG_PTR *)&ov->Internal;
+    if (old || !ms) st = *(volatile ULONG_PTR *)&ov->Internal;
     if (st == PEND217) {
-        if (!wait) return no217(ERROR_IO_INCOMPLETE);
-        if (WaitForSingleObject(ov->hEvent ? (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) : h, INFINITE) == WAIT_FAILED) return FALSE;
+        HANDLE w = (HANDLE)((ULONG_PTR)(ov->hEvent ? ov->hEvent : h) & ~(ULONG_PTR)3);
+        if (!ms) return no217(ERROR_IO_INCOMPLETE);
+        r = ex ? rex_WaitForSingleObjectEx(w, ms, alert) : WaitForSingleObject(w, ms);
+        if (r == WAIT_FAILED) return FALSE;
+        if (r && !(ex && old && r == WAIT_TIMEOUT)) return no217(r);                 /* WAIT_TIMEOUT, WAIT_IO_COMPLETION */
         st = *(volatile ULONG_PTR *)&ov->Internal;
-        if (st == PEND217) st = 0;
     }
     *n = (DWORD)ov->InternalHigh;
-    if ((LONG)st < 0 || (st && (st & 0xC0000000UL) == 0x80000000UL)) { SetLastError(rex_RtlNtStatusToDosError((LONG)st)); return FALSE; }
-    return TRUE;
+    SetLastError(rex_RtlNtStatusToDosError((LONG)st));
+    return (LONG)st >= 0;
+}
+BOOL rexsh_result_ex(HANDLE h, LPOVERLAPPED ov, LPDWORD n, DWORD ms, BOOL alert) { return result217(h, ov, n, ms, alert, TRUE); }
+REXAPI BOOL WINAPI rex_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait)
+{
+    if (GetVersion() & 0x80000000UL) return rex9_GetOverlappedResult(h, ov, n, wait);
+    return result217(h, ov, n, wait ? INFINITE : 0, FALSE, FALSE);
 }

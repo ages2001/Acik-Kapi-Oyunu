@@ -248,11 +248,7 @@ REXAPI DWORD WINAPI rex_GetThreadId(HANDLE t)
 /* QueryFullProcessImageNameW: shimapi222.c */
 void  rexps_counts(DWORD *nproc, DWORD *nthr);                                          /* shimapi29.c */
 /* QueryUnbiasedInterruptTime: shimapi200.c */
-REXAPI BOOL WINAPI rex_SetThreadStackGuarantee(PULONG sz)
-{
-    if (sz) *sz = 0;
-    return TRUE;
-}
+/* SetThreadStackGuarantee, QueryWorkingSet(Ex): shimapi234.c */
 
 
 /* ======================================================================== */
@@ -1282,12 +1278,13 @@ static LCID lcid9(LPCWSTR name)
 }
 
 /* GetDateFormatEx, GetTimeFormatEx: shimapi166.c */
+int WINAPI rex_GetNumberFormatW(LCID l, DWORD fl, LPCWSTR v, const NUMBERFMTW *f, LPWSTR out, int cch); int WINAPI rex_GetCurrencyFormatW(LCID l, DWORD fl, LPCWSTR v, const CURRENCYFMTW *f, LPWSTR out, int cch);
 REXAPI int WINAPI rex_GetNumberFormatEx(LPCWSTR loc, DWORD fl, LPCWSTR v, const NUMBERFMTW *f,
                                         LPWSTR out, int cch)
 {
     typedef int (WINAPI *P)(LCID, DWORD, LPCWSTR, const NUMBERFMTW *, LPWSTR, int);
     P g = (P)proc9("KERNEL32.DLL", "GetNumberFormatW");
-    if (!g) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    if (!g) g = (P)rex_GetNumberFormatW;                             /* shimapi162.c: Windows NT 3.1 */
     return g(lcid9(loc), fl, v, f, out, cch);
 }
 REXAPI int WINAPI rex_GetCurrencyFormatEx(LPCWSTR loc, DWORD fl, LPCWSTR v, const CURRENCYFMTW *f,
@@ -1295,7 +1292,7 @@ REXAPI int WINAPI rex_GetCurrencyFormatEx(LPCWSTR loc, DWORD fl, LPCWSTR v, cons
 {
     typedef int (WINAPI *P)(LCID, DWORD, LPCWSTR, const CURRENCYFMTW *, LPWSTR, int);
     P g = (P)proc9("KERNEL32.DLL", "GetCurrencyFormatW");
-    if (!g) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    if (!g) g = (P)rex_GetCurrencyFormatW;
     return g(lcid9(loc), fl, v, f, out, cch);
 }
 
@@ -1324,23 +1321,36 @@ REXAPI DWORD WINAPI rex_GetProcessIdOfThread(HANDLE t)
 
 typedef struct { ULONG_PTR key; LPOVERLAPPED ov; ULONG_PTR internal; DWORD bytes; } RX_OVE;
 BOOL WINAPI rex_GetQueuedCompletionStatus(HANDLE port, LPDWORD bytes, PULONG_PTR key, LPOVERLAPPED *ov, DWORD ms);  /* shimapi11.c */
+DWORD WINAPI rex_SleepEx(DWORD ms, BOOL al);                                         /* shimapi217.c */
 REXAPI BOOL WINAPI rex_GetQueuedCompletionStatusEx(HANDLE port, RX_OVE *e, ULONG count, PULONG got,
                                                    DWORD ms, BOOL alertable)
 {
     ULONG n = 0;
     typedef BOOL (WINAPI *PQ)(HANDLE, LPDWORD, PULONG_PTR, LPOVERLAPPED *, DWORD);
     PQ gq = (PQ)proc9("KERNEL32.DLL", "GetQueuedCompletionStatus");
-    (void)alertable;
     /* NT 3.1 / 9x: REXSHIM's user-mode ports (Windows 95's KERNEL32 exports a GetQueuedCompletionStatus
      * that only fails with ERROR_NOT_SUPPORTED: libuv in Electron ended there at start-up) */
     if (!gq || (GetVersion() & 0x80000000UL)) gq = rex_GetQueuedCompletionStatus;
     if (!e || !count || !got) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (alertable) {
+        /* a call queued for this thread ends the wait.  The older ports have no such wait: it is done in pieces */
+        DWORD t0 = GetTickCount(), gone = 0, step; ULONG_PTR key; DWORD bytes; LPOVERLAPPED ov; BOOL ok;
+        for (;;) {
+            if (rex_SleepEx(0, TRUE) == WAIT_IO_COMPLETION) { *got = 0; SetLastError(WAIT_IO_COMPLETION); return FALSE; }
+            step = ms == INFINITE ? 20 : ms > gone ? ms - gone : 0; if (step > 20) step = 20;
+            bytes = 0; key = 0; ov = NULL; ok = gq(port, &bytes, &key, &ov, step);
+            if (ok || ov) { e[0].key = key; e[0].ov = ov; e[0].bytes = bytes; e[0].internal = ok ? 0 : ov->Internal; n = 1; break; }
+            if (GetLastError() != WAIT_TIMEOUT) { *got = 0; return FALSE; }
+            gone = GetTickCount() - t0;
+            if (ms != INFINITE && gone >= ms) { *got = 0; SetLastError(WAIT_TIMEOUT); return FALSE; }
+        }
+    }
     while (n < count) {
         DWORD bytes = 0; ULONG_PTR key = 0; LPOVERLAPPED ov = NULL; BOOL ok;
         ok = gq(port, &bytes, &key, &ov, n ? 0 : ms);
         if (!ok && !ov) break;                      /* timeout / port error */
         e[n].key = key; e[n].ov = ov; e[n].bytes = bytes;
-        e[n].internal = ov ? ov->Internal : 0;
+        e[n].internal = ok ? 0 : ov->Internal;      /* (what a program posted itself may be any number: it is not looked at) */
         n++;
     }
     *got = n;
@@ -1370,23 +1380,7 @@ REXAPI BOOL WINAPI rex_K32GetPerformanceInfo(RX_PERFINFO *pi, DWORD cb)
     return TRUE;
 }
 
-REXAPI BOOL WINAPI rex_K32QueryWorkingSet(HANDLE p, PVOID b, DWORD cb)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, PVOID, DWORD);
-    P f = (P)proc9("PSAPI.DLL", "QueryWorkingSet");
-    if (f) return f(p, b, cb);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
-}
 
-REXAPI BOOL WINAPI rex_K32QueryWorkingSetEx(HANDLE p, PVOID b, DWORD cb)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, PVOID, DWORD);
-    P f = (P)proc9("PSAPI.DLL", "QueryWorkingSetEx");
-    if (f) return f(p, b, cb);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
-}
 
 /* power requests -> SetThreadExecutionState (98 / 2000 and later) */
 REXAPI HANDLE WINAPI rex_PowerCreateRequest(PVOID ctx)

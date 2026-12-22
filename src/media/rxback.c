@@ -29,6 +29,8 @@
 #include "ks.h"
 #include "ksmedia.h"
 #include "mpegtype.h"
+#include "d3d9types.h"
+#include "mfapi.h"
 
 #include <libavformat/avformat.h>
 #include <libavcodec/avcodec.h>
@@ -117,6 +119,10 @@ static enum wg_video_format wg_from_av(enum AVPixelFormat f)
     return WG_VIDEO_FORMAT_I420;
 }
 
+/* Media Foundation's pictures: a surface of cw x ch, the picture w x h at x, y
+ * in it, rows and planes at multiples of al + 1 */
+struct surf { enum wg_video_format f; int cw, ch, x, y, w, h; unsigned al; bool up; };
+
 struct deco                                /* a decoder and what follows it */
 {
     AVCodecContext *dec;
@@ -133,6 +139,7 @@ struct deco                                /* a decoder and what follows it */
     int seek_frame;                        /* MPEG sound: look for the first frame, at most in so many packets */
     int skipping; unsigned given, tardy;   /* pictures (for the trace) */
     bool video, key_seen;
+    bool mf, timed; struct surf to;        /* Media Foundation: the surface wanted instead of want's; the frame brought its time */
 };
 
 static bool is_mpa(enum AVCodecID id) { return id == AV_CODEC_ID_MP1 || id == AV_CODEC_ID_MP2 || id == AV_CODEC_ID_MP3; }
@@ -215,15 +222,46 @@ static size_t picture_layout(const struct wg_format *f, BYTE *base, BYTE *data[4
 }
 static size_t picture_size(const struct wg_format *f) { BYTE *d[4]; int s[4]; return picture_layout(f, NULL, d, s); }
 
+static size_t surf_layout(const struct surf *m, BYTE *base, BYTE *data[4], int stride[4])
+{
+    int s, c, hh = ROUND(m->ch, 2), bpp = 0; size_t n;
+
+    memset(data, 0, 4 * sizeof *data); memset(stride, 0, 4 * sizeof *stride);
+    switch (m->f)
+    {
+    case WG_VIDEO_FORMAT_I420: case WG_VIDEO_FORMAT_YV12:
+    {
+        int a = m->f == WG_VIDEO_FORMAT_YV12 ? 2 : 1;
+        s = ROUND(m->cw, 4); c = m->al ? s / 2 : ROUND((m->cw + 1) / 2, 4); n = (size_t)s * hh;
+        data[0] = base + (size_t)m->y * s + m->x; stride[0] = s; stride[1] = stride[2] = c;
+        data[a] = base + n + (size_t)(m->y / 2) * c + m->x / 2; data[3 - a] = data[a] + (size_t)c * hh / 2;
+        return n + (size_t)c * hh;
+    }
+    case WG_VIDEO_FORMAT_NV12: case WG_VIDEO_FORMAT_P010_10LE:
+        bpp = m->f == WG_VIDEO_FORMAT_NV12 ? 1 : 2;
+        s = ROUND(m->cw, 2) * bpp; n = (size_t)s * hh;
+        data[0] = base + (size_t)m->y * s + m->x * bpp; data[1] = base + n + (size_t)(m->y / 2) * s + ROUND(m->x, 2) * bpp; stride[0] = stride[1] = s;
+        return n + (size_t)s * hh / 2;
+    case WG_VIDEO_FORMAT_BGR: bpp = 3; break;
+    case WG_VIDEO_FORMAT_BGRA: case WG_VIDEO_FORMAT_BGRx: case WG_VIDEO_FORMAT_RGBA: case WG_VIDEO_FORMAT_AYUV: bpp = 4; break;
+    default: bpp = 2; break;
+    }
+    s = ROUND(m->cw * bpp, 4);
+    if (m->up) { data[0] = base + (size_t)s * (m->ch - 1 - m->y) + m->x * bpp; stride[0] = -s; }
+    else { data[0] = base + (size_t)s * m->y + m->x * bpp; stride[0] = s; }
+    return (size_t)s * m->ch;
+}
+static size_t deco_size(const struct deco *d) { BYTE *b[4]; int s[4]; return d->mf ? surf_layout(&d->to, NULL, b, s) : picture_layout(&d->want, NULL, b, s); }
+
 static bool deco_picture(struct deco *d, BYTE *dst)
 {
-    const AVFrame *f = d->frame; BYTE *data[4]; int stride[4], w = d->want.u.video.width, h = abs(d->want.u.video.height), key[6], cs, range;
-    enum AVPixelFormat to = av_from_wg(d->want.u.video.format), from = f->format;
+    const AVFrame *f = d->frame; BYTE *data[4]; int stride[4], w = d->mf ? d->to.w : d->want.u.video.width, h = d->mf ? d->to.h : abs(d->want.u.video.height), key[6], cs, range;
+    enum AVPixelFormat to = av_from_wg(d->mf ? d->to.f : d->want.u.video.format), from = f->format;
     struct SwsContext *s;
 
     if (to == AV_PIX_FMT_NONE) return false;
     d->given++;
-    picture_layout(&d->want, dst, data, stride);
+    if (d->mf) surf_layout(&d->to, dst, data, stride); else picture_layout(&d->want, dst, data, stride);
     range = f->color_range == AVCOL_RANGE_JPEG;
     switch (from)                                       /* (names swscale warns about) */
     {
@@ -343,7 +381,7 @@ static int deco_frame(struct deco *d, INT64 t0)
         if (r == AVERROR(EAGAIN)) return 0;
         if (r == AVERROR_EOF) return -1;
         if (r < 0) { WARN("Decoder: %s\n", averr(r)); return 0; }
-        d->pts = d->frame->best_effort_timestamp;
+        d->pts = d->frame->best_effort_timestamp; d->timed = d->pts != AV_NOPTS_VALUE;
         if (d->pts != AV_NOPTS_VALUE) d->pts = av_rescale_q(d->pts, tb, tb100) - t0; else d->pts = d->next;
         if (d->video)
         {
@@ -890,7 +928,11 @@ struct wg_transform
     bool drain, sent_end; size_t off;                   /* off: so much of the sound has been read */
     AVPacket *part; size_t part_off;                    /* (parser) this packet is being taken apart */
     BYTE pal[AVPALETTE_SIZE]; bool pal_new;             /* the colours of a picture of 8 bits: they go with the next packet */
+    struct surf from; bool raw;                         /* (Media Foundation) what comes in are pictures, not a codec's data */
+    int unit;                                           /* (WMA) the decoder takes blocks of this size, one at a time */
+    bool told; int fw, fh; GUID sub; AVRational fps;    /* the size of the pictures the program has been told; the type it wanted */
 };
+static DWORD bmi_clean(DWORD fcc);
 static struct wg_transform *trf(wg_transform_t t) { return (struct wg_transform *)(ULONG_PTR)t; }
 
 /* media type -> what a decoder has to know; the picture or sound format wanted */
@@ -1089,6 +1131,29 @@ static bool trf_feed(struct wg_transform *t)
             if (q) memcpy(q, t->pal, AVPALETTE_SIZE);
             t->pal_new = false;
         }
+        if (t->raw)                                                     /* the packet is the picture */
+        {
+            AVFrame *f = d->frame; BYTE *b[4]; int st[4], i;
+            if (surf_layout(&t->from, k->data, b, st) > (size_t)k->size) { WARN("A picture of %d bytes is too small.\n", k->size); av_packet_free(&t->part); return true; }
+            av_frame_unref(f); f->format = av_from_wg(t->from.f); f->width = t->from.w; f->height = t->from.h;
+            for (i = 0; i < 4; i++) { f->data[i] = b[i]; f->linesize[i] = st[i]; }
+            f->buf[0] = av_buffer_ref(k->buf);
+            d->timed = k->pts != AV_NOPTS_VALUE; d->pts = d->timed ? k->pts : d->next; d->dur = k->duration; d->next = d->pts + d->dur; d->have = f->buf[0] != NULL;
+            av_packet_free(&t->part);
+            return true;
+        }
+        if (!d->prs && t->unit && k->size > t->unit)
+        {
+            AVPacket *o = av_packet_alloc(); int m = min(t->unit, k->size - (int)t->part_off);
+            if (o && av_new_packet(o, m) >= 0)
+            {
+                memcpy(o->data, k->data + t->part_off, m); if (!t->part_off) o->pts = k->pts;
+                if ((r = avcodec_send_packet(d->dec, o)) < 0) WARN("Decoder refuses a block: %s\n", averr(r));
+            }
+            av_packet_free(&o);
+            if ((t->part_off += m) >= (size_t)k->size) av_packet_free(&t->part);
+            return true;
+        }
         if (!d->prs) { r = avcodec_send_packet(d->dec, k); av_packet_free(&t->part); if (r < 0) WARN("Decoder refuses a packet: %s\n", averr(r)); return true; }
         r = av_parser_parse2(d->prs, d->dec, &p, &n, k->data + t->part_off, k->size - (int)t->part_off, t->part_off && !first ? AV_NOPTS_VALUE : k->pts, AV_NOPTS_VALUE, 0);
         first = false;
@@ -1121,13 +1186,21 @@ HRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sampl
         pts = d->pts;
         if (d->video)
         {
-            if (deco_too_late(d) || (pts != AV_NOPTS_VALUE && d->dur && pts + d->dur <= 0)) { d->have = false; continue; }       /* (before the beginning: only needed for the pictures behind it) */
-            n = picture_size(&d->want);
+            if (deco_too_late(d) || (!d->mf && pts != AV_NOPTS_VALUE && d->dur && pts + d->dur <= 0)) { d->have = false; continue; }       /* (before the beginning: only needed for the pictures behind it) */
+            if (d->mf && t->attrs.allow_format_change && (!t->told || t->fw != d->frame->width || t->fh != d->frame->height))
+            {
+                /* the program hears of the real size first, chooses its type anew and comes back for the picture */
+                t->told = true; t->fw = d->to.w = d->frame->width; t->fh = d->to.h = d->frame->height; d->to.x = d->to.y = 0;
+                d->to.cw = (d->to.w + d->to.al) & ~d->to.al; d->to.ch = (d->to.h + d->to.al) & ~d->to.al;
+                sample->size = 0; hr = MF_E_TRANSFORM_STREAM_CHANGE; break;
+            }
+            n = deco_size(d);
             if (n > sample->max_size) { ERR("A picture of %u bytes, a buffer of %u.\n", (unsigned)n, sample->max_size); d->have = false; hr = E_FAIL; break; }
             if (!deco_picture(d, (BYTE *)(ULONG_PTR)sample->data)) { d->have = false; continue; }
             sample->size = n; d->have = false;
             if (pts != AV_NOPTS_VALUE) { sample->flags |= WG_SAMPLE_FLAG_HAS_PTS; sample->pts = pts; if (d->dur > 0) { sample->flags |= WG_SAMPLE_FLAG_HAS_DURATION; sample->duration = d->dur; } }
             sample->flags |= WG_SAMPLE_FLAG_SYNC_POINT;
+            if (t->attrs.preserve_timestamps && d->timed) sample->flags |= WG_SAMPLE_FLAG_PRESERVE_TIMESTAMPS;
         }
         else
         {
@@ -1135,7 +1208,7 @@ HRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sampl
             if (!t->off)
             {
                 if (!deco_sound(d) || !d->snd_size) { d->have = false; continue; }
-                if (pts != AV_NOPTS_VALUE && pts < 0)           /* the sound before the place of a jump: only what comes after it is heard */
+                if (!d->mf && pts != AV_NOPTS_VALUE && pts < 0) /* the sound before the place of a jump: only what comes after it is heard */
                 {
                     size_t skip = (size_t)min(av_rescale(-pts, d->want.u.audio.rate, 10000000), (int64_t)(d->snd_size / al)) * al;
                     if (skip == d->snd_size) { d->have = false; continue; }
@@ -1158,6 +1231,153 @@ HRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sampl
     }
     LeaveCriticalSection(&t->cs);
     return hr;
+}
+
+/* ---- Media Foundation's types (REXMF.DLL): sound is a WAVEFORMATEX, pictures are an MFVIDEOFORMAT */
+static enum wg_video_format raw_from_guid(const GUID *g)
+{
+    static const struct { DWORD id; enum wg_video_format f; } t[] = {
+        {D3DFMT_A8R8G8B8, WG_VIDEO_FORMAT_BGRA}, {D3DFMT_X8R8G8B8, WG_VIDEO_FORMAT_BGRx}, {D3DFMT_R8G8B8, WG_VIDEO_FORMAT_BGR}, {D3DFMT_A8B8G8R8, WG_VIDEO_FORMAT_RGBA},
+        {D3DFMT_X1R5G5B5, WG_VIDEO_FORMAT_RGB15}, {D3DFMT_R5G6B5, WG_VIDEO_FORMAT_RGB16}, {MAKEFOURCC('A','Y','U','V'), WG_VIDEO_FORMAT_AYUV},
+        {MAKEFOURCC('I','Y','U','V'), WG_VIDEO_FORMAT_I420}, {MAKEFOURCC('I','4','2','0'), WG_VIDEO_FORMAT_I420}, {MAKEFOURCC('N','V','1','2'), WG_VIDEO_FORMAT_NV12},
+        {MAKEFOURCC('P','0','1','0'), WG_VIDEO_FORMAT_P010_10LE}, {MAKEFOURCC('U','Y','V','Y'), WG_VIDEO_FORMAT_UYVY}, {MAKEFOURCC('Y','U','Y','2'), WG_VIDEO_FORMAT_YUY2},
+        {MAKEFOURCC('Y','V','1','2'), WG_VIDEO_FORMAT_YV12}, {MAKEFOURCC('Y','V','Y','U'), WG_VIDEO_FORMAT_YVYU}};
+    static const struct { const GUID *g; enum wg_video_format f; } ds[] = {
+        {&MEDIASUBTYPE_ARGB32, WG_VIDEO_FORMAT_BGRA}, {&MEDIASUBTYPE_RGB32, WG_VIDEO_FORMAT_BGRx}, {&MEDIASUBTYPE_RGB24, WG_VIDEO_FORMAT_BGR},
+        {&MEDIASUBTYPE_RGB555, WG_VIDEO_FORMAT_RGB15}, {&MEDIASUBTYPE_RGB565, WG_VIDEO_FORMAT_RGB16}};
+    unsigned i;
+    if (g->Data2 == 0 && g->Data3 == 0x10 && !memcmp(g->Data4, "\x80\x00\x00\xaa\x00\x38\x9b\x71", 8))
+        for (i = 0; i < ARRAY_SIZE(t); i++) if (t[i].id == g->Data1) return t[i].f;
+    for (i = 0; i < ARRAY_SIZE(ds); i++) if (IsEqualGUID(g, ds[i].g)) return ds[i].f;
+    return WG_VIDEO_FORMAT_UNKNOWN;
+}
+static bool surf_from_mf(struct surf *m, const MFVIDEOFORMAT *v, UINT32 al)
+{
+    const MFVideoArea *a = &v->videoInfo.MinimumDisplayAperture;
+    memset(m, 0, sizeof *m);
+    if ((m->f = raw_from_guid(&v->guidFormat)) == WG_VIDEO_FORMAT_UNKNOWN) return false;
+    m->al = al; m->cw = (v->videoInfo.dwWidth + al) & ~al; m->ch = (v->videoInfo.dwHeight + al) & ~al; m->w = v->videoInfo.dwWidth; m->h = v->videoInfo.dwHeight;
+    if (a->Area.cx > 0 && a->Area.cy > 0 && a->OffsetX.value >= 0 && a->OffsetY.value >= 0 && a->OffsetX.value + a->Area.cx <= m->cw && a->OffsetY.value + a->Area.cy <= m->ch)
+    { m->x = a->OffsetX.value; m->y = a->OffsetY.value; m->w = a->Area.cx; m->h = a->Area.cy; }
+    m->up = (v->videoInfo.VideoFlags & MFVideoFlag_BottomUpLinearRep) != 0;
+    return true;
+}
+static bool want_from_wave(struct wg_format *f, const WAVEFORMATEX *w, UINT32 size)
+{
+    WORD tag = w->wFormatTag; const WAVEFORMATEXTENSIBLE *x = (const WAVEFORMATEXTENSIBLE *)w;
+    memset(f, 0, sizeof *f); f->major_type = WG_MAJOR_TYPE_AUDIO; f->u.audio.channels = w->nChannels; f->u.audio.rate = w->nSamplesPerSec;
+    if (tag == WAVE_FORMAT_EXTENSIBLE && size >= sizeof *x) { tag = (WORD)x->SubFormat.Data1; f->u.audio.channel_mask = x->dwChannelMask; }
+    if (tag == WAVE_FORMAT_PCM) f->u.audio.format = w->wBitsPerSample == 8 ? WG_AUDIO_FORMAT_U8 : w->wBitsPerSample == 24 ? WG_AUDIO_FORMAT_S24LE : w->wBitsPerSample == 32 ? WG_AUDIO_FORMAT_S32LE : WG_AUDIO_FORMAT_S16LE;
+    else if (tag == WAVE_FORMAT_IEEE_FLOAT) f->u.audio.format = w->wBitsPerSample == 64 ? WG_AUDIO_FORMAT_F64LE : WG_AUDIO_FORMAT_F32LE;
+    else return false;
+    return w->nChannels && w->nSamplesPerSec;
+}
+/* an AAC type has 12 bytes about the stream before the configuration the decoder wants; *adts: the frames bring headers of their own */
+static bool params_from_wave_mf(AVCodecParameters *a, const WAVEFORMATEX *w, UINT32 size, bool *adts)
+{
+    WAVEFORMATEX *c = NULL; const BYTE *x = (const BYTE *)(w + 1); int n = size > sizeof *w ? min((int)w->cbSize, (int)(size - sizeof *w)) : 0; WORD tag = w->wFormatTag; bool ok;
+    *adts = false;
+    if (tag == WAVE_FORMAT_EXTENSIBLE && n >= 22) { tag = (WORD)((const WAVEFORMATEXTENSIBLE *)w)->SubFormat.Data1; x += 22; n -= 22; }
+    if (tag == WAVE_FORMAT_MPEG_HEAAC || tag == WAVE_FORMAT_RAW_AAC1)
+    {
+        if (tag == WAVE_FORMAT_MPEG_HEAAC && n >= 12) { *adts = x[0] == 1; x += 12; n -= 12; }
+        a->codec_type = AVMEDIA_TYPE_AUDIO; a->codec_id = AV_CODEC_ID_AAC; a->sample_rate = w->nSamplesPerSec; av_channel_layout_default(&a->ch_layout, w->nChannels);
+        if (n > 0 && !*adts && (a->extradata = av_mallocz(n + AV_INPUT_BUFFER_PADDING_SIZE))) { memcpy(a->extradata, x, n); a->extradata_size = n; }
+        return true;
+    }
+    if (!(c = malloc(sizeof *c + n))) return false;
+    *c = *w; c->wFormatTag = tag; c->cbSize = n; memcpy(c + 1, x, n);
+    rx_params_from_wave(a, c, sizeof *c + n);
+    if (tag == WAVE_FORMAT_IEEE_FLOAT) a->codec_id = w->wBitsPerSample == 64 ? AV_CODEC_ID_PCM_F64LE : AV_CODEC_ID_PCM_F32LE;
+    ok = a->codec_id != AV_CODEC_ID_NONE;
+    free(c);
+    return ok;
+}
+HRESULT rx_mf_create(const struct wg_media_type *in, const struct wg_media_type *out, const struct wg_transform_attrs *attrs, wg_transform_t *transform)
+{
+    AVCodecParameters *a = avcodec_parameters_alloc(); struct wg_format want; struct surf to = {0}, from = {0}; HRESULT hr = MF_E_INVALIDMEDIATYPE; bool raw = false, parse = false, ok = false; int unit = 0;
+    const bool pic = IsEqualGUID(&out->major, &MFMediaType_Video); AVRational fps = {0, 1};
+
+    *transform = 0;
+    if (!a) return E_OUTOFMEMORY;
+    memset(&want, 0, sizeof want);
+    if (!IsEqualGUID(&in->major, &out->major)) goto done;
+    if (pic)
+    {
+        const MFVIDEOFORMAT *v = in->u.video; const BYTE *x = (const BYTE *)(v + 1); int n = in->format_size > sizeof *v ? (int)(in->format_size - sizeof *v) : 0; unsigned i;
+        if (!surf_from_mf(&to, out->u.video, attrs->output_plane_align)) goto done;
+        want.major_type = WG_MAJOR_TYPE_VIDEO; want.u.video.format = to.f; want.u.video.width = to.w; want.u.video.height = to.h;
+        want.u.video.fps_n = v->videoInfo.FramesPerSecond.Numerator; want.u.video.fps_d = v->videoInfo.FramesPerSecond.Denominator;
+        fps = (AVRational){want.u.video.fps_n, want.u.video.fps_d ? want.u.video.fps_d : 1};
+        a->codec_type = AVMEDIA_TYPE_VIDEO; a->width = v->videoInfo.dwWidth; a->height = v->videoInfo.dwHeight; a->bits_per_coded_sample = 24;
+        if (surf_from_mf(&from, v, 0)) { raw = true; a->codec_id = AV_CODEC_ID_RAWVIDEO; a->format = av_from_wg(from.f); }
+        else
+        {
+            a->codec_tag = v->guidFormat.Data1; a->codec_id = av_codec_get_id((const struct AVCodecTag *const[]){avformat_get_riff_video_tags(), 0}, bmi_clean(v->guidFormat.Data1));
+            for (i = 0; i < ARRAY_SIZE(ids); i++) if (IsEqualGUID(&v->guidFormat, ids[i].sub))
+            {
+                const struct mpeg_video_format *m = (const struct mpeg_video_format *)v;
+                a->codec_id = ids[i].id; x = m->sequence_header; n = in->format_size > offsetof(struct mpeg_video_format, sequence_header) ? min((int)m->sequence_header_count, (int)(in->format_size - offsetof(struct mpeg_video_format, sequence_header))) : 0;
+            }
+            if (n > 0 && (a->extradata = av_mallocz(n + AV_INPUT_BUFFER_PADDING_SIZE))) { memcpy(a->extradata, x, n); a->extradata_size = n; }
+            parse = !attrs->low_latency && (a->codec_id == AV_CODEC_ID_H264 || a->codec_id == AV_CODEC_ID_MPEG1VIDEO || a->codec_id == AV_CODEC_ID_MPEG2VIDEO || a->codec_id == AV_CODEC_ID_HEVC);
+        }
+        ok = a->codec_id != AV_CODEC_ID_NONE;
+    }
+    else if (IsEqualGUID(&out->major, &MFMediaType_Audio) && want_from_wave(&want, out->u.audio, out->format_size) && params_from_wave_mf(a, in->u.audio, in->format_size, &parse))
+    {
+        parse |= is_mpa(a->codec_id); ok = true;
+        if (a->codec_id == AV_CODEC_ID_WMAV1 || a->codec_id == AV_CODEC_ID_WMAV2 || a->codec_id == AV_CODEC_ID_WMAPRO || a->codec_id == AV_CODEC_ID_WMALOSSLESS || a->codec_id == AV_CODEC_ID_WMAVOICE) unit = a->block_align;
+    }
+    if (ok && SUCCEEDED(hr = transform_new(a, &want, attrs, parse, transform)))
+    {
+        struct wg_transform *t = trf(*transform);
+        t->d.mf = true; t->d.to = to; t->from = from; t->raw = raw; t->unit = unit; t->fps = fps;
+        if (pic) t->sub = out->u.video->guidFormat;
+    }
+done:
+    if (FAILED(hr)) WARN("No transform: %s, hr %#lx.\n", avcodec_get_name(a->codec_id), hr);
+    avcodec_parameters_free(&a);
+    return hr;
+}
+/* the type of what comes out now; the format is CoTaskMemFree's */
+HRESULT rx_mf_output(wg_transform_t transform, struct wg_media_type *type)
+{
+    struct wg_transform *t = trf(transform); MFVIDEOFORMAT *v; AVRational r;
+    memset(type, 0, sizeof *type);
+    if (!t || !t->d.video) return E_NOTIMPL;
+    if (!(v = CoTaskMemAlloc(sizeof *v))) return E_OUTOFMEMORY;
+    memset(v, 0, sizeof *v); v->dwSize = sizeof *v;
+    EnterCriticalSection(&t->cs);
+    v->guidFormat = t->sub; v->videoInfo.dwWidth = t->d.to.cw; v->videoInfo.dwHeight = t->d.to.ch;
+    if (t->d.to.w != t->d.to.cw || t->d.to.h != t->d.to.ch)
+    {
+        MFVideoArea *a = &v->videoInfo.MinimumDisplayAperture;
+        a->OffsetX.value = t->d.to.x; a->OffsetY.value = t->d.to.y; a->Area.cx = t->d.to.w; a->Area.cy = t->d.to.h;
+        v->videoInfo.GeometricAperture = v->videoInfo.PanScanAperture = *a;
+    }
+    r = t->d.frame ? t->d.frame->sample_aspect_ratio : (AVRational){1, 1};
+    if (r.num <= 0 || r.den <= 0) r = (AVRational){1, 1};
+    v->videoInfo.PixelAspectRatio.Numerator = r.num; v->videoInfo.PixelAspectRatio.Denominator = r.den;
+    r = t->d.dec->framerate.num > 0 && t->d.dec->framerate.den > 0 ? t->d.dec->framerate : t->fps;
+    if (r.num > 0) { v->videoInfo.FramesPerSecond.Numerator = r.num; v->videoInfo.FramesPerSecond.Denominator = r.den; }
+    LeaveCriticalSection(&t->cs);
+    type->major = MFMediaType_Video; type->format_size = sizeof *v; type->u.video = v;
+    return S_OK;
+}
+HRESULT rx_mf_set_output(wg_transform_t transform, const struct wg_media_type *type)
+{
+    struct wg_transform *t = trf(transform); struct surf to; struct wg_format want;
+    if (!t) return E_UNEXPECTED;
+    if (t->d.video)
+    {
+        if (!IsEqualGUID(&type->major, &MFMediaType_Video) || !surf_from_mf(&to, type->u.video, t->attrs.output_plane_align)) return MF_E_INVALIDMEDIATYPE;
+        EnterCriticalSection(&t->cs); t->d.to = to; t->sub = type->u.video->guidFormat; LeaveCriticalSection(&t->cs);
+        return S_OK;
+    }
+    if (!IsEqualGUID(&type->major, &MFMediaType_Audio) || !want_from_wave(&want, type->u.audio, type->format_size)) return MF_E_INVALIDMEDIATYPE;
+    EnterCriticalSection(&t->cs); t->d.want = want; t->off = 0; LeaveCriticalSection(&t->cs);
+    return S_OK;
 }
 
 /* is there a decoder?  (asked when a filter is made) */

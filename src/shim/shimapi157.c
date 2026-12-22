@@ -16,7 +16,9 @@
  * Computer, the drives and their folders.  Windows NT 3.x's SHELL32 has no
  * such dialog; shimapi50.c's was a list of one folder's folders.  This one is
  * made of the common controls RetroExtender brings (shimapi156.c) and is used
- * wherever they are there; else the list stays.  The program's callback gets
+ * wherever they are there; else the list stays.  On Windows 95 and NT 4.0 it
+ * is shown for what their own dialog does not know: UNICODE requests (95) and
+ * those for a button for new folders or a box for the name.  The program's callback gets
  * BFFM_INITIALIZED, BFFM_SELCHANGED and BFFM_VALIDATEFAILED and may send
  * BFFM_SETSELECTION, BFFM_ENABLEOK, BFFM_SETSTATUSTEXT, BFFM_SETOKTEXT.
  */
@@ -40,6 +42,7 @@ enum { K_FOLDER = 0, K_DESKTOP = 1, K_DOCS = 2, K_COMPUTER = 3, K_ROOT = 4 };   
 enum { ID_TITLE = 0x3742, ID_STATUS = 0x3743, ID_TREE = 0x3741, ID_EDIT = 0x3744, ID_ELAB = 0x3748, ID_NEW = 0x3746 };
 typedef struct { BI157 *bi; int ansi, quiet; WCHAR root[MAX_PATH], sel[MAX_PATH]; HWND tree; BYTE *result; } BT157;
 
+HINSTANCE rexsh_ccinst(const WCHAR *cls);                                             /* shimapi25.c */
 int rexsh_cc_ready(void);                                                            /* shimapi156.c */
 int rexsh_sys_icon(int res, int sm, HANDLE *il);                                      /* shimapi50.c */
 BYTE *rexsh_path_pidl(const WCHAR *path);
@@ -241,7 +244,7 @@ static void init157(BT157 *t, HWND d)
     if (!stat) { GetWindowRect(GetDlgItem(d, ID_STATUS), &q); MapWindowPoints(NULL, d, (POINT *)&q, 2); r.top = q.top; }
     (void)dy; ShowWindow(w, SW_HIDE);
     t->tree = CreateWindowExW(0, L"SysTreeView32", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | 1 | 2 | 4 | 0x20 | ((t->bi->fl & 0x40) ? 8 : 0) /* HASBUTTONS, HASLINES, LINESATROOT, SHOWSELALWAYS, EDITLABELS */,
-                              r.left, r.top, r.right - r.left, r.bottom - r.top, d, (HMENU)(ULONG_PTR)(ID_TREE + 0x100), GetModuleHandleA(NULL), NULL);
+                              r.left, r.top, r.right - r.left, r.bottom - r.top, d, (HMENU)(ULONG_PTR)(ID_TREE + 0x100), rexsh_ccinst(L"SysTreeView32"), NULL);
     SetWindowPos(t->tree, w, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     SendMessageW(t->tree, WM_SETFONT, SendMessageW(d, WM_GETFONT, 0, 0), 0);
     rexsh_sys_icon(1, 1, &il); tv157(t, TVM157(9), 0, (LPARAM)il);
@@ -286,6 +289,14 @@ static BOOL CALLBACK dlg157(HWND d, UINT m, WPARAM w, LPARAM l)
         if (w) { if (m == WM_USER + 102) { p[0] = 0; MultiByteToWideChar(CP_ACP, 0, (LPCSTR)l, -1, p, MAX_PATH); } else cpy157(p, (LPCWSTR)l, MAX_PATH); }
         else if (!rexsh_pidl_path((const BYTE *)l, p, MAX_PATH)) return TRUE;
         select157(t, p); return TRUE;
+    case 0x55:                                               /* WM_NOTIFYFORMAT: the tree's messages in UNICODE, on Windows 95 as well */
+        if (l != 3 /* NF_QUERY */) return FALSE;
+#ifdef _WIN64
+        SetWindowLongPtrW(d, DWLP_MSGRESULT, 2);
+#else
+        SetWindowLongA(d, DWL_MSGRESULT, 2 /* NFR_UNICODE */);
+#endif
+        return TRUE;
     case WM_NOTIFY: {
         NMTV157 *n = (NMTV157 *)l;
         if (n->hdr.hwndFrom != t->tree) return FALSE;
@@ -333,8 +344,8 @@ static void ctl157(T157 *t, WORD cls, WORD id, DWORD st, int x, int y, int cx, i
 /* 0: this dialog cannot be shown here; else *out is SHBrowseForFolder's answer */
 int rexsh_browse_tree(void *bi, int ansi, BYTE **out)
 {
-    BT157 *s; WORD *b; T157 t; DWORD st = DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU; INT_PTR r; DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || !rexsh_cc_ready()) return 0;
+    BT157 *s; WORD *b; T157 t; DWORD st = DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU; INT_PTR r;
+    if (!rexsh_cc_ready()) return 0;
     s = (BT157 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *s); b = (WORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 2048);
     if (!s || !b) { if (s) HeapFree(GetProcessHeap(), 0, s); if (b) HeapFree(GetProcessHeap(), 0, b); return 0; }
     s->bi = (BI157 *)bi; s->ansi = ansi;

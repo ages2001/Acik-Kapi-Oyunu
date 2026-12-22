@@ -28,9 +28,6 @@ DWORD WINAPI rexg_DhcpRequestParams(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWOR
 LONG WINAPI rexg_DnsQuery_A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 9501 /* DNS_INFO_NO_RECORDS */; }
 
 /* ---- hid.dll ---- */
-LONG WINAPI rexg_HidD_FreePreparsedData(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_HidD_FreePreparsedData); return 0 /* FALSE */; }
-LONG WINAPI rexg_HidD_GetPreparsedData(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_HidD_GetPreparsedData); return 0 /* FALSE */; }
-LONG WINAPI rexg_HidP_GetCaps(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0110001L /* HIDP_STATUS_INVALID_PREPARSED_DATA */; }
 
 /* ---- imm32.dll ---- */
 DWORD WINAPI rexg_ImmAssociateContextEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_ImmAssociateContextEx); return 0; }

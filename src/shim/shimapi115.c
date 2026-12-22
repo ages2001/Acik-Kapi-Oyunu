@@ -42,7 +42,9 @@ int rexsh_map_override(const char *name)
 static void own_header115(BYTE *p)
 {
     MEMORY_BASIC_INFORMATION mi; DWORD pe, own, old, x, e = GetLastError(); BYTE *opt;
-    if (p[0] == 'M' && p[1] == 'Z' && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize >= 0x200) {
+    /* (a view may be of pages that are only reserved, or that may not be read: Wine's virtual memory test) */
+    if (VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize >= 0x200 && mi.State == MEM_COMMIT &&
+        (mi.Protect & 0xFF) != PAGE_NOACCESS && (mi.Protect & 0xFF) != PAGE_EXECUTE && !(mi.Protect & PAGE_GUARD) && p[0] == 'M' && p[1] == 'Z') {
         pe = *(const DWORD *)(p + 0x3C);
         if (pe >= 0x40 && pe < mi.RegionSize - 0x108 && *(const DWORD *)(p + pe) == 0x00004550UL) {
             opt = p + pe + 24; own = *(const DWORD *)(p + 0x38);

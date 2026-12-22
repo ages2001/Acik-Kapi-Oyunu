@@ -846,15 +846,15 @@ REXAPI BOOL WINAPI rex_RegisterWaitForSingleObject(PHANDLE out, HANDLE h, PVOID 
 }
 REXAPI BOOL WINAPI rex_UnregisterWaitEx(HANDLE hw, HANDLE ev)
 {
-    RW201 *w = (RW201 *)hw; OB201 *o; int busy;
+    RW201 *w = (RW201 *)hw; OB201 *o; int busy, mine;
     if (!w || IsBadReadPtr(w, sizeof *w) || w->magic != RWMAGIC) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    w->magic = 0; w->dead = 1; o = w->o;
+    w->magic = 0; w->dead = 1; o = w->o; mine = w->tid == GetCurrentThreadId();
     wt_set(o, NULL, NULL);
     ob_cancel(o);
-    if (ev == INVALID_HANDLE_VALUE && w->tid != GetCurrentThreadId()) ob_wait(o, 0);       /* (its own callback cannot wait for itself) */
+    if (ev == INVALID_HANDLE_VALUE && !mine) ob_wait(o, 0);       /* (its own callback cannot wait for itself) */
     EnterCriticalSection(&o->pool->cs); busy = o->running > 0; if (ev && ev != INVALID_HANDLE_VALUE) o->gone = ev; LeaveCriticalSection(&o->pool->cs);
     ob_close(o);                                         /* with the last callback, and w with it */
-    if (busy) { SetLastError(ERROR_IO_PENDING); return FALSE; }
+    if (busy && !mine) { SetLastError(ERROR_IO_PENDING); return FALSE; }                  /* (from its own callback: done - Wine's thread test) */
     return TRUE;
 }
 REXAPI BOOL WINAPI rex_UnregisterWait(HANDLE hw) { return rex_UnregisterWaitEx(hw, NULL); }

@@ -200,9 +200,18 @@ static void pipe26(HANDLE h)
 }
 #define ISPIPE26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && (f)[2] == '.' && (f)[3] == '\\' && ((f)[4] | 32) == 'p' && \
                      ((f)[5] | 32) == 'i' && ((f)[6] | 32) == 'p' && ((f)[7] | 32) == 'e' && (f)[8] == '\\')
+/* An open that touches no data (access 0, attributes only) takes no part in
+ * sharing: neither what others allow nor what it allows itself counts.  NT 3.1
+ * still asks what it allows - "sharing violation" for CreateFile(name, 0, 0, ...)
+ * of a file somebody has open, 4176 cases of Wine's file test - so it allows
+ * everything here. */
+#define DATA26 (GENERIC_READ | GENERIC_WRITE | GENERIC_EXECUTE | GENERIC_ALL | 0x02000000UL | DELETE | FILE_READ_DATA | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_EXECUTE)
+#define SHARE26(acc, share, disp, fl) (!((acc) & DATA26) && ((disp) == OPEN_EXISTING || (disp) == OPEN_ALWAYS) && !((fl) & FILE_FLAG_DELETE_ON_CLOSE) && (share) < 7 && old26() ? 7 : (share))
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH];
+    if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* FILE_DELETE_CHILD: NT 3.1's FAT refuses the whole call with "access denied" (Wine's file test) */
+    share = SHARE26(acc, share, disp, fl);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
         (f[4] == 'G' || f[4] == 'g') && lstrlenW(f) < MAX_PATH) {
         static const WCHAR gl[] = L"global\\"; int i, ok = 1;
@@ -241,6 +250,8 @@ void rexsh_d9_closed(HANDLE h);
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     char g26[MAX_PATH];
+    if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
+    share = SHARE26(acc, share, disp, fl);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
         !rexl_strnicmp(f + 4, "Global\\", 7) && lstrlenA(f) < MAX_PATH) {
         g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyA(g26 + 4, f + 11); f = g26;
@@ -476,7 +487,7 @@ static BOOL moved26(BOOL r, const WCHAR *a, const WCHAR *b, const WCHAR *d, DWOR
 {
     if (r && b && old26() && !(fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) rexsh_orig_moved(a, b);
     if (!b || !rexsh_lfn_active() || (fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) return r;
-    if (!r) rexsh_lfn_gone(b, 1);
+    if (!r) { DWORD e = GetLastError(); rexsh_lfn_gone(b, 1); SetLastError(e == ERROR_ALREADY_EXISTS && (fl & 1) ? ERROR_ACCESS_DENIED : e); }      /* (a folder is not replaced) */
     else { if (lstrcmpiW(a, b)) rexsh_lfn_gone(a, 0); rexsh_lfn_recase(b, d); }        /* (a file that was replaced has the new name's letters too) */
     return r;
 }
@@ -619,7 +630,7 @@ static const char *const NAMES26[] = {
  * page that reads a file that way.  On NT 3.x both come here and get a place
  * to store the count. */
 int rexsh_port_pre(HANDLE h, LPOVERLAPPED ov, void *state);                      /* shimapi11.c: emulated completion ports */
-BOOL rexsh_port_post(void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes);
+BOOL rexsh_port_post(HANDLE h, void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes);
 int rexsh_port_close(HANDLE h);
 typedef struct { void *a; ULONG_PTR b; HANDLE c, d; } IOST26;
 
@@ -701,7 +712,7 @@ REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOV
     }
     r = (ReadFile)(h, buf, n, got, ov); e = r ? 0 : GetLastError();
     if (r && n && !*got && eof26(h)) { r = FALSE; e = ERROR_HANDLE_EOF; }
-    return rexsh_port_post(&st, ov, r, e, *got);
+    return rexsh_port_post(h, &st, ov, r, e, *got);
 }
 REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov)
 {
@@ -714,7 +725,7 @@ REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LP
         return r;
     }
     r = (WriteFile)(h, buf, n, put, ov);
-    return rexsh_port_post(&st, ov, r, r ? 0 : GetLastError(), *put);
+    return rexsh_port_post(h, &st, ov, r, r ? 0 : GetLastError(), *put);
 }
 /* ConnectNamedPipe and CloseHandle: for the emulated completion ports of
  * NT 3.1 (shimapi11.c) - a pending connect completes into the port its pipe
@@ -726,7 +737,7 @@ REXAPI BOOL WINAPI rex_ConnectNamedPipe(HANDLE h, LPOVERLAPPED ov)
     if (is9x26() && rexsh_p9_connect(h, ov, &r)) return r;
     if (!rexsh_port_pre(h, ov, &st)) return (ConnectNamedPipe)(h, ov);
     r = (ConnectNamedPipe)(h, ov);
-    return rexsh_port_post(&st, ov, r, r ? 0 : GetLastError(), 0);
+    return rexsh_port_post(h, &st, ov, r, r ? 0 : GetLastError(), 0);
 }
 int rexsh_job_close(HANDLE h);                          /* shimapi40.c */
 void rexsh_rdc_close(HANDLE h);                         /* shimapi42.c */
