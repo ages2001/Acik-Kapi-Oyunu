@@ -508,7 +508,13 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
         t0 = rx_now();
     }
     if (rx_recording) rx_rec_draw(d, prim, count, &s, idx, isz, basev, start);
-    h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
+    /* instancing (3.0): the indexed streams once for every instance, the others one element further each time */
+    { UINT inst = 1, k, any = 0; if (indexed && !up) for (i = 0; i < 16; i++) { if ((d->s.str[i].freq >> 30) == 1 && !i) inst = d->s.str[i].freq & 0x3FFFFFFFUL; if ((d->s.str[i].freq >> 30) == 2 && s.p[i]) any = 1; }
+      if (!any || inst > 65536UL) h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
+      else for (k = 0, h = D3D_OK; k < inst && h == D3D_OK; k++) {
+          RXSRC q = s; for (i = 1; i < 16; i++) if ((d->s.str[i].freq >> 30) == 2 && s.p[i]) { const DWORD step = k / RX_MAX(d->s.str[i].freq & 0x3FFFFFFFUL, 1) * s.stride[i]; q.p[i] = s.p[i] + step; q.left[i] = step < s.left[i] ? s.left[i] - step : 0; q.stride[i] = 0; }
+          h = rx_draw(d, prim, count, &q, idx, isz, basev, start, nv);
+      } }
     if (rx_tracing) { g_st.draw += rx_now() - t0; g_st.calls++; g_st.prims += count; if (d->s.vs) g_st.vs++; if (d->s.ps) g_st.ps++; }
     d->rt->l->dirty = 1; { int k; for (k = 0; k < 3; k++) if (d->rtx[k]) d->rtx[k]->l->dirty = 1; } if (d->ds) d->ds->l->dirty = 1;
     return h;

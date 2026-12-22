@@ -286,10 +286,35 @@ static void s_vol(void)                          /* a volume, a cube, a shadow m
     } else fprintf(f, "no occlusion query\r\n");
     nops(); settex(0, NULL); rel(v); rel(t);
 }
+static void s_inst(void)                         /* one indexed square many times (SetStreamSourceFreq), moved and coloured by a second stream; a grid moved by a vertex texture */
+{
+    static const D3DVERTEXELEMENT9 e[] = { { 0, 0, 1, 0, 0, 0 }, { 1, 0, 3, 0, 5, 0 }, { 1, 16, 4, 0, 10, 0 }, { 0xFF, 0, 17, 0, 0, 0 } }; IDirect3DVertexBuffer9 *a = NULL, *b = NULL; IDirect3DIndexBuffer9 *x = NULL; float *p; WORD *w; int i, j; DWORD *c; IDirect3DTexture9 *t = NULL; D3DLOCKED_RECT lr;
+    if (!has(0, 0x300)) return; RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 0); settex(0, NULL);
+    C(CreateVertexBuffer, (D, 17 * 17 * 8, 0, 0, D3DPOOL_MANAGED, &a, NULL)); C(CreateVertexBuffer, (D, 24 * 20, 0, 0, D3DPOOL_MANAGED, &b, NULL)); C(CreateIndexBuffer, (D, 16 * 16 * 12, 0, D3DFMT_INDEX16, D3DPOOL_MANAGED, &x, NULL));
+    if (!a || !b || !x) { fprintf(f, "no buffers\r\n"); return; }
+    a->lpVtbl->Lock(a, 0, 0, (void **)&p, 0); for (i = 0; i < 4; i++) { p[i * 2] = (float)(i & 1); p[i * 2 + 1] = (float)(i >> 1); } a->lpVtbl->Unlock(a);
+    b->lpVtbl->Lock(b, 0, 0, (void **)&p, 0); for (i = 0; i < 24; i++) { p[i * 5] = 10.0f + i % 8 * 38; p[i * 5 + 1] = 8.0f + i / 8 * 38; p[i * 5 + 2] = 34; p[i * 5 + 3] = 20.0f + i % 5 * 3; c = (DWORD *)&p[i * 5 + 4]; *c = 0xFF000000UL | (DWORD)(i * 10) << 16 | (DWORD)(255 - i * 10) << 8 | (i & 1 ? 0xC0 : 0x20); } b->lpVtbl->Unlock(b);
+    x->lpVtbl->Lock(x, 0, 0, (void **)&w, 0); { static const BYTE q[6] = { 0, 1, 2, 2, 1, 3 }; for (i = 0; i < 6; i++) w[i] = q[i]; } x->lpVtbl->Unlock(x);
+    vc4(90, 2.0f / W, -2.0f / H, 0, 0); vc4(91, -1.0f - 1.0f / W, 1.0f + 1.0f / H, 0.5f, 1);
+    if (vsh("vs_3_0\n dcl_position v0\n dcl_texcoord0 v1\n dcl_color v2\n dcl_position o0\n dcl_color o1\n mul r0.xy, v0, v1.zwzw\n add r0.xy, r0, v1\n mad r0.xy, r0, c90, c91\n mov r0.zw, c91\n mov o0, r0\n mov o1, v2\n", e) && psh("ps_3_0\n dcl_color v0\n mov oC0, v0\n")) {
+        C(SetStreamSource, (D, 0, a, 0, 8)); C(SetStreamSource, (D, 1, b, 0, 20)); C(SetIndices, (D, x)); C(SetStreamSourceFreq, (D, 0, 0x40000000UL | 24)); C(SetStreamSourceFreq, (D, 1, 0x80000000UL | 1));
+        C(DrawIndexedPrimitive, (D, D3DPT_TRIANGLELIST, 0, 0, 4, 0, 2)); C(SetStreamSourceFreq, (D, 0, 1)); C(SetStreamSourceFreq, (D, 1, 1)); C(SetStreamSource, (D, 1, NULL, 0, 0));
+    }
+    novs();
+    a->lpVtbl->Lock(a, 0, 0, (void **)&p, 0); for (i = 0; i < 17 * 17; i++) { p[i * 2] = i % 17 / 16.0f; p[i * 2 + 1] = i / 17 / 16.0f; } a->lpVtbl->Unlock(a);
+    x->lpVtbl->Lock(x, 0, 0, (void **)&w, 0); for (i = 0; i < 16; i++) for (j = 0; j < 16; j++) { WORD q = (WORD)(i * 17 + j); *w++ = q; *w++ = (WORD)(q + 1); *w++ = (WORD)(q + 17); *w++ = (WORD)(q + 17); *w++ = (WORD)(q + 1); *w++ = (WORD)(q + 18); } x->lpVtbl->Unlock(x);
+    if (C(CreateTexture, (D, 16, 16, 1, 0, D3DFMT_A32B32G32R32F, D3DPOOL_MANAGED, &t, NULL)) == 0 && T_LOCK(t, 0, &lr, NULL, 0) == 0) {
+        for (i = 0; i < 16; i++) for (j = 0; j < 16; j++) { float *q = (float *)((BYTE *)lr.pBits + i * lr.Pitch) + j * 4; q[0] = 6 * (float)sin(i * 0.8f); q[1] = 6 * (float)cos(j * 0.8f); q[2] = i / 15.0f; q[3] = j / 15.0f; } T_UNLOCK(t, 0);
+        C(SetTexture, (D, 257, (IDirect3DBaseTexture9 *)t)); C(SetSamplerState, (D, 257, D3DSAMP_MAGFILTER, 1)); C(SetSamplerState, (D, 257, D3DSAMP_MINFILTER, 1)); vc4(5, 280, 80, 20, 130);
+        if (vsh("vs_3_0\n def c6, 0, 0.5, 1, 0\n dcl_2d s0\n dcl_position v0\n dcl_position o0\n dcl_color o1\n mov r1, c6.x\n mov r1.xy, v0\n texldl r2, r1, s0\n mad r0.xy, v0, c5, c5.zwzw\n add r0.xy, r0, r2\n mad r0.xy, r0, c90, c91\n mov r0.zw, c91\n mov o0, r0\n mov o1, r2.zwzz\n", e)) { C(SetStreamSource, (D, 0, a, 0, 8)); C(DrawIndexedPrimitive, (D, D3DPT_TRIANGLELIST, 0, 0, 17 * 17, 0, 512)); }
+        C(SetTexture, (D, 257, NULL)); rel(t);
+    } else fprintf(f, "no vertex texture\r\n");
+    novs(); nops(); C(SetStreamSource, (D, 0, NULL, 0, 0)); C(SetIndices, (D, NULL)); rel(a); rel(b); rel(x);
+}
 #endif
 static const struct { const char *n; void (*f)(void); } g_s[] = { { "vs_1_1: a lit cube", s_vs1 }, { "vs_1_1: each instruction", s_vs2 }, { "vs_1_1: skinned by a palette", s_vs3 }, { "vs_1_1: fog, specular, two textures, clip plane", s_vs4 }, { "vs_2_0: each instruction", s_vs5 },
     { "ps_1_1: arithmetic and texture reads", s_ps1 }, { "ps_1_3: what is new there", s_ps2 }, { "ps_1_4: two phases", s_ps3 }, { "ps: bump environment, cubes, fog, blending", s_ps4 }, { "vs_1_1 and ps_1_1 together", s_ps5 }
 #ifndef D8TEST
-    , { "ps_2_0: each instruction", s_ps6 }, { "ps_3_0: gradients, branches, loops, predicates", s_ps7 }, { "vs_3_0 and ps_3_0: a cube", s_vs6 }, { "float targets, two targets, blending", s_rt1 }, { "volume, sRGB, occlusion", s_vol }
+    , { "ps_2_0: each instruction", s_ps6 }, { "ps_3_0: gradients, branches, loops, predicates", s_ps7 }, { "vs_3_0 and ps_3_0: a cube", s_vs6 }, { "float targets, two targets, blending", s_rt1 }, { "volume, sRGB, occlusion", s_vol }, { "instancing, a vertex texture", s_inst }
 #endif
     };
