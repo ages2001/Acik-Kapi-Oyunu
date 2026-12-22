@@ -3,3 +3,14 @@
 #
 # d3d9
 Direct3DCreate9                          rxe_Direct3DCreate9
+# dsound (its own ordinals: programs import DSOUND.DLL by number)
+DirectSoundCreate                        rxe_DirectSoundCreate @1
+DirectSoundEnumerateA                    rxe_DirectSoundEnumerateA @2
+DirectSoundEnumerateW                    rxe_DirectSoundEnumerateW @3
+DirectSoundCaptureCreate                 rxe_DirectSoundCaptureCreate @6
+DirectSoundCaptureEnumerateA             rxe_DirectSoundCaptureEnumerateA @7
+DirectSoundCaptureEnumerateW             rxe_DirectSoundCaptureEnumerateA @8
+GetDeviceID                              rxe_GetDeviceID @9
+DirectSoundFullDuplexCreate              rxe_DirectSoundFullDuplexCreate @10
+DirectSoundCreate8                       rxe_DirectSoundCreate8 @11
+DirectSoundCaptureCreate8                rxe_DirectSoundCaptureCreate @12

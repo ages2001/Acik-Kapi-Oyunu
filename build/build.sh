@@ -439,17 +439,18 @@ build_test() {
         name "$OBJ/test/REXPROBE.exe" file {"$OBJ/nt31-rexprobe.obj"} \
         >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "REXPROBE"; }
     say x86 exe "build/obj/test/REXPROBE.exe"
-    # pictures through Direct3D 9 (from any DLL): compare two runs with tools/dxcmp.py
-    for t in d9test; do
+    # DirectX from any DLL: pictures through Direct3D 9 (compare two runs with tools/dxcmp.py),
+    # sounds through DirectSound (measure the recording with tools/sndcmp.py)
+    for t in d9test dstest; do
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
-        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} library "$WATCOM/lib386/nt/directx/dxguid.lib" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest dxbench; do
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest dxbench tmptest; do
         local cl=""; { [ $t = nettest ] || [ $t = seltest ]; } && cl="library wsock32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
