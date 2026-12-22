@@ -16,7 +16,7 @@
  *     SwDevicePropertySet, newdev DiUninstallDevice DiInstallDevice
  *   hid       all of HidD_ and HidP_ REXSHIM did not have
  *
- * The devices are those of shimapi102.c: PCI functions, disks, drives, volumes.
+ * The devices are those of shimapi102.c: PCI functions, disks, drives, volumes, USB devices.
  * What is asked about them gets the true answer - also "there is none": no
  * driver package fits, no key in the registry, no human interface device (that
  * class of devices came with Windows 98 and 2000).  What would change a device
@@ -27,13 +27,14 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexdevs.h"
 
 #ifndef REXAPI
 #define REXAPI
 #endif
 int rexsh_dev_next(int after); int rexsh_dev_id(int i, char *b); int rexsh_dev_prop(int i, DWORD p, DWORD *type, char *b, int *istext);        /* shimapi102.c */
 int rexsh_dev_of_node(DWORD dn); DWORD rexsh_dev_node(int i); int rexsh_dev_parent(int i); int rexsh_dev_of_set(HANDLE h, const void *dd); BOOL rexsh_dev_drop(HANDLE h, const void *dd);
-int rexsh_dev_open_if(HANDLE h, const char *path, void *out);
+int rexsh_dev_open_if(HANDLE h, const char *path, void *out); int rexsh_dev_text(int i, int t, char *b, int cap);        /* t: rexdevs.h */
 #define CR_OK          0
 #define CR_POINTER     3
 #define CR_FLAG        4
@@ -105,6 +106,7 @@ static int value230(int dev, const PK230 *k, ULONG *type, BYTE *o)
         ((LPWSTR)o)[at++] = 0; *type = T_LIST; return at * (int)sizeof(WCHAR);
     }
     }
+    if (SAME230(k->fmt, F_PRES230) && k->pid == 4) { n = rexsh_dev_text(dev, DVT_PRODUCT, v, 1000); if (n < 0) return -1; *type = T_STR; return MultiByteToWideChar(CP_ACP, 0, v, n + 1, (LPWSTR)o, 1024) * (int)sizeof(WCHAR); }        /* DEVPKEY_Device_BusReportedDeviceDesc */
     if (SAME230(k->fmt, F_PRES230) && k->pid == 5) { *type = T_BOOL; o[0] = 0xFF; return 1; }
     return -1;
 }
@@ -145,7 +147,7 @@ REXAPI BOOL WINAPI rex_SetupDiGetDevicePropertyKeys(HANDLE h, PVOID dd, PK230 *k
     k.fmt = F_DEV230; for (i = 0; i < 0x26; i++) { k.pid = (ULONG)i + 2; KEY230; }
     k.fmt = F_INST230; k.pid = 256; KEY230;
     k.fmt = F_REL230; for (i = 2; i < 11; i++) { k.pid = (ULONG)i; KEY230; }
-    k.fmt = F_PRES230; k.pid = 5; KEY230;
+    k.fmt = F_PRES230; k.pid = 4; KEY230; k.pid = 5; KEY230;
     k.fmt = F_NAME230; k.pid = 10; KEY230;
 #undef KEY230
     if (need) *need = n;
@@ -172,14 +174,16 @@ REXAPI DWORD WINAPI rex_CM_Get_DevNode_Registry_Property_ExW(DWORD dn, ULONG p, 
 /* the ids that pass the filter, one after the other, a zero at the end; o NULL: only counted (characters) */
 static DWORD ids230(const char *flt, ULONG fl, char *o, ULONG cap, ULONG *count)
 {
-    char id[200], v[1024]; ULONG at = 0; int i, n, k = flt ? lstrlenA(flt) : 0, tx, any = 0; DWORD t, how = fl & 0x23F;
+    char id[300], v[1024]; ULONG at = 0; int i, n, k = flt ? lstrlenA(flt) : 0, tx, any = 0; DWORD t, how = fl & 0x23F;
     if (fl & ~0x10033FUL) return CR_FLAG;
     if (how && !k) return CR_POINTER;
+    if (!o) dv_fresh(300);                                                             /* the question for the size comes first: what is there now */
     for (i = rexsh_dev_next(-2); i != -3; i = rexsh_dev_next(i)) {
         n = rexsh_dev_id(i, id);
         if (how & 1) { char c = id[k < n ? k : n]; if (k > n || c != '\\') continue; id[k] = 0; tx = lstrcmpiA(id, flt); id[k] = c; if (tx) continue; }        /* an enumerator, or one with a device's name */
         else if (how & 0x200) { if (rexsh_dev_prop(i, 8, &t, v, &tx) < 0 || lstrcmpiA(v, flt)) continue; }                                                     /* a class's GUID */
-        else if (how) continue;                                                        /* by service, relations, bus: nothing has any */
+        else if (how == 2) { if (rexsh_dev_prop(i, 4, &t, v, &tx) < 0 || lstrcmpiA(v, flt)) continue; }                                                         /* the driver that serves it: Rufus finds the USB disks so */
+        else if (how) continue;                                                        /* relations, bus: nothing has any */
         if (o) { if (at + (ULONG)n + 2 > cap) return CR_SMALL; memcpy(o + at, id, (size_t)n + 1); }
         at += (ULONG)n + 1; any = 1;
     }
@@ -189,13 +193,13 @@ static DWORD ids230(const char *flt, ULONG fl, char *o, ULONG cap, ULONG *count)
     return CR_OK;
 }
 REXAPI DWORD WINAPI rex_CM_Get_Device_ID_List_SizeA(PULONG len, LPCSTR f, ULONG fl) { return len ? ids230(f, fl, NULL, 0, len) : CR_POINTER; }
-REXAPI DWORD WINAPI rex_CM_Get_Device_ID_List_SizeW(PULONG len, LPCWSTR f, ULONG fl) { char a[200]; narrow230(a, 200, f); return len ? ids230(f ? a : NULL, fl, NULL, 0, len) : CR_POINTER; }
+REXAPI DWORD WINAPI rex_CM_Get_Device_ID_List_SizeW(PULONG len, LPCWSTR f, ULONG fl) { char a[300]; narrow230(a, 300, f); return len ? ids230(f ? a : NULL, fl, NULL, 0, len) : CR_POINTER; }
 REXAPI DWORD WINAPI rex_CM_Get_Device_ID_ListA(LPCSTR f, PCHAR b, ULONG n, ULONG fl) { ULONG c; return b && n ? ids230(f, fl, b, n, &c) : CR_POINTER; }
 REXAPI DWORD WINAPI rex_CM_Get_Device_ID_ListW(LPCWSTR f, PWCHAR b, ULONG n, ULONG fl)
 {
-    char a[200], *t; ULONG c, i; DWORD r;
+    char a[300], *t; ULONG c, i; DWORD r;
     if (!b || !n) return CR_POINTER;
-    narrow230(a, 200, f); t = (char *)HeapAlloc(GetProcessHeap(), 0, n); if (!t) return 2 /* CR_OUT_OF_MEMORY */;
+    narrow230(a, 300, f); t = (char *)HeapAlloc(GetProcessHeap(), 0, n); if (!t) return 2 /* CR_OUT_OF_MEMORY */;
     r = ids230(f ? a : NULL, fl, t, n, &c);
     if (r == CR_OK) for (i = 0; i < c && i < n; i++) b[i] = (WCHAR)(BYTE)t[i];
     HeapFree(GetProcessHeap(), 0, t);
@@ -211,7 +215,7 @@ HANDLE WINAPI rex_SetupDiGetClassDevsA(const GUID *g, LPCSTR e, HWND w, DWORD fl
 BOOL WINAPI rex_SetupDiGetDeviceInterfaceDetailA(HANDLE h, PVOID id, PVOID det, DWORD n, PDWORD need, PVOID dd); BOOL WINAPI rex_SetupDiDestroyDeviceInfoList(HANDLE h);
 static DWORD ifs230(const GUID *g, const char *dev, char *o, ULONG cap, ULONG *count)
 {
-    HANDLE h; DIF230 d; DID230 dd; union { DWORD cb; char b[4 + 200]; } det; DWORD k; ULONG at = 0, L; char id[200]; DWORD r = CR_OK;
+    HANDLE h; DIF230 d; DID230 dd; union { DWORD cb; char b[4 + 320]; } det; DWORD k; ULONG at = 0, L; char id[300]; DWORD r = CR_OK;
     if (!g) return CR_POINTER;
     h = rex_SetupDiGetClassDevsA(g, NULL, NULL, 0x12); if (h == INVALID_HANDLE_VALUE) return 0x13 /* CR_FAILURE */;
     for (k = 0; ; k++) {
@@ -229,14 +233,14 @@ static DWORD ifs230(const GUID *g, const char *dev, char *o, ULONG cap, ULONG *c
     return CR_OK;
 }
 REXAPI DWORD WINAPI rex_CM_Get_Device_Interface_List_SizeA(PULONG len, const GUID *g, LPCSTR dev, ULONG fl) { (void)fl; return len ? ifs230(g, dev, NULL, 0, len) : CR_POINTER; }
-REXAPI DWORD WINAPI rex_CM_Get_Device_Interface_List_SizeW(PULONG len, const GUID *g, LPCWSTR dev, ULONG fl) { char a[200]; (void)fl; narrow230(a, 200, dev); return len ? ifs230(g, a, NULL, 0, len) : CR_POINTER; }
+REXAPI DWORD WINAPI rex_CM_Get_Device_Interface_List_SizeW(PULONG len, const GUID *g, LPCWSTR dev, ULONG fl) { char a[300]; (void)fl; narrow230(a, 300, dev); return len ? ifs230(g, a, NULL, 0, len) : CR_POINTER; }
 REXAPI DWORD WINAPI rex_CM_Get_Device_Interface_ListA(const GUID *g, LPCSTR dev, PCHAR b, ULONG n, ULONG fl) { ULONG c; (void)fl; return b && n ? ifs230(g, dev, b, n, &c) : CR_POINTER; }
 REXAPI DWORD WINAPI rex_CM_Get_Device_Interface_ListW(const GUID *g, LPCWSTR dev, PWCHAR b, ULONG n, ULONG fl)
 {
-    char a[200], *t; ULONG c, i; DWORD r;
+    char a[300], *t; ULONG c, i; DWORD r;
     (void)fl;
     if (!b || !n) return CR_POINTER;
-    narrow230(a, 200, dev); t = (char *)HeapAlloc(GetProcessHeap(), 0, n); if (!t) return 2;
+    narrow230(a, 300, dev); t = (char *)HeapAlloc(GetProcessHeap(), 0, n); if (!t) return 2;
     r = ifs230(g, a, t, n, &c);
     if (r == CR_OK) for (i = 0; i < c; i++) b[i] = (WCHAR)(BYTE)t[i];
     HeapFree(GetProcessHeap(), 0, t);

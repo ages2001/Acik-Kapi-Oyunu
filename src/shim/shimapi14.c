@@ -446,23 +446,7 @@ REXAPI HANDLE WINAPI rex_OpenInputDesktop(DWORD f, BOOL inh, DWORD a)
     return rex_OpenDesktopA("Default", f, inh, a);                                 /* Windows NT 3.1: the user's; the system's own (logon, locked) are out of a program's reach on every Windows */
 }
 
-/* notifications that never come on these systems: registration succeeds
- * (callers treat NULL as a hard error), nothing is ever delivered */
-REXAPI HANDLE WINAPI rex_RegisterDeviceNotificationW(HANDLE r, LPVOID f, DWORD fl)
-{
-    typedef HANDLE (WINAPI *P)(HANDLE, LPVOID, DWORD);
-    P h = (P)U14("RegisterDeviceNotificationW");
-    if (h) return h(r, f, fl);
-    if (!r || !f) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
-    return (HANDLE)(ULONG_PTR)0x52455844;              /* "REXD" token */
-}
-REXAPI BOOL WINAPI rex_UnregisterDeviceNotification(HANDLE n)
-{
-    typedef BOOL (WINAPI *P)(HANDLE);
-    P h = (P)U14("UnregisterDeviceNotification");
-    if (h && n != (HANDLE)(ULONG_PTR)0x52455844) return h(n);
-    return TRUE;
-}
+/* RegisterDeviceNotification: shimapi326.c */
 /* SetWinEventHook, UnhookWinEvent: shimapi236.c */
 
 

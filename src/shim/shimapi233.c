@@ -4,7 +4,7 @@
  *
  *   user32    OpenDesktopW OpenWindowStationW (Windows NT 3.5; NT 3.1 has the A forms)
  *             SetUserObjectInformationA/W GetGuiResources BlockInput ChangeWindowMessageFilter
- *             GetAutoRotationState Get/SetDisplayAutoRotationPreferences RegisterDeviceNotificationA
+ *             GetAutoRotationState Get/SetDisplayAutoRotationPreferences (RegisterDeviceNotificationA: shimapi326.c)
  *             GetMouseMovePointsEx MB_GetString
  *   gdi32     Get/SetDeviceGammaRamp (Windows NT 3.5) GdiGradientFill CreateFontIndirectExA/W
  */
@@ -68,8 +68,6 @@ REXAPI BOOL WINAPI rex_GetAutoRotationState(PDWORD st) { if (!st) return no233(E
 static DWORD g_turn233;
 REXAPI BOOL WINAPI rex_GetDisplayAutoRotationPreferences(PDWORD o) { if (!o) return no233(ERROR_INVALID_PARAMETER); *o = g_turn233; return TRUE; }
 REXAPI BOOL WINAPI rex_SetDisplayAutoRotationPreferences(DWORD o) { if (o & ~0xFUL) return no233(ERROR_INVALID_PARAMETER); g_turn233 = o; return TRUE; }                /* ("which way up I like it") */
-HANDLE WINAPI rex_RegisterDeviceNotificationW(HANDLE r, LPVOID flt, DWORD fl);
-REXAPI HANDLE WINAPI rex_RegisterDeviceNotificationA(HANDLE r, LPVOID flt, DWORD fl) { typedef HANDLE (WINAPI *P)(HANDLE, LPVOID, DWORD); U233(P, "RegisterDeviceNotificationA"); return f ? f(r, flt, fl) : rex_RegisterDeviceNotificationW(r, flt, fl); }
 /* where the mouse was: nothing keeps that here */
 typedef struct { int x, y; DWORD t; ULONG_PTR ex; } MMP233;
 REXAPI int WINAPI rex_GetMouseMovePointsEx(UINT cb, const MMP233 *in, MMP233 *out, int n, DWORD res)
