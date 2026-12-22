@@ -22,10 +22,14 @@
 #define FX_NT3   (FX_NT31 | FX_NT35 | FX_NT351)
 #define FX_OLDNT (FX_NT3 | FX_NT4)
 #define FX_9X    (FX_W95 | FX_W98)
+#define FX_PRE2K (FX_OLDNT | FX_9X)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
     { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
+     * no such function or a name without code (shimapi172.c) */
+    { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
     { 0, 0 }
 };
 static int rexfix_system(void)

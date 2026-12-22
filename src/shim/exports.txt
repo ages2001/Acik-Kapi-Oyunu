@@ -3712,6 +3712,9 @@ ldap_count_values                        rex_ldap_count_values
 ldap_count_valuesW                       rex_ldap_count_valuesW
 ldap_result2error                        rex_ldap_result2error
 ldap_connect                             rex_ldap_connect
+# shimapi172.c: what a Windows Installer patch applies to
+MsiExtractPatchXMLDataW                  rex_MsiExtractPatchXMLDataW
+MsiExtractPatchXMLDataA                  rex_MsiExtractPatchXMLDataA
 # shimapi18.c: OpenType tables a font does not have, asked for once
 GetFontData                              rex_GetFontData
 # shimapi95.c: programs as services
@@ -5387,8 +5390,6 @@ MsiEnumProductsExW                               rexb_MsiEnumProductsExW
 MsiEnumProductsW                                 rexb_MsiEnumProductsW
 MsiEnumRelatedProductsA                          rexb_MsiEnumRelatedProductsA
 MsiEnumRelatedProductsW                          rexb_MsiEnumRelatedProductsW
-MsiExtractPatchXMLDataA                          rexb_MsiExtractPatchXMLDataA
-MsiExtractPatchXMLDataW                          rexb_MsiExtractPatchXMLDataW
 MsiFormatRecordA                                 rexb_MsiFormatRecordA
 MsiFormatRecordW                                 rexb_MsiFormatRecordW
 MsiGetComponentPathA                             rexb_MsiGetComponentPathA

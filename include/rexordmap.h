@@ -154,6 +154,8 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "msi.dll",       32, "MsiDatabaseOpenViewW" },
     { "msi.dll",       70, "MsiGetProductInfoW" },
     { "msi.dll",       92, "MsiOpenDatabaseW" },
+    { "msi.dll",      241, "MsiExtractPatchXMLDataA" },
+    { "msi.dll",      242, "MsiExtractPatchXMLDataW" },
     { "msi.dll",      118, "MsiRecordGetStringW" },
     { "msi.dll",      159, "MsiViewExecute" },
     { "msi.dll",      160, "MsiViewFetch" },

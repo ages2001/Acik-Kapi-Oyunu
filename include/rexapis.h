@@ -840,6 +840,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DsUnBindA", "DsCrackNamesW", "DsCrackNamesA", "DsServerRegisterSpnW", "DsServerRegisterSpnA", "ldap_abandon", "ldap_count_entries", "ldap_result",
     "ldap_get_values", "ldap_get_valuesW", "ldap_value_free", "ldap_value_freeW", "ldap_search_ext", "ldap_search_extW", "ldap_count_values", "ldap_count_valuesW",
     "ldap_result2error", "ldap_connect",
+    /* batch 172: what a Windows Installer patch applies to */
+    "MsiExtractPatchXMLDataW", "MsiExtractPatchXMLDataA",
     /* batch 166: dates, times, locales and language names where a system has only part of the functions */
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 185: wsprintf with the formats of later systems */
