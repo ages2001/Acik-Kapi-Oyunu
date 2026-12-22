@@ -2350,6 +2350,24 @@ static void prep_file(const char *ldr, char *out)
     if (n + 12 < MAX_PATH) lstrcpyA(out + n, "REXPREP.TXT");
     if (GetFileAttributesA(out) == 0xFFFFFFFFUL) lstrcpyA(out, ldr);
 }
+/* A file a program (an installer) has just written and now starts or loads:
+ * to the disk with it first, see to_disk in src/loader/rexldr.c.  Only NT 3.x,
+ * only what was written in the last two minutes, once for each file. */
+static void fresh_to_disk(const char *file)
+{
+    static int nt3 = -1; static char seen[8][MAX_PATH]; static int ns; WIN32_FIND_DATAA a; HANDLE h; SYSTEMTIME st; FILETIME ft; int i; DWORD hi;
+    if (nt3 < 0) { DWORD v = GetVersion(); nt3 = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
+    if (!nt3) return;
+    for (i = 0; i < 8; i++) if (!lstrcmpiA(seen[i], file)) return;
+    h = FindFirstFileA(file, &a); if (h == INVALID_HANDLE_VALUE) return;
+    FindClose(h);
+    GetSystemTime(&st); if (!SystemTimeToFileTime(&st, &ft)) return;
+    hi = ft.dwHighDateTime - a.ftLastWriteTime.dwHighDateTime;                        /* (one step: 429 seconds) */
+    if (hi > 1 || (hi == 1 && ft.dwLowDateTime >= a.ftLastWriteTime.dwLowDateTime) || ft.dwLowDateTime - a.ftLastWriteTime.dwLowDateTime > 1200000000UL) return;
+    if (lstrlenA(file) < MAX_PATH) { lstrcpyA(seen[ns & 7], file); ns++; }
+    h = CreateFileA(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
+}
 static void follow_prep_a(const char *file)
 {
     char ldr[MAX_PATH], win[MAX_PATH];
@@ -2361,8 +2379,9 @@ static void follow_prep_a(const char *file)
         const char *bn = rex_basename(file);
         if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL")) return;
     }
-    if (rexl_windows_file(file)) return;
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
+    fresh_to_disk(file); SetLastError(e);
+    if (rexl_windows_file(file)) return;
     {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
          * newer than REXLDR itself): no need to start it again */
         char mark[MAX_PATH]; int k = lstrlenA(file);
@@ -5049,8 +5068,18 @@ static int perf_names(HKEY k, const char *n, int wide, LPDWORD t, LPBYTE d, LPDW
     }
     return 1;
 }
+#include "../common/rexperf.h"
+#include "rexpdata.h"
+/* the name of a performance library that is RexLibrary now: a program that asks for it by its real name finds it (.NET: is it a category of my own?) */
+static int is_library(const void *n, int wide)
+{
+    static const char l[] = "library"; int i;
+    for (i = 0; i < 8; i++) { int c = wide ? ((const WCHAR *)n)[i] : ((const BYTE *)n)[i]; if ((l[i] ? c | 32 : c) != l[i]) return 0; }
+    return 1;
+}
 LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
+    DWORD cap = cb ? *cb : 0;
     static REX_RQV real; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExW", 1);
     if (k == HKEY_PERFORMANCE_DATA && n) {
         char a[32]; int i; LONG r;
@@ -5064,17 +5093,30 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
         a[i] = 0;
         if (!n[i] && (r = ver_value(k, a, s, &v)) != 0) return ver_answer(r, s, v, 1, t, d, cb);
     }
-    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
+    {
+        LONG r = reg_qval(real, k, n, res, t, d, cb);
+        if (!r && k == HKEY_PERFORMANCE_DATA) return rpd_add(n, d, cb, cap);
+        if (r == ERROR_FILE_NOT_FOUND && n && is_library(n, 1)) { if (cb) *cb = cap; return reg_qval(real, k, L"RexLibrary", res, t, d, cb); }
+        if (!r && nt3_host()) fot_value(1, d, cb);
+        return r;
+    }
 }
 LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
+    DWORD cap = cb ? *cb : 0;
     static REX_RQV real; LONG pr; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExA", 0);
     if (k == HKEY_PERFORMANCE_DATA && n && perf_names(k, n, 0, t, d, cb, &pr)) return pr;
     if (n && g_spoof_on && VER_LETTER(n[0] | 32)) {
         char s[128]; DWORD v = 0; int r = ver_value(k, n, s, &v);
         if (r) return ver_answer(r, s, v, 0, t, d, cb);
     }
-    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
+    {
+        LONG r = reg_qval(real, k, n, res, t, d, cb);
+        if (!r && k == HKEY_PERFORMANCE_DATA) { WCHAR w[512]; int i; for (i = 0; n && n[i] && i < 511; i++) w[i] = (WCHAR)(BYTE)n[i]; w[i] = 0; return rpd_add(w, d, cb, cap); }
+        if (r == ERROR_FILE_NOT_FOUND && n && is_library(n, 0)) { if (cb) *cb = cap; return reg_qval(real, k, "RexLibrary", res, t, d, cb); }
+        if (!r && nt3_host()) fot_value(0, d, cb);
+        return r;
+    }
 }
 LONG WINAPI rexc_RegEnumKeyExW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPWSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExW", 1); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }

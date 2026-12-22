@@ -47,6 +47,30 @@ static void die(const char *msg)
     ExitProcess(1);
 }
 
+/* What a program is started from has to be on the disk.  Windows NT 3.1 makes
+ * an image from what lies there; FASTFAT has the cache write first what it
+ * still holds of the file, but CcFlushCache does nothing at all while that
+ * file's data section is being made or taken down (NT 3.1's NTOSKRNL at
+ * 1C5EBh).  Seen once: clwireg.exe of .NET 3.5's setup, started 1.2 seconds
+ * after it had been prepared, had a page of an older GDIPLUS.DLL where its
+ * import names should be ("failed to initialize properly", c0000005 in the
+ * loader), and kept it as long as the system ran; what lay on the disk and
+ * what a program read from the file was right.  (Not seen again in 700 tries
+ * with a test program, so this is what the code says, not a measurement.)
+ * Written out before anybody can start it, there is nothing to go wrong. */
+static void to_disk(const char *f)
+{
+    static int nt3 = -1; HANDLE h; DWORD e = GetLastError();
+    if (nt3 < 0) { DWORD v = GetVersion(); nt3 = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
+    if (nt3) {
+        h = CreateFileA(f, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
+    }
+    SetLastError(e);
+}
+static BOOL copy_file(const char *from, const char *to, BOOL keep) { BOOL r = CopyFileA(from, to, keep); if (r) to_disk(to); return r; }
+#define CopyFileA copy_file
+
 /* The window that says what is going on (rexprog.h): a big game is copied once
  * when it is prepared (376 MB took 3.5 minutes on NT 3.1 in the test machine),
  * and the first program of all waits for the runtime as well. */
@@ -1055,6 +1079,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                         SYSTEMTIME st; FILETIME ft;
                         GetSystemTime(&st); SystemTimeToFileTime(&st, &ft);
                         SetFileTime(t, NULL, NULL, &ft);
+                        FlushFileBuffers(t);
                         CloseHandle(t);
                     }
                 }
@@ -1601,7 +1626,7 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
             SYSTEMTIME st; FILETIME ft;
-            GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); CloseHandle(t);
+            GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); FlushFileBuffers(t); CloseHandle(t);
         }
     }
     deploy(instdir, dir, "REXSHIM.DLL");
@@ -1981,6 +2006,7 @@ again:
             make_profile(instdir, path, prof, tier);
         }
     }
+    to_disk(tmp);                                             /* (renew: path itself) */
     if (renew) { DeleteFileA(busy); tier_mark(backup, tier); return 0; }
     /* the original is kept, then the patched file takes its place */
     SetFileAttributesA(backup, FILE_ATTRIBUTE_NORMAL);
@@ -2400,6 +2426,23 @@ static void type_libs(const char *instdir)
         ldr_trace("REXLDR type library", dst, 0, 0);
     }
 }
+/* performance counters of products whose DLLs the system's own programs cannot
+ * load (rexperf.h): LODCTR sees to that; those that were there before, or whose
+ * library was entered later, are looked for here */
+#include "rexperf.h"
+static void perf_libs(void)
+{
+    HKEY root, k; char n[200], key[300]; DWORD i, v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root) != ERROR_SUCCESS) return;
+    for (i = 0; RegEnumKeyA(root, i, n, sizeof n) == ERROR_SUCCESS; i++) {
+        wsprintfA(key, "%s\\Performance", n);
+        if (RegOpenKeyExA(root, key, 0, KEY_READ | KEY_SET_VALUE, &k) != ERROR_SUCCESS) continue;
+        if (rexpf_move(k)) ldr_trace("REXLDR: performance library kept from this system's programs", n, 0, 0);
+        RegCloseKey(k);
+    }
+    RegCloseKey(root);
+}
 static void type_libs_out(void)
 {
     static const char *const part[] = { "\\0\\win32", "\\0", "\\FLAGS", "" };
@@ -2470,7 +2513,7 @@ static int prep_shared(const char *instdir)
         }
         RemoveDirectoryA(t);
     }
-    com_servers(instdir); type_libs(instdir);
+    com_servers(instdir); type_libs(instdir); perf_libs();
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
         for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }
     }
@@ -2847,6 +2890,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
         if (rc == REXPE_ERR_NOTFOUND)       /* nothing to redirect: run as-is */
             CopyFileA(target, twin, FALSE);
+        else to_disk(twin);
     }
 
 launch:
@@ -2862,7 +2906,7 @@ launch:
             SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
         }
     }
-    if (!nested) { com_servers(instdir); type_libs(instdir); }
+    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); }
     rexg_end();
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */

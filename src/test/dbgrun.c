@@ -10,7 +10,7 @@
  *          only "error 1114" from outside)
  *     -a   the programs it starts too
  *     -b   say when this place is reached (up to 16): registers, the first
- *          words on the stack, the callers
+ *          words on the stack, the callers, what they point to
  *
  * Works on every Windows from NT 3.1 and 95 on; made for Windows 9x, where
  * there is no NTDLL whose dispatcher a debugger outside could watch.
@@ -46,6 +46,16 @@ static HANDLE proc(DWORD pid) { int i; for (i = 0; i < nt; i++) if (t[i].pid == 
 static HANDLE thr(DWORD tid) { int i; for (i = 0; i < nt; i++) if (t[i].tid == tid) return t[i].h; return NULL; }
 static int rd(HANDLE p, const void *a, void *d, DWORD n) { DWORD g = 0; return ReadProcessMemory(p, (void *)a, d, n, &g) && g == n; }
 static int wr(HANDLE p, void *a, const void *s, DWORD n) { DWORD g = 0; int r = WriteProcessMemory(p, a, (void *)s, n, &g); FlushInstructionCache(p, a, n); return r; }
+/* what an address points to, when that can be read as text (A or W) */
+static void texts(HANDLE p, const char *who, DWORD v)
+{
+    BYTE c[80]; char l[64]; int i, n = 0, w; memset(c, 0, sizeof c);
+    if (v < 0x10000UL || !rd(p, (BYTE *)v, c, 64)) return;
+    w = c[0] && !c[1];
+    for (i = 0; i < 64 - w && n < 40; i += 1 + w) { if (w && c[i + 1]) break; if (c[i] < 32 || c[i] > 126) break; l[n++] = (char)c[i]; }
+    l[n] = 0;
+    if (n > 1) out("     %s -> %s\"%s\"", who, w ? "L" : "", l); else out("     %s -> %08lx %08lx %08lx %08lx", who, *(DWORD *)c, *(DWORD *)(c + 4), *(DWORD *)(c + 8), *(DWORD *)(c + 12));
+}
 static const char *where(DWORD pid, DWORD a)
 {
     static char s[4][100]; static int k; int i;
@@ -180,7 +190,8 @@ int main(int c, char **v)
                         DWORD to = (DWORD)stub(pid); BYTE cc = 0xCC; wr(p, stub(pid), &cc, 1); if (k == nret) nret++; ret[k].pid = pid; ret[k].tid = tid; ret[k].back = s[0]; ret[k].esp = cx.Esp + 16; ret[k].reason = s[2]; ret[k].mod = q->mod; wr(p, (BYTE *)cx.Esp, &to, 4); } }
                 else if (q->kind == 2) { if (q->tid == tid) { out("  return %s reason %lu: %lu  [%lx]", m[q->mod].name, q->reason, cx.Eax, tid); q->on = 0; } }
                 else { out("  at %s  eax %lx ebx %lx ecx %lx edx %lx esi %lx edi %lx ebp %lx esp %lx", where(pid, (DWORD)q->at), cx.Eax, cx.Ebx, cx.Ecx, cx.Edx, cx.Esi, cx.Edi, cx.Ebp, cx.Esp);
-                       out("     stack: %lx %lx %lx %lx %lx %lx %lx %lx", s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]); callers(p, pid, cx.Esp, 24); }
+                       out("     stack: %lx %lx %lx %lx %lx %lx %lx %lx", s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]); callers(p, pid, cx.Esp, 24);
+                       texts(p, "eax", cx.Eax); texts(p, "ebx", cx.Ebx); texts(p, "ecx", cx.Ecx); texts(p, "edx", cx.Edx); texts(p, "esi", cx.Esi); texts(p, "edi", cx.Edi); for (k = 0; k < 6; k++) { char w[8]; sprintf(w, "[%d]", k); texts(p, w, s[k]); } }
                 wr(p, q->at, &q->old, 1);
                 cx.Eip = (DWORD)q->at;
                 if (q->on) { cx.EFlags |= 0x100; step_i = (int)(q - b); step_t = tid; }
