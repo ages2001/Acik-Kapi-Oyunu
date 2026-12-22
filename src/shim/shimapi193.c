@@ -1,0 +1,200 @@
+/*
+ * shimapi193.c - RetroExtender shim: what the Chromium family still lacked
+ * by ages2001
+ *
+ * Found with the imports and delay imports of Chrome 159, a Chromium snapshot
+ * (1780040) and Supermium 150, all 32-bit.
+ *
+ *   ws2_32     GetAddrInfoExW, FreeAddrInfoExW, GetAddrInfoExCancel: DNS and
+ *              hosts names over GetAddrInfoW, at once or in a thread of its
+ *              own (event or completion routine).  A name service provider of
+ *              one's own (credentials, blobs) is not there.
+ *   propsys    InitPropVariantFromStringVector
+ *   user32     IsWindowArranged: no window is "snapped" before Windows 10
+ *   userenv    EnterCriticalPolicySection, LeaveCriticalPolicySection: a real
+ *              lock between the programs that ask
+ *   uiautomationcore  UiaDisconnectProvider (no client holds one)
+ *
+ * and entry points of parts of Windows that are not there at all.  A program
+ * loads their DLLs when it needs them and Chromium ends itself when one is
+ * missing, so they are there and say so, each in its own way:
+ *
+ *   wevtapi    the event log of Vista        ERROR_EVT_CHANNEL_NOT_FOUND
+ *   ndfapi     network diagnostics           E_NOTIMPL
+ *   tbs        the TPM                       TBS_E_TPM_NOT_FOUND
+ *   powrprof   power plans                   ERROR_FILE_NOT_FOUND
+ *   (d3d12, dcomp, bthprops, tbs, wevtapi: shimapi215.c and 223)
+ *   dcomp      DirectComposition             DXGI_ERROR_UNSUPPORTED
+ *   winusb     USB devices without a driver  ERROR_NOT_SUPPORTED
+ *   bthprops   Bluetooth                     no radio (ERROR_NO_MORE_ITEMS)
+ *   esent      the ESE database engine       JET_errDisabledFunctionality
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#include "shimhost.h"
+#include "rexlegacy.h"
+
+#define REXAPI
+LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                    /* shimapi11.c */
+void WINAPI rex_CoTaskMemFree(LPVOID p);
+
+/* ---- ws2_32: names, with a thread ------------------------------------------ */
+typedef struct AI193 { int flags, family, socktype, protocol; SIZE_T addrlen; WCHAR *canon; void *addr; struct AI193 *next; } AI193;          /* ADDRINFOW */
+typedef struct AIX193 { int flags, family, socktype, protocol; SIZE_T addrlen; WCHAR *canon; void *addr; void *blob; SIZE_T bloblen; GUID *prov; struct AIX193 *next; } AIX193;       /* ADDRINFOEXW */
+typedef void (CALLBACK *DONE193)(DWORD err, DWORD bytes, LPOVERLAPPED ov);
+int WINAPI rex_GetAddrInfoW(const WCHAR *node, const WCHAR *service, const AI193 *hints, AI193 **res);                /* shimapi31.c */
+void WINAPI rex_FreeAddrInfoW(AI193 *ai);
+#define E_CANCELLED193  10111                                   /* WSA_E_CANCELLED */
+#define PENDING193      997                                     /* WSA_IO_PENDING */
+typedef struct JOB193 { struct JOB193 *next; WCHAR *node, *svc; AI193 hints; int hashints, cancelled; AIX193 **res; LPOVERLAPPED ov; DONE193 done; DWORD wait; } JOB193;
+static CRITICAL_SECTION cs193; static LONG cs193i; static JOB193 *jobs193;
+static void lock193(void) { rexl_cs_once(&cs193i, &cs193); EnterCriticalSection(&cs193); }
+#define unlock193() LeaveCriticalSection(&cs193)
+static WCHAR *dup193(const WCHAR *s)
+{
+    int n = 0; WCHAR *d;
+    if (!s) return NULL;
+    while (s[n]) n++;
+    d = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (n + 1) * sizeof(WCHAR));
+    if (d) memcpy(d, s, (n + 1) * sizeof(WCHAR));
+    return d;
+}
+static void free193(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+REXAPI void WINAPI rex_FreeAddrInfoExW(AIX193 *a) { while (a) { AIX193 *n = a->next; free193(a->canon); free193(a->addr); free193(a); a = n; } }
+static int look193(const WCHAR *node, const WCHAR *svc, const AI193 *hints, AIX193 **res)
+{
+    AI193 *l = NULL, *q; AIX193 *head = NULL, **t = &head, *x; int e = rex_GetAddrInfoW(node, svc, hints, &l);
+    *res = NULL;
+    if (e) return e;
+    for (q = l; q; q = q->next) {
+        x = (AIX193 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *x);
+        if (x) {
+            x->flags = q->flags; x->family = q->family; x->socktype = q->socktype; x->protocol = q->protocol; x->addrlen = q->addrlen; x->canon = dup193(q->canon);
+            if (q->addr && (x->addr = HeapAlloc(GetProcessHeap(), 0, q->addrlen)) != NULL) memcpy(x->addr, q->addr, q->addrlen);
+        }
+        if (!x || (q->addr && !x->addr)) { if (x) { free193(x->canon); free193(x); } rex_FreeAddrInfoExW(head); rex_FreeAddrInfoW(l); return 8; }      /* WSA_NOT_ENOUGH_MEMORY */
+        *t = x; t = &x->next;
+    }
+    rex_FreeAddrInfoW(l);
+    *res = head;
+    return 0;
+}
+static void end193(JOB193 *j) { free193(j->node); free193(j->svc); free193(j); }
+/* the answer, unless GetAddrInfoExCancel gave it already */
+static void tell193(JOB193 *j, int e, AIX193 *r)
+{
+    JOB193 **p; int late;
+    lock193();
+    for (p = &jobs193; *p && *p != j; p = &(*p)->next) ;
+    if (*p) *p = j->next;
+    late = j->cancelled;
+    if (!late) { if (j->res) *j->res = r; if (j->ov) j->ov->Internal = (ULONG_PTR)e; }
+    unlock193();
+    if (late) { rex_FreeAddrInfoExW(r); return; }
+    if (j->done) j->done((DWORD)e, 0, j->ov);
+    else if (j->ov && j->ov->hEvent) SetEvent(j->ov->hEvent);
+}
+static DWORD WINAPI run193(LPVOID p)
+{
+    JOB193 *j = (JOB193 *)p; AIX193 *r = NULL; int e = look193(j->node, j->svc, j->hashints ? &j->hints : NULL, &r);
+    tell193(j, e, r); end193(j);
+    return 0;
+}
+REXAPI int WINAPI rex_GetAddrInfoExW(const WCHAR *node, const WCHAR *svc, DWORD space, GUID *prov, const AIX193 *hints, AIX193 **res, void *tmo, LPOVERLAPPED ov, DONE193 done, HANDLE *cancel)
+{
+    typedef int (WINAPI *P)(const WCHAR *, const WCHAR *, DWORD, GUID *, const AIX193 *, AIX193 **, void *, LPOVERLAPPED, DONE193, HANDLE *);
+    static P h; static int asked; HMODULE m; JOB193 *j; HANDLE t; DWORD id; AI193 hi; int e;
+    if (!asked) { m = GetModuleHandleA("WS2_32.DLL"); if (m) h = (P)GetProcAddress(m, "GetAddrInfoExW"); asked = 1; }
+    if (h) return h(node, svc, space, prov, hints, res, tmo, ov, done, cancel);
+    if (cancel) *cancel = NULL;
+    if (!res) return 10022;                                     /* WSAEINVAL */
+    *res = NULL;
+    if (prov || (space && space != 12 /* NS_DNS */)) return 10022;
+    memset(&hi, 0, sizeof hi);
+    if (hints) { if (hints->blob) return 10022; hi.flags = hints->flags & 0xFFFF; hi.family = hints->family; hi.socktype = hints->socktype; hi.protocol = hints->protocol; }
+    if (!ov && !done) return look193(node, svc, hints ? &hi : NULL, res);
+    if (!ov) return 10022;
+    j = (JOB193 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *j);
+    if (!j) return 8;
+    j->node = dup193(node); j->svc = dup193(svc); j->hints = hi; j->hashints = hints != NULL; j->res = res; j->ov = ov; j->done = done;
+    if ((node && !j->node) || (svc && !j->svc)) { end193(j); return 8; }
+    ov->Internal = PENDING193; ov->InternalHigh = 0;
+    if (!done && ov->hEvent) ResetEvent(ov->hEvent);
+    lock193(); j->next = jobs193; jobs193 = j; if (cancel) *cancel = (HANDLE)j; unlock193();
+    t = CreateThread(NULL, 0, run193, j, 0, &id);
+    if (!t) {
+        JOB193 **p; e = (int)GetLastError();
+        lock193(); for (p = &jobs193; *p && *p != j; p = &(*p)->next) ; if (*p) *p = j->next; if (cancel) *cancel = NULL; unlock193();
+        end193(j); return e ? e : 8;
+    }
+    CloseHandle(t);
+    return PENDING193;
+}
+/* the question is given up: its answer comes now, WSA_E_CANCELLED.  (The thread
+ * goes on to its end by itself - gethostbyname cannot be stopped.) */
+REXAPI int WINAPI rex_GetAddrInfoExCancel(HANDLE *cancel)
+{
+    typedef int (WINAPI *P)(HANDLE *);
+    HMODULE m = GetModuleHandleA("WS2_32.DLL"); P h = m ? (P)GetProcAddress(m, "GetAddrInfoExCancel") : NULL; JOB193 *j; DONE193 done = NULL; LPOVERLAPPED ov = NULL; int hit = 0;
+    if (h) return h(cancel);
+    if (!cancel || !*cancel) return 6;                          /* WSA_INVALID_HANDLE */
+    lock193();
+    for (j = jobs193; j && (HANDLE)j != *cancel; j = j->next) ;
+    if (j && !j->cancelled) { j->cancelled = hit = 1; done = j->done; ov = j->ov; ov->Internal = E_CANCELLED193; }
+    *cancel = NULL;
+    unlock193();
+    if (!hit) return 6;
+    if (done) done(E_CANCELLED193, 0, ov); else if (ov->hEvent) SetEvent(ov->hEvent);
+    return 0;
+}
+
+/* ---- propsys ------------------------------------------------------------------ */
+typedef struct { WORD vt, r1, r2, r3; ULONG n; void *p; } PVV193;                       /* PROPVARIANT with a CALPWSTR */
+
+/* ---- user32, uiautomationcore, userenv ------------------------------------------ */
+
+/* ---- parts of Windows that are not there ------------------------------------------ */
+#define U193 (void)
+static BOOL no193(DWORD e) { SetLastError(e); return FALSE; }
+#define EVT193 15007                                            /* ERROR_EVT_CHANNEL_NOT_FOUND */
+REXAPI HANDLE WINAPI rex_EvtCreateRenderContext(DWORD n, LPCWSTR *paths, DWORD fl) { U193 n; U193 paths; U193 fl; no193(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+REXAPI BOOL WINAPI rex_EvtRender(HANDLE c, HANDLE f, DWORD fl, DWORD cb, void *buf, DWORD *used, DWORD *props) { U193 c; U193 f; U193 fl; U193 cb; U193 buf; if (used) *used = 0; if (props) *props = 0; return no193(ERROR_INVALID_HANDLE); }
+
+REXAPI HRESULT WINAPI rex_NdfCreateWebIncident(LPCWSTR url, HANDLE *h) { U193 url; if (h) *h = NULL; return E_NOTIMPL; }
+REXAPI HRESULT WINAPI rex_NdfExecuteDiagnosis(HANDLE h, HWND w) { U193 h; U193 w; return E_NOTIMPL; }
+REXAPI HRESULT WINAPI rex_NdfCloseIncident(HANDLE h) { U193 h; return E_NOTIMPL; }
+
+#define NOTPM193 0x8028400FUL                                   /* TBS_E_TPM_NOT_FOUND */
+                                  /* TBS_E_INVALID_CONTEXT */
+
+
+#define UNSUP193 ((HRESULT)0x887A0004L)                         /* DXGI_ERROR_UNSUPPORTED */
+
+REXAPI BOOL WINAPI rex_WinUsb_Initialize(HANDLE d, HANDLE *h) { U193 d; if (h) *h = NULL; return no193(ERROR_NOT_SUPPORTED); }
+REXAPI BOOL WINAPI rex_WinUsb_Free(HANDLE h) { U193 h; return no193(ERROR_INVALID_HANDLE); }
+REXAPI BOOL WINAPI rex_WinUsb_GetAssociatedInterface(HANDLE h, UCHAR i, HANDLE *o) { U193 h; U193 i; if (o) *o = NULL; return no193(ERROR_INVALID_HANDLE); }
+REXAPI BOOL WINAPI rex_WinUsb_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, DWORD *n, BOOL wait) { U193 h; U193 ov; U193 wait; if (n) *n = 0; return no193(ERROR_INVALID_HANDLE); }
+REXAPI BOOL WINAPI rex_WinUsb_ReadPipe(HANDLE h, UCHAR p, BYTE *b, DWORD n, DWORD *got, LPOVERLAPPED ov) { U193 h; U193 p; U193 b; U193 n; U193 ov; if (got) *got = 0; return no193(ERROR_INVALID_HANDLE); }
+REXAPI BOOL WINAPI rex_WinUsb_WritePipe(HANDLE h, UCHAR p, BYTE *b, DWORD n, DWORD *got, LPOVERLAPPED ov) { U193 h; U193 p; U193 b; U193 n; U193 ov; if (got) *got = 0; return no193(ERROR_INVALID_HANDLE); }
+REXAPI BOOL WINAPI rex_WinUsb_ResetPipe(HANDLE h, UCHAR p) { U193 h; U193 p; return no193(ERROR_INVALID_HANDLE); }
+REXAPI BOOL WINAPI rex_WinUsb_SetCurrentAlternateSetting(HANDLE h, UCHAR s) { U193 h; U193 s; return no193(ERROR_INVALID_HANDLE); }
+typedef struct { BYTE type, req; WORD val, idx, len; } SETUP193;                                  /* WINUSB_SETUP_PACKET, by value */
+REXAPI BOOL WINAPI rex_WinUsb_ControlTransfer(HANDLE h, SETUP193 s, BYTE *b, DWORD n, DWORD *got, LPOVERLAPPED ov) { U193 h; U193 s; U193 b; U193 n; U193 ov; if (got) *got = 0; return no193(ERROR_INVALID_HANDLE); }
+
+#define NOBT193 ERROR_NO_MORE_ITEMS
+REXAPI DWORD WINAPI rex_BluetoothSdpGetElementData(BYTE *s, ULONG n, void *d) { U193 s; U193 n; U193 d; return ERROR_NOT_SUPPORTED; }
+
+#define NOJET193 (-112L)                                        /* JET_errDisabledFunctionality */
+REXAPI long WINAPI rex_JetCreateInstanceW(ULONG_PTR *i, LPCWSTR n) { U193 n; if (i) *i = 0; return NOJET193; }
+REXAPI long WINAPI rex_JetSetSystemParameterW(ULONG_PTR *i, ULONG_PTR s, ULONG p, ULONG_PTR l, LPCWSTR v) { U193 i; U193 s; U193 p; U193 l; U193 v; return NOJET193; }
+REXAPI long WINAPI rex_JetInit(ULONG_PTR *i) { U193 i; return NOJET193; }
+REXAPI long WINAPI rex_JetTerm(ULONG_PTR i) { U193 i; return NOJET193; }
+REXAPI long WINAPI rex_JetBeginSessionW(ULONG_PTR i, ULONG_PTR *s, LPCWSTR u, LPCWSTR p) { U193 i; U193 u; U193 p; if (s) *s = 0; return NOJET193; }
+REXAPI long WINAPI rex_JetAttachDatabase2W(ULONG_PTR s, LPCWSTR f, ULONG m, ULONG g) { U193 s; U193 f; U193 m; U193 g; return NOJET193; }
+REXAPI long WINAPI rex_JetOpenDatabaseW(ULONG_PTR s, LPCWSTR f, LPCWSTR c, ULONG *d, ULONG g) { U193 s; U193 f; U193 c; U193 g; if (d) *d = 0; return NOJET193; }
+REXAPI long WINAPI rex_JetOpenTableW(ULONG_PTR s, ULONG d, LPCWSTR n, const void *p, ULONG c, ULONG g, ULONG_PTR *t) { U193 s; U193 d; U193 n; U193 p; U193 c; U193 g; if (t) *t = 0; return NOJET193; }
+REXAPI long WINAPI rex_JetCloseTable(ULONG_PTR s, ULONG_PTR t) { U193 s; U193 t; return NOJET193; }
+REXAPI long WINAPI rex_JetGetTableColumnInfoW(ULONG_PTR s, ULONG_PTR t, LPCWSTR n, void *r, ULONG c, ULONG l) { U193 s; U193 t; U193 n; U193 r; U193 c; U193 l; return NOJET193; }
+REXAPI long WINAPI rex_JetMove(ULONG_PTR s, ULONG_PTR t, long r, ULONG g) { U193 s; U193 t; U193 r; U193 g; return NOJET193; }
+REXAPI long WINAPI rex_JetRetrieveColumn(ULONG_PTR s, ULONG_PTR t, ULONG c, void *d, ULONG n, ULONG *a, ULONG g, void *i) { U193 s; U193 t; U193 c; U193 d; U193 n; U193 a; U193 g; U193 i; return NOJET193; }

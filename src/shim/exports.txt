@@ -1025,6 +1025,9 @@ lstrcpy                                  rex_lstrcpyA
 lstrcat                                  rex_lstrcatA
 RegSetValueExA                           rex_RegSetValueExA
 RegSetValueExW                           rex_RegSetValueExW
+joyGetPosEx                              rex_joyGetPosEx
+joyGetDevCapsA                           rex_joyGetDevCapsA
+joyGetDevCapsW                           rex_joyGetDevCapsW
 DirectPlayCreate                         rex_DirectPlayCreate
 DirectPlayEnumerateA                     rex_DirectPlayEnumerateA
 DirectPlayEnumerateW                     rex_DirectPlayEnumerateW
@@ -4033,6 +4036,44 @@ DwmModifyPreviousDxFrameDuration         rex_DwmModifyPreviousDxFrameDuration
 DwmSetDxFrameDuration                    rex_DwmSetDxFrameDuration
 DwmSetPresentParameters                  rex_DwmSetPresentParameters
 # shimapi208.c: 
+# shimapi262.c: the shell's namespace for NT 3.x
+SHBindToObject                           rex_SHBindToObject
+SHGetDataFromIDListA                     rex_SHGetDataFromIDListA
+SHGetDataFromIDListW                     rex_SHGetDataFromIDListW
+SHGetRealIDL                             rex_SHGetRealIDL
+# shimapi193.c: what the Chromium family still lacked
+FreeAddrInfoExW                          rex_FreeAddrInfoExW
+GetAddrInfoExW                           rex_GetAddrInfoExW
+GetAddrInfoExCancel                      rex_GetAddrInfoExCancel
+EvtCreateRenderContext                   rex_EvtCreateRenderContext
+EvtRender                                rex_EvtRender
+NdfCreateWebIncident                     rex_NdfCreateWebIncident
+NdfExecuteDiagnosis                      rex_NdfExecuteDiagnosis
+NdfCloseIncident                         rex_NdfCloseIncident
+WinUsb_Initialize                        rex_WinUsb_Initialize
+WinUsb_Free                              rex_WinUsb_Free
+WinUsb_GetAssociatedInterface            rex_WinUsb_GetAssociatedInterface
+WinUsb_GetOverlappedResult               rex_WinUsb_GetOverlappedResult
+WinUsb_ReadPipe                          rex_WinUsb_ReadPipe
+WinUsb_WritePipe                         rex_WinUsb_WritePipe
+WinUsb_ResetPipe                         rex_WinUsb_ResetPipe
+WinUsb_SetCurrentAlternateSetting        rex_WinUsb_SetCurrentAlternateSetting
+WinUsb_ControlTransfer                   rex_WinUsb_ControlTransfer
+BluetoothSdpGetElementData               rex_BluetoothSdpGetElementData
+JetCreateInstanceW                       rex_JetCreateInstanceW
+JetSetSystemParameterW                   rex_JetSetSystemParameterW
+JetInit                                  rex_JetInit
+JetTerm                                  rex_JetTerm
+JetBeginSessionW                         rex_JetBeginSessionW
+JetAttachDatabase2W                      rex_JetAttachDatabase2W
+JetOpenDatabaseW                         rex_JetOpenDatabaseW
+JetOpenTableW                            rex_JetOpenTableW
+JetCloseTable                            rex_JetCloseTable
+JetGetTableColumnInfoW                   rex_JetGetTableColumnInfoW
+JetMove                                  rex_JetMove
+JetRetrieveColumn                        rex_JetRetrieveColumn
+# shimapi192.c: default programs (for REXCORE's ShellExecute)
+RexOpenCommand                           rex_RexOpenCommand
 # shimapi191.c: this computer's part in a domain
 DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
 DsRoleFreeMemory                         rex_DsRoleFreeMemory
@@ -5604,7 +5645,6 @@ GetPhysicalMonitorsFromIDirect3DDevice9          rexb_GetPhysicalMonitorsFromIDi
 JetAddColumnA                                    rexb_JetAddColumnA
 JetAddColumnW                                    rexb_JetAddColumnW
 JetAttachDatabase2A                              rexb_JetAttachDatabase2A
-JetAttachDatabase2W                              rexb_JetAttachDatabase2W
 JetAttachDatabaseA                               rexb_JetAttachDatabaseA
 JetAttachDatabaseW                               rexb_JetAttachDatabaseW
 JetBackupA                                       rexb_JetBackupA
@@ -5614,13 +5654,11 @@ JetBackupW                                       rexb_JetBackupW
 JetBeginExternalBackup                           rexb_JetBeginExternalBackup
 JetBeginExternalBackupInstance                   rexb_JetBeginExternalBackupInstance
 JetBeginSessionA                                 rexb_JetBeginSessionA
-JetBeginSessionW                                 rexb_JetBeginSessionW
 JetBeginTransaction                              rexb_JetBeginTransaction
 JetBeginTransaction2                             rexb_JetBeginTransaction2
 JetCloseDatabase                                 rexb_JetCloseDatabase
 JetCloseFile                                     rexb_JetCloseFile
 JetCloseFileInstance                             rexb_JetCloseFileInstance
-JetCloseTable                                    rexb_JetCloseTable
 JetCommitTransaction                             rexb_JetCommitTransaction
 JetCompactA                                      rexb_JetCompactA
 JetCompactW                                      rexb_JetCompactW
@@ -5636,7 +5674,6 @@ JetCreateIndexW                                  rexb_JetCreateIndexW
 JetCreateInstance2A                              rexb_JetCreateInstance2A
 JetCreateInstance2W                              rexb_JetCreateInstance2W
 JetCreateInstanceA                               rexb_JetCreateInstanceA
-JetCreateInstanceW                               rexb_JetCreateInstanceW
 JetCreateTableA                                  rexb_JetCreateTableA
 JetCreateTableColumnIndex2A                      rexb_JetCreateTableColumnIndex2A
 JetCreateTableColumnIndex2W                      rexb_JetCreateTableColumnIndex2W
@@ -5710,7 +5747,6 @@ JetGetSecondaryIndexBookmark                     rexb_JetGetSecondaryIndexBookma
 JetGetSystemParameterA                           rexb_JetGetSystemParameterA
 JetGetSystemParameterW                           rexb_JetGetSystemParameterW
 JetGetTableColumnInfoA                           rexb_JetGetTableColumnInfoA
-JetGetTableColumnInfoW                           rexb_JetGetTableColumnInfoW
 JetGetTableIndexInfoA                            rexb_JetGetTableIndexInfoA
 JetGetTableIndexInfoW                            rexb_JetGetTableIndexInfoW
 JetGetTableInfoA                                 rexb_JetGetTableInfoA
@@ -5725,13 +5761,11 @@ JetGotoSecondaryIndexBookmark                    rexb_JetGotoSecondaryIndexBookm
 JetGrowDatabase                                  rexb_JetGrowDatabase
 JetIdle                                          rexb_JetIdle
 JetIndexRecordCount                              rexb_JetIndexRecordCount
-JetInit                                          rexb_JetInit
 JetInit2                                         rexb_JetInit2
 JetInit3A                                        rexb_JetInit3A
 JetInit3W                                        rexb_JetInit3W
 JetIntersectIndexes                              rexb_JetIntersectIndexes
 JetMakeKey                                       rexb_JetMakeKey
-JetMove                                          rexb_JetMove
 JetOSSnapshotAbort                               rexb_JetOSSnapshotAbort
 JetOSSnapshotEnd                                 rexb_JetOSSnapshotEnd
 JetOSSnapshotFreezeA                             rexb_JetOSSnapshotFreezeA
@@ -5744,13 +5778,11 @@ JetOSSnapshotThaw                                rexb_JetOSSnapshotThaw
 JetOSSnapshotTruncateLog                         rexb_JetOSSnapshotTruncateLog
 JetOSSnapshotTruncateLogInstance                 rexb_JetOSSnapshotTruncateLogInstance
 JetOpenDatabaseA                                 rexb_JetOpenDatabaseA
-JetOpenDatabaseW                                 rexb_JetOpenDatabaseW
 JetOpenFileA                                     rexb_JetOpenFileA
 JetOpenFileInstanceA                             rexb_JetOpenFileInstanceA
 JetOpenFileInstanceW                             rexb_JetOpenFileInstanceW
 JetOpenFileW                                     rexb_JetOpenFileW
 JetOpenTableA                                    rexb_JetOpenTableA
-JetOpenTableW                                    rexb_JetOpenTableW
 JetOpenTempTable                                 rexb_JetOpenTempTable
 JetOpenTempTable2                                rexb_JetOpenTempTable2
 JetOpenTempTable3                                rexb_JetOpenTempTable3
@@ -5771,7 +5803,6 @@ JetRestoreA                                      rexb_JetRestoreA
 JetRestoreInstanceA                              rexb_JetRestoreInstanceA
 JetRestoreInstanceW                              rexb_JetRestoreInstanceW
 JetRestoreW                                      rexb_JetRestoreW
-JetRetrieveColumn                                rexb_JetRetrieveColumn
 JetRetrieveColumns                               rexb_JetRetrieveColumns
 JetRetrieveKey                                   rexb_JetRetrieveKey
 JetRollback                                      rexb_JetRollback
@@ -5794,13 +5825,11 @@ JetSetIndexRange                                 rexb_JetSetIndexRange
 JetSetLS                                         rexb_JetSetLS
 JetSetSessionContext                             rexb_JetSetSessionContext
 JetSetSystemParameterA                           rexb_JetSetSystemParameterA
-JetSetSystemParameterW                           rexb_JetSetSystemParameterW
 JetSetTableSequential                            rexb_JetSetTableSequential
 JetStopBackup                                    rexb_JetStopBackup
 JetStopBackupInstance                            rexb_JetStopBackupInstance
 JetStopService                                   rexb_JetStopService
 JetStopServiceInstance                           rexb_JetStopServiceInstance
-JetTerm                                          rexb_JetTerm
 JetTerm2                                         rexb_JetTerm2
 JetTruncateLog                                   rexb_JetTruncateLog
 JetTruncateLogInstance                           rexb_JetTruncateLogInstance
@@ -7130,7 +7159,6 @@ NCryptVerifyClaim                                rexb_NCryptVerifyClaim
 NdfCreateConnectivityIncident                    rexb_NdfCreateConnectivityIncident
 NdfCreateDNSIncident                             rexb_NdfCreateDNSIncident
 NdfCreateSharingIncident                         rexb_NdfCreateSharingIncident
-NdfCreateWebIncident                             rexb_NdfCreateWebIncident
 NdfCreateWebIncidentEx                           rexb_NdfCreateWebIncidentEx
 DsAddressToSiteNamesA                            rexb_DsAddressToSiteNamesA
 DsAddressToSiteNamesExA                          rexb_DsAddressToSiteNamesExA
@@ -8733,7 +8761,6 @@ SHAssocEnumHandlers                              rexb_SHAssocEnumHandlers
 SHAssocEnumHandlersForProtocolByApplication      rexb_SHAssocEnumHandlersForProtocolByApplication
 SHBindToFolderIDListParent                       rexb_SHBindToFolderIDListParent
 SHBindToFolderIDListParentEx                     rexb_SHBindToFolderIDListParentEx
-SHBindToObject                                   rexb_SHBindToObject
 SHCLSIDFromString                                rexb_SHCLSIDFromString
 SHCoCreateInstance                               rexb_SHCoCreateInstance
 SHCreateAssociationRegistration                  rexb_SHCreateAssociationRegistration
@@ -8765,8 +8792,6 @@ SHEvaluateSystemCommandTemplate                  rexb_SHEvaluateSystemCommandTem
 SHFindFiles                                      rexb_SHFindFiles
 SHFind_InitMenuPopup                             rexb_SHFind_InitMenuPopup
 SHGetAttributesFromDataObject                    rexb_SHGetAttributesFromDataObject
-SHGetDataFromIDListA                             rexb_SHGetDataFromIDListA
-SHGetDataFromIDListW                             rexb_SHGetDataFromIDListW
 SHGetDriveMedia                                  rexb_SHGetDriveMedia
 SHGetIDListFromObject                            rexb_SHGetIDListFromObject
 SHGetInstanceExplorer                            rexb_SHGetInstanceExplorer
@@ -8779,7 +8804,6 @@ SHGetNewLinkInfoA                                rexb_SHGetNewLinkInfoA
 SHGetNewLinkInfoW                                rexb_SHGetNewLinkInfoW
 SHGetPropertyStoreFromIDList                     rexb_SHGetPropertyStoreFromIDList
 SHGetPropertyStoreFromParsingName                rexb_SHGetPropertyStoreFromParsingName
-SHGetRealIDL                                     rexb_SHGetRealIDL
 SHGetSetFolderCustomSettings                     rexb_SHGetSetFolderCustomSettings
 SHGetTemporaryPropertyForItem                    rexb_SHGetTemporaryPropertyForItem
 SHGetUnreadMailCountW                            rexb_SHGetUnreadMailCountW
@@ -8986,7 +9010,6 @@ EvtGetPublisherMetadataProperty                  rexb_EvtGetPublisherMetadataPro
 EvtGetQueryInfo                                  rexb_EvtGetQueryInfo
 EvtNextChannelPath                               rexb_EvtNextChannelPath
 EvtNextPublisherId                               rexb_EvtNextPublisherId
-EvtRender                                        rexb_EvtRender
 EvtSaveChannelConfig                             rexb_EvtSaveChannelConfig
 EvtSeek                                          rexb_EvtSeek
 EvtSetChannelConfigProperty                      rexb_EvtSetChannelConfigProperty
@@ -8997,7 +9020,6 @@ InternetSetDialState                             rexb_InternetSetDialState
 InternetSetDialStateA                            rexb_InternetSetDialStateA
 InternetSetDialStateW                            rexb_InternetSetDialStateW
 joyConfigChanged                                 rexb_joyConfigChanged
-joyGetPosEx                                      rexb_joyGetPosEx
 mciGetDeviceIDFromElementIDA                     rexb_mciGetDeviceIDFromElementIDA
 midiConnect                                      rexb_midiConnect
 midiDisconnect                                   rexb_midiDisconnect
@@ -9116,18 +9138,13 @@ XcvDataW                                         rexb_XcvDataW
 WTHelperCertIsSelfSigned                         rexb_WTHelperCertIsSelfSigned
 WintrustGetDefaultForUsage                       rexb_WintrustGetDefaultForUsage
 WinUsb_AbortPipe                                 rexb_WinUsb_AbortPipe
-WinUsb_ControlTransfer                           rexb_WinUsb_ControlTransfer
 WinUsb_FlushPipe                                 rexb_WinUsb_FlushPipe
-WinUsb_Free                                      rexb_WinUsb_Free
 WinUsb_GetAdjustedFrameNumber                    rexb_WinUsb_GetAdjustedFrameNumber
-WinUsb_GetAssociatedInterface                    rexb_WinUsb_GetAssociatedInterface
 WinUsb_GetCurrentAlternateSetting                rexb_WinUsb_GetCurrentAlternateSetting
 WinUsb_GetCurrentFrameNumber                     rexb_WinUsb_GetCurrentFrameNumber
 WinUsb_GetDescriptor                             rexb_WinUsb_GetDescriptor
-WinUsb_GetOverlappedResult                       rexb_WinUsb_GetOverlappedResult
 WinUsb_GetPipePolicy                             rexb_WinUsb_GetPipePolicy
 WinUsb_GetPowerPolicy                            rexb_WinUsb_GetPowerPolicy
-WinUsb_Initialize                                rexb_WinUsb_Initialize
 WinUsb_ParseConfigurationDescriptor              rexb_WinUsb_ParseConfigurationDescriptor
 WinUsb_ParseDescriptors                          rexb_WinUsb_ParseDescriptors
 WinUsb_QueryDeviceInformation                    rexb_WinUsb_QueryDeviceInformation
@@ -9136,16 +9153,12 @@ WinUsb_QueryPipe                                 rexb_WinUsb_QueryPipe
 WinUsb_QueryPipeEx                               rexb_WinUsb_QueryPipeEx
 WinUsb_ReadIsochPipe                             rexb_WinUsb_ReadIsochPipe
 WinUsb_ReadIsochPipeAsap                         rexb_WinUsb_ReadIsochPipeAsap
-WinUsb_ReadPipe                                  rexb_WinUsb_ReadPipe
 WinUsb_RegisterIsochBuffer                       rexb_WinUsb_RegisterIsochBuffer
-WinUsb_ResetPipe                                 rexb_WinUsb_ResetPipe
-WinUsb_SetCurrentAlternateSetting                rexb_WinUsb_SetCurrentAlternateSetting
 WinUsb_SetPipePolicy                             rexb_WinUsb_SetPipePolicy
 WinUsb_SetPowerPolicy                            rexb_WinUsb_SetPowerPolicy
 WinUsb_UnregisterIsochBuffer                     rexb_WinUsb_UnregisterIsochBuffer
 WinUsb_WriteIsochPipe                            rexb_WinUsb_WriteIsochPipe
 WinUsb_WriteIsochPipeAsap                        rexb_WinUsb_WriteIsochPipeAsap
-WinUsb_WritePipe                                 rexb_WinUsb_WritePipe
 WlanCloseHandle                                  rexb_WlanCloseHandle
 WlanConnect                                      rexb_WlanConnect
 WlanDeleteProfile                                rexb_WlanDeleteProfile
@@ -9180,7 +9193,6 @@ WlanSetProfilePosition                           rexb_WlanSetProfilePosition
 WlanSetPsdIEDataList                             rexb_WlanSetPsdIEDataList
 WlanSetSecuritySettings                          rexb_WlanSetSecuritySettings
 GetAddrInfoExA                                   rexb_GetAddrInfoExA
-GetAddrInfoExW                                   rexb_GetAddrInfoExW
 GetHostNameW                                     rexb_GetHostNameW
 SetAddrInfoExA                                   rexb_SetAddrInfoExA
 SetAddrInfoExW                                   rexb_SetAddrInfoExW

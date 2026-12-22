@@ -19,6 +19,9 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "dwmapi.dll",  "REXSHIM.DLL" },   /* Vista+: absent on XP and older   */
     { "uxtheme.dll", "REXSHIM.DLL" },   /* XP+: absent on 2000 and older    */
     { "shcore.dll",  "REXSHIM.DLL" },   /* Windows 8.1: resolution per monitor (shimapi205.c) */
+    /* parts of Windows Vista and later that Chromium loads when it needs them (shimapi193.c) */
+    { "wevtapi.dll", "REXSHIM.DLL" }, { "ndfapi.dll", "REXSHIM.DLL" }, { "tbs.dll", "REXSHIM.DLL" }, { "d3d12.dll", "REXSHIM.DLL" },
+    { "dcomp.dll", "REXSHIM.DLL" }, { "winusb.dll", "REXSHIM.DLL" }, { "bthprops.cpl", "REXSHIM.DLL" }, { "esent.dll", "REXSHIM.DLL" },
     { "bcryptprimitives.dll", "REXSHIM.DLL" },   /* Windows 7: ProcessPrng (shimapi205.c) */
     { "ncrypt.dll",  "REXSHIM.DLL" },   /* Vista+ CNG key storage           */
     { "bcrypt.dll",  "REXSHIM.DLL" },   /* Vista+ CNG primitives (RNG, hash) */
@@ -112,6 +115,7 @@ static const char *const REX_SETS[][2] = {
     { "api-ms-win-downlevel-user32-", "USER32.DLL" }, { "api-ms-win-downlevel-version-", "VERSION.DLL" },
     { "api-ms-win-security-", "ADVAPI32.DLL" }, { "api-ms-win-service-", "ADVAPI32.DLL" }, { "api-ms-win-eventing-", "ADVAPI32.DLL" },
     { "api-ms-win-core-registry-", "ADVAPI32.DLL" }, { "api-ms-win-core-com-", "OLE32.DLL" }, { "api-ms-win-core-version-", "VERSION.DLL" },
+    { "api-ms-win-mm-", "WINMM.DLL" }, { "api-ms-win-power-", "POWRPROF.DLL" }, { "api-ms-win-shcore-", "SHCORE.DLL" },
     { "api-ms-win-core-", "KERNEL32.DLL" }
 };
 #define REX_SET_COUNT (int)(sizeof(REX_SETS)/sizeof(REX_SETS[0]))

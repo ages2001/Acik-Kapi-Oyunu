@@ -31,8 +31,10 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexclass.h"
 
 #define REXAPI
+int rexsh_user_choice(const char *what, char *pid, DWORD cap);                /* shimapi192.c */
 
 static FARPROC host52(const char *dll, const char *fn)
 {
@@ -75,7 +77,7 @@ static int regstr52(HKEY root, const char *sub, const char *val, char *out, DWOR
 {
     HKEY k; DWORD t = 0, n = cap; LONG r; char raw[1024];
     out[0] = 0;
-    if (RegOpenKeyExA(root, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    if ((root == HKEY_CLASSES_ROOT ? rexl_class_key(sub, KEY_READ, &k) : RegOpenKeyExA(root, sub, 0, KEY_READ, &k)) != ERROR_SUCCESS) return 0;
     n = sizeof raw;
     r = RegQueryValueExA(k, val, NULL, &t, (LPBYTE)raw, &n);
     RegCloseKey(k);
@@ -88,7 +90,7 @@ static int regstr52(HKEY root, const char *sub, const char *val, char *out, DWOR
 static int haskey52(const char *sub)
 {
     HKEY k;
-    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    if (rexl_class_key(sub, KEY_READ, &k) != ERROR_SUCCESS) return 0;
     RegCloseKey(k);
     return 1;
 }
@@ -108,11 +110,13 @@ static int classkey52(const char *assoc, DWORD fl, char *key, char *ext)
     if (assoc[0] == '.') {
         if (strlen(assoc) >= 250) return 0;
         strcpy(ext, assoc);
+        if (rexsh_user_choice(assoc, pid, sizeof pid) && haskey52(pid)) { strcpy(key, pid); return 1; }      /* the user's default program (shimapi192.c) */
         if (regstr52(HKEY_CLASSES_ROOT, assoc, NULL, pid, sizeof pid) && pid[0] && haskey52(pid)) { strcpy(key, pid); return 1; }
         strcpy(key, assoc);
         return haskey52(key);
     }
     if (strlen(assoc) >= 250) return 0;
+    if (strlen(assoc) < 40 && rexsh_user_choice(assoc, pid, sizeof pid) && haskey52(pid)) { strcpy(key, pid); return 1; }
     strcpy(key, assoc);
     return haskey52(key);
 }
@@ -126,7 +130,7 @@ static void verb52(const char *key, const char *extra, char *verb)
     if (haskey52(sub)) { strcpy(verb, "open"); return; }
     verb[0] = 0;
     wsprintfA(sub, "%s\\shell", key);
-    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, sub, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+    if (rexl_class_key(sub, KEY_READ, &k) == ERROR_SUCCESS) {
         if (RegEnumKeyA(k, 0, verb, 80) != ERROR_SUCCESS) verb[0] = 0;
         RegCloseKey(k);
     }
@@ -297,7 +301,7 @@ static HRESULT key52(DWORD fl, int which, const char *assoc, const char *extra, 
         open = sub; break; }
     default: return E_INVALIDARG;
     }
-    return RegOpenKeyExA(HKEY_CLASSES_ROOT, open, 0, KEY_READ, out) == ERROR_SUCCESS ? S_OK : NOASSOC52;
+    return rexl_class_key(open, KEY_READ, out) == ERROR_SUCCESS ? S_OK : NOASSOC52;
 }
 REXAPI HRESULT WINAPI rex_AssocQueryKeyW(DWORD fl, int which, LPCWSTR assoc, LPCWSTR extra, HKEY *out)
 {

@@ -381,7 +381,6 @@ bluetoothapis.dll BluetoothGATTUnregisterEvent                 no prototype in t
 bluetoothapis.dll BluetoothGetLocalServiceInfo                 no prototype in the headers
 bluetoothapis.dll BluetoothGetServicePnpInstance               no prototype in the headers
 bluetoothapis.dll BluetoothRegisterForAuthentication           int-like result, no uniform convention
-bluetoothapis.dll BluetoothSdpGetElementData                   no prototype in the headers
 bluetoothapis.dll BluetoothSdpGetString                        no prototype in the headers
 bluetoothapis.dll BluetoothSendAuthenticationResponse          int-like result, no uniform convention
 bluetoothapis.dll BluetoothSetLocalServiceInfo                 int-like result, no uniform convention
@@ -445,7 +444,6 @@ bthprops.cpl   BluetoothFindServiceClose                    no prototype in the 
 bthprops.cpl   BluetoothMapClassOfDeviceToImageIndex        no prototype in the headers
 bthprops.cpl   BluetoothMapClassOfDeviceToString            no prototype in the headers
 bthprops.cpl   BluetoothRegisterForAuthentication           int-like result, no uniform convention
-bthprops.cpl   BluetoothSdpGetElementData                   no prototype in the headers
 bthprops.cpl   BluetoothSdpGetString                        no prototype in the headers
 bthprops.cpl   BluetoothSendAuthenticationResponse          int-like result, no uniform convention
 bthprops.cpl   BluetoothSetLocalServiceInfo                 int-like result, no uniform convention
@@ -3068,10 +3066,8 @@ ncrypt.dll     SslOpenPrivateKey                            no prototype in the 
 ncrypt.dll     SslOpenProvider                              no prototype in the headers
 ncrypt.dll     SslSignHash                                  no prototype in the headers
 ncrypt.dll     SslVerifySignature                           no prototype in the headers
-ndfapi.dll     NdfCloseIncident                             no prototype in the headers
 ndfapi.dll     NdfCreateIncident                            no prototype in the headers
 ndfapi.dll     NdfCreateWinSockIncident                     no prototype in the headers
-ndfapi.dll     NdfExecuteDiagnosis                          no prototype in the headers
 ndfapi.dll     NdfRunDllDiagnoseIncident                    no prototype in the headers
 ndfapi.dll     NdfRunDllDiagnoseNetConnectionIncident       no prototype in the headers
 ndfapi.dll     NdfRunDllDuplicateIPDefendingSystem          no prototype in the headers
@@ -5554,7 +5550,6 @@ wer.dll        WerpShowUpsellUI                             no prototype in the 
 wer.dll        WerpSubmitReportFromStore                    no prototype in the headers
 wer.dll        WerpSvcReportFromMachineQueue                no prototype in the headers
 wevtapi.dll    EvtCreateBookmark                            return type EVT_HANDLE not classified
-wevtapi.dll    EvtCreateRenderContext                       return type EVT_HANDLE not classified
 wevtapi.dll    EvtGetExtendedStatus                         int-like result, no uniform convention
 wevtapi.dll    EvtIntAssertConfig                           no prototype in the headers
 wevtapi.dll    EvtIntCreateLocalLogfile                     no prototype in the headers
@@ -5841,8 +5836,6 @@ winusb.dll     WinUsb_ResetPipeAsync                        no prototype in the 
 winusb.dll     WinUsb_SetCurrentAlternateSettingAsync       no prototype in the headers
 wlanapi.dll    WlanSetProfileEapUserData                    no prototype in the headers
 ws2_32.dll     FreeAddrInfoEx                               returns void
-ws2_32.dll     FreeAddrInfoExW                              returns void
-ws2_32.dll     GetAddrInfoExCancel                          no prototype in the headers
 ws2_32.dll     GetAddrInfoExOverlappedResult                no prototype in the headers
 ws2_32.dll     ProcessSocketNotifications                   no prototype in the headers
 ws2_32.dll     WPUCompleteOverlappedRequest                 no prototype in the headers

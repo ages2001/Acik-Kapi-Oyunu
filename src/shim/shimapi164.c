@@ -148,17 +148,34 @@ REXAPI BOOL WINAPI rex_WinHelpA(HWND w, LPCSTR f, UINT cmd, ULONG_PTR data)
     }
     return p ? p(w, x, cmd, data) : FALSE;
 }
+/* the program of the user's own classes and default programs, which the system's SHELL32 before Windows 2000 does not see */
+int WINAPI rex_RexOpenCommand(LPCSTR what, LPSTR cmd, int cap);              /* shimapi192.c */
+static int opens164(LPCSTR f, LPSTR out)
+{
+    char c[1400]; int i, q; DWORD v = GetVersion();
+    if (!((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) || !rex_RexOpenCommand(f, c, sizeof c)) return 0;
+    q = c[0] == '"';
+    for (i = q; c[i] && c[i] != (q ? '"' : ' '); i++) ;
+    if (i == q || i - q >= MAX_PATH) return 0;
+    c[i] = 0; lstrcpyA(out, c + q);
+    return 1;
+}
 REXAPI HINSTANCE WINAPI rex_FindExecutableW(LPCWSTR f, LPCWSTR dir, LPWSTR out)
 {
     typedef HINSTANCE (WINAPI *P)(LPCWSTR, LPCWSTR, LPWSTR); P p = (P)sys164("SHELL32.DLL", "FindExecutableW");
+    HINSTANCE r; char a[PL], o[MAX_PATH];
     W1(x, f, 0); W1(d, dir, 0);
-    return p ? p(x, d, out) : (HINSTANCE)31;                     /* SE_ERR_NOASSOC */
+    r = p ? p(x, d, out) : (HINSTANCE)31;                        /* SE_ERR_NOASSOC */
+    if ((INT_PTR)r == 31 && f && out && WideCharToMultiByte(CP_ACP, 0, f, -1, a, PL, NULL, NULL) && opens164(a, o) && MultiByteToWideChar(CP_ACP, 0, o, -1, out, MAX_PATH)) r = (HINSTANCE)33;
+    return r;
 }
 REXAPI HINSTANCE WINAPI rex_FindExecutableA(LPCSTR f, LPCSTR dir, LPSTR out)
 {
     typedef HINSTANCE (WINAPI *P)(LPCSTR, LPCSTR, LPSTR); P p = (P)sys164("SHELL32.DLL", "FindExecutableA");
+    HINSTANCE r;
     A1(x, f, 0); A1(d, dir, 0);
-    return p ? p(x, d, out) : (HINSTANCE)31;
+    r = p ? p(x, d, out) : (HINSTANCE)31;
+    return (INT_PTR)r == 31 && f && out && opens164(f, out) ? (HINSTANCE)33 : r;
 }
 
 /* ---- sound ---- */

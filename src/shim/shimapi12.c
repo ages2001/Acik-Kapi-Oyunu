@@ -1745,13 +1745,13 @@ REXAPI UINT_PTR WINAPI rex_SHAppBarMessage(DWORD m, LPVOID d)
     return h ? h(m, d) : 0;
 }
 /* Shell_NotifyIcon: shimapi46.c */
+HRESULT rexsh_desktop_folder(void **out);
 REXAPI HRESULT WINAPI rex_SHGetDesktopFolder(void **f)
 {
     typedef HRESULT (WINAPI *P)(void **);
     P h = (P)host12("SHELL32.DLL", "SHGetDesktopFolder");
     if (h) return h(f);
-    if (f) *f = NULL;
-    return E_NOTIMPL;                              /* no shell namespace before NT 4 */
+    return rexsh_desktop_folder(f);                /* no shell namespace before NT 4: shimapi262.c's */
 }
 /* SHGetFolderLocation: shimapi50.c */
 /* SHGetMalloc: an IMalloc over the task allocator (CoTaskMemAlloc), the one

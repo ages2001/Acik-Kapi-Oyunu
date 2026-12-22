@@ -278,7 +278,15 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          {
              wg_sample_queue_destroy(filter->sample_queue);
              return hr;
-@@ -307,6 +314,49 @@
+@@ -137,6 +144,7 @@
+ 
+         EnterCriticalSection(&filter->filter.stream_cs);
+         wg_transform_destroy(filter->transform);
++        filter->transform = 0;          /* RetroExtender: the streaming thread may be about to tell the end */
+         wg_sample_queue_destroy(filter->sample_queue);
+         LeaveCriticalSection(&filter->filter.stream_cs);
+         FreeMediaType(&filter->source_mt);
+@@ -307,6 +315,49 @@
              && !memcmp(a->pbFormat, b->pbFormat, a->cbFormat);
  }
  
@@ -328,7 +336,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  static HRESULT WINAPI transform_sink_receive(struct strmbase_sink *pin, IMediaSample *sample)
  {
      struct transform *filter = impl_from_strmbase_filter(pin->pin.filter);
-@@ -336,8 +386,6 @@
+@@ -336,8 +387,6 @@
  
      if ((hr = IMediaSample_GetMediaType(output_sample, &mt)) == S_OK)
      {
@@ -337,7 +345,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          if (compare_media_types(mt, &filter->source_mt))
          {
              DeleteMediaType(mt);
-@@ -353,10 +401,9 @@
+@@ -353,10 +402,9 @@
              filter->source_mt = *mt;
              CoTaskMemFree(mt);
  
@@ -351,7 +359,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          }
      }
      else if (hr != S_FALSE)
-@@ -366,51 +413,46 @@
+@@ -366,51 +414,46 @@
  
      hr = wg_sample_create_quartz(sample, &wg_sample);
      if (FAILED(hr))
@@ -433,7 +441,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static const struct strmbase_sink_ops sink_ops =
-@@ -418,6 +460,8 @@
+@@ -418,6 +461,8 @@
      .base.pin_query_accept = transform_sink_query_accept,
      .base.pin_query_interface = transform_sink_query_interface,
      .pfnReceive = transform_sink_receive,
@@ -442,7 +450,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  };
  
  static HRESULT transform_source_query_accept(struct strmbase_pin *pin, const AM_MEDIA_TYPE *mt)
-@@ -800,7 +844,7 @@
+@@ -800,7 +845,7 @@
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
@@ -451,7 +459,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -939,7 +983,7 @@
+@@ -939,7 +984,7 @@
  
      if (FAILED(hr = check_video_transform_support(&input_format, &output_format)))
      {
@@ -460,7 +468,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -1057,7 +1101,7 @@
+@@ -1057,7 +1102,7 @@
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {

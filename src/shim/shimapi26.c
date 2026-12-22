@@ -368,6 +368,38 @@ static void unseen26(HANDLE h)
     if (s) { HeapFree(GetProcessHeap(), 0, s->k); HeapFree(GetProcessHeap(), 0, s); }
     SetLastError(e);
 }
+/* RetroExtender's own in a program's folder - _REX with the originals, the list
+ * of long names - is not shown by a search with wildcards, as the rest of the
+ * file functions show the files as they were (shimapi167.c).  Measured on NT
+ * 3.1: Winamp's skin engine looks for its parts in every folder below wacs\;
+ * it found the original in _REX\, that was prepared in its turn, with a _REX\
+ * of its own, and so on for ever. */
+static int own26(const WCHAR *w, const char *a)
+{
+    static const char r[] = "_REX", t[] = "LFN.TXT"; int i, c;
+    for (i = 0; i < 4; i++) { c = w ? w[i] : (BYTE)a[i]; if (c >= 'a' && c <= 'z') c -= 32; if (c != r[i]) return 0; }
+    for (; ; i++) { c = w ? w[i] : (BYTE)a[i]; if (c >= 'a' && c <= 'z') c -= 32; if (c != t[i - 4]) return i == 4 && !c; if (!c) return 1; }
+}
+static int wild26(const WCHAR *w, const char *a)
+{
+    int i, c;
+    for (i = 0; (c = w ? w[i] : (BYTE)a[i]) != 0; i++) if (c == '*' || c == '?') return 1;
+    return 0;
+}
+static HANDLE none26(HANDLE h) { FindClose(h); SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE_VALUE; }
+/* the first find of the pattern p that is the program's */
+static HANDLE firstw26(HANDLE h, const WCHAR *p, WIN32_FIND_DATAW *fd)
+{
+    if (h != INVALID_HANDLE_VALUE && p && fd && old26() && own26(fd->cFileName, NULL) && wild26(p, NULL))
+        do if (!FindNextFileW(h, fd)) return none26(h); while (own26(fd->cFileName, NULL));
+    return h;
+}
+static HANDLE firsta26(HANDLE h, const char *p, WIN32_FIND_DATAA *fd)
+{
+    if (h != INVALID_HANDLE_VALUE && p && fd && old26() && own26(NULL, fd->cFileName) && wild26(NULL, p))
+        do if (!FindNextFileA(h, fd)) return none26(h); while (own26(NULL, fd->cFileName));
+    return h;
+}
 REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd)
 {
     PW(b, f);
@@ -380,11 +412,11 @@ REXAPI HANDLE WINAPI rex_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW fd)
         }
     }
     if (rexsh_lfn_active()) {
-        WCHAR q[MAX_PATH * 2], pat[MAX_PATH]; const WCHAR *s2 = rexsh_lfn_pattern(b_, f, q, pat); HANDLE h = FindFirstFileW(s2, fd);
+        WCHAR q[MAX_PATH * 2], pat[MAX_PATH]; const WCHAR *s2 = rexsh_lfn_pattern(b_, f, q, pat); HANDLE h = firstw26(FindFirstFileW(s2, fd), s2, fd);
         seen26(h, fd->cFileName, NULL, s2, NULL);
         return rexsh_lfn_first(s2, h, fd, pat);
     }
-    { HANDLE h = FindFirstFileW(b_, fd); if (b_ && fd) seen26(h, fd->cFileName, NULL, b_, NULL); return h; }
+    { HANDLE h = firstw26(FindFirstFileW(b_, fd), b_, fd); if (b_ && fd) seen26(h, fd->cFileName, NULL, b_, NULL); return h; }
 }
 static void fda26(const WIN32_FIND_DATAW *w, LPWIN32_FIND_DATAA a)
 {
@@ -409,17 +441,18 @@ REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd)
         WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2], q[MAX_PATH * 2], pat[MAX_PATH]; WIN32_FIND_DATAW wd; HANDLE h; const WCHAR *s2;
         if (!MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) return FindFirstFileA(b_, fd);
         s2 = rexsh_lfn_pattern(w, MultiByteToWideChar(CP_ACP, 0, f, -1, o, MAX_PATH * 2) ? o : w, q, pat);
-        h = FindFirstFileW(s2, &wd); seen26(h, wd.cFileName, NULL, s2, NULL);
+        h = firstw26(FindFirstFileW(s2, &wd), s2, &wd); seen26(h, wd.cFileName, NULL, s2, NULL);
         h = rexsh_lfn_first(s2, h, &wd, pat);
         if (h != INVALID_HANDLE_VALUE) fda26(&wd, fd);
         return h;
     }
-    { HANDLE h = FindFirstFileA(b_, fd); if (b_ && fd) seen26(h, NULL, fd->cFileName, NULL, b_); return h; }
+    { HANDLE h = firsta26(FindFirstFileA(b_, fd), b_, fd); if (b_ && fd) seen26(h, NULL, fd->cFileName, NULL, b_); return h; }
 }
 REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
 {
     for (;;) {
         if (!FindNextFileW(h, fd)) return FALSE;
+        if (old26() && own26(fd->cFileName, NULL)) continue;       /* (after a single name there is no next one) */
         if (seen26(h, fd->cFileName, NULL, NULL, NULL)) continue;
         if (!rexsh_lfn_active() || rexsh_lfn_next(h, fd)) return TRUE;
     }
@@ -427,7 +460,7 @@ REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
 REXAPI BOOL WINAPI rex_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA fd)
 {
     WIN32_FIND_DATAW wd;
-    if (!rexsh_lfn_active() || !fd) { BOOL r; do r = FindNextFileA(h, fd); while (r && fd && seen26(h, NULL, fd->cFileName, NULL, NULL)); return r; }
+    if (!rexsh_lfn_active() || !fd) { BOOL r; do r = FindNextFileA(h, fd); while (r && fd && ((old26() && own26(NULL, fd->cFileName)) || seen26(h, NULL, fd->cFileName, NULL, NULL))); return r; }
     if (!rex_FindNextFileW(h, &wd)) return FALSE;
     fda26(&wd, fd);
     return TRUE;
@@ -451,7 +484,35 @@ REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { BOOL r; PW(a, s); NW(b,
 REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { BOOL r; PW(a, s); NW(b, d); r = moved26(MoveFileExW(a_, b_, fl), a_, b_, d, fl); if (r && !(fl & 4)) rexsh_cpl_put(b_); return r; }
 /* a file onto itself: refused (NT 3.1 answers that it was copied; measured with Wine's file test) */
 int rexsh_same_file(LPCWSTR s, LPCWSTR d);                                     /* shimapi218.c */
-REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { BOOL r; WCHAR o26[MAX_PATH * 2]; PW(a, s); NW(b, d); if (!fail && rexsh_same_file(a_, b_)) { SetLastError(ERROR_SHARING_VIOLATION); return FALSE; } r = CopyFileW(old26() ? rexsh_orig_w(a_, o26) : a_, b_, fail); MADE26(r, b_); if (r) { rexsh_cpl_put(b_); SetLastError(0); } return r; }
+/* The store of side-by-side assemblies, <Windows>\winsxs with its folders
+ * manifests and policies, is there on every system since Windows XP, and SXS.DLL
+ * copies into it without making it: Windows Installer could not install the
+ * assemblies of Visual C++ 2005 and gave up (measured on NT 3.1: Office 2007,
+ * after its last file).  It is made when something is to be stored there. */
+static int winsxs26(LPCWSTR d)
+{
+    static const WCHAR S[] = { '\\','w','i','n','s','x','s','\\',0 }; WCHAR p[MAX_PATH]; int n = (int)GetWindowsDirectoryW(p, MAX_PATH), i, k, made = 0;
+    if (n <= 0 || n > MAX_PATH - 10 || !d || lstrlenW(d) >= MAX_PATH) return 0;
+    for (i = 0; i < n + 8; i++) {
+        WCHAR a = d[i], b = i < n ? p[i] : S[i - n];
+        if (!a) return 0;
+        if (a != b && (WCHAR)(DWORD_PTR)CharUpperW((LPWSTR)(DWORD_PTR)a) != (WCHAR)(DWORD_PTR)CharUpperW((LPWSTR)(DWORD_PTR)b)) return 0;
+    }
+    lstrcpyW(p, d);
+    for (k = n + 7; p[k]; k++) if (p[k] == '\\') { p[k] = 0; if (rex_CreateDirectoryW(p, NULL)) made = 1; p[k] = '\\'; }
+    return made;
+}
+REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail)
+{
+    BOOL r; DWORD e; WCHAR o26[MAX_PATH * 2]; PW(a, s); NW(b, d);
+    if (!fail && rexsh_same_file(a_, b_)) { SetLastError(ERROR_SHARING_VIOLATION); return FALSE; }
+    r = CopyFileW(old26() ? rexsh_orig_w(a_, o26) : a_, b_, fail); e = GetLastError();
+    MADE26(r, b_);
+    if (r) { rexsh_cpl_put(b_); SetLastError(0); return r; }
+    if (e == ERROR_PATH_NOT_FOUND && winsxs26(d)) return rex_CopyFileW(s, d, fail);
+    SetLastError(e);
+    return r;
+}
 #define WIDE26(w, a) (rexsh_lfn_active() && (a) && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH * 2))
 REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 {

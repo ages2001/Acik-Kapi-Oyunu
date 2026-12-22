@@ -628,7 +628,7 @@ static void split_writable(PEV *v, int q, u32 lo, u32 hi)
 
 static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 rva_k32, u32 rva_ph,
                         REXSTOLEN *st, int ns, const int *dfirst, const int *dlast,
-                        const signed char *rento, const u32 *rva_ren,
+                        const short *rento, const u32 *rva_ren,
                         const unsigned char *allstolen,
                         const rexpe_group *groups, int ngroups, const u32 *rva_dll,
                         int npre, const unsigned char *preskip, u32 (*rva_pre)[3],
@@ -896,12 +896,12 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     u32 rva_dll[16];
     REXSTOLEN *st = NULL; int cap = 4096, ns = 0, s;
     unsigned char *allstolen = NULL;   /* per descriptor: no keeper left   */
-    signed char *rento = NULL;         /* per descriptor: rename target    */
+    short *rento = NULL;               /* per descriptor: rename target    */
     int *dfirst = NULL, *dlast = NULL; /* per descriptor: its range of st[] */
-    u32 rva_k32 = 0, descpos, rva_ren[128]; int nrn = 0;
+    u32 rva_k32 = 0, descpos, rva_ren[256]; int nrn = 0;
     u32 rva_pre[16][3];                 /* per preload: dll name, INT, IAT   */
     unsigned char preskip[16]; int r0, npreuse = 0;
-    long dlyfld[64]; int dlyren[64], ndly = 0, dlyva = 0;   /* delay-import renames */
+    long dlyfld[128]; int dlyren[128], ndly = 0; u8 dlyva[128];   /* delay-import renames (Chrome 159 delay-loads 58 DLLs) */
     long dlyoo[128]; const char *dlyon[128]; int ndlyo = 0;  /* delay ordinals -> names */
     unsigned char dlyov[128];
     PEBSITE *pebs = NULL; int npeb = 0; u32 rva_pebslot[3] = { 0, 0, 0 };
@@ -912,7 +912,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (nrenamed) *nrenamed = 0;
     if (ngroups > 16) ngroups = 16;
     gbuild(groups, ngroups);
-    if (nren > 128) nren = 128;
+    if (nren > 256) nren = 256;
     if (npre > 16) npre = 16;
     if (npre < 0 || !pre) npre = 0;
     memset(preskip, 0, sizeof preskip);
@@ -929,7 +929,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
 
     st = (REXSTOLEN *)calloc(cap, sizeof *st);
     allstolen = (unsigned char *)calloc((size_t)ndesc + 1, 1);
-    rento = (signed char *)malloc((size_t)ndesc + 1);
+    rento = (short *)malloc(((size_t)ndesc + 1) * sizeof *rento);
     dfirst = (int *)calloc((size_t)ndesc + 1, sizeof(int));
     dlast  = (int *)calloc((size_t)ndesc + 1, sizeof(int));
     if (!st || !allstolen || !rento || !dfirst || !dlast) {
@@ -942,7 +942,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         rento[i] = -1;
         if (dn < 0) continue;
         for (r = 0; r < nren; r++)
-            if (iwild((const char *)(v.base + dn), ren[r][0])) { rento[i] = (signed char)r; nrn++; break; }
+            if (iwild((const char *)(v.base + dn), ren[r][0])) { rento[i] = (short)r; nrn++; break; }
     }
     /* a preload the image already imports needs no extra descriptor */
     for (i = 0; i < ndesc; i++) {
@@ -1000,7 +1000,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (nren && v.nrva > 13 && v.dd[13].VirtualAddress) {
         long dofs = rva2off(&v, v.dd[13].VirtualAddress); int k2;
         u64 ib = v.is64 ? *(u64 *)(v.opt + 24) : (u64)*(u32 *)(v.opt + 28);
-        for (k2 = 0; dofs >= 0 && k2 < 256 && ndly < 64; k2++) {
+        for (k2 = 0; dofs >= 0 && k2 < 256 && ndly < 128; k2++) {
             u32 *dd = (u32 *)(v.base + dofs + (long)k2 * 32);
             u32 nrva; long dn; int r;
             if ((long)((u8 *)dd - v.base) + 32 > v.size) break;
@@ -1013,7 +1013,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
             for (r = 0; r < nren; r++)
                 if (iwild((const char *)(v.base + dn), ren[r][0])) {
                     dlyfld[ndly] = (long)((u8 *)&dd[1] - v.base); dlyren[ndly] = r;
-                    if (!(dd[0] & 1)) dlyva |= 1 << (ndly & 31);
+                    dlyva[ndly] = (u8)!(dd[0] & 1);
                     ndly++; nrn++; break;
                 }
         }
@@ -1190,7 +1190,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     { int q; u64 ib = v.is64 ? *(u64 *)(v.opt + 24) : (u64)*(u32 *)(v.opt + 28);
       for (q = 0; q < ndly; q++) {
           u32 nv = rva_ren[dlyren[q]];
-          if (q < 32 && (dlyva >> q) & 1) nv = (u32)(ib + nv);    /* VC6-style VA descriptor */
+          if (dlyva[q]) nv = (u32)(ib + nv);                /* VC6-style VA descriptor */
           *(u32 *)(v.base + dlyfld[q]) = nv;
       } }
     blob_align(&bl, 2);
