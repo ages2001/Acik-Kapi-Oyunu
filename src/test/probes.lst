@@ -73,6 +73,9 @@ nsptest
 vztest advapi32.lib
 nftest
 aptest advapi32.lib
+vehtest
+dvtest advapi32.lib
+ritest user32.lib gdi32.lib advapi32.lib
 svctest advapi32.lib
 sxstest ole32.lib
 mspxml ole32.lib
@@ -82,3 +85,6 @@ fntadd gdi32.lib
 postest
 thrstk
 apctest
+acctest
+w8test
+udtest

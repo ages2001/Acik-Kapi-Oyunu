@@ -7,6 +7,17 @@
  * end of threads (fibre-local storage, shimapi208.c) and, on hosts older than
  * Windows 2000, makes the fonts of the package's REXFONTS folder available
  * while the program runs (shimapi27.c).
+ *
+ * Also here: how REXSHIM looks up the system's functions (rexsh_module,
+ * rexsh_export, for shimhost.h).  GetModuleHandle and GetProcAddress take the
+ * lock of the loader, on NT 3.x a kernel object for the whole process.  A
+ * thread that begins has it while the DLLs hear of it, and waits there for
+ * the locks of the C runtime - and a function REXSHIM stands in for may be
+ * called with such a lock held.  Measured on NT 3.1 with Winamp (Visual C++'s
+ * UCRTBASE.DLL): one thread in GetLocaleInfoEx with the runtime's lock waited
+ * for the loader's, another that was just beginning the other way round, for
+ * ever.  The modules REXSHIM itself is linked to never go away; their
+ * handles are kept and their export tables read without asking anybody.
  */
 #include <windows.h>
 #include "rex.h"
@@ -22,12 +33,65 @@ void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their 
 void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
 void rexsh_fls_thread(void);  /* shimapi208.c: what a thread kept in fibre-local storage goes to its callbacks */
 void rexsh_desc_thread(void); /* ... and its name */
+void rexsh_stack_thread(void);                          /* ... and the end of its stack (shimapi234.c) */
+void rexsh_raw_thread(void);                            /* ... and the hook for raw input (shimapi235.c) */
 
 void rexsh_apc_thread(void);              /* shimapi217.c */
+static const BYTE *g_self0, *g_self1;                    /* REXSHIM.DLL in memory */
+static struct { const char *name; HMODULE h; } g_sys[] = { { "KERNEL32", 0 }, { "NTDLL", 0 }, { "USER32", 0 }, { "GDI32", 0 }, { "ADVAPI32", 0 } };
+#define NSYS ((int)(sizeof g_sys / sizeof g_sys[0]))
+static const IMAGE_NT_HEADERS *head(const void *m) { return (const IMAGE_NT_HEADERS *)((const BYTE *)m + ((const IMAGE_DOS_HEADER *)m)->e_lfanew); }
+/* is this address in REXSHIM? */
+int rexsh_own_code(const void *p) { return (const BYTE *)p >= g_self0 && (const BYTE *)p < g_self1; }
+/* GetModuleHandleA */
+HMODULE rexsh_module(LPCSTR n)
+{
+    int i, k;
+    if (n) for (i = 0; i < NSYS; i++) {
+        const char *s = g_sys[i].name;
+        for (k = 0; s[k] && (n[k] == s[k] || (n[k] >= 'a' && n[k] <= 'z' && n[k] - 32 == s[k])); k++) ;
+        if (s[k] || (n[k] && !(n[k] == '.' && (n[k + 1] | 32) == 'd' && (n[k + 2] | 32) == 'l' && (n[k + 3] | 32) == 'l' && !n[k + 4]))) continue;
+        if (!g_sys[i].h) g_sys[i].h = GetModuleHandleA(n);
+        return g_sys[i].h;
+    }
+    return GetModuleHandleA(n);
+}
+/* GetProcAddress for those modules: *known is set when the answer holds (it
+ * is not for another module, for an export that points on to another DLL, and
+ * on Windows 9x, where KERNEL32 is asked itself) */
+FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known)
+{
+    const BYTE *b = (const BYTE *)m; const IMAGE_DATA_DIRECTORY *d; const IMAGE_EXPORT_DIRECTORY *e; const DWORD *nm; DWORD rva; int i, lo, hi;
+    *known = 0;
+    if (!m || (GetVersion() & 0x80000000UL)) return NULL;
+    for (i = 0; i < NSYS && g_sys[i].h != m; i++) ;
+    if (i == NSYS) return NULL;
+    d = &head(m)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    if (!d->VirtualAddress) return NULL;
+    e = (const IMAGE_EXPORT_DIRECTORY *)(b + d->VirtualAddress);
+    if (((ULONG_PTR)n >> 16) == 0) {
+        DWORD k = (DWORD)(ULONG_PTR)n - e->Base;
+        if (k >= e->NumberOfFunctions) return NULL;
+        rva = ((const DWORD *)(b + (DWORD)(ULONG_PTR)e->AddressOfFunctions))[k];
+    } else {
+        nm = (const DWORD *)(b + (DWORD)(ULONG_PTR)e->AddressOfNames); rva = 0;
+        for (lo = 0, hi = (int)e->NumberOfNames - 1; lo <= hi; ) {
+            int c = (lo + hi) / 2, k; const BYTE *s = b + nm[c];
+            for (k = 0; s[k] && s[k] == (BYTE)n[k]; k++) ;
+            if (s[k] == (BYTE)n[k]) { rva = ((const DWORD *)(b + (DWORD)(ULONG_PTR)e->AddressOfFunctions))[((const WORD *)(b + (DWORD)(ULONG_PTR)e->AddressOfNameOrdinals))[c]]; break; }
+            if (s[k] < (BYTE)n[k]) lo = c + 1; else hi = c - 1;
+        }
+    }
+    if (rva >= d->VirtualAddress && rva < d->VirtualAddress + d->Size) return NULL;      /* "NTDLL.RtlAllocateHeap" */
+    *known = 1;
+    return rva ? (FARPROC)(b + rva) : NULL;
+}
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
+        g_self0 = (const BYTE *)inst; g_self1 = g_self0 + head(inst)->OptionalHeader.SizeOfImage;
 #ifndef _WIN64
         rexw9_bind(inst);                 /* Windows 9x: working *W functions */
 #endif
@@ -37,7 +101,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_fonts_attach(inst);
     } else if (reason == DLL_THREAD_DETACH) {
         rexsh_fls_thread();
-        rexsh_desc_thread();
+        rexsh_desc_thread(); rexsh_stack_thread(); rexsh_raw_thread();
         rexsh_apc_thread();
     } else if (reason == DLL_PROCESS_DETACH) {
         rexsh_job_exit();

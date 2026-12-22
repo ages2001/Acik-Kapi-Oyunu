@@ -43,7 +43,13 @@ extern int rx_tracing;
 #define RXN 256                                 /* longest run of pixels handled at once */
 
 /* nearest integer, without the C library's rounding mode changes */
-#if defined(__GNUC__) && defined(__i386__)
+#if defined(__GNUC__) && defined(__i386__) && defined(__SSE2_MATH__)      /* the second build of dxras.c in OPENGL32.DLL (tools/mkgl.sh) */
+#define RX_F2I_INLINE 1
+#include <emmintrin.h>
+static __inline__ int rx_f2if(float v) { return _mm_cvtss_si32(_mm_set_ss(v)); }
+static __inline__ int rx_f2id(double v) { return _mm_cvtsd_si32(_mm_set_sd(v)); }
+#define rx_f2i(v) __builtin_choose_expr(__builtin_types_compatible_p(__typeof__(v), float), rx_f2if((float)(v)), rx_f2id((double)(v)))
+#elif defined(__GNUC__) && defined(__i386__)
 #define RX_F2I_INLINE 1
 static __inline__ int rx_f2i(double v) { int r; __asm__ __volatile__ ("fistpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
 #else

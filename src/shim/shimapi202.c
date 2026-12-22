@@ -29,7 +29,12 @@ static DWORD all202(DWORD r, DWORD n)
     if (r > WAIT_ABANDONED_0 && r < WAIT_ABANDONED_0 + n) return WAIT_ABANDONED_0;
     return r;
 }
+/* A list to wait for takes no pseudo handles (this process, this thread, their
+ * tokens: -1 .. -6): every Windows since XP says "invalid handle", NT 3.1 takes
+ * them and then waits for the program that waits (measured, Wine's sync test) */
+int rexsh_pseudo(DWORD n, const HANDLE *h)
+{ DWORD i; if (n <= MAXIMUM_WAIT_OBJECTS && h) for (i = 0; i < n; i++) if ((ULONG_PTR)h[i] >= (ULONG_PTR)-6) return 1; return 0; }
 REXAPI DWORD WINAPI rex_WaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms)
-{ DWORD r = WaitForMultipleObjects(n, h, all, ms); return all ? all202(r, n) : r; }
+{ DWORD r; if (rexsh_pseudo(n, h)) { SetLastError(ERROR_INVALID_HANDLE); return WAIT_FAILED; } r = WaitForMultipleObjects(n, h, all, ms); return all ? all202(r, n) : r; }
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjects(DWORD n, LPHANDLE h, BOOL all, DWORD ms, DWORD mask)
 { DWORD r = MsgWaitForMultipleObjects(n, h, all, ms, mask); return all ? all202(r, n + 1) : r; }        /* (n: the message queue) */

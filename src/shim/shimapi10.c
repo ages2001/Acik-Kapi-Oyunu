@@ -455,24 +455,7 @@ REXAPI BOOL WINAPI rex_ProcessIdToSessionId(DWORD pid, DWORD *sid)
 { (void)pid; if (!sid) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } *sid = 0; return TRUE; }
 
 /* OpenThread: shimapi222.c */
-REXAPI BOOL WINAPI rex_ReplaceFileA(LPCSTR replaced, LPCSTR repl, LPCSTR backup, DWORD f, PVOID e, PVOID r)
-{
-    (void)f; (void)e; (void)r;
-    if (!replaced || !repl) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (backup && !CopyFileA(replaced, backup, FALSE)) return FALSE;
-    SetFileAttributesA(replaced, FILE_ATTRIBUTE_NORMAL);
-    if (!DeleteFileA(replaced) && GetLastError() != ERROR_FILE_NOT_FOUND) return FALSE;
-    return MoveFileA(repl, replaced);
-}
-REXAPI BOOL WINAPI rex_ReplaceFileW(LPCWSTR replaced, LPCWSTR repl, LPCWSTR backup, DWORD f, PVOID e, PVOID r)
-{
-    char a[MAX_PATH], b[MAX_PATH], c[MAX_PATH];
-    if (!replaced || !repl) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    WideCharToMultiByte(CP_ACP, 0, replaced, -1, a, MAX_PATH, NULL, NULL);
-    WideCharToMultiByte(CP_ACP, 0, repl, -1, b, MAX_PATH, NULL, NULL);
-    if (backup) WideCharToMultiByte(CP_ACP, 0, backup, -1, c, MAX_PATH, NULL, NULL);
-    return rex_ReplaceFileA(a, b, backup ? c : NULL, f, e, r);
-}
+/* ReplaceFileA/W: shimapi228.c */
 
 /* ---- job objects: not available (callers treat failure as "no job") ---- */
 /* job objects: shimapi40.c */
@@ -519,13 +502,8 @@ REXAPI BOOL WINAPI rex_IsTokenRestricted(HANDLE t) { (void)t; SetLastError(ERROR
 REXAPI BOOL WINAPI rex_CreateRestrictedToken(HANDLE t, DWORD f, DWORD n1, PVOID a, DWORD n2, PVOID b, DWORD n3, PVOID c, PHANDLE o)
 { (void)t; (void)f; (void)n1; (void)a; (void)n2; (void)b; (void)n3; (void)c; if (o) *o = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 /* the SDDL functions: shimapi38.c */
-REXAPI BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE s, int l, LPBYTE b, DWORD n, LPDWORD need)
-{ (void)s; (void)l; (void)b; (void)n; if (need) *need = 0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-REXAPI BOOL WINAPI rex_ChangeServiceConfig2W(SC_HANDLE s, DWORD l, LPVOID i)
-{ (void)s; (void)l; (void)i; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+/* QueryServiceStatusEx: shimapi234.c; ChangeServiceConfig2: shimapi118.c; RegisterTraceGuids: shimapi231.c */
 REXAPI LONG WINAPI rex_RegDisablePredefinedCache(void) { return ERROR_SUCCESS; }
-REXAPI ULONG WINAPI rex_RegisterTraceGuidsW(PVOID cb, PVOID ctx, const GUID *g, ULONG n, PVOID r, LPCWSTR m, LPCWSTR res, ULONGLONG *h)
-{ (void)cb; (void)ctx; (void)g; (void)n; (void)r; (void)m; (void)res; if (h) *h = 0; return ERROR_CALL_NOT_IMPLEMENTED; }
 REXAPI ULONG WINAPI rex_UnregisterTraceGuids(ULONGLONG h) { (void)h; return ERROR_SUCCESS; }
 REXAPI ULONG WINAPI rex_TraceEvent(ULONGLONG h, PVOID e) { (void)h; (void)e; return ERROR_INVALID_HANDLE; }
 REXAPI ULONGLONG WINAPI rex_GetTraceLoggerHandle(PVOID b) { (void)b; SetLastError(ERROR_INVALID_HANDLE); return 0; }

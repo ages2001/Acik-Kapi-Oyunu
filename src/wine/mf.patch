@@ -1,0 +1,15 @@
+RetroExtender's changes to Wine 11.0's MF.DLL (LGPL 2.1 or later), by ages2001.
+Applied by tools/mkwine.sh.
+
+MFCreateSourceResolver is a jump to MFPLAT.DLL (src/wine/mf_fwd.c), not a forwarder.
+--- a/mf.spec
++++ b/mf.spec
+@@ -60,7 +60,7 @@
+ @ stdcall MFCreateSequencerSource(ptr ptr)
+ @ stub MFCreateSequencerSourceRemoteStream
+ @ stdcall MFCreateSimpleTypeHandler(ptr)
+-@ stdcall MFCreateSourceResolver(ptr) mfplat.MFCreateSourceResolver
++@ stdcall MFCreateSourceResolver(ptr) MF_CreateSourceResolver
+ @ stdcall MFCreateStandardQualityManager(ptr)
+ @ stdcall MFCreateTopoLoader(ptr)
+ @ stdcall MFCreateTopology(ptr)

@@ -1,0 +1,122 @@
+RetroExtender's changes to Wine 11.0's MFPLAT.DLL (LGPL 2.1 or later), by ages2001.
+Applied by tools/mkwine.sh.
+
+The work queue functions are jumps to RTWORKQ.DLL (src/wine/mfplat_fwd.c), not
+forwarders: Windows NT 3.1's loader does not follow those.
+--- a/mfplat.spec
++++ b/mfplat.spec
+@@ -15,22 +15,22 @@
+ @ stub GetAMSubtypeFromD3DFormat
+ @ stub GetD3DFormatFromMFSubtype
+ @ stub LFGetGlobalPool
+-@ stdcall MFAddPeriodicCallback(ptr ptr ptr) rtworkq.RtwqAddPeriodicCallback
+-@ stdcall MFAllocateSerialWorkQueue(long ptr) rtworkq.RtwqAllocateSerialWorkQueue
++@ stdcall MFAddPeriodicCallback(ptr ptr ptr)
++@ stdcall MFAllocateSerialWorkQueue(long ptr)
+ @ stdcall MFAllocateWorkQueue(ptr)
+-@ stdcall MFAllocateWorkQueueEx(long ptr) rtworkq.RtwqAllocateWorkQueue
++@ stdcall MFAllocateWorkQueueEx(long ptr)
+ @ stub MFAppendCollection
+ @ stdcall MFAverageTimePerFrameToFrameRate(int64 ptr ptr)
+ @ stdcall MFBeginCreateFile(long long long wstr ptr ptr ptr)
+ @ stub MFBeginGetHostByName
+ @ stdcall MFBeginRegisterWorkQueueWithMMCSS(long wstr long ptr ptr)
+-@ stdcall MFBeginRegisterWorkQueueWithMMCSSEx(long wstr long long ptr ptr) rtworkq.RtwqBeginRegisterWorkQueueWithMMCSS
+-@ stdcall MFBeginUnregisterWorkQueueWithMMCSS(long ptr ptr) rtworkq.RtwqBeginUnregisterWorkQueueWithMMCSS
++@ stdcall MFBeginRegisterWorkQueueWithMMCSSEx(long wstr long long ptr ptr)
++@ stdcall MFBeginUnregisterWorkQueueWithMMCSS(long ptr ptr)
+ @ stub MFBlockThread
+ @ stub MFCalculateBitmapImageSize
+ @ stdcall MFCalculateImageSize(ptr long long ptr)
+ @ stdcall MFCancelCreateFile(ptr)
+-@ stdcall MFCancelWorkItem(int64) rtworkq.RtwqCancelWorkItem
++@ stdcall MFCancelWorkItem(int64)
+ @ stdcall MFCompareFullToPartialMediaType(ptr ptr)
+ @ stub MFCompareSockaddrAddresses
+ @ stub MFConvertColorInfoFromDXVA
+@@ -41,7 +41,7 @@
+ @ stdcall MFCreate2DMediaBuffer(long long long long ptr)
+ @ stdcall MFCreateAMMediaTypeFromMFMediaType(ptr int128 ptr)
+ @ stdcall MFCreateAlignedMemoryBuffer(long long ptr)
+-@ stdcall MFCreateAsyncResult(ptr ptr ptr ptr) rtworkq.RtwqCreateAsyncResult
++@ stdcall MFCreateAsyncResult(ptr ptr ptr ptr)
+ @ stdcall MFCreateAttributes(ptr long)
+ @ stdcall MFCreateAudioMediaType(ptr ptr)
+ @ stdcall MFCreateCollection(ptr)
+@@ -90,8 +90,8 @@
+ @ stub MFDeserializePresentationDescriptor
+ @ stdcall MFEndCreateFile(ptr ptr)
+ @ stub MFEndGetHostByName
+-@ stdcall MFEndRegisterWorkQueueWithMMCSS(ptr ptr) rtworkq.RtwqEndRegisterWorkQueueWithMMCSS
+-@ stdcall MFEndUnregisterWorkQueueWithMMCSS(ptr) rtworkq.RtwqEndUnregisterWorkQueueWithMMCSS
++@ stdcall MFEndRegisterWorkQueueWithMMCSS(ptr ptr)
++@ stdcall MFEndUnregisterWorkQueueWithMMCSS(ptr)
+ @ stdcall MFFrameRateToAverageTimePerFrame(long long ptr)
+ @ stub MFFreeAdaptersAddresses
+ @ stub MFGetAdaptersAddresses
+@@ -112,9 +112,9 @@
+ @ stdcall MFGetSystemTime()
+ @ stdcall MFGetTimerPeriodicity(ptr)
+ @ stub MFGetUncompressedVideoFormat
+-@ stdcall MFGetWorkQueueMMCSSClass(long ptr ptr) rtworkq.RtwqGetWorkQueueMMCSSClass
+-@ stdcall MFGetWorkQueueMMCSSTaskId(long ptr) rtworkq.RtwqGetWorkQueueMMCSSTaskId
+-@ stdcall MFGetWorkQueueMMCSSPriority(long ptr) rtworkq.RtwqGetWorkQueueMMCSSPriority
++@ stdcall MFGetWorkQueueMMCSSClass(long ptr ptr)
++@ stdcall MFGetWorkQueueMMCSSTaskId(long ptr)
++@ stdcall MFGetWorkQueueMMCSSPriority(long ptr)
+ @ stdcall MFHeapAlloc(long long str long long)
+ @ stdcall MFHeapFree(ptr)
+ @ stdcall MFInitAMMediaTypeFromMFMediaType(ptr int128 ptr)
+@@ -130,14 +130,14 @@
+ @ stdcall MFInitVideoFormat_RGB(ptr long long long)
+ @ stdcall MFInvokeCallback(ptr)
+ @ stub MFJoinIoPort
+-@ stdcall MFJoinWorkQueue(long long ptr) rtworkq.RtwqJoinWorkQueue
++@ stdcall MFJoinWorkQueue(long long ptr)
+ @ stdcall MFLockDXGIDeviceManager(ptr ptr)
+-@ stdcall MFLockPlatform() rtworkq.RtwqLockPlatform
+-@ stdcall MFLockSharedWorkQueue(wstr long ptr ptr) rtworkq.RtwqLockSharedWorkQueue
+-@ stdcall MFLockWorkQueue(long) rtworkq.RtwqLockWorkQueue
++@ stdcall MFLockPlatform()
++@ stdcall MFLockSharedWorkQueue(wstr long ptr ptr)
++@ stdcall MFLockWorkQueue(long)
+ @ stdcall MFMapDX9FormatToDXGIFormat(long)
+ @ stdcall MFMapDXGIFormatToDX9Format(long)
+-@ stdcall MFPutWaitingWorkItem(long long ptr ptr) rtworkq.RtwqPutWaitingWorkItem
++@ stdcall MFPutWaitingWorkItem(long long ptr ptr)
+ @ stdcall MFPutWorkItem(long ptr ptr)
+ @ stdcall MFPutWorkItem2(long long ptr ptr)
+ @ stdcall MFPutWorkItemEx(long ptr)
+@@ -145,10 +145,10 @@
+ @ stub MFRecordError
+ @ stdcall MFRegisterLocalByteStreamHandler(wstr wstr ptr)
+ @ stdcall MFRegisterLocalSchemeHandler(wstr ptr)
+-@ stdcall MFRegisterPlatformWithMMCSS(wstr ptr long) rtworkq.RtwqRegisterPlatformWithMMCSS
+-@ stdcall MFRemovePeriodicCallback(long) rtworkq.RtwqRemovePeriodicCallback
++@ stdcall MFRegisterPlatformWithMMCSS(wstr ptr long)
++@ stdcall MFRemovePeriodicCallback(long)
+ @ stdcall MFScheduleWorkItem(ptr ptr int64 ptr)
+-@ stdcall MFScheduleWorkItemEx(ptr int64 ptr) rtworkq.RtwqScheduleWorkItem
++@ stdcall MFScheduleWorkItemEx(ptr int64 ptr)
+ @ stub MFSerializeAttributesToStream
+ @ stub MFSerializeEvent
+ @ stub MFSerializeMediaTypeToStream
+@@ -167,14 +167,14 @@
+ @ stdcall MFTUnregister(int128)
+ @ stdcall MFTUnregisterLocal(ptr)
+ @ stdcall MFTUnregisterLocalByCLSID(int128)
+-@ stdcall MFUnregisterPlatformFromMMCSS() rtworkq.RtwqUnregisterPlatformFromMMCSS
++@ stdcall MFUnregisterPlatformFromMMCSS()
+ @ stub MFTraceError
+ @ stub MFTraceFuncEnter
+ @ stub MFUnblockThread
+-@ stdcall MFUnjoinWorkQueue(long long) rtworkq.RtwqUnjoinWorkQueue
++@ stdcall MFUnjoinWorkQueue(long long)
+ @ stdcall MFUnlockDXGIDeviceManager()
+-@ stdcall MFUnlockPlatform() rtworkq.RtwqUnlockPlatform
+-@ stdcall MFUnlockWorkQueue(long) rtworkq.RtwqUnlockWorkQueue
++@ stdcall MFUnlockPlatform()
++@ stdcall MFUnlockWorkQueue(long)
+ @ stdcall MFUnwrapMediaType(ptr ptr)
+ @ stub MFValidateMediaTypeSize
+ @ stdcall MFWrapMediaType(ptr ptr ptr ptr)

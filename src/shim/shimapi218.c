@@ -75,12 +75,12 @@ static DWORD copy218(LPCWSTR s, LPCWSTR d, DWORD fl, LPBOOL cancel, CB218 *c)
 {
     HANDLE a, b; DWORD e = 0, n, w, hi = 0, no = 0, at; ULONGLONG size, done = 0; BYTE *buf; BY_HANDLE_FILE_INFORMATION bi; int r = 0; BOOL drop = FALSE, known;
     if (!s || !d || !s[0] || !d[0]) return ERROR_PATH_NOT_FOUND;
-    a = open218(s, GENERIC_READ | (fl & 4 /* COPY_FILE_OPEN_SOURCE_FOR_WRITE */ ? GENERIC_WRITE : 0), FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN);
+    a = open218(s, GENERIC_READ | (fl & 4 /* COPY_FILE_OPEN_SOURCE_FOR_WRITE */ ? GENERIC_WRITE : 0), nine218() ? FILE_SHARE_READ | FILE_SHARE_WRITE : 7 /* also from who may delete it */, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN);
     if (a == INVALID_HANDLE_VALUE) return GetLastError();
     known = GetFileInformationByHandle(a, &bi); n = GetFileSize(a, &hi); size = ((ULONGLONG)hi << 32) | n;
     at = known ? bi.dwFileAttributes & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE) : FILE_ATTRIBUTE_NORMAL;
     if (!(fl & 1) && !nine218()) { DWORD o = rex_GetFileAttributesW(d); if (o != 0xFFFFFFFFUL && (o & FILE_ATTRIBUTE_READONLY)) { CloseHandle(a); return ERROR_ACCESS_DENIED; } }
-    b = open218(d, GENERIC_WRITE, 0, fl & 1 ? CREATE_NEW : CREATE_ALWAYS, (at & ~(DWORD)FILE_ATTRIBUTE_READONLY) ? at & ~(DWORD)FILE_ATTRIBUTE_READONLY : FILE_ATTRIBUTE_NORMAL);
+    b = open218(d, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, fl & 1 ? CREATE_NEW : CREATE_ALWAYS, (at & ~(DWORD)FILE_ATTRIBUTE_READONLY) ? at & ~(DWORD)FILE_ATTRIBUTE_READONLY : FILE_ATTRIBUTE_NORMAL);
     if (b == INVALID_HANDLE_VALUE) { e = GetLastError(); CloseHandle(a); return e; }
     buf = (BYTE *)HeapAlloc(GetProcessHeap(), 0, 0x10000);
     if (!buf) e = ERROR_NOT_ENOUGH_MEMORY;
