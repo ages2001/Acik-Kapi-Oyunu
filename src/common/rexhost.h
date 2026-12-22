@@ -22,6 +22,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "rexdlls.h"
+#include "rexfix.h"
 
 /* exports that NT 3.x has under the same name but with an older, different
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
@@ -375,6 +376,15 @@ static int rexh_tok9x(const char *fn)
     if (!(GetVersion() & 0x80000000UL)) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
+}
+
+/* Windows 9x: a critical section filled in at compile time, as Wine, ReactOS
+ * and C libraries of today do, is refused there; ours initialises it first
+ * (shimapi240.c) */
+static int rexh_cs9x(const char *fn)
+{
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
 /* GetLocaleInfo: a host that refuses LOCALE_SISO639LANGNAME (NT 3.1,
@@ -742,6 +752,11 @@ static int rexh_ctltext(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
+/* the clip box of a window that reaches over the edge of the screen, before Vista (shimapi189.c) */
+static int rexh_clipbox(const char *fn)
+{
+    return fn[0] == 'G' && LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(fn, "GetClipBox");
+}
 /* window properties named by a global atom on NT 3.x (shimapi188.c) */
 static int rexh_prop(const char *fn)
 {
@@ -749,6 +764,14 @@ static int rexh_prop(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || (fn[0] != 'S' && fn[0] != 'G' && fn[0] != 'R')) return 0;
     return !rexl_ncmp(fn, "GetPropW") || !rexl_ncmp(fn, "GetPropA") || !rexl_ncmp(fn, "SetPropW") || !rexl_ncmp(fn, "SetPropA") ||
            !rexl_ncmp(fn, "RemovePropW") || !rexl_ncmp(fn, "RemovePropA");
+}
+/* lstrlen, lstrcpy, lstrcat of a NULL kill a program on NT 3.1 only (shimapi122.c) */
+static int rexh_str(const char *fn)
+{
+    static const char *const n[] = { "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat" }; int i; DWORD v = GetVersion();
+    if (fn[0] != 'l' || fn[1] != 's' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    for (i = 0; i < 9; i++) if (!rexl_ncmp(fn, n[i])) return 1;
+    return 0;
 }
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
@@ -763,10 +786,12 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     HMODULE m;
     (void)ctx;
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
+    if (fn[0] != '#' && rexfix(fn)) return 1;            /* rexfix.h: has it, but answers otherwise */
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
+    if (fn[0] != '#' && rexh_clipbox(fn)) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
@@ -797,6 +822,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_nls(fn)) return 1;
     if (fn[0] != '#' && rexh_ini(fn)) return 1;
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
+    if (rexh_str(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;
@@ -813,6 +839,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pipe9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_cs9x(fn)) return 1;
     /* an API set the host lacks: the functions of the DLL behind it */
     { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }
     m = GetModuleHandleA(dll);

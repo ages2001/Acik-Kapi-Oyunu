@@ -1,0 +1,63 @@
+; corpus.lst - the programs of catalog/CORPUS.TXT and where their makers give them away
+; by ages2001
+;
+; id | name | version | kind | URL [| option=value]
+;   only=REGEX        only images whose path matches
+;   only-files=REGEX  a big .zip: take only these files out of it (HTTP ranges)
+;   arch=x86|x64      only the images of this machine
+; python3 tools/apiscan.py fetch      downloads what is not in the data file yet,
+; scans it and deletes it again.
+; ---- browsers and mail
+ff162 | Mozilla Firefox | 162.0.2 | browser | https://archive.mozilla.org/pub/firefox/releases/162.0.2/win32/en-US/Firefox%20Setup%20162.0.2.exe
+ff153 | Mozilla Firefox ESR | 153.9.0 | browser | https://archive.mozilla.org/pub/firefox/releases/153.9.0esr/win32/en-US/Firefox%20Setup%20153.9.0esr.exe
+ff115 | Mozilla Firefox ESR | 115.30.0 | browser | https://archive.mozilla.org/pub/firefox/releases/115.30.0esr/win32/en-US/Firefox%20Setup%20115.30.0esr.exe
+ff78 | Mozilla Firefox ESR | 78.15.0 | browser | https://archive.mozilla.org/pub/firefox/releases/78.15.0esr/win32/en-US/Firefox%20Setup%2078.15.0esr.exe
+ff52 | Mozilla Firefox ESR | 52.9.0 | browser | https://archive.mozilla.org/pub/firefox/releases/52.9.0esr/win32/en-US/Firefox%20Setup%2052.9.0esr.exe
+tb153 | Mozilla Thunderbird ESR | 153.9.0 | mail | https://archive.mozilla.org/pub/thunderbird/releases/153.9.0esr/win32/en-US/Thunderbird%20Setup%20153.9.0esr.exe
+tb115 | Mozilla Thunderbird ESR | 115.16.0 | mail | https://archive.mozilla.org/pub/thunderbird/releases/115.16.0esr/win32/en-US/Thunderbird%20Setup%20115.16.0esr.exe
+sm253 | SeaMonkey | 2.53.18 | browser | https://archive.mozilla.org/pub/seamonkey/releases/2.53.18/win32/en-US/seamonkey-2.53.18.en-US.win32.zip
+; ---- office
+lo268 | LibreOffice | 26.8.3 | office | https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86/LibreOffice_26.8.3_Win_x86.msi
+lo76 | LibreOffice | 7.6.7.2 | office | https://downloadarchive.documentfoundation.org/libreoffice/old/7.6.7.2/win/x86/LibreOffice_7.6.7.2_Win_x86.msi
+; ---- media
+vlc3 | VLC media player | 3.0.24 | media | https://get.videolan.org/vlc/3.0.24/win32/vlc-3.0.24-win32.zip
+vlc22 | VLC media player | 2.2.8 | media | https://get.videolan.org/vlc/2.2.8/win32/vlc-2.2.8-win32.zip
+x264 | x264 | r2969 | media | https://get.videolan.org/x264/binaries/win32/x264-r2969-d4099dd.exe
+; ---- system tools
+sevenzip | 7-Zip | 26.01 | tool | https://www.7-zip.org/a/7z2601.exe
+; ---- development
+node22 | Node.js | 22.24.0 | dev | https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x86.zip
+node18 | Node.js | 18.20.8 | dev | https://nodejs.org/dist/v18.20.8/node-v18.20.8-win-x86.zip
+node12 | Node.js | 12.22.12 | dev | https://nodejs.org/dist/v12.22.12/node-v12.22.12-win-x86.zip
+py315 | Python | 3.15.3 | dev | https://www.python.org/ftp/python/3.15.3/python-3.15.3-embed-win32.zip
+py38 | Python | 3.8.10 | dev | https://www.python.org/ftp/python/3.8.10/python-3.8.10-embed-win32.zip
+py34 | Python | 3.4.4 | dev | https://www.python.org/ftp/python/3.4.4/python-3.4.4.msi
+go127 | Go | 1.27.5 | dev | https://go.dev/dl/go1.27.5.windows-386.zip
+go120 | Go | 1.20.14 | dev | https://go.dev/dl/go1.20.14.windows-386.zip
+rustc191 | Rust compiler | 1.91.1 | dev | https://static.rust-lang.org/dist/rustc-1.91.1-i686-pc-windows-msvc.tar.xz
+cargo191 | Cargo | 1.91.1 | dev | https://static.rust-lang.org/dist/cargo-1.91.1-i686-pc-windows-msvc.tar.xz
+rust177 | Rust compiler (last for Windows 7) | 1.77.2 | dev | https://static.rust-lang.org/dist/rustc-1.77.2-i686-pc-windows-msvc.tar.xz
+vscode183 | Visual Studio Code (last 32-bit) | 1.83.1 | dev | https://update.code.visualstudio.com/1.83.1/win32-archive/stable
+; ---- graphics
+gimp210 | GIMP | 2.10.38 | graphics | https://download.gimp.org/gimp/v2.10/windows/gimp-2.10.38-setup.exe
+inkscape09 | Inkscape | 0.92.5 | graphics | https://media.inkscape.org/dl/resources/file/inkscape-0.92.5-x86.exe
+blender279 | Blender | 2.79b | graphics | https://download.blender.org/release/Blender2.79/blender-2.79b-windows32.zip
+krita44 | Krita | 4.4.3 | graphics | https://download.kde.org/Attic/krita/4.4.3/krita-x86-4.4.3-setup.exe
+; ---- games
+openttd16 | OpenTTD | 16.0 | game | https://cdn.openttd.org/openttd-releases/16.0/openttd-16.0-windows-win32.zip
+xonotic | Xonotic | 0.8.6 | game | https://dl.xonotic.org/xonotic-0.8.6.zip | only-files=\.(exe|dll)$
+; ---- libraries nearly every program brings
+sdl2compat | SDL2 (sdl2-compat) | 2.32.76 | lib | https://www.libsdl.org/release/sdl2-compat-2.32.76-win32-x86.zip
+sdl2 | SDL2 | 2.32.10 | lib | https://www.libsdl.org/release/SDL2-2.32.10-win32-x86.zip
+sdl3 | SDL3 | 3.4.22 | lib | https://www.libsdl.org/release/SDL3-3.4.22-win32-x86.zip
+nu-dotnet11 | .NET Runtime | 11.0.1 | runtime | https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x86/11.0.1/microsoft.netcore.app.runtime.win-x86.11.0.1.nupkg
+nu-dotnet8 | .NET Runtime | 8.0.34 | runtime | https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x86/8.0.34/microsoft.netcore.app.runtime.win-x86.8.0.34.nupkg
+nu-wpf11 | .NET Desktop Runtime (WPF, Windows Forms) | 11.0.1 | runtime | https://api.nuget.org/v3-flatcontainer/microsoft.windowsdesktop.app.runtime.win-x86/11.0.1/microsoft.windowsdesktop.app.runtime.win-x86.11.0.1.nupkg
+nu-cef120 | Chromium Embedded Framework | 120.2.7 | lib | https://api.nuget.org/v3-flatcontainer/cef.redist.x86/120.2.7/cef.redist.x86.120.2.7.nupkg
+nu-libvlc | LibVLC | 3.0.24 | lib | https://api.nuget.org/v3-flatcontainer/videolan.libvlc.windows/3.0.24/videolan.libvlc.windows.3.0.24.nupkg
+py-qt5 | Qt 5 (PyQt5-Qt5) | 5.15.2 | lib | https://files.pythonhosted.org/packages/1c/7e/ce7c66a541a105fa98b41d6405fe84940564695e29fc7dccf6d9e8c5f898/PyQt5_Qt5-5.15.2-py3-none-win32.whl
+py-wx | wxWidgets (wxPython) | 4.3.2 | lib | https://files.pythonhosted.org/packages/23/48/80610d2a4666a18a00d135fd6507519e4c09dbe22107f4b048936de90bec/wxpython-4.3.2-cp315-cp315-win32.whl
+py-pygame | pygame (SDL2) | 2.6.1 | lib | https://files.pythonhosted.org/packages/c1/13/0e6c0d38ac173edc7e274663f4ea9358a0aa5b330a82402a603a3edac824/pygame-2.6.1-pp36-pypy36_pp73-win32.whl
+py-opencv | OpenCV | 5.1.0.95 | lib | https://files.pythonhosted.org/packages/a0/fb/2a03c688595f0c1541c31fe5a767072102f7bed82e3122e9348723c347fb/opencv_python_headless-5.1.0.95-cp37-abi3-win32.whl
+py-cmake | CMake | 4.5.1 | dev | https://files.pythonhosted.org/packages/52/33/d402a2da37716c5beaffe4ef3d82abc8019835596bb553e18b14e4396c09/cmake-4.5.1-py3-none-win32.whl
+py-uv | uv | 0.14.0 | dev | https://files.pythonhosted.org/packages/64/f0/b254ce0bc88d76e319cc04e8c0f89ae3289e82c9dd4285e2a6872fff15f3/uv-0.14.0-py3-none-win32.whl

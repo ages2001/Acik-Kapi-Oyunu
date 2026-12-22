@@ -22,6 +22,7 @@ BIN="$HERE/bin"
 INC="-Iinclude -Isrc/common -Ibuild/obj"      # (build/obj: rexprep.h)
 mkdir -p "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"
 python3 -I tools/prepno.py "$OBJ/rexprep.h" || { echo "ERROR: prepno.py" >&2; exit 1; }
+python3 -I tools/mkovr.py "$OBJ/rexovr.h" || { echo "ERROR: mkovr.py" >&2; exit 1; }
 [ "$REX_HAVE_MINGW32" = 1 ] || rm -f "$OBJ"/x86-*.o        # (checkconv.py reads them: no stale ones)
 
 COMMON_SRC="src/common/rexos.c src/common/rexini.c src/common/rexstr.c src/common/rexlog.c"
@@ -466,7 +467,7 @@ build_test() {
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest mp3test dibtest loctest origtest wsptest; do
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest mp3test dibtest loctest origtest wsptest tptest; do
         local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }

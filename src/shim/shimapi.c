@@ -75,9 +75,12 @@ rex_InitializeCriticalSectionAndSpinCount(LPCRITICAL_SECTION cs, DWORD spin)
  * "already owned by me / currently free" cases are answered correctly without
  * blocking; genuine cross-thread contention falls back to a plain acquire.
  */
+int try240(LPCRITICAL_SECTION cs);       /* shimapi240.c: Windows 9x */
 REXAPI BOOL WINAPI
 rex_TryEnterCriticalSection(LPCRITICAL_SECTION cs)
 {
+    int r = try240(cs);
+    if (r >= 0) return r;
     /* LockCount == -1 means free on the classic CRITICAL_SECTION layout.   */
     if (cs->LockCount == -1) {
         EnterCriticalSection(cs);
