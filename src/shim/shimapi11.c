@@ -716,7 +716,7 @@ REXAPI BOOL WINAPI rex_GetDiskFreeSpaceExA(LPCSTR dir, PULARGE_INTEGER avail, PU
     static P ex; static int asked;
     DWORD spc, bps, nfree, ntot; char r[MAX_PATH]; ULONGLONG cl;
     if (!asked) { asked = 1; ex = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetDiskFreeSpaceExA"); }
-    if (ex) return ex(dir, avail, total, fr);           /* 95 OSR2, NT 4.0 and later */
+    if (ex) { ULARGE_INTEGER x; return ex(dir, avail ? avail : &x, total ? total : &x, fr ? fr : &x); }    /* 95 OSR2, NT 4.0 and later (NT 4.0 SP1 writes through a NULL: BOOTICE) */
     if (!GetDiskFreeSpaceA(root11(dir, r, sizeof r), &spc, &bps, &nfree, &ntot)) return FALSE;
     cl = (ULONGLONG)spc * bps;
     if (avail) avail->QuadPart = cl * nfree;
@@ -726,7 +726,10 @@ REXAPI BOOL WINAPI rex_GetDiskFreeSpaceExA(LPCSTR dir, PULARGE_INTEGER avail, PU
 }
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceExW(LPCWSTR dir, PULARGE_INTEGER avail, PULARGE_INTEGER total, PULARGE_INTEGER fr)
 {
-    char a[MAX_PATH * 2];
+    typedef BOOL (WINAPI *P)(LPCWSTR, PULARGE_INTEGER, PULARGE_INTEGER, PULARGE_INTEGER);
+    char a[MAX_PATH * 2]; static P ex; static int asked;
+    if (!asked) { asked = 1; if (!(GetVersion() & 0x80000000UL)) ex = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetDiskFreeSpaceExW"); }
+    if (ex) { ULARGE_INTEGER x; return ex(dir, avail ? avail : &x, total ? total : &x, fr ? fr : &x); }
     return rex_GetDiskFreeSpaceExA(dir ? pa11(dir, a, sizeof a) : NULL, avail, total, fr);
 }
 
