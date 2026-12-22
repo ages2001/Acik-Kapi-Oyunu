@@ -4379,6 +4379,27 @@ RmGetFilterList                          rex_RmGetFilterList
 # shimapi172.c: which files of a product patches bring
 MsiGetPatchFileListW                     rex_MsiGetPatchFileListW
 MsiGetPatchFileListA                     rex_MsiGetPatchFileListA
+# shimapi174.c: what the print spooler answers when it fails, Windows NT 3.x
+EnumPrinterDriversW                      rex_EnumPrinterDriversW
+EnumPrinterDriversA                      rex_EnumPrinterDriversA
+EnumPrintersW                            rex_EnumPrintersW
+EnumPrintersA                            rex_EnumPrintersA
+EnumPortsW                               rex_EnumPortsW
+EnumPortsA                               rex_EnumPortsA
+EnumMonitorsW                            rex_EnumMonitorsW
+EnumMonitorsA                            rex_EnumMonitorsA
+EnumPrintProcessorsW                     rex_EnumPrintProcessorsW
+EnumPrintProcessorsA                     rex_EnumPrintProcessorsA
+EnumFormsW                               rex_EnumFormsW
+EnumFormsA                               rex_EnumFormsA
+GetPrinterW                              rex_GetPrinterW
+GetPrinterA                              rex_GetPrinterA
+GetPrinterDriverW                        rex_GetPrinterDriverW
+GetPrinterDriverA                        rex_GetPrinterDriverA
+GetPrinterDriverDirectoryW               rex_GetPrinterDriverDirectoryW
+GetPrinterDriverDirectoryA               rex_GetPrinterDriverDirectoryA
+GetPrintProcessorDirectoryW              rex_GetPrintProcessorDirectoryW
+GetPrintProcessorDirectoryA              rex_GetPrintProcessorDirectoryA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

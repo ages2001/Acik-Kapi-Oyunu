@@ -3934,6 +3934,26 @@ static int modof(DWORD a, char *name, int cb, DWORD *off)
     *off = a - (DWORD)(ULONG_PTR)mi.AllocationBase;
     return 1;
 }
+/* ReactOS's Windows Installer runs the custom actions of a package in one
+ * process, "msiexec -Embedding", each in a thread it waits for.  An exception an
+ * action did not handle ended that process with the system's message, and the
+ * next action found nobody at the other end of the pipe (error 232): the whole
+ * installation was given up, although the package allowed the first action to
+ * fail (measured on NT 3.1: the custom action for OneNote's printer in Office
+ * 2007's last package).  Windows' own installer starts another process then;
+ * here the action ends alone, as one that failed. */
+static DWORD g_firsttid;
+static int action_server(void)
+{
+    static int r = -1; char f[MAX_PATH]; const char *b, *c; int n;
+    if (r >= 0) return r;
+    r = 0;
+    if (!GetModuleFileNameA(NULL, f, sizeof f)) return 0;
+    for (b = f + lstrlenA(f); b > f && b[-1] != '\\' && b[-1] != '/'; b--) ;
+    if (lstrlenA(b) != 11 || rexl_strnicmp(b, "MSIEXEC.EXE", 11)) return 0;
+    for (c = GetCommandLineA(), n = lstrlenA("-Embedding"); *c; c++) if (!rexl_strnicmp(c, "-Embedding", n)) { r = 1; break; }
+    return r;
+}
 static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {
     static LONG once; char line[300], mod[64]; DWORD off, *sp, *sp0, *end, n = 0; MEMORY_BASIC_INFORMATION mi;
@@ -3963,12 +3983,17 @@ static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
                 }
         }
     }
+    if (action_server() && GetCurrentThreadId() != g_firsttid) {
+        rexc_trace("custom action ended by an exception", NULL, er->ExceptionCode, 1603);
+        ExitThread(1603 /* ERROR_INSTALL_FAILURE */);
+    }
     return g_prevfilt ? g_prevfilt(ep) : EXCEPTION_CONTINUE_SEARCH;
 }
 static void crash_init(void)
 {
     char v[8];
-    if (GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
+    g_firsttid = GetCurrentThreadId();
+    if (GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0 || action_server()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
 }
 /* ---- hang report (REX_HANGDUMP=seconds, with REX_TRACE=file) --------------
  * A program that stops without a crash leaves nothing to look at.  With

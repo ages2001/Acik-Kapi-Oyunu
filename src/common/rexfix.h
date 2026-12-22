@@ -41,6 +41,12 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "AddAtomA", FX_NT31 | FX_NT35 }, { "AddAtomW", FX_NT31 | FX_NT35 }, { "FindAtomA", FX_NT31 | FX_NT35 }, { "FindAtomW", FX_NT31 | FX_NT35 },
     { "GlobalAddAtomA", FX_NT31 | FX_NT35 }, { "GlobalAddAtomW", FX_NT31 | FX_NT35 }, { "GlobalFindAtomA", FX_NT31 | FX_NT35 }, { "GlobalFindAtomW", FX_NT31 | FX_NT35 },
     { "GetAtomNameA", FX_NT31 | FX_NT35 }, { "GetAtomNameW", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameA", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameW", FX_NT31 | FX_NT35 },
+    /* a failure leaves garbage in "how much is needed" (shimapi174.c) */
+    { "EnumPrinterDriversW", FX_NT3 }, { "EnumPrinterDriversA", FX_NT3 }, { "EnumPrintersW", FX_NT3 }, { "EnumPrintersA", FX_NT3 },
+    { "EnumPortsW", FX_NT3 }, { "EnumPortsA", FX_NT3 }, { "EnumMonitorsW", FX_NT3 }, { "EnumMonitorsA", FX_NT3 },
+    { "EnumPrintProcessorsW", FX_NT3 }, { "EnumPrintProcessorsA", FX_NT3 }, { "EnumFormsW", FX_NT3 }, { "EnumFormsA", FX_NT3 },
+    { "GetPrinterW", FX_NT3 }, { "GetPrinterA", FX_NT3 }, { "GetPrinterDriverW", FX_NT3 }, { "GetPrinterDriverA", FX_NT3 },
+    { "GetPrinterDriverDirectoryW", FX_NT3 }, { "GetPrinterDriverDirectoryA", FX_NT3 }, { "GetPrintProcessorDirectoryW", FX_NT3 }, { "GetPrintProcessorDirectoryA", FX_NT3 },
     { 0, 0 }
 };
 static int rexfix_system(void)
