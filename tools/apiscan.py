@@ -1136,7 +1136,7 @@ def fetch(ids, corpus, api, tmp, log, force=False, keep=None):
         if i in corpus.progs and not force and not ids:
             continue
         name, ver, kind, url, o = lst[i]
-        while free_mb() < 1800:                                  # the machine is shared: others' work first
+        while free_mb() < 900:                                  # the machine is shared: others' work first
             time.sleep(20)
         host = url.split("/")[2]
         if host in SLOW and host == last:                        # these ask for slow visitors: one package, then a pause

@@ -113,7 +113,7 @@ static int g_nlx;
 /* deploy_rosrt: the runtime DLLs that come beside the program, all from one
  * folder - what else lies there is not the program's (measured on NT 3.1:
  * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
-static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
+static char g_rset[96][40], g_rsrc[MAX_PATH]; static int g_nrset;
 /* A file with a long name on a drive that keeps 8.3 names (NT 3.1 on FAT):
  * REXSHIM (shimapi90.c) lists the names in the folder's _REXLFN.TXT, a line
  * "SHORT<tab>long".  An import of such a DLL ("webengine.dll" of ASP.NET's
@@ -554,6 +554,7 @@ static int free_busy(const char *path, const char *bdir)
  * a game of 376 MB in one file (measured) needs the disk room and the time
  * for one more copy of itself then, not for two.  1: from is now to. */
 #define BIG_FILE 0x800000UL
+#define AGAIN_MIN 0x400000UL    /* from here on only what changes is written again (Chrome's DLL: 13 minutes for all of it, on NT 3.1 in QEMU) */
 #define MOVE_FILE 0x100000UL
 static int move_big(const char *from, const char *to)
 {
@@ -958,7 +959,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
     static char done[32][MAX_PATH]; static int ndone;
     if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[64][16]; int nset = -1; long nk, ik;
+        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[96][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -973,7 +974,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
                 char d[MAX_PATH];
-                if (g_nrset >= 64) break;
+                if (g_nrset >= 96) break;
                 rex_path_join(dir, k, d, MAX_PATH);
                 if (rosrt_in(set, nset, k) || (!ini_has("demand", k, rini) && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
@@ -983,7 +984,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
              * with the names of the others, also of those that come after it (measured
              * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
              * one, because that one's copy RXMSVFW3.DLL was only made after it) */
-            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; int old, nal = g_nal;
                 as[ik][0] = 0;
                 if (!rosrt_use((int)ik, k, rini, &old)) continue;
@@ -1017,7 +1018,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; dn[0] = 0; }
                 }
             }
-            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH];
                 if (!as[ik][0]) continue;
                 rosrt_file(rdir, rini, k, s);
@@ -1496,6 +1497,8 @@ static int replace_file(const char *tmp, const char *path)
 }
 static int prep_inplace(const char *instdir, const char *arg);
 int rexsys_prep(const char *instdir, const char *path);              /* rexsys.c: REXLDR /PREPSYS */
+int rexwatch(DWORD pid, const char *name);                           /* rexwatch.c: REXLDR /SVCWATCH */
+void rexw_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 /* <_REX\name>.TIR: the system (tier) a file in place was prepared for */
 static void tier_mark(const char *backup, rex_tier_t tier)
@@ -1606,6 +1609,13 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     if (is9x) deploy(instdir, dir, "REXUNI.DLL");
     prep_deps(instdir, d, d, dir);
     return 1;
+}
+static DWORD file_size(const char *f)
+{
+    HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); DWORD n;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL); CloseHandle(h);
+    return n == 0xFFFFFFFFUL ? 0 : n;
 }
 /* Can the prepared big file at path be prepared again without copying all of
  * it once more?  It must hold exactly the original's data behind the image:
@@ -1780,7 +1790,7 @@ static int prep_locked(const char *instdir, const char *arg)
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
     char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
     rex_tier_t tier = rex_detect_tier();
-    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, bare = 0;
+    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, again = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
@@ -1819,14 +1829,15 @@ static int prep_locked(const char *instdir, const char *arg)
         /* a renewal in place (below) did not come to its end */
         if (restore_orig(backup, path, bdir)) { DeleteFileA(busy); ldr_trace("REXLDR: renewal was cut off, starts again", path, 0, 0); }
     }
-    if (busy[0] && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && (!tier_same(backup, tier) || older_than_shim(path, instdir)) && same_tail(backup, path)) {
+    if (busy[0] && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && (!tier_same(backup, tier) || older_than_shim(path, instdir)) &&
+        ((again = !is9x && tier_same(backup, tier) && file_size(path) >= AGAIN_MIN && rexpe_can_again(path, backup, prep_base(backup, path, dir, instdir))) != 0 || same_tail(backup, path))) {
         HANDLE h;
         SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
         h = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);        /* (not while it runs) */
         if (h != INVALID_HANDLE_VALUE) {
             CloseHandle(h);
             h = CreateFileA(busy, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); renew = 1; ldr_trace("REXLDR prepares again (in place)", path, 0, 0); }
+            if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); renew = 1; ldr_trace(again ? "REXLDR prepares again (only what changes)" : "REXLDR prepares again (in place)", path, 0, 0); }
         }
     }
     if (renew) ;
@@ -1877,7 +1888,7 @@ again:
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] != '0'); }
-    rexpe_set_keeptail(renew);
+    rexpe_set_keeptail(renew); rexpe_set_again(renew && again);
     {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
         rexpe_set_base(nb);
@@ -1885,7 +1896,7 @@ again:
         { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
-    rexpe_set_keeptail(0); rexpe_set_base(0); rexpe_set_maximage(0);
+    rexpe_set_keeptail(0); rexpe_set_again(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
         ldr_trace("REXLDR: not in place", err, (DWORD)rc, 0);
@@ -2399,11 +2410,28 @@ static void type_libs_out(void)
     RegCloseKey(h);
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib");
 }
+/* MCI's film devices and their file types (REXSHIM, batch 281), as far as they are still RetroExtender's */
+static void mci_out(void)
+{
+    static const char nt[] = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\"; HKEY h, k; char n[80], v[MAX_PATH + 16], w[MAX_PATH + 16], f[160], *q; DWORD cn, cv, i;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Mci", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
+        for (q = n; *q && *q != '\\'; q++) ;                    /* "MCI32\MPEGVideo" */
+        if (!*q) continue;
+        *q++ = 0; wsprintfA(f, "%s%s", nt, n);
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, f, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
+        cv = sizeof w;
+        if (RegQueryValueExA(k, q, NULL, NULL, (BYTE *)w, &cv) == ERROR_SUCCESS && !rex_stricmp(v, w)) RegDeleteValueA(k, q);
+        RegCloseKey(k);
+    }
+    RegCloseKey(h);
+    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Mci");
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
     HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
-    type_libs_out();
+    type_libs_out(); mci_out();
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
         rex_path_join(instdir, "ROSRT", r, MAX_PATH);
@@ -2594,6 +2622,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
             ExitProcess((UINT)rexsys_prep(instdir, f));
+        }
+    }
+    {   /* REXLDR /SVCWATCH <process> <service>: started by REXSHIM beside a service program (shimapi118.c) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/SVCWATCH ", 10) == 0) {
+            DWORD pid = 0;
+            for (p += 10; *p >= '0' && *p <= '9'; p++) pid = pid * 10 + (DWORD)(*p - '0');
+            while (*p == ' ') p++;
+            ExitProcess((UINT)rexwatch(pid, p));
         }
     }
     {   /* REXLDR /SHADOW <file>: called by REXSHIM's INF installation, see shadow_file() */

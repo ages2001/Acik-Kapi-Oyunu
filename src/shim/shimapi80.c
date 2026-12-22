@@ -37,6 +37,11 @@
  * registers its main class so; measured with CWTEST).  Later Windows take
  * the program's module, which REXSHIM fills in there.
  *
+ * Windows NT 4.0's USER32 calls procedures the same way as NT 3.x's
+ * (measured on SP1, USER32+12EDh: call edx / pop ebp / ret 20 - Process
+ * Explorer 17 ended there, at address 7, when its filter box got the focus):
+ * the thunk stands there too, without the parts for NT 3.x.
+ *
  * Procedures of the system's own DLLs, the A/W translation handles USER32
  * gives out (0xFFFFxxxx) and thunks already made are passed unchanged.  What a
  * program reads as a window procedure (SetWindowLong's answer, GetWindowLong)
@@ -61,6 +66,13 @@ static int nt3x80(void)
 {
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
+}
+
+/* systems whose USER32 leaves the stack pointer to the procedure */
+static int stack80(void)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) <= 4;
 }
 
 static void lock80(void)
@@ -156,7 +168,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
 #ifdef _WIN64
     return proc;               /* x86 thunks; no 64-bit NT 3.x */
 #endif
-    if (!proc || proc >= 0xFFFF0000UL || !nt3x80()) return proc;
+    if (!proc || proc >= 0xFFFF0000UL || !stack80()) return proc;
     lock80();
     if (in_pages80(proc)) { LeaveCriticalSection(&g_cs80); return proc; }
     for (p = g_pg80; p; p = p->next)
@@ -175,6 +187,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
+    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(34 - (i + 2)); i = 34; goto args; }       /* jmp to the arguments: nothing to change in the messages */
     t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
     t[i++] = 0x74; t[i++] = 0x0E;                    /* je +14            */
@@ -187,6 +200,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
     t[i++] = 0x59;                                   /* pop ecx           */
+args:                                                /* (offset 34)       */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
@@ -210,7 +224,7 @@ static int isdlg80(HWND h)
 
 static LONG fix80(HWND h, int i, LONG v, int cls)
 {
-    if (!nt3x80()) return v;
+    if (!stack80()) return v;
     if (cls ? i == -24 /* GCL_WNDPROC */ : (i == -4 /* GWL_WNDPROC */ || (i == 4 /* DWL_DLGPROC */ && isdlg80(h))))
         return (LONG)rexsh_wndproc_thunk((ULONG_PTR)v);
     return v;
@@ -313,8 +327,8 @@ REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls0, LPWNDCLASSA wc)
  * have the same layout) */
 void rexsh_class_fix(WNDCLASSW *c)
 {
-    if (!c || !nt3x80()) return;
-    if (!c->hInstance) c->hInstance = GetModuleHandleA(NULL);
+    if (!c || !stack80()) return;
+    if (!c->hInstance && nt3x80()) c->hInstance = GetModuleHandleA(NULL);
     c->lpfnWndProc = (WNDPROC)rexsh_wndproc_thunk((ULONG_PTR)c->lpfnWndProc);
 }
 
@@ -498,15 +512,16 @@ REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 
 int rexsh_wndproc_override(const char *name)
 {
-    if (!nt3x80()) return 0;
-    return !rexl_ncmp(name, "SetWindowLongW") || !rexl_ncmp(name, "SetWindowLongA") ||
+    if (!stack80()) return 0;
+    if (!rexl_ncmp(name, "SetWindowLongW") || !rexl_ncmp(name, "SetWindowLongA") ||
            !rexl_ncmp(name, "GetWindowLongW") || !rexl_ncmp(name, "GetWindowLongA") ||
            !rexl_ncmp(name, "SetClassLongW") || !rexl_ncmp(name, "SetClassLongA") ||
            !rexl_ncmp(name, "RegisterClassW") || !rexl_ncmp(name, "RegisterClassA") ||
            !rexl_ncmp(name, "RegisterClassExW") || !rexl_ncmp(name, "RegisterClassExA") ||
            !rexl_ncmp(name, "GetClassInfoW") || !rexl_ncmp(name, "GetClassInfoA") ||
            !rexl_ncmp(name, "GetClassInfoExW") || !rexl_ncmp(name, "GetClassInfoExA") ||
-           !rexl_ncmp(name, "UnregisterClassW") || !rexl_ncmp(name, "UnregisterClassA") ||
-           !rexl_ncmp(name, "CallWindowProcW") || !rexl_ncmp(name, "CallWindowProcA") ||
+           !rexl_ncmp(name, "CallWindowProcW") || !rexl_ncmp(name, "CallWindowProcA")) return 1;
+    if (!nt3x80()) return 0;
+    return !rexl_ncmp(name, "UnregisterClassW") || !rexl_ncmp(name, "UnregisterClassA") ||
            !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA") || !rexl_ncmp(name, "EnableScrollBar");
 }

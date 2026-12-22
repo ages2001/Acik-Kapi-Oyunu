@@ -54,8 +54,28 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "NtQueryDirectoryFile", FX_ALLNT }, { "NtQueryInformationFile", FX_ALLNT },
     /* access rights of Windows Vista (shimapi222.c) */
     { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT }, { "DebugActiveProcess", FX_ALLNT },
+    { "NtDuplicateObject", FX_ALLNT },
+    /* an access list of a section without a name is not kept to (shimapi96.c) */
+    { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
+    /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
+    { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
+    /* index 0 is a system DLL's, and programs write to it by mistake (shimapi300.c) */
+    { "TlsAlloc", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsSetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
+    /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
+    { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 },
+    /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
+    { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
+    /* AreFileApisANSI wants to know (shimapi234.c) */
+    { "SetFileApisToOEM", FX_NT31 },
+    /* IMAGEHLP of Windows NT 3.51: these have no process handle yet (compared as REX_ARGS below) */
+    { "SymEnumerateModules", FX_NT351 }, { "SymEnumerateSymbols", FX_NT351 }, { "SymGetSearchPath", FX_NT351 }, { "SymGetSymFromAddr", FX_NT351 },
+    { "SymGetSymFromName", FX_NT351 }, { "SymLoadModule", FX_NT351 }, { "SymUnDName", FX_NT351 },
+    /* a mouse read as raw input: where the cursor may go, where it was put; how often it was hidden (shimapi235.c, shimapi14.c) */
+    { "ClipCursor", FX_PRE2K | FX_W2K }, { "GetClipCursor", FX_PRE2K | FX_W2K }, { "SetCursorPos", FX_PRE2K | FX_W2K }, { "ShowCursor", FX_OLDNT | FX_W95 },
+    /* "leave this time alone" (shimapi32.c) */
+    { "SetFileTime", FX_OLDNT },
     /* a missing variable is no error, an empty value removes the variable (shimapi221.c) */
     { "GetEnvironmentVariableA", FX_NT3 }, { "GetEnvironmentVariableW", FX_NT3 }, { "SetEnvironmentVariableA", FX_NT3 }, { "SetEnvironmentVariableW", FX_NT3 },
     /* a failure leaves garbage in "how much is needed" (shimapi174.c) */
@@ -78,9 +98,50 @@ static int rexfix_system(void)
     else me = FX_XP;
     return me;
 }
+/* Functions an older Windows exports under the same name with other arguments:
+ * a program of today that calls one gets nonsense and a stack that is off.
+ * Every export of the system DLLs of NT 3.1, NT 3.51, NT 4.0 and 95 was compared
+ * with today's import libraries by the bytes it takes off the stack ("ret n");
+ * these differ (NT 3.1's OpenDesktop has a name and rights, NT 4.0's
+ * EnumDisplayDevices no flags, the GetCursorInfo of all four NTs asks for a
+ * picture of an animated cursor).  Told apart by that same number, so a service
+ * pack that brought the new form is taken as it is. */
+#if !defined(_WIN64)
+static const struct { const char *fn; unsigned char dll, bytes; } REX_ARGS[] = {
+    { "EnumDisplayDevicesA", 0, 16 }, { "EnumDisplayDevicesW", 0, 16 }, { "GetCursorInfo", 0, 4 },
+    { "OpenDesktopA", 0, 16 }, { "OpenWindowStationA", 0, 12 }, { "CreateDesktopA", 0, 24 }, { "CreateWindowStationA", 0, 16 },
+    { "NtCreateTimer", 1, 16 }, { "NtSetTimer", 1, 28 }, { "NtCreateProfile", 1, 36 }, { "NtQueryIntervalProfile", 1, 8 }, { "NtSetIntervalProfile", 1, 8 },
+    { "NtAddAtom", 1, 12 }, { "NtFindAtom", 1, 12 }, { "NtAllocateUuids", 1, 16 }, { "LdrVerifyImageMatchesChecksum", 1, 16 },
+    { 0, 0, 0 }
+};
+static int rexfix_takes(const unsigned char *p)      /* the first "ret n" of a function; NTDLL's calls end after 15 bytes, the others after 45 to 180 */
+{
+    int i;
+    for (i = 0; i < 400; i++) if (p[i] == 0xC2 && p[i + 2] == 0 && p[i + 1] && p[i + 1] <= 64 && !(p[i + 1] & 3)) return p[i + 1];
+    return 0;
+}
+static int rexfix_args(const char *fn)
+{
+    static const char *const dll[2] = { "USER32.DLL", "NTDLL.DLL" }; int i, n; DWORD v = GetVersion(); HMODULE m; FARPROC p; char nt[40];
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (fn[0] == 'Z' && fn[1] == 'w') { for (i = 2; fn[i] && i < 39; i++) nt[i] = fn[i]; nt[0] = 'N'; nt[1] = 't'; nt[i] = 0; fn = nt; }
+    for (i = 0; REX_ARGS[i].fn; i++) if (!rexl_ncmp(fn, REX_ARGS[i].fn)) {
+        m = GetModuleHandleA(dll[REX_ARGS[i].dll]); p = m ? (GetProcAddress)(m, fn) : NULL; if (!p) return 0;
+        n = rexfix_takes((const unsigned char *)p); return n && n != REX_ARGS[i].bytes;
+    }
+    return 0;
+}
+#else
+#define rexfix_args(fn) 0
+#endif
 static int rexfix(const char *fn)
 {
     int i, me = rexfix_system();
+    if (rexfix_args(fn)) return 1;
+    if (fn[0] == 'Z' && fn[1] == 'w') {                      /* NTDLL's other names for the same functions */
+        for (i = 0; REX_FIXES[i].fn; i++) if ((REX_FIXES[i].on & me) && REX_FIXES[i].fn[0] == 'N' && REX_FIXES[i].fn[1] == 't' && !rexl_ncmp(fn + 2, REX_FIXES[i].fn + 2)) return 1;
+        return 0;
+    }
     for (i = 0; REX_FIXES[i].fn; i++) if ((REX_FIXES[i].on & me) && !rexl_ncmp(fn, REX_FIXES[i].fn)) return 1;
     return 0;
 }

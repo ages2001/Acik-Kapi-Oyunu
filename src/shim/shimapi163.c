@@ -23,22 +23,41 @@ static FARPROC k163(const char *dll, const char *fn) { HMODULE m = GetModuleHand
 static BOOL bad163(DWORD e) { SetLastError(e); return FALSE; }
 
 /* ---- files in pieces ---------------------------------------------------- */
-/* seg: one 64-bit pointer for each memory page; a zero ends the list */
+/* seg: one 64-bit pointer for each memory page; a zero ends the list.  The data
+ * goes through one buffer, with an operation of its own; the caller's OVERLAPPED
+ * is finished when the data is where it belongs: numbers, event, completion port.
+ * Like the system's own it answers "pending" for everything that is on its way
+ * (Wine's file test waits on the port for it). */
+int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key);                          /* shimapi11.c: the ports of NT 3.1 and Windows 9x */
+BOOL WINAPI rex_PostQueuedCompletionStatus(HANDLE port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov);
 static BOOL seg163(HANDLE h, void *const *seg, DWORD n, LPOVERLAPPED o, int wr)
 {
-    SYSTEM_INFO si; DWORD i, ps, done = 0, e = 0; BYTE *b; BOOL ok;
+    typedef LONG (NTAPI *QF)(HANDLE, PVOID, PVOID, ULONG, ULONG); QF q = (QF)k163("NTDLL.DLL", "NtQueryInformationFile"); struct { ULONG_PTR a, b; } io; ULONG mode = 0;
+    SYSTEM_INFO si; DWORD i, ps, done = 0, e = 0; BYTE *b; BOOL ok; OVERLAPPED t; HANDLE ev = NULL; void *port = NULL; ULONG_PTR key = 0; int own;
     if (!seg || !o) return bad163(ERROR_INVALID_PARAMETER);
+    if (!(GetVersion() & 0x80000000UL) && q && q(h, &io, &mode, sizeof mode, 16 /* FileModeInformation */) >= 0 && (mode & 0x30)) return bad163(ERROR_INVALID_PARAMETER);      /* opened without FILE_FLAG_OVERLAPPED */
     GetSystemInfo(&si); ps = si.dwPageSize;
     b = (BYTE *)VirtualAlloc(NULL, n ? n : 1, MEM_COMMIT, PAGE_READWRITE);
     if (!b) return FALSE;
     if (wr) for (i = 0; i < n; i += ps) memcpy(b + i, seg[i / ps * 2], n - i < ps ? n - i : ps);
-    ok = wr ? WriteFile(h, b, n, &done, o) : ReadFile(h, b, n, &done, o);
-    if (!ok && GetLastError() == ERROR_IO_PENDING) ok = GetOverlappedResult(h, o, &done, TRUE);
+    own = !k163("NTDLL.DLL", "NtCreateIoCompletion") && !k163("NTDLL.DLL", "NtSetIoCompletion");      /* (where the system has ports of its own it posts the caller's OVERLAPPED itself) */
+    if (own) { t = *o; t.hEvent = ev = CreateEventA(NULL, TRUE, FALSE, NULL); o->Internal = 0x103; }
+    ok = wr ? WriteFile(h, b, n, &done, own ? &t : o) : ReadFile(h, b, n, &done, own ? &t : o);
+    if (!ok && GetLastError() == ERROR_IO_PENDING) ok = GetOverlappedResult(h, own ? &t : o, &done, TRUE);
     if (!ok) e = GetLastError();
+    else if (!wr && !done && n) { ok = FALSE; e = ERROR_HANDLE_EOF; if (own) t.Internal = 0xC0000011UL; }        /* (NT 3.1 reads nothing there and says it worked) */
     if (ok && !wr) for (i = 0; i < done; i += ps) memcpy(seg[i / ps * 2], b + i, done - i < ps ? done - i : ps);
     VirtualFree(b, 0, MEM_RELEASE);
-    if (!ok) SetLastError(e);
-    return ok;
+    if (own) {
+        o->Internal = ok ? 0 : t.Internal; o->InternalHigh = done;
+        if (ev) CloseHandle(ev);
+        if (ok) {
+            if (o->hEvent) SetEvent((HANDLE)((ULONG_PTR)o->hEvent & ~(ULONG_PTR)1));
+            if (!((ULONG_PTR)o->hEvent & 1) && rexsh_port_find(h, &port, &key) && port) rex_PostQueuedCompletionStatus((HANDLE)port, done, key, o);
+        }
+    }
+    SetLastError(ok ? ERROR_IO_PENDING : e);
+    return FALSE;
 }
 REXAPI BOOL WINAPI rex_WriteFileGather(HANDLE h, void *const *seg, DWORD n, LPDWORD r, LPOVERLAPPED o) { (void)r; return seg163(h, seg, n, o, 1); }
 REXAPI BOOL WINAPI rex_ReadFileScatter(HANDLE h, void *const *seg, DWORD n, LPDWORD r, LPOVERLAPPED o) { (void)r; return seg163(h, seg, n, o, 0); }

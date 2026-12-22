@@ -36,6 +36,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexexst.h"
 
 #define REXAPI
 
@@ -414,6 +415,8 @@ static HINSTANCE ccinst25(HINSTANCE hi, const WCHAR *c)
     if (!asked) { HMODULE m = GetModuleHandleA("REXCORE.DLL"); asked = 1; if (m) f = (P)GetProcAddress(m, "RexCcInst"); }
     return f ? f(hi, c, 1) : hi;
 }
+/* the module in whose name a class of RetroExtender's common controls is asked for (shimapi157.c) */
+HINSTANCE rexsh_ccinst(const WCHAR *c) { return ccinst25(GetModuleHandleA(NULL), c); }
 static void cc25(const void *tmpl, HINSTANCE *hi)
 {
     const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl), split; DWORD style;
@@ -496,6 +499,36 @@ static void *edge25(const void *tmpl)
     return c;
 }
 
+/* NT 4.0 makes no dialog when the template or one of its controls has an
+ * extended style it does not know (rexexst.h): a copy without them, or NULL
+ * when there is nothing to leave out.  (NT 3.x: edge25, classic25) */
+static void *known25(const void *tmpl)
+{
+    const BYTE *base = (const BYTE *)tmpl, *p; int n, i, pass, bad, ex = isex25(tmpl); DWORD style, *x; BYTE *c = NULL;
+    if (rexl_exstyle(0xFFFFFFFFUL) == 0xFFFFFFFFUL) return NULL;
+    for (pass = 0; pass < 2; pass++) {
+        const BYTE *b = pass ? c : base;
+        if (ex) { x = (DWORD *)(b + 8); style = *(const DWORD *)(b + 12); n = *(const WORD *)(b + 16); p = b + 26; }
+        else    { x = (DWORD *)(b + 4); style = *(const DWORD *)b;        n = *(const WORD *)(b + 8);  p = b + 18; }
+        bad = rexl_exstyle(*x) != *x;
+        if (pass) *x = rexl_exstyle(*x);
+        p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);
+        if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
+        for (i = 0; i < n; i++) {
+            p = al25(p, b);
+            x = (DWORD *)(p + 4);
+            if (rexl_exstyle(*x) != *x) { bad = 1; if (pass) *x = rexl_exstyle(*x); }
+            p += ex ? 24 : 18;
+            p = skipsz25(p); p = skipsz25(p);
+            p += 2 + *(const WORD *)p;
+        }
+        if (pass) return c;
+        if (!bad || (c = (BYTE *)mem25((SIZE_T)(p - b) + 4)) == NULL) return NULL;
+        memcpy(c, base, (SIZE_T)(p - b));
+    }
+    return c;
+}
+
 /* The menu of a dialog template is loaded by the system: a MENUEX resource
  * (Windows 95) is none to NT 3.x and the dialog is not made at all (measured
  * on NT 3.1: ImDisk's Control Panel item, "Failed to launch").  Such a dialog
@@ -565,7 +598,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (proc) proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)proc);   /* shimapi80.c: NT 3.x only */
     if (tmpl) cc25(tmpl, &hi);
     if (tmpl && (bare = menu25(hi, tmpl, &menu)) != NULL) { tmpl = bare; use = bare; }
-    if (tmpl) { void *e = edge25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
+    if (tmpl) { void *e = edge25(tmpl); if (!e) e = known25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
     if (tmpl) { ml = ml25(tmpl); st = rexsh_dlgstatics(NULL, hi, tmpl); }
     if (!tmpl || (!noex25() && !ml && !st && !menu && !rexsh_app40())) {
         if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
@@ -659,31 +692,31 @@ REXAPI HWND WINAPI rex_CreateDialogIndirectParamA(HINSTANCE hi, LPCDLGTEMPLATEA 
 REXAPI HWND WINAPI rex_CreateDialogIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW t, HWND par, DLGPROC p, LPARAM l) { return (HWND)dialog25(hi, t, par, p, l, 0, 1); }
 REXAPI INT_PTR WINAPI rex_DialogBoxParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
 {
-    const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t && nt3x25()) return dialog25(hi, t, par, p, l, 1, 0); if (t) { HINSTANCE to = hi; cc25(t, &to); if (to != hi) return DialogBoxIndirectParamA(to, (LPCDLGTEMPLATEA)t, par, p, l); } return DialogBoxParamA(hi, name, par, p, l); }
+    const void *t; if (p) p = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)p);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t && nt3x25()) return dialog25(hi, t, par, p, l, 1, 0); if (t) { HINSTANCE to = hi; void *c; cc25(t, &to); if ((c = known25(t)) != NULL) { INT_PTR r = DialogBoxIndirectParamA(to, (LPCDLGTEMPLATEA)c, par, p, l); free25(c); return r; } if (to != hi) return DialogBoxIndirectParamA(to, (LPCDLGTEMPLATEA)t, par, p, l); } return DialogBoxParamA(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 0);
     if (!t) return -1;
     return dialog25(hi, t, par, p, l, 1, 0);
 }
 REXAPI INT_PTR WINAPI rex_DialogBoxParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
 {
-    const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t && nt3x25()) return dialog25(hi, t, par, p, l, 1, 1); if (t) { HINSTANCE to = hi; cc25(t, &to); if (to != hi) return DialogBoxIndirectParamW(to, (LPCDLGTEMPLATEW)t, par, p, l); } return DialogBoxParamW(hi, name, par, p, l); }
+    const void *t; if (p) p = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)p);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t && nt3x25()) return dialog25(hi, t, par, p, l, 1, 1); if (t) { HINSTANCE to = hi; void *c; cc25(t, &to); if ((c = known25(t)) != NULL) { INT_PTR r = DialogBoxIndirectParamW(to, (LPCDLGTEMPLATEW)c, par, p, l); free25(c); return r; } if (to != hi) return DialogBoxIndirectParamW(to, (LPCDLGTEMPLATEW)t, par, p, l); } return DialogBoxParamW(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 1);
     if (!t) return -1;
     return dialog25(hi, t, par, p, l, 1, 1);
 }
 REXAPI HWND WINAPI rex_CreateDialogParamA(HINSTANCE hi, LPCSTR name, HWND par, DLGPROC p, LPARAM l)
 {
-    const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t && nt3x25()) return (HWND)dialog25(hi, t, par, p, l, 0, 0); if (t) { HINSTANCE to = hi; cc25(t, &to); if (to != hi) return CreateDialogIndirectParamA(to, (LPCDLGTEMPLATEA)t, par, p, l); } return CreateDialogParamA(hi, name, par, p, l); }
+    const void *t; if (p) p = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)p);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 0); if (t && nt3x25()) return (HWND)dialog25(hi, t, par, p, l, 0, 0); if (t) { HINSTANCE to = hi; void *c; cc25(t, &to); if ((c = known25(t)) != NULL) { HWND r = CreateDialogIndirectParamA(to, (LPCDLGTEMPLATEA)c, par, p, l); free25(c); return r; } if (to != hi) return CreateDialogIndirectParamA(to, (LPCDLGTEMPLATEA)t, par, p, l); } return CreateDialogParamA(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 0);
     return t ? (HWND)dialog25(hi, t, par, p, l, 0, 0) : NULL;
 }
 REXAPI HWND WINAPI rex_CreateDialogParamW(HINSTANCE hi, LPCWSTR name, HWND par, DLGPROC p, LPARAM l)
 {
-    const void *t;
-    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t && nt3x25()) return (HWND)dialog25(hi, t, par, p, l, 0, 1); if (t) { HINSTANCE to = hi; cc25(t, &to); if (to != hi) return CreateDialogIndirectParamW(to, (LPCDLGTEMPLATEW)t, par, p, l); } return CreateDialogParamW(hi, name, par, p, l); }
+    const void *t; if (p) p = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)p);
+    if (!noex25()) { t = res25(hi, name, RT_DIALOG, 1); if (t && nt3x25()) return (HWND)dialog25(hi, t, par, p, l, 0, 1); if (t) { HINSTANCE to = hi; void *c; cc25(t, &to); if ((c = known25(t)) != NULL) { HWND r = CreateDialogIndirectParamW(to, (LPCDLGTEMPLATEW)c, par, p, l); free25(c); return r; } if (to != hi) return CreateDialogIndirectParamW(to, (LPCDLGTEMPLATEW)t, par, p, l); } return CreateDialogParamW(hi, name, par, p, l); }
     t = res25(hi, name, RT_DIALOG, 1);
     return t ? (HWND)dialog25(hi, t, par, p, l, 0, 1) : NULL;
 }

@@ -279,41 +279,46 @@ static RX102_SET *newset102(const GUID *g)
     if (g) { s->cls = *g; s->hascls = 1; }
     return s;
 }
+/* the disks, CD-ROM and floppy drives or volumes that are there, into the set (the caller holds the lock) */
+static void drives102(int kind, RX102_SET *s)
+{
+    int i, k; char pth[24], root[4]; DWORD dr = GetLogicalDrives();
+    if (kind == IF_DISK) for (i = 0; i < 16; i++) {
+        HANDLE h;
+        wsprintfA(pth, "\\\\.\\PhysicalDrive%d", i);
+        h = CreateFileA(pth, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE) { if (GetLastError() == ERROR_ACCESS_DENIED || GetLastError() == ERROR_SHARING_VIOLATION) ; else break; }
+        else CloseHandle(h);
+        if ((k = addif102(kind, i, pth)) >= 0 && s->n < MAXDEV) s->idx[s->n++] = MAXDEV + k;
+    }
+    else if (kind) for (i = 0; i < 26; i++) {
+        UINT t;
+        if (!((dr >> i) & 1)) continue;
+        root[0] = (char)('A' + i); root[1] = ':'; root[2] = '\\'; root[3] = 0; t = GetDriveTypeA(root);
+        if (kind == IF_CDROM ? t != DRIVE_CDROM : kind == IF_FLOPPY ? (t != DRIVE_REMOVABLE || i > 1) : t != DRIVE_FIXED && !(t == DRIVE_REMOVABLE && i > 1)) continue;
+        wsprintfA(pth, "\\\\.\\%c:", 'A' + i);
+        if ((k = addif102(kind, i, pth)) >= 0 && s->n < MAXDEV) s->idx[s->n++] = MAXDEV + k;
+    }
+}
 static HANDLE classdevs102(const GUID *g, const char *enumr, DWORD fl)
 {
-    RX102_SET *s; int i;
+    static const char *const from[5] = { "", "IDE", "IDE", "FDC", "STORAGE" };         /* (as in instid102) */
+    RX102_SET *s; int i, any = !enumr || !enumr[0];
     if (!(fl & DIGCF_ALLCLASSES_) && !g) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
     s = newset102((fl & DIGCF_ALLCLASSES_) ? NULL : g);
     if (!s) return INVALID_HANDLE_VALUE;
     if (fl & DIGCF_DEVICEINTERFACE_) {
-        int kind = ifkind102(g), k; char pth[24], root[4]; DWORD dr = GetLogicalDrives();
         s->isif = 1;
-        lock102();
-        if (kind == IF_DISK) for (i = 0; i < 16; i++) {
-            HANDLE h;
-            wsprintfA(pth, "\\\\.\\PhysicalDrive%d", i);
-            h = CreateFileA(pth, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-            if (h == INVALID_HANDLE_VALUE) { if (GetLastError() == ERROR_ACCESS_DENIED || GetLastError() == ERROR_SHARING_VIOLATION) ; else break; }
-            else CloseHandle(h);
-            if ((k = addif102(kind, i, pth)) >= 0) s->idx[s->n++] = MAXDEV + k;
-        }
-        else if (kind) for (i = 0; i < 26; i++) {
-            UINT t;
-            if (!((dr >> i) & 1)) continue;
-            root[0] = (char)('A' + i); root[1] = ':'; root[2] = '\\'; root[3] = 0; t = GetDriveTypeA(root);
-            if (kind == IF_CDROM ? t != DRIVE_CDROM : kind == IF_FLOPPY ? (t != DRIVE_REMOVABLE || i > 1) : t != DRIVE_FIXED && !(t == DRIVE_REMOVABLE && i > 1)) continue;
-            wsprintfA(pth, "\\\\.\\%c:", 'A' + i);
-            if ((k = addif102(kind, i, pth)) >= 0) s->idx[s->n++] = MAXDEV + k;
-        }
-        unlock102();
+        lock102(); drives102(ifkind102(g), s); unlock102();
         rexsh_trace("SetupDiGetClassDevs: interfaces of class (Data1); found", NULL, g ? g->Data1 : 0, (DWORD)s->n);
         SetLastError(0);
         return (HANDLE)s;
     }
-    if (enumr && enumr[0] && lstrcmpiA(enumr, "PCI")) { SetLastError(0); return (HANDLE)s; }
     lock102();
-    for (i = 0; i < g_ndev; i++)
+    if (any || !lstrcmpiA(enumr, "PCI")) for (i = 0; i < g_ndev; i++)
         if ((fl & DIGCF_ALLCLASSES_) || !memcmp(cguid102(&g_dev[i]), g, sizeof(GUID))) s->idx[s->n++] = i;
+    for (i = IF_DISK; i <= IF_VOLUME; i++)                                             /* the drives are devices too, of the classes DiskDrive, CDROM, ... */
+        if ((any || !lstrcmpiA(enumr, from[i])) && ((fl & DIGCF_ALLCLASSES_) || !memcmp(ifclass102(i), g, sizeof(GUID)))) drives102(i, s);
     unlock102();
     rexsh_trace("SetupDiGetClassDevs: class (Data1), flags; devices", NULL, g ? g->Data1 : 0, ((DWORD)s->n << 16) | fl);
     SetLastError(0);
@@ -726,4 +731,52 @@ REXAPI DWORD WINAPI rex_CM_Get_DevNode_Registry_PropertyW(DWORD dn, ULONG p, PUL
         memcpy(buf, v, (size_t)n); *len = (ULONG)n;
     }
     return CR_SUCCESS_;
+}
+
+/* ---- for the other device functions (shimapi230.c) ---------------------------
+ * A device is a number: 0 ... for PCI functions, MAXDEV ... for disks, drives
+ * and volumes that a list of interfaces has named; -1 is the root. */
+int rexsh_dev_next(int after)                                 /* the next device behind this one (-2: the first is the root), -3: none */
+{
+    int r;
+    lock102();
+    r = after < -1 ? -1 : after + 1;
+    if (r >= g_ndev && r < MAXDEV) r = r >= 0 && r < MAXDEV ? (g_nif ? MAXDEV : -3) : r;
+    if (r >= MAXDEV + g_nif) r = -3;
+    unlock102();
+    return r;
+}
+int rexsh_dev_id(int i, char *b) { int n; lock102(); n = instid102(i, b); unlock102(); return n; }          /* b: 200 */
+int rexsh_dev_prop(int i, DWORD p, DWORD *type, char *b, int *istext) { int n; lock102(); n = i < 0 ? -1 : prop102(i, p, type, b, istext); unlock102(); return n; }        /* b: 1024 */
+int rexsh_dev_of_node(DWORD dn) { int r; lock102(); r = !okdn102(dn) ? -3 : dn == 1 ? -1 : IX_OF(dn); unlock102(); return r; }
+DWORD rexsh_dev_node(int i) { return i < 0 ? 1 : DN_OF(i); }
+int rexsh_dev_parent(int i) { int r; lock102(); r = i < 0 ? -3 : i < MAXDEV && g_dev[i].parent >= 0 ? g_dev[i].parent : -1; unlock102(); return r; }
+/* the device of a set's SP_DEVINFO_DATA; -3: the set or the device is none (last error) */
+int rexsh_dev_of_set(HANDLE h, const void *dd) { int r; if (!set102(h)) return -3; lock102(); r = dev102((const RX102_DID *)dd); unlock102(); return r < 0 ? -3 : r; }
+BOOL rexsh_dev_drop(HANDLE h, const void *dd)
+{
+    RX102_SET *s = set102(h); int i, k;
+    if (!s) return FALSE;
+    lock102(); i = dev102((const RX102_DID *)dd);
+    if (i >= 0) for (k = 0; k < s->n; k++) if (s->idx[k] == i) { for (s->n--; k < s->n; k++) s->idx[k] = s->idx[k + 1]; break; }
+    unlock102();
+    return i >= 0;
+}
+/* the interface with this path goes into the set; its device, -3: none */
+int rexsh_dev_open_if(HANDLE h, const char *path, void *out)
+{
+    static const GUID CLS[4] = { { 0x53f56307, 0xb6bf, 0x11d0, { 0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b } }, { 0x53f56308, 0xb6bf, 0x11d0, { 0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b } },
+                                 { 0x53f56311, 0xb6bf, 0x11d0, { 0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b } }, { 0x53f5630d, 0xb6bf, 0x11d0, { 0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b } } };
+    RX102_SET *s = set102(h), *t; RX102_DIF *d = (RX102_DIF *)out; int c, i, k, hit = -3;
+    if (!s) return -3;
+    for (c = 0; c < 4 && hit < 0; c++) {
+        t = (RX102_SET *)classdevs102(&CLS[c], NULL, DIGCF_DEVICEINTERFACE_ | DIGCF_PRESENT_); if (t == (RX102_SET *)INVALID_HANDLE_VALUE) continue;
+        lock102();
+        for (i = 0; i < t->n; i++) if (!lstrcmpiA(g_if[t->idx[i] - MAXDEV].path + 4, path + 4)) { hit = t->idx[i]; break; }        /* ("\\\\.\\" and "\\\\?\\" alike) */
+        if (hit >= 0) { for (k = 0; k < s->n && s->idx[k] != hit; k++) ; if (k == s->n && s->n < MAXDEV) s->idx[s->n++] = hit; s->isif = 1; }
+        unlock102();
+        t->magic = 0; HeapFree(GetProcessHeap(), 0, t);
+        if (hit >= 0 && d) { d->cls = CLS[c]; d->flags = 1; d->res = (ULONG_PTR)(hit + 1); }
+    }
+    return hit;
 }
