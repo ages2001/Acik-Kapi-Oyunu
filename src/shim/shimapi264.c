@@ -35,7 +35,7 @@
 
 typedef UINT_PTR SOCK; typedef struct { UINT n; SOCK s[1]; } FDS; typedef struct { long sec, usec; } TVAL;
 int WINAPI rex_select(int n, FDS *r, FDS *w, FDS *x, const TVAL *t); int WINAPI rex_ioctlsocket(SOCK s, long c, ULONG *p);      /* shimapi183.c */
-int WINAPI rex_recv(SOCK s, char *b, int n, int fl); int WINAPI rex_getsockopt(SOCK s, int lv, int o, char *v, int *n);
+int WINAPI rex_recv(SOCK s, char *b, int n, int fl); int WINAPI rex_getpeername(SOCK s, void *a, int *n); int WINAPI rex_getsockopt(SOCK s, int lv, int o, char *v, int *n);
 int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key); void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWORD err);      /* shimapi11.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
@@ -100,7 +100,7 @@ static ULONG events(SOCK s, ULONG want)
     if (want & SEND_) { if ((r = one(s, 1)) < 0) return want & CLOSED_ ? CLOSED_ : ABORT_; if (r) e |= SEND_; }
     if (want & (URGENT_ | FAILED_ | ABORT_)) {
         if ((r = one(s, 2)) < 0) return want & CLOSED_ ? CLOSED_ : ABORT_;
-        if (r) { v = 0; l = sizeof v; e |= !rex_getsockopt(s, 0xFFFF, 0x1007 /* SO_ERROR */, (char *)&v, &l) && !v ? URGENT_ : FAILED_; }
+        if (r) { char a[32]; l = sizeof a; e |= rex_getpeername(s, a, &l) ? FAILED_ : URGENT_; }          /* (SO_ERROR stays 0 on NT 3.1, and reading it would take it from the program) */
     }
     return e & (want | ABORT_ | CLOSED_);
 }
@@ -153,7 +153,7 @@ static DWORD WINAPI poller(LPVOID unused)
     FDS *f[3] = { NULL, NULL, NULL }; UINT cap = 0; int (WINAPI *rc)(SOCK, char *, int, int) = (int (WINAPI *)(SOCK, char *, int, int))ws("recv");
     (void)unused;
     for (;;) {
-        RQ *q, **pp; UINT i, k, need = 1; DWORD left = INFINITE, now; TVAL t; int r; char b[64];
+        RQ *q, **pp; UINT i, k, need = 1; DWORD left = INFINITE, now; TVAL t; int r, some = 0; char b[64];
         lk();
         for (q = g_rq; q; q = q->next) need += q->n;
         if (need > cap) for (k = 0; k < 3; k++) { if (f[k]) HeapFree(GetProcessHeap(), 0, f[k]); cap = need + 64; f[k] = (FDS *)HeapAlloc(GetProcessHeap(), 0, sizeof(FDS) + cap * sizeof(SOCK)); }
@@ -172,15 +172,16 @@ static DWORD WINAPI poller(LPVOID unused)
         if (!r) { WaitForSingleObject(g_more, INFINITE); continue; }
         if (left != INFINITE) { t.sec = (long)(left / 1000); t.usec = (long)(left % 1000 * 1000); }
         r = rex_select(0, f[0], f[1]->n ? f[1] : NULL, f[2]->n ? f[2] : NULL, left == INFINITE ? NULL : &t);
-        if (r > 0) for (i = 0; i < f[0]->n; i++) if (f[0]->s[i] == g_wake) { if (rc) rc(g_wake, b, sizeof b, 0); break; }
+        if (r > 0) for (i = 0; i < f[0]->n; i++) if (f[0]->s[i] == g_wake) { if (rc) rc(g_wake, b, sizeof b, 0); some = 1; break; }
         lk();                                            /* (an error of select: a socket in it is gone; look() finds out which.  A poll added meanwhile comes with the next round) */
         now = GetTickCount();
         for (pp = &g_rq; (q = *pp) != NULL; ) {
             k = r < 0 || (r > 0 && named(q, f)) ? look(q) : 0;
             if (!k && (q->forever || now - q->t0 < q->wait)) { pp = &q->next; continue; }
-            *pp = q->next; done(q, k ? 0 : 0x102 /* STATUS_TIMEOUT */, k); HeapFree(GetProcessHeap(), 0, q);
+            *pp = q->next; done(q, k ? 0 : 0x102 /* STATUS_TIMEOUT */, k); HeapFree(GetProcessHeap(), 0, q); some = 1;
         }
         ulk();
+        if (r && !some) Sleep(15);                       /* something nobody asked for (urgent data): it stays so until it is read */
     }
 }
 /* NtDeviceIoControlFile: 1 it was a poll, *st the answer */

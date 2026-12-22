@@ -5395,6 +5395,12 @@ PSStringFromPropertyKey                  rex_PSStringFromPropertyKey
 # shimapi62.c: programs started with an attribute list
 RexAttrAfter                             rex_RexAttrAfter
 RexAttrBefore                            rex_RexAttrBefore
+# shimapi265.c: network cards for programs of Windows Vista and later (in shimapi43.c)
+GetIfTable2                              rex_GetIfTable2
+GetIfEntry2                              rex_GetIfEntry2
+GetIfEntry2Ex                            rex_GetIfEntry2Ex
+GetIpInterfaceTable                      rex_GetIpInterfaceTable
+GetUnicastIpAddressEntry                 rex_GetUnicastIpAddressEntry
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6739,14 +6745,11 @@ GetExtendedUdpTable                              rexb_GetExtendedUdpTable
 GetFriendlyIfIndex                               rexb_GetFriendlyIfIndex
 GetIcmpStatistics                                rexb_GetIcmpStatistics
 GetIcmpStatisticsEx                              rexb_GetIcmpStatisticsEx
-GetIfEntry2                                      rexb_GetIfEntry2
 GetIfStackTable                                  rexb_GetIfStackTable
-GetIfTable2                                      rexb_GetIfTable2
 GetInvertedIfStackTable                          rexb_GetInvertedIfStackTable
 GetIpErrorString                                 rexb_GetIpErrorString
 GetIpForwardEntry2                               rexb_GetIpForwardEntry2
 GetIpForwardTable2                               rexb_GetIpForwardTable2
-GetIpInterfaceTable                              rexb_GetIpInterfaceTable
 GetIpNetEntry2                                   rexb_GetIpNetEntry2
 GetIpNetTable                                    rexb_GetIpNetTable
 GetIpNetTable2                                   rexb_GetIpNetTable2
@@ -6777,7 +6780,6 @@ GetUdpStatistics                                 rexb_GetUdpStatistics
 GetUdpStatisticsEx                               rexb_GetUdpStatisticsEx
 GetUdpTable                                      rexb_GetUdpTable
 GetUniDirectionalAdapterInfo                     rexb_GetUniDirectionalAdapterInfo
-GetUnicastIpAddressEntry                         rexb_GetUnicastIpAddressEntry
 IpReleaseAddress                                 rexb_IpReleaseAddress
 IpRenewAddress                                   rexb_IpRenewAddress
 LookupPersistentTcpPortReservation               rexb_LookupPersistentTcpPortReservation

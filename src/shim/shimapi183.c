@@ -198,7 +198,7 @@ typedef struct sk183 {
     SOCK s, real;                   /* the program's number, the system's socket */
     int af, type, proto;
     BYTE nb, async, app, conn, isconnecting;    /* the program wants it non-blocking; our WSAAsyncSelect; the program's own; connected */
-    DWORD rto, sto, tcon;
+    DWORD rto, sto, tcon, tbeg;     /* time-outs; connected since; when a connection was begun without waiting (0: none, or its end was told) */
     HANDLE ev; long mask, pend; int err[10];
     UINT gen;
     OP *rq, *sq;
@@ -659,7 +659,9 @@ REXAPI int WINAPI rex_connect(SOCK s, const void *a, int n)
                 r = e ? err183(e) : 0;
             }
         }
-        lock(); k = find(s); if (k && !r) { k->conn = 1; k->tcon = GetTickCount(); } unlock();
+        e = r ? gete183() : 0;
+        lock(); k = find(s); if (k && !r) { k->conn = 1; k->tcon = GetTickCount(); } else if (k && v.nb && e == E_WOULDBLOCK) k->tbeg = GetTickCount() | 1; unlock();
+        if (r) err183(e);
     }
     return r;
 }
@@ -784,7 +786,18 @@ REXAPI int WINAPI rex_getsockopt(SOCK s, int lv, int o, char *v, int *n)
         return 0;
     }
     if (lv == 0) { r = ipopt183(o); if (!r) return err183(E_NOPROTOOPT); o = r; }
-    return HF(PI_GSO, H_getsockopt)(real183(s), lv, o, v, n);
+    r = HF(PI_GSO, H_getsockopt)(real183(s), lv, o, v, n);
+    if (!r && lv == 0xFFFF && o == 0x1007 && v && n && *n >= 4 && !*(int *)v) {
+        /* SO_ERROR stays 0 on NT 3.1 when a connection begun without waiting has failed; only select() tells (measured: "except" from 10 s on, where
+         * nobody listens).  The reason is not to be had: refused if it took no longer than the three tries for that, else no answer.  Read once, as documented */
+        lock(); k = find(s);
+        if (k && k->tbeg && k->type == 1 && !isconn(k)) {
+            FDS x; TVAL t; x.n = 1; x.s[0] = k->real; t.sec = t.usec = 0;
+            if (HF(PI_SEL, H_select)(0, NULL, NULL, &x, &t) > 0) { *(int *)v = GetTickCount() - k->tbeg < 25000 ? E_CONNREFUSED : 10060 /* WSAETIMEDOUT */; k->tbeg = 0; }
+        }
+        unlock();
+    }
+    return r;
 }
 
 REXAPI int WINAPI rex_recv(SOCK s, char *b, int n, int fl)

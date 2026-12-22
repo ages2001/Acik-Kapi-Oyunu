@@ -1597,6 +1597,102 @@ REXAPI DWORD WINAPI rex_GetIpInterfaceEntry(PVOID row)
     unlock43();
     return a && ok ? NO_ERROR : ERROR_NOT_FOUND;
 }
+/* MIB_IPINTERFACE_TABLE: every card once for each family it has an address of */
+REXAPI DWORD WINAPI rex_GetIpInterfaceTable(USHORT fam, PVOID *table)
+{
+    typedef DWORD (WINAPI *P)(USHORT, PVOID *);
+    P h = (P)host43("IPHLPAPI.DLL", "GetIpInterfaceTable");
+    N43_NET *n; int i, k, f, c = 0; BYTE *t; static const USHORT fams[2] = { 2, 23 };
+    if (h) return h(fam, table);
+    if (!table || (fam != 0 && fam != 2 && fam != 23)) return ERROR_INVALID_PARAMETER;
+    *table = NULL;
+    lock43();
+    n = snap43(0);
+    if (!n) { unlock43(); return ERROR_NOT_ENOUGH_MEMORY; }
+    t = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 8 + (SIZE_T)n->n * 2 * 168);
+    if (!t) { unlock43(); return ERROR_NOT_ENOUGH_MEMORY; }
+    for (i = 0; i < n->n; i++) for (f = 0; f < 2; f++) {
+        if (fam && fam != fams[f]) continue;
+        for (k = 0; k < n->a[i].nuni; k++) if (famok43(fams[f], &n->a[i].uni[k])) { ifirow43(t + 8 + (SIZE_T)c++ * 168, &n->a[i], fams[f]); break; }
+    }
+    unlock43();
+    if (!c) { HeapFree(GetProcessHeap(), 0, t); return ERROR_NOT_FOUND; }
+    *(ULONG *)t = (ULONG)c; *table = t;
+    return NO_ERROR;
+}
+/* MIB_IF_ROW2 (1352 bytes): the card itself, for programs of Windows Vista and later (Java 21 lists the cards so) */
+static void ifrow2_43(BYTE *r, const N43_AD *a)
+{
+    ULONGLONG l = luid43(a), sp = a->speed; int i;
+    memset(r, 0, 1352);
+    memcpy(r, &l, 8); *(DWORD *)(r + 8) = a->idx;
+    *(DWORD *)(r + 12) = 0x58455200UL | a->idx; for (i = 0; i < 8 && i < (int)a->maclen; i++) r[20 + i] = a->mac[i];       /* InterfaceGuid: one of its own, always the same */
+    for (i = 0; a->fname[i] && i < 256; i++) ((WCHAR *)(r + 28))[i] = a->fname[i];                                              /* Alias */
+    for (i = 0; a->desc[i] && i < 256; i++) ((WCHAR *)(r + 542))[i] = a->desc[i];
+    *(DWORD *)(r + 1056) = a->maclen; memcpy(r + 1060, a->mac, 8); memcpy(r + 1092, a->mac, 8);
+    *(DWORD *)(r + 1124) = a->mtu; *(DWORD *)(r + 1128) = a->type;
+    *(DWORD *)(r + 1136) = a->loop ? 17 : 0;                     /* MediaType: loopback / 802.3 */
+    *(DWORD *)(r + 1140) = a->loop ? 0 : 14;                     /* PhysicalMediumType: unspecified / 802.3 */
+    *(DWORD *)(r + 1144) = a->loop ? 1 : 2; *(DWORD *)(r + 1148) = 0;                                                           /* loopback / broadcast; both ways */
+    r[1152] = (BYTE)(a->loop ? 0 : 5) | (BYTE)(a->up ? 0 : 0x10);                                                               /* hardware, connector present; not connected */
+    *(DWORD *)(r + 1156) = a->up ? 1 : 2; *(DWORD *)(r + 1160) = 1; *(DWORD *)(r + 1164) = a->up ? 1 : 2;                       /* OperStatus, AdminStatus, MediaConnectState */
+    *(DWORD *)(r + 1184) = 1;                                    /* ConnectionType: dedicated */
+    memcpy(r + 1192, &sp, 8); memcpy(r + 1200, &sp, 8);
+}
+static DWORD iftable2_43(PVOID *table)
+{
+    N43_NET *n; int i; BYTE *t;
+    if (!table) return ERROR_INVALID_PARAMETER;
+    *table = NULL;
+    lock43();
+    n = snap43(0);
+    t = n ? (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 8 + (SIZE_T)n->n * 1352) : NULL;
+    if (t) { *(ULONG *)t = (ULONG)n->n; for (i = 0; i < n->n; i++) ifrow2_43(t + 8 + (SIZE_T)i * 1352, &n->a[i]); }
+    unlock43();
+    *table = t;
+    return t ? NO_ERROR : ERROR_NOT_ENOUGH_MEMORY;
+}
+REXAPI DWORD WINAPI rex_GetIfTable2(PVOID *table)
+{
+    typedef DWORD (WINAPI *P)(PVOID *); P h = (P)host43("IPHLPAPI.DLL", "GetIfTable2");
+    return h ? h(table) : iftable2_43(table);
+}
+REXAPI DWORD WINAPI rex_GetIfTable2Ex(int level, PVOID *table)
+{
+    typedef DWORD (WINAPI *P)(int, PVOID *); P h = (P)host43("IPHLPAPI.DLL", "GetIfTable2Ex");
+    if (h) return h(level, table);
+    return level < 0 || level > 2 ? ERROR_INVALID_PARAMETER : iftable2_43(table);
+}
+static DWORD ifentry2_43(BYTE *r)
+{
+    ULONGLONG l; N43_NET *n; N43_AD *a = NULL;
+    if (!r) return ERROR_INVALID_PARAMETER;
+    memcpy(&l, r, 8);
+    if (!l && !*(DWORD *)(r + 8)) return ERROR_INVALID_PARAMETER;
+    lock43();
+    n = snap43(0);
+    if (n) a = l ? byluid43(n, l) : byidx43(n, *(DWORD *)(r + 8));
+    if (a) ifrow2_43(r, a);
+    unlock43();
+    return a ? NO_ERROR : ERROR_FILE_NOT_FOUND;
+}
+REXAPI DWORD WINAPI rex_GetIfEntry2(PVOID row) { typedef DWORD (WINAPI *P)(PVOID); P h = (P)host43("IPHLPAPI.DLL", "GetIfEntry2"); return h ? h(row) : ifentry2_43((BYTE *)row); }
+REXAPI DWORD WINAPI rex_GetIfEntry2Ex(int level, PVOID row) { typedef DWORD (WINAPI *P)(int, PVOID); P h = (P)host43("IPHLPAPI.DLL", "GetIfEntry2Ex"); return h ? h(level, row) : ifentry2_43((BYTE *)row); }
+REXAPI DWORD WINAPI rex_GetUnicastIpAddressEntry(PVOID row)      /* Address, and the card by luid or number */
+{
+    typedef DWORD (WINAPI *P)(PVOID); P h = (P)host43("IPHLPAPI.DLL", "GetUnicastIpAddressEntry");
+    BYTE *r = (BYTE *)row; ULONGLONG l; N43_NET *n; N43_AD *a = NULL; int k, ok = 0; USHORT fam;
+    if (h) return h(row);
+    if (!r) return ERROR_INVALID_PARAMETER;
+    fam = *(USHORT *)r; memcpy(&l, r + 32, 8);
+    if ((fam != 2 && fam != 23) || (!l && !*(DWORD *)(r + 40))) return ERROR_INVALID_PARAMETER;
+    lock43();
+    n = snap43(0);
+    if (n) a = l ? byluid43(n, l) : byidx43(n, *(DWORD *)(r + 40));
+    if (a) for (k = 0; k < a->nuni && !ok; k++) if (*(USHORT *)a->uni[k].sa == fam && !memcmp(a->uni[k].sa + (fam == 2 ? 4 : 8), r + (fam == 2 ? 4 : 8), fam == 2 ? 4 : 16)) { unirow43(r, a, &a->uni[k]); ok = 1; }
+    unlock43();
+    return ok ? NO_ERROR : a ? ERROR_NOT_FOUND : ERROR_FILE_NOT_FOUND;
+}
 /* MIB_IPFORWARD_ROW2 (104 bytes) */
 static void fwrow2_43(BYTE *r, const N43_AD *a, const N43_FWROW *f)
 {

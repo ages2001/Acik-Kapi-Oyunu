@@ -454,8 +454,7 @@ REXAPI int WINAPI rex_WSAStringToAddressW(LPWSTR str, int fam, PVOID info, BYTE 
 
 /* ---- iphlpapi / crypt32 / ole32 / oleaut32 / propsys / user32 ----------- */
 /* if_nametoindex, if_indextoname, ConvertInterfaceLuidToNameW: shimapi43.c */
-REXAPI DWORD WINAPI rex_GetIfTable2Ex(int lvl, PVOID *t)
-{ typedef DWORD (WINAPI *P)(int, PVOID *); P h = (P)host13("IPHLPAPI.DLL", "GetIfTable2Ex"); if (h) return h(lvl, t); if (t) *t = NULL; return ERROR_NOT_SUPPORTED; }
+/* GetIfTable2Ex: shimapi43.c */
 
 #define C13(fn) host13("CRYPT32.DLL", fn)
 REXAPI HANDLE WINAPI rex_CertOpenSystemStoreW(ULONG_PTR prov, LPCWSTR name)

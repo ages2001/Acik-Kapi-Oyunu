@@ -1100,6 +1100,8 @@ static const char *const REX_SHIM_APIS[] = {
     "InitPropVariantFromFileTime", "PSCoerceToCanonicalValue", "PSGetNameFromPropertyKey", "PSGetPropertyKeyFromName", "PSPropertyKeyFromString", "PSStringFromPropertyKey",
     /* batch 62: programs started with an attribute list */
     "RexAttrAfter", "RexAttrBefore",
+    /* batch 265: network cards for programs of Windows Vista and later (in shimapi43.c) */
+    "GetIfTable2", "GetIfEntry2", "GetIfEntry2Ex", "GetIpInterfaceTable", "GetUnicastIpAddressEntry",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
