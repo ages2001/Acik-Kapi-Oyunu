@@ -16,14 +16,32 @@
 
 static int text123(DWORD t) { return t == REG_SZ || t == REG_EXPAND_SZ || t == REG_MULTI_SZ; }
 
+static int font123(const WCHAR *w, DWORD n, WCHAR *o);
 REXAPI LONG WINAPI rex_RegSetValueExA(HKEY k, LPCSTR name, DWORD res, DWORD type, const BYTE *d, DWORD cb)
 {
+    WCHAR w[MAX_PATH], o[MAX_PATH]; char a[MAX_PATH]; int n;
+    if (type == REG_SZ && d && cb > 9 && cb < MAX_PATH && d[1] == ':' && (n = MultiByteToWideChar(CP_ACP, 0, (const char *)d, (int)cb, w, MAX_PATH - 1)) > 0 && font123(w, (DWORD)n, o) &&
+        WideCharToMultiByte(CP_ACP, 0, o, -1, a, MAX_PATH, NULL, NULL)) return RegSetValueExA(k, name, res, type, (const BYTE *)a, (DWORD)lstrlenA(a) + 1);
     if (text123(type) && d && cb && d[cb - 1] && !IsBadReadPtr(d + cb, 1) && !d[cb]) cb++;
     return RegSetValueExA(k, name, res, type, d, cb);
 }
+/* The system loads the fonts named in the registry when it starts, and knows
+ * nothing of a Fonts folder that is really \\SYSTEM (shimapi90.c): it gets the
+ * file's own path.  (Office 2007's 200 fonts were gone after a restart.) */
+int rexsh_fonts_path(const WCHAR *in, WCHAR *out, int cap);
+static int font123(const WCHAR *w, DWORD n, WCHAR *o)
+{
+    WCHAR t[MAX_PATH]; static const WCHAR *const x[] = { L".TTF", L".TTC", L".FON", L".FOT", L".OTF" }; int i, k;
+    if (n < 10 || n >= MAX_PATH) return 0;
+    memcpy(t, w, n * sizeof(WCHAR)); t[n] = 0; k = lstrlenW(t);
+    if (k < 10 || t[1] != ':') return 0;
+    for (i = 0; i < 5; i++) if (!lstrcmpiW(t + k - 4, x[i])) return rexsh_fonts_path(t, o, MAX_PATH);
+    return 0;
+}
 REXAPI LONG WINAPI rex_RegSetValueExW(HKEY k, LPCWSTR name, DWORD res, DWORD type, const BYTE *d, DWORD cb)
 {
-    const WCHAR *w = (const WCHAR *)d; DWORD n = cb / sizeof(WCHAR);
+    const WCHAR *w = (const WCHAR *)d; DWORD n = cb / sizeof(WCHAR); WCHAR o[MAX_PATH];
+    if (type == REG_SZ && d && font123(w, n, o)) return RegSetValueExW(k, name, res, type, (const BYTE *)o, (DWORD)(lstrlenW(o) + 1) * sizeof(WCHAR));
     if (text123(type) && d && n && !(cb & 1) && w[n - 1] && !IsBadReadPtr(w + n, sizeof(WCHAR)) && !w[n]) cb += sizeof(WCHAR);
     return RegSetValueExW(k, name, res, type, d, cb);
 }

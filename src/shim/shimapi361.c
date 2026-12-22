@@ -10,7 +10,7 @@
  * that waits for a pause - what was typed did not appear until another key came.
  *
  * GetMessage and PeekMessage give the later number, DispatchMessage gives the
- * system its own back.
+ * system its own back (NT 3.x: src/common/rexfix.h).
  */
 #include <windows.h>
 #include "rex.h"
@@ -32,12 +32,3 @@ static const MSG *own361(const MSG *m, MSG *c)
 }
 REXAPI LRESULT WINAPI rex_DispatchMessageW(const MSG *m) { MSG c; return DispatchMessageW(own361(m, &c)); }
 REXAPI LRESULT WINAPI rex_DispatchMessageA(const MSG *m) { MSG c; return DispatchMessageA(own361(m, &c)); }
-
-/* rexhost.h's twin: rexh_caret */
-int rexsh_caret_override(const char *n)
-{
-    static const char *const f[] = { "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA" }; int i;
-    if (!nt3_361()) return 0;
-    for (i = 0; i < 6; i++) if (!rexl_ncmp(n, f[i])) return 1;
-    return 0;
-}

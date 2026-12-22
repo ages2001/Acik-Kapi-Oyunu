@@ -140,8 +140,10 @@ REXAPI BYTE *WINAPI rex_ILGetNext(const BYTE *p)
     P h = (P)SH50("ILGetNext");
     if (h) return h(p);
     if (!p || !cb50(p)) return NULL;
-    p += cb50(p);
-    return cb50(p) ? (BYTE *)p : NULL;
+    /* (after the last item: its closing zero, not NULL - Office 2007 counts the
+     * items until it meets that zero, and went on for ever before its Save As
+     * dialog; NULL only for a list that has come to its end already) */
+    return (BYTE *)p + cb50(p);
 }
 REXAPI BYTE *WINAPI rex_ILFindLastID(const BYTE *p)
 {
