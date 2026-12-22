@@ -1,11 +1,62 @@
 msvcrt.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvcrt, LGPL 2.1 or later
 
 * main.c: LdrAddRefDll came with Windows XP; the DLL stays loaded through one reference more.
+* mbcs.c: the "C" locale works without the code page 20127 (before Windows 2000).
+* environ.c: deleting a variable that is not there succeeds on NT 3.1, too; a name has to be there.
+* except_i386.c: Windows' RtlUnwind does not keep the registers Wine's keeps.
 * mbcs.c, msvcrt.spec: functions and data of Microsoft's MSVCRT.DLL that Wine lists as stubs are in
   src/wine/msvcrt_late.c: old programs import them.
 
---- a/main.c	2026-12-22 08:23:47.703059042 +0300
-+++ b/main.c	2026-12-22 08:23:47.754848278 +0300
+--- a/environ.c
++++ b/environ.c
+@@ -151,8 +151,11 @@
+     int idx;
+ 
+     *weq = 0;
++    /* RetroExtender: NT 3.1 takes a variable without a name, and has another
++     * error for one that is not there to be deleted */
++    if (weq == *wenv) { SetLastError(ERROR_INVALID_PARAMETER); return -1; }
+     if (!SetEnvironmentVariableW(*wenv, weq[1] ? weq + 1 : NULL) &&
+-            GetLastError() != ERROR_ENVVAR_NOT_FOUND)
++            GetLastError() != ERROR_ENVVAR_NOT_FOUND && (weq[1] || GetEnvironmentVariableW(*wenv, NULL, 0)))
+         return -1;
+ 
+     if (env_init(FALSE, TRUE)) return -1;
+--- a/except_i386.c
++++ b/except_i386.c
+@@ -45,6 +45,30 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(seh);
+ 
++/* RetroExtender: Windows' RtlUnwind returns with zeros in ebx, esi and edi (it
++ * continues with a context that does not hold them); Wine's own keeps them, and
++ * the functions here count on it (measured on NT 3.1: the first C++ exception
++ * of a program went to address 0). */
++extern void WINAPI keep_RtlUnwind( void *frame, void *ip, EXCEPTION_RECORD *rec, void *ret );
++__ASM_STDCALL_FUNC( keep_RtlUnwind, 16,
++                    "pushl %ebp\n\t"
++                    "movl %esp,%ebp\n\t"
++                    "pushl %ebx\n\t"
++                    "pushl %esi\n\t"
++                    "pushl %edi\n\t"
++                    "pushl 20(%ebp)\n\t"
++                    "pushl 16(%ebp)\n\t"
++                    "pushl 12(%ebp)\n\t"
++                    "pushl 8(%ebp)\n\t"
++                    "call *__imp__RtlUnwind@16\n\t"
++                    "leal -12(%ebp),%esp\n\t"
++                    "popl %edi\n\t"
++                    "popl %esi\n\t"
++                    "popl %ebx\n\t"
++                    "popl %ebp\n\t"
++                    "ret $16" )
++#define RtlUnwind keep_RtlUnwind
++
+ 
+ /* the exception frame used by CxxFrameHandler */
+ typedef struct __cxx_exception_frame
+--- a/main.c
++++ b/main.c
 @@ -129,7 +129,10 @@
  #endif
  #if _MSVCR_VER == 0
@@ -18,17 +69,77 @@ msvcrt.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvcrt, L
  #elif _MSVCR_VER >= 80
      _set_printf_count_output(0);
  #endif
---- a/mbcs.c	2026-12-22 08:24:30.098785466 +0300
-+++ b/mbcs.c	2026-12-22 08:24:30.653882947 +0300
-@@ -36,6 +36,7 @@
+--- a/mbcs.c
++++ b/mbcs.c
+@@ -36,6 +36,18 @@
  WINE_DEFAULT_DEBUG_CHANNEL(msvcrt);
  
  unsigned char MSVCRT_mbctype[257] = { 0 };
 +unsigned char MSVCRT__mbcasemap[257] = { 0 };       /* RetroExtender: old programs read it (mbctype.h of Visual C++ 4 - 6) */
++
++/* RetroExtender: the "C" locale's code page is US-ASCII, 20127, which systems
++ * before Windows 2000 do not have (the DLL did not start on NT 3.1).  Its
++ * characters are the first half of 1252. */
++static int usable_cp(int cp)
++{
++  static int ascii = -1;
++  if (cp != 20127) return cp;
++  if (ascii < 0) ascii = IsValidCodePage(20127) ? 20127 : IsValidCodePage(1252) ? 1252 : GetACP();
++  return ascii;
++}
  
  /* It seems that the data about valid trail bytes is not available from kernel32
   * so we have to store is here. The format is the same as for lead bytes in CPINFO */
-@@ -421,6 +422,7 @@
+@@ -107,7 +119,7 @@
+         mbch[1] = ch & 0xff;
+         n_chars = 2;
+     }
+-    if (!MultiByteToWideChar(mbcinfo->mbcodepage, 0, mbch, n_chars, &chW, 1))
++    if (!MultiByteToWideChar(usable_cp(mbcinfo->mbcodepage), 0, mbch, n_chars, &chW, 1))
+     {
+         WARN("MultiByteToWideChar failed on %x\n", ch);
+         return 0;
+@@ -275,7 +287,7 @@
+     mbcinfo->mblcid = 0;
+   }
+ 
+-  if (!GetCPInfo(newcp, &cpi))
++  if (!GetCPInfo(usable_cp(newcp), &cpi))
+   {
+     WARN("Codepage %d not found\n", newcp);
+     free(mbcinfo);
+@@ -331,7 +343,7 @@
+     if (!(mbcinfo->mbctype[i + 1] & _M1))
+       bufA[charcount++] = i;
+ 
+-  ret = MultiByteToWideChar(newcp, 0, bufA, charcount, bufW, charcount);
++  ret = MultiByteToWideChar(usable_cp(newcp), 0, bufA, charcount, bufW, charcount);
+   if (ret != charcount)
+   {
+     ERR("MultiByteToWideChar of chars failed for cp %d, ret=%d (exp %d), error=%ld\n",
+@@ -359,7 +371,7 @@
+       charcount++;
+     }
+ 
+-  ret = WideCharToMultiByte(newcp, 0, bufW, charcount, bufA, charcount, NULL, NULL);
++  ret = WideCharToMultiByte(usable_cp(newcp), 0, bufW, charcount, bufA, charcount, NULL, NULL);
+   if (ret != charcount)
+   {
+     ERR("WideCharToMultiByte failed for cp %d, ret=%d (exp %d), error=%ld\n",
+@@ -377,6 +389,12 @@
+     }
+   }
+ 
++  if (usable_cp(newcp) != newcp)      /* RetroExtender: the second half is not ASCII */
++  {
++    memset(mbcinfo->mbctype + 129, 0, 128);
++    memset(mbcinfo->mbcasemap + 128, 0, 128);
++  }
++
+   if (newcp == 932)   /* CP932 only - set _MP and _MS */
+   {
+     /* On Windows it's possible to calculate the _MP and _MS from CT_CTYPE1
+@@ -421,6 +439,7 @@
          free_mbcinfo(MSVCRT_locale->mbcinfo);
          MSVCRT_locale->mbcinfo = mbcinfo;
          memcpy(MSVCRT_mbctype, MSVCRT_locale->mbcinfo->mbctype, sizeof(MSVCRT_mbctype));
@@ -36,8 +147,26 @@ msvcrt.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvcrt, L
          _unlock(_MB_CP_LOCK);
      }
      return 0;
---- a/msvcrt.spec	2026-12-22 08:23:47.703008230 +0300
-+++ b/msvcrt.spec	2026-12-22 08:24:30.652427625 +0300
+@@ -473,7 +492,7 @@
+         str[0] = c >> 8;
+         str[1] = c;
+         switch(__crtLCMapStringA(mbcinfo->mblcid, LCMAP_LOWERCASE,
+-                    (char*)str, 2, (char*)ret, 2, mbcinfo->mbcodepage, 0))
++                    (char*)str, 2, (char*)ret, 2, usable_cp(mbcinfo->mbcodepage), 0))
+         {
+         case 0:
+             return c;
+@@ -516,7 +535,7 @@
+         str[0] = c >> 8;
+         str[1] = c;
+         switch(__crtLCMapStringA(mbcinfo->mblcid, LCMAP_UPPERCASE,
+-                    (char*)str, 2, (char*)ret, 2, mbcinfo->mbcodepage, 0))
++                    (char*)str, 2, (char*)ret, 2, usable_cp(mbcinfo->mbcodepage), 0))
+         {
+         case 0:
+             return c;
+--- a/msvcrt.spec
++++ b/msvcrt.spec
 @@ -177,8 +177,8 @@
  @ stdcall -arch=!i386 __C_specific_handler(ptr long ptr ptr)
  @ cdecl __CppXcptFilter(long ptr)

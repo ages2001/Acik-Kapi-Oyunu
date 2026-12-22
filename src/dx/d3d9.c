@@ -176,13 +176,6 @@ static D3D9_API vd_GetDeclaration(IDirect3DVertexDeclaration9 *T, D3DVERTEXELEME
     return D3D_OK;
 }
 static const IDirect3DVertexDeclaration9Vtbl v_vd = { vd_QI, vd_AddRef, vd_Release, vd_GetDevice, vd_GetDeclaration };
-static RXDECL *mkdecl(RXDEV *d, const D3DVERTEXELEMENT9 *e, int n, DWORD fvf)
-{
-    RXDECL *v = (RXDECL *)rx_obj(sizeof *v, RXO_DECL, d, &v_vd); if (!v) return NULL;
-    v->e = (D3DVERTEXELEMENT9 *)rx_alloc((n + 1) * sizeof *e); if (!v->e) { rx_release(v); return NULL; }
-    memcpy(v->e, e, n * sizeof *e); v->n = n; v->fvf = fvf;
-    return v;
-}
 
 /* ---- state blocks ------------------------------------------------------------------------------ */
 UNK(sb, IDirect3DStateBlock9, &IID_IDirect3DStateBlock9, NULL, NULL) GDEV(sb, IDirect3DStateBlock9)
@@ -386,7 +379,7 @@ static D3D9_API dv_MkDecl(IDirect3DDevice9 *T, CONST D3DVERTEXELEMENT9 *e, IDire
     *o = NULL;
     while (n < 65 && e[n].Stream != 0xFF) { if (e[n].Type > 16 || (e[n].Offset & 3)) return E_FAIL; n++; }
     if (n > 64) return HR_BAD;
-    *o = (IDirect3DVertexDeclaration9 *)mkdecl(d, e, n, 0);
+    *o = (IDirect3DVertexDeclaration9 *)rx_decl(d, e, n, 0, &v_vd);
     return *o ? D3D_OK : E_OUTOFMEMORY;
 }
 static D3D9_API dv_SetDecl(IDirect3DDevice9 *T, IDirect3DVertexDeclaration9 *v) { DEV(T); rx_bind((RXOBJ **)&ST->decl, (RXOBJ *)v); ST->fvf = v ? ((RXDECL *)v)->fvf : 0; MK(decl); return D3D_OK; }
@@ -397,7 +390,7 @@ static D3D9_API dv_SetFVF(IDirect3DDevice9 *T, DWORD f)
     if (!f) return D3D_OK;
     if (ST->decl && ST->fvf == f && ST->decl->fvf == f) { MK(decl); return D3D_OK; }
     n = rx_fvf_decl(f, e); if (!n) return HR_BAD;
-    v = mkdecl(d, e, n, f); if (!v) return E_OUTOFMEMORY;
+    v = rx_decl(d, e, n, f, &v_vd); if (!v) return E_OUTOFMEMORY;
     rx_bind((RXOBJ **)&ST->decl, &v->o); ST->fvf = f; MK(decl); rx_release(v);
     return D3D_OK;
 }
@@ -478,6 +471,8 @@ static D3D9_API d9_MkDev(IDirect3D9 *T, UINT a, D3DDEVTYPE t, HWND w, DWORD f, D
     return D3D_OK;
 }
 static const IDirect3D9Vtbl v_d9 = { d9_QI, d9_AddRef, d9_Release, d9_RegSW, d9_Count, d9_Ident, d9_ModeCount, d9_Modes, d9_Mode, d9_ChkType, d9_ChkFmt, d9_ChkMS, d9_ChkDS, d9_ChkConv, d9_Caps, d9_Mon, d9_MkDev };
+const RXTAB rx_tabs_d9[] = { RXTAB_OF(v_d9, "IDirect3D9"), RXTAB_OF(v_dv, "IDirect3DDevice9"), RXTAB_OF(v_sf, "IDirect3DSurface9"), RXTAB_OF(v_tx, "IDirect3DTexture9"), RXTAB_OF(v_cx, "IDirect3DCubeTexture9"), RXTAB_OF(v_vb, "IDirect3DVertexBuffer9"), RXTAB_OF(v_ib, "IDirect3DIndexBuffer9"),
+    RXTAB_OF(v_vd, "IDirect3DVertexDeclaration9"), RXTAB_OF(v_sb, "IDirect3DStateBlock9"), RXTAB_OF(v_qu, "IDirect3DQuery9"), RXTAB_OF(v_sw, "IDirect3DSwapChain9"), { NULL, 0, NULL } };
 IDirect3D9 *WINAPI rxe_Direct3DCreate9(UINT sdk)
 {
     if ((sdk & 0x7FFFFFFFUL) != 32 && (sdk & 0x7FFFFFFFUL) != 31) return NULL;

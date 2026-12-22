@@ -19,8 +19,9 @@ GRO="$OBJ/nt31-rexgro.obj"   # Open Watcom: -sg calls __GRO, ours (src/common/re
 # Windows 95 RTM and NT 3.x lack.  The shipped x86 set is the Open Watcom one.
 MGX86="$OBJ/mgx86"
 BIN="$HERE/bin"
-INC="-Iinclude -Isrc/common"
+INC="-Iinclude -Isrc/common -Ibuild/obj"      # (build/obj: rexprep.h)
 mkdir -p "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"
+python3 -I tools/prepno.py "$OBJ/rexprep.h" || { echo "ERROR: prepno.py" >&2; exit 1; }
 [ "$REX_HAVE_MINGW32" = 1 ] || rm -f "$OBJ"/x86-*.o        # (checkconv.py reads them: no stale ones)
 
 COMMON_SRC="src/common/rexos.c src/common/rexini.c src/common/rexstr.c src/common/rexlog.c"
@@ -456,7 +457,7 @@ build_test() {
     say x86 exe "build/obj/test/REXPROBE.exe"
     # DirectX from any DLL: pictures through Direct3D 9 (compare two runs with tools/dxcmp.py),
     # sounds through DirectSound (measure the recording with tools/sndcmp.py), the way to the screen
-    for t in d9test dstest shwtest ddwtest; do
+    for t in d9test dstest shwtest ddwtest ditest; do
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} library "$WATCOM/lib386/nt/directx/dxguid.lib" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"

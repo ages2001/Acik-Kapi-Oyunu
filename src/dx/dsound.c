@@ -481,6 +481,7 @@ static DSAPI d_GetSpeakerConfig(IDirectSound8 *T, LPDWORD c) { (void)T; if (!c) 
 static DSAPI d_SetSpeakerConfig(IDirectSound8 *T, DWORD c) { (void)T; return DSSPEAKER_CONFIG(c) == DSSPEAKER_STEREO || DSSPEAKER_CONFIG(c) == DSSPEAKER_HEADPHONE ? DS_OK : DSERR_UNSUPPORTED; }
 static DSAPI d_VerifyCertification(IDirectSound8 *T, LPDWORD c) { (void)T; if (!c) return DSERR_INVALIDPARAM; *c = DS_UNCERTIFIED; return DS_OK; }
 static const IDirectSound8Vtbl g_dsvt = { d_QI, d_AddRef, d_Release, d_CreateSoundBuffer, d_GetCaps, d_DuplicateSoundBuffer, d_SetCooperativeLevel, d_Compact, d_GetSpeakerConfig, d_SetSpeakerConfig, d_Initialize, d_VerifyCertification };
+const RXTAB rx_tabs_ds[] = { RXTAB_OF(g_dsvt, "IDirectSound8"), RXTAB_OF(g_bvt, "IDirectSoundBuffer8"), RXTAB_OF(g_nvt, "IDirectSoundNotify"), { NULL, 0, NULL } };
 
 HRESULT WINAPI rxe_DirectSoundCreate8(LPCGUID g, LPDIRECTSOUND8 *o, LPUNKNOWN u)
 {
