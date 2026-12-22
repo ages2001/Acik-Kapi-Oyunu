@@ -953,4 +953,13 @@ static void rexh_subsys_max(int *major, int *minor)
     if (*major == 3 && *minor < 10) *minor = 10;   /* NT 3.1 reports 3.10 */
 }
 
+/* Has this system common controls of its own that are too old for programs of
+ * today, so that they get RetroExtender's beside them?  Windows 9x and NT 4.0
+ * only: before them the system's own windows have no common controls. */
+static int rexh_cc_split(void)
+{
+    static int on = -1; DWORD v = GetVersion();
+    if (on < 0) on = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) && rexh_has_dll("COMCTL32.DLL") && rexh_lacks("COMCTL32.DLL", "InitCommonControlsEx", NULL);
+    return on;
+}
 #endif /* REXHOST_H */

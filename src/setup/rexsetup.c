@@ -782,12 +782,16 @@ static void patch_image(const char *file)
     const char *pre[8][2];
     static char prebuf[8][2][MAX_PATH];
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
-    rexpe_group grp[4];
+    rexpe_group grp[6];
     logline("BIND", file);
     stage_file(file, 1);
     if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        if (rexh_cc_split()) {               /* two sets of common controls: rexcore.c keeps their window classes apart */
+            grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CC_APIS; grp[ng].n = REX_CC_API_COUNT;
+            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        }
     }
     if (g_autoredir) {
         grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_SHIM_APIS;
