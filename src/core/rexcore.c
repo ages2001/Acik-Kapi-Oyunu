@@ -2342,7 +2342,16 @@ static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
     } else return 0;
     if (!tok[0]) return 0;
     if (SearchPathA(NULL, tok, ".exe", MAX_PATH, out, &fp)) return 1;
-    return GetFullPathNameA(tok, MAX_PATH, out, &fp) != 0 && GetFileAttributesA(out) != 0xFFFFFFFFUL;
+    if (GetFullPathNameA(tok, MAX_PATH, out, &fp) != 0 && GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+    {   /* a long name on NT 3.1's FAT drives (measured: WinRAR's installer starts
+         * "uninstall.exe" in the current folder: nine letters) */
+        char s[2048]; int k = lstrlenA(tok);
+        for (n = k; n > 0 && tok[n - 1] != '\\' && tok[n - 1] != '/' && tok[n - 1] != '.'; n--) ;
+        if ((n == 0 || tok[n - 1] != '.') && k + 5 < MAX_PATH) lstrcpyA(tok + k, ".exe");
+        if (!lfn_a(tok, s) || lstrlenA(s) >= MAX_PATH || GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
+        lstrcpyA(out, s);
+        return 1;
+    }
 }
 /* a child that is this very program (a browser's processes): running, so
  * prepared; and up to date, or REXCORE would have sent the start through
@@ -2486,7 +2495,7 @@ static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
         lstrcpyA(full, dir);
         if (full[n - 1] != '\\') lstrcatA(full, "\\");
         lstrcatA(full, file);
-        if (GetFileAttributesA(full) != 0xFFFFFFFFUL) file = full;
+        if (GetFileAttributesA(full) != 0xFFFFFFFFUL || child_exe_a(full, NULL, f)) file = full;
     }
     if (child_exe_a(file, NULL, f)) {
         n = lstrlenA(f);
