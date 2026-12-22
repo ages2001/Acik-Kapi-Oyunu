@@ -22,6 +22,7 @@
 #include "rexpid.h"
 #include "rexppid.h"
 #include "rexlegacy.h"
+#include "rexcd.h"
 #include "rexclass.h"
 #include "rexwdir.h"
 #include "rexexst.h"
@@ -39,6 +40,7 @@ static DWORD first_flags(const char *f, DWORD flags);
 static void first_init(void);
 static int has_rex_sec(const char *path);
 static void follow_prep_a(const char *file);
+static const char *cd_twin(const char *file);
 static const char *winshadow_a(const char *name, char *out);
 
 /* Fallbacks for older SDK headers (e.g. Open Watcom's) that omit these. */
@@ -334,6 +336,7 @@ static char g_standin_last[64];
 #define REX_CALLER __builtin_return_address(0)
 #endif
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void home_init(void);
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name);
 static HMODULE shadow_real(HMODULE h);
 static HMODULE shadow_of(HMODULE m);
@@ -620,6 +623,12 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (s && c_name(name) && !c_home(mod)) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
             if (s) return s;
         }
+    }
+    /* UNICOWS.DLL (ll_standin: REXUNI) has the functions of many DLLs, those that need no help as well */
+    if (r == NULL && ((ULONG_PTR)name >> 16) != 0 && mod && mod == g_uni && (GetVersion() & 0x80000000UL)) {
+        static const char *const D[] = { "KERNEL32.DLL", "USER32.DLL", "GDI32.DLL", "ADVAPI32.DLL", "SHELL32.DLL", "COMDLG32.DLL", "WINMM.DLL", "VERSION.DLL", "MPR.DLL", "WINSPOOL.DRV", "OLE32.DLL", "OLEDLG.DLL", "RASAPI32.DLL", "SECUR32.DLL", "AVICAP32.DLL", "MSVFW32.DLL", "IMM32.DLL" }; int i;
+        for (i = 0; i < (int)(sizeof D / sizeof D[0]) && !r; i++) { HMODULE h = GetModuleHandleA(D[i]); if (h) r = sys_gpa(h, name); }
+        if (!r) SetLastError(ERROR_PROC_NOT_FOUND);
     }
     /* by ordinal, from a DLL whose copy here lacks it (COMCTL32 345 is
      * TaskDialogIndirect, which NT 3.1's COMCTL32 does not have): the
@@ -1575,6 +1584,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         crash_init();
         hang_init();
         first_init();
+        home_init();
         front_self();
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
@@ -2243,7 +2253,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
             }
         }
     }
-    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); } }
+    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
@@ -2401,6 +2411,26 @@ static void fresh_to_disk(const char *file)
     h = CreateFileA(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
 }
+/* files of a folder that cannot be written, and their prepared copies (rexcd.h) */
+static struct { char file[MAX_PATH], twin[MAX_PATH]; } g_cdt[16]; static int g_ncdt;
+static void cd_note(const char *file, const char *ldr)
+{
+    char d[MAX_PATH], t[MAX_PATH]; int i, n;
+    lstrcpyA(d, ldr); for (n = lstrlenA(d); n > 0 && d[n - 1] != '\\'; n--) ;
+    d[n] = 0;
+    if (!rexcd_dir(file, d, t)) return;
+    lstrcatA(t, "\\"); lstrcatA(t, rex_basename(file));
+    if (GetFileAttributesA(t) == 0xFFFFFFFFUL) return;
+    for (i = 0; i < g_ncdt; i++) if (!lstrcmpiA(g_cdt[i].file, file)) break;
+    if (i == 16) i = 15;
+    lstrcpyA(g_cdt[i].file, file); lstrcpyA(g_cdt[i].twin, t); if (i == g_ncdt) g_ncdt++;
+    rexc_trace("the prepared copy of a file on a CD", t, 0, 0);
+}
+static const char *cd_twin(const char *file)              /* NULL: it has none */
+{
+    int i; for (i = 0; i < g_ncdt; i++) if (!lstrcmpiA(g_cdt[i].file, file)) return g_cdt[i].twin;
+    return NULL;
+}
 static void follow_prep_a(const char *file)
 {
     char ldr[MAX_PATH], win[MAX_PATH];
@@ -2434,6 +2464,7 @@ static void follow_prep_a(const char *file)
     }
     code = run_ldr("/PREP", file);
     rexc_trace("REXLDR /PREP", file, code, 0);
+    if (code == 5) cd_note(file, ldr);                    /* on a CD: its prepared copy is RetroExtender's (rexcd.h) */
     if (code == 4 && lstrlenA(file) + 14 < MAX_PATH) {    /* open elsewhere: its prepared copy is <dir>\_REX\INUSE\<name> */
         int i;
         for (i = 0; i < g_ninuse; i++) if (!lstrcmpiA(g_inuse[i], file)) break;
@@ -2467,10 +2498,12 @@ __declspec(dllexport) int WINAPI RexMixedImage(const char *file, int prepared, c
 }
 /* the prepared copy of a DLL that could not be replaced (above); NULL: none */
 static void path_add(const char *file);
+static void alt_path(const char *dll);
 static const char *inuse_of(const char *name, char *out)
 {
     char f[MAX_PATH], *fp; int i, k;
-    if (!g_ninuse || !name || !SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return NULL;
+    if ((!g_ninuse && !g_ncdt) || !name || !SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return NULL;
+    { const char *t = cd_twin(f); if (t) { lstrcpyA(out, t); path_add(f); alt_path(out); return out; } }
     for (i = 0; i < g_ninuse; i++) if (!lstrcmpiA(g_inuse[i], f)) break;
     if (i == g_ninuse) return NULL;
     for (k = lstrlenA(f); k > 0 && f[k - 1] != '\\'; k--) ;
@@ -2647,9 +2680,11 @@ typedef struct { REX_SEIW w; int show; HINSTANCE inst; void *idl; LPCWSTR cls; H
 typedef struct { REX_SEIA a; int show; HINSTANCE inst; void *idl; LPCSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIAX;
 static int has_dir_a(LPCSTR p);
 static int verb_runs_a(LPCSTR v) { return !v || !v[0] || !lstrcmpiA(v, "open") || !lstrcmpiA(v, "runas"); }
+static char g_shcd[MAX_PATH];                             /* the copy of the program on a CD that ShellExecute is to start (shl_a, shl_w) */
 static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
 {
     char full[MAX_PATH], f[MAX_PATH]; int n;
+    g_shcd[0] = 0;
     if (!follow_on() || !file || !file[0] || !verb_runs_a(verb)) return;
     if (dir && dir[0] && !has_dir_a(file) && (n = lstrlenA(dir)) + lstrlenA(file) + 2 < MAX_PATH) {
         lstrcpyA(full, dir);
@@ -2659,7 +2694,7 @@ static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
     }
     if (child_exe_a(file, NULL, f)) {
         n = lstrlenA(f);
-        if (n > 4 && (!lstrcmpiA(f + n - 4, ".exe") || !lstrcmpiA(f + n - 4, ".com"))) follow_prep_a(f);
+        if (n > 4 && (!lstrcmpiA(f + n - 4, ".exe") || !lstrcmpiA(f + n - 4, ".com"))) { const char *t; follow_prep_a(f); t = cd_twin(f); if (t) lstrcpyA(g_shcd, t); }
     }
 }
 static void follow_shell_w(LPCWSTR verb, LPCWSTR file, LPCWSTR dir)
@@ -2712,6 +2747,7 @@ typedef struct { WCHAR f[MAX_PATH * 2], d[MAX_PATH * 2], p[2048]; } SHL_W;
 static void shl_a(SHL_A *b, LPCSTR *file, LPCSTR *dir, LPCSTR *params)
 {
     LPCSTR prog = *file;
+    if (g_shcd[0]) { lstrcpyA(b->f, g_shcd); *file = b->f; g_shcd[0] = 0; if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p; return; }
     if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p;
     if (*file && lfn_a(*file, b->f)) *file = b->f;
     if (*dir && lfn_a(*dir, b->d)) *dir = b->d;
@@ -2719,6 +2755,7 @@ static void shl_a(SHL_A *b, LPCSTR *file, LPCSTR *dir, LPCSTR *params)
 static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
 {
     SHL_A *a; char f[MAX_PATH * 2], d[MAX_PATH * 2], *p; LPCSTR pf = NULL, pd = NULL, pp = NULL; DWORD v = GetVersion();
+    if (g_shcd[0] && MultiByteToWideChar(CP_ACP, 0, g_shcd, -1, b->f, MAX_PATH * 2)) { *file = b->f; g_shcd[0] = 0; return; }
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return;
     a = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *a); p = (char *)HeapAlloc(GetProcessHeap(), 0, 4096);
     if (a && p) {
@@ -2912,6 +2949,14 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                 MultiByteToWideChar(CP_ACP, 0, shb, -1, wsh, MAX_PATH)) app = wsh;
         }
         flags = follow_child_w(app, cmd, flags);
+        if (g_ncdt) {                                    /* a program on a CD: its prepared copy (rexcd.h) */
+            char ca[MAX_PATH], cc[1024], ce[MAX_PATH]; const char *t; static WCHAR wcd[MAX_PATH];
+            ca[0] = cc[0] = 0;
+            if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+            if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, cc, sizeof cc, NULL, NULL);
+            cc[sizeof cc - 1] = 0;
+            if (child_exe_a(app ? ca : NULL, cc, ce) && (t = cd_twin(ce)) != NULL && MultiByteToWideChar(CP_ACP, 0, t, -1, wcd, MAX_PATH)) app = wcd;
+        }
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
         {
             static WCHAR fcmd[2048]; HANDLE rd = NULL, nul = NULL; STARTUPINFOW fsi;
@@ -3199,6 +3244,16 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
             if (y >= 'A' && y <= 'Z') y = (char)(y + 32);
             if (x != y) return NULL;
         }
+    }
+    /* The Microsoft Layer for Unicode: a program linked with it asks for
+     * UNICOWS.DLL on the systems based on DOS and calls every *W function
+     * through it; without the DLL each of them answers "not implemented"
+     * (measured on Windows 95: Everything 1.4, "failed to register class ...
+     * 120").  REXUNI has the same functions. */
+    if ((GetVersion() & 0x80000000UL) && ll_same(base, "unicows.dll")) {
+        if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
+        rexc_trace("UNICOWS.DLL: RetroExtender's UNICODE layer", "", (DWORD)(ULONG_PTR)g_uni, 0);
+        return g_uni ? ll("REXUNI.DLL") : NULL;            /* (one more reference: the caller may free it) */
     }
     { HMODULE m = rt_dll(base); if (m) return m; }
     for (i = 0; i < REX_ALT_DLL_COUNT; i++)
@@ -3758,11 +3813,84 @@ static HMODULE standin_module(const char *n)
     for (i = 0; i < REX_MISSING_DLL_COUNT; i++) if (g_standin_got[i] && ll_same(b, REX_MISSING_DLLS[i][0])) return g_standin_got[i];
     return NULL;
 }
+/* ---- a program on a CD: where it is ----------------------------------------
+ * Its prepared copy runs from RetroExtender's folder (rexcd.h).  To the
+ * program it is still the file on the CD: GetModuleFileName gives that path,
+ * for the program and for DLLs of its folder, a path asked for in
+ * GetModuleHandle is looked up both ways, and the command line names it. */
+static char g_home[MAX_PATH], g_twin[MAX_PATH]; static int g_homen, g_twinn;
+static void cmd_home(void)                               /* a command line that begins with the copy's path (ShellExecute's) */
+{
+    char *a = GetCommandLineA(); int q = a && *a == '"', n = q, k, l, m;
+    char f[MAX_PATH]; LPWSTR w;
+    if (!a || rexl_strnicmp(a + q, g_twin, g_twinn)) return;
+    for (k = n + g_twinn; a[k] && (q ? a[k] != '"' : a[k] != ' '); k++) ;
+    l = k - n - g_twinn; if (l <= 0 || g_homen > g_twinn || g_homen + l >= MAX_PATH) return;
+    memcpy(f, g_home, (size_t)g_homen); memcpy(f + g_homen, a + n + g_twinn, (size_t)l);
+    m = lstrlenA(a + k) + 1; memcpy(a + n, f, (size_t)(g_homen + l)); memmove(a + n + g_homen + l, a + k, (size_t)m);
+    if (GetVersion() & 0x80000000UL) return;               /* (REXUNI makes its own from this one) */
+    w = GetCommandLineW(); m = lstrlenW(w); if (!w || !MultiByteToWideChar(CP_ACP, 0, a, -1, w, m + 1)) return;
+}
+static void home_init(void)
+{
+    char f[MAX_PATH + 12]; int n; HANDLE h; DWORD got = 0;
+    n = (int)GetModuleFileNameA(NULL, f, MAX_PATH); if (n <= 0 || n >= MAX_PATH) return;
+    while (n > 0 && f[n - 1] != '\\') n--;
+    if (n < 14 || rexl_strnicmp(f + n - 13, "\\CD\\", 4)) return;
+    f[n] = 0; lstrcpyA(g_twin, f); lstrcpyA(f + n, "HOME.TXT");
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    if (!ReadFile(h, g_home, MAX_PATH - 1, &got, NULL)) got = 0;
+    CloseHandle(h);
+    while (got && (g_home[got - 1] == '\r' || g_home[got - 1] == '\n')) got--;
+    g_home[got] = 0;
+    if (got < 3 || g_home[got - 1] != '\\') { g_home[0] = 0; return; }
+    g_homen = (int)got; g_twinn = n; cmd_home();
+    rexc_trace("a program on a CD: its folder", g_home, 0, 0);
+}
+/* the path of a file of the copy's folder as the program is to see it; 0: as it is */
+static int home_path(const char *f, char *out)
+{
+    const char *q; if (!g_homen || rexl_strnicmp(f, g_twin, g_twinn)) return 0;
+    for (q = f + g_twinn; *q; q++) if (*q == '\\') return 0;
+    if (g_homen + (int)(q - f) - g_twinn >= MAX_PATH) return 0;
+    lstrcpyA(out, g_home); lstrcpyA(out + g_homen, f + g_twinn);
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;         /* (not the runtime beside the copy) */
+}
+static int twin_path(const char *f, char *out)             /* the other way */
+{
+    const char *q; if (!g_homen || rexl_strnicmp(f, g_home, g_homen)) return 0;
+    for (q = f + g_homen; *q; q++) if (*q == '\\') return 0;
+    if (g_twinn + (int)(q - f) - g_homen >= MAX_PATH) return 0;
+    lstrcpyA(out, g_twin); lstrcpyA(out + g_twinn, f + g_homen);
+    return 1;
+}
+DWORD WINAPI rexc_GetModuleFileNameA(HMODULE m, LPSTR b, DWORD n)
+{
+    char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
+    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return GetModuleFileNameA(m, b, n);
+    k = (DWORD)lstrlenA(o);
+    if (k >= n) { memcpy(b, o, n); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
+    memcpy(b, o, k + 1); SetLastError(0);
+    return k;
+}
+DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
+{
+    typedef DWORD (WINAPI *P)(HMODULE, LPWSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; WCHAR w[MAX_PATH]; DWORD r, k;
+    if (!real && (GetVersion() & 0x80000000UL)) { if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL"); if (g_uni) real = (P)p_GetProcAddress(g_uni, "GetModuleFileNameW"); }
+    if (!real) real = GetModuleFileNameW;
+    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
+    k = (DWORD)lstrlenW(w);
+    if (k >= n) { memcpy(b, w, n * sizeof(WCHAR)); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
+    memcpy(b, w, (k + 1) * sizeof(WCHAR)); SetLastError(0);
+    return k;
+}
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
     HMODULE m = n ? alias_loaded(n) : NULL;
     if (m) return shadow_of(m);
     m = GetModuleHandleA(n);
+    if (!m && n && g_homen) { char t[MAX_PATH]; if (twin_path(n, t)) m = GetModuleHandleA(t); }
     if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
@@ -3780,6 +3908,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         char a[MAX_PATH]; int i; DWORD e = GetLastError();
         for (i = 0; n[i] && i < MAX_PATH - 1; i++) a[i] = (char)(n[i] < 0x80 ? n[i] : '_');
         a[i] = 0;
+        if (g_homen) { char t[MAX_PATH]; if (twin_path(a, t) && (m = GetModuleHandleA(t)) != NULL) return m; }
         m = alias_module(a);
         if (!m && !n[i]) m = lfn_module(a);
         if (!m && !n[i]) m = api_set_module(a);
@@ -4823,10 +4952,24 @@ BOOL WINAPI rexc_GetClassInfoA(HINSTANCE i, LPCSTR n, LPWNDCLASSA c) { typedef B
 BOOL WINAPI rexc_GetClassInfoExW(HINSTANCE i, LPCWSTR n, LPWNDCLASSEXW c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, LPWNDCLASSEXW); static P f; if (!f) f = (P)cc_next("GetClassInfoExW"); return f ? f(RexCcInst(i, n, 1), n, c) : FALSE; }
 BOOL WINAPI rexc_GetClassInfoExA(HINSTANCE i, LPCSTR n, LPWNDCLASSEXA c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, LPWNDCLASSEXA); static P f; if (!f) f = (P)cc_next("GetClassInfoExA"); return f ? f(RexCcInst(i, n, 0), n, c) : FALSE; }
 
+/* REX_TRACE_WIN=1 with REX_TRACE: every window a program makes, whose class it is, its procedure */
+static HWND winlog(HWND w, const void *cls, int wide, HINSTANCE asked, HINSTANCE inst)
+{
+    static int on = -1; char c[80], d[180], v[4]; DWORD e = GetLastError(); int i;
+    if (on < 0) on = GetEnvironmentVariableA("REX_TRACE_WIN", v, sizeof v) > 0;
+    if (!on) return w;
+    if (!((ULONG_PTR)cls >> 16)) wsprintfA(c, "#%lu", (DWORD)(ULONG_PTR)cls);
+    else for (i = 0; i < 79; i++) if ((c[i] = wide ? (char)((const WCHAR *)cls)[i] : ((const char *)cls)[i]) == 0) break;
+    c[79] = 0;
+    wsprintfA(d, "%s for %08lx as %08lx, class of %08lx, procedure %08lx, parent %08lx", c, (DWORD)(ULONG_PTR)asked, (DWORD)(ULONG_PTR)inst, w ? GetClassLongA(w, -16 /* GCL_HMODULE */) : 0, w ? (DWORD)GetWindowLongA(w, -4 /* GWL_WNDPROC */) : 0, w ? (DWORD)(ULONG_PTR)GetParent(w) : 0);
+    SetLastError(e); rexc_trace("window", d, (DWORD)(ULONG_PTR)w, (DWORD)g_nccls);
+    SetLastError(e);
+    return w;
+}
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
-    static REX_CWW real = NULL;
+    static REX_CWW real = NULL; HINSTANCE asked = inst;
     if (!real) real = (REX_CWW)user32_fn("CreateWindowExW", 1);
     if (g_nccls) inst = RexCcInst(inst, cls, 1);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -4844,14 +4987,14 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
             else { ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
-            return r;
+            return winlog(r, cls, 1, asked, inst);
         }
     }
 }
 HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
-    static REX_CWA real = NULL;
+    static REX_CWA real = NULL; HINSTANCE asked = inst;
     if (!real) real = (REX_CWA)user32_fn("CreateWindowExA", 0);
     if (g_nccls) inst = RexCcInst(inst, cls, 0);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -4868,7 +5011,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (r) { ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
-            return r;
+            return winlog(r, cls, 0, asked, inst);
         }
     }
 }
@@ -5359,6 +5502,8 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "LoadLibraryExA",          (FARPROC)rexc_LoadLibraryExA },
     { "GetModuleHandleA",        (FARPROC)rexc_GetModuleHandleA },
     { "GetModuleHandleW",        (FARPROC)rexc_GetModuleHandleW },
+    { "GetModuleFileNameA",      (FARPROC)rexc_GetModuleFileNameA },
+    { "GetModuleFileNameW",      (FARPROC)rexc_GetModuleFileNameW },
     { "FreeLibrary",             (FARPROC)rexc_FreeLibrary },
     { "LoadLibraryExW",          (FARPROC)rexc_LoadLibraryExW },
     { "LoadLibraryA",            (FARPROC)rexc_LoadLibraryA },

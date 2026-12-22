@@ -271,11 +271,12 @@ REXAPI BOOL WINAPI rex_GetFileSizeEx(HANDLE h, PLARGE_INTEGER sz)
     sz->LowPart = lo; sz->HighPart = (LONG)hi;
     return TRUE;
 }
+DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how);
 REXAPI BOOL WINAPI
 rex_SetFilePointerEx(HANDLE h, LARGE_INTEGER mv, PLARGE_INTEGER newp, DWORD method)
 {
     LONG hi = mv.HighPart;
-    DWORD lo = SetFilePointer(h, mv.LowPart, &hi, method);
+    DWORD lo = rex_SetFilePointer(h, (LONG)mv.LowPart, &hi, method);     /* (shimapi26.c: a disk on 9x) */
     if (lo == INVALID_SET_FILE_POINTER && GetLastError() != NO_ERROR) return FALSE;
     if (newp) { newp->LowPart = lo; newp->HighPart = hi; }
     return TRUE;

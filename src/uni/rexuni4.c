@@ -14,6 +14,8 @@
 #include <string.h>
 #include "rex.h"
 #include "rexlegacy.h"
+#include "unitrace.h"
+#include "uniface.h"
 
 #define U
 
@@ -114,6 +116,8 @@ static BYTE *fit_dlg(const BYTE *p, DWORD cb)
         w = skip4(w, e, NULL); w = skip4(w, e, &hit);
         if (w < e) w = (WCHAR *)((BYTE *)w + 2 + (ex ? *w : *w > 2 ? *w - 2 : 0));
     }
+    {   BYTE *g = rexface_dlg(hit ? c : p, cb);           /* a font this system does not have (uniface.h) */
+        if (g) { HeapFree(GetProcessHeap(), 0, c); return g; } }
     if (hit) return c;
     HeapFree(GetProcessHeap(), 0, c);
     return NULL;
@@ -171,7 +175,8 @@ LPARAM rexu5_dlgbegin(DLGPROC app, LPARAM lp);
 void rexu5_dlgend(LPARAM l);
 #define DLG_CALL(R, call, copy) { \
     R r; DWORD e; LPARAM c = proc ? rexu5_dlgbegin(proc, lp) : lp; DLGPROC p = proc ? (DLGPROC)rexu5_dlgthunk : NULL; \
-    r = call; e = GetLastError(); if (proc) rexu5_dlgend(c); free4(copy); SetLastError(e); return r; }
+    r = call; e = GetLastError(); if (!r || r == (R)-1) rex_note("dialog: none, or it ended with 0 or -1", "", (DWORD)(ULONG_PTR)r, (DWORD)(ULONG_PTR)par); \
+    if (proc) rexu5_dlgend(c); free4(copy); SetLastError(e); return r; }
 U INT_PTR WINAPI rexu_DialogBoxParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
 {
     char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; const BYTE *r4 = res4(h, n, (LPCSTR)RT_DIALOG, &cb); BYTE *f = fit_dlg(r4, cb);

@@ -311,3 +311,5 @@ FindTextW                                rexu_FindTextW
 ReplaceTextW                             rexu_ReplaceTextW
 PrintDlgW                                rexu_PrintDlgW
 PageSetupDlgW                            rexu_PageSetupDlgW
+EnumFontsW                               rexu_EnumFontsW
+GetEnhMetaFileDescriptionW               rexu_GetEnhMetaFileDescriptionW

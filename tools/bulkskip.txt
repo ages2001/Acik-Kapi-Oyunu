@@ -2345,7 +2345,6 @@ kernel32.dll   ResizePseudoConsole                          no prototype in the 
 kernel32.dll   ResolveDelayLoadedAPI                        no prototype in the headers
 kernel32.dll   ResolveDelayLoadsFromDll                     no prototype in the headers
 kernel32.dll   RestoreLastError                             no prototype in the headers
-kernel32.dll   RtlPcToFileHeader                            must work (not stubbed)
 kernel32.dll   RtlSecureZeroMemory                          must work (not stubbed)
 kernel32.dll   SetClientTimeZoneInformation                 no prototype in the headers
 kernel32.dll   SetComPlusPackageInstallStatus               no prototype in the headers

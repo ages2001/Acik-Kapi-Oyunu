@@ -19,6 +19,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "../uni/uniface.h"
 
 #define REXAPI
 static const WCHAR *const FIXED149[] = { L"Consolas", L"Lucida Console", L"Cascadia Mono", L"Cascadia Code", L"Andale Mono", L"Lucida Sans Typewriter", L"DejaVu Sans Mono", L"Monaco", L"Menlo", L"Courier Std", NULL };
@@ -89,7 +90,8 @@ REXAPI HFONT WINAPI rex_CreateFontIndirectA(const LOGFONTA *l)
     if (!f) return NULL;
     if (!l) return f(l);
     a = *l; a.lfFaceName[LF_FACESIZE - 1] = 0;
-    if (a.lfFaceName[0] && MultiByteToWideChar(CP_ACP, 0, a.lfFaceName, -1, n, LF_FACESIZE) && rexsh_face(n, (int)a.lfHeight, (int)a.lfWidth, a.lfPitchAndFamily, a.lfCharSet))
+    rexface_lf(&a);                                             /* Windows 9x */
+    if (!(GetVersion() & 0x80000000UL) && a.lfFaceName[0] && MultiByteToWideChar(CP_ACP, 0, a.lfFaceName, -1, n, LF_FACESIZE) && rexsh_face(n, (int)a.lfHeight, (int)a.lfWidth, a.lfPitchAndFamily, a.lfCharSet))
         WideCharToMultiByte(CP_ACP, 0, n, -1, a.lfFaceName, LF_FACESIZE, NULL, NULL);
     return f(&a);
 }

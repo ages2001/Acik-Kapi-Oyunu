@@ -30,6 +30,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "rex.h"
+#include "uniface.h"
 
 #define U
 
@@ -356,27 +357,38 @@ U LONG WINAPI rexu_RegEnumKeyExW(HKEY k, DWORD i, LPWSTR name, LPDWORD cname, LP
 U LONG WINAPI rexu_RegEnumValueW(HKEY k, DWORD i, LPWSTR name, LPDWORD cname, LPDWORD res,
                                  LPDWORD type, LPBYTE data, LPDWORD cdata)
 {
-    char a[MAX_PATH]; DWORD na = sizeof a, t = 0, nd = 0; LONG r;
-    BYTE *tmp = NULL;
+    char a[MAX_PATH * 2]; DWORD na, t = 0, nd = 0, need; LONG r; BYTE *tmp = NULL; int n, k2;
     (void)res;
-    if (data && cdata) { nd = *cdata; tmp = (BYTE *)LocalAlloc(LPTR, nd ? nd : 1); }
-    r = RegEnumValueA(k, i, a, &na, NULL, &t, tmp, tmp ? &nd : NULL);
+    if (data && !cdata) return ERROR_INVALID_PARAMETER;
+    for (n = 0; ; n++) {                                    /* the data is read whenever its size is asked for: text has another one in UTF-16 */
+        DWORD room = nd;
+        na = sizeof a;
+        r = RegEnumValueA(k, i, a, &na, NULL, &t, tmp, cdata ? &nd : NULL);
+        if (!cdata || (r != ERROR_SUCCESS && r != ERROR_MORE_DATA) || (tmp && r == ERROR_SUCCESS) || n == 4) break;
+        if (tmp) LocalFree(tmp);
+        if (nd <= room) nd = room * 2;
+        nd += 64; tmp = (BYTE *)LocalAlloc(LPTR, nd);
+        if (!tmp) return ERROR_OUTOFMEMORY;
+    }
     if (r == ERROR_SUCCESS) {
-        if (*cname <= na) r = ERROR_MORE_DATA;
-        else { aw(a, name, (int)*cname); *cname = (DWORD)wlen(name); }
+        k2 = MultiByteToWideChar(CP_ACP, 0, a, (int)na, NULL, 0);
+        if (*cname <= (DWORD)k2) r = ERROR_MORE_DATA;
+        else { if (k2) MultiByteToWideChar(CP_ACP, 0, a, (int)na, name, k2); name[k2] = 0; *cname = (DWORD)k2; }
         if (type) *type = t;
-        if (tmp && r == ERROR_SUCCESS) {
-            if (t == REG_SZ || t == REG_EXPAND_SZ || t == REG_MULTI_SZ) {
-                int wc = MultiByteToWideChar(CP_ACP, 0, (char *)tmp, (int)nd, NULL, 0);
-                if ((DWORD)wc * 2 > *cdata) { *cdata = (DWORD)wc * 2; r = ERROR_MORE_DATA; }
-                else { MultiByteToWideChar(CP_ACP, 0, (char *)tmp, (int)nd, (LPWSTR)data, wc); *cdata = (DWORD)wc * 2; }
-            } else { memcpy(data, tmp, nd); *cdata = nd; }
+        if (cdata) {
+            int text = t == REG_SZ || t == REG_EXPAND_SZ || t == REG_MULTI_SZ;
+            need = text && nd ? (DWORD)MultiByteToWideChar(CP_ACP, 0, (char *)tmp, (int)nd, NULL, 0) * 2 : nd;
+            if (data && r == ERROR_SUCCESS) {
+                if (*cdata < need) r = ERROR_MORE_DATA;
+                else if (text) { if (nd) MultiByteToWideChar(CP_ACP, 0, (char *)tmp, (int)nd, (LPWSTR)data, (int)(need / 2)); }
+                else memcpy(data, tmp, nd);
+            }
+            *cdata = need;
         }
     }
     if (tmp) LocalFree(tmp);
     return r;
 }
-
 U LONG WINAPI rexu_RegQueryInfoKeyW(HKEY k, LPWSTR cls, LPDWORD ccls, LPDWORD res, LPDWORD sk,
                                     LPDWORD msk, LPDWORD mcl, LPDWORD vals, LPDWORD mvn,
                                     LPDWORD mvl, LPDWORD sd, PFILETIME ft)
@@ -408,7 +420,7 @@ static void lf_w2a(const LOGFONTW *w, LOGFONTA *a)
     wa(w->lfFaceName, a->lfFaceName, LF_FACESIZE);
 }
 U HFONT WINAPI rexu_CreateFontIndirectW(const LOGFONTW *w)
-{ LOGFONTA a; if (!w) return NULL; lf_w2a(w, &a); return CreateFontIndirectA(&a); }
+{ LOGFONTA a; if (!w) return NULL; lf_w2a(w, &a); rexface_lf(&a); return CreateFontIndirectA(&a); }
 
 U BOOL WINAPI rexu_GetTextExtentPoint32W(HDC dc, LPCWSTR s, int n, LPSIZE sz)
 {

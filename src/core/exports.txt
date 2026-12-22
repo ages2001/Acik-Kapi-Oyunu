@@ -24,6 +24,8 @@ GetNamedSecurityInfoW rexc_GetNamedSecurityInfoW
 LoadLibraryExA rexc_LoadLibraryExA
 GetModuleHandleA rexc_GetModuleHandleA
 GetModuleHandleW rexc_GetModuleHandleW
+GetModuleFileNameA           rexc_GetModuleFileNameA
+GetModuleFileNameW           rexc_GetModuleFileNameW
 FreeLibrary rexc_FreeLibrary
 LoadLibraryExW rexc_LoadLibraryExW
 LoadLibraryA rexc_LoadLibraryA

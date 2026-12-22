@@ -19,7 +19,9 @@ says otherwise.
 | **A page of an image without the WRITE flag is read from the file again when it was thrown out.** An import table in such a page loses its bindings: a call then jumps to the address of the function's name (Notepad++ 8.9.9.1 ended in a stack fault in KERNEL32 minutes after its start). | Sections with import tables are made writable (`rexpe_iat_writable`, `src/common/rexfit.h`). |
 | Resource numbers of 8000h and more are not found. | Lowered in the file (`rexpe_low_resids`), and asked for both ways. |
 | The exception dispatcher cannot make the stack longer: a first touch of a new stack page inside a fault handler ends the program. | EXE files get 256 KB of stack at once (`rexpe_stack_commit`), threads 128 KB. |
-| KERNEL32's GetProcAddress refuses KERNEL32's own ordinals; NTDLL.DLL exports about 40 functions. | Export tables are read directly where a number is needed; REXSHIM has the NTDLL functions programs import (batch 242). |
+| KERNEL32's GetProcAddress refuses KERNEL32's own ordinals; NTDLL.DLL exports about 40 functions. | Export tables are read directly where a number is needed; REXSHIM has the NTDLL functions programs import (batches 242 and 244). |
+| The start code of a program packed with UPX calls ExitProcess when one of its imports is missing: the program ends without a word (Rufus 4.16, seven functions of NTDLL). | The functions are there (batch 244). |
+| Programs linked with the Microsoft Layer for Unicode load `UNICOWS.DLL` when the system is based on DOS, and end or fail where it is missing (Everything 1.4). | REXCORE answers for that name with REXUNI.DLL. |
 
 ## Critical sections
 
@@ -60,6 +62,40 @@ GetCommandLineW, lstrlenW.
 
 ETO_GLYPH_INDEX with a bitmap font (MS Sans Serif) draws both bytes of each
 index, a bar after every letter; REXUNI draws such text by character.
+
+* **Buffers.** The registry's functions and the ANSI side of controls are asked
+  with buffers of the right size: a value's size can be asked without a buffer,
+  REG_MULTI_SZ is converted, and a control writes a text only when the mask of
+  the item says so (`rexuni5.c`).
+
+## Fonts
+
+WIN.INI's `[FontSubstitutes]` has five names: Helv, Tms Rmn, Times, Helvetica
+and MS Shell Dlg. For any other font that is not there - "MS Shell Dlg 2",
+Tahoma, Segoe UI, Consolas ... - the font mapper takes the bold **System** font,
+and a dialog, which is measured by its font, becomes half as wide again.
+`src/uni/uniface.h` names the nearest font Windows 95 has: MS Sans Serif in the
+sizes it has, Arial above and below them, Courier New, Times New Roman. The
+user's own substitutes come first, and nothing is written to WIN.INI.
+
+## Controls, menus, dialogs
+
+* **Two sets of common controls** live in one process: the system's COMCTL32
+  4.00, which COMDLG32 and SHELL32 use, and the ones REX puts beside a program.
+  Their window classes have the same names. When REX's replaced the system's
+  for the whole process, the file dialog did not come up or stopped the machine
+  (blue screen). Each module gets the class it is bound to.
+* Menu functions of Windows 98 (MIIM_FTYPE, MIIM_STRING, MIIM_BITMAP, a
+  MENUITEMINFO of 48 bytes) are refused with error 87; the menu loader turns
+  characters the code page lacks into "_".
+* DrawText with DT_CENTER and a text wider than its rectangle starts left of it.
+* COMDLG32 lays the program's child dialog (hook and template) over the whole
+  file dialog, and moves the controls in it down by the height of the standard
+  ones. Its string 257 is the question before a file is overwritten, 396 the
+  one about a read-only file, both in the system's language.
+* SHELL32: ShellExecuteW is a stub, ShellExecuteExW is missing;
+  SHBrowseForFolder and SHGetPathFromIDList have no *W form.
+* There are no `\\.\PhysicalDriveN` devices.
 
 ## Pictures
 
@@ -109,3 +145,9 @@ progress window after 1.5 seconds (`src/common/rexprog.h`).
   that executes HLT from `Call_When_Idle` brings an idle guest from a full
   processor share to 6 %. It belongs to the test machine, not to REX.
 * The hard disk driver moves 512 bytes per operation (PIO).
+* QEMU with `aio=io_uring`: an interrupt of the disk is lost sooner or later, and
+  Windows 95 waits for it for ever (the drive is idle, no interrupt is pending,
+  the kernel waits for a page). `aio=threads` is right for it.
+* A CD-ROM drive on the disk's own IDE channel: the interrupt handler of
+  ESDI_506.PDR returns with its stack four bytes off under heavy load, and the
+  system writes into DOS memory. The machine for tests runs without one.

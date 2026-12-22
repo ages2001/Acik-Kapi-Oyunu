@@ -111,9 +111,11 @@ REXAPI LONG WINAPI rex_NtQueryInformationThread(HANDLE h, int cls, PVOID buf, UL
     }
     return S_CLASS232;
 }
+LONG rexsh_ntsetthread244(HANDLE t, ULONG cls, PVOID b, ULONG n);                     /* the systems based on DOS */
 REXAPI LONG WINAPI rex_NtSetInformationThread(HANDLE h, int cls, PVOID buf, ULONG len)
 {
     PST232 f = (PST232)rexl_proc("NTDLL.DLL", "NtSetInformationThread"); QT232 q = (QT232)rexl_proc("NTDLL.DLL", "NtQueryInformationThread"); TB232 b; LONG st; ULONG n, v; DWORD tid;
+    if (!f && (GetVersion() & 0x80000000UL)) return rexsh_ntsetthread244(h, (ULONG)cls, buf, len);
     if (!f || !q) return (LONG)0xC0000002L;
     st = f(h, cls, buf, len); if (st != S_CLASS232 || cls < 8) return st;
     memset(&b, 0, sizeof b); st = q(h, 0, &b, sizeof b, &n); if (st < 0) return st;

@@ -65,6 +65,7 @@ static const char *const REX_UNI_APIS[] = {
     "GetFileVersionInfoSizeW", "GetFileVersionInfoW", "VerQueryValueW", "IsWindowUnicode", "CreateMDIWindowW",
     "SendMessageCallbackW", "CallMsgFilterW", "CallNextHookEx", "GetOpenFileNameW", "GetSaveFileNameW",
     "GetFileTitleW", "ChooseFontW", "ChooseColorW", "FindTextW", "ReplaceTextW", "PrintDlgW", "PageSetupDlgW",
+    "EnumFontsW", "GetEnhMetaFileDescriptionW",
     0
 };
 #define REX_UNI_API_COUNT (int)(sizeof(REX_UNI_APIS)/sizeof(REX_UNI_APIS[0]) - 1)

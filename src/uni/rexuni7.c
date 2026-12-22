@@ -24,6 +24,7 @@
 #include <string.h>
 #include "rexggo.h"
 #include "rex.h"
+#include "uniface.h"
 
 #define U
 
@@ -287,8 +288,8 @@ static void lfw2a(const LOGFONTW *w, LOGFONTA *a)
 U HFONT WINAPI rexu_CreateFontW(int h, int w, int e, int o, int wt, DWORD it, DWORD ul, DWORD so, DWORD cs,
                                 DWORD op, DWORD cp, DWORD q, DWORD pf, LPCWSTR face)
 {
-    char f[LF_FACESIZE];
-    return CreateFontA(h, w, e, o, wt, it, ul, so, cs, op, cp, q, pf, wa7(face, f, sizeof f));
+    char f[LF_FACESIZE]; const char *a = wa7(face, f, sizeof f), *n = a ? rexface_for(a, h, e != 0 || w != 0, (BYTE)pf, (BYTE)cs) : NULL;      /* (uniface.h) */
+    return CreateFontA(h, w, e, o, wt, it, ul, so, cs, op, cp, q, pf, n ? n : a);
 }
 U int WINAPI rexu_GetObjectW(HANDLE h, int cb, LPVOID out)
 {
@@ -421,6 +422,30 @@ U int WINAPI rexu_EnumFontFamiliesW(HDC dc, LPCWSTR fam, RX7_FEW fn, LPARAM lp)
     char f[LF_FACESIZE]; RX7_FE c;
     c.fn = fn; c.lp = lp;
     return EnumFontFamiliesA(dc, fam ? wa7(fam, f, sizeof f) : NULL, (FONTENUMPROCA)fe7, (LPARAM)&c);
+}
+static int CALLBACK fo7(const LOGFONTA *lf, const TEXTMETRICA *tm, DWORD type, LPARAM p)      /* EnumFonts: the plain structures */
+{
+    RX7_FE *c = (RX7_FE *)p; LOGFONTW l; TEXTMETRICW t;
+    memset(&l, 0, sizeof l); memset(&t, 0, sizeof t); lfa2w(lf, &l); tma2w(tm, &t);
+    return c->fn(&l, &t, type, c->lp);
+}
+U int WINAPI rexu_EnumFontsW(HDC dc, LPCWSTR face, RX7_FEW fn, LPARAM lp)
+{
+    char f[LF_FACESIZE]; RX7_FE c;
+    c.fn = fn; c.lp = lp;
+    return EnumFontsA(dc, face ? wa7(face, f, sizeof f) : NULL, (FONTENUMPROCA)fo7, (LPARAM)&c);
+}
+U UINT WINAPI rexu_GetEnhMetaFileDescriptionW(HENHMETAFILE h, UINT n, LPWSTR out)      /* "program\0title\0\0" */
+{
+    UINT k = GetEnhMetaFileDescriptionA(h, 0, NULL), w; char *a;
+    if (!k || k == GDI_ERROR) return k;
+    a = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, k + 2);
+    if (!a) return GDI_ERROR;
+    k = GetEnhMetaFileDescriptionA(h, k, a);
+    w = k ? (UINT)MultiByteToWideChar(CP_ACP, 0, a, (int)k, NULL, 0) : 0;
+    if (out && n && w) { if (w > n) { MultiByteToWideChar(CP_ACP, 0, a, (int)n, out, (int)n); w = n; } else MultiByteToWideChar(CP_ACP, 0, a, (int)k, out, (int)n); }
+    HeapFree(GetProcessHeap(), 0, a);
+    return w;
 }
 /* DEVMODEW -> DEVMODEA: names narrowed, the fields between them copied */
 static DEVMODEA *dm7(const DEVMODEW *w, DEVMODEA *a)

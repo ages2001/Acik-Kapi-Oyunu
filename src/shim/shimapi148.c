@@ -320,6 +320,7 @@ int rexsh_fback_override(const char *name)
                                      "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA",
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     int i;
+    if (GetVersion() & 0x80000000UL) return !rexl_ncmp(name, "CreateFontIndirectA") || !rexl_ncmp(name, "CreateFontA");      /* Tahoma and the like on Windows 9x (../uni/uniface.h; the *W ones are REXUNI's) */
     if (!nt3_148()) return 0;
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(name, n[i])) return 1;
     return 0;

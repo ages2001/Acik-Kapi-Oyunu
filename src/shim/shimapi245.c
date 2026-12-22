@@ -1,0 +1,476 @@
+/*
+ * shimapi245.c - RetroExtender shim, batch 245: disks and drives as devices on
+ *                the systems based on DOS (Windows 95, 98, ME)
+ * by ages2001
+ *
+ * On Windows NT a disk is a file: "\\.\PhysicalDrive0" is opened, read by
+ * sectors, and asked for its geometry, partitions and name with
+ * DeviceIoControl; a volume is "\\.\C:".  Windows 95 has neither name, and
+ * every disk tool lists no disk at all (BOOTICE 1.3.4, measured).  What it has:
+ *
+ *   hard disks       the BIOS disk services (Int 13h), which the protected
+ *       mode drivers of Windows answer.  VWIN32's documented door to them is
+ *       for floppy disks only; the system's DPMI services take a call for any
+ *       disk (KERNEL32 function 1 is the system's own way there), with a
+ *       buffer in DOS memory
+ *   drive letters    Int 25h / 26h, and Int 21h function 7305h for FAT32,
+ *       through VWIN32, into the program's memory
+ *   writing          only under a volume lock (Int 21h function 440Dh, codes
+ *       4Bh / 6Bh for a disk, 4Ah / 6Ah for a drive): taken for each write in
+ *       the three steps the system asks for, and given back after it
+ *   names            the registry entries of the devices present (shimapi26.c)
+ *   S.M.A.R.T.       SMARTVSD.VXD, where the system has it (Windows 98): the
+ *       same control codes as on Windows NT.  Without it: "not supported".
+ *
+ * A disk's handle is one of VWIN32's, remembered here with the position and
+ * the size.  Reads and writes are whole sectors, as on Windows NT.
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#define REXSH_NO_DEVPATH
+#include "shimhost.h"
+#include "rexlegacy.h"
+
+LONG g_dk245n;                                             /* disk handles open: 0 for almost every program (shimapi26.c asks first) */
+#ifdef _WIN64
+int rexsh_dk9_open(const char *f, DWORD acc, HANDLE *h) { (void)f; (void)acc; (void)h; return 0; }
+void rexsh_dk9_volume(HANDLE h, char letter, DWORD acc) { (void)h; (void)letter; (void)acc; }
+int rexsh_dk9_rw(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *ov, int write, BOOL *r) { (void)h; (void)b; (void)n; (void)got; (void)ov; (void)write; (void)r; return 0; }
+int rexsh_dk9_seek(HANDLE h, LONGLONG off, DWORD how, LONGLONG *now, BOOL *r) { (void)h; (void)off; (void)how; (void)now; (void)r; return 0; }
+int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r) { (void)h; (void)code; (void)in; (void)ni; (void)out; (void)no; (void)ret; (void)r; return 0; }
+void rexsh_dk9_close(HANDLE h) { (void)h; }
+void rexsh_dk9_exit(void) { }
+#else
+BOOL rexsh_vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret);      /* shimapi26.c */
+
+typedef struct { DWORD ebx, edx, ecx, eax, edi, esi, flags; } DIOC245;
+#pragma pack(1)
+typedef struct { DWORD edi, esi, ebp, res, ebx, edx, ecx, eax; WORD fl, es, ds, fs, gs, ip, cs, sp, ss; } RM245;
+typedef struct { BYTE size, res; WORD n, off, seg; DWORD lo, hi; } DAP245;
+typedef struct { DWORD s; WORD n; void *p; } PKT245;                      /* Int 25h's packet */
+#pragma pack()
+typedef struct {
+    HANDLE h; int kind;                                                   /* 1 a hard disk (unit 80h ...), 2 a drive (unit 0 = A:) */
+    int unit, ext, fat32; DWORD acc, bps, heads, secs, locked; LONGLONG pos, size;     /* size in bytes; ext: Int 13h functions 42h - 48h */
+} DK245;
+#define MAX245 32
+static DK245 g_dk[MAX245];
+static CRITICAL_SECTION g_cs; static LONG g_csi;
+#define IN245  { rexl_cs_once(&g_csi, &g_cs); EnterCriticalSection(&g_cs); }
+#define OUT245 LeaveCriticalSection(&g_cs);
+
+/* ---- the system's DPMI services --------------------------------------------------------- */
+static FARPROC g_vx; static DWORD g_a, g_b, g_c, g_d, g_si, g_di, g_cf, g_spv; static int g_ask;
+static WORD g_seg, g_sel; static BYTE *g_lin; static void *g_w16;
+#define BUF245 0x4000UL                                                   /* 32 sectors a time */
+static FARPROC k32_245(DWORD n)
+{
+    BYTE *b = (BYTE *)(GetModuleHandleA)("KERNEL32.DLL"); DWORD *d, a; IMAGE_EXPORT_DIRECTORY *x;
+    if (!b) return NULL;
+    d = &((IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.DataDirectory[0].VirtualAddress;
+    if (!d[0]) return NULL;
+    x = (IMAGE_EXPORT_DIRECTORY *)(b + d[0]);
+    if (n < x->Base || n - x->Base >= x->NumberOfFunctions) return NULL;
+    a = ((DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfFunctions))[n - x->Base];
+    return a ? (FARPROC)(b + a) : NULL;
+}
+/* Int 31h with the registers in g_a ...: VWIN32's service 29h (device 2Ah) */
+#if defined(__WATCOMC__)
+static void int31(void)
+{
+    _asm {
+        pushad
+        push es
+        mov g_spv, esp
+        mov ebx, g_b
+        mov edx, g_d
+        mov esi, g_si
+        mov edi, g_di
+        push g_c
+        push g_a
+        push 002A0029h
+        call dword ptr g_vx
+        mov esp, g_spv
+        mov g_a, eax
+        mov g_b, ebx
+        mov g_c, ecx
+        mov g_d, edx
+        mov g_si, esi
+        mov g_di, edi
+        mov eax, 0
+        adc eax, 0
+        mov g_cf, eax
+        pop es
+        popad
+    }
+}
+#else
+static void int31(void) { g_cf = 1; }                                     /* (the compile check with another compiler) */
+#endif
+/* the lock of the 16-bit half of Windows, as a call into 16-bit code has it */
+static void w16_245(int in)
+{
+    typedef void (WINAPI *GL)(void **); typedef void (WINAPI *SL)(void *); GL gl; SL f;
+    if (!g_w16) { gl = (GL)k32_245(93); if (gl) gl(&g_w16); }
+    f = g_w16 ? (SL)k32_245(in ? 97 : 98) : NULL;
+    if (f) f(g_w16);
+}
+static int ready245(void)
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4) return 0;           /* (Windows 3.1 has no such door) */
+    if (g_lin) return 1;
+    if (!g_ask) { g_ask = 1; g_vx = k32_245(1); }
+    if (!g_vx) return 0;
+    w16_245(1);
+    g_a = 0x0100; g_b = BUF245 / 16 + 2; g_c = g_d = g_si = g_di = 0; int31();      /* DOS memory */
+    w16_245(0);
+    if (g_cf || !(g_a & 0xFFFF)) { rexsh_trace("disks: no DOS memory", "", g_a, g_cf); return 0; }
+    g_seg = (WORD)g_a; g_sel = (WORD)g_d; g_lin = (BYTE *)((DWORD)g_seg << 4);
+    return 1;
+}
+static void gone245(void)
+{
+    if (!g_lin) return;
+    w16_245(1); g_a = 0x0101; g_d = g_sel; g_b = g_c = g_si = g_di = 0; int31(); w16_245(0);
+    g_lin = NULL; g_seg = g_sel = 0;
+}
+/* Int 13h: 1 done, 0 refused (the disk's error in AH) */
+static int i13(RM245 *r)
+{
+    r->fl = 0x202; r->ss = r->sp = 0; r->res = 0;
+    w16_245(1);
+    g_a = 0x0300; g_b = 0x13; g_c = g_d = g_si = 0; g_di = (DWORD)r; int31();
+    w16_245(0);
+    return !g_cf && !(r->fl & 1);
+}
+static HANDLE vw245(void) { return (CreateFileA)("\\\\.\\vwin32", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL); }
+static int dioc245(HANDLE h, DWORD code, DIOC245 *r)
+{
+    DWORD cb = 0; r->flags = 1;
+    return (DeviceIoControl)(h, code, r, sizeof *r, r, sizeof *r, &cb, NULL) && !(r->flags & 1);
+}
+
+/* ---- sectors --------------------------------------------------------------------------------- */
+static int disk_rw(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)    /* N sectors, at most BUF245 / 512 */
+{
+    RM245 r; DWORD s = (DWORD)at; int try_;
+    if (write) memcpy(g_lin, b, n * 512);
+    for (try_ = 0; try_ < 2; try_++) {
+        memset(&r, 0, sizeof r); r.edx = (DWORD)d->unit;
+        if (s + n <= 1024UL * d->heads * d->secs && !(at >> 32)) {         /* what the first BIOS reaches: by cylinder, head and sector */
+            DWORD c = s / (d->heads * d->secs), h = s / d->secs % d->heads, k = s % d->secs + 1;
+            r.eax = (write ? 0x0300UL : 0x0200UL) | n; r.ecx = (c & 0xFF) << 8 | (c >> 2 & 0xC0) | k; r.edx |= h << 8; r.es = g_seg;
+        } else {
+            DAP245 *p = (DAP245 *)(g_lin + BUF245);
+            if (!d->ext) return 0;
+            memset(p, 0, sizeof *p); p->size = sizeof *p; p->n = (WORD)n; p->seg = g_seg; p->lo = s; p->hi = (DWORD)(at >> 32);
+            r.eax = write ? 0x4300UL : 0x4200UL; r.ds = g_seg; r.esi = BUF245;
+        }
+        if (i13(&r)) { if (!write) memcpy(b, g_lin, n * 512); return 1; }
+        rexsh_trace(write ? "disk: Int 13h does not write" : "disk: Int 13h does not read", "", s, r.eax & 0xFFFF);
+        memset(&r, 0, sizeof r); r.edx = (DWORD)d->unit; i13(&r);          /* the disk is reset, once more */
+    }
+    return 0;
+}
+static int drive_rw(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)
+{
+    PKT245 p; DIOC245 r;
+    p.s = (DWORD)at; p.n = (WORD)n; p.p = b; memset(&r, 0, sizeof r); r.ebx = (DWORD)&p;
+    if (d->fat32) { r.eax = 0x7305; r.ecx = 0xFFFF; r.edx = (DWORD)d->unit + 1; r.esi = write ? 1 : 0; if (dioc245(d->h, 6, &r)) return 1; memset(&r, 0, sizeof r); r.ebx = (DWORD)&p; }
+    r.eax = (DWORD)d->unit; r.ecx = 0xFFFF;
+    if (dioc245(d->h, write ? 3 : 2, &r)) return 1;
+    if (!d->fat32) { memset(&r, 0, sizeof r); r.ebx = (DWORD)&p; r.eax = 0x7305; r.ecx = 0xFFFF; r.edx = (DWORD)d->unit + 1; r.esi = write ? 1 : 0; if (dioc245(d->h, 6, &r)) { d->fat32 = 1; return 1; } }
+    rexsh_trace(write ? "drive: Int 26h does not write" : "drive: Int 25h does not read", "", (DWORD)at, r.eax & 0xFFFF);
+    return 0;
+}
+/* The volume lock: levels 1, 2 and 3 for a write (level 0, for the program's own
+ * FSCTL_LOCK_VOLUME, fails while a file is open, as on Windows NT). */
+static int lock245(DK245 *d, int level, int on)
+{
+    DIOC245 r; int fat32;
+    for (fat32 = 1; fat32 >= 0; fat32--) {                                 /* 48h: the systems that know FAT32 */
+        memset(&r, 0, sizeof r); r.eax = 0x440D; r.ecx = (fat32 ? 0x4800UL : 0x0800UL) | (d->kind == 1 ? 0x4BUL : 0x4AUL) | (on ? 0 : 0x20UL);
+        r.ebx = (DWORD)level << 8 | (d->kind == 1 ? (DWORD)d->unit : (DWORD)d->unit + 1); r.edx = on && level == 1 ? 1 : 0;
+        if (dioc245(d->h, 1, &r)) return 1;
+    }
+    if (on) rexsh_trace("disk: the volume lock was refused", "", (DWORD)level, r.eax & 0xFFFF);
+    return 0;
+}
+static int sectors245(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)
+{
+    DWORD k, most = BUF245 / d->bps; int lv = 0, ok = 1;
+    if (write && !d->locked) for (lv = 1; lv <= 3; lv++) if (!lock245(d, lv, 1)) { while (--lv > 0) lock245(d, lv, 0); SetLastError(ERROR_ACCESS_DENIED); return 0; }
+    while (ok && n) {
+        k = n > most ? most : n;
+        ok = d->kind == 1 ? disk_rw(d, at, k, b, write) : drive_rw(d, at, k, b, write);
+        at += k; b += k * d->bps; n -= k;
+    }
+    if (write && !d->locked) for (lv = 3; lv > 0; lv--) lock245(d, lv, 0);
+    if (!ok) SetLastError(write ? ERROR_WRITE_FAULT : ERROR_READ_FAULT);
+    return ok;
+}
+
+/* ---- what is there -------------------------------------------------------------------------------- */
+static int disks245(void)                                                  /* hard disks, 0 none */
+{
+    RM245 r; memset(&r, 0, sizeof r); r.eax = 0x0800; r.edx = 0x80;
+    return i13(&r) ? (int)(r.edx & 0xFF) : 0;
+}
+static int facts245(DK245 *d)                                              /* geometry and size of a disk */
+{
+    RM245 r; BYTE *p = g_lin; LONGLONG n = 0;
+    memset(&r, 0, sizeof r); r.eax = 0x0800; r.edx = (DWORD)d->unit;
+    if (!i13(&r) || (r.edx & 0xFF) <= (DWORD)(d->unit - 0x80)) return 0;
+    d->bps = 512; d->heads = (r.edx >> 8 & 0xFF) + 1; d->secs = r.ecx & 0x3F; if (!d->secs) return 0;
+    n = ((LONGLONG)((r.ecx >> 8 & 0xFF) | (r.ecx & 0xC0) << 2) + 1) * d->heads * d->secs;
+    memset(&r, 0, sizeof r); r.eax = 0x4100; r.ebx = 0x55AA; r.edx = (DWORD)d->unit;
+    d->ext = i13(&r) && (r.ebx & 0xFFFF) == 0xAA55 && (r.ecx & 1);
+    if (d->ext) {
+        memset(p, 0, 66); *(WORD *)p = 26; memset(&r, 0, sizeof r); r.eax = 0x4800; r.edx = (DWORD)d->unit; r.ds = g_seg;
+        if (i13(&r) && *(LONGLONG *)(p + 16) > 0) { d->size = *(LONGLONG *)(p + 16) * 512; return 1; }
+    }
+    memset(&r, 0, sizeof r); r.eax = 0x1500; r.edx = (DWORD)d->unit;       /* the number of sectors, the older question */
+    if (i13(&r) && (r.eax >> 8 & 0xFF) == 3) { LONGLONG m = (LONGLONG)(r.ecx & 0xFFFF) << 16 | (r.edx & 0xFFFF); if (m > n) n = m; }
+    d->size = n * 512;
+    return 1;
+}
+static int number245(const char *f)                                       /* "\\.\PhysicalDriveN": N, else -1 */
+{
+    static const char P[] = "\\\\.\\PhysicalDrive"; int n = 0, i = (int)sizeof P - 1;
+    if (!f || rexl_strnicmp(f, P, (size_t)i) || !f[i]) return -1;
+    for (; f[i] >= '0' && f[i] <= '9'; i++) n = n * 10 + f[i] - '0';
+    return f[i] || n > 99 ? -1 : n;
+}
+static DK245 *find245(HANDLE h) { int i; if (h && g_dk245n) for (i = 0; i < MAX245; i++) if (g_dk[i].h == h) return &g_dk[i]; return NULL; }
+static DK245 *new245(void) { int i; for (i = 0; i < MAX245; i++) if (!g_dk[i].h) { memset(&g_dk[i], 0, sizeof g_dk[i]); return &g_dk[i]; } return NULL; }
+/* 1: the name is a disk's; *h the handle, or INVALID_HANDLE_VALUE with the error set */
+int rexsh_dk9_open(const char *f, DWORD acc, HANDLE *h)
+{
+    int n = number245(f); DK245 *d, t; DWORD e = ERROR_FILE_NOT_FOUND;
+    if (n < 0) return 0;
+    *h = INVALID_HANDLE_VALUE;
+    IN245
+    if (ready245()) {
+        memset(&t, 0, sizeof t); t.kind = 1; t.unit = 0x80 + n; t.acc = acc;
+        if (n < disks245() && facts245(&t)) {
+            d = new245(); e = ERROR_TOO_MANY_OPEN_FILES;
+            if (d) { t.h = vw245(); if (t.h != INVALID_HANDLE_VALUE) { *d = t; *h = t.h; InterlockedIncrement(&g_dk245n); e = 0; } else e = GetLastError(); }
+        }
+        if (!g_dk245n) gone245();
+    }
+    OUT245
+    rexsh_trace(e ? "disk: not opened" : "disk opened", f, e ? 0 : (DWORD)(ULONG_PTR)*h, e ? e : t.secs);
+    SetLastError(e);
+    return 1;
+}
+/* "\\.\X:", which shimapi26.c has opened */
+void rexsh_dk9_volume(HANDLE h, char letter, DWORD acc)
+{
+    DK245 *d; BYTE b[4096]; char root[4]; DWORD sc = 0, bs = 0, fr = 0, all = 0;
+    root[0] = letter; root[1] = ':'; root[2] = '\\'; root[3] = 0;
+    IN245
+    d = new245();
+    if (d) {
+        d->h = h; d->kind = 2; d->unit = (letter | 32) - 'a'; d->acc = acc; d->bps = 512; InterlockedIncrement(&g_dk245n);
+        if (GetDriveTypeA(root) == DRIVE_CDROM) { d->bps = 2048; if (GetDiskFreeSpaceA(root, &sc, &bs, &fr, &all)) d->size = (LONGLONG)all * sc * bs; d->secs = 32; d->heads = 64; }
+        else if (drive_rw(d, 0, 1, b, 0) && (b[0] == 0xEB || b[0] == 0xE9)) {      /* the boot sector says how large it is */
+            DWORD n = *(WORD *)(b + 19); if (!n) n = *(DWORD *)(b + 32);
+            if (*(WORD *)(b + 11) >= 128 && *(WORD *)(b + 11) <= 4096) d->bps = *(WORD *)(b + 11);
+            d->secs = *(WORD *)(b + 24); d->heads = *(WORD *)(b + 26); d->size = (LONGLONG)n * d->bps; if (!*(WORD *)(b + 22)) d->fat32 = 1;
+        }
+        if (!d->secs) d->secs = 63;
+        if (!d->heads) d->heads = 255;
+    }
+    OUT245
+}
+void rexsh_dk9_close(HANDLE h)
+{
+    DK245 *d; DWORD e = GetLastError();
+    if (!g_dk245n) return;
+    IN245
+    d = find245(h);
+    if (d) { if (d->locked) lock245(d, 0, 0); d->h = NULL; if (!InterlockedDecrement(&g_dk245n)) gone245(); }
+    OUT245
+    SetLastError(e);
+}
+void rexsh_dk9_exit(void) { if (g_lin) gone245(); }                        /* the process ends */
+
+/* ---- reading, writing, the position ------------------------------------------------------------------ */
+int rexsh_dk9_rw(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *ov, int write, BOOL *r)
+{
+    DK245 *d; LONGLONG at; DWORD e = 0;
+    if (!g_dk245n) return 0;
+    IN245
+    d = find245(h);
+    if (!d) { OUT245 return 0; }
+    at = ov ? (LONGLONG)ov->OffsetHigh << 32 | ov->Offset : d->pos; if (got) *got = 0;
+    if (!(d->acc & (write ? GENERIC_WRITE : GENERIC_READ)) && !(d->acc & GENERIC_ALL)) e = ERROR_ACCESS_DENIED;
+    else if (n % d->bps || at % d->bps || at < 0) e = ERROR_INVALID_PARAMETER;
+    else if (d->size && at >= d->size && n) e = write ? ERROR_SECTOR_NOT_FOUND : ERROR_SECTOR_NOT_FOUND;
+    else {
+        if (d->size && at + n > d->size) n = (DWORD)(d->size - at);
+        if (n && !sectors245(d, at / d->bps, n / d->bps, (BYTE *)b, write)) e = GetLastError();
+        else { if (got) *got = n; d->pos = at + n; }
+    }
+    OUT245
+    if (ov) { ov->Internal = e ? 0xC0000001UL : 0; ov->InternalHigh = e ? 0 : n; if (ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1)); }
+    SetLastError(e); *r = !e;
+    return 1;
+}
+int rexsh_dk9_seek(HANDLE h, LONGLONG off, DWORD how, LONGLONG *now, BOOL *r)
+{
+    DK245 *d; LONGLONG p; DWORD e = 0;
+    if (!g_dk245n) return 0;
+    IN245
+    d = find245(h);
+    if (!d) { OUT245 return 0; }
+    p = how == FILE_BEGIN ? off : d->pos + off;
+    if (how == FILE_END) e = ERROR_INVALID_FUNCTION;                        /* a device has no end (as on Windows NT) */
+    else if (how > FILE_END) e = ERROR_INVALID_PARAMETER;
+    else if (p < 0) e = ERROR_NEGATIVE_SEEK;
+    else if (p % d->bps) e = ERROR_INVALID_PARAMETER;
+    else d->pos = p;
+    if (now) *now = d->pos;
+    OUT245
+    SetLastError(e); *r = !e;
+    return 1;
+}
+
+/* ---- partitions -------------------------------------------------------------------------------------------- */
+typedef struct { LONGLONG start, len; DWORD hidden, num; BYTE type, boot, rec, rewrite; DWORD pad; } PI245;      /* PARTITION_INFORMATION */
+static int extended245(int t) { return t == 5 || t == 0x0F || t == 0x85; }
+/* the primary table, then four entries for each link of the chain in the extended partition; numbers as Windows NT gives them */
+static int layout245(DK245 *d, PI245 *p, int max, DWORD *sig)
+{
+    BYTE b[512]; int n = 0, i, k, num = 1, deep = 0; LONGLONG ebr = 0, base = 0, next;
+    *sig = 0; memset(p, 0, sizeof *p * (size_t)max);
+    for (;;) {
+        if (n + 4 > max || !sectors245(d, ebr, 1, b, 0)) break;
+        if (b[510] != 0x55 || b[511] != 0xAA) break;
+        if (!ebr) *sig = *(DWORD *)(b + 0x1B8);
+        next = 0;
+        for (i = 0; i < 4; i++) {
+            const BYTE *e = b + 0x1BE + i * 16; DWORD s = *(const DWORD *)(e + 8), l = *(const DWORD *)(e + 12); int x = extended245(e[4]);
+            if (!e[4] || !l) continue;
+            if (ebr && x) { p[n + i].start = (base + s) * 512; next = base + s; }
+            else { p[n + i].start = (ebr + s) * 512; if (x) { base = s; next = s; } }
+            p[n + i].len = (LONGLONG)l * 512; p[n + i].hidden = s; p[n + i].type = e[4]; p[n + i].boot = (BYTE)(e[0] == 0x80);
+            p[n + i].rec = (BYTE)(!x && (e[4] == 1 || e[4] == 4 || e[4] == 6 || e[4] == 7 || e[4] == 0x0B || e[4] == 0x0C || e[4] == 0x0E));
+        }
+        n += 4; ebr = next;
+        if (!next || ++deep > 64) break;
+    }
+    for (k = 0; k < n; k++) if (p[k].type && !extended245(p[k].type)) p[k].num = (DWORD)num++;
+    return n;
+}
+/* the disk and the partition a drive letter is on: their first sectors are the same */
+static int where245(DK245 *v, DWORD *disk, PI245 *part)
+{
+    BYTE a[4096], b[512]; int i, k, n, c; DWORD sig; DK245 t; PI245 *p; int ok = 0;
+    if (v->kind != 2 || v->unit < 2 || v->bps != 512 || !drive_rw(v, 0, 1, a, 0) || !ready245()) return 0;
+    p = (PI245 *)HeapAlloc(GetProcessHeap(), 0, sizeof *p * 132); if (!p) return 0;
+    c = disks245();
+    for (i = 0; i < c && !ok; i++) {
+        memset(&t, 0, sizeof t); t.kind = 1; t.unit = 0x80 + i; if (!facts245(&t)) continue;
+        n = layout245(&t, p, 132, &sig);
+        for (k = 0; k < n && !ok; k++) if (p[k].num && sectors245(&t, p[k].start / 512, 1, b, 0) && !memcmp(a, b, 512)) { ok = 1; *disk = (DWORD)i; *part = p[k]; }
+    }
+    HeapFree(GetProcessHeap(), 0, p);
+    return ok;
+}
+static char letter245(int unit)                                               /* a drive letter on the disk: the registry knows its device by that */
+{
+    char c, root[4]; DWORD disk; PI245 p; char f = 0; DK245 v; BYTE b[4096];
+    root[1] = ':'; root[2] = '\\'; root[3] = 0;
+    for (c = 'C'; c <= 'Z' && !f; c++) {
+        root[0] = c; if (GetDriveTypeA(root) != DRIVE_FIXED && GetDriveTypeA(root) != DRIVE_REMOVABLE) continue;
+        memset(&v, 0, sizeof v); v.kind = 2; v.unit = c - 'A'; v.bps = 512; v.h = vw245(); if (v.h == INVALID_HANDLE_VALUE) continue;
+        if (drive_rw(&v, 0, 1, b, 0) && where245(&v, &disk, &p) && (int)disk == unit - 0x80) f = c;
+        (CloseHandle)(v.h);
+    }
+    return f;
+}
+
+/* ---- DeviceIoControl ------------------------------------------------------------------------------------------ */
+#define NEED245(n) if (!out || no < (DWORD)(n)) { e = ERROR_INSUFFICIENT_BUFFER; break; } len = (DWORD)(n); memset(out, 0, len);
+static void partex245(BYTE *o, const PI245 *p)                                  /* PARTITION_INFORMATION_EX, 144 bytes */
+{
+    memset(o, 0, 144); memcpy(o + 8, &p->start, 8); memcpy(o + 16, &p->len, 8);
+    *(DWORD *)(o + 24) = p->num; o[28] = p->rewrite; o[32] = p->type; o[33] = p->boot; o[34] = p->rec; *(DWORD *)(o + 36) = p->hidden;
+}
+static int smart245(DK245 *d, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *len)
+{
+    BYTE b[600]; HANDLE h; BOOL ok; DWORD got = 0;
+    h = (CreateFileA)("\\\\.\\SMARTVSD", 0, 0, NULL, CREATE_NEW, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { rexsh_trace("disk: this Windows has no S.M.A.R.T. driver (SMARTVSD.VXD)", "", GetLastError(), 0); SetLastError(ERROR_NOT_SUPPORTED); return 0; }
+    memset(b, 0, sizeof b); if (in && ni <= sizeof b) memcpy(b, in, ni);
+    if (code != 0x00074080UL && ni >= 32) b[12] = (BYTE)(d->unit - 0x80);     /* SENDCMDINPARAMS.bDriveNumber */
+    ok = (DeviceIoControl)(h, code, in ? b : NULL, ni, out, no, &got, NULL);
+    { DWORD e = GetLastError(); (CloseHandle)(h); *len = got; SetLastError(ok ? 0 : e ? e : ERROR_NOT_SUPPORTED); }
+    return ok;
+}
+int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r)
+{
+    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd; char l;
+    if (!g_dk245n) return 0;
+    IN245
+    d = find245(h);
+    if (!d) { OUT245 return 0; }
+    cd = d->bps == 2048;
+    memset(&one, 0, sizeof one);
+    if (code == 0x0007400CUL || code == 0x00070050UL) { p = (PI245 *)HeapAlloc(GetProcessHeap(), 0, sizeof *p * 132); if (!p) e = ERROR_NOT_ENOUGH_MEMORY; }
+    if (!e) switch (code) {
+    case 0x00070000UL: case 0x0002404CUL:                                        /* IOCTL_DISK_GET_DRIVE_GEOMETRY, _CDROM_ */
+    case 0x000700A0UL:                                                            /* ..._EX */
+        NEED245(code == 0x000700A0UL ? 32 : 24)
+        *(LONGLONG *)out = d->size / ((LONGLONG)d->heads * d->secs * d->bps); *(DWORD *)(out + 8) = d->kind == 1 || (d->unit > 1 && !cd) ? 12 /* FixedMedia */ : 11 /* RemovableMedia */;
+        *(DWORD *)(out + 12) = d->heads; *(DWORD *)(out + 16) = d->secs; *(DWORD *)(out + 20) = d->bps;
+        if (code == 0x000700A0UL) memcpy(out + 24, &d->size, 8);
+        break;
+    case 0x0007405CUL: NEED245(8) memcpy(out, &d->size, 8); break;                /* IOCTL_DISK_GET_LENGTH_INFO */
+    case 0x00074004UL: case 0x00070048UL:                                         /* IOCTL_DISK_GET_PARTITION_INFO, _EX */
+        if (d->kind == 1) one.len = d->size;
+        else if (!where245(d, &disk, &one)) { if (d->unit > 1) { e = ERROR_INVALID_FUNCTION; break; } one.len = d->size; }
+        if (code == 0x00074004UL) { NEED245(32) memcpy(out, &one, 32); } else { NEED245(144) partex245(out, &one); }
+        break;
+    case 0x0007400CUL: case 0x00070050UL:                                         /* IOCTL_DISK_GET_DRIVE_LAYOUT, _EX */
+        if (d->kind != 1) { e = ERROR_INVALID_FUNCTION; break; }
+        n = layout245(d, p, 132, &sig);
+        if (code == 0x0007400CUL) { NEED245(8 + 32 * (n ? n : 4)) ((DWORD *)out)[0] = (DWORD)n; ((DWORD *)out)[1] = sig; for (i = 0; i < n; i++) memcpy(out + 8 + 32 * i, &p[i], 32); }
+        else { NEED245(48 + 144 * (n ? n : 4)) ((DWORD *)out)[1] = (DWORD)n; ((DWORD *)out)[2] = sig; for (i = 0; i < n; i++) partex245(out + 48 + 144 * i, &p[i]); }
+        break;
+    case 0x002D1080UL:                                                            /* IOCTL_STORAGE_GET_DEVICE_NUMBER */
+        if (d->kind == 2 && !cd && !where245(d, &disk, &one)) { e = ERROR_INVALID_FUNCTION; break; }
+        NEED245(12) ((DWORD *)out)[0] = cd ? 2 : 7; ((DWORD *)out)[1] = d->kind == 1 ? (DWORD)(d->unit - 0x80) : cd ? 0 : disk; ((DWORD *)out)[2] = d->kind == 1 ? 0 : cd ? 0xFFFFFFFFUL : one.num;
+        break;
+    case 0x00560000UL:                                                            /* IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS */
+        if (d->kind != 2 || !where245(d, &disk, &one)) { e = ERROR_INVALID_FUNCTION; break; }
+        NEED245(32) *(DWORD *)out = 1; *(DWORD *)(out + 8) = disk; memcpy(out + 16, &one.start, 8); memcpy(out + 24, &one.len, 8);
+        break;
+    case 0x002D1400UL:                                                            /* IOCTL_STORAGE_QUERY_PROPERTY */
+        l = d->kind == 2 ? (char)('A' + d->unit) : letter245(d->unit);
+        if (l) { if (!rexsh_vol9_query(d->h, l, (const DWORD *)in, ni, out, no, &len)) e = GetLastError(); }
+        else if (!in || ni < 8 || ((const DWORD *)in)[0] || ((const DWORD *)in)[1] > 1) e = ERROR_INVALID_FUNCTION;
+        else if (((const DWORD *)in)[1] == 0) { NEED245(40) *(DWORD *)out = 40; *(DWORD *)(out + 4) = 40; }      /* no letter on the disk: no name, bus unknown */
+        break;
+    case 0x002D0C14UL: NEED245(8) out[0] = 8; out[4] = (BYTE)(d->kind == 2 && (d->unit < 2 || cd)); break;    /* IOCTL_STORAGE_GET_HOTPLUG_INFO */
+    case 0x00090018UL:                                                            /* FSCTL_LOCK_VOLUME */
+        if (d->kind != 2) e = ERROR_INVALID_FUNCTION; else if (d->locked) e = ERROR_ACCESS_DENIED; else if (lock245(d, 0, 1)) d->locked = 1; else e = ERROR_ACCESS_DENIED;
+        break;
+    case 0x0009001CUL: if (!d->locked) e = ERROR_NOT_LOCKED; else { lock245(d, 0, 0); d->locked = 0; } break;   /* FSCTL_UNLOCK_VOLUME */
+    case 0x00090020UL: case 0x00090028UL: case 0x00070140UL: case 0x00070024UL:     /* FSCTL_DISMOUNT_VOLUME (the lock empties the caches), _IS_VOLUME_MOUNTED, IOCTL_DISK_UPDATE_PROPERTIES, _IS_WRITABLE */
+    case 0x002D4800UL: case 0x002D0800UL: case 0x00074800UL: break;                  /* IOCTL_STORAGE_CHECK_VERIFY, 2, IOCTL_DISK_CHECK_VERIFY */
+    case 0x00074080UL: case 0x0007C084UL: case 0x0007C088UL:                         /* SMART_GET_VERSION, _SEND_DRIVE_COMMAND, _RCV_DRIVE_DATA */
+        if (d->kind != 1) e = ERROR_INVALID_FUNCTION; else if (!smart245(d, code, in, ni, out, no, &len)) e = GetLastError();
+        break;
+    default: rexsh_trace("disk: a control code REX has no answer for here", "", code, (DWORD)d->kind); e = ERROR_INVALID_FUNCTION;
+    }
+    OUT245
+    if (p) HeapFree(GetProcessHeap(), 0, p);
+    if (ret) *ret = e ? 0 : len;
+    SetLastError(e); *r = !e;
+    return 1;
+}
+#endif
