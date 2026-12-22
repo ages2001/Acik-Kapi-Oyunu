@@ -264,6 +264,21 @@ static void exists95(const WCHAR *n, const WCHAR *img, int copied)
     RegCloseKey(k);
     SetLastError(e);
 }
+/* The accounts LocalService and NetworkService came with Windows XP.  Before it
+ * services run as LocalSystem, or as a user with a password; one asked for under
+ * one of those two names becomes LocalSystem's there (measured on NT 3.1: the
+ * setup of the .NET Framework 3.0 makes its font cache a service of "NT
+ * AUTHORITY\\LocalService" and gave up, error 1603). */
+static LPCWSTR acct95(LPCWSTR user)
+{
+    static const WCHAR *const none[] = { L"LocalService", L"Local Service", L"NetworkService", L"Network Service" };
+    DWORD v = GetVersion(); int i, k;
+    if (!user || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)))) return user;
+    for (i = k = 0; user[i]; i++) if (user[i] == '\\') k = i + 1;
+    if (!k || (user[0] | 32) != 'n' || (user[1] | 32) != 't') return user;
+    for (i = 0; i < 4; i++) if (!lstrcmpiW(user + k, none[i])) { rexsh_trace("service account of Windows XP: LocalSystem", NULL, (DWORD)i, 0); return NULL; }
+    return user;
+}
 REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, DWORD acc, DWORD type, DWORD start,
                                            DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep,
                                            LPCWSTR user, LPCWSTR pw)
@@ -274,6 +289,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, D
         prepsys95(img);
         if (drvcopy95(img, nb)) { img = nb; copied = 1; } else img = img95(img, nb);
     } else if (svccmd95(img, cl)) { MultiByteToWideChar(CP_ACP, 0, cl, -1, nb, 2 * MAX_PATH); img = nb; }
+    if (user && !acct95(user)) user = pw = NULL;
     h = CreateServiceW(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)))
         exists95(n, img, copied);
@@ -302,6 +318,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
         r = copied ? nb : img95(w, nb);
         if (r == nb) { WideCharToMultiByte(CP_ACP, 0, nb, -1, ab, sizeof ab, NULL, NULL); img = ab; }
     }
+    if (user) { WCHAR u[260]; if (MultiByteToWideChar(CP_ACP, 0, user, -1, u, 260) && !acct95(u)) user = pw = NULL; }
     h = CreateServiceA(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && img && n && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) {
         WCHAR wn[260], wi[MAX_PATH + 16]; DWORD e = GetLastError();
@@ -479,6 +496,7 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start
 {
     char cl[2 * MAX_PATH]; WCHAR w[2 * MAX_PATH];
     if (img && !(type != SERVICE_NO_CHANGE && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) && svccmd95(img, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH)) img = w;
+    if (user && !acct95(user)) { user = L"LocalSystem"; pw = v31_95() ? NULL : L""; }
     if (!v31_95()) return ChangeServiceConfigW(s, type, start, err, img, grp, tag, dep, user, pw, dn);
     if (pw && *pw) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }        /* (the account's password is the controller's secret) */
     if (tag) *tag = 0;
@@ -673,7 +691,7 @@ int rexsh_svc_override(const char *name)
     if (!old95()) return 0;
     return !rexl_ncmp(name, "CreateServiceW") || !rexl_ncmp(name, "CreateServiceA") ||
            !rexl_ncmp(name, "StartServiceW") || !rexl_ncmp(name, "StartServiceA") || !rexl_ncmp(name, "NtLoadDriver") || !rexl_ncmp(name, "NtUnloadDriver") ||
-           !rexl_ncmp(name, "OpenServiceW") || !rexl_ncmp(name, "OpenServiceA") || (v31_95() && (!rexl_ncmp(name, "ChangeServiceConfigW") || !rexl_ncmp(name, "ChangeServiceConfigA"))) ||
+           !rexl_ncmp(name, "OpenServiceW") || !rexl_ncmp(name, "OpenServiceA") || ((v31_95() || LOWORD(GetVersion()) == 5 || (BYTE)GetVersion() < 5) && (!rexl_ncmp(name, "ChangeServiceConfigW") || !rexl_ncmp(name, "ChangeServiceConfigA"))) ||
            ((BYTE)GetVersion() < 5 && (!rexl_ncmp(name, "StartServiceCtrlDispatcherW") || !rexl_ncmp(name, "StartServiceCtrlDispatcherA") ||
                                        !rexl_ncmp(name, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(name, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(name, "SetServiceStatus") || !rexl_ncmp(name, "DeleteService") ||
                                       !rexl_ncmp(name, "FormatMessageW") || !rexl_ncmp(name, "FormatMessageA")));

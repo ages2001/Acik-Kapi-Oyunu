@@ -738,7 +738,7 @@ static int rexh_svc(const char *fn)
     return !rexl_ncmp(fn, "CreateServiceW") || !rexl_ncmp(fn, "CreateServiceA") ||
            !rexl_ncmp(fn, "StartServiceW") || !rexl_ncmp(fn, "StartServiceA") || !rexl_ncmp(fn, "NtLoadDriver") || !rexl_ncmp(fn, "NtUnloadDriver") ||
            !rexl_ncmp(fn, "OpenServiceW") || !rexl_ncmp(fn, "OpenServiceA") ||
-           (LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller */
+           ((LOBYTE(LOWORD(v)) < 5 || !HIBYTE(LOWORD(v))) && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller; before XP: accounts */
            /* an own-process service with an empty name, before Windows 2000 (shimapi99.c) */
            (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "StartServiceCtrlDispatcherW") || !rexl_ncmp(fn, "StartServiceCtrlDispatcherA") ||
                                       !rexl_ncmp(fn, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(fn, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(fn, "SetServiceStatus") || !rexl_ncmp(fn, "DeleteService") ||
