@@ -201,5 +201,120 @@ static void s_ps5(void)                          /* both: a cube lit pixel by pi
     for (k = 0; k < 4; k++) { place(m, 0.5f + k, 0.3f + k * 0.4f, k * 2.2f - 3.3f, k & 1 ? 0.6f : -0.6f, 6.0f + k); vcm(0, m); C(DrawIndexedPrimitiveUP, (D, D3DPT_TRIANGLELIST, 0, 24, 12, ix, D3DFMT_INDEX16, v, sizeof v[0])); }
     novs(); nops(); settex(0, NULL); rel(t);
 }
+/* ---- versions 2.0 and 3.0 (dxsm.c) ---- */
+#ifndef D8TEST
+static int has(int ps, int v) { D3DCAPS9 c; C(GetDeviceCaps, (D, &c)); if (((ps ? c.PixelShaderVersion : c.VertexShaderVersion) & 0xFFFF) >= (DWORD)v) return 1; fprintf(f, "%s_%d_0 is not offered\r\n", ps ? "ps" : "vs", v >> 8); return 0; }
+#define DCL2 "dcl v0\n dcl v1\n dcl t0\n dcl t1\n dcl t2\n dcl t3\n dcl_2d s0\n dcl_2d s1\n dcl_2d s2\n dcl_2d s3\n def c10, 0.5, 0.25, 0, 1\n "
+#define OUT2 "\n mov oC0, r0\n"
+static void pgrid2(const char *ver, const char *dcl, const char *const *t, int cols, int rows)
+{
+    static char b[4096]; int i; IDirect3DTexture9 *a = tex(4, 64, 0, D3DFMT_A8R8G8B8), *c = tex(0, 64, 0, D3DFMT_X8R8G8B8), *e = tex(5, 64, 0, D3DFMT_A8R8G8B8); g_pcols = cols; g_prows = rows;
+    settex(0, a); settex(1, c); settex(2, e); settex(3, a); RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 0); RS(D3DRS_ALPHABLENDENABLE, 0);
+    for (i = 0; i < 4; i++) { SMP(i, D3DSAMP_ADDRESSU, 1); SMP(i, D3DSAMP_ADDRESSV, 1); SMP(i, D3DSAMP_MAGFILTER, i & 1 ? 2 : 1); SMP(i, D3DSAMP_MINFILTER, i & 1 ? 2 : 1); SMP(i, D3DSAMP_MIPFILTER, i == 1 ? 2 : i == 2 ? 1 : 0); }
+    pc4(0, 0.75f, -0.5f, 0.25f, 0.5f); pc4(1, 0.2f, 0.4f, 0.8f, 1); pc4(2, -1, 1, 0.1f, 0.3f); pc4(3, 1.7f, -2.0f, 0.5f, 0.5f);
+    for (i = 0; t[i]; i++) { sprintf(b, "%s\n %s%s%s", ver, dcl, t[i], OUT2); if (psh(b)) pcell(i); }
+    nops(); for (i = 0; i < 4; i++) settex(i, NULL); rel(a); rel(c); rel(e);
+}
+static const char *const g_p20[] = { "mov r0, v0", "mov r0, v1", "texld r0, t0, s0", "texld r0, t0, s1", "texld r0, t1, s1", "mul r1, t0, c3.x\n texld r0, r1, s1", "mul r1, t0, c10.y\n texld r0, r1, s2", "texldp r0, t1.xyww, s1", "mov r1, t0\n mov r1.w, c3.x\n texldb r0, r1, s1", "add r0, v0, v1",
+    "mad r0, v0, v1, c0", "sub_sat r0, v0, v1", "lrp r0, v0.w, v1, c1", "cmp r0, t2, v0, v1", "min r0, v0, v1", "max r0, v0, v1", "frc r0, t3", "abs r0, t2", "rcp r0, t3.w", "mov r1, t3\n rsq r0, r1.x", "exp r0, t2.x\n mul r0, r0, c10.x", "log r0, v0.x\n mad r0, r0, c10.y, c10.w", "pow r0, v0.x, t3.w",
+    "crs r0.xyz, t2, c1\n mov r0.w, c10.w", "nrm r0, t2\n mad r0, r0, c10.x, c10.x", "mov r0, v0.xxyy",
+    "dp2add r0, t2, t3, c0.z", "dp3 r0, v0, c1", "dp4 r0, v0, c1", "m3x3 r0.xyz, v0, c0\n mov r0.w, c10.w", "m4x4 r0, v0, c0", "texkill t2\n mov r0, v0", "mov r1, v0\n mov r1.xy, r1.yxzw\n mul r1.zw, r1, r1.x\n mov r0, r1", "texld r1, t0, s0\n texld r2, t1, s1\n mul r0, r1, r2\n mad r0, r0, v0, v1\n mov r0.w, r1.x", "mov r0, -v1.wzyx", NULL };
+static void s_ps6(void) { if (has(1, 0x200)) pgrid2("ps_2_0", DCL2, g_p20, 7, 5); }
+#define DCL3 "dcl_color0 v0\n dcl_color1 v1\n dcl_texcoord0 v2\n dcl_texcoord1 v3\n dcl_texcoord2 v4\n dcl_texcoord3 v5\n dcl_2d s0\n dcl_2d s1\n dcl_2d s2\n dcl_2d s3\n def c10, 0.5, 0.25, 0, 1\n defi i0, 4, 0, 1, 0\n defb b0, true\n defb b1, false\n "
+static const char *const g_p30[] = { "mov r0, v0", "texld r0, v2, s1", "dsx r0, v2\n mul r0, r0, c20.x", "dsy r0, v2\n mul r0, r0, c20.x", "mul r1, v2, v2.y\n dsx r0, r1\n mul r0, r0_abs, c20.x", "mov r1, v2\n mov r1.w, c3.x\n texldl r0, r1, s1", "dsx r1, v2\n dsy r2, v2\n mul r1, r1, c3.x\n texldd r0, v2, s1, r1, r2",
+    "mov r0, v0\n if_gt v2.x, c10.x\n mov r0, v1\n endif", "mov r0, v0\n if_lt v2.x, v2.y\n mov r0, v1\n else\n mul r0, r0, c10.x\n endif", "mov r0, c10.zzzw\n rep i0\n mad r0, r0, c10.x, v0\n endrep\n mul r0, r0, c10.x", "mov r0, c10.zzzw\n mov r1, v2\n rep i0\n add r0, r0, c10.y\n add r1, r1, c10.y\n break_gt r1.x, c10.w\n endrep",
+    "mov r0, c10.zzzw\n loop aL, i0\n mad r0, r0, c10.x, v[aL]\n endloop\n mul r0, r0, c10.x", "setp_gt p0, v4, c10.z\n mov r0, v0\n (p0) mov r0, v1", "setp_le p0, v4, c10.z\n mov r0, v0\n (!p0.x) mul r0, r0, v1", "mov r0, v0\n if b0\n mov r0.x, v1\n else\n mov r0.y, v1\n endif\n if b1\n mov r0.z, v1.x\n endif",
+    "setp_gt p0, v2, c10.x\n mov r0, v0\n if p0.x\n if p0.y\n mov r0, c10.w\n else\n mov r0, c1\n endif\n endif", "sincos3 r0.xy, v4.x\n mad r0, r0.xyyx, c10.x, c10.x", "texkill v4\n mov r0, v0", "mov r0, c10.zzzw\n mov r1, v2\n rep i0\n if_gt r1.x, c10.x\n add r0, r0, c10.y\n else\n add r0.x, r0.x, c10.y\n endif\n mad r1.x, r1.x, -c3.x, c10.w\n endrep",
+    "mov r0, v0\n if_ge v2.x, c10.y\n if_lt v2.y, c10.x\n call l1\n endif\n endif", NULL };
+static void s_ps7(void)
+{
+    int i, r; static char b[4096]; if (!has(1, 0x300)) return; (void)r;
+    /* (version 3 of both kinds only goes together) */
+    { static PV v[4]; static const D3DVERTEXELEMENT9 e[] = { { 0, 0, 3, 0, 0, 0 }, { 0, 16, 4, 0, 10, 0 }, { 0, 20, 4, 0, 10, 1 }, { 0, 24, 3, 0, 5, 0 }, { 0, 40, 3, 0, 5, 1 }, { 0, 56, 3, 0, 5, 2 }, { 0, 72, 3, 0, 5, 3 }, { 0xFF, 0, 17, 0, 0, 0 } };
+      static const char vs[] = "vs_3_0\n dcl_position v0\n dcl_color0 v1\n dcl_color1 v2\n dcl_texcoord0 v3\n dcl_texcoord1 v4\n dcl_texcoord2 v5\n dcl_texcoord3 v6\n dcl_position o0\n dcl_color0 o1\n dcl_color1 o2\n dcl_texcoord0 o3\n dcl_texcoord1 o4\n dcl_texcoord2 o5\n dcl_texcoord3 o6\n mad o0, v0, c90, c91\n mov o1, v1\n mov o2, v2\n mov o3, v3\n mov o4, v4\n mov o5, v5\n mov o6, v6\n";
+      IDirect3DTexture9 *a = tex(4, 64, 0, D3DFMT_A8R8G8B8), *c = tex(0, 64, 0, D3DFMT_X8R8G8B8); g_pcols = 5; g_prows = 4; settex(0, a); settex(1, c); settex(2, a); RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 0);
+      for (i = 0; i < 4; i++) { SMP(i, D3DSAMP_ADDRESSU, 1); SMP(i, D3DSAMP_ADDRESSV, 1); SMP(i, D3DSAMP_MAGFILTER, 2); SMP(i, D3DSAMP_MINFILTER, 2); SMP(i, D3DSAMP_MIPFILTER, 2); }
+      if (!vsh(vs, e)) return; vc4(90, 2.0f / W, -2.0f / H, 1, 1); vc4(91, -1.0f - 1.0f / W, 1.0f + 1.0f / H, 0, 0);
+      pc4(0, 0.75f, -0.5f, 0.25f, 0.5f); pc4(1, 0.2f, 0.4f, 0.8f, 1); pc4(3, 1.7f, -2.0f, 0.5f, 0.5f); pc4(20, 30, 30, 30, 1);
+      for (i = 0; g_p30[i]; i++) {
+          int k, cx = W / g_pcols, cy = H / g_prows; memset(v, 0, sizeof v);
+          for (k = 0; k < 4; k++) { float x = (float)(k & 1), y = (float)(k >> 1); PV *q = &v[k]; q->x = i % g_pcols * cx + 1.5f + x * (cx - 4); q->y = i / g_pcols * cy + 1.5f + y * (cy - 4); q->z = 0.5f; q->w = 1; q->c = ((DWORD)(255 * y) << 24) | ((DWORD)(255 * x) << 16) | ((DWORD)(255 * y) << 8) | (DWORD)(255 * (1 - x)); q->s = 0x80000000UL | ((DWORD)(64 + 128 * y) << 16) | ((DWORD)(200 - 160 * x) << 8) | (DWORD)(96 * x);
+              q->t[0][0] = x; q->t[0][1] = y; q->t[0][2] = 0.5f; q->t[0][3] = 1; q->t[1][0] = y; q->t[1][1] = 1 - x; q->t[2][0] = x * 2 - 1; q->t[2][1] = y * 2 - 1; q->t[2][2] = 0.5f; q->t[2][3] = 1; q->t[3][0] = 0.3f; q->t[3][1] = x - y; q->t[3][2] = 1.2f - x; q->t[3][3] = 0.5f; }
+          sprintf(b, "ps_3_0\n %s%s%s%s", DCL3, g_p30[i], OUT2, strstr(g_p30[i], "call") ? " ret\n label l1\n mov r0, v1\n mul r0, r0, c1\n ret\n" : ""); if (psh(b)) C(DrawPrimitiveUP, (D, D3DPT_TRIANGLESTRIP, 2, v, sizeof v[0]));
+      }
+      nops(); novs(); settex(0, NULL); settex(1, NULL); settex(2, NULL); rel(a); rel(c); }
+}
+static void s_vs6(void)                          /* vs_3_0 and ps_3_0: a cube with light, mip maps and relief counted for every pixel, its vertices moved by a texture where that is offered */
+{
+    LV v[24]; WORD ix[36]; float m[16]; IDirect3DTexture9 *t = tex(0, 64, 0, D3DFMT_X8R8G8B8); int k; if (!has(1, 0x300) || !has(0, 0x300)) { rel(t); return; }
+    { static const char vs[] = "vs_3_0\n def c20, 0.5, 0, 1, 0\n dcl_position v0\n dcl_normal v1\n dcl_color v2\n dcl_texcoord v3\n dcl_position o0\n dcl_color o1.xyz\n dcl_texcoord0 o2.xy\n dcl_texcoord1 o3.xyz\n dcl_texcoord2 o4.xyz\n m4x4 o0, v0, c0\n mov o1.xyz, v2\n mul o2.xy, v3, c20.z\n mov o3.xyz, v1\n mov o4.xyz, v0\n",
+        ps[] = "ps_3_0\n def c1, 0.15, 0.15, 0.2, 1\n def c2, 16, 0.3, 2, 0\n dcl_color v0.xyz\n dcl_texcoord0 v1.xy\n dcl_texcoord1 v2.xyz\n dcl_texcoord2 v3.xyz\n dcl_2d s0\n texld r1, v1, s0\n mul r2.xyz, v3, c2.x\n sincos3 r3.y, r2.x\n sincos3 r4.y, r2.y\n mov r5.xyz, v2\n mad r5.x, r3.y, c2.y, r5.x\n mad r5.y, r4.y, c2.y, r5.y\n nrm r6.xyz, r5\n dp3_sat r0.x, r6, c0\n mov r7.xyz, c0\n sub r7.xyz, r7, v3\n nrm r8.xyz, r7\n dp3_sat r0.y, r6, r8\n pow r0.y, r0.y, c2.x\n mad r1.xyz, r1, r0.x, r0.y\n add r1.xyz, r1, c1\n mov r1.w, c1.w\n mov oC0, r1\n";
+      cubev(v, ix); settex(0, t); RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 1); SMP(0, D3DSAMP_MIPFILTER, 2); SMP(0, D3DSAMP_MAGFILTER, 2); SMP(0, D3DSAMP_MINFILTER, 2); if (!vsh(vs, E_LV) || !psh(ps)) return;
+      pc4(0, 0.5f, 0.6f, -0.6f, 0);
+      for (k = 0; k < 4; k++) { place(m, 0.5f + k, 0.3f + k * 0.4f, k * 2.2f - 3.3f, k & 1 ? 0.6f : -0.6f, 6.0f + k); vcm(0, m); C(DrawIndexedPrimitiveUP, (D, D3DPT_TRIANGLELIST, 0, 24, 12, ix, D3DFMT_INDEX16, v, sizeof v[0])); } }
+    novs(); nops(); settex(0, NULL); rel(t);
+}
+static void s_rt1(void)                          /* targets of 16 and 32 bits floating point, two at once, blending into them, and read again */
+{
+    static const D3DFORMAT fm[4] = { D3DFMT_A16B16G16R16F, D3DFMT_G32R32F, D3DFMT_R16F, D3DFMT_A8R8G8B8 }; IDirect3DTexture9 *t[4], *a = tex(0, 64, 1, D3DFMT_X8R8G8B8); IDirect3DSurface9 *s; int i; D3DVIEWPORT9 vp; if (!has(1, 0x200)) { rel(a); return; }
+    g_pcols = 1; g_prows = 1; RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 0); C(SetDepthStencilSurface, (D, NULL)); for (i = 0; i < 4; i++) { t[i] = NULL; if (C(CreateTexture, (D, W, H, 1, D3DUSAGE_RENDERTARGET, fm[i], D3DPOOL_DEFAULT, &t[i], NULL))) fprintf(f, "no target of format %d\r\n", (int)fm[i]); }
+    settex(0, a); SMP(0, D3DSAMP_MAGFILTER, 2);
+    for (i = 0; i < 4; i++) if (t[i]) {
+        t[i]->lpVtbl->GetSurfaceLevel(t[i], 0, &s); C(SetRenderTarget, (D, 0, s)); rel(s); s = NULL; if (i == 0 && t[3]) { t[3]->lpVtbl->GetSurfaceLevel(t[3], 0, &s); C(SetRenderTarget, (D, 1, s)); rel(s); }
+        if (i == 3) break; C(Clear, (D, 0, NULL, 1, 0xFF204060UL, 1, 0));
+        if (psh(i == 0 && t[3] ? "ps_2_0\n def c0, 4, -1.5, 0.5, 1\n dcl v0\n dcl t0\n dcl_2d s0\n texld r0, t0, s0\n mad r0, r0, c0.x, c0.y\n mov oC0, r0\n mul r1, v0, c0.z\n mov oC1, r1\n" : "ps_2_0\n def c0, 4, -1.5, 0.5, 1\n dcl v0\n dcl t0\n dcl_2d s0\n texld r0, t0, s0\n mad r0, r0, c0.x, c0.y\n mov oC0, r0\n")) pcell(0);
+        C(SetRenderTarget, (D, 1, NULL));
+        RS(D3DRS_ALPHABLENDENABLE, 1); RS(D3DRS_SRCBLEND, 2); RS(D3DRS_DESTBLEND, 2); if (psh("ps_2_0\n def c0, 0.25, 0.5, 0.75, 1\n mov r0, c0\n mov oC0, r0\n")) pcell(0); RS(D3DRS_ALPHABLENDENABLE, 0);
+    }
+    C(SetRenderTarget, (D, 0, g_rt)); vp.X = vp.Y = 0; vp.Width = W; vp.Height = H; vp.MinZ = 0; vp.MaxZ = 1; C(SetViewport, (D, &vp)); g_pcols = g_prows = 2; SMP(0, D3DSAMP_MAGFILTER, 1); SMP(0, D3DSAMP_MINFILTER, 1);
+    for (i = 0; i < 4; i++) if (t[i]) { settex(0, t[i]); if (psh("ps_2_0\n def c0, 0.25, 0.25, 0.25, 1\n dcl t0\n dcl_2d s0\n texld r0, t0, s0\n mad r0, r0, c0.x, c0.y\n mov oC0, r0\n")) pcell(i); }
+    nops(); settex(0, NULL); for (i = 0; i < 4; i++) rel(t[i]); rel(a);
+}
+static void s_vol(void)                          /* a volume, a cube, a shadow map, sRGB, occlusion queries */
+{
+    IDirect3DVolumeTexture9 *v = NULL; D3DLOCKED_BOX b; int x, y, z, i; IDirect3DTexture9 *t = tex(0, 64, 0, D3DFMT_X8R8G8B8); IDirect3DQuery9 *q = NULL; DWORD n = 0; if (!has(1, 0x200)) { rel(t); return; }
+    g_pcols = 3; g_prows = 2; RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 0);
+    if (C(CreateVolumeTexture, (D, 16, 16, 16, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &v, NULL)) == 0 && v->lpVtbl->LockBox(v, 0, &b, NULL, 0) == 0) {
+        for (z = 0; z < 16; z++) for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) ((DWORD *)((BYTE *)b.pBits + z * b.SlicePitch + y * b.RowPitch))[x] = 0xFF000000UL | (DWORD)(x * 17) << 16 | (DWORD)(y * 17) << 8 | (DWORD)(z * 17);
+        v->lpVtbl->UnlockBox(v, 0); C(SetTexture, (D, 0, (IDirect3DBaseTexture9 *)v));
+        for (i = 0; i < 2; i++) { SMP(0, D3DSAMP_MAGFILTER, i + 1); SMP(0, D3DSAMP_MINFILTER, i + 1); SMP(0, D3DSAMP_ADDRESSW, 1); if (psh("ps_2_0\n def c0, 1, 1, 2, 0.5\n dcl t0\n dcl_volume s0\n mov r1, t0\n mul r1.z, t0.x, c0.w\n mad r1.z, t0.y, c0.w, r1.z\n texld r0, r1, s0\n mov oC0, r0\n")) pcell(i); }
+    } else fprintf(f, "no volume texture\r\n");
+    settex(0, t); SMP(0, D3DSAMP_SRGBTEXTURE, 1); if (psh("ps_2_0\n dcl t0\n dcl_2d s0\n texld r0, t0, s0\n mov oC0, r0\n")) pcell(2); SMP(0, D3DSAMP_SRGBTEXTURE, 0); RS(194, 1); if (psh("ps_2_0\n dcl v0\n mov oC0, v0\n")) pcell(3); RS(194, 0);
+    if (C(CreateQuery, (D, D3DQUERYTYPE_OCCLUSION, &q)) == 0) {
+        q->lpVtbl->Issue(q, D3DISSUE_BEGIN); if (psh("ps_2_0\n dcl v0\n dcl t2\n texkill t2\n mov oC0, v0\n")) pcell(4); q->lpVtbl->Issue(q, D3DISSUE_END); while (q->lpVtbl->GetData(q, &n, sizeof n, D3DGETDATA_FLUSH) == S_FALSE) Sleep(1); fprintf(f, "pixels with a shader: %lu\r\n", n);
+        nops(); settex(0, NULL); TSS(0, D3DTSS_COLOROP, 2); TSS(0, D3DTSS_COLORARG1, 0); q->lpVtbl->Issue(q, D3DISSUE_BEGIN); pcell(5); q->lpVtbl->Issue(q, D3DISSUE_END); while (q->lpVtbl->GetData(q, &n, sizeof n, D3DGETDATA_FLUSH) == S_FALSE) Sleep(1); fprintf(f, "pixels without: %lu\r\n", n); rel(q);
+    } else fprintf(f, "no occlusion query\r\n");
+    nops(); settex(0, NULL); rel(v); rel(t);
+}
+static void s_inst(void)                         /* one indexed square many times (SetStreamSourceFreq), moved and coloured by a second stream; a grid moved by a vertex texture */
+{
+    static const D3DVERTEXELEMENT9 e[] = { { 0, 0, 1, 0, 0, 0 }, { 1, 0, 3, 0, 5, 0 }, { 1, 16, 4, 0, 10, 0 }, { 0xFF, 0, 17, 0, 0, 0 } }; IDirect3DVertexBuffer9 *a = NULL, *b = NULL; IDirect3DIndexBuffer9 *x = NULL; float *p; WORD *w; int i, j; DWORD *c; IDirect3DTexture9 *t = NULL; D3DLOCKED_RECT lr;
+    if (!has(0, 0x300)) return; RS(D3DRS_CULLMODE, 1); RS(D3DRS_ZENABLE, 0); settex(0, NULL);
+    C(CreateVertexBuffer, (D, 17 * 17 * 8, 0, 0, D3DPOOL_MANAGED, &a, NULL)); C(CreateVertexBuffer, (D, 24 * 20, 0, 0, D3DPOOL_MANAGED, &b, NULL)); C(CreateIndexBuffer, (D, 16 * 16 * 12, 0, D3DFMT_INDEX16, D3DPOOL_MANAGED, &x, NULL));
+    if (!a || !b || !x) { fprintf(f, "no buffers\r\n"); return; }
+    a->lpVtbl->Lock(a, 0, 0, (void **)&p, 0); for (i = 0; i < 4; i++) { p[i * 2] = (float)(i & 1); p[i * 2 + 1] = (float)(i >> 1); } a->lpVtbl->Unlock(a);
+    b->lpVtbl->Lock(b, 0, 0, (void **)&p, 0); for (i = 0; i < 24; i++) { p[i * 5] = 10.0f + i % 8 * 38; p[i * 5 + 1] = 8.0f + i / 8 * 38; p[i * 5 + 2] = 34; p[i * 5 + 3] = 20.0f + i % 5 * 3; c = (DWORD *)&p[i * 5 + 4]; *c = 0xFF000000UL | (DWORD)(i * 10) << 16 | (DWORD)(255 - i * 10) << 8 | (i & 1 ? 0xC0 : 0x20); } b->lpVtbl->Unlock(b);
+    x->lpVtbl->Lock(x, 0, 0, (void **)&w, 0); { static const BYTE q[6] = { 0, 1, 2, 2, 1, 3 }; for (i = 0; i < 6; i++) w[i] = q[i]; } x->lpVtbl->Unlock(x);
+    vc4(90, 2.0f / W, -2.0f / H, 0, 0); vc4(91, -1.0f - 1.0f / W, 1.0f + 1.0f / H, 0.5f, 1);
+    if (vsh("vs_3_0\n dcl_position v0\n dcl_texcoord0 v1\n dcl_color v2\n dcl_position o0\n dcl_color o1\n mul r0.xy, v0, v1.zwzw\n add r0.xy, r0, v1\n mad r0.xy, r0, c90, c91\n mov r0.zw, c91\n mov o0, r0\n mov o1, v2\n", e) && psh("ps_3_0\n dcl_color v0\n mov oC0, v0\n")) {
+        C(SetStreamSource, (D, 0, a, 0, 8)); C(SetStreamSource, (D, 1, b, 0, 20)); C(SetIndices, (D, x)); C(SetStreamSourceFreq, (D, 0, 0x40000000UL | 24)); C(SetStreamSourceFreq, (D, 1, 0x80000000UL | 1));
+        C(DrawIndexedPrimitive, (D, D3DPT_TRIANGLELIST, 0, 0, 4, 0, 2)); C(SetStreamSourceFreq, (D, 0, 1)); C(SetStreamSourceFreq, (D, 1, 1)); C(SetStreamSource, (D, 1, NULL, 0, 0));
+    }
+    novs();
+    a->lpVtbl->Lock(a, 0, 0, (void **)&p, 0); for (i = 0; i < 17 * 17; i++) { p[i * 2] = i % 17 / 16.0f; p[i * 2 + 1] = i / 17 / 16.0f; } a->lpVtbl->Unlock(a);
+    x->lpVtbl->Lock(x, 0, 0, (void **)&w, 0); for (i = 0; i < 16; i++) for (j = 0; j < 16; j++) { WORD q = (WORD)(i * 17 + j); *w++ = q; *w++ = (WORD)(q + 1); *w++ = (WORD)(q + 17); *w++ = (WORD)(q + 17); *w++ = (WORD)(q + 1); *w++ = (WORD)(q + 18); } x->lpVtbl->Unlock(x);
+    if (C(CreateTexture, (D, 16, 16, 1, 0, D3DFMT_A32B32G32R32F, D3DPOOL_MANAGED, &t, NULL)) == 0 && T_LOCK(t, 0, &lr, NULL, 0) == 0) {
+        for (i = 0; i < 16; i++) for (j = 0; j < 16; j++) { float *q = (float *)((BYTE *)lr.pBits + i * lr.Pitch) + j * 4; q[0] = 6 * (float)sin(i * 0.8f); q[1] = 6 * (float)cos(j * 0.8f); q[2] = i / 15.0f; q[3] = j / 15.0f; } T_UNLOCK(t, 0);
+        C(SetTexture, (D, 257, (IDirect3DBaseTexture9 *)t)); C(SetSamplerState, (D, 257, D3DSAMP_MAGFILTER, 1)); C(SetSamplerState, (D, 257, D3DSAMP_MINFILTER, 1)); vc4(5, 280, 80, 20, 130);
+        if (vsh("vs_3_0\n def c6, 0, 0.5, 1, 0\n dcl_2d s0\n dcl_position v0\n dcl_position o0\n dcl_color o1\n mov r1, c6.x\n mov r1.xy, v0\n texldl r2, r1, s0\n mad r0.xy, v0, c5, c5.zwzw\n add r0.xy, r0, r2\n mad r0.xy, r0, c90, c91\n mov r0.zw, c91\n mov o0, r0\n mov o1, r2.zwzz\n", e)) { C(SetStreamSource, (D, 0, a, 0, 8)); C(DrawIndexedPrimitive, (D, D3DPT_TRIANGLELIST, 0, 0, 17 * 17, 0, 512)); }
+        C(SetTexture, (D, 257, NULL)); rel(t);
+    } else fprintf(f, "no vertex texture\r\n");
+    novs(); nops(); C(SetStreamSource, (D, 0, NULL, 0, 0)); C(SetIndices, (D, NULL)); rel(a); rel(b); rel(x);
+}
+#endif
 static const struct { const char *n; void (*f)(void); } g_s[] = { { "vs_1_1: a lit cube", s_vs1 }, { "vs_1_1: each instruction", s_vs2 }, { "vs_1_1: skinned by a palette", s_vs3 }, { "vs_1_1: fog, specular, two textures, clip plane", s_vs4 }, { "vs_2_0: each instruction", s_vs5 },
-    { "ps_1_1: arithmetic and texture reads", s_ps1 }, { "ps_1_3: what is new there", s_ps2 }, { "ps_1_4: two phases", s_ps3 }, { "ps: bump environment, cubes, fog, blending", s_ps4 }, { "vs_1_1 and ps_1_1 together", s_ps5 } };
+    { "ps_1_1: arithmetic and texture reads", s_ps1 }, { "ps_1_3: what is new there", s_ps2 }, { "ps_1_4: two phases", s_ps3 }, { "ps: bump environment, cubes, fog, blending", s_ps4 }, { "vs_1_1 and ps_1_1 together", s_ps5 }
+#ifndef D8TEST
+    , { "ps_2_0: each instruction", s_ps6 }, { "ps_3_0: gradients, branches, loops, predicates", s_ps7 }, { "vs_3_0 and ps_3_0: a cube", s_vs6 }, { "float targets, two targets, blending", s_rt1 }, { "volume, sRGB, occlusion", s_vol }, { "instancing, a vertex texture", s_inst }
+#endif
+    };

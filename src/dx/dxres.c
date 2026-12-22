@@ -119,8 +119,8 @@ HRESULT rx_freepriv(RXOBJ *o, const GUID *g)
 }
 
 /* ---- formats --------------------------------------------------------------- */
-int rx_can_target(DWORD f) { return f == RXF_X8R8G8B8 || f == RXF_A8R8G8B8 || f == RXF_R5G6B5 || f == RXF_X1R5G5B5 || f == RXF_A1R5G5B5; }
-int rx_can_texture(DWORD f) { return rx_isdxt(f) || (rx_fmt(f) && f != RXF_V8U8); }
+int rx_can_target(DWORD f) { return (rx_smlevel >= 20 && (f == RXF_A2R10G10B10 || f == RXF_A2B10G10R10 || f == RXF_G16R16 || f == RXF_A16B16G16R16 || (f >= RXF_R16F && f <= RXF_A32B32G32R32F))) || f == RXF_X8R8G8B8 || f == RXF_A8R8G8B8 || f == RXF_R5G6B5 || f == RXF_X1R5G5B5 || f == RXF_A1R5G5B5; }
+int rx_can_texture(DWORD f) { return rx_isdxt(f) || (rx_fmt(f) && (rx_smlevel >= 20 || (f != RXF_V8U8 && !rx_iswide(f)))); }
 
 /* ---- surfaces and textures ---------------------------------------------------- */
 RXSURF *rx_surf(RXDEV *d, DWORD fmt, UINT w, UINT h, DWORD usage, DWORD pool, int lockable, const void *vt)
@@ -136,9 +136,10 @@ HRESULT rx_tex_new(RXDEV *d, int cube, UINT w, UINT h, UINT n, DWORD usage, DWOR
     RXT *t; int f, i, full = 1; UINT a = RX_MAX(w, h);
     *out = NULL;
     if (!w || !h || w > 2048 || h > 2048) return D3DERR_INVALIDCALL;
-    if (!rx_can_texture(fmt)) { rx_once("texture format not supported"); return D3DERR_INVALIDCALL; }
+    if (usage & D3DUSAGE_DEPTHSTENCIL ? !rx_isdepth(fmt) || rx_smlevel < 20 : !rx_can_texture(fmt)) { rx_once("texture format not supported"); if (rx_tracing) rx_log("  format %lX, usage %lX", fmt, usage); return D3DERR_INVALIDCALL; }
+    if ((rx_iswide(fmt) || rx_isdepth(fmt)) && !rx_sm_ready()) return E_OUTOFMEMORY;
     if ((usage & D3DUSAGE_RENDERTARGET) && (!rx_can_target(fmt) || pool != D3DPOOL_DEFAULT)) return D3DERR_INVALIDCALL;
-    if (usage & D3DUSAGE_DEPTHSTENCIL) return D3DERR_INVALIDCALL;
+    if (usage & D3DUSAGE_DEPTHSTENCIL && (cube || pool != D3DPOOL_DEFAULT)) return D3DERR_INVALIDCALL;
     if (rx_isdxt(fmt) && ((w & 3) || (h & 3)) && w > 3 && h > 3) return D3DERR_INVALIDCALL;
     while (a > 1) { a >>= 1; full++; }
     if (usage & D3DUSAGE_AUTOGENMIPMAP) { if (n > 1) return D3DERR_INVALIDCALL; n = 1; }          /* (CheckDeviceFormat said D3DOK_NOAUTOGEN) */
@@ -147,6 +148,21 @@ HRESULT rx_tex_new(RXDEV *d, int cube, UINT w, UINT h, UINT n, DWORD usage, DWOR
     t->usage = usage; t->pool = pool; t->w = (int)w; t->h = (int)h; t->x.fmt = fmt; t->x.nlev = (int)n; t->x.nface = cube ? 6 : 1; t->agf = D3DTEXF_LINEAR;
     for (f = 0; f < t->x.nface; f++) for (i = 0; i < (int)n; i++)
         if (!rx_lev_init(&t->x.lev[f][i], fmt, RX_MAX((int)w >> i, 1), RX_MAX((int)h >> i, 1))) { rx_release(t); return D3DERR_OUTOFVIDEOMEMORY; }
+    *out = t;
+    return D3D_OK;
+}
+/* a volume: its slices lie one below the other in each level */
+HRESULT rx_vol_new(RXDEV *d, UINT w, UINT h, UINT dp, UINT n, DWORD usage, DWORD fmt, DWORD pool, const void *vt, RXT **out)
+{
+    RXT *t; int i, full = 1; UINT a = RX_MAX(RX_MAX(w, h), dp);
+    *out = NULL;
+    if (!w || !h || !dp || w > 512 || h > 512 || dp > 512 || !rx_can_texture(fmt) || usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL)) return D3DERR_INVALIDCALL;
+    if (rx_iswide(fmt) && !rx_sm_ready()) return E_OUTOFMEMORY;
+    while (a > 1) { a >>= 1; full++; }
+    if (!n || n > (UINT)full) n = (UINT)full;
+    t = (RXT *)rx_obj(sizeof *t, RXO_TEX, d, vt); if (!t) return E_OUTOFMEMORY;
+    t->usage = usage; t->pool = pool; t->w = (int)w; t->h = (int)h; t->x.fmt = fmt; t->x.nlev = (int)n; t->x.nface = 1; t->x.vol = (int)dp; t->agf = D3DTEXF_LINEAR;
+    for (i = 0; i < (int)n; i++) if (!rx_lev_init(&t->x.lev[0][i], fmt, RX_MAX((int)w >> i, 1), (rx_isdxt(fmt) ? (RX_MAX((int)h >> i, 1) + 3) & ~3 : RX_MAX((int)h >> i, 1)) * RX_MAX((int)dp >> i, 1))) { rx_release(t); return D3DERR_OUTOFVIDEOMEMORY; }
     *out = t;
     return D3D_OK;
 }
@@ -393,8 +409,9 @@ void rx_prepare(RXDEV *d)
         if (r->fogm == 3) r->fd = r->fe != r->fs ? 1.0f / (r->fe - r->fs) : 1e10f;
     }
     r->spec = RS(D3DRS_SPECULARENABLE) != 0; r->flat = RS(D3DRS_SHADEMODE) == 1; r->cull = (int)RS(D3DRS_CULLMODE); r->fill = (int)RS(D3DRS_FILLMODE); r->ptsprite = RS(D3DRS_POINTSPRITEENABLE) != 0;
-    r->tf = RS(D3DRS_TEXTUREFACTOR);
-    for (i = 0; i < 8; i++) {
+    r->tf = RS(D3DRS_TEXTUREFACTOR); r->sm = s->ps ? ((RXSH *)s->ps)->sm : NULL;
+    for (i = 0; i < 3; i++) { k = (int)RS(190 + i /* D3DRS_COLORWRITEENABLE1 to 3 */); r->rtx[i] = r->sm && d->rtx[i] ? d->rtx[i]->l : NULL; r->cwmx[i] = ((k & 1) ? 0xFF0000UL : 0) | ((k & 2) ? 0xFF00 : 0) | ((k & 4) ? 0xFF : 0) | ((k & 8) ? 0xFF000000UL : 0); }
+    for (i = 0; i < 8 && !r->sm; i++) {
         const DWORD *t = s->tss[i], *q = s->smp[i]; RXSTG *g = &r->s[i]; RXT *x = s->tex[i]; float b;
         if (s->ps ? i >= 6 : t[D3DTSS_COLOROP] <= 1) break;
         for (k = 0; k < 4; k++) g->bem[k] = asf(t[D3DTSS_BUMPENVMAT00 + k]);
@@ -420,11 +437,12 @@ void rx_prepare(RXDEV *d)
             for (k = 0; k < i; k++) if (r->s[k].tex && r->s[k].set == k && s->tss[k][D3DTSS_TEXCOORDINDEX] == t[D3DTSS_TEXCOORDINDEX] && !s->tss[k][D3DTSS_TEXTURETRANSFORMFLAGS] && r->s[k].tex->lev[0][0].w == x->x.lev[0][0].w && r->s[k].tex->lev[0][0].h == x->x.lev[0][0].h) { g->set = k; break; }
     }
     r->nst = i; r->ps = NULL; r->setmask = 0;
-    if (s->ps) {
+    if (s->ps && !r->sm) {
         const BYTE *look, *set, *proj, *raw; r->ps = ((RXSH *)s->ps)->prog; rx_ps_begin(r->ps, (const float (*)[4])s->pc); rx_ps_needs(r->ps, &look, &set, &proj, &raw);
         for (i = 0; i < 8; i++) { if (look[i] & 5) r->setmask |= 1 << set[i]; if (raw[i]) r->setmask |= 1 << i; }
     } else for (i = 0; i < r->nst; i++) if (r->s[i].tex && r->s[i].set == i) r->setmask |= 1 << i;
     rx_ras_begin(r);
+    if (r->sm) rx_sm_begin(d);
 }
 /* a draw call: vertices from the streams (up NULL) or from the program's memory */
 /* REX_TRACE: where the time goes, a line every five seconds */
@@ -490,9 +508,15 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
         t0 = rx_now();
     }
     if (rx_recording) rx_rec_draw(d, prim, count, &s, idx, isz, basev, start);
-    h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
+    /* instancing (3.0): the indexed streams once for every instance, the others one element further each time */
+    { UINT inst = 1, k, any = 0; if (indexed && !up) for (i = 0; i < 16; i++) { if ((d->s.str[i].freq >> 30) == 1 && !i) inst = d->s.str[i].freq & 0x3FFFFFFFUL; if ((d->s.str[i].freq >> 30) == 2 && s.p[i]) any = 1; }
+      if (!any || inst > 65536UL) h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
+      else for (k = 0, h = D3D_OK; k < inst && h == D3D_OK; k++) {
+          RXSRC q = s; for (i = 1; i < 16; i++) if ((d->s.str[i].freq >> 30) == 2 && s.p[i]) { const DWORD step = k / RX_MAX(d->s.str[i].freq & 0x3FFFFFFFUL, 1) * s.stride[i]; q.p[i] = s.p[i] + step; q.left[i] = step < s.left[i] ? s.left[i] - step : 0; q.stride[i] = 0; }
+          h = rx_draw(d, prim, count, &q, idx, isz, basev, start, nv);
+      } }
     if (rx_tracing) { g_st.draw += rx_now() - t0; g_st.calls++; g_st.prims += count; if (d->s.vs) g_st.vs++; if (d->s.ps) g_st.ps++; }
-    d->rt->l->dirty = 1;
+    d->rt->l->dirty = 1; { int k; for (k = 0; k < 3; k++) if (d->rtx[k]) d->rtx[k]->l->dirty = 1; } if (d->ds) d->ds->l->dirty = 1;
     return h;
 }
 HRESULT rx_clearcall(RXDEV *d, DWORD n, const D3DRECT *r, DWORD fl, DWORD c, float z, DWORD st)
@@ -596,7 +620,7 @@ HRESULT rx_dev_init(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *swvt, const 
 HRESULT rx_dev_reset(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *svt)
 {
     HRESULT h;
-    rx_bind((RXOBJ **)&d->rt, NULL); rx_bind((RXOBJ **)&d->ds, NULL); rx_bind((RXOBJ **)&d->autods, NULL);
+    rx_bind((RXOBJ **)&d->rt, NULL); { int k; for (k = 0; k < 3; k++) rx_bind((RXOBJ **)&d->rtx[k], NULL); } rx_bind((RXOBJ **)&d->ds, NULL); rx_bind((RXOBJ **)&d->autods, NULL);
     h = rx_swap_init(d, d->sw, p, d->focus, svt);
     if (h != D3D_OK) { D3DPRESENT_PARAMETERS q = d->pp; rx_swap_init(d, d->sw, &q, d->focus, svt); targets(d, svt); return h; }
     d->pp = *p; d->scene = 0;
@@ -671,7 +695,7 @@ static void rx_dev_free(RXDEV *d)
     d->o.ref = 0x10000000L;                      /* (what goes now does not start this again) */
     if (d->rec) { RXSBLK *b = d->rec; d->rec = NULL; rx_release(b); }
     state_free(&d->s);
-    rx_bind((RXOBJ **)&d->rt, NULL); rx_bind((RXOBJ **)&d->ds, NULL); rx_bind((RXOBJ **)&d->autods, NULL);
+    rx_bind((RXOBJ **)&d->rt, NULL); { int k; for (k = 0; k < 3; k++) rx_bind((RXOBJ **)&d->rtx[k], NULL); } rx_bind((RXOBJ **)&d->ds, NULL); rx_bind((RXOBJ **)&d->autods, NULL);
     if (d->sw) { if (d->sw->full) rx_cover(d->sw->wnd, 0); rx_bind((RXOBJ **)&d->sw, NULL); }
     for (i = 0; i < d->npal; i++) rx_free(d->pals[i]);
     rx_free(d->pals);

@@ -40,6 +40,7 @@ double rx_now(void);                            /* a clock in milliseconds */
 void  rx_once(const char *what);                /* the same, once per text: things a program asked for and did not get */
 extern HINSTANCE rx_inst;
 extern int rx_tracing;
+int   rx_has_sse2(void);                        /* the processor has SSE2 and the system lets programs use it */
 #define RXN 256                                 /* longest run of pixels handled at once */
 
 /* nearest integer, without the C library's rounding mode changes */
@@ -85,18 +86,39 @@ extern const RXTAB rx_tabs_dd[], rx_tabs_d3[], rx_tabs_d8[], rx_tabs_d9[], rx_ta
 #define RXF_L8       50
 #define RXF_A8L8     51
 #define RXF_A4L4     52
+#define RXF_A2B10G10R10 31
+#define RXF_G16R16   34
+#define RXF_A2R10G10B10 35
+#define RXF_A16B16G16R16 36
 #define RXF_V8U8     60
+#define RXF_Q8W8V8U8 63
+#define RXF_V16U16   64
+#define RXF_L16      81
+#define RXF_R16F     111
+#define RXF_G16R16F  112
+#define RXF_A16B16G16R16F 113
+#define RXF_R32F     114
+#define RXF_G32R32F  115
+#define RXF_A32B32G32R32F 116
 #define RXF_D32      71
 #define RXF_D15S1    73
 #define RXF_D24S8    75
 #define RXF_D24X8    77
 #define RXF_D16      80
+#define RXF_D24FS8   83
+#define RXF_4CC(a, b, c, d) ((DWORD)(a) | ((DWORD)(b) << 8) | ((DWORD)(c) << 16) | ((DWORD)(d) << 24))
+#define RXF_INTZ     RXF_4CC('I', 'N', 'T', 'Z')      /* a depth buffer whose depth a shader may read (ATI, NVIDIA, Intel) */
+#define RXF_DF24     RXF_4CC('D', 'F', '2', '4')
+#define RXF_DF16     RXF_4CC('D', 'F', '1', '6')
+#define RXF_NULL     RXF_4CC('N', 'U', 'L', 'L')      /* a target nobody looks at */
+#define RXF_ATI2     RXF_4CC('A', 'T', 'I', '2')      /* two channels, each packed as DXT5's alpha */
+#define RXF_ATI1     RXF_4CC('A', 'T', 'I', '1')
 #define RXF_DXT(n) ((DWORD)'D' | ((DWORD)'X' << 8) | ((DWORD)'T' << 16) | ((DWORD)('0' + (n)) << 24))
 
 typedef struct { DWORD fmt; int bits; int an, rn, gn, bn; int as, rs, gs, bs; } RXFMT;     /* width and position of the channels */
 const RXFMT *rx_fmt(DWORD fmt);                 /* NULL: not a colour format this library draws with */
 int   rx_isdxt(DWORD fmt);
-int   rx_isdepth(DWORD fmt);
+int   rx_isdepth(DWORD fmt); int rx_iswide(DWORD fmt); extern void (*rx_wide)(DWORD fmt, BYTE *p, DWORD *argb, int n, int write);
 int   rx_pitch(DWORD fmt, int w);               /* bytes from row to row (DXT: from block row to block row), a multiple of 4 */
 int   rx_rows(DWORD fmt, int h);                /* rows (DXT: block rows) */
 void  rx_to32(DWORD fmt, const BYTE *s, DWORD *d, int n, const DWORD *pal);          /* to A8R8G8B8; no alpha in the format: FF */

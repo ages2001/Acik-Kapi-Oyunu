@@ -418,6 +418,8 @@ static void out32(const RXRS *r, DWORD *d, CP c, const BYTE *m, int n)
     }
 }
 
+/* occlusion queries: how many are open, and the pixels drawn since the start */
+int rx_counting; DWORD rx_drawn;
 /* ---- a run ---------------------------------------------------------------- */
 float rx_fogf(const RXRS *r, float w)            /* 0 all fog .. 1 none, at depth w */
 {
@@ -505,6 +507,7 @@ void rx_pix(RXRS *r, int y, int x, int n)
         if (!c) return;
         m = c < n ? r->m : NULL;
     }
+    if (rx_counting) { if (!m) rx_drawn += (DWORD)n; else for (i = 0; i < n; i++) rx_drawn += m[i] != 0; }
     if (!r->rt || r->blend == 8) return;
     if (r->rt32) out32(r, (DWORD *)(r->rt->bits + y * r->rt->pitch) + x, cur, m, n);
     else {                                       /* other formats: through A8R8G8B8 */
@@ -747,6 +750,7 @@ void rx_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c)
     if (det == 0) return;
     r->back = det < 0;
     if (r->cull == 2 ? !r->back : r->cull == 3 ? r->back : 0) return;
+    if (r->sm && r->fill == 3) { rx_tri_sm(r, a, b, c); return; }
     if (r->fill != 3) { if (r->fill == 2) { rx_line(r, a, b); rx_line(r, b, c); rx_line(r, c, a); } else { rx_point(r, a, 1); rx_point(r, b, 1); rx_point(r, c, 1); } return; }
     /* by height: t above m above u */
     if (m->Y < t->Y) { h = t; t = m; m = h; }
@@ -780,7 +784,7 @@ void rx_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c)
 int rx_rect(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXV *d)
 {
     const RXV *q[4], *at[4], *o, *h, *v; int i, k, y, ye, xa, xb, one; float xl, xr, yt, yb, w;
-    if (r->fill != 3 || r->anyproj || r->zslope != 0 || r->solid || a->q != b->q || a->q != c->q || a->q != d->q || a->x == d->x || a->y == d->y) return 0;
+    if (r->sm || r->fill != 3 || r->anyproj || r->zslope != 0 || r->solid || a->q != b->q || a->q != c->q || a->q != d->q || a->x == d->x || a->y == d->y) return 0;
     q[0] = a; q[1] = b; q[2] = c; q[3] = d; at[0] = at[1] = at[2] = at[3] = NULL;
     xl = RX_MIN(a->x, d->x); xr = RX_MAX(a->x, d->x); yt = RX_MIN(a->y, d->y); yb = RX_MAX(a->y, d->y);
     for (i = 0; i < 4; i++) {
@@ -833,6 +837,7 @@ static void dot(RXRS *r, const RXV *v, int x, int y)
 {
     int k;
     if (x < r->clip.left || x >= r->clip.right || y < r->clip.top || y >= r->clip.bottom) return;
+    if (r->sm) { rx_dot_sm(r, v, x, y); return; }
     r->dk = r->ad < 0; r->sk = 0;
     if (r->dk) constants(r, v->dc, v->sc);
     for (k = 2, r->nact = 0; k < r->na; k++) { r->P[k] = ((const float *)v)[r->al[k]]; r->D[k] = 0; r->act[r->nact++] = k; }
@@ -869,6 +874,19 @@ void rx_point(RXRS *r, const RXV *a, float size)
     rx_tri(r, &v[0], &v[1], &v[2]); rx_tri(r, &v[1], &v[3], &v[2]);
     r->cull = c; r->fill = f;
 }
+
+/* what dxsm.c needs of all this */
+void (*rx_tri_sm)(RXRS *r, const RXV *a, const RXV *b, const RXV *c); void (*rx_dot_sm)(RXRS *r, const RXV *v, int x, int y);
+void rx_edge(const RXV *a, const RXV *b, int y, int *X, int *dX) { edge(a, b, y, X, dX); }
+void rx_zsetup(RXRS *r, const RXV *a, const RXV *b, const RXV *c)
+{
+    RXGEO g; const int bx = b->X - a->X, by = b->Y - a->Y, cx = c->X - a->X, cy = c->Y - a->Y;
+    shape(&g, a, bx, by, cx, cy, cros(bx, cy, cx, by)); zplane(r, &g, a->Z, b->Z, c->Z, r->zslope);
+}
+void rx_zone(RXRS *r, float z) { zflat(r, z); }
+int  rx_cmpf(int f, DWORD a, DWORD b) { return cmpf(f, a, b); }
+BYTE rx_sop(int op, BYTE v, int ref) { return sop(op, v, ref); }
+void rx_out32(const RXRS *r, DWORD *d, const DWORD *c, const BYTE *m, int n) { out32(r, d, c, m, n); }
 
 /* ---- before drawing ----------------------------------------------------------- */
 /* does this operation read the stage's texture?  (A texture that is set but
@@ -966,7 +984,7 @@ void rx_ras_begin(RXRS *r)
         if (r->fast > 1 && (t->tex->nface != 1 || r->lod || t->top || r->anyproj || t->min != t->mag)) r->fast = 0;
     }
     /* the usual surface of dxfix.c */
-    r->solid = 0;
+    r->solid = 0; if (rx_counting) { r->fast = 0; return; }
     if (r->rt32 && !r->ps && r->nst == 1 && r->zb && r->ztest && r->zfunc == 4 && !r->stencil && !r->ckey && !r->spec && r->as < 0 && !r->anyproj && (r->blend < 2 || r->blend == 3) && r->cwm == 0xFFFFFFFFUL && r->atest != 1) {
         const RXSTG *t = &r->s[0]; int a1 = (int)t->ca[1], a2 = (int)t->ca[2];
         r->solid = t->use && t->tex->nface == 1 && t->same && !t->temp && t->cop == 4 && ((a1 < 2 && a2 == 2) || (a1 == 2 && a2 < 2)) && t->min == 2 && t->mag == 2 && rx_fix_begin(r);
@@ -974,7 +992,11 @@ void rx_ras_begin(RXRS *r)
 }
 void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st)
 {
-    if ((flags & 1) && rt) { RXIMG d; d.bits = rt->bits; d.pitch = rt->pitch; d.w = rt->w; d.h = rt->h; d.fmt = rt->fmt; d.pal = NULL; rx_fill(&d, rc, rx_color(rt->fmt, color)); rt->dirty = 1; }
+    if ((flags & 1) && rt && rx_iswide(rt->fmt)) {
+        const int sz = rx_fmt(rt->fmt)->bits / 8; int x, y, x0 = RX_MAX(rc->left, 0), x1 = RX_MIN(rc->right, rt->w), y0 = RX_MAX(rc->top, 0), y1 = RX_MIN(rc->bottom, rt->h); BYTE v[16];
+        rx_from32(rt->fmt, &color, v, 1); rt->dirty = 1;
+        for (y = y0; y < y1; y++) { BYTE *q = rt->bits + y * rt->pitch + x0 * sz; for (x = x0; x < x1; x++, q += sz) memcpy(q, v, sz); }
+    } else if ((flags & 1) && rt) { RXIMG d; d.bits = rt->bits; d.pitch = rt->pitch; d.w = rt->w; d.h = rt->h; d.fmt = rt->fmt; d.pal = NULL; rx_fill(&d, rc, rx_color(rt->fmt, color)); rt->dirty = 1; }
     if ((flags & 6) && zb) {
         DWORD v = 0, k = ((flags & 2) ? 0xFFFFFF00UL : 0) | ((flags & 4) ? 0xFF : 0); int x, y, x0 = RX_MAX(rc->left, 0), x1 = RX_MIN(rc->right, zb->w), y0 = RX_MAX(rc->top, 0), y1 = RX_MIN(rc->bottom, zb->h);
         if (z < 0) z = 0; else if (z > 1) z = 1;

@@ -130,6 +130,7 @@ typedef struct {
     int fog; float fs, fe, fd;                  /* fog per vertex: 0 no, 1 exp, 2 exp2, 3 linear, 4 the specular alpha; + 8 by distance */
     int nst, tci[8], ts[8], ttf[8]; int needcam, needn;
     int nplane; float plane[6][4]; float gx, gy;
+    int sm; UINT first; const RXV *vc; const float *vp;                 /* a vertex shader 3.0 (dxsm.c): all vertices are done already, from number first on */
     int vs, nin; struct { VEL e; float *to; } in[16];                    /* a vertex shader: its inputs */
     int nl; const D3DLIGHT9 *l[RX_LIGHTS]; float lp[RX_LIGHTS][3], ld[RX_LIGHTS][3];       /* (from here on not cleared) */
 } TNL;
@@ -161,10 +162,10 @@ static void setup(RXDEV *d, const RXSRC *src, TNL *t)
     pick(d, src, t);
     if (s->vs) {                                 /* a vertex shader does all of it */
         signed char reg[64]; const RXDECL *e = s->decl;
-        t->vs = 1; t->rhw = 0; rx_vs_begin(d, ((RXSH *)s->vs)->prog, reg);
-        for (i = 0; i < e->n && t->nin < 16; i++) if (reg[i] >= 0 && e->e[i].Stream < 16 && src->p[e->e[i].Stream]) { VEL *v = &t->in[t->nin].e; v->p = src->p[e->e[i].Stream] + e->e[i].Offset; v->st = src->stride[e->e[i].Stream]; v->ty = e->e[i].Type; t->in[t->nin++].to = rx_vs_input(reg[i]); }
+        t->vs = 1; t->rhw = 0; t->sm = ((RXSH *)s->vs)->sm != NULL; if (t->sm) rx_sm_vbegin(d, ((RXSH *)s->vs)->sm, reg); else rx_vs_begin(d, ((RXSH *)s->vs)->prog, reg);
+        for (i = 0; i < e->n && t->nin < 16; i++) if (reg[i] >= 0 && e->e[i].Stream < 16 && src->p[e->e[i].Stream]) { VEL *v = &t->in[t->nin].e; v->p = src->p[e->e[i].Stream] + e->e[i].Offset; v->st = src->stride[e->e[i].Stream]; v->ty = e->e[i].Type; t->in[t->nin++].to = t->sm ? rx_sm_vinput(reg[i], 0) : rx_vs_input(reg[i]); }
     }
-    t->nst = d->r.ps ? 8 : d->r.nst;
+    t->nst = d->r.ps || d->r.sm ? 8 : d->r.nst;
     /* textures: which coordinates, generated or transformed how */
     for (i = 0; i < t->nst; i++) {
         t->ts[i] = (int)(s->tss[i][D3DTSS_TEXCOORDINDEX] & 7); t->tci[i] = (int)(s->tss[i][D3DTSS_TEXCOORDINDEX] >> 16);
@@ -267,6 +268,7 @@ static void vertex(RXDEV *d, const TNL *t, UINT i, RXV *o, float *psize, int par
     float p[4], c[4], N[3], cam[3], cd[4], cs[4], v[4]; int k, s; const DWORD *q; const int blend = t->nblend > 1 || t->indexed;
     if (t->vs) {
         if (part == 2) return;
+        if (t->sm) { *o = t->vc[i - t->first]; *psize = t->vp[i - t->first]; return; }
         for (k = 0; k < t->nin; k++) get(t->in[k].e.p + t->in[k].e.st * i, t->in[k].e.ty, t->in[k].to);
         rx_vs_run(o, psize);
         for (s = 0; s < t->nst; s++) if (d->r.vproj[s]) { k = t->ttf[s] & 7; o->t[s][2] = o->t[s][k > 1 ? k - 1 : 3]; }
@@ -426,6 +428,19 @@ static void clipped(RXDEV *d, const TNL *t, const RXV *a, const RXV *b, const RX
     for (i = 1; i + 1 < n; i++) rx_tri(&d->r, &p[cur][0], &p[cur][i], &p[cur][i + 1]);
 }
 
+/* a vertex shader 3.0 over the whole range, 64 at a time */
+static void shade(RXDEV *d, TNL *t, RXV *V, float *psz, UINT first, UINT nv, float size)
+{
+    UINT i, n; int k, c, j; float v[4];
+    t->first = first; t->vc = V; t->vp = psz;
+    for (i = 0; i < nv; i += n) {
+        n = nv - i < 64 ? nv - i : 64;
+        for (k = 0; k < t->nin; k++) for (j = 0; j < (int)n; j++) { get(t->in[k].e.p + t->in[k].e.st * (first + i + j), t->in[k].e.ty, v); for (c = 0; c < 4; c++) t->in[k].to[c * 64 + j] = v[c]; }
+        for (j = 0; j < (int)n; j++) psz[i + j] = size;
+        rx_sm_vrun(((RXSH *)d->s.vs)->sm, V + i, psz + i, (int)n, !d->r.sm);
+    }
+}
+
 UINT rx_prim_verts(int prim, UINT n)
 {
     switch (prim) { case 1: return n; case 2: return n * 2; case 3: return n + 1; case 4: return n * 3; case 5: case 6: return n + 2; default: return 0; }
@@ -514,9 +529,10 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
         if (minv + basev >= have) return D3DERR_INVALIDCALL;
         if (nv > have - minv - basev) nv = have - minv - basev;
     }
-    need = nv * (sizeof(RXV) + 5);
+    need = nv * (t->sm ? 2 * sizeof(RXV) + 9 : sizeof(RXV) + 5);
     if (d->vbufn < need) { rx_free(d->vbuf); d->vbuf = (BYTE *)rx_alloc(need + 1024); d->vbufn = d->vbuf ? need + 1024 : 0; if (!d->vbuf) return E_OUTOFMEMORY; }
     V = (RXV *)d->vbuf; psz = (float *)(V + nv); done = (BYTE *)(psz + nv); memset(done, 0, nv);
+    if (t->sm) { V = (RXV *)d->vbuf; psz = (float *)(V + 2 * nv); done = (BYTE *)(psz + 2 * nv); memset(done, 0, nv); shade(d, t, V + nv, psz + nv, minv + basev, nv, size); }
 #define NEED(i) if (!done[i]) one(d, t, V, psz, done, (i), minv + basev, size, prim)
 #define LOOKS(i) if (done[i] == 1) looks(d, t, &V[i], done, (i), minv + basev)
 #define VX(k) (ix(idx, isz, (k)) - minv)
