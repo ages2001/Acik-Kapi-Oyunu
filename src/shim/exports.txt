@@ -3501,6 +3501,13 @@ UrlIsOpaqueA                             rex_UrlIsOpaqueA
 UrlIsNoHistoryW                          rex_UrlIsNoHistoryW
 UrlIsNoHistoryA                          rex_UrlIsNoHistoryA
 SetLayeredWindowAttributes               rex_SetLayeredWindowAttributes
+# shimapi186.c: volume information of an open file
+GetVolumeInformationByHandleW            rex_GetVolumeInformationByHandleW
+# shimapi187.c: texts of buttons, labels and captions with characters the bitmap fonts lack
+SetWindowTextW                           rex_SetWindowTextW
+SetWindowTextA                           rex_SetWindowTextA
+SetDlgItemTextW                          rex_SetDlgItemTextW
+SetDlgItemTextA                          rex_SetDlgItemTextA
 # shimapi115.c: a signed .NET program's own header; names of performance counters
 MapViewOfFile                            rex_MapViewOfFile
 MapViewOfFileEx                          rex_MapViewOfFileEx
@@ -3565,6 +3572,13 @@ RegDeleteKeyExA                          rex_RegDeleteKeyExA
 EncodeSystemPointer                      rex_EncodeSystemPointer
 DecodeSystemPointer                      rex_DecodeSystemPointer
 GetTimeZoneInformationForYear            rex_GetTimeZoneInformationForYear
+# shimapi188.c: window properties named by a global atom on NT 3.x
+SetPropW                                 rex_SetPropW
+SetPropA                                 rex_SetPropA
+GetPropW                                 rex_GetPropW
+GetPropA                                 rex_GetPropA
+RemovePropW                              rex_RemovePropW
+RemovePropA                              rex_RemovePropA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -4752,7 +4766,6 @@ GetThreadInformation                             rexb_GetThreadInformation
 GetThreadPriorityBoost                           rexb_GetThreadPriorityBoost
 GetUILanguageInfo                                rexb_GetUILanguageInfo
 GetUserDefaultGeoName                            rexb_GetUserDefaultGeoName
-GetVolumeInformationByHandleW                    rexb_GetVolumeInformationByHandleW
 GetVolumeNameForVolumeMountPointA                rexb_GetVolumeNameForVolumeMountPointA
 GetVolumePathNameA                               rexb_GetVolumePathNameA
 GetVolumePathNamesForVolumeNameA                 rexb_GetVolumePathNamesForVolumeNameA
