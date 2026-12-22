@@ -449,6 +449,9 @@ build_test() {
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         "${REX_MINGW32}-gcc" -O2 -o "$OBJ/test/REXSYNCT.exe" src/test/rexsynct.c 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexsynct"; }
         say mgx86 exe "build/obj/test/REXSYNCT.exe"
+        # what an OPENGL32.DLL does: drawn, read back and compared (tools/mkgl.sh builds RetroExtender's)
+        "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLTEST.exe" src/test/gltest.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "gltest"; }
+        say mgx86 exe "build/obj/test/GLTEST.exe"
     fi
 }
 
