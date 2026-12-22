@@ -12,9 +12,10 @@
  * out by asking is not taken again from the message that comes later (when[]).
  * A program that waits for an event of ours gets a thread that looks for it.
  *
- * GetDeviceState shows a key that was pressed and let go since the last look
- * as down once: at a few pictures a second (no graphics card draws for us) a
- * short press fell between two looks and was lost.
+ * GetDeviceState shows a key that was pressed as down for 50 ms from the first
+ * look on, also when it has been let go before: at a few pictures a second (no
+ * graphics card draws for us) a short press fell between two looks, or between
+ * two for the same picture, and was lost.
  *
  * Mouse movement is the way of the pointer.  With exclusive access the pointer
  * is hidden and put back to the middle after every look, so that it never
@@ -42,7 +43,7 @@ struct DID {
     FACE f[2]; long ref; DIO *di; DID *next; int mouse; HWND w; DWORD tid, coop;
     int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: time of a key's last change */
     int fmt; DWORD size; int ofs[NOBJ]; DWORD app[NOBJ], pov[8]; int npov, absax; /* the data format: where each object goes, -1 nowhere */
-    BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
+    BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ], seen[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
     DIDEVICEOBJECTDATA *q; DWORD qn, qat, qc; int over;
 };
 static CRITICAL_SECTION g_cs; static LONG g_csi; static DID *g_devs; static DWORD g_seq; static HANDLE g_thr;
@@ -88,7 +89,7 @@ static void key(DID *d, int o, int on, DWORD t)
 {
     if (o <= 0 || o >= NOBJ || d->down[o] == (on ? 0x80 : 0)) return;
     d->down[o] = (BYTE)(on ? 0x80 : 0); put(d, o, d->down[o], t, ++g_seq);
-    if (on) d->tap[o] = t | 1;
+    if (on) { d->tap[o] = t | 1; d->seen[o] = 0; }
     if (d->ev) SetEvent(d->ev);
 }
 static int async(DID *d, int vk, int o, int *tap)                    /* tap: pressed and let go between two looks, and no message has told of it */
@@ -317,7 +318,7 @@ static HRESULT WINAPI v_Acquire(FACE *me)
     in();
     if (d->acq) return out(DI_NOEFFECT);
     if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) return out(DIERR_OTHERAPPHASPRIO);
-    memset(d->ax, 0, sizeof d->ax); memset(d->sum, 0, sizeof d->sum); d->lost = 0; d->acq = 1; d->scan = GetTickCount();      /* (the buffer keeps what is in it) */
+    memset(d->ax, 0, sizeof d->ax); memset(d->sum, 0, sizeof d->sum); memset(d->tap, 0, sizeof d->tap); d->lost = 0; d->acq = 1; d->scan = GetTickCount();      /* (the buffer keeps what is in it) */
     d->tid = d->w ? GetWindowThreadProcessId(d->w, NULL) : 0;
     if (d->tid) d->hk = SetWindowsHookExA(d->mouse ? WH_MOUSE : WH_KEYBOARD, d->mouse ? ms_hook : kb_hook, rx_inst, d->tid);
     if (d->mouse) { if (d->coop & DISCL_EXCLUSIVE) { ShowCursor(FALSE); d->hidden = 1; } GetCursorPos(&d->at); mouse_look(d, 1); }
@@ -327,9 +328,18 @@ static HRESULT WINAPI v_Acquire(FACE *me)
     return out(DI_OK);
 }
 static HRESULT WINAPI v_Unacquire(FACE *me) { DID *d = DEV(me); in(); if (!d->acq) return out(DI_NOEFFECT); let_go(d); return out(DI_OK); }
+static BYTE shown(DID *d, int o, DWORD now)
+{
+    if (d->tap[o]) {
+        if (!d->seen[o] && (LONG)(now - d->tap[o]) < 1000) d->seen[o] = now | 1;
+        if (d->seen[o] && (LONG)(now - d->seen[o]) < 50) return 0x80;
+        d->tap[o] = 0;
+    }
+    return d->down[o];
+}
 static HRESULT WINAPI v_GetDeviceState(FACE *me, DWORD n, void *p)
 {
-    DID *d = DEV(me); HRESULT h; int o;
+    DID *d = DEV(me); HRESULT h; int o; DWORD now = GetTickCount();
     if (!p) return DIERR_INVALIDPARAM;
     in();
     if ((h = look(d)) != DI_OK) return out(h);
@@ -337,7 +347,7 @@ static HRESULT WINAPI v_GetDeviceState(FACE *me, DWORD n, void *p)
     memset(p, 0, n);
     for (o = 0; o < nobj(d); o++) if (d->ofs[o] >= 0) {
         if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else {
-            ((BYTE *)p)[d->ofs[o]] = d->down[o] || (d->tap[o] && GetTickCount() - d->tap[o] < 1000) ? 0x80 : 0; d->tap[o] = 0;
+            ((BYTE *)p)[d->ofs[o]] = shown(d, o, now);
         }
     }
     for (o = 0; o < d->npov; o++) *(DWORD *)((BYTE *)p + d->pov[o]) = 0xFFFFFFFFUL;      /* a hat the device does not have: centred */
@@ -350,7 +360,7 @@ static HRESULT WINAPI v_GetDeviceData(FACE *me, DWORD cb, DIDEVICEOBJECTDATA *r,
     in();
     if (!d->qn) return out(DIERR_NOTBUFFERED);
     h = look(d); if (h != DI_OK && (d->di->v8 || h != DIERR_NOTACQUIRED || !d->qc)) return out(h);      /* (up to version 7 the rest can still be fetched) */
-    m = *n < d->qc ? *n : d->qc;
+    m = *n < d->qc ? *n : d->qc; memset(d->tap, 0, sizeof d->tap);           /* who reads the events misses no key */
     if (r) for (k = 0; k < m; k++) memcpy((BYTE *)r + k * cb, &d->q[(d->qat + k) % d->qn], cb);
     *n = m; h = d->over && d->di->v8 ? DI_BUFFEROVERFLOW : DI_OK;
     if (!(fl & DIGDD_PEEK)) { d->qat = (d->qat + m) % d->qn; d->qc -= m; d->over = 0; }
