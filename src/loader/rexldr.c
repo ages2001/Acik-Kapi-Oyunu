@@ -972,11 +972,16 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && (keys[0] || (GetFileAttributesA(rini) != 0xFFFFFFFF && GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)))) {
             nset = file ? rosrt_need(file, dir, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
-            for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
-                char d[MAX_PATH];
+            for (g_nrset = 0, ik = 0, k = keys; *k; k += lstrlenA(k) + 1, ik++) {      /* what will be beside the program when this is done */
+                char d[MAX_PATH]; int old;
                 if (g_nrset >= 96) break;
                 rex_path_join(dir, k, d, MAX_PATH);
-                if (rosrt_in(set, nset, k) || (!ini_has("demand", k, rini) && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
+                /* (not one the system has in a version that will do: WINCODEC.DLL imports
+                 * OLE32's HICON_UserSize, ROSRT\OLE32.DLL has it, but on NT 4.0 the
+                 * system's OLE32 is the one that is loaded, and that has none - the
+                 * library did not load, and GDI+ read no PNG picture) */
+                if (GetFileAttributesA(d) == 0xFFFFFFFF && ((!rosrt_in(set, nset, k) && (ini_has("demand", k, rini) || g_rt_want[0] || dllonly)) || !rosrt_use((int)ik, k, rini, &old))) continue;
+                rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (nk = 0, k = keys; *k; k += lstrlenA(k) + 1) nk++;

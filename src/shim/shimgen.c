@@ -58,8 +58,6 @@ HRESULT WINAPI rexg_CoGetCallerTID(DWORD a0) { (void)a0; return (HRESULT)0x80004
 HRESULT WINAPI rexg_CoInitializeSecurity(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_CoRegisterChannelHook(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_DoDragDrop(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_HWND_UserFree(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_HWND_UserSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleDuplicateData(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_OleFlushClipboard(void) { return S_OK; }
 HRESULT WINAPI rexg_OleGetClipboard(DWORD a0) { (void)a0; return (HRESULT)0x80004001L; }

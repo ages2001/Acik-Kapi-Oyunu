@@ -3372,26 +3372,14 @@ ole32.dll      DllGetClassObjectWOW                         no prototype in the 
 ole32.dll      EnableHookObject                             no prototype in the headers
 ole32.dll      GetDocumentBitStg                            no prototype in the headers
 ole32.dll      GetHookInterface                             no prototype in the headers
-ole32.dll      HACCEL_UserFree                              returns void
-ole32.dll      HACCEL_UserSize                              int-like result, no uniform convention
 ole32.dll      HBITMAP_UserFree                             returns void
 ole32.dll      HBITMAP_UserSize                             int-like result, no uniform convention
-ole32.dll      HBRUSH_UserFree                              no prototype in the headers
-ole32.dll      HBRUSH_UserMarshal                           no prototype in the headers
-ole32.dll      HBRUSH_UserSize                              no prototype in the headers
-ole32.dll      HBRUSH_UserUnmarshal                         no prototype in the headers
-ole32.dll      HDC_UserFree                                 returns void
-ole32.dll      HDC_UserSize                                 int-like result, no uniform convention
 ole32.dll      HENHMETAFILE_UserFree                        no prototype in the headers
 ole32.dll      HENHMETAFILE_UserMarshal                     no prototype in the headers
 ole32.dll      HENHMETAFILE_UserSize                        no prototype in the headers
 ole32.dll      HENHMETAFILE_UserUnmarshal                   no prototype in the headers
 ole32.dll      HGLOBAL_UserFree                             returns void
 ole32.dll      HGLOBAL_UserSize                             int-like result, no uniform convention
-ole32.dll      HICON_UserFree                               returns void
-ole32.dll      HICON_UserSize                               int-like result, no uniform convention
-ole32.dll      HMENU_UserFree                               returns void
-ole32.dll      HMENU_UserSize                               int-like result, no uniform convention
 ole32.dll      HMETAFILEPICT_UserFree                       no prototype in the headers
 ole32.dll      HMETAFILEPICT_UserMarshal                    no prototype in the headers
 ole32.dll      HMETAFILEPICT_UserSize                       no prototype in the headers
@@ -3402,8 +3390,6 @@ ole32.dll      HMETAFILE_UserSize                           no prototype in the 
 ole32.dll      HMETAFILE_UserUnmarshal                      no prototype in the headers
 ole32.dll      HPALETTE_UserFree                            returns void
 ole32.dll      HPALETTE_UserSize                            int-like result, no uniform convention
-ole32.dll      HRGN_UserFree                                returns void
-ole32.dll      HRGN_UserSize                                int-like result, no uniform convention
 ole32.dll      HkOleRegisterObject                          no prototype in the headers
 ole32.dll      IsValidIid                                   no prototype in the headers
 ole32.dll      IsValidInterface                             no prototype in the headers
@@ -4234,7 +4220,6 @@ rpcrt4.dll     I_RpcCertProcessAndProvision                 no prototype in the 
 rpcrt4.dll     I_RpcCompleteAndFree                         no prototype in the headers
 rpcrt4.dll     I_RpcConnectionInqSockBuffSize2              no prototype in the headers
 rpcrt4.dll     I_RpcEnableWmiTrace                          no prototype in the headers
-rpcrt4.dll     I_RpcExceptionFilter                         int-like result, no uniform convention
 rpcrt4.dll     I_RpcFilterDCOMActivation                    no prototype in the headers
 rpcrt4.dll     I_RpcFreeSystemHandle                        no prototype in the headers
 rpcrt4.dll     I_RpcFreeSystemHandleCollection              no prototype in the headers
