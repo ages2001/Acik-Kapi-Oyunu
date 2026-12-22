@@ -407,7 +407,9 @@ void rx_prepare(RXDEV *d)
         g->au = (int)q[D3DSAMP_ADDRESSU]; g->av = (int)q[D3DSAMP_ADDRESSV]; g->border = q[D3DSAMP_BORDERCOLOR]; b = asf(q[D3DSAMP_MIPMAPLODBIAS]); g->bias16 = b > 15 ? 240 : b < -15 ? -240 : rx_f2i(b * 16.0f);
         g->top = RX_MAX((int)q[D3DSAMP_MAXMIPLEVEL], x ? x->lod : 0);
         g->ckey = x && x->x.keyed;
-        if (x && x->x.fmt == RXF_P8 && d->ver >= 8) { x->x.pal = d->palx; if (x->agf != 0x10000UL + d->palseq) { int f, l; x->agf = 0x10000UL + d->palseq; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
+        if (x && x->x.fmt == RXF_P8 && d->ver >= 8) {   /* (a texture that always comes with its own palette is taken apart once) */
+            RXPAL *p = d->curpal < d->npal ? d->pals[d->curpal] : NULL; DWORD v = 0x10000UL + (p ? p->seq : 0);
+            x->x.pal = p ? p->x : d->palx; if (x->agf != v) { int f, l; x->agf = v; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
         r->proj[i] = (t[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
         /* two textures at the same coordinates: interpolated once */
         g->set = i;
@@ -625,10 +627,17 @@ HRESULT rx_validate(RXDEV *d)                    /* are the texture stages somet
 }
 HRESULT rx_setpal(RXDEV *d, UINT n, const PALETTEENTRY *e)
 {
-    if (!e || n >= 64) return D3DERR_INVALIDCALL;
-    if (!d->pals[n]) d->pals[n] = (PALETTEENTRY *)rx_alloc(1024);
-    if (!d->pals[n]) return E_OUTOFMEMORY;
-    memcpy(d->pals[n], e, 1024); if ((int)n == d->curpal) rx_palette(d, n);
+    RXPAL *p; int i;
+    if (!e || n > 0xFFFF) return D3DERR_INVALIDCALL;
+    if ((int)n >= d->npal) {
+        int k = ((int)n + 64) & ~63; RXPAL **t = (RXPAL **)rx_alloc(k * sizeof *t); if (!t) return E_OUTOFMEMORY;      /* (rx_alloc: zeroes) */
+        if (d->npal) memcpy(t, d->pals, d->npal * sizeof *t);
+        rx_free(d->pals); d->pals = t; d->npal = k;
+    }
+    if (!d->pals[n]) d->pals[n] = (RXPAL *)rx_alloc(sizeof(RXPAL));
+    p = d->pals[n]; if (!p) return E_OUTOFMEMORY;
+    memcpy(p->e, e, 1024); p->seq = ++d->palseq; if ((int)n == d->curpal) d->dirty = 1;
+    for (i = 0; i < 256; i++) p->x[i] = ((DWORD)e[i].peFlags << 24) | ((DWORD)e[i].peRed << 16) | ((DWORD)e[i].peGreen << 8) | e[i].peBlue;
     return D3D_OK;
 }
 HRESULT rx_fvf(RXDEV *d, DWORD f, const void *vt)  /* a vertex format as the vertex declaration */
@@ -654,16 +663,15 @@ static void rx_dev_free(RXDEV *d)
     state_free(&d->s);
     rx_bind((RXOBJ **)&d->rt, NULL); rx_bind((RXOBJ **)&d->ds, NULL); rx_bind((RXOBJ **)&d->autods, NULL);
     if (d->sw) { if (d->sw->full) rx_cover(d->sw->wnd, 0); rx_bind((RXOBJ **)&d->sw, NULL); }
-    for (i = 0; i < 64; i++) rx_free(d->pals[i]);
+    for (i = 0; i < d->npal; i++) rx_free(d->pals[i]);
+    rx_free(d->pals);
     rx_free(d->vbuf); rx_free(d->gamma); rx_free(d->own);
     if (d->d3d) rx_release(d->d3d);
     rx_free(d);
 }
 HRESULT rx_palette(RXDEV *d, UINT n)
 {
-    int i;
-    if (n >= 64 || !d->pals[n]) return D3DERR_INVALIDCALL;
-    d->curpal = (int)n; d->palseq++; d->dirty = 1;
-    for (i = 0; i < 256; i++) d->palx[i] = ((DWORD)d->pals[n][i].peFlags << 24) | ((DWORD)d->pals[n][i].peRed << 16) | ((DWORD)d->pals[n][i].peGreen << 8) | d->pals[n][i].peBlue;
+    if (n >= (UINT)d->npal || !d->pals[n]) return D3DERR_INVALIDCALL;
+    if (d->curpal != (int)n) { d->curpal = (int)n; d->dirty = 1; }
     return D3D_OK;
 }
