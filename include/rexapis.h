@@ -1022,6 +1022,8 @@ static const char *const REX_SHIM_APIS[] = {
     "JetCloseTable", "JetGetTableColumnInfoW", "JetMove", "JetRetrieveColumn",
     /* batch 194: named pipes with an integrity label, local clients only, first instance */
     "CreateNamedPipeW",
+    /* batch 158: the later flags of SetWindowPos */
+    "SetWindowPos", "DeferWindowPos",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

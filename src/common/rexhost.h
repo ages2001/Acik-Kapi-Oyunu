@@ -849,7 +849,7 @@ static int rexh_dlglook(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush");
+    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {

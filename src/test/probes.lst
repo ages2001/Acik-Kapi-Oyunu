@@ -79,3 +79,6 @@ mspxml ole32.lib
 rmtest
 resdll
 fntadd gdi32.lib
+postest
+thrstk
+apctest

@@ -246,10 +246,16 @@ static int is38(const WCHAR *p, const char *c)
     for (i = 0; c[i]; i++) if ((p[i] & ~32) != (WCHAR)c[i]) return 0;
     return 1;
 }
-/* one ACL ("P"/"AI"/"AR" flags then "(...)" ACEs) into b; *ctl gets the flags */
+/* one ACL ("P"/"AI"/"AR" flags then "(...)" ACEs) into b; *ctl gets the flags.
+ * A mandatory label ("ML", Windows Vista) is read and left out: no system
+ * that comes here has integrity levels, and an ACL with one is a SACL, for
+ * which an object is only made with the security privilege (measured on NT
+ * 3.1: Winamp's library gives its mutex "S:(ML;;NW;;;LW)"; CreateMutex failed
+ * and the library could not be opened.  Windows XP does not know the text and
+ * the program goes on without it).  3: there was nothing else in the ACL */
 static int acl38(const WCHAR **pp, RX_BUF *acl, WORD *ctl, int sacl)
 {
-    const WCHAR *p = *pp; WORD cnt = 0; BYTE hdr[8];
+    const WCHAR *p = *pp; WORD cnt = 0; BYTE hdr[8]; int label = 0;
     for (;;) {
         if (p[0] == 'P' || p[0] == 'p') { *ctl |= sacl ? 0x2000 : 0x1000; p++; continue; }      /* PROTECTED ("PAI" = P + AI) */
         if (is38(p, "AI")) { *ctl |= sacl ? 0x0800 : 0x0400; p += 2; continue; }                  /* AUTO_INHERITED */
@@ -302,6 +308,7 @@ static int acl38(const WCHAR **pp, RX_BUF *acl, WORD *ctl, int sacl)
         }
         if (*p != ')') return 0;
         p++;
+        if (type == 0x11) { label = 1; continue; }
         {
             BYTE ace[8]; WORD sz = (WORD)(8 + sidlen38(sid));
             ace[0] = type; ace[1] = flags; memcpy(ace + 2, &sz, 2); memcpy(ace + 4, &mask, 4);
@@ -314,7 +321,7 @@ static int acl38(const WCHAR **pp, RX_BUF *acl, WORD *ctl, int sacl)
         memcpy(acl->p + 2, &sz, 2); memcpy(acl->p + 4, &cnt, 2);
     }
     *pp = p;
-    return 1;
+    return label && !cnt ? 3 : 1;
 }
 REXAPI BOOL WINAPI rex_ConvertStringSecurityDescriptorToSecurityDescriptorW(LPCWSTR s, DWORD rev, PVOID *sd, PULONG n)
 {
@@ -336,7 +343,7 @@ REXAPI BOOL WINAPI rex_ConvertStringSecurityDescriptorToSecurityDescriptorW(LPCW
         case 'O': p += 2; r = sidparse38(&p, owner); if (r <= 0) { if (r < 0) goto badsid; goto bad; } haveo = 1; break;
         case 'G': p += 2; r = sidparse38(&p, group); if (r <= 0) { if (r < 0) goto badsid; goto bad; } haveg = 1; break;
         case 'D': p += 2; r = acl38(&p, &dacl, &ctl, 0); if (r < 0) goto fail; if (!r) goto bad; ctl |= 0x0004; hd = r == 1; break;
-        case 'S': p += 2; r = acl38(&p, &sacl, &ctl, 1); if (r < 0) goto fail; if (!r) goto bad; ctl |= 0x0010; hs = r == 1; break;
+        case 'S': p += 2; r = acl38(&p, &sacl, &ctl, 1); if (r < 0) goto fail; if (!r) goto bad; if (r != 3) { ctl |= 0x0010; hs = r == 1; } break;
         default: goto bad;
         }
     }

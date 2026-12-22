@@ -4762,6 +4762,9 @@ GetPrinterDriverDirectoryW               rex_GetPrinterDriverDirectoryW
 GetPrinterDriverDirectoryA               rex_GetPrinterDriverDirectoryA
 GetPrintProcessorDirectoryW              rex_GetPrintProcessorDirectoryW
 GetPrintProcessorDirectoryA              rex_GetPrintProcessorDirectoryA
+# shimapi158.c: the later flags of SetWindowPos
+SetWindowPos                             rex_SetWindowPos
+DeferWindowPos                           rex_DeferWindowPos
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

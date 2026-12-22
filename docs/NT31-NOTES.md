@@ -101,6 +101,7 @@ Measured with small probes and in the programs named, all on build 511.
 | `CreateProcess` with no application name takes no quoted program name from the command line | takes it | REX's own programs always give the name |
 | `DeleteCriticalSection` reads through the NULL of a section that was never initialised | lets it pass (Windows 2000) | shimapi240.c; Winamp ended there |
 | CONTROL.EXE loads every `*.CPL` of the system folder; it asks with `CPL_NEWINQUIRE` first and takes the ANSI form (244 bytes) only | | applets of later systems get a stand-in (src/cpl/rexcpl.c) |
+| `SetWindowPos` and `DeferWindowPos` refuse every flag above `0x3FF`: `SWP_NOSENDCHANGING` (400h) and `SWP_DEFERERASE` (2000h) with error 87, `SWP_ASYNCWINDOWPOS` (4000h) with 1004 - and then do nothing, the window keeps its place and size (`POSTEST`; WINSRV: `test eax, 0FFFFFC00h`). Winamp's skinned main window kept the 275 x 116 pixels it was made with. `SetWindowPlacement` takes its later flag. | `shimapi158.c`: the system is asked once which it refuses; those are left out, `WM_WINDOWPOSCHANGING` is held back at the window procedure, and the window of another thread is moved by a thread of REXSHIM's, in order. |
 
 The display of a plain VM is the VGA's: 640 x 480, 16 colours.  GDI makes
 other solid colours from dots, but `SetBkColor` takes the nearest single one;
