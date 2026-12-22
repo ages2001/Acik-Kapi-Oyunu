@@ -56,10 +56,19 @@ int main(int c, char **v)
     }
     memset(&o, 0, sizeof o); o.ttl = 5; n = se(h, ad, d, 40, &o, b[0], sizeof b[0], 3000); ok("with a time to live of its own", n == 1 && !r->status);
     n = se(h, ad, d, 100, NULL, b[0], sizeof(REPLY) + 20, 3000); fprintf(out, "small buffer: %lu answer(s), status %lu, %u bytes\n", n, r->status, r->len); ok("a buffer that is too small: IP_BUF_TOO_SMALL", n == 1 && r->status == 11001 && r->len == 20);
-    for (i = 0; i < 5; i++) { e[i] = CreateEventA(NULL, TRUE, FALSE, NULL); n = s2(h, e[i], NULL, NULL, ad, d + i, (WORD)(50 + i), NULL, b[i], sizeof b[i], 5000); if (n || GetLastError() != ERROR_IO_PENDING) { fprintf(out, "%d: %lu error %lu\n", i, n, GetLastError()); bad++; } }
-    t = WaitForMultipleObjects(5, e, TRUE, 8000); ok("five at once: all events set", t < 5);
-    for (i = k = 0; i < 5; i++) { REPLY *q = (REPLY *)b[i]; if (pr(q, sizeof b[i]) == 1 && !q->status && q->len == 50 + i && !memcmp(q->data, d + i, (size_t)(50 + i))) k++; }
-    ok("five at once: each with its own data", k == 5);
+    for (i = 0; i < 5; i++) e[i] = CreateEventA(NULL, TRUE, FALSE, NULL);
+    for (n = 0, k = 0, t = 0; n < 20; n++) {                /* (often: what one thread's request does to another's shows only now and then) */
+        for (i = 0; i < 5; i++) if (s2(h, e[i], NULL, NULL, ad, d + i, (WORD)(50 + i), NULL, b[i], sizeof b[i], 5000) || GetLastError() != ERROR_IO_PENDING) bad++;
+        if (WaitForMultipleObjects(5, e, TRUE, 8000) >= 5) { fprintf(out, "round %lu: not all events set\n", n); bad++; }
+        for (i = 0; i < 5; i++) {
+            REPLY *q = (REPLY *)b[i];
+            if (pr(q, sizeof b[i]) == 1 && !q->status && q->len == 50 + i && !memcmp(q->data, d + i, (size_t)(50 + i))) k++;
+            else { fprintf(out, "round %lu, ping %d: status %lu, %u bytes\n", n, i, q->status, q->len); fflush(out); }
+            if (q->rtt > t) t = q->rtt;
+        }
+    }
+    fprintf(out, "five at once, 20 times: %d good answers, the slowest after %lu ms\n", k, t);
+    ok("five at once, 20 times: each with its own data", k == 100);
     if (sil) {
         t = GetTickCount(); n = se(h, sil, d, 32, NULL, b[0], sizeof b[0], 1500); k = (int)GetLastError(); t = GetTickCount() - t;
         fprintf(out, "nobody there: %lu answer(s), error %d after %lu ms\n", n, k, t); ok("no answer: IP_REQ_TIMED_OUT in time", !n && k == 11010 && t >= 1300 && t < 3500);

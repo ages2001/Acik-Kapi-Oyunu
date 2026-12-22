@@ -253,6 +253,7 @@ static void ldr_trace(const char *what, const char *detail, DWORD a, DWORD b)
     CloseHandle(h);
     SetLastError(e);
 }
+static void prep_note(const char *what, const char *detail) { ldr_trace("REXLDR: the file will not load:", what, 0, 0); ldr_trace("REXLDR: ...", detail, 0, 0); }
 
 /* the file of a runtime DLL: its own name, or the 8.3 one ROSRT.INI [file] gives it */
 static void rosrt_file(const char *rdir, const char *rini, const char *name, char *out)
@@ -410,7 +411,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 #ifndef _WIN64
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
-            rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress);
+            rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
             rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);

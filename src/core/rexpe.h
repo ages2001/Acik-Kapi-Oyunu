@@ -93,6 +93,9 @@ void rexpe_set_keeptail(int on);
 void rexpe_set_base(unsigned long base);
 /* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
 void rexpe_set_progress(void (*fn)(long done, long total));
+/* told about what will make the image's load fail (an import by a number that
+ * has no name, tools/mkords.py); NULL: nobody */
+void rexpe_set_note(void (*fn)(const char *what, const char *detail));
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_export_names(const char *path);
 int rexpe_export_find(const char *ex, const char *fn, const char **fwd);

@@ -20,6 +20,13 @@
  *     not begin again when the stream is opened anew), time to live at 2Ch,
  *     option length at 2Eh, type of service at 2Fh, options from 30h.
  *
+ * WINSTRM.DLL's own poll, getmsg and putmsg are not used: they wait on the
+ * stream's handle, which the end of any request on it sets.  With two threads
+ * one of them came back while its request was still under way, and the kernel
+ * wrote the request's status over the caller's stack later (measured: a saved
+ * register became 10h, the length of poll's answer).  The same requests are
+ * made here with an event for each.
+ *
  * All pings of a process share one stream; it is open only while one is under
  * way, so other programs can ping as well.  Not there: IPv6 (the Icmp6
  * functions say so), and completion routines where the system cannot queue
@@ -56,7 +63,7 @@ typedef void (WINAPI *IOAPC)(void *ctx, void *iosb, DWORD resv);
 #define IP_HOST         11003
 #define IP_TOOBIG       11009
 #define IP_TIMEOUT      11010
-#define IP_TTL          11013
+#define IP_TTLEXP       11013
 #define IP_REASM        11014
 #define IP_PARAM        11015
 #define IP_QUENCH       11016
@@ -65,9 +72,56 @@ typedef void (WINAPI *IOAPC)(void *ctx, void *iosb, DWORD resv);
 /* ---- NT 3.1: the stream ------------------------------------------------------- */
 typedef struct { int maxlen, len; char *buf; } SB;
 typedef struct { int fd; short ev, rev; } PF;
-typedef int (WINAPI *P_OS)(const char *); typedef int (WINAPI *P_PM)(int, SB *, SB *, int);
-typedef int (WINAPI *P_GM)(int, SB *, SB *, int *); typedef int (WINAPI *P_PL)(PF *, int, int);
-static P_OS os190; static P_PM pm190; static P_GM gm190; static P_PL pl190;
+typedef int (WINAPI *P_OS)(const char *);
+typedef LONG (WINAPI *P_DEV)(HANDLE, HANDLE, void *, void *, void *, ULONG, void *, ULONG, void *, ULONG);
+static P_OS os190; static P_DEV dev190;
+/* one request to the stream driver, buffer in and out; its answer (-1: failed) */
+static int strm190(int fd, DWORD code, DWORD *b, DWORD n)
+{
+    ULONG_PTR io[2]; LONG s; HANDLE ev = CreateEventA(NULL, TRUE, FALSE, NULL);
+    if (!ev) return -1;
+    io[0] = io[1] = 0;
+    s = dev190((HANDLE)(ULONG_PTR)fd, ev, NULL, NULL, io, code, b, n, b, n);
+    if (s == 0x103) { WaitForSingleObject(ev, INFINITE); s = (LONG)io[0]; }     /* STATUS_PENDING */
+    CloseHandle(ev);
+    return s < 0 ? -1 : (int)b[0];
+}
+static int pl190(PF *p, int ms)                             /* poll for one stream: 1 something is there, 0 time is over */
+{
+    DWORD b[4]; int r;
+    b[0] = 1; b[1] = (DWORD)ms; memcpy(b + 2, p, sizeof *p);
+    r = strm190(p->fd, 0x1E0008, b, sizeof b);
+    if (r > 0) memcpy(p, b + 2, sizeof *p);
+    return r;
+}
+static int pm190(int fd, SB *c, SB *d)                      /* putmsg: control part, data part (or NULL) */
+{
+    int r; DWORD dn = d ? (DWORD)d->len : 0, n = 0x2B + (DWORD)c->len + dn, *b = (DWORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n);
+    if (!b) return -1;
+    b[3] = (DWORD)c->len; b[6] = d ? dn : 0xFFFFFFFFUL; b[8] = 0xFFFFFFFFUL;
+    memcpy(b + 10, c->buf, (size_t)c->len);
+    if (dn) memcpy((char *)(b + 10) + c->len, d->buf, dn);
+    r = strm190(fd, 0x1E800C, b, n);
+    HeapFree(GetProcessHeap(), 0, b);
+    return r;
+}
+static int gm190(int fd, SB *c, SB *d)                      /* getmsg: maxlen says how much there is room for */
+{
+    int r; DWORD dn = d ? (DWORD)d->maxlen : 0, n = 0x23 + (DWORD)c->maxlen + dn, *b = (DWORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n);
+    if (!b) return -1;
+    b[2] = (DWORD)c->maxlen; b[5] = dn;
+    r = strm190(fd, 0x1E4000, b, n);
+    if (r >= 0) {
+        c->len = (int)b[3]; if (c->len > c->maxlen) c->len = c->maxlen;
+        if (c->len > 0) memcpy(c->buf, b + 8, (size_t)c->len);
+        if (d) {
+            d->len = (int)b[6]; if (d->len > d->maxlen) d->len = d->maxlen;
+            if (d->len > 0) memcpy(d->buf, (char *)(b + 8) + (c->len > 0 ? c->len : 0), (size_t)d->len);
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+    return r;
+}
 typedef struct WAITER {
     struct WAITER *next; DWORD seq, dst; HANDLE ev; volatile int done; const char *req; int rn;
     BYTE ctl[0x80]; int cl; char *data; int dl, dmax;
@@ -91,23 +145,23 @@ static int kind190(void)
         if (hcreate && hclose && hecho) return k = 2;
     }
     if (m && GetProcAddress(m, "register_icmp") && (m = LoadLibraryA("WINSTRM.DLL")) != NULL) {
-        os190 = (P_OS)GetProcAddress(m, "OpenStream"); pm190 = (P_PM)GetProcAddress(m, "putmsg");
-        gm190 = (P_GM)GetProcAddress(m, "getmsg"); pl190 = (P_PL)GetProcAddress(m, "poll");
-        if (os190 && pm190 && gm190 && pl190) return k = 1;
+        os190 = (P_OS)GetProcAddress(m, "OpenStream"); m = GetModuleHandleA("NTDLL.DLL");
+        if (m) dev190 = (P_DEV)GetProcAddress(m, "NtDeviceIoControlFile");
+        if (os190 && dev190) return k = 1;
     }
     return k = 0;
 }
 /* the stream, opened for ICMP; 0 or a Windows error (ERROR_BUSY: another program has it) */
 static DWORD open190(void)
 {
-    BYTE b[64]; SB c; int fl = 0, fd;
+    BYTE b[64]; SB c; int fd;
     fd = os190("\\Device\\Streams\\ip");
     if (fd == -1) return ERROR_FILE_NOT_FOUND;
     memset(b, 0, sizeof b); *(DWORD *)b = 9; b[4] = 1;
     c.maxlen = 0; c.len = 8; c.buf = (char *)b;
-    if (pm190(fd, &c, NULL, 0) < 0) { CloseHandle((HANDLE)(ULONG_PTR)fd); return ERROR_GEN_FAILURE; }
+    if (pm190(fd, &c, NULL) < 0) { CloseHandle((HANDLE)(ULONG_PTR)fd); return ERROR_GEN_FAILURE; }
     c.maxlen = sizeof b; c.len = 0;
-    if (gm190(fd, &c, NULL, &fl) < 0) { CloseHandle((HANDLE)(ULONG_PTR)fd); return ERROR_GEN_FAILURE; }
+    if (gm190(fd, &c, NULL) < 0) { CloseHandle((HANDLE)(ULONG_PTR)fd); return ERROR_GEN_FAILURE; }
     if (b[4]) { CloseHandle((HANDLE)(ULONG_PTR)fd); return b[4] == 1 ? ERROR_BUSY : ERROR_GEN_FAILURE; }
     fd190 = fd; seq190 = 0; based190 = 0;
     return 0;
@@ -115,12 +169,12 @@ static DWORD open190(void)
 /* one answer from the stream to the ping it belongs to (lock held) */
 static void take190(void)
 {
-    BYTE c[0x80]; char *d; SB cb, db; int fl = 0; WAITER *w, *one = NULL; int n = 0;
+    BYTE c[0x80]; char *d; SB cb, db; WAITER *w, *one = NULL; int n = 0;
     d = (char *)HeapAlloc(GetProcessHeap(), 0, 0x10000);
     if (!d) return;
     memset(c, 0, sizeof c);
     cb.maxlen = sizeof c; cb.len = 0; cb.buf = (char *)c; db.maxlen = 0x10000; db.len = 0; db.buf = d;
-    if (gm190(fd190, &cb, &db, &fl) >= 0 && *(DWORD *)c == 12 && cb.len >= 0x30) {
+    if (gm190(fd190, &cb, &db) >= 0 && *(DWORD *)c == 12 && cb.len >= 0x30) {
         WAITER *f = NULL; DWORD num = *(DWORD *)(c + 0x18);
         for (w = list190; w; w = w->next) {                 /* (the newest is first: the last match is the oldest) */
             if (w->done) continue;
@@ -146,7 +200,7 @@ static DWORD status190(int type, int code)
     case 0: return IP_OK;
     case 3: return code == 4 ? IP_TOOBIG : code < 4 ? IP_NET + (DWORD)code : IP_HOST;
     case 4: return IP_QUENCH;
-    case 11: return code == 1 ? IP_REASM : IP_TTL;
+    case 11: return code == 1 ? IP_REASM : IP_TTLEXP;
     case 12: return IP_PARAM;
     }
     return IP_FAIL;
@@ -181,24 +235,27 @@ static DWORD echo31(DWORD dst, void *req, WORD rn, IPOPT *o, void *rep, DWORD rs
     users190++; w.seq = seq190; w.next = list190; list190 = &w;
     cb.maxlen = 0; cb.len = 0x30 + ol; cb.buf = (char *)c; db.maxlen = 0; db.len = rn; db.buf = (char *)req;
     QueryPerformanceCounter(&q); t0 = GetTickCount();
-    if (pm190(fd190, &cb, &db, 0) < 0) e = IP_FAIL; else seq190++;
+    if (pm190(fd190, &cb, &db) < 0) e = IP_FAIL; else seq190++;
     unlock190();
     while (!e && !w.done) {
         left = GetTickCount() - t0;
         if (left >= ms) { e = IP_TIMEOUT; break; }
         left = ms - left; if (left > 100) left = 100;
         lock190();
-        if (w.done || reader190) { unlock190(); if (!w.done) WaitForSingleObject(w.ev, left); continue; }
+        if (w.done) { unlock190(); break; }
+        ResetEvent(w.ev);
+        if (reader190) { unlock190(); WaitForSingleObject(w.ev, left); continue; }
         reader190 = 1; p.fd = fd190; p.ev = 1; p.rev = 0;   /* one thread waits for the stream, for all */
         unlock190();
-        if (pl190(&p, 1, (int)left) > 0) { lock190(); take190(); unlock190(); }
-        reader190 = 0;
+        ol = pl190(&p, (int)left);
+        lock190(); if (ol > 0) take190(); reader190 = 0; unlock190();
     }
     left = usec190(&q);
     lock190();
     for (pp = &list190; *pp && *pp != &w; pp = &(*pp)->next) ;
     if (*pp) *pp = w.next;
     if (w.done) e = 0;
+    if (!reader190) for (pp = &list190; *pp; pp = &(*pp)->next) if (!(*pp)->done) { SetEvent((*pp)->ev); break; }      /* the next one waits for the stream now */
     if (!--users190) { CloseHandle((HANDLE)(ULONG_PTR)fd190); fd190 = -1; }
     unlock190();
     if (w.done) {

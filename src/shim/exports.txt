@@ -4029,6 +4029,11 @@ DwmModifyPreviousDxFrameDuration         rex_DwmModifyPreviousDxFrameDuration
 DwmSetDxFrameDuration                    rex_DwmSetDxFrameDuration
 DwmSetPresentParameters                  rex_DwmSetPresentParameters
 # shimapi208.c: 
+# shimapi191.c: this computer's part in a domain
+DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
+DsRoleFreeMemory                         rex_DsRoleFreeMemory
+NetGetAadJoinInformation                 rex_NetGetAadJoinInformation
+NetFreeAadJoinInformation                rex_NetFreeAadJoinInformation
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
