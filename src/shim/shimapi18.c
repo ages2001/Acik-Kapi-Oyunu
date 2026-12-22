@@ -32,6 +32,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexggo.h"
 
 #define REXAPI
 #define RX_GDI_ERROR 0xFFFFFFFFUL
@@ -449,17 +450,30 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
 
 /* ------------------------------------------------------------------------ */
 /*  GetGlyphOutline                                                          */
-/*    NT 3.x: no GGO_GLYPH_INDEX (0x80).  Before 2000: no GGO_UNHINTED        */
-/*    (0x100) - dropped; the outline is then the hinted one.                 */
+/*    NT 3.x: no GGO_GLYPH_INDEX (0x80), no pictures with grey levels.       */
+/*    Before 2000: no cubic curves (GGO_BEZIER), no GGO_UNHINTED (0x100) -   */
+/*    dropped; the outline is then the hinted one.  See rexggo.h.            */
 /* ------------------------------------------------------------------------ */
 typedef DWORD (WINAPI *P_GGO)(HDC, UINT, UINT, LPGLYPHMETRICS, DWORD, LPVOID, const MAT2 *);
+typedef struct { P_GGO f; HDC dc; UINT ch, more; const MAT2 *m; } GGO18;
+static DWORD get18(void *ctx, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, void *buf) { GGO18 *g = (GGO18 *)ctx; return g->f(g->dc, g->ch, fmt | g->more, gm, cb, buf, g->m); }
+static DWORD ggo18(P_GGO f, HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, LPVOID buf, const MAT2 *m)
+{
+    UINT k = fmt & 0x7F; GGO18 g; DWORD r;
+    g.f = f; g.dc = dc; g.ch = ch; g.more = fmt & 0x80; g.m = m;
+    if (k == 3 && pre2k_18()) return rexggo_bezier(get18, &g, gm, cb, buf);
+    if (k >= 4 && k <= 6 && nt3_18()) return rexggo_gray(get18, &g, k, gm, cb, buf);
+    r = f(dc, ch, fmt, gm, cb, buf, m);
+    if (r == RX_GDI_ERROR && k >= 4 && k <= 6 && pre2k_18() && !(buf && cb)) r = rexggo_gray(get18, &g, k, gm, cb, buf);
+    return r;
+}
 REXAPI DWORD WINAPI rex_GetGlyphOutlineW(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, LPVOID buf, const MAT2 *m)
 {
     P_GGO f = (P_GGO)p18("GetGlyphOutlineW");
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return RX_GDI_ERROR; }
     if (pre2k_18()) fmt &= ~0x100U;
     if (nt3_18() && (fmt & 0x80)) { ch = rexsh_glyph_char(dc, (WORD)ch); fmt &= ~0x80U; }
-    return f(dc, ch, fmt, gm, cb, buf, m);
+    return ggo18(f, dc, ch, fmt, gm, cb, buf, m);
 }
 REXAPI DWORD WINAPI rex_GetGlyphOutlineA(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, LPVOID buf, const MAT2 *m)
 {
@@ -470,9 +484,9 @@ REXAPI DWORD WINAPI rex_GetGlyphOutlineA(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRI
         /* a glyph index names a Unicode character: answer from the W function */
         P_GGO fw = (P_GGO)p18("GetGlyphOutlineW");
         if (!fw) return RX_GDI_ERROR;
-        return fw(dc, rexsh_glyph_char(dc, (WORD)ch), fmt & ~0x80U, gm, cb, buf, m);
+        return ggo18(fw, dc, rexsh_glyph_char(dc, (WORD)ch), fmt & ~0x80U, gm, cb, buf, m);
     }
-    return f(dc, ch, fmt, gm, cb, buf, m);
+    return ggo18(f, dc, ch, fmt, gm, cb, buf, m);
 }
 
 /* Is `name` one of this file's functions that must replace the system's own
@@ -480,7 +494,7 @@ REXAPI DWORD WINAPI rex_GetGlyphOutlineA(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRI
 int rexsh_glyph_override(const char *name)
 {
     DWORD v = GetVersion();
-    if (v & 0x80000000UL) return 0;
+    if (v & 0x80000000UL) return !rexl_ncmp(name, "GetGlyphOutlineA");       /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(name, "ExtTextOutW") || !rexl_ncmp(name, "ExtTextOutA"))) return 1;   /* NT 4.0: ETO_PDY only */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(name, "GetGlyphOutlineW") || !rexl_ncmp(name, "GetGlyphOutlineA"))) return 1;
     return 0;

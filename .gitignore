@@ -35,6 +35,8 @@ graphify-out/cache/
 
 # the Visual C++ runtime DLLs: made at package time by tools/mkvcrt.py
 /runtime/vcrt/
+# Microsoft's redistributable of Visual C++ 6.0 SP6, fetched by tools/fetchpacks.sh
+/runtime/vcredist/VC6RedistSetup_deu.exe
 
 # Python
 __pycache__/

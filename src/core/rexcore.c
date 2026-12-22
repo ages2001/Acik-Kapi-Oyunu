@@ -2619,6 +2619,8 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
           pre[15] = 0;
           if (ll_same(pre, "api-ms-win-crt-")) { HMODULE u = GetModuleHandleA("ucrtbase.dll"); if (!u) u = ll("ucrtbase.dll"); if (u) return u; }
       }
+      {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
+          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; } }
       pre[11] = 0;
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
@@ -2959,6 +2961,9 @@ static void em_off(UINT o)
     if (n != (o | SEM_FAILCRITICALERRORS)) SetErrorMode(n);       /* the DLL has set its own */
     SetLastError(e);
 }
+#include "rexdata.h"
+static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
+static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
@@ -2969,6 +2974,10 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
     char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
     if (!real) real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    if (name && (f & 0x62) && data_own()) {                 /* as a data file, on a system that loads it for good (rexdata.h) */
+        WCHAR wn[MAX_PATH]; HMODULE d; int i = MultiByteToWideChar(CP_ACP, 0, name, -1, wn, MAX_PATH);
+        if (i) { d = data_load_w(wn); if (!d) { DWORD e = GetLastError(); rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } return d; }
+    }
     /* NT 3.1's LoadLibrary writes into the name it is given: a name in a
      * read-only section (a delay-load descriptor's "USER32.dll") failed with
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
@@ -2990,16 +2999,16 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
-        r = real(name, h, f2);
+        r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
-        if (!r && f2 > 3) r = real(name, h, f2 & 3);
+        if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3);
         if (!r && name && dll_dir_retry(f2, has_dir_a(name))) {
             alt_path(name); pre_deps(name, &pre, 0);
-            r = real(name, h, f2 | 8);
-            if (!r) r = real(name, h, f2 & 3);
+            r = try_a(real, name, h, f2 | 8);
+            if (!r) r = try_a(real, name, h, f2 & 3);
         }
-        if (!r && follow_dll_a(name)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); }
-        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = real(fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = real(fb, h, f2 & 3); } } if (!r) SetLastError(e); }
+        if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
+        if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -3040,7 +3049,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 }
 /* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
  * stands for: NT 3.1's loader, given an address that is no module, faulted */
-BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return FreeLibrary(shadow_real(m)); }
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return data_free(m) ? TRUE : FreeLibrary(shadow_real(m)); }
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
@@ -3053,6 +3062,11 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
         }
         if (!real) real = (REX_LLW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExW");
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    }
+    if (name && (f & 0x62) && data_own()) {                 /* as a data file (see the A form) */
+        HMODULE d = data_load_w(name);
+        if (!d) { DWORD e = GetLastError(); char a8[MAX_PATH]; a8[0] = 0; WideCharToMultiByte(CP_ACP, 0, name, -1, a8, MAX_PATH, NULL, NULL); a8[MAX_PATH - 1] = 0; rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
+        return d;
     }
     if (name && lstrlenW(name) < MAX_PATH) { lstrcpyW(nbuf, name); name = nbuf; }   /* see the A form */
     if (name && !(f & 0x62)) {   /* the prepared copy of a Windows folder file (see the A form) */
@@ -3110,28 +3124,28 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
         }
-        r = real(name, h, f2);
-        if (!r && f2 > 3) r = real(name, h, f2 & 3);
+        r = try_w(real, name, h, f2);
+        if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3);
         if (!r && name && dll_dir_retry(f2, has_dir_w(name))) {
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
-            r = real(name, h, f2 | 8);
-            if (!r) r = real(name, h, f2 & 3);
+            r = try_w(real, name, h, f2 | 8);
+            if (!r) r = try_w(real, name, h, f2 & 3);
         }
         if (!r && name) {
             DWORD e = GetLastError(); char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
-            if (!name[k] && follow_dll_a(a8)) { r = real(name, h, f2); if (!r && f2 > 3) r = real(name, h, f2 & 3); if (!r) e = GetLastError(); }
+            if (!name[k] && follow_dll_a(a8)) { r = try_w(real, name, h, f2); if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3); if (!r) e = GetLastError(); }
             if (!r && !name[k] && !(f & 0x62)) {        /* a Windows folder file the system cannot load (see the A form) */
                 char fb[MAX_PATH];
                 if (winshadow2_a(a8, fb, 1) == fb) {
                     HMODULE (WINAPI *lla)(LPCSTR, HANDLE, DWORD) = (HMODULE (WINAPI *)(LPCSTR, HANDLE, DWORD))GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
                     pre_deps(fb, &pre, 0);
-                    r = lla ? lla(fb, h, f2 & 3) : NULL;
-                    if (!r && lla && dll_dir_retry(f2, 1)) { alt_path(fb); r = lla(fb, h, f2 & 3); }
+                    r = lla ? try_a(lla, fb, h, f2 & 3) : NULL;
+                    if (!r && lla && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(lla, fb, h, f2 & 3); }
                 }
             }
             pre_free(&pre);
@@ -3972,34 +3986,90 @@ static LONG ver_answer(int r, const char *s, DWORD v, int wide, LPDWORD t, LPBYT
     }
     return ERROR_SUCCESS;
 }
+/* Windows NT 3.x lists its TrueType fonts in the registry by .FOT files
+ * (16-bit resource files that only name the font file), later systems by the
+ * .TTF itself, which is what programs that read font files want (GDI+, Java,
+ * FreeType users).  A value "ARIAL.FOT" is answered as "ARIAL.TTF" when that
+ * file is in the 16-bit system folder, where NT 3.x keeps both. */
+static void fot_value(int wide, const BYTE *d, const DWORD *cb)
+{
+    char n[MAX_PATH + 40]; int i, k, w = wide ? 2 : 1, len; BYTE *t = (BYTE *)d;
+    if (!d || !cb || *cb < (DWORD)(6 * w) || *cb > (DWORD)(80 * w)) return;
+    len = (int)(*cb / w);
+    while (len > 0 && !t[(len - 1) * w] && (!wide || !t[(len - 1) * w + 1])) len--;
+    if (len < 5) return;
+    for (i = 0; i < 4; i++) { BYTE c = t[(len - 4 + i) * w]; if ((c | 32) != ".fot"[i] || (wide && t[(len - 4 + i) * w + 1])) return; }
+    k = (int)GetWindowsDirectoryA(n, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH) return;
+    lstrcpyA(n + k, "\\SYSTEM\\"); k += 8;
+    for (i = 0; i < len; i++) { if ((wide && t[i * w + 1]) || t[i * w] == '\\' || t[i * w] == ':') return; n[k + i] = (char)t[i * w]; }
+    n[k + len] = 0; n[k + len - 3] = 'T'; n[k + len - 2] = 'T'; n[k + len - 1] = 'F';
+    if (GetFileAttributesA(n) == 0xFFFFFFFFUL) return;
+    for (i = 0; i < 3; i++) t[(len - 3 + i) * w] = (BYTE)("ttf"[i] - ((t[(len - 3 + i) * w] & 32) ? 0 : 32));
+}
+/* HKEY_PERFORMANCE_DATA with "Counter 009", "Help 009": the names of the
+ * performance counters as a list of strings, since Windows NT 3.5.  NT 3.1
+ * takes the text for an object to measure and answers with performance data
+ * (REG_BINARY; measured - the .NET Framework's counters ended with an
+ * InvalidCastException); it keeps the names in the registry, Perflib\009. */
+static int perf_names(HKEY k, const char *n, int wide, LPDWORD t, LPBYTE d, LPDWORD cb, LONG *r)
+{
+    static const char base[] = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib\\"; const char *v; char sub[100]; int i, l; HKEY h; DWORD ver = GetVersion();
+    if (k != HKEY_PERFORMANCE_DATA || (ver & 0x80000000UL) || LOBYTE(LOWORD(ver)) != 3 || HIBYTE(LOWORD(ver)) >= 50) return 0;
+    if (!rexl_strnicmp(n, "Counter", 7)) { v = "Counters"; l = 7; } else if (!rexl_strnicmp(n, "Help", 4)) { v = "Help"; l = 4; }
+    else if (!rexl_strnicmp(n, "Explain", 7)) { v = "Help"; l = 7; } else return 0;
+    if (n[l] && n[l] != ' ') return 0;
+    while (n[l] == ' ') l++;
+    for (i = 0; n[l + i]; i++) if (i >= 4 || !((n[l + i] >= '0' && n[l + i] <= '9') || ((n[l + i] | 32) >= 'a' && (n[l + i] | 32) <= 'f'))) return 0;
+    lstrcpyA(sub, base); lstrcatA(sub, n[l] ? n + l : "009");
+    *r = ERROR_FILE_NOT_FOUND;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, sub, 0, KEY_READ, &h) == ERROR_SUCCESS) {
+        if (wide) {
+            typedef LONG (WINAPI *P)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD); P f = (P)GetProcAddress(GetModuleHandleA("ADVAPI32.DLL"), "RegQueryValueExW"); WCHAR w[12];
+            for (i = 0; v[i]; i++) w[i] = (WCHAR)(BYTE)v[i];
+            w[i] = 0;
+            if (f) *r = f(h, w, NULL, t, d, cb);
+        } else *r = RegQueryValueExA(h, v, NULL, t, d, cb);
+        RegCloseKey(h);
+        if (t && (*r == ERROR_SUCCESS || *r == ERROR_MORE_DATA)) *t = REG_MULTI_SZ;
+    }
+    return 1;
+}
 LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
     static REX_RQV real; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExW", 1);
+    if (k == HKEY_PERFORMANCE_DATA && n) {
+        char a[32]; int i; LONG r;
+        for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
+        a[i] = 0;
+        if (!n[i] && perf_names(k, a, 1, t, d, cb, &r)) return r;
+    }
     if (n && g_spoof_on && ((n[0] | 32) == 'c' || (n[0] | 32) == 'p')) {
         char a[32], s[128]; DWORD v = 0; int i, r;
         for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
         a[i] = 0;
         if (!n[i] && (r = ver_value(k, a, s, &v)) != 0) return ver_answer(r, s, v, 1, t, d, cb);
     }
-    return reg_qval(real, k, n, res, t, d, cb);
+    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 }
 LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
-    static REX_RQV real; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExA", 0);
+    static REX_RQV real; LONG pr; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExA", 0);
+    if (k == HKEY_PERFORMANCE_DATA && n && perf_names(k, n, 0, t, d, cb, &pr)) return pr;
     if (n && g_spoof_on && ((n[0] | 32) == 'c' || (n[0] | 32) == 'p')) {
         char s[128]; DWORD v = 0; int r = ver_value(k, n, s, &v);
         if (r) return ver_answer(r, s, v, 0, t, d, cb);
     }
-    return reg_qval(real, k, n, res, t, d, cb);
+    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
 }
 LONG WINAPI rexc_RegEnumKeyExW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPWSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExW", 1); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }
 LONG WINAPI rexc_RegEnumKeyExA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExA", 0); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }
 LONG WINAPI rexc_RegEnumValueW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
-{ static REX_REV real; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); return reg_eval(real, k, i, n, cn, res, t, d, cb); }
+{ static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 LONG WINAPI rexc_RegEnumValueA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
-{ static REX_REV real; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); return reg_eval(real, k, i, n, cn, res, t, d, cb); }
+{ static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
 static LONG reg_create(REX_RCK real, HKEY k, const void *sub, DWORD res, void *cls, DWORD opt, REGSAM sam,
                        LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 {

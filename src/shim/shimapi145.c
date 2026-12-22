@@ -13,7 +13,7 @@
  * Rufus's About window, the strip beside GPU-Z's tabs.
  *
  * On NT 3.x, for a program whose own subsystem version is 4.0 or later (the
- * patcher keeps it in the header's reserved field when it lowers the number,
+ * patcher keeps it in the DOS header's reserved words when it lowers the number,
  * rexpe_lower_subsystem), the default answers are Windows 95's:
  *   - in the relay before the program's dialog procedure (shimapi25.c), when
  *     that procedure gives no brush of its own;
@@ -45,7 +45,9 @@ int rexsh_app40(void)
         if (nt3x145() && b && *(const WORD *)b == IMAGE_DOS_SIGNATURE) {
             const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
             const BYTE *o = (const BYTE *)&nt->OptionalHeader;
-            r = nt->Signature == IMAGE_NT_SIGNATURE && (*(const DWORD *)(o + 52) >> 16) >= 4;        /* (the original version, see rexpe.c) */
+            /* (the original version, see rexpe.c; o + 52: files of an older RetroExtender) */
+            r = nt->Signature == IMAGE_NT_SIGNATURE && ((*(const DWORD *)(o + 52) >> 16) >= 4 ||
+                (((const IMAGE_DOS_HEADER *)b)->e_lfanew >= 0x40 && *(const WORD *)(b + 0x3A) >= 4 && *(const WORD *)(b + 0x3A) <= 10 && *(const WORD *)(b + 0x38) < 100));
         }
         is = r;
     }

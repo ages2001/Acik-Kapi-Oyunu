@@ -21,17 +21,7 @@
 
 #include <windows.h>
 #include "rex.h"
-
-static int rexl_api_set(const char *d)
-{
-    const char *p = "api-ms-win-core-"; int i;
-    for (i = 0; p[i]; i++) {
-        int c = (unsigned char)d[i];
-        if (c >= 'A' && c <= 'Z') c += 32;
-        if (c != p[i]) return 0;
-    }
-    return 1;
-}
+#include "rexdlls.h"
 
 /* exports that NT 3.x has under the same name but with an older, different
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
@@ -64,7 +54,7 @@ static int rexh_dibsync(const char *fn)
         "CreateCompatibleBitmap",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
-        "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
+        "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
         "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn",
         "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath",
         "SetMetaRgn", "RestoreDC"
@@ -87,7 +77,7 @@ static int rexh_dibsync(const char *fn)
 static int rexh_glyphs(const char *fn)
 {
     DWORD v = GetVersion();
-    if (v & 0x80000000UL) return 0;
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "GetGlyphOutlineA");          /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
@@ -162,6 +152,14 @@ static int rexh_map(const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !rexl_ncmp(fn, "MapViewOfFile") || !rexl_ncmp(fn, "MapViewOfFileEx");
+}
+
+/* the registry of this computer asked for as another one's (shimapi116.c) */
+static int rexh_regcon(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !rexl_ncmp(fn, "RegConnectRegistryA") || !rexl_ncmp(fn, "RegConnectRegistryW");
 }
 
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
@@ -727,6 +725,15 @@ static int rexh_sock11(const char *dll, const char *fn)
     if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
     return no ? 1 : -1;
 }
+/* VirtualAlloc: a system without write watches (before Windows XP) refuses the
+ * flag MEM_WRITE_WATCH and with it the memory (shimapi170.c) */
+static int rexh_watch(const char *fn)
+{
+    static int old = -1;
+    if (rexl_ncmp(fn, "VirtualAlloc")) return 0;
+    if (old < 0) old = GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetWriteWatch") == NULL;
+    return old;
+}
 /* USER32's wsprintf family without %p and %I64 (before Windows 2000, shimapi185.c) */
 static int rexh_wsprintf(const char *fn)
 {
@@ -762,6 +769,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
+    if (fn[0] != '#' && rexh_watch(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
     if (fn[0] != '#' && rexh_clipbox(fn)) return 1;
@@ -782,6 +790,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
     if (fn[0] != '#' && rexh_env(fn)) return 1;
     if (fn[0] != '#' && rexh_map(fn)) return 1;
+    if (fn[0] != '#' && rexh_regcon(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;
@@ -809,8 +818,8 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pipe9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
-    /* an api-ms-win-* contract the host lacks is renamed to KERNEL32 */
-    if (rexl_api_set(dll) && !GetModuleHandleA(dll)) dll = "KERNEL32.DLL";
+    /* an API set the host lacks: the functions of the DLL behind it */
+    { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 0);
     if (!m) return 1;

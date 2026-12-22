@@ -25,24 +25,24 @@
 #include <ddraw.h>
 #include "rexlegacy.h"
 
-typedef struct IFC { const void *vt; void *o; int ver; } IFC;
+typedef struct IFC { const void *vt; void *o; int ver; long ref; } IFC;      /* every version of an interface counts for itself */
 typedef struct DMEM { long ref; BYTE *p; int own; } DMEM;          /* pixels; DuplicateSurface shares them */
 typedef struct DDX DDX;
 typedef struct DDSF DDSF;
-typedef struct DDPL { IFC i; long ref; DWORD caps, rgb[256]; PALETTEENTRY e[256]; } DDPL;
-typedef struct DDCL { IFC i; long ref; HWND w; HRGN rgn, last; } DDCL;
+typedef struct DDPL { IFC i, *hold; long ref; DWORD caps, rgb[256]; PALETTEENTRY e[256]; } DDPL;      /* hold: the DirectDraw interface (4, 7) that is kept by it */
+typedef struct DDCL { IFC i; long ref; HWND w; HRGN rgn, last; int raw; } DDCL;       /* raw: made by CoCreateInstance, not initialized yet */
 #define NSF 6                                                       /* interfaces of a surface: 1 2 3 4 7 and the gamma control */
 #define NRING 16
 struct DDSF {
-    IFC i[NSF]; RXOBJ p; long ref; DDX *x; DDSF *next; int made;    /* p: private data; made: version of the maker */
+    IFC i[NSF], *hold; RXOBJ p; long ref; DDX *x; DDSF *next; int made;      /* ref: interfaces in use; p: private data; made: version of the maker */
     int w, h, pitch; DWORD fmt, caps, caps2, seq; DMEM *m;
-    DDSF *root, *ring[NRING]; int nring, expl;                      /* back buffers in order; expl: attached by the program */
+    DDSF *root, *ring[NRING]; int nring, expl, first;                /* back buffers in order; expl: attached by the program with interface expl - 1; first: the interface the chain keeps it with */
     DDCOLORKEY key[4]; int hask[4]; DDPL *pal; DDCL *clip;
     int locks, wrote; RECT lr; HDC dc; HBITMAP dcb; void *dcm; DWORD uniq, prio, lod;
 };
 struct DDX {
     IFC i[4]; long ref; DDX *next; HWND w; DWORD coop; int excl, mw, mh; DWORD mfmt, seq;     /* mw: a mode is set */
-    DDSF *all, *front; WORD *gamma; RECT dirty; int pend; DWORD shown, used; double flip;
+    DDSF *all, *front; WORD *gamma; RECT dirty; int pend, raw; DWORD shown, used; double flip;
 };
 #define VRAM (32UL << 20)                                           /* what surfaces in "video memory" may take together */
 static CRITICAL_SECTION g_cs; static LONG g_csi; static DDX *g_dd;
@@ -54,7 +54,10 @@ static const GUID *const x_id[4] = { &IID_IDirectDraw, &IID_IDirectDraw2, &IID_I
 static const GUID *const s_id[NSF] = { &IID_IDirectDrawSurface, &IID_IDirectDrawSurface2, &IID_IDirectDrawSurface3, &IID_IDirectDrawSurface4, &IID_IDirectDrawSurface7, &IID_IDirectDrawGammaControl };
 static const int s_ver[NSF] = { 1, 2, 3, 4, 7, 0 };
 #define SURF(f) (f ? (DDSF *)((IFC *)(f))->o : NULL)
-static IFC *sif(DDSF *s, int ver) { int k = ver == 7 ? 4 : ver == 4 ? 3 : 0; rexl_add(&s->ref, 1); return &s->i[k]; }   /* a surface for a caller of that version */
+static long if_add(IFC *i, long *used) { long n = rexl_add(&i->ref, 1); if (n == 1) rexl_add(used, 1); return n; }
+static long if_sub(IFC *i, long *used) { long n = rexl_add(&i->ref, -1); if (n == 0) rexl_add(used, -1); return n; }
+static int sver(int ver) { return ver >= 4 ? ver : 1; }             /* DirectDraw 1 and 2 give out surfaces of version 1 */
+static IFC *sif(DDSF *s, int ver) { IFC *i = &s->i[ver == 7 ? 4 : ver - 1]; if_add(i, &s->ref); return i; }   /* a surface for a caller of that surface version */
 static struct { DWORD since, shows, blits; double show, blit; } g_st;
 static void stats(void)
 {
@@ -172,27 +175,32 @@ static double phase(void) { double t = rx_now(); return t - FRAME * (double)(lon
 static void nap(double ms) { double e = rx_now() + ms; do Sleep(ms >= 2.0 ? 1 : 0); while ((ms = e - rx_now()) > 0.5); }
 
 /* the desktop: into the memory of the primary surface, or from there to the window */
+static HWND inwin(DDX *x, const RECT *d)                            /* the program's own window, when all of d lies in it */
+{
+    RECT c; POINT o;
+    if (!x->w || !IsWindow(x->w) || !IsWindowVisible(x->w) || IsIconic(x->w)) return NULL;
+    GetClientRect(x->w, &c); o.x = o.y = 0; ClientToScreen(x->w, &o); OffsetRect(&c, o.x, o.y);
+    return d->left >= c.left && d->top >= c.top && d->right <= c.right && d->bottom <= c.bottom ? x->w : NULL;
+}
 static void desk_get(DDSF *f, const RECT *r)
 {
-    BITMAPINFOHEADER bi; int w = r->right - r->left, h = r->bottom - r->top, y; HDC sc = GetDC(NULL), dc = CreateCompatibleDC(sc); HBITMAP b = CreateCompatibleBitmap(sc, w, h); DWORD *t = (DWORD *)rx_alloc((DWORD)w * h * 4);
+    HWND win = inwin(f->x, r); BITMAPINFOHEADER bi; int w = r->right - r->left, h = r->bottom - r->top, y; HDC sc = GetDC(win), dc = CreateCompatibleDC(sc); POINT p; HBITMAP b = CreateCompatibleBitmap(sc, w, h); DWORD *t = (DWORD *)rx_alloc((DWORD)w * h * 4);
+    p.x = r->left; p.y = r->top; if (win) ScreenToClient(win, &p);   /* (asked of the window itself: what it drew a moment ago is there) */
     if (b && t && dc) {
         HGDIOBJ o = SelectObject(dc, b);
-        BitBlt(dc, 0, 0, w, h, sc, r->left, r->top, SRCCOPY); SelectObject(dc, o);
+        BitBlt(dc, 0, 0, w, h, sc, p.x, p.y, SRCCOPY); SelectObject(dc, o);
         memset(&bi, 0, sizeof bi); bi.biSize = sizeof bi; bi.biWidth = w; bi.biHeight = h; bi.biPlanes = 1; bi.biBitCount = 32;
         if (GetDIBits(dc, b, 0, h, t, (BITMAPINFO *)&bi, DIB_RGB_COLORS)) for (y = 0; y < h; y++) rx_from32(f->fmt, t + (h - 1 - y) * w, f->m->p + (r->top + y) * f->pitch + r->left * bypp(f->fmt), w);
     }
     if (b) DeleteObject(b);
     if (dc) DeleteDC(dc);
-    ReleaseDC(NULL, sc); rx_free(t);
+    ReleaseDC(win, sc); rx_free(t);
 }
 static void desk_put(DDX *x, DDCL *c, const RXIMG *m, const RECT *sr, const RECT *dr)
 {
-    HWND w = c ? c->w : NULL; RECT d = *dr, cr; POINT o; double t0 = 0;
+    HWND w = c ? c->w : NULL; RECT d = *dr; POINT o; double t0 = 0;
     if (rx_tracing) t0 = rx_now();
-    if (!w && x->w && IsWindow(x->w) && IsWindowVisible(x->w)) {     /* no clipper: the program's own window, when all of it lies there */
-        GetClientRect(x->w, &cr); o.x = o.y = 0; ClientToScreen(x->w, &o); OffsetRect(&cr, o.x, o.y);
-        if (d.left >= cr.left && d.top >= cr.top && d.right <= cr.right && d.bottom <= cr.bottom) w = x->w;
-    }
+    if (!w) w = inwin(x, &d);
     if (w) { if (!IsWindow(w) || IsIconic(w)) return; o.x = o.y = 0; ClientToScreen(w, &o); OffsetRect(&d, -o.x, -o.y); }
     rx_show(w, m, sr, &d, 0);
     if (rx_tracing) { g_st.shows++; g_st.show += rx_now() - t0; stats(); }
@@ -286,6 +294,7 @@ static RGNDATA *rgndata(HRGN r) { DWORD n = GetRegionData(r, 0, NULL); RGNDATA *
 static HRESULT draw(DDSF *d, const RECT *dr, DDSF *s, const RECT *sr, const KEY *sk, const KEY *dk, int op, int mir, DWORD raw)
 {
     RXIMG di, si, tmp; RECT all, a, b; int k, n = 1, desk = ISDESK(d), list = d->clip && !d->clip->w; RGNDATA *g = NULL; const RECT *cl; HRESULT h = DD_OK; double t0 = 0;
+    if (list && !d->clip->rgn) return DDERR_NOCLIPLIST;
     if (rx_tracing) t0 = rx_now();
     SetRect(&all, 0, 0, d->w, d->h); image(d, &di); tmp.bits = NULL; b = *dr;
     if (s) {
@@ -384,13 +393,26 @@ static DDSF *surf_new(DDX *x, int made, int w, int h, DWORD fmt, DWORD caps)
     if (caps & DDSCAPS_VIDEOMEMORY) x->used += (DWORD)pitchof(fmt, w) * h;
     return s;
 }
-static void pal_drop(DDPL *p) { if (p && rexl_add(&p->ref, -1) == 0) rx_free(p); }
 static void clip_drop(DDCL *c) { if (c && rexl_add(&c->ref, -1) == 0) { if (c->rgn) DeleteObject(c->rgn); if (c->last) DeleteObject(c->last); rx_free(c); } }
+static void x_free(DDX *x);
+static void uncover(DDX *x) { HWND w = x->w; if (x->excl) { x->excl = 0; x->mw = 0; x->seq++; rx_cover(w, 0); } }
+static long x_let(IFC *i)                                           /* one reference less; surfaces of version 1 to 3 do not keep the object, but their memory stays usable */
+{
+    DDX *x = (DDX *)i->o; long n = if_sub(i, &x->ref);
+    if (x->ref <= 0) { uncover(x); in(); if (!x->all) x_free(x); out(0); }
+    return n;
+}
+static void pal_drop(DDPL *p) { if (p && rexl_add(&p->ref, -1) == 0) { IFC *h = p->hold; rx_free(p); if (h) x_let(h); } }
 static void x_free(DDX *x) { DDX **pp; for (pp = &g_dd; *pp; pp = &(*pp)->next) if (*pp == x) { *pp = x->next; break; } rx_free(x->gamma); rx_free(x); }
 static void surf_free(DDSF *s)
 {
-    DDX *x = s->x; DDSF **pp; int k;
-    for (k = 0; k < s->nring; k++) { DDSF *b = s->ring[k]; b->root = NULL; if (b->expl) { b->expl = 0; if (--b->ref <= 0) surf_free(b); } else if (b->ref <= 0) surf_free(b); else b->seq = x->seq; }
+    DDX *x = s->x; DDSF **pp; IFC *hold = s->hold; int k;
+    rexl_add(&x->ref, 1);
+    for (k = 0; k < s->nring; k++) {                                 /* the attachment, or the chain, had one reference */
+        DDSF *b = s->ring[k]; IFC *i = &b->i[b->expl ? b->expl - 1 : b->first];
+        b->root = NULL; b->expl = 0; if (i->ref > 0) if_sub(i, &b->ref);
+        if (b->ref <= 0) surf_free(b); else b->seq = x->seq;
+    }
     if (x->front == s) x->front = NULL;
     if (s->dc && s->dcb) { RXIMG m; image(s, &m); rx_dc_close(s->dc, s->dcb, s->dcm, &m, 0); }
     for (pp = &x->all; *pp; pp = &(*pp)->next) if (*pp == s) { *pp = s->next; break; }
@@ -398,7 +420,8 @@ static void surf_free(DDSF *s)
     pal_drop(s->pal); clip_drop(s->clip); mem_drop(s);
     while (s->p.priv) rx_freepriv(&s->p, &s->p.priv->id);
     rx_free(s);
-    if (!x->all && x->ref <= 0) x_free(x);
+    if (hold) if_sub(hold, &x->ref);
+    if (rexl_add(&x->ref, -1) <= 0) { uncover(x); if (!x->all) x_free(x); }
 }
 static HRESULT WINAPI s_QueryInterface(IFC *me, const GUID *g, void **o)
 {
@@ -408,16 +431,16 @@ static HRESULT WINAPI s_QueryInterface(IFC *me, const GUID *g, void **o)
     for (k = 0; k < NSF; k++) if (!memcmp(g, s_id[k], 16)) break;
     if (!memcmp(g, &IID_IUnknown, 16)) k = 0;
     if (k == NSF || (k == 5 && !(s->caps & DDSCAPS_PRIMARYSURFACE))) { rx_log("a DirectDraw surface has no interface {%08lX-%04X-%04X-...}", g->Data1, g->Data2, g->Data3); return E_NOINTERFACE; }
-    rexl_add(&s->ref, 1); *o = &s->i[k]; return DD_OK;
+    if_add(&s->i[k], &s->ref); *o = &s->i[k]; return DD_OK;
 }
-static ULONG WINAPI s_AddRef(IFC *me) { return (ULONG)rexl_add(&SURF(me)->ref, 1); }
+static ULONG WINAPI s_AddRef(IFC *me) { return (ULONG)if_add(me, &SURF(me)->ref); }
 static ULONG WINAPI s_Release(IFC *me)
 {
     DDSF *s = SURF(me); long n;
     in();
-    if (s->ref <= 0) { out(0); return 0; }                           /* a back buffer the program never asked for: lives as long as its front buffer */
-    n = rexl_add(&s->ref, -1);
-    if (n == 0 && !s->root) surf_free(s);
+    if (me->ref <= 0) { out(0); return 0; }
+    n = if_sub(me, &s->ref);
+    if (s->ref <= 0 && !s->root) surf_free(s);                       /* (a back buffer lives as long as its front buffer) */
     out(0);
     return (ULONG)n;
 }
@@ -450,7 +473,7 @@ static HRESULT WINAPI s_Lock(IFC *me, RECT *r, DDSURFACEDESC2 *d, DWORD fl, HAND
     else { SetRectEmpty(&s->lr); s->wrote = 0; }
     if (ISDESK(s) && !(fl & (DDLOCK_WRITEONLY | DDLOCK_DISCARDCONTENTS))) desk_get(s, &a);
     n = d->dwSize; describe(s, d); d->dwSize = n;
-    d->lpSurface = s->m->p + a.top * s->pitch + a.left * bypp(s->fmt); d->dwFlags |= DDSD_LPSURFACE;
+    d->lpSurface = s->m->p + a.top * s->pitch + a.left * bypp(s->fmt);                      /* (Windows leaves DDSD_LPSURFACE out of dwFlags) */
     UnionRect(&s->lr, &s->lr, &a); s->locks++; if (!(fl & DDLOCK_READONLY)) s->wrote = 1;
     return out(DD_OK);
 }
@@ -546,10 +569,10 @@ static HRESULT WINAPI s_AddAttachedSurface(IFC *me, IFC *ai)
     DDSF *s = SURF(me), *a = SURF(ai);
     if (!a || a == s) return DDERR_CANNOTATTACHSURFACE;
     in();
+    if (a->root || s->root == a) return out(DDERR_SURFACEALREADYATTACHED);
     if (s->root) s = s->root;
-    if (a->root) return out(DDERR_SURFACEALREADYATTACHED);
     if (a->nring || s->nring == NRING || a->w != s->w || a->h != s->h || layout(a->fmt) != layout(s->fmt) || a->pitch != s->pitch) return out(DDERR_CANNOTATTACHSURFACE);
-    a->root = s; a->expl = 1; a->ref++; a->seq = s->seq;
+    a->root = s; a->expl = (int)(ai - a->i) + 1; if_add(ai, &a->ref); a->seq = s->seq;
     if (!s->nring) a->caps |= DDSCAPS_BACKBUFFER;
     a->caps |= DDSCAPS_FLIP; s->caps |= DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER; s->ring[s->nring++] = a;
     return out(DD_OK);
@@ -559,12 +582,13 @@ static HRESULT WINAPI s_DeleteAttachedSurface(IFC *me, DWORD fl, IFC *ai)
     DDSF *s = SURF(me), *a = SURF(ai); int k, n = 0;
     if (fl) return DDERR_INVALIDPARAMS;
     in();
+    if (a && s->root == a) return out(DDERR_CANNOTDETACHSURFACE);    /* the other way round */
     if (s->root) s = s->root;
     for (k = 0; k < s->nring; ) {
         DDSF *b = s->ring[k];
         if ((a && b != a) || !b->expl) { if (a == b) return out(DDERR_CANNOTDETACHSURFACE); k++; continue; }
         memmove(&s->ring[k], &s->ring[k + 1], (s->nring - k - 1) * sizeof s->ring[0]); s->nring--; n++;
-        b->root = NULL; b->expl = 0; b->caps &= ~(DDSCAPS_BACKBUFFER | DDSCAPS_FLIP); if (--b->ref <= 0) surf_free(b);
+        k = b->expl - 1; b->root = NULL; b->expl = 0; b->caps &= ~(DDSCAPS_BACKBUFFER | DDSCAPS_FLIP); if_sub(&b->i[k], &b->ref); if (b->ref <= 0) surf_free(b); k = 0;
     }
     if (!s->nring) s->caps &= ~(DDSCAPS_FLIP | (s->caps & DDSCAPS_PRIMARYSURFACE ? 0 : DDSCAPS_FRONTBUFFER));
     return out(n || !a ? DD_OK : DDERR_SURFACENOTATTACHED);
@@ -621,7 +645,7 @@ static HRESULT WINAPI s_GetPalette(IFC *me, IFC **o)
 static HRESULT WINAPI s_SetClipper(IFC *me, IFC *ci) { DDSF *s = SURF(me); DDCL *c = ci ? (DDCL *)ci->o : NULL, *old; in(); old = s->clip; if (!old && !c) return out(DDERR_NOCLIPPERATTACHED); if (c) rexl_add(&c->ref, 1); s->clip = c; clip_drop(old); return out(DD_OK); }
 static HRESULT WINAPI s_GetClipper(IFC *me, IFC **o) { DDSF *s = SURF(me); if (!o) return DDERR_INVALIDPARAMS; *o = NULL; if (!s->clip) return DDERR_NOCLIPPERATTACHED; rexl_add(&s->clip->ref, 1); *o = &s->clip->i; return DD_OK; }
 static HRESULT WINAPI s_Initialize(IFC *me, void *a, void *b) { (void)me; (void)a; (void)b; return DDERR_ALREADYINITIALIZED; }
-static HRESULT WINAPI s_GetDDInterface(IFC *me, void **o) { DDSF *s = SURF(me); if (!o) return DDERR_INVALIDPARAMS; rexl_add(&s->x->ref, 1); *o = &s->x->i[s->made]; return DD_OK; }
+static HRESULT WINAPI s_GetDDInterface(IFC *me, void **o) { DDSF *s = SURF(me); if (!o) return DDERR_INVALIDPARAMS; if_add(&s->x->i[s->made], &s->x->ref); *o = &s->x->i[s->made]; return DD_OK; }
 static HRESULT WINAPI s_PageLock(IFC *me, DWORD fl) { (void)me; (void)fl; return DD_OK; }
 static HRESULT WINAPI s_SetPrivateData(IFC *me, const GUID *g, void *v, DWORD n, DWORD fl) { HRESULT h; in(); h = rx_setpriv(&SURF(me)->p, g, v, n, fl & 1); return out(h == D3D_OK ? DD_OK : h == E_OUTOFMEMORY ? h : DDERR_INVALIDPARAMS); }
 static HRESULT WINAPI s_GetPrivateData(IFC *me, const GUID *g, void *v, DWORD *n) { HRESULT h; in(); h = rx_getpriv(&SURF(me)->p, g, v, n); return out(h == D3D_OK ? DD_OK : h == D3DERR_MOREDATA ? DDERR_MOREDATA : h == D3DERR_NOTFOUND ? DDERR_NOTFOUND : DDERR_INVALIDPARAMS); }
@@ -687,6 +711,7 @@ static HRESULT WINAPI c_GetClipList(IFC *me, RECT *r, RGNDATA *d, DWORD *n)
 {
     DDCL *c = (DDCL *)me->o; HRGN g, t; DWORD need, have;
     if (!n) return DDERR_INVALIDPARAMS;
+    if (c->w && !IsWindow(c->w)) return E_FAIL;
     if (!c->w && !c->rgn) return DDERR_NOCLIPLIST;
     g = cliprgn(c);
     if (r) { t = CreateRectRgnIndirect(r); CombineRgn(g, g, t, RGN_AND); DeleteObject(t); }
@@ -696,7 +721,7 @@ static HRESULT WINAPI c_GetClipList(IFC *me, RECT *r, RGNDATA *d, DWORD *n)
     return d && have < need ? DDERR_REGIONTOOSMALL : DD_OK;
 }
 static HRESULT WINAPI c_GetHWnd(IFC *me, HWND *w) { if (!w) return DDERR_INVALIDPARAMS; *w = ((DDCL *)me->o)->w; return DD_OK; }
-static HRESULT WINAPI c_Initialize(IFC *me, void *a, DWORD b) { (void)me; (void)a; (void)b; return DDERR_ALREADYINITIALIZED; }
+static HRESULT WINAPI c_Initialize(IFC *me, void *a, DWORD b) { DDCL *c = (DDCL *)me->o; (void)a; (void)b; if (!c->raw) return DDERR_ALREADYINITIALIZED; c->raw = 0; return DD_OK; }
 static HRESULT WINAPI c_IsClipListChanged(IFC *me, BOOL *b)
 {
     DDCL *c = (DDCL *)me->o; HRGN g;
@@ -715,7 +740,7 @@ static HRESULT WINAPI c_SetClipList(IFC *me, RGNDATA *d, DWORD fl)
     }
     in(); if (c->rgn) DeleteObject(c->rgn); c->rgn = g; return out(DD_OK);
 }
-static HRESULT WINAPI c_SetHWnd(IFC *me, DWORD fl, HWND w) { DDCL *c = (DDCL *)me->o; if (fl || (w && !IsWindow(w))) return DDERR_INVALIDPARAMS; in(); c->w = w; if (c->rgn) { DeleteObject(c->rgn); c->rgn = NULL; } return out(DD_OK); }
+static HRESULT WINAPI c_SetHWnd(IFC *me, DWORD fl, HWND w) { DDCL *c = (DDCL *)me->o; if (fl || (w && !IsWindow(w))) return DDERR_INVALIDPARAMS; in(); c->w = w; return out(DD_OK); }     /* (a list that was set before comes back when the window goes) */
 
 /* ---- the DirectDraw object ------------------------------------------------------------ */
 #define DDO(f) ((DDX *)(f)->o)
@@ -727,56 +752,51 @@ static HRESULT WINAPI x_QueryInterface(IFC *me, const GUID *g, void **o)
     for (k = 0; k < 4; k++) if (!memcmp(g, x_id[k], 16)) break;
     if (!memcmp(g, &IID_IUnknown, 16)) k = 0;
     if (k == 4) { rx_log("DirectDraw has no interface {%08lX-%04X-%04X-...}", g->Data1, g->Data2, g->Data3); return E_NOINTERFACE; }
-    rexl_add(&x->ref, 1); *o = &x->i[k]; return DD_OK;
+    if_add(&x->i[k], &x->ref); *o = &x->i[k]; return DD_OK;
 }
-static ULONG WINAPI x_AddRef(IFC *me) { return (ULONG)rexl_add(&DDO(me)->ref, 1); }
-static void uncover(DDX *x) { HWND w = x->w; if (x->excl) { x->excl = 0; x->mw = 0; x->seq++; rx_cover(w, 0); } }
-static ULONG WINAPI x_Release(IFC *me)
-{
-    DDX *x = DDO(me); long n = rexl_add(&x->ref, -1);
-    if (n > 0) return (ULONG)n;
-    uncover(x);
-    in(); if (!x->all) x_free(x); out(0);                            /* (surfaces that are still held keep their memory) */
-    return 0;
-}
+static ULONG WINAPI x_AddRef(IFC *me) { return (ULONG)if_add(me, &DDO(me)->ref); }
+static ULONG WINAPI x_Release(IFC *me) { return me->ref > 0 ? (ULONG)x_let(me) : 0; }
 static HRESULT WINAPI x_Ok(IFC *me) { (void)me; return DD_OK; }
 static HRESULT clipper(IFC **o) { DDCL *c; if (!o) return DDERR_INVALIDPARAMS; *o = NULL; c = (DDCL *)rx_alloc(sizeof *c); if (!c) return DDERR_OUTOFMEMORY; c->i.vt = vt(VT_C); c->i.o = c; c->ref = 1; *o = &c->i; return DD_OK; }
-static HRESULT WINAPI x_CreateClipper(IFC *me, DWORD fl, IFC **o, void *u) { (void)me; return fl || u ? DDERR_INVALIDPARAMS : clipper(o); }
+static HRESULT WINAPI x_CreateClipper(IFC *me, DWORD fl, IFC **o, void *u) { (void)me; return u ? CLASS_E_NOAGGREGATION : fl ? DDERR_INVALIDPARAMS : clipper(o); }
 static HRESULT WINAPI x_CreatePalette(IFC *me, DWORD fl, PALETTEENTRY *e, IFC **o, void *u)
 {
-    DDPL *p; (void)me;
-    if (!o || u) return DDERR_INVALIDPARAMS;
+    DDPL *p;
+    if (u) return CLASS_E_NOAGGREGATION;
+    if (!DDO(me)->coop) return DDERR_NOCOOPERATIVELEVELSET;
+    if (!o) return DDERR_INVALIDPARAMS;
     *o = NULL; if (!(fl & (DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT))) return DDERR_INVALIDPARAMS;
     p = (DDPL *)rx_alloc(sizeof *p); if (!p) return DDERR_OUTOFMEMORY;
     p->i.vt = vt(VT_P); p->i.o = p; p->ref = 1; p->caps = fl; if (e) pal_set(p, 0, pal_n(p), e);
+    if (me->ver >= 4) { p->hold = me; if_add(me, &DDO(me)->ref); }
     *o = &p->i; return DD_OK;
 }
 static HRESULT WINAPI x_CreateSurface(IFC *me, DDSURFACEDESC2 *u, IFC **o, void *outer)
 {
-    DDX *x = DDO(me); DDSURFACEDESC2 d; DDSF *s, *b; DWORD c, fmt; int w, h, k, bb = 0, made = me->ver == 7 ? 3 : me->ver == 4 ? 2 : me->ver - 1; DMEM *um = NULL;
-    if (!o || outer) return DDERR_INVALIDPARAMS;
+    DDX *x = DDO(me); DDSURFACEDESC2 d; DDSF *s, *b; DWORD c, fmt; int w, h, k, vk, bb = 0, made = (int)(me - x->i); DMEM *um = NULL;
+    if (outer) return CLASS_E_NOAGGREGATION;
+    if (!o) return DDERR_INVALIDPARAMS;
     *o = NULL; if (!sizeok(me, u)) return DDERR_INVALIDPARAMS;
     memset(&d, 0, sizeof d); memcpy(&d, u, u->dwSize);
     if (!x->coop) return DDERR_NOCOOPERATIVELEVELSET;
-    c = (d.dwFlags & DDSD_CAPS) ? d.ddsCaps.dwCaps : 0;
+    c = d.ddsCaps.dwCaps;                                            /* (counts without DDSD_CAPS as well) */
     if (c & DDSCAPS_ZBUFFER) return DDERR_NOZBUFFERHW;
     if (c & (DDSCAPS_OVERLAY | DDSCAPS_VIDEOPORT)) return DDERR_NOOVERLAYHW;
     if (c & DDSCAPS_ALPHA) return DDERR_NOALPHAHW;
     if ((c & DDSCAPS_MIPMAP) || ((d.dwFlags & DDSD_MIPMAPCOUNT) && d.dwMipMapCount > 1)) return DDERR_NOMIPMAPHW;
-    if ((d.ddsCaps.dwCaps2 & (DDSCAPS2_CUBEMAP | DDSCAPS2_VOLUME)) || (c & (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY)) == (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY) || (c & (DDSCAPS_FLIP | DDSCAPS_COMPLEX)) == DDSCAPS_FLIP) return DDERR_INVALIDCAPS;
+    if ((d.ddsCaps.dwCaps2 & (DDSCAPS2_CUBEMAP | DDSCAPS2_VOLUME)) || (c & (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY)) == (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY) || (c & (DDSCAPS_FLIP | DDSCAPS_COMPLEX)) == DDSCAPS_FLIP || ((c & DDSCAPS_BACKBUFFER) && me->ver > 1)) return DDERR_INVALIDCAPS;
     if ((c & DDSCAPS_FLIP) && (d.dwFlags & DDSD_BACKBUFFERCOUNT)) bb = (int)d.dwBackBufferCount;
-    if ((c & DDSCAPS_FLIP) && (bb < 1 || bb > NRING - 1)) return DDERR_INVALIDPARAMS;
+    if ((c & DDSCAPS_FLIP) && (bb < 1 || bb > NRING - 1)) return bb < 1 ? DDERR_INVALIDCAPS : DDERR_INVALIDPARAMS;
     in(); modeof(x, &w, &h, &fmt);
     if (c & DDSCAPS_PRIMARYSURFACE) {
-        if ((d.dwFlags & (DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT)) || (c & DDSCAPS_SYSTEMMEMORY)) return out(DDERR_INVALIDPARAMS);
+        if (d.dwFlags & (DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT)) return out(DDERR_INVALIDPARAMS);
         if (x->front) return out(DDERR_PRIMARYSURFACEALREADYEXISTS);
         if (bb && !x->excl) return out(DDERR_NOEXCLUSIVEMODE);
-        c |= DDSCAPS_VISIBLE | DDSCAPS_FRONTBUFFER | DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVIDMEM;
+        c |= DDSCAPS_VISIBLE | (bb ? DDSCAPS_FRONTBUFFER : 0) | (c & DDSCAPS_SYSTEMMEMORY ? 0 : DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVIDMEM);
     } else {
         if ((d.dwFlags & (DDSD_WIDTH | DDSD_HEIGHT)) != (DDSD_WIDTH | DDSD_HEIGHT) || !d.dwWidth || !d.dwHeight || d.dwWidth > 8192 || d.dwHeight > 8192) return out(DDERR_INVALIDPARAMS);
         w = (int)d.dwWidth; h = (int)d.dwHeight;
         if ((d.dwFlags & DDSD_PIXELFORMAT) && (fmt = pf_in(&d.ddpfPixelFormat)) == 0) { rx_log("DirectDraw surface format not available: flags %lX, FourCC %lX, %lu bits, masks %lX %lX", d.ddpfPixelFormat.dwFlags, d.ddpfPixelFormat.dwFourCC, d.ddpfPixelFormat.dwRGBBitCount, d.ddpfPixelFormat.dwRBitMask, d.ddpfPixelFormat.dwGBitMask); return out(DDERR_INVALIDPIXELFORMAT); }
-        if (!(c & (DDSCAPS_TEXTURE | DDSCAPS_FLIP | DDSCAPS_3DDEVICE))) c |= DDSCAPS_OFFSCREENPLAIN;
         if (c & DDSCAPS_FLIP) c |= DDSCAPS_FRONTBUFFER;
         if (d.dwFlags & DDSD_LPSURFACE) {                            /* the program's own memory */
             if (!d.lpSurface || !(c & DDSCAPS_SYSTEMMEMORY) || !(d.dwFlags & DDSD_PITCH) || bb || d.lPitch < w * bypp(fmt)) return out(DDERR_INVALIDPARAMS);
@@ -790,16 +810,17 @@ static HRESULT WINAPI x_CreateSurface(IFC *me, DDSURFACEDESC2 *u, IFC **o, void 
         }
     }
     s = surf_new(x, made, w, h, fmt, c); if (!s) { rx_free(um); return out(DDERR_OUTOFMEMORY); }
-    s->ref = 1; s->caps2 = d.ddsCaps.dwCaps2;
+    vk = me->ver == 7 ? 4 : me->ver == 4 ? 3 : 0; if_add(&s->i[vk], &s->ref); s->caps2 = d.ddsCaps.dwCaps2;
+    if (me->ver >= 4) { s->hold = me; if_add(me, &x->ref); }
     if (um) { s->m = um; s->pitch = (int)d.lPitch; } else if (!mem_new(s)) { surf_free(s); return out(DDERR_OUTOFMEMORY); }
     for (k = 0; k < bb; k++) {
         b = surf_new(x, made, w, h, fmt, (c & ~(DDSCAPS_PRIMARYSURFACE | DDSCAPS_VISIBLE | DDSCAPS_FRONTBUFFER)) | (k ? 0 : DDSCAPS_BACKBUFFER));
         if (!b) { surf_free(s); return out(DDERR_OUTOFMEMORY); }
-        b->root = s; s->ring[s->nring++] = b; if (!mem_new(b)) { surf_free(s); return out(DDERR_OUTOFMEMORY); }
+        if_add(&b->i[vk], &b->ref); b->first = vk; b->root = s; s->ring[s->nring++] = b; if (!mem_new(b)) { surf_free(s); return out(DDERR_OUTOFMEMORY); }
     }
     for (k = 0; k < 4; k++) if (d.dwFlags & (k == 0 ? DDSD_CKDESTOVERLAY : k == 1 ? DDSD_CKDESTBLT : k == 2 ? DDSD_CKSRCOVERLAY : DDSD_CKSRCBLT)) { s->hask[k] = 1; s->key[k] = (&d.ddckCKDestOverlay)[k]; }
     if (c & DDSCAPS_PRIMARYSURFACE) { x->front = s; x->shown = GetTickCount() - 1000; rx_log("DirectDraw %d: primary surface %dx%d format %lu, %d back buffers, %s", me->ver, w, h, fmt, bb, x->excl ? "full screen" : "in a window"); }
-    *o = &s->i[me->ver == 7 ? 4 : me->ver == 4 ? 3 : 0];
+    *o = &s->i[vk];
     return out(DD_OK);
 }
 static HRESULT WINAPI x_DuplicateSurface(IFC *me, IFC *si, IFC **o)
@@ -810,8 +831,9 @@ static HRESULT WINAPI x_DuplicateSurface(IFC *me, IFC *si, IFC **o)
     if (s->root || s->nring || (s->caps & DDSCAPS_PRIMARYSURFACE)) return out(DDERR_CANTDUPLICATE);
     n = surf_new(x, s->made, s->w, s->h, s->fmt, s->caps & ~(DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVIDMEM)); if (!n) return out(DDERR_OUTOFMEMORY);
     n->caps = s->caps; if (n->caps & DDSCAPS_VIDEOMEMORY) x->used += (DWORD)pitchof(s->fmt, s->w) * s->h;
-    n->ref = 1; n->m = s->m; n->m->ref++; n->pitch = s->pitch; memcpy(n->key, s->key, sizeof s->key); memcpy(n->hask, s->hask, sizeof s->hask);
-    *o = &n->i[me->ver == 7 ? 4 : me->ver == 4 ? 3 : 0]; return out(DD_OK);
+    if (me->ver >= 4) { n->hold = me; if_add(me, &x->ref); }
+    n->m = s->m; n->m->ref++; n->pitch = s->pitch; memcpy(n->key, s->key, sizeof s->key); memcpy(n->hask, s->hask, sizeof s->hask);
+    *o = sif(n, sver(me->ver)); return out(DD_OK);
 }
 static const short g_modes[][2] = { { 320, 200 }, { 320, 240 }, { 400, 300 }, { 512, 384 }, { 640, 400 }, { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1152, 864 }, { 1280, 1024 }, { 1600, 1200 } };
 static const DWORD g_depth[4] = { RXF_P8, RXF_R5G6B5, RXF_R8G8B8, RXF_X8R8G8B8 };
@@ -831,13 +853,13 @@ static void describe_mode(DDSURFACEDESC2 *d, int ver, int w, int h, DWORD fmt)
 }
 static HRESULT WINAPI x_EnumDisplayModes(IFC *me, DWORD fl, DDSURFACEDESC2 *f, void *ctx, HRESULT (WINAPI *cb)(DDSURFACEDESC2 *, void *))
 {
-    int i, k, w, h, r; (void)fl;
-    if (!cb) return DDERR_INVALIDPARAMS;
+    int i, k, w, h, r;
+    if (!cb) return DDERR_INVALIDPARAMS;                            /* (of a pixel format only the number of bits counts, as on Windows) */
     for (i = 0; i < 4; i++) for (k = 0; (r = mode_at(k, &w, &h)) != 0; k++) {
         DDSURFACEDESC2 d;
         if (r == 2) continue;
-        if (f && (((f->dwFlags & DDSD_WIDTH) && f->dwWidth != (DWORD)w) || ((f->dwFlags & DDSD_HEIGHT) && f->dwHeight != (DWORD)h) || ((f->dwFlags & DDSD_REFRESHRATE) && f->dwRefreshRate && f->dwRefreshRate != 60) || ((f->dwFlags & DDSD_PIXELFORMAT) && pf_in(&f->ddpfPixelFormat) != g_depth[i]))) continue;
-        describe_mode(&d, me->ver, w, h, g_depth[i]);
+        if (f && (((f->dwFlags & DDSD_WIDTH) && f->dwWidth != (DWORD)w) || ((f->dwFlags & DDSD_HEIGHT) && f->dwHeight != (DWORD)h) || ((f->dwFlags & DDSD_REFRESHRATE) && f->dwRefreshRate && f->dwRefreshRate != 60) || ((f->dwFlags & DDSD_PIXELFORMAT) && f->ddpfPixelFormat.dwRGBBitCount != (DWORD)rx_fmt(g_depth[i])->bits))) continue;
+        describe_mode(&d, me->ver, w, h, g_depth[i]); if (!(fl & DDEDM_REFRESHRATES)) d.dwRefreshRate = 0;
         if (cb(&d, ctx) == DDENUMRET_CANCEL) return DD_OK;
     }
     return DD_OK;
@@ -848,7 +870,7 @@ static HRESULT WINAPI x_EnumSurfaces(IFC *me, DWORD fl, DDSURFACEDESC2 *d, void 
     if (!cb || !fl || (!(fl & DDENUMSURFACES_ALL) && !d)) return DDERR_INVALIDPARAMS;
     if (!(fl & DDENUMSURFACES_DOESEXIST)) return DDERR_UNSUPPORTED;                  /* "could be created": try CreateSurface */
     if (!(fl & DDENUMSURFACES_ALL)) return DDERR_UNSUPPORTED;                        /* matching: not done */
-    for (s = x->all; s; s = n) { n = s->next; if (give(s, me->ver, ctx, cb) == DDENUMRET_CANCEL) break; }
+    for (s = x->all; s; s = n) { n = s->next; if (give(s, sver(me->ver), ctx, cb) == DDENUMRET_CANCEL) break; }
     return DD_OK;
 }
 static HRESULT WINAPI x_GetCaps(IFC *me, DDCAPS_DX7 *a, DDCAPS_DX7 *b)
@@ -870,22 +892,25 @@ static HRESULT WINAPI x_GetCaps(IFC *me, DDCAPS_DX7 *a, DDCAPS_DX7 *b)
     for (k = 0; k < 2; k++) { DDCAPS_DX7 *t = k ? b : a; if (t) { DWORD n = t->dwSize; memcpy(t, &c, n); t->dwSize = n; } }
     return DD_OK;
 }
-static HRESULT WINAPI x_GetDisplayMode(IFC *me, DDSURFACEDESC2 *d) { int w, h; DWORD f; DDSURFACEDESC2 t; if (!sizeok(me, d)) return DDERR_INVALIDPARAMS; modeof(DDO(me), &w, &h, &f); describe_mode(&t, me->ver, w, h, f); memcpy(d, &t, d->dwSize); return DD_OK; }
+static HRESULT WINAPI x_GetDisplayMode(IFC *me, DDSURFACEDESC2 *d) { int w, h; DWORD f, n; DDSURFACEDESC2 t; if (!d || ((n = d->dwSize) != sizeof(DDSURFACEDESC) && n != sizeof(DDSURFACEDESC2))) return DDERR_INVALIDPARAMS; modeof(DDO(me), &w, &h, &f); describe_mode(&t, me->ver, w, h, f); memcpy(d, &t, n); d->dwSize = n; return DD_OK; }
 static HRESULT WINAPI x_GetFourCCCodes(IFC *me, DWORD *n, DWORD *c) { (void)me; (void)c; if (!n) return DDERR_INVALIDPARAMS; *n = 0; return DD_OK; }
-static HRESULT WINAPI x_GetGDISurface(IFC *me, IFC **o) { DDX *x = DDO(me); if (!o) return DDERR_INVALIDPARAMS; *o = NULL; if (!x->front) return DDERR_NOTFOUND; *o = sif(x->front, me->ver); return DD_OK; }
+static HRESULT WINAPI x_GetGDISurface(IFC *me, IFC **o) { DDX *x = DDO(me); if (!o) return DDERR_INVALIDPARAMS; *o = NULL; if (!x->front) return DDERR_NOTFOUND; *o = sif(x->front, sver(me->ver)); return DD_OK; }
 static HRESULT WINAPI x_GetMonitorFrequency(IFC *me, DWORD *f) { (void)me; if (!f) return DDERR_INVALIDPARAMS; *f = 60; return DD_OK; }
 static HRESULT WINAPI x_GetScanLine(IFC *me, DWORD *l) { int w, h, y; DWORD f; if (!l) return DDERR_INVALIDPARAMS; modeof(DDO(me), &w, &h, &f); y = (int)(phase() / FRAME * h * 1.08); *l = (DWORD)y; return y >= h ? DDERR_VERTICALBLANKINPROGRESS : DD_OK; }
 static HRESULT WINAPI x_GetVerticalBlankStatus(IFC *me, BOOL *b) { (void)me; if (!b) return DDERR_INVALIDPARAMS; *b = phase() > FRAME / 1.08; return DD_OK; }
-static HRESULT WINAPI x_Initialize(IFC *me, GUID *g) { (void)me; (void)g; return DDERR_ALREADYINITIALIZED; }
+static HRESULT WINAPI x_Initialize(IFC *me, GUID *g) { DDX *x = DDO(me); if (!x->raw) return DDERR_ALREADYINITIALIZED; if (g && g != (GUID *)DDCREATE_EMULATIONONLY) return DDERR_INVALIDDIRECTDRAWGUID; x->raw = 0; return DD_OK; }
 static HRESULT WINAPI x_RestoreDisplayMode(IFC *me) { DDX *x = DDO(me); in(); if (x->mw) { x->mw = 0; x->seq++; } return out(DD_OK); }
 static HRESULT WINAPI x_SetCooperativeLevel(IFC *me, HWND w, DWORD fl)
 {
     DDX *x = DDO(me); int ex = (fl & DDSCL_EXCLUSIVE) != 0;
-    if ((ex && !(fl & DDSCL_FULLSCREEN)) || !(fl & (DDSCL_EXCLUSIVE | DDSCL_NORMAL | DDSCL_SETFOCUSWINDOW))) return DDERR_INVALIDPARAMS;
+    if (fl & DDSCL_SETFOCUSWINDOW) {                                 /* nothing but the focus window: DirectDraw's own hooks are not needed here */
+        if (fl & ~(DWORD)(DDSCL_SETFOCUSWINDOW | DDSCL_NOWINDOWCHANGES)) return DDERR_INVALIDPARAMS;
+        return x->excl ? DDERR_HWNDALREADYSET : w && !IsWindow(w) ? DDERR_INVALIDPARAMS : DD_OK;
+    }
+    if ((ex && !(fl & DDSCL_FULLSCREEN)) || !(fl & (DDSCL_EXCLUSIVE | DDSCL_NORMAL))) return DDERR_INVALIDPARAMS;
     if (w && !IsWindow(w)) return DDERR_INVALIDPARAMS;
-    if (ex && (fl & DDSCL_CREATEDEVICEWINDOW)) { rx_once("DDSCL_CREATEDEVICEWINDOW"); return DDERR_UNSUPPORTED; }
+    if (fl & DDSCL_CREATEDEVICEWINDOW) { if (!ex) return DDERR_INVALIDPARAMS; rx_once("DDSCL_CREATEDEVICEWINDOW"); return DDERR_NOFOCUSWINDOW; }     /* (as if no focus window had been set) */
     if (ex && (!w || (GetWindowLongA(w, GWL_STYLE) & WS_CHILD))) return DDERR_INVALIDPARAMS;
-    if (!(fl & (DDSCL_EXCLUSIVE | DDSCL_NORMAL))) return DD_OK;      /* the focus window alone */
     if (!ex || w != x->w) uncover(x);
     x->w = w; x->coop = fl;
     if (ex && !x->excl) { x->excl = 1; if (x->front) x->seq++; rx_cover(w, 1); }
@@ -915,13 +940,13 @@ static HRESULT WINAPI x_WaitForVerticalBlank(IFC *me, DWORD fl, HANDLE ev)
     nap(p); return DD_OK;
 }
 static HRESULT WINAPI x_GetAvailableVidMem(IFC *me, DDSCAPS2 *c, DWORD *t, DWORD *f) { DDX *x = DDO(me); if (!c || (!t && !f)) return DDERR_INVALIDPARAMS; if (c->dwCaps & (DDSCAPS_NONLOCALVIDMEM | DDSCAPS_SYSTEMMEMORY)) return DDERR_INVALIDCAPS; if (t) *t = VRAM; if (f) *f = VRAM - RX_MIN(x->used, VRAM); return DD_OK; }
-static HRESULT WINAPI x_GetSurfaceFromDC(IFC *me, HDC dc, IFC **o) { DDSF *s; if (!o) return DDERR_INVALIDPARAMS; *o = NULL; in(); for (s = DDO(me)->all; s; s = s->next) if (dc && s->dc == dc) { *o = sif(s, me->ver); return out(DD_OK); } return out(DDERR_NOTFOUND); }
+static HRESULT WINAPI x_GetSurfaceFromDC(IFC *me, HDC dc, IFC **o) { DDSF *s; if (!o) return DDERR_INVALIDPARAMS; *o = NULL; in(); for (s = DDO(me)->all; s; s = s->next) if (dc && s->dc == dc) { *o = sif(s, sver(me->ver)); return out(DD_OK); } return out(DDERR_NOTFOUND); }
 static HRESULT WINAPI x_RestoreAllSurfaces(IFC *me) { DDSF *s; HRESULT h = DD_OK, r; in(); for (s = DDO(me)->all; s; s = s->next) if ((r = restore(s)) != DD_OK) h = r; return out(h); }
 static HRESULT WINAPI x_GetDeviceIdentifier(IFC *me, DDDEVICEIDENTIFIER2 *d, DWORD fl)
 {
     static const GUID id = { 0x52455844, 0x4452, 0x4157, { 0x52, 0x65, 0x74, 0x72, 0x6F, 0x45, 0x78, 0x74 } }; (void)fl;
     if (!d) return DDERR_INVALIDPARAMS;
-    memset(d, 0, me->ver >= 7 ? sizeof *d : sizeof(DDDEVICEIDENTIFIER));
+    memset(d, 0, me->ver >= 7 ? offsetof(DDDEVICEIDENTIFIER2, dwWHQLLevel) + 4 : offsetof(DDDEVICEIDENTIFIER, guidDeviceIdentifier) + 16);     /* (without the room to the next 8 bytes) */
     lstrcpyA(d->szDriver, "rexdx.dll"); lstrcpyA(d->szDescription, "RetroExtender DirectDraw (software)"); d->guidDeviceIdentifier = id;
     return DD_OK;
 }
@@ -951,13 +976,26 @@ static HRESULT create(const GUID *g, int k, void **o)
     if (g && g != (const GUID *)DDCREATE_EMULATIONONLY) return DDERR_INVALIDDIRECTDRAWGUID;             /* (the enumeration names none but the default) */
     x = (DDX *)rx_alloc(sizeof *x); if (!x) return DDERR_OUTOFMEMORY;
     for (i = 0; i < 4; i++) { x->i[i].vt = vt(i ? VT_X : VT_X1); x->i[i].o = x; x->i[i].ver = ver[i]; }
-    x->ref = 1; in(); x->next = g_dd; g_dd = x; out(0);
+    if_add(&x->i[k], &x->ref); in(); x->next = g_dd; g_dd = x; out(0);
     *o = &x->i[k]; return DD_OK;
 }
 HRESULT WINAPI rxe_DirectDrawCreate(GUID *g, void **o, void *u) { if (!o) return DDERR_INVALIDPARAMS; *o = NULL; return u ? CLASS_E_NOAGGREGATION : create(g, 0, o); }
 HRESULT WINAPI rxe_DirectDrawCreateEx(GUID *g, void **o, const GUID *id, void *u) { if (!o) return DDERR_INVALIDPARAMS; *o = NULL; if (u) return CLASS_E_NOAGGREGATION; return memcmp(id, &IID_IDirectDraw7, 16) ? DDERR_INVALIDPARAMS : create(g, 3, o); }
 HRESULT WINAPI rxe_DirectDrawCreateClipper(DWORD fl, void **o, void *u) { return fl || u ? DDERR_INVALIDPARAMS : clipper((IFC **)o); }
 HRESULT WINAPI rxe_DirectDrawEnumerateA(BOOL (WINAPI *cb)(GUID *, LPSTR, LPSTR, void *), void *c) { if (!cb) return DDERR_INVALIDPARAMS; cb(NULL, "Primary Display Driver", "display", c); return DD_OK; }
-HRESULT WINAPI rxe_DirectDrawEnumerateW(BOOL (WINAPI *cb)(GUID *, LPWSTR, LPWSTR, void *), void *c) { if (!cb) return DDERR_INVALIDPARAMS; cb(NULL, L"Primary Display Driver", L"display", c); return DD_OK; }
-HRESULT WINAPI rxe_DirectDrawEnumerateExA(BOOL (WINAPI *cb)(GUID *, LPSTR, LPSTR, void *, HANDLE), void *c, DWORD fl) { (void)fl; if (!cb) return DDERR_INVALIDPARAMS; cb(NULL, "Primary Display Driver", "display", c, NULL); return DD_OK; }
-HRESULT WINAPI rxe_DirectDrawEnumerateExW(BOOL (WINAPI *cb)(GUID *, LPWSTR, LPWSTR, void *, HANDLE), void *c, DWORD fl) { (void)fl; if (!cb) return DDERR_INVALIDPARAMS; cb(NULL, L"Primary Display Driver", L"display", c, NULL); return DD_OK; }
+/* the wide versions have never worked on Windows; programs count on it */
+HRESULT WINAPI rxe_DirectDrawEnumerateW(BOOL (WINAPI *cb)(GUID *, LPWSTR, LPWSTR, void *), void *c) { (void)c; return cb ? DDERR_UNSUPPORTED : DDERR_INVALIDPARAMS; }
+HRESULT WINAPI rxe_DirectDrawEnumerateExA(BOOL (WINAPI *cb)(GUID *, LPSTR, LPSTR, void *, HANDLE), void *c, DWORD fl) { if (!cb || (fl & ~7UL)) return DDERR_INVALIDPARAMS; cb(NULL, "Primary Display Driver", "display", c, NULL); return DD_OK; }
+HRESULT WINAPI rxe_DirectDrawEnumerateExW(BOOL (WINAPI *cb)(GUID *, LPWSTR, LPWSTR, void *, HANDLE), void *c, DWORD fl) { (void)cb; (void)c; (void)fl; return DDERR_UNSUPPORTED; }
+HRESULT rx_ddraw_com(const GUID *id, void **o)                      /* CoCreateInstance */
+{
+    void *x; HRESULT h = create(NULL, 0, &x);
+    if (h != DD_OK) return h;
+    DDO((IFC *)x)->raw = 1; h = x_QueryInterface((IFC *)x, id, o); x_Release((IFC *)x); return h;
+}
+HRESULT rx_clipper_com(const GUID *id, void **o)
+{
+    IFC *c; HRESULT h = clipper(&c);
+    if (h != DD_OK) return h;
+    ((DDCL *)c->o)->raw = 1; h = c_QueryInterface(c, id, o); c_Release(c); return h;
+}
