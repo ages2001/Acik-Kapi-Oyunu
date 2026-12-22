@@ -931,7 +931,7 @@ REXAPI int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out) { return getobj17
  * list from the mask only for images that come in 32 bits - what a bitmap
  * compatible with the screen is today.  Images from one of fewer colours, or
  * from a 24-bit DIB section, had alpha 0, and a disabled toolbar button is
- * drawn with that alpha: nothing (measured on NT 3.1 with 256 colours:
+ * drawn with that alpha: nothing (measured on NT 3.1 with 16 colours:
  * BOOTICE's sector editor).  Its GetDIBits asks for 32 bits anyway, so the
  * depth it asks for here is 32.  The question is known by the code behind the
  * call: cmp word [bm.bmBitsPixel], 32 / jz. */

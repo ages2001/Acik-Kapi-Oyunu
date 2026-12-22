@@ -3440,6 +3440,41 @@ OffsetClipRgn                            rex_OffsetClipRgn
 SelectClipPath                           rex_SelectClipPath
 SetMetaRgn                               rex_SetMetaRgn
 RestoreDC                                rex_RestoreDC
+# shimapi153.c: names without A or W (SHELL32, USER32, AVIFIL32, ... export them for the A form; ReplaceFile is the W form)
+DragQueryFile                            rex_DragQueryFileA
+ExtractIconEx                            rex_ExtractIconExA
+SHBrowseForFolder                        rex_SHBrowseForFolderA
+SHFileOperation                          rex_SHFileOperationA
+SHGetFileInfo                            rex_SHGetFileInfoA
+SHGetNewLinkInfo                         rexb_SHGetNewLinkInfoA
+SHGetPathFromIDList                      rex_SHGetPathFromIDListA
+ShellExecuteEx                           rex_ShellExecuteExA
+Shell_NotifyIcon                         rex_Shell_NotifyIconA
+BroadcastSystemMessage                   rex_BroadcastSystemMessageA
+GetAltTabInfo                            rexb_GetAltTabInfoA
+GetWindowModuleFileName                  rex_GetWindowModuleFileNameA
+RealGetWindowClass                       rex_RealGetWindowClassA
+lstrcpyn                                 rex_lstrcpynA
+ReplaceFile                              rex_ReplaceFileW
+PdhOpenQuery                             rex_PdhOpenQueryA
+InstallHinfSection                       rex_InstallHinfSectionA
+AVIBuildFilter                           rexb_AVIBuildFilterA
+AVIFileCreateStream                      rexb_AVIFileCreateStreamA
+AVIFileInfo                              rexb_AVIFileInfoA
+AVIFileOpen                              rexb_AVIFileOpenA
+AVISaveV                                 rexb_AVISaveVA
+AVIStreamInfo                            rexb_AVIStreamInfoA
+AVIStreamOpenFromFile                    rexb_AVIStreamOpenFromFileA
+EditStreamSetInfo                        rexb_EditStreamSetInfoA
+EditStreamSetName                        rexb_EditStreamSetNameA
+GetOpenFileNamePreview                   rexb_GetOpenFileNamePreviewA
+CreatePropertySheetPage                  rexb_CreatePropertySheetPageA
+ImageList_LoadImage                      rexb_ImageList_LoadImageA
+# shimapi154.c: owner-drawn menus on NT 3.x
+SetMenu                                  rex_SetMenu
+# shimapi80.c: WM_PAINT's DC through CallWindowProc on NT 3.x
+CallWindowProcW                          rex_CallWindowProcW
+CallWindowProcA                          rex_CallWindowProcA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -473,6 +473,25 @@ static BOOL CALLBACK pei_cb142(HMODULE m, LPCWSTR type, LPWSTR name, LONG_PTR l)
     q->id = ((ULONG_PTR)name >> 16) == 0 ? (UINT)(ULONG_PTR)name : 0;
     return FALSE;
 }
+/* SHELL32's pictures by their Windows 95 numbers.  NT 3.x's SHELL32 holds
+ * none (measured on NT 3.1: no icon resources at all), and programs take the
+ * folder, the drives, "My Computer", the programs folder from it by number:
+ * Inno Setup's "Select Start Menu Folder" page had an empty place (number
+ * 39).  The number in REXSHIM's own resources (res/rexshim.rc), 0 = none. */
+static const BYTE shico142[] = {
+/*  0 */ 3, 3, 4, 1, 2, 8, 8, 5, 5, 5,      /* document, document, program, folder, open folder, 5.25", 3.5", removable, hard disk, network drive */
+/* 10 */ 5, 9, 5, 13, 13, 10, 12, 13, 13, 14, /* .. not connected, CD-ROM, RAM disk, globe, -, computer, printer, network, workgroup, programs */
+/* 20 */ 3, 18, 15, 16, 4, 10, 10, 10, 0, 0, /* documents, settings, find, help, run, suspend, undock, shut down, (overlays) */
+/* 30 */ 0, 17, 17, 13, 11, 18, 14, 12, 1, 14, /* (overlay), recycle bin empty / full, dial-up, desktop, control panel, program group, printers, fonts, taskbar and start menu */
+/* 40 */ 9, 0, 0, 1, 10 };                   /* audio CD, -, -, favourites, log off */
+/* index >= 0, or a resource number as -n (n is the index + 1): the picture's resource number in REXSHIM, 0 = none */
+UINT rexsh_shell_icon(int idx)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    if (idx < -1) idx = -idx - 1; else if (idx == -1) return 0;
+    return idx < (int)sizeof shico142 ? shico142[idx] : 0;
+}
 REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int cy, HICON *out, UINT *ids, UINT n, UINT fl)
 {
     typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], *fp; PEI142 q; HOST142(P, "PrivateExtractIconsW");
@@ -480,6 +499,16 @@ REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int c
     if (!file || !SearchPathW(NULL, file, NULL, MAX_PATH, full, &fp)) return 0xFFFFFFFF;
     q.cx = LOWORD(cx); q.cy = LOWORD(cy);                                    /* (the high words: a second size, not given) */
     len = lstrlenW(full);
+    if (len > 11 && out && n && rexsh_shell_icon(idx) && !lstrcmpiW(full + len - 12, L"\\shell32.dll")) {
+        for (k = 0; k < n && idx + (int)k < (int)sizeof shico142; k++) {
+            UINT id = rexsh_shell_icon(idx < 0 ? idx - (int)k : idx + (int)k);
+            out[k] = id ? (HICON)rex_LoadImageW(GetModuleHandleA("REXSHIM.DLL"), (LPCWSTR)(ULONG_PTR)id, IMAGE_ICON, q.cx, q.cy, 0) : NULL;
+            if (ids) ids[k] = (UINT)(idx < 0 ? -idx : idx + 1) + k;
+            if (!out[k]) break;
+            got++;
+        }
+        return got;
+    }
     if (len > 4 && !lstrcmpiW(full + len - 4, L".ico")) {
         if (!out) return 1;
         if (idx || !n) return 0;

@@ -886,6 +886,12 @@ static const char *const REX_SHIM_APIS[] = {
     "MapViewOfFile", "MapViewOfFileEx", "LoadPerfCounterTextStringsW", "LoadPerfCounterTextStringsA", "UnloadPerfCounterTextStringsW", "UnloadPerfCounterTextStringsA",
     /* batch 17: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC */
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
+    /* batch 153: names without A or W (SHELL32, USER32, AVIFIL32, ... export them for the A form; ReplaceFile is the W form) */
+    "DragQueryFile", "ExtractIconEx", "SHBrowseForFolder", "SHFileOperation", "SHGetFileInfo", "SHGetNewLinkInfo", "SHGetPathFromIDList", "ShellExecuteEx", "Shell_NotifyIcon", "BroadcastSystemMessage", "GetAltTabInfo", "GetWindowModuleFileName", "RealGetWindowClass", "lstrcpyn", "ReplaceFile", "PdhOpenQuery", "InstallHinfSection", "AVIBuildFilter", "AVIFileCreateStream", "AVIFileInfo", "AVIFileOpen", "AVISaveV", "AVIStreamInfo", "AVIStreamOpenFromFile", "EditStreamSetInfo", "EditStreamSetName", "GetOpenFileNamePreview", "CreatePropertySheetPage", "ImageList_LoadImage",
+    /* batch 154: owner-drawn menus on NT 3.x */
+    "SetMenu",
+    /* batch 80: WM_PAINT's DC through CallWindowProc on NT 3.x */
+    "CallWindowProcW", "CallWindowProcA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -35,6 +35,8 @@ typedef struct { DWORD magic; UINT st; WCHAR text[1]; } IT150;
 typedef struct { HMENU m; int pos; UINT st; UINT_PTR id; WCHAR *text; IT150 *it; } REC150;
 typedef struct { REC150 *r; int n, cap; HDC dc; int limit; } SET150;
 
+int rexsh_od_item(WNDPROC old, int uni, HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi154.c */
+int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);
 static int nt3_150(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 #define KEEP150 (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBREAK | MF_MENUBARBREAK)
 
@@ -51,7 +53,7 @@ static void walk150(HMENU m, SET150 *s, int deep)
     for (i = 0; i < n; i++) {
         HMENU sub = GetSubMenu(m, i); UINT st = GetMenuState(m, (UINT)i, MF_BYPOSITION), brk = 0; int len, own = 0; REC150 *r; UINT_PTR id;
         if (st == 0xFFFFFFFFUL) continue;
-        if (sub) { walk150(sub, s, deep + 1); st &= 0xFF; }                     /* (the high byte counts the submenu's items) */
+        if (sub) { int od = 0; walk150(sub, s, deep + 1); st &= 0xFF; if (rexsh_mi_get(m, sub, 0, NULL, NULL, &od, NULL, 0) && od) st |= MF_OWNERDRAW; }   /* (the high byte counts the submenu's items) */
         if ((st & MF_SEPARATOR) || (!sub && (st & MF_BITMAP)) || (st & MF_OWNERDRAW)) { h += (st & MF_SEPARATOR) ? cy / 2 : cy; continue; }
         t[0] = 0; len = GetMenuStringW(m, (UINT)i, t, 511, MF_BYPOSITION);
         if (len > 0) own = rexsh_fb_needed(s->dc, t, len);
@@ -138,6 +140,10 @@ static LRESULT CALLBACK proc150(HWND h, UINT m, WPARAM w, LPARAM l)
             return TRUE;
         }
     }
+    {   /* items the program draws itself: shimapi154.c */
+        LRESULT r;
+        if (rexsh_od_item(g_old150, g_uni150, h, m, w, l, &r)) return r;
+    }
     return g_uni150 ? CallWindowProcW(g_old150, h, m, w, l) : CallWindowProcA(g_old150, h, m, w, l);
 }
 
@@ -153,13 +159,12 @@ static int height150(HMENU m)
 }
 static BOOL track150(HMENU m, UINT f, int x, int y, int res, HWND w, const RECT *keep, const RECT *free_)
 {
-    SET150 s; BOOL r; MSG msg; int sub = 0, scr = GetSystemMetrics(SM_CYSCREEN), mh, i; HGDIOBJ o; UINT low = f & (TPM_CENTERALIGN | TPM_RIGHTALIGN | TPM_RIGHTBUTTON);
+    SET150 s; BOOL r; MSG msg; int sub = 1, scr = GetSystemMetrics(SM_CYSCREEN), mh; HGDIOBJ o; UINT low = f & (TPM_CENTERALIGN | TPM_RIGHTALIGN | TPM_RIGHTBUTTON);
     memset(&s, 0, sizeof s);
     s.limit = scr - 4; s.dc = CreateCompatibleDC(NULL);
     o = SelectObject(s.dc, GetStockObject(SYSTEM_FONT));
     walk150(m, &s, 0);
     SelectObject(s.dc, o); DeleteDC(s.dc);
-    for (i = 0; i < s.n; i++) if (s.r[i].it) sub = 1;
     mh = height150(m);
     if (f & 0x20 /* TPM_BOTTOMALIGN */) y -= mh; else if (f & 0x10 /* TPM_VCENTERALIGN */) y -= mh / 2;
     if (keep && y + mh > keep->top && y < keep->bottom && (y + mh > scr || (f & 0x40 /* TPM_VERTICAL */))) {     /* above the rectangle, or below it */
