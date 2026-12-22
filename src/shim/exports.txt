@@ -3370,6 +3370,13 @@ UrlIsOpaqueA                             rex_UrlIsOpaqueA
 UrlIsNoHistoryW                          rex_UrlIsNoHistoryW
 UrlIsNoHistoryA                          rex_UrlIsNoHistoryA
 SetLayeredWindowAttributes               rex_SetLayeredWindowAttributes
+# shimapi186.c: volume information of an open file
+GetVolumeInformationByHandleW            rex_GetVolumeInformationByHandleW
+# shimapi187.c: texts of buttons, labels and captions with characters the bitmap fonts lack
+SetWindowTextW                           rex_SetWindowTextW
+SetWindowTextA                           rex_SetWindowTextA
+SetDlgItemTextW                          rex_SetDlgItemTextW
+SetDlgItemTextA                          rex_SetDlgItemTextA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -4574,7 +4581,6 @@ GetThreadPriorityBoost                           rexb_GetThreadPriorityBoost
 GetTimeZoneInformationForYear                    rexb_GetTimeZoneInformationForYear
 GetUILanguageInfo                                rexb_GetUILanguageInfo
 GetUserDefaultGeoName                            rexb_GetUserDefaultGeoName
-GetVolumeInformationByHandleW                    rexb_GetVolumeInformationByHandleW
 GetVolumeNameForVolumeMountPointA                rexb_GetVolumeNameForVolumeMountPointA
 GetVolumePathNameA                               rexb_GetVolumePathNameA
 GetVolumePathNamesForVolumeNameA                 rexb_GetVolumePathNamesForVolumeNameA

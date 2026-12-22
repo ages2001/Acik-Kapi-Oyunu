@@ -462,7 +462,7 @@ static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
     const char *n;
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
-    else n = !lstrcmpA(name, "GetWindowSubclass") || !lstrcmpA(name, "ImageList_ReplaceIcon") ? name : NULL;
+    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") ? name : NULL;
     if (!n || !mod || mod != GetModuleHandleA("RXCOMCTL.DLL")) return NULL;
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     return g_shim ? p_GetProcAddress(g_shim, n) : NULL;
@@ -3550,13 +3550,14 @@ static void ml_button(HWND w, DWORD st)
 }
 /* a control on NT 3.x: REXSHIM paints the strip beside a tab control's tabs
  * (shimapi94.c) and gives static controls what Windows 95's have (RexCtlFix,
- * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names) */
+ * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names), and the
+ * texts it and its title bars cannot show are written with others */
 static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide)
 {
     typedef BOOL (WINAPI *P)(HWND, HINSTANCE, const void *, BOOL);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");

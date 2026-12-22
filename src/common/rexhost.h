@@ -714,9 +714,16 @@ static int rexh_sock11(const char *dll, const char *fn)
 static int rexh_wsprintf(const char *fn)
 {
     static int old = -1;
-    if (lstrcmpA(fn, "wsprintfA") && lstrcmpA(fn, "wsprintfW") && lstrcmpA(fn, "wvsprintfA") && lstrcmpA(fn, "wvsprintfW")) return 0;
+    if (fn[0] != 'w' || (rexl_ncmp(fn, "wsprintfA") && rexl_ncmp(fn, "wsprintfW") && rexl_ncmp(fn, "wvsprintfA") && rexl_ncmp(fn, "wvsprintfW"))) return 0;
     if (old < 0) { char b[40]; b[0] = 0; wsprintfA(b, "%p", (void *)0x12AB); old = lstrlenA(b) < 8; }
     return old;
+}
+/* texts of buttons, labels and captions on NT 3.x (shimapi187.c) */
+static int rexh_ctltext(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
+    return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
@@ -725,6 +732,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
+    if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

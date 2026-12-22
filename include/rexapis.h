@@ -871,6 +871,10 @@ static const char *const REX_SHIM_APIS[] = {
     "wsprintfA", "wsprintfW", "wvsprintfA", "wvsprintfW",
     /* batch 114: work items, timer queues, SetLayeredWindowAttributes, small ends of ntdll, shlwapi and tracing */
     "CreateTimerQueue", "DeleteTimerQueue", "DeleteTimerQueueEx", "ChangeTimerQueueTimer", "CancelTimerQueueTimer", "DbgPrintEx", "vDbgPrintEx", "RtlInitializeSListHead", "RtlInterlockedPushEntrySList", "RtlInterlockedPopEntrySList", "RtlInterlockedFlushSList", "RtlQueryDepthSList", "RtlFirstEntrySList", "NtYieldExecution", "ZwYieldExecution", "NtSetSystemInformation", "ZwSetSystemInformation", "DelayLoadFailureHook", "TraceMessage", "TraceMessageVa", "GdiEntry13", "UrlIsW", "UrlIsA", "UrlIsOpaqueW", "UrlIsOpaqueA", "UrlIsNoHistoryW", "UrlIsNoHistoryA", "SetLayeredWindowAttributes",
+    /* batch 186: volume information of an open file */
+    "GetVolumeInformationByHandleW",
+    /* batch 187: texts of buttons, labels and captions with characters the bitmap fonts lack */
+    "SetWindowTextW", "SetWindowTextA", "SetDlgItemTextW", "SetDlgItemTextA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
