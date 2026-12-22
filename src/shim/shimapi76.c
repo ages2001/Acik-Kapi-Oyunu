@@ -27,6 +27,7 @@
  */
 #define REXAPI
 #include <windows.h>
+#include "rex.h"
 #include "../common/rexlegacy.h"
 
 #define MAXC 256
@@ -196,6 +197,6 @@ REXAPI BOOL WINAPI rex_IsDialogMessageW(HWND dlg, LPMSG m)
 int rexsh_dlgnav_override(const char *name)
 {
     if (!on76()) return 0;
-    return !lstrcmpA(name, "IsDialogMessageA") || !lstrcmpA(name, "IsDialogMessageW") || !lstrcmpA(name, "IsDialogMessage") ||
-           !lstrcmpA(name, "EndDialog");
+    return !rexl_ncmp(name, "IsDialogMessageA") || !rexl_ncmp(name, "IsDialogMessageW") || !rexl_ncmp(name, "IsDialogMessage") ||
+           !rexl_ncmp(name, "EndDialog");
 }

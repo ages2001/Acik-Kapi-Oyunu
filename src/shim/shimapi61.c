@@ -334,5 +334,5 @@ REXAPI LONG WINAPI rex_NtQueryDirectoryFile(HANDLE h, HANDLE ev, PVOID apc, PVOI
 int rexsh_stubw9x_override(const char *name)
 {
     if (!(GetVersion() & 0x80000000UL)) return 0;
-    return !lstrcmpA(name, "CommandLineToArgvW");
+    return !rexl_ncmp(name, "CommandLineToArgvW");
 }

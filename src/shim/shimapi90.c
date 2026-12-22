@@ -673,6 +673,6 @@ static int nt60_90(void)
 }
 int rexsh_lfn_override(const char *name)
 {
-    return nt60_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
-                         !lstrcmpA(name, "GetFileVersionInfoSizeA") || !lstrcmpA(name, "GetFileVersionInfoA"));
+    return nt60_90() && (!rexl_ncmp(name, "GetFileVersionInfoSizeW") || !rexl_ncmp(name, "GetFileVersionInfoW") ||
+                         !rexl_ncmp(name, "GetFileVersionInfoSizeA") || !rexl_ncmp(name, "GetFileVersionInfoA"));
 }

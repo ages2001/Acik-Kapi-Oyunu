@@ -624,7 +624,7 @@ int rexsh_text_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (!lstrcmpA(name, "SendMessageA") || !lstrcmpA(name, "SendMessageW") || !lstrcmpA(name, "SendDlgItemMessageA") || !lstrcmpA(name, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
-    if (!lstrcmpA(name, "DrawTextA") || !lstrcmpA(name, "DrawTextW")) return oldtext22();
+    if (!rexl_ncmp(name, "SendMessageA") || !rexl_ncmp(name, "SendMessageW") || !rexl_ncmp(name, "SendDlgItemMessageA") || !rexl_ncmp(name, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (!rexl_ncmp(name, "DrawTextA") || !rexl_ncmp(name, "DrawTextW")) return oldtext22();
     return 0;
 }

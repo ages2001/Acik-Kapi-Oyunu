@@ -297,6 +297,6 @@ int rexsh_dir9x_override(const char *name)
     static const char *const names[] = { "GetFileInformationByHandle", "GetFileTime", "SetFileTime", "GetFileSize" };
     int i;
     if (!is9x32()) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(name, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(name, names[i])) return 1;
     return 0;
 }

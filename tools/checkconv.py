@@ -22,7 +22,7 @@ LIBS = "/usr/i686-w64-mingw32/lib"
 
 # functions with a variable argument list that the import library names @0:
 # cdecl in the SDK headers (WINAPIV), on every Windows
-VARARGS = {"ShellMessageBoxA", "ShellMessageBoxW"}
+VARARGS = {"ShellMessageBoxA", "ShellMessageBoxW", "TraceMessage"}
 
 
 def expected():

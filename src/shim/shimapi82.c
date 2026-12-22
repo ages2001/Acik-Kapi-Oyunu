@@ -93,6 +93,6 @@ REXAPI BOOL WINAPI rex_GetCPInfoExW(UINT cp, DWORD fl, CPXW82 *x)
 int rexsh_utf8_override(const char *name)
 {
     if (host_utf8_82()) return 0;
-    return !lstrcmpA(name, "IsValidCodePage") || !lstrcmpA(name, "GetCPInfo") ||
-           !lstrcmpA(name, "GetCPInfoExA") || !lstrcmpA(name, "GetCPInfoExW");
+    return !rexl_ncmp(name, "IsValidCodePage") || !rexl_ncmp(name, "GetCPInfo") ||
+           !rexl_ncmp(name, "GetCPInfoExA") || !rexl_ncmp(name, "GetCPInfoExW");
 }

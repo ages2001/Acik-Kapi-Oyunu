@@ -458,7 +458,7 @@ int rexsh_ini_override(const char *name)
         "GetPrivateProfileSectionW", "GetPrivateProfileSectionA", "WritePrivateProfileStringW",
         "WritePrivateProfileStringA", "WritePrivateProfileSectionW", "WritePrivateProfileSectionA" };
     static int old = -1; int i;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(name, names[i])) break;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(name, names[i])) break;
     if (i == (int)(sizeof names / sizeof names[0])) return 0;
     if (old < 0) {
         DWORD v = GetVersion();
