@@ -275,6 +275,8 @@ static BIG *big_cur(void) { return g_btls == 0xFFFFFFFFUL ? NULL : (BIG *)TlsGet
 static int WINAPI big_show(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int ws, int hs, const void *bits, const BITMAPINFO *bi, UINT use, DWORD rop)
 {
     HWND w = WindowFromDC(dc); const BITMAPINFOHEADER *h = &bi->bmiHeader;
+    static int said;
+    if (!said++) rx_log("OpenGL 3: first picture %ld x %ld, %lu bits, kind %lu, window %lx, first pixel %08lx", h->biWidth, h->biHeight, (DWORD)h->biBitCount, h->biCompression, (DWORD)(ULONG_PTR)w, bits ? *(const DWORD *)bits : 0);
     if (w && bits && h->biBitCount == 32 && h->biCompression == BI_RGB && rop == SRCCOPY && wd == ws && hd == hs && wd > 0 && hd > 0) {
         RXIMG im; int W = h->biWidth, H = h->biHeight < 0 ? -h->biHeight : h->biHeight; RECT s, d;
         memset(&im, 0, sizeof im); im.w = W; im.h = H; im.fmt = RXF_X8R8G8B8;
@@ -285,11 +287,11 @@ static int WINAPI big_show(HDC dc, int xd, int yd, int wd, int hd, int xs, int y
     }
     return B3.sdib ? B3.sdib(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, bi, use, rop) : 0;
 }
-/* the import `name` of module m is p from now on; what it was */
-static void *rebind(HMODULE m, const char *name, void *p)
+/* the import of m that is the function `name` of one of the modules (`lib`, or REXSHIM in its place) is p from now on; what it was */
+static void *rebind(HMODULE m, const char *lib, const char *name, void *p)
 {
     BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); IMAGE_IMPORT_DESCRIPTOR *d; void *a[2] = { NULL, NULL }; HMODULE g; DWORD o;
-    if ((g = GetModuleHandleA("GDI32.DLL")) != NULL) a[0] = (void *)GetProcAddress(g, name);
+    if ((g = GetModuleHandleA(lib)) != NULL) a[0] = (void *)GetProcAddress(g, name);
     if ((g = GetModuleHandleA("REXSHIM.DLL")) != NULL) a[1] = (void *)GetProcAddress(g, name);
     if (!nt->OptionalHeader.DataDirectory[1].VirtualAddress) return NULL;
     for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + nt->OptionalHeader.DataDirectory[1].VirtualAddress); d->FirstThunk; d++) {
@@ -303,6 +305,22 @@ static void *rebind(HMODULE m, const char *name, void *p)
     }
     return NULL;
 }
+/* softpipe makes a cache of 256 KB for each of the 128 textures each of the
+ * six kinds of shader could have: 200 MB for a context, asked for and cleared
+ * at once.  This driver allows 32 for a kind of shader, has no tessellation
+ * shaders, and OpenGL asks for 16 in a compute shader.  A cache no texture is
+ * ever bound to is never written after it was made, so all of those are one. */
+#define CACHES_OF_A_KIND 128
+static void *(*g_calloc)(size_t, size_t); static void (*g_free)(void *); static void *g_unused; static int g_making, g_caches;
+static void *big_calloc(size_t n, size_t z)
+{
+    if (g_making && n == 1 && z >= 0x40000 && z < 0x41000) {
+        int k = g_caches++, kind = k / CACHES_OF_A_KIND % 6;            /* vertex, tessellation (2), geometry, fragment, compute (two contexts are made for one) */
+        if (k % CACHES_OF_A_KIND >= (kind == 5 ? 16 : 32) || kind == 1 || kind == 2) { if (!g_unused) g_unused = g_calloc(n, z); return g_unused; }
+    }
+    return g_calloc(n, z);
+}
+static void big_free(void *p) { if (p && p == g_unused) return; g_free(p); }
 static PROC big_proc(const char *n) { PROC p = GetProcAddress(B3.m, n); return p ? p : B3.gpa(n); }
 static int big_load(void)
 {
@@ -318,7 +336,10 @@ static int big_load(void)
     g_btls = TlsAlloc(); n = (int)_glapi_get_dispatch_table_size(); B3.tab = (struct _glapi_table *)calloc(n, sizeof(void *));
     if (!B3.cc || !B3.mc || !B3.del || !B3.swap || !B3.choose || !B3.set || !B3.cca || !B3.tab || g_btls == 0xFFFFFFFFUL) { rx_log("OpenGL 3: REXGL3.DLL lacks a function"); B3.m = NULL; return 0; }
     g = GetModuleHandleA("REXGAL3.DLL");
-    if (g) *(void **)&B3.sdib = rebind(g, "StretchDIBits", (void *)big_show);
+    if (g) {
+        *(void **)&B3.sdib = rebind(g, "GDI32.DLL", "StretchDIBits", (void *)big_show);
+        if ((*(void **)&g_free = rebind(g, "MSVCRT.DLL", "free", (void *)big_free)) != NULL) *(void **)&g_calloc = rebind(g, "MSVCRT.DLL", "calloc", (void *)big_calloc);
+    }
     for (t = (void **)B3.tab, i = 0; i < n; i++) { const char *f = _glapi_get_proc_name(i); t[i] = f ? (void *)big_proc(f) : NULL; if (t[i]) have++; else t[i] = (void *)big_none; }
     rx_log("OpenGL 3: REXGL3.DLL at %lx, %lu functions, pictures %s", (DWORD)(ULONG_PTR)B3.m, (DWORD)have, B3.sdib ? "through here" : "by GDI");
     return 1;
@@ -338,8 +359,11 @@ static HGLRC big_create(HDC dc, int pf, HGLRC share, const int *a)
     if (share && !big_of(share)) { SetLastError(0xC0072054UL); return NULL; }      /* ERROR_INCOMPATIBLE_DEVICE_CONTEXTS_ARB */
     big_window(dc, pf);
     /* its wglCreateContextAttribsARB begins with the wglCreateContext of "OPENGL32.DLL" - this file's - until its own has been called once */
-    if (!B3.first) { B3.first = 1; h = B3.cc(dc); if (h) B3.del(h); }
-    h = B3.cca(dc, share, a);
+    EnterCriticalSection(&g_cs);
+    if (!B3.first) { B3.first = 1; g_making = 1; g_caches = 0; h = B3.cc(dc); g_making = 0; if (h) B3.del(h); }
+    g_making = 1; g_caches = 0; h = B3.cca(dc, share, a); g_making = 0;
+    LeaveCriticalSection(&g_cs);
+    rx_log("OpenGL 3: %ld texture caches asked for", (DWORD)g_caches);
     if (!h) { rx_log("OpenGL 3: no context, error %lx", GetLastError()); return NULL; }
     EnterCriticalSection(&g_cs); for (i = 0; i < 32; i++) if (!g_big[i].h) { memset(&g_big[i], 0, sizeof g_big[i]); g_big[i].h = h; break; } LeaveCriticalSection(&g_cs);
     if (i == 32) { B3.del(h); SetLastError(ERROR_NO_SYSTEM_RESOURCES); return NULL; }
