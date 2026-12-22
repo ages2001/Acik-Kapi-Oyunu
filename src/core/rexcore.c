@@ -4146,21 +4146,24 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
-     * that refuses it: the pages are decommitted and committed again with
-     * the protection each had - zero-filled, which a reset allows */
+     * that refuses it: private pages are decommitted and committed again with
+     * the protection each had - zero-filled, which a reset allows.  Pages only
+     * reserved and pages of a mapped file keep what they have; the whole range
+     * has to be one allocation (Wine's virtual memory test) */
     if (!r && a && n && (type & 0x00080000UL) && !(type & ~0x00080000UL)) {
-        BYTE *p = (BYTE *)a, *end = (BYTE *)a + n; MEMORY_BASIC_INFORMATION mi;
-        SYSTEM_INFO si; DWORD e = GetLastError();
+        BYTE *p = (BYTE *)a, *end = (BYTE *)a + n; MEMORY_BASIC_INFORMATION mi; PVOID all = NULL;
+        SYSTEM_INFO si;
         GetSystemInfo(&si);
-        p = (BYTE *)((ULONG_PTR)p & ~(ULONG_PTR)(si.dwPageSize - 1));
-        while (p < end && VirtualQuery(p, &mi, sizeof mi) && mi.State == MEM_COMMIT) {
+        p = (BYTE *)((ULONG_PTR)p & ~(ULONG_PTR)(si.dwPageSize - 1)); a = p;
+        while (p < end && VirtualQuery(p, &mi, sizeof mi) && mi.State != MEM_FREE && (!all || mi.AllocationBase == all)) {
             BYTE *re = (BYTE *)mi.BaseAddress + mi.RegionSize;
             SIZE_T len = (SIZE_T)((re < end ? re : end) - p);
+            all = mi.AllocationBase;
             len = (len + si.dwPageSize - 1) & ~(SIZE_T)(si.dwPageSize - 1);
-            if (!VirtualFree(p, len, MEM_DECOMMIT) || !real(p, len, MEM_COMMIT, mi.Protect)) break;
+            if (mi.State == MEM_COMMIT && mi.Type == MEM_PRIVATE && (!VirtualFree(p, len, MEM_DECOMMIT) || !real(p, len, MEM_COMMIT, mi.Protect))) break;
             p += len;
         }
-        if (p >= end) r = a; else SetLastError(e);
+        if (p >= end) r = a; else SetLastError(ERROR_INVALID_ADDRESS);
         return r;
     }
     if (r && a && (type & MEM_COMMIT) && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3) {

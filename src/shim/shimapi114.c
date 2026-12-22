@@ -142,7 +142,7 @@ REXAPI BOOL WINAPI rex_QueueUserWorkItem(LPTHREAD_START_ROUTINE fn, PVOID ctx, U
 typedef VOID (CALLBACK *TCB114)(PVOID, BOOLEAN);
 typedef struct TM114 {
     DWORD magic; struct TM114 *next; struct TQ114 *q; TCB114 cb; PVOID ctx;
-    DWORD due, period; ULONG fl; int armed, running, dead; HANDLE done; int waited;
+    DWORD due, period; ULONG fl; int armed, running, dead, spent; HANDLE done; int waited;
 } TM114;
 typedef struct TQ114 { DWORD magic; TM114 *list; HANDLE wake; DWORD tid; int dead; HANDLE done; int waited; } TQ114;
 #define TMAGIC 0x314D5452UL        /* "RTM1" */
@@ -185,7 +185,7 @@ static DWORD WINAPI queue114(LPVOID p)
         if (hit) {
             hit->running++;
             if (hit->period && !(hit->fl & ONLYONCE114)) { hit->due += hit->period; if ((LONG)(hit->due - now) <= 0) hit->due = now + hit->period; }
-            else hit->armed = 0;
+            else { hit->armed = 0; hit->spent = 1; }
             unlock114();
             if (hit->fl & INTIMER114) run114(hit);
             else if (!post114(fire114, hit, hit->fl & 0xFFFFUL)) run114(hit);
@@ -244,7 +244,7 @@ REXAPI BOOL WINAPI rex_ChangeTimerQueueTimer(HANDLE qh, HANDLE tm, ULONG due, UL
     if (h) return h(qh, tm, due, per);
     if (!t || t->magic != TMAGIC) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
     lock114();
-    if (!t->dead && (t->armed || t->period || !(t->fl & ONLYONCE114))) {     /* one that ran its only time stays as it is */
+    if (!t->dead && !t->spent) {                         /* one that ran its only time (no period) stays as it is, also from its own callback (Wine's sync test) */
         t->period = per; t->due = GetTickCount() + due; t->armed = due != INFINITE;
         SetEvent(t->q->wake);
     }

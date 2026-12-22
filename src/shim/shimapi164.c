@@ -65,26 +65,37 @@ static void gone164(const char *x)                                              
 { WCHAR w[PL]; if (rexsh_lfn_active() && x && MultiByteToWideChar(CP_ACP, 0, x, -1, w, PL)) rexsh_lfn_gone(w, 1); }
 REXAPI HFILE WINAPI rex__lcreat(LPCSTR f, int attr)
 {
-    typedef HFILE (WINAPI *P)(LPCSTR, int); P p = (P)sys164("KERNEL32.DLL", "_lcreat"); HFILE h; A1(x, f, 1);
+    typedef HFILE (WINAPI *P)(LPCSTR, int); P p = (P)sys164("KERNEL32.DLL", "_lcreat"); HFILE h; int k = f ? lstrlenA(f) : 0; A1(x, f, 1);
+    if (k && (f[k - 1] == '/' || f[k - 1] == '\\')) { SetLastError(ERROR_INVALID_NAME); return HFILE_ERROR; }     /* a folder's name (NT 3.1 made a file of it) */
     h = p ? p(x, attr) : HFILE_ERROR;
     if (h == HFILE_ERROR) gone164(x);
     return h;
 }
-/* the path it notes down has the long names, where they fit */
+/* the path it notes down has the long names, where they fit; size and error are in it too (NT 3.1 leaves the size as it was) */
 REXAPI HFILE WINAPI rex_OpenFile(LPCSTR f, LPOFSTRUCT o, UINT st)
 {
-    typedef HFILE (WINAPI *P)(LPCSTR, LPOFSTRUCT, UINT); P p = (P)sys164("KERNEL32.DLL", "OpenFile"); HFILE h; A1(x, f, (st & OF_CREATE) != 0);
+    typedef HFILE (WINAPI *P)(LPCSTR, LPOFSTRUCT, UINT); P p = (P)sys164("KERNEL32.DLL", "OpenFile"); HFILE h; DWORD e; char fp[PL], *part; A1(x, f, (st & OF_CREATE) != 0);
     if ((st & OF_REOPEN) && o) x = f = o->szPathName;                                    /* (the path in it counts then) */
     if (x == f && (st & OF_REOPEN) && o) x = rexsh_lfn_a(f, xb, PL, 0);
     if (x == xb && (st & OF_REOPEN) && o && lstrlenA(x) < OFS_MAXPATHNAME) lstrcpyA(o->szPathName, x);
-    h = p ? p(x, o, st) : HFILE_ERROR;
-    if ((st & OF_DELETE) ? h != HFILE_ERROR : (st & OF_CREATE) && h == HFILE_ERROR) gone164(x);
-    if (o && h != HFILE_ERROR && rexsh_lfn_active()) {
-        WCHAR w[PL], l[PL]; const WCHAR *r; char a[PL]; DWORD e = GetLastError();
-        if (MultiByteToWideChar(CP_OEMCP, 0, o->szPathName, -1, w, PL) && (r = rexsh_lfn_long(w, l, PL)) != w &&
-            WideCharToMultiByte(CP_OEMCP, 0, r, -1, a, PL, NULL, NULL) && lstrlenA(a) < OFS_MAXPATHNAME) lstrcpyA(o->szPathName, a);
-        SetLastError(e);
+    if (o && f && !(st & OF_REOPEN) && (f[0] == '.' || f[0] == '\\' || f[0] == '/' || (f[0] && f[1] == ':')) &&
+        GetFullPathNameA(f, PL, fp, &part) >= OFS_MAXPATHNAME) {                          /* no room for it there */
+        if (st & OF_CREATE) gone164(x);
+        o->nErrCode = ERROR_FILENAME_EXCED_RANGE; SetLastError(ERROR_FILENAME_EXCED_RANGE);
+        return HFILE_ERROR;
     }
+    h = p ? p(x, o, st) : HFILE_ERROR; e = GetLastError();
+    if ((st & OF_DELETE) ? h != HFILE_ERROR : (st & OF_CREATE) && h == HFILE_ERROR) gone164(x);
+    if (o && h != HFILE_ERROR) {
+        WCHAR w[PL], l[PL]; const WCHAR *r; char a[PL];
+        o->cBytes = sizeof *o; o->nErrCode = 0;
+        if (rexsh_lfn_active() && MultiByteToWideChar(CP_OEMCP, 0, o->szPathName, -1, w, PL) && (r = rexsh_lfn_long(w, l, PL)) != w &&
+            WideCharToMultiByte(CP_OEMCP, 0, r, -1, a, PL, NULL, NULL) && lstrlenA(a) < OFS_MAXPATHNAME) lstrcpyA(o->szPathName, a);
+    } else if (o) {
+        o->nErrCode = (WORD)e;
+        if (x == xb && f && !(st & OF_REOPEN) && GetFullPathNameA(f, PL, fp, &part) && lstrlenA(fp) < OFS_MAXPATHNAME) lstrcpyA(o->szPathName, fp);     /* not the short name made up for it */
+    }
+    SetLastError(e);
     return h;
 }
 

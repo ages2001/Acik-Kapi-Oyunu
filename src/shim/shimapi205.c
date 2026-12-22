@@ -140,6 +140,11 @@ static DWORD ideal205(HANDLE h, int set)                                        
     }
     return (DWORD)was;
 }
+REXAPI DWORD WINAPI rex_SetThreadIdealProcessor(HANDLE h, DWORD n)                    /* MAXIMUM_PROCESSORS: only asked */
+{
+    if (n > (sizeof(void *) == 8 ? 64UL : 32UL) || (n < (sizeof(void *) == 8 ? 64UL : 32UL) && n >= ncpu205())) { SetLastError(ERROR_INVALID_PARAMETER); return 0xFFFFFFFFUL; }
+    return ideal205(h, n == (sizeof(void *) == 8 ? 64UL : 32UL) ? -1 : (int)n);
+}
 REXAPI BOOL WINAPI rex_GetThreadIdealProcessorEx(HANDLE h, PN205 *p)
 {
     typedef BOOL (WINAPI *P)(HANDLE, PN205 *); HOST205(P, "GetThreadIdealProcessorEx"); DWORD r;

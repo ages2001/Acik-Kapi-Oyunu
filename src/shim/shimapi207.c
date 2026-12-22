@@ -61,6 +61,8 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const void *oa, void *io, PLARGE_INTEGER alloc, ULONG attr, ULONG share, ULONG disp, ULONG op, PVOID ea, ULONG eal);
 
 static int nine207(void) { return (GetVersion() & 0x80000000UL) != 0; }
+int rexsh_ntname(HANDLE h, WCHAR *out, int cch);                                     /* shimapi32.c */
+LONG WINAPI rex_NtQueryDirectoryFile(HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOSB207 *io, PVOID buf, ULONG len, int cls, BOOLEAN single, PVOID mask, BOOLEAN restart);      /* shimapi61.c */
 static int nt5207(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5; }
 static BOOL no207(DWORD e) { SetLastError(e); return FALSE; }
 static BOOL st207(LONG st) { if (st >= 0) return TRUE; SetLastError(rex_RtlNtStatusToDosError(st)); return FALSE; }
@@ -217,14 +219,14 @@ REXAPI BOOL WINAPI rex_GetFileInformationByHandleEx(HANDLE h, int cls, LPVOID bu
         if (!st207(query207(h, x, 40, 4))) return FALSE;
         ((DWORD *)b)[0] = *(DWORD *)&x[4]; ((DWORD *)b)[1] = 0;
         return TRUE;
-    case 10: case 11: case 14: case 15:                                              /* FileIdBothDirectory(Restart)Info, FileFullDirectory(Restart)Info */
-        if (nt5207()) {
-            typedef LONG (WINAPI *PQD)(HANDLE, HANDLE, PVOID, PVOID, IOSB207 *, PVOID, ULONG, int, BOOLEAN, PVOID, BOOLEAN);
-            PQD q = (PQD)rexl_proc("NTDLL.DLL", "NtQueryDirectoryFile"); IOSB207 io;
-            if (q) return st207(q(h, NULL, NULL, NULL, &io, b, size, cls < 12 ? 37 : 2, FALSE, NULL, (BOOLEAN)(cls & 1)));
-        }
-        return dir207(h, b, size, cls < 12 ? 104 : 68, cls & 1);
-    case 19: case 20: return dir207(h, b, size, 88, cls == 20);                      /* FileIdExtdDirectory(Restart)Info */
+    case 10: case 11: case 14: case 15: case 19: case 20: {                          /* FileIdBothDirectory(Restart)Info, FileFullDirectory(Restart)Info, FileIdExtdDirectory(Restart)Info */
+        int again = cls == 11 || cls == 15 || cls == 20; IOSB207 io;
+        if (nine207()) return dir207(h, b, size, cls < 12 ? 104 : cls < 16 ? 68 : 88, again);
+        /* Windows NT: the open folder itself keeps the place (REXSHIM's form has long names and the classes of later systems, shimapi220.c) */
+        st = rex_NtQueryDirectoryFile(h, NULL, NULL, NULL, &io, b, size, cls < 12 ? 37 : cls < 16 ? 2 : 60, FALSE, NULL, (BOOLEAN)again);
+        if (st == 0x103) { WaitForSingleObject(h, INFINITE); st = io.Status; }
+        return st207(st == (LONG)0xC000000FUL ? (LONG)0x80000006UL : st);            /* STATUS_NO_SUCH_FILE: an empty drive */
+    }
     case 13: return no207(ERROR_INVALID_PARAMETER);                                  /* FileRemoteProtocolInfo: not on a server (and what Windows says of local files) */
     case 16: {                                                                       /* FileStorageInfo: the volume's sectors; how they lie on the disk is not known */
         WCHAR w[MAX_PATH * 2]; char r[4]; DWORD spc, bps, a, c, *o = (DWORD *)b;
@@ -309,7 +311,7 @@ REXAPI BOOL WINAPI rex_SetFileInformationByHandle(HANDLE h, int cls, LPVOID buf,
     case 6: return size < 8 ? no207(ERROR_BAD_LENGTH) : st207(set207(h, b, 8, 20));  /* FileEndOfFileInfo */
     case 12:                                                                         /* FileIoPriorityHintInfo: IoPriorityHintNormal is what every request has */
         if (size < 4) return no207(ERROR_BAD_LENGTH);
-        return *(DWORD *)b == 2 ? TRUE : no207(ERROR_INVALID_PARAMETER);
+        return *(DWORD *)b <= 2 ? TRUE : no207(ERROR_INVALID_PARAMETER);             /* (a hint: before Vista all requests are equal) */
     }
     return no207(ERROR_INVALID_PARAMETER);
 }
@@ -321,7 +323,7 @@ REXAPI HANDLE WINAPI rex_CreateFile2(LPCWSTR name, DWORD acc, DWORD share, DWORD
     typedef HANDLE (WINAPI *P)(LPCWSTR, DWORD, DWORD, DWORD, const CF2P207 *); P f = (P)rexl_proc("KERNEL32.DLL", "CreateFile2"); DWORD fl = 0;
     if (f) return f(name, acc, share, disp, p);
     if (p && p->cb < sizeof *p) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
-    if (p) fl = p->attr | p->flags | p->qos;
+    if (p) fl = (p->attr & 0x0000FFFFUL) | (p->flags & 0xFFE00000UL) | (p->qos & 0x001F0000UL);      /* each its own kind only */
     if (nine207() && name) {
         char a[MAX_PATH * 2];
         if (!WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof a, NULL, NULL)) return INVALID_HANDLE_VALUE;
@@ -351,7 +353,17 @@ REXAPI HANDLE WINAPI rex_ReOpenFile(HANDLE h, DWORD acc, DWORD share, DWORD fl)
     HANDLE n = INVALID_HANDLE_VALUE; WCHAR w[MAX_PATH * 2]; char a[MAX_PATH * 2]; BY_HANDLE_FILE_INFORMATION x, y; LONG st = -1; US207 u;
     if (f) return f(h, acc, share, fl);
     if (fl & 0xFFFF) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }        /* flags only, no attributes */
+    if (GetFileType(h) == FILE_TYPE_PIPE && !nine207()) {                                         /* a server's pipe: its other end */
+        static const WCHAR np[] = L"\\Device\\NamedPipe\\"; int i;
+        if (!rexsh_ntname(h, w, MAX_PATH * 2)) return INVALID_HANDLE_VALUE;
+        for (i = 0; np[i] && ((w[i] ^ np[i]) & ~0x20) == 0; i++) ;
+        if (np[i]) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
+        lstrcpyW((WCHAR *)a, L"\\\\.\\pipe\\"); if (lstrlenW(w + i) > MAX_PATH - 12) { SetLastError(ERROR_INVALID_NAME); return INVALID_HANDLE_VALUE; }
+        lstrcatW((WCHAR *)a, w + i);
+        return rex_CreateFileW((WCHAR *)a, acc, share, NULL, OPEN_EXISTING, fl, NULL);
+    }
     if (!rex_GetFileInformationByHandle(h, &x)) return INVALID_HANDLE_VALUE;
+    if (x.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { SetLastError(ERROR_ACCESS_DENIED); return INVALID_HANDLE_VALUE; }      /* files only */
     if (!nine207()) {
         u.n = u.max = 0; u.s = NULL;
         st = open207(&n, h, &u, acc, share, NULL, fl, 0);

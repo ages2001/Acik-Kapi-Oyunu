@@ -219,6 +219,9 @@ static LONG create9x206(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, ULON
 }
 
 /* ---- NtCreateFile NtOpenFile NtDeleteFile -------------------------------------------- */
+/* (an open that touches no data takes no part in sharing: see CreateFileW, shimapi26.c) */
+static ULONG share206(DWORD acc, ULONG share, ULONG disp, ULONG op)
+{ return !(acc & 0xF2010027UL) && (disp == 1 || disp == 3) && !(op & 0x1000) && share < 7 && LOBYTE(LOWORD(GetVersion())) < 4 ? 7 : share; }
 typedef LONG (WINAPI *PCF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
 typedef LONG (WINAPI *POF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, ULONG, ULONG);
 static LONG attrs206(const OA206 *oa, BYTE *b, BYTE *s);
@@ -236,7 +239,7 @@ REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB2
         LARGE_INTEGER b[5];
         if (attrs206(oa, (BYTE *)b, NULL) >= 0 && (*(DWORD *)&b[4] & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY)) == FILE_ATTRIBUTE_READONLY) { unfix206(&x); return (LONG)0xC0000121L; }   /* STATUS_CANNOT_DELETE */
     }
-    st = f(h, acc, oa, io, alloc, attr, share, disp, opts206(op), ea, eal);
+    st = f(h, acc, oa, io, alloc, attr, share206(acc, share, disp, op), disp, opts206(op), ea, eal);
     unfix206(&x);
     return st;
 }
@@ -249,7 +252,7 @@ REXAPI LONG WINAPI rex_NtOpenFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206
         oa = &o;
     }
     oa = fix206(oa, &x, 0);
-    st = f(h, acc, oa, io, share, opts206(op));
+    st = f(h, acc, oa, io, share206(acc, share, 1, op), opts206(op));
     unfix206(&x);
     return st;
 }

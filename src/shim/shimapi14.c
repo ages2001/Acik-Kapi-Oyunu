@@ -30,6 +30,8 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexfix.h"
+HANDLE WINAPI rex_CreateWindowStationA(LPCSTR n, DWORD f, DWORD a, LPSECURITY_ATTRIBUTES sa); HANDLE WINAPI rex_CreateDesktopA(LPCSTR n, LPCSTR d, LPVOID dm, DWORD f, DWORD a, LPSECURITY_ATTRIBUTES sa); HANDLE WINAPI rex_OpenDesktopA(LPCSTR n, DWORD f, BOOL inh, DWORD a);
 #include "rexlegacy.h"
 
 #define REXAPI
@@ -414,10 +416,10 @@ REXAPI DWORD WINAPI rex_InSendMessageEx(LPVOID r)
 REXAPI HANDLE WINAPI rex_CreateWindowStationW(LPCWSTR n, DWORD f, DWORD a, LPSECURITY_ATTRIBUTES sa)
 {
     typedef HANDLE (WINAPI *P)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES);
-    P h = (P)U14("CreateWindowStationW");
-    if (h) return h(n, f, a, sa);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return NULL;
+    P h = (P)U14("CreateWindowStationW"); char b[MAX_PATH];
+    if (h && !(GetVersion() & 0x80000000UL)) return h(n, f, a, sa);
+    if (n) { b[0] = 0; WideCharToMultiByte(CP_ACP, 0, n, -1, b, MAX_PATH, NULL, NULL); }
+    return rex_CreateWindowStationA(n ? b : NULL, f, a, sa);                            /* shimapi233.c */
 }
 REXAPI BOOL WINAPI rex_CloseWindowStation(HANDLE w)
 {
@@ -430,18 +432,18 @@ REXAPI BOOL WINAPI rex_CloseWindowStation(HANDLE w)
 REXAPI HANDLE WINAPI rex_CreateDesktopW(LPCWSTR n, LPCWSTR d, LPVOID dm, DWORD f, DWORD a, LPSECURITY_ATTRIBUTES sa)
 {
     typedef HANDLE (WINAPI *P)(LPCWSTR, LPCWSTR, LPVOID, DWORD, DWORD, LPSECURITY_ATTRIBUTES);
-    P h = (P)U14("CreateDesktopW");
-    if (h) return h(n, d, dm, f, a, sa);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return NULL;
+    P h = (P)U14("CreateDesktopW"); char b[MAX_PATH];
+    if (h && !(GetVersion() & 0x80000000UL)) return h(n, d, dm, f, a, sa);
+    if (!n || dm) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }              /* (another screen for a desktop there is not) */
+    b[0] = 0; WideCharToMultiByte(CP_ACP, 0, n, -1, b, MAX_PATH, NULL, NULL);
+    return rex_CreateDesktopA(b, NULL, NULL, f, a, sa);                                /* shimapi233.c */
 }
 REXAPI HANDLE WINAPI rex_OpenInputDesktop(DWORD f, BOOL inh, DWORD a)
 {
     typedef HANDLE (WINAPI *P)(DWORD, BOOL, DWORD);
     P h = (P)U14("OpenInputDesktop");
     if (h) return h(f, inh, a);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return NULL;
+    return rex_OpenDesktopA("Default", f, inh, a);                                 /* Windows NT 3.1: the user's; the system's own (logon, locked) are out of a program's reach on every Windows */
 }
 
 /* notifications that never come on these systems: registration succeeds
@@ -461,21 +463,7 @@ REXAPI BOOL WINAPI rex_UnregisterDeviceNotification(HANDLE n)
     if (h && n != (HANDLE)(ULONG_PTR)0x52455844) return h(n);
     return TRUE;
 }
-REXAPI HANDLE WINAPI rex_SetWinEventHook(DWORD mn, DWORD mx, HMODULE m, LPVOID fn, DWORD pid, DWORD tid, DWORD fl)
-{
-    typedef HANDLE (WINAPI *P)(DWORD, DWORD, HMODULE, LPVOID, DWORD, DWORD, DWORD);
-    P h = (P)U14("SetWinEventHook");
-    if (h) return h(mn, mx, m, fn, pid, tid, fl);
-    if (!fn) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
-    return (HANDLE)(ULONG_PTR)0x52455845;              /* "REXE" token */
-}
-REXAPI BOOL WINAPI rex_UnhookWinEvent(HANDLE e)
-{
-    typedef BOOL (WINAPI *P)(HANDLE);
-    P h = (P)U14("UnhookWinEvent");
-    if (h && e != (HANDLE)(ULONG_PTR)0x52455845) return h(e);
-    return TRUE;
-}
+/* SetWinEventHook, UnhookWinEvent: shimapi236.c */
 
 
 /* DISPLAY_DEVICEW: one display, the primary one */
@@ -516,14 +504,18 @@ REXAPI BOOL WINAPI rex_EnumDisplayDevicesA(LPCSTR dev, DWORD i, RX14_DDA *dd, DW
 }
 
 typedef struct { DWORD cbSize, flags; HCURSOR hCursor; POINT ptScreenPos; } RX14_CURI;
+/* how often the cursor was shown and hidden: nobody tells but ShowCursor itself */
+static int g_show14;
+REXAPI int WINAPI rex_ShowCursor(BOOL on) { return g_show14 = ShowCursor(on); }
+int rexsh_cursor_hidden(void) { return g_show14 < 0 || !GetCursor(); }                /* shimapi235.c */
 REXAPI BOOL WINAPI rex_GetCursorInfo(RX14_CURI *ci)
 {
     typedef BOOL (WINAPI *P)(RX14_CURI *);
-    P h = (P)U14("GetCursorInfo");
+    P h = rexfix("GetCursorInfo") ? NULL : (P)U14("GetCursorInfo");                  /* (that name is another function on Windows NT before 4.0 SP6) */
     if (h) return h(ci);
     if (!ci || ci->cbSize != sizeof *ci) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     ci->hCursor = GetCursor();
-    ci->flags = ci->hCursor ? 1 : 0;                   /* CURSOR_SHOWING */
+    ci->flags = ci->hCursor && g_show14 >= 0 ? 1 : 0;  /* CURSOR_SHOWING */
     return GetCursorPos(&ci->ptScreenPos);
 }
 
