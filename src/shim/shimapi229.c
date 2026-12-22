@@ -84,7 +84,8 @@ static int ask229(int which, EXCEPTION_POINTERS *p)
 typedef BYTE (WINAPI *DP229)(EXCEPTION_RECORD *, CONTEXT *); static DP229 g_dp229;
 static BYTE WINAPI dispatch229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
-    EXCEPTION_POINTERS p; BYTE ok;
+    EXCEPTION_POINTERS p; BYTE ok; static LONG n;
+    if (n < 200) { char t[64]; n++; wsprintfA(t, "at %08lx, info %lx %lx", (DWORD)(ULONG_PTR)r->ExceptionAddress, r->NumberParameters ? (DWORD)r->ExceptionInformation[0] : 0, r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0); rexsh_trace("exception", t, r->ExceptionCode, c->Esp); }
     p.ExceptionRecord = r; p.ContextRecord = c;
     ok = (BYTE)(ask229(0, &p) || g_dp229(r, c));
     if (ok) ask229(1, &p);
@@ -97,7 +98,9 @@ static int hook229(void)                                                        
     g_on229 = -1;
     p = nine229() ? NULL : (BYTE *)rexl_proc("NTDLL.DLL", "KiUserExceptionDispatcher");
     if (!p) return 0;
-    for (i = 0; i < (int)sizeof IS; i++) if (p[i] != IS[i]) return 0;
+    /* (with REX_TRACE set REXCORE looks on first: fcx_init in rexcore.c has put a jump over the first two instructions and comes back behind them.
+     * Not asked for, this made .NET 3.5 end with "CLR error: 80004005" in every trace: it takes a missing AddVectoredContinueHandler, but not one that fails) */
+    for (i = p[0] == 0xE9 ? 7 : 0; i < (int)sizeof IS; i++) if (p[i] != IS[i]) return 0;
     if (!VirtualProtect(p, 16, PAGE_EXECUTE_READWRITE, &old) && !VirtualProtect(p, 16, PAGE_EXECUTE_WRITECOPY, &old) && !VirtualProtect(p, 16, PAGE_WRITECOPY, &old)) return 0;
     g_dp229 = (DP229)(p + 14 + *(LONG *)(p + 10));
     *(LONG *)(p + 10) = (LONG)((BYTE *)dispatch229 - (p + 14));
@@ -122,6 +125,7 @@ static PVOID add229(int which, ULONG first, PVOID fn)
         v->next->prev = v; v->prev->next = v;
     }
     unlock229();
+    rexsh_trace(which ? "vectored continue handler" : "vectored exception handler", ok ? "" : "not on this system", (DWORD)(ULONG_PTR)fn, first);
     if (!ok) { HeapFree(GetProcessHeap(), 0, v); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     return (PVOID)v;
 }

@@ -551,6 +551,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         FARPROC ov = override_of(name);
         DWORD gv = GetVersion();
         if (ov) return ov;
+        /* the systems based on DOS have no place where a vectored handler could be
+         * called (shimapi229.c): a program that looks for the ones of Windows Vista
+         * (the CLR of .NET 2.0 SP2 does, and ends when they fail) has to find none */
+        if ((gv & 0x80000000UL) && (!rexl_ncmp(name, "AddVectoredContinueHandler") || !rexl_ncmp(name, "RemoveVectoredContinueHandler"))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
         /* NT 3.x exports EnumDisplayDevices with an older, callback-based
          * signature: a program asking for it gets REXSHIM's */
         if (!(gv & 0x80000000UL) && LOBYTE(LOWORD(gv)) == 3 &&

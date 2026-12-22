@@ -54,7 +54,11 @@ static void texts(HANDLE p, const char *who, DWORD v)
     w = c[0] && !c[1];
     for (i = 0; i < 64 - w && n < 40; i += 1 + w) { if (w && c[i + 1]) break; if (c[i] < 32 || c[i] > 126) break; l[n++] = (char)c[i]; }
     l[n] = 0;
-    if (n > 1) out("     %s -> %s\"%s\"", who, w ? "L" : "", l); else out("     %s -> %08lx %08lx %08lx %08lx", who, *(DWORD *)c, *(DWORD *)(c + 4), *(DWORD *)(c + 8), *(DWORD *)(c + 12));
+    if (n > 1) out("     %s -> %s\"%s\"", who, w ? "L" : "", l); else {
+        DWORD x = *(DWORD *)c, y[6];                                      /* (and one step further: an EXCEPTION_POINTERS) */
+        out("     %s -> %08lx %08lx %08lx %08lx", who, x, *(DWORD *)(c + 4), *(DWORD *)(c + 8), *(DWORD *)(c + 12));
+        if (x > 0x10000UL && x < 0x80000000UL && rd(p, (BYTE *)x, y, sizeof y)) out("     %s -> -> %08lx %08lx %08lx %08lx %08lx %08lx", who, y[0], y[1], y[2], y[3], y[4], y[5]);
+    }
 }
 static const char *where(DWORD pid, DWORD a)
 {
