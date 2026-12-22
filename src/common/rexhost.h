@@ -150,15 +150,15 @@ static int rexh_fontsub(const char *fn)
     return !rexl_ncmp(fn, "EnumFontFamiliesW");
 }
 
-/* text with characters the font lacks, taken from another font: NT 3.x
- * (src/shim/shimapi148.c) */
+/* text with characters the font lacks, taken from another font: NT 3.x and
+ * 4.0 (src/shim/shimapi148.c) */
 static int rexh_fback(const char *fn)
 {
     static const char *const n[] = { "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA",
                                      "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA",
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
@@ -423,7 +423,7 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly);
 static int rexh_sysil(const char *fn)
 {
     static int old = -1; DWORD v = GetVersion();
-    if (rexl_ncmp(fn, "SHGetFileInfoA") && rexl_ncmp(fn, "SHGetFileInfo")) return 0;
+    if (rexl_ncmp(fn, "SHGetFileInfoA") && rexl_ncmp(fn, "SHGetFileInfo") && ((v & 0x80000000UL) || rexl_ncmp(fn, "SHGetFileInfoW"))) return 0;      /* (9x: the wide one is a stub, taken over anyway) */
     if (old < 0) {
         HMODULE m = NULL;
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) m = rexh_probe_load("COMCTL32.DLL", 1);
@@ -800,7 +800,7 @@ static int rexh_wsprintf(const char *fn)
 static int rexh_ctltext(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
 /* named pipes with an integrity label, for local clients only, the first of their name: Windows NT before Vista (shimapi194.c) */
@@ -856,7 +856,8 @@ static int rexh_filedlg(const char *fn)
 static int rexh_dlglook(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (LOBYTE(LOWORD(v)) == 4) return !rexl_ncmp(fn, "CreateSolidBrush");      /* NT 4.0: the colours only */
     return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)

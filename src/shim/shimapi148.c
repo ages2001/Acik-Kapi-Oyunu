@@ -1,6 +1,6 @@
 /*
  * shimapi148.c - RetroExtender shim, batch 148: a character the font does not
- *                have, taken from another font (Windows NT 3.x)
+ *                have, taken from another font (Windows NT 3.x and 4.0)
  * by ages2001
  *
  * The bitmap fonts of NT 3.x (MS Sans Serif, MS Serif, System) hold the
@@ -9,7 +9,8 @@
  * have little more, except Lucida Sans Unicode.  GDI draws the font's default
  * character - a bar or a box - for the rest.  Windows 2000 and later take
  * such a character from another font (font linking).  Measured on NT 3.1: the
- * bullets of Rufus's update policy were bars.
+ * bullets of Rufus's update policy were bars; on NT 4.0 SP1 those of Winamp's
+ * setup.
  *
  * REXSHIM's text functions ask rexsh_fb_needed() for strings with characters
  * above 7Fh.  When the current font lacks one, the string is drawn in pieces:
@@ -40,7 +41,7 @@ static FARPROC g148(const char *fn)
     if (!m) m = LoadLibraryA("GDI32.DLL");
     return m ? GetProcAddress(m, fn) : NULL;
 }
-static int nt3_148(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; } return is; }
+static int nt3_148(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; } return is; }
 
 /* invisible: nothing drawn, no width */
 static int ghost148(WCHAR c) { return (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) || (c >= 0x2060 && c <= 0x2064) || c == 0xFEFF || (c >= 0xFE00 && c <= 0xFE0F); }
@@ -312,7 +313,7 @@ REXAPI BOOL WINAPI rex_GetCharABCWidthsW(HDC dc, UINT a, UINT z, LPABC w)
     return r;
 }
 
-/* these take the place of the system's on NT 3.x (rexhost.h rexh_fback) */
+/* these take the place of the system's on NT 3.x and 4.0 (rexhost.h rexh_fback) */
 int rexsh_fback_override(const char *name)
 {
     static const char *const n[] = { "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA",

@@ -496,33 +496,62 @@ static void *edge25(const void *tmpl)
     return c;
 }
 
-/* NT 4.0 makes no dialog when the template or one of its controls has an
- * extended style it does not know (rexexst.h): a copy without them, or NULL
- * when there is nothing to leave out.  (NT 3.x: edge25, classic25) */
+/* A template as NT 4.0 can show it: a copy, or NULL when there is nothing to
+ * change.
+ *  - It makes no dialog when the template or one of its controls has an
+ *    extended style it does not know (rexexst.h).
+ *  - A font it does not have becomes the bold System font (rexsh_face,
+ *    shimapi149.c).
+ *  - The texts of labels and buttons, with the characters its fonts have
+ *    (rexsh_near_text, shimapi187.c).
+ * (NT 3.x: edge25, classic25 and the relay) */
+int rexsh_face(WCHAR *f, int h, int w, int pf, int cs);                            /* shimapi149.c */
+int rexsh_near_text(HDC dc, const WCHAR *in, WCHAR *out, int cap);                /* shimapi187.c */
+static int suspects25(const BYTE *p) { const WCHAR *s = (const WCHAR *)p; int n = 0; if (*s == 0xFFFF) return 0; for (; *s; s++) if (*s >= 0x100 || (*s >= 0x80 && *s < 0xA0)) n++; return n; }
 static void *known25(const void *tmpl)
 {
-    const BYTE *base = (const BYTE *)tmpl, *p; int n, i, pass, bad, ex = isex25(tmpl); DWORD style, *x; BYTE *c = NULL;
-    if (rexl_exstyle(0xFFFFFFFFUL) == 0xFFFFFFFFUL) return NULL;
-    for (pass = 0; pass < 2; pass++) {
-        const BYTE *b = pass ? c : base;
-        if (ex) { x = (DWORD *)(b + 8); style = *(const DWORD *)(b + 12); n = *(const WORD *)(b + 16); p = b + 26; }
-        else    { x = (DWORD *)(b + 4); style = *(const DWORD *)b;        n = *(const WORD *)(b + 8);  p = b + 18; }
-        bad = rexl_exstyle(*x) != *x;
-        if (pass) *x = rexl_exstyle(*x);
-        p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);
-        if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
-        for (i = 0; i < n; i++) {
-            p = al25(p, b);
-            x = (DWORD *)(p + 4);
-            if (rexl_exstyle(*x) != *x) { bad = 1; if (pass) *x = rexl_exstyle(*x); }
-            p += ex ? 24 : 18;
-            p = skipsz25(p); p = skipsz25(p);
-            p += 2 + *(const WORD *)p;
-        }
-        if (pass) return c;
-        if (!bad || (c = (BYTE *)mem25((SIZE_T)(p - b) + 4)) == NULL) return NULL;
-        memcpy(c, base, (SIZE_T)(p - b));
+    const BYTE *base = (const BYTE *)tmpl, *p, *q; int n, i, k, ex = isex25(tmpl), hd = ex ? 26 : 18, ih = ex ? 24 : 18, changed = 0, sus, pt = 0, wt = 400, it = 0; DWORD v = GetVersion(), style, *x; BYTE *c, *o; SIZE_T cap;
+    WCHAR face[64], tx[600]; HDC dc = NULL; HFONT f = NULL; HGDIOBJ old = NULL;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4) return NULL;
+    style = *(const DWORD *)(base + (ex ? 12 : 0)); n = *(const WORD *)(base + (ex ? 16 : 8));
+    p = base + hd; p = skipsz25(p); p = skipsz25(p); sus = suspects25(p); p = skipsz25(p);
+    if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
+    for (i = 0; i < n; i++) { p = al25(p, base) + ih; p = skipsz25(p); sus += suspects25(p); p = skipsz25(p); p += 2 + *(const WORD *)p; }
+    cap = (SIZE_T)(p - base) + sizeof face + (SIZE_T)sus * 6 + 16;
+    if ((c = (BYTE *)mem25(cap)) == NULL) return NULL;
+#define PUT25(from, len) (memcpy(o, from, (size_t)(len)), o += (len))
+#define EXST25(at) (x = (DWORD *)(at), rexl_exstyle(*x) != *x ? (*x = rexl_exstyle(*x), changed = 1) : 0)
+    o = c; p = base; PUT25(p, hd); p += hd; EXST25(c + (ex ? 8 : 4));
+    for (k = 0; k < 3; k++) { q = skipsz25(p); PUT25(p, q - p); p = q; }          /* menu, class, title */
+    if (style & DS_SETFONT) {
+        pt = *(const WORD *)p; if (ex) { wt = *(const WORD *)(p + 2); it = p[4]; if (!wt) wt = 400; }
+        k = ex ? 6 : 2; PUT25(p, k); p += k;
+        for (k = 0; ((const WCHAR *)p)[k] && k < 63; k++) face[k] = ((const WCHAR *)p)[k];
+        face[k] = 0; while (*(const WCHAR *)p) p += 2; p += 2;
+        dc = CreateCompatibleDC(NULL);
+        k = -MulDiv(pt, GetDeviceCaps(dc, LOGPIXELSY), 72);
+        if (rexsh_face(face, k, 0, 0, DEFAULT_CHARSET)) changed = 1;
+        k = (lstrlenW(face) + 1) * 2; PUT25(face, k);
     }
+    for (i = 0; i < n; i++) {
+        WORD cl = 0; DWORD st;
+        p = al25(p, base); o = c + (((o - c) + 3) & ~(SIZE_T)3);
+        PUT25(p, ih); p += ih; EXST25(o - ih + 4);
+        st = *(const DWORD *)(o - ih + (ex ? 8 : 0));
+        if (*(const WORD *)p == 0xFFFF) cl = ((const WORD *)p)[1];
+        q = skipsz25(p); PUT25(p, q - p); p = q;
+        q = skipsz25(p); k = 0;
+        if (sus && suspects25(p) && (q - p) < 1000 && (cl == 0x80 || (cl == 0x82 && ((st & 0x1F) <= 2 || (st & 0x1F) == 0x0B || (st & 0x1F) == 0x0C)))) {
+            if (dc && !f && pt) { f = CreateFontW(-MulDiv(pt, GetDeviceCaps(dc, LOGPIXELSY), 72), 0, 0, 0, wt, (DWORD)it, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, face); if (f) old = SelectObject(dc, f); }
+            if (!dc) dc = CreateCompatibleDC(NULL);
+            k = rexsh_near_text(dc, (const WCHAR *)p, tx, 600);
+        }
+        if (k) { PUT25(tx, (k + 1) * 2); changed = 1; } else PUT25(p, q - p);
+        p = q; k = 2 + *(const WORD *)p; PUT25(p, k); p += k;
+    }
+    if (f) { SelectObject(dc, old); DeleteObject(f); }
+    if (dc) DeleteDC(dc);
+    if (!changed) { free25(c); return NULL; }
     return c;
 }
 
