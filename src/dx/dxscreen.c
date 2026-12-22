@@ -70,11 +70,14 @@ static void lut_channel(WORD *l, int levels, int mul)      /* l[16][256]: level 
 /* The 16 colours, mixed.  What the eye gets from a pattern is the average of
  * the light, not of the numbers, so the mixing is done on a curve (1.6: half
  * way between the numbers and a monitor's 2.2, because a picture that is scaled
- * once more - a virtual machine's window - is averaged by the numbers).  A
+ * once more - a virtual machine's window - is averaged by the numbers).  Below
+ * 160 the curve is a straight line: with the power down to 0 a dark scene came
+ * out at half its brightness (a level of GTA 2 at dusk: 45 45 10 became 23 20
+ * 17, now 39 38 24) and small parts of a colour were lost (gold became red).  A
  * colour far from the wanted one costs extra, which keeps the patterns quiet.
  * Windows NT 3.1's VGA driver shows other dark colours than it reports (seen in
  * the screen's own palette registers: "808000" is A8A857, "800000" is A80057). */
-static int curve(int v) { return v <= 0 ? 0 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
+static int curve(int v) { return v <= 0 ? 0 : v < 160 ? curve(160) * v / 160 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
 static void init_palette16(HDC dc)
 {
     PALETTEENTRY pe[16]; int i, k, n, c, lum[16], q[16][3], lv[16], at[16]; long pen[16]; BYTE cell[16][3];
