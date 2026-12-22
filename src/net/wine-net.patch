@@ -624,7 +624,48 @@
  #endif /* ndef __WINE_CRYPTRES_H__ */
 --- a/crypt32/pfx.c
 +++ b/crypt32/pfx.c
-@@ -188,7 +188,8 @@
+@@ -40,13 +40,25 @@
+ 
+     if (CRYPT32_CALL( import_store_key, &params ) != STATUS_BUFFER_TOO_SMALL) return 0;
+ 
+-    acquire_flags = (flags & CRYPT_MACHINE_KEYSET) | CRYPT_NEWKEYSET;
+-    if (!CryptAcquireContextW( &prov, NULL, MS_ENHANCED_PROV_W, PROV_RSA_FULL, acquire_flags ))
++    /* REXNET: a key container of its own, as Windows makes it (Wine puts every key into the user's default one,
++     * where the next import overwrites it), none at all for PKCS12_NO_PERSIST_KEY; the AES provider, which signs
++     * with SHA-2 too */
++    if (flags & PKCS12_NO_PERSIST_KEY)
+     {
+-        if (GetLastError() != NTE_EXISTS) return 0;
++        if (!CryptAcquireContextW( &prov, NULL, MS_ENH_RSA_AES_PROV_W, PROV_RSA_AES, CRYPT_VERIFYCONTEXT )) return 0;
++    }
++    else
++    {
++        WCHAR container[40];
++        GUID id;
+ 
+-        acquire_flags &= ~CRYPT_NEWKEYSET;
+-        if (!CryptAcquireContextW( &prov, NULL, MS_ENHANCED_PROV_W, PROV_RSA_FULL, acquire_flags ))
++        acquire_flags = (flags & CRYPT_MACHINE_KEYSET) | CRYPT_NEWKEYSET;
++        if (!CryptAcquireContextW( &prov, NULL, NULL, PROV_RSA_AES, CRYPT_VERIFYCONTEXT )) return 0;
++        CryptGenRandom( prov, sizeof(id), (BYTE *)&id );
++        CryptReleaseContext( prov, 0 );
++        swprintf( container, ARRAY_SIZE(container), L"{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", id.Data1, id.Data2, id.Data3,
++                  id.Data4[0], id.Data4[1], id.Data4[2], id.Data4[3], id.Data4[4], id.Data4[5], id.Data4[6], id.Data4[7] );
++        if (!CryptAcquireContextW( &prov, container, MS_ENH_RSA_AES_PROV_W, PROV_RSA_AES, acquire_flags ))
+         {
+             WARN( "CryptAcquireContextW failed %08lx\n", GetLastError() );
+             return 0;
+@@ -127,8 +139,7 @@
+     prov_info->dwFlags     = 0;
+     prov_info->cProvParam  = 0;
+     prov_info->rgProvParam = NULL;
+-    size = sizeof(prov_info->dwKeySpec);
+-    CryptGetProvParam( prov, PP_KEYSPEC, (BYTE *)&prov_info->dwKeySpec, &size, 0 );
++    prov_info->dwKeySpec = AT_KEYEXCHANGE;      /* REXNET: PP_KEYSPEC is what the provider can do, both */
+ 
+     ret = CertSetCertificateContextProperty( ctx, CERT_KEY_PROV_INFO_PROP_ID, 0, prov_info );
+ 
+@@ -188,7 +199,8 @@
              WARN( "CertCreateContext failed %08lx\n", GetLastError() );
              goto error;
          }
@@ -1201,6 +1242,19 @@
 +#define IDC_SELECT_CERTS 27001
 +#define IDC_SELECT_VIEW_CERT 27002
  #endif /* ndef __CRYPTUIRES_H_ */
+--- a/rsaenh/rsaenh.c
++++ b/rsaenh/rsaenh.c
+@@ -4182,7 +4182,9 @@
+                               strlen(pKeyContainer->szProvName)+1);
+ 
+         case PP_PROVTYPE:
+-            dwTemp = PROV_RSA_FULL;
++            /* REXNET: Wine said PROV_RSA_FULL for every provider; with the wrong type a key container is not opened again */
++            dwTemp = pKeyContainer->dwPersonality == RSAENH_PERSONALITY_AES ? PROV_RSA_AES
++                   : pKeyContainer->dwPersonality == RSAENH_PERSONALITY_SCHANNEL ? PROV_RSA_SCHANNEL : PROV_RSA_FULL;
+             return copy_param(pbData, pdwDataLen, (const BYTE*)&dwTemp, sizeof(dwTemp));
+ 
+         case PP_KEYSPEC:
 --- a/secur32/lsa.c
 +++ b/secur32/lsa.c
 @@ -965,14 +965,15 @@
@@ -1765,7 +1819,18 @@
      else if (request->hdr.disable_flags & WINHTTP_DISABLE_KEEP_ALIVE) close = TRUE;
      else if (!query_headers( request, WINHTTP_QUERY_CONNECTION, NULL, connection, &size, NULL ) ||
               !query_headers( request, WINHTTP_QUERY_PROXY_CONNECTION, NULL, connection, &size, NULL ))
-@@ -2180,7 +2265,7 @@
+@@ -2131,7 +2216,9 @@
+     enum escape_flags path_flags, query_flags;
+     char *ret;
+ 
+-    if (!wcsicmp( request->connect->hostname, request->connect->servername )) start = full_path = request->path;
++    if (!wcsicmp( request->connect->hostname, request->connect->servername ) ||
++        (request->hdr.flags & WINHTTP_FLAG_SECURE))     /* REXNET: through a tunnel the server itself reads it */
++        start = full_path = request->path;
+     else if (!(full_path = build_absolute_request_path( request, &start ))) return NULL;
+ 
+     len = lstrlenW( full_path );
+@@ -2180,7 +2267,7 @@
  
      for (i = 0; i < request->num_headers; i++)
      {
@@ -1774,7 +1839,7 @@
          {
              *len += str_to_wire( request->headers[i].field, -1, NULL, 0 ) + 2; /* ': ' */
              *len += str_to_wire( request->headers[i].value, -1, NULL, 0 ) + 2; /* '\r\n' */
-@@ -2199,7 +2284,7 @@
+@@ -2199,7 +2286,7 @@
  
          for (i = 0; i < request->num_headers; i++)
          {
@@ -1783,7 +1848,7 @@
              {
                  *ptr++ = '\r';
                  *ptr++ = '\n';
-@@ -2315,6 +2400,17 @@
+@@ -2315,6 +2402,17 @@
      if (context) request->hdr.context = context;
  
      if ((ret = open_connection( request ))) goto end;
@@ -1892,7 +1957,20 @@
      case INTERNET_OPTION_HANDLE_TYPE:
          TRACE("INTERNET_OPTION_HANDLE_TYPE\n");
  
-@@ -4913,8 +4937,18 @@
+@@ -3336,6 +3360,12 @@
+     INTERNET_SendCallback(&request->hdr, request->hdr.dwContext, INTERNET_STATUS_SENDING_REQUEST, NULL, 0);
+ 
+     *written = 0;
++    if ((request->hdr.dwFlags & INTERNET_FLAG_SECURE) && !request->netconn->secure) {
++        /* REXNET: there is no tunnel, the proxy asked for a password.  HttpEndRequest shows its answer; the program
++         * then sends the request again */
++        *written = size;
++        return ERROR_SUCCESS;
++    }
+     res = NETCON_send(request->netconn, buffer, size, 0, (LPINT)written);
+     if (res == ERROR_SUCCESS)
+         request->bytesWritten += *written;
+@@ -4913,8 +4943,18 @@
  
      EnterCriticalSection(&connection_pool_cs);
  
@@ -1913,7 +1991,18 @@
          list_remove(&netconn->pool_entry);
  
          if(is_valid_netconn(netconn) && NETCON_is_alive(netconn))
-@@ -5160,7 +5194,9 @@
+@@ -5092,7 +5132,9 @@
+         if (res != ERROR_SUCCESS)
+             break;
+ 
+-        if (!reusing_connection && (request->hdr.dwFlags & INTERNET_FLAG_SECURE))
++        /* REXNET: also for the connection that is left from a tunnel the proxy refused for want of a password -
++         * Wine sent the next request over it, unencrypted */
++        if ((request->hdr.dwFlags & INTERNET_FLAG_SECURE) && !request->netconn->secure)
+         {
+             if (request->proxy) secure_proxy_connect = TRUE;
+             else
+@@ -5160,7 +5202,9 @@
                                INTERNET_STATUS_REQUEST_SENT,
                                &len, sizeof(DWORD));
  
@@ -1924,7 +2013,7 @@
          {
              DWORD dwBufferSize;
  
-@@ -5197,6 +5233,17 @@
+@@ -5197,6 +5241,17 @@
              if(!request->contentLength && !secure_proxy_connect)
                  http_release_netconn(request, TRUE);
  
@@ -1942,6 +2031,21 @@
              if (!(request->hdr.dwFlags & INTERNET_FLAG_NO_AUTO_REDIRECT) && responseLen)
              {
                  WCHAR *new_url;
+@@ -5377,6 +5432,14 @@
+         return ERROR_INTERNET_OPERATION_CANCELLED;
+     }
+ 
++    if ((request->hdr.dwFlags & INTERNET_FLAG_SECURE) && !request->netconn->secure) {   /* REXNET: see HTTPREQ_WriteFile */
++        if (request->contentLength)
++            HTTP_ReceiveRequestData(request);
++        else
++            send_request_complete(request, TRUE, ERROR_SUCCESS);
++        return ERROR_SUCCESS;
++    }
++
+     INTERNET_SendCallback(&request->hdr, request->hdr.dwContext,
+                   INTERNET_STATUS_RECEIVING_RESPONSE, NULL, 0);
+ 
 --- a/wininet/internet.c
 +++ b/wininet/internet.c
 @@ -4201,27 +4201,14 @@
@@ -2053,6 +2157,15 @@
  
      if(status != SEC_E_OK || res != ERROR_SUCCESS) {
          WARN("Failed to establish SSL connection: %08lx (%lu)\n", status, res);
+@@ -880,6 +904,8 @@
+     const CERT_CONTEXT *ret;
+     SECURITY_STATUS res;
+ 
++    if (!connection->secure) return NULL;    /* REXNET: a tunnel that the proxy refused */
++
+     res = QueryContextAttributesW(&connection->ssl_ctx, SECPKG_ATTR_REMOTE_CERT_CONTEXT, (void*)&ret);
+     return res == SEC_E_OK ? ret : NULL;
+ }
 --- a/wininet/urlcache.c
 +++ b/wininet/urlcache.c
 @@ -194,7 +194,9 @@

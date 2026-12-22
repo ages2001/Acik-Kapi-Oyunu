@@ -72,11 +72,27 @@ Seen on Windows NT 3.1 (QEMU, through an HTTP proxy with CONNECT):
 * WinINet and WinHTTP: pages over TLS 1.2 (badssl.com) and TLS 1.3
   (www.python.org); expired, wrong host name and self-signed certificates
   refused with the numbers above.
+* SChannel through SSPI the way programs use it (`NCTEST -s`): the same
+  servers with SChannel's own certificate check, a page, the connection's
+  protocol and ciphers.
+* URLMON: `URLDownloadToFile`, `URLOpenBlockingStream`; a bad certificate
+  is `INET_E_INVALID_CERTIFICATE` (`NCTEST -u`).
+* `NCTEST -l`: the root store, PFX files (current and old encryption) with
+  their private keys, signatures, signed messages, chains, AES through the
+  CryptoAPI, SHA-256 / AES-GCM / ECDSA through CNG, `CryptProtectData`.
+
+Seen under Wine only: a proxy that asks for a password (WinINet and
+WinHTTP), POST with `HttpSendRequestEx`.
 
 `HSTEST.EXE` (`src/test/hstest.c`) fetches pages through WinINet and WinHTTP
 and prints the error number a program gets:
 
     HSTEST OUT.TXT -p 10.0.2.100:3128 https://badssl.com/ https://expired.badssl.com/
+
+`REGSET.EXE` writes registry values from a batch file; the proxy for WinINet
+and URLMON is `ProxyEnable` (a number) and `ProxyServer` in
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`, as on
+every Windows.
 
 With `REX_TRACE=<file>` a REXNET.DLL built with `RN_TRACE=1` writes Wine's
 warnings (and with `REX_NETTRACE=1` everything) into REX's trace.

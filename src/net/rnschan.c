@@ -162,6 +162,22 @@ static void dbg(void *ctx, int level, const char *file, int line, const char *te
     const char *b = strrchr(file, '/');
     rn_dbg_printf(0, "mbedtls", b ? b + 1 : file, "%d: %s", line, text);
 }
+/* What is offered: Windows' list of today.  ChaCha20-Poly1305 comes first - without a CPU's AES instructions it
+ * is several times faster than AES-GCM, and that is every CPU these systems run on. */
+static const int suites[] = {
+    MBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256, MBEDTLS_TLS1_3_AES_128_GCM_SHA256, MBEDTLS_TLS1_3_AES_256_GCM_SHA384,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+    MBEDTLS_TLS_DHE_RSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_DHE_RSA_WITH_AES_256_GCM_SHA384,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,
+    MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
+    MBEDTLS_TLS_RSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_RSA_WITH_AES_256_GCM_SHA384,
+    MBEDTLS_TLS_RSA_WITH_AES_128_CBC_SHA256, MBEDTLS_TLS_RSA_WITH_AES_256_CBC_SHA256,
+    MBEDTLS_TLS_RSA_WITH_AES_128_CBC_SHA, MBEDTLS_TLS_RSA_WITH_AES_256_CBC_SHA, 0
+};
 static NTSTATUS create_session(void *args)
 {
     const struct create_session_params *p = args; RN_SESS *s; int r;
@@ -176,6 +192,7 @@ static NTSTATUS create_session(void *args)
                                     MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
     if (r) { free_sess(s); return fail("config", r, SEC_E_INTERNAL_ERROR); }
     mbedtls_ssl_conf_rng(&s->conf, rn_rng, NULL);
+    mbedtls_ssl_conf_ciphersuites(&s->conf, suites);
     if (rn_dbg_level >= 2) { mbedtls_ssl_conf_dbg(&s->conf, dbg, NULL); mbedtls_debug_set_threshold(3); }
     mbedtls_ssl_conf_authmode(&s->conf, MBEDTLS_SSL_VERIFY_NONE);   /* see the head of this file */
     mbedtls_ssl_conf_renegotiation(&s->conf, MBEDTLS_SSL_RENEGOTIATION_DISABLED);
@@ -324,11 +341,9 @@ static NTSTATUS get_connection_info(void *args)
     SecPkgContext_ConnectionInfo *i = p->info; int t13 = mbedtls_ssl_get_version_number(&s->ssl) == MBEDTLS_SSL_VERSION_TLS1_3;
     memset(i, 0, sizeof *i);
     i->dwProtocol = s->server ? (t13 ? SP_PROT_TLS1_3_SERVER : SP_PROT_TLS1_2_SERVER) : (t13 ? SP_PROT_TLS1_3_CLIENT : SP_PROT_TLS1_2_CLIENT);
-    if (strstr(n, "AES-128")) { i->aiCipher = CALG_AES_128; i->dwCipherStrength = 128; }
+    if (strstr(n, "CHACHA20")) { i->aiCipher = 0; i->dwCipherStrength = 256; }     /* CryptoAPI has no number for it */
+    else if (strstr(n, "AES-128")) { i->aiCipher = CALG_AES_128; i->dwCipherStrength = 128; }
     else if (strstr(n, "AES-256")) { i->aiCipher = CALG_AES_256; i->dwCipherStrength = 256; }
-    else if (strstr(n, "CHACHA20")) i->dwCipherStrength = 256;       /* CryptoAPI has no number for it */
-    else if (strstr(n, "CAMELLIA-128")) i->dwCipherStrength = 128;
-    else if (strstr(n, "CAMELLIA-256")) i->dwCipherStrength = 256;
     if (strstr(n, "SHA384")) { i->aiHash = CALG_SHA_384; i->dwHashStrength = 384; }
     else if (strstr(n, "SHA256")) { i->aiHash = CALG_SHA_256; i->dwHashStrength = 256; }
     else { i->aiHash = CALG_SHA1; i->dwHashStrength = 160; }

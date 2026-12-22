@@ -33,7 +33,6 @@
 
 /* ciphers, hashes */
 #define MBEDTLS_AES_C
-#define MBEDTLS_CAMELLIA_C
 #define MBEDTLS_DES_C
 #define MBEDTLS_GCM_C
 #define MBEDTLS_CCM_C
