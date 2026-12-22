@@ -3005,7 +3005,6 @@ BOOL WINAPI rexb_InternetSetDialStateA(DWORD a0, DWORD a1, DWORD a2) { (void)a0;
 BOOL WINAPI rexb_InternetSetDialStateW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_InternetSetDialStateW); return FALSE; }
 /* ---- winmm.dll ---- */
 UINT WINAPI rexb_joyConfigChanged(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_joyGetPosEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 DWORD WINAPI rexb_mciGetDeviceIDFromElementIDA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_mciGetDeviceIDFromElementIDA); return 0; }
 UINT WINAPI rexb_midiConnect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 UINT WINAPI rexb_midiDisconnect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
