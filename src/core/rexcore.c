@@ -1776,6 +1776,18 @@ static int name83(const char *n)
     if (n[b]) while (n[b + 1 + e] && n[b + 1 + e] != '.') e++;
     return b <= 8 && e <= 3 && !(n[b] && n[b + 1 + e]);
 }
+/* REXSHIM answers a system file the system lacks with RetroExtender's own
+ * (shimapi90.c vsys90) - for reading it, its version and its attributes.
+ * A DLL to be loaded is the prepared one with what it imports: RT\ (rt_dll). */
+static int in_rosrt(const char *f)
+{
+    char own[MAX_PATH]; int k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 16);
+    if (k <= 0 || k >= MAX_PATH - 16) return 0;
+    while (k > 0 && own[k - 1] != '\\') k--;
+    lstrcpyA(own + k, "ROSRT\\");
+    return !rexl_strnicmp(f, own, lstrlenA(own));
+}
+static int lfn_dll_a(const char *in, char *out) { return lfn_a(in, out) && !in_rosrt(out); }
 static int lfn_search_a(const char *name, char *out)
 {
     static char path[4096]; char d[MAX_PATH], f[MAX_PATH * 2]; int k, n; const char *p = NULL; DWORD v = GetVersion();
@@ -1803,7 +1815,7 @@ static int lfn_search_a(const char *name, char *out)
             if (d[n - 1] != '\\') { d[n++] = '\\'; d[n] = 0; }
             lstrcpyA(f, d); lstrcatA(f, nm);
             if (GetFileAttributesA(f) != 0xFFFFFFFFUL) return 0;              /* a drive with long names: the system finds it */
-            if (lfn_a(f, out) && GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+            if (lfn_dll_a(f, out) && GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
         }
     }
     return 0;
@@ -2868,7 +2880,22 @@ static int dll_dir_retry(DWORD f2, int hasdir)
 {
     return hasdir && !(f2 & 0xA) && GetLastError() == ERROR_MOD_NOT_FOUND;
 }
-HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
+/* A DLL loaded at run time that is not there, or one it needs: the program
+ * is told by the return value.  Windows up to XP put a message box on the
+ * screen first ("The dynamic link library x could not be found"), Vista and
+ * later do not, and today's programs try DLLs in the knowledge of that. */
+static UINT em_on(void) { UINT o = SetErrorMode(SEM_FAILCRITICALERRORS); SetErrorMode(o | SEM_FAILCRITICALERRORS); return o; }
+static void em_off(UINT o)
+{
+    DWORD e = GetLastError(); UINT n = SetErrorMode(o);
+    if (n != (o | SEM_FAILCRITICALERRORS)) SetErrorMode(n);       /* the DLL has set its own */
+    SetLastError(e);
+}
+static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
+static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
+HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
+HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_w(name, h, f); em_off(o); return m; }
+static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
     char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
@@ -2890,7 +2917,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         /* the ReactOS DLL beside the program, also for a system folder path
          * the system has no file for (after LOAD_LIBRARY_SEARCH_SYSTEM32 above) */
         name = ros_alias_a(name, f, abuf);
-        if (name && (has_dir_a(name) ? lfn_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
+        if (name && (has_dir_a(name) ? lfn_dll_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
@@ -2946,7 +2973,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 /* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
  * stands for: NT 3.1's loader, given an address that is no module, faulted */
 BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return FreeLibrary(shadow_real(m)); }
-HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
+static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
     WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
@@ -2994,7 +3021,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             char an[MAX_PATH], lb[MAX_PATH * 2]; int i;
             for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
             an[i] = 0;
-            if (!name[i] && (has_dir_a(an) ? lfn_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) {
+            if (!name[i] && (has_dir_a(an) ? lfn_dll_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) {
                 for (i = 0; lb[i]; i++) nbuf[i] = (WCHAR)(BYTE)lb[i];
                 nbuf[i] = 0; name = nbuf;
             }

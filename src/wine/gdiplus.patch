@@ -2,9 +2,34 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
 
 * graphics.c: MLANG.DLL is asked for at run time, and not needed: without it a font that has the
   characters is looked for among the usual ones.
+* font.c: only TrueType fonts are fonts for GDI+.  Windows has vector fonts too (Modern, Roman,
+  Script); asked for their outline metrics they ended the list of the installed fonts with
+  "out of memory" (measured on Windows NT 3.1).
 
---- a/graphics.c	2026-12-22 07:26:17.905020445 +0300
-+++ b/graphics.c	2026-12-22 07:26:17.973706593 +0300
+--- a/font.c
++++ b/font.c
+@@ -1588,7 +1588,9 @@
+ 
+     param->stat = Ok;
+ 
+-    if (type == RASTER_FONTTYPE)
++    /* RetroExtender: neither are vector fonts for GDI+ (Modern, Roman and
++     * Script: type 0) - Wine has none of these */
++    if (!(type & TRUETYPE_FONTTYPE))
+         return 1;
+ 
+     /* skip rotated fonts */
+@@ -1644,6 +1646,8 @@
+         DeleteObject(hfont);
+ 
+         free(family);
++        if (param->is_system)       /* RetroExtender: go on with the next one */
++            return 1;
+         param->stat = OutOfMemory;
+         return 0;
+     }
+--- a/graphics.c
++++ b/graphics.c
 @@ -5443,6 +5443,58 @@
      return GdipIsVisibleRect(graphics, (REAL)x, (REAL)y, (REAL)width, (REAL)height, result);
  }
