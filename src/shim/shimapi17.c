@@ -258,12 +258,48 @@ static void syncraw17(RX17_DIB *d)
 #define KEYCOL17   0x000C0B0DUL                       /* see KEY17 below */
 #define STANDCOL17 0x00800080UL
 static struct { int state, bpp, n; BYTE val[20]; DWORD rgb[20], pal[256]; BYTE lut[32768]; } g_few;
+/* Which of the few colours stands for a colour: the one that looks most like it,
+ * measured in Oklab (B. Ottosson 2020: lightness and two axes of colour), the
+ * colour counting three times.  By the plain distance of red, green and blue
+ * the blue of Google's logo (3186FF) was light cyan and its green teal, and
+ * Wikipedia's blue links were teal (seen on NT 3.1 with 16 colours in Firefox
+ * 115); now they are blue and green.  What is nearly grey stays grey: a grey of
+ * 64 is about as far from black as from dark red, olive, green ..., and its
+ * slightest tint decided - red and yellow dots at the edges of smoothed text. */
+static int span17(DWORD c)
+{
+    int r = (int)((c >> 16) & 255), g = (int)((c >> 8) & 255), b = (int)(c & 255), hi = r > g ? r : g, lo = r < g ? r : g;
+    return (hi > b ? hi : b) - (lo < b ? lo : b);
+}
+static double cbrt17(double x)                         /* 0 .. 1 */
+{
+    double y = 0.3 + 0.7 * x; int i;
+    if (x <= 0) return 0;
+    for (i = 0; i < 9; i++) y -= (y * y * y - x) / (3 * y * y);
+    return y;
+}
+static void lab17(DWORD c, double *o)
+{
+    static const float L[32] = {                       /* the light of 4, 12, 20 ... 252 */
+        0.001214, 0.003677, 0.006995, 0.011612, 0.017642, 0.025187, 0.034340, 0.045186,
+        0.057805, 0.072272, 0.088656, 0.107023, 0.127438, 0.149960, 0.174647, 0.201556,
+        0.230740, 0.262251, 0.296138, 0.332452, 0.371238, 0.412543, 0.456411, 0.502886,
+        0.552011, 0.603827, 0.658375, 0.715694, 0.775822, 0.838799, 0.904661, 0.973445 };
+    double r = L[(c >> 19) & 31], g = L[(c >> 11) & 31], b = L[(c >> 3) & 31];
+    double l = cbrt17(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = cbrt17(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b),
+           s = cbrt17(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+}
 static BYTE near17(DWORD c)
 {
-    int i, b = 0; long d, best = 0x7FFFFFFFL, r = (long)((c >> 16) & 255), g = (long)((c >> 8) & 255), l = (long)(c & 255);
+    int i, b = 0, grey = span17(c) < 32; double p[3], q[3], d, best = 1e9;
+    lab17(c, p);
     for (i = 0; i < g_few.n; i++) {
-        long x = r - (long)((g_few.rgb[i] >> 16) & 255), y = g - (long)((g_few.rgb[i] >> 8) & 255), z = l - (long)(g_few.rgb[i] & 255);
-        d = x * x + y * y + z * z;
+        if (grey && span17(g_few.rgb[i]) > 8) continue;
+        lab17(g_few.rgb[i], q);
+        d = (p[0] - q[0]) * (p[0] - q[0]) + 3 * ((p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]));
         if (d < best) { best = d; b = i; }
     }
     return g_few.val[b];
