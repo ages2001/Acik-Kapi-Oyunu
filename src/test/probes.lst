@@ -60,6 +60,7 @@ origtest
 wsptest
 tptest
 pingtest
+gidtest
 btntest
 v6test ws2_32.lib
 dbgrun
