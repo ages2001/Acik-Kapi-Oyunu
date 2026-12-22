@@ -615,6 +615,26 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem") ||
            !lstrcmpA(fn, "TrackPopupMenu") || !lstrcmpA(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }
+/* Windows NT 3.1 keeps 8.3 names on FAT; REXSHIM keeps the long ones
+ * (shimapi90.c).  The functions that take a file's path beside those of
+ * rexh_devpath: shimapi164.c */
+static int rexh_path31(const char *fn)
+{
+    static const char *const n[] = {
+        "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA",
+        "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA",
+        "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA",
+        "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA",
+        "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA",
+        "WinHelpW", "WinHelpA", "ExtractIconW", "ExtractIconA", "FindExecutableW", "FindExecutableA",
+        "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA",
+        "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA", NULL
+    };
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
+    return 0;
+}
 /* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
  * 16-bit system files without version information (NT 3.x), the runtime DLLs
  * the system folder has not (shimapi90.c), tools of Windows 7's system folder
@@ -703,6 +723,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
+    if (fn[0] != '#' && rexh_path31(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;

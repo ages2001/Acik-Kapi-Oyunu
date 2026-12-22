@@ -95,11 +95,19 @@ static int  g_nal = 0;
 static char g_ldir[2][MAX_PATH];
 static struct { char name[64]; char *ex; int dir; } g_lx[24];
 static int g_nlx;
+/* deploy_rosrt: the runtime DLLs that come beside the program, all from one
+ * folder - what else lies there is not the program's (measured on NT 3.1:
+ * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
+static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
 static const char *local_file(const char *dll, char *out)
 {
-    int d;
+    int d, i;
     for (d = 0; d < 2; d++) {
         if (!g_ldir[d][0]) continue;
+        if (g_nrset && !rex_stricmp(g_ldir[d], g_rsrc)) {
+            for (i = 0; i < g_nrset && rex_stricmp(g_rset[i], dll); i++) ;
+            if (i == g_nrset) continue;
+        }
         rex_path_join(g_ldir[d], dll, out, MAX_PATH);
         if (GetFileAttributesA(out) != 0xFFFFFFFF) return out;
     }
@@ -252,25 +260,29 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
+        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[128];
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
         }
-        /* a DLL the runtime folder has keeps its name in the delay-import table
-         * (one it imports statically is beside it by now): REXCORE takes it
-         * from RT\ when it is asked for */
-#define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF && !local_file(n, uc))
+        /* a DLL the runtime folder has keeps its name in the delay-import table:
+         * REXCORE takes it from RT\ when it is asked for.  One imported
+         * statically is beside the file by now, or else REXSHIM's functions
+         * are taken (measured on NT 3.1: GDIPLUS.DLL beside a program that only
+         * loads it at run time - "ole32.dll could not be found") */
+#define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF)
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
         for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             /* a DLL the host lacks goes to REXSHIM - unless it is beside the
              * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
              * its msi imports sent to REXSHIM, which has a few of them) */
-            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc) && !IN_ROSRT(REX_MISSING_DLLS[d][0])) {
+            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
+                if (IN_ROSRT(REX_MISSING_DLLS[d][0])) dk[ndk++] = REX_MISSING_DLLS[d][0];
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
         for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
-            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1]) && !IN_ROSRT(REX_ALT_DLLS[d][0])) {
+            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
+                if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
@@ -292,8 +304,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
             rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress);
+            rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
+            rexpe_set_delay_keep(NULL, 0);
             if (g_pwin) { DestroyWindow(g_pwin); g_pwin = NULL; }        /* (it ended early) */
             if (rc != REXPE_OK) return rc;
             if (np) { int tr = rexpe_tls_entry(dst); ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, 0); }
@@ -560,6 +574,14 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            rex_strlcpy(g_rsrc, rdir, MAX_PATH);
+            for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
+                char dv[8], d[MAX_PATH];
+                if (g_nrset >= 64) break;
+                GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);
+                rex_path_join(dir, k, d, MAX_PATH);
+                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0]) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
+            }
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -635,6 +657,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     }
                 }
             }
+            g_nrset = 0;
         }
     }
 }
@@ -1101,6 +1124,37 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     prep_deps(instdir, d, d, dir);
     return 1;
 }
+/* Can the prepared big file at path be prepared again without copying all of
+ * it once more?  It must hold exactly the original's data behind the image:
+ * .rex begins where the original ends (rounded up), and samples of the data
+ * are the same.  (376 MB: minutes, after every update of RetroExtender.) */
+static int same_tail(const char *backup, const char *path)
+{
+    static unsigned char a[4096], b[4096]; HANDLE h1, h2; DWORD z1, z2, n1, n2, at = 0, end = 0, k; int ok = 0;
+    h1 = CreateFileA(backup, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    h2 = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && (z1 = GetFileSize(h1, NULL)) != 0xFFFFFFFFUL && z1 >= BIG_FILE && (z2 = GetFileSize(h2, NULL)) != 0xFFFFFFFFUL && z2 > z1 &&
+        ReadFile(h2, b, sizeof b, &n2, NULL) && n2 == sizeof b && b[0] == 'M' && b[1] == 'Z') {
+        DWORD pe = *(DWORD *)(b + 0x3C);
+        if (pe + 24 < sizeof b && !memcmp(b + pe, "PE\0\0", 4)) {
+            unsigned ns = *(unsigned short *)(b + pe + 6), oh = *(unsigned short *)(b + pe + 20), i; unsigned char *sec = b + pe + 24 + oh;
+            for (i = 0; i < ns && sec + 40 * (i + 1) <= b + sizeof b; i++) {
+                DWORD rs = *(DWORD *)(sec + 40 * i + 16), po = *(DWORD *)(sec + 40 * i + 20);
+                if (!memcmp(sec + 40 * i, ".rex\0", 5)) at = po; else if (rs && po + rs > end) end = po + rs;
+            }
+        }
+        ok = at >= z1 && at - z1 < 4096 && end < z1 && end > 0;
+        for (k = 0; ok && k < 64; k++) {                     /* 64 places from the end of the image to the end of the data */
+            DWORD o = end + (DWORD)((double)(z1 - end - 1) * k / 63.0) , n = sizeof a;
+            if (o + n > z1) { if (z1 - end < n) n = z1 - end; o = z1 - n; }
+            SetFilePointer(h1, (LONG)o, NULL, FILE_BEGIN); SetFilePointer(h2, (LONG)o, NULL, FILE_BEGIN);
+            ok = ReadFile(h1, a, n, &n1, NULL) && ReadFile(h2, b, n, &n2, NULL) && n1 == n && n2 == n && !memcmp(a, b, n);
+        }
+    }
+    if (h1 != INVALID_HANDLE_VALUE) CloseHandle(h1);
+    if (h2 != INVALID_HANDLE_VALUE) CloseHandle(h2);
+    return ok;
+}
 /* is the system folder's DLL of that name a product's, not Windows'? */
 static int foreign_sysdll(const char *name)
 {
@@ -1146,9 +1200,9 @@ static int in_use(const char *bdir, const char *base, const char *tmp, const cha
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
-    char win[MAX_PATH], prof[MAX_PATH], app[MAX_PATH], err[200], *fp;
+    char win[MAX_PATH], prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
     rex_tier_t tier = rex_detect_tier();
-    int rc, is9x = (GetVersion() & 0x80000000UL) != 0;
+    int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
@@ -1173,20 +1227,36 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
-    if (has_rex_section(path) && !tier_same(backup, tier) && GetFileAttributesA(backup) != 0xFFFFFFFF) {
+    rexl_mark83(backup, "UP", busy, MAX_PATH);
+    if (busy[0] && GetFileAttributesA(busy) != 0xFFFFFFFFUL && GetFileAttributesA(backup) != 0xFFFFFFFFUL) {
+        /* a renewal in place (below) did not come to its end */
+        if (restore_orig(backup, path, bdir)) { DeleteFileA(busy); ldr_trace("REXLDR: renewal was cut off, starts again", path, 0, 0); }
+    }
+    if (busy[0] && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && (!tier_same(backup, tier) || older_than_shim(path, instdir)) && same_tail(backup, path)) {
+        HANDLE h;
+        SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+        h = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);        /* (not while it runs) */
+        if (h != INVALID_HANDLE_VALUE) {
+            CloseHandle(h);
+            h = CreateFileA(busy, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); renew = 1; ldr_trace("REXLDR prepares again (in place)", path, 0, 0); }
+        }
+    }
+    if (renew) ;
+    else if (has_rex_section(path) && !tier_same(backup, tier) && GetFileAttributesA(backup) != 0xFFFFFFFF) {
         /* prepared on another system (a disk two Windows versions share):
          * the imports were redirected for that system's DLLs - the original
          * comes back and is prepared for this one */
         if (restore_orig(backup, path, bdir)) ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0);
     }
-    if (has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFF && older_than_shim(path, instdir)) {
+    if (!renew && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFF && older_than_shim(path, instdir)) {
         /* prepared by an older RetroExtender: functions REXSHIM has taken over
          * since (NtLoadDriver, for Process Explorer's driver) reach the program
          * only if its imports are redirected again - from the original */
         if (restore_orig(backup, path, bdir)) ldr_trace("REXLDR prepares again (older REX)", path, 0, 0);
         else ldr_trace("REXLDR cannot prepare again (older REX)", path, GetLastError(), 0);
     }
-    if (has_rex_section(path)) {
+    if (!renew && has_rex_section(path)) {
         /* prepared before: the runtime beside it follows REX's own (an update of RetroExtender) */
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
@@ -1207,13 +1277,26 @@ static int prep_locked(const char *instdir, const char *arg)
         rexl_mark83(b2, "NW", tmp, MAX_PATH);
         if (!tmp[0]) return 2;
     }
+again:
     DeleteFileA(tmp);
+    if (renew) rex_strlcpy(tmp, path, MAX_PATH);              /* (image and section are written over the old ones) */
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, REXNET.DLL, bound on first use.) */
-    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, path); deploy_vcrt(instdir, dir, path, 0); }
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); }
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
-    rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    rexpe_set_keeptail(renew);
+    rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    rexpe_set_keeptail(0);
+    if (renew && rc != REXPE_OK) {                            /* the long way */
+        char b2[MAX_PATH];
+        ldr_trace("REXLDR: not in place", err, (DWORD)rc, 0);
+        renew = 0;
+        if (!restore_orig(backup, path, bdir)) return 2;
+        DeleteFileA(busy);
+        rex_path_join(bdir, base, b2, MAX_PATH); rexl_mark83(b2, "NW", tmp, MAX_PATH);
+        goto again;
+    }
     if (rc != REXPE_OK) {
         DeleteFileA(tmp);
         if (rc == REXPE_ERR_NOTFOUND || rc == REXPE_ERR_NOIMPORT) {
@@ -1260,6 +1343,7 @@ static int prep_locked(const char *instdir, const char *arg)
             make_profile(instdir, path, prof, tier);
         }
     }
+    if (renew) { DeleteFileA(busy); tier_mark(backup, tier); return 0; }
     /* the original is kept, then the patched file takes its place */
     SetFileAttributesA(backup, FILE_ATTRIBUTE_NORMAL);
     rc = move_big(path, backup);

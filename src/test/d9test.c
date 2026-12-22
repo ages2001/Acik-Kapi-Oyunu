@@ -253,6 +253,7 @@ static void s_game(void)
         x = rnd(W + 40) - 40; y = rnd(H + 40) - 40; c = rnd(3) ? 0xFFFFFFFFUL : rnd(2) ? ((DWORD)rnd(256) << 24) | 0xFFFFFFUL : ((DWORD)rnd(256) << 24) | ((DWORD)rnd(256) << 16) | ((DWORD)rnd(256) << 8) | (DWORD)rnd(256);
         j = rnd(4); SMP(0, D3DSAMP_MAGFILTER, 1 + (j & 1)); SMP(0, D3DSAMP_MINFILTER, 1 + (j & 1)); SMP(0, D3DSAMP_ADDRESSU, j & 2 ? 3 : 1); SMP(0, D3DSAMP_ADDRESSV, j & 2 ? 3 : 1);
         RS(D3DRS_ALPHABLENDENABLE, rnd(7) != 0); RS(D3DRS_CULLMODE, rnd(9) ? 1 : 2 + rnd(2));
+        { static const BYTE bl[6][2] = { { 5, 6 }, { 2, 2 }, { 5, 2 }, { 2, 6 }, { 1, 3 }, { 1, 4 } }; int q = rnd(3) ? 0 : rnd(6); RS(D3DRS_SRCBLEND, bl[q][0]); RS(D3DRS_DESTBLEND, bl[q][1]); }
         for (j = 0; j < 4; j++) { v[j].x = x + (j & 1 ? w : 0) - off; v[j].y = y + (j & 2 ? h : 0) - off; v[j].z = 0; v[j].w = 1; v[j].c = c; v[j].u = ((j & 1) != 0) ^ (flip == 1) ? 1.0f : 0.0f; v[j].v = ((j & 2) != 0) ^ (flip == 2) ? 1.0f : 0.0f; if (flip == 3) { float q = v[j].u; v[j].u = v[j].v; v[j].v = q; } if (flip == 4) v[j].c = (j & 1) ? 0xFFFFFFFFUL : 0x80FF8040UL; }
         switch (i % 4) {
         case 0: C(DrawPrimitiveUP, (D, D3DPT_TRIANGLESTRIP, 2, v, sizeof v[0])); break;

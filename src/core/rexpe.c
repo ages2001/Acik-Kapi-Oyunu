@@ -244,6 +244,8 @@ static int put_zero(FILE *of, u32 n)
     for (; n; n -= k) { k = n > sizeof z ? (u32)sizeof z : n; if (fwrite(z, 1, k, of) != k) return 0; }
     return 1;
 }
+static int g_keeptail;
+void rexpe_set_keeptail(int on) { g_keeptail = on; }
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 /* the changed image as a new file with one section more: the bytes in memory,
@@ -252,6 +254,14 @@ void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 static int pe_put(PEV *v, const char *infile, const char *outfile, u32 at, const void *data, u32 len, u32 raw)
 {
     FILE *of, *f = NULL; int ok; long left = v->size - v->mem; u8 *cb = NULL; size_t k;
+    if (left > 0 && g_keeptail) {
+        of = fopen(outfile, "r+b");
+        if (!of) return REXPE_ERR_WRITE;
+        ok = fwrite(v->base, 1, (size_t)v->mem, of) == (size_t)v->mem && !fseek(of, v->size, SEEK_SET) &&
+             put_zero(of, at - (u32)v->size) && fwrite(data, 1, len, of) == len && put_zero(of, raw - len);
+        if (fclose(of)) ok = 0;
+        return ok ? REXPE_OK : REXPE_ERR_WRITE;
+    }
     if (left > 0) {                          /* (an input that is also the output would be gone by then) */
         const char *a = infile, *b = outfile;
         while (*a && *a == *b) { a++; b++; }
@@ -418,6 +428,8 @@ void rexpe_set_pebfix(int on) { g_pebfix = on; }
  * IAT slots (which the code calls through) before any of its code runs. */
 static int g_iatrel = 0;
 void rexpe_set_iatrel(int on) { g_iatrel = on; }
+static const char *const *g_dkeep; static int g_ndkeep;
+void rexpe_set_delay_keep(const char *const *names, int n) { g_dkeep = names; g_ndkeep = n; }
 
 typedef struct { u32 rva; int kind; } PEBSITE;     /* kind 0: 64 A1, 1: 64 8B /r */
 
@@ -977,6 +989,8 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
             nrva = (dd[0] & 1) ? dd[1] : (u32)((u64)dd[1] - ib);
             dn = rva2off(&v, nrva);
             if (dn < 0) continue;
+            for (r = 0; r < g_ndkeep && !ieq((const char *)(v.base + dn), g_dkeep[r]); r++) ;
+            if (r < g_ndkeep) continue;
             for (r = 0; r < nren; r++)
                 if (iwild((const char *)(v.base + dn), ren[r][0])) {
                     dlyfld[ndly] = (long)((u8 *)&dd[1] - v.base); dlyren[ndly] = r;
