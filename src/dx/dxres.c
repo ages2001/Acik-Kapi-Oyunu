@@ -411,10 +411,10 @@ void rx_prepare(RXDEV *d)
             RXPAL *p = d->curpal < d->npal ? d->pals[d->curpal] : NULL; DWORD v = 0x10000UL + (p ? p->seq : 0);
             x->x.pal = p ? p->x : d->palx; if (x->agf != v) { int f, l; x->agf = v; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
         r->proj[i] = (t[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
-        /* two textures at the same coordinates: interpolated once */
+        /* two textures of one size at the same coordinates: interpolated once */
         g->set = i;
         if (x && !(t[D3DTSS_TEXCOORDINDEX] >> 16) && !t[D3DTSS_TEXTURETRANSFORMFLAGS])
-            for (k = 0; k < i; k++) if (r->s[k].tex && r->s[k].set == k && s->tss[k][D3DTSS_TEXCOORDINDEX] == t[D3DTSS_TEXCOORDINDEX] && !s->tss[k][D3DTSS_TEXTURETRANSFORMFLAGS]) { g->set = k; break; }
+            for (k = 0; k < i; k++) if (r->s[k].tex && r->s[k].set == k && s->tss[k][D3DTSS_TEXCOORDINDEX] == t[D3DTSS_TEXCOORDINDEX] && !s->tss[k][D3DTSS_TEXTURETRANSFORMFLAGS] && r->s[k].tex->lev[0][0].w == x->x.lev[0][0].w && r->s[k].tex->lev[0][0].h == x->x.lev[0][0].h) { g->set = k; break; }
     }
     r->nst = i;
     rx_ras_begin(r);

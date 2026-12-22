@@ -60,14 +60,15 @@ typedef struct RXSTG {                  /* a texture stage */
 } RXSTG;
 typedef struct RXSTC { int func, mask, wmask, ref, fail, zfail, pass; } RXSTC;
 #define RX_MAXAT 44
+#define RX_FOGAT 43                              /* the place of a fog factor that is looked up (by w or z), not given by the corners */
 typedef struct { float v, dx, dy; } RXGR;
 /* the usual surface in whole numbers, see dxfix.c */
 typedef struct RXFIX {
     int wu, wv, w, h; float fw, fh;             /* for a draw call: repeated along u, v; size of level 0; the same * 65536 */
     int lv, fr, su, sv, bu, bv; const DWORD *ta, *tb; int apa, apb, wa, ha, wb, hb; DWORD na, nb;       /* the level being read and the next one */
-    int aff, nk, k[7];                          /* for a triangle: planes, or planes / w; which values change: u v b g r a fog */
-    int c[7], dx[7], dy[7];                     /* a value at pixel (0, 0), per pixel, per line; 16.16 modulo 2^32 */
-    __int64 nc[8], nx[8], ny[8]; int sk[8], eq; /* with perspective: value / w and (7) 1 / w, each with its own scale */
+    int aff;                                    /* for a triangle: planes, or planes / w */
+    int c[RX_MAXAT], dx[RX_MAXAT], dy[RX_MAXAT];                /* a value at pixel (0, 0), per pixel, per line; 16.16 modulo 2^32 */
+    __int64 nc[RX_MAXAT], nx[RX_MAXAT], ny[RX_MAXAT]; int sk[RX_MAXAT], eq;     /* with perspective: value / w and (1) 1 / w, each with its own scale */
 } RXFIX;
 typedef struct RXGEO {                  /* a triangle's shape: corners b and c as seen from a, in 1/256 pixel, turned so that the area is positive */
     int x1, y1, x2, y2, ax, ay, bits, thin; __int64 det;
@@ -83,15 +84,19 @@ typedef struct RXRS {
     int proj[8], anyproj;               /* coordinate set divided by its third value at every pixel */
     int nst, ckey; RXSTG s[8]; DWORD tf;                       /* ckey: some stage has a colour key */
     int used[8], nused;                 /* texture coordinate sets in use */
-    int na, al[RX_MAXAT], ad, as, af, at[8];   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets start */
+    int na, al[RX_MAXAT], ad, as, af, at[8], ta;   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets (each; all: ta) start */
     int nact, act[RX_MAXAT], lod;       /* those that change in this triangle; a stage needs the mip level */
     int solid;                          /* the usual surface in space, see dxfix.c */
+    int whole, trim;                    /* no projected texture or cube: dxfix.c can do it; "less or equal" without stencil: hidden pixels need no more */
     int fast;                           /* a plain sprite or area, see fastrow(): 1 diffuse, 2 texture, 3 texture x diffuse */
     /* ---- the triangle being drawn */
     float x0, y0, w; int persp, back; RXGR g[RX_MAXAT];
     int dk, sk;                         /* diffuse / specular the same everywhere */
     float P[RX_MAXAT], D[RX_MAXAT];     /* true values at the run's first pixel, and per pixel */
-    float ux[8], uy[8], vx[8], vy[8];   /* derivatives of the coordinates, for the mip level */
+    float ux[8], uy[8];                 /* derivatives of the coordinates down the screen, for the mip level */
+    int I[RX_MAXAT], J[RX_MAXAT];       /* what pix() works with: the same in 16.16 - colours 0..255, fog 0..256, coordinates in texels of level 0 */
+    float mul[RX_MAXAT];                /* from the one to the other */
+    int lv[8], frc[8], lin[8];          /* per stage: mip level, how much of the next one (0..240), filtered? */
     __int64 zc, zx, zy;                 /* depth at pixel (0, 0), per pixel, per line, in 2^-63: what a pixel gets does not depend on how the triangle is cut into runs */
     __int64 Z, dZ; float fz, fdz, fw, fdw;
     RXFIX f;
@@ -109,6 +114,8 @@ int  rx_fix_begin(RXRS *r);                                   /* before a draw c
 void rx_fix_xy(RXV *v); void rx_fix_attr(const RXRS *r, RXV *v);           /* the whole numbers of a corner */
 int  rx_fix_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXGEO *g);              /* 0: not this one */
 void rx_fix_run(RXRS *r, int y, int x, int n);
+void rx_lod(RXRS *r, int s, int ux, int vx, int uy, int vy);  /* stage s: by how much its coordinates move along x and y (16.16 texels) */
+void rx_pix(RXRS *r, int y, int x, int n);                    /* n pixels from I, J, Z, dZ, lv */
 float rx_fogf(const RXRS *r, float w);                        /* 0 all fog .. 1 none, at depth w */
 #define RX_ZSCALE 2147483391.0                                /* depth 1; the upper half of zc, zx, zy, Z, dZ counts these */
 void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st);  /* flags: 1 target 2 depth 4 stencil */

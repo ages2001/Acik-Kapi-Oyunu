@@ -21,6 +21,11 @@
  *
  * Sums run around at 2^32, and for a texture that repeats that is right: its
  * width is a power of two.
+ *
+ * The usual surface has its pixel loops here, put together from depth test,
+ * texture and output in one go.  Everything else that is drawn from corners -
+ * more textures, other blendings, stencil, sizes that are no power of two -
+ * has the same planes and goes to rx_pix() (dxras.c), piece by piece.
  */
 #include "dxd3d.h"
 #include "dxfix.h"
@@ -35,7 +40,6 @@ static int ilog(int n) { return n > 0 && !(n & (n - 1)) ? bsr((DWORD)n) : -1; }
 int rx_fix_begin(RXRS *r)
 {
     const RXSTG *t = &r->s[0]; const RXLEV *l = &t->tex->lev[0][0]; RXFIX *f = &r->f; int lw = ilog(l->w), lh = ilog(l->h);
-    if (!g_rcp[1]) { int i; for (i = 1; i < 65; i++) g_rcp[i] = 0x40000000 / i; }
     if ((t->au != 1 && t->au != 3) || (t->av != 1 && t->av != 3) || (t->au == 1 && lw < 0) || (t->av == 1 && lh < 0)) return 0;
     if ((lw < 0 || lh < 0) && (r->lod || t->top)) return 0;               /* sizes that do not halve evenly: level 0 only */
     f->wu = t->au == 1; f->wv = t->av == 1; f->w = l->w; f->h = l->h; f->fw = l->w * 65536.0f; f->fh = l->h * 65536.0f;
@@ -70,21 +74,29 @@ static void levels(RXRS *r, int lv, int fr)
     }
     f->lv = lv; f->fr = fr;
 }
-/* which level: by how many texels of level 0 a pixel moves along x and along y (16.16) */
-static void lod(RXRS *r, int ux, int vx, int uy, int vy)
+/* the level, in sixteenths: by how many texels of level 0 a pixel moves along x and along y (16.16) */
+static int lod16(const RXSTG *t, int ux, int vx, int uy, int vy)
 {
-    const RXSTG *t = &r->s[0]; int l = 0, fr = 0, s = 8, n = t->tex->nlev; DWORD a, c, m;
-    if (r->lod) {
-        ux = ABSI(ux); vx = ABSI(vx); uy = ABSI(uy); vy = ABSI(vy); m = (DWORD)(ux | vx | uy | vy) & 0x7FFFFFFFUL;
-        if (m >> 23) s = bsr(m) - 14;
-        ux >>= s; vx >>= s; uy >>= s; vy >>= s; a = (DWORD)(ux * ux) + (DWORD)(vx * vx); c = (DWORD)(uy * uy) + (DWORD)(vy * vy); if (c > a) a = c;
-        if (a) { int i = bsr(a); l = ((i - 2 * (16 - s)) * 16 + (int)((i >= 4 ? a >> (i - 4) : a << (4 - i)) & 15)) / 2 + t->bias16; } else l = -1;
+    int s = 8, i; DWORD a, c, m;
+    ux = ABSI(ux); vx = ABSI(vx); uy = ABSI(uy); vy = ABSI(vy); m = (DWORD)(ux | vx | uy | vy) & 0x7FFFFFFFUL;
+    if (m >> 23) s = bsr(m) - 14;
+    ux >>= s; vx >>= s; uy >>= s; vy >>= s; a = (DWORD)(ux * ux) + (DWORD)(vx * vx); c = (DWORD)(uy * uy) + (DWORD)(vy * vy); if (c > a) a = c;
+    if (!a) return -128;
+    i = bsr(a); return ((i - 2 * (16 - s)) * 16 + (int)((i >= 4 ? a >> (i - 4) : a << (4 - i)) & 15)) / 2 + t->bias16;
+}
+static void setlod(RXRS *r, int st, int l)       /* stage st reads that level */
+{
+    const RXSTG *t = &r->s[st]; int fr = 0, n = t->tex->nlev, lin = t->mag == 2;
+    if (t->min != t->mag || (t->mip && n > 1)) {
+        lin = (l > 0 ? t->min : t->mag) == 2;
         if (!t->mip || l < 0) l = 0; else if (t->mip == 2) { fr = (l & 15) * 16; l >>= 4; } else l = (l + 8) >> 4;
-    }
+    } else l = 0;
     if (l < t->top) { l = t->top; fr = 0; }
     if (l >= n - 1) { l = n - 1; fr = 0; }
-    if (l != r->f.lv || fr != r->f.fr) levels(r, l, fr);
+    r->lv[st] = l; r->frc[st] = fr; r->lin[st] = lin;
+    if (r->solid && (l != r->f.lv || fr != r->f.fr)) levels(r, l, fr);
 }
+void rx_lod(RXRS *r, int st, int ux, int vx, int uy, int vy) { setlod(r, st, r->lod ? lod16(&r->s[st], ux, vx, uy, vy) : 0); }
 
 /* ---- pixels ------------------------------------------------------------------- */
 /* four texels around (U, V), mixed: X red and blue, Y alpha and green */
@@ -186,41 +198,60 @@ static void over(RXFIX *f, int k, const GD *g, const RXV *a, const RXV *b, const
     if (e > 16 + f->eq) e = 16 + f->eq;
     f->sk[k] = 46 - f->eq + e; plane64(f, k, g, va, (double)vb - va, (double)vc - va, e);
 }
+/* The coordinate k of a texture at the three corners, in texels.  Far away
+ * from 0 whole repetitions are taken off (of a mirrored one, pairs of them),
+ * or it would lose its fraction; 0: too far away for whole numbers. */
+static int coords(const RXRS *r, int k, int mode, const RXV *a, const RXV *b, const RXV *c, float *o)
+{
+    const int i = r->al[k]; const float w = r->mul[k] * (1.0f / 65536.0f); FI u, v, x; float q = 0;
+    u.f = ((const float *)a)[i]; v.f = ((const float *)b)[i]; x.f = ((const float *)c)[i];
+    if ((u.i & 0x7FFFFFFF) > 0x41800000 && (mode == 1 || mode == 2)) { if ((u.i & 0x7FFFFFFF) > 0x4E000000) return 0; q = mode == 1 ? (float)rx_f2i(u.f) : 2.0f * (float)rx_f2i(u.f * 0.5f); }
+    o[0] = (u.f - q) * w; o[1] = (v.f - q) * w; o[2] = (x.f - q) * w;
+    return most(o[0], o[1], o[2]) < 0x46800000;  /* 16384 texels */
+}
+#define BYTEAT(v, n) ((int)((v) >> (n) * 8 & 255))
 int rx_fix_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXGEO *g)
 {
-    RXFIX *f = &r->f; FI qa, qb, qc; int lo, hi, i, m, n = 0;
-    if (a->big | b->big | c->big) return 0;
+    RXFIX *f = &r->f; FI qa, qb, qc; int lo, hi, i, j, k, m; const int na = r->nact; float t[RX_MAXAT][3];
+    if (r->solid && (a->big | b->big | c->big)) return 0;
+    if (!g_rcp[1]) for (i = 1; i < 65; i++) g_rcp[i] = 0x40000000 / i;
     qa.f = a->q; qb.f = b->q; qc.f = c->q; lo = hi = qa.i; if (qb.i < lo) lo = qb.i; if (qb.i > hi) hi = qb.i; if (qc.i < lo) lo = qc.i; if (qc.i > hi) hi = qc.i;
-    if (lo <= 0) { if (lo != hi) return 0; }     /* behind the eye */
-    f->k[n++] = 0; f->k[n++] = 1; if (!r->dk) for (i = 2; i < 6; i++) f->k[n++] = i;
-    if (r->fog) f->k[n++] = 6;
-    f->nk = n;
+    if (lo <= 0 && lo != hi) return 0;           /* behind the eye */
     /* The bits of two numbers above 0 differ by at least their relative
      * difference * 2^23: with the longest side in pixels, a quarter of that is
      * how far a straight line is from the right place. */
     m = RX_MAX(RX_MAX(ABSI(g->x1), ABSI(g->x2)), ABSI(g->x1 - g->x2)); i = RX_MAX(RX_MAX(ABSI(g->y1), ABSI(g->y2)), ABSI(g->y1 - g->y2)); if (i > m) m = i;
     f->aff = hi - lo < 0x4000000 && mulh((hi - lo) << 4, m) < 4;
+    if (!r->solid || !f->aff) for (i = 0; i < r->nst; i++) if (r->s[i].use) {
+        k = r->at[r->s[i].set]; if (!coords(r, k, r->s[i].au, a, b, c, t[k]) || !coords(r, k + 1, r->s[i].av, a, b, c, t[k + 1])) return 0;
+    }
     if (f->aff) {
-        plane(f, 0, g, a->U, b->U - a->U, c->U - a->U); plane(f, 1, g, a->V, b->V - a->V, c->V - a->V);
-        if (!r->dk) for (i = 0; i < 4; i++) { int p = (int)(a->dc >> i * 8 & 255) << 16; plane(f, 2 + i, g, p, ((int)(b->dc >> i * 8 & 255) << 16) - p, ((int)(c->dc >> i * 8 & 255) << 16) - p); }
-        if (r->fog) plane(f, 6, g, a->F, b->F - a->F, c->F - a->F);
-        lod(r, f->dx[0], f->dx[1], f->dy[0], f->dy[1]);
-    } else {
-        GD d; double k = 256.0 / q2d(g->det); const int s = r->s[0].set; const float *ta = a->t[s], *tb = b->t[s], *tc = c->t[s]; FI u; int j;
-        d.x1 = g->x1 * k; d.y1 = g->y1 * k; d.x2 = g->x2 * k; d.y2 = g->y2 * k; d.xr = g->ax >> 8; d.yr = g->ay >> 8; d.fx = -(g->ax & 255) / 256.0; d.fy = -(g->ay & 255) / 256.0;
-        f->eq = 29 - ((hi >> 23) - 127); plane64(f, 7, &d, a->q, (double)b->q - a->q, (double)c->q - a->q, f->eq);
-        for (i = 0; i < 2; i++) {                /* whole repetitions taken off, or a far away place loses its fraction */
-            float o = 0, w = i ? (float)f->h : (float)f->w; u.f = ta[i];
-            if ((i ? f->wv : f->wu) && (u.i & 0x7FFFFFFF) > 0x41800000) { j = rx_f2i(ta[i]); o = (float)j; }
-            over(f, i, &d, a, b, c, (ta[i] - o) * w, (tb[i] - o) * w, (tc[i] - o) * w);
+        for (i = 0; i < na; i++) {
+            k = r->act[i];
+            if (k < r->ad + 4) { j = k - r->ad; m = BYTEAT(a->dc, j) << 16; plane(f, k, g, m, (BYTEAT(b->dc, j) << 16) - m, (BYTEAT(c->dc, j) << 16) - m); }
+            else if (k < r->ta) {
+                if (k == r->af) { m = rx_f2i(a->s[3] * r->mul[k]); plane(f, k, g, m, rx_f2i(b->s[3] * r->mul[k]) - m, rx_f2i(c->s[3] * r->mul[k]) - m); }
+                else { j = k - r->as; m = BYTEAT(a->sc, j) << 16; plane(f, k, g, m, (BYTEAT(b->sc, j) << 16) - m, (BYTEAT(c->sc, j) << 16) - m); }
+            } else if (r->solid) { if (k == r->ta) plane(f, k, g, a->U, b->U - a->U, c->U - a->U); else plane(f, k, g, a->V, b->V - a->V, c->V - a->V); }
+            else { m = rx_f2i(t[k][0] * 65536.0f); plane(f, k, g, m, rx_f2i(t[k][1] * 65536.0f) - m, rx_f2i(t[k][2] * 65536.0f) - m); }
         }
-        if (!r->dk) for (i = 0; i < 4; i++) over(f, 2 + i, &d, a, b, c, a->d[i], b->d[i], c->d[i]);
-        if (r->fog == 1) over(f, 6, &d, a, b, c, a->s[3] * (256.0f / 255.0f), b->s[3] * (256.0f / 255.0f), c->s[3] * (256.0f / 255.0f));
+        if (r->fog > 1) {
+            if (!r->solid) { RXV *v[3]; v[0] = (RXV *)a; v[1] = (RXV *)b; v[2] = (RXV *)c; for (i = 0; i < 3; i++) v[i]->F = rx_f2i(rx_fogf(r, r->fog == 2 ? (v[i]->q != 0 ? 1.0f / v[i]->q : 1.0f) : v[i]->z) * 16777216.0f); }
+            plane(f, RX_FOGAT, g, a->F, b->F - a->F, c->F - a->F);
+        }
+        for (i = 0; i < r->nst; i++) if (r->s[i].use) { k = r->at[r->s[i].set]; rx_lod(r, i, f->dx[k], f->dx[k + 1], f->dy[k], f->dy[k + 1]); }
+    } else {
+        GD d; const double q = 256.0 / q2d(g->det);
+        d.x1 = g->x1 * q; d.y1 = g->y1 * q; d.x2 = g->x2 * q; d.y2 = g->y2 * q; d.xr = g->ax >> 8; d.yr = g->ay >> 8; d.fx = -(g->ax & 255) / 256.0; d.fy = -(g->ay & 255) / 256.0;
+        f->eq = 29 - ((hi >> 23) - 127); plane64(f, 1, &d, a->q, (double)b->q - a->q, (double)c->q - a->q, f->eq);
+        for (i = 0; i < na; i++) {
+            k = r->act[i]; j = r->al[k];
+            if (k >= r->ta) over(f, k, &d, a, b, c, t[k][0], t[k][1], t[k][2]);
+            else { const float w = r->mul[k] * (1.0f / 65536.0f); over(f, k, &d, a, b, c, ((const float *)a)[j] * w, ((const float *)b)[j] * w, ((const float *)c)[j] * w); }
+        }
     }
     return 1;
 }
-#define PACK(P, D) { s.rb = ((DWORD)((P[4] + 0x8000) >> 8) << 16) + (DWORD)((P[2] + 0x8000) >> 8); s.ag = ((DWORD)((P[5] + 0x8000) >> 8) << 16) + (DWORD)((P[3] + 0x8000) >> 8); \
-    s.drb = ((DWORD)(D[4] >> 8) << 16) + (DWORD)(D[2] >> 8); s.dag = ((DWORD)(D[5] >> 8) << 16) + (DWORD)(D[3] >> 8); }
 /* 1 / q: R * 2^(L - 62) */
 #define RECIP(Q, R, L) { int h_ = hi32(Q); if (h_ < 1) { R = 0x7FFFFFFF; L = 31; } else { L = 31 - bsr((DWORD)h_); R = (int)rcp62(norm(Q, L)); } }
 static int quot(int n, int R, int sh) { return sh >= 32 ? mulh(n, R) >> (sh - 32) : sh > 0 ? muls(n, R, sh) : 0; }
@@ -231,53 +262,87 @@ static int fogat(const RXRS *r, __int64 q, __int64 z)
     else { union { double d; DWORD w[2]; } s; s.w[0] = 0; s.w[1] = (DWORD)(1023 + 32 + r->f.eq) << 20; w = (float)(s.d / q2d(q)); }
     return rx_f2i(rx_fogf(r, w) * 16777216.0f);
 }
+/* the level of stage s at a place whose 1 / q is R, L and whose values are P */
+static int lodat(const RXRS *r, int s, int R, int L, const int *P)
+{
+    const RXFIX *f = &r->f; const int u = r->at[r->s[s].set], v = u + 1, su = f->sk[u] - L, sv = f->sk[v] - L, gx = slope(hi32(f->nx[1]), R, L), gy = slope(hi32(f->ny[1]), R, L);
+    return lod16(&r->s[s], quot(hi32(f->nx[u]), R, su) - muls(P[u], gx, 24), quot(hi32(f->nx[v]), R, sv) - muls(P[v], gx, 24), quot(hi32(f->ny[u]), R, su) - muls(P[u], gy, 24), quot(hi32(f->ny[v]), R, sv) - muls(P[v], gy, 24));
+}
+/* a piece whose values are in I and J */
+static void run(RXRS *r, DWORD *d, DWORD *zb, int y, int x, __int64 z, int n)
+{
+    if (r->solid) {
+        SEG s; const int *I = r->I, *J = r->J; int k = r->ta; s.U = I[k]; s.V = I[k + 1]; s.dU = J[k]; s.dV = J[k + 1];
+        if (r->dk) { DWORD c = r->kdv; s.rb = (c & RB) << 8; s.ag = c & 0xFF00FF00UL; s.drb = s.dag = 0; }
+        else {
+            k = r->ad; s.rb = ((DWORD)((I[k + 2] + 0x8000) >> 8) << 16) + (DWORD)((I[k] + 0x8000) >> 8); s.ag = ((DWORD)((I[k + 3] + 0x8000) >> 8) << 16) + (DWORD)((I[k + 1] + 0x8000) >> 8);
+            s.drb = ((DWORD)(J[k + 2] >> 8) << 16) + (DWORD)(J[k] >> 8); s.dag = ((DWORD)(J[k + 3] >> 8) << 16) + (DWORD)(J[k + 1] >> 8);
+        }
+        if (r->fog) { k = r->fog == 1 ? r->af : RX_FOGAT; s.f = I[k]; s.df = J[k]; } else s.f = s.df = 0;
+        piece(r, d, zb, z, n, &s);
+    } else { r->Z = z; rx_pix(r, y, x, n); }
+}
 void rx_fix_run(RXRS *r, int y, int x, int n)
 {
-    RXFIX *f = &r->f; DWORD *d = (DWORD *)(r->rt->bits + y * r->rt->pitch) + x, *zb = (DWORD *)(r->zb->bits + y * r->zb->pitch) + x; __int64 z = r->zc + mulq(r->zy, (DWORD)y) + mulq(r->zx, (DWORD)x), e; SEG s; int i, k, m, P[7], E[7], D[7];
-    /* what is hidden at the ends costs a look at the depth buffer and no more */
-    for (i = 0; i < n && ZZ(z) > (zb[i] & 0xFFFFFF00UL); i++) z += r->zx;
-    if (i == n) return;
-    for (e = z + mulq(r->zx, (DWORD)(n - 1 - i)); ZZ(e) > (zb[n - 1] & 0xFFFFFF00UL); n--) e -= r->zx;
-    x += i; d += i; zb += i; n -= i;
-    s.f = s.df = 0;
-    if (r->dk) { DWORD c = r->kdv; s.rb = (c & RB) << 8; s.ag = c & 0xFF00FF00UL; s.drb = s.dag = 0; }
+    RXFIX *f = &r->f; DWORD *d = NULL, *zb = NULL; __int64 z = r->zc + mulq(r->zy, (DWORD)y) + mulq(r->zx, (DWORD)x); int i, k, m, s, *I = r->I, *J = r->J; const int na = r->nact, *act = r->act;
+    if (r->trim) {                               /* what is hidden at the ends costs a look at the depth buffer and no more */
+        __int64 e; const __int64 dz = r->zx; zb = (DWORD *)(r->zb->bits + y * r->zb->pitch) + x;
+        for (i = 0; i < n && ZZ(z) > (zb[i] & 0xFFFFFF00UL); i++) z += dz;
+        if (i == n) return;
+        for (e = z + mulq(dz, (DWORD)(n - 1 - i)); ZZ(e) > (zb[n - 1] & 0xFFFFFF00UL); n--) e -= dz;
+        x += i; zb += i; n -= i;
+    }
+    if (r->solid) d = (DWORD *)(r->rt->bits + y * r->rt->pitch) + x;
+    r->dZ = r->zx;
     if (f->aff) {
-        for (i = 0; i < f->nk; i++) { k = f->k[i]; P[k] = f->c[k] + y * f->dy[k] + x * f->dx[k]; }
-        s.dU = f->dx[0]; s.dV = f->dx[1];
+        for (i = 0; i < na; i++) { k = act[i]; I[k] = f->c[k] + y * f->dy[k] + x * f->dx[k]; J[k] = f->dx[k]; }
+        if (r->fog > 1) { I[RX_FOGAT] = f->c[RX_FOGAT] + y * f->dy[RX_FOGAT] + x * f->dx[RX_FOGAT]; J[RX_FOGAT] = f->dx[RX_FOGAT]; }
         for (;;) {
-            m = n > 64 ? 64 : n; s.U = P[0]; s.V = P[1];
-            if (!r->dk) PACK(P, f->dx)
-            if (r->fog) { s.f = P[6]; s.df = f->dx[6]; }
-            piece(r, d, zb, z, m, &s);
+            m = n > 64 ? 64 : n; run(r, d, zb, y, x, z, m);
             if ((n -= m) == 0) return;
-            d += m; zb += m; z += mulq(r->zx, (DWORD)m); for (i = 0; i < f->nk; i++) { k = f->k[i]; P[k] += f->dx[k] * m; }
+            d += m; zb += m; x += m; z += mulq(r->zx, (DWORD)m); for (i = 0; i < na; i++) { k = act[i]; I[k] += J[k] * m; }
+            if (r->fog > 1) I[RX_FOGAT] += J[RX_FOGAT] * m;
         }
     } else {
-        __int64 q = f->nc[7] + mulq(f->ny[7], (DWORD)y) + mulq(f->nx[7], (DWORD)x), N[7]; int R, L, c = hi32(f->nx[7]); const int two = r->fog == 2 || r->fog == 3; c = ABSI(c) + 1;
+        __int64 q = f->nc[1] + mulq(f->ny[1], (DWORD)y) + mulq(f->nx[1], (DWORD)x), N[RX_MAXAT]; int E[RX_MAXAT], R, L, c = hi32(f->nx[1]), l0[8], l1[8]; const int nst = r->nst; c = ABSI(c) + 1;
         RECIP(q, R, L)
-        for (i = 0; i < f->nk; i++) { k = f->k[i]; if (k == 6 && two) { P[6] = fogat(r, q, z); continue; } N[k] = f->nc[k] + mulq(f->ny[k], (DWORD)y) + mulq(f->nx[k], (DWORD)x); P[k] = quot(hi32(N[k]), R, f->sk[k] - L); }
+        for (i = 0; i < na; i++) { k = act[i]; N[k] = f->nc[k] + mulq(f->ny[k], (DWORD)y) + mulq(f->nx[k], (DWORD)x); I[k] = quot(hi32(N[k]), R, f->sk[k] - L); }
+        if (r->fog > 1) I[RX_FOGAT] = fogat(r, q, z);
+        for (s = 0; s < nst; s++) if (r->s[s].use) { l0[s] = l1[s] = r->lod ? lodat(r, s, R, L, I) : 0; setlod(r, s, l0[s]); }
         for (;;) {
-            int h = hi32(q), lm, len, last; m = h >> 12 >= c ? 64 : h >> 10 >= c ? 32 : h >> 8 >= c ? 16 : 8; lm = bsr((DWORD)m);       /* m * m * (change of q) <= q */
+            int h = hi32(q), lm, len, last, even = 1; m = h >> 12 >= c ? 64 : h >> 10 >= c ? 32 : h >> 8 >= c ? 16 : 8; lm = bsr((DWORD)m);       /* m * m * (change of q) <= q */
             last = n <= m; if (last) m = n;
             len = last ? n - 1 : m;              /* the other end: the run's last pixel, or the first one of the next piece */
-            if (r->lod) {                        /* the derivatives here, for the level */
-                int gx = slope(hi32(f->nx[7]), R, L), gy = slope(hi32(f->ny[7]), R, L);
-                lod(r, quot(hi32(f->nx[0]), R, f->sk[0] - L) - muls(P[0], gx, 24), quot(hi32(f->nx[1]), R, f->sk[1] - L) - muls(P[1], gx, 24),
-                       quot(hi32(f->ny[0]), R, f->sk[0] - L) - muls(P[0], gy, 24), quot(hi32(f->ny[1]), R, f->sk[1] - L) - muls(P[1], gy, 24));
-            } else if (f->lv < 0) lod(r, 0, 0, 0, 0);
             if (len) {
-                q += mulq(f->nx[7], (DWORD)len); RECIP(q, R, L)
-                for (i = 0; i < f->nk; i++) {
-                    k = f->k[i];
-                    if (k == 6 && two) E[6] = fogat(r, q, z + mulq(r->zx, (DWORD)len)); else { N[k] += mulq(f->nx[k], (DWORD)len); E[k] = quot(hi32(N[k]), R, f->sk[k] - L); }
-                    D[k] = last ? muls(E[k] - P[k], g_rcp[len], 30) : (E[k] - P[k]) >> lm;
+                q += mulq(f->nx[1], (DWORD)len); RECIP(q, R, L)
+                for (i = 0; i < na; i++) {
+                    k = act[i]; N[k] += mulq(f->nx[k], (DWORD)len); E[k] = quot(hi32(N[k]), R, f->sk[k] - L);
+                    J[k] = last ? muls(E[k] - I[k], g_rcp[len], 30) : (E[k] - I[k]) >> lm;
                 }
-            } else for (i = 0; i < f->nk; i++) D[f->k[i]] = 0;
-            s.U = P[0]; s.V = P[1]; s.dU = D[0]; s.dV = D[1]; if (r->fog) { s.f = P[6]; s.df = D[6]; }
-            if (!r->dk) PACK(P, D)
-            piece(r, d, zb, z, m, &s);
-            if (last) return;
-            n -= m; d += m; zb += m; z += mulq(r->zx, (DWORD)m); for (i = 0; i < f->nk; i++) { k = f->k[i]; P[k] = E[k]; }
+                if (r->fog > 1) { k = RX_FOGAT; E[k] = fogat(r, q, z + mulq(r->zx, (DWORD)len)); J[k] = last ? muls(E[k] - I[k], g_rcp[len], 30) : (E[k] - I[k]) >> lm; }
+            } else { for (i = 0; i < na; i++) J[act[i]] = 0; J[RX_FOGAT] = 0; }
+            if (r->lod) {                        /* the level in its middle; where it changes, every 16 pixels */
+                for (s = 0; s < nst; s++) if (r->s[s].use) { if (len) l1[s] = lodat(r, s, R, L, E); if (l1[s] != l0[s]) even = 0; }
+                if (!even && m <= 16) { for (s = 0; s < nst; s++) if (r->s[s].use) setlod(r, s, (l0[s] + l1[s]) >> 1); even = 1; }
+            }
+            if (even) {
+                run(r, d, zb, y, x, z, m);
+                if (last) return;
+                d += m; zb += m; x += m; z += mulq(r->zx, (DWORD)m);
+            } else {
+                int parts = (m + 15) >> 4, p, w;
+                for (p = 0; p < parts; p++) {
+                    w = p == parts - 1 ? m - 16 * p : 16;
+                    for (s = 0; s < nst; s++) if (r->s[s].use) setlod(r, s, l0[s] + (l1[s] - l0[s]) * (2 * p + 1) / (2 * parts));
+                    run(r, d, zb, y, x, z, w);
+                    d += w; zb += w; x += w; z += mulq(r->zx, (DWORD)w); for (i = 0; i < na; i++) { k = act[i]; I[k] += J[k] * w; }
+                    if (r->fog > 1) I[RX_FOGAT] += J[RX_FOGAT] * w;
+                }
+                if (last) return;
+            }
+            n -= m; for (i = 0; i < na; i++) { k = act[i]; I[k] = E[k]; }
+            if (r->fog > 1) I[RX_FOGAT] = E[RX_FOGAT];
+            if (r->lod) for (s = 0; s < nst; s++) if (r->s[s].use && l0[s] != l1[s]) { l0[s] = l1[s]; setlod(r, s, l1[s]); }
         }
     }
 }
