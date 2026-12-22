@@ -534,11 +534,11 @@ REXAPI LONG WINAPI rex_NtUnloadDriver(RX95_USTR *svc)
 int rexsh_svc_override(const char *name)
 {
     if (!old95()) return 0;
-    return !lstrcmpA(name, "CreateServiceW") || !lstrcmpA(name, "CreateServiceA") ||
-           !lstrcmpA(name, "StartServiceW") || !lstrcmpA(name, "StartServiceA") || !lstrcmpA(name, "NtLoadDriver") || !lstrcmpA(name, "NtUnloadDriver") ||
-           ((BYTE)GetVersion() < 5 && (!lstrcmpA(name, "StartServiceCtrlDispatcherW") || !lstrcmpA(name, "StartServiceCtrlDispatcherA") ||
-                                       !lstrcmpA(name, "RegisterServiceCtrlHandlerW") || !lstrcmpA(name, "RegisterServiceCtrlHandlerA") || !lstrcmpA(name, "SetServiceStatus") || !lstrcmpA(name, "DeleteService") ||
-                                      !lstrcmpA(name, "FormatMessageW") || !lstrcmpA(name, "FormatMessageA")));
+    return !rexl_ncmp(name, "CreateServiceW") || !rexl_ncmp(name, "CreateServiceA") ||
+           !rexl_ncmp(name, "StartServiceW") || !rexl_ncmp(name, "StartServiceA") || !rexl_ncmp(name, "NtLoadDriver") || !rexl_ncmp(name, "NtUnloadDriver") ||
+           ((BYTE)GetVersion() < 5 && (!rexl_ncmp(name, "StartServiceCtrlDispatcherW") || !rexl_ncmp(name, "StartServiceCtrlDispatcherA") ||
+                                       !rexl_ncmp(name, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(name, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(name, "SetServiceStatus") || !rexl_ncmp(name, "DeleteService") ||
+                                      !rexl_ncmp(name, "FormatMessageW") || !rexl_ncmp(name, "FormatMessageA")));
 }
 
 /* DeleteService: a driver REXSHIM copied into System32\drivers (drvcopy95)

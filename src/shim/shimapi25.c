@@ -678,8 +678,8 @@ int rexsh_res_override(const char *name)
      * NT 3.51 - its progress dialog was never created, both of its threads
      * then waited for ever) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
-        for (i = 0; i < 8; i++) if (!lstrcmpA(name, g_names25[i])) return 1;
+        for (i = 0; i < 8; i++) if (!rexl_ncmp(name, g_names25[i])) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    for (i = 0; i < (int)(sizeof g_names25 / sizeof g_names25[0]); i++) if (!lstrcmpA(name, g_names25[i])) return 1;
+    for (i = 0; i < (int)(sizeof g_names25 / sizeof g_names25[0]); i++) if (!rexl_ncmp(name, g_names25[i])) return 1;
     return 0;
 }

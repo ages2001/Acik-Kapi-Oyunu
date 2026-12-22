@@ -132,7 +132,7 @@ REXAPI HPALETTE WINAPI rex_GdipCreateHalftonePalette(void)
 int rexsh_fontsub_override(const char *name)
 {
     DWORD v = GetVersion();
-    if (!lstrcmpA(name, "GdipCreateHalftonePalette")) return 1;
+    if (!rexl_ncmp(name, "GdipCreateHalftonePalette")) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(name, "EnumFontFamiliesW");
+    return !rexl_ncmp(name, "EnumFontFamiliesW");
 }

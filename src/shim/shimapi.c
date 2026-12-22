@@ -254,7 +254,7 @@ int rexsh_pid_override(const char *name)
         "TerminateProcess" };
     int i;
     if (!(GetVersion() & 0x80000000UL)) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(name, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(name, names[i])) return 1;
     return 0;
 }
 

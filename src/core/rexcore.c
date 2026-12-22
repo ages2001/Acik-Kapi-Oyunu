@@ -272,23 +272,29 @@ static int fwd_of(HMODULE mod, LPCSTR name, char *dll, int dn, char *fn, int fnn
     names = (DWORD *)(b + ed->AddressOfNames);
     funcs = (DWORD *)(b + ed->AddressOfFunctions);
     ords  = (WORD *)(b + ed->AddressOfNameOrdinals);
-    for (i = 0; i < ed->NumberOfNames; i++) {
-        if (lstrcmpA((const char *)(b + names[i]), name) == 0) {
-            DWORD rva = funcs[ords[i]];
-            const char *f, *dot;
-            int k;
-            if (rva < d->VirtualAddress || rva >= d->VirtualAddress + d->Size) return 0;   /* real code */
-            f = (const char *)(b + rva);
-            dot = f; while (*dot && *dot != '.') dot++;
-            if (!*dot || dot - f + 5 >= dn) return 0;
-            for (k = 0; f + k < dot; k++) dll[k] = f[k];
-            lstrcpyA(dll + k, ".DLL");
-            for (k = 0; dot[1 + k] && k < fnn - 1; k++) fn[k] = dot[1 + k];
-            fn[k] = 0;
-            return 1;
+    {   /* (the names are sorted, as the system's own search needs them) */
+        DWORD lo = 0, hi = ed->NumberOfNames; int c = 1;
+        while (lo < hi) {
+            i = (lo + hi) / 2; c = rexl_ncmp(name, (const char *)(b + names[i]));
+            if (!c) break;
+            if (c < 0) hi = i; else lo = i + 1;
         }
+        if (c) return 0;
     }
-    return 0;
+    {
+        DWORD rva = funcs[ords[i]];
+        const char *f, *dot;
+        int k;
+        if (rva < d->VirtualAddress || rva >= d->VirtualAddress + d->Size) return 0;   /* real code */
+        f = (const char *)(b + rva);
+        dot = f; while (*dot && *dot != '.') dot++;
+        if (!*dot || dot - f + 5 >= dn) return 0;
+        for (k = 0; f + k < dot; k++) dll[k] = f[k];
+        lstrcpyA(dll + k, ".DLL");
+        for (k = 0; dot[1 + k] && k < fnn - 1; k++) fn[k] = dot[1 + k];
+        fn[k] = 0;
+        return 1;
+    }
 }
 
 /* A DLL the host lacks that LoadLibrary gave REXSHIM for (ll_standin): the
@@ -354,9 +360,48 @@ static FARPROC standin_ord(HMODULE mod, unsigned ord, void *caller)
     rexc_trace("ordinal of a stand-in DLL with no known name", b, ord, 0);
     return NULL;                                       /* never REXSHIM's export of that number */
 }
+/* What GetProcAddress gave for a name before.  Only for the modules that were
+ * there when the process started: they are never unloaded, so the answer
+ * stays right.  (Every C runtime since Visual C++ 2005 asks KERNEL32 for the
+ * same four fiber-storage functions again and again, in every DLL it is
+ * linked into, for every thread that starts or ends.) */
+#define GPC_N   1024                                   /* a power of two */
+#define GPC_LEN 36
+typedef struct { volatile HMODULE mod; volatile FARPROC r; volatile char name[GPC_LEN]; } GPC;
+static GPC g_gpc[GPC_N]; static LONG g_gpcw;
+static HMODULE g_perm[128]; static int g_nperm = -1;
+static void perm_modules(void)                         /* called once, when the process starts */
+{
+    MEMORY_BASIC_INFORMATION mi; BYTE *p = (BYTE *)0x10000; int n = 0;
+    while ((ULONG_PTR)p < 0x7FFE0000UL && n < 128 && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize) {
+        if (mi.State == MEM_COMMIT && mi.AllocationBase == mi.BaseAddress && !IsBadReadPtr(mi.BaseAddress, 0x40) &&
+            *(WORD *)mi.BaseAddress == IMAGE_DOS_SIGNATURE) g_perm[n++] = (HMODULE)mi.BaseAddress;
+        p = (BYTE *)mi.BaseAddress + mi.RegionSize;
+    }
+    g_nperm = n;
+}
+static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
+{
+    DWORD h = (DWORD)(ULONG_PTR)mod >> 16; int i, n, k; GPC *e;
+    for (i = 0; i < g_nperm; i++) if (g_perm[i] == mod) break;
+    *hit = 0;
+    if (i >= g_nperm) return NULL;
+    for (n = 0; name[n]; n++) { if (n >= GPC_LEN - 1) return NULL; h = h * 33 + (BYTE)name[n]; }
+    h ^= h >> 15;
+    for (k = 0; k < 4; k++) {
+        e = &g_gpc[(h + (DWORD)k) & (GPC_N - 1)];
+        if (!e->mod) return e;
+        if (e->mod != mod) continue;
+        for (i = 0; i <= n && e->name[i] == name[i]; i++) ;
+        if (i > n) { *hit = 1; return e; }
+    }
+    return NULL;                                       /* no room here: asked anew each time */
+}
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
+    GPC *c = NULL; int hit = 0;
     mod = shadow_real(mod);
+    if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
     if (((ULONG_PTR)name >> 16) == 0 && mod) {
         if (g_shim == NULL) g_shim = GetModuleHandleA("REXSHIM.DLL");
         if (mod == g_shim) {
@@ -372,6 +417,13 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
             m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
             rexc_trace("GetProcAddress: none", name, (DWORD)(ULONG_PTR)mod, 0);
             SetLastError(e);
+        }
+        if (r && c && InterlockedExchange(&g_gpcw, 1) == 0) {      /* (one writer at a time; a second one leaves it) */
+            if (!c->mod) {
+                int i; for (i = 0; name[i]; i++) c->name[i] = name[i];
+                c->name[i] = 0; c->r = r; c->mod = mod;            /* the module last: the entry counts from here */
+            }
+            g_gpcw = 0;
         }
         return r;
     }
@@ -431,7 +483,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         /* NT 3.x exports EnumDisplayDevices with an older, callback-based
          * signature: a program asking for it gets REXSHIM's */
         if (!(gv & 0x80000000UL) && LOBYTE(LOWORD(gv)) == 3 &&
-            (!lstrcmpA(name, "EnumDisplayDevicesW") || !lstrcmpA(name, "EnumDisplayDevicesA"))) {
+            (!rexl_ncmp(name, "EnumDisplayDevicesW") || !rexl_ncmp(name, "EnumDisplayDevicesA"))) {
             if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
             if (g_shim) { FARPROC s2 = p_GetProcAddress(g_shim, name); if (s2) return s2; }
             return NULL;
@@ -449,9 +501,9 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (wants && wants(name)) { FARPROC s3 = p_GetProcAddress(g_shim, name); if (s3) return s3; }
         }
         /* the version queries a program resolves dynamically are spoofed too */
-        if (g_spoof_on && !lstrcmpA(name, "GetVersion"))    return (FARPROC)my_GetVersion;
-        if (g_spoof_on && !lstrcmpA(name, "GetVersionExA")) return (FARPROC)my_GetVersionExA;
-        if (!lstrcmpA(name, "GetVersionExW"))               return (FARPROC)my_GetVersionExW;
+        if (g_spoof_on && !rexl_ncmp(name, "GetVersion"))    return (FARPROC)my_GetVersion;
+        if (g_spoof_on && !rexl_ncmp(name, "GetVersionExA")) return (FARPROC)my_GetVersionExA;
+        if (!rexl_ncmp(name, "GetVersionExW"))               return (FARPROC)my_GetVersionExW;
         /* 9x: the kernel's *W exports are stubs - prefer REXUNI's working ones */
         if ((GetVersion() & 0x80000000UL) && name[0] && name[lstrlenA(name) - 1] == 'W') {
             if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
@@ -1258,6 +1310,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     if (reason == DLL_PROCESS_ATTACH) {
         tls_off_zero();
         load_profile(inst);
+        perm_modules();
         later_env();
         ldr_from_registry();
         fill_peb();

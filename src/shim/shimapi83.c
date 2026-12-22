@@ -65,8 +65,8 @@ REXAPI int WINAPI rex_LCMapStringW(LCID lc, DWORD f, LPCWSTR s, int ns, LPWSTR d
 int rexsh_lcid_override(const char *name)
 {
     if (!rexsh_noinv()) return 0;
-    return !lstrcmpA(name, "CompareStringA") || !lstrcmpA(name, "CompareStringW") ||
-           !lstrcmpA(name, "LCMapStringA") || !lstrcmpA(name, "LCMapStringW") ||
-           !lstrcmpA(name, "GetLocaleInfoA") || !lstrcmpA(name, "GetLocaleInfoW") ||
-           !lstrcmpA(name, "GetStringTypeExA") || !lstrcmpA(name, "GetStringTypeExW");
+    return !rexl_ncmp(name, "CompareStringA") || !rexl_ncmp(name, "CompareStringW") ||
+           !rexl_ncmp(name, "LCMapStringA") || !rexl_ncmp(name, "LCMapStringW") ||
+           !rexl_ncmp(name, "GetLocaleInfoA") || !rexl_ncmp(name, "GetLocaleInfoW") ||
+           !rexl_ncmp(name, "GetStringTypeExA") || !rexl_ncmp(name, "GetStringTypeExW");
 }
