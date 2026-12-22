@@ -3,7 +3,7 @@
  * by ages2001
  *
  *   GRTEST FILE [/log:FILE] [/seek:MS] [/full] [/vol:N] [/own] [/loop:N] [/pause]
- *               [/rate:N] [/snap:MS] [/end:MS] [/stay] [/novideo] [/size:WxH]
+ *               [/rate:N] [/snap:MS,MS...] [/end:MS] [/stay] [/novideo] [/size:WxH]
  *
  * The calls are those of a game that shows its logo films: a filter graph,
  * RenderFile, the picture in the game's own window (put_Owner, put_WindowStyle,
@@ -17,7 +17,7 @@
  *   /pause    three seconds after the start: a pause of two seconds
  *   /full     two seconds after the start: full screen for three seconds
  *   /loop:N   N times from the beginning
- *   /snap:MS  the picture at this time (paused there) into GRSNAP.BMP (GetCurrentImage)
+ *   /snap:MS,MS...  the pictures at these times (paused there) into <log>_1.BMP, _2.BMP ... (GetCurrentImage)
  *   /end:MS   stopped after this time
  *   /stay     the window stays when it is over (until it is closed)
  *
@@ -123,7 +123,7 @@ int main(int argc, char **argv)
 {
     WNDCLASSA wc; WCHAR wf[MAX_PATH]; RECT rc; HRESULT hr; MSG m; const char *o, *seek, *snp; int w = 400, h = 300, own, done = 0, full = 0, paused = 0, loops, stay, ok = 0; long vol;
     DWORD run = 0, last = 0, fullat = 0, pauseat = 0; LONGLONG dur = 0, p; OAFilterState st;
-    if (argc < 2) { puts("GRTEST FILE [/log:FILE] [/seek:MS] [/full] [/vol:N] [/own] [/loop:N] [/pause] [/snap:MS] [/end:MS] [/stay] [/novideo] [/size:WxH]"); return 2; }
+    if (argc < 2) { puts("GRTEST FILE [/log:FILE] [/seek:MS] [/full] [/vol:N] [/own] [/loop:N] [/pause] [/snap:MS,MS...] [/end:MS] [/stay] [/novideo] [/size:WxH]"); return 2; }
     g_t0 = GetTickCount(); o = opt(argc, argv, "log"); g_log = fopen(o ? o : "GRTEST.LOG", "w");
     own = opt(argc, argv, "own") != NULL; stay = opt(argc, argv, "stay") != NULL; seek = opt(argc, argv, "seek"); snp = opt(argc, argv, "snap");
     loops = (o = opt(argc, argv, "loop")) != NULL ? atoi(o) : 0;
@@ -156,11 +156,18 @@ int main(int argc, char **argv)
     if ((o = opt(argc, argv, "vol")) != NULL) chk("put_Volume", IBasicAudio_put_Volume(ba, atol(o)));
     if (SUCCEEDED(IBasicAudio_get_Volume(ba, &vol))) say("  volume %ld", vol);
     if ((o = opt(argc, argv, "rate")) != NULL) chk("SetRate", IMediaSeeking_SetRate(ms, atof(o)));
-    if (snp) {                                                   /* the picture at one time, for a comparison with another decoder's */
-        LONGLONG t = (LONGLONG)atol(snp) * 10000; DWORD t1 = GetTickCount();
-        chk("Pause", IMediaControl_Pause(mc)); chk("SetPositions", IMediaSeeking_SetPositions(ms, &t, AM_SEEKING_AbsolutePositioning, NULL, AM_SEEKING_NoPositioning));
-        hr = chk("GetState", IMediaControl_GetState(mc, 20000, &st)); say("  state %ld after %lu ms", st, GetTickCount() - t1);
-        snap("GRSNAP.BMP"); ok = hr == S_OK; goto stop;
+    if (snp) {                                                   /* the pictures at some times, for a comparison with another decoder's */
+        char nm[MAX_PATH]; int k = 1; const char *q; ok = 1;
+        chk("Pause", IMediaControl_Pause(mc));
+        for (q = snp; q; q = strchr(q, ','), q = q ? q + 1 : NULL, k++) {
+            LONGLONG t = (LONGLONG)atol(q) * 10000; DWORD t1 = GetTickCount();
+            chk("SetPositions", IMediaSeeking_SetPositions(ms, &t, AM_SEEKING_AbsolutePositioning, NULL, AM_SEEKING_NoPositioning));
+            hr = chk("GetState", IMediaControl_GetState(mc, 20000, &st)); say("  %ld ms: state %ld after %lu ms, position %ld ms", atol(q), st, GetTickCount() - t1, millis(pos()));
+            o = opt(argc, argv, "log"); strcpy(nm, o ? o : "GRTEST.LOG"); if (strrchr(nm, '.')) *strrchr(nm, '.') = 0;
+            sprintf(nm + strlen(nm), "_%d.BMP", k); snap(nm); if (hr != S_OK) ok = 0;
+            while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
+        }
+        goto stop;
     }
     if (FAILED(chk("Run", IMediaControl_Run(mc)))) goto stop;
     run = GetTickCount();
