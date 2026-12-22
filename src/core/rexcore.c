@@ -2617,7 +2617,12 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
     { char pre[16]; for (i = 0; i < 15 && base[i]; i++) pre[i] = base[i]; pre[i] = 0;      /* (NT 3.1 has no lstrcpyn) */
       if (i >= 15) {
           pre[15] = 0;
-          if (ll_same(pre, "api-ms-win-crt-")) { HMODULE u = GetModuleHandleA("ucrtbase.dll"); if (!u) u = ll("ucrtbase.dll"); if (u) return u; }
+          if (ll_same(pre, "api-ms-win-crt-")) {
+              HMODULE u = GetModuleHandleA("ucrtbase.dll"), v;
+              if (!u) return ll("ucrtbase.dll");
+              if (GetModuleFileNameA(u, sys, MAX_PATH) && (v = ll(sys)) != NULL && v != u) FreeLibrary(v);     /* one more reference: the caller may free it */
+              return u;
+          }
       }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
           if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; } }
@@ -2968,10 +2973,28 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_w(name, h, f); em_off(o); return m; }
+/* The file of an API set (api-ms-win-crt-runtime-l1-1-0.dll beside a program):
+ * forwarders only, no code.  NT 3.1 does not load such a file (ERROR_BAD_EXE_
+ * FORMAT, measured with Firefox 115's) - there the DLL it stands for is given
+ * at once, elsewhere when the file did not load.  Asked by the name the program
+ * used: on NT 3.1's FAT the file itself is called API-M~17.DLL. */
+static int api_set_a(LPCSTR n)
+{
+    LPCSTR b;
+    if (!n) return 0;
+    for (b = n; *n; n++) if (*n == '\\' || *n == '/' || *n == ':') b = n + 1;
+    return !rexl_strnicmp(b, "api-ms-win-", 11) || !rexl_strnicmp(b, "ext-ms-win-", 11);
+}
+static HMODULE api_set_31(LPCSTR asked, DWORD f)
+{
+    DWORD v = GetVersion();
+    return !(f & 0x62) && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && api_set_a(asked) ? ll_standin(asked, f) : NULL;
+}
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
-    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
+    char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; LPCSTR asked = name; HMODULE as = api_set_31(name, f);
+    if (as) return as;
     if (!real) real = (REX_LLA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (name && (f & 0x62) && data_own()) {                 /* as a data file, on a system that loads it for good (rexdata.h) */
@@ -3010,7 +3033,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
-        if (!r) { DWORD e = GetLastError(); r = ll_standin(name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
+        if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); SetLastError(e); } }
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
@@ -3053,7 +3076,10 @@ BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return data_free(m) ? TRUE : FreeLibra
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
-    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
+    WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre; char asked[MAX_PATH]; HMODULE as; int an0 = 0;
+    while (name && name[an0] && name[an0] < 128 && an0 < MAX_PATH - 1) { asked[an0] = (char)name[an0]; an0++; }     /* (see the A form) */
+    asked[name && !name[an0] ? an0 : 0] = 0;
+    if ((as = api_set_31(asked, f)) != NULL) return as;
     pre.n = 0;
     if (!real) {
         if (GetVersion() & 0x80000000UL) {
@@ -3149,7 +3175,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 }
             }
             pre_free(&pre);
-            if (!r && !name[k]) r = ll_standin(a8, f2);
+            if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); SetLastError(e); }
         }
         pre_free(&pre);
