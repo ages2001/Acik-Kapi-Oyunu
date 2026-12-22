@@ -503,9 +503,10 @@ static void svcfix95(const WCHAR *name)
     SetLastError(e);
 }
 #define STARTS95(acc) (((acc) & (SERVICE_START | GENERIC_EXECUTE | GENERIC_ALL | MAXIMUM_ALLOWED)) != 0)
-REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (old95() && STARTS95(acc)) svcfix95(n); return note95(OpenServiceW(m, n, acc), n); }
+SC_HANDLE rexsh_rpcss_open(SC_HANDLE h, const WCHAR *n); int rexsh_rpcss_start(SC_HANDLE h, BOOL *r);      /* shimapi360.c: "RpcSs" on NT 3.1 */
+REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (old95() && STARTS95(acc)) svcfix95(n); return note95(rexsh_rpcss_open(OpenServiceW(m, n, acc), n), n); }
 REXAPI SC_HANDLE WINAPI rex_OpenServiceA(SC_HANDLE m, LPCSTR n, DWORD acc)
-{ WCHAR w[260]; if (old95() && STARTS95(acc) && n && MultiByteToWideChar(CP_ACP, 0, n, -1, w, 260)) svcfix95(w); return notea95(OpenServiceA(m, n, acc), n); }
+{ WCHAR w[260]; SC_HANDLE h; if (!n || !MultiByteToWideChar(CP_ACP, 0, n, -1, w, 260)) w[0] = 0; if (old95() && STARTS95(acc) && w[0]) svcfix95(w); h = OpenServiceA(m, n, acc); return notea95(rexsh_rpcss_open(h, w), n); }
 
 /* ChangeServiceConfig on NT 3.1: the system's own ends the service controller
  * (measured by shimapi98.c: the call hung, SCREG.EXE wrote to address 0, every
@@ -552,6 +553,7 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigA(SC_HANDLE s, DWORD type, DWORD start
 REXAPI BOOL WINAPI rex_StartServiceW(SC_HANDLE s, DWORD n, LPCWSTR *a)
 {
     BOOL r;
+    if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
     r = StartServiceW(s, n, a);
     if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); SetLastError(e); }
@@ -560,6 +562,7 @@ REXAPI BOOL WINAPI rex_StartServiceW(SC_HANDLE s, DWORD n, LPCWSTR *a)
 REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
 {
     BOOL r;
+    if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
     r = StartServiceA(s, n, a);
     if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); SetLastError(e); }

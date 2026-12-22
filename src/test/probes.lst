@@ -108,3 +108,4 @@ pitest
 cwtest
 nltest
 hwtest
+clptest user32.lib gdi32.lib

@@ -1136,6 +1136,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
     const BITMAPINFOHEADER *h; DWORD stride, size, ncol, bisz, full; BYTE *mem, *base = NULL; HBITMAP bm = NULL;
     HDC sc; int i, hh, mapped = 0, mk; RX17_DIB *d = NULL; MASK17 k;
     if (n) { BF17 b; const BITMAPINFO *q = bi ? short17(bi, use, &b) : NULL; return n(dc, q ? q : bi, use, bits, sec, off); }
+    GTR("CreateDIBSection", NULL, NULL, 3, dc);
     if (bits) *bits = NULL;
     if (!bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) || use != DIB_RGB_COLORS ||
         bi->bmiHeader.biWidth <= 0 || bi->bmiHeader.biHeight == 0 ||
@@ -2267,11 +2268,29 @@ W3("GDI32.DLL", PlayEnhMetaFile)
 W4("GDI32.DLL", PlayMetaFileRecord)
 W4("GDI32.DLL", PlayEnhMetaFileRecord)
 /* what changes a DC's coordinates or its clipping (plain17 looks again) */
+/* Windows NT 3.1 answers COMPLEXREGION for every region it makes of a DC's
+ * clip region, an empty one and a plain rectangle included (CLPTEST: 7, 12,
+ * 32, 33, 37).  Office 2007 does not draw what NULLREGION says is empty. */
+int rexsh_region_kind(HDC dc, int t)
+{
+    static int flat = -1; HRGN r; RECT c;
+    if (t != COMPLEXREGION) return t;
+    if (flat < 0) {
+        HDC m = CreateCompatibleDC(NULL); int (WINAPI *f)(HDC, int, int, int, int) = (int (WINAPI *)(HDC, int, int, int, int))G17("IntersectClipRect");
+        if (!m || !f) { if (m) DeleteDC(m); return t; }
+        flat = f(m, 0, 0, 0, 0) == COMPLEXREGION; DeleteDC(m);
+    }
+    if (!flat || (r = CreateRectRgn(0, 0, 0, 0)) == NULL) return t;
+    if (GetClipRgn(dc, r) == 1) t = GetRgnBox(r, &c);
+    DeleteObject(r);
+    return t ? t : COMPLEXREGION;
+}
+#define KIND17(dc, r) ((A)rexsh_region_kind(dc, (int)(r)))
 #define C1(name) REXAPI A WINAPI rex_##name(HDC dc) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC))f)(dc); InterlockedIncrement(&g_dcgen); return r; }
 #define C2(name) REXAPI A WINAPI rex_##name(HDC dc, A a) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A))f)(dc, a); InterlockedIncrement(&g_dcgen); return r; }
 #define C3(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); InterlockedIncrement(&g_dcgen); return r; }
 #define C4(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A, A))f)(dc, a, b, c); InterlockedIncrement(&g_dcgen); return r; }
-#define C5(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A, A, A))f)(dc, a, b, c, e); InterlockedIncrement(&g_dcgen); return r; }
+#define C5(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A, A, A))f)(dc, a, b, c, e); InterlockedIncrement(&g_dcgen); return KIND17(dc, r); }
 C2(SetMapMode)
 C4(SetWindowOrgEx)
 C4(SetViewportOrgEx)
@@ -2281,7 +2300,13 @@ C2(SelectClipRgn)
 C3(ExtSelectClipRgn)
 C5(IntersectClipRect)
 C5(ExcludeClipRect)
-C3(OffsetClipRgn)
+REXAPI int WINAPI rex_OffsetClipRgn(HDC dc, int x, int y)
+{
+    int r;
+    REAL17(f, "GDI32.DLL", "OffsetClipRgn")
+    r = ((int (WINAPI *)(HDC, int, int))f)(dc, x, y); InterlockedIncrement(&g_dcgen);
+    return rexsh_region_kind(dc, r);
+}
 C2(SelectClipPath)
 C1(SetMetaRgn)
 /* a DC's earlier state, the bitmap that was selected then included */
@@ -2671,7 +2696,7 @@ static char *gtrdc17(HDC dc, char *o)
     GetViewportOrgEx(dc, &v); GetWindowOrgEx(dc, &g);
     if (t == OBJ_MEMDC) {
         BITMAP b; HBITMAP h = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP); RX17_DIB *d; memset(&b, 0, sizeof b);
-        lock17(); d = by_bm(h); if (d) o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); unlock17();
+        lock17(); d = by_bm(h); if (d) { o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); if (d->bpp <= 8) { tab17(d); if (g_tab.n > 1) o += wsprintfA(o, " table %d: %06lx .. %06lx", (int)g_tab.n, *(DWORD *)&g_tab.q[0] & 0xFFFFFF, *(DWORD *)&g_tab.q[g_tab.n - 1] & 0xFFFFFF); } } unlock17();
         if (!d) { GetObjectA(h, sizeof b, &b); o += wsprintfA(o, " bmp %dx%dx%d", (int)b.bmWidth, (int)b.bmHeight, b.bmPlanes * b.bmBitsPixel); }
     } else {
         char c[40]; c[0] = 0; w = wd ? wd(dc) : NULL; GetDCOrgEx(dc, &q);
@@ -2686,25 +2711,38 @@ static char *gtrdc17(HDC dc, char *o)
 }
 void rexsh_gdi_trace(const char *fn, HDC dc, HDC src, int n, const void *first)
 {
-    static HANDLE f; static int st; static LONG in; char p[MAX_PATH], b[1400], *o = b; const LONG *a = (const LONG *)first; int i; DWORD k, e = GetLastError();
+    static HANDLE f; static int st; static LONG in; char p[MAX_PATH], b[2400], *o = b; const LONG *a = (const LONG *)first; int i; DWORD k, e = GetLastError();
     if (!st) {
         st = GetEnvironmentVariableA("REX_GDITRACE", p, sizeof p) > 0 ? 1 : -1;
         if (st > 0) { f = CreateFileA(p, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) st = -1; }
     }
     if (st < 0) { rexsh_gtr = 0; SetLastError(e); return; }
-    if (!(GetKeyState(VK_SCROLL) & 1) || rexl_cas((long volatile *)&in, 1, 0) != 0) { SetLastError(e); return; }
+    if ((dc && !(GetKeyState(VK_SCROLL) & 1)) || rexl_cas((long volatile *)&in, 1, 0) != 0) { SetLastError(e); return; }
     o += wsprintfA(o, "%lu %lu %s(", GetTickCount(), GetCurrentThreadId(), fn);
     for (i = 0; i < n; i++) o += wsprintfA(o, a[i] > -100000 && a[i] < 100000 ? "%s%ld" : "%s%lxh", i ? "," : "", a[i]);
     *o++ = ')';
+#ifndef _WIN64
+    if (!dc) {                                                    /* a section is made: its header, its colours, who asks */
+        const BITMAPINFOHEADER *h = (const BITMAPINFOHEADER *)(ULONG_PTR)a[1]; const DWORD *q; DWORD fr = 0, lo, hi; MEMORY_BASIC_INFORMATION m;
+        if (h) { o += wsprintfA(o, " %ldx%ldx%d used %lu:", h->biWidth, h->biHeight, h->biBitCount, h->biClrUsed); q = (const DWORD *)((const BYTE *)h + h->biSize); if (h->biBitCount <= 8) for (i = 0; i < (1 << h->biBitCount) && i < 40; i++) o += wsprintfA(o, " %lx", q[i]); }
+        fr = (DWORD)(ULONG_PTR)&dc - 8;                              /* (the frame of this function: compiled with a frame pointer in its callers, not here) */
+        if (VirtualQuery(&fr, &m, sizeof m)) for (lo = (DWORD)(ULONG_PTR)first & ~3UL, hi = (DWORD)(ULONG_PTR)m.BaseAddress + m.RegionSize, i = 0; lo < hi && i < 14; lo += 4) {
+            DWORD v = *(DWORD *)(ULONG_PTR)lo; MEMORY_BASIC_INFORMATION c;
+            if (v < 0x10000 || VirtualQuery((void *)(ULONG_PTR)v, &c, sizeof c) != sizeof c || c.State != MEM_COMMIT || !(c.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) continue;
+            if (((BYTE *)(ULONG_PTR)v)[-5] != 0xE8 && ((BYTE *)(ULONG_PTR)v)[-6] != 0xFF && ((BYTE *)(ULONG_PTR)v)[-2] != 0xFF && ((BYTE *)(ULONG_PTR)v)[-3] != 0xFF) continue;
+            o += wsprintfA(o, " <%lx", v); i++;
+        }
+    } else
+#endif
     if (!lstrcmpA(fn, "FillRect") && a[0]) { const RECT *r = (const RECT *)(ULONG_PTR)a[0]; LOGBRUSH l; memset(&l, 0, sizeof l); GetObjectA((HGDIOBJ)(ULONG_PTR)a[1], sizeof l, &l);
         o += wsprintfA(o, " rect %d,%d-%d,%d brush %d %06lx", (int)r->left, (int)r->top, (int)r->right, (int)r->bottom, (int)l.lbStyle, l.lbColor); }
-    o = gtrdc17(dc, o); if (src) o = gtrdc17(src, o);
+    { o = gtrdc17(dc, o); if (src) o = gtrdc17(src, o); }
     if (fn[0] == 'E' && fn[1] == 'x' && fn[3] == 'T') {
         const RECT *r = (const RECT *)(ULONG_PTR)a[3];
         if (r) o += wsprintfA(o, " rect %d,%d-%d,%d", (int)r->left, (int)r->top, (int)r->right, (int)r->bottom);
         if (a[4] && !(a[2] & 0x10) && fn[10] == 'W') { *o++ = ' '; *o++ = '"'; for (i = 0; i < a[5] && i < 40; i++) { WCHAR w = ((const WCHAR *)(ULONG_PTR)a[4])[i]; *o++ = w > 31 && w < 127 ? (char)w : '?'; } *o++ = '"'; }
     }
-    if (fn[0] == 'E' || fn[0] == 'T') o += wsprintfA(o, " text %06lx on %06lx mode %d", GetTextColor(dc), GetBkColor(dc), GetBkMode(dc));
+    if (dc && (fn[0] == 'E' || fn[0] == 'T')) o += wsprintfA(o, " text %06lx on %06lx mode %d", GetTextColor(dc), GetBkColor(dc), GetBkMode(dc));
     *o++ = '\r'; *o++ = '\n';
     SetFilePointer(f, 0, NULL, FILE_END); WriteFile(f, b, (DWORD)(o - b), &k, NULL);
     in = 0; SetLastError(e);

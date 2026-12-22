@@ -22,10 +22,18 @@
  *   EnumDisplaySettings      32 bits, where REXSHIM answers it (shimapi14.c)
  *
  * It is on for a process that has loaded one of the libraries below, which
- * are known not to understand planes, for programs made with Lazarus, and for
- * a program whose profile says Env=REX_DEEPCOLOR=1; REX_DEEPCOLOR=0 switches
- * it off.  All others get the display's own numbers, because a program that
- * does understand them has pictures made for 16 colours.
+ * are known not to understand planes, for programs made with Lazarus, for
+ * programs linked with Visual C++ 2005 or later, and for a program whose
+ * profile says Env=REX_DEEPCOLOR=1; REX_DEEPCOLOR=0 switches it off.  All
+ * others get the display's own numbers, because a program that does
+ * understand them has pictures made for 16 colours.
+ *
+ * Visual C++ 2005 (linker 8): Windows XP starts with 256 colours at least, and
+ * what was made since then for 16 is made for the contrast colours of people
+ * who see badly.  Office 2007 on NT 3.1's VGA display: no Office button, no
+ * frames, black for white in the document, because its back buffer had the
+ * first 16 colours of its palette of 256 and WHITENESS means the last of them
+ * (seen); with the view it looks as it does everywhere.
  *
  * Lazarus: its LCL makes a bitmap "of the display's depth" as a DIB section
  * whose colour table it leaves unset (custombitmap.inc,
@@ -84,6 +92,15 @@ static int lazarus261(void)
     }
     return 0;
 }
+/* linked with Visual C++ 2005 or later (GNU's and Delphi's linkers say 2, Open
+ * Watcom's as well)?  REX's own programs are not. */
+static int late261(void)
+{
+    const BYTE *b = (const BYTE *)GetModuleHandleA(NULL); const IMAGE_NT_HEADERS *n;
+    if (!b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
+    n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    return n->OptionalHeader.MajorLinkerVersion >= 8;
+}
 /* is this process shown a true-colour screen? */
 int rexsh_deep_view(void)
 {
@@ -91,7 +108,7 @@ int rexsh_deep_view(void)
     int i;
     if (st < 0) {
         char v[8]; DWORD n = GetEnvironmentVariableA("REX_DEEPCOLOR", v, sizeof v);
-        st = !rexsh_few_colours() ? 0 : n && n < sizeof v ? v[0] == '1' : lazarus261() ? 1 : 2;
+        st = !rexsh_few_colours() ? 0 : n && n < sizeof v ? v[0] == '1' : lazarus261() || late261() ? 1 : 2;
     }
     if (st == 2) for (i = 0; i < (int)(sizeof g_noplanes / sizeof g_noplanes[0]); i++) if (GetModuleHandleA(g_noplanes[i])) st = 1;
     return st == 1;

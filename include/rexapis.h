@@ -1118,6 +1118,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlNormalizeString", "RtlIsNormalizedString", "RtlIdnToAscii", "RtlIdnToUnicode", "RtlIdnToNameprepUnicode", "RtlLocaleNameToLcid", "RtlLcidToLocaleName", "RtlIsValidLocaleName",
     /* batch 63: what later systems tell of a process */
     "RtlGetNativeSystemInformation",
+    /* batch 361: the caret's timer message on Windows NT 3.x */
+    "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
