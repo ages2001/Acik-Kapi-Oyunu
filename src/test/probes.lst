@@ -65,3 +65,4 @@ v6test ws2_32.lib
 dbgrun
 natest
 fhtest
+cftest
