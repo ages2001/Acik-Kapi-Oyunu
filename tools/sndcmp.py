@@ -4,12 +4,14 @@
 by ages2001
 
     sndcmp.py FILE.WAV [quiet=200] [gap=0.12]
+    sndcmp.py -two A.WAV B.WAV       the same sound? (MP3TEST and another decoder)
 
 The recording (QEMU: -audiodev wav,...) is cut at its silences; for every
 piece it prints start, length, and per channel the strongest tones, their
 amplitude (1.0 = full scale) and the steepest jump between two samples
 compared with what the tones themselves can do - a gap or a repeat in a
-stream shows there.
+stream shows there.  -two looks for the shift that lays B over A and gives the
+difference (1.0 = full scale), also the largest one over 1/20 s.
 """
 import sys
 
@@ -20,6 +22,9 @@ def load(path):
     b = open(path, "rb").read()
     at = b.find(b"data")
     ch, rate = int.from_bytes(b[22:24], "little"), int.from_bytes(b[24:28], "little")
+    if b[34] == 8:
+        n = (len(b) - at - 8) // ch * ch
+        return rate, (np.frombuffer(b[at + 8:at + 8 + n], dtype="u1").reshape(-1, ch).astype(float) - 128) * 256
     a = np.frombuffer(b[at + 8:at + 8 + (len(b) - at - 8) // (2 * ch) * 2 * ch], dtype="<i2").reshape(-1, ch)
     return rate, a.astype(float)
 
@@ -42,7 +47,38 @@ def tones(x, rate):
     return r
 
 
+def two(fa, fb):
+    ra, a = load(fa)
+    rb, b = load(fb)
+    print("%s: %d Hz, %d channels, %.3f s\n%s: %d Hz, %d channels, %.3f s" % (fa, ra, a.shape[1], len(a) / ra, fb, rb, b.shape[1], len(b) / rb))
+    if ra != rb or a.shape[1] != b.shape[1]:
+        print("different formats")
+        return
+    n = min(len(a), len(b), 1 << 19)
+    # the loudest second of A (or a quarter of a short one), looked for in B
+    x, y = a[:n, 0], b[:n, 0]
+    k = ra if n > 4 * ra else n // 4
+    p = np.cumsum(np.r_[0, x * x])
+    at = int((p[k:] - p[:-k]).argmax())
+    m = 1 << (n + k).bit_length()
+    c = np.fft.irfft(np.fft.rfft(y, m) * np.conj(np.fft.rfft(x[at:at + k], m)), m)
+    c = np.r_[c[-k:], c[:n]]                    # it may begin up to k samples before B does
+    p = np.cumsum(np.r_[np.zeros(k + 1), y * y, np.zeros(k)])
+    e = p[k:] - p[:-k]                          # what of B lies under it
+    d = int((c / np.sqrt(e[:len(c)] + 1e4 * k)).argmax()) - k - at      # b[i + d] = a[i]
+    s = max(0, -d)
+    n = min(len(a) - s, len(b) - s - d)
+    e = (a[s:s + n] - b[s + d:s + d + n]) / 32768
+    w = ra // 20
+    q = np.sqrt((e[:n // w * w] ** 2).reshape(-1, w * a.shape[1]).mean(axis=1))
+    print("B is %d samples later; over %.3f s: RMS of A %.4f, of the difference %.6f, largest single difference %.5f, worst 1/20 s %.6f at %.2f s"
+          % (d, n / ra, np.sqrt((a[s:s + n] ** 2).mean()) / 32768, np.sqrt((e ** 2).mean()), np.abs(e).max(), q.max(), q.argmax() / 20))
+
+
 def main():
+    if len(sys.argv) > 3 and sys.argv[1] == "-two":
+        two(sys.argv[2], sys.argv[3])
+        return
     opt = dict(a.split("=") for a in sys.argv[2:] if "=" in a)
     quiet, gap = float(opt.get("quiet", 200)), float(opt.get("gap", 0.12))
     rate, a = load(sys.argv[1])
@@ -64,4 +100,5 @@ def main():
         print()
 
 
-main()
+if __name__ == "__main__":
+    main()

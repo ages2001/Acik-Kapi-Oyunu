@@ -80,6 +80,50 @@ static int oldtext22(void)
     return old;
 }
 
+/* One line through the host's DrawText, or, when the font lacks a character
+ * another font has (NT 3.x, shimapi148.c), drawn here the same way. */
+int rexsh_fb_needed(HDC dc, const WCHAR *s, int n);
+int rexsh_fb_width(HDC dc, const WCHAR *s, int n, INT *adv);
+int rexsh_fb_ansi(HDC dc, LPCSTR s, int n, WCHAR **w, int *wn);
+BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
+static int strip22(WCHAR *s, int n, int *under);
+static int one22(HDC dc, const WCHAR *s, int n, RECT *r, UINT f)
+{
+    WCHAR *b; int under = -1, w = 0, i, x, y, k, tabw; TEXTMETRICW tm; UINT ta; INT *adv;
+    if (n < 0) n = lstrlenW(s);
+    if (!(f & DT_SINGLELINE) || !rexsh_fb_needed(dc, s, n)) return DrawTextW(dc, s, n, r, f);
+    b = (WCHAR *)mem22((SIZE_T)(n + 1) * (sizeof(WCHAR) + sizeof(INT)) + 8);
+    if (!b) return DrawTextW(dc, s, n, r, f);
+    adv = (INT *)(((ULONG_PTR)(b + n + 1) + 3) & ~(ULONG_PTR)3);
+    memcpy(b, s, n * sizeof(WCHAR)); b[n] = 0;
+    if (!(f & DT_NOPREFIX)) n = strip22(b, n, &under);
+    GetTextMetricsW(dc, &tm); tabw = 8 * tm.tmAveCharWidth;
+    rexsh_fb_width(dc, b, n, adv);
+    for (i = 0; i < n; i++) {
+        if (b[i] == 9 && (f & DT_EXPANDTABS) && tabw > 0) { b[i] = L' '; adv[i] = tabw - w % tabw; }
+        w += adv[i];
+    }
+    w += tm.tmOverhang;
+    if (f & DT_CALCRECT) {
+        k = tm.tmHeight + ((f & DT_EXTERNALLEADING) ? tm.tmExternalLeading : 0);
+        r->right = r->left + w; r->bottom = r->top + k;
+        free22(b); return k;
+    }
+    x = (f & DT_CENTER) ? r->left + (r->right - r->left - w) / 2 : (f & DT_RIGHT) ? r->right - w : r->left;
+    y = (f & DT_VCENTER) ? r->top + (r->bottom - r->top - tm.tmHeight) / 2 : (f & DT_BOTTOM) ? r->bottom - tm.tmHeight : r->top;
+    ta = SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+    rex_ExtTextOutW(dc, x, y, (f & DT_NOCLIP) ? 0 : ETO_CLIPPED, r, b, (UINT)n, adv);
+    if (under >= 0 && under < n) {
+        HPEN pen = CreatePen(PS_SOLID, 1, GetTextColor(dc)), op = (HPEN)SelectObject(dc, pen); int a = x;
+        for (i = 0; i < under; i++) a += adv[i];
+        MoveToEx(dc, a, y + tm.tmAscent + 1, NULL); LineTo(dc, a + adv[under], y + tm.tmAscent + 1);
+        SelectObject(dc, op); DeleteObject(pen);
+    }
+    SetTextAlign(dc, ta);
+    free22(b);
+    return y - r->top + tm.tmHeight;
+}
+
 /* the bits of the caller's format that the host's single-line DrawText gets */
 #define HOSTBITS (DT_NOPREFIX | DT_EXPANDTABS)
 
@@ -88,7 +132,7 @@ static int width22(HDC dc, const WCHAR *s, int n, UINT bf)
     RECT r;
     if (n <= 0) return 0;
     SetRect(&r, 0, 0, 0, 0);
-    DrawTextW(dc, s, n, &r, DT_CALCRECT | DT_SINGLELINE | (bf & HOSTBITS));
+    one22(dc, s, n, &r, DT_CALCRECT | DT_SINGLELINE | (bf & HOSTBITS));
     return r.right;
 }
 
@@ -164,7 +208,7 @@ static int strip22(WCHAR *s, int n, int *under)
 /* one finished line: through the host, or only the underline of its prefix character */
 static int line22(HDC dc, const WCHAR *s, int n, RECT *lr, UINT hf, UINT f, int under, int lh, int ascent)
 {
-    if (!(f & F_PFXONLY)) return DrawTextW(dc, s, n, lr, hf);
+    if (!(f & F_PFXONLY)) return one22(dc, s, n, lr, hf);
     if (under >= 0 && under < n && !(hf & DT_CALCRECT)) {
         int tw = width22(dc, s, n, hf), x = lr->left, y = lr->top, a, b, sv; HPEN pen, op;
         if (hf & DT_CENTER) x = lr->left + (lr->right - lr->left - tw) / 2;
@@ -191,13 +235,13 @@ static int emu22(HDC dc, WCHAR *s, int n, RECT *rc, UINT f, int *used, int count
     *used = n;
     if (f & DT_TABSTOP) {
         /* bits 8..15 are the tab count here, not flags */
-        return DrawTextW(dc, s, n, rc, f & 0xFFFF);
+        return one22(dc, s, n, rc, f & 0xFFFF);
     }
     bf = f & 0xFFFF & ~(F_EDIT | F_PATHELL | F_ENDELL);
     if (!(f & DT_NOPREFIX) && (f & (F_HIDEPFX | F_PFXONLY))) { n = strip22(s, n, &under); bf |= DT_NOPREFIX; }
     if (f & DT_SINGLELINE) bf &= ~(UINT)DT_WORDBREAK;
-    if (!(f & (F_PATHELL | F_ENDELL | F_WORDELL | F_PFXONLY)) && ((f & DT_SINGLELINE) || (!(f & F_EDIT) && !count)))
-        return DrawTextW(dc, s, n, rc, bf);              /* nothing left that the host cannot do */
+    if (!(f & (F_PATHELL | F_ENDELL | F_WORDELL | F_PFXONLY)) && ((f & DT_SINGLELINE) || (!(f & F_EDIT) && !count && !rexsh_fb_needed(dc, s, n))))
+        return one22(dc, s, n, rc, bf);              /* nothing left that the host cannot do */
 
     t = (WCHAR *)mem22((n + 8) * sizeof(WCHAR));
     if (!t) return 0;
@@ -353,6 +397,7 @@ REXAPI int WINAPI rex_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT rc, UINT f)
 {
     void *p = rexsh_dib_pre(dc); int r;
     if (oldtext22() && (f & (F_HIGH | F_EDIT | F_PATHELL | F_ENDELL))) r = text22(dc, s, n, rc, f, (WCHAR *)s, NULL);
+    else if (s && rc && rexsh_fb_needed(dc, s, n < 0 ? lstrlenW(s) : n)) r = text22(dc, s, n, rc, f, NULL, NULL);
     else r = DrawTextW(dc, s, n, rc, f);
     rexsh_dib_post(p);
     return r;
@@ -381,7 +426,9 @@ static int atext22(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f, int *used)
 REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
 {
     void *p = rexsh_dib_pre(dc); int r;
+    WCHAR *w; int wn;
     if (oldtext22() && (f & (F_HIGH | F_EDIT | F_PATHELL | F_ENDELL))) r = atext22(dc, s, n, rc, f, NULL);
+    else if (s && rc && rexsh_fb_ansi(dc, s, n < 0 ? lstrlenA(s) : n, &w, &wn)) { r = text22(dc, w, wn, rc, f, NULL, NULL); free22(w); }
     else r = DrawTextA(dc, s, n, rc, f);
     rexsh_dib_post(p);
     return r;
@@ -439,6 +486,7 @@ static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
 }
 int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74.c: STM_SETIMAGE on NT 3.x */
 int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   /* shimapi84.c: UTF-8 into RichEdit */
+int rexsh_settextex(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r);          /* shimapi84.c: ... and set as such */
 int rexsh_rebar(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *out);      /* shimapi89.c: Vista's REBARBANDINFO */
 static void msgtrace22(HWND h, UINT m, WPARAM w);
 static void msgtrace22n(HWND h, UINT m, LPARAM l);
@@ -493,6 +541,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
+    if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
@@ -553,6 +602,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
+    if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
@@ -563,13 +613,18 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 
+/* the same for a dialog's control: a picture set with
+ * SendDlgItemMessage(STM_SETIMAGE) is as usual as one with SendMessage */
+REXAPI LRESULT WINAPI rex_SendDlgItemMessageA(HWND d, int id, UINT m, WPARAM w, LPARAM l) { HWND c = GetDlgItem(d, id); return c ? rex_SendMessageA(c, m, w, l) : 0; }
+REXAPI LRESULT WINAPI rex_SendDlgItemMessageW(HWND d, int id, UINT m, WPARAM w, LPARAM l) { HWND c = GetDlgItem(d, id); return c ? rex_SendMessageW(c, m, w, l) : 0; }
+
 /* Is `name` one of this file's functions that must replace the system's own
  * on this host?  (rexh_text() in rexhost.h mirrors this for install time.) */
 int rexsh_text_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (!lstrcmpA(name, "SendMessageA") || !lstrcmpA(name, "SendMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (!lstrcmpA(name, "SendMessageA") || !lstrcmpA(name, "SendMessageW") || !lstrcmpA(name, "SendDlgItemMessageA") || !lstrcmpA(name, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
     if (!lstrcmpA(name, "DrawTextA") || !lstrcmpA(name, "DrawTextW")) return oldtext22();
     return 0;
 }

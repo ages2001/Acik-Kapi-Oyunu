@@ -49,7 +49,6 @@ BOOL WINAPI rex_RexTabFix(HWND h);                                              
 
 static int nt3_143(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
 
-int rexsh_ctlcolor(UINT *m, WPARAM w, LPARAM l, LRESULT *r, int asked);       /* shimapi80.c */
 static void paint143(HWND h, HDC dc, DWORD st)
 {
     RECT r; WCHAR s[2048]; int n; UINT f; HFONT fo, o = NULL; HBRUSH b; HWND p = GetParent(h); DWORD t = st & 0x1F;
@@ -72,7 +71,7 @@ static void paint143(HWND h, HDC dc, DWORD st)
     fo = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0);
     if (fo) o = (HFONT)SelectObject(dc, fo);
     b = (HBRUSH)SendMessageA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
-    if (!b) { UINT m = WM_CTLCOLORSTATIC; LRESULT c = 0; rexsh_ctlcolor(&m, (WPARAM)dc, (LPARAM)h, &c, 1); b = (HBRUSH)c; }
+    if (!b) b = (HBRUSH)DefWindowProcA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
     if (b && t != 0x0B) FillRect(dc, &r, b);
     n = GetWindowTextW(h, s, 2048);
     if (!IsWindowEnabled(h)) SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));
@@ -103,6 +102,41 @@ static LRESULT CALLBACK text143(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id,
         rex_SetWindowSubclass(h, text143, 143, (ref & 0x7FFFFFFFUL) | (w ? 0x80000000UL : 0));
         break;
     case WM_NCDESTROY: rex_RemoveWindowSubclass(h, text143, 143); break;
+    }
+    return rex_DefSubclassProc(h, m, w, l);
+}
+/* SS_ICON where the system draws every icon as 32 x 32 (NT 3.1, shimapi146.c):
+ * the icon in its own size and with its alpha, the control as large as the
+ * icon unless its style says otherwise, as Windows 95 does it */
+int rexsh_icon_table(void);
+int rexsh_icon_size(HICON h, int *w, int *hgt);
+BOOL WINAPI rex_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int cy, UINT step, HBRUSH bg, UINT fl);
+static LRESULT CALLBACK icon143(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
+{
+    int cx, cy; HICON i; LRESULT r; DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE);
+    (void)id; (void)ref;
+    switch (m) {
+    case 0x0170:                                                               /* STM_SETICON */
+        r = rex_DefSubclassProc(h, m, w, l);
+        if (w && !(st & (S143_CENTER | 0x40 /* SS_REALSIZECONTROL */)) && rexsh_icon_size((HICON)w, &cx, &cy))
+            SetWindowPos(h, NULL, 0, 0, cx, cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        InvalidateRect(h, NULL, TRUE);
+        return r;
+    case WM_ERASEBKGND: case WM_PAINT:
+        i = (HICON)rex_DefSubclassProc(h, 0x0171 /* STM_GETICON */, 0, 0);
+        if (!i || !rexsh_icon_size(i, &cx, &cy)) break;
+        if (m == WM_ERASEBKGND) return 1;
+        {   PAINTSTRUCT ps; HDC dc = w ? (HDC)w : BeginPaint(h, &ps); RECT c; HWND p = GetParent(h); HBRUSH b; int x = 0, y = 0;
+            GetClientRect(h, &c);
+            b = (HBRUSH)SendMessageA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
+            if (!b) b = (HBRUSH)DefWindowProcA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
+            if (b) FillRect(dc, &c, b);
+            if (st & 0x40) { cx = c.right; cy = c.bottom; }
+            else if (st & S143_CENTER) { x = (c.right - cx) / 2; y = (c.bottom - cy) / 2; }
+            rex_DrawIconEx(dc, x, y, i, cx, cy, 0, NULL, 3 /* DI_NORMAL */);
+            if (!w) EndPaint(h, &ps);
+            return 0; }
+    case WM_NCDESTROY: rex_RemoveWindowSubclass(h, icon143, 145); break;
     }
     return rex_DefSubclassProc(h, m, w, l);
 }
@@ -156,6 +190,7 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
     DWORD st, t; UINT m; WPARAM w; LPARAM l;
     if (!nt3_143() || !h) return 0;
     st = (DWORD)GetWindowLongA(h, GWL_STYLE); t = st & 0x1F;
+    if (t == SS_ICON && rexsh_icon_table()) rex_SetWindowSubclass(h, icon143, 145, 0);
     if (t == SS_ICON && name && hi) {
         HICON i = NULL; int real = (st & S143_REALSIZE) != 0;
         if (((ULONG_PTR)name >> 16) == 0 || *(const char *)name) {
@@ -210,7 +245,7 @@ int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl)
         else { static const char sn[] = "static"; for (k = 0; sn[k] && (cl[k] | 0x20) == sn[k]; k++) ; is = !sn[k] && !cl[k]; }
         if (is) {
             DWORD t = st & 0x1F;
-            if (((t == 3 || t == 0x0E) && *ti) || t == 0x0D || (t >= 0x10 && t <= 0x12) || (st & SS_NOTIFY) ||
+            if (((t == 3 || t == 0x0E) && *ti) || (t == 3 && rexsh_icon_table()) || t == 0x0D || (t >= 0x10 && t <= 0x12) || (st & SS_NOTIFY) ||
                 ((t <= 2 || t == 0x0C) && (st & (S143_CENTER | S143_ELL | S143_EDIT)))) {
                 any = 1;
                 if (!h) return 1;

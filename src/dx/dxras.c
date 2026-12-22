@@ -484,6 +484,7 @@ static int fastrow(RXRS *r, int y, int x, int n)
     DWORD *d = (DWORD *)(r->rt->bits + y * r->rt->pitch) + x, c = r->kdv; int i;
     if (r->fast == 1) {
         DWORD a = c >> 24;
+        if (r->blend > 1) return 0;
         if (!r->blend || a == 255) for (i = 0; i < n; i++) d[i] = c;
         else if (a) for (i = 0; i < n; i++) OVER(d[i], c, a)
         return 1;
@@ -500,8 +501,22 @@ static int fastrow(RXRS *r, int y, int x, int n)
         if (U < 0 || V < 0) return 0;
         U >>= 16; V >>= 16;
         if (V >= l->h || U + n > l->w) return 0;
-        k = rowkind(l, V); if (k == 2 && r->blend) return 1;
         p = l->argb + V * l->ap + U;
+        if (r->blend > 1) {                      /* light added, multiplied (a fade over the whole screen) ... */
+            DWORD kr = CH(c, 16) + 1, kg = CH(c, 8) + 1, kb = (c & 0xFF) + 1, ka = (c >> 24) + 1, noa = l->noa ? 0xFF000000UL : 0, keep = r->rtnoa ? 0xFFFFFFUL : 0xFFFFFFFFUL; int white = r->fast == 2 || c == 0xFFFFFFFFUL, pale = !(~c & 0xFFFFFFUL), test = r->atest && r->atest != 8;
+#define EACHS(X) for (i = 0; i < n; i++) { DWORD s = p[i] | noa, a; \
+                if (!white) { if (pale) s = (s & 0xFFFFFFUL) | (((s >> 24) * ka << 16) & 0xFF000000UL); else s = ((s & 0xFF0000UL) * kr >> 8 & 0xFF0000UL) | ((s & 0xFF00) * kg >> 8 & 0xFF00) | ((s & 0xFF) * kb >> 8) | (((s >> 24) * ka << 16) & 0xFF000000UL); } \
+                a = s >> 24; if (!a && test) continue; X }
+            switch (r->blend) {
+            case 2: EACHS(if (s & keep) d[i] = adds(d[i], s);) return 1;
+            case 3: EACHS(if (a) { a += a >> 7; d[i] = adds(d[i], MULRB(s, a) | (((s >> 8) & RB) * a & 0xFF00FF00UL)); }) return 1;
+            case 4: EACHS(a = 255 - a; if (!a) d[i] = s; else { DWORD q = d[i]; a += a >> 7; d[i] = adds(s, MULRB(q, a) | (((q >> 8) & RB) * a & 0xFF00FF00UL)); }) return 1;
+            case 5: EACHS(if ((s & keep) != keep) d[i] = mul4(d[i], s);) return 1;
+            case 6: EACHS(if (s & keep) d[i] = mul4(d[i], ~s);) return 1;
+            }
+            return 0;
+        }
+        k = rowkind(l, V); if (k == 2 && r->blend) return 1;
         if (r->fast == 2 || c == 0xFFFFFFFFUL) {
             if (!r->blend || k == 1) {
                 if (l->noa && !r->rtnoa) for (i = 0; i < n; i++) d[i] = p[i] | 0xFF000000UL; else memcpy(d, p, n * 4);
@@ -784,8 +799,8 @@ void rx_ras_begin(RXRS *r)
     r->na = n;
     /* the plain cases of fastrow() */
     r->fast = 0;
-    if (r->rt32 && r->nst <= 1 && !r->fog && !r->spec && r->as < 0 && r->blend <= 1 && r->cwm == 0xFFFFFFFFUL && !(r->zb && (r->ztest || r->stencil || r->zwrite)) &&
-        (!r->atest || r->atest == 8 || (r->blend == 1 && ((r->atest == 7 && r->aref <= 1) || (r->atest == 5 && r->aref == 0))))) {
+    if (r->rt32 && r->nst <= 1 && !r->fog && !r->spec && r->as < 0 && r->blend <= 6 && r->cwm == 0xFFFFFFFFUL && !(r->zb && (r->ztest || r->stencil || r->zwrite)) &&
+        (!r->atest || r->atest == 8 || (r->blend && ((r->atest == 7 && r->aref == 1) || (r->atest == 5 && r->aref == 0))))) {
         const RXSTG *t = &r->s[0]; int a1 = (int)t->ca[1], a2 = (int)t->ca[2], op = r->nst ? t->cop : 3;       /* arguments: 0 diffuse, 1 current (the same in the first stage), 2 texture */
         if (!r->nst) r->fast = 1;
         else if (t->same && !t->temp) {
