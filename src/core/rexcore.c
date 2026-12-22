@@ -1156,6 +1156,7 @@ __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID re
 }
 
 static void crash_init(void);   /* below: the crash report of REX_TRACE */
+static void front_self(void);   /* below: the first window of a program that another one started */
 static void hang_init(void);    /* below: the hang report of REX_HANGDUMP */
 static void hang_note_thread(void);
 static DWORD g_hangsec;         /* REX_HANGDUMP seconds (0: off) */
@@ -1410,6 +1411,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         crash_init();
         hang_init();
         first_init();
+        front_self();
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
@@ -1893,7 +1895,7 @@ static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
  * Windows NT 3.x: there a new process's first window stayed behind the
  * window that started it (7-Zip File Manager's "Add to Archive" - 7zG.exe -
  * opened behind it on NT 3.1).  REXLDR does the same for what it starts. */
-typedef struct { HANDLE proc; DWORD pid; HWND found; } FRONT1;
+typedef struct { HANDLE proc, par; DWORD pid; HWND found; } FRONT1;
 static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
 {
     FRONT1 *f = (FRONT1 *)l; DWORD pid = 0;
@@ -1907,13 +1909,46 @@ static DWORD WINAPI front_thread(LPVOID p)
     FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
     while (GetTickCount() - t0 < 120000) {       /* (preparing its files can take a program this long on NT 3.1) */
-        if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
+        if (!f->proc) Sleep(200);
+        else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
         EnumWindows(front_enum1, (LPARAM)f);
         if (f->found) { if (sfw) sfw(f->found); BringWindowToTop(f->found); break; }
     }
-    CloseHandle(f->proc);
+    if (f->proc) CloseHandle(f->proc);
     HeapFree(GetProcessHeap(), 0, f);
     return 0;
+}
+/* The program that started this one may be gone before the first window is
+ * there: an InstallShield 5 SETUP.EXE shows its picture, starts the engine
+ * (_INS5576._MP) and ends; the engine's window then lay behind Program Manager
+ * (the GTA 2 demo's set-up on NT 3.1).  A prepared program leaves its number in
+ * REX_PAR for those it starts; when it ends and this one, a program with
+ * windows, has none yet, this one looks after its first window itself. */
+static DWORD WINAPI front_orphan(LPVOID p)
+{
+    FRONT1 *f = (FRONT1 *)p;
+    if (f->par) {
+        DWORD w = WaitForSingleObject(f->par, 120000);
+        CloseHandle(f->par);
+        EnumWindows(front_enum1, (LPARAM)f);
+        if (w != WAIT_OBJECT_0 || f->found) { HeapFree(GetProcessHeap(), 0, f); return 0; }
+    }
+    return front_thread(f);
+}
+static void front_self(void)
+{
+    BYTE *b = (BYTE *)GetModuleHandleA(NULL); char v[12], me[12]; const char *q; FRONT1 *f; DWORD n, tid, par = 0; HANDLE t;
+    if (!nt3x()) return;
+    n = GetEnvironmentVariableA("REX_PAR", v, sizeof v);
+    wsprintfA(me, "%lu", GetCurrentProcessId()); SetEnvironmentVariableA("REX_PAR", me);
+    if (!n || n >= sizeof v || !b) return;
+    if (((IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_WINDOWS_GUI) return;
+    f = (FRONT1 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *f);
+    if (!f) return;
+    for (q = v; *q >= '0' && *q <= '9'; q++) par = par * 10 + (DWORD)(*q - '0');
+    f->pid = GetCurrentProcessId(); f->par = OpenProcess(SYNCHRONIZE, FALSE, par);
+    t = CreateThread(NULL, 0, front_orphan, f, 0, &tid);
+    if (t) CloseHandle(t); else { if (f->par) CloseHandle(f->par); HeapFree(GetProcessHeap(), 0, f); }
 }
 static void front_child(const PROCESS_INFORMATION *pi)
 {
@@ -3844,13 +3879,14 @@ static HMENU class_menu(HINSTANCE inst, const void *cls, BOOL wide)
  * such an edge has no frame at all there - white on a white dialog
  * (measured: PuTTY's configuration dialog on NT 3.51 showed no host name
  * field and no saved-sessions list).  A child window gets WS_BORDER instead. */
-/* a check box or radio button with BS_MULTILINE: NT 3.x draws one line (REXSHIM's RexMultiLineButton) */
-static void ml_button(HWND w, DWORD st)
+/* BS_MULTILINE, BS_PUSHLIKE, BS_BITMAP, BS_ICON are Windows 95's (REXSHIM's RexMultiLineButton, shimapi85.c) */
+static void ml_button(HWND w, DWORD st, const void *cls, int wide)
 {
     typedef BOOL (WINAPI *P)(HWND);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || !(st & 0x2000) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || !(st & 0x30C0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if ((ULONG_PTR)cls >= 0x10000UL && ((wide ? *(const WCHAR *)cls : *(const char *)cls) | 0x20) != 'b') return;      /* the bits mean other things to other classes */
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -3957,7 +3993,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { ml_button(r, st); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return r;
         }
     }
@@ -3980,7 +4016,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { ml_button(r, st); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return r;
         }
     }
