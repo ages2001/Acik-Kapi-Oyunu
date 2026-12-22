@@ -156,7 +156,7 @@ static int rexh_fback(const char *fn)
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
- * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi214.c) */
 static int rexh_env(const char *fn)
 {
     DWORD v = GetVersion();
@@ -277,8 +277,8 @@ static int rexh_devpath(const char *fn)
         "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW", "RemoveDirectoryW",
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
-        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW",
-        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetVolumeInformationA",
+        "GetDriveTypeW", "GetDriveTypeA", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
@@ -823,6 +823,13 @@ static int rexh_regset(const char *fn)
     if (fn[0] != 'R' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "RegSetValueExA") || !rexl_ncmp(fn, "RegSetValueExW");
 }
+/* A joystick's description in the larger structure of Windows 95, on Windows NT 3.x (shimapi124.c). */
+static int rexh_joy(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (fn[0] != 'j' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "joyGetDevCapsA") || !rexl_ncmp(fn, "joyGetDevCapsW");
+}
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
 static int rexh_filedlg(const char *fn)
@@ -883,6 +890,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (rexh_str(fn)) return 1;
     if (rexh_regset(fn)) return 1;
+    if (rexh_joy(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;

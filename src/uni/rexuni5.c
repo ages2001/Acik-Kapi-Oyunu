@@ -19,6 +19,7 @@
  */
 #include <windows.h>
 #include <string.h>
+#include "unifit.h"
 #include "rex.h"
 #include "rexlegacy.h"
 #include "unimsg.h"
@@ -28,7 +29,7 @@
 static void a2w5(const char *a, LPWSTR w, int cch)
 { if (w && cch > 0 && !MultiByteToWideChar(CP_ACP, 0, a ? a : "", -1, w, cch)) w[0] = 0; }
 static void w2a5(LPCWSTR w, char *a, int cb)
-{ if (a && cb > 0 && !WideCharToMultiByte(CP_ACP, 0, w ? w : L"", -1, a, cb, NULL, NULL)) a[0] = 0; }
+{ if (a && cb > 0 && !rexu_fit_a(w ? w : L"", -1, a, cb)) a[0] = 0; }
 
 #define TEXTCB_W ((LPWSTR)(LONG_PTR)-1)          /* LPSTR_TEXTCALLBACKW */
 
@@ -142,7 +143,7 @@ int rexu5_ctl(UCALL call, void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp, LRESU
         if (m == 0x044D && HIWORD(lp)) {           /* TB_ADDSTRINGW (string list) */
             char b[2048]; LPCWSTR w = (LPCWSTR)lp; int o = 0;
             while (*w && o < (int)sizeof b - 2) {
-                int n = WideCharToMultiByte(CP_ACP, 0, w, -1, b + o, sizeof b - o - 1, NULL, NULL);
+                int n = rexu_fit_a(w, -1, b + o, sizeof b - o - 1);
                 if (n <= 0) break;
                 o += n; w += lstrlenW(w) + 1;
             }

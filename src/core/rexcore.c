@@ -22,6 +22,7 @@
 #include "rexpid.h"
 #include "rexppid.h"
 #include "rexlegacy.h"
+#include "rexclass.h"
 #include "rexwdir.h"
 #include "rexini.h"
 #include "rexstr.h"
@@ -217,7 +218,7 @@ static BOOL WINAPI my_GetVersionExA(LPOSVERSIONINFOA vi)
     BOOL r = FALSE; DWORD want;
     if (!vi) return FALSE;
     want = vi->dwOSVersionInfoSize;
-    if (want < sizeof(OSVERSIONINFOA)) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if (want != sizeof(OSVERSIONINFOA) && want != sizeof(OSVERSIONINFOA) + 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }   /* (no other size, as later systems have it) */
     if (p_GetVersionExA) r = p_GetVersionExA(vi);
     if (!r) {
         OSVERSIONINFOA a;
@@ -235,7 +236,7 @@ static BOOL WINAPI my_GetVersionExW(LPOSVERSIONINFOW vi)
     BOOL r = FALSE; DWORD want;
     if (!vi) return FALSE;
     want = vi->dwOSVersionInfoSize;
-    if (want < sizeof(OSVERSIONINFOW)) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if (want != sizeof(OSVERSIONINFOW) && want != sizeof(OSVERSIONINFOW) + 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
     if (!(GetVersion() & 0x80000000UL) && p_GetVersionExW) r = p_GetVersionExW(vi);
     if (!r) {
         OSVERSIONINFOA a; int i;
@@ -2476,6 +2477,8 @@ static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd)
  * REXSHIM where SHELL32 lacks it. */
 typedef struct { DWORD cb, mask; HWND hwnd; LPCWSTR verb, file, params, dir; } REX_SEIW;
 typedef struct { DWORD cb, mask; HWND hwnd; LPCSTR verb, file, params, dir; } REX_SEIA;
+typedef struct { REX_SEIW w; int show; HINSTANCE inst; void *idl; LPCWSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIWX;       /* SHELLEXECUTEINFO */
+typedef struct { REX_SEIA a; int show; HINSTANCE inst; void *idl; LPCSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIAX;
 static int has_dir_a(LPCSTR p);
 static int verb_runs_a(LPCSTR v) { return !v || !v[0] || !lstrcmpiA(v, "open") || !lstrcmpiA(v, "runas"); }
 static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
@@ -2558,6 +2561,48 @@ static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
     if (a) HeapFree(GetProcessHeap(), 0, a);
     if (p) HeapFree(GetProcessHeap(), 0, p);
 }
+/* An address ("https://...") or a file the system's SHELL32 has no program for:
+ * NT 3.x's knows no addresses, and nothing of the user's own classes and
+ * default programs.  REXSHIM names the command (shimapi192.c); it is started
+ * here, so the program is prepared like every other. */
+static int open_class(LPCSTR verb, LPCSTR file, LPCSTR dir, INT show, HANDLE *proc)
+{
+    typedef int (WINAPI *P)(LPCSTR, LPSTR, int);
+    static P cmdof; char *c; STARTUPINFOA si; PROCESS_INFORMATION pi; int r = 0;
+    if (!file || !file[0] || !verb_runs_a(verb) || !rexl_pre2k()) return 0;
+    if (!cmdof) { if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); if (g_shim) cmdof = (P)p_GetProcAddress(g_shim, "RexOpenCommand"); }
+    if (!cmdof || !(c = (char *)HeapAlloc(GetProcessHeap(), 0, 4096))) return 0;
+    if (cmdof(file, c, 4096)) {
+        memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)show;
+        if (rexc_CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, dir && dir[0] ? dir : NULL, &si, &pi)) {
+            r = 1; CloseHandle(pi.hThread);
+            if (proc) *proc = pi.hProcess; else CloseHandle(pi.hProcess);
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, c);
+    return r;
+}
+static int open_class_w(LPCWSTR verb, LPCWSTR file, LPCWSTR dir, INT show, HANDLE *proc)
+{
+    char v[32], d[MAX_PATH], *f; int r = 0;
+    if (!file || !file[0]) return 0;
+    v[0] = d[0] = 0;
+    if (verb) { WideCharToMultiByte(CP_ACP, 0, verb, -1, v, sizeof v, NULL, NULL); v[sizeof v - 1] = 0; }
+    if (dir) { WideCharToMultiByte(CP_ACP, 0, dir, -1, d, sizeof d, NULL, NULL); d[sizeof d - 1] = 0; }
+    f = (char *)HeapAlloc(GetProcessHeap(), 0, 2600);
+    if (f && WideCharToMultiByte(CP_ACP, 0, file, -1, f, 2600, NULL, NULL)) r = open_class(v, f, d, show, proc);
+    if (f) HeapFree(GetProcessHeap(), 0, f);
+    return r;
+}
+/* ShellExecuteEx failed: the same for its structure */
+static BOOL open_ex(DWORD mask, INT show, HINSTANCE *inst, HANDLE *proc, LPCSTR va, LPCSTR fa, LPCSTR da, LPCWSTR vw, LPCWSTR fw, LPCWSTR dw)
+{
+    DWORD le = GetLastError(); HANDLE p = NULL;
+    if (!(fw ? open_class_w(vw, fw, dw, show, mask & 0x40 ? &p : NULL) : open_class(va, fa, da, show, mask & 0x40 ? &p : NULL))) { SetLastError(le); return FALSE; }
+    *inst = (HINSTANCE)(ULONG_PTR)42;
+    if (mask & 0x40) *proc = p;
+    return TRUE;
+}
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
@@ -2571,6 +2616,7 @@ BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
             LPCWSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_w(b, &e->file, &e->dir, &e->params);
             r = real(e);
+            if (!r && e->cb >= sizeof(REX_SEIWX)) { REX_SEIWX *x = (REX_SEIWX *)e; r = open_ex(e->mask, x->show, &x->inst, &x->proc, NULL, NULL, NULL, e->verb, e->file, e->dir); }
             e->file = f; e->dir = d; e->params = p;
             { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
             return r;
@@ -2591,6 +2637,7 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
             LPCSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_a(b, &e->file, &e->dir, &e->params);
             r = real(e);
+            if (!r && e->cb >= sizeof(REX_SEIAX)) { REX_SEIAX *x = (REX_SEIAX *)e; r = open_ex(e->mask, x->show, &x->inst, &x->proc, e->verb, e->file, e->dir, NULL, NULL, NULL); }
             e->file = f; e->dir = d; e->params = p;
             { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
             return r;
@@ -2609,6 +2656,7 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
         SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); LPCWSTR f0 = file; HINSTANCE r;
         if (b) shl_w(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
+        if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class_w(verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
         file = f0;
         if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
         if ((INT_PTR)r <= 32) {
@@ -2630,6 +2678,7 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
         SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); HINSTANCE r;
         if (b) shl_a(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
+        if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class(verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
         if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
         return r;
     }
@@ -3736,7 +3785,7 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
         else {
             unsigned off = 0; DWORD pair = 0;
             OUT7('+');
-            while (i < n && !plain7(s[i])) {
+            while (i < n && !plain7(s[i]) && s[i] != '+') {                        /* (a "+" ends it: "+-" outside) */
                 pair = (pair << 16) | s[i]; off += 16; i++;
                 while (off >= 6) { off -= 6; OUT7(B[(pair >> off) & 0x3F]); }
             }
@@ -3761,7 +3810,10 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_mb2w) return 0;
-    if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }           /* (NT 3.1: ERROR_INVALID_PARAMETER) */
+    if (fl & ~0xFUL) {                                                          /* (NT 3.1: ERROR_INVALID_PARAMETER) */
+        SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_mb2w(cp, 0, "a", 1, NULL, 0) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
+        return 0;
+    }
     {
         /* MB_ERR_INVALID_CHARS (8) arrived with NT 3.5 / 95: Windows NT 3.1
          * rejects any flag above 7 with ERROR_INVALID_PARAMETER, which the
@@ -3792,7 +3844,10 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_w2mb) return 0;
-    if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }         /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
+    if (fl & ~0x6F0UL) {                                                        /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
+        SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_w2mb(cp, 0, L"a", 1, NULL, 0, NULL, NULL) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
+        return 0;
+    }
     {
         /* WC_NO_BEST_FIT_CHARS (0x400, 98 / 2000) and WC_ERR_INVALID_CHARS
          * (0x80, Vista) are refused by older hosts: retry without them. */
@@ -4618,11 +4673,20 @@ static const void *nt9_name(HKEY k, const void *sub, int wide, WCHAR *o, int cap
     return o;
 #undef NT9_CH
 }
+/* HKEY_CLASSES_ROOT with the user's classes over the computer's (rexclass.h); r0: what the system said */
+static LONG user_class(LONG r0, HKEY k, const void *sub, int wide, REGSAM sam, PHKEY out)
+{
+    char a[400];
+    if (k != HKEY_CLASSES_ROOT || !sub || !out || !rexl_pre2k()) return r0;
+    if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a, sizeof a, NULL, NULL)) return r0; sub = a; }
+    return rexl_user_class(r0, (const char *)sub, sam & ~RX_WOW64_KEYS, out);
+}
 static LONG reg_create(REX_RCK real, HKEY k, const void *sub, int wide, DWORD res, void *cls, DWORD opt, REGSAM sam,
                        LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 {
     DWORD dd; WCHAR nb[512];
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (user_class(ERROR_FILE_NOT_FOUND, k, sub, wide, sam, out) == ERROR_SUCCESS) { if (disp) *disp = REG_OPENED_EXISTING_KEY; return ERROR_SUCCESS; }
     if (pre_xp()) sam &= ~RX_WOW64_KEYS;
     if (!disp && nt3_host()) disp = &dd;
     return real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
@@ -4631,7 +4695,7 @@ static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt,
 {
     WCHAR nb[512];
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return real(k, nt9_name(k, sub, wide, nb, 512), opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out);
+    return user_class(real(k, nt9_name(k, sub, wide, nb, 512), opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, wide, sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }
@@ -4644,9 +4708,9 @@ LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY 
 /* the calls of Windows 3.1, which programs and SHLWAPI still use */
 typedef LONG (WINAPI *REX_RO3)(HKEY, const void *, PHKEY);
 LONG WINAPI rexc_RegOpenKeyW(HKEY k, LPCWSTR sub, PHKEY out)
-{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); return real ? real(k, nt9_name(k, sub, 1, nb, 512), out) : ERROR_CALL_NOT_IMPLEMENTED; }
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); return real ? user_class(real(k, nt9_name(k, sub, 1, nb, 512), out), k, sub, 1, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
 LONG WINAPI rexc_RegOpenKeyA(HKEY k, LPCSTR sub, PHKEY out)
-{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); return real ? real(k, nt9_name(k, sub, 0, nb, 512), out) : ERROR_CALL_NOT_IMPLEMENTED; }
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); return real ? user_class(real(k, nt9_name(k, sub, 0, nb, 512), out), k, sub, 0, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
 
 /* CoCreateInstance: COM classes of newer Windows versions that REXSHIM
  * implements itself (the Vista file dialogs, application associations - see

@@ -117,6 +117,7 @@ ShellExecuteExW                          rexu_ShellExecuteExW
 ExtractIconExW                           rexu_ExtractIconExW
 # batch 4 (rexuni4.c): menus, dialogs, resources, locale, version
 LoadMenuW                                rexu_LoadMenuW
+LoadMenuIndirectW                        rexu_LoadMenuIndirectW
 LoadAcceleratorsW                        rexu_LoadAcceleratorsW
 LoadBitmapW                              rexu_LoadBitmapW
 LoadImageW                               rexu_LoadImageW

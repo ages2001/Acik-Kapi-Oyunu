@@ -225,7 +225,7 @@ static HRESULT WINAPI d_SetTextureStageState(RXDEV *d, DWORD s, DWORD n, DWORD v
 static HRESULT WINAPI d_ValidateDevice(RXDEV *d, DWORD *n) { HRESULT h = rx_validate(d); if (n) *n = 1; return h; }
 static HRESULT WINAPI d_GetInfo(RXDEV *d, DWORD i, void *p, DWORD n) { (void)d; (void)i; (void)p; (void)n; return S_FALSE; }
 static HRESULT WINAPI d_SetPaletteEntries(RXDEV *d, UINT n, const PALETTEENTRY *e) { return rx_setpal(d, n, e); }
-static HRESULT WINAPI d_GetPaletteEntries(RXDEV *d, UINT n, PALETTEENTRY *e) { if (!e || n >= 64 || !d->pals[n]) return BAD; memcpy(e, d->pals[n], 1024); return D3D_OK; }
+static HRESULT WINAPI d_GetPaletteEntries(RXDEV *d, UINT n, PALETTEENTRY *e) { if (!e || n >= (UINT)d->npal || !d->pals[n]) return BAD; memcpy(e, d->pals[n]->e, 1024); return D3D_OK; }
 static HRESULT WINAPI d_SetCurrentTexturePalette(RXDEV *d, UINT n) { return rx_palette(d, n); }
 static HRESULT WINAPI d_GetCurrentTexturePalette(RXDEV *d, UINT *n) { if (!n) return BAD; *n = (UINT)d->curpal; return D3D_OK; }
 

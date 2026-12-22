@@ -202,10 +202,11 @@ REXAPI LPSTR WINAPI rex_lstrcpynA(LPSTR d, LPCSTR s, int n)
     d[i] = 0;
     return d;
 }
+BOOL WINAPI rex_GetCPInfo(UINT cp, LPCPINFO ci);                /* shimapi82.c */
 REXAPI BOOL WINAPI rex_IsDBCSLeadByteEx(UINT cp, BYTE c)
 {
     CPINFO ci; int i;
-    if (!GetCPInfo(cp ? cp : CP_ACP, &ci)) return FALSE;
+    if (!rex_GetCPInfo(cp, &ci)) return FALSE;
     for (i = 0; i < MAX_LEADBYTES && ci.LeadByte[i]; i += 2)
         if (c >= ci.LeadByte[i] && c <= ci.LeadByte[i + 1]) return TRUE;
     return FALSE;
@@ -249,16 +250,6 @@ REXAPI DWORD WINAPI rex_GetCompressedFileSizeW(LPCWSTR path, LPDWORD hi)
     CloseHandle(f);
     return lo;
 }
-REXAPI BOOL WINAPI rex_MoveFileWithProgressW(LPCWSTR a, LPCWSTR b, PVOID prog, PVOID data, DWORD fl)
-{
-    typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, PVOID, PVOID, DWORD);
-    typedef BOOL (WINAPI *PE)(LPCWSTR, LPCWSTR, DWORD);
-    P h = (P)K32("MoveFileWithProgressW"); PE e = (PE)K32("MoveFileExW");
-    (void)prog; (void)data;
-    if (h) return h(a, b, prog, data, fl);
-    if (e) return e(a, b, fl & 0x1F);
-    return MoveFileW(a, b);
-}
 REXAPI HANDLE WINAPI rex_FindFirstFileExA(LPCSTR name, int lvl, LPVOID data, int op, LPVOID filt, DWORD fl)
 {
     typedef HANDLE (WINAPI *P)(LPCSTR, int, LPVOID, int, LPVOID, DWORD);
@@ -277,19 +268,6 @@ REXAPI BOOL WINAPI rex_GetPhysicallyInstalledSystemMemory(ULONGLONG *kb)
     return TRUE;
 }
 REXAPI UINT WINAPI rex_GetSystemWindowsDirectoryW(LPWSTR b, UINT n) { return GetWindowsDirectoryW(b, n); }
-
-/* QueueUserAPC: the native APC, as kernel32 itself queues it */
-REXAPI DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data)
-{
-    typedef DWORD (WINAPI *P)(PAPCFUNC, HANDLE, ULONG_PTR);
-    typedef LONG (WINAPI *PN)(HANDLE, PVOID, PVOID, PVOID, PVOID);
-    P h = (P)K32("QueueUserAPC");
-    PN n = (PN)host12("NTDLL.DLL", "NtQueueApcThread");
-    if (h) return h(fn, th, data);
-    if (n && n(th, (PVOID)fn, (PVOID)data, NULL, NULL) >= 0) return 1;
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return 0;
-}
 
 /* QueueUserWorkItem and the timer queues: shimapi114.c */
 /* Process32First / Next: shimapi29.c (Toolhelp) */
@@ -1251,13 +1229,6 @@ REXAPI BOOL WINAPI rex_TrackMouseEvent(RX12_TME *t)
         GetCursorPos(&g_tme.p0); g_tme.t0 = GetTickCount();
     }
     return TRUE;
-}
-REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
-{
-    typedef DWORD (WINAPI *P)(DWORD, const HANDLE *, DWORD, DWORD, DWORD);
-    P x = (P)U32("MsgWaitForMultipleObjectsEx");
-    if (x) return x(n, h, ms, wake, fl);
-    return MsgWaitForMultipleObjects(n, (HANDLE *)h, (fl & 1) != 0 /* MWMO_WAITALL */, ms, wake);
 }
 /* ---- "\\.\DISPLAY1" ---------------------------------------------------------
  * GetMonitorInfo names a monitor's device "\\.\DISPLAY<n>", and a program
