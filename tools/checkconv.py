@@ -24,6 +24,10 @@ LIBS = "/usr/i686-w64-mingw32/lib"
 # cdecl in the SDK headers (WINAPIV), on every Windows
 VARARGS = {"ShellMessageBoxA", "ShellMessageBoxW", "TraceMessage"}
 
+# where the import library is wrong: rtutils.h declares four arguments, and
+# MDIINK.DLL of Office 2007 pushes four and leaves them to the function
+CORRECT = {"TraceVprintfExA": 16, "TraceVprintfExW": 16}
+
 
 def expected():
     std, cd = {}, set()
@@ -67,7 +71,7 @@ def main():
             if sym not in have:
                 continue
             n = have[sym]
-            if name in VARARGS and n < 0:
+            if (name in VARARGS and n < 0) or CORRECT.get(name) == n:
                 continue
             if name in std and n not in std[name]:
                 print("%s: %s is %s, the system's takes %s bytes" % (tag, name, "cdecl" if n < 0 else "stdcall@%d" % n, "/".join(map(str, sorted(std[name])))))

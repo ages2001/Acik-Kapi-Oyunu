@@ -1915,10 +1915,8 @@ glu32.dll      gluTessNormal                                no prototype in the 
 glu32.dll      gluTessProperty                              no prototype in the headers
 glu32.dll      gluTessVertex                                no prototype in the headers
 glu32.dll      gluUnProject                                 no prototype in the headers
-hid.dll        HidD_GetHidGuid                              returns void
 hid.dll        HidD_Hello                                   no prototype in the headers
 hid.dll        HidP_MaxDataListLength                       int-like result, no uniform convention
-hid.dll        HidP_MaxUsageListLength                      int-like result, no uniform convention
 imm32.dll      CtfImmDispatchDefImeMessage                  no prototype in the headers
 imm32.dll      CtfImmGenerateMessage                        no prototype in the headers
 imm32.dll      CtfImmGetCompatibleKeyboardLayout            no prototype in the headers
@@ -3276,8 +3274,6 @@ netapi32.dll   DsDeregisterDnsHostRecordsW                  no prototype in the 
 netapi32.dll   DsEnumerateDomainTrustsA                     no prototype in the headers
 netapi32.dll   DsEnumerateDomainTrustsW                     no prototype in the headers
 netapi32.dll   DsGetDcCloseW                                no prototype in the headers
-netapi32.dll   DsGetDcNameA                                 no prototype in the headers
-netapi32.dll   DsGetDcNameW                                 no prototype in the headers
 netapi32.dll   DsGetDcNameWithAccountA                      no prototype in the headers
 netapi32.dll   DsGetDcNameWithAccountW                      no prototype in the headers
 netapi32.dll   DsGetDcNextA                                 no prototype in the headers
@@ -3287,8 +3283,6 @@ netapi32.dll   DsGetDcOpenW                                 no prototype in the 
 netapi32.dll   DsGetDcSiteCoverageA                         no prototype in the headers
 netapi32.dll   DsGetDcSiteCoverageW                         no prototype in the headers
 netapi32.dll   DsGetForestTrustInformationW                 no prototype in the headers
-netapi32.dll   DsGetSiteNameA                               no prototype in the headers
-netapi32.dll   DsGetSiteNameW                               no prototype in the headers
 netapi32.dll   DsMergeForestTrustInformationW               no prototype in the headers
 netapi32.dll   DsRoleAbortDownlevelServerUpgrade            no prototype in the headers
 netapi32.dll   DsRoleCancel                                 no prototype in the headers
@@ -3522,14 +3516,10 @@ netapi32.dll   RxNetServerEnum                              no prototype in the 
 netapi32.dll   RxNetUserPasswordSet                         no prototype in the headers
 ntdsapi.dll    DsAddSidHistoryA                             no prototype in the headers
 ntdsapi.dll    DsAddSidHistoryW                             no prototype in the headers
-ntdsapi.dll    DsBindA                                      no prototype in the headers
 ntdsapi.dll    DsBindByInstanceA                            no prototype in the headers
 ntdsapi.dll    DsBindByInstanceW                            no prototype in the headers
 ntdsapi.dll    DsBindToISTGA                                no prototype in the headers
 ntdsapi.dll    DsBindToISTGW                                no prototype in the headers
-ntdsapi.dll    DsBindW                                      no prototype in the headers
-ntdsapi.dll    DsBindWithCredA                              no prototype in the headers
-ntdsapi.dll    DsBindWithCredW                              no prototype in the headers
 ntdsapi.dll    DsBindWithSpnA                               no prototype in the headers
 ntdsapi.dll    DsBindWithSpnExA                             no prototype in the headers
 ntdsapi.dll    DsBindWithSpnExW                             no prototype in the headers
@@ -3537,8 +3527,6 @@ ntdsapi.dll    DsBindWithSpnW                               no prototype in the 
 ntdsapi.dll    DsBindingSetTimeout                          no prototype in the headers
 ntdsapi.dll    DsClientMakeSpnForTargetServerA              no prototype in the headers
 ntdsapi.dll    DsClientMakeSpnForTargetServerW              no prototype in the headers
-ntdsapi.dll    DsCrackNamesA                                no prototype in the headers
-ntdsapi.dll    DsCrackNamesW                                no prototype in the headers
 ntdsapi.dll    DsCrackSpn2A                                 no prototype in the headers
 ntdsapi.dll    DsCrackSpn2W                                 no prototype in the headers
 ntdsapi.dll    DsCrackSpn3W                                 no prototype in the headers
@@ -3549,8 +3537,6 @@ ntdsapi.dll    DsCrackUnquotedMangledRdnW                   no prototype in the 
 ntdsapi.dll    DsFinishDemotionW                            no prototype in the headers
 ntdsapi.dll    DsFreeDomainControllerInfoA                  no prototype in the headers
 ntdsapi.dll    DsFreeDomainControllerInfoW                  no prototype in the headers
-ntdsapi.dll    DsFreeNameResultA                            no prototype in the headers
-ntdsapi.dll    DsFreeNameResultW                            no prototype in the headers
 ntdsapi.dll    DsFreePasswordCredentials                    no prototype in the headers
 ntdsapi.dll    DsFreeSchemaGuidMapA                         no prototype in the headers
 ntdsapi.dll    DsFreeSchemaGuidMapW                         no prototype in the headers
@@ -3586,8 +3572,6 @@ ntdsapi.dll    DsListSitesW                                 no prototype in the 
 ntdsapi.dll    DsLogEntry                                   no prototype in the headers
 ntdsapi.dll    DsMakePasswordCredentialsA                   no prototype in the headers
 ntdsapi.dll    DsMakePasswordCredentialsW                   no prototype in the headers
-ntdsapi.dll    DsMakeSpnA                                   no prototype in the headers
-ntdsapi.dll    DsMakeSpnW                                   no prototype in the headers
 ntdsapi.dll    DsMapSchemaGuidsA                            no prototype in the headers
 ntdsapi.dll    DsMapSchemaGuidsW                            no prototype in the headers
 ntdsapi.dll    DsQuerySitesByCostA                          no prototype in the headers
@@ -3618,10 +3602,6 @@ ntdsapi.dll    DsReplicaUpdateRefsA                         no prototype in the 
 ntdsapi.dll    DsReplicaUpdateRefsW                         no prototype in the headers
 ntdsapi.dll    DsReplicaVerifyObjectsA                      no prototype in the headers
 ntdsapi.dll    DsReplicaVerifyObjectsW                      no prototype in the headers
-ntdsapi.dll    DsServerRegisterSpnA                         no prototype in the headers
-ntdsapi.dll    DsServerRegisterSpnW                         no prototype in the headers
-ntdsapi.dll    DsUnBindA                                    no prototype in the headers
-ntdsapi.dll    DsUnBindW                                    no prototype in the headers
 ntdsapi.dll    DsUnquoteRdnValueA                           no prototype in the headers
 ntdsapi.dll    DsUnquoteRdnValueW                           no prototype in the headers
 ntdsapi.dll    DsWriteAccountSpnA                           no prototype in the headers
