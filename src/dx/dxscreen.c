@@ -36,7 +36,7 @@ static struct {
     BYTE *pat;                                   /* [4096][16]: 4 bpp */
     HPALETTE hp; DWORD key[256]; int nkey; BYTE map[256]; int mapped;
     BYTE *t4; DWORD lpal[256];                   /* [16][256]: 4 bpp, a palette's colours at the 16 places; that palette */
-    struct RXKEY k; BYTE *prev; int prevok; DWORD whole;      /* the picture that buf holds; when all of it was last put on the screen */
+    struct RXKEY k; BYTE *prev; int prevok; DWORD whole, cost;      /* the picture that buf holds; when all of it was last put on the screen and how long that took */
     UINT_PTR later;                              /* a timer for the rest is running */
 } S;
 static CRITICAL_SECTION g_cs; static LONG g_csi;
@@ -70,11 +70,14 @@ static void lut_channel(WORD *l, int levels, int mul)      /* l[16][256]: level 
 /* The 16 colours, mixed.  What the eye gets from a pattern is the average of
  * the light, not of the numbers, so the mixing is done on a curve (1.6: half
  * way between the numbers and a monitor's 2.2, because a picture that is scaled
- * once more - a virtual machine's window - is averaged by the numbers).  A
+ * once more - a virtual machine's window - is averaged by the numbers).  Below
+ * 160 the curve is a straight line: with the power down to 0 a dark scene came
+ * out at half its brightness (a level of GTA 2 at dusk: 45 45 10 became 23 20
+ * 17, now 39 38 24) and small parts of a colour were lost (gold became red).  A
  * colour far from the wanted one costs extra, which keeps the patterns quiet.
  * Windows NT 3.1's VGA driver shows other dark colours than it reports (seen in
  * the screen's own palette registers: "808000" is A8A857, "800000" is A80057). */
-static int curve(int v) { return v <= 0 ? 0 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
+static int curve(int v) { return v <= 0 ? 0 : v < 160 ? curve(160) * v / 160 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
 static void init_palette16(HDC dc)
 {
     PALETTEENTRY pe[16]; int i, k, n, c, lum[16], q[16][3], lv[16], at[16]; long pen[16]; BYTE cell[16][3];
@@ -240,7 +243,8 @@ static DWORD l8(DWORD a, DWORD b, DWORD f)       /* a + (b - a) * f/256, four ch
 }
 /* The picture im (its part src) into window w (dst, or all of it).  Only the
  * pixels that differ from the last picture are converted, and only that part
- * is copied to the screen - all of it four times a second, by a timer when no
+ * is copied to the screen - all of it up to four times a second (as often as
+ * takes no more than a ninth of the time), by a timer when no
  * more frames come (the window may have been covered).  part: nothing outside
  * of these pixels has changed; NULL: look everywhere.
  * Scaled by whole numbers the picture stays sharp, otherwise it is filtered. */
@@ -326,8 +330,8 @@ void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWO
     }
     now = GetTickCount();
     if (cx1 > cx0) SetBitmapBits(S.bm, (DWORD)S.rowb * (cy1 - y0), S.buf);
-    if (!S.prevok || S.bpp == 8 || now - S.whole > 250) {
-        BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY); S.whole = now;
+    if (!S.prevok || S.bpp == 8 || now - S.whole > 250 + 8 * S.cost) {
+        BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY); GdiFlush(); S.whole = GetTickCount(); S.cost = S.whole - now;
         if ((flags & RXS_STRETCH) && w) {                      /* what the picture leaves of the window: black */
             if (y0 > cl.top) PatBlt(dc, 0, 0, cl.right, y0, BLACKNESS);
             if (y1 < cl.bottom) PatBlt(dc, 0, y1, cl.right, cl.bottom - y1, BLACKNESS);

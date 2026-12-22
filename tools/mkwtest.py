@@ -242,6 +242,7 @@ START = r"""
 int main(int, char **); int CDECL __getmainargs(int *, char ***, char ***, int, int *); void CDECL exit(int);
 struct f_iob { char *p; int n; char *b; int f, h, c, s; char *t; }; extern struct f_iob __declspec(dllimport) _iob[];
 void *CDECL __acrt_iob_func(unsigned i) { return &_iob[i]; }
+long long CDECL llabs(long long v) { return v < 0 ? -v : v; }
 /* the strings of Wine's debug macros; its log lines go nowhere */
 const char *CDECL __wine_dbg_strdup(const char *s)
 { static char b[32][400]; static LONG n; char *d = b[InterlockedIncrement(&n) & 31]; int i; for (i = 0; i < 399 && s[i]; i++) d[i] = s[i]; d[i] = 0; return d; }

@@ -5,6 +5,8 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
   read that is going on.
 * filtergraph.c: a filter that renders only a part of a file is taken when no other one renders all
   of it; VFW_S_AUDIO_NOT_RENDERED and VFW_S_VIDEO_NOT_RENDERED say what is missing.
+  Run() after a jump waits until every renderer has its first sample; the position does not count
+  the 200 ms before the start, nor the time before the first pause twice.
 * videorenderer.c, window.c: pictures by src/wine/quartz_screen.c; the window paints itself
   (WM_PAINT: the last picture, the border colour around it), hides the pointer, tells its restored
   place; full screen keeps the proportions and goes back to the old place; its class has the name
@@ -12,8 +14,56 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 * dsoundrender.c: the buffer is filled while the graph is paused, places in it are 64-bit numbers, the
   end is told when the last sample has been heard (a sound shorter than the buffer was cut off), a
   pause loses nothing.
+* avidec.c: pictures before the place of a jump, and those before a key frame, are not passed on (as
+  Windows does).
 * systemclock.c: single milliseconds; the audio renderer's clock goes with its sound.
 
+--- a/avidec.c
++++ b/avidec.c
+@@ -51,6 +51,7 @@
+ 
+     CRITICAL_SECTION late_cs;
+     REFERENCE_TIME late;
++    BOOL need_key;
+ };
+ 
+ static const BITMAPINFOHEADER *get_bitmap_header(const AM_MEDIA_TYPE *mt)
+@@ -328,6 +329,18 @@
+         return E_FAIL;
+     }
+ 
++    /* RetroExtender: (as Windows) after a jump the pictures begin with a key
++     * frame, and those before the place it went to stay here */
++    if (IMediaSample_IsSyncPoint(pSample) == S_OK)
++        This->need_key = FALSE;
++    else if (IMediaSample_IsDiscontinuity(pSample) == S_OK)
++        This->need_key = TRUE;
++    if (This->need_key)
++    {
++        IMediaSample_Release(pOutSample);
++        return S_OK;
++    }
++
+     if (IMediaSample_IsPreroll(pSample) == S_OK)
+         flags |= ICDECOMPRESS_PREROLL;
+     if (IMediaSample_IsSyncPoint(pSample) != S_OK)
+@@ -356,7 +369,7 @@
+         ERR("Failed to decompress, error %Id.\n", res);
+ 
+     /* Drop sample if it's intended to be dropped */
+-    if (flags & ICDECOMPRESS_HURRYUP) {
++    if (flags & (ICDECOMPRESS_HURRYUP | ICDECOMPRESS_PREROLL)) {
+         IMediaSample_Release(pOutSample);
+         return S_OK;
+     }
+@@ -751,6 +764,7 @@
+     EnterCriticalSection(&filter->late_cs);
+     filter->late = -1;
+     LeaveCriticalSection(&filter->late_cs);
++    filter->need_key = FALSE;
+ 
+     if ((res = begin_decompress(filter)))
+         return E_FAIL;
 --- a/dsoundrender.c
 +++ b/dsoundrender.c
 @@ -59,12 +59,18 @@
@@ -33,11 +83,11 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +    REFERENCE_TIME map_time;                /* ... belongs to this time of the stream */
 +    REFERENCE_TIME paused_at;               /* the stream's time while it is not running */
 +    BOOL mapped, playing, play_pending, own_clock, fresh;
-+    DWORD last_ticks, underruns;
++    DWORD last_ticks, pending_since, underruns;
  
      LONG volume;
      LONG pan;
-@@ -90,168 +96,193 @@
+@@ -90,167 +96,200 @@
      return CONTAINING_RECORD(iface, struct dsound_render, IAMDirectSound_iface);
  }
  
@@ -193,12 +243,10 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +/* the clock of the graph is ours: it goes with the sound */
 +static void follow_sound(struct dsound_render *filter)
 +{
-+    REFERENCE_TIME now, sound;
-+
-+    if (!filter->mapped || !filter->playing || !filter->own_clock || !get_stream_time(filter, &now))
++    if (!filter->mapped || !filter->playing || !filter->own_clock)
 +        return;
-+    sound = filter->map_time + time_from_bytes(filter, filter->played - filter->map_pos);
-+    system_clock_follow(filter->system_clock, sound - now, filter->fresh);
++    system_clock_follow(filter->system_clock, filter->stream_start + filter->map_time
++            + time_from_bytes(filter, filter->played - filter->map_pos), filter->fresh);
 +    if (filter->played - filter->play_from > filter->buf_size / 8)      /* (the first blocks of the device are on their way) */
 +        filter->fresh = FALSE;
 +}
@@ -213,24 +261,36 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +        return;
 +    EnterCriticalSection(&filter->render_cs);
 +    if (filter->play_pending && filter->filter.clock)
-     {
--        *ret_writepos = writepos;
--        goto end;
++    {
 +        IReferenceClock_GetTime(filter->filter.clock, &now);
 +        if (now - filter->stream_start < filter->paused_at - 20000)
 +        {
 +            LeaveCriticalSection(&filter->render_cs);
 +            return;
 +        }
-     }
++        /* a quarter of a second of sound first: a slow machine needs it, and
++         * the pictures wait as well when the clock is ours */
++        if (!filter->pending_since)
++            filter->pending_since = timeGetTime() | 1;
++        if (!filter->eos && filter->written - filter->played < filter->buf_size / 4
++                && timeGetTime() - filter->pending_since < 300)
++        {
++            if (filter->own_clock)
++                system_clock_follow(filter->system_clock, filter->stream_start + filter->paused_at, TRUE);
++            LeaveCriticalSection(&filter->render_cs);
++            return;
++        }
++    }
 +    if (filter->play_pending)
-+    {
+     {
+-        *ret_writepos = writepos;
+-        goto end;
 +        filter->play_pending = FALSE;
 +        filter->playing = TRUE;
 +        filter->play_from = filter->played;
 +        filter->last_ticks = timeGetTime();
 +        IDirectSoundBuffer_Play(filter->dsbuffer, 0, 0, DSBPLAY_LOOPING);
-+    }
+     }
 +    LeaveCriticalSection(&filter->render_cs);
 +}
  
@@ -350,12 +410,9 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +        follow_sound(filter);
 +        if (!room)
          {
-+            if (filter->filter.state == State_Paused)
-+                SetEvent(filter->state_event);
              if (!WaitForSingleObject(filter->flush_event, 10))
              {
-                 TRACE("Flush signaled; discarding sample.\n");
-@@ -259,29 +290,32 @@
+@@ -259,28 +298,28 @@
              }
              continue;
          }
@@ -399,13 +456,9 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +        start = -1;
 +        filter->written = pos + size1 + size2;
          size -= size1 + size2;
-+
-+        if (filter->filter.state == State_Paused && filter->written - filter->played >= filter->buf_size / 4)
-+            SetEvent(filter->state_event);
      }
      return S_OK;
- }
-@@ -337,15 +371,11 @@
+@@ -337,15 +376,11 @@
          return hr;
      }
  
@@ -423,7 +476,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  }
  
  static void complete_eos(struct dsound_render *filter)
-@@ -367,8 +397,10 @@
+@@ -367,8 +402,10 @@
  static DWORD WINAPI render_thread_run(void *arg)
  {
      struct dsound_render *filter = arg;
@@ -434,7 +487,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      EnterCriticalSection(&filter->render_cs);
  
-@@ -378,22 +410,53 @@
+@@ -378,22 +415,49 @@
  
          if (filter->eos && (filter->filter.state == State_Stopped || !filter->queued_sample_count))
          {
@@ -478,15 +531,11 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          if (!filter->queued_sample_count)
          {
 -            SleepConditionVariableCS(&filter->render_cv, &filter->render_cs, INFINITE);
-+            /* what has been heard becomes silence also while nothing comes;
-+             * and a graph that brings no more sound before the first picture
-+             * is shown is cued with what there is */
++            /* (what has been heard becomes silence also while nothing comes) */
 +            if (!SleepConditionVariableCS(&filter->render_cv, &filter->render_cs,
 +                    filter->play_pending ? 10 : filter->filter.state == State_Stopped ? INFINITE : 100) && !filter->queued_sample_count
 +                    && !filter->render_thread_shutdown && !filter->eos)
 +            {
-+                if (filter->filter.state == State_Paused && filter->written >= 0)
-+                    SetEvent(filter->state_event);
 +                LeaveCriticalSection(&filter->render_cs);
 +                check_play(filter);
 +                if (filter->playing)
@@ -496,7 +545,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
              continue;
          }
  
-@@ -401,6 +464,7 @@
+@@ -401,6 +465,7 @@
          if (--filter->queued_sample_count)
              memmove(filter->queued_samples, filter->queued_samples + 1,
                      filter->queued_sample_count * sizeof(*filter->queued_samples));
@@ -504,7 +553,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
          LeaveCriticalSection(&filter->render_cs);
  
-@@ -408,6 +472,7 @@
+@@ -408,6 +473,7 @@
          IMediaSample_Release(sample);
  
          EnterCriticalSection(&filter->render_cs);
@@ -512,17 +561,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      }
  
      LeaveCriticalSection(&filter->render_cs);
-@@ -431,9 +496,6 @@
-     if (FAILED(hr = configure_buffer(filter, sample)))
-         return hr;
- 
--    if (filter->filter.state == State_Paused)
--        SetEvent(filter->state_event);
--
-     EnterCriticalSection(&filter->render_cs);
- 
-     if (!array_reserve((void **)&filter->queued_samples, &filter->queued_samples_capacity,
-@@ -489,7 +551,9 @@
+@@ -489,7 +555,9 @@
      buf_desc.dwBufferBytes = filter->buf_size;
      buf_desc.lpwfxFormat = (WAVEFORMATEX *)format;
      hr = IDirectSound8_CreateSoundBuffer(filter->dsound, &buf_desc, &filter->dsbuffer, NULL);
@@ -533,7 +572,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      if (FAILED(hr))
          ERR("Failed to create sound buffer, hr %#lx.\n", hr);
  
-@@ -533,11 +597,12 @@
+@@ -533,11 +601,12 @@
  
      EnterCriticalSection(&filter->render_cs);
      filter->eos = TRUE;
@@ -547,7 +586,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      return S_OK;
  }
  
-@@ -568,19 +633,21 @@
+@@ -568,19 +637,21 @@
          filter->eos = FALSE;
      }
  
@@ -580,7 +619,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      LeaveCriticalSection(&filter->filter.stream_cs);
      return S_OK;
-@@ -662,13 +729,14 @@
+@@ -662,13 +733,14 @@
  {
      struct dsound_render *filter = impl_from_strmbase_filter(iface);
  
@@ -596,7 +635,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      filter->render_thread_shutdown = false;
      if (!(filter->render_thread = CreateThread(NULL, 0, render_thread_run, filter, 0, NULL)))
-@@ -683,14 +751,38 @@
+@@ -683,14 +755,39 @@
      IFilterGraph *graph = filter->filter.graph;
      IMediaEventSink *event_sink;
  
@@ -628,6 +667,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
 +            IUnknown_Release(clock);
 +        }
 +        filter->fresh = TRUE;
++        filter->pending_since = 0;
 +        filter->play_pending = TRUE;
 +    }
 +    LeaveCriticalSection(&filter->render_cs);
@@ -637,7 +677,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
              && SUCCEEDED(IFilterGraph_QueryInterface(graph,
              &IID_IMediaEventSink, (void **)&event_sink)))
      {
-@@ -708,8 +800,20 @@
+@@ -708,8 +805,20 @@
  
      if (filter->sink.pin.peer)
      {
@@ -1011,15 +1051,18 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  static HRESULT WINAPI FileAsyncReader_SyncReadAligned(IAsyncReader *iface, IMediaSample *sample)
  {
      struct async_reader *filter = impl_from_IAsyncReader(iface);
-@@ -847,7 +852,7 @@
+@@ -847,9 +852,9 @@
      if (SUCCEEDED(hr))
      {
          length = BYTES_FROM_MEDIATIME(end_time - start_time);
 -        ret = sync_read(filter->file, BYTES_FROM_MEDIATIME(start_time), length, buffer, &read_len);
 +        ret = sync_read(filter, BYTES_FROM_MEDIATIME(start_time), length, buffer, &read_len);
          if (ret)
-             hr = (read_len == length) ? S_OK : S_FALSE;
+-            hr = (read_len == length) ? S_OK : S_FALSE;
++            hr = (read_len == length || !read_len) ? S_OK : S_FALSE;        /* (nothing: behind the end) */
          else if (GetLastError() == ERROR_HANDLE_EOF)
+             hr = S_OK;
+         else
 @@ -873,7 +878,7 @@
      TRACE("filter %p, offset %s, length %ld, buffer %p.\n",
              filter, wine_dbgstr_longlong(offset), length, buffer);
@@ -1282,13 +1325,74 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
          }
          else
          {
+@@ -1796,11 +1898,14 @@
+     if (!stream_start && graph->refClock)
+     {
+         IReferenceClock_GetTime(graph->refClock, &graph->stream_start);
+-        stream_start = graph->stream_start - graph->stream_elapsed;
+         /* Delay presentation time by 200 ms, to give filters time to
+-         * initialize. */
+-        stream_start += 200 * 10000;
++         * initialize.  RetroExtender: a resumed stream has everything there;
++         * and the position does not count the delay. */
++        graph->stream_start += (graph->stream_elapsed ? 30 : 200) * 10000;
++        stream_start = graph->stream_start - graph->stream_elapsed;
+     }
++    else if (stream_start)
++        graph->stream_start = stream_start + graph->stream_elapsed;
+ 
+     if (SUCCEEDED(IMediaSeeking_GetStopPosition(&graph->IMediaSeeking_iface, &stream_stop)))
+         graph->stream_stop = stream_stop;
+@@ -1925,6 +2030,17 @@
+             return hr;
+         }
+     }
++    else
++    {
++        /* RetroExtender: paused, but not every renderer has its first sample
++         * (after a jump): as from the stopped state.  (The film ran without
++         * pictures until the decoder had come to the new place.) */
++        LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
++        {
++            if (IBaseFilter_GetState(filter->filter, 0, &state) == VFW_S_STATE_INTERMEDIATE)
++                hr = S_FALSE;
++        }
++    }
+ 
+     graph->state = State_Running;
+ 
+@@ -2380,7 +2496,8 @@
+         IReferenceClock_GetTime(graph->refClock, &time);
+         if (time)
+         {
+-            ret += time - graph->stream_start;
++            if (time > graph->stream_start)
++                ret += time - graph->stream_start;
+             if (ret > graph->stream_stop)
+                 ret = graph->stream_stop;
+         }
+@@ -5139,8 +5256,12 @@
+     {
+         REFERENCE_TIME time;
+         IReferenceClock_GetTime(graph->refClock, &time);
+-        graph->stream_elapsed += time - graph->stream_start;
+-        graph->current_pos += graph->stream_elapsed;
++        if (time > graph->stream_start)
++        {
++            /* RetroExtender: (the second pause counted the time before the first one again) */
++            graph->stream_elapsed += time - graph->stream_start;
++            graph->current_pos += time - graph->stream_start;
++        }
+     }
+ 
+     LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
 --- a/quartz_private.h
 +++ b/quartz_private.h
 @@ -64,6 +64,7 @@
  HRESULT mpeg_video_codec_create(IUnknown *outer, IUnknown **out);
  HRESULT mpeg1_splitter_create(IUnknown *outer, IUnknown **out);
  HRESULT system_clock_create(IUnknown *outer, IUnknown **out);
-+void system_clock_follow(IUnknown *iface, REFERENCE_TIME diff, BOOL first);
++void system_clock_follow(IUnknown *iface, REFERENCE_TIME target, BOOL first);
  HRESULT seeking_passthrough_create(IUnknown *outer, IUnknown **out);
  HRESULT video_renderer_create(IUnknown *outer, IUnknown **out);
  HRESULT video_renderer_default_create(IUnknown *outer, IUnknown **out);
@@ -1396,18 +1500,18 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      SystemClockImpl_Unadvise
  };
  
-+/* The sound is diff ahead of the clock (below 0: behind it).  Small
-+ * differences are the sound card's own idea of a second, and the steps in
-+ * which it tells its position: the clock runs a little faster or slower.
-+ * Large ones are gaps in the sound: the clock goes there at once, or stands
-+ * until the sound has come. */
-+void system_clock_follow(IUnknown *iface, REFERENCE_TIME diff, BOOL first)
++/* The clock should show target, says the sound.  Small differences are the
++ * sound card's own idea of a second, and the steps in which it tells its
++ * position: the clock runs a little faster or slower.  Large ones are gaps in
++ * the sound: the clock goes there at once, or stands until the sound has come. */
++void system_clock_follow(IUnknown *iface, REFERENCE_TIME target, BOOL first)
 +{
 +    struct system_clock *clock = impl_from_IUnknown(iface);
 +    DWORD ticks = timeGetTime(), passed;
-+    REFERENCE_TIME step;
++    REFERENCE_TIME step, diff;
 +
 +    EnterCriticalSection(&clock->cs);
++    diff = target - (REFERENCE_TIME)ticks * 10000 - clock->offset;      /* (not from what a standing clock shows) */
 +    passed = min(ticks - clock->last_follow, 200);
 +    if (first || !clock->followed || diff > 2500000 || diff < -2500000)
 +    {
@@ -1487,7 +1591,39 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  }
  
  static void video_renderer_init_stream(struct strmbase_renderer *iface)
-@@ -263,10 +269,19 @@
+@@ -222,13 +228,15 @@
+ {
+     struct video_renderer *filter = impl_from_video_window(iface);
+     const BITMAPINFOHEADER *bih;
+-    size_t image_size;
++    size_t image_size, stride;
+     BYTE *sample_data;
+ 
+     EnterCriticalSection(&filter->renderer.filter.stream_cs);
+ 
+     bih = get_bitmap_header(&filter->renderer.sink.pin.mt);
+-    image_size = bih->biWidth * bih->biHeight * bih->biBitCount / 8;
++    /* RetroExtender: rows of four bytes, and pictures from the top down */
++    stride = ((bih->biWidth * bih->biBitCount + 31) & ~31) / 8;
++    image_size = stride * abs(bih->biHeight);
+ 
+     if (!image)
+     {
+@@ -257,16 +265,32 @@
+ 
+     memcpy(image, bih, sizeof(BITMAPINFOHEADER));
+     IMediaSample_GetPointer(filter->renderer.current_sample, &sample_data);
+-    memcpy((char *)image + sizeof(BITMAPINFOHEADER), sample_data, image_size);
++    if (bih->biHeight < 0)
++    {
++        ((BITMAPINFOHEADER *)image)->biHeight = -bih->biHeight;
++        for (LONG i = 0; i < -bih->biHeight; ++i)
++            memcpy((char *)image + sizeof(BITMAPINFOHEADER) + i * stride, sample_data + image_size - (i + 1) * stride, stride);
++    }
++    else
++        memcpy((char *)image + sizeof(BITMAPINFOHEADER), sample_data, image_size);
+ 
+     LeaveCriticalSection(&filter->renderer.filter.stream_cs);
      return S_OK;
  }
  
@@ -1507,7 +1643,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  };
  
  static HRESULT WINAPI VideoWindow_get_FullScreenMode(IVideoWindow *iface,
-@@ -289,7 +304,7 @@
+@@ -289,7 +313,7 @@
      struct video_renderer *filter = impl_from_IVideoWindow(iface);
      HWND window = filter->window.hwnd;
  
@@ -1516,7 +1652,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      if (fullscreen == filter->FullScreenMode)
          return S_FALSE;
-@@ -297,12 +312,31 @@
+@@ -297,12 +321,31 @@
      if (fullscreen)
      {
          filter->saved_style = GetWindowLongW(window, GWL_STYLE);
@@ -1548,7 +1684,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      }
      else
      {
-@@ -310,8 +344,11 @@
+@@ -310,8 +353,11 @@
          SetParent(window, filter->window.hwndOwner);
          SetWindowLongW(window, GWL_STYLE, filter->saved_style);
          GetClientRect(window, &filter->window.dst);
@@ -1562,7 +1698,7 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
      }
      filter->FullScreenMode = fullscreen;
  
-@@ -503,10 +540,7 @@
+@@ -503,10 +549,7 @@
  
  HRESULT video_renderer_default_create(IUnknown *outer, IUnknown **out)
  {
@@ -1761,3 +1897,12 @@ quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, L
  
      return S_OK;
  }
+@@ -1202,7 +1295,7 @@
+ 
+     TRACE("window %p, size %p, image %p.\n", window, size, image);
+ 
+-    if (!size || !image)
++    if (!size)
+         return E_POINTER;
+ 
+     return window->ops->get_current_image(window, size, image);

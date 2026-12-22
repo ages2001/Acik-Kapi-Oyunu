@@ -597,16 +597,15 @@ REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n);
  * (src/loader/rexldr.c) - as REXCORE does for a program started by one that
  * runs under REXLDR.  (Notepad++'s installer on NT 3.51: the item gave
  * "Unexpected DOS error: 11", the installed program not being prepared.) */
-/* Program Manager comes to the front when a group is shown: the window that was
- * there - the setup program's - gets its place back (Winamp's last page lay
- * under Program Manager) */
-static HWND front51(void)
+/* Program Manager comes to the front when a group is shown (measured on NT
+ * 3.1: it covered the last page of Winamp's and of Pale Moon's setup).  What
+ * was in front before - the setup program - goes there again. */
+static HWND front51(void) { return GetForegroundWindow(); }
+static void back51(HWND was)
 {
-    HWND f = GetForegroundWindow(); DWORD pid = 0;
-    if (f) GetWindowThreadProcessId(f, &pid);
-    return pid == GetCurrentProcessId() ? f : NULL;
+    char c[40]; HWND now = GetForegroundWindow();
+    if (was && now != was && IsWindow(was) && IsWindowVisible(was) && now && GetClassNameA(now, c, sizeof c) && !lstrcmpiA(c, "Progman")) SetForegroundWindow(was);
 }
-static void back51(HWND f) { if (f && IsWindow(f) && GetForegroundWindow() != f) SetForegroundWindow(f); }
 static void prep51(const WCHAR *path)
 {
     char ldr[MAX_PATH], f[MAX_PATH], cmd[2 * MAX_PATH + 16], win[MAX_PATH];

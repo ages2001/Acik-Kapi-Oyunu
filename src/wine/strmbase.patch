@@ -1,17 +1,17 @@
 strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbase, LGPL 2.1 or later
 
-* renderer.c: samples marked "preroll" are not shown.
+* renderer.c: a flush while paused asks for a new sample before the renderer is paused again (as
+  Windows does).
 
 --- a/renderer.c
 +++ b/renderer.c
-@@ -360,6 +360,10 @@
-         DeleteMediaType(mt);
-     }
+@@ -483,6 +483,9 @@
+     reset_qos(filter);
+     strmbase_passthrough_invalidate_time(&filter->passthrough);
+     ResetEvent(filter->flush_event);
++    /* RetroExtender: a new sample is needed before it is paused again */
++    if (filter->filter.state == State_Paused && filter->sink.pin.peer)
++        ResetEvent(filter->state_event);
  
-+    /* RetroExtender: before the place a jump went to; only decoders need it */
-+    if (IMediaSample_IsPreroll(sample) == S_OK)
-+        return S_OK;
-+
-     if (filter->filter.clock && SUCCEEDED(IMediaSample_GetTime(sample, &start, &stop)))
-     {
-         strmbase_passthrough_update_time(&filter->passthrough, start);
+     LeaveCriticalSection(&filter->filter.stream_cs);
+     return S_OK;
