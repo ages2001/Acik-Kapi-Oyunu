@@ -14,6 +14,9 @@
 #ifndef RN_WINE_DEBUG_H
 #define RN_WINE_DEBUG_H
 #include <stdarg.h>
+#ifdef REX_WINEDLL                  /* (tools/mkwine.sh; Wine's own header brings it as well: swprintf) */
+#include <stdio.h>
+#endif
 #include <windef.h>
 #include <winbase.h>
 #include <guiddef.h>
@@ -74,4 +77,9 @@ static inline const char *wine_dbgstr_rect(const RECT *r)
 #define wine_dbgstr_point(p) "(point)"
 #define wine_dbgstr_variant(v) "(variant)"
 #define debugstr_variant(v) "(variant)"
+static inline const char *debugstr_vt(int vt) { return rn_dbg_sprintf("VT %#x", vt); }
+#define wine_dbgstr_vt debugstr_vt
+static inline const char *debugstr_fourcc(unsigned int cc)
+{ return cc >= 0x20202020 ? rn_dbg_sprintf("'%c%c%c%c'", (char)cc, (char)(cc >> 8), (char)(cc >> 16), (char)(cc >> 24)) : rn_dbg_sprintf("%#x", cc); }
+#define wine_dbgstr_fourcc debugstr_fourcc
 #endif

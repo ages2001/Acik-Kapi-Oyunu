@@ -1023,6 +1023,8 @@ lstrcatW                                 rex_lstrcatW
 lstrlen                                  rex_lstrlenA
 lstrcpy                                  rex_lstrcpyA
 lstrcat                                  rex_lstrcatA
+RegSetValueExA                           rex_RegSetValueExA
+RegSetValueExW                           rex_RegSetValueExW
 DirectPlayCreate                         rex_DirectPlayCreate
 DirectPlayEnumerateA                     rex_DirectPlayEnumerateA
 DirectPlayEnumerateW                     rex_DirectPlayEnumerateW
@@ -3711,6 +3713,16 @@ ldap_count_values                        rex_ldap_count_values
 ldap_count_valuesW                       rex_ldap_count_valuesW
 ldap_result2error                        rex_ldap_result2error
 ldap_connect                             rex_ldap_connect
+# shimapi172.c: what a Windows Installer patch applies to
+MsiExtractPatchXMLDataW                  rex_MsiExtractPatchXMLDataW
+MsiExtractPatchXMLDataA                  rex_MsiExtractPatchXMLDataA
+# shimapi18.c: OpenType tables a font does not have, asked for once
+GetFontData                              rex_GetFontData
+# shimapi95.c: programs as services
+OpenServiceW                             rex_OpenServiceW
+OpenServiceA                             rex_OpenServiceA
+ChangeServiceConfigW                     rex_ChangeServiceConfigW
+ChangeServiceConfigA                     rex_ChangeServiceConfigA
 # shimapi188.c: window properties named by a global atom on NT 3.x
 SetPropW                                 rex_SetPropW
 SetPropA                                 rex_SetPropA
@@ -3869,6 +3881,28 @@ GetOpenFileNameW                         rex_GetOpenFileNameW
 GetOpenFileNameA                         rex_GetOpenFileNameA
 GetSaveFileNameW                         rex_GetSaveFileNameW
 GetSaveFileNameA                         rex_GetSaveFileNameA
+# shimapi156.c: the Explorer's Open and Save dialogs on NT 3.x
+CommDlgExtendedError                     rex_CommDlgExtendedError
+# shimapi158.c: dialog units of Windows 95 and plain brushes on NT 3.x
+MapDialogRect                            rex_MapDialogRect
+CreateSolidBrush                         rex_CreateSolidBrush
+# shimapi261.c: a true-colour view of displays with few colours
+GetDeviceCaps                            rex_GetDeviceCaps
+# shimapi261.c: CreateDIBitmap with colour masks
+CreateDIBitmap                           rex_CreateDIBitmap
+# shimapi261.c: EnableScrollBar (src/shim/shimapi80.c)
+EnableScrollBar                          rex_EnableScrollBar
+# shimapi190.c: ICMP echo and TransmitFile
+IcmpCreateFile                           rex_IcmpCreateFile
+IcmpCloseHandle                          rex_IcmpCloseHandle
+IcmpSendEcho                             rex_IcmpSendEcho
+IcmpSendEcho2                            rex_IcmpSendEcho2
+IcmpSendEcho2Ex                          rex_IcmpSendEcho2Ex
+IcmpParseReplies                         rex_IcmpParseReplies
+Icmp6CreateFile                          rex_Icmp6CreateFile
+Icmp6SendEcho2                           rex_Icmp6SendEcho2
+Icmp6ParseReplies                        rex_Icmp6ParseReplies
+TransmitFile                             rex_TransmitFile
 # shimapi205.c: information classes of processes and threads, processors, contexts, monitors' resolution
 GetCurrentProcessorNumberEx              rex_GetCurrentProcessorNumberEx
 GetProcessGroupAffinity                  rex_GetProcessGroupAffinity
@@ -3999,6 +4033,11 @@ DwmModifyPreviousDxFrameDuration         rex_DwmModifyPreviousDxFrameDuration
 DwmSetDxFrameDuration                    rex_DwmSetDxFrameDuration
 DwmSetPresentParameters                  rex_DwmSetPresentParameters
 # shimapi208.c: 
+# shimapi191.c: this computer's part in a domain
+DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
+DsRoleFreeMemory                         rex_DsRoleFreeMemory
+NetGetAadJoinInformation                 rex_NetGetAadJoinInformation
+NetFreeAadJoinInformation                rex_NetFreeAadJoinInformation
 # shimapi209.c: C functions MSVCRT.DLL and NTDLL.DLL got after Visual C++ 6
 strnlen                                  rex_strnlen
 strcpy_s                                 rex_strcpy_s
@@ -4625,6 +4664,21 @@ LdrSetDefaultDllDirectories              rex_LdrSetDefaultDllDirectories
 LdrSetDllDirectory                       rex_LdrSetDllDirectory
 LdrGetDllDirectory                       rex_LdrGetDllDirectory
 RexDllDirs                               rex_RexDllDirs
+# shimapi242.c: HeapFree of nothing and NTDLL functions on Windows 9x
+HeapFree                                 rex_HeapFree
+RtlInitString                            rex_RtlInitString
+RtlCompareString                         rex_RtlCompareString
+RtlEqualString                           rex_RtlEqualString
+RtlLengthSid                             rex_RtlLengthSid
+NtWaitForSingleObject                    rex_NtWaitForSingleObject
+NtCreateSection                          rex_NtCreateSection
+NtFsControlFile                          rex_NtFsControlFile
+NtCancelIoFile                           rex_NtCancelIoFile
+RtlInitializeResource                    rex_RtlInitializeResource
+RtlDeleteResource                        rex_RtlDeleteResource
+RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
+RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
+RtlReleaseResource                       rex_RtlReleaseResource
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6892,8 +6946,6 @@ MsiEnumProductsExW                               rexb_MsiEnumProductsExW
 MsiEnumProductsW                                 rexb_MsiEnumProductsW
 MsiEnumRelatedProductsA                          rexb_MsiEnumRelatedProductsA
 MsiEnumRelatedProductsW                          rexb_MsiEnumRelatedProductsW
-MsiExtractPatchXMLDataA                          rexb_MsiExtractPatchXMLDataA
-MsiExtractPatchXMLDataW                          rexb_MsiExtractPatchXMLDataW
 MsiFormatRecordA                                 rexb_MsiFormatRecordA
 MsiFormatRecordW                                 rexb_MsiFormatRecordW
 MsiGetComponentPathA                             rexb_MsiGetComponentPathA
@@ -7067,7 +7119,6 @@ ICImageDecompress                                rexb_ICImageDecompress
 ICOpenFunction                                   rexb_ICOpenFunction
 ICSeqCompressFrame                               rexb_ICSeqCompressFrame
 ICSeqCompressFrameStart                          rexb_ICSeqCompressFrameStart
-TransmitFile                                     rexb_TransmitFile
 NCryptCreateClaim                                rexb_NCryptCreateClaim
 NCryptDeriveKey                                  rexb_NCryptDeriveKey
 NCryptEnumAlgorithms                             rexb_NCryptEnumAlgorithms

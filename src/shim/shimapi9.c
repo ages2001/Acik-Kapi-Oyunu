@@ -435,30 +435,31 @@ static DWORD rrf_bit(DWORD type)
     return 0;
 }
 
-/* RegQueryValueEx as the program itself gets it: REXCORE's (NT 3.x' missing
- * arguments, the version values of the compatibility mode) when it is there */
-static LONG query9(HKEY k, LPCWSTR n, LPDWORD t, LPBYTE d, LPDWORD cb)
+/* RegOpenKeyEx and RegQueryValueEx as the program itself gets them: REXCORE's
+ * (NT 3.x' missing arguments, the version key and values of the compatibility
+ * mode) when it is there */
+static FARPROC core9(const char *n, FARPROC sys)
 {
-    typedef LONG (WINAPI *P)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
-    static P p;
-    if (!p) {
-        HMODULE c = GetModuleHandleA("REXCORE.DLL");
-        p = c ? (P)GetProcAddress(c, "RegQueryValueExW") : NULL;
-        if (!p) p = RegQueryValueExW;
-    }
-    return p(k, n, NULL, t, d, cb);
+    HMODULE c = GetModuleHandleA("REXCORE.DLL"); FARPROC p = c ? GetProcAddress(c, n) : NULL;
+    return p ? p : sys;
 }
-REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD flags,
-                                    LPDWORD ptype, PVOID data, LPDWORD pcb)
+static LONG getval9(int wide, HKEY key, const void *sub, const void *val, DWORD flags, LPDWORD ptype, PVOID data, LPDWORD pcb)
 {
-    HKEY k = key; LONG r; DWORD type = 0, cb, cap = pcb ? *pcb : 0;
+    typedef LONG (WINAPI *O)(HKEY, const void *, DWORD, REGSAM, PHKEY);
+    typedef LONG (WINAPI *Q)(HKEY, const void *, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+    static O fo[2]; static Q fq[2];
+    HKEY k = key; LONG r; DWORD type = 0, cb, cap = pcb ? *pcb : 0, cs = wide ? sizeof(WCHAR) : 1;
     if ((data && !pcb)) return ERROR_INVALID_PARAMETER;
-    if (sub && *sub) {
-        r = RegOpenKeyExW(key, sub, 0, KEY_QUERY_VALUE, &k);
-        if (r != ERROR_SUCCESS) return r;
+    if (!fo[wide]) {
+        fq[wide] = (Q)core9(wide ? "RegQueryValueExW" : "RegQueryValueExA", wide ? (FARPROC)RegQueryValueExW : (FARPROC)RegQueryValueExA);
+        fo[wide] = (O)core9(wide ? "RegOpenKeyExW" : "RegOpenKeyExA", wide ? (FARPROC)RegOpenKeyExW : (FARPROC)RegOpenKeyExA);
+    }
+    if (sub && (wide ? *(const WCHAR *)sub : *(const BYTE *)sub)) {
+        r = fo[wide](key, sub, 0, KEY_QUERY_VALUE | (flags & 0x00030000UL ? (flags >> 8) & 0x300 : 0), &k);     /* RRF_SUBKEY_WOW6464KEY / WOW6432KEY */
+        if (r != ERROR_SUCCESS) { if (data && (flags & RRF_ZEROONFAILURE_) && cap) memset(data, 0, cap); return r; }
     }
     cb = cap;
-    r = query9(k, val, &type, (LPBYTE)data, &cb);
+    r = fq[wide](k, val, NULL, &type, (LPBYTE)data, &cb);
     if (r == ERROR_SUCCESS || r == ERROR_MORE_DATA) {
         DWORD allowed = flags & 0x0000FFFF;
         DWORD bit = rrf_bit(type);
@@ -467,19 +468,21 @@ REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD fl
         if (allowed && allowed != 0xFFFF && !(allowed & bit)) r = ERROR_UNSUPPORTED_TYPE;
     }
     if (r == ERROR_SUCCESS && data && type == REG_EXPAND_SZ && !(flags & RRF_NOEXPAND_)) {
-        WCHAR tmp[2048]; DWORD n;
-        lstrcpynW(tmp, (LPCWSTR)data, 2048);
-        n = ExpandEnvironmentStringsW(tmp, (LPWSTR)data, cap / sizeof(WCHAR));
-        if (n * sizeof(WCHAR) > cap) r = ERROR_MORE_DATA;
-        cb = n * sizeof(WCHAR);
+        WCHAR tmp[2048]; DWORD n, m = cb / cs;
+        if (m > (wide ? 2047U : 4095U)) m = wide ? 2047U : 4095U;
+        memcpy(tmp, data, m * cs);
+        if (wide) tmp[m] = 0; else ((char *)tmp)[m] = 0;
+        n = wide ? ExpandEnvironmentStringsW(tmp, (LPWSTR)data, cap / cs) : ExpandEnvironmentStringsA((char *)tmp, (char *)data, cap);
+        if (n * cs > cap) r = ERROR_MORE_DATA;
+        cb = n * cs;
         type = REG_SZ;
     }
     if (r == ERROR_SUCCESS && data && (type == REG_SZ || type == REG_EXPAND_SZ || type == REG_MULTI_SZ)) {
         /* guarantee termination, as RegGetValue does */
-        DWORD wc = cb / sizeof(WCHAR);
-        if (wc == 0 || ((LPWSTR)data)[wc - 1] != 0) {
-            if ((wc + 1) * sizeof(WCHAR) > cap) r = ERROR_MORE_DATA;
-            else { ((LPWSTR)data)[wc] = 0; cb += sizeof(WCHAR); }
+        DWORD wc = cb / cs;
+        if (wc == 0 || (wide ? ((LPWSTR)data)[wc - 1] != 0 : ((char *)data)[wc - 1] != 0)) {
+            if ((wc + 1) * cs > cap) r = ERROR_MORE_DATA;
+            else { if (wide) ((LPWSTR)data)[wc] = 0; else ((char *)data)[wc] = 0; cb += cs; }
         }
     }
     if (r != ERROR_SUCCESS && data && (flags & RRF_ZEROONFAILURE_) && cap) memset(data, 0, cap);
@@ -488,7 +491,10 @@ REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD fl
     if (k != key) RegCloseKey(k);
     return r;
 }
-
+REXAPI LONG WINAPI rex_RegGetValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD flags, LPDWORD ptype, PVOID data, LPDWORD pcb)
+{ return getval9(1, key, sub, val, flags, ptype, data, pcb); }
+REXAPI LONG WINAPI rex_RegGetValueA(HKEY key, LPCSTR sub, LPCSTR val, DWORD flags, LPDWORD ptype, PVOID data, LPDWORD pcb)
+{ return getval9(0, key, sub, val, flags, ptype, data, pcb); }
 
 REXAPI LONG WINAPI rex_RegSetKeyValueW(HKEY key, LPCWSTR sub, LPCWSTR val, DWORD type, LPCVOID data, DWORD cb)
 {

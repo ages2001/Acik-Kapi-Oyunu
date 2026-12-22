@@ -482,8 +482,12 @@ REXAPI LONG WINAPI rex_CoGetInterceptorFromTypeInfo(REFIID i, void *outer, void 
 { (void)i;(void)outer;(void)ti;(void)r; if (ppv) *ppv = NULL; return E_NOTIMPL; }
 
 /* ======================================================================== */
-/*  Winsock: protocol-independent name resolution (IPv4 on these hosts)     */
+/*  Winsock: protocol-independent name resolution (IPv4 on these hosts;     */
+/*  IPv6 addresses for the sockets of shimapi260.c)                         */
 /* ======================================================================== */
+int rexsh_v6_shown(void);                                                                        /* shimapi260.c */
+LONG WINAPI rex_RtlIpv6StringToAddressExA(LPCSTR s, BYTE *a, PULONG scope, PWORD port);          /* shimapi181.c */
+LONG WINAPI rex_RtlIpv6AddressToStringExA(const BYTE *a, ULONG scope, WORD port, LPSTR s, PULONG len);
 typedef struct rex_ai {
     int ai_flags, ai_family, ai_socktype, ai_protocol;
     size_t ai_addrlen;
@@ -528,13 +532,24 @@ REXAPI int WINAPI rex_getaddrinfo(const char *node, const char *service,
     int family = hints ? hints->ai_family : 0, flags = hints ? hints->ai_flags : 0;
     unsigned short port = 0;
     unsigned long addrs[16]; int na = 0, i;
-    char *canon = NULL;
+    char *canon = NULL; BYTE a6[16]; ULONG scope = 0; WORD p6 = 0; int six = 0;       /* six: 1 an IPv6 address, 2 IPv4 addresses in IPv6 form */
     REX_AI *head = NULL, **tail = &head;
     if (!res) return REX_EAI_FAIL;
     *res = NULL;
     if (!ghbn || !ia || !hs) return REX_EAI_FAIL;
-    if (family != 0 && family != 2 /* AF_INET */) return REX_EAI_FAMILY;
+    if (family != 0 && family != 2 /* AF_INET */ && !(family == 23 && rexsh_v6_shown())) return REX_EAI_FAMILY;
     if (!node && !service) return REX_EAI_NONAME;
+    if (node && strchr(node, ':') && rexsh_v6_shown()) {                                         /* an IPv6 address as text */
+        if (family == 2 || rex_RtlIpv6StringToAddressExA(node, a6, &scope, &p6) || p6) return REX_EAI_NONAME;
+        six = 1;
+    } else if (family == 23) {
+        memset(a6, 0, sizeof a6);
+        if (!node) { six = 1; a6[15] = (flags & 0x0001) ? 0 : 1; }                               /* :: or ::1 */
+        else if (!lstrcmpiA(node, "localhost") && !(flags & 0x0004)) { six = 1; a6[15] = 1; }
+        else if (flags & 0x0800 /* AI_V4MAPPED */) six = 2;
+        else if (flags & 0x0004) return REX_EAI_NONAME;
+        else return 11004;                                                                       /* WSANO_DATA: no IPv6 address for that name */
+    }
     if (service) {
         const char *p = service; unsigned long v = 0;
         while (*p >= '0' && *p <= '9') v = v * 10 + (unsigned long)(*p++ - '0');
@@ -547,7 +562,8 @@ REXAPI int WINAPI rex_getaddrinfo(const char *node, const char *service,
             port = (unsigned short)se->s_port;
         }
     }
-    if (!node) {
+    if (six == 1) na = 1;
+    else if (!node) {
         addrs[na++] = (flags & 0x0001 /* AI_PASSIVE */) ? 0UL : ia("127.0.0.1");
     } else if (ia(node) != 0xFFFFFFFFUL || !strcmp(node, "255.255.255.255")) {
         addrs[na++] = ia(node);
@@ -566,20 +582,24 @@ REXAPI int WINAPI rex_getaddrinfo(const char *node, const char *service,
         else { types[nt++] = 1; types[nt++] = 2; }           /* STREAM, DGRAM */
         for (t = 0; t < nt; t++) {
             size_t cn = (canon && (flags & 0x0002) && !head) ? strlen(canon) + 1 : 0;
-            REX_AI *a = (REX_AI *)LocalAlloc(LPTR, sizeof(REX_AI) + 16 + cn);
+            REX_AI *a = (REX_AI *)LocalAlloc(LPTR, sizeof(REX_AI) + 28 + cn);
             unsigned char *sin;
             if (!a) { rex_freeaddrinfo(head); return REX_EAI_MEMORY; }
             sin = (unsigned char *)(a + 1);
             sin[0] = 2; sin[1] = 0;                           /* AF_INET (LE) */
             memcpy(sin + 2, &port, 2);
-            memcpy(sin + 4, &addrs[i], 4);
-            a->ai_family = 2;
+            if (six) {
+                sin[0] = 23;
+                if (six == 1) { memcpy(sin + 8, a6, 16); memcpy(sin + 24, &scope, 4); }
+                else { sin[18] = sin[19] = 0xFF; memcpy(sin + 20, &addrs[i], 4); }
+            } else memcpy(sin + 4, &addrs[i], 4);
+            a->ai_family = six ? 23 : 2;
             a->ai_socktype = types[t];
             a->ai_protocol = hints && hints->ai_protocol ? hints->ai_protocol
                                                           : (types[t] == 2 ? 17 : 6);
-            a->ai_addrlen = 16;
+            a->ai_addrlen = six ? 28 : 16;
             a->ai_addr = (struct sockaddr *)sin;
-            if (cn) { a->ai_canonname = (char *)sin + 16; memcpy(a->ai_canonname, canon, cn); }
+            if (cn) { a->ai_canonname = (char *)sin + 28; memcpy(a->ai_canonname, canon, cn); }
             *tail = a; tail = &a->ai_next;
         }
     }
@@ -594,22 +614,30 @@ REXAPI int WINAPI rex_getnameinfo(const void *sa, int salen, char *host, DWORD h
     GSBP gsbp = (GSBP)wsproc("getservbyport");
     HTONS ns = (HTONS)wsproc("ntohs");
     const unsigned char *s = (const unsigned char *)sa;
-    unsigned short port;
+    unsigned short port; char six[80]; static const BYTE map[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF }, lo[4] = { 127, 0, 0, 1 }; const BYTE *v4 = s + 4;
     if (!sa || salen < 16 || !ns) return REX_EAI_FAIL;
-    if (s[0] != 2 || s[1] != 0) return REX_EAI_FAMILY;     /* IPv4 only */
+    six[0] = 0;
+    if (s[0] == 23 && s[1] == 0 && salen >= 24 && rexsh_v6_shown()) {
+        ULONG n = sizeof six, sc = 0; int k;
+        if (salen >= 28) memcpy(&sc, s + 24, 4);
+        if (rex_RtlIpv6AddressToStringExA(s + 8, sc, 0, six, &n)) return REX_EAI_FAIL;
+        for (k = 8; k < 23 && !s[k]; k++) ;
+        v4 = !memcmp(s + 8, map, 12) ? s + 20 : k == 23 && s[23] == 1 ? lo : NULL;               /* the name of the IPv4 address behind it */
+    }
+    else if (s[0] != 2 || s[1] != 0) return REX_EAI_FAMILY;
     memcpy(&port, s + 2, 2);
     if (host && hl) {
         struct rex_hostent *he = NULL;
-        if (!(flags & 0x02 /* NI_NUMERICHOST */) && ghba) he = ghba((const char *)s + 4, 4, 2);
+        if (!(flags & 0x02 /* NI_NUMERICHOST */) && ghba && v4) he = ghba((const char *)v4, 4, 2);
         if (he && he->h_name) {
             char *n = he->h_name;
             if (flags & 0x01 /* NI_NOFQDN */) { char *d = strchr(n, '.'); if (d) *d = 0; }
             if (strlen(n) >= hl) return REX_EAI_FAIL;
             strcpy(host, n);
         } else {
-            char b[16];
+            char b[80];
             if (flags & 0x04 /* NI_NAMEREQD */) return REX_EAI_NONAME;
-            wsprintfA(b, "%u.%u.%u.%u", s[4], s[5], s[6], s[7]);
+            if (six[0]) lstrcpyA(b, six); else wsprintfA(b, "%u.%u.%u.%u", s[4], s[5], s[6], s[7]);
             if (strlen(b) >= hl) return REX_EAI_FAIL;
             strcpy(host, b);
         }

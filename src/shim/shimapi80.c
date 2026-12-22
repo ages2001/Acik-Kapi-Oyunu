@@ -48,7 +48,7 @@
 #include "../common/rexlegacy.h"
 
 #define TH80 64                       /* bytes per thunk */
-#define AT80 31                       /* where the procedure's address is in it */
+#define AT80 42                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -88,9 +88,14 @@ static int system80(ULONG_PTR a)
 
 /* WM_PAINT's DC on its way through CallWindowProc, one per thread that paints */
 static struct { HWND h; HDC dc; DWORD tid; } g_pdc80[8];
+int rexsh_app40(void); int rexsh_btn_static(HWND c); int rexsh_edit_static(HWND c);        /* shimapi145.c */
 static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - hwnd, msg, wParam, lParam at f + 2 */
 {
     int i; DWORD t;
+    if (f[3] != WM_PAINT) {                          /* the colours of a control Windows 95 asks for with WM_CTLCOLORSTATIC (shimapi145.c) */
+        if (rexsh_app40() && ((f[3] == WM_CTLCOLORBTN && rexsh_btn_static((HWND)f[5])) || (f[3] == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)f[5])))) f[3] = WM_CTLCOLORSTATIC;
+        return;
+    }
     t = GetCurrentThreadId();
     for (i = 0; i < 8; i++) if (g_pdc80[i].h == (HWND)f[2] && g_pdc80[i].tid == t) { f[4] = (ULONG_PTR)g_pdc80[i].dc; g_pdc80[i].h = NULL; return; }
 }
@@ -136,7 +141,11 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
-    t[i++] = 0x83; t[i++] = 0x7D; t[i++] = 0x0C; t[i++] = WM_PAINT;   /* cmp dword [ebp+0Ch], WM_PAINT */
+    t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
+    t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
+    t[i++] = 0x74; t[i++] = 0x09;                    /* je +9             */
+    t[i++] = 0x0C; t[i++] = 0x06;                    /* or al, 6          */
+    t[i++] = 0x3D; *(DWORD *)(t + i) = 0x137; i += 4;      /* cmp eax, 137h: WM_CTLCOLOREDIT 133h, WM_CTLCOLORBTN 135h (and 131h, 137h) */
     t[i++] = 0x75; t[i++] = 0x09;                    /* jne +9            */
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
@@ -172,8 +181,30 @@ static LONG fix80(HWND h, int i, LONG v, int cls)
 }
 
 int rexsh_dlgproc(HWND h, LONG set, int doset, LONG *old);     /* shimapi25.c: the procedure behind the dialog relay */
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
+/* A window hears of a new style since Windows 95 / NT 3.51: WM_STYLECHANGING,
+ * WM_STYLECHANGED.  The common controls live on it - a list set from "List"
+ * to "Details" with SetWindowLong(GWL_STYLE) stayed as it was on NT 3.1.
+ * (NT 3.51 sends them itself.) */
+static int styles80(HWND h, int i)
+{
+    DWORD v = GetVersion(), pid = 0;
+    if ((i != GWL_STYLE && i != GWL_EXSTYLE) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 51) return 0;
+    GetWindowThreadProcessId(h, &pid);
+    return pid == GetCurrentProcessId();                             /* the message carries a pointer */
+}
+void rexsh_ownbutton(HWND h);                                      /* shimapi85.c */
+static LONG style80(HWND h, int i, LONG v, int wide)
+{
+    struct { DWORD o, n; } s; LONG r;
+    s.o = (DWORD)GetWindowLongA(h, i); s.n = (DWORD)v;
+    SendMessageA(h, 0x007C /* WM_STYLECHANGING */, (WPARAM)i, (LPARAM)&s);
+    r = wide ? SetWindowLongW(h, i, (LONG)s.n) : SetWindowLongA(h, i, (LONG)s.n);
+    if (s.o != s.n) SendMessageA(h, 0x007D /* WM_STYLECHANGED */, (WPARAM)i, (LPARAM)&s);
+    if (i == GWL_STYLE && (s.n & 0x0F) == BS_OWNERDRAW && (s.o & 0x0F) != BS_OWNERDRAW) rexsh_ownbutton(h);
+    return r;
+}
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 1); return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
 
@@ -274,12 +305,14 @@ REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
 static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
 static const char P_SIZE80[] = "RexLastSize", P_AT80[] = "RexLastPlace", P_SEEN80[] = "RexSizeSeen";
 typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
+static void shaft80(HWND h);
 LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
+    if (m == WM_NCPAINT) { shaft80(h); return 0; }
     if (m == 0x0317) {                                   /* WM_PRINT: Windows 95 / NT 4.0 */
         *r = rexsh_print(h, (HDC)w, (DWORD)l, IsWindowUnicode(h) ? (RX80_SEND)SendMessageW : (RX80_SEND)SendMessageA);
         return 1;
@@ -340,9 +373,55 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     }
     if (m == WM_NCDESTROY) {
         RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80);
-        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80);
+        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80); RemovePropA(h, "RexSbOff");
     }
     return 0;
+}
+/* A window's scroll bar with both arrows disabled: NT 3.1 paints its shaft
+ * with the brush of the window's class (measured: white, grey, white where
+ * the class has none, and not at all with NULL_BRUSH).  RichEdit's class has
+ * NULL_BRUSH - what was on the screen before showed through in a Java
+ * TextArea.  There the shaft is painted here, white as in the system's own
+ * controls, before the system paints the frame. */
+static const char P_SBOFF80[] = "RexSbOff";             /* bit 0: the horizontal bar is disabled, bit 1: the vertical one */
+static int nullclass80(HWND h)
+{
+    LOGBRUSH b; HGDIOBJ o = (HGDIOBJ)(ULONG_PTR)GetClassLongA(h, -10 /* GCL_HBRBACKGROUND */);
+    return (ULONG_PTR)o > 32 && GetObjectA(o, sizeof b, &b) && b.lbStyle == BS_NULL;
+}
+static void shaft80(HWND h)
+{
+    int off = (int)(ULONG_PTR)GetPropA(h, P_SBOFF80), k; LONG st = GetWindowLongA(h, GWL_STYLE); RECT c, w, r; POINT o; HDC dc; HBRUSH b;
+    if (!off || !(st & (WS_VSCROLL | WS_HSCROLL)) || IsIconic(h) || !nullclass80(h) || !GetClientRect(h, &c) || !GetWindowRect(h, &w)) return;
+    o.x = o.y = 0; ClientToScreen(h, &o); OffsetRect(&c, (int)(o.x - w.left), (int)(o.y - w.top));
+    dc = GetWindowDC(h);
+    if (!dc) return;
+    b = CreateSolidBrush(GetSysColor(COLOR_WINDOW));
+    for (k = 0; k < 2; k++) {
+        if (!(off & (k ? 2 : 1)) || !(st & (k ? WS_VSCROLL : WS_HSCROLL))) continue;
+        /* (the bar has a black line all round and one beside each arrow, the outer ones on the frame's) */
+        if (k) SetRect(&r, c.right + 1, c.top - 1 + GetSystemMetrics(SM_CYVSCROLL), c.right + GetSystemMetrics(SM_CXVSCROLL) - 1, c.bottom + 1 - GetSystemMetrics(SM_CYVSCROLL));
+        else SetRect(&r, c.left - 1 + GetSystemMetrics(SM_CXHSCROLL), c.bottom + 1, c.right + 1 - GetSystemMetrics(SM_CXHSCROLL), c.bottom + GetSystemMetrics(SM_CYHSCROLL) - 1);
+        if (r.right > r.left && r.bottom > r.top) FillRect(dc, &r, b);
+    }
+    DeleteObject(b); ReleaseDC(h, dc);
+}
+REXAPI BOOL WINAPI rex_EnableScrollBar(HWND h, UINT bar, UINT arrows)
+{
+    typedef BOOL (WINAPI *P)(HWND, UINT, UINT);
+    static P n; BOOL r; int o, m, k;
+    if (!n) n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "EnableScrollBar");
+    if (!n) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    r = n(h, bar, arrows);
+    if (nt3x80() && bar != SB_CTL && IsWindow(h)) {
+        m = bar == SB_HORZ ? 1 : bar == SB_VERT ? 2 : 3;
+        o = (int)(ULONG_PTR)GetPropA(h, P_SBOFF80); k = (arrows & 3) == 3 ? o | m : o & ~m;
+        if (k != o) {
+            if (k) SetPropA(h, P_SBOFF80, (HANDLE)(ULONG_PTR)k); else RemovePropA(h, P_SBOFF80);
+            if ((k & ~o) && IsWindowVisible(h) && nullclass80(h)) SendMessageA(h, WM_NCPAINT, 1, 0);      /* the thumb is still there */
+        }
+    }
+    return r;
 }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static int depth80, on80 = -1, cnt80;
@@ -391,5 +470,5 @@ int rexsh_wndproc_override(const char *name)
            !rexl_ncmp(name, "GetClassInfoExW") || !rexl_ncmp(name, "GetClassInfoExA") ||
            !rexl_ncmp(name, "UnregisterClassW") || !rexl_ncmp(name, "UnregisterClassA") ||
            !rexl_ncmp(name, "CallWindowProcW") || !rexl_ncmp(name, "CallWindowProcA") ||
-           !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA");
+           !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA") || !rexl_ncmp(name, "EnableScrollBar");
 }

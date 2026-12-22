@@ -1,0 +1,5 @@
+/* quartz_screen.h - pictures to the screen for QUARTZ.DLL (quartz_screen.c)
+ * by ages2001 */
+int rxq_show(HWND w, const BITMAPINFOHEADER *h, const BYTE *bits, const RECT *src, const RECT *dst);
+int rxq_repaint(HWND w);
+void rxq_forget(HWND w);

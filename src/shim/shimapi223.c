@@ -13,7 +13,7 @@
  *             EnableMouseInPointer IsMouseInPointerEnabled RegisterTouchHitTestingWindow
  *             InitializeTouchInjection InjectTouchInput CreateSyntheticPointerDevice
  *             InjectSyntheticPointerInput DestroySyntheticPointerDevice
- *   netapi32  DsRoleGetPrimaryDomainInformation DsRoleFreeMemory NetGetAadJoinInformation NetFreeAadJoinInformation
+ *             (netapi32's DsRoleGetPrimaryDomainInformation and NetGetAadJoinInformation: shimapi191.c)
  *   powrprof  PowerGetActiveScheme PowerReadACValue PowerReadDCValue PowerReadFriendlyName
  *             PowerRegisterForEffectivePowerModeNotifications PowerUnregisterFromEffectivePowerModeNotifications
  *   userenv   EnterCriticalPolicySection LeaveCriticalPolicySection RegisterGPNotification UnregisterGPNotification
@@ -28,9 +28,9 @@
  *
  * Where a system has no such thing the answer says that and no more: there is no
  * touch or pen device (the list is empty, a pointer's number is unknown), nobody
- * listens through UI Automation, no policy is ever applied anew, the machine is
- * in no cloud directory.  What asks for something this system cannot do -
- * keeping a window out of screenshots, making up touches - fails.
+ * listens through UI Automation, no policy is ever applied anew.  What asks for
+ * something this system cannot do - keeping a window out of screenshots, making
+ * up touches - fails.
  */
 #include <windows.h>
 #include <string.h>
@@ -44,7 +44,6 @@
 #endif
 #define H223(P, dll, n) P f = (P)rexl_proc(dll, n)
 static BOOL no223(DWORD e) { SetLastError(e); return FALSE; }
-static int nine223(void) { return (GetVersion() & 0x80000000UL) != 0; }
 
 /* ======================================================================== */
 /*  Windows and input                                                       */
@@ -191,81 +190,6 @@ U223(BOOL, InjectTouchInput, (DWORD n, const void *c), (n, c), return no223(ERRO
 U223(HANDLE, CreateSyntheticPointerDevice, (DWORD type, ULONG n, DWORD mode), (type, n, mode), SetLastError(ERROR_NOT_SUPPORTED); return NULL;)
 U223(BOOL, InjectSyntheticPointerInput, (HANDLE d, const void *p, DWORD n), (d, p, n), return no223(ERROR_INVALID_HANDLE);)
 REXAPI void WINAPI rex_DestroySyntheticPointerDevice(HANDLE d) { typedef void (WINAPI *P)(HANDLE); H223(P, "USER32.DLL", "DestroySyntheticPointerDevice"); if (f) f(d); }
-
-/* ======================================================================== */
-/*  The machine's domain                                                    */
-/* ======================================================================== */
-typedef struct { USHORT n, max; WCHAR *s; } US223;
-typedef struct { ULONG len; HANDLE root; PVOID name; ULONG attr; PVOID sd, sqos; } LOA223;
-static BOOL reg223(const char *key, const char *val, char *out, DWORD cap)
-{
-    HKEY k; DWORD n = cap - 1, ty = 0; LONG r;
-    memset(out, 0, cap);
-    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k)) return FALSE;
-    r = RegQueryValueExA(k, val, NULL, &ty, (BYTE *)out, &n); RegCloseKey(k);
-    return !r && ty == REG_SZ && out[0];
-}
-/* the name of its domain or workgroup; *in: it is a domain's member; *primary: a domain controller, the first one */
-static void domain223(WCHAR *name, int cap, int *in, int *primary)
-{
-    typedef LONG (WINAPI *PO)(US223 *, LOA223 *, DWORD, HANDLE *); typedef LONG (WINAPI *PQ)(HANDLE, int, PVOID *); typedef LONG (WINAPI *PF)(PVOID); typedef LONG (WINAPI *PC)(HANDLE);
-    PO op; PQ q; PF fr; PC cl; LOA223 oa; HANDLE h; PVOID b = NULL; char a[64];
-    name[0] = 0; *in = 0; *primary = 1;
-    if (!nine223()) {
-        op = (PO)rexl_proc("ADVAPI32.DLL", "LsaOpenPolicy"); q = (PQ)rexl_proc("ADVAPI32.DLL", "LsaQueryInformationPolicy"); fr = (PF)rexl_proc("ADVAPI32.DLL", "LsaFreeMemory"); cl = (PC)rexl_proc("ADVAPI32.DLL", "LsaClose");
-        memset(&oa, 0, sizeof oa); oa.len = sizeof oa;
-        if (op && q && fr && cl && op(NULL, &oa, 1 /* POLICY_VIEW_LOCAL_INFORMATION */, &h) >= 0) {
-            if (q(h, 3 /* PolicyPrimaryDomainInformation */, &b) >= 0 && b) {
-                US223 *u = (US223 *)b; int n = u->n / 2; if (n > cap - 1) n = cap - 1;
-                memcpy(name, u->s, (size_t)n * sizeof(WCHAR)); name[n] = 0; *in = *(PVOID *)(u + 1) != NULL; fr(b);
-            }
-            b = NULL;
-            if (q(h, 6 /* PolicyLsaServerRoleInformation */, &b) >= 0 && b) { *primary = *(int *)b == 3; fr(b); }
-            cl(h);
-            return;
-        }
-        if (!reg223("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", "DefaultDomainName", a, sizeof a)) return;
-    } else if (!reg223("System\\CurrentControlSet\\Services\\VxD\\VNETSUP", "Workgroup", a, sizeof a)) return;
-    MultiByteToWideChar(CP_ACP, 0, a, -1, name, cap); name[cap - 1] = 0;
-}
-typedef struct { int role; ULONG flags; WCHAR *flat, *dns, *forest; GUID id; } ROLE223;
-REXAPI DWORD WINAPI rex_DsRoleGetPrimaryDomainInformation(LPCWSTR server, int level, BYTE **out)
-{
-    typedef DWORD (WINAPI *P)(LPCWSTR, int, BYTE **); H223(P, "NETAPI32.DLL", "DsRoleGetPrimaryDomainInformation");
-    WCHAR nm[256]; char ty[32]; int in, first, n; ROLE223 *r; DWORD *d;
-    if (f) return f(server, level, out);
-    if (!out || level < 1 || level > 3) return ERROR_INVALID_PARAMETER;
-    *out = NULL;
-    if (server && *server) return ERROR_NOT_SUPPORTED;                       /* another machine: a service it is asked through came with Windows 2000 */
-    if (level != 1) {                                                        /* no upgrade is under way, the server is idle */
-        d = (DWORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 8); if (!d) return ERROR_NOT_ENOUGH_MEMORY;
-        *out = (BYTE *)d;
-        return ERROR_SUCCESS;
-    }
-    domain223(nm, 256, &in, &first); n = lstrlenW(nm);
-    r = (ROLE223 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *r + ((SIZE_T)n + 1) * sizeof(WCHAR)); if (!r) return ERROR_NOT_ENOUGH_MEMORY;
-    if (nine223() || !reg223("SYSTEM\\CurrentControlSet\\Control\\ProductOptions", "ProductType", ty, sizeof ty) || !lstrcmpiA(ty, "WinNT")) r->role = in ? 1 : 0;      /* DsRole_RoleMember / StandaloneWorkstation */
-    else if (!lstrcmpiA(ty, "LanmanNT")) r->role = first ? 5 : 4;            /* PrimaryDomainController, BackupDomainController */
-    else r->role = in ? 3 : 2;
-    if (n) { r->flat = (WCHAR *)(r + 1); lstrcpyW(r->flat, nm); }
-    *out = (BYTE *)r;
-    return ERROR_SUCCESS;
-}
-REXAPI void WINAPI rex_DsRoleFreeMemory(PVOID p)
-{
-    typedef void (WINAPI *P)(PVOID); H223(P, "NETAPI32.DLL", "DsRoleFreeMemory");
-    if (f) f(p); else if (p) HeapFree(GetProcessHeap(), 0, p);
-}
-/* joined to a cloud directory (Windows 10): no, which is a NULL */
-REXAPI HRESULT WINAPI rex_NetGetAadJoinInformation(LPCWSTR tenant, PVOID *info)
-{
-    typedef HRESULT (WINAPI *P)(LPCWSTR, PVOID *); H223(P, "NETAPI32.DLL", "NetGetAadJoinInformation");
-    if (f) return f(tenant, info);
-    if (!info) return E_INVALIDARG;
-    *info = NULL;
-    return S_OK;
-}
-REXAPI void WINAPI rex_NetFreeAadJoinInformation(PVOID info) { typedef void (WINAPI *P)(PVOID); H223(P, "NETAPI32.DLL", "NetFreeAadJoinInformation"); if (f) f(info); }
 
 /* ======================================================================== */
 /*  Power schemes (Windows Vista: by GUID)                                  */

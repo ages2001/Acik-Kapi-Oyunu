@@ -6,10 +6,11 @@
  *   RESDLL REXLDR.EXE FOLDER
  *
  * Makes such a DLL in FOLDER, with this program's own base address, and loads
- * it as it is: NT 3.1 refuses it (error 193), later systems do not.  Then
- * REXLDR prepares it, and it must load and its resource must be right.  The
- * same DLL marked for Windows 6.1 shows that the version in the header is
- * nothing a DLL is refused for.
+ * it as it is: NT 3.1 refuses it (error 193), later systems do not.  Another
+ * one is prepared by REXLDR; it must load and its resource must be right.
+ * (Another, because NT 3.1 keeps a DLL whose load failed in the process and
+ * gives that to the next load of the same name.)  The same marked for Windows
+ * 6.1 shows that the version in the header is nothing a DLL is refused for.
  */
 #include <windows.h>
 #include <stdio.h>
@@ -65,7 +66,7 @@ static int prep(const char *ldr, const char *f)
 
 int main(int c, char **v)
 {
-    static const struct { const char *file; int major, minor; } T[] = { { "RESA.DLL", 3, 10 }, { "RESB.DLL", 6, 1 } };
+    static const struct { const char *file, *second; int major, minor; } T[] = { { "RESA.DLL", "RESA2.DLL", 3, 10 }, { "RESB.DLL", "RESB2.DLL", 6, 1 } };
     int i; HMODULE m; char f[MAX_PATH], w[80]; DWORD own = (DWORD)GetModuleHandleA(NULL);
     if (c < 3) { printf("RESDLL REXLDR.EXE FOLDER\n"); return 2; }
     SetErrorMode(SEM_FAILCRITICALERRORS);
@@ -75,6 +76,9 @@ int main(int c, char **v)
         m = LoadLibraryA(f);
         printf("     %s, base %lx, marked %d.%d, as it is: %lx, error %lu\n", T[i].file, own, T[i].major, T[i].minor, (DWORD)m, m ? 0 : GetLastError());
         if (m) { is("its resource", right(m), 1); FreeLibrary(m); }
+        DeleteFileA(f);
+        wsprintfA(f, "%s\\%s", v[2], T[i].second);
+        is("made again", make(f, own, T[i].major, T[i].minor), 1);
         printf("     REXLDR /PREP: %d\n", prep(v[1], f));
         m = LoadLibraryA(f);
         wsprintfA(w, "loads after that (error %lu)", m ? 0 : GetLastError()); is(w, m != NULL, 1);

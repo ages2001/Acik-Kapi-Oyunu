@@ -59,7 +59,7 @@ int rx_f2i(double v);
 typedef struct { const void *const *t; int n; const char *name; } RXTAB;         /* a table of methods */
 #define RXTAB_OF(v, name) { (const void *const *)&(v), (int)(sizeof(v) / sizeof(void *)), name }
 void rx_spy(const RXTAB *t);                    /* REX_DXAPI: every call of them as a line in the trace */
-extern const RXTAB rx_tabs_dd[], rx_tabs_d3[], rx_tabs_d8[], rx_tabs_d9[], rx_tabs_ds[], rx_tabs_di[], rx_tabs_dp[];
+extern const RXTAB rx_tabs_dd[], rx_tabs_d3[], rx_tabs_d8[], rx_tabs_d9[], rx_tabs_ds[], rx_tabs_d3s[], rx_tabs_di[], rx_tabs_dp[];
 
 /* ---- dxfmt.c ----------------------------------------------------------- */
 /* formats carry Direct3D's numbers everywhere, DirectDraw included */

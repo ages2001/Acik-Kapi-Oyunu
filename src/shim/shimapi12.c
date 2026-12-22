@@ -694,10 +694,10 @@ REXAPI BOOL WINAPI rex_GetScrollInfo(HWND h, int bar, RX12_SI *si)
     if (si->fMask & (4 | 16)) si->nPos = si->nTrackPos = GetScrollPos(h, bar);
     return TRUE;
 }
+BOOL WINAPI rex_EnableScrollBar(HWND h, UINT bar, UINT arrows);     /* shimapi80.c */
 REXAPI int WINAPI rex_SetScrollInfo(HWND h, int bar, const RX12_SI *si, BOOL redraw)
 {
     typedef int (WINAPI *P)(HWND, int, const RX12_SI *, BOOL);
-    typedef BOOL (WINAPI *PE)(HWND, UINT, UINT);
     P n = (P)U32("SetScrollInfo");
     RX12_SB *b; int lo, hi, mx, pos, oldpos, need;
     if (n) return n(h, bar, si, redraw);
@@ -716,11 +716,10 @@ REXAPI int WINAPI rex_SetScrollInfo(HWND h, int bar, const RX12_SI *si, BOOL red
     GetScrollRange(h, bar, &lo, &hi);
     if (need) {
         if (lo != b->min || hi != mx) SetScrollRange(h, bar, b->min, mx, FALSE);
-        if (si->fMask & 8) { PE e = (PE)U32("EnableScrollBar"); if (e) e(h, (UINT)bar, 0 /* ESB_ENABLE_BOTH */); }
+        if (si->fMask & 8) rex_EnableScrollBar(h, (UINT)bar, 0 /* ESB_ENABLE_BOTH */);
     } else if (si->fMask & 8) {                                           /* SIF_DISABLENOSCROLL */
-        PE e = (PE)U32("EnableScrollBar");
         if (lo == hi) SetScrollRange(h, bar, 0, 1, FALSE);
-        if (e) e(h, (UINT)bar, 3 /* ESB_DISABLE_BOTH */);
+        rex_EnableScrollBar(h, (UINT)bar, 3 /* ESB_DISABLE_BOTH */);
     } else if (lo != hi) SetScrollRange(h, bar, b->min, b->min, FALSE);   /* hides the bar */
     if (pos != oldpos || redraw) SetScrollPos(h, bar, pos, redraw);
     return GetScrollPos(h, bar);
@@ -758,42 +757,80 @@ static BOOL WINAPI impl12_DrawFrameControl(HDC dc, LPRECT rc, UINT type, UINT st
     P n = (P)uitool12("DrawFrameControl");
     return n ? n(dc, rc, type, st) : rexui_DrawFrameControl(dc, rc, type, st);
 }
+BOOL WINAPI rex_DrawIconEx(HDC, int, int, HICON, int, int, UINT, HBRUSH, UINT);
 typedef BOOL (CALLBACK *RX12_DSP)(HDC, LPARAM, WPARAM, int, int);
+/* DrawState where the system has none (NT 3.x).  A state other than "normal"
+ * is made as USER32 does it: the thing is drawn in black on white into a one
+ * plane bitmap, and its black points then take the colours of the state -
+ * disabled: white one point to the right and below, dark grey above it. */
+static BOOL draw12(HDC dc, UINT kind, RX12_DSP fn, LPARAM l, WPARAM w, int x, int y, int cx, int cy, UINT fl)
+{
+    RECT r; HDC m; HGDIOBJ o; BOOL ok = FALSE; int mode;
+    switch (kind) {
+    case 0:                                                          /* DST_COMPLEX: the program's own function, at 0,0 */
+        if (!fn) return FALSE;
+        if (x || y) { POINT p; SetViewportOrgEx(dc, 0, 0, &p); SetViewportOrgEx(dc, p.x + x, p.y + y, NULL); ok = fn(dc, l, w, cx, cy); SetViewportOrgEx(dc, p.x, p.y, NULL); return ok; }
+        return fn(dc, l, w, cx, cy);
+    case 1: case 2:                                                  /* DST_TEXT, DST_PREFIXTEXT */
+        mode = SetBkMode(dc, TRANSPARENT); SetRect(&r, x, y, x + cx, y + cy);
+        ok = DrawTextW(dc, (LPCWSTR)l, w ? (int)w : -1, &r, DT_NOCLIP | (kind == 1 ? DT_NOPREFIX : 0) | (fl & 0x8000 ? DT_RIGHT : 0)) != 0;
+        SetBkMode(dc, mode); return ok;
+    case 3: return rex_DrawIconEx(dc, x, y, (HICON)l, cx, cy, 0, NULL, 3);
+    case 4:
+        if (!(m = CreateCompatibleDC(dc))) return FALSE;
+        o = SelectObject(m, (HBITMAP)l);
+        if (o) { ok = BitBlt(dc, x, y, cx, cy, m, 0, 0, SRCCOPY); SelectObject(m, o); }
+        DeleteDC(m); return ok;
+    }
+    return FALSE;
+}
 static BOOL WINAPI impl12_DrawStateW(HDC dc, HBRUSH br, RX12_DSP fn, LPARAM l, WPARAM w, int x, int y, int cx, int cy, UINT fl)
 {
     typedef BOOL (WINAPI *P)(HDC, HBRUSH, RX12_DSP, LPARAM, WPARAM, int, int, int, int, UINT);
     P n = (P)U32("DrawStateW");
-    UINT kind = fl & 0xF;
-    (void)br;
+    UINT kind = fl & 0xF; HDC m; HBITMAP bm; HGDIOBJ ob, of; HBRUSH b; COLORREF fg, bg; RECT r; BOOL ok = FALSE; int k;
     if (n) return n(dc, br, fn, l, w, x, y, cx, cy, fl);
-    switch (kind) {
-    case 0: /* DST_COMPLEX */
-        return fn ? fn(dc, l, w, cx, cy) : FALSE;
-    case 1: case 2: { /* DST_TEXT / DST_PREFIXTEXT */
-        COLORREF o = 0; int disabled = (fl & 0x20) != 0;   /* DSS_DISABLED */
-        int mode = SetBkMode(dc, TRANSPARENT);
-        int len = w ? (int)w : wl12((LPCWSTR)l);
-        if (disabled) {
-            o = SetTextColor(dc, GetSysColor(COLOR_BTNHIGHLIGHT));
-            TextOutW(dc, x + 1, y + 1, (LPCWSTR)l, len);
-            SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));
+    if (kind > 4 || (!l && kind)) return FALSE;
+    if (!cx || !cy) {                                                /* the size of the thing */
+        int sx = 0, sy = 0; BITMAP i; ICONINFO ii;
+        if (kind == 0) return FALSE;
+        if (kind <= 2) { SetRect(&r, 0, 0, 0, 0); DrawTextW(dc, (LPCWSTR)l, w ? (int)w : -1, &r, DT_CALCRECT | DT_NOCLIP | (kind == 1 ? DT_NOPREFIX : 0)); sx = r.right; sy = r.bottom; }
+        else if (kind == 4) { if (!GetObjectA((HBITMAP)l, sizeof i, &i)) return FALSE; sx = i.bmWidth; sy = i.bmHeight; }
+        else {
+            sx = GetSystemMetrics(SM_CXICON); sy = GetSystemMetrics(SM_CYICON);
+            if (GetIconInfo((HICON)l, &ii)) {
+                if (ii.hbmMask && GetObjectA(ii.hbmMask, sizeof i, &i)) { sx = i.bmWidth; sy = ii.hbmColor ? i.bmHeight : i.bmHeight / 2; }
+                if (ii.hbmColor) DeleteObject(ii.hbmColor);
+                if (ii.hbmMask) DeleteObject(ii.hbmMask);
+            }
         }
-        TextOutW(dc, x, y, (LPCWSTR)l, len);
-        if (disabled) SetTextColor(dc, o);
-        SetBkMode(dc, mode);
-        return TRUE; }
-    case 3: /* DST_ICON */
-        return DrawIcon(dc, x, y, (HICON)l);
-    case 4: { /* DST_BITMAP */
-        HDC m = CreateCompatibleDC(dc); HGDIOBJ o; BITMAP bm;
-        if (!m) return FALSE;
-        o = SelectObject(m, (HBITMAP)l);
-        if (!cx || !cy) { GetObjectA((HBITMAP)l, sizeof bm, &bm); cx = bm.bmWidth; cy = bm.bmHeight; }
-        BitBlt(dc, x, y, cx, cy, m, 0, 0, SRCCOPY);
-        SelectObject(m, o); DeleteDC(m);
-        return TRUE; }
+        if (!cx) cx = sx;
+        if (!cy) cy = sy;
     }
-    return FALSE;
+    if (!(fl & 0x00F0)) return draw12(dc, kind, fn, l, w, x, y, cx, cy, fl);      /* DSS_NORMAL */
+    m = CreateCompatibleDC(dc); bm = CreateBitmap(cx, cy, 1, 1, NULL);
+    if (!m || !bm) { if (m) DeleteDC(m); if (bm) DeleteObject(bm); return FALSE; }
+    ob = SelectObject(m, bm); of = SelectObject(m, GetCurrentObject(dc, OBJ_FONT));
+    SetRect(&r, 0, 0, cx, cy); FillRect(m, &r, (HBRUSH)GetStockObject(WHITE_BRUSH));
+    SetTextColor(m, RGB(0, 0, 0)); SetBkColor(m, RGB(255, 255, 255));
+    if (draw12(m, kind, fn, l, w, 0, 0, cx, cy, fl)) {
+        ok = TRUE; fg = SetTextColor(dc, RGB(0, 0, 0)); bg = SetBkColor(dc, RGB(255, 255, 255));
+        if (fl & 0x10) {                                             /* DSS_UNION: every other point */
+            static const WORD g[8] = { 0x5555, 0xAAAA, 0x5555, 0xAAAA, 0x5555, 0xAAAA, 0x5555, 0xAAAA }; HBITMAP p = CreateBitmap(8, 8, 1, 1, g);
+            b = CreatePatternBrush(p); SelectObject(m, b); PatBlt(m, 0, 0, cx, cy, 0x00FA0089UL); SelectObject(m, GetStockObject(WHITE_BRUSH)); DeleteObject(b); DeleteObject(p);
+        }
+        for (k = 0; k < 2; k++) {                                    /* what lies behind, then the thing: the brush where the bitmap is black */
+            HGDIOBJ o; int mine = 1;
+            if (!k && !(fl & 0x60)) continue;                        /* DSS_DISABLED, DSS_DEFAULT */
+            if (k && !(fl & 0x20)) { b = br ? br : (HBRUSH)GetStockObject(BLACK_BRUSH); mine = 0; }
+            else b = CreateSolidBrush(GetSysColor(!k && (fl & 0x20) ? COLOR_BTNHIGHLIGHT : COLOR_BTNSHADOW));
+            o = SelectObject(dc, b); BitBlt(dc, x + !k, y + !k, cx, cy, m, 0, 0, 0x00B8074AUL); SelectObject(dc, o);
+            if (mine) DeleteObject(b);
+        }
+        SetTextColor(dc, fg); SetBkColor(dc, bg);
+    }
+    SelectObject(m, of); SelectObject(m, ob); DeleteDC(m); DeleteObject(bm);
+    return ok;
 }
 int rexsh_DrawTextEx(HDC dc, const void *s, int n, LPRECT rc, UINT f, void *dtp, int wide);   /* shimapi22.c */
 static int WINAPI impl12_DrawTextExW(HDC dc, LPWSTR s, int n, LPRECT r, UINT f, LPVOID dtp)
@@ -1497,6 +1534,17 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
         for (y = y0; y < y1 && x1 > x0; y++) blend12((DWORD *)(bits + st * (DWORD)(td ? y : H - 1 - y)) + x0, sp + (y - dy) * dw + (x0 - dx), x1 - x0, sca, fmt & 1);
         free12(sp);
         return TRUE;
+    }
+    /* another section (24 or 16 bits, or a display's own 256 or 16 colours):
+     * in its own pixels too, without a bitmap in between */
+    if (rexsh_dib_emul() && (dp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4)) != NULL) {
+        ok = rexsh_dib_rows(d, dx + b.left, dy + b.top, w, h, dp, 0);
+        if (ok) {
+            for (y = 0; y < h; y++) blend12(dp + y * w, sp + (b.top + y) * dw + b.left, w, sca, fmt & 1);
+            rexsh_dib_rows(d, dx + b.left, dy + b.top, w, h, dp, 1);
+        }
+        free12(dp);
+        if (ok) { free12(sp); return TRUE; }
     }
     p17 = rexsh_dib_pre(d);
     if (solid) {                                         /* it covers everything: what is below is not asked for */

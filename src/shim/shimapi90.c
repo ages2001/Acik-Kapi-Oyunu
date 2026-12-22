@@ -820,9 +820,16 @@ static void fvi_mode(LPCWSTR f, LPVOID d, DWORD n)
     x[2] = x[4] = MAKELONG(v.dwMinorVersion, v.dwMajorVersion);
     x[3] = x[5] = MAKELONG(r, v.dwBuildNumber);
 }
+/* a Control Panel item that has a stand-in on NT 3.x: the original's information (shimapi159.c, 167.c) */
+const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out);
+static LPCWSTR cpl90(LPCWSTR s, WCHAR *o)
+{
+    int n = s ? lstrlenW(s) : 0;
+    return n > 4 && (s[n - 1] | 32) == 'l' && (s[n - 2] | 32) == 'p' && nt31_90() ? rexsh_orig_w(s, o) : s;
+}
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 {
-    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
+    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2], o[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = cpl90(rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b), o);
     if (s && nt31_90() && (n = rexsh_fvi_size(s)) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = p(s, h);
@@ -830,7 +837,7 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2]; int r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
+    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2], o[MAX_PATH * 2]; int r; LPCWSTR u, s = cpl90(rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b), o);
     if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) { if (r) fvi_mode(s, d, n); return r; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
@@ -839,16 +846,16 @@ REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 {
-    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; DWORD n, r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
-    if (nt31_90() && wide90(s, w) && (n = rexsh_fvi_size(w)) != 0) { if (h) *h = 0; return n; }
+    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; DWORD n, r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
+    if (nt31_90() && wide90(s, w) && (n = rexsh_fvi_size(cpl90(w, o))) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = p(s, h);
     return r || (u = sys16a(f, b)) == NULL ? r : p(u, h);
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
-    if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(w, n, d)) >= 0) { if (r) fvi_mode(w, d, n); return r; }
+    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
+    if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(cpl90(w, o), n, d)) >= 0) { if (r) fvi_mode(w, d, n); return r; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
     if (r && wide90(s, w)) fvi_mode(w, d, n);

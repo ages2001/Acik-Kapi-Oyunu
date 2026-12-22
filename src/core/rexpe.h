@@ -88,8 +88,14 @@ void rexpe_set_delay_keep(const char *const *names, int n);
  * section (a big file prepared before): only the image and the new section
  * are written */
 void rexpe_set_keeptail(int on);
+/* every following rexpe_patch_ex2 call gives the image this preferred address
+ * (see rexpe_rebase; 0: as it is) */
+void rexpe_set_base(unsigned long base);
 /* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
 void rexpe_set_progress(void (*fn)(long done, long total));
+/* told about what will make the image's load fail (an import by a number that
+ * has no name, tools/mkords.py); NULL: nobody */
+void rexpe_set_note(void (*fn)(const char *what, const char *detail));
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */
 char *rexpe_export_names(const char *path);
 int rexpe_export_find(const char *ex, const char *fn, const char **fwd);
@@ -115,6 +121,11 @@ int rexpe_managed(const char *path);      /* .NET: 1 IL only, 2 with native code
 /* the entry stub of a DLL with thread-local storage that calls
  * REXCORE!RexTlsEntry first (the image must import it already) */
 int rexpe_tls_entry(const char *path);
+/* Windows 9x: the TLS directory of a DLL with that stub is moved out of the
+ * loader's sight (its loader refuses such a DLL in LoadLibrary) */
+int rexpe_tls_hide(const char *path);
+/* Windows 9x: at least this much of the stack is there from the start (SizeOfStackCommit) */
+int rexpe_stack_commit(const char *path, unsigned long min);
 /* Keep one language of every resource: the entry for `lang`, else its
  * primary language, else US English, else neutral, else the first.  (NT 3.1's
  * resource search aborts on some directories with several languages.) */

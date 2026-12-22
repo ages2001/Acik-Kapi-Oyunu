@@ -61,7 +61,7 @@ static AI146 **slot146(HICON h) { return &g_ai146[((ULONG_PTR)h >> 2) % NH146]; 
 static void *mem146(SIZE_T n) { return HeapAlloc(GetProcessHeap(), 0, n); }
 
 /* where the icon functions of a program reach REXSHIM (rexhost.h rexh_img), and there is no alpha */
-static int tab146(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !xp146(); }
+static int tab146(void) { return LOBYTE(LOWORD(GetVersion())) < 6 && !xp146(); }
 /* does the system give every icon the size SM_CXICON? */
 static int forced146(void)
 {

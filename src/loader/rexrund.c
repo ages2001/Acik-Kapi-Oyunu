@@ -172,6 +172,162 @@ static int is_mode(const char *c, const char *m)
     return c[i] == 0 || c[i] == ' ';
 }
 
+/* ---- Control Panel applets ----
+ *   REXRUND /CPLINFO applet.cpl out.cpl REXLDR.EXE
+ *       (REXLDR, cpl_standins) out.cpl: the stand-in (src/cpl/rexcpl.c, in
+ *       this program as resource 1) with what the applets of applet.cpl say
+ *       about themselves at its end
+ *   REXRUND shell32.dll,Control_RunDLL file.cpl[,[@number|name][,arguments]]
+ *       where SHELL32 has no such function (NT 3.x): the applet is opened, as
+ *       the Explorer does it.  A file NT 3.x has not (desk.cpl, timedate.cpl):
+ *       its own Control Panel with the applet for the same thing. */
+#include "../cpl/rexcpl.h"
+typedef LONG (WINAPI *CPLFN)(HWND, UINT, LONG, LONG);
+typedef struct { int idIcon, idName, idInfo; LONG lData; } CPLI;
+typedef struct { DWORD dwSize, dwFlags, dwHelpContext; LONG lData; HICON hIcon; union { struct { char n[32], i[64], h[128]; } a; struct { WCHAR n[32], i[64], h[128]; } w; } u; } NCPLI;
+typedef struct { char name[64], info[128]; HICON icon; LONG data; } APPL;
+static void cut(char *d, const char *s, int cap) { int i; for (i = 0; s[i] && i < cap - 1; i++) d[i] = s[i]; d[i] = 0; }
+static void applet(HMODULE m, CPLFN f, HWND w, int i, APPL *a)
+{
+    CPLI c; NCPLI n; int need;
+    ZeroMemory(&c, sizeof c); ZeroMemory(&n, sizeof n); ZeroMemory(a, sizeof *a);
+    f(w, 3 /* CPL_INQUIRE */, i, (LONG)&c);
+    a->data = c.lData;
+    if (c.idName) LoadStringA(m, c.idName, a->name, sizeof a->name);
+    if (c.idInfo) LoadStringA(m, c.idInfo, a->info, sizeof a->info);
+    if (c.idIcon) a->icon = LoadIconA(m, MAKEINTRESOURCEA(c.idIcon));
+    need = !a->name[0] || !a->icon;                          /* CPL_DYNAMIC_RES, or an applet that only knows CPL_NEWINQUIRE */
+    if (!need) return;
+    n.dwSize = sizeof n;
+    f(w, 8 /* CPL_NEWINQUIRE */, i, (LONG)&n);
+    if (n.dwSize == 20 + 32 + 64 + 128) { if (!a->name[0]) cut(a->name, n.u.a.n, 32); if (!a->info[0]) cut(a->info, n.u.a.i, 64); }
+    else if (n.dwSize == sizeof n && n.u.w.n[0]) {
+        if (!a->name[0]) WideCharToMultiByte(CP_ACP, 0, n.u.w.n, -1, a->name, sizeof a->name - 1, NULL, NULL);
+        if (!a->info[0]) WideCharToMultiByte(CP_ACP, 0, n.u.w.i, -1, a->info, sizeof a->info - 1, NULL, NULL);
+    }
+    if (!a->icon) a->icon = n.hIcon;
+    if (n.lData) a->data = n.lData;
+}
+/* an icon as it stands in an RT_ICON resource; the bytes written */
+static DWORD iconbits(HICON ic, BYTE *out, DWORD cap)
+{
+    struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } x; ICONINFO ii; BITMAP bm; HDC dc; int w, h, bpp; DWORD cb, cx, cm, r = 0; BITMAPINFOHEADER *o = (BITMAPINFOHEADER *)out;
+    ii.hbmColor = ii.hbmMask = NULL;
+    if (!ic || !GetIconInfo(ic, &ii) || !GetObjectA(ii.hbmMask, sizeof bm, &bm)) return 0;
+    w = bm.bmWidth; h = ii.hbmColor ? bm.bmHeight : bm.bmHeight / 2;
+    dc = GetDC(NULL); bpp = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) <= 4 ? 4 : 24;
+    cx = (((DWORD)w * bpp + 31) / 32 * 4) * h; cm = (((DWORD)w + 31) / 32 * 4) * h; cb = 40 + (bpp == 4 ? 64 : 0) + cx + cm;
+    if (ii.hbmColor && cb <= cap) {
+        ZeroMemory(&x, sizeof x); x.h.biSize = 40; x.h.biWidth = w; x.h.biHeight = h; x.h.biPlanes = 1; x.h.biBitCount = (WORD)bpp;
+        if (GetDIBits(dc, ii.hbmColor, 0, h, out + cb - cx - cm, (BITMAPINFO *)&x, DIB_RGB_COLORS)) {
+            ZeroMemory(o, 40); o->biSize = 40; o->biWidth = w; o->biHeight = 2 * h; o->biPlanes = 1; o->biBitCount = (WORD)bpp; o->biSizeImage = cx + cm;
+            if (bpp == 4) CopyMemory(out + 40, x.c, 64);
+            ZeroMemory(&x, sizeof x); x.h.biSize = 40; x.h.biWidth = w; x.h.biHeight = h; x.h.biPlanes = 1; x.h.biBitCount = 1;
+            if (GetDIBits(dc, ii.hbmMask, 0, h, out + cb - cm, (BITMAPINFO *)&x, DIB_RGB_COLORS)) {
+                if (x.c[0].rgbRed) { BYTE *p = out + cb - cm; DWORD i; for (i = 0; i < cm; i++) p[i] ^= 0xFF; }      /* (white first) */
+                r = cb;
+            }
+        }
+    }
+    ReleaseDC(NULL, dc);
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    return r;
+}
+static int cplinfo(HINSTANCE hi, const char *p)
+{
+    char cpl[MAX_PATH], out[MAX_PATH], ldr[MAX_PATH]; HMODULE m; CPLFN f; HANDLE o; BYTE *b; const BYTE *dll; HRSRC rs; DWORD n, put; REXCPL_HEAD *h; REXCPL_TAIL t; int i, k = 0, ok; HWND w; const char *base;
+    p = arg1(p, cpl, sizeof cpl); p = arg1(p, out, sizeof out); arg1(p, ldr, sizeof ldr);
+    b = (BYTE *)GlobalAlloc(GPTR, 0x40000);
+    if (!ldr[0] || !b) return 2;
+    h = (REXCPL_HEAD *)b; n = sizeof *h; lstrcpyA(h->ldr, ldr); lstrcpyA(h->real, cpl);
+    { HDC dc = GetDC(NULL); h->depth = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES); ReleaseDC(NULL, dc); }
+    for (base = cpl + lstrlenA(cpl); base > cpl && base[-1] != '\\'; base--) ;
+    ole_start();
+    m = load_there(cpl); f = m ? (CPLFN)GetProcAddress(m, "CPlApplet") : NULL;
+    w = CreateWindowA("STATIC", "RunDLL", WS_POPUP, 0, 0, 0, 0, NULL, NULL, hi, NULL);
+    if (f && f(w, 1 /* CPL_INIT */, 0, 0)) {
+        k = (int)f(w, 2 /* CPL_GETCOUNT */, 0, 0);
+        for (i = 0; i < k && i < 32 && n + 0x4000 < 0x40000; i++) {
+            APPL a; REXCPL_ITEM *t = (REXCPL_ITEM *)(b + n);
+            applet(m, f, w, i, &a);
+            lstrcpyA(t->name, a.name[0] ? a.name : base); lstrcpyA(t->info, a.info);
+            t->cbicon = iconbits(a.icon, t->icon, 0x3000);
+            t->size = (sizeof *t + t->cbicon + 3) & ~3UL; n += t->size; h->count++;
+            f(w, 6 /* CPL_STOP */, i, a.data);
+        }
+        f(w, 7 /* CPL_EXIT */, 0, 0);
+    }
+    rs = FindResourceA(hi, MAKEINTRESOURCEA(1), (LPCSTR)RT_RCDATA); dll = rs ? (const BYTE *)LockResource(LoadResource(hi, rs)) : NULL;
+    if (!dll) return 3;
+    o = CreateFileA(out, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (o == INVALID_HANDLE_VALUE) return 4;
+    t.magic = REXCPL_MAGIC; t.size = n;
+    ok = WriteFile(o, dll, SizeofResource(hi, rs), &put, NULL) && put == SizeofResource(hi, rs) && WriteFile(o, b, n, &put, NULL) && put == n && WriteFile(o, &t, sizeof t, &put, NULL) && put == sizeof t;
+    CloseHandle(o);
+    if (!ok) { DeleteFileA(out); return 5; }
+    return m ? 0 : 1;
+}
+static int same_name(const char *a, const char *b)
+{
+    for (;;) {
+        char x, y;
+        while (*a == '&') a++;
+        while (*b == '&') b++;
+        x = *a; y = *b; if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y) return 0;
+        if (!x) return 1;
+        a++; b++;
+    }
+}
+static int control_run(HWND w, char *p, int show)
+{
+    /* what NT 3.x's own Control Panel has for the applets of later systems */
+    static const struct { const char *cpl, *own; } nt3[] = {
+        { "desk.cpl", "Desktop" }, { "timedate.cpl", "Date/Time" }, { "intl.cpl", "International" }, { "sysdm.cpl", "System" }, { "mmsys.cpl", "Sound" }, { "ncpa.cpl", "Network" },
+        { "netcpl.cpl", "Network" }, { "main.cpl", "Mouse" }, { "powercfg.cpl", "UPS" }, { "modem.cpl", "Ports" }, { "hdwwiz.cpl", "Drivers" }, { "devmgr.cpl", "Devices" }, { "srvmgr.cpl", "Services" } };
+    char file[MAX_PATH], sel[128], *args; const char *base; int n = 0, q = 0, i, k, no = -1; HMODULE m; CPLFN f; LONG r = 0; APPL a;
+    while (*p == ' ') p++;
+    if (*p == '"') { q = 1; p++; }
+    while (*p && n < MAX_PATH - 1 && (q ? *p != '"' : *p != ',')) file[n++] = *p++;
+    while (n > 0 && file[n - 1] == ' ') n--;
+    file[n] = 0;
+    if (q && *p == '"') p++;
+    while (*p && *p != ',') p++;
+    if (*p) p++;
+    for (n = 0; *p && *p != ',' && n < 127; p++) if (*p != '"') sel[n++] = *p;
+    sel[n] = 0; args = *p == ',' ? p + 1 : p;
+    for (base = file + lstrlenA(file); base > file && base[-1] != '\\' && base[-1] != '/' && base[-1] != ':'; base--) ;
+    if (!file[0]) return WinExec("CONTROL.EXE", show) > 31 ? 0 : 1;
+    if (base == file) { char full[MAX_PATH], *part; if (SearchPathA(NULL, file, ".cpl", MAX_PATH, full, &part)) lstrcpyA(file, full); }
+    if (GetFileAttributesA(file) == 0xFFFFFFFFUL) {
+        for (i = 0; i < (int)(sizeof nt3 / sizeof nt3[0]); i++) if (same_name(base, nt3[i].cpl)) { char c[80]; wsprintfA(c, "CONTROL.EXE %s", nt3[i].own); return WinExec(c, show) > 31 ? 0 : 1; }
+        fail("The Control Panel item was not found.", file); return 1;
+    }
+    m = load_there(file); f = m ? (CPLFN)GetProcAddress(m, "CPlApplet") : NULL;
+    if (!f || GetProcAddress(m, "RexCplStandIn")) { fail("The Control Panel item could not be loaded.", file); return 1; }
+    if (!f(w, 1, 0, 0)) { FreeLibrary(m); return 1; }
+    k = (int)f(w, 2, 0, 0);
+    if (sel[0] == '@') { for (no = 0, i = 1; sel[i] >= '0' && sel[i] <= '9'; i++) no = no * 10 + sel[i] - '0'; }
+    for (i = 0; i < k; i++) {                                 /* (each one is asked: some set themselves up then) */
+        APPL t; applet(m, f, w, i, &t);
+        if (no < 0 && (!sel[0] || same_name(sel, t.name))) no = i;
+        if (i == no) a = t;
+    }
+    if (no < 0) { no = 0; applet(m, f, w, 0, &a); }
+    if (no < k) {
+        if (args[0]) {
+            WCHAR wa[512]; MultiByteToWideChar(CP_ACP, 0, args, -1, wa, 512); wa[511] = 0;
+            r = f(w, 10 /* CPL_STARTWPARMSW */, no, (LONG)wa);
+            if (!r) r = f(w, 9 /* CPL_STARTWPARMSA */, no, (LONG)args);
+        }
+        if (!r) f(w, 5 /* CPL_DBLCLK */, no, a.data);
+    }
+    for (i = 0; i < k; i++) f(w, 6 /* CPL_STOP */, i, i == no ? a.data : 0);
+    f(w, 7 /* CPL_EXIT */, 0, 0);
+    return 0;
+}
+
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
 {
     LPWSTR cmd = after_program(GetCommandLineW()), args, comma;
@@ -186,6 +342,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
         return f ? (int)f(unused + 1, TRUE) : (int)ERROR_CALL_NOT_IMPLEMENTED;        /* ("LODCTR file": the first word is the program) */
     }
     if (is_mode(unused, "/CALL")) return callfns(unused + 5);
+    if (is_mode(unused, "/CPLINFO")) return cplinfo(hi, unused + 8);
     /* "dll,entry args" - the DLL may be quoted */
     if (*cmd == '"') { q = 1; cmd++; }
     while (*cmd && n < MAX_PATH - 1 && (q ? *cmd != '"' : (*cmd != ',' && *cmd != ' '))) dll[n++] = *cmd++;
@@ -210,6 +367,18 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
     WideCharToMultiByte(CP_ACP, 0, args, -1, argsa, sizeof argsa, NULL, NULL);
     argsa[sizeof argsa - 1] = 0;
 
+    {   /* the Explorer's way to open a Control Panel item, where SHELL32 has none */
+        static const char cr[] = "Control_RunDLL"; int i; const char *d = da + lstrlenA(da);
+        while (d > da && d[-1] != '\\') d--;
+        for (i = 0; cr[i] && enta[i] == cr[i]; i++) ;
+        if (!cr[i] && (same_name(d, "shell32.dll") || same_name(d, "shell32"))) {
+            HMODULE m = GetModuleHandleA("SHELL32.DLL"); if (!m) m = LoadLibraryA("SHELL32.DLL");
+            if (!m || (!GetProcAddress(m, "Control_RunDLL") && !GetProcAddress(m, "Control_RunDLLW"))) {
+                ole_start();
+                return control_run(CreateWindowA("STATIC", "RunDLL", WS_POPUP, 0, 0, 0, 0, NULL, NULL, hi, NULL), argsa, show ? show : SW_SHOWNORMAL);
+            }
+        }
+    }
     h = load_there(da);
     if (!h) {
         /* a DLL this Windows lacks: RetroExtender's REXSHIM.DLL, if it has the entry */

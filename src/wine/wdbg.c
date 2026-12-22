@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <windef.h>
 #include <winbase.h>
+#include <winuser.h>
 #include "wine/debug.h"
 
 #ifndef WDLL

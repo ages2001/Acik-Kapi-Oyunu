@@ -30,6 +30,7 @@
 #include "shimhost.h"
 #include "rexosver.h"
 #include "rexlegacy.h"
+#include "rexppid.h"
 
 #define REXAPI
 typedef LONG RXSTATUS;
@@ -317,8 +318,24 @@ int rexsh_product_info(DWORD *type)
 }
 
 /* ---- Nt* queries ----------------------------------------------------------- */
+/* NT 3.1 knows no parents: InheritedFromUniqueProcessId from rexppid.h */
+int rexsh_ppid_override(const char *name)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && rexl_ncmp(name, "NtQueryInformationProcess") == 0;
+}
 REXAPI RXSTATUS WINAPI rex_NtQueryInformationProcess(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret)
 {
+    if (!(GetVersion() & 0x80000000UL)) {
+        typedef RXSTATUS (WINAPI *QIP)(HANDLE, int, PVOID, ULONG, PULONG);
+        QIP q = (QIP)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationProcess"); RXSTATUS r; DWORD lo, hi, *b = (DWORD *)buf;
+        if (q) {
+            r = q(h, cls, buf, len, ret);
+            if (cls == 0 && r >= 0 && sizeof(void *) == 4 && len >= 24 && rexsh_ppid_override("NtQueryInformationProcess"))     /* (what NT 3.1 has there comes from the kernel's stack) */
+                b[5] = rexpp_born(h, &lo, &hi) ? rexpp_of(b[4], lo, hi) : 0;
+            return r;
+        }
+    }
     if (cls == 0 /* ProcessBasicInformation */ && (h == GetCurrentProcess() || h == (HANDLE)(LONG_PTR)-1)) {
         struct { LONG exitst; PVOID peb; ULONG_PTR aff; LONG pri; ULONG_PTR pid, ppid; } *b = buf;
         if (len < sizeof *b) return RX10_INFO_MISMATCH;
@@ -540,6 +557,66 @@ REXAPI DWORD WINAPI rex_NetApiBufferFree(PVOID b) { if (b) HeapFree(GetProcessHe
 REXAPI DWORD WINAPI rex_NetUserGetInfo(LPCWSTR srv, LPCWSTR user, DWORD lvl, LPBYTE *buf)
 { (void)srv; (void)user; (void)lvl; if (buf) *buf = NULL; return 2221; /* NERR_UserNotFound */ }
 
+/* Windows 95 / 98 / ME and NT 4.0 have a shell, and its folders are the
+ * answer: the Start menu, the desktop, the fonts.  What this shell does not
+ * know yet lies where the later versions of the same systems keep it (98:
+ * C:\\WINDOWS\\Application Data).  Measured on Windows 95 RTM: the Start menu
+ * and desktop entries of 7-Zip's and Notepad++'s installers went to a
+ * REXDATA folder of their own, where nobody sees them. */
+static void mkdirs10(char *p)
+{
+    int i;
+    for (i = 3; p[i]; i++) if (p[i] == '\\') { p[i] = 0; if (GetFileAttributesA(p) == 0xFFFFFFFFUL) CreateDirectoryA(p, NULL); p[i] = '\\'; }
+    if (GetFileAttributesA(p) == 0xFFFFFFFFUL) CreateDirectoryA(p, NULL);
+}
+static int shell10(int csidl, char *out)
+{
+    typedef HRESULT (WINAPI *PL)(HWND, int, void **); typedef BOOL (WINAPI *PP)(const void *, LPSTR); typedef HRESULT (WINAPI *PM)(void **);
+    HMODULE m = GetModuleHandleA("SHELL32.DLL"); PL loc; PP path; PM gm; void *id = NULL; int ok = 0;
+    if (!m) m = LoadLibraryA("SHELL32.DLL");
+    if (!m) return 0;
+    loc = (PL)GetProcAddress(m, "SHGetSpecialFolderLocation"); path = (PP)GetProcAddress(m, "SHGetPathFromIDListA"); gm = (PM)GetProcAddress(m, "SHGetMalloc");
+    if (!path) path = (PP)GetProcAddress(m, "SHGetPathFromIDList");
+    out[0] = 0;
+    if (loc && path && loc(NULL, csidl, &id) >= 0 && id) {
+        void *mal = NULL;
+        ok = path(id, out) && out[0] && out[1] == ':';
+        if (gm && gm(&mal) >= 0 && mal) { typedef void (WINAPI *FR)(void *, void *); ((FR)(*(void ***)mal)[5])(mal, id); }       /* IMalloc::Free */
+    }
+    return ok;
+}
+static int folder4x10(int csidl, char *out)
+{
+    /* same: another folder of this system, sub: below it; or a folder below the user's (U) or everybody's (A) */
+    static const struct { int c, same; char base; const char *sub; } m[] = {
+        { 0x17, 0x02, 0, NULL }, { 0x16, 0x0b, 0, NULL }, { 0x18, 0x07, 0, NULL }, { 0x19, 0x10, 0, NULL }, { 0x1d, 0x07, 0, NULL }, { 0x1e, 0x07, 0, NULL },
+        { 0x1f, 0x06, 0, NULL }, { 0x2d, 0x15, 0, NULL }, { 0x2e, 0x05, 0, NULL }, { 0x2f, 0x02, 0, "Administrative Tools" }, { 0x30, 0x02, 0, "Administrative Tools" },
+        { 0x27, 0x05, 0, "My Pictures" }, { 0x36, 0x05, 0, "My Pictures" }, { 0x0d, 0x05, 0, "My Music" }, { 0x35, 0x05, 0, "My Music" }, { 0x0e, 0x05, 0, "My Videos" }, { 0x37, 0x05, 0, "My Videos" },
+        { 0x28, 0, 'U', "" }, { 0x1a, 0, 'U', "Application Data" }, { 0x1c, 0, 'U', "Local Settings\\Application Data" }, { 0x3b, 0, 'U', "Local Settings\\Application Data\\Microsoft\\CD Burning" },
+        { 0x23, 0, 'A', "Application Data" }, { 0x20, 0, 'U', "Temporary Internet Files" }, { 0x21, 0, 'U', "Cookies" }, { 0x22, 0, 'U', "History" },
+        { 0x06, 0, 'U', "Favorites" }, { 0x13, 0, 'U', "NetHood" }, { 0x1b, 0, 'U', "PrintHood" }, { 0x08, 0, 'U', "Recent" }, { 0x09, 0, 'U', "SendTo" },
+        { 0x15, 0, 'U', "ShellNew" }, { 0x05, 0, 'D', "My Documents" } };
+    int i, n; DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4) return 0;
+    if (shell10(csidl, out)) return 1;
+    for (i = 0; i < (int)(sizeof m / sizeof m[0]) && m[i].c != csidl; i++) ;
+    if (i == (int)(sizeof m / sizeof m[0])) return 0;
+    if (!m[i].base) { if (!folder4x10(m[i].same, out)) return 0; }
+    else {
+        if (!GetWindowsDirectoryA(out, MAX_PATH - 80)) return 0;
+        n = lstrlenA(out); if (n && out[n - 1] == '\\') out[--n] = 0;
+        if (m[i].base == 'D') out[2] = 0;                              /* the drive */
+        else if (m[i].base == 'A') lstrcatA(out, (v & 0x80000000UL) ? "\\All Users" : "\\Profiles\\All Users");
+        else {                                                         /* the folder that holds the user's desktop */
+            char d[MAX_PATH];
+            if (shell10(0x10, d)) { for (n = lstrlenA(d); n > 3 && d[n - 1] != '\\'; n--) ; if (n > 3) { d[n - 1] = 0; lstrcpyA(out, d); } }
+        }
+    }
+    if (m[i].sub && m[i].sub[0]) { lstrcatA(out, "\\"); lstrcatA(out, m[i].sub); }
+    mkdirs10(out);
+    return 1;
+}
+
 /* Special folders on hosts with neither SHGetFolderPath nor
  * SHGetSpecialFolderPath (NT 3.x, Windows 95 RTM).  Root: %REX_DATADIR%
  * (REXSETUP sets it for long-name programs when the Windows drive keeps only
@@ -560,6 +637,7 @@ int rexsh_folder_fallback(int csidl, int create, char *out)
     };
     char root[MAX_PATH]; int i, n;
     csidl &= 0xFF;
+    if (GetEnvironmentVariableA("REX_DATADIR", root, MAX_PATH) <= 0 && folder4x10(csidl, out)) return 1;
     switch (csidl) {
     case 0x24: return GetWindowsDirectoryA(out, MAX_PATH) != 0;           /* Windows */
     case 0x25: case 0x29: return GetSystemDirectoryA(out, MAX_PATH) != 0; /* System  */

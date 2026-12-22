@@ -1,0 +1,64 @@
+/*
+ * rexwdir.h - RetroExtender: which files in the Windows folder are Windows' own
+ * by ages2001
+ *
+ * Windows' own files are never prepared: the system runs them itself, and
+ * RetroExtender does not change system files.  But not everything below the
+ * Windows folder is Windows':
+ *
+ *   - Windows 95 / 98 / ME keep the user's folders there: the desktop, the
+ *     Start menu, Application Data, and the temporary files (measured on
+ *     Windows 95: TEMP is C:\WINDOWS\TEMP - the plug-ins an NSIS installer
+ *     unpacks there were taken for system files, ran without a UNICODE layer
+ *     or did not load at all, error 31); Windows NT 4.0 has its user profiles
+ *     in WINNT\Profiles;
+ *   - the .NET Framework's folders Microsoft.NET and assembly: a product's,
+ *     put there by its installer.
+ *
+ * Used by REXCORE (DLLs and programs at run time) and REXLDR.
+ */
+#ifndef REXWDIR_H
+#define REXWDIR_H
+
+#include <windows.h>
+#include <string.h>
+
+/* the first folder of file below win ("" = file is not below win, or directly in it) */
+static void rexl_win_sub(const char *file, const char *win, char *out, int cap)
+{
+    int n = lstrlenA(win), k; const char *p;
+    out[0] = 0;
+    if (n && win[n - 1] == '\\') n--;
+    if (lstrlenA(file) <= n + 1 || rexl_strnicmp(file, win, n) || file[n] != '\\') return;
+    p = file + n + 1;
+    for (k = 0; p[k] && p[k] != '\\'; k++) ;
+    if (!p[k] || k >= cap) return;
+    memcpy(out, p, (size_t)k); out[k] = 0;
+}
+/* 1: file is below the Windows folder and belongs to Windows */
+static int rexl_windows_file(const char *file)
+{
+    /* long name; its 8.3 alias begins with the first six letters */
+    static const char *const FREE[] = {
+        "Temp", "Tmp", "Desktop", "Start Menu", "Application Data", "Local Settings", "All Users", "Profiles",
+        "Temporary Internet Files", "Downloaded Program Files", "Microsoft.NET", "assembly", NULL };
+    char win[MAX_PATH], sub[64], t[MAX_PATH]; int i, k, n;
+    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (n <= 0 || n >= MAX_PATH) return 0;
+    if (lstrlenA(file) <= n || rexl_strnicmp(file, win, n) || (file[n] != '\\' && win[n - 1] != '\\')) return 0;
+    rexl_win_sub(file, win, sub, sizeof sub);
+    if (!sub[0]) return 1;
+    for (i = 0; FREE[i]; i++) {
+        const char *l = FREE[i]; char six[8]; int j;
+        if (!lstrcmpiA(sub, l)) return 0;
+        if (lstrlenA(l) <= 8 && !strchr(l, ' ') && !strchr(l, '.')) continue;       /* no alias of its own */
+        for (j = k = 0; l[k] && l[k] != '.' && j < 6; k++) if (l[k] != ' ') six[j++] = l[k];
+        six[j] = 0;
+        if (lstrlenA(sub) > j + 1 && !rexl_strnicmp(sub, six, j) && sub[j] == '~') return 0;
+    }
+    /* temporary files below the Windows folder under another name */
+    k = (int)GetTempPathA(MAX_PATH, t);
+    if (k > n + 1 && k < MAX_PATH && lstrlenA(file) > k && !rexl_strnicmp(t, win, n) && !rexl_strnicmp(file, t, k)) return 0;
+    return 1;
+}
+#endif

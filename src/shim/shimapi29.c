@@ -22,7 +22,8 @@
  *       the snapshot fails with ERROR_CALL_NOT_IMPLEMENTED instead of
  *       returning numbers from the wrong places.
  *       Windows NT 3.1 does not record a process's parent (+48h is 0 there
- *       for every process): th32ParentProcessID is 0 on it.
+ *       for every process): th32ParentProcessID comes from RetroExtender's
+ *       own list (rexppid.h), and is 0 for a process it did not start.
  *   modules   the image mappings of the process (VirtualQueryEx) with the
  *       size from each PE header.  Names: GetModuleFileName for the calling
  *       process; for another process the loader's module list is read from
@@ -77,6 +78,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexpid.h"
+#include "rexppid.h"
 
 #define REXAPI
 
@@ -135,6 +137,7 @@ static void tab_free(RX29_TAB *t) { if (t->p) HeapFree(GetProcessHeap(), 0, t->p
 
 /* ---- processes and threads ---------------------------------------------- */
 #define SP_NTHREADS 0x04
+#define SP_CREATED  0x20
 #define SP_NAME     0x38
 #define SP_BASEPRI  0x40
 #define SP_PID      0x44
@@ -215,6 +218,7 @@ static int collect_procs(RX29_TAB *procs, RX29_TAB *thr, DWORD flags)
             pe->th32ProcessID = RD(e, SP_PID);
             pe->cntThreads = n;
             pe->th32ParentProcessID = RD(e, SP_PARENT);
+            if (!pe->th32ParentProcessID) pe->th32ParentProcessID = rexpp_of(pe->th32ProcessID, RD(e, SP_CREATED), RD(e, SP_CREATED + 4));      /* NT 3.1 */
             pe->pcPriClassBase = (LONG)RD(e, SP_BASEPRI);
             if (nl && nm >= buf && nm + nl <= buf + len) {          /* the name lies inside the returned buffer */
                 DWORD k = nl / sizeof(WCHAR);

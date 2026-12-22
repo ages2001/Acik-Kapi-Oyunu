@@ -415,7 +415,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW", "TabbedTextOutA", "TabbedTextOutW",
     "GrayStringA", "GrayStringW", "ScrollDC",
     /* batch 18: text by glyph index */
-    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA",
+    "GetGlyphIndicesA", "GetGlyphOutlineW", "GetGlyphOutlineA", "GetFontData",
     /* batch 19: found by the import sweep */
     "InterlockedCompareExchange", "EnumSystemLocalesA", "GetStringTypeExW", "GetBinaryTypeA",
     "GetBinaryTypeW", "IsTextUnicode", "RegisterClassExA", "GetClassInfoExA",
@@ -434,6 +434,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
     "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate8",
     "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
+    "RegSetValueExA", "RegSetValueExW",
     "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",
     "D3DPERF_BeginEvent", "D3DPERF_EndEvent", "D3DPERF_GetStatus", "D3DPERF_SetMarker",
     /* batch 21: OLE Automation types, shell file operations, OLE dialogs */
@@ -586,7 +587,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 94: NULL-safe rectangle helpers on NT 3.x */
     "SetRectEmpty", "SetRect", "CopyRect", "IsRectEmpty", "InflateRect", "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect",
     /* batch 95: a program's kernel driver: REXLDR /PREPSYS, REXK.SYS */
-    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA",
+    "CreateServiceW", "CreateServiceA", "StartServiceW", "StartServiceA", "OpenServiceW", "OpenServiceA", "ChangeServiceConfigW", "ChangeServiceConfigA",
     /* batch 96: object names: Global\\ / Local\\ before Windows 2000 */
     "CreateMutexA", "CreateMutexW", "OpenMutexA", "OpenMutexW", "CreateEventA", "CreateEventW", "OpenEventA", "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW", "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW",
     /* batch 97: processor topology: GetLogicalProcessorInformation(Ex) from CPUID */
@@ -840,6 +841,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DsUnBindA", "DsCrackNamesW", "DsCrackNamesA", "DsServerRegisterSpnW", "DsServerRegisterSpnA", "ldap_abandon", "ldap_count_entries", "ldap_result",
     "ldap_get_values", "ldap_get_valuesW", "ldap_value_free", "ldap_value_freeW", "ldap_search_ext", "ldap_search_extW", "ldap_count_values", "ldap_count_valuesW",
     "ldap_result2error", "ldap_connect",
+    /* batch 172: what a Windows Installer patch applies to */
+    "MsiExtractPatchXMLDataW", "MsiExtractPatchXMLDataA",
     /* batch 166: dates, times, locales and language names where a system has only part of the functions */
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 185: wsprintf with the formats of later systems */
@@ -938,6 +941,18 @@ static const char *const REX_SHIM_APIS[] = {
     "WindowsDuplicateString", "WindowsGetStringLen", "WindowsIsStringEmpty", "WindowsStringHasEmbeddedNull", "WindowsConcatString", "WindowsReplaceString", "WindowsSubstring", "WindowsSubstringWithSpecifiedLength", "WindowsTrimStringStart", "WindowsTrimStringEnd", "WindowsPreallocateStringBuffer", "WindowsPromoteStringBuffer", "WindowsDeleteStringBuffer", "WindowsInspectString", "HSTRING_UserSize", "HSTRING_UserMarshal", "HSTRING_UserUnmarshal", "HSTRING_UserFree", "RoRegisterActivationFactories", "RoRevokeActivationFactories", "RoGetApartmentIdentifier", "RoRegisterForApartmentShutdown", "RoUnregisterForApartmentShutdown", "RoGetServerActivatableClasses", "CoIncrementMTAUsage", "CoDecrementMTAUsage", "RoOriginateError", "RoOriginateErrorW", "RoOriginateLanguageException", "RoTransformError", "RoTransformErrorW", "RoCaptureErrorContext", "RoFailFastWithErrorContext", "RoFailFastWithErrorContextInternal2", "RoClearError", "GetRestrictedErrorInfo", "SetRestrictedErrorInfo", "RoGetMatchingRestrictedErrorInfo", "RoReportUnhandledError", "RoReportFailedDelegate", "RoGetErrorReportingFlags", "RoSetErrorReportingFlags", "IsErrorPropagationEnabled", "SetErrorInfo", "CreateErrorInfo",
     /* batch 155: Open and Save dialogs on NT 3.x */
     "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
+    /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */
+    "CommDlgExtendedError",
+    /* batch 158: dialog units of Windows 95 and plain brushes on NT 3.x */
+    "MapDialogRect", "CreateSolidBrush",
+    /* batch 261: a true-colour view of displays with few colours */
+    "GetDeviceCaps",
+    /* batch 261: CreateDIBitmap with colour masks */
+    "CreateDIBitmap",
+    /* batch 261: EnableScrollBar (src/shim/shimapi80.c) */
+    "EnableScrollBar",
+    /* batch 190: ICMP echo and TransmitFile */
+    "IcmpCreateFile", "IcmpCloseHandle", "IcmpSendEcho", "IcmpSendEcho2", "IcmpSendEcho2Ex", "IcmpParseReplies", "Icmp6CreateFile", "Icmp6SendEcho2", "Icmp6ParseReplies", "TransmitFile",
     /* batch 205: information classes of processes and threads, processors, contexts, monitors' resolution */
     "GetCurrentProcessorNumberEx", "GetProcessGroupAffinity", "GetThreadIdealProcessorEx", "SetThreadIdealProcessorEx", "SetThreadInformation", "GetThreadInformation", "SetProcessInformation", "GetProcessInformation", "GetProcessMitigationPolicy", "SetProcessMitigationPolicy", "SetProcessPriorityBoost", "GetProcessPriorityBoost", "SetThreadPriorityBoost", "GetThreadPriorityBoost", "GetProcessIoCounters", "GetLargePageMinimum", "PrefetchVirtualMemory", "VirtualAllocExNuma", "MapViewOfFileExNuma", "CreateRemoteThreadEx", "GetFirmwareType", "GetTempPath2A", "GetTempPath2W", "WerSetFlags", "WerGetFlags", "GetSystemWow64DirectoryA", "GetSystemWow64DirectoryW", "Wow64DisableWow64FsRedirection", "Wow64RevertWow64FsRedirection", "Wow64EnableWow64FsRedirection", "GetEnabledXStateFeatures", "InitializeContext", "InitializeContext2", "CopyContext", "LocateXStateFeature", "GetXStateFeaturesMask", "SetXStateFeaturesMask", "AppPolicyGetProcessTerminationMethod", "AppPolicyGetThreadInitializationType", "AppPolicyGetShowDeveloperDiagnostic", "AppPolicyGetWindowingModel", "AppPolicyGetLifecycleManagement", "AppPolicyGetMediaFoundationCodecLoading", "AppPolicyGetClrCompat", "AppPolicyGetCreateFileAccess", "GetSystemCpuSetInformation", "GetProcessDefaultCpuSets", "GetThreadSelectedCpuSets", "SetProcessDefaultCpuSets", "SetThreadSelectedCpuSets", "IsTouchWindow", "UpdateLayeredWindowIndirect", "GetAwarenessFromDpiAwarenessContext", "GetDpiForMonitor", "SetProcessDpiAwareness", "GetProcessDpiAwareness", "GetScaleFactorForMonitor", "GetScaleFactorForDevice", "GetDpiForShellUIComponent", "GetFeatureEnabledState", "GetFeatureVariant", "RecordFeatureUsage", "RecordFeatureError", "SubscribeFeatureStateChangeNotification", "UnsubscribeFeatureStateChangeNotification", "ProcessPrng",
     /* batch 206: native file, key and token functions as Windows 7 and later have them; NTDLL of Windows 95 / 98 */
@@ -984,6 +999,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetConsoleScreenBufferInfoEx", "SetConsoleScreenBufferInfoEx", "GetConsoleInputExeNameA", "GetConsoleInputExeNameW", "SetConsoleInputExeNameA", "SetConsoleInputExeNameW",
     /* batch 226: the folders a program's DLLs come from */
     "GetDllDirectoryA", "LdrAddDllDirectory", "LdrRemoveDllDirectory", "LdrSetDefaultDllDirectories", "LdrSetDllDirectory", "LdrGetDllDirectory", "RexDllDirs",
+    /* batch 242: HeapFree of nothing and NTDLL functions on Windows 9x */
+    "HeapFree", "RtlInitString", "RtlCompareString", "RtlEqualString", "RtlLengthSid", "NtQuerySystemTime", "NtClose", "NtWaitForSingleObject", "NtDelayExecution", "NtCreateSection", "NtReadFile", "NtWriteFile", "NtFsControlFile", "NtCancelIoFile", "RtlInitializeResource", "RtlDeleteResource", "RtlAcquireResourceExclusive", "RtlAcquireResourceShared", "RtlReleaseResource",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

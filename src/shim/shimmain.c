@@ -11,6 +11,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "rexlegacy.h"
+#include "rexwide9.h"
 
 void rexsh_apt_init(void);   /* shimapi11.c: COM apartment slot */
 void rexsh_rng_init(void);   /* shimapi9.c: software random generator lock */
@@ -27,6 +28,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
+#ifndef _WIN64
+        rexw9_bind(inst);                 /* Windows 9x: working *W functions */
+#endif
         rexsh_apt_init();
         rexsh_rng_init();
         rexsh_start_init();
