@@ -12,7 +12,12 @@
  * the locale name table REXSHIM already has (shimapi2.c, LCIDToLocaleName):
  *   0x59  the language subtag ("en"),  0x5A  the region subtag ("US"),
  *   0x5C  the whole name ("en-US");
- *   LOCALE_RETURN_NUMBER: the host's string for the base LCTYPE, as a DWORD.
+ *   LOCALE_RETURN_NUMBER: the host's string for the base LCTYPE, as a DWORD;
+ *   the other later ones (default code pages, first day of the week, paper
+ *   size, month and day, display names ...) from rexlocin.h (tools/
+ *   mklocinf.py).  Measured on NT 3.1: it knows 0x01-0x57 and 0x1001-0x1003.
+ *   Java asks for LOCALE_IDEFAULTANSICODEPAGE (0x1004) and, refused, called
+ *   its encoding "Cp" and what the memory held behind that.
  * Everything the host answers itself stays the host's answer.  The binding
  * (src/common/rexhost.h, rexh_nls) is made from the same measurement on the
  * machine itself: only a host whose GetLocaleInfoW refuses 0x59 is routed here.
@@ -28,6 +33,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexlocin.h"
 
 #define REXAPI
 
@@ -75,6 +81,36 @@ static int put33(const WCHAR *s, int n, LPWSTR out, int cch)
     out[n] = 0;
     return n + 1;
 }
+/* the later LCTYPEs from the table; -1: not one of them */
+#define LI_NL (int)(sizeof LI_LCID / sizeof LI_LCID[0])
+#define LI_NT (int)(sizeof LI_TYPE / sizeof LI_TYPE[0])
+static int locinf33(LCID lc, LCTYPE base, LPWSTR out, int cch)
+{
+    WCHAR b[256]; int t, lo = 0, hi = LI_NL - 1, i = -1, n = 0; unsigned v; const unsigned char *p;
+    for (t = 0; t < LI_NT && LI_TYPE[t] != base; t++) ;
+    if (t == LI_NT) return -1;
+    lc = lcid33(lc) & 0xFFFF;                           /* without the sort order */
+    if ((lc & 0x3FF) == 0x7F) lc = 0x0409;              /* the invariant locale is English */
+    while (lo <= hi) {
+        i = (lo + hi) / 2;
+        if (LI_LCID[i] == lc) break;
+        if (LI_LCID[i] < lc) lo = i + 1; else hi = i - 1;
+    }
+    if (lo > hi) return -1;
+    v = LI_VAL[LI_VALOFS[t] + (t < LI_NSMALL ? LI_B[t * LI_NL + i] : LI_W[(t - LI_NSMALL) * LI_NL + i])];
+    if (v == 0xFFFF) return -1;
+    for (p = LI_POOL + v; *p && n < 255; ) {
+        if (*p < 0x80) b[n++] = *p++;
+        else { b[n++] = (WCHAR)((p[0] & 0x3F) << 10 | (p[1] & 31) << 5 | (p[2] & 31)); p += 3; }
+    }
+    if (base == 0x58) {                                 /* LOCALE_FONTSIGNATURE: words, not a text */
+        if (cch == 0) return n;
+        if (!out || cch < n) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+        memcpy(out, b, n * sizeof(WCHAR));
+        return n;
+    }
+    return put33(b, n, out, cch);
+}
 static int isalpha33(WCHAR c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 static int isdigit33(WCHAR c) { return c >= '0' && c <= '9'; }
 
@@ -86,6 +122,7 @@ static int synth33(LCID lc, LCTYPE t, LPWSTR out, int cch)
     if (base & 0x20000000UL) {                          /* LOCALE_RETURN_NUMBER */
         GLIW33 w = (GLIW33)host33("GetLocaleInfoW"); WCHAR b[32]; DWORD v = 0; int n;
         n = w ? w(lc, base & ~0x20000000UL, b, 32) : 0;
+        if (n <= 1) n = locinf33(lc, base & ~0x20000000UL, b, 32);
         if (n <= 1) return 0;
         /* LOCALE_ILANGUAGE and LOCALE_IDEFAULTLANGUAGE are hexadecimal, the rest decimal */
         if ((base & 0xFFFF) == 0x01 || (base & 0xFFFF) == 0x09) {
@@ -102,7 +139,7 @@ static int synth33(LCID lc, LCTYPE t, LPWSTR out, int cch)
         memcpy(out, &v, sizeof v);
         return 2;                                       /* sizeof(DWORD) / sizeof(WCHAR) */
     }
-    if (base != 0x59 && base != 0x5A && base != 0x5C) return 0;
+    if (base != 0x59 && base != 0x5A && base != 0x5C) { L = locinf33(lc, base, out, cch); return L < 0 ? 0 : L; }
     lc = lcid33(lc);
     if ((lc & 0xFFFF) == 0x007F) {                      /* LOCALE_INVARIANT */
         if (base == 0x59) return put33(L"iv", 2, out, cch);

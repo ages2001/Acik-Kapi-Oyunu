@@ -525,74 +525,16 @@ REXAPI HRESULT WINAPI rex_SHGetFolderPathAndSubDirA(HWND w, int csidl, HANDLE t,
 #define I50_DOC    2
 #define I50_EXE    3
 #define I50_DRIVE  4
-#define I50_N      5
+#define I50_FLOPPY 5
+#define I50_CDROM  6
+#define I50_COMP   7
+#define I50_N      8
+static const BYTE res50[I50_N] = { 1, 2, 3, 4, 5, 8, 9, 10 };       /* their numbers in res/rexshim.rc (tools/mkshellico.py) */
 static HICON ic50[2][I50_N];
-
+HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int cy, UINT fl);       /* shimapi41.c */
 static HICON draw50(int what, int sz)
 {
-    HDC sdc = GetDC(NULL), dc = CreateCompatibleDC(sdc);
-    HBITMAP col = CreateCompatibleBitmap(sdc, sz, sz), mask = CreateBitmap(sz, sz, 1, 1, NULL), old;
-    ICONINFO ii; HICON r; RECT rc; HBRUSH b; HPEN pen, op;
-    int s = sz / 16;                                   /* 1 at 16 px, 2 at 32 px */
-    old = (HBITMAP)SelectObject(dc, mask);
-    SetRect(&rc, 0, 0, sz, sz); FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));   /* transparent */
-    b = (HBRUSH)GetStockObject(BLACK_BRUSH);
-    switch (what) {
-    case I50_FOLDER: case I50_OPEN:
-        SetRect(&rc, 1 * s, 2 * s, 7 * s, 4 * s); FillRect(dc, &rc, b);
-        SetRect(&rc, 1 * s, 3 * s, 15 * s, 14 * s); FillRect(dc, &rc, b); break;
-    case I50_DRIVE:
-        SetRect(&rc, 1 * s, 5 * s, 15 * s, 12 * s); FillRect(dc, &rc, b); break;
-    case I50_EXE:                                      /* a window, as Windows' default program icon */
-        SetRect(&rc, 1 * s, 2 * s, 15 * s, 14 * s); FillRect(dc, &rc, b); break;
-    default:
-        SetRect(&rc, 3 * s, 1 * s, 13 * s, 15 * s); FillRect(dc, &rc, b); break;
-    }
-    SelectObject(dc, col);
-    SetRect(&rc, 0, 0, sz, sz); FillRect(dc, &rc, (HBRUSH)GetStockObject(BLACK_BRUSH));
-    pen = CreatePen(PS_SOLID, 1, RGB(0, 0, 0)); op = (HPEN)SelectObject(dc, pen);
-    switch (what) {
-    case I50_FOLDER: case I50_OPEN:
-        b = CreateSolidBrush(RGB(255, 255, 0));
-        SetRect(&rc, 1 * s, 2 * s, 7 * s, 4 * s); FillRect(dc, &rc, b);
-        SetRect(&rc, 1 * s, 3 * s, 15 * s, 14 * s); FillRect(dc, &rc, b);
-        DeleteObject(b);
-        SelectObject(dc, GetStockObject(NULL_BRUSH));
-        Rectangle(dc, 1 * s, 3 * s, 15 * s, 14 * s);
-        if (what == I50_OPEN) { MoveToEx(dc, 1 * s, 13 * s, NULL); LineTo(dc, 4 * s, 6 * s); LineTo(dc, 15 * s, 6 * s); }
-        break;
-    case I50_DRIVE:
-        b = CreateSolidBrush(RGB(192, 192, 192));
-        SetRect(&rc, 1 * s, 5 * s, 15 * s, 12 * s); FillRect(dc, &rc, b); DeleteObject(b);
-        SelectObject(dc, GetStockObject(NULL_BRUSH));
-        Rectangle(dc, 1 * s, 5 * s, 15 * s, 12 * s);
-        b = CreateSolidBrush(RGB(0, 192, 0));
-        SetRect(&rc, 11 * s, 9 * s, 13 * s, 10 * s); FillRect(dc, &rc, b); DeleteObject(b);
-        break;
-    case I50_EXE:
-        SetRect(&rc, 1 * s, 2 * s, 15 * s, 14 * s); FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));
-        SelectObject(dc, GetStockObject(NULL_BRUSH));
-        Rectangle(dc, 1 * s, 2 * s, 15 * s, 14 * s);
-        b = CreateSolidBrush(RGB(0, 0, 128));
-        SetRect(&rc, 2 * s, 3 * s, 14 * s, 5 * s); FillRect(dc, &rc, b); DeleteObject(b);
-        break;
-    default:
-        SetRect(&rc, 3 * s, 1 * s, 13 * s, 15 * s); FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));
-        SelectObject(dc, GetStockObject(NULL_BRUSH));
-        Rectangle(dc, 3 * s, 1 * s, 13 * s, 15 * s);
-        {
-            int y;
-            for (y = 4; y <= 12; y += 2) { MoveToEx(dc, 5 * s, y * s, NULL); LineTo(dc, 11 * s, y * s); }
-        }
-        break;
-    }
-    SelectObject(dc, op); DeleteObject(pen);
-    SelectObject(dc, old);
-    DeleteDC(dc); ReleaseDC(NULL, sdc);
-    ii.fIcon = TRUE; ii.xHotspot = ii.yHotspot = 0; ii.hbmMask = mask; ii.hbmColor = col;
-    r = CreateIconIndirect(&ii);
-    DeleteObject(col); DeleteObject(mask);
-    return r;
+    return (HICON)rex_LoadImageA((HINSTANCE)GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)res50[what], IMAGE_ICON, sz, sz, 0);
 }
 static HICON stock50(int what, int sm)
 {
@@ -677,6 +619,7 @@ typedef HANDLE (WINAPI *IL_CREATE)(int, int, UINT, int, int);
 typedef int (WINAPI *IL_REPLACE)(HANDLE, int, HICON);
 static HANDLE il50[2];
 static int ilstock50[2][I50_N];
+static int ilres50[2][32];                              /* rexsh_sys_icon: index + 1 */
 static int iladd50(int sm, HICON ic)
 {
     /* the COMCTL32 the program's controls come from: an image list of one
@@ -698,6 +641,28 @@ static int iladd50(int sm, HICON ic)
     return rp(il50[sm], -1, ic);
 }
 
+/* a picture of REXSHIM's own (its resource number) in the system image list */
+int rexsh_sys_icon(int res, int sm, HANDLE *il)
+{
+    int i;
+    if (!il50[sm]) iladd50(sm, NULL);
+    if (il) *il = il50[sm];
+    if (res < 1 || res > 31 || !il50[sm]) return -1;
+    for (i = 0; i < I50_N; i++) if (res50[i] == res) return ilstock50[sm][i];
+    if (!ilres50[sm][res]) {
+        HICON h = (HICON)rex_LoadImageA((HINSTANCE)GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)res, IMAGE_ICON, sm ? 16 : 32, sm ? 16 : 32, 0);
+        ilres50[sm][res] = h ? iladd50(sm, h) + 1 : 0;
+        if (h) DestroyIcon(h);
+    }
+    return ilres50[sm][res] - 1;
+}
+static int drive50t(const WCHAR *p)                      /* the picture of a drive */
+{
+    char r[4]; UINT t; r[0] = (char)p[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
+    if (p[1] != ':') return I50_DRIVE;
+    t = GetDriveTypeA(r);
+    return t == DRIVE_REMOVABLE ? I50_FLOPPY : t == DRIVE_CDROM ? I50_CDROM : I50_DRIVE;
+}
 typedef struct { HICON hIcon; int iIcon; DWORD dwAttributes; WCHAR szDisplayName[MAX_PATH]; WCHAR szTypeName[80]; } S50_SFIW;
 #define F50_ICON      0x100
 #define F50_DISPNAME  0x200
@@ -757,8 +722,9 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
                     if (fl & F50_DISPNAME) wcpy50(sfi->szDisplayName, L"My Computer", MAX_PATH);
                     if (fl & F50_TYPENAME) wcpy50(sfi->szTypeName, L"System Folder", 80);
                     if (fl & F50_ATTRS) sfi->dwAttributes = 0xA0000000UL;   /* FOLDER | HASSUBFOLDER */
-                    if (fl & F50_ICON) sfi->hIcon = CopyIcon(stock50(I50_DRIVE, sm));
+                    if (fl & F50_ICON) sfi->hIcon = CopyIcon(stock50(I50_COMP, sm));
                     sfi->iIcon = 0;
+                    if (fl & F50_SYSINDEX) { iladd50(sm, NULL); if (il50[sm]) sfi->iIcon = ilstock50[sm][I50_COMP]; return (DWORD_PTR)il50[sm]; }
                 }
                 return 1;
             }
@@ -794,7 +760,7 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     if (!sfi && !(fl & F50_SYSINDEX)) return 1;
     if (sfi && cb < sizeof *sfi) return 0;
     if (fl & (F50_ICON | F50_SYSINDEX | F50_ICONLOC)) {
-        if (isroot) stock = I50_DRIVE;
+        if (isroot) stock = drive50t(path);
         else if (isdir) stock = (fl & F50_OPEN) ? I50_OPEN : I50_FOLDER;
         else ic = typeicon50(path, sm ? 16 : 32, (fl & F50_USEATTR) != 0);
         if (stock < 0 && !ic) {
@@ -829,12 +795,12 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
             sfi->iIcon = 0;
             if (!isdir && ic) wcpy50(sfi->szDisplayName, path, MAX_PATH);
             else {
-                /* REX's own icon: REXSHIM.DLL carries the same pictures as
-                 * resources, in I50_* order (res/rexshim.rc) - Inno Setup takes
+                /* REX's own icon: REXSHIM.DLL carries the pictures as
+                 * resources (res/rexshim.rc) - Inno Setup takes
                  * the location and calls ExtractIcon */
                 HMODULE me = GetModuleHandleA("REXSHIM.DLL"); char mp[MAX_PATH];
                 sfi->szDisplayName[0] = 0;
-                if (me && stock >= 0 && GetModuleFileNameA(me, mp, MAX_PATH)) { a2w50(mp, sfi->szDisplayName, MAX_PATH); sfi->iIcon = stock; }
+                if (me && stock >= 0 && GetModuleFileNameA(me, mp, MAX_PATH)) { a2w50(mp, sfi->szDisplayName, MAX_PATH); sfi->iIcon = res50[stock] - 1; }
             }
         }
         sfi->hIcon = NULL;

@@ -29,7 +29,6 @@
  *   SECUR32  AcquireCredentialsHandleW: SEC_E_SECPKG_NOT_FOUND (no
  *       security packages);
  *   DHCPCSVC  DhcpCApiInitialize: ERROR_NOT_SUPPORTED (no DHCP client API);
- *   OLE32  RoGetAgileReference (Windows 8.1): E_NOTIMPL;
  *   CRYPTUI  CryptUIDlgViewCertificateW: the certificate's subject, issuer,
  *       validity and serial number in a task dialog (shimapi34.c);
  *   MF / MFPLAT / MFREADWRITE  the factories that need Direct3D 11 or
@@ -476,14 +475,6 @@ REXAPI DWORD WINAPI rex_DhcpCApiInitialize(LPDWORD ver)
     if (ver) *ver = 0;
     return ERROR_NOT_SUPPORTED;
 }
-REXAPI HRESULT WINAPI rex_RoGetAgileReference(int opts, REFIID riid, IUnknown *unk, void **out)
-{
-    HOST37("OLE32.DLL", RoGetAgileReference, HRESULT, (int, REFIID, IUnknown *, void **));
-    if (h) return h(opts, riid, unk, out);
-    if (out) *out = NULL;
-    return E_NOTIMPL;
-}
-
 /* ======================================================================== */
 /*  CRYPTUI: the certificate in a task dialog                               */
 /* ======================================================================== */

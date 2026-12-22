@@ -15,8 +15,11 @@
  *   dxtnl.c     vertices: fetch, transform, light, fog, clip
  *   dxres.c     Direct3D objects both versions share: device state, textures,
  *               buffers, surfaces, state blocks
+ *   dxsh.c      vertex and pixel shaders
  *   d3d9.c, d3d8.c   the two interfaces
- *   ddraw.c, dinput.c, dsound.c
+ *   ddraw.c, d3d7.c      DirectDraw 1-7 and the Direct3D 2-7 that lives on it
+ *   dinput.c, dsound.c, dplay.c (DirectPlay and DirectMusic: nothing behind them)
+ *   dxcom.c (class objects), dxspy.c (a log of all calls)
  *
  * Rule of the house: what is not done says so - a capability bit that is not
  * set, an error code - and never reports success.
@@ -51,6 +54,12 @@ int rx_f2i(double v);
 #endif
 #define RX_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define RX_MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/* ---- dxspy.c ----------------------------------------------------------- */
+typedef struct { const void *const *t; int n; const char *name; } RXTAB;         /* a table of methods */
+#define RXTAB_OF(v, name) { (const void *const *)&(v), (int)(sizeof(v) / sizeof(void *)), name }
+void rx_spy(const RXTAB *t);                    /* REX_DXAPI: every call of them as a line in the trace */
+extern const RXTAB rx_tabs_dd[], rx_tabs_d3[], rx_tabs_d8[], rx_tabs_d9[], rx_tabs_ds[], rx_tabs_di[], rx_tabs_dp[];
 
 /* ---- dxfmt.c ----------------------------------------------------------- */
 /* formats carry Direct3D's numbers everywhere, DirectDraw included */

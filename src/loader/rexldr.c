@@ -14,6 +14,7 @@
  * the user edits a profile.
  */
 #include <windows.h>
+#include "rexprep.h"
 #include "rex.h"
 #include "rexini.h"
 #include "rexstr.h"
@@ -97,7 +98,13 @@ static int  g_nal = 0;
  * ucrtbase they are bound to it directly, as REXSETUP does - Windows NT 3.1's
  * loader does not follow export forwarders (measured: Firefox 115's
  * AccessibleMarshal.dll from its installer, imports unbound, setup gone). */
-static char g_ldir[2][MAX_PATH];
+static char g_ldir[3][MAX_PATH];
+/* the folder of the program that asked for a DLL in another folder (REXCORE
+ * says it in REX_PROGDIR): the system's loader looks there for what the DLL
+ * imports (measured on NT 3.1: Java's bin\client\jvm.dll imports
+ * vcruntime140.dll, which lies as VCRUNT~1.DLL in bin beside java.exe - the
+ * import kept its long name, error 126) */
+static char g_pdir[MAX_PATH];
 static struct { char name[64]; char *ex; int dir; } g_lx[24];
 static int g_nlx;
 /* deploy_rosrt: the runtime DLLs that come beside the program, all from one
@@ -153,7 +160,7 @@ static int lfn83(const char *dir, const char *name, char *sh)
 static const char *local_file(const char *dll, char *out)
 {
     int d, i;
-    for (d = 0; d < 2; d++) {
+    for (d = 0; d < 3; d++) {
         if (!g_ldir[d][0]) continue;
         if (g_nrset && !rex_stricmp(g_ldir[d], g_rsrc)) {
             for (i = 0; i < g_nrset && rex_stricmp(g_rset[i], dll); i++) ;
@@ -253,6 +260,12 @@ static void rosrt_file(const char *rdir, const char *rini, const char *name, cha
     GetPrivateProfileStringA("file", name, name, fn, sizeof fn, rini);
     rex_path_join(rdir, fn, out, MAX_PATH);
 }
+static void set_ldirs(const char *dstdir, const char *src)
+{
+    rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
+    rex_dirname(src, g_ldir[1], MAX_PATH);
+    rex_strlcpy(g_ldir[2], rex_stricmp(g_pdir, g_ldir[0]) && rex_stricmp(g_pdir, g_ldir[1]) ? g_pdir : "", MAX_PATH);
+}
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -266,8 +279,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
         int i;
         for (i = 0; i < g_nlx; i++) free(g_lx[i].ex);
         g_nlx = 0;
-        rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
-        rex_dirname(src, g_ldir[1], MAX_PATH);
+        set_ldirs(dstdir, src);
         if (!rex_stricmp(g_ldir[0], g_ldir[1])) g_ldir[1][0] = 0;
         {   /* the system's own DLLs are not "beside the program" (MSCOREE.DLL is
              * prepared from the system folder: KERNEL32's FindFirstFileW then
@@ -354,7 +366,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (!rexl_strnicmp(q, "api-ms-", 7) || !rexl_strnicmp(q, "ext-ms-", 7)) continue;
                     for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
                     if (f < nl) continue;
-                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl]))) {
+                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl]))) {
                         rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
                         ldr_trace("REXLDR: import by its short name", q, 0, 0);
                     }
@@ -368,7 +380,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
                 for (q = im; q && *q && nh < 24 && nr < 126; q += lstrlenA(q) + 1) {
                     const char *h = rex_set_host(q);
-                    if (!h || !rex_stricmp(h, "KERNEL32.DLL") || lstrlenA(q) >= 64) continue;
+                    if (!h || (!rex_stricmp(h, "KERNEL32.DLL") && !rexl_strnicmp(q, "api-", 4)) || lstrlenA(q) >= 64) continue;
                     for (f = 0; f < nh && rex_stricmp(hs[f], q); f++) ;
                     if (f < nh || rexh_has_dll(q)) continue;
                     for (f = 0; f < g_nal; f++) if (!rex_stricmp(h, g_al[f][0])) break;
@@ -416,11 +428,35 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 }
 
 /* Does the PE file have REX's section already (patched before)? */
-/* is FILE older than the REXSHIM.DLL of RetroExtender's folder? */
+/* REXPREP.TXT in RetroExtender's folder: the number of its way of preparing
+ * programs (tools/prepno.py).  It is written, and gets a new time, only when
+ * that number changes; what was prepared before that time is prepared again.
+ * Another REXSHIM.DLL with the same number is only copied beside the programs. */
+static void prep_ref(const char *instdir, char *out)
+{
+    static char ref[MAX_PATH], from[MAX_PATH]; HANDLE h; char b[16]; DWORD n = 0; SYSTEMTIME st; FILETIME ft;
+    if (!ref[0] || rex_stricmp(from, instdir)) {
+        rex_strlcpy(from, instdir, MAX_PATH); rex_path_join(instdir, "REXPREP.TXT", ref, MAX_PATH);
+        h = CreateFileA(ref, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b, 8, &n, NULL); CloseHandle(h); }
+        b[n < 9 ? n : 0] = 0;
+        if (lstrcmpA(b, REX_PREPNO)) {
+            h = CreateFileA(ref, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h == INVALID_HANDLE_VALUE) rex_path_join(instdir, "REXSHIM.DLL", ref, MAX_PATH);      /* a folder that cannot be written */
+            else {
+                WriteFile(h, REX_PREPNO "\r\n", 10, &n, NULL);
+                GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(h, NULL, NULL, &ft); CloseHandle(h);
+                ldr_trace("REXLDR: another way of preparing programs", REX_PREPNO, 0, 0);
+            }
+        }
+    }
+    rex_strlcpy(out, ref, MAX_PATH);
+}
+/* was FILE prepared in an older way than RetroExtender's present one? */
 static int older_than_shim(const char *file, const char *instdir)
 {
     char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
-    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
+    prep_ref(instdir, sh);
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
@@ -521,6 +557,14 @@ static int rex_runtime(const char *path)
     const char *b = rex_basename(path);
     return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL");
 }
+/* (a copy that was cut off - the machine stopped in the middle - is newer than its original, but no copy) */
+static int same_size(const char *a, const char *b)
+{
+    WIN32_FIND_DATAA x, y; HANDLE h = FindFirstFileA(a, &x), g = FindFirstFileA(b, &y); int r = h != INVALID_HANDLE_VALUE && g != INVALID_HANDLE_VALUE && x.nFileSizeLow == y.nFileSizeLow;
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    if (g != INVALID_HANDLE_VALUE) FindClose(g);
+    return r;
+}
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
     char s[MAX_PATH], d[MAX_PATH];
@@ -529,7 +573,7 @@ static void deploy(const char *instdir, const char *dir, const char *name)
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
     /* (a copy prepared like a program's DLL by an earlier RetroExtender, see
      * rex_runtime(): newer than the original, but replaced) */
-    if ((has_rex_section(d) || !file_newer(d, s)) && !CopyFileA(s, d, FALSE)) {
+    if ((has_rex_section(d) || !file_newer(d, s) || !same_size(d, s)) && !CopyFileA(s, d, FALSE)) {
         /* in use by a running program (a service): moved aside, then copied */
         char bd[MAX_PATH]; DWORD e = GetLastError();
         rex_path_join(dir, "_REX", bd, MAX_PATH);
@@ -553,6 +597,14 @@ static int vcrt_sxs(const char *dll)
     (void)n;
     return (v[0] == '8' || v[0] == '9') && v[1] == '0';
 }
+/* is NAME (long or 8.3) in the folder of the program that loads the DLL of folder dir? */
+static int in_pdir(const char *dir, const char *name)
+{
+    char f[MAX_PATH], sh[16];
+    if (!g_pdir[0] || !rex_stricmp(g_pdir, dir)) return 0;
+    rex_path_join(g_pdir, name, f, MAX_PATH);
+    return GetFileAttributesA(f) != 0xFFFFFFFF || lfn83(g_pdir, name, sh);
+}
 static void deploy_vcrt(const char *instdir, const char *dir, const char *file, int depth)
 {
     char ini[MAX_PATH], vdir[MAX_PATH], sn[40], src[MAX_PATH], dst[MAX_PATH], *im, *q;
@@ -571,6 +623,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
         rex_path_join(dir, want, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;         /* the program's own copy */
         { char sh[16]; if (lfn83(dir, want, sh)) continue; }         /* ... with a long name on an 8.3 drive (Firefox's vcruntime140.dll) */
+        if (in_pdir(dir, want)) continue;                            /* ... in the program's folder */
         m = GetModuleHandleA(want);
         if (!m) m = rexh_probe_load(want, 1);
         if (m) {                                                       /* the system has it */
@@ -585,6 +638,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
                 rex_strlcpy(g_al[g_nal][0], want, 40); rex_strlcpy(g_al[g_nal][1], sn, 40); g_nal++;
             }
         }
+        if (GetFileAttributesA(dst) == 0xFFFFFFFF && in_pdir(dir, sn)) continue;      /* (put there for the program itself) */
         if (GetFileAttributesA(dst) == 0xFFFFFFFF) {
             if (!CopyFileA(src, dst, FALSE)) { ldr_trace("VC++ runtime: copy failed", dst, GetLastError(), 0); continue; }
             ldr_trace("VC++ runtime placed beside the program", dst, 0, 0);
@@ -612,14 +666,68 @@ static int rosrt_add(char (*set)[40], int n, const char *q, const char *rini)
     rex_strlcpy(set[n], q, 40);
     return n + 1;
 }
+/* A system that has COM itself keeps it: OLE32, OLEAUT32 or RPCRT4 of the
+ * runtime come beside a program only when it asks for a function that neither
+ * the system's older DLL nor REXSHIM has.  Two OLE32 in one process know
+ * nothing of each other's apartments, dragging to and from Explorer goes
+ * through the system's, and a BSTR of one OLEAUT32 is not to be freed by the
+ * other.  (Measured on Windows 95: 7-Zip's installer, which wants no more than
+ * CoInitialize and CoCreateInstance, got ReactOS's OLE32 because the system's
+ * has no CoInitializeEx, and with it an RPCRT4 that wants NtCancelIoFile.)
+ * 1: file can do with the system's */
+static int system_will_do(const char *file, const char *dll, const char *rini)
+{
+    char v[8], *n, *q; HMODULE m; int i, r = 1;
+    GetPrivateProfileStringA("demand", dll, "\001", v, sizeof v, rini);
+    if (v[0] == 1) return 0;
+    m = GetModuleHandleA(dll);
+    if (!m) m = rexh_probe_load(dll, 1);
+    if (!m) return 0;
+    n = rexpe_import_names(file, dll);
+    for (q = n; q && r && *q; q += lstrlenA(q) + 1) {
+        if (*q == '#') { if (!GetProcAddress(m, (LPCSTR)(ULONG_PTR)atoi(q + 1))) r = 0; continue; }
+        if (GetProcAddress(m, q)) continue;
+        for (i = 0; i < REX_SHIM_API_COUNT && strcmp(REX_SHIM_APIS[i], q); i++) ;
+        if (i == REX_SHIM_API_COUNT) r = 0;                        /* (a "not available" answer of REXSHIM does not count) */
+        if (!r) ldr_trace("REXLDR: the system's DLL is too old for it", q, 0, 0);
+    }
+    free(n);
+    return r;
+}
 static char g_rt_want[40];               /* REXLDR /RT: this one, whatever imports it */
-static int rosrt_need(const char *file, const char *rdir, const char *rini, char (*set)[40])
+/* the same question for the program's own DLLs that load with it: one OLE32 for all of them */
+static int rosrt_local(const char *file, const char *dir, const char *rini, char (*set)[40], int n, int depth)
+{
+    static char seen[48][40]; static int nseen; char *im = rexpe_import_dlls(file), *q, f[MAX_PATH]; int i;
+    if (!depth) nseen = 0;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) {
+        char *im2, *p;
+        if (lstrlenA(q) >= 40 || rex_runtime(q)) continue;
+        for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], q)) break;
+        if (i < nseen || nseen == 48) continue;
+        rex_path_join(dir, q, f, MAX_PATH);
+        if (GetFileAttributesA(f) == 0xFFFFFFFF) continue;
+        rex_strlcpy(seen[nseen++], q, 40);
+        im2 = rexpe_import_dlls(f);
+        for (p = im2; p && *p; p += lstrlenA(p) + 1) {
+            char v[8];
+            GetPrivateProfileStringA("demand", p, "\001", v, sizeof v, rini);
+            if (v[0] != 1 && rexh_has_dll(p) && !system_will_do(f, p, rini)) n = rosrt_add(set, n, p, rini);
+        }
+        free(im2);
+        if (depth < 4) n = rosrt_local(f, dir, rini, set, n, depth + 1);
+    }
+    free(im);
+    return n;
+}
+static int rosrt_need(const char *file, const char *dir, const char *rdir, const char *rini, char (*set)[40])
 {
     int n = 0, i; char *im, *q, f[MAX_PATH];
     if (g_rt_want[0]) { rex_strlcpy(set[n++], g_rt_want, 40); file = NULL; }
     im = file ? rexpe_import_dlls(file) : NULL;
-    for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, q, rini);
     free(im);
+    if (file && rexpe_is_dll(file) == 0) n = rosrt_local(file, dir, rini, set, n, 0);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
      * type libraries), more than REXSHIM's own OLE32 has */
     if (file && (!rex_stricmp(rex_basename(file), "MSCORWKS.DLL") || !rex_stricmp(rex_basename(file), "CLR.DLL"))) {
@@ -630,7 +738,7 @@ static int rosrt_need(const char *file, const char *rdir, const char *rini, char
     for (i = 0; i < n; i++) {                        /* (grows while it is walked) */
         rosrt_file(rdir, rini, set[i], f);
         im = rexpe_import_dlls(f);
-        for (q = im; q && *q; q += lstrlenA(q) + 1) n = rosrt_add(set, n, q, rini);
+        for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(f, q, rini)) n = rosrt_add(set, n, q, rini);
         free(im);
     }
     return n;
@@ -708,11 +816,11 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
     cf[0] = 0; a[0] = 0;
     rex_path_join(instdir, "REXSHIM.DLL", f, MAX_PATH);
     if (GetFileAttributesA(f) == 0xFFFFFFFF) return;
-    stamp = fnv_file(2166136261UL, f);
+    stamp = fnv_name(2166136261UL, REX_PREPNO);
     v = GetVersion(); stamp = fnv(stamp, &v, 4); v = GetUserDefaultLangID(); stamp = fnv(stamp, &v, 4); v = (DWORD)tier; stamp = fnv(stamp, &v, 4);
     h = fnv_file(fnv_name(stamp, rex_basename(s)), s);
     /* the DLLs it imports: the system's, and what patch_one will find beside it */
-    rex_strlcpy(g_ldir[0], dir, MAX_PATH); rex_dirname(s, g_ldir[1], MAX_PATH);
+    set_ldirs(dir, s);
     if (!GetSystemDirectoryA(sy, MAX_PATH)) return;
     for (w = 0; w < 2; w++) {
         im = w ? rexpe_delay_dlls(s) : rexpe_import_dlls(s);
@@ -772,7 +880,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
          * an OLE32 that wanted RXRPCRT4.DLL, which nobody had copied) */
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
-            nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            nset = file ? rosrt_need(file, dir, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
                 char dv[8], d[MAX_PATH];
@@ -781,8 +889,9 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 rex_path_join(dir, k, d, MAX_PATH);
                 if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
+            g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (k = keys; *k; k += lstrlenA(k) + 1) {
-                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
+                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
                 m = GetModuleHandleA(k);
                 if (!m) m = rexh_probe_load(k, 1);
@@ -810,31 +919,24 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (g_nal < 40) { rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++; }
                 }
                 rex_path_join(dir, dn, d, MAX_PATH);
+                if (GetFileAttributesA(d) == 0xFFFFFFFF && in_pdir(dir, dn)) continue;      /* in the program's folder: that one is loaded (its alias stands) */
                 /* one of the large ones copied on demand ([demand] of ROSRT.INI: the
                  * Windows Installer and COM DLLs) not needed by this file and not
-                 * there: not copied (its alias stands).  The others go beside every
-                 * program - programs load comctl32, riched20, gdiplus by name at run
-                 * time as well */
+                 * there: not copied, and no import goes to its alias.  The others
+                 * go beside every program - programs load comctl32, riched20,
+                 * gdiplus by name at run time as well */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
                     char dv[8];
-                    if (g_rt_want[0] || dllonly) continue;
+                    if (g_rt_want[0] || dllonly) { g_nal = nal; continue; }
                     GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);   /* (an empty value counts) */
-                    if (dv[0] != 1) continue;
+                    if (dv[0] != 1) { g_nal = nal; continue; }
                 }
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's
                      * section and is older than this REXSHIM): patched again, so that
                      * functions REXSHIM has taken over since reach it too (NT 3.1's
                      * SetRectEmpty(NULL) from the ReactOS common controls) */
-                    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
-                    if (!has_rex_section(d)) continue;
-                    rex_path_join(instdir, "REXSHIM.DLL", sh, MAX_PATH);
-                    h1 = FindFirstFileA(d, &fa); h2 = FindFirstFileA(sh, &fb);
-                    if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
-                        CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
-                    if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
-                    if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
-                    if (!older) continue;
+                    if (!has_rex_section(d) || !older_than_shim(d, instdir)) continue;
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
                     {
@@ -1278,6 +1380,11 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
         if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
         { char sh[16]; if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(dir, q, sh)) rex_path_join(dir, sh, dep, MAX_PATH); }
+        if (GetFileAttributesA(dep) == 0xFFFFFFFF && in_pdir(dir, q)) {
+            char sh[16];
+            rex_path_join(g_pdir, q, dep, MAX_PATH);
+            if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(g_pdir, q, sh)) rex_path_join(g_pdir, sh, dep, MAX_PATH);
+        }
         if (rex_stricmp(dir, instdir) && (GetFileAttributesA(dep) == 0xFFFFFFFF || has_rex_section(dep)) && foreign_sysdll(q)) {
             prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
@@ -1418,6 +1525,8 @@ static int prep_locked(const char *instdir, const char *arg)
     GetWindowsDirectoryA(win, MAX_PATH);
     if (under_dir(path, win) && !netfx_dir(path, win)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
+    if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
@@ -1540,7 +1649,16 @@ again:
             rexl_mark83(b2, "NP", mark, MAX_PATH);
             if (mark[0]) {
                 h = CreateFileA(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-                if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+                if (h != INVALID_HANDLE_VALUE) {
+                    /* the time by hand: NT 3.1 leaves that of a file that was
+                     * there and stays empty, and after an update of
+                     * RetroExtender the old mark counted for nothing
+                     * (measured: twelve REXLDR starts for each process of
+                     * Firefox 115) */
+                    SYSTEMTIME st; FILETIME ft;
+                    GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(h, NULL, NULL, &ft);
+                    CloseHandle(h);
+                }
             }
             return 1;
         }

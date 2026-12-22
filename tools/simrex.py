@@ -40,7 +40,7 @@ for _k,_v in _json.load(open(R+'tools/ords.json')).items():       # tools/mkords
     _d,_o=_k.split('#'); ORDS[(_d,'#'+_o)]=_v
 left={}
 for p in pes:
-    try: pe=pefile.PE(p)
+    try: pe=pefile.PE(p,fast_load=True); pe.parse_data_directories(directories=[1,13])     # (only the imports: XUL.DLL whole takes GBs)
     except Exception: continue
     if pe.FILE_HEADER.Machine!=0x14c: continue
     for e in getattr(pe,'DIRECTORY_ENTRY_IMPORT',[]):
@@ -84,7 +84,7 @@ DORD={('shell32.dll',155):'ILFree',('shell32.dll',190):'ILCreateFromPathW',('shl
       ('comctl32.dll',381):'LoadIconWithScaleDown',('shell32.dll',100):'SHRestricted',('oledlg.dll',4):'OleUIPasteSpecialA',('oledlg.dll',1):'OleUIAddVerbMenuA',('oledlg.dll',8):'OleUIBusyA'}
 miss_dlls=re.findall(r'\{ "([^"]+)", *"REXSHIM.DLL" \}', open(R+'include/rexdlls.h').read())
 for p in pes:
-    try: pe=pefile.PE(p)
+    try: pe=pefile.PE(p,fast_load=True); pe.parse_data_directories(directories=[1,13])     # (only the imports: XUL.DLL whole takes GBs)
     except Exception: continue
     if pe.FILE_HEADER.Machine!=0x14c: continue
     for e in getattr(pe,'DIRECTORY_ENTRY_DELAY_IMPORT',[]):

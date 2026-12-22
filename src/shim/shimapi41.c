@@ -435,6 +435,17 @@ static int prevista41(void)
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4 && LOBYTE(LOWORD(v)) < 6;
 }
+/* an icon of SHELL32 by its Windows 95 number (shimapi142.c) */
+UINT rexsh_shell_icon(int idx);
+static int shellico41(HINSTANCE *hi, LPCSTR *n)
+{
+    UINT id;
+    if (!*hi || ((ULONG_PTR)*n >> 16) || !*n || *hi != (HINSTANCE)GetModuleHandleA("SHELL32.DLL")) return 0;
+    id = rexsh_shell_icon(-(int)(ULONG_PTR)*n);
+    if (!id) return 0;
+    *hi = (HINSTANCE)GetModuleHandleA("REXSHIM.DLL"); *n = (LPCSTR)(ULONG_PTR)id;
+    return 1;
+}
 REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCSTR, UINT, int, int, UINT);
@@ -445,6 +456,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
         if (!r && t == IMAGE_ICON && !(fl & 0x10)) r = sysico41(hi, n, cx, cy);
         return r;
     }
+    if (t == IMAGE_ICON && !(fl & 0x10)) shellico41(&hi, &n);
     {
         HANDLE r = load41(hi, n, t, cx, cy, fl);
         if (!r && f && !(fl & 0x10)) r = f(hi, n, t, cx, cy, fl);   /* OEM images, anything REXSHIM does not read */
@@ -495,6 +507,7 @@ REXAPI int WINAPI rex_LookupIconIdFromDirectoryEx(PBYTE dir, BOOL icon, int cx, 
 REXAPI HICON WINAPI rex_LoadIconA(HINSTANCE hi, LPCSTR n)
 {
     HICON r;
+    shellico41(&hi, &n);
     if (hi && nt3x41()) { HANDLE r3 = icores41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)); if (r3) return (HICON)r3; }
     r = LoadIconA(hi, n);
     if (!r && hi && prevista41()) r = (HICON)icores41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
@@ -502,6 +515,7 @@ REXAPI HICON WINAPI rex_LoadIconA(HINSTANCE hi, LPCSTR n)
 }
 REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n)
 {
+    shellico41(&hi, (LPCSTR *)&n);
     if (hi && nt3x41()) {
         char a[MAX_PATH]; HANDLE r;
         if ((ULONG_PTR)n >> 16) { if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0; r = icores41(hi, a, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)); }

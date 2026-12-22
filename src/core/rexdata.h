@@ -63,7 +63,8 @@ static void data_onelang(BYTE *r, DWORD n)                  /* r: the resource d
 /* the file a name means: as the system looks for it, and on NT 3.1's FAT by its
  * short name (measured: "C:\Program Files\...\TRANSLAT\ESEN\MSB1ESEN.DLL"
  * was not found, its type library not registered, and the setup of Office 2007
- * took back all it had installed) */
+ * took back all it had installed; .NET's mscoree.tlb in Framework\v2.0.50727,
+ * which OLEAUT32 reads this way) */
 static int data_path_w(LPCWSTR name, WCHAR *full)
 {
     char a[MAX_PATH], sh[MAX_PATH * 2]; WCHAR *fp;

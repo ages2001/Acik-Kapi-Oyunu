@@ -433,6 +433,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectDrawCreateClipper", "DirectDrawEnumerateA", "DirectDrawEnumerateW",
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
     "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate8",
+    "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
+    "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",
     "D3DPERF_BeginEvent", "D3DPERF_EndEvent", "D3DPERF_GetStatus", "D3DPERF_SetMarker",
     /* batch 21: OLE Automation types, shell file operations, OLE dialogs */
     "SafeArrayAllocDescriptor", "SafeArrayAllocDescriptorEx", "SafeArrayAllocData", "SafeArrayCreate",
@@ -857,6 +859,12 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 116: RegConnectRegistry of this computer */
     "RegConnectRegistryA", "RegConnectRegistryW",
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
+    /* batch 153: names without A or W (SHELL32, USER32, AVIFIL32, ... export them for the A form; ReplaceFile is the W form) */
+    "DragQueryFile", "ExtractIconEx", "SHBrowseForFolder", "SHFileOperation", "SHGetFileInfo", "SHGetNewLinkInfo", "SHGetPathFromIDList", "ShellExecuteEx", "Shell_NotifyIcon", "BroadcastSystemMessage", "GetAltTabInfo", "GetWindowModuleFileName", "RealGetWindowClass", "lstrcpyn", "ReplaceFile", "PdhOpenQuery", "InstallHinfSection", "AVIBuildFilter", "AVIFileCreateStream", "AVIFileInfo", "AVIFileOpen", "AVISaveV", "AVIStreamInfo", "AVIStreamOpenFromFile", "EditStreamSetInfo", "EditStreamSetName", "GetOpenFileNamePreview", "CreatePropertySheetPage", "ImageList_LoadImage",
+    /* batch 154: owner-drawn menus on NT 3.x */
+    "SetMenu",
+    /* batch 80: WM_PAINT's DC through CallWindowProc on NT 3.x */
+    "CallWindowProcW", "CallWindowProcA",
     /* batch 112: RXSETUP.DLL (tools/mkrosdoor.py) */
     "DoesUserHavePrivilege", "IsUserAdmin", "SetupAddInstallSectionToDiskSpaceListA", "SetupAddInstallSectionToDiskSpaceListW",
     "SetupAddSectionToDiskSpaceListA", "SetupAddSectionToDiskSpaceListW", "SetupAddToDiskSpaceListA", "SetupAddToDiskSpaceListW",
@@ -914,6 +922,24 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 112 */
     /* batch 188: window properties named by a global atom on NT 3.x */
     "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
+    /* batch 189: the clip box of a window that reaches over the edge of the screen, before Vista */
+    "GetClipBox",
+    /* batch 240: critical sections filled in at compile time, Windows 9x */
+    "EnterCriticalSection", "DeleteCriticalSection",
+    /* batch 200: waiting on an address, barriers, interrupt times, failing fast */
+    "WaitOnAddress", "WakeByAddressSingle", "WakeByAddressAll", "RtlWaitOnAddress", "RtlWakeAddressSingle", "RtlWakeAddressAll", "InitializeSynchronizationBarrier", "EnterSynchronizationBarrier", "DeleteSynchronizationBarrier", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "RtlQueryUnbiasedInterruptTime", "GetOverlappedResultEx", "CompareObjectHandles", "RaiseFailFastException",
+    /* batch 201: the thread pool: pools, groups, I/O objects, ntdll's names */
+    "CreateThreadpool", "CloseThreadpool", "SetThreadpoolThreadMaximum", "SetThreadpoolThreadMinimum", "SetThreadpoolStackInformation", "QueryThreadpoolStackInformation", "CreateThreadpoolCleanupGroup", "CloseThreadpoolCleanupGroup", "CloseThreadpoolCleanupGroupMembers", "SetThreadpoolTimerEx", "SetThreadpoolWaitEx", "CreateThreadpoolIo", "StartThreadpoolIo", "CancelThreadpoolIo", "WaitForThreadpoolIoCallbacks", "CloseThreadpoolIo", "BindIoCompletionCallback", "TpAllocPool", "TpReleasePool", "TpSetPoolMaxThreads", "TpSetPoolMinThreads", "TpSetPoolStackInformation", "TpQueryPoolStackInformation", "TpAllocCleanupGroup", "TpReleaseCleanupGroup", "TpReleaseCleanupGroupMembers", "TpAllocWork", "TpPostWork", "TpWaitForWork", "TpReleaseWork", "TpSimpleTryPost", "TpAllocTimer", "TpSetTimer", "TpIsTimerSet", "TpWaitForTimer", "TpReleaseTimer", "TpAllocWait", "TpSetWait", "TpWaitForWait", "TpReleaseWait", "TpAllocIoCompletion", "TpStartAsyncIoOperation", "TpCancelAsyncIoOperation", "TpWaitForIoCompletion", "TpReleaseIoCompletion", "TpCallbackSetEventOnCompletion", "TpCallbackReleaseMutexOnCompletion", "TpCallbackReleaseSemaphoreOnCompletion", "TpCallbackLeaveCriticalSectionOnCompletion", "TpCallbackUnloadDllOnCompletion", "TpCallbackMayRunLong", "TpDisassociateCallback",
+    /* batch 202: functions of the kernel a system has but answers otherwise (rexfix.h) */
+    "WaitForMultipleObjects", "WaitForMultipleObjectsEx", "MsgWaitForMultipleObjects",
+    /* batch 203: the path functions of Windows 8 (pathcch) */
+    "PathAllocCanonicalize", "PathAllocCombine", "PathCchAddBackslash", "PathCchAddBackslashEx", "PathCchAddExtension", "PathCchAppend", "PathCchAppendEx", "PathCchCanonicalize", "PathCchCanonicalizeEx", "PathCchCombine", "PathCchFindExtension", "PathCchIsRoot", "PathCchRemoveBackslash", "PathCchRemoveBackslashEx", "PathCchRemoveExtension", "PathCchRemoveFileSpec", "PathCchRenameExtension", "PathCchStripPrefix", "PathCchStripToRoot", "PathIsUNCEx",
+    /* batch 204: the basics of the Windows Runtime: strings, apartments, error objects */
+    "WindowsDuplicateString", "WindowsGetStringLen", "WindowsIsStringEmpty", "WindowsStringHasEmbeddedNull", "WindowsConcatString", "WindowsReplaceString", "WindowsSubstring", "WindowsSubstringWithSpecifiedLength", "WindowsTrimStringStart", "WindowsTrimStringEnd", "WindowsPreallocateStringBuffer", "WindowsPromoteStringBuffer", "WindowsDeleteStringBuffer", "WindowsInspectString", "HSTRING_UserSize", "HSTRING_UserMarshal", "HSTRING_UserUnmarshal", "HSTRING_UserFree", "RoRegisterActivationFactories", "RoRevokeActivationFactories", "RoGetApartmentIdentifier", "RoRegisterForApartmentShutdown", "RoUnregisterForApartmentShutdown", "RoGetServerActivatableClasses", "CoIncrementMTAUsage", "CoDecrementMTAUsage", "RoOriginateError", "RoOriginateErrorW", "RoOriginateLanguageException", "RoTransformError", "RoTransformErrorW", "RoCaptureErrorContext", "RoFailFastWithErrorContext", "RoFailFastWithErrorContextInternal2", "RoClearError", "GetRestrictedErrorInfo", "SetRestrictedErrorInfo", "RoGetMatchingRestrictedErrorInfo", "RoReportUnhandledError", "RoReportFailedDelegate", "RoGetErrorReportingFlags", "RoSetErrorReportingFlags", "IsErrorPropagationEnabled", "SetErrorInfo", "CreateErrorInfo",
+    /* batch 155: Open and Save dialogs on NT 3.x */
+    "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
+    /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */
+    "CommDlgExtendedError",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

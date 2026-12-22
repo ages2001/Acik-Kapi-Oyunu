@@ -80,7 +80,8 @@ static const char *const REX_ALT_DLLS[][2] = {
     /* parts of ADVAPI32 and KERNEL32 that have DLLs of their own since Windows 7 */
     { "cryptsp.dll", "ADVAPI32.DLL" }, { "cryptbase.dll", "ADVAPI32.DLL" }, { "sechost.dll", "ADVAPI32.DLL" }, { "kernelbase.dll", "KERNEL32.DLL" },
     { "d3d9.dll",   "REXDX.DLL" }, { "d3d8.dll",    "REXDX.DLL" }, { "ddraw.dll",  "REXDX.DLL" },
-    { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" }
+    { "dsound.dll", "REXDX.DLL" }, { "dinput8.dll", "REXDX.DLL" }, { "dinput.dll", "REXDX.DLL" },
+    { "dplayx.dll", "REXDX.DLL" }, { "dplay.dll", "REXDX.DLL" }, { "dmusic.dll", "REXDX.DLL" }
 };
 /* API sets are names for functions of ordinary system DLLs: "api-ms-win-..."
  * of Windows 7 and later, "api-ms-win-downlevel-..." of its updates (Internet
@@ -97,9 +98,22 @@ static const char *const REX_SETS[][2] = {
     { "api-ms-win-core-", "KERNEL32.DLL" }
 };
 #define REX_SET_COUNT (int)(sizeof(REX_SETS)/sizeof(REX_SETS[0]))
+/* DLLs of later systems with nothing but functions of an older one in them:
+ * KERNELBASE (Windows 7), COMBASE, SECHOST ...  Newer import libraries name
+ * them, and Wine's conformance tests do. */
+static const char *const REX_KIN[][2] = {
+    { "kernelbase.dll", "KERNEL32.DLL" }, { "kernel.appcore.dll", "KERNEL32.DLL" }, { "combase.dll", "OLE32.DLL" }, { "sechost.dll", "ADVAPI32.DLL" },
+    { "cryptbase.dll", "ADVAPI32.DLL" }, { "cryptsp.dll", "ADVAPI32.DLL" }, { "gdi32full.dll", "GDI32.DLL" }, { "win32u.dll", "USER32.DLL" }
+};
+#define REX_KIN_COUNT (int)(sizeof(REX_KIN)/sizeof(REX_KIN[0]))
 static const char *rex_set_host(const char *dll)             /* NULL: not one of them */
 {
     int i, k;
+    for (i = 0; i < REX_KIN_COUNT; i++) {
+        const char *b = REX_KIN[i][0];
+        for (k = 0; b[k]; k++) { int c = (unsigned char)dll[k]; if (c >= 'A' && c <= 'Z') c += 32; if (c != b[k]) break; }
+        if (!b[k] && !dll[k]) return REX_KIN[i][1];
+    }
     if ((dll[0] | 32) != 'a' || (dll[1] | 32) != 'p' || (dll[2] | 32) != 'i' || dll[3] != '-') return NULL;
     for (i = 0; i < REX_SET_COUNT; i++) {
         const char *b = REX_SETS[i][0];
