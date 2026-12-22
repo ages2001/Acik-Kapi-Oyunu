@@ -28,6 +28,8 @@
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int own_child(const char *f);
+static int has_rex_sec(const char *path);
 static void follow_prep_a(const char *file);
 static const char *winshadow_a(const char *name, char *out);
 
@@ -1932,7 +1934,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
             }
         }
     }
-    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) follow_prep_a(f); }
+    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f) && !own_child(f)) follow_prep_a(f); }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
@@ -2017,16 +2019,18 @@ static void follow_prep_a(const char *file)
     {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
          * newer than REXLDR itself): no need to start it again */
         char mark[MAX_PATH]; int k = lstrlenA(file);
-        WIN32_FILE_ATTRIBUTE_DATA a, b;
-        typedef BOOL (WINAPI *GFAE)(LPCSTR, int, void *);
-        static GFAE gfae; static int got;
-        if (!got) { got = 1; gfae = (GFAE)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetFileAttributesExA"); }
         while (k > 0 && file[k - 1] != '\\') k--;
-        if (gfae && k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
-            char b2[MAX_PATH];
+        if (k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
+            char b2[MAX_PATH]; WIN32_FIND_DATAA a; HANDLE h; static FILETIME lt; static int got;
             memcpy(b2, file, (size_t)k); lstrcpyA(b2 + k, "_REX\\"); lstrcatA(b2, file + k);
             rexl_mark83(b2, "NP", mark, MAX_PATH);
-            if (gfae(mark, 0, &a) && gfae(ldr, 0, &b) && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) >= 0) return;
+            /* (GetFileAttributesEx came with NT 4.0: asked for, it was never
+             * there on NT 3.x and the marks were not looked at) */
+            if (!got) { h = FindFirstFileA(ldr, &a); if (h != INVALID_HANDLE_VALUE) { FindClose(h); lt = a.ftLastWriteTime; got = 1; } }
+            if (got && mark[0] && (h = FindFirstFileA(mark, &a)) != INVALID_HANDLE_VALUE) {
+                FindClose(h);
+                if (CompareFileTime(&a.ftLastWriteTime, &lt) >= 0) { SetLastError(e); return; }
+            }
         }
     }
     code = run_ldr("/PREP", file);
@@ -2095,6 +2099,15 @@ static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
     if (SearchPathA(NULL, tok, ".exe", MAX_PATH, out, &fp)) return 1;
     return GetFullPathNameA(tok, MAX_PATH, out, &fp) != 0 && GetFileAttributesA(out) != 0xFFFFFFFFUL;
 }
+/* a child that is this very program (a browser's processes): running, so
+ * prepared; and up to date, or REXCORE would have sent the start through
+ * REXLDR - no need to ask it for each of them */
+static int own_child(const char *f)
+{
+    static char own[MAX_PATH];
+    if (!own[0] && !GetModuleFileNameA(NULL, own, MAX_PATH)) return 0;
+    return !lstrcmpiA(own, f) && has_rex_sec(f) == 1 && !older_rex(f);
+}
 static void follow_child_w(LPCWSTR app, LPCWSTR cmd)
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH];
@@ -2103,7 +2116,7 @@ static void follow_child_w(LPCWSTR app, LPCWSTR cmd)
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
     if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, sizeof c, NULL, NULL);
     c[sizeof c - 1] = 0;
-    if (child_exe_a(app ? a : NULL, c, f)) follow_prep_a(f);
+    if (child_exe_a(app ? a : NULL, c, f) && !own_child(f)) follow_prep_a(f);
 }
 /* a DLL that did not load: prepare it and say whether to try again */
 static int follow_dll_a(LPCSTR name)
