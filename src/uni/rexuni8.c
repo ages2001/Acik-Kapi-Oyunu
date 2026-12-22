@@ -728,10 +728,7 @@ static LRESULT call_ntf(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { *(BOO
 U BOOL WINAPI rexu_SendNotifyMessageW(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     BOOL ok = FALSE;
-    if (text_kind(m) && GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId() && h != HWND_BROADCAST) {
-        rexu_SendMessageW(h, m, wp, lp);                     /* the text must live until it was read */
-        return TRUE;
-    }
+    if (text_kind(m) >= T_IN && text_kind(m) <= T_MDI && is_ptr(lp)) { SetLastError(1159 /* ERROR_MESSAGE_SYNC_ONLY */); return FALSE; }      /* as Windows NT: nobody waits for the pointer */
     send8(call_ntf, &ok, h, m, wp, lp);
     return ok;
 }

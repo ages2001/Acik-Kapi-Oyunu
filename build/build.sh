@@ -461,7 +461,7 @@ build_test() {
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest mp3test dibtest loctest origtest wsptest tptest dbgrun unitest; do
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest mp3test dibtest loctest origtest wsptest tptest dbgrun; do
         local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
@@ -470,7 +470,7 @@ build_test() {
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
-    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest; do
+    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest unitest; do
         local tl=""; [ $t = lvtest ] && tl="library comctl32.lib"; [ $t = imgtest ] && tl="library comctl32.lib library shell32.lib"; [ $t = tbtest ] && tl="library comctl32.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
