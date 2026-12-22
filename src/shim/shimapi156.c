@@ -103,8 +103,10 @@ BOOL WINAPI rex_MoveFileW(LPCWSTR a, LPCWSTR b);
 BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR p);
 const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap);                    /* shimapi90.c */
 INT_PTR WINAPI rex_DialogBoxIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW t, HWND par, DLGPROC p, LPARAM l);
+BOOL WINAPI rex_EndDialog(HWND h, INT_PTR result);      /* (the loop of a dialog shown by it runs in shimapi25.c on NT 3.x: the system's would only hide the dialog) */
 HWND WINAPI rex_CreateDialogIndirectParamA(HINSTANCE hi, LPCDLGTEMPLATEA t, HWND par, DLGPROC p, LPARAM l);
 HWND WINAPI rex_CreateDialogIndirectParamW(HINSTANCE hi, LPCDLGTEMPLATEW t, HWND par, DLGPROC p, LPARAM l);
+LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v);
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
 static WCHAR up156(WCHAR c) { return c >= 'a' && c <= 'z' ? (WCHAR)(c - 32) : c >= 0xE0 && c <= 0xFE && c != 0xF7 ? (WCHAR)(c - 32) : c; }
@@ -152,6 +154,7 @@ static int match156(const WCHAR *spec, const WCHAR *name)
 static HMODULE g_cc156;
 static LRESULT CALLBACK defview156(HWND h, UINT m, WPARAM w, LPARAM l);
 static FARPROC cc156(const char *fn) { return g_cc156 ? GetProcAddress(g_cc156, fn) : NULL; }
+static LRESULT CALLBACK nameproc156(HWND h, UINT m, WPARAM w, LPARAM l);
 int rexsh_cc_ready(void)
 {
     typedef HMODULE (WINAPI *ND)(LPCSTR); typedef BOOL (WINAPI *ICX)(const DWORD *);
@@ -168,6 +171,8 @@ int rexsh_cc_ready(void)
     memset(&wc, 0, sizeof wc);
     wc.style = CS_GLOBALCLASS; wc.lpfnWndProc = defview156; wc.hInstance = GetModuleHandleA("REXSHIM.DLL"); wc.hCursor = LoadCursorA(NULL, IDC_ARROW); wc.lpszClassName = L"SHELLDLL_DefView"; wc.cbWndExtra = sizeof(void *);
     RegisterClassW(&wc);
+    wc.lpfnWndProc = nameproc156; wc.hCursor = NULL; wc.lpszClassName = L"RexFileName"; wc.cbWndExtra = 0;
+    RegisterClassW(&wc);
     return 1;
 }
 #ifdef _WIN64
@@ -182,7 +187,7 @@ int rexsh_cc_ready(void)
 static void view156(HWND list, int style)
 {
     LONG s = GetWindowLongA(list, GWL_STYLE);
-    if ((s & 3) != style) SetWindowLongA(list, GWL_STYLE, (s & ~3L) | style);
+    if ((s & 3) != style) rex_SetWindowLongA(list, GWL_STYLE, (s & ~3L) | style);      /* (with WM_STYLECHANGED, shimapi80.c) */
 }
 /* the window Windows shows the files in: its list is the first child, its
  * commands are the shell view's (0x7029 icons ... 0x702C details) */
@@ -549,12 +554,12 @@ static void done156(FD156 *d, WCHAR **names, int n)         /* full paths */
     }
     if (o->lpstrFile && need > o->nMaxFile) {               /* FNERR_BUFFERTOOSMALL, the size needed in the buffer */
         if (o->nMaxFile) o->lpstrFile[0] = (WCHAR)need;
-        d->err = 0x3003; EndDialog(d->dlg, IDABORT); return;
+        d->err = 0x3003; rex_EndDialog(d->dlg, IDABORT); return;
     }
     give156(d);
     if (tell156(d, CDN_FILEOK_)) return;                    /* the program wants another one */
     if (!(o->Flags & OFN_NOCHANGEDIR)) { WCHAR p[MAX_PATH]; cpy156(p, names[0], MAX_PATH); for (k = lstrlenW(p); k > 0 && p[k - 1] != '\\'; k--) ; p[k] = 0; trim156(p); rex_SetCurrentDirectoryW(p); }
-    EndDialog(d->dlg, IDOK);
+    rex_EndDialog(d->dlg, IDOK);
 }
 static void ok156(FD156 *d)
 {
@@ -617,6 +622,41 @@ static void newdir156(FD156 *d)
     for (i = 0; i < d->n; i++) if (d->e[i].dir && !cmp156(d->e[i].name, n)) { SetFocus(d->list); SendMessageW(d->list, LVM_SHOW156, i, 0); SendMessageW(d->list, LVM_EDIT156, i, 0); break; }
 }
 
+/* ---- cmb13: since Windows 2000 the file name stands in a ComboBoxEx of that
+ * number.  Programs made since then give it the focus, read and write it
+ * (measured: IrfanView's Save dialog had no focus and took no key).  A window
+ * of that number behind the edit field hands everything on to the field. ---- */
+static LRESULT CALLBACK nameproc156(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    HWND e = GetDlgItem(GetParent(h), E_NAME);
+    switch (m) {
+    case WM_PAINT: ValidateRect(h, NULL); return 0;
+    case WM_ERASEBKGND: return 1;
+    case WM_NCHITTEST: return HTTRANSPARENT;
+    case WM_SETFOCUS: SetFocus(e); return 0;
+    case WM_SETTEXT: case WM_GETTEXT: case WM_GETTEXTLENGTH: case WM_GETFONT: case WM_SETFONT: return SendMessageW(e, m, w, l);
+    case WM_ENABLE: EnableWindow(e, w != 0); return 0;
+    case WM_SHOWWINDOW: if (!l && !!w != !!(GetWindowLongA(e, GWL_STYLE) & WS_VISIBLE)) ShowWindow(e, w ? SW_SHOWNA : SW_HIDE); break;
+    case WM_WINDOWPOSCHANGED: { const WINDOWPOS *p = (const WINDOWPOS *)l; if ((p->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) SetWindowPos(e, NULL, p->x, p->y, p->cx, p->cy, (p->flags & (SWP_NOMOVE | SWP_NOSIZE)) | SWP_NOZORDER | SWP_NOACTIVATE); return 0; }
+    case 0x406: return (LRESULT)h;                            /* CBEM_GETCOMBOCONTROL */
+    case 0x407: return (LRESULT)e;                            /* CBEM_GETEDITCONTROL */
+    case CB_GETEDITSEL: return SendMessageW(e, EM_GETSEL, w, l);
+    case CB_SETEDITSEL: return SendMessageW(e, EM_SETSEL, (WPARAM)(int)(short)LOWORD(l), (LPARAM)(int)(short)HIWORD(l));
+    case CB_LIMITTEXT: return SendMessageW(e, EM_LIMITTEXT, w, 0);
+    case CB_GETCOUNT: case CB_GETDROPPEDSTATE: return 0;
+    }
+    if (m >= EM_GETSEL && m <= 0xD9) return SendMessageW(e, m, w, l);
+    if (m >= CB_ADDSTRING && m <= CB_GETDROPPEDSTATE) return CB_ERR;
+    return DefWindowProcW(h, m, w, l);
+}
+static void name156(FD156 *d, int make)
+{
+    RECT r; HWND e = GetDlgItem(d->dlg, E_NAME), n = GetDlgItem(d->dlg, C_NAME);
+    GetWindowRect(e, &r); MapWindowPoints(NULL, d->dlg, (POINT *)&r, 2);
+    if (make) n = CreateWindowExW(0, L"RexFileName", NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, r.left, r.top, r.right - r.left, r.bottom - r.top, d->dlg, (HMENU)(ULONG_PTR)C_NAME, GetModuleHandleA("REXSHIM.DLL"), NULL);
+    if (n) SetWindowPos(n, e, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+}
+
 /* ---- the child dialog: the program's hook, its template around or below the controls ---- */
 static const char P156[] = "RexFileDialog";
 static LRESULT CALLBACK childproc156(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -664,7 +704,7 @@ static void child156(FD156 *d)
         ShowWindow(area, SW_HIDE); d->around = 1;
         w = cr.right + gx; h = cr.bottom + gy; if (w < dx + ow) w = dx + ow; if (h < dy + oh) h = dy + oh;
         if (dx || dy) for (k = GetWindow(d->dlg, GW_CHILD); k; k = GetWindow(k, GW_HWNDNEXT)) {
-            RECT q; if (k == c) continue;
+            RECT q; if (k == c || GetDlgCtrlID(k) == C_NAME) continue;
             GetWindowRect(k, &q); MapWindowPoints(NULL, d->dlg, (POINT *)&q, 2);
             SetWindowPos(k, NULL, q.left + dx, q.top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
@@ -699,7 +739,7 @@ static void sized156(FD156 *d)
     SendMessageW(d->dlg, WM_SETREDRAW, FALSE, 0);
     for (k = GetWindow(d->dlg, GW_CHILD); k; k = GetWindow(k, GW_HWNDNEXT)) {
         int id = GetDlgCtrlID(k); RECT q;
-        if (k == d->child) continue;
+        if (k == d->child || id == C_NAME) continue;
         if (k == d->view || id == L_OLD) { shift156(d->dlg, k, 0, 0, dx, dy); continue; }
         if (id == C_LOOK) { shift156(d->dlg, k, 0, 0, dx, 0); continue; }
         if (id == T_BAR || id == S_BAR) { shift156(d->dlg, k, dx, 0, 0, 0); continue; }
@@ -718,6 +758,7 @@ static void sized156(FD156 *d)
             }
         }
     }
+    name156(d, 0);
     SendMessageW(d->dlg, WM_SETREDRAW, TRUE, 0);
     RedrawWindow(d->dlg, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
@@ -790,7 +831,8 @@ static void init156(FD156 *d)
     if (!dir[0]) GetCurrentDirectoryW(MAX_PATH, dir);
     { WCHAR lg[MAX_PATH * 2]; const WCHAR *q = rexsh_lfn_long(dir, lg, MAX_PATH * 2); if (q && q != dir) cpy156(dir, q, MAX_PATH); }
     if (name[0]) { for (i = 0; name[i] && name[i] != '*' && name[i] != '?'; i++) ; if (name[i]) { cpy156(d->spec, name, MAX_PATH); } SetDlgItemTextW(d->dlg, E_NAME, name); }
-    child156(d);
+    name156(d, 1);
+    child156(d); name156(d, 0);
     go156(d, dir);
     {   /* in the middle of its owner, or of the screen, and on the screen */
         RECT q, p; int x, y, sx = GetSystemMetrics(SM_CXSCREEN), sy = GetSystemMetrics(SM_CYSCREEN);
@@ -857,7 +899,7 @@ static BOOL CALLBACK dlg156(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_COMMAND:
         switch (LOWORD(w)) {
         case IDOK: ok156(d); return TRUE;
-        case IDCANCEL: EndDialog(h, IDCANCEL); return TRUE;
+        case IDCANCEL: rex_EndDialog(h, IDCANCEL); return TRUE;
         case B_HELP: { static UINT hm; if (!hm) hm = RegisterWindowMessageA("commdlg_help"); if (d->child) tell156(d, CDN_HELP_); else if (d->o->hwndOwner) SendMessageW(d->o->hwndOwner, hm, (WPARAM)h, (LPARAM)d->orig); return TRUE; }
         case TB_UP: up1_156(d); return TRUE;
         case TB_NEW: newdir156(d); return TRUE;

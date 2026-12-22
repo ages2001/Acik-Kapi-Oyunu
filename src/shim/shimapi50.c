@@ -704,6 +704,22 @@ static DWORD_PTR exetype50(const WCHAR *path)
     return 0;
 }
 
+HANDLE rexsh_il_mirror(HANDLE sys, int idx);                          /* shimapi241.c */
+/* "C:\\" with SHGFI_USEFILEATTRIBUTES: later systems know a drive by its name
+ * alone, Windows 95 takes it for a file without a type (measured: 7-Zip's
+ * drives had the picture of an unknown file) - it is asked about the drive
+ * itself there */
+int rexsh_drive_root(LPCWSTR w, LPCSTR a, UINT fl)
+{
+    static int old = -1; int c0, c1, c2, c3;
+    if (old < 0) { DWORD v = GetVersion(); old = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4; }
+    if (!old || !(fl & F50_USEATTR) || (fl & F50_PIDL)) return 0;
+    c0 = w ? w[0] : (BYTE)a[0]; if (!c0) return 0;
+    c1 = w ? w[1] : (BYTE)a[1]; if (c1 != ':') return 0;
+    c2 = w ? w[2] : (BYTE)a[2]; if (!c2) return 1;
+    c3 = w ? w[3] : (BYTE)a[3];
+    return c2 == '\\' && !c3;
+}
 REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sfi, UINT cb, UINT fl)
 {
     typedef DWORD_PTR (WINAPI *P)(LPCWSTR, DWORD, S50_SFIW *, UINT, UINT);
@@ -712,7 +728,11 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     int stock = -1; HICON ic = NULL; DWORD_PTR ret = 1;
     { static int nt; char a[200]; a[0] = 0;
       if (nt++ < 40) { if (in && !(fl & F50_PIDL)) WideCharToMultiByte(CP_ACP, 0, in, -1, a, sizeof a, NULL, NULL); rexsh_trace("SHGetFileInfoW", a, fl, fattr); } }
-    if (h) return h(in, fattr, sfi, cb, fl);
+    if (h) {
+        ret = h(in, fattr, sfi, cb, in && rexsh_drive_root(in, NULL, fl) ? fl & ~(UINT)F50_USEATTR : fl);
+        if (ret && (fl & F50_SYSINDEX)) ret = (DWORD_PTR)rexsh_il_mirror((HANDLE)ret, sfi ? sfi->iIcon : 0);
+        return ret;
+    }
     if (!in) return 0;
     if (fl & F50_PIDL) {
         if (!topath50((const BYTE *)in, path, MAX_PATH)) {
@@ -1172,10 +1192,14 @@ static BYTE *template50(void)
     return (BYTE *)buf;
 }
 
+int rexsh_browse_tree(void *bi, int ansi, BYTE **out);   /* shimapi157.c: the tree, where the common controls are there */
+BYTE *rexsh_path_pidl(const WCHAR *path) { return frompath50(path); }
+int rexsh_pidl_path(const BYTE *p, WCHAR *out, int cap) { return topath50(p, out, cap); }
 static BYTE *browse50(B50_INFOW *bi, int ansi)
 {
     B50_STATE *st; BYTE *tpl, *r = NULL; INT_PTR rc;
     if (!bi) return NULL;
+    if (!is9x50() && rexsh_browse_tree(bi, ansi, &r)) return r;
     st = (B50_STATE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *st);
     tpl = template50();
     if (!st || !tpl) { if (st) HeapFree(GetProcessHeap(), 0, st); if (tpl) HeapFree(GetProcessHeap(), 0, tpl); return NULL; }

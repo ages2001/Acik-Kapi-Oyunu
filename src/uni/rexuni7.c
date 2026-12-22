@@ -170,34 +170,6 @@ U BOOL WINAPI rexu_EndUpdateResourceW(HANDLE h, BOOL discard)
 { (void)h; (void)discard; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
 
 /* ---- user32 -------------------------------------------------------------- */
-U DWORD WINAPI rexu_CharLowerBuffW(LPWSTR s, DWORD n)
-{
-    DWORD i;
-    for (i = 0; s && i < n; i++) {
-        WCHAR c = s[i];
-        if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7)) s[i] = (WCHAR)(c + 32);
-        else if (c >= 0x391 && c <= 0x3AB) s[i] = (WCHAR)(c + 32);         /* Greek   */
-        else if (c >= 0x410 && c <= 0x42F) s[i] = (WCHAR)(c + 32);         /* Cyrillic */
-        else if (c >= 0x400 && c <= 0x40F) s[i] = (WCHAR)(c + 80);
-        else if (c >= 0x100 && c <= 0x17F && !(c & 1) && c != 0x130) s[i] = (WCHAR)(c + 1);
-        else if (c == 0x130) s[i] = 'i';
-    }
-    return n;
-}
-U DWORD WINAPI rexu_CharUpperBuffW(LPWSTR s, DWORD n)
-{
-    DWORD i;
-    for (i = 0; s && i < n; i++) {
-        WCHAR c = s[i];
-        if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7)) s[i] = (WCHAR)(c - 32);
-        else if (c >= 0x3B1 && c <= 0x3CB && c != 0x3C2) s[i] = (WCHAR)(c - 32);
-        else if (c >= 0x430 && c <= 0x44F) s[i] = (WCHAR)(c - 32);
-        else if (c >= 0x450 && c <= 0x45F) s[i] = (WCHAR)(c - 80);
-        else if (c >= 0x100 && c <= 0x17F && (c & 1) && c != 0x131) s[i] = (WCHAR)(c - 1);
-        else if (c == 0x131) s[i] = 'I';
-    }
-    return n;
-}
 U BOOL WINAPI rexu_CharToOemBuffW(LPCWSTR s, LPSTR d, DWORD n)
 {
     if (!s || !d) return FALSE;
@@ -210,20 +182,6 @@ U BOOL WINAPI rexu_OemToCharBuffW(LPCSTR s, LPWSTR d, DWORD n)
     MultiByteToWideChar(CP_OEMCP, 0, s, (int)n, d, (int)n);
     return TRUE;
 }
-U BOOL WINAPI rexu_IsCharAlphaW(WCHAR c)
-{
-    BYTE a;
-    if (c >= 0x370) return c != 0x3000;            /* letters of the other scripts */
-    a = wc2a7(c);
-    return a ? IsCharAlphaA((CHAR)a) : FALSE;
-}
-U BOOL WINAPI rexu_IsCharLowerW(WCHAR c)
-{
-    WCHAR u = c;
-    rexu_CharUpperBuffW(&u, 1);
-    return u != c;
-}
-U BOOL WINAPI rexu_IsDialogMessageW(HWND d, LPMSG m) { return IsDialogMessageA(d, m); }
 U HACCEL WINAPI rexu_CreateAcceleratorTableW(LPACCEL a, int n)
 {
     /* ACCEL is the same for A and W; a character key's code is a WCHAR */
@@ -241,18 +199,6 @@ U int WINAPI rexu_CopyAcceleratorTableW(HACCEL h, LPACCEL a, int n)
     for (i = 0; a && i < r && i < n; i++)
         if (!(a[i].fVirt & FVIRTKEY) && a[i].key >= 0x80) a[i].key = a2wc7((BYTE)a[i].key);
     return r;
-}
-U LRESULT WINAPI rexu_DefFrameProcW(HWND h, HWND c, UINT m, WPARAM w, LPARAM l)
-{
-    char b[512];
-    if (m == WM_SETTEXT && l) return DefFrameProcA(h, c, m, w, (LPARAM)wa7((LPCWSTR)l, b, sizeof b));
-    return DefFrameProcA(h, c, m, w, l);
-}
-U LRESULT WINAPI rexu_DefMDIChildProcW(HWND h, UINT m, WPARAM w, LPARAM l)
-{
-    char b[512];
-    if (m == WM_SETTEXT && l) return DefMDIChildProcA(h, m, w, (LPARAM)wa7((LPCWSTR)l, b, sizeof b));
-    return DefMDIChildProcA(h, m, w, l);
 }
 U int WINAPI rexu_GetKeyNameTextW(LONG lp, LPWSTR out, int n)
 {
@@ -279,8 +225,6 @@ U LONG WINAPI rexu_TabbedTextOutW(HDC dc, int x, int y, LPCWSTR s, int n, int nt
     k = WideCharToMultiByte(CP_ACP, 0, s, n, b, sizeof b, NULL, NULL);
     return TabbedTextOutA(dc, x, y, b, k, nt, tabs, org);
 }
-U HHOOK WINAPI rexu_SetWindowsHookExW(int id, HOOKPROC fn, HINSTANCE hi, DWORD th)
-{ return SetWindowsHookExA(id, fn, hi, th); }
 U HKL WINAPI rexu_LoadKeyboardLayoutW(LPCWSTR id, UINT fl)
 { char b[16]; return LoadKeyboardLayoutA(wa7(id, b, sizeof b), fl); }
 U BOOL WINAPI rexu_WinHelpW(HWND h, LPCWSTR file, UINT cmd, ULONG_PTR data)
@@ -304,22 +248,6 @@ U BOOL WINAPI rexu_DrawStateW(HDC dc, HBRUSH br, RX7_DSP fn, LPARAM l, WPARAM w,
         return a(dc, br, fn, (LPARAM)b, (WPARAM)k, x, y, cx, cy, fl);
     }
     return a(dc, br, fn, l, w, x, y, cx, cy, fl);
-}
-U BOOL WINAPI rexu_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls, BYTE *wc)
-{
-    typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, BYTE *);
-    P a = (P)up7("USER32.DLL", "GetClassInfoExA");
-    char c[256];
-    if (!a || !wc) return FALSE;
-    if (!a(hi, rname7(cls, c, sizeof c), wc)) return FALSE;
-    /* lpszMenuName / lpszClassName now point at ANSI strings: hand back the
-     * caller's own class name, and only integer menu ids */
-    *(LPCWSTR *)(wc + sizeof(UINT) + sizeof(WNDCLASSW) - sizeof(LPCWSTR)) = cls;
-    {
-        LPCSTR *menu = (LPCSTR *)(wc + sizeof(UINT) + sizeof(WNDCLASSW) - 2 * sizeof(LPCWSTR));
-        if (((ULONG_PTR)*menu >> 16) != 0) *menu = NULL;
-    }
-    return TRUE;
 }
 typedef struct { DWORD cbSize; RECT rcMonitor, rcWork; DWORD dwFlags; WCHAR szDevice[32]; } RX7_MIW;
 typedef struct { DWORD cbSize; RECT rcMonitor, rcWork; DWORD dwFlags; CHAR szDevice[32]; } RX7_MIA;
@@ -685,14 +613,6 @@ U DWORD WINAPI rexu_DdeQueryStringW(DWORD inst, HSZ hsz, LPWSTR out, DWORD cch, 
     out[n] = 0;
     return n;
 }
-U BOOL WINAPI rexu_GetStringTypeExW(LCID lc, DWORD type, LPCWSTR s, int n, LPWORD out)
-{ (void)lc; return GetStringTypeW(type, s, n, out); }           /* implemented on 9x; the Ex form is not */
-U BOOL WINAPI rexu_IsCharAlphaNumericW(WCHAR c)
-{
-    WORD t = 0;
-    if (!GetStringTypeW(CT_CTYPE1, &c, 1, &t)) { BYTE a = wc2a7(c); return a ? IsCharAlphaNumericA((CHAR)a) : FALSE; }
-    return (t & (C1_ALPHA | C1_DIGIT)) != 0;
-}
 U SHORT WINAPI rexu_VkKeyScanW(WCHAR c)
 { BYTE a = wc2a7(c); return a ? VkKeyScanA((CHAR)a) : (SHORT)-1; }
 U int WINAPI rexu_StartDocW(HDC dc, const DOCINFOW *di)
@@ -782,7 +702,6 @@ U UINT WINAPI rexu_MapVirtualKeyExW(UINT code, UINT type, HKL kl)
     P f = (P)up7("USER32.DLL", "MapVirtualKeyExA");
     return f ? f(code, type, kl) : MapVirtualKeyA(code, type);
 }
-U BOOL WINAPI rexu_SendNotifyMessageW(HWND h, UINT m, WPARAM w, LPARAM l) { return SendNotifyMessageA(h, m, w, l); }
 
 /* ---- version resources, read from the file (VERSION.DLL of 9x has the *W functions as stubs) ----
  * The version resource of a 32-bit program is Unicode already: GetFileVersionInfoW hands out

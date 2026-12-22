@@ -208,6 +208,7 @@ typedef struct {
     DWORD dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
 } RX14_DEVMODEW;
 
+int rexsh_deep_view(void);                             /* shimapi261.c */
 static BOOL cur_mode14(DWORD i, void *dmv)
 {
     RX14_DEVMODEW *dm = (RX14_DEVMODEW *)dmv;
@@ -221,7 +222,7 @@ static BOOL cur_mode14(DWORD i, void *dmv)
     dm->dmSize = sz;
     dm->dmSpecVersion = 0x0400;
     memcpy(dm->dmDeviceName, L"DISPLAY", 8 * sizeof(WCHAR));
-    dm->dmBitsPerPel = (DWORD)(GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES));
+    dm->dmBitsPerPel = rexsh_deep_view() ? 32UL : (DWORD)(GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES));
     dm->dmPelsWidth = (DWORD)GetDeviceCaps(dc, HORZRES);
     dm->dmPelsHeight = (DWORD)GetDeviceCaps(dc, VERTRES);
     dm->dmLogPixels = (WORD)GetDeviceCaps(dc, LOGPIXELSY);

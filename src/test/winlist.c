@@ -2,8 +2,10 @@
  * winlist.c - guest probe: every top-level window on the desktop
  * by ages2001
  *
- *   WINLIST [CLASS-PART]      writes WINLIST.TXT to the current directory
+ *   WINLIST [-N] [CLASS-PART]      writes WINLIST.TXT to the current directory
  *
+ * -N: N lists, one a second, to see what changes while a program starts (start
+ * it minimized before that program).
  * One line per top-level window (EnumWindows): handle, owner, visible /
  * enabled / minimised, style and extended style, rectangle, class, title -
  * and, for windows whose class name contains CLASS-PART (default: all), the
@@ -13,15 +15,17 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
-static FILE *out;
+static FILE *out; static int film;
 static const char *want = "";
 
 static void say(const char *fmt, ...)
 {
     char b[700]; va_list a;
     va_start(a, fmt); vsprintf(b, fmt, a); va_end(a);
-    fputs(b, stdout); if (out) fputs(b, out);
+    if (!film) fputs(b, stdout);
+    if (out) fputs(b, out);
 }
 static void line(HWND h, int depth)
 {
@@ -33,6 +37,10 @@ static void line(HWND h, int depth)
         (DWORD)h, (DWORD)GetWindow(h, GW_OWNER), pid, IsWindowVisible(h) ? 'V' : '-', IsWindowEnabled(h) ? 'E' : '-',
         IsIconic(h) ? 'I' : '-', (DWORD)GetWindowLongA(h, GWL_STYLE), (DWORD)GetWindowLongA(h, GWL_EXSTYLE),
         r.left, r.top, r.right, r.bottom, r.right - r.left, r.bottom - r.top, cls, title);
+    if (film && !depth && IsWindowVisible(h)) {                  /* what the windows above it leave of it */
+        HDC dc = GetWindowDC(h); RECT c; int k = dc ? GetClipBox(dc, &c) : 0; if (dc) ReleaseDC(h, dc);
+        say("      seen: %s (%ld,%ld)-(%ld,%ld)\n", k == NULLREGION ? "nothing" : k == SIMPLEREGION ? "a rectangle" : "in parts", c.left + r.left, c.top + r.top, c.right + r.left, c.bottom + r.top);
+    }
 }
 /* the children of one window, and theirs (a wizard's pages are dialogs inside a dialog) */
 static void kids(HWND parent, int depth)
@@ -51,8 +59,15 @@ static BOOL CALLBACK top(HWND h, LPARAM lp)
 }
 int main(int argc, char **argv)
 {
+    if (argc > 1 && argv[1][0] == '-') { film = atoi(argv[1] + 1); argc--; argv++; }
     if (argc > 1) want = argv[1];
     out = fopen("WINLIST.TXT", "w");
+    for (; film; film--) {
+        say("\n--- %lu  foreground %08lX\n", GetTickCount(), (DWORD)GetForegroundWindow());
+        EnumWindows(top, 0); if (out) fflush(out);
+        Sleep(1000);
+        if (film == 1) return 0;
+    }
     say("screen %dx%d  foreground %08lX  active-focus n/a\n", GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
         (DWORD)GetForegroundWindow());
     EnumWindows(top, 0);

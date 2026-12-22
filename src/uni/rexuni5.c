@@ -1,5 +1,6 @@
 /*
- * rexuni5.c - REXUNI.DLL batch 5: common controls in both directions
+ * rexuni5.c - REXUNI.DLL batch 5: common controls in both directions, and
+ *             dialog procedures
  * by ages2001
  *
  * Windows 95's comctl32 (4.00) knows only the ANSI forms of the common-control
@@ -8,19 +9,19 @@
  * LVN_GETDISPINFOW / TTN_GETDISPINFOW (never sent by it).  The result is an
  * application whose lists, toolbars and tooltips stay empty.
  *
- * Outgoing: rexu5_send() turns the W messages into their A twins - the
+ * Outgoing: rexu5_ctl() turns the W messages into their A twins - the
  *           structures are identical except for the text pointer, which is
  *           converted (and converted back for the GET messages).
- * Incoming: the application's window procedures (classes registered through
- *           RegisterClass[Ex]W, dialogs created through the *W dialog calls)
- *           are wrapped: A notifications are presented as W notifications,
- *           the application's answers are converted back, WM_CHAR carries a
- *           UTF-16 character and WM_[NC]CREATE a CREATESTRUCTW.
+ * Incoming: rexu5_notify() presents A notifications as W notifications and
+ *           converts the application's answers back.
+ * Which window wants what is decided in rexuni8.c; the dialog procedures of
+ * the *W dialog calls are wrapped here.
  */
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
 #include "rexlegacy.h"
+#include "unimsg.h"
 
 #define U
 
@@ -34,7 +35,7 @@ static void w2a5(LPCWSTR w, char *a, int cb)
 /* ======================================================================== */
 /*  Outgoing W messages                                                     */
 /* ======================================================================== */
-enum { K_NONE, K_LV, K_HD, K_TB, K_CBEX, K_SB, K_TV, K_TC, K_LB, K_CB, K_ED };
+enum { K_NONE, K_LV, K_HD, K_TB, K_CBEX, K_SB, K_TV, K_TC };
 
 static int ctl_kind(HWND h)
 {
@@ -47,9 +48,6 @@ static int ctl_kind(HWND h)
     if (!lstrcmpiA(c, "msctls_statusbar32")) return K_SB;
     if (!lstrcmpiA(c, "SysTreeView32"))      return K_TV;
     if (!lstrcmpiA(c, "SysTabControl32"))    return K_TC;
-    if (!lstrcmpiA(c, "ListBox") || !lstrcmpiA(c, "ComboLBox")) return K_LB;
-    if (!lstrcmpiA(c, "ComboBox"))           return K_CB;
-    if (!lstrcmpiA(c, "Edit"))               return K_ED;
     return K_NONE;
 }
 
@@ -95,11 +93,11 @@ static int xl_find(int kind, UINT m, XL *x)
 }
 
 /* returns 1 when handled (result in *res) */
-int rexu5_send(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
+int rexu5_ctl(UCALL call, void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
 {
     int kind;
     XL x;
-    if (m < 0x0143 || !lp) return 0;               /* fast path */
+    if (m < WM_USER || !lp) return 0;              /* fast path */
     kind = ctl_kind(h);
     if (kind == K_NONE) return 0;
 
@@ -115,7 +113,7 @@ int rexu5_send(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
             w2a5(wt, buf, sizeof buf);
             *(char **)(s + x.off_text) = buf;
         }
-        *res = SendMessageA(h, x.mA, wp, (LPARAM)s);
+        *res = call(ctx, h, x.mA, wp, (LPARAM)s);
         if (x.get) {
             char *got = *(char **)(s + x.off_text);   /* control may repoint it */
             memcpy((void *)lp, s, x.size);
@@ -133,10 +131,10 @@ int rexu5_send(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
             char b[1024];
             if (((ULONG_PTR)lp >> 16) == 0) return 0;
             w2a5((LPCWSTR)lp, b, sizeof b);
-            *res = SendMessageA(h, 0x0401, wp, (LPARAM)b); return 1;
+            *res = call(ctx, h, 0x0401, wp, (LPARAM)b); return 1;
         }
         if (m == 0x040D) {                         /* SB_GETTEXTW */
-            char b[1024]; LRESULT r = SendMessageA(h, 0x0402, wp, (LPARAM)b);
+            char b[1024]; LRESULT r = call(ctx, h, 0x0402, wp, (LPARAM)b);
             a2w5(b, (LPWSTR)lp, LOWORD(r) + 1); *res = r; return 1;
         }
         break;
@@ -149,7 +147,7 @@ int rexu5_send(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
                 o += n; w += lstrlenW(w) + 1;
             }
             b[o] = 0; b[o + 1] = 0;
-            *res = SendMessageA(h, 0x041C, wp, (LPARAM)b); return 1;
+            *res = call(ctx, h, 0x041C, wp, (LPARAM)b); return 1;
         }
         if (m == 0x0443 || m == 0x0444) {          /* TB_INSERTBUTTONW / TB_ADDBUTTONSW */
             /* TBBUTTON (20 bytes): iString is an index or a string pointer */
@@ -165,34 +163,9 @@ int rexu5_send(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
                     *(INT_PTR *)(a + i * 20 + 16) = (INT_PTR)dst;
                 }
             }
-            *res = SendMessageA(h, m == 0x0443 ? 0x0415 : 0x0414, wp, (LPARAM)a);
+            *res = call(ctx, h, m == 0x0443 ? 0x0415 : 0x0414, wp, (LPARAM)a);
             LocalFree(a);
             return 1;
-        }
-        break;
-    case K_LB: case K_CB: {
-        /* string messages of list/combo boxes without owner-draw data */
-        static const UINT lbm[] = { 0x0180, 0x0181, 0x018F, 0x018C, 0x01A2 };  /* ADD,INSERT,FIND,SELECT,FINDEXACT */
-        static const UINT cbm[] = { 0x0143, 0x014A, 0x014C, 0x014D, 0x0158 };
-        const UINT *mm = kind == K_LB ? lbm : cbm;
-        DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE);
-        int i, hasstr = kind == K_LB ? (!(st & 0x30) || (st & 0x40)) : (!(st & 0x30) || (st & 0x200));
-        if (!hasstr) return 0;
-        for (i = 0; i < 5; i++) if (mm[i] == m) {
-            char b[1024]; w2a5((LPCWSTR)lp, b, sizeof b);
-            *res = SendMessageA(h, m, wp, (LPARAM)b); return 1;
-        }
-        if (m == (kind == K_LB ? 0x0189u : 0x0148u)) {   /* LB_GETTEXT / CB_GETLBTEXT */
-            char b[1024]; LRESULT r = SendMessageA(h, m, wp, (LPARAM)b);
-            if (r >= 0) { a2w5(b, (LPWSTR)lp, (int)r + 1); }
-            *res = r; return 1;
-        }
-        break;
-    }
-    case K_ED:
-        if (m == 0x00C2) {                         /* EM_REPLACESEL */
-            char b[2048]; w2a5((LPCWSTR)lp, b, sizeof b);
-            *res = SendMessageA(h, m, wp, (LPARAM)b); return 1;
         }
         break;
     }
@@ -202,32 +175,6 @@ int rexu5_send(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *res)
 /* ======================================================================== */
 /*  Incoming: window and dialog procedure wrappers                          */
 /* ======================================================================== */
-typedef struct { ATOM atom; WNDPROC app; } CLSMAP;
-static CLSMAP g_cls[128]; static int g_ncls;
-static CRITICAL_SECTION g_cs5; static LONG g_cs5init;
-
-static void lock5(void)
-{
-    rexl_cs_once(&g_cs5init, &g_cs5);
-    EnterCriticalSection(&g_cs5);
-}
-
-static WNDPROC cls_proc(HWND h)
-{
-    ATOM a = (ATOM)GetClassWord(h, GCW_ATOM);
-    int i;
-    for (i = 0; i < g_ncls; i++) if (g_cls[i].atom == a) return g_cls[i].app;
-    return NULL;
-}
-
-void rexu5_register(ATOM a, WNDPROC app)
-{
-    if (!a || !app) return;
-    lock5();
-    if (g_ncls < 128) { g_cls[g_ncls].atom = a; g_cls[g_ncls].app = app; g_ncls++; }
-    LeaveCriticalSection(&g_cs5);
-}
-
 /* NMHDR codes: A form, W form */
 #define LVN_GETDISPINFOA_ (-150)
 #define LVN_GETDISPINFOW_ (-177)
@@ -248,31 +195,8 @@ void rexu5_register(ATOM a, WNDPROC app)
 #define HDN_ITEMCLICKA_ (-302)
 #define HDN_ITEMCLICKW_ (-322)
 
-typedef LRESULT (*CALLAPP)(void *ctx, HWND, UINT, WPARAM, LPARAM);
-
-static void lock5(void);
-
-/* converted CREATESTRUCTs in flight: when the application passes our wide
- * copy on to DefWindowProcW, the system must get the ANSI original back */
-static struct { const void *w, *a; } g_csx[32];
-static int cs_push(const void *w, const void *a)
-{
-    int i;
-    lock5();
-    for (i = 0; i < 32; i++) if (!g_csx[i].w) { g_csx[i].w = w; g_csx[i].a = a; break; }
-    LeaveCriticalSection(&g_cs5);
-    return i;
-}
-static void cs_pop(int i) { if (i >= 0 && i < 32) { g_csx[i].w = NULL; g_csx[i].a = NULL; } }
-LPARAM rexu5_cs_original(LPARAM lp)
-{
-    int i;
-    for (i = 0; i < 32; i++) if (g_csx[i].w == (const void *)lp) return (LPARAM)g_csx[i].a;
-    return lp;
-}
-
 /* LVITEM/TVITEM-bearing notification: hdr(12) + item */
-static LRESULT notify_item(CALLAPP call, void *ctx, HWND h, WPARAM wp, NMHDR *n,
+static LRESULT notify_item(UCALL call, void *ctx, HWND h, WPARAM wp, NMHDR *n,
                            int codeW, int off_text, int off_cch, int total, int outText)
 {
     BYTE w[96]; WCHAR wbuf[1024]; LRESULT r;
@@ -302,22 +226,23 @@ static LRESULT notify_item(CALLAPP call, void *ctx, HWND h, WPARAM wp, NMHDR *n,
     return r;
 }
 
-static LRESULT thunk_msg(CALLAPP call, void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp)
+int rexu5_notify(UCALL call, void *ctx, HWND h, WPARAM wp, LPARAM lp, LRESULT *res)
 {
-    if (m == WM_NOTIFY && lp) {
+    const UINT m = WM_NOTIFY;
+    {
         NMHDR *n = (NMHDR *)lp;
         switch ((int)n->code) {
-        case LVN_GETDISPINFOA_:  return notify_item(call, ctx, h, wp, n, LVN_GETDISPINFOW_, 32, 36, 12 + 36, 1);
-        case LVN_BEGINLABELEDITA_: return notify_item(call, ctx, h, wp, n, LVN_BEGINLABELEDITW_, 32, 36, 12 + 36, 0);
-        case LVN_ENDLABELEDITA_: return notify_item(call, ctx, h, wp, n, LVN_ENDLABELEDITW_, 32, 36, 12 + 36, 0);
-        case TVN_GETDISPINFOA_:  return notify_item(call, ctx, h, wp, n, TVN_GETDISPINFOW_, 28, 32, 12 + 40, 1);
-        case TVN_ENDLABELEDITA_: return notify_item(call, ctx, h, wp, n, TVN_ENDLABELEDITW_, 28, 32, 12 + 40, 0);
+        case LVN_GETDISPINFOA_:  *res = notify_item(call, ctx, h, wp, n, LVN_GETDISPINFOW_, 32, 36, 12 + 36, 1); return 1;
+        case LVN_BEGINLABELEDITA_: *res = notify_item(call, ctx, h, wp, n, LVN_BEGINLABELEDITW_, 32, 36, 12 + 36, 0); return 1;
+        case LVN_ENDLABELEDITA_: *res = notify_item(call, ctx, h, wp, n, LVN_ENDLABELEDITW_, 32, 36, 12 + 36, 0); return 1;
+        case TVN_GETDISPINFOA_:  *res = notify_item(call, ctx, h, wp, n, TVN_GETDISPINFOW_, 28, 32, 12 + 40, 1); return 1;
+        case TVN_ENDLABELEDITA_: *res = notify_item(call, ctx, h, wp, n, TVN_ENDLABELEDITW_, 28, 32, 12 + 40, 0); return 1;
         case TVN_SELCHANGEDA_: {             /* NMTREEVIEW: action, itemOld, itemNew, pt */
             BYTE w[104]; LRESULT r;
             memcpy(w, n, 104); ((NMHDR *)w)->code = (UINT)TVN_SELCHANGEDW_;
             *(LPWSTR *)(w + 16 + 16) = NULL; *(LPWSTR *)(w + 56 + 16) = NULL;  /* texts not provided */
             r = call(ctx, h, m, wp, (LPARAM)w);
-            return r;
+            *res = r; return 1;
         }
         case LVN_GETINFOTIPA_: {             /* NMLVGETINFOTIP: hdr,flags,pszText@16,cch@20 */
             BYTE w[40]; WCHAR wb[1024]; char *at = *(char **)((BYTE *)n + 16);
@@ -327,7 +252,7 @@ static LRESULT thunk_msg(CALLAPP call, void *ctx, HWND h, UINT m, WPARAM wp, LPA
             *(LPWSTR *)(w + 16) = wb; *(int *)(w + 20) = ac > 0 && ac < 1024 ? ac : 1024;
             r = call(ctx, h, m, wp, (LPARAM)w);
             if (at && ac > 0) w2a5(wb, at, ac);
-            return r;
+            *res = r; return 1;
         }
         case TTN_GETDISPINFOA_: {            /* NMTTDISPINFO: hdr, lpszText@12, szText[80]@16, hinst, uFlags, lParam */
             BYTE w[12 + 4 + 160 + 16]; LRESULT r; LPWSTR t; char *atx = (char *)n + 16;
@@ -341,70 +266,80 @@ static LRESULT thunk_msg(CALLAPP call, void *ctx, HWND h, UINT m, WPARAM wp, LPA
             memcpy((BYTE *)n + 16 + 80, w + 16 + 160, 12);
             if (((ULONG_PTR)t >> 16) == 0 && t) *(LPSTR *)((BYTE *)n + 12) = (LPSTR)t;  /* resource id */
             else { w2a5(t, atx, 80); *(LPSTR *)((BYTE *)n + 12) = atx; }
-            return r;
+            *res = r; return 1;
         }
         }
-    } else if ((m == WM_CHAR || m == WM_SYSCHAR || m == WM_DEADCHAR) && wp >= 0x80 && wp < 0x100) {
-        char c = (char)wp; WCHAR u = 0;
-        MultiByteToWideChar(CP_ACP, 0, &c, 1, &u, 1);
-        return call(ctx, h, m, (WPARAM)u, lp);
-    } else if ((m == WM_CREATE || m == WM_NCCREATE) && lp) {
-        CREATESTRUCTA *ca = (CREATESTRUCTA *)lp;
-        CREATESTRUCTW cw; WCHAR nm[512], cl[256]; LRESULT r; int slot;
-        memcpy(&cw, ca, sizeof cw);
-        if (ca->lpszName) { a2w5(ca->lpszName, nm, 512); cw.lpszName = nm; }
-        if (ca->lpszClass && ((ULONG_PTR)ca->lpszClass >> 16)) { a2w5(ca->lpszClass, cl, 256); cw.lpszClass = cl; }
-        slot = cs_push(&cw, ca);
-        r = call(ctx, h, m, wp, (LPARAM)&cw);
-        cs_pop(slot);
-        return r;
     }
-    return call(ctx, h, m, wp, lp);
+    return 0;
 }
 
-/* window classes */
-static LRESULT call_wnd(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp)
-{ return CallWindowProcA((WNDPROC)ctx, h, m, wp, lp); }
-
-LRESULT CALLBACK rexu5_wndthunk(HWND h, UINT m, WPARAM wp, LPARAM lp)
-{
-    WNDPROC app = cls_proc(h);
-    if (!app) return DefWindowProcA(h, m, wp, lp);
-    return thunk_msg(call_wnd, (void *)app, h, m, wp, lp);
-}
-
-/* dialogs: the application's DLGPROC and its init parameter travel in a
- * small block given as the dialog's init parameter, then live in a window
- * property */
-typedef struct { DLGPROC app; LPARAM lp; } DLGCTX;
+/* ---- dialogs ----------------------------------------------------------------
+ * The application's DLGPROC and its init parameter travel in a small block
+ * given as the dialog's init parameter, then live in a window property.  The
+ * dialog gets messages before WM_INITDIALOG - WM_SETFONT, WM_MEASUREITEM of
+ * its owner-drawn controls - and the application must see them: until then
+ * the block is found as the innermost dialog this thread is creating. */
+typedef struct DLGCTX { DLGPROC app; LPARAM lp; struct DLGCTX *next; DWORD tid; } DLGCTX;
 static const char DLGPROP[] = "REXUNIDLG";
-
+static DLGCTX *g_dpend; static CRITICAL_SECTION g_cs5; static long g_cs5init;
+static void lock5(void) { rexl_cs_once(&g_cs5init, &g_cs5); EnterCriticalSection(&g_cs5); }
+static void unlock5(void) { LeaveCriticalSection(&g_cs5); }
+static DLGCTX *pend_get(void)
+{
+    DLGCTX *c; DWORD t = GetCurrentThreadId();
+    lock5(); for (c = g_dpend; c && c->tid != t; c = c->next) ; unlock5();
+    return c;
+}
+static int pend_del(DLGCTX *x)
+{
+    DLGCTX **q; int r = 0;
+    lock5(); for (q = &g_dpend; *q; q = &(*q)->next) if (*q == x) { *q = x->next; r = 1; break; } unlock5();
+    return r;
+}
 static LRESULT call_dlg(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp)
 { return (LRESULT)((DLGPROC)ctx)(h, m, wp, lp); }
 
 INT_PTR CALLBACK rexu5_dlgthunk(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
-    DLGCTX *c;
-    if (m == WM_INITDIALOG) {
-        c = (DLGCTX *)lp;
-        SetPropA(h, DLGPROP, (HANDLE)c);
-        return (INT_PTR)c->app(h, m, wp, c->lp);
+    DLGCTX *c = (DLGCTX *)GetPropA(h, DLGPROP);
+    if (!c) {
+        c = m == WM_INITDIALOG ? (DLGCTX *)lp : pend_get();
+        if (!c) return FALSE;
+        if (m == WM_INITDIALOG) {
+            pend_del(c);
+            SetPropA(h, DLGPROP, (HANDLE)c);
+            return (INT_PTR)c->app(h, m, wp, c->lp);
+        }
+        return (INT_PTR)rexu8_a2w(call_dlg, (void *)c->app, h, m, wp, lp);
     }
-    c = (DLGCTX *)GetPropA(h, DLGPROP);
-    if (!c) return FALSE;
     if (m == WM_NCDESTROY) {
         INT_PTR r = c->app(h, m, wp, lp);
         RemovePropA(h, DLGPROP);
         LocalFree(c);
         return r;
     }
-    return (INT_PTR)thunk_msg(call_dlg, (void *)c->app, h, m, wp, lp);
+    if (m == 0x0055 /* WM_NOTIFYFORMAT */ && lp == 3 /* NF_QUERY */) {
+        INT_PTR r = c->app(h, m, wp, lp);
+        if (!r) { SetWindowLongA(h, DWL_MSGRESULT, 2 /* NFR_UNICODE */); r = TRUE; }
+        return r;
+    }
+    return (INT_PTR)rexu8_a2w(call_dlg, (void *)c->app, h, m, wp, lp);
 }
-
-LPARAM rexu5_dlgctx(DLGPROC app, LPARAM lp)
+DLGPROC *rexu5_dlgproc(HWND h)
+{
+    DWORD pid = 0; DLGCTX *c;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) return NULL;
+    c = (DLGCTX *)GetPropA(h, DLGPROP);
+    return c ? &c->app : NULL;
+}
+/* before and after a dialog call */
+LPARAM rexu5_dlgbegin(DLGPROC app, LPARAM lp)
 {
     DLGCTX *c = (DLGCTX *)LocalAlloc(LPTR, sizeof *c);
     if (!c) return 0;
-    c->app = app; c->lp = lp;
+    c->app = app; c->lp = lp; c->tid = GetCurrentThreadId();
+    lock5(); c->next = g_dpend; g_dpend = c; unlock5();
     return (LPARAM)c;
 }
+void rexu5_dlgend(LPARAM l) { if (l && pend_del((DLGCTX *)l)) LocalFree((HLOCAL)l); }       /* the dialog never came to life */

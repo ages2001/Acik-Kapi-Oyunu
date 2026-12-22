@@ -515,12 +515,18 @@ typedef struct { HICON hIcon; int iIcon; DWORD dwAttributes; CHAR szDisplayName[
 #define S49_PIDL      0x8                              /* SHGFI_PIDL               */
 #define S49_ATTRSPEC  0x20000                          /* SHGFI_ATTR_SPECIFIED     */
 REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR p, DWORD attr, S49_SFIW *sfi, UINT cb, UINT fl);   /* shimapi12.c */
+HANDLE rexsh_il_mirror(HANDLE sys, int idx);                          /* shimapi241.c */
+int rexsh_drive_root(LPCWSTR w, LPCSTR a, UINT fl);                   /* shimapi50.c */
 REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoA(LPCSTR p, DWORD attr, S49_SFIA *sfi, UINT cb, UINT fl)
 {
     typedef DWORD_PTR (WINAPI *P)(LPCSTR, DWORD, S49_SFIA *, UINT, UINT);
     P h = (P)host49("SHELL32.DLL", "SHGetFileInfoA");
     S49_SFIW *w; WCHAR *wp = NULL; DWORD_PTR r;
-    if (h) return h(p, attr, sfi, cb, fl);
+    if (h) {
+        r = h(p, attr, sfi, cb, p && rexsh_drive_root(NULL, p, fl) ? fl & ~0x10U : fl);
+        if (r && (fl & 0x4000 /* SHGFI_SYSICONINDEX */)) r = (DWORD_PTR)rexsh_il_mirror((HANDLE)r, sfi ? sfi->iIcon : 0);
+        return r;
+    }
     w = (S49_SFIW *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *w + MAX_PATH * sizeof(WCHAR));
     if (!w) return 0;
     if (p && !(fl & S49_PIDL)) {
