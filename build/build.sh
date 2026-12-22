@@ -315,6 +315,12 @@ build_setup() {
         wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
+        # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
+        wc_cc "src/loader/rexnone.c" >/dev/null
+        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
+            file {"$OBJ/nt31-rexnone.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
+        [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
     fi
 }
 

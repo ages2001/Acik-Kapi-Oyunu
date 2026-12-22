@@ -1,9 +1,6 @@
 ; Functions tools/mkbulk.py did not generate, and why (see the script's RULES).
 ; A program importing one of these on a system that lacks it needs a real
 ; implementation in REXSHIM - until then that import stays unresolved there.
-advapi32.dll   A_SHAFinal                                   no prototype in the headers
-advapi32.dll   A_SHAInit                                    no prototype in the headers
-advapi32.dll   A_SHAUpdate                                  no prototype in the headers
 advapi32.dll   AddUsersToEncryptedFile                      int-like result, no uniform convention
 advapi32.dll   AddUsersToEncryptedFileEx                    no prototype in the headers
 advapi32.dll   AuditFree                                    returns void
@@ -156,9 +153,6 @@ advapi32.dll   LsaSetQuotasForAccount                       no prototype in the 
 advapi32.dll   LsaSetSecret                                 no prototype in the headers
 advapi32.dll   LsaSetSecurityObject                         no prototype in the headers
 advapi32.dll   LsaSetSystemAccessAccount                    no prototype in the headers
-advapi32.dll   MD4Final                                     no prototype in the headers
-advapi32.dll   MD4Init                                      no prototype in the headers
-advapi32.dll   MD4Update                                    no prototype in the headers
 advapi32.dll   MSChapSrvChangePassword                      no prototype in the headers
 advapi32.dll   MSChapSrvChangePassword2                     no prototype in the headers
 advapi32.dll   MakeAbsoluteSD2                              no prototype in the headers
@@ -5362,7 +5356,6 @@ shell32.dll    Control_RunDLLW                              no prototype in the 
 shell32.dll    DllGetVersion                                no prototype in the headers
 shell32.dll    DllInstall                                   no prototype in the headers
 shell32.dll    DragQueryFile                                no prototype in the headers
-shell32.dll    DriveType                                    int-like result, no uniform convention
 shell32.dll    ExtractIconEx                                no prototype in the headers
 shell32.dll    ILCreateFromPath                             no prototype in the headers
 shell32.dll    IsLFNDrive                                   no prototype in the headers
@@ -5373,14 +5366,8 @@ shell32.dll    OpenAs_RunDLLW                               no prototype in the 
 shell32.dll    Options_RunDLL                               no prototype in the headers
 shell32.dll    Options_RunDLLA                              no prototype in the headers
 shell32.dll    Options_RunDLLW                              no prototype in the headers
-shell32.dll    PathGetShortPath                             must work (not stubbed)
-shell32.dll    PathIsExe                                    must work (not stubbed)
 shell32.dll    PathIsSlowA                                  must work (not stubbed)
 shell32.dll    PathIsSlowW                                  must work (not stubbed)
-shell32.dll    PathMakeUniqueName                           must work (not stubbed)
-shell32.dll    PathQualify                                  must work (not stubbed)
-shell32.dll    PathResolve                                  must work (not stubbed)
-shell32.dll    PathYetAnotherMakeUniqueName                 must work (not stubbed)
 shell32.dll    PickIconDlg                                  int-like result, no uniform convention
 shell32.dll    PifMgr_GetProperties                         int-like result, no uniform convention
 shell32.dll    PifMgr_SetProperties                         int-like result, no uniform convention
@@ -5388,7 +5375,6 @@ shell32.dll    PrepareDiscForBurnRunDllW                    no prototype in the 
 shell32.dll    PrintersGetCommand_RunDLL                    no prototype in the headers
 shell32.dll    PrintersGetCommand_RunDLLA                   no prototype in the headers
 shell32.dll    PrintersGetCommand_RunDLLW                   no prototype in the headers
-shell32.dll    RealDriveType                                int-like result, no uniform convention
 shell32.dll    RealShellExecuteExA                          no prototype in the headers
 shell32.dll    RealShellExecuteExW                          no prototype in the headers
 shell32.dll    RestartDialog                                int-like result, no uniform convention
@@ -5396,15 +5382,11 @@ shell32.dll    RestartDialogEx                              int-like result, no 
 shell32.dll    RunAsNewUser_RunDLLW                         no prototype in the headers
 shell32.dll    SHAddFromPropSheetExtArray                   int-like result, no uniform convention
 shell32.dll    SHBrowseForFolder                            no prototype in the headers
-shell32.dll    SHChangeNotifyRegister                       int-like result, no uniform convention
-shell32.dll    SHChangeNotifyRegisterThread                 returns void
-shell32.dll    SHChangeNotifySuspendResume                  no prototype in the headers
 shell32.dll    SHCreateLocalServerRunDll                    no prototype in the headers
 shell32.dll    SHDestroyPropSheetExtArray                   returns void
 shell32.dll    SHEnableServiceObject                        no prototype in the headers
 shell32.dll    SHExtractIconsW                              no prototype in the headers
 shell32.dll    SHFileOperation                              no prototype in the headers
-shell32.dll    SHFlushSFCache                               returns void
 shell32.dll    SHFreeNameMappings                           returns void
 shell32.dll    SHGetDiskFreeSpaceA                          no prototype in the headers
 shell32.dll    SHGetFileInfo                                no prototype in the headers
@@ -5414,7 +5396,6 @@ shell32.dll    SHGetIconOverlayIndexW                       int-like result, no 
 shell32.dll    SHGetNewLinkInfo                             no prototype in the headers
 shell32.dll    SHGetPathFromIDList                          no prototype in the headers
 shell32.dll    SHGetSetSettings                             returns void
-shell32.dll    SHHandleUpdateImage                          int-like result, no uniform convention
 shell32.dll    SHHelpShortcuts_RunDLL                       no prototype in the headers
 shell32.dll    SHHelpShortcuts_RunDLLA                      no prototype in the headers
 shell32.dll    SHHelpShortcuts_RunDLLW                      no prototype in the headers
@@ -5422,8 +5403,6 @@ shell32.dll    SHMapPIDLToSystemImageListIndex              int-like result, no 
 shell32.dll    SHReplaceFromPropSheetExtArray               int-like result, no uniform convention
 shell32.dll    SHSetInstanceExplorer                        returns void
 shell32.dll    SHShellFolderView_Message                    int-like result, no uniform convention
-shell32.dll    SHUpdateImageA                               returns void
-shell32.dll    SHUpdateImageW                               returns void
 shell32.dll    SHUpdateRecycleBinIcon                       no prototype in the headers
 shell32.dll    ShellExec_RunDLL                             no prototype in the headers
 shell32.dll    ShellExec_RunDLLA                            no prototype in the headers
@@ -5433,7 +5412,6 @@ shell32.dll    ShellHookProc                                no prototype in the 
 shell32.dll    Shell_GetCachedImageIndex                    int-like result, no uniform convention
 shell32.dll    Shell_GetCachedImageIndexA                   int-like result, no uniform convention
 shell32.dll    Shell_GetCachedImageIndexW                   int-like result, no uniform convention
-shell32.dll    Shell_MergeMenus                             int-like result, no uniform convention
 shell32.dll    Shell_NotifyIcon                             no prototype in the headers
 shell32.dll    StrNCmpA                                     no prototype in the headers
 shell32.dll    StrNCmpIA                                    no prototype in the headers

@@ -406,12 +406,13 @@ HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid,
 }
 
 typedef struct { const GUID *iid; void *itf; HRESULT hr; } C49_MQI;
+HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv);      /* shimapi11.c */
 REXAPI HRESULT WINAPI rex_CoCreateInstanceEx(REFCLSID c, LPUNKNOWN outer, DWORD ctx, LPVOID server, DWORD n, C49_MQI *res)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, LPVOID, DWORD, C49_MQI *);
     typedef HRESULT (WINAPI *CCI)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
     P h = (P)host49("OLE32.DLL", "CoCreateInstanceEx");
-    CCI cci = (CCI)GetProcAddress(GetModuleHandleA("REXSHIM.DLL"), "CoCreateInstance");
+    CCI cci = (CCI)rex_CoCreateInstance;
     void *unk = NULL; HRESULT hr; DWORD k, got = 0;
     if (h) return h(c, outer, ctx, server, n, res);
     if (!n || !res) return E_INVALIDARG;

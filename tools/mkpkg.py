@@ -77,12 +77,14 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
              ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", ""),
-             ("hlink.dll", ""), ("urlmon.dll", "CreateURLMoniker")]
+             ("hlink.dll", ""), ("urlmon.dll", "CreateURLMoniker"),
+             ("crypt32.dll", ""), ("wintrust.dll", ""), ("rsaenh.dll", ""), ("cryptnet.dll", "")]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll",
-                "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll", "urlmon.dll"]
+                "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll", "urlmon.dll",
+                "crypt32.dll", "wintrust.dll", "rsaenh.dll", "cryptnet.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
@@ -96,6 +98,11 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
 # REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+
 # finds the decoders of windowscodecs.dll through their registration
 ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{7ED96837-96F0-4812-B211-F13C24117ED3}\\Instance"}
+
+# Mozilla's root certificates (MPL 2.0, as the PyPI package certifi publishes
+# them): the ReactOS CRYPT32 reads such a file at its Unix place, REXSHIM's
+# CreateFileW gives it this one (shimapi140.c)
+ROSRT_ROOTS = "cacert.pem"
 
 
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
@@ -125,8 +132,13 @@ DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
 
 
 def main(argv):
-    if argv[:1] == ["--rosrt-ini"]:              # for a hand-made installation (tests): ROSRT.INI of a folder
-        sys.stdout.write(rosrt_ini(argv[1], True))
+    if argv[:1] == ["--rosrt-ini"]:              # --rosrt-ini FOLDER [OUT.INI]: for a hand-made installation (tests)
+        t = rosrt_ini(argv[1], True)
+        if len(argv) > 2:
+            with open(argv[2], "w", newline="") as fh:
+                fh.write(t)
+        else:
+            sys.stdout.write(t)
         return 0
     rex = []
     args = []
@@ -254,6 +266,8 @@ def main(argv):
                 continue
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
+        if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, ROSRT_ROOTS)):
+            shutil.copy(os.path.join(rosrt, ROSRT_ROOTS), os.path.join(rd, ROSRT_ROOTS.upper()))
         # Windows Installer: REXLDR runs MSI\MSIEXEC.EXE for .msi packages and
         # REXCORE for "msiexec" on systems without one.  A folder of its own:
         # the DLLs it needs are put beside it, ROSRT's stay as shipped

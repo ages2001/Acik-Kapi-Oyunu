@@ -339,6 +339,27 @@ static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
     }
 }
 
+/* Icons programs take out of a later Windows' system DLLs by number: the
+ * "show more" / "show less" arrows of COMDLG32 (Windows 8: 577, 578; 579 and
+ * 580 for the dark mode) and SHELL32 (16749 up, 16750 down).  Where the
+ * system's DLL has no such icon REXSHIM's own (res/rexshim.rc) is given
+ * (measured on NT 3.1: Rufus's expanders had no arrows). */
+static const struct { const char *dll; WORD id, own; } SYSICO41[] = {
+    { "COMDLG32.DLL", 577, 6 }, { "COMDLG32.DLL", 578, 7 }, { "COMDLG32.DLL", 579, 6 }, { "COMDLG32.DLL", 580, 7 },
+    { "SHELL32.DLL", 16749, 7 }, { "SHELL32.DLL", 16750, 6 }
+};
+static HANDLE sysico41(HINSTANCE hi, LPCSTR nm, int cx, int cy)
+{
+    char f[MAX_PATH]; const char *b; int i, n;
+    if (((ULONG_PTR)nm >> 16) || !hi) return NULL;
+    for (i = 0; i < (int)(sizeof SYSICO41 / sizeof SYSICO41[0]) && SYSICO41[i].id != (WORD)(ULONG_PTR)nm; i++) ;
+    if (i == (int)(sizeof SYSICO41 / sizeof SYSICO41[0])) return NULL;
+    n = (int)GetModuleFileNameA(hi, f, MAX_PATH);
+    if (n <= 0 || n >= MAX_PATH) return NULL;
+    for (b = f + n; b > f && b[-1] != '\\'; b--) ;
+    if (lstrcmpiA(b, SYSICO41[i].dll)) return NULL;
+    return icores41(GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)SYSICO41[i].own, IMAGE_ICON, cx, cy);
+}
 static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl)
 {
     size41(type, fl, &cx, &cy);
@@ -358,6 +379,7 @@ static HANDLE load41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy, UINT fl
     if (hi && (type == IMAGE_ICON || type == IMAGE_CURSOR)) {
         HANDLE r = icores41(hi, nm, type, cx, cy);
         if (r) return r;
+        if (type == IMAGE_ICON && (r = sysico41(hi, nm, cx, cy)) != NULL) return r;
     }
     if (type == IMAGE_ICON) return LoadIconA(hi, nm);   /* the system's own (OIC_ / IDI_) */
     if (type == IMAGE_CURSOR) return LoadCursorA(hi, nm);
@@ -389,6 +411,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
         if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
+        if (!r && t == IMAGE_ICON && !(fl & 0x10)) r = sysico41(hi, n, cx, cy);
         return r;
     }
     {

@@ -470,6 +470,8 @@ REXAPI BOOL WINAPI rex_RexLfnPathA(const char *in, char *out, int cap)
 }
 
 /* ---- VERSION.DLL opens the file itself: the short form first ---- */
+const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out);          /* shimapi140.c: tools of later Windows' system folder */
+const char *rexsh_sysfile_a(const char *in, char *out);
 typedef DWORD (WINAPI *GFVIS90)(LPCWSTR, LPDWORD);
 typedef BOOL (WINAPI *GFVI90)(LPCWSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GFVISA90)(LPCSTR, LPDWORD);
@@ -516,7 +518,7 @@ static LPCSTR sys16a(LPCSTR f, char *b)
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 {
-    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = rexsh_lfn(f, b, MAX_PATH * 2, 0);
+    GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
     if (s && nt31_90() && (n = rexsh_fvi_size(s)) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = p(s, h);
@@ -524,7 +526,7 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2]; int r; LPCWSTR u, s = rexsh_lfn(f, b, MAX_PATH * 2, 0);
+    GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2]; int r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
     if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) return r;
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
@@ -532,7 +534,7 @@ REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 {
-    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; DWORD n, r; LPCSTR u, s = rexsh_lfn_a(f, b, MAX_PATH * 2, 0);
+    GFVISA90 p = (GFVISA90)ver90("GetFileVersionInfoSizeA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; DWORD n, r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
     if (nt31_90() && wide90(s, w) && (n = rexsh_fvi_size(w)) != 0) { if (h) *h = 0; return n; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = p(s, h);
@@ -540,15 +542,20 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 }
 REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
 {
-    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_lfn_a(f, b, MAX_PATH * 2, 0);
+    GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
     if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(w, n, d)) >= 0) return r;
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
     return r || (u = sys16a(f, b)) == NULL ? r : p(u, h, n, d);
 }
-int rexsh_lfn_override(const char *name)
+/* (every Windows NT before Windows 7: the stand-ins of shimapi140.c) */
+static int nt60_90(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
+    return !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 1));
+}
+int rexsh_lfn_override(const char *name)
+{
+    return nt60_90() && (!lstrcmpA(name, "GetFileVersionInfoSizeW") || !lstrcmpA(name, "GetFileVersionInfoW") ||
                          !lstrcmpA(name, "GetFileVersionInfoSizeA") || !lstrcmpA(name, "GetFileVersionInfoA"));
 }

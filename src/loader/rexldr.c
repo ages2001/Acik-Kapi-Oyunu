@@ -500,6 +500,7 @@ static void msi_private(const char *dll)
     CloseHandle(h);
     ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
 }
+static int g_trust_reg; static char g_trust_dir[MAX_PATH];   /* a WINTRUST.DLL was put beside a program: trust_register() */
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -513,6 +514,9 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            /* CRYPT32 loads WINTRUST for the signatures inside files (its
+             * "subject interface packages"), not as an import */
+            if (nset < 32 && rosrt_in(set, nset, "CRYPT32.DLL") && !rosrt_in(set, nset, "WINTRUST.DLL")) rex_strlcpy(set[nset++], "WINTRUST.DLL", 40);
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -578,6 +582,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
                 if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
+                if (!rex_stricmp(k, "WINTRUST.DLL")) { g_trust_reg = 1; rex_strlcpy(g_trust_dir, dir, MAX_PATH); }
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
@@ -666,7 +671,8 @@ static void data_env(const char *progdir, char *out, int cb)
  * arrives through its own installer needs the same.  RetroExtender's folder
  * therefore holds those package descriptions as APPS\<id>\ (REXPKG.INI and
  * the settings files, without the program), and REXLDR applies the one whose
- * AppExe is found in the folder of the file it prepares:
+ * program it is (known_for: by AppExe, Product=, or a helper of the same
+ * product beside the AppExe; for a DLL the AppExe in its folder counts):
  *   - the new profile gets its CompatMode, ChildArgs and Env (+ Env.<tier>);
  *   - Neuter= / NeuterMaxTier= are applied to the DLL named there;
  *   - PebFix=1 is honoured on Windows 9x;
@@ -738,8 +744,73 @@ static int match_file(const char *dir, const char *m)
     free(b); CloseHandle(h);
     return r;
 }
-/* the description (APPS\<id>) of the known program in folder dir, or 0 */
-static int known_app(const char *instdir, const char *dir, char *out)
+/* a text of a file's version resource ("ProductName"), "" when it has none.
+ * The *W functions on Windows NT: NT 3.1's convert nothing. */
+static void file_vertext(const char *path, const char *name, char *out, int cb)
+{
+    typedef DWORD (WINAPI *P_SZ)(LPCSTR, LPDWORD);    typedef DWORD (WINAPI *P_SZW)(LPCWSTR, LPDWORD);
+    typedef BOOL (WINAPI *P_GET)(LPCSTR, DWORD, DWORD, LPVOID); typedef BOOL (WINAPI *P_GETW)(LPCWSTR, DWORD, DWORD, LPVOID);
+    typedef BOOL (WINAPI *P_QRY)(LPCVOID, LPSTR, LPVOID *, PUINT); typedef BOOL (WINAPI *P_QRYW)(LPCVOID, LPWSTR, LPVOID *, PUINT);
+    static const char *const LANGS[] = { "040904B0", "040904E4", "000004B0", "000004E4", "04090000" };
+    HMODULE v = LoadLibraryA("VERSION.DLL"); int nt = !(GetVersion() & 0x80000000UL), i, n;
+    DWORD h = 0, size = 0, *tr = NULL; UINT fl = 0; void *buf = NULL, *val = NULL; char q[80], lang[12]; WCHAR wq[80], wp[MAX_PATH];
+    out[0] = 0;
+    if (!v) return;
+    if (nt) {
+        P_SZW sz = (P_SZW)GetProcAddress(v, "GetFileVersionInfoSizeW"); P_GETW get = (P_GETW)GetProcAddress(v, "GetFileVersionInfoW");
+        MultiByteToWideChar(CP_ACP, 0, path, -1, wp, MAX_PATH);
+        if (sz && get && (size = sz(wp, &h)) != 0 && (buf = calloc(1, size + 64)) != NULL && !get(wp, 0, size, buf)) { free(buf); buf = NULL; }
+    } else {
+        P_SZ sz = (P_SZ)GetProcAddress(v, "GetFileVersionInfoSizeA"); P_GET get = (P_GET)GetProcAddress(v, "GetFileVersionInfoA");
+        if (sz && get && (size = sz(path, &h)) != 0 && (buf = calloc(1, size + 64)) != NULL && !get(path, 0, size, buf)) { free(buf); buf = NULL; }
+    }
+    for (i = -1; buf && !out[0] && i < (int)(sizeof LANGS / sizeof LANGS[0]); i++) {
+        P_QRY qa = (P_QRY)GetProcAddress(v, "VerQueryValueA"); P_QRYW qw = (P_QRYW)GetProcAddress(v, "VerQueryValueW");
+        if (i < 0) {                                          /* the language the resource names first */
+            lstrcpyA(q, "\\VarFileInfo\\Translation");
+            MultiByteToWideChar(CP_ACP, 0, q, -1, wq, 80);
+            if (!(nt ? qw && qw(buf, wq, (LPVOID *)&tr, &fl) : qa && qa(buf, q, (LPVOID *)&tr, &fl)) || !tr || fl < 4) continue;
+            wsprintfA(lang, "%04X%04X", (unsigned)LOWORD(*tr), (unsigned)HIWORD(*tr));
+        } else lstrcpyA(lang, LANGS[i]);
+        wsprintfA(q, "\\StringFileInfo\\%s\\%s", lang, name);
+        MultiByteToWideChar(CP_ACP, 0, q, -1, wq, 80);
+        val = NULL; fl = 0;
+        if (nt) { if (qw && qw(buf, wq, &val, &fl) && val && fl) { n = WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)val, -1, out, cb, NULL, NULL); if (n <= 0) out[0] = 0; } }
+        else if (qa && qa(buf, q, &val, &fl) && val && fl) rex_strlcpy(out, (const char *)val, (size_t)cb);
+    }
+    free(buf);
+    FreeLibrary(v);
+    for (n = lstrlenA(out); n > 0 && out[n - 1] == ' '; n--) out[n - 1] = 0;        /* (Inno Setup pads with blanks) */
+}
+/* Is exe the program a description is for?  Its AppExe by name; its product
+ * (Product=, the version resource's ProductName) for programs whose file
+ * name changes with every release ("rufus-4.16_x86.exe"); or a helper of the
+ * same product or company beside the AppExe (plugin-container.exe beside
+ * firefox.exe).  A folder alone says nothing: in a folder of downloads every
+ * program was given the settings of the one RetroExtender knew (measured:
+ * Rufus with BOOTICE's Windows XP mode, "This version of Windows is no
+ * longer supported"). */
+static int known_for(const char *ini, const char *appexe, const char *exe)
+{
+    char want[80], prod[80], a[80], b[80]; static const char *const F[] = { "ProductName", "CompanyName" }; int i;
+    if (!rex_stricmp(rex_basename(appexe), rex_basename(exe))) return 1;
+    GetPrivateProfileStringA("Package", "Product", "", want, sizeof want, ini);
+    if (want[0]) {
+        file_vertext(exe, "ProductName", prod, sizeof prod);
+        if (!rex_stricmp(prod, want)) return 1;
+    }
+    if (GetFileAttributesA(appexe) == 0xFFFFFFFF) return 0;
+    for (i = 0; i < 2; i++) {
+        file_vertext(exe, F[i], a, sizeof a);
+        if (!a[0]) continue;
+        file_vertext(appexe, F[i], b, sizeof b);
+        if (!rex_stricmp(a, b)) return 1;
+    }
+    return 0;
+}
+/* the description (APPS\<id>) of the known program in folder dir, or 0.
+ * exe: the program asked about (NULL: a DLL of that folder) */
+static int known_app(const char *instdir, const char *dir, const char *exe, char *out)
 {
     char pat[MAX_PATH], apps[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int best = -1, bestok = 0;
     out[0] = 0;
@@ -748,19 +819,19 @@ static int known_app(const char *instdir, const char *dir, char *out)
     h = FindFirstFileA(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
-        char d[MAX_PATH], ini[MAX_PATH], exe[MAX_PATH], full[MAX_PATH], ver[32]; int pm, em, ok;
+        char d[MAX_PATH], ini[MAX_PATH], app[MAX_PATH], full[MAX_PATH], ver[32]; int pm, em, ok;
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
         rex_path_join(apps, fd.cFileName, d, MAX_PATH);
         rex_path_join(d, "REXPKG.INI", ini, MAX_PATH);
-        if (GetPrivateProfileStringA("Package", "Match", "", exe, sizeof exe, ini) && exe[0]) {
-            if (match_file(dir, exe)) { rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1; }     /* it says exactly what it is */
+        if (GetPrivateProfileStringA("Package", "Match", "", app, sizeof app, ini) && app[0]) {
+            if (match_file(dir, app)) { rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1; }     /* it says exactly what it is */
             continue;
         }
-        if (!GetPrivateProfileStringA("Package", "AppExe", "", exe, sizeof exe, ini) || !exe[0]) continue;
-        rex_path_join(dir, rex_basename(exe), full, MAX_PATH);
-        if (GetFileAttributesA(full) == 0xFFFFFFFF) continue;
+        if (!GetPrivateProfileStringA("Package", "AppExe", "", app, sizeof app, ini) || !app[0]) continue;
+        rex_path_join(dir, rex_basename(app), full, MAX_PATH);
+        if (exe ? !known_for(ini, full, exe) : GetFileAttributesA(full) == 0xFFFFFFFF) continue;
         GetPrivateProfileStringA("Package", "Version", "0", ver, sizeof ver, ini);
-        pm = atoi(ver); em = file_major(full);
+        pm = atoi(ver); em = file_major(GetFileAttributesA(full) != 0xFFFFFFFF ? full : exe);
         ok = em <= 0 || pm <= em;                           /* not newer than the program */
         if (best < 0 || (ok && !bestok) || (ok == bestok && (ok ? pm > best : pm < best))) {
             best = pm; bestok = ok; rex_strlcpy(out, d, MAX_PATH);
@@ -845,7 +916,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
     rex_dirname(exe, dir, MAX_PATH);
-    known_app(instdir, dir, app);
+    known_app(instdir, dir, exe, app);
     mode[0] = env[0] = ca[0] = 0;
     known_get(app, "CompatMode", mode, sizeof mode);
     known_get(app, "ChildArgs", ca, sizeof ca);
@@ -1098,7 +1169,7 @@ static int prep_locked(const char *instdir, const char *arg)
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, path); deploy_vcrt(instdir, dir, path, 0); }
-    known_app(instdir, dir, app);
+    known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
     rc = patch_one(path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
     if (rc != REXPE_OK) {
@@ -1204,6 +1275,30 @@ static int runtime_dll(const char *instdir, const char *name)
     ldr_trace("REXLDR /RT", d, (DWORD)r, 0);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
     return r;
+}
+/* The trust provider is found through the registry (which DLL verifies which
+ * kind of signature): WINTRUST registers itself.  Done once on a machine,
+ * when the DLL first went beside a program, with REXRUND in REGSVR32's
+ * place - outside the preparation's mutex, which that REXLDR takes too. */
+static void trust_register(const char *self, const char *instdir)
+{
+    static const char key[] = "Software\\Microsoft\\Cryptography\\Providers\\Trust\\FinalPolicy\\{00AAC56B-CD44-11D0-8CC2-00C04FC295EE}";
+    char cmd[3 * MAX_PATH + 80], rund[MAX_PATH]; HKEY k; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFF;
+    if (!g_trust_reg) return;
+    g_trust_reg = 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS) { RegCloseKey(k); return; }
+    rex_path_join(instdir, "REXRUND.EXE", rund, MAX_PATH);
+    if (GetFileAttributesA(rund) == 0xFFFFFFFF) return;
+    wsprintfA(cmd, "\"%s\" \"%s\" /CALL \"%s\\WINTRUST.DLL\" DllRegisterServer mssip32DllRegisterServer SoftpubDllRegisterServer",
+              self, rund, g_trust_dir);
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    SetEnvironmentVariableA("REX_LDR", self);
+    if (CreateProcessA(self, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 120000);
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    ldr_trace("REXLDR trust provider registered", g_trust_dir, code, 0);
 }
 
 /* REXLDR /SHADOW <file>: a program file a package put into the Windows
@@ -1565,7 +1660,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             for (p += 4; *p == ' ' || *p == '"'; p++) ;
             while (*p && *p != '"' && *p != ' ' && n < MAX_PATH - 1) f[n++] = *p++;
             f[n] = 0;
-            ExitProcess((UINT)runtime_dll(instdir, f));
+            n = runtime_dll(instdir, f);
+            trust_register(self, instdir);
+            ExitProcess((UINT)n);
         }
     }
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
@@ -1579,7 +1676,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
-            ExitProcess((UINT)prep_inplace(instdir, f));
+            n = prep_inplace(instdir, f);
+            trust_register(self, instdir);
+            ExitProcess((UINT)n);
         }
     }
 
@@ -1654,6 +1753,25 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
     rex_dirname(target, targdir, MAX_PATH);
     rex_strlcpy(base, rex_basename(target), MAX_PATH);
+    if (!rex_stricmp(targdir, instdir) && !rex_stricmp(base, "REXRUND.EXE")) {
+        /* it runs other programs' DLLs, and those load their runtime from
+         * the folder of the running program first: not from RetroExtender's
+         * own (whose copies are for REXLDR and REXCFG), but from a folder of
+         * its own, where the runtime is put and kept up to date like beside
+         * any program (measured on NT 3.1: "memchr could not be located in
+         * NTDLL.DLL" from an MSVCRT.DLL there).  As MSI\MSIEXEC.EXE. */
+        char rd[MAX_PATH], rt[MAX_PATH];
+        rex_path_join(instdir, "RUND", rd, MAX_PATH);
+        CreateDirectoryA(rd, NULL);
+        rex_path_join(rd, base, rt, MAX_PATH);
+        if (!file_newer(rt, target)) {
+            char bk[MAX_PATH];
+            rex_path_join(rd, "_REX\\REXRUND.EXE", bk, MAX_PATH);
+            SetFileAttributesA(rt, FILE_ATTRIBUTE_NORMAL);
+            if (CopyFileA(target, rt, FALSE)) DeleteFileA(bk);
+        }
+        if (GetFileAttributesA(rt) != 0xFFFFFFFFUL) { rex_strlcpy(target, rt, MAX_PATH); rex_strlcpy(targdir, rd, MAX_PATH); }
+    }
 
     /* profile <target>.RXP */
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
@@ -1723,6 +1841,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
 launch:
+    trust_register(self, instdir);
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
     if (!nested) com_servers(instdir);
     /* the programs this one starts, and the DLLs it loads at run time, are

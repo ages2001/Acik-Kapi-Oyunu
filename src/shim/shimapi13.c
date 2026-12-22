@@ -549,6 +549,7 @@ REXAPI DWORD WINAPI rex_PssQuerySnapshot(PVOID s, int c, PVOID b, DWORD n)
 { typedef DWORD (WINAPI *P)(PVOID, int, PVOID, DWORD); P h = (P)K13("PssQuerySnapshot");
   if (h) return h(s, c, b, n); return ERROR_NOT_SUPPORTED; }
 
+BOOLEAN WINAPI rex_SystemFunction036(PVOID buf, ULONG len);     /* shimapi4.c */
 /* ---- rpcrt4 ---------------------------------------------------------------- */
 REXAPI LONG WINAPI rex_UuidCreateSequential(GUID *u)
 {
@@ -556,7 +557,7 @@ REXAPI LONG WINAPI rex_UuidCreateSequential(GUID *u)
     P h = (P)host13("RPCRT4.DLL", "UuidCreateSequential");
     P c = (P)host13("RPCRT4.DLL", "UuidCreate");
     typedef BOOLEAN (WINAPI *PR)(PVOID, ULONG);
-    PR rnd = (PR)p13("REXSHIM.DLL", "SystemFunction036");
+    PR rnd = (PR)rex_SystemFunction036;
     if (h) return h(u);
     if (!u) return 1702;                           /* RPC_S_INVALID_ARG */
     if (c && c(u) == 0) return 1824;               /* RPC_S_UUID_LOCAL_ONLY */

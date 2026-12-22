@@ -471,6 +471,17 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         char full[MAX_PATH]; const char *b, *q; int i; DWORD e = GetLastError();
         if (GetModuleFileNameA(mod, full, sizeof full)) {
             for (b = q = full; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
+            /* a number of NT 3.x's own SHELL32 is another function than the
+             * program means: with no name known for it there is none */
+            if (r && !lstrcmpiA(b, "SHELL32.DLL") && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
+                for (i = 0; i < REX_ORDMAP_COUNT; i++)
+                    if (g_ordmap[i].ord == (unsigned long)(ULONG_PTR)name && !lstrcmpiA(b, g_ordmap[i].dll)) break;
+                if (i == REX_ORDMAP_COUNT) {
+                    rexc_trace("SHELL32 by a number with no known name", "", (DWORD)(ULONG_PTR)name, 0);
+                    SetLastError(ERROR_PROC_NOT_FOUND);
+                    return NULL;
+                }
+            }
             for (i = 0; i < REX_ORDMAP_COUNT; i++)
                 if (g_ordmap[i].ord == (unsigned long)(ULONG_PTR)name && !lstrcmpiA(b, g_ordmap[i].dll)) {
                     /* NT 3.x SHELL32 numbers its own functions (1-80 on 3.1,
@@ -1455,8 +1466,12 @@ static int explorer_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
  * Only where the system has no such tool on its path.  REXLDR is found as
  * REX_LDR names it, else beside REXCORE, and the tool beside REXLDR.
  * 1: OUT has the new command line. */
-static const struct { const WCHAR *name; const char *tool; } g_tools[] = {
-    { L"rundll32", "REXRUND.EXE" }, { L"msiexec", "MSI\\MSIEXEC.EXE" }
+static const struct { const WCHAR *name; const char *tool; int none; } g_tools[] = {
+    { L"rundll32", "REXRUND.EXE", 0 }, { L"msiexec", "MSI\\MSIEXEC.EXE", 0 },
+    /* a tool of Windows 7 that programs take for granted: not here, and
+     * whoever starts it is told so (src/shim/shimapi140.c, rexnone.c) */
+    { L"bcdboot", "REXNONE.EXE", 1 },
+    { L"regsvr32", "REXRUND.EXE", 2 }                /* its /REGSVR32 mode */
 };
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
@@ -1494,7 +1509,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         return 0;
     }
     while (*p == ' ' || *p == '\t') p++;
-    if (lstrlenA(ldr) + lstrlenA(rund) + lstrlenW(p) + 8 > cap) return 0;
+    if (lstrlenA(ldr) + lstrlenA(rund) + lstrlenW(p) + 24 > cap) return 0;
     if (k == 1 && (*p == '-' || *p == '/') && (p[1] == 'E' || p[1] == 'e') && (p[2] == 'm' || p[2] == 'M')) {
         /* "msiexec -Embedding <pid>": the server msi.dll runs its custom
          * actions in.  Whoever starts it takes thread handles out of the
@@ -1508,11 +1523,20 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         rexc_trace("CreateProcess: Windows Installer server -> RetroExtender's", rund, 0, 0);
         return 1;
     }
+    if (g_tools[k].none == 1) {                      /* started as it is: "<REX>\REXNONE.EXE" tool arguments */
+        WCHAR wr[MAX_PATH];
+        MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
+        out[0] = '"'; lstrcpyW(out + 1, wr); lstrcatW(out, L"\" "); lstrcatW(out, g_tools[k].name); lstrcatW(out, L" ");
+        lstrcatW(out, p);
+        rexc_trace("CreateProcess: a program this system does not have", rund, 0, 0);
+        return 1;
+    }
     {
         WCHAR wl[MAX_PATH], wr[MAX_PATH];
         MultiByteToWideChar(CP_ACP, 0, ldr, -1, wl, MAX_PATH);
         MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
         out[0] = '"'; lstrcpyW(out + 1, wl); lstrcatW(out, L"\" \""); lstrcatW(out, wr); lstrcatW(out, L"\" ");
+        if (g_tools[k].none == 2) lstrcatW(out, L"/REGSVR32 ");
         lstrcatW(out, p);
     }
     rexc_trace("CreateProcess: system tool -> RetroExtender's", rund, 0, 0);
@@ -2219,6 +2243,14 @@ static HMODULE rt_dll(const char *base)
     }
     return m;
 }
+HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name);
+/* for REXSHIM (its CryptoAPI and RSAENH.DLL): the runtime DLL, loaded */
+HMODULE WINAPI rexc_NeedDll(LPCSTR name)
+{
+    HMODULE m = GetModuleHandleA(name);
+    if (!m) m = rexc_LoadLibraryA(name);
+    return m;
+}
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
@@ -2343,7 +2375,7 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
  * 2.0 has no SF_USECODEPAGE): the alias in the program's folder, full path. */
 static const char *ros_alias_a(const char *name, DWORD f, char *out)
 {
-    char dir[MAX_PATH], al[16]; const char *q, *b = name; int i, n, k;
+    char dir[MAX_PATH], al[16]; const char *q, *b = name, *dll; int i, n, k;
     if (!name || (f & (0x2 | 0x20 | 0x40))) return name;
     if (has_dir_a(name)) {
         /* the system folder's copy asked for by its full path (PuTTY loads
@@ -2352,15 +2384,20 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
         char sd[MAX_PATH]; int sl = (int)GetSystemDirectoryA(sd, MAX_PATH);
         if (sl <= 0 || sl >= MAX_PATH || rexl_strnicmp(name, sd, sl) || name[sl] != '\\' || has_dir_a(name + sl + 1)) return name;
         b = name + sl + 1;
-        if (GetFileAttributesA(name) == 0xFFFFFFFF) {
+        /* (LoadLibrary adds ".dll" to a name without a dot: Rufus loads
+         * "Riched20" from the system folder) */
+        for (n = 0; b[n] && b[n] != '.'; n++) ;
+        dll = b[n] ? "" : ".dll";
+        if (sl + 1 + lstrlenA(b) + 5 < MAX_PATH) { sd[sl] = '\\'; lstrcpyA(sd + sl + 1, b); lstrcatA(sd, dll); }
+        if (GetFileAttributesA(sd) == 0xFFFFFFFF) {
             /* the system has no such DLL, RetroExtender put one beside the
              * program under its own name (RICHED20.DLL on NT 3.1: Inno Setup
              * loads "<system32>\riched20.dll" and showed an empty license) */
             k = (int)GetModuleFileNameA(NULL, dir, MAX_PATH);
             if (k > 0 && k < MAX_PATH) {
                 for (q = dir + k; q > dir && q[-1] != '\\' && q[-1] != '/'; q--) ;
-                if ((q - dir) + lstrlenA(b) < MAX_PATH) {
-                    lstrcpyA(dir + (q - dir), b);
+                if ((q - dir) + lstrlenA(b) + 5 < MAX_PATH) {
+                    lstrcpyA(dir + (q - dir), b); lstrcatA(dir, dll);
                     if (GetFileAttributesA(dir) != 0xFFFFFFFF) { lstrcpyA(out, dir); return out; }
                 }
             }
@@ -3202,23 +3239,21 @@ static void ml_button(HWND w, DWORD st)
     }
     if (f) f(w);
 }
-/* a tab control on NT 3.x: REXSHIM paints the strip beside its tabs (RexTabFix, shimapi94.c) */
-static void tab_fix(HWND w, DWORD st, const void *name, BOOL wide)
+/* a control on NT 3.x: REXSHIM paints the strip beside a tab control's tabs
+ * (shimapi94.c) and gives static controls what Windows 95's have (RexCtlFix,
+ * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names) */
+static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide)
 {
-    typedef BOOL (WINAPI *P)(HWND);
+    typedef BOOL (WINAPI *P)(HWND, HINSTANCE, const void *, BOOL);
     static P f; static int asked;
     DWORD v = GetVersion();
     if (!w || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-        if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexTabFix");
+        if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexCtlFix");
     }
-    if (f && f(w) && (st & 0x1F) == 0x0D && ((ULONG_PTR)name >> 16)) {
-        /* an SS_OWNERDRAW static: USER32 did not keep the text it was created with */
-        char c[16];
-        if (GetClassNameA(w, c, sizeof c) && !lstrcmpiA(c, "Static")) { if (wide) SetWindowTextW(w, (LPCWSTR)name); else SetWindowTextA(w, (LPCSTR)name); }
-    }
+    if (f) f(w, inst, title, wide);
 }
 /* the menu USER32 gave a window from its class: REXSHIM's fix-up on NT 3.x (RexMenuFix) */
 static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
@@ -3294,7 +3329,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { ml_button(r, st); tab_fix(r, st, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { ml_button(r, st); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return r;
         }
     }
@@ -3317,7 +3352,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { ml_button(r, st); tab_fix(r, st, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { ml_button(r, st); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return r;
         }
     }

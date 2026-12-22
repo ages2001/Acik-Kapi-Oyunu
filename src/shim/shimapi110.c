@@ -200,33 +200,7 @@ REXAPI DWORD WINAPI rex_GetWindowContextHelpId(HWND w)
     }
     return 0;
 }
-static struct { HMENU m; DWORD id; } g_mh110[64];
-REXAPI BOOL WINAPI rex_SetMenuContextHelpId(HMENU m, DWORD id)
-{
-    typedef BOOL (WINAPI *P)(HMENU, DWORD);
-    P h = (P)u110("SetMenuContextHelpId"); int i, fr = -1; BOOL ok = FALSE;
-    if (h) return h(m, id);
-    if (!IsMenu(m)) { SetLastError(ERROR_INVALID_MENU_HANDLE); return FALSE; }
-    lock110();
-    for (i = 0; i < 64; i++) {
-        if (g_mh110[i].m == m) { fr = i; break; }
-        if (fr < 0 && (!g_mh110[i].m || !IsMenu(g_mh110[i].m))) fr = i;
-    }
-    if (fr >= 0) { g_mh110[fr].m = m; g_mh110[fr].id = id; ok = TRUE; }
-    unlock110();
-    if (!ok) SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-    return ok;
-}
-REXAPI DWORD WINAPI rex_GetMenuContextHelpId(HMENU m)
-{
-    typedef DWORD (WINAPI *P)(HMENU);
-    P h = (P)u110("GetMenuContextHelpId"); int i; DWORD id = 0;
-    if (h) return h(m);
-    lock110();
-    for (i = 0; i < 64; i++) if (g_mh110[i].m == m) id = g_mh110[i].id;
-    unlock110();
-    return id;
-}
+/* (a menu's: shimapi142.c, with MENUINFO) */
 
 /* ---- user interface languages: the one the system is in ---- */
 REXAPI BOOL WINAPI rex_EnumUILanguagesW(BOOL (CALLBACK *fn)(LPWSTR, LONG_PTR), DWORD fl, LONG_PTR lp)

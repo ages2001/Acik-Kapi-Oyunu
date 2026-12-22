@@ -59,6 +59,8 @@ static FARPROC host11(const char *dll, const char *fn)
     if (f && self && VirtualQuery((LPCVOID)f, &mi, sizeof mi) && mi.AllocationBase == (PVOID)self) return NULL;
     return f;
 }
+LONG WINAPI rex_BCryptGenRandom(PVOID h, PUCHAR buf, ULONG n, ULONG flags);      /* shimapi9.c */
+void WINAPI rex_SysFreeString(BSTR s);
 static int is_nt11(void) { return (GetVersion() & 0x80000000UL) == 0; }
 static char *wa11(LPCWSTR w, char *b, int n)
 {
@@ -1253,7 +1255,7 @@ REXAPI HRESULT WINAPI rex_CoCreateGuid(GUID *g)
     typedef HRESULT (WINAPI *P)(GUID *);
     P h = (P)host11("OLE32.DLL", "CoCreateGuid");
     typedef LONG (WINAPI *PB)(PVOID, PUCHAR, ULONG, ULONG);
-    PB rnd = (PB)p11("REXSHIM.DLL", "BCryptGenRandom");
+    PB rnd = (PB)rex_BCryptGenRandom;                            /* not by name: shimhost.h hides REXSHIM's own functions */
     if (h) return h(g);
     if (!g) return E_INVALIDARG;
     if (!rnd || rnd(NULL, (PUCHAR)g, sizeof *g, 2) < 0) {
@@ -1317,7 +1319,7 @@ REXAPI HRESULT WINAPI rex_PropVariantClear(void *pv)
     if (!pv) return S_OK;
     vt = *(USHORT *)pv;
     if (vt == 31 || vt == 30) rex_CoTaskMemFree(*(void **)((BYTE *)pv + 8));      /* LPWSTR / LPSTR */
-    else if (vt == 8) { typedef void (WINAPI *F)(BSTR); F f = (F)p11("REXSHIM.DLL", "SysFreeString"); if (f) f(*(BSTR *)((BYTE *)pv + 8)); }
+    else if (vt == 8) rex_SysFreeString(*(BSTR *)((BYTE *)pv + 8));
     memset(pv, 0, 16);
     return S_OK;
 }
@@ -1641,20 +1643,16 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
 }
 /* SHGetSpecialFolderLocation, SHGetPathFromIDListW, SHGetFileInfoW, SHBrowseForFolderW: shimapi50.c */
 /* SHFileOperationW: shimapi21.c */
-REXAPI void WINAPI rex_SHChangeNotify(LONG e, UINT f, LPCVOID a, LPCVOID b) { (void)e; (void)f; (void)a; (void)b; }
+/* SHChangeNotify: shimapi141.c */
 
 /* CryptoAPI on systems without it: the hash provider of shimapi9.c
  * (CryptAcquireContextA, CryptReleaseContext, CryptCreateHash, CryptHashData,
  * CryptGetHashParam, CryptSetHashParam, CryptDestroyHash, CryptDuplicateHash).
  * It has no keys: */
-BOOL WINAPI rex_CryptAcquireContextA(ULONG_PTR *h, LPCSTR c, LPCSTR p, DWORD t, DWORD f);
-REXAPI BOOL WINAPI rex_CryptDestroyKey(ULONG_PTR k) { (void)k; return TRUE; }
-REXAPI BOOL WINAPI rex_CryptVerifySignatureA(ULONG_PTR h, const BYTE *s, DWORD n, ULONG_PTR k, LPCSTR d, DWORD f)
-{ (void)h; (void)s; (void)n; (void)k; (void)d; (void)f; SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
 REXAPI BOOL WINAPI rex_CryptGenRandom(ULONG_PTR h, DWORD n, BYTE *b)
 {
     typedef LONG (WINAPI *PB)(PVOID, PUCHAR, ULONG, ULONG);
-    PB rnd = (PB)p11("REXSHIM.DLL", "BCryptGenRandom");
+    PB rnd = (PB)rex_BCryptGenRandom;                            /* not by name: shimhost.h hides REXSHIM's own functions */
     (void)h;
     return rnd && rnd(NULL, b, n, 2) >= 0;
 }
@@ -1695,22 +1693,6 @@ REXAPI BOOL WINAPI rex_EnumSystemLocalesW(RX11_LOCW fn, DWORD f)
     r = a(l11_cb, f);
     LeaveCriticalSection(&g_l11cs);
     return r;
-}
-REXAPI BOOL WINAPI rex_CryptAcquireContextW(ULONG_PTR *h, LPCWSTR c, LPCWSTR p, DWORD t, DWORD f)
-{
-    typedef BOOL (WINAPI *P)(ULONG_PTR *, LPCSTR, LPCSTR, DWORD, DWORD);
-    P a = (P)host11("ADVAPI32.DLL", "CryptAcquireContextA");
-    char x[256], y[256];
-    if (!a) return rex_CryptAcquireContextA(h, NULL, NULL, t, f);
-    return a(h, wa11(c, x, sizeof x), wa11(p, y, sizeof y), t, f);
-}
-REXAPI BOOL WINAPI rex_CryptSignHashW(ULONG_PTR h, DWORD k, LPCWSTR d, DWORD f, BYTE *s, DWORD *n)
-{
-    typedef BOOL (WINAPI *P)(ULONG_PTR, DWORD, LPCSTR, DWORD, BYTE *, DWORD *);
-    P a = (P)host11("ADVAPI32.DLL", "CryptSignHashA");
-    (void)d;
-    if (!a) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return a(h, k, NULL, f, s, n);
 }
 /* GetSecurityInfo, Get/SetNamedSecurityInfo, SetEntriesInAcl: shimapi24.c */
 REXAPI void WINAPI rex_BuildTrusteeWithSidW(PVOID t, PSID s)

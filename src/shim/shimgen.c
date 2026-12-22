@@ -9,24 +9,24 @@
 #include "rex.h"
 
 /* ---- crypt32.dll ---- */
-DWORD WINAPI rexg_CertCloseStore(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CertDuplicateCertificateContext(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CertFindCertificateInStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CertFreeCertificateContext(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CertOpenStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CryptImportPublicKeyInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CryptMsgClose(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_CryptMsgGetParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_CertCloseStore(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_CertCloseStore); return 0; }
+DWORD WINAPI rexg_CertDuplicateCertificateContext(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_CertDuplicateCertificateContext); return 0; }
+DWORD WINAPI rexg_CertFindCertificateInStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexg_CertFindCertificateInStore); return 0; }
+DWORD WINAPI rexg_CertFreeCertificateContext(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_CertFreeCertificateContext); return 0; }
+DWORD WINAPI rexg_CertOpenStore(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_CertOpenStore); return 0; }
+DWORD WINAPI rexg_CryptImportPublicKeyInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_CryptImportPublicKeyInfo); return 0; }
+DWORD WINAPI rexg_CryptMsgClose(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_CryptMsgClose); return 0; }
+DWORD WINAPI rexg_CryptMsgGetParam(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_CryptMsgGetParam); return 0; }
 
 /* ---- dbghelp.dll ---- */
-DWORD WINAPI rexg_EnumerateLoadedModules64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_StackWalk64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SymFunctionTableAccess64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SymGetLineFromAddr64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SymGetModuleBase64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SymGetModuleInfo64(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SymInitialize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_SymLoadModule64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_EnumerateLoadedModules64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_EnumerateLoadedModules64); return 0; }
+DWORD WINAPI rexg_StackWalk64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; rexsh_ni((const void *)rexg_StackWalk64); return 0; }
+DWORD WINAPI rexg_SymFunctionTableAccess64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_SymFunctionTableAccess64); return 0; }
+DWORD WINAPI rexg_SymGetLineFromAddr64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_SymGetLineFromAddr64); return 0; }
+DWORD WINAPI rexg_SymGetModuleBase64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_SymGetModuleBase64); return 0; }
+DWORD WINAPI rexg_SymGetModuleInfo64(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_SymGetModuleInfo64); return 0; }
+DWORD WINAPI rexg_SymInitialize(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_SymInitialize); return 0; }
+DWORD WINAPI rexg_SymLoadModule64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexg_SymLoadModule64); return 0; }
 DWORD WINAPI rexg_SymSetOptions(DWORD a0) { (void)a0; return 0; }
 
 /* ---- dhcpcsvc.dll ---- */
@@ -36,27 +36,27 @@ DWORD WINAPI rexg_DhcpRequestParams(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWOR
 LONG WINAPI rexg_DnsQuery_A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 9501 /* DNS_INFO_NO_RECORDS */; }
 
 /* ---- hid.dll ---- */
-LONG WINAPI rexg_HidD_FreePreparsedData(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0 /* FALSE */; }
-LONG WINAPI rexg_HidD_GetPreparsedData(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0 /* FALSE */; }
+LONG WINAPI rexg_HidD_FreePreparsedData(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_HidD_FreePreparsedData); return 0 /* FALSE */; }
+LONG WINAPI rexg_HidD_GetPreparsedData(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_HidD_GetPreparsedData); return 0 /* FALSE */; }
 LONG WINAPI rexg_HidP_GetCaps(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (LONG)0xC0110001L /* HIDP_STATUS_INVALID_PREPARSED_DATA */; }
 
 /* ---- imm32.dll ---- */
-DWORD WINAPI rexg_ImmAssociateContextEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmGetCompositionFontW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmGetCompositionStringA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmGetCompositionStringW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_ImmAssociateContextEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_ImmAssociateContextEx); return 0; }
+DWORD WINAPI rexg_ImmGetCompositionFontW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmGetCompositionFontW); return 0; }
+DWORD WINAPI rexg_ImmGetCompositionStringA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_ImmGetCompositionStringA); return 0; }
+DWORD WINAPI rexg_ImmGetCompositionStringW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_ImmGetCompositionStringW); return 0; }
 PVOID WINAPI rexg_ImmGetContext(DWORD a0) { (void)a0; return NULL; }
 HWND WINAPI rexg_ImmGetDefaultIMEWnd(DWORD a0) { (void)a0; return NULL; }
-DWORD WINAPI rexg_ImmGetDescriptionW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmGetIMEFileNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmGetOpenStatus(DWORD a0) { (void)a0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmGetProperty(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmNotifyIME(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_ImmGetDescriptionW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_ImmGetDescriptionW); return 0; }
+DWORD WINAPI rexg_ImmGetIMEFileNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_ImmGetIMEFileNameW); return 0; }
+DWORD WINAPI rexg_ImmGetOpenStatus(DWORD a0) { (void)a0; rexsh_ni((const void *)rexg_ImmGetOpenStatus); return 0; }
+DWORD WINAPI rexg_ImmGetProperty(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmGetProperty); return 0; }
+DWORD WINAPI rexg_ImmNotifyIME(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_ImmNotifyIME); return 0; }
 DWORD WINAPI rexg_ImmReleaseContext(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 1; }
-DWORD WINAPI rexg_ImmSetCandidateWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmSetCompositionFontW(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmSetCompositionWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_ImmSetOpenStatus(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_ImmSetCandidateWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmSetCandidateWindow); return 0; }
+DWORD WINAPI rexg_ImmSetCompositionFontW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmSetCompositionFontW); return 0; }
+DWORD WINAPI rexg_ImmSetCompositionWindow(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmSetCompositionWindow); return 0; }
+DWORD WINAPI rexg_ImmSetOpenStatus(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_ImmSetOpenStatus); return 0; }
 
 /* ---- iphlpapi.dll ---- */
 
@@ -94,8 +94,8 @@ HRESULT WINAPI rexg_OleCreatePropertyFrame(DWORD a0, DWORD a1, DWORD a2, DWORD a
 /* ---- psapi.dll ---- */
 
 /* ---- secur32.dll ---- */
-DWORD WINAPI rexg_GetUserNameExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0 /* FALSE */; }
-PVOID WINAPI rexg_InitSecurityInterfaceW(void) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+DWORD WINAPI rexg_GetUserNameExW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_GetUserNameExW); return 0 /* FALSE */; }
+PVOID WINAPI rexg_InitSecurityInterfaceW(void) { rexsh_ni((const void *)rexg_InitSecurityInterfaceW); return NULL; }
 LONG WINAPI rexg_LsaConnectUntrusted(DWORD a0) { (void)a0; return (LONG)0xC0000002L; }
 LONG WINAPI rexg_LsaDeregisterLogonProcess(DWORD a0) { (void)a0; return 0; }
 LONG WINAPI rexg_LsaFreeReturnBuffer(DWORD a0) { (void)a0; return 0; }
@@ -104,10 +104,10 @@ LONG WINAPI rexg_LsaLogonUser(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, 
 /* ---- setupapi.dll ---- */
 
 /* ---- shlwapi.dll ---- */
-DWORD WINAPI rexg_UrlCanonicalizeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_UrlCombineW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_UrlCompareW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_UrlGetPartW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_UrlCanonicalizeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexg_UrlCanonicalizeW); return 0; }
+DWORD WINAPI rexg_UrlCombineW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_UrlCombineW); return 0; }
+DWORD WINAPI rexg_UrlCompareW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexg_UrlCompareW); return 0; }
+DWORD WINAPI rexg_UrlGetPartW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_UrlGetPartW); return 0; }
 
 /* ---- userenv.dll ---- */
 
@@ -117,12 +117,11 @@ HRESULT WINAPI rexg_ScriptGetCMap(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD 
 HRESULT WINAPI rexg_ScriptShape(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L; }
 
 /* ---- wininet.dll ---- */
-DWORD WINAPI rexg_FtpGetFileSize(DWORD a0, DWORD a1) { (void)a0; (void)a1; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-DWORD WINAPI rexg_InternetSetFilePointer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+DWORD WINAPI rexg_FtpGetFileSize(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexg_FtpGetFileSize); return 0; }
+DWORD WINAPI rexg_InternetSetFilePointer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexg_InternetSetFilePointer); return 0; }
 
 /* ---- wintrust.dll ---- */
 LONG WINAPI rexg_WTHelperProvDataFromStateData(DWORD a0) { (void)a0; return (LONG)0x800B0001L /* TRUST_E_PROVIDER_UNKNOWN */; }
-LONG WINAPI rexg_WinVerifyTrust(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (LONG)0x800B0001L /* TRUST_E_PROVIDER_UNKNOWN */; }
 
 /* ---- ws2_32.dll ---- */
 int WINAPI rexg_WSCEnumProtocols(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return -1; }
