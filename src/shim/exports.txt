@@ -3458,68 +3458,10 @@ pSetupWriteLogEntry                      rexr_pSetupWriteLogEntry
 pSetupWriteLogError                      rexr_pSetupWriteLogError
 # end of shimapi112.c
 # shimapi113.c: SETUPAPI's module, LZ32 as KERNEL32, RtlIsTextUnicode
-GetExpandedNameA                         rex_GetExpandedNameA
-GetExpandedNameW                         rex_GetExpandedNameW
-LZInit                                   rex_LZInit
-LZOpenFileA                              rex_LZOpenFileA
-LZOpenFileW                              rex_LZOpenFileW
-LZCopy                                   rex_LZCopy
-CopyLZFile                               rex_CopyLZFile
-LZRead                                   rex_LZRead
-LZSeek                                   rex_LZSeek
-LZStart                                  rex_LZStart
-LZDone                                   rex_LZDone
-RtlIsTextUnicode                         rex_RtlIsTextUnicode
-I_ScPnPGetServiceName                    rex_I_ScPnPGetServiceName
 # shimapi166.c: dates, times, locales and language names where a system has only part of the functions
-IsValidLocaleName                        rex_IsValidLocaleName
-GetDateFormatW                           rex_GetDateFormatW
-GetTimeFormatW                           rex_GetTimeFormatW
-EnumTimeFormatsEx                        rex_EnumTimeFormatsEx
-GetCalendarInfoEx                        rex_GetCalendarInfoEx
-EnumCalendarInfoExEx                     rex_EnumCalendarInfoExEx
-GetNLSVersion                            rex_GetNLSVersion
-GetNLSVersionEx                          rex_GetNLSVersionEx
-FindNLSString                            rex_FindNLSString
-FindNLSStringEx                          rex_FindNLSStringEx
-VerLanguageNameA                         rex_VerLanguageNameA
-VerLanguageNameW                         rex_VerLanguageNameW
 # shimapi185.c: wsprintf with the formats of later systems
-wsprintfA                                rex_wsprintfA
-wsprintfW                                rex_wsprintfW
-wvsprintfA                               rex_wvsprintfA
-wvsprintfW                               rex_wvsprintfW
 # shimapi26.c: NULL pointers in GetDiskFreeSpace
-GetDiskFreeSpaceA                        rex_GetDiskFreeSpaceA
 # shimapi114.c: work items, timer queues, SetLayeredWindowAttributes, small ends of ntdll, shlwapi and tracing
-CreateTimerQueue                         rex_CreateTimerQueue
-DeleteTimerQueue                         rex_DeleteTimerQueue
-DeleteTimerQueueEx                       rex_DeleteTimerQueueEx
-ChangeTimerQueueTimer                    rex_ChangeTimerQueueTimer
-CancelTimerQueueTimer                    rex_CancelTimerQueueTimer
-DbgPrintEx                               rex_DbgPrintEx
-vDbgPrintEx                              rex_vDbgPrintEx
-RtlInitializeSListHead                   rex_RtlInitializeSListHead
-RtlInterlockedPushEntrySList             rex_RtlInterlockedPushEntrySList
-RtlInterlockedPopEntrySList              rex_RtlInterlockedPopEntrySList
-RtlInterlockedFlushSList                 rex_RtlInterlockedFlushSList
-RtlQueryDepthSList                       rex_RtlQueryDepthSList
-RtlFirstEntrySList                       rex_RtlFirstEntrySList
-NtYieldExecution                         rex_NtYieldExecution
-ZwYieldExecution                         rex_NtYieldExecution
-NtSetSystemInformation                   rex_NtSetSystemInformation
-ZwSetSystemInformation                   rex_NtSetSystemInformation
-DelayLoadFailureHook                     rex_DelayLoadFailureHook
-TraceMessage                             rex_TraceMessage
-TraceMessageVa                           rex_TraceMessageVa
-GdiEntry13                               rex_GdiEntry13
-UrlIsW                                   rex_UrlIsW
-UrlIsA                                   rex_UrlIsA
-UrlIsOpaqueW                             rex_UrlIsOpaqueW
-UrlIsOpaqueA                             rex_UrlIsOpaqueA
-UrlIsNoHistoryW                          rex_UrlIsNoHistoryW
-UrlIsNoHistoryA                          rex_UrlIsNoHistoryA
-SetLayeredWindowAttributes               rex_SetLayeredWindowAttributes
 # shimapi186.c: volume information of an open file
 GetVolumeInformationByHandleW            rex_GetVolumeInformationByHandleW
 # shimapi187.c: texts of buttons, labels and captions with characters the bitmap fonts lack
@@ -3528,41 +3470,9 @@ SetWindowTextA                           rex_SetWindowTextA
 SetDlgItemTextW                          rex_SetDlgItemTextW
 SetDlgItemTextA                          rex_SetDlgItemTextA
 # shimapi115.c: a signed .NET program's own header; names of performance counters
-MapViewOfFile                            rex_MapViewOfFile
-MapViewOfFileEx                          rex_MapViewOfFileEx
-LoadPerfCounterTextStringsW              rex_LoadPerfCounterTextStringsW
-LoadPerfCounterTextStringsA              rex_LoadPerfCounterTextStringsA
-UnloadPerfCounterTextStringsW            rex_UnloadPerfCounterTextStringsW
-UnloadPerfCounterTextStringsA            rex_UnloadPerfCounterTextStringsA
 # shimapi17.c: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC
-SetPixelV                                rex_SetPixelV
-PolyDraw                                 rex_PolyDraw
-PolyTextOutA                             rex_PolyTextOutA
-PolyTextOutW                             rex_PolyTextOutW
-ArcTo                                    rex_ArcTo
-AngleArc                                 rex_AngleArc
-PlayMetaFile                             rex_PlayMetaFile
-PlayEnhMetaFile                          rex_PlayEnhMetaFile
-PlayMetaFileRecord                       rex_PlayMetaFileRecord
-PlayEnhMetaFileRecord                    rex_PlayEnhMetaFileRecord
-GetBitmapBits                            rex_GetBitmapBits
-SetBitmapBits                            rex_SetBitmapBits
 CreateBrushIndirect                      rex_CreateBrushIndirect
 ExtCreatePen                             rex_ExtCreatePen
-CreatePatternBrush                       rex_CreatePatternBrush
-SetMapMode                               rex_SetMapMode
-SetWindowOrgEx                           rex_SetWindowOrgEx
-SetViewportOrgEx                         rex_SetViewportOrgEx
-OffsetWindowOrgEx                        rex_OffsetWindowOrgEx
-OffsetViewportOrgEx                      rex_OffsetViewportOrgEx
-SelectClipRgn                            rex_SelectClipRgn
-ExtSelectClipRgn                         rex_ExtSelectClipRgn
-IntersectClipRect                        rex_IntersectClipRect
-ExcludeClipRect                          rex_ExcludeClipRect
-OffsetClipRgn                            rex_OffsetClipRgn
-SelectClipPath                           rex_SelectClipPath
-SetMetaRgn                               rex_SetMetaRgn
-RestoreDC                                rex_RestoreDC
 # shimapi153.c: names without A or W (SHELL32, USER32, AVIFIL32, ... export them for the A form; ReplaceFile is the W form)
 DragQueryFile                            rex_DragQueryFileA
 ExtractIconEx                            rex_ExtractIconExA
@@ -4393,7 +4303,6 @@ GetAtomNameW                             rex_GetAtomNameW
 GlobalGetAtomNameA                       rex_GlobalGetAtomNameA
 GlobalGetAtomNameW                       rex_GlobalGetAtomNameW
 # shimapi156.c: the Explorer's Open and Save dialogs on NT 3.x
-CommDlgExtendedError                     rex_CommDlgExtendedError
 # shimapi213.c: volumes by name
 GetVolumeNameForVolumeMountPointA        rex_GetVolumeNameForVolumeMountPointA
 GetVolumePathNameA                       rex_GetVolumePathNameA
@@ -4630,8 +4539,6 @@ DXGIGetDebugInterface1                   rex_DXGIGetDebugInterface1
 DefRawInputProc                          rex_DefRawInputProc
 DestroySyntheticPointerDevice            rex_DestroySyntheticPointerDevice
 DisableProcessWindowsGhosting            rex_DisableProcessWindowsGhosting
-DsRoleFreeMemory                         rex_DsRoleFreeMemory
-DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
 EnableMouseInPointer                     rex_EnableMouseInPointer
 EnterCriticalPolicySection               rex_EnterCriticalPolicySection
 GetCurrentInputMessageSource             rex_GetCurrentInputMessageSource
@@ -4668,8 +4575,6 @@ LeaveCriticalPolicySection               rex_LeaveCriticalPolicySection
 MapViewOfFileFromApp                     rex_MapViewOfFileFromApp
 MessageBoxTimeoutA                       rex_MessageBoxTimeoutA
 MessageBoxTimeoutW                       rex_MessageBoxTimeoutW
-NetFreeAadJoinInformation                rex_NetFreeAadJoinInformation
-NetGetAadJoinInformation                 rex_NetGetAadJoinInformation
 OpenFileMappingFromApp                   rex_OpenFileMappingFromApp
 PowerGetActiveScheme                     rex_PowerGetActiveScheme
 PowerReadACValue                         rex_PowerReadACValue
@@ -4718,7 +4623,6 @@ RtlInitString                            rex_RtlInitString
 RtlCompareString                         rex_RtlCompareString
 RtlEqualString                           rex_RtlEqualString
 RtlLengthSid                             rex_RtlLengthSid
-NtWaitForSingleObject                    rex_NtWaitForSingleObject
 NtCreateSection                          rex_NtCreateSection
 NtFsControlFile                          rex_NtFsControlFile
 NtCancelIoFile                           rex_NtCancelIoFile
@@ -4823,8 +4727,6 @@ NtNotifyChangeMultipleKeys               rex_NtNotifyChangeMultipleKeys
 NtClearEvent                             rex_NtClearEvent
 NtCreateThreadEx                         rex_NtCreateThreadEx
 CsrGetProcessId                          rex_CsrGetProcessId
-RtlGetUnloadEventTrace                   rex_RtlGetUnloadEventTrace
-RtlGetUnloadEventTraceEx                 rex_RtlGetUnloadEventTraceEx
 DbgUiGetThreadDebugObject                rex_DbgUiGetThreadDebugObject
 DbgUiSetThreadDebugObject                rex_DbgUiSetThreadDebugObject
 RtlIpv4AddressToStringA                  rex_RtlIpv4AddressToStringA

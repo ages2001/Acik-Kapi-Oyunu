@@ -14,7 +14,7 @@
  *             RtlSetLastWin32ErrorAndNtStatusFromNtStatus RtlExitUserThread RtlExitUserProcess
  *             LdrLockLoaderLock LdrUnlockLoaderLock NtAreMappedFilesTheSame NtFlushBuffersFileEx
  *             NtNotifyChangeMultipleKeys NtClearEvent NtCreateThreadEx CsrGetProcessId
- *             RtlGetUnloadEventTrace(Ex) DbgUiGetThreadDebugObject DbgUiSetThreadDebugObject
+ *             DbgUiGetThreadDebugObject DbgUiSetThreadDebugObject   (RtlGetUnloadEventTrace(Ex): shimapi195.c)
  *             RtlIpv4AddressToString(Ex)A/W RtlIpv4StringToAddress(Ex)A/W
  *             RtlDosPathNameToRelativeNtPathName_U(_WithStatus) RtlReleaseRelativeName
  *
@@ -344,16 +344,6 @@ REXAPI HANDLE WINAPI rex_CsrGetProcessId(void)
     }
     HeapFree(GetProcessHeap(), 0, b);
     return pid;
-}
-/* DLLs that were unloaded: nobody kept a list */
-typedef struct { PVOID base; SIZE_T size; ULONG seq, stamp, sum; WCHAR name[32]; ULONG ver[2]; } UL229;
-static UL229 g_ul229[16]; static ULONG g_uls229 = sizeof(UL229), g_uln229 = 16; static PVOID g_ulp229 = g_ul229;
-REXAPI PVOID WINAPI rex_RtlGetUnloadEventTrace(void) { typedef PVOID (WINAPI *P)(void); N229(P, "RtlGetUnloadEventTrace"); return f ? f() : (PVOID)g_ul229; }
-REXAPI void WINAPI rex_RtlGetUnloadEventTraceEx(ULONG **size, ULONG **count, PVOID *trace)
-{
-    typedef void (WINAPI *P)(ULONG **, ULONG **, PVOID *); N229(P, "RtlGetUnloadEventTraceEx");
-    if (f) { f(size, count, trace); return; }
-    if (size) *size = &g_uls229; if (count) *count = &g_uln229; if (trace) *trace = &g_ulp229;
 }
 /* the debug object of this thread (NTDLL keeps it in the TEB; here nobody makes one) */
 static DWORD g_dt229 = 0xFFFFFFFFUL;
