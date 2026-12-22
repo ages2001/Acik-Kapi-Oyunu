@@ -13,7 +13,8 @@
 typedef struct RXLEV {                  /* one image: a texture level, a render target, a depth buffer */
     BYTE *bits; int pitch, w, h; DWORD fmt;
     DWORD *argb; int ap;                /* as A8R8G8B8 for the rasteriser: bits itself, or a converted copy; ap in pixels */
-    BYTE dirty, noa;                    /* the copy is older than bits; the format has no alpha */
+    BYTE dirty, noa;                    /* bits have changed since the last look; the format has no alpha */
+    BYTE *rows;                         /* per row: 1 opaque, 2 empty, 3 both or in between, 0 not looked at yet */
 } RXLEV;
 #define RX_LEVELS 13
 typedef struct RXTEX {                  /* what the rasteriser knows of a texture */
@@ -38,7 +39,7 @@ typedef struct RXSTG {                  /* a texture stage */
     int cop, aop; DWORD ca[3], aa[3];   /* arguments 0, 1, 2 */
     int same;                           /* colour and alpha do the same */
     int temp;                           /* the result goes to TEMP */
-    RXTEX *tex; int set;                /* coordinates: t[set] of the vertex */
+    RXTEX *tex; int set, use;           /* coordinates: t[set] of the vertex; use: some argument is the texture */
     int mag, min, mip, au, av, bias16, top; DWORD border;      /* filters: 1 point 2 linear, mip 0 none; bias in 1/16 level */
     DWORD k;                            /* D3DTSS_CONSTANT */
 } RXSTG;
@@ -57,6 +58,7 @@ typedef struct RXRS {
     int used[8], nused;                 /* texture coordinate sets in use */
     int na, al[RX_MAXAT], ad, as, af, at[8];   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets start */
     int nact, act[RX_MAXAT], lod;       /* those that change in this triangle; a stage needs the mip level */
+    int fast;                           /* a plain sprite or area, see fastrow(): 1 diffuse, 2 texture, 3 texture x diffuse */
     /* ---- the triangle being drawn */
     float x0, y0, w; int persp, back; RXGR g[RX_MAXAT];
     int dk, sk;                         /* diffuse / specular the same everywhere */
@@ -69,6 +71,7 @@ typedef struct RXRS {
 } RXRS;
 void rx_ras_begin(RXRS *r);                                   /* after the state was filled in: derived values */
 void rx_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c);
+int  rx_rect(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXV *d);                    /* abc and its neighbour as one upright rectangle: 1 done */
 void rx_line(RXRS *r, const RXV *a, const RXV *b);
 void rx_point(RXRS *r, const RXV *a, float size);
 void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st);  /* flags: 1 target 2 depth 4 stencil */

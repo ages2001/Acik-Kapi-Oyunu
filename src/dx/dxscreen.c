@@ -15,13 +15,14 @@
  * at every depth the same way.
  *
  *    4 bpp   the driver's 16 colours: a 4x4 pattern for each of 4096 colours,
- *            mixed so that its average is the colour (error kept over the 16
+ *            mixed so that its light is the colour's (error kept over the 16
  *            places, then ordered by brightness)
  *    8 bpp   a 6x6x6 colour cube in a palette of our own, ordered dither;
  *            palette pictures (8-bit games) with their own palette
  *    15, 16  ordered dither to the screen's 5 or 6 bits
  *    24, 32  as they are
  */
+#include <math.h>
 #include "rexdx.h"
 #include "rexlegacy.h"
 
@@ -33,6 +34,7 @@ static struct {
     WORD *lut;                                   /* [3][16][256]: 8, 15, 16 bpp */
     BYTE *pat;                                   /* [4096][16]: 4 bpp */
     HPALETTE hp; DWORD key[256]; int nkey; BYTE map[256]; int mapped;
+    DWORD *prev; int prevok; HWND prevw; DWORD whole;         /* the picture that buf holds; when all of it was last put on the screen */
 } S;
 static CRITICAL_SECTION g_cs; static LONG g_csi;
 static void lock(void) { rexl_cs_once(&g_csi, &g_cs); EnterCriticalSection(&g_cs); }
@@ -44,7 +46,7 @@ static void set_bitmap(HDC dc, int w, int h)
     if (S.bm && S.bw == w && S.bh == h) return;
     if (!S.mdc) S.mdc = CreateCompatibleDC(dc);
     if (S.bm) { SelectObject(S.mdc, S.old); DeleteObject(S.bm); S.bm = NULL; }
-    rx_free(S.buf); S.buf = NULL;
+    rx_free(S.buf); S.buf = NULL; rx_free(S.prev); S.prev = NULL; S.prevok = 0;
     S.bm = CreateCompatibleBitmap(dc, w, h);
     if (!S.bm) return;
     S.old = (HBITMAP)SelectObject(S.mdc, S.bm); S.bw = w; S.bh = h;
@@ -62,28 +64,44 @@ static void lut_channel(WORD *l, int levels, int mul)      /* l[16][256]: level 
         l[b * 256 + c] = (WORD)(f * mul);
     }
 }
+/* The 16 colours, mixed.  What the eye gets from a pattern is the average of
+ * the light, not of the numbers, so the mixing is done on a curve (1.6: half
+ * way between the numbers and a monitor's 2.2, because a picture that is scaled
+ * once more - a virtual machine's window - is averaged by the numbers).  A
+ * colour far from the wanted one costs extra, which keeps the patterns quiet.
+ * Windows NT 3.1's VGA driver shows other dark colours than it reports (seen in
+ * the screen's own palette registers: "808000" is A8A857, "800000" is A80057). */
+static int curve(int v) { return v <= 0 ? 0 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
 static void init_palette16(HDC dc)
 {
-    PALETTEENTRY pe[16]; int i, k, n, c, lum[16]; BYTE cell[16][3];
+    PALETTEENTRY pe[16]; int i, k, n, c, lum[16], q[16][3], lv[16]; long pen[16]; BYTE cell[16][3];
     static const DWORD vga[16] = { 0, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0x808080, 0xC0C0C0, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF };
+    static const DWORD n31[9] = { 0, 0xA80057, 0x00A857, 0xA8A857, 0x0000A8, 0xA857A8, 0x57A8A8, 0x87888F, 0xC0C7C8 };
     S.pat = (BYTE *)rx_alloc(65536); if (!S.pat) return;
     if (GetSystemPaletteEntries(dc, 0, 16, pe) != 16)
         for (i = 0; i < 16; i++) { pe[i].peRed = (BYTE)(vga[i] >> 16); pe[i].peGreen = (BYTE)(vga[i] >> 8); pe[i].peBlue = (BYTE)vga[i]; }
     for (i = 0; i < 16; i++) {
-        lum[i] = pe[i].peRed * 77 + pe[i].peGreen * 150 + pe[i].peBlue * 29;
         cell[i][0] = (BYTE)(pe[i].peRed >> 4); cell[i][1] = (BYTE)(pe[i].peGreen >> 4); cell[i][2] = (BYTE)(pe[i].peBlue >> 4);
+        if (LOWORD(GetVersion()) == 0x0A03 && i < 9 && (((DWORD)pe[i].peRed << 16) | ((DWORD)pe[i].peGreen << 8) | pe[i].peBlue) == vga[i])
+            { pe[i].peRed = (BYTE)(n31[i] >> 16); pe[i].peGreen = (BYTE)(n31[i] >> 8); pe[i].peBlue = (BYTE)n31[i]; }
+        q[i][0] = curve(pe[i].peRed); q[i][1] = curve(pe[i].peGreen); q[i][2] = curve(pe[i].peBlue); lv[i] = curve(i * 17);
+        lum[i] = q[i][0] * 77 + q[i][1] * 150 + q[i][2] * 29;
     }
     for (c = 0; c < 4096; c++) {
-        int r = (c >> 8) * 17, g = ((c >> 4) & 15) * 17, b = (c & 15) * 17, er = 0, eg = 0, eb = 0; BYTE cd[16];
+        int r = lv[c >> 8], g = lv[(c >> 4) & 15], b = lv[c & 15], er = 0, eg = 0, eb = 0; BYTE cd[16];
         for (i = 0; i < 16; i++) if (cell[i][0] == c >> 8 && cell[i][1] == ((c >> 4) & 15) && cell[i][2] == (c & 15)) break;
         if (i < 16) { memset(S.pat + c * 16, i, 16); continue; }         /* one of the screen's own colours: pure */
+        for (i = 0; i < 16; i++) {
+            long dr = (c >> 8) * 17 - pe[i].peRed, dg = ((c >> 4) & 15) * 17 - pe[i].peGreen, db = (c & 15) * 17 - pe[i].peBlue;
+            pen[i] = (dr * dr * 3 + dg * dg * 4 + db * db * 2) * 77;
+        }
         for (n = 0; n < 16; n++) {
-            int tr = r + er, tg = g + eg, tb = b + eb, best = 0; long bd = 0x7FFFFFFF;
+            int best = 0; long bd = 0x7FFFFFFF;
             for (i = 0; i < 16; i++) {
-                long dr = tr - pe[i].peRed, dg = tg - pe[i].peGreen, db = tb - pe[i].peBlue, dd = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+                long dr = r + er - q[i][0], dg = g + eg - q[i][1], db = b + eb - q[i][2], dd = dr * dr * 3 + dg * dg * 4 + db * db * 2 + pen[i];
                 if (dd < bd) { bd = dd; best = i; }
             }
-            cd[n] = (BYTE)best; er += r - pe[best].peRed; eg += g - pe[best].peGreen; eb += b - pe[best].peBlue;
+            cd[n] = (BYTE)best; er += r - q[best][0]; eg += g - q[best][1]; eb += b - q[best][2];
         }
         for (i = 1; i < 16; i++) { BYTE t = cd[i]; for (k = i; k > 0 && lum[cd[k - 1]] > lum[t]; k--) cd[k] = cd[k - 1]; cd[k] = t; }
         for (i = 0; i < 16; i++) S.pat[c * 16 + i] = cd[g_bay[i]];
@@ -136,6 +154,7 @@ static void palette8(HDC dc, const DWORD *pal)
     if (RealizePalette(dc) > 0) fresh = 1;
     if (fresh || !S.mapped) {
         struct { BITMAPINFOHEADER h; WORD ix[256]; } bi; BYTE row[256]; HBITMAP t; HDC d2 = CreateCompatibleDC(dc);
+        S.prevok = 0;
         memset(&bi.h, 0, sizeof bi.h); bi.h.biSize = sizeof bi.h; bi.h.biWidth = 256; bi.h.biHeight = 1; bi.h.biPlanes = 1; bi.h.biBitCount = 8;
         for (i = 0; i < 256; i++) { bi.ix[i] = (WORD)(i < n ? i : 0); row[i] = (BYTE)i; }
         t = CreateCompatibleBitmap(dc, 256, 1); o2 = SelectPalette(d2, S.hp, FALSE); RealizePalette(d2);
@@ -179,7 +198,7 @@ static void put(const DWORD *s, BYTE *d, int n, int y)
 void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags)
 {
     RECT s, d, cl; HDC dc; int x0, x1, y0, y1, n, y, dw, dh, sw, sh, plain, raw8, whole; DWORD *row, *r2, *big = NULL; int have = -1;
-    HPALETTE op = NULL;
+    HPALETTE op = NULL; int cx0 = 0x7FFFFFFF, cx1 = 0, cy0 = 0x7FFFFFFF, cy1 = 0, cmp; DWORD now;       /* what has changed */
     lock();
     dc = GetDC(w); if (!dc) { unlock(); return; }
     if (!S.ok) init(dc);
@@ -198,8 +217,25 @@ void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD fl
     plain = dw == sw && dh == sh; whole = dw % sw == 0 && dh % sh == 0;
     row = (DWORD *)rx_alloc((RX_MAX(im->w, n) * 2 + 8) * 4); if (!row) goto out;
     r2 = row + RX_MAX(im->w, n) + 4;
+    /* only the pixels that differ from the last picture are converted, and only
+     * that part is copied to the screen - all of it four times a second and
+     * when nothing differs (the window may have been covered meanwhile) */
+    cmp = plain && !raw8 && S.bytes < 3 && (im->fmt == RXF_X8R8G8B8 || im->fmt == RXF_A8R8G8B8);
+    if (cmp && !S.prev) S.prev = (DWORD *)rx_alloc((DWORD)n * (y1 - y0) * 4);
+    if (!S.prev) cmp = 0;
+    if (!cmp || S.prevw != w) S.prevok = 0;
+    S.prevw = w;
     for (y = y0; y < y1; y++) {
         BYTE *o = S.buf + (y - y0) * S.rowb; int x;
+        if (cmp) {
+            const DWORD *q = (const DWORD *)(im->bits + (s.top + y - d.top) * im->pitch) + s.left + x0 - d.left; DWORD *v = S.prev + (y - y0) * n; int e = n;
+            x = 0;
+            if (S.prevok) { while (x < n && !((q[x] ^ v[x]) & 0xFFFFFF)) x++; if (x == n) continue; while (!((q[e - 1] ^ v[e - 1]) & 0xFFFFFF)) e--; }
+            x &= ~7; e = RX_MIN((e + 7) & ~7, n);          /* whole bytes, and the same place in the 4x4 patterns */
+            memcpy(v + x, q + x, (e - x) * 4); put(q + x, o + (S.bytes ? x * S.bytes : x * S.bpp / 8), e - x, y);
+            if (x < cx0) cx0 = x; if (e > cx1) cx1 = e; if (y < cy0) cy0 = y; cy1 = y + 1;
+            continue;
+        }
         if (raw8) {
             const BYTE *q = im->bits + (s.top + (plain ? y - d.top : (int)((double)(y - d.top) * sh / dh))) * im->pitch + s.left;
             if (plain) for (q += x0 - d.left, x = 0; x < n; x++) o[x] = S.map[q[x]];
@@ -234,8 +270,15 @@ void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD fl
         }
     }
     rx_free(row); rx_free(big);
-    SetBitmapBits(S.bm, (DWORD)S.rowb * (y1 - y0), S.buf);
-    BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY);
+    now = GetTickCount();
+    if (!cmp || !S.prevok || cx1 <= cx0 || now - S.whole > 250) {
+        if (!cmp || cx1 > cx0) SetBitmapBits(S.bm, (DWORD)S.rowb * (y1 - y0), S.buf);
+        BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY); S.whole = now;
+    } else {
+        SetBitmapBits(S.bm, (DWORD)S.rowb * (cy1 - y0), S.buf);
+        BitBlt(dc, x0 + cx0, cy0, cx1 - cx0, cy1 - cy0, S.mdc, cx0, cy0 - y0, SRCCOPY);
+    }
+    S.prevok = cmp;
     if ((flags & RXS_STRETCH) && w) {                          /* what the picture leaves of the window: black */
         if (y0 > cl.top) PatBlt(dc, 0, 0, cl.right, y0, BLACKNESS);
         if (y1 < cl.bottom) PatBlt(dc, 0, y1, cl.right, cl.bottom - y1, BLACKNESS);

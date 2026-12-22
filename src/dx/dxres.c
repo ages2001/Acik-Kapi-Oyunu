@@ -7,6 +7,7 @@
  * interfaces (d3d8.c, d3d9.c) are thin layers over this; Direct3D 8's states
  * are kept in Direct3D 9's form.
  */
+#include <stdlib.h>
 #include "dxd3d.h"
 #include "rexlegacy.h"
 
@@ -384,9 +385,49 @@ void rx_prepare(RXDEV *d)
     rx_ras_begin(r);
 }
 /* a draw call: vertices from the streams (up NULL) or from the program's memory */
+/* REX_TRACE: where the time goes, a line every five seconds */
+static struct { DWORD since, frames, calls, prims; double draw, show, wait; } g_st;
+static double now(void) { static LARGE_INTEGER f; LARGE_INTEGER c; if (!f.QuadPart) QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return f.QuadPart ? (double)c.QuadPart * 1000.0 / (double)f.QuadPart : 0; }
+static void stats(void)
+{
+    DWORD t = GetTickCount(); int k;
+    g_st.frames++;
+    if (!g_st.since) g_st.since = t;
+    if (t - g_st.since < 5000) return;
+    k = (int)g_st.frames;
+    rx_log("%d frames in %lu ms; per frame: %d ms drawing (%lu calls, %lu primitives), %d ms showing, %d ms waiting", k, t - g_st.since, (int)(g_st.draw / k), g_st.calls / k, g_st.prims / k, (int)(g_st.show / k), (int)(g_st.wait / k));
+    memset(&g_st, 0, sizeof g_st); g_st.since = t;
+}
+
+/* REX_DXCALLS=<n>: n drawing calls in words (with REX_TRACE), taken while
+ * Scroll Lock is on - to see how a program uses the interface */
+static int g_calls = -1;
+#define FX(v) (int)(v), (int)(((v) < 0 ? -(v) : (v)) * 1000) % 1000
+static void tell(RXDEV *d, int prim, UINT count, UINT start, int basev, const RXSRC *s, const void *idx, int isz)
+{
+    int i, k; const D3DVERTEXELEMENT9 *e = d->s.decl->e; const RXSURF *t = d->rt; UINT n = rx_prim_verts(prim, count);
+    g_calls--;
+    rx_log("draw: kind %d x %d on %lux%lu f%lu%s; view %lu,%lu %lux%lu; blend %lu: %lu,%lu op %lu; alpha test %lu: %lu,%lu; depth %lu/%lu; cull %lu; colour mask %lX", prim, count, (DWORD)t->l->w, (DWORD)t->l->h, t->l->fmt, t->tex ? " (texture)" : "",
+           d->s.vp.X, d->s.vp.Y, d->s.vp.Width, d->s.vp.Height, RS(D3DRS_ALPHABLENDENABLE), RS(D3DRS_SRCBLEND), RS(D3DRS_DESTBLEND), RS(D3DRS_BLENDOP), RS(D3DRS_ALPHATESTENABLE), RS(D3DRS_ALPHAFUNC), RS(D3DRS_ALPHAREF), RS(D3DRS_ZENABLE), RS(D3DRS_ZWRITEENABLE), RS(D3DRS_CULLMODE), RS(D3DRS_COLORWRITEENABLE));
+    for (i = 0; i < 8 && d->s.tss[i][1] > 1; i++) {
+        const DWORD *q = d->s.tss[i], *m = d->s.smp[i]; const RXT *x = d->s.tex[i];
+        rx_log("  stage %d: colour %lu(%lX,%lX) alpha %lu(%lX,%lX) set %lu; texture %dx%d f%lX levels %d use %lX pool %lu; filter %lu/%lu/%lu address %lu,%lu", i, q[1], q[2], q[3], q[4], q[5], q[6], q[11], x ? x->w : 0, x ? x->h : 0, x ? x->x.fmt : 0, x ? x->x.nlev : 0, x ? x->usage : 0, x ? x->pool : 0, m[5], m[6], m[7], m[1], m[2]);
+    }
+    for (i = 0; i < 6 && i < (int)n; i++) {
+        UINT v = idx ? (isz == 4 ? ((const DWORD *)idx)[i] : ((const WORD *)idx)[i]) + basev : start + i; char b[300]; int l = 0; const D3DVERTEXELEMENT9 *q = e; b[0] = 0;
+        for (k = 0; k < d->s.decl->n && l < 200; k++, q++) {
+            const float *f; if (!s->p[q->Stream]) continue;
+            f = (const float *)(s->p[q->Stream] + v * s->stride[q->Stream] + q->Offset);
+            if (q->Type == 4) l += wsprintfA(b + l, " u%d %08lX", q->Usage, *(const DWORD *)f);
+            else if (q->Type <= 3) { int j; l += wsprintfA(b + l, " u%d", q->Usage); for (j = 0; j <= q->Type; j++) l += wsprintfA(b + l, " %d.%03d", FX(f[j])); }
+        }
+        rx_log("  vertex %u:%s", v, b);
+    }
+}
+
 HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int indexed, const void *up, UINT upst, const void *uidx, int uisz)
 {
-    RXSRC s; int i; const void *idx = NULL; int isz = 2; UINT nv = rx_prim_verts(prim, count); HRESULT h;
+    double t0 = 0; RXSRC s; int i; const void *idx = NULL; int isz = 2; UINT nv = rx_prim_verts(prim, count); HRESULT h;
     if (!d->s.decl || !d->rt || prim < 1 || prim > 6) return D3DERR_INVALIDCALL;
     if (d->s.vs || d->s.ps) { rx_once("a vertex or pixel shader is set: not drawn"); return D3DERR_INVALIDCALL; }
     memset(&s, 0, sizeof s);
@@ -403,7 +444,13 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
     }
     if (d->dirty) rx_prepare(d);
     if (d->r.clip.left >= d->r.clip.right || d->r.clip.top >= d->r.clip.bottom) return D3D_OK;
+    if (rx_tracing) {
+        if (g_calls < 0) { char b[16]; g_calls = GetEnvironmentVariableA("REX_DXCALLS", b, sizeof b) ? atoi(b) : 0; }
+        if (g_calls > 0 && (GetKeyState(VK_SCROLL) & 1)) tell(d, prim, count, start, basev, &s, idx, isz);
+        t0 = now();
+    }
     h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
+    if (rx_tracing) { g_st.draw += now() - t0; g_st.calls++; g_st.prims += count; }
     d->rt->l->dirty = 1;
     return h;
 }
@@ -449,17 +496,20 @@ HRESULT rx_swap_init(RXDEV *d, RXSWAP *s, D3DPRESENT_PARAMETERS *p, HWND focus, 
 }
 void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w)
 {
-    RXIMG m; RXDEV *d = s->o.dev;
+    RXIMG m; RXDEV *d = s->o.dev; double t0 = 0, t1 = 0;
     if (!w) w = s->wnd;
     if (!w || !IsWindow(w) || IsIconic(w)) return;
+    if (rx_tracing) t0 = now();
     /* one picture per 1/60 s, as a monitor would allow - programs without a clock of their own rely on it */
     if (s->interval != D3DPRESENT_INTERVAL_IMMEDIATE) {
         DWORD t = GetTickCount(), step = s->interval >= 2 && s->interval <= 4 ? s->interval * 17 : 16;
         while (t - s->last < step && s->last) { Sleep(1); t = GetTickCount(); }
         s->last = t;
     }
+    if (rx_tracing) t1 = now();
     image(s->bb[0]->l, NULL, &m);
     if (d->gamma) rx_gamma(&m, d->gamma, w, src, dst); else rx_show(w, &m, src, dst, RXS_STRETCH);
+    if (rx_tracing) { g_st.wait += t1 - t0; g_st.show += now() - t1; stats(); }
 }
 void rx_gamma(const RXIMG *m, const D3DGAMMARAMP *g, HWND w, const RECT *src, const RECT *dst)       /* the picture through the ramp */
 {

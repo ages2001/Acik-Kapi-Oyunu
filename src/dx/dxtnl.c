@@ -412,6 +412,37 @@ static void one(RXDEV *d, const TNL *t, RXV *V, float *psz, BYTE *done, UINT i, 
     }
 }
 static UINT ix(const void *idx, int isz, UINT i) { return !idx ? i : isz == 2 ? ((const WORD *)idx)[i] : ((const DWORD *)idx)[i]; }
+/* triangle i (corners a, b, c) and the next one as one rectangle */
+static int same(const RXRS *r, const RXV *a, const RXV *b)
+{
+    int k; if (a == b) return 1;
+    if (a->x != b->x || a->y != b->y || a->dc != b->dc || a->sc != b->sc) return 0;
+    for (k = 0; k < r->na; k++) if (((const float *)a)[r->al[k]] != ((const float *)b)[r->al[k]]) return 0;
+    return 1;
+}
+static int quad(RXDEV *d, const TNL *t, int prim, UINT i, RXRS *r, RXV *V, float *psz, BYTE *done, const void *idx, int isz, int basev, UINT minv, UINT nv, float size, UINT a, UINT b, UINT c)
+{
+    const RXV *v[3], *n[3]; UINT e[3]; int k, j, m[3], free1 = -1, free2 = -1;
+    i++;
+    if (prim == 4) { e[0] = ix(idx, isz, i * 3) - minv; e[1] = ix(idx, isz, i * 3 + 1) - minv; e[2] = ix(idx, isz, i * 3 + 2) - minv; }
+    else if (prim == 5) { e[0] = ix(idx, isz, i) - minv; e[1] = ix(idx, isz, i + 1 + (i & 1)) - minv; e[2] = ix(idx, isz, i + 2 - (i & 1)) - minv; }
+    else { e[0] = ix(idx, isz, i + 1) - minv; e[1] = ix(idx, isz, i + 2) - minv; e[2] = ix(idx, isz, 0) - minv; }
+    v[0] = &V[a]; v[1] = &V[b]; v[2] = &V[c];
+    if (v[0]->x != v[1]->x && v[0]->y != v[1]->y && v[0]->x != v[2]->x && v[0]->y != v[2]->y) return 0;       /* (not upright) */
+    for (k = 0; k < 3; k++) { if (e[k] >= nv) return 0; if (!done[e[k]]) one(d, t, V, psz, done, e[k], minv + basev, size, prim); n[k] = &V[e[k]]; if (n[k]->clip & 0xFFFF) return 0; m[k] = 0; }
+    for (k = 0; k < 3; k++) {
+        for (j = 0; j < 3; j++) if (!m[j] && same(r, v[k], n[j])) { m[j] = 1; break; }
+        if (j == 3) { if (free1 >= 0) return 0; free1 = k; }
+    }
+    if (free1 < 0) return 0;
+    for (j = 0; j < 3; j++) if (!m[j]) free2 = j;
+    {   /* both must be seen from the same side */
+        float d1 = (v[1]->x - v[0]->x) * (v[2]->y - v[0]->y) - (v[2]->x - v[0]->x) * (v[1]->y - v[0]->y), d2 = (n[1]->x - n[0]->x) * (n[2]->y - n[0]->y) - (n[2]->x - n[0]->x) * (n[1]->y - n[0]->y);
+        if ((d1 < 0) != (d2 < 0)) return 0;
+    }
+    return rx_rect(r, v[free1], v[(free1 + 1) % 3], v[(free1 + 2) % 3], n[free2]);
+}
+
 HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *idx, int isz, int basev, UINT minv, UINT nv)
 {
     static TNL g_t; TNL *t = &g_t; RXV *V; float *psz; BYTE *done; UINT i, need; float size = asf(RS(D3DRS_POINTSIZE)); int e;
@@ -464,7 +495,10 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
         NEED(a); NEED(b); NEED(c);
         p = &V[a]; q = &V[b]; w = &V[c];
         if (p->clip & q->clip & w->clip) continue;                     /* all outside of the same plane */
-        if (!((p->clip | q->clip | w->clip) & 0xFFFF)) { rx_tri(&d->r, p, q, w); continue; }
+        if (!((p->clip | q->clip | w->clip) & 0xFFFF)) {
+            if (i + 1 < count && prim >= 4 && quad(d, t, prim, i, &d->r, V, psz, done, idx, isz, basev, minv, nv, size, a, b, c)) { i++; continue; }
+            rx_tri(&d->r, p, q, w); continue;
+        }
         {
             /* corners that need no clipping were already put into the viewport: from the start again */
             RXV s[3]; const RXV *o[3]; UINT v[3]; int k; float dummy; DWORD code = (p->clip | q->clip | w->clip) & 0xFFFF;

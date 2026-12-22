@@ -236,9 +236,36 @@ static void s_lines(void)
 static void s_scis(void) { RECT r; IDirect3DStateBlock9 *b = NULL; IDirect3DTexture9 *t = tex(0, 64, 1, D3DFMT_X8R8G8B8); settex(0, t); RS(D3DRS_SCISSORTESTENABLE, 1); SetRect(&r, 30, 20, 150, 130); C(SetScissorRect, (D, &r)); quad(0, 0, W, H, 0xFFFFFFFFUL, 0, 0, 5, 4, 0); C(BeginStateBlock, (D)); RS(D3DRS_SCISSORTESTENABLE, 0); TSS(0, D3DTSS_COLOROP, 3); settex(0, NULL); C(EndStateBlock, (D, &b)); SetRect(&r, 160, 20, 300, 130); C(SetScissorRect, (D, &r)); C(Clear, (D, 0, NULL, D3DCLEAR_TARGET, 0xFF00FF00UL, 1, 0)); if (b) b->lpVtbl->Apply(b); quad(100, 150, 100, 60, 0xFFFF00FFUL, 0, 0, 1, 1, 0); rel(b); rel(t); }
 static void s_clipz(void) { IDirect3DTexture9 *t = tex(0, 64, 0, D3DFMT_X8R8G8B8); float p[4]; settex(0, t); SMP(0, D3DSAMP_MAGFILTER, 2); SMP(0, D3DSAMP_MINFILTER, 2); cam(0, 0.4f, 0, -0.7f, 2); floorq(16); p[0] = 1; p[1] = 0; p[2] = 0; p[3] = 0; C(SetClipPlane, (D, 0, p)); RS(D3DRS_CLIPPLANEENABLE, 1); cam(0, 0.4f, 0, 1.2f, 2); floorq(16); rel(t); settex(0, NULL); }
 static void s_two(void) { IDirect3DTexture9 *a = tex(0, 64, 0, D3DFMT_X8R8G8B8), *b = tex(1, 64, 0, D3DFMT_A8R8G8B8); RS(D3DRS_ZENABLE, 1); RS(D3DRS_LIGHTING, 1); material(0); light(0, D3DLIGHT_DIRECTIONAL, 1, 1, 1, 0.3f, -0.5f, 1); RS(D3DRS_AMBIENT, 0x404040); settex(0, a); settex(1, b); TSS(1, D3DTSS_COLOROP, 13); TSS(1, D3DTSS_COLORARG1, 2); TSS(1, D3DTSS_COLORARG2, 1); TSS(1, D3DTSS_TEXCOORDINDEX, 0); SMP(0, D3DSAMP_MAGFILTER, 2); SMP(0, D3DSAMP_MINFILTER, 2); SMP(1, D3DSAMP_MAGFILTER, 2); SMP(1, D3DSAMP_MINFILTER, 2); RS(D3DRS_CULLMODE, D3DCULL_CCW); cam(0.3f, 0.7f, 0, 0, 3.2f); sphere(1.4f, 0xFFFFFFFFUL); settex(0, NULL); settex(1, NULL); rel(a); rel(b); }
+/* what 2D games draw: hundreds of upright rectangles - whole, soft, faded, tinted, mirrored, scaled, half a pixel off, over the edge, as list, strip, fan, with indexes - and a sky */
+static DWORD g_rnd = 1; static int rnd(int n) { g_rnd = g_rnd * 1103515245UL + 12345; return (int)((g_rnd >> 16) % (DWORD)n); }
+static void s_game(void)
+{
+    IDirect3DTexture9 *t[5]; int i, k, j; TL v[6]; static const WORD ix[2][6] = { { 0, 1, 2, 2, 1, 3 }, { 0, 1, 2, 1, 3, 2 } };
+    t[0] = tex(0, 32, 1, D3DFMT_A8R8G8B8); t[1] = tex(1, 64, 1, D3DFMT_A8R8G8B8); t[2] = tex(2, 32, 1, D3DFMT_X8R8G8B8); t[3] = tex(4, 48, 1, D3DFMT_A4R4G4B4); t[4] = tex(3, 16, 1, D3DFMT_A1R5G5B5);
+    C(SetFVF, (D, FTL)); g_rnd = 7;
+    settex(0, t[1]); TSS(0, D3DTSS_COLOROP, 3); TSS(0, D3DTSS_ALPHAOP, 3); TSS(0, D3DTSS_COLORARG1, 2); TSS(0, D3DTSS_COLORARG2, 0); TSS(0, D3DTSS_ALPHAARG1, 2); TSS(0, D3DTSS_ALPHAARG2, 0);
+    for (i = 0; i < 4; i++) { v[i].x = (i & 1) ? W - 0.5f : -0.5f; v[i].y = (i & 2) ? H - 0.5f : -0.5f; v[i].z = 0; v[i].w = 1; v[i].c = (i & 2) ? 0xFFFFE8B0UL : 0xFF4070F0UL; v[i].u = v[i].v = 0; }
+    { TL q[4]; q[0] = v[0]; q[1] = v[1]; q[2] = v[3]; q[3] = v[2]; C(DrawPrimitiveUP, (D, D3DPT_TRIANGLEFAN, 2, q, sizeof v[0])); }
+    TSS(0, D3DTSS_COLOROP, 4); TSS(0, D3DTSS_ALPHAOP, 4); RS(D3DRS_ALPHABLENDENABLE, 1); RS(D3DRS_SRCBLEND, 5); RS(D3DRS_DESTBLEND, 6); RS(D3DRS_ALPHATESTENABLE, 1); RS(D3DRS_ALPHAREF, 1); RS(D3DRS_ALPHAFUNC, 7);
+    for (i = 0; i < 260; i++) {
+        static const int ts[5] = { 32, 64, 32, 48, 16 }; int w, h, x, y, flip = rnd(8), n; DWORD c; float off = rnd(5) ? 0.5f : 0.0f;
+        k = rnd(5); n = ts[k]; settex(0, t[k]); w = h = n; if (!rnd(6)) { w = n / 2 + rnd(n); h = n / 2 + rnd(n); }
+        x = rnd(W + 40) - 40; y = rnd(H + 40) - 40; c = rnd(3) ? 0xFFFFFFFFUL : rnd(2) ? ((DWORD)rnd(256) << 24) | 0xFFFFFFUL : ((DWORD)rnd(256) << 24) | ((DWORD)rnd(256) << 16) | ((DWORD)rnd(256) << 8) | (DWORD)rnd(256);
+        j = rnd(4); SMP(0, D3DSAMP_MAGFILTER, 1 + (j & 1)); SMP(0, D3DSAMP_MINFILTER, 1 + (j & 1)); SMP(0, D3DSAMP_ADDRESSU, j & 2 ? 3 : 1); SMP(0, D3DSAMP_ADDRESSV, j & 2 ? 3 : 1);
+        RS(D3DRS_ALPHABLENDENABLE, rnd(7) != 0); RS(D3DRS_CULLMODE, rnd(9) ? 1 : 2 + rnd(2));
+        for (j = 0; j < 4; j++) { v[j].x = x + (j & 1 ? w : 0) - off; v[j].y = y + (j & 2 ? h : 0) - off; v[j].z = 0; v[j].w = 1; v[j].c = c; v[j].u = ((j & 1) != 0) ^ (flip == 1) ? 1.0f : 0.0f; v[j].v = ((j & 2) != 0) ^ (flip == 2) ? 1.0f : 0.0f; if (flip == 3) { float q = v[j].u; v[j].u = v[j].v; v[j].v = q; } if (flip == 4) v[j].c = (j & 1) ? 0xFFFFFFFFUL : 0x80FF8040UL; }
+        switch (i % 4) {
+        case 0: C(DrawPrimitiveUP, (D, D3DPT_TRIANGLESTRIP, 2, v, sizeof v[0])); break;
+        case 1: C(DrawIndexedPrimitiveUP, (D, D3DPT_TRIANGLELIST, 0, 4, 2, ix[0], D3DFMT_INDEX16, v, sizeof v[0])); break;
+        case 2: C(DrawIndexedPrimitiveUP, (D, D3DPT_TRIANGLELIST, 0, 4, 2, ix[1], D3DFMT_INDEX16, v, sizeof v[0])); break;
+        default: { TL q[6]; for (j = 0; j < 6; j++) q[j] = v[ix[0][j]]; C(DrawPrimitiveUP, (D, D3DPT_TRIANGLELIST, 2, q, sizeof v[0])); }
+        }
+    }
+    settex(0, NULL); for (i = 0; i < 5; i++) rel(t[i]);
+}
 static const struct { const char *n; void (*f)(void); } g_s[] = { { "gouraud and flat triangle", s_tri }, { "sprites", s_sprite }, { "floor, point, no mip maps", s_floor1 }, { "floor, trilinear", s_floor2 }, { "floor, which mip level", s_floor3 }, { "three kinds of light", s_lit },
     { "depth", s_z }, { "fog: vertex, table linear, exp, exp2", s_fog }, { "alpha test functions", s_atest }, { "blend factors", s_blend }, { "blend operations, write masks", s_blendop }, { "texture stage operations", s_ops }, { "stencil", s_stencil }, { "render to texture, StretchRect", s_rtt },
-    { "texture formats", s_fmts }, { "DXT", s_dxt }, { "address modes", s_wrap }, { "texture coordinate generation", s_texgen }, { "cube map", s_cube }, { "lines, points, fan, wire frame", s_lines }, { "scissor, state block", s_scis }, { "near plane, user clip plane", s_clipz }, { "two textures, light", s_two } };
+    { "texture formats", s_fmts }, { "DXT", s_dxt }, { "address modes", s_wrap }, { "texture coordinate generation", s_texgen }, { "cube map", s_cube }, { "lines, points, fan, wire frame", s_lines }, { "scissor, state block", s_scis }, { "near plane, user clip plane", s_clipz }, { "two textures, light", s_two }, { "a 2D game", s_game } };
 static void save(int n)
 {
     D3DLOCKED_RECT lr; char p[300]; FILE *o; BITMAPFILEHEADER bf; BITMAPINFOHEADER bi; int y, x; BYTE row[W * 3]; HRESULT h = C(GetRenderTargetData, (D, g_rt, g_sys));
