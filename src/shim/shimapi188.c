@@ -17,7 +17,14 @@
  * made of its number, so every name comes from the one local table.  (As
  * before, a property set by one program cannot be read under its name by
  * another one there.)  Smaller numbers cannot be mistaken and stay.
+ *
+ * (REX_PROP_IMPL: the system's functions are meant here.  shimhost.h turns the
+ * A names into REXSHIM's own table, shimapi91.c, which keeps the pointer to a
+ * name - here a buffer on the stack: every property an ANSI program named by an
+ * atom was lost again, and PeaZip ended with an access violation in its window
+ * procedure.)
  */
+#define REX_PROP_IMPL
 #include <windows.h>
 #include <string.h>
 #include "rex.h"

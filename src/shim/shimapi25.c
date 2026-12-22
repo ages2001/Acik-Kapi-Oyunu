@@ -199,7 +199,8 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
     return TRUE;
 }
 void rexsh_textfix(HWND h);                                     /* shimapi187.c: characters the system's fonts lack */
-static BOOL CALLBACK text25(HWND c, LPARAM l) { (void)l; rexsh_textfix(c); return TRUE; }
+void rexsh_progedge(HWND h);                                    /* shimapi143.c: the frame of a progress bar */
+static BOOL CALLBACK text25(HWND c, LPARAM l) { (void)l; rexsh_textfix(c); rexsh_progedge(c); return TRUE; }
 void rexsh_mlbuttons(HWND dlg);
 void rexsh_ownbuttons(HWND dlg);                                /* shimapi85.c: the background of owner-drawn buttons */
 void rexsh_dlgcombos(HWND dlg);

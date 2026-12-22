@@ -38,7 +38,11 @@
  * the program's module, which REXSHIM fills in there.
  *
  * Procedures of the system's own DLLs, the A/W translation handles USER32
- * gives out (0xFFFFxxxx) and thunks already made are passed unchanged.
+ * gives out (0xFFFFxxxx) and thunks already made are passed unchanged.  What a
+ * program reads as a window procedure (SetWindowLong's answer, GetWindowLong)
+ * is its own one, not the thunk: Lazarus's widget set compares it with its own
+ * procedure so as not to call itself - PeaZip did until its stack was full.
+ * CallWindowProc finds the thunk of a procedure again.
  * Bound only there (rexh_wndproc in rexhost.h, rexsh_wndproc_override).
  */
 #define REXAPI
@@ -111,9 +115,27 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
     t = GetCurrentThreadId();
     for (i = 0; i < 8; i++) if (g_pdc80[i].h == (HWND)f[2] && g_pdc80[i].tid == t) { f[4] = (ULONG_PTR)g_pdc80[i].dc; g_pdc80[i].h = NULL; return; }
 }
+/* the thunk made for a procedure, if there is one (the last ones asked for are kept at hand) */
+static WNDPROC again80(WNDPROC w)
+{
+    static struct { ULONG_PTR p, t; } c[64]; ULONG_PTR a = (ULONG_PTR)w, r = a; PG80 *p; int i, k = (int)(a >> 4) & 63;
+#ifdef _WIN64
+    return w;
+#endif
+    if (!a || a >= 0xFFFF0000UL || !g_pg80) return w;
+    lock80();
+    if (c[k].p == a) r = c[k].t;
+    else if (!in_pages80(a)) {
+        for (p = g_pg80; p && r == a; p = p->next)
+            for (i = 1; i <= p->used; i++) if (*(ULONG_PTR *)((BYTE *)p + i * TH80 + AT80) == a) { r = (ULONG_PTR)p + i * TH80; c[k].p = a; c[k].t = r; break; }
+    }
+    LeaveCriticalSection(&g_cs80);
+    return (WNDPROC)r;
+}
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8;
+    p = again80(p);
     if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {
         lock80();
         for (i = 0; i < 8 && g_pdc80[i].h; i++) ;
@@ -217,10 +239,12 @@ static LONG style80(HWND h, int i, LONG v, int wide)
     if (i == GWL_STYLE && (s.n & 0x0F) == BS_OWNERDRAW && (s.o & 0x0F) != BS_OWNERDRAW) rexsh_ownbutton(h);
     return r;
 }
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 1); return SetWindowLongW(h, i, fix80(h, i, v, 0)); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return SetWindowLongA(h, i, fix80(h, i, v, 0)); }
-REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return SetClassLongW(h, i, fix80(h, i, v, 1)); }
-REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return SetClassLongA(h, i, fix80(h, i, v, 1)); }
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
+static LONG back80(int i, LONG v) { return i == -4 || i == 4 || i == -24 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 1); return back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
+REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
+REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
 
 /* the procedure a thunk calls (anything else unchanged): GetClassInfo
  * answers the program's own procedure - Delphi's VCL compares it with its
