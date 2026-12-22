@@ -1653,17 +1653,15 @@ REXAPI BOOL WINAPI rex_CreateHardLinkW(LPCWSTR n, LPCWSTR e, LPSECURITY_ATTRIBUT
 typedef BOOL (CALLBACK *RX11_LOCW)(LPWSTR);
 static RX11_LOCW g_l11; static CRITICAL_SECTION g_l11cs; static LONG g_l11i;
 static BOOL CALLBACK l11_cb(LPSTR s) { WCHAR w[32]; aw11(s, w, 32); return g_l11(w); }
+BOOL WINAPI rex_EnumSystemLocalesA(LOCALE_ENUMPROCA fn, DWORD fl);
 REXAPI BOOL WINAPI rex_EnumSystemLocalesW(RX11_LOCW fn, DWORD f)
 {
-    typedef BOOL (WINAPI *PA)(LOCALE_ENUMPROCA, DWORD);
-    PA a = (PA)host11("KERNEL32.DLL", "EnumSystemLocalesA");
     BOOL r;
     if (!fn) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (!a) { WCHAR w[16]; wcp11(w, L"00000409", 16); fn(w); return TRUE; }   /* NT 3.1 */
     rexl_cs_once(&g_l11i, &g_l11cs);
     EnterCriticalSection(&g_l11cs);
     g_l11 = fn;
-    r = a(l11_cb, f);
+    r = rex_EnumSystemLocalesA(l11_cb, f);                  /* shimapi19.c */
     LeaveCriticalSection(&g_l11cs);
     return r;
 }

@@ -35,17 +35,31 @@ int rx_lev_init(RXLEV *l, DWORD fmt, int w, int h)
 void rx_lev_free(RXLEV *l)
 {
     if (l->argb != (DWORD *)l->bits) rx_free(l->argb);
-    rx_free(l->bits); rx_free(l->rows); l->bits = l->rows = NULL; l->argb = NULL;
+    if (!l->ext) rx_free(l->bits);
+    rx_free(l->rows); l->bits = l->rows = NULL; l->argb = NULL;
+}
+static void keyout(RXLEV *l)                     /* texels of the colour key get alpha 0 */
+{
+    const RXFMT *f = rx_fmt(l->fmt); int y, x, b;
+    if (!f) return;
+    for (b = f->bits / 8, y = 0; y < l->h; y++) {
+        const BYTE *p = l->bits + y * l->pitch; DWORD *d = l->argb + y * l->ap, v;
+        for (x = 0; x < l->w; x++, p += b) {
+            v = (b == 1 ? *p : b == 2 ? *(const WORD *)p : b == 4 ? *(const DWORD *)p : (DWORD)p[0] | ((DWORD)p[1] << 8) | ((DWORD)p[2] << 16)) & l->kmask;
+            if (v >= l->klo && v <= l->khi) d[x] &= 0xFFFFFFUL; else if (!f->an) d[x] |= 0xFF000000UL;
+        }
+    }
 }
 void rx_lev_texels(RXLEV *l, const DWORD *pal)
 {
     int y;
-    if (l->argb && !l->dirty) return;
+    if ((l->argb && !l->dirty) || !l->bits) return;            /* (no bits: a surface that is gone, see d3d7.c) */
     if (l->rows) memset(l->rows, 0, l->h);
     if (l->argb == (DWORD *)l->bits) { l->dirty = 0; return; }
     if (!l->argb) { l->argb = (DWORD *)rx_alloc((DWORD)l->w * l->h * 4 + 16); l->ap = l->w; if (!l->argb) return; }
     if (rx_isdxt(l->fmt)) rx_dxt32(l->fmt, l->bits, l->pitch, l->w, l->h, l->argb, l->ap);
     else for (y = 0; y < l->h; y++) rx_to32(l->fmt, l->bits + y * l->pitch, l->argb + y * l->ap, l->w, pal);
+    if (l->keyed) keyout(l);
     l->dirty = 0;
 }
 
@@ -385,7 +399,7 @@ static void pix(RXRS *r, int y, int x, int n)
     DWORD *zb = r->zb && (r->ztest || r->stencil || r->zwrite) ? (DWORD *)(r->zb->bits + y * r->zb->pitch) + x : NULL; BYTE *m = NULL;
     CP dif, spc = NULL, cur, tmp, res; DWORD *B0 = r->bufs[0], *Ba = r->bufs[1], *Bb = r->bufs[2], *Bc = r->bufs[3], *Bt; int i, s, c, late = 0;
     if (zb && !r->stencil) {
-        late = r->atest && r->zwrite;
+        late = (r->atest || r->ckey) && r->zwrite;
         c = ztest(r, zb, r->m, n, r->zwrite && !late);
         if (!c) return;
         if (c < n) m = r->m;
@@ -400,6 +414,12 @@ static void pix(RXRS *r, int y, int x, int n)
     for (s = 0; s < r->nst; s++) {
         const RXSTG *t = &r->s[s]; CP tx = r->black, a0, a1, a2, col, al; DWORD *o = r->bufs[8 + s * 2];
         if (t->use) tx = sample(r, t, r->bufs[6], r->bufs[7], n);
+        if (t->ckey && t->use) {                 /* holes of a colour key: whatever comes later, these pixels stay as they are */
+            BYTE *w = r->m;
+            for (i = 0, c = 0; i < n; i++) { int ok = tx[i] >> 31 && !(m && !m[i]); w[i] = (BYTE)ok; c += ok; }
+            if (!c) return;
+            m = c < n ? w : NULL;
+        }
         a1 = arg(r, t, s, t->ca[1], cur, tmp, tx, dif, spc ? spc : r->black, Ba, n);
         a2 = t->cop == 2 ? a1 : arg(r, t, s, t->ca[2], cur, tmp, tx, dif, spc ? spc : r->black, Bb, n);
         a0 = t->cop >= 25 ? arg(r, t, s, t->ca[0], cur, tmp, tx, dif, spc ? spc : r->black, Bc, n) : a1;
@@ -439,8 +459,8 @@ static void pix(RXRS *r, int y, int x, int n)
             if (!c) return;
             m = c < n ? w : NULL;
         }
-        if (late) zput(r, zb, m, n);
     }
+    if (late) zput(r, zb, m, n);
     if (zb && r->stencil) {
         if (m == NULL) c = ztest_stencil(r, zb, r->m, 0, n); else c = ztest_stencil(r, zb, r->m, 1, n);
         if (!c) return;
@@ -760,7 +780,7 @@ void rx_point(RXRS *r, const RXV *a, float size)
 /* does this operation read the stage's texture?  (A texture that is set but
  * not asked for - a Multimedia Fusion game's sky is a plain colour gradient
  * with the last sprite's texture still in place - must not be sampled.) */
-static int takestex(int op, const DWORD *a)
+int rx_takestex(int op, const DWORD *a)
 {
     if (op <= 1) return 0;
     if (op == 13 || op == 15) return 1;                      /* BLENDTEXTUREALPHA(PM) */
@@ -798,7 +818,7 @@ void rx_ras_begin(RXRS *r)
     if (r->needs) { r->as = n; for (k = 0; k < 3; k++) r->al[n++] = RXV_F(s) + k; }
     if (r->fog == 1) { r->af = n; r->al[n++] = RXV_F(s) + 3; }
     r->nused = 0; r->anyproj = 0; r->lod = 0;
-    for (i = 0; i < r->nst; i++) r->s[i].use = r->s[i].tex && (takestex(r->s[i].cop, r->s[i].ca) || (!r->s[i].same && takestex(r->s[i].aop, r->s[i].aa)));
+    for (i = 0; i < r->nst; i++) r->s[i].use = r->s[i].tex && (rx_takestex(r->s[i].cop, r->s[i].ca) || (!r->s[i].same && rx_takestex(r->s[i].aop, r->s[i].aa)));
     for (i = 0; i < r->nst; i++) if (r->s[i].use && (r->s[i].min != r->s[i].mag || (r->s[i].mip && r->s[i].tex->nlev > 1))) r->lod = 1;
     for (i = 0; i < r->nst; i++) if (r->s[i].use) {
         int s = r->s[i].set;
@@ -808,9 +828,10 @@ void rx_ras_begin(RXRS *r)
         { int c = r->proj[s] ? 3 : 2; for (k = i; k < r->nst; k++) if (r->s[k].use && r->s[k].set == s && r->s[k].tex->nface == 6) c = 3; for (k = 0; k < c; k++) r->al[n++] = RXV_F(t) + s * 4 + k; }
     }
     r->na = n;
+    for (i = r->ckey = 0; i < r->nst; i++) if (r->s[i].ckey && r->s[i].use) r->ckey = 1;
     /* the plain cases of fastrow() */
     r->fast = 0;
-    if (r->rt32 && r->nst <= 1 && !r->fog && !r->spec && r->as < 0 && r->blend <= 6 && r->cwm == 0xFFFFFFFFUL && !(r->zb && (r->ztest || r->stencil || r->zwrite)) &&
+    if (r->rt32 && !r->ckey && r->nst <= 1 && !r->fog && !r->spec && r->as < 0 && r->blend <= 6 && r->cwm == 0xFFFFFFFFUL && !(r->zb && (r->ztest || r->stencil || r->zwrite)) &&
         (!r->atest || r->atest == 8 || (r->blend && ((r->atest == 7 && r->aref == 1) || (r->atest == 5 && r->aref == 0))))) {
         const RXSTG *t = &r->s[0]; int a1 = (int)t->ca[1], a2 = (int)t->ca[2], op = r->nst ? t->cop : 3;       /* arguments: 0 diffuse, 1 current (the same in the first stage), 2 texture */
         if (!r->nst) r->fast = 1;

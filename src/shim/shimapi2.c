@@ -38,6 +38,7 @@ typedef struct rx_park {
     const void     *addr;       /* the SRWLOCK / CONDITION_VARIABLE waited on */
     HANDLE          ev;         /* auto-reset, this wait only                  */
     int             woken;      /* set (under the bucket lock) by the waker    */
+    int             kind;       /* 0 = a lock or condition variable, 1 = rexsh_park() */
     struct rx_park *next;
 } RX_PARK;
 
@@ -92,17 +93,48 @@ static void pk_remove(int b, RX_PARK *n)
 
 /* wake up to max waiters on addr; a woken node must not be touched again
  * (it lives on the waiter's stack) */
-static int pk_wake(int b, const void *addr, int max)
+static int pk_wake_kind(int b, const void *addr, int max, int kind)
 {
     RX_PARK **pp = &g_pq[b], *n; int k = 0;
     while ((n = *pp) != NULL && k < max) {
-        if (n->addr != addr) { pp = &n->next; continue; }
+        if (n->addr != addr || n->kind != kind) { pp = &n->next; continue; }
         *pp = n->next;
         n->woken = 1;
         SetEvent(n->ev);
         k++;
     }
     return k;
+}
+
+static int pk_wake(int b, const void *addr, int max) { return pk_wake_kind(b, addr, max, 0); }
+
+/* The same queues for WaitOnAddress and what is built on it (shimapi200.c).
+ * still(ctx) is asked with the queue locked, so a wake-up that follows the
+ * change it looks for cannot be missed.  0: it said no, nothing to wait for;
+ * 1: woken; 2: the time is over; 3: no event could be made. */
+int rexsh_park(const void *addr, int (*still)(void *), void *ctx, DWORD ms)
+{
+    RX_PARK me; int b = pk_bucket(addr), r = 1;
+    me.addr = addr; me.woken = 0; me.kind = 1; me.ev = NULL;
+    if (ms) { me.ev = pk_ev_get(); if (!me.ev) return 3; }
+    pk_lock(b);
+    if (!still(ctx)) r = 0;
+    else if (!ms) r = 2;
+    else pk_enqueue(b, &me);
+    pk_unlock(b);
+    if (r == 1 && WaitForSingleObject(me.ev, ms) != WAIT_OBJECT_0) {
+        pk_lock(b);
+        if (!me.woken) { pk_remove(b, &me); r = 2; pk_unlock(b); }
+        else { pk_unlock(b); WaitForSingleObject(me.ev, INFINITE); }   /* woken while timing out */
+    }
+    if (me.ev) pk_ev_put(me.ev);
+    return r;
+}
+int rexsh_unpark(const void *addr, int max)
+{
+    int b = pk_bucket(addr), n;
+    pk_lock(b); n = pk_wake_kind(b, addr, max, 1); pk_unlock(b);
+    return n;
 }
 
 /* ---- SRW locks ----------------------------------------------------------
@@ -123,7 +155,7 @@ static int srw_cas(PSRWLOCK l, ULONG_PTR nv, ULONG_PTR ov)
 static void srw_wait(PSRWLOCK l, int b)
 {
     RX_PARK me;
-    me.addr = l; me.woken = 0; me.ev = pk_ev_get();
+    me.addr = l; me.woken = 0; me.kind = 0; me.ev = pk_ev_get();
     if (!me.ev) { pk_unlock(b); Sleep(1); return; }           /* out of handles: poll */
     pk_enqueue(b, &me);
     pk_unlock(b);
@@ -253,7 +285,7 @@ static void cv_user_lock(void *lock, int kind)
 static BOOL cv_sleep(PCONDITION_VARIABLE cv, void *lock, int kind, DWORD ms)
 {
     RX_PARK me; int b = pk_bucket(cv); BOOL ok = TRUE; DWORD r;
-    me.addr = cv; me.woken = 0; me.ev = pk_ev_get();
+    me.addr = cv; me.woken = 0; me.kind = 0; me.ev = pk_ev_get();
     if (!me.ev) {                    /* out of handles: a spurious wake-up, which callers must expect */
         cv_user_unlock(lock, kind); Sleep(1); cv_user_lock(lock, kind);
         return TRUE;
@@ -430,6 +462,8 @@ REXAPI LONG WINAPI rex_RtlRunOnceExecuteOnce(PINIT_ONCE io, PINIT_ONCE_FN fn, PV
 /*  Locale-name family  (Vista+).                                           */
 /* ======================================================================== */
 #include "rexlcid.h"     /* REX_LCIDS: every locale identifier Microsoft assigned, with its name (tools/mklcid.py) */
+/* one after the other, 0 at the end: for hosts that cannot list their locales (shimapi19.c) */
+LCID rexsh_locale_at(int i) { return i >= 0 && i < (int)(sizeof REX_LCIDS / sizeof REX_LCIDS[0]) ? REX_LCIDS[i].lcid : 0; }
 
 /* The name of a locale: from the table - it has the script tags and the
  * names of locales this system has no data for (the language IDs in a

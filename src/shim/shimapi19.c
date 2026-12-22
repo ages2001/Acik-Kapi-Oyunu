@@ -60,19 +60,24 @@ REXAPI LONG WINAPI rex_InterlockedCompareExchange(LONG volatile *dst, LONG xchg,
     return (LONG)rexl_cas((long volatile *)dst, (long)xchg, (long)cmp);
 }
 
-/* EnumSystemLocalesA on NT 3.1: the locales that system can vouch for are
- * its own two (system and user default) */
+/* EnumSystemLocalesA on NT 3.1, which cannot list its locales: every one it
+ * has the data of (the C runtime looks a language up by its name that way) */
+LCID rexsh_locale_at(int i);                                /* shimapi2.c */
+BOOL WINAPI rex_IsValidLocale(LCID l, DWORD f);             /* shimapi166.c */
 REXAPI BOOL WINAPI rex_EnumSystemLocalesA(LOCALE_ENUMPROCA fn, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(LOCALE_ENUMPROCA, DWORD);
     P h = (P)host19("KERNEL32.DLL", "EnumSystemLocalesA");
-    char b[16]; LCID s, u;
+    static BYTE have[1024]; char b[16]; LCID l; int i;       /* 0: not asked yet, 1: there, 2: not */
     if (h) return h(fn, fl);
     if (!fn) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    s = GetSystemDefaultLCID(); u = GetUserDefaultLCID();
-    wsprintfA(b, "%08lx", (unsigned long)s);
-    if (!fn(b)) return TRUE;
-    if (u != s) { wsprintfA(b, "%08lx", (unsigned long)u); fn(b); }
+    for (i = 0; i < 1024 && (l = rexsh_locale_at(i)) != 0; i++) {
+        if (l < 0x400) continue;                             /* (languages without a country) */
+        if (!have[i]) have[i] = (BYTE)(rex_IsValidLocale(l, LCID_INSTALLED) ? 1 : 2);
+        if (have[i] != 1) continue;
+        wsprintfA(b, "%08lx", (unsigned long)l);
+        if (!fn(b)) break;
+    }
     return TRUE;
 }
 LCID rexsh_lcid_map(LCID lc);

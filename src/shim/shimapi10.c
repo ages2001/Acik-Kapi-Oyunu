@@ -12,8 +12,7 @@
  *             the current process) and STATUS_NOT_IMPLEMENTED otherwise
  *   kernel32  VerifyVersionInfoW + VerSetConditionMask, GlobalMemoryStatusEx,
  *             GetComputerNameExA, GetVolumePathNameW, Module32FirstW/NextW,
- *             ProcessIdToSessionId, RegisterWaitForSingleObject (a wait
- *             thread per registration) + UnregisterWait(Ex), ReplaceFileA,
+ *             ProcessIdToSessionId, ReplaceFileA,
  *             OpenThread, job objects (not available: callers fall back)
  *   advapi32  token / SID-string / service / trace calls of NT (no
  *             security on 9x: documented failures)
@@ -553,75 +552,7 @@ REXAPI BOOL WINAPI rex_ReplaceFileW(LPCWSTR replaced, LPCWSTR repl, LPCWSTR back
 /* ---- job objects: not available (callers treat failure as "no job") ---- */
 /* job objects: shimapi40.c */
 
-/* ---- RegisterWaitForSingleObject: one wait thread per registration ------ */
-typedef VOID (CALLBACK *RX10_WAITCB)(PVOID, BOOLEAN);
-typedef struct rx10_wait {
-    HANDLE obj, cancel, thread, done_ev; RX10_WAITCB cb; PVOID ctx; DWORD ms; ULONG flags;
-    volatile LONG refs;
-} RX10_WAIT;
-
-static void wait_release(RX10_WAIT *w)
-{
-    if (InterlockedDecrement((LONG *)&w->refs) == 0) {
-        CloseHandle(w->cancel);
-        if (w->thread) CloseHandle(w->thread);
-        HeapFree(GetProcessHeap(), 0, w);
-    }
-}
-
-static DWORD WINAPI wait_thread(LPVOID p)
-{
-    RX10_WAIT *w = (RX10_WAIT *)p; HANDLE hs[2];
-    hs[0] = w->cancel; hs[1] = w->obj;
-    for (;;) {
-        DWORD r = WaitForMultipleObjects(2, hs, FALSE, w->ms);
-        if (r == WAIT_OBJECT_0) break;                           /* unregistered */
-        if (r == WAIT_OBJECT_0 + 1 || r == WAIT_TIMEOUT) {
-            w->cb(w->ctx, (BOOLEAN)(r == WAIT_TIMEOUT));
-            if (w->flags & 0x8 /* WT_EXECUTEONLYONCE */) {
-                WaitForSingleObject(w->cancel, INFINITE);       /* until unregistered */
-                break;
-            }
-            continue;
-        }
-        break;                                                   /* failed wait */
-    }
-    wait_release(w);
-    return 0;
-}
-
-REXAPI BOOL WINAPI rex_RegisterWaitForSingleObject(PHANDLE out, HANDLE obj, RX10_WAITCB cb, PVOID ctx,
-                                                   ULONG ms, ULONG flags)
-{
-    RX10_WAIT *w; DWORD tid;
-    if (!out || !cb) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    w = (RX10_WAIT *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *w);
-    if (!w) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
-    w->obj = obj; w->cb = cb; w->ctx = ctx; w->ms = ms; w->flags = flags; w->refs = 2;
-    w->cancel = CreateEventA(NULL, TRUE, FALSE, NULL);
-    w->thread = w->cancel ? CreateThread(NULL, 0, wait_thread, w, 0, &tid) : NULL;
-    if (!w->thread) {
-        if (w->cancel) CloseHandle(w->cancel);
-        HeapFree(GetProcessHeap(), 0, w);
-        return FALSE;
-    }
-    *out = (HANDLE)w;
-    return TRUE;
-}
-
-REXAPI BOOL WINAPI rex_UnregisterWaitEx(HANDLE h, HANDLE done)
-{
-    RX10_WAIT *w = (RX10_WAIT *)h; HANDLE t = NULL;
-    if (!w) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    SetEvent(w->cancel);
-    if (done == INVALID_HANDLE_VALUE && w->thread && GetCurrentThread() != w->thread)
-        DuplicateHandle(GetCurrentProcess(), w->thread, GetCurrentProcess(), &t, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    wait_release(w);
-    if (t) { WaitForSingleObject(t, INFINITE); CloseHandle(t); }   /* wait for callbacks */
-    else if (done && done != INVALID_HANDLE_VALUE) SetEvent(done);
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_UnregisterWait(HANDLE h) { return rex_UnregisterWaitEx(h, NULL); }
+/* RegisterWaitForSingleObject, UnregisterWait(Ex): shimapi201.c */
 
 /* ======================================================================== */
 /*  advapi32 (no NT security model on 9x)                                   */
@@ -726,8 +657,7 @@ int rexsh_folder_fallback(int csidl, int create, char *out)
     case 0x25: case 0x29: return GetSystemDirectoryA(out, MAX_PATH) != 0; /* System  */
     case 0x14:                                                            /* Fonts   */
         if (!GetWindowsDirectoryA(out, MAX_PATH)) return 0;
-        lstrcatA(out, "\\FONTS");
-        if (GetFileAttributesA(out) == 0xFFFFFFFF) GetSystemDirectoryA(out, MAX_PATH);
+        lstrcatA(out, "\\FONTS");                     /* (NT 3.x: \SYSTEM is meant, shimapi90.c fonts90) */
         return 1;
     case 0x26: case 0x2a: case 0x2b: case 0x2c:                           /* Program Files, its Common Files */
         {   /* where the registry says (REXLDR writes it on NT 3.x): installers

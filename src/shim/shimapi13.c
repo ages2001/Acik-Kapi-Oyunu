@@ -21,7 +21,7 @@
  *             ConvertInterfaceLuidToNameW (no interface table)
  *   crypt32   the certificate-store enumeration OpenSSL's CAPI engine uses
  *             (no system store: empty results)
- *   ole32 / oleaut32 / propsys / user32: ProgIDFromCLSID, GetErrorInfo,
+ *   ole32 / oleaut32 / propsys / user32: ProgIDFromCLSID,
  *             VariantToString, GetUserObjectInformationW
  */
 #include <windows.h>
@@ -196,71 +196,7 @@ REXAPI BOOL WINAPI rex_GetComputerNameExW(int type, LPWSTR buf, LPDWORD n)
     *n = L;
     return TRUE;
 }
-/* PathCchSkipRoot: "C:\", "\\server\share\", "\\?\C:\" */
-REXAPI HRESULT WINAPI rex_PathCchSkipRoot(LPCWSTR p, LPCWSTR *end)
-{
-    typedef HRESULT (WINAPI *P)(LPCWSTR, LPCWSTR *);
-    P h = (P)host13("API-MS-WIN-CORE-PATH-L1-1-0.DLL", "PathCchSkipRoot");
-    LPCWSTR q = p;
-    if (h) return h(p, end);
-    if (!p || !end) return E_INVALIDARG;
-    if (q[0] == '\\' && q[1] == '\\' && q[2] == '?' && q[3] == '\\') q += 4;
-    if (((q[0] >= 'A' && q[0] <= 'Z') || (q[0] >= 'a' && q[0] <= 'z')) && q[1] == ':') {
-        q += 2;
-        if (*q == '\\') q++;
-        *end = q;
-        return S_OK;
-    }
-    if (q[0] == '\\' && q[1] == '\\') {
-        int parts = 0;
-        q += 2;
-        while (*q && parts < 2) { if (*q == '\\') parts++; q++; }
-        *end = q;
-        return S_OK;
-    }
-    if (q[0] == '\\') { *end = q + 1; return S_OK; }
-    return E_INVALIDARG;
-}
-REXAPI HRESULT WINAPI rex_PathCchCombineEx(LPWSTR out, SIZE_T cch, LPCWSTR a, LPCWSTR b, ULONG fl)
-{
-    typedef HRESULT (WINAPI *P)(LPWSTR, SIZE_T, LPCWSTR, LPCWSTR, ULONG);
-    P h = (P)host13("API-MS-WIN-CORE-PATH-L1-1-0.DLL", "PathCchCombineEx");
-    WCHAR tmp[2 * MAX_PATH + 2]; int n = 0, i;
-    LPCWSTR root;
-    (void)fl;
-    if (h) return h(out, cch, a, b, fl);
-    if (!out || !cch) return E_INVALIDARG;
-    if (b && (b[0] == '\\' || (b[0] && b[1] == ':') || rex_PathCchSkipRoot(b, &root) == S_OK)) a = NULL;  /* b is rooted */
-    if (a) for (i = 0; a[i] && n < 2 * MAX_PATH; i++) tmp[n++] = a[i];
-    if (n && tmp[n - 1] != '\\' && b && b[0]) tmp[n++] = '\\';
-    if (b) for (i = (n && b[0] == '\\') ? 1 : 0; b[i] && n < 2 * MAX_PATH; i++) tmp[n++] = b[i];
-    tmp[n] = 0;
-    /* fold "." and ".." */
-    {
-        WCHAR res[2 * MAX_PATH + 2]; int r = 0, k = 0;
-        LPCWSTR rt = tmp;
-        if (rex_PathCchSkipRoot(tmp, &rt) == S_OK) { for (; tmp + r < rt; r++) res[r] = tmp[r]; k = r; }
-        while (tmp[k]) {
-            int s = k, len;
-            while (tmp[k] && tmp[k] != '\\') k++;
-            len = k - s;
-            if (len == 1 && tmp[s] == '.') { }
-            else if (len == 2 && tmp[s] == '.' && tmp[s + 1] == '.') {
-                int lim = (int)(rt - tmp);
-                if (r > lim && res[r - 1] == '\\') r--;
-                while (r > lim && res[r - 1] != '\\') r--;
-            } else {
-                if (r && res[r - 1] != '\\') res[r++] = '\\';
-                memcpy(res + r, tmp + s, len * sizeof(WCHAR)); r += len;
-            }
-            if (tmp[k] == '\\') k++;
-        }
-        res[r] = 0;
-        if ((SIZE_T)r + 1 > cch) { out[0] = 0; return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER); }
-        memcpy(out, res, (r + 1) * sizeof(WCHAR));
-    }
-    return S_OK;
-}
+/* PathCchSkipRoot, PathCchCombineEx: shimapi203.c */
 HANDLE WINAPI rex_CreateWaitableTimerW(LPSECURITY_ATTRIBUTES sa, BOOL manual, LPCWSTR name);                          /* shimapi110.c */
 BOOL WINAPI rex_SetWaitableTimer(HANDLE h, const LARGE_INTEGER *due, LONG period, PVOID fn, PVOID arg, BOOL resume);
 REXAPI HANDLE WINAPI rex_CreateWaitableTimerExW(LPSECURITY_ATTRIBUTES sa, LPCWSTR name, DWORD fl, DWORD acc)
@@ -636,9 +572,6 @@ REXAPI BOOL WINAPI rex_CertGetEnhancedKeyUsage(PVOID c, DWORD f, PVOID u, LPDWOR
 REXAPI HRESULT WINAPI rex_ProgIDFromCLSID(REFCLSID c, LPWSTR *out)
 { typedef HRESULT (WINAPI *P)(REFCLSID, LPWSTR *); P h = (P)host13("OLE32.DLL", "ProgIDFromCLSID");
   if (h) return h(c, out); if (out) *out = NULL; return (HRESULT)0x80040154L; /* REGDB_E_CLASSNOTREG */ }
-REXAPI HRESULT WINAPI rex_GetErrorInfo(ULONG r, PVOID *pp)
-{ typedef HRESULT (WINAPI *P)(ULONG, PVOID *); P h = (P)host13("OLEAUT32.DLL", "GetErrorInfo");
-  if (h) return h(r, pp); if (pp) *pp = NULL; return S_FALSE; }
 REXAPI HRESULT WINAPI rex_VariantToString(const void *v, LPWSTR b, UINT n)
 { (void)v; if (b && n) b[0] = 0; return (HRESULT)0x80004001L; }
 REXAPI BOOL WINAPI rex_GetUserObjectInformationW(HANDLE o, int idx, PVOID info, DWORD len, LPDWORD need)

@@ -3,6 +3,8 @@
 #
 # d3d9
 Direct3DCreate9                          rxe_Direct3DCreate9
+# d3d8
+Direct3DCreate8                          rxe_Direct3DCreate8
 # dsound (its own ordinals: programs import DSOUND.DLL by number)
 DirectSoundCreate                        rxe_DirectSoundCreate @1
 DirectSoundEnumerateA                    rxe_DirectSoundEnumerateA @2
@@ -27,6 +29,13 @@ DirectInputCreateA                       rxe_DirectInputCreateA
 DirectInputCreateW                       rxe_DirectInputCreateW
 DirectInputCreateEx                      rxe_DirectInputCreateEx
 DirectInput8Create                       rxe_DirectInput8Create
+# dplayx, dplay
+DirectPlayCreate                         rxe_DirectPlayCreate
+DirectPlayEnumerateA                     rxe_DirectPlayEnumerateA
+DirectPlayEnumerateW                     rxe_DirectPlayEnumerateA
+DirectPlayEnumerate                      rxe_DirectPlayEnumerateA
+DirectPlayLobbyCreateA                   rxe_DirectPlayLobbyCreateA
+DirectPlayLobbyCreateW                   rxe_DirectPlayLobbyCreateW
 # COM classes
 DllGetClassObject                        rxe_DllGetClassObject
 DllCanUnloadNow                          rxe_DllCanUnloadNow
