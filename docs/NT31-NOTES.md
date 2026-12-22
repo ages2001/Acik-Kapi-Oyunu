@@ -122,7 +122,10 @@ them (they are in REXCORE's always-redirected set):
 | `WaitNamedPipe` for a pipe whose server has gone while a client still holds its end waits its full time - for ever with `NMPWAIT_WAIT_FOREVER` - although `CreateFile` says "file not found". Later systems say so at once. | Short waits with a look in between (`shimapi161.c`). |
 | No environment variables for the known folders (`ProgramFiles`, `APPDATA`, `ALLUSERSPROFILE`, ...). An installer's `%PROGRAMFILES%\...` stays as it is. | REXCORE sets the missing ones when a program starts. |
 | `CreateProcessAsUser` does not exist; before Windows XP it needs a token. | Without a token it is `CreateProcess`. |
-| Of the national language functions only `GetLocaleInfoW`, `GetDateFormatW`, `GetTimeFormatW`, `CompareStringW`, `LCMapStringW`, `FoldStringW` and `GetStringTypeW`. | The rest from these (`shimapi12.c`, `15`, `33`, `162`). |
+| Of the national language functions only `GetLocaleInfoW`, `GetDateFormatW`, `GetTimeFormatW`, `CompareStringW`, `LCMapStringW`, `FoldStringW` and `GetStringTypeW`. | The rest from these (`shimapi12.c`, `15`, `33`, `162`, `166`). A REXSHIM function that asked the system for an A form took every locale except US English for missing (`IsValidLocale`: Office 2007's Spanish proofing package was refused, 1623). |
+| `GetClipBox` answers `COMPLEXREGION` for every region that is not empty, a plain rectangle included. | Who wants to know asks the region itself: `GetClipRgn`, `GetRegionData` (`clip17` in `shimapi17.c`). |
+| `GetDIBits` of more than 64 KB with a negative height returns the bands of 64 KB in the wrong order (400 x 300 pixels of 32 bits begin with row 260). The writing functions are right. | Read bottom up and turned over (`shimapi17.c`). |
+| On a display of 16 or 256 colours each DIB transfer looks for the nearest colour of every pixel in CSRSS: 88 ms for `SetDIBits` of 400 x 300 pixels, and Office 2007's Setup spent half of its time with one moving highlight. | The stored form is asked of the display once, the colours are found in REXSHIM and the bytes travel raw: 9 ms. Drawing on 16, 24 and 32-bit sections does not pass through the display's colours any more (`DIBTEST`: the same pixels as a true-colour GDI). |
 | A symbol TrueType font whose `name` table has no platform 3 / encoding 0 entries is refused by `AddFontResource` (error 31). | `tools/mkmarlett.py` writes them; without a Marlett font arrows and check marks appear as "6", "a", "r". |
 
 How these were found: Dr. Watson's `DRWTSN32.LOG` (module list with load
@@ -170,6 +173,11 @@ ReactOS's `msi.dll`:
 * A function that is there but only fails is worse than none where a program
   looks it up at run time (`SetSecurityDescriptorControl`: HxDs.dll makes its
   data folder without it, but not when it fails).
+* A setup checks the files of its source by their contents.  REXLDR prepares
+  a program where it lies, so one started from the source (Office 2007's error
+  reporter) made Setup ask for its own `msvcr80.dll`.  A prepared file is the
+  original for whoever opens it for reading, copies or moves it
+  (`shimapi167.c`, probe `ORIGTEST`).
 * ReactOS's msi writes every property with its value into the setup
   program's log, those the package hides included - a product key too.
   REXLDR's copy of the DLL names the properties only.

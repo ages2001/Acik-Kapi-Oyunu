@@ -617,7 +617,7 @@ static int g_nloc = 0;
 static const char *local_exports(const char *dll)
 {
     char path[MAX_PATH]; int i;
-    if (rexl_api_set(dll)) return NULL;        /* API sets go to KERNEL32 */
+    { const char *h = rex_set_host(dll); if (h && !rex_stricmp(h, "KERNEL32.DLL")) return NULL; if (h) dll = h; }   /* API sets (rexdlls.h) */
     { const char *al = alias_of(dll); if (al) dll = al; }   /* runtime copy under an alias */
     for (i = 0; i < g_nloc; i++)
         if (rex_stricmp(g_loc[i].name, dll) == 0) return g_loc[i].ex;
@@ -697,9 +697,18 @@ static void patch_image(const char *file)
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         /* API sets (Windows 7+): every api-ms-win-core-* contract is served
-         * by KERNEL32 on older systems, the functions it lacks by REXSHIM
-         * (rexh_lacks checks api-set names against KERNEL32) */
-        if (nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+         * by KERNEL32 on older systems, a few others by ADVAPI32, OLE32 ...
+         * (rexdlls.h), the functions these lack by REXSHIM (rexh_lacks) */
+        if (nr < 128 - REX_SET_COUNT && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+            static char pat[REX_SET_COUNT][40];
+            for (d = 0; d < REX_SET_COUNT; d++) {
+                const char *h = REX_SETS[d][1], *al = alias_of(h); int k;
+                if (!rex_stricmp(h, "KERNEL32.DLL")) continue;
+                if (al) h = al;
+                else if (!app_has_dll(h)) for (k = 0; k < REX_MISSING_DLL_COUNT; k++) if (!rex_stricmp(h, REX_MISSING_DLLS[k][0])) h = REX_MISSING_DLLS[k][1];
+                rex_strlcpy(pat[d], REX_SETS[d][0], 39); lstrcatA(pat[d], "*");
+                ren[nr][0] = pat[d]; ren[nr][1] = h; nr++;
+            }
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
     }

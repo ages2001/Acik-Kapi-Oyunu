@@ -52,7 +52,13 @@ static FARPROC sys164(const char *dll, const char *fn)
 
 WRAP(HANDLE, INVALID_HANDLE_VALUE, W1, FindFirstChangeNotificationW, (LPCWSTR d, BOOL sub, DWORD fl), d, 0, "KERNEL32.DLL", (LPCWSTR, BOOL, DWORD), (x, sub, fl))
 WRAP(HANDLE, INVALID_HANDLE_VALUE, A1, FindFirstChangeNotificationA, (LPCSTR d, BOOL sub, DWORD fl), d, 0, "KERNEL32.DLL", (LPCSTR, BOOL, DWORD), (x, sub, fl))
-WRAP(HFILE, HFILE_ERROR, A1, _lopen, (LPCSTR f, int mode), f, 0, "KERNEL32.DLL", (LPCSTR, int), (x, mode))
+/* (read only: a file REX prepared in place as it was before, shimapi167.c) */
+const char *rexsh_orig_a(const char *p, char *out);
+REXAPI HFILE WINAPI rex__lopen(LPCSTR f, int mode)
+{
+    typedef HFILE (WINAPI *P)(LPCSTR, int); P p = (P)sys164("KERNEL32.DLL", "_lopen"); char o[PL]; A1(x, f, 0);
+    return p ? p((mode & 3) == OF_READ ? rexsh_orig_a(x, o) : x, mode) : HFILE_ERROR;
+}
 WRAP(HFILE, HFILE_ERROR, A1, _lcreat, (LPCSTR f, int attr), f, 1, "KERNEL32.DLL", (LPCSTR, int), (x, attr))
 WRAP(HFILE, HFILE_ERROR, A1, OpenFile, (LPCSTR f, LPOFSTRUCT o, UINT st), f, (st & OF_CREATE) != 0, "KERNEL32.DLL", (LPCSTR, LPOFSTRUCT, UINT), (x, o, st))
 
