@@ -717,6 +717,7 @@ static BOOL vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYT
     return TRUE;
 }
 
+int rexsh_diskctl(HANDLE h, DWORD code, BYTE *out, DWORD outlen, LPDWORD ret);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
@@ -727,6 +728,13 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         return FALSE;
     }
     ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov);
+    if (!ok && stor26() && code != IOCTL_STORAGE_QUERY_PROPERTY_26) {                /* the disk codes of Windows 2000 / XP (shimapi151.c) */
+        e = GetLastError();
+        r = rexsh_diskctl(h, code, (BYTE *)out, outlen, ret);
+        if (r > 0) return TRUE;
+        if (!r) SetLastError(e);
+        return FALSE;
+    }
     if (ok || code != IOCTL_STORAGE_QUERY_PROPERTY_26 || !stor26()) return ok;
     e = GetLastError();
     r = stor_query26(h, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
