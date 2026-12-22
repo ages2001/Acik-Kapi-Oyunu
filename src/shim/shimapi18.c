@@ -188,6 +188,43 @@ static RX18_FONT *font18(HDC dc)
     load18(f, dc);
     return f;
 }
+/* a bitmap font's characters: 1 there, 2 not (f->u2g is the table then) */
+static int raster18(RX18_FONT *f, HDC dc, WCHAR c)
+{
+    typedef BOOL (WINAPI *P)(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, const INT *);
+    P eto; HDC m; HBITMAP b; HGDIOBJ ob, of; BYTE a[2][32 * 4]; int k; RECT r; WCHAR t; WORD v = 1;
+    if (!f->u2g) f->u2g = (WORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 65536 * sizeof(WORD));
+    if (!f->u2g) return 1;
+    if (f->u2g[c]) return f->u2g[c] == 1;
+    eto = (P)p18("ExtTextOutW"); m = CreateCompatibleDC(NULL); b = CreateBitmap(32, 32, 1, 1, NULL);
+    if (eto && m && b) {
+        ob = SelectObject(m, b); of = SelectObject(m, GetCurrentObject(dc, OBJ_FONT));
+        SetRect(&r, 0, 0, 32, 32);
+        for (k = 0; k < 2; k++) {
+            t = k ? 0xFFFE : c;                         /* U+FFFE is no character: the font's default one is drawn */
+            memset(a[k], 0, sizeof a[k]);
+            eto(m, 0, 0, 2 /* ETO_OPAQUE */, &r, &t, 1, NULL);
+            GetBitmapBits(b, sizeof a[k], a[k]);
+        }
+        if (!memcmp(a[0], a[1], sizeof a[0])) v = 2;
+        SelectObject(m, of); SelectObject(m, ob);
+    }
+    if (b) DeleteObject(b);
+    if (m) DeleteDC(m);
+    f->u2g[c] = v;
+    return v == 1;
+}
+/* does the font of dc have this character? (shimapi148.c) */
+int rexsh_font_has(HDC dc, WCHAR c)
+{
+    RX18_FONT *f; int r = 1;
+    lock18();
+    f = font18(dc);
+    if (f) r = f->tt ? f->u2g[c] != 0 : raster18(f, dc, c);
+    unlock18();
+    return r;
+}
+
 /* glyph index -> the character to give GDI instead.  A font without a cmap
  * (raster / vector fonts) has no glyph indices: the value is kept as it is. */
 static WCHAR g2u18(RX18_FONT *f, WORD g)
@@ -242,10 +279,15 @@ REXAPI DWORD WINAPI rex_GetGlyphIndicesA(HDC dc, LPCSTR s, int n, LPWORD out, DW
 /* ------------------------------------------------------------------------ */
 /*  widths by glyph index (NT 3.x, NT 4.0, 95)                               */
 /* ------------------------------------------------------------------------ */
+int rexsh_fb_needed(HDC dc, const WCHAR *s, int n);                /* shimapi148.c: characters from another font */
+int rexsh_fb_char(HDC dc, WCHAR c, int *w, ABC *abc);
+int rexsh_fb_ansi(HDC dc, LPCSTR s, int n, WCHAR **w, int *wn);
+BOOL rexsh_fb_out(HDC dc, int x, int y, UINT opt, const RECT *rc, const WCHAR *s, UINT n, const INT *dx);
 static BOOL width18(HDC dc, WCHAR c, int *w)
 {
     typedef BOOL (WINAPI *P)(HDC, UINT, UINT, LPINT);
     static P f32, fw;
+    if (rexsh_fb_char(dc, c, w, NULL)) return TRUE;
     if (!f32) f32 = (P)p18("GetCharWidth32W");
     if (!fw) fw = (P)p18("GetCharWidthW");
     if (f32 && f32(dc, c, c, w)) return TRUE;
@@ -275,6 +317,7 @@ REXAPI BOOL WINAPI rex_GetCharABCWidthsI(HDC dc, UINT first, UINT n, LPWORD gi, 
     if (!abc) return FALSE;
     for (i = 0; i < n; i++) {
         WCHAR c = rexsh_glyph_char(dc, (WORD)(gi ? gi[i] : first + i));
+        if (rexsh_fb_char(dc, c, NULL, &abc[i])) continue;
         if (!aw || !aw(dc, c, c, &abc[i])) {            /* not a TrueType font: the plain width */
             int w = 0;
             width18(dc, c, &w);
@@ -283,6 +326,7 @@ REXAPI BOOL WINAPI rex_GetCharABCWidthsI(HDC dc, UINT first, UINT n, LPWORD gi, 
     }
     return TRUE;
 }
+BOOL WINAPI rex_GetTextExtentPoint32W(HDC dc, LPCWSTR s, int n, LPSIZE z);      /* shimapi148.c */
 REXAPI BOOL WINAPI rex_GetTextExtentPointI(HDC dc, LPWORD gi, int n, LPSIZE sz)
 {
     typedef BOOL (WINAPI *P)(HDC, LPWORD, int, LPSIZE);
@@ -297,7 +341,7 @@ REXAPI BOOL WINAPI rex_GetTextExtentPointI(HDC dc, LPWORD gi, int n, LPSIZE sz)
     if (n > 256) b = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR));
     if (!b) return FALSE;
     for (i = 0; i < n; i++) b[i] = rexsh_glyph_char(dc, gi[i]);
-    ok = ew(dc, b, n, sz);
+    ok = rexsh_fb_needed(dc, b, n) ? rex_GetTextExtentPoint32W(dc, b, n, sz) : ew(dc, b, n, sz);
     if (b != w) HeapFree(GetProcessHeap(), 0, b);
     return ok;
 }
@@ -324,7 +368,8 @@ static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WOR
     for (i = 0; i < n; i++) b[i] = g2u18(ft, g[i]);
     unlock18();
     d = rexsh_dib_pre(dc);
-    ok = f(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
+    if (rexsh_fb_needed(dc, b, (int)n)) ok = rexsh_fb_out(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
+    else ok = f(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
     rexsh_dib_post(d);
     if (b != w) HeapFree(GetProcessHeap(), 0, b);
     return ok;
@@ -371,7 +416,8 @@ REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *r
         opt &= RX_ETO_KNOWN_NT3;           /* ETO_RTLREADING, ETO_PDY, ... are later additions */
     }
     d = rexsh_dib_pre(dc);
-    ok = f(dc, x, y, opt, rc, s, n, dx);
+    if (s && n && n < 65536 && rexsh_fb_needed(dc, s, (int)n)) ok = rexsh_fb_out(dc, x, y, opt, rc, s, n, dx);
+    else ok = f(dc, x, y, opt, rc, s, n, dx);
     rexsh_dib_post(d);
     return ok;
 }
@@ -387,7 +433,10 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
         opt &= RX_ETO_KNOWN_NT3;
     }
     d = rexsh_dib_pre(dc);
-    ok = f(dc, x, y, opt, rc, s, n, dx);
+    {   WCHAR *w; int wn;
+        if (s && n && n < 65536 && rexsh_fb_ansi(dc, s, (int)n, &w, &wn)) { ok = rexsh_fb_out(dc, x, y, opt, rc, w, (UINT)wn, dx); HeapFree(GetProcessHeap(), 0, w); }
+        else ok = f(dc, x, y, opt, rc, s, n, dx);
+    }
     rexsh_dib_post(d);
     return ok;
 }

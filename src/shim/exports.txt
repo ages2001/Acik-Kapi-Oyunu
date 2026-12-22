@@ -2340,6 +2340,16 @@ ExtractIconW                             rex_ExtractIconW
 # shimapi22.c: SendDlgItemMessage as SendMessage
 SendDlgItemMessageA                      rex_SendDlgItemMessageA
 SendDlgItemMessageW                      rex_SendDlgItemMessageW
+# shimapi148.c: a character the font lacks from another font
+GetTextExtentPoint32W                    rex_GetTextExtentPoint32W
+GetTextExtentPoint32A                    rex_GetTextExtentPoint32A
+GetTextExtentPointW                      rex_GetTextExtentPointW
+GetTextExtentPointA                      rex_GetTextExtentPointA
+GetTextExtentExPointW                    rex_GetTextExtentExPointW
+GetTextExtentExPointA                    rex_GetTextExtentExPointA
+GetCharWidth32W                          rex_GetCharWidth32W
+GetCharWidthW                            rex_GetCharWidthW
+GetCharABCWidthsW                        rex_GetCharABCWidthsW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -127,6 +127,18 @@ static int rexh_fontsub(const char *fn)
     return !lstrcmpA(fn, "EnumFontFamiliesW");
 }
 
+/* text with characters the font lacks, taken from another font: NT 3.x
+ * (src/shim/shimapi148.c) */
+static int rexh_fback(const char *fn)
+{
+    static const char *const n[] = { "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA",
+                                     "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA" };
+    DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
+    return 0;
+}
+
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
  * hidden prefixes) and the answer to WM_NOTIFYFORMAT: USER32 of NT 3.1 / 3.5
  * has neither, the common controls need both (src/shim/shimapi22.c). */
@@ -669,6 +681,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
+    if (fn[0] != '#' && rexh_fback(fn)) return 1;
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;

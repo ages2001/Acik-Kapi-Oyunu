@@ -644,6 +644,8 @@ static const char *const REX_SHIM_APIS[] = {
     "CreateIconFromResource", "ExtractIconA", "ExtractIconW",
     /* batch 22: SendDlgItemMessage as SendMessage */
     "SendDlgItemMessageA", "SendDlgItemMessageW",
+    /* batch 148: a character the font lacks from another font */
+    "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA", "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

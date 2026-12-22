@@ -902,8 +902,32 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
 
 /* gdi32: one destination DC */
 W6("GDI32.DLL", PatBlt)
-W5("GDI32.DLL", TextOutA)
-W5("GDI32.DLL", TextOutW)
+/* TextOut: characters the font lacks come from another one (shimapi148.c) */
+int rexsh_fb_needed(HDC dc, const WCHAR *s, int n);
+int rexsh_fb_ansi(HDC dc, LPCSTR s, int n, WCHAR **w, int *wn);
+BOOL rexsh_fb_out(HDC dc, int x, int y, UINT opt, const RECT *rc, const WCHAR *s, UINT n, const INT *dx);
+REXAPI BOOL WINAPI rex_TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)
+{
+    static FARPROC f; RX17_DIB *d; BOOL r;
+    if (!f) f = p17("GDI32.DLL", "TextOutW");
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    d = pre17(dc, NULL);
+    if (n > 0 && rexsh_fb_needed(dc, s, n)) r = rexsh_fb_out(dc, x, y, 0, NULL, s, (UINT)n, NULL);
+    else r = ((BOOL (WINAPI *)(HDC, int, int, LPCWSTR, int))f)(dc, x, y, s, n);
+    post17(d);
+    return r;
+}
+REXAPI BOOL WINAPI rex_TextOutA(HDC dc, int x, int y, LPCSTR s, int n)
+{
+    static FARPROC f; RX17_DIB *d; BOOL r; WCHAR *w; int wn;
+    if (!f) f = p17("GDI32.DLL", "TextOutA");
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    d = pre17(dc, NULL);
+    if (rexsh_fb_ansi(dc, s, n, &w, &wn)) { r = rexsh_fb_out(dc, x, y, 0, NULL, w, (UINT)wn, NULL); HeapFree(GetProcessHeap(), 0, w); }
+    else r = ((BOOL (WINAPI *)(HDC, int, int, LPCSTR, int))f)(dc, x, y, s, n);
+    post17(d);
+    return r;
+}
 /* ExtTextOutA / ExtTextOutW: shimapi18.c (they also translate glyph indices) */
 W3("GDI32.DLL", LineTo)
 W3("GDI32.DLL", Polyline)
@@ -1118,6 +1142,7 @@ static const char *const g_dibsync[] = {
 int rexsh_glyph_override(const char *name);
 int rexsh_metrics_override(const char *name);
 int rexsh_text_override(const char *name);
+int rexsh_fback_override(const char *name);
 int rexsh_spi_override(const char *name);
 int rexsh_res_override(const char *name);
 /* FillRect with a system colour index + 1 as brush: does the host translate
@@ -1181,6 +1206,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_glyph_override(name)) return TRUE;          /* shimapi18.c */
     if (rexsh_metrics_override(name)) return TRUE;        /* shimapi19.c */
     if (rexsh_text_override(name)) return TRUE;           /* shimapi22.c */
+    if (rexsh_fback_override(name)) return TRUE;          /* shimapi148.c: characters from another font */
     if (rexsh_fontsub_override(name)) return TRUE;        /* shimapi108.c */
     if (rexsh_spi_override(name)) return TRUE;            /* shimapi23.c */
     if (rexsh_res_override(name)) return TRUE;            /* shimapi25.c */
