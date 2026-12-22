@@ -232,6 +232,12 @@ ReactOS's `msi.dll`:
   each patch is for and gives up without it.  It is answered from the patch's
   and its transforms' summary information (`shimapi172.c`, probe `MSPXML`).
 
+* `<Windows>\winsxs`, the store of side-by-side assemblies, with its folders
+  `manifests` and `policies` does not exist.  SXS.DLL copies into it without
+  making it, and Windows Installer gives the package up (Office 2007 after its
+  last file).  `CopyFile` makes the folders when something is to be stored
+  there (`winsxs26` in `shimapi26.c`, probe `SXSTEST`).
+
 ### Every GDI call goes to another process
 
 GDI32 sends each call to CSRSS and waits (an LPC message, two changes of the
@@ -244,7 +250,9 @@ address space).  What costs nothing on later systems can take the machine:
   of Office 2007's Setup) takes two thirds of the processor from the
   installation behind it.  Measured in one run: three packages in 35 minutes
   with the window in sight, five in five minutes once Program Manager covered
-  it.
+  it.  Half of the drawing was `AlphaBlend` onto a back buffer of the display's
+  own 16 colours, which went through CSRSS as a whole each time; sections of 16
+  and 256 colours are drawn on in place now (`shimapi17.c`, `DIBTEST ... few`).
 
 ### Two volumes on the second disk
 
