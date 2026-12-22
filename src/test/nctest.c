@@ -213,7 +213,7 @@ static void local(void)
 static SOCKET dial(const char *proxy, const char *host)
 {
     SOCKET s; struct sockaddr_in a; char h[200], b[600]; char *c; int n, r;
-    lstrcpynA(h, proxy, sizeof h); c = strchr(h, ':'); if (!c) return INVALID_SOCKET; *c++ = 0;
+    strncpy(h, proxy, sizeof h - 1); h[sizeof h - 1] = 0; c = strchr(h, ':'); if (!c) return INVALID_SOCKET; *c++ = 0;
     memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons((u_short)atoi(c)); a.sin_addr.s_addr = inet_addr(h);
     s = socket(AF_INET, SOCK_STREAM, 0);
     if (s == INVALID_SOCKET || connect(s, (struct sockaddr *)&a, sizeof a)) { say("  no connection to the proxy: %d\n", WSAGetLastError()); return INVALID_SOCKET; }
