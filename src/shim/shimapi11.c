@@ -1409,10 +1409,39 @@ static BOOL WINAPI impl11_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh,
     return TRUE;
 }
 void *rexsh_dib_pre(HDC dc); void rexsh_dib_post(void *d);          /* shimapi17.c */
+int rexsh_dib_emul(void);
+int rexsh_dib_direct(HDC dc, RECT *c, BYTE **bits, int *h, DWORD *stride, int *topdown);
+/* gradients across (mode 0) and down (1) on a 32-bit section of REXSHIM's: each pixel in its colour.  0 = not done */
+static int grad_section11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh, ULONG nm, ULONG mode)
+{
+    RECT c, r; BYTE *bits; int H, td, x, y; DWORD st; ULONG i;
+    if (mode > 1 || !v || !mesh || !rexsh_dib_emul() || !rexsh_dib_direct(dc, &c, &bits, &H, &st, &td)) return 0;
+    for (i = 0; i < nm; i++) {
+        const RX_TRIV *a, *b; LONG span, k0;
+        if (mesh[2 * i] >= nv || mesh[2 * i + 1] >= nv) return 0;
+        a = v + mesh[2 * i]; b = v + mesh[2 * i + 1];
+        if (mode ? a->y > b->y : a->x > b->x) { const RX_TRIV *t = a; a = b; b = t; }
+        r.left = a->x < b->x ? a->x : b->x; r.right = a->x < b->x ? b->x : a->x; r.top = a->y < b->y ? a->y : b->y; r.bottom = a->y < b->y ? b->y : a->y;
+        span = mode ? r.bottom - r.top : r.right - r.left; k0 = mode ? r.top : r.left;
+        if (!IntersectRect(&r, &r, &c)) continue;
+#define MIX11(f, k) (((DWORD)(((double)a->f * (span - (k)) + (double)b->f * (k)) / span) >> 8) & 255)
+#define COL11(k) (MIX11(r, k) << 16 | MIX11(g, k) << 8 | MIX11(b, k))
+#define ROW11(y) ((DWORD *)(bits + (long)st * (td ? (y) : H - 1 - (y))))
+        if (mode) for (y = r.top; y < r.bottom; y++) { DWORD *o = ROW11(y), q = COL11(y - k0); for (x = r.left; x < r.right; x++) o[x] = q; }
+        else {
+            DWORD *o = ROW11(r.top);
+            for (x = r.left; x < r.right; x++) o[x] = COL11(x - k0);
+            for (y = r.top + 1; y < r.bottom; y++) memcpy(ROW11(y) + r.left, o + r.left, (size_t)(r.right - r.left) * 4);
+        }
+    }
+    return 1;
+}
 REXAPI BOOL WINAPI rex_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh, ULONG nm, ULONG mode)
 {
-    void *p17 = rexsh_dib_pre(dc);
-    BOOL r17 = impl11_GradientFill(dc, v, nv, mesh, nm, mode);
+    void *p17; BOOL r17;
+    if (grad_section11(dc, v, nv, (const ULONG *)mesh, nm, mode)) return TRUE;
+    p17 = rexsh_dib_pre(dc);
+    r17 = impl11_GradientFill(dc, v, nv, mesh, nm, mode);
     rexsh_dib_post(p17);
     return r17;
 }

@@ -60,7 +60,13 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap"
+        "CreateCompatibleBitmap",
+        "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
+        "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
+        "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
+        "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn",
+        "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath",
+        "SetMetaRgn", "RestoreDC"
     };
     static int need = -1; int i;
     if (need < 0) {

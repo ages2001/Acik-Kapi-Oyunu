@@ -9,7 +9,8 @@ copies on are counted again, so the first one matters."""
 import sys
 import numpy as np
 W, H, TOL = 100, 80, 2; R = 2 + W * H * 4
-NAME = ['own pixels', 'BitBlt', 'BitBlt', 'AlphaBlend', 'AlphaBlend', 'picture', 'picture', 'FillRect', 'clipping', 'Get/SetDIBits']
+NAME = ['own pixels', 'BitBlt', 'BitBlt', 'AlphaBlend', 'AlphaBlend', 'picture', 'picture', 'FillRect', 'clipping', 'Get/SetDIBits',
+        'PatBlt', 'ExtTextOut opaque', 'single pixels', 'origin', 'Save/RestoreDC', 'picture of few bits', 'AND/OR/XOR', 'gradient or raw bytes']
 a, b = (np.fromfile(f, np.uint8) for f in sys.argv[1:3]); n = min(len(a), len(b)) // R; bad = []; worst = 0; cnt = [0, 0]
 for i in range(n):
     x, y = a[i * R:(i + 1) * R], b[i * R:(i + 1) * R]; e = np.abs(x[2:].astype(int) - y[2:].astype(int)); c = W * H * 3

@@ -196,12 +196,13 @@ static void mul27(const XFORM *a, const XFORM *b, XFORM *r)
     *r = t;
 }
 
+void rexsh_dc_changed(void);                             /* shimapi17.c: DIB sections on NT 3.1 look at the DC again */
 REXAPI BOOL WINAPI rex_SetWorldTransform(HDC dc, const XFORM *x)
 {
     typedef BOOL (WINAPI *P)(HDC, const XFORM *);
     P h = (P)host27("SetWorldTransform");
     if (!is9x27()) {
-        if (h) return h(dc, x);
+        if (h) { BOOL r = h(dc, x); rexsh_dc_changed(); return r; }
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE;
     }
     return set27(dc, x);
@@ -226,7 +227,7 @@ REXAPI BOOL WINAPI rex_ModifyWorldTransform(HDC dc, const XFORM *x, DWORD mode)
     P h = (P)host27("ModifyWorldTransform");
     XFORM cur, n;
     if (!is9x27()) {
-        if (h) return h(dc, x, mode);
+        if (h) { BOOL r = h(dc, x, mode); rexsh_dc_changed(); return r; }
         SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE;
     }
     if (mode == MWT_IDENTITY) {

@@ -872,6 +872,8 @@ static const char *const REX_SHIM_APIS[] = {
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 114: work items, timer queues, SetLayeredWindowAttributes, small ends of ntdll, shlwapi and tracing */
     "CreateTimerQueue", "DeleteTimerQueue", "DeleteTimerQueueEx", "ChangeTimerQueueTimer", "CancelTimerQueueTimer", "DbgPrintEx", "vDbgPrintEx", "RtlInitializeSListHead", "RtlInterlockedPushEntrySList", "RtlInterlockedPopEntrySList", "RtlInterlockedFlushSList", "RtlQueryDepthSList", "RtlFirstEntrySList", "NtYieldExecution", "ZwYieldExecution", "NtSetSystemInformation", "ZwSetSystemInformation", "DelayLoadFailureHook", "TraceMessage", "TraceMessageVa", "GdiEntry13", "UrlIsW", "UrlIsA", "UrlIsOpaqueW", "UrlIsOpaqueA", "UrlIsNoHistoryW", "UrlIsNoHistoryA", "SetLayeredWindowAttributes",
+    /* batch 17: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC */
+    "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

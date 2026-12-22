@@ -3385,6 +3385,33 @@ UrlIsOpaqueA                             rex_UrlIsOpaqueA
 UrlIsNoHistoryW                          rex_UrlIsNoHistoryW
 UrlIsNoHistoryA                          rex_UrlIsNoHistoryA
 SetLayeredWindowAttributes               rex_SetLayeredWindowAttributes
+# shimapi17.c: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC
+SetPixelV                                rex_SetPixelV
+PolyDraw                                 rex_PolyDraw
+PolyTextOutA                             rex_PolyTextOutA
+PolyTextOutW                             rex_PolyTextOutW
+ArcTo                                    rex_ArcTo
+AngleArc                                 rex_AngleArc
+PlayMetaFile                             rex_PlayMetaFile
+PlayEnhMetaFile                          rex_PlayEnhMetaFile
+PlayMetaFileRecord                       rex_PlayMetaFileRecord
+PlayEnhMetaFileRecord                    rex_PlayEnhMetaFileRecord
+GetBitmapBits                            rex_GetBitmapBits
+SetBitmapBits                            rex_SetBitmapBits
+CreatePatternBrush                       rex_CreatePatternBrush
+SetMapMode                               rex_SetMapMode
+SetWindowOrgEx                           rex_SetWindowOrgEx
+SetViewportOrgEx                         rex_SetViewportOrgEx
+OffsetWindowOrgEx                        rex_OffsetWindowOrgEx
+OffsetViewportOrgEx                      rex_OffsetViewportOrgEx
+SelectClipRgn                            rex_SelectClipRgn
+ExtSelectClipRgn                         rex_ExtSelectClipRgn
+IntersectClipRect                        rex_IntersectClipRect
+ExcludeClipRect                          rex_ExcludeClipRect
+OffsetClipRgn                            rex_OffsetClipRgn
+SelectClipPath                           rex_SelectClipPath
+SetMetaRgn                               rex_SetMetaRgn
+RestoreDC                                rex_RestoreDC
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
