@@ -82,9 +82,7 @@ REXAPI LONG WINAPI rex_NtLockFile(HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOS
 REXAPI LONG WINAPI rex_NtUnlockFile(HANDLE h, IOSB244 *io, LARGE_INTEGER *off, LARGE_INTEGER *len, ULONG key)
 { LONG s; (void)key; if (!off || !len) return S_PARAM244; s = ok244(UnlockFile(h, off->LowPart, (DWORD)off->HighPart, len->LowPart, (DWORD)len->HighPart)); if (io) { io->Status = s; io->Information = 0; } return s; }
 
-/* ---- access tokens: none ------------------------------------------------------------- */
-REXAPI LONG WINAPI rex_NtOpenProcessToken(HANDLE p, DWORD acc, HANDLE *t) { (void)p; (void)acc; if (t) *t = NULL; return S_NOTIMPL244; }
-REXAPI LONG WINAPI rex_NtOpenThreadToken(HANDLE th, DWORD acc, BOOLEAN self, HANDLE *t) { (void)th; (void)acc; (void)self; if (t) *t = NULL; return S_NOTOKEN244; }
+/* ---- access tokens: none (NtOpenProcessToken, NtOpenThreadToken: shimapi64.c) ------------------------------------------------------------- */
 REXAPI LONG WINAPI rex_NtAdjustPrivilegesToken(HANDLE t, BOOLEAN off, PVOID n, ULONG cb, PVOID o, PULONG need) { (void)t; (void)off; (void)n; (void)cb; (void)o; if (need) *need = 0; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_NtQueryInformationToken(HANDLE t, ULONG c, PVOID b, ULONG n, PULONG need) { (void)t; (void)c; (void)b; (void)n; if (need) *need = 0; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_NtSetInformationToken(HANDLE t, ULONG c, PVOID b, ULONG n) { (void)t; (void)c; (void)b; (void)n; return S_NOTIMPL244; }

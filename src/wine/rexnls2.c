@@ -150,7 +150,12 @@ DWORD WINAPI nls_GetEnvironmentVariableW( LPCWSTR n, LPWSTR b, DWORD l ) { (void
 int WINAPI nls_LoadStringW( HINSTANCE h, UINT id, LPWSTR b, int n ) { (void)h; (void)id; (void)b; (void)n; return 0; }
 
 NTSTATUS WINAPI nls_Unmap( HANDLE p, PVOID a ) { (void)p; (void)a; return 0; }                                              /* (a table two threads loaded at once: it is a resource) */
-NTSTATUS WINAPI nls_DefaultLocale( BOOLEAN user, LCID *l ) { *l = user ? GetUserDefaultLCID() : GetSystemDefaultLCID(); return 0; }
+/* asked at run time: the import library's own stub would be a second GetUserDefaultLCID in this DLL */
+NTSTATUS WINAPI nls_DefaultLocale( BOOLEAN user, LCID *l )
+{
+    LCID (WINAPI *f)(void) = (void *)GetProcAddress( GetModuleHandleA( "KERNEL32.DLL" ), user ? "GetUserDefaultLCID" : "GetSystemDefaultLCID" );
+    *l = f ? f() : 0x409; return 0;
+}
 int rn_dbg_level = 0;                                                        /* no trace: REXSHIM's does that */
 int rn_dbg_printf( const char *f, ... ) { (void)f; return 0; }
 const char *rn_dbgstr_guid( const GUID *g ) { (void)g; return ""; }

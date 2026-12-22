@@ -28,10 +28,14 @@ DWORD rexsh_token_rights(DWORD acc)
 REXAPI LONG WINAPI rex_NtOpenProcessToken(HANDLE p, DWORD acc, PHANDLE t)
 {
     typedef LONG (WINAPI *P)(HANDLE, DWORD, PHANDLE); P f = (P)rexl_proc("NTDLL.DLL", "NtOpenProcessToken");
-    return f ? f(p, rexsh_token_rights(acc), t) : (LONG)0xC0000002L;
+    if (f) return f(p, rexsh_token_rights(acc), t);
+    if (t) *t = NULL;                            /* Windows 95/98/ME have none */
+    return (LONG)0xC0000002L;
 }
 REXAPI LONG WINAPI rex_NtOpenThreadToken(HANDLE th, DWORD acc, BOOLEAN self, PHANDLE t)
 {
     typedef LONG (WINAPI *P)(HANDLE, DWORD, BOOLEAN, PHANDLE); P f = (P)rexl_proc("NTDLL.DLL", "NtOpenThreadToken");
-    return f ? f(th, rexsh_token_rights(acc), self, t) : (LONG)0xC0000002L;
+    if (f) return f(th, rexsh_token_rights(acc), self, t);
+    if (t) *t = NULL;
+    return (LONG)0xC000007CL;                    /* STATUS_NO_TOKEN */
 }
