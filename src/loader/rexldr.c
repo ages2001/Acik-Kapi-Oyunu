@@ -594,11 +594,24 @@ static int same_size(const char *a, const char *b)
     if (g != INVALID_HANDLE_VALUE) FindClose(g);
     return r;
 }
+/* One run of REXLDR looks at a folder once.  Every DLL that loads with the file
+ * being prepared asks for the same runtime beside it again (measured on NT 3.1
+ * with Office 2007's Setup: the DLL of a custom action imports thirteen others,
+ * each of them went through the list of forty runtime DLLs - ten seconds, the
+ * file itself took three).  1: name was there before in this run */
+static int once(char (*done)[MAX_PATH], int max, int *n, const char *name)
+{
+    int i;
+    for (i = 0; i < *n; i++) if (!rex_stricmp(done[i], name)) return 1;
+    if (*n < max) rex_strlcpy(done[(*n)++], name, MAX_PATH);
+    return 0;
+}
 static void deploy(const char *instdir, const char *dir, const char *name)
 {
-    char s[MAX_PATH], d[MAX_PATH];
+    static char done[48][MAX_PATH]; static int ndone; char s[MAX_PATH], d[MAX_PATH];
     rex_path_join(instdir, name, s, MAX_PATH);
     rex_path_join(dir, name, d, MAX_PATH);
+    if (once(done, 48, &ndone, d)) return;
     if (rex_stricmp(s, d) == 0 || GetFileAttributesA(s) == 0xFFFFFFFF) return;
     /* (a copy prepared like a program's DLL by an earlier RetroExtender, see
      * rex_runtime(): newer than the original, but replaced) */
@@ -920,11 +933,29 @@ static void store_put(const char *d, const char *cf)     /* not when the drive i
     if (g_store_move && MoveFileA(d, cf)) return;
     if (!CopyFileA(d, t, FALSE) || !MoveFileA(t, cf)) DeleteFileA(t);      /* (another REXLDR may have been quicker) */
 }
+/* What the system has of the n-th DLL of ROSRT.INI's list: asked once for all
+ * files of a run.  1: the runtime's is to be used; *old: the system has one,
+ * too old */
+static int rosrt_use(int n, const char *k, const char *rini, int *old)
+{
+    static struct { char asked, use, old; } q[128]; char need[128]; HMODULE m; int use;
+    if (n < 128 && q[n].asked) { *old = q[n].old; return q[n].use; }
+    ini_str("copy", k, "", need, sizeof need, rini);
+    m = GetModuleHandleA(k);
+    if (!m) m = rexh_probe_load(k, 1);
+    use = !m || (need[0] && !GetProcAddress(m, need));
+    *old = m != NULL;
+    if (m && !GetModuleHandleA(k)) FreeLibrary(m);
+    if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
+    return use;
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
+    static char done[32][MAX_PATH]; static int ndone;
+    if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1; long nk, ik;
+        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -934,8 +965,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         /* never into ROSRT\ itself: the originals there stay as shipped (measured:
          * MSIEXEC prepared in that folder patched them, and the next program got
          * an OLE32 that wanted RXRPCRT4.DLL, which nobody had copied) */
-        if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
-            GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
+        if (rex_stricmp(dir, rdir) && (keys[0] || (GetFileAttributesA(rini) != 0xFFFFFFFF && GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)))) {
             nset = file ? rosrt_need(file, dir, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
@@ -947,14 +977,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (nk = 0, k = keys; *k; k += lstrlenA(k) + 1) nk++;
             for (ik = 0, k = keys; *k; k += lstrlenA(k) + 1, ik++) {
-                char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
-                ini_str("copy", k, "", need, sizeof need, rini);
-                m = GetModuleHandleA(k);
-                if (!m) m = rexh_probe_load(k, 1);
-                use = !m || (need[0] && !GetProcAddress(m, need));
-                old = m != NULL;
-                if (m && !GetModuleHandleA(k)) FreeLibrary(m);
-                if (!use) continue;
+                char s[MAX_PATH], d[MAX_PATH], dn[16]; int old, nal = g_nal;
+                if (!rosrt_use((int)ik, k, rini, &old)) continue;
                 rex_strlcpy(dn, k, sizeof dn);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one

@@ -464,7 +464,34 @@ static BOOL moved26(BOOL r, const WCHAR *a, const WCHAR *b, const WCHAR *d, DWOR
 }
 REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { BOOL r; PW(a, s); NW(b, d); r = moved26(MoveFileW(a_, b_), a_, b_, d, 0); if (r) rexsh_cpl_put(b_); return r; }
 REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { BOOL r; PW(a, s); NW(b, d); r = moved26(MoveFileExW(a_, b_, fl), a_, b_, d, fl); if (r && !(fl & 4)) rexsh_cpl_put(b_); return r; }
-REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail) { BOOL r; WCHAR o26[MAX_PATH * 2]; PW(a, s); NW(b, d); r = CopyFileW(old26() ? rexsh_orig_w(a_, o26) : a_, b_, fail); MADE26(r, b_); if (r) rexsh_cpl_put(b_); return r; }
+/* The store of side-by-side assemblies, <Windows>\winsxs with its folders
+ * manifests and policies, is there on every system since Windows XP, and SXS.DLL
+ * copies into it without making it: Windows Installer could not install the
+ * assemblies of Visual C++ 2005 and gave up (measured on NT 3.1: Office 2007,
+ * after its last file).  It is made when something is to be stored there. */
+static int winsxs26(LPCWSTR d)
+{
+    static const WCHAR S[] = { '\\','w','i','n','s','x','s','\\',0 }; WCHAR p[MAX_PATH]; int n = (int)GetWindowsDirectoryW(p, MAX_PATH), i, k, made = 0;
+    if (n <= 0 || n > MAX_PATH - 10 || !d || lstrlenW(d) >= MAX_PATH) return 0;
+    for (i = 0; i < n + 8; i++) {
+        WCHAR a = d[i], b = i < n ? p[i] : S[i - n];
+        if (!a) return 0;
+        if (a != b && (WCHAR)(DWORD_PTR)CharUpperW((LPWSTR)(DWORD_PTR)a) != (WCHAR)(DWORD_PTR)CharUpperW((LPWSTR)(DWORD_PTR)b)) return 0;
+    }
+    lstrcpyW(p, d);
+    for (k = n + 7; p[k]; k++) if (p[k] == '\\') { p[k] = 0; if (rex_CreateDirectoryW(p, NULL)) made = 1; p[k] = '\\'; }
+    return made;
+}
+REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail)
+{
+    BOOL r; DWORD e; WCHAR o26[MAX_PATH * 2]; PW(a, s); NW(b, d);
+    r = CopyFileW(old26() ? rexsh_orig_w(a_, o26) : a_, b_, fail); e = GetLastError();
+    MADE26(r, b_);
+    if (r) { rexsh_cpl_put(b_); return r; }
+    if (e == ERROR_PATH_NOT_FOUND && winsxs26(d)) return rex_CopyFileW(s, d, fail);
+    SetLastError(e);
+    return r;
+}
 #define WIDE26(w, a) (rexsh_lfn_active() && (a) && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH * 2))
 REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 {
