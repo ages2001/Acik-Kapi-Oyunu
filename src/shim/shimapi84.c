@@ -16,6 +16,11 @@
  * SF_TEXT | SF_UNICODE, which every RichEdit takes (RichEdit 2.0 ignores
  * SF_USECODEPAGE; measured on NT 3.51).  Without the mark the bytes read are
  * handed to the control first and the rest comes from the program as before.
+ *
+ * EM_SETTEXTEX with code page 65001 (UTF-8), which Rufus's About window uses
+ * for RTF: Windows' RichEdit reads the bytes above 7Fh of the RTF as UTF-8,
+ * ReactOS's in the ANSI code page ("Copyright Â© 2011").  RTF is
+ * passed on with those characters as \u escapes, plain text as UTF-16.
  */
 #include <windows.h>
 #include <string.h>
@@ -109,5 +114,41 @@ int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
     *r = wide ? SendMessageW(h, m, w, (LPARAM)&mine) : SendMessageA(h, m, w, (LPARAM)&mine);
     es->dwError = mine.dwError;
     if (pk.all) HeapFree(GetProcessHeap(), 0, pk.all);
+    return 1;
+}
+
+/* EM_SETTEXTEX (SETTEXTEX { DWORD flags; UINT codepage; }, text).  1: sent here */
+int rexsh_settextex(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r)
+{
+    const DWORD *st = (const DWORD *)w; const BYTE *s = (const BYTE *)l; DWORD t[2]; LONG n, i, wn, o = 0; WCHAR *u; BYTE *b;
+    if (!st || !s || st[1] != 65001UL) return 0;
+    for (n = 0, i = 0; s[n]; n++) if (s[n] >= 0x80) i = 1;
+    if (!i) return 0;
+    t[0] = st[0];
+    if (s[0] == '{' && s[1] == '\\' && (s[2] == 'r' || s[2] == 'u')) {          /* "{\rtf", "{\urtf" */
+        t[1] = 0 /* CP_ACP */;
+        b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * 6 + 16);          /* two bytes or more become "\u-12345?" */
+        if (!b) return 0;
+        for (i = 0; i < n; ) {
+            WCHAR c[2]; LONG k, j;
+            if (s[i] < 0x80) { b[o++] = s[i++]; continue; }
+            for (k = 1; i + k < n && (s[i + k] & 0xC0) == 0x80 && k < 4; k++) ;
+            wn = u8to16_84(s + i, k, NULL);
+            if (wn > 2) wn = 1, c[0] = 0xFFFD; else u8to16_84(s + i, k, c);
+            for (j = 0; j < wn; j++) o += wsprintfA((char *)b + o, "\\u%d?", (int)(short)c[j]);
+            i += k;
+        }
+        b[o] = 0;
+        *r = wide ? SendMessageW(h, 0x0461, (WPARAM)t, (LPARAM)b) : SendMessageA(h, 0x0461, (WPARAM)t, (LPARAM)b);
+        HeapFree(GetProcessHeap(), 0, b);
+        return 1;
+    }
+    wn = u8to16_84(s, n, NULL);
+    u = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(wn + 1) * sizeof(WCHAR));
+    if (!u) return 0;
+    u8to16_84(s, n, u); u[wn] = 0;
+    t[1] = 1200;                                                                /* CP_UNICODE */
+    *r = wide ? SendMessageW(h, 0x0461, (WPARAM)t, (LPARAM)u) : SendMessageA(h, 0x0461, (WPARAM)t, (LPARAM)u);
+    HeapFree(GetProcessHeap(), 0, u);
     return 1;
 }

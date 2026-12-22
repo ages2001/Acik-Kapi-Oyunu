@@ -1451,11 +1451,15 @@ int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
     maj = (u16 *)(v.opt + 48);            /* same offset in PE32 and PE32+ */
     min = (u16 *)(v.opt + 50);
     if (*maj > major || (*maj == major && *min > minor)) {
+        /* the program's own number stays readable in the reserved field after
+         * it (Win32VersionValue, which NT 3.x does not look at; NT 4.0 and
+         * later take a version from it, so only there): shimapi145.c */
+        if (major == 3) *(u32 *)(v.opt + 52) = ((u32)*maj << 16) | *min;
         *maj = (u16)major; *min = (u16)minor;
         of = fopen(path, "r+b");
         if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, (long)((u8 *)maj - v.base), SEEK_SET);
-        fwrite(maj, 2, 2, of);            /* the two adjacent u16 fields   */
+        fwrite(maj, 2, 4, of);            /* the two adjacent u16 fields, the reserved one   */
         fclose(of);
         if (changed) *changed = 1;
     }

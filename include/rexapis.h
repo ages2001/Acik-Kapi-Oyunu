@@ -654,8 +654,16 @@ static const char *const REX_SHIM_APIS[] = {
     "SetupOpenInfFileA", "SetupOpenInfFileW", "SetupOpenAppendInfFileA", "SetupOpenAppendInfFileW", "SetupCloseInfFile", "SetupFindFirstLineA", "SetupFindFirstLineW", "SetupFindNextLine", "SetupFindNextMatchLineA", "SetupFindNextMatchLineW", "SetupGetLineByIndexA", "SetupGetLineByIndexW", "SetupGetLineCountA", "SetupGetLineCountW", "SetupGetLineTextA", "SetupGetLineTextW", "SetupGetFieldCount", "SetupGetStringFieldA", "SetupGetStringFieldW", "SetupGetIntField", "SetupGetMultiSzFieldA", "SetupGetMultiSzFieldW", "SetupGetBinaryField", "SetupEnumInfSectionsA", "SetupEnumInfSectionsW", "SetupSetDirectoryIdA", "SetupSetDirectoryIdW",
     /* batch 144: CryptoAPI with keys over RSAENH.DLL; IMAGEHLP certificates, SHA-1 / MD4 of ADVAPI32 */
     "CryptContextAddRef", "CryptGetProvParam", "CryptSetProvParam", "CryptEnumProvidersA", "CryptEnumProvidersW", "CryptEnumProviderTypesA", "CryptEnumProviderTypesW", "CryptGetDefaultProviderA", "CryptGetDefaultProviderW", "CryptHashSessionKey", "CryptSignHashA", "CryptVerifySignatureW", "CryptGenKey", "CryptDeriveKey", "CryptImportKey", "CryptExportKey", "CryptGetUserKey", "CryptDuplicateKey", "CryptGetKeyParam", "CryptSetKeyParam", "CryptEncrypt", "CryptDecrypt", "ImageGetCertificateHeader", "ImageGetCertificateData", "ImageEnumerateCertificates", "ImageAddCertificate", "ImageRemoveCertificate", "RtlGUIDFromString", "A_SHAInit", "A_SHAUpdate", "A_SHAFinal", "MD4Init", "MD4Update", "MD4Final",
-    /* batch 144: CryptoAPI with keys, WinVerifyTrust */
-    "WinVerifyTrust",
+    /* batch 145: Windows 95's dialog colours on NT 3.x */
+    "GetWindowLongA", "GetWindowLongW",
+    /* batch 146: icons with an alpha channel before Windows XP */
+    "GetIconInfo", "DestroyIcon", "CopyIcon", "CreateIconIndirect",
+    /* batch 146: icons as they are: size and alpha */
+    "CreateIconFromResource", "ExtractIconA", "ExtractIconW",
+    /* batch 22: SendDlgItemMessage as SendMessage */
+    "SendDlgItemMessageA", "SendDlgItemMessageW",
+    /* batch 148: a character the font lacks from another font */
+    "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA", "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW",
     /* batch 183: Winsock 2 on Winsock 1.1 */
     "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup", "AcceptEx", "GetAcceptExSockaddrs", "WSAEnumNetworkEvents", "WSAWaitForMultipleEvents", "WSAGetOverlappedResult", "WSARecvDisconnect", "WSAPoll", "WSAEnumProtocolsA", "WSAEnumProtocolsW", "RexSock11",
     /* batch 180: REXNET.DLL (tools/mknetshim.py) */

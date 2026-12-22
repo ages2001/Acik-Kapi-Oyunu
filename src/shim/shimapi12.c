@@ -895,6 +895,12 @@ static int WINAPI impl12_DrawTextExW(HDC dc, LPWSTR s, int n, LPRECT r, UINT f, 
     /* no DrawTextEx: the ellipsis / modify-string bits and the margins are laid out by REXSHIM */
     return rexsh_DrawTextEx(dc, s, n, r, f, dtp, 1);
 }
+DWORD *rexsh_icon_alpha(HICON h, int *cx, int *cy);             /* shimapi146.c: icons with alpha */
+HICON rexsh_icon_copy(HICON h, int cx, int cy);
+HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);
+static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi);
+static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITMAPINFO *bi, DWORD *px);
+static void free12(void *p);
 /* An icon's two bitmaps and its size.  A monochrome icon has no colour bitmap: its mask
  * bitmap is twice as high, the AND mask above the XOR mask. */
 static BOOL icon12(HICON ic, ICONINFO *ii, int *w, int *h)
@@ -917,6 +923,31 @@ static BOOL WINAPI impl12_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int
     P hst = (P)U32("DrawIconEx");
     ICONINFO ii; int w, h, tx = x, ty = y, mode; HDC m, t = dc; HBITMAP tb = NULL; HGDIOBJ om, ot = NULL;
     COLORREF otx, obk;
+    if ((fl & 3) == 3 /* DI_NORMAL */) {                  /* an icon with alpha: blended (shimapi146.c) */
+        int ax = cx, ay = cy; DWORD *a, *dp; HDC m1 = NULL; HBITMAP b1 = NULL; BITMAPINFO i1; int k;
+        if (fl & 8 /* DI_DEFAULTSIZE */) { if (!ax) ax = GetSystemMetrics(SM_CXICON); if (!ay) ay = GetSystemMetrics(SM_CYICON); }
+        a = rexsh_icon_alpha(ic, &ax, &ay);
+        if (a) {
+            dp = grab12(dc, x, y, ax, ay, &m1, &b1, &i1);
+            if (dp && bg) {
+                RECT r; SetRect(&r, 0, 0, ax, ay);
+                om = SelectObject(m1, b1); FillRect(m1, &r, bg); SelectObject(m1, om);
+                GetDIBits(m1, b1, 0, (UINT)ay, dp, &i1, DIB_RGB_COLORS);
+            }
+            if (dp) {
+                for (k = 0; k < ax * ay; k++) {
+                    DWORD S = a[k], D = dp[k], al = S >> 24, n = 255 - al;
+                    if (al) dp[k] = (((S & 255) * al + (D & 255) * n) / 255) | ((((S >> 8) & 255) * al + ((D >> 8) & 255) * n) / 255) << 8 |
+                                    ((((S >> 16) & 255) * al + ((D >> 16) & 255) * n) / 255) << 16;
+                }
+                put12(dc, x, y, ax, ay, m1, b1, &i1, dp);
+            }
+            free12(a); free12(dp);
+            if (b1) DeleteObject(b1);
+            if (m1) DeleteDC(m1);
+            return dp != NULL;
+        }
+    }
     if (hst) return hst(dc, x, y, ic, cx, cy, step, bg, fl);
     if (!icon12(ic, &ii, &w, &h)) return FALSE;
     if (!cx) cx = (fl & 8 /* DI_DEFAULTSIZE */) ? GetSystemMetrics(SM_CXICON) : w;
@@ -971,6 +1002,13 @@ REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, UINT, int, int, UINT);
     P n = (P)U32("CopyImage");
+    if (type == 1 || type == 2) {                       /* an icon with alpha stays one (shimapi146.c) */
+        HICON a; int ax = cx, ay = cy;
+        if ((fl & 0x40 /* LR_DEFAULTSIZE */) && !ax) ax = GetSystemMetrics(type == 1 ? SM_CXICON : SM_CXCURSOR);
+        if ((fl & 0x40) && !ay) ay = GetSystemMetrics(type == 1 ? SM_CYICON : SM_CYCURSOR);
+        a = rexsh_icon_copy((HICON)h, ax, ay);
+        if (a) { if (fl & 8 /* LR_COPYDELETEORG */) DestroyIcon((HICON)h); return (HANDLE)a; }
+    }
     if (n) return n(h, type, cx, cy, fl);
     if (type == 1 /* IMAGE_ICON */ || type == 2 /* IMAGE_CURSOR */) {
         HICON c = NULL; ICONINFO ii; int w = 0, hh = 0;
@@ -1624,6 +1662,14 @@ REXAPI UINT WINAPI rex_ExtractIconExW(LPCWSTR file, int idx, HICON *large, HICON
     if (h) return h(file, idx, large, sm, n);
     if (!ex) return 0;
     if (idx == -1 && !large && !sm) return (UINT)(UINT_PTR)ex(GetModuleHandleA(NULL), file, (UINT)-1);
+    for (i = 0; i < n; i++) {                           /* each in its size (shimapi146.c) */
+        int k = idx < -1 ? idx - (int)i : idx + (int)i;
+        HICON l = large ? rexsh_extract_icon(file, k, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)) : NULL, s = sm ? rexsh_extract_icon(file, k, 16, 16) : NULL;
+        if ((large && !l) || (sm && !s)) { if (l) DestroyIcon(l); if (s) DestroyIcon(s); break; }
+        if (large) large[i] = l;
+        if (sm) sm[i] = s;
+    }
+    if (i || idx < -1) return i;
     for (i = 0; i < n; i++) {
         HICON ic = ex(GetModuleHandleA(NULL), file, (UINT)(idx + (int)i));
         if ((UINT_PTR)ic <= 1) break;

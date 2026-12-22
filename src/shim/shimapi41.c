@@ -12,8 +12,8 @@
  *       module's RT_GROUP_ICON / RT_GROUP_CURSOR resource: the entry closest
  *       to the size asked (cx / cy, LR_DEFAULTSIZE = the system metric, 0 =
  *       the image's own size) and to the display's colour depth; 1, 4, 8,
- *       16, 24 and 32 bits per pixel (32-bit alpha becomes the mask, as
- *       these systems draw icons with a mask only); scaled to the size asked
+ *       16, 24 and 32 bits per pixel (the alpha is kept beside the icon,
+ *       shimapi146.c, and becomes the mask the system draws with); scaled to the size asked
  *       (nearest pixel); made with CreateIconIndirect, so the same on every
  *       system.  PNG-compressed entries (Vista's 256x256, and the small
  *       images of some programs) are decoded (shimapi86.c); at the same
@@ -67,6 +67,21 @@ static int pick41(const RX_ICE *e, int n, int cx, int cy)
     return best;
 }
 
+int rexsh_has_alpha(const DWORD *px, int n);                                     /* shimapi146.c: icons with alpha */
+HICON rexsh_icon_argb(const DWORD *px, int w, int h, int cx, int cy, BOOL icon, int hx, int hy);
+int rexsh_icon_table(void);
+/* one pixel of a row, BGRA (alpha: what a 32-bit image has there, else 0) */
+static DWORD pixel41(const BYTE *r, int x, int bpp, const BYTE *pal, int ncol)
+{
+    int i; WORD v;
+    switch (bpp) {
+    case 32: return *(const DWORD *)(r + (SIZE_T)x * 4);
+    case 24: return r[x * 3] | ((DWORD)r[x * 3 + 1] << 8) | ((DWORD)r[x * 3 + 2] << 16);
+    case 16: v = (WORD)(r[x * 2] | (r[x * 2 + 1] << 8)); return ((DWORD)(v & 31) << 3) | ((DWORD)((v >> 5) & 31) << 11) | ((DWORD)((v >> 10) & 31) << 19);
+    }
+    i = bpp == 8 ? r[x] : bpp == 4 ? (r[x / 2] >> (x & 1 ? 0 : 4)) & 15 : (r[x / 8] >> (7 - (x & 7))) & 1;
+    return i < ncol ? *(const DWORD *)(pal + i * 4) & 0xFFFFFFUL : 0;
+}
 /* a DIB (BITMAPINFOHEADER + colours + XOR + AND) into an icon of cx x cy */
 static HICON build41(const BYTE *dib, DWORD size, BOOL icon, int hx, int hy, int cx, int cy)
 {
@@ -87,6 +102,22 @@ static HICON build41(const BYTE *dib, DWORD size, BOOL icon, int hx, int hy, int
     if ((DWORD)(and_ - dib) + (DWORD)(astride * h) > size) {
         if ((DWORD)(and_ - dib) > size) { SetLastError(ERROR_INVALID_DATA); return NULL; }
         and_ = NULL;                                    /* some 32-bit icons leave the mask out */
+    }
+    if (bpp == 32 || (icon && rexsh_icon_table())) {    /* with an alpha channel, and on NT 3.1 every icon: the image is kept (shimapi146.c) */
+        DWORD *px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4); HICON r32; int alpha = 0;
+        if (!px) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return NULL; }
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) px[y * w + x] = pixel41(xor_ + (SIZE_T)(h - 1 - y) * xstride, x, bpp, pal, ncol);
+        if (bpp == 32) alpha = rexsh_has_alpha(px, w * h);
+        if (!alpha) for (y = 0; y < h; y++) {           /* the mask: there or not (32 bits without alpha too) */
+            const BYTE *ar = and_ ? and_ + (SIZE_T)(h - 1 - y) * astride : NULL;
+            for (x = 0; x < w; x++) px[y * w + x] = ar && ((ar[x / 8] >> (7 - (x & 7))) & 1) ? 0 : (px[y * w + x] & 0xFFFFFFUL) | 0xFF000000UL;
+        }
+        if (alpha || (icon && rexsh_icon_table())) {
+            r32 = rexsh_icon_argb(px, w, h, cx, cy, icon, hx, hy);
+            HeapFree(GetProcessHeap(), 0, px);
+            return r32;
+        }
+        HeapFree(GetProcessHeap(), 0, px);
     }
     if (cx <= 0) cx = w;
     if (cy <= 0) cy = h;
@@ -110,7 +141,7 @@ static HICON build41(const BYTE *dib, DWORD size, BOOL icon, int hx, int hy, int
             case 16: { WORD v = (WORD)(xr[sx * 2] | (xr[sx * 2 + 1] << 8));
                 b = (BYTE)((v & 31) << 3); g = (BYTE)(((v >> 5) & 31) << 3); rr = (BYTE)(((v >> 10) & 31) << 3); break; }
             case 24: b = xr[sx * 3]; g = xr[sx * 3 + 1]; rr = xr[sx * 3 + 2]; break;
-            case 32: b = xr[sx * 4]; g = xr[sx * 4 + 1]; rr = xr[sx * 4 + 2]; if (xr[sx * 4 + 3] < 128) transp = 1; break;
+            case 32: b = xr[sx * 4]; g = xr[sx * 4 + 1]; rr = xr[sx * 4 + 2]; break;
             }
             if (ar && ((ar[sx / 8] >> (7 - (sx & 7))) & 1)) transp = 1;
             if (transp) { mr[x / 8] |= (BYTE)(0x80 >> (x & 7)); b = g = rr = 0; }   /* transparent: black colour, mask 1 */
@@ -491,10 +522,15 @@ REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n)
 int rexsh_img_override(const char *name)
 {
     return (nt3x41() || prevista41()) && (!lstrcmpA(name, "LoadImageA") || !lstrcmpA(name, "LoadImageW") ||
-                        !lstrcmpA(name, "LoadIconA") || !lstrcmpA(name, "LoadIconW") || !lstrcmpA(name, "CreateIconFromResourceEx"));
+                        !lstrcmpA(name, "LoadIconA") || !lstrcmpA(name, "LoadIconW") || !lstrcmpA(name, "CreateIconFromResourceEx") || !lstrcmpA(name, "CreateIconFromResource") ||
+                        /* shimapi146.c, as rexh_img */
+                        !lstrcmpA(name, "GetIconInfo") || !lstrcmpA(name, "DestroyIcon") || !lstrcmpA(name, "CopyIcon") || !lstrcmpA(name, "CreateIconIndirect") ||
+                        !lstrcmpA(name, "DrawIcon") || !lstrcmpA(name, "DrawIconEx") || !lstrcmpA(name, "CopyImage") ||
+                        (nt3x41() && (!lstrcmpA(name, "ExtractIconA") || !lstrcmpA(name, "ExtractIconW"))));
 }
 
 /* CreateIconFromResourceEx of a PNG image (shimapi19.c) */
+/* ... and of any other image where the system would give it its one size (NT 3.1) */
 HICON rexsh_png_icon(const BYTE *b, DWORD n, BOOL icon, int cx, int cy)
 {
     return buildany41(b, n, icon, 0, 0, cx, cy);

@@ -100,6 +100,19 @@ BOOL WINAPI rex_SystemParametersInfoW(UINT, UINT, PVOID, UINT);
 #define SystemParametersInfoW rex_SystemParametersInfoW
 #endif
 
+/* Icons whose image REXSHIM keeps in a table (shimapi146.c): the table has to
+ * see every icon that comes and goes. */
+#ifndef REXSH_NO_ICONS
+BOOL WINAPI rex_DestroyIcon(HICON);
+HICON WINAPI rex_CopyIcon(HICON);
+#define DestroyIcon rex_DestroyIcon
+#define CopyIcon rex_CopyIcon
+BOOL WINAPI rex_GetIconInfo(HICON, PICONINFO);
+#define GetIconInfo rex_GetIconInfo
+HICON WINAPI rex_CreateIconIndirect(PICONINFO);
+#define CreateIconIndirect rex_CreateIconIndirect
+#endif
+
 /* Device-syntax paths ("\\?\C:\..."): Windows NT 3.x takes them for network
  * names (shimapi26.c).  REXSHIM's own calls of the path-taking functions go
  * through the wrappers that remove the prefix there, so every batch accepts
