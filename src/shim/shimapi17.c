@@ -81,14 +81,16 @@ typedef struct {
     int gvalid;                 /* the bitmap's own (quantized) form of shadow */
     int raw;                    /* the bitmap stores this very pixel format:   */
     DWORD rawstride;            /* rows go in and out with Set/GetBitmapBits   */
+    int lazy;                   /* deleted by the program while in dc         */
     BYTE *few; DWORD fstride;   /* 16 or 256 colours: the bitmap's stored bytes, top row first (syncfew17) */
     HDC pdc; LONG pgen;         /* plain17: the DC looked at, and when (g_dcgen) */
     int pstate, pdx, pdy;       /* 1 = its coordinates are the bitmap's plus pdx, pdy; 2 = clipped to pclip at most */
     RECT pclip;
 } RX17_DIB;
 
-#define RX17_MAX 256
+#define RX17_MAX 1024
 static RX17_DIB g_d[RX17_MAX];
+static int g_hi;                /* slots g_hi.. were never used               */
 static volatile LONG g_n;       /* slots in use (fast "nothing to do" test)   */
 static HBRUSH g_brh; static DWORD g_brc;               /* solid17: the brush asked last, its colour */
 static CRITICAL_SECTION g_cs; static LONG g_csi;
@@ -103,14 +105,14 @@ static RX17_DIB *by_bm(HGDIOBJ b)
 {
     int i;
     if (!g_n || !b) return NULL;
-    for (i = 0; i < RX17_MAX; i++) if (g_d[i].bm == (HBITMAP)b) return &g_d[i];
+    for (i = 0; i < g_hi; i++) if (g_d[i].bm == (HBITMAP)b) return &g_d[i];
     return NULL;
 }
 static RX17_DIB *by_dc(HDC dc)
 {
     int i;
     if (!g_n || !dc) return NULL;
-    for (i = 0; i < RX17_MAX; i++) if (g_d[i].bm && g_d[i].dc == dc) return &g_d[i];
+    for (i = 0; i < g_hi; i++) if (g_d[i].bm && g_d[i].dc == dc) return &g_d[i];
     return NULL;
 }
 
@@ -122,6 +124,7 @@ typedef int (WINAPI *P_GDB)(HDC, HBITMAP, UINT, UINT, void *, BITMAPINFO *, UINT
 typedef HGDIOBJ (WINAPI *P_SEL)(HDC, HGDIOBJ);
 static P_SDB r_SetDIBits; static P_GDB r_GetDIBits; static P_SEL r_SelectObject;
 static HBITMAP g_spare;          /* 1x1 bitmap parked in a DC while we sync   */
+int rexsh_ros_caller(const void *ra);
 static void real17(void)
 {
     if (!r_SetDIBits)    r_SetDIBits = (P_SDB)G17("SetDIBits");
@@ -752,7 +755,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
     ReleaseDC(NULL, sc);
     if (bm) {
         lock17();
-        for (i = 0; i < RX17_MAX; i++) if (!g_d[i].bm) { d = &g_d[i]; break; }
+        for (i = 0; i < RX17_MAX; i++) if (!g_d[i].bm) { d = &g_d[i]; if (i >= g_hi) g_hi = i + 1; break; }
         if (d) {
             memset(d, 0, sizeof *d);
             d->bi = (BITMAPINFO *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, bisz + 16);
@@ -804,6 +807,14 @@ static void free17(RX17_DIB *d)
 
 HGDIOBJ rexsh_dcobj_pre(HDC dc, HGDIOBJ o, int *done);     /* shimapi81.c: DC_BRUSH / DC_PEN */
 HGDIOBJ rexsh_dcobj_post(HDC dc, HGDIOBJ old);
+static BOOL (WINAPI *r_DeleteObject)(HGDIOBJ);
+/* the DC is gone from a DIB section the program had deleted */
+static void lazy17(RX17_DIB *d)
+{
+    HBITMAP b = d->bm;
+    free17(d);
+    if (r_DeleteObject) r_DeleteObject(b);
+}
 REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
 {
     HGDIOBJ prev; RX17_DIB *in, *out; int done;
@@ -822,31 +833,34 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
     } else if (prev && out && prev == (HGDIOBJ)out->bm && o != (HGDIOBJ)out->bm) {
         out->dc = NULL;                              /* another bitmap replaced it */
     }
+    if (out && !out->dc && out->lazy) lazy17(out);
     unlock17();
     return rexsh_dcobj_post(dc, prev);
 }
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
     typedef BOOL (WINAPI *P)(HGDIOBJ);
-    static P r; BOOL ok; RX17_DIB *d;
-    if (!r) r = (P)G17("DeleteObject");
-    if (!r) return FALSE;
+    BOOL ok; RX17_DIB *d;
+    if (!r_DeleteObject) r_DeleteObject = (P)G17("DeleteObject");
+    if (!r_DeleteObject) return FALSE;
     if (o == (HGDIOBJ)g_brh) g_brh = NULL;               /* (solid17: its number may come back with another colour) */
-    /* a DIB section still selected into a DC: Windows refuses to delete it
-     * and the DC keeps drawing from it.  REX's stand-in would lose its
-     * pixels here (measured on NT 3.1: ReactOS's image list desaturates a
-     * disabled toolbar image into a DIB section, deletes it while selected
-     * and draws from the DC - 7-Zip's disabled "parent folder" button was
-     * empty) */
+    /* a bitmap still selected into a DC: DeleteObject answers TRUE, the DC
+     * keeps drawing from it, and it goes with the DC or when another bitmap
+     * takes its place (measured on NT 3.1 with its own bitmaps; the same up
+     * to XP).  The stand-in takes its bitmap out of the DC now and then, so
+     * the system must not know yet (ReactOS's image list draws a disabled
+     * toolbar image from a DIB section it has deleted that way: refusing it
+     * left one behind for every drawing, until none could be made) */
     if (g_n) {
         int sel;
         lock17();
         d = by_bm(o);
         sel = d && d->dc;
+        if (sel) d->lazy = 1;
         unlock17();
-        if (sel) return FALSE;
+        if (sel) return TRUE;
     }
-    ok = r(o);
+    ok = r_DeleteObject(o);
     if (ok && g_n) {
         lock17();
         d = by_bm(o);
@@ -858,17 +872,20 @@ REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 REXAPI BOOL WINAPI rex_DeleteDC(HDC dc)
 {
     typedef BOOL (WINAPI *P)(HDC);
-    static P r; RX17_DIB *d;
+    static P r; RX17_DIB *d = NULL; BOOL ok;
     if (!r) r = (P)G17("DeleteDC");
     if (!r) return FALSE;
     if (g_n) {
         lock17();
         d = by_dc(dc);
-        if (d) { sync17(d); d->dc = NULL; }
+        if (d) { if (!d->lazy) sync17(d); d->dc = NULL; }
+        if (d && !d->lazy) d = NULL;
         unlock17();
     }
     InterlockedIncrement(&g_dcgen);
-    return r(dc);
+    ok = r(dc);
+    if (d) { lock17(); lazy17(d); unlock17(); }
+    return ok;
 }
 REXAPI BOOL WINAPI rex_GdiFlush(void)
 {
@@ -878,7 +895,7 @@ REXAPI BOOL WINAPI rex_GdiFlush(void)
     ok = r ? r() : TRUE;
     if (g_n) {
         lock17();
-        for (i = 0; i < RX17_MAX; i++) if (g_d[i].bm && g_d[i].gdi_drawn) sync17(&g_d[i]);
+        for (i = 0; i < g_hi; i++) if (g_d[i].bm && g_d[i].gdi_drawn) sync17(&g_d[i]);
         unlock17();
     }
     return ok;
@@ -910,7 +927,34 @@ static int getobj17(HGDIOBJ o, int cb, void *out, int wide)
     return ra ? ra(o, cb, out) : 0;
 }
 REXAPI int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out) { return getobj17(o, cb, out, 0); }
-REXAPI int WINAPI rex_GetObjectW(HGDIOBJ o, int cb, void *out) { return getobj17(o, cb, out, 1); }
+/* ReactOS's image list (RXCOMCTL.DLL) makes the alpha channel of a 32-bit
+ * list from the mask only for images that come in 32 bits - what a bitmap
+ * compatible with the screen is today.  Images from one of fewer colours, or
+ * from a 24-bit DIB section, had alpha 0, and a disabled toolbar button is
+ * drawn with that alpha: nothing (measured on NT 3.1 with 256 colours:
+ * BOOTICE's sector editor).  Its GetDIBits asks for 32 bits anyway, so the
+ * depth it asks for here is 32.  The question is known by the code behind the
+ * call: cmp word [bm.bmBitsPixel], 32 / jz. */
+static int asks32_17(const BYTE *ra)
+{
+    int i;
+    if (!rexsh_ros_caller(ra)) return 0;
+    for (i = 0; i < 56; i++)
+        if (ra[i] == 0x66 && ra[i + 1] == 0x83 && ra[i + 2] == 0x7D && ra[i + 4] == 0x20 && ra[i + 5] == 0x74) return 1;
+    return 0;
+}
+REXAPI int WINAPI rex_GetObjectW(HGDIOBJ o, int cb, void *out)
+{
+    const void *ra = ((void *const *)&o)[-1];          /* the caller (stdcall: just below the first argument) */
+    int n = getobj17(o, cb, out, 1);
+    if (n == (int)sizeof(BITMAP) && cb == n && out && !host_cds17()) {
+        BITMAP *b = (BITMAP *)out;
+        if (b->bmPlanes * b->bmBitsPixel > 1 && b->bmPlanes * b->bmBitsPixel < 32 && asks32_17((const BYTE *)ra)) {
+            b->bmPlanes = 1; b->bmBitsPixel = 32; b->bmWidthBytes = b->bmWidth * 4;
+        }
+    }
+    return n;
+}
 
 static int hdr32_17(const BITMAPINFO *bi, int *topdown);
 /* a whole bitmap of the screen's few colours to or from 32-bit pixels */
