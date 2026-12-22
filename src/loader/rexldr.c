@@ -31,7 +31,12 @@
 
 static void die(const char *msg)
 {
+#ifdef REX_CONSOLE                                       /* REXLDR.COM (rexldrc.c) */
+    DWORD n; HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
+    WriteFile(h, "REXLDR: ", 8, &n, NULL); WriteFile(h, msg, (DWORD)lstrlenA(msg), &n, NULL); WriteFile(h, "\r\n", 2, &n, NULL);
+#else
     MessageBoxA(NULL, msg, REX_NAME " - REXLDR", MB_ICONERROR | MB_OK);
+#endif
     ExitProcess(1);
 }
 
@@ -1409,6 +1414,32 @@ static void bring_front(const PROCESS_INFORMATION *pi)
     }
 }
 
+/* a 32-bit program without windows of its own (subsystem 3)? */
+static int is_console(const char *f)
+{
+    BYTE b[64]; DWORD n = 0, o; WORD w[0x2F]; int r = 0;
+    HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, 64, &n, NULL) && n == 64 && b[0] == 'M' && b[1] == 'Z') {
+        o = *(DWORD *)(b + 60);
+        if (SetFilePointer(h, (LONG)o, NULL, FILE_BEGIN) == o && ReadFile(h, w, sizeof w, &n, NULL) && n == sizeof w && w[0] == 0x4550 && !w[1]) r = w[0x2E] == 3;      /* PE header + 0x5C */
+    }
+    CloseHandle(h);
+    return r;
+}
+/* the program as typed: "java" is java.exe, here or along the PATH */
+static void find_program(char *t)
+{
+    char f[MAX_PATH], *p = t + lstrlenA(t), *part; int ext = 0, dir = 0;
+    if (GetFileAttributesA(t) != 0xFFFFFFFFUL && !(GetFileAttributesA(t) & FILE_ATTRIBUTE_DIRECTORY)) return;
+    while (p > t) { p--; if (*p == '.' && !dir) ext = 1; if (*p == '\\' || *p == '/' || *p == ':') dir = 1; }
+    if (!ext && lstrlenA(t) < MAX_PATH - 5) { lstrcpyA(f, t); lstrcatA(f, ".exe"); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) { lstrcpyA(t, f); return; } }
+    if (!dir && SearchPathA(NULL, t, ext ? NULL : ".exe", MAX_PATH, f, &part)) rex_strlcpy(t, f, MAX_PATH);
+}
+#ifdef REX_CONSOLE
+static BOOL WINAPI ctrl_c(DWORD type) { return type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT; }      /* for the program, not for REXLDR */
+#endif
+
 /* The common "Open" dialog, for REXLDR started without a program.  The
  * structure is the one of Windows NT 3.1 / 95 (76 bytes); COMDLG32 is loaded
  * on demand.  Returns 0 when the user cancels. */
@@ -1594,6 +1625,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
     rex_dirname(self, instdir, MAX_PATH);
+#ifdef REX_CONSOLE
+    rex_path_join(instdir, "REXLDR.EXE", self, MAX_PATH);     /* what is written down for programs is the Windows one */
+#endif
     /* started by a program RetroExtender runs (REXCORE's redirections: a
      * system tool, a program to prepare): that program waits for this
      * process and reads its exit code, so REXLDR waits for the real one and
@@ -1717,12 +1751,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         args = p;
     }
     if (target[0] == '\0') {
+#ifdef REX_CONSOLE
+        die("which program?   REXLDR <program> [arguments]");
+#endif
         /* started with no program (the "RetroExtender" icon): ask for one */
         if (!pick_program(target)) return 0;
         args = "";
         offer_shortcut(self, instdir, target);
     }
 
+    find_program(target);
     /* resolve to a full path */
     {
         char *fp;
@@ -1870,6 +1908,18 @@ launch:
 
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     ZeroMemory(&pi, sizeof pi);
+#ifdef REX_CONSOLE
+    {   /* a text program: in this console, with its input and output; its exit code is this program's */
+        int con = is_console(twin); DWORD code = 0;
+        if (con) SetConsoleCtrlHandler(ctrl_c, TRUE);
+        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, 0, NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        CloseHandle(pi.hThread);
+        if (con || nested) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
+        CloseHandle(pi.hProcess);
+        if (ini) rex_ini_free(ini);
+        return (int)code;
+    }
+#endif
     /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
     if (!CreateProcessA(twin, cmd, NULL, NULL, FALSE, 0, NULL, inplace ? NULL : twindir, &si, &pi))
         die("Failed to start the patched application.");
@@ -1891,3 +1941,13 @@ launch:
         return (int)code;
     }
 }
+
+#ifdef REX_CONSOLE
+int main(void)
+{
+    char *c = GetCommandLineA();
+    if (*c == '"') { c++; while (*c && *c != '"') c++; if (*c) c++; } else while (*c && *c != ' ' && *c != '\t') c++;
+    while (*c == ' ' || *c == '\t') c++;
+    return WinMain(GetModuleHandleA(NULL), NULL, c, SW_SHOWNORMAL);
+}
+#endif

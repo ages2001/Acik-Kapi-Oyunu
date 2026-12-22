@@ -316,6 +316,14 @@ build_setup() {
         wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
+        # REXLDR.COM: REXLDR as a console program, what a command prompt starts for "REXLDR" (src/loader/rexldrc.c)
+        local m; for m in rexcom rexsys; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
+        wc_cc "src/loader/rexldrc.c" >/dev/null
+        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexldr.rc -fo="$OBJ/nt31-REXLDRC.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXLDR.COM"; }
+        rm -f "$BIN/x86/REXLDR.com"
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXLDRC.res" name "$BIN/x86/REXLDR.com" \
+            file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
+        [ -f "$BIN/x86/REXLDR.com" ] && say x86 exe "REXLDR.com"
         # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
         wc_cc "src/loader/rexnone.c" >/dev/null
         wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
