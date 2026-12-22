@@ -98,11 +98,11 @@ static void mix(DSBUF *b, int *acc, int n, int mute)
         if (b->pos >= fr) { if (b->loop) b->pos %= fr; else { b->play = 0; b->pos = 0; b->frac = 0; b->endq = g_queued + 1; } }
     }
 }
+static DWORD g_fpid;                             /* whose window is in front */
 /* the block that comes after the queued ones */
 static void block(int at)
 {
-    DSBUF *b; int i, n = g_frames; short *o = (short *)g_hdr[at].lpData; HWND fg = GetForegroundWindow(); DWORD fpid = 0;
-    if (fg) GetWindowThreadProcessId(fg, &fpid);
+    DSBUF *b; int i, n = g_frames; short *o = (short *)g_hdr[at].lpData; DWORD fpid = g_fpid;
     memset(g_acc, 0, (size_t)n * 8);
     for (b = g_bufs; b; b = b->next) {
         /* a program in the background is silent, unless its buffers say otherwise */
@@ -136,23 +136,31 @@ static void heard(int at)
         b->heard = to;
     }
 }
+/* The lock is never held across a call that may wait: the Miles library (GTA 2)
+ * stops the program's main thread - which may be inside HeapAlloc - and then
+ * asks for the play position.  With the lock held around waveOutWrite, whose
+ * driver wanted memory from that heap, all three waited for each other
+ * (measured on NT 3.1). */
 static DWORD WINAPI mixer(LPVOID p)
 {
+    DWORD seen = 0;
     (void)p;
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     while (WaitForSingleObject(g_stop, 5) == WAIT_TIMEOUT) {
+        static int ran; int gap = 0;
+        if (GetTickCount() - seen > 100) { HWND fg = GetForegroundWindow(); DWORD id = 0; if (fg) GetWindowThreadProcessId(fg, &id); g_fpid = id; seen = GetTickCount(); }
         enter();
         while (g_queued && (g_hdr[g_tail].dwFlags & WHDR_DONE)) { heard(g_tail); g_tail = (g_tail + 1) % NBLK; g_queued--; }
         if (!g_queued && g_head != g_tail) g_head = g_tail;
-        {   static int ran;                     /* everything heard before this thread came: a gap; one block more from now on */
-            if (!g_queued && ran++ && g_nq < NBLK - 1) { g_nq++; rx_log("sound: gap, %d blocks of %d frames from now on", g_nq, g_frames); }
-        }
-        while (g_queued < g_nq) {
-            block(g_head);
-            if (waveOutWrite(g_wo, &g_hdr[g_head], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) break;
-            g_head = (g_head + 1) % NBLK; g_queued++;
-        }
+        if (!g_queued && ran++ && g_nq < NBLK - 1) { g_nq++; gap = 1; }      /* everything heard before this thread came: a gap; one block more from now on */
         leave();
+        for (;;) {
+            WAVEHDR *h = NULL;
+            enter(); if (g_queued < g_nq) { block(g_head); h = &g_hdr[g_head]; } leave();
+            if (!h || waveOutWrite(g_wo, h, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) break;
+            enter(); g_head = (g_head + 1) % NBLK; g_queued++; leave();
+        }
+        if (gap) rx_log("sound: gap, %d blocks of %d frames from now on", g_nq, g_frames);
     }
     return 0;
 }
