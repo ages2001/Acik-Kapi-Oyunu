@@ -95,7 +95,7 @@ HANDLE rexsh_il_mirror(HANDLE sys, int idx)
 }
 
 /* SHGetFileInfo is taken over where the shell has lists the program's common
- * controls cannot read: a COMCTL32 without InitCommonControlsEx (rexh_sysil in
+ * controls cannot read: a COMCTL32 before version 5.80 (rexh_sysil in
  * rexhost.h is the same rule for imports) */
 int rexsh_sysil_override(const char *name)
 {
@@ -104,7 +104,7 @@ int rexsh_sysil_override(const char *name)
     if (old < 0) {
         DWORD v = GetVersion(); HMODULE m = NULL;
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) { m = syscc241(); if (!m) m = (LoadLibraryA)("COMCTL32.DLL"); }
-        old = m && !GetProcAddress(m, "InitCommonControlsEx");
+        old = m && !GetProcAddress(m, "GetMUILanguage");                /* REX_CC_NEEDS */
     }
     return old;
 }
