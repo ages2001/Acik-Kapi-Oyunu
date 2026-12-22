@@ -351,11 +351,34 @@ REXAPI BOOL WINAPI rex_HeapQueryInformation(HANDLE h, int cls, PVOID info, SIZE_
  * search path (SetDllDirectory("")) as hardening; accepting it keeps them
  * running with the host's classic search order. */
 static WCHAR g_dlldir[MAX_PATH];
+/* A folder that is named is searched: it goes to the end of this process's
+ * PATH, the last place the loader looks (Winamp's Shared\).  It stays there,
+ * as the folders REXCORE adds. */
+const char *rexsh_devpath_a(const char *in, char *buf, int cap);              /* shimapi26.c: its short name on NT 3.1's FAT */
+static void dllpath4(void)
+{
+    char a[MAX_PATH * 2], b[MAX_PATH * 2], *p; const char *d; DWORD n, e = GetLastError(); int k, i, j;
+    if (!g_dlldir[0] || !WideCharToMultiByte(CP_ACP, 0, g_dlldir, -1, a, sizeof a, NULL, NULL)) return;
+    d = rexsh_devpath_a(a, b, sizeof b); if (!d || strchr(d, ';')) d = a;
+    k = lstrlenA(d);
+    n = GetEnvironmentVariableA("PATH", NULL, 0);
+    p = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n + MAX_PATH * 2 + 4);
+    if (!p) return;
+    if (n) GetEnvironmentVariableA("PATH", p, n + 1);
+    for (i = 0; p[i]; i = j + (p[j] != 0)) {                     /* there already? */
+        for (j = i; p[j] && p[j] != ';'; j++) ;
+        if (j - i == k && !rexl_strnicmp(p + i, d, k)) break;
+    }
+    if (!p[i]) { if (p[0]) lstrcatA(p, ";"); lstrcatA(p, d); SetEnvironmentVariableA("PATH", p); }
+    HeapFree(GetProcessHeap(), 0, p);
+    SetLastError(e);
+}
 REXAPI BOOL WINAPI rex_SetDllDirectoryW(LPCWSTR d)
 {
     int i = 0;
     if (d) while (d[i] && i < MAX_PATH - 1) { g_dlldir[i] = d[i]; i++; }
     g_dlldir[i] = 0;
+    dllpath4();
     return TRUE;
 }
 REXAPI BOOL WINAPI rex_SetDllDirectoryA(LPCSTR d)
@@ -363,6 +386,7 @@ REXAPI BOOL WINAPI rex_SetDllDirectoryA(LPCSTR d)
     int i = 0;
     if (d) while (d[i] && i < MAX_PATH - 1) { g_dlldir[i] = (WCHAR)(unsigned char)d[i]; i++; }
     g_dlldir[i] = 0;
+    dllpath4();
     return TRUE;
 }
 REXAPI DWORD WINAPI rex_GetDllDirectoryW(DWORD n, LPWSTR buf)

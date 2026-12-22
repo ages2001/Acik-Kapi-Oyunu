@@ -1420,6 +1420,29 @@ static int tier_same(const char *backup, rex_tier_t tier)
  * by the system's loader and not through REXCORE: prepared too (Firefox's
  * AccessibleMarshal.dll -> vcruntime140 -> ucrtbase).  file: where the
  * patched image is now; self: the path it has or will have. */
+/* neither beside the DLL nor beside the program: the PATH of the program that
+ * loads it, where its SetDllDirectory folders are (Winamp's plug-ins import
+ * libmp4v2.dll from Shared\: not prepared, it did not load) */
+static int dep_on_path(const char *instdir, const char *name, char *out)
+{
+    static char *pt; char s[MAX_PATH], win[MAX_PATH], d[MAX_PATH], sh[16]; const char *p; int n, k;
+    if (!pt) { DWORD c = GetEnvironmentVariableA("PATH", NULL, 0); pt = (char *)calloc(1, c + 2); if (!pt) return 0; if (c) GetEnvironmentVariableA("PATH", pt, c + 1); }
+    if (!GetSystemDirectoryA(s, MAX_PATH) || !GetWindowsDirectoryA(win, MAX_PATH)) return 0;
+    rex_path_join(s, name, d, MAX_PATH);
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL) return 0;             /* the system's comes first */
+    for (p = pt; *p; p += n + (p[n] != 0)) {
+        for (n = 0; p[n] && p[n] != ';'; n++) ;
+        if (n < 3 || n >= MAX_PATH - 16 || p[1] != ':') continue;
+        for (k = 0; k < n; k++) d[k] = p[k];
+        if (k > 3 && d[k - 1] == '\\') k--;
+        d[k] = 0;
+        if (under_dir(d, win) || !rex_stricmp(d, win) || under_dir(d, instdir) || !rex_stricmp(d, instdir)) continue;
+        rex_path_join(d, name, out, MAX_PATH);
+        if (GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+        if (lfn83(d, name, sh)) { rex_path_join(d, sh, out, MAX_PATH); if (GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1; }
+    }
+    return 0;
+}
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, rex_tier_t tier, int is9x);
 static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
@@ -1440,6 +1463,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
+        if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
         if (i < nseen) continue;                              /* once per run */
@@ -1674,6 +1698,14 @@ static int prep_locked(const char *instdir, const char *arg)
     GetWindowsDirectoryA(win, MAX_PATH);
     if (under_dir(path, win) && !netfx_dir(path, win)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    if (!rex_stricmp(rex_basename(dir), "_REX")) {
+        /* the original of a file prepared before, met by a program that looks
+         * through every folder: never prepared itself, there would be no end
+         * to it (on NT 3.x REXSHIM does not show it such folders) */
+        char up[MAX_PATH], q[MAX_PATH];
+        rex_dirname(dir, up, MAX_PATH); rex_path_join(up, rex_basename(path), q, MAX_PATH);
+        if (GetFileAttributesA(q) != 0xFFFFFFFF) return 1;
+    }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
     if (rexpe_managed(path) == 1) {
