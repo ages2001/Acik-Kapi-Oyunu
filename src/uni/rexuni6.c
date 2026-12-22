@@ -53,12 +53,6 @@ static LPCSTR rname(LPCWSTR w, char *buf, int cb)
 }
 
 /* ---- strings ---------------------------------------------------------- */
-U int WINAPI rexu_lstrcmpW(LPCWSTR a, LPCWSTR b)
-{
-    char x[1024], y[1024];
-    if (!a) a = L""; if (!b) b = L"";
-    return lstrcmpA(wa6(a, x, sizeof x), wa6(b, y, sizeof y));
-}
 U LPWSTR WINAPI rexu_lstrcpynW(LPWSTR d, LPCWSTR s, int n)
 {
     int i;

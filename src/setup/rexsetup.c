@@ -18,6 +18,7 @@
  */
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "rex.h"
 #include "rexlegacy.h"
 #include "rexini.h"
@@ -30,6 +31,7 @@
 #include "rexfit.h"
 #include "rexcorel.h"
 #include "rexbulk.h"
+#include "rexprog.h"
 
 #define UNINST_LOG "UNINST.LOG"
 #define REGBASE "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
@@ -41,6 +43,35 @@ static int   g_silent = 0;      /* /S: no UI; optional packs are skipped  */
  * leaves an uninstall log - and a record - of what it had done */
 static void logline(const char *kind, const char *val)
 { if (g_log) { fprintf(g_log, "%s %s\n", kind, val); fflush(g_log); } }
+
+/* What is going on (rexprog.h).  g_work: the amount of the stage, g_done of it. */
+static char g_what[64];                  /* the package's name */
+static long g_work, g_done, g_npe;
+static int  g_own;                       /* RetroExtender's own package (Prepare=1) */
+static void stage(const char *line, long work)
+{
+    if (g_silent) return;
+    g_work = work; g_done = 0;
+    rexg_begin(REX_NAME " - Setup", line, g_what);
+    rexg_file(""); rexg_pos(0, work);
+}
+static void stage_file(const char *file, long more)
+{
+    if (g_silent) return;
+    rexg_file(rex_basename(file)); rexg_pos(g_done, g_work); g_done += more;
+}
+/* a child process is waited for with this program's window alive */
+static void wait_child(HANDLE h, DWORD ms)
+{
+    DWORD t0 = GetTickCount(), r;
+    for (;;) {
+        DWORD el = GetTickCount() - t0;
+        if (el >= ms) return;
+        r = MsgWaitForMultipleObjects(1, &h, FALSE, ms - el, QS_ALLINPUT);
+        if (r != WAIT_OBJECT_0 + 1) return;
+        rexg_pump();
+    }
+}
 
 static rex_tier_t tier_from_name(const char *n)
 {
@@ -86,7 +117,7 @@ static int run_in_dir(const char *dir, const char *apply)
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (!CreateProcessA(appname, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
         return 0;
-    WaitForSingleObject(pi.hProcess, 10UL * 60UL * 1000UL);   /* <= 10 min */
+    wait_child(pi.hProcess, 10UL * 60UL * 1000UL);            /* <= 10 min */
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return 1;
 }
@@ -192,6 +223,7 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
         if (rex_ini_get_bool(ini, sect, "Optional", 0)) {
             char q[400];
             if (g_silent) continue;
+            rexg_end();
             wsprintfA(q, "Install the optional component\n\n    %s\n\n%s",
                       rex_ini_get(ini, sect, "Name", id),
                       rex_ini_get(ini, sect, "Ask", "Recommended for this computer."));
@@ -214,6 +246,8 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
             }
             if (same) { logline("PACKKEPT", id); continue; }
             rex_path_join(instdir, id, dir, MAX_PATH);
+            stage("Installing a component of the package.", 0);
+            if (!g_silent) rexg_file(rex_ini_get(ini, sect, "Name", id));
             if (run_in_dir(dir, apply)) {
                 DWORD disp;
                 logline("PACK", id);
@@ -228,8 +262,8 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
     rex_ini_free(ini);
 }
 
-static void msg(const char *s){ if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONINFORMATION); }
-static void err(const char *s){ if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONERROR); }
+static void msg(const char *s){ rexg_end(); if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONINFORMATION); }
+static void err(const char *s){ rexg_end(); if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONERROR); }
 static int has_flag(const char *s, const char *flag)
 { int n=lstrlenA(flag); for(;*s;s++) if(rexl_strnicmp(s,flag,n)==0) return 1; return 0; }
 
@@ -239,6 +273,49 @@ static int has_flag(const char *s, const char *flag)
  * is no no-op: Windows 95 ran it for all 1,277 files of the Electron package,
  * read the whole 250 MB electron.exe doing so, and stalled for good on
  * UNINST.LOG, which Setup itself holds open (gdb on KERNEL32!CopyFileA). */
+static int is_image(const char *n) { return rex_ends_with(n, ".EXE") || rex_ends_with(n, ".DLL"); }
+/* how much there is to copy (KB), and how many programs and DLLs to prepare */
+static void count_tree(const char *dir)
+{
+    char pat[MAX_PATH], s[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h;
+    rex_path_join(dir, "*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.cFileName[0] == '.') continue;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { rex_path_join(dir, fd.cFileName, s, MAX_PATH); count_tree(s); }
+        else { g_work += (long)(fd.nFileSizeLow >> 10) + 4; if (is_image(fd.cFileName)) g_npe++; }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+/* One file.  It does not stay read-only when it comes from a CD (measured on
+ * Windows 95: REXSHIM.DLL could not be replaced by its bound form then, an
+ * update of RetroExtender could not write over it).  A file that cannot be
+ * written because a program has it open is named, not left as it was. */
+static int g_cancel;
+static void copy_file(const char *s, const char *d)
+{
+    DWORD a, e; char q[2 * MAX_PATH + 200];
+    for (;;) {
+        a = GetFileAttributesA(d);
+        if (a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_READONLY)) SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
+        if (CopyFileA(s, d, FALSE)) break;
+        e = GetLastError();
+        logline("COPYFAIL", d);
+        if (g_silent) return;
+        wsprintfA(q, e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED || e == ERROR_USER_MAPPED_FILE ?
+                     "%s\nis in use and cannot be replaced.\n\nClose the programs that run with RetroExtender, then choose Retry." :
+                     "%s\ncould not be written (error %lu).", d, (unsigned long)e);
+        rexg_end();
+        if (MessageBoxA(NULL, q, REX_NAME " - Setup", MB_RETRYCANCEL | MB_ICONEXCLAMATION) != IDRETRY) { g_cancel = 1; return; }
+        rexg_again();
+    }
+    a = GetFileAttributesA(d);
+    if (a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_READONLY)) {
+        a &= ~FILE_ATTRIBUTE_READONLY;
+        SetFileAttributesA(d, a ? a : FILE_ATTRIBUTE_NORMAL);
+    }
+}
 static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
 {
     char pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
@@ -248,6 +325,7 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         if (fd.cFileName[0] == '.') continue;
+        if (g_cancel) break;
         if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
@@ -257,7 +335,8 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
             copy_tree2(s, d, inplace);
         } else {
             if (inplace && rex_stricmp(fd.cFileName, UNINST_LOG) == 0) continue;
-            if (!inplace) CopyFileA(s, d, FALSE);
+            stage_file(s, (long)(fd.nFileSizeLow >> 10) + 4);
+            if (!inplace) copy_file(s, d);
             logline("FILE", d);
         }
     } while (FindNextFileA(h, &fd));
@@ -368,6 +447,7 @@ static int extract_rxa(const char *rxa, const char *dstdir)
             continue;
         }
         if (!rd_all(h, &size, 4)) goto bad;
+        stage_file(d, (long)(size >> 10));
         {
             HANDLE o = CreateFileA(d, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
                                    FILE_ATTRIBUTE_NORMAL, NULL);
@@ -378,6 +458,7 @@ static int extract_rxa(const char *rxa, const char *dstdir)
                     CloseHandle(o); goto bad;
                 }
                 size -= n;
+                if (!g_silent) rexg_step(0);
             }
             CloseHandle(o);
             logline("FILE", d);
@@ -472,6 +553,31 @@ static int is_known_dll(const char *dll)
     }
 }
 
+static int own_bound(const char *name);
+/* RetroExtender's own package: of its programs only REXDW.DLL and REXNET.DLL
+ * use runtime DLLs - is K one of those, by itself or through another one?
+ * (Measured: twenty others, 15 MB, were copied into its folder for nothing.) */
+static int own_needs(const char *rdir, const char *instdir, const char *k)
+{
+    static char need[32][40]; static int n = -1; int i;
+    if (n < 0) {
+        static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int at; char f[MAX_PATH], *im, *q;
+        n = 0;
+        for (at = -2; at < n; at++) {
+            rex_path_join(at < 0 ? instdir : rdir, at < 0 ? own[at + 2] : need[at], f, MAX_PATH);
+            im = rexpe_import_dlls(f);
+            for (q = im; q && *q; q += lstrlenA(q) + 1) {
+                rex_path_join(rdir, q, f, MAX_PATH);
+                if (GetFileAttributesA(f) == 0xFFFFFFFFUL || lstrlenA(q) >= 40) continue;
+                for (i = 0; i < n && rex_stricmp(need[i], q); i++) ;
+                if (i == n && n < 32) rex_strlcpy(need[n++], q, 40);
+            }
+            free(im);
+        }
+    }
+    for (i = 0; i < n; i++) if (!rex_stricmp(need[i], k)) return 1;
+    return 0;
+}
 static void apply_rosrt(const char *instdir)
 {
     char dir[MAX_PATH], ini[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], keys[2048], *k;
@@ -481,6 +587,7 @@ static void apply_rosrt(const char *instdir)
     if (!GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, ini)) return;
     for (k = keys; *k; k += lstrlenA(k) + 1) {
         char need[128]; HMODULE m; int use;
+        if (g_own && !own_needs(dir, instdir, k)) continue;
         GetPrivateProfileStringA("copy", k, "", need, sizeof need, ini);
         m = GetModuleHandleA(k);
         if (!m) m = LoadLibraryA(k);
@@ -490,6 +597,7 @@ static void apply_rosrt(const char *instdir)
         rex_path_join(dir, k, src, MAX_PATH);
         rex_path_join(instdir, k, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;     /* the program's own */
+        if (!g_silent) rexg_file(k);
         if (m && is_known_dll(k) && g_nalias < REX_ALIAS_MAX && lstrlenA(k) < 16) {
             char al[16], line[64];
             alias_name(k, al);
@@ -669,6 +777,7 @@ static void patch_image(const char *file)
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
     rexpe_group grp[4];
     logline("BIND", file);
+    stage_file(file, 1);
     if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
@@ -754,7 +863,9 @@ static void patch_image(const char *file)
         if (rexpe_patch_ex2(file, tmp, grp, ng, (const char *const (*)[2])ren, nr,
                             (const char *const (*)[2])pre, np,
                             &nred, &nrn, e, sizeof e) == REXPE_OK) {
-            DeleteFileA(file); MoveFileA(tmp, file); g_npatched++;
+            SetFileAttributesA(file, FILE_ATTRIBUTE_NORMAL);
+            DeleteFileA(file); if (!MoveFileA(tmp, file)) DeleteFileA(tmp);
+            g_npatched++;
             if (tls && rexpe_tls_entry(file) == REXPE_OK) {
                 if (GetVersion() & 0x80000000UL) rexpe_tls_hide(file);          /* Windows 95 loads no DLL with a TLS directory later */
                 logline("TLSENTRY", base_name(file));
@@ -785,7 +896,9 @@ static void patch_own_wide(const char *instdir)
     grp[0].keep = NULL; grp[0].ctx = NULL;
     rex_replace_ext(file, ".$$$", tmp, MAX_PATH);
     if (rexpe_patch_ex2(file, tmp, grp, 1, NULL, 0, NULL, 0, &nred, &nrn, e, sizeof e) == REXPE_OK) {
-        DeleteFileA(file); MoveFileA(tmp, file);
+        SetFileAttributesA(file, FILE_ATTRIBUTE_NORMAL);
+        DeleteFileA(file);
+        if (!MoveFileA(tmp, file)) DeleteFileA(tmp);
         logline("OWNWIDE", "REXSHIM.DLL");
     } else DeleteFileA(tmp);
 }
@@ -921,11 +1034,13 @@ static void rebase_tree(const char *instdir, const char *skip)
         for (j = i; j > 0 && g_rb[j - 1].size < t.size; j--) g_rb[j] = g_rb[j - 1];
         g_rb[j] = t;
     }
+    stage("Giving each DLL its own place in memory.", g_nrb);
     rex_path_join(instdir, "REXBASE.INI", ini, MAX_PATH);
     o = fopen(ini, "wb");
     if (o) fprintf(o, "; RetroExtender: the load address given to each DLL at installation (address,size)\r\n[bases]\r\n");
     for (i = 0; i < g_nrb; i++) {
         unsigned long sz = (g_rb[i].size + 0xFFFFUL) & ~0xFFFFUL; int ch = 0; const char *rel = g_rb[i].path + L;
+        stage_file(g_rb[i].path, 1);
         if (sz > top - RB_BOTTOM) continue;        /* no room left for this one */
         if (rexpe_rebase(g_rb[i].path, top - sz, &ch) != REXPE_OK) continue;
         top -= sz;
@@ -1104,7 +1219,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int inplace = GetFullPathNameA(srcdir, MAX_PATH, fs, &fp) && GetFullPathNameA(instdir, MAX_PATH, fi, &fp) &&
                       rex_stricmp(fs, fi) == 0;
         if (inplace) logline("INPLACE", instdir);
+        wsprintfA(g_what, "%.60s", name);
+        g_work = 0; g_npe = 0; count_tree(srcdir);
+        stage("Copying files.", g_work);
         copy_tree2(srcdir, instdir, inplace);
+        if (g_cancel) {
+            wsprintfA(buf, "%s is not completely installed. Start this Setup again when the file is no longer in use.", name);
+            err(buf);
+            if (g_log) fclose(g_log);
+            rex_ini_free(pkg);
+            return 7;
+        }
     }
     {
         char rxa[MAX_PATH];
@@ -1149,6 +1274,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
 bind:
+    stage("Preparing the files for this version of Windows.", patchone[0] ? 0 : g_npe);
+    g_own = rex_ini_get_bool(pkg, "Package", "Prepare", 0);
     apply_rosrt(instdir);
 
     /* Neuter=<dll>:<export>[:<argbytes>] ... - program features that cannot
@@ -1315,6 +1442,18 @@ bind:
 
     /* apply any runtime packs shipped with the package that match this host */
     apply_packs(instdir, tier);
+
+    /* Prepare=1 (RetroExtender's own package): what every program needs of it
+     * is prepared for this system now, not when the first program starts */
+    if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) {
+        char ldr[MAX_PATH];
+        rex_path_join(instdir, "REXLDR.EXE", ldr, MAX_PATH);
+        if (GetFileAttributesA(ldr) != 0xFFFFFFFFUL) {
+            rexg_end();                          /* (it has a window of its own) */
+            if (run_in_dir(instdir, "REXLDR.EXE /SETUP")) logline("PREPARED", instdir);
+        }
+    }
+    rexg_end();
 
     /* icons */
     iconapp[0]=iconuni[0]=0;

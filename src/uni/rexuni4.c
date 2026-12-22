@@ -186,36 +186,7 @@ U DWORD WINAPI rexu_GetLogicalDriveStringsW(DWORD n, LPWSTR buf)
     return r;
 }
 
-U BOOL WINAPI rexu_GetStringTypeW(DWORD t, LPCWSTR s, int n, LPWORD out)
-{
-    int i;
-    if (n < 0) n = wlen4(s) + 1;
-    for (i = 0; i < n; i++) {
-        WCHAR c = s[i]; char a[4]; WORD v = 0; BOOL ok;
-        int l = WideCharToMultiByte(CP_ACP, 0, &c, 1, a, sizeof a, NULL, NULL);
-        ok = l > 0 && GetStringTypeA(LOCALE_USER_DEFAULT, t, a, l, &v);
-        if (!ok) {                           /* unconvertible: classify basically */
-            v = 0;
-            if (t == CT_CTYPE1) v = (c >= 0x80) ? C1_ALPHA : 0;
-        }
-        out[i] = v;
-    }
-    return TRUE;
-}
 
-U int WINAPI rexu_LCMapStringW(LCID lc, DWORD f, LPCWSTR s, int n, LPWSTR d, int nd)
-{
-    char a[4096], b[8192]; int la, r;
-    la = WideCharToMultiByte(CP_ACP, 0, s, n, a, sizeof a, NULL, NULL);
-    if (!la) return 0;
-    r = LCMapStringA(lc, f, a, la, b, sizeof b);
-    if (!r) return 0;
-    if (f & 0x400 /* LCMAP_SORTKEY: bytes */) {
-        if (nd && d) { if (r > nd) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } memcpy(d, b, r); }
-        return r;
-    }
-    return aw4(b, r, nd ? d : NULL, nd);
-}
 
 typedef struct { DWORD sz, maj, min, build, plat; WCHAR csd[128]; WORD spmaj, spmin, suite;
                  BYTE type, res; } REX_OSVW;

@@ -2052,6 +2052,40 @@ static int follow_on(void)
     return on;
 }
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
+/* Windows 9x has one lock for the 16-bit half of USER and GDI.  A thread that
+ * waits for another process while it has it (it is inside a callback of USER or
+ * GDI) stops every window of the system, that process's too: the lock is given
+ * up for the wait, as USER32 itself does before it calls a window procedure.
+ * KERNEL32 has the functions by number only and its GetProcAddress refuses
+ * numbers, so they come from its export table (48 ReleaseThunkLock,
+ * 49 RestoreThunkLock, 96 _ConfirmWin16Lock). */
+static FARPROC k32_ord(DWORD n)
+{
+    BYTE *b = (BYTE *)GetModuleHandleA("KERNEL32.DLL"); DWORD *d, a; IMAGE_EXPORT_DIRECTORY *x;
+    if (!b) return NULL;
+    d = &((IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.DataDirectory[0].VirtualAddress;
+    if (!d[0]) return NULL;
+    x = (IMAGE_EXPORT_DIRECTORY *)(b + d[0]);
+    if (n < x->Base || n - x->Base >= x->NumberOfFunctions) return NULL;
+    a = ((DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfFunctions))[n - x->Base];
+    return a ? (FARPROC)(b + a) : NULL;
+}
+static int win16_leave(DWORD *st)
+{
+    typedef DWORD (WINAPI *CONF)(void); typedef void (WINAPI *REL)(DWORD *);
+    CONF c; REL r; DWORD v = GetVersion(), n;
+    if (!(v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4) return 0;
+    c = (CONF)k32_ord(96); r = (REL)k32_ord(48);
+    if (!c || !r || !k32_ord(49) || (n = c()) == 0) return 0;
+    r(st);
+    rexc_trace("the 16-bit lock is given up for a wait", "", n, *st);
+    return 1;
+}
+static void win16_back(DWORD st)
+{
+    typedef void (WINAPI *RES)(DWORD);
+    ((RES)k32_ord(49))(st);
+}
 /* REXLDR <verb> "<arg>", run to its end; its exit code */
 static DWORD run_ldr(const char *verb, const char *arg)
 {
@@ -2079,7 +2113,9 @@ static DWORD run_ldr(const char *verb, const char *arg)
         /* as long as it takes: Firefox's 117 MB XUL.DLL takes six minutes on
          * NT 3.1 in the emulator, and going on without it means loading a file
          * this system cannot (measured: "ktmw32.dll could not be found") */
+        DWORD st = 0; int w16 = win16_leave(&st);
         WaitForSingleObject(pi.hProcess, INFINITE);
+        if (w16) win16_back(st);
         GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }

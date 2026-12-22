@@ -27,50 +27,49 @@
 #include "rexbulk.h"
 #include "rexlegacy.h"
 #include "rexwdir.h"
+#include "rexprog.h"
 #include "rexosver.h"
 #include "../setup/rexshort.h"
 #include <string.h>
 #include <stdlib.h>
 
+static void ldr_gone(void) { rexg_end(); }
 static void die(const char *msg)
 {
 #ifdef REX_CONSOLE                                       /* REXLDR.COM (rexldrc.c) */
     DWORD n; HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
     WriteFile(h, "REXLDR: ", 8, &n, NULL); WriteFile(h, msg, (DWORD)lstrlenA(msg), &n, NULL); WriteFile(h, "\r\n", 2, &n, NULL);
 #else
+    ldr_gone();
     MessageBoxA(NULL, msg, REX_NAME " - REXLDR", MB_ICONERROR | MB_OK);
 #endif
     ExitProcess(1);
 }
 
-/* A big game is copied once when it is prepared (376 MB took 3.5 minutes on
- * NT 3.1 in the test machine): a small window says what is going on. */
-static HWND g_pwin; static char g_pname[64];
+/* The window that says what is going on (rexprog.h): a big game is copied once
+ * when it is prepared (376 MB took 3.5 minutes on NT 3.1 in the test machine),
+ * and the first program of all waits for the runtime as well. */
+static int g_nested;                     /* started by REXCORE for a program that waits */
+static void prep_window(const char *file, int own)
+{
+    static char l[160], nm[64];
+    if (rexg.on) return;                                                /* (what the program needs: its own window says it) */
+    if (g_nested) {                                                     /* never over a game that has the whole screen */
+        HWND w = GetForegroundWindow(); RECT r;
+        if (w && GetWindowRect(w, &r) && !(GetWindowLongA(w, GWL_STYLE) & WS_CAPTION & ~WS_BORDER) && r.left <= 0 && r.top <= 0 &&
+            r.right >= GetSystemMetrics(SM_CXSCREEN) && r.bottom >= GetSystemMetrics(SM_CYSCREEN) && GetWindowThreadProcessId(w, NULL) != GetWindowThreadProcessId(GetDesktopWindow(), NULL)) {
+            char c[32]; if (!GetClassNameA(w, c, sizeof c)) c[0] = 0;
+            if (rex_stricmp(c, "Progman") && rex_stricmp(c, "WorkerW")) return;
+        }
+        rexg.quiet = 1;
+    }
+    rex_strlcpy(nm, own ? REX_NAME : rex_basename(file), sizeof nm);
+    wsprintfA(l, "Preparing %s for this version of Windows.", nm);
+    rexg_begin(REX_NAME, l, "This is done only once.");
+}
 static void prep_progress(long done, long total)
 {
-    static int last; int pc = (int)((double)done * 100.0 / total), i; char b[200]; MSG m; HFONT f; HDC dc; TEXTMETRICA tm;
-    if (total < 0x2000000L) return;                                     /* 32 MB: a moment */
-    if (!g_pwin) {
-        int w = 380, h, sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN); HWND t;
-        f = (HFONT)GetStockObject(ANSI_VAR_FONT); dc = GetDC(NULL); f = (HFONT)SelectObject(dc, f); GetTextMetricsA(dc, &tm); SelectObject(dc, f); ReleaseDC(NULL, dc);
-        h = 5 * tm.tmHeight + GetSystemMetrics(SM_CYCAPTION) + 2 * GetSystemMetrics(SM_CYDLGFRAME);
-        {   WNDCLASSA wc;                                               /* (white before Windows 95, grey from then on: what its static text has) */
-            memset(&wc, 0, sizeof wc); wc.lpfnWndProc = DefWindowProcA; wc.hInstance = GetModuleHandleA(NULL); wc.lpszClassName = "RexPrepare"; wc.hCursor = LoadCursorA(NULL, IDC_WAIT);
-            wc.hbrBackground = (HBRUSH)(ULONG_PTR)((LOBYTE(LOWORD(GetVersion())) < 4 ? COLOR_WINDOW : COLOR_BTNFACE) + 1);
-            RegisterClassA(&wc);
-        }
-        g_pwin = CreateWindowA("RexPrepare", REX_NAME, WS_POPUP | WS_CAPTION | WS_DLGFRAME, (sw - w) / 2, (sh - h) / 2, w, h, NULL, NULL, GetModuleHandleA(NULL), NULL);
-        if (!g_pwin) return;
-        t = CreateWindowA("STATIC", "", WS_CHILD | WS_VISIBLE | SS_CENTER, 8, tm.tmHeight, w - 16 - 2 * GetSystemMetrics(SM_CXDLGFRAME), 3 * tm.tmHeight, g_pwin, (HMENU)1, NULL, NULL);
-        SendMessageA(t, WM_SETFONT, (WPARAM)GetStockObject(ANSI_VAR_FONT), 0);
-        last = -1; ShowWindow(g_pwin, SW_SHOWNORMAL); SetForegroundWindow(g_pwin);
-    }
-    if (pc != last) {
-        wsprintfA(b, "Preparing %s for this version of Windows.\nThis is done only once.\n%d %%", g_pname, pc);
-        SetDlgItemTextA(g_pwin, 1, b); UpdateWindow(g_pwin); last = pc;
-    }
-    for (i = 0; i < 20 && PeekMessageA(&m, NULL, 0, 0, PM_REMOVE); i++) DispatchMessageA(&m);
-    if (done >= total) { DestroyWindow(g_pwin); g_pwin = NULL; }
+    if (total >= 0x800000L) rexg_pos(done, total); else rexg_step(0);
 }
 
 /* Is 'a' present and at least as new as 'b'?  A missing 'a' is never newer
@@ -435,12 +434,11 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
 #ifndef _WIN64
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
-            rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress);
+            rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress);
             rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
             rexpe_set_delay_keep(NULL, 0);
-            if (g_pwin) { DestroyWindow(g_pwin); g_pwin = NULL; }        /* (it ended early) */
             if (rc != REXPE_OK) return rc;
             if (np) {
                 int tr = rexpe_tls_entry(dst), th = 0;
@@ -527,12 +525,13 @@ static int free_busy(const char *path, const char *bdir)
  * a game of 376 MB in one file (measured) needs the disk room and the time
  * for one more copy of itself then, not for two.  1: from is now to. */
 #define BIG_FILE 0x800000UL
+#define MOVE_FILE 0x100000UL
 static int move_big(const char *from, const char *to)
 {
     WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA(from, &fd);
     if (h == INVALID_HANDLE_VALUE) return 0;
     FindClose(h);
-    if (!fd.nFileSizeHigh && fd.nFileSizeLow < BIG_FILE) return 0;
+    if (!fd.nFileSizeHigh && fd.nFileSizeLow < MOVE_FILE) return 0;
     SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL);
     DeleteFileA(to);
     return MoveFileA(from, to);              /* (fails when it is in use, or to still exists: copied then) */
@@ -892,19 +891,21 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
     wsprintfA(b, "%08lX.DLL", h);
     rex_path_join(cd, b, cf, MAX_PATH);
 }
+static int g_store_move;                 /* (prep_shared: only the store is wanted) */
 static void store_put(const char *d, const char *cf)     /* not when the drive is nearly full */
 {
     char t[MAX_PATH], r[4]; DWORD a, b, c, e;
     r[0] = cf[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
     if (cf[1] != ':' || !GetDiskFreeSpaceA(r, &a, &b, &c, &e) || (double)a * b * c < 64.0 * 1048576.0) return;
     rex_strlcpy(t, cf, MAX_PATH); lstrcpyA(t + lstrlenA(t) - 3, "TMP");
+    if (g_store_move && MoveFileA(d, cf)) return;
     if (!CopyFileA(d, t, FALSE) || !MoveFileA(t, cf)) DeleteFileA(t);      /* (another REXLDR may have been quicker) */
 }
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
     {
-        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1;
+        char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -925,7 +926,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (rosrt_in(set, nset, k) || (!ini_has("demand", k, rini) && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
-            for (k = keys; *k; k += lstrlenA(k) + 1) {
+            for (nk = 0, k = keys; *k; k += lstrlenA(k) + 1) nk++;
+            for (ik = 0, k = keys; *k; k += lstrlenA(k) + 1, ik++) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
                 ini_str("copy", k, "", need, sizeof need, rini);
                 m = GetModuleHandleA(k);
@@ -979,6 +981,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 {
                     char cf[MAX_PATH];
+                    rexg_file(rex_basename(d)); rexg_pos(ik, nk);
                     store_name(s, instdir, dir, tier, cf);
                     if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
                     else {
@@ -1000,6 +1003,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
             }
             g_nrset = 0;
+            rexg_pos(0, 0);
         }
     }
 }
@@ -1969,6 +1973,7 @@ static void com_servers(const char *instdir)
     rex_path_join(rdir, "ROSRT.INI", ini, MAX_PATH);
     rex_path_join(instdir, "COM", cdir, MAX_PATH);
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
+    prep_window("", 1);
     for (k = keys; *k; k += lstrlenA(k) + 1) {
         char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
         int byname;
@@ -2070,6 +2075,42 @@ static void com_unregister(const char *instdir)
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com");
 }
 
+/* REXLDR /SETUP (REXSETUP, at the end of RetroExtender's own installation):
+ * what the first program of all would have to wait for - the COM servers, the
+ * type libraries, and the patched form of the runtime DLLs that go beside
+ * every program (kept in ROSRT\_C).  Measured on Windows 95: more than half of
+ * the minutes before the first window of the first program. */
+static int prep_inplace(const char *instdir, const char *arg);
+static int prep_shared(const char *instdir)
+{
+    char t[MAX_PATH], f[MAX_PATH], g[MAX_PATH]; WIN32_FIND_DATAA d; HANDLE h, m; int is9x = (GetVersion() & 0x80000000UL) != 0;
+    prep_window("", 1);
+    rex_path_join(instdir, "ROSRT\\_T", t, MAX_PATH);
+    rex_path_join(instdir, "REXNONE.EXE", f, MAX_PATH);                 /* (a program that needs nothing by itself) */
+    if (GetFileAttributesA(f) != 0xFFFFFFFFUL && CreateDirectoryA(t, NULL)) {
+        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        if (m) WaitForSingleObject(m, 600000);
+        g_store_move = 1;
+        deploy_rosrt(instdir, t, rex_detect_tier(), is9x, f);
+        g_store_move = 0;
+        if (m) { ReleaseMutex(m); CloseHandle(m); }
+        rex_path_join(t, "*.*", g, MAX_PATH);
+        h = FindFirstFileA(g, &d);
+        if (h != INVALID_HANDLE_VALUE) {
+            do if (!(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) { rex_path_join(t, d.cFileName, g, MAX_PATH); SetFileAttributesA(g, FILE_ATTRIBUTE_NORMAL); DeleteFileA(g); } while (FindNextFileA(h, &d));
+            FindClose(h);
+        }
+        RemoveDirectoryA(t);
+    }
+    com_servers(instdir); type_libs(instdir);
+    {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
+        for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }
+    }
+    rexg_end();
+    ldr_trace("REXLDR: prepared what all programs share", instdir, 0, 0);
+    return 0;
+}
+
 /* the system's own MSIEXEC (its system folder only: one lying in the current
  * folder - a package's, or RetroExtender's test copy - is not the system's) */
 static int sys_msiexec(char *out)
@@ -2156,6 +2197,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * process and reads its exit code, so REXLDR waits for the real one and
      * passes its code on (an installer starting "msiexec /i ..." checks it) */
     nested = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) > 0;
+    g_nested = nested;
 
     {   /* where RetroExtender is, for prepared programs started without REXLDR
          * (from their own icon): REXCORE reads it when REX_LDR is not set.
@@ -2236,6 +2278,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             for (p += 4; *p == ' ' || *p == '"'; p++) ;
             while (*p && *p != '"' && *p != ' ' && n < MAX_PATH - 1) f[n++] = *p++;
             f[n] = 0;
+            prep_window("", 1);
             ExitProcess((UINT)runtime_dll(instdir, f));
         }
     }
@@ -2250,6 +2293,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             else while (*p && n < MAX_PATH - 1) f[n++] = *p++;
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
+            prep_window(f, 0);
             n = prep_inplace(instdir, f);
             ExitProcess((UINT)n);
         }
@@ -2259,6 +2303,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
         if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/SETUP", 6) == 0) ExitProcess((UINT)prep_shared(instdir));
     }
 
     /* --- split the command line into <target> and the remaining args --- */
@@ -2379,6 +2424,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * and for a profile that asks for it (InPlace=0). */
     if (has_own_dlls(targdir) || !ini || rex_ini_get_bool(ini, REX_PROFILE_SECTION, "InPlace", 1)) {
         int prc;
+        prep_window(target, 0);
         g_prep_ini = ini; g_prep_force = force_core; g_prep_auto = auto_redir; g_prep_uni = uni_redir; g_prep_set = 1;
         prc = prep_inplace(instdir, target);
         ldr_trace("REXLDR in place", target, (DWORD)prc, 0);
@@ -2419,6 +2465,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 launch:
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
     if (!nested) { com_servers(instdir); type_libs(instdir); }
+    rexg_end();
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
     SetEnvironmentVariableA("REX_LDR", self);

@@ -228,6 +228,7 @@ CharToOemBuffW                           rexu_CharToOemBuffW
 OemToCharBuffW                           rexu_OemToCharBuffW
 IsCharAlphaW                             rexu_IsCharAlphaW
 IsCharLowerW                             rexu_IsCharLowerW
+IsCharUpperW                             rexu_IsCharUpperW
 IsDialogMessageW                         rexu_IsDialogMessageW
 CreateAcceleratorTableW                  rexu_CreateAcceleratorTableW
 CopyAcceleratorTableW                    rexu_CopyAcceleratorTableW

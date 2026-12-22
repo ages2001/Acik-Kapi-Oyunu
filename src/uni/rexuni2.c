@@ -32,23 +32,34 @@ static LPCSTR low_resid(const void *n)
 U int WINAPI rexu_GetClassNameW(HWND h, LPWSTR buf, int cch)
 { char a[256]; int n=GetClassNameA(h,a,sizeof a); a2w(a,buf,cch); return n; }
 
-/* ---- char helpers (ASCII-correct) -------------------------------------- */
-U LPWSTR WINAPI rexu_CharUpperW(LPWSTR s)
-{
-    if (is_intres(s)) { WCHAR c=(WCHAR)(ULONG_PTR)s; if(c>='a'&&c<='z') c-=32; return (LPWSTR)(ULONG_PTR)c; }
-    { LPWSTR p=s; for(;*p;p++) if(*p>='a'&&*p<='z') *p-=32; return s; }
-}
-U LPWSTR WINAPI rexu_CharLowerW(LPWSTR s)
-{
-    if (is_intres(s)) { WCHAR c=(WCHAR)(ULONG_PTR)s; if(c>='A'&&c<='Z') c+=32; return (LPWSTR)(ULONG_PTR)c; }
-    { LPWSTR p=s; for(;*p;p++) if(*p>='A'&&*p<='Z') *p+=32; return s; }
-}
+/* ---- characters (case and types: rexuni10.c) ----------------------------- */
 U LPWSTR WINAPI rexu_CharNextW(LPCWSTR s){ return (LPWSTR)(*s ? s+1 : s); }
 U LPWSTR WINAPI rexu_CharPrevW(LPCWSTR start, LPCWSTR cur){ return (LPWSTR)(cur>start ? cur-1 : start); }
 
 /* ---- resources ---------------------------------------------------------- */
+/* A string table is UTF-16 in the file: read there and not through
+ * LoadStringA, which gives 1023 characters of the code page at most.  With no
+ * length (0) the caller gets a pointer to the string itself (measured on
+ * Windows 95: Wine's CRYPT32 in REXNET.DLL copies the names of its
+ * certificate attributes that way - it copied from an address that was never
+ * set, and Notepad++ ended there). */
 U int WINAPI rexu_LoadStringW(HINSTANCE inst, UINT id, LPWSTR buf, int cch)
-{ char a[1024]; int n=LoadStringA(inst,id,a,sizeof a); if(n<=0) return 0; a2w(a,buf,cch); return lstrlenW(buf); }
+{
+    HRSRC r; const WCHAR *p, *e; int i, n;
+    if (!buf) return 0;
+    if (HIWORD(id) == 0xFFFF) id = (UINT)-(int)id;
+    r = FindResourceA(inst, MAKEINTRESOURCEA((LOWORD(id) >> 4) + 1), (LPCSTR)RT_STRING);
+    p = r ? (const WCHAR *)LockResource(LoadResource(inst, r)) : NULL;
+    if (!p) return 0;
+    e = p + SizeofResource(inst, r) / sizeof(WCHAR);
+    for (i = (int)(id & 15); i && p < e; i--) p += *p + 1;
+    if (p >= e || (n = *p) == 0 || p + 1 + n > e) { if (cch > 0) buf[0] = 0; return 0; }
+    if (!cch) { *(const WCHAR **)buf = p + 1; return n; }
+    if (n > cch - 1) n = cch - 1;
+    if (n < 0) return 0;
+    memcpy(buf, p + 1, (size_t)n * sizeof(WCHAR)); buf[n] = 0;
+    return n;
+}
 U HICON WINAPI rexu_LoadIconW(HINSTANCE inst, LPCWSTR name)
 {
     char a[256]; HICON r;
