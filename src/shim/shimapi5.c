@@ -144,9 +144,5 @@ REXAPI HBRUSH WINAPI rex_GetThemeSysColorBrush(HTH t, int i)
     return f ? f(i) : CreateSolidBrush(GetSysColor(i));   /* NT 3.1: no stock brushes */
 }
 REXAPI int  WINAPI rex_GetThemeSysSize(HTH t, int i) { (void)t; return GetSystemMetrics(i); }
-REXAPI BOOL WINAPI rex_GetThemeSysBool(HTH t, int i)
-{ BOOL b = FALSE; (void)t; SystemParametersInfoA((UINT)i, 0, &b, 0); return b; }
-REXAPI LONG WINAPI rex_GetThemeSysInt(HTH t, int i, int *v) { (void)t;(void)i; if (v) *v = 0; return T_NOTIMPL; }
-REXAPI LONG WINAPI rex_GetThemeSysFont(HTH t, int i, LOGFONTW *f) { (void)t;(void)i;(void)f; return T_NOTIMPL; }
 REXAPI LONG WINAPI rex_GetThemeSysString(HTH t, int i, LPWSTR b, int n)
 { (void)t;(void)i; if (b && n) b[0] = 0; return T_NOTIMPL; }

@@ -20,7 +20,10 @@ void rx_caps(D3DCAPS9 *c); int rx_mode(int i, int *w, int *h); HRESULT rx_checkf
 #define BAD D3DERR_INVALIDCALL
 typedef struct { UINT w, h; DWORD fmt; UINT n; DWORD ms, effect; HWND wnd; BOOL windowed, autods; DWORD dsfmt, flags; UINT hz, interval; } PP8;      /* D3DPRESENT_PARAMETERS */
 typedef struct { DWORD fmt, type, usage, pool; UINT size; DWORD ms; UINT w, h; } SDESC8;       /* D3DSURFACE_DESC */
+#pragma pack(push, 4)                /* (x86: see dxd3d.h) */
 typedef struct { char driver[512], text[512]; LARGE_INTEGER ver; DWORD vendor, device, subsys, rev; GUID id; DWORD whql; } IDENT8;
+#pragma pack(pop)
+typedef char ident8_size[sizeof(IDENT8) == 1068 ? 1 : -1];
 #define CAPS8 212                                                    /* bytes of D3DCAPS8, which is the beginning of D3DCAPS9 */
 typedef struct { RXSBLK *sb[256]; } OWN8;                            /* state block tokens */
 #define GDEF(n, a, b, c, d, e, f, g, h, i, j, k) static const GUID n = { a, b, c, { d, e, f, g, h, i, j, k } }

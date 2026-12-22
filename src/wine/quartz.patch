@@ -1,0 +1,1763 @@
+quartz.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/quartz, LGPL 2.1 or later
+
+* filesource.c: plain reads by the I/O thread instead of overlapped ones on a completion port
+  (Windows NT 3.1 has no completion ports, Windows 95 no overlapped files); a flush waits for the
+  read that is going on.
+* filtergraph.c: a filter that renders only a part of a file is taken when no other one renders all
+  of it; VFW_S_AUDIO_NOT_RENDERED and VFW_S_VIDEO_NOT_RENDERED say what is missing.
+* videorenderer.c, window.c: pictures by src/wine/quartz_screen.c; the window paints itself
+  (WM_PAINT: the last picture, the border colour around it), hides the pointer, tells its restored
+  place; full screen keeps the proportions and goes back to the old place; its class has the name
+  it has on Windows.  The default renderer is this one, not the video mixing renderer.
+* dsoundrender.c: the buffer is filled while the graph is paused, places in it are 64-bit numbers, the
+  end is told when the last sample has been heard (a sound shorter than the buffer was cut off), a
+  pause loses nothing.
+* systemclock.c: single milliseconds; the audio renderer's clock goes with its sound.
+
+--- a/dsoundrender.c
++++ b/dsoundrender.c
+@@ -59,12 +59,18 @@
+      * to immediately unblock the streaming thread. */
+     HANDLE flush_event;
+     REFERENCE_TIME stream_start;
+-    BOOL eos, eos_complete_pending;
++    BOOL eos, eos_complete_pending, eos_completed;
++    BOOL rendering;                         /* the render thread has a sample in its hands */
+ 
+     IDirectSound8 *dsound;
+     LPDIRECTSOUNDBUFFER dsbuffer;
+     DWORD buf_size;
+-    DWORD last_playpos, writepos;
++    LONGLONG played, written, play_from;    /* bytes: the play cursor; behind the last sample, or -1; where it started */
++    LONGLONG map_pos;                       /* this byte ... */
++    REFERENCE_TIME map_time;                /* ... belongs to this time of the stream */
++    REFERENCE_TIME paused_at;               /* the stream's time while it is not running */
++    BOOL mapped, playing, play_pending, own_clock, fresh;
++    DWORD last_ticks, underruns;
+ 
+     LONG volume;
+     LONG pan;
+@@ -90,168 +96,193 @@
+     return CONTAINING_RECORD(iface, struct dsound_render, IAMDirectSound_iface);
+ }
+ 
+-static REFERENCE_TIME time_from_pos(struct dsound_render *filter, DWORD pos)
++/* ---- the sound buffer ----
++ *
++ * RetroExtender: places in the buffer are counted in bytes since the renderer
++ * was connected (64 bits), so "behind" and "ahead" need no guessing when the
++ * buffer wraps.  The buffer is filled while the graph is paused: a slow
++ * machine has a second of sound in it when the film starts (Wine began to
++ * write when the cursor was moving already, and lost the first second to
++ * gaps - measured on Windows NT 3.1).  While sound is playing the graph's
++ * clock follows it: sound cards do not run exactly at the system's time, and
++ * after a gap the pictures have to wait. */
++
++static REFERENCE_TIME time_from_bytes(struct dsound_render *filter, LONGLONG bytes)
+ {
+-    WAVEFORMATEX *wfx = (WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
+-    REFERENCE_TIME ret = 10000000;
+-    ret = ret * pos / wfx->nAvgBytesPerSec;
+-    return ret;
++    const WAVEFORMATEX *wfx = (WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
++    return bytes * 10000000 / wfx->nAvgBytesPerSec;
+ }
+ 
+-static DWORD pos_from_time(struct dsound_render *filter, REFERENCE_TIME time)
++static LONGLONG bytes_from_time(struct dsound_render *filter, REFERENCE_TIME time)
+ {
+-    WAVEFORMATEX *wfx = (WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
+-    REFERENCE_TIME ret = time;
+-    ret *= wfx->nAvgBytesPerSec;
+-    ret /= 10000000;
+-    ret -= ret % wfx->nBlockAlign;
+-    return ret;
++    const WAVEFORMATEX *wfx = (WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
++    LONGLONG ret = time * wfx->nAvgBytesPerSec / 10000000;
++    return ret - ret % wfx->nBlockAlign;
+ }
+ 
+-static void update_positions(struct dsound_render *filter, DWORD *seqwritepos, DWORD *minwritepos)
++static void clear_buffer(struct dsound_render *filter, DWORD pos, DWORD size)
+ {
+-    WAVEFORMATEX *wfx = (WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
+-    BYTE *buf1, *buf2;
+-    DWORD size1, size2, playpos, writepos, old_writepos, old_playpos, adv;
+-    BOOL writepos_set = filter->writepos < filter->buf_size;
++    const WAVEFORMATEX *wfx = (WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
++    void *buf1, *buf2;
++    DWORD size1, size2;
+ 
+-    /* Update position and zero */
+-    old_writepos = filter->writepos;
+-    old_playpos = filter->last_playpos;
+-    if (old_writepos <= old_playpos)
+-        old_writepos += filter->buf_size;
++    if (!size || FAILED(IDirectSoundBuffer_Lock(filter->dsbuffer, pos, size, &buf1, &size1, &buf2, &size2, 0)))
++        return;
++    memset(buf1, wfx->wBitsPerSample == 8 ? 0x80 : 0, size1);
++    if (buf2)
++        memset(buf2, wfx->wBitsPerSample == 8 ? 0x80 : 0, size2);
++    IDirectSoundBuffer_Unlock(filter->dsbuffer, buf1, size1, buf2, size2);
++}
+ 
+-    IDirectSoundBuffer_GetCurrentPosition(filter->dsbuffer, &playpos, &writepos);
+-    if (old_playpos > playpos)
+-        adv = filter->buf_size + playpos - old_playpos;
+-    else
+-        adv = playpos - old_playpos;
+-    filter->last_playpos = playpos;
+-    if (adv)
+-    {
+-        TRACE("Moving from %lu to %lu: clearing %lu bytes.\n", old_playpos, playpos, adv);
+-        IDirectSoundBuffer_Lock(filter->dsbuffer, old_playpos, adv,
+-                (void **)&buf1, &size1, (void **)&buf2, &size2, 0);
+-        memset(buf1, wfx->wBitsPerSample == 8 ? 128  : 0, size1);
+-        memset(buf2, wfx->wBitsPerSample == 8 ? 128  : 0, size2);
+-        IDirectSoundBuffer_Unlock(filter->dsbuffer, buf1, size1, buf2, size2);
++/* the stream begins, or goes on from another place: nothing is written yet */
++static void reset_buffer(struct dsound_render *filter)
++{
++    if (filter->dsbuffer)
++    {
++        clear_buffer(filter, 0, filter->buf_size);
++        filter->written = -1;
++        filter->mapped = FALSE;
+     }
+-    *minwritepos = writepos;
+-    if (!writepos_set || old_writepos < writepos)
++    filter->paused_at = 0;
++    filter->fresh = TRUE;
++}
++
++/* the time of the stream now; FALSE: no clock */
++static BOOL get_stream_time(struct dsound_render *filter, REFERENCE_TIME *time)
++{
++    if (filter->filter.state != State_Running || filter->play_pending)
+     {
+-        if (writepos_set)
+-        {
+-            filter->writepos = filter->buf_size;
+-            FIXME("Underrun of data occurred!\n");
+-        }
+-        *seqwritepos = writepos;
++        *time = filter->paused_at;
++        return TRUE;
+     }
+-    else
+-        *seqwritepos = filter->writepos;
++    if (!filter->filter.clock)
++        return FALSE;
++    IReferenceClock_GetTime(filter->filter.clock, time);
++    *time -= filter->stream_start;
++    return TRUE;
+ }
+ 
+-static void get_write_pos(struct dsound_render *filter,
+-        DWORD *ret_writepos, REFERENCE_TIME write_at, DWORD *pfree)
++/* where the play cursor is; what it has passed becomes silence */
++static void update_positions(struct dsound_render *filter, LONGLONG *min_write)
+ {
+-    DWORD writepos, min_writepos, playpos;
+-    REFERENCE_TIME max_lag = 50 * 10000;
+-    REFERENCE_TIME cur, writepos_t, delta_t;
++    DWORD playpos, writepos, adv, ticks = timeGetTime();
++    LONGLONG expect;
+ 
+-    update_positions(filter, &writepos, &min_writepos);
+-    playpos = filter->last_playpos;
+-    if (filter->filter.clock)
++    IDirectSoundBuffer_GetCurrentPosition(filter->dsbuffer, &playpos, &writepos);
++    adv = (playpos + filter->buf_size - (DWORD)(filter->played % filter->buf_size)) % filter->buf_size;
++    /* nobody looked for so long that the cursor has gone round? */
++    expect = bytes_from_time(filter, (REFERENCE_TIME)(ticks - filter->last_ticks) * 10000);
++    filter->last_ticks = ticks;
++    clear_buffer(filter, (DWORD)(filter->played % filter->buf_size), adv);
++    filter->played += adv;
++    if (filter->playing && expect > (LONGLONG)adv + filter->buf_size / 2)
+     {
+-        IReferenceClock_GetTime(filter->filter.clock, &cur);
+-        cur -= filter->stream_start;
++        clear_buffer(filter, 0, filter->buf_size);
++        filter->played += (expect - adv + filter->buf_size / 2) / filter->buf_size * filter->buf_size;
+     }
+-    else
+-        write_at = -1;
++    *min_write = filter->played;
++    if (filter->playing)
++        *min_write += (writepos + filter->buf_size - playpos) % filter->buf_size;
++}
+ 
+-    if (writepos == min_writepos)
+-        max_lag = 0;
++/* the clock of the graph is ours: it goes with the sound */
++static void follow_sound(struct dsound_render *filter)
++{
++    REFERENCE_TIME now, sound;
++
++    if (!filter->mapped || !filter->playing || !filter->own_clock || !get_stream_time(filter, &now))
++        return;
++    sound = filter->map_time + time_from_bytes(filter, filter->played - filter->map_pos);
++    system_clock_follow(filter->system_clock, sound - now, filter->fresh);
++    if (filter->played - filter->play_from > filter->buf_size / 8)      /* (the first blocks of the device are on their way) */
++        filter->fresh = FALSE;
++}
+ 
+-    if (write_at < 0)
++/* the cursor starts when the stream's time comes to where it stood */
++static void check_play(struct dsound_render *filter)
++{
++    REFERENCE_TIME now;
++
++    if (!filter->play_pending)
++        return;
++    EnterCriticalSection(&filter->render_cs);
++    if (filter->play_pending && filter->filter.clock)
+     {
+-        *ret_writepos = writepos;
+-        goto end;
++        IReferenceClock_GetTime(filter->filter.clock, &now);
++        if (now - filter->stream_start < filter->paused_at - 20000)
++        {
++            LeaveCriticalSection(&filter->render_cs);
++            return;
++        }
+     }
++    if (filter->play_pending)
++    {
++        filter->play_pending = FALSE;
++        filter->playing = TRUE;
++        filter->play_from = filter->played;
++        filter->last_ticks = timeGetTime();
++        IDirectSoundBuffer_Play(filter->dsbuffer, 0, 0, DSBPLAY_LOOPING);
++    }
++    LeaveCriticalSection(&filter->render_cs);
++}
+ 
+-    if (writepos >= playpos)
+-        writepos_t = cur + time_from_pos(filter, writepos - playpos);
+-    else
+-        writepos_t = cur + time_from_pos(filter, filter->buf_size + writepos - playpos);
++/* where the next sample goes, and how much room there is; time: its start, or -1 */
++static LONGLONG get_write_pos(struct dsound_render *filter, REFERENCE_TIME time, DWORD *room)
++{
++    REFERENCE_TIME max_lag = 50 * 10000, now, delta;
++    LONGLONG min_write, pos;
+ 
+-    /* write_at: Starting time of sample */
+-    /* cur: current time of play position */
+-    /* writepos_t: current time of our pointer play position */
+-    delta_t = write_at - writepos_t;
+-    TRACE("Last sample end %s, this sample start %s.\n",
+-            debugstr_time(writepos_t), debugstr_time(write_at));
+-    if (delta_t <= max_lag)
++    update_positions(filter, &min_write);
++    if (filter->written >= 0 && filter->written < min_write)
+     {
+-        /* If the stream time of a sample is in the past (i.e. the sample is
+-         * late, in which case write_at < min_writepos), or earlier than the
+-         * last sample's end time, or there is a gap between the last sample's
+-         * end time and this sample less than a certain threshold, native
+-         * simply treats the two as continuous, ignoring this sample's play time
+-         * and rendering the whole sample even if it's late. */
+-        TRACE("Difference %s is less than threshold %s; treating sample as continuous.\n",
+-                debugstr_time(delta_t), debugstr_time(max_lag));
+-        *ret_writepos = writepos;
++        filter->written = -1;
++        filter->underruns++;
+     }
+-    else
++    pos = filter->written;
++    if (pos < 0)
+     {
+-        DWORD aheadbytes;
+-        WARN("Delta too big %s/%s, too far ahead.\n", debugstr_time(delta_t), debugstr_time(max_lag));
+-        aheadbytes = pos_from_time(filter, delta_t);
+-        WARN("Advancing %lu bytes.\n", aheadbytes);
+-        *ret_writepos = (min_writepos + aheadbytes) % filter->buf_size;
+-    }
+-end:
+-    if (playpos >= *ret_writepos)
+-        *pfree = playpos - *ret_writepos;
+-    else
+-        *pfree = filter->buf_size + playpos - *ret_writepos;
++        pos = min_write;
++        max_lag = 0;
++    }
++
++    if (time >= 0 && get_stream_time(filter, &now))
++    {
++        /* If the stream time of a sample is in the past (i.e. the sample is
++         * late), or earlier than the last sample's end time, or there is a gap
++         * between the last sample's end time and this sample less than a
++         * certain threshold, native simply treats the two as continuous,
++         * ignoring this sample's play time and rendering the whole sample even
++         * if it's late. */
++        delta = time - (now + time_from_bytes(filter, pos - filter->played));
++        if (delta > max_lag)
++        {
++            TRACE("Sample starts %s after the last one.\n", debugstr_time(delta));
++            pos += bytes_from_time(filter, delta);
++        }
++    }
++    *room = pos - filter->played < filter->buf_size ? filter->buf_size - (DWORD)(pos - filter->played) : 0;
++    return pos;
+ }
+ 
+ static HRESULT send_sample_data(struct dsound_render *filter,
+-        REFERENCE_TIME tStart, const BYTE *data, DWORD size)
++        REFERENCE_TIME time, BOOL discontinuity, const BYTE *data, DWORD size)
+ {
++    REFERENCE_TIME start = discontinuity ? time : -1;
+     HRESULT hr;
+ 
+     while (size && filter->filter.state != State_Stopped)
+     {
+-        DWORD writepos, free, size1, size2;
++        DWORD room, size1, size2;
+         BYTE *buf1, *buf2;
++        LONGLONG pos;
+ 
+-        if (filter->filter.state == State_Running)
+-        {
+-            get_write_pos(filter, &writepos, tStart, &free);
+-            hr = free ? S_OK : S_FALSE;
+-        }
+-        else
+-        {
+-            hr = S_FALSE;
+-        }
+-
+-        if (hr == S_OK)
+-        {
+-            hr = IDirectSoundBuffer_Lock(filter->dsbuffer, writepos, min(free, size),
+-                    (void **)&buf1, &size1, (void **)&buf2, &size2, 0);
+-            if (hr != DS_OK)
+-            {
+-                ERR("Failed to lock sound buffer, hr %#lx.\n", hr);
+-                break;
+-            }
+-            if (!(size1 + size2))
+-            {
+-                IDirectSoundBuffer_Unlock(filter->dsbuffer, buf1, size1, buf2, size2);
+-                hr = S_FALSE;
+-            }
+-        }
+-
+-        if (hr != S_OK)
++        check_play(filter);
++        pos = get_write_pos(filter, start, &room);
++        follow_sound(filter);
++        if (!room)
+         {
++            if (filter->filter.state == State_Paused)
++                SetEvent(filter->state_event);
+             if (!WaitForSingleObject(filter->flush_event, 10))
+             {
+                 TRACE("Flush signaled; discarding sample.\n");
+@@ -259,29 +290,32 @@
+             }
+             continue;
+         }
+-        tStart = -1;
+ 
+-        if (data)
++        if (FAILED(hr = IDirectSoundBuffer_Lock(filter->dsbuffer, (DWORD)(pos % filter->buf_size), min(room, size),
++                (void **)&buf1, &size1, (void **)&buf2, &size2, 0)))
+         {
+-            memcpy(buf1, data, size1);
+-            if (size2)
+-                memcpy(buf2, data + size1, size2);
+-            data += size1 + size2;
++            ERR("Failed to lock sound buffer, hr %#lx.\n", hr);
++            break;
+         }
+-        else
+-        {
+-            const WAVEFORMATEX *wfx = (const WAVEFORMATEX *)filter->sink.pin.mt.pbFormat;
+-            char silence = (wfx->wBitsPerSample == 8 ? 0x80 : 0);
++        memcpy(buf1, data, size1);
++        if (size2)
++            memcpy(buf2, data + size1, size2);
++        data += size1 + size2;
++        IDirectSoundBuffer_Unlock(filter->dsbuffer, buf1, size1, buf2, size2);
+ 
+-            memset(buf1, silence, size1);
+-            if (size2)
+-                memset(buf2, silence, size2);
++        if (time >= 0)
++        {
++            filter->map_pos = pos;
++            filter->map_time = time;
++            filter->mapped = TRUE;
++            time = -1;
+         }
+-        IDirectSoundBuffer_Unlock(filter->dsbuffer, buf1, size1, buf2, size2);
+-        filter->writepos = (writepos + size1 + size2) % filter->buf_size;
+-        TRACE("Wrote %lu bytes at %lu, next at %lu - (%lu/%lu)\n",
+-                size1 + size2, writepos, filter->writepos, free, size);
++        start = -1;
++        filter->written = pos + size1 + size2;
+         size -= size1 + size2;
++
++        if (filter->filter.state == State_Paused && filter->written - filter->played >= filter->buf_size / 4)
++            SetEvent(filter->state_event);
+     }
+     return S_OK;
+ }
+@@ -337,15 +371,11 @@
+         return hr;
+     }
+ 
+-    if (IMediaSample_IsDiscontinuity(pSample) == S_OK
+-            && FAILED(hr = IMediaSample_GetTime(pSample, &start, &stop)))
+-    {
+-        ERR("Failed to get sample time, hr %#lx.\n", hr);
++    if (FAILED(hr = IMediaSample_GetTime(pSample, &start, &stop)))
+         start = stop = -1;
+-    }
+ 
+     cbSrcStream = IMediaSample_GetActualDataLength(pSample);
+-    return send_sample_data(filter, start, pbSrcStream, cbSrcStream);
++    return send_sample_data(filter, start, IMediaSample_IsDiscontinuity(pSample) == S_OK, pbSrcStream, cbSrcStream);
+ }
+ 
+ static void complete_eos(struct dsound_render *filter)
+@@ -367,8 +397,10 @@
+ static DWORD WINAPI render_thread_run(void *arg)
+ {
+     struct dsound_render *filter = arg;
++    LONGLONG min_write;
+ 
+     TRACE("Render thread started.\n");
++    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+ 
+     EnterCriticalSection(&filter->render_cs);
+ 
+@@ -378,22 +410,53 @@
+ 
+         if (filter->eos && (filter->filter.state == State_Stopped || !filter->queued_sample_count))
+         {
+-            BOOL complete_pending;
+-
+-            complete_pending = WaitForSingleObject(filter->flush_event, 0) && filter->eos_complete_pending;
+-            filter->eos_complete_pending = FALSE;
++            /* The end is reached when the last of it has been heard. */
+             LeaveCriticalSection(&filter->render_cs);
+-            /* Clear the buffer. */
+-            send_sample_data(filter, -1, NULL, filter->buf_size);
+-            if (complete_pending)
++            while (filter->filter.state != State_Stopped && filter->written >= 0)
++            {
++                check_play(filter);
++                update_positions(filter, &min_write);
++                follow_sound(filter);
++                if (filter->played >= filter->written || !WaitForSingleObject(filter->flush_event, 10))
++                    break;
++            }
++            filter->written = -1;
++            while (filter->filter.state == State_Paused && WaitForSingleObject(filter->flush_event, 10))
++                ;
++            EnterCriticalSection(&filter->render_cs);
++            if (WaitForSingleObject(filter->flush_event, 0) && filter->eos_complete_pending)
++            {
++                filter->eos_complete_pending = FALSE;
++                filter->eos_completed = TRUE;
++                LeaveCriticalSection(&filter->render_cs);
+                 complete_eos(filter);
++            }
++            else
++            {
++                filter->eos_completed = TRUE;
++                LeaveCriticalSection(&filter->render_cs);
++            }
+             TRACE("Render thread exiting on EOS.\n");
+             return 0;
+         }
+ 
+         if (!filter->queued_sample_count)
+         {
+-            SleepConditionVariableCS(&filter->render_cv, &filter->render_cs, INFINITE);
++            /* what has been heard becomes silence also while nothing comes;
++             * and a graph that brings no more sound before the first picture
++             * is shown is cued with what there is */
++            if (!SleepConditionVariableCS(&filter->render_cv, &filter->render_cs,
++                    filter->play_pending ? 10 : filter->filter.state == State_Stopped ? INFINITE : 100) && !filter->queued_sample_count
++                    && !filter->render_thread_shutdown && !filter->eos)
++            {
++                if (filter->filter.state == State_Paused && filter->written >= 0)
++                    SetEvent(filter->state_event);
++                LeaveCriticalSection(&filter->render_cs);
++                check_play(filter);
++                if (filter->playing)
++                    update_positions(filter, &min_write);
++                EnterCriticalSection(&filter->render_cs);
++            }
+             continue;
+         }
+ 
+@@ -401,6 +464,7 @@
+         if (--filter->queued_sample_count)
+             memmove(filter->queued_samples, filter->queued_samples + 1,
+                     filter->queued_sample_count * sizeof(*filter->queued_samples));
++        filter->rendering = TRUE;
+ 
+         LeaveCriticalSection(&filter->render_cs);
+ 
+@@ -408,6 +472,7 @@
+         IMediaSample_Release(sample);
+ 
+         EnterCriticalSection(&filter->render_cs);
++        filter->rendering = FALSE;
+     }
+ 
+     LeaveCriticalSection(&filter->render_cs);
+@@ -431,9 +496,6 @@
+     if (FAILED(hr = configure_buffer(filter, sample)))
+         return hr;
+ 
+-    if (filter->filter.state == State_Paused)
+-        SetEvent(filter->state_event);
+-
+     EnterCriticalSection(&filter->render_cs);
+ 
+     if (!array_reserve((void **)&filter->queued_samples, &filter->queued_samples_capacity,
+@@ -489,7 +551,9 @@
+     buf_desc.dwBufferBytes = filter->buf_size;
+     buf_desc.lpwfxFormat = (WAVEFORMATEX *)format;
+     hr = IDirectSound8_CreateSoundBuffer(filter->dsound, &buf_desc, &filter->dsbuffer, NULL);
+-    filter->writepos = filter->buf_size;
++    filter->played = 0;
++    filter->written = -1;
++    filter->playing = filter->play_pending = FALSE;
+     if (FAILED(hr))
+         ERR("Failed to create sound buffer, hr %#lx.\n", hr);
+ 
+@@ -533,11 +597,12 @@
+ 
+     EnterCriticalSection(&filter->render_cs);
+     filter->eos = TRUE;
++    filter->eos_completed = FALSE;
+     filter->eos_complete_pending = complete_pending = (filter->filter.state == State_Running);
+     LeaveCriticalSection(&filter->render_cs);
+     WakeConditionVariable(&filter->render_cv);
+     if (!complete_pending)
+-        complete_eos(filter);
++        SetEvent(filter->state_event);
+     return S_OK;
+ }
+ 
+@@ -568,19 +633,21 @@
+         filter->eos = FALSE;
+     }
+ 
+-    ResetEvent(filter->flush_event);
+-
+-    if (filter->dsbuffer)
++    /* nothing from before the flush is written any more */
++    EnterCriticalSection(&filter->render_cs);
++    for (unsigned int i = 0; i < filter->queued_sample_count; ++i)
++        IMediaSample_Release(filter->queued_samples[i]);
++    filter->queued_sample_count = 0;
++    while (filter->rendering)
+     {
+-        void *buffer;
+-        DWORD size;
+-
+-        /* Force a reset */
+-        IDirectSoundBuffer_Lock(filter->dsbuffer, 0, 0, &buffer, &size, NULL, NULL, DSBLOCK_ENTIREBUFFER);
+-        memset(buffer, 0, size);
+-        IDirectSoundBuffer_Unlock(filter->dsbuffer, buffer, size, NULL, 0);
+-        filter->writepos = filter->buf_size;
++        LeaveCriticalSection(&filter->render_cs);
++        Sleep(1);
++        EnterCriticalSection(&filter->render_cs);
+     }
++    reset_buffer(filter);
++    LeaveCriticalSection(&filter->render_cs);
++
++    ResetEvent(filter->flush_event);
+ 
+     LeaveCriticalSection(&filter->filter.stream_cs);
+     return S_OK;
+@@ -662,13 +729,14 @@
+ {
+     struct dsound_render *filter = impl_from_strmbase_filter(iface);
+ 
+-    filter->eos = FALSE;
++    filter->eos = filter->eos_completed = filter->eos_complete_pending = FALSE;
+     ResetEvent(filter->flush_event);
+ 
+     if (!filter->sink.pin.peer)
+         return S_OK;
+ 
+     ResetEvent(filter->state_event);
++    reset_buffer(filter);
+ 
+     filter->render_thread_shutdown = false;
+     if (!(filter->render_thread = CreateThread(NULL, 0, render_thread_run, filter, 0, NULL)))
+@@ -683,14 +751,38 @@
+     IFilterGraph *graph = filter->filter.graph;
+     IMediaEventSink *event_sink;
+ 
++    BOOL completed;
++
+     filter->stream_start = start;
+ 
+     SetEvent(filter->state_event);
+ 
++    EnterCriticalSection(&filter->render_cs);
++    /* a short sound is in the buffer already, but not heard yet */
++    completed = !filter->sink.pin.peer || (filter->eos && filter->eos_completed);
++    if (filter->eos && !completed)
++        filter->eos_complete_pending = TRUE;
+     if (filter->sink.pin.peer)
+-        IDirectSoundBuffer_Play(filter->dsbuffer, 0, 0, DSBPLAY_LOOPING);
++    {
++        IUnknown *clock, *own;
+ 
+-    if ((filter->eos || !filter->sink.pin.peer) && graph
++        filter->own_clock = FALSE;
++        if (filter->filter.clock && SUCCEEDED(IReferenceClock_QueryInterface(filter->filter.clock, &IID_IUnknown, (void **)&clock)))
++        {
++            if (SUCCEEDED(IBaseFilter_QueryInterface(&filter->filter.IBaseFilter_iface, &IID_IUnknown, (void **)&own)))
++            {
++                filter->own_clock = clock == own;
++                IUnknown_Release(own);
++            }
++            IUnknown_Release(clock);
++        }
++        filter->fresh = TRUE;
++        filter->play_pending = TRUE;
++    }
++    LeaveCriticalSection(&filter->render_cs);
++    WakeConditionVariable(&filter->render_cv);
++
++    if (completed && graph
+             && SUCCEEDED(IFilterGraph_QueryInterface(graph,
+             &IID_IMediaEventSink, (void **)&event_sink)))
+     {
+@@ -708,8 +800,20 @@
+ 
+     if (filter->sink.pin.peer)
+     {
++        REFERENCE_TIME now;
++
++        /* (what is in the buffer goes on from here) */
++        if (get_stream_time(filter, &now))
++            filter->paused_at = max(now, 0);
++        EnterCriticalSection(&filter->render_cs);
++        filter->playing = filter->play_pending = FALSE;
+         IDirectSoundBuffer_Stop(filter->dsbuffer);
+-        filter->writepos = filter->buf_size;
++        LeaveCriticalSection(&filter->render_cs);
++        if (filter->underruns)
++        {
++            WARN("%lu gaps in the sound.\n", filter->underruns);
++            filter->underruns = 0;
++        }
+     }
+     return S_OK;
+ }
+--- a/filesource.c
++++ b/filesource.c
+@@ -47,7 +47,13 @@
+ {
+     IMediaSample *sample;
+     DWORD_PTR cookie;
+-    OVERLAPPED ovl;
++    /* RetroExtender: no overlapped I/O - Windows NT 3.1 has no completion
++     * ports and Windows 95 no overlapped files; the I/O thread reads */
++    enum { REQUEST_QUEUED, REQUEST_READING, REQUEST_DONE } state;
++    LONGLONG offset;
++    LONG length;
++    BYTE *data;
++    DWORD size;
+ };
+ 
+ struct async_reader
+@@ -60,13 +66,15 @@
+ 
+     LPOLESTR pszFileName;
+     AM_MEDIA_TYPE mt;
+-    HANDLE file, port, io_thread;
++    HANDLE file, io_thread;
++    CRITICAL_SECTION io_cs;
++    BOOL shutdown;
+     LARGE_INTEGER file_size;
+     CRITICAL_SECTION sample_cs;
+     BOOL flushing;
+     struct request *requests;
+     unsigned int max_requests;
+-    CONDITION_VARIABLE sample_cv;
++    CONDITION_VARIABLE sample_cv, io_cv;
+ };
+ 
+ static const struct strmbase_source_ops source_ops;
+@@ -84,6 +92,31 @@
+ static const IFileSourceFilterVtbl FileSource_Vtbl;
+ static const IAsyncReaderVtbl FileAsyncReader_Vtbl;
+ 
++static HANDLE open_file(const WCHAR *filename)
++{
++    HANDLE file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
++
++    /* (sharing for deleting: not on Windows 95) */
++    if (file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_PARAMETER)
++        file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
++    return file;
++}
++
++/* one reader at a time: the file has one position */
++static BOOL sync_read(struct async_reader *filter, LONGLONG offset, LONG length, BYTE *buffer, DWORD *read_len)
++{
++    LONG high = offset >> 32;
++    BOOL ret = FALSE;
++
++    *read_len = 0;
++    EnterCriticalSection(&filter->io_cs);
++    if (SetFilePointer(filter->file, (LONG)offset, &high, FILE_BEGIN) != INVALID_SET_FILE_POINTER || GetLastError() == NO_ERROR)
++        ret = ReadFile(filter->file, buffer, length, read_len, NULL);
++    LeaveCriticalSection(&filter->io_cs);
++    TRACE("Returning %lu bytes.\n", *read_len);
++    return ret;
++}
++
+ static int byte_from_hex_char(WCHAR c)
+ {
+     if ('0' <= c && c <= '9') return c - '0';
+@@ -211,8 +244,7 @@
+         }
+     }
+ 
+-    if ((file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
+-            OPEN_EXISTING, 0, NULL)) == INVALID_HANDLE_VALUE)
++    if ((file = open_file(filename)) == INVALID_HANDLE_VALUE)
+     {
+         WARN("Failed to open file %s, error %lu.\n", debugstr_w(filename), GetLastError());
+         return FALSE;
+@@ -319,32 +351,31 @@
+ 
+     if (filter->pszFileName)
+     {
+-        unsigned int i;
+-
+         if (filter->source.pin.peer)
+             IPin_Disconnect(filter->source.pin.peer);
+ 
+         IPin_Disconnect(&filter->source.pin.IPin_iface);
+ 
+-        if (filter->requests)
+-        {
+-            for (i = 0; i < filter->max_requests; ++i)
+-                CloseHandle(filter->requests[i].ovl.hEvent);
+-            free(filter->requests);
+-        }
+-        CloseHandle(filter->file);
+         strmbase_source_cleanup(&filter->source);
+ 
+         free(filter->pszFileName);
+         FreeMediaType(&filter->mt);
+     }
+ 
++    EnterCriticalSection(&filter->sample_cs);
++    filter->shutdown = TRUE;
++    WakeConditionVariable(&filter->io_cv);
++    LeaveCriticalSection(&filter->sample_cs);
++    if (filter->io_thread)
++    {
++        WaitForSingleObject(filter->io_thread, INFINITE);
++        CloseHandle(filter->io_thread);
++    }
++    if (filter->file)
++        CloseHandle(filter->file);
++    free(filter->requests);
+     DeleteCriticalSection(&filter->sample_cs);
+-
+-    PostQueuedCompletionStatus(filter->port, 0, 1, NULL);
+-    WaitForSingleObject(filter->io_thread, INFINITE);
+-    CloseHandle(filter->io_thread);
+-    CloseHandle(filter->port);
++    DeleteCriticalSection(&filter->io_cs);
+ 
+     strmbase_filter_cleanup(&filter->filter);
+     free(filter);
+@@ -375,36 +406,32 @@
+ {
+     struct async_reader *filter = arg;
+     struct request *req;
+-    OVERLAPPED *ovl;
+-    ULONG_PTR key;
+-    DWORD size;
+-    BOOL ret;
+-
+-    SetThreadDescription(GetCurrentThread(), L"wine_qz_async_reader_io");
++    unsigned int i;
+ 
+-    for (;;)
++    EnterCriticalSection(&filter->sample_cs);
++    while (!filter->shutdown)
+     {
+-        ret = GetQueuedCompletionStatus(filter->port, &size, &key, &ovl, INFINITE);
+-
+-        if (ret && key)
+-            break;
+-
+-        EnterCriticalSection(&filter->sample_cs);
+-
+-        req = CONTAINING_RECORD(ovl, struct request, ovl);
+-        TRACE("Got sample %Iu.\n", req - filter->requests);
+-        assert(req >= filter->requests && req < filter->requests + filter->max_requests);
+-
+-        if (ret)
+-            WakeConditionVariable(&filter->sample_cv);
+-        else
++        for (i = 0, req = NULL; i < filter->max_requests && filter->requests; ++i)
++        {
++            if (filter->requests[i].sample && filter->requests[i].state == REQUEST_QUEUED
++                    && (!req || filter->requests[i].offset < req->offset))
++                req = &filter->requests[i];
++        }
++        if (!req)
+         {
+-            ERR("GetQueuedCompletionStatus() returned failure, error %lu.\n", GetLastError());
+-            req->sample = NULL;
++            SleepConditionVariableCS(&filter->io_cv, &filter->sample_cs, INFINITE);
++            continue;
+         }
+ 
++        req->state = REQUEST_READING;
+         LeaveCriticalSection(&filter->sample_cs);
++        if (!sync_read(filter, req->offset, req->length, req->data, &req->size))
++            ERR("Failed to read, error %lu.\n", GetLastError());
++        EnterCriticalSection(&filter->sample_cs);
++        req->state = REQUEST_DONE;
++        WakeAllConditionVariable(&filter->sample_cv);
+     }
++    LeaveCriticalSection(&filter->sample_cs);
+ 
+     return 0;
+ }
+@@ -422,9 +449,9 @@
+     object->IAsyncReader_iface.lpVtbl = &FileAsyncReader_Vtbl;
+ 
+     InitializeCriticalSectionEx(&object->sample_cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
++    InitializeCriticalSection(&object->io_cs);
+     InitializeConditionVariable(&object->sample_cv);
+-    object->port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+-    object->io_thread = CreateThread(NULL, 0, io_thread, object, 0, NULL);
++    InitializeConditionVariable(&object->io_cv);
+ 
+     TRACE("Created file source %p.\n", object);
+     *out = &object->filter.IUnknown_inner;
+@@ -452,6 +479,7 @@
+ static HRESULT WINAPI FileSource_Load(IFileSourceFilter * iface, LPCOLESTR pszFileName, const AM_MEDIA_TYPE * pmt)
+ {
+     struct async_reader *This = impl_from_IFileSourceFilter(iface);
++    DWORD size_low, size_high = 0;
+     HANDLE hFile;
+ 
+     TRACE("%p->(%s, %p)\n", This, debugstr_w(pszFileName), pmt);
+@@ -462,14 +490,14 @@
+ 
+     /* open file */
+     /* FIXME: check the sharing values that native uses */
+-    hFile = CreateFileW(pszFileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
++    hFile = open_file(pszFileName);
+ 
+     if (hFile == INVALID_HANDLE_VALUE)
+     {
+         return HRESULT_FROM_WIN32(GetLastError());
+     }
+ 
+-    if (!GetFileSizeEx(hFile, &This->file_size))
++    if ((size_low = GetFileSize(hFile, &size_high)) == INVALID_FILE_SIZE && GetLastError() != NO_ERROR)
+     {
+         WARN("Could not get file size.\n");
+         CloseHandle(hFile);
+@@ -491,9 +519,14 @@
+     strmbase_source_init(&This->source, &This->filter, L"Output", &source_ops);
+     BaseFilterImpl_IncrementPinVersion(&This->filter);
+ 
++    This->file_size.LowPart = size_low;
++    This->file_size.HighPart = size_high;
++    EnterCriticalSection(&This->io_cs);
++    if (This->file)
++        CloseHandle(This->file);
+     This->file = hFile;
++    LeaveCriticalSection(&This->io_cs);
+     This->flushing = FALSE;
+-    This->requests = NULL;
+ 
+     if (!pmt)
+     {
+@@ -655,8 +688,8 @@
+         IMemAllocator *preferred, ALLOCATOR_PROPERTIES *props, IMemAllocator **ret_allocator)
+ {
+     struct async_reader *filter = impl_from_IAsyncReader(iface);
++    struct request *requests;
+     IMemAllocator *allocator;
+-    unsigned int i;
+     HRESULT hr;
+ 
+     TRACE("filter %p, preferred %p, props %p, ret_allocator %p.\n", filter, preferred, props, ret_allocator);
+@@ -678,23 +711,20 @@
+         return hr;
+     }
+ 
+-    if (filter->requests)
+-    {
+-        for (i = 0; i < filter->max_requests; ++i)
+-            CloseHandle(filter->requests[i].ovl.hEvent);
+-        free(filter->requests);
+-    }
+-
+-    filter->max_requests = props->cBuffers;
+-    TRACE("Maximum request count: %u.\n", filter->max_requests);
+-    if (!(filter->requests = calloc(filter->max_requests, sizeof(filter->requests[0]))))
++    if (!(requests = calloc(props->cBuffers, sizeof(*requests))))
+     {
+         IMemAllocator_Release(allocator);
+         return E_OUTOFMEMORY;
+     }
+ 
+-    for (i = 0; i < filter->max_requests; ++i)
+-        filter->requests[i].ovl.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
++    EnterCriticalSection(&filter->sample_cs);
++    free(filter->requests);
++    filter->requests = requests;
++    filter->max_requests = props->cBuffers;
++    LeaveCriticalSection(&filter->sample_cs);
++    TRACE("Maximum request count: %u.\n", filter->max_requests);
++    if (!filter->io_thread)
++        filter->io_thread = CreateThread(NULL, 0, io_thread, filter, 0, NULL);
+ 
+     *ret_allocator = allocator;
+     return S_OK;
+@@ -738,19 +768,16 @@
+     assert(i < filter->max_requests);
+     req = &filter->requests[i];
+ 
+-    req->ovl.Offset = BYTES_FROM_MEDIATIME(start);
+-    req->ovl.OffsetHigh = BYTES_FROM_MEDIATIME(start) >> 32;
++    req->offset = BYTES_FROM_MEDIATIME(start);
++    req->length = BYTES_FROM_MEDIATIME(end - start);
++    req->data = data;
++    req->size = 0;
++    req->state = REQUEST_QUEUED;
++    req->cookie = cookie;
+     /* No reference is taken. */
+-
+-    if (ReadFile(filter->file, data, BYTES_FROM_MEDIATIME(end - start), NULL, &req->ovl)
+-            || GetLastError() == ERROR_IO_PENDING)
+-    {
+-        hr = S_OK;
+-        req->sample = sample;
+-        req->cookie = cookie;
+-    }
+-    else
+-        hr = HRESULT_FROM_WIN32(GetLastError());
++    req->sample = sample;
++    hr = S_OK;
++    WakeConditionVariable(&filter->io_cv);
+ 
+     LeaveCriticalSection(&filter->sample_cs);
+     return hr;
+@@ -780,15 +807,14 @@
+         for (i = 0; i < filter->max_requests; ++i)
+         {
+             struct request *req = &filter->requests[i];
+-            DWORD size;
+ 
+-            if (req->sample && GetOverlappedResult(filter->file, &req->ovl, &size, FALSE))
++            if (req->sample && req->state == REQUEST_DONE)
+             {
+                 REFERENCE_TIME start, end;
+ 
+-                IMediaSample_SetActualDataLength(req->sample, size);
+-                start = MEDIATIME_FROM_BYTES(((ULONGLONG)req->ovl.OffsetHigh << 32) + req->ovl.Offset);
+-                end = start + MEDIATIME_FROM_BYTES(size);
++                IMediaSample_SetActualDataLength(req->sample, req->size);
++                start = MEDIATIME_FROM_BYTES(req->offset);
++                end = start + MEDIATIME_FROM_BYTES(req->size);
+                 IMediaSample_SetTime(req->sample, &start, &end);
+ 
+                 *sample = req->sample;
+@@ -806,27 +832,6 @@
+     return VFW_E_TIMEOUT;
+ }
+ 
+-static BOOL sync_read(HANDLE file, LONGLONG offset, LONG length, BYTE *buffer, DWORD *read_len)
+-{
+-    OVERLAPPED ovl = {0};
+-    BOOL ret;
+-
+-    ovl.hEvent = (HANDLE)((ULONG_PTR)CreateEventW(NULL, TRUE, FALSE, NULL) | 1);
+-    ovl.Offset = (DWORD)offset;
+-    ovl.OffsetHigh = offset >> 32;
+-
+-    *read_len = 0;
+-
+-    ret = ReadFile(file, buffer, length, NULL, &ovl);
+-    if (ret || GetLastError() == ERROR_IO_PENDING)
+-        ret = GetOverlappedResult(file, &ovl, read_len, TRUE);
+-
+-    TRACE("Returning %lu bytes.\n", *read_len);
+-
+-    CloseHandle(ovl.hEvent);
+-    return ret;
+-}
+-
+ static HRESULT WINAPI FileAsyncReader_SyncReadAligned(IAsyncReader *iface, IMediaSample *sample)
+ {
+     struct async_reader *filter = impl_from_IAsyncReader(iface);
+@@ -847,7 +852,7 @@
+     if (SUCCEEDED(hr))
+     {
+         length = BYTES_FROM_MEDIATIME(end_time - start_time);
+-        ret = sync_read(filter->file, BYTES_FROM_MEDIATIME(start_time), length, buffer, &read_len);
++        ret = sync_read(filter, BYTES_FROM_MEDIATIME(start_time), length, buffer, &read_len);
+         if (ret)
+             hr = (read_len == length) ? S_OK : S_FALSE;
+         else if (GetLastError() == ERROR_HANDLE_EOF)
+@@ -873,7 +878,7 @@
+     TRACE("filter %p, offset %s, length %ld, buffer %p.\n",
+             filter, wine_dbgstr_longlong(offset), length, buffer);
+ 
+-    ret = sync_read(filter->file, offset, length, buffer, &read_len);
++    ret = sync_read(filter, offset, length, buffer, &read_len);
+     if (ret)
+         hr = (read_len == length) ? S_OK : S_FALSE;
+     else if (GetLastError() == ERROR_HANDLE_EOF)
+@@ -905,10 +910,14 @@
+     EnterCriticalSection(&filter->sample_cs);
+ 
+     filter->flushing = TRUE;
++    WakeAllConditionVariable(&filter->sample_cv);
+     for (i = 0; i < filter->max_requests; ++i)
++    {
++        /* RetroExtender: the I/O thread may be writing into this sample */
++        while (filter->requests[i].sample && filter->requests[i].state == REQUEST_READING)
++            SleepConditionVariableCS(&filter->sample_cv, &filter->sample_cs, INFINITE);
+         filter->requests[i].sample = NULL;
+-    CancelIoEx(filter->file, NULL);
+-    WakeAllConditionVariable(&filter->sample_cv);
++    }
+ 
+     LeaveCriticalSection(&filter->sample_cs);
+ 
+--- a/filtergraph.c
++++ b/filtergraph.c
+@@ -1087,11 +1087,29 @@
+ static HRESULT autoplug(struct filter_graph *graph, IPin *source, IPin *sink,
+         BOOL render_to_existing, unsigned int recursion_depth);
+ 
++/* RetroExtender: what a pin gives: picture, sound or something else */
++static BOOL pin_has_type(IPin *pin, const GUID *majortype)
++{
++    IEnumMediaTypes *enummt;
++    AM_MEDIA_TYPE *mt;
++    BOOL ret = FALSE;
++
++    if (FAILED(IPin_EnumMediaTypes(pin, &enummt)))
++        return FALSE;
++    if (IEnumMediaTypes_Next(enummt, 1, &mt, NULL) == S_OK)
++    {
++        ret = IsEqualGUID(&mt->majortype, majortype);
++        DeleteMediaType(mt);
++    }
++    IEnumMediaTypes_Release(enummt);
++    return ret;
++}
++
+ static HRESULT autoplug_through_sink(struct filter_graph *graph, IPin *source,
+         IBaseFilter *filter, IPin *middle_sink, IPin *sink,
+         BOOL render_to_existing, unsigned int recursion_depth)
+ {
+-    BOOL any = FALSE, all = TRUE;
++    BOOL any = FALSE, all = TRUE, sound_only = TRUE, picture_only = TRUE;
+     IPin *middle_source, *peer;
+     IEnumPins *source_enum;
+     PIN_DIRECTION dir;
+@@ -1139,6 +1157,13 @@
+         }
+ 
+         hr = autoplug(graph, middle_source, sink, render_to_existing, recursion_depth + 1);
++        if (hr != S_OK && !sink)
++        {
++            if (!pin_has_type(middle_source, &MEDIATYPE_Audio))
++                sound_only = FALSE;
++            if (!pin_has_type(middle_source, &MEDIATYPE_Video))
++                picture_only = FALSE;
++        }
+         IPin_Release(middle_source);
+         if (SUCCEEDED(hr) && sink)
+         {
+@@ -1156,6 +1181,11 @@
+     {
+         if (all)
+             return S_OK;
++        /* RetroExtender: the sound without a sound device, the picture alone */
++        if (any && sound_only)
++            return VFW_S_AUDIO_NOT_RENDERED;
++        if (any && picture_only)
++            return VFW_S_VIDEO_NOT_RENDERED;
+         if (any)
+             return VFW_S_PARTIAL_RENDER;
+     }
+@@ -1254,6 +1284,52 @@
+     return hr;
+ }
+ 
++/* RetroExtender: a filter that renders only a part of a file - an AVI splitter
++ * whose pictures have a codec no decoder is there for - is taken when no other
++ * filter renders all of it.  What it brought into the graph goes out again. */
++#define MAX_BEFORE 64
++static unsigned int filters_before(struct filter_graph *graph, IBaseFilter **before)
++{
++    struct filter *filter;
++    unsigned int count = 0;
++
++    LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
++    {
++        if (count == MAX_BEFORE)
++            break;
++        before[count++] = filter->filter;
++    }
++    return count;
++}
++
++static void remove_added_filters(struct filter_graph *graph, IBaseFilter **before, unsigned int count)
++{
++    struct filter *filter;
++    unsigned int i;
++    BOOL again = TRUE;
++
++    while (again)
++    {
++        again = FALSE;
++        LIST_FOR_EACH_ENTRY(filter, &graph->filters, struct filter, entry)
++        {
++            for (i = 0; i < count && before[i] != filter->filter; ++i)
++                ;
++            if (i == count)
++            {
++                again = SUCCEEDED(IFilterGraph2_RemoveFilter(&graph->IFilterGraph2_iface, filter->filter));
++                break;
++            }
++        }
++    }
++}
++
++/* is it only the sound, and is there nothing that could play it? */
++static BOOL partial_is_final(HRESULT hr)
++{
++    return hr == VFW_S_AUDIO_NOT_RENDERED && !waveOutGetNumDevs();
++}
++
+ /* Common helper for IGraphBuilder::Connect() and IGraphBuilder::Render(), which
+  * share most of the same code. Render() calls this with a NULL sink. */
+ static HRESULT autoplug(struct filter_graph *graph, IPin *source, IPin *sink,
+@@ -1266,7 +1342,9 @@
+     IFilterMapper2 *mapper;
+     IBaseFilter *filter;
+     GUID *types = NULL;
+-    IMoniker *moniker;
++    IMoniker *moniker, *partial = NULL;
++    IBaseFilter *before[MAX_BEFORE];
++    unsigned int before_count = filters_before(graph, before);
+     HRESULT hr;
+ 
+     TRACE("Trying to autoplug %p to %p, recursion depth %u.\n", source, sink, recursion_depth);
+@@ -1313,10 +1391,20 @@
+             render_to_existing, 0, NULL, NULL, NULL)))
+         goto out;
+ 
+-    while (IEnumMoniker_Next(enummoniker, 1, &moniker, NULL) == S_OK)
++    for (;;)
+     {
+         IPropertyBag *bag;
+         VARIANT var;
++        BOOL again = FALSE;
++
++        if (IEnumMoniker_Next(enummoniker, 1, &moniker, NULL) != S_OK)
++        {
++            if (!partial)
++                break;
++            moniker = partial;
++            partial = NULL;
++            again = TRUE;
++        }
+ 
+         VariantInit(&var);
+         IMoniker_BindToStorage(moniker, NULL, NULL, &IID_IPropertyBag, (void **)&bag);
+@@ -1336,39 +1424,53 @@
+         }
+ 
+         hr = create_filter(graph, moniker, &filter);
+-        IMoniker_Release(moniker);
+         if (FAILED(hr))
+         {
+             ERR("Failed to create filter for %s, hr %#lx.\n", debugstr_w(V_BSTR(&var)), hr);
+-            VariantClear(&var);
+-            continue;
++            goto next;
+         }
+ 
+         if (callback && FAILED(hr = IAMGraphBuilderCallback_CreatedFilter(callback, filter)))
+         {
+             TRACE("Filter rejected by IAMGraphBuilderCallback::CreatedFilter(), hr %#lx.\n", hr);
+             IBaseFilter_Release(filter);
+-            continue;
++            goto next;
+         }
+ 
+         hr = IFilterGraph2_AddFilter(&graph->IFilterGraph2_iface, filter, V_BSTR(&var));
+-        VariantClear(&var);
+         if (FAILED(hr))
+         {
+             ERR("Failed to add filter, hr %#lx.\n", hr);
+             IBaseFilter_Release(filter);
+-            continue;
++            goto next;
+         }
+ 
+         hr = autoplug_through_filter(graph, source, filter, sink, render_to_existing, recursion_depth);
+-        if (SUCCEEDED(hr))
++        if (hr == S_OK || (SUCCEEDED(hr) && (sink || again || partial_is_final(hr) || before_count == MAX_BEFORE)))
+         {
+             IBaseFilter_Release(filter);
++            VariantClear(&var);
++            IMoniker_Release(moniker);
++            if (partial)
++                IMoniker_Release(partial);
++            IEnumMoniker_Release(enummoniker);
+             goto out;
+         }
+ 
+         IFilterGraph2_RemoveFilter(&graph->IFilterGraph2_iface, filter);
+         IBaseFilter_Release(filter);
++        if (SUCCEEDED(hr))
++        {
++            TRACE("%s renders a part only, hr %#lx.\n", debugstr_w(V_BSTR(&var)), hr);
++            remove_added_filters(graph, before, before_count);
++            if (!partial)
++                IMoniker_AddRef(partial = moniker);
++        }
++next:
++        VariantClear(&var);
++        IMoniker_Release(moniker);
++        if (again)
++            break;
+     }
+     IEnumMoniker_Release(enummoniker);
+ 
+@@ -1442,7 +1544,7 @@
+     IEnumPins* penumpins = NULL;
+     struct filter *filter;
+     HRESULT hr;
+-    BOOL partial = FALSE;
++    HRESULT partial = S_OK;     /* RetroExtender: what is missing */
+     BOOL any = FALSE;
+ 
+     TRACE("(%p/%p)->(%s, %s)\n", This, iface, debugstr_w(lpcwstrFile), debugstr_w(lpcwstrPlayList));
+@@ -1473,7 +1575,7 @@
+                 if (SUCCEEDED(hr))
+                     any = TRUE;
+                 if (hr != S_OK)
+-                    partial = TRUE;
++                    partial = (SUCCEEDED(hr) && partial == S_OK) ? hr : VFW_S_PARTIAL_RENDER;
+             }
+             IPin_Release(ppinreader);
+         }
+@@ -1485,9 +1587,9 @@
+                 ERR("Failed to remove source filter, hr %#lx.\n", hr);
+             hr = VFW_E_CANNOT_RENDER;
+         }
+-        else if (partial)
++        else if (partial != S_OK)
+         {
+-            hr = VFW_S_PARTIAL_RENDER;
++            hr = partial;
+         }
+         else
+         {
+--- a/quartz_private.h
++++ b/quartz_private.h
+@@ -64,6 +64,7 @@
+ HRESULT mpeg_video_codec_create(IUnknown *outer, IUnknown **out);
+ HRESULT mpeg1_splitter_create(IUnknown *outer, IUnknown **out);
+ HRESULT system_clock_create(IUnknown *outer, IUnknown **out);
++void system_clock_follow(IUnknown *iface, REFERENCE_TIME diff, BOOL first);
+ HRESULT seeking_passthrough_create(IUnknown *outer, IUnknown **out);
+ HRESULT video_renderer_create(IUnknown *outer, IUnknown **out);
+ HRESULT video_renderer_default_create(IUnknown *outer, IUnknown **out);
+@@ -85,7 +86,8 @@
+     RECT src, dst;
+     BOOL default_dst;
+ 
+-    BOOL AutoShow;
++    BOOL AutoShow, hide_cursor;                 /* RetroExtender: the pointer, */
++    LONG border_color, background_palette;      /* ... the colour around the picture */
+     HWND hwnd;
+     HWND hwndDrain;
+     HWND hwndOwner;
+@@ -98,6 +100,7 @@
+ {
+     void (*get_default_rect)(struct video_window *window, RECT *rect);
+     HRESULT (*get_current_image)(struct video_window *window, LONG *size, LONG *image);
++    BOOL (*repaint)(struct video_window *window);       /* RetroExtender: the picture once more */
+ };
+ 
+ void video_window_cleanup(struct video_window *window);
+@@ -106,6 +109,8 @@
+         struct strmbase_filter *filter, struct strmbase_pin *pin, const struct video_window_ops *ops);
+ void video_window_unregister_class(void);
+ 
++#include "quartz_screen.h"      /* RetroExtender */
++
+ HRESULT WINAPI BaseControlWindowImpl_QueryInterface(IVideoWindow *iface, REFIID iid, void **out);
+ ULONG WINAPI BaseControlWindowImpl_AddRef(IVideoWindow *iface);
+ ULONG WINAPI BaseControlWindowImpl_Release(IVideoWindow *iface);
+--- a/systemclock.c
++++ b/systemclock.c
+@@ -26,6 +26,7 @@
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+ 
+ static LONG cookie_counter;
++static LONG clock_count;      /* RetroExtender: while there is a clock timeGetTime() counts single milliseconds */
+ 
+ struct advise_sink
+ {
+@@ -46,15 +47,21 @@
+     BOOL thread_stopped;
+     HANDLE thread;
+     REFERENCE_TIME last_time;
++    /* RetroExtender: the audio renderer's clock goes with its sound */
++    REFERENCE_TIME offset, drift;
++    DWORD last_follow;
++    BOOL followed;
+     CRITICAL_SECTION cs;
+     CONDITION_VARIABLE cv;
+ 
+     struct list sinks;
+ };
+ 
+-static REFERENCE_TIME get_current_time(void)
++/* (never backwards; the caller holds the lock) */
++static REFERENCE_TIME get_current_time(struct system_clock *clock)
+ {
+-    return (REFERENCE_TIME)timeGetTime() * 10000;
++    REFERENCE_TIME ret = (REFERENCE_TIME)timeGetTime() * 10000 + clock->offset;
++    return clock->followed && ret < clock->last_time ? clock->last_time : ret;
+ }
+ 
+ static inline struct system_clock *impl_from_IUnknown(IUnknown *iface)
+@@ -120,6 +127,8 @@
+ 
+         DeleteCriticalSection(&clock->cs);
+         free(clock);
++        if (!InterlockedDecrement(&clock_count))
++            timeEndPeriod(1);
+     }
+     return refcount;
+ }
+@@ -151,7 +160,7 @@
+ 
+         EnterCriticalSection(&clock->cs);
+ 
+-        current_time = get_current_time();
++        current_time = get_current_time(clock);
+ 
+         LIST_FOR_EACH_ENTRY_SAFE(sink, cursor, &clock->sinks, struct advise_sink, entry)
+         {
+@@ -174,6 +183,8 @@
+ 
+             timeout = min(timeout, (sink->due_time - current_time) / 10000);
+         }
++        if (clock->followed && timeout != INFINITE)
++            timeout = min(timeout, 20);
+ 
+         SleepConditionVariableCS(&clock->cv, &clock->cs, timeout);
+         if (clock->thread_stopped)
+@@ -246,10 +257,9 @@
+         return E_POINTER;
+     }
+ 
+-    ret = get_current_time();
+-
+     EnterCriticalSection(&clock->cs);
+ 
++    ret = get_current_time(clock);
+     hr = (ret == clock->last_time) ? S_FALSE : S_OK;
+     *time = clock->last_time = ret;
+ 
+@@ -323,6 +333,40 @@
+     SystemClockImpl_Unadvise
+ };
+ 
++/* The sound is diff ahead of the clock (below 0: behind it).  Small
++ * differences are the sound card's own idea of a second, and the steps in
++ * which it tells its position: the clock runs a little faster or slower.
++ * Large ones are gaps in the sound: the clock goes there at once, or stands
++ * until the sound has come. */
++void system_clock_follow(IUnknown *iface, REFERENCE_TIME diff, BOOL first)
++{
++    struct system_clock *clock = impl_from_IUnknown(iface);
++    DWORD ticks = timeGetTime(), passed;
++    REFERENCE_TIME step;
++
++    EnterCriticalSection(&clock->cs);
++    passed = min(ticks - clock->last_follow, 200);
++    if (first || !clock->followed || diff > 2500000 || diff < -2500000)
++    {
++        clock->followed = TRUE;
++        clock->offset += diff;
++        clock->drift = 0;
++        clock->last_follow = ticks;
++    }
++    else if (passed >= 10)
++    {
++        clock->last_follow = ticks;
++        clock->drift += (diff - clock->drift) / 16;
++        /* half a percent, for more than 30 ms four percent */
++        step = passed * (clock->drift > 300000 || clock->drift < -300000 ? 400 : 50);
++        if (clock->drift > 50000)
++            clock->offset += step;
++        else if (clock->drift < -50000)
++            clock->offset -= step;
++    }
++    LeaveCriticalSection(&clock->cs);
++}
++
+ HRESULT system_clock_create(IUnknown *outer, IUnknown **out)
+ {
+     struct system_clock *object;
+@@ -342,6 +386,9 @@
+     list_init(&object->sinks);
+     InitializeCriticalSectionEx(&object->cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+ 
++    if (InterlockedIncrement(&clock_count) == 1)
++        timeBeginPeriod(1);
++
+     TRACE("Created system clock %p.\n", object);
+     *out = &object->IUnknown_inner;
+ 
+--- a/videorenderer.c
++++ b/videorenderer.c
+@@ -48,6 +48,7 @@
+     LONG FullScreenMode;
+ 
+     DWORD saved_style;
++    RECT saved_rect;
+ };
+ 
+ static inline struct video_renderer *impl_from_video_window(struct video_window *iface)
+@@ -96,6 +97,11 @@
+         return hr;
+     }
+ 
++    /* RetroExtender: colours mixed where the display has 16 or 256, only what
++     * has changed (quartz_screen.c) */
++    if (rxq_show(filter->window.hwnd, get_bitmap_header(&filter->renderer.sink.pin.mt), pbSrcStream, &src, &dst))
++        return S_OK;
++
+     dc = GetDC(filter->window.hwnd);
+     StretchDIBits(dc, dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top,
+             src.left, src.top, src.right - src.left, src.bottom - src.top, pbSrcStream,
+@@ -126,8 +132,10 @@
+ static void video_renderer_destroy(struct strmbase_renderer *iface)
+ {
+     struct video_renderer *filter = impl_from_strmbase_renderer(iface);
++    HWND hwnd = filter->window.hwnd;
+ 
+     video_window_cleanup(&filter->window);
++    rxq_forget(hwnd);
+     strmbase_renderer_cleanup(&filter->renderer);
+     free(filter);
+ }
+@@ -166,9 +174,7 @@
+ 
+     TRACE("(%p)->()\n", This);
+ 
+-    if (This->window.AutoShow)
+-        /* Black it out */
+-        RedrawWindow(This->window.hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE);
++    /* RetroExtender: the last picture stays, as on Windows */
+ }
+ 
+ static void video_renderer_init_stream(struct strmbase_renderer *iface)
+@@ -263,10 +269,19 @@
+     return S_OK;
+ }
+ 
++/* RetroExtender: for WM_PAINT */
++static BOOL video_renderer_repaint(struct video_window *iface)
++{
++    struct video_renderer *filter = impl_from_video_window(iface);
++
++    return filter->renderer.sink.pin.peer && rxq_repaint(iface->hwnd);
++}
++
+ static const struct video_window_ops window_ops =
+ {
+     .get_default_rect = video_renderer_get_default_rect,
+     .get_current_image = video_renderer_get_current_image,
++    .repaint = video_renderer_repaint,
+ };
+ 
+ static HRESULT WINAPI VideoWindow_get_FullScreenMode(IVideoWindow *iface,
+@@ -289,7 +304,7 @@
+     struct video_renderer *filter = impl_from_IVideoWindow(iface);
+     HWND window = filter->window.hwnd;
+ 
+-    FIXME("filter %p, fullscreen %ld.\n", filter, fullscreen);
++    TRACE("filter %p, fullscreen %ld.\n", filter, fullscreen);
+ 
+     if (fullscreen == filter->FullScreenMode)
+         return S_FALSE;
+@@ -297,12 +312,31 @@
+     if (fullscreen)
+     {
+         filter->saved_style = GetWindowLongW(window, GWL_STYLE);
++        GetWindowRect(window, &filter->saved_rect);
++        if (filter->window.hwndOwner)
++            MapWindowPoints(NULL, filter->window.hwndOwner, (POINT *)&filter->saved_rect, 2);
+         ShowWindow(window, SW_HIDE);
+         SetParent(window, NULL);
+         SetWindowLongW(window, GWL_STYLE, WS_POPUP);
+         SetWindowPos(window, HWND_TOP, 0, 0,
+                 GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), SWP_SHOWWINDOW);
+         GetWindowRect(window, &filter->window.dst);
++        /* RetroExtender: the picture keeps its proportions */
++        if (filter->VideoWidth > 0 && filter->VideoHeight > 0)
++        {
++            LONG w = filter->window.dst.right, h = filter->window.dst.bottom;
++            LONG fit = MulDiv(w, filter->VideoHeight, filter->VideoWidth);
++
++            if (fit <= h)
++                SetRect(&filter->window.dst, 0, (h - fit) / 2, w, (h - fit) / 2 + fit);
++            else
++            {
++                fit = MulDiv(h, filter->VideoWidth, filter->VideoHeight);
++                SetRect(&filter->window.dst, (w - fit) / 2, 0, (w - fit) / 2 + fit, h);
++            }
++            filter->window.default_dst = FALSE;
++        }
++        InvalidateRect(window, NULL, FALSE);
+     }
+     else
+     {
+@@ -310,8 +344,11 @@
+         SetParent(window, filter->window.hwndOwner);
+         SetWindowLongW(window, GWL_STYLE, filter->saved_style);
+         GetClientRect(window, &filter->window.dst);
+-        SetWindowPos(window, 0, filter->window.dst.left, filter->window.dst.top,
+-                filter->window.dst.right, filter->window.dst.bottom, SWP_NOZORDER | SWP_SHOWWINDOW);
++        /* RetroExtender: back to where the window was */
++        filter->window.default_dst = TRUE;
++        SetWindowPos(window, 0, filter->saved_rect.left, filter->saved_rect.top, filter->saved_rect.right - filter->saved_rect.left,
++                filter->saved_rect.bottom - filter->saved_rect.top, SWP_NOZORDER | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
++        GetClientRect(window, &filter->window.dst);
+     }
+     filter->FullScreenMode = fullscreen;
+ 
+@@ -503,10 +540,7 @@
+ 
+ HRESULT video_renderer_default_create(IUnknown *outer, IUnknown **out)
+ {
+-    HRESULT hr;
+-
+-    if (SUCCEEDED(hr = vmr7_create(outer, out)))
+-        return hr;
+-
++    /* RetroExtender: the video mixing renderer needs a display driver with
++     * DirectDraw; systems with one have a DirectShow of their own */
+     return video_renderer_create(outer, out);
+ }
+--- a/window.c
++++ b/window.c
+@@ -24,13 +24,53 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+ 
+-static const WCHAR class_name[] = L"wine_quartz_window";
++static const WCHAR class_name[] = L"VideoRenderer";      /* RetroExtender: its name on Windows */
+ 
+ static inline struct video_window *impl_from_IVideoWindow(IVideoWindow *iface)
+ {
+     return CONTAINING_RECORD(iface, struct video_window, IVideoWindow_iface);
+ }
+ 
++/* RetroExtender: Wine's window has no WM_PAINT: what covered a paused film
++ * stayed, and so did what was around the picture */
++static void paint_window(struct video_window *window)
++{
++    PAINTSTRUCT ps;
++    HBRUSH brush;
++    RECT client;
++    BOOL shown;
++    HDC dc;
++
++    if (!(dc = BeginPaint(window->hwnd, &ps)))
++        return;
++    shown = window->ops->repaint && window->ops->repaint(window);
++    GetClientRect(window->hwnd, &client);
++    if ((brush = CreateSolidBrush(window->border_color & 0xffffff)))
++    {
++        const RECT *dst = &window->dst;
++
++        if (!shown)
++            FillRect(dc, &client, brush);
++        else
++        {
++            RECT part[4];
++            unsigned int i;
++
++            SetRect(&part[0], 0, 0, client.right, dst->top);
++            SetRect(&part[1], 0, dst->bottom, client.right, client.bottom);
++            SetRect(&part[2], 0, dst->top, dst->left, dst->bottom);
++            SetRect(&part[3], dst->right, dst->top, client.right, dst->bottom);
++            for (i = 0; i < ARRAY_SIZE(part); ++i)
++            {
++                if (part[i].right > part[i].left && part[i].bottom > part[i].top)
++                    FillRect(dc, &part[i], brush);
++            }
++        }
++        DeleteObject(brush);
++    }
++    EndPaint(window->hwnd, &ps);
++}
++
+ static LRESULT CALLBACK WndProcW(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+ {
+     struct video_window *window = (struct video_window *)GetWindowLongPtrW(hwnd, 0);
+@@ -72,6 +112,26 @@
+     case WM_SIZE:
+         if (window->default_dst)
+             GetClientRect(window->hwnd, &window->dst);
++        InvalidateRect(hwnd, NULL, FALSE);
++        break;
++    case WM_ERASEBKGND:
++        return 1;
++    case WM_PAINT:
++        paint_window(window);
++        return 0;
++    case WM_QUERYNEWPALETTE:
++        InvalidateRect(hwnd, NULL, FALSE);
++        return 1;
++    case WM_PALETTECHANGED:
++        if ((HWND)wparam != hwnd)
++            InvalidateRect(hwnd, NULL, FALSE);
++        break;
++    case WM_SETCURSOR:
++        if (window->hide_cursor && LOWORD(lparam) == HTCLIENT)
++        {
++            SetCursor(NULL);
++            return TRUE;
++        }
+         break;
+     case WM_QUARTZ_DESTROY:
+         DestroyWindow(hwnd);
+@@ -101,6 +161,8 @@
+ 
+     winclass.lpfnWndProc = WndProcW;
+     winclass.cbWndExtra = sizeof(window);
++    winclass.style = CS_DBLCLKS;
++    winclass.hCursor = LoadCursorW(NULL, (const WCHAR *)IDC_ARROW);
+     winclass.lpszClassName = class_name;
+     if (!RegisterClassW(&winclass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+     {
+@@ -338,7 +400,9 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("window %p, palette %ld, stub!\n", This, BackgroundPalette);
++    TRACE("window %p, palette %ld.\n", This, BackgroundPalette);
++
++    This->background_palette = BackgroundPalette;
+ 
+     return S_OK;
+ }
+@@ -347,7 +411,11 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p): stub !!!\n", This, iface, pBackgroundPalette);
++    TRACE("window %p, palette %p.\n", This, pBackgroundPalette);
++
++    if (!pBackgroundPalette)
++        return E_POINTER;
++    *pBackgroundPalette = This->background_palette;
+ 
+     return S_OK;
+ }
+@@ -549,7 +617,11 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p): stub !!!\n", This, iface, Color);
++    TRACE("window %p, colour %p.\n", This, Color);
++
++    if (!Color)
++        return E_POINTER;
++    *Color = This->border_color;
+ 
+     return S_OK;
+ }
+@@ -560,6 +632,9 @@
+ 
+     TRACE("window %p, colour %#lx.\n", This, Color);
+ 
++    This->border_color = Color;
++    InvalidateRect(This->hwnd, NULL, FALSE);
++
+     return S_OK;
+ }
+ 
+@@ -686,8 +761,18 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p, %p, %p, %p): stub !!!\n", This, iface, pLeft, pTop, pWidth, pHeight);
++    WINDOWPLACEMENT placement = {.length = sizeof(placement)};
+ 
++    TRACE("window %p, left %p, top %p, width %p, height %p.\n", This, pLeft, pTop, pWidth, pHeight);
++
++    if (!pLeft || !pTop || !pWidth || !pHeight)
++        return E_POINTER;
++    if (!GetWindowPlacement(This->hwnd, &placement))
++        return E_FAIL;
++    *pLeft = placement.rcNormalPosition.left;
++    *pTop = placement.rcNormalPosition.top;
++    *pWidth = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
++    *pHeight = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
+     return S_OK;
+ }
+ 
+@@ -695,7 +780,11 @@
+ {
+     struct video_window *window = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("window %p, hide %ld, stub!\n", window, hide);
++    TRACE("window %p, hide %ld.\n", window, hide);
++
++    if (hide != OAFALSE && hide != OATRUE)
++        return E_INVALIDARG;
++    window->hide_cursor = hide != OAFALSE;
+ 
+     return S_OK;
+ }
+@@ -704,7 +793,11 @@
+ {
+     struct video_window *This = impl_from_IVideoWindow(iface);
+ 
+-    FIXME("(%p/%p)->(%p): stub !!!\n", This, iface, CursorHidden);
++    TRACE("window %p, hidden %p.\n", This, CursorHidden);
++
++    if (!CursorHidden)
++        return E_POINTER;
++    *CursorHidden = This->hide_cursor ? OATRUE : OAFALSE;
+ 
+     return S_OK;
+ }

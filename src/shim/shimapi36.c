@@ -28,6 +28,8 @@
 #include "rexlegacy.h"
 
 #define REXAPI
+BOOL WINAPI rex_PathIsRootA(LPCSTR p);                       /* shimapi203.c */
+BOOL WINAPI rex_PathIsRootW(LPCWSTR p);
 
 static WCHAR lw36(WCHAR c) { return (c >= 'A' && c <= 'Z') ? (WCHAR)(c + 32) : c; }
 static int wl36(LPCWSTR s) { int n = 0; if (s) while (s[n]) n++; return n; }
@@ -218,24 +220,6 @@ REXAPI LPSTR WINAPI rex_PathAddBackslashA(LPSTR p)
         p[n++] = '\\'; p[n] = 0;
     }
     return p + n;
-}
-REXAPI BOOL WINAPI rex_PathIsRootW(LPCWSTR p)
-{
-    if (!p || !*p) return FALSE;
-    if (p[0] == '\\') {
-        int seen = 0;
-        if (!p[1]) return TRUE;                         /* "\" */
-        if (p[1] != '\\') return FALSE;
-        for (p += 2; *p; p++)                           /* "\\server" or "\\server\share" */
-            if (*p == '\\') { if (seen) return FALSE; seen = 1; }
-        return TRUE;
-    }
-    return p[1] == ':' && p[2] == '\\' && !p[3];        /* "X:\" */
-}
-REXAPI BOOL WINAPI rex_PathIsRootA(LPCSTR p)
-{
-    WCHAR w[MAX_PATH * 2];
-    return p ? rex_PathIsRootW(a2w36(p, w, MAX_PATH * 2)) : FALSE;
 }
 REXAPI LPWSTR WINAPI rex_PathRemoveBackslashW(LPWSTR p)
 {

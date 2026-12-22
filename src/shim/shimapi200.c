@@ -257,7 +257,7 @@ static int nthandles200(HANDLE a, HANDLE b)              /* 1 same, 0 not, -1 th
 #endif
 REXAPI BOOL WINAPI rex_CompareObjectHandles(HANDLE a, HANDLE b)
 {
-    HANDLE da = NULL, db = NULL, me = GetCurrentProcess(); BOOL r = FALSE; DWORD fl;
+    HANDLE da = NULL, db = NULL, me = GetCurrentProcess(); BOOL r = FALSE;
     if (a == b) return a != NULL;
     /* the handles that are only numbers for "this process", "this thread" */
     if ((LONG_PTR)a < 0 && (LONG_PTR)a >= -6) { if (!DuplicateHandle(me, a, me, &da, 0, FALSE, DUPLICATE_SAME_ACCESS)) return FALSE; a = da; }
@@ -266,9 +266,9 @@ REXAPI BOOL WINAPI rex_CompareObjectHandles(HANDLE a, HANDLE b)
     if (GetVersion() & 0x80000000UL) { DWORD x = rexsh_9x_object(a); r = x && x == rexsh_9x_object(b); }
     else r = nthandles200(a, b) == 1;
 #endif
-    (void)fl;
     if (da) CloseHandle(da);
     if (db) CloseHandle(db);
+    if (!r) SetLastError(1656);                                                      /* ERROR_NOT_SAME_OBJECT */
     return r;
 }
 

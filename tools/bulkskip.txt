@@ -2006,15 +2006,6 @@ iphlpapi.dll   GetSessionCompartmentId                      return type NET_IF_C
 iphlpapi.dll   GetTcpStatisticsEx2                          no prototype in the headers
 iphlpapi.dll   GetUdpStatisticsEx2                          no prototype in the headers
 iphlpapi.dll   GetWPAOACSupportLevel                        no prototype in the headers
-iphlpapi.dll   Icmp6CreateFile                              no prototype in the headers
-iphlpapi.dll   Icmp6ParseReplies                            no prototype in the headers
-iphlpapi.dll   Icmp6SendEcho2                               no prototype in the headers
-iphlpapi.dll   IcmpCloseHandle                              no prototype in the headers
-iphlpapi.dll   IcmpCreateFile                               no prototype in the headers
-iphlpapi.dll   IcmpParseReplies                             no prototype in the headers
-iphlpapi.dll   IcmpSendEcho                                 no prototype in the headers
-iphlpapi.dll   IcmpSendEcho2                                no prototype in the headers
-iphlpapi.dll   IcmpSendEcho2Ex                              no prototype in the headers
 iphlpapi.dll   InitializeCompartmentEntry                   no prototype in the headers
 iphlpapi.dll   InitializeIpForwardEntry                     returns void
 iphlpapi.dll   InitializeIpInterfaceEntry                   returns void
@@ -2125,13 +2116,6 @@ kernel32.dll   AddLocalAlternateComputerNameW               no prototype in the 
 kernel32.dll   AddRefActCtxWorker                           no prototype in the headers
 kernel32.dll   AddVectoredContinueHandler                   must work (not stubbed)
 kernel32.dll   AdjustCalendarDate                           no prototype in the headers
-kernel32.dll   AppPolicyGetClrCompat                        no prototype in the headers
-kernel32.dll   AppPolicyGetCreateFileAccess                 no prototype in the headers
-kernel32.dll   AppPolicyGetMediaFoundationCodecLoading      no prototype in the headers
-kernel32.dll   AppPolicyGetProcessTerminationMethod         no prototype in the headers
-kernel32.dll   AppPolicyGetShowDeveloperDiagnostic          no prototype in the headers
-kernel32.dll   AppPolicyGetThreadInitializationType         no prototype in the headers
-kernel32.dll   AppPolicyGetWindowingModel                   no prototype in the headers
 kernel32.dll   AppXGetOSMaxVersionTested                    no prototype in the headers
 kernel32.dll   ApplicationRecoveryFinished                  returns void
 kernel32.dll   BaseAttachCompleteThunk                      no prototype in the headers
@@ -2270,12 +2254,10 @@ kernel32.dll   GetCurrentConsoleFont                        must work (not stubb
 kernel32.dll   GetCurrentConsoleFontEx                      must work (not stubbed)
 kernel32.dll   GetCurrentPackageInfo                        no prototype in the headers
 kernel32.dll   GetCurrentPackagePath                        no prototype in the headers
-kernel32.dll   GetCurrentProcessorNumberEx                  must work (not stubbed)
 kernel32.dll   GetDateFormatAWorker                         no prototype in the headers
 kernel32.dll   GetDateFormatWWorker                         no prototype in the headers
 kernel32.dll   GetDiskSpaceInformationA                     no prototype in the headers
 kernel32.dll   GetDiskSpaceInformationW                     no prototype in the headers
-kernel32.dll   GetEnabledXStateFeatures                     returns DWORD64
 kernel32.dll   GetEncryptedFileVersionExt                   no prototype in the headers
 kernel32.dll   GetEraNameCountedString                      no prototype in the headers
 kernel32.dll   GetGeoInfoEx                                 no prototype in the headers
@@ -2289,15 +2271,12 @@ kernel32.dll   GetPackageInfo                               no prototype in the 
 kernel32.dll   GetPackagePath                               no prototype in the headers
 kernel32.dll   GetPackagePathByFullName                     no prototype in the headers
 kernel32.dll   GetPackagesByPackageFamily                   no prototype in the headers
-kernel32.dll   GetProcessDefaultCpuSets                     no prototype in the headers
 kernel32.dll   GetProcessUserModeExceptionPolicy            no prototype in the headers
 kernel32.dll   GetProductName                               no prototype in the headers
 kernel32.dll   GetStagedPackagePathByFullName               no prototype in the headers
 kernel32.dll   GetStateFolder                               no prototype in the headers
 kernel32.dll   GetSystemAppDataKey                          no prototype in the headers
-kernel32.dll   GetSystemCpuSetInformation                   no prototype in the headers
 kernel32.dll   GetSystemDEPPolicy                           return type DEP_SYSTEM_POLICY_TYPE not classified
-kernel32.dll   GetThreadSelectedCpuSets                     no prototype in the headers
 kernel32.dll   GetTimeFormatAWorker                         no prototype in the headers
 kernel32.dll   GetTimeFormatWWorker                         no prototype in the headers
 kernel32.dll   GetVDMCurrentDirectories                     no prototype in the headers
@@ -2307,7 +2286,6 @@ kernel32.dll   HeapExtend                                   no prototype in the 
 kernel32.dll   HeapQueryTagW                                no prototype in the headers
 kernel32.dll   HeapSummary                                  must work (not stubbed)
 kernel32.dll   HeapUsage                                    no prototype in the headers
-kernel32.dll   InitializeContext2                           no prototype in the headers
 kernel32.dll   InitializeEnclave                            no prototype in the headers
 kernel32.dll   InstallELAMCertificateInfo                   no prototype in the headers
 kernel32.dll   InterlockedAnd64                             no prototype in the headers
@@ -2428,11 +2406,9 @@ kernel32.dll   SetLastConsoleEventActive                    no prototype in the 
 kernel32.dll   SetLocalPrimaryComputerNameA                 no prototype in the headers
 kernel32.dll   SetLocalPrimaryComputerNameW                 no prototype in the headers
 kernel32.dll   SetNamedPipeAttribute                        no prototype in the headers
-kernel32.dll   SetProcessDefaultCpuSets                     no prototype in the headers
 kernel32.dll   SetProcessUserModeExceptionPolicy            no prototype in the headers
 kernel32.dll   SetProtectedPolicy                           no prototype in the headers
 kernel32.dll   SetTermsrvAppInstallMode                     no prototype in the headers
-kernel32.dll   SetThreadSelectedCpuSets                     no prototype in the headers
 kernel32.dll   SetUserGeoName                               no prototype in the headers
 kernel32.dll   SetVDMCurrentDirectories                     no prototype in the headers
 kernel32.dll   SetVolumeMountPointWStub                     no prototype in the headers
@@ -5132,14 +5108,7 @@ setupapi.dll   pSetupStringTableStringFromId                no prototype in the 
 setupapi.dll   pSetupStringTableStringFromIdEx              no prototype in the headers
 setupapi.dll   pSetupValidateDriverPackage                  no prototype in the headers
 shcore.dll     DllGetActivationFactory                      no prototype in the headers
-shcore.dll     GetDpiForMonitor                             no prototype in the headers
-shcore.dll     GetDpiForShellUIComponent                    no prototype in the headers
-shcore.dll     GetFeatureEnabledState                       no prototype in the headers
-shcore.dll     GetFeatureVariant                            no prototype in the headers
-shcore.dll     GetProcessDpiAwareness                       no prototype in the headers
 shcore.dll     GetProcessReference                          no prototype in the headers
-shcore.dll     GetScaleFactorForDevice                      no prototype in the headers
-shcore.dll     GetScaleFactorForMonitor                     no prototype in the headers
 shcore.dll     IStream_Copy                                 no prototype in the headers
 shcore.dll     IStream_Read                                 no prototype in the headers
 shcore.dll     IStream_ReadStr                              no prototype in the headers
@@ -5153,8 +5122,6 @@ shcore.dll     IUnknown_Set                                 no prototype in the 
 shcore.dll     IUnknown_SetSite                             no prototype in the headers
 shcore.dll     IsProcessInIsolatedContainer                 no prototype in the headers
 shcore.dll     IsProcessInWDAGContainer                     no prototype in the headers
-shcore.dll     RecordFeatureError                           no prototype in the headers
-shcore.dll     RecordFeatureUsage                           no prototype in the headers
 shcore.dll     RegisterScaleChangeEvent                     no prototype in the headers
 shcore.dll     RegisterScaleChangeNotifications             no prototype in the headers
 shcore.dll     RevokeScaleChangeNotifications               no prototype in the headers
@@ -5186,11 +5153,8 @@ shcore.dll     SHTaskPoolQueueTask                          no prototype in the 
 shcore.dll     SHTaskPoolSetThreadReuseAllowed              no prototype in the headers
 shcore.dll     SHUnicodeToAnsi                              no prototype in the headers
 shcore.dll     SHUnicodeToUnicode                           no prototype in the headers
-shcore.dll     SetProcessDpiAwareness                       no prototype in the headers
 shcore.dll     SetProcessReference                          no prototype in the headers
-shcore.dll     SubscribeFeatureStateChangeNotification      no prototype in the headers
 shcore.dll     UnregisterScaleChangeEvent                   no prototype in the headers
-shcore.dll     UnsubscribeFeatureStateChangeNotification    no prototype in the headers
 shell32.dll    AppCompat_RunDLLW                            no prototype in the headers
 shell32.dll    Control_RunDLL                               no prototype in the headers
 shell32.dll    Control_RunDLLA                              no prototype in the headers
@@ -5605,7 +5569,6 @@ user32.dll     EnterReaderModeHelper                        no prototype in the 
 user32.dll     FrostCrashedWindow                           no prototype in the headers
 user32.dll     GetAppCompatFlags                            no prototype in the headers
 user32.dll     GetAppCompatFlags2                           no prototype in the headers
-user32.dll     GetAwarenessFromDpiAwarenessContext          return type DPI_AWARENESS not classified
 user32.dll     GetClipboardAccessToken                      no prototype in the headers
 user32.dll     GetCurrentInputMessageSource                 must work (not stubbed)
 user32.dll     GetCursorFrameInfo                           no prototype in the headers

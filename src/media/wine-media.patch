@@ -1,0 +1,469 @@
+wine-media.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/winegstreamer, LGPL 2.1 or later
+
+The filters stay Wine's; what GStreamer does for them there is src/media/rxback.c (FFmpeg) here.
+
+* quartz_parser.c: the file is read by the thread that needs its data, not by a thread of its own.
+  Sample times are divided by the rate (a rate of 2 plays 10 seconds in 5; they were multiplied).
+  The parts of a long sound buffer end where the next one begins.  A new output format asked for
+  while playing is sent with the same picture, without a jump.  The AVI splitter gives out every
+  codec as the file describes it, not only the ones struct wg_format has a word for.  Sound of more
+  than two channels is also offered in two.
+* quartz_transform.c: the pictures the decoder still holds are delivered before the end of the
+  stream; a jump empties the decoder; a new output format does not begin a new decoder; does the
+  pin before it give whole frames?
+
+--- a/quartz_parser.c
++++ b/quartz_parser.c
+@@ -33,6 +33,7 @@
+ #include "wmcodecdsp.h"
+ #include "initguid.h"
+ #include "ksmedia.h"
++#include "rxmedia.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+ 
+@@ -75,8 +76,6 @@
+ 
+     bool flushing;
+ 
+-    HANDLE read_thread;
+-
+     BOOL (*init_gst)(struct parser *filter);
+     HRESULT (*source_query_accept)(struct parser_source *pin, const AM_MEDIA_TYPE *mt);
+     HRESULT (*source_get_media_type)(struct parser_source *pin, unsigned int index, AM_MEDIA_TYPE *mt);
+@@ -1271,7 +1270,7 @@
+         if (offset)
+             start_reftime += scale_uint64(offset, 10000000, bytes_per_second);
+         start_reftime -= pin->seek.llCurrent;
+-        start_reftime *= pin->seek.dRate;
++        start_reftime /= pin->seek.dRate;       /* RetroExtender: (multiplied in Wine 11.0) */
+ 
+         if (buffer->has_duration)
+         {
+@@ -1280,9 +1279,9 @@
+ 
+             pin->prev_end_pts = end_pts;
+             if (offset + size < buffer->size)
+-                end_reftime = end_reftime + scale_uint64(offset + size, 10000000, bytes_per_second);
++                end_reftime = start_pts + scale_uint64(offset + size, 10000000, bytes_per_second);      /* RetroExtender: from the start */
+             end_reftime -= pin->seek.llCurrent;
+-            end_reftime *= pin->seek.dRate;
++            end_reftime /= pin->seek.dRate;
+ 
+             IMediaSample_SetTime(sample, &start_reftime, &end_reftime);
+             IMediaSample_SetMediaTime(sample, &start_reftime, &end_reftime);
+@@ -1378,6 +1377,7 @@
+             /* Dynamic format change. */
+             if ((hr = IMediaSample_GetMediaType(sample, &mt)) == S_OK)
+             {
++                struct wg_parser_buffer format_buffer;
+                 struct wg_format format;
+ 
+                 if (filter->output_compressed)
+@@ -1403,17 +1403,10 @@
+                         pin->current_format = format;
+                         wg_parser_stream_enable(pin->wg_stream, &format);
+ 
+-                        /* We can't send the wg_parser_buffer we were about to
+-                         * send; it's in the old format.
+-                         *
+-                         * Also, we need to seek to re-decode any further
+-                         * queued buffers. This is not reliably seamless.
+-                         * See reader_SetOutputProps() in wm_reader.c.
+-                         * In practice it's unlikely to matter, since dynamic
+-                         * reconnection is usually done only at the beginning
+-                         * of a stream. */
+-                        wg_parser_stream_seek(pin->wg_stream, pin->seek.dRate, pin->seek.llCurrent, 0,
+-                                AM_SEEKING_AbsolutePositioning, AM_SEEKING_NoPositioning);
++                        /* RetroExtender: the same buffer again, in the new format; the sample
++                         * that asked for it carries it */
++                        if (wg_parser_stream_get_buffer(filter->wg_parser, pin->wg_stream, &format_buffer))
++                            send_sample(pin, sample, &format_buffer, 0, format_buffer.size, 0);
+                     }
+                 }
+                 else
+@@ -1448,6 +1441,10 @@
+ 
+     TRACE("Starting streaming thread for pin %p.\n", pin);
+ 
++    /* RetroExtender: little to do and never late - on a slow machine pictures are left out, not sound */
++    if (IsEqualGUID(&pin->pin.pin.mt.majortype, &MEDIATYPE_Audio))
++        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
++
+     for (;;)
+     {
+         struct wg_parser_buffer buffer;
+@@ -1492,56 +1489,18 @@
+     return 0;
+ }
+ 
+-static DWORD CALLBACK read_thread(void *arg)
++/* RetroExtender: the file is read by the thread that needs its data (rxback.c), not by one of its own */
++static int read_source(void *ctx, LONGLONG offset, void *data, int size)
+ {
+-    struct parser *filter = arg;
+-    LONGLONG file_size, unused;
+-    size_t buffer_size = 4096;
+-    void *data = NULL;
+-
+-    if (!(data = malloc(buffer_size)))
+-        return 0;
+-
+-    IAsyncReader_Length(filter->reader, &file_size, &unused);
+-
+-    TRACE("Starting read thread for filter %p.\n", filter);
++    struct parser *filter = ctx;
++    HRESULT hr;
+ 
+-    while (filter->sink_connected)
++    if (FAILED(hr = IAsyncReader_SyncRead(filter->reader, offset, size, data)))
+     {
+-        uint64_t offset;
+-        uint32_t size;
+-        HRESULT hr;
+-
+-        if (!wg_parser_get_next_read_offset(filter->wg_parser, &offset, &size))
+-            continue;
+-
+-        if (offset >= file_size)
+-            size = 0;
+-        else if (offset + size >= file_size)
+-            size = file_size - offset;
+-
+-        if (!size)
+-        {
+-            wg_parser_push_data(filter->wg_parser, data, 0);
+-            continue;
+-        }
+-
+-        if (!array_reserve(&data, &buffer_size, size, 1))
+-        {
+-            free(data);
+-            return 0;
+-        }
+-
+-        hr = IAsyncReader_SyncRead(filter->reader, offset, size, data);
+-        if (FAILED(hr))
+-            ERR("Failed to read %u bytes at offset %I64u, hr %#lx.\n", size, offset, hr);
+-
+-        wg_parser_push_data(filter->wg_parser, SUCCEEDED(hr) ? data : NULL, size);
++        ERR("Failed to read %u bytes at offset %I64u, hr %#lx.\n", size, offset, hr);
++        return -1;
+     }
+-
+-    free(data);
+-    TRACE("Streaming stopped; exiting.\n");
+-    return 0;
++    return size;
+ }
+ 
+ static inline struct parser_source *impl_from_IMediaSeeking(IMediaSeeking *iface)
+@@ -1617,8 +1576,9 @@
+         if (source->pin.pin.peer)
+         {
+             ret = amt_to_wg_format(&source->pin.pin.mt, &source->current_format);
+-            assert(ret);
+-            wg_parser_stream_enable(source->wg_stream, &source->current_format);
++            assert(ret || filter->output_compressed);
++            /* RetroExtender: a codec without a word of its own in wg_format goes through as it is */
++            wg_parser_stream_enable(source->wg_stream, ret ? &source->current_format : NULL);
+         }
+         else
+         {
+@@ -1719,7 +1679,7 @@
+     IAsyncReader_Length(filter->reader, &file_size, &unused);
+ 
+     filter->sink_connected = true;
+-    filter->read_thread = CreateThread(NULL, 0, read_thread, filter, 0, NULL);
++    rx_parser_set_reader(filter->wg_parser, read_source, filter);
+ 
+     if (FAILED(hr = wg_parser_connect(filter->wg_parser, file_size, NULL)))
+         goto err;
+@@ -1833,9 +1793,14 @@
+             return E_OUTOFMEMORY;
+         return S_OK;
+     }
+-    else if (format.major_type == WG_MAJOR_TYPE_AUDIO && !index)
++    else if (format.major_type == WG_MAJOR_TYPE_AUDIO && (!index || (index == 1 && format.u.audio.channels > 2)))
+     {
+         format.u.audio.format = WG_AUDIO_FORMAT_S16LE;
++        if (index)                                      /* RetroExtender: for a renderer of two channels */
++        {
++            format.u.audio.channels = 2;
++            format.u.audio.channel_mask = 3;
++        }
+         if (!amt_from_wg_format(mt, &format, false))
+             return E_OUTOFMEMORY;
+         return S_OK;
+@@ -2230,6 +2195,8 @@
+         *out = &pin->seek.IMediaSeeking_iface;
+     else if (IsEqualGUID(iid, &IID_IQualityControl))
+         *out = &pin->IQualityControl_iface;
++    else if (IsEqualGUID(iid, &IID_RxWholeFrames))     /* RetroExtender: (quartz_transform.c asks) */
++        *out = &iface->IPin_iface;
+     else
+         return E_NOINTERFACE;
+ 
+@@ -2363,11 +2330,7 @@
+ 
+     wg_parser_disconnect(This->wg_parser);
+ 
+-    /* read_thread() needs to stay alive to service any read requests GStreamer
+-     * sends, so we can only shut it down after GStreamer stops. */
+     This->sink_connected = false;
+-    WaitForSingleObject(This->read_thread, INFINITE);
+-    CloseHandle(This->read_thread);
+ 
+     This->source_count = 0;
+     free(This->sources);
+@@ -2500,7 +2463,15 @@
+     HRESULT hr;
+ 
+     wg_parser_stream_get_current_format(pin->wg_stream, &format);
+-    if (wg_video_format_is_rgb(format.u.video.format))
++    if (format.major_type == WG_MAJOR_TYPE_UNKNOWN)     /* RetroExtender: any other codec, as the file describes it */
++    {
++        if (!rx_stream_media_type(pin->wg_stream, &pad_mt))
++            return S_FALSE;
++        hr = compare_media_types(mt, &pad_mt) ? S_OK : S_FALSE;
++        FreeMediaType(&pad_mt);
++        return hr;
++    }
++    if (format.major_type == WG_MAJOR_TYPE_VIDEO && wg_video_format_is_rgb(format.u.video.format))
+         format.u.video.height = -format.u.video.height;
+     if (!amt_from_wg_format(&pad_mt, &format, false))
+         return E_OUTOFMEMORY;
+@@ -2541,7 +2512,9 @@
+     else if (index > 0)
+         return VFW_S_NO_MORE_ITEMS;
+ 
+-    if (wg_video_format_is_rgb(format.u.video.format))
++    if (format.major_type == WG_MAJOR_TYPE_UNKNOWN)     /* RetroExtender */
++        return rx_stream_media_type(pin->wg_stream, mt) ? S_OK : VFW_S_NO_MORE_ITEMS;
++    if (format.major_type == WG_MAJOR_TYPE_VIDEO && wg_video_format_is_rgb(format.u.video.format))
+         format.u.video.height = -format.u.video.height;
+     if (!amt_from_wg_format(mt, &format, false))
+         return E_OUTOFMEMORY;
+--- a/quartz_transform.c
++++ b/quartz_transform.c
+@@ -23,6 +23,7 @@
+ 
+ #include "mferror.h"
+ #include "mpegtype.h"
++#include "rxmedia.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+ WINE_DECLARE_DEBUG_CHANNEL(winediag);
+@@ -104,6 +105,7 @@
+ {
+     struct transform *filter = impl_from_strmbase_filter(iface);
+     struct wg_transform_attrs attrs = {0};
++    IUnknown *frames = NULL;
+     HRESULT hr;
+ 
+     if (filter->source.pin.peer)
+@@ -112,8 +114,13 @@
+             return hr;
+ 
+         CopyMediaType(&filter->source_mt, &filter->source.pin.mt);
+-        if (FAILED(hr = wg_transform_create_quartz(&filter->sink.pin.mt, &filter->source.pin.mt,
+-                &attrs, &filter->transform)))
++        /* RetroExtender: does every sample hold a whole frame? */
++        if (filter->sink.pin.peer && SUCCEEDED(IPin_QueryInterface(filter->sink.pin.peer, &IID_RxWholeFrames, (void **)&frames)))
++            IUnknown_Release(frames);
++        else
++            frames = NULL;
++        if (FAILED(hr = rx_transform_create(&filter->sink.pin.mt, &filter->source.pin.mt,
++                &attrs, frames != NULL, &filter->transform)))
+         {
+             wg_sample_queue_destroy(filter->sample_queue);
+             return hr;
+@@ -307,6 +314,49 @@
+             && !memcmp(a->pbFormat, b->pbFormat, a->cbFormat);
+ }
+ 
++/* RetroExtender: all that is decoded, to the next filter; output_sample is the first buffer for it */
++static HRESULT transform_deliver(struct transform *filter, IMediaSample *output_sample)
++{
++    struct wg_sample *wg_sample;
++    HRESULT hr;
++
++    for (;;)
++    {
++        hr = wg_sample_create_quartz(output_sample, &wg_sample);
++        if (FAILED(hr))
++        {
++            IMediaSample_Release(output_sample);
++            return hr;
++        }
++
++        hr = wg_transform_read_quartz(filter->transform, wg_sample);
++        wg_sample_release(wg_sample);
++
++        if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT)
++        {
++            IMediaSample_Release(output_sample);
++            break;
++        }
++        if (FAILED(hr))
++        {
++            IMediaSample_Release(output_sample);
++            return hr;
++        }
++
++        wg_sample_queue_flush(filter->sample_queue, false);
++
++        hr = IMemInputPin_Receive(filter->source.pMemInputPin, output_sample);
++        IMediaSample_Release(output_sample);
++        if (FAILED(hr))
++            return hr;
++
++        if (FAILED(hr = IMemAllocator_GetBuffer(filter->source.pAllocator, &output_sample, NULL, NULL, 0)))
++            return hr;
++    }
++
++    return S_OK;
++}
++
+ static HRESULT WINAPI transform_sink_receive(struct strmbase_sink *pin, IMediaSample *sample)
+ {
+     struct transform *filter = impl_from_strmbase_filter(pin->pin.filter);
+@@ -336,8 +386,6 @@
+ 
+     if ((hr = IMediaSample_GetMediaType(output_sample, &mt)) == S_OK)
+     {
+-        struct wg_transform_attrs attrs = {0};
+-
+         if (compare_media_types(mt, &filter->source_mt))
+         {
+             DeleteMediaType(mt);
+@@ -353,10 +401,9 @@
+             filter->source_mt = *mt;
+             CoTaskMemFree(mt);
+ 
+-            wg_transform_destroy(filter->transform);
+-            if (FAILED(hr = wg_transform_create_quartz(&filter->sink.pin.mt,
+-                    &filter->source_mt, &attrs, &filter->transform)))
+-                ERR("Failed to recreate transform, hr %#lx.\n", hr);
++            /* RetroExtender: the decoder goes on, only its output changes */
++            if (FAILED(hr = rx_transform_set_output(filter->transform, &filter->source_mt)))
++                ERR("Failed to change the output, hr %#lx.\n", hr);
+         }
+     }
+     else if (hr != S_FALSE)
+@@ -366,51 +413,44 @@
+ 
+     hr = wg_sample_create_quartz(sample, &wg_sample);
+     if (FAILED(hr))
++    {
++        IMediaSample_Release(output_sample);
+         return hr;
++    }
+ 
+     hr = wg_transform_push_quartz(filter->transform, wg_sample, filter->sample_queue);
+     if (FAILED(hr))
+-        return hr;
+-
+-    for (;;)
+     {
+-        hr = wg_sample_create_quartz(output_sample, &wg_sample);
+-        if (FAILED(hr))
+-        {
+-            IMediaSample_Release(output_sample);
+-            return hr;
+-        }
+-
+-        hr = wg_transform_read_quartz(filter->transform, wg_sample);
+-        wg_sample_release(wg_sample);
+-
+-        if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT)
+-        {
+-            IMediaSample_Release(output_sample);
+-            break;
+-        }
+-        if (FAILED(hr))
+-        {
+-            IMediaSample_Release(output_sample);
+-            return hr;
+-        }
++        IMediaSample_Release(output_sample);
++        return hr;
++    }
+ 
+-        wg_sample_queue_flush(filter->sample_queue, false);
++    return transform_deliver(filter, output_sample);
++}
+ 
+-        hr = IMemInputPin_Receive(filter->source.pMemInputPin, output_sample);
+-        if (FAILED(hr))
+-        {
+-            IMediaSample_Release(output_sample);
+-            return hr;
+-        }
++/* RetroExtender: what the decoder still holds comes before the end of the
++ * stream (Wine 11.0 loses the last picture), and a jump empties it */
++static HRESULT transform_sink_eos(struct strmbase_sink *pin)
++{
++    struct transform *filter = impl_from_strmbase_filter(pin->pin.filter);
++    IMediaSample *output_sample;
+ 
+-        IMediaSample_Release(output_sample);
++    if (filter->source.pMemInputPin && filter->filter.state != State_Stopped && !filter->sink.flushing
++            && SUCCEEDED(wg_transform_drain(filter->transform))
++            && SUCCEEDED(IMemAllocator_GetBuffer(filter->source.pAllocator, &output_sample, NULL, NULL, 0)))
++        transform_deliver(filter, output_sample);
++    return filter->source.pin.peer ? IPin_EndOfStream(filter->source.pin.peer) : S_OK;
++}
+ 
+-        if (FAILED(hr = IMemAllocator_GetBuffer(filter->source.pAllocator, &output_sample, NULL, NULL, 0)))
+-            return hr;
+-    }
++static HRESULT transform_sink_end_flush(struct strmbase_sink *pin)
++{
++    struct transform *filter = impl_from_strmbase_filter(pin->pin.filter);
+ 
+-    return S_OK;
++    EnterCriticalSection(&filter->filter.stream_cs);
++    if (filter->filter.state != State_Stopped && filter->source.pin.peer)
++        wg_transform_flush(filter->transform);
++    LeaveCriticalSection(&filter->filter.stream_cs);
++    return filter->source.pin.peer ? IPin_EndFlush(filter->source.pin.peer) : S_OK;
+ }
+ 
+ static const struct strmbase_sink_ops sink_ops =
+@@ -418,6 +458,8 @@
+     .base.pin_query_accept = transform_sink_query_accept,
+     .base.pin_query_interface = transform_sink_query_interface,
+     .pfnReceive = transform_sink_receive,
++    .sink_eos = transform_sink_eos,
++    .sink_end_flush = transform_sink_end_flush,
+ };
+ 
+ static HRESULT transform_source_query_accept(struct strmbase_pin *pin, const AM_MEDIA_TYPE *mt)
+@@ -800,7 +842,7 @@
+ 
+     if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
+     {
+-        ERR_(winediag)("GStreamer doesn't support MPEG-1 audio decoding, please install appropriate plugins.\n");
++        ERR_(winediag)("no MPEG audio decoder.\n");
+         return hr;
+     }
+ 
+@@ -939,7 +981,7 @@
+ 
+     if (FAILED(hr = check_video_transform_support(&input_format, &output_format)))
+     {
+-        ERR_(winediag)("GStreamer doesn't support MPEG-1 video decoding, please install appropriate plugins.\n");
++        ERR_(winediag)("no MPEG video decoder.\n");
+         return hr;
+     }
+ 
+@@ -1057,7 +1099,7 @@
+ 
+     if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
+     {
+-        ERR_(winediag)("GStreamer doesn't support MP3 audio decoding, please install appropriate plugins.\n");
++        ERR_(winediag)("no MP3 decoder.\n");
+         return hr;
+     }
+ 

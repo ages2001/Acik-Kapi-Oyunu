@@ -19,6 +19,11 @@
  * REXK.SYS, RetroExtender's kernel layer, where it needs to (src/loader/
  * rexsys.c, src/kernel/rexk.c).  Windows NT 3.x knows no "\??\" in an image
  * path: "\DosDevices\" is given instead.
+ *
+ * A program that is a service (Office's Source Engine, an updater, a database)
+ * is started by the service controller, not by a program of RetroExtender's:
+ * it is prepared when its service is made or started, "REXLDR /PREP", and its
+ * command line is given as this system takes it (svccmd95).
  */
 #include <windows.h>
 #include "rex.h"
@@ -93,6 +98,7 @@ static int file_of95(const WCHAR *img, char *out)
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
 int rexsh_lfn_active(void);
 static const char *short95(const char *f, char *buf);
+static int nicmpa95(const char *a, const char *b, int n);
 /* A REXSETUP package (mkpkg.py --sys) carries REXLDR.EXE and REXK.SYS beside
  * REXSHIM.DLL; a program it installed is not started through REXLDR. */
 static int ldr_beside95(char *out)
@@ -108,27 +114,30 @@ static int ldr_beside95(char *out)
     FindClose(h);
     return 1;
 }
+/* REXLDR <verb> "<file>", waited for; its exit code */
+static int runldr95(const char *verb, const char *file, DWORD *code)
+{
+    char ldr[MAX_PATH], cmd[2 * MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    *code = 0xFFFFFFFFUL;
+    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) && !ldr_beside95(ldr)) return 0;     /* neither started by REXLDR nor a package with REXLDR beside REXSHIM */
+    wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, file);
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 120000UL);
+        GetExitCodeProcess(pi.hProcess, code);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    return 1;
+}
 static void prepsys95(const WCHAR *img)
 {
-    char f[MAX_PATH], ldr[MAX_PATH], cmd[2 * MAX_PATH + 24];
-    STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL, e = GetLastError();
+    char f[MAX_PATH]; DWORD code, e = GetLastError();
     if (!old95() || !file_of95(img, f)) return;
-    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) && !ldr_beside95(ldr)) {
-        /* neither started by REXLDR nor a package with REXLDR beside REXSHIM */
-        rexsh_trace("kernel driver not prepared (no REXLDR)", f, 0, 0);
-        return;
-    }
     {
         char sb[MAX_PATH]; const char *sp = short95(f, sb);
         if (sp != f) lstrcpyA(f, sp);
     }
-    wsprintfA(cmd, "\"%s\" /PREPSYS \"%s\"", ldr, f);
-    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
-    if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 120000UL);
-        GetExitCodeProcess(pi.hProcess, &code);
-        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    }
+    if (!runldr95("/PREPSYS", f, &code)) { rexsh_trace("kernel driver not prepared (no REXLDR)", f, 0, 0); return; }
     rexsh_trace("kernel driver: REXLDR /PREPSYS", f, code, 0);
     if (code == 0) {                                  /* a second process id for REXK's calibration */
         HANDLE d = CreateFileA("\\\\.\\RexK", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
@@ -139,6 +148,49 @@ static void prepsys95(const WCHAR *img)
         }
     }
     SetLastError(e);
+}
+
+/* The command line of a service program: the program prepared, out (2 *
+ * MAX_PATH) the line as this system's service controller takes it.  1: that is
+ * another one than img.  NT 3.1's knows neither the long names of RetroExtender
+ * nor a quoted program (measured: Office 2007's setup made the service
+ * "C:\Program Files\Common Files\Microsoft Shared\Source Engine\OSE.EXE",
+ * StartService said ERROR_FILE_NOT_FOUND, and the next setup gave up there).
+ * Programs of the Windows folder are the system's own business. */
+static int svccmd95(const WCHAR *img, char *out)
+{
+    char raw[2 * MAX_PATH], x[2 * MAX_PATH], f[MAX_PATH + 4], sb[MAX_PATH], win[MAX_PATH]; const char *sp = NULL, *args; DWORD code; int i = 0, n, k, wl, v31 = nt3x95() && HIBYTE(LOWORD(GetVersion())) < 50;
+    if (!img || !old95() || lstrlenW(img) >= 2 * MAX_PATH - 8 || !WideCharToMultiByte(CP_ACP, 0, img, -1, raw, sizeof raw, NULL, NULL)) return 0;
+    if (raw[0] == '%' || raw[1] == '%') { n = (int)ExpandEnvironmentStringsA(raw, x, sizeof x); if (n > 0 && n < (int)sizeof x) lstrcpyA(raw, x); }
+    while (raw[i] == ' ') i++;
+    if (raw[i] == '"') {
+        for (n = ++i; raw[n] && raw[n] != '"'; n++) ;
+        if (n - i >= MAX_PATH) return 0;
+        memcpy(f, raw + i, (size_t)(n - i)); f[n - i] = 0; args = raw[n] ? raw + n + 1 : raw + n;
+        sp = short95(f, sb);
+        if (GetFileAttributesA(sp) == 0xFFFFFFFFUL) sp = NULL;
+    } else for (args = NULL, n = i; !sp; n++) {                  /* the first part of it that is a file, as CreateProcess looks for it */
+        if (raw[n] && raw[n] != ' ') continue;
+        if (n - i >= MAX_PATH) return 0;
+        memcpy(f, raw + i, (size_t)(n - i)); f[n - i] = 0;
+        for (k = 0; k < 2 && !sp; k++) {
+            DWORD a; if (k) lstrcatA(f, ".exe");
+            sp = short95(f, sb); a = GetFileAttributesA(sp);
+            if (a == 0xFFFFFFFFUL || (a & FILE_ATTRIBUTE_DIRECTORY)) sp = NULL;
+        }
+        args = raw + n;
+        if (!raw[n]) break;
+    }
+    if (!sp || sp[0] == 0 || sp[1] != ':') return 0;
+    wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (wl > 0 && wl < MAX_PATH && lstrlenA(sp) > wl && sp[wl] == '\\' && !nicmpa95(sp, win, wl)) return 0;
+    if (runldr95("/PREP", sp, &code)) rexsh_trace("service program: REXLDR /PREP", sp, code, 0);
+    if (sp == f && !v31) return 0;                               /* a name the system knows; it takes quotes as well */
+    if (lstrlenA(sp) + lstrlenA(args) >= 2 * MAX_PATH - 2) return 0;
+    lstrcpyA(out, sp); lstrcatA(out, args);
+    if (!lstrcmpA(out, raw)) return 0;
+    rexsh_trace("service program: command line for this system", out, 0, 0);
+    return 1;
 }
 
 /* NT 3.1 with RetroExtender's long names (shimapi90.c): the 8.3 path the
@@ -216,12 +268,12 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, D
                                            DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep,
                                            LPCWSTR user, LPCWSTR pw)
 {
-    WCHAR nb[MAX_PATH + 16];
+    WCHAR nb[2 * MAX_PATH]; char cl[2 * MAX_PATH];
     SC_HANDLE h; int copied = 0;
     if (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) {
         prepsys95(img);
         if (drvcopy95(img, nb)) { img = nb; copied = 1; } else img = img95(img, nb);
-    }
+    } else if (svccmd95(img, cl)) { MultiByteToWideChar(CP_ACP, 0, cl, -1, nb, 2 * MAX_PATH); img = nb; }
     h = CreateServiceW(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)))
         exists95(n, img, copied);
@@ -238,8 +290,11 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
                                            DWORD err, LPCSTR img, LPCSTR grp, LPDWORD tag, LPCSTR dep,
                                            LPCSTR user, LPCSTR pw)
 {
-    char ab[MAX_PATH + 16]; SC_HANDLE h; int copied = 0;
-    if ((type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) && img) {
+    char ab[2 * MAX_PATH]; SC_HANDLE h; int copied = 0;
+    if (!(type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) && img) {
+        WCHAR w[2 * MAX_PATH];
+        if (MultiByteToWideChar(CP_ACP, 0, img, -1, w, 2 * MAX_PATH) && svccmd95(w, ab)) img = ab;
+    } else if (img) {
         WCHAR w[MAX_PATH + 16], nb[MAX_PATH + 16]; const WCHAR *r;
         MultiByteToWideChar(CP_ACP, 0, img, -1, w, MAX_PATH);
         prepsys95(w);
@@ -325,7 +380,7 @@ static void svckey95(const WCHAR *old, const WCHAR *nw, int copy)
             if (!lstrcmpiW(v, old) || (file_of95(v, fv) && file_of95(old, fo) && !lstrcmpiA(fv, fo))) {
                 RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)nw, (DWORD)(lstrlenW(nw) + 1) * sizeof(WCHAR));
                 if (copy) { DWORD one = 1; RegSetValueExW(k, L"RexCopy", 0, REG_DWORD, (const BYTE *)&one, sizeof one); }
-                rexsh_trace("kernel driver: service image path set", NULL, 0, 0);
+                rexsh_trace("service image path set", NULL, 0, 0);
                 RegCloseKey(k);
                 break;
             }
@@ -334,6 +389,7 @@ static void svckey95(const WCHAR *old, const WCHAR *nw, int copy)
     }
     RegCloseKey(root);
 }
+REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep, LPCWSTR user, LPCWSTR pw, LPCWSTR dn);
 static void start95(SC_HANDLE s)
 {
     BYTE buf[2048]; DWORD need = 0; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf;
@@ -344,7 +400,7 @@ static void start95(SC_HANDLE s)
         if (nt3x95() && c->lpBinaryPathName[0] == '\\' && c->lpBinaryPathName[1] == '?' && c->lpBinaryPathName[2] == '?') {
             WCHAR nb[MAX_PATH + 16];
             img95(c->lpBinaryPathName, nb);
-            ChangeServiceConfigW(s, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, nb, NULL, NULL, NULL, NULL, NULL, NULL);
+            rex_ChangeServiceConfigW(s, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, nb, NULL, NULL, NULL, NULL, NULL, NULL);
         } else if (nt3x95()) {
             /* a path the service controller cannot pass on (an empty name in it):
              * the service's key gets the one img95 makes - in the registry, as
@@ -353,6 +409,87 @@ static void start95(SC_HANDLE s)
             if (drvcopy95(c->lpBinaryPathName, kb)) svckey95(c->lpBinaryPathName, kb, 1);
         }
     }
+}
+
+/* A service program whose service was made before RetroExtender looked after
+ * them, or before its file was there: prepared, and its command line set right
+ * in the service's key, when somebody opens the service to start it. */
+#define W32SVC95 (SERVICE_WIN32_OWN_PROCESS | SERVICE_WIN32_SHARE_PROCESS)
+static void svcfix95(const WCHAR *name)
+{
+    static WCHAR done[8][64]; static int nd; HKEY k; WCHAR key[300], v[2 * MAX_PATH], w[2 * MAX_PATH]; char cl[2 * MAX_PATH]; DWORD t, type = 0, n, e = GetLastError(); int i;
+    if (!name || lstrlenW(name) >= 200) return;
+    if (lstrlenW(name) < 64) { for (i = 0; i < 8; i++) if (!lstrcmpiW(done[i], name)) return; i = nd++ & 7; lstrcpyW(done[i], name); }   /* once in a process */
+    lstrcpyW(key, L"SYSTEM\\CurrentControlSet\\Services\\"); lstrcatW(key, name);
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ | KEY_SET_VALUE, &k) == ERROR_SUCCESS) {
+        n = sizeof type;
+        if (RegQueryValueExW(k, L"Type", NULL, &t, (BYTE *)&type, &n) == ERROR_SUCCESS && (type & W32SVC95)) {
+            n = sizeof v - sizeof(WCHAR);
+            if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)v, &n) == ERROR_SUCCESS) {
+                v[n / sizeof(WCHAR)] = 0;
+                if (svccmd95(v, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH))
+                    RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)w, (DWORD)(lstrlenW(w) + 1) * sizeof(WCHAR));
+            }
+        }
+        RegCloseKey(k);
+    }
+    SetLastError(e);
+}
+#define STARTS95(acc) (((acc) & (SERVICE_START | GENERIC_EXECUTE | GENERIC_ALL | MAXIMUM_ALLOWED)) != 0)
+REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (old95() && STARTS95(acc)) svcfix95(n); return OpenServiceW(m, n, acc); }
+REXAPI SC_HANDLE WINAPI rex_OpenServiceA(SC_HANDLE m, LPCSTR n, DWORD acc)
+{ WCHAR w[260]; if (old95() && STARTS95(acc) && n && MultiByteToWideChar(CP_ACP, 0, n, -1, w, 260)) svcfix95(w); return OpenServiceA(m, n, acc); }
+
+/* ChangeServiceConfig on NT 3.1: the system's own ends the service controller
+ * (measured by shimapi98.c: the call hung, SCREG.EXE wrote to address 0, every
+ * later service call failed).  The values go into the service's key, where the
+ * controller takes the program and its account from when it starts a service;
+ * the way it starts and what it depends on count from the next start of
+ * Windows.  The key is the one with this program and this name. */
+static int v31_95(void) { return nt3x95() && HIBYTE(LOWORD(GetVersion())) < 50; }
+static BOOL chgcfg95(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPCWSTR dep, LPCWSTR user, LPCWSTR dn)
+{
+    BYTE buf[4096]; DWORD need = 0, i, n, t; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf; HKEY root, k = NULL; WCHAR key[260], v[2 * MAX_PATH], d[260];
+    if (!QueryServiceConfigW(s, c, sizeof buf, &need)) return FALSE;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services", 0, KEY_READ, &root) != ERROR_SUCCESS) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
+    for (i = 0; RegEnumKeyW(root, i, key, 260) == ERROR_SUCCESS; i++) {
+        if (RegOpenKeyExW(root, key, 0, KEY_READ | KEY_SET_VALUE, &k) != ERROR_SUCCESS) { k = NULL; continue; }
+        n = sizeof v - sizeof(WCHAR); v[0] = 0; if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)v, &n) == ERROR_SUCCESS) v[n / sizeof(WCHAR)] = 0;
+        n = sizeof d - sizeof(WCHAR); d[0] = 0; if (RegQueryValueExW(k, L"DisplayName", NULL, &t, (BYTE *)d, &n) == ERROR_SUCCESS) d[n / sizeof(WCHAR)] = 0;
+        if ((!c->lpBinaryPathName || !lstrcmpiW(v, c->lpBinaryPathName)) && (!c->lpDisplayName || !lstrcmpiW(key, c->lpDisplayName) || !lstrcmpiW(d, c->lpDisplayName))) break;
+        RegCloseKey(k); k = NULL;
+    }
+    RegCloseKey(root);
+    if (!k) { SetLastError(ERROR_SERVICE_DOES_NOT_EXIST); return FALSE; }
+#define TXT95(name, ty, val) RegSetValueExW(k, name, 0, ty, (const BYTE *)(val), (DWORD)(lstrlenW(val) + 1) * sizeof(WCHAR))
+    if (type != SERVICE_NO_CHANGE) RegSetValueExW(k, L"Type", 0, REG_DWORD, (const BYTE *)&type, 4);
+    if (start != SERVICE_NO_CHANGE) RegSetValueExW(k, L"Start", 0, REG_DWORD, (const BYTE *)&start, 4);
+    if (err != SERVICE_NO_CHANGE) RegSetValueExW(k, L"ErrorControl", 0, REG_DWORD, (const BYTE *)&err, 4);
+    if (img) TXT95(L"ImagePath", REG_EXPAND_SZ, img);
+    if (grp) TXT95(L"Group", REG_SZ, grp);
+    if (user) TXT95(L"ObjectName", REG_SZ, user);
+    if (dn) TXT95(L"DisplayName", REG_SZ, dn);
+    if (dep) { for (n = 0; dep[n] || dep[n + 1]; n++) if (n > 4000) break; RegSetValueExW(k, L"DependOnService", 0, REG_MULTI_SZ, (const BYTE *)dep, (n + 2) * sizeof(WCHAR)); }
+#undef TXT95
+    RegCloseKey(k);
+    rexsh_trace("ChangeServiceConfig: written into the service's key", NULL, start, 0);
+    return TRUE;
+}
+REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep, LPCWSTR user, LPCWSTR pw, LPCWSTR dn)
+{
+    char cl[2 * MAX_PATH]; WCHAR w[2 * MAX_PATH];
+    if (img && !(type != SERVICE_NO_CHANGE && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) && svccmd95(img, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH)) img = w;
+    if (!v31_95()) return ChangeServiceConfigW(s, type, start, err, img, grp, tag, dep, user, pw, dn);
+    if (pw && *pw) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }        /* (the account's password is the controller's secret) */
+    if (tag) *tag = 0;
+    return chgcfg95(s, type, start, err, img, grp, dep, user, dn);
+}
+static WCHAR *wide95(LPCSTR a, WCHAR *b, int cap) { return a && MultiByteToWideChar(CP_ACP, 0, a, -1, b, cap) ? b : NULL; }
+REXAPI BOOL WINAPI rex_ChangeServiceConfigA(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCSTR img, LPCSTR grp, LPDWORD tag, LPCSTR dep, LPCSTR user, LPCSTR pw, LPCSTR dn)
+{
+    WCHAR wi[2 * MAX_PATH], wg[260], wu[260], wn[260], wp[260], wd[1024]; const WCHAR *d = NULL;
+    if (dep) { int n; for (n = 0; dep[n] || dep[n + 1]; n++) if (n > 1000) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } if (MultiByteToWideChar(CP_ACP, 0, dep, n + 2, wd, 1024)) d = wd; }
+    return rex_ChangeServiceConfigW(s, type, start, err, wide95(img, wi, 2 * MAX_PATH), wide95(grp, wg, 260), tag, d, wide95(user, wu, 260), wide95(pw, wp, 260), wide95(dn, wn, 260));
 }
 REXAPI BOOL WINAPI rex_StartServiceW(SC_HANDLE s, DWORD n, LPCWSTR *a)
 {
@@ -445,7 +582,7 @@ static LONG scm_load95(const RX95_USTR *svc, const WCHAR *img)
     m = OpenSCManagerW(NULL, NULL, SC_MANAGER_CREATE_SERVICE | SC_MANAGER_CONNECT);
     if (!m) { rexsh_trace("kernel driver: service controller refused", "", GetLastError(), 0); return st; }
     h = OpenServiceW(m, name, SERVICE_START | SERVICE_CHANGE_CONFIG | SERVICE_QUERY_STATUS);
-    if (h && img) ChangeServiceConfigW(h, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL,
+    if (h && img) rex_ChangeServiceConfigW(h, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL,
                                        img95(img, nb), NULL, NULL, NULL, NULL, NULL, NULL);
     if (!h && img)
         h = CreateServiceW(m, name, name, SERVICE_START | SERVICE_CHANGE_CONFIG | SERVICE_QUERY_STATUS,
@@ -536,6 +673,7 @@ int rexsh_svc_override(const char *name)
     if (!old95()) return 0;
     return !rexl_ncmp(name, "CreateServiceW") || !rexl_ncmp(name, "CreateServiceA") ||
            !rexl_ncmp(name, "StartServiceW") || !rexl_ncmp(name, "StartServiceA") || !rexl_ncmp(name, "NtLoadDriver") || !rexl_ncmp(name, "NtUnloadDriver") ||
+           !rexl_ncmp(name, "OpenServiceW") || !rexl_ncmp(name, "OpenServiceA") || (v31_95() && (!rexl_ncmp(name, "ChangeServiceConfigW") || !rexl_ncmp(name, "ChangeServiceConfigA"))) ||
            ((BYTE)GetVersion() < 5 && (!rexl_ncmp(name, "StartServiceCtrlDispatcherW") || !rexl_ncmp(name, "StartServiceCtrlDispatcherA") ||
                                        !rexl_ncmp(name, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(name, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(name, "SetServiceStatus") || !rexl_ncmp(name, "DeleteService") ||
                                       !rexl_ncmp(name, "FormatMessageW") || !rexl_ncmp(name, "FormatMessageA")));

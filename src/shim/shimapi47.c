@@ -28,18 +28,6 @@
 #define REXAPI
 
 /* ---- paths ---------------------------------------------------------------- */
-REXAPI BOOL WINAPI rex_PathRemoveFileSpecA(LPSTR p)
-{
-    LPSTR s, last = NULL;
-    if (!p || !*p) return FALSE;
-    for (s = p; *s; s = CharNextA(s)) if (*s == '\\' || *s == '/') last = s;
-    if (!last) { if (p[0] && p[1] == ':') { if (p[2]) { p[2] = 0; return TRUE; } return FALSE; } p[0] = 0; return TRUE; }
-    if (last == p) { if (p[1]) { p[1] = 0; return TRUE; } return FALSE; }            /* "\x" -> "\" */
-    if (last == p + 2 && p[1] == ':') { if (p[3]) { p[3] = 0; return TRUE; } return FALSE; }   /* "C:\x" */
-    if (last == p + 1 && p[0] == '\\') { if (p[2]) { p[2] = 0; return TRUE; } return FALSE; } /* "\\" */
-    *last = 0;
-    return TRUE;
-}
 
 /* PathCombineA: "dir" + "file", "." and ".." taken out; a file that starts
  * at a root ("\x", "C:...") stands alone.  The result fits MAX_PATH or the
