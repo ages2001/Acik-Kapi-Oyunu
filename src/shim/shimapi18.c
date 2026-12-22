@@ -309,39 +309,7 @@ typedef BOOL (WINAPI *P_ETOW)(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, 
 typedef BOOL (WINAPI *P_ETOA)(HDC, int, int, UINT, const RECT *, LPCSTR, UINT, const INT *);
 #define RX_ETO_GLYPH_INDEX 0x0010
 #define RX_ETO_KNOWN_NT3   0x0006          /* ETO_OPAQUE | ETO_CLIPPED */
-REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
 
-/* ETO_PDY (Windows 2000): dx holds a horizontal and a vertical step for each
- * character.  Read as plain steps, every second one is a zero and the letters
- * lie on top of each other in pairs (measured on NT 3.1: the licence page of
- * Notepad++'s installer - USP10's ScriptTextOut always draws this way).
- * The steps apart from each other: xs for the system; 1 = there is vertical
- * movement too, each character then goes out by itself. */
-#define RX_ETO_PDY 0x2000
-static int pdy18(const INT *dx, UINT n, INT *xs)
-{
-    UINT i; int v = 0;
-    for (i = 0; i < n; i++) { xs[i] = dx[2 * i]; if (dx[2 * i + 1]) v = 1; }
-    return v;
-}
-static BOOL eto_pdy(HDC dc, int x, int y, UINT opt, const RECT *rc, const WORD *s, UINT n, const INT *dx)
-{
-    INT b[256], *xs = b; BOOL ok = TRUE; UINT i, al; POINT p;
-    if (n > 256) xs = (INT *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(INT));
-    if (!xs) return FALSE;
-    if (!pdy18(dx, n, xs)) ok = rex_ExtTextOutW(dc, x, y, opt & ~RX_ETO_PDY, rc, (LPCWSTR)s, n, xs);
-    else {
-        al = GetTextAlign(dc);
-        if (al & TA_UPDATECP) { GetCurrentPositionEx(dc, &p); x = p.x; y = p.y; SetTextAlign(dc, al & ~TA_UPDATECP); }
-        for (i = 0; i < n && ok; i++) {
-            ok = rex_ExtTextOutW(dc, x, y, i ? opt & ~(RX_ETO_PDY | 0x0002 /* ETO_OPAQUE */) : opt & ~RX_ETO_PDY, rc, (LPCWSTR)s + i, 1, NULL);
-            x += xs[i]; y -= dx[2 * i + 1];
-        }
-        if (al & TA_UPDATECP) { SetTextAlign(dc, al); MoveToEx(dc, x, y, NULL); }
-    }
-    if (xs != b) HeapFree(GetProcessHeap(), 0, xs);
-    return ok;
-}
 static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WORD *g, UINT n, const INT *dx)
 {
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
@@ -364,7 +332,6 @@ REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *r
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    if ((opt & RX_ETO_PDY) && dx && s && n && pre2k_18()) return eto_pdy(dc, x, y, opt, rc, (const WORD *)s, n, dx);
     if (nt3_18()) {
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;           /* ETO_RTLREADING, ETO_PDY, ... are later additions */
@@ -379,17 +346,6 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
     P_ETOA f = (P_ETOA)p18("ExtTextOutA");
     void *d; BOOL ok;
     if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    if ((opt & RX_ETO_PDY) && dx && s && n && pre2k_18()) {
-        /* as UTF-16 (or the glyph indices they are), one step pair for each character */
-        WCHAR w[256], *b = w; int k; HDC c = dc;
-        if (opt & RX_ETO_GLYPH_INDEX) return eto_pdy(dc, x, y, opt, rc, (const WORD *)s, n, dx);
-        if (n > 256) b = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR));
-        if (!b) return FALSE;
-        k = MultiByteToWideChar(CP_ACP, 0, s, (int)n, b, (int)n);
-        ok = k > 0 ? eto_pdy(c, x, y, opt, rc, (const WORD *)b, (UINT)k, dx) : FALSE;
-        if (b != w) HeapFree(GetProcessHeap(), 0, b);
-        return ok;
-    }
     if (nt3_18()) {
         /* with ETO_GLYPH_INDEX the "string" is an array of 16-bit glyph indices here too */
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
@@ -435,7 +391,7 @@ int rexsh_glyph_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "ExtTextOutW") || !lstrcmpA(name, "ExtTextOutA"))) return 1;     /* NT 4.0: ETO_PDY */
+    if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(name, "ExtTextOutW") || !lstrcmpA(name, "ExtTextOutA"))) return 1;
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(name, "GetGlyphOutlineW") || !lstrcmpA(name, "GetGlyphOutlineA"))) return 1;
     return 0;
 }

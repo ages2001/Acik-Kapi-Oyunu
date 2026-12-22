@@ -74,13 +74,13 @@ static int rexh_dibsync(const char *fn)
 }
 
 /* Text by glyph index (src/shim/shimapi18.c): NT 3.x has no ETO_GLYPH_INDEX /
- * GGO_GLYPH_INDEX, and nothing before Windows 2000 knows ETO_PDY or GGO_UNHINTED, so
+ * GGO_GLYPH_INDEX, and nothing before Windows 2000 knows GGO_UNHINTED, so
  * there REXSHIM's ExtTextOut / GetGlyphOutline stand in for the system's. */
 static int rexh_glyphs(const char *fn)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;
+    if (LOBYTE(LOWORD(v)) < 4 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;
     if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "GetGlyphOutlineW") || !lstrcmpA(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
 }
