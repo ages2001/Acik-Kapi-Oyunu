@@ -484,12 +484,13 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
     return o >= 10 && o <= 12 ? p_GetProcAddress(mod, n) : NULL;
 }
 /* functions of the ReactOS COMCTL32 that REXSHIM wraps, as REXLDR binds them
- * for imports (rexldr.c, ros_over) */
+ * for imports (rexldr.c, ros_over); its DllGetVersion too (shimapi153.c) */
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
     const char *n;
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
-    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") ? name : NULL;
+    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") ? name :
+             !rexl_ncmp(name, "DllGetVersion") ? "RexCcVersion" : NULL;
     if (!n || !mod || mod != GetModuleHandleA("RXCOMCTL.DLL")) return NULL;
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     return g_shim ? p_GetProcAddress(g_shim, n) : NULL;

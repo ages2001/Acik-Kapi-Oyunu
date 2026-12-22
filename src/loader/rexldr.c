@@ -249,8 +249,9 @@ static int fwd_lacks(const char *fwd, void *ctx)
  * an index past the end returned the index but added nothing - Process
  * Explorer's process list had no icons; its GetWindowSubclass writes the
  * reference data through the pointer given, also when that is NULL - "is it
- * subclassed?" - and Notepad++'s Plugins Admin ended there) */
-static const char *const ros_over[] = { "ImageList_ReplaceIcon", "GetWindowSubclass", "#411", NULL };
+ * subclassed?" - and Notepad++'s Plugins Admin ended there; ImageList_Create:
+ * lists of a 16-colour display's depth, shimapi11.c) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Create", "GetWindowSubclass", "#411", NULL };
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;

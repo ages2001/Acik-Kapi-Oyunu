@@ -5401,6 +5401,8 @@ GetIfEntry2                              rex_GetIfEntry2
 GetIfEntry2Ex                            rex_GetIfEntry2Ex
 GetIpInterfaceTable                      rex_GetIpInterfaceTable
 GetUnicastIpAddressEntry                 rex_GetUnicastIpAddressEntry
+# shimapi153.c: the version of the common controls a program works with (RXCOMCTL.DLL)
+RexCcVersion                             RexCcVersion
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -1451,7 +1451,22 @@ REXAPI BOOL WINAPI rex_CryptGenRandom(ULONG_PTR h, DWORD n, BYTE *b)
 /* ImpersonateLoggedOnUser, DuplicateTokenEx: shimapi231.c */
 /* SetSecurityInfo and the other access-control helpers: shimapi24.c */
 
-REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g) { (void)cx; (void)cy; (void)f; (void)n; (void)g; return NULL; }
+/* An image list "of the display's depth": Lazarus asks GetDeviceCaps and makes
+ * lists of 4 bits on a display of 16 colours, then adds pictures with an alpha
+ * channel; what is clear in them came out black (PeaZip).  A program with the
+ * manifest for common controls 6 gets one of 32 bits there, as on the displays
+ * it was made for: COMCTL32 blends the pictures with what is behind them.
+ * (NT 3.5's own COMCTL32 has no image lists: NULL without RXCOMCTL.) */
+int rexsh_cc6(void);                                             /* shimapi74.c */
+REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g)
+{
+    typedef PVOID (WINAPI *P)(int, int, UINT, int, int); P r = NULL; HMODULE m = GetModuleHandleA("RXCOMCTL.DLL"); UINT d = f & 0xFE; static int bits;
+    if (m) r = (P)GetProcAddress(m, "ImageList_Create");
+    if (!r) r = (P)host11("COMCTL32.DLL", "ImageList_Create");
+    if (!bits) { HDC dc = GetDC(NULL); bits = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES); ReleaseDC(NULL, dc); }
+    if (m && (d == 4 || d == 8) && (int)d == bits && rexsh_cc6()) f = (f & ~0xFEU) | 0x20;          /* ILC_COLOR32 */
+    return r ? r(cx, cy, f, n, g) : NULL;
+}
 REXAPI int WINAPI rex_ImageList_AddMasked(PVOID il, HBITMAP b, COLORREF c) { (void)il; (void)b; (void)c; return -1; }
 REXAPI BOOL WINAPI rex_ImageList_Destroy(PVOID il) { (void)il; return TRUE; }
 

@@ -1102,6 +1102,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RexAttrAfter", "RexAttrBefore",
     /* batch 265: network cards for programs of Windows Vista and later (in shimapi43.c) */
     "GetIfTable2", "GetIfEntry2", "GetIfEntry2Ex", "GetIpInterfaceTable", "GetUnicastIpAddressEntry",
+    /* batch 153: the version of the common controls a program works with (RXCOMCTL.DLL) */
+    "RexCcVersion",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
