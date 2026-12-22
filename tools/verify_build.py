@@ -83,7 +83,7 @@ print("loadability: %d x86 binaries checked on %s"
 #    REX provides) or are built for the newer tiers only.
 import glob
 NEEDS_REX = {"MIXTEST.exe", "VERTEST.exe", "GRTEST.exe", "WMTEST.exe", "VFWTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
-             "WS2TEST.exe", "V6TEST.exe", "NCTEST.exe", "AFDTEST.exe", "DHTEST.exe", "GLTEST.exe", "GLCMP.exe",
+             "WS2TEST.exe", "V6TEST.exe", "NCTEST.exe", "AFDTEST.exe", "DHTEST.exe", "POLLT.exe", "GLTEST.exe", "GLCMP.exe",
              "PALTEST.exe", "GDXTEST.exe",      # DIB sections: REX's, or those of NT 3.5 and later
              "UNITEST.exe"}      # the UNICODE layer: menu item functions of Windows 98 and later
 probes = sorted(glob.glob("build/obj/test/*.exe"))

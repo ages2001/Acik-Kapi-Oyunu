@@ -82,7 +82,42 @@ static int ask229(int which, EXCEPTION_POINTERS *p)
 }
 #if !defined(_WIN64)
 typedef BYTE (WINAPI *DP229)(EXCEPTION_RECORD *, CONTEXT *); static DP229 g_dp229;
+/* The XMM registers of the program: a later Windows puts them into the CONTEXT
+ * and gives them back when a handler says "go on"; that of NT 3.x and 4.0 has no
+ * room for them, so a program went on with whatever the handler had left there
+ * (POLLT on NT 3.1 with WINSIMD: 261 of 261 times).  A Java machine stops its
+ * threads with such faults, garbage collectors and emulators work with them.
+ * They are kept here around the search for a handler. */
+#if defined(__WATCOMC__)
+static void xsave229(void *p);
+#pragma aux xsave229 = 0x0F 0x11 0x00 0x0F 0x11 0x48 0x10 0x0F 0x11 0x50 0x20 0x0F 0x11 0x58 0x30 0x0F 0x11 0x60 0x40 0x0F 0x11 0x68 0x50 0x0F 0x11 0x70 0x60 0x0F 0x11 0x78 0x70 0x0F 0xAE 0x98 0x80 0x00 0x00 0x00 parm [eax] modify exact [];
+static void xload229(const void *p);
+#pragma aux xload229 = 0x0F 0x10 0x00 0x0F 0x10 0x48 0x10 0x0F 0x10 0x50 0x20 0x0F 0x10 0x58 0x30 0x0F 0x10 0x60 0x40 0x0F 0x10 0x68 0x50 0x0F 0x10 0x70 0x60 0x0F 0x10 0x78 0x70 0x0F 0xAE 0x90 0x80 0x00 0x00 0x00 parm [eax] modify exact [];
+static DWORD cpu229(void);                                                            /* CPUID 1, EDX; 0 without the instruction */
+#pragma aux cpu229 = "pushfd" "pop eax" "mov ecx,eax" "xor eax,200000h" "push eax" "popfd" "pushfd" "pop eax" "xor eax,ecx" "test eax,200000h" "mov edx,0" "jz none" "mov eax,1" "cpuid" "none:" value [edx] modify exact [eax ebx ecx edx];
+#else
+#define xsave229(p) __asm__ __volatile__ ("movups %%xmm0,(%0)\n movups %%xmm1,16(%0)\n movups %%xmm2,32(%0)\n movups %%xmm3,48(%0)\n movups %%xmm4,64(%0)\n movups %%xmm5,80(%0)\n movups %%xmm6,96(%0)\n movups %%xmm7,112(%0)\n stmxcsr 128(%0)" : : "r"(p) : "memory")
+#define xload229(p) __asm__ __volatile__ ("movups (%0),%%xmm0\n movups 16(%0),%%xmm1\n movups 32(%0),%%xmm2\n movups 48(%0),%%xmm3\n movups 64(%0),%%xmm4\n movups 80(%0),%%xmm5\n movups 96(%0),%%xmm6\n movups 112(%0),%%xmm7\n ldmxcsr 128(%0)" : : "r"(p) : "memory")
+static DWORD cpu229(void) { DWORD a = 1, b, c, d; __asm__ __volatile__ ("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d)); return d; }
+#endif
+typedef BYTE (WINAPI *RD229)(void);
+static int g_xmm229;                                                                  /* 1: there are such registers and the system keeps them; -1: not known yet */
+static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c);
 static BYTE WINAPI dispatch229(EXCEPTION_RECORD *r, CONTEXT *c)
+{
+    BYTE x[132], ok; BYTE *p = x;
+    if (g_xmm229 < 0) {                                                               /* the first exception: does an instruction of theirs run?  (WINSIMD says so in CR4 on NT 3.x) */
+#if defined(__WATCOMC__)
+        g_xmm229 = 0; _try { xsave229(p); g_xmm229 = 1; } _except (EXCEPTION_EXECUTE_HANDLER) { g_xmm229 = 0; }
+#else
+        g_xmm229 = 0;
+#endif
+    } else if (g_xmm229) xsave229(p);
+    ok = rest229(r, c);
+    if (ok && g_xmm229 > 0) xload229(p);
+    return ok;
+}
+static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
     EXCEPTION_POINTERS p; BYTE ok; static LONG n;
     if (n < 200) { char t[64]; n++; wsprintfA(t, "at %08lx, info %lx %lx", (DWORD)(ULONG_PTR)r->ExceptionAddress, r->NumberParameters ? (DWORD)r->ExceptionInformation[0] : 0, r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0); rexsh_trace("exception", t, r->ExceptionCode, c->Esp); }
@@ -112,6 +147,15 @@ static int hook229(void)                                                        
 #else
 static int hook229(void) { return 0; }                                                /* (every 64-bit Windows has them) */
 #endif
+/* REXSHIM's start: on a system whose CONTEXT has no room for the XMM registers, a processor that has them */
+void rexsh_xmm_init(void)
+{
+#if !defined(_WIN64)
+    DWORD v = GetVersion();
+    if (nine229() || LOBYTE(LOWORD(v)) > 4 || !(cpu229() & 0x02000000UL)) return;
+    g_xmm229 = -1; lock229(); if (!hook229()) g_xmm229 = 0; unlock229();
+#endif
+}
 static PVOID add229(int which, ULONG first, PVOID fn)
 {
     V229 *v, *h = &g_v229[which]; int ok;

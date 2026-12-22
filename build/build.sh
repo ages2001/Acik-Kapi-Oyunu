@@ -528,6 +528,9 @@ build_test() {
         say mgx86 exe "build/obj/test/GLTEST.exe"
         "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLCMP.exe" src/test/glcmp.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "glcmp"; }
         say mgx86 exe "build/obj/test/GLCMP.exe"
+        # faults a thread must survive with every register, the XMM ones too
+        "${REX_MINGW32}-gcc" -O1 -march=pentium -fno-omit-frame-pointer -static-libgcc -s -Wl,--subsystem,console:3.10 -o "$OBJ/test/POLLT.exe" src/test/pollt.c 2>"$OBJ/err" || { cat "$OBJ/err"; fail "pollt"; }
+        say mgx86 exe "build/obj/test/POLLT.exe"
     fi
 }
 
