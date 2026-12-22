@@ -825,6 +825,19 @@ static const char *const REX_SHIM_APIS[] = {
     "GetProcessVersion", "OleCreateFontIndirect", "OleCreatePictureIndirect", "OleCreatePropertyFrameIndirect", "OleCreatePropertyFrame", "OleLoadPictureEx", "OleTranslateColor", "OleIconToCursor",
     /* batch 170: what components of Windows 7 ask of the system */
     "GetWriteWatch", "ResetWriteWatch", "GetFileVersionInfoExW", "GetFileVersionInfoExA", "GetFileVersionInfoSizeExW", "GetFileVersionInfoSizeExA", "RegDeleteKeyExA", "EncodeSystemPointer", "DecodeSystemPointer", "GetTimeZoneInformationForYear",
+    /* batch 171: what the programs of Office 2007 ask of DLLs the older systems lack */
+    "SHCreateFileExtractIconW", "SHCreateShellItem", "SetDefaultPrinterA", "SetDefaultPrinterW", "TTGetEmbeddingType", "TTIsEmbeddingEnabled", "TTIsEmbeddingEnabledForFacename", "TTEnableEmbeddingForFacename",
+    "TTEmbedFont", "TTEmbedFontEx", "TTEmbedFontFromFileA", "TTLoadEmbeddedFont", "TTDeleteEmbeddedFont", "TTGetEmbeddedFontInfo", "DsMakeSpnW", "DsMakeSpnA",
+    "DsFreeNameResultW", "DsFreeNameResultA", "DsGetDcNameW", "DsGetDcNameA", "DsGetSiteNameW", "DsGetSiteNameA", "NetGetJoinInformation", "RasDialDlgW",
+    "RasDialDlgA", "RasPhonebookDlgW", "RasPhonebookDlgA", "RasEntryDlgW", "RasEntryDlgA", "TraceRegisterExW", "TraceRegisterExA", "TraceDeregisterW",
+    "TraceDeregisterA", "TraceDeregisterExW", "TraceDeregisterExA", "TraceGetConsoleW", "TraceGetConsoleA", "TracePrintfW", "TracePrintfA", "TracePrintfExW",
+    "TracePrintfExA", "TraceVprintfExW", "TraceVprintfExA", "TracePutsExW", "TracePutsExA", "TraceDumpExW", "TraceDumpExA", "SnmpUtilMemAlloc",
+    "SnmpUtilMemReAlloc", "SnmpUtilMemFree", "SfcIsFileProtected", "SfcGetNextProtectedFile", "SfcIsKeyProtected", "HidD_GetHidGuid", "HidP_MaxUsageListLength", "ADsOpenObject",
+    "ADsGetObject", "ADsSetLastError", "ADsGetLastError", "AllocADsMem", "FreeADsMem", "ReallocADsMem", "AllocADsStr", "FreeADsStr",
+    "ReallocADsStr", "ADsBuildVarArrayStr", "ADsBuildVarArrayInt", "DsBindW", "DsBindA", "DsBindWithCredW", "DsBindWithCredA", "DsUnBindW",
+    "DsUnBindA", "DsCrackNamesW", "DsCrackNamesA", "DsServerRegisterSpnW", "DsServerRegisterSpnA", "ldap_abandon", "ldap_count_entries", "ldap_result",
+    "ldap_get_values", "ldap_get_valuesW", "ldap_value_free", "ldap_value_freeW", "ldap_search_ext", "ldap_search_extW", "ldap_count_values", "ldap_count_valuesW",
+    "ldap_result2error", "ldap_connect",
     /* batch 166: dates, times, locales and language names where a system has only part of the functions */
     "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 185: wsprintf with the formats of later systems */
