@@ -33,6 +33,9 @@ if [ -s "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" ] && { [ ! -s "$RT/vcrt/V
     python3 "$(dirname "$0")/mkvcrt.py" "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" "$RT/vcrt" || echo "  FAILED vcrt" >&2
 fi
 
+echo "[*] OpenGL 3.x for OPENGL32.DLL (Mesa 24, MSYS2's 32-bit build)"
+[ -s "$RT/gl3/rexgal3.dll" ] && echo "  have gl3/" || "$(dirname "$0")/mkgl3.sh" "$RT" >/dev/null || echo "  FAILED gl3" >&2
+
 echo "[*] .NET Framework 2.0-3.5 for Windows 9x (itsmattkc/dotnet9x)"
 get dotnet9x "https://github.com/itsmattkc/dotnet9x/releases/download/continuous/dotnet9x.exe" \
     dotnet9x.exe

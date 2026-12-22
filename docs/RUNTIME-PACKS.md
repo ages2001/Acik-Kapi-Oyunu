@@ -23,6 +23,19 @@ it integrates them from their own sources under their own licenses.
 > (Vista+) and cannot be forced onto XP or earlier. D3D11 titles must use a D3D9
 > fallback. See the compatibility matrix.
 
+## OPENGL32: two Mesas
+
+`runtime/rosrt/opengl32.dll` (`tools/mkgl.sh`, 3 MB) is Mesa 8.0.5's software
+OpenGL 2.1 with RetroExtender's own triangle rasteriser (`src/opengl`); a
+program that imports OPENGL32.DLL gets it where the system has none. When a
+program asks `wglCreateContextAttribsARB` for version 3 or later, it loads
+`REXGL3.DLL` and `REXGAL3.DLL` (`tools/mkgl3.sh`, 18 MB): Mesa 24.3.3 with the
+softpipe driver, OpenGL 3.3, core profile included. Both can be in use in one
+process. The second set is fetched at package time from MSYS2's repository and
+is not part of this one. softpipe interprets shaders: about two million pixels
+a second on a 2 GHz processor, which is enough to run a program that insists
+on OpenGL 3.2, not to play with it.
+
 ## REXDW: DirectWrite
 
 `tools/mkpkg.py --dwrite runtime/dwrite` adds `REXDW.DLL`, a DirectWrite
