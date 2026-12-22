@@ -140,6 +140,8 @@ int rexpe_redirect_dll(const char *infile, const char *outfile,
  * this to EXEs.
  */
 int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed);
+int rexpe_no_fixups(const char *path);                        /* a DLL of resources, without a relocation table */
+int rexpe_mark(const char *path, const char *orig, int fixups); /* a .rex section without imports: "changed by RetroExtender" */
 
 /*
  * Preferred load addresses.  A DLL that cannot be mapped at the address in
