@@ -1019,7 +1019,16 @@ HRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sampl
         else
         {
             unsigned al = sample_bytes(d->want.u.audio.format) * d->want.u.audio.channels;
-            if (!t->off && (!deco_sound(d) || !d->snd_size)) { d->have = false; continue; }
+            if (!t->off)
+            {
+                if (!deco_sound(d) || !d->snd_size) { d->have = false; continue; }
+                if (pts != AV_NOPTS_VALUE && pts < 0)           /* the sound before the place of a jump: only what comes after it is heard */
+                {
+                    size_t skip = (size_t)min(av_rescale(-pts, d->want.u.audio.rate, 10000000), (int64_t)(d->snd_size / al)) * al;
+                    if (skip == d->snd_size) { d->have = false; continue; }
+                    t->off = skip;
+                }
+            }
             n = min(d->snd_size - t->off, sample->max_size - sample->max_size % al);
             memcpy((void *)(ULONG_PTR)sample->data, d->snd + t->off, n);
             sample->size = n;
