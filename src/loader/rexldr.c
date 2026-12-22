@@ -222,7 +222,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[64][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
+        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
@@ -232,19 +232,19 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
          * from RT\ when it is asked for */
 #define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF && !local_file(n, uc))
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
-        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 62; d++)
+        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             /* a DLL the host lacks goes to REXSHIM - unless it is beside the
              * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
              * its msi imports sent to REXSHIM, which has a few of them) */
             if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc) && !IN_ROSRT(REX_MISSING_DLLS[d][0])) {
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
-        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 63; d++)
+        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
             if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1]) && !IN_ROSRT(REX_ALT_DLLS[d][0])) {
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < g_nal && nr < 62; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
-        if (auto_redir && nr < 64 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        if (auto_redir && nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
         {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */
@@ -500,7 +500,6 @@ static void msi_private(const char *dll)
     CloseHandle(h);
     ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
 }
-static int g_trust_reg; static char g_trust_dir[MAX_PATH];   /* a WINTRUST.DLL was put beside a program: trust_register() */
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -514,9 +513,6 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
-            /* CRYPT32 loads WINTRUST for the signatures inside files (its
-             * "subject interface packages"), not as an import */
-            if (nset < 32 && rosrt_in(set, nset, "CRYPT32.DLL") && !rosrt_in(set, nset, "WINTRUST.DLL")) rex_strlcpy(set[nset++], "WINTRUST.DLL", 40);
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -582,7 +578,6 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
                 if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
-                if (!rex_stricmp(k, "WINTRUST.DLL")) { g_trust_reg = 1; rex_strlcpy(g_trust_dir, dir, MAX_PATH); }
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
@@ -1167,7 +1162,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     DeleteFileA(tmp);
     /* first: the patch repoints imports at aliases.  (Not for a file of
-     * RetroExtender's own folder - REXDW.DLL, bound on first use.) */
+     * RetroExtender's own folder - REXDW.DLL, REXNET.DLL, bound on first use.) */
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, path); deploy_vcrt(instdir, dir, path, 0); }
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] == '1'); }
@@ -1276,31 +1271,6 @@ static int runtime_dll(const char *instdir, const char *name)
     if (m) { ReleaseMutex(m); CloseHandle(m); }
     return r;
 }
-/* The trust provider is found through the registry (which DLL verifies which
- * kind of signature): WINTRUST registers itself.  Done once on a machine,
- * when the DLL first went beside a program, with REXRUND in REGSVR32's
- * place - outside the preparation's mutex, which that REXLDR takes too. */
-static void trust_register(const char *self, const char *instdir)
-{
-    static const char key[] = "Software\\Microsoft\\Cryptography\\Providers\\Trust\\FinalPolicy\\{00AAC56B-CD44-11D0-8CC2-00C04FC295EE}";
-    char cmd[3 * MAX_PATH + 80], rund[MAX_PATH]; HKEY k; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFF;
-    if (!g_trust_reg) return;
-    g_trust_reg = 0;
-    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS) { RegCloseKey(k); return; }
-    rex_path_join(instdir, "REXRUND.EXE", rund, MAX_PATH);
-    if (GetFileAttributesA(rund) == 0xFFFFFFFF) return;
-    wsprintfA(cmd, "\"%s\" \"%s\" /CALL \"%s\\WINTRUST.DLL\" DllRegisterServer mssip32DllRegisterServer SoftpubDllRegisterServer",
-              self, rund, g_trust_dir);
-    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
-    SetEnvironmentVariableA("REX_LDR", self);
-    if (CreateProcessA(self, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 120000);
-        GetExitCodeProcess(pi.hProcess, &code);
-        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    }
-    ldr_trace("REXLDR trust provider registered", g_trust_dir, code, 0);
-}
-
 /* REXLDR /SHADOW <file>: a program file a package put into the Windows
  * folder (an INF installs imdisk.exe, imdisk.cpl and its service there).
  * RetroExtender never changes files in the Windows folder; such a file is
@@ -1660,9 +1630,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             for (p += 4; *p == ' ' || *p == '"'; p++) ;
             while (*p && *p != '"' && *p != ' ' && n < MAX_PATH - 1) f[n++] = *p++;
             f[n] = 0;
-            n = runtime_dll(instdir, f);
-            trust_register(self, instdir);
-            ExitProcess((UINT)n);
+            ExitProcess((UINT)runtime_dll(instdir, f));
         }
     }
     {   /* REXLDR /PREP <file>: called by REXCORE, see prep_inplace() */
@@ -1677,7 +1645,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             while (n > 0 && f[n - 1] == ' ') n--;
             f[n] = 0;
             n = prep_inplace(instdir, f);
-            trust_register(self, instdir);
             ExitProcess((UINT)n);
         }
     }
@@ -1841,7 +1808,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
 launch:
-    trust_register(self, instdir);
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
     if (!nested) com_servers(instdir);
     /* the programs this one starts, and the DLLs it loads at run time, are

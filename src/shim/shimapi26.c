@@ -105,7 +105,6 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
 #define NW(n, p) WCHAR n[MAX_PATH * 2]; const WCHAR *n##_ = newpath26(p, n, MAX_PATH * 2)
 #define NA(n, p) char n[MAX_PATH * 2]; const char *n##_ = newpath26a(p, n, MAX_PATH * 2)
 #define OPENS26(d) ((d) == OPEN_EXISTING || (d) == TRUNCATE_EXISTING)
-const WCHAR *rexsh_rootcerts(const WCHAR *in, WCHAR *out);
 const WCHAR *rexsh_sysfile(const WCHAR *in, WCHAR *out);          /* shimapi140.c: tools of later Windows' system folder */
 const char *rexsh_sysfile_a(const char *in, char *out);
 #define READS26(acc) (!((acc) & (GENERIC_WRITE | GENERIC_ALL | DELETE)))
@@ -124,7 +123,6 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         for (i = 0; gl[i] && ok; i++) { WCHAR c = f[4 + i]; if (c >= 'A' && c <= 'Z') c = (WCHAR)(c + 32); ok = c == gl[i]; }
         if (ok) { g26[0] = g26[1] = '\\'; g26[2] = '.'; g26[3] = '\\'; lstrcpyW(g26 + 4, f + 11); f = g26; }
     }
-    if (f && f[0] == '/') f = rexsh_rootcerts(f, g26);                       /* the runtime CRYPT32's certificate file */
     if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); }
     else {
         PW(b, f);

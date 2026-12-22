@@ -79,7 +79,7 @@ echo "[*] ReactOS runtime DLLs (reactos/reactos 0.4.15 release; LGPL / GPL)"
 # systems that lack them (NT 3.x, Windows 95): tools/mkpkg.py --rosrt runtime/rosrt
 ROS_TAG="${ROS_TAG:-0.4.15-release}"
 ROS_ZIP="${ROS_ZIP:-ReactOS-0.4.15-release-1-gdbb43bbaeb2-x86-iso.zip}"
-if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ ! -s "$RT/rosrt/msi.dll" ] || [ ! -s "$RT/rosrt/sxs.dll" ] || [ ! -s "$RT/rosrt/hlink.dll" ] || [ ! -s "$RT/rosrt/msxml3.dll" ] || [ ! -s "$RT/rosrt/urlmon.dll" ] || [ ! -s "$RT/rosrt/windowscodecs.dll" ] || [ ! -s "$RT/rosrt/cryptnet.dll" ]; then
+if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ ! -s "$RT/rosrt/msi.dll" ] || [ ! -s "$RT/rosrt/sxs.dll" ] || [ ! -s "$RT/rosrt/hlink.dll" ] || [ ! -s "$RT/rosrt/msxml3.dll" ] || [ ! -s "$RT/rosrt/windowscodecs.dll" ]; then
     mkdir -p "$RT/rosrt"
     T="$(mktemp -d)"
     if curl -fsSL -m 900 -o "$T/ros.zip" "https://github.com/reactos/reactos/releases/download/$ROS_TAG/$ROS_ZIP"; then
@@ -87,9 +87,8 @@ if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ !
         "$Z" x -y -o"$T/iso" "$T/ros.zip" >/dev/null && "$Z" x -y -o"$T/x" "$T"/iso/*.iso reactos/reactos.cab >/dev/null &&
         "$Z" x -y -o"$T/cab" "$T/x/reactos/reactos.cab" comctl32.dll gdiplus.dll msimg32.dll usp10.dll \
              shlwapi.dll msvcrt.dll imm32.dll riched20.dll msftedit.dll \
-             rpcrt4.dll ole32.dll oleaut32.dll cabinet.dll sxs.dll msi.dll msiexec.exe hlink.dll msxml3.dll urlmon.dll \
-             windowscodecs.dll libjpeg.dll libpng.dll libtiff.dll \
-             crypt32.dll wintrust.dll rsaenh.dll cryptnet.dll >/dev/null &&
+             rpcrt4.dll ole32.dll oleaut32.dll cabinet.dll sxs.dll msi.dll msiexec.exe hlink.dll msxml3.dll \
+             windowscodecs.dll libjpeg.dll libpng.dll libtiff.dll >/dev/null &&
         cp "$T"/cab/*.dll "$T"/cab/*.exe "$RT/rosrt/" && echo "  have rosrt/ ($(ls "$RT/rosrt" | wc -l) DLLs)"
     else
         echo "  FAILED rosrt (ReactOS release)" >&2
@@ -97,17 +96,6 @@ if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ !
     rm -rf "$T"
 else
     echo "  have rosrt/"
-fi
-
-echo "[*] Root certificates for the CRYPT32 of rosrt/ (Mozilla's list, MPL 2.0, from the PyPI package certifi)"
-if [ ! -s "$RT/rosrt/cacert.pem" ]; then
-    T="$(mktemp -d)"
-    python3 -m pip download -q --no-deps --only-binary :all: -d "$T" certifi &&
-        python3 -I -c 'import glob,sys,zipfile; open(sys.argv[2],"wb").write(zipfile.ZipFile(glob.glob(sys.argv[1]+"/*.whl")[0]).read("certifi/cacert.pem"))' "$T" "$RT/rosrt/cacert.pem" &&
-        echo "  have rosrt/cacert.pem" || echo "  FAILED cacert.pem" >&2
-    rm -rf "$T"
-else
-    echo "  have rosrt/cacert.pem"
 fi
 
 echo "[*] FATNT - FAT driver with long file names for Windows NT 3.1 - 4.0 (ages2001/FATNT, GPLv3)"

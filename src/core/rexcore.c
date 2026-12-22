@@ -376,9 +376,38 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
         return r;
     }
 }
+/* Winsock 2 on a system with Winsock 1.1 only (shimapi183.c): WSOCK32 stands
+ * for WS2_32, and the calls both have go through REXSHIM's layer - only for
+ * that DLL's handle, other DLLs may well export a "connect".  By number the
+ * two differ in 10-12; a program that asked for WS2_32 means its numbers. */
+static int g_ws2asked;                                 /* standin_a() answered WS2_32 with WSOCK32 */
+static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
+{
+    typedef BOOL (WINAPI *PW)(LPCSTR);
+    static const char *const ord[24] = { 0, "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
+        "htonl", "htons", "ioctlsocket", "inet_addr", "inet_ntoa", "listen", "ntohl", "ntohs", "recv", "recvfrom", "select",
+        "send", "sendto", "setsockopt", "shutdown", "socket" };
+    static PW is; static int asked; const char *n = name; unsigned o = 0;
+    if (!mod || mod != GetModuleHandleA("WSOCK32.DLL")) return NULL;
+    if (!asked) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim) is = (PW)p_GetProcAddress(g_shim, "RexSock11");
+        asked = 1;
+    }
+    if (!is) return NULL;
+    if (((ULONG_PTR)name >> 16) == 0) {
+        o = (unsigned)(ULONG_PTR)name;
+        n = o == 101 ? "WSAAsyncSelect" : o == 115 ? "WSAStartup" : o < 24 ? ord[o] : NULL;
+        if (!g_ws2asked && o >= 10 && o <= 12) n = o == 12 ? ord[10] : ord[o + 1];
+        if (!n) return NULL;
+    }
+    if (is(n)) return p_GetProcAddress(g_shim, n);
+    return o >= 10 && o <= 12 ? p_GetProcAddress(mod, n) : NULL;
+}
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
 {
-    FARPROC r;
+    FARPROC r = sock11_proc(mod, name);
+    if (r) return r;
     if (((ULONG_PTR)name >> 16) != 0) {
         char fdll[MAX_PATH], ffn[256];
         static int depth = 0;
@@ -2289,6 +2318,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
     for (i = 0; i < REX_ALT_DLL_COUNT; i++)
         if (ll_same(base, REX_ALT_DLLS[i][0])) {
             HMODULE m = ll(REX_ALT_DLLS[i][1]);
+            if (m && i == 0) g_ws2asked = 1;           /* WS2_32 by WSOCK32 */
             /* not beside the program (a package brings its own): the one of
              * RetroExtender's own folder, for programs started through REXLDR */
             if (!m && !has_dir_a(REX_ALT_DLLS[i][1])) {
