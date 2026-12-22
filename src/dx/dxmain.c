@@ -4,6 +4,7 @@
  */
 #define INITGUID
 #include "rexdx.h"
+#include "rexwide9.h"
 #include <stdarg.h>
 #include <objbase.h>
 #include <initguid.h>
@@ -67,6 +68,6 @@ void rx_once(const char *what)
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r)
 {
     (void)r;
-    if (why == DLL_PROCESS_ATTACH) { rx_inst = inst; rx_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; if (rx_tracing) { rx_spy(rx_tabs_dd); rx_spy(rx_tabs_d3); rx_spy(rx_tabs_d9); rx_spy(rx_tabs_ds); rx_spy(rx_tabs_di); } }
+    if (why == DLL_PROCESS_ATTACH) { rexw9_bind(inst); rx_inst = inst; rx_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; if (rx_tracing) { rx_spy(rx_tabs_dd); rx_spy(rx_tabs_d3); rx_spy(rx_tabs_d9); rx_spy(rx_tabs_ds); rx_spy(rx_tabs_di); } }
     return TRUE;
 }

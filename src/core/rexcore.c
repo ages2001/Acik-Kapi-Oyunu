@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "rex.h"
+#include "rexwide9.h"
 #include "rexpid.h"
 #include "rexlegacy.h"
 #include "rexini.h"
@@ -1404,6 +1405,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         tls_off_zero();
+#ifndef _WIN64
+        rexw9_bind(inst);       /* Windows 9x: working *W functions for REXCORE's own calls */
+#endif
         load_profile(inst);
         perm_modules();
         later_env();
