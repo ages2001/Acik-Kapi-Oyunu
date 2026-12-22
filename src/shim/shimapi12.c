@@ -1452,8 +1452,8 @@ static void blend12(DWORD *d, const DWORD *s, int n, DWORD sca, int premul)
 }
 /* A display of 16 colours has nothing between a line and what is below it: half transparent teal over the grey of a dialog
  * is nearest to that grey, and the thin lines today's icons are made of were not there (the globe and the "i" of Rufus
- * 4.16, Windows 95 and NT 3.1).  A point at least three eighths there that would come out as what was below it gets the
- * picture's own colour. */
+ * 4.16, Windows 95 and NT 3.1).  A point at least three eighths there that would come out as what was below it, or as a
+ * grey the picture has not, gets the picture's own colour. */
 static DWORD near16_12(DWORD c)
 {
     static const DWORD C[16] = { 0, 0x800000UL, 0x8000UL, 0x808000UL, 0x80UL, 0x800080UL, 0x8080UL, 0x808080UL, 0xC0C0C0UL, 0xFF0000UL, 0xFF00UL, 0xFFFF00UL, 0xFFUL, 0xFF00FFUL, 0xFFFFUL, 0xFFFFFFUL };
@@ -1464,16 +1464,22 @@ static DWORD near16_12(DWORD c)
     }
     return C[k];
 }
+static int grey12(DWORD c) { return ((c >> 16) & 255) == ((c >> 8) & 255) && ((c >> 8) & 255) == (c & 255); }
+/* The colour is chosen here, not left to the driver: Windows 95's VGA driver makes light grey of what is nearest to dark
+ * grey (39,126,182 at one half over 192,192,192). */
 static void seen12(DWORD *n, const DWORD *was, const DWORD *s, int cnt)      /* s: premultiplied */
 {
     int i;
     for (i = 0; i < cnt; i++) {
-        DWORD a = s[i] >> 24, c, o;
-        if (a < 0x60 || a == 255) continue;
-        o = near16_12(was[i] & 0xFFFFFFUL);
-        if (near16_12(n[i] & 0xFFFFFFUL) != o) continue;
-        c = ((((s[i] >> 16) & 255) * 255 / a > 255 ? 255 : ((s[i] >> 16) & 255) * 255 / a) << 16) | ((((s[i] >> 8) & 255) * 255 / a > 255 ? 255 : ((s[i] >> 8) & 255) * 255 / a) << 8) | ((s[i] & 255) * 255 / a > 255 ? 255 : (s[i] & 255) * 255 / a);
-        if (near16_12(c) != o) n[i] = c;
+        DWORD a = s[i] >> 24, c, r, g, b, q;
+        if (!s[i]) continue;
+        q = near16_12(n[i] & 0xFFFFFFUL);
+        if (a >= 0x60) {
+            r = ((s[i] >> 16) & 255) * 255 / a; g = ((s[i] >> 8) & 255) * 255 / a; b = (s[i] & 255) * 255 / a;
+            c = near16_12(((r > 255 ? 255 : r) << 16) | ((g > 255 ? 255 : g) << 8) | (b > 255 ? 255 : b));
+            if (q == near16_12(was[i] & 0xFFFFFFUL) || (grey12(q) && !grey12(c))) q = c;
+        }
+        n[i] = q;
     }
 }
 static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
