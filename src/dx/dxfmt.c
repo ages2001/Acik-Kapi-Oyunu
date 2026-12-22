@@ -176,7 +176,8 @@ int rx_copy(const RXIMG *d, const RECT *dr, const RXIMG *s, const RECT *sr, int 
     if (!fd || !fs) return 0;
     if (dw == sw && dh == sh && (d->fmt == s->fmt || (fd->bits == 32 && fs->bits == 32 && fd->rs == fs->rs && !fd->an))) {
         int by = fd->bits / 8, n = (x1 - x0) * by, up = d->bits == s->bits && a.top > b.top;     /* (within one image: overlapping rows) */
-        for (y = up ? y1 - 1 : y0; up ? y >= y0 : y < y1; y += up ? -1 : 1)
+        if (d->bits != s->bits) for (y = y0; y < y1; y++) memcpy(d->bits + y * d->pitch + x0 * by, s->bits + (y - a.top + b.top) * s->pitch + (x0 - a.left + b.left) * by, n);
+        else for (y = up ? y1 - 1 : y0; up ? y >= y0 : y < y1; y += up ? -1 : 1)
             memmove(d->bits + y * d->pitch + x0 * by, s->bits + (y - a.top + b.top) * s->pitch + (x0 - a.left + b.left) * by, n);
         return 1;
     }

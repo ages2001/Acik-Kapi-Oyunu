@@ -84,6 +84,10 @@ void rexpe_set_iatrel(int on);
 /* the delay imports of these DLLs keep the DLL's name (n = 0: none again); the
  * static imports are renamed as the caller's list says */
 void rexpe_set_delay_keep(const char *const *names, int n);
+/* the output exists already and holds this input's data behind the last
+ * section (a big file prepared before): only the image and the new section
+ * are written */
+void rexpe_set_keeptail(int on);
 /* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
 void rexpe_set_progress(void (*fn)(long done, long total));
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */
