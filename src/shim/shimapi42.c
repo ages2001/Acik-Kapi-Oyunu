@@ -18,6 +18,10 @@
  *   FILE_ACTION_MODIFIED             size, last-write time, attributes or
  *                                    creation time changed (as the filter asks)
  *
+ * On NT 3.1's FAT drives the names are the long ones, and the file REX keeps
+ * them in is not reported (measured with Java's WatchService: it was told of
+ * _REXLFN.TXT).
+ *
  * The list starts with the first call, as the system's recording does.
  * Changes between two calls are kept for the next one; when they do not fit
  * the buffer the call returns 0 bytes, the documented "too many changes,
@@ -45,11 +49,14 @@ int rexsh_d9_path(HANDLE h, char *out, int cb);                                 
 int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key);                               /* shimapi11.c */
 void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWORD err);
 
+/* the listing of the other file functions: long names on NT 3.1's FAT drives, without the file they are kept in (shimapi90.c) */
+HANDLE WINAPI rex_FindFirstFileW(LPCWSTR p, WIN32_FIND_DATAW *d); BOOL WINAPI rex_FindNextFileW(HANDLE h, WIN32_FIND_DATAW *d); BOOL WINAPI rex_FindClose(HANDLE h);
+
 #define RDC_MAX     32          /* watched directory handles */
 #define RDC_ENTRIES 20000       /* names kept per watch */
 #define STATUS_CANCELLED_ 0xC0000120UL
 
-typedef struct { char *name; DWORD attr, size, wlo, whi, clo, chi; } RX_DENT;
+typedef struct { WCHAR *name; DWORD attr, size, wlo, whi, clo, chi; } RX_DENT;
 typedef struct {
     HANDLE dir, note;
     char path[MAX_PATH];
@@ -70,7 +77,13 @@ static void rlock(void) { rexl_cs_once(&g_rcs_st, &g_rcs); EnterCriticalSection(
 #define runlock() LeaveCriticalSection(&g_rcs)
 
 /* ---- listing ---------------------------------------------------------------- */
-static int cmp42(const void *a, const void *b) { return lstrcmpiA(((const RX_DENT *)a)->name, ((const RX_DENT *)b)->name); }
+static WCHAR up42(WCHAR c) { return c >= 'a' && c <= 'z' ? (WCHAR)(c - 32) : c; }
+static int cmp42(const void *a, const void *b)           /* (Windows 9x has no lstrcmpiW) */
+{
+    const WCHAR *x = ((const RX_DENT *)a)->name, *y = ((const RX_DENT *)b)->name;
+    while (*x && up42(*x) == up42(*y)) { x++; y++; }
+    return (int)up42(*x) - (int)up42(*y);
+}
 static void sort42(RX_DENT *e, int n)
 {   /* shell sort: no CRT qsort in every build */
     int gap, i, j;
@@ -81,17 +94,32 @@ static void sort42(RX_DENT *e, int n)
             e[j] = t;
         }
 }
-static char *sdup42(const char *s) { int n = lstrlenA(s); char *d = (char *)HeapAlloc(GetProcessHeap(), 0, n + 1); if (d) memcpy(d, s, n + 1); return d; }
+static int len42(const WCHAR *s) { int n = 0; while (s[n]) n++; return n; }
 static void freelist42(RX_DENT *e, int n) { int i; if (!e) return; for (i = 0; i < n; i++) HeapFree(GetProcessHeap(), 0, e[i].name); HeapFree(GetProcessHeap(), 0, e); }
-static int list42(const char *root, const char *rel, BOOL sub, RX_DENT **pe, int *pn, int *cap)
+/* the next object of a folder; first: *h is opened */
+static int next42(HANDLE *h, const WCHAR *pat, WIN32_FIND_DATAW *d, int first)
 {
-    char pat[MAX_PATH * 2]; WIN32_FIND_DATAA fd; HANDLE h; int over = 0;
-    wsprintfA(pat, "%s%s%s\\*", root, *rel ? "\\" : "", rel);
-    h = FindFirstFileA(pat, &fd);
-    if (h == INVALID_HANDLE_VALUE) return 0;
+    WIN32_FIND_DATAA a; char p[MAX_PATH * 2];
+    if (!(GetVersion() & 0x80000000UL)) {
+        if (!first) return rex_FindNextFileW(*h, d);
+        return (*h = rex_FindFirstFileW(pat, d)) != INVALID_HANDLE_VALUE;
+    }
+    if (first) { WideCharToMultiByte(CP_ACP, 0, pat, -1, p, sizeof p, NULL, NULL); *h = FindFirstFileA(p, &a); if (*h == INVALID_HANDLE_VALUE) return 0; }
+    else if (!FindNextFileA(*h, &a)) return 0;
+    memcpy(d, &a, (size_t)((BYTE *)a.cFileName - (BYTE *)&a));
+    MultiByteToWideChar(CP_ACP, 0, a.cFileName, -1, d->cFileName, MAX_PATH);
+    return 1;
+}
+static int list42(const WCHAR *root, const WCHAR *rel, BOOL sub, RX_DENT **pe, int *pn, int *cap)
+{
+    WCHAR pat[MAX_PATH * 2]; WIN32_FIND_DATAW fd; HANDLE h; int over = 0, lr = len42(root), ll = len42(rel), k;
+    if (lr + ll + 4 > MAX_PATH) return 1;
+    memcpy(pat, root, lr * 2); k = lr; if (ll) { pat[k++] = '\\'; memcpy(pat + k, rel, ll * 2); k += ll; }
+    pat[k++] = '\\'; pat[k++] = '*'; pat[k] = 0;
+    if (!next42(&h, pat, &fd, 1)) return 0;
     do {
-        char nm[MAX_PATH * 2];
-        if (!lstrcmpA(fd.cFileName, ".") || !lstrcmpA(fd.cFileName, "..")) continue;
+        WCHAR *nm; int lf = len42(fd.cFileName);
+        if (fd.cFileName[0] == '.' && (!fd.cFileName[1] || (fd.cFileName[1] == '.' && !fd.cFileName[2]))) continue;
         if (*pn >= RDC_ENTRIES) { over = 1; break; }
         if (*pn >= *cap) {
             int c = *cap ? *cap * 2 : 256; RX_DENT *n2 = (RX_DENT *)HeapAlloc(GetProcessHeap(), 0, c * sizeof *n2);
@@ -99,33 +127,34 @@ static int list42(const char *root, const char *rel, BOOL sub, RX_DENT **pe, int
             if (*pe) { memcpy(n2, *pe, *pn * sizeof *n2); HeapFree(GetProcessHeap(), 0, *pe); }
             *pe = n2; *cap = c;
         }
-        wsprintfA(nm, "%s%s%s", rel, *rel ? "\\" : "", fd.cFileName);
-        (*pe)[*pn].name = sdup42(nm);
-        if (!(*pe)[*pn].name) { over = 1; break; }
+        nm = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (ll + lf + 2) * 2);
+        if (!nm) { over = 1; break; }
+        k = 0; if (ll) { memcpy(nm, rel, ll * 2); k = ll; nm[k++] = '\\'; }
+        memcpy(nm + k, fd.cFileName, (lf + 1) * 2);
+        (*pe)[*pn].name = nm;
         (*pe)[*pn].attr = fd.dwFileAttributes; (*pe)[*pn].size = fd.nFileSizeLow;
         (*pe)[*pn].wlo = fd.ftLastWriteTime.dwLowDateTime; (*pe)[*pn].whi = fd.ftLastWriteTime.dwHighDateTime;
         (*pe)[*pn].clo = fd.ftCreationTime.dwLowDateTime; (*pe)[*pn].chi = fd.ftCreationTime.dwHighDateTime;
         (*pn)++;
         if (sub && (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) over |= list42(root, nm, sub, pe, pn, cap);
-    } while (!over && FindNextFileA(h, &fd));
-    FindClose(h);
+    } while (!over && next42(&h, NULL, &fd, 0));
+    if (GetVersion() & 0x80000000UL) FindClose(h); else rex_FindClose(h);
     return over;
 }
 static int snapshot42(RX_RDC *w, RX_DENT **pe, int *pn)
 {
-    int cap = 0, over;
+    int cap = 0, over; WCHAR root[MAX_PATH];
     *pe = NULL; *pn = 0;
-    over = list42(w->path, "", w->subtree, pe, pn, &cap);
+    if (!MultiByteToWideChar(CP_ACP, 0, w->path, -1, root, MAX_PATH)) return 1;
+    over = list42(root, L"", w->subtree, pe, pn, &cap);
     if (*pe) sort42(*pe, *pn);
     return over;
 }
 
 /* ---- records ------------------------------------------------------------------ */
-static void rec42(RX_RDC *w, DWORD action, const char *name)
+static void rec42(RX_RDC *w, DWORD action, const WCHAR *name)
 {
-    WCHAR wn[MAX_PATH * 2]; int n = MultiByteToWideChar(CP_ACP, 0, name, -1, wn, MAX_PATH * 2) - 1;
-    DWORD sz, need, prev;
-    if (n < 0) n = 0;
+    int n = len42(name); DWORD sz, need, prev;
     sz = (12 + n * 2 + 3) & ~3UL;                       /* NextEntryOffset, Action, FileNameLength, FileName, DWORD-aligned */
     if (w->overflow) return;
     if (w->npend + sz > 64 * 1024) { w->overflow = 1; return; }
@@ -147,7 +176,7 @@ static void rec42(RX_RDC *w, DWORD action, const char *name)
     memset(w->pend + w->npend, 0, sz);
     memcpy(w->pend + w->npend + 4, &action, 4);
     { DWORD bl = (DWORD)n * 2; memcpy(w->pend + w->npend + 8, &bl, 4); }
-    memcpy(w->pend + w->npend + 12, wn, n * 2);
+    memcpy(w->pend + w->npend + 12, name, n * 2);
     w->npend += sz;
 }
 /* the difference of two sorted lists */
