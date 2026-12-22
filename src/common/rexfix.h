@@ -31,6 +31,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
+    { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },

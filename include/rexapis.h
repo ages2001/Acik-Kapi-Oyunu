@@ -977,6 +977,8 @@ static const char *const REX_SHIM_APIS[] = {
     "HeapFree", "RtlInitString", "RtlCompareString", "RtlEqualString", "RtlLengthSid", "NtQuerySystemTime", "NtClose", "NtWaitForSingleObject", "NtDelayExecution", "NtCreateSection", "NtReadFile", "NtWriteFile", "NtFsControlFile", "NtCancelIoFile", "RtlInitializeResource", "RtlDeleteResource", "RtlAcquireResourceExclusive", "RtlAcquireResourceShared", "RtlReleaseResource",
     /* batch 173: the Restart Manager */
     "RmStartSession", "RmJoinSession", "RmEndSession", "RmRegisterResources", "RmGetList", "RmShutdown", "RmRestart", "RmCancelCurrentTask", "RmAddFilter", "RmRemoveFilter", "RmGetFilterList",
+    /* batch 172: which files of a product patches bring */
+    "MsiGetPatchFileListW", "MsiGetPatchFileListA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

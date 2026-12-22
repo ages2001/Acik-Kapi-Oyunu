@@ -4376,6 +4376,9 @@ RmCancelCurrentTask                      rex_RmCancelCurrentTask
 RmAddFilter                              rex_RmAddFilter
 RmRemoveFilter                           rex_RmRemoveFilter
 RmGetFilterList                          rex_RmGetFilterList
+# shimapi172.c: which files of a product patches bring
+MsiGetPatchFileListW                     rex_MsiGetPatchFileListW
+MsiGetPatchFileListA                     rex_MsiGetPatchFileListA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
