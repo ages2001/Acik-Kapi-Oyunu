@@ -1671,6 +1671,59 @@ static int lfn_a(const char *in, char *out)
     }
     return f && f(in, out, MAX_PATH * 2);
 }
+/* A DLL asked for by its bare name, when that is no 8.3 name ("webengine.dll"
+ * of ASP.NET, "vcruntime140.dll"): on NT 3.1's FAT drives the file has a
+ * short name the system's search knows nothing of.  The folders are gone
+ * through in the system's order; 1: out is the file's short path. */
+static int has_dir_a(const char *s);
+static int name83(const char *n)
+{
+    int b = 0, e = 0;
+    while (n[b] && n[b] != '.') b++;
+    if (n[b]) while (n[b + 1 + e] && n[b + 1 + e] != '.') e++;
+    return b <= 8 && e <= 3 && !(n[b] && n[b + 1 + e]);
+}
+static int lfn_search_a(const char *name, char *out)
+{
+    static char path[4096]; char d[MAX_PATH], f[MAX_PATH * 2]; int k, n; const char *p = NULL; DWORD v = GetVersion();
+    if (!name || !name[0] || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || lstrlenA(name) > 120) return 0;
+    for (k = 0; name[k]; k++) if (name[k] == '\\' || name[k] == '/' || name[k] == ':') return 0;
+    lstrcpyA(f, name);
+    { int dot = 0; for (k = 0; f[k]; k++) if (f[k] == '.') dot = 1; if (!dot) lstrcpyA(f + k, ".DLL"); name = lstrcpyA(d, f); }
+    if (name83(name)) return 0;
+    {
+        char nm[132]; lstrcpyA(nm, name);
+        for (k = 0; k < 200; k++) {
+            if (k == 0) { if (!GetModuleFileNameA(NULL, d, MAX_PATH)) continue; for (n = lstrlenA(d); n > 0 && d[n - 1] != '\\'; n--) ; d[n] = 0; }
+            else if (k == 1) { if (!GetCurrentDirectoryA(MAX_PATH, d)) continue; }
+            else if (k == 2) { if (!GetSystemDirectoryA(d, MAX_PATH)) continue; }
+            else if (k == 3) { if (!GetWindowsDirectoryA(d, MAX_PATH)) continue; }
+            else {
+                if (k == 4) { DWORD g = GetEnvironmentVariableA("PATH", path, sizeof path); if (!g || g >= sizeof path) return 0; p = path; }
+                while (*p == ';') p++;
+                if (!*p) return 0;
+                for (n = 0; p[n] && p[n] != ';'; n++) if (n < MAX_PATH - 1) d[n] = p[n];
+                d[n < MAX_PATH - 1 ? n : MAX_PATH - 1] = 0; p += n;
+            }
+            n = lstrlenA(d);
+            if (!n || n + lstrlenA(nm) + 2 > MAX_PATH) continue;
+            if (d[n - 1] != '\\') { d[n++] = '\\'; d[n] = 0; }
+            lstrcpyA(f, d); lstrcatA(f, nm);
+            if (GetFileAttributesA(f) != 0xFFFFFFFFUL) return 0;              /* a drive with long names: the system finds it */
+            if (lfn_a(f, out) && GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+        }
+    }
+    return 0;
+}
+/* the module a long name means: loaded from the file with its short name */
+static HMODULE lfn_module(const char *n)
+{
+    char sp[MAX_PATH * 2], f[MAX_PATH]; const char *b; HMODULE m;
+    if (has_dir_a(n) ? !lfn_a(n, sp) : !lfn_search_a(n, sp)) return NULL;
+    for (b = sp + lstrlenA(sp); b > sp && b[-1] != '\\'; b--) ;
+    m = GetModuleHandleA(b);
+    return m && GetModuleFileNameA(m, f, MAX_PATH) && !lstrcmpiA(f, sp) ? m : NULL;
+}
 /* the command line with its program token in short form (in out) */
 static int lfn_cmd_a(const char *cmd, char *out, int cap)
 {
@@ -2719,7 +2772,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         /* the ReactOS DLL beside the program, also for a system folder path
          * the system has no file for (after LOAD_LIBRARY_SEARCH_SYSTEM32 above) */
         name = ros_alias_a(name, f, abuf);
-        if (name && has_dir_a(name) && lfn_a(name, lb)) name = lb;    /* NT 3.1 FAT long names */
+        if (name && (has_dir_a(name) ? lfn_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
@@ -2756,7 +2809,7 @@ static HMODULE alias_module(const char *n)
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
     HMODULE m = GetModuleHandleA(n);
-    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) SetLastError(e); }
+    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
@@ -2767,6 +2820,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         for (i = 0; n[i] && i < MAX_PATH - 1; i++) a[i] = (char)(n[i] < 0x80 ? n[i] : '_');
         a[i] = 0;
         m = alias_module(a);
+        if (!m && !n[i]) m = lfn_module(a);
         if (!m) SetLastError(e);
     }
     return n ? shadow_of(m) : m;
@@ -2818,11 +2872,11 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
                 if (r2 == ab) { for (i = 0; ab[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)ab[i]; nbuf[i] = 0; name = nbuf; f2 = ll_flags(f, 1); }
             }
         }
-        if (name && has_dir_w(name)) {         /* NT 3.1 FAT long names (as the A form): an NSIS plug-in "nsDialogs.dll" */
+        if (name) {                            /* NT 3.1 FAT long names (as the A form): an NSIS plug-in "nsDialogs.dll" */
             char an[MAX_PATH], lb[MAX_PATH * 2]; int i;
             for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
             an[i] = 0;
-            if (!name[i] && lfn_a(an, lb) && lstrlenA(lb) < MAX_PATH) {
+            if (!name[i] && (has_dir_a(an) ? lfn_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) {
                 for (i = 0; lb[i]; i++) nbuf[i] = (WCHAR)(BYTE)lb[i];
                 nbuf[i] = 0; name = nbuf;
             }
