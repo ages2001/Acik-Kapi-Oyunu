@@ -1147,9 +1147,12 @@ static void install_hooks(void)
 #ifdef __WATCOMC__
 extern void **tls_vec(void);
 #pragma aux tls_vec = "mov eax, fs:[2Ch]" value [eax] modify exact [eax];
+extern void *rexc_tib(void);
+#pragma aux rexc_tib = "mov eax, fs:[18h]" value [eax] modify exact [eax];
 extern void tls_setvec(void **v);
 #pragma aux tls_setvec = "mov fs:[2Ch], eax" parm [eax] modify exact [];
 #else
+static void *rexc_tib(void) { void *p; __asm__ __volatile__("movl %%fs:0x18, %0" : "=r"(p)); return p; }
 static void **tls_vec(void) { void **p; __asm__ __volatile__("movl %%fs:0x2c, %0" : "=r"(p)); return p; }
 static void tls_setvec(void **v) { __asm__ __volatile__("movl %0, %%fs:0x2c" : : "r"(v)); }
 #endif
@@ -1157,7 +1160,7 @@ static void tls_setvec(void **v) { __asm__ __volatile__("movl %0, %%fs:0x2c" : :
 typedef struct { DWORD start, end, pindex, callbacks, zerofill, chars; } RX_TLSDIR;     /* IMAGE_TLS_DIRECTORY32 */
 typedef void (WINAPI *RX_TLSCB)(void *, DWORD, void *);
 typedef struct { HMODULE mod; DWORD index; int live; } RX_TLSMOD;
-typedef struct RX_TLSTHR { struct RX_TLSTHR *next; DWORD tid, dead; void **vec; void *blk[TLS_DYN]; } RX_TLSTHR;
+typedef struct RX_TLSTHR { struct RX_TLSTHR *next; DWORD tid, dead; void **vec; void *blk[TLS_DYN]; BYTE *teb; } RX_TLSTHR;
 static CRITICAL_SECTION g_tls_cs;
 static int g_tls_ready, g_tls_9x;
 static DWORD g_tls_static;                  /* modules with TLS when the process started */
@@ -1241,6 +1244,7 @@ static void tls_thread_detach(void)
         if (now - d->dead > 5000) {
             *pp = d->next;
             for (i = 0; i < TLS_DYN; i++) tls_free_block(d->blk[i]);
+            if (d->teb) HeapFree(GetProcessHeap(), 0, d->teb);
             HeapFree(GetProcessHeap(), 0, d);
         } else pp = &d->next;
     }
@@ -1252,6 +1256,53 @@ static void tls_thread_detach(void)
     LeaveCriticalSection(&g_tls_cs);
     if (t) TlsSetValue(g_tls_slot, NULL);
 }
+/* ---- NT-layout thread block for Windows 9x -------------------------------
+ * REXPE's thread block fix-up (rexpe.c scan_teb) leads code that keeps data in
+ * fields only Windows NT's TEB has - OLE32's and RPCRT4's of ReactOS - to RexTeb:
+ * EAX = a page of this thread's own.  All other registers and the flags are kept,
+ * the call stands where one MOV was. */
+static DWORD g_teb_slot = 0xFFFFFFFFUL;
+static BYTE *__cdecl teb_make(void)
+{
+    static BYTE lone[0x1000]; DWORD le = GetLastError(); MEMORY_BASIC_INFORMATION mi; NT_TIB *tib = (NT_TIB *)rexc_tib(); RX_TLSTHR *t;
+    BYTE *b = g_teb_slot != 0xFFFFFFFFUL ? (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x1000) : NULL;
+    if (!b) return lone;
+    *(DWORD *)b = 0xFFFFFFFFUL; *(void **)(b + 4) = tib->StackBase; *(void **)(b + 8) = tib->StackLimit; *(void **)(b + 0x18) = b;
+    *(DWORD *)(b + 0x20) = GetCurrentProcessId(); *(DWORD *)(b + 0x24) = GetCurrentThreadId(); *(void **)(b + 0x2C) = tls_vec();
+    *(void **)(b + 0x30) = RexPeb.raw; *(DWORD *)(b + 0xC4) = GetUserDefaultLCID();
+    if (VirtualQuery(&le, &mi, sizeof mi) == sizeof mi) *(void **)(b + 0xE0C) = mi.AllocationBase;
+    TlsSetValue(g_teb_slot, b);
+    if (g_tls_ready && (t = (RX_TLSTHR *)TlsGetValue(g_tls_slot)) != NULL) t->teb = b;
+    SetLastError(le);
+    return b;
+}
+#ifdef __WATCOMC__
+__declspec(naked) void __cdecl RexTeb(void)
+{
+    __asm {
+        pushfd
+        mov     eax, g_teb_slot
+        cmp     eax, -1
+        je      make
+        shl     eax, 2
+        add     eax, fs:[2Ch]
+        mov     eax, [eax]
+        test    eax, eax
+        jz      make
+        popfd
+        ret
+    make:
+        push    ecx
+        push    edx
+        cld
+        call    teb_make
+        pop     edx
+        pop     ecx
+        popfd
+        ret
+    }
+}
+#endif
 static void tls_startup(void)
 {
     MEMORY_BASIC_INFORMATION mi; BYTE *p = (BYTE *)0x10000; DWORD n = 0;
@@ -1275,6 +1326,7 @@ static void tls_startup(void)
         else g_tls_copy = vec ? n : 0;
         rexc_trace("TLS: modules with thread-local storage at process start (found, in the loader's vector)", "", n, vec ? hs / 4 : 0);
     }
+    if (g_tls_9x) g_teb_slot = TlsAlloc();
     g_tls_slot = TlsAlloc();
     if (g_tls_slot == 0xFFFFFFFFUL) return;
     g_tls_ready = 1;
