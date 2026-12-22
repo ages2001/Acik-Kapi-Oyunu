@@ -351,7 +351,6 @@ REXAPI BOOL WINAPI rex_SetHandleInformation(HANDLE h, DWORD mask, DWORD flags)
 }
 REXAPI BOOL WINAPI rex_GetProcessAffinityMask(HANDLE h, PDWORD_PTR p, PDWORD_PTR s)
 { (void)h; if (p) *p = 1; if (s) *s = 1; return TRUE; }
-REXAPI DWORD_PTR WINAPI rex_SetThreadAffinityMask(HANDLE h, DWORD_PTR m) { (void)h; (void)m; return 1; }
 REXAPI DWORD WINAPI rex_GetProcessHeaps(DWORD n, PHANDLE h) { if (n && h) h[0] = GetProcessHeap(); return 1; }
 REXAPI SIZE_T WINAPI rex_HeapCompact(HANDLE h, DWORD f) { (void)h; (void)f; return 0x10000; }
 REXAPI BOOL WINAPI rex_HeapLock(HANDLE h) { (void)h; return TRUE; }
@@ -1648,8 +1647,6 @@ REXAPI void WINAPI rex_GetSystemTimeAsFileTime(LPFILETIME ft)
     SystemTimeToFileTime(&st, ft);
 }
 REXAPI LPWSTR WINAPI rex_lstrcpynW(LPWSTR d, LPCWSTR s, int n) { if (d) wcp11(d, s ? s : L"", n); return d; }
-REXAPI BOOL WINAPI rex_CreateHardLinkW(LPCWSTR n, LPCWSTR e, LPSECURITY_ATTRIBUTES sa)
-{ (void)n; (void)e; (void)sa; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
 typedef BOOL (CALLBACK *RX11_LOCW)(LPWSTR);
 static RX11_LOCW g_l11; static CRITICAL_SECTION g_l11cs; static LONG g_l11i;
 static BOOL CALLBACK l11_cb(LPSTR s) { WCHAR w[32]; aw11(s, w, 32); return g_l11(w); }

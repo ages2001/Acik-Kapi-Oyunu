@@ -18,6 +18,8 @@
 static const char *const REX_MISSING_DLLS[][2] = {
     { "dwmapi.dll",  "REXSHIM.DLL" },   /* Vista+: absent on XP and older   */
     { "uxtheme.dll", "REXSHIM.DLL" },   /* XP+: absent on 2000 and older    */
+    { "shcore.dll",  "REXSHIM.DLL" },   /* Windows 8.1: resolution per monitor (shimapi205.c) */
+    { "bcryptprimitives.dll", "REXSHIM.DLL" },   /* Windows 7: ProcessPrng (shimapi205.c) */
     { "ncrypt.dll",  "REXSHIM.DLL" },   /* Vista+ CNG key storage           */
     { "bcrypt.dll",  "REXSHIM.DLL" },   /* Vista+ CNG primitives (RNG, hash) */
     { "ktmw32.dll",  "REXSHIM.DLL" },   /* Vista+ Kernel Transaction Manager */

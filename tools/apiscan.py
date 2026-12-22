@@ -75,6 +75,20 @@ class NotPE(Exception):
     pass
 
 
+class Map(mmap.mmap):
+    """a file as bytes, without reading it (an installer can have a gigabyte)"""
+
+    def __new__(cls, f):
+        with open(f, "rb") as fh:
+            return super().__new__(cls, fh.fileno(), 0, access=mmap.ACCESS_READ)
+
+    def index(self, x, a=0):
+        r = self.find(x, a)
+        if r < 0:
+            raise ValueError("not found")
+        return r
+
+
 class Image:
     """the parts of a PE file this script needs, read by hand: import tables,
     delay imports, .NET P/Invoke names, sections"""
@@ -496,7 +510,7 @@ def looked_up(img, api, imported, own):
         if s and s not in imported and s not in own and m.start(1) not in img.names:
             cand.setdefault(s, []).append(m.start(1))
     # Go: strings without an end mark, {address, length} pairs in the data
-    go = b"Go build ID" in d[:0x2000] or b"\xff Go buildinf:" in d or b"runtime.goexit" in d
+    go = b"Go build ID" in d[:0x2000] or d.find(b"\xff Go buildinf:") >= 0 or d.find(b"runtime.goexit") >= 0
     out = set()
     if cand:
         va = {}
@@ -817,8 +831,7 @@ def unpack(f, out, depth=0, log=None):
     over = (ct if cs and end <= ct <= size else size) - end
     if over < 20000 and im.dirs[2][1] < 200000 and b".wixburn" not in d[:4096]:
         return False
-    with open(f, "rb") as fh:
-        d = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+    d = Map(f)
     if over > 20000 and (b"Inno Setup" in d[:4 << 20] or d.find(b"Inno Setup Setup Data") >= 0):
         r = run(["innoextract", "-s", "-m", "-d", out, f])
         if r.returncode == 0:
@@ -920,15 +933,15 @@ def clean(name):
 
 def scan_image(path, api, log):
     """one line of the data file: what this image needs"""
-    with open(path, "rb") as fh:
-        d = fh.read()
+    if os.path.getsize(path) < 0x200:
+        raise NotPE
+    d = Map(path)
     fl = ""
     im = Image(d)
     if any(s[5] in (b"UPX0", b"UPX1") for s in im.sec) or b"UPX!" in d[:0x1000]:
         t = path + ".upx"
         if tool("upx") and run(["upx", "-q", "-d", "-o", t, path]).returncode == 0:
-            with open(t, "rb") as fh:
-                d = fh.read()
+            d = Map(t)
             im = Image(d)
             fl = "U"
         if os.path.exists(t):
@@ -967,7 +980,7 @@ def scan_image(path, api, log):
                         f += x
                         break
             use["p"].add((dll, f))
-    if names & {"GetProcAddress", "LdrGetProcedureAddress", "GetProcAddressForCaller"} or b"GetProcAddress\0" in d:
+    if names & {"GetProcAddress", "LdrGetProcedureAddress", "GetProcAddressForCaller"} or d.find(b"GetProcAddress\0") >= 0:
         fl += "g"
         for dll, f in looked_up(im, api, names, im.exports()):
             use["l"].add((dll, f))
