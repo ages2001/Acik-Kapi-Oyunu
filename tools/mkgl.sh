@@ -3,7 +3,7 @@
 # have none (NT 3.1, NT 3.5, Windows 95 before OSR 2)
 # by ages2001
 #
-#   tools/mkgl.sh [OUT_DIR]          (default: runtime/opengl)
+#   tools/mkgl.sh [RUNTIME_DIR]      (default: runtime)
 #
 # It is Mesa's software rasteriser (MIT licence): OpenGL 2.1 with GLSL 1.20,
 # drawn by the processor into memory that SwapBuffers puts on the screen.
@@ -14,24 +14,29 @@
 #
 #   src/opengl/rexwgl.c           the Windows side: contexts, pixel formats, the
 #                                 pictures of the windows (instead of Mesa's own)
-#   src/dx/dxscreen.c, dxfmt.c    a finished picture to the screen, shared with
-#                                 REXDX.DLL ($REX_DX_SRC, default src/dx)
+#   src/opengl/rextri.c           triangles through REXDX.DLL's rasteriser, many
+#                                 times faster than Mesa's with two textures or fog
+#   src/dx/dxras.c, dxscreen.c, dxfmt.c   that rasteriser, a finished picture to
+#                                 the screen, shared with REXDX.DLL ($REX_DX_SRC,
+#                                 default src/dx)
 #   src/opengl/pyfix.py           Mesa's Python 2 generator scripts for Python 3
 #
 # Needs: mingw-w64 (i686 gcc/g++), a host gcc/g++ (Mesa's shader compiler
 # makes the table of GLSL functions while it is built), python3, curl, tar, patch.
 # The source is downloaded once into $REX_GL_SRC (default build/glsrc).
 #
-# Result: OUT_DIR/OPENGL32.DLL, MESA.TXT (licence) and SOURCES.TXT.
+# Result: RUNTIME_DIR/rosrt/opengl32.dll - with the other runtime DLLs a program
+# is given where the system has none (tools/mkpkg.py, ROSRT_SET) - and
+# RUNTIME_DIR/opengl/MESA.TXT (licence) and SOURCES.TXT.
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${1:-$HERE/runtime/opengl}"
+OUT="${1:-$HERE/runtime}"
 SRC="${REX_GL_SRC:-$HERE/build/glsrc}"
 V="${MESA_VERSION:-8.0.5}"
 G="$HERE/src/opengl"
 T=i686-w64-mingw32
 CPU="${REX_GL_CPU:--march=i586 -mtune=generic}"
-mkdir -p "$SRC" "$OUT"
+mkdir -p "$SRC" "$OUT/rosrt" "$OUT/opengl"
 M="$SRC/Mesa-$V"
 if [ ! -d "$M/src/mesa" ]; then
     echo "[*] Mesa $V source"
@@ -74,7 +79,9 @@ fi
 cp "$B/builtin_function.cpp" glsl/builtin_function.cpp
 echo '/* a release, not a git checkout */' > mesa/main/git_sha1.h
 # ---- the DLL
-DEF="-DWIN32 -D_WIN32 -D_WIN32_WINNT=0x0400 -DWINVER=0x0400 -DNDEBUG -DWIN32_THREADS -D__GDI32__ -D_GDI32_ -DBUILD_GL32 -D_GLAPI_NO_EXPORTS -DMAPI_MODE_UTIL -DFEATURE_GL=1 -D__STDC_CONSTANT_MACROS"
+# (NO_FAST_MATH: Mesa sets the processor to single precision while it draws; an
+# emulated one - QEMU's - then rounds twice, and textures shift by half a texel)
+DEF="-DNO_FAST_MATH -DWIN32 -D_WIN32 -D_WIN32_WINNT=0x0400 -DWINVER=0x0400 -DNDEBUG -DWIN32_THREADS -D__GDI32__ -D_GDI32_ -DBUILD_GL32 -D_GLAPI_NO_EXPORTS -DMAPI_MODE_UTIL -DFEATURE_GL=1 -D__STDC_CONSTANT_MACROS"
 FL="-O2 $CPU -w -fno-strict-aliasing -fno-math-errno -fno-trapping-math -fno-ident -fno-asynchronous-unwind-tables -mno-ms-bitfields"
 DX="${REX_DX_SRC:-$HERE/src/dx}"
 INC="-I. -Imapi -Imapi/glapi -Imesa -Imesa/main -Iglsl -Iglsl/glcpp -I../include -I$G -I$DX -I$HERE/src/common"
@@ -82,12 +89,21 @@ MC=$(for f in $(lst mesa/sources.mak MESA_SOURCES); do echo mesa/$f; done | grep
 MX=$(for f in $(lst mesa/sources.mak MESA_CXX_SOURCES); do echo mesa/$f; done)
 echo "[*] Mesa: $(echo $MC $MX $GLC $GCC | wc -w) files"
 cc "$B/o" $T-gcc $FL -std=gnu99 $DEF $INC -- $MC $GCC mapi/glapi/glapi_dispatch.c mapi/glapi/glapi_entrypoint.c mapi/glapi/glapi_getproc.c mapi/glapi/glapi_nop.c mapi/glapi/glthread.c mapi/glapi/glapi.c mapi/mapi/u_current.c mapi/mapi/u_execmem.c mapi/mapi/u_thread.c
-for f in "$G/rexwgl.c" "$DX/dxscreen.c" "$DX/dxfmt.c"; do $T-gcc $FL -Wall -Wno-unused -std=gnu99 $DEF $INC -c -o "$B/o/rex_$(basename "$f" .c).o" "$f"; done
+for f in "$G/rexwgl.c" "$G/rextri.c" "$DX/dxras.c" "$DX/dxscreen.c" "$DX/dxfmt.c"; do $T-gcc $FL -Wall -Wno-unused -std=gnu99 $DEF $INC -c -o "$B/o/rex_$(basename "$f" .c).o" "$f"; done
 cc "$B/o" $T-g++ $FL -std=gnu++98 -fpermissive -fno-exceptions -fno-rtti -fno-threadsafe-statics $DEF $INC -- $MX $GLC glsl/builtin_function.cpp
 $T-g++ $FL -fno-exceptions -fno-rtti -c -o "$B/o/rex_cxx.o" "$G/rexcxx.cpp"
 echo "[*] link"
 { echo "LIBRARY OPENGL32.DLL"; echo "EXPORTS"; grep -o '^	gl[A-Z][A-Za-z0-9]*' mesa/drivers/windows/gdi/mesa.def
   sed -n 's/^WGL .*WINAPI \(wgl[A-Za-z]*\)(.*/	\1/p' "$G/rexwgl.c" | sort -u; } > "$B/opengl32.def"
 $T-gcc -shared -static-libgcc -Wl,--subsystem,windows:3.10 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 -Wl,--enable-stdcall-fixup -Wl,--disable-auto-import -Wl,--gc-sections -s \
-    -o "$OUT/OPENGL32.DLL" "$B"/o/*.o "$B/opengl32.def" -lgdi32 -luser32 -lkernel32
-ls -la "$OUT/OPENGL32.DLL"
+    -o "$OUT/rosrt/opengl32.dll" "$B"/o/*.o "$B/opengl32.def" -lgdi32 -luser32 -lkernel32
+# licence and sources
+python3 -I - "$M/docs/license.html" "$OUT/opengl/MESA.TXT" <<'P'
+import html, re, sys
+t = html.unescape(re.sub(r'<[^>]*>', '', open(sys.argv[1], encoding='latin1').read())).replace('\xa9', '(C)')
+t = t[t.index('The default Mesa license is as follows'):t.index('Attention, Contributors')].strip()
+open(sys.argv[2], 'w', newline='\r\n', encoding='ascii', errors='replace').write('OPENGL32.DLL is built from the Mesa 3-D graphics library, https://www.mesa3d.org\n\n' + re.sub(r'\n{3,}', '\n\n', t) + '\n')
+P
+printf 'OPENGL32.DLL: Mesa %s (software rasteriser), https://archive.mesa3d.org/older-versions/%s.x/%s/MesaLib-%s.tar.bz2\r\nwith src/opengl/rexwgl.c, rextri.c and rexcxx.cpp, src/dx/dxras.c, dxscreen.c and dxfmt.c of RetroExtender (GPL 2.0);\r\nbuilt by tools/mkgl.sh, %s, sha256 of the archive %s\r\n' \
+    "$V" "${V%%.*}" "$V" "$V" "$($T-gcc --version | head -1)" "$(sha256sum "$SRC/MesaLib-$V.tar.bz2" | cut -c1-64)" > "$OUT/opengl/SOURCES.TXT"
+ls -la "$OUT/rosrt/opengl32.dll"

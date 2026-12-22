@@ -349,6 +349,15 @@ static void out32(const RXRS *r, DWORD *d, CP c, const BYTE *m, int n)
     case 5: EACHPX(d[i] = mul4(d[i], c[i]);) return;
     case 6: EACHPX(d[i] = mul4(d[i], ~c[i]);) return;
     case 8: return;                              /* leaves the target as it is */
+    case 10: {                                   /* source over, the alpha by itself: the source's, the old one, or both together */
+        int k = r->dba == 1 ? 0 : r->sba == 1 ? 1 : 2;
+        EACHPX(s = c[i]; a = s >> 24; q = d[i];
+            e = k == 0 ? a : k == 1 ? q >> 24 : a + ((q >> 24) * (256 - a - (a >> 7)) >> 8);
+            if (a == 255) v = s & 0xFFFFFFUL;
+            else if (a) { a += a >> 7; b = 256 - a; v = (((s & RB) * a + (q & RB) * b) >> 8 & RB) | (((s & 0xFF00) * a + (q & 0xFF00) * b) >> 8 & 0xFF00); }
+            else v = q & 0xFFFFFFUL;
+            d[i] = v | (e << 24);)
+        return; }
     default:
         EACHPX(s = c[i]; q = d[i]; e = r->rtnoa ? q | 0xFF000000UL : q; v = bop(r->bop, s, e, factor(r, r->sb, s, e), factor(r, r->db, s, e));
             if (r->bopa) v = (v & 0xFFFFFFUL) | (bop(r->bopa, s, e, factor(r, r->sba, s, e), factor(r, r->dba, s, e)) & 0xFF000000UL);
@@ -756,7 +765,9 @@ void rx_ras_begin(RXRS *r)
     /* the usual blendings have their own loops */
     if (r->blend) {
         if (sb == 12) { sb = r->sb = 5; db = r->db = 6; } else if (sb == 13) { sb = r->sb = 6; db = r->db = 5; }
-        if (r->bopa || r->bop != 1 || r->cwm != 0xFFFFFFFFUL) r->blend = 9;
+        if (r->rtnoa) r->bopa = 0;
+        if (r->bopa == 1 && r->bop == 1 && r->cwm == 0xFFFFFFFFUL && sb == 5 && db == 6 && ((r->sba == 2 && (r->dba == 1 || r->dba == 6)) || (r->sba == 1 && r->dba == 2))) r->blend = 10;
+        else if (r->bopa || r->bop != 1 || r->cwm != 0xFFFFFFFFUL) r->blend = 9;
         else if (sb == 5 && db == 6) r->blend = 1; else if (sb == 2 && db == 2) r->blend = 2; else if (sb == 5 && db == 2) r->blend = 3;
         else if (sb == 2 && db == 6) r->blend = 4; else if ((sb == 1 && db == 3) || (sb == 9 && db == 1)) r->blend = 5; else if (sb == 1 && db == 4) r->blend = 6;
         else if (sb == 2 && db == 1) r->blend = 0; else if (sb == 1 && db == 2) r->blend = 8; else r->blend = 9;

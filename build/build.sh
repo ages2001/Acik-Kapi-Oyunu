@@ -481,6 +481,8 @@ build_test() {
         # what an OPENGL32.DLL does: drawn, read back and compared (tools/mkgl.sh builds RetroExtender's)
         "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLTEST.exe" src/test/gltest.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "gltest"; }
         say mgx86 exe "build/obj/test/GLTEST.exe"
+        "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLCMP.exe" src/test/glcmp.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "glcmp"; }
+        say mgx86 exe "build/obj/test/GLCMP.exe"
     fi
 }
 
