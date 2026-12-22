@@ -940,6 +940,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
     /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */
     "CommDlgExtendedError",
+    /* batch 190: ICMP echo and TransmitFile */
+    "IcmpCreateFile", "IcmpCloseHandle", "IcmpSendEcho", "IcmpSendEcho2", "IcmpSendEcho2Ex", "IcmpParseReplies", "Icmp6CreateFile", "Icmp6SendEcho2", "Icmp6ParseReplies", "TransmitFile",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

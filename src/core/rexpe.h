@@ -88,6 +88,9 @@ void rexpe_set_delay_keep(const char *const *names, int n);
  * section (a big file prepared before): only the image and the new section
  * are written */
 void rexpe_set_keeptail(int on);
+/* every following rexpe_patch_ex2 call gives the image this preferred address
+ * (see rexpe_rebase; 0: as it is) */
+void rexpe_set_base(unsigned long base);
 /* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
 void rexpe_set_progress(void (*fn)(long done, long total));
 /* exported names of a DLL file: "a\0b\0\0" (malloc; NULL on error) */

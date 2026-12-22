@@ -1715,8 +1715,6 @@ PVOID WINAPI rexb_ICImageDecompress(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWOR
 PVOID WINAPI rexb_ICOpenFunction(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ICOpenFunction); return NULL; }
 PVOID WINAPI rexb_ICSeqCompressFrame(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_ICSeqCompressFrame); return NULL; }
 BOOL WINAPI rexb_ICSeqCompressFrameStart(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ICSeqCompressFrameStart); return FALSE; }
-/* ---- mswsock.dll ---- */
-BOOL WINAPI rexb_TransmitFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_TransmitFile); return FALSE; }
 /* ---- ncrypt.dll ---- */
 LONG WINAPI rexb_NCryptCreateClaim(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
 LONG WINAPI rexb_NCryptDeriveKey(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (LONG)0x80090302L /* SEC_E_UNSUPPORTED_FUNCTION */; }
