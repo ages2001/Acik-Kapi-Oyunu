@@ -260,15 +260,18 @@ static int rexh_res(const char *fn)
 /* KERNEL32 of Windows 9x exports many NT functions as stubs ("xor eax,eax /
  * mov cl,n / jmp common": ERROR_CALL_NOT_IMPLEMENTED).  Such an export is not
  * the function: where REXSHIM implements the name, the import goes there.
- * *W names stay with REXUNI.  The generated "not available" list (ctx =
- * REXH_BULK) does not take them over - it could only fail the same way. */
+ * *W names stay with REXUNI, those it has (a W function only REXSHIM has was
+ * left at the stub before: GetNumberFormatW, WinRAR's sizes were empty).  The
+ * generated "not available" list (ctx = REXH_BULK) does not take them over -
+ * it could only fail the same way. */
 #define REXH_BULK ((void *)1)
 static int rexh_9x_stub(const char *fn, FARPROC p)
 {
     const BYTE *c = (const BYTE *)p; int L;
     if (!p || !(GetVersion() & 0x80000000UL)) return 0;
     L = lstrlenA(fn);
-    if (!L || fn[L - 1] == 'W') return 0;
+    if (!L) return 0;
+    if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
     return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
 }
 /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as

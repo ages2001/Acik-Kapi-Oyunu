@@ -68,6 +68,12 @@ static const char *const REX_UNI_APIS[] = {
     "EnumFontsW", "ResetDCW", "GetEnhMetaFileDescriptionW", "GetTabbedTextExtentW", "LoadCursorFromFileW",
     "SetVolumeLabelW", "FatalAppExitW", "RegReplaceKeyW", "RegRestoreKeyW", "GetConsoleTitleW", "WriteConsoleOutputW",
     "ReadConsoleOutputW", "WriteConsoleOutputCharacterW", "ReadConsoleOutputCharacterW", "ScrollConsoleScreenBufferW",
+    "WriteProfileStringW", "GetProfileSectionW", "WriteProfileSectionW", "CreateMailslotW", "SetComputerNameW",
+    "BuildCommDCBAndTimeoutsW", "CommConfigDialogW", "GetDefaultCommConfigW", "SetDefaultCommConfigW", "CharToOemW",
+    "OemToCharW", "CharNextExW", "CharPrevExW", "InternalGetWindowText", "DlgDirListW", "DlgDirListComboBoxW",
+    "DlgDirSelectExW", "DlgDirSelectComboBoxExW", "EnumPropsExW", "EnumPropsW", "SetWindowsHookW", "GetKerningPairsW",
+    "CreateColorSpaceW", "GetLogColorSpaceW", "SetICMProfileW", "EnumICMProfilesW", "UpdateICMRegKeyW",
+    "VerFindFileW", "VerInstallFileW",
     0
 };
 #define REX_UNI_API_COUNT (int)(sizeof(REX_UNI_APIS)/sizeof(REX_UNI_APIS[0]) - 1)

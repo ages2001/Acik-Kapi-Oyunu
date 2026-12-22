@@ -598,10 +598,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
         }
     }
-    /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function */
+    /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
         const BYTE *c = (const BYTE *)r; int L = lstrlenA(name);
-        if (L && name[L - 1] != 'W' && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) {
+        if (L && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) {
             if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
             if (g_shim) { FARPROC s4 = p_GetProcAddress(g_shim, name); if (s4) return s4; }
         }

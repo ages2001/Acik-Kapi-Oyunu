@@ -16,6 +16,14 @@ typedef BOOL (WINAPI *P_AB)(HDC, int, int, int, int, HDC, int, int, int, int, DW
 static const DWORD C[8] = { 0xFF0000FFUL, 0xFF00FF00UL, 0xFFFF0000UL, 0xFF00FFFFUL, 0xFFFF00FFUL, 0xFFFFFF00UL, 0xFF000000UL, 0xFFFFFFFFUL };
 static const char L[] = "bgrcmykw";
 static FILE *out;
+/* (NT 3.1 has none of the three: looked up, so that the probe starts there) */
+static BOOL (WINAPI *pDrawIconEx)(HDC, int, int, HICON, int, int, UINT, HBRUSH, UINT);
+static HANDLE (WINAPI *pLoadImageA)(HINSTANCE, LPCSTR, UINT, int, int, UINT);
+static HBITMAP (WINAPI *pCreateDIBSection)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
+#define DrawIconEx pDrawIconEx
+#undef LoadImageA
+#define LoadImageA pLoadImageA
+#define CreateDIBSection pCreateDIBSection
 static char let(DWORD v) { int i; for (i = 0; i < 8; i++) if ((C[i] & 0xFFFFFF) == (v & 0xFFFFFF)) return L[i]; return '?'; }
 static void row(const char *what, const DWORD *p, int n, int ret)       /* the colours, and the fourth byte of each: '.' 0, '#' 255, '+' something else */
 {
@@ -33,6 +41,8 @@ int main(int argc, char **argv)
 {
     HDC sc = GetDC(NULL), m = CreateCompatibleDC(sc), m2 = CreateCompatibleDC(sc); BITMAPINFO bi; DWORD *bits, px[64], a[64]; HBITMAP sec, b, o, o2; int i, h, r; P_AB ab; HMODULE ms;
     if (argc < 2 || (out = fopen(argv[1], "w")) == NULL) return 2;
+    *(FARPROC *)&pDrawIconEx = GetProcAddress(GetModuleHandleA("USER32.DLL"), "DrawIconEx"); *(FARPROC *)&pLoadImageA = GetProcAddress(GetModuleHandleA("USER32.DLL"), "LoadImageA"); *(FARPROC *)&pCreateDIBSection = GetProcAddress(GetModuleHandleA("GDI32.DLL"), "CreateDIBSection");
+    if (!pDrawIconEx || !pLoadImageA || !pCreateDIBSection) { fprintf(out, "the system has not all of the functions, and RetroExtender is not here\n"); fclose(out); return 1; }
     fprintf(out, "ALPTEST %08lx, %d bits x %d planes\n", GetVersion(), GetDeviceCaps(sc, BITSPIXEL), GetDeviceCaps(sc, PLANES));
     for (h = 4; h >= -4; h -= 8) {
         fprintf(out, "%s\n", h > 0 ? "bottom-up" : "top-down");

@@ -92,7 +92,7 @@ def main(argv):
                             continue
                         if n in core or n in uni:
                             continue
-                        if not n.endswith("W") and n in shim:
+                        if n in shim:
                             continue
                         hits[(dll, n, st[dll][n])].add(f)
     for (dll, n, r), fs in sorted(hits.items()):
