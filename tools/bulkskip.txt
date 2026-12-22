@@ -3226,11 +3226,9 @@ netapi32.dll   DsRoleDcAsDc                                 no prototype in the 
 netapi32.dll   DsRoleDcAsReplica                            no prototype in the headers
 netapi32.dll   DsRoleDemoteDc                               no prototype in the headers
 netapi32.dll   DsRoleDnsNameToFlatName                      no prototype in the headers
-netapi32.dll   DsRoleFreeMemory                             no prototype in the headers
 netapi32.dll   DsRoleGetDatabaseFacts                       no prototype in the headers
 netapi32.dll   DsRoleGetDcOperationProgress                 no prototype in the headers
 netapi32.dll   DsRoleGetDcOperationResults                  no prototype in the headers
-netapi32.dll   DsRoleGetPrimaryDomainInformation            no prototype in the headers
 netapi32.dll   DsRoleIfmHandleFree                          no prototype in the headers
 netapi32.dll   DsRoleServerSaveStateForUpgrade              no prototype in the headers
 netapi32.dll   DsRoleUpgradeDownlevelServer                 no prototype in the headers

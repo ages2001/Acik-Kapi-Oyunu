@@ -21,6 +21,7 @@
 #ifndef REXPROG_H
 #define REXPROG_H
 #include <windows.h>
+#include "rexlegacy.h"
 
 #define REXG_WAIT 1500
 static struct {
@@ -116,14 +117,14 @@ static void rexg_begin(const char *title, const char *line, const char *note)
 {
     if (!rexg.on) { rexg.t0 = GetTickCount(); rexg.w = NULL; rexg.file[0] = 0; rexg.pc = -1; }
     rexg.on = 1;
-    lstrcpynA(rexg.title, title, sizeof rexg.title); lstrcpynA(rexg.line, line, sizeof rexg.line); lstrcpynA(rexg.note, note, sizeof rexg.note);
+    rexl_strcpyn(rexg.title, title, sizeof rexg.title); rexl_strcpyn(rexg.line, line, sizeof rexg.line); rexl_strcpyn(rexg.note, note, sizeof rexg.note);
     if (rexg.w) SetWindowTextA(rexg.w, rexg.title);
     rexg_step(1);
 }
 static void rexg_file(const char *name)
 {
     if (!rexg.on || !lstrcmpA(name, rexg.file)) { rexg_step(0); return; }
-    lstrcpynA(rexg.file, name, sizeof rexg.file);
+    rexl_strcpyn(rexg.file, name, sizeof rexg.file);
     rexg_step(2);
 }
 static void rexg_pos(long done, long total)
