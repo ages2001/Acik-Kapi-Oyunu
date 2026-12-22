@@ -2160,6 +2160,8 @@ IsNetDrive                               rex_IsNetDrive
 EnumFontFamiliesW                        rex_EnumFontFamiliesW
 # shimapi108.c: font names of later systems, GDI+ halftone palette
 GdipCreateHalftonePalette                rex_GdipCreateHalftonePalette
+# shimapi26.c: a temporary name that belongs to a folder
+GetTempFileNameA                         rex_GetTempFileNameA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

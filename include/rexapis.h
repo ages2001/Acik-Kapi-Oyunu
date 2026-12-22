@@ -624,6 +624,8 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumFontFamiliesW",
     /* batch 108: font names of later systems, GDI+ halftone palette */
     "GdipCreateHalftonePalette",
+    /* batch 26: a temporary name that belongs to a folder */
+    "GetTempFileNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
