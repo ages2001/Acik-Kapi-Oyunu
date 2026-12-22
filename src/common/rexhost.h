@@ -52,7 +52,7 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap", "CreateDIBitmap",
+        "CreateCompatibleBitmap", "CreateDIBitmap", "LoadBitmapA", "LoadBitmapW",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
         "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",

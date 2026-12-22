@@ -83,7 +83,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("msimg32.dll", ""), ("usp10.dll", ""), ("shlwapi.dll", "SHAutoComplete"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""), ("mspatcha.dll", ""),
-             ("windowscodecs.dll", ""),
+             ("windowscodecs.dll", ""), ("prntvpt.dll", ""),
              ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", ""), ("glu32.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", "")]
@@ -91,7 +91,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
-                "windowscodecs.dll", "hlink.dll", "rxsetup.dll",
+                "windowscodecs.dll", "prntvpt.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the

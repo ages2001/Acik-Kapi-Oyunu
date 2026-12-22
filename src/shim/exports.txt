@@ -3598,6 +3598,10 @@ SetMenu                                  rex_SetMenu
 CallWindowProcW                          rex_CallWindowProcW
 CallWindowProcA                          rex_CallWindowProcA
 # shimapi116.c: RegConnectRegistry of this computer
+LoadBitmapA                              rex_LoadBitmapA
+LoadBitmapW                              rex_LoadBitmapW
+IsValidDevmodeA                          rex_IsValidDevmodeA
+IsValidDevmodeW                          rex_IsValidDevmodeW
 RegConnectRegistryA                      rex_RegConnectRegistryA
 RegConnectRegistryW                      rex_RegConnectRegistryW
 # shimapi168.c: the network configuration (INetCfg); where an INF came from
@@ -9124,8 +9128,6 @@ GetPrinterDriver2A                               rexb_GetPrinterDriver2A
 GetPrinterDriver2W                               rexb_GetPrinterDriver2W
 GetPrinterDriverPackagePathA                     rexb_GetPrinterDriverPackagePathA
 GetPrinterDriverPackagePathW                     rexb_GetPrinterDriverPackagePathW
-IsValidDevmodeA                                  rexb_IsValidDevmodeA
-IsValidDevmodeW                                  rexb_IsValidDevmodeW
 OpenPrinter2A                                    rexb_OpenPrinter2A
 OpenPrinter2W                                    rexb_OpenPrinter2W
 SetPortA                                         rexb_SetPortA

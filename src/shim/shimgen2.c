@@ -4494,8 +4494,6 @@ BOOL WINAPI rexb_GetPrinterDriver2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWOR
 BOOL WINAPI rexb_GetPrinterDriver2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_GetPrinterDriver2W); return FALSE; }
 HRESULT WINAPI rexb_GetPrinterDriverPackagePathA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_GetPrinterDriverPackagePathW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_IsValidDevmodeA(DWORD a0, DWORD a1) { (void)a0; (void)a1; return FALSE; }
-BOOL WINAPI rexb_IsValidDevmodeW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return FALSE; }
 BOOL WINAPI rexb_OpenPrinter2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_OpenPrinter2A); return FALSE; }
 BOOL WINAPI rexb_OpenPrinter2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_OpenPrinter2W); return FALSE; }
 BOOL WINAPI rexb_SetPortA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetPortA); return FALSE; }
