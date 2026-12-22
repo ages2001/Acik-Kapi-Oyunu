@@ -445,6 +445,16 @@ U BOOL WINAPI rexu_ExtTextOutW(HDC dc, int x, int y, UINT o, const RECT *r, LPCW
         asked = 1; sys = (P)uni_real("GDI32.DLL", "ExtTextOutW");
         if (sh) xf = (PX)GetProcAddress(sh, "RexXformText");
     }
+    if (o & 0x2000 /* ETO_PDY, Windows 2000: distances in pairs, see REXSHIM's shimapi18.c */) {
+        INT b[512]; UINT i, up = 0; BOOL ok = TRUE;
+        o &= ~0x2000U;
+        if (!dx || n > 512) return rexu_ExtTextOutW(dc, x, y, o, r, s, n, NULL);
+        for (i = 0; i < n; i++) { b[i] = dx[2 * i]; if (dx[2 * i + 1]) up = 1; }
+        if (!up) return rexu_ExtTextOutW(dc, x, y, o, r, s, n, b);
+        if (r && (o & ETO_OPAQUE)) { ExtTextOutA(dc, x, y, ETO_OPAQUE, r, "", 0, NULL); o &= ~(UINT)ETO_OPAQUE; }
+        for (i = 0; i < n; i++) { if (!rexu_ExtTextOutW(dc, x, y, o, r, s + i, 1, NULL)) ok = FALSE; x += dx[2 * i]; y -= dx[2 * i + 1]; }
+        return ok;
+    }
     /* glyphs under a rotating world transform, which this GDI does not have
      * (REXSHIM, shimapi27.c) */
     if (xf && (o & 0x0010 /* ETO_GLYPH_INDEX */)) {

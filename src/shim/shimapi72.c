@@ -99,7 +99,7 @@ static int blank72(WCHAR c) { return c == ' ' || c == '\t'; }
 /* one line of the text: what it is and where its parts are */
 typedef struct {
     const WCHAR *raw; int nraw;         /* the line without its line end */
-    int kind;                           /* 0 other, 1 [section], 2 key=value */
+    int kind;                           /* 0 other, 1 [section], 2 key=value, 3 a line without '=' */
     const WCHAR *name; int nname;       /* the section or key name */
     const WCHAR *val; int nval;         /* the value, blanks trimmed, quotes kept */
 } LINE72;
@@ -127,6 +127,9 @@ static const WCHAR *line72(const WCHAR *p, LINE72 *l)
             while (v < ve && blank72(*v)) v++;
             while (ve > v && blank72(ve[-1])) ve--;
             l->kind = 2; l->name = q; l->nname = (int)(k - q); l->val = v; l->nval = (int)(ve - v);
+        } else if (r == x) {            /* (a list of names: the component lists of Visual Studio's setup) */
+            while (r > q && blank72(r[-1])) r--;
+            if (r > q) { l->kind = 3; l->name = q; l->nname = (int)(r - q); }
         }
     }
     return *e ? e + 1 : e;
@@ -154,6 +157,8 @@ static DWORD read72(const WCHAR *text, int mode, const WCHAR *sec, const WCHAR *
         if (l.kind == 1) {
             in = sec && same72(l.name, l.nname, sec);
             if (mode == 2) put72(&o, l.name, l.nname, 1);
+        } else if (l.kind == 3 && in) {
+            if (mode == 1 || mode == 3) put72(&o, l.name, l.nname, 1);
         } else if (l.kind == 2 && in) {
             if (mode == 1) put72(&o, l.name, l.nname, 1);
             else if (mode == 3) { put72(&o, l.name, l.nname, 0); put72(&o, L"=", 1, 0); put72(&o, l.val, l.nval, 1); }

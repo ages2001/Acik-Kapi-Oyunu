@@ -620,10 +620,38 @@ static const char *const REX_SHIM_APIS[] = {
     "MD5Init", "MD5Update", "MD5Final", "BindImage", "ApplyPatchToFileW", "ApplyPatchToFileA", "CreateAssemblyCache", "LZClose", "ApphelpCheckRunAppEx", "SE_DynamicShim", "SdbInitDatabase", "SdbReleaseDatabase",
     /* batch 107: SHELL32 helpers newer than the system's */
     "IsNetDrive",
+    /* batch 80: window classes by atom */
+    "UnregisterClassW", "UnregisterClassA",
+    /* shimapi161.c: named pipes of Windows NT 3.1 */
+    "WaitNamedPipeW",
+    /* batch 141: SHELL32's functions known by number, change notifications */
+    "SHChangeNotifyRegister", "SHChangeNotifyRegisterThread", "SHChangeNotifyDeregister", "SHChangeNotifySuspendResume", "SHChangeNotification_Lock", "SHChangeNotification_Unlock", "IsUserAnAdmin", "ShellMessageBoxA", "ShellMessageBoxW", "DriveType", "RealDriveType", "InvalidateDriveType", "IsLFNDriveA", "IsLFNDriveW", "Win32CreateDirectory", "Win32RemoveDirectory", "Win32DeleteFile", "PathIsExe", "PathQualify", "PathResolve", "PathMakeUniqueName", "PathYetAnotherMakeUniqueName", "PathGetShortPath", "PathBuildRootA", "PathBuildRootW", "PathSetDlgItemPathA", "PathSetDlgItemPathW", "PathFindOnPathA", "PathFindOnPathW", "PathParseIconLocationA", "PathParseIconLocationW", "Shell_MergeMenus", "GUIDFromStringA", "GUIDFromStringW", "ILGlobalClone", "ILGlobalFree", "ILLoadFromStream", "ILSaveToStream", "ILGetDisplayName", "SHUpdateImageA", "SHUpdateImageW", "SHHandleUpdateImage", "SHFlushSFCache",
+    /* batch 141: paths shortened to a width */
+    "PathCompactPathA", "PathCompactPathW", "DoEnvironmentSubstW",
+    /* batch 142: USER32 window, menu, desktop and DPI functions */
+    "AddClipboardFormatListener", "AdjustWindowRectExForDpi", "AreDpiAwarenessContextsEqual", "BroadcastSystemMessageA", "BroadcastSystemMessageExA", "BroadcastSystemMessageExW", "BroadcastSystemMessageW", "CalculatePopupWindowPosition", "CascadeWindows", "DrawAnimatedRects", "DrawCaption", "DrawStateA", "EnableNonClientDpiScaling", "EndMenu", "EnumDesktopWindows", "EnumDesktopsA", "EnumDesktopsW", "EnumWindowStationsA", "EnumWindowStationsW", "FindWindowExA", "GetClipboardSequenceNumber", "GetDpiForSystem", "GetDpiForWindow", "GetDpiFromDpiAwarenessContext", "GetIconInfoExA", "GetIconInfoExW", "GetListBoxInfo", "GetMenuBarInfo", "GetMenuContextHelpId", "GetMenuInfo", "GetMenuItemInfoA", "GetPhysicalCursorPos", "GetProcessDefaultLayout", "GetShellWindow", "GetSystemDpiForProcess", "GetSystemMetricsForDpi", "GetThreadDpiAwarenessContext", "GetTitleBarInfo", "GetUpdatedClipboardFormats", "GetUserObjectInformationA", "GetWindowContextHelpId", "GetWindowDpiAwarenessContext", "GetWindowInfo", "GetWindowModuleFileNameA", "GetWindowModuleFileNameW", "IsGUIThread", "IsHungAppWindow", "IsValidDpiAwarenessContext", "LogicalToPhysicalPoint", "LogicalToPhysicalPointForPerMonitorDPI", "MapVirtualKeyExA", "MessageBoxIndirectA", "PaintDesktop", "PhysicalToLogicalPoint", "PhysicalToLogicalPointForPerMonitorDPI", "PrivateExtractIconsA", "PrivateExtractIconsW", "RealChildWindowFromPoint", "RealGetWindowClassA", "RemoveClipboardFormatListener", "SetCoalescableTimer", "SetMenuContextHelpId", "SetMenuInfo", "SetMessageExtraInfo", "SetPhysicalCursorPos", "SetProcessDpiAwarenessContext", "SetThreadDpiAwarenessContext", "SetWindowContextHelpId", "ShowWindowAsync", "ShutdownBlockReasonCreate", "ShutdownBlockReasonDestroy", "ShutdownBlockReasonQuery", "SystemParametersInfoForDpi", "TileWindows", "VkKeyScanExA", "VkKeyScanExW", "WindowFromPhysicalPoint",
+    /* batch 143: Windows 95's static control on NT 3.x */
+    "RexCtlFix",
     /* batch 181: international host names, IPv6 text, GUID text, certificates in program files */
     "IdnToAscii", "IdnToUnicode", "IdnToNameprepUnicode", "RtlIpv6AddressToStringExA", "RtlIpv6AddressToStringExW", "RtlIpv6AddressToStringA", "RtlIpv6AddressToStringW", "RtlIpv6StringToAddressA", "RtlIpv6StringToAddressW", "RtlIpv6StringToAddressExA", "RtlIpv6StringToAddressExW", "InetPtonW", "InetNtopW", "RtlGUIDFromString", "ImageEnumerateCertificates", "ImageGetCertificateHeader", "ImageGetCertificateData", "ImageAddCertificate", "ImageRemoveCertificate",
     /* batch 181: one character */
     "ChrCmpIW", "ChrCmpIA", "RtlDowncaseUnicodeChar",
+    /* batch 108: font names of later systems */
+    "EnumFontFamiliesW",
+    /* batch 108: font names of later systems, GDI+ halftone palette */
+    "GdipCreateHalftonePalette",
+    /* batch 109: ExpandEnvironmentStrings with a large buffer before Windows 2000 */
+    "ExpandEnvironmentStringsA", "ExpandEnvironmentStringsW",
+    /* batch 110: waitable timers, context help ids, UI languages, computer object names */
+    "CreateWaitableTimerA", "CreateWaitableTimerW", "CreateWaitableTimerExA", "OpenWaitableTimerA", "OpenWaitableTimerW", "SetWaitableTimer", "CancelWaitableTimer", "SetWindowContextHelpId", "GetWindowContextHelpId", "SetMenuContextHelpId", "GetMenuContextHelpId", "EnumUILanguagesA", "EnumUILanguagesW", "GetComputerObjectNameA", "GetComputerObjectNameW",
+    /* batch 111: reading INF files (SETUPAPI) */
+    "SetupOpenInfFileA", "SetupOpenInfFileW", "SetupOpenAppendInfFileA", "SetupOpenAppendInfFileW", "SetupCloseInfFile", "SetupFindFirstLineA", "SetupFindFirstLineW", "SetupFindNextLine", "SetupFindNextMatchLineA", "SetupFindNextMatchLineW", "SetupGetLineByIndexA", "SetupGetLineByIndexW", "SetupGetLineCountA", "SetupGetLineCountW", "SetupGetLineTextA", "SetupGetLineTextW", "SetupGetFieldCount", "SetupGetStringFieldA", "SetupGetStringFieldW", "SetupGetIntField", "SetupGetMultiSzFieldA", "SetupGetMultiSzFieldW", "SetupGetBinaryField", "SetupEnumInfSectionsA", "SetupEnumInfSectionsW", "SetupSetDirectoryIdA", "SetupSetDirectoryIdW",
+    /* batch 144: CryptoAPI with keys over RSAENH.DLL; IMAGEHLP certificates, SHA-1 / MD4 of ADVAPI32 */
+    "CryptContextAddRef", "CryptGetProvParam", "CryptSetProvParam", "CryptEnumProvidersA", "CryptEnumProvidersW", "CryptEnumProviderTypesA", "CryptEnumProviderTypesW", "CryptGetDefaultProviderA", "CryptGetDefaultProviderW", "CryptHashSessionKey", "CryptSignHashA", "CryptVerifySignatureW", "CryptGenKey", "CryptDeriveKey", "CryptImportKey", "CryptExportKey", "CryptGetUserKey", "CryptDuplicateKey", "CryptGetKeyParam", "CryptSetKeyParam", "CryptEncrypt", "CryptDecrypt", "ImageGetCertificateHeader", "ImageGetCertificateData", "ImageEnumerateCertificates", "ImageAddCertificate", "ImageRemoveCertificate", "RtlGUIDFromString", "A_SHAInit", "A_SHAUpdate", "A_SHAFinal", "MD4Init", "MD4Update", "MD4Final",
+    /* batch 144: CryptoAPI with keys, WinVerifyTrust */
+    "WinVerifyTrust",
+    /* batch 183: Winsock 2 on Winsock 1.1 */
+    "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup", "AcceptEx", "GetAcceptExSockaddrs", "WSAEnumNetworkEvents", "WSAWaitForMultipleEvents", "WSAGetOverlappedResult", "WSARecvDisconnect", "WSAPoll", "WSAEnumProtocolsA", "WSAEnumProtocolsW", "RexSock11",
     /* batch 180: REXNET.DLL (tools/mknetshim.py) */
     "AcceptSecurityContext", "AddCredentialsA", "AddCredentialsW", "AddSecurityPackageA",
     "AddSecurityPackageW", "ApplyControlToken", "AsyncInstallDistributionUnit", "BCryptAddContextFunction",
@@ -669,51 +697,45 @@ static const char *const REX_SHIM_APIS[] = {
     "CryptCATCDFEnumCatAttributes", "CryptCATCDFEnumMembersByCDFTagEx", "CryptCATCDFOpen", "CryptCATClose",
     "CryptCATEnumerateAttr", "CryptCATEnumerateCatAttr", "CryptCATEnumerateMember", "CryptCATGetAttrInfo",
     "CryptCATGetCatAttrInfo", "CryptCATGetMemberInfo", "CryptCATOpen", "CryptCATPersistStore",
-    "CryptCATPutAttrInfo", "CryptCATPutCatAttrInfo", "CryptCATPutMemberInfo", "CryptContextAddRef",
-    "CryptDecodeObject", "CryptDecodeObjectEx", "CryptDecrypt", "CryptDeriveKey",
-    "CryptDuplicateKey", "CryptEncodeObject", "CryptEncodeObjectEx", "CryptEncrypt",
-    "CryptEncryptMessage", "CryptEnumOIDInfo", "CryptEnumProviderTypesA", "CryptEnumProviderTypesW",
-    "CryptEnumProvidersA", "CryptEnumProvidersW", "CryptExportKey", "CryptExportPublicKeyInfo",
-    "CryptExportPublicKeyInfoEx", "CryptFindCertificateKeyProvInfo", "CryptFindLocalizedName", "CryptFindOIDInfo",
-    "CryptFormatObject", "CryptFreeOIDFunctionAddress", "CryptGenKey", "CryptGetDefaultOIDDllList",
-    "CryptGetDefaultOIDFunctionAddress", "CryptGetDefaultProviderA", "CryptGetDefaultProviderW", "CryptGetKeyParam",
-    "CryptGetMessageCertificates", "CryptGetMessageSignerCount", "CryptGetOIDFunctionAddress", "CryptGetOIDFunctionValue",
-    "CryptGetObjectUrl", "CryptGetProvParam", "CryptGetUserKey", "CryptHashCertificate",
-    "CryptHashCertificate2", "CryptHashMessage", "CryptHashPublicKeyInfo", "CryptHashSessionKey",
-    "CryptHashToBeSigned", "CryptImportKey", "CryptImportPublicKeyInfoEx", "CryptImportPublicKeyInfoEx2",
-    "CryptInitOIDFunctionSet", "CryptInstallOIDFunctionAddress", "CryptMemAlloc", "CryptMemFree",
-    "CryptMemRealloc", "CryptMsgControl", "CryptMsgDuplicate", "CryptMsgEncodeAndSignCTL",
-    "CryptMsgGetAndVerifySigner", "CryptMsgOpenToDecode", "CryptMsgOpenToEncode", "CryptMsgSignCTL",
-    "CryptMsgUpdate", "CryptMsgVerifyCountersignatureEncoded", "CryptMsgVerifyCountersignatureEncodedEx", "CryptRegisterDefaultOIDFunction",
-    "CryptRegisterOIDFunction", "CryptRegisterOIDInfo", "CryptRetrieveObjectByUrlA", "CryptRetrieveObjectByUrlW",
-    "CryptSIPAddProvider", "CryptSIPCreateIndirectData", "CryptSIPGetSignedDataMsg", "CryptSIPLoad",
-    "CryptSIPPutSignedDataMsg", "CryptSIPRemoveProvider", "CryptSIPRemoveSignedDataMsg", "CryptSIPRetrieveSubjectGuid",
-    "CryptSIPRetrieveSubjectGuidForCatalogFile", "CryptSIPVerifyIndirectData", "CryptSetKeyIdentifierProperty", "CryptSetKeyParam",
-    "CryptSetOIDFunctionValue", "CryptSetProvParam", "CryptSetProviderA", "CryptSetProviderExA",
+    "CryptCATPutAttrInfo", "CryptCATPutCatAttrInfo", "CryptCATPutMemberInfo", "CryptDecodeObject",
+    "CryptDecodeObjectEx", "CryptEncodeObject", "CryptEncodeObjectEx", "CryptEncryptMessage",
+    "CryptEnumOIDInfo", "CryptExportPublicKeyInfo", "CryptExportPublicKeyInfoEx", "CryptFindCertificateKeyProvInfo",
+    "CryptFindLocalizedName", "CryptFindOIDInfo", "CryptFormatObject", "CryptFreeOIDFunctionAddress",
+    "CryptGetDefaultOIDDllList", "CryptGetDefaultOIDFunctionAddress", "CryptGetMessageCertificates", "CryptGetMessageSignerCount",
+    "CryptGetOIDFunctionAddress", "CryptGetOIDFunctionValue", "CryptGetObjectUrl", "CryptHashCertificate",
+    "CryptHashCertificate2", "CryptHashMessage", "CryptHashPublicKeyInfo", "CryptHashToBeSigned",
+    "CryptImportPublicKeyInfoEx", "CryptImportPublicKeyInfoEx2", "CryptInitOIDFunctionSet", "CryptInstallOIDFunctionAddress",
+    "CryptMemAlloc", "CryptMemFree", "CryptMemRealloc", "CryptMsgControl",
+    "CryptMsgDuplicate", "CryptMsgEncodeAndSignCTL", "CryptMsgGetAndVerifySigner", "CryptMsgOpenToDecode",
+    "CryptMsgOpenToEncode", "CryptMsgSignCTL", "CryptMsgUpdate", "CryptMsgVerifyCountersignatureEncoded",
+    "CryptMsgVerifyCountersignatureEncodedEx", "CryptRegisterDefaultOIDFunction", "CryptRegisterOIDFunction", "CryptRegisterOIDInfo",
+    "CryptRetrieveObjectByUrlA", "CryptRetrieveObjectByUrlW", "CryptSIPAddProvider", "CryptSIPCreateIndirectData",
+    "CryptSIPGetSignedDataMsg", "CryptSIPLoad", "CryptSIPPutSignedDataMsg", "CryptSIPRemoveProvider",
+    "CryptSIPRemoveSignedDataMsg", "CryptSIPRetrieveSubjectGuid", "CryptSIPRetrieveSubjectGuidForCatalogFile", "CryptSIPVerifyIndirectData",
+    "CryptSetKeyIdentifierProperty", "CryptSetOIDFunctionValue", "CryptSetProviderA", "CryptSetProviderExA",
     "CryptSetProviderExW", "CryptSetProviderW", "CryptSignAndEncodeCertificate", "CryptSignCertificate",
-    "CryptSignHashA", "CryptSignMessage", "CryptStringToBinaryA", "CryptUIDlgCertMgr",
-    "CryptUIDlgSelectCertificateA", "CryptUIDlgSelectCertificateFromStore", "CryptUIDlgSelectCertificateW", "CryptUIDlgSelectStoreA",
-    "CryptUIDlgSelectStoreW", "CryptUIDlgViewCertificateA", "CryptUIDlgViewContext", "CryptUIDlgViewSignerInfoA",
-    "CryptUIWizDigitalSign", "CryptUIWizExport", "CryptUIWizImport", "CryptUnregisterDefaultOIDFunction",
-    "CryptUnregisterOIDFunction", "CryptUnregisterOIDInfo", "CryptVerifyCertificateSignature", "CryptVerifyCertificateSignatureEx",
-    "CryptVerifyDetachedMessageHash", "CryptVerifyDetachedMessageSignature", "CryptVerifyMessageHash", "CryptVerifyMessageSignature",
-    "CryptVerifySignatureW", "DecryptMessage", "DeleteIE3Cache", "DeleteSecurityContext",
-    "DeleteSecurityPackageA", "DeleteSecurityPackageW", "DeleteUrlCacheContainerA", "DeleteUrlCacheContainerW",
-    "DeleteUrlCacheEntry", "DeleteUrlCacheEntryA", "DeleteUrlCacheEntryW", "DeleteUrlCacheGroup",
-    "DeleteWpadCacheForNetworks", "DetectAutoProxyUrl", "DllRegisterServerEx", "EncryptMessage",
-    "EnumerateSecurityPackagesA", "EnumerateSecurityPackagesW", "ExportSecurityContext", "Extract",
-    "FaultInIEFeature", "FindCertsByIssuer", "FindCloseUrlCache", "FindFirstUrlCacheContainerA",
-    "FindFirstUrlCacheContainerW", "FindFirstUrlCacheEntryA", "FindFirstUrlCacheEntryExA", "FindFirstUrlCacheEntryExW",
-    "FindFirstUrlCacheEntryW", "FindFirstUrlCacheGroup", "FindMimeFromData", "FindNextUrlCacheContainerA",
-    "FindNextUrlCacheContainerW", "FindNextUrlCacheEntryA", "FindNextUrlCacheEntryExA", "FindNextUrlCacheEntryExW",
-    "FindNextUrlCacheEntryW", "FindNextUrlCacheGroup", "FreeContextBuffer", "FreeCredentialsHandle",
-    "FreeUrlCacheSpaceA", "FreeUrlCacheSpaceW", "FtpCommandA", "FtpCommandW",
-    "FtpCreateDirectoryA", "FtpCreateDirectoryW", "FtpDeleteFileA", "FtpDeleteFileW",
-    "FtpFindFirstFileA", "FtpFindFirstFileW", "FtpGetCurrentDirectoryA", "FtpGetCurrentDirectoryW",
-    "FtpGetFileA", "FtpGetFileSize", "FtpGetFileW", "FtpOpenFileA",
-    "FtpOpenFileW", "FtpPutFileA", "FtpPutFileW", "FtpRemoveDirectoryA",
-    "FtpRemoveDirectoryW", "FtpRenameFileA", "FtpRenameFileW", "FtpSetCurrentDirectoryA",
-    "FtpSetCurrentDirectoryW", "GetClassFileOrMime", "GetComputerObjectNameA", "GetComputerObjectNameW",
+    "CryptSignMessage", "CryptStringToBinaryA", "CryptUIDlgCertMgr", "CryptUIDlgSelectCertificateA",
+    "CryptUIDlgSelectCertificateFromStore", "CryptUIDlgSelectCertificateW", "CryptUIDlgSelectStoreA", "CryptUIDlgSelectStoreW",
+    "CryptUIDlgViewCertificateA", "CryptUIDlgViewContext", "CryptUIDlgViewSignerInfoA", "CryptUIWizDigitalSign",
+    "CryptUIWizExport", "CryptUIWizImport", "CryptUnregisterDefaultOIDFunction", "CryptUnregisterOIDFunction",
+    "CryptUnregisterOIDInfo", "CryptVerifyCertificateSignature", "CryptVerifyCertificateSignatureEx", "CryptVerifyDetachedMessageHash",
+    "CryptVerifyDetachedMessageSignature", "CryptVerifyMessageHash", "CryptVerifyMessageSignature", "DecryptMessage",
+    "DeleteIE3Cache", "DeleteSecurityContext", "DeleteSecurityPackageA", "DeleteSecurityPackageW",
+    "DeleteUrlCacheContainerA", "DeleteUrlCacheContainerW", "DeleteUrlCacheEntry", "DeleteUrlCacheEntryA",
+    "DeleteUrlCacheEntryW", "DeleteUrlCacheGroup", "DeleteWpadCacheForNetworks", "DetectAutoProxyUrl",
+    "DllRegisterServerEx", "EncryptMessage", "EnumerateSecurityPackagesA", "EnumerateSecurityPackagesW",
+    "ExportSecurityContext", "Extract", "FaultInIEFeature", "FindCertsByIssuer",
+    "FindCloseUrlCache", "FindFirstUrlCacheContainerA", "FindFirstUrlCacheContainerW", "FindFirstUrlCacheEntryA",
+    "FindFirstUrlCacheEntryExA", "FindFirstUrlCacheEntryExW", "FindFirstUrlCacheEntryW", "FindFirstUrlCacheGroup",
+    "FindMimeFromData", "FindNextUrlCacheContainerA", "FindNextUrlCacheContainerW", "FindNextUrlCacheEntryA",
+    "FindNextUrlCacheEntryExA", "FindNextUrlCacheEntryExW", "FindNextUrlCacheEntryW", "FindNextUrlCacheGroup",
+    "FreeContextBuffer", "FreeCredentialsHandle", "FreeUrlCacheSpaceA", "FreeUrlCacheSpaceW",
+    "FtpCommandA", "FtpCommandW", "FtpCreateDirectoryA", "FtpCreateDirectoryW",
+    "FtpDeleteFileA", "FtpDeleteFileW", "FtpFindFirstFileA", "FtpFindFirstFileW",
+    "FtpGetCurrentDirectoryA", "FtpGetCurrentDirectoryW", "FtpGetFileA", "FtpGetFileSize",
+    "FtpGetFileW", "FtpOpenFileA", "FtpOpenFileW", "FtpPutFileA",
+    "FtpPutFileW", "FtpRemoveDirectoryA", "FtpRemoveDirectoryW", "FtpRenameFileA",
+    "FtpRenameFileW", "FtpSetCurrentDirectoryA", "FtpSetCurrentDirectoryW", "GetClassFileOrMime",
     "GetDiskInfoA", "GetIUriPriv", "GetSoftwareUpdateInfo", "GetUrlCacheConfigInfoA",
     "GetUrlCacheConfigInfoW", "GetUrlCacheEntryInfoA", "GetUrlCacheEntryInfoExA", "GetUrlCacheEntryInfoExW",
     "GetUrlCacheEntryInfoW", "GetUrlCacheGroupAttributeA", "GetUrlCacheGroupAttributeW", "GetUserNameExA",
@@ -770,12 +792,8 @@ static const char *const REX_SHIM_APIS[] = {
     "WinVerifyTrustEx", "WintrustAddActionID", "WintrustAddDefaultForUsage", "WintrustCertificateTrust",
     "WintrustGetRegPolicyFlags", "WintrustLoadFunctionPointers", "WintrustRemoveActionID", "WintrustSetRegPolicyFlags",
     /* end of batch 180 */
-    /* batch 108: font names of later systems */
-    "EnumFontFamiliesW",
-    /* batch 108: font names of later systems, GDI+ halftone palette */
-    "GdipCreateHalftonePalette",
-    /* batch 183: Winsock 2 on Winsock 1.1 */
-    "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup", "AcceptEx", "GetAcceptExSockaddrs", "WSAEnumNetworkEvents", "WSAWaitForMultipleEvents", "WSAGetOverlappedResult", "WSARecvDisconnect", "WSAPoll", "WSAEnumProtocolsA", "WSAEnumProtocolsW", "RexSock11",
+    /* batch 26: a temporary name that belongs to a folder */
+    "GetTempFileNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

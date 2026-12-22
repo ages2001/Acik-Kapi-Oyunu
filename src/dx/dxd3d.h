@@ -1,0 +1,160 @@
+/*
+ * dxd3d.h - RetroExtender DirectX: Direct3D inside (rasteriser, vertices, objects)
+ * by ages2001
+ */
+#ifndef DXD3D_H
+#define DXD3D_H
+#include <stddef.h>
+#include "rexdx.h"
+#include <objbase.h>
+#include <d3d9.h>
+
+/* ---- images ------------------------------------------------------------- */
+typedef struct RXLEV {                  /* one image: a texture level, a render target, a depth buffer */
+    BYTE *bits; int pitch, w, h; DWORD fmt;
+    DWORD *argb; int ap;                /* as A8R8G8B8 for the rasteriser: bits itself, or a converted copy; ap in pixels */
+    BYTE dirty, noa;                    /* bits have changed since the last look; the format has no alpha */
+    BYTE *rows;                         /* per row: 1 opaque, 2 empty, 3 both or in between, 0 not looked at yet */
+} RXLEV;
+#define RX_LEVELS 13
+typedef struct RXTEX {                  /* what the rasteriser knows of a texture */
+    RXLEV lev[6][RX_LEVELS]; int nlev, nface; DWORD fmt; const DWORD *pal;
+} RXTEX;
+int  rx_lev_init(RXLEV *l, DWORD fmt, int w, int h);          /* memory for it; 0 = none */
+void rx_lev_free(RXLEV *l);
+void rx_lev_texels(RXLEV *l, const DWORD *pal);               /* argb is valid afterwards */
+
+/* ---- vertices as the rasteriser takes them ------------------------------ */
+typedef struct RXV {
+    float x, y, z, q;                   /* screen position; q = 1/w  (dxtnl.c, before the viewport: clip space x y z w) */
+    float d[4], s[4];                   /* b g r a 0..255; s[3] is the fog factor 0..255 */
+    float t[8][4];
+    DWORD dc, sc;                       /* d and s packed (s without fog) */
+    DWORD clip;
+} RXV;
+#define RXV_F(m) ((int)(offsetof(RXV, m) / sizeof(float)))
+
+/* ---- drawing state, compiled from the device's --------------------------- */
+typedef struct RXSTG {                  /* a texture stage */
+    int cop, aop; DWORD ca[3], aa[3];   /* arguments 0, 1, 2 */
+    int same;                           /* colour and alpha do the same */
+    int temp;                           /* the result goes to TEMP */
+    RXTEX *tex; int set, use;           /* coordinates: t[set] of the vertex; use: some argument is the texture */
+    int mag, min, mip, au, av, bias16, top; DWORD border;      /* filters: 1 point 2 linear, mip 0 none; bias in 1/16 level */
+    DWORD k;                            /* D3DTSS_CONSTANT */
+} RXSTG;
+typedef struct RXSTC { int func, mask, wmask, ref, fail, zfail, pass; } RXSTC;
+#define RX_MAXAT 44
+typedef struct { float v, dx, dy; } RXGR;
+typedef struct RXRS {
+    RXLEV *rt, *zb; int rt32, rtnoa; RECT clip;
+    int ztest, zwrite, zfunc; float zbias, zslope;
+    int stencil, twoside; RXSTC st[2];
+    int atest, aref; int blend, sb, db, bop, sba, dba, bopa; DWORD bfac, cwm;     /* blend: 0 none, 1..7 usual cases, 9 general */
+    int fog, fogm; DWORD fogc; float fs, fe, fd;               /* fog: 1 factor from the vertex, 2 from w, 3 from z */
+    int spec, needs, flat, cull, fill, needa, ptsprite;        /* needs: some step reads the specular colour */
+    int proj[8], anyproj;               /* coordinate set divided by its third value at every pixel */
+    int nst; RXSTG s[8]; DWORD tf;
+    int used[8], nused;                 /* texture coordinate sets in use */
+    int na, al[RX_MAXAT], ad, as, af, at[8];   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets start */
+    int nact, act[RX_MAXAT], lod;       /* those that change in this triangle; a stage needs the mip level */
+    int fast;                           /* a plain sprite or area, see fastrow(): 1 diffuse, 2 texture, 3 texture x diffuse */
+    /* ---- the triangle being drawn */
+    float x0, y0, w; int persp, back; RXGR g[RX_MAXAT];
+    int dk, sk;                         /* diffuse / specular the same everywhere */
+    float P[RX_MAXAT], D[RX_MAXAT];     /* true values at the run's first pixel, and per pixel */
+    float ux[8], uy[8], vx[8], vy[8];   /* derivatives of the coordinates, for the mip level */
+    DWORD Z; int dZ; float fz, fdz, fw, fdw;
+    /* ---- work space */
+    DWORD bufs[24][RXN + 8]; int nb; BYTE m[RXN + 8];
+    DWORD kd[RXN], ks[RXN], ktf[RXN], kst[8][RXN], black[RXN]; DWORD kdv, ksv, ktfv, kstv[8]; int kdn, ksn;
+} RXRS;
+void rx_ras_begin(RXRS *r);                                   /* after the state was filled in: derived values */
+void rx_tri(RXRS *r, const RXV *a, const RXV *b, const RXV *c);
+int  rx_rect(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXV *d);                    /* abc and its neighbour as one upright rectangle: 1 done */
+void rx_line(RXRS *r, const RXV *a, const RXV *b);
+void rx_point(RXRS *r, const RXV *a, float size);
+void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st);  /* flags: 1 target 2 depth 4 stencil */
+
+/* ---- the objects of both Direct3D versions ------------------------------- */
+/* An interface pointer is a pointer to one of these: vt first.  ref counts
+ * what the program holds, iref what the device holds (a texture that is set). */
+typedef struct RXDEV RXDEV;
+typedef struct RXPRIV { struct RXPRIV *next; GUID id; DWORD size, flags; } RXPRIV;     /* the data follows */
+typedef struct RXOBJ { const void *vt; long ref, iref; int type; RXDEV *dev; RXPRIV *priv; } RXOBJ;
+enum { RXO_D3D, RXO_DEV, RXO_SURF, RXO_TEX, RXO_CUBE, RXO_VB, RXO_IB, RXO_DECL, RXO_VS, RXO_PS, RXO_SBLK, RXO_SWAP, RXO_QUERY };
+typedef struct RXT RXT;
+typedef struct RXSURF {
+    RXOBJ o; RXLEV *l, own; RXOBJ *cont;        /* cont: the texture (or swap chain) it is a part of */
+    RXT *tex; int face, level; DWORD usage, pool; int lockable, locked, ronly, ms; RECT lr;
+    HDC dc; HBITMAP dcb; void *dcm;
+} RXSURF;
+struct RXT { RXOBJ o; RXTEX x; DWORD usage, pool; int w, h, lod, prio; DWORD agf; RXSURF *surf[6][RX_LEVELS]; };
+typedef struct RXBUF { RXOBJ o; BYTE *p; DWORD size, usage, fvf, pool, fmt; int prio, locks; } RXBUF;
+typedef struct RXDECL { RXOBJ o; D3DVERTEXELEMENT9 *e; int n; DWORD fvf; } RXDECL;
+typedef struct { DWORD idx; int on; D3DLIGHT9 l; } RXLIGHT;
+#define RX_LIGHTS 64
+#define RX_TEXS 21                              /* samplers 0-15, displacement, vertex 0-3 */
+typedef struct RXSTATE {
+    DWORD rs[210], tss[8][33], smp[RX_TEXS][14];
+    D3DMATRIX xf[10 + 256];                     /* view, projection, texture 0-7, world 0-255 */
+    D3DMATERIAL9 mat; D3DVIEWPORT9 vp; RECT sc; float clip[6][4];
+    RXT *tex[RX_TEXS]; struct { RXBUF *b; UINT off, stride, freq; } str[16]; RXBUF *ib; UINT ibase;
+    RXDECL *decl; DWORD fvf; RXOBJ *vs, *ps; DWORD vsh, psh;
+    float vc[256][4], pc[224][4]; int vi[16][4], pi[16][4]; BOOL vb[16], pb[16];
+    RXLIGHT lt[RX_LIGHTS]; int nlt;
+} RXSTATE;
+#define RXXF_VIEW 0
+#define RXXF_PROJ 1
+#define RXXF_TEX 2
+#define RXXF_WORLD 10
+typedef struct RXMASK {                         /* what a state block holds */
+    BYTE rs[210], tss[8][33], smp[RX_TEXS][14], xf[10 + 256], tex[RX_TEXS], str[16], clip[6], vc[256], pc[224], vi[16], pi[16], vb[16], pb[16];
+    BYTE mat, vp, sc, ib, decl, vs, ps, lt;
+} RXMASK;
+typedef struct RXSBLK { RXOBJ o; RXSTATE s; RXMASK m; } RXSBLK;
+typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags, interval, effect; RXSURF *bb[4]; DWORD last; } RXSWAP;
+struct RXDEV {
+    RXOBJ o; int ver; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
+    RXSTATE s; RXSBLK *rec;                     /* rec: Begin/EndStateBlock is recording */
+    RXSWAP *sw; RXSURF *rt, *ds, *autods; RXRS r; int dirty, scene;
+    PALETTEENTRY *pals[64]; int curpal; DWORD palx[256], palseq;
+    BYTE *vbuf; DWORD vbufn;                    /* transformed vertices */
+    D3DGAMMARAMP *gamma; int cursor; void *own; /* the front end's */
+};
+/* dxtnl.c */
+typedef struct { const BYTE *p[16]; UINT stride[16], left[16]; } RXSRC;       /* left: bytes there from p on */
+HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *idx, int isz, int basev, UINT minv, UINT nv);
+UINT rx_prim_verts(int prim, UINT count);
+int  rx_minv(const D3DMATRIX *m, D3DMATRIX *o);
+void rx_mmul(D3DMATRIX *o, const D3DMATRIX *a, const D3DMATRIX *b);
+int  rx_fvf_decl(DWORD fvf, D3DVERTEXELEMENT9 *e);            /* elements without the end mark; e: room for 20 */
+UINT rx_fvf_size(DWORD fvf);
+/* dxres.c */
+void *rx_obj(DWORD size, int type, RXDEV *d, const void *vt);          /* ref 1, holds the device */
+ULONG rx_addref(void *o); ULONG rx_release(void *o);
+void rx_bind(RXOBJ **slot, RXOBJ *n);
+HRESULT rx_setpriv(RXOBJ *o, const GUID *g, const void *v, DWORD n, DWORD fl); HRESULT rx_getpriv(RXOBJ *o, const GUID *g, void *v, DWORD *n); HRESULT rx_freepriv(RXOBJ *o, const GUID *g);
+int rx_can_target(DWORD f); int rx_can_texture(DWORD f);
+RXSURF *rx_surf(RXDEV *d, DWORD fmt, UINT w, UINT h, DWORD usage, DWORD pool, int lockable, const void *vt);
+HRESULT rx_tex_new(RXDEV *d, int cube, UINT w, UINT h, UINT n, DWORD usage, DWORD fmt, DWORD pool, const void *vt, RXT **out);
+RXSURF *rx_tex_surf(RXT *t, int face, UINT lv, const void *vt);
+HRESULT rx_lock(RXLEV *l, D3DLOCKED_RECT *o, const RECT *r);
+HRESULT rx_surf_lock(RXSURF *s, D3DLOCKED_RECT *o, const RECT *r, DWORD fl); HRESULT rx_surf_unlock(RXSURF *s);
+HRESULT rx_surf_getdc(RXSURF *s, HDC *dc); HRESULT rx_surf_reldc(RXSURF *s, HDC dc);
+HRESULT rx_blt(RXLEV *d, const RECT *dr, RXLEV *s, const RECT *sr, int filter);
+HRESULT rx_tex_update(RXT *s, RXT *d);
+RXBUF *rx_buf(RXDEV *d, int type, UINT size, DWORD usage, DWORD fvf, DWORD fmt, DWORD pool, const void *vt);
+void rx_state_init(RXDEV *d);
+void rx_rs(RXDEV *d, DWORD n, DWORD v); void rx_tss(RXDEV *d, DWORD s, DWORD n, DWORD v); void rx_smp(RXDEV *d, DWORD s, DWORD n, DWORD v); void rx_tex(RXDEV *d, DWORD s, RXT *t);
+int rx_xfi(DWORD st); HRESULT rx_xf(RXDEV *d, DWORD st, const D3DMATRIX *m, int mul);
+RXLIGHT *rx_light(RXSTATE *s, DWORD ix, int make);
+void rx_mask_type(RXMASK *m, int type); void rx_capture(RXDEV *d, RXSBLK *b); void rx_apply(RXDEV *d, RXSBLK *b);
+void rx_prepare(RXDEV *d);
+HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int indexed, const void *up, UINT upst, const void *uidx, int uisz);
+HRESULT rx_clearcall(RXDEV *d, DWORD n, const D3DRECT *r, DWORD fl, DWORD c, float z, DWORD st);
+HRESULT rx_swap_init(RXDEV *d, RXSWAP *s, D3DPRESENT_PARAMETERS *p, HWND focus, const void *svt); void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w);
+void rx_gamma(const RXIMG *m, const D3DGAMMARAMP *g, HWND w, const RECT *src, const RECT *dst);
+HRESULT rx_dev_init(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *swvt, const void *svt); HRESULT rx_dev_reset(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *svt);
+HRESULT rx_palette(RXDEV *d, UINT n);
+#endif

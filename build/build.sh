@@ -99,6 +99,7 @@ build_component() {
     if [ "$name" = shell ]; then build_shell; return; fi
     if [ "$name" = uni ]; then build_uni; return; fi
     if [ "$name" = kernel ]; then build_kernel; return; fi
+    if [ "$name" = dx ]; then build_dx; return; fi
     [ -f "$dir/sources.mk" ] || { echo "    (skip $name: no sources.mk yet)"; return 0; }
     local SRC="" KIND="exe" LIBS="" GUI="1" OUT="$name" RC=""
     . "$dir/sources.mk"
@@ -315,6 +316,12 @@ build_setup() {
         wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
+        # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
+        wc_cc "src/loader/rexnone.c" >/dev/null
+        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
+            file {"$OBJ/nt31-rexnone.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
+        [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
     fi
 }
 
@@ -406,6 +413,21 @@ build_uni() {
 }
 
 # --------------------------------------------------------------------------
+# REXDX.DLL : DirectX for systems without it (src/dx). x86 only, Open Watcom.
+# Optimised for speed (inner loops); register calling convention inside.
+# --------------------------------------------------------------------------
+build_dx() {
+    [ "$REX_HAVE_WATCOM" = 1 ] || return 0
+    echo "[*] REXDX  (dll)"
+    local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
+    bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
+    rm -f "$BIN/x86/REXDX.dll"
+    wlink SYS nt_dll op quiet op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+        2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
+    [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
+}
+
+# --------------------------------------------------------------------------
 # test: REXTDRV.EXE, the in-guest validation driver (not shipped in bin/).
 # --------------------------------------------------------------------------
 build_test() {
@@ -423,11 +445,18 @@ build_test() {
         name "$OBJ/test/REXPROBE.exe" file {"$OBJ/nt31-rexprobe.obj"} \
         >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "REXPROBE"; }
     say x86 exe "build/obj/test/REXPROBE.exe"
+    # DirectX from any DLL: pictures through Direct3D 9 (compare two runs with tools/dxcmp.py),
+    # sounds through DirectSound (measure the recording with tools/sndcmp.py)
+    for t in d9test dstest; do
+        wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} library "$WATCOM/lib386/nt/directx/dxguid.lib" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
+    done
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest hstest ws2test nctest regset; do
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest; do
         local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
@@ -489,7 +518,7 @@ build_kernel() {
     say test sys "DRVPROBE.SYS"
 }
 
-COMPONENTS="shim core loader setup shell uni kernel"
+COMPONENTS="shim core loader setup shell uni kernel dx"
 
 case "${1:-all}" in
     clean)  rm -rf "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"; echo "cleaned"; exit 0;;

@@ -261,6 +261,8 @@ REXAPI HRESULT WINAPI rex_PathCchCombineEx(LPWSTR out, SIZE_T cch, LPCWSTR a, LP
     }
     return S_OK;
 }
+HANDLE WINAPI rex_CreateWaitableTimerW(LPSECURITY_ATTRIBUTES sa, BOOL manual, LPCWSTR name);                          /* shimapi110.c */
+BOOL WINAPI rex_SetWaitableTimer(HANDLE h, const LARGE_INTEGER *due, LONG period, PVOID fn, PVOID arg, BOOL resume);
 REXAPI HANDLE WINAPI rex_CreateWaitableTimerExW(LPSECURITY_ATTRIBUTES sa, LPCWSTR name, DWORD fl, DWORD acc)
 {
     typedef HANDLE (WINAPI *P)(LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD);
@@ -269,8 +271,7 @@ REXAPI HANDLE WINAPI rex_CreateWaitableTimerExW(LPSECURITY_ATTRIBUTES sa, LPCWST
     (void)acc;
     if (h) return h(sa, name, fl, acc);
     if (w) return w(sa, (fl & 1) != 0 /* CREATE_WAITABLE_TIMER_MANUAL_RESET */, name);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);       /* waitable timers: NT 4 / 98 */
-    return NULL;
+    return rex_CreateWaitableTimerW(sa, (fl & 1) != 0, name);       /* waitable timers: NT 4 / 98, else REXSHIM's */
 }
 REXAPI BOOL WINAPI rex_SetWaitableTimerEx(HANDLE t, const LARGE_INTEGER *due, LONG per, PVOID fn, PVOID arg, PVOID ctx, ULONG tol)
 {
@@ -280,8 +281,7 @@ REXAPI BOOL WINAPI rex_SetWaitableTimerEx(HANDLE t, const LARGE_INTEGER *due, LO
     (void)ctx; (void)tol;
     if (h) return h(t, due, per, fn, arg, ctx, tol);
     if (s) return s(t, due, per, fn, arg, FALSE);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
+    return rex_SetWaitableTimer(t, due, per, fn, arg, FALSE);
 }
 /* ---- fibers ---------------------------------------------------------------
  * The host's where it has them (NT 3.51 SP3+, Windows 98+).  Windows NT 3.1
@@ -547,6 +547,7 @@ REXAPI DWORD WINAPI rex_PssQuerySnapshot(PVOID s, int c, PVOID b, DWORD n)
 { typedef DWORD (WINAPI *P)(PVOID, int, PVOID, DWORD); P h = (P)K13("PssQuerySnapshot");
   if (h) return h(s, c, b, n); return ERROR_NOT_SUPPORTED; }
 
+BOOLEAN WINAPI rex_SystemFunction036(PVOID buf, ULONG len);     /* shimapi4.c */
 /* ---- rpcrt4 ---------------------------------------------------------------- */
 REXAPI LONG WINAPI rex_UuidCreateSequential(GUID *u)
 {
@@ -554,7 +555,7 @@ REXAPI LONG WINAPI rex_UuidCreateSequential(GUID *u)
     P h = (P)host13("RPCRT4.DLL", "UuidCreateSequential");
     P c = (P)host13("RPCRT4.DLL", "UuidCreate");
     typedef BOOLEAN (WINAPI *PR)(PVOID, ULONG);
-    PR rnd = (PR)p13("REXSHIM.DLL", "SystemFunction036");
+    PR rnd = (PR)rex_SystemFunction036;
     if (h) return h(u);
     if (!u) return 1702;                           /* RPC_S_INVALID_ARG */
     if (c && c(u) == 0) return 1824;               /* RPC_S_UUID_LOCAL_ONLY */

@@ -497,6 +497,7 @@ static void ft37(const FILETIME *f, WCHAR *out, int n)
     wsprintfA(a, "%04u-%02u-%02u %02u:%02u UTC", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
     MultiByteToWideChar(CP_ACP, 0, a, -1, out, n);
 }
+DWORD WINAPI rex_CertGetNameStringW(PVOID c, DWORD t, DWORD f, PVOID p, LPWSTR out, DWORD n);      /* shimapi10.c */
 REXAPI BOOL WINAPI rex_CryptUIDlgViewCertificateW(const BYTE *info, BOOL *changed)
 {
     HOST37("CRYPTUI.DLL", CryptUIDlgViewCertificateW, BOOL, (const BYTE *, BOOL *));
@@ -510,7 +511,7 @@ REXAPI BOOL WINAPI rex_CryptUIDlgViewCertificateW(const BYTE *info, BOOL *change
     title = *(LPCWSTR *)(info + 12);
     cc = *(const CERT_CONTEXT **)(info + 16);
     if (!cc || !cc->pCertInfo) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    gns = (P_GNSW)GetProcAddress(GetModuleHandleA("REXSHIM.DLL"), "CertGetNameStringW");
+    gns = (P_GNSW)rex_CertGetNameStringW;
     { P_GNSW hg = (P_GNSW)host37("CRYPT32.DLL", "CertGetNameStringW"); if (hg) gns = hg; }
     subj[0] = iss[0] = 0;
     if (gns) {

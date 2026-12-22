@@ -20,6 +20,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIBS = "/usr/i686-w64-mingw32/lib"
 
 
+# functions with a variable argument list that the import library names @0:
+# cdecl in the SDK headers (WINAPIV), on every Windows
+VARARGS = {"ShellMessageBoxA", "ShellMessageBoxW"}
+
+
 def expected():
     std, cd = {}, set()
     for lib in glob.glob(os.path.join(LIBS, "lib*.a")):
@@ -62,6 +67,8 @@ def main():
             if sym not in have:
                 continue
             n = have[sym]
+            if name in VARARGS and n < 0:
+                continue
             if name in std and n not in std[name]:
                 print("%s: %s is %s, the system's takes %s bytes" % (tag, name, "cdecl" if n < 0 else "stdcall@%d" % n, "/".join(map(str, sorted(std[name])))))
                 bad += 1

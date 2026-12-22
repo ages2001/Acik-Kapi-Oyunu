@@ -3,6 +3,7 @@
 RexCoreInit     RexCoreInit
 RexCoreVersion  RexCoreVersion
 RexTlsEntry     RexTlsEntry
+RexNeedDll      rexc_NeedDll
 GetVersion      rexc_GetVersion
 GetVersionExA   rexc_GetVersionExA
 GetVersionExW   rexc_GetVersionExW

@@ -223,9 +223,11 @@ static LRESULT CALLBACK sta94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
  * rest to the system's (measured on NT 3.1: a Windows Forms Label is an
  * SS_OWNERDRAW static, its text was empty and nothing was drawn). */
 static WNDPROC g_st94[2];
+int rexsh_static_super(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi143.c: SS_NOTIFY, text styles */
 static LRESULT super94(HWND h, UINT m, WPARAM w, LPARAM l, int uni)
 {
-    DWORD t = (DWORD)GetWindowLongA(h, GWL_STYLE) & 0x1F;
+    DWORD t = (DWORD)GetWindowLongA(h, GWL_STYLE) & 0x1F; LRESULT r;
+    if ((m == WM_PAINT || m == WM_NCHITTEST || m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) && rexsh_static_super(h, m, w, l, &r)) return r;
     if (t == 0x0D || (t >= 0x10 && t <= 0x12)) {
         switch (m) {
         case WM_PAINT: paint94(h, t); return 0;
