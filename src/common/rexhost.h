@@ -554,10 +554,10 @@ static int rexh_wndproc(const char *fn)
            !rexl_ncmp(fn, "RegisterClassW") || !rexl_ncmp(fn, "RegisterClassA") ||
            !rexl_ncmp(fn, "RegisterClassExW") || !rexl_ncmp(fn, "RegisterClassExA") ||
            !rexl_ncmp(fn, "GetClassInfoW") || !rexl_ncmp(fn, "GetClassInfoA") ||
-           !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA")) return 1;
+           !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA") ||
+           !rexl_ncmp(fn, "CallWindowProcW") || !rexl_ncmp(fn, "CallWindowProcA")) return 1;        /* (programs have their own procedures' addresses) */
     if (LOBYTE(LOWORD(v)) == 4) return 0;                 /* NT 4.0: the window procedures only */
     return !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
-           !rexl_ncmp(fn, "CallWindowProcW") || !rexl_ncmp(fn, "CallWindowProcA") ||
            !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA") || !rexl_ncmp(fn, "EnableScrollBar");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before

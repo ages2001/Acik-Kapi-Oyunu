@@ -214,6 +214,19 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
 }
 void rexsh_combo_fix(HWND h);
 void rexsh_ownbutton(HWND h);
+/* A progress bar has a frame around its whole length: COMCTL32 gives it
+ * WS_EX_STATICEDGE when it is made.  NT 3.x does not draw that, and nobody could
+ * see how long the bar will get (the setup of PeaZip): WS_BORDER, as for other
+ * controls with such an edge (REXCORE, shimapi25.c). */
+void rexsh_progedge(HWND h)
+{
+    char c[24]; LONG st;
+    if (!nt3_143() || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "msctls_progress32")) return;
+    st = GetWindowLongA(h, GWL_STYLE);
+    if (st & (WS_BORDER | WS_DLGFRAME)) return;
+    SetWindowLongA(h, GWL_STYLE, st | WS_BORDER);
+    SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
 /* REXCORE, after a program created a control or a window with a title bar on NT 3.x */
 void rexsh_textfix(HWND h);
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
@@ -225,6 +238,7 @@ REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL w
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
     if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
     if (!lstrcmpiA(c, "Button")) rexsh_ownbutton(h);                           /* shimapi85.c */
+    rexsh_progedge(h);
     return rex_RexTabFix(h);
 }
 
