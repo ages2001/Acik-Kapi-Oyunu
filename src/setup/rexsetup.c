@@ -189,6 +189,22 @@ static void std_keys(void)
     }
 }
 
+/* The time zones of today's Windows that this system has not in its registry
+ * (NT 3.1 has none at all): Java, .NET, Go and Qt read them there.  With
+ * RetroExtender itself only; REXUNINS takes them out again with it.  Without the
+ * rights for it REXCORE tries again when a program asks (src/shim/shimapi214.c). */
+static void time_zones(const char *instdir)
+{
+    char p[MAX_PATH]; HMODULE m; int (WINAPI *f)(int);
+    rex_path_join(instdir, "REXLDR.EXE", p, MAX_PATH);
+    if (GetFileAttributesA(p) == 0xFFFFFFFFUL) return;
+    rex_path_join(instdir, "REXSHIM.DLL", p, MAX_PATH);
+    m = LoadLibraryA(p); if (!m) return;
+    f = (int (WINAPI *)(int))GetProcAddress(m, "RexTimeZones");
+    if (f) f(1);
+    FreeLibrary(m);
+}
+
 static void apply_packs(const char *instdir, rex_tier_t tier)
 {
     char path[MAX_PATH], ids[1024];
@@ -1453,6 +1469,7 @@ bind:
             logline("FILE", profile);
             fontsub_ui(rex_ini_get(pkg, REX_PROFILE_SECTION, "Env", ""));
             std_keys();
+            time_zones(instdir);
         }
     }
 

@@ -4765,6 +4765,16 @@ GetPrintProcessorDirectoryA              rex_GetPrintProcessorDirectoryA
 # shimapi158.c: the later flags of SetWindowPos
 SetWindowPos                             rex_SetWindowPos
 DeferWindowPos                           rex_DeferWindowPos
+# shimapi214.c: time zones
+RexTimeZones                             rex_RexTimeZones
+# shimapi227.c: modules: GetModuleHandleEx, GetModuleFileName, the loader's names, API sets
+GetModuleFileNameA                       rex_GetModuleFileNameA
+GetModuleFileNameW                       rex_GetModuleFileNameW
+LdrGetDllHandle                          rex_LdrGetDllHandle
+LdrGetDllHandleEx                        rex_LdrGetDllHandleEx
+LdrGetDllFullName                        rex_LdrGetDllFullName
+LdrAddRefDll                             rex_LdrAddRefDll
+ApiSetQueryApiSetPresenceEx              rex_ApiSetQueryApiSetPresenceEx
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

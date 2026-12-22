@@ -113,7 +113,7 @@ REXAPI BOOL WINAPI rex_NeedCurrentDirectoryForExePathW(LPCWSTR name)
     int i;
     if (h) return h(name);
     for (i = 0; name && name[i]; i++) if (name[i] == '\\' || name[i] == '/') return TRUE;
-    return rex_GetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", NULL, 0) == 0;     /* (shimapi221.c: NT 3.1 says 1 for a missing one) */
+    return rex_GetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", NULL, 0) == 0;     /* (an empty one counts as set: shimapi221.c) */
 }
 int n43_dnsname(int type, char *out, int cap);                 /* shimapi43.c */
 /* PathCchSkipRoot, PathCchCombineEx: shimapi203.c */

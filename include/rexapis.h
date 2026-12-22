@@ -1024,6 +1024,10 @@ static const char *const REX_SHIM_APIS[] = {
     "CreateNamedPipeW",
     /* batch 158: the later flags of SetWindowPos */
     "SetWindowPos", "DeferWindowPos",
+    /* batch 214: time zones */
+    "RexTimeZones",
+    /* batch 227: modules: GetModuleHandleEx, GetModuleFileName, the loader's names, API sets */
+    "GetModuleFileNameA", "GetModuleFileNameW", "LdrGetDllHandle", "LdrGetDllHandleEx", "LdrGetDllFullName", "LdrAddRefDll", "ApiSetQueryApiSetPresenceEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

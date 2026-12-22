@@ -42,6 +42,7 @@ REXAPI int WINAPI rex_RexDllDirs(DWORD *def, WCHAR *out, int cap, int one)
     if (out && cap) out[0] = 0;
     if (def) *def = g_def226;
     if (!g_dir226 && !g_one226) return 0;
+    if (!out) return (g_dir226 != NULL) + (g_one226 && *g_one226);
     lock226();
     for (d = one ? NULL : g_dir226; d && out; d = d->next) { L = lstrlenW(d->path); if (k + L + 2 > cap) continue; if (k) out[k++] = ';'; lstrcpyW(out + k, d->path); k += L; n++; }
     if (g_one226 && *g_one226 && out && k + lstrlenW(g_one226) + 2 <= cap) { if (k) out[k++] = ';'; lstrcpyW(out + k, g_one226); n++; }
@@ -140,6 +141,6 @@ REXAPI LONG WINAPI rex_LdrGetDllDirectory(US226 *d)
 {
     DWORD L;
     if (!d) return (LONG)0xC000000DL;
-    L = rex_GetDllDirectoryW(d->max / sizeof(WCHAR), d->s); d->n = (USHORT)((L >= d->max / sizeof(WCHAR) ? L - 1 : L) * sizeof(WCHAR));
+    L = rex_GetDllDirectoryW(d->max / sizeof(WCHAR), d->s); d->n = (USHORT)(L * sizeof(WCHAR));       /* (too small: what it needs) */
     return L >= d->max / sizeof(WCHAR) ? (LONG)0xC0000023L : 0;
 }
