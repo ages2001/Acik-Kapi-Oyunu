@@ -1108,6 +1108,7 @@ REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REF
         HRESULT h2 = rex_RexCoCreateInstance((const GUID *)c, (const GUID *)i, pv);
         if (h2 >= 0) return h2;
         *pv = NULL;
+        if (hr == (HRESULT)0x80040154L) return h2;               /* the class is REXSHIM's: its answer (E_NOINTERFACE ...) */
     }
     return hr;
 }

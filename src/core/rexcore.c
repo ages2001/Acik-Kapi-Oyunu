@@ -4432,9 +4432,9 @@ static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
     }
     if (f) f(w, inst, cls, wide);
 }
-static int is_button(const void *cls, BOOL wide)
+static int is_class(const void *cls, BOOL wide, const char *b)        /* b: small letters */
 {
-    static const char b[] = "button"; int i;
+    int i;
     if (!cls || ((ULONG_PTR)cls >> 16) == 0) return 0;
     for (i = 0; b[i]; i++) if (((wide ? ((const WCHAR *)cls)[i] : ((const char *)cls)[i]) | 0x20) != b[i]) return 0;
     return wide ? !((const WCHAR *)cls)[i] : !((const char *)cls)[i];
@@ -4442,8 +4442,11 @@ static int is_button(const void *cls, BOOL wide)
 static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
 {
     DWORD v = GetVersion();
-    if (is_button(cls, wide)) return st;                /* it has its own frame */
+    if (is_class(cls, wide, "button")) return st;       /* it has its own frame */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return st;
+    /* a size grip (SBS_SIZEGRIP, Windows 95): to NT 3.x a scroll bar of 17
+     * points with two tiny arrows; its size box is what that is */
+    if ((st & 0x0018) == 0x0010 && is_class(cls, wide, "scrollbar")) st ^= 0x0018;       /* SBS_SIZEGRIP -> SBS_SIZEBOX */
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
@@ -5073,6 +5076,7 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
         }
         if (h2 >= 0) return h2;
         *out = NULL;
+        if (hr == (HRESULT)0x80040154L) return h2;                                 /* the class is REXSHIM's: its answer (E_NOINTERFACE ...) */
     }
     return hr;
 }

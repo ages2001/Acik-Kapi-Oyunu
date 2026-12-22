@@ -64,6 +64,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "EnumPrintProcessorsW", FX_NT3 }, { "EnumPrintProcessorsA", FX_NT3 }, { "EnumFormsW", FX_NT3 }, { "EnumFormsA", FX_NT3 },
     { "GetPrinterW", FX_NT3 }, { "GetPrinterA", FX_NT3 }, { "GetPrinterDriverW", FX_NT3 }, { "GetPrinterDriverA", FX_NT3 },
     { "GetPrinterDriverDirectoryW", FX_NT3 }, { "GetPrinterDriverDirectoryA", FX_NT3 }, { "GetPrintProcessorDirectoryW", FX_NT3 }, { "GetPrintProcessorDirectoryA", FX_NT3 },
+    /* a dialog's frame, asked for by its style only (shimapi284.c) */
+    { "AdjustWindowRect", FX_NT3 }, { "AdjustWindowRectEx", FX_NT3 },
+    /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
+    { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
 static int rexfix_system(void)

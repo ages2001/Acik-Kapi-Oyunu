@@ -374,11 +374,16 @@ static int owntext88(HMENU h, UINT item, UINT f, WCHAR *t, int cap)
     sub = GetSubMenu(h, (int)item);
     return rexsh_mi_get(h, sub, sub ? 0 : GetMenuItemID(h, (int)item), NULL, NULL, &own, t, cap) && own ? lstrlenW(t) : 0;
 }
+/* No buffer: how long is the text?  NT 3.x answers 0 (documented since
+ * Windows 95; MFC's CMenu::GetMenuString(CString&) asks this way first -
+ * measured: Media Player Classic wrote its menus anew with nothing but the
+ * shortcuts in them). */
 REXAPI int WINAPI rex88_GetMenuStringW(HMENU h, UINT item, LPWSTR s, int n, UINT f)
 {
-    WCHAR t[256]; int k;
+    WCHAR t[512]; int k;
     bycmd88(&h, &item, &f);
     if ((k = owntext88(h, item, f, t, 256)) != 0) { if (!s || n <= 0) return k; cpyn88(s, t, n); return k < n ? k : n - 1; }
+    if ((!s || n <= 0) && nt3x88()) return GetMenuStringW(h, item, t, 512, f);
     return GetMenuStringW(h, item, s, n, f);
 }
 REXAPI int WINAPI rex88_GetMenuStringA(HMENU h, UINT item, LPSTR s, int n, UINT f)
@@ -386,6 +391,7 @@ REXAPI int WINAPI rex88_GetMenuStringA(HMENU h, UINT item, LPSTR s, int n, UINT 
     WCHAR t[256]; char a[512];
     bycmd88(&h, &item, &f);
     if (owntext88(h, item, f, t, 256) && WideCharToMultiByte(CP_ACP, 0, t, -1, a, sizeof a, NULL, NULL)) { int k = lstrlenA(a); if (!s || n <= 0) return k; { int i; for (i = 0; i < n - 1 && a[i]; i++) s[i] = a[i]; s[i] = 0; } return k < n ? k : n - 1; }
+    if ((!s || n <= 0) && nt3x88()) return GetMenuStringA(h, item, a, sizeof a, f);
     return GetMenuStringA(h, item, s, n, f);
 }
 REXAPI UINT WINAPI rex88_GetMenuState(HMENU h, UINT item, UINT f)

@@ -2115,6 +2115,8 @@ PathCompactPathW                         rex_PathCompactPathW
 DoEnvironmentSubstW                      rex_DoEnvironmentSubstW
 # shimapi142.c: USER32 window, menu, desktop and DPI functions
 AddClipboardFormatListener               rex_AddClipboardFormatListener
+AdjustWindowRect                         rex284_AdjustWindowRect
+AdjustWindowRectEx                       rex284_AdjustWindowRectEx
 AdjustWindowRectExForDpi                 rex_AdjustWindowRectExForDpi
 AreDpiAwarenessContextsEqual             rex_AreDpiAwarenessContextsEqual
 BroadcastSystemMessageA                  rex_BroadcastSystemMessageA
@@ -2310,6 +2312,34 @@ mmioOpenW                                rex_mmioOpenW
 mmioOpenA                                rex_mmioOpenA
 mciSendStringW                           rex_mciSendStringW
 mciSendStringA                           rex_mciSendStringA
+# shimapi282.c: Media Foundation's registration, for MFPLAT.DLL
+RexMfSetup                               rex_RexMfSetup
+# shimapi283.c: the mixer, on the volumes of the devices (NT 3.1)
+mixerGetNumDevs                          rex_mixerGetNumDevs
+mixerGetDevCapsW                         rex_mixerGetDevCapsW
+mixerGetDevCapsA                         rex_mixerGetDevCapsA
+mixerOpen                                rex_mixerOpen
+mixerClose                               rex_mixerClose
+mixerGetID                               rex_mixerGetID
+mixerMessage                             rex_mixerMessage
+mixerGetLineInfoW                        rex_mixerGetLineInfoW
+mixerGetLineInfoA                        rex_mixerGetLineInfoA
+mixerGetLineControlsW                    rex_mixerGetLineControlsW
+mixerGetLineControlsA                    rex_mixerGetLineControlsA
+mixerGetControlDetailsW                  rex_mixerGetControlDetailsW
+mixerGetControlDetailsA                  rex_mixerGetControlDetailsA
+mixerSetControlDetails                   rex_mixerSetControlDetails
+# shimapi285.c: MIDI streams (NT 3.1, 3.5)
+midiStreamOpen                           rex_midiStreamOpen
+midiStreamClose                          rex_midiStreamClose
+midiStreamOut                            rex_midiStreamOut
+midiStreamRestart                        rex_midiStreamRestart
+midiStreamPause                          rex_midiStreamPause
+midiStreamStop                           rex_midiStreamStop
+midiStreamPosition                       rex_midiStreamPosition
+midiStreamProperty                       rex_midiStreamProperty
+midiOutReset                             rex285_midiOutReset
+midiOutClose                             rex285_midiOutClose
 mciSendCommandW                          rex_mciSendCommandW
 mciSendCommandA                          rex_mciSendCommandA
 # batch 165: page setup, menu item places, private data and others
@@ -9065,28 +9095,6 @@ joyConfigChanged                                 rexb_joyConfigChanged
 mciGetDeviceIDFromElementIDA                     rexb_mciGetDeviceIDFromElementIDA
 midiConnect                                      rexb_midiConnect
 midiDisconnect                                   rexb_midiDisconnect
-midiStreamClose                                  rexb_midiStreamClose
-midiStreamOpen                                   rexb_midiStreamOpen
-midiStreamOut                                    rexb_midiStreamOut
-midiStreamPause                                  rexb_midiStreamPause
-midiStreamPosition                               rexb_midiStreamPosition
-midiStreamProperty                               rexb_midiStreamProperty
-midiStreamRestart                                rexb_midiStreamRestart
-midiStreamStop                                   rexb_midiStreamStop
-mixerClose                                       rexb_mixerClose
-mixerGetControlDetailsA                          rexb_mixerGetControlDetailsA
-mixerGetControlDetailsW                          rexb_mixerGetControlDetailsW
-mixerGetDevCapsA                                 rexb_mixerGetDevCapsA
-mixerGetDevCapsW                                 rexb_mixerGetDevCapsW
-mixerGetID                                       rexb_mixerGetID
-mixerGetLineControlsA                            rexb_mixerGetLineControlsA
-mixerGetLineControlsW                            rexb_mixerGetLineControlsW
-mixerGetLineInfoA                                rexb_mixerGetLineInfoA
-mixerGetLineInfoW                                rexb_mixerGetLineInfoW
-mixerGetNumDevs                                  rexb_mixerGetNumDevs
-mixerMessage                                     rexb_mixerMessage
-mixerOpen                                        rexb_mixerOpen
-mixerSetControlDetails                           rexb_mixerSetControlDetails
 mmDrvInstall                                     rexb_mmDrvInstall
 SCardAccessStartedEvent                          rexb_SCardAccessStartedEvent
 SCardAddReaderToGroupA                           rexb_SCardAddReaderToGroupA

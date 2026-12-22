@@ -1,0 +1,270 @@
+wine-mf.patch - Wine 11.0's Media Foundation transforms and media source (dlls/winegstreamer) for REXMF.DLL
+by ages2001; the files stay under the LGPL 2.1 or later
+
+mfplat.c: without the class factory (rxmf.c has the classes); media_source.c: the parser reads the byte
+stream itself when it wants something (rxback.c), without a thread that feeds it.
+
+--- a/media_source.c
++++ b/media_source.c
+@@ -19,6 +19,7 @@
+  */
+ 
+ #include "gst_private.h"
++#include "rxmedia.h"
+ 
+ #include "mfapi.h"
+ #include "mferror.h"
+@@ -200,8 +201,6 @@
+     } state;
+     float rate;
+ 
+-    HANDLE read_thread;
+-    bool read_thread_shutdown;
+ };
+ 
+ static inline struct media_stream *impl_from_IMFMediaStream(IMFMediaStream *iface)
+@@ -877,64 +876,28 @@
+     source_async_commands_Invoke,
+ };
+ 
+-static DWORD CALLBACK read_thread(void *arg)
++/* RetroExtender: the parser asks for what it needs, in the thread that asks it
++ * for something (rxback.c); there is no thread that feeds it. */
++static int read_bytes(void *ctx, LONGLONG offset, void *data, int size)
+ {
+-    struct media_source *source = arg;
+-    IMFByteStream *byte_stream = source->byte_stream;
+-    size_t buffer_size = 4096;
+-    QWORD file_size;
+-    void *data;
++    struct media_source *source = ctx;
++    ULONG ret_size = 0;
++    HRESULT hr;
+ 
+-    if (!(data = malloc(buffer_size)))
++    /* Some IMFByteStreams (including the standard file-based stream) return
++     * an error when reading past the file size. */
++    if (offset >= source->file_size)
+         return 0;
+-
+-    IMFByteStream_GetLength(byte_stream, &file_size);
+-
+-    TRACE("Starting read thread for media source %p.\n", source);
+-
+-    while (!source->read_thread_shutdown)
++    if (size > source->file_size - offset)
++        size = source->file_size - offset;
++    if (SUCCEEDED(hr = IMFByteStream_SetCurrentPosition(source->byte_stream, offset)))
++        hr = IMFByteStream_Read(source->byte_stream, data, size, &ret_size);
++    if (FAILED(hr))
+     {
+-        uint64_t offset;
+-        ULONG ret_size;
+-        uint32_t size;
+-        HRESULT hr;
+-
+-        if (!wg_parser_get_next_read_offset(source->wg_parser, &offset, &size))
+-            continue;
+-
+-        if (offset >= file_size)
+-            size = 0;
+-        else if (offset + size >= file_size)
+-            size = file_size - offset;
+-
+-        /* Some IMFByteStreams (including the standard file-based stream) return
+-         * an error when reading past the file size. */
+-        if (!size)
+-        {
+-            wg_parser_push_data(source->wg_parser, data, 0);
+-            continue;
+-        }
+-
+-        if (!array_reserve(&data, &buffer_size, size, 1))
+-        {
+-            free(data);
+-            return 0;
+-        }
+-
+-        ret_size = 0;
+-
+-        if (SUCCEEDED(hr = IMFByteStream_SetCurrentPosition(byte_stream, offset)))
+-            hr = IMFByteStream_Read(byte_stream, data, size, &ret_size);
+-        if (FAILED(hr))
+-            ERR("Failed to read %u bytes at offset %I64u, hr %#lx.\n", size, offset, hr);
+-        else if (ret_size != size)
+-            ERR("Unexpected short read: requested %u bytes, got %lu.\n", size, ret_size);
+-        wg_parser_push_data(source->wg_parser, SUCCEEDED(hr) ? data : NULL, ret_size);
++        ERR("Failed to read %u bytes at offset %I64d, hr %#lx.\n", size, offset, hr);
++        return -1;
+     }
+-
+-    free(data);
+-    TRACE("Media source is shutting down; exiting.\n");
+-    return 0;
++    return ret_size;
+ }
+ 
+ static HRESULT WINAPI media_stream_QueryInterface(IMFMediaStream *iface, REFIID riid, void **out)
+@@ -1577,9 +1540,6 @@
+ 
+     wg_parser_disconnect(source->wg_parser);
+ 
+-    source->read_thread_shutdown = true;
+-    WaitForSingleObject(source->read_thread, INFINITE);
+-    CloseHandle(source->read_thread);
+ 
+     IMFMediaEventQueue_QueueEventParamVar(source->event_queue, MEError, &GUID_NULL, MF_E_SHUTDOWN, NULL);
+     IMFMediaEventQueue_Shutdown(source->event_queue);
+@@ -1675,7 +1635,7 @@
+     }
+     object->wg_parser = parser;
+ 
+-    object->read_thread = CreateThread(NULL, 0, read_thread, object, 0, NULL);
++    rx_parser_set_reader(parser, read_bytes, object);
+ 
+     object->state = SOURCE_OPENING;
+ 
+@@ -1735,12 +1695,6 @@
+ 
+     if (stream_count != UINT_MAX)
+         wg_parser_disconnect(object->wg_parser);
+-    if (object->read_thread)
+-    {
+-        object->read_thread_shutdown = true;
+-        WaitForSingleObject(object->read_thread, INFINITE);
+-        CloseHandle(object->read_thread);
+-    }
+     if (object->wg_parser)
+         wg_parser_destroy(object->wg_parser);
+     if (object->async_commands_queue)
+--- a/mfplat.c
++++ b/mfplat.c
+@@ -44,127 +44,7 @@
+ DEFINE_MEDIATYPE_GUID(MFVideoFormat_ABGR32,D3DFMT_A8B8G8R8);
+ DEFINE_GUID(MEDIASUBTYPE_WMV_Unknown, 0x7ce12ca9,0xbfbf,0x43d9,0x9d,0x00,0x82,0xb8,0xed,0x54,0x31,0x6b);
+ 
+-struct class_factory
+-{
+-    IClassFactory IClassFactory_iface;
+-    LONG refcount;
+-    HRESULT (*create_instance)(REFIID riid, void **obj);
+-};
+-
+-static struct class_factory *impl_from_IClassFactory(IClassFactory *iface)
+-{
+-    return CONTAINING_RECORD(iface, struct class_factory, IClassFactory_iface);
+-}
+-
+-static HRESULT WINAPI class_factory_QueryInterface(IClassFactory *iface, REFIID riid, void **obj)
+-{
+-    TRACE("%p, %s, %p.\n", iface, debugstr_guid(riid), obj);
+-
+-    if (IsEqualGUID(riid, &IID_IClassFactory) ||
+-            IsEqualGUID(riid, &IID_IUnknown))
+-    {
+-        *obj = iface;
+-        IClassFactory_AddRef(iface);
+-        return S_OK;
+-    }
+-
+-    WARN("%s is not supported.\n", debugstr_guid(riid));
+-    *obj = NULL;
+-    return E_NOINTERFACE;
+-}
+-
+-static ULONG WINAPI class_factory_AddRef(IClassFactory *iface)
+-{
+-    struct class_factory *factory = impl_from_IClassFactory(iface);
+-    return InterlockedIncrement(&factory->refcount);
+-}
+-
+-static ULONG WINAPI class_factory_Release(IClassFactory *iface)
+-{
+-    struct class_factory *factory = impl_from_IClassFactory(iface);
+-    ULONG refcount = InterlockedDecrement(&factory->refcount);
+-
+-    if (!refcount)
+-        free(factory);
+-
+-    return refcount;
+-}
+-
+-static HRESULT WINAPI class_factory_CreateInstance(IClassFactory *iface, IUnknown *outer, REFIID riid, void **obj)
+-{
+-    struct class_factory *factory = impl_from_IClassFactory(iface);
+-
+-    TRACE("%p, %p, %s, %p.\n", iface, outer, debugstr_guid(riid), obj);
+-
+-    if (outer)
+-    {
+-        *obj = NULL;
+-        return CLASS_E_NOAGGREGATION;
+-    }
+-
+-    return factory->create_instance(riid, obj);
+-}
+-
+-static HRESULT WINAPI class_factory_LockServer(IClassFactory *iface, BOOL dolock)
+-{
+-    TRACE("%p, %d.\n", iface, dolock);
+-    return S_OK;
+-}
+-
+-static const IClassFactoryVtbl class_factory_vtbl =
+-{
+-    class_factory_QueryInterface,
+-    class_factory_AddRef,
+-    class_factory_Release,
+-    class_factory_CreateInstance,
+-    class_factory_LockServer,
+-};
+-
+-static const GUID CLSID_GStreamerByteStreamHandler = {0x317df618, 0x5e5a, 0x468a, {0x9f, 0x15, 0xd8, 0x27, 0xa9, 0xa0, 0x81, 0x62}};
+-static const GUID CLSID_wg_video_processor = {0xd527607f,0x89cb,0x4e94,{0x95,0x71,0xbc,0xfe,0x62,0x17,0x56,0x13}};
+-static const GUID CLSID_wg_aac_decoder = {0xe7889a8a,0x2083,0x4844,{0x83,0x70,0x5e,0xe3,0x49,0xb1,0x45,0x03}};
+-static const GUID CLSID_wg_h264_decoder = {0x1f1e273d,0x12c0,0x4b3a,{0x8e,0x9b,0x19,0x33,0xc2,0x49,0x8a,0xea}};
+-static const GUID CLSID_wg_h264_encoder = {0x6c34de69,0x4670,0x46cd,{0x8c,0xb4,0x1f,0x2f,0xa1,0xdf,0xfb,0x65}};
+-
+-static const struct class_object
+-{
+-    const GUID *clsid;
+-    HRESULT (*create_instance)(REFIID riid, void **obj);
+-}
+-class_objects[] =
+-{
+-    { &CLSID_wg_video_processor, &video_processor_create },
+-    { &CLSID_GStreamerByteStreamHandler, &gstreamer_byte_stream_handler_create },
+-    { &CLSID_wg_aac_decoder, &aac_decoder_create },
+-    { &CLSID_wg_h264_decoder, &h264_decoder_create },
+-    { &CLSID_wg_h264_encoder, &h264_encoder_create },
+-};
+-
+-HRESULT mfplat_get_class_object(REFCLSID rclsid, REFIID riid, void **obj)
+-{
+-    struct class_factory *factory;
+-    unsigned int i;
+-    HRESULT hr;
+-
+-    for (i = 0; i < ARRAY_SIZE(class_objects); ++i)
+-    {
+-        if (IsEqualGUID(class_objects[i].clsid, rclsid))
+-        {
+-            if (!(factory = malloc(sizeof(*factory))))
+-                return E_OUTOFMEMORY;
+-
+-            factory->IClassFactory_iface.lpVtbl = &class_factory_vtbl;
+-            factory->refcount = 1;
+-            factory->create_instance = class_objects[i].create_instance;
+-
+-            hr = IClassFactory_QueryInterface(&factory->IClassFactory_iface, riid, obj);
+-            IClassFactory_Release(&factory->IClassFactory_iface);
+-            return hr;
+-        }
+-    }
+-
+-    return CLASS_E_CLASSNOTAVAILABLE;
+-}
++/* (RetroExtender: the classes are in rxmf.c) */
+ 
+ static const struct
+ {

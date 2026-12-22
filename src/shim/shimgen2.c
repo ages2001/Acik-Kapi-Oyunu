@@ -4385,28 +4385,6 @@ UINT WINAPI rexb_joyConfigChanged(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOT
 DWORD WINAPI rexb_mciGetDeviceIDFromElementIDA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_mciGetDeviceIDFromElementIDA); return 0; }
 UINT WINAPI rexb_midiConnect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 UINT WINAPI rexb_midiDisconnect(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamClose(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamOpen(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamOut(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamPause(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamPosition(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamProperty(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamRestart(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_midiStreamStop(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerClose(DWORD a0) { (void)a0; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetControlDetailsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetControlDetailsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetDevCapsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetDevCapsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetID(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetLineControlsA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetLineControlsW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetLineInfoA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerGetLineInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-DWORD WINAPI rexb_mixerGetNumDevs(void) { rexsh_ni((const void *)rexb_mixerGetNumDevs); return 0; }
-DWORD WINAPI rexb_mixerMessage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_mixerMessage); return 0; }
-UINT WINAPI rexb_mixerOpen(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return 8 /* MMSYSERR_NOTSUPPORTED */; }
-UINT WINAPI rexb_mixerSetControlDetails(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 8 /* MMSYSERR_NOTSUPPORTED */; }
 DWORD WINAPI rexb_mmDrvInstall(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_mmDrvInstall); return 0; }
 /* ---- winscard.dll ---- */
 PVOID WINAPI rexb_SCardAccessStartedEvent(void) { rexsh_ni((const void *)rexb_SCardAccessStartedEvent); return NULL; }

@@ -5,7 +5,124 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
 
 --- a/renderer.c
 +++ b/renderer.c
-@@ -483,6 +483,9 @@
+@@ -20,6 +20,7 @@
+ 
+ #define COBJMACROS
+ #include "wine/strmbase.h"
++#include "wine/list.h"
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(quartz);
+@@ -334,6 +335,60 @@
+     return S_OK;
+ }
+ 
++/* RetroExtender: IVideoFrameStep.  A paused renderer that shows a picture
++ * takes the next ones, each at once and without the clock, until the wanted
++ * number is reached.  The filter graph (QUARTZ.DLL) asks for it and is told
++ * the time of the picture that is there then. */
++struct rx_step
++{
++    struct list entry;
++    struct strmbase_renderer *filter;
++    HANDLE event;               /* the picture may go: there are more to be shown */
++    LONG count;                 /* pictures still to come */
++    void (*done)(void *arg, REFERENCE_TIME time, BOOL cancelled);
++    void *arg;
++};
++static struct list rx_steps = LIST_INIT(rx_steps);
++static CRITICAL_SECTION rx_step_cs;
++static CRITICAL_SECTION_DEBUG rx_step_cs_debug =
++{
++    0, 0, &rx_step_cs,
++    { &rx_step_cs_debug.ProcessLocksList, &rx_step_cs_debug.ProcessLocksList },
++    0, 0, { (DWORD_PTR)(__FILE__ ": rx_step_cs") }
++};
++static CRITICAL_SECTION rx_step_cs = { &rx_step_cs_debug, -1, 0, 0, 0, 0 };
++
++static struct rx_step *rx_step_find(const struct strmbase_renderer *filter, const IBaseFilter *iface)
++{
++    struct rx_step *step, *found = NULL;
++
++    EnterCriticalSection(&rx_step_cs);
++    LIST_FOR_EACH_ENTRY(step, &rx_steps, struct rx_step, entry)
++        if (step->filter == filter || (iface && &step->filter->filter.IBaseFilter_iface == iface)) { found = step; break; }
++    LeaveCriticalSection(&rx_step_cs);
++    return found;
++}
++
++/* frames > 0: that many pictures more; 0: no further ones; -1: can it do that?
++ * FALSE: not a renderer of this kind, or nothing is connected to it. */
++BOOL rx_renderer_step(IBaseFilter *iface, LONG frames, void (*done)(void *, REFERENCE_TIME, BOOL), void *arg)
++{
++    struct rx_step *step = rx_step_find(NULL, iface);
++
++    if (!step || !step->filter->sink.pin.peer)
++        return FALSE;
++    if (frames > 0)
++    {
++        step->done = done;
++        step->arg = arg;
++        InterlockedExchange(&step->count, frames);
++        SetEvent(step->event);
++    }
++    else if (!frames && InterlockedExchange(&step->count, 0) > 0 && step->done)
++        step->done(step->arg, -1, TRUE);
++    return TRUE;
++}
++
+ static HRESULT WINAPI BaseRenderer_Receive(struct strmbase_sink *pin, IMediaSample *sample)
+ {
+     struct strmbase_renderer *filter = impl_from_IPin(&pin->pin.IPin_iface);
+@@ -368,7 +423,9 @@
+ 
+     if (state == State_Paused)
+     {
+-        HANDLE events[2] = {filter->run_event, filter->flush_event};
++        HANDLE events[3] = {filter->run_event, filter->flush_event};
++        struct rx_step *step = rx_step_find(filter, NULL);
++        DWORD ret = WAIT_FAILED;
+ 
+         filter->current_sample = sample;
+ 
+@@ -376,10 +433,21 @@
+ 
+         SetEvent(filter->state_event);
+         LeaveCriticalSection(&filter->filter.stream_cs);
+-        WaitForMultipleObjects(2, events, FALSE, INFINITE);
++        if (step)
++        {
++            events[2] = step->event;
++            if (step->count > 0 && !InterlockedDecrement(&step->count) && step->done)
++                step->done(step->arg, need_wait ? start : -1, FALSE);
++            if (step->count > 0)
++                ret = WAIT_OBJECT_0 + 2;
++        }
++        if (ret == WAIT_FAILED)
++            ret = WaitForMultipleObjects(step ? 3 : 2, events, FALSE, INFINITE);
+         EnterCriticalSection(&filter->filter.stream_cs);
+ 
+         filter->current_sample = NULL;
++        if (ret == WAIT_OBJECT_0 + 2)           /* the next picture takes its place */
++            return hr;
+     }
+ 
+     if (need_wait)
+@@ -445,10 +513,13 @@
+ static HRESULT sink_eos(struct strmbase_sink *iface)
+ {
+     struct strmbase_renderer *filter = impl_from_IPin(&iface->pin.IPin_iface);
++    struct rx_step *step = rx_step_find(filter, NULL);
+     IFilterGraph *graph = filter->filter.graph;
+     IMediaEventSink *event_sink;
+ 
+     filter->eos = TRUE;
++    if (step && InterlockedExchange(&step->count, 0) > 0 && step->done)
++        step->done(step->arg, -1, FALSE);       /* (no more pictures to go on to) */
+ 
+     if (filter->filter.state == State_Running && graph
+             && SUCCEEDED(IFilterGraph_QueryInterface(graph,
+@@ -483,6 +554,9 @@
      reset_qos(filter);
      strmbase_passthrough_invalidate_time(&filter->passthrough);
      ResetEvent(filter->flush_event);
@@ -15,3 +132,43 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
  
      LeaveCriticalSection(&filter->filter.stream_cs);
      return S_OK;
+@@ -569,6 +643,16 @@
+ 
+ void strmbase_renderer_cleanup(struct strmbase_renderer *filter)
+ {
++    struct rx_step *step = rx_step_find(filter, NULL);
++
++    if (step)
++    {
++        EnterCriticalSection(&rx_step_cs);
++        list_remove(&step->entry);
++        LeaveCriticalSection(&rx_step_cs);
++        CloseHandle(step->event);
++        free(step);
++    }
+     if (filter->sink.pin.peer)
+         IPin_Disconnect(filter->sink.pin.peer);
+     IPin_Disconnect(&filter->sink.pin.IPin_iface);
+@@ -586,6 +670,8 @@
+ void strmbase_renderer_init(struct strmbase_renderer *filter, IUnknown *outer,
+         const CLSID *clsid, const WCHAR *sink_name, const struct strmbase_renderer_ops *ops)
+ {
++    struct rx_step *step;
++
+     memset(filter, 0, sizeof(*filter));
+     strmbase_filter_init(&filter->filter, outer, clsid, &filter_ops);
+     strmbase_passthrough_init(&filter->passthrough, (IUnknown *)&filter->filter.IBaseFilter_iface);
+@@ -600,4 +686,13 @@
+     filter->advise_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+     filter->run_event = CreateEventW(NULL, TRUE, FALSE, NULL);
+     filter->flush_event = CreateEventW(NULL, TRUE, TRUE, NULL);
++
++    if ((step = calloc(1, sizeof(*step))))
++    {
++        step->filter = filter;
++        step->event = CreateEventW(NULL, FALSE, FALSE, NULL);
++        EnterCriticalSection(&rx_step_cs);
++        list_add_tail(&rx_steps, &step->entry);
++        LeaveCriticalSection(&rx_step_cs);
++    }
+ }

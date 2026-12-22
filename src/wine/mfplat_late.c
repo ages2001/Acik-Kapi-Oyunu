@@ -7,6 +7,9 @@
 #include <windef.h>
 #include <winbase.h>
 #include <winerror.h>
+#include <string.h>
+#include <objidl.h>
+#include <oaidl.h>
 
 LONG WINAPI BCryptGenRandom(void *alg, UCHAR *buf, ULONG n, ULONG flags)
 {
@@ -31,4 +34,22 @@ HRESULT WINAPI PathCchAppend(WCHAR *path, SIZE_T cch, const WCHAR *more)
     if (n && path[n - 1] != '\\') path[n++] = '\\';
     lstrcpyW(path + n, more);
     return S_OK;
+}
+
+/* the transforms and sources are registered before somebody looks for them (REXSHIM, src/shim/shimapi282.c) */
+void rx_setup(void)
+{
+    static LONG once; HMODULE m; void (WINAPI *f)(void);
+    if (InterlockedExchange(&once, 1)) return;
+    m = LoadLibraryA("REXSHIM.DLL");
+    f = m ? (void *)GetProcAddress(m, "RexMfSetup") : NULL;
+    if (f) f();
+}
+
+/* PROPSYS.DLL's: the bytes of a byte vector or array */
+HRESULT WINAPI PropVariantToBuffer(const PROPVARIANT *v, void *out, UINT n)
+{
+    if (v->vt == (VT_VECTOR | VT_UI1)) { if (n > v->caub.cElems) return E_FAIL; memcpy(out, v->caub.pElems, n); return S_OK; }
+    if (v->vt == (VT_ARRAY | VT_UI1) && v->parray && v->parray->cDims == 1) { if (n > v->parray->rgsabound[0].cElements) return E_FAIL; memcpy(out, v->parray->pvData, n); return S_OK; }
+    return E_INVALIDARG;
 }

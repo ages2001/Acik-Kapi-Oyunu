@@ -1,0 +1,30 @@
+/* rexmf.rc - REXMF.DLL: version
+   by ages2001 */
+#include <windows.h>
+
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004L
+FILETYPE 0x2L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904E4"
+        BEGIN
+            VALUE "CompanyName", "ages2001"
+            VALUE "FileDescription", "RetroExtender: Media Foundation transforms and sources (Wine)"
+            VALUE "FileVersion", "1.0"
+            VALUE "InternalName", "REXMF"
+            VALUE "LegalCopyright", "GPL 2.0; Wine: LGPL 2.1 or later"
+            VALUE "OriginalFilename", "REXMF.DLL"
+            VALUE "ProductName", "RetroExtender"
+            VALUE "ProductVersion", "1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1252
+    END
+END
+
