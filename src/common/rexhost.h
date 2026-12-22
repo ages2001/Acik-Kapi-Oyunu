@@ -134,7 +134,7 @@ static int rexh_text(const char *fn)
 {
     static int old = -1; DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (!lstrcmpA(fn, "SendMessageA") || !lstrcmpA(fn, "SendMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (!lstrcmpA(fn, "SendMessageA") || !lstrcmpA(fn, "SendMessageW") || !lstrcmpA(fn, "SendDlgItemMessageA") || !lstrcmpA(fn, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
     if (lstrcmpA(fn, "DrawTextA") && lstrcmpA(fn, "DrawTextW")) return 0;
     if (old < 0) {
         HDC dc = CreateCompatibleDC(NULL); RECT r; char a[8];
@@ -441,6 +441,7 @@ static int rexh_wndproc(const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !lstrcmpA(fn, "SetWindowLongW") || !lstrcmpA(fn, "SetWindowLongA") ||
+           !lstrcmpA(fn, "GetWindowLongW") || !lstrcmpA(fn, "GetWindowLongA") ||
            !lstrcmpA(fn, "SetClassLongW") || !lstrcmpA(fn, "SetClassLongA") ||
            !lstrcmpA(fn, "RegisterClassW") || !lstrcmpA(fn, "RegisterClassA") ||
            !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA") ||
@@ -491,7 +492,11 @@ static int rexh_img(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;   /* NT 4.0 - XP: PNG icon images */
-    return !lstrcmpA(fn, "LoadImageA") || !lstrcmpA(fn, "LoadImageW") || !lstrcmpA(fn, "LoadIconA") || !lstrcmpA(fn, "LoadIconW") || !lstrcmpA(fn, "CreateIconFromResourceEx");
+    return !lstrcmpA(fn, "LoadImageA") || !lstrcmpA(fn, "LoadImageW") || !lstrcmpA(fn, "LoadIconA") || !lstrcmpA(fn, "LoadIconW") || !lstrcmpA(fn, "CreateIconFromResourceEx") || !lstrcmpA(fn, "CreateIconFromResource") ||
+           /* icons of any size and with alpha before Windows XP (shimapi146.c) */
+           !lstrcmpA(fn, "GetIconInfo") || !lstrcmpA(fn, "DestroyIcon") || !lstrcmpA(fn, "CopyIcon") || !lstrcmpA(fn, "CreateIconIndirect") ||
+           !lstrcmpA(fn, "DrawIcon") || !lstrcmpA(fn, "DrawIconEx") || !lstrcmpA(fn, "CopyImage") ||
+           (LOBYTE(LOWORD(v)) == 3 && (!lstrcmpA(fn, "ExtractIconA") || !lstrcmpA(fn, "ExtractIconW")));
 }
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle

@@ -1,0 +1,73 @@
+/*
+ * shimapi145.c - RetroExtender shim, batch 145: the Windows 95 colours of
+ *                dialogs and controls on Windows NT 3.x
+ * by ages2001
+ *
+ * A dialog of a program marked for Windows 4.0 or later has the colour of a
+ * push button's face since Windows 95 / NT 4.0 (DS_3DLOOK, which the system
+ * adds by itself for such programs), and so have the labels, check boxes,
+ * group boxes, read-only and disabled edit fields on it.  Programs rely on
+ * it: they give a rich text box or a tab control the same colour so that it
+ * disappears in the dialog.  Windows NT 3.x answers WM_CTLCOLORDLG / STATIC /
+ * BTN with white (COLOR_WINDOW), and those parts stood on it as grey blocks -
+ * Rufus's About window, the strip beside GPU-Z's tabs.
+ *
+ * On NT 3.x, for a program whose own subsystem version is 4.0 or later (the
+ * patcher keeps it in the header's reserved field when it lowers the number,
+ * rexpe_lower_subsystem), the default answers are Windows 95's:
+ *   - in the relay before the program's dialog procedure (shimapi25.c), when
+ *     that procedure gives no brush of its own;
+ *   - in DefWindowProc (shimapi80.c) for controls on other windows.
+ * A read-only or disabled edit field asks with WM_CTLCOLOREDIT on NT 3.x and
+ * with WM_CTLCOLORSTATIC on later systems: the program is asked that way.
+ *
+ * GetWindowLong / SetWindowLong with DWL_DLGPROC: a dialog's procedure is the
+ * relay there; programs that exchange their dialog procedure (ATL does with
+ * every dialog) get and set the one behind it (rexsh_dlgproc, shimapi25.c),
+ * so the relay stays in front.
+ */
+#include <windows.h>
+#include "rex.h"
+#include "shimhost.h"
+
+#define REXAPI
+HBRUSH WINAPI rex_GetSysColorBrush(int i);                                    /* shimapi11.c */
+int rexsh_dlgproc(HWND h, LONG set, int doset, LONG *old);                    /* shimapi25.c */
+
+static int nt3x145(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
+
+/* a program made for Windows 4.0 or later, on NT 3.x */
+int rexsh_app40(void)
+{
+    static int is = -1;
+    if (is < 0) {
+        const BYTE *b = (const BYTE *)GetModuleHandleA(NULL); int r = 0;
+        if (nt3x145() && b && *(const WORD *)b == IMAGE_DOS_SIGNATURE) {
+            const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+            const BYTE *o = (const BYTE *)&nt->OptionalHeader;
+            r = nt->Signature == IMAGE_NT_SIGNATURE && (*(const DWORD *)(o + 52) >> 16) >= 4;        /* (the original version, see rexpe.c) */
+        }
+        is = r;
+    }
+    return is;
+}
+/* the edit field that asks with WM_CTLCOLOREDIT is one Windows 95 calls static */
+int rexsh_edit_static(HWND c)
+{
+    char n[16];
+    if (!c || !IsWindow(c)) return 0;
+    if (!IsWindowEnabled(c)) return 1;
+    return (GetWindowLongA(c, GWL_STYLE) & ES_READONLY) && GetClassNameA(c, n, sizeof n) && !lstrcmpiA(n, "Edit");
+}
+/* the default colours for a WM_CTLCOLORxxx: the brush, or NULL (leave it to the system) */
+HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl)
+{
+    if (m < WM_CTLCOLORMSGBOX || m > WM_CTLCOLORSTATIC || !dc || !rexsh_app40()) return NULL;
+    if (m == WM_CTLCOLORLISTBOX || m == WM_CTLCOLORSCROLLBAR || (m == WM_CTLCOLOREDIT && !rexsh_edit_static(ctl))) return NULL;
+    SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
+    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    return rex_GetSysColorBrush(COLOR_BTNFACE);
+}
+
+REXAPI LONG WINAPI rex_GetWindowLongW(HWND h, int i) { LONG v; if (i == 4 && rexsh_dlgproc(h, 0, 0, &v)) return v; return GetWindowLongW(h, i); }
+REXAPI LONG WINAPI rex_GetWindowLongA(HWND h, int i) { LONG v; if (i == 4 && rexsh_dlgproc(h, 0, 0, &v)) return v; return GetWindowLongA(h, i); }

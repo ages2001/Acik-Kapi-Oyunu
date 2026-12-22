@@ -439,6 +439,7 @@ static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
 }
 int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74.c: STM_SETIMAGE on NT 3.x */
 int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   /* shimapi84.c: UTF-8 into RichEdit */
+int rexsh_settextex(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r);          /* shimapi84.c: ... and set as such */
 int rexsh_rebar(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *out);      /* shimapi89.c: Vista's REBARBANDINFO */
 static void msgtrace22(HWND h, UINT m, WPARAM w);
 static void msgtrace22n(HWND h, UINT m, LPARAM l);
@@ -493,6 +494,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
+    if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
@@ -553,6 +555,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
+    if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
@@ -563,13 +566,18 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 
+/* the same for a dialog's control: a picture set with
+ * SendDlgItemMessage(STM_SETIMAGE) is as usual as one with SendMessage */
+REXAPI LRESULT WINAPI rex_SendDlgItemMessageA(HWND d, int id, UINT m, WPARAM w, LPARAM l) { HWND c = GetDlgItem(d, id); return c ? rex_SendMessageA(c, m, w, l) : 0; }
+REXAPI LRESULT WINAPI rex_SendDlgItemMessageW(HWND d, int id, UINT m, WPARAM w, LPARAM l) { HWND c = GetDlgItem(d, id); return c ? rex_SendMessageW(c, m, w, l) : 0; }
+
 /* Is `name` one of this file's functions that must replace the system's own
  * on this host?  (rexh_text() in rexhost.h mirrors this for install time.) */
 int rexsh_text_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (!lstrcmpA(name, "SendMessageA") || !lstrcmpA(name, "SendMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (!lstrcmpA(name, "SendMessageA") || !lstrcmpA(name, "SendMessageW") || !lstrcmpA(name, "SendDlgItemMessageA") || !lstrcmpA(name, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
     if (!lstrcmpA(name, "DrawTextA") || !lstrcmpA(name, "DrawTextW")) return oldtext22();
     return 0;
 }

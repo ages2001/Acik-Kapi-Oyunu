@@ -956,7 +956,20 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
 W3("USER32.DLL", FrameRect)
 W2("USER32.DLL", InvertRect)
 W2("USER32.DLL", DrawFocusRect)
-W4("USER32.DLL", DrawIcon)
+/* DrawIcon: an icon with alpha is blended (shimapi146.c, shimapi12.c) */
+BOOL WINAPI rex_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int cy, UINT step, HBRUSH bg, UINT fl);
+int rexsh_icon_kept(HICON h);
+REXAPI BOOL WINAPI rex_DrawIcon(HDC dc, int x, int y, HICON h)
+{
+    static FARPROC f; RX17_DIB *d; BOOL r;
+    if (rexsh_icon_kept(h)) return rex_DrawIconEx(dc, x, y, h, 0, 0, 0, NULL, 3 | 8 /* DI_NORMAL | DI_DEFAULTSIZE */);
+    if (!f) f = U17("DrawIcon");
+    if (!f) return FALSE;
+    d = pre17(dc, NULL);
+    r = ((BOOL (WINAPI *)(HDC, int, int, HICON))f)(dc, x, y, h);
+    post17(d);
+    return r;
+}
 /* DrawTextA / DrawTextW: shimapi22.c (they also lay out the Windows 95 format bits) */
 W8("USER32.DLL", TabbedTextOutA)
 W8("USER32.DLL", TabbedTextOutW)

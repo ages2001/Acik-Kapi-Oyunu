@@ -636,6 +636,14 @@ static const char *const REX_SHIM_APIS[] = {
     "CryptContextAddRef", "CryptGetProvParam", "CryptSetProvParam", "CryptEnumProvidersA", "CryptEnumProvidersW", "CryptEnumProviderTypesA", "CryptEnumProviderTypesW", "CryptGetDefaultProviderA", "CryptGetDefaultProviderW", "CryptHashSessionKey", "CryptSignHashA", "CryptVerifySignatureW", "CryptGenKey", "CryptDeriveKey", "CryptImportKey", "CryptExportKey", "CryptGetUserKey", "CryptDuplicateKey", "CryptGetKeyParam", "CryptSetKeyParam", "CryptEncrypt", "CryptDecrypt", "ImageGetCertificateHeader", "ImageGetCertificateData", "ImageEnumerateCertificates", "ImageAddCertificate", "ImageRemoveCertificate", "RtlGUIDFromString", "A_SHAInit", "A_SHAUpdate", "A_SHAFinal", "MD4Init", "MD4Update", "MD4Final",
     /* batch 144: CryptoAPI with keys, WinVerifyTrust */
     "WinVerifyTrust",
+    /* batch 145: Windows 95's dialog colours on NT 3.x */
+    "GetWindowLongA", "GetWindowLongW",
+    /* batch 146: icons with an alpha channel before Windows XP */
+    "GetIconInfo", "DestroyIcon", "CopyIcon", "CreateIconIndirect",
+    /* batch 146: icons as they are: size and alpha */
+    "CreateIconFromResource", "ExtractIconA", "ExtractIconW",
+    /* batch 22: SendDlgItemMessage as SendMessage */
+    "SendDlgItemMessageA", "SendDlgItemMessageW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -199,6 +199,7 @@ REXAPI BOOL WINAPI rex_GetClassInfoExA(HINSTANCE hi, LPCSTR cls, BYTE *wc)
     return TRUE;
 }
 HICON rexsh_png_icon(const BYTE *b, DWORD n, BOOL icon, int cx, int cy);   /* shimapi41.c */
+int rexsh_icon_table(void);                                                /* shimapi146.c */
 REXAPI HICON WINAPI rex_CreateIconFromResourceEx(PBYTE bits, DWORD cb, BOOL icon, DWORD ver, int cx, int cy, UINT fl)
 {
     typedef HICON (WINAPI *P)(PBYTE, DWORD, BOOL, DWORD, int, int, UINT);
@@ -211,10 +212,28 @@ REXAPI HICON WINAPI rex_CreateIconFromResourceEx(PBYTE bits, DWORD cb, BOOL icon
         DWORD v = GetVersion();
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) return rexsh_png_icon(bits, cb, icon, cx, cy);
     }
+    if (bits && icon && rexsh_icon_table()) {          /* NT 3.1: every size and depth (shimapi146.c) */
+        HICON r;
+        if (fl & 0x40 /* LR_DEFAULTSIZE */) { if (!cx) cx = GetSystemMetrics(SM_CXICON); if (!cy) cy = GetSystemMetrics(SM_CYICON); }
+        r = rexsh_png_icon(bits, cb, icon, cx, cy);
+        if (r) return r;
+    }
     if (n) return n(bits, cb, icon, ver, cx, cy, fl);
     if (o) return o(bits, cb, icon, ver);             /* the image's own size: no scaling on these systems */
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
     return NULL;
+}
+
+/* CreateIconFromResource: the default size (NT 3.x: 32-bit and PNG images too) */
+REXAPI HICON WINAPI rex_CreateIconFromResource(PBYTE bits, DWORD cb, BOOL icon, DWORD ver)
+{
+    typedef HICON (WINAPI *P0)(PBYTE, DWORD, BOOL, DWORD);
+    P0 o = (P0)host19("USER32.DLL", "CreateIconFromResource");
+    if (bits && cb >= 8 && (!memcmp(bits, "\x89PNG", 4) || (icon && rexsh_icon_table()))) {
+        HICON r = rex_CreateIconFromResourceEx(bits, cb, icon, ver, 0, 0, 0x40 /* LR_DEFAULTSIZE */);
+        if (r) return r;
+    }
+    return o ? o(bits, cb, icon, ver) : NULL;
 }
 
 /* ======================================================================== */

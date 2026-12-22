@@ -2325,6 +2325,21 @@ MD4Update                                rex_MD4Update
 MD4Final                                 rex_MD4Final
 # shimapi144.c: CryptoAPI with keys, WinVerifyTrust
 WinVerifyTrust                           rex_WinVerifyTrust
+# shimapi145.c: Windows 95's dialog colours on NT 3.x
+GetWindowLongA                           rex_GetWindowLongA
+GetWindowLongW                           rex_GetWindowLongW
+# shimapi146.c: icons with an alpha channel before Windows XP
+GetIconInfo                              rex_GetIconInfo
+DestroyIcon                              rex_DestroyIcon
+CopyIcon                                 rex_CopyIcon
+CreateIconIndirect                       rex_CreateIconIndirect
+# shimapi146.c: icons as they are: size and alpha
+CreateIconFromResource                   rex_CreateIconFromResource
+ExtractIconA                             rex_ExtractIconA
+ExtractIconW                             rex_ExtractIconW
+# shimapi22.c: SendDlgItemMessage as SendMessage
+SendDlgItemMessageA                      rex_SendDlgItemMessageA
+SendDlgItemMessageW                      rex_SendDlgItemMessageW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
