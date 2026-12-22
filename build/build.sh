@@ -38,7 +38,7 @@ JOBS="${JOBS:-2}"
 # or the flags), JOBS at a time.  "build.sh clean" builds everything again.
 mg_cc() { # tier cc srcs... -> echoes objs
     local tier="$1" cc="$2"; shift 2
-    local fl="-O2 -std=gnu89 $INC" todo
+    local fl="-O2 -std=gnu89 ${MGFL:-} $INC" todo          # (MGFL: other compiler flags)
     todo="$(python3 -I build/stale.py "$OBJ" "$tier" o "$cc $fl" "$@")" || fail "stale.py"
     if [ -n "$todo" ]; then
         printf '%s\n' $todo | OBJ="$OBJ" TIER="$tier" CC1="$cc" FL="$fl" xargs -P "$JOBS" -I{} bash -c '
@@ -184,7 +184,7 @@ build_shim() {
     srcs="$(ls $dir/*.c | sort -V | tr '\n' ' ')"
     echo "[*] REXSHIM  (dll)"
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
-        local o; o="$(mg_cc x86 "${REX_MINGW32}-gcc" $srcs)" || exit 1
+        local o; o="$(MGFL="-DREXSHIM_SRC" mg_cc x86 "${REX_MINGW32}-gcc" $srcs)" || exit 1
         "${REX_MINGW32}-windres" -I res res/rexshim.rc -O coff -o "$OBJ/x86-REXSHIM.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXSHIM x86"; }
         "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXSHIM.DLL "$OBJ/REXSHIM32.def" $o
         "${REX_MINGW32}-gcc" -shared $o "$OBJ/REXSHIM32.def" $MG_OSVER \
@@ -193,7 +193,7 @@ build_shim() {
         say mgx86 dll "REXSHIM.dll"
     fi
     if [ "$REX_HAVE_MINGW64" = 1 ]; then
-        local o; o="$(mg_cc x64 "${REX_MINGW64}-gcc" $srcs)" || exit 1
+        local o; o="$(MGFL="-DREXSHIM_SRC" mg_cc x64 "${REX_MINGW64}-gcc" $srcs)" || exit 1
         "${REX_MINGW64}-windres" -I res res/rexshim.rc -O coff -o "$OBJ/x64-REXSHIM.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXSHIM x64"; }
         "$HERE/build/mkdef.sh" "${REX_MINGW64}-nm" "$dir/exports.txt" REXSHIM.DLL "$OBJ/REXSHIM64.def" $o
         "${REX_MINGW64}-gcc" -shared $o "$OBJ/REXSHIM64.def" \
@@ -203,7 +203,7 @@ build_shim() {
     fi
     # ---- NT 3.1 : Open Watcom, exact exports via wdis-derived EXPORT list ----
     if [ "$REX_HAVE_WATCOM" = 1 ]; then
-        local w; w="$(WCFL="-bt=nt -q -s -sg" wc_cc $srcs)" || exit 1
+        local w; w="$(WCFL="-bt=nt -q -s -sg -dREXSHIM_SRC" wc_cc $srcs)" || exit 1
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexshim_nt.exp" $w 2>/dev/null
         wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexshim.rc -fo="$OBJ/nt31-REXSHIM.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXSHIM"; }
         rm -f "$BIN/x86/REXSHIM.dll"

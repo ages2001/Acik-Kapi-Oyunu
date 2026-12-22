@@ -66,6 +66,21 @@ static void rexl_cs_once_(long volatile *st, CRITICAL_SECTION *cs)
 }
 #define rexl_cs_once(st, cs) rexl_cs_once_((long volatile *)(st), (cs))
 
+/* A line at the end of a file that several processes write to (REX_TRACE).
+ * "Go to the end, then write" lost lines when two did so at once: of nine
+ * processes of Chrome the ends of two were missing.  Windows NT puts it at the
+ * end in one step for a handle that may append and nothing else. */
+static void rexl_append(const char *path, const char *line)
+{
+    DWORD n, nt = !(GetVersion() & 0x80000000UL); HANDLE h = INVALID_HANDLE_VALUE;
+    if (nt) h = CreateFileA(path, 4 /* FILE_APPEND_DATA */ | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    SetFilePointer(h, 0, NULL, FILE_END);
+    WriteFile(h, line, (DWORD)lstrlenA(line), &n, NULL);
+    CloseHandle(h);
+}
+
 /* The name of a mark file beside path: the extension's first letter and two
  * of the tag's ("PUTTY.EXE", "NP" -> "PUTTY.ENP").  An 8.3 name stays an 8.3
  * name - NT 3.1's FAT has no long names, "PUTTY.EXE.NEW" could not be made

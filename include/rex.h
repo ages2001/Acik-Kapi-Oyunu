@@ -99,4 +99,19 @@ static __inline int rexl_ncmp(const char *a, const char *b)
 }
 #endif
 
+/* REXSHIM's own sources (build.sh defines this): each of the system's functions
+ * is looked up once - the lookup takes the loader's lock (src/shim/shimlook.c) */
+#ifdef REXSHIM_SRC
+#ifdef __cplusplus
+extern "C" {
+#endif
+FARPROC rexsh_gpa(HMODULE m, const char *fn);
+HMODULE rexsh_gmh(const char *dll);
+#ifdef __cplusplus
+}
+#endif
+#define GetProcAddress(m, fn) rexsh_gpa((m), (fn))
+#define GetModuleHandleA(n)   rexsh_gmh(n)
+#endif
+
 #endif /* REX_H */

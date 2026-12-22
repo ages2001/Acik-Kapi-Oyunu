@@ -13,6 +13,7 @@
 #include "rexlegacy.h"
 #include "rexwide9.h"
 
+void rexsh_look_init(void);  /* shimlook.c: the system's functions, looked up once */
 void rexsh_apt_init(void);   /* shimapi11.c: COM apartment slot */
 void rexsh_rng_init(void);   /* shimapi9.c: software random generator lock */
 void rexsh_fonts_attach(HINSTANCE self);   /* shimapi27.c: the package's REXFONTS folder */
@@ -28,6 +29,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
+        rexsh_look_init();                /* first: where the system's functions are */
 #ifndef _WIN64
         rexw9_bind(inst);                 /* Windows 9x: working *W functions */
 #endif

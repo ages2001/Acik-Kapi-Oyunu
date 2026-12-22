@@ -57,6 +57,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "NtDuplicateObject", FX_ALLNT },
     /* an access list of a section without a name is not kept to (shimapi96.c) */
     { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
+    /* the performance counter goes back now and then (shimapi197.c) */
+    { "QueryPerformanceCounter", FX_OLDNT },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */

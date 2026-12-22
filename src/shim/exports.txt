@@ -4775,6 +4775,8 @@ LdrGetDllHandleEx                        rex_LdrGetDllHandleEx
 LdrGetDllFullName                        rex_LdrGetDllFullName
 LdrAddRefDll                             rex_LdrAddRefDll
 ApiSetQueryApiSetPresenceEx              rex_ApiSetQueryApiSetPresenceEx
+# shimapi197.c: a performance counter that never goes back
+QueryPerformanceCounter                  rex_QueryPerformanceCounter
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

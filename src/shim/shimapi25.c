@@ -35,6 +35,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "rexlegacy.h"
 #include "shimhost.h"
 
 #define REXAPI
@@ -53,17 +54,12 @@ static void free25(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b)
 {
     static int on = -1; static char path[MAX_PATH];
-    char line[400]; HANDLE h; DWORD n, err = GetLastError();
+    char line[400]; DWORD err = GetLastError();
     if (on < 0) on = GetEnvironmentVariableA("REX_TRACE", path, sizeof path) > 0;
     if (on) {
         wsprintfA(line, "[%lu pid %lu tid %lu] %s %.200s a=%08lx b=%08lx err=%lu\r\n", GetTickCount(),
                   GetCurrentProcessId(), GetCurrentThreadId(), what, detail ? detail : "", a, b, err);
-        h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (h != INVALID_HANDLE_VALUE) {
-            SetFilePointer(h, 0, NULL, FILE_END);
-            WriteFile(h, line, lstrlenA(line), &n, NULL);
-            CloseHandle(h);
-        }
+        rexl_append(path, line);
     }
     SetLastError(err);
 }
