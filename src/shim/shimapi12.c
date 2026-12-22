@@ -755,14 +755,7 @@ REXAPI BOOL WINAPI rex_SetMenuDefaultItem(HMENU h, UINT item, UINT bypos)
     if (n) return n(h, item, bypos);
     return TRUE;                 /* no bold default item before NT 4: the item still works */
 }
-REXAPI BOOL WINAPI rex_TrackPopupMenuEx(HMENU h, UINT f, int x, int y, HWND w, LPVOID tpm)
-{
-    typedef BOOL (WINAPI *P)(HMENU, UINT, int, int, HWND, LPVOID);
-    P n = (P)U32("TrackPopupMenuEx");
-    (void)tpm;
-    if (n) return n(h, f, x, y, w, tpm);
-    return TrackPopupMenu(h, f & 0x0FFF, x, y, 0, w, NULL);
-}
+/* TrackPopupMenuEx: shimapi150.c */
 REXAPI LPSTR WINAPI rex_CharPrevExA(WORD cp, LPCSTR start, LPCSTR cur, DWORD fl)
 { (void)cp; (void)fl; return CharPrevA(start, cur); }
 REXAPI HWND WINAPI rex_ChildWindowFromPointEx(HWND p, POINT pt, UINT fl)

@@ -3017,6 +3017,13 @@ WintrustSetRegPolicyFlags                rexn_WintrustSetRegPolicyFlags
 # end of shimapi180.c
 # shimapi26.c: a temporary name that belongs to a folder
 GetTempFileNameA                         rex_GetTempFileNameA
+# shimapi149.c: fonts of later systems by their kind
+CreateFontIndirectW                      rex_CreateFontIndirectW
+CreateFontIndirectA                      rex_CreateFontIndirectA
+CreateFontW                              rex_CreateFontW
+CreateFontA                              rex_CreateFontA
+# shimapi150.c: pop-up menus on NT 3.x
+TrackPopupMenu                           rex_TrackPopupMenu
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -336,5 +336,6 @@ int rexsh_menu_override(const char *name)
            !lstrcmpA(name, "InsertMenuItemW") || !lstrcmpA(name, "InsertMenuItemA") ||
            !lstrcmpA(name, "SetMenuItemInfoW") || !lstrcmpA(name, "SetMenuItemInfoA") ||
            !lstrcmpA(name, "GetMenuStringW") || !lstrcmpA(name, "GetMenuStringA") || !lstrcmpA(name, "GetMenuState") ||
-           !lstrcmpA(name, "CheckMenuItem") || !lstrcmpA(name, "EnableMenuItem");
+           !lstrcmpA(name, "CheckMenuItem") || !lstrcmpA(name, "EnableMenuItem") ||
+           !lstrcmpA(name, "TrackPopupMenu") || !lstrcmpA(name, "TrackPopupMenuEx");       /* shimapi150.c */
 }

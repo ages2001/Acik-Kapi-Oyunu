@@ -133,7 +133,8 @@ static int rexh_fontsub(const char *fn)
 static int rexh_fback(const char *fn)
 {
     static const char *const n[] = { "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA",
-                                     "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA" };
+                                     "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA",
+                                     "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
@@ -611,7 +612,8 @@ static int rexh_menu(const char *fn)
            !lstrcmpA(fn, "InsertMenuItemW") || !lstrcmpA(fn, "InsertMenuItemA") ||
            !lstrcmpA(fn, "SetMenuItemInfoW") || !lstrcmpA(fn, "SetMenuItemInfoA") ||
            !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
-           !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem");
+           !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem") ||
+           !lstrcmpA(fn, "TrackPopupMenu") || !lstrcmpA(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }
 /* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
  * 16-bit system files without version information (NT 3.x), the runtime DLLs

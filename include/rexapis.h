@@ -802,6 +802,10 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 180 */
     /* batch 26: a temporary name that belongs to a folder */
     "GetTempFileNameA",
+    /* batch 149: fonts of later systems by their kind */
+    "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA",
+    /* batch 150: pop-up menus on NT 3.x */
+    "TrackPopupMenu", "TrackPopupMenuEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
