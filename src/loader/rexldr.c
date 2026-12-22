@@ -17,6 +17,7 @@
 #include "rexprep.h"
 #include "rex.h"
 #include "rexini.h"
+#include "rexppid.h"
 #include "rexstr.h"
 #include "rexapis.h"
 #include "rexuniapis.h"
@@ -1379,6 +1380,14 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     if (app[0]) { ldr_trace("REXLDR known program", app, 0, 0); known_files(app, dir, tier); }
 }
 
+/* NT 3.1 (rexppid.h): the program's parent is the one that started REXLDR for it, where that is known */
+static void note_start(const PROCESS_INFORMATION *pi)
+{
+    DWORD lo, hi, par = 0;
+    if (rexpp_born(GetCurrentProcess(), &lo, &hi)) par = rexpp_of(GetCurrentProcessId(), lo, hi);
+    rexpp_note(pi, par ? par : GetCurrentProcessId());
+    rexpp_go(pi, 0);
+}
 static rex_ini *g_prep_ini; static int g_prep_set, g_prep_force = 1, g_prep_auto = 1, g_prep_uni;
 /* put the finished file in place of the original in one step, so that no
  * other process ever finds half a file there */
@@ -2574,7 +2583,8 @@ launch:
     {   /* a text program: in this console, with its input and output; its exit code is this program's */
         int con = is_console(twin); DWORD code = 0;
         if (con) SetConsoleCtrlHandler(ctrl_c, TRUE);
-        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, 0, NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        note_start(&pi);
         CloseHandle(pi.hThread);
         if (con || nested) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
         CloseHandle(pi.hProcess);
@@ -2585,8 +2595,9 @@ launch:
     {
         BOOL inh = std_handles(&si);
         /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
-        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, 0, NULL, inplace ? NULL : twindir, &si, &pi))
+        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi))
             die("Failed to start the patched application.");
+        note_start(&pi);
         /* a command file that starts a console program goes on when that has
          * ended, and looks at its exit code */
         if (inh || console_exe(twin)) nested = 1;

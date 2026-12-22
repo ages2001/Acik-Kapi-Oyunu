@@ -20,6 +20,7 @@
 #include "rex.h"
 #include "rexwide9.h"
 #include "rexpid.h"
+#include "rexppid.h"
 #include "rexlegacy.h"
 #include "rexini.h"
 #include "rexstr.h"
@@ -2084,10 +2085,11 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
-        char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
+        char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
+    rexpp_note(pi, GetCurrentProcessId()); rexpp_go(pi, flags);   /* NT 3.1: rexppid.h */
     front_child(pi);
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
@@ -2670,7 +2672,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             }
             {
                 char *ea = env_nt31(env, &flags);
-                ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
+                ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
             if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
@@ -2684,7 +2686,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             rexc_trace(ok ? "CreateProcess" : "CreateProcess failed", c, flags, ok && pi ? pi->dwProcessId : 0);
             SetLastError(e);
         }
-        if (ok) front_child(pi);
+        if (ok) { rexpp_note(pi, GetCurrentProcessId()); rexpp_go(pi, flags); front_child(pi); }         /* NT 3.1: rexppid.h */
         if (ok && pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);     /* Windows 9x: rexpid.h */
         return ok;
     }

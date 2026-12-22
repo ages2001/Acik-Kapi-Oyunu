@@ -30,6 +30,7 @@
 #include "shimhost.h"
 #include "rexosver.h"
 #include "rexlegacy.h"
+#include "rexppid.h"
 
 #define REXAPI
 typedef LONG RXSTATUS;
@@ -337,8 +338,24 @@ int rexsh_product_info(DWORD *type)
 }
 
 /* ---- Nt* queries ----------------------------------------------------------- */
+/* NT 3.1 knows no parents: InheritedFromUniqueProcessId from rexppid.h */
+int rexsh_ppid_override(const char *name)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && rexl_ncmp(name, "NtQueryInformationProcess") == 0;
+}
 REXAPI RXSTATUS WINAPI rex_NtQueryInformationProcess(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret)
 {
+    if (!(GetVersion() & 0x80000000UL)) {
+        typedef RXSTATUS (WINAPI *QIP)(HANDLE, int, PVOID, ULONG, PULONG);
+        QIP q = (QIP)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationProcess"); RXSTATUS r; DWORD lo, hi, *b = (DWORD *)buf;
+        if (q) {
+            r = q(h, cls, buf, len, ret);
+            if (cls == 0 && r >= 0 && sizeof(void *) == 4 && len >= 24 && rexsh_ppid_override("NtQueryInformationProcess"))     /* (what NT 3.1 has there comes from the kernel's stack) */
+                b[5] = rexpp_born(h, &lo, &hi) ? rexpp_of(b[4], lo, hi) : 0;
+            return r;
+        }
+    }
     if (cls == 0 /* ProcessBasicInformation */ && (h == GetCurrentProcess() || h == (HANDLE)(LONG_PTR)-1)) {
         struct { LONG exitst; PVOID peb; ULONG_PTR aff; LONG pri; ULONG_PTR pid, ppid; } *b = buf;
         if (len < sizeof *b) return RX10_INFO_MISMATCH;
