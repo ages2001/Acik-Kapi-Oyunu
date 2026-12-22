@@ -48,7 +48,7 @@
 #include "../common/rexlegacy.h"
 
 #define TH80 64                       /* bytes per thunk */
-#define AT80 31                       /* where the procedure's address is in it */
+#define AT80 42                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -88,9 +88,14 @@ static int system80(ULONG_PTR a)
 
 /* WM_PAINT's DC on its way through CallWindowProc, one per thread that paints */
 static struct { HWND h; HDC dc; DWORD tid; } g_pdc80[8];
+int rexsh_app40(void); int rexsh_btn_static(HWND c); int rexsh_edit_static(HWND c);        /* shimapi145.c */
 static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - hwnd, msg, wParam, lParam at f + 2 */
 {
     int i; DWORD t;
+    if (f[3] != WM_PAINT) {                          /* the colours of a control Windows 95 asks for with WM_CTLCOLORSTATIC (shimapi145.c) */
+        if (rexsh_app40() && ((f[3] == WM_CTLCOLORBTN && rexsh_btn_static((HWND)f[5])) || (f[3] == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)f[5])))) f[3] = WM_CTLCOLORSTATIC;
+        return;
+    }
     t = GetCurrentThreadId();
     for (i = 0; i < 8; i++) if (g_pdc80[i].h == (HWND)f[2] && g_pdc80[i].tid == t) { f[4] = (ULONG_PTR)g_pdc80[i].dc; g_pdc80[i].h = NULL; return; }
 }
@@ -136,7 +141,11 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
-    t[i++] = 0x83; t[i++] = 0x7D; t[i++] = 0x0C; t[i++] = WM_PAINT;   /* cmp dword [ebp+0Ch], WM_PAINT */
+    t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
+    t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
+    t[i++] = 0x74; t[i++] = 0x09;                    /* je +9             */
+    t[i++] = 0x0C; t[i++] = 0x06;                    /* or al, 6          */
+    t[i++] = 0x3D; *(DWORD *)(t + i) = 0x137; i += 4;      /* cmp eax, 137h: WM_CTLCOLOREDIT 133h, WM_CTLCOLORBTN 135h (and 131h, 137h) */
     t[i++] = 0x75; t[i++] = 0x09;                    /* jne +9            */
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */

@@ -384,7 +384,8 @@ static int rexh_tok9x(const char *fn)
  * (shimapi240.c) */
 static int rexh_cs9x(const char *fn)
 {
-    if (!(GetVersion() & 0x80000000UL)) return 0;
+    /* NT 3.x: DeleteCriticalSection reads through the NULL of a section that was never initialised */
+    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) == 3 && !rexl_ncmp(fn, "DeleteCriticalSection");
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
@@ -807,6 +808,13 @@ static int rexh_filedlg(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "CommDlgExtendedError") || !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
 }
+/* NT 3.x: dialog units of Windows 95, plain brushes on displays of few colours (shimapi158.c) */
+static int rexh_dlglook(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
@@ -822,6 +830,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
     if (fn[0] != '#' && rexh_rect(fn)) return 1;
+    if (fn[0] != '#' && rexh_dlglook(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;

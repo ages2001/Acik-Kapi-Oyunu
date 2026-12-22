@@ -316,8 +316,16 @@ build_setup() {
         # REXRUND.EXE: RUNDLL32 for NT 3.x (REXCORE starts it in RUNDLL32's place)
         wcc386 -bt=nt -q -s -sg -w2 -oaxt $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" \
             "src/loader/rexrund.c" -fo="$OBJ/nt31-rexrund.obj" 2>"$OBJ/err" || { fail "nt31 rexrund compile issue"; cat "$OBJ/err" | head -3; }
-        wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
+        # ... with the Control Panel stand-in as its resource 1 (src/cpl/rexcpl.c); its data section is called .rex, as in every prepared file
+        wcc386 -bt=nt -q -s -w2 -oaxt -zl -zls $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" src/cpl/rexcpl.c -fo="$OBJ/nt31-rexcpl.obj" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 rexcpl compile issue"; }
+        printf '%s\n' "format windows nt dll initinstance terminstance" "runtime windows=3.10" "op quiet" "op osversion=3.10" "libpath %WATCOM%/lib386/nt" "op nodefaultlibs" "op start='_DllMain@12'" "name '$OBJ/REXCPL.DLL'" "file '$OBJ/nt31-rexcpl.obj'" "library kernel32.lib,user32.lib" \
+            "export CPlApplet='_CPlApplet@16'" "export RexCplStandIn='_RexCplStandIn@0'" > "$OBJ/rexcpl.lnk"
+        wlink @"$OBJ/rexcpl.lnk" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 REXCPL link issue"; }
+        python3 -I tools/cplsect.py "$OBJ/REXCPL.DLL" || fail "REXCPL sections"
+        wrc -q -r -bt=nt -i="$OBJ" -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexrund.rc -fo="$OBJ/nt31-REXRUND.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXRUND"; }
+        wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 op resource="$OBJ/nt31-REXRUND.res" name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
+        python3 -I tools/mark40.py "$BIN/x86/REXRUND.exe" || fail "REXRUND mark"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
         # REXLDR.COM: REXLDR as a console program, what a command prompt starts for "REXLDR" (src/loader/rexldrc.c)
         local m; for m in rexcom rexsys; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
