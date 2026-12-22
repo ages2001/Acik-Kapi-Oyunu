@@ -24,6 +24,7 @@ X86 = ["REXSHIM.dll", "REXCORE.dll", "REXUNI.dll", "REXDX.dll", "REXPROP.dll",
 X64 = ["REXSHIM.dll", "REXCORE.dll", "REXPROP.dll",
        "REXPATCH.exe", "REXLDR.exe", "REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe"]
 REQUIRED = ["bin/x86/" + f for f in X86] + ["bin/x64/" + f for f in X64]
+SYSTEM = ["bin/x86/REXK.SYS"]       # kernel mode: only that it is there (tools/mkrexk.py checks its imports)
 
 
 def api_list(header, marker):
@@ -45,7 +46,7 @@ UNI_APIS = api_list("include/rexuniapis.h", "REX_UNI_APIS[]")
 NEED = {"REXSHIM.dll": SHIM_APIS, "REXUNI.dll": UNI_APIS}
 
 bad = 0
-for f in REQUIRED:
+for f in REQUIRED + SYSTEM:
     if not os.path.isfile(f):
         print("MISSING:", f)
         bad += 1

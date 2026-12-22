@@ -484,7 +484,7 @@ build_test() {
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
     # lock / condition variable / InitOnce stress test (runs on any host, against REXSHIM.DLL)
-    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+    if [ "$REX_MINGW32_THERE" = 1 ]; then
         "${REX_MINGW32}-gcc" -O2 -o "$OBJ/test/REXSYNCT.exe" src/test/rexsynct.c 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexsynct"; }
         say mgx86 exe "build/obj/test/REXSYNCT.exe"
         # what an OPENGL32.DLL does: drawn, read back and compared (tools/mkgl.sh builds RetroExtender's)
@@ -500,7 +500,7 @@ build_test() {
 # image; its own imports are only functions Windows NT 3.1 has.
 # --------------------------------------------------------------------------
 build_kernel() {
-    [ "$REX_HAVE_MINGW32" = 1 ] || { echo "    (skip kernel: no mingw x86)"; return 0; }
+    [ "$REX_MINGW32_THERE" = 1 ] || { echo "    (skip kernel: no mingw x86)"; return 0; }
     echo "[*] REXK.SYS (kernel layer)"
     local K="$OBJ/kernel"; mkdir -p "$K"
     python3 -I tools/mkrexk.py "$K" >/dev/null || fail "mkrexk"
