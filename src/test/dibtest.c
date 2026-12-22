@@ -1,0 +1,111 @@
+/*
+ * dibtest.c - DIBTEST.EXE: drawing on DIB sections, to compare REXSHIM's
+ *             emulation (src/shim/shimapi17.c, AlphaBlend in shimapi12.c)
+ *             with a real GDI
+ * by ages2001
+ *
+ *   DIBTEST FILE N [REXSHIM.DLL]   N random steps (copies, blends, pictures,
+ *                                  rectangles, clipping, the program's own
+ *                                  pixels) on three sections of 32 bits and one
+ *                                  of 24; the section changed goes into FILE
+ *                                  after each step, the fourth bytes after the
+ *                                  colours.  With REXSHIM.DLL its
+ *                                  functions are used: REX_TEST_NODIBSEC=1 makes
+ *                                  it emulate the sections on any system.
+ *   DIBTEST FILE speed [DLL]       times of the usual calls, and how REXSHIM's
+ *                                  colours for a display of few compare with
+ *                                  GDI's, as text
+ *
+ * tools/dibcmp.py compares two files.  Colours GDI draws with are the sixteen
+ * of VGA, so that the result does not depend on the display.
+ *
+ * Known limit of the emulation: what GDI drew is found by comparing, so where it
+ * drew exactly the colour that was there the fourth byte of the pixel stays.
+ */
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef HBITMAP (WINAPI *CDS)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
+typedef HGDIOBJ (WINAPI *SEL)(HDC, HGDIOBJ);
+typedef BOOL (WINAPI *BLT)(HDC, int, int, int, int, HDC, int, int, DWORD);
+typedef BOOL (WINAPI *AB)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
+typedef int (WINAPI *GSD)(HDC, HBITMAP, UINT, UINT, void *, BITMAPINFO *, UINT);
+typedef int (WINAPI *SDI)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
+typedef int (WINAPI *STD)(HDC, int, int, DWORD, DWORD, int, int, UINT, UINT, const void *, const BITMAPINFO *, UINT);
+typedef int (WINAPI *FIL)(HDC, const RECT *, HBRUSH);
+typedef BOOL (WINAPI *FLU)(void);
+typedef HBITMAP (WINAPI *CCB)(HDC, int, int);
+static CDS cds; static SEL sel; static BLT blt; static AB ab; static GSD gdb, sdb; static SDI sdi; static STD std; static FIL fil; static FLU flu; static CCB ccb;
+static HMODULE shim;
+static FARPROC fn(const char *dll, const char *n) { FARPROC p = shim ? GetProcAddress(shim, n) : NULL; if (!p) p = GetProcAddress(LoadLibraryA(dll), n); if (!p) printf("no %s\n", n); return p; }
+static unsigned long sd = 4711; static int rnd(int n) { sd = sd * 1103515245UL + 12345UL; return (int)((sd >> 16) % (unsigned)n); }
+#define W 100
+#define H 80
+static struct { HDC dc; HBITMAP bm; BYTE *bits; int bpp, td, st; } S[4];
+static DWORD pic[W * H]; static const COLORREF vga[16] = { 0, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0x808080, 0xC0C0C0, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF };
+static void hdr(BITMAPINFO *b, int w, int h, int bpp) { memset(b, 0, sizeof *b); b->bmiHeader.biSize = sizeof b->bmiHeader; b->bmiHeader.biWidth = w; b->bmiHeader.biHeight = h; b->bmiHeader.biPlanes = 1; b->bmiHeader.biBitCount = (WORD)bpp; }
+static DWORD premul(void) { DWORD a = rnd(3) ? (DWORD)rnd(256) : rnd(2) ? 255 : 0; return (a << 24) | ((DWORD)(rnd(256) * a / 255) << 16) | ((DWORD)(rnd(256) * a / 255) << 8) | (rnd(256) * a / 255); }
+static double ms(LARGE_INTEGER *a) { LARGE_INTEGER b, f; QueryPerformanceCounter(&b); QueryPerformanceFrequency(&f); return (double)(b.LowPart - a->LowPart) * 1000.0 / (double)f.LowPart; }
+static void speed(FILE *o)
+{
+    LARGE_INTEGER t; BITMAPINFO bi; HDC s = GetDC(NULL), m = CreateCompatibleDC(s); HBITMAP b = ccb(s, 400, 300), dib; DWORD *px, *q = (DWORD *)malloc(400 * 300 * 4), *r = (DWORD *)malloc(400 * 300 * 4); void *bits; int i, k, same = 0, n = 400 * 300; HDC dd = CreateCompatibleDC(s); HGDIOBJ ob, od;
+    GSD g0 = (GSD)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "GetDIBits"), s0 = (GSD)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "SetDIBits");
+    fprintf(o, "display: %d planes, %d bits\n", GetDeviceCaps(s, PLANES), GetDeviceCaps(s, BITSPIXEL)); hdr(&bi, 400, -300, 32);
+    dib = cds(s, &bi, DIB_RGB_COLORS, &bits, NULL, 0); px = (DWORD *)bits; if (!dib) { fprintf(o, "no DIB section\n"); return; }
+    od = sel(dd, dib);
+#define T(what, x) QueryPerformanceCounter(&t); for (k = 0; k < 5; k++) { x; } GdiFlush(); fprintf(o, "%-52s %7.2f ms\n", what, ms(&t) / 5); fflush(o);
+    for (i = 0; i < n; i++) px[i] = q[i] = ((DWORD)rnd(256) << 16) | ((DWORD)rnd(256) << 8) | rnd(256);
+    T("SetDIBits, 400 x 300 of 32 bits, GDI", s0(s, b, 0, 300, q, &bi, 0)) g0(s, b, 0, 300, r, &bi, 0);
+    T("GetDIBits, GDI", g0(s, b, 0, 300, r, &bi, 0))
+    T("SetDIBits, REXSHIM", sdb(s, b, 0, 300, q, &bi, 0)) g0(s, b, 0, 300, q, &bi, 0);
+    for (i = 0; i < n; i++) same += ((q[i] ^ r[i]) & 0xFFFFFF) == 0;
+    fprintf(o, "random colours: %d of %d found as GDI does\n", same, n);
+    gdb(s, b, 0, 300, r, &bi, 0); for (i = same = 0; i < n; i++) same += ((q[i] ^ r[i]) & 0xFFFFFF) == 0; fprintf(o, "GetDIBits: %d of %d as GDI's\n", same, n);
+    T("GetDIBits, REXSHIM", gdb(s, b, 0, 300, r, &bi, 0))
+    ob = sel(m, b);
+    T("BitBlt section to bitmap, nothing changed", blt(m, 0, 0, 400, 300, dd, 0, 0, SRCCOPY))
+    T("the same, every pixel changed before", { for (i = 0; i < n; i++) px[i] = px[i] * 5 + 1; blt(m, 0, 0, 400, 300, dd, 0, 0, SRCCOPY); })
+    T("the same, a smooth picture", { for (i = 0; i < n; i++) px[i] = ((DWORD)(i % 400 + k) >> 1) * 0x010101UL; blt(m, 0, 0, 400, 300, dd, 0, 0, SRCCOPY); })
+    T("StretchDIBits to the screen", sdi(s, 0, 0, 400, 300, 0, 0, 400, 300, px, &bi, 0, SRCCOPY))
+    for (i = 0; i < n; i++) px[i] = 0; for (i = 0; i < 40 * 300; i++) px[i] = 0x40404040UL;
+    T("AlphaBlend, a tenth not empty, to a bitmap", ab(m, 0, 0, 400, 300, dd, 0, 0, 400, 300, 0x01FF0000UL))
+    for (i = 0; i < n; i++) px[i] = 0x80402010UL;
+    T("AlphaBlend, all of it", ab(m, 0, 0, 400, 300, dd, 0, 0, 400, 300, 0x01FF0000UL))
+    sel(m, ob); sel(dd, od); fprintf(o, "end\n");
+}
+int main(int c, char **v)
+{
+    BITMAPINFO bi; HDC s; int i, n, k, x, y, w, h, a, b, op; FILE *o; char mt[16];
+    if (c < 3) return 1;
+    if (c > 3) { shim = LoadLibraryA(v[3]); if (!shim) { printf("no %s\n", v[3]); return 1; } }
+    cds = (CDS)fn("GDI32.DLL", "CreateDIBSection"); sel = (SEL)fn("GDI32.DLL", "SelectObject"); blt = (BLT)fn("GDI32.DLL", "BitBlt"); ab = (AB)fn("MSIMG32.DLL", "AlphaBlend"); gdb = (GSD)fn("GDI32.DLL", "GetDIBits"); sdb = (GSD)fn("GDI32.DLL", "SetDIBits");
+    sdi = (SDI)fn("GDI32.DLL", "StretchDIBits"); std = (STD)fn("GDI32.DLL", "SetDIBitsToDevice"); fil = (FIL)fn("USER32.DLL", "FillRect"); flu = (FLU)fn("GDI32.DLL", "GdiFlush"); ccb = (CCB)fn("GDI32.DLL", "CreateCompatibleBitmap");
+    if (!strcmp(v[2], "speed")) { if ((o = fopen(v[1], "w")) != NULL) { speed(o); fclose(o); } return 0; }
+    n = atoi(v[2]); o = fopen(v[1], "wb"); sprintf(mt, "%.8s.TXT", "DIBTEST"); if (!o) return 1;
+    s = GetDC(NULL);
+    for (i = 0; i < 4; i++) { S[i].bpp = i == 3 ? 24 : 32; S[i].td = i & 1; S[i].st = (W * S[i].bpp + 31) / 32 * 4; hdr(&bi, W, S[i].td ? -H : H, S[i].bpp); S[i].bm = cds(s, &bi, DIB_RGB_COLORS, (void **)&S[i].bits, NULL, 0); S[i].dc = CreateCompatibleDC(s); if (!S[i].bm) { printf("section %d not made\n", i); return 1; } sel(S[i].dc, S[i].bm); }
+    for (i = 0; i < n; i++) {
+        BYTE line[W * 3 + 4]; int row;
+        a = rnd(4); b = rnd(4); op = rnd(10); x = rnd(W + 20) - 10; y = rnd(H + 20) - 10; w = 1 + rnd(W); h = 1 + rnd(H);
+        switch (op) {
+        case 0:                                         /* the program's own pixels */
+            flu(); for (k = 0; k < 400; k++) { int px = rnd(W), py = rnd(H); DWORD p = premul(); BYTE *q = S[b].bits + (S[b].td ? py : H - 1 - py) * S[b].st; if (S[b].bpp == 32) ((DWORD *)q)[px] = p; else memcpy(q + px * 3, &p, 3); } break;
+        case 1: case 2: blt(S[b].dc, x, y, w, h, S[a].dc, rnd(30) - 5, rnd(30) - 5, SRCCOPY); break;
+        case 3: case 4:                                 /* premultiplied pixels of their own, blended */
+            flu(); if (a == 3) a = 0; if (a == b) b = (a + 1) & 3;
+            for (k = 0; k < W * H; k++) ((DWORD *)(S[a].bits + k / W * S[a].st))[k % W] = k % 7 == 0 || (k % W >= 30 && k / 64 % 3) ? premul() : 0;   /* must not depend on what is there: blends round differently */
+            { int sx = rnd(20), sy = rnd(20); if (w > W - sx) w = W - sx; if (h > H - sy) h = H - sy; ab(S[b].dc, x, y, w, h, S[a].dc, sx, sy, w, h, ((DWORD)(rnd(3) ? 1 : 0) << 24) | ((DWORD)(rnd(2) ? 255 : rnd(256)) << 16)); } break;
+        case 5: case 6: { int td = rnd(2), sy; for (k = 0; k < W * H; k++) pic[k] = premul(); hdr(&bi, W, td ? -H : H, 32); if (td) { sy = 0; h = H; } else sy = rnd(H - h + 1); if (rnd(2)) std(S[b].dc, x, y, w, h, 0, sy, 0, H, pic, &bi, 0); else { int sx = rnd(W - w + 1); sdi(S[b].dc, x, y, w, h, sx, sy, w, h, pic, &bi, 0, SRCCOPY); } } break;
+        case 7: { RECT r; HBRUSH br = CreateSolidBrush(vga[rnd(16)]); SetRect(&r, x, y, x + w, y + h); fil(S[b].dc, &r, br); DeleteObject(br); } break;
+        case 8: SelectClipRgn(S[b].dc, NULL); if (rnd(3)) IntersectClipRect(S[b].dc, rnd(40), rnd(40), 50 + rnd(60), 45 + rnd(40)); break;
+        case 9: hdr(&bi, W, rnd(2) ? H : -H, 32); if (a == 3) a = 2; if (b == 3) b = 1; gdb(s, S[a].bm, 0, H, pic, &bi, 0); if (rnd(2)) for (k = 0; k < W * H; k++) pic[k] = (pic[k] & 0xFF000000UL) | (pic[k] << 8 & 0xFFFF00UL) | (pic[k] >> 16 & 0xFF); sdb(s, S[b].bm, 0, H, pic, &bi, 0); break;
+        }
+        flu(); fputc(op, o); fputc(b, o);
+        for (row = 0; row < H; row++) { const BYTE *q = S[b].bits + (S[b].td ? row : H - 1 - row) * S[b].st; if (S[b].bpp == 32) { for (k = 0; k < W; k++) memcpy(line + k * 3, q + k * 4, 3); fwrite(line, 3, W, o); } else fwrite(q, 3, W, o); }
+        for (row = 0; row < H; row++) { const BYTE *q = S[b].bits + (S[b].td ? row : H - 1 - row) * S[b].st; for (k = 0; k < W; k++) line[k] = (BYTE)(S[b].bpp == 32 ? q[k * 4 + 3] : 0); fwrite(line, 1, W, o); }
+    }
+    fclose(o); printf("%d steps\n", n);
+    return 0;
+}
