@@ -50,6 +50,7 @@ int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key);                     
 void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWORD err);
 
 /* the listing of the other file functions: long names on NT 3.1's FAT drives, without the file they are kept in (shimapi90.c) */
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);                  /* the name the system itself has for it */
 HANDLE WINAPI rex_FindFirstFileW(LPCWSTR p, WIN32_FIND_DATAW *d); BOOL WINAPI rex_FindNextFileW(HANDLE h, WIN32_FIND_DATAW *d); BOOL WINAPI rex_FindClose(HANDLE h);
 
 #define RDC_MAX     32          /* watched directory handles */
@@ -325,7 +326,7 @@ REXAPI BOOL WINAPI rex_ReadDirectoryChangesW(HANDLE dir, LPVOID buf, DWORD len, 
     rlock();
     w = find42(dir);
     if (!w) {
-        WCHAR wp[MAX_PATH + 8]; char p[MAX_PATH]; DWORD n;
+        WCHAR wp[MAX_PATH + 8]; char p[MAX_PATH], sp[MAX_PATH]; const char *sys; DWORD n, a;
         p[0] = 0;
         if (GetVersion() & 0x80000000UL) { if (!rexsh_d9_path(dir, p, sizeof p)) p[0] = 0; }
         else if ((n = rex_GetFinalPathNameByHandleW(dir, wp, MAX_PATH + 8, 0)) > 0 && n < MAX_PATH + 8) {
@@ -333,14 +334,17 @@ REXAPI BOOL WINAPI rex_ReadDirectoryChangesW(HANDLE dir, LPVOID buf, DWORD len, 
             if (q[0] == '\\' && q[1] == '\\' && q[2] == '?' && q[3] == '\\') q += 4;       /* "\\?\C:\..." */
             WideCharToMultiByte(CP_ACP, 0, q, -1, p, sizeof p, NULL, NULL);
         }
-        if (!p[0] || !(GetFileAttributesA(p) & FILE_ATTRIBUTE_DIRECTORY) || GetFileAttributesA(p) == 0xFFFFFFFF) {
+        /* (GetFinalPathNameByHandle tells the long name; the calls to the system need its own: error 123 on NT 3.1 for "JCON3 folder") */
+        sys = (GetVersion() & 0x80000000UL) ? p : rexsh_lfn_a(p, sp, sizeof sp, 0);
+        a = p[0] ? GetFileAttributesA(sys) : 0xFFFFFFFFUL;
+        if (a == 0xFFFFFFFFUL || !(a & FILE_ATTRIBUTE_DIRECTORY)) {
             runlock(); SetLastError(ERROR_INVALID_FUNCTION); return FALSE;      /* not a directory handle */
         }
         for (i = 0; i < RDC_MAX; i++) if (!g_rdc[i]) { slot = i; break; }
         w = slot >= 0 ? (RX_RDC *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *w) : NULL;
         if (!w) { runlock(); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
         w->dir = dir; lstrcpyA(w->path, p); w->subtree = sub; w->filter = filter;
-        w->note = FindFirstChangeNotificationA(p, sub, filter & 0x7F);
+        w->note = FindFirstChangeNotificationA(sys, sub, filter & 0x7F);
         if (w->note == INVALID_HANDLE_VALUE) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, w); runlock(); SetLastError(e); return FALSE; }
         snapshot42(w, &w->ent, &w->nent);
         g_rdc[slot] = w;

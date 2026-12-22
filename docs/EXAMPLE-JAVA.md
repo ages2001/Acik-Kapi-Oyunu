@@ -14,8 +14,10 @@ Oracle's own downloads of old versions ask for an account; these do not:
 | Version | Build | From |
 |---|---|---|
 | 8 to 20 | Azul Zulu, `win_i686`, JRE and JDK as ZIP and MSI | cdn.azul.com |
-| 7 | OpenJDK reference implementation 7u75, `windows-i586` | jdk.java.net/java-se-ri/7 |
-| 8 | OpenJDK reference implementation 8u44, `windows-i586` | jdk.java.net/java-se-ri/8 |
+| 21 | BellSoft Liberica, `windows-i586`, JRE and JDK as ZIP and MSI | download.bell-sw.com |
+| 7 | OpenJDK reference implementation 7u75, `windows-i586`, ZIP | jdk.java.net/java-se-ri/7 |
+| 8 | OpenJDK reference implementation 8u44, `windows-i586`, ZIP | jdk.java.net/java-se-ri/8 |
+| 6 and older | Sun's installers, `windows-i586` | archive.org; check Sun's signature (`osslsigncode verify`) |
 
 ## Putting it on the machine
 
@@ -41,7 +43,17 @@ file by its long one (`_REXLFN.TXT`, `docs/NT31-NOTES.md`).
 
 | Java | Console (JCON1-3) | AWT (JWIN1) | Swing (JWIN2) |
 |---|---|---|---|
-| 8u514 (Zulu JRE) | 38 of 38, 20 of 20, 16 of 17 (the watched folder: fixed since, not repeated yet) | menus, every control, canvas, file dialog, modal dialog, fonts, clipboard | Metal look: six tabs, menus, tooltips, combo list, file and colour chooser, message boxes |
+| 7u75 (OpenJDK reference build, JDK) | 38 of 38, 20 of 20, 15 of 17 (1) | not tested yet | not tested yet |
+| 8u514 (Zulu JRE) | 38 of 38, 20 of 20, 16 of 17 (2) | menus, every control, canvas, file dialog, modal dialog, fonts, clipboard | Metal look: six tabs, menus, tooltips, combo list, file and colour chooser, message boxes |
+| 11.0.33.1 (Zulu JRE) | 38 of 38, 20 of 20, 16 of 17 (2) | not tested yet | not tested yet |
+
+(1) Two checks met a folder an earlier, stopped run had left; the test cleans
+up now. (2) The watched folder (`WatchService`): with Java 8 it was told of
+REX's own file, with Java 11 it could not be opened by its long name. Both are
+fixed; the check has not been repeated yet.
+
+Sound (`javax.sound.sampled`) was checked in the recording of the virtual
+machine's AC'97 card with AUDIONT 1.2 (Java 7): both test tones, 440 and 660 Hz.
 
 What stopped Java 8 on NT 3.1, and what answers it now:
 
@@ -56,6 +68,8 @@ What stopped Java 8 on NT 3.1, and what answers it now:
 | `Could not get desktop shell folder` (file chooser) | the shell's namespace (`shimapi262.c`) |
 | `AWT.DLL` ends with a stack cookie failure | Direct3D 9 structures packed as in Microsoft's headers (`src/dx`) |
 | an empty password field | RichEdit of Wine 11 |
+| Java 9 and later end before the first line (`jvm.dll`, access violation) | they read DBGHELP's version through a pointer; DBGHELP with symbols from the export tables (`shimapi263.c`) |
+| `WatchService` | `ReadDirectoryChangesW` with long names (`shimapi42.c`) |
 
 ## The tests
 
@@ -72,4 +86,10 @@ nothing of the game is part of this repository. OpenGL comes from REX's
 
 | Version | Java | Seen on NT 3.1 |
 |---|---|---|
-| 1.8.9 | 8u514 | title screen; the demo world is being tested |
+| 1.8.9 | 8u514 | title screen, demo world, inventory, walking, screen pictures (F2), debug screen (F3), game menu, full screen (F11), quit; without sound so far |
+| 1.16.5 | 8u514 | window and loading screen; stopped there because the machine (512 MB) was paging |
+
+Speed in QEMU says little: Java's own code and the rasteriser are emulated. A
+frame that takes longer than one second of the machine's clock stops the
+game's clock altogether (its timer throws such frames away), so clicks have no
+effect; on a machine that slow a smaller window and view distance help.
