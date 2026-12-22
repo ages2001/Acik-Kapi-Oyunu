@@ -17,7 +17,7 @@ same way: its executable and its `resources`, `AppExe` set to its name.
 |---|---|---|
 | `CompatMode` | `WIN7` | Electron 44 asks the version at start-up and refuses older ones |
 | `AppArgs` | `--no-sandbox --disable-gpu --disable-gpu-sandbox --disable-gpu-compositing --disable-software-rasterizer` | the sandbox needs restricted tokens, integrity levels and job objects of later Windows; there is no Direct3D 11, so Skia draws in software |
-| `ChildArgs` | `--ipc-connection-timeout=120` | helper processes end themselves when the browser's first IPC reply takes longer than 15 s (it did on the emulated NT 3.1 machine while the application loaded) |
+| `ChildArgs` | `--ipc-connection-timeout=600` | helper processes end themselves when the browser's first IPC reply takes longer than 15 s (it did on the emulated NT 3.1 machine while the application loaded) |
 | `LongNames` | `1` | the application needs long file names (NT 3.1 on FAT: data goes to `REXDATA` on the install drive) |
 
 ## What Electron asks of the system (and what REX answers)

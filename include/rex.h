@@ -105,12 +105,14 @@ static __inline int rexl_ncmp(const char *a, const char *b)
 #ifdef __cplusplus
 extern "C" {
 #endif
-FARPROC rexsh_gpa(HMODULE m, const char *fn);
+FARPROC rexsh_gpn(HMODULE m, const char *fn);
 HMODULE rexsh_gmh(const char *dll);
 #ifdef __cplusplus
 }
 #endif
-#define GetProcAddress(m, fn) rexsh_gpa((m), (fn))
+#ifndef GetProcAddress                 /* (shimhost.h has a stricter one) */
+#define GetProcAddress(m, fn) rexsh_gpn((m), (fn))
+#endif
 #define GetModuleHandleA(n)   rexsh_gmh(n)
 #endif
 
