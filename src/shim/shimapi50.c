@@ -739,6 +739,7 @@ static DWORD_PTR exetype50(const WCHAR *path)
     return 0;
 }
 
+HANDLE rexsh_il_mirror(HANDLE sys, int idx);                          /* shimapi241.c */
 REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sfi, UINT cb, UINT fl)
 {
     typedef DWORD_PTR (WINAPI *P)(LPCWSTR, DWORD, S50_SFIW *, UINT, UINT);
@@ -747,7 +748,11 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     int stock = -1; HICON ic = NULL; DWORD_PTR ret = 1;
     { static int nt; char a[200]; a[0] = 0;
       if (nt++ < 40) { if (in && !(fl & F50_PIDL)) WideCharToMultiByte(CP_ACP, 0, in, -1, a, sizeof a, NULL, NULL); rexsh_trace("SHGetFileInfoW", a, fl, fattr); } }
-    if (h) return h(in, fattr, sfi, cb, fl);
+    if (h) {
+        ret = h(in, fattr, sfi, cb, fl);
+        if (ret && (fl & F50_SYSINDEX)) ret = (DWORD_PTR)rexsh_il_mirror((HANDLE)ret, sfi ? sfi->iIcon : 0);
+        return ret;
+    }
     if (!in) return 0;
     if (fl & F50_PIDL) {
         if (!topath50((const BYTE *)in, path, MAX_PATH)) {

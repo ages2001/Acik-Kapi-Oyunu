@@ -386,6 +386,22 @@ static int rexh_cs9x(const char *fn)
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
+/* SHGetFileInfo answers with the shell's image list, which the common
+ * controls REX puts beside programs cannot read (shimapi241.c): where the
+ * system's COMCTL32 has no InitCommonControlsEx (95, NT 4.0) */
+static HMODULE rexh_probe_load(const char *dll, int sysonly);
+static int rexh_sysil(const char *fn)
+{
+    static int old = -1; DWORD v = GetVersion();
+    if (rexl_ncmp(fn, "SHGetFileInfoA") && rexl_ncmp(fn, "SHGetFileInfo")) return 0;
+    if (old < 0) {
+        HMODULE m = NULL;
+        if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) m = rexh_probe_load("COMCTL32.DLL", 1);
+        old = m && !GetProcAddress(m, "InitCommonControlsEx");
+    }
+    return old;
+}
+
 /* GetLocaleInfo: a host that refuses LOCALE_SISO639LANGNAME (NT 3.1,
  * measured with LCTEST) gets REXSHIM's, which answers the later LCTYPEs from
  * its locale name table and passes everything else on (shimapi33.c). */
@@ -823,6 +839,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_cs9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_sysil(fn)) return 1;
     /* an API set the host lacks: the functions of the DLL behind it */
     { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }
     m = GetModuleHandleA(dll);
