@@ -420,7 +420,7 @@ build_uni() {
             w+=("$OBJ/nt31-$s.obj")
         done
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "${w[@]}" 2>/dev/null
-        wlink SYS nt_dll op quiet op offset=0x3C500000 op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
+        wlink SYS nt_dll op quiet op offset=0x3C500000 op map="$OBJ/REXUNI.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
         [ -f "$BIN/x86/REXUNI.dll" ] && say x86 dll "REXUNI.dll"
     fi
 }

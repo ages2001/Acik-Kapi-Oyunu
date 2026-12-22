@@ -292,6 +292,25 @@ static int root50(const WCHAR *p)
     }
     return 0;
 }
+/* The shell of Windows 95 and later has items of its own kind, a list made
+ * here would mean nothing to it: the path in its form.  NULL: no such shell
+ * (NT 3.x), or nothing there under this name. */
+static BYTE *native50(const WCHAR *full)
+{
+    typedef HRESULT (WINAPI *PG)(void **);
+    typedef HRESULT (WINAPI *PP)(void *, HWND, void *, LPWSTR, ULONG *, BYTE **, ULONG *);
+    PG g = (PG)SH50("SHGetDesktopFolder"), ma = (PG)SH50("SHGetMalloc"); void *d = NULL, *m = NULL; BYTE *p = NULL, *r = NULL; ULONG n = 0, at = 0; WCHAR b[MAX_PATH]; HRESULT hr; UINT k;
+    if (!g || g(&d) != S_OK || !d) return NULL;
+    wcpy50(b, full, MAX_PATH);
+    hr = ((PP)(*(void ***)d)[3])(d, NULL, NULL, b, &n, &p, &at);                /* IShellFolder::ParseDisplayName */
+    ((ULONG (WINAPI *)(void *))(*(void ***)d)[2])(d);
+    if (hr != S_OK || !p) return NULL;
+    k = rex_ILGetSize(p);
+    r = (BYTE *)rex_CoTaskMemAlloc(k);
+    if (r) memcpy(r, p, k);
+    if (ma && ma(&m) == S_OK && m) { ((void (WINAPI *)(void *, void *))(*(void ***)m)[5])(m, p); ((ULONG (WINAPI *)(void *))(*(void ***)m)[2])(m); }
+    return r;
+}
 static BYTE *frompath50(const WCHAR *in)
 {
     WCHAR full[MAX_PATH], *fp; int r, k, start; UINT need = 2, at = 0; BYTE *out;
@@ -302,6 +321,8 @@ static BYTE *frompath50(const WCHAR *in)
         if (!GetFullPathNameA(a, MAX_PATH, b, &f)) return NULL;
         a2w50(b, full, MAX_PATH);
     } else if (!GetFullPathNameW(in, MAX_PATH, full, &fp)) return NULL;
+    out = native50(full);
+    if (out) return out;
     r = root50(full);
     if (!r) return NULL;
     /* sizes first */
@@ -332,6 +353,18 @@ static int topath50(const BYTE *p, WCHAR *out, int cap)
     if (!p) return 0;
     if (!cb50(p))                                      /* the desktop */
         return rex_SHGetFolderPathW(NULL, 0x10, NULL, 0, out) == S_OK;
+    if (cb50(p) < 8 || p[2] != 'R' || p[3] != 'X') {   /* the shell's own (Windows 95, NT 4.0) */
+        if (is9x50()) {
+            typedef BOOL (WINAPI *PA)(const BYTE *, char *); PA f = (PA)SH50("SHGetPathFromIDListA"); char a[MAX_PATH]; a[0] = 0;
+            if (!f || !f(p, a) || !a[0]) return 0;
+            a2w50(a, out, cap);
+        } else {
+            typedef BOOL (WINAPI *PW)(const BYTE *, WCHAR *); PW f = (PW)SH50("SHGetPathFromIDListW"); WCHAR w[MAX_PATH]; w[0] = 0;
+            if (!f || !f(p, w) || !w[0]) return 0;
+            wcpy50(out, w, cap);
+        }
+        return out[0] != 0;
+    }
     for (; cb50(p); p += cb50(p)) {
         const WCHAR *nm; int l;
         if (cb50(p) < 8 || p[2] != 'R' || p[3] != 'X' || p[4] == K50_DRIVES) return 0;
@@ -1199,7 +1232,7 @@ static BYTE *browse50(B50_INFOW *bi, int ansi)
 {
     B50_STATE *st; BYTE *tpl, *r = NULL; INT_PTR rc;
     if (!bi) return NULL;
-    if (!is9x50() && rexsh_browse_tree(bi, ansi, &r)) return r;
+    if (rexsh_browse_tree(bi, ansi, &r)) return r;
     st = (B50_STATE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *st);
     tpl = template50();
     if (!st || !tpl) { if (st) HeapFree(GetProcessHeap(), 0, st); if (tpl) HeapFree(GetProcessHeap(), 0, tpl); return NULL; }
@@ -1215,18 +1248,26 @@ static BYTE *browse50(B50_INFOW *bi, int ansi)
     HeapFree(GetProcessHeap(), 0, st);
     return r;
 }
+/* a button for new folders, a box for the name: SHELL32 5.0 (Windows 2000, ME) */
+static int newstyle50(const B50_INFOW *bi)
+{
+    typedef struct { DWORD cb, major, minor, build, platform; } DV; typedef HRESULT (WINAPI *PV)(DV *);
+    static int old = -1;
+    if (old < 0) { PV f = (PV)SH50("DllGetVersion"); DV v; memset(&v, 0, sizeof v); v.cb = sizeof v; old = !(f && f(&v) == S_OK && v.major >= 5); }
+    return old && bi && (bi->ulFlags & (B50_NEWSTYLE | B50_EDIT)) != 0;
+}
 REXAPI BYTE *WINAPI rex_SHBrowseForFolderW(B50_INFOW *bi)
 {
     typedef BYTE *(WINAPI *P)(B50_INFOW *);
     P h = (P)SH50("SHBrowseForFolderW");
-    if (h && !is9x50()) return h(bi);
+    if (h && !is9x50() && !newstyle50(bi)) return h(bi);
     return browse50(bi, 0);
 }
 REXAPI BYTE *WINAPI rex_SHBrowseForFolderA(B50_INFOA *bi)
 {
     typedef BYTE *(WINAPI *P)(B50_INFOA *);
     P h = (P)SH50("SHBrowseForFolderA");
-    if (h) return h(bi);
+    if (h && !newstyle50((const B50_INFOW *)bi)) return h(bi);
     return browse50((B50_INFOW *)bi, 1);               /* same layout; strings converted where used */
 }
 
