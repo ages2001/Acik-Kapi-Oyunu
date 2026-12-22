@@ -42,6 +42,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexmem.h"                   /* memcmp for the whole of REXSHIM */
 
 #define REXAPI
 
