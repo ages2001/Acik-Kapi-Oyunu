@@ -462,6 +462,30 @@ static int rosrt_need(const char *file, const char *rdir, const char *rini, char
     }
     return n;
 }
+/* ReactOS's msi.dll reports every property of an installation with its value
+ * to the setup program's log - also those the package lists in
+ * MsiHiddenProperties, which Windows shows as asterisks (measured: Office
+ * 2007's setup log in TEMP held the product key in clear text).  Its message
+ * "Property(S): [1] = [2]" becomes "Property(S): [1]" in the copy put beside a
+ * program: names without values. */
+static void msi_private(const char *dll)
+{
+    static const WCHAR pat[] = L"Property(S): [1] = [2]";
+    HANDLE h = CreateFileA(dll, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), m; BYTE *b; DWORD n, i, hit = 0;
+    const DWORD L = sizeof pat;
+    if (h == INVALID_HANDLE_VALUE) { ldr_trace("MSI.DLL: property values stay in the log", dll, GetLastError(), 0); return; }
+    n = GetFileSize(h, NULL);
+    m = CreateFileMappingA(h, NULL, PAGE_READWRITE, 0, 0, NULL);
+    b = m ? (BYTE *)MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0) : NULL;
+    if (b) {
+        for (i = 0; i + L <= n; i += 2)
+            if (b[i] == 'P' && !memcmp(b + i, pat, L)) { memset(b + i + 16 * sizeof(WCHAR), 0, L - 16 * sizeof(WCHAR)); hit++; }
+        UnmapViewOfFile(b);
+    }
+    if (m) CloseHandle(m);
+    CloseHandle(h);
+    ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -534,6 +558,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
+                if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
@@ -564,7 +589,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
  * are never touched.
  *
  * Exit code: 0 prepared now, 1 nothing to do (already prepared, or nothing
- * the host lacks), 2 error, 3 refused (system file).
+ * the host lacks), 2 error, 3 refused (system file), 4 the file is open
+ * elsewhere, its prepared copy is <folder>\_REX\INUSE\<name>.
  */
 /* Where a program keeps its data when the Windows drive keeps only 8.3 names
  * (Windows NT 3.1 on FAT): today's programs name their files freely (a
@@ -905,6 +931,23 @@ static int prep_mscoree(const char *instdir, const char *dir, rex_tier_t tier, i
     prep_deps(instdir, d, d, dir);
     return 1;
 }
+/* A file somebody has open cannot be replaced (measured: an installer action
+ * of Office 2007 writes HxDs.dll to TEMP, keeps the file open and loads it).
+ * The prepared file goes to <dir>\_REX\INUSE\<name> - its own name, a module
+ * is asked for by it - and REXCORE loads that one instead (exit code 4). */
+static int in_use(const char *bdir, const char *base, const char *tmp, const char *path)
+{
+    char d[MAX_PATH], f[MAX_PATH]; int r;
+    if (rexpe_is_dll(tmp) != 1) return 0;                /* (a program is started by its own path) */
+    rex_path_join(bdir, "INUSE", d, MAX_PATH);
+    CreateDirectoryA(d, NULL);
+    rex_path_join(d, base, f, MAX_PATH);
+    if (GetFileAttributesA(f) != 0xFFFFFFFFUL) SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
+    r = GetFileAttributesA(f) == 0xFFFFFFFFUL ? MoveFileA(tmp, f) : replace_file(tmp, f);
+    if (!r) { DeleteFileA(tmp); r = has_rex_section(f); }    /* (the copy of a moment ago, loaded by another process) */
+    ldr_trace("REXLDR: the file is open, prepared copy", r ? f : path, (DWORD)r, GetLastError());
+    return r;
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
@@ -1026,6 +1069,7 @@ static int prep_locked(const char *instdir, const char *arg)
     SetFileAttributesA(backup, FILE_ATTRIBUTE_NORMAL);
     if (!CopyFileA(path, backup, FALSE) || !replace_file(tmp, path)) {
         DWORD e = GetLastError();
+        if ((e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED) && in_use(bdir, base, tmp, path)) return 4;
         DeleteFileA(tmp);
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
         return 2;
@@ -1198,8 +1242,21 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
  * is copied to RetroExtender's COM\ folder, prepared there for this system
  * and registered (rexcom.c).  Looked at whenever REXLDR starts a program: one
  * registry key each.  The registry (Software\RetroExtender\Com) keeps the
- * list for REXUNINS. */
+ * list for REXUNINS.
+ *   "{class},name": a DLL that is beside each program which uses it (OLE32,
+ * OLEAUT32: the proxies of IStream, IDispatch ..., needed by calls between
+ * processes) is registered with its bare name, so that a program gets the one
+ * it has loaded and not a second one with its own state.  Only where the
+ * system has no such DLL. */
 int rexcom_register(const char *dll, const char *module, int del);
+static int sys_has_dll(const char *dll)
+{
+    HMODULE m = GetModuleHandleA(dll);
+    if (m) return 1;
+    m = rexh_probe_load(dll, 1);
+    if (m) FreeLibrary(m);
+    return m != NULL;
+}
 static void com_servers(const char *instdir)
 {
     char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
@@ -1209,9 +1266,12 @@ static void com_servers(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
     for (k = keys; *k; k += lstrlenA(k) + 1) {
         char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        int byname;
         if (GetPrivateProfileStringA("com", k, "", cls, sizeof cls, ini) < 38) continue;
+        byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
         rex_path_join(rdir, k, src, MAX_PATH);
-        rex_path_join(cdir, k, dst, MAX_PATH);
+        if (byname) { rex_strlcpy(dst, k, MAX_PATH); CharLowerA(dst); }
+        else rex_path_join(cdir, k, dst, MAX_PATH);
         cur[0] = 0;
         wsprintfA(key, "CLSID\\%s\\InprocServer32", cls);
         if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &h) == ERROR_SUCCESS) {
@@ -1219,14 +1279,17 @@ static void com_servers(const char *instdir)
             RegCloseKey(h);
         }
         if (have && rex_stricmp(cur, dst)) {                     /* the system's, or another product's */
-            if (ty == REG_EXPAND_SZ || cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL) continue;
+            if (byname || ty == REG_EXPAND_SZ || cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL) continue;
             have = 0;
         }
         if (GetFileAttributesA(src) == 0xFFFFFFFFUL) continue;
-        if (have && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
-        CreateDirectoryA(cdir, NULL);
-        if (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE)) { ldr_trace("REXLDR COM server: copy failed", dst, GetLastError(), 0); continue; }
-        ldr_trace("REXLDR COM server", dst, (DWORD)prep_inplace(instdir, dst), (DWORD)have);
+        if (byname) { if (have || sys_has_dll(k)) continue; }
+        else {
+            if (have && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
+            CreateDirectoryA(cdir, NULL);
+            if (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE)) { ldr_trace("REXLDR COM server: copy failed", dst, GetLastError(), 0); continue; }
+            ldr_trace("REXLDR COM server", dst, (DWORD)prep_inplace(instdir, dst), (DWORD)have);
+        }
         if (!have && rexcom_register(src, dst, 0) > 0 &&
             RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) {
             RegSetValueExA(h, k, 0, REG_SZ, (const BYTE *)dst, (DWORD)lstrlenA(dst) + 1);
@@ -1242,6 +1305,7 @@ static void com_unregister(const char *instdir)
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
         rex_path_join(instdir, "ROSRT", r, MAX_PATH);
         rex_path_join(r, n, src, MAX_PATH);
+        if (v[1] != ':' && sys_has_dll(n)) continue;     /* (by name, and the system has got one of its own since) */
         rexcom_register(src, v, 1);
     }
     RegCloseKey(h);

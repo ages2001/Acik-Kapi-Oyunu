@@ -81,8 +81,13 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "hlink.dll", "urlmon.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
-# class (one of the DLL's) is not (src/loader/rexcom.c)
-ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}")]
+# class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
+# with the DLL's bare name (it is beside each program that uses it)
+ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
+             ("ole32.dll", "{00000320-0000-0000-C000-000000000046},name"),
+             ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
+             ("urlmon.dll", "{79EAC9E0-BAF9-11CE-8C82-00AA004BA90B},name"),
+             ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name")]
 DEFAULT_REX = ["REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe",
                "REXSHIM.dll", "REXUNI.dll", "REXCORE.dll"]
 

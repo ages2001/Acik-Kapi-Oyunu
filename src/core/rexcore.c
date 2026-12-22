@@ -1495,6 +1495,19 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     }
     while (*p == ' ' || *p == '\t') p++;
     if (lstrlenA(ldr) + lstrlenA(rund) + lstrlenW(p) + 8 > cap) return 0;
+    if (k == 1 && (*p == '-' || *p == '/') && (p[1] == 'E' || p[1] == 'e') && (p[2] == 'm' || p[2] == 'M')) {
+        /* "msiexec -Embedding <pid>": the server msi.dll runs its custom
+         * actions in.  Whoever starts it takes thread handles out of the
+         * process it gets back, so that must be the server itself, not
+         * REXLDR waiting for it (measured on NT 3.1: DuplicateHandle, error
+         * 6, the first custom action of Office 2007 failed).  Prepared like
+         * any child program (follow_child_w) and started directly. */
+        WCHAR wr[MAX_PATH];
+        MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
+        out[0] = '"'; lstrcpyW(out + 1, wr); lstrcatW(out, L"\" "); lstrcatW(out, p);
+        rexc_trace("CreateProcess: Windows Installer server -> RetroExtender's", rund, 0, 0);
+        return 1;
+    }
     {
         WCHAR wl[MAX_PATH], wr[MAX_PATH];
         MultiByteToWideChar(CP_ACP, 0, ldr, -1, wl, MAX_PATH);
@@ -1699,6 +1712,7 @@ static int netfx_dir(const char *file, const char *win)
     return (k == 13 && !rexl_strnicmp(p, "Microsoft.NET", 13)) || (k == 8 && !rexl_strnicmp(p, "assembly", 8)) ||
            (k == 12 && !rexl_strnicmp(p, "MICROS~", 7) && !rexl_strnicmp(p + 8, ".NET", 4));      /* its 8.3 name on FAT */
 }
+static char g_inuse[8][MAX_PATH]; static int g_ninuse;
 static void follow_prep_a(const char *file)
 {
     typedef BOOL (WINAPI *CPA)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
@@ -1741,7 +1755,27 @@ static void follow_prep_a(const char *file)
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
     rexc_trace("REXLDR /PREP", file, code, 0);
+    if (code == 4 && lstrlenA(file) + 14 < MAX_PATH) {    /* open elsewhere: its prepared copy is <dir>\_REX\INUSE\<name> */
+        int i;
+        for (i = 0; i < g_ninuse; i++) if (!lstrcmpiA(g_inuse[i], file)) break;
+        if (i == g_ninuse && i < 8) { lstrcpyA(g_inuse[i], file); g_ninuse = i + 1; }
+    }
     SetLastError(e);
+}
+/* the prepared copy of a DLL that could not be replaced (above); NULL: none */
+static void path_add(const char *file);
+static const char *inuse_of(const char *name, char *out)
+{
+    char f[MAX_PATH], *fp; int i, k;
+    if (!g_ninuse || !name || !SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return NULL;
+    for (i = 0; i < g_ninuse; i++) if (!lstrcmpiA(g_inuse[i], f)) break;
+    if (i == g_ninuse) return NULL;
+    for (k = lstrlenA(f); k > 0 && f[k - 1] != '\\'; k--) ;
+    memcpy(out, f, (size_t)k); lstrcpyA(out + k, "_REX\\INUSE\\"); lstrcatA(out, f + k);
+    if (GetFileAttributesA(out) == 0xFFFFFFFFUL) return NULL;
+    path_add(f);                                         /* the DLLs beside the file itself */
+    rexc_trace("the prepared copy of a file that is open", out, 0, 0);
+    return out;
 }
 /* the program file a CreateProcess call will run: lpApplicationName, else
  * the first token of the command line, searched as CreateProcess does */
@@ -2385,9 +2419,14 @@ static const char *winshadow_a(const char *name, char *out) { return winshadow2_
  * It stays there: taking it out again would race with other threads. */
 static void alt_path(const char *file)
 {
-    static char seen[24][MAX_PATH]; static int n;
-    char dir[MAX_PATH], *p; int i, k; DWORD v = GetVersion(), cb, e = GetLastError();
+    DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !file) return;
+    path_add(file);
+}
+static void path_add(const char *file)
+{
+    static char seen[24][MAX_PATH]; static int n;
+    char dir[MAX_PATH], *p; int i, k; DWORD cb, e = GetLastError();
     k = lstrlenA(file);
     if (k >= MAX_PATH || k < 4 || file[1] != ':') return;
     lstrcpyA(dir, file);
@@ -2444,6 +2483,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         if (name && has_dir_a(name) && lfn_a(name, lb)) name = lb;    /* NT 3.1 FAT long names */
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
+        if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) alt_path(name);
         r = real(name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
@@ -2550,7 +2590,11 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
-            if (!name[k]) follow_pre_dll_a(a8, f2);
+            if (!name[k]) {
+                char ub[MAX_PATH]; const char *u;
+                follow_pre_dll_a(a8, f2);
+                if (!(f & 0x62) && (u = inuse_of(a8, ub)) != NULL) { for (k = 0; u[k]; k++) nbuf[k] = (WCHAR)(BYTE)u[k]; nbuf[k] = 0; name = nbuf; }
+            }
         }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_w(name)) {
             char a8[MAX_PATH]; int k = 0;
