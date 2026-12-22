@@ -46,6 +46,7 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 #include "rexvol.h"
+#include "rexftr.h"
 
 #define REXAPI
 
@@ -146,6 +147,23 @@ int rexsh_cpl_closing(HANDLE h); void rexsh_cpl_closed(void);
 #define ONLYREADS26(acc, fl) (READS26(acc) && !((acc) & (GENERIC_EXECUTE | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES | WRITE_DAC | WRITE_OWNER)) && !((fl) & (FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_BACKUP_SEMANTICS)))
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+/* REX_FILETRACE=1 (rexftr.h): r is what the call answered, it goes on as it is */
+int rexsh_ftr = 1;
+ULONG_PTR rexsh_file_trace(const char *fn, const void *name, int wide, ULONG_PTR r)
+{
+    static int on; char b[MAX_PATH + 64], v[4]; int n = 0, i; DWORD e = GetLastError();
+    if (!on) on = GetEnvironmentVariableA("REX_FILETRACE", v, sizeof v) > 0 ? 1 : -1;
+    if (on < 0) { rexsh_ftr = 0; SetLastError(e); return r; }
+    while (fn[n]) { b[n] = fn[n]; n++; }
+    b[n++] = ' ';
+    if (((ULONG_PTR)name >> 16) != 0) for (i = 0; i < MAX_PATH; i++) {
+        WCHAR c = wide ? ((const WCHAR *)name)[i] : (WCHAR)(BYTE)((const char *)name)[i];
+        if (!c) break;
+        b[n++] = c < 256 ? (char)c : '?';
+    }
+    b[n] = 0; SetLastError(e); rexsh_trace("file", b, (DWORD)r, 0); SetLastError(e);
+    return r;
+}
 /* "\\.\Global\NAME": the global namespace of the terminal-server sessions of
  * Windows 2000 and later; before, every device name is global - "\\.\NAME"
  * (Process Explorer's "\\.\Global\PROCEXP152": path not found on NT 3.1) */

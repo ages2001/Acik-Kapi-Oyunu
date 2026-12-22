@@ -74,6 +74,7 @@ such as Firefox open files by their long names (`mozavcodec.dll`,
 | **Refuses a DLL without a relocation table whose preferred address is taken** (`STATUS_INVALID_IMAGE_FORMAT`, 0xC000007B, error 193): the loader's relocation routine reports "no table" with the same status as a damaged image. Linkers from Visual C++ 2002 on leave the table out of a DLL of resources only, and its usual address, 0x400000, is the program's own. Later loaders let such a DLL through. | REXLDR gives the DLL an empty relocation table in a `.rex` section (`rexpe_mark`; Windows before 2000), what the linkers of the nineties wrote themselves. Test: `src/test/resdll.c`. |
 | The subsystem version is looked at in programs only. A DLL marked 6.1 loads (measured with `MSVCIRT.DLL`; an earlier version of this table said otherwise - the DLL it was seen with had no relocation table). | REXSETUP and REXLDR lower it in both, which does no harm. |
 | **A DLL whose load fails stays in the process** with a reference count of 0, and so do the DLLs loaded for it. `GetModuleHandle` finds it, a later load under the same name gets it, and every thread that starts or ends calls its `DllMain` - code that may never have been bound. | REXCORE marks the list of modules before a load and takes out what a failed load left (`ldr_mark` / `ldr_sweep`, `src/core/rexdata.h`). |
+| **An exception in a DLL's start code** is caught by the loader: `LoadLibrary` says `ERROR_NOACCESS` (998), and the DLL is unmapped without another call to it. What it had registered stays, the callback for its thread data (`FlsAlloc`, every C run time since Visual C++ 2005) for one. | `rex_FlsAlloc` remembers the module a callback is in and calls it only while that very module is there. With `REX_TRACE` the trace names the exception behind a failed load (REXCORE takes a note at NTDLL's `KiUserExceptionDispatcher`). |
 | `LoadLibraryEx` knows only the flag `DONT_RESOLVE_DLL_REFERENCES`. `LOAD_LIBRARY_AS_DATAFILE` is an ordinary load: imports are bound, `DllMain` runs. | REXCORE maps the file itself for such a load and hands out a module the resource functions take (`data_load_w`). |
 | An exception nobody handles ends the program with **exit code 128 and no message** when it happens on a thread before the program's own code, or in a program without a debugger entry: it goes to the subsystem process, which just ends it. | Nothing to repair; worth knowing when a program "vanishes": `ExitStatus` 0x80 in the dead process. |
 | **`CreateProcess` does not unquote** the first token of `lpCommandLine`. | REXSETUP, REXLDR and REXTDRV pass `lpApplicationName`. Program Manager items quote a path only when it contains a space. |
@@ -243,6 +244,26 @@ ReactOS's `msi.dll`:
 * A service pack asks Windows Installer 3.0's `MsiExtractPatchXMLData` what
   each patch is for and gives up without it.  It is answered from the patch's
   and its transforms' summary information (`shimapi172.c`, probe `MSPXML`).
+
+* All custom actions of a package run in one `msiexec -Embedding`, each on a
+  thread of its own.  One that crashed took the process with it, and the next
+  one, which must not fail, had nobody to talk to: the whole installation was
+  taken back for an action the package allows to fail.  REXCORE ends the
+  action's thread alone, with the error of an action that failed
+  (`action_server` in `rexcore.c`, probe: a package whose actions throw and
+  abort).
+* The server for custom actions is started as "msiexec" from the system
+  folder.  A package started with RetroExtender's own MSIEXEC found that very
+  program by the search path and waited for ever for a server that was none.
+* The print spooler's `Enum...` and `Get...` functions leave in "bytes needed"
+  whatever lay in memory when they fail for another reason than the size of
+  the buffer, and "all" is no environment for it: the custom action for
+  OneNote's printer allocated 2 GB and ended there.  WINSPOOL's numbers are 0
+  after such a failure (`shimapi174.c`).
+* A service pack asks the Restart Manager who uses the files it replaces and
+  gives up without it: `RSTRTMGR.DLL` is answered from the loaded modules of
+  every process (`shimapi173.c`, probe `RMTEST`), the list of files comes from
+  `MsiGetPatchFileList` (`shimapi172.c`).
 
 * `<Windows>\winsxs`, the store of side-by-side assemblies, with its folders
   `manifests` and `policies` does not exist.  SXS.DLL copies into it without
