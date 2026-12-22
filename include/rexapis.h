@@ -920,6 +920,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 112 */
     /* batch 188: window properties named by a global atom on NT 3.x */
     "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
+    /* batch 189: the clip box of a window that reaches over the edge of the screen, before Vista */
+    "GetClipBox",
     /* batch 155: Open and Save dialogs on NT 3.x */
     "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
     /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */

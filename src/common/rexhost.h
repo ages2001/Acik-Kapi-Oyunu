@@ -742,6 +742,11 @@ static int rexh_ctltext(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
+/* the clip box of a window that reaches over the edge of the screen, before Vista (shimapi189.c) */
+static int rexh_clipbox(const char *fn)
+{
+    return fn[0] == 'G' && LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(fn, "GetClipBox");
+}
 /* window properties named by a global atom on NT 3.x (shimapi188.c) */
 static int rexh_prop(const char *fn)
 {
@@ -767,6 +772,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
+    if (fn[0] != '#' && rexh_clipbox(fn)) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
