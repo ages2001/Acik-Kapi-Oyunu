@@ -973,7 +973,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_signed(fn)) return 1;
-    if (fn[0] != '#' && (GetVersion() & 0x80000000UL) && !rexl_ncmp(fn, "GetUserNameA")) return 1;      /* nobody logged on (shimapi247.c) */
+    if (fn[0] != '#' && (GetVersion() & 0x80000000UL) && (!rexl_ncmp(fn, "GetUserNameA") || !rexl_ncmp(fn, "GetLogicalDriveStringsA"))) return 1;      /* shimapi247.c */
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;

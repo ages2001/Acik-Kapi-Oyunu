@@ -1,5 +1,5 @@
 /*
- * shimapi323.c - RetroExtender shim, batch 323: USB devices, hubs and controllers on Windows NT 3.x / 4.0
+ * shimapi323.c - RetroExtender shim, batch 323: USB devices, hubs and controllers on Windows NT 3.x / 4.0 and 9x
  * by ages2001
  *
  * These systems have no USB of their own; their USB drivers have a list of the
@@ -16,6 +16,9 @@
  * Drivers known:
  *   USBNT (github.com/ages2001/USBNT)       "\\.\UsbNt", control code 0022240Ch: controllers,
  *       devices with descriptor fields and strings, places for disks
+ *   WINUSB (github.com/ages2001/WINUSB)     Windows 95 / 98 / ME: its VxD (3D34h) answers
+ *       the requests of its own USBTREE: WINF_USBTREE, controllers and devices with
+ *       strings, WINF_DISKS, the disks with model and drive letters (src/inc/winapi.h)
  *
  * The driver's list holds the strings of a device, not their numbers, and no
  * other descriptors.  The strings are given under the numbers 1 (maker), 2
@@ -68,6 +71,67 @@ static int usbnt323(DUTREE *u)
     return ok;
 }
 
+/* ---- WINUSB ------------------------------------------------------------------------ */
+int rexsh_dk9_vxd(WORD id, WORD fn, DWORD a0, BYTE *out, DWORD cap, DWORD *got);                /* shimapi245.c */
+#define WN_SIZE 156                                                                      /* struct winusbnode, struct windiskinfo: packed */
+#define WD_SIZE 106
+static char g_wpath[DU_DEV][28], g_wlet[DU_SLOT][12];
+static int winusb323(DUTREE *u)
+{
+    static int id[DU_DEV]; BYTE *b, *p; DWORD got = 0; int i, j, n, k = 0, ok = 0, hop; char *q;
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    b = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x4000); if (!b) return 0;
+    memset(id, 0, sizeof id); memset(g_wpath, 0, sizeof g_wpath); memset(g_wlet, 0, sizeof g_wlet);
+    if (rexsh_dk9_vxd(0x3D34, 0x10 /* WINF_USBTREE */, 0, b, 0x4000, &got) && got >= WN_SIZE && got % WN_SIZE == 0) {
+        n = (int)(got / WN_SIZE);
+        for (i = 0; i < n; i++) {
+            p = b + WN_SIZE * i;
+            if (p[0] == 1 && (*(WORD *)(p + 4) & 0x3FFF) < DU_HC) {                        /* a controller: its number is in its id */
+                int c = *(WORD *)(p + 4) & 0x3FFF; DUHC *h = &u->hc[c]; DWORD pl = *(DWORD *)(p + 40);
+                h->type = p[22] ? (p[22] - 1) & 3 : 0; h->bus = (int)(pl >> 8); h->dev = (int)(pl >> 3) & 31; h->fn = (int)pl & 7; h->ven = *(WORD *)(p + 8); h->did = *(WORD *)(p + 10); h->ports = p[20]; h->on = 1; if (c >= u->nhc) u->nhc = c + 1;
+            } else if (p[0] == 2 && k < DU_DEV) {
+                DUDEV *d = &u->d[k]; id[k] = *(WORD *)(p + 4); k++;
+                d->on = 1; d->hc = -1; d->parent = *(WORD *)(p + 6); d->port = p[3]; d->speed = p[2] > 3 ? 3 : p[2]; d->addr = p[19];
+                d->vid = *(WORD *)(p + 8); d->pid = *(WORD *)(p + 10); d->rev = *(WORD *)(p + 12); d->ver = *(WORD *)(p + 14); d->cls = p[16]; d->sub = p[17]; d->prot = p[18];
+                d->ishub = p[21] == 1 || p[16] == 9; d->storage = p[21] == 4 || p[21] == 5; d->ports = p[20]; d->power = *(WORD *)(p + 24); d->nif = *(WORD *)(p + 26);
+                text323(d->man, p + 60, 32); text323(d->prod, p + 92, 40); text323(d->serial, p + 132, 24);
+            }
+        }
+        for (i = 0; i < k; i++) {                                                          /* parents: a controller (4000h and more) or a hub's id */
+            DUDEV *d = &u->d[i]; int par = d->parent;
+            if (par & 0x4000) { d->hc = par & 0x3FFF; d->parent = -1; continue; }
+            for (d->parent = -1, j = 0; j < k; j++) if (id[j] == par) d->parent = j;
+        }
+        for (i = 0; i < k; i++) {                                                          /* the controller of each, and the name of its place in the driver's device ids: "B00D03F0P1.2" */
+            int ports[8], np = 0; DUDEV *d = &u->d[i];
+            for (j = i, hop = 0; hop < 8; hop++) { ports[np++] = u->d[j].port; if (u->d[j].parent < 0) break; j = u->d[j].parent; }
+            d->hc = u->d[j].hc; if (d->hc < 0 || d->hc >= DU_HC) continue;
+            q = g_wpath[i]; wsprintfA(q, "B%02XD%02XF%X", u->hc[d->hc].bus, u->hc[d->hc].dev, u->hc[d->hc].fn);
+            for (j = np - 1; j >= 0 && lstrlenA(q) < 22; j--) wsprintfA(q + lstrlenA(q), "%c%u", j == np - 1 ? 'P' : '.', ports[j]);
+        }
+        ok = 1;
+        if (rexsh_dk9_vxd(0x3D34, 0x20 /* WINF_DISKS */, 0, b, 0x4000, &got) && got % WD_SIZE == 0)
+            for (i = 0; i < (int)(got / WD_SIZE) && u->nslot < DU_SLOT; i++) {
+                DUSLOT *t = &u->s[u->nslot]; char m[44]; int L; p = b + WD_SIZE * i; if (p[1] != 3 || !p[2]) continue;
+                t->on = 1; t->ready = 1; t->type = 0; t->dev = -1; for (j = 0; j < k; j++) if (id[j] == *(WORD *)(p + 104)) t->dev = j;
+                for (j = 0; j < u->nslot; j++) if (u->s[j].dev == t->dev) t->lun++;
+                if (t->dev >= 0) t->uas = u->d[t->dev].prot == 0x62;
+                text323(m, p + 32, 41);                                                    /* "vendor product" of the disk's own answer, in one text */
+                for (L = 0; m[L] && m[L] != ' '; L++) ;
+                if (m[L] && L <= 8) { memcpy(t->vendor, m, (size_t)L); t->vendor[L] = 0; text323(t->product, (BYTE *)m + L + 1, 16); } else text323(t->product, (BYTE *)m, 16);
+                text323(g_wlet[u->nslot], p + 94, 10); u->nslot++;
+            }
+        rexsh_trace("USB: WINUSB's controllers, devices", "", (DWORD)u->nhc, (DWORD)k);
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+    return ok;
+}
+const char *du_letters(int slot) { return slot >= 0 && slot < DU_SLOT ? g_wlet[slot] : ""; }
+void du_hasletters(int dev, const char *let) { int i; for (i = 0; i < g_u.nslot; i++) if (g_u.s[i].dev == dev && !g_wlet[i][0]) rexl_strcpyn(g_wlet[i], let, sizeof g_wlet[i]); }
+/* the device behind an entry of WINUSB's in the registry, "WINUSB\VID_46F4&PID_0001\B00D03F0P1"; -1 */
+int du_byname(const char *name)
+{ int i, n, k = 0; for (i = 0; name[i]; i++) if (name[i] == '\\' || name[i] == '&') k = i + 1; for (i = 0; i < DU_DEV; i++) if (g_u.d[i].on && g_wpath[i][0]) { n = lstrlenA(g_wpath[i]); if (!rexl_strnicmp(g_wpath[i], name + k, (size_t)n) && (!name[k + n] || lstrlenA(name + k) == n + 2)) return i; } return -1; }       /* (its disk's entry has two figures more, the unit) */
+
 /* a number that is another one after every change; it costs the driver nothing (it waits only for one that is the same) */
 DWORD rexsh_usb_changes(void)
 {
@@ -108,7 +172,7 @@ static void nodes323(DUTREE *u)
 {
     static const char *const SV[4] = { "usbuhci", "usbohci", "usbehci", "usbxhci" }, *const RH[4] = { "", "", "20", "30" }; int k, i, neu; char id[200], a[200]; DVNODE *n, *c;
     for (k = 0; k < u->nhc; k++) {
-        DUHC *h = &u->hc[k]; int t = h->type & 3; h->hub = -1; h->node = dvnt_pci(h->bus, h->dev, h->fn); if (!h->on) continue;
+        DUHC *h = &u->hc[k]; int t = h->type & 3; h->hub = -1; h->node = (GetVersion() & 0x80000000UL) ? dv9x_pci(h->bus, h->dev, h->fn) : dvnt_pci(h->bus, h->dev, h->fn); if (!h->on) continue;
         c = dv_any(h->node); if (c) { c->use2 = k; dv_set(h->node, DVT_SERVICE, SV[t]); }
         wsprintfA(id, "USB\\ROOT_HUB%s\\4&%X&0", RH[t], dv_hash(c ? c->t[DVT_ID] : SV[t]) + (c ? 0 : (DWORD)k)); i = dv_add(DV_HUB, h->node, id, &neu); h->hub = i; if (i < 0) continue;
         n = dv_any(i); n->num = 0; n->use = -1; n->use2 = k; if (!neu) continue;
@@ -124,7 +188,7 @@ void du_scan(void)
     static DUTREE t; int i; DWORD e = GetLastError();
     dv_lock();
     memset(&t, 0, sizeof t); t.scsiport = -1; for (i = 0; i < DU_DEV; i++) t.d[i].node = -1; for (i = 0; i < DU_HC; i++) t.hc[i].node = t.hc[i].hub = -1; for (i = 0; i < DU_SLOT; i++) t.s[i].dev = -1;
-    t.ok = usbnt323(&t);
+    t.ok = usbnt323(&t) || winusb323(&t);
     if (t.ok) nodes323(&t);
     g_u = t;
     dv_unlock();
@@ -138,7 +202,8 @@ static void remember323(HANDLE h, int node) { int i; dv_lock(); for (i = 0; i < 
 HANDLE du_open(int node, DWORD acc)
 {
     HANDLE h; (void)acc;                                                                 /* the driver's own device: it takes both rights or none */
-    h = CreateFileA("\\\\.\\UsbNt", GENERIC_READ | GENERIC_WRITE, RW323, NULL, OPEN_EXISTING, 0, NULL);
+    if (GetVersion() & 0x80000000UL) h = (CreateFileA)("\\\\.\\vwin32", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL);       /* (only to have a handle: the answers are the tree's) */
+    else h = CreateFileA("\\\\.\\UsbNt", GENERIC_READ | GENERIC_WRITE, RW323, NULL, OPEN_EXISTING, 0, NULL);
     if (h != INVALID_HANDLE_VALUE) remember323(h, node);
     return h;
 }

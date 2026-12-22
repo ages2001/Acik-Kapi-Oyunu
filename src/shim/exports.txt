@@ -5467,6 +5467,8 @@ GetMessageW                              rex_GetMessageW
 GetMessageA                              rex_GetMessageA
 DispatchMessageW                         rex_DispatchMessageW
 DispatchMessageA                         rex_DispatchMessageA
+# shimapi247.c: small answers of 9x
+GetLogicalDriveStringsA                  rex_GetLogicalDriveStringsA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

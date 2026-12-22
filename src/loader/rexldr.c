@@ -332,6 +332,10 @@ static int ldr_named(const char *list, const char *dll)
     return 0;
 }
 static void way_stamp(const char *file);
+/* Windows 9x: fs:[18h] and fs:[30h] are not what they are on Windows NT; REXCORE's stand-ins take their
+ * place in every file, runtime DLLs too (they were prepared before this was set: a ReactOS OLE32 without it
+ * faulted in Rufus and was kept for other programs).  g_nopeb: the description of the program says no. */
+static int g_nopeb;
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -476,6 +480,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             const char *ir = ini ? rex_ini_get(ini, REX_PROFILE_SECTION, "IatRelocate", "auto") : "auto";
             rexpe_set_iatrel((*ir == '1') || ((*ir == 'a' || *ir == 'A') && tier == REX_TIER_NT31));
         }
+        rexpe_set_pebfix((GetVersion() & 0x80000000UL) != 0 && !g_nopeb);
         err[0] = 0;
         {
             /* a DLL with thread-local storage: REXCORE has to give it its TLS
@@ -2036,7 +2041,7 @@ again:
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
-    { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] != '0'); }
+    { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); g_nopeb = pf[0] == '0'; }
     rexpe_set_keeptail(renew); rexpe_set_again(renew && again);
     {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
@@ -2045,6 +2050,7 @@ again:
         { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    g_nopeb = 0;
     rexpe_set_keeptail(0); rexpe_set_again(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
