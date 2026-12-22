@@ -4687,7 +4687,6 @@ NtAccessCheck                            rex_NtAccessCheck
 NtAdjustPrivilegesToken                  rex_NtAdjustPrivilegesToken
 NtAllocateLocallyUniqueId                rex_NtAllocateLocallyUniqueId
 NtAllocateVirtualMemory                  rex_NtAllocateVirtualMemory
-NtClearEvent                             rex_NtClearEvent
 NtCreateEvent                            rex_NtCreateEvent
 NtCreateMutant                           rex_NtCreateMutant
 NtCreateSemaphore                        rex_NtCreateSemaphore
@@ -4721,7 +4720,6 @@ NtResetEvent                             rex_NtResetEvent
 NtSetContextThread                       rex_NtSetContextThread
 NtSetEaFile                              rex_NtSetEaFile
 NtSetEvent                               rex_NtSetEvent
-NtSetInformationThread                   rex_NtSetInformationThread
 NtSetInformationToken                    rex_NtSetInformationToken
 NtSetSecurityObject                      rex_NtSetSecurityObject
 NtTerminateProcess                       rex_NtTerminateProcess

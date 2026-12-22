@@ -126,7 +126,6 @@ REXAPI LONG WINAPI rex_NtOpenSection(HANDLE *h, DWORD acc, const OA244 *oa) NAME
 static LONG was244(HANDLE h) { return WaitForSingleObject(h, 0) == WAIT_OBJECT_0; }
 REXAPI LONG WINAPI rex_NtSetEvent(HANDLE h, LONG *was) { if (was) *was = was244(h); return ok244(SetEvent(h)); }
 REXAPI LONG WINAPI rex_NtResetEvent(HANDLE h, LONG *was) { if (was) *was = was244(h); return ok244(ResetEvent(h)); }
-REXAPI LONG WINAPI rex_NtClearEvent(HANDLE h) { return ok244(ResetEvent(h)); }
 REXAPI LONG WINAPI rex_NtPulseEvent(HANDLE h, LONG *was) { if (was) *was = was244(h); return ok244(PulseEvent(h)); }
 REXAPI LONG WINAPI rex_NtReleaseMutant(HANDLE h, LONG *was) { if (was) *was = 0; return ok244(ReleaseMutex(h)); }
 REXAPI LONG WINAPI rex_NtReleaseSemaphore(HANDLE h, LONG n, LONG *was) { return ok244(ReleaseSemaphore(h, n, was)); }
@@ -164,7 +163,7 @@ REXAPI LONG WINAPI rex_NtTerminateProcess(HANDLE p, LONG st) { return p ? ok244(
 REXAPI LONG WINAPI rex_NtTerminateThread(HANDLE t, LONG st) { if (!t) ExitThread((DWORD)st); return ok244(TerminateThread(t, (DWORD)st)); }
 REXAPI LONG WINAPI rex_NtGetContextThread(HANDLE t, CONTEXT *c) { return ok244(GetThreadContext(t, c)); }
 REXAPI LONG WINAPI rex_NtSetContextThread(HANDLE t, const CONTEXT *c) { return ok244(SetThreadContext(t, c)); }
-REXAPI LONG WINAPI rex_NtSetInformationThread(HANDLE t, ULONG cls, PVOID b, ULONG n)
+LONG rexsh_ntsetthread244(HANDLE t, ULONG cls, PVOID b, ULONG n)      /* NtSetInformationThread without the system's (shimapi232.c) */
 {
     if (cls == 3) return b && n >= 4 ? ok244(SetThreadPriority(t, *(int *)b)) : S_LENGTH244;      /* ThreadBasePriority */
     if (cls == 4) return b && n >= 4 && (*(DWORD *)b & 1) ? S_OK244 : S_PARAM244;                  /* ThreadAffinityMask: there is one processor */
