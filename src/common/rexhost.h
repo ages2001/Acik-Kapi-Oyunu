@@ -801,6 +801,14 @@ static int rexh_pipes(const char *fn)
     DWORD v = GetVersion();
     return fn[0] == 'C' && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && (!rexl_ncmp(fn, "CreateNamedPipeW") || !rexl_ncmp(fn, "CreateNamedPipeA"));
 }
+/* rights for processes and threads that came with Vista, on Windows NT before it (shimapi195.c) */
+static int rexh_rights(const char *fn)
+{
+    DWORD v = GetVersion();
+    return (fn[0] == 'O' || fn[0] == 'D' || fn[0] == 'N') && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 &&
+           (!rexl_ncmp(fn, "OpenProcess") || !rexl_ncmp(fn, "OpenThread") || !rexl_ncmp(fn, "DuplicateHandle") ||
+            !rexl_ncmp(fn, "NtOpenProcess") || !rexl_ncmp(fn, "NtOpenThread") || !rexl_ncmp(fn, "NtDuplicateObject"));
+}
 /* the clip box of a window that reaches over the edge of the screen, before Vista (shimapi189.c) */
 static int rexh_clipbox(const char *fn)
 {
@@ -854,7 +862,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn))) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn) || rexh_rights(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;

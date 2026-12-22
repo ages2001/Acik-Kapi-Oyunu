@@ -119,12 +119,13 @@ REXAPI RXST WINAPI rex_NtResumeProcess(HANDLE p)  { return each_thread78(p, 1); 
 
 typedef struct { HANDLE UniqueProcess, UniqueThread; } CID78;
 
+DWORD rexsh_rights195(DWORD a, int thread);      /* shimapi195.c: rights since Vista */
 REXAPI RXST WINAPI rex_NtOpenThread(PHANDLE out, DWORD access, PVOID oa, CID78 *cid)
 {
     typedef RXST (WINAPI *F)(PHANDLE, DWORD, PVOID, CID78 *);
     F f = (F)nt78("NtOpenThread");
     (void)oa;
-    if (f) return f(out, access, oa, cid);
+    if (f) return f(out, rexsh_rights195(access, 1), oa, cid);
     if (!out || !cid) return ST_ACCESS;
     *out = rex_OpenThread(access, FALSE, (DWORD)(ULONG_PTR)cid->UniqueThread);
     return *out ? ST_OK : ST_INVHANDLE;

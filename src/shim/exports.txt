@@ -4431,6 +4431,11 @@ RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
 # shimapi193.c: DirectWrite bound at load time
 DWriteCreateFactory                      rex_DWriteCreateFactory
+# shimapi195.c: rights for processes and threads since Windows Vista; unloaded DLLs
+DuplicateHandle                          rex_DuplicateHandle
+NtOpenProcess                            rex_NtOpenProcess
+RtlGetUnloadEventTrace                   rex_RtlGetUnloadEventTrace
+RtlGetUnloadEventTraceEx                 rex_RtlGetUnloadEventTraceEx
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

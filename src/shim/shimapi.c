@@ -216,7 +216,8 @@ DWORD rexsh_real_pid(HANDLE h)                  /* the system's id (for REXSHIM'
 /* what the program sees (rexpid.h: the complement on Windows 9x) */
 REXAPI DWORD WINAPI rex_GetProcessId(HANDLE h) { return rexpid_flip(rexsh_real_pid(h)); }
 REXAPI DWORD WINAPI rex_GetCurrentProcessId(void) { return rexpid_flip(GetCurrentProcessId()); }
-REXAPI HANDLE WINAPI rex_OpenProcess(DWORD access, BOOL inherit, DWORD pid) { return OpenProcess(access, inherit, rexpid_flip(pid)); }
+DWORD rexsh_rights195(DWORD a, int thread);                                                 /* shimapi195.c: rights since Vista */
+REXAPI HANDLE WINAPI rex_OpenProcess(DWORD access, BOOL inherit, DWORD pid) { return OpenProcess(rexsh_rights195(access, 0), inherit, rexpid_flip(pid)); }
 /* Windows 9x: Chromium ends helper processes with TerminateProcess(GetCurrentProcess(), code) and
  * crashes on purpose when that returns.  Measured on Windows 95 (Electron 44 utility process):
  * it returned.  A process that asks to end itself and comes back here ends with ExitProcess. */

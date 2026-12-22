@@ -517,11 +517,13 @@ REXAPI BOOL WINAPI rex_ProcessIdToSessionId(DWORD pid, DWORD *sid)
  * the start: NtOpenThread with the thread id in a CLIENT_ID.  Windows 95 /
  * 98 have no way from a thread id to a handle that this code knows of -
  * there only the calling thread can be opened (by duplicating its handle). */
+DWORD rexsh_rights195(DWORD a, int thread);      /* shimapi195.c: rights since Vista */
 REXAPI HANDLE WINAPI rex_OpenThread(DWORD access, BOOL inh, DWORD tid)
 {
     typedef HANDLE (WINAPI *P)(DWORD, BOOL, DWORD);
     typedef LONG (WINAPI *NOT_)(PHANDLE, ULONG, PVOID, PVOID);
     P host = (P)p10("KERNEL32.DLL", "OpenThread");
+    access = rexsh_rights195(access, 1);
     if (host) return host(access, inh, tid);
     if (!(GetVersion() & 0x80000000UL)) {
         NOT_ nt = (NOT_)p10("NTDLL.DLL", "NtOpenThread");

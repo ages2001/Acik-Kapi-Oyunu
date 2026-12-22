@@ -995,7 +995,6 @@ dwmapi.dll     DwmpDxgiIsThreadDesktopComposited            no prototype in the 
 dwmapi.dll     DwmpEnableDDASupport                         no prototype in the headers
 dwmapi.dll     DwmpFreeSecurityDescriptor                   no prototype in the headers
 dwmapi.dll     DwmpRenderFlick                              no prototype in the headers
-dwrite.dll     DWriteCreateFactory                          no prototype in the headers
 dxgi.dll       ApplyCompatResolutionQuirking                no prototype in the headers
 dxgi.dll       CompatString                                 no prototype in the headers
 dxgi.dll       CompatValue                                  no prototype in the headers

@@ -990,6 +990,8 @@ static const char *const REX_SHIM_APIS[] = {
     "CreateNamedPipeW",
     /* batch 193: DirectWrite bound at load time */
     "DWriteCreateFactory",
+    /* batch 195: rights for processes and threads since Windows Vista; unloaded DLLs */
+    "DuplicateHandle", "NtOpenProcess", "RtlGetUnloadEventTrace", "RtlGetUnloadEventTraceEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
