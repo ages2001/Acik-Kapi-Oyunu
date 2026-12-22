@@ -2604,6 +2604,8 @@ static void pre_free(PRE *p);
 static HMODULE rt_dll(const char *base)
 {
     char src[MAX_PATH], own[MAX_PATH], ini[MAX_PATH], key[160], fn[40]; int k; HMODULE m; DWORD e; PRE pre;
+    /* where the system has a COMCTL32 of its own (NT 3.x) the runtime's goes by this name (rexldr.c) */
+    const char *file = !lstrcmpiA(base, "RXCOMCTL.DLL") ? "COMCTL32.DLL" : base;
     k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 80);
     if (k <= 0 || k >= MAX_PATH - 80) return NULL;
     while (k > 0 && own[k - 1] != '\\') k--;
@@ -2611,10 +2613,10 @@ static HMODULE rt_dll(const char *base)
     lstrcpyA(ini, own); lstrcatA(ini, "ROSRT\\ROSRT.INI");
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL) return NULL;
     GetPrivateProfileStringA("file", base, base, fn, sizeof fn, ini);        /* (windowscodecs.dll is WINCODEC.DLL) */
-    lstrcpyA(src, own); lstrcatA(src, "ROSRT\\"); lstrcatA(src, fn);
+    lstrcpyA(src, own); lstrcatA(src, "ROSRT\\"); lstrcatA(src, file == base ? fn : file);
     if (GetFileAttributesA(src) == 0xFFFFFFFFUL) return NULL;
     lstrcatA(own, "RT\\"); lstrcatA(own, fn);
-    if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", base); rexc_trace("REXLDR /RT", base, c, 0); }
+    if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
     if (GetFileAttributesA(own) == 0xFFFFFFFFUL) return NULL;
     alt_path(own); pre.n = 0; pre_deps(own, &pre, 0);
     m = LoadLibraryExA(own, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);

@@ -3618,6 +3618,8 @@ GetOpenFileNameW                         rex_GetOpenFileNameW
 GetOpenFileNameA                         rex_GetOpenFileNameA
 GetSaveFileNameW                         rex_GetSaveFileNameW
 GetSaveFileNameA                         rex_GetSaveFileNameA
+# shimapi156.c: the Explorer's Open and Save dialogs on NT 3.x
+CommDlgExtendedError                     rex_CommDlgExtendedError
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -756,7 +756,7 @@ static int rexh_filedlg(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    return !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
+    return !rexl_ncmp(fn, "CommDlgExtendedError") || !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
