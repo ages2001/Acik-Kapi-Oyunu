@@ -483,6 +483,7 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
         if (g_calls > 0 && (GetKeyState(VK_SCROLL) & 1)) tell(d, prim, count, start, basev, &s, idx, isz);
         t0 = rx_now();
     }
+    if (rx_recording) rx_rec_draw(d, prim, count, &s, idx, isz, basev, start);
     h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
     if (rx_tracing) { g_st.draw += rx_now() - t0; g_st.calls++; g_st.prims += count; }
     d->rt->l->dirty = 1;
@@ -494,6 +495,7 @@ HRESULT rx_clearcall(RXDEV *d, DWORD n, const D3DRECT *r, DWORD fl, DWORD c, flo
     if ((fl & 6) && !d->ds) return D3DERR_INVALIDCALL;
     SetRect(&v, (int)p->X, (int)p->Y, (int)(p->X + p->Width), (int)(p->Y + p->Height));
     if (RS(D3DRS_SCISSORTESTENABLE)) { v.left = RX_MAX(v.left, d->s.sc.left); v.top = RX_MAX(v.top, d->s.sc.top); v.right = RX_MIN(v.right, d->s.sc.right); v.bottom = RX_MIN(v.bottom, d->s.sc.bottom); }
+    if (rx_recording == 2 && (!n || !r)) rx_rec_clear(d, &v, fl, c, z, st);
     if (!n || !r) rx_clear(d->rt->l, d->ds ? d->ds->l : NULL, &v, fl, c, z, st);
     else for (i = 0; i < n; i++) {
         q.left = RX_MAX(r[i].x1, v.left); q.top = RX_MAX(r[i].y1, v.top); q.right = RX_MIN(r[i].x2, v.right); q.bottom = RX_MIN(r[i].y2, v.bottom);
@@ -532,6 +534,7 @@ void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w)
 {
     RXIMG m; RXDEV *d = s->o.dev; double t0 = 0, t1 = 0;
     if (!w) w = s->wnd;
+    if (rx_recording) rx_rec_frame(d);
     if (!w || !IsWindow(w) || IsIconic(w)) return;
     if (rx_tracing) t0 = rx_now();
     /* one picture per 1/60 s, as a monitor would allow - programs without a clock of their own rely on it */
