@@ -1,87 +1,116 @@
 /*
- * vehtest.c - vectored exception handlers (batch 175, src/shim/shimapi175.c)
+ * vehtest.c - RetroExtender guest probe: vectored exception handlers, the base frame of the first
+ *             thread, modules, replacing a file, results of overlapped operations (batches 227 - 229)
  * by ages2001
  *
- * Start it through REXLDR: VEHTEST [FILE]   (exit code: number of failures)
+ *     VEHTEST.EXE OUT [REXSHIM.DLL]
  */
-#include <windows.h>
-#include <stdio.h>
-#include <string.h>
+#include "rxt.h"
+#define F(ret, name, args) typedef ret (WINAPI *P##name) args; P##name name = (P##name)t_fn(#name)
+#define ERR() SetLastError(0xDEADBEEF)
+#define LE() GetLastError()
+static char g_seen[64]; static int g_fix, g_drop; static PVOID g_h1, g_h2;
+typedef ULONG (WINAPI *PRV)(PVOID); static PRV g_rem;
+static void note(char c) { int n = lstrlenA(g_seen); if (n < 62) { g_seen[n] = c; g_seen[n + 1] = 0; } }
+static int g_word; static int *volatile g_p;
 
-typedef LONG (WINAPI *VEH)(EXCEPTION_POINTERS *);
-typedef PVOID (WINAPI *P_ADD)(ULONG, VEH); typedef ULONG (WINAPI *P_DEL)(PVOID);
-static P_ADD add, addc; static P_DEL del, delc;
-static FILE *g_f; static int g_n, g_bad; static char g_seq[64]; static BYTE *g_mem; static DWORD g_code; static int g_deep;
-static void say(const char *what, int ok) { g_n++; if (!ok) g_bad++; printf("%s %s\n", ok ? "ok    " : "FAILED", what); if (g_f) { fprintf(g_f, "%s %s\n", ok ? "ok    " : "FAILED", what); fflush(g_f); } }
-static void note(char c) { int n = strlen(g_seq); if (n < 60) { g_seq[n] = c; g_seq[n + 1] = 0; } }
-
-static LONG WINAPI h_a(EXCEPTION_POINTERS *e) { note('a'); g_code = e->ExceptionRecord->ExceptionCode; return EXCEPTION_CONTINUE_SEARCH; }
-static LONG WINAPI h_b(EXCEPTION_POINTERS *e) { (void)e; note('b'); return EXCEPTION_CONTINUE_SEARCH; }
-static LONG WINAPI h_mem(EXCEPTION_POINTERS *e)               /* memory made when it is touched */
+static LONG CALLBACK v1(EXCEPTION_POINTERS *p)
 {
-    BYTE *at = (BYTE *)e->ExceptionRecord->ExceptionInformation[1];
-    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || at < g_mem || at >= g_mem + 0x40000) return EXCEPTION_CONTINUE_SEARCH;
-    note('m');
-    return VirtualAlloc(at, 1, MEM_COMMIT, PAGE_READWRITE) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
+    note('1');
+    if (g_drop == 1) { g_drop = 0; g_rem(g_h1); }
+    if (g_fix && p->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) { note('f'); p->ContextRecord->Eax = (DWORD)&g_word; return EXCEPTION_CONTINUE_EXECUTION; }
+    return EXCEPTION_CONTINUE_SEARCH;
 }
-static LONG WINAPI h_skip(EXCEPTION_POINTERS *e)              /* the instruction is left out: UD2 */
+static LONG CALLBACK v2(EXCEPTION_POINTERS *p) { (void)p; note('2'); return EXCEPTION_CONTINUE_SEARCH; }
+static LONG CALLBACK vc(EXCEPTION_POINTERS *p) { (void)p; note('c'); return EXCEPTION_CONTINUE_SEARCH; }
+/* mov [eax],5 with eax from the parameter: a handler gives it another address */
+void store5(int *p);
+#pragma aux store5 = "mov dword ptr [eax], 5" parm [eax] modify [];
+static DWORD WINAPI other(LPVOID p) { int r = 0; (void)p; _try { RaiseException(0xE0000001UL, 0, 0, NULL); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { r = 1; } return (DWORD)r; }
+static void t_veh(void)
 {
-    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION) return EXCEPTION_CONTINUE_SEARCH;
-    note('s'); e->ContextRecord->Eip += 2; e->ContextRecord->Eax = 0x1234;
-    return EXCEPTION_CONTINUE_EXECUTION;
+    F(PVOID, AddVectoredExceptionHandler, (ULONG, PVOID)); F(ULONG, RemoveVectoredExceptionHandler, (PVOID)); F(PVOID, AddVectoredContinueHandler, (ULONG, PVOID)); F(ULONG, RemoveVectoredContinueHandler, (PVOID));
+    PVOID c; int r; HANDLE t; DWORD id, x;
+    if (!AddVectoredExceptionHandler || !RemoveVectoredExceptionHandler) return;
+    g_rem = RemoveVectoredExceptionHandler;
+    g_h2 = AddVectoredExceptionHandler(0, v2); if (!OK2(g_h2 != NULL, "a handler: %lu", LE())) return;
+    g_h1 = AddVectoredExceptionHandler(1, v1); OK2(g_h1 != NULL, "a first one: %lu", LE());
+    g_seen[0] = 0; r = 0; _try { RaiseException(0xE0000001UL, 0, 0, NULL); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { r = 1; }
+    OK3(r && !strcmp(g_seen, "12x"), "both, then the program's: %d %s", r, g_seen);
+    g_seen[0] = 0; g_fix = 1; g_word = 0; r = 0; _try { store5((int *)16); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { r = 1; }
+    OK4(!r && g_word == 5 && !strcmp(g_seen, "1f"), "an access put right: %d %d %s", r, g_word, g_seen); g_fix = 0;
+    t = CreateThread(NULL, 0, other, NULL, 0, &id); g_seen[0] = 0; WaitForSingleObject(t, 5000); x = 0; GetExitCodeThread(t, &x); OK3(x == 1 && !strcmp(g_seen, "12x"), "in another thread: %lu %s", x, g_seen); CloseHandle(t);
+    if (AddVectoredContinueHandler) {
+        c = AddVectoredContinueHandler(1, vc); OK2(c != NULL, "one for going on: %lu", LE());
+        g_seen[0] = 0; g_fix = 1; g_word = 0; _try { store5((int *)16); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { }
+        OK3(g_word == 5 && !strcmp(g_seen, "1fc"), "gone on: %d %s", g_word, g_seen); g_fix = 0;
+        g_seen[0] = 0; _try { RaiseException(0xE0000002UL, 0, 0, NULL); note('r'); } _except (note('x'), EXCEPTION_CONTINUE_EXECUTION) { note('!'); }
+        OK2(!strcmp(g_seen, "12xcr"), "a frame that lets it go on: %s", g_seen);
+        OK1(RemoveVectoredContinueHandler(c) == 1, "taken away");
+    }
+    g_seen[0] = 0; g_drop = 1; _try { RaiseException(0xE0000001UL, 0, 0, NULL); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { }
+    OK2(!strcmp(g_seen, "12x"), "one that takes itself away: %s", g_seen);
+    g_seen[0] = 0; _try { RaiseException(0xE0000001UL, 0, 0, NULL); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { }
+    OK2(!strcmp(g_seen, "2x"), "the other one alone: %s", g_seen);
+    OK1(!RemoveVectoredExceptionHandler(g_h1), "gone already"); OK1(RemoveVectoredExceptionHandler(g_h2) == 1, "the last one");
+    g_seen[0] = 0; _try { RaiseException(0xE0000001UL, 0, 0, NULL); } _except (note('x'), EXCEPTION_EXECUTE_HANDLER) { } OK2(!strcmp(g_seen, "x"), "none: %s", g_seen);
 }
-static LONG WINAPI h_go(EXCEPTION_POINTERS *e) { (void)e; note('c'); return EXCEPTION_CONTINUE_SEARCH; }
-static LONG WINAPI h_nest(EXCEPTION_POINTERS *e)              /* an exception inside a handler */
+static void t_mod(void)
 {
-    if (e->ExceptionRecord->ExceptionCode != 0xE0000002UL) return EXCEPTION_CONTINUE_SEARCH;
-    note('n'); if (!g_deep) { g_deep = 1; g_mem[0x20000] = 5; }
-    return EXCEPTION_CONTINUE_EXECUTION;
+    F(BOOL, GetModuleHandleExA, (DWORD, LPCSTR, HMODULE *)); F(DWORD, GetModuleFileNameA, (HMODULE, LPSTR, DWORD)); F(DWORD, GetModuleFileNameW, (HMODULE, LPWSTR, DWORD));
+    HMODULE m; char a[MAX_PATH], b[MAX_PATH]; WCHAR w[MAX_PATH]; DWORD n, r; BOOL ok;
+    if (GetModuleHandleExA) {
+        ERR(); ok = GetModuleHandleExA(0, "kernel32", NULL); OK2(!ok && LE() == ERROR_INVALID_PARAMETER, "nowhere to: %lu", LE());
+        m = (HMODULE)1; ERR(); ok = GetModuleHandleExA(2, "nosuchmod", &m); OK3(!ok && LE() == ERROR_MOD_NOT_FOUND && !m, "no such: %lu %p", LE(), m);
+        ERR(); ok = GetModuleHandleExA(3, "kernel32", &m); OK2(!ok && LE() == ERROR_INVALID_PARAMETER, "pinned and not counted: %lu", LE());
+        ok = GetModuleHandleExA(4 | 2, (LPCSTR)t_mod, &m); OK2(ok && m == GetModuleHandleA(NULL), "by an address: %p", m);
+        ok = GetModuleHandleExA(4 | 2, (LPCSTR)&ok, &m); OK2(!ok && LE() == ERROR_MOD_NOT_FOUND, "an address of no module: %lu", LE());
+        ok = GetModuleHandleExA(0, "kernel32.dll", &m); OK2(ok && m == GetModuleHandleA("KERNEL32.DLL"), "counted: %p", m); if (ok) FreeLibrary(m);
+    }
+    if (!GetModuleFileNameA || !GetModuleFileNameW) return;
+    n = GetModuleFileNameA(NULL, a, MAX_PATH); OK2(n && n == (DWORD)lstrlenA(a), "own name: %lu", n);
+    memset(b, 'x', sizeof b); ERR(); r = GetModuleFileNameA(NULL, b, n); OK4(r == n && LE() == ERROR_INSUFFICIENT_BUFFER && !b[n - 1] && !memcmp(a, b, n - 1), "one too few: %lu of %lu, %lu", r, n, LE());
+    ERR(); r = GetModuleFileNameA(NULL, b, n + 1); OK3(r == n && !strcmp(a, b), "exactly: %lu %s", r, b);
+    ERR(); r = GetModuleFileNameW(NULL, w, 4); OK4(r == 4 && LE() == ERROR_INSUFFICIENT_BUFFER && !w[3] && w[2] == '\\', "four: %lu, %lu %x", r, LE(), w[3]);
+    ERR(); r = GetModuleFileNameA((HMODULE)0x1230000, b, MAX_PATH); OK3(!r && LE() == ERROR_MOD_NOT_FOUND, "no module: %lu, %lu", r, LE());
 }
-static DWORD ud2(void);
-#pragma aux ud2 = "xor eax,eax" "db 0Fh,0Bh" value [eax] modify [ecx edx];
-static int seh(DWORD code)                                    /* 1: the frame's own handler got it */
+static void put(const char *f, const char *s) { HANDLE h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); DWORD n; WriteFile(h, s, (DWORD)lstrlenA(s), &n, NULL); CloseHandle(h); }
+static char *get(const char *f) { static char b[64]; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0; if (h == INVALID_HANDLE_VALUE) return "-"; ReadFile(h, b, 60, &n, NULL); b[n] = 0; CloseHandle(h); return b; }
+static void t_rep(void)
 {
-    int r = 0;
-    _try { RaiseException(code, 0, 0, NULL); r = 2; } _except (EXCEPTION_EXECUTE_HANDLER) { r = 1; }
-    return r;
+    F(BOOL, ReplaceFileA, (LPCSTR, LPCSTR, LPCSTR, DWORD, PVOID, PVOID)); F(DWORD, GetFinalPathNameByHandleA, (HANDLE, LPSTR, DWORD, DWORD)); F(BOOL, GetOverlappedResultEx, (HANDLE, LPOVERLAPPED, LPDWORD, DWORD, BOOL)); F(BOOL, SetFileCompletionNotificationModes, (HANDLE, UCHAR));
+    char d[MAX_PATH], a[MAX_PATH], b[MAX_PATH], c[MAX_PATH], p[MAX_PATH]; BOOL ok; HANDLE h; DWORD n; OVERLAPPED o;
+    GetTempPathA(MAX_PATH, d); lstrcpyA(a, d); lstrcatA(a, "VEHA.TMP"); lstrcpyA(b, d); lstrcatA(b, "VEHB.TMP"); lstrcpyA(c, d); lstrcatA(c, "VEHC.TMP"); DeleteFileA(c);
+    if (ReplaceFileA) {
+        put(a, "old"); put(b, "new"); ok = ReplaceFileA(a, b, c, 0, NULL, NULL); OK2(ok, "with a copy of the old: %lu", LE()); OK2(!strcmp(get(a), "new"), "now: %s", get(a)); OK2(!strcmp(get(c), "old"), "kept: %s", get(c)); OK1(GetFileAttributesA(b) == 0xFFFFFFFFUL, "the new one's name is free");
+        put(b, "newer"); ok = ReplaceFileA(a, b, NULL, 0, NULL, NULL); OK2(ok && !strcmp(get(a), "newer"), "without: %s", get(a));
+        put(b, "x"); SetFileAttributesA(a, FILE_ATTRIBUTE_READONLY); ERR(); ok = ReplaceFileA(a, b, NULL, 0, NULL, NULL); OK2(!ok && LE() == ERROR_ACCESS_DENIED, "read only: %lu", LE()); SetFileAttributesA(a, FILE_ATTRIBUTE_NORMAL);
+        h = CreateFileA(a, GENERIC_READ, FILE_SHARE_READ | 4, NULL, OPEN_EXISTING, 0, NULL); ok = ReplaceFileA(a, b, NULL, 0, NULL, NULL); OK2(ok, "while somebody reads it and allows it: %lu", LE()); CloseHandle(h);
+        put(b, "y"); h = CreateFileA(b, GENERIC_READ, FILE_SHARE_READ | 4, NULL, OPEN_EXISTING, 0, NULL); ERR(); ok = ReplaceFileA(a, b, NULL, 0, NULL, NULL); OK2(!ok && LE() == ERROR_SHARING_VIOLATION, "the new one is open: %lu", LE()); CloseHandle(h);
+        DeleteFileA(a); ERR(); ok = ReplaceFileA(a, b, NULL, 0, NULL, NULL); OK2(!ok && LE() == ERROR_FILE_NOT_FOUND, "nothing to replace: %lu", LE());
+    }
+    if (GetFinalPathNameByHandleA) {
+        put(a, "z"); h = CreateFileA(a, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL); n = GetFinalPathNameByHandleA(h, p, MAX_PATH, 0); OK3(n && !strncmp(p, "\\\\?\\", 4) && !lstrcmpiA(p + 4 + lstrlenA(p + 4) - 8, "VEHA.TMP"), "final name: %lu %s", n, p);
+        OK2(GetFinalPathNameByHandleA(h, p, 5, 0) == n, "too small: %lu", n); n = GetFinalPathNameByHandleA(h, p, MAX_PATH, 4); OK2(p[0] == '\\' && p[1] != '\\', "without the drive: %s", p); CloseHandle(h);
+        ERR(); n = GetFinalPathNameByHandleA(INVALID_HANDLE_VALUE, p, MAX_PATH, 0); OK2(!n && LE() == ERROR_INVALID_HANDLE, "no handle: %lu", LE());
+    }
+    if (GetOverlappedResultEx) {
+        memset(&o, 0, sizeof o); o.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL); o.Internal = 0x103; n = 7; ERR(); ok = GetOverlappedResultEx(NULL, &o, &n, 0, FALSE); OK3(!ok && LE() == ERROR_IO_INCOMPLETE && n == 7, "not yet: %lu %lu", LE(), n);
+        ERR(); ok = GetOverlappedResultEx(NULL, &o, &n, 20, FALSE); OK2(!ok && LE() == WAIT_TIMEOUT, "not in time: %lu", LE()); SetEvent(o.hEvent); o.Internal = 0; o.InternalHigh = 12; ok = GetOverlappedResultEx(NULL, &o, &n, 20, FALSE); OK2(ok && n == 12, "done: %lu", n); CloseHandle(o.hEvent);
+    }
+    if (SetFileCompletionNotificationModes) {
+        F(HANDLE, CreateIoCompletionPort, (HANDLE, HANDLE, ULONG_PTR, DWORD)); F(BOOL, GetQueuedCompletionStatus, (HANDLE, LPDWORD, ULONG_PTR *, LPOVERLAPPED *, DWORD)); F(BOOL, WriteFile, (HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED)); F(BOOL, CloseHandle, (HANDLE)); ULONG_PTR k; OVERLAPPED *w; HANDLE q;
+        ERR(); ok = SetFileCompletionNotificationModes(INVALID_HANDLE_VALUE, 1); OK2(!ok && LE() == ERROR_INVALID_HANDLE, "no handle: %lu", LE());
+        h = CreateFileA(b, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_OVERLAPPED | FILE_FLAG_DELETE_ON_CLOSE, NULL); q = CreateIoCompletionPort(h, NULL, 5, 0);
+        ok = SetFileCompletionNotificationModes(h, 1); if (!ok) { OK2(LE() == ERROR_NOT_SUPPORTED, "not here: %lu", LE()); }
+        else { memset(&o, 0, sizeof o); ok = WriteFile(h, "hello", 5, &n, &o); w = NULL; k = 0; if (ok) { ok = GetQueuedCompletionStatus(q, &n, &k, &w, 200); OK2(!ok && !w, "done at once, no packet: %p", w); } else OK2(GetQueuedCompletionStatus(q, &n, &k, &w, 2000) && w == &o, "done later: %p", w); }
+        CloseHandle(h); CloseHandle(q);
+    }
+    DeleteFileA(a); DeleteFileA(b); DeleteFileA(c);
 }
-static DWORD WINAPI other(LPVOID p) { (void)p; return ud2() == 0x1234 ? 77 : 1; }
 int main(int c, char **v)
 {
-    HMODULE k = GetModuleHandleA("KERNEL32.DLL"), nt = GetModuleHandleA("NTDLL.DLL"); PVOID a, b, m, s, n, g; DWORD id, x = 0; HANDLE h; int i;
-    g_f = fopen(c > 1 ? v[1] : "VEHTEST.TXT", "w");
-    add = (P_ADD)GetProcAddress(k, "AddVectoredExceptionHandler"); del = (P_DEL)GetProcAddress(k, "RemoveVectoredExceptionHandler");
-    addc = (P_ADD)GetProcAddress(k, "AddVectoredContinueHandler"); delc = (P_DEL)GetProcAddress(k, "RemoveVectoredContinueHandler");
-    say("the four functions are there", add && del && addc && delc);
-    say("ntdll's names too", nt && GetProcAddress(nt, "RtlAddVectoredExceptionHandler") && GetProcAddress(nt, "RtlRemoveVectoredContinueHandler"));
-    if (!add || !del || !addc || !delc) goto end;
-    g_mem = (BYTE *)VirtualAlloc(NULL, 0x40000, MEM_RESERVE, PAGE_READWRITE);
-    say("no handler: the frame gets the exception", seh(0xE0000001UL) == 1);
-    b = add(0, h_b); a = add(1, h_a);
-    say("two handlers registered", a && b && a != b);
-    g_seq[0] = 0; say("the frame gets it after them", seh(0xE0000001UL) == 1);
-    say("the first one comes first", !strcmp(g_seq, "ab"));
-    say("the handler sees the code", g_code == 0xE0000001UL);
-    m = add(0, h_mem); g_seq[0] = 0;
-    g_mem[0x3000] = 9; say("reserved memory committed when touched (write)", g_mem[0x3000] == 9 && !strcmp(g_seq, "abm"));
-    g_seq[0] = 0; say("(read)", g_mem[0x8123] == 0 && !strcmp(g_seq, "abm"));
-    say("first and second removed", del(a) && del(b));
-    say("removing again fails", !del(a));
-    s = add(1, h_skip); g_seq[0] = 0;
-    say("the context the handler changed is taken", ud2() == 0x1234 && !strcmp(g_seq, "s"));
-    g = addc(1, h_go); g_seq[0] = 0;
-    say("continue handler after it", ud2() == 0x1234 && !strcmp(g_seq, "sc"));
-    say("continue handler removed", delc(g) == 1);
-    n = add(1, h_nest); g_seq[0] = 0;
-    say("an exception inside a handler", seh(0xE0000002UL) == 2 && g_mem[0x20000] == 5 && !strcmp(g_seq, "nm"));
-    for (i = 0; i < 2000; i++) if (ud2() != 0x1234) break;
-    g_seq[0] = 0; say("2000 times in a row", i == 2000);
-    h = CreateThread(NULL, 0, other, NULL, 0, &id); WaitForSingleObject(h, 10000); GetExitCodeThread(h, &x); CloseHandle(h);
-    say("in another thread", x == 77);
-    say("IsBadReadPtr as ever", IsBadReadPtr((void *)16, 4) && !IsBadReadPtr(&x, 4));
-    say("all removed", del(m) && del(s) && del(n));
-    g_seq[0] = 0; say("then none is called", seh(0xE0000001UL) == 1 && !g_seq[0]);
-end:
-    printf("%d of %d\n", g_n - g_bad, g_n); if (g_f) { fprintf(g_f, "%d of %d\n", g_n - g_bad, g_n); fclose(g_f); }
-    return g_bad;
+    if (t_begin(c, v)) return 2;
+    t_veh(); t_mod(); t_rep();
+    return t_end("VEHTEST");
 }

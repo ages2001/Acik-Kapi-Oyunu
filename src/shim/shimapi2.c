@@ -376,7 +376,8 @@ REXAPI void WINAPI rex_InitOnceInitialize(PINIT_ONCE io) { io->Ptr = NULL; }
 REXAPI BOOL WINAPI
 rex_InitOnceExecuteOnce(PINIT_ONCE io, PINIT_ONCE_FN fn, PVOID param, PVOID *ctx)
 {
-    PVOID local = NULL;
+    PVOID local = ctx ? *ctx : NULL;             /* the function finds what the caller's variable holds, and may leave it so */
+    if ((ULONG_PTR)io->Ptr == ONCE_ASYNC) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (!once_begin(io, ctx)) return TRUE;
     if (!fn(io, param, &local) || ((ULONG_PTR)local & 3)) {
         once_set(io, 0);                         /* failed: the next caller tries again */
@@ -392,6 +393,7 @@ REXAPI BOOL WINAPI
 rex_InitOnceBeginInitialize(PINIT_ONCE io, DWORD flags, PBOOL pending, LPVOID *ctx)
 {
     ULONG_PTR v = (ULONG_PTR)io->Ptr;
+    if ((flags & (INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC)) == (INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC) || (!(flags & (INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC)) && v == ONCE_ASYNC)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (flags & INIT_ONCE_CHECK_ONLY) {
         if (!once_is_done(v)) { SetLastError(ERROR_GEN_FAILURE); return FALSE; }
         if (pending) *pending = FALSE;
@@ -420,9 +422,8 @@ rex_InitOnceBeginInitialize(PINIT_ONCE io, DWORD flags, PBOOL pending, LPVOID *c
 REXAPI BOOL WINAPI
 rex_InitOnceComplete(PINIT_ONCE io, DWORD flags, LPVOID ctx)
 {
-    if ((ULONG_PTR)ctx & 3) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (((ULONG_PTR)ctx & 3) || ((flags & INIT_ONCE_INIT_FAILED) && (ctx || (flags & INIT_ONCE_ASYNC))) || (!(flags & INIT_ONCE_ASYNC) && (ULONG_PTR)io->Ptr == ONCE_ASYNC)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (flags & INIT_ONCE_ASYNC) {
-        if (flags & INIT_ONCE_INIT_FAILED) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
         if (once_cas(io, (ULONG_PTR)ctx | ONCE_DONE, ONCE_ASYNC)) return TRUE;
         SetLastError(ERROR_GEN_FAILURE);         /* another thread completed it first */
         return FALSE;
@@ -590,53 +591,8 @@ rex_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int sc,
 /* ======================================================================== */
 /*  Process / module helpers                                                */
 /* ======================================================================== */
-DWORD WINAPI rex_K32GetModuleFileNameExA(HANDLE p, HMODULE m, LPSTR b, DWORD n);     /* shimapi6.c */
-REXAPI BOOL WINAPI
-rex_QueryFullProcessImageNameA(HANDLE proc, DWORD flags, LPSTR buf, PDWORD sz)
-{
-    DWORD n;
-    (void)flags;
-    if (!buf || !sz || !*sz) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (proc == GetCurrentProcess()) n = GetModuleFileNameA(NULL, buf, *sz);
-    else n = rex_K32GetModuleFileNameExA(proc, NULL, buf, *sz);     /* another process: from its module list */
-    if (n == 0) return FALSE;
-    if (n >= *sz) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-    *sz = n;
-    return TRUE;
-}
-
-REXAPI DWORD WINAPI rex_SetThreadErrorMode(DWORD mode, LPDWORD old)
-{
-    DWORD prev = SetErrorMode(mode);
-    if (old) *old = prev;
-    return TRUE;
-}
-
-REXAPI BOOL WINAPI
-rex_GetModuleHandleExW(DWORD flags, LPCWSTR name, HMODULE *out)
-{
-    HMODULE h;
-    if (!out) return FALSE;
-    if (flags & 0x00000004 /*FROM_ADDRESS*/) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery((LPCVOID)name, &mbi, sizeof(mbi)) == 0) return FALSE;
-        h = (HMODULE)mbi.AllocationBase;
-    } else if (GetVersion() & 0x80000000UL) {              /* 9x: GetModuleHandleW is a stub */
-        char an[MAX_PATH * 2];
-        if (name && !WideCharToMultiByte(CP_ACP, 0, name, -1, an, sizeof an, NULL, NULL)) an[0] = 0;
-        h = GetModuleHandleA(name ? an : NULL);
-    } else h = GetModuleHandleW(name);
-    if (h && !(flags & 0x00000002 /*UNCHANGED_REFCOUNT*/)) {
-        /* Take a reference, as XP does - through the ANSI functions, which
-         * work on every host (the 9x *W ones are stubs: no reference was
-         * taken there, and NSPR's FreeLibraryAndExitThread at the end of each
-         * of its threads then unloaded nss3.dll under the running ones). */
-        char path[MAX_PATH];
-        if (GetModuleFileNameA(h, path, MAX_PATH)) LoadLibraryA(path);
-    }
-    *out = h;
-    return h != NULL;
-}
+/* QueryFullProcessImageNameA: shimapi222.c */
+/* SetThreadErrorMode: shimapi229.c */
 
 /* psapi's GetModuleFileNameExA / GetModuleBaseNameA: the K32 forms (shimapi6.c, shimapi29.c) */
 DWORD WINAPI rex_K32GetModuleFileNameExA(HANDLE p, HMODULE m, LPSTR b, DWORD n);

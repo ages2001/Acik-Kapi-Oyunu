@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "rexlegacy.h"
 
 #define U
 
@@ -31,6 +32,7 @@ static LPCSTR resname(LPCWSTR w, char *buf, int cb)
     return buf;
 }
 #include "unidev.h"
+#include "unifit.h"
 static char *wa4(LPCWSTR w, char *buf, int cb)
 {
     if (!w) return NULL;
@@ -42,9 +44,111 @@ static int aw4(const char *a, int na, LPWSTR w, int cch)
 { return MultiByteToWideChar(CP_ACP, 0, a ? a : "", na, w, cch); }
 static int wlen4(LPCWSTR w) { int n = 0; if (w) while (w[n]) n++; return n; }
 
+/* text of a menu (never a path: unifit.h) */
+static char *wm4(LPCWSTR w, char *buf, int cb)
+{
+    if (!w) return NULL;
+    if (!rexu_fit_a(w, -1, buf, cb)) buf[0] = 0;
+    return buf;
+}
+
 /* ---- resources ----------------------------------------------------------- */
+/* The text in a menu or dialog template is Unicode, and Windows 95 turns it
+ * into its code page itself, with "_" for what that does not have.  Where a
+ * template has such characters, a copy with similar ones is used (NULL: it has
+ * none).  The copy is as long, so nothing moves. */
+static const BYTE *res4(HINSTANCE h, LPCSTR n, LPCSTR type, DWORD *cb)      /* (never as an argument beside cb: C leaves the order open) */
+{
+    HRSRC r = FindResourceA(h, n, type); const BYTE *p = r ? (const BYTE *)LockResource(LoadResource(h, r)) : NULL;
+    *cb = p ? SizeofResource(h, r) : 0;
+    return p;
+}
+static int fit_run(WCHAR *s, const WCHAR *e, int *hit)               /* a text; its length with the 0 */
+{
+    int n = 0; WCHAR c;
+    for (; s + n < e && s[n]; n++) if ((c = rexu_fit(s[n])) != s[n]) { s[n] = c; *hit = 1; }
+    return n + 1;
+}
+static BYTE *copy4(const BYTE *p, DWORD cb) { BYTE *c = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, cb + 16); if (c) memcpy(c, p, cb); return c; }
+static BYTE *fit_menu(const BYTE *p, DWORD cb)
+{
+    BYTE *c; WCHAR *w, *e; int hit = 0, ex, deep = 0, last[16];
+    if (!p || cb < 8 || (c = copy4(p, cb)) == NULL) return NULL;
+    e = (WCHAR *)(c + (cb & ~1UL)); ex = *(WORD *)c == 1;
+    w = (WCHAR *)(c + 4 + *(WORD *)(c + 2)); last[0] = 0;
+    while (w < e) {
+        int pop, end;
+        if (ex) {
+            if (w + 7 > e) break;
+            pop = w[6] & 1; end = w[6] & 0x80; w += 7;
+        } else { pop = w[0] & MF_POPUP; end = w[0] & 0x80; w += pop ? 1 : 2; }
+        w += fit_run(w, e, &hit);
+        if (ex) { w = (WCHAR *)(c + (((BYTE *)w - c + 3) & ~3)); if (pop) w += 2; }
+        if (pop) { if (deep == 15) break; last[deep++] = end; }
+        else while (end) { if (!deep) { w = e; break; } end = last[--deep]; }
+    }
+    if (hit) return c;
+    HeapFree(GetProcessHeap(), 0, c);
+    return NULL;
+}
+static WCHAR *skip4(WCHAR *w, const WCHAR *e, int *hit)              /* a number (FFFFh n) or a text; hit: it is shown */
+{
+    int dummy;
+    if (w < e && *w == 0xFFFF) return w + 2;
+    if (hit) return w + fit_run(w, e, hit);
+    for (dummy = 0; w + dummy < e && w[dummy]; dummy++) ;
+    return w + dummy + 1;
+}
+static BYTE *fit_dlg(const BYTE *p, DWORD cb)
+{
+    BYTE *c; WCHAR *w, *e; int hit = 0, ex, n; DWORD style;
+    if (!p || cb < 24 || (c = copy4(p, cb)) == NULL) return NULL;
+    e = (WCHAR *)(c + (cb & ~1UL)); ex = ((WORD *)c)[0] == 1 && ((WORD *)c)[1] == 0xFFFF;
+    style = *(DWORD *)(c + (ex ? 12 : 0)); n = *(WORD *)(c + (ex ? 16 : 8));
+    w = (WCHAR *)(c + (ex ? 26 : 18));
+    w = skip4(w, e, NULL); w = skip4(w, e, NULL); w = skip4(w, e, &hit);
+    if (style & 0x40 /* DS_SETFONT */) { w += ex ? 3 : 1; w = skip4(w, e, NULL); }
+    while (n-- > 0 && w < e) {
+        w = (WCHAR *)(c + (((BYTE *)w - c + 3) & ~3));
+        w += ex ? 12 : 9;
+        w = skip4(w, e, NULL); w = skip4(w, e, &hit);
+        if (w < e) w = (WCHAR *)((BYTE *)w + 2 + (ex ? *w : *w > 2 ? *w - 2 : 0));
+    }
+    if (hit) return c;
+    HeapFree(GetProcessHeap(), 0, c);
+    return NULL;
+}
+static void free4(void *p) { DWORD e = GetLastError(); if (p) HeapFree(GetProcessHeap(), 0, p); SetLastError(e); }
+/* a template given as such: how long it is, is found by going through it */
+static DWORD dlg_cb(const void *t)
+{
+    MEMORY_BASIC_INFORMATION mb;
+    if (!t || !VirtualQuery((void *)t, &mb, sizeof mb)) return 0;
+    return (DWORD)((BYTE *)mb.BaseAddress + mb.RegionSize - (BYTE *)t) > 0x10000UL ? 0x10000UL : (DWORD)((BYTE *)mb.BaseAddress + mb.RegionSize - (BYTE *)t);
+}
+
 U HMENU WINAPI rexu_LoadMenuW(HINSTANCE h, LPCWSTR n)
-{ char a[256]; return LoadMenuA(h, resname(n, a, sizeof a)); }
+{
+    char a[256]; LPCSTR r = resname(n, a, sizeof a); DWORD cb; const BYTE *t = res4(h, r, (LPCSTR)RT_MENU, &cb); BYTE *c = fit_menu(t, cb); HMENU m;
+    if (!c) return LoadMenuA(h, r);
+    m = LoadMenuIndirectA((const MENUTEMPLATEA *)c); free4(c);
+    return m;
+}
+/* the menu a window class names is loaded by the system, which never comes by
+ * here: rexuni8.c asks for it when the window is made.  NULL: nothing in it
+ * that the system would not show */
+HMENU rexu4_class_menu(HINSTANCE h, LPCSTR n)
+{
+    DWORD cb; const BYTE *t = res4(h, n, (LPCSTR)RT_MENU, &cb); BYTE *c = fit_menu(t, cb); HMENU m = c ? LoadMenuIndirectA((const MENUTEMPLATEA *)c) : NULL;
+    free4(c);
+    return m;
+}
+U HMENU WINAPI rexu_LoadMenuIndirectW(const MENUTEMPLATEW *t)
+{
+    BYTE *c = fit_menu((const BYTE *)t, dlg_cb(t)); HMENU m = LoadMenuIndirectA((const MENUTEMPLATEA *)(c ? c : (const BYTE *)t));
+    free4(c);
+    return m;
+}
 U HACCEL WINAPI rexu_LoadAcceleratorsW(HINSTANCE h, LPCWSTR n)
 { char a[256]; return LoadAcceleratorsA(h, resname(n, a, sizeof a)); }
 U HBITMAP WINAPI rexu_LoadBitmapW(HINSTANCE h, LPCWSTR n)
@@ -65,34 +169,46 @@ U HANDLE WINAPI rexu_LoadImageW(HINSTANCE h, LPCWSTR n, UINT t, int cx, int cy, 
 INT_PTR CALLBACK rexu5_dlgthunk(HWND h, UINT m, WPARAM wp, LPARAM lp);
 LPARAM rexu5_dlgbegin(DLGPROC app, LPARAM lp);
 void rexu5_dlgend(LPARAM l);
-#define DLG_CALL(R, call) \
+#define DLG_CALL(R, call, copy) { \
     R r; DWORD e; LPARAM c = proc ? rexu5_dlgbegin(proc, lp) : lp; DLGPROC p = proc ? (DLGPROC)rexu5_dlgthunk : NULL; \
-    r = call; e = GetLastError(); if (proc) rexu5_dlgend(c); SetLastError(e); return r
+    r = call; e = GetLastError(); if (proc) rexu5_dlgend(c); free4(copy); SetLastError(e); return r; }
 U INT_PTR WINAPI rexu_DialogBoxParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
-{ char a[256]; DLG_CALL(INT_PTR, DialogBoxParamA(h, resname(t, a, sizeof a), par, p, c)); }
+{
+    char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; const BYTE *r4 = res4(h, n, (LPCSTR)RT_DIALOG, &cb); BYTE *f = fit_dlg(r4, cb);
+    DLG_CALL(INT_PTR, f ? DialogBoxIndirectParamA(h, (LPCDLGTEMPLATEA)f, par, p, c) : DialogBoxParamA(h, n, par, p, c), f);
+}
 U HWND WINAPI rexu_CreateDialogParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
-{ char a[256]; DLG_CALL(HWND, CreateDialogParamA(h, resname(t, a, sizeof a), par, p, c)); }
+{
+    char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; const BYTE *r4 = res4(h, n, (LPCSTR)RT_DIALOG, &cb); BYTE *f = fit_dlg(r4, cb);
+    DLG_CALL(HWND, f ? CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)f, par, p, c) : CreateDialogParamA(h, n, par, p, c), f);
+}
 U INT_PTR WINAPI rexu_DialogBoxIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)
-{ DLG_CALL(INT_PTR, DialogBoxIndirectParamA(h, (LPCDLGTEMPLATEA)t, par, p, c)); }   /* templates are Unicode */
+{
+    BYTE *f = fit_dlg((const BYTE *)t, dlg_cb(t));                             /* templates are Unicode */
+    DLG_CALL(INT_PTR, DialogBoxIndirectParamA(h, f ? (LPCDLGTEMPLATEA)f : (LPCDLGTEMPLATEA)t, par, p, c), f);
+}
 U HWND WINAPI rexu_CreateDialogIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)
-{ DLG_CALL(HWND, CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)t, par, p, c)); }
+{
+    BYTE *f = fit_dlg((const BYTE *)t, dlg_cb(t));
+    DLG_CALL(HWND, CreateDialogIndirectParamA(h, f ? (LPCDLGTEMPLATEA)f : (LPCDLGTEMPLATEA)t, par, p, c), f);
+}
 
 /* ---- menus ------------------------------------------------------------------ */
 #define REX_MF_NOSTRING (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)
 U BOOL WINAPI rexu_AppendMenuW(HMENU m, UINT f, UINT_PTR id, LPCWSTR s)
 {
     char a[512];
-    return AppendMenuA(m, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wa4(s, a, sizeof a));
+    return AppendMenuA(m, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(s, a, sizeof a));
 }
 U BOOL WINAPI rexu_InsertMenuW(HMENU m, UINT pos, UINT f, UINT_PTR id, LPCWSTR s)
 {
     char a[512];
-    return InsertMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wa4(s, a, sizeof a));
+    return InsertMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(s, a, sizeof a));
 }
 U BOOL WINAPI rexu_ModifyMenuW(HMENU m, UINT pos, UINT f, UINT_PTR id, LPCWSTR s)
 {
     char a[512];
-    return ModifyMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wa4(s, a, sizeof a));
+    return ModifyMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(s, a, sizeof a));
 }
 U int WINAPI rexu_GetMenuStringW(HMENU m, UINT id, LPWSTR s, int n, UINT f)
 {
@@ -101,61 +217,88 @@ U int WINAPI rexu_GetMenuStringW(HMENU m, UINT id, LPWSTR s, int n, UINT f)
     return r;
 }
 
-/* MENUITEMINFO: the Windows 95 size (no hbmpItem) is what 9x user32 accepts */
+/* MENUITEMINFO.  Windows 98 and 2000 split MIIM_TYPE ("type and text") into
+ * MIIM_FTYPE and MIIM_STRING, and added MIIM_BITMAP with a longer structure
+ * (48 bytes); Windows 95 refuses the length and does not know the bits.  A
+ * program that sets the type only means to leave the text as it is: with
+ * MIIM_TYPE in its place the text was gone, and an item without text is a line
+ * (measured on Windows 95: Notepad++ writes every item of its Language menu
+ * back that way - 27 lines and no language).  So the part that was not named is
+ * read first.  The A functions are here for ANSI programs of today. */
 typedef struct { UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu;
                  HBITMAP hbmpChecked, hbmpUnchecked; ULONG_PTR dwItemData;
                  LPWSTR dwTypeData; UINT cch; } REX_MIIW;
 typedef struct { UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu;
                  HBITMAP hbmpChecked, hbmpUnchecked; ULONG_PTR dwItemData;
                  LPSTR dwTypeData; UINT cch; } REX_MIIA;
+typedef struct { REX_MIIA a; HBITMAP bmp; } REX_MIIA48;
 #define REX_MIIM_TYPE   0x10
 #define REX_MIIM_STRING 0x40
+#define REX_MIIM_BITMAP 0x80
 #define REX_MIIM_FTYPE  0x100
+#define REX_MIIM_NEW    (REX_MIIM_STRING | REX_MIIM_BITMAP | REX_MIIM_FTYPE)
 #define REX_MFT_STRING_MASK (MFT_BITMAP | MFT_SEPARATOR | MFT_OWNERDRAW)
+static int menu98(void) { DWORD v = GetVersion(); return LOBYTE(LOWORD(v)) > 4 || HIBYTE(LOWORD(v)) >= 10; }
 
-static int mii_has_text(const REX_MIIW *w)
+static BOOL mii_put(HMENU m, UINT i, BOOL byp, const REX_MIIW *w, int wide, int insert)
 {
-    if (w->fMask & REX_MIIM_STRING) return 1;
-    return (w->fMask & REX_MIIM_TYPE) && !(w->fType & REX_MFT_STRING_MASK);
-}
-
-static void mii_w2a(const REX_MIIW *w, REX_MIIA *a, char *buf, int cb)
-{
-    memcpy(a, w, sizeof *a);
-    a->cbSize = sizeof *a;
-    a->fMask &= ~(UINT)(REX_MIIM_STRING | REX_MIIM_FTYPE | 0x80 /* MIIM_BITMAP */);
-    if (w->fMask & (REX_MIIM_STRING | REX_MIIM_FTYPE)) a->fMask |= REX_MIIM_TYPE;
-    if (mii_has_text(w) && w->dwTypeData) a->dwTypeData = wa4(w->dwTypeData, buf, cb);
-}
-
-U BOOL WINAPI rexu_InsertMenuItemW(HMENU m, UINT i, BOOL byp, const void *mii)
-{ REX_MIIA a; char b[512]; mii_w2a((const REX_MIIW *)mii, &a, b, sizeof b); return InsertMenuItemA(m, i, byp, (LPCMENUITEMINFOA)&a); }
-U BOOL WINAPI rexu_SetMenuItemInfoW(HMENU m, UINT i, BOOL byp, const void *mii)
-{ REX_MIIA a; char b[512]; mii_w2a((const REX_MIIW *)mii, &a, b, sizeof b); return SetMenuItemInfoA(m, i, byp, (LPCMENUITEMINFOA)&a); }
-
-U BOOL WINAPI rexu_GetMenuItemInfoW(HMENU m, UINT i, BOOL byp, void *mii)
-{
-    REX_MIIW *w = (REX_MIIW *)mii;
-    REX_MIIA a; char b[512]; BOOL r;
-    LPWSTR out = w->dwTypeData; UINT cch = w->cch;
-    memcpy(&a, w, sizeof a);
-    a.cbSize = sizeof a;
-    a.fMask &= ~(UINT)(REX_MIIM_STRING | REX_MIIM_FTYPE | 0x80);
-    if (w->fMask & (REX_MIIM_STRING | REX_MIIM_FTYPE)) a.fMask |= REX_MIIM_TYPE;
-    a.dwTypeData = b; a.cch = sizeof b;
-    r = GetMenuItemInfoA(m, i, byp, (LPMENUITEMINFOA)&a);
-    if (!r) return FALSE;
-    {
-        UINT keepmask = w->fMask;
-        memcpy(w, &a, sizeof a);
-        w->cbSize = sizeof *w; w->fMask = keepmask;
+    REX_MIIA48 x; REX_MIIA *a = &x.a; char b[512], cur[512]; UINT fm; int text;
+    if (!w || (w->cbSize != sizeof(REX_MIIA) && w->cbSize != sizeof(REX_MIIA48))) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    fm = w->fMask; memset(&x, 0, sizeof x); memcpy(a, w, sizeof *a);
+    text = (fm & REX_MIIM_STRING) || ((fm & REX_MIIM_TYPE) && !(w->fType & REX_MFT_STRING_MASK));
+    if (text) a->dwTypeData = wide ? wm4(w->dwTypeData ? w->dwTypeData : L"", b, sizeof b) : w->dwTypeData ? (LPSTR)w->dwTypeData : (LPSTR)"";
+    if (menu98()) {
+        a->cbSize = sizeof x;
+        if (w->cbSize == sizeof x) x.bmp = ((const REX_MIIA48 *)w)->bmp; else a->fMask &= ~(UINT)REX_MIIM_BITMAP;
+    } else {
+        a->cbSize = sizeof *a; a->fMask &= ~(UINT)REX_MIIM_NEW;
+        if ((fm & (REX_MIIM_STRING | REX_MIIM_FTYPE)) && !(fm & REX_MIIM_TYPE)) {
+            REX_MIIA o; int have = 0;
+            a->fMask |= REX_MIIM_TYPE; cur[0] = 0;
+            memset(&o, 0, sizeof o); o.cbSize = sizeof o; o.fMask = REX_MIIM_TYPE; o.dwTypeData = cur; o.cch = sizeof cur;
+            if (!insert && (fm & (REX_MIIM_STRING | REX_MIIM_FTYPE)) != (REX_MIIM_STRING | REX_MIIM_FTYPE)) have = GetMenuItemInfoA(m, i, byp, (LPMENUITEMINFOA)&o);
+            if (!(fm & REX_MIIM_FTYPE)) a->fType = have ? o.fType & ~(UINT)REX_MFT_STRING_MASK : MFT_STRING;
+            else if (!text) {                                            /* the type only */
+                if (!(a->fType & REX_MFT_STRING_MASK)) { a->dwTypeData = have && !(o.fType & REX_MFT_STRING_MASK) ? cur : (LPSTR)""; a->cch = (UINT)lstrlenA(a->dwTypeData); }
+                else if (have && (a->fType & o.fType & (MFT_BITMAP | MFT_OWNERDRAW))) a->dwTypeData = o.dwTypeData;
+            }
+        }
+        if (!a->fMask && fm) return TRUE;                                /* (only a picture beside the text: not to be had here) */
     }
-    if (!(a.fType & REX_MFT_STRING_MASK)) {
-        if (out && cch) { aw4(b, -1, out, (int)cch); w->dwTypeData = out; w->cch = (UINT)wlen4(out); }
-        else { w->dwTypeData = out; w->cch = (UINT)aw4(b, -1, NULL, 0) - 1; }
-    } else w->dwTypeData = out;
+    return insert ? InsertMenuItemA(m, i, byp, (LPCMENUITEMINFOA)a) : SetMenuItemInfoA(m, i, byp, (LPCMENUITEMINFOA)a);
+}
+U BOOL WINAPI rexu_InsertMenuItemW(HMENU m, UINT i, BOOL byp, const void *mii) { return mii_put(m, i, byp, (const REX_MIIW *)mii, 1, 1); }
+U BOOL WINAPI rexu_InsertMenuItemA(HMENU m, UINT i, BOOL byp, const void *mii) { return mii_put(m, i, byp, (const REX_MIIW *)mii, 0, 1); }
+U BOOL WINAPI rexu_SetMenuItemInfoW(HMENU m, UINT i, BOOL byp, const void *mii) { return mii_put(m, i, byp, (const REX_MIIW *)mii, 1, 0); }
+U BOOL WINAPI rexu_SetMenuItemInfoA(HMENU m, UINT i, BOOL byp, const void *mii) { return mii_put(m, i, byp, (const REX_MIIW *)mii, 0, 0); }
+
+static BOOL mii_get(HMENU m, UINT i, BOOL byp, REX_MIIW *w, int wide)
+{
+    REX_MIIA48 x; REX_MIIA *a = &x.a; char b[512]; UINT fm, cb; int text, n98 = menu98(); LPWSTR out; UINT cch;
+    if (!w || (w->cbSize != sizeof(REX_MIIA) && w->cbSize != sizeof(REX_MIIA48))) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    fm = w->fMask; cb = w->cbSize; out = w->dwTypeData; cch = w->cch;
+    memset(&x, 0, sizeof x); memcpy(a, w, sizeof *a);
+    a->cbSize = n98 ? sizeof x : sizeof *a;
+    if (!n98) { a->fMask &= ~(UINT)REX_MIIM_NEW; if (fm & (REX_MIIM_STRING | REX_MIIM_FTYPE)) a->fMask |= REX_MIIM_TYPE; }
+    a->dwTypeData = b; a->cch = sizeof b; b[0] = 0;
+    if (!a->fMask && fm) a->fMask = MIIM_ID;                             /* (is there such an item?) */
+    if (!GetMenuItemInfoA(m, i, byp, (LPMENUITEMINFOA)a)) return FALSE;
+    text = (fm & (REX_MIIM_STRING | REX_MIIM_TYPE)) != 0;
+    memcpy(w, a, sizeof *a);
+    w->cbSize = cb; w->fMask = fm; w->dwTypeData = out; w->cch = cch;
+    if (cb == sizeof x && (fm & REX_MIIM_BITMAP)) ((REX_MIIA48 *)w)->bmp = n98 ? x.bmp : NULL;
+    if (!text) return TRUE;
+    if (a->fType & REX_MFT_STRING_MASK) { if (fm & REX_MIIM_TYPE) w->dwTypeData = (LPWSTR)a->dwTypeData; else w->cch = 0; return TRUE; }     /* a bitmap's handle */
+    if (!out || !cch) { w->cch = wide ? (UINT)aw4(b, -1, NULL, 0) - 1 : (UINT)lstrlenA(b); return TRUE; }
+    if (wide) {
+        WCHAR t[512]; int n;
+        t[0] = 0; aw4(b, -1, t, 512); n = wlen4(t); if (n > (int)cch - 1) n = (int)cch - 1;
+        memcpy(out, t, (size_t)n * sizeof(WCHAR)); out[n] = 0; w->cch = (UINT)n;
+    } else { rexl_strcpyn((char *)out, b, (int)cch); w->cch = (UINT)lstrlenA((char *)out); }
     return TRUE;
 }
+U BOOL WINAPI rexu_GetMenuItemInfoW(HMENU m, UINT i, BOOL byp, void *mii) { return mii_get(m, i, byp, (REX_MIIW *)mii, 1); }
+U BOOL WINAPI rexu_GetMenuItemInfoA(HMENU m, UINT i, BOOL byp, void *mii) { return mii_get(m, i, byp, (REX_MIIW *)mii, 0); }
 
 /* ---- window class / long / keyboard / clipboard ------------------------- */
 U UINT WINAPI rexu_MapVirtualKeyW(UINT c, UINT t) { return MapVirtualKeyA(c, t); }

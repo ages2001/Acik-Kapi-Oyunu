@@ -1,0 +1,708 @@
+msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32, LGPL 2.1 or later
+
+* msvideo_main.c: after the codecs that are installed come the ones in this DLL (msvfw32_media.c).
+* drawdib.c: the pictures go to the screen dithered (msvfw32_screen.c), from plain memory; the colours
+  of a picture of 8 bits may change from one to the next, and by DrawDibChangePalette; DDF_DONTDRAW.
+
+--- a/drawdib.c
++++ b/drawdib.c
+@@ -29,6 +29,7 @@
+ #include "wingdi.h"
+ #include "winuser.h"
+ #include "vfw.h"
++#include "msvfw32_media.h"
+ 
+ #include "wine/debug.h"
+ 
+@@ -45,9 +46,6 @@
+     BOOL                begun;		/* DrawDibBegin has been called */
+     LPBITMAPINFOHEADER  lpbiOut;	/* Output format */
+     HIC                 hic;		/* HIC for decompression */
+-    HDC                 hMemDC;		/* DC for buffering */
+-    HBITMAP             hOldDib;	/* Original Dib */
+-    HBITMAP             hDib;		/* DibSection */
+     LPVOID              lpvbits;	/* Buffer for holding decompressed dib */
+     HDRAWDIB            hSelf;
+     struct tagWINE_HDD* next;
+@@ -144,19 +142,6 @@
+ 
+     whdd->begun = FALSE;
+ 
+-    /*if (whdd->lpvbits)
+-      free(whdd->lpvbuf);*/
+-
+-    if (whdd->hMemDC) 
+-    {
+-        SelectObject(whdd->hMemDC, whdd->hOldDib);
+-        DeleteDC(whdd->hMemDC);
+-        whdd->hMemDC = 0;
+-    }
+-
+-    if (whdd->hDib) DeleteObject(whdd->hDib);
+-    whdd->hDib = 0;
+-
+     if (whdd->hic) 
+     {
+         ICDecompressEnd(whdd->hic);
+@@ -164,6 +149,7 @@
+         whdd->hic = 0;
+     }
+ 
++    free(whdd->lpvbits);
+     whdd->lpvbits = NULL;
+ 
+     return ret;
+@@ -205,7 +191,7 @@
+     {
+         DWORD size = 0;
+ 
+-        whdd->hic = ICOpen(ICTYPE_VIDEO, lpbi->biCompression, ICMODE_DECOMPRESS);
++        whdd->hic = ICLocate(ICTYPE_VIDEO, lpbi->biCompression, lpbi, NULL, ICMODE_DECOMPRESS);
+         if (!whdd->hic) 
+         {
+             WARN("Could not open IC. biCompression == 0x%08lx\n", lpbi->biCompression);
+@@ -246,7 +232,7 @@
+         DWORD dwSize;
+         /* No compression */
+         TRACE("Not compressed!\n");
+-        if (lpbi->biHeight <= 0)
++        if (lpbi->biHeight <= 0 || lpbi->biWidth <= 0)
+         {
+             /* we don't draw inverted DIBs */
+             TRACE("detected inverted DIB\n");
+@@ -260,23 +246,13 @@
+         }
+     }
+ 
+-    if (ret) 
++    /* RetroExtender: plain memory (a DIB section, and a copy through a memory DC, in Wine 11.0) */
++    if (ret)
+     {
+-        /*whdd->lpvbuf = malloc(whdd->lpbiOut->biSizeImage);*/
++        const BITMAPINFOHEADER *out = whdd->lpbiOut;
+ 
+-        whdd->hMemDC = CreateCompatibleDC(hdc);
+-        TRACE("Creating: %ld, %p\n", whdd->lpbiOut->biSize, whdd->lpvbits);
+-        whdd->hDib = CreateDIBSection(whdd->hMemDC, (BITMAPINFO *)whdd->lpbiOut, DIB_RGB_COLORS, &(whdd->lpvbits), 0, 0);
+-        if (whdd->hDib) 
+-        {
+-            TRACE("Created: %p,%p\n", whdd->hDib, whdd->lpvbits);
+-        }
+-        else
+-        {
++        if (!(whdd->lpvbits = calloc(1, max(((out->biWidth * out->biBitCount + 31) / 32) * 4 * abs(out->biHeight), out->biSizeImage) + 16)))
+             ret = FALSE;
+-            TRACE("Error: %ld\n", GetLastError());
+-        }
+-        whdd->hOldDib = SelectObject(whdd->hMemDC, whdd->hDib);
+     }
+ 
+     if (ret) 
+@@ -295,6 +271,7 @@
+     {
+         if (whdd->hic)
+             ICClose(whdd->hic);
++        whdd->hic = 0;
+         free(whdd->lpbiOut);
+         whdd->lpbiOut = NULL;
+     }
+@@ -366,7 +343,7 @@
+     if (dxSrc == -1 && dySrc == -1)
+     {
+         dxSrc = lpbi->biWidth;
+-        dySrc = lpbi->biHeight;
++        dySrc = abs(lpbi->biHeight);
+     }
+     /* If destination dimensions are not specified derive them from source */
+     if (dxDst == -1 && dyDst == -1)
+@@ -391,8 +368,10 @@
+         else
+         {
+             /* BI_RGB: lpbi->biSizeImage isn't reliable */
+-            DWORD biSizeImage = ((lpbi->biWidth * lpbi->biBitCount + 31) / 32) * 4 * lpbi->biHeight;
++            DWORD biSizeImage = ((lpbi->biWidth * lpbi->biBitCount + 31) / 32) * 4 * abs(lpbi->biHeight);
+             memcpy(whdd->lpvbits, lpBits, biSizeImage);
++            /* (its colours may be others than last time) */
++            memcpy((BYTE *)whdd->lpbiOut + whdd->lpbiOut->biSize, (BYTE *)lpbi + lpbi->biSize, num_colours(lpbi) * sizeof(RGBQUAD));
+         }
+     }
+     if (!(wFlags & DDF_DONTDRAW) && whdd->hpal)
+@@ -403,7 +382,9 @@
+          SelectPalette(hdc, whdd->hpal, FALSE);
+     }
+ 
+-    ret = StretchBlt(whdd->hdc, xDst, yDst, dxDst, dyDst, whdd->hMemDC, xSrc, ySrc, dxSrc, dySrc, SRCCOPY);
++    if (wFlags & DDF_DONTDRAW)
++        return TRUE;
++    ret = rxv_draw(whdd->hdc ? whdd->hdc : hdc, xDst, yDst, dxDst, dyDst, (BITMAPINFO *)whdd->lpbiOut, whdd->lpvbits, xSrc, ySrc, dxSrc, dySrc);
+     TRACE("Painting %dx%d at %d,%d from %dx%d at %d,%d -> %d\n",
+           dxDst, dyDst, xDst, yDst, dxSrc, dySrc, xSrc, ySrc, ret);
+ 
+@@ -431,7 +412,22 @@
+  */
+ BOOL VFWAPI DrawDibChangePalette(HDRAWDIB hdd, int iStart, int iLen, LPPALETTEENTRY lppe)
+ {
+-    FIXME("(%p, 0x%08x, 0x%08x, %p), stub\n", hdd, iStart, iLen, lppe);
++    WINE_HDD *whdd = MSVIDEO_GetHddPtr(hdd);
++    RGBQUAD *colours;
++    int i;
++
++    TRACE("(%p, %d, %d, %p)\n", hdd, iStart, iLen, lppe);
++
++    if (!whdd || !whdd->begun || !lppe || iStart < 0 || whdd->lpbiOut->biBitCount > 8)
++        return FALSE;
++
++    colours = (RGBQUAD *)((BYTE *)whdd->lpbiOut + whdd->lpbiOut->biSize);
++    for (i = 0; i < iLen && iStart + i < num_colours(whdd->lpbiOut); ++i)
++    {
++        colours[iStart + i].rgbRed = lppe[i].peRed;
++        colours[iStart + i].rgbGreen = lppe[i].peGreen;
++        colours[iStart + i].rgbBlue = lppe[i].peBlue;
++    }
+     return TRUE;
+ }
+ 
+--- a/mciwnd.c
++++ b/mciwnd.c
+@@ -32,6 +32,8 @@
+ #include "vfw.h"
+ #include "digitalv.h"
+ #include "commctrl.h"
++#include "commdlg.h"
++BOOL WINAPI GetOpenFileNamePreviewW(OPENFILENAMEW *);
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(mci);
+@@ -58,14 +60,109 @@
+     MCIERROR    lasterror;
+     WCHAR       return_string[128];
+     WORD        active_timer, inactive_timer;
++    /* RetroExtender: the playbar */
++    BOOL        playing;                /* what the button shows */
++    BOOL        dragging, resume;       /* the slider is held; the film was running before */
++    BOOL        repeat;
++    DWORD       volume, speed;
+ } MCIWndInfo;
+ 
++/* RetroExtender: Wine had text buttons (one of them without a function) on a
++ * white strip.  Windows' playbar is one of 28 pixels in the colour of buttons:
++ * play or stop, a menu, a slider. */
++#define PLAYBAR 28
++#define BUTTON_W 24
++#define BUTTON_H 22
++
++static int bar_height(const MCIWndInfo *mwi)
++{
++    return mwi->dwStyle & MCIWNDF_NOPLAYBAR ? 0 : PLAYBAR;
++}
++static HBRUSH face_brush(void)
++{
++    static HBRUSH brush; static COLORREF of;
++    if (!brush || of != GetSysColor(COLOR_BTNFACE))
++    {
++        if (brush) DeleteObject(brush);
++        brush = CreateSolidBrush(of = GetSysColor(COLOR_BTNFACE));
++    }
++    return brush;
++}
++
+ static LRESULT WINAPI MCIWndProc(HWND hWnd, UINT wMsg, WPARAM wParam, LPARAM lParam);
+ 
+ #define CTL_PLAYSTOP    0x3200
+ #define CTL_MENU        0x3201
+ #define CTL_TRACKBAR    0x3202
+ 
++/* the menu */
++enum { MN_OPEN = 0x3210, MN_CLOSE, MN_PLAY, MN_FULL, MN_HALF, MN_NORMAL, MN_DOUBLE, MN_VOL0, MN_VOL1, MN_VOL2, MN_VOL3, MN_VOL4 };
++
++static void line_box(HDC dc, int l, int t, int r, int b, COLORREF tl, COLORREF br)
++{
++    HPEN a = CreatePen(PS_SOLID, 1, tl), c = CreatePen(PS_SOLID, 1, br), old = SelectObject(dc, a);
++    MoveToEx(dc, l, b - 1, NULL); LineTo(dc, l, t); LineTo(dc, r - 1, t);
++    SelectObject(dc, c);
++    LineTo(dc, r - 1, b - 1); LineTo(dc, l - 1, b - 1);
++    SelectObject(dc, old); DeleteObject(a); DeleteObject(c);
++}
++static void MCIWND_DrawButton(MCIWndInfo *mwi, const DRAWITEMSTRUCT *d)
++{
++    RECT r = d->rcItem; BOOL down = (d->itemState & ODS_SELECTED) != 0; int x, y, i;
++    COLORREF ink = mwi->mci || d->CtlID == CTL_MENU ? GetSysColor(COLOR_BTNTEXT) : GetSysColor(COLOR_BTNSHADOW);
++    HBRUSH b = CreateSolidBrush(ink);
++
++    FillRect(d->hDC, &r, face_brush());
++    line_box(d->hDC, r.left, r.top, r.right, r.bottom, GetSysColor(COLOR_WINDOWFRAME), GetSysColor(COLOR_WINDOWFRAME));
++    if (down)
++        line_box(d->hDC, r.left + 1, r.top + 1, r.right - 1, r.bottom - 1, GetSysColor(COLOR_BTNSHADOW), GetSysColor(COLOR_BTNFACE));
++    else
++        line_box(d->hDC, r.left + 1, r.top + 1, r.right - 1, r.bottom - 1, RGB(255, 255, 255), GetSysColor(COLOR_BTNSHADOW));
++    x = (r.left + r.right) / 2 + down; y = (r.top + r.bottom) / 2 + down;
++    if (d->CtlID == CTL_MENU)
++    {
++        RECT q;
++        line_box(d->hDC, x - 6, y - 5, x + 6, y + 6, ink, ink);
++        SetRect(&q, x - 6, y - 5, x + 6, y - 2); FillRect(d->hDC, &q, b);
++        for (i = 0; i < 3; i++) { SetRect(&q, x - 4, y + 2 * i - 1, x + 4 - (i == 1) * 2, y + 2 * i); FillRect(d->hDC, &q, b); }
++    }
++    else if (mwi->playing)
++    {
++        RECT q; SetRect(&q, x - 4, y - 4, x + 4, y + 4); FillRect(d->hDC, &q, b);
++    }
++    else
++        for (i = 0; i < 6; i++) { RECT q; SetRect(&q, x - 3 + i, y - 5 + i, x - 2 + i, y + 6 - i); FillRect(d->hDC, &q, b); }
++    if (d->itemState & ODS_FOCUS) { InflateRect(&r, -4, -4); DrawFocusRect(d->hDC, &r); }
++    DeleteObject(b);
++}
++static void MCIWND_Menu(MCIWndInfo *mwi, int x, int y)
++{
++    HMENU m = CreatePopupMenu(), view = CreatePopupMenu(), vol = CreatePopupMenu(); int i; WCHAR t[16];
++    UINT film = mwi->mci ? MF_ENABLED : MF_GRAYED, pic = mwi->mci && mwi->dev_type == MCI_DEVTYPE_DIGITAL_VIDEO && mwi->size.cx > 0 ? MF_ENABLED : MF_GRAYED;
++
++    AppendMenuW(view, MF_STRING | (mwi->zoom == 50 ? MF_CHECKED : 0), MN_HALF, L"&Half Size");
++    AppendMenuW(view, MF_STRING | (mwi->zoom == 100 ? MF_CHECKED : 0), MN_NORMAL, L"&Normal Size");
++    AppendMenuW(view, MF_STRING | (mwi->zoom == 200 ? MF_CHECKED : 0), MN_DOUBLE, L"&Double Size");
++    for (i = 0; i <= 4; i++)
++    {
++        wsprintfW(t, L"%d%%", i * 25);
++        AppendMenuW(vol, MF_STRING | (mwi->volume == i * 250 ? MF_CHECKED : 0), MN_VOL0 + i, t);
++    }
++    AppendMenuW(m, MF_STRING | film, MN_PLAY, mwi->playing ? L"&Stop" : L"&Play");
++    AppendMenuW(m, MF_STRING | pic, MN_FULL, L"Play &Full Screen");
++    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
++    if (!(mwi->dwStyle & MCIWNDF_NOOPEN))
++    {
++        AppendMenuW(m, MF_STRING, MN_OPEN, L"&Open...");
++        AppendMenuW(m, MF_STRING | film, MN_CLOSE, L"&Close");
++        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
++    }
++    AppendMenuW(m, MF_POPUP | pic, (UINT_PTR)view, L"&View");
++    AppendMenuW(m, MF_POPUP | film, (UINT_PTR)vol, L"V&olume");
++    TrackPopupMenu(m, TPM_LEFTALIGN | TPM_RIGHTBUTTON, x, y, 0, mwi->hWnd, NULL);
++    DestroyMenu(m);
++}
++
+ /***********************************************************************
+  *                MCIWndRegisterClass                [MSVFW32.@]
+  *
+@@ -203,7 +300,16 @@
+     MCIWND_notify_pos(mwi);
+ 
+     if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+-        SendDlgItemMessageW(mwi->hWnd, CTL_TRACKBAR, TBM_SETPOS, TRUE, mwi->position);
++    {
++        BOOL playing = SendMessageW(mwi->hWnd, MCIWNDM_GETMODEW, 0, 0) == MCI_MODE_PLAY;
++        if (playing != mwi->playing)
++        {
++            mwi->playing = playing;
++            InvalidateRect(GetDlgItem(mwi->hWnd, CTL_PLAYSTOP), NULL, FALSE);
++        }
++        if (!mwi->dragging)
++            SendDlgItemMessageW(mwi->hWnd, CTL_TRACKBAR, TBM_SETPOS, TRUE, SendMessageW(mwi->hWnd, MCIWNDM_GETPOSITIONW, 0, 0));
++    }
+ 
+     if (!(mwi->dwStyle & MCIWNDF_SHOWALL))
+         return;
+@@ -256,6 +362,19 @@
+     SetWindowTextW(mwi->hWnd, buffer);
+ }
+ 
++/* RetroExtender: Windows NT 3.1 calls every window of its own classes a Unicode
++ * one, however it was made (measured: a "static" of CreateWindowExA).  The name
++ * itself tells then: five characters of ASCII in a row are no Unicode string. */
++static BOOL ansi_name(const BYTE *p)
++{
++    int i;
++
++    for (i = 0; p && p[i] >= ' ' && p[i] < 0x7f; i++)
++        if (i == 4)
++            return TRUE;
++    return FALSE;
++}
++
+ static LRESULT MCIWND_Create(HWND hWnd, LPCREATESTRUCTW cs)
+ {
+     HWND hChld;
+@@ -280,30 +399,27 @@
+     mwi->position = -1;
+     mwi->zoom = 100;
+ 
+-    if (!(mwi->dwStyle & MCIWNDF_NOMENU))
+-    {
+-        static const WCHAR menuW[] = {'M','e','n','u',0};
+-
+-        hChld = CreateWindowExW(0, buttonW, menuW, WS_CHILD|WS_VISIBLE, 32, cs->cy, 32, 32,
+-                                hWnd, (HMENU)CTL_MENU, cs->hInstance, 0L);
+-        TRACE("Get Button2: %p\n", hChld);
+-    }
+-
++    mwi->volume = mwi->speed = 1000;
+     if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+     {
+         INITCOMMONCONTROLSEX init;
+-        static const WCHAR playW[] = {'P','l','a','y',0};
+ 
+         /* adding the other elements: play/stop button, menu button, status */
+-        hChld = CreateWindowExW(0, buttonW, playW, WS_CHILD|WS_VISIBLE, 0, cs->cy, 32, 32,
++        hChld = CreateWindowExW(0, buttonW, L"", WS_CHILD|WS_VISIBLE|BS_OWNERDRAW, 2, cs->cy, BUTTON_W, BUTTON_H,
+                                 hWnd, (HMENU)CTL_PLAYSTOP, cs->hInstance, 0L);
+         TRACE("Get Button1: %p\n", hChld);
++        if (!(mwi->dwStyle & MCIWNDF_NOMENU))
++        {
++            hChld = CreateWindowExW(0, buttonW, L"", WS_CHILD|WS_VISIBLE|BS_OWNERDRAW, 2 + BUTTON_W, cs->cy, BUTTON_W, BUTTON_H,
++                                    hWnd, (HMENU)CTL_MENU, cs->hInstance, 0L);
++            TRACE("Get Button2: %p\n", hChld);
++        }
+ 
+         init.dwSize = sizeof(init);
+         init.dwICC = ICC_BAR_CLASSES;
+         InitCommonControlsEx(&init);
+ 
+-        hChld = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, WS_CHILD|WS_VISIBLE, 64, cs->cy, cs->cx - 64, 32,
++        hChld = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, WS_CHILD|WS_VISIBLE|TBS_HORZ|TBS_NOTICKS, 4 + 2 * BUTTON_W, cs->cy, 100, BUTTON_H,
+                                 hWnd, (HMENU)CTL_TRACKBAR, cs->hInstance, 0L);
+         TRACE("Get status: %p\n", hChld);
+     }
+@@ -334,7 +450,7 @@
+             HWND parent = cs->hwndParent;
+             if (!parent) parent = GetWindow(hWnd, GW_OWNER);
+ 
+-            SendMessageW(hWnd, IsWindowUnicode(parent) ? MCIWNDM_OPENW : MCIWNDM_OPENA, 0, lParam);
++            SendMessageW(hWnd, IsWindowUnicode(parent) && !ansi_name((const BYTE *)lParam) ? MCIWNDM_OPENW : MCIWNDM_OPENA, 0, lParam);
+         }
+     }
+ 
+@@ -357,24 +473,77 @@
+         break;
+ 
+     case MCI_MODE_PLAY:
+-        SendMessageW(mwi->hWnd, MCI_PAUSE, 0, 0);
++        SendMessageW(mwi->hWnd, MCI_STOP, 0, 0);
+         break;
+ 
+-    case MCI_MODE_STOP:
+-        SendMessageW(mwi->hWnd, MCI_STOP, 0, 0);
++    case MCI_MODE_STOP:         /* on from here, at the end from the beginning */
++        if (SendMessageW(mwi->hWnd, MCIWNDM_GETPOSITIONW, 0, 0) >= SendMessageW(mwi->hWnd, MCIWNDM_GETEND, 0, 0))
++            SendMessageW(mwi->hWnd, MCI_SEEK, 0, MCIWND_START);
++        SendMessageW(mwi->hWnd, MCI_PLAY, 0, 0);
+         break;
+     }
+ }
+ 
++/* the slider: the film stands while it is held */
++static void MCIWND_Slide(MCIWndInfo *mwi, UINT code)
++{
++    if (!mwi->mci) return;
++    if (code != TB_ENDTRACK)
++    {
++        if (!mwi->dragging)
++        {
++            mwi->dragging = TRUE;
++            mwi->resume = SendMessageW(mwi->hWnd, MCIWNDM_GETMODEW, 0, 0) == MCI_MODE_PLAY;
++        }
++        SendMessageW(mwi->hWnd, MCI_SEEK, 0, SendDlgItemMessageW(mwi->hWnd, CTL_TRACKBAR, TBM_GETPOS, 0, 0));
++        return;
++    }
++    mwi->dragging = FALSE;
++    if (mwi->resume) SendMessageW(mwi->hWnd, MCI_PLAY, 0, 0);
++    mwi->resume = FALSE;
++    MCIWND_UpdateState(mwi);
++}
++
+ static LRESULT MCIWND_Command(MCIWndInfo *mwi, WPARAM wParam, LPARAM lParam)
+ {
++    RECT r;
++
+     switch (LOWORD(wParam))
+     {
++    case MN_PLAY:
+     case CTL_PLAYSTOP: MCIWND_ToggleState(mwi); break;
+     case CTL_MENU:
+-    case CTL_TRACKBAR:
++        GetWindowRect(GetDlgItem(mwi->hWnd, CTL_MENU), &r);
++        MCIWND_Menu(mwi, r.left, r.bottom);
++        break;
++    case MN_FULL:
++    {
++        MCI_PLAY_PARMS play;
++        if (SendMessageW(mwi->hWnd, MCIWNDM_GETPOSITIONW, 0, 0) >= SendMessageW(mwi->hWnd, MCIWNDM_GETEND, 0, 0))
++            SendMessageW(mwi->hWnd, MCI_SEEK, 0, MCIWND_START);
++        play.dwCallback = (DWORD_PTR)mwi->hWnd;
++        mwi->lasterror = mciSendCommandW(mwi->mci, MCI_PLAY, MCI_NOTIFY | 0x02000000 /* MCI_MCIAVI_PLAY_FULLSCREEN */, (DWORD_PTR)&play);
++        if (mwi->lasterror) MCIWND_notify_error(mwi);
++        MCIWND_UpdateState(mwi);
++        break;
++    }
++    case MN_OPEN:
++    {
++        WCHAR name[MAX_PATH]; OPENFILENAMEW o;
++        name[0] = 0; memset(&o, 0, sizeof(o)); o.lStructSize = OPENFILENAME_SIZE_VERSION_400W; o.hwndOwner = mwi->hWnd; o.lpstrFile = name; o.nMaxFile = MAX_PATH;
++        o.lpstrFilter = L"Films and sounds\0*.avi;*.mpg;*.mpeg;*.wmv;*.asf;*.mp4;*.wav;*.mp3;*.wma;*.mid\0All files\0*.*\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
++        if (GetOpenFileNamePreviewW(&o)) SendMessageW(mwi->hWnd, MCIWNDM_OPENW, 0, (LPARAM)name);
++        break;
++    }
++    case MN_CLOSE:  SendMessageW(mwi->hWnd, MCI_CLOSE, 0, 0); break;
++    case MN_HALF:   SendMessageW(mwi->hWnd, MCIWNDM_SETZOOM, 0, 50); break;
++    case MN_NORMAL: SendMessageW(mwi->hWnd, MCIWNDM_SETZOOM, 0, 100); break;
++    case MN_DOUBLE: SendMessageW(mwi->hWnd, MCIWNDM_SETZOOM, 0, 200); break;
++    case MN_VOL0: case MN_VOL1: case MN_VOL2: case MN_VOL3: case MN_VOL4:
++        SendMessageW(mwi->hWnd, MCIWNDM_SETVOLUME, 0, (LOWORD(wParam) - MN_VOL0) * 250);
++        break;
+     default:
+-        FIXME("support for command %04x not implement yet\n", LOWORD(wParam));
++        TRACE("command %04x\n", LOWORD(wParam));
+     }
+     return 0L;
+ }
+@@ -498,6 +667,46 @@
+             return 1;
+         }
+ 
++    case WM_ERASEBKGND:
++        {
++            RECT rc;
++            DefWindowProcW(hWnd, wMsg, wParam, lParam);
++            if (bar_height(mwi))
++            {
++                GetClientRect(hWnd, &rc);
++                rc.top = rc.bottom - PLAYBAR;
++                FillRect((HDC)wParam, &rc, face_brush());
++                rc.bottom = rc.top + 1;
++                FillRect((HDC)wParam, &rc, GetStockObject(WHITE_BRUSH));
++            }
++            return 1;
++        }
++
++    case WM_CTLCOLORSTATIC:             /* (the slider's background) */
++    case WM_CTLCOLORBTN:
++        return (LRESULT)face_brush();
++
++    case WM_SYSCOLORCHANGE:
++        InvalidateRect(hWnd, NULL, TRUE);
++        break;
++
++    case WM_DRAWITEM:
++        MCIWND_DrawButton(mwi, (const DRAWITEMSTRUCT *)lParam);
++        return TRUE;
++
++    case WM_HSCROLL:
++        if ((HWND)lParam == GetDlgItem(hWnd, CTL_TRACKBAR))
++            MCIWND_Slide(mwi, LOWORD(wParam));
++        return 0;
++
++    case WM_RBUTTONDOWN:
++        if (!(mwi->dwStyle & MCIWNDF_NOMENU))
++        {
++            POINT pt; GetCursorPos(&pt);
++            MCIWND_Menu(mwi, pt.x, pt.y);
++        }
++        return 0;
++
+     case WM_COMMAND:
+         return MCIWND_Command(mwi, wParam, lParam);
+ 
+@@ -517,9 +726,12 @@
+         return 0;
+ 
+     case WM_SIZE:
+-        SetWindowPos(GetDlgItem(hWnd, CTL_PLAYSTOP), 0, 0, HIWORD(lParam) - 32, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+-        SetWindowPos(GetDlgItem(hWnd, CTL_MENU), 0, 32, HIWORD(lParam) - 32, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+-        SetWindowPos(GetDlgItem(hWnd, CTL_TRACKBAR), 0, 64, HIWORD(lParam) - 32, LOWORD(lParam) - 64, 32, SWP_NOACTIVATE);
++        {
++            int y = (short)HIWORD(lParam) - PLAYBAR + 4, x = mwi->dwStyle & MCIWNDF_NOMENU ? 4 + BUTTON_W : 4 + 2 * BUTTON_W;
++            SetWindowPos(GetDlgItem(hWnd, CTL_PLAYSTOP), 0, 2, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
++            SetWindowPos(GetDlgItem(hWnd, CTL_MENU), 0, 2 + BUTTON_W, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
++            SetWindowPos(GetDlgItem(hWnd, CTL_TRACKBAR), 0, x, y, max(LOWORD(lParam) - x - 2, 0), BUTTON_H, SWP_NOACTIVATE | SWP_NOZORDER);
++        }
+ 
+         if (!(mwi->dwStyle & MCIWNDF_NOAUTOSIZEMOVIE))
+         {
+@@ -529,7 +741,7 @@
+             rc.right = LOWORD(lParam);
+             rc.bottom = HIWORD(lParam);
+             if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+-                rc.bottom -= 32; /* subtract the height of the playbar */
++                rc.bottom -= PLAYBAR; /* subtract the height of the playbar */
+             SendMessageW(hWnd, MCIWNDM_PUT_DEST, 0, (LPARAM)&rc);
+         }
+         MCIWND_notify_size(mwi);
+@@ -663,7 +875,7 @@
+             }
+ 
+             if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+-                rc.bottom += 32; /* add the height of the playbar */
++                rc.bottom += PLAYBAR; /* add the height of the playbar */
+             AdjustWindowRect(&rc, GetWindowLongW(hWnd, GWL_STYLE), FALSE);
+             SetWindowPos(hWnd, 0, 0, 0, rc.right - rc.left,
+                          rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+@@ -896,7 +1108,7 @@
+             mci_play.dwCallback = (DWORD_PTR)hWnd;
+             mci_play.dwFrom = lParam;
+             mwi->lasterror = mciSendCommandW(mwi->mci, MCI_PLAY,
+-                                             MCI_FROM | MCI_NOTIFY,
++                                             MCI_FROM | MCI_NOTIFY | (mwi->repeat ? MCI_DGV_PLAY_REPEAT : 0),
+                                              (DWORD_PTR)&mci_play);
+             if (mwi->lasterror)
+             {
+@@ -918,7 +1130,7 @@
+             mci_play.dwCallback = (DWORD_PTR)hWnd;
+             mci_play.dwTo = lParam;
+             mwi->lasterror = mciSendCommandW(mwi->mci, MCI_PLAY,
+-                                             MCI_TO | MCI_NOTIFY,
++                                             MCI_TO | MCI_NOTIFY | (mwi->repeat ? MCI_DGV_PLAY_REPEAT : 0),
+                                              (DWORD_PTR)&mci_play);
+             if (mwi->lasterror)
+             {
+@@ -1273,7 +1485,7 @@
+             rc.bottom = MulDiv(mwi->size.cy, mwi->zoom, 100);
+ 
+             if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+-                rc.bottom += 32; /* add the height of the playbar */
++                rc.bottom += PLAYBAR; /* add the height of the playbar */
+             AdjustWindowRect(&rc, GetWindowLongW(hWnd, GWL_STYLE), FALSE);
+             SetWindowPos(hWnd, 0, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
+                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+@@ -1300,16 +1512,80 @@
+         }
+ 
+     case MCIWNDM_SETVOLUME:
+-    case MCIWNDM_GETVOLUME:
++        {
++            MCI_DGV_SETAUDIO_PARMSW mci_audio;
++
++            mci_audio.dwItem = MCI_DGV_SETAUDIO_VOLUME;
++            mci_audio.dwValue = lParam;
++            mwi->lasterror = mciSendCommandW(mwi->mci, MCI_SETAUDIO, MCI_DGV_SETAUDIO_ITEM | MCI_DGV_SETAUDIO_VALUE, (DWORD_PTR)&mci_audio);
++            if (mwi->lasterror) MCIWND_notify_error(mwi);
++            else mwi->volume = lParam;
++            return mwi->lasterror;
++        }
++
+     case MCIWNDM_SETSPEED:
++        {
++            MCI_DGV_SET_PARMS mci_set;
++
++            mci_set.dwSpeed = lParam;
++            mwi->lasterror = mciSendCommandW(mwi->mci, MCI_SET, MCI_DGV_SET_SPEED, (DWORD_PTR)&mci_set);
++            if (mwi->lasterror) MCIWND_notify_error(mwi);
++            else mwi->speed = lParam;
++            return mwi->lasterror;
++        }
++
++    case MCIWNDM_GETVOLUME:
+     case MCIWNDM_GETSPEED:
++        {
++            MCI_DGV_STATUS_PARMSW mci_status;
++
++            mci_status.dwItem = wMsg == MCIWNDM_GETVOLUME ? MCI_DGV_STATUS_VOLUME : MCI_DGV_STATUS_SPEED;
++            mwi->lasterror = mciSendCommandW(mwi->mci, MCI_STATUS, MCI_STATUS_ITEM, (DWORD_PTR)&mci_status);
++            return mwi->lasterror ? 0 : mci_status.dwReturn;
++        }
++
+     case MCIWNDM_SETREPEAT:
++        mwi->repeat = lParam != 0;
++        return 0;
++
+     case MCIWNDM_GETREPEAT:
++        return mwi->repeat;
++
+     case MCIWNDM_REALIZE:
++        {
++            MCI_GENERIC_PARMS mci_generic;
++
++            mci_generic.dwCallback = 0;
++            mwi->lasterror = mciSendCommandW(mwi->mci, MCI_REALIZE, wParam ? MCI_DGV_REALIZE_BKGD : MCI_DGV_REALIZE_NORM, (DWORD_PTR)&mci_generic);
++            return mwi->lasterror;
++        }
++
+     case MCIWNDM_GETPALETTE:
++        {
++            MCI_DGV_STATUS_PARMSW mci_status;
++
++            mci_status.dwItem = MCI_DGV_STATUS_HPAL;
++            mwi->lasterror = mciSendCommandW(mwi->mci, MCI_STATUS, MCI_STATUS_ITEM, (DWORD_PTR)&mci_status);
++            return mwi->lasterror ? 0 : mci_status.dwReturn;
++        }
++
+     case MCIWNDM_SETPALETTE:
++        {
++            MCI_DGV_SETVIDEO_PARMSW mci_video;
++
++            mci_video.dwItem = MCI_DGV_SETVIDEO_PALHANDLE;
++            mci_video.dwValue = wParam;
++            mwi->lasterror = mciSendCommandW(mwi->mci, MCI_SETVIDEO, MCI_DGV_SETVIDEO_ITEM | MCI_DGV_SETVIDEO_VALUE, (DWORD_PTR)&mci_video);
++            if (mwi->lasterror) MCIWND_notify_error(mwi);
++            return mwi->lasterror;
++        }
++
+     case MCIWNDM_NEWA:
+-    case MCIWNDM_NEWW:
++    case MCIWNDM_NEWW:                  /* (no driver here makes files) */
++        mwi->lasterror = MCIERR_UNSUPPORTED_FUNCTION;
++        MCIWND_notify_error(mwi);
++        return mwi->lasterror;
++
+     case MCIWNDM_PALETTEKICK:
+     case MCIWNDM_OPENINTERFACE:
+         FIXME("support for MCIWNDM_ message WM_USER+%d not implemented\n", wMsg - WM_USER);
+@@ -1371,7 +1647,7 @@
+             GetClientRect(hWnd, &rc);
+             rc.bottom = rc.top;
+             if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+-                rc.bottom += 32; /* add the height of the playbar */
++                rc.bottom += PLAYBAR; /* add the height of the playbar */
+             AdjustWindowRect(&rc, GetWindowLongW(hWnd, GWL_STYLE), FALSE);
+             SetWindowPos(hWnd, 0, 0, 0, rc.right - rc.left,
+                          rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+--- a/msvideo_main.c
++++ b/msvideo_main.c
+@@ -40,6 +40,7 @@
+ #include "commdlg.h"
+ #include "vfw.h"
+ #include "msvideo_private.h"
++#include "msvfw32_media.h"
+ #include "wine/debug.h"
+ #include "wine/list.h"
+ 
+@@ -290,6 +291,7 @@
+             info->fccHandler = ret_handler;
+             MultiByteToWideChar(CP_ACP, 0, buf, -1, info->szDriver, ARRAY_SIZE(info->szDriver));
+             TRACE("Returning codec %s, driver %s.\n", debugstr_a(name_buf), debugstr_a(buf));
++            RegCloseKey(key);
+             return TRUE;
+         }
+         RegCloseKey(key);
+@@ -322,6 +324,16 @@
+             return TRUE;
+     }
+ 
++    /* RetroExtender: the codecs in this DLL come after the ones that are installed */
++    for (i = 0; (!type || !compare_fourcc(type, ICTYPE_VIDEO)) && rxv_codec(i, &ret_handler); ++i)
++    {
++        if (compare_fourcc(handler, ret_handler) && handler != count++) continue;
++        info->fccType = ICTYPE_VIDEO;
++        info->fccHandler = ret_handler;
++        lstrcpyW(info->szDriver, L"msvfw32.dll");
++        return TRUE;
++    }
++
+     info->fccType = type;
+     info->fccHandler = handler;
+     WARN("No driver found for codec %s.%s.\n", debugstr_fourcc(type), debugstr_fourcc(handler));
+@@ -495,7 +507,17 @@
+ 
+         hdrv = OpenDriver(codecname, drv32W, (LPARAM)&icopen);
+         if (!hdrv)
++        {
++            DWORD i, handler;
++            DRIVERPROC proc;
++
++            for (i = 0; !compare_fourcc(fccType, ICTYPE_VIDEO) && (proc = rxv_codec(i, &handler)); ++i)
++            {
++                if (!compare_fourcc(fccHandler, handler))
++                    return ICOpenFunction(fccType, fccHandler, wMode, proc);
++            }
+             return 0;
++        }
+     }
+ 
+     if (!(whic = malloc(sizeof(*whic))))

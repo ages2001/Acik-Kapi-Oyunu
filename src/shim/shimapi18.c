@@ -26,6 +26,14 @@
  * reaches).  On NT 3.x such a glyph is drawn as the font's default
  * character and measured like it - Latin, Greek and Cyrillic text is
  * unaffected, complex scripts are.
+ *
+ * A raster or vector font has no 'cmap'.  Windows numbers its glyphs by the
+ * character's code in the font's code page (20h-FFh); a character it lacks is
+ * FFFFh when asked for, else 1Fh.  Programs count on it: cairo asks
+ * GetCharWidth32A for the width of such a glyph.  (REXSHIM gave the Unicode
+ * value and never "not there": Pale Moon asked for the width of 2026h, the
+ * one-character ellipsis of "Browse...", NT 3.1 has none, cairo took the font
+ * and its reference surface for broken, and the next dialog ended the browser.)
  */
 #include <windows.h>
 #include <string.h>
@@ -53,9 +61,9 @@ void *rexsh_dib_pre(HDC dc); void rexsh_dib_post(void *d);          /* shimapi17
 /*  the font cache                                                          */
 /* ------------------------------------------------------------------------ */
 typedef struct {
-    WCHAR face[LF_FACESIZE]; LONG weight; BYTE italic, used, tt;
-    WORD defchar;
-    WORD *u2g, *g2u;            /* 65536 entries each (BMP)                   */
+    WCHAR face[LF_FACESIZE]; LONG weight; BYTE italic, used, tt, cs;
+    WORD defchar, first, last;
+    WORD *u2g, *g2u;            /* 65536 entries each (BMP); without a cmap: u2g 1 there, 2 not; g2u 256, code -> character */
     DWORD stamp;
 } RX18_FONT;
 #define RX18_MAX 24
@@ -172,7 +180,7 @@ static RX18_FONT *font18(HDC dc)
     if (!GetTextFaceW(dc, LF_FACESIZE, face) || !GetTextMetricsW(dc, &tm)) return NULL;
     for (i = 0; i < RX18_MAX; i++) {
         f = &g_f[i];
-        if (f->used && f->weight == tm.tmWeight && f->italic == tm.tmItalic && !lstrcmpW(f->face, face)) {
+        if (f->used && f->weight == tm.tmWeight && f->italic == tm.tmItalic && f->cs == tm.tmCharSet && !lstrcmpW(f->face, face)) {
             f->stamp = ++g_clock;
             return f;
         }
@@ -186,7 +194,7 @@ static RX18_FONT *font18(HDC dc)
     if (f->g2u) HeapFree(GetProcessHeap(), 0, f->g2u);
     memset(f, 0, sizeof *f);
     lstrcpyW(f->face, face); f->weight = tm.tmWeight; f->italic = tm.tmItalic; f->used = 1;
-    f->defchar = tm.tmDefaultChar; f->stamp = ++g_clock;
+    f->defchar = tm.tmDefaultChar; f->first = tm.tmFirstChar; f->last = tm.tmLastChar; f->cs = tm.tmCharSet; f->stamp = ++g_clock;
     load18(f, dc);
     return f;
 }
@@ -227,11 +235,45 @@ int rexsh_font_has(HDC dc, WCHAR c)
     return r;
 }
 
-/* glyph index -> the character to give GDI instead.  A font without a cmap
- * (raster / vector fonts) has no glyph indices: the value is kept as it is. */
+/* the characters of a font without a cmap by their codes in its code page */
+static void codes18(RX18_FONT *f)
+{
+    static const WORD cps[][2] = { { 0, 1252 }, { 77, 10000 }, { 128, 932 }, { 129, 949 }, { 134, 936 }, { 136, 950 }, { 161, 1253 }, { 162, 1254 },
+                                   { 163, 1258 }, { 177, 1255 }, { 178, 1256 }, { 186, 1257 }, { 204, 1251 }, { 222, 874 }, { 238, 1250 } };
+    UINT cp = CP_ACP; int i; char b; WCHAR w[2];
+    if (f->g2u) return;
+    f->g2u = (WORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 256 * sizeof(WORD));
+    if (!f->g2u) return;
+    if (f->cs == 255) cp = CP_OEMCP;
+    for (i = 0; i < (int)(sizeof cps / sizeof cps[0]); i++) if (cps[i][0] == f->cs && IsValidCodePage(cps[i][1])) cp = cps[i][1];
+    for (i = 0x20; i < 0x100; i++) {
+        b = (char)i; w[0] = 0;
+        if (i < 0x7F || f->cs == 2 /* SYMBOL_CHARSET */) f->g2u[i] = (WORD)i;
+        else if (MultiByteToWideChar(cp, 0, &b, 1, w, 2) == 1) f->g2u[i] = w[0];
+    }
+}
+/* the glyph of a character in such a font: its code; -1 the font lacks it */
+static int code18(RX18_FONT *f, HDC dc, WCHAR c)
+{
+    int i;
+    codes18(f);
+    if (!f->g2u) return c < 0x100 ? c : -1;
+    if (f->cs == 2 && c >= 0xF020 && c <= 0xF0FF) c = (WCHAR)(c & 0xFF);
+    for (i = 0x20; i < 0x100 && f->g2u[i] != c; i++) ;
+    if (i == 0x100) return -1;
+    if (c == f->defchar || (c < 0x7F && c >= f->first && c <= f->last)) return i;     /* (the default character looks like one that is not there) */
+    return raster18(f, dc, c) ? i : -1;
+}
+
+/* glyph index -> the character to give GDI instead */
 static WCHAR g2u18(RX18_FONT *f, WORD g)
 {
-    if (!f || !f->tt) return (WCHAR)g;
+    if (!f) return (WCHAR)g;
+    if (!f->tt) {
+        if (g == 0x1F || g == 0xFFFF) return (WCHAR)f->defchar;
+        codes18(f);
+        return g < 0x100 && f->g2u && f->g2u[g] ? (WCHAR)f->g2u[g] : (WCHAR)g;
+    }
     if (f->g2u[g]) return (WCHAR)f->g2u[g];
     return (WCHAR)f->defchar;
 }
@@ -258,7 +300,12 @@ REXAPI DWORD WINAPI rex_GetGlyphIndicesW(HDC dc, LPCWSTR s, int n, LPWORD out, D
         if (f && f->tt) {
             WORD g = f->u2g[s[i]];
             out[i] = g ? g : (WORD)((fl & 1 /* GGI_MARK_NONEXISTING_GLYPHS */) ? 0xFFFF : f->u2g[f->defchar]);
-        } else out[i] = s[i];                 /* no glyph indices in this font: by character */
+        } else if (f) {
+            /* not there and nobody wants to know: the character itself, which the text functions draw from
+             * another font (shimapi148.c); below 100h it would be another glyph's number */
+            int g = code18(f, dc, s[i]);
+            out[i] = (WORD)(g >= 0 ? g : (fl & 1) ? 0xFFFF : s[i] > 0xFF ? s[i] : 0x1F);
+        } else out[i] = s[i];
     }
     unlock18();
     return (DWORD)n;

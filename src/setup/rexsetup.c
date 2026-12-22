@@ -189,6 +189,22 @@ static void std_keys(void)
     }
 }
 
+/* The time zones of today's Windows that this system has not in its registry
+ * (NT 3.1 has none at all): Java, .NET, Go and Qt read them there.  With
+ * RetroExtender itself only; REXUNINS takes them out again with it.  Without the
+ * rights for it REXCORE tries again when a program asks (src/shim/shimapi214.c). */
+static void time_zones(const char *instdir)
+{
+    char p[MAX_PATH]; HMODULE m; int (WINAPI *f)(int);
+    rex_path_join(instdir, "REXLDR.EXE", p, MAX_PATH);
+    if (GetFileAttributesA(p) == 0xFFFFFFFFUL) return;
+    rex_path_join(instdir, "REXSHIM.DLL", p, MAX_PATH);
+    m = LoadLibraryA(p); if (!m) return;
+    f = (int (WINAPI *)(int))GetProcAddress(m, "RexTimeZones");
+    if (f) f(1);
+    FreeLibrary(m);
+}
+
 static void apply_packs(const char *instdir, rex_tier_t tier)
 {
     char path[MAX_PATH], ids[1024];
@@ -764,6 +780,13 @@ static int app_lacks(const char *dll, const char *fn, void *ctx)
     return fwd ? fwd_lacks(fwd, ctx) : 0;
 }
 
+/* a DLL's name in a list of names (each with its NUL, an empty one at the end) */
+static int named_in(const char *list, const char *dll)
+{
+    const char *q;
+    for (q = list; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, dll)) return 1;
+    return 0;
+}
 /* Make one image loadable here: redirect only the imports this host lacks
  * (REXSHIM, host-checked) plus the *W layer on 9x (REXUNI; the 9x stubs do
  * export the names, so no host filter), repoint whole DLLs the host does not
@@ -771,16 +794,20 @@ static int app_lacks(const char *dll, const char *fn, void *ctx)
 static void patch_image(const char *file)
 {
     char tmp[MAX_PATH], e[160];
-    const char *ren[128][2];
+    const char *ren[256][2];                                /* (rexpe.c takes 256) */
     const char *pre[8][2];
     static char prebuf[8][2][MAX_PATH];
     int nred = 0, nrn = 0, ng = 0, nr = 0, np = 0, d, isdll, ch = 0, tls = 0;
-    rexpe_group grp[4];
+    rexpe_group grp[6];
     logline("BIND", file);
     stage_file(file, 1);
     if (g_core) {      /* ForceCore: version spoof + dynamic fallback (REXCORE) */
         grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CORE_APIS; grp[ng].n = REX_CORE_API_COUNT;
         grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        if (rexh_cc_split()) {               /* two sets of common controls: rexcore.c keeps their window classes apart */
+            grp[ng].dll = "REXCORE.DLL"; grp[ng].names = REX_CC_APIS; grp[ng].n = REX_CC_API_COUNT;
+            grp[ng].keep = NULL; grp[ng].ctx = NULL; ng++;
+        }
     }
     if (g_autoredir) {
         grp[ng].dll = "REXSHIM.DLL"; grp[ng].names = REX_SHIM_APIS;
@@ -798,18 +825,23 @@ static void patch_image(const char *file)
         for (d = 0; d < g_nalias && nr < 48; d++) {            /* aliased runtime copies */
             ren[nr][0] = g_alias[d][0]; ren[nr][1] = g_alias[d][1]; nr++;
         }
-        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 124; d++)
-            if (!app_has_dll(REX_MISSING_DLLS[d][0])) {         /* host lacks it */
-                ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
+        {   /* the DLLs this file names, at load and later, that the host lacks */
+            char *im = rexpe_import_dlls(file), *dl = rexpe_delay_dlls(file);
+            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 200; d++) {
+                const char *n = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][0] : REX_ABSENT_DLLS[d - REX_MISSING_DLL_COUNT];
+                if ((!named_in(im, n) && !named_in(dl, n)) || app_has_dll(n)) continue;
+                ren[nr][0] = n; ren[nr][1] = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][1] : "REXSHIM.DLL"; nr++;
             }
-        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 126; d++)
+            free(im); free(dl);
+        }
+        for (d = 0; d < REX_ALT_DLL_COUNT && nr < 220; d++)
             if (!app_has_dll(REX_ALT_DLLS[d][0]) && app_has_dll(REX_ALT_DLLS[d][1])) {
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         /* API sets (Windows 7+): every api-ms-win-core-* contract is served
          * by KERNEL32 on older systems, a few others by ADVAPI32, OLE32 ...
          * (rexdlls.h), the functions these lack by REXSHIM (rexh_lacks) */
-        if (nr < 128 - REX_SET_COUNT && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        if (nr < 246 - REX_SET_COUNT && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             static char pat[REX_SET_COUNT][40];
             for (d = 0; d < REX_SET_COUNT; d++) {
                 const char *h = REX_SETS[d][1], *al = alias_of(h); int k;
@@ -821,7 +853,7 @@ static void patch_image(const char *file)
             }
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
-        for (d = 0; d < REX_KIN_COUNT && nr < 127; d++)        /* KERNELBASE, COMBASE ... */
+        for (d = 0; d < REX_KIN_COUNT && nr < 255; d++)        /* KERNELBASE, COMBASE ... */
             if (!app_has_dll(REX_KIN[d][0])) {
                 const char *h = REX_KIN[d][1], *al = alias_of(h); int k;
                 if (al) h = al;
@@ -1437,6 +1469,7 @@ bind:
             logline("FILE", profile);
             fontsub_ui(rex_ini_get(pkg, REX_PROFILE_SECTION, "Env", ""));
             std_keys();
+            time_zones(instdir);
         }
     }
 

@@ -91,6 +91,14 @@ void rexpe_set_keeptail(int on);
 /* every following rexpe_patch_ex2 call gives the image this preferred address
  * (see rexpe_rebase; 0: as it is) */
 void rexpe_set_base(unsigned long base);
+/* the output is this input prepared before, for the same address: only the
+ * parts with imports are read, moved and written again (Chrome's DLL has 270
+ * MB; NT 3.1 in QEMU took 13 minutes for all of it) */
+void rexpe_set_again(int on);
+int  rexpe_can_again(const char *path, const char *orig, unsigned long base);
+/* ... and leave its relocation table out when the image is larger than this
+ * (the largest one the system's kernel takes; 0: no limit) */
+void rexpe_set_maximage(unsigned long n);
 /* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
 void rexpe_set_progress(void (*fn)(long done, long total));
 /* told about what will make the image's load fail (an import by a number that

@@ -71,6 +71,7 @@ typedef struct RXRS {
     int used[8], nused;                 /* texture coordinate sets in use */
     int na, al[RX_MAXAT], ad, as, af, at[8];   /* interpolated values: index of the float in RXV; where diffuse, specular, fog, sets start */
     int nact, act[RX_MAXAT], lod;       /* those that change in this triangle; a stage needs the mip level */
+    int solid;                          /* the usual surface in space, see quick() */
     int fast;                           /* a plain sprite or area, see fastrow(): 1 diffuse, 2 texture, 3 texture x diffuse */
     /* ---- the triangle being drawn */
     float x0, y0, w; int persp, back; RXGR g[RX_MAXAT];
@@ -103,6 +104,7 @@ typedef struct RXSURF {
     RXT *tex; int face, level; DWORD usage, pool; int lockable, locked, ronly, ms; RECT lr;
     HDC dc; HBITMAP dcb; void *dcm;
 } RXSURF;
+typedef struct RXPAL { PALETTEENTRY e[256]; DWORD x[256], seq; } RXPAL;     /* as given, as ARGB, and which version of it (counted over all palettes) */
 struct RXT { RXOBJ o; RXTEX x; DWORD usage, pool; int w, h, lod, prio; DWORD agf; RXSURF *surf[6][RX_LEVELS]; };
 typedef struct RXBUF { RXOBJ o; BYTE *p; DWORD size, usage, fvf, pool, fmt; int prio, locks; } RXBUF;
 typedef struct RXDECL { RXOBJ o; D3DVERTEXELEMENT9 *e; int n; DWORD fvf; } RXDECL;
@@ -132,7 +134,7 @@ struct RXDEV {
     RXOBJ o; int ver; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
     RXSTATE s; RXSBLK *rec;                     /* rec: Begin/EndStateBlock is recording */
     RXSWAP *sw; RXSURF *rt, *ds, *autods; RXRS r; int dirty, scene;
-    PALETTEENTRY *pals[64]; int curpal; DWORD palx[256], palseq;
+    struct RXPAL **pals; int npal, curpal; DWORD palx[256], palseq;  /* texture palettes (0 to 65535); palx: none set */
     BYTE *vbuf; DWORD vbufn;                    /* transformed vertices */
     D3DGAMMARAMP *gamma; int cursor; void *own; /* the front end's */
     RXSH *sh; DWORD nsh;                        /* shaders made for it */

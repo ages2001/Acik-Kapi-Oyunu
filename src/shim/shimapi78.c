@@ -119,12 +119,10 @@ REXAPI RXST WINAPI rex_NtResumeProcess(HANDLE p)  { return each_thread78(p, 1); 
 
 typedef struct { HANDLE UniqueProcess, UniqueThread; } CID78;
 
-REXAPI RXST WINAPI rex_NtOpenThread(PHANDLE out, DWORD access, PVOID oa, CID78 *cid)
+/* (Windows 9x; NtOpenThread itself: shimapi222.c) */
+RXST WINAPI rex_NtOpenThread9x(PHANDLE out, DWORD access, PVOID oa, CID78 *cid)
 {
-    typedef RXST (WINAPI *F)(PHANDLE, DWORD, PVOID, CID78 *);
-    F f = (F)nt78("NtOpenThread");
     (void)oa;
-    if (f) return f(out, access, oa, cid);
     if (!out || !cid) return ST_ACCESS;
     *out = rex_OpenThread(access, FALSE, (DWORD)(ULONG_PTR)cid->UniqueThread);
     return *out ? ST_OK : ST_INVHANDLE;
@@ -199,7 +197,7 @@ REXAPI RXST WINAPI rex_NtCreateKey(PHANDLE out, DWORD access, PVOID oa, ULONG ti
 PASS78(NtQueryEvent, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
 PASS78(NtQueryMutant, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
 PASS78(NtQuerySemaphore, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
-PASS78(NtQueryInformationThread, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
+/* NtQueryInformationThread, NtSetInformationThread: shimapi232.c */
 PASS78(NtSetInformationProcess, (HANDLE h, int c, PVOID b, ULONG l), (h, c, b, l))
 PASS78(NtOpenSymbolicLinkObject, (PHANDLE h, DWORD a, PVOID oa), (h, a, oa))
 PASS78(NtQuerySymbolicLinkObject, (HANDLE h, PVOID s, PULONG r), (h, s, r))

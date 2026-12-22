@@ -101,11 +101,36 @@ static int wrapi(int i, int n, int mode)         /* -1: the border colour */
     default: if (!(n & (n - 1))) return i & (n - 1); i %= n; return i < 0 ? i + n : i;
     }
 }
-static float reduce(float u, int mode)           /* whole periods taken off, so that fixed point is enough */
+static float reduce(float u, int mode, int n)    /* whole periods taken off, so that fixed point is enough for n texels */
 {
+    const float m = 16384.0f / n;
     if (mode == 2) return u - 2.0f * rx_f2i(u * 0.5f - 0.5f);
-    if (mode == 3 || mode == 4 || mode == 5) return u < -64.0f ? -64.0f : u > 64.0f ? 64.0f : u;
+    if (mode == 3 || mode == 4 || mode == 5) return u < -m ? -m : u > m ? m : u;
     return u - rx_f2i(u - 0.5f);
+}
+/* filtered points of a run that lies inside the texture; with masks (width and height - 1), of one that is repeated */
+static void inside(const DWORD *tx, int ap, int U, int V, int dU, int dV, int wm, int hm, DWORD noa, DWORD *o, int n)
+{
+    int i;
+    for (i = 0; i < n; i++, U += dU, V += dV) {
+        int u = U >> 16, v = V >> 16, k = u & wm, m = (u + 1) & wm; const DWORD *p = tx + (v & hm) * ap, *q = tx + ((v + 1) & hm) * ap; DWORD f = (U >> 8) & 0xFF, e = (V >> 8) & 0xFF, a = p[k], b = p[m], c = q[k], d = q[m], x, y, x2, y2;
+        x = ((a & RB) + ((((b & RB) - (a & RB)) * f) >> 8)) & RB; y = (((a >> 8) & RB) + (((((b >> 8) & RB) - ((a >> 8) & RB)) * f) >> 8)) & RB;
+        x2 = ((c & RB) + ((((d & RB) - (c & RB)) * f) >> 8)) & RB; y2 = (((c >> 8) & RB) + (((((d >> 8) & RB) - ((c >> 8) & RB)) * f) >> 8)) & RB;
+        x = (x + (((x2 - x) * e) >> 8)) & RB; y = (y + (((y2 - y) * e) >> 8)) & RB;
+        o[i] = x | (y << 8) | noa;
+    }
+}
+/* the pixels *a to *b - 1 of a run at which U (16.16, d per pixel) names a texel that has a right neighbour among n */
+static void part(int U, int d, int n, int *a, int *b)
+{
+    int hi = ((n - 1) << 16) - 1, i, k;
+    if (U >= 0 && U <= hi && U + d * (*b - 1) >= 0 && U + d * (*b - 1) <= hi) return;
+    if (!d || n < 2) { if (U < 0 || U > hi || n < 2) *b = *a; return; }
+    if (d > 0) { i = U < 0 ? (-U + d - 1) / d : 0; k = U > hi ? 0 : (hi - U) / d + 1; }
+    else { i = U > hi ? (U - hi - d - 1) / -d : 0; k = U < 0 ? 0 : U / -d + 1; }
+    if (i > *a) *a = i;
+    if (k < *b) *b = k;
+    if (*b < *a) *b = *a;
 }
 /* one level of a texture along a run: u, v (0..1 = the whole texture), du, dv per pixel */
 static CP fetch(RXRS *r, const RXSTG *t, RXLEV *l, float fu, float fv, float fdu, float fdv, int lin, DWORD *o, int n)
@@ -115,7 +140,7 @@ static CP fetch(RXRS *r, const RXSTG *t, RXLEV *l, float fu, float fv, float fdu
     tx = l->argb; ap = l->ap;
     if (!tx) return r->black;
     dU = rx_f2i(fdu * W * 65536.0f); dV = rx_f2i(fdv * H * 65536.0f);
-    U = rx_f2i(reduce(fu, t->au) * W * 65536.0f); V = rx_f2i(reduce(fv, t->av) * H * 65536.0f);
+    U = rx_f2i(reduce(fu, t->au, W) * W * 65536.0f); V = rx_f2i(reduce(fv, t->av, H) * H * 65536.0f);
     if (lin) {                                   /* 1/512 of a texel is rounding, not a wish for a blurred picture */
         U = (U - 0x8000 + 0x80) & ~0xFF; V = (V - 0x8000 + 0x80) & ~0xFF;
         if (!(U & 0xFF00) && !(V & 0xFF00) && !(dU & 0xFFFF) && !(dV & 0xFFFF)) lin = 0;
@@ -139,23 +164,17 @@ static CP fetch(RXRS *r, const RXSTG *t, RXLEV *l, float fu, float fv, float fdu
         }
         return o;
     }
-    if ((U | u1 | V | v1) >= 0 && (U >> 16) < W - 1 && (u1 >> 16) < W - 1 && (V >> 16) < H - 1 && (v1 >> 16) < H - 1) {
-        for (i = 0; i < n; i++, U += dU, V += dV) {
-            const DWORD *p = tx + (V >> 16) * ap + (U >> 16); DWORD f = (U >> 8) & 0xFF, e = (V >> 8) & 0xFF, a, b, c, d, x, y, x2, y2;
-            a = p[0]; b = p[1]; c = p[ap]; d = p[ap + 1];
-            x = ((a & RB) + ((((b & RB) - (a & RB)) * f) >> 8)) & RB; y = (((a >> 8) & RB) + (((((b >> 8) & RB) - ((a >> 8) & RB)) * f) >> 8)) & RB;
-            x2 = ((c & RB) + ((((d & RB) - (c & RB)) * f) >> 8)) & RB; y2 = (((c >> 8) & RB) + (((((d >> 8) & RB) - ((c >> 8) & RB)) * f) >> 8)) & RB;
-            x = (x + (((x2 - x) * e) >> 8)) & RB; y = (y + (((y2 - y) * e) >> 8)) & RB;
-            o[i] = x | (y << 8) | noa;
-        }
-        return o;
-    }
-    for (i = 0; i < n; i++, U += dU, V += dV) {
-        int xa = wrapi(U >> 16, W, t->au), xb = wrapi((U >> 16) + 1, W, t->au), ya = wrapi(V >> 16, H, t->av), yb = wrapi((V >> 16) + 1, H, t->av);
-        DWORD f = (U >> 8) & 0xFF, e = (V >> 8) & 0xFF;
-        DWORD a = (xa | ya) < 0 ? t->border : tx[ya * ap + xa] | noa, b = (xb | ya) < 0 ? t->border : tx[ya * ap + xb] | noa;
-        DWORD c = (xa | yb) < 0 ? t->border : tx[yb * ap + xa] | noa, d = (xb | yb) < 0 ? t->border : tx[yb * ap + xb] | noa;
-        o[i] = lerp4(lerp4(a, b, f), lerp4(c, d, f), e);
+    if (t->au == 1 && t->av == 1 && !(W & (W - 1)) && !(H & (H - 1))) { inside(tx, ap, U, V, dU, dV, W - 1, H - 1, noa, o, n); return o; }
+    /* (a picture that ends at its edges - a film's, a menu's - lies inside but for the run's first and last pixels) */
+    { int a0 = 0, b0 = n, a1 = 0, b1 = n; part(U, dU, W, &a0, &b0); part(V, dV, H, &a1, &b1); u1 = RX_MAX(a0, a1); v1 = RX_MIN(b0, b1); if (v1 < u1) v1 = u1; }
+    if (v1 > u1) inside(tx, ap, U + dU * u1, V + dV * u1, dU, dV, -1, -1, noa, o + u1, v1 - u1);
+    for (i = 0; i < n; i++) {
+        int uu, vv, xa, xb, ya, yb; DWORD f, e, a, b, c, d;
+        if (i == u1 && v1 > u1) { i = v1; if (i >= n) break; }
+        uu = U + dU * i; vv = V + dV * i; xa = wrapi(uu >> 16, W, t->au); xb = wrapi((uu >> 16) + 1, W, t->au); ya = wrapi(vv >> 16, H, t->av); yb = wrapi((vv >> 16) + 1, H, t->av); f = (uu >> 8) & 0xFF; e = (vv >> 8) & 0xFF;
+        a = (xa | ya) < 0 ? t->border : tx[ya * ap + xa] | noa; b = (xb | ya) < 0 ? t->border : tx[ya * ap + xb] | noa;
+        c = (xa | yb) < 0 ? t->border : tx[yb * ap + xa] | noa; d = (xb | yb) < 0 ? t->border : tx[yb * ap + xb] | noa;
+        o[i] = lerp4(lerp4(a, b, f), lerp4(c, d, f), e); if (t->au != 4 && t->av != 4) o[i] |= noa;
     }
     return o;
 }
@@ -164,6 +183,22 @@ static int log2_16(float f)                      /* 16 * log2(f), near enough fo
     union { float f; DWORD d; } u; u.f = f;
     if (f <= 0) return -2048;
     return ((int)(u.d >> 23) - 127) * 16 + (int)((u.d >> 19) & 15);
+}
+/* which level(s) of the texture this run reads: *lv, and how much of the next one (0..240); returns whether it is filtered */
+static int level(const RXRS *r, const RXSTG *t, int *lv, int *frac)
+{
+    const RXTEX *x = t->tex; int k = t->set, l, f = 0, lin; const float *D = r->D + r->at[k];
+    if (t->min != t->mag || (t->mip && x->nlev > 1)) {         /* how many texels does a pixel cover? */
+        float w = (float)x->lev[0][0].w, h = (float)x->lev[0][0].h, a = D[0] * w, b = D[1] * h, c = r->ux[k] * w, d = r->uy[k] * h, e;
+        a = a * a + b * b; c = c * c + d * d; e = a > c ? a : c;
+        l = log2_16(e) / 2 + t->bias16;
+        lin = (l > 0 ? t->min : t->mag) == 2;
+        if (!t->mip || l < 0) l = 0;
+        else if (t->mip == 2) { f = (l & 15) * 16; l >>= 4; } else l = (l + 8) >> 4;
+        if (l < t->top) { l = t->top; f = 0; }
+        if (l >= x->nlev - 1) { l = x->nlev - 1; f = 0; }
+    } else { lin = t->mag == 2; l = t->top < x->nlev ? t->top : x->nlev - 1; }
+    *lv = l; *frac = f; return lin;
 }
 static CP sample(RXRS *r, const RXSTG *t, DWORD *o, DWORD *o2, int n)
 {
@@ -182,16 +217,7 @@ static CP sample(RXRS *r, const RXSTG *t, DWORD *o, DWORD *o2, int n)
         }
         return o;
     }
-    if (t->min != t->mag || (t->mip && x->nlev > 1)) {         /* how many texels does a pixel cover? */
-        float w = (float)x->lev[0][0].w, h = (float)x->lev[0][0].h, a = D[0] * w, b = D[1] * h, c = r->ux[k] * w, d = r->uy[k] * h, e;
-        a = a * a + b * b; c = c * c + d * d; e = a > c ? a : c;
-        lv = log2_16(e) / 2 + t->bias16;
-        lin = (lv > 0 ? t->min : t->mag) == 2;
-        if (!t->mip || lv < 0) lv = 0;
-        else if (t->mip == 2) { frac = (lv & 15) * 16; lv >>= 4; } else lv = (lv + 8) >> 4;
-        if (lv < t->top) { lv = t->top; frac = 0; }
-        if (lv >= x->nlev - 1) { lv = x->nlev - 1; frac = 0; }
-    } else { lin = t->mag == 2; lv = t->top < x->nlev ? t->top : x->nlev - 1; }
+    lin = level(r, t, &lv, &frac);
     if (frac) {
         CP a = fetch(r, t, &x->lev[0][lv], P[0], P[1], D[0], D[1], lin, o, n), b = fetch(r, t, &x->lev[0][lv + 1], P[0], P[1], D[0], D[1], lin, o2, n); int i;
         for (i = 0; i < n; i++) o[i] = lerp4(a[i], b[i], (DWORD)frac);
@@ -236,7 +262,8 @@ static CP comb(RXRS *r, int op, CP Z0, CP A, CP B, CP cur, CP tx, CP dif, DWORD 
             if (k1 == 0xFFFFFFFFUL) return A;
             if (kr == CH(k1, 8) && kr == (k1 & 0xFF)) {
                 kr++;
-                if (kr == ka) for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = MULRB(a, kr) | (((a >> 8) & RB) * kr & 0xFF00FF00UL); }
+                if (kr == 256) for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = (a & 0xFFFFFFUL) | (((a >> 24) * ka << 16) & 0xFF000000UL); }      /* faded only */
+                else if (kr == ka) for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = MULRB(a, kr) | (((a >> 8) & RB) * kr & 0xFF00FF00UL); }
                 else for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = MULRB(a, kr) | (((a & 0xFF00) * kr >> 8) & 0xFF00) | (((a >> 24) * ka << 16) & 0xFF000000UL); }
                 return o;
             }
@@ -571,6 +598,88 @@ static int fastrow(RXRS *r, int y, int x, int n)
         return 1;
     }
 }
+/* The usual surface in space - one filtered texture times the diffuse colour,
+ * depth test, alpha test, fog, put or blended - in one loop: the arithmetic of
+ * the steps above, pixel for pixel, but nothing is fetched for a pixel that is
+ * hidden.  A level game is made of these (measured: 98 % of the pixels of the
+ * XXL 2 demo's first level, 12 pixels a run, a quarter hidden).
+ * 0: this run needs the long way. */
+typedef struct { const DWORD *tx; int ap, wm, hm, U, V, dU, dV; } QLEV;
+static int qlev(const RXSTG *t, RXLEV *l, const float *P, const float *D, int n, QLEV *q)
+{
+    int W = l->w, H = l->h, u1, v1;
+    rx_lev_texels(l, t->tex->pal); if (!l->argb) return 0;
+    q->tx = l->argb; q->ap = l->ap; q->dU = rx_f2i(D[0] * W * 65536.0f); q->dV = rx_f2i(D[1] * H * 65536.0f);
+    q->U = (rx_f2i(reduce(P[0], t->au, W) * W * 65536.0f) - 0x8000 + 0x80) & ~0xFF; q->V = (rx_f2i(reduce(P[1], t->av, H) * H * 65536.0f) - 0x8000 + 0x80) & ~0xFF;
+    if (!(q->U & 0xFF00) && !(q->V & 0xFF00) && !(q->dU & 0xFFFF) && !(q->dV & 0xFFFF)) return 0;       /* (falls on the texels: fetch() takes them as they are) */
+    u1 = q->U + q->dU * (n - 1); v1 = q->V + q->dV * (n - 1);
+    if ((q->U | u1 | q->V | v1) >= 0 && (q->U >> 16) < W - 1 && (u1 >> 16) < W - 1 && (q->V >> 16) < H - 1 && (v1 >> 16) < H - 1) q->wm = q->hm = -1;
+    else if (t->au == 1 && t->av == 1 && !(W & (W - 1)) && !(H & (H - 1))) { q->wm = W - 1; q->hm = H - 1; }
+    else return 0;
+    return 1;
+}
+/* four texels of level Q: X red and blue, Y alpha and green */
+#define QTEX(Q, X, Y) { int u_ = Q.U >> 16, v_ = Q.V >> 16, a_ = u_ & Q.wm, b_ = (u_ + 1) & Q.wm; const DWORD *p_ = Q.tx + (v_ & Q.hm) * Q.ap, *q_ = Q.tx + ((v_ + 1) & Q.hm) * Q.ap; \
+    DWORD f_ = (DWORD)(Q.U >> 8) & 0xFF, e_ = (DWORD)(Q.V >> 8) & 0xFF, k_ = p_[a_], l_ = p_[b_], m_ = q_[a_], n_ = q_[b_], g_, h_; \
+    X = ((k_ & RB) + ((((l_ & RB) - (k_ & RB)) * f_) >> 8)) & RB; Y = (((k_ >> 8) & RB) + (((((l_ >> 8) & RB) - ((k_ >> 8) & RB)) * f_) >> 8)) & RB; \
+    g_ = ((m_ & RB) + ((((n_ & RB) - (m_ & RB)) * f_) >> 8)) & RB; h_ = (((m_ >> 8) & RB) + (((((n_ >> 8) & RB) - ((m_ >> 8) & RB)) * f_) >> 8)) & RB; \
+    X = (X + (((g_ - X) * e_) >> 8)) & RB; Y = (Y + (((h_ - Y) * e_) >> 8)) & RB; }
+#define QSTEP { z += dz; A.U += A.dU; A.V += A.dV; b += db; g += dg; c += dc; a += da; if (fr) { B.U += B.dU; B.V += B.dV; } }
+static int quick(RXRS *r, int y, int x, int n)
+{
+    const RXSTG *t = &r->s[0]; const float *P = r->P + r->at[t->set], *D = r->D + r->at[t->set]; QLEV A, B; int i, lv, fr, dz = r->dZ, b, g, c, a, db, dg, dc, da, f = 0, df = 0, fog = 0, blend = r->blend, test = r->atest == 8 ? 0 : r->atest;
+    DWORD z = r->Z, *d = (DWORD *)(r->rt->bits + y * r->rt->pitch) + x, *zb = (DWORD *)(r->zb->bits + y * r->zb->pitch) + x, noa, X, Y, X2, Y2, o, ref = (DWORD)r->aref; const int wr = r->zwrite;
+    for (i = 0; i < n && ((z + (DWORD)(dz * i)) << 1 & 0xFFFFFF00UL) > (zb[i] & 0xFFFFFF00UL); i++) ;
+    if (i == n) return 1;
+    if (!level(r, t, &lv, &fr) || !qlev(t, &t->tex->lev[0][lv], P, D, n, &A) || (fr && !qlev(t, &t->tex->lev[0][lv + 1], P, D, n, &B))) return 0;
+    noa = t->tex->lev[0][lv].noa ? 0xFF0000UL : 0;
+    if (r->dk) { DWORD k = r->kdv; db = dg = dc = da = 0; b = (int)((k & 0xFF) << 16); g = (int)((k & 0xFF00) << 8); c = (int)(k & 0xFF0000UL); a = (int)(k >> 8 & 0xFF0000UL); }
+    else {
+        const float *p = r->P + r->ad, *q = r->D + r->ad;
+        b = rx_f2i(p[0] * 65536.0f) + 0x8000; g = rx_f2i(p[1] * 65536.0f) + 0x8000; c = rx_f2i(p[2] * 65536.0f) + 0x8000; a = rx_f2i(p[3] * 65536.0f) + 0x8000;
+        db = rx_f2i(q[0] * 65536.0f); dg = rx_f2i(q[1] * 65536.0f); dc = rx_f2i(q[2] * 65536.0f); da = rx_f2i(q[3] * 65536.0f);
+    }
+    if (r->fog) {
+        if (r->fog == 1) { f = rx_f2i(r->P[r->af] * (256.0f / 255.0f) * 256.0f); df = rx_f2i(r->D[r->af] * (256.0f / 255.0f) * 256.0f); }
+        else { float v = r->fog == 2 ? r->fw : r->fz, w = r->fog == 2 ? r->fdw : r->fdz; f = (int)fogf(r, v) << 8; df = n > 1 ? (((int)fogf(r, v + w * (n - 1)) << 8) - f) / (n - 1) : 0; }
+        fog = !(f >= 0xFF80 && f + df * (n - 1) >= 0xFF80);
+    }
+    if (i) { z += (DWORD)(dz * i); A.U += A.dU * i; A.V += A.dV * i; if (fr) { B.U += B.dU * i; B.V += B.dV * i; } b += db * i; g += dg * i; c += dc * i; a += da * i; f += df * i; }
+    if (!blend && !test && !fog) {
+        for (; i < n; i++) {
+            DWORD zz = (z << 1) & 0xFFFFFF00UL;
+            if (zz <= (zb[i] & 0xFFFFFF00UL)) {
+                if (wr) zb[i] = zz | (zb[i] & 0xFF);
+                QTEX(A, X, Y)
+                if (fr) { QTEX(B, X2, Y2) X = (X + (((X2 - X) * (DWORD)fr) >> 8)) & RB; Y = (Y + (((Y2 - Y) * (DWORD)fr) >> 8)) & RB; }
+                Y |= noa;
+                d[i] = ((X & 0xFF) * (((DWORD)b >> 16 & 0xFF) + 1) >> 8) | ((X >> 16) * (((DWORD)c >> 16 & 0xFF) + 1) << 8 & 0xFF0000UL) | ((Y & 0xFF) * (((DWORD)g >> 16 & 0xFF) + 1) & 0xFF00) | ((Y >> 16) * (((DWORD)a >> 16 & 0xFF) + 1) << 16 & 0xFF000000UL);
+            }
+            QSTEP
+        }
+        return 1;
+    }
+    for (; i < n; i++, f += df) {
+        DWORD zz = (z << 1) & 0xFFFFFF00UL, al;
+        if (zz <= (zb[i] & 0xFFFFFF00UL)) {
+            QTEX(A, X, Y)
+            if (fr) { QTEX(B, X2, Y2) X = (X + (((X2 - X) * (DWORD)fr) >> 8)) & RB; Y = (Y + (((Y2 - Y) * (DWORD)fr) >> 8)) & RB; }
+            Y |= noa; al = (Y >> 16) * (((DWORD)a >> 16 & 0xFF) + 1) >> 8;
+            if (!test || (test == 5 ? al > ref : test == 7 ? al >= ref : cmpf(test, al, ref))) {
+                if (wr) zb[i] = zz | (zb[i] & 0xFF);
+                if (al || !blend) {
+                    o = ((X & 0xFF) * (((DWORD)b >> 16 & 0xFF) + 1) >> 8) | ((X >> 16) * (((DWORD)c >> 16 & 0xFF) + 1) << 8 & 0xFF0000UL) | ((Y & 0xFF) * (((DWORD)g >> 16 & 0xFF) + 1) & 0xFF00) | (al << 24);
+                    if (fog) o = (lerp4(r->fogc, o, (DWORD)(f < 0 ? 0 : f > 65535 ? 256 : f >> 8)) & 0xFFFFFFUL) | (al << 24);
+                    if (!blend || (blend == 1 && al == 255)) d[i] = o;
+                    else if (blend == 1) OVER(d[i], o, al)
+                    else { al += al >> 7; d[i] = adds(d[i], MULRB(o, al) | (((o >> 8) & RB) * al & 0xFF00FF00UL)); }
+                }
+            }
+        }
+        QSTEP
+    }
+    return 1;
+}
 /* n pixels of the current triangle from (x, y).  Only values that change in
  * this triangle are followed (act): on a processor whose floating point is
  * slow - and in an emulator - they are most of the work of a small run. */
@@ -589,7 +698,7 @@ static void span(RXRS *r, int y, int x, int n)
         if (r->fast && r->dk && fastrow(r, y, x, n)) return;
         while (n > 0) {
             m = n < RXN ? n : RXN; if (dep) setz(r, z, g[0].dx);
-            pix(r, y, x, m);
+            if (!r->solid || !quick(r, y, x, m)) pix(r, y, x, m);
             x += m; n -= m; if (n <= 0) break;
             if (dep) z += m * g[0].dx;
             for (i = 0; i < na; i++) { k = act[i]; r->P[k] += m * r->D[k]; }
@@ -613,7 +722,7 @@ static void span(RXRS *r, int y, int x, int n)
         }
         r->fw = w; if (r->fog == 2) r->fdw = (w1 - w) * q;
         if (dep) { setz(r, z, g[0].dx); z += m * g[0].dx; }
-        pix(r, y, x, m);
+        if (!r->solid || !quick(r, y, x, m)) pix(r, y, x, m);
         x += m; n -= m; w = w1;
         for (i = 0; i < na; i++) { k = act[i]; r->P[k] = N[k]; }
     }
@@ -801,6 +910,12 @@ void rx_ras_begin(RXRS *r)
     if (r->blend) {
         if (sb == 12) { sb = r->sb = 5; db = r->db = 6; } else if (sb == 13) { sb = r->sb = 6; db = r->db = 5; }
         if (r->rtnoa) r->bopa = 0;
+        /* The alpha of the target is not written: how it would be blended does
+         * not count, and "source over" is the loop that keeps the old one.
+         * (Minecraft's title draws its background 64 times that way; pixel by
+         * pixel through bop() that was most of a minute for one picture on
+         * NT 3.1 in QEMU.) */
+        if (r->cwm == 0xFFFFFFUL && r->bop == 1 && sb == 5 && db == 6) { r->sba = 1; r->dba = 2; r->bopa = 1; r->cwm = 0xFFFFFFFFUL; }
         if (r->bopa == 1 && r->bop == 1 && r->cwm == 0xFFFFFFFFUL && sb == 5 && db == 6 && ((r->sba == 2 && (r->dba == 1 || r->dba == 6)) || (r->sba == 1 && r->dba == 2))) r->blend = 10;
         else if (r->bopa || r->bop != 1 || r->cwm != 0xFFFFFFFFUL) r->blend = 9;
         else if (sb == 5 && db == 6) r->blend = 1; else if (sb == 2 && db == 2) r->blend = 2; else if (sb == 5 && db == 2) r->blend = 3;
@@ -840,6 +955,12 @@ void rx_ras_begin(RXRS *r)
             else if (op == 4 && ((a1 < 2 && a2 == 2) || (a1 == 2 && a2 < 2)) && t->use) r->fast = 3;
         }
         if (r->fast > 1 && (t->tex->nface != 1 || r->lod || t->top || r->anyproj || t->min != t->mag)) r->fast = 0;
+    }
+    /* the usual surface of quick() */
+    r->solid = 0;
+    if (r->rt32 && r->nst == 1 && r->zb && r->ztest && r->zfunc == 4 && !r->stencil && !r->ckey && !r->spec && r->as < 0 && !r->anyproj && (r->blend < 2 || r->blend == 3) && r->cwm == 0xFFFFFFFFUL && r->atest != 1) {
+        const RXSTG *t = &r->s[0]; int a1 = (int)t->ca[1], a2 = (int)t->ca[2];
+        r->solid = t->use && t->tex->nface == 1 && t->same && !t->temp && t->cop == 4 && ((a1 < 2 && a2 == 2) || (a1 == 2 && a2 < 2)) && t->min == 2 && t->mag == 2;
     }
 }
 void rx_clear(RXLEV *rt, RXLEV *zb, const RECT *rc, DWORD flags, DWORD color, float z, DWORD st)

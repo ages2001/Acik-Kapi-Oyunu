@@ -688,12 +688,13 @@ static DWORD hash30(const char *s)
 }
 static DWORD mypid30(void) { return rexpid_flip(GetCurrentProcessId()); }
 
+HANDLE rexsh_pipe194_a(LPCSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo, LPSECURITY_ATTRIBUTES sa);
 REXAPI HANDLE WINAPI rex_CreateNamedPipeA(LPCSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo,
                                           LPSECURITY_ATTRIBUTES sa)
 {
     char low[P9_NAME], key[P9_KEY], n[64]; DWORD hash, count = 0, max0 = 0, type0 = 0, e = 0; int i, slot = -1;
     HANDLE gl, h = NULL, hh; P9 *p;
-    if (!is9x30()) return (CreateNamedPipeA)(name, om, pm, maxi, ob, ib, tmo, sa);
+    if (!is9x30()) return rexsh_pipe194_a(name, om, pm, maxi, ob, ib, tmo, sa);       /* shimapi194.c */
     if (!pname30(name, low)) { SetLastError(ERROR_INVALID_NAME); return INVALID_HANDLE_VALUE; }
     if (!(om & 3) || !maxi || maxi > 255) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
     if ((pm & PIPE_READMODE_MESSAGE) && !(pm & PIPE_TYPE_MESSAGE)) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
@@ -1011,7 +1012,7 @@ REXAPI DWORD WINAPI rex_GetFileType(HANDLE h)
     return t;
 }
 
-REXAPI BOOL WINAPI rex_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait)
+BOOL WINAPI rex9_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait)
 {
     if (!is9x30() || !ov || !rexsh_p9_is(h)) return (GetOverlappedResult)(h, ov, n, wait);
     while (ov->Internal == ST_PENDING) {

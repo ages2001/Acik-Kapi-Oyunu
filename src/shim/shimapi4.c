@@ -71,6 +71,7 @@ ULONGLONG rex_cas64(volatile ULONGLONG *p, ULONG xlo, ULONG xhi, ULONG clo, ULON
 #endif
 
 static ULONGLONG slh_read(volatile ULONGLONG *p) { return CAS64(p, 0, 0); }
+LONGLONG rexsh_cas64(volatile LONGLONG *p, LONGLONG x, LONGLONG c) { return (LONGLONG)CAS64((volatile ULONGLONG *)p, (ULONGLONG)x, (ULONGLONG)c); }      /* (shimapi229.c) */
 
 REXAPI void WINAPI rex_InitializeSListHead(void *h)
 { ((REX_SLH *)h)->all = 0; }
@@ -148,6 +149,8 @@ REXAPI void WINAPI rex_AddRefActCtx(HANDLE h) { (void)h; }
 REXAPI BOOL WINAPI rex_GetCurrentActCtx(HANDLE *h)
 { if (h) *h = NULL; return TRUE; }
 
+/* vectored exception handlers: shimapi229.c */
+
 /* ======================================================================== */
 /*  Context / stack capture                                                 */
 /* ======================================================================== */
@@ -215,50 +218,6 @@ REXAPI USHORT WINAPI rex_RtlCaptureStackBackTrace(ULONG skip, ULONG n, PVOID *fr
 /* ======================================================================== */
 /*  Time zones                                                              */
 /* ======================================================================== */
-static void st_add_minutes(SYSTEMTIME *st, LONG minutes)
-{
-    FILETIME ft; ULARGE_INTEGER u;
-    SystemTimeToFileTime(st, &ft);
-    u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
-    u.QuadPart += (ULONGLONG)((LONGLONG)minutes * 600000000LL);
-    ft.dwLowDateTime = u.LowPart; ft.dwHighDateTime = u.HighPart;
-    FileTimeToSystemTime(&ft, st);
-}
-
-static LONG st_diff_minutes(const SYSTEMTIME *a, const SYSTEMTIME *b)
-{
-    FILETIME fa, fb; ULARGE_INTEGER ua, ub;
-    SystemTimeToFileTime(a, &fa); SystemTimeToFileTime(b, &fb);
-    ua.LowPart = fa.dwLowDateTime; ua.HighPart = fa.dwHighDateTime;
-    ub.LowPart = fb.dwLowDateTime; ub.HighPart = fb.dwHighDateTime;
-    return (LONG)(((LONGLONG)ua.QuadPart - (LONGLONG)ub.QuadPart) / 600000000LL);
-}
-
-REXAPI BOOL WINAPI rex_TzSpecificLocalTimeToSystemTime(TIME_ZONE_INFORMATION *tz,
-                                                       const SYSTEMTIME *local, SYSTEMTIME *utc)
-{
-    typedef BOOL (WINAPI *P)(TIME_ZONE_INFORMATION *, const SYSTEMTIME *, SYSTEMTIME *);
-    P toLocal = (P)proc("KERNEL32.DLL", "SystemTimeToTzSpecificLocalTime");
-    TIME_ZONE_INFORMATION cur;
-    SYSTEMTIME guess, back;
-    if (!local || !utc) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (!tz) { GetTimeZoneInformation(&cur); tz = &cur; }
-    guess = *local;
-    st_add_minutes(&guess, tz->Bias + tz->StandardBias);        /* standard time */
-    if (toLocal && toLocal(tz, &guess, &back)) {
-        st_add_minutes(&guess, st_diff_minutes(&back, local));  /* DST correction */
-        *utc = guess;
-        return TRUE;
-    }
-    if (tz == &cur) {        /* 9x: the host's own zone, via the file-time API */
-        FILETIME lf, uf;
-        if (SystemTimeToFileTime(local, &lf) && LocalFileTimeToFileTime(&lf, &uf))
-            return FileTimeToSystemTime(&uf, utc);
-    }
-    *utc = guess;
-    return TRUE;
-}
-
 /* ======================================================================== */
 /*  Process / module / heap                                                 */
 /* ======================================================================== */
@@ -307,32 +266,7 @@ REXAPI BOOL WINAPI rex_HeapQueryInformation(HANDLE h, int cls, PVOID info, SIZE_
     return FALSE;
 }
 
-/* SetDllDirectory: the hosts below XP SP1 have no per-process extra search
- * directory.  Callers use it to *remove* the current directory from the
- * search path (SetDllDirectory("")) as hardening; accepting it keeps them
- * running with the host's classic search order. */
-static WCHAR g_dlldir[MAX_PATH];
-REXAPI BOOL WINAPI rex_SetDllDirectoryW(LPCWSTR d)
-{
-    int i = 0;
-    if (d) while (d[i] && i < MAX_PATH - 1) { g_dlldir[i] = d[i]; i++; }
-    g_dlldir[i] = 0;
-    return TRUE;
-}
-REXAPI BOOL WINAPI rex_SetDllDirectoryA(LPCSTR d)
-{
-    int i = 0;
-    if (d) while (d[i] && i < MAX_PATH - 1) { g_dlldir[i] = (WCHAR)(unsigned char)d[i]; i++; }
-    g_dlldir[i] = 0;
-    return TRUE;
-}
-REXAPI DWORD WINAPI rex_GetDllDirectoryW(DWORD n, LPWSTR buf)
-{
-    DWORD l = 0;
-    while (g_dlldir[l]) l++;
-    if (buf && n > l) { memcpy(buf, g_dlldir, (l + 1) * sizeof(WCHAR)); return l; }
-    return l + 1;
-}
+/* SetDllDirectory, GetDllDirectory: shimapi226.c */
 
 REXAPI BOOL WINAPI rex_AttachConsole(DWORD pid)
 { (void)pid; SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
@@ -429,20 +363,7 @@ REXAPI int WINAPI rex_GetWindowRgnBox(HWND h, LPRECT rc)
     return t;
 }
 
-/* raw input (XP): no raw-input devices to report; callers fall back to the
- * ordinary WM_MOUSE* / WM_KEY* messages they use on 2000 anyway */
-REXAPI BOOL WINAPI rex_RegisterRawInputDevices(const void *d, UINT n, UINT cb)
-{ (void)d;(void)n;(void)cb; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-REXAPI UINT WINAPI rex_GetRawInputData(HANDLE h, UINT cmd, LPVOID d, PUINT cb, UINT hdr)
-{ (void)h;(void)cmd;(void)d;(void)hdr; if (cb) *cb = 0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT)-1; }
-REXAPI UINT WINAPI rex_GetRawInputDeviceList(void *list, PUINT n, UINT cb)
-{ (void)list;(void)cb; if (n) *n = 0; return 0; }
-REXAPI UINT WINAPI rex_GetRawInputDeviceInfoW(HANDLE h, UINT cmd, LPVOID d, PUINT cb)
-{ (void)h;(void)cmd;(void)d;(void)cb; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT)-1; }
-REXAPI UINT WINAPI rex_GetRawInputDeviceInfoA(HANDLE h, UINT cmd, LPVOID d, PUINT cb)
-{ (void)h;(void)cmd;(void)d;(void)cb; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT)-1; }
-REXAPI UINT WINAPI rex_GetRegisteredRawInputDevices(void *d, PUINT n, UINT cb)
-{ (void)d;(void)cb; if (n) *n = 0; return 0; }
+/* raw input (Windows XP): shimapi235.c */
 
 /* ======================================================================== */
 /*  shell32 (COM objects called through their vtables, no SDK COM headers)  */

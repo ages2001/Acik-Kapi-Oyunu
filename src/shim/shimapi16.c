@@ -14,16 +14,11 @@
  * class; REXSHIM's own CoCreateInstance (hosts without OLE32) does the same.
  *
  *   CLSID_ApplicationAssociationRegistration  (Vista)
- *       IApplicationAssociationRegistration over HKEY_CLASSES_ROOT: the
- *       current default of a file extension (its ProgID) or URL protocol
- *       (a key with a "URL Protocol" value); nothing is ever "the default
- *       application" in the Vista sense and nothing can be set.
+ *       IApplicationAssociationRegistration: the default programs, asked for
+ *       and set (shimapi192.c).
  *   CLSID_FileOpenDialog / CLSID_FileSaveDialog  (Vista)
- *       IFileOpenDialog / IFileSaveDialog shown as the host's classic common
- *       dialog (GetOpenFileName / GetSaveFileName), with IShellItem and
- *       IShellItemArray objects over plain paths for the folder and results.
- *       FOS_PICKFOLDERS: a save dialog with a placeholder name - the folder
- *       it is in when OK is pressed is the answer.
+ *       shimapi243.c; the IShellItem and IShellItemArray objects over plain
+ *       paths for its folder and results are here.
  *
  *   CLSID_TaskScheduler  (Vista)
  *       ITaskService of a system without Task Scheduler 2.0: connected, an
@@ -36,6 +31,8 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);         /* shimapi25.c */
 
 #define REXAPI
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                    /* shimapi11.c */
@@ -52,21 +49,6 @@ void WINAPI rex_CoTaskMemFree(LPVOID p);
 static const GUID RX_IID_IUnknown = { 0x00000000, 0x0000, 0x0000, { 0xC0,0,0,0,0,0,0,0x46 } };
 static int guid_eq(const GUID *a, const GUID *b) { return memcmp(a, b, sizeof(GUID)) == 0; }
 static int wl16(LPCWSTR s) { int n = 0; if (s) while (s[n]) n++; return n; }
-
-static LPWSTR dup_aw(const char *a)
-{
-    int n = lstrlenA(a) + 1, i;
-    LPWSTR w = (LPWSTR)rex_CoTaskMemAlloc(n * sizeof(WCHAR));
-    if (w) for (i = 0; i < n; i++) w[i] = (WCHAR)(unsigned char)a[i];
-    return w;
-}
-/* registry names are ASCII here: a narrow copy, '?' for anything else */
-static void narrow(LPCWSTR w, char *a, int cb)
-{
-    int i;
-    for (i = 0; i < cb - 1 && w && w[i]; i++) a[i] = (w[i] < 0x80) ? (char)w[i] : '?';
-    a[i] = 0;
-}
 
 /* ======================================================================== */
 /*  IApplicationAssociationRegistration                                     */
@@ -104,37 +86,18 @@ static ULONG WINAPI aar_Release(rx_aar *t)
     if (r == 0) HeapFree(GetProcessHeap(), 0, t);
     return (ULONG)r;
 }
-static HRESULT WINAPI aar_QueryCurrentDefault(rx_aar *t, LPCWSTR q, int type, int level, LPWSTR *out)
-{
-    char key[128], val[260]; HKEY k; LONG cb; DWORD ty, n;
-    (void)t; (void)level;
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    if (!q || !q[0] || wl16(q) >= (int)sizeof key) return RX_INVALID;
-    narrow(q, key, sizeof key);
-    if (type == 0) {                          /* AT_FILEEXTENSION: ".ext" -> ProgID */
-        cb = sizeof val; val[0] = 0;
-        if (key[0] != '.' || RegQueryValueA(HKEY_CLASSES_ROOT, key, val, &cb) != ERROR_SUCCESS || !val[0])
-            return RX_NOASSOC;
-    } else if (type == 1) {                   /* AT_URLPROTOCOL: a key with "URL Protocol" */
-        if (RegOpenKeyA(HKEY_CLASSES_ROOT, key, &k) != ERROR_SUCCESS) return RX_NOASSOC;
-        n = 0; ty = 0;
-        cb = RegQueryValueExA(k, "URL Protocol", NULL, &ty, NULL, &n);
-        RegCloseKey(k);
-        if (cb != ERROR_SUCCESS && cb != ERROR_MORE_DATA) return RX_NOASSOC;
-        lstrcpyA(val, key);
-    } else return RX_NOASSOC;                 /* Start-menu clients, MIME types */
-    *out = dup_aw(val);
-    return *out ? S_OK : RX_OOM;
-}
-static HRESULT WINAPI aar_QueryAppIsDefault(rx_aar *t, LPCWSTR q, int type, int level, LPCWSTR app, BOOL *is)
-{ (void)t; (void)q; (void)type; (void)level; (void)app; if (!is) return RX_POINTER; *is = FALSE; return S_OK; }
-static HRESULT WINAPI aar_QueryAppIsDefaultAll(rx_aar *t, int level, LPCWSTR app, BOOL *is)
-{ (void)t; (void)level; (void)app; if (!is) return RX_POINTER; *is = FALSE; return S_OK; }
-static HRESULT WINAPI aar_SetAppAsDefault(rx_aar *t, LPCWSTR app, LPCWSTR set, int type)
-{ (void)t; (void)app; (void)set; (void)type; return RX_NOTIMPL; }
-static HRESULT WINAPI aar_SetAppAsDefaultAll(rx_aar *t, LPCWSTR app) { (void)t; (void)app; return RX_NOTIMPL; }
-static HRESULT WINAPI aar_Clear(rx_aar *t) { (void)t; return S_OK; }
+/* what they do: shimapi192.c */
+HRESULT rexsh_assoc_current(LPCWSTR q, int type, int level, LPWSTR *out);
+HRESULT rexsh_assoc_is(LPCWSTR q, int type, int level, LPCWSTR app, BOOL *is);
+HRESULT rexsh_assoc_isall(LPCWSTR app, int level, BOOL *is);
+HRESULT rexsh_assoc_set(LPCWSTR app, LPCWSTR q, int type);
+HRESULT rexsh_assoc_clear(void);
+static HRESULT WINAPI aar_QueryCurrentDefault(rx_aar *t, LPCWSTR q, int type, int level, LPWSTR *out) { (void)t; return rexsh_assoc_current(q, type, level, out); }
+static HRESULT WINAPI aar_QueryAppIsDefault(rx_aar *t, LPCWSTR q, int type, int level, LPCWSTR app, BOOL *is) { (void)t; return rexsh_assoc_is(q, type, level, app, is); }
+static HRESULT WINAPI aar_QueryAppIsDefaultAll(rx_aar *t, int level, LPCWSTR app, BOOL *is) { (void)t; return rexsh_assoc_isall(app, level, is); }
+static HRESULT WINAPI aar_SetAppAsDefault(rx_aar *t, LPCWSTR app, LPCWSTR set, int type) { (void)t; return set ? rexsh_assoc_set(app, set, type) : RX_INVALID; }
+static HRESULT WINAPI aar_SetAppAsDefaultAll(rx_aar *t, LPCWSTR app) { (void)t; return rexsh_assoc_set(app, NULL, 0); }
+static HRESULT WINAPI aar_Clear(rx_aar *t) { (void)t; return rexsh_assoc_clear(); }
 static const rx_aar_vtbl g_aar_vtbl = {
     aar_QI, aar_AddRef, aar_Release, aar_QueryCurrentDefault, aar_QueryAppIsDefault,
     aar_QueryAppIsDefaultAll, aar_SetAppAsDefault, aar_SetAppAsDefaultAll, aar_Clear
@@ -326,67 +289,8 @@ REXAPI HRESULT WINAPI rex_SHCreateItemFromParsingName(LPCWSTR path, void *bc, co
 }
 
 /* ======================================================================== */
-/*  IFileOpenDialog / IFileSaveDialog over GetOpenFileName / GetSaveFileName */
-/*                                                                          */
-/*  The Vista "common item dialog".  Programs that use it exclusively       */
-/*  (Firefox 115: File > Open, Save As, uploads, choosing a download        */
-/*  folder) get the classic common dialog of the host instead.              */
+/*  for the file dialog of Vista (shimapi243.c)                             */
 /* ======================================================================== */
-static const GUID RX_CLSID_FileOpen = { 0xdc1c5a9c, 0xe88a, 0x4dde, { 0xa5,0xa1,0x60,0xf8,0x2a,0x20,0xae,0xf7 } };
-static const GUID RX_CLSID_FileSave = { 0xc0b4e2f3, 0xba21, 0x4773, { 0x8d,0xba,0x33,0x5e,0xc9,0x46,0xeb,0x8b } };
-static const GUID RX_IID_IModalWindow    = { 0xb4db1657, 0x70d7, 0x485e, { 0x8e,0x3e,0x6f,0xcb,0x5a,0x5c,0x18,0x02 } };
-static const GUID RX_IID_IFileDialog     = { 0x42f85136, 0xdb7e, 0x439c, { 0x85,0xf1,0xe4,0x07,0x5d,0x13,0x5f,0xc8 } };
-static const GUID RX_IID_IFileOpenDialog = { 0xd57c7288, 0xd4ad, 0x4768, { 0xbe,0x02,0x9d,0x96,0x95,0x32,0xd9,0x60 } };
-static const GUID RX_IID_IFileSaveDialog = { 0x84bccd23, 0x5fde, 0x4cdb, { 0xae,0xa4,0xaf,0x64,0xb8,0x3d,0x78,0xab } };
-
-#define RX_FBUF 16384
-typedef struct { LPCWSTR name, spec; } RX_FILTERSPEC;
-typedef struct rx_fd {
-    void *const *v; LONG ref; int save;
-    DWORD opts; UINT typeidx;
-    LPWSTR filter; int filterlen;              /* "name\0spec\0...\0\0" */
-    LPWSTR folder, name, title, defext;
-    rx_arr *res;
-} rx_fd;
-
-static void set_str(LPWSTR *d, LPCWSTR s)
-{
-    if (*d) HeapFree(GetProcessHeap(), 0, *d);
-    *d = (s && s[0]) ? hdup(s) : NULL;
-}
-static HRESULT WINAPI fd_QI(rx_fd *t, const GUID *iid, void **out)
-{
-    if (!out) return RX_POINTER;
-    if (iid && (guid_eq(iid, &RX_IID_IUnknown) || guid_eq(iid, &RX_IID_IModalWindow) ||
-                guid_eq(iid, &RX_IID_IFileDialog) ||
-                guid_eq(iid, t->save ? &RX_IID_IFileSaveDialog : &RX_IID_IFileOpenDialog))) {
-        InterlockedIncrement(&t->ref); *out = t; return S_OK;
-    }
-    *out = NULL; return RX_NOIFACE;
-}
-static ULONG WINAPI fd_AddRef(rx_fd *t) { return (ULONG)InterlockedIncrement(&t->ref); }
-static ULONG WINAPI fd_Release(rx_fd *t)
-{
-    LONG r = InterlockedDecrement(&t->ref);
-    if (r == 0) {
-        HANDLE h = GetProcessHeap();
-        if (t->res) ar_Release(t->res);
-        if (t->filter) HeapFree(h, 0, t->filter);
-        if (t->folder) HeapFree(h, 0, t->folder);
-        if (t->name) HeapFree(h, 0, t->name);
-        if (t->title) HeapFree(h, 0, t->title);
-        if (t->defext) HeapFree(h, 0, t->defext);
-        HeapFree(h, 0, t);
-    }
-    return (ULONG)r;
-}
-static void wtoa16(LPCWSTR w, int wn, char *a, int an)
-{
-    /* wn < 0: NUL-terminated; else exactly wn characters (embedded NULs kept) */
-    int n = WideCharToMultiByte(CP_ACP, 0, w ? w : L"", wn, a, an, NULL, NULL);
-    if (n <= 0 && an > 0) a[0] = 0;
-    if (wn >= 0 && n < an) a[n] = 0;
-}
 static rx_arr *arr_from(LPCWSTR buf, int multi)
 {
     /* buf: one path, or (Explorer multi-select) dir\0name\0name\0\0 */
@@ -411,208 +315,16 @@ static rx_arr *arr_from(LPCWSTR buf, int multi)
     a->n = i;
     return a;
 }
-static HRESULT WINAPI fd_Show(rx_fd *t, HWND owner)
+void *rexsh_item(LPCWSTR path) { return item_new(path); }
+LPWSTR rexsh_item_path(void *item) { return item_path(item); }
+void *rexsh_items(LPCWSTR list, int multi)
 {
-    typedef BOOL (WINAPI *PW)(void *);
-    HMODULE cd = GetModuleHandleA("COMDLG32.DLL");
-    int is9x = (GetVersion() & 0x80000000UL) != 0, nt3 = !is9x && LOBYTE(LOWORD(GetVersion())) < 4;
-    int folders = (t->opts & 0x20) != 0, multi = (t->opts & 0x200) && !t->save && !nt3 && !folders;
-    DWORD fl = 0x00000004UL | 0x00000008UL;            /* OFN_HIDEREADONLY | OFN_NOCHANGEDIR */
-    WCHAR *wbuf; BOOL ok; HRESULT hr = S_OK;
-    if (!cd) cd = LoadLibraryA("COMDLG32.DLL");
-    if (!cd) return RX_NOTIMPL;
-    if (t->res) { ar_Release(t->res); t->res = NULL; }
-    wbuf = (WCHAR *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, RX_FBUF * sizeof(WCHAR));
-    if (!wbuf) return RX_OOM;
-    if (!nt3) fl |= 0x00080000UL;                       /* OFN_EXPLORER (95 / NT 4.0 and later) */
-    if (multi) fl |= 0x00000200UL;
-    if (t->opts & 0x2) fl |= 0x00000002UL;              /* overwrite prompt */
-    if (t->opts & 0x800) fl |= 0x00000800UL;            /* path must exist */
-    if ((t->opts & 0x1000) && !folders) fl |= 0x00001000UL;   /* file must exist */
-    if (t->opts & 0x2000) fl |= 0x00002000UL;           /* create prompt */
-    if (t->opts & 0x100000UL) fl |= 0x00100000UL;       /* no dereference links */
-    if (folders) {
-        /* no folder picker in the classic dialog: a save dialog whose file
-         * name is a placeholder - the folder shown when OK is pressed is it */
-        lstrcpyW(wbuf, L"(folder)");
-        fl |= 0x00000100UL;                             /* OFN_NOVALIDATE */
-    } else if (t->name && wl16(t->name) < RX_FBUF - 1) lstrcpyW(wbuf, t->name);
-
-    if (!is9x) {
-        OPENFILENAMEW o;
-        PW f = (PW)GetProcAddress(cd, (t->save || folders) ? "GetSaveFileNameW" : "GetOpenFileNameW");
-        if (!f) { HeapFree(GetProcessHeap(), 0, wbuf); return RX_NOTIMPL; }
-        memset(&o, 0, sizeof o);
-        o.lStructSize = 76;                             /* the NT 3.1 / 95 size, accepted everywhere */
-        o.hwndOwner = owner; o.lpstrFilter = folders ? NULL : t->filter; o.nFilterIndex = t->typeidx;
-        o.lpstrFile = wbuf; o.nMaxFile = RX_FBUF; o.lpstrInitialDir = t->folder;
-        o.lpstrTitle = t->title; o.lpstrDefExt = folders ? NULL : t->defext; o.Flags = fl;
-        ok = f(&o);
-        if (ok) t->typeidx = o.nFilterIndex;
-    } else {
-        typedef BOOL (WINAPI *PA)(void *);
-        OPENFILENAMEA o; char *abuf, *afil = NULL, dir[MAX_PATH], tit[256], ext[32];
-        PA f = (PA)GetProcAddress(cd, (t->save || folders) ? "GetSaveFileNameA" : "GetOpenFileNameA");
-        abuf = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, RX_FBUF);
-        if (!f || !abuf) { if (abuf) HeapFree(GetProcessHeap(), 0, abuf); HeapFree(GetProcessHeap(), 0, wbuf); return RX_NOTIMPL; }
-        wtoa16(wbuf, -1, abuf, RX_FBUF);
-        if (t->filter && !folders) {
-            afil = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, t->filterlen * 2 + 2);
-            if (afil) wtoa16(t->filter, t->filterlen, afil, t->filterlen * 2 + 1);
-        }
-        memset(&o, 0, sizeof o);
-        o.lStructSize = 76; o.hwndOwner = owner; o.lpstrFilter = afil; o.nFilterIndex = t->typeidx;
-        o.lpstrFile = abuf; o.nMaxFile = RX_FBUF; o.Flags = fl;
-        if (t->folder) { wtoa16(t->folder, -1, dir, sizeof dir); o.lpstrInitialDir = dir; }
-        if (t->title) { wtoa16(t->title, -1, tit, sizeof tit); o.lpstrTitle = tit; }
-        if (t->defext && !folders) { wtoa16(t->defext, -1, ext, sizeof ext); o.lpstrDefExt = ext; }
-        ok = f(&o);
-        if (ok) {
-            int n = 0;
-            t->typeidx = o.nFilterIndex;
-            if (multi) { while (n < RX_FBUF - 2 && (abuf[n] || abuf[n + 1])) n++; n += 2; } else n = lstrlenA(abuf) + 1;
-            memset(wbuf, 0, RX_FBUF * sizeof(WCHAR));
-            MultiByteToWideChar(CP_ACP, 0, abuf, n, wbuf, RX_FBUF - 2);
-        }
-        if (afil) HeapFree(GetProcessHeap(), 0, afil);
-        HeapFree(GetProcessHeap(), 0, abuf);
-    }
-    if (!ok) hr = (HRESULT)0x800704C7L;                 /* HRESULT_FROM_WIN32(ERROR_CANCELLED) */
-    else {
-        if (folders) {                                  /* drop the placeholder name */
-            int n = (int)(leaf16(wbuf) - wbuf);
-            if (n > 3) n--;
-            if (n > 0) wbuf[n] = 0;
-        }
-        t->res = arr_from(wbuf, multi);
-        if (!t->res || !t->res->n) hr = RX_OOM;
-    }
-    HeapFree(GetProcessHeap(), 0, wbuf);
-    return hr;
+    rx_arr *a = arr_from(list, multi);
+    if (a && !a->n) { ar_Release(a); a = NULL; }
+    return a;
 }
-static HRESULT WINAPI fd_SetFileTypes(rx_fd *t, UINT n, const RX_FILTERSPEC *fs)
-{
-    UINT i; int len = 1; LPWSTR b, p;
-    if (n && !fs) return RX_POINTER;
-    for (i = 0; i < n; i++) len += wl16(fs[i].name) + 1 + wl16(fs[i].spec) + 1;
-    b = (LPWSTR)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (len + 1) * sizeof(WCHAR));
-    if (!b) return RX_OOM;
-    for (p = b, i = 0; i < n; i++) {
-        int a = wl16(fs[i].name), c = wl16(fs[i].spec);
-        if (a) memcpy(p, fs[i].name, a * sizeof(WCHAR));
-        p += a + 1;
-        if (c) memcpy(p, fs[i].spec, c * sizeof(WCHAR));
-        p += c + 1;
-    }
-    if (t->filter) HeapFree(GetProcessHeap(), 0, t->filter);
-    t->filter = n ? b : NULL; t->filterlen = len;
-    if (!n) HeapFree(GetProcessHeap(), 0, b);
-    if (!t->typeidx && n) t->typeidx = 1;
-    return S_OK;
-}
-static HRESULT WINAPI fd_SetFileTypeIndex(rx_fd *t, UINT i) { t->typeidx = i; return S_OK; }
-static HRESULT WINAPI fd_GetFileTypeIndex(rx_fd *t, UINT *i) { if (!i) return RX_POINTER; *i = t->typeidx; return S_OK; }
-static HRESULT WINAPI fd_Advise(rx_fd *t, void *ev, DWORD *cookie) { (void)t; (void)ev; if (cookie) *cookie = 1; return S_OK; }
-static HRESULT WINAPI fd_Unadvise(rx_fd *t, DWORD cookie) { (void)t; (void)cookie; return S_OK; }
-static HRESULT WINAPI fd_SetOptions(rx_fd *t, DWORD o) { t->opts = o; return S_OK; }
-static HRESULT WINAPI fd_GetOptions(rx_fd *t, DWORD *o) { if (!o) return RX_POINTER; *o = t->opts; return S_OK; }
-static HRESULT WINAPI fd_SetFolder(rx_fd *t, void *item)
-{
-    LPWSTR p = item_path(item);
-    if (!p) return RX_INVALID;
-    if (t->folder) HeapFree(GetProcessHeap(), 0, t->folder);
-    t->folder = p;
-    return S_OK;
-}
-static HRESULT WINAPI fd_SetDefaultFolder(rx_fd *t, void *item) { return t->folder ? S_OK : fd_SetFolder(t, item); }
-static HRESULT WINAPI fd_GetFolder(rx_fd *t, rx_item **out)
-{
-    WCHAR cur[MAX_PATH];
-    if (!out) return RX_POINTER;
-    if (!t->folder) { cur[0] = 0; GetCurrentDirectoryW(MAX_PATH, cur); }
-    *out = item_new(t->folder ? t->folder : cur);
-    return *out ? S_OK : RX_OOM;
-}
-static HRESULT WINAPI fd_GetCurrentSelection(rx_fd *t, rx_item **out) { (void)t; if (out) *out = NULL; return (HRESULT)0x80004005L; }
-static HRESULT WINAPI fd_SetFileName(rx_fd *t, LPCWSTR s) { set_str(&t->name, s); return S_OK; }
-static HRESULT WINAPI fd_GetFileName(rx_fd *t, LPWSTR *out)
-{
-    if (!out) return RX_POINTER;
-    if (t->res && t->res->n) *out = cdup(leaf16(t->res->it[0]->path));
-    else *out = cdup(t->name);
-    return *out ? S_OK : RX_OOM;
-}
-static HRESULT WINAPI fd_SetTitle(rx_fd *t, LPCWSTR s) { set_str(&t->title, s); return S_OK; }
-static HRESULT WINAPI fd_SetLabel(rx_fd *t, LPCWSTR s) { (void)t; (void)s; return S_OK; }
-static HRESULT WINAPI fd_GetResult(rx_fd *t, rx_item **out)
-{
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    if (!t->res || !t->res->n) return (HRESULT)0x8000FFFFL;         /* E_UNEXPECTED */
-    it_AddRef(t->res->it[0]); *out = t->res->it[0];
-    return S_OK;
-}
-static HRESULT WINAPI fd_AddPlace(rx_fd *t, void *item, int where) { (void)t; (void)item; (void)where; return S_OK; }
-static HRESULT WINAPI fd_SetDefaultExtension(rx_fd *t, LPCWSTR s) { set_str(&t->defext, s); return S_OK; }
-static HRESULT WINAPI fd_Close(rx_fd *t, HRESULT hr) { (void)t; (void)hr; return RX_NOTIMPL; }
-static HRESULT WINAPI fd_SetClientGuid(rx_fd *t, const GUID *g) { (void)t; (void)g; return S_OK; }
-static HRESULT WINAPI fd_ClearClientData(rx_fd *t) { (void)t; return S_OK; }
-static HRESULT WINAPI fd_SetFilter(rx_fd *t, void *f) { (void)t; (void)f; return S_OK; }
-/* IFileOpenDialog */
-static HRESULT WINAPI fd_GetResults(rx_fd *t, rx_arr **out)
-{
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    if (!t->res) return (HRESULT)0x8000FFFFL;
-    ar_AddRef(t->res); *out = t->res;
-    return S_OK;
-}
-static HRESULT WINAPI fd_GetSelectedItems(rx_fd *t, rx_arr **out) { return fd_GetResults(t, out); }
-/* IFileSaveDialog */
-static HRESULT WINAPI fd_SetSaveAsItem(rx_fd *t, void *item)
-{
-    LPWSTR p = item_path(item); LPCWSTR l; int n;
-    if (!p) return RX_INVALID;
-    l = leaf16(p);
-    set_str(&t->name, l);
-    n = (int)(l - p);
-    if (n > 3) n--;
-    if (n > 0) { p[n] = 0; if (t->folder) HeapFree(GetProcessHeap(), 0, t->folder); t->folder = p; }
-    else HeapFree(GetProcessHeap(), 0, p);
-    return S_OK;
-}
-static HRESULT WINAPI fd_SetProperties(rx_fd *t, void *store) { (void)t; (void)store; return S_OK; }
-static HRESULT WINAPI fd_SetCollectedProperties(rx_fd *t, void *list, BOOL more) { (void)t; (void)list; (void)more; return S_OK; }
-static HRESULT WINAPI fd_GetProperties(rx_fd *t, void **store) { (void)t; if (store) *store = NULL; return RX_NOTIMPL; }
-static HRESULT WINAPI fd_ApplyProperties(rx_fd *t, void *item, void *store, HWND w, void *sink)
-{ (void)t; (void)item; (void)store; (void)w; (void)sink; return RX_NOTIMPL; }
-
-#define RX_FD_COMMON \
-    (void *)fd_QI, (void *)fd_AddRef, (void *)fd_Release, (void *)fd_Show, \
-    (void *)fd_SetFileTypes, (void *)fd_SetFileTypeIndex, (void *)fd_GetFileTypeIndex, \
-    (void *)fd_Advise, (void *)fd_Unadvise, (void *)fd_SetOptions, (void *)fd_GetOptions, \
-    (void *)fd_SetDefaultFolder, (void *)fd_SetFolder, (void *)fd_GetFolder, (void *)fd_GetCurrentSelection, \
-    (void *)fd_SetFileName, (void *)fd_GetFileName, (void *)fd_SetTitle, (void *)fd_SetLabel, (void *)fd_SetLabel, \
-    (void *)fd_GetResult, (void *)fd_AddPlace, (void *)fd_SetDefaultExtension, (void *)fd_Close, \
-    (void *)fd_SetClientGuid, (void *)fd_ClearClientData, (void *)fd_SetFilter
-static void *const g_open_vtbl[] = { RX_FD_COMMON, (void *)fd_GetResults, (void *)fd_GetSelectedItems };
-static void *const g_save_vtbl[] = { RX_FD_COMMON, (void *)fd_SetSaveAsItem, (void *)fd_SetProperties,
-    (void *)fd_SetCollectedProperties, (void *)fd_GetProperties, (void *)fd_ApplyProperties };
-
-static HRESULT filedlg_create(const GUID *clsid, const GUID *iid, void **out)
-{
-    rx_fd *t; HRESULT hr; int save;
-    if (guid_eq(clsid, &RX_CLSID_FileOpen)) save = 0;
-    else if (guid_eq(clsid, &RX_CLSID_FileSave)) save = 1;
-    else return RX_NOCLASS;
-    t = (rx_fd *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
-    if (!t) return RX_OOM;
-    t->v = save ? g_save_vtbl : g_open_vtbl; t->ref = 1; t->save = save;
-    t->opts = save ? (0x2 | 0x8 | 0x800 | 0x8000) : (0x800 | 0x1000 | 0x8);   /* the documented defaults */
-    hr = fd_QI(t, iid, out);
-    fd_Release(t);
-    return hr;
-}
+void *rexsh_items_at(void *arr, DWORD i) { rx_arr *a = (rx_arr *)arr; return a && i < a->n ? a->it[i] : NULL; }
+HRESULT rexsh_filedlg_create(const GUID *clsid, const GUID *iid, void **out);
 
 /* ======================================================================== */
 /*  CLSID_TaskScheduler (Task Scheduler 2.0, Vista)                         */
@@ -768,7 +480,7 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     if (!clsid || !iid) return RX_INVALID;
     if (guid_eq(clsid, &RX_CLSID_AppAssoc)) return make_aar(iid, out);
     if (guid_eq(clsid, &RX_CLSID_TaskSched)) return make_ts(iid, out);
-    hr = filedlg_create(clsid, iid, out);
+    hr = rexsh_filedlg_create(clsid, iid, out);                 /* CLSID_FileOpenDialog, CLSID_FileSaveDialog (shimapi243.c) */
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_audio_create(clsid, iid, out);                    /* CLSID_MMDeviceEnumerator */
     if (hr != RX_NOCLASS) return hr;

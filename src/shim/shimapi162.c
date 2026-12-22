@@ -25,6 +25,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "shimhost.h"
 
 int WINAPI rex_GetLocaleInfoW(LCID, LCTYPE, LPWSTR, int);                       /* shimapi33.c */
 BOOL WINAPI rex_EnumSystemLocalesW(BOOL (CALLBACK *)(LPWSTR), DWORD);
@@ -285,7 +286,12 @@ static int cal162(LCID l, DWORD cal, DWORD ty, WCHAR *b, int cap, DWORD *num)
 {
     DWORD u = ty & NOUSER, t = ty & 0xFFFF; LCTYPE lt = 0; char a[16];
     *num = 0; b[0] = 0;
-    if (!gregorian162(cal)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if (!gregorian162(cal)) {
+        /* of the other calendars only the last year a two-digit one can mean is known here */
+        static const short last[24] = { 0, 0, 0, 99, 99, 4362, 1451, 2572, 5790, 0, 0, 0, 0, 2029, 2029, 2029, 2029, 2029, 2029, 2029, 4362, 2029, 1410, 1451 };
+        if (cal < 1 || cal > 23 || !last[cal] || t != 0x30) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        *num = (DWORD)last[cal]; wsprintfA(a, "%lu", *num); MultiByteToWideChar(CP_ACP, 0, a, -1, b, cap); return 1;
+    }
     switch (t) {
     case 1: *num = cal; wsprintfA(a, "%lu", cal); MultiByteToWideChar(CP_ACP, 0, a, -1, b, cap); return 1;      /* CAL_ICALINTVALUE */
     case 2: MultiByteToWideChar(CP_ACP, 0, "Gregorian Calendar", -1, b, cap); return 1;                          /* CAL_SCALNAME */
@@ -313,7 +319,7 @@ static int ginfo162(LCID l, DWORD cal, DWORD ty, void *data, int cch, LPDWORD va
     if (!cal162(l, cal, ty & ~0x60000000UL, b, 160, &n)) return 0;
     if (ty & 0x20000000UL) {                            /* CAL_RETURN_NUMBER */
         if ((ty & 0xFFFF) != 1 && (ty & 0xFFFF) != 0x30) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
-        *val = n; return 2;
+        *val = n; return wide ? 2 : 4;
     }
     if (!wide) return WideCharToMultiByte(CP_ACP, 0, b, -1, (LPSTR)data, cch, NULL, NULL);
     k = wl(b) + 1;

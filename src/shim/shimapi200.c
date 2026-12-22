@@ -208,22 +208,16 @@ REXAPI BOOL WINAPI rex_QueryUnbiasedInterruptTime(PULONGLONG t)
     return TRUE;
 }
 REXAPI void WINAPI rex_QueryUnbiasedInterruptTimePrecise(PULONGLONG t) { *t = fine200(); }
-REXAPI BOOL WINAPI rex_RtlQueryUnbiasedInterruptTime(PULONGLONG t) { if (!t) return FALSE; *t = coarse200(); return TRUE; }
+REXAPI BOOL WINAPI rex_RtlQueryUnbiasedInterruptTime(PULONGLONG t) { if (!t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } *t = coarse200(); return TRUE; }
 
 /* ---- overlapped results with a time limit (Windows 8) ------------------------------- */
 #define PEND200 0x103UL                                  /* STATUS_PENDING */
 BOOL WINAPI rex_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait);       /* shimapi30.c */
+BOOL rexsh_result_ex(HANDLE h, LPOVERLAPPED ov, LPDWORD n, DWORD ms, BOOL alert);       /* shimapi217.c */
 REXAPI BOOL WINAPI rex_GetOverlappedResultEx(HANDLE h, LPOVERLAPPED ov, LPDWORD n, DWORD ms, BOOL alertable)
 {
-    if (!ov || !n) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (*(volatile ULONG_PTR *)&ov->Internal == PEND200) {
-        DWORD r;
-        if (!ms) { SetLastError(ERROR_IO_INCOMPLETE); return FALSE; }
-        r = WaitForSingleObjectEx(ov->hEvent ? (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) : h, ms, alertable);
-        if (r == WAIT_FAILED) return FALSE;
-        if (r != WAIT_OBJECT_0) { SetLastError(r); return FALSE; }             /* WAIT_TIMEOUT, WAIT_IO_COMPLETION */
-    }
-    return rex_GetOverlappedResult(h, ov, n, FALSE);
+    typedef BOOL (WINAPI *P)(HANDLE, LPOVERLAPPED, LPDWORD, DWORD, BOOL); P f = (P)rexl_proc("KERNEL32.DLL", "GetOverlappedResultEx");
+    return f ? f(h, ov, n, ms, alertable) : rexsh_result_ex(h, ov, n, ms, alertable);
 }
 
 /* ---- are two handles handles of the same object? (Windows 10) ------------------------ */

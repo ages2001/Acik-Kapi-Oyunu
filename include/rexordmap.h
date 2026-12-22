@@ -164,6 +164,7 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "winspool.drv", 201, "GetDefaultPrinterA" },
     { "winspool.drv", 202, "SetDefaultPrinterA" },
     { "winspool.drv", 204, "SetDefaultPrinterW" },
+    { "d3d12.dll", 101, "D3D12CreateDevice" },
     /* SHELL32 6.0: OneNote 2007 and Office's shell extension import it by number */
     { "shell32.dll", 743, "SHCreateFileExtractIconW" },
     /* ACTIVEDS (shimapi171.c): it has no names for the linker */

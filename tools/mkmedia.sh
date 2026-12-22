@@ -30,8 +30,10 @@ if [ ! -d "$F/libavcodec" ]; then
     [ -s "$SRC/ffmpeg-$FV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/ffmpeg-$FV.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$FV.tar.xz"
     tar -C "$SRC" -xJf "$SRC/ffmpeg-$FV.tar.xz"
 fi
-if [ ! -f "$F/.rex" ] || [ "$HERE/src/media/ffmpeg.patch" -nt "$F/.rex" ]; then       # (a changed patch: take the tree away first)
-    (cd "$F" && patch -s -N -p1 < "$HERE/src/media/ffmpeg.patch"); touch "$F/.rex"
+# (F/.rex is the patch that is in the tree)
+if ! cmp -s "$HERE/src/media/ffmpeg.patch" "$F/.rex"; then
+    [ ! -s "$F/.rex" ] || (cd "$F" && patch -s -R -p1 < .rex)
+    (cd "$F" && patch -s -N -p1 < "$HERE/src/media/ffmpeg.patch"); cp "$HERE/src/media/ffmpeg.patch" "$F/.rex"
 fi
 
 # ---- FFmpeg: what programs of the Windows 95 - 7 years meet in films, games and music
@@ -70,7 +72,7 @@ WS="${REX_WINE_SRC:-$HERE/build/winesrc}"; WV="${WINE_VERSION:-11.0}"; W="$WS/wi
 G="$HERE/src/media"; P="$B/wsrc/winegstreamer"; O="$B/obj${RN_TRACE:+t}"; LIBD="$WB/lib"
 if [ ! -f "$P/.done" ] || [ "$G/wine-media.patch" -nt "$P/.done" ]; then
     mkdir -p "$P"
-    for f in quartz_parser.c quartz_transform.c wg_sample.c gst_private.h gst_guids.h unixlib.h; do sed '/DebugInfo->Spare\[0\] *=/d' "$W/dlls/winegstreamer/$f" > "$P/$f"; done
+    for f in quartz_parser.c quartz_transform.c wg_sample.c wm_reader.c gst_private.h gst_guids.h unixlib.h; do sed '/DebugInfo->Spare\[0\] *=/d' "$W/dlls/winegstreamer/$f" > "$P/$f"; done
     (cd "$P" && patch -s -p1 < "$G/wine-media.patch"); touch "$P/.done"
 fi
 mkdir -p "$O"
@@ -80,7 +82,7 @@ FL="-march=i586 -mtune=generic -O2 -ffunction-sections -fno-asynchronous-unwind-
 one() { local o="$O/$(basename "${1%.c}").o" s="$1"; shift; OBJS="$OBJS $o"; [ "$o" -nt "$s" ] && [ "$o" -nt "$0" ] && [ "$o" -nt "$G/rxmedia.h" ] && [ "$o" -nt "$P/gst_private.h" ] || "$T-gcc" -c $FL "$@" -I"$P" -I"$G" $WINC -o "$o" "$s" 2> "$O/warnings.txt" || { grep -m3 -A6 error "$O/warnings.txt"; exit 1; }; }
 OBJS=""
 echo "[*] REXMEDIA"
-for f in quartz_parser quartz_transform wg_sample; do one "$P/$f.c"; done
+for f in quartz_parser quartz_transform wg_sample wm_reader; do one "$P/$f.c"; done
 one "$G/rxmain.c" -Wall -Wno-unused; one "$G/rxback.c" -Wall -Wno-unused -I"$F" -I"$FB"; one "$G/rxcrt.c" -Wall -fno-builtin
 one "$HERE/src/wine/wdbg.c"; one "$HERE/src/wine/wreg.c"; for f in exception setjmp; do one "$W/dlls/winecrt0/$f.c"; done
 "$T-gcc" -c -O2 -w $DEFS $WINC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"; rm -f "$O/libu.a"; "$T-ar" rc "$O/libu.a" "$O/uuid.o"
@@ -89,3 +91,9 @@ FL_="$FB/libavformat/libavformat.a $FB/libavcodec/libavcodec.a $FB/libswscale/li
 "$T-gcc" -shared -nostdlib -o "$O/rexmedia.dll" $OBJS "$O/rexmedia.res.o" "$G/rexmedia.def" -L"$LIBD" -Wl,--start-group $FL_ -lstrmbase -lstrmiids -ldxguid "$O/libu.a" -lole32 -loleaut32 "$WB/libcrt.a" "$WB/libmusl.a" -lgcc -Wl,--end-group \
     -luser32 -ladvapi32 -lkernel32 -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/rexmedia.map" -s
 cp "$O/rexmedia.dll" "$OUT/rexmedia.dll"; ls -l "$OUT/rexmedia.dll"
+
+# ---- REXDOOR.DLL: what the registry names for MCI's film devices (needs KERNEL32 only)
+printf 'LIBRARY REXDOOR.DLL\nEXPORTS\n  DriverProc=DriverProc@20 PRIVATE\n' > "$O/rexdoor.def"
+"$T-windres" -O coff -o "$O/rexdoor.res.o" "$G/rexdoor.rc"
+"$T-gcc" -march=i586 -mtune=generic -O2 -Wall -fno-asynchronous-unwind-tables -fno-builtin -shared -nostdlib -o "$O/rexdoor.dll" "$G/rexdoor.c" "$O/rexdoor.res.o" "$O/rexdoor.def" -lkernel32 -Wl,-e,_DllMain@12 -Wl,--enable-stdcall-fixup -Wl,--image-base,0x6fd00000 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 -Wl,--major-subsystem-version,3 -Wl,--minor-subsystem-version,10 -s
+cp "$O/rexdoor.dll" "$OUT/rexdoor.dll"; ls -l "$OUT/rexdoor.dll"

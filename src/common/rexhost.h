@@ -24,6 +24,13 @@
 #include "rexdlls.h"
 #include "rexfix.h"
 
+/* The common controls programs of today are written for have this function
+ * (version 5.80, Internet Explorer 5).  Where the system's COMCTL32.DLL has
+ * it not - Windows 95, 98 (4.72), NT 4.0 SP1 (4.70: no flat scroll bars, HxD
+ * did not start) - they get RetroExtender's: ROSRT.INI names it too
+ * (tools/mkpkg.py). */
+#define REX_CC_NEEDS "GetMUILanguage"
+
 /* exports that NT 3.x has under the same name but with an older, different
  * meaning (NT 3.1's EnumDisplayDevices takes a callback): treated as absent */
 static int rexh_nt3_misfit(const char *fn)
@@ -52,7 +59,7 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap", "CreateDIBitmap",
+        "CreateCompatibleBitmap", "CreateDIBitmap", "LoadBitmapA", "LoadBitmapW",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
         "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
@@ -156,7 +163,7 @@ static int rexh_fback(const char *fn)
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
- * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi214.c) */
 static int rexh_env(const char *fn)
 {
     DWORD v = GetVersion();
@@ -277,8 +284,8 @@ static int rexh_devpath(const char *fn)
         "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW", "RemoveDirectoryW",
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
-        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW",
-        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetVolumeInformationA",
+        "GetDriveTypeW", "GetDriveTypeA", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
@@ -411,7 +418,7 @@ static int rexh_heap9x(const char *fn) { return (GetVersion() & 0x80000000UL) &&
 
 /* SHGetFileInfo answers with the shell's image list, which the common
  * controls REX puts beside programs cannot read (shimapi241.c): where the
- * system's COMCTL32 has no InitCommonControlsEx (95, NT 4.0) */
+ * system's COMCTL32 is too old (95, 98, NT 4.0) */
 static HMODULE rexh_probe_load(const char *dll, int sysonly);
 static int rexh_sysil(const char *fn)
 {
@@ -420,7 +427,7 @@ static int rexh_sysil(const char *fn)
     if (old < 0) {
         HMODULE m = NULL;
         if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) m = rexh_probe_load("COMCTL32.DLL", 1);
-        old = m && !GetProcAddress(m, "InitCommonControlsEx");
+        old = m && !GetProcAddress(m, REX_CC_NEEDS);
     }
     return old;
 }
@@ -515,22 +522,23 @@ static int rexh_dlgnav(const char *fn)
     return !rexl_ncmp(fn, "IsDialogMessageA") || !rexl_ncmp(fn, "IsDialogMessageW") || !rexl_ncmp(fn, "IsDialogMessage") ||
            !rexl_ncmp(fn, "EndDialog");
 }
-/* SetWindowLong / SetClassLong / RegisterClass(Ex) on Windows NT 3.x:
+/* SetWindowLong / SetClassLong / RegisterClass(Ex) on Windows NT 3.x and 4.0:
  * REXSHIM calls the window procedures programs install through a thunk that
  * restores the stack, as later USER32 does, and gives classes without an
  * hInstance the program's module (shimapi80.c). */
 static int rexh_wndproc(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !rexl_ncmp(fn, "SetWindowLongW") || !rexl_ncmp(fn, "SetWindowLongA") ||
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 4) return 0;
+    if (!rexl_ncmp(fn, "SetWindowLongW") || !rexl_ncmp(fn, "SetWindowLongA") ||
            !rexl_ncmp(fn, "GetWindowLongW") || !rexl_ncmp(fn, "GetWindowLongA") ||
            !rexl_ncmp(fn, "SetClassLongW") || !rexl_ncmp(fn, "SetClassLongA") ||
            !rexl_ncmp(fn, "RegisterClassW") || !rexl_ncmp(fn, "RegisterClassA") ||
            !rexl_ncmp(fn, "RegisterClassExW") || !rexl_ncmp(fn, "RegisterClassExA") ||
            !rexl_ncmp(fn, "GetClassInfoW") || !rexl_ncmp(fn, "GetClassInfoA") ||
-           !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA") ||
-           !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
+           !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA")) return 1;
+    if (LOBYTE(LOWORD(v)) == 4) return 0;                 /* NT 4.0: the window procedures only */
+    return !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
            !rexl_ncmp(fn, "CallWindowProcW") || !rexl_ncmp(fn, "CallWindowProcA") ||
            !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA") || !rexl_ncmp(fn, "EnableScrollBar");
 }
@@ -701,6 +709,14 @@ static int rexh_path31(const char *fn)
     for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
     return 0;
 }
+/* MCI before Windows 2000: films, MP3 and WMA through RetroExtender's
+ * DirectShow where the system has none (shimapi281.c) */
+static int rexh_mci(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !rexl_ncmp(fn, "mciSendStringW") || !rexl_ncmp(fn, "mciSendStringA") || !rexl_ncmp(fn, "mciSendCommandW") || !rexl_ncmp(fn, "mciSendCommandA");
+}
 /* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
  * 16-bit system files without version information (NT 3.x), the runtime DLLs
  * the system folder has not (shimapi90.c), tools of Windows 7's system folder
@@ -738,7 +754,7 @@ static int rexh_svc(const char *fn)
     return !rexl_ncmp(fn, "CreateServiceW") || !rexl_ncmp(fn, "CreateServiceA") ||
            !rexl_ncmp(fn, "StartServiceW") || !rexl_ncmp(fn, "StartServiceA") || !rexl_ncmp(fn, "NtLoadDriver") || !rexl_ncmp(fn, "NtUnloadDriver") ||
            !rexl_ncmp(fn, "OpenServiceW") || !rexl_ncmp(fn, "OpenServiceA") ||
-           (LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50 && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller */
+           ((LOBYTE(LOWORD(v)) < 5 || !HIBYTE(LOWORD(v))) && (!rexl_ncmp(fn, "ChangeServiceConfigW") || !rexl_ncmp(fn, "ChangeServiceConfigA"))) ||      /* NT 3.1: ends the controller; before XP: accounts */
            /* an own-process service with an empty name, before Windows 2000 (shimapi99.c) */
            (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "StartServiceCtrlDispatcherW") || !rexl_ncmp(fn, "StartServiceCtrlDispatcherA") ||
                                       !rexl_ncmp(fn, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(fn, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(fn, "SetServiceStatus") || !rexl_ncmp(fn, "DeleteService") ||
@@ -795,6 +811,12 @@ static int rexh_ctltext(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || fn[0] != 'S' || fn[1] != 'e' || fn[2] != 't') return 0;
     return !rexl_ncmp(fn, "SetWindowTextW") || !rexl_ncmp(fn, "SetWindowTextA") || !rexl_ncmp(fn, "SetDlgItemTextW") || !rexl_ncmp(fn, "SetDlgItemTextA");
 }
+/* named pipes with an integrity label, for local clients only, the first of their name: Windows NT before Vista (shimapi194.c) */
+static int rexh_pipes(const char *fn)
+{
+    DWORD v = GetVersion();
+    return fn[0] == 'C' && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && (!rexl_ncmp(fn, "CreateNamedPipeW") || !rexl_ncmp(fn, "CreateNamedPipeA"));
+}
 /* the clip box of a window that reaches over the edge of the screen, before Vista (shimapi189.c) */
 static int rexh_clipbox(const char *fn)
 {
@@ -823,6 +845,13 @@ static int rexh_regset(const char *fn)
     if (fn[0] != 'R' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "RegSetValueExA") || !rexl_ncmp(fn, "RegSetValueExW");
 }
+/* A joystick's description in the larger structure of Windows 95, on Windows NT 3.x (shimapi124.c). */
+static int rexh_joy(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (fn[0] != 'j' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "joyGetDevCapsA") || !rexl_ncmp(fn, "joyGetDevCapsW");
+}
 /* The Open and Save dialogs on Windows NT 3.x: the structure of later
  * systems and the Explorer flags (shimapi155.c). */
 static int rexh_filedlg(const char *fn)
@@ -836,7 +865,7 @@ static int rexh_dlglook(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush");
+    return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
@@ -848,7 +877,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && rexh_clipbox(fn)) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
@@ -856,6 +885,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dlglook(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
+    if (fn[0] != '#' && rexh_mci(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
     if (fn[0] != '#' && rexh_filedlg(fn)) return 1;
@@ -883,6 +913,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_cmp(fn)) return 1;
     if (rexh_str(fn)) return 1;
     if (rexh_regset(fn)) return 1;
+    if (rexh_joy(fn)) return 1;
     if (fn[0] != '#' && rexh_ilk(fn)) return 1;
     if (fn[0] != '#' && rexh_dlgnav(fn)) return 1;
     if (fn[0] != '#' && rexh_pic(fn)) return 1;
@@ -939,4 +970,13 @@ static void rexh_subsys_max(int *major, int *minor)
     if (*major == 3 && *minor < 10) *minor = 10;   /* NT 3.1 reports 3.10 */
 }
 
+/* Has this system common controls of its own that are too old for programs of
+ * today, so that they get RetroExtender's beside them?  Windows 9x and NT 4.0
+ * only: before them the system's own windows have no common controls. */
+static int rexh_cc_split(void)
+{
+    static int on = -1; DWORD v = GetVersion();
+    if (on < 0) on = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) && rexh_has_dll("COMCTL32.DLL") && rexh_lacks("COMCTL32.DLL", REX_CC_NEEDS, NULL);
+    return on;
+}
 #endif /* REXHOST_H */

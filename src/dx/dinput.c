@@ -9,7 +9,7 @@
  * input in the background, is served by asking for the keys one by one; that
  * is slow on Windows NT 3.x (every GetAsyncKeyState is a call to another
  * process), so it is done only then, and at most every 10 ms.  What was found
- * out by asking is not taken again from the message that comes later (when[]).
+ * out by asking is not taken again from the message that comes later (pend[]).
  * A program that waits for an event of ours gets a thread that looks for it.
  *
  * GetDeviceState shows a key that was pressed as down for 50 ms from the first
@@ -47,7 +47,8 @@ struct DIO { FACE f[2]; long ref, held; int v8; DWORD ver; };         /* held: d
 #define NOBJ 256
 struct DID {
     FACE f[2]; long ref; DIO *di; DID *next; int mouse; HWND w; DWORD tid, coop;
-    int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: time of a key's last change */
+    int acq, lost, hidden; HHOOK hk, hw; HANDLE ev; DWORD when[NOBJ], scan, gain;      /* hw: the hook for the wheel; when: a message has told of the key */
+    DWORD ask[NOBJ], told, looked; int asks; RECT clip; POINT home; BYTE pend[NOBJ];                          /* ask: which of two keys is it? told: time of the newest event; pend: changes seen before their messages came */
     int fmt; DWORD size; int ofs[NOBJ]; DWORD app[NOBJ], pov[8]; int npov, absax; /* the data format: where each object goes, -1 nowhere */
     BYTE down[NOBJ], held[NOBJ]; DWORD tap[NOBJ], seen[NOBJ]; LONG ax[3], sum[3]; POINT at;                  /* ax: since the last look; sum: since Acquire */
     DIDEVICEOBJECTDATA *q; DWORD qn, qat, qc; int over;
@@ -67,20 +68,26 @@ static int eq(const GUID *a, const GUID *b) { return !memcmp(a, b, 16); }
 /* ---- the objects of the two devices --------------------------------------------- */
 #define MOUSE_BTN 3                                                 /* objects of the mouse: x y z, then the buttons */
 static int nobj(DID *d) { return d->joy ? JPOV + 1 : d->mouse ? MOUSE_BTN + 3 : NOBJ; }
-static BYTE g_vk[NOBJ];                                             /* the virtual key of a DIK_ code; 0: not asked for */
+static BYTE g_vk[NOBJ], g_two[NOBJ];                                /* the virtual key of a DIK_ code, 0: not asked for; the other key with the same one */
+#define PAD(o) ((o) == DIK_NUMPADENTER || ((o) >= DIK_NUMPAD7 && (o) <= DIK_DECIMAL) || (o) == DIK_RSHIFT || (o) == DIK_RCONTROL || (o) == DIK_RMENU)      /* the second of the two */
 static void keymap(void)
 {
     static const BYTE t[][2] = { { DIK_LCONTROL, 0xA2 }, { DIK_RCONTROL, 0xA3 }, { DIK_LSHIFT, 0xA0 }, { DIK_RSHIFT, 0xA1 }, { DIK_LMENU, 0xA4 }, { DIK_RMENU, 0xA5 }, { DIK_DIVIDE, VK_DIVIDE }, { DIK_SYSRQ, VK_SNAPSHOT }, { DIK_PAUSE, VK_PAUSE },
         { DIK_HOME, VK_HOME }, { DIK_UP, VK_UP }, { DIK_PRIOR, VK_PRIOR }, { DIK_LEFT, VK_LEFT }, { DIK_RIGHT, VK_RIGHT }, { DIK_END, VK_END }, { DIK_DOWN, VK_DOWN }, { DIK_NEXT, VK_NEXT }, { DIK_INSERT, VK_INSERT }, { DIK_DELETE, VK_DELETE },
         { DIK_LWIN, 0x5B }, { DIK_RWIN, 0x5C }, { DIK_APPS, 0x5D }, { DIK_NUMPAD7, VK_NUMPAD7 }, { DIK_NUMPAD8, VK_NUMPAD8 }, { DIK_NUMPAD9, VK_NUMPAD9 }, { DIK_NUMPAD4, VK_NUMPAD4 }, { DIK_NUMPAD5, VK_NUMPAD5 }, { DIK_NUMPAD6, VK_NUMPAD6 },
         { DIK_NUMPAD1, VK_NUMPAD1 }, { DIK_NUMPAD2, VK_NUMPAD2 }, { DIK_NUMPAD3, VK_NUMPAD3 }, { DIK_NUMPAD0, VK_NUMPAD0 }, { DIK_DECIMAL, VK_DECIMAL }, { DIK_NUMLOCK, VK_NUMLOCK }, { DIK_SCROLL, VK_SCROLL }, { DIK_MULTIPLY, VK_MULTIPLY } };
-    int i;
+    /* Enter, and the keys of the number pad while Num Lock is off */
+    static const BYTE two[][2] = { { DIK_RETURN, DIK_NUMPADENTER }, { DIK_HOME, DIK_NUMPAD7 }, { DIK_UP, DIK_NUMPAD8 }, { DIK_PRIOR, DIK_NUMPAD9 }, { DIK_LEFT, DIK_NUMPAD4 }, { DIK_RIGHT, DIK_NUMPAD6 }, { DIK_END, DIK_NUMPAD1 }, { DIK_DOWN, DIK_NUMPAD2 }, { DIK_NEXT, DIK_NUMPAD3 }, { DIK_INSERT, DIK_NUMPAD0 }, { DIK_DELETE, DIK_DECIMAL },
+        { DIK_LSHIFT, DIK_RSHIFT }, { DIK_LCONTROL, DIK_RCONTROL }, { DIK_LMENU, DIK_RMENU } };
+    int i, w9x = (GetVersion() & 0x80000000UL) != 0;
     if (g_vk[DIK_ESCAPE]) return;
     for (i = 1; i <= DIK_F12; i++) g_vk[i] = (BYTE)MapVirtualKeyA((UINT)i, 1);
     for (i = 0; i < sizeof t / sizeof t[0]; i++) g_vk[t[i][0]] = t[i][1];
+    for (i = 0; i < (w9x ? 14 : 11); i++) { g_two[two[i][0]] = two[i][1]; g_two[two[i][1]] = two[i][0]; }
+    if (w9x) for (i = 11; i < 14; i++) { g_vk[two[i][0]] = (BYTE)(VK_SHIFT + i - 11); g_vk[two[i][1]] = 0; }      /* Windows 9x has no VK_LSHIFT and the like */
 }
 static int wheel(void) { return GetSystemMetrics(75 /* SM_MOUSEWHEELPRESENT */) != 0; }
-static int there(DID *d, int o) { return d->joy ? (o < JAX ? d->joy->axes >> o & 1 : o < JPOV ? o - JAX < d->joy->btns : d->joy->hat) : d->mouse ? o < nobj(d) && (o != 2 || wheel()) : (keymap(), g_vk[o] != 0 || o == DIK_NUMPADENTER); }
+static int there(DID *d, int o) { return d->joy ? (o < JAX ? d->joy->axes >> o & 1 : o < JPOV ? o - JAX < d->joy->btns : d->joy->hat) : d->mouse ? o < nobj(d) && (o != 2 || wheel()) : (keymap(), g_vk[o] != 0 || g_two[o]); }
 static DWORD otype(DID *d, int o)
 {
     if (d->joy) return o < JAX ? DIDFT_ABSAXIS | DIDFT_MAKEINSTANCE(o) : o < JPOV ? DIDFT_PSHBUTTON | DIDFT_MAKEINSTANCE(o - JAX) : DIDFT_POV | DIDFT_MAKEINSTANCE(0);
@@ -106,6 +113,7 @@ static void oname(DID *d, int o, char *s)
 static void put(DID *d, int o, DWORD v, DWORD t, DWORD seq)          /* into the buffer */
 {
     DIDEVICEOBJECTDATA *e;
+    d->told = t;
     if (!d->qn || d->ofs[o] < 0) return;
     if (d->qc == d->qn) { d->over = 1; return; }
     e = &d->q[(d->qat + d->qc++) % d->qn]; e->dwOfs = (DWORD)d->ofs[o]; e->dwData = v; e->dwTimeStamp = t; e->dwSequence = seq; e->uAppData = d->app[o];
@@ -114,25 +122,54 @@ static void key(DID *d, int o, int on, DWORD t)
 {
     if (o <= 0 || o >= NOBJ || d->down[o] == (on ? 0x80 : 0)) return;
     d->down[o] = (BYTE)(on ? 0x80 : 0); put(d, o, d->down[o], t, ++g_seq);
-    if (on) { d->tap[o] = t | 1; d->seen[o] = 0; }
+    if (on && !d->joy) { d->tap[o] = t | 1; d->seen[o] = 0; }       /* (a stick is asked when the program wants to know) */
     if (d->ev) SetEvent(d->ev);
 }
 static int async(DID *d, int vk, int o, int *tap)                    /* tap: pressed and let go between two looks, and no message has told of it */
 {
     int s = GetAsyncKeyState(vk); *tap = !(s & 0x8000) && (s & 1) && !d->down[o] && (LONG)(d->when[o] - d->scan) <= 0; return (s & 0x8000) != 0;
 }
+/* Windows NT 3.1 tells the state of a key only to the thread whose window is in
+ * front, and 0 to every other one (read in WINSRV: 76728956; NT 3.51 tells it
+ * to all threads of that process).  Such a thread must not take the 0 for "let go". */
+static int blind(void)
+{
+    static int old = -1; if (old < 0) { DWORD v = GetVersion(); old = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 51; }
+    return old && GetWindowThreadProcessId(GetForegroundWindow(), NULL) != GetCurrentThreadId();
+}
+static int down_now(int vk) { return vk && (GetAsyncKeyState(vk) & 0x8000) != 0; }
 static void keys_ask(DID *d, int quiet)                             /* every key, one by one */
 {
-    int o, on, tap; DWORD t = GetTickCount();
+    int o, p, on, tap; DWORD t = GetTickCount();
+    if (blind()) { if (quiet) { memset(d->down, 0, sizeof d->down); memset(d->held, 0, sizeof d->held); memset(d->pend, 0, sizeof d->pend); } return; }
     keymap();
     for (o = 1; o < NOBJ; o++) if (g_vk[o]) {
-        on = async(d, g_vk[o], o, &tap);
-        if (quiet) { d->down[o] = 0; d->held[o] = (BYTE)on; continue; }
+        on = async(d, g_vk[o], o, &tap); p = g_two[o];
+        if (quiet) { d->down[o] = d->pend[o] = 0; d->held[o] = (BYTE)on; d->ask[o] = 0; continue; }
         if (d->held[o]) { if (!on) d->held[o] = 0; continue; }       /* was down before Acquire: does not count until it is let go */
-        if (tap) { key(d, o, 1, t); d->when[o] = t; }
-        if (d->down[o] != (on ? 0x80 : 0)) { key(d, o, on, t); d->when[o] = t; }
+        if (PAD(o)) { if (!on && d->down[o] && (o == DIK_NUMPAD5 ? down_now(VK_CLEAR) : p && !d->down[p] && down_now(g_vk[p]))) on = 1; }     /* Num Lock is off */
+        else if (p && !d->down[o]) {
+            /* Two keys, one virtual key: which of them it was only the message says.  A program that takes its messages hears of it there; one that does not gets the first of the two, a little later. */
+            if (d->down[p]) { if (!on && !down_now(g_vk[p])) { key(d, p, 0, t); if (d->hk) d->pend[p]++; } continue; }
+            if (d->hk) {
+                if ((on || tap) && !d->ask[o]) { d->ask[o] = t | 1; d->asks = 0; }
+                if (!d->ask[o] || (LONG)(t - d->ask[o]) < (d->asks++ < 3 ? 500 : 60)) continue;       /* (a slow program looks twice before it takes its messages) */
+                tap = !on; d->ask[o] = 0;
+            }
+        }
+        if (tap) { key(d, o, 1, t); if (d->hk) d->pend[o]++; }
+        if (d->down[o] != (on ? 0x80 : 0)) { key(d, o, on, t); if (d->hk) d->pend[o]++; }
     }
     d->scan = t;
+}
+/* Where the pointer stays while the mouse is used exclusively: in the program's
+ * window, so that a click never reaches (and starts) anything else. */
+static void cage(DID *d, RECT *r)
+{
+    RECT s; POINT p; p.x = p.y = 0;
+    SetRect(&s, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    if (d->w && !IsIconic(d->w) && GetClientRect(d->w, r) && ClientToScreen(d->w, &p)) { OffsetRect(r, p.x, p.y); if (IntersectRect(r, r, &s) && r->right - r->left > 7 && r->bottom - r->top > 7) return; }
+    *r = s;
 }
 static void mouse_look(DID *d, int quiet)
 {
@@ -145,10 +182,10 @@ static void mouse_look(DID *d, int quiet)
     }
     d->at = p;
     if (d->coop & DISCL_EXCLUSIVE) {
-        POINT c; c.x = GetSystemMetrics(SM_CXSCREEN) / 2; c.y = GetSystemMetrics(SM_CYSCREEN) / 2;
+        RECT r; POINT c; cage(d, &r); c.x = (r.left + r.right) / 2; c.y = (r.top + r.bottom) / 2;
         if ((c.x != p.x || c.y != p.y) && SetCursorPos(c.x, c.y)) d->at = c;
     }
-    for (k = 0; k < 3; k++) {
+    if (!blind()) for (k = 0; k < 3; k++) {
         int o = MOUSE_BTN + (swap && k < 2 ? 1 - k : k);
         on = async(d, vk[k], o, &tap);
         if (quiet) { d->down[o] = (BYTE)(on ? 0x80 : 0); continue; }
@@ -159,30 +196,33 @@ static void mouse_look(DID *d, int quiet)
     if (moved && d->ev) SetEvent(d->ev);
 }
 /* the multimedia system's joystick; 0: it is not plugged in */
+typedef MMRESULT (WINAPI *EX)(UINT, LPJOYINFOEX);
+static EX joy_ex(void) { static EX ex; static int asked; if (!asked) { HMODULE m = GetModuleHandleA("WINMM.DLL"); ex = m ? (EX)GetProcAddress(m, "joyGetPosEx") : NULL; asked = 1; } return ex; }
 static int joy_read(int id, JOYINFOEX *j)
 {
-    typedef MMRESULT (WINAPI *EX)(UINT, LPJOYINFOEX); static EX ex; static int asked; JOYINFO i;
-    if (!asked) { HMODULE m = GetModuleHandleA("WINMM.DLL"); ex = m ? (EX)GetProcAddress(m, "joyGetPosEx") : NULL; asked = 1; }
+    EX ex = joy_ex(); JOYINFO i;
     memset(j, 0, sizeof *j); j->dwSize = sizeof *j; j->dwFlags = JOY_RETURNALL | JOY_RETURNPOVCTS; j->dwPOV = 0xFFFF;
-    if (ex) return ex((UINT)id, j) == JOYERR_NOERROR;
+    if (ex && ex((UINT)id, j) == JOYERR_NOERROR) return 1;          /* (on NT 3.51 a driver may not know it) */
     if (joyGetPos((UINT)id, &i) != JOYERR_NOERROR) return 0;        /* Windows NT 3.x: three axes, four buttons */
     j->dwXpos = i.wXpos; j->dwYpos = i.wYpos; j->dwZpos = i.wZpos; j->dwButtons = i.wButtons; return 1;
 }
 static int joy_caps(int id, JOYCAPSA *c)
 {
-    memset(c, 0, sizeof *c);
-    if (joyGetDevCapsA((UINT)id, c, sizeof *c) == JOYERR_NOERROR) return 1;
-    memset(c, 0, sizeof *c);
-    return joyGetDevCapsA((UINT)id, c, offsetof(JOYCAPSA, wRmin)) == JOYERR_NOERROR;       /* the structure Windows NT 3.x knows */
+    DWORD v = GetVersion(); int old = !joy_ex() || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3);
+    memset(c, 0, sizeof *c);                                        /* Windows NT 3.x fills 72 bytes, and copies its stack for the rest (REXSHIM batch 124) */
+    return joyGetDevCapsA((UINT)id, c, old ? offsetof(JOYCAPSA, wRmin) : sizeof *c) == JOYERR_NOERROR;
 }
-/* what the stick says, on the program's scale */
+/* What the stick says, on the program's scale.  Both scales have a middle:
+ * half of the end when they begin at 0, else the mean.  Each half goes from
+ * the dead zone to the saturation (hundredths of a percent of that half). */
+static LONG joy_mid(LONG a, LONG b) { double m = ((double)a + b) / 2; return a ? (LONG)(m < 0 ? m - 0.5 : m + 0.5) : b >> 1; }
 static LONG joy_scale(const JOY *j, int k, LONG v)
 {
-    double t = j->hi[k] > j->lo[k] ? ((double)v - j->lo[k]) / ((double)j->hi[k] - j->lo[k]) : 0.5, x, z = j->dead[k] / 10000.0, y = j->sat[k] / 10000.0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    if (z > 0 || y < 1) { x = t * 2 - 1; t = x < 0 ? -x : x; t = t <= z ? 0 : t >= y ? 1 : (t - z) / (y - z); t = (x < 0 ? 1 - t : 1 + t) / 2; }
-    x = (double)j->rlo[k] + ((double)j->rhi[k] - j->rlo[k]) * t;
-    return (LONG)(x < 0 ? x - 0.5 : x + 0.5);
+    LONG lc = joy_mid(j->lo[k], j->hi[k]), pc = joy_mid(j->rlo[k], j->rhi[k]), end, a, b; int up = v > lc;
+    end = (up ? j->hi[k] : j->lo[k]) - lc; v -= lc; a = MulDiv(end, (int)j->dead[k], 10000); b = MulDiv(end, (int)j->sat[k], 10000);
+    if (up ? v <= a : v >= a) return pc;
+    if (up ? v >= b : v <= b) return up ? j->rhi[k] : j->rlo[k];
+    return up ? pc + MulDiv(v - a, j->rhi[k] - pc, b - a) : j->rlo[k] + MulDiv(v - b, pc - j->rlo[k], a - b);
 }
 static int joy_look(DID *d, int quiet)
 {
@@ -205,7 +245,7 @@ static JOY *joy_new(int id)
     JOYCAPSA c; JOYINFOEX i; JOY *j; int k;
     if (!joy_caps(id, &c) || !joy_read(id, &i)) return NULL;
     j = (JOY *)rx_alloc(sizeof *j); if (!j) return NULL;
-    j->id = id; j->btns = (int)(c.wNumButtons > JBTN ? JBTN : c.wNumButtons); j->hat = (c.wCaps & JOYCAPS_HASPOV) != 0; j->pov = 0xFFFFFFFFUL; j->ids = MAKELONG(c.wMid, c.wPid);
+    j->id = id; j->btns = (int)(c.wNumButtons > JBTN ? JBTN : c.wNumButtons); j->hat = c.wCaps & JOYCAPS_HASPOV ? c.wCaps & JOYCAPS_POVCTS ? 2 : 1 : 0; j->pov = 0xFFFFFFFFUL; j->ids = MAKELONG(c.wMid, c.wPid);
     j->axes = 3 | (c.wCaps & JOYCAPS_HASZ || (!c.wCaps && !c.wNumAxes && c.wZmax > c.wZmin) ? 4 : 0) | (c.wCaps & JOYCAPS_HASR ? 8 : 0) | (c.wCaps & JOYCAPS_HASU ? 16 : 0) | (c.wCaps & JOYCAPS_HASV ? 32 : 0);
     j->lo[0] = (LONG)c.wXmin; j->hi[0] = (LONG)c.wXmax; j->lo[1] = (LONG)c.wYmin; j->hi[1] = (LONG)c.wYmax; j->lo[2] = (LONG)c.wZmin; j->hi[2] = (LONG)c.wZmax;
     j->lo[3] = (LONG)c.wRmin; j->hi[3] = (LONG)c.wRmax; j->lo[4] = (LONG)c.wUmin; j->hi[4] = (LONG)c.wUmax; j->lo[5] = (LONG)c.wVmin; j->hi[5] = (LONG)c.wVmax;
@@ -222,7 +262,13 @@ static LRESULT CALLBACK kb_hook(int code, WPARAM wp, LPARAM lp)
         if (code == HC_ACTION && d->acq) {
             int o = (int)((lp >> 16) & 0x7F), x = (int)((lp >> 24) & 1);
             if (o == 0x45) o = x ? DIK_NUMLOCK : DIK_PAUSE; else if (x && o != DIK_RSHIFT) o |= 0x80;     /* (Windows marks Num Lock as extended, not Pause) */
-            { DWORD t = (DWORD)GetMessageTime(); if ((LONG)(t - d->when[o]) > 0 && (lp & 0xC0000000L) != 0x40000000L) { key(d, o, !(lp & 0x80000000L), t); d->when[o] = t; } }
+            if ((lp & 0xC0000000L) != 0x40000000L) {                 /* (that would be a repetition) */
+                /* On NT 3.1 GetMessageTime says here when the message before this one was sent (measured there; the later NT 3.x are taken to be the same). */
+                DWORD now = GetTickCount(), v = GetVersion(), t = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 ? now : (DWORD)GetMessageTime();
+                if ((LONG)(t - d->told) < 0) t = now;
+                d->when[o] = now; d->ask[PAD(o) && g_two[o] ? g_two[o] : o] = 0;
+                if (d->pend[o]) d->pend[o]--; else key(d, o, !(lp & 0x80000000L), t);
+            }
         }
     }
     out(0);
@@ -248,37 +294,43 @@ static LRESULT CALLBACK wh_hook(int code, WPARAM wp, LPARAM lp)       /* WM_MOUS
     return CallNextHookEx(h, code, wp, lp);
 }
 /* for programs that wait for the event instead of looking at their messages */
+static HWND toplevel(HWND w) { HWND p; while (w && (GetWindowLongA(w, GWL_STYLE) & WS_CHILD) && (p = GetParent(w)) != NULL) w = p; return w; }
 static DWORD WINAPI watcher(LPVOID p)
 {
-    DID *d; int n; (void)p;
+    DID *d; int n, look; DWORD t, last = 0; (void)p;
     for (;;) {
-        Sleep(10); in(); n = 0;
+        Sleep(10); in(); n = 0; t = GetTickCount(); look = blind();
         for (d = g_devs; d; d = d->next) if (d->acq && d->ev) {
             n++;
-            if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != d->w) continue;
-            if (d->joy) joy_look(d, 0); else if (d->mouse) mouse_look(d, 0); else if (GetTickCount() - d->scan >= 30) keys_ask(d, 0);
+            if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) continue;
+            if (d->joy) joy_look(d, 0); else if (d->mouse) mouse_look(d, 0); else if (!look && t - d->scan >= 30) keys_ask(d, 0);
+            if (look && !d->joy && t - last >= 50) SetEvent(d->ev);  /* only the program's own thread can see the keys: let it look */
         }
+        if (t - last >= 50) last = t;
         if (!n) { CloseHandle(g_thr); g_thr = NULL; out(0); return 0; }
         out(0);
     }
 }
-static HWND toplevel(HWND w) { HWND p; while (w && (GetWindowLongA(w, GWL_STYLE) & WS_CHILD) && (p = GetParent(w)) != NULL) w = p; return w; }
 static void let_go(DID *d)
 {
     if (!d->acq) return;
     d->acq = 0;
     if (d->hk) { UnhookWindowsHookEx(d->hk); d->hk = NULL; }
     if (d->hw) { UnhookWindowsHookEx(d->hw); d->hw = NULL; }
-    if (d->hidden) { ShowCursor(TRUE); d->hidden = 0; }
+    if (d->hidden) { ClipCursor(&d->clip); SetCursorPos(d->home.x, d->home.y); ShowCursor(TRUE); d->hidden = 0; }
 }
 /* DI_OK: the device is ours and what it knows is fresh */
 static HRESULT look(DID *d)
 {
-    if (!d->acq) { if (d->lost) { d->lost = 0; return DIERR_INPUTLOST; } return DIERR_NOTACQUIRED; }
+    if (!d->acq) { if (d->lost) { if (d->lost == 1) d->lost = 0; return DIERR_INPUTLOST; } return DIERR_NOTACQUIRED; }      /* (2: pulled out, until Acquire has been tried) */
     if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) { let_go(d); return DIERR_INPUTLOST; }
-    if (d->joy) { if (!joy_look(d, 0)) { let_go(d); return DIERR_INPUTLOST; } }
+    if (d->joy) { if (!joy_look(d, 0)) { let_go(d); d->lost = 2; return DIERR_INPUTLOST; } }
     else if (d->mouse) mouse_look(d, 0);
-    else if (GetTickCount() - d->scan >= 10 && (!d->hk || (d->tid == GetCurrentThreadId() ? (GetQueueStatus(QS_KEY) >> 16) & QS_KEY : 0) || (!(d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)))) keys_ask(d, 0);
+    else if (GetTickCount() - d->scan >= 10) {
+        int own = d->hk && d->tid == GetCurrentThreadId(), wait = own && ((GetQueueStatus(QS_KEY) >> 16) & QS_KEY);
+        if (own && !wait) memset(d->pend, 0, sizeof d->pend);        /* every message has been taken */
+        if (!d->hk || wait || (!(d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w))) keys_ask(d, 0);
+    }
     return DI_OK;
 }
 
@@ -319,7 +371,7 @@ static HRESULT WINAPI v_GetCapabilities(FACE *me, DIDEVCAPS *c)
     memset(c, 0, n); c->dwSize = n; c->dwFlags = DIDC_ATTACHED | DIDC_EMULATED | (d->joy ? DIDC_POLLEDDEVICE : 0); c->dwDevType = devtype(d, d->joy ? 2 : d->mouse, d->di->v8);
     for (o = d->joy ? JAX : d->mouse ? MOUSE_BTN : 0; o < (d->joy ? JPOV : nobj(d)); o++) if (there(d, o)) b++;
     c->dwAxes = d->mouse ? 2 + wheel() : 0; c->dwButtons = b;
-    if (d->joy) { for (o = 0; o < JAX; o++) c->dwAxes += there(d, o); c->dwPOVs = d->joy->hat; }
+    if (d->joy) { for (o = 0; o < JAX; o++) c->dwAxes += there(d, o); c->dwPOVs = d->joy->hat != 0; }
     return DI_OK;
 }
 static void w_of(const char *a, WCHAR *w, int n) { if (!MultiByteToWideChar(CP_ACP, 0, a, -1, w, n)) w[0] = 0; }
@@ -359,11 +411,15 @@ static HRESULT WINAPI v_GetProperty(FACE *me, const GUID *g, DIPROPHEADER *h)
     if (h->dwHow == DIPH_BYUSAGE) return DIERR_UNSUPPORTED;
     o = obj(d, h->dwObj, h->dwHow); if (o == -1) return h->dwHow == DIPH_DEVICE ? DIERR_INVALIDPARAM : DIERR_OBJECTNOTFOUND;
     if (d->joy && PROP(g) != 1 && PROP(g) != 7 && PROP(g) != 22 && PROP(g) != 25) {
-        JOY *j = d->joy; int k = o < 0 ? 0 : o;
+        JOY *j = d->joy; int k = o;
+        if (PROP(g) >= 3 && PROP(g) <= 6 && k < 0) return DIERR_UNSUPPORTED;       /* of one object only */
         switch (PROP(g)) {
         case 2: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; v->dwData = DIPROPAXISMODE_ABS; return DI_OK;
         case 3: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; if (k >= JAX) return DIERR_UNSUPPORTED; v->dwData = 1; return DI_OK;
-        case 4: if (!phead(h, sizeof(DIPROPRANGE))) return DIERR_INVALIDPARAM; if (k >= JAX) return DIERR_UNSUPPORTED; ((DIPROPRANGE *)h)->lMin = j->rlo[k]; ((DIPROPRANGE *)h)->lMax = j->rhi[k]; return DI_OK;
+        case 4:
+            if (!phead(h, sizeof(DIPROPRANGE))) return DIERR_INVALIDPARAM;
+            if (k >= JAX && k != JPOV) return DIERR_UNSUPPORTED;
+            ((DIPROPRANGE *)h)->lMin = k == JPOV ? 0 : j->rlo[k]; ((DIPROPRANGE *)h)->lMax = k == JPOV ? (j->hat > 1 ? 35900 : 27000) : j->rhi[k]; return DI_OK;
         case 5: case 6: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; if (k >= JAX) return DIERR_UNSUPPORTED; v->dwData = PROP(g) == 5 ? j->dead[k] : j->sat[k]; return DI_OK;
         case 13: case 14: if (!phead(h, sizeof(DIPROPSTRING))) return DIERR_INVALIDPARAM; w_of(j->name, ((DIPROPSTRING *)h)->wsz, MAX_PATH); return DI_OK;
         case 15: if (!phead(h, sizeof *v)) return DIERR_INVALIDPARAM; v->dwData = (DWORD)j->id; return DI_OK;                              /* DIPROP_JOYSTICKID */
@@ -406,7 +462,7 @@ static HRESULT WINAPI v_SetProperty(FACE *me, const GUID *g, const DIPROPHEADER 
         if (h->dwHow == DIPH_BYUSAGE) return DIERR_UNSUPPORTED;
         o = obj(d, h->dwObj, h->dwHow); if (o == -1) return h->dwHow == DIPH_DEVICE ? DIERR_INVALIDPARAM : DIERR_OBJECTNOTFOUND;
         if (o >= JAX) return DIERR_UNSUPPORTED;
-        in(); if (d->acq && PROP(g) == 4 && d->di->ver < 0x0800) return out(DIERR_ACQUIRED);
+        in();
         for (k = 0; k < JAX; k++) if (o == -2 || k == o) { if (PROP(g) == 4) { j->rlo[k] = lo; j->rhi[k] = hi; } else if (PROP(g) == 5) j->dead[k] = v->dwData; else j->sat[k] = v->dwData; }
         joy_look(d, 1); return out(DI_OK);
     }
@@ -428,20 +484,22 @@ static HRESULT WINAPI v_Acquire(FACE *me)
     if (d->acq) return out(DI_NOEFFECT);
     if ((d->coop & DISCL_FOREGROUND) && GetForegroundWindow() != toplevel(d->w)) return out(DIERR_OTHERAPPHASPRIO);
     memset(d->ax, 0, sizeof d->ax); memset(d->sum, 0, sizeof d->sum); memset(d->tap, 0, sizeof d->tap); d->lost = 0; d->acq = 1; d->scan = GetTickCount();      /* (the buffer keeps what is in it) */
-    if (d->joy && !joy_look(d, 1)) { d->acq = 0; return out(DIERR_UNPLUGGED); }
+    if (d->joy && !joy_look(d, 1)) { d->acq = d->lost = 0; return out(DIERR_UNPLUGGED); }
     d->tid = d->w && !d->joy ? GetWindowThreadProcessId(d->w, NULL) : 0;
     if (d->tid) d->hk = SetWindowsHookExA(d->mouse ? WH_MOUSE : WH_KEYBOARD, d->mouse ? ms_hook : kb_hook, rx_inst, d->tid);
-    if (d->mouse) { if (d->coop & DISCL_EXCLUSIVE) { ShowCursor(FALSE); d->hidden = 1; } GetCursorPos(&d->at); mouse_look(d, 1); }
+    if (d->mouse) { if (d->coop & DISCL_EXCLUSIVE) { RECT r; ShowCursor(FALSE); d->hidden = 1; GetCursorPos(&d->home); GetClipCursor(&d->clip); cage(d, &r); ClipCursor(&r); } GetCursorPos(&d->at); mouse_look(d, 1); }
     else if (!d->joy) keys_ask(d, 1);
     if (d->mouse && d->tid && wheel()) d->hw = SetWindowsHookExA(WH_GETMESSAGE, wh_hook, rx_inst, d->tid);
     if (d->ev && !g_thr) { DWORD id; g_thr = CreateThread(NULL, 0, watcher, NULL, 0, &id); }
     return out(DI_OK);
 }
-static HRESULT WINAPI v_Unacquire(FACE *me) { DID *d = DEV(me); in(); if (!d->acq) return out(DI_NOEFFECT); let_go(d); return out(DI_OK); }
-static BYTE shown(DID *d, int o, DWORD now)
+static HRESULT WINAPI v_Unacquire(FACE *me) { DID *d = DEV(me); in(); d->lost = 0; if (!d->acq) return out(DI_NOEFFECT); let_go(d); return out(DI_OK); }
+/* (last: when the program looked before.  A press since then counts however long ago it was - at a picture every five seconds, seen on NT 3.1,
+ * hardly any would be younger than a second -, unless the program did not look for ten seconds: it was loading something.) */
+static BYTE shown(DID *d, int o, DWORD now, DWORD last)
 {
     if (d->tap[o]) {
-        if (!d->seen[o] && (LONG)(now - d->tap[o]) < 1000) d->seen[o] = now | 1;
+        if (!d->seen[o] && ((LONG)(now - d->tap[o]) < 1000 || (now - last < 10000 && (LONG)(d->tap[o] - last) >= 0))) d->seen[o] = now | 1;
         if (d->seen[o] && (LONG)(now - d->seen[o]) < 50) return 0x80;
         d->tap[o] = 0;
     }
@@ -449,16 +507,17 @@ static BYTE shown(DID *d, int o, DWORD now)
 }
 static HRESULT WINAPI v_GetDeviceState(FACE *me, DWORD n, void *p)
 {
-    DID *d = DEV(me); HRESULT h; int o; DWORD now = GetTickCount();
+    DID *d = DEV(me); HRESULT h; int o; DWORD now = GetTickCount(), last;
     if (!p) return DIERR_INVALIDPARAM;
     in();
     if ((h = look(d)) != DI_OK) return out(h);
+    last = d->looked; d->looked = now;
     if (n != d->size) return out(DIERR_INVALIDPARAM);
     memset(p, 0, n);
     for (o = 0; o < nobj(d); o++) if (d->ofs[o] >= 0) {
         if (d->joy && (o < JAX || o == JPOV)) *(LONG *)((BYTE *)p + d->ofs[o]) = o < JAX ? d->joy->v[o] : (LONG)d->joy->pov;
         else if (d->mouse && o < MOUSE_BTN) { *(LONG *)((BYTE *)p + d->ofs[o]) = d->absax ? d->sum[o] : d->ax[o]; d->ax[o] = 0; } else {
-            ((BYTE *)p)[d->ofs[o]] = shown(d, o, now);
+            ((BYTE *)p)[d->ofs[o]] = shown(d, o, now, last);
         }
     }
     for (o = 0; o < d->npov; o++) *(DWORD *)((BYTE *)p + d->pov[o]) = 0xFFFFFFFFUL;      /* a hat the device does not have: centred */

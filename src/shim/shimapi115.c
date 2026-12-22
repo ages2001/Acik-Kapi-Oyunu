@@ -24,6 +24,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexperf.h"
 #include "rexlegacy.h"
 
 #ifndef REXAPI
@@ -42,7 +43,9 @@ int rexsh_map_override(const char *name)
 static void own_header115(BYTE *p)
 {
     MEMORY_BASIC_INFORMATION mi; DWORD pe, own, old, x, e = GetLastError(); BYTE *opt;
-    if (p[0] == 'M' && p[1] == 'Z' && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize >= 0x200) {
+    /* (a view may be of pages that are only reserved, or that may not be read: Wine's virtual memory test) */
+    if (VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize >= 0x200 && mi.State == MEM_COMMIT &&
+        (mi.Protect & 0xFF) != PAGE_NOACCESS && (mi.Protect & 0xFF) != PAGE_EXECUTE && !(mi.Protect & PAGE_GUARD) && p[0] == 'M' && p[1] == 'Z') {
         pe = *(const DWORD *)(p + 0x3C);
         if (pe >= 0x40 && pe < mi.RegionSize - 0x108 && *(const DWORD *)(p + pe) == 0x00004550UL) {
             opt = p + pe + 24; own = *(const DWORD *)(p + 0x38);
@@ -244,6 +247,15 @@ static int perf_key115(const WCHAR *drv, REGSAM sam, HKEY *k)
     return RegOpenKeyExW(HKEY_LOCAL_MACHINE, p, 0, sam, k) == ERROR_SUCCESS;
 }
 
+/* a library this system's own programs cannot load is not left where they would try (rexperf.h) */
+static void own115(const WCHAR *drv)
+{
+    HKEY k;
+    if (!perf_key115(drv, KEY_READ | KEY_WRITE, &k)) return;
+    if (rexpf_move(k)) rexsh_trace("LODCTR: a library for later systems, kept from this system's programs", "", 0, 0);
+    RegCloseKey(k);
+}
+
 REXAPI DWORD WINAPI rex_LoadPerfCounterTextStringsW(LPWSTR cmd, BOOL quiet)
 {
     WCHAR file[MAX_PATH], full[MAX_PATH], drv[260], sym[MAX_PATH], hf[MAX_PATH * 2], *ini, *hdr = NULL, *fp; const WCHAR *t, *l; int n, any = 0;
@@ -256,7 +268,11 @@ REXAPI DWORD WINAPI rex_LoadPerfCounterTextStringsW(LPWSTR cmd, BOOL quiet)
     if (RegOpenKeyExA(pl, "009", 0, KEY_READ, &lk) == ERROR_SUCCESS) {
         any = RegQueryValueExA(lk, "Counters", NULL, NULL, NULL, &i) == ERROR_SUCCESS; RegCloseKey(lk);
     }
-    if (!any) { RegCloseKey(pl); return own_tool115("LODCTR.EXE", file); }
+    if (!any) {
+        RegCloseKey(pl); r = own_tool115("LODCTR.EXE", file);
+        if (!r && (ini = load115(full, NULL)) != NULL) { if (key115(ini, "info", "drivername", drv, 260)) own115(drv); HeapFree(GetProcessHeap(), 0, ini); }
+        return r;
+    }
     ini = load115(full, NULL);
     if (!ini) { r = GetLastError(); RegCloseKey(pl); return r ? r : ERROR_FILE_NOT_FOUND; }
     if (!key115(ini, "info", "drivername", drv, 260) || !key115(ini, "info", "symbolfile", sym, MAX_PATH)) r = ERROR_BAD_FORMAT;
@@ -307,6 +323,7 @@ REXAPI DWORD WINAPI rex_LoadPerfCounterTextStringsW(LPWSTR cmd, BOOL quiet)
         }
     }
 out:
+    if (dk && !r && rexpf_move(dk)) rexsh_trace("LODCTR: a library for later systems, kept from this system's programs", "", 0, 0);
     rexsh_trace("LODCTR", "", r, maxo);
     if (dk) RegCloseKey(dk);
     RegCloseKey(pl);
