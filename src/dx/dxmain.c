@@ -15,7 +15,7 @@ static char g_file[MAX_PATH];
 
 void *rx_alloc(DWORD n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n ? n : 1); }
 void rx_free(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
-#ifndef __WATCOMC__
+#if !defined(__WATCOMC__) && !defined(RX_F2I_INLINE)
 int rx_f2i(double v) { int r; __asm__ __volatile__ ("fistpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
 #endif
 

@@ -84,13 +84,13 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("imm32.dll", ""), ("riched20.dll", "RichEditANSIWndProc"), ("msftedit.dll", ""),
              ("ole32.dll", "CoInitializeEx"), ("oleaut32.dll", "VarBstrCat"), ("cabinet.dll", ""), ("sxs.dll", ""), ("msi.dll", ""),
              ("windowscodecs.dll", ""), ("libjpeg.dll", ""), ("libpng.dll", ""), ("libtiff.dll", ""),
-             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", "")]
+             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", ""), ("glu32.dll", "")]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "cabinet.dll", "sxs.dll", "msi.dll",
                 "windowscodecs.dll", "libjpeg.dll", "libpng.dll", "libtiff.dll", "hlink.dll", "rxsetup.dll",
-                "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll"]
+                "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
@@ -290,6 +290,12 @@ def main(argv):
                 continue
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
+        # OPENGL32.DLL is Mesa (MIT), built by tools/mkgl.sh
+        if os.path.exists(os.path.join(rd, "OPENGL32.DLL")):
+            for f, name in (("MESA.TXT", "MESA.TXT"), ("SOURCES.TXT", "GLSRC.TXT")):
+                g = os.path.join(rosrt, "..", "opengl", f)
+                if os.path.exists(g):
+                    shutil.copy(g, os.path.join(rd, name))
         # Windows Installer: REXLDR runs MSI\MSIEXEC.EXE for .msi packages and
         # REXCORE for "msiexec" on systems without one.  A folder of its own:
         # the DLLs it needs are put beside it, ROSRT's stay as shipped

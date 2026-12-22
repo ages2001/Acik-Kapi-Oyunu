@@ -4,6 +4,7 @@
  *
  *   GLTEST          a turning, lit and textured cube with text; frames per second in the title
  *   GLTEST /T FILE  checks (each draws and reads back), one line each into FILE, and ends
+ *   GLTEST /B FILE  milliseconds for a 320 x 240 picture filled in the ways games do it
  *
  * Imports the pixel format functions from GDI32 as games do: started with
  * REXLDR on Windows NT 3.1 they come from REXSHIM (src/shim/shimapi14.c).
@@ -89,6 +90,39 @@ static void tests(void)
     line("a function there is not", wglGetProcAddress("glNoSuchFunction") == NULL, NULL);
     fprintf(g_f, "%d ok, %d failed\n", g_ok, g_bad); fflush(g_f);
 }
+/* one way of filling the window: n layers drawn over each other */
+static void bench(const char *n, int layers, void (*f)(int), int swap)
+{
+    DWORD t0, t; int k = 0, i;
+    glFinish(); t0 = GetTickCount();
+    do { glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); for (i = 0; i < layers; i++) f(i); glFinish(); if (swap) SwapBuffers(g_dc); k++; t = GetTickCount() - t0; } while (t < 3000);
+    fprintf(g_f, "%-44s %7.1f ms, %6.2f million pixels/s\n", n, (double)t / k, layers ? 320.0 * 240 * layers * k / t / 1000 : 0.0); fflush(g_f);
+}
+static P_MT g_mt; static P_AT1 g_at;
+static void f_none(int i) { (void)i; }
+static void f_quad(int i) { quad(0, 0, 200, 200, (float)i); }
+static void f_mt(int i) { float z = (float)i; glBegin(GL_QUADS); glColor3f(1, .9f, .8f); g_mt(0x84C1, .1f, .2f); glTexCoord2f(0, 0); glVertex3f(0, 0, z); glColor3f(.8f, .9f, 1); g_mt(0x84C1, .9f, .2f); glTexCoord2f(4, 0); glVertex3f(200, 0, z); g_mt(0x84C1, .9f, .8f); glTexCoord2f(4, 4); glVertex3f(200, 200, z); g_mt(0x84C1, .1f, .8f); glTexCoord2f(0, 4); glVertex3f(0, 200, z); glEnd(); }
+static void f_small(int i) { int x, y; (void)i; glBegin(GL_TRIANGLES); for (y = 0; y < 200; y += 5) for (x = 0; x < 200; x += 5) { glTexCoord2f(0, 0); glVertex2i(x, y); glTexCoord2f(1, 0); glVertex2i(x + 5, y); glTexCoord2f(0, 1); glVertex2i(x, y + 5); glTexCoord2f(1, 0); glVertex2i(x + 5, y); glTexCoord2f(1, 1); glVertex2i(x + 5, y + 5); glTexCoord2f(0, 1); glVertex2i(x, y + 5); } glEnd(); }
+static void benches(void)
+{
+    static DWORD tex[64 * 64]; GLuint t[2]; int i;
+    for (i = 0; i < 64 * 64; i++) tex[i] = ((i >> 3) + (i >> 9)) & 1 ? 0xFFFFFFFFUL : 0xFF40A060UL;
+    glViewport(0, 0, 320, 240); glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, 200, 0, 200, -100, 100); glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glGenTextures(2, t);
+    for (i = 0; i < 2; i++) { glBindTexture(GL_TEXTURE_2D, t[i]); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, i ? GL_LINEAR : GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, i ? GL_LINEAR : GL_NEAREST); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, i ? 16 : 64, i ? 16 : 64, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV_, tex); }
+    glBindTexture(GL_TEXTURE_2D, t[0]); g_mt = (P_MT)wglGetProcAddress("glMultiTexCoord2f"); g_at = (P_AT1)wglGetProcAddress("glActiveTexture");
+    bench("clear and show", 0, f_none, 1); bench("clear", 0, f_none, 0);
+    glColor3f(1, 0.5f, 0); bench("one colour", 4, f_quad, 0);
+    glEnable(GL_TEXTURE_2D); glColor3f(1, 1, 1); glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE); bench("texture", 4, f_quad, 0);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); glColor3f(1, .9f, .8f); bench("texture x colour", 4, f_quad, 0);
+    glEnable(GL_DEPTH_TEST); bench("texture x colour, depth", 4, f_quad, 0);
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glColor4f(1, 1, 1, .5f); bench("texture x colour, depth, blended", 4, f_quad, 0); glDisable(GL_BLEND);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glColor3f(1, 1, 1); bench("filtered texture, depth", 4, f_quad, 0); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    bench("3200 small textured triangles", 1, f_small, 0);
+    if (g_mt && g_at) {
+        g_at(0x84C1); glBindTexture(GL_TEXTURE_2D, t[1]); glEnable(GL_TEXTURE_2D); g_at(0x84C0); bench("texture x light map x colour, depth", 4, f_mt, 0);
+        glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, .1f); glEnable(GL_FOG); glFogi(GL_FOG_MODE, GL_LINEAR); glFogf(GL_FOG_START, 0); glFogf(GL_FOG_END, 50); bench("the same with alpha test and fog", 4, f_mt, 0); bench("the same, shown", 4, f_mt, 1);
+    }
+}
 static void cube(float a)
 {
     static const float v[8][3] = { { -1, -1, -1 }, { 1, -1, -1 }, { 1, 1, -1 }, { -1, 1, -1 }, { -1, -1, 1 }, { 1, -1, 1 }, { 1, 1, 1 }, { -1, 1, 1 } }; static const int f[6][4] = { { 4, 5, 6, 7 }, { 1, 0, 3, 2 }, { 5, 1, 2, 6 }, { 0, 4, 7, 3 }, { 7, 6, 2, 3 }, { 0, 1, 5, 4 } }; static const float n[6][3] = { { 0, 0, 1 }, { 0, 0, -1 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 } }; int i;
@@ -100,6 +134,7 @@ int WINAPI WinMain(HINSTANCE i, HINSTANCE p, LPSTR cmd, int sh)
 {
     int e, x, y, n = 0; MSG m; static DWORD tex[64 * 64]; GLuint t; DWORD t0; char b[160]; RECT r;
     if (!strncmp(cmd, "/T ", 3)) { g_f = fopen(cmd + 3, "w"); if (!g_f) return 9; e = open_gl(200, 200, 1); sprintf(b, "step %d, error %lu", e, e ? GetLastError() : 0); line("window, pixel format, context", e == 0, b); if (!e) tests(); fclose(g_f); wglMakeCurrent(NULL, NULL); if (g_rc) wglDeleteContext(g_rc); return e || g_bad; }
+    if (!strncmp(cmd, "/B ", 3)) { g_f = fopen(cmd + 3, "w"); if (!g_f) return 9; e = open_gl(320, 240, 1); if (!e) benches(); fclose(g_f); return e; }
     e = open_gl(320, 240, 1); if (e) { sprintf(b, "No OpenGL (step %d, error %lu)", e, GetLastError()); MessageBoxA(NULL, b, "GLTEST", MB_ICONSTOP); return e; }
     for (y = 0; y < 64; y++) for (x = 0; x < 64; x++) tex[y * 64 + x] = ((x / 8 + y / 8) & 1) ? 0xFFFFFFFFUL : 0xFFFF9030UL;
     glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 64, 64, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV_, tex); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);

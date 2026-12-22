@@ -54,7 +54,7 @@
 typedef struct { BYTE dbl, alpha, depth, stencil, accum; } PF;
 static const PF g_pf[] = {
     { 1, 8, 24, 8, 0 },  { 1, 0, 24, 8, 0 },  { 1, 8, 16, 0, 0 }, { 1, 0, 16, 0, 0 },
-    { 1, 8, 32, 8, 0 },  { 1, 8, 24, 8, 16 }, { 1, 8, 0, 0, 0 },
+    { 1, 8, 24, 8, 16 }, { 1, 8, 0, 0, 0 },
     { 0, 8, 24, 8, 0 },  { 0, 0, 24, 8, 0 },  { 0, 8, 16, 0, 0 }, { 0, 0, 16, 0, 0 },
     { 0, 8, 24, 8, 16 }, { 0, 8, 0, 0, 0 }
 };
@@ -127,19 +127,25 @@ WGL BOOL WINAPI wglSetPixelFormat(HDC dc, int i, const PIXELFORMATDESCRIPTOR *p)
 
 /* ---- the picture of a window -------------------------------------------- */
 typedef struct RFB { struct gl_framebuffer base; HWND w; HDC mdc; int front; struct RFB *next; } RFB;
-typedef struct RCTX { struct gl_context gl; int pf; HDC dc, rdc; DWORD tid; } RCTX;
+typedef struct RCTX { struct gl_context gl; int pf; HDC dc, rdc; DWORD tid; void *tri; } RCTX;
 static RFB *g_fb; static RCTX *g_ctx[64];
 static CRITICAL_SECTION g_cs;
+/* rextri.c: triangles through REXDX's rasteriser, and the formats it needs */
+void **rxgl_slot(struct gl_context *g) { return &((RCTX *)g)->tri; }
+void rxt_init(struct gl_context *ctx); void rxt_free(struct gl_context *ctx); void rxt_prim(struct gl_context *ctx);
+gl_format rxt_texformat(struct gl_context *ctx, GLint internal, GLenum format, GLenum type);
+struct gl_renderbuffer *rxt_renderbuffer(struct gl_context *ctx, GLuint name);
+void rxt_window_depth(struct gl_framebuffer *fb, int depth, int stencil);
 
 static struct gl_config *visual(int pf)
 {
-    const PF *f = &g_pf[pf - 1];
-    return _mesa_create_visual(f->dbl, GL_FALSE, 8, 8, 8, f->alpha, f->depth, f->stencil, f->accum, f->accum, f->accum, f->alpha ? f->accum : 0, 0);
+    const PF *f = &g_pf[pf - 1];           /* (a depth buffer always has 24 bits, also for the formats that promise 16) */
+    return _mesa_create_visual(f->dbl, GL_FALSE, 8, 8, 8, f->alpha, f->depth ? 24 : 0, f->stencil, f->accum, f->accum, f->accum, f->alpha ? f->accum : 0, 0);
 }
 static GLboolean color_storage(struct gl_context *ctx, struct gl_renderbuffer *rb, GLenum ifmt, GLuint w, GLuint h)
 {
     struct swrast_renderbuffer *s = swrast_renderbuffer(rb);
-    rb->Format = MESA_FORMAT_ARGB8888; rb->_BaseFormat = GL_RGBA;
+    if (ifmt == GL_RGB) { rb->Format = MESA_FORMAT_XRGB8888; rb->_BaseFormat = GL_RGB; } else { rb->Format = MESA_FORMAT_ARGB8888; rb->_BaseFormat = GL_RGBA; }
     free(s->Buffer); s->Buffer = NULL; s->RowStride = w * 4;
     if (w && h) {
         s->Buffer = calloc(h, w * 4);
@@ -149,12 +155,12 @@ static GLboolean color_storage(struct gl_context *ctx, struct gl_renderbuffer *r
     return GL_TRUE;
 }
 static void color_delete(struct gl_renderbuffer *rb) { free(swrast_renderbuffer(rb)->Buffer); free(rb); }
-static void add_color(struct gl_framebuffer *fb, gl_buffer_index b)
+static void add_color(struct gl_framebuffer *fb, gl_buffer_index b, int alpha)
 {
     struct swrast_renderbuffer *s = CALLOC_STRUCT(swrast_renderbuffer);
     if (!s) return;
     _mesa_init_renderbuffer(&s->Base, 0);
-    s->Base.InternalFormat = GL_RGBA; s->Base.AllocStorage = color_storage; s->Base.Delete = color_delete;
+    s->Base.InternalFormat = alpha ? GL_RGBA : GL_RGB; s->Base.AllocStorage = color_storage; s->Base.Delete = color_delete;
     _mesa_add_renderbuffer(fb, b, &s->Base);
 }
 static void dc_size(HWND w, HDC dc, GLuint *cx, GLuint *cy)
@@ -178,9 +184,10 @@ static RFB *get_fb(HDC dc, int pf)
     f = CALLOC_STRUCT(RFB); v = visual(pf);
     if (!f || !v) { free(f); return NULL; }
     _mesa_initialize_window_framebuffer(&f->base, v);
-    if (g_pf[pf - 1].dbl) add_color(&f->base, BUFFER_BACK_LEFT);
-    add_color(&f->base, BUFFER_FRONT_LEFT);
-    _swrast_add_soft_renderbuffers(&f->base, GL_FALSE, v->haveDepthBuffer, v->haveStencilBuffer, v->haveAccumBuffer, GL_FALSE, GL_FALSE);
+    if (g_pf[pf - 1].dbl) add_color(&f->base, BUFFER_BACK_LEFT, g_pf[pf - 1].alpha);
+    add_color(&f->base, BUFFER_FRONT_LEFT, g_pf[pf - 1].alpha);
+    rxt_window_depth(&f->base, v->haveDepthBuffer, v->haveStencilBuffer);
+    _swrast_add_soft_renderbuffers(&f->base, GL_FALSE, GL_FALSE, GL_FALSE, v->haveAccumBuffer, GL_FALSE, GL_FALSE);
     _mesa_destroy_visual(v);
     f->w = w; f->mdc = w ? NULL : dc; f->next = g_fb; g_fb = f;
     dc_size(w, dc, &cx, &cy);
@@ -236,6 +243,9 @@ static void front_wanted(struct gl_context *ctx, GLenum b)
 static void drv_drawbuf(struct gl_context *ctx, GLenum b) { front_wanted(ctx, b); }
 static void drv_readbuf(struct gl_context *ctx, GLenum b) { front_wanted(ctx, b); }
 
+static void (*g_prim)(struct gl_context *, GLenum);
+static void drv_prim(struct gl_context *ctx, GLenum mode) { rxt_prim(ctx); g_prim(ctx, mode); }
+
 /* ---- contexts ----------------------------------------------------------- */
 static RCTX *new_ctx(int pf, RCTX *share)
 {
@@ -244,15 +254,16 @@ static RCTX *new_ctx(int pf, RCTX *share)
     g = &c->gl; v = visual(pf);
     _mesa_init_driver_functions(&fn);
     fn.GetString = drv_string; fn.UpdateState = drv_state; fn.GetBufferSize = drv_size; fn.Viewport = drv_viewport; fn.Flush = drv_flush;
-    fn.DrawBuffer = drv_drawbuf; fn.ReadBuffer = drv_readbuf;
+    fn.DrawBuffer = drv_drawbuf; fn.ReadBuffer = drv_readbuf; fn.ChooseTextureFormat = rxt_texformat; fn.NewRenderbuffer = rxt_renderbuffer;
     if (!v || !_mesa_initialize_context(g, API_OPENGL, v, share ? &share->gl : NULL, &fn, c)) { if (v) _mesa_destroy_visual(v); free(c); return NULL; }
     _mesa_destroy_visual(v);
     _mesa_enable_sw_extensions(g); _mesa_enable_1_3_extensions(g); _mesa_enable_1_4_extensions(g);
     _mesa_enable_1_5_extensions(g); _mesa_enable_2_0_extensions(g); _mesa_enable_2_1_extensions(g);
     _mesa_meta_init(g);
     if (!_swrast_CreateContext(g) || !_vbo_CreateContext(g) || !_tnl_CreateContext(g) || !_swsetup_CreateContext(g)) { _mesa_free_context_data(g); free(c); return NULL; }
+    rxt_init(g);
     TNL_CONTEXT(g)->Driver.RunPipeline = _tnl_run_pipeline;
-    _swsetup_Wakeup(g);
+    _swsetup_Wakeup(g); g_prim = TNL_CONTEXT(g)->Driver.Render.PrimitiveNotify; TNL_CONTEXT(g)->Driver.Render.PrimitiveNotify = drv_prim;
     c->pf = pf;
     for (i = 0; i < 64; i++) if (!g_ctx[i]) { g_ctx[i] = c; break; }
     if (i == 64) { SetLastError(ERROR_NO_SYSTEM_RESOURCES); return NULL; }
@@ -306,6 +317,7 @@ WGL BOOL WINAPI wglDeleteContext(HGLRC h)
     if (cur() == c) _mesa_make_current(NULL, NULL, NULL);
     for (i = 0; i < 64; i++) if (g_ctx[i] == c) g_ctx[i] = NULL;
     _mesa_meta_free(&c->gl);
+    rxt_free(&c->gl);
     _swsetup_DestroyContext(&c->gl); _tnl_DestroyContext(&c->gl); _vbo_DestroyContext(&c->gl); _swrast_DestroyContext(&c->gl);
     _mesa_free_context_data(&c->gl);
     free(c);
@@ -483,7 +495,6 @@ WGL PROC WINAPI wglGetDefaultProcAddress(LPCSTR n) { return wglGetProcAddress(n)
 HINSTANCE rx_inst; int rx_tracing; static char g_file[MAX_PATH];
 void *rx_alloc(DWORD n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n ? n : 1); }
 void rx_free(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
-int rx_f2i(double v) { int r; __asm__ __volatile__ ("fistpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
 void rx_log(const char *fmt, ...)
 {
     char b[400]; va_list a; HANDLE h; DWORD w, e = GetLastError(); int n;

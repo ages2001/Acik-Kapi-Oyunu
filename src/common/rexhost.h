@@ -61,7 +61,13 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap"
+        "CreateCompatibleBitmap",
+        "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
+        "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
+        "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
+        "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn",
+        "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath",
+        "SetMetaRgn", "RestoreDC"
     };
     static int need = -1; int i;
     if (need < 0) {
@@ -379,7 +385,7 @@ static int rexh_nls(const char *fn)
 {
     typedef int (WINAPI *P)(LCID, LCTYPE, LPWSTR, int);
     static int old = -1;
-    if (rexl_ncmp(fn, "GetLocaleInfoW") && rexl_ncmp(fn, "GetLocaleInfoA")) return 0;
+    if (rexl_ncmp(fn, "GetLocaleInfoW") && rexl_ncmp(fn, "GetLocaleInfoA") && rexl_ncmp(fn, "GetDateFormatW") && rexl_ncmp(fn, "GetTimeFormatW")) return 0;   /* (the last two: shimapi166.c) */
     if (old < 0) {
         P w = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoW"); WCHAR b[16];
         old = !(GetVersion() & 0x80000000UL) && w && w(0x0409, 0x59, b, 16) == 0;
@@ -633,7 +639,7 @@ static int rexh_path31(const char *fn)
         "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA",
         "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA",
         "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA",
-        "WinHelpW", "WinHelpA", "ExtractIconW", "ExtractIconA", "FindExecutableW", "FindExecutableA",
+        "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA",
         "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA",
         "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA", NULL
     };

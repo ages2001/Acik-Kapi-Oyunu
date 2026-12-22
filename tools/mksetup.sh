@@ -4,7 +4,8 @@
 #
 #   tools/mksetup.sh [OUT_DIR]            default: ./SETUP
 #
-# SETUP\REXSETUP.EXE installs RetroExtender itself: the launcher (REXLDR.EXE)
+# SETUP\REXSETUP.EXE installs RetroExtender itself: the launcher (REXLDR.EXE,
+# and REXLDR.COM for command prompts)
 # with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXDX, REXCFG, REXPATCH),
 # DirectWrite (REXDW.DLL), the network DLL (REXNET.DLL) and the fonts
 # (REXFONTS\) for programs that need them, the ReactOS runtime DLLs (ROSRT\),
@@ -19,6 +20,7 @@ OUT="${1:-$HERE/SETUP}"
 PAY="$(mktemp -d)"
 trap 'rm -rf "$PAY"' EXIT
 cp "$HERE/bin/x86/REXLDR.exe"   "$PAY/REXLDR.EXE"
+cp "$HERE/bin/x86/REXLDR.com"   "$PAY/REXLDR.COM"
 cp "$HERE/bin/x86/REXPATCH.exe" "$PAY/REXPATCH.EXE"
 cp "$HERE/bin/x86/REXK.SYS"     "$PAY/REXK.SYS"
 cp "$HERE/bin/x86/REXRUND.exe"  "$PAY/REXRUND.EXE"

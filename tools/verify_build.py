@@ -20,10 +20,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tiercheck  # noqa: E402
 
 X86 = ["REXSHIM.dll", "REXCORE.dll", "REXUNI.dll", "REXDX.dll", "REXPROP.dll",
-       "REXPATCH.exe", "REXLDR.exe", "REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe"]
+       "REXPATCH.exe", "REXLDR.exe", "REXLDR.com", "REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe"]
 X64 = ["REXSHIM.dll", "REXCORE.dll", "REXPROP.dll",
        "REXPATCH.exe", "REXLDR.exe", "REXSETUP.exe", "REXUNINS.exe", "REXCFG.exe"]
 REQUIRED = ["bin/x86/" + f for f in X86] + ["bin/x64/" + f for f in X64]
+SYSTEM = ["bin/x86/REXK.SYS"]       # kernel mode: only that it is there (tools/mkrexk.py checks its imports)
 
 
 def api_list(header, marker):
@@ -45,7 +46,7 @@ UNI_APIS = api_list("include/rexuniapis.h", "REX_UNI_APIS[]")
 NEED = {"REXSHIM.dll": SHIM_APIS, "REXUNI.dll": UNI_APIS}
 
 bad = 0
-for f in REQUIRED:
+for f in REQUIRED + SYSTEM:
     if not os.path.isfile(f):
         print("MISSING:", f)
         bad += 1
@@ -81,7 +82,7 @@ print("loadability: %d x86 binaries checked on %s"
 #    REX provides) or are built for the newer tiers only.
 import glob
 NEEDS_REX = {"VERTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
-             "WS2TEST.exe", "NCTEST.exe"}
+             "WS2TEST.exe", "NCTEST.exe", "GLTEST.exe", "GLCMP.exe"}
 probes = sorted(glob.glob("build/obj/test/*.exe"))
 for f in probes:
     if os.path.basename(f) in NEEDS_REX:
@@ -109,7 +110,7 @@ if pefile and os.path.isfile("tools/osexp/nt31.gz"):
         w = ln.split()
         if w:
             nt31[w[0].upper()] = set(w[1:])
-    for f in ("bin/x86/REXSHIM.dll", "bin/x86/REXCORE.dll", "bin/x86/REXLDR.exe", "bin/x86/REXDX.dll"):
+    for f in ("bin/x86/REXSHIM.dll", "bin/x86/REXCORE.dll", "bin/x86/REXLDR.exe", "bin/x86/REXLDR.com", "bin/x86/REXDX.dll"):
         if not os.path.isfile(f):
             continue
         pe = pefile.PE(f, fast_load=True)
