@@ -770,9 +770,18 @@ static void later_env(void)
         lstrcpyA(v, root); lstrcatA(v, "\\APPDATA");  env_def("APPDATA", v, 1);
         lstrcpyA(v, root); lstrcatA(v, "\\LOCALAPP"); env_def("LOCALAPPDATA", v, 1);
         lstrcpyA(v, root); lstrcatA(v, "\\COMAPP");   env_def("ALLUSERSPROFILE", v, 1); env_def("ProgramData", v, 1);
-    } else {                                          /* 95 with IE 4, 98, NT 4.0: the shell's own folders */
-        if (reg_str(HKEY_CURRENT_USER, SF, "AppData", v)) env_def("APPDATA", v, 0);
-        if (reg_str(HKEY_LOCAL_MACHINE, SF, "Common AppData", v)) env_def("ALLUSERSPROFILE", v, 0);
+    } else {                                          /* 95, 98, ME, NT 4.0: the shell's own folders, else where shimapi10.c (folder4x10) has them */
+        int k;
+        if (reg_str(HKEY_CURRENT_USER, SF, "Desktop", root)) { for (k = lstrlenA(root); k > 3 && root[k - 1] != '\\'; k--) ; if (k > 3) root[k - 1] = 0; else lstrcpyA(root, win); }
+        else lstrcpyA(root, win);
+        if ((ver & 0x80000000UL)) env_def("USERPROFILE", root, 0);
+        if (!reg_str(HKEY_CURRENT_USER, SF, "AppData", v)) { lstrcpyA(v, root); lstrcatA(v, "\\Application Data"); }
+        env_def("APPDATA", v, 1);
+        lstrcpyA(v, root); lstrcatA(v, "\\Local Settings"); CreateDirectoryA(v, NULL); lstrcatA(v, "\\Application Data"); env_def("LOCALAPPDATA", v, 1);
+        if (!reg_str(HKEY_LOCAL_MACHINE, SF, "Common AppData", v)) {
+            lstrcpyA(v, win); lstrcatA(v, (ver & 0x80000000UL) ? "\\All Users" : "\\Profiles\\All Users"); CreateDirectoryA(v, NULL); lstrcatA(v, "\\Application Data");
+        }
+        env_def("ALLUSERSPROFILE", v, 1); env_def("ProgramData", v, 1);
     }
     if (!(ver & 0x80000000UL)) env_def("OS", "Windows_NT", 0);
     GetSystemInfo(&si);
@@ -3502,6 +3511,8 @@ HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_ST
     /* STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) is XP+: older kernels
      * reject the unknown flag; the size is then taken as the commit size */
     if ((fl & 0x10000UL) && LOBYTE(LOWORD(GetVersion())) < 5) fl &= ~0x10000UL;
+    /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
+    if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
     return real(sa, st, fn, p, fl, id ? id : &tid);
 }
 HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)

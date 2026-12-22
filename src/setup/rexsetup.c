@@ -770,6 +770,7 @@ static void patch_image(const char *file)
         int ma, mi;
         rexh_subsys_max(&ma, &mi);
         rexpe_lower_subsystem(file, ma, mi, &ch);
+        if ((GetVersion() & 0x80000000UL) && isdll == 0) rexpe_stack_commit(file, 0x40000UL);
     }
     /* NT 3.x: one language per resource (its resource search gives up on some directories
      * with many languages - the ReactOS runtime DLLs carry 35) */

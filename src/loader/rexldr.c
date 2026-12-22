@@ -425,6 +425,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
         }
         rexh_subsys_max(&ma, &mi);          /* e.g. 5.01 -> 5.00 on 2000 */
         rc = rexpe_lower_subsystem(dst, ma, mi, &ch);
+        if ((GetVersion() & 0x80000000UL) && rexpe_is_dll(dst) != 1) rexpe_stack_commit(dst, 0x40000UL);
         ldr_trace("REXLDR patched", dst, GetVersion(), (DWORD)((ma << 24) | (mi << 16) | ((rc & 0xFF) << 8) | (ch & 0xFF)));
         if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4)
             rexpe_one_language(dst, GetUserDefaultLangID(), &ch);      /* NT 3.x resource search, see rexpe.c */

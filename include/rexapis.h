@@ -940,6 +940,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
     /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */
     "CommDlgExtendedError",
+    /* batch 242: HeapFree of nothing and NTDLL functions on Windows 9x */
+    "HeapFree", "RtlInitString", "RtlCompareString", "RtlEqualString", "RtlLengthSid", "NtQuerySystemTime", "NtClose", "NtWaitForSingleObject", "NtDelayExecution", "NtCreateSection", "NtReadFile", "NtWriteFile", "NtFsControlFile", "NtCancelIoFile", "RtlInitializeResource", "RtlDeleteResource", "RtlAcquireResourceExclusive", "RtlAcquireResourceShared", "RtlReleaseResource",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

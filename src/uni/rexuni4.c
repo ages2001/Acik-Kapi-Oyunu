@@ -182,7 +182,7 @@ U DWORD WINAPI rexu_GetLogicalDriveStringsW(DWORD n, LPWSTR buf)
     char a[256]; DWORD r = GetLogicalDriveStringsA(sizeof a, a), i;
     if (!r || r > sizeof a) return r;
     if (!buf || n <= r) return r + 1;
-    for (i = 0; i <= r; i++) buf[i] = (WCHAR)(unsigned char)a[i];   /* "C:\" is ASCII */
+    for (i = 0; i <= r; i++) buf[i] = (WCHAR)(unsigned char)(a[i] >= 'a' && a[i] <= 'z' ? a[i] - 32 : a[i]);   /* "c:\" here, "C:\" on NT */
     return r;
 }
 

@@ -387,6 +387,10 @@ static int rexh_cs9x(const char *fn)
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
+/* Windows 9x: HeapFree(heap, 0, NULL) is an access violation there, handled at
+ * great cost and with a risk (shimapi242.c) */
+static int rexh_heap9x(const char *fn) { return (GetVersion() & 0x80000000UL) && !rexl_ncmp(fn, "HeapFree"); }
+
 /* SHGetFileInfo answers with the shell's image list, which the common
  * controls REX puts beside programs cannot read (shimapi241.c): where the
  * system's COMCTL32 has no InitCommonControlsEx (95, NT 4.0) */
@@ -856,6 +860,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_cs9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_heap9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_sysil(fn)) return 1;
     /* an API set the host lacks: the functions of the DLL behind it */
     { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }

@@ -438,7 +438,9 @@ static int nt3x41(void)
 /* Windows NT 4.0 - XP read no PNG image of an icon (Vista): their
  * LoadImage / LoadIcon fail for an icon with PNG images only, and REXSHIM's
  * reading is tried then.  Windows 9x reads no 32-bit image either (measured
- * on Windows 95: Notepad++ 8.9.9.1, "LoadIcon() function return null"). */
+ * on Windows 95: Notepad++ 8.9.9.1, "LoadIcon() function return null"), nor
+ * a bitmap resource with a V4 / V5 header (the common controls' standard
+ * toolbar pictures: 7-Zip's parent folder button was empty). */
 static int prevista41(void)
 {
     DWORD v = GetVersion();
@@ -461,7 +463,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
     P f = (P)host41("USER32.DLL", "LoadImageA");
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
-        if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
+        if (!r && prevista41() && (t == IMAGE_ICON || t == IMAGE_CURSOR || (GetVersion() & 0x80000000UL)) && (hi || (fl & 0x10))) r = load41(hi, n, t, cx, cy, fl);
         if (!r && t == IMAGE_ICON && !(fl & 0x10)) r = sysico41(hi, n, cx, cy);
         return r;
     }
@@ -479,7 +481,7 @@ REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int
     char a[MAX_PATH * 2];
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
-        if (r || !prevista41() || (t != IMAGE_ICON && t != IMAGE_CURSOR) || (!hi && !(fl & 0x10))) return r;
+        if (r || !prevista41() || (t != IMAGE_ICON && t != IMAGE_CURSOR && !(GetVersion() & 0x80000000UL)) || (!hi && !(fl & 0x10))) return r;
     }
     if ((ULONG_PTR)n >> 16) {
         if (!WideCharToMultiByte(CP_ACP, 0, n, -1, a, sizeof a, NULL, NULL)) a[0] = 0;
