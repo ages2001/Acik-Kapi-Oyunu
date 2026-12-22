@@ -60,10 +60,21 @@ static void data_onelang(BYTE *r, DWORD n)                  /* r: the resource d
 #undef RN_
 #undef RE_
 }
+/* the file a name means: as the system looks for it, and on NT 3.1's FAT by its
+ * short name (measured: "C:\Program Files\...\TRANSLAT\ESEN\MSB1ESEN.DLL"
+ * was not found, its type library not registered, and the setup of Office 2007
+ * took back all it had installed) */
+static int data_path_w(LPCWSTR name, WCHAR *full)
+{
+    char a[MAX_PATH], sh[MAX_PATH * 2]; WCHAR *fp;
+    if (SearchPathW(NULL, name, L".dll", MAX_PATH, full, &fp)) return 1;
+    return WideCharToMultiByte(CP_ACP, 0, name, -1, a, MAX_PATH, NULL, NULL) && (has_dir_a(a) ? lfn_a(a, sh) : lfn_search_a(a, sh)) &&
+           GetFileAttributesA(sh) != 0xFFFFFFFFUL && MultiByteToWideChar(CP_ACP, 0, sh, -1, full, MAX_PATH);
+}
 static HMODULE data_load_w(LPCWSTR name)
 {
-    WCHAR full[MAX_PATH], *fp; HANDLE f, m; const BYTE *v = NULL, *s; BYTE *b = NULL; DWORD n, pe, opt, dd, soi, soh, ns, i, rr = 0, rs = 0, e = ERROR_BAD_EXE_FORMAT; int k, ok = 0;
-    if (!SearchPathW(NULL, name, L".dll", MAX_PATH, full, &fp)) { SetLastError(ERROR_FILE_NOT_FOUND); return NULL; }
+    WCHAR full[MAX_PATH]; HANDLE f, m; const BYTE *v = NULL, *s; BYTE *b = NULL; DWORD n, pe, opt, dd, soi, soh, ns, i, rr = 0, rs = 0, e = ERROR_BAD_EXE_FORMAT; int k, ok = 0;
+    if (!data_path_w(name, full)) { SetLastError(ERROR_FILE_NOT_FOUND); return NULL; }
     f = CreateFileW(full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) f = CreateFileW(full, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return NULL;
