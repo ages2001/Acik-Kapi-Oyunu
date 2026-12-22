@@ -9,8 +9,10 @@
  * the program writes, what GDI draws (a brush, BLACKNESS, WHITENESS, DSTINVERT,
  * SetPixel), GetDIBits in the own format, in 24 and in 32 bits, SetDIBits, BitBlt
  * between the two with four raster operations and within one, a new colour
- * table; at the end whether the process heap is whole.  Pixels as sums (Adler-32)
- * or as bytes: the text of two systems can be compared.
+ * table; at the end whether the process heap is whole.  Then the same calls under
+ * a clip region of many rectangles, for sections of every depth, with a moved
+ * origin as well.  Pixels as sums (Adler-32) or as bytes: the text of two systems
+ * can be compared.
  *
  * With PALTEST_SHIM in the environment the functions are REXSHIM.DLL's (Wine:
  * REX_TEST_NODIBSEC=1 as well), else the ones the program was bound to.
@@ -43,10 +45,13 @@ typedef UINT (WINAPI *P_ST)(HDC, UINT, UINT, const RGBQUAD *);
 typedef int (WINAPI *P_SB)(HDC, HBITMAP, UINT, UINT, const void *, const BITMAPINFO *, UINT);
 typedef COLORREF (WINAPI *P_SP)(HDC, int, int, COLORREF);
 typedef int (WINAPI *P_FR)(HDC, const RECT *, HBRUSH);
+typedef int (WINAPI *P_SR)(HDC, HRGN);
+typedef int (WINAPI *P_SS)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
+typedef BOOL (WINAPI *P_VO)(HDC, int, int, POINT *);
 static P_BB p_BitBlt; static P_CC p_CreateCompatibleDC; static P_CD p_CreateDIBSection; static P_CB p_CreateSolidBrush;
 static P_DD p_DeleteDC; static P_DO p_DeleteObject; static P_GF p_GdiFlush; static P_GT p_GetDIBColorTable; static P_GB p_GetDIBits;
 static P_GO p_GetObjectA; static P_GP p_GetPixel; static P_PB p_PatBlt; static P_SO p_SelectObject; static P_ST p_SetDIBColorTable;
-static P_SB p_SetDIBits; static P_SP p_SetPixel; static P_FR p_FillRect;
+static P_SB p_SetDIBits; static P_SP p_SetPixel; static P_FR p_FillRect; static P_SR p_SelectClipRgn; static P_SS p_StretchDIBits; static P_VO p_SetViewportOrgEx;
 static HMODULE shim; static FILE *out;
 
 static FARPROC pick(const char *name, FARPROC own) { FARPROC p = shim ? GetProcAddress(shim, name) : NULL; return p ? p : own; }
@@ -58,6 +63,7 @@ static void bindall(void)
     PICK(P_DD, DeleteDC); PICK(P_DO, DeleteObject); PICK(P_GF, GdiFlush); PICK(P_GT, GetDIBColorTable); PICK(P_GB, GetDIBits);
     PICK(P_GO, GetObjectA); PICK(P_GP, GetPixel); PICK(P_PB, PatBlt); PICK(P_SO, SelectObject); PICK(P_ST, SetDIBColorTable);
     PICK(P_SB, SetDIBits); PICK(P_SP, SetPixel); PICK(P_FR, FillRect);
+    PICK(P_SR, SelectClipRgn); PICK(P_SS, StretchDIBits); PICK(P_VO, SetViewportOrgEx);
 }
 static DWORD sum(const void *v, int n)
 {
@@ -130,13 +136,48 @@ static void depth(int bpp, int nc)
     fprintf(out, "new colours %d %08lx\n", n, sum(buf, W * 3 * H));
     p_SelectObject(m2, o2); p_DeleteObject(b); p_DeleteObject(b2); p_DeleteDC(m); p_DeleteDC(m2); ReleaseDC(NULL, sc);
 }
+/* the drawing calls that need no GDI, inside a stepped ring (made of rectangles: each
+ * system has its own idea of an ellipse) */
+static void region(int bpp)
+{
+    void *v = NULL, *v2 = NULL; static DWORD pic[40 * 20]; BITMAPINFO bi; BYTE *q; int st = (W * bpp + 31) / 32 * 4, i, o; RECT r; HBRUSH br; HRGN a, b0; HGDIOBJ s1, s2;
+    HDC sc = GetDC(NULL), m = p_CreateCompatibleDC(NULL), m2 = p_CreateCompatibleDC(NULL);
+    HBITMAP b = p_CreateDIBSection(sc, head(H, bpp, 0), DIB_RGB_COLORS, &v, NULL, 0), b2 = p_CreateDIBSection(sc, head(-H, bpp, 0), DIB_RGB_COLORS, &v2, NULL, 0);
+    fprintf(out, "== %d bits in a region: %s\n", bpp, b && b2 ? "two sections" : "NO SECTION");
+    if (!b || !b2) return;
+    q = (BYTE *)v2; for (i = 0; i < st * H; i++) ((BYTE *)v)[i] = (BYTE)(i * 11 + 5);
+    for (i = 0; i < 40 * 20; i++) pic[i] = (DWORD)i * 7919UL & 0xFFFFFFUL;
+    if (bpp == 16) for (i = 0; i < st * H / 2; i++) ((WORD *)v)[i] &= 0x7FFF;
+    if (bpp == 32) for (i = 0; i < W * H; i++) ((DWORD *)v)[i] &= 0xFFFFFFUL;
+    a = CreateRectRgn(4, 12, 140, 20);
+    for (i = 0; i < 4; i++) { b0 = CreateRectRgn(10 + i * 9, 9 - i * 3, 134 - i * 11, 23 + i * 2); CombineRgn(a, a, b0, RGN_OR); DeleteObject(b0); }
+    b0 = CreateRectRgn(45, 8, 99, 21); CombineRgn(a, a, b0, RGN_DIFF); DeleteObject(b0);
+    s1 = p_SelectObject(m, b); s2 = p_SelectObject(m2, b2);
+    for (o = 0; o < 2; o++) {
+        if (o) p_SetViewportOrgEx(m2, 9, 3, NULL);
+        fprintf(out, "origin %d: region kind %d, box", o, p_SelectClipRgn(m2, a)); GetRgnBox(a, &r); fprintf(out, " %ld,%ld-%ld,%ld\n", r.left, r.top, r.right, r.bottom);
+        br = p_CreateSolidBrush(bpp <= 8 ? RGB(47, 94, 213) : RGB(0x20, 0x90, 0xF8)); SetRect(&r, 0, 0, 90, 32); p_FillRect(m2, &r, br); p_DeleteObject(br); p_GdiFlush(); fprintf(out, "fill %08lx\n", sum(q, st * H));
+        p_PatBlt(m2, 60, 0, 40, 32, DSTINVERT); p_GdiFlush(); fprintf(out, "invert %08lx\n", sum(q, st * H));
+        p_BitBlt(m2, 20, 2, 110, 28, m, 7, 1, SRCCOPY); p_GdiFlush(); fprintf(out, "copy %08lx\n", sum(q, st * H));
+        p_BitBlt(m2, 5, 5, 50, 22, m, 60, 4, SRCINVERT); p_BitBlt(m2, 70, 0, 80, 32, m, 0, 0, SRCAND); p_BitBlt(m2, 30, 10, 80, 20, m, 9, 9, SRCPAINT); p_GdiFlush(); fprintf(out, "xor, and, or %08lx\n", sum(q, st * H));
+        if (bpp > 8) {
+            ZeroMemory(&bi, sizeof bi); bi.bmiHeader.biSize = 40; bi.bmiHeader.biWidth = 40; bi.bmiHeader.biHeight = -20; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+            i = p_StretchDIBits(m2, 80, 6, 40, 20, 0, 0, 40, 20, pic, &bi, DIB_RGB_COLORS, SRCCOPY); p_GdiFlush(); fprintf(out, "stretchdibits %d %08lx\n", i, sum(q, st * H));
+        }
+    }
+    p_SelectClipRgn(m2, NULL); p_SetViewportOrgEx(m2, 0, 0, NULL); p_BitBlt(m2, 0, 0, 20, 10, m, 0, 0, SRCCOPY); p_GdiFlush(); fprintf(out, "without a region %08lx\n", sum(q, st * H));
+    p_SelectObject(m, s1); p_SelectObject(m2, s2); p_DeleteObject(b); p_DeleteObject(b2); p_DeleteDC(m); p_DeleteDC(m2); DeleteObject(a); ReleaseDC(NULL, sc);
+}
 int main(int argc, char **argv)
 {
+    static const int e[] = { 32, 24, 16, 8, 4 };
     static const int d[] = { 8, 24, 8, 0, 4, 0, 1, 0, 8, 256 }; int k;
     out = argc > 1 ? fopen(argv[1], "w") : stdout;
     if (!out) return 1;
     bindall();
     for (k = 0; k < 10; k += 2) { depth(d[k], d[k + 1]); fprintf(out, "heap %s\n", HeapValidate(GetProcessHeap(), 0, NULL) ? "whole" : "DAMAGED"); fflush(out); }
+    for (k = 0; k < 5; k++) region(e[k]);
+    fprintf(out, "heap %s\n", HeapValidate(GetProcessHeap(), 0, NULL) ? "whole" : "DAMAGED");
     if (argc > 1) fclose(out);
     return 0;
 }

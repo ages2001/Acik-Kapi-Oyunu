@@ -278,13 +278,15 @@ REXAPI BOOL WINAPI rex_GetPhysicallyInstalledSystemMemory(ULONGLONG *kb)
 }
 REXAPI UINT WINAPI rex_GetSystemWindowsDirectoryW(LPWSTR b, UINT n) { return GetWindowsDirectoryW(b, n); }
 
-/* QueueUserAPC: the native APC, as kernel32 itself queues it */
+/* QueueUserAPC: the native APC, as kernel32 itself queues it; NT 3.1 has none: shimapi153.c */
+int rexsh_apc_queue(PAPCFUNC fn, HANDLE th, ULONG_PTR data);
 REXAPI DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data)
 {
     typedef DWORD (WINAPI *P)(PAPCFUNC, HANDLE, ULONG_PTR);
     typedef LONG (WINAPI *PN)(HANDLE, PVOID, PVOID, PVOID, PVOID);
     P h = (P)K32("QueueUserAPC");
-    PN n = (PN)host12("NTDLL.DLL", "NtQueueApcThread");
+    PN n = (PN)host12("NTDLL.DLL", "NtQueueApcThread"); int e = rexsh_apc_queue(fn, th, data);
+    if (e >= 0) return (DWORD)e;
     if (h) return h(fn, th, data);
     if (n && n(th, (PVOID)fn, (PVOID)data, NULL, NULL) >= 0) return 1;
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -582,6 +584,11 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     if (m->fMask & MIIM_SUBMENU_) m->hSubMenu = sub;
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_)) {
         if (st & MF_SEPARATOR) { m->cch = 0; if (m->dwTypeData) m->dwTypeData[0] = 0; }
+        else if (own && (m->fMask & MIIM_STRING_)) {      /* an owner-drawn item's text is still there (shimapi88.c) */
+            WCHAR t[256]; UINT i;
+            rexsh_mi_get(h, sub, sub ? 0 : GetMenuItemID(h, pos), NULL, NULL, NULL, t, 256);
+            if (m->dwTypeData && m->cch) { for (i = 0; i + 1 < m->cch && t[i]; i++) m->dwTypeData[i] = t[i]; m->dwTypeData[i] = 0; m->cch = i; } else m->cch = (UINT)lstrlenW(t);
+        }
         else if (m->dwTypeData && m->cch) m->cch = (UINT)GetMenuStringW(h, (UINT)pos, m->dwTypeData, (int)m->cch, MF_BYPOSITION);
         else { WCHAR t[256]; m->cch = (UINT)GetMenuStringW(h, (UINT)pos, t, 256, MF_BYPOSITION); }
     }
@@ -598,7 +605,7 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_FTYPE_)) {
         RX12_MII cur; WCHAR t[256];
         memset(&cur, 0, sizeof cur);
-        cur.cbSize = sizeof cur; cur.fMask = MIIM_STATE_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_TYPE_ | 0x20;
+        cur.cbSize = sizeof cur; cur.fMask = MIIM_STATE_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_TYPE_ | MIIM_STRING_ | 0x20;
         cur.dwTypeData = t; cur.cch = 256;
         if (!rex_GetMenuItemInfoW(h, item, bypos, &cur)) return FALSE;
         if (m->fMask & (MIIM_TYPE_ | MIIM_FTYPE_)) cur.fType = m->fType;
@@ -1252,12 +1259,13 @@ REXAPI BOOL WINAPI rex_TrackMouseEvent(RX12_TME *t)
     }
     return TRUE;
 }
+DWORD rexsh_msgwait(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl);          /* shimapi153.c */
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
 {
     typedef DWORD (WINAPI *P)(DWORD, const HANDLE *, DWORD, DWORD, DWORD);
     P x = (P)U32("MsgWaitForMultipleObjectsEx");
     if (x) return x(n, h, ms, wake, fl);
-    return MsgWaitForMultipleObjects(n, (HANDLE *)h, (fl & 1) != 0 /* MWMO_WAITALL */, ms, wake);
+    return rexsh_msgwait(n, h, ms, wake, fl);
 }
 /* ---- "\\.\DISPLAY1" ---------------------------------------------------------
  * GetMonitorInfo names a monitor's device "\\.\DISPLAY<n>", and a program

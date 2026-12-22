@@ -27,7 +27,9 @@
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
-    { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 | FX_NT35 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    /* the waits that let calls queued to the thread through, where QueueUserAPC is REXSHIM's (shimapi153.c) */
+    { "WaitForSingleObjectEx", FX_NT31 | FX_NT35 }, { "SleepEx", FX_NT31 | FX_NT35 },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },

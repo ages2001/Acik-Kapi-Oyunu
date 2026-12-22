@@ -851,11 +851,11 @@ static DWORD pathname11(LPCWSTR s, LPWSTR l, DWORD n, int shortnames)
 REXAPI DWORD WINAPI rex_GetLongPathNameW(LPCWSTR s, LPWSTR l, DWORD n) { return pathname11(s, l, n, 0); }
 DWORD rexsh_pathname11(LPCWSTR s, LPWSTR l, DWORD n, int shortnames) { return pathname11(s, l, n, shortnames); }
 
+DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL alert);               /* shimapi153.c */
 REXAPI DWORD WINAPI rex_SignalObjectAndWait(HANDLE sig, HANDLE w, DWORD ms, BOOL alertable)
 {
-    (void)alertable;
     if (!SetEvent(sig) && !ReleaseMutex(sig) && !ReleaseSemaphore(sig, 1, NULL)) return WAIT_FAILED;
-    return WaitForSingleObject(w, ms);
+    return alertable ? rex_WaitForSingleObjectEx(w, ms, TRUE) : WaitForSingleObject(w, ms);
 }
 
 REXAPI LPVOID WINAPI rex_VirtualAllocEx(HANDLE p, LPVOID a, SIZE_T n, DWORD t, DWORD pr)

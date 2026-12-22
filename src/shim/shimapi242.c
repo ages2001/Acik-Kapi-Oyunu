@@ -101,9 +101,10 @@ static DWORD ms242(const LARGE_INTEGER *t)                  /* NULL: for ever; b
     v = (v + 9999) / 10000;
     return v >= (LONGLONG)0xFFFFFFFEUL ? 0xFFFFFFFEUL : (DWORD)v;
 }
+DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL alert);               /* shimapi153.c */
 REXAPI NTST WINAPI rex_NtWaitForSingleObject(HANDLE h, BOOLEAN alert, const LARGE_INTEGER *t)
 {
-    DWORD r = WaitForSingleObjectEx(h, ms242(t), alert);
+    DWORD r = rex_WaitForSingleObjectEx(h, ms242(t), alert);
     if (r == WAIT_FAILED) return st242(GetLastError());
     return r == WAIT_TIMEOUT ? ST_TIMEOUT : r == WAIT_IO_COMPLETION ? ST_ALERTED : (NTST)r;
 }

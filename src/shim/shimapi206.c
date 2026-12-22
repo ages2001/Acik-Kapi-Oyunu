@@ -507,11 +507,12 @@ static DWORD ms206(const LARGE_INTEGER *t)
     d = (-d + 9999) / 10000;
     return d >= 0x7FFFFFFF ? 0x7FFFFFFFUL : (DWORD)d;
 }
+DWORD WINAPI rex_SleepEx(DWORD ms, BOOL alert);                                       /* shimapi153.c */
 REXAPI LONG WINAPI rex_NtDelayExecution(BOOLEAN alert, const LARGE_INTEGER *t)
 {
     typedef LONG (WINAPI *P)(BOOLEAN, const LARGE_INTEGER *); P f = (P)nt206("NtDelayExecution");
     if (f) return f(alert, t);
-    return SleepEx(ms206(t), alert) ? 0xC0 : S_OK206;                                /* STATUS_USER_APC */
+    return rex_SleepEx(ms206(t), alert) ? 0xC0 : S_OK206;                                /* STATUS_USER_APC */
 }
 
 /* ---- tokens ------------------------------------------------------------------------------------- */

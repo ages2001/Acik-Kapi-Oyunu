@@ -66,6 +66,7 @@ REXAPI BOOL WINAPI rex_PathIsDirectoryEmptyA(LPCSTR p)
 /* NtSignalAndWaitForSingleObject: signal (event, mutex or semaphore), then
  * wait - the two steps apart, not as one, where the kernel cannot do it.
  * The time-out is NT's: 100 ns units, negative = relative, NULL = none. */
+DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL alert);               /* shimapi153.c */
 REXAPI LONG WINAPI rex_NtSignalAndWaitForSingleObject(HANDLE sig, HANDLE w, BOOLEAN alertable, PLARGE_INTEGER t)
 {
     DWORD ms = INFINITE, r;
@@ -77,7 +78,7 @@ REXAPI LONG WINAPI rex_NtSignalAndWaitForSingleObject(HANDLE sig, HANDLE w, BOOL
     }
     if (!SetEvent(sig) && !ReleaseMutex(sig) && !ReleaseSemaphore(sig, 1, NULL))
         return (LONG)0xC0000008L;                                    /* STATUS_INVALID_HANDLE */
-    r = WaitForSingleObjectEx(w, ms, alertable);
+    r = rex_WaitForSingleObjectEx(w, ms, alertable);
     if (r == WAIT_OBJECT_0) return 0;
     if (r == WAIT_ABANDONED) return 0x80L;                           /* STATUS_ABANDONED_WAIT_0 */
     if (r == WAIT_TIMEOUT) return 0x102L;                            /* STATUS_TIMEOUT */

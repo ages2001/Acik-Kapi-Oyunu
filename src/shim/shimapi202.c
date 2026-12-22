@@ -31,7 +31,8 @@ static DWORD all202(DWORD r, DWORD n)
 }
 REXAPI DWORD WINAPI rex_WaitForMultipleObjects(DWORD n, const HANDLE *h, BOOL all, DWORD ms)
 { DWORD r = WaitForMultipleObjects(n, h, all, ms); return all ? all202(r, n) : r; }
+int rexsh_apc_wait(DWORD n, const HANDLE *h, BOOL all, DWORD ms, DWORD *r);        /* shimapi153.c: calls queued to this thread */
 REXAPI DWORD WINAPI rex_WaitForMultipleObjectsEx(DWORD n, const HANDLE *h, BOOL all, DWORD ms, BOOL alert)
-{ DWORD r = WaitForMultipleObjectsEx(n, h, all, ms, alert); return all ? all202(r, n) : r; }
+{ DWORD r; if (alert && rexsh_apc_wait(n, h, all, ms, &r)) return r; r = WaitForMultipleObjectsEx(n, h, all, ms, alert); return all ? all202(r, n) : r; }
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjects(DWORD n, LPHANDLE h, BOOL all, DWORD ms, DWORD mask)
 { DWORD r = MsgWaitForMultipleObjects(n, h, all, ms, mask); return all ? all202(r, n + 1) : r; }        /* (n: the message queue) */

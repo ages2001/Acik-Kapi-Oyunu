@@ -22,6 +22,7 @@ void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their 
 void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
 void rexsh_fls_thread(void);  /* shimapi208.c: what a thread kept in fibre-local storage goes to its callbacks */
 void rexsh_desc_thread(void); /* ... and its name */
+void rexsh_apc_thread(void);  /* shimapi153.c: ... and the calls queued to it */
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
@@ -37,6 +38,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     } else if (reason == DLL_THREAD_DETACH) {
         rexsh_fls_thread();
         rexsh_desc_thread();
+        rexsh_apc_thread();
     } else if (reason == DLL_PROCESS_DETACH) {
         rexsh_job_exit();
         rexsh_tray_exit();

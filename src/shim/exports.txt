@@ -4364,6 +4364,12 @@ RtlDeleteResource                        rex_RtlDeleteResource
 RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
 RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
+# shimapi158.c: the later flags of SetWindowPos
+SetWindowPos                             rex_SetWindowPos
+DeferWindowPos                           rex_DeferWindowPos
+# shimapi153.c: waits that let calls queued to a thread through
+SleepEx                                  rex_SleepEx
+WaitForSingleObjectEx                    rex_WaitForSingleObjectEx
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -562,11 +562,8 @@ static int start183(SK *k, OP *o, int snd, DWORD *n)          /* called with the
     if (n) *n = m;
     return e ? err183(e) : 0;
 }
-static int hasapc183(void)
-{
-    return GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC") != NULL ||
-           GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueueApcThread") != NULL;
-}
+int rexsh_has_apc(void);                                    /* shimapi153.c */
+static int hasapc183(void) { return rexsh_has_apc(); }
 int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov)            /* CancelIo, CancelIoEx: 1 = it is a socket and had something */
 {
     SK *k; int hit = 0;
@@ -1014,12 +1011,14 @@ REXAPI int WINAPI rex_WSAEnumNetworkEvents(SOCK s, HANDLE e, long *ne)
     unlock();
     return k ? 0 : err183(E_NOTSOCK);
 }
+int rexsh_apc_wait(DWORD n, const HANDLE *h, BOOL all, DWORD ms, DWORD *r);
 REXAPI DWORD WINAPI rex_WSAWaitForMultipleEvents(DWORD n, const HANDLE *e, BOOL all, DWORD ms, BOOL alert)
 {
     typedef DWORD (WINAPI *P)(DWORD, const HANDLE *, BOOL, DWORD, BOOL);
     typedef DWORD (WINAPI *PW)(DWORD, const HANDLE *, BOOL, DWORD, BOOL);
     P h = (P)ws2_183("WSAWaitForMultipleEvents"); PW w; DWORD r;
     if (h) return h(n, e, all, ms, alert);
+    if (alert && rexsh_apc_wait(n, e, all, ms, &r)) { if (r == WAIT_FAILED) err183(E_INVAL); return r; }      /* shimapi153.c */
     w = (PW)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "WaitForMultipleObjectsEx");
     r = alert && w ? w(n, e, all, ms, TRUE) : WaitForMultipleObjects(n, e, all, ms);
     if (r == WAIT_FAILED) err183(E_INVAL);

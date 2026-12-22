@@ -213,13 +213,14 @@ REXAPI BOOL WINAPI rex_RtlQueryUnbiasedInterruptTime(PULONGLONG t) { if (!t) ret
 /* ---- overlapped results with a time limit (Windows 8) ------------------------------- */
 #define PEND200 0x103UL                                  /* STATUS_PENDING */
 BOOL WINAPI rex_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL wait);       /* shimapi30.c */
+DWORD WINAPI rex_WaitForSingleObjectEx(HANDLE h, DWORD ms, BOOL alert);               /* shimapi153.c */
 REXAPI BOOL WINAPI rex_GetOverlappedResultEx(HANDLE h, LPOVERLAPPED ov, LPDWORD n, DWORD ms, BOOL alertable)
 {
     if (!ov || !n) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (*(volatile ULONG_PTR *)&ov->Internal == PEND200) {
         DWORD r;
         if (!ms) { SetLastError(ERROR_IO_INCOMPLETE); return FALSE; }
-        r = WaitForSingleObjectEx(ov->hEvent ? (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) : h, ms, alertable);
+        r = rex_WaitForSingleObjectEx(ov->hEvent ? (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) : h, ms, alertable);
         if (r == WAIT_FAILED) return FALSE;
         if (r != WAIT_OBJECT_0) { SetLastError(r); return FALSE; }             /* WAIT_TIMEOUT, WAIT_IO_COMPLETION */
     }
