@@ -11,10 +11,10 @@ import java.util.zip.*;
  * JCON1 - what every Java can do in a console program (class file level 1.1, Java 1.1.8 to 21).
  * by ages2001 - RetroExtender test program, GPL-2.0
  *
- * java JCON1 [OUT.TXT]  : one line for each check, the same lines into OUT.TXT (UTF-8)
+ * java JCON1 [OUT.TXT [PART]]  : one line for each check, the same lines into OUT.TXT (UTF-8); only the checks with PART in their name
  */
 public class JCON1 implements Serializable {
-    static int ok, bad;
+    static int ok, bad; static String part = "";
     static PrintWriter log;
     static File dir;
     static void say(String s) { System.out.println(s); System.out.flush(); if (log != null) { log.println(s); log.flush(); } }
@@ -24,6 +24,7 @@ public class JCON1 implements Serializable {
         T(String n) { this.n = n; }
         abstract Object run() throws Throwable;
         void go() {
+            if (n.indexOf(part) < 0) return;
             Object r; boolean g = true; long t0 = System.currentTimeMillis();
             try { r = run(); } catch (Throwable e) { g = false; r = e; if (log != null) e.printStackTrace(log); }
             if (g) ok++; else bad++;
@@ -63,6 +64,7 @@ public class JCON1 implements Serializable {
 
     public static void main(final String[] arg) throws Exception {
         if (arg.length > 0) log = new PrintWriter(new OutputStreamWriter(new FileOutputStream(arg[0]), "UTF8"));
+        if (arg.length > 1) part = arg[1];
         new T("java") { Object run() { return P("java.version") + " " + P("java.vendor") + " " + P("java.vm.name") + " " + P("java.vm.info") + " " + P("java.class.version"); } }.go();
         new T("system") { Object run() { return P("os.name") + " " + P("os.version") + " " + P("os.arch") + " " + P("sun.os.patch.level"); } }.go();
         new T("user") { Object run() { return P("user.name") + " " + P("user.home") + " " + P("user.dir") + " " + P("java.io.tmpdir"); } }.go();

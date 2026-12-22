@@ -261,6 +261,15 @@ static SK *get(SOCK s)              /* also one that was made without us */
     if (HF(PI_GSO, H_getsockopt)(s, 0xFFFF, 0x1008 /* SO_TYPE */, (char *)&t, &n)) return NULL;
     return fresh(s, 2, t, t == 1 ? 6 : t == 2 ? 17 : 0);
 }
+/* recv on a datagram socket that is not connected: Winsock 1.1 of NT 3.1
+ * answers WSAENOTCONN (measured), Winsock 2 gives the next datagram */
+static int recv183(SOCK r, char *b, int n, int fl)
+{
+    int k = HF(PI_RCV, H_recv)(r, b, n, fl), t = 0, l = sizeof t;
+    if (k >= 0 || gete183() != E_NOTCONN) return k;
+    if (HF(PI_GSO, H_getsockopt)(r, 0xFFFF, 0x1008 /* SO_TYPE */, (char *)&t, &l) || t != 2) return err183(E_NOTCONN);
+    return HF(PI_RCF, H_recvfrom)(r, b, n, fl, NULL, NULL);
+}
 static int isconn(SK *k)            /* also when connect() finished behind our back */
 {
     BYTE a[32]; int n = sizeof a;
@@ -388,7 +397,7 @@ static int step183(SK *k, OP *o, int ev, int e)
         for (;;) {
             while (o->i < o->nb && o->off >= o->b[o->i].len) { o->i++; o->off = 0; }
             if (o->i >= o->nb) break;
-            r = HF(PI_RCV, H_recv)(k->real, o->b[o->i].buf + o->off, (int)(o->b[o->i].len - o->off), (int)(o->fl & 7));
+            r = recv183(k->real, o->b[o->i].buf + o->off, (int)(o->b[o->i].len - o->off), (int)(o->fl & 7));
             if (r < 0) {
                 n = gete183();
                 if (n == E_WOULDBLOCK) {
@@ -783,7 +792,7 @@ REXAPI int WINAPI rex_recv(SOCK s, char *b, int n, int fl)
             r = wait183(v.r, 0, v.rto ? v.rto : INFINITE);
             if (r <= 0) { if (tot) return tot; return r ? r : err183(E_TIMEDOUT); }
         }
-        r = HF(PI_RCV, H_recv)(v.r, b + tot, n - tot, fl);
+        r = recv183(v.r, b + tot, n - tot, fl);
         if (r < 0) {
             if (!v.nb && v.as && gete183() == E_WOULDBLOCK) continue;
             return tot ? tot : r;
