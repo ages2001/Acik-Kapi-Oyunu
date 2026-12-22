@@ -341,6 +341,11 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
                 for (q = im; q && *q && nl < 24 && nr < 124; q += lstrlenA(q) + 1) {
                     if (lstrlenA(q) >= 64) continue;
+                    /* API sets a program ships are forwarders to KERNEL32 and
+                     * UCRTBASE, whose names their imports get (below and in
+                     * rexpe.c): NT 3.1 loads none of them (Firefox 115 from its
+                     * installer: "failed to initialize properly (0xc000007b)") */
+                    if (!rexl_strnicmp(q, "api-ms-", 7) || !rexl_strnicmp(q, "ext-ms-", 7)) continue;
                     for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
                     if (f < nl) continue;
                     if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl]))) {
@@ -541,6 +546,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
         if (sxs && vcrt_sxs(want)) continue;
         rex_path_join(dir, want, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;         /* the program's own copy */
+        { char sh[16]; if (lfn83(dir, want, sh)) continue; }         /* ... with a long name on an 8.3 drive (Firefox's vcruntime140.dll) */
         m = GetModuleHandleA(want);
         if (!m) m = rexh_probe_load(want, 1);
         if (m) {                                                       /* the system has it */
