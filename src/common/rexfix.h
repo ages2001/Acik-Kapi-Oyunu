@@ -22,10 +22,24 @@
 #define FX_NT3   (FX_NT31 | FX_NT35 | FX_NT351)
 #define FX_OLDNT (FX_NT3 | FX_NT4)
 #define FX_9X    (FX_W95 | FX_W98)
+#define FX_PRE2K (FX_OLDNT | FX_9X)
+#define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
     { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
+     * no such function or a name without code (shimapi172.c) */
+    { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
+    /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
+    { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
+    { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
+    /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
+    { "SearchPathW", FX_ALLNT }, { "SearchPathA", FX_ALLNT },
+    /* names too long, buffers too small (shimapi212.c) */
+    { "AddAtomA", FX_NT31 | FX_NT35 }, { "AddAtomW", FX_NT31 | FX_NT35 }, { "FindAtomA", FX_NT31 | FX_NT35 }, { "FindAtomW", FX_NT31 | FX_NT35 },
+    { "GlobalAddAtomA", FX_NT31 | FX_NT35 }, { "GlobalAddAtomW", FX_NT31 | FX_NT35 }, { "GlobalFindAtomA", FX_NT31 | FX_NT35 }, { "GlobalFindAtomW", FX_NT31 | FX_NT35 },
+    { "GetAtomNameA", FX_NT31 | FX_NT35 }, { "GetAtomNameW", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameA", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameW", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
 static int rexfix_system(void)

@@ -1561,6 +1561,35 @@ int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
     return REXPE_OK;
 }
 
+/* Windows 95 / 98 / ME commit the pages of a stack one by one, when the page
+ * below is touched for the first time.  Its exception dispatcher cannot do
+ * that for itself: an exception raised with less room left in the page than
+ * the dispatcher needs ends the program ("invalid page fault in KERNEL32.DLL
+ * at bff858cd", measured on Windows 95 with Notepad++ 8.9.9.1 in a new
+ * thread).  A program built today has one page to begin with and raises
+ * exceptions all the time.  So more of its stack is there from the start,
+ * for the first thread and for every thread created without a size. */
+int rexpe_stack_commit(const char *path, unsigned long min)
+{
+    PEV v; int rc; u32 *res, *com; FILE *of;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    if (v.is64) { pe_close(&v); return REXPE_ERR_NOTFOUND; }
+    res = (u32 *)(v.opt + 72); com = (u32 *)(v.opt + 76);
+    if (min > *res / 2) min = *res / 2;
+    min &= ~0xFFFUL;
+    if (*com < min) {
+        *com = (u32)min;
+        of = fopen(path, "r+b");
+        if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
+        fseek(of, (long)((u8 *)com - v.base), SEEK_SET);
+        fwrite(com, 4, 1, of);
+        fclose(of);
+    }
+    pe_close(&v);
+    return REXPE_OK;
+}
+
 /* NT 3.1's LdrFindResource_U tries a list of languages (the one asked for, its primary, 0,
  * 0x400, 0x800, the thread's, the defaults, 0x409, "the first") with a binary search per
  * language.  When a search runs out of entries on its "lower half" side instead of ending on
@@ -1881,6 +1910,39 @@ int rexpe_has_tls(const char *path)
     return has;
 }
 
+/* Windows 95 loads a DLL with a TLS directory only together with the program:
+ * LoadLibrary fails with ERROR_DLL_INIT_FAILED before the DLL's entry point is
+ * called (KERNEL32 of 95 RTM, bff95e3b: a directory, and the module was not
+ * there at process start).  REXCORE looks after the storage itself, called by
+ * the entry stub (rexpe_tls_entry), so on 9x the directory's address moves
+ * from the VirtualAddress field to the Size field, which that loader does not
+ * read.  Bit 31: no code of the DLL uses thread-local storage at all (no
+ * access to fs:[2Ch]) - every DLL built by GCC has a directory, for its
+ * callbacks - and it needs none of the 64 TlsAlloc indexes. */
+int rexpe_tls_hide(const char *path)
+{
+    PEV v; int rc, i, uses = 0; u32 k, a;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    rc = REXPE_ERR_NOTFOUND;
+    if (v.is64 || v.nrva <= 9 || !v.dd[9].VirtualAddress) goto done;
+    for (i = 0; i < v.nsec && !uses; i++) {
+        SECH *s = &v.sec[i]; const u8 *p; u32 len = s->SizeOfRawData;
+        if (!(s->Characteristics & (0x20000000UL | SCN_CODE)) || !len) continue;
+        if (rva2off(&v, s->VirtualAddress) < 0) continue;      /* (reads the section) */
+        if (s->VirtualSize && s->VirtualSize < len) len = s->VirtualSize;
+        p = v.base + s->PointerToRawData;
+        for (k = 0; k + 7 <= len; k++)
+            if (p[k] == 0x64 && ((p[k + 1] == 0xA1 && p[k + 2] == 0x2C && !p[k + 3] && !p[k + 4] && !p[k + 5]) ||
+                                 (p[k + 1] == 0x8B && (p[k + 2] & 0xC7) == 0x05 && p[k + 3] == 0x2C && !p[k + 4] && !p[k + 5] && !p[k + 6]))) { uses = 1; break; }
+    }
+    a = v.dd[9].VirtualAddress;
+    v.dd[9].Size = a | (uses ? 0 : 0x80000000UL); v.dd[9].VirtualAddress = 0;
+    rc = pe_writeback(&v, path);
+done:
+    pe_close(&v);
+    return rc;
+}
 /* A DLL with thread-local storage that is loaded at run time: systems older
  * than Windows Vista give it no TLS index (its _tls_index stays 0 and its
  * code then uses another module's block).  REXCORE assigns one - but has to

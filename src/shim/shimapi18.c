@@ -538,11 +538,43 @@ REXAPI DWORD WINAPI rex_GetGlyphOutlineA(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRI
 
 /* Is `name` one of this file's functions that must replace the system's own
  * on this host?  (rexh_takeover() in rexhost.h mirrors this for install time.) */
+/* GetFontData for the tables of OpenType's layout.  Uniscribe asks for GSUB,
+ * GPOS and GDEF at every piece of text it shapes and keeps them only when they
+ * are there.  A font of 1993 has none, and on NT 3.x every question goes to
+ * CSRSS and back (measured on NT 3.1 while a product key was typed into the
+ * setup of Office 2007: 27 000 changes of address space a second, minutes for
+ * 25 letters in RichEdit).  That a font has no such table is remembered by its
+ * handle until it is deleted. */
+#define NOTAB18 32
+static struct { HGDIOBJ f; DWORD none; } g_nt[NOTAB18]; static int g_ntn;
+static DWORD layout18(DWORD tag) { return tag == 0x42555347UL ? 1 : tag == 0x534F5047UL ? 2 : tag == 0x46454447UL ? 4 : 0; }      /* 'GSUB', 'GPOS', 'GDEF' */
+REXAPI DWORD WINAPI rex_GetFontData(HDC dc, DWORD tag, DWORD off, LPVOID buf, DWORD n)
+{
+    typedef DWORD (WINAPI *PFD)(HDC, DWORD, DWORD, LPVOID, DWORD);
+    static PFD h; DWORD b = layout18(tag), r; HGDIOBJ f = NULL; int i;
+    if (!h) h = (PFD)p18("GetFontData");
+    if (!h) return RX_GDI_ERROR;
+    if (b && (f = GetCurrentObject(dc, OBJ_FONT)) != NULL)
+        for (i = 0; i < NOTAB18; i++) if (g_nt[i].f == f && (g_nt[i].none & b)) return RX_GDI_ERROR;
+    r = h(dc, tag, off, buf, n);
+    if (f && r == RX_GDI_ERROR && !off && !buf) {
+        lock18();
+        for (i = 0; i < NOTAB18 && g_nt[i].f != f; i++) ;
+        if (i == NOTAB18) { i = g_ntn; g_ntn = (g_ntn + 1) % NOTAB18; g_nt[i].none = 0; g_nt[i].f = f; }
+        g_nt[i].none |= b;
+        unlock18();
+    }
+    return r;
+}
+void rexsh_font_gone(HGDIOBJ o)                          /* DeleteObject (shimapi17.c): its number may come back as another font */
+{ int i; for (i = 0; i < NOTAB18; i++) if (g_nt[i].f == o) { g_nt[i].none = 0; g_nt[i].f = NULL; } }
+
 int rexsh_glyph_override(const char *name)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return !rexl_ncmp(name, "GetGlyphOutlineA");       /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(name, "ExtTextOutW") || !rexl_ncmp(name, "ExtTextOutA"))) return 1;   /* NT 4.0: ETO_PDY only */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(name, "GetGlyphOutlineW") || !rexl_ncmp(name, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) == 3 && !rexl_ncmp(name, "GetFontData")) return 1;       /* CSRSS asked once for a table that is not there */
     return 0;
 }

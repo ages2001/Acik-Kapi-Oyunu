@@ -13,11 +13,13 @@
 
 HRESULT rx_ddraw_com(const GUID *id, void **o);                     /* ddraw.c */
 HRESULT rx_clipper_com(const GUID *id, void **o);
-HRESULT rx_dsound_com(const GUID *id, void **o);                    /* dsound.c */
+HRESULT rx_dsound_com(int v8, const GUID *id, void **o);            /* dsound.c */
 HRESULT rx_dinput_com(int v8, const GUID *id, void **o);            /* dinput.c */
 HRESULT rx_dplay_com(const GUID *id, void **o);                     /* dplay.c */
 HRESULT rx_dplobby_com(const GUID *id, void **o);
 HRESULT rx_dmusic_com(const GUID *id, void **o);
+static HRESULT ds7(const GUID *id, void **o) { return rx_dsound_com(0, id, o); }
+static HRESULT ds8(const GUID *id, void **o) { return rx_dsound_com(1, id, o); }
 static HRESULT di7(const GUID *id, void **o) { return rx_dinput_com(0, id, o); }
 static HRESULT di8(const GUID *id, void **o) { return rx_dinput_com(1, id, o); }
 
@@ -44,8 +46,8 @@ static CLS g_cls[] = {
     { f_vt, { 0xD7B70EE0, 0x4340, 0x11CF, { 0xB0, 0x63, 0x00, 0x20, 0xAF, 0xC2, 0xCD, 0x35 } }, rx_ddraw_com },        /* CLSID_DirectDraw */
     { f_vt, { 0x3C305196, 0x50DB, 0x11D3, { 0x9C, 0xFE, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5 } }, rx_ddraw_com },        /* CLSID_DirectDraw7 */
     { f_vt, { 0x593817A0, 0x7DB3, 0x11CF, { 0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56 } }, rx_clipper_com },      /* CLSID_DirectDrawClipper */
-    { f_vt, { 0x47D4D946, 0x62E8, 0x11CF, { 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, rx_dsound_com },       /* CLSID_DirectSound */
-    { f_vt, { 0x3901CC3F, 0x84B5, 0x4FA4, { 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B } }, rx_dsound_com },       /* CLSID_DirectSound8 */
+    { f_vt, { 0x47D4D946, 0x62E8, 0x11CF, { 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, ds7 },                 /* CLSID_DirectSound */
+    { f_vt, { 0x3901CC3F, 0x84B5, 0x4FA4, { 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B } }, ds8 },                 /* CLSID_DirectSound8 */
     { f_vt, { 0x25E609E0, 0xB259, 0x11CF, { 0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, di7 },                 /* CLSID_DirectInput */
     { f_vt, { 0x25E609E4, 0xB259, 0x11CF, { 0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 } }, di8 },                 /* CLSID_DirectInput8 */
     { f_vt, { 0xD1EB6D20, 0x8923, 0x11D0, { 0x9D, 0x97, 0x00, 0xA0, 0xC9, 0x0A, 0x43, 0xCB } }, rx_dplay_com },        /* CLSID_DirectPlay */
