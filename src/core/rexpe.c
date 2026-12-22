@@ -278,6 +278,25 @@ void rexpe_set_keeptail(int on) { g_keeptail = on; }
 static u32 g_newbase;
 static int pe_move(PEV *v, u32 newbase);
 void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
+static u32 g_maximage;
+void rexpe_set_maximage(unsigned long n) { g_maximage = (u32)n; }
+/* NT 3.1's kernel takes no image of more than 256 MB (MiVerifyImageHeader:
+ * SizeOfImage above 10000000h is STATUS_INVALID_IMAGE_FORMAT; read in
+ * NTOSKRNL, measured with Chrome 159's CHROME.DLL, 259 MB).  An image that has
+ * just been given an address of its own needs its relocation table no more: it
+ * goes, when it is what stands last, and REX's section takes its place. */
+static void pe_slim(PEV *v)
+{
+    SECH *l = &v->sec[v->nsec - 1]; int i;
+    if (!g_maximage || v->is64 || *(u32 *)(v->opt + v->sizeofimage_off) <= g_maximage || v->nsec < 2 || v->nrva <= 5) return;
+    if (!v->dd[5].VirtualAddress || l->VirtualAddress != v->dd[5].VirtualAddress || l->VirtualAddress >= g_maximage) return;
+    for (i = 0; i < v->nsec - 1; i++) if (v->sec[i].VirtualAddress > l->VirtualAddress) return;
+    *(u32 *)(v->opt + v->sizeofimage_off) = l->VirtualAddress;
+    memset(l, 0, sizeof *l);
+    v->nsec--; v->headers_end -= (u32)sizeof *l; v->fh->NumberOfSections = (u16)v->nsec;
+    v->dd[5].VirtualAddress = v->dd[5].Size = 0;
+    v->fh->Characteristics |= 0x0001;                          /* IMAGE_FILE_RELOCS_STRIPPED */
+}
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 static void (*g_note)(const char *, const char *);
@@ -657,7 +676,7 @@ static void split_writable(PEV *v, int q, u32 lo, u32 hi)
 
 static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 rva_k32, u32 rva_ph,
                         REXSTOLEN *st, int ns, const int *dfirst, const int *dlast,
-                        const signed char *rento, const u32 *rva_ren,
+                        const short *rento, const u32 *rva_ren,
                         const unsigned char *allstolen,
                         const rexpe_group *groups, int ngroups, const u32 *rva_dll,
                         int npre, const unsigned char *preskip, u32 (*rva_pre)[3],
@@ -925,12 +944,12 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     u32 rva_dll[16];
     REXSTOLEN *st = NULL; int cap = 4096, ns = 0, s;
     unsigned char *allstolen = NULL;   /* per descriptor: no keeper left   */
-    signed char *rento = NULL;         /* per descriptor: rename target    */
+    short *rento = NULL;               /* per descriptor: rename target    */
     int *dfirst = NULL, *dlast = NULL; /* per descriptor: its range of st[] */
-    u32 rva_k32 = 0, descpos, rva_ren[128]; int nrn = 0;
+    u32 rva_k32 = 0, descpos, rva_ren[256]; int nrn = 0;
     u32 rva_pre[16][3];                 /* per preload: dll name, INT, IAT   */
     unsigned char preskip[16]; int r0, npreuse = 0;
-    long dlyfld[64]; int dlyren[64], ndly = 0, dlyva = 0;   /* delay-import renames */
+    long dlyfld[128]; int dlyren[128], ndly = 0; u8 dlyva[128];   /* delay-import renames (Chrome 159 delay-loads 58 DLLs) */
     long dlyoo[128]; const char *dlyon[128]; int ndlyo = 0;  /* delay ordinals -> names */
     unsigned char dlyov[128];
     PEBSITE *pebs = NULL; int npeb = 0; u32 rva_pebslot[3] = { 0, 0, 0 };
@@ -941,14 +960,14 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (nrenamed) *nrenamed = 0;
     if (ngroups > 16) ngroups = 16;
     gbuild(groups, ngroups);
-    if (nren > 128) nren = 128;
+    if (nren > 256) nren = 256;
     if (npre > 16) npre = 16;
     if (npre < 0 || !pre) npre = 0;
     memset(preskip, 0, sizeof preskip);
     rc = pe_open(infile, &v, err, errsz);
     if (rc != REXPE_OK) return rc;
     pe_grow(&v);
-    if (g_newbase) pe_move(&v, g_newbase);           /* (one that cannot be moved stays where it is) */
+    if (g_newbase && pe_move(&v, g_newbase) == REXPE_OK) pe_slim(&v);           /* (one that cannot be moved stays where it is) */
     tsz = v.is64 ? 8u : 4u;
     impdir_rva = v.dd[DDIR_IMPORT].VirtualAddress;
     if (!impdir_rva) { pe_close(&v); seterr(err,errsz,"no import directory"); return REXPE_ERR_NOIMPORT; }
@@ -959,7 +978,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
 
     st = (REXSTOLEN *)calloc(cap, sizeof *st);
     allstolen = (unsigned char *)calloc((size_t)ndesc + 1, 1);
-    rento = (signed char *)malloc((size_t)ndesc + 1);
+    rento = (short *)malloc(((size_t)ndesc + 1) * sizeof *rento);
     dfirst = (int *)calloc((size_t)ndesc + 1, sizeof(int));
     dlast  = (int *)calloc((size_t)ndesc + 1, sizeof(int));
     if (!st || !allstolen || !rento || !dfirst || !dlast) {
@@ -972,7 +991,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         rento[i] = -1;
         if (dn < 0) continue;
         for (r = 0; r < nren; r++)
-            if (iwild((const char *)(v.base + dn), ren[r][0])) { rento[i] = (signed char)r; nrn++; break; }
+            if (iwild((const char *)(v.base + dn), ren[r][0])) { rento[i] = (short)r; nrn++; break; }
     }
     /* a preload the image already imports needs no extra descriptor */
     for (i = 0; i < ndesc; i++) {
@@ -1030,7 +1049,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (nren && v.nrva > 13 && v.dd[13].VirtualAddress) {
         long dofs = rva2off(&v, v.dd[13].VirtualAddress); int k2;
         u64 ib = v.is64 ? *(u64 *)(v.opt + 24) : (u64)*(u32 *)(v.opt + 28);
-        for (k2 = 0; dofs >= 0 && k2 < 256 && ndly < 64; k2++) {
+        for (k2 = 0; dofs >= 0 && k2 < 256 && ndly < 128; k2++) {
             u32 *dd = (u32 *)(v.base + dofs + (long)k2 * 32);
             u32 nrva; long dn; int r;
             if ((long)((u8 *)dd - v.base) + 32 > v.size) break;
@@ -1043,7 +1062,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
             for (r = 0; r < nren; r++)
                 if (iwild((const char *)(v.base + dn), ren[r][0])) {
                     dlyfld[ndly] = (long)((u8 *)&dd[1] - v.base); dlyren[ndly] = r;
-                    if (!(dd[0] & 1)) dlyva |= 1 << (ndly & 31);
+                    dlyva[ndly] = (u8)!(dd[0] & 1);
                     ndly++; nrn++; break;
                 }
         }
@@ -1220,7 +1239,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     { int q; u64 ib = v.is64 ? *(u64 *)(v.opt + 24) : (u64)*(u32 *)(v.opt + 28);
       for (q = 0; q < ndly; q++) {
           u32 nv = rva_ren[dlyren[q]];
-          if (q < 32 && (dlyva >> q) & 1) nv = (u32)(ib + nv);    /* VC6-style VA descriptor */
+          if (dlyva[q]) nv = (u32)(ib + nv);                /* VC6-style VA descriptor */
           *(u32 *)(v.base + dlyfld[q]) = nv;
       } }
     blob_align(&bl, 2);
@@ -1409,7 +1428,7 @@ place:
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;
         if (v.nrva > DDIR_BOUND) { v.dd[DDIR_BOUND].VirtualAddress = 0; v.dd[DDIR_BOUND].Size = 0; }
-        if (newreloc_rva) { v.dd[5].VirtualAddress = newreloc_rva; v.dd[5].Size = newreloc_sz; }
+        if (newreloc_rva && !(v.fh->Characteristics & 0x0001)) { v.dd[5].VirtualAddress = newreloc_rva; v.dd[5].Size = newreloc_sz; }
         *(u32 *)(v.opt + v.sizeofimage_off) = alignup(secVA + bl.len, v.secalign);
 
         rc = pe_put(&v, infile, outfile, secRaw, bl.p, bl.len, rawsz);

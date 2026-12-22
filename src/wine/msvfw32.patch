@@ -1,0 +1,217 @@
+msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32, LGPL 2.1 or later
+
+* msvideo_main.c: after the codecs that are installed come the ones in this DLL (msvfw32_media.c).
+* drawdib.c: the pictures go to the screen dithered (msvfw32_screen.c), from plain memory; the colours
+  of a picture of 8 bits may change from one to the next, and by DrawDibChangePalette; DDF_DONTDRAW.
+
+--- a/drawdib.c
++++ b/drawdib.c
+@@ -29,6 +29,7 @@
+ #include "wingdi.h"
+ #include "winuser.h"
+ #include "vfw.h"
++#include "msvfw32_media.h"
+ 
+ #include "wine/debug.h"
+ 
+@@ -45,9 +46,6 @@
+     BOOL                begun;		/* DrawDibBegin has been called */
+     LPBITMAPINFOHEADER  lpbiOut;	/* Output format */
+     HIC                 hic;		/* HIC for decompression */
+-    HDC                 hMemDC;		/* DC for buffering */
+-    HBITMAP             hOldDib;	/* Original Dib */
+-    HBITMAP             hDib;		/* DibSection */
+     LPVOID              lpvbits;	/* Buffer for holding decompressed dib */
+     HDRAWDIB            hSelf;
+     struct tagWINE_HDD* next;
+@@ -144,19 +142,6 @@
+ 
+     whdd->begun = FALSE;
+ 
+-    /*if (whdd->lpvbits)
+-      free(whdd->lpvbuf);*/
+-
+-    if (whdd->hMemDC) 
+-    {
+-        SelectObject(whdd->hMemDC, whdd->hOldDib);
+-        DeleteDC(whdd->hMemDC);
+-        whdd->hMemDC = 0;
+-    }
+-
+-    if (whdd->hDib) DeleteObject(whdd->hDib);
+-    whdd->hDib = 0;
+-
+     if (whdd->hic) 
+     {
+         ICDecompressEnd(whdd->hic);
+@@ -164,6 +149,7 @@
+         whdd->hic = 0;
+     }
+ 
++    free(whdd->lpvbits);
+     whdd->lpvbits = NULL;
+ 
+     return ret;
+@@ -205,7 +191,7 @@
+     {
+         DWORD size = 0;
+ 
+-        whdd->hic = ICOpen(ICTYPE_VIDEO, lpbi->biCompression, ICMODE_DECOMPRESS);
++        whdd->hic = ICLocate(ICTYPE_VIDEO, lpbi->biCompression, lpbi, NULL, ICMODE_DECOMPRESS);
+         if (!whdd->hic) 
+         {
+             WARN("Could not open IC. biCompression == 0x%08lx\n", lpbi->biCompression);
+@@ -246,7 +232,7 @@
+         DWORD dwSize;
+         /* No compression */
+         TRACE("Not compressed!\n");
+-        if (lpbi->biHeight <= 0)
++        if (lpbi->biHeight <= 0 || lpbi->biWidth <= 0)
+         {
+             /* we don't draw inverted DIBs */
+             TRACE("detected inverted DIB\n");
+@@ -260,23 +246,13 @@
+         }
+     }
+ 
+-    if (ret) 
++    /* RetroExtender: plain memory (a DIB section, and a copy through a memory DC, in Wine 11.0) */
++    if (ret)
+     {
+-        /*whdd->lpvbuf = malloc(whdd->lpbiOut->biSizeImage);*/
++        const BITMAPINFOHEADER *out = whdd->lpbiOut;
+ 
+-        whdd->hMemDC = CreateCompatibleDC(hdc);
+-        TRACE("Creating: %ld, %p\n", whdd->lpbiOut->biSize, whdd->lpvbits);
+-        whdd->hDib = CreateDIBSection(whdd->hMemDC, (BITMAPINFO *)whdd->lpbiOut, DIB_RGB_COLORS, &(whdd->lpvbits), 0, 0);
+-        if (whdd->hDib) 
+-        {
+-            TRACE("Created: %p,%p\n", whdd->hDib, whdd->lpvbits);
+-        }
+-        else
+-        {
++        if (!(whdd->lpvbits = calloc(1, max(((out->biWidth * out->biBitCount + 31) / 32) * 4 * abs(out->biHeight), out->biSizeImage) + 16)))
+             ret = FALSE;
+-            TRACE("Error: %ld\n", GetLastError());
+-        }
+-        whdd->hOldDib = SelectObject(whdd->hMemDC, whdd->hDib);
+     }
+ 
+     if (ret) 
+@@ -295,6 +271,7 @@
+     {
+         if (whdd->hic)
+             ICClose(whdd->hic);
++        whdd->hic = 0;
+         free(whdd->lpbiOut);
+         whdd->lpbiOut = NULL;
+     }
+@@ -366,7 +343,7 @@
+     if (dxSrc == -1 && dySrc == -1)
+     {
+         dxSrc = lpbi->biWidth;
+-        dySrc = lpbi->biHeight;
++        dySrc = abs(lpbi->biHeight);
+     }
+     /* If destination dimensions are not specified derive them from source */
+     if (dxDst == -1 && dyDst == -1)
+@@ -391,8 +368,10 @@
+         else
+         {
+             /* BI_RGB: lpbi->biSizeImage isn't reliable */
+-            DWORD biSizeImage = ((lpbi->biWidth * lpbi->biBitCount + 31) / 32) * 4 * lpbi->biHeight;
++            DWORD biSizeImage = ((lpbi->biWidth * lpbi->biBitCount + 31) / 32) * 4 * abs(lpbi->biHeight);
+             memcpy(whdd->lpvbits, lpBits, biSizeImage);
++            /* (its colours may be others than last time) */
++            memcpy((BYTE *)whdd->lpbiOut + whdd->lpbiOut->biSize, (BYTE *)lpbi + lpbi->biSize, num_colours(lpbi) * sizeof(RGBQUAD));
+         }
+     }
+     if (!(wFlags & DDF_DONTDRAW) && whdd->hpal)
+@@ -403,7 +382,9 @@
+          SelectPalette(hdc, whdd->hpal, FALSE);
+     }
+ 
+-    ret = StretchBlt(whdd->hdc, xDst, yDst, dxDst, dyDst, whdd->hMemDC, xSrc, ySrc, dxSrc, dySrc, SRCCOPY);
++    if (wFlags & DDF_DONTDRAW)
++        return TRUE;
++    ret = rxv_draw(whdd->hdc ? whdd->hdc : hdc, xDst, yDst, dxDst, dyDst, (BITMAPINFO *)whdd->lpbiOut, whdd->lpvbits, xSrc, ySrc, dxSrc, dySrc);
+     TRACE("Painting %dx%d at %d,%d from %dx%d at %d,%d -> %d\n",
+           dxDst, dyDst, xDst, yDst, dxSrc, dySrc, xSrc, ySrc, ret);
+ 
+@@ -431,7 +412,22 @@
+  */
+ BOOL VFWAPI DrawDibChangePalette(HDRAWDIB hdd, int iStart, int iLen, LPPALETTEENTRY lppe)
+ {
+-    FIXME("(%p, 0x%08x, 0x%08x, %p), stub\n", hdd, iStart, iLen, lppe);
++    WINE_HDD *whdd = MSVIDEO_GetHddPtr(hdd);
++    RGBQUAD *colours;
++    int i;
++
++    TRACE("(%p, %d, %d, %p)\n", hdd, iStart, iLen, lppe);
++
++    if (!whdd || !whdd->begun || !lppe || iStart < 0 || whdd->lpbiOut->biBitCount > 8)
++        return FALSE;
++
++    colours = (RGBQUAD *)((BYTE *)whdd->lpbiOut + whdd->lpbiOut->biSize);
++    for (i = 0; i < iLen && iStart + i < num_colours(whdd->lpbiOut); ++i)
++    {
++        colours[iStart + i].rgbRed = lppe[i].peRed;
++        colours[iStart + i].rgbGreen = lppe[i].peGreen;
++        colours[iStart + i].rgbBlue = lppe[i].peBlue;
++    }
+     return TRUE;
+ }
+ 
+--- a/msvideo_main.c
++++ b/msvideo_main.c
+@@ -40,6 +40,7 @@
+ #include "commdlg.h"
+ #include "vfw.h"
+ #include "msvideo_private.h"
++#include "msvfw32_media.h"
+ #include "wine/debug.h"
+ #include "wine/list.h"
+ 
+@@ -290,6 +291,7 @@
+             info->fccHandler = ret_handler;
+             MultiByteToWideChar(CP_ACP, 0, buf, -1, info->szDriver, ARRAY_SIZE(info->szDriver));
+             TRACE("Returning codec %s, driver %s.\n", debugstr_a(name_buf), debugstr_a(buf));
++            RegCloseKey(key);
+             return TRUE;
+         }
+         RegCloseKey(key);
+@@ -322,6 +324,16 @@
+             return TRUE;
+     }
+ 
++    /* RetroExtender: the codecs in this DLL come after the ones that are installed */
++    for (i = 0; (!type || !compare_fourcc(type, ICTYPE_VIDEO)) && rxv_codec(i, &ret_handler); ++i)
++    {
++        if (compare_fourcc(handler, ret_handler) && handler != count++) continue;
++        info->fccType = ICTYPE_VIDEO;
++        info->fccHandler = ret_handler;
++        lstrcpyW(info->szDriver, L"msvfw32.dll");
++        return TRUE;
++    }
++
+     info->fccType = type;
+     info->fccHandler = handler;
+     WARN("No driver found for codec %s.%s.\n", debugstr_fourcc(type), debugstr_fourcc(handler));
+@@ -495,7 +507,17 @@
+ 
+         hdrv = OpenDriver(codecname, drv32W, (LPARAM)&icopen);
+         if (!hdrv)
++        {
++            DWORD i, handler;
++            DRIVERPROC proc;
++
++            for (i = 0; !compare_fourcc(fccType, ICTYPE_VIDEO) && (proc = rxv_codec(i, &handler)); ++i)
++            {
++                if (!compare_fourcc(fccHandler, handler))
++                    return ICOpenFunction(fccType, fccHandler, wMode, proc);
++            }
+             return 0;
++        }
+     }
+ 
+     if (!(whic = malloc(sizeof(*whic))))

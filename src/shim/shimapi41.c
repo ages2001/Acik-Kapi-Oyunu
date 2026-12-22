@@ -29,6 +29,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWORD init, const void *bits, const BITMAPINFO *bi, UINT use);       /* shimapi17.c: pictures are mixed on a display of few colours */
 
 #define REXAPI
 
@@ -152,7 +153,7 @@ static HICON build41(const BYTE *dib, DWORD size, BOOL icon, int hx, int hy, int
     memset(&out, 0, sizeof out);
     out.biSize = sizeof out; out.biWidth = cx; out.biHeight = cy; out.biPlanes = 1; out.biBitCount = 24;
     dc = GetDC(NULL);
-    bc = CreateDIBitmap(dc, &out, CBM_INIT, col, (const BITMAPINFO *)&out, DIB_RGB_COLORS);
+    bc = rex_CreateDIBitmap(dc, &out, CBM_INIT, col, (const BITMAPINFO *)&out, DIB_RGB_COLORS);
     ReleaseDC(NULL, dc);
     bm = CreateBitmap(cx, cy, 1, 1, msk);
     HeapFree(GetProcessHeap(), 0, col); HeapFree(GetProcessHeap(), 0, msk);
@@ -249,7 +250,7 @@ static HANDLE bmpfile41(const BYTE *d, DWORD n, UINT fl)
         }
     }
     dc = GetDC(NULL);
-    r = CreateDIBitmap(dc, bh, CBM_INIT, d + off, (const BITMAPINFO *)bh, DIB_RGB_COLORS);
+    r = rex_CreateDIBitmap(dc, bh, CBM_INIT, d + off, (const BITMAPINFO *)bh, DIB_RGB_COLORS);
     ReleaseDC(NULL, dc);
     return r;
 }
@@ -337,7 +338,7 @@ static HANDLE bmpres41(HINSTANCE hi, LPCSTR nm, UINT fl)
             for (y = 0; y < ah; y++) for (x = 0; x < w; x++) memmove(out + s3 * y + 3 * x, out + dst * y + 4 * x, 3);
             nh.biSizeImage = s3 * (DWORD)ah;
         }
-        r = CreateDIBitmap(dc, &nh, CBM_INIT, out, (const BITMAPINFO *)&nh, DIB_RGB_COLORS);
+        r = rex_CreateDIBitmap(dc, &nh, CBM_INIT, out, (const BITMAPINFO *)&nh, DIB_RGB_COLORS);
         ReleaseDC(NULL, dc);
     }
     HeapFree(GetProcessHeap(), 0, out);
@@ -416,7 +417,7 @@ static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy,
         if (r && pv && comp == BI_RGB) memcpy(pv, bits, len < n - (DWORD)(bits - d) ? len : n - (DWORD)(bits - d));
         else if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS);
     } else if (fl & 1 /* LR_MONOCHROME */) { r = CreateBitmap(w, ah, 1, 1, NULL); if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS); }
-    if (!r) r = CreateDIBitmap(dc, &x.h, CBM_INIT, bits, bi, DIB_RGB_COLORS);
+    if (!r) r = rex_CreateDIBitmap(dc, &x.h, CBM_INIT, bits, bi, DIB_RGB_COLORS);
     ReleaseDC(NULL, dc);
     return size1_41(r, w, ah, cx, cy, bi, fl);
 }
@@ -541,6 +542,31 @@ static int shellico41(HINSTANCE *hi, LPCSTR *n)
     if (!id) return 0;
     *hi = (HINSTANCE)GetModuleHandleA("REXSHIM.DLL"); *n = (LPCSTR)(ULONG_PTR)id;
     return 1;
+}
+/* LoadBitmap, where REXSHIM keeps the sections (rexh_dibsync): a large picture of 256
+ * colours or more - an installer's, a program's first window - by way of
+ * rex_CreateDIBitmap, which mixes its colours on a display of few */
+static HBITMAP large41(HINSTANCE hi, LPCSTR nm)
+{
+    HRSRC rs = FindResourceA(hi, nm, (LPCSTR)(ULONG_PTR)2); HGLOBAL g = rs ? LoadResource(hi, rs) : NULL; const BITMAPINFOHEADER *h = g ? (const BITMAPINFOHEADER *)LockResource(g) : NULL;
+    if (!h || SizeofResource(hi, rs) < sizeof *h || h->biSize < sizeof *h || h->biBitCount < 8 || h->biCompression != BI_RGB || h->biWidth < 48 || (h->biHeight < 48 && h->biHeight > -48)) return NULL;
+    return plain41((const BYTE *)h, SizeofResource(hi, rs), NULL, 0, 0, 0);
+}
+REXAPI HBITMAP WINAPI rex_LoadBitmapA(HINSTANCE hi, LPCSTR nm)
+{
+    HBITMAP b = hi ? large41(hi, nm) : NULL;
+    return b ? b : LoadBitmapA(hi, nm);
+}
+REXAPI HBITMAP WINAPI rex_LoadBitmapW(HINSTANCE hi, LPCWSTR nm)
+{
+    typedef HBITMAP (WINAPI *P)(HINSTANCE, LPCWSTR); P f; char a[256]; HBITMAP b = NULL;
+    if (hi && !((ULONG_PTR)nm >> 16)) b = large41(hi, (LPCSTR)nm);
+    else if (hi && WideCharToMultiByte(CP_ACP, 0, nm, -1, a, sizeof a, NULL, NULL)) b = large41(hi, a);
+    if (b) return b;
+    f = (P)host41("USER32.DLL", "LoadBitmapW");
+    if (f) return f(hi, nm);
+    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+    return NULL;
 }
 REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int cy, UINT fl)
 {

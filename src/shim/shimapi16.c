@@ -14,10 +14,8 @@
  * class; REXSHIM's own CoCreateInstance (hosts without OLE32) does the same.
  *
  *   CLSID_ApplicationAssociationRegistration  (Vista)
- *       IApplicationAssociationRegistration over HKEY_CLASSES_ROOT: the
- *       current default of a file extension (its ProgID) or URL protocol
- *       (a key with a "URL Protocol" value); nothing is ever "the default
- *       application" in the Vista sense and nothing can be set.
+ *       IApplicationAssociationRegistration: the default programs, asked for
+ *       and set (shimapi192.c).
  *   CLSID_FileOpenDialog / CLSID_FileSaveDialog  (Vista)
  *       IFileOpenDialog / IFileSaveDialog shown as the host's classic common
  *       dialog (GetOpenFileName / GetSaveFileName), with IShellItem and
@@ -37,6 +35,8 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);         /* shimapi25.c */
+
 #define REXAPI
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                    /* shimapi11.c */
 void WINAPI rex_CoTaskMemFree(LPVOID p);
@@ -52,21 +52,6 @@ void WINAPI rex_CoTaskMemFree(LPVOID p);
 static const GUID RX_IID_IUnknown = { 0x00000000, 0x0000, 0x0000, { 0xC0,0,0,0,0,0,0,0x46 } };
 static int guid_eq(const GUID *a, const GUID *b) { return memcmp(a, b, sizeof(GUID)) == 0; }
 static int wl16(LPCWSTR s) { int n = 0; if (s) while (s[n]) n++; return n; }
-
-static LPWSTR dup_aw(const char *a)
-{
-    int n = lstrlenA(a) + 1, i;
-    LPWSTR w = (LPWSTR)rex_CoTaskMemAlloc(n * sizeof(WCHAR));
-    if (w) for (i = 0; i < n; i++) w[i] = (WCHAR)(unsigned char)a[i];
-    return w;
-}
-/* registry names are ASCII here: a narrow copy, '?' for anything else */
-static void narrow(LPCWSTR w, char *a, int cb)
-{
-    int i;
-    for (i = 0; i < cb - 1 && w && w[i]; i++) a[i] = (w[i] < 0x80) ? (char)w[i] : '?';
-    a[i] = 0;
-}
 
 /* ======================================================================== */
 /*  IApplicationAssociationRegistration                                     */
@@ -104,37 +89,18 @@ static ULONG WINAPI aar_Release(rx_aar *t)
     if (r == 0) HeapFree(GetProcessHeap(), 0, t);
     return (ULONG)r;
 }
-static HRESULT WINAPI aar_QueryCurrentDefault(rx_aar *t, LPCWSTR q, int type, int level, LPWSTR *out)
-{
-    char key[128], val[260]; HKEY k; LONG cb; DWORD ty, n;
-    (void)t; (void)level;
-    if (!out) return RX_POINTER;
-    *out = NULL;
-    if (!q || !q[0] || wl16(q) >= (int)sizeof key) return RX_INVALID;
-    narrow(q, key, sizeof key);
-    if (type == 0) {                          /* AT_FILEEXTENSION: ".ext" -> ProgID */
-        cb = sizeof val; val[0] = 0;
-        if (key[0] != '.' || RegQueryValueA(HKEY_CLASSES_ROOT, key, val, &cb) != ERROR_SUCCESS || !val[0])
-            return RX_NOASSOC;
-    } else if (type == 1) {                   /* AT_URLPROTOCOL: a key with "URL Protocol" */
-        if (RegOpenKeyA(HKEY_CLASSES_ROOT, key, &k) != ERROR_SUCCESS) return RX_NOASSOC;
-        n = 0; ty = 0;
-        cb = RegQueryValueExA(k, "URL Protocol", NULL, &ty, NULL, &n);
-        RegCloseKey(k);
-        if (cb != ERROR_SUCCESS && cb != ERROR_MORE_DATA) return RX_NOASSOC;
-        lstrcpyA(val, key);
-    } else return RX_NOASSOC;                 /* Start-menu clients, MIME types */
-    *out = dup_aw(val);
-    return *out ? S_OK : RX_OOM;
-}
-static HRESULT WINAPI aar_QueryAppIsDefault(rx_aar *t, LPCWSTR q, int type, int level, LPCWSTR app, BOOL *is)
-{ (void)t; (void)q; (void)type; (void)level; (void)app; if (!is) return RX_POINTER; *is = FALSE; return S_OK; }
-static HRESULT WINAPI aar_QueryAppIsDefaultAll(rx_aar *t, int level, LPCWSTR app, BOOL *is)
-{ (void)t; (void)level; (void)app; if (!is) return RX_POINTER; *is = FALSE; return S_OK; }
-static HRESULT WINAPI aar_SetAppAsDefault(rx_aar *t, LPCWSTR app, LPCWSTR set, int type)
-{ (void)t; (void)app; (void)set; (void)type; return RX_NOTIMPL; }
-static HRESULT WINAPI aar_SetAppAsDefaultAll(rx_aar *t, LPCWSTR app) { (void)t; (void)app; return RX_NOTIMPL; }
-static HRESULT WINAPI aar_Clear(rx_aar *t) { (void)t; return S_OK; }
+/* what they do: shimapi192.c */
+HRESULT rexsh_assoc_current(LPCWSTR q, int type, int level, LPWSTR *out);
+HRESULT rexsh_assoc_is(LPCWSTR q, int type, int level, LPCWSTR app, BOOL *is);
+HRESULT rexsh_assoc_isall(LPCWSTR app, int level, BOOL *is);
+HRESULT rexsh_assoc_set(LPCWSTR app, LPCWSTR q, int type);
+HRESULT rexsh_assoc_clear(void);
+static HRESULT WINAPI aar_QueryCurrentDefault(rx_aar *t, LPCWSTR q, int type, int level, LPWSTR *out) { (void)t; return rexsh_assoc_current(q, type, level, out); }
+static HRESULT WINAPI aar_QueryAppIsDefault(rx_aar *t, LPCWSTR q, int type, int level, LPCWSTR app, BOOL *is) { (void)t; return rexsh_assoc_is(q, type, level, app, is); }
+static HRESULT WINAPI aar_QueryAppIsDefaultAll(rx_aar *t, int level, LPCWSTR app, BOOL *is) { (void)t; return rexsh_assoc_isall(app, level, is); }
+static HRESULT WINAPI aar_SetAppAsDefault(rx_aar *t, LPCWSTR app, LPCWSTR set, int type) { (void)t; return set ? rexsh_assoc_set(app, set, type) : RX_INVALID; }
+static HRESULT WINAPI aar_SetAppAsDefaultAll(rx_aar *t, LPCWSTR app) { (void)t; return rexsh_assoc_set(app, NULL, 0); }
+static HRESULT WINAPI aar_Clear(rx_aar *t) { (void)t; return rexsh_assoc_clear(); }
 static const rx_aar_vtbl g_aar_vtbl = {
     aar_QI, aar_AddRef, aar_Release, aar_QueryCurrentDefault, aar_QueryAppIsDefault,
     aar_QueryAppIsDefaultAll, aar_SetAppAsDefault, aar_SetAppAsDefaultAll, aar_Clear
@@ -477,7 +443,11 @@ static HRESULT WINAPI fd_Show(rx_fd *t, HWND owner)
         if (afil) HeapFree(GetProcessHeap(), 0, afil);
         HeapFree(GetProcessHeap(), 0, abuf);
     }
-    if (!ok) hr = (HRESULT)0x800704C7L;                 /* HRESULT_FROM_WIN32(ERROR_CANCELLED) */
+    if (!ok) {
+        typedef DWORD (WINAPI *PE)(void); PE er = (PE)GetProcAddress(cd, "CommDlgExtendedError"); DWORD e = er ? er() : 0;
+        if (e) rexsh_trace("the file dialog did not come up (CommDlgExtendedError)", "", e, GetLastError());
+        hr = (HRESULT)0x800704C7L;                      /* HRESULT_FROM_WIN32(ERROR_CANCELLED) */
+    }
     else {
         if (folders) {                                  /* drop the placeholder name */
             int n = (int)(leaf16(wbuf) - wbuf);

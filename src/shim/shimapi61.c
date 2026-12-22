@@ -269,6 +269,8 @@ static ULONG put61(BYTE *o, ULONG room, int cls, const WIN32_FIND_DATAA *fd, ULO
     memcpy(o + nameoff, wn, (size_t)n * 2);
     return (need + 7) & ~7UL;
 }
+/* Windows NT: long names on NT 3.1's FAT, the folder classes of later systems (shimapi220.c) */
+LONG rexsh_nt_querydir(void *q, HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOSB61 *io, PVOID buf, ULONG len, int cls, BOOLEAN single, USTR61 *mask, BOOLEAN restart);
 REXAPI LONG WINAPI rex_NtQueryDirectoryFile(HANDLE h, HANDLE ev, PVOID apc, PVOID apcctx, IOSB61 *io,
                                             PVOID buf, ULONG len, int cls, BOOLEAN single, USTR61 *mask, BOOLEAN restart)
 {
@@ -276,7 +278,7 @@ REXAPI LONG WINAPI rex_NtQueryDirectoryFile(HANDLE h, HANDLE ev, PVOID apc, PVOI
     P real = (P)host61("NtQueryDirectoryFile");
     char dir[MAX_PATH * 2], pat[MAX_PATH * 2 + 8]; DQ61 *q = NULL; int i, k, first = 0; ULONG used = 0, last = 0, idx = 0;
     BYTE *o = (BYTE *)buf; LONG st = ST_OK;
-    if (real) return real(h, ev, apc, apcctx, io, buf, len, cls, single, mask, restart);
+    if (real) return rexsh_nt_querydir((void *)real, h, ev, apc, apcctx, io, buf, len, cls, single, mask, restart);
     (void)apc; (void)apcctx;
     if (!buf) return done61(io, NULL, ST_ACCESS_VIOL, 0);
     if (!fixed61(cls)) return done61(io, NULL, ST_INVALID_CLASS, 0);

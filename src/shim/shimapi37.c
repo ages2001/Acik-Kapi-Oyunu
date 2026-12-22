@@ -127,12 +127,6 @@ REXAPI HRESULT WINAPI rex_UiaRaiseStructureChangedEvent(void *p, int t, int *rid
     if (h) return h(p, t, rid, n);
     return p ? S_OK : E_INVALIDARG;
 }
-REXAPI HRESULT WINAPI rex_UiaDisconnectAllProviders(void)
-{
-    HOST37("UIAUTOMATIONCORE.DLL", UiaDisconnectAllProviders, HRESULT, (void));
-    if (h) return h();
-    return S_OK;
-}
 
 /* ======================================================================== */
 /*  WTSAPI32                                                                */

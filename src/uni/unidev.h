@@ -20,11 +20,17 @@
  * path(s) and the error (rexuni.c; a diagnostic aid, off without both). */
 void rexu_ftrace(const char *fn, const char *p1, const char *p2);
 
+#include "rexvol.h"
+REXVOL_MATCH(char, undev_volume)
 static void undev(char *a)
 {
-    int n;
+    int n; char v;
     if (!a || a[0] != '\\' || a[1] != '\\' || a[2] != '?' || a[3] != '\\') return;
     n = lstrlenA(a);
+    if ((v = undev_volume(a + 4)) != 0) {                /* a volume's name (REXSHIM's, rexvol.h): "X:\..." */
+        a[0] = v; a[1] = ':'; MoveMemory(a + 2, a + 4 + REXVOL_LEN, n - 4 - REXVOL_LEN + 1);
+        return;
+    }
     if (a[4] && a[5] == ':') { MoveMemory(a, a + 4, n - 4 + 1); return; }
     if ((a[4] == 'U' || a[4] == 'u') && (a[5] == 'N' || a[5] == 'n') && (a[6] == 'C' || a[6] == 'c') && a[7] == '\\')
         MoveMemory(a + 1, a + 7, n - 7 + 1);          /* keep one '\', the second is the one before "server" */
