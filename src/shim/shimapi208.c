@@ -61,9 +61,27 @@ static BOOL st208(LONG st) { if (st >= 0) return TRUE; SetLastError(rex_RtlNtSta
 #define FLSOUT208 0xFFFFFFFFUL
 typedef void (WINAPI *PFLS208)(PVOID);
 typedef struct THR208 { struct THR208 *next, *prev; const void *fiber; DWORD n; PVOID *v; } THR208;
-static struct { PFLS208 cb; BYTE used; } g_f208[FLSMAX208];
+static struct { PFLS208 cb; HMODULE m; DWORD stamp; BYTE used; } g_f208[FLSMAX208];
 static CRITICAL_SECTION g_fcs208; static LONG g_fci208; static volatile DWORD g_fsl208 = FLSOUT208;
 static THR208 g_fall208 = { NULL, NULL, NULL, 0, NULL };                              /* every thread's and fibre's values */
+
+/* A DLL whose start ended in an exception is unmapped without being told, and its number stays: the next thread to end called
+ * into nothing (measured on NT 3.1 with a custom action of Office 2007's setup).  So a callback counts only while the very
+ * module it is in is there. */
+static HMODULE mod208(PFLS208 cb, DWORD *stamp)
+{
+    MEMORY_BASIC_INFORMATION mi; BYTE *b;
+    *stamp = 0;
+    if (!cb || !VirtualQuery((LPCVOID)(ULONG_PTR)cb, &mi, sizeof mi) || mi.State != MEM_COMMIT) return NULL;
+    b = (BYTE *)mi.AllocationBase;
+    if (!IsBadReadPtr(b, 0x40) && *(WORD *)b == IMAGE_DOS_SIGNATURE) *stamp = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->FileHeader.TimeDateStamp;
+    return (HMODULE)b;
+}
+static int here208(DWORD i)
+{
+    DWORD st; HMODULE m = mod208(g_f208[i].cb, &st);
+    return m && m == g_f208[i].m && st == g_f208[i].stamp;
+}
 
 REXAPI DWORD WINAPI rex_FlsAlloc(PVOID cb)
 {
@@ -73,7 +91,7 @@ REXAPI DWORD WINAPI rex_FlsAlloc(PVOID cb)
     if (g_fsl208 == FLSOUT208) g_fsl208 = TlsAlloc();
     for (i = 1; i < FLSMAX208 && g_f208[i].used; i++) ;                              /* (0 is never given out, as since Windows Vista) */
     if (g_fsl208 == FLSOUT208 || i == FLSMAX208) { i = FLSOUT208; SetLastError(ERROR_NO_MORE_ITEMS); }
-    else { g_f208[i].used = 1; g_f208[i].cb = (PFLS208)cb; }
+    else { g_f208[i].used = 1; g_f208[i].cb = (PFLS208)cb; g_f208[i].m = mod208((PFLS208)cb, &g_f208[i].stamp); }
     LeaveCriticalSection(&g_fcs208);
     return i;
 }
@@ -131,7 +149,7 @@ static void end208(THR208 *t)                                                   
     for (i = 1; i < t->n; i++) {
         if ((v = t->v[i]) == NULL) continue;
         cb = g_f208[i].used ? g_f208[i].cb : NULL; t->v[i] = NULL;
-        if (cb) cb(v);
+        if (cb && here208(i)) cb(v);
     }
     EnterCriticalSection(&g_fcs208);
     t->prev->next = t->next; if (t->next) t->next->prev = t->prev;
@@ -294,21 +312,34 @@ void rexsh_desc_thread(void)                                                    
     if (!g_d208) return;
     EnterCriticalSection(&g_fcs208); drop208(GetCurrentThreadId()); LeaveCriticalSection(&g_fcs208);
 }
-REXAPI LONG WINAPI rex_SetThreadDescription(HANDLE t, PCWSTR s)
+LONG rexsh_desc_put(DWORD tid, const WCHAR *s, int n)                                /* n characters, 0: no name; -> a status (NtSetInformationThread, shimapi232.c) */
 {
-    typedef LONG (WINAPI *P)(HANDLE, PCWSTR); K208(P, "SetThreadDescription"); DWORD id; DESC208 *d; int n;
-    if (f) return f(t, s);
-    id = tid208(t); if (!id) return (LONG)(0x80070000UL | (GetLastError() & 0xFFFF));
-    n = s ? lstrlenW(s) : 0;
-    d = n ? (DESC208 *)HeapAlloc(GetProcessHeap(), 0, sizeof *d + (size_t)n * sizeof(WCHAR)) : NULL;
-    if (n && !d) return (LONG)0x8007000EUL;
-    if (d) { d->tid = id; lstrcpyW(d->s, s); }
+    DESC208 *d = n ? (DESC208 *)HeapAlloc(GetProcessHeap(), 0, sizeof *d + (size_t)n * sizeof(WCHAR)) : NULL;
+    if (n && !d) return (LONG)0xC0000017L;
+    if (d) { d->tid = tid; memcpy(d->s, s, (size_t)n * sizeof(WCHAR)); d->s[n] = 0; }
     rexl_cs_once(&g_fci208, &g_fcs208);
     EnterCriticalSection(&g_fcs208);
-    drop208(id);
+    drop208(tid);
     if (d) { d->next = g_d208; g_d208 = d; }
     LeaveCriticalSection(&g_fcs208);
-    return 0x10000000L;                                                              /* (what NtSetInformationThread's success becomes: HRESULT_FROM_NT(0)) */
+    return 0;
+}
+int rexsh_desc_get(DWORD tid, WCHAR *out, int cch)                                    /* its length; at most cch characters of it, no zero behind them */
+{
+    DESC208 *d; int n = 0;
+    rexl_cs_once(&g_fci208, &g_fcs208);
+    EnterCriticalSection(&g_fcs208);
+    for (d = g_d208; d && d->tid != tid; d = d->next) ;
+    if (d) { n = lstrlenW(d->s); if (out) memcpy(out, d->s, (size_t)(n < cch ? n : cch) * sizeof(WCHAR)); }
+    LeaveCriticalSection(&g_fcs208);
+    return n;
+}
+REXAPI LONG WINAPI rex_SetThreadDescription(HANDLE t, PCWSTR s)
+{
+    typedef LONG (WINAPI *P)(HANDLE, PCWSTR); K208(P, "SetThreadDescription"); DWORD id;
+    if (f) return f(t, s);
+    id = tid208(t); if (!id) return (LONG)(0x80070000UL | (GetLastError() & 0xFFFF));
+    return rexsh_desc_put(id, s, s ? lstrlenW(s) : 0) < 0 ? (LONG)0x8007000EUL : 0x10000000L;                          /* (what NtSetInformationThread's success becomes: HRESULT_FROM_NT(0)) */
 }
 REXAPI LONG WINAPI rex_GetThreadDescription(HANDLE t, PWSTR *out)
 {   /* the caller frees it with LocalFree */

@@ -71,6 +71,7 @@ ULONGLONG rex_cas64(volatile ULONGLONG *p, ULONG xlo, ULONG xhi, ULONG clo, ULON
 #endif
 
 static ULONGLONG slh_read(volatile ULONGLONG *p) { return CAS64(p, 0, 0); }
+LONGLONG rexsh_cas64(volatile LONGLONG *p, LONGLONG x, LONGLONG c) { return (LONGLONG)CAS64((volatile ULONGLONG *)p, (ULONGLONG)x, (ULONGLONG)c); }      /* (shimapi229.c) */
 
 REXAPI void WINAPI rex_InitializeSListHead(void *h)
 { ((REX_SLH *)h)->all = 0; }
@@ -148,44 +149,7 @@ REXAPI void WINAPI rex_AddRefActCtx(HANDLE h) { (void)h; }
 REXAPI BOOL WINAPI rex_GetCurrentActCtx(HANDLE *h)
 { if (h) *h = NULL; return TRUE; }
 
-/* ======================================================================== */
-/*  Vectored exception handlers (XP).  Registration is kept so the caller  */
-/*  gets a valid cookie and can remove it again; the host has no vectored  */
-/*  dispatch, so handlers are not invoked and frame-based SEH applies (the */
-/*  behaviour these programs already have when no handler claims a fault). */
-/* ======================================================================== */
-#define REX_MAXVEH 32
-static PVOID g_veh[REX_MAXVEH];
-static CRITICAL_SECTION g_vehcs; static LONG g_vehinit;
-
-static void veh_lock(void)           /* 0 = new, 2 = initialising, 1 = ready */
-{
-    if (rexl_cas((long volatile *)&g_vehinit, 2, 0) == 0) {
-        InitializeCriticalSection(&g_vehcs);
-        g_vehinit = 1;
-    }
-    while (g_vehinit != 1) Sleep(0);
-    EnterCriticalSection(&g_vehcs);
-}
-
-REXAPI PVOID WINAPI rex_AddVectoredExceptionHandler(ULONG first, PVOID handler)
-{
-    int i; PVOID r = NULL;
-    (void)first;
-    veh_lock();
-    for (i = 0; i < REX_MAXVEH; i++) if (!g_veh[i]) { g_veh[i] = handler; r = &g_veh[i]; break; }
-    LeaveCriticalSection(&g_vehcs);
-    return r;
-}
-
-REXAPI ULONG WINAPI rex_RemoveVectoredExceptionHandler(PVOID cookie)
-{
-    int i; ULONG r = 0;
-    veh_lock();
-    for (i = 0; i < REX_MAXVEH; i++) if (cookie == &g_veh[i] && g_veh[i]) { g_veh[i] = NULL; r = 1; }
-    LeaveCriticalSection(&g_vehcs);
-    return r;
-}
+/* vectored exception handlers: shimapi229.c */
 
 /* ======================================================================== */
 /*  Context / stack capture                                                 */
@@ -399,20 +363,7 @@ REXAPI int WINAPI rex_GetWindowRgnBox(HWND h, LPRECT rc)
     return t;
 }
 
-/* raw input (XP): no raw-input devices to report; callers fall back to the
- * ordinary WM_MOUSE* / WM_KEY* messages they use on 2000 anyway */
-REXAPI BOOL WINAPI rex_RegisterRawInputDevices(const void *d, UINT n, UINT cb)
-{ (void)d;(void)n;(void)cb; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-REXAPI UINT WINAPI rex_GetRawInputData(HANDLE h, UINT cmd, LPVOID d, PUINT cb, UINT hdr)
-{ (void)h;(void)cmd;(void)d;(void)hdr; if (cb) *cb = 0; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT)-1; }
-REXAPI UINT WINAPI rex_GetRawInputDeviceList(void *list, PUINT n, UINT cb)
-{ (void)list;(void)cb; if (n) *n = 0; return 0; }
-REXAPI UINT WINAPI rex_GetRawInputDeviceInfoW(HANDLE h, UINT cmd, LPVOID d, PUINT cb)
-{ (void)h;(void)cmd;(void)d;(void)cb; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT)-1; }
-REXAPI UINT WINAPI rex_GetRawInputDeviceInfoA(HANDLE h, UINT cmd, LPVOID d, PUINT cb)
-{ (void)h;(void)cmd;(void)d;(void)cb; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return (UINT)-1; }
-REXAPI UINT WINAPI rex_GetRegisteredRawInputDevices(void *d, PUINT n, UINT cb)
-{ (void)d;(void)cb; if (n) *n = 0; return 0; }
+/* raw input (Windows XP): shimapi235.c */
 
 /* ======================================================================== */
 /*  shell32 (COM objects called through their vtables, no SDK COM headers)  */

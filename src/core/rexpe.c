@@ -92,6 +92,8 @@ typedef struct {
     long mem;                 /* bytes of the file from its start that are in base */
     int big;                  /* base is reserved address space, see mem_get()  */
     int bad;                  /* no memory for a section: nothing is written back */
+    u32 delta, rsz; long ro;  /* lazy, prepared again: sections are moved as they are read, by the table at ro */
+    int rsec;                 /* the section of that table + 1: read, not written */
 } PEV;
 
 /* Memory for a file.  A big one gets address space for all of it but memory
@@ -207,6 +209,26 @@ static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
     return REXPE_OK;
 }
 static int pe_open(const char *path, PEV *v, char *err, int es) { return pe_open2(path, v, err, es, 0); }
+/* lazy, prepared again: the relocations that lie in section i */
+static void move_sec(PEV *v, int i)
+{
+    u32 va = v->sec[i].VirtualAddress, end = va + v->sec[i].SizeOfRawData, pos; u8 *rel = v->base + v->ro, *at = v->base + v->sec[i].PointerToRawData;
+    for (pos = 0; pos + 8 <= v->rsz; ) {
+        u32 page = *(u32 *)(rel + pos), bsz = *(u32 *)(rel + pos + 4), k, n;
+        if (!bsz) break;
+        if (bsz < 8 || (bsz & 1) || pos + bsz > v->rsz) { v->bad = 1; return; }
+        n = page + 0x1000 > va && page < end ? (bsz - 8) / 2 : 0;
+        for (k = 0; k < n; k++) {
+            u16 e = *(u16 *)(rel + pos + 8 + 2 * k); u32 type = e >> 12, a = page + (e & 0xFFF);
+            if (!type || a < va || a + (type == 3 ? 4 : 2) > end) continue;
+            if (type == 3) *(u32 *)(at + (a - va)) += v->delta;
+            else if (type == 1 && !(v->delta & 0xFFFF)) *(u16 *)(at + (a - va)) = (u16)(*(u16 *)(at + (a - va)) + (v->delta >> 16));
+            else if (type == 2) *(u16 *)(at + (a - va)) = (u16)(*(u16 *)(at + (a - va)) + (v->delta & 0xFFFF));
+            else { v->bad = 1; return; }
+        }
+        pos += bsz;
+    }
+}
 /* A new section needs 40 bytes behind the section table.  In a DLL whose first
  * section follows right there (binkw32.dll of 2005: 13 sections, 16 bytes
  * free) everything behind the header moves up by one unit of the file's
@@ -246,7 +268,8 @@ static void pe_load(PEV *v, int i)
     if (!rs || po >= (u32)v->size) return;
     if (po + rs > (u32)v->size) rs = (u32)v->size - po;
     if (!mem_use(v, po, rs)) { v->bad = 1; return; }
-    if (fseek(v->lf, (long)po, SEEK_SET) || fread(v->base + po, 1, rs, v->lf) != rs) memset(v->base + po, 0, rs);
+    if (fseek(v->lf, (long)po, SEEK_SET) || fread(v->base + po, 1, rs, v->lf) != rs) { memset(v->base + po, 0, rs); if (v->delta) v->bad = 1; }
+    else if (v->delta) move_sec(v, i);
 }
 /* lazy: write the header block and every section read back in place (only
  * they can have been changed) */
@@ -260,7 +283,7 @@ static int pe_writeback(PEV *v, const char *path)
     if (fwrite(v->base, 1, hdr, of) != hdr) { fclose(of); return REXPE_ERR_WRITE; }
     for (i = 0; i < v->nsec; i++) {
         u32 po = v->sec[i].PointerToRawData, rs = v->sec[i].SizeOfRawData;
-        if (!v->lz[i] || !rs || po >= (u32)v->size) continue;
+        if (!v->lz[i] || i + 1 == v->rsec || !rs || po >= (u32)v->size) continue;
         if (po + rs > (u32)v->size) rs = (u32)v->size - po;
         if (fseek(of, (long)po, SEEK_SET) || fwrite(v->base + po, 1, rs, of) != rs) { fclose(of); return REXPE_ERR_WRITE; }
     }
@@ -273,10 +296,26 @@ static int put_zero(FILE *of, u32 n)
     for (; n; n -= k) { k = n > sizeof z ? (u32)sizeof z : n; if (fwrite(z, 1, k, of) != k) return 0; }
     return 1;
 }
+/* the file ends here */
+#if defined(_WIN32) || defined(__NT__)
+#include <io.h>
+static int cut_at(FILE *of, long n) { fflush(of); return chsize(fileno(of), n) == 0; }
+#else
+#include <unistd.h>
+static int cut_at(FILE *of, long n) { fflush(of); return ftruncate(fileno(of), n) == 0; }
+#endif
+static int g_again;
+void rexpe_set_again(int on) { g_again = on; }
+/* In a free word of the DOS header: prepared by a RetroExtender that changes
+ * nothing but the headers, import tables (delay-load, TLS callbacks),
+ * resources and its own section; whoever changes code takes it away. */
+#define REX_MARK 0x31584552UL        /* "REX1" */
+#define MARK_AT  0x34
 static int g_keeptail;
 void rexpe_set_keeptail(int on) { g_keeptail = on; }
 static u32 g_newbase;
 static int pe_move(PEV *v, u32 newbase);
+static int again_ready(PEV *v);
 void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
 static u32 g_maximage;
 void rexpe_set_maximage(unsigned long n) { g_maximage = (u32)n; }
@@ -307,6 +346,15 @@ void rexpe_set_note(void (*fn)(const char *what, const char *detail)) { g_note =
 static int pe_put(PEV *v, const char *infile, const char *outfile, u32 at, const void *data, u32 len, u32 raw)
 {
     FILE *of, *f = NULL; int ok; long left = v->size - v->mem; u8 *cb = NULL; size_t k;
+    if (v->lf) {                             /* prepared again (rexpe_set_again): the headers, what was read, REX's section */
+        int r = pe_writeback(v, outfile);
+        if (r != REXPE_OK) return r;
+        of = fopen(outfile, "r+b");
+        if (!of) return REXPE_ERR_WRITE;
+        ok = !fseek(of, (long)at, SEEK_SET) && fwrite(data, 1, len, of) == len && put_zero(of, raw - len) && cut_at(of, (long)(at + raw));
+        if (fclose(of)) ok = 0;
+        return ok ? REXPE_OK : REXPE_ERR_WRITE;
+    }
     if (left > 0 && g_keeptail) {
         of = fopen(outfile, "r+b");
         if (!of) return REXPE_ERR_WRITE;
@@ -355,6 +403,22 @@ static long rva2off(PEV *v, u32 rva)
     return -1;
 }
 
+/* lazy: n bytes at rva, to look at only.  Not the whole section (Chrome's
+ * .text has 230 MB), and nothing of it is written back */
+static long pe_peek(PEV *v, u32 rva, u32 n)
+{
+    int i; u32 at, po;
+    if (v->lf) for (i = 0; i < v->nsec; i++) {
+        at = rva - v->sec[i].VirtualAddress;
+        if (rva < v->sec[i].VirtualAddress || at >= v->sec[i].SizeOfRawData) continue;
+        po = v->sec[i].PointerToRawData + at;
+        if (v->lz[i]) break;
+        if (n > v->sec[i].SizeOfRawData - at || po + n > (u32)v->size) return -1;
+        if (!mem_use(v, po, n) || fseek(v->lf, (long)po, SEEK_SET) || fread(v->base + po, 1, n, v->lf) != n) return -1;
+        return (long)po;
+    }
+    return rva2off(v, rva);
+}
 /* a growable blob for the new section payload */
 typedef struct { u8 *p; u32 len, cap; } BLOB;
 static int blob_need(BLOB *b, u32 extra)
@@ -667,6 +731,12 @@ static void split_writable(PEV *v, int q, u32 lo, u32 hi)
         v->sec[q].Characteristics |= SCN_WRITE;
         return;
     }
+    if (v->lf) {                             /* lazy: what has been read is counted by section */
+        pe_load(v, q);
+        for (k = v->nsec - 1; k > q; k--) if (k + n - 1 < (int)sizeof v->lz) v->lz[k + n - 1] = v->lz[k];
+        for (k = 1; k < n; k++) v->lz[q + k] = v->lz[q];
+        if (v->rsec > q + 1) v->rsec += n - 1;
+    }
     memmove(v->sec + q + n, v->sec + q + 1, (size_t)(v->nsec - q - 1) * sizeof(SECH));
     for (k = 0; k < n; k++) v->sec[q + k] = part[k];
     v->nsec += n - 1;
@@ -964,10 +1034,18 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (npre > 16) npre = 16;
     if (npre < 0 || !pre) npre = 0;
     memset(preskip, 0, sizeof preskip);
-    rc = pe_open(infile, &v, err, errsz);
+    rc = pe_open2(infile, &v, err, errsz, g_again);
     if (rc != REXPE_OK) return rc;
-    pe_grow(&v);
-    if (g_newbase && pe_move(&v, g_newbase) == REXPE_OK) pe_slim(&v);           /* (one that cannot be moved stays where it is) */
+    if (g_again && v.lf) {
+        /* prepared before, for the same address: what is not read now stands in the output already, moved
+         * (one that had to grow has its sections elsewhere: rexpe_can_again says no) */
+        rc = again_ready(&v);
+        if (rc != REXPE_OK) { pe_close(&v); return rc; }
+        pe_slim(&v);
+    } else {
+        pe_grow(&v);
+        if (g_newbase && pe_move(&v, g_newbase) == REXPE_OK) pe_slim(&v);       /* (one that cannot be moved stays where it is) */
+    }
     tsz = v.is64 ? 8u : 4u;
     impdir_rva = v.dd[DDIR_IMPORT].VirtualAddress;
     if (!impdir_rva) { pe_close(&v); seterr(err,errsz,"no import directory"); return REXPE_ERR_NOIMPORT; }
@@ -1431,6 +1509,7 @@ place:
         if (newreloc_rva && !(v.fh->Characteristics & 0x0001)) { v.dd[5].VirtualAddress = newreloc_rva; v.dd[5].Size = newreloc_sz; }
         *(u32 *)(v.opt + v.sizeofimage_off) = alignup(secVA + bl.len, v.secalign);
 
+        if (!g_pebfix && ((DOSH *)v.base)->e_lfanew >= MARK_AT + 4 && !*(u32 *)(v.base + MARK_AT)) *(u32 *)(v.base + MARK_AT) = REX_MARK;
         rc = pe_put(&v, infile, outfile, secRaw, bl.p, bl.len, rawsz);
         if (rc != REXPE_OK) { seterr(err,errsz,"write failed"); goto done2; }
         if (nredir) *nredir = ns;
@@ -1817,6 +1896,28 @@ int rexpe_span(const char *path, unsigned long *base, unsigned long *size, int *
     return REXPE_OK;
 }
 
+/* May path, prepared before from orig, be prepared again by rexpe_set_again?
+ * It has the mark, is that program and stands at the same address (base, 0 is
+ * the original's own). */
+int rexpe_can_again(const char *path, const char *orig, unsigned long base)
+{
+    PEV p, o; int ok = 0, i, k, n = 0;
+    if (pe_open2(path, &p, NULL, 0, 1) != REXPE_OK) return 0;
+    if (pe_open2(orig, &o, NULL, 0, 1) != REXPE_OK) { pe_close(&p); return 0; }
+    if (((DOSH *)p.base)->e_lfanew >= MARK_AT + 4 && *(u32 *)(p.base + MARK_AT) == REX_MARK && ((DOSH *)p.base)->e_lfanew == ((DOSH *)o.base)->e_lfanew &&
+        !o.is64 && !p.is64 && p.size > o.size && p.fh->TimeDateStamp == o.fh->TimeDateStamp && *(u32 *)(p.opt + 4) == *(u32 *)(o.opt + 4) &&
+        *(u32 *)(p.opt + 28) == (base ? (u32)base : *(u32 *)(o.opt + 28))) {
+        for (i = 0; i < o.nsec; i++) {                       /* every section where it was (one may be split, one gone: split_writable, pe_slim) */
+            if (!o.sec[i].SizeOfRawData) { n++; continue; }
+            for (k = 0; k < p.nsec; k++) if (p.sec[k].VirtualAddress == o.sec[i].VirtualAddress && p.sec[k].PointerToRawData == o.sec[i].PointerToRawData) break;
+            if (k < p.nsec || (o.nrva > 5 && o.sec[i].VirtualAddress == o.dd[5].VirtualAddress)) n++;
+        }
+        ok = n == o.nsec;
+    }
+    pe_close(&o); pe_close(&p);
+    return ok;
+}
+
 /* the file bytes of a fixup at rva, n bytes long: NULL when they are not all
  * inside one section's data in the file */
 static u8 *fix_at(PEV *v, u32 rva, u32 n)
@@ -1834,6 +1935,34 @@ static u8 *fix_at(PEV *v, u32 rva, u32 n)
     return NULL;
 }
 
+/* prepared again: the table is read, each section is moved when it is read, and
+ * those that hold imports are read now - what an older RetroExtender changed
+ * there must not stay */
+static int again_ready(PEV *v)
+{
+    static const int D[] = { 1, 2, 9, 12, 13 }; int i, k; long o; u32 q; IMPD *d;
+    if (g_newbase && g_newbase != *(u32 *)(v->opt + 28)) {
+        if (v->is64 || (v->fh->Characteristics & 0x0001) || (g_newbase & 0xFFFFUL) || v->nrva <= 5 || !v->dd[5].VirtualAddress) return REXPE_ERR_FORMAT;
+        o = rva2off(v, v->dd[5].VirtualAddress);
+        if (o < 0 || o + (long)v->dd[5].Size > v->size) return REXPE_ERR_FORMAT;
+        for (i = 0; i < v->nsec; i++) { if (v->sec[i].VirtualAddress == v->dd[5].VirtualAddress) v->rsec = i + 1; else if (v->lz[i]) return REXPE_ERR_FORMAT; }
+        if (!v->rsec) return REXPE_ERR_FORMAT;               /* (the table inside another section: the long way) */
+        v->ro = o; v->rsz = v->dd[5].Size; v->delta = g_newbase - *(u32 *)(v->opt + 28);
+        *(u32 *)(v->opt + 28) = g_newbase;
+    }
+    for (i = 0; i < 5; i++) if ((int)v->nrva > D[i] && v->dd[D[i]].VirtualAddress) rva2off(v, v->dd[D[i]].VirtualAddress);
+    if (!v->is64 && v->nrva > 9 && v->dd[9].VirtualAddress && (o = rva2off(v, v->dd[9].VirtualAddress)) >= 0 && o + 24 <= v->size && (q = *(u32 *)(v->base + o + 12)) != 0)
+        rva2off(v, q - *(u32 *)(v->opt + 28));                                       /* the callbacks' addresses (moved by now) */
+    if (v->nrva > 13 && v->dd[13].VirtualAddress && (o = rva2off(v, v->dd[13].VirtualAddress)) >= 0)
+        for (; o + 32 <= v->size && *(u32 *)(v->base + o + 4); o += 32)              /* delay-load: name, handle, addresses, names, bound, unload */
+            for (k = 1; k < 7; k++) {
+                q = *(u32 *)(v->base + o + 4 * k);
+                if (q) rva2off(v, (*(u32 *)(v->base + o) & 1) || v->is64 ? q : q - *(u32 *)(v->opt + 28));
+            }
+    o = v->dd[DDIR_IMPORT].VirtualAddress ? rva2off(v, v->dd[DDIR_IMPORT].VirtualAddress) : -1;
+    if (o >= 0) for (d = (IMPD *)(v->base + o); d->Name || d->FirstThunk; d++) { rva2off(v, d->Name); rva2off(v, d->FirstThunk); if (d->OriginalFirstThunk) rva2off(v, d->OriginalFirstThunk); }
+    return v->bad ? REXPE_ERR_MEM : REXPE_OK;
+}
 /* every entry of the relocation table applied to the image in memory, and its
  * new address into the header.  Two passes: first only look (an entry that
  * cannot be applied leaves the image untouched), then apply. */
@@ -2022,7 +2151,7 @@ int rexpe_tls_entry(const char *path)
     for (; io + (long)sizeof(IMPD) <= v.size; io += (long)sizeof(IMPD)) {
         IMPD *d = (IMPD *)(v.base + io); long no, to;
         if (!d->Name && !d->FirstThunk) break;
-        no = rva2off(&v, d->Name);
+        no = pe_peek(&v, d->Name, 12);                       /* (with its end) */
         if (no < 0 || !ieq((const char *)(v.base + no), "REXCORE.DLL")) continue;
         to = rva2off(&v, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk);
         if (to < 0) continue;
@@ -2036,18 +2165,19 @@ int rexpe_tls_entry(const char *path)
     }
     if (!slot) goto done;
     ep = *(u32 *)(v.opt + 16);
-    if (ep && (eo = rva2off(&v, ep)) >= 0 && v.base[eo] == 0xE8 && memcmp(v.base + eo + 1, "\0\0\0\0\x58\xFF\x74\x24\x0C", 9) == 0) {
+    if (ep && (eo = pe_peek(&v, ep, 13)) >= 0 && v.base[eo] == 0xE8 && memcmp(v.base + eo + 1, "\0\0\0\0\x58\xFF\x74\x24\x0C", 9) == 0) {
         rc = REXPE_OK; goto done;                              /* the stub is there already */
     }
     /* an entry that is "call X / jmp Y" or "call X / mov eax,1 / ret 12" is
      * REX's own for NT 3.1 (emit_entry: X copies the import addresses into
      * place): the stub goes between the two, the copy has to come first */
-    if (ep && (eo = rva2off(&v, ep)) >= 0 && v.base[eo] == 0xE8) {
+    if (ep && (eo = pe_peek(&v, ep, 13)) >= 0 && v.base[eo] == 0xE8) {
+        (void)rva2off(&v, ep);                                 /* (this one may be changed below) */
         if (v.base[eo + 5] == 0xE9) {
             long r; memcpy(&r, v.base + eo + 6, 4);
             chain_at = eo + 5; chain_rva = ep + 5; inner = (u32)((long)(ep + 10) + r);
             {   /* ... unless Y is the stub already */
-                long yo = rva2off(&v, inner);
+                long yo = pe_peek(&v, inner, 10);
                 if (yo >= 0 && yo + 10 <= v.size && v.base[yo] == 0xE8 && memcmp(v.base + yo + 1, "\0\0\0\0\x58\xFF\x74\x24\x0C", 9) == 0) { rc = REXPE_OK; goto done; }
             }
             for (i = 0; i < v.nsec; i++)
@@ -2137,6 +2267,7 @@ int rexpe_first_export(const char *path, char *name, int namesz)
  * hooks break LdrLoadDll on Windows NT 3.1. */
 int rexpe_neuter_export(const char *path, const char *name, int argbytes)
 {
+    static const u32 none = 0;
     PEV v; long eo, no, fo, oo, at; u32 n, i; int rc = REXPE_ERR_NOTFOUND; FILE *f;
     if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return REXPE_ERR_OPEN;
     if (!v.dd[0].VirtualAddress || (eo = rva2off(&v, v.dd[0].VirtualAddress)) < 0) goto done;
@@ -2151,7 +2282,7 @@ int rexpe_neuter_export(const char *path, const char *name, int argbytes)
             u16 ord = *(u16 *)(v.base + oo + (long)i * 2);
             u32 frva = *(u32 *)(v.base + fo + (long)ord * 4);
             u8 code[3];
-            at = rva2off(&v, frva);
+            at = pe_peek(&v, frva, 1);
             if (at < 0) break;
             if (argbytes) { code[0] = 0xC2; code[1] = (u8)argbytes; code[2] = (u8)(argbytes >> 8); }
             else code[0] = 0xC3;
@@ -2159,6 +2290,7 @@ int rexpe_neuter_export(const char *path, const char *name, int argbytes)
             if (!f) { rc = REXPE_ERR_WRITE; break; }
             fseek(f, at, SEEK_SET);
             fwrite(code, 1, argbytes ? 3 : 1, f);
+            if (((DOSH *)v.base)->e_lfanew >= 0x40 && *(u32 *)(v.base + MARK_AT) == REX_MARK) { fseek(f, (long)MARK_AT, SEEK_SET); fwrite(&none, 4, 1, f); }
             fclose(f);
             rc = REXPE_OK;
             break;

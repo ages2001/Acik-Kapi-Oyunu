@@ -79,7 +79,6 @@ advapi32.dll   EventWriteStartScenario                      no prototype in the 
 advapi32.dll   FlushEfsCache                                no prototype in the headers
 advapi32.dll   FreeEncryptedFileKeyInfo                     no prototype in the headers
 advapi32.dll   FreeEncryptedFileMetadata                    no prototype in the headers
-advapi32.dll   FreeEncryptionCertificateHashList            returns void
 advapi32.dll   GetAccessPermissionsForObjectA               no prototype in the headers
 advapi32.dll   GetAccessPermissionsForObjectW               no prototype in the headers
 advapi32.dll   GetEncryptedFileMetadata                     no prototype in the headers
@@ -95,7 +94,6 @@ advapi32.dll   GetMultipleTrusteeOperationW                 return type MULTIPLE
 advapi32.dll   GetNamedSecurityInfoExA                      no prototype in the headers
 advapi32.dll   GetNamedSecurityInfoExW                      no prototype in the headers
 advapi32.dll   GetOverlappedAccessResults                   no prototype in the headers
-advapi32.dll   GetSecurityDescriptorRMControl               int-like result, no uniform convention
 advapi32.dll   GetSecurityInfoExA                           no prototype in the headers
 advapi32.dll   GetSecurityInfoExW                           no prototype in the headers
 advapi32.dll   GetSiteDirectoryA                            no prototype in the headers
@@ -186,14 +184,11 @@ advapi32.dll   PerfStartProviderEx                          no prototype in the 
 advapi32.dll   PerfStopProvider                             no prototype in the headers
 advapi32.dll   ProcessIdleTasks                             no prototype in the headers
 advapi32.dll   ProcessIdleTasksW                            no prototype in the headers
-advapi32.dll   QueryRecoveryAgentsOnEncryptedFile           int-like result, no uniform convention
 advapi32.dll   QuerySecurityAccessMask                      returns void
-advapi32.dll   QueryUsersOnEncryptedFile                    int-like result, no uniform convention
 advapi32.dll   QueryWindows31FilesMigration                 no prototype in the headers
 advapi32.dll   ReadEncryptedFileRaw                         int-like result, no uniform convention
 advapi32.dll   RegisterIdleTask                             no prototype in the headers
 advapi32.dll   RegisterWaitChainCOMCallback                 no prototype in the headers
-advapi32.dll   RemoveTraceCallback                          int-like result, no uniform convention
 advapi32.dll   RemoveUsersFromEncryptedFile                 int-like result, no uniform convention
 advapi32.dll   SaferiChangeRegistryScope                    no prototype in the headers
 advapi32.dll   SaferiCompareTokenLevels                     no prototype in the headers
@@ -211,10 +206,8 @@ advapi32.dll   SetInformationCodeAuthzPolicyW               no prototype in the 
 advapi32.dll   SetNamedSecurityInfoExA                      no prototype in the headers
 advapi32.dll   SetNamedSecurityInfoExW                      no prototype in the headers
 advapi32.dll   SetSecurityAccessMask                        returns void
-advapi32.dll   SetSecurityDescriptorRMControl               int-like result, no uniform convention
 advapi32.dll   SetSecurityInfoExA                           no prototype in the headers
 advapi32.dll   SetSecurityInfoExW                           no prototype in the headers
-advapi32.dll   SetTraceCallback                             int-like result, no uniform convention
 advapi32.dll   SetUserFileEncryptionKey                     int-like result, no uniform convention
 advapi32.dll   SetUserFileEncryptionKeyEx                   no prototype in the headers
 advapi32.dll   SynchronizeWindows31FilesAndWindowsNTRegistry no prototype in the headers
@@ -479,14 +472,11 @@ cfgmgr32.dll   CM_Get_Class_PropertyW                       no prototype in the 
 cfgmgr32.dll   CM_Get_Class_Property_ExW                    no prototype in the headers
 cfgmgr32.dll   CM_Get_Class_Property_Keys                   no prototype in the headers
 cfgmgr32.dll   CM_Get_Class_Property_Keys_Ex                no prototype in the headers
-cfgmgr32.dll   CM_Get_DevNode_Property_ExW                  no prototype in the headers
 cfgmgr32.dll   CM_Get_DevNode_Property_Keys                 no prototype in the headers
 cfgmgr32.dll   CM_Get_DevNode_Property_Keys_Ex              no prototype in the headers
 cfgmgr32.dll   CM_Get_Device_Interface_Property_ExW         no prototype in the headers
 cfgmgr32.dll   CM_Get_Device_Interface_Property_KeysW       no prototype in the headers
 cfgmgr32.dll   CM_Get_Device_Interface_Property_Keys_ExW    no prototype in the headers
-cfgmgr32.dll   CM_Get_Version                               int-like result, no uniform convention
-cfgmgr32.dll   CM_Get_Version_Ex                            int-like result, no uniform convention
 cfgmgr32.dll   CM_Import_PowerScheme                        no prototype in the headers
 cfgmgr32.dll   CM_Install_DevNodeW                          no prototype in the headers
 cfgmgr32.dll   CM_Install_DevNode_ExW                       no prototype in the headers
@@ -1069,7 +1059,6 @@ dwmapi.dll     DwmpDxgiIsThreadDesktopComposited            no prototype in the 
 dwmapi.dll     DwmpEnableDDASupport                         no prototype in the headers
 dwmapi.dll     DwmpFreeSecurityDescriptor                   no prototype in the headers
 dwmapi.dll     DwmpRenderFlick                              no prototype in the headers
-dwrite.dll     DWriteCreateFactory                          no prototype in the headers
 dxgi.dll       ApplyCompatResolutionQuirking                no prototype in the headers
 dxgi.dll       CompatString                                 no prototype in the headers
 dxgi.dll       CompatValue                                  no prototype in the headers
@@ -1901,7 +1890,6 @@ gpedit.dll     ord_101                                      no prototype in the 
 gpedit.dll     ord_103                                      no prototype in the headers
 gpedit.dll     ord_104                                      no prototype in the headers
 hid.dll        HidD_Hello                                   no prototype in the headers
-hid.dll        HidP_MaxDataListLength                       int-like result, no uniform convention
 httpapi.dll    HttpControlService                           no prototype in the headers
 httpapi.dll    HttpGetCounters                              no prototype in the headers
 httpapi.dll    HttpWaitForDisconnectEx                      no prototype in the headers
@@ -2121,7 +2109,6 @@ kernel32.dll   ActivateActCtxWorker                         no prototype in the 
 kernel32.dll   AddLocalAlternateComputerNameA               no prototype in the headers
 kernel32.dll   AddLocalAlternateComputerNameW               no prototype in the headers
 kernel32.dll   AddRefActCtxWorker                           no prototype in the headers
-kernel32.dll   AddVectoredContinueHandler                   must work (not stubbed)
 kernel32.dll   AdjustCalendarDate                           no prototype in the headers
 kernel32.dll   AppXGetOSMaxVersionTested                    no prototype in the headers
 kernel32.dll   ApplicationRecoveryFinished                  returns void
@@ -2150,7 +2137,6 @@ kernel32.dll   BaseIsAppcompatInfrastructureDisabledWorker  no prototype in the 
 kernel32.dll   BaseIsDosApplication                         no prototype in the headers
 kernel32.dll   BaseQueryModuleData                          no prototype in the headers
 kernel32.dll   BaseReadAppCompatDataForProcessWorker        no prototype in the headers
-kernel32.dll   BaseSetLastNTError                           no prototype in the headers
 kernel32.dll   BaseThreadInitThunk                          no prototype in the headers
 kernel32.dll   BaseUpdateAppcompatCache                     no prototype in the headers
 kernel32.dll   BaseUpdateAppcompatCacheWorker               no prototype in the headers
@@ -2188,7 +2174,6 @@ kernel32.dll   BasepSetFileEncryptionCompression            no prototype in the 
 kernel32.dll   CeipIsOptedIn                                no prototype in the headers
 kernel32.dll   CheckAllowDecryptedRemoteDestinationPolicy   no prototype in the headers
 kernel32.dll   CheckElevation                               no prototype in the headers
-kernel32.dll   CheckElevationEnabled                        no prototype in the headers
 kernel32.dll   CheckForReadOnlyResource                     no prototype in the headers
 kernel32.dll   CheckForReadOnlyResourceFilter               no prototype in the headers
 kernel32.dll   CloseConsoleHandle                           no prototype in the headers
@@ -2279,14 +2264,11 @@ kernel32.dll   InitializeEnclave                            no prototype in the 
 kernel32.dll   InstallELAMCertificateInfo                   no prototype in the headers
 kernel32.dll   InterlockedAnd64                             no prototype in the headers
 kernel32.dll   InterlockedOr64                              no prototype in the headers
-kernel32.dll   InterlockedPushListSList                     no prototype in the headers
-kernel32.dll   InterlockedPushListSListEx                   must work (not stubbed)
 kernel32.dll   InterlockedXor64                             no prototype in the headers
 kernel32.dll   InvalidateConsoleDIBits                      no prototype in the headers
 kernel32.dll   IsCalendarLeapDay                            no prototype in the headers
 kernel32.dll   IsCalendarLeapMonth                          no prototype in the headers
 kernel32.dll   IsCalendarLeapYear                           no prototype in the headers
-kernel32.dll   IsProcessCritical                            no prototype in the headers
 kernel32.dll   IsTimeZoneRedirectionEnabled                 no prototype in the headers
 kernel32.dll   IsValidCalDateTime                           no prototype in the headers
 kernel32.dll   LZCloseFile                                  no prototype in the headers
@@ -2359,7 +2341,6 @@ kernel32.dll   RegisterWowExec                              no prototype in the 
 kernel32.dll   ReleaseActCtxWorker                          no prototype in the headers
 kernel32.dll   RemoveLocalAlternateComputerNameA            no prototype in the headers
 kernel32.dll   RemoveLocalAlternateComputerNameW            no prototype in the headers
-kernel32.dll   RemoveVectoredContinueHandler                must work (not stubbed)
 kernel32.dll   ResizePseudoConsole                          no prototype in the headers
 kernel32.dll   ResolveDelayLoadedAPI                        no prototype in the headers
 kernel32.dll   ResolveDelayLoadsFromDll                     no prototype in the headers
@@ -2381,7 +2362,6 @@ kernel32.dll   SetConsoleMenuClose                          no prototype in the 
 kernel32.dll   SetConsoleNlsMode                            no prototype in the headers
 kernel32.dll   SetConsoleOS2OemFormat                       no prototype in the headers
 kernel32.dll   SetConsolePalette                            no prototype in the headers
-kernel32.dll   SetFileApisToANSI                            returns void
 kernel32.dll   SetHandleContext                             no prototype in the headers
 kernel32.dll   SetIoRateControlInformationJobObject         no prototype in the headers
 kernel32.dll   SetLastConsoleEventActive                    no prototype in the headers
@@ -4525,8 +4505,6 @@ setupapi.dll   CM_Delete_Device_Interface_Key_ExW           no prototype in the 
 setupapi.dll   CM_Delete_Driver_PackageW                    no prototype in the headers
 setupapi.dll   CM_Delete_PowerScheme                        no prototype in the headers
 setupapi.dll   CM_Duplicate_PowerScheme                     no prototype in the headers
-setupapi.dll   CM_Get_Version                               int-like result, no uniform convention
-setupapi.dll   CM_Get_Version_Ex                            int-like result, no uniform convention
 setupapi.dll   CM_Import_PowerScheme                        no prototype in the headers
 setupapi.dll   CM_Install_DevNodeW                          no prototype in the headers
 setupapi.dll   CM_Install_DevNode_ExW                       no prototype in the headers
@@ -5283,7 +5261,6 @@ user32.dll     LoadLocalFonts                               no prototype in the 
 user32.dll     LoadRemoteFonts                              no prototype in the headers
 user32.dll     MBToWCSEx                                    no prototype in the headers
 user32.dll     MBToWCSExt                                   no prototype in the headers
-user32.dll     MB_GetString                                 no prototype in the headers
 user32.dll     MITGetCursorUpdateHandle                     no prototype in the headers
 user32.dll     MITSetForegroundRoutingInfo                  no prototype in the headers
 user32.dll     MITSetInputDelegationMode                    no prototype in the headers

@@ -68,6 +68,7 @@ typedef UINT_PTR SOCK;
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 int  rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key);                                 /* shimapi11.c */
 void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWORD err);
+int  rexsh_port_mode(HANDLE h);                                                              /* 1: no packet for what is done at once (SetFileCompletionNotificationModes) */
 int  rexsh_port_close(HANDLE h);
 DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data);                       /* shimapi12.c */
 #undef GetTickCount
@@ -377,7 +378,8 @@ static void finish(SK *k, OP *o, int e, DWORD n)
         AP183 *a = (AP183 *)HeapAlloc(GetProcessHeap(), 0, sizeof *a);
         if (a) { a->f = o->cr; a->e = (DWORD)e; a->n = n; a->ov = ov; rex_QueueUserAPC(apc183, o->th, (ULONG_PTR)a); }
     }
-    else if (!o->noport && rexsh_port_find((HANDLE)(o->other ? o->ps : k->s), &port, &key)) rexsh_port_queue(port, n, key, ov, e ? E183[i].w : 0);
+    else if (!o->noport && !(o->sync && !e && (rexsh_port_mode((HANDLE)(o->other ? o->ps : k->s)) & 1)) &&
+             rexsh_port_find((HANDLE)(o->other ? o->ps : k->s), &port, &key)) rexsh_port_queue(port, n, key, ov, e ? E183[i].w : 0);
     if (o->ev) SetEvent(o->ev);
 out:
     if (o->th) CloseHandle(o->th);
@@ -1365,7 +1367,7 @@ REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, 
     if (ov) {                                                       /* done at once, reported like every overlapped operation */
         void *port; ULONG_PTR key;
         ov->InternalHigh = n; ov->Internal = 0;
-        if (!((ULONG_PTR)ov->hEvent & 1) && rexsh_port_find((HANDLE)s, &port, &key)) rexsh_port_queue(port, n, key, ov, 0);
+        if (!((ULONG_PTR)ov->hEvent & 1) && !(rexsh_port_mode((HANDLE)s) & 1) && rexsh_port_find((HANDLE)s, &port, &key)) rexsh_port_queue(port, n, key, ov, 0);
         if (ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
     }
     return 0;

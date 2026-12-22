@@ -90,6 +90,9 @@ MX=$(for f in $(lst mesa/sources.mak MESA_CXX_SOURCES); do echo mesa/$f; done)
 echo "[*] Mesa: $(echo $MC $MX $GLC $GCC | wc -w) files"
 cc "$B/o" $T-gcc $FL -std=gnu99 $DEF $INC -- $MC $GCC mapi/glapi/glapi_dispatch.c mapi/glapi/glapi_entrypoint.c mapi/glapi/glapi_getproc.c mapi/glapi/glapi_nop.c mapi/glapi/glthread.c mapi/glapi/glapi.c mapi/mapi/u_current.c mapi/mapi/u_execmem.c mapi/mapi/u_thread.c
 for f in "$G/rexwgl.c" "$G/rextri.c" "$DX/dxras.c" "$DX/dxscreen.c" "$DX/dxfmt.c"; do $T-gcc $FL -Wall -Wno-unused -std=gnu99 $DEF $INC -c -o "$B/o/rex_$(basename "$f" .c).o" "$f"; done
+# the rasteriser once more with its floating point in SSE2, under names of its own (rextri.c chooses)
+TWO=$(for f in rx_lev_init rx_lev_free rx_lev_texels rx_tri rx_rect rx_line rx_point rx_takestex rx_ras_begin rx_clear; do echo "-D$f=${f}_s"; done)
+$T-gcc $FL -march=pentium4 -mfpmath=sse -mstackrealign -Wall -Wno-unused -std=gnu99 $DEF $INC $TWO -c -o "$B/o/rex_dxras_sse.o" "$DX/dxras.c"
 cc "$B/o" $T-g++ $FL -std=gnu++98 -fpermissive -fno-exceptions -fno-rtti -fno-threadsafe-statics $DEF $INC -- $MX $GLC glsl/builtin_function.cpp
 $T-g++ $FL -fno-exceptions -fno-rtti -c -o "$B/o/rex_cxx.o" "$G/rexcxx.cpp"
 echo "[*] link"

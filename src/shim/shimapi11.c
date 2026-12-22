@@ -382,7 +382,7 @@ REXAPI BOOL WINAPI rex_SetHandleInformation(HANDLE h, DWORD mask, DWORD flags)
 }
 REXAPI DWORD WINAPI rex_GetProcessHeaps(DWORD n, PHANDLE h) { if (n && h) h[0] = GetProcessHeap(); return 1; }
 REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastError(ERROR_NO_MORE_ITEMS); return FALSE; }
-REXAPI BOOL WINAPI rex_AreFileApisANSI(void) { return TRUE; }
+/* AreFileApisANSI, PathUnExpandEnvStrings: shimapi234.c */
 
 /* ---- user-mode I/O completion ports -----------------------------------
  *
@@ -508,6 +508,37 @@ static int pend11(const RX_PEND *d)
  * event put into ov->hEvent for the call, *st what post needs.  post: the
  * call returned r with last error e. */
 typedef struct { RX_PORT *port; ULONG_PTR key; HANDLE ev, appev; } RX_IOST;
+/* SetFileCompletionNotificationModes (Windows Vista): what a program does not
+ * want to hear about an operation that is finished at once - no packet (1), the
+ * file itself not signalled (2: it is not, in any case, when there is an event).
+ * libuv, Go's and Rust's runtimes take the short way when this works.  Here, on
+ * ports that are REXSHIM's own; a port of the system queues its packets whatever
+ * is asked, so there the answer is no. */
+static struct { HANDLE h; BYTE m; } g_modes[RX_ASSOC_MAX]; static volatile LONG g_nmodes;
+int rexsh_port_mode(HANDLE h)
+{
+    int i, m = 0;
+    if (!g_nmodes) return 0;
+    plock11();
+    for (i = 0; i < RX_ASSOC_MAX; i++) if (g_modes[i].h == h) { m = g_modes[i].m; break; }
+    punlock11();
+    return m;
+}
+REXAPI BOOL WINAPI rex_SetFileCompletionNotificationModes(HANDLE h, UCHAR m)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, UCHAR); P f = (P)host11("KERNEL32.DLL", "SetFileCompletionNotificationModes"); int i, at = -1; DWORD t;
+    if (f) return f(h, m);
+    if (m & ~3) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    SetLastError(0); t = GetFileType(h);
+    if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    if (host11("NTDLL.DLL", "NtSetIoCompletion")) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+    plock11();
+    for (i = 0; i < RX_ASSOC_MAX; i++) { if (g_modes[i].h == h) { at = i; break; } if (at < 0 && !g_modes[i].h) at = i; }
+    if (at >= 0) { if (!g_modes[at].h) { g_modes[at].h = h; g_nmodes++; } g_modes[at].m |= m; }                /* (once set they stay) */
+    punlock11();
+    if (at < 0) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    return TRUE;
+}
 int rexsh_port_pre(HANDLE h, LPOVERLAPPED ov, void *state)
 {
     RX_IOST *s = (RX_IOST *)state; int i, hit = 0;
@@ -523,12 +554,13 @@ int rexsh_port_pre(HANDLE h, LPOVERLAPPED ov, void *state)
     ov->hEvent = s->ev;
     return 1;
 }
-BOOL rexsh_port_post(void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes)
+BOOL rexsh_port_post(HANDLE h, void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes)
 {
-    RX_IOST *s = (RX_IOST *)state;
+    RX_IOST *s = (RX_IOST *)state; int mode = r ? rexsh_port_mode(h) : 0;
     if (r) {                                         /* done at once: the packet is queued all the same */
         ov->hEvent = s->appev; CloseHandle(s->ev);
-        post11(s->port, bytes, s->key, ov, 0);
+        if (s->appev) SetEvent(s->appev);
+        if (!(mode & 1)) post11(s->port, bytes, s->key, ov, 0);
         return TRUE;
     }
     if (e == ERROR_IO_PENDING) {
@@ -556,8 +588,9 @@ BOOL rexsh_port_post(void *state, LPOVERLAPPED ov, BOOL r, DWORD e, DWORD bytes)
 int rexsh_port_close(HANDLE h)
 {
     int i, was = 0;
-    if (!g_nassoc && !g_nports) return 0;
+    if (!g_nassoc && !g_nports && !g_nmodes) return 0;
     plock11();
+    if (g_nmodes) for (i = 0; i < RX_ASSOC_MAX; i++) if (g_modes[i].h == h) { g_modes[i].h = NULL; g_modes[i].m = 0; g_nmodes--; break; }
     for (i = 0; i < RX_ASSOC_MAX; i++)
         if (g_assoc[i].port && g_assoc[i].h == h) { g_assoc[i].port = NULL; g_assoc[i].h = NULL; InterlockedDecrement((LONG *)&g_nassoc); }
     for (i = 0; i < RX_PORTS_MAX; i++)
@@ -785,20 +818,9 @@ REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op,
     return u(p, (LPWIN32_FIND_DATAW)fd);
 }
 
-REXAPI LPVOID WINAPI rex_VirtualAllocEx(HANDLE p, LPVOID a, SIZE_T n, DWORD t, DWORD pr)
-{
-    if (p == GetCurrentProcess() || p == (HANDLE)(LONG_PTR)-1) return VirtualAlloc(a, n, t, pr);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return NULL;
-}
-REXAPI BOOL WINAPI rex_VirtualFreeEx(HANDLE p, LPVOID a, SIZE_T n, DWORD t)
-{
-    if (p == GetCurrentProcess() || p == (HANDLE)(LONG_PTR)-1) return VirtualFree(a, n, t);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
-}
+/* VirtualAllocEx, VirtualFreeEx: shimapi232.c */
 REXAPI DWORD WINAPI rex_SetCriticalSectionSpinCount(LPCRITICAL_SECTION c, DWORD n) { (void)c; (void)n; return 0; }
-REXAPI DWORD WINAPI rex_SetThreadIdealProcessor(HANDLE t, DWORD p) { (void)t; (void)p; return 0; }
+/* SetThreadIdealProcessor: shimapi205.c */
 REXAPI DWORD WINAPI rex_SetThreadExecutionState(DWORD f) { (void)f; return 0x80000000UL; }
 REXAPI BOOL WINAPI rex_GetSystemPowerStatus(LPSYSTEM_POWER_STATUS s)
 {
@@ -991,8 +1013,7 @@ REXAPI void WINAPI rex_PathUnquoteSpacesW(LPWSTR p)
     L = wl11(p);
     if (L >= 2 && p[0] == '"' && p[L - 1] == '"') { memmove(p, p + 1, (L - 2) * sizeof(WCHAR)); p[L - 2] = 0; }
 }
-REXAPI BOOL WINAPI rex_PathUnExpandEnvStringsW(LPCWSTR p, LPWSTR out, UINT n)
-{ (void)p; (void)out; (void)n; return FALSE; }   /* nothing to substitute: callers keep the path */
+   /* nothing to substitute: callers keep the path */
 REXAPI LPWSTR WINAPI rex_StrStrIW(LPCWSTR h, LPCWSTR n)
 {
     int L;
@@ -1523,9 +1544,7 @@ REXAPI BOOL WINAPI rex_CryptGenRandom(ULONG_PTR h, DWORD n, BYTE *b)
     (void)h;
     return rnd && rnd(NULL, b, n, 2) >= 0;
 }
-REXAPI BOOL WINAPI rex_ImpersonateLoggedOnUser(HANDLE t) { (void)t; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-REXAPI BOOL WINAPI rex_DuplicateTokenEx(HANDLE t, DWORD a, PVOID sa, int il, int ty, PHANDLE o)
-{ (void)t; (void)a; (void)sa; (void)il; (void)ty; if (o) *o = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+/* ImpersonateLoggedOnUser, DuplicateTokenEx: shimapi231.c */
 /* SetSecurityInfo and the other access-control helpers: shimapi24.c */
 
 REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g) { (void)cx; (void)cy; (void)f; (void)n; (void)g; return NULL; }

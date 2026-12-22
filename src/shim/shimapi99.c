@@ -243,25 +243,30 @@ static int findsvc99(void)
  * dispatchers only the service's name.  Measured: ImDisk's RAM disk starter
  * (RamDiskUI.exe SVC, table {"", SvcMain}) on NT 3.1 - SvcMain never ran and
  * the service controller logged "hung on starting". */
+void rexsh_svcwatch(LPCWSTR name);                          /* shimapi118.c: failure actions */
 REXAPI BOOL WINAPI rex_StartServiceCtrlDispatcherW(const SERVICE_TABLE_ENTRYW *t)
 {
-    SERVICE_TABLE_ENTRYW c[2];
+    SERVICE_TABLE_ENTRYW c[2]; int i;
+    for (i = 0; t && t[i].lpServiceProc; i++) if (t[i].lpServiceName) rexsh_svcwatch(t[i].lpServiceName);
     if (t && t[0].lpServiceProc && t[0].lpServiceName && !t[0].lpServiceName[0] && !t[1].lpServiceProc
         && (BYTE)GetVersion() < 5 && !(GetVersion() & 0x80000000UL) && findsvc99()) {
         c[0].lpServiceName = g99svc; c[0].lpServiceProc = t[0].lpServiceProc;
         c[1].lpServiceName = NULL; c[1].lpServiceProc = NULL;
+        rexsh_svcwatch(g99svc);
         return StartServiceCtrlDispatcherW(c);
     }
     return StartServiceCtrlDispatcherW((SERVICE_TABLE_ENTRYW *)t);
 }
 REXAPI BOOL WINAPI rex_StartServiceCtrlDispatcherA(const SERVICE_TABLE_ENTRYA *t)
 {
-    SERVICE_TABLE_ENTRYA c[2]; static char an[260];
+    SERVICE_TABLE_ENTRYA c[2]; static char an[260]; int i; WCHAR w[260];
+    for (i = 0; t && t[i].lpServiceProc; i++) if (t[i].lpServiceName && MultiByteToWideChar(CP_ACP, 0, t[i].lpServiceName, -1, w, 260)) rexsh_svcwatch(w);
     if (t && t[0].lpServiceProc && t[0].lpServiceName && !t[0].lpServiceName[0] && !t[1].lpServiceProc
         && (BYTE)GetVersion() < 5 && !(GetVersion() & 0x80000000UL) && findsvc99()) {
         WideCharToMultiByte(CP_ACP, 0, g99svc, -1, an, 260, NULL, NULL);
         c[0].lpServiceName = an; c[0].lpServiceProc = t[0].lpServiceProc;
         c[1].lpServiceName = NULL; c[1].lpServiceProc = NULL;
+        rexsh_svcwatch(g99svc);
         return StartServiceCtrlDispatcherA(c);
     }
     return StartServiceCtrlDispatcherA((SERVICE_TABLE_ENTRYA *)t);
