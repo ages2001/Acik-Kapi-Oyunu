@@ -149,45 +149,6 @@ REXAPI BOOL WINAPI rex_GetCurrentActCtx(HANDLE *h)
 { if (h) *h = NULL; return TRUE; }
 
 /* ======================================================================== */
-/*  Vectored exception handlers (XP).  Registration is kept so the caller  */
-/*  gets a valid cookie and can remove it again; the host has no vectored  */
-/*  dispatch, so handlers are not invoked and frame-based SEH applies (the */
-/*  behaviour these programs already have when no handler claims a fault). */
-/* ======================================================================== */
-#define REX_MAXVEH 32
-static PVOID g_veh[REX_MAXVEH];
-static CRITICAL_SECTION g_vehcs; static LONG g_vehinit;
-
-static void veh_lock(void)           /* 0 = new, 2 = initialising, 1 = ready */
-{
-    if (rexl_cas((long volatile *)&g_vehinit, 2, 0) == 0) {
-        InitializeCriticalSection(&g_vehcs);
-        g_vehinit = 1;
-    }
-    while (g_vehinit != 1) Sleep(0);
-    EnterCriticalSection(&g_vehcs);
-}
-
-REXAPI PVOID WINAPI rex_AddVectoredExceptionHandler(ULONG first, PVOID handler)
-{
-    int i; PVOID r = NULL;
-    (void)first;
-    veh_lock();
-    for (i = 0; i < REX_MAXVEH; i++) if (!g_veh[i]) { g_veh[i] = handler; r = &g_veh[i]; break; }
-    LeaveCriticalSection(&g_vehcs);
-    return r;
-}
-
-REXAPI ULONG WINAPI rex_RemoveVectoredExceptionHandler(PVOID cookie)
-{
-    int i; ULONG r = 0;
-    veh_lock();
-    for (i = 0; i < REX_MAXVEH; i++) if (cookie == &g_veh[i] && g_veh[i]) { g_veh[i] = NULL; r = 1; }
-    LeaveCriticalSection(&g_vehcs);
-    return r;
-}
-
-/* ======================================================================== */
 /*  Context / stack capture                                                 */
 /* ======================================================================== */
 REXAPI void WINAPI rex_RtlCaptureContext(CONTEXT *c)

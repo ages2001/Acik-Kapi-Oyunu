@@ -2112,7 +2112,6 @@ kernel32.dll   ActivateActCtxWorker                         no prototype in the 
 kernel32.dll   AddLocalAlternateComputerNameA               no prototype in the headers
 kernel32.dll   AddLocalAlternateComputerNameW               no prototype in the headers
 kernel32.dll   AddRefActCtxWorker                           no prototype in the headers
-kernel32.dll   AddVectoredContinueHandler                   must work (not stubbed)
 kernel32.dll   AdjustCalendarDate                           no prototype in the headers
 kernel32.dll   AppXGetOSMaxVersionTested                    no prototype in the headers
 kernel32.dll   ApplicationRecoveryFinished                  returns void
@@ -2358,7 +2357,6 @@ kernel32.dll   RegisterWowExec                              no prototype in the 
 kernel32.dll   ReleaseActCtxWorker                          no prototype in the headers
 kernel32.dll   RemoveLocalAlternateComputerNameA            no prototype in the headers
 kernel32.dll   RemoveLocalAlternateComputerNameW            no prototype in the headers
-kernel32.dll   RemoveVectoredContinueHandler                must work (not stubbed)
 kernel32.dll   ResizePseudoConsole                          no prototype in the headers
 kernel32.dll   ResolveDelayLoadedAPI                        no prototype in the headers
 kernel32.dll   ResolveDelayLoadsFromDll                     no prototype in the headers

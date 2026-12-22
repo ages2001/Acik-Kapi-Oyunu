@@ -981,6 +981,8 @@ static const char *const REX_SHIM_APIS[] = {
     "MsiGetPatchFileListW", "MsiGetPatchFileListA",
     /* batch 174: what the print spooler answers when it fails, Windows NT 3.x */
     "EnumPrinterDriversW", "EnumPrinterDriversA", "EnumPrintersW", "EnumPrintersA", "EnumPortsW", "EnumPortsA", "EnumMonitorsW", "EnumMonitorsA", "EnumPrintProcessorsW", "EnumPrintProcessorsA", "EnumFormsW", "EnumFormsA", "GetPrinterW", "GetPrinterA", "GetPrinterDriverW", "GetPrinterDriverA", "GetPrinterDriverDirectoryW", "GetPrinterDriverDirectoryA", "GetPrintProcessorDirectoryW", "GetPrintProcessorDirectoryA",
+    /* batch 175: vectored exception handlers that are called */
+    "AddVectoredExceptionHandler", "AddVectoredContinueHandler", "RemoveVectoredExceptionHandler", "RemoveVectoredContinueHandler", "RtlAddVectoredExceptionHandler", "RtlAddVectoredContinueHandler", "RtlRemoveVectoredExceptionHandler", "RtlRemoveVectoredContinueHandler",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

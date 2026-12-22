@@ -4400,6 +4400,13 @@ GetPrinterDriverDirectoryW               rex_GetPrinterDriverDirectoryW
 GetPrinterDriverDirectoryA               rex_GetPrinterDriverDirectoryA
 GetPrintProcessorDirectoryW              rex_GetPrintProcessorDirectoryW
 GetPrintProcessorDirectoryA              rex_GetPrintProcessorDirectoryA
+# shimapi175.c: vectored exception handlers that are called
+AddVectoredContinueHandler               rex_AddVectoredContinueHandler
+RemoveVectoredContinueHandler            rex_RemoveVectoredContinueHandler
+RtlAddVectoredExceptionHandler           rex_AddVectoredExceptionHandler
+RtlAddVectoredContinueHandler            rex_AddVectoredContinueHandler
+RtlRemoveVectoredExceptionHandler        rex_RemoveVectoredExceptionHandler
+RtlRemoveVectoredContinueHandler         rex_RemoveVectoredContinueHandler
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
