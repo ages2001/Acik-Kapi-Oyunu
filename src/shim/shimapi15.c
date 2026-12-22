@@ -105,40 +105,7 @@ REXAPI BOOL WINAPI rex_IsValidLanguageGroup(DWORD grp, DWORD flags)
 /* GetCurrencyFormatW where the host has no W version (NT 3.1): the number
  * formatted by the host's (or REXSHIM's) GetNumberFormatW with two decimals,
  * then the locale's currency symbol placed by its positive / negative order */
-int WINAPI rex_GetNumberFormatW(LCID, DWORD, LPCWSTR, const void *, LPWSTR, int);   /* shimapi12.c */
-REXAPI int WINAPI rex_GetCurrencyFormatW(LCID lc, DWORD fl, LPCWSTR val, const void *fmt, LPWSTR out, int cch)
-{
-    typedef int (WINAPI *P)(LCID, DWORD, LPCWSTR, const void *, LPWSTR, int);
-    P h = (P)host15("KERNEL32.DLL", "GetCurrencyFormatW");
-    WCHAR num[128], sym[16], res[160];
-    char asym[16];
-    int neg = 0, n, k = 0, i;
-    if (h && !(GetVersion() & 0x80000000UL)) return h(lc, fl, val, fmt, out, cch);
-    if (!val || (cch && !out)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    (void)fmt;
-    while (*val == L' ') val++;
-    if (*val == L'-') { neg = 1; val++; }
-    n = rex_GetNumberFormatW(lc, fl & 0x80000000UL, val, NULL, num, 128);
-    if (n <= 0) return 0;
-    {   /* NT 3.1 has GetLocaleInfoW only, Windows 95 a working A only */
-        typedef int (WINAPI *PLW)(LCID, DWORD, LPWSTR, int);
-        typedef int (WINAPI *PLA)(LCID, DWORD, LPSTR, int);
-        PLW lw = (PLW)host15("KERNEL32.DLL", "GetLocaleInfoW");
-        PLA la = (PLA)host15("KERNEL32.DLL", "GetLocaleInfoA");
-        sym[0] = 0; asym[0] = 0;
-        if (!(GetVersion() & 0x80000000UL) && lw) lw(lc, 0x14 /* LOCALE_SCURRENCY */, sym, 16);
-        if (!sym[0] && la && la(lc, 0x14, asym, sizeof asym) > 0) MultiByteToWideChar(CP_ACP, 0, asym, -1, sym, 16);
-        if (!sym[0]) { sym[0] = L'$'; sym[1] = 0; }
-    }
-    if (neg) res[k++] = L'-';
-    for (i = 0; sym[i] && k < 150; i++) res[k++] = sym[i];
-    for (i = 0; num[i] && k < 158; i++) res[k++] = num[i];
-    res[k++] = 0;
-    if (!cch) return k;
-    if (cch < k) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
-    memcpy(out, res, (size_t)k * sizeof(WCHAR));
-    return k;
-}
+/* GetCurrencyFormatW: shimapi162.c */
 
 /* ======================================================================== */
 /*  user32 / gdi32                                                          */

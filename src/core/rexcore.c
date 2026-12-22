@@ -2160,12 +2160,22 @@ BOOL WINAPI rexc_GetKernelObjectSecurity(HANDLE h, DWORD si, PSECURITY_DESCRIPTO
     return real(h, si, sd, n, need);
 }
 
+/* the system's function, or REXSHIM's where the system has none (NT 3.1's
+ * ADVAPI32 ends before ACLAPI: an installer action asked for the rights of a
+ * service and heard "not implemented", although REXSHIM has the function) */
+static FARPROC own_or_shim(const char *dll, const char *fn)
+{
+    HMODULE m = LoadLibraryA(dll); FARPROC r = m ? GetProcAddress(m, fn) : NULL;
+    if (r) return r;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    return g_shim ? GetProcAddress(g_shim, fn) : NULL;
+}
 typedef DWORD (WINAPI *REX_GSI)(HANDLE, int, DWORD, PSID *, PSID *, PACL *, PACL *, PSECURITY_DESCRIPTOR *);
 DWORD WINAPI rexc_GetSecurityInfo(HANDLE h, int type, DWORD si, PSID *o, PSID *g, PACL *d, PACL *sa,
                                   PSECURITY_DESCRIPTOR *sd)
 {
     static REX_GSI real = NULL;
-    if (!real) real = (REX_GSI)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetSecurityInfo");
+    if (!real) real = (REX_GSI)own_or_shim("ADVAPI32.DLL", "GetSecurityInfo");
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
     if ((si & REX_LABEL_SI) && old_nt()) {
         si &= ~REX_LABEL_SI;
@@ -2179,7 +2189,7 @@ DWORD WINAPI rexc_GetNamedSecurityInfoW(LPCWSTR nm, int type, DWORD si, PSID *o,
                                         PSECURITY_DESCRIPTOR *sd)
 {
     static REX_GNSI real = NULL;
-    if (!real) real = (REX_GNSI)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetNamedSecurityInfoW");
+    if (!real) real = (REX_GNSI)own_or_shim("ADVAPI32.DLL", "GetNamedSecurityInfoW");
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
     if ((si & REX_LABEL_SI) && old_nt()) {
         si &= ~REX_LABEL_SI;

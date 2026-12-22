@@ -237,54 +237,7 @@ REXAPI LONG WINAPI rex_InterlockedExchangeAdd(LONG volatile *p, LONG v)
 /* GetCPInfoExW: shimapi82.c (with CP_UTF8) */
 
 /* GetNumberFormatW: the locale's decimal / thousands separators and grouping */
-REXAPI int WINAPI rex_GetNumberFormatW(LCID lc, DWORD f, LPCWSTR val, const void *fmt, LPWSTR out, int cch)
-{
-    typedef int (WINAPI *PW)(LCID, DWORD, LPCWSTR, const void *, LPWSTR, int);
-    PW h = (PW)K32("GetNumberFormatW");
-    WCHAR dec[8] = { '.', 0 }, thou[8] = { ',', 0 }, ld[8];
-    WCHAR tmp[160]; int n = 0, i, ip = 0, intlen, digits = 2, neg = 0, pos;
-    LPCWSTR v = val;
-    (void)f;
-    if (h) return h(lc, f, val, fmt, out, cch);
-    if (!val) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    if (fmt) {           /* NUMBERFMTW: NumDigits, LeadingZero, Grouping, lpDecimalSep, lpThousandSep, NegativeOrder */
-        const UINT *nf = (const UINT *)fmt;
-        digits = (int)nf[0];
-        if (((LPCWSTR *)fmt)[3]) { int k = 0; LPCWSTR s = ((LPCWSTR *)fmt)[3]; while (s[k] && k < 7) { dec[k] = s[k]; k++; } dec[k] = 0; }
-        if (((LPCWSTR *)fmt)[4]) { int k = 0; LPCWSTR s = ((LPCWSTR *)fmt)[4]; while (s[k] && k < 7) { thou[k] = s[k]; k++; } thou[k] = 0; }
-    } else {
-        typedef int (WINAPI *PL)(LCID, LCTYPE, LPWSTR, int);
-        PL gl = (PL)K32("GetLocaleInfoW");
-        if (gl) {
-            if (gl(lc, LOCALE_SDECIMAL, ld, 8)) memcpy(dec, ld, sizeof ld);
-            if (gl(lc, LOCALE_STHOUSAND, ld, 8)) memcpy(thou, ld, sizeof ld);
-            if (gl(lc, LOCALE_IDIGITS, ld, 8)) digits = ld[0] - '0';
-        }
-    }
-    if (*v == '-') { neg = 1; v++; }
-    for (intlen = 0; v[intlen] >= '0' && v[intlen] <= '9'; intlen++) ;
-    if (neg) tmp[n++] = '-';
-    for (i = 0; i < intlen && n < 140; i++) {
-        tmp[n++] = v[i];
-        pos = intlen - i - 1;
-        if (pos > 0 && pos % 3 == 0) { int k; for (k = 0; thou[k] && n < 150; k++) tmp[n++] = thou[k]; }
-    }
-    if (!intlen) tmp[n++] = '0';
-    if (digits > 0) {
-        int k;
-        for (k = 0; dec[k]; k++) tmp[n++] = dec[k];
-        ip = intlen + (v[intlen] == '.' ? 1 : 0);
-        for (k = 0; k < digits && n < 158; k++) {
-            WCHAR c = (v[intlen] == '.' && v[ip] >= '0' && v[ip] <= '9') ? v[ip++] : '0';
-            tmp[n++] = c;
-        }
-    }
-    tmp[n] = 0;
-    if (!cch) return n + 1;
-    if (cch < n + 1) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
-    memcpy(out, tmp, (n + 1) * sizeof(WCHAR));
-    return n + 1;
-}
+/* GetNumberFormatW: shimapi162.c */
 
 REXAPI DWORD WINAPI rex_GetCompressedFileSizeW(LPCWSTR path, LPDWORD hi)
 {
@@ -1840,6 +1793,13 @@ REXAPI LONG WINAPI rex_RegDeleteKeyExW(HKEY k, LPCWSTR sub, REGSAM sam, DWORD r)
     return RegDeleteKeyW(k, sub);
 }
 BOOL rexsh_ace(PACL a, DWORD rev, BYTE type, BYTE flags, DWORD mask, PSID sid);
+REXAPI BOOL WINAPI rex_AddAuditAccessAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid, BOOL okay, BOOL bad)
+{
+    typedef BOOL (WINAPI *P)(PACL, DWORD, DWORD, DWORD, PSID, BOOL, BOOL);
+    P h = (P)host12("ADVAPI32.DLL", "AddAuditAccessAceEx");
+    if (h) return h(a, rev, fl, mask, sid, okay, bad);
+    return rexsh_ace(a, rev, 2, (BYTE)((fl & 0x1F) | (okay ? 0x40 : 0) | (bad ? 0x80 : 0)), mask, sid);     /* SYSTEM_AUDIT_ACE_TYPE */
+}
 REXAPI BOOL WINAPI rex_AddAccessAllowedAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid)
 {
     typedef BOOL (WINAPI *P)(PACL, DWORD, DWORD, DWORD, PSID);

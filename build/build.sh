@@ -456,7 +456,7 @@ build_test() {
     # list view labels
     local t
     # console probes: network (Winsock 1.1), reported Windows version
-    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest; do
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest; do
         local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
         wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
@@ -478,6 +478,9 @@ build_test() {
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         "${REX_MINGW32}-gcc" -O2 -o "$OBJ/test/REXSYNCT.exe" src/test/rexsynct.c 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexsynct"; }
         say mgx86 exe "build/obj/test/REXSYNCT.exe"
+        # what an OPENGL32.DLL does: drawn, read back and compared (tools/mkgl.sh builds RetroExtender's)
+        "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLTEST.exe" src/test/gltest.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "gltest"; }
+        say mgx86 exe "build/obj/test/GLTEST.exe"
     fi
 }
 

@@ -115,6 +115,15 @@ them (they are in REXCORE's always-redirected set):
 | No `DrawIconEx`, `CopyImage` (NT 3.5 / Windows 95). | Scaling, mask / image drawing and resized copies from `GetIconInfo`'s bitmaps (`shimapi12.c`). |
 | No OLE 2 at all: no OLEAUT32. Delphi / C++Builder programs import it **by ordinal** (`SysReAllocStringLen` is #5), and a repointed descriptor bound those numbers to REXSHIM's own ordinals - a call into data. | Ordinals become names (`include/rexords.h`); `BSTR`, `SAFEARRAY` and `VARIANT` basics in `shimapi21.c`. |
 | The C start-up code of an NT 3.1-era runtime zeroes the tail of every section; newer linkers put read-only data there. | Such section tails are made writable at install time (`rexpe.c`). |
+| No `CP_THREAD_ACP` (3, Windows 2000): ATL 7 converts every string with it, so every conversion is empty. | REXCORE uses the ANSI code page for it. |
+| `VERSION.DLL` loads a file as a program image to read its version, and the loader refuses images marked for a newer Windows and 64-bit ones (error 193). "The version of most of today's files does not exist." | `GetFileVersionInfo(Size)` read the resource from the file itself (`shimapi160.c`). |
+| A window class given by its atom works in `CreateWindowEx` only: `GetClassInfo` answers 1411 and `UnregisterClass` ends the program (its USER server thread dies, c0000037). `GetClipboardFormatName` tells the class's name - class atoms are in the same table. | REXSHIM passes the name (`shimapi80.c`, probe `CLSTEST`). |
+| `ETO_PDY` (Windows 2000: pairs of horizontal and vertical distances) is unknown and the pairs are read as plain distances: every second letter jumps. | REXSHIM takes the pairs apart (`shimapi18.c`). |
+| `WaitNamedPipe` for a pipe whose server has gone while a client still holds its end waits its full time - for ever with `NMPWAIT_WAIT_FOREVER` - although `CreateFile` says "file not found". Later systems say so at once. | Short waits with a look in between (`shimapi161.c`). |
+| No environment variables for the known folders (`ProgramFiles`, `APPDATA`, `ALLUSERSPROFILE`, ...). An installer's `%PROGRAMFILES%\...` stays as it is. | REXCORE sets the missing ones when a program starts. |
+| `CreateProcessAsUser` does not exist; before Windows XP it needs a token. | Without a token it is `CreateProcess`. |
+| Of the national language functions only `GetLocaleInfoW`, `GetDateFormatW`, `GetTimeFormatW`, `CompareStringW`, `LCMapStringW`, `FoldStringW` and `GetStringTypeW`. | The rest from these (`shimapi12.c`, `15`, `33`, `162`). |
+| A symbol TrueType font whose `name` table has no platform 3 / encoding 0 entries is refused by `AddFontResource` (error 31). | `tools/mkmarlett.py` writes them; without a Marlett font arrows and check marks appear as "6", "a", "r". |
 
 How these were found: Dr. Watson's `DRWTSN32.LOG` (module list with load
 addresses), `MOZ_CRASH` reason strings read from `xul.dll` at the
@@ -143,6 +152,35 @@ to it: `WINLIST.EXE` showed the Library window "visible" at (-102,-26),
 `GetDiskFreeSpace` wants the root of the volume (`E:\`); anything else is
 `ERROR_INVALID_NAME`. `GetDiskFreeSpaceEx`, which REXSHIM builds on it,
 cuts the path down first.
+
+### Windows Installer, COM and setup programs
+
+Found with Office 2007's own Setup, which runs its packages through
+ReactOS's `msi.dll`:
+
+* Custom actions run in a process of their own, `msiexec -Embedding`, and
+  msi duplicates handles from the process it started: that must be the
+  server itself, not a loader in front of it.
+* Records with streams travel through COM.  A system without OLE32 has no
+  registered proxies for `IStream`, `IRemUnknown`, `IDispatch`; REXLDR
+  registers ReactOS's by the bare names of the DLLs, so that a program gets
+  the one it has loaded.
+* An action may load a DLL from a file it still has open.  Such a file
+  cannot be replaced; its prepared copy is `<folder>\_REX\INUSE\<name>`.
+* A function that is there but only fails is worse than none where a program
+  looks it up at run time (`SetSecurityDescriptorControl`: HxDs.dll makes its
+  data folder without it, but not when it fails).
+* ReactOS's msi writes every property with its value into the setup
+  program's log, those the package hides included - a product key too.
+  REXLDR's copy of the DLL names the properties only.
+
+### Two volumes on the second disk
+
+NT 3.1 stops with 0x0A while it starts when the second disk has a second
+volume, primary or logical (measured with a 4 GB disk): `ExFreePool` in its
+own drive letter code, before any driver of RetroExtender is loaded.  One
+volume for each disk works.  A third disk on the secondary IDE channel is
+seen, but writes to it never end.
 
 ## Program Manager
 

@@ -457,7 +457,7 @@ static const char *const REX_SHIM_APIS[] = {
     "AllocateAndInitializeSid", "FreeSid", "InitializeAcl", "IsValidAcl", "GetAclInformation",
     "FindFirstFreeAce", "GetAce", "DeleteAce", "AddAce", "AddAccessAllowedAce",
     "AddAccessDeniedAce", "AddAuditAccessAce", "InitializeSecurityDescriptor",
-    "IsValidSecurityDescriptor", "GetSecurityDescriptorLength", "GetSecurityDescriptorControl",
+    "IsValidSecurityDescriptor", "GetSecurityDescriptorLength", "GetSecurityDescriptorControl", "SetSecurityDescriptorControl", "AddAuditAccessAceEx",
     "SetSecurityDescriptorDacl", "SetSecurityDescriptorSacl", "GetSecurityDescriptorDacl",
     "GetSecurityDescriptorSacl", "SetSecurityDescriptorOwner", "SetSecurityDescriptorGroup",
     "GetSecurityDescriptorOwner", "GetSecurityDescriptorGroup", "MakeSelfRelativeSD",
@@ -624,6 +624,12 @@ static const char *const REX_SHIM_APIS[] = {
     "UnregisterClassW", "UnregisterClassA",
     /* shimapi161.c: named pipes of Windows NT 3.1 */
     "WaitNamedPipeW",
+    /* shimapi163.c: files in pieces, small things */
+    "WriteFileGather", "ReadFileScatter", "GetProcessWorkingSetSize", "SetProcessWorkingSetSize", "GetCharacterPlacementA", "GetCharacterPlacementW", "GetFontLanguageInfo", "SetICMMode", "SHBindToParent", "WNetGetUniversalNameA", "GetCurrentHwProfileW", "CredUIConfirmCredentialsA", "CredUIConfirmCredentialsW",
+    /* shimapi164.c: long file names on NT 3.1 */
+    "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "ExtractIconW", "ExtractIconA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
+    /* shimapi162.c: regional formats and calendars */
+    "GetNumberFormatA", "GetCurrencyFormatA", "EnumDateFormatsW", "EnumDateFormatsA", "EnumDateFormatsExW", "EnumDateFormatsExA", "EnumTimeFormatsW", "EnumTimeFormatsA", "GetCalendarInfoW", "GetCalendarInfoA", "SetCalendarInfoW", "SetCalendarInfoA", "EnumCalendarInfoW", "EnumCalendarInfoA", "EnumCalendarInfoExW", "EnumCalendarInfoExA", "SetLocaleInfoW", "SetLocaleInfoA", "EnumSystemCodePagesW", "EnumSystemCodePagesA", "EnumSystemLanguageGroupsW", "EnumSystemLanguageGroupsA",
     /* batch 141: SHELL32's functions known by number, change notifications */
     "SHChangeNotifyRegister", "SHChangeNotifyRegisterThread", "SHChangeNotifyDeregister", "SHChangeNotifySuspendResume", "SHChangeNotification_Lock", "SHChangeNotification_Unlock", "IsUserAnAdmin", "ShellMessageBoxA", "ShellMessageBoxW", "DriveType", "RealDriveType", "InvalidateDriveType", "IsLFNDriveA", "IsLFNDriveW", "Win32CreateDirectory", "Win32RemoveDirectory", "Win32DeleteFile", "PathIsExe", "PathQualify", "PathResolve", "PathMakeUniqueName", "PathYetAnotherMakeUniqueName", "PathGetShortPath", "PathBuildRootA", "PathBuildRootW", "PathSetDlgItemPathA", "PathSetDlgItemPathW", "PathFindOnPathA", "PathFindOnPathW", "PathParseIconLocationA", "PathParseIconLocationW", "Shell_MergeMenus", "GUIDFromStringA", "GUIDFromStringW", "ILGlobalClone", "ILGlobalFree", "ILLoadFromStream", "ILSaveToStream", "ILGetDisplayName", "SHUpdateImageA", "SHUpdateImageW", "SHHandleUpdateImage", "SHFlushSFCache",
     /* batch 141: paths shortened to a width */
