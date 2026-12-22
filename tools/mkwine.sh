@@ -44,6 +44,12 @@ if [ ! -f "$GEN/wine/.done" ]; then
     for f in "$W"/include/wine/*.idl; do "$T-widl" -h -I "$W/include" -I "$GEN" -o "$GEN/wine/$(basename "$f" .idl).h" "$f" 2>/dev/null || true; done
     touch "$GEN/wine/.done"
 fi
+# Wine's own code reads the last error, the thread's and the process's number and the heap out of the thread block
+# (inline functions in winbase.h: TEB + 34h, 24h, 20h, 30h).  On Windows 95 / 98 / ME other things are there: + 34h are
+# the flags of the kernel's thread object, so every SetLastError() changed those and GetLastError() read them.  The
+# functions of KERNEL32 are right everywhere: this copy of the header, first in the search path, has no such inlines.
+noteb() { [ -s "$2/winbase.h" ] || sed 's/^#elif defined(__WINESRC__)$/#elif 0   \/* (no thread block: tools\/mkwine.sh) *\//' "$1/winbase.h" > "$2/winbase.h"; ! grep -q '^#elif defined(__WINESRC__)' "$2/winbase.h"; }
+noteb "$W/include" "$GEN"
 # C99 mathematics MSVCRT.DLL does not have (sincos, fmax, erf ...): musl's, as Wine ships it (MIT licence)
 MUSL="$B/libmusl.a"
 if [ ! -s "$MUSL" ]; then
@@ -72,7 +78,7 @@ PY
     "$T-dlltool" -d "$B/crt.def" -l "$CRT"
 fi
 # (the C runtime itself: nothing of it from outside, no built-in versions of its own functions)
-DEFS="-D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D__WINE_PE_BUILD -DREX_WINEDLL"
+DEFS="-D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D__WINE_PE_BUILD -DREX_WINEDLL -DREX_NOTEB"
 [ -z "${RN_TRACE:-}" ] || DEFS="$DEFS -DRN_TRACE"
 WINC="-I$HERE/src/net/compat -I$GEN -I$W/include -I$W/include/msvcrt"
 FL="$CPU -O2 -ffunction-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing $DEFS -Werror=implicit-function-declaration -Werror=int-conversion"

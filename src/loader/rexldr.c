@@ -331,6 +331,7 @@ static int ldr_named(const char *list, const char *dll)
     for (q = list; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, dll)) return 1;
     return 0;
 }
+static void way_stamp(const char *file);
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -503,6 +504,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             ldr_trace("REXLDR patched", dst, GetVersion(), (DWORD)((ma << 24) | (mi << 16) | ((rc & 0xFF) << 8) | (f << 4) | (ch & 0xF)));
         }
     }
+    way_stamp(dst);
     return REXPE_OK;
 }
 
@@ -531,11 +533,33 @@ static void prep_ref(const char *instdir, char *out)
     }
     rex_strlcpy(out, ref, MAX_PATH);
 }
+/* A prepared file carries the number of the way it was prepared in: "REXN" and the number at 2Ch of its header, where
+ * linkers write zeros.  (By the time of REXPREP.TXT alone, a computer whose clock is behind - an empty CMOS battery, or
+ * Windows 95 in QEMU after 22 o'clock, which reads the hour wrongly - kept everything an older REX had prepared: WinRAR
+ * went on with the old copy of OLE32.)  1: written / read */
+#define WAY_AT 0x2C
+static DWORD way_no(void) { const char *c = REX_PREPNO; DWORD v = 0; for (; *c; c++) v = (v << 4) | (DWORD)(*c <= '9' ? *c - '0' : *c - 'A' + 10); return v; }
+static int way_header(const char *file, DWORD access, DWORD *w, int put)
+{
+    HANDLE h = CreateFileA(file, access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); DWORD n; BYTE b[0x40]; int ok = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n == sizeof b && b[0] == 'M' && b[1] == 'Z' && *(DWORD *)(b + 0x3C) >= WAY_AT + 8) {
+        w[0] = *(DWORD *)(b + WAY_AT); w[1] = *(DWORD *)(b + WAY_AT + 4); ok = 1;
+        if (put && (w[0] == 0x4E584552UL || (!w[0] && !w[1]))) {
+            w[0] = 0x4E584552UL /* "REXN" */; w[1] = way_no();
+            ok = SetFilePointer(h, WAY_AT, NULL, FILE_BEGIN) == WAY_AT && WriteFile(h, w, 8, &n, NULL) && n == 8;
+        }
+    }
+    CloseHandle(h);
+    return ok;
+}
+static void way_stamp(const char *file) { DWORD w[2]; way_header(file, GENERIC_READ | GENERIC_WRITE, w, 1); }
 /* was FILE prepared in an older way than RetroExtender's present one? */
 static int older_than_shim(const char *file, const char *instdir)
 {
-    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0;
+    char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0; DWORD w[2];
     prep_ref(instdir, sh);
+    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] != way_no();
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
@@ -2041,7 +2065,7 @@ again:
             if (r == REXPE_OK && (fix || ch || (f & (REXFIT_RESID | REXFIT_IAT)))) {
                 r = rexpe_mark(tmp, path, fix);
                 ldr_trace("REXLDR: made loadable, no imports to redirect", path, (DWORD)((ch << 16) | (fix << 8) | f), (DWORD)r);
-                if (r == REXPE_OK || !fix) { rc = REXPE_OK; bare = 1; }
+                if (r == REXPE_OK || !fix) { rc = REXPE_OK; bare = 1; way_stamp(tmp); }
             }
         }
     }
@@ -2322,11 +2346,12 @@ static BOOL CALLBACK front_enum(HWND w, LPARAM l)
 static void bring_front(const PROCESS_INFORMATION *pi)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw;
+    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw; HWND was;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
-    f.pid = pi->dwProcessId; f.found = NULL;
-    while (GetTickCount() - t0 < 120000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine) */
+    f.pid = pi->dwProcessId; f.found = NULL; was = GetForegroundWindow();
+    while (GetTickCount() - t0 < 600000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine, a WPF program after two minutes) */
+        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) return;      /* the user has gone on to something else */
         if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {

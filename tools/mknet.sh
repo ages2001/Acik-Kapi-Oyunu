@@ -60,6 +60,8 @@ if [ ! -f "$P/.done" ] || [ "$G/wine-net.patch" -nt "$P/.done" ]; then
 fi
 python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN"
 
+# the last error, thread and process numbers from KERNEL32, not out of the thread block (tools/mkwine.sh says why)
+[ -s "$B/gen/winbase.h" ] || { sed 's/^#elif defined(__WINESRC__)$/#elif 0/' "$W/include/winbase.h" > "$B/gen/winbase.h"; }
 COMMON="-O2 -ffunction-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing -D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D__WINE_PE_BUILD"
 [ -z "${RN_TRACE:-}" ] || COMMON="$COMMON -DRN_TRACE"
 WINC="-I$G/compat -I$B/gen -I$W/include -I$W/include/msvcrt"

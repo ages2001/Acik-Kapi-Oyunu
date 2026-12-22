@@ -286,7 +286,7 @@ static D3D9_API sw_GetFront(IDirect3DSwapChain9 *T, IDirect3DSurface9 *s) { retu
 static D3D9_API sw_GetBackBuffer(IDirect3DSwapChain9 *T, UINT i, D3DBACKBUFFER_TYPE t, IDirect3DSurface9 **o) { (void)t; if (!o) return HR_BAD; *o = NULL; if (i >= (UINT)SW->nbb) return HR_BAD; *o = (IDirect3DSurface9 *)SW->bb[i]; rx_addref(*o); return D3D_OK; }
 static D3D9_API sw_GetRaster(IDirect3DSwapChain9 *T, D3DRASTER_STATUS *o) { (void)T; if (!o) return HR_BAD; rx_raster(o); return D3D_OK; }
 static D3D9_API sw_GetMode(IDirect3DSwapChain9 *T, D3DDISPLAYMODE *m) { if (!m) return HR_BAD; dmode(m, SW->o.dev); return D3D_OK; }
-static D3D9_API sw_GetPP(IDirect3DSwapChain9 *T, D3DPRESENT_PARAMETERS *p) { if (!p) return HR_BAD; *p = SW->o.dev->pp; return D3D_OK; }
+static D3D9_API sw_GetPP(IDirect3DSwapChain9 *T, D3DPRESENT_PARAMETERS *p) { if (!p) return HR_BAD; *p = SW == SW->o.dev->sw ? SW->o.dev->pp : SW->pp; return D3D_OK; }
 static const IDirect3DSwapChain9Vtbl v_sw = { sw_QI, sw_AddRef, sw_Release, sw_Present, sw_GetFront, sw_GetBackBuffer, sw_GetRaster, sw_GetMode, sw_GetDevice, sw_GetPP };
 
 /* ---- the device --------------------------------------------------------------------------------------- */
@@ -297,13 +297,25 @@ static D3D9_API dv_TestCoop(IDirect3DDevice9 *T) { (void)T; return D3D_OK; }
 static UINT STDMETHODCALLTYPE dv_AvailTex(IDirect3DDevice9 *T) { MEMORYSTATUS m; (void)T; m.dwLength = sizeof m; GlobalMemoryStatus(&m); return m.dwAvailPhys > 0x10000000UL ? 0x10000000UL : m.dwAvailPhys & ~0xFFFFFUL; }
 static D3D9_API dv_Evict(IDirect3DDevice9 *T) { (void)T; return D3D_OK; }
 static D3D9_API dv_GetD3D(IDirect3DDevice9 *T, IDirect3D9 **o) { DEV(T); if (!o) return HR_BAD; *o = (IDirect3D9 *)d->d3d; rx_addref(*o); return D3D_OK; }
-static D3D9_API dv_GetCaps(IDirect3DDevice9 *T, D3DCAPS9 *c) { (void)T; if (!c) return HR_BAD; rx_caps(c); return D3D_OK; }
+static D3D9_API dv_GetCaps(IDirect3DDevice9 *T, D3DCAPS9 *c) { DEV(T); if (!c) return HR_BAD; rx_caps(c); c->DeviceType = (D3DDEVTYPE)d->type; return D3D_OK; }
 static D3D9_API dv_GetMode(IDirect3DDevice9 *T, UINT i, D3DDISPLAYMODE *m) { DEV(T); if (i || !m) return HR_BAD; dmode(m, d); return D3D_OK; }
-static D3D9_API dv_GetCP(IDirect3DDevice9 *T, D3DDEVICE_CREATION_PARAMETERS *p) { DEV(T); if (!p) return HR_BAD; p->AdapterOrdinal = 0; p->DeviceType = D3DDEVTYPE_HAL; p->hFocusWindow = d->focus; p->BehaviorFlags = d->behave; return D3D_OK; }
+static D3D9_API dv_GetCP(IDirect3DDevice9 *T, D3DDEVICE_CREATION_PARAMETERS *p) { DEV(T); if (!p) return HR_BAD; p->AdapterOrdinal = 0; p->DeviceType = (D3DDEVTYPE)d->type; p->hFocusWindow = d->focus; p->BehaviorFlags = d->behave; return D3D_OK; }
 static D3D9_API dv_CurProps(IDirect3DDevice9 *T, UINT x, UINT y, IDirect3DSurface9 *s) { (void)T; (void)x; (void)y; (void)s; rx_once("a cursor made of a Direct3D surface"); return HR_BAD; }      /* (CursorCaps 0) */
 static void STDMETHODCALLTYPE dv_CurPos(IDirect3DDevice9 *T, int x, int y, DWORD f) { (void)T; (void)f; SetCursorPos(x, y); }
 static BOOL STDMETHODCALLTYPE dv_ShowCur(IDirect3DDevice9 *T, BOOL b) { DEV(T); BOOL o = d->cursor; (void)b; return o; }
-static D3D9_API dv_AddSwap(IDirect3DDevice9 *T, D3DPRESENT_PARAMETERS *p, IDirect3DSwapChain9 **o) { (void)T; (void)p; if (o) *o = NULL; rx_once("a second swap chain"); return D3DERR_NOTAVAILABLE; }
+/* one more for another window (WPF: one for each 3D picture; editors with several views) */
+static D3D9_API dv_AddSwap(IDirect3DDevice9 *T, D3DPRESENT_PARAMETERS *p, IDirect3DSwapChain9 **o)
+{
+    DEV(T); RXSWAP *s; HRESULT h;
+    if (!p || !o) return HR_BAD;
+    *o = NULL;
+    if (!p->Windowed || d->sw->full || p->MultiSampleType > 1) return HR_BAD;              /* (there can be no second one beside a full screen) */
+    s = (RXSWAP *)rx_obj(sizeof *s, RXO_SWAP, d, &v_sw); if (!s) return E_OUTOFMEMORY;
+    h = rx_swap_init(d, s, p, d->focus, &v_sf);
+    if (h != D3D_OK) { rx_release(s); return h; }
+    *o = (IDirect3DSwapChain9 *)s;
+    return D3D_OK;
+}
 static D3D9_API dv_GetSwap(IDirect3DDevice9 *T, UINT i, IDirect3DSwapChain9 **o) { DEV(T); if (!o) return HR_BAD; *o = NULL; if (i) return HR_BAD; *o = (IDirect3DSwapChain9 *)d->sw; rx_addref(*o); return D3D_OK; }
 static UINT STDMETHODCALLTYPE dv_NumSwap(IDirect3DDevice9 *T) { (void)T; return 1; }
 static D3D9_API dv_Reset(IDirect3DDevice9 *T, D3DPRESENT_PARAMETERS *p) { DEV(T); if (!p) return HR_BAD; return rx_dev_reset(d, p, &v_sf); }
@@ -467,7 +479,13 @@ static const IDirect3DDevice9Vtbl v_dv = { dv_QI, dv_AddRef, dv_Release, dv_Test
 
 /* ---- IDirect3D9 ---------------------------------------------------------------------------------------- */
 UNK(d9, IDirect3D9, &IID_IDirect3D9, NULL, NULL)
-static D3D9_API d9_RegSW(IDirect3D9 *T, void *f) { (void)T; (void)f; return HR_BAD; }
+/* A program may bring a software rasteriser of its own (D3DDEVTYPE_SW): WPF does, for its
+ * 3D pictures (RGB9RAST_2.DLL of the .NET Framework 3.0's set-up).  Direct3D here is one
+ * already, so once a rasteriser is registered that device type is the same as the usual one;
+ * the program's own is not called. */
+static LONG g_sw9;
+#define DTYPE9(t) ((t) == D3DDEVTYPE_HAL || ((t) == D3DDEVTYPE_SW && g_sw9))
+static D3D9_API d9_RegSW(IDirect3D9 *T, void *f) { (void)T; if (!f) return HR_BAD; InterlockedExchange(&g_sw9, 1); rx_once("a software rasteriser of the program's: ours is used"); return D3D_OK; }
 static UINT STDMETHODCALLTYPE d9_Count(IDirect3D9 *T) { (void)T; return 1; }
 void rx_ident(char *driver, char *desc, DWORD *ver)           /* (512 characters each) */
 {
@@ -483,23 +501,38 @@ static D3D9_API d9_Ident(IDirect3D9 *T, UINT a, DWORD f, D3DADAPTER_IDENTIFIER9 
 static UINT STDMETHODCALLTYPE d9_ModeCount(IDirect3D9 *T, UINT a, D3DFORMAT f) { int n = 0, w, h; (void)T; if (a || !adapter_fmt(f)) return 0; while (rx_mode(n, &w, &h)) n++; return (UINT)n; }
 static D3D9_API d9_Modes(IDirect3D9 *T, UINT a, D3DFORMAT f, UINT i, D3DDISPLAYMODE *m) { int w, h; (void)T; if (a || !m || !adapter_fmt(f) || !rx_mode((int)i, &w, &h)) return HR_BAD; m->Width = (UINT)w; m->Height = (UINT)h; m->RefreshRate = 60; m->Format = f; return D3D_OK; }
 static D3D9_API d9_Mode(IDirect3D9 *T, UINT a, D3DDISPLAYMODE *m) { (void)T; if (a || !m) return HR_BAD; dmode(m, NULL); return D3D_OK; }
-static D3D9_API d9_ChkType(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, D3DFORMAT b, BOOL w) { (void)T; (void)w; if (a) return HR_BAD; return t == D3DDEVTYPE_HAL && adapter_fmt(f) && (rx_can_target(b) || (w && b == D3DFMT_UNKNOWN)) ? D3D_OK : D3DERR_NOTAVAILABLE; }
-static D3D9_API d9_ChkFmt(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, DWORD u, D3DRESOURCETYPE r, D3DFORMAT c) { (void)T; if (a) return HR_BAD; return t == D3DDEVTYPE_HAL && adapter_fmt(f) ? rx_checkfmt(u, r, c) : D3DERR_NOTAVAILABLE; }
-static D3D9_API d9_ChkMS(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, BOOL w, D3DMULTISAMPLE_TYPE m, DWORD *q) { (void)T; (void)f; (void)w; if (a) return HR_BAD; if (q) *q = m == D3DMULTISAMPLE_NONE; return t == D3DDEVTYPE_HAL && m == D3DMULTISAMPLE_NONE ? D3D_OK : D3DERR_NOTAVAILABLE; }
-static D3D9_API d9_ChkDS(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, D3DFORMAT r, D3DFORMAT z) { (void)T; (void)f; if (a) return HR_BAD; return t == D3DDEVTYPE_HAL && rx_can_target(r) && rx_isdepth(z) ? D3D_OK : D3DERR_NOTAVAILABLE; }
-static D3D9_API d9_ChkConv(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT s, D3DFORMAT q) { (void)T; if (a) return HR_BAD; return t == D3DDEVTYPE_HAL && rx_can_target(q) && rx_can_target(s) ? D3D_OK : D3DERR_NOTAVAILABLE; }
-static D3D9_API d9_Caps(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DCAPS9 *c) { (void)T; if (a || !c) return HR_BAD; if (t != D3DDEVTYPE_HAL) return D3DERR_NOTAVAILABLE; rx_caps(c); return D3D_OK; }
-static HMONITOR STDMETHODCALLTYPE d9_Mon(IDirect3D9 *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)(LONG_PTR)0x00010001; }          /* (the primary monitor's handle in REXSHIM) */
+static D3D9_API d9_ChkType(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, D3DFORMAT b, BOOL w) { (void)T; (void)w; if (a) return HR_BAD; return DTYPE9(t) && adapter_fmt(f) && (rx_can_target(b) || (w && b == D3DFMT_UNKNOWN)) ? D3D_OK : D3DERR_NOTAVAILABLE; }
+static D3D9_API d9_ChkFmt(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, DWORD u, D3DRESOURCETYPE r, D3DFORMAT c) { (void)T; if (a) return HR_BAD; return DTYPE9(t) && adapter_fmt(f) ? rx_checkfmt(u, r, c) : D3DERR_NOTAVAILABLE; }
+static D3D9_API d9_ChkMS(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, BOOL w, D3DMULTISAMPLE_TYPE m, DWORD *q) { (void)T; (void)f; (void)w; if (a) return HR_BAD; if (q) *q = m == D3DMULTISAMPLE_NONE; return DTYPE9(t) && m == D3DMULTISAMPLE_NONE ? D3D_OK : D3DERR_NOTAVAILABLE; }
+static D3D9_API d9_ChkDS(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT f, D3DFORMAT r, D3DFORMAT z) { (void)T; (void)f; if (a) return HR_BAD; return DTYPE9(t) && rx_can_target(r) && rx_isdepth(z) ? D3D_OK : D3DERR_NOTAVAILABLE; }
+static D3D9_API d9_ChkConv(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DFORMAT s, D3DFORMAT q) { (void)T; if (a) return HR_BAD; return DTYPE9(t) && rx_can_target(q) && rx_can_target(s) ? D3D_OK : D3DERR_NOTAVAILABLE; }
+static D3D9_API d9_Caps(IDirect3D9 *T, UINT a, D3DDEVTYPE t, D3DCAPS9 *c) { (void)T; if (a || !c) return HR_BAD; if (!DTYPE9(t)) return D3DERR_NOTAVAILABLE; rx_caps(c); c->DeviceType = t; return D3D_OK; }
+static HMONITOR STDMETHODCALLTYPE d9_Mon(IDirect3D9 *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)rx_monitor(); }          /* (the primary monitor's handle in REXSHIM) */
+/* WPF asks for a hardware device for each of its windows and draws them with its own
+ * software renderer when there is none.  That renderer is made for text and flat
+ * pictures and much faster than the same through Direct3D without a graphics card
+ * (measured on NT 3.1: 50 pictures a second against one that did not come in five
+ * minutes).  So it is told the truth, that there is no 3D hardware; the software
+ * device it makes for 3D pictures inside its windows (D3DDEVTYPE_SW) is ours. */
+static int wpf9(const void *ra)
+{
+    MEMORY_BASIC_INFORMATION m; char f[MAX_PATH]; int i;
+    if (!VirtualQuery(ra, &m, sizeof m) || !m.AllocationBase || !GetModuleFileNameA((HMODULE)m.AllocationBase, f, MAX_PATH)) return 0;
+    for (i = lstrlenA(f); i > 0 && f[i - 1] != '\\'; i--) ;
+    f[i + 6] = 0;
+    return !lstrcmpiA(f + i, "wpfgfx") || !lstrcmpiA(f + i, "milcor");
+}
 static D3D9_API d9_MkDev(IDirect3D9 *T, UINT a, D3DDEVTYPE t, HWND w, DWORD f, D3DPRESENT_PARAMETERS *p, IDirect3DDevice9 **o)
 {
     RXDEV *d; HRESULT h;
     if (!o) return HR_BAD;
     *o = NULL;
     if (a || !p) return HR_BAD;
-    if (t != D3DDEVTYPE_HAL) return D3DERR_NOTAVAILABLE;
+    if (!DTYPE9(t)) return D3DERR_NOTAVAILABLE;
+    if (t == D3DDEVTYPE_HAL && wpf9(((void *const *)&T)[-1])) return D3DERR_NOTAVAILABLE;
     if (p->MultiSampleType > 1) { rx_once("multisampling"); return HR_BAD; }
     d = (RXDEV *)rx_obj(sizeof *d, RXO_DEV, NULL, &v_dv); if (!d) return E_OUTOFMEMORY;
-    d->ver = 9; d->focus = w; d->behave = f; d->d3d = (RXOBJ *)T; rx_addref(T);
+    d->ver = 9; d->type = t; d->focus = w; d->behave = f; d->d3d = (RXOBJ *)T; rx_addref(T);
     h = rx_dev_init(d, p, &v_sw, &v_sf);
     rx_log("Direct3D 9 device: %ux%u format %u %s, flags %lx: %lx", p->BackBufferWidth, p->BackBufferHeight, p->BackBufferFormat, p->Windowed ? "windowed" : "full screen", f, h);
     if (h != D3D_OK) { d->o.ref = 1; rx_release(d); return h; }

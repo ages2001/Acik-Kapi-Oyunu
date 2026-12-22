@@ -432,7 +432,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectSoundCaptureEnumerateW", "DirectDrawCreate", "DirectDrawCreateEx",
     "DirectDrawCreateClipper", "DirectDrawEnumerateA", "DirectDrawEnumerateW",
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
-    "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate9Ex", "timeBeginPeriod", "timeEndPeriod", "Direct3DShaderValidatorCreate9", "Direct3DCreate8",
+    "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate9Ex", "timeBeginPeriod", "timeEndPeriod", "LoadCursorA", "LoadCursorW", "Direct3DShaderValidatorCreate9", "Direct3DCreate8",
     "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
     "RegSetValueExA", "RegSetValueExW", "joyGetPosEx", "joyGetDevCapsA", "joyGetDevCapsW",
     "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",
@@ -1118,6 +1118,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlNormalizeString", "RtlIsNormalizedString", "RtlIdnToAscii", "RtlIdnToUnicode", "RtlIdnToNameprepUnicode", "RtlLocaleNameToLcid", "RtlLcidToLocaleName", "RtlIsValidLocaleName",
     /* batch 63: what later systems tell of a process */
     "RtlGetNativeSystemInformation",
+    /* batch 247: small answers of 9x: the user's name without a logon */
+    "GetUserNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

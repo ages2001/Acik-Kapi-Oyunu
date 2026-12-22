@@ -170,9 +170,9 @@ typedef struct RXMASK {                         /* what a state block holds */
     BYTE mat, vp, sc, ib, decl, vs, ps, lt;
 } RXMASK;
 typedef struct RXSBLK { RXOBJ o; RXSTATE s; RXMASK m; } RXSBLK;
-typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags, interval, effect; RXSURF *bb[4]; DWORD last; } RXSWAP;
+typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags, interval, effect; RXSURF *bb[4]; DWORD last; D3DPRESENT_PARAMETERS pp; } RXSWAP;
 struct RXDEV {
-    RXOBJ o; int ver; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
+    RXOBJ o; int ver, type; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
     RXSTATE s; RXSBLK *rec;                     /* rec: Begin/EndStateBlock is recording */
     RXSWAP *sw; RXSURF *rt, *rtx[3], *ds, *autods; RXRS r; int dirty, scene;
     struct RXPAL **pals; int npal, curpal; DWORD palx[256], palseq;  /* texture palettes (0 to 65535); palx: none set */
@@ -193,6 +193,7 @@ void *rx_obj(DWORD size, int type, RXDEV *d, const void *vt);          /* ref 1,
 ULONG rx_addref(void *o); ULONG rx_release(void *o);
 void rx_bind(RXOBJ **slot, RXOBJ *n);
 HRESULT rx_setpriv(RXOBJ *o, const GUID *g, const void *v, DWORD n, DWORD fl); HRESULT rx_getpriv(RXOBJ *o, const GUID *g, void *v, DWORD *n); HRESULT rx_freepriv(RXOBJ *o, const GUID *g);
+HANDLE rx_monitor(void);             /* the adapter's */
 int rx_can_target(DWORD f); int rx_can_texture(DWORD f);
 RXDECL *rx_decl(RXDEV *d, const D3DVERTEXELEMENT9 *e, int n, DWORD fvf, const void *vt);
 void rx_tss_smp(RXDEV *d, DWORD s, DWORD n, DWORD v);          /* Direct3D 6 to 8: filters and addressing are texture stage states */
