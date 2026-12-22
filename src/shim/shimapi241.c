@@ -27,6 +27,7 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* s
 
 typedef struct { HANDLE sys, rx; int n; } MIR241;
 static MIR241 g_mir[6]; static CRITICAL_SECTION g_mcs; static LONG volatile g_mci;
+static int g_want = 40;                  /* the shell's own forty at once */
 
 /* the system's COMCTL32, by its path: the name alone may be another one's */
 static HMODULE syscc241(void)
@@ -41,23 +42,27 @@ HANDLE rexsh_il_mirror(HANDLE sys, int idx)
 {
     typedef int (WINAPI *CNT)(HANDLE); typedef BOOL (WINAPI *SIZ)(HANDLE, int *, int *); typedef HICON (WINAPI *GIC)(HANDLE, int, UINT);
     typedef HANDLE (WINAPI *CRE)(int, int, UINT, int, int); typedef int (WINAPI *REP)(HANDLE, int, HICON); typedef BOOL (WINAPI *OVL)(HANDLE, int, int);
-    HMODULE rx = GetModuleHandleA("RXCOMCTL.DLL"), sc; CNT cnt; SIZ siz; GIC gic; CRE cre; REP rep; OVL ovl; int i, n, want, cx = 0, cy = 0; MIR241 *m = NULL; HANDLE r = sys;
+    HMODULE rx = GetModuleHandleA("RXCOMCTL.DLL"), sc; CNT cnt; SIZ siz; GIC gic; CRE cre; REP rep; OVL ovl; int i, k, n, want, cx = 0, cy = 0; MIR241 *m = NULL; HANDLE r = sys;
     if (!rx || !sys || (sc = syscc241()) == NULL || sc == rx) return sys;
     cnt = (CNT)GetProcAddress(sc, "ImageList_GetImageCount"); siz = (SIZ)GetProcAddress(sc, "ImageList_GetIconSize"); gic = (GIC)GetProcAddress(sc, "ImageList_GetIcon");
     cre = (CRE)GetProcAddress(rx, "ImageList_Create"); rep = (REP)GetProcAddress(rx, "ImageList_ReplaceIcon"); ovl = (OVL)GetProcAddress(rx, "ImageList_SetOverlayImage");
     if (!cnt || !siz || !gic || !cre || !rep) return sys;
     rexl_cs_once(&g_mci, &g_mcs);
     EnterCriticalSection(&g_mcs);
+    if (idx + 1 > g_want) g_want = idx + 1;
     for (i = 0; i < 6; i++) if (g_mir[i].sys == sys || !g_mir[i].sys) { m = &g_mir[i]; break; }
     if (m && !m->sys && siz(sys, &cx, &cy) && cx > 0) {
-        m->rx = cre(cx, cy, 0x21 /* ILC_MASK | ILC_COLOR32 */, 48, 16);
+        m->rx = cre(cx, cy, 0x21 /* ILC_MASK | ILC_COLOR32 */, 64, 32);
         if (m->rx) m->sys = sys;
     }
-    if (m && m->rx && m->sys == sys) {
-        n = cnt(sys); want = idx + 1 > 40 ? idx + 1 : 40;                    /* (the shell's own forty at once) */
-        if (want > n) want = n;
+    if (m && m->rx && m->sys == sys) r = m->rx;
+    /* all of them up to the highest number asked for: a picture has the same
+     * number in the lists of small and of large icons, and programs ask with
+     * the one and draw with the other (7-Zip: "Computer") */
+    for (k = 0; k < 6 && g_mir[k].sys; k++) {
+        m = &g_mir[k]; n = cnt(m->sys); want = g_want < n ? g_want : n;
         while (m->n < want) {
-            HICON ic = gic(sys, m->n, 0x0001 /* ILD_TRANSPARENT */);
+            HICON ic = gic(m->sys, m->n, 0x0001 /* ILD_TRANSPARENT */);
             i = ic ? rep(m->rx, -1, ic) : -1;
             if (ic) DestroyIcon(ic);
             if (i < 0) { rexsh_trace("icon list: a picture could not be copied", "", (DWORD)m->n, GetLastError()); break; }
@@ -65,7 +70,6 @@ HANDLE rexsh_il_mirror(HANDLE sys, int idx)
             if (ovl && m->n == 29) ovl(m->rx, 28, 1);                        /* shared (INDEXTOOVERLAYMASK(1)) */
             if (ovl && m->n == 30) ovl(m->rx, 29, 2);                        /* link   (INDEXTOOVERLAYMASK(2)) */
         }
-        r = m->rx;
     }
     LeaveCriticalSection(&g_mcs);
     return r;
