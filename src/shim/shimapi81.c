@@ -183,8 +183,8 @@ REXAPI COLORREF WINAPI rex_GetDCPenColor(HDC dc)   { return getcol81(dc, 0); }
 
 int rexsh_stock_override(const char *name)
 {
-    if (!lstrcmpA(name, "GetStockObject")) return GetStockObject(RX_DEFAULT_GUI_FONT) == NULL || no_dcobj81();
-    if (!lstrcmpA(name, "SelectObject")) return no_dcobj81();
+    if (!rexl_ncmp(name, "GetStockObject")) return GetStockObject(RX_DEFAULT_GUI_FONT) == NULL || no_dcobj81();
+    if (!rexl_ncmp(name, "SelectObject")) return no_dcobj81();
     return 0;
 }
 
@@ -222,5 +222,5 @@ REXAPI BOOL WINAPI rex_VerQueryValueA(LPCVOID blk, LPCSTR sub, LPVOID *out, PUIN
 
 int rexsh_verq_override(const char *name)
 {
-    return nt3x81() && (!lstrcmpA(name, "VerQueryValueW") || !lstrcmpA(name, "VerQueryValueA"));
+    return nt3x81() && (!rexl_ncmp(name, "VerQueryValueW") || !rexl_ncmp(name, "VerQueryValueA"));
 }

@@ -6,14 +6,14 @@
  *
  *   comdlg32  PageSetupDlg (Windows 95, NT 3.51): paper, source, orientation
  *             and margins, over the system's own PrintDlg and printer driver
- *   user32    GetMenuItemRect MenuItemFromPoint SetLayeredWindowAttributes
+ *   user32    GetMenuItemRect MenuItemFromPoint
  *   shell32   SHGetImageList (the system's icon lists as an interface)
  *   kernel32  GetSystemDefaultLocaleName EnumLanguageGroupLocales
  *   advapi32  LsaStorePrivateData LsaRetrievePrivateData
  *   mpr       WNetAddConnection3 WNetGetProviderName
  *   userenv   GetProfileType
  *
- * Timer queues are in shimapi12.c.
+ * Timer queues: shimapi114.c.
  */
 #include <windows.h>
 #include <commdlg.h>
@@ -349,16 +349,6 @@ REXAPI int WINAPI rex_MenuItemFromPoint(HWND h, HMENU m, POINT pt)
     typedef int (WINAPI *P)(HWND, HMENU, POINT); P f = (P)sys165("USER32.DLL", "MenuItemFromPoint"); int k = -1;
     if (f) return f(h, m, pt);
     return items165(h, m, 0, &pt, NULL, &k) ? k : -1;
-}
-/* A window without transparency is opaque: that much can be set on a system
- * that knows no layered windows, and nothing else (as before: refused) */
-REXAPI BOOL WINAPI rex_SetLayeredWindowAttributes(HWND h, COLORREF key, BYTE alpha, DWORD fl)
-{
-    typedef BOOL (WINAPI *P)(HWND, COLORREF, BYTE, DWORD); P f = (P)sys165("USER32.DLL", "SetLayeredWindowAttributes");
-    if (f) return f(h, key, alpha, fl);
-    if (!IsWindow(h)) return bad165(ERROR_INVALID_WINDOW_HANDLE);
-    if ((fl & 1 /* LWA_COLORKEY */) || !(fl & 2 /* LWA_ALPHA */) || alpha != 255) return bad165(ERROR_CALL_NOT_IMPLEMENTED);
-    return TRUE;
 }
 
 /* ---- shell32 ------------------------------------------------------------------ */

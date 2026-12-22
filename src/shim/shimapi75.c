@@ -16,6 +16,7 @@
  */
 #define REXAPI
 #include <windows.h>
+#include "rex.h"
 #include "../common/rexlegacy.h"
 
 REXAPI LONG WINAPI rex_InterlockedIncrement(LONG volatile *p)
@@ -31,7 +32,7 @@ REXAPI LONG WINAPI rex_InterlockedDecrement(LONG volatile *p)
 int rexsh_ilk_override(const char *name)
 {
     static int old = -1;
-    if (lstrcmpA(name, "InterlockedIncrement") && lstrcmpA(name, "InterlockedDecrement")) return 0;
+    if (rexl_ncmp(name, "InterlockedIncrement") && rexl_ncmp(name, "InterlockedDecrement")) return 0;
     if (old < 0) { LONG v = 5, r = InterlockedIncrement(&v), d; v = 9; d = InterlockedDecrement(&v); old = r != 6 || d != 8; }
     return old;
 }

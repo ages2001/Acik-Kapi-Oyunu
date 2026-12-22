@@ -30,5 +30,5 @@ int rexsh_env_override(const char *name)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
-    return !lstrcmpA(name, "ExpandEnvironmentStringsA") || !lstrcmpA(name, "ExpandEnvironmentStringsW");
+    return !rexl_ncmp(name, "ExpandEnvironmentStringsA") || !rexl_ncmp(name, "ExpandEnvironmentStringsW");
 }

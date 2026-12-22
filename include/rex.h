@@ -86,4 +86,17 @@ const char *rex_tier_name(rex_tier_t tier);
 }
 #endif
 
+/* Names of functions are compared with this, not with lstrcmpA: Windows NT
+ * 3.1's lstrcmpA converts both strings to Unicode through the process heap,
+ * and one GetProcAddress looks at several hundred names (measured: 0.3 s for
+ * every new thread of Visual Studio's setup engine, whose forty DLLs each ask
+ * for FlsGetValue and its kin when a thread starts). */
+#if defined(__GNUC__) || defined(__WATCOMC__) || defined(_MSC_VER)
+static __inline int rexl_ncmp(const char *a, const char *b)
+{
+    while (*a && *a == *b) { a++; b++; }
+    return (int)(unsigned char)*a - (int)(unsigned char)*b;
+}
+#endif
+
 #endif /* REX_H */

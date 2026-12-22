@@ -118,7 +118,7 @@ static int token_old48(void)
 int rexsh_token_override(const char *name)
 {
     if (!token_old48()) return 0;
-    return !lstrcmpA(name, "OpenProcessToken") || !lstrcmpA(name, "OpenThreadToken");
+    return !rexl_ncmp(name, "OpenProcessToken") || !rexl_ncmp(name, "OpenThreadToken");
 }
 static FARPROC adv48(const char *fn)
 {
@@ -167,7 +167,7 @@ int rexsh_priv_override(const char *name)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 10) return 0;
-    return !lstrcmpA(name, "LookupPrivilegeValueA") || !lstrcmpA(name, "LookupPrivilegeValueW");
+    return !rexl_ncmp(name, "LookupPrivilegeValueA") || !rexl_ncmp(name, "LookupPrivilegeValueW");
 }
 static BOOL later_priv48(const char *nm, PLUID luid)
 {

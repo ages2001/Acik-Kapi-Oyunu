@@ -967,7 +967,7 @@ static int old_layout_host(void)                /* Windows NT before 2000 */
 }
 int rexsh_sysinfo_override(const char *name)    /* asked by RexWantsOverride (shimapi17.c) */
 {
-    return old_layout_host() && !lstrcmpA(name, "NtQuerySystemInformation");
+    return old_layout_host() && !rexl_ncmp(name, "NtQuerySystemInformation");
 }
 static DWORD name_room(DWORD bytes) { return (bytes + sizeof(WCHAR) + 7) & ~7UL; }
 /* the process list of NT 3.1 gives the System process (id 7) no image name

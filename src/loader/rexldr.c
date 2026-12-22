@@ -104,6 +104,52 @@ static int g_nlx;
  * folder - what else lies there is not the program's (measured on NT 3.1:
  * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
 static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
+/* A file with a long name on a drive that keeps 8.3 names (NT 3.1 on FAT):
+ * REXSHIM (shimapi90.c) lists the names in the folder's _REXLFN.TXT, a line
+ * "SHORT<tab>long".  An import of such a DLL ("webengine.dll" of ASP.NET's
+ * aspnet_regiis.exe) means a file the system's loader cannot find, so it is
+ * looked up here, prepared and imported by its short name.
+ * 1: sh (16 bytes) is that name. */
+static int lfn83(const char *dir, const char *name, char *sh)
+{
+    static char ld[MAX_PATH]; static char *m; char f[MAX_PATH], *p; int b = 0, e = 0, i;
+    while (name[b] && name[b] != '.') b++;
+    if (name[b]) while (name[b + 1 + e] && name[b + 1 + e] != '.') e++;
+    if (b <= 8 && e <= 3 && !(name[b] && name[b + 1 + e])) return 0;
+    if (!m || rex_stricmp(ld, dir)) {
+        HANDLE h; DWORD n, got = 0;
+        free(m); m = NULL;
+        rex_path_join(dir, "_REXLFN.TXT", f, MAX_PATH);
+        h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE) return 0;
+        n = GetFileSize(h, NULL);
+        if (n && n < 0x400000UL && (m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, m, n, &got, NULL); m[got] = 0; }
+        CloseHandle(h);
+        if (!m) return 0;
+        rex_strlcpy(ld, dir, MAX_PATH);
+    }
+    for (p = m; *p; ) {
+        char *t = p, *l; int k;
+        while (*p && *p != '\n') p++;
+        for (l = t; l < p && *l != '\t'; l++) ;
+        if (l < p && l - t >= 1 && l - t <= 12) {
+            for (k = 0, l++; name[k] && l + k < p; k++) {
+                char x = l[k], y = name[k];
+                if (x >= 'A' && x <= 'Z') x += 32;
+                if (y >= 'A' && y <= 'Z') y += 32;
+                if (x != y) break;
+            }
+            if (!name[k] && (l + k == p || l[k] == '\r')) {
+                for (i = 0; t + i < l - 1; i++) sh[i] = t[i];
+                sh[i] = 0;
+                rex_path_join(dir, sh, f, MAX_PATH);
+                if (GetFileAttributesA(f) != 0xFFFFFFFF) return 1;
+            }
+        }
+        if (*p) p++;
+    }
+    return 0;
+}
 static const char *local_file(const char *dll, char *out)
 {
     int d, i;
@@ -115,6 +161,7 @@ static const char *local_file(const char *dll, char *out)
         }
         rex_path_join(g_ldir[d], dll, out, MAX_PATH);
         if (GetFileAttributesA(out) != 0xFFFFFFFF) return out;
+        { char sh[16]; if (lfn83(g_ldir[d], dll, sh)) { rex_path_join(g_ldir[d], sh, out, MAX_PATH); return out; } }
     }
     return NULL;
 }
@@ -291,6 +338,22 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        {   /* the program's own DLLs with long names on an 8.3 drive: by their short names */
+            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q;
+            for (w = 0; w < 2; w++) {
+                im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
+                for (q = im; q && *q && nl < 24 && nr < 124; q += lstrlenA(q) + 1) {
+                    if (lstrlenA(q) >= 64) continue;
+                    for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
+                    if (f < nl) continue;
+                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl]))) {
+                        rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
+                        ldr_trace("REXLDR: import by its short name", q, 0, 0);
+                    }
+                }
+                free(im);
+            }
+        }
         if (auto_redir && nr < 128 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
@@ -1074,6 +1137,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
         if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
+        { char sh[16]; if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(dir, q, sh)) rex_path_join(dir, sh, dep, MAX_PATH); }
         if (rex_stricmp(dir, instdir) && (GetFileAttributesA(dep) == 0xFFFFFFFF || has_rex_section(dep)) && foreign_sysdll(q)) {
             prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;

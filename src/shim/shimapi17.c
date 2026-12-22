@@ -1488,7 +1488,7 @@ int rexsh_res_override(const char *name);
 static int sysbrush17(const char *name)
 {
     static int need = -1;
-    if (lstrcmpA(name, "FillRect")) return 0;
+    if (rexl_ncmp(name, "FillRect")) return 0;
     if (need < 0) {
         typedef int (WINAPI *P)(HDC, const RECT *, HBRUSH);
         P f = (P)U17("FillRect"); HDC dc = CreateCompatibleDC(NULL); RECT rc; COLORREF c = GetSysColor(COLOR_WINDOWTEXT);
@@ -1576,14 +1576,14 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
-    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !lstrcmpA(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
-    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!lstrcmpA(name, "WaitNamedPipeA") || !lstrcmpA(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !rexl_ncmp(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!rexl_ncmp(name, "WaitNamedPipeA") || !rexl_ncmp(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */
     if (sysbrush17(name)) return TRUE;
     /* Windows 9x has no I/O completion ports: REXSHIM's user-mode ports (shimapi11.c) */
-    if ((GetVersion() & 0x80000000UL) && (!lstrcmpA(name, "CreateIoCompletionPort") ||
-        !lstrcmpA(name, "GetQueuedCompletionStatus") || !lstrcmpA(name, "PostQueuedCompletionStatus"))) return TRUE;
+    if ((GetVersion() & 0x80000000UL) && (!rexl_ncmp(name, "CreateIoCompletionPort") ||
+        !rexl_ncmp(name, "GetQueuedCompletionStatus") || !rexl_ncmp(name, "PostQueuedCompletionStatus"))) return TRUE;
     if (!no_dibsec) return FALSE;
     for (i = 0; i < (int)(sizeof g_dibsync / sizeof g_dibsync[0]); i++)
-        if (!lstrcmpA(name, g_dibsync[i])) return TRUE;
+        if (!rexl_ncmp(name, g_dibsync[i])) return TRUE;
     return FALSE;
 }
