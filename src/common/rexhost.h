@@ -701,6 +701,14 @@ static int rexh_path31(const char *fn)
     for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
     return 0;
 }
+/* MCI before Windows 2000: films, MP3 and WMA through RetroExtender's
+ * DirectShow where the system has none (shimapi281.c) */
+static int rexh_mci(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !rexl_ncmp(fn, "mciSendStringW") || !rexl_ncmp(fn, "mciSendStringA") || !rexl_ncmp(fn, "mciSendCommandW") || !rexl_ncmp(fn, "mciSendCommandA");
+}
 /* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
  * 16-bit system files without version information (NT 3.x), the runtime DLLs
  * the system folder has not (shimapi90.c), tools of Windows 7's system folder
@@ -856,6 +864,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dlglook(fn)) return 1;
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
+    if (fn[0] != '#' && rexh_mci(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
     if (fn[0] != '#' && rexh_filedlg(fn)) return 1;

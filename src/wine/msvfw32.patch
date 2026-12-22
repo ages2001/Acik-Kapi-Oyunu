@@ -162,6 +162,37 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      return TRUE;
  }
  
+--- a/mciwnd.c
++++ b/mciwnd.c
+@@ -256,6 +256,19 @@
+     SetWindowTextW(mwi->hWnd, buffer);
+ }
+ 
++/* RetroExtender: Windows NT 3.1 calls every window of its own classes a Unicode
++ * one, however it was made (measured: a "static" of CreateWindowExA).  The name
++ * itself tells then: five characters of ASCII in a row are no Unicode string. */
++static BOOL ansi_name(const BYTE *p)
++{
++    int i;
++
++    for (i = 0; p && p[i] >= ' ' && p[i] < 0x7f; i++)
++        if (i == 4)
++            return TRUE;
++    return FALSE;
++}
++
+ static LRESULT MCIWND_Create(HWND hWnd, LPCREATESTRUCTW cs)
+ {
+     HWND hChld;
+@@ -334,7 +347,7 @@
+             HWND parent = cs->hwndParent;
+             if (!parent) parent = GetWindow(hWnd, GW_OWNER);
+ 
+-            SendMessageW(hWnd, IsWindowUnicode(parent) ? MCIWNDM_OPENW : MCIWNDM_OPENA, 0, lParam);
++            SendMessageW(hWnd, IsWindowUnicode(parent) && !ansi_name((const BYTE *)lParam) ? MCIWNDM_OPENW : MCIWNDM_OPENA, 0, lParam);
+         }
+     }
+ 
 --- a/msvideo_main.c
 +++ b/msvideo_main.c
 @@ -40,6 +40,7 @@

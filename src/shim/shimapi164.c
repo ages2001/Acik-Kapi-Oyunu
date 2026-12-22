@@ -20,7 +20,8 @@
  *   shell32   FindExecutable (ExtractIcon: shimapi146.c)
  *   winmm     sndPlaySound PlaySound mmioOpen mciSendString mciSendCommand
  *
- * Programs get these only on NT 3.1 (rexhost.h, rexh_path31).  A path that has
+ * Programs get these only on NT 3.1 (rexhost.h, rexh_path31; MCI's four on
+ * every NT before 2000, shimapi281.c).  A path that has
  * no long name in it goes on as it came.
  */
 #include <windows.h>
@@ -189,39 +190,77 @@ static int mci164(const WCHAR *in, WCHAR *out, int cap)         /* 1: out differ
     out[o] = 0;
     return changed;
 }
+/* RetroExtender's film devices where the system has none, and for AVI films its own driver refuses: shimapi281.c */
+int rexsh_mci_ready(void); int rexsh_mci_again(DWORD err); int rexsh_mci_avi(const WCHAR *type, const WCHAR *file); int rexsh_mci_other(const WCHAR *in, WCHAR *out, int cap);
 REXAPI DWORD WINAPI rex_mciSendStringW(LPCWSTR cmd, LPWSTR ret, UINT n, HWND cb)
 {
-    typedef DWORD (WINAPI *P)(LPCWSTR, LPWSTR, UINT, HWND); P p = (P)sys164("WINMM.DLL", "mciSendStringW"); WCHAR b[1024];
+    typedef DWORD (WINAPI *P)(LPCWSTR, LPWSTR, UINT, HWND); P p = (P)sys164("WINMM.DLL", "mciSendStringW"); WCHAR b[1024], o[1024]; DWORD r, r2; int ours;
     if (!p) return 263;                                          /* MCIERR_INVALID_DEVICE_NAME */
-    return p(cmd && mci164(cmd, b, 1024) ? b : cmd, ret, n, cb);
+    ours = rexsh_mci_ready();
+    if (cmd && mci164(cmd, b, 1024)) cmd = b;
+    r = p(cmd, ret, n, cb);
+    if (!ours || !cmd || !rexsh_mci_again(r) || !rexsh_mci_other(cmd, o, 1024)) return r;
+    r2 = p(o, ret, n, cb);
+    if (r2 && ret && n) ret[0] = 0;
+    return r2 ? r : 0;                                           /* (the system's own answer when neither can) */
 }
 REXAPI DWORD WINAPI rex_mciSendStringA(LPCSTR cmd, LPSTR ret, UINT n, HWND cb)
 {
-    typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, UINT, HWND); P p = (P)sys164("WINMM.DLL", "mciSendStringA"); WCHAR w[1024], b[1024]; char a[1024];
+    typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, UINT, HWND); P p = (P)sys164("WINMM.DLL", "mciSendStringA"); WCHAR w[1024], b[1024], o[1024]; const WCHAR *c = NULL; char a[1024]; DWORD r, r2; int ours;
     if (!p) return 263;
-    if (cmd && MultiByteToWideChar(CP_ACP, 0, cmd, -1, w, 1024) && mci164(w, b, 1024) && WideCharToMultiByte(CP_ACP, 0, b, -1, a, sizeof a, NULL, NULL)) cmd = a;
-    return p(cmd, ret, n, cb);
+    ours = rexsh_mci_ready();
+    if (cmd && MultiByteToWideChar(CP_ACP, 0, cmd, -1, w, 1024)) {
+        c = w;
+        if (mci164(w, b, 1024) && WideCharToMultiByte(CP_ACP, 0, b, -1, a, sizeof a, NULL, NULL)) { cmd = a; c = b; }
+    }
+    r = p(cmd, ret, n, cb);
+    if (!ours || !c || !rexsh_mci_again(r) || !rexsh_mci_other(c, o, 1024) || !WideCharToMultiByte(CP_ACP, 0, o, -1, a, sizeof a, NULL, NULL)) return r;
+    r2 = p(a, ret, n, cb);
+    if (r2 && ret && n) ret[0] = 0;
+    return r2 ? r : 0;
 }
 /* MCI_OPEN 0x803 with an element (0x200, not an id 0x800): callback, device id, type, element, alias; MCI_SAVE 0x813, MCI_LOAD 0x850: callback, file name (0x100) */
 REXAPI DWORD WINAPI rex_mciSendCommandW(UINT dev, UINT msg, DWORD_PTR fl, DWORD_PTR parm)
 {
-    typedef DWORD (WINAPI *P)(UINT, UINT, DWORD_PTR, DWORD_PTR); P p = (P)sys164("WINMM.DLL", "mciSendCommandW"); LPCWSTR *f = NULL, old = NULL; WCHAR b[PL]; DWORD r;
+    typedef DWORD (WINAPI *P)(UINT, UINT, DWORD_PTR, DWORD_PTR); P p = (P)sys164("WINMM.DLL", "mciSendCommandW"); LPCWSTR *f = NULL, old = NULL, ty; WCHAR b[PL]; DWORD r, r2; int ours;
     if (!p) return 263;
+    ours = rexsh_mci_ready();
     if (parm && msg == 0x803 && (fl & 0x200) && !(fl & 0x800)) f = &((LPCWSTR *)parm)[3];
     else if (parm && (msg == 0x813 || msg == 0x850) && (fl & 0x100)) f = &((LPCWSTR *)parm)[1];
     if (f) { old = *f; *f = rexsh_lfn(old, b, PL, msg == 0x813); }
     r = p(dev, msg, fl, parm);
+    /* (type: 0x2000 a name, with 0x1000 a number - 520 is "digitalvideo") */
+    if (ours && f && msg == 0x803 && *f && rexsh_mci_again(r)) {
+        ty = ((LPCWSTR *)parm)[2];
+        if ((fl & 0x3000) == 0x3000 ? LOWORD((DWORD_PTR)ty) == 520 : rexsh_mci_avi((fl & 0x2000) ? ty : NULL, *f)) {
+            ((LPCWSTR *)parm)[2] = L"REXVideo";
+            r2 = p(dev, msg, (fl & ~(DWORD_PTR)0x1000) | 0x2000, parm);
+            ((LPCWSTR *)parm)[2] = ty;
+            if (!r2) r = 0;
+        }
+    }
     if (f) *f = old;
     return r;
 }
 REXAPI DWORD WINAPI rex_mciSendCommandA(UINT dev, UINT msg, DWORD_PTR fl, DWORD_PTR parm)
 {
-    typedef DWORD (WINAPI *P)(UINT, UINT, DWORD_PTR, DWORD_PTR); P p = (P)sys164("WINMM.DLL", "mciSendCommandA"); LPCSTR *f = NULL, old = NULL; char b[PL]; DWORD r;
+    typedef DWORD (WINAPI *P)(UINT, UINT, DWORD_PTR, DWORD_PTR); P p = (P)sys164("WINMM.DLL", "mciSendCommandA"); LPCSTR *f = NULL, old = NULL, ty; char b[PL]; WCHAR wt[40], wf[PL]; DWORD r, r2; int ours;
     if (!p) return 263;
+    ours = rexsh_mci_ready();
     if (parm && msg == 0x803 && (fl & 0x200) && !(fl & 0x800)) f = &((LPCSTR *)parm)[3];
     else if (parm && (msg == 0x813 || msg == 0x850) && (fl & 0x100)) f = &((LPCSTR *)parm)[1];
     if (f) { old = *f; *f = rexsh_lfn_a(old, b, PL, msg == 0x813); }
     r = p(dev, msg, fl, parm);
+    if (ours && f && msg == 0x803 && *f && rexsh_mci_again(r) && MultiByteToWideChar(CP_ACP, 0, *f, -1, wf, PL)) {
+        ty = ((LPCSTR *)parm)[2]; wt[0] = 0;
+        if ((fl & 0x3000) == 0x2000 && ty) MultiByteToWideChar(CP_ACP, 0, ty, -1, wt, 40);
+        if ((fl & 0x3000) == 0x3000 ? LOWORD((DWORD_PTR)ty) == 520 : rexsh_mci_avi((fl & 0x2000) ? wt : NULL, wf)) {
+            ((LPCSTR *)parm)[2] = "REXVideo";
+            r2 = p(dev, msg, (fl & ~(DWORD_PTR)0x1000) | 0x2000, parm);
+            ((LPCSTR *)parm)[2] = ty;
+            if (!r2) r = 0;
+        }
+    }
     if (f) *f = old;
     return r;
 }

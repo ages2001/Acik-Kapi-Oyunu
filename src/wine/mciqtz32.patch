@@ -22,6 +22,13 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
  MCIAVI RCDATA
  BEGIN
+@@ -572,4 +572,6 @@
+ 
+ MCI_ON_S,			"on"
+ MCI_OFF_S,			"off"
++MCI_DGV_FILE_S,			"file"
++MCI_DGV_FILE_MODE_IDLE_S,	"idle"
+ END
 --- a/mciqtz.c
 +++ b/mciqtz.c
 @@ -17,6 +17,12 @@

@@ -122,6 +122,20 @@ static int have280(void)
     return !ok;
 }
 
+/* 1: the system (or a program's installer) has brought a DirectShow */
+int rexsh_dshow_native(void)
+{
+    char p[MAX_PATH], q[MAX_PATH]; DWORD n = sizeof p, ty; HKEY h; int ok;
+    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, "CLSID\\{E436EBB3-524F-11CE-9F53-0020AF0BA770}\\InprocServer32", 0, KEY_READ, &h) != ERROR_SUCCESS) return 0;
+    ok = RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)p, &n) == ERROR_SUCCESS && n > 1;
+    RegCloseKey(h);
+    if (!ok) return 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return 1;
+    n = sizeof q; ok = RegQueryValueExA(h, "QUARTZ.DLL", NULL, &ty, (BYTE *)q, &n) == ERROR_SUCCESS && !lstrcmpiA(p, q);      /* ours */
+    RegCloseKey(h);
+    return !ok;
+}
+
 /* Registers them all.  QUARTZ's registration makes monikers of DEVENUM's, and
  * DEVENUM's writes its categories with QUARTZ's filter mapper: DEVENUM comes
  * first (its classes; the categories fail there) and once more after QUARTZ.

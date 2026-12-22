@@ -2320,11 +2320,28 @@ static void type_libs_out(void)
     RegCloseKey(h);
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib");
 }
+/* MCI's film devices and their file types (REXSHIM, batch 281), as far as they are still RetroExtender's */
+static void mci_out(void)
+{
+    static const char nt[] = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\"; HKEY h, k; char n[80], v[MAX_PATH + 16], w[MAX_PATH + 16], f[160], *q; DWORD cn, cv, i;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Mci", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
+        for (q = n; *q && *q != '\\'; q++) ;                    /* "MCI32\MPEGVideo" */
+        if (!*q) continue;
+        *q++ = 0; wsprintfA(f, "%s%s", nt, n);
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, f, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
+        cv = sizeof w;
+        if (RegQueryValueExA(k, q, NULL, NULL, (BYTE *)w, &cv) == ERROR_SUCCESS && !rex_stricmp(v, w)) RegDeleteValueA(k, q);
+        RegCloseKey(k);
+    }
+    RegCloseKey(h);
+    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Mci");
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
     HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
-    type_libs_out();
+    type_libs_out(); mci_out();
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
         rex_path_join(instdir, "ROSRT", r, MAX_PATH);
