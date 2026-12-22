@@ -141,7 +141,9 @@ static LRESULT CALLBACK tab94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
  * WM_DRAWITEM; for the selection field NT 3.x gives a rectangle taller than
  * lower than the field the combo box shows (and clips to it), so the icon
  * came out cut off (7-Zip's address bar on NT 3.1).  The rectangle becomes
- * the whole field: the combo box's client area when closed. */
+ * the whole field: the combo box's client area when closed.  (The field was
+ * too low because of what CB_SETITEMHEIGHT means there - shimapi152.c puts
+ * that right now, this is for one that is still lower than an icon.) */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static LRESULT CALLBACK cbx94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
@@ -153,7 +155,7 @@ static LRESULT CALLBACK cbx94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
             GetClientRect(d->hwndItem, &cr);
             /* measured on NT 3.1 (7-Zip): item 3..13, field 0..16 - the icon
              * (16) was centred into 10 lines and cut by the clip region */
-            if (d->rcItem.bottom - d->rcItem.top < cr.bottom - cr.top) {
+            if (d->rcItem.bottom - d->rcItem.top < 16 && d->rcItem.bottom - d->rcItem.top < cr.bottom - cr.top) {
                 d->rcItem.top = cr.top; d->rcItem.bottom = cr.bottom;
                 SelectClipRgn(d->hDC, NULL);
             }

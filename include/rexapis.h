@@ -940,6 +940,12 @@ static const char *const REX_SHIM_APIS[] = {
     "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
     /* batch 156: the Explorer's Open and Save dialogs on NT 3.x */
     "CommDlgExtendedError",
+    /* batch 261: a true-colour view of displays with few colours */
+    "GetDeviceCaps",
+    /* batch 261: CreateDIBitmap with colour masks */
+    "CreateDIBitmap",
+    /* batch 261: EnableScrollBar (src/shim/shimapi80.c) */
+    "EnableScrollBar",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

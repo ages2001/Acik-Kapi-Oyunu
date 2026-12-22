@@ -15,6 +15,13 @@
  * itself, is subclassed: before the list opens the control gets the height
  * for its items - at most 30, and no more than the larger free part of the
  * screen holds.  A list the program made higher stays so if it fits.
+ *
+ * CB_SETITEMHEIGHT and CB_GETITEMHEIGHT for the selection field (item -1):
+ * since Windows 95 the height is that of the item in the field, the frame and
+ * the margins come on top (6 lines).  On NT 3.1 it is the height of the whole
+ * control (measured, CBH: 15 set, the control is 15 high and the item 9; an
+ * owner-drawn one whose owner answered 15 to WM_MEASUREITEM is 21 high).  A
+ * Java Choice sets the height of its text: the text lay over the frame.
  */
 #include <windows.h>
 #include "rex.h"
@@ -42,9 +49,28 @@ static void fit152(HWND h)
     if (want == cur) return;
     SetWindowPos(h, NULL, 0, 0, r.right - r.left, ch + want, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+#define EXTRA152 6
+static int whole152(void)                               /* does the height of item -1 mean the whole control here? */
+{
+    static int st = -1; HWND c; RECT r;
+    if (st < 0) {
+        c = CreateWindowA("COMBOBOX", "", WS_POPUP | CBS_DROPDOWNLIST, 0, 0, 60, 60, NULL, NULL, GetModuleHandleA(NULL), NULL);
+        if (!c) return 1;
+        SendMessageA(c, 0x0153, (WPARAM)-1, 15);
+        st = GetWindowRect(c, &r) && r.bottom - r.top == 15;
+        DestroyWindow(c);
+    }
+    return st;
+}
 static LRESULT CALLBACK combo152(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
     (void)id; (void)ref;
+    if ((m == 0x0153 /* CB_SETITEMHEIGHT */ || m == 0x0154 /* CB_GETITEMHEIGHT */) && (int)w == -1 && whole152()) {
+        LRESULT r;
+        if (m == 0x0153 && LOWORD(l) && LOWORD(l) < 0xFF) l += EXTRA152;
+        r = rex_DefSubclassProc(h, m, w, l);
+        return m == 0x0154 && r > EXTRA152 ? r - EXTRA152 : r;
+    }
     if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_SYSKEYDOWN || (m == WM_KEYDOWN && w == VK_F4) || (m == 0x014F /* CB_SHOWDROPDOWN */ && w)) fit152(h);
     else if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, combo152, 152);
     return rex_DefSubclassProc(h, m, w, l);
@@ -53,7 +79,7 @@ void rexsh_combo_fix(HWND h)
 {
     char c[16]; DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "ComboBox")) return;
-    if ((GetWindowLongA(h, GWL_STYLE) & 3) != CBS_SIMPLE) rex_SetWindowSubclass(h, combo152, 152, 0);
+    rex_SetWindowSubclass(h, combo152, 152, 0);           /* (fit152 leaves a CBS_SIMPLE one alone) */
 }
 static BOOL CALLBACK each152(HWND h, LPARAM dlg) { if (GetParent(h) == (HWND)dlg) rexsh_combo_fix(h); return TRUE; }
 /* the ones of a dialog template (shimapi25.c, before the program's WM_INITDIALOG) */

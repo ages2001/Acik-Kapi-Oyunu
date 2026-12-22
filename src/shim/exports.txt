@@ -3872,6 +3872,12 @@ GetSaveFileNameW                         rex_GetSaveFileNameW
 GetSaveFileNameA                         rex_GetSaveFileNameA
 # shimapi156.c: the Explorer's Open and Save dialogs on NT 3.x
 CommDlgExtendedError                     rex_CommDlgExtendedError
+# shimapi261.c: a true-colour view of displays with few colours
+GetDeviceCaps                            rex_GetDeviceCaps
+# shimapi261.c: CreateDIBitmap with colour masks
+CreateDIBitmap                           rex_CreateDIBitmap
+# shimapi261.c: EnableScrollBar (src/shim/shimapi80.c)
+EnableScrollBar                          rex_EnableScrollBar
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

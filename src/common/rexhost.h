@@ -52,7 +52,7 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap",
+        "CreateCompatibleBitmap", "CreateDIBitmap",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
         "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
@@ -70,6 +70,22 @@ static int rexh_dibsync(const char *fn)
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
         if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
+}
+
+/* A display of planes is described in a way modern libraries misread; the
+ * ones known for it are shown a true-colour screen (src/shim/shimapi261.c).
+ * Bound where such a display is, and on every system its owner may switch to
+ * one: Windows NT up to 4.0 and Windows 9x. */
+static int rexh_deep(const char *fn)
+{
+    static int need = -1;
+    if (rexl_ncmp(fn, "GetDeviceCaps")) return 0;
+    if (need < 0) {
+        DWORD v = GetVersion(); HDC dc;
+        need = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;
+        if (!need && (dc = GetDC(NULL)) != NULL) { need = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) < 8; ReleaseDC(NULL, dc); }
+    }
+    return need;
 }
 
 /* Text by glyph index (src/shim/shimapi18.c): NT 3.x has no ETO_GLYPH_INDEX /
@@ -494,7 +510,7 @@ static int rexh_wndproc(const char *fn)
            !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA") ||
            !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
            !rexl_ncmp(fn, "CallWindowProcW") || !rexl_ncmp(fn, "CallWindowProcA") ||
-           !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA");
+           !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA") || !rexl_ncmp(fn, "EnableScrollBar");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
  * 95 / NT 4.0), DC_BRUSH / DC_PEN (before 2000) - REXSHIM's GetStockObject,
@@ -804,6 +820,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
     if (fn[0] != '#' && rexh_metrics(fn)) return 1;
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
+    if (fn[0] != '#' && rexh_deep(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;
     if (fn[0] != '#' && rexh_fback(fn)) return 1;

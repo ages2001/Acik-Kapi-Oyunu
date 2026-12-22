@@ -274,12 +274,14 @@ REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
 static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
 static const char P_SIZE80[] = "RexLastSize", P_AT80[] = "RexLastPlace", P_SEEN80[] = "RexSizeSeen";
 typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
+static void shaft80(HWND h);
 LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
+    if (m == WM_NCPAINT) { shaft80(h); return 0; }
     if (m == 0x0317) {                                   /* WM_PRINT: Windows 95 / NT 4.0 */
         *r = rexsh_print(h, (HDC)w, (DWORD)l, IsWindowUnicode(h) ? (RX80_SEND)SendMessageW : (RX80_SEND)SendMessageA);
         return 1;
@@ -340,9 +342,55 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     }
     if (m == WM_NCDESTROY) {
         RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80);
-        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80);
+        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80); RemovePropA(h, "RexSbOff");
     }
     return 0;
+}
+/* A window's scroll bar with both arrows disabled: NT 3.1 paints its shaft
+ * with the brush of the window's class (measured: white, grey, white where
+ * the class has none, and not at all with NULL_BRUSH).  RichEdit's class has
+ * NULL_BRUSH - what was on the screen before showed through in a Java
+ * TextArea.  There the shaft is painted here, white as in the system's own
+ * controls, before the system paints the frame. */
+static const char P_SBOFF80[] = "RexSbOff";             /* bit 0: the horizontal bar is disabled, bit 1: the vertical one */
+static int nullclass80(HWND h)
+{
+    LOGBRUSH b; HGDIOBJ o = (HGDIOBJ)(ULONG_PTR)GetClassLongA(h, -10 /* GCL_HBRBACKGROUND */);
+    return (ULONG_PTR)o > 32 && GetObjectA(o, sizeof b, &b) && b.lbStyle == BS_NULL;
+}
+static void shaft80(HWND h)
+{
+    int off = (int)(ULONG_PTR)GetPropA(h, P_SBOFF80), k; LONG st = GetWindowLongA(h, GWL_STYLE); RECT c, w, r; POINT o; HDC dc; HBRUSH b;
+    if (!off || !(st & (WS_VSCROLL | WS_HSCROLL)) || IsIconic(h) || !nullclass80(h) || !GetClientRect(h, &c) || !GetWindowRect(h, &w)) return;
+    o.x = o.y = 0; ClientToScreen(h, &o); OffsetRect(&c, (int)(o.x - w.left), (int)(o.y - w.top));
+    dc = GetWindowDC(h);
+    if (!dc) return;
+    b = CreateSolidBrush(GetSysColor(COLOR_WINDOW));
+    for (k = 0; k < 2; k++) {
+        if (!(off & (k ? 2 : 1)) || !(st & (k ? WS_VSCROLL : WS_HSCROLL))) continue;
+        /* (the bar has a black line all round and one beside each arrow, the outer ones on the frame's) */
+        if (k) SetRect(&r, c.right + 1, c.top - 1 + GetSystemMetrics(SM_CYVSCROLL), c.right + GetSystemMetrics(SM_CXVSCROLL) - 1, c.bottom + 1 - GetSystemMetrics(SM_CYVSCROLL));
+        else SetRect(&r, c.left - 1 + GetSystemMetrics(SM_CXHSCROLL), c.bottom + 1, c.right + 1 - GetSystemMetrics(SM_CXHSCROLL), c.bottom + GetSystemMetrics(SM_CYHSCROLL) - 1);
+        if (r.right > r.left && r.bottom > r.top) FillRect(dc, &r, b);
+    }
+    DeleteObject(b); ReleaseDC(h, dc);
+}
+REXAPI BOOL WINAPI rex_EnableScrollBar(HWND h, UINT bar, UINT arrows)
+{
+    typedef BOOL (WINAPI *P)(HWND, UINT, UINT);
+    static P n; BOOL r; int o, m, k;
+    if (!n) n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "EnableScrollBar");
+    if (!n) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    r = n(h, bar, arrows);
+    if (nt3x80() && bar != SB_CTL && IsWindow(h)) {
+        m = bar == SB_HORZ ? 1 : bar == SB_VERT ? 2 : 3;
+        o = (int)(ULONG_PTR)GetPropA(h, P_SBOFF80); k = (arrows & 3) == 3 ? o | m : o & ~m;
+        if (k != o) {
+            if (k) SetPropA(h, P_SBOFF80, (HANDLE)(ULONG_PTR)k); else RemovePropA(h, P_SBOFF80);
+            if ((k & ~o) && IsWindowVisible(h) && nullclass80(h)) SendMessageA(h, WM_NCPAINT, 1, 0);      /* the thumb is still there */
+        }
+    }
+    return r;
 }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static int depth80, on80 = -1, cnt80;
@@ -391,5 +439,5 @@ int rexsh_wndproc_override(const char *name)
            !rexl_ncmp(name, "GetClassInfoExW") || !rexl_ncmp(name, "GetClassInfoExA") ||
            !rexl_ncmp(name, "UnregisterClassW") || !rexl_ncmp(name, "UnregisterClassA") ||
            !rexl_ncmp(name, "CallWindowProcW") || !rexl_ncmp(name, "CallWindowProcA") ||
-           !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA");
+           !rexl_ncmp(name, "DefWindowProcW") || !rexl_ncmp(name, "DefWindowProcA") || !rexl_ncmp(name, "EnableScrollBar");
 }

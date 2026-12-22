@@ -45,6 +45,9 @@
 #include "rexmem.h"                   /* memcmp for the whole of REXSHIM */
 
 #define REXAPI
+int rexsh_deep_view(void); int rexsh_screen_dc(HDC dc);         /* shimapi261.c */
+
+HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h);
 
 static FARPROC p17(const char *dll, const char *fn)
 {
@@ -68,6 +71,7 @@ static FARPROC host_cds17(void)
 /* ------------------------------------------------------------------------ */
 /*  the table                                                               */
 /* ------------------------------------------------------------------------ */
+typedef struct { DWORD m[3]; int s[3], n[3]; } MASK17;                /* colour masks: the lowest bit of each, its width */
 typedef struct {
     HBITMAP bm;                 /* the GDI bitmap (0 = free slot)             */
     HDC dc;                     /* the DC it is selected into, or NULL        */
@@ -87,6 +91,7 @@ typedef struct {
     HDC pdc; LONG pgen;         /* plain17: the DC looked at, and when (g_dcgen) */
     int pstate, pdx, pdy;       /* 1 = its coordinates are the bitmap's plus pdx, pdy; 2 = clipped to pclip at most */
     RECT pclip;
+    int mk; MASK17 k;           /* made with BI_BITFIELDS: 1 = the masks BI_RGB has anyway (bi says BI_RGB then), 2 = others */
 } RX17_DIB;
 
 #define RX17_MAX 1024
@@ -131,6 +136,73 @@ static void real17(void)
     if (!r_SetDIBits)    r_SetDIBits = (P_SDB)G17("SetDIBits");
     if (!r_GetDIBits)    r_GetDIBits = (P_GDB)G17("GetDIBits");
     if (!r_SelectObject) r_SelectObject = (P_SEL)G17("SelectObject");
+}
+
+/* ---- colour masks ----------------------------------------------------------
+ * A picture of 16 or 32 bits may say itself where in a pixel its colours are
+ * (BI_BITFIELDS).  Windows NT 3.1's GDI knows that in no call: SetDIBits,
+ * SetDIBitsToDevice and GetDIBits answer 0, StretchDIBits takes the masks for
+ * the first pixels (measured with 16 colours, src/test/bftest.c).  A picture
+ * whose masks are those BI_RGB has anyway only needs another header, any
+ * other is turned into 32-bit pixels on its way.  Java's AWT makes all its
+ * sections with masks. */
+static const DWORD *masks17(const BITMAPINFO *bi) { return (const DWORD *)((const BYTE *)bi + sizeof(BITMAPINFOHEADER)); }   /* (V4, V5: the same place, in the header) */
+static int mask17(const BITMAPINFO *bi, MASK17 *k)      /* 0 = no masks, 1 = those of BI_RGB, 2 = others, -1 = not possible */
+{
+    const BITMAPINFOHEADER *h = &bi->bmiHeader; const DWORD *m; int i;
+    if (h->biSize < sizeof(BITMAPINFOHEADER) || h->biCompression != BI_BITFIELDS) return 0;
+    if (h->biBitCount != 16 && h->biBitCount != 32) return -1;
+    m = masks17(bi);
+    if (h->biBitCount == 32 ? m[0] == 0xFF0000UL && m[1] == 0x00FF00UL && m[2] == 0x0000FFUL : m[0] == 0x7C00 && m[1] == 0x03E0 && m[2] == 0x001F) return 1;
+    for (i = 0; i < 3; i++) {
+        DWORD v = k->m[i] = h->biBitCount == 16 ? m[i] & 0xFFFF : m[i];
+        if (!v) return -1;
+        for (k->s[i] = 0; !(v & 1); v >>= 1) k->s[i]++;
+        for (k->n[i] = 0; v & 1; v >>= 1) k->n[i]++;
+        if (v) return -1;                              /* a mask is one run of bits */
+    }
+    return 2;
+}
+static DWORD unmask1_17(const MASK17 *k, DWORD p)       /* a pixel -> 0x00RRGGBB */
+{
+    DWORD o = 0, v; int i, n;
+    for (i = 0; i < 3; i++) {
+        v = (p & k->m[i]) >> k->s[i]; n = k->n[i];
+        if (n > 8) v >>= n - 8; else if (n < 8) for (v <<= 8 - n; n < 8; n *= 2) v |= v >> n;
+        o = o << 8 | v;
+    }
+    return o;
+}
+static DWORD domask1_17(const MASK17 *k, DWORD c)       /* and back */
+{
+    DWORD o = 0, v; int i, n;
+    for (i = 0; i < 3; i++) { v = c >> (16 - 8 * i) & 255; n = k->n[i]; o |= (n > 8 ? (v << (n - 8) | v >> (16 - n)) : v >> (8 - n)) << k->s[i]; }
+    return o;
+}
+static void unmask17(const MASK17 *k, int bpp, const BYTE *p, DWORD *o, int w)
+{
+    int x;
+    if (bpp == 32) { const DWORD *q = (const DWORD *)p; for (x = 0; x < w; x++) o[x] = unmask1_17(k, q[x]); return; }
+    { const WORD *q = (const WORD *)p; DWORD last = ~(DWORD)q[0], v = 0; for (x = 0; x < w; x++) { if (q[x] != last) v = unmask1_17(k, last = q[x]); o[x] = v; } }
+}
+/* A picture for a call of GDI: its header without masks, and where they are
+ * not those of BI_RGB its `lines` rows as 32-bit pixels in b->tmp.  Returns
+ * NULL where there are none (the caller goes on with its own), or no way. */
+typedef struct { BITMAPINFO bi; void *tmp; int bad; } BF17;
+static const BITMAPINFO *plain_bf17(const BITMAPINFO *bi, const void **bits, UINT lines, BF17 *b)
+{
+    MASK17 k; int t; DWORD w, st, y;
+    b->tmp = NULL; b->bad = 0;
+    if (!bi || !*bits || host_cds17() || (t = mask17(bi, &k)) == 0) return NULL;
+    if (t < 0 || bi->bmiHeader.biWidth <= 0) { b->bad = 1; return NULL; }
+    memcpy(&b->bi.bmiHeader, &bi->bmiHeader, sizeof(BITMAPINFOHEADER));
+    b->bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); b->bi.bmiHeader.biCompression = BI_RGB; b->bi.bmiHeader.biClrUsed = b->bi.bmiHeader.biClrImportant = 0;
+    if (t == 1) return &b->bi;
+    w = (DWORD)bi->bmiHeader.biWidth; st = (w * bi->bmiHeader.biBitCount + 31) / 32 * 4;
+    if (w > 32767 || lines > 32767 || (b->tmp = VirtualAlloc(NULL, (SIZE_T)w * (lines ? lines : 1) * 4, MEM_COMMIT, PAGE_READWRITE)) == NULL) { b->bad = 1; return NULL; }
+    for (y = 0; y < lines; y++) unmask17(&k, bi->bmiHeader.biBitCount, (const BYTE *)*bits + y * st, (DWORD *)b->tmp + y * w, (int)w);
+    b->bi.bmiHeader.biBitCount = 32; b->bi.bmiHeader.biSizeImage = 0; *bits = b->tmp;
+    return &b->bi;
 }
 
 /* a bottom-up copy of the header: the transfer is done row range by row
@@ -453,6 +525,49 @@ static int haskey17(const RX17_DIB *d, int y)
     return 0;
 }
 
+/* sync17 for a section with masks of its own: the same merge by way of
+ * 32-bit rows; gshadow holds the bitmap's form in those (w * h * 4 bytes) */
+static void syncmask17(RX17_DIB *d)
+{
+    BITMAPINFO bh; DWORD *tmp, n = (DWORD)d->w * (DWORD)d->h * 4; HDC sc; int x, y, sel = 0, bpb = d->bpp / 8, first = d->h, last = -1;
+    if (!d->gshadow && (d->gshadow = (BYTE *)VirtualAlloc(NULL, n, MEM_COMMIT, PAGE_READWRITE)) == NULL) return;
+    tmp = (DWORD *)VirtualAlloc(NULL, n, MEM_COMMIT, PAGE_READWRITE);
+    if (!tmp) return;
+    memset(&bh, 0, sizeof bh);
+    bh.bmiHeader.biSize = sizeof bh.bmiHeader; bh.bmiHeader.biWidth = d->w; bh.bmiHeader.biHeight = d->h; bh.bmiHeader.biPlanes = 1; bh.bmiHeader.biBitCount = 32;
+    if (d->dc && r_SelectObject) {
+        if (!g_spare) g_spare = CreateBitmap(1, 1, 1, 1, NULL);
+        if (g_spare && r_SelectObject(d->dc, g_spare)) sel = 1;
+    }
+    sc = GetDC(NULL);
+    if (d->gdi_drawn && d->gvalid && r_GetDIBits(sc, d->bm, 0, (UINT)d->h, tmp, &bh, DIB_RGB_COLORS) > 0) {
+        for (y = 0; y < d->h; y++) {
+            DWORD *g = tmp + (DWORD)(d->h - 1 - y) * d->w, *q = (DWORD *)d->gshadow + (DWORD)(d->h - 1 - y) * d->w; BYTE *b = row17(d, d->bits, y), *s = row17(d, d->shadow, y);
+            if (!memcmp(g, q, (size_t)d->w * 4)) continue;
+            for (x = 0; x < d->w; x++) {
+                DWORD v;
+                if (!((g[x] ^ q[x]) & 0xFFFFFFUL) || memcmp(b + x * bpb, s + x * bpb, bpb)) continue;   /* not drawn on, or the program's pixel wins */
+                v = domask1_17(&d->k, g[x]);
+                if (bpb == 4) ((DWORD *)b)[x] = ((DWORD *)s)[x] = v; else ((WORD *)b)[x] = ((WORD *)s)[x] = (WORD)v;
+            }
+            memcpy(q, g, (size_t)d->w * 4);
+        }
+    }
+    d->gdi_drawn = 0;
+    for (y = 0; y < d->h; y++) if (memcmp(row17(d, d->bits, y), row17(d, d->shadow, y), d->stride)) { if (y < first) first = y; last = y; }
+    if (last >= first) {                                /* the rows first .. last: scan lines SCAN(last) .. SCAN(first) */
+        for (y = first; y <= last; y++) {
+            unmask17(&d->k, d->bpp, row17(d, d->bits, y), tmp + (DWORD)(last - y) * d->w, d->w);
+            memcpy(row17(d, d->shadow, y), row17(d, d->bits, y), d->stride);
+        }
+        r_SetDIBits(sc, d->bm, SCAN(d, last), (UINT)(last - first + 1), tmp, &bh, DIB_RGB_COLORS);
+        d->gvalid = r_GetDIBits(sc, d->bm, 0, (UINT)d->h, d->gshadow, &bh, DIB_RGB_COLORS) > 0;
+    }
+    ReleaseDC(NULL, sc);
+    if (sel) r_SelectObject(d->dc, d->bm);
+    VirtualFree(tmp, 0, MEM_RELEASE);
+}
+
 /* Bring buffer, shadow and bitmap into agreement.  Caller holds the lock. */
 static void sync17(RX17_DIB *d)
 {
@@ -462,6 +577,7 @@ static void sync17(RX17_DIB *d)
     if (!r_SetDIBits || !r_GetDIBits) return;
     if (d->raw) { syncraw17(d); return; }
     if (d->few) { syncfew17(d); return; }
+    if (d->mk == 2) { syncmask17(d); return; }
     bh = (BITMAPINFO *)HeapAlloc(GetProcessHeap(), 0, d->bisz + 16);
     if (!bh) return;
     hdr17(d, bh);
@@ -704,12 +820,12 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
     typedef HBITMAP (WINAPI *P)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
     P n = (P)host_cds17();
     const BITMAPINFOHEADER *h; DWORD stride, size, ncol, bisz; BYTE *mem, *base = NULL; HBITMAP bm = NULL;
-    HDC sc; int i, hh, mapped = 0; RX17_DIB *d = NULL;
+    HDC sc; int i, hh, mapped = 0, mk; RX17_DIB *d = NULL; MASK17 k;
     if (n) return n(dc, bi, use, bits, sec, off);
     if (bits) *bits = NULL;
     if (!bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) || use != DIB_RGB_COLORS ||
         bi->bmiHeader.biWidth <= 0 || bi->bmiHeader.biHeight == 0 ||
-        (bi->bmiHeader.biCompression != BI_RGB && bi->bmiHeader.biCompression != BI_BITFIELDS)) {
+        (bi->bmiHeader.biCompression != BI_RGB && bi->bmiHeader.biCompression != BI_BITFIELDS) || (mk = mask17(bi, &k)) < 0) {
         SetLastError(ERROR_INVALID_PARAMETER); return NULL;
     }
     h = &bi->bmiHeader;
@@ -766,8 +882,9 @@ REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT us
                 if (h->biBitCount > 8 || h->biClrUsed > ncol) d->bi->bmiHeader.biClrUsed = 0;
                 d->bits = mem; d->bisz = bisz; d->stride = stride; d->size = size;
                 d->w = h->biWidth; d->h = hh; d->bpp = h->biBitCount; d->topdown = h->biHeight < 0;
-                d->mapped = mapped; d->mapbase = base;
-                if (d->bpp == 32 && h->biCompression == BI_RGB) d->raw = rawprobe17(bm, d->w, d->h);
+                d->mapped = mapped; d->mapbase = base; d->mk = mk;
+                if (mk == 1) d->bi->bmiHeader.biCompression = BI_RGB; else if (mk == 2) d->k = k;
+                if (d->bpp == 32 && mk != 2) d->raw = rawprobe17(bm, d->w, d->h);
                 /* make every row of the shadow differ once: the first
                  * synchronisation sends the whole buffer to the bitmap */
                 if (!d->raw) fewinit17(d, bm);
@@ -917,7 +1034,8 @@ static int getobj17(HGDIOBJ o, int cb, void *out, int wide)
         ds.dsBm.bmPlanes = 1; ds.dsBm.bmBitsPixel = (WORD)d->bpp; ds.dsBm.bmBits = d->bits;
         memcpy(&ds.dsBmih, &d->bi->bmiHeader, sizeof(BITMAPINFOHEADER));
         ds.dsBmih.biSize = sizeof(BITMAPINFOHEADER); ds.dsBmih.biSizeImage = d->size;
-        if (d->bi->bmiHeader.biCompression == BI_BITFIELDS) memcpy(ds.dsBitfields, d->bi->bmiColors, 12);
+        if (d->mk) ds.dsBmih.biCompression = BI_BITFIELDS;
+        if (d->mk == 2) memcpy(ds.dsBitfields, masks17(d->bi), 12);
         else if (d->bpp == 16) { ds.dsBitfields[0] = 0x7C00; ds.dsBitfields[1] = 0x03E0; ds.dsBitfields[2] = 0x001F; }
         else if (d->bpp >= 24) { ds.dsBitfields[0] = 0xFF0000; ds.dsBitfields[1] = 0x00FF00; ds.dsBitfields[2] = 0x0000FF; }
         n = cb >= (int)sizeof(DIBSECTION) ? (int)sizeof(DIBSECTION) : (cb >= (int)sizeof(BITMAP) ? (int)sizeof(BITMAP) : 0);
@@ -980,6 +1098,28 @@ REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, 
 {
     RX17_DIB *d = NULL; int r, H, td = 0, sel = 0;
     real17();
+    if (bi && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) && !host_cds17()) {
+        BITMAPINFOHEADER *q = &bi->bmiHeader;
+        if (!bits && !q->biBitCount && g_n) {
+            /* which format has it? - a section's own, not that of the bitmap behind it */
+            lock17();
+            if ((d = by_bm(bm)) != NULL) {
+                q->biWidth = d->w; q->biHeight = d->h; q->biPlanes = 1; q->biBitCount = (WORD)d->bpp;
+                q->biCompression = d->mk ? BI_BITFIELDS : BI_RGB; q->biSizeImage = d->size;
+                q->biXPelsPerMeter = q->biYPelsPerMeter = 0; q->biClrUsed = q->biClrImportant = 0;
+            }
+            unlock17();
+            if (d) return (int)q->biHeight;
+        } else if (q->biCompression == BI_BITFIELDS && (q->biBitCount == 16 || q->biBitCount == 32)) {
+            /* the caller wants to hear the masks: they are those of BI_RGB */
+            DWORD *m = (DWORD *)masks17(bi);
+            q->biCompression = BI_RGB;
+            r = rex_GetDIBits(dc, bm, s, n, bits, bi, use);
+            q->biCompression = BI_BITFIELDS;
+            if (r > 0) { if (q->biBitCount == 32) { m[0] = 0xFF0000UL; m[1] = 0x00FF00UL; m[2] = 0x0000FFUL; } else { m[0] = 0x7C00; m[1] = 0x03E0; m[2] = 0x001F; } }
+            return r;
+        }
+    }
     if (g_n) {
         lock17(); d = by_bm(bm);
         if (d && bits && use == DIB_RGB_COLORS && s == 0 && d->bpp == 32 && d->bits && (H = hdr32_17(bi, &td)) == d->h && bi->bmiHeader.biWidth == d->w && n >= (UINT)H) {
@@ -1075,9 +1215,14 @@ REXAPI HPEN WINAPI rex_ExtCreatePen(DWORD style, DWORD w, const LOGBRUSH *lb, DW
 }
 REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *bits, const BITMAPINFO *bi, UINT use)
 {
-    RX17_DIB *d = NULL; int r, sel = 0, H, td = 0;
+    RX17_DIB *d = NULL; int r, sel = 0, H, td = 0; BF17 b; const BITMAPINFO *q;
     real17();
     if (!r_SetDIBits) return 0;
+    if ((q = plain_bf17(bi, &bits, n, &b)) != NULL) {
+        r = rex_SetDIBits(dc, bm, s, n, bits, q, use);
+        if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
+        return r;
+    } else if (b.bad) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     H = bits && use == DIB_RGB_COLORS && s == 0 ? hdr32_17(bi, &td) : 0;
     if (g_n) {
         lock17(); d = by_bm(bm);
@@ -1102,6 +1247,31 @@ REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *
     if (sel) { lock17(); if (d->dc) r_SelectObject(d->dc, d->bm); unlock17(); }
     if (d) { lock17(); if (d->bm) { d->gdi_drawn = 1; sync17(d); } unlock17(); }
     return r;
+}
+/* a picture into a new bitmap compatible with dc: colour masks as above, and
+ * where the process is shown a screen of 32 bits (shimapi261.c), one of those */
+REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWORD init, const void *bits, const BITMAPINFO *bi, UINT use)
+{
+    typedef HBITMAP (WINAPI *P)(HDC, const BITMAPINFOHEADER *, DWORD, const void *, const BITMAPINFO *, UINT);
+    static P r; BF17 b; const BITMAPINFO *q; HBITMAP bm; UINT n;
+    if (!r) r = (P)G17("CreateDIBitmap");
+    if (!r) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    n = !bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ? 0 : (UINT)(bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight);
+    if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && rexsh_deep_view() && rexsh_screen_dc(dc) &&
+        (bm = rex_CreateCompatibleBitmap(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
+        if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
+        return bm;
+    }
+    if (init == CBM_INIT) {
+        if ((q = plain_bf17(bi, &bits, n, &b)) != NULL) {
+            BITMAPINFOHEADER o;
+            if (h && h->biSize >= sizeof *h && h->biCompression == BI_BITFIELDS) { memcpy(&o, h, sizeof o); o.biSize = sizeof o; o.biCompression = BI_RGB; h = &o; }
+            bm = r(dc, h, init, bits, q, use);
+            if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
+            return bm;
+        } else if (b.bad) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    }
+    return r(dc, h, init, bits, bi, use);
 }
 REXAPI UINT WINAPI rex_GetDIBColorTable(HDC dc, UINT s, UINT n, RGBQUAD *c)
 {
@@ -1375,8 +1545,13 @@ REXAPI int WINAPI rex_StretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int 
                                     const void *bits, const BITMAPINFO *bi, UINT use, DWORD rop)
 {
     typedef int (WINAPI *P)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
-    RX17_DIB *d; int r, W, H, bpp, td = 0;
+    RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     REAL17(f, "GDI32.DLL", "StretchDIBits")
+    if ((q = plain_bf17(bi, &bits, (UINT)(bi && bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi ? bi->bmiHeader.biHeight : 0), &b)) != NULL) {
+        r = rex_StretchDIBits(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, q, use, rop);
+        if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
+        return r;
+    } else if (b.bad) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     if (bits && rop == SRCCOPY && wd == ws && wd > 0 && hd == hs && hd != 0 && xs >= 0 && (bpp = picsize17(bi, use, &W, &H, &td)) != 0 && xs + wd <= W) {
         if (hd > 0 && !td && ys >= 0 && ys + hd <= H) {
             /* bottom-up, ys counted from its bottom row: the rectangle's top row is scan line ys+hd-1 */
@@ -1421,8 +1596,13 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
                                         const void *bits, const BITMAPINFO *bi, UINT use)
 {
     typedef int (WINAPI *P)(HDC, int, int, DWORD, DWORD, int, int, UINT, UINT, const void *, const BITMAPINFO *, UINT);
-    RX17_DIB *d; int r, W, H, bpp, td = 0;
+    RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
     REAL17(f, "GDI32.DLL", "SetDIBitsToDevice")
+    if ((q = plain_bf17(bi, &bits, lines, &b)) != NULL) {
+        r = rex_SetDIBitsToDevice(dc, xd, yd, w, h, xs, ys, start, lines, bits, q, use);
+        if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
+        return r;
+    } else if (b.bad) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     if (bits && (int)w > 0 && (int)h > 0 && xs >= 0 && ys >= 0 && lines && lines <= 0x7FFF && start <= 0x7FFF && (bpp = picsize17(bi, use, &W, &H, &td)) != 0 && xs + (int)w <= W && ys + (int)h <= H) {
         if (!td) {
             /* bottom-up, in bands: scan lines start .. start+lines-1 are at bits; those of ys .. ys+h-1 are wanted */
@@ -1824,6 +2004,13 @@ REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
     static P r;
     const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
     if (!r) r = (P)G17("CreateCompatibleBitmap");
+    if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && rexsh_deep_view() && rexsh_screen_dc(dc)) {
+        /* the process is shown a screen of 32 bits (shimapi261.c); a memory DC
+         * passes on the format of the picture in it, a fresh one is monochrome */
+        RX17_DIB *d = NULL; int deep;
+        if (GetObjectType(dc) == OBJ_MEMDC) { lock17(); d = by_dc(dc); deep = d && d->bpp == 32; unlock17(); } else deep = 1;
+        if (deep) { HBITMAP b = rexsh_ros_bitmap(w, h); if (b) return b; }
+    }
     if (w > 0 && h > 0 && h <= 64 && (DWORD)w * (DWORD)h <= 65536UL && !host_cds17() && rexsh_ros_caller(ra) &&
         GetObjectType(dc) == OBJ_DC && GetDeviceCaps(dc, TECHNOLOGY) == DT_RASDISPLAY &&
         GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) < 32) {
@@ -1843,7 +2030,7 @@ static const char *const g_dibsync[] = {
     "Pie", "Chord", "FillRgn", "FrameRgn", "PaintRgn", "InvertRgn", "SetPixel", "GetPixel", "ExtFloodFill",
     "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
     "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
-    "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC", "CreateCompatibleBitmap",
+    "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC", "CreateCompatibleBitmap", "CreateDIBitmap",
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
     "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
     "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
