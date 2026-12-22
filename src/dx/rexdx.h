@@ -33,6 +33,7 @@
 void *rx_alloc(DWORD n);                        /* zeroed; NULL when there is none */
 void  rx_free(void *p);
 void  rx_log(const char *fmt, ...);             /* a line in REX_TRACE's file */
+double rx_now(void);                            /* a clock in milliseconds */
 void  rx_once(const char *what);                /* the same, once per text: things a program asked for and did not get */
 extern HINSTANCE rx_inst;
 extern int rx_tracing;
