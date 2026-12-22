@@ -846,12 +846,14 @@ int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, D
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
 int dv_iftarget(const char *path, char *out);                                                                                          /* shimapi320.c */
+void rexsh_watch_disks(void);
 /* CreateFile on the name of a device's interface, "\\?\usbstor#disk&ven_...#{...}", or of a USB
  * controller, "\\.\HCD0": what the system can open instead, in t; 2: *h is the handle, 0: no such name */
 static int iface26(const char *f, DWORD acc, char *t, HANDLE *h)
 {
     int i, r;
     if (!f || f[0] != '\\' || f[1] != '\\' || (f[2] != '?' && f[2] != '.') || f[3] != '\\') return 0;
+    if (f[2] == '.' && !rexl_strnicmp(f + 4, "PhysicalDrive", 13)) { rexsh_watch_disks(); return 0; }       /* a program for disks: it hears when one comes or goes (shimapi326.c) */
     if ((f[4] | 32) != 'h' || (f[5] | 32) != 'c' || (f[6] | 32) != 'd') { for (i = 4; f[i] && f[i] != '#'; i++) if (f[i] == '\\') return 0; if (!f[i]) return 0; }
     r = dv_iftarget(f, t);
     if (r == 1) return 1;

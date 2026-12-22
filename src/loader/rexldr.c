@@ -2325,7 +2325,7 @@ static void bring_front(const PROCESS_INFORMATION *pi)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
     f.pid = pi->dwProcessId; f.found = NULL;
-    while (GetTickCount() - t0 < 30000) {
+    while (GetTickCount() - t0 < 120000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine) */
         if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {
