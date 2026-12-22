@@ -151,7 +151,8 @@ static int rexh_fback(const char *fn)
                                      "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW", "TextOutW", "TextOutA", "DrawTextW", "DrawTextA",
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "CreateFontIndirectA") || !rexl_ncmp(fn, "CreateFontA");      /* fonts Windows 9x lacks (src/uni/uniface.h) */
+    if (LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }

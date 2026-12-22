@@ -293,45 +293,71 @@ static LONG ntcv_installdate(HKEY k, LPDWORD type, LPBYTE data, LPDWORD cb)
 U LONG WINAPI rexu_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD r, LPWSTR cls, DWORD opt,
         REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { char a[512],c[256]; w2a(sub,a,sizeof a); if(cls) w2a(cls,c,sizeof c);
-  return RegCreateKeyExA(k,a,r,cls?c:NULL,opt,sam,sa,out,disp); }
-U LONG WINAPI rexu_RegQueryValueExW(HKEY k, LPCWSTR val, LPDWORD rv, LPDWORD type,
-        LPBYTE data, LPDWORD cb)
+  return RegCreateKeyExA(k,a,r,cls?c:NULL,opt,sam & ~0x0300UL /* KEY_WOW64_* */,sa,out,disp); }
+/* the kinds of values that hold text: converted, whatever their length */
+static int regtext(DWORD t) { return t == REG_SZ || t == REG_EXPAND_SZ || t == REG_MULTI_SZ || t == 6 /* REG_LINK */; }
+U LONG WINAPI rexu_RegQueryValueExW(HKEY k, LPCWSTR val, LPDWORD rv, LPDWORD type, LPBYTE data, LPDWORD cb)
 {
-    char vn[256]; char tmp[2048]; DWORD t=0, sz=sizeof tmp; LONG rc;
-    if(val) w2a(val,vn,sizeof vn);
-    rc = RegQueryValueExA(k, val?vn:NULL, rv, &t, data?(LPBYTE)tmp:NULL, &sz);
-    if (rc == ERROR_FILE_NOT_FOUND && val && is_ntcv(k) && !lstrcmpiA(vn, "InstallDate"))
-        return ntcv_installdate(k, type, data, cb);
-    if (rc != ERROR_SUCCESS && rc != ERROR_MORE_DATA) { if(type)*type=t; return rc; }
-    if (type) *type = t;
-    if (t == REG_SZ || t == REG_EXPAND_SZ) {
-        int need = a2w(tmp, NULL, 0) * (int)sizeof(WCHAR);
-        if (data && cb && (int)*cb >= need) a2w(tmp, (LPWSTR)data, *cb/sizeof(WCHAR));
-        if (cb) *cb = (DWORD)need;
-        return (data && need>(int)sz*2) ? ERROR_MORE_DATA : ERROR_SUCCESS;
+    char vn[512]; BYTE fix[512], *d = fix, *big = NULL; DWORD t = 0, sz, room, need; LONG rc; int i;
+    if (data && !cb) return ERROR_INVALID_PARAMETER;
+    room = data ? *cb : 0;                                 /* (without a buffer *cb may hold anything) */
+    if (val) w2a(val, vn, sizeof vn);
+    for (i = 0; ; i++) {                                    /* the value itself is read always: its size in UTF-16 depends on it */
+        sz = big ? HeapSize(GetProcessHeap(), 0, big) : sizeof fix; d = big ? big : fix;
+        rc = RegQueryValueExA(k, val ? vn : NULL, rv, &t, d, &sz);
+        if (rc != ERROR_MORE_DATA || i == 4) break;
+        if (big) HeapFree(GetProcessHeap(), 0, big);
+        big = (BYTE *)HeapAlloc(GetProcessHeap(), 0, sz + 64);
+        if (!big) return ERROR_OUTOFMEMORY;
     }
-    if (data && cb) { if(*cb>=sz){ CopyMemory(data,tmp,sz);} *cb=sz; }
-    else if (cb) *cb = sz;
+    if (rc == ERROR_FILE_NOT_FOUND && val && is_ntcv(k) && !lstrcmpiA(vn, "InstallDate")) { if (big) HeapFree(GetProcessHeap(), 0, big); return ntcv_installdate(k, type, data, cb); }
+    if (type) *type = t;
+    if (rc == ERROR_SUCCESS) {
+        need = regtext(t) && sz ? (DWORD)MultiByteToWideChar(CP_ACP, 0, (char *)d, (int)sz, NULL, 0) * 2 : sz;
+        if (data) {
+            if (room < need) rc = ERROR_MORE_DATA;
+            else if (regtext(t)) { if (sz) MultiByteToWideChar(CP_ACP, 0, (char *)d, (int)sz, (LPWSTR)data, (int)(need / 2)); }
+            else CopyMemory(data, d, sz);
+        }
+        if (cb) *cb = need;
+    }
+    if (big) HeapFree(GetProcessHeap(), 0, big);
     return rc;
 }
-U LONG WINAPI rexu_RegSetValueExW(HKEY k, LPCWSTR val, DWORD r, DWORD type,
-        const BYTE *data, DWORD cb)
+U LONG WINAPI rexu_RegSetValueExW(HKEY k, LPCWSTR val, DWORD r, DWORD type, const BYTE *data, DWORD cb)
 {
-    char vn[256]; char tmp[2048];
-    if(val) w2a(val,vn,sizeof vn);
-    if ((type==REG_SZ||type==REG_EXPAND_SZ) && data) {
-        int n=w2a((LPCWSTR)data,tmp,sizeof tmp);
-        return RegSetValueExA(k,val?vn:NULL,r,type,(const BYTE*)tmp,(DWORD)n);
-    }
-    return RegSetValueExA(k,val?vn:NULL,r,type,data,cb);
+    char vn[512], *a; int n; LONG rc;
+    if (val) w2a(val, vn, sizeof vn);
+    if (!regtext(type) || !data || cb < 2) return RegSetValueExA(k, val ? vn : NULL, r, type, data, cb);
+    a = (char *)HeapAlloc(GetProcessHeap(), 0, cb + 2);     /* (two bytes for a character at the most) */
+    if (!a) return ERROR_OUTOFMEMORY;
+    n = WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)data, (int)(cb / 2), a, (int)cb, NULL, NULL);
+    a[n] = 0; if (n && a[n - 1] && type != REG_MULTI_SZ) n++;      /* a string given without its end: Windows 9x stores it with one */
+    rc = RegSetValueExA(k, val ? vn : NULL, r, type, (const BYTE *)a, (DWORD)n);
+    HeapFree(GetProcessHeap(), 0, a);
+    return rc;
 }
 
 /* ======================================================================== */
 /*  user32 / gdi32 - the simple, non-windowing wide APIs                    */
 /* ======================================================================== */
+/* a text of any length in the code page, in the heap; n < 0: up to its NUL */
+static char *long_a(LPCWSTR s, int n, int *out)
+{
+    int k = n < 0 ? rexu_lstrlenW(s) + 1 : n, m; char *a = (char *)HeapAlloc(GetProcessHeap(), 0, (DWORD)k * 2 + 2);
+    if (!a) return NULL;
+    m = k ? WideCharToMultiByte(CP_ACP, 0, s, k, a, k * 2 + 1, NULL, NULL) : 0; a[m] = 0;
+    if (out) *out = m;
+    return a;
+}
 U int WINAPI rexu_MessageBoxW(HWND h, LPCWSTR text, LPCWSTR cap, UINT ty)
-{ char t[2048],c[256]; if(text) w2a(text,t,sizeof t); if(cap) w2a(cap,c,sizeof c);
-  return MessageBoxA(h, text?t:NULL, cap?c:NULL, ty); }
+{
+    char c[512], *t = text ? long_a(text, -1, NULL) : NULL; int r;
+    if (cap) w2a(cap, c, sizeof c);
+    r = MessageBoxA(h, t, cap ? c : NULL, ty);
+    if (t) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, t); SetLastError(e); }
+    return r;
+}
 U BOOL WINAPI rexu_TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)
 {
     typedef BOOL (WINAPI *P)(HDC, int, int, LPCWSTR, int);
@@ -342,8 +368,14 @@ U BOOL WINAPI rexu_TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)
     na = WideCharToMultiByte(CP_ACP,0,s,n,a,sizeof a,NULL,NULL); return TextOutA(dc,x,y,a,na);
 }
 U int WINAPI rexu_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT r, UINT fmt)
-{ char a[2048]; int na=WideCharToMultiByte(CP_ACP,0,s,(n<0?-1:n),a,sizeof a,NULL,NULL);
-  return DrawTextA(dc,a,(n<0?-1:na),r,fmt); }
+{
+    char *a; int na = 0, h; DWORD e;
+    if (!s) return DrawTextA(dc, NULL, n, r, fmt);
+    a = long_a(s, n, &na); if (!a) return 0;
+    h = DrawTextA(dc, a, n < 0 ? -1 : na, r, fmt);
+    e = GetLastError(); HeapFree(GetProcessHeap(), 0, a); SetLastError(e);
+    return h;
+}
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID res)
 { (void)res; if (reason==DLL_PROCESS_ATTACH) rexl_disable_thread_calls(inst); return TRUE; }

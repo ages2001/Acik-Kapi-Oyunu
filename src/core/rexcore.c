@@ -598,6 +598,12 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (s) return s;
         }
     }
+    /* UNICOWS.DLL (ll_standin: REXUNI) has the functions of many DLLs, those that need no help as well */
+    if (r == NULL && ((ULONG_PTR)name >> 16) != 0 && mod && mod == g_uni && (GetVersion() & 0x80000000UL)) {
+        static const char *const D[] = { "KERNEL32.DLL", "USER32.DLL", "GDI32.DLL", "ADVAPI32.DLL", "SHELL32.DLL", "COMDLG32.DLL", "WINMM.DLL", "VERSION.DLL", "MPR.DLL", "WINSPOOL.DRV", "OLE32.DLL", "OLEDLG.DLL", "RASAPI32.DLL", "SECUR32.DLL", "AVICAP32.DLL", "MSVFW32.DLL", "IMM32.DLL" }; int i;
+        for (i = 0; i < (int)(sizeof D / sizeof D[0]) && !r; i++) { HMODULE h = GetModuleHandleA(D[i]); if (h) r = sys_gpa(h, name); }
+        if (!r) SetLastError(ERROR_PROC_NOT_FOUND);
+    }
     /* by ordinal, from a DLL whose copy here lacks it (COMCTL32 345 is
      * TaskDialogIndirect, which NT 3.1's COMCTL32 does not have): the
      * function under its name in REXSHIM */
@@ -3079,6 +3085,16 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
             if (x != y) return NULL;
         }
     }
+    /* The Microsoft Layer for Unicode: a program linked with it asks for
+     * UNICOWS.DLL on the systems based on DOS and calls every *W function
+     * through it; without the DLL each of them answers "not implemented"
+     * (measured on Windows 95: Everything 1.4, "failed to register class ...
+     * 120").  REXUNI has the same functions. */
+    if ((GetVersion() & 0x80000000UL) && ll_same(base, "unicows.dll")) {
+        if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
+        rexc_trace("UNICOWS.DLL: RetroExtender's UNICODE layer", "", (DWORD)(ULONG_PTR)g_uni, 0);
+        return g_uni ? ll("REXUNI.DLL") : NULL;            /* (one more reference: the caller may free it) */
+    }
     { HMODULE m = rt_dll(base); if (m) return m; }
     for (i = 0; i < REX_ALT_DLL_COUNT; i++)
         if (ll_same(base, REX_ALT_DLLS[i][0])) {
@@ -4600,10 +4616,24 @@ BOOL WINAPI rexc_GetClassInfoA(HINSTANCE i, LPCSTR n, LPWNDCLASSA c) { typedef B
 BOOL WINAPI rexc_GetClassInfoExW(HINSTANCE i, LPCWSTR n, LPWNDCLASSEXW c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, LPWNDCLASSEXW); static P f; if (!f) f = (P)cc_next("GetClassInfoExW"); return f ? f(RexCcInst(i, n, 1), n, c) : FALSE; }
 BOOL WINAPI rexc_GetClassInfoExA(HINSTANCE i, LPCSTR n, LPWNDCLASSEXA c) { typedef BOOL (WINAPI *P)(HINSTANCE, LPCSTR, LPWNDCLASSEXA); static P f; if (!f) f = (P)cc_next("GetClassInfoExA"); return f ? f(RexCcInst(i, n, 0), n, c) : FALSE; }
 
+/* REX_TRACE_WIN=1 with REX_TRACE: every window a program makes, whose class it is, its procedure */
+static HWND winlog(HWND w, const void *cls, int wide, HINSTANCE asked, HINSTANCE inst)
+{
+    static int on = -1; char c[80], d[180], v[4]; DWORD e = GetLastError(); int i;
+    if (on < 0) on = GetEnvironmentVariableA("REX_TRACE_WIN", v, sizeof v) > 0;
+    if (!on) return w;
+    if (!((ULONG_PTR)cls >> 16)) wsprintfA(c, "#%lu", (DWORD)(ULONG_PTR)cls);
+    else for (i = 0; i < 79; i++) if ((c[i] = wide ? (char)((const WCHAR *)cls)[i] : ((const char *)cls)[i]) == 0) break;
+    c[79] = 0;
+    wsprintfA(d, "%s for %08lx as %08lx, class of %08lx, procedure %08lx, parent %08lx", c, (DWORD)(ULONG_PTR)asked, (DWORD)(ULONG_PTR)inst, w ? GetClassLongA(w, -16 /* GCL_HMODULE */) : 0, w ? (DWORD)GetWindowLongA(w, -4 /* GWL_WNDPROC */) : 0, w ? (DWORD)(ULONG_PTR)GetParent(w) : 0);
+    SetLastError(e); rexc_trace("window", d, (DWORD)(ULONG_PTR)w, (DWORD)g_nccls);
+    SetLastError(e);
+    return w;
+}
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
-    static REX_CWW real = NULL;
+    static REX_CWW real = NULL; HINSTANCE asked = inst;
     if (!real) real = (REX_CWW)user32_fn("CreateWindowExW", 1);
     if (g_nccls) inst = RexCcInst(inst, cls, 1);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -4621,14 +4651,14 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
             else { ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
-            return r;
+            return winlog(r, cls, 1, asked, inst);
         }
     }
 }
 HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
-    static REX_CWA real = NULL;
+    static REX_CWA real = NULL; HINSTANCE asked = inst;
     if (!real) real = (REX_CWA)user32_fn("CreateWindowExA", 0);
     if (g_nccls) inst = RexCcInst(inst, cls, 0);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
@@ -4645,7 +4675,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (r) { ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
-            return r;
+            return winlog(r, cls, 0, asked, inst);
         }
     }
 }

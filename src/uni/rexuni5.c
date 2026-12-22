@@ -54,7 +54,7 @@ static int ctl_kind(HWND h)
 
 /* Structures with one text pointer at a fixed position (identical A/W
  * layouts): copy, swap the pointer for an ANSI buffer, send, copy back. */
-typedef struct { UINT mA; int off_text; int off_cch; int size; int get; } XL;
+typedef struct { UINT mA; int off_text; int off_cch; int size; int get, off_mask; UINT text; } XL;      /* off_mask, text: where the structure says that its text counts; 0: always */
 
 static int xl_find(int kind, UINT m, XL *x)
 {
@@ -66,26 +66,26 @@ static int xl_find(int kind, UINT m, XL *x)
     /* TCITEM: mask,dwState,dwStateMask,pszText@12,cchTextMax@16             */
     /* COMBOBOXEXITEM: mask,iItem,pszText@8,cchTextMax@12                    */
     static const struct { int k; UINT mW; XL x; } t[] = {
-        { K_LV, 0x104B, { 0x1005, 20, 24, 60, 1 } },  /* LVM_GETITEMW      */
-        { K_LV, 0x104C, { 0x1006, 20, 24, 60, 0 } },  /* LVM_SETITEMW      */
-        { K_LV, 0x104D, { 0x1007, 20, 24, 60, 0 } },  /* LVM_INSERTITEMW   */
-        { K_LV, 0x1073, { 0x102D, 20, 24, 60, 1 } },  /* LVM_GETITEMTEXTW  */
-        { K_LV, 0x1074, { 0x102E, 20, 24, 60, 0 } },  /* LVM_SETITEMTEXTW  */
-        { K_LV, 0x105F, { 0x1019, 12, 16, 44, 1 } },  /* LVM_GETCOLUMNW    */
-        { K_LV, 0x1060, { 0x101A, 12, 16, 44, 0 } },  /* LVM_SETCOLUMNW    */
-        { K_LV, 0x1061, { 0x101B, 12, 16, 44, 0 } },  /* LVM_INSERTCOLUMNW */
-        { K_HD, 0x120B, { 0x1203,  8, 16, 48, 1 } },  /* HDM_GETITEMW      */
-        { K_HD, 0x120C, { 0x1204,  8, 16, 48, 0 } },  /* HDM_SETITEMW      */
-        { K_HD, 0x120A, { 0x1201,  8, 16, 48, 0 } },  /* HDM_INSERTITEMW   */
-        { K_TV, 0x113E, { 0x110C, 16, 20, 40, 1 } },  /* TVM_GETITEMW      */
-        { K_TV, 0x113F, { 0x110D, 16, 20, 40, 0 } },  /* TVM_SETITEMW      */
-        { K_TV, 0x1132, { 0x1100, 24, 28, 48, 0 } },  /* TVM_INSERTITEMW   */
-        { K_TC, 0x133C, { 0x1305, 12, 16, 28, 1 } },  /* TCM_GETITEMW      */
-        { K_TC, 0x133D, { 0x1306, 12, 16, 28, 0 } },  /* TCM_SETITEMW      */
-        { K_TC, 0x133E, { 0x1307, 12, 16, 28, 0 } },  /* TCM_INSERTITEMW   */
-        { K_CBEX, 0x040B, { 0x0401, 8, 12, 36, 0 } }, /* CBEM_INSERTITEMW  */
-        { K_CBEX, 0x040C, { 0x0405, 8, 12, 36, 0 } }, /* CBEM_SETITEMW     */
-        { K_CBEX, 0x040D, { 0x0404, 8, 12, 36, 1 } }, /* CBEM_GETITEMW     */
+        { K_LV, 0x104B, { 0x1005, 20, 24, 60, 1, 0, 1 } },  /* LVM_GETITEMW      */
+        { K_LV, 0x104C, { 0x1006, 20, 24, 60, 0, 0, 1 } },  /* LVM_SETITEMW      */
+        { K_LV, 0x104D, { 0x1007, 20, 24, 60, 0, 0, 1 } },  /* LVM_INSERTITEMW   */
+        { K_LV, 0x1073, { 0x102D, 20, 24, 60, 1, 0, 0 } },  /* LVM_GETITEMTEXTW  */
+        { K_LV, 0x1074, { 0x102E, 20, 24, 60, 0, 0, 0 } },  /* LVM_SETITEMTEXTW  */
+        { K_LV, 0x105F, { 0x1019, 12, 16, 44, 1, 0, 4 } },  /* LVM_GETCOLUMNW    */
+        { K_LV, 0x1060, { 0x101A, 12, 16, 44, 0, 0, 4 } },  /* LVM_SETCOLUMNW    */
+        { K_LV, 0x1061, { 0x101B, 12, 16, 44, 0, 0, 4 } },  /* LVM_INSERTCOLUMNW */
+        { K_HD, 0x120B, { 0x1203,  8, 16, 48, 1, 0, 2 } },  /* HDM_GETITEMW      */
+        { K_HD, 0x120C, { 0x1204,  8, 16, 48, 0, 0, 2 } },  /* HDM_SETITEMW      */
+        { K_HD, 0x120A, { 0x1201,  8, 16, 48, 0, 0, 2 } },  /* HDM_INSERTITEMW   */
+        { K_TV, 0x113E, { 0x110C, 16, 20, 40, 1, 0, 1 } },  /* TVM_GETITEMW      */
+        { K_TV, 0x113F, { 0x110D, 16, 20, 40, 0, 0, 1 } },  /* TVM_SETITEMW      */
+        { K_TV, 0x1132, { 0x1100, 24, 28, 48, 0, 8, 1 } },  /* TVM_INSERTITEMW   */
+        { K_TC, 0x133C, { 0x1305, 12, 16, 28, 1, 0, 1 } },  /* TCM_GETITEMW      */
+        { K_TC, 0x133D, { 0x1306, 12, 16, 28, 0, 0, 1 } },  /* TCM_SETITEMW      */
+        { K_TC, 0x133E, { 0x1307, 12, 16, 28, 0, 0, 1 } },  /* TCM_INSERTITEMW   */
+        { K_CBEX, 0x040B, { 0x0401,  8, 12, 36, 0, 0, 1 } }, /* CBEM_INSERTITEMW  */
+        { K_CBEX, 0x040C, { 0x0405,  8, 12, 36, 0, 0, 1 } }, /* CBEM_SETITEMW     */
+        { K_CBEX, 0x040D, { 0x0404,  8, 12, 36, 1, 0, 1 } }, /* CBEM_GETITEMW     */
     };
     int i;
     for (i = 0; i < (int)(sizeof t / sizeof t[0]); i++)
@@ -107,6 +107,14 @@ int rexu5_ctl(UCALL call, void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp, LRESU
         LPWSTR wt = *(LPWSTR *)((BYTE *)lp + x.off_text);
         int cch = *(int *)((BYTE *)lp + x.off_cch);
         memcpy(s, (void *)lp, x.size);
+        /* a structure without a text may hold anything there (Everything 1.4
+         * asks a header item for its width with the rest left as it was: the
+         * text went to where that pointed, in the program's code) */
+        if (x.text && !(*(UINT *)(s + x.off_mask) & x.text)) {
+            *res = call(ctx, h, x.mA, wp, (LPARAM)s);
+            if (x.get) { memcpy((void *)lp, s, x.size); *(LPWSTR *)((BYTE *)lp + x.off_text) = wt; *(int *)((BYTE *)lp + x.off_cch) = cch; }
+            return 1;
+        }
         if (x.get) {
             *(char **)(s + x.off_text) = buf;
             *(int *)(s + x.off_cch) = (int)sizeof buf;

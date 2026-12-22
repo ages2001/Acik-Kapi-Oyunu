@@ -39,6 +39,7 @@
 #include "rexlegacy.h"
 #include "unimsg.h"
 #include "unifit.h"
+#include "unitrace.h"
 
 #define U
 #ifndef WM_NOTIFYFORMAT
@@ -578,6 +579,7 @@ U ATOM WINAPI rexu_RegisterClassExW(const WNDCLASSEXW *wc)
         o.lpszMenuName = a.lpszMenuName; o.lpszClassName = a.lpszClassName;
         at = RegisterClassA(&o);
     }
+    if (!at) rex_note("RegisterClassEx: none", is_ptr((LPARAM)a.lpszClassName) ? a.lpszClassName : "", a.style, (DWORD)(ULONG_PTR)a.hInstance);
     rexu8_fa(&c); rexu8_fa(&m);
     return at;
 }
@@ -640,6 +642,7 @@ U HWND WINAPI rexu_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR title, DWORD s
         if (GetClassInfoA(inst, ca, &wc) && wc.lpszMenuName) menu = cm = rexu4_class_menu(inst, wc.lpszMenuName);
     }
     r = CreateWindowExA(ex, ca, ta, style, x, y, w, h, parent, menu, inst, param);
+    if (!r) rex_note("CreateWindowEx: none", is_ptr((LPARAM)ca) ? ca : "(atom)", style, (DWORD)(ULONG_PTR)parent);
     if (cm && !r) { DWORD e = GetLastError(); DestroyMenu(cm); SetLastError(e); }
     lock8(); for (q = &g_pend; *q; q = &(*q)->next) if (*q == &p) { *q = p.next; break; } unlock8();
     {   DWORD e = GetLastError(); rexu8_fa(&c); rexu8_fa(&t); SetLastError(e); }

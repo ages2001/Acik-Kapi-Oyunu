@@ -1,0 +1,93 @@
+/*
+ * uniface.h - the user interface fonts of later systems on Windows 95 and 98
+ * by ages2001
+ *
+ * "MS Shell Dlg 2", Tahoma, Segoe UI: every program since Windows 2000 names
+ * one of them in its dialogs.  Windows 95 has none of them and its font
+ * mapper takes the bold System font instead: measured with BOOTICE ("Tahoma")
+ * and WinRAR ("MS Shell Dlg 2"), whose dialogs became half as wide again and
+ * did not fit on the screen.  The system's own cure is a list of substitutes
+ * in WIN.INI ("MS Shell Dlg=MS Sans Serif"); it is read here first and never
+ * changed.  A font that is neither there nor installed is replaced by the one
+ * of its kind the system has.  Nothing happens on Windows NT (shimapi149.c).
+ *
+ * Used by REXUNI (the *W functions) and REXSHIM (the *A ones).
+ */
+#ifndef UNIFACE_H
+#define UNIFACE_H
+
+#include <windows.h>
+#include <string.h>
+
+static int CALLBACK rexface_one(const LOGFONTA *l, const TEXTMETRICA *t, DWORD ty, LPARAM p) { (void)l; (void)t; (void)ty; *(int *)p = 1; return 0; }
+/* what stands in for this font: 0 nothing (it is there), 1 a sans serif, 2 one of fixed width, 3 a serif */
+static int rexface_kind(const char *f, BYTE pitch, BYTE charset)
+{
+    static const char *const FIXED[] = { "Consolas", "Lucida Console", "Cascadia Mono", "Cascadia Code", "Andale Mono", "Lucida Sans Typewriter", "DejaVu Sans Mono", "Monaco", "Menlo", NULL };
+    static const char *const SERIF[] = { "Cambria", "Georgia", "Palatino Linotype", "Book Antiqua", "Constantia", "Garamond", "Sylfaen", "Century Schoolbook", "Bookman Old Style", NULL };
+    static const char *const SIGNS[] = { "Webdings", "Wingdings 2", "Wingdings 3", "Marlett", "Segoe MDL2 Assets", "Segoe Fluent Icons", "Segoe UI Symbol", "Segoe UI Emoji", "Cambria Math", "MS Reference Specialty", NULL };
+    static char last[12][LF_FACESIZE]; static signed char kind[12]; static int at;
+    char v[LF_FACESIZE + 8]; int i, k = 1, there = 0; HDC dc;
+    if (!(GetVersion() & 0x80000000UL) || !f[0] || f[0] == '@' || charset == SYMBOL_CHARSET) return 0;
+    for (i = 0; i < 12; i++) if (last[i][0] && !lstrcmpiA(last[i], f)) { k = kind[i]; goto have; }
+    dc = GetDC(NULL);
+    EnumFontFamiliesA(dc, f, (FONTENUMPROCA)rexface_one, (LPARAM)&there);
+    ReleaseDC(NULL, dc);
+    if (there || GetProfileStringA("FontSubstitutes", f, "", v, sizeof v)) k = 0;
+    else {
+        for (i = 0; SIGNS[i]; i++) if (!lstrcmpiA(f, SIGNS[i])) k = 0;
+        for (i = 0; FIXED[i]; i++) if (!lstrcmpiA(f, FIXED[i])) k = 2;
+        for (i = 0; SERIF[i]; i++) if (!lstrcmpiA(f, SERIF[i])) k = 3;
+    }
+    if (lstrlenA(f) < LF_FACESIZE) { i = at; at = (at + 1) % 12; last[i][0] = 0; kind[i] = (signed char)k; lstrcpyA(last[i], f); }
+have:
+    if (k == 1) {                                               /* a name not known here: by what the program says about it */
+        if ((pitch & 0xF0) == FF_SCRIPT || (pitch & 0xF0) == FF_DECORATIVE) return 0;
+        if ((pitch & 3) == FIXED_PITCH || (pitch & 0xF0) == FF_MODERN) return 2;
+        if ((pitch & 0xF0) == FF_ROMAN) return 3;
+    }
+    return k;
+}
+/* height as in LOGFONT; turned: not horizontal (no bitmap font then) */
+static const char *rexface_for(const char *f, int height, int turned, BYTE pitch, BYTE charset)
+{
+    int k = rexface_kind(f, pitch, charset);
+    if (!k) return NULL;
+    if (k == 2) return "Courier New";
+    if (k == 3) return "Times New Roman";
+    return !turned && height >= -16 && height <= 20 ? "MS Sans Serif" : "Arial";
+}
+static void rexface_lf(LOGFONTA *l)
+{
+    const char *n; l->lfFaceName[LF_FACESIZE - 1] = 0;
+    n = rexface_for(l->lfFaceName, (int)l->lfHeight, l->lfEscapement != 0 || l->lfWidth != 0, l->lfPitchAndFamily, l->lfCharSet);
+    if (n) lstrcpyA(l->lfFaceName, n);
+}
+/* a dialog template with another font, in the process heap; NULL: it stays as it is */
+static BYTE *rexface_dlg(const BYTE *t, DWORD cb)
+{
+    const WORD *w, *e, *q; int ex, i, n, points; DWORD style, a, b, k; char f[LF_FACESIZE]; const char *to; BYTE *c;
+    if (!t || cb < 24 || !(GetVersion() & 0x80000000UL)) return NULL;
+    ex = ((const WORD *)t)[0] == 1 && ((const WORD *)t)[1] == 0xFFFF; style = *(const DWORD *)(t + (ex ? 12 : 0));
+    if (!(style & 0x40 /* DS_SETFONT */)) return NULL;
+    w = (const WORD *)(t + (ex ? 26 : 18)); e = (const WORD *)(t + (cb & ~1UL));
+    for (i = 0; i < 3; i++) { if (w >= e) return NULL; if (*w == 0xFFFF) w += 2; else { while (w < e && *w) w++; w++; } }      /* menu, class, title */
+    if (w + 4 >= e) return NULL;
+    points = *w; w += ex ? 3 : 1;
+    for (q = w; q < e && *q; q++) ;
+    if (q >= e || q - w >= LF_FACESIZE) return NULL;
+    for (n = 0; w + n < q; n++) { if (w[n] > 0x7E) return NULL; f[n] = (char)w[n]; }
+    f[n] = 0;
+    to = rexface_for(f, -(points * 96 + 36) / 72, 0, 0, ex ? ((const BYTE *)(w - 1))[1] : DEFAULT_CHARSET);
+    if (!to) return NULL;
+    a = (DWORD)((const BYTE *)(q + 1) - t); a = (a + 3) & ~3UL;                                                     /* the controls: here before ... */
+    k = (DWORD)((const BYTE *)w - t); b = (k + (DWORD)(lstrlenA(to) + 1) * 2 + 3) & ~3UL;                              /* ... and there now */
+    if (a > cb) a = cb;
+    c = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, b + (cb - a) + 16);
+    if (!c) return NULL;
+    memcpy(c, t, k);
+    for (i = 0; to[i]; i++) ((WORD *)(c + k))[i] = (WORD)(BYTE)to[i];
+    memcpy(c + b, t + a, cb - a);
+    return c;
+}
+#endif
