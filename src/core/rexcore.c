@@ -609,6 +609,64 @@ static void load_profile(HINSTANCE self)
     rex_ini_free(ini);
 }
 
+/* ---- environment variables of Windows 2000 and later -------------------
+ * %ProgramFiles%, %APPDATA%, %ALLUSERSPROFILE% ... are set by Windows 2000 and
+ * later for every program; the systems before have none of them (measured on
+ * NT 3.1: Office 2007's setup offered "%PROGRAMFILES%\\Microsoft Office").
+ * What is missing is set here, to the folders REXSHIM's SHGetFolderPath
+ * answers (shimapi10.c, rexsh_folder_fallback) - before the program's own code
+ * runs, and inherited by the programs it starts. */
+static void env_def(const char *name, const char *val, int dir)
+{
+    char t[4];
+    if (GetEnvironmentVariableA(name, t, sizeof t) > 0 || !val[0]) return;
+    if (dir && GetFileAttributesA(val) == 0xFFFFFFFFUL) CreateDirectoryA(val, NULL);
+    SetEnvironmentVariableA(name, val);
+}
+static int reg_str(HKEY root, const char *key, const char *val, char *out)
+{
+    HKEY k; DWORD ty = 0, cb = MAX_PATH - 1; int ok;
+    out[0] = 0;
+    if (RegOpenKeyExA(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    ok = RegQueryValueExA(k, val, NULL, &ty, (BYTE *)out, &cb) == ERROR_SUCCESS && ty == REG_SZ && out[0];
+    RegCloseKey(k);
+    if (ok) out[MAX_PATH - 1] = 0; else out[0] = 0;
+    return ok;
+}
+static void later_env(void)
+{
+    static const char CV[] = "Software\\Microsoft\\Windows\\CurrentVersion";
+    static const char SF[] = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders";
+    char win[MAX_PATH], v[MAX_PATH], root[MAX_PATH]; DWORD ver = GetVersion(); int n, nt3; SYSTEM_INFO si;
+    if (!(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) >= 5) return;
+    if (GetEnvironmentVariableA("ProgramFiles", v, 4) > 0 && GetEnvironmentVariableA("APPDATA", v, 4) > 0) return;
+    if (!GetWindowsDirectoryA(win, MAX_PATH) || win[1] != ':') return;
+    nt3 = !(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) == 3;
+    env_def("windir", win, 0);
+    v[0] = win[0]; v[1] = ':'; v[2] = 0; env_def("SystemDrive", v, 0);
+    if (!reg_str(HKEY_LOCAL_MACHINE, CV, "ProgramFilesDir", v)) { v[0] = win[0]; v[1] = ':'; lstrcpyA(v + 2, "\\Program Files"); }
+    env_def("ProgramFiles", v, 0);
+    if (!reg_str(HKEY_LOCAL_MACHINE, CV, "CommonFilesDir", v)) { v[0] = win[0]; v[1] = ':'; lstrcpyA(v + 2, "\\Program Files\\Common Files"); }
+    env_def("CommonProgramFiles", v, 0);
+    /* the per-user root: as rexsh_folder_fallback() chooses it */
+    n = (int)GetEnvironmentVariableA("REX_DATADIR", root, MAX_PATH - 16);
+    if (n <= 0 || n >= MAX_PATH - 16) n = (int)GetEnvironmentVariableA("USERPROFILE", root, MAX_PATH - 16);
+    if (n <= 0 || n >= MAX_PATH - 16) { root[0] = win[0]; root[1] = ':'; lstrcpyA(root + 2, "\\REXDATA"); }
+    if (nt3) {
+        env_def("USERPROFILE", root, 1);
+        lstrcpyA(v, root); lstrcatA(v, "\\APPDATA");  env_def("APPDATA", v, 1);
+        lstrcpyA(v, root); lstrcatA(v, "\\LOCALAPP"); env_def("LOCALAPPDATA", v, 1);
+        lstrcpyA(v, root); lstrcatA(v, "\\COMAPP");   env_def("ALLUSERSPROFILE", v, 1); env_def("ProgramData", v, 1);
+    } else {                                          /* 95 with IE 4, 98, NT 4.0: the shell's own folders */
+        if (reg_str(HKEY_CURRENT_USER, SF, "AppData", v)) env_def("APPDATA", v, 0);
+        if (reg_str(HKEY_LOCAL_MACHINE, SF, "Common AppData", v)) env_def("ALLUSERSPROFILE", v, 0);
+    }
+    if (!(ver & 0x80000000UL)) env_def("OS", "Windows_NT", 0);
+    GetSystemInfo(&si);
+    wsprintfA(v, "%lu", si.dwNumberOfProcessors); env_def("NUMBER_OF_PROCESSORS", v, 0);
+    env_def("PROCESSOR_ARCHITECTURE", "x86", 0);
+}
+
 /* ---- NT-layout PEB for Windows 9x --------------------------------------
  * Code built for NT reads the PEB straight from fs:[30h].  On 9x that slot
  * is the process database; REXPE's PEB fix-up (REXSETUP, 9x targets) points
@@ -1160,6 +1218,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     if (reason == DLL_PROCESS_ATTACH) {
         tls_off_zero();
         load_profile(inst);
+        later_env();
         ldr_from_registry();
         fill_peb();
         install_hooks();
