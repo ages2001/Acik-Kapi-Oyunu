@@ -838,23 +838,14 @@ REXAPI int WINAPI rex_SHFileOperationA(RX_FOPA *op)
     return r;
 }
 REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl);   /* shimapi12.c */
+UINT WINAPI rex_ExtractIconExW(LPCWSTR file, int idx, HICON *large, HICON *sm, UINT n);
 REXAPI UINT WINAPI rex_ExtractIconExA(LPCSTR file, int idx, HICON *large, HICON *sm, UINT n)
 {
     typedef UINT (WINAPI *P)(LPCSTR, int, HICON *, HICON *, UINT);
-    typedef HICON (WINAPI *PE)(HINSTANCE, LPCSTR, UINT);
-    P h = (P)host21("SHELL32.DLL", "ExtractIconExA");
-    PE ex = (PE)host21("SHELL32.DLL", "ExtractIconA");
-    UINT i;
+    P h = (P)host21("SHELL32.DLL", "ExtractIconExA"); WCHAR w[MAX_PATH];
     if (h) return h(file, idx, large, sm, n);
-    if (!ex) return 0;
-    if (idx == -1 && !large && !sm) return (UINT)(UINT_PTR)ex(GetModuleHandleA(NULL), file, (UINT)-1);
-    for (i = 0; i < n; i++) {
-        HICON ic = ex(GetModuleHandleA(NULL), file, (UINT)(idx + (int)i));
-        if ((UINT_PTR)ic <= 1) break;
-        if (sm) sm[i] = (HICON)rex_CopyImage(ic, 1 /* IMAGE_ICON */, 16, 16, 0);   /* NT 3.x: the large one made small */
-        if (large) large[i] = ic; else DestroyIcon(ic);
-    }
-    return i;
+    if (!file || !MultiByteToWideChar(CP_ACP, 0, file, -1, w, MAX_PATH)) return 0;
+    return rex_ExtractIconExW(w, idx, large, sm, n);
 }
 /* formatting belongs to the shell; without one: SHFMT_ERROR */
 REXAPI DWORD WINAPI rex_SHFormatDrive(HWND h, UINT drive, UINT id, UINT opt)

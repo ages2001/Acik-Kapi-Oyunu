@@ -268,6 +268,18 @@ REXAPI BOOL WINAPI rex_GetSecurityDescriptorControl(PSECURITY_DESCRIPTOR p, PWOR
     if (rev) *rev = d->Revision;
     return TRUE;
 }
+/* Windows 2000: the bits about inheriting (automatic, asked for, protected
+ * from it).  Older systems keep them with the descriptor and pass nothing on
+ * by themselves, which is what "protected" asks for (measured: HxDs.dll of
+ * Office 2007 makes its data folder only when this succeeds). */
+REXAPI BOOL WINAPI rex_SetSecurityDescriptorControl(PSECURITY_DESCRIPTOR p, DWORD mask, DWORD bits)
+{
+    RX_SD *d = (RX_SD *)p; WORD m = (WORD)mask, b = (WORD)bits;
+    if (!d || d->Revision != 1) return fail24(ERROR_UNKNOWN_REVISION);
+    if ((m & ~0x3F00) || (b & ~m)) return fail24(ERROR_INVALID_PARAMETER);
+    d->Control = (WORD)((d->Control & ~m) | b);
+    return TRUE;
+}
 static BOOL setacl24(PSECURITY_DESCRIPTOR p, BOOL present, PACL acl, BOOL deflt, int sacl)
 {
     RX_SD *d = (RX_SD *)p; WORD bp = sacl ? 0x10 : 0x04, bd = sacl ? 0x20 : 0x08;
@@ -751,7 +763,8 @@ static DWORD sd_get(HANDLE h, const WCHAR *name, int type, DWORD si, PVOID *sdou
     typedef BOOL (WINAPI *GKS)(HANDLE, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, DWORD, LPDWORD);
     typedef BOOL (WINAPI *GUS)(HANDLE, PSECURITY_INFORMATION, PSECURITY_DESCRIPTOR, DWORD, LPDWORD);
     typedef LONG (WINAPI *RGS)(HKEY, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, LPDWORD);
-    DWORD need = 256, tries; BYTE *sd; HKEY key = NULL; DWORD err = ERROR_SUCCESS; REGSAM sam = READ_CONTROL | ((si & 8) ? ACCESS_SYSTEM_SECURITY : 0);
+    DWORD need = 256, tries; BYTE *sd; WCHAR pb[MAX_PATH * 2]; HKEY key = NULL; DWORD err = ERROR_SUCCESS; REGSAM sam = READ_CONTROL | ((si & 8) ? ACCESS_SYSTEM_SECURITY : 0);
+    if (type == SE_FILE && name) name = rexsh_devpath(name, pb, MAX_PATH * 2);      /* "\\?\C:\x", long names on NT 3.1 */
     si &= 0xF;
     if (type == SE_REGKEY && name) { err = (DWORD)open_named_key(name, sam, &key); if (err) return err; h = (HANDLE)key; }
     if (NOBJ_TYPE(type) && name) {
@@ -812,8 +825,9 @@ static DWORD sec_set(HANDLE h, const WCHAR *name, int type, DWORD si, PSID o, PS
     typedef BOOL (WINAPI *SKS)(HANDLE, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR);
     typedef BOOL (WINAPI *SUS)(HANDLE, PSECURITY_INFORMATION, PSECURITY_DESCRIPTOR);
     typedef LONG (WINAPI *RSS)(HKEY, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR);
-    SECURITY_DESCRIPTOR sd; HKEY key = NULL; BOOL ok = FALSE; DWORD err = ERROR_SUCCESS;
+    SECURITY_DESCRIPTOR sd; HKEY key = NULL; BOOL ok = FALSE; DWORD err = ERROR_SUCCESS; WCHAR pb[MAX_PATH * 2];
     if (is9x24()) return ERROR_SUCCESS;                   /* nothing is protected there, before or after */
+    if (type == SE_FILE && name) name = rexsh_devpath(name, pb, MAX_PATH * 2);
     si &= 0xF;                                            /* (the protected / unprotected bits came with Windows 2000) */
     if (!InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION)) return GetLastError();
     if ((si & 1) && !SetSecurityDescriptorOwner(&sd, o, FALSE)) return GetLastError();

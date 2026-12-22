@@ -95,11 +95,19 @@ static int  g_nal = 0;
 static char g_ldir[2][MAX_PATH];
 static struct { char name[64]; char *ex; int dir; } g_lx[24];
 static int g_nlx;
+/* deploy_rosrt: the runtime DLLs that come beside the program, all from one
+ * folder - what else lies there is not the program's (measured on NT 3.1:
+ * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
+static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
 static const char *local_file(const char *dll, char *out)
 {
-    int d;
+    int d, i;
     for (d = 0; d < 2; d++) {
         if (!g_ldir[d][0]) continue;
+        if (g_nrset && !rex_stricmp(g_ldir[d], g_rsrc)) {
+            for (i = 0; i < g_nrset && rex_stricmp(g_rset[i], dll); i++) ;
+            if (i == g_nrset) continue;
+        }
         rex_path_join(g_ldir[d], dll, out, MAX_PATH);
         if (GetFileAttributesA(out) != 0xFFFFFFFF) return out;
     }
@@ -252,25 +260,29 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch;
+        const char *ren[128][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[128];
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
         }
-        /* a DLL the runtime folder has keeps its name in the delay-import table
-         * (one it imports statically is beside it by now): REXCORE takes it
-         * from RT\ when it is asked for */
-#define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF && !local_file(n, uc))
+        /* a DLL the runtime folder has keeps its name in the delay-import table:
+         * REXCORE takes it from RT\ when it is asked for.  One imported
+         * statically is beside the file by now, or else REXSHIM's functions
+         * are taken (measured on NT 3.1: GDIPLUS.DLL beside a program that only
+         * loads it at run time - "ole32.dll could not be found") */
+#define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF)
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
         for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
             /* a DLL the host lacks goes to REXSHIM - unless it is beside the
              * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
              * its msi imports sent to REXSHIM, which has a few of them) */
-            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc) && !IN_ROSRT(REX_MISSING_DLLS[d][0])) {
+            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
+                if (IN_ROSRT(REX_MISSING_DLLS[d][0])) dk[ndk++] = REX_MISSING_DLLS[d][0];
                 ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
             }
         for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
-            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1]) && !IN_ROSRT(REX_ALT_DLLS[d][0])) {
+            if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
+                if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
         for (d = 0; d < g_nal && nr < 124; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
@@ -292,8 +304,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
 #endif
             rex_strlcpy(g_pname, rex_basename(src), sizeof g_pname); rexpe_set_progress(prep_progress);
+            rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
+            rexpe_set_delay_keep(NULL, 0);
             if (g_pwin) { DestroyWindow(g_pwin); g_pwin = NULL; }        /* (it ended early) */
             if (rc != REXPE_OK) return rc;
             if (np) { int tr = rexpe_tls_entry(dst); ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, 0); }
@@ -560,6 +574,14 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
         if (rex_stricmp(dir, rdir) && GetFileAttributesA(rini) != 0xFFFFFFFF &&
             GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini)) {
             nset = file ? rosrt_need(file, rdir, rini, set) : 0;   /* no file: demand ones only renewed */
+            rex_strlcpy(g_rsrc, rdir, MAX_PATH);
+            for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
+                char dv[8], d[MAX_PATH];
+                if (g_nrset >= 64) break;
+                GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);
+                rex_path_join(dir, k, d, MAX_PATH);
+                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0]) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
+            }
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
                 GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
@@ -635,6 +657,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     }
                 }
             }
+            g_nrset = 0;
         }
     }
 }

@@ -428,6 +428,8 @@ void rexpe_set_pebfix(int on) { g_pebfix = on; }
  * IAT slots (which the code calls through) before any of its code runs. */
 static int g_iatrel = 0;
 void rexpe_set_iatrel(int on) { g_iatrel = on; }
+static const char *const *g_dkeep; static int g_ndkeep;
+void rexpe_set_delay_keep(const char *const *names, int n) { g_dkeep = names; g_ndkeep = n; }
 
 typedef struct { u32 rva; int kind; } PEBSITE;     /* kind 0: 64 A1, 1: 64 8B /r */
 
@@ -987,6 +989,8 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
             nrva = (dd[0] & 1) ? dd[1] : (u32)((u64)dd[1] - ib);
             dn = rva2off(&v, nrva);
             if (dn < 0) continue;
+            for (r = 0; r < g_ndkeep && !ieq((const char *)(v.base + dn), g_dkeep[r]); r++) ;
+            if (r < g_ndkeep) continue;
             for (r = 0; r < nren; r++)
                 if (iwild((const char *)(v.base + dn), ren[r][0])) {
                     dlyfld[ndly] = (long)((u8 *)&dd[1] - v.base); dlyren[ndly] = r;
@@ -1447,11 +1451,15 @@ int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
     maj = (u16 *)(v.opt + 48);            /* same offset in PE32 and PE32+ */
     min = (u16 *)(v.opt + 50);
     if (*maj > major || (*maj == major && *min > minor)) {
+        /* the program's own number stays readable in the reserved field after
+         * it (Win32VersionValue, which NT 3.x does not look at; NT 4.0 and
+         * later take a version from it, so only there): shimapi145.c */
+        if (major == 3) *(u32 *)(v.opt + 52) = ((u32)*maj << 16) | *min;
         *maj = (u16)major; *min = (u16)minor;
         of = fopen(path, "r+b");
         if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, (long)((u8 *)maj - v.base), SEEK_SET);
-        fwrite(maj, 2, 2, of);            /* the two adjacent u16 fields   */
+        fwrite(maj, 2, 4, of);            /* the two adjacent u16 fields, the reserved one   */
         fclose(of);
         if (changed) *changed = 1;
     }

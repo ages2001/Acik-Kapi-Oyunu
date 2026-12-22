@@ -79,7 +79,6 @@ advapi32.dll   FreeEncryptedFileMetadata                    no prototype in the 
 advapi32.dll   FreeEncryptionCertificateHashList            returns void
 advapi32.dll   GetAccessPermissionsForObjectA               no prototype in the headers
 advapi32.dll   GetAccessPermissionsForObjectW               no prototype in the headers
-advapi32.dll   GetCurrentHwProfileW                         must work (not stubbed)
 advapi32.dll   GetEncryptedFileMetadata                     no prototype in the headers
 advapi32.dll   GetInformationCodeAuthzLevelW                no prototype in the headers
 advapi32.dll   GetInformationCodeAuthzPolicyW               no prototype in the headers
@@ -596,8 +595,6 @@ comdlg32.dll   dwLBSubclass                                 no prototype in the 
 comdlg32.dll   dwOKSubclass                                 no prototype in the headers
 credui.dll     CredUICmdLinePromptForCredentialsA           int-like result, no uniform convention
 credui.dll     CredUICmdLinePromptForCredentialsW           int-like result, no uniform convention
-credui.dll     CredUIConfirmCredentialsA                    int-like result, no uniform convention
-credui.dll     CredUIConfirmCredentialsW                    int-like result, no uniform convention
 credui.dll     CredUIParseUserNameA                         int-like result, no uniform convention
 credui.dll     CredUIParseUserNameW                         int-like result, no uniform convention
 credui.dll     CredUIPromptForWindowsCredentialsA           int-like result, no uniform convention

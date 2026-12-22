@@ -457,7 +457,7 @@ static const char *const REX_SHIM_APIS[] = {
     "AllocateAndInitializeSid", "FreeSid", "InitializeAcl", "IsValidAcl", "GetAclInformation",
     "FindFirstFreeAce", "GetAce", "DeleteAce", "AddAce", "AddAccessAllowedAce",
     "AddAccessDeniedAce", "AddAuditAccessAce", "InitializeSecurityDescriptor",
-    "IsValidSecurityDescriptor", "GetSecurityDescriptorLength", "GetSecurityDescriptorControl",
+    "IsValidSecurityDescriptor", "GetSecurityDescriptorLength", "GetSecurityDescriptorControl", "SetSecurityDescriptorControl", "AddAuditAccessAceEx",
     "SetSecurityDescriptorDacl", "SetSecurityDescriptorSacl", "GetSecurityDescriptorDacl",
     "GetSecurityDescriptorSacl", "SetSecurityDescriptorOwner", "SetSecurityDescriptorGroup",
     "GetSecurityDescriptorOwner", "GetSecurityDescriptorGroup", "MakeSelfRelativeSD",
@@ -624,6 +624,12 @@ static const char *const REX_SHIM_APIS[] = {
     "UnregisterClassW", "UnregisterClassA",
     /* shimapi161.c: named pipes of Windows NT 3.1 */
     "WaitNamedPipeW",
+    /* shimapi163.c: files in pieces, small things */
+    "WriteFileGather", "ReadFileScatter", "GetProcessWorkingSetSize", "SetProcessWorkingSetSize", "GetCharacterPlacementA", "GetCharacterPlacementW", "GetFontLanguageInfo", "SetICMMode", "SHBindToParent", "WNetGetUniversalNameA", "GetCurrentHwProfileW", "CredUIConfirmCredentialsA", "CredUIConfirmCredentialsW",
+    /* shimapi164.c: long file names on NT 3.1 */
+    "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
+    /* shimapi162.c: regional formats and calendars */
+    "GetNumberFormatA", "GetCurrencyFormatA", "EnumDateFormatsW", "EnumDateFormatsA", "EnumDateFormatsExW", "EnumDateFormatsExA", "EnumTimeFormatsW", "EnumTimeFormatsA", "GetCalendarInfoW", "GetCalendarInfoA", "SetCalendarInfoW", "SetCalendarInfoA", "EnumCalendarInfoW", "EnumCalendarInfoA", "EnumCalendarInfoExW", "EnumCalendarInfoExA", "SetLocaleInfoW", "SetLocaleInfoA", "EnumSystemCodePagesW", "EnumSystemCodePagesA", "EnumSystemLanguageGroupsW", "EnumSystemLanguageGroupsA",
     /* batch 141: SHELL32's functions known by number, change notifications */
     "SHChangeNotifyRegister", "SHChangeNotifyRegisterThread", "SHChangeNotifyDeregister", "SHChangeNotifySuspendResume", "SHChangeNotification_Lock", "SHChangeNotification_Unlock", "IsUserAnAdmin", "ShellMessageBoxA", "ShellMessageBoxW", "DriveType", "RealDriveType", "InvalidateDriveType", "IsLFNDriveA", "IsLFNDriveW", "Win32CreateDirectory", "Win32RemoveDirectory", "Win32DeleteFile", "PathIsExe", "PathQualify", "PathResolve", "PathMakeUniqueName", "PathYetAnotherMakeUniqueName", "PathGetShortPath", "PathBuildRootA", "PathBuildRootW", "PathSetDlgItemPathA", "PathSetDlgItemPathW", "PathFindOnPathA", "PathFindOnPathW", "PathParseIconLocationA", "PathParseIconLocationW", "Shell_MergeMenus", "GUIDFromStringA", "GUIDFromStringW", "ILGlobalClone", "ILGlobalFree", "ILLoadFromStream", "ILSaveToStream", "ILGetDisplayName", "SHUpdateImageA", "SHUpdateImageW", "SHHandleUpdateImage", "SHFlushSFCache",
     /* batch 141: paths shortened to a width */
@@ -648,8 +654,16 @@ static const char *const REX_SHIM_APIS[] = {
     "SetupOpenInfFileA", "SetupOpenInfFileW", "SetupOpenAppendInfFileA", "SetupOpenAppendInfFileW", "SetupCloseInfFile", "SetupFindFirstLineA", "SetupFindFirstLineW", "SetupFindNextLine", "SetupFindNextMatchLineA", "SetupFindNextMatchLineW", "SetupGetLineByIndexA", "SetupGetLineByIndexW", "SetupGetLineCountA", "SetupGetLineCountW", "SetupGetLineTextA", "SetupGetLineTextW", "SetupGetFieldCount", "SetupGetStringFieldA", "SetupGetStringFieldW", "SetupGetIntField", "SetupGetMultiSzFieldA", "SetupGetMultiSzFieldW", "SetupGetBinaryField", "SetupEnumInfSectionsA", "SetupEnumInfSectionsW", "SetupSetDirectoryIdA", "SetupSetDirectoryIdW",
     /* batch 144: CryptoAPI with keys over RSAENH.DLL; IMAGEHLP certificates, SHA-1 / MD4 of ADVAPI32 */
     "CryptContextAddRef", "CryptGetProvParam", "CryptSetProvParam", "CryptEnumProvidersA", "CryptEnumProvidersW", "CryptEnumProviderTypesA", "CryptEnumProviderTypesW", "CryptGetDefaultProviderA", "CryptGetDefaultProviderW", "CryptHashSessionKey", "CryptSignHashA", "CryptVerifySignatureW", "CryptGenKey", "CryptDeriveKey", "CryptImportKey", "CryptExportKey", "CryptGetUserKey", "CryptDuplicateKey", "CryptGetKeyParam", "CryptSetKeyParam", "CryptEncrypt", "CryptDecrypt", "ImageGetCertificateHeader", "ImageGetCertificateData", "ImageEnumerateCertificates", "ImageAddCertificate", "ImageRemoveCertificate", "RtlGUIDFromString", "A_SHAInit", "A_SHAUpdate", "A_SHAFinal", "MD4Init", "MD4Update", "MD4Final",
-    /* batch 144: CryptoAPI with keys, WinVerifyTrust */
-    "WinVerifyTrust",
+    /* batch 145: Windows 95's dialog colours on NT 3.x */
+    "GetWindowLongA", "GetWindowLongW",
+    /* batch 146: icons with an alpha channel before Windows XP */
+    "GetIconInfo", "DestroyIcon", "CopyIcon", "CreateIconIndirect",
+    /* batch 146: icons as they are: size and alpha */
+    "CreateIconFromResource", "ExtractIconA", "ExtractIconW",
+    /* batch 22: SendDlgItemMessage as SendMessage */
+    "SendDlgItemMessageA", "SendDlgItemMessageW",
+    /* batch 148: a character the font lacks from another font */
+    "GetTextExtentPoint32W", "GetTextExtentPoint32A", "GetTextExtentPointW", "GetTextExtentPointA", "GetTextExtentExPointW", "GetTextExtentExPointA", "GetCharWidth32W", "GetCharWidthW", "GetCharABCWidthsW",
     /* batch 183: Winsock 2 on Winsock 1.1 */
     "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup", "AcceptEx", "GetAcceptExSockaddrs", "WSAEnumNetworkEvents", "WSAWaitForMultipleEvents", "WSAGetOverlappedResult", "WSARecvDisconnect", "WSAPoll", "WSAEnumProtocolsA", "WSAEnumProtocolsW", "RexSock11",
     /* batch 180: REXNET.DLL (tools/mknetshim.py) */

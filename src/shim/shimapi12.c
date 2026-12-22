@@ -237,54 +237,7 @@ REXAPI LONG WINAPI rex_InterlockedExchangeAdd(LONG volatile *p, LONG v)
 /* GetCPInfoExW: shimapi82.c (with CP_UTF8) */
 
 /* GetNumberFormatW: the locale's decimal / thousands separators and grouping */
-REXAPI int WINAPI rex_GetNumberFormatW(LCID lc, DWORD f, LPCWSTR val, const void *fmt, LPWSTR out, int cch)
-{
-    typedef int (WINAPI *PW)(LCID, DWORD, LPCWSTR, const void *, LPWSTR, int);
-    PW h = (PW)K32("GetNumberFormatW");
-    WCHAR dec[8] = { '.', 0 }, thou[8] = { ',', 0 }, ld[8];
-    WCHAR tmp[160]; int n = 0, i, ip = 0, intlen, digits = 2, neg = 0, pos;
-    LPCWSTR v = val;
-    (void)f;
-    if (h) return h(lc, f, val, fmt, out, cch);
-    if (!val) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
-    if (fmt) {           /* NUMBERFMTW: NumDigits, LeadingZero, Grouping, lpDecimalSep, lpThousandSep, NegativeOrder */
-        const UINT *nf = (const UINT *)fmt;
-        digits = (int)nf[0];
-        if (((LPCWSTR *)fmt)[3]) { int k = 0; LPCWSTR s = ((LPCWSTR *)fmt)[3]; while (s[k] && k < 7) { dec[k] = s[k]; k++; } dec[k] = 0; }
-        if (((LPCWSTR *)fmt)[4]) { int k = 0; LPCWSTR s = ((LPCWSTR *)fmt)[4]; while (s[k] && k < 7) { thou[k] = s[k]; k++; } thou[k] = 0; }
-    } else {
-        typedef int (WINAPI *PL)(LCID, LCTYPE, LPWSTR, int);
-        PL gl = (PL)K32("GetLocaleInfoW");
-        if (gl) {
-            if (gl(lc, LOCALE_SDECIMAL, ld, 8)) memcpy(dec, ld, sizeof ld);
-            if (gl(lc, LOCALE_STHOUSAND, ld, 8)) memcpy(thou, ld, sizeof ld);
-            if (gl(lc, LOCALE_IDIGITS, ld, 8)) digits = ld[0] - '0';
-        }
-    }
-    if (*v == '-') { neg = 1; v++; }
-    for (intlen = 0; v[intlen] >= '0' && v[intlen] <= '9'; intlen++) ;
-    if (neg) tmp[n++] = '-';
-    for (i = 0; i < intlen && n < 140; i++) {
-        tmp[n++] = v[i];
-        pos = intlen - i - 1;
-        if (pos > 0 && pos % 3 == 0) { int k; for (k = 0; thou[k] && n < 150; k++) tmp[n++] = thou[k]; }
-    }
-    if (!intlen) tmp[n++] = '0';
-    if (digits > 0) {
-        int k;
-        for (k = 0; dec[k]; k++) tmp[n++] = dec[k];
-        ip = intlen + (v[intlen] == '.' ? 1 : 0);
-        for (k = 0; k < digits && n < 158; k++) {
-            WCHAR c = (v[intlen] == '.' && v[ip] >= '0' && v[ip] <= '9') ? v[ip++] : '0';
-            tmp[n++] = c;
-        }
-    }
-    tmp[n] = 0;
-    if (!cch) return n + 1;
-    if (cch < n + 1) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
-    memcpy(out, tmp, (n + 1) * sizeof(WCHAR));
-    return n + 1;
-}
+/* GetNumberFormatW: shimapi162.c */
 
 REXAPI DWORD WINAPI rex_GetCompressedFileSizeW(LPCWSTR path, LPDWORD hi)
 {
@@ -942,6 +895,12 @@ static int WINAPI impl12_DrawTextExW(HDC dc, LPWSTR s, int n, LPRECT r, UINT f, 
     /* no DrawTextEx: the ellipsis / modify-string bits and the margins are laid out by REXSHIM */
     return rexsh_DrawTextEx(dc, s, n, r, f, dtp, 1);
 }
+DWORD *rexsh_icon_alpha(HICON h, int *cx, int *cy);             /* shimapi146.c: icons with alpha */
+HICON rexsh_icon_copy(HICON h, int cx, int cy);
+HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);
+static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi);
+static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITMAPINFO *bi, DWORD *px);
+static void free12(void *p);
 /* An icon's two bitmaps and its size.  A monochrome icon has no colour bitmap: its mask
  * bitmap is twice as high, the AND mask above the XOR mask. */
 static BOOL icon12(HICON ic, ICONINFO *ii, int *w, int *h)
@@ -964,6 +923,31 @@ static BOOL WINAPI impl12_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int
     P hst = (P)U32("DrawIconEx");
     ICONINFO ii; int w, h, tx = x, ty = y, mode; HDC m, t = dc; HBITMAP tb = NULL; HGDIOBJ om, ot = NULL;
     COLORREF otx, obk;
+    if ((fl & 3) == 3 /* DI_NORMAL */) {                  /* an icon with alpha: blended (shimapi146.c) */
+        int ax = cx, ay = cy; DWORD *a, *dp; HDC m1 = NULL; HBITMAP b1 = NULL; BITMAPINFO i1; int k;
+        if (fl & 8 /* DI_DEFAULTSIZE */) { if (!ax) ax = GetSystemMetrics(SM_CXICON); if (!ay) ay = GetSystemMetrics(SM_CYICON); }
+        a = rexsh_icon_alpha(ic, &ax, &ay);
+        if (a) {
+            dp = grab12(dc, x, y, ax, ay, &m1, &b1, &i1);
+            if (dp && bg) {
+                RECT r; SetRect(&r, 0, 0, ax, ay);
+                om = SelectObject(m1, b1); FillRect(m1, &r, bg); SelectObject(m1, om);
+                GetDIBits(m1, b1, 0, (UINT)ay, dp, &i1, DIB_RGB_COLORS);
+            }
+            if (dp) {
+                for (k = 0; k < ax * ay; k++) {
+                    DWORD S = a[k], D = dp[k], al = S >> 24, n = 255 - al;
+                    if (al) dp[k] = (((S & 255) * al + (D & 255) * n) / 255) | ((((S >> 8) & 255) * al + ((D >> 8) & 255) * n) / 255) << 8 |
+                                    ((((S >> 16) & 255) * al + ((D >> 16) & 255) * n) / 255) << 16;
+                }
+                put12(dc, x, y, ax, ay, m1, b1, &i1, dp);
+            }
+            free12(a); free12(dp);
+            if (b1) DeleteObject(b1);
+            if (m1) DeleteDC(m1);
+            return dp != NULL;
+        }
+    }
     if (hst) return hst(dc, x, y, ic, cx, cy, step, bg, fl);
     if (!icon12(ic, &ii, &w, &h)) return FALSE;
     if (!cx) cx = (fl & 8 /* DI_DEFAULTSIZE */) ? GetSystemMetrics(SM_CXICON) : w;
@@ -1018,6 +1002,13 @@ REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, UINT, int, int, UINT);
     P n = (P)U32("CopyImage");
+    if (type == 1 || type == 2) {                       /* an icon with alpha stays one (shimapi146.c) */
+        HICON a; int ax = cx, ay = cy;
+        if ((fl & 0x40 /* LR_DEFAULTSIZE */) && !ax) ax = GetSystemMetrics(type == 1 ? SM_CXICON : SM_CXCURSOR);
+        if ((fl & 0x40) && !ay) ay = GetSystemMetrics(type == 1 ? SM_CYICON : SM_CYCURSOR);
+        a = rexsh_icon_copy((HICON)h, ax, ay);
+        if (a) { if (fl & 8 /* LR_COPYDELETEORG */) DestroyIcon((HICON)h); return (HANDLE)a; }
+    }
     if (n) return n(h, type, cx, cy, fl);
     if (type == 1 /* IMAGE_ICON */ || type == 2 /* IMAGE_CURSOR */) {
         HICON c = NULL; ICONINFO ii; int w = 0, hh = 0;
@@ -1203,42 +1194,89 @@ REXAPI UINT WINAPI rex_SendInput(UINT n, const BYTE *in, int cb)
     }
     return i;
 }
-/* TrackMouseEvent: TME_LEAVE (and TME_HOVER) through a polling timer */
+/* TrackMouseEvent (Windows 98 / NT 4.0), with a timer on the tracked window.
+ * One window at a time is tracked, as there is one mouse: when the next one
+ * asks, the mouse has left the one before, which is told at once.  (Every
+ * window had only its own timer before, and a timer that found another
+ * window tracked said nothing: the menu and tool bars of Windows Forms
+ * stayed lit when the mouse went from one to the other - seen on NT 3.1.) */
 #define RX12_TME_ID 0x5245
+#define TME12_HOVER 1
+#define TME12_LEAVE 2
+#define TME12_NC    0x10
 typedef struct { DWORD cbSize, dwFlags; HWND hwnd; DWORD dwHoverTime; } RX12_TME;
-static HWND g_tme_w; static DWORD g_tme_f;
+static struct { HWND w; DWORD fl, hover, t0; POINT p0; } g_tme;
+static int over12(HWND h, DWORD fl, POINT p)              /* is the mouse in the part of the window that is tracked? */
+{
+    RECT r; POINT c; int in;
+    if (WindowFromPoint(p) != h) return 0;
+    c = p; GetClientRect(h, &r); ScreenToClient(h, &c);
+    in = PtInRect(&r, c);
+    return (fl & TME12_NC) ? !in : in;
+}
+static void left12(void)
+{
+    HWND w = g_tme.w; DWORD fl = g_tme.fl;
+    g_tme.w = NULL; g_tme.fl = 0;
+    if (!w || !IsWindow(w)) return;
+    KillTimer(w, RX12_TME_ID);
+    if (fl & TME12_LEAVE) PostMessageA(w, (fl & TME12_NC) ? 0x02A2 /* WM_NCMOUSELEAVE */ : 0x02A3 /* WM_MOUSELEAVE */, 0, 0);
+}
 static VOID CALLBACK tme12(HWND h, UINT m, UINT_PTR id, DWORD t)
 {
-    POINT p; RECT r;
+    POINT p; DWORD now;
     (void)m; (void)t;
+    if (g_tme.w != h) { KillTimer(h, id); return; }
     GetCursorPos(&p);
-    GetWindowRect(h, &r);
-    if (p.x < r.left || p.x >= r.right || p.y < r.top || p.y >= r.bottom || WindowFromPoint(p) != h) {
-        KillTimer(h, id);
-        if (g_tme_w == h && (g_tme_f & 2)) PostMessageA(h, 0x02A3 /* WM_MOUSELEAVE */, 0, 0);
-        g_tme_w = NULL;
+    if (!over12(h, g_tme.fl, p)) { left12(); return; }
+    if (!(g_tme.fl & TME12_HOVER)) return;
+    now = GetTickCount();
+    if (p.x < g_tme.p0.x - 2 || p.x > g_tme.p0.x + 2 || p.y < g_tme.p0.y - 2 || p.y > g_tme.p0.y + 2) { g_tme.p0 = p; g_tme.t0 = now; return; }
+    if (now - g_tme.t0 < g_tme.hover) return;
+    g_tme.fl &= ~(DWORD)TME12_HOVER;                          /* once, until it is asked for again */
+    if (g_tme.fl & TME12_NC) PostMessageA(h, 0x02A0 /* WM_NCMOUSEHOVER */, (WPARAM)SendMessageA(h, WM_NCHITTEST, 0, MAKELPARAM(p.x, p.y)), MAKELPARAM(p.x, p.y));
+    else {
+        WPARAM k = 0;
+        if (GetKeyState(VK_LBUTTON) < 0) k |= MK_LBUTTON;
+        if (GetKeyState(VK_RBUTTON) < 0) k |= MK_RBUTTON;
+        if (GetKeyState(VK_MBUTTON) < 0) k |= MK_MBUTTON;
+        if (GetKeyState(VK_SHIFT) < 0) k |= MK_SHIFT;
+        if (GetKeyState(VK_CONTROL) < 0) k |= MK_CONTROL;
+        ScreenToClient(h, &p);
+        PostMessageA(h, 0x02A1 /* WM_MOUSEHOVER */, k, MAKELPARAM(p.x, p.y));
     }
+    if (!(g_tme.fl & TME12_LEAVE)) left12();
 }
 REXAPI BOOL WINAPI rex_TrackMouseEvent(RX12_TME *t)
 {
     typedef BOOL (WINAPI *P)(RX12_TME *);
-    P n = (P)U32("TrackMouseEvent");
+    P n = (P)U32("TrackMouseEvent"); DWORD f;
     /* (not COMCTL32's _TrackMouseEvent: ReactOS's, beside the program on
      * NT 3.1, calls USER32's TrackMouseEvent - which is this function: the
      * two called each other until the stack ran out, HxD's setup on NT 3.1) */
     if (n) return n(t);
-    if (!t) return FALSE;
-    if (t->dwFlags & 0x40000000UL) {          /* TME_QUERY */
-        t->dwFlags = g_tme_f; t->hwnd = g_tme_w;
+    if (!t || t->cbSize < sizeof *t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    f = t->dwFlags;
+    if (f & 0x40000000UL) {                   /* TME_QUERY */
+        t->dwFlags = g_tme.fl; t->hwnd = g_tme.w; t->dwHoverTime = g_tme.hover;
         return TRUE;
     }
-    if (t->dwFlags & 0x80000000UL) {          /* TME_CANCEL */
-        if (g_tme_w) KillTimer(g_tme_w, RX12_TME_ID);
-        g_tme_w = NULL; g_tme_f = 0;
+    if (!IsWindow(t->hwnd)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
+    if (f & 0x80000000UL) {                   /* TME_CANCEL: of this window, what it names */
+        if (g_tme.w == t->hwnd) {
+            g_tme.fl &= ~(f & (TME12_HOVER | TME12_LEAVE));
+            if (!(g_tme.fl & (TME12_HOVER | TME12_LEAVE))) { KillTimer(g_tme.w, RX12_TME_ID); g_tme.w = NULL; g_tme.fl = 0; }
+        }
         return TRUE;
     }
-    g_tme_w = t->hwnd; g_tme_f = t->dwFlags;
-    return SetTimer(t->hwnd, RX12_TME_ID, 100, tme12) != 0;
+    if (g_tme.w && g_tme.w != t->hwnd) left12();
+    if (g_tme.w != t->hwnd) { g_tme.w = t->hwnd; g_tme.fl = 0; if (!SetTimer(t->hwnd, RX12_TME_ID, 50, tme12)) { g_tme.w = NULL; return FALSE; } }
+    g_tme.fl = (g_tme.fl & (TME12_HOVER | TME12_LEAVE)) | (f & (TME12_HOVER | TME12_LEAVE | TME12_NC));
+    if (f & TME12_HOVER) {
+        g_tme.hover = t->dwHoverTime && t->dwHoverTime != 0xFFFFFFFFUL ? t->dwHoverTime : 400;
+        GetCursorPos(&g_tme.p0); g_tme.t0 = GetTickCount();
+    }
+    return TRUE;
 }
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
 {
@@ -1624,6 +1662,14 @@ REXAPI UINT WINAPI rex_ExtractIconExW(LPCWSTR file, int idx, HICON *large, HICON
     if (h) return h(file, idx, large, sm, n);
     if (!ex) return 0;
     if (idx == -1 && !large && !sm) return (UINT)(UINT_PTR)ex(GetModuleHandleA(NULL), file, (UINT)-1);
+    for (i = 0; i < n; i++) {                           /* each in its size (shimapi146.c) */
+        int k = idx < -1 ? idx - (int)i : idx + (int)i;
+        HICON l = large ? rexsh_extract_icon(file, k, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)) : NULL, s = sm ? rexsh_extract_icon(file, k, 16, 16) : NULL;
+        if ((large && !l) || (sm && !s)) { if (l) DestroyIcon(l); if (s) DestroyIcon(s); break; }
+        if (large) large[i] = l;
+        if (sm) sm[i] = s;
+    }
+    if (i || idx < -1) return i;
     for (i = 0; i < n; i++) {
         HICON ic = ex(GetModuleHandleA(NULL), file, (UINT)(idx + (int)i));
         if ((UINT_PTR)ic <= 1) break;
@@ -1793,6 +1839,13 @@ REXAPI LONG WINAPI rex_RegDeleteKeyExW(HKEY k, LPCWSTR sub, REGSAM sam, DWORD r)
     return RegDeleteKeyW(k, sub);
 }
 BOOL rexsh_ace(PACL a, DWORD rev, BYTE type, BYTE flags, DWORD mask, PSID sid);
+REXAPI BOOL WINAPI rex_AddAuditAccessAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid, BOOL okay, BOOL bad)
+{
+    typedef BOOL (WINAPI *P)(PACL, DWORD, DWORD, DWORD, PSID, BOOL, BOOL);
+    P h = (P)host12("ADVAPI32.DLL", "AddAuditAccessAceEx");
+    if (h) return h(a, rev, fl, mask, sid, okay, bad);
+    return rexsh_ace(a, rev, 2, (BYTE)((fl & 0x1F) | (okay ? 0x40 : 0) | (bad ? 0x80 : 0)), mask, sid);     /* SYSTEM_AUDIT_ACE_TYPE */
+}
 REXAPI BOOL WINAPI rex_AddAccessAllowedAceEx(PACL a, DWORD rev, DWORD fl, DWORD mask, PSID sid)
 {
     typedef BOOL (WINAPI *P)(PACL, DWORD, DWORD, DWORD, PSID);

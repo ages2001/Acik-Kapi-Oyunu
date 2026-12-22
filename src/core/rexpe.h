@@ -81,6 +81,9 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
 void rexpe_set_pebfix(int on);
 /* rebuild imports for loaders that bind by FirstThunk (Windows NT 3.1) */
 void rexpe_set_iatrel(int on);
+/* the delay imports of these DLLs keep the DLL's name (n = 0: none again); the
+ * static imports are renamed as the caller's list says */
+void rexpe_set_delay_keep(const char *const *names, int n);
 /* the output exists already and holds this input's data behind the last
  * section (a big file prepared before): only the image and the new section
  * are written */
