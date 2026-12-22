@@ -854,9 +854,15 @@ static BOOL WINAPI impl12_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int
         if (a) {
             dp = grab12(dc, x, y, ax, ay, &m1, &b1, &i1);
             if (dp && bg) {
-                RECT r; SetRect(&r, 0, 0, ax, ay);
-                om = SelectObject(m1, b1); FillRect(m1, &r, bg); SelectObject(m1, om);
-                GetDIBits(m1, b1, 0, (UINT)ay, dp, &i1, DIB_RGB_COLORS);
+                RECT r; LOGBRUSH lb; SetRect(&r, 0, 0, ax, ay);
+                if (GetObjectA(bg, sizeof lb, &lb) && lb.lbStyle == BS_SOLID && !(lb.lbColor & 0xFD000000UL)) {
+                    DWORD c = (lb.lbColor & 0xFF) << 16 | (lb.lbColor & 0xFF00) | (lb.lbColor >> 16 & 0xFF);
+                    for (k = 0; k < ax * ay; k++) dp[k] = c;
+                } else {
+                    if (!m1) { m1 = CreateCompatibleDC(dc); b1 = CreateCompatibleBitmap(dc, ax, ay); }
+                    om = SelectObject(m1, b1); FillRect(m1, &r, bg); SelectObject(m1, om);
+                    GetDIBits(m1, b1, 0, (UINT)ay, dp, &i1, DIB_RGB_COLORS);
+                }
             }
             if (dp) {
                 for (k = 0; k < ax * ay; k++) {
@@ -1301,45 +1307,72 @@ REXAPI BOOL WINAPI rex_User32InitializeImmEntryTable(DWORD magic) { (void)magic;
 /* ======================================================================== */
 /* CreateDIBSection, GetDIBColorTable, SetDIBColorTable: shimapi17.c */
 
-/* per-pixel blending through 32-bpp copies of both rectangles */
+/* shimapi17.c: a screen bitmap's pixels as 32-bit ones without GDI's slow
+ * conversion (16 and 256 colours), and a 32-bit DIB section drawn on in place */
+int rexsh_bm_get32(HBITMAP bm, int w, int h, DWORD *px);
+int rexsh_bm_put32(HBITMAP bm, int w, int h, const DWORD *px);
+int rexsh_dib_direct(HDC dc, RECT *c, BYTE **bits, int *h, DWORD *stride, int *topdown);
+int rexsh_dib_emul(void);                                /* DIB sections are REXSHIM's: a system function sees only their stand-ins */
+int rexsh_dib_rows(HDC dc, int x, int y, int w, int h, DWORD *px, int put);     /* a section's pixels as they are, no GDI */
+static void bi12(BITMAPINFO *bi, int w, int h)           /* 32 bits, the top row first */
+{
+    memset(bi, 0, sizeof *bi);
+    bi->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi->bmiHeader.biWidth = w; bi->bmiHeader.biHeight = -h;
+    bi->bmiHeader.biPlanes = 1; bi->bmiHeader.biBitCount = 32; bi->bmiHeader.biCompression = BI_RGB;
+}
+/* per-pixel blending through 32-bpp copies of both rectangles (*mdc and *mbm: NULL where a section's own pixels do) */
 static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi)
 {
     DWORD *px; HGDIOBJ o;
+    *mdc = NULL; *mbm = NULL; bi12(bi, w, h);
+    if (rexsh_dib_emul() && (px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4)) != NULL) { if (rexsh_dib_rows(dc, x, y, w, h, px, 0)) return px; free12(px); }
     *mdc = CreateCompatibleDC(dc);
     *mbm = CreateCompatibleBitmap(dc, w, h);
     if (!*mdc || !*mbm) return NULL;
     o = SelectObject(*mdc, *mbm);
     BitBlt(*mdc, 0, 0, w, h, dc, x, y, SRCCOPY);
     SelectObject(*mdc, o);
-    memset(bi, 0, sizeof *bi);
-    bi->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi->bmiHeader.biWidth = w; bi->bmiHeader.biHeight = -h;
-    bi->bmiHeader.biPlanes = 1; bi->bmiHeader.biBitCount = 32; bi->bmiHeader.biCompression = BI_RGB;
     px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);
-    if (px) GetDIBits(*mdc, *mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
+    if (px && !rexsh_bm_get32(*mbm, w, h, px)) GetDIBits(*mdc, *mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
     return px;
 }
 static DWORD *grab_scaled12(HDC src, int sx, int sy, int sw, int sh, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi)
 {
     DWORD *px; HGDIOBJ o;
+    *mdc = NULL; *mbm = NULL; bi12(bi, w, h);
+    if (rexsh_dib_emul() && sw > 0 && sh > 0 && (px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)sw * sh * 4)) != NULL) {
+        if (rexsh_dib_rows(src, sx, sy, sw, sh, px, 0)) {
+            DWORD *q; int i, k;
+            if (sw == w && sh == h) return px;
+            q = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);
+            for (i = 0; q && i < h; i++) for (k = 0; k < w; k++) q[(long)i * w + k] = px[(long)(i * sh / h) * sw + k * sw / w];
+            free12(px);
+            return q;
+        }
+        free12(px);
+    }
     *mdc = CreateCompatibleDC(src);
     *mbm = CreateCompatibleBitmap(src, w, h);
     if (!*mdc || !*mbm) return NULL;
     o = SelectObject(*mdc, *mbm);
     StretchBlt(*mdc, 0, 0, w, h, src, sx, sy, sw, sh, SRCCOPY);
     SelectObject(*mdc, o);
-    memset(bi, 0, sizeof *bi);
-    bi->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi->bmiHeader.biWidth = w; bi->bmiHeader.biHeight = -h;
-    bi->bmiHeader.biPlanes = 1; bi->bmiHeader.biBitCount = 32; bi->bmiHeader.biCompression = BI_RGB;
     px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);
-    if (px) GetDIBits(*mdc, *mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
+    if (px && !rexsh_bm_get32(*mbm, w, h, px)) GetDIBits(*mdc, *mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
     return px;
 }
 static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITMAPINFO *bi, DWORD *px)
 {
-    HGDIOBJ o;
-    SetDIBits(mdc, mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
+    HGDIOBJ o; HDC d2; HBITMAP b2 = NULL;
+    if (rexsh_dib_emul() && rexsh_dib_rows(dc, x, y, w, h, px, 1)) return;
+    if (!mbm) {                                          /* (grab12 took a section's pixels, and now it is none any more) */
+        if ((d2 = CreateCompatibleDC(dc)) != NULL && (b2 = CreateCompatibleBitmap(dc, w, h)) != NULL) put12(dc, x, y, w, h, d2, b2, bi, px);
+        if (b2) DeleteObject(b2);
+        if (d2) DeleteDC(d2);
+        return;
+    }
+    if (!rexsh_bm_put32(mbm, w, h, px)) SetDIBits(mdc, mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
     o = SelectObject(mdc, mbm);
     BitBlt(dc, x, y, w, h, mdc, 0, 0, SRCCOPY);
     SelectObject(mdc, o);
@@ -1350,13 +1383,19 @@ static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITM
  * ReactOS's image lists draw 32-bit images through AlphaBlend from such a
  * section - every toolbar image with alpha was drawn as nothing). */
 int rexsh_dib_bits(HDC dc, BYTE **bits, int *w, int *h, int *bpp, DWORD *stride, int *topdown);
-static int src_dib12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DWORD *out)
+void rexsh_dib_lp(HDC dc, int *x, int *y, int *w, int *h);
+static int src_dib12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DWORD *out)       /* 1; 0: another bitmap; -1: beyond its edges */
 {
     BYTE *bits; int bw, bh, bpp, td, x, y; DWORD st;
     if (!rexsh_dib_bits(src, &bits, &bw, &bh, &bpp, &st, &td) || bpp != 32 || !bits) return 0;
+    rexsh_dib_lp(src, &sx, &sy, &sw, &sh);
+    if (sx < 0 || sy < 0 || sw < 0 || sh < 0 || sx + sw > bw || sy + sh > bh) return -1;        /* not all of it is there: an error, as on Windows */
+    if (w == sw && h == sh) {
+        for (y = 0; y < h; y++) memcpy(out + y * w, bits + st * (DWORD)(td ? sy + y : bh - 1 - (sy + y)) + 4 * sx, (size_t)w * 4);
+        return 1;
+    }
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
         int ix = sx + x * sw / w, iy = sy + y * sh / h;
-        if (ix < 0 || iy < 0 || ix >= bw || iy >= bh) { out[y * w + x] = 0; continue; }
         out[y * w + x] = *(const DWORD *)(bits + st * (DWORD)(td ? iy : bh - 1 - iy) + 4 * ix);
     }
     return 1;
@@ -1374,6 +1413,7 @@ static int src_alpha12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DW
     all = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)bm.bmWidth * H * 4);
     if (!all) return 0;
     if (!GetDIBits(src, b, 0, (UINT)H, all, &bi, DIB_RGB_COLORS)) { free12(all); return 0; }
+    rexsh_dib_lp(src, &sx, &sy, &sw, &sh);
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
         int ix = sx + x * sw / w, iy = sy + y * sh / h;
         out[y * w + x] = (ix >= 0 && iy >= 0 && ix < bm.bmWidth && iy < H) ? all[iy * bm.bmWidth + ix] : 0;
@@ -1395,42 +1435,107 @@ static FARPROC msimg12(const char *fn)
     if (lstrcmpiA(mp, sd)) return NULL;
     return host12("MSIMG32.DLL", fn);
 }
+void *rexsh_dib_pre(HDC dc); void rexsh_dib_post(void *d);
+/* n pixels of s over d.  Two channels at once; x/255 as (x + x/256 + 128)/256 */
+#define RB12 0x00FF00FFUL
+static DWORD mul12(DWORD c, DWORD a)                     /* all four channels times a (0..255) */
+{
+    DWORD l = (c & RB12) * a + 0x00800080UL, h = ((c >> 8) & RB12) * a + 0x00800080UL;
+    l = ((l + ((l >> 8) & RB12)) >> 8) & RB12; h = (h + ((h >> 8) & RB12)) & 0xFF00FF00UL;
+    return l | h;
+}
+static DWORD add12(DWORD a, DWORD b)                     /* no channel beyond 255 */
+{
+    DWORD l = (a & RB12) + (b & RB12), h = ((a >> 8) & RB12) + ((b >> 8) & RB12), c;
+    c = l & 0x01000100UL; l = (l | (c - (c >> 8))) & RB12; c = h & 0x01000100UL; h = (h | (c - (c >> 8))) & RB12;
+    return l | (h << 8);
+}
+static DWORD mix12(DWORD s, DWORD a, DWORD d)            /* s times a and d times the rest, divided once: rounded as Windows does */
+{
+    DWORD b = 255 - a, l = (s & RB12) * a + (d & RB12) * b + 0x00800080UL, h = ((s >> 8) & RB12) * a + ((d >> 8) & RB12) * b + 0x00800080UL;
+    return ((l + ((l >> 8) & RB12)) >> 8 & RB12) | ((h + ((h >> 8) & RB12)) & 0xFF00FF00UL);
+}
+static void blend12(DWORD *d, const DWORD *s, int n, DWORD sca, int premul)
+{
+    int i;
+    if (premul) for (i = 0; i < n; i++) {
+        DWORD S = s[i], a;
+        if (!S) continue;
+        if (sca != 255) S = mul12(S, sca);
+        a = S >> 24;
+        d[i] = a == 255 ? S : a ? add12(S, mul12(d[i], 255 - a)) : add12(S, d[i]);
+    } else for (i = 0; i < n; i++) d[i] = sca == 255 ? s[i] : mix12(s[i], sca, d[i]);
+}
 static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
 {
     typedef BOOL (WINAPI *P)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
     P n = (P)G32("GdiAlphaBlend");
-    BYTE sca = (BYTE)(bf >> 16), fmt = (BYTE)(bf >> 24);
-    HDC m1 = NULL, m2 = NULL; HBITMAP b1 = NULL, b2 = NULL; BITMAPINFO i1, i2;
-    DWORD *dp, *sp; int k, tot;
+    BYTE sca = (BYTE)(bf >> 16), fmt = (BYTE)(bf >> 24), *bits;
+    HDC m1 = NULL, m2 = NULL; HBITMAP b1 = NULL, b2 = NULL; BITMAPINFO i1, i2; RECT c, b; DWORD st;
+    DWORD *dp, *sp = NULL; int x, y, w, h, H, td, solid, ok = FALSE; void *p17;
     if (!n) n = (P)msimg12("AlphaBlend");
-    if (n) return n(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
+    if (n && !rexsh_dib_emul()) return n(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
     if (dw <= 0 || dh <= 0) return FALSE;
-    dp = grab12(d, dx, dy, dw, dh, &m1, &b1, &i1);
-    sp = grab_scaled12(s, sx, sy, sw, sh, dw, dh, &m2, &b2, &i2);
-    if (dp && sp) {
-        if (!src_dib12(s, sx, sy, sw, sh, dw, dh, sp) && (fmt & 1))
-            src_alpha12(s, sx, sy, sw, sh, dw, dh, sp);   /* AC_SRC_ALPHA: keep alpha */
-        tot = dw * dh;
-        for (k = 0; k < tot; k++) {
-            DWORD S = sp[k], D = dp[k];
-            unsigned a = (fmt & 1) ? (unsigned)(S >> 24) * sca / 255 : sca, ia = 255 - a, c, r = 0;
-            for (c = 0; c < 24; c += 8) {
-                unsigned sv = (S >> c) & 255, dv = (D >> c) & 255, v;
-                if (fmt & 1) v = (sv * sca / 255) + dv * (255 - ((S >> 24) * sca / 255)) / 255;   /* premultiplied */
-                else v = (sv * a + dv * ia) / 255;
-                if (v > 255) v = 255;
-                r |= v << c;
-            }
-            dp[k] = r;
-        }
-        put12(d, dx, dy, dw, dh, m1, b1, &i1, dp);
+    if (!sca) return TRUE;                               /* nothing to see of it */
+    /* the source's pixels */
+    sp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)dw * dh * 4);
+    if (!sp) return FALSE;
+    if ((x = src_dib12(s, sx, sy, sw, sh, dw, dh, sp)) < 0) { free12(sp); SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (!x) {
+        free12(sp); sp = grab_scaled12(s, sx, sy, sw, sh, dw, dh, &m2, &b2, &i2);
+        if (sp && (fmt & 1)) src_alpha12(s, sx, sy, sw, sh, dw, dh, sp);   /* AC_SRC_ALPHA: keep alpha */
+        if (b2) DeleteObject(b2);
+        if (m2) DeleteDC(m2);
+        if (!sp) return FALSE;
     }
+    /* what of it is visible: not beyond the clip box, not its empty edges
+     * (a highlight or a shadow is mostly empty) */
+    SetRect(&b, 0, 0, dw, dh);
+    if (GetClipBox(d, &c) >= NULLREGION) {
+        OffsetRect(&c, -dx, -dy);
+        if (!IntersectRect(&b, &b, &c)) { free12(sp); return TRUE; }
+    }
+    solid = sca == 255;
+    if (fmt & 1) {
+        int l = b.right, r = b.left - 1, t = b.bottom, o = b.top - 1;
+        for (y = b.top; y < b.bottom; y++) {
+            const DWORD *p = sp + y * dw; int any = 0;
+            for (x = b.left; x < b.right; x++) {
+                if ((p[x] >> 24) != 255) solid = 0;
+                if (p[x]) { any = 1; if (x < l) l = x; if (x > r) r = x; }
+            }
+            if (any) { if (y < t) t = y; o = y; }
+        }
+        if (r < l) { free12(sp); return TRUE; }
+        SetRect(&b, l, t, r + 1, o + 1);
+    }
+    w = b.right - b.left; h = b.bottom - b.top;
+    if (rexsh_dib_direct(d, &c, &bits, &H, &st, &td)) {  /* a 32-bit DIB section: in its own colours */
+        int x0 = dx + b.left, y0 = dy + b.top, x1 = dx + b.right, y1 = dy + b.bottom;
+        if (x0 < c.left) x0 = c.left;
+        if (y0 < c.top) y0 = c.top;
+        if (x1 > c.right) x1 = c.right;
+        if (y1 > c.bottom) y1 = c.bottom;
+        for (y = y0; y < y1 && x1 > x0; y++) blend12((DWORD *)(bits + st * (DWORD)(td ? y : H - 1 - y)) + x0, sp + (y - dy) * dw + (x0 - dx), x1 - x0, sca, fmt & 1);
+        free12(sp);
+        return TRUE;
+    }
+    p17 = rexsh_dib_pre(d);
+    if (solid) {                                         /* it covers everything: what is below is not asked for */
+        m1 = CreateCompatibleDC(d); b1 = CreateCompatibleBitmap(d, w, h); dp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * h * 4);
+        memset(&i1, 0, sizeof i1); i1.bmiHeader.biSize = sizeof i1.bmiHeader; i1.bmiHeader.biWidth = w; i1.bmiHeader.biHeight = -h; i1.bmiHeader.biPlanes = 1; i1.bmiHeader.biBitCount = 32;
+        if (!m1 || !b1) { free12(dp); dp = NULL; }
+    } else dp = grab12(d, dx + b.left, dy + b.top, w, h, &m1, &b1, &i1);
+    if (dp) {
+        for (y = 0; y < h; y++) blend12(dp + y * w, sp + (b.top + y) * dw + b.left, w, sca, fmt & 1);
+        put12(d, dx + b.left, dy + b.top, w, h, m1, b1, &i1, dp);
+        ok = TRUE;
+    }
+    rexsh_dib_post(p17);
     free12(dp); free12(sp);
     if (b1) DeleteObject(b1);
-    if (b2) DeleteObject(b2);
     if (m1) DeleteDC(m1);
-    if (m2) DeleteDC(m2);
-    return dp && sp;
+    return ok;
 }
 REXAPI BOOL WINAPI rex_AlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
 { return rex_GdiAlphaBlend(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf); }
@@ -1445,6 +1550,7 @@ static BOOL WINAPI impl12_TransparentBlt(HDC d, int dx, int dy, int dw, int dh, 
     if (dw <= 0 || dh <= 0) return FALSE;
     dp = grab12(d, dx, dy, dw, dh, &m1, &b1, &i1);
     sp = grab_scaled12(s, sx, sy, sw, sh, dw, dh, &m2, &b2, &i2);
+    if (m2) { COLORREF q = GetNearestColor(s, key); if (q != CLR_INVALID) key = q; }      /* (a bitmap of the display's: the key as it is stored there) */
     k32 = ((key & 0xFF) << 16) | (key & 0xFF00) | ((key >> 16) & 0xFF);   /* COLORREF -> BGR */
     if (dp && sp) {
         tot = dw * dh;
@@ -1917,12 +2023,8 @@ REXAPI BOOL WINAPI rex_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int cy
 }
 REXAPI BOOL WINAPI rex_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
 {
-    void *p17; BOOL r17;
-    rexsh_dib_pre(s);
-    p17 = rexsh_dib_pre(d);
-    r17 = impl12_GdiAlphaBlend(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
-    rexsh_dib_post(p17);
-    return r17;
+    rexsh_dib_pre(s);                                    /* (the target: in there, when GDI draws on it) */
+    return impl12_GdiAlphaBlend(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
 }
 REXAPI BOOL WINAPI rex_TransparentBlt(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, UINT key)
 {

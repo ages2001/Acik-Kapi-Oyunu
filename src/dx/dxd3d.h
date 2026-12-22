@@ -50,7 +50,7 @@ typedef struct RXRS {
     RXLEV *rt, *zb; int rt32, rtnoa; RECT clip;
     int ztest, zwrite, zfunc; float zbias, zslope;
     int stencil, twoside; RXSTC st[2];
-    int atest, aref; int blend, sb, db, bop, sba, dba, bopa; DWORD bfac, cwm;     /* blend: 0 none, 1..7 usual cases, 9 general */
+    int atest, aref; int blend, sb, db, bop, sba, dba, bopa; DWORD bfac, cwm;     /* blend: 0 none, 1..8, 10 usual cases, 9 general */
     int fog, fogm; DWORD fogc; float fs, fe, fd;               /* fog: 1 factor from the vertex, 2 from w, 3 from z */
     int spec, needs, flat, cull, fill, needa, ptsprite;        /* needs: some step reads the specular colour */
     int proj[8], anyproj;               /* coordinate set divided by its third value at every pixel */

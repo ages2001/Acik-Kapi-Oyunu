@@ -1,0 +1,3 @@
+OPENGL32.DLL: Mesa 8.0.5 (software rasteriser), https://archive.mesa3d.org/older-versions/8.x/8.0.5/MesaLib-8.0.5.tar.bz2
+with src/opengl/rexwgl.c, rextri.c and rexcxx.cpp, src/dx/dxras.c, dxscreen.c and dxfmt.c of RetroExtender (GPL 2.0);
+built by tools/mkgl.sh, i686-w64-mingw32-gcc (GCC) 13-win32, sha256 of the archive 511b8da34f8e69ed24caf422964fb7ae747f3b1d8093f6b8aa2602164a475a5e

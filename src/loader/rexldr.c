@@ -31,7 +31,12 @@
 
 static void die(const char *msg)
 {
+#ifdef REX_CONSOLE                                       /* REXLDR.COM (rexldrc.c) */
+    DWORD n; HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
+    WriteFile(h, "REXLDR: ", 8, &n, NULL); WriteFile(h, msg, (DWORD)lstrlenA(msg), &n, NULL); WriteFile(h, "\r\n", 2, &n, NULL);
+#else
     MessageBoxA(NULL, msg, REX_NAME " - REXLDR", MB_ICONERROR | MB_OK);
+#endif
     ExitProcess(1);
 }
 
@@ -196,8 +201,10 @@ static int fwd_lacks(const char *fwd, void *ctx)
 /* functions of the ReactOS COMCTL32 (RXCOMCTL.DLL) that REXSHIM wraps to
  * give Windows' behaviour (measured on NT 3.1: its ImageList_ReplaceIcon at
  * an index past the end returned the index but added nothing - Process
- * Explorer's process list had no icons) */
-static const char *const ros_over[] = { "ImageList_ReplaceIcon", NULL };
+ * Explorer's process list had no icons; its GetWindowSubclass writes the
+ * reference data through the pointer given, also when that is NULL - "is it
+ * subclassed?" - and Notepad++'s Plugins Admin ended there) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", "GetWindowSubclass", "#411", NULL };
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;
@@ -624,11 +631,42 @@ static void msi_private(const char *dll)
     CloseHandle(h);
     ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
 }
+/* ReactOS's imm32.dll holds calls straight into ReactOS's kernel ("mov eax,
+ * number; mov edx, 7FFE0300h; call [edx]; ret n").  No Windows before XP has
+ * anything at that address: the call goes wherever the bytes there point
+ * (measured on NT 3.1: Office 2007's error reporter calls ImmDisableIME first
+ * of all and ended at 3F3F3F3Fh).  Most of these functions ask before whether
+ * there are input methods at all; in the copy put beside a program the calls
+ * of the others answer 0, "not done". */
+static void ros_nokernel(const char *dll)
+{
+    static const BYTE pat[] = { 0xBA, 0x00, 0x03, 0xFE, 0x7F, 0xFF, 0x12 };
+    HANDLE h = CreateFileA(dll, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), m; BYTE *b; DWORD n, i, hit = 0;
+    if (h == INVALID_HANDLE_VALUE) { ldr_trace("ReactOS kernel calls stay", dll, GetLastError(), 0); return; }
+    n = GetFileSize(h, NULL);
+    m = CreateFileMappingA(h, NULL, PAGE_READWRITE, 0, 0, NULL);
+    b = m ? (BYTE *)MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0) : NULL;
+    if (b) {
+        for (i = 5; i + sizeof pat < n; i++)
+            if (b[i] == 0xBA && b[i - 5] == 0xB8 && !b[i - 2] && !b[i - 1] && !memcmp(b + i, pat, sizeof pat)) {
+                b[i - 5] = 0x31; b[i - 4] = 0xC0;                       /* xor eax, eax */
+                memset(b + i - 3, 0x90, 3 + sizeof pat); hit++;
+            }
+        UnmapViewOfFile(b);
+    }
+    if (m) CloseHandle(m);
+    CloseHandle(h);
+    ldr_trace("ReactOS kernel calls answer 0", dll, hit, 0);
+}
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
     {
         char rdir[MAX_PATH], rini[MAX_PATH], keys[2048], *k, set[32][40]; int nset = -1;
+        /* for a DLL only what it imports: the program's own folder has the rest
+         * (measured: every folder of .NET's assembly cache with native code
+         * in it got the whole set, 12 MB) */
+        int dllonly = file && rexpe_is_dll(file) == 1;
         rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
         rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
         /* never into ROSRT\ itself: the originals there stay as shipped (measured:
@@ -643,7 +681,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (g_nrset >= 64) break;
                 GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);
                 rex_path_join(dir, k, d, MAX_PATH);
-                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0]) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
+                if (rosrt_in(set, nset, k) || (dv[0] == 1 && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old;
@@ -681,7 +719,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                  * time as well */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && GetFileAttributesA(d) == 0xFFFFFFFF) {
                     char dv[8];
-                    if (g_rt_want[0]) continue;
+                    if (g_rt_want[0] || dllonly) continue;
                     GetPrivateProfileStringA("demand", k, "\001", dv, sizeof dv, rini);   /* (an empty value counts) */
                     if (dv[0] != 1) continue;
                 }
@@ -710,6 +748,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 if (patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) != REXPE_OK)
                     CopyFileA(s, d, FALSE);
                 if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
+                if (!rex_stricmp(k, "IMM32.DLL")) ros_nokernel(d);
                 {   /* stamped now: the copy is as new as the REX that patched it (see above) */
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
                     if (t != INVALID_HANDLE_VALUE) {
@@ -1557,6 +1596,32 @@ static void bring_front(const PROCESS_INFORMATION *pi)
     }
 }
 
+/* a 32-bit program without windows of its own (subsystem 3)? */
+static int is_console(const char *f)
+{
+    BYTE b[64]; DWORD n = 0, o; WORD w[0x2F]; int r = 0;
+    HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, 64, &n, NULL) && n == 64 && b[0] == 'M' && b[1] == 'Z') {
+        o = *(DWORD *)(b + 60);
+        if (SetFilePointer(h, (LONG)o, NULL, FILE_BEGIN) == o && ReadFile(h, w, sizeof w, &n, NULL) && n == sizeof w && w[0] == 0x4550 && !w[1]) r = w[0x2E] == 3;      /* PE header + 0x5C */
+    }
+    CloseHandle(h);
+    return r;
+}
+/* the program as typed: "java" is java.exe, here or along the PATH */
+static void find_program(char *t)
+{
+    char f[MAX_PATH], *p = t + lstrlenA(t), *part; int ext = 0, dir = 0;
+    if (GetFileAttributesA(t) != 0xFFFFFFFFUL && !(GetFileAttributesA(t) & FILE_ATTRIBUTE_DIRECTORY)) return;
+    while (p > t) { p--; if (*p == '.' && !dir) ext = 1; if (*p == '\\' || *p == '/' || *p == ':') dir = 1; }
+    if (!ext && lstrlenA(t) < MAX_PATH - 5) { lstrcpyA(f, t); lstrcatA(f, ".exe"); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) { lstrcpyA(t, f); return; } }
+    if (!dir && SearchPathA(NULL, t, ext ? NULL : ".exe", MAX_PATH, f, &part)) rex_strlcpy(t, f, MAX_PATH);
+}
+#ifdef REX_CONSOLE
+static BOOL WINAPI ctrl_c(DWORD type) { return type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT; }      /* for the program, not for REXLDR */
+#endif
+
 /* The common "Open" dialog, for REXLDR started without a program.  The
  * structure is the one of Windows NT 3.1 / 95 (76 bytes); COMDLG32 is loaded
  * on demand.  Returns 0 when the user cancels. */
@@ -1673,10 +1738,63 @@ static void com_servers(const char *instdir)
         }
     }
 }
+/* Type libraries later Windows bring: OLE Automation's own (STDOLE2.TLB,
+ * STDOLE32.TLB), which nearly every other type library refers to.  Without
+ * them no call between processes can be made whose interface is described by
+ * one (measured on NT 3.1: .NET's NGEN and its service, 80029C4A - "error
+ * loading type library").  ROSRT.INI [typelib]: file={id},version,name */
+static void type_libs(const char *instdir)
+{
+    char rdir[MAX_PATH], ini[MAX_PATH], keys[512], *k;
+    rex_path_join(instdir, "ROSRT", rdir, MAX_PATH);
+    rex_path_join(rdir, "ROSRT.INI", ini, MAX_PATH);
+    if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("typelib", NULL, "", keys, sizeof keys, ini)) return;
+    for (k = keys; *k; k += lstrlenA(k) + 1) {
+        char v[160], key[260], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], *ver, *nm; HKEY h; DWORD cb, disp, ty; int n;
+        if (GetPrivateProfileStringA("typelib", k, "", v, sizeof v, ini) < 42 || v[38] != ',') continue;
+        v[38] = 0; ver = v + 39;
+        for (nm = ver; *nm && *nm != ','; nm++) ;
+        if (*nm) *nm++ = 0;
+        wsprintfA(key, "TypeLib\\%s\\%s\\0\\win32", v, ver); n = lstrlenA(key) - 8;
+        if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &h) == ERROR_SUCCESS) {
+            cb = sizeof cur; cur[0] = 0; ty = 0;
+            if (RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)cur, &cb) != ERROR_SUCCESS) cur[0] = 0;
+            RegCloseKey(h);
+            if (cur[0] && (cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL)) continue;          /* there is one */
+        }
+        rex_path_join(rdir, k, src, MAX_PATH);
+        rex_path_join(instdir, "COM", dst, MAX_PATH); CreateDirectoryA(dst, NULL); rex_path_join(dst, k, dst, MAX_PATH);
+        if (GetFileAttributesA(src) == 0xFFFFFFFFUL || (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE))) continue;
+        if (RegCreateKeyExA(HKEY_CLASSES_ROOT, key, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) != ERROR_SUCCESS) continue;
+        RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)dst, (DWORD)lstrlenA(dst) + 1); RegCloseKey(h);
+        key[n] = 0;                                                                /* ...\version */
+        if (RegCreateKeyExA(HKEY_CLASSES_ROOT, key, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) {
+            RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)nm, (DWORD)lstrlenA(nm) + 1); RegCloseKey(h);
+        }
+        lstrcpyA(key + n, "\\FLAGS");
+        if (RegCreateKeyExA(HKEY_CLASSES_ROOT, key, 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) { RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)"0", 2); RegCloseKey(h); }
+        key[n] = 0;
+        if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib", 0, NULL, 0, KEY_WRITE, NULL, &h, &disp) == ERROR_SUCCESS) {
+            RegSetValueExA(h, k, 0, REG_SZ, (const BYTE *)key, (DWORD)lstrlenA(key) + 1); RegCloseKey(h);
+        }
+        ldr_trace("REXLDR type library", dst, 0, 0);
+    }
+}
+static void type_libs_out(void)
+{
+    static const char *const part[] = { "\\0\\win32", "\\0", "\\FLAGS", "" };
+    HKEY h; char n[64], v[200], f[MAX_PATH]; DWORD cn, cv, i, j;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++)
+        for (j = 0; j < 4; j++) { wsprintfA(f, "%s%s", v, part[j]); RegDeleteKeyA(HKEY_CLASSES_ROOT, f); }
+    RegCloseKey(h);
+    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib");
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
     HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
+    type_libs_out();
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
         rex_path_join(instdir, "ROSRT", r, MAX_PATH);
@@ -1725,6 +1843,30 @@ static void msi_uninst_fix(const char *self, const char *instdir)
     RegCloseKey(root);
 }
 
+/* a console program (subsystem 3)? */
+static int console_exe(const char *f)
+{
+    BYTE b[1024]; DWORD n = 0, pe; int r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n >= 0x100 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n - 0x80) r = *(WORD *)(b + pe + 24 + 68) == 3;
+    CloseHandle(h);
+    return r;
+}
+/* "REXLDR program > file" in a command window: the program gets the file, as if it had been started itself */
+static BOOL std_handles(STARTUPINFOA *si)
+{
+    static const DWORD id[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE }; HANDLE h[3]; int i, any = 0;
+    if (GetVersion() & 0x80000000UL) return FALSE;               /* (9x gives a windowed program none) */
+    for (i = 0; i < 3; i++) {
+        DWORD t = 0; h[i] = GetStdHandle(id[i]);
+        if (h[i] && h[i] != INVALID_HANDLE_VALUE) t = GetFileType(h[i]);
+        if (t == FILE_TYPE_DISK || t == FILE_TYPE_PIPE) any = 1;
+    }
+    if (!any) return FALSE;
+    si->dwFlags |= STARTF_USESTDHANDLES; si->hStdInput = h[0]; si->hStdOutput = h[1]; si->hStdError = h[2];
+    return TRUE;
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char self[MAX_PATH], instdir[MAX_PATH];
@@ -1742,6 +1884,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
     rex_dirname(self, instdir, MAX_PATH);
+#ifdef REX_CONSOLE
+    rex_path_join(instdir, "REXLDR.EXE", self, MAX_PATH);     /* what is written down for programs is the Windows one */
+#endif
     /* started by a program RetroExtender runs (REXCORE's redirections: a
      * system tool, a program to prepare): that program waits for this
      * process and reads its exit code, so REXLDR waits for the real one and
@@ -1865,12 +2010,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         args = p;
     }
     if (target[0] == '\0') {
+#ifdef REX_CONSOLE
+        die("which program?   REXLDR <program> [arguments]");
+#endif
         /* started with no program (the "RetroExtender" icon): ask for one */
         if (!pick_program(target)) return 0;
         args = "";
         offer_shortcut(self, instdir, target);
     }
 
+    find_program(target);
     /* resolve to a full path */
     {
         char *fp;
@@ -2006,7 +2155,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
 launch:
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
-    if (!nested) com_servers(instdir);
+    if (!nested) { com_servers(instdir); type_libs(instdir); }
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
     SetEnvironmentVariableA("REX_LDR", self);
@@ -2018,9 +2167,27 @@ launch:
 
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     ZeroMemory(&pi, sizeof pi);
-    /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
-    if (!CreateProcessA(twin, cmd, NULL, NULL, FALSE, 0, NULL, inplace ? NULL : twindir, &si, &pi))
-        die("Failed to start the patched application.");
+#ifdef REX_CONSOLE
+    {   /* a text program: in this console, with its input and output; its exit code is this program's */
+        int con = is_console(twin); DWORD code = 0;
+        if (con) SetConsoleCtrlHandler(ctrl_c, TRUE);
+        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, 0, NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        CloseHandle(pi.hThread);
+        if (con || nested) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
+        CloseHandle(pi.hProcess);
+        if (ini) rex_ini_free(ini);
+        return (int)code;
+    }
+#endif
+    {
+        BOOL inh = std_handles(&si);
+        /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
+        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, 0, NULL, inplace ? NULL : twindir, &si, &pi))
+            die("Failed to start the patched application.");
+        /* a command file that starts a console program goes on when that has
+         * ended, and looks at its exit code */
+        if (inh || console_exe(twin)) nested = 1;
+    }
     bring_front(&pi);
     CloseHandle(pi.hThread);
     {
@@ -2039,3 +2206,13 @@ launch:
         return (int)code;
     }
 }
+
+#ifdef REX_CONSOLE
+int main(void)
+{
+    char *c = GetCommandLineA();
+    if (*c == '"') { c++; while (*c && *c != '"') c++; if (*c) c++; } else while (*c && *c != ' ' && *c != '\t') c++;
+    while (*c == ' ' || *c == '\t') c++;
+    return WinMain(GetModuleHandleA(NULL), NULL, c, SW_SHOWNORMAL);
+}
+#endif

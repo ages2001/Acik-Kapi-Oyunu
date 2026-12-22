@@ -20,6 +20,7 @@
 #define REXHOST_H
 
 #include <windows.h>
+#include "rex.h"
 
 static int rexl_api_set(const char *d)
 {
@@ -41,7 +42,7 @@ static int rexh_nt3_misfit(const char *fn)
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++)
-        if (!lstrcmpA(fn, bad[i])) return 1;
+        if (!rexl_ncmp(fn, bad[i])) return 1;
     return 0;
 }
 
@@ -60,7 +61,13 @@ static int rexh_dibsync(const char *fn)
         "SetPixel", "GetPixel", "ExtFloodFill", "FloodFill", "FillPath", "StrokePath", "StrokeAndFillPath",
         "FillRect", "FrameRect", "InvertRect", "DrawFocusRect", "DrawIcon", "DrawTextA", "DrawTextW",
         "TabbedTextOutA", "TabbedTextOutW", "GrayStringA", "GrayStringW", "ScrollDC",
-        "CreateCompatibleBitmap"
+        "CreateCompatibleBitmap",
+        "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
+        "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
+        "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
+        "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn",
+        "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath",
+        "SetMetaRgn", "RestoreDC"
     };
     static int need = -1; int i;
     if (need < 0) {
@@ -70,7 +77,7 @@ static int rexh_dibsync(const char *fn)
     }
     if (!need) return 0;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
-        if (!lstrcmpA(fn, names[i])) return 1;
+        if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
 
@@ -81,8 +88,8 @@ static int rexh_glyphs(const char *fn)
 {
     DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "ExtTextOutW") || !lstrcmpA(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
-    if (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "GetGlyphOutlineW") || !lstrcmpA(fn, "GetGlyphOutlineA"))) return 1;
+    if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
+    if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
 }
 
@@ -96,7 +103,7 @@ static int rexh_metrics(const char *fn)
     typedef int (WINAPI *P)(int);
     typedef HBRUSH (WINAPI *PB)(int);
     static int need = -1, needc = -1; HMODULE u;
-    if (!lstrcmpA(fn, "GetSystemMetrics")) {
+    if (!rexl_ncmp(fn, "GetSystemMetrics")) {
         if (need < 0) {
             DWORD v = GetVersion(); P g;
             u = GetModuleHandleA("USER32.DLL"); if (!u) u = LoadLibraryA("USER32.DLL");
@@ -106,7 +113,7 @@ static int rexh_metrics(const char *fn)
         }
         return need;
     }
-    if (!lstrcmpA(fn, "GetSysColor")) {
+    if (!rexl_ncmp(fn, "GetSysColor")) {
         if (needc < 0) {
             PB b;
             u = GetModuleHandleA("USER32.DLL"); if (!u) u = LoadLibraryA("USER32.DLL");
@@ -123,9 +130,9 @@ static int rexh_metrics(const char *fn)
 static int rexh_fontsub(const char *fn)
 {
     DWORD v = GetVersion();
-    if (!lstrcmpA(fn, "GdipCreateHalftonePalette")) return 1;      /* a stub in the ReactOS / Wine GDI+ (shimapi108.c) */
+    if (!rexl_ncmp(fn, "GdipCreateHalftonePalette")) return 1;      /* a stub in the ReactOS / Wine GDI+ (shimapi108.c) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(fn, "EnumFontFamiliesW");
+    return !rexl_ncmp(fn, "EnumFontFamiliesW");
 }
 
 /* text with characters the font lacks, taken from another font: NT 3.x
@@ -137,7 +144,7 @@ static int rexh_fback(const char *fn)
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
+    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
@@ -146,7 +153,15 @@ static int rexh_env(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
-    return !lstrcmpA(fn, "ExpandEnvironmentStringsA") || !lstrcmpA(fn, "ExpandEnvironmentStringsW");
+    return !rexl_ncmp(fn, "ExpandEnvironmentStringsA") || !rexl_ncmp(fn, "ExpandEnvironmentStringsW");
+}
+
+/* a .NET program's file in memory: the header as its maker signed it (shimapi115.c) */
+static int rexh_map(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    return !rexl_ncmp(fn, "MapViewOfFile") || !rexl_ncmp(fn, "MapViewOfFileEx");
 }
 
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
@@ -156,8 +171,8 @@ static int rexh_text(const char *fn)
 {
     static int old = -1; DWORD v = GetVersion();
     if (v & 0x80000000UL) return 0;
-    if (!lstrcmpA(fn, "SendMessageA") || !lstrcmpA(fn, "SendMessageW") || !lstrcmpA(fn, "SendDlgItemMessageA") || !lstrcmpA(fn, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
-    if (lstrcmpA(fn, "DrawTextA") && lstrcmpA(fn, "DrawTextW")) return 0;
+    if (!rexl_ncmp(fn, "SendMessageA") || !rexl_ncmp(fn, "SendMessageW") || !rexl_ncmp(fn, "SendDlgItemMessageA") || !rexl_ncmp(fn, "SendDlgItemMessageW")) return LOBYTE(LOWORD(v)) < 4;
+    if (rexl_ncmp(fn, "DrawTextA") && rexl_ncmp(fn, "DrawTextW")) return 0;
     if (old < 0) {
         HDC dc = CreateCompatibleDC(NULL); RECT r; char a[8];
         a[0] = 'a'; a[1] = 0; SetRect(&r, 0, 0, 50, 50);
@@ -182,12 +197,12 @@ static int rexh_res(const char *fn)
      * template that names a common-control class gets the class registered
      * first, which XP's activation contexts do by themselves (shimapi25.c) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
-        for (i = 0; i < 8; i++) if (!lstrcmpA(fn, names[i])) return 1;
+        for (i = 0; i < 8; i++) if (!rexl_ncmp(fn, names[i])) return 1;
     /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
      * files; REXSHIM does the positioned read / write (shimapi26.c) */
-    if (v & 0x80000000UL) return !lstrcmpA(fn, "ReadFile") || !lstrcmpA(fn, "WriteFile");
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "ReadFile") || !rexl_ncmp(fn, "WriteFile");
     if (LOBYTE(LOWORD(v)) >= 4) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
 
@@ -221,8 +236,8 @@ static int rexh_nt35_stub(FARPROC p)
 static int rexh_9x_ports(const char *fn)
 {
     if (!(GetVersion() & 0x80000000UL)) return 0;
-    return !lstrcmpA(fn, "CreateIoCompletionPort") || !lstrcmpA(fn, "GetQueuedCompletionStatus") ||
-           !lstrcmpA(fn, "PostQueuedCompletionStatus");
+    return !rexl_ncmp(fn, "CreateIoCompletionPort") || !rexl_ncmp(fn, "GetQueuedCompletionStatus") ||
+           !rexl_ncmp(fn, "PostQueuedCompletionStatus");
 }
 
 /* SystemParametersInfo: queries newer than the host fail there; REXSHIM's
@@ -231,8 +246,8 @@ static int rexh_9x_ports(const char *fn)
 static int rexh_spi(const char *fn)
 {
     static int old = -1;
-    if (lstrcmpA(fn, "SystemParametersInfoA") && lstrcmpA(fn, "SystemParametersInfoW")) return 0;
-    if (GetVersion() & 0x80000000UL) return lstrcmpA(fn, "SystemParametersInfoA") == 0;
+    if (rexl_ncmp(fn, "SystemParametersInfoA") && rexl_ncmp(fn, "SystemParametersInfoW")) return 0;
+    if (GetVersion() & 0x80000000UL) return rexl_ncmp(fn, "SystemParametersInfoA") == 0;
     if (old < 0) { BOOL b = FALSE; old = !SystemParametersInfoA(0x1042, 0, &b, 0); }   /* SPI_GETCLIENTAREAANIMATION */
     return old;
 }
@@ -258,9 +273,9 @@ static int rexh_devpath(const char *fn)
     DWORD v = GetVersion(); int i;
     /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
      * files; REXSHIM does the positioned read / write (shimapi26.c) */
-    if (v & 0x80000000UL) return !lstrcmpA(fn, "ReadFile") || !lstrcmpA(fn, "WriteFile");
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "ReadFile") || !rexl_ncmp(fn, "WriteFile");
     if (LOBYTE(LOWORD(v)) >= 4) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
 
@@ -271,7 +286,7 @@ static int rexh_devpath(const char *fn)
 static int rexh_sysbrush(const char *fn)
 {
     static int need = -1;
-    if (lstrcmpA(fn, "FillRect")) return 0;
+    if (rexl_ncmp(fn, "FillRect")) return 0;
     if (need < 0) {
         HDC dc = CreateCompatibleDC(NULL); RECT rc; COLORREF c = GetSysColor(COLOR_WINDOWTEXT);
         need = 0;
@@ -292,7 +307,7 @@ static int rexh_sysbrush(const char *fn)
 static int rexh_dispdc(const char *fn)
 {
     HMODULE u;
-    if (lstrcmpA(fn, "CreateDCA") && lstrcmpA(fn, "CreateDCW") && lstrcmpA(fn, "CreateICA") && lstrcmpA(fn, "CreateICW"))
+    if (rexl_ncmp(fn, "CreateDCA") && rexl_ncmp(fn, "CreateDCW") && rexl_ncmp(fn, "CreateICA") && rexl_ncmp(fn, "CreateICW"))
         return 0;
     u = GetModuleHandleA("USER32.DLL");
     if (!u) u = LoadLibraryA("USER32.DLL");
@@ -305,7 +320,7 @@ static int rexh_dispdc(const char *fn)
 static int rexh_sysinfo(const char *fn)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && sizeof(void *) == 4 && !lstrcmpA(fn, "NtQuerySystemInformation");
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && sizeof(void *) == 4 && !rexl_ncmp(fn, "NtQuerySystemInformation");
 }
 /* DeviceIoControl: IOCTL_STORAGE_QUERY_PROPERTY does not exist before
  * Windows 2000; REXSHIM answers the device descriptor on NT 3.x / 4.0 and,
@@ -314,7 +329,7 @@ static int rexh_sysinfo(const char *fn)
 static int rexh_storage(const char *fn)
 {
     DWORD v = GetVersion();
-    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) && !lstrcmpA(fn, "DeviceIoControl");
+    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) && !rexl_ncmp(fn, "DeviceIoControl");
 }
 /* Windows 9x cannot offer a named pipe.  REXSHIM's pipes (shimapi30.c) are
  * made of sections and events, so every function that takes a pipe handle
@@ -331,7 +346,7 @@ static int rexh_pipe9x(const char *fn)
         "GetFileInformationByHandle", "GetFileTime", "SetFileTime", "GetFileSize" };
     int i;
     if (!(GetVersion() & 0x80000000UL)) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
 
@@ -347,7 +362,7 @@ static int rexh_pid9x(const char *fn)
         "TerminateProcess" };
     int i;
     if (!(GetVersion() & 0x80000000UL)) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
 
@@ -360,7 +375,7 @@ static int rexh_tok9x(const char *fn)
         "LookupPrivilegeValueW", "LookupPrivilegeNameA", "LookupPrivilegeNameW", "GetTokenInformation" };
     int i;
     if (!(GetVersion() & 0x80000000UL)) return 0;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) return 1;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
 
@@ -371,7 +386,7 @@ static int rexh_nls(const char *fn)
 {
     typedef int (WINAPI *P)(LCID, LCTYPE, LPWSTR, int);
     static int old = -1;
-    if (lstrcmpA(fn, "GetLocaleInfoW") && lstrcmpA(fn, "GetLocaleInfoA")) return 0;
+    if (rexl_ncmp(fn, "GetLocaleInfoW") && rexl_ncmp(fn, "GetLocaleInfoA") && rexl_ncmp(fn, "GetDateFormatW") && rexl_ncmp(fn, "GetTimeFormatW")) return 0;   /* (the last two: shimapi166.c) */
     if (old < 0) {
         P w = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoW"); WCHAR b[16];
         old = !(GetVersion() & 0x80000000UL) && w && w(0x0409, 0x59, b, 16) == 0;
@@ -390,7 +405,7 @@ static int rexh_ini(const char *fn)
         "GetPrivateProfileSectionW", "GetPrivateProfileSectionA", "WritePrivateProfileStringW",
         "WritePrivateProfileStringA", "WritePrivateProfileSectionW", "WritePrivateProfileSectionA" };
     static int old = -1; int i;
-    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!lstrcmpA(fn, names[i])) break;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) break;
     if (i == (int)(sizeof names / sizeof names[0])) return 0;
     if (old < 0) {
         DWORD v = GetVersion();
@@ -422,7 +437,7 @@ static int rexh_ini(const char *fn)
 static int rexh_cmp(const char *fn)
 {
     static int old = -1;
-    if (lstrcmpA(fn, "lstrcmpiW") && lstrcmpA(fn, "lstrcmpiA") && lstrcmpA(fn, "CompareStringW") && lstrcmpA(fn, "CompareStringA")) return 0;
+    if (rexl_ncmp(fn, "lstrcmpiW") && rexl_ncmp(fn, "lstrcmpiA") && rexl_ncmp(fn, "CompareStringW") && rexl_ncmp(fn, "CompareStringA")) return 0;
     if (old < 0) old = !(GetVersion() & 0x80000000UL) && lstrcmpiA(" ", "\r") == 0;
     return old;
 }
@@ -431,7 +446,7 @@ static int rexh_cmp(const char *fn)
 static int rexh_pic(const char *fn)
 {
     DWORD v = GetVersion();
-    if (lstrcmpA(fn, "OleLoadPicturePath") && lstrcmpA(fn, "OleLoadPicture")) return 0;
+    if (rexl_ncmp(fn, "OleLoadPicturePath") && rexl_ncmp(fn, "OleLoadPicture")) return 0;
     return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0);
 }
 /* InterlockedIncrement / InterlockedDecrement return the new value since
@@ -440,7 +455,7 @@ static int rexh_pic(const char *fn)
 static int rexh_ilk(const char *fn)
 {
     static int old = -1;
-    if (lstrcmpA(fn, "InterlockedIncrement") && lstrcmpA(fn, "InterlockedDecrement")) return 0;
+    if (rexl_ncmp(fn, "InterlockedIncrement") && rexl_ncmp(fn, "InterlockedDecrement")) return 0;
     if (old < 0) { LONG v = 5, r = InterlockedIncrement(&v), d; v = 9; d = InterlockedDecrement(&v); old = r != 6 || d != 8; }
     return old;
 }
@@ -451,8 +466,8 @@ static int rexh_dlgnav(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(fn, "IsDialogMessageA") || !lstrcmpA(fn, "IsDialogMessageW") || !lstrcmpA(fn, "IsDialogMessage") ||
-           !lstrcmpA(fn, "EndDialog");
+    return !rexl_ncmp(fn, "IsDialogMessageA") || !rexl_ncmp(fn, "IsDialogMessageW") || !rexl_ncmp(fn, "IsDialogMessage") ||
+           !rexl_ncmp(fn, "EndDialog");
 }
 /* SetWindowLong / SetClassLong / RegisterClass(Ex) on Windows NT 3.x:
  * REXSHIM calls the window procedures programs install through a thunk that
@@ -462,23 +477,23 @@ static int rexh_wndproc(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(fn, "SetWindowLongW") || !lstrcmpA(fn, "SetWindowLongA") ||
-           !lstrcmpA(fn, "GetWindowLongW") || !lstrcmpA(fn, "GetWindowLongA") ||
-           !lstrcmpA(fn, "SetClassLongW") || !lstrcmpA(fn, "SetClassLongA") ||
-           !lstrcmpA(fn, "RegisterClassW") || !lstrcmpA(fn, "RegisterClassA") ||
-           !lstrcmpA(fn, "RegisterClassExW") || !lstrcmpA(fn, "RegisterClassExA") ||
-           !lstrcmpA(fn, "GetClassInfoW") || !lstrcmpA(fn, "GetClassInfoA") ||
-           !lstrcmpA(fn, "GetClassInfoExW") || !lstrcmpA(fn, "GetClassInfoExA") ||
-           !lstrcmpA(fn, "UnregisterClassW") || !lstrcmpA(fn, "UnregisterClassA") ||
-           !lstrcmpA(fn, "DefWindowProcW") || !lstrcmpA(fn, "DefWindowProcA");
+    return !rexl_ncmp(fn, "SetWindowLongW") || !rexl_ncmp(fn, "SetWindowLongA") ||
+           !rexl_ncmp(fn, "GetWindowLongW") || !rexl_ncmp(fn, "GetWindowLongA") ||
+           !rexl_ncmp(fn, "SetClassLongW") || !rexl_ncmp(fn, "SetClassLongA") ||
+           !rexl_ncmp(fn, "RegisterClassW") || !rexl_ncmp(fn, "RegisterClassA") ||
+           !rexl_ncmp(fn, "RegisterClassExW") || !rexl_ncmp(fn, "RegisterClassExA") ||
+           !rexl_ncmp(fn, "GetClassInfoW") || !rexl_ncmp(fn, "GetClassInfoA") ||
+           !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA") ||
+           !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
+           !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
  * 95 / NT 4.0), DC_BRUSH / DC_PEN (before 2000) - REXSHIM's GetStockObject,
  * and its SelectObject where the DC objects are missing (shimapi81.c). */
 static int rexh_stock(const char *fn)
 {
-    if (!lstrcmpA(fn, "GetStockObject")) return GetStockObject(17) == NULL || GetStockObject(18) == NULL;
-    if (!lstrcmpA(fn, "SelectObject")) return GetStockObject(18) == NULL;
+    if (!rexl_ncmp(fn, "GetStockObject")) return GetStockObject(17) == NULL || GetStockObject(18) == NULL;
+    if (!rexl_ncmp(fn, "SelectObject")) return GetStockObject(18) == NULL;
     return 0;
 }
 /* VerQueryValue on Windows NT 3.x writes into the sub-block name: REXSHIM
@@ -487,15 +502,15 @@ static int rexh_verq(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(fn, "VerQueryValueW") || !lstrcmpA(fn, "VerQueryValueA");
+    return !rexl_ncmp(fn, "VerQueryValueW") || !rexl_ncmp(fn, "VerQueryValueA");
 }
 /* IsValidCodePage / GetCPInfo / GetCPInfoEx for CP_UTF8 where the system
  * has no such code page (before NT 4.0 / 98): REXSHIM's (shimapi82.c). */
 static int rexh_utf8(const char *fn)
 {
     if (IsValidCodePage(65001)) return 0;
-    return !lstrcmpA(fn, "IsValidCodePage") || !lstrcmpA(fn, "GetCPInfo") ||
-           !lstrcmpA(fn, "GetCPInfoExA") || !lstrcmpA(fn, "GetCPInfoExW");
+    return !rexl_ncmp(fn, "IsValidCodePage") || !rexl_ncmp(fn, "GetCPInfo") ||
+           !rexl_ncmp(fn, "GetCPInfoExA") || !rexl_ncmp(fn, "GetCPInfoExW");
 }
 /* LOCALE_INVARIANT refused by the system (before 2000/XP): REXSHIM's
  * CompareString, LCMapString, GetLocaleInfo and GetStringTypeEx map it
@@ -503,9 +518,9 @@ static int rexh_utf8(const char *fn)
 static int rexh_lcid(const char *fn)
 {
     static int no = -1;
-    if (lstrcmpA(fn, "CompareStringA") && lstrcmpA(fn, "CompareStringW") && lstrcmpA(fn, "LCMapStringA") &&
-        lstrcmpA(fn, "LCMapStringW") && lstrcmpA(fn, "GetLocaleInfoA") && lstrcmpA(fn, "GetLocaleInfoW") &&
-        lstrcmpA(fn, "GetStringTypeExA") && lstrcmpA(fn, "GetStringTypeExW")) return 0;
+    if (rexl_ncmp(fn, "CompareStringA") && rexl_ncmp(fn, "CompareStringW") && rexl_ncmp(fn, "LCMapStringA") &&
+        rexl_ncmp(fn, "LCMapStringW") && rexl_ncmp(fn, "GetLocaleInfoA") && rexl_ncmp(fn, "GetLocaleInfoW") &&
+        rexl_ncmp(fn, "GetStringTypeExA") && rexl_ncmp(fn, "GetStringTypeExW")) return 0;
     if (no < 0) { WCHAR a[2]; a[0] = 'a'; a[1] = 0; no = !(GetVersion() & 0x80000000UL) && CompareStringW(0x007F, 0, a, 1, a, 1) == 0; }
     return no;
 }
@@ -515,11 +530,11 @@ static int rexh_img(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;   /* NT 4.0 - XP: PNG icon images */
-    return !lstrcmpA(fn, "LoadImageA") || !lstrcmpA(fn, "LoadImageW") || !lstrcmpA(fn, "LoadIconA") || !lstrcmpA(fn, "LoadIconW") || !lstrcmpA(fn, "CreateIconFromResourceEx") || !lstrcmpA(fn, "CreateIconFromResource") ||
+    return !rexl_ncmp(fn, "LoadImageA") || !rexl_ncmp(fn, "LoadImageW") || !rexl_ncmp(fn, "LoadIconA") || !rexl_ncmp(fn, "LoadIconW") || !rexl_ncmp(fn, "CreateIconFromResourceEx") || !rexl_ncmp(fn, "CreateIconFromResource") ||
            /* icons of any size and with alpha before Windows XP (shimapi146.c) */
-           !lstrcmpA(fn, "GetIconInfo") || !lstrcmpA(fn, "DestroyIcon") || !lstrcmpA(fn, "CopyIcon") || !lstrcmpA(fn, "CreateIconIndirect") ||
-           !lstrcmpA(fn, "DrawIcon") || !lstrcmpA(fn, "DrawIconEx") || !lstrcmpA(fn, "CopyImage") ||
-           (LOBYTE(LOWORD(v)) == 3 && (!lstrcmpA(fn, "ExtractIconA") || !lstrcmpA(fn, "ExtractIconW")));
+           !rexl_ncmp(fn, "GetIconInfo") || !rexl_ncmp(fn, "DestroyIcon") || !rexl_ncmp(fn, "CopyIcon") || !rexl_ncmp(fn, "CreateIconIndirect") ||
+           !rexl_ncmp(fn, "DrawIcon") || !rexl_ncmp(fn, "DrawIconEx") || !rexl_ncmp(fn, "CopyImage") ||
+           (LOBYTE(LOWORD(v)) == 3 && (!rexl_ncmp(fn, "ExtractIconA") || !rexl_ncmp(fn, "ExtractIconW")));
 }
 /* Job objects (Windows 2000): REXSHIM's need CloseHandle to see a job's
  * handle closed (kill-on-close).  NT 3.x and Windows 9x bind CloseHandle
@@ -527,7 +542,7 @@ static int rexh_img(const char *fn)
 static int rexh_jobs(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4 || lstrcmpA(fn, "CloseHandle")) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4 || rexl_ncmp(fn, "CloseHandle")) return 0;
     return GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "CreateJobObjectW") == NULL;
 }
 /* IP Helper / NLA (shimapi43.c): the system's GetAdaptersAddresses before
@@ -539,10 +554,10 @@ static int rexh_net(const char *fn)
 {
     DWORD v = GetVersion(); int nt = !(v & 0x80000000UL);
     int maj = LOBYTE(LOWORD(v)), mnr = HIBYTE(LOWORD(v));
-    if (!lstrcmpA(fn, "GetAdaptersAddresses")) return maj < 6;
-    if (!lstrcmpA(fn, "WSALookupServiceBeginW") || !lstrcmpA(fn, "WSALookupServiceBeginA") ||
-        !lstrcmpA(fn, "WSALookupServiceNextW") || !lstrcmpA(fn, "WSALookupServiceNextA") ||
-        !lstrcmpA(fn, "WSALookupServiceEnd"))
+    if (!rexl_ncmp(fn, "GetAdaptersAddresses")) return maj < 6;
+    if (!rexl_ncmp(fn, "WSALookupServiceBeginW") || !rexl_ncmp(fn, "WSALookupServiceBeginA") ||
+        !rexl_ncmp(fn, "WSALookupServiceNextW") || !rexl_ncmp(fn, "WSALookupServiceNextA") ||
+        !rexl_ncmp(fn, "WSALookupServiceEnd"))
         return !nt || maj < 5 || (maj == 5 && mnr < 1);
     return 0;
 }
@@ -552,14 +567,14 @@ static int rexh_token(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
-    return !lstrcmpA(fn, "OpenProcessToken") || !lstrcmpA(fn, "OpenThreadToken");
+    return !rexl_ncmp(fn, "OpenProcessToken") || !rexl_ncmp(fn, "OpenThreadToken");
 }
 /* Privilege names newer than the system (shimapi48.c): every NT before 10 */
 static int rexh_priv(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 10) return 0;
-    return !lstrcmpA(fn, "LookupPrivilegeValueA") || !lstrcmpA(fn, "LookupPrivilegeValueW");
+    return !rexl_ncmp(fn, "LookupPrivilegeValueA") || !rexl_ncmp(fn, "LookupPrivilegeValueW");
 }
 /* NT 3.x's SHELL32 numbers its own functions 1-80 (3.51: 1-122): an import of
  * ILClone (#18) or SHChangeNotifyRegister (#2) by ordinal would bind to
@@ -600,20 +615,20 @@ static int rexh_defsub(const char *dll, const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     if (lstrcmpiA(dll, "comctl32.dll") && lstrcmpiA(dll, "comctl32")) return 0;
-    return !lstrcmpA(fn, "#413") || !lstrcmpA(fn, "DefSubclassProc");
+    return !rexl_ncmp(fn, "#413") || !rexl_ncmp(fn, "DefSubclassProc");
 }
 /* menu item text on NT 3.x: symbols the menu font lacks, MFT_RIGHTJUSTIFY (shimapi88.c) */
 static int rexh_menu(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
-    return !lstrcmpA(fn, "InsertMenuW") || !lstrcmpA(fn, "InsertMenuA") || !lstrcmpA(fn, "AppendMenuW") ||
-           !lstrcmpA(fn, "AppendMenuA") || !lstrcmpA(fn, "ModifyMenuW") || !lstrcmpA(fn, "ModifyMenuA") ||
-           !lstrcmpA(fn, "InsertMenuItemW") || !lstrcmpA(fn, "InsertMenuItemA") ||
-           !lstrcmpA(fn, "SetMenuItemInfoW") || !lstrcmpA(fn, "SetMenuItemInfoA") ||
-           !lstrcmpA(fn, "GetMenuStringW") || !lstrcmpA(fn, "GetMenuStringA") || !lstrcmpA(fn, "GetMenuState") ||
-           !lstrcmpA(fn, "CheckMenuItem") || !lstrcmpA(fn, "EnableMenuItem") ||
-           !lstrcmpA(fn, "TrackPopupMenu") || !lstrcmpA(fn, "TrackPopupMenuEx");       /* shimapi150.c */
+    return !rexl_ncmp(fn, "InsertMenuW") || !rexl_ncmp(fn, "InsertMenuA") || !rexl_ncmp(fn, "AppendMenuW") ||
+           !rexl_ncmp(fn, "AppendMenuA") || !rexl_ncmp(fn, "ModifyMenuW") || !rexl_ncmp(fn, "ModifyMenuA") ||
+           !rexl_ncmp(fn, "InsertMenuItemW") || !rexl_ncmp(fn, "InsertMenuItemA") ||
+           !rexl_ncmp(fn, "SetMenuItemInfoW") || !rexl_ncmp(fn, "SetMenuItemInfoA") ||
+           !rexl_ncmp(fn, "GetMenuStringW") || !rexl_ncmp(fn, "GetMenuStringA") || !rexl_ncmp(fn, "GetMenuState") ||
+           !rexl_ncmp(fn, "CheckMenuItem") || !rexl_ncmp(fn, "EnableMenuItem") ||
+           !rexl_ncmp(fn, "TrackPopupMenu") || !rexl_ncmp(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }
 /* Windows NT 3.1 keeps 8.3 names on FAT; REXSHIM keeps the long ones
  * (shimapi90.c).  The functions that take a file's path beside those of
@@ -626,13 +641,13 @@ static int rexh_path31(const char *fn)
         "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA",
         "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA",
         "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA",
-        "WinHelpW", "WinHelpA", "ExtractIconW", "ExtractIconA", "FindExecutableW", "FindExecutableA",
+        "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA",
         "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA",
         "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA", NULL
     };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
-    for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
+    for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
     return 0;
 }
 /* VERSION.DLL's file functions: the long names of FAT drives (NT 3.1), the
@@ -643,16 +658,16 @@ static int rexh_lfn(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1)) return 0;
-    return !lstrcmpA(fn, "GetFileVersionInfoSizeW") || !lstrcmpA(fn, "GetFileVersionInfoW") ||
-           !lstrcmpA(fn, "GetFileVersionInfoSizeA") || !lstrcmpA(fn, "GetFileVersionInfoA");
+    return !rexl_ncmp(fn, "GetFileVersionInfoSizeW") || !rexl_ncmp(fn, "GetFileVersionInfoW") ||
+           !rexl_ncmp(fn, "GetFileVersionInfoSizeA") || !rexl_ncmp(fn, "GetFileVersionInfoA");
 }
 /* OLE drop targets on NT 3.x: File Manager drops (shimapi93.c) */
 static int rexh_dnd(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    return !lstrcmpA(fn, "RegisterDragDrop") || !lstrcmpA(fn, "RevokeDragDrop") ||
-           !lstrcmpA(fn, "DragQueryFileW") || !lstrcmpA(fn, "DragQueryFileA");
+    return !rexl_ncmp(fn, "RegisterDragDrop") || !rexl_ncmp(fn, "RevokeDragDrop") ||
+           !rexl_ncmp(fn, "DragQueryFileW") || !rexl_ncmp(fn, "DragQueryFileA");
 }
 /* USER32's rectangle helpers on NT 3.x write through a NULL (shimapi94.c) */
 static int rexh_rect(const char *fn)
@@ -661,7 +676,7 @@ static int rexh_rect(const char *fn)
                                      "OffsetRect", "EqualRect", "PtInRect", "IntersectRect", "UnionRect" };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!lstrcmpA(fn, n[i])) return 1;
+    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
     return 0;
 }
 /* a program's kernel driver service, Windows NT before Vista (shimapi95.c) */
@@ -669,12 +684,12 @@ static int rexh_svc(const char *fn)
 {
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;
-    return !lstrcmpA(fn, "CreateServiceW") || !lstrcmpA(fn, "CreateServiceA") ||
-           !lstrcmpA(fn, "StartServiceW") || !lstrcmpA(fn, "StartServiceA") || !lstrcmpA(fn, "NtLoadDriver") || !lstrcmpA(fn, "NtUnloadDriver") ||
+    return !rexl_ncmp(fn, "CreateServiceW") || !rexl_ncmp(fn, "CreateServiceA") ||
+           !rexl_ncmp(fn, "StartServiceW") || !rexl_ncmp(fn, "StartServiceA") || !rexl_ncmp(fn, "NtLoadDriver") || !rexl_ncmp(fn, "NtUnloadDriver") ||
            /* an own-process service with an empty name, before Windows 2000 (shimapi99.c) */
-           (LOBYTE(LOWORD(v)) < 5 && (!lstrcmpA(fn, "StartServiceCtrlDispatcherW") || !lstrcmpA(fn, "StartServiceCtrlDispatcherA") ||
-                                      !lstrcmpA(fn, "RegisterServiceCtrlHandlerW") || !lstrcmpA(fn, "RegisterServiceCtrlHandlerA") || !lstrcmpA(fn, "SetServiceStatus") || !lstrcmpA(fn, "DeleteService") ||
-                                      !lstrcmpA(fn, "FormatMessageW") || !lstrcmpA(fn, "FormatMessageA")));
+           (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "StartServiceCtrlDispatcherW") || !rexl_ncmp(fn, "StartServiceCtrlDispatcherA") ||
+                                      !rexl_ncmp(fn, "RegisterServiceCtrlHandlerW") || !rexl_ncmp(fn, "RegisterServiceCtrlHandlerA") || !rexl_ncmp(fn, "SetServiceStatus") || !rexl_ncmp(fn, "DeleteService") ||
+                                      !rexl_ncmp(fn, "FormatMessageW") || !rexl_ncmp(fn, "FormatMessageA")));
 }
 /* shimapi96.c: kernel object names with "Global\\" / "Local\\" before Windows 2000 */
 static int rexh_objns(const char *fn)
@@ -686,7 +701,7 @@ static int rexh_objns(const char *fn)
     };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
-    for (i = 0; n[i]; i++) if (!lstrcmpA(n[i], fn)) return 1;
+    for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
     return 0;
 }
 /* CreateProcessAsUserW without a token means CreateProcess since Windows
@@ -694,7 +709,7 @@ static int rexh_objns(const char *fn)
 static int rexh_asuser(const char *fn)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !lstrcmpA(fn, "CreateProcessAsUserW");
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !rexl_ncmp(fn, "CreateProcessAsUserW");
 }
 /* shimapi183.c: Winsock 2 on a system with Winsock 1.1 only (NT 3.x, Windows 95):
  * the calls WSOCK32 has too go through REXSHIM's layer when the program imports
@@ -706,11 +721,19 @@ static int rexh_sock11(const char *dll, const char *fn)
         "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket",
         "WSAAsyncSelect", "WSAStartup", NULL };
     static int no = -1; int i;
-    for (i = 0; n[i] && lstrcmpA(n[i], fn); i++) ;
+    for (i = 0; n[i] && rexl_ncmp(n[i], fn); i++) ;
     if (!n[i]) return -1;
     if (lstrcmpiA(dll, "ws2_32.dll") && lstrcmpiA(dll, "ws2_32")) return lstrcmpiA(dll, "wsock32.dll") ? 0 : -1;
     if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
     return no ? 1 : -1;
+}
+/* USER32's wsprintf family without %p and %I64 (before Windows 2000, shimapi185.c) */
+static int rexh_wsprintf(const char *fn)
+{
+    static int old = -1;
+    if (rexl_ncmp(fn, "wsprintfA") && rexl_ncmp(fn, "wsprintfW") && rexl_ncmp(fn, "wvsprintfA") && rexl_ncmp(fn, "wvsprintfW")) return 0;
+    if (old < 0) { char b[40]; b[0] = 0; wsprintfA(b, "%p", (void *)0x12AB); old = lstrlenA(b) < 8; }
+    return old;
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
@@ -718,6 +741,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     (void)ctx;
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
+    if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
@@ -734,6 +758,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_fback(fn)) return 1;
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
     if (fn[0] != '#' && rexh_env(fn)) return 1;
+    if (fn[0] != '#' && rexh_map(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;

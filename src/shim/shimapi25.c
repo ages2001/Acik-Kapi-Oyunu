@@ -124,7 +124,7 @@ static const WCHAR *face25(const WCHAR *f)
 /* a modal dialog whose message loop REXSHIM runs (NT 3.x, see dialog25) */
 typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable; } RX_MODAL;
 typedef struct RX_DLG {
-    DLGPROC proc; LPARAM lp; HFONT font; int center, ml; RX_MODAL *modal;
+    DLGPROC proc; LPARAM lp; HFONT font, given; int center, ml, tmpl_font; RX_MODAL *modal; WNDPROC oldwp;
     HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
 } RX_DLG;
@@ -203,6 +203,27 @@ int rexsh_edit_static(HWND c);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
 ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc);
 int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl);   /* shimapi143.c: Windows 95's static control on NT 3.x */
+
+/* The font a dialog says it has.  NT 3.x makes the font of a template bold and
+ * answers WM_GETFONT with it in the server, without asking the dialog
+ * procedure, and WM_SETFONT to the dialog does not change that (measured on
+ * NT 3.1, weight 700): pages that NSIS's plug-ins build with the font of their
+ * parent came out bold.  So the window procedure in front of the system's
+ * keeps the font, as USER32 does it since Windows 95. */
+#ifdef _WIN64
+#define SETPROC25(h, wide, fn) ((wide) ? SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)(fn)) : SetWindowLongPtrA(h, GWLP_WNDPROC, (LONG_PTR)(fn)))
+#else
+#define SETPROC25(h, wide, fn) ((wide) ? SetWindowLongW(h, -4 /* GWL_WNDPROC */, (LONG)(fn)) : SetWindowLongA(h, -4, (LONG)(fn)))
+#endif
+static int nt3x25(void);
+static LRESULT CALLBACK fontwp25(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop);
+    if (!d || !d->oldwp) return IsWindowUnicode(h) ? DefDlgProcW(h, m, w, l) : DefDlgProcA(h, m, w, l);
+    if (m == WM_GETFONT) return (LRESULT)d->given;
+    if (m == WM_SETFONT) d->given = (HFONT)w;
+    return IsWindowUnicode(h) ? CallWindowProcW(d->oldwp, h, m, w, l) : CallWindowProcA(d->oldwp, h, m, w, l);
+}
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r; int look;
@@ -211,16 +232,24 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         if (!d) return FALSE;
         SetPropA(h, g_prop, (HANDLE)d); TlsSetValue(g_tls, NULL);
     }
+    if ((m == WM_INITDIALOG || m == WM_SETFONT) && !d->font && d->face[0] && d->points) {
+        HDC dc = GetDC(h); LOGFONTW lf;
+        memset(&lf, 0, sizeof lf);
+        lf.lfHeight = -MulDiv(d->points, GetDeviceCaps(dc, LOGPIXELSY), 72);
+        lf.lfWeight = d->weight ? d->weight : FW_NORMAL; lf.lfItalic = d->italic; lf.lfCharSet = d->charset;
+        lstrcpyW(lf.lfFaceName, d->face);
+        ReleaseDC(h, dc);
+        d->font = CreateFontIndirectW(&lf);
+    }
+    if (m == WM_SETFONT && d->font && d->tmpl_font) { w = (WPARAM)d->font; d->tmpl_font = 0; }     /* the system's bold one */
     if (m == WM_INITDIALOG) {
-        if (d->face[0] && d->points) {
-            HDC dc = GetDC(h); LOGFONTW lf;
-            memset(&lf, 0, sizeof lf);
-            lf.lfHeight = -MulDiv(d->points, GetDeviceCaps(dc, LOGPIXELSY), 72);
-            lf.lfWeight = d->weight ? d->weight : FW_NORMAL; lf.lfItalic = d->italic; lf.lfCharSet = d->charset;
-            lstrcpyW(lf.lfFaceName, d->face);
-            ReleaseDC(h, dc);
-            d->font = CreateFontIndirectW(&lf);
-            if (d->font) EnumChildWindows(h, font25, (LPARAM)d->font);
+        d->tmpl_font = 0;
+        if (d->font) {
+            EnumChildWindows(h, font25, (LPARAM)d->font);
+            if (!d->oldwp && nt3x25()) {
+                d->given = d->font;
+                d->oldwp = (WNDPROC)SETPROC25(h, IsWindowUnicode(h), fontwp25);
+            }
         }
         if (d->center) {
             RECT r, pr; HWND par = GetParent(h); int x, y;
@@ -241,7 +270,6 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (look && m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */
     r = d->proc ? d->proc(h, m, w, l) : FALSE;
     if (look && !r) r = (INT_PTR)rexsh_look3d(m, (HDC)w, (HWND)l);                               /* shimapi145.c: Windows 95's dialog colours */
-    if (m == WM_GETFONT && !r && d->font) { SetWindowLongA(h, DWL_MSGRESULT, (LONG)(LONG_PTR)d->font); return TRUE; }
     if (m == WM_NCDESTROY) {
         RemovePropA(h, g_prop);
         if (d->modal) { d->modal->gone = 1; d->modal->ended = 1; }
@@ -463,7 +491,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
     d = (RX_DLG *)mem25(sizeof *d);
     if (!d) return modal ? -1 : 0;
-    d->proc = proc; d->lp = lp; d->ml = ml; d->hi = hi; d->tmpl = st ? tmpl : NULL;
+    d->proc = proc; d->lp = lp; d->ml = ml; d->hi = hi; d->tmpl = st ? tmpl : NULL; d->tmpl_font = 1;
     if (isex25(tmpl) && !noex25()) ;                       /* the system reads it (relayed for ml only) */
     else if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
     else oldfont25(tmpl, d);
