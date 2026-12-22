@@ -100,12 +100,14 @@ int rexsh_mci_ready(void)
     if (!InterlockedExchange(&once, 1)) { ours = !rexsh_dshow_native(); if (ours) setup281(); }
     return ours;
 }
-/* the errors of "open" after which another driver is worth a try: not a wrong command, not a missing file */
+/* the errors of "open" after which another driver is worth a try: not a wrong
+ * command, not a missing file (275; rexsh_mci_other looks whether it really is
+ * missing: NT 3.1 says so for every "avivideo!film.avi" - measured) */
 int rexsh_mci_again(DWORD err)
 {
     if (!err) return 0;
     if (err < 256) return 1;                                      /* (of the wave device or the codecs: 6, no driver) */
-    return err == 263 /* INVALID_DEVICE_NAME */ || err == 266 /* CANNOT_LOAD_DRIVER */ || err == 272 /* DRIVER_INTERNAL */ || err == 276 || err == 277 /* INTERNAL */ ||
+    return err == 263 /* INVALID_DEVICE_NAME */ || err == 266 /* CANNOT_LOAD_DRIVER */ || err == 272 /* DRIVER_INTERNAL */ || err == 275 || err == 276 || err == 277 /* INTERNAL */ ||
            err == 281 /* EXTENSION_NOT_FOUND */ || err == 296 /* INVALID_FILE */ || err == 306 /* DEVICE_NOT_INSTALLED */ || err >= 512 || (err >= 320 && err <= 330);
 }
 static int is281(const WCHAR *s, int n, const char *w) { int i; for (i = 0; i < n && w[i]; i++) if ((s[i] | 32) != (w[i] | 32)) return 0; return i == n && !w[i]; }
@@ -114,10 +116,19 @@ int rexsh_mci_avi(const WCHAR *type, const WCHAR *file)           /* (type NULL:
 {
     return type ? is281(type, lstrlenW(type), "avivideo") : file && aviname281(file, lstrlenW(file));
 }
-/* the command "open FILE [type avivideo] ..." again for our driver; 0: not such a command */
-int rexsh_mci_other(const WCHAR *in, WCHAR *out, int cap)
+static int there281(const WCHAR *s, int n)                       /* a file of that name (in quotes, or not) */
 {
-    const WCHAR *w[24]; int n[24], c = 0, i, o = 0, type = 0, avi = 0; static const WCHAR add[] = L" type REXVideo";
+    WCHAR f[MAX_PATH]; int i;
+    if (n > 1 && *s == '"') { s++; n--; }
+    for (i = 0; i < n && s[i] != '"' && i < MAX_PATH - 1; i++) f[i] = s[i];
+    f[i] = 0;
+    return i > 0 && GetFileAttributesW(f) != 0xFFFFFFFFUL;
+}
+/* the command "open FILE [type avivideo] ..." again for our driver, and
+ * "open DEVICE!FILE ..." as "open FILE type DEVICE ..."; 0: not such a command */
+int rexsh_mci_other(const WCHAR *in, WCHAR *out, int cap, DWORD err)
+{
+    const WCHAR *w[24], *dev = NULL; int n[24], c = 0, i, o = 0, type = 0, avi = 0, devn = 0; static const WCHAR add[] = L" type ", ours[] = L"REXVideo";
     while (*in) {
         const WCHAR *s;
         if (*in == ' ' || *in == '\t') { in++; continue; }
@@ -128,21 +139,29 @@ int rexsh_mci_other(const WCHAR *in, WCHAR *out, int cap)
         w[c] = s; n[c++] = (int)(in - s);
     }
     if (c < 2 || !is281(w[0], n[0], "open")) return 0;
-    for (i = 0; i < n[1]; i++) if (w[1][i] == '!') {              /* "avivideo!film.avi" */
-        if (!is281(w[1], i, "avivideo")) return 0;
-        w[1] += i + 1; n[1] -= i + 1; avi = 1; break;
+    for (i = 0; i < n[1]; i++) if (w[1][i] == '!') {
+        dev = w[1]; devn = i; w[1] += i + 1; n[1] -= i + 1; avi = is281(dev, devn, "avivideo"); break;
     }
-    for (i = 2; i + 1 < c; i++) if (is281(w[i], n[i], "type")) { type = i; avi = is281(w[i + 1], n[i + 1], "avivideo"); if (!avi) return 0; break; }
-    if (!avi) { int q = w[1][0] == '"' && n[1] > 2; if (!aviname281(w[1] + q, n[1] - 2 * q)) return 0; }
+    if (dev && (!devn || devn > 40 || !n[1])) return 0;
+    if (err == 275 && !(dev && there281(w[1], n[1]))) return 0;
+    if (!dev) {
+        for (i = 2; i + 1 < c; i++) if (is281(w[i], n[i], "type")) { type = i; avi = is281(w[i + 1], n[i + 1], "avivideo"); if (!avi) return 0; break; }
+        if (!avi) { int q = w[1][0] == '"' && n[1] > 2; if (!aviname281(w[1] + q, n[1] - 2 * q)) return 0; }
+        avi = 1;
+    }
     for (i = 0; i < c; i++) {
         if (type && (i == type || i == type + 1)) continue;
-        if (o + n[i] + 20 >= cap) return 0;
+        if (o + n[i] + 60 >= cap) return 0;
         if (o) out[o++] = ' ';
         memcpy(out + o, w[i], n[i] * sizeof(WCHAR)); o += n[i];
-        if (i == 1) { memcpy(out + o, add, sizeof add - sizeof(WCHAR)); o += sizeof add / sizeof(WCHAR) - 1; }
+        if (i == 1) {
+            const WCHAR *t = avi ? ours : dev; int tn = avi ? (int)(sizeof ours / sizeof(WCHAR)) - 1 : devn;
+            memcpy(out + o, add, sizeof add - sizeof(WCHAR)); o += sizeof add / sizeof(WCHAR) - 1;
+            memcpy(out + o, t, tn * sizeof(WCHAR)); o += tn;
+        }
     }
     out[o] = 0;
-    rexsh_trace("MCI: the system's AVI driver refuses the film, ours", "", 0, 0);
+    rexsh_trace(avi ? "MCI: the system's AVI driver refuses the film, ours" : "MCI: the device's name in front of the file", "", err, 0);
     return 1;
 }
 /* the four functions are taken over where the system has them: NT 3.x and 4.0 (rexhost.h rexh_mci) */

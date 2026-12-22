@@ -105,3 +105,91 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
    if (FAILED(hr) || *ppsCompressed == NULL)
      return hr;
  
+@@ -998,6 +1025,10 @@
+ HRESULT WINAPI AVIBuildFilterW(LPWSTR szFilter, LONG cbFilter, BOOL fSaving)
+ {
+   static const WCHAR all_files[] = L"*.*\0";
++  static const struct { WCHAR ext[4], clsid[39], name[20]; } known[] = {
++    { L"au",  L"{00020003-0000-0000-C000-000000000046}", L"Microsoft Wave File" },
++    { L"avi", L"{00020000-0000-0000-C000-000000000046}", L"Microsoft AVI Files" },
++    { L"wav", L"{00020003-0000-0000-C000-000000000046}", L"Microsoft Wave File" } };
+ 
+   AVIFilter *lp;
+   WCHAR      szAllFiles[40];
+@@ -1029,16 +1060,21 @@
+    * First filter is named "All multimedia files" and its filter is a
+    * collection of all possible extensions except "*.*".
+    */
+-  if (RegOpenKeyW(HKEY_CLASSES_ROOT, L"AVIFile\\Extensions", &hKey) != ERROR_SUCCESS) {
+-    free(lp);
+-    return AVIERR_ERROR;
+-  }
+-  for (n = 0;RegEnumKeyW(hKey, n, szFileExt, ARRAY_SIZE(szFileExt)) == ERROR_SUCCESS;n++) {
++  if (RegOpenKeyW(HKEY_CLASSES_ROOT, L"AVIFile\\Extensions", &hKey) != ERROR_SUCCESS)
++    hKey = NULL;
++  for (n = 0;;n++) {
+     WCHAR clsidW[40];
+ 
++    if (!hKey) {                /* (not registered: what the registration would say) */
++      if (n == ARRAY_SIZE(known)) break;
++      lstrcpyW(szFileExt, known[n].ext);
++      lstrcpyW(clsidW, known[n].clsid);
++    } else if (RegEnumKeyW(hKey, n, szFileExt, ARRAY_SIZE(szFileExt)) != ERROR_SUCCESS)
++      break;
++
+     /* get CLSID to extension */
+     size = sizeof(clsidW);
+-    if (RegQueryValueW(hKey, szFileExt, clsidW, &size) != ERROR_SUCCESS)
++    if (hKey && RegQueryValueW(hKey, szFileExt, clsidW, &size) != ERROR_SUCCESS)
+       break;
+ 
+     /* search if the CLSID is already known */
+@@ -1076,21 +1112,22 @@
+     else
+       lstrcatW(lp[0].szExtensions, szValue);
+   }
+-  RegCloseKey(hKey);
++  if (hKey) RegCloseKey(hKey);
+ 
+   /* 2. get descriptions for the CLSIDs and fill out szFilter */
+-  if (RegOpenKeyW(HKEY_CLASSES_ROOT, L"CLSID", &hKey) != ERROR_SUCCESS) {
+-    free(lp);
+-    return AVIERR_ERROR;
+-  }
++  if (RegOpenKeyW(HKEY_CLASSES_ROOT, L"CLSID", &hKey) != ERROR_SUCCESS)
++    hKey = NULL;
+   for (n = 0; n <= count; n++) {
+     /* first the description */
+     if (n != 0) {
+       size = sizeof(szValue);
+-      if (RegQueryValueW(hKey, lp[n].szClsid, szValue, &size) == ERROR_SUCCESS) {
+-	size = lstrlenW(szValue);
+-	lstrcpynW(szFilter, szValue, cbFilter);
++      if (!hKey || RegQueryValueW(hKey, lp[n].szClsid, szValue, &size) != ERROR_SUCCESS || !szValue[0]) {
++        lstrcpyW(szValue, lp[n].szClsid);
++        for (i = 0; i < ARRAY_SIZE(known); i++)
++          if (!lstrcmpiW(lp[n].szClsid, known[i].clsid)) lstrcpyW(szValue, known[i].name);
+       }
++      size = lstrlenW(szValue);
++      lstrcpynW(szFilter, szValue, cbFilter);
+     } else
+       size = LoadStringW(AVIFILE_hModule,IDS_ALLMULTIMEDIA,szFilter,cbFilter);
+ 
+@@ -1100,7 +1137,7 @@
+       szFilter[0] = 0;
+       szFilter[1] = 0;
+       free(lp);
+-      RegCloseKey(hKey);
++      if (hKey) RegCloseKey(hKey);
+       return AVIERR_BUFFERTOOSMALL;
+     }
+     cbFilter -= size;
+@@ -1113,7 +1150,7 @@
+     szFilter += size;
+   }
+ 
+-  RegCloseKey(hKey);
++  if (hKey) RegCloseKey(hKey);
+   free(lp);
+ 
+   /* add "All files" "*.*" filter if enough space left */

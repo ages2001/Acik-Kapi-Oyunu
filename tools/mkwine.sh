@@ -134,6 +134,8 @@ for M in "$@"; do
     # (DELAYIMPORTS: src/wine/<module>_late.c finds those functions at the first call)
     LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$\|^kernelbase$" | sed 's/^/-l/' | tr '\n' ' ')"
     for s in $LIBS; do s="${s#-l}"; [ "$s" = uuid ] || wlib "$s" || true; done
+    # (a module built here before: its import library from its own list of functions - RTWORKQ for MFPLAT, MFPLAT for MF)
+    for s in $LIBS; do s="${s#-l}"; [ ! -f "$B/$s.obj/$s.def" ] || [ "$LIBD/lib$s.a" -nt "$B/$s.obj/$s.def" ] || python3 -I "$HERE/tools/implib.py" "$B/$s.obj/$s.def" "$LIBD/lib$s.a" "$T-dlltool"; done
     CF="$FL $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in")"; CLIB="$CRT $MUSL $CRT"; PROXY=""; XL=""
     for n in $(grep -o '\$([A-Z0-9]*_PE_LIBS)' "$P/Makefile.in" | sed 's/^\$(//; s/_PE_LIBS)$//' | tr A-Z a-z | sort -u); do
         [ "$n" != musl ] || continue

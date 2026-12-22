@@ -214,9 +214,16 @@ static int mci164(const WCHAR *in, WCHAR *out, int cap)         /* 1: out differ
 {
     WCHAR one[PL], sh[PL]; int o = 0, changed = 0, i, n;
     while (*in) {
-        int quoted = *in == '"'; const WCHAR *s = in + quoted, *e = s;
+        int quoted = *in == '"', mark = quoted; const WCHAR *s = in + quoted, *e;
         if (*in == ' ' || *in == '\t') { if (o + 1 >= cap) return 0; out[o++] = *in++; continue; }
-        while (*e && (quoted ? *e != '"' : *e != ' ' && *e != '\t')) e++;
+        for (i = 0; (s[i] >= '0' && s[i] <= '9') || ((s[i] | 32) >= 'a' && (s[i] | 32) <= 'z'); i++) ;
+        if (i && s[i] == '!') {                                  /* "avivideo!C:\Films\film.avi": the device's name is no part of the path */
+            if (o + i + 4 >= cap) return 0;
+            if (quoted) out[o++] = '"';
+            for (i++; i; i--) out[o++] = *s++;
+            mark = !quoted && *s == '"'; if (mark) { quoted = 1; s++; }
+        }
+        for (e = s; *e && (quoted ? *e != '"' : *e != ' ' && *e != '\t'); e++) ;
         n = (int)(e - s);
         if (n < PL && path164(s, n)) {
             const WCHAR *r;
@@ -225,7 +232,7 @@ static int mci164(const WCHAR *in, WCHAR *out, int cap)         /* 1: out differ
             if (r == sh) { changed = 1; s = sh; n = lstrlenW(sh); }
         }
         if (o + n + 3 >= cap) return 0;
-        if (quoted) out[o++] = '"';
+        if (mark) out[o++] = '"';
         for (i = 0; i < n; i++) out[o++] = s[i];
         if (quoted) { out[o++] = '"'; if (*e) e++; }
         in = e;
@@ -234,7 +241,7 @@ static int mci164(const WCHAR *in, WCHAR *out, int cap)         /* 1: out differ
     return changed;
 }
 /* RetroExtender's film devices where the system has none, and for AVI films its own driver refuses: shimapi281.c */
-int rexsh_mci_ready(void); int rexsh_mci_again(DWORD err); int rexsh_mci_avi(const WCHAR *type, const WCHAR *file); int rexsh_mci_other(const WCHAR *in, WCHAR *out, int cap);
+int rexsh_mci_ready(void); int rexsh_mci_again(DWORD err); int rexsh_mci_avi(const WCHAR *type, const WCHAR *file); int rexsh_mci_other(const WCHAR *in, WCHAR *out, int cap, DWORD err);
 REXAPI DWORD WINAPI rex_mciSendStringW(LPCWSTR cmd, LPWSTR ret, UINT n, HWND cb)
 {
     typedef DWORD (WINAPI *P)(LPCWSTR, LPWSTR, UINT, HWND); P p = (P)sys164("WINMM.DLL", "mciSendStringW"); WCHAR b[1024], o[1024]; DWORD r, r2; int ours;
@@ -242,7 +249,7 @@ REXAPI DWORD WINAPI rex_mciSendStringW(LPCWSTR cmd, LPWSTR ret, UINT n, HWND cb)
     ours = rexsh_mci_ready();
     if (cmd && mci164(cmd, b, 1024)) cmd = b;
     r = p(cmd, ret, n, cb);
-    if (!ours || !cmd || !rexsh_mci_again(r) || !rexsh_mci_other(cmd, o, 1024)) return r;
+    if (!ours || !cmd || !rexsh_mci_again(r) || !rexsh_mci_other(cmd, o, 1024, r)) return r;
     r2 = p(o, ret, n, cb);
     if (r2 && ret && n) ret[0] = 0;
     return r2 ? r : 0;                                           /* (the system's own answer when neither can) */
@@ -257,7 +264,7 @@ REXAPI DWORD WINAPI rex_mciSendStringA(LPCSTR cmd, LPSTR ret, UINT n, HWND cb)
         if (mci164(w, b, 1024) && WideCharToMultiByte(CP_ACP, 0, b, -1, a, sizeof a, NULL, NULL)) { cmd = a; c = b; }
     }
     r = p(cmd, ret, n, cb);
-    if (!ours || !c || !rexsh_mci_again(r) || !rexsh_mci_other(c, o, 1024) || !WideCharToMultiByte(CP_ACP, 0, o, -1, a, sizeof a, NULL, NULL)) return r;
+    if (!ours || !c || !rexsh_mci_again(r) || !rexsh_mci_other(c, o, 1024, r) || !WideCharToMultiByte(CP_ACP, 0, o, -1, a, sizeof a, NULL, NULL)) return r;
     r2 = p(a, ret, n, cb);
     if (r2 && ret && n) ret[0] = 0;
     return r2 ? r : 0;
@@ -273,7 +280,7 @@ REXAPI DWORD WINAPI rex_mciSendCommandW(UINT dev, UINT msg, DWORD_PTR fl, DWORD_
     if (f) { old = *f; *f = rexsh_lfn(old, b, PL, msg == 0x813); }
     r = p(dev, msg, fl, parm);
     /* (type: 0x2000 a name, with 0x1000 a number - 520 is "digitalvideo") */
-    if (ours && f && msg == 0x803 && *f && rexsh_mci_again(r)) {
+    if (ours && f && msg == 0x803 && *f && r != 275 && rexsh_mci_again(r)) {
         ty = ((LPCWSTR *)parm)[2];
         if ((fl & 0x3000) == 0x3000 ? LOWORD((DWORD_PTR)ty) == 520 : rexsh_mci_avi((fl & 0x2000) ? ty : NULL, *f)) {
             ((LPCWSTR *)parm)[2] = L"REXVideo";
@@ -294,7 +301,7 @@ REXAPI DWORD WINAPI rex_mciSendCommandA(UINT dev, UINT msg, DWORD_PTR fl, DWORD_
     else if (parm && (msg == 0x813 || msg == 0x850) && (fl & 0x100)) f = &((LPCSTR *)parm)[1];
     if (f) { old = *f; *f = rexsh_lfn_a(old, b, PL, msg == 0x813); }
     r = p(dev, msg, fl, parm);
-    if (ours && f && msg == 0x803 && *f && rexsh_mci_again(r) && MultiByteToWideChar(CP_ACP, 0, *f, -1, wf, PL)) {
+    if (ours && f && msg == 0x803 && *f && r != 275 && rexsh_mci_again(r) && MultiByteToWideChar(CP_ACP, 0, *f, -1, wf, PL)) {
         ty = ((LPCSTR *)parm)[2]; wt[0] = 0;
         if ((fl & 0x3000) == 0x2000 && ty) MultiByteToWideChar(CP_ACP, 0, ty, -1, wt, 40);
         if ((fl & 0x3000) == 0x3000 ? LOWORD((DWORD_PTR)ty) == 520 : rexsh_mci_avi((fl & 0x2000) ? wt : NULL, wf)) {
