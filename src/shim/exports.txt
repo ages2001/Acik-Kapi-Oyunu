@@ -3336,6 +3336,11 @@ LZStart                                  rex_LZStart
 LZDone                                   rex_LZDone
 RtlIsTextUnicode                         rex_RtlIsTextUnicode
 I_ScPnPGetServiceName                    rex_I_ScPnPGetServiceName
+# shimapi185.c: wsprintf with the formats of later systems
+wsprintfA                                rex_wsprintfA
+wsprintfW                                rex_wsprintfW
+wvsprintfA                               rex_wvsprintfA
+wvsprintfW                               rex_wvsprintfW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

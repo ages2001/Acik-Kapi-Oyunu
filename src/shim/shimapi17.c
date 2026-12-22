@@ -1226,6 +1226,7 @@ int rexsh_svc_override(const char *name);
 int rexsh_objns_override(const char *name);
 int rexsh_fontsub_override(const char *name);
 int rexsh_env_override(const char *name);
+int rexsh_wsprintf_override(const char *name);
 REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
 {
     static int no_dibsec = -1; int i;
@@ -1267,6 +1268,7 @@ REXAPI BOOL WINAPI rex_RexWantsOverride(LPCSTR name)
     if (rexsh_dnd_override(name)) return TRUE;            /* shimapi93.c: File Manager drops on OLE targets */
     if (rexsh_rect_override(name)) return TRUE;           /* shimapi94.c: NULL rectangles on NT 3.x */
     if (rexsh_svc_override(name)) return TRUE;            /* shimapi95.c: a program's kernel driver */
+    if (rexsh_wsprintf_override(name)) return TRUE;       /* shimapi185.c: %p and %I64 before Windows 2000 */
     if (rexsh_objns_override(name)) return TRUE;          /* shimapi96.c: "Global\\" object names before Windows 2000 */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && !lstrcmpA(name, "CreateProcessAsUserW")) return TRUE;   /* shimapi11.c */
     if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4 && (!lstrcmpA(name, "WaitNamedPipeA") || !lstrcmpA(name, "WaitNamedPipeW"))) return TRUE;   /* shimapi161.c */
