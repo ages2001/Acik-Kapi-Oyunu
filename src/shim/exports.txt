@@ -1015,6 +1015,9 @@ DirectInputCreateW                       rex_DirectInputCreateW
 DirectInputCreateEx                      rex_DirectInputCreateEx
 DirectInput8Create                       rex_DirectInput8Create
 Direct3DCreate9                          rex_Direct3DCreate9
+Direct3DCreate9Ex                        rex_Direct3DCreate9Ex
+timeBeginPeriod                          rex_timeBeginPeriod
+timeEndPeriod                            rex_timeEndPeriod
 Direct3DShaderValidatorCreate9           rex_Direct3DShaderValidatorCreate9
 Direct3DCreate8                          rex_Direct3DCreate8
 lstrlenA                                 rex_lstrlenA
@@ -6055,7 +6058,6 @@ CryptUpdateProtectedState                        rexb_CryptUpdateProtectedState
 CryptVerifyMessageSignatureWithKey               rexb_CryptVerifyMessageSignatureWithKey
 CryptVerifyTimeStampSignature                    rexb_CryptVerifyTimeStampSignature
 D3DPERF_QueryRepeatFrame                         rexb_D3DPERF_QueryRepeatFrame
-Direct3DCreate9Ex                                rexb_Direct3DCreate9Ex
 D3DCompile                                       rexb_D3DCompile
 D3DCompile2                                      rexb_D3DCompile2
 D3DCompileFromFile                               rexb_D3DCompileFromFile

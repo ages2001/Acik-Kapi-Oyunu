@@ -626,7 +626,6 @@ BOOL WINAPI rexb_CryptVerifyMessageSignatureWithKey(DWORD a0, DWORD a1, DWORD a2
 BOOL WINAPI rexb_CryptVerifyTimeStampSignature(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_CryptVerifyTimeStampSignature); return FALSE; }
 /* ---- d3d9.dll ---- */
 BOOL WINAPI rexb_D3DPERF_QueryRepeatFrame(void) { rexsh_ni((const void *)rexb_D3DPERF_QueryRepeatFrame); return FALSE; }
-HRESULT WINAPI rexb_Direct3DCreate9Ex(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- d3dcompiler_47.dll ---- */
 HRESULT WINAPI rexb_D3DCompile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_D3DCompile2(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
