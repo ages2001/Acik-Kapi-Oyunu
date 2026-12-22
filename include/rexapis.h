@@ -434,7 +434,7 @@ static const char *const REX_SHIM_APIS[] = {
     "DirectDrawEnumerateExA", "DirectDrawEnumerateExW", "DirectInputCreateA", "DirectInputCreateW",
     "DirectInputCreateEx", "DirectInput8Create", "Direct3DCreate9", "Direct3DCreate8",
     "lstrlenA", "lstrlenW", "lstrcpyA", "lstrcpyW", "lstrcatA", "lstrcatW", "lstrlen", "lstrcpy", "lstrcat",
-    "RegSetValueExA", "RegSetValueExW",
+    "RegSetValueExA", "RegSetValueExW", "joyGetPosEx", "joyGetDevCapsA", "joyGetDevCapsW",
     "DirectPlayCreate", "DirectPlayEnumerateA", "DirectPlayEnumerateW", "DirectPlayLobbyCreateA", "DirectPlayLobbyCreateW",
     "D3DPERF_BeginEvent", "D3DPERF_EndEvent", "D3DPERF_GetStatus", "D3DPERF_SetMarker",
     /* batch 21: OLE Automation types, shell file operations, OLE dialogs */
