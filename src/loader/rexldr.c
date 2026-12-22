@@ -797,30 +797,6 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
     }
     return n;
 }
-/* ReactOS's msi.dll reports every property of an installation with its value
- * to the setup program's log - also those the package lists in
- * MsiHiddenProperties, which Windows shows as asterisks (measured: Office
- * 2007's setup log in TEMP held the product key in clear text).  Its message
- * "Property(S): [1] = [2]" becomes "Property(S): [1]" in the copy put beside a
- * program: names without values. */
-static void msi_private(const char *dll)
-{
-    static const WCHAR pat[] = L"Property(S): [1] = [2]";
-    HANDLE h = CreateFileA(dll, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL), m; BYTE *b; DWORD n, i, hit = 0;
-    const DWORD L = sizeof pat;
-    if (h == INVALID_HANDLE_VALUE) { ldr_trace("MSI.DLL: property values stay in the log", dll, GetLastError(), 0); return; }
-    n = GetFileSize(h, NULL);
-    m = CreateFileMappingA(h, NULL, PAGE_READWRITE, 0, 0, NULL);
-    b = m ? (BYTE *)MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0) : NULL;
-    if (b) {
-        for (i = 0; i + L <= n; i += 2)
-            if (b[i] == 'P' && !memcmp(b + i, pat, L)) { memset(b + i + 16 * sizeof(WCHAR), 0, L - 16 * sizeof(WCHAR)); hit++; }
-        UnmapViewOfFile(b);
-    }
-    if (m) CloseHandle(m);
-    CloseHandle(h);
-    ldr_trace("MSI.DLL: property values left out of its log messages", dll, hit, 0);
-}
 /* ReactOS's imm32.dll holds calls straight into ReactOS's kernel ("mov eax,
  * number; mov edx, 7FFE0300h; call [edx]; ret n").  No Windows before XP has
  * anything at that address: the call goes wherever the bytes there point
@@ -1006,7 +982,6 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     else {
                         int ok = patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) == REXPE_OK;
                         if (!ok) CopyFileA(s, d, FALSE);
-                        if (!rex_stricmp(k, "MSI.DLL")) msi_private(d);
                         if (!rex_stricmp(k, "IMM32.DLL")) ros_nokernel(d);
                         if (ok && cf[0]) store_put(d, cf);
                     }
