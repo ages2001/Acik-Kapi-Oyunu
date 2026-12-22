@@ -23,6 +23,7 @@
 #define FX_OLDNT (FX_NT3 | FX_NT4)
 #define FX_9X    (FX_W95 | FX_W98)
 #define FX_PRE2K (FX_OLDNT | FX_9X)
+#define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
@@ -30,6 +31,9 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
+    /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
+    { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
+    { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
     { 0, 0 }
 };
 static int rexfix_system(void)

@@ -434,6 +434,7 @@ REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
     return r;
 }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
 /* DrawTextEx on a host without it: the margins and the tab length of DRAWTEXTPARAMS */
 typedef struct { UINT cbSize; int iTabLength, iLeftMargin, iRightMargin; UINT uiLengthDrawn; } RX_DTP;
 
@@ -443,8 +444,12 @@ static int ex22(HDC dc, const void *s, int n, LPRECT rc, UINT f, RX_DTP *dtp, in
     if (!rc) return 0;
     r = *rc;
     if (dtp && dtp->cbSize >= sizeof(RX_DTP)) {
-        TEXTMETRICA tm; GetTextMetricsA(dc, &tm);
-        lm = dtp->iLeftMargin * tm.tmAveCharWidth; rm = dtp->iRightMargin * tm.tmAveCharWidth;
+        /* pixels, whatever the documentation says ("units equal to the average
+         * character width"): Windows Forms' TextRenderer passes a sixth of the
+         * font's height, and its MeasureText is known to add some 7 pixels to a
+         * text, not 40 (measured on NT 3.1: every menu item and label of a tool
+         * strip was that much too wide) */
+        lm = dtp->iLeftMargin; rm = dtp->iRightMargin;
         r.left += lm; r.right -= rm;
         if (f & DT_TABSTOP) {
             /* the old way to pass a tab length shares its bits with other flags */
@@ -452,8 +457,25 @@ static int ex22(HDC dc, const void *s, int n, LPRECT rc, UINT f, RX_DTP *dtp, in
             else f &= ~(UINT)DT_TABSTOP;
         }
     } else f &= ~(UINT)DT_TABSTOP;
-    if (wide) ret = text22(dc, (const WCHAR *)s, n, &r, f, (WCHAR *)s, &used);
-    else ret = atext22(dc, (LPCSTR)s, n, &r, f, &used);
+    {   /* REX_TRACE_TEXT=1: every DrawTextEx in the trace */
+        static int tr = -1; char b[8];
+        if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_TEXT", b, sizeof b) > 0 && b[0] == '1';
+        if (tr) {
+            char t[200]; int i, k = wsprintfA(t, "DrawTextEx %ld,%ld-%ld,%ld flags %X margins %d,%d dc %lX: ", rc->left, rc->top, rc->right, rc->bottom, f, lm, rm, (DWORD)(ULONG_PTR)dc);
+            for (i = 0; k < 190 && (n < 0 || i < n); i++) { WCHAR c = wide ? ((const WCHAR *)s)[i] : (BYTE)((const char *)s)[i]; if (!c) break; t[k++] = (char)(c < 0x80 ? c : '?'); }
+            t[k] = 0; rexsh_trace(t, "", 0, 0);
+        }
+    }
+    {   /* cut off at the rectangle, not at its margins: a text wider than the
+         * room between them starts to the left of it (measured: Windows Forms
+         * gives a label one pixel less than it measured, and the first column
+         * of the text was missing) */
+        int sv = (lm || rm) && !(f & (DT_NOCLIP | DT_CALCRECT)) ? SaveDC(dc) : 0;
+        if (sv) IntersectClipRect(dc, rc->left, rc->top, rc->right, rc->bottom);
+        if (wide) ret = text22(dc, (const WCHAR *)s, n, &r, sv ? f | DT_NOCLIP : f, (WCHAR *)s, &used);
+        else ret = atext22(dc, (LPCSTR)s, n, &r, sv ? f | DT_NOCLIP : f, &used);
+        if (sv) RestoreDC(dc, sv);
+    }
     if (f & DT_CALCRECT) { rc->right = r.right + rm; rc->bottom = r.bottom; }
     if (dtp && dtp->cbSize >= sizeof(RX_DTP)) dtp->uiLengthDrawn = (UINT)used;
     return ret;
@@ -485,6 +507,7 @@ static LRESULT format22(HWND h, LRESULT r, UINT m, LPARAM l)
     return r;
 }
 int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l);      /* shimapi74.c: STM_SETIMAGE on NT 3.x */
+void rexsh_btnimage(HWND h);                                        /* shimapi85.c: BM_SETIMAGE on NT 3.x */
 int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   /* shimapi84.c: UTF-8 into RichEdit */
 int rexsh_settextex(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r);          /* shimapi84.c: ... and set as such */
 int rexsh_rebar(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *out);      /* shimapi89.c: Vista's REBARBANDINFO */
@@ -546,6 +569,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
+    if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
     if (m == WM_PAINT && paint22(h, m, w, l, 0, &r)) return r;
     sv = erase22(m, w);
@@ -608,6 +632,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
+    if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
     if (m == WM_PAINT && paint22(h, m, w, l, 1, &r)) return r;
     sv = erase22(m, w);

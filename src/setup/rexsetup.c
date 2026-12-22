@@ -754,7 +754,10 @@ static void patch_image(const char *file)
                             (const char *const (*)[2])pre, np,
                             &nred, &nrn, e, sizeof e) == REXPE_OK) {
             DeleteFileA(file); MoveFileA(tmp, file); g_npatched++;
-            if (tls && rexpe_tls_entry(file) == REXPE_OK) logline("TLSENTRY", base_name(file));
+            if (tls && rexpe_tls_entry(file) == REXPE_OK) {
+                if (GetVersion() & 0x80000000UL) rexpe_tls_hide(file);          /* Windows 95 loads no DLL with a TLS directory later */
+                logline("TLSENTRY", base_name(file));
+            }
         } else DeleteFileA(tmp);        /* NOTFOUND or error: leave as is  */
     }
     isdll = rexpe_is_dll(file);

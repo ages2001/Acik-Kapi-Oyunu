@@ -424,8 +424,6 @@ REXAPI RXSTATUS WINAPI rex_NtQuerySection(HANDLE h, int cls, PVOID buf, SIZE_T l
     if (ret) *ret = sizeof *b;
     return RX10_OK;
 }
-REXAPI RXSTATUS WINAPI rex_NtOpenFile(PHANDLE h, DWORD a, PVOID oa, PVOID io, ULONG sh, ULONG op)
-{ (void)a; (void)oa; (void)io; (void)sh; (void)op; if (h) *h = NULL; return RX10_NOTIMPL; }
 REXAPI RXSTATUS WINAPI rex_NtDeviceIoControlFile(HANDLE h, HANDLE e, PVOID apc, PVOID ctx, PVOID io, ULONG code,
                                                  PVOID in, ULONG nin, PVOID out, ULONG nout)
 { (void)h; (void)e; (void)apc; (void)ctx; (void)io; (void)code; (void)in; (void)nin; (void)out; (void)nout; return RX10_NOTIMPL; }

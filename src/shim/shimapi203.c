@@ -841,3 +841,70 @@ REXAPI BOOL WINAPI rex_PathIsUNCEx(const WCHAR *path, const WCHAR **server)
     if (server) *server = result;
     return !!result;
 }
+
+/* ---- the older names, as KERNELBASE of Windows 8 and later has them ------------------ */
+/* (SHLWAPI.DLL, where the system or REX's runtime has it, keeps its own.)  From
+ * Wine 11.0, dlls/kernelbase/path.c, too. */
+REXAPI BOOL WINAPI rex_PathIsRootW(const WCHAR *path) { return rex_PathCchIsRoot(path); }
+REXAPI BOOL WINAPI rex_PathIsRootA(const char *path)
+{
+    WCHAR w[MAX_PATH];
+    if (!path || !MultiByteToWideChar(CP_ACP, 0, path, -1, w, MAX_PATH)) return FALSE;
+    if (unc203(w) || disk203(w) || volume203(w)) return FALSE;
+    return rex_PathCchIsRoot(w);
+}
+REXAPI BOOL WINAPI rex_PathStripToRootW(WCHAR *path) { return SUCCEEDED(rex_PathCchStripToRoot(path, PATHCCH_MAX_CCH)); }
+REXAPI BOOL WINAPI rex_PathStripToRootA(char *path)
+{
+    WCHAR w[MAX_PATH];
+    if (!path || !MultiByteToWideChar(CP_ACP, 0, path, -1, w, MAX_PATH)) return FALSE;
+    *path = 0;
+    if (unc203(w) || disk203(w) || volume203(w)) return FALSE;
+    if (!rex_PathStripToRootW(w)) return FALSE;
+    return !!WideCharToMultiByte(CP_ACP, 0, w, -1, path, MAX_PATH, 0, 0);
+}
+/* where the part that stays begins: "\\", "\\\\", "\\\\C:", "\\x" */
+static WCHAR *specroot203(WCHAR *path)
+{
+    WCHAR *r = NULL;
+    if (volume203(path)) r = path + 48;
+    else if (disk203(path)) r = path + 6;
+    else if (drive203(path)) r = path + 2;
+    if (r) return *r == '\\' ? r + 1 : r;
+    r = path;
+    if (*r == '\\') r++;
+    if (r[0] && r[1] == '?') return r;
+    if (*r == '\\') r++;
+    if (r - path > 1 && drive203(r)) r += 2;
+    if (*r == '\\' && r[1] && r[1] != '\\') r++;
+    return r;
+}
+REXAPI BOOL WINAPI rex_PathRemoveFileSpecW(WCHAR *path)
+{
+    WCHAR *r, *p;
+    if (!path || !*path) return FALSE;
+    r = specroot203(path); p = rchr203(r);
+    if (p && p != r) { if (p[-1] == '\\') p--; *p = 0; return TRUE; }
+    if (!*r) return FALSE;
+    *r = 0;
+    return TRUE;
+}
+REXAPI BOOL WINAPI rex_PathRemoveFileSpecA(char *path)
+{
+    char *r = path, *p = NULL, *q;
+    if (!path || !*path) return FALSE;
+    if (alpha203((WCHAR)(BYTE)path[0]) && path[1] == ':') { r += 2; if (*r == '\\') r++; }
+    else {
+        if (*r == '\\') r++;
+        if (!(r[0] && r[1] == '?')) {
+            if (*r == '\\') r++;
+            if (r - path > 1 && alpha203((WCHAR)(BYTE)r[0]) && r[1] == ':') r += 2;
+            if (*r == '\\' && r[1] && r[1] != '\\') r++;
+        }
+    }
+    for (q = r; *q; q = CharNextA(q)) if (*q == '\\') p = q;
+    if (p && p != r) { if (p[-1] == '\\') p--; *p = 0; return TRUE; }
+    if (!*r) return FALSE;
+    *r = 0;
+    return TRUE;
+}

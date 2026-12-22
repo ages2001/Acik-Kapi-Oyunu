@@ -16,7 +16,10 @@
  * bits whatever they say), I64 I32 I; types c C d i u x X s S p, any other
  * character stands for itself.  "0" fills texts too, but not numbers with a
  * precision or a "-"; the 0x of "#" is not part of the width.  %p is eight
- * upper-case hexadecimal digits, sixteen in 64-bit programs.  Bound where the
+ * upper-case hexadecimal digits, sixteen in 64-bit programs.  A %s whose
+ * address is no memory gives an empty result and 0, as on Windows 95 (KERNEL32
+ * bffa66ee: the whole function stands in a __try); the GTA 2 demo reports its
+ * slow pictures with "Process <%s> took %d" and only the number.  Bound where the
  * system's function fails the test in src/common/rexhost.h (rexh_wsprintf).
  */
 #include <windows.h>
@@ -47,6 +50,16 @@ static void put185(OUT185 *o, WCHAR c)
 static void raw185(OUT185 *o, char c) { if (o->n < 1023) { if (o->w) o->w[o->n++] = (BYTE)c; else o->a[o->n++] = c; } else o->full = 1; }
 static void pad185(OUT185 *o, char c, int n) { while (n-- > 0) raw185(o, c); }
 
+/* the length of a text, at most prec characters; -1: there is no memory at it */
+static int len185(const void *s, int w, int prec)
+{
+    const char *p = (const char *)s; int n = 0, z = w ? 2 : 1;
+    for (; prec < 0 || n < prec; n++, p += z) {
+        if ((!n || ((ULONG_PTR)p & 0xFFF) < (ULONG_PTR)z) && IsBadReadPtr(p, (UINT)z)) return -1;
+        if (w ? !*(const WCHAR *)p : !*p) break;
+    }
+    return n;
+}
 static int format185(char *oa, WCHAR *ow, const void *f, va_list ap)
 {
     const char *a = (const char *)f; const WCHAR *w = (const WCHAR *)f; int i = 0, wide = ow != NULL; OUT185 o;
@@ -81,9 +94,10 @@ static int format185(char *oa, WCHAR *ow, const void *f, va_list ap)
             if (left) pad185(&o, fill, width - 1);
             break; }
         case 's': case 'S': {
-            const void *s = va_arg(ap, const void *); int n = 0, k;
+            const void *s = va_arg(ap, const void *); int n, k;
             if (!s) { s = isw ? (const void *)L"(null)" : (const void *)"(null)"; }
-            while ((prec < 0 || n < prec) && (isw ? ((const WCHAR *)s)[n] : (WCHAR)(BYTE)((const char *)s)[n])) n++;
+            n = len185(s, isw, prec);
+            if (n < 0) { if (ow) ow[0] = 0; else oa[0] = 0; return 0; }
             if (!left) pad185(&o, fill, width - n);
             if (isw) for (k = 0; k < n; k++) put185(&o, ((const WCHAR *)s)[k]);
             else if (!wide) for (k = 0; k < n; k++) raw185(&o, ((const char *)s)[k]);

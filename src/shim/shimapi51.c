@@ -29,6 +29,13 @@
  *   group "Startup"), the item gets the link's name, command line, working
  *   directory, icon and "run minimized".  Saving the same link again
  *   replaces the item.
+ *
+ * Windows 95 / 98 / ME have the class, but its object knows the ANSI interface
+ * only: IID_IShellLinkW is E_NOINTERFACE, and an installer of today that asks
+ * for it made no entry at all (measured on Windows 95: 7-Zip 26.06 left nothing
+ * in the Start menu).  There this object stands in front of the shell's own:
+ * it keeps the data in both forms, the link file is written and read by the
+ * shell's object (sys51), and the target is prepared, as on NT 3.x.
  */
 #include <windows.h>
 #include <ddeml.h>
@@ -58,6 +65,7 @@ typedef struct {
     WCHAR path[MAX_PATH], dir[MAX_PATH], icon[MAX_PATH], desc[MAX_PATH], rel[MAX_PATH], file[MAX_PATH];
     WCHAR args[L51_ARGS];
     int iconidx, show; WORD hotkey; int dirty;
+    BYTE *idl;                                         /* Windows 9x: a target given as an item list (a folder of the shell) */
 } L51;
 
 #define FROMW(p) ((L51 *)(p))
@@ -104,7 +112,7 @@ static ULONG add51(L51 *o) { return (ULONG)InterlockedIncrement(&o->refs); }
 static ULONG rel51(L51 *o)
 {
     LONG n = InterlockedDecrement(&o->refs);
-    if (!n) HeapFree(GetProcessHeap(), 0, o);
+    if (!n) { if (o->idl) HeapFree(GetProcessHeap(), 0, o->idl); HeapFree(GetProcessHeap(), 0, o); }
     return (ULONG)n;
 }
 static HRESULT WINAPI w_qi(void *t, const GUID *i, void **o) { return qi51(FROMW(t), i, o); }
@@ -155,6 +163,73 @@ static void setpath51(L51 *o, const WCHAR *p)
     wcpy51(o->path, full, MAX_PATH);
 }
 
+/* ---- Windows 9x: the shell's own object ---------------------------------- */
+typedef HRESULT (WINAPI *M1_51)(void *, void *);
+typedef HRESULT (WINAPI *M2_51)(void *, void *, int);
+#define VT51(p, i) ((*(void ***)(p))[i])
+static ULONG rls51(void *p) { typedef ULONG (WINAPI *P)(void *); return ((P)VT51(p, 2))(p); }
+/* an IShellLinkA of SHELL32, made without OLE32: which of two OLE32 the
+ * program has started COM in does not matter then */
+static void *shell51(void)
+{
+    static const GUID iid_cf = { 0x00000001, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    typedef HRESULT (WINAPI *GCO)(const GUID *, const GUID *, void **);
+    typedef HRESULT (WINAPI *CI)(void *, void *, const GUID *, void **);
+    HMODULE m = GetModuleHandleA("SHELL32.DLL"); GCO g; void *cf = NULL, *l = NULL;
+    if (!m) m = LoadLibraryA("SHELL32.DLL");
+    g = m ? (GCO)GetProcAddress(m, "DllGetClassObject") : NULL;
+    if (!g || g(&clsid51_link, &iid_cf, &cf) != S_OK || !cf) return NULL;
+    if (((CI)VT51(cf, 3))(cf, NULL, &iid51_linka, &l) != S_OK) l = NULL;
+    rls51(cf);
+    return l;
+}
+static BYTE *idl51(const BYTE *p)
+{
+    const BYTE *q = p; DWORD n; BYTE *r;
+    if (!p) return NULL;
+    while (*(const WORD *)q) q += *(const WORD *)q;
+    n = (DWORD)(q - p) + 2;
+    r = (BYTE *)HeapAlloc(GetProcessHeap(), 0, n);
+    if (r) memcpy(r, p, n);
+    return r;
+}
+/* the link file through that object: load = 0 writes o's data to it, 1 reads it into o */
+static HRESULT sys51(L51 *o, const WCHAR *file, int load)
+{
+    void *l = shell51(), *f = NULL; char a[L51_ARGS]; HRESULT hr;
+    if (!l) return E_NOINTERFACE;
+    hr = ((HRESULT (WINAPI *)(void *, const GUID *, void **))VT51(l, 0))(l, &iid51_pfile, &f);
+    if (hr != S_OK || !f) { rls51(l); return hr < 0 ? hr : E_NOINTERFACE; }
+    if (load) {
+        hr = ((HRESULT (WINAPI *)(void *, LPCWSTR, DWORD))VT51(f, 5))(f, file, 0);
+        if (hr >= 0) {
+            WORD hk = 0; int sh = 0, ix = 0; BYTE *pidl = NULL;
+            a[0] = 0; ((HRESULT (WINAPI *)(void *, LPSTR, int, void *, DWORD))VT51(l, 3))(l, a, MAX_PATH, NULL, 0); a2w51(a, o->path, MAX_PATH);
+            a[0] = 0; ((M2_51)VT51(l, 6))(l, a, MAX_PATH); a2w51(a, o->desc, MAX_PATH);
+            a[0] = 0; ((M2_51)VT51(l, 8))(l, a, MAX_PATH); a2w51(a, o->dir, MAX_PATH);
+            a[0] = 0; ((M2_51)VT51(l, 10))(l, a, L51_ARGS); a2w51(a, o->args, L51_ARGS);
+            ((M1_51)VT51(l, 12))(l, &hk); o->hotkey = hk;
+            ((M1_51)VT51(l, 14))(l, &sh); o->show = sh;
+            a[0] = 0; ((HRESULT (WINAPI *)(void *, LPSTR, int, int *))VT51(l, 16))(l, a, MAX_PATH, &ix); a2w51(a, o->icon, MAX_PATH); o->iconidx = ix;
+            if (o->idl) { HeapFree(GetProcessHeap(), 0, o->idl); o->idl = NULL; }
+            if (!o->path[0] && ((M1_51)VT51(l, 4))(l, &pidl) == S_OK) o->idl = idl51(pidl);     /* (the list itself is the shell's allocator's) */
+            o->rel[0] = 0; o->dirty = 0; hr = S_OK;
+        }
+    } else {
+        if (o->path[0]) { w2a51(o->path, a, MAX_PATH); hr = ((M1_51)VT51(l, 20))(l, a); }
+        else if (o->idl) hr = ((M1_51)VT51(l, 5))(l, o->idl);
+        if (o->desc[0]) { w2a51(o->desc, a, MAX_PATH); ((M1_51)VT51(l, 7))(l, a); }
+        if (o->dir[0])  { w2a51(o->dir, a, MAX_PATH); ((M1_51)VT51(l, 9))(l, a); }
+        if (o->args[0]) { w2a51(o->args, a, L51_ARGS); ((M1_51)VT51(l, 11))(l, a); }
+        if (o->icon[0]) { w2a51(o->icon, a, MAX_PATH); ((M2_51)VT51(l, 17))(l, a, o->iconidx); }
+        if (o->hotkey) ((HRESULT (WINAPI *)(void *, WORD))VT51(l, 13))(l, o->hotkey);
+        if (o->show) ((HRESULT (WINAPI *)(void *, int))VT51(l, 15))(l, o->show);
+        hr = ((HRESULT (WINAPI *)(void *, LPCWSTR, BOOL))VT51(f, 6))(f, file, TRUE);
+    }
+    rls51(f); rls51(l);
+    return hr;
+}
+
 /* the PIDL of the target: shimapi50.c's file-system lists */
 void *rexsh_pidl_from_path(const WCHAR *p);
 REXAPI BOOL WINAPI rex_SHGetPathFromIDListW(const BYTE *p, LPWSTR out);       /* shimapi50.c */
@@ -165,7 +240,21 @@ static HRESULT WINAPI w_getpath(void *t, LPWSTR p, int n, WIN32_FIND_DATAW *fd, 
 static HRESULT WINAPI w_getidl(void *t, void **pidl)
 { L51 *o = FROMW(t); if (!pidl) return E_INVALIDARG; *pidl = o->path[0] ? rexsh_pidl_from_path(o->path) : NULL; return *pidl ? S_OK : S_FALSE; }
 static HRESULT WINAPI w_setidl(void *t, const BYTE *pidl)
-{ L51 *o = FROMW(t); WCHAR p[MAX_PATH]; if (!pidl || !rex_SHGetPathFromIDListW(pidl, p)) return E_INVALIDARG; setpath51(o, p); return S_OK; }
+{
+    L51 *o = FROMW(t); WCHAR p[MAX_PATH];
+    if (!pidl) return E_INVALIDARG;
+    if (is9x51()) {                                    /* the shell's own lists: a file by its path, everything else as it is */
+        typedef BOOL (WINAPI *PF)(const BYTE *, LPSTR); char a[MAX_PATH];
+        PF f = (PF)GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetPathFromIDListA");
+        if (!f) f = (PF)GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetPathFromIDList");
+        if (o->idl) HeapFree(GetProcessHeap(), 0, o->idl);
+        o->idl = idl51(pidl); o->path[0] = 0; o->dirty = 1;
+        if (f && f(pidl, a) && a[0]) { a2w51(a, p, MAX_PATH); setpath51(o, p); }
+        return S_OK;
+    }
+    if (!rex_SHGetPathFromIDListW(pidl, p)) return E_INVALIDARG;
+    setpath51(o, p); return S_OK;
+}
 static HRESULT WINAPI w_getdesc(void *t, LPWSTR p, int n) { return outw51(p, n, FROMW(t)->desc); }
 static HRESULT WINAPI w_setdesc(void *t, LPCWSTR p) { L51 *o = FROMW(t); wcpy51(o->desc, p, MAX_PATH); o->dirty = 1; return S_OK; }
 static HRESULT WINAPI w_getdir(void *t, LPWSTR p, int n) { return outw51(p, n, FROMW(t)->dir); }
@@ -657,6 +746,7 @@ static HRESULT WINAPI f_load(void *t, LPCWSTR file, DWORD mode)
 {
     L51 *o = FROMF(t); HRESULT hr; (void)mode;
     if (!file) return E_INVALIDARG;
+    if (is9x51()) { hr = sys51(o, file, 1); if (hr == S_OK) { wcpy51(o->file, file, MAX_PATH); return hr; } }
     hr = load51(o, file);
     if (hr != S_OK && !is9x51() && nolfn51(file)) {
         WCHAR sh[MAX_PATH];
@@ -670,6 +760,16 @@ static HRESULT WINAPI f_save(void *t, LPCWSTR file, BOOL remember)
     L51 *o = FROMF(t); HRESULT hr;
     if (!file) file = o->file;
     if (!file || !file[0]) return E_INVALIDARG;
+    if (is9x51()) {
+        hr = sys51(o, file, 0);
+        if (hr == S_OK) {
+            if (remember) { wcpy51(o->file, file, MAX_PATH); o->dirty = 0; }
+            rexsh_trace("shell link saved by the shell", "", 0, 0);
+            prep51(o->path);                           /* Explorer starts it, not REXLDR */
+            return hr;
+        }
+        rexsh_trace("shell link: not by the shell's object", "", (DWORD)hr, 0);
+    }
     hr = save51(o, file);
     if (hr != S_OK && !is9x51() && nolfn51(file)) {
         WCHAR sh[MAX_PATH];

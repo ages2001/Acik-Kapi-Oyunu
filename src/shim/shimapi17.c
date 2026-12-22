@@ -256,19 +256,56 @@ static void syncraw17(RX17_DIB *d)
  * with GetPixel - and then the colours are found here, from a table, and the
  * bytes travel raw.  With 256 colours only the fixed ones count, as for GDI in
  * a DC with the default palette; a DC with another palette is GDI's. */
-#define KEYCOL17   0x000C0B0DUL                       /* see KEY17 below */
+#define ISKEY17(v) (((v) & 0xFFFFFFUL) == 0x0C0B0DUL || ((v) & 0xFFFFFFUL) == 0x0D0B0CUL)      /* see below, haskey17 */
 #define STANDCOL17 0x00800080UL
 static struct { int state, bpp, n; BYTE val[20]; DWORD rgb[20], pal[256]; BYTE lut[32768]; } g_few;
-static BYTE near17(DWORD c)
+/* Which of the few colours stands for a colour: the one that looks most like it,
+ * measured in Oklab (B. Ottosson 2020: lightness and two axes of colour), the
+ * colour counting three times.  By the plain distance of red, green and blue
+ * the blue of Google's logo (3186FF) was light cyan and its green teal, and
+ * Wikipedia's blue links were teal (seen on NT 3.1 with 16 colours in Firefox
+ * 115); now they are blue and green.  What is nearly grey stays grey: a grey of
+ * 64 is about as far from black as from dark red, olive, green ..., and its
+ * slightest tint decided - red and yellow dots at the edges of smoothed text. */
+static int span17(DWORD c)
 {
-    int i, b = 0; long d, best = 0x7FFFFFFFL, r = (long)((c >> 16) & 255), g = (long)((c >> 8) & 255), l = (long)(c & 255);
-    for (i = 0; i < g_few.n; i++) {
-        long x = r - (long)((g_few.rgb[i] >> 16) & 255), y = g - (long)((g_few.rgb[i] >> 8) & 255), z = l - (long)(g_few.rgb[i] & 255);
-        d = x * x + y * y + z * z;
+    int r = (int)((c >> 16) & 255), g = (int)((c >> 8) & 255), b = (int)(c & 255), hi = r > g ? r : g, lo = r < g ? r : g;
+    return (hi > b ? hi : b) - (lo < b ? lo : b);
+}
+static double cbrt17(double x)                         /* 0 .. 1 */
+{
+    double y = 0.3 + 0.7 * x; int i;
+    if (x <= 0) return 0;
+    for (i = 0; i < 9; i++) y -= (y * y * y - x) / (3 * y * y);
+    return y;
+}
+static void lab17(DWORD c, double *o)
+{
+    static const float L[32] = {                       /* the light of 4, 12, 20 ... 252 */
+        0.001214, 0.003677, 0.006995, 0.011612, 0.017642, 0.025187, 0.034340, 0.045186,
+        0.057805, 0.072272, 0.088656, 0.107023, 0.127438, 0.149960, 0.174647, 0.201556,
+        0.230740, 0.262251, 0.296138, 0.332452, 0.371238, 0.412543, 0.456411, 0.502886,
+        0.552011, 0.603827, 0.658375, 0.715694, 0.775822, 0.838799, 0.904661, 0.973445 };
+    double r = L[(c >> 19) & 31], g = L[(c >> 11) & 31], b = L[(c >> 3) & 31];
+    double l = cbrt17(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = cbrt17(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b),
+           s = cbrt17(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+}
+static int look17(DWORD c, const DWORD *rgb, int n)
+{
+    int i, b = 0, grey = span17(c) < 32; double p[3], q[3], d, best = 1e9;
+    lab17(c, p);
+    for (i = 0; i < n; i++) {
+        if (grey && span17(rgb[i]) > 8) continue;
+        lab17(rgb[i], q);
+        d = (p[0] - q[0]) * (p[0] - q[0]) + 3 * ((p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]));
         if (d < best) { best = d; b = i; }
     }
-    return g_few.val[b];
+    return b;
 }
+static BYTE near17(DWORD c) { return g_few.val[look17(c, g_few.rgb, g_few.n)]; }
 #define NONE17 0x5A                                    /* (no stored value of a fixed colour) */
 static BYTE few1_17(DWORD c)
 {
@@ -279,9 +316,9 @@ static BYTE few1_17(DWORD c)
 static void fewto17(const DWORD *s, BYTE *o, int w)    /* 32-bit pixels -> stored bytes */
 {
     DWORD last = ~s[0]; BYTE v = 0; int x;
-    if (g_few.bpp == 8) { for (x = 0; x < w; x++) { if (s[x] != last) { last = s[x]; v = few1_17((last & 0xFFFFFFUL) == KEYCOL17 ? STANDCOL17 : last); } o[x] = v; } return; }
+    if (g_few.bpp == 8) { for (x = 0; x < w; x++) { if (s[x] != last) { last = s[x]; v = few1_17(ISKEY17(last) ? STANDCOL17 : last); } o[x] = v; } return; }
     for (x = 0; x < w; x++) {
-        if (s[x] != last) { last = s[x]; v = few1_17((last & 0xFFFFFFUL) == KEYCOL17 ? STANDCOL17 : last); }
+        if (s[x] != last) { last = s[x]; v = few1_17(ISKEY17(last) ? STANDCOL17 : last); }
         if (x & 1) o[x >> 1] |= v; else o[x >> 1] = (BYTE)(v << 4);
     }
 }
@@ -334,7 +371,8 @@ static int defpal17(HDC dc) { return g_few.bpp == 4 || !dc || GetCurrentObject(d
  * display's own format with the display's colours (MSDN's "compatible DIB",
  * which Office 2007's windows are drawn with).  They are drawn on in place as
  * the deeper ones are; a colour becomes the nearest of the section's, the first
- * where several are as near. */
+ * where several are as near - or, for one of 16 colours on a display of 16, the
+ * one that looks most alike, as everywhere on such a display (look17). */
 static const RGBQUAD *ct17(const RX17_DIB *d) { return (const RGBQUAD *)((const BYTE *)d->bi + d->bi->bmiHeader.biSize); }
 static int nct17(const RX17_DIB *d) { int n = (int)((d->bisz - d->bi->bmiHeader.biSize) / sizeof(RGBQUAD)); return n > 256 ? 256 : n; }
 #define NIB17(p, x) ((x) & 1 ? (p)[(x) >> 1] & 15 : (p)[(x) >> 1] >> 4)
@@ -345,18 +383,21 @@ static void setidx17(BYTE *p, int bpp, int x, BYTE v)
     else if (x & 1) p[x >> 1] = (BYTE)((p[x >> 1] & 0xF0) | (v & 15));
     else p[x >> 1] = (BYTE)((p[x >> 1] & 0x0F) | (v << 4));
 }
-static struct { RGBQUAD q[256]; int n; DWORD key[2048]; BYTE v[2048]; } g_tab;     /* the colours neari17 looks among, and what it found */
+static struct { RGBQUAD q[256]; int n, look; DWORD key[2048], rgb[16]; BYTE v[2048]; } g_tab;       /* the colours neari17 looks among, and what it found */
 static void tab17(const RX17_DIB *d)
 {
-    int n = nct17(d);
+    int n = nct17(d), i;
     if (n == g_tab.n && !memcmp(g_tab.q, ct17(d), (size_t)n * sizeof(RGBQUAD))) return;
     memcpy(g_tab.q, ct17(d), (size_t)n * sizeof(RGBQUAD)); g_tab.n = n; memset(g_tab.key, 0xFF, sizeof g_tab.key);
+    g_tab.look = d->bpp == 4 && n == 16 && g_few.state > 0 && g_few.bpp == 4 && !GetEnvironmentVariableA("REX_TEST_NODIBSEC", NULL, 0);     /* (a test compares with GDI's colours) */
+    for (i = 0; i < 16 && i < n; i++) g_tab.rgb[i] = ((DWORD)g_tab.q[i].rgbRed << 16) | ((DWORD)g_tab.q[i].rgbGreen << 8) | g_tab.q[i].rgbBlue;
 }
 static BYTE neari17(DWORD c)
 {
     DWORD h = (c ^ (c >> 5) ^ (c >> 13)) & 2047; int i, b = 0; long t, best = 0x7FFFFFFFL, r, g, l;
     c &= 0xFFFFFFUL;
     if (g_tab.key[h] == c) return g_tab.v[h];
+    if (g_tab.look) { g_tab.key[h] = c; return g_tab.v[h] = (BYTE)look17((c & 0x00F8F8F8UL) | 0x00040404UL, g_tab.rgb, 16); }
     r = (long)(c >> 16); g = (long)((c >> 8) & 255); l = (long)(c & 255);
     for (i = 0; i < g_tab.n && best; i++) {
         long x = r - g_tab.q[i].rgbRed, y = g - g_tab.q[i].rgbGreen, z = l - g_tab.q[i].rgbBlue;
@@ -528,15 +569,14 @@ int rexsh_dib_emul(void) { return host_cds17() == NULL; }
 int rexsh_few_dc(HDC dc) { int r; if (host_cds17()) return 0; lock17(); r = fewfmt17() && defpal17(dc); unlock17(); return r; }
 
 /* GDI+ fills the memory DC it hands out for a bitmap with an alpha channel
- * (GdipGetDC) with the colour 0x0C0B0D and takes every pixel that still has
- * it afterwards for "not drawn on".  A display of 256 colours or less makes
+ * (GdipGetDC) with the colour 0x0C0B0D - Wine's from 11.0 on 0x0D0B0C - and
+ * takes every pixel that still has it afterwards for "not drawn on".  A display of 256 colours or less makes
  * black of it, and black drawn over black cannot be told from nothing drawn
  * (measured on NT 3.1 with 16 colours: Windows Forms' check marks, radio
  * buttons and arrows, all drawn in black with DrawFrameControl, were not
  * there).  In the bitmap such a pixel is therefore dark magenta, a colour
  * controls are not drawn in; the program's own pixel keeps its value until
  * something else is drawn there. */
-#define KEY17   KEYCOL17
 #define STAND17 STANDCOL17
 static int fewcolours17(void)
 {
@@ -547,7 +587,7 @@ static int fewcolours17(void)
 static int haskey17(const RX17_DIB *d, int y)
 {
     const DWORD *p = (const DWORD *)row17(d, d->bits, y); int x;
-    for (x = 0; x < d->w; x++) if (p[x] == KEY17) return 1;
+    for (x = 0; x < d->w; x++) if (ISKEY17(p[x])) return 1;
     return 0;
 }
 
@@ -620,7 +660,7 @@ static void sync17(RX17_DIB *d)
                         for (k = 0; k < c; k++) {
                             DWORD *q = (DWORD *)(line + (DWORD)k * d->stride); int x;
                             memcpy(q, row17(d, d->bits, y - 1 - done - k), d->stride);
-                            if (key) for (x = 0; x < d->w; x++) if (q[x] == KEY17) q[x] = STAND17;
+                            if (key) for (x = 0; x < d->w; x++) if (ISKEY17(q[x])) q[x] = STAND17;
                         }
                         r_SetDIBits(sc, d->bm, SCAN(d, y - 1 - done), (UINT)c, line, bh, DIB_RGB_COLORS);
                         done += c;
