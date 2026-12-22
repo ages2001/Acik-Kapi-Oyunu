@@ -428,7 +428,7 @@ void rx_prepare(RXDEV *d)
 }
 /* a draw call: vertices from the streams (up NULL) or from the program's memory */
 /* REX_TRACE: where the time goes, a line every five seconds */
-static struct { DWORD since, frames, calls, prims; double draw, show, wait; } g_st;
+static struct { DWORD since, frames, calls, prims, vs, ps; double draw, show, wait; } g_st;
 static void stats(void)
 {
     DWORD t = GetTickCount(); int k;
@@ -436,7 +436,7 @@ static void stats(void)
     if (!g_st.since) g_st.since = t;
     if (t - g_st.since < 5000) return;
     k = (int)g_st.frames;
-    rx_log("%d frames in %lu ms; per frame: %d ms drawing (%lu calls, %lu primitives), %d ms showing, %d ms waiting", k, t - g_st.since, (int)(g_st.draw / k), g_st.calls / k, g_st.prims / k, (int)(g_st.show / k), (int)(g_st.wait / k));
+    rx_log("%d frames in %lu ms; per frame: %d ms drawing (%lu calls, %lu of them by vertex and %lu by pixel shaders, %lu primitives), %d ms showing, %d ms waiting", k, t - g_st.since, (int)(g_st.draw / k), g_st.calls / k, g_st.vs / k, g_st.ps / k, g_st.prims / k, (int)(g_st.show / k), (int)(g_st.wait / k));
     memset(&g_st, 0, sizeof g_st); g_st.since = t;
 }
 
@@ -491,7 +491,7 @@ HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int i
     }
     if (rx_recording) rx_rec_draw(d, prim, count, &s, idx, isz, basev, start);
     h = rx_draw(d, prim, count, &s, idx, isz, basev, start, nv);
-    if (rx_tracing) { g_st.draw += rx_now() - t0; g_st.calls++; g_st.prims += count; }
+    if (rx_tracing) { g_st.draw += rx_now() - t0; g_st.calls++; g_st.prims += count; if (d->s.vs) g_st.vs++; if (d->s.ps) g_st.ps++; }
     d->rt->l->dirty = 1;
     return h;
 }
