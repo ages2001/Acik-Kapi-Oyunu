@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "shimhost.h"
 
 static FARPROC k163(const char *dll, const char *fn) { HMODULE m = GetModuleHandleA(dll); return m ? GetProcAddress(m, fn) : NULL; }
 static BOOL bad163(DWORD e) { SetLastError(e); return FALSE; }
