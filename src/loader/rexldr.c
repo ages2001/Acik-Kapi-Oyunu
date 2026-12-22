@@ -2714,6 +2714,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
 launch:
     if (inplace) rex_strlcpy(twin, target, MAX_PATH);
+    {   /* Program Manager's File / Run makes the started program's folder the
+         * current one.  That was REXLDR's own, where no program expects to be
+         * (measured on NT 3.1: a game that starts "./GameModule.elb" ended at
+         * once, another one did not find its settings).  A folder somebody
+         * chose - a shortcut's, a command prompt's - stays. */
+        char cur[MAX_PATH], own[MAX_PATH]; int k;
+        rex_strlcpy(own, instdir, MAX_PATH); k = lstrlenA(own); if (k > 3 && own[k - 1] == '\\') own[k - 1] = 0;
+        if (inplace && !nested && GetCurrentDirectoryA(MAX_PATH, cur) && !lstrcmpiA(cur, own) && targdir[0] && lstrcmpiA(targdir, own)) {
+            SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
+        }
+    }
     if (!nested) { com_servers(instdir); type_libs(instdir); }
     rexg_end();
     /* the programs this one starts, and the DLLs it loads at run time, are

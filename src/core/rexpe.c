@@ -207,6 +207,35 @@ static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
     return REXPE_OK;
 }
 static int pe_open(const char *path, PEV *v, char *err, int es) { return pe_open2(path, v, err, es, 0); }
+/* A new section needs 40 bytes behind the section table.  In a DLL whose first
+ * section follows right there (binkw32.dll of 2005: 13 sections, 16 bytes
+ * free) everything behind the header moves up by one unit of the file's
+ * alignment.  In memory nothing changes: the header has a page of its own,
+ * and it may fill it.  Not where data follows the last section - who put it
+ * there may look for it at a fixed place.  1: there is room (now). */
+static int pe_grow(PEV *v)
+{
+    u32 a = v->filealign ? v->filealign : 0x200, h = v->sizeofheaders, lo = 0xFFFFFFFFUL, end = 0; int i; DDIR *g;
+    if (v->headers_end + sizeof(SECH) <= h) return 1;
+    for (i = 0; i < v->nsec; i++) {
+        u32 e = v->sec[i].PointerToRawData + v->sec[i].SizeOfRawData;
+        if (v->sec[i].VirtualAddress < lo) lo = v->sec[i].VirtualAddress;
+        if (v->sec[i].SizeOfRawData && v->sec[i].PointerToRawData < h) return 0;
+        if (v->sec[i].SizeOfRawData && e > end) end = e;
+    }
+    if (a > PE_ROOM || h + a > lo || h > (u32)v->size || v->lf || v->mem != v->size || (u32)v->size > alignup(end, a) || v->headers_end + sizeof(SECH) > h + a) return 0;
+    g = v->nrva > 6 ? &v->dd[6] : NULL;                               /* the debug directory names places in the file */
+    if (g && g->VirtualAddress && g->Size) {
+        long o = -1; for (i = 0; i < v->nsec; i++) if (g->VirtualAddress >= v->sec[i].VirtualAddress && g->VirtualAddress + g->Size <= v->sec[i].VirtualAddress + v->sec[i].SizeOfRawData) o = (long)(v->sec[i].PointerToRawData + g->VirtualAddress - v->sec[i].VirtualAddress);
+        if (o >= 0 && o + (long)g->Size <= v->size) for (i = 0; (u32)(i + 1) * 28 <= g->Size; i++) { u32 *q = (u32 *)(v->base + o + i * 28 + 24); if (*q >= h) *q += a; }
+    }
+    memmove(v->base + h + a, v->base + h, (size_t)v->size - h); memset(v->base + h, 0, a);
+    for (i = 0; i < v->nsec; i++) if (v->sec[i].PointerToRawData >= h) v->sec[i].PointerToRawData += a;
+    if (v->fh->PointerToSymbolTable >= h) v->fh->PointerToSymbolTable += a;
+    if (v->nrva > 4 && v->dd[4].VirtualAddress >= h) v->dd[4].VirtualAddress += a;       /* (a place in the file as well) */
+    *(u32 *)(v->opt + 60) = v->sizeofheaders = h + a; v->size += (long)a; v->mem += (long)a;
+    return 1;
+}
 /* lazy: read section i's file data now (a failed read leaves zeros) */
 static void pe_load(PEV *v, int i)
 {
@@ -918,6 +947,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     memset(preskip, 0, sizeof preskip);
     rc = pe_open(infile, &v, err, errsz);
     if (rc != REXPE_OK) return rc;
+    pe_grow(&v);
     if (g_newbase) pe_move(&v, g_newbase);           /* (one that cannot be moved stays where it is) */
     tsz = v.is64 ? 8u : 4u;
     impdir_rva = v.dd[DDIR_IMPORT].VirtualAddress;
@@ -1424,6 +1454,7 @@ int rexpe_redirect_dll(const char *infile, const char *outfile,
 
     rc = pe_open(infile, &v, err, errsz);
     if (rc != REXPE_OK) return rc;
+    pe_grow(&v);
     if (!v.dd[DDIR_IMPORT].VirtualAddress) { pe_close(&v); return REXPE_ERR_NOIMPORT; }
     impoff = rva2off(&v, v.dd[DDIR_IMPORT].VirtualAddress);
     if (impoff < 0) { pe_close(&v); return REXPE_ERR_FORMAT; }
