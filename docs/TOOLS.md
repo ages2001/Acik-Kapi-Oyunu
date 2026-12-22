@@ -225,6 +225,22 @@ program on the DOS-based systems.
 | `IPTEST.EXE OUT [DLL]` | the file named | the IP Helper answers (GetAdaptersAddresses with prefixes and gateways, GetAdaptersInfo, GetNetworkParams, GetIpAddrTable, GetBestInterface, GetBestRoute2, LUID names), GetComputerNameExW for every type, an NS_NLA lookup (WSAEFAULT sizing, records), NotifyAddrChange and CancelIPChangeNotify, from the DLL named or the system, and the registry values REXSHIM reads them from |
 | `AUTEST.EXE OUT [DLL] [SECONDS]` | the file named | Core Audio through CoCreateInstance of the DLL named (REXSHIM) or OLE32: the render and capture endpoints with ids and names; on the default ones the mix format, the device period, an event-driven shared stream (a 440 Hz tone for the seconds given, default 2; then capture) with the events, padding and clock position every half second |
 | `DWTEST.EXE [OUT [TEXT [FAMILY [DLL]]]]` | the file named | DirectWrite: load, factory, system font families, glyph indices and metrics of TEXT, the rasterised coverage as character art (see `docs/DIRECTWRITE.md`) |
+| `BFTEST.EXE [OUT]` | the file named | pictures with colour masks (`BI_BITFIELDS`): `SetDIBits`, `SetDIBitsToDevice`, `StretchDIBits`, `CreateDIBitmap`, `GetDIBits` and DIB sections of nine formats, each pixel compared; alone: what the system does (NT 3.1: 10 of 49), through REXLDR: with REXSHIM (157 of 157) |
+| `NSPTEST.EXE [OUT]` | the file named | the shell's namespace through `IShellFolder`: the desktop, My Computer, drives and a folder - enumeration, names, attributes, icons, details, streams, comparison |
+| `V6TEST.EXE OUT` | the file named | IPv6 sockets on one computer: dual-stack and IPv6-only listeners, datagrams, `AcceptEx` / `ConnectEx`, addresses as text, the errors without a network |
+
+## Java tests (src/test/java)
+
+Compiled for the oldest Java that knows what they use; every one is also run
+under Wine for comparison (`docs/EXAMPLE-JAVA.md` has the results).
+
+| Class | Level | What it does |
+|---|---|---|
+| `JCON1 [OUT [PART]]` | 1.1 | 38 checks of a console program: files with long names, times, text and character sets, threads, processes, sockets, datagrams, reflection, garbage collection |
+| `JCON2 [OUT]` | 1.4 | 20 checks: channels and mapped files, regular expressions, preferences, sound, images, XML, cryptography |
+| `JCON3 [OUT [PART]]` | 7 | 17 checks: concurrency, `java.nio.file` with attributes, watched folders, asynchronous channels, processes with redirected files |
+| `JWIN1` | 1.1 | AWT: menus, every control, a canvas, file dialogs, clipboard, printing, a modal dialog, the list of fonts |
+| `JWIN2 [LOOK [TAB]]` | 1.2 | Swing in the look named (`metal`, `windows`, `motif`, `nimbus`): controls, table and tree, text, Java 2D picture, file and colour chooser, message boxes |
 
 Run them on NT 4.0 or Windows 95 to check REXSHIM against the real thing, on
 NT 3.x to see what the system does with calls it does not know.
