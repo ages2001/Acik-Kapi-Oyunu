@@ -483,6 +483,7 @@ static int rexh_wndproc(const char *fn)
            !rexl_ncmp(fn, "GetClassInfoW") || !rexl_ncmp(fn, "GetClassInfoA") ||
            !rexl_ncmp(fn, "GetClassInfoExW") || !rexl_ncmp(fn, "GetClassInfoExA") ||
            !rexl_ncmp(fn, "UnregisterClassW") || !rexl_ncmp(fn, "UnregisterClassA") ||
+           !rexl_ncmp(fn, "CallWindowProcW") || !rexl_ncmp(fn, "CallWindowProcA") ||
            !rexl_ncmp(fn, "DefWindowProcW") || !rexl_ncmp(fn, "DefWindowProcA");
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
@@ -626,6 +627,7 @@ static int rexh_menu(const char *fn)
            !rexl_ncmp(fn, "SetMenuItemInfoW") || !rexl_ncmp(fn, "SetMenuItemInfoA") ||
            !rexl_ncmp(fn, "GetMenuStringW") || !rexl_ncmp(fn, "GetMenuStringA") || !rexl_ncmp(fn, "GetMenuState") ||
            !rexl_ncmp(fn, "CheckMenuItem") || !rexl_ncmp(fn, "EnableMenuItem") ||
+           !rexl_ncmp(fn, "SetMenu") ||                                                              /* shimapi154.c */
            !rexl_ncmp(fn, "TrackPopupMenu") || !rexl_ncmp(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }
 /* Windows NT 3.1 keeps 8.3 names on FAT; REXSHIM keeps the long ones
@@ -748,6 +750,14 @@ static int rexh_prop(const char *fn)
     return !rexl_ncmp(fn, "GetPropW") || !rexl_ncmp(fn, "GetPropA") || !rexl_ncmp(fn, "SetPropW") || !rexl_ncmp(fn, "SetPropA") ||
            !rexl_ncmp(fn, "RemovePropW") || !rexl_ncmp(fn, "RemovePropA");
 }
+/* The Open and Save dialogs on Windows NT 3.x: the structure of later
+ * systems and the Explorer flags (shimapi155.c). */
+static int rexh_filedlg(const char *fn)
+{
+    DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    return !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
@@ -765,6 +775,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
     if (rexh_defsub(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
+    if (fn[0] != '#' && rexh_filedlg(fn)) return 1;
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
     if (fn[0] != '#' && rexh_metrics(fn)) return 1;
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;

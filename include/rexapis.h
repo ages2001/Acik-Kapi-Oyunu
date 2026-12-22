@@ -844,6 +844,12 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 116: RegConnectRegistry of this computer */
     "RegConnectRegistryA", "RegConnectRegistryW",
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
+    /* batch 153: names without A or W (SHELL32, USER32, AVIFIL32, ... export them for the A form; ReplaceFile is the W form) */
+    "DragQueryFile", "ExtractIconEx", "SHBrowseForFolder", "SHFileOperation", "SHGetFileInfo", "SHGetNewLinkInfo", "SHGetPathFromIDList", "ShellExecuteEx", "Shell_NotifyIcon", "BroadcastSystemMessage", "GetAltTabInfo", "GetWindowModuleFileName", "RealGetWindowClass", "lstrcpyn", "ReplaceFile", "PdhOpenQuery", "InstallHinfSection", "AVIBuildFilter", "AVIFileCreateStream", "AVIFileInfo", "AVIFileOpen", "AVISaveV", "AVIStreamInfo", "AVIStreamOpenFromFile", "EditStreamSetInfo", "EditStreamSetName", "GetOpenFileNamePreview", "CreatePropertySheetPage", "ImageList_LoadImage",
+    /* batch 154: owner-drawn menus on NT 3.x */
+    "SetMenu",
+    /* batch 80: WM_PAINT's DC through CallWindowProc on NT 3.x */
+    "CallWindowProcW", "CallWindowProcA",
     /* batch 112: RXSETUP.DLL (tools/mkrosdoor.py) */
     "DoesUserHavePrivilege", "IsUserAdmin", "SetupAddInstallSectionToDiskSpaceListA", "SetupAddInstallSectionToDiskSpaceListW",
     "SetupAddSectionToDiskSpaceListA", "SetupAddSectionToDiskSpaceListW", "SetupAddToDiskSpaceListA", "SetupAddToDiskSpaceListW",
@@ -901,6 +907,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 112 */
     /* batch 188: window properties named by a global atom on NT 3.x */
     "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
+    /* batch 155: Open and Save dialogs on NT 3.x */
+    "GetOpenFileNameW", "GetOpenFileNameA", "GetSaveFileNameW", "GetSaveFileNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

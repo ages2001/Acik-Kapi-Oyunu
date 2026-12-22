@@ -1829,7 +1829,9 @@ static HMODULE lfn_module(const char *n)
     m = GetModuleHandleA(b);
     return m && GetModuleFileNameA(m, f, MAX_PATH) && !lstrcmpiA(f, sp) ? m : NULL;
 }
-/* the command line with its program token in short form (in out) */
+/* the command line with its program token in short form (in out), and the
+ * long names among the arguments of a system program */
+static int lfn_args_a(const char *prog, const char *args, char *out, int cap);
 static int lfn_cmd_a(const char *cmd, char *out, int cap)
 {
     char tok[MAX_PATH * 2], sh[MAX_PATH * 2]; const char *p = cmd, *rest; int n = 0, q = 0;
@@ -1838,11 +1840,45 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
     if (*p == '"') { q = 1; p++; while (*p && *p != '"' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = *p == '"' ? p + 1 : p; }
     else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
     tok[n] = 0;
-    if (!n || !lfn_a(tok, sh)) return 0;
+    if (!n) return 0;
+    if (!lfn_a(tok, sh)) {
+        n = (int)(rest - cmd);
+        if (n + 1 >= cap || !lfn_args_a(tok, rest, out + n, cap - n)) return 0;
+        memcpy(out, cmd, (size_t)n);
+        return 1;
+    }
     if (lstrlenA(sh) + lstrlenA(rest) + 3 >= cap) return 0;
     if (q) { out[0] = '"'; lstrcpyA(out + 1, sh); lstrcatA(out, "\""); } else lstrcpyA(out, sh);
     lstrcatA(out, rest);
     return 1;
+}
+
+/* The arguments of one of the system's own programs (NOTEPAD, WRITE, ...)
+ * with the long names among them in short form: such a program does not run
+ * under RetroExtender and knows no long name (NT 3.1's FAT drives). */
+static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
+{
+    char exe[MAX_PATH], win[MAX_PATH], tok[MAX_PATH * 2], sh[MAX_PATH * 2]; int n, o = 0, changed = 0; const char *p = args; DWORD v = GetVersion();
+    if (!args || !args[0] || !prog || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    if (!child_exe_a(prog, NULL, exe) || n <= 0 || rexl_strnicmp(exe, win, n) || exe[n] != '\\') return 0;
+    while (*p) {
+        int q = *p == '"', k = 0; const char *b;
+        if (*p == ' ' || *p == '\t') { if (o >= cap - 1) return 0; out[o++] = *p++; continue; }
+        b = p; if (q) p++;
+        while (*p && (q ? *p != '"' : (*p != ' ' && *p != '\t'))) { if (k < MAX_PATH * 2 - 1) tok[k++] = *p; p++; }
+        if (q && *p == '"') p++;
+        tok[k] = 0;
+        if (has_dir_a(tok) && lfn_a(tok, sh)) {
+            if (o + lstrlenA(sh) + 1 >= cap) return 0;
+            lstrcpyA(out + o, sh); o += lstrlenA(sh); changed = 1;
+        } else { if (o + (int)(p - b) + 1 >= cap) return 0; memcpy(out + o, b, (size_t)(p - b)); o += (int)(p - b); }
+    }
+    out[o] = 0;
+    /* one long name with blanks, not quoted ("notepad C:\Program Files\X\readme.txt") */
+    if (!changed && args[0] != '"' && lfn_a(args, sh) && GetFileAttributesA(sh) != 0xFFFFFFFFUL && lstrlenA(sh) < cap) { lstrcpyA(out, sh); changed = 1; }
+    return changed;
 }
 
 /* A window of a program started from this one comes to the front on
@@ -2221,6 +2257,35 @@ static int norunas(void)
     DWORD v = GetVersion();
     return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;
 }
+/* the file, its folder and what a system program gets, in short form on NT
+ * 3.1's FAT drives: SHELL32 knows no long names (measured: IrfanView's setup
+ * could not start "C:\Program Files\IrfanView\i_view32.exe", error 123) */
+typedef struct { char f[MAX_PATH * 2], d[MAX_PATH * 2], p[2048]; } SHL_A;
+typedef struct { WCHAR f[MAX_PATH * 2], d[MAX_PATH * 2], p[2048]; } SHL_W;
+static void shl_a(SHL_A *b, LPCSTR *file, LPCSTR *dir, LPCSTR *params)
+{
+    LPCSTR prog = *file;
+    if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p;
+    if (*file && lfn_a(*file, b->f)) *file = b->f;
+    if (*dir && lfn_a(*dir, b->d)) *dir = b->d;
+}
+static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
+{
+    SHL_A *a; char f[MAX_PATH * 2], d[MAX_PATH * 2], *p; LPCSTR pf = NULL, pd = NULL, pp = NULL; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return;
+    a = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *a); p = (char *)HeapAlloc(GetProcessHeap(), 0, 4096);
+    if (a && p) {
+        if (*file && WideCharToMultiByte(CP_ACP, 0, *file, -1, f, sizeof f, NULL, NULL)) pf = f;
+        if (*dir && WideCharToMultiByte(CP_ACP, 0, *dir, -1, d, sizeof d, NULL, NULL)) pd = d;
+        if (*params && WideCharToMultiByte(CP_ACP, 0, *params, -1, p, 4096, NULL, NULL)) pp = p;
+        shl_a(a, &pf, &pd, &pp);
+        if (pf == a->f && MultiByteToWideChar(CP_ACP, 0, a->f, -1, b->f, MAX_PATH * 2)) *file = b->f;
+        if (pd == a->d && MultiByteToWideChar(CP_ACP, 0, a->d, -1, b->d, MAX_PATH * 2)) *dir = b->d;
+        if (pp == a->p && MultiByteToWideChar(CP_ACP, 0, a->p, -1, b->p, 2048)) *params = b->p;
+    }
+    if (a) HeapFree(GetProcessHeap(), 0, a);
+    if (p) HeapFree(GetProcessHeap(), 0, p);
+}
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
@@ -2228,6 +2293,17 @@ BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
     if (e && e->cb >= sizeof *e && e->verb && !lstrcmpiW(e->verb, L"runas") && norunas()) e->verb = NULL;
     if (e && e->cb >= sizeof *e) follow_shell_w(e->verb, e->file, e->dir);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if (e && e->cb >= sizeof *e) {
+        SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
+        if (b) {
+            LPCWSTR f = e->file, d = e->dir, p = e->params; BOOL r;
+            shl_w(b, &e->file, &e->dir, &e->params);
+            r = real(e);
+            e->file = f; e->dir = d; e->params = p;
+            { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
+            return r;
+        }
+    }
     return real(e);
 }
 BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
@@ -2237,6 +2313,17 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
     if (e && e->cb >= sizeof *e && e->verb && !lstrcmpiA(e->verb, "runas") && norunas()) e->verb = NULL;
     if (e && e->cb >= sizeof *e) follow_shell_a(e->verb, e->file, e->dir);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    if (e && e->cb >= sizeof *e) {
+        SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
+        if (b) {
+            LPCSTR f = e->file, d = e->dir, p = e->params; BOOL r;
+            shl_a(b, &e->file, &e->dir, &e->params);
+            r = real(e);
+            e->file = f; e->dir = d; e->params = p;
+            { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
+            return r;
+        }
+    }
     return real(e);
 }
 HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR params, LPCWSTR dir, INT show)
@@ -2247,7 +2334,11 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
     follow_shell_w(verb, file, dir);
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     {
-        HINSTANCE r = real(h, verb, file, params, dir, show);
+        SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); LPCWSTR f0 = file; HINSTANCE r;
+        if (b) shl_w(b, &file, &dir, &params);
+        r = real(h, verb, file, params, dir, show);
+        file = f0;
+        if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
         if ((INT_PTR)r <= 32) {
             char a[MAX_PATH]; a[0] = 0;
             if (file) WideCharToMultiByte(CP_ACP, 0, file, -1, a, MAX_PATH, NULL, NULL);
@@ -2263,7 +2354,13 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
     if (verb && !lstrcmpiA(verb, "runas") && norunas()) verb = NULL;
     follow_shell_a(verb, file, dir);
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
-    return real(h, verb, file, params, dir, show);
+    {
+        SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); HINSTANCE r;
+        if (b) shl_a(b, &file, &dir, &params);
+        r = real(h, verb, file, params, dir, show);
+        if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
+        return r;
+    }
 }
 BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
