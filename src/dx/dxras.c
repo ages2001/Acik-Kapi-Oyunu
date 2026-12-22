@@ -236,7 +236,8 @@ static CP comb(RXRS *r, int op, CP Z0, CP A, CP B, CP cur, CP tx, CP dif, DWORD 
             if (k1 == 0xFFFFFFFFUL) return A;
             if (kr == CH(k1, 8) && kr == (k1 & 0xFF)) {
                 kr++;
-                if (kr == ka) for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = MULRB(a, kr) | (((a >> 8) & RB) * kr & 0xFF00FF00UL); }
+                if (kr == 256) for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = (a & 0xFFFFFFUL) | (((a >> 24) * ka << 16) & 0xFF000000UL); }      /* faded only */
+                else if (kr == ka) for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = MULRB(a, kr) | (((a >> 8) & RB) * kr & 0xFF00FF00UL); }
                 else for (i = 0; i < n; i++) { DWORD a = A[i]; o[i] = MULRB(a, kr) | (((a & 0xFF00) * kr >> 8) & 0xFF00) | (((a >> 24) * ka << 16) & 0xFF000000UL); }
                 return o;
             }
@@ -801,6 +802,12 @@ void rx_ras_begin(RXRS *r)
     if (r->blend) {
         if (sb == 12) { sb = r->sb = 5; db = r->db = 6; } else if (sb == 13) { sb = r->sb = 6; db = r->db = 5; }
         if (r->rtnoa) r->bopa = 0;
+        /* The alpha of the target is not written: how it would be blended does
+         * not count, and "source over" is the loop that keeps the old one.
+         * (Minecraft's title draws its background 64 times that way; pixel by
+         * pixel through bop() that was most of a minute for one picture on
+         * NT 3.1 in QEMU.) */
+        if (r->cwm == 0xFFFFFFUL && r->bop == 1 && sb == 5 && db == 6) { r->sba = 1; r->dba = 2; r->bopa = 1; r->cwm = 0xFFFFFFFFUL; }
         if (r->bopa == 1 && r->bop == 1 && r->cwm == 0xFFFFFFFFUL && sb == 5 && db == 6 && ((r->sba == 2 && (r->dba == 1 || r->dba == 6)) || (r->sba == 1 && r->dba == 2))) r->blend = 10;
         else if (r->bopa || r->bop != 1 || r->cwm != 0xFFFFFFFFUL) r->blend = 9;
         else if (sb == 5 && db == 6) r->blend = 1; else if (sb == 2 && db == 2) r->blend = 2; else if (sb == 5 && db == 2) r->blend = 3;
