@@ -3336,6 +3336,8 @@ LZStart                                  rex_LZStart
 LZDone                                   rex_LZDone
 RtlIsTextUnicode                         rex_RtlIsTextUnicode
 I_ScPnPGetServiceName                    rex_I_ScPnPGetServiceName
+# shimapi26.c: NULL pointers in GetDiskFreeSpace
+GetDiskFreeSpaceA                        rex_GetDiskFreeSpaceA
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

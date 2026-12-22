@@ -318,8 +318,13 @@ REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
     { PA(a, s); NA(b, d); return MoveFileA(a_, b_); }
 }
 REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { BOOL r; PA(a, s); NA(b, d); r = CopyFileA(a_, b_, fail); MADE26A(r, b_); return r; }
+/* NT 3.x stores through every pointer; later systems take NULL for a number
+ * the caller does not want (measured on NT 3.1: BOOTICE 1.3.4 died in
+ * GetDiskFreeSpaceA before its window) */
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
-{ PW(b, r); return GetDiskFreeSpaceW(b_, spc, bps, fc, tc); }
+{ DWORD x; PW(b, r); return GetDiskFreeSpaceW(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
+REXAPI BOOL WINAPI rex_GetDiskFreeSpaceA(LPCSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
+{ DWORD x; PA(b, r); return GetDiskFreeSpaceA(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
 { PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
 REXAPI UINT WINAPI rex_GetDriveTypeW(LPCWSTR r) { PW(b, r); return GetDriveTypeW(b_); }
@@ -377,7 +382,7 @@ static const char *const NAMES26[] = {
     "RemoveDirectoryW", "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW",
     "GetFileAttributesA", "SetFileAttributesW", "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA",
     "MoveFileW", "MoveFileA", "MoveFileExW", "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW",
-    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+    "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
     /* long names on NT 3.1's FAT (shimapi90.c) */
     "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA"
 };
