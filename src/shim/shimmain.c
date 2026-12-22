@@ -3,8 +3,8 @@
  * by ages2001
  *
  * REXSHIM is a passive implementation library: it holds no global state of its
- * own beyond lazily-initialised synchronisation primitives, so DllMain only
- * disables per-thread notifications for speed and, on hosts older than
+ * own beyond lazily-initialised synchronisation primitives; DllMain sees to the
+ * end of threads (fibre-local storage, shimapi208.c) and, on hosts older than
  * Windows 2000, makes the fonts of the package's REXFONTS folder available
  * while the program runs (shimapi27.c).
  */
@@ -19,16 +19,20 @@ void rexsh_fonts_detach(void);
 void rexsh_start_init(void);  /* shimapi24.c: process start time for GetProcessTimes on 9x */
 void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their maker */
 void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
+void rexsh_fls_thread(void);  /* shimapi208.c: what a thread kept in fibre-local storage goes to its callbacks */
+void rexsh_desc_thread(void); /* ... and its name */
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
-        rexl_disable_thread_calls(inst);
         rexsh_apt_init();
         rexsh_rng_init();
         rexsh_start_init();
         rexsh_fonts_attach(inst);
+    } else if (reason == DLL_THREAD_DETACH) {
+        rexsh_fls_thread();
+        rexsh_desc_thread();
     } else if (reason == DLL_PROCESS_DETACH) {
         rexsh_job_exit();
         rexsh_tray_exit();

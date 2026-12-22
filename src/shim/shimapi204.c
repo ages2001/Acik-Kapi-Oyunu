@@ -250,23 +250,38 @@ REXAPI HRESULT WINAPI rex_WindowsInspectString(UINT_PTR str, USHORT machine, RD2
     *n = h.len; *at = (UINT_PTR)h.s;
     return S_OK;
 }
-/* as part of a remote call: a length and the characters, like a BSTR */
+/* As an argument of a call to another apartment: inside the process (context 3,
+ * MSHCTX_INPROC) the string itself with one more reference, else its bytes; at
+ * a multiple of eight, a mark in front.  (The layouts Wine's conformance test
+ * combase:string expects of Windows.) */
+#define ALIGN204(p) (((p) + 7) & ~(ULONG_PTR)7)
+#define MARK204 (sizeof(void *) == 8 ? 0x50746457UL : 0x48746457UL)                  /* WDT_INPROC64_CALL, WDT_INPROC_CALL */
+typedef struct { ULONG mark; PVOID str; } HWI204; typedef struct { ULONG mark, cb; WCHAR s[1]; } HWL204;
 REXAPI ULONG WINAPI rex_HSTRING_UserSize(ULONG *f, ULONG at, PVOID *str)
-{ (void)f; at = (at + 3) & ~3UL; return at + 12 + (rex_WindowsGetStringLen(*str) * 2 + 3 & ~3UL); }
+{
+    at = (ULONG)ALIGN204((ULONG_PTR)at);
+    return at + ((*f & 0xFFFF) == 3 ? sizeof(HWI204) : 8 + rex_WindowsGetStringLen(*str) * sizeof(WCHAR));
+}
 REXAPI BYTE *WINAPI rex_HSTRING_UserMarshal(ULONG *f, BYTE *p, PVOID *str)
 {
-    UINT n; LPCWSTR s = rex_WindowsGetStringRawBuffer(*str, &n); ULONG *w;
-    (void)f; p = (BYTE *)(((ULONG_PTR)p + 3) & ~(ULONG_PTR)3); w = (ULONG *)p;
-    w[0] = n; w[1] = *str ? n * 2 : 0xFFFFFFFFUL; w[2] = n; memcpy(w + 3, s, n * sizeof(WCHAR));
-    return p + 12 + ((n * 2 + 3) & ~3U);
+    UINT n; LPCWSTR s;
+    p = (BYTE *)ALIGN204((ULONG_PTR)p);
+    if ((*f & 0xFFFF) == 3) {
+        HWI204 *w = (HWI204 *)p;
+        w->mark = MARK204; w->str = NULL; rex_WindowsDuplicateString(*str, &w->str);
+        return p + sizeof *w;
+    }
+    s = rex_WindowsGetStringRawBuffer(*str, &n);
+    ((HWL204 *)p)->mark = MARK204; ((HWL204 *)p)->cb = n * sizeof(WCHAR); memcpy(((HWL204 *)p)->s, s, n * sizeof(WCHAR));
+    return p + 8 + n * sizeof(WCHAR);
 }
 REXAPI BYTE *WINAPI rex_HSTRING_UserUnmarshal(ULONG *f, BYTE *p, PVOID *str)
 {
-    ULONG *w; UINT n;
-    (void)f; p = (BYTE *)(((ULONG_PTR)p + 3) & ~(ULONG_PTR)3); w = (ULONG *)p; n = w[0];
+    p = (BYTE *)ALIGN204((ULONG_PTR)p);
     rex_WindowsDeleteString(*str); *str = NULL;
-    if (w[1] != 0xFFFFFFFFUL) rex_WindowsCreateString((LPCWSTR)(w + 3), n, str);
-    return p + 12 + ((n * 2 + 3) & ~3U);
+    if ((*f & 0xFFFF) == 3) { *str = ((HWI204 *)p)->str; return p + sizeof(HWI204); }
+    if (((HWL204 *)p)->cb) rex_WindowsCreateString(((HWL204 *)p)->s, ((HWL204 *)p)->cb / sizeof(WCHAR), str);
+    return p + 8 + ((HWL204 *)p)->cb;
 }
 REXAPI void WINAPI rex_HSTRING_UserFree(ULONG *f, PVOID *str) { (void)f; rex_WindowsDeleteString(*str); *str = NULL; }
 
@@ -496,10 +511,14 @@ static void couninit204(void)
     typedef void (WINAPI *P)(void); P f = sys204("OLE32.DLL", "CoInitializeEx") ? (P)sys204("OLE32.DLL", "CoUninitialize") : NULL;
     if (f) f(); else rex_CoUninitialize();
 }
+static int g_mta204;                                     /* there was a multithreaded apartment: threads without one of their own belong to it */
 REXAPI HRESULT WINAPI rex_RoInitialize(int type)
 {
+    HRESULT hr;
     if (type != 0 && type != 1) return E204_INVALID;
-    return coinit204(type == 1 ? 0 : 2 | 4);             /* multithreaded; else a single-threaded one without the old DDE */
+    hr = coinit204(type == 1 ? 0 : 2 | 4);               /* multithreaded; else a single-threaded one without the old DDE */
+    if (type == 1 && SUCCEEDED(hr)) g_mta204 = 1;
+    return hr;
 }
 REXAPI void WINAPI rex_RoUninitialize(void) { couninit204(); }
 /* keeping the multithreaded apartment: a thread of its own sits in it, the
@@ -525,7 +544,7 @@ REXAPI HRESULT WINAPI rex_CoIncrementMTAUsage(PVOID *cookie)
     if (t) { WaitForSingleObject(m.ready, INFINITE); CloseHandle(t); }
     if (m.ready) CloseHandle(m.ready);
     if (FAILED(m.hr)) { if (m.stop) CloseHandle(m.stop); return m.hr; }
-    *cookie = (PVOID)m.stop;
+    *cookie = (PVOID)m.stop; g_mta204 = 1;
     return S_OK;
 }
 REXAPI HRESULT WINAPI rex_CoDecrementMTAUsage(PVOID cookie) { if (!cookie) return E204_INVALID; return SetEvent((HANDLE)cookie) ? S_OK : E204_INVALID; }
@@ -616,6 +635,9 @@ REXAPI HRESULT WINAPI rex_RoGetActivationFactory(PVOID name, const GUID *iid, PV
     if (!iid || !out) return E204_INVALID;
     *out = NULL;
     if (rex_WindowsIsStringEmpty(name)) return E204_NOCLASS;
+    {   ULONGLONG id;
+        if (!g_mta204 && FAILED(apt204(&id))) return (HRESULT)0x800401F0L;           /* CO_E_NOTINITIALIZED */
+    }
     rexl_cs_once(&g_eini, &g_ecs); EnterCriticalSection(&g_ecs);
     for (r = g_rf; r; r = r->next) if (samestr204(r->name, name)) { get = r->get; break; }
     LeaveCriticalSection(&g_ecs);

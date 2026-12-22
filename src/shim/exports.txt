@@ -3874,6 +3874,21 @@ FindNextStreamW                          rex_FindNextStreamW
 FindFirstFileNameW                       rex_FindFirstFileNameW
 FindNextFileNameW                        rex_FindNextFileNameW
 CreateHardLinkA                          rex_CreateHardLinkA
+# shimapi208.c: functions that only answered a constant: fibre-local storage with callbacks, affinity, thread names, power settings, DWM without composition ...
+GetProcessDEPPolicy                      rex_GetProcessDEPPolicy
+RegisterSuspendResumeNotification        rex_RegisterSuspendResumeNotification
+UnregisterSuspendResumeNotification      rex_UnregisterSuspendResumeNotification
+DwmEnableBlurBehindWindow                rex_DwmEnableBlurBehindWindow
+DwmEnableComposition                     rex_DwmEnableComposition
+DwmRegisterThumbnail                     rex_DwmRegisterThumbnail
+DwmUnregisterThumbnail                   rex_DwmUnregisterThumbnail
+DwmUpdateThumbnailProperties             rex_DwmUpdateThumbnailProperties
+DwmQueryThumbnailSourceSize              rex_DwmQueryThumbnailSourceSize
+DwmGetTransportAttributes                rex_DwmGetTransportAttributes
+DwmModifyPreviousDxFrameDuration         rex_DwmModifyPreviousDxFrameDuration
+DwmSetDxFrameDuration                    rex_DwmSetDxFrameDuration
+DwmSetPresentParameters                  rex_DwmSetPresentParameters
+# shimapi208.c: 
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -4629,22 +4644,12 @@ DnsWriteQuestionToBuffer_UTF8                    rexb_DnsWriteQuestionToBuffer_U
 DnsWriteQuestionToBuffer_W                       rexb_DnsWriteQuestionToBuffer_W
 DwmAttachMilContent                              rexb_DwmAttachMilContent
 DwmDetachMilContent                              rexb_DwmDetachMilContent
-DwmEnableBlurBehindWindow                        rexb_DwmEnableBlurBehindWindow
-DwmEnableComposition                             rexb_DwmEnableComposition
 DwmGetGraphicsStreamClient                       rexb_DwmGetGraphicsStreamClient
 DwmGetGraphicsStreamTransformHint                rexb_DwmGetGraphicsStreamTransformHint
-DwmGetTransportAttributes                        rexb_DwmGetTransportAttributes
-DwmModifyPreviousDxFrameDuration                 rexb_DwmModifyPreviousDxFrameDuration
-DwmQueryThumbnailSourceSize                      rexb_DwmQueryThumbnailSourceSize
-DwmRegisterThumbnail                             rexb_DwmRegisterThumbnail
 DwmRenderGesture                                 rexb_DwmRenderGesture
-DwmSetDxFrameDuration                            rexb_DwmSetDxFrameDuration
-DwmSetPresentParameters                          rexb_DwmSetPresentParameters
 DwmShowContact                                   rexb_DwmShowContact
 DwmTetherContact                                 rexb_DwmTetherContact
 DwmTransitionOwnedWindow                         rexb_DwmTransitionOwnedWindow
-DwmUnregisterThumbnail                           rexb_DwmUnregisterThumbnail
-DwmUpdateThumbnailProperties                     rexb_DwmUpdateThumbnailProperties
 AddFontResourceExA                               rexb_AddFontResourceExA
 CheckColorsInGamut                               rexb_CheckColorsInGamut
 ColorCorrectPalette                              rexb_ColorCorrectPalette
@@ -5024,7 +5029,6 @@ GetNamedPipeClientComputerNameA                  rexb_GetNamedPipeClientComputer
 GetNamedPipeClientComputerNameW                  rexb_GetNamedPipeClientComputerNameW
 GetNamedPipeClientSessionId                      rexb_GetNamedPipeClientSessionId
 GetNamedPipeServerSessionId                      rexb_GetNamedPipeServerSessionId
-GetProcessDEPPolicy                              rexb_GetProcessDEPPolicy
 GetProcessWorkingSetSizeEx                       rexb_GetProcessWorkingSetSizeEx
 GetProcessorSystemCycleTime                      rexb_GetProcessorSystemCycleTime
 GetStringScripts                                 rexb_GetStringScripts
@@ -6789,7 +6793,6 @@ RegisterPointerDeviceNotifications               rexb_RegisterPointerDeviceNotif
 RegisterPointerInputTarget                       rexb_RegisterPointerInputTarget
 RegisterPointerInputTargetEx                     rexb_RegisterPointerInputTargetEx
 RegisterShellHookWindow                          rexb_RegisterShellHookWindow
-RegisterSuspendResumeNotification                rexb_RegisterSuspendResumeNotification
 RegisterTouchHitTestingWindow                    rexb_RegisterTouchHitTestingWindow
 SetDialogControlDpiChangeBehavior                rexb_SetDialogControlDpiChangeBehavior
 SetDialogDpiChangeBehavior                       rexb_SetDialogDpiChangeBehavior
@@ -6804,7 +6807,6 @@ SkipPointerFrameMessages                         rexb_SkipPointerFrameMessages
 SoundSentry                                      rexb_SoundSentry
 UnregisterPointerInputTarget                     rexb_UnregisterPointerInputTarget
 UnregisterPointerInputTargetEx                   rexb_UnregisterPointerInputTargetEx
-UnregisterSuspendResumeNotification              rexb_UnregisterSuspendResumeNotification
 UserHandleGrantAccess                            rexb_UserHandleGrantAccess
 CreateProfile                                    rexb_CreateProfile
 DeleteProfileA                                   rexb_DeleteProfileA

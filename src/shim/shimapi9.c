@@ -283,10 +283,6 @@ REXAPI BOOL WINAPI rex_SetThreadStackGuarantee(PULONG sz)
     return TRUE;
 }
 
-REXAPI HRESULT WINAPI rex_WerRegisterRuntimeExceptionModule(PCWSTR dll, PVOID ctx)
-{ (void)dll; (void)ctx; return S_OK; }
-REXAPI HRESULT WINAPI rex_WerUnregisterRuntimeExceptionModule(PCWSTR dll, PVOID ctx)
-{ (void)dll; (void)ctx; return S_OK; }
 
 REXAPI void WINAPI rex_GetSystemTimePreciseAsFileTime(LPFILETIME ft)
 {
@@ -294,9 +290,6 @@ REXAPI void WINAPI rex_GetSystemTimePreciseAsFileTime(LPFILETIME ft)
     P f = (P)proc9("KERNEL32.DLL", "GetSystemTimeAsFileTime");
     if (f) f(ft); else now9(ft);
 }
-REXAPI HRESULT WINAPI rex_SetThreadDescription(HANDLE t, PCWSTR d) { (void)t; (void)d; return S_OK; }
-REXAPI HRESULT WINAPI rex_GetThreadDescription(HANDLE t, PWSTR *d)
-{ (void)t; if (d) *d = NULL; return RX_E_NOTIMPL; }
 
 /* ======================================================================== */
 /*  ntdll                                                                   */
@@ -1138,9 +1131,6 @@ REXAPI HRESULT WINAPI rex_SHGetKnownFolderPath(const RX_GUID *id, DWORD flags, H
 
 REXAPI HRESULT WINAPI rex_SHGetKnownFolderIDList(const RX_GUID *id, DWORD flags, HANDLE tok, PVOID *pidl)
 { (void)id; (void)flags; (void)tok; if (pidl) *pidl = NULL; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_GetCurrentProcessExplicitAppUserModelID(PWSTR *id)
-{ if (id) *id = NULL; return RX_E_FAIL; }
-REXAPI HRESULT WINAPI rex_SetCurrentProcessExplicitAppUserModelID(PCWSTR id) { (void)id; return S_OK; }
 /* SHCreateItemFromParsingName: shimapi16.c (IShellItem over a path) */
 REXAPI HRESULT WINAPI rex_SHGetPropertyStoreForWindow(HWND h, REFIID r, void **v)
 { (void)h; (void)r; if (v) *v = NULL; return RX_E_NOTIMPL; }
@@ -1148,8 +1138,6 @@ REXAPI HRESULT WINAPI rex_SHGetStockIconInfo(int id, UINT f, PVOID info)
 { (void)id; (void)f; (void)info; return RX_E_NOTIMPL; }
 REXAPI HRESULT WINAPI rex_SHOpenWithDialog(HWND h, const void *info)
 { (void)h; (void)info; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_SHQueryUserNotificationState(int *st)
-{ if (st) *st = 5; /* QUNS_ACCEPTS_NOTIFICATIONS */ return S_OK; }
 
 /* ======================================================================== */
 /*  user32 / ole32 / oleaut32 / avrt / iphlpapi                             */
@@ -1158,12 +1146,9 @@ REXAPI BOOL WINAPI rex_SetProcessDPIAware(void) { return TRUE; }
 REXAPI BOOL WINAPI rex_IsProcessDPIAware(void) { return FALSE; }
 /* GetLayeredWindowAttributes: shimapi28.c */
 REXAPI BOOL WINAPI rex_RegisterTouchWindow(HWND h, ULONG f) { (void)h; (void)f; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
-REXAPI BOOL WINAPI rex_UnregisterTouchWindow(HWND h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_GetTouchInputInfo(HANDLE h, UINT n, PVOID p, int cb)
 { (void)h; (void)n; (void)p; (void)cb; SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-REXAPI BOOL WINAPI rex_CloseTouchInputHandle(HANDLE h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_GetGestureInfo(HANDLE h, PVOID p) { (void)h; (void)p; SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-REXAPI BOOL WINAPI rex_CloseGestureInfoHandle(HANDLE h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_SetGestureConfig(HWND h, DWORD r, UINT n, PVOID p, UINT cb)
 { (void)h; (void)r; (void)n; (void)p; (void)cb; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
 REXAPI LONG WINAPI rex_GetDisplayConfigBufferSizes(UINT32 f, UINT32 *np, UINT32 *nm)
@@ -1171,9 +1156,6 @@ REXAPI LONG WINAPI rex_GetDisplayConfigBufferSizes(UINT32 f, UINT32 *np, UINT32 
 REXAPI LONG WINAPI rex_QueryDisplayConfig(UINT32 f, UINT32 *np, PVOID p, UINT32 *nm, PVOID m, PVOID t)
 { (void)f; (void)np; (void)p; (void)nm; (void)m; (void)t; return ERROR_NOT_SUPPORTED; }
 REXAPI LONG WINAPI rex_DisplayConfigGetDeviceInfo(PVOID p) { (void)p; return ERROR_NOT_SUPPORTED; }
-REXAPI PVOID WINAPI rex_RegisterPowerSettingNotification(HANDLE h, const GUID *g, DWORD f)
-{ (void)h; (void)g; (void)f; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-REXAPI BOOL WINAPI rex_UnregisterPowerSettingNotification(PVOID h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_ChangeWindowMessageFilterEx(HWND h, UINT m, DWORD a, PVOID p)
 { (void)h; (void)m; (void)a; (void)p; return TRUE; }
 
@@ -1307,18 +1289,6 @@ REXAPI HRESULT WINAPI rex_PropVariantToString(const void *pv, PWSTR out, UINT cc
 
 REXAPI BOOL WINAPI rex_DwmDefWindowProc(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 { (void)h; (void)m; (void)w; (void)l; if (r) *r = 0; return FALSE; }
-REXAPI HRESULT WINAPI rex_DwmFlush(void) { return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmGetCompositionTimingInfo(HWND h, PVOID t) { (void)h; (void)t; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmGetWindowAttribute(HWND h, DWORD a, PVOID v, DWORD cb)
-{ (void)h; (void)a; (void)v; (void)cb; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmInvalidateIconicBitmaps(HWND h) { (void)h; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmSetIconicLivePreviewBitmap(HWND h, HBITMAP b, POINT *p, DWORD f)
-{ (void)h; (void)b; (void)p; (void)f; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmSetIconicThumbnail(HWND h, HBITMAP b, DWORD f)
-{ (void)h; (void)b; (void)f; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmGetColorizationColor(DWORD *c, BOOL *o)
-{ if (c) *c = 0; if (o) *o = FALSE; return RX_E_NOTIMPL; }
-REXAPI HRESULT WINAPI rex_DwmEnableMMCSS(BOOL e) { (void)e; return S_OK; }
 
 REXAPI BOOL WINAPI rex_BeginPanningFeedback(HWND h) { (void)h; return FALSE; }
 REXAPI BOOL WINAPI rex_EndPanningFeedback(HWND h, BOOL a) { (void)h; (void)a; return FALSE; }
@@ -1496,12 +1466,8 @@ REXAPI BOOL WINAPI rex_QueryThreadCycleTime(HANDLE t, ULONGLONG *c)
     return TRUE;
 }
 
-REXAPI HRESULT WINAPI rex_RegisterApplicationRestart(PCWSTR cmd, DWORD f) { (void)cmd; (void)f; return S_OK; }
-REXAPI HRESULT WINAPI rex_UnregisterApplicationRestart(void) { return S_OK; }
 REXAPI HRESULT WINAPI rex_GetApplicationRestartSettings(HANDLE p, PWSTR cmd, PDWORD cch, PDWORD f)
 { (void)p; (void)cmd; (void)cch; (void)f; return (HRESULT)0x80070490L; }   /* not found */
-REXAPI HRESULT WINAPI rex_RegisterApplicationRecoveryCallback(PVOID cb, PVOID p, DWORD i, DWORD f)
-{ (void)cb; (void)p; (void)i; (void)f; return S_OK; }
 REXAPI DWORD WINAPI rex_WTSGetActiveConsoleSessionId(void) { return 0; }
 
 REXAPI RXSTATUS WINAPI rex_NtCancelIoFileEx(HANDLE h, PVOID iosb, PVOID out)

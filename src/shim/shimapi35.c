@@ -207,38 +207,6 @@ REXAPI BOOLEAN WINAPI rex_IsPwrHibernateAllowed(void) { return FALSE; }
 REXAPI BOOLEAN WINAPI rex_IsPwrShutdownAllowed(void)  { return TRUE; }
 
 static LONG g_pwrnext;
-REXAPI DWORD WINAPI rex_PowerRegisterSuspendResumeNotification(DWORD flags, HANDLE recipient, PVOID *reg)
-{
-    typedef DWORD (WINAPI *P)(DWORD, HANDLE, PVOID *);
-    P f = (P)host35("POWRPROF.DLL", "PowerRegisterSuspendResumeNotification");
-    if (f) return f(flags, recipient, reg);
-    if (!recipient || !reg) return ERROR_INVALID_PARAMETER;
-    *reg = (PVOID)(ULONG_PTR)(0x50570000UL + (ULONG)InterlockedIncrement(&g_pwrnext));
-    return ERROR_SUCCESS;
-}
-REXAPI DWORD WINAPI rex_PowerUnregisterSuspendResumeNotification(PVOID reg)
-{
-    typedef DWORD (WINAPI *P)(PVOID);
-    P f = (P)host35("POWRPROF.DLL", "PowerUnregisterSuspendResumeNotification");
-    if (f) return f(reg);
-    return reg ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER;
-}
-REXAPI DWORD WINAPI rex_PowerSettingRegisterNotification(const GUID *setting, DWORD flags, HANDLE recipient, PVOID *reg)
-{
-    typedef DWORD (WINAPI *P)(const GUID *, DWORD, HANDLE, PVOID *);
-    P f = (P)host35("POWRPROF.DLL", "PowerSettingRegisterNotification");
-    if (f) return f(setting, flags, recipient, reg);
-    if (!setting || !recipient || !reg) return ERROR_INVALID_PARAMETER;
-    *reg = (PVOID)(ULONG_PTR)(0x50570000UL + (ULONG)InterlockedIncrement(&g_pwrnext));
-    return ERROR_SUCCESS;
-}
-REXAPI DWORD WINAPI rex_PowerSettingUnregisterNotification(PVOID reg)
-{
-    typedef DWORD (WINAPI *P)(PVOID);
-    P f = (P)host35("POWRPROF.DLL", "PowerSettingUnregisterNotification");
-    if (f) return f(reg);
-    return reg ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER;
-}
 
 /* ======================================================================== */
 /*  WINHTTP: proxy settings, URL cracking, sessions                         */
