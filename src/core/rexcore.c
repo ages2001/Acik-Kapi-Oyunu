@@ -2012,7 +2012,11 @@ static DWORD WINAPI front_thread(LPVOID p)
         if (!f->proc) Sleep(200);
         else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
         EnumWindows(front_enum1, (LPARAM)f);
-        if (f->found) { if (sfw) sfw(f->found); BringWindowToTop(f->found); break; }
+        if (f->found) {                          /* (see bring_front() in rexldr.c) */
+            if (sfw) { sfw(f->found); Sleep(100); }
+            if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
+            break;
+        }
     }
     if (f->proc) CloseHandle(f->proc);
     HeapFree(GetProcessHeap(), 0, f);

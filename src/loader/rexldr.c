@@ -2074,7 +2074,10 @@ static int has_own_dlls(const char *dir)
 /* Windows NT 3.x: the first window of the program started is brought to the
  * front.  There it stayed behind Program Manager, from which REXLDR was
  * started (measured: PuTTY's configuration dialog on NT 3.1).  REXLDR, the
- * program the user started, may give the foreground away. */
+ * program the user started, may give the foreground away.  BringWindowToTop only
+ * when that was not enough: it waits until the program looks at its messages,
+ * and when that is the loop of its first message box, the window comes up
+ * before the box (the GTA 2 demo without its files: a black screen). */
 typedef struct { DWORD pid; HWND found; } FRONT_FIND;
 static BOOL CALLBACK front_enum(HWND w, LPARAM l)
 {
@@ -2095,7 +2098,7 @@ static void bring_front(const PROCESS_INFORMATION *pi)
         if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {
-            if (sfw) sfw(f.found);
+            if (sfw) { sfw(f.found); Sleep(100); if (GetForegroundWindow() == f.found) return; }
             BringWindowToTop(f.found);
             return;
         }
