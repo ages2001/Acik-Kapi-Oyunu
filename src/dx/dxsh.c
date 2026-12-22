@@ -174,6 +174,7 @@ static void result(SHCHECK *c, const SHI *o)
     case SR_COLOROUT: if (vs || v < 0x200 || d->num > 3) bad(c, SHE_DSTTYPE, "%s: oC%d", n, d->num); else c->out[1][d->num] |= d->mask; break;
     case SR_DEPTHOUT: if (vs || v < 0x200) bad(c, SHE_DSTTYPE, "%s: oDepth", n); else c->out[0][0] |= 1; break;
     case SR_PRED: if (o->op != SH_SETP) bad(c, SHE_DSTTYPE, "%s writes p0", n); break;
+    case SR_INPUT: if (!vs && v >= 0x300 && o->op == SH_TEXKILL) { if (d->num > 9 || !c->in[d->num]) bad(c, SHE_UNDECLARED, "%s: v%d was not declared", n, d->num); break; }          /* (texkill has its source where others have their result) */
     default: bad(c, SHE_DSTTYPE, "%s: a register of kind %d cannot be written", n, d->type);
     }
 }
@@ -273,12 +274,11 @@ HRESULT rx_sh_new(RXDEV *d, int ps, const DWORD *fn, const void *vt, RXSH **o)
         if (d->ver < 9 && !ps) memset(c.in, 15, sizeof c.in);                /* (version 8 declares its inputs outside of the program) */
         for (n = 1; ; n += l) { l = rx_sh_ins(fn[0], fn + n, 0x4000, &i); rx_sh_check(&c, fn + n, l ? l : 1); if (!l || c.errors) return D3DERR_INVALIDCALL; if (i.op == SH_END) break; }
         n++; rx_sh_finish(&c); if (c.errors) return D3DERR_INVALIDCALL;
-        if (SH_VER(fn[0]) >= (ps ? 0x200 : 0x300)) { char b[60]; wsprintfA(b, "%s shaders of version %d.%d", ps ? "pixel" : "vertex", (int)(fn[0] >> 8 & 255), (int)(fn[0] & 255)); rx_once(b); return D3DERR_INVALIDCALL; }
     }
     s = (RXSH *)rx_obj(sizeof *s, ps ? RXO_PS : RXO_VS, d, vt); if (!s) return E_OUTOFMEMORY;
     if (fn) {
-        s->fn = (DWORD *)rx_alloc((DWORD)n * 4); if (s->fn) { memcpy(s->fn, fn, n * 4); s->nfn = n; s->prog = ps ? rx_ps_make(fn, n) : rx_vs_make(fn, n, d->ver >= 9); }
-        if (!s->prog) { rx_release(s); return E_OUTOFMEMORY; }
+        s->fn = (DWORD *)rx_alloc((DWORD)n * 4); if (s->fn) { memcpy(s->fn, fn, n * 4); s->nfn = n; if (SH_VER(fn[0]) >= (DWORD)(ps ? 0x200 : 0x300)) s->sm = rx_sm_make(fn, n); else s->prog = ps ? rx_ps_make(fn, n) : rx_vs_make(fn, n, d->ver >= 9); }
+        if (!s->prog && !s->sm) { rx_release(s); return E_OUTOFMEMORY; }
     }
     s->ps = ps; s->handle = (++d->nsh << 1) | 1; s->next = d->sh; d->sh = s; *o = s;
     return D3D_OK;
@@ -290,5 +290,6 @@ void rx_sh_free(RXSH *s)
     for (pp = &d->sh; *pp; pp = &(*pp)->next) if (*pp == s) { *pp = s->next; break; }
     if (s->decl) rx_release(s->decl);
     if (s->ps) rx_free(s->prog); else rx_vs_free(s->prog);
+    rx_sm_free(s->sm);
     rx_free(s->dtok); rx_free(s->fn);
 }

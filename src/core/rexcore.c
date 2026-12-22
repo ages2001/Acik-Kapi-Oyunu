@@ -598,10 +598,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
         }
     }
-    /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function */
+    /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
         const BYTE *c = (const BYTE *)r; int L = lstrlenA(name);
-        if (L && name[L - 1] != 'W' && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) {
+        if (L && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) {
             if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
             if (g_shim) { FARPROC s4 = p_GetProcAddress(g_shim, name); if (s4) return s4; }
         }
@@ -1147,9 +1147,12 @@ static void install_hooks(void)
 #ifdef __WATCOMC__
 extern void **tls_vec(void);
 #pragma aux tls_vec = "mov eax, fs:[2Ch]" value [eax] modify exact [eax];
+extern void *rexc_tib(void);
+#pragma aux rexc_tib = "mov eax, fs:[18h]" value [eax] modify exact [eax];
 extern void tls_setvec(void **v);
 #pragma aux tls_setvec = "mov fs:[2Ch], eax" parm [eax] modify exact [];
 #else
+static void *rexc_tib(void) { void *p; __asm__ __volatile__("movl %%fs:0x18, %0" : "=r"(p)); return p; }
 static void **tls_vec(void) { void **p; __asm__ __volatile__("movl %%fs:0x2c, %0" : "=r"(p)); return p; }
 static void tls_setvec(void **v) { __asm__ __volatile__("movl %0, %%fs:0x2c" : : "r"(v)); }
 #endif
@@ -1157,7 +1160,7 @@ static void tls_setvec(void **v) { __asm__ __volatile__("movl %0, %%fs:0x2c" : :
 typedef struct { DWORD start, end, pindex, callbacks, zerofill, chars; } RX_TLSDIR;     /* IMAGE_TLS_DIRECTORY32 */
 typedef void (WINAPI *RX_TLSCB)(void *, DWORD, void *);
 typedef struct { HMODULE mod; DWORD index; int live; } RX_TLSMOD;
-typedef struct RX_TLSTHR { struct RX_TLSTHR *next; DWORD tid, dead; void **vec; void *blk[TLS_DYN]; } RX_TLSTHR;
+typedef struct RX_TLSTHR { struct RX_TLSTHR *next; DWORD tid, dead; void **vec; void *blk[TLS_DYN]; BYTE *teb; } RX_TLSTHR;
 static CRITICAL_SECTION g_tls_cs;
 static int g_tls_ready, g_tls_9x;
 static DWORD g_tls_static;                  /* modules with TLS when the process started */
@@ -1241,6 +1244,7 @@ static void tls_thread_detach(void)
         if (now - d->dead > 5000) {
             *pp = d->next;
             for (i = 0; i < TLS_DYN; i++) tls_free_block(d->blk[i]);
+            if (d->teb) HeapFree(GetProcessHeap(), 0, d->teb);
             HeapFree(GetProcessHeap(), 0, d);
         } else pp = &d->next;
     }
@@ -1252,6 +1256,53 @@ static void tls_thread_detach(void)
     LeaveCriticalSection(&g_tls_cs);
     if (t) TlsSetValue(g_tls_slot, NULL);
 }
+/* ---- NT-layout thread block for Windows 9x -------------------------------
+ * REXPE's thread block fix-up (rexpe.c scan_teb) leads code that keeps data in
+ * fields only Windows NT's TEB has - OLE32's and RPCRT4's of ReactOS - to RexTeb:
+ * EAX = a page of this thread's own.  All other registers and the flags are kept,
+ * the call stands where one MOV was. */
+static DWORD g_teb_slot = 0xFFFFFFFFUL;
+static BYTE *__cdecl teb_make(void)
+{
+    static BYTE lone[0x1000]; DWORD le = GetLastError(); MEMORY_BASIC_INFORMATION mi; NT_TIB *tib = (NT_TIB *)rexc_tib(); RX_TLSTHR *t;
+    BYTE *b = g_teb_slot != 0xFFFFFFFFUL ? (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x1000) : NULL;
+    if (!b) return lone;
+    *(DWORD *)b = 0xFFFFFFFFUL; *(void **)(b + 4) = tib->StackBase; *(void **)(b + 8) = tib->StackLimit; *(void **)(b + 0x18) = b;
+    *(DWORD *)(b + 0x20) = GetCurrentProcessId(); *(DWORD *)(b + 0x24) = GetCurrentThreadId(); *(void **)(b + 0x2C) = tls_vec();
+    *(void **)(b + 0x30) = RexPeb.raw; *(DWORD *)(b + 0xC4) = GetUserDefaultLCID();
+    if (VirtualQuery(&le, &mi, sizeof mi) == sizeof mi) *(void **)(b + 0xE0C) = mi.AllocationBase;
+    TlsSetValue(g_teb_slot, b);
+    if (g_tls_ready && (t = (RX_TLSTHR *)TlsGetValue(g_tls_slot)) != NULL) t->teb = b;
+    SetLastError(le);
+    return b;
+}
+#ifdef __WATCOMC__
+__declspec(naked) void __cdecl RexTeb(void)
+{
+    __asm {
+        pushfd
+        mov     eax, g_teb_slot
+        cmp     eax, -1
+        je      make
+        shl     eax, 2
+        add     eax, fs:[2Ch]
+        mov     eax, [eax]
+        test    eax, eax
+        jz      make
+        popfd
+        ret
+    make:
+        push    ecx
+        push    edx
+        cld
+        call    teb_make
+        pop     edx
+        pop     ecx
+        popfd
+        ret
+    }
+}
+#endif
 static void tls_startup(void)
 {
     MEMORY_BASIC_INFORMATION mi; BYTE *p = (BYTE *)0x10000; DWORD n = 0;
@@ -1275,6 +1326,7 @@ static void tls_startup(void)
         else g_tls_copy = vec ? n : 0;
         rexc_trace("TLS: modules with thread-local storage at process start (found, in the loader's vector)", "", n, vec ? hs / 4 : 0);
     }
+    if (g_tls_9x) g_teb_slot = TlsAlloc();
     g_tls_slot = TlsAlloc();
     if (g_tls_slot == 0xFFFFFFFFUL) return;
     g_tls_ready = 1;
@@ -2186,9 +2238,10 @@ static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
 static DWORD WINAPI front_thread(LPVOID p)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount();
+    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
-    while (GetTickCount() - t0 < 120000) {       /* (preparing its files can take a program this long on NT 3.1) */
+    while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
+        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
         if (!f->proc) Sleep(200);
         else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
         EnumWindows(front_enum1, (LPARAM)f);
@@ -3808,6 +3861,11 @@ static int lfn_loaded_a(const char *n, char *out)
     SetLastError(e);
     return k && k < MAX_PATH;
 }
+/* A system DLL of later Windows versions that a set-up has put on this older one
+ * under a name of its own: a program shown Windows 7 asks for the later name (WPF's
+ * 3D rasteriser: RGB9RAST.DLL belongs to Windows Vista, RGB9RAST_2.DLL is what the
+ * .NET Framework 3.0 installs before it). */
+static const char *older_name(const char *n) { return n && (!lstrcmpiA(n, "RGB9Rast.dll") || !lstrcmpiA(n, "RGB9Rast")) ? "RGB9Rast_2.dll" : NULL; }
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -3853,6 +3911,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && follow_dll_a(name)) { r = try_a(real, name, h, f2); if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3); }
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
+        if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); fcx_tell(fx); SetLastError(e); } }
         if (r && asked && !(f & 0x62)) long_note(asked, r);
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -4129,6 +4188,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 }
             }
             pre_free(&pre);
+            if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
             if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); fcx_tell(fx); SetLastError(e); }
         }

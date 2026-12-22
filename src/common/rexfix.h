@@ -102,6 +102,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "AdjustWindowRect", FX_NT3 }, { "AdjustWindowRectEx", FX_NT3 },
     /* a clock that cannot tick every millisecond (shimapi340.c) */
     { "timeBeginPeriod", FX_OLDNT }, { "timeEndPeriod", FX_OLDNT },
+    /* the hand and other cursors the system does not have (shimapi341.c) */
+    { "LoadCursorA", FX_OLDNT | FX_W95 }, { "LoadCursorW", FX_OLDNT | FX_W95 },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }

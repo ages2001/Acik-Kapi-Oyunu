@@ -1483,6 +1483,28 @@ REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, 
 {
     RX17_DIB *d = NULL; int r, H, td = 0, sel = 0; BF17 b;
     real17();
+    /* Windows 95 gives a top-down DIB of 8 bits and less the colour table of whatever call came before, and fits the pixels
+     * to that; bottom-up ones are right (ALPTEST, measured on 95 RTM with the VGA driver).  The image lists of COMCTL32
+     * read an icon's mask top-down: it came out inverted or empty, WinRAR's toolbar and file list had stripes for pictures.
+     * Asked bottom-up, the rows turned round afterwards. */
+    if (bi && bits && r_GetDIBits && (GetVersion() & 0x80000000UL) && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) && bi->bmiHeader.biHeight < 0 &&
+        bi->bmiHeader.biBitCount >= 1 && bi->bmiHeader.biBitCount <= 8 && bi->bmiHeader.biCompression == BI_RGB) {
+        BYTE *lo, *hi, c; DWORD st = ((DWORD)bi->bmiHeader.biWidth * bi->bmiHeader.biBitCount + 31) / 32 * 4, k;
+        bi->bmiHeader.biHeight = -bi->bmiHeader.biHeight;
+        r = rex_GetDIBits(dc, bm, s, n, bits, bi, use);
+        bi->bmiHeader.biHeight = -bi->bmiHeader.biHeight;
+        if (r > 1) for (lo = (BYTE *)bits, hi = lo + (DWORD)(r - 1) * st; lo < hi; lo += st, hi -= st) for (k = 0; k < st; k++) { c = lo[k]; lo[k] = hi[k]; hi[k] = c; }
+        return r;
+    }
+    /* ... and leaves in the fourth byte of a 32-bit pixel what lay there when the bitmap is one of fewer colours (ALPTEST:
+     * 255 for every fourth pixel).  Windows NT writes 0, and whoever looks for an alpha channel believes it. */
+    if (bi && bits && r_GetDIBits && (GetVersion() & 0x80000000UL) && bi->bmiHeader.biSize == sizeof(BITMAPINFOHEADER) &&
+        bi->bmiHeader.biBitCount == 32 && bi->bmiHeader.biCompression == BI_RGB) {
+        BITMAP o; DWORD *p = (DWORD *)bits, k;
+        r = r_GetDIBits(dc, bm, s, n, bits, bi, use);
+        if (r > 0 && GetObjectA(bm, sizeof o, &o) && o.bmPlanes * o.bmBitsPixel != 32) for (k = (DWORD)r * (DWORD)bi->bmiHeader.biWidth; k; k--) *p++ &= 0x00FFFFFFUL;
+        return r;
+    }
     if (bi && r_GetDIBits && host_cds17() && short17(bi, use, &b)) {
         /* the caller's header keeps its length, and what GDI writes behind
          * the short one goes to its place: behind the long one, the masks in it */

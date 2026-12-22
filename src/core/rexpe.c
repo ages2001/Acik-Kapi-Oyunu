@@ -607,6 +607,62 @@ static int fix_tebdealloc(PEV *v)
     return n;
 }
 
+/* With the PEB fix-up also: the fields of the thread block (TEB) that only
+ * Windows NT has.  ReactOS's OLE32 and RPCRT4 keep what they know of a thread
+ * there ("mov r32, fs:[18h]", then [r32+0F80h] ReservedForOle, [r32+0F1Ch]
+ * ReservedForNtRpc).  Windows 9x's block (TIB) is a part of the kernel's thread
+ * object, a few hundred bytes in the system's shared heap: such a read got some
+ * pointer of other data (measured on Windows 95 with CrystalDiskMark's setup:
+ * CoInitialize walked it as the list of its "initialize spies" and faulted), and
+ * a write put one into it.  The load becomes "call stub" (5 of its 6 or 7 bytes,
+ * position independent, no relocation), and the stub leaves in that register
+ * what REXCORE!RexTeb answers: a page of the thread's own with the fields of a
+ * TEB.  All other registers and the flags stay as they are.  Loads whose fields
+ * are those every Windows has (0 to 18h) are left alone. */
+typedef struct { u32 rva; u8 reg, len; } TEBSITE;
+static int scan_teb(PEV *v, TEBSITE *out, int cap)
+{
+    int z, n = 0;
+    for (z = 0; z < v->nsec; z++) {
+        SECH *sh = &v->sec[z]; u32 k, len; u8 *p;
+        if (!(sh->Characteristics & 0x20000000UL)) continue;      /* MEM_EXECUTE */
+        if (sh->PointerToRawData + sh->SizeOfRawData > (u32)v->size) continue;
+        p = v->base + sh->PointerToRawData;
+        len = sh->SizeOfRawData;
+        if (sh->VirtualSize && sh->VirtualSize < len) len = sh->VirtualSize;
+        for (k = 0; k + 14 <= len && n < cap; k++) {
+            u32 l, q, end; u8 r;
+            if (p[k] != 0x64) continue;
+            if (p[k+1] == 0xA1) { l = 6; r = 0; }
+            else if (p[k+1] == 0x8B && (p[k+2] & 0xC7) == 0x05) { l = 7; r = (u8)((p[k+2] >> 3) & 7); }
+            else continue;
+            if (p[k+l-4] != 0x18 || p[k+l-3] || p[k+l-2] || p[k+l-1] || r == 4) continue;
+            end = k + l + 20; if (end + 5 > len) end = len - 5;
+            for (q = k + l + 1; q <= end; q++) {                  /* a ModRM byte [r + disp32] with one of the two */
+                if ((p[q] & 0xC7) != (0x80 | r) || p[q+2] != 0x0F || p[q+3] || p[q+4]) continue;
+                if (p[q+1] != 0x80 && p[q+1] != 0x1C) continue;
+                out[n].rva = sh->VirtualAddress + k; out[n].reg = r; out[n].len = (u8)l; n++;
+                break;
+            }
+            k += l - 1;
+        }
+    }
+    return n;
+}
+/* the stub for register r: secVA + bl->len; slot: RVA of the bound address of RexTeb */
+static u32 emit_tebstub(BLOB *bl, u32 secVA, int r, u32 slot)
+{
+    u8 c[20]; int k = 0; u32 at = secVA + bl->len, next, d;
+    if (r) c[k++] = 0x50;                                            /* push eax        */
+    c[k++] = 0xE8; c[k++] = 0; c[k++] = 0; c[k++] = 0; c[k++] = 0;   /* call $+5        */
+    next = at + (u32)k; d = slot - next;
+    c[k++] = 0x58;                                                   /* pop eax         */
+    c[k++] = 0xFF; c[k++] = r ? 0x90 : 0xA0; memcpy(c + k, &d, 4); k += 4;   /* call / jmp [eax+d] */
+    if (r) { c[k++] = 0x89; c[k++] = (u8)(0xC0 | r); c[k++] = 0x58; c[k++] = 0xC3; }   /* mov r,eax ; pop eax ; ret */
+    blob_put(bl, c, (u32)k);
+    return at;
+}
+
 typedef struct { u32 oldslot, newslot; } IATMAP;
 
 /* The copy routine, run once (a flag in .rex) before any of the image's
@@ -1023,6 +1079,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     long dlyoo[128]; const char *dlyon[128]; int ndlyo = 0;  /* delay ordinals -> names */
     unsigned char dlyov[128];
     PEBSITE *pebs = NULL; int npeb = 0; u32 rva_pebslot[3] = { 0, 0, 0 };
+    TEBSITE *tebs = NULL; int nteb = 0; u32 rva_tebslot[3] = { 0, 0, 0 };
     u32 newreloc_rva = 0, newreloc_sz = 0;
     FILE *of;
 
@@ -1084,6 +1141,9 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         if (pebs) npeb = scan_peb(&v, pebs, 8192);
         fix_tebdealloc(&v);
         if (npeb) npreuse++;                 /* its own REXCORE!RexPeb slot */
+        tebs = g_iatrel ? NULL : (TEBSITE *)calloc(8192, sizeof *tebs);
+        if (tebs) nteb = scan_teb(&v, tebs, 8192);
+        if (nteb) npreuse++;                 /* its own REXCORE!RexTeb slot */
     }
     /* delay-load imports by ordinal of a function the host lacks (NT 3.1's
      * shell32 has 80 ordinals, its winspool no GetDefaultPrinterW, msi.dll
@@ -1302,7 +1362,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
          * not even loaded any more. */
         if (ns > first && desc_keeper == 0) allstolen[i] = 1;
     }
-    if (ns == 0 && nrn == 0 && npreuse == 0 && ndlyo == 0 && !(g_iatrel && !v.is64)) { free(pebs); pebs = NULL; rc = REXPE_ERR_NOTFOUND; seterr(err,errsz,"requested names not imported"); goto done2; }
+    if (ns == 0 && nrn == 0 && npreuse == 0 && ndlyo == 0 && !(g_iatrel && !v.is64)) { free(pebs); pebs = NULL; free(tebs); tebs = NULL; rc = REXPE_ERR_NOTFOUND; seterr(err,errsz,"requested names not imported"); goto done2; }
 
     /* --- build the single new section (bl / secVA set up before pass 1) --- */
     #define CUR (secVA + bl.len)
@@ -1360,6 +1420,22 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
           if (v.is64) { u64 a = hn, z = 0; blob_put(&bl,&a,8); blob_put(&bl,&z,8); }
           else        { u32 a = hn, z = 0; blob_put(&bl,&a,4); blob_put(&bl,&z,4); }
         }
+    }
+    if (nteb) {
+        u32 hn, a, z = 0, stub[8]; u16 h = 0; int q;
+        rva_tebslot[0] = CUR; blob_put(&bl, "REXCORE.DLL", 12);
+        blob_align(&bl, 2); hn = CUR; blob_put(&bl, &h, 2); blob_put(&bl, "RexTeb", 7);
+        blob_align(&bl, 4); a = hn;
+        rva_tebslot[1] = CUR; blob_put(&bl, &a, 4); blob_put(&bl, &z, 4);
+        rva_tebslot[2] = CUR; blob_put(&bl, &a, 4); blob_put(&bl, &z, 4);
+        memset(stub, 0, sizeof stub);
+        for (q = 0; q < nteb; q++) {
+            u8 *c = v.base + rva2off(&v, tebs[q].rva); int r = tebs[q].reg; u32 d;
+            if (!stub[r]) stub[r] = emit_tebstub(&bl, secVA, r, rva_tebslot[2]);
+            d = stub[r] - (tebs[q].rva + 5);
+            c[0] = 0xE8; memcpy(c + 1, &d, 4); c[5] = 0x90; if (tebs[q].len > 6) c[6] = 0x90;
+        }
+        blob_align(&bl, 4);
     }
     if (npeb) {
         rva_pebslot[0] = CUR; blob_put(&bl, "REXCORE.DLL", 12);
@@ -1467,6 +1543,12 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         nd.FirstThunk = rva_pre[r0][2];
         blob_put(&bl, &nd, (u32)sizeof(IMPD));
     }
+    if (nteb) {
+        IMPD nd;
+        nd.OriginalFirstThunk = rva_tebslot[1]; nd.TimeDateStamp = 0; nd.ForwarderChain = 0;
+        nd.Name = rva_tebslot[0]; nd.FirstThunk = rva_tebslot[2];
+        blob_put(&bl, &nd, (u32)sizeof(IMPD));
+    }
     if (npeb) {
         IMPD nd;
         nd.OriginalFirstThunk = rva_pebslot[1]; nd.TimeDateStamp = 0; nd.ForwarderChain = 0;
@@ -1517,7 +1599,7 @@ place:
 done2:
     free(bl.p);
 done:
-    free(pebs);
+    free(pebs); free(tebs);
     free(allstolen);
     free(rento);
     free(dfirst);

@@ -11,6 +11,7 @@
  * matrix picks one of them).  Colours the palette has, or nearly has, stay
  * plain: areas of a window's own colours do not get a grain.
  */
+#include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
 #include <windef.h>

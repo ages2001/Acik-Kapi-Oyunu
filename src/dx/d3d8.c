@@ -16,7 +16,7 @@
 #include "dxd3d.h"
 #include "rexlegacy.h"
 
-void rx_caps(D3DCAPS9 *c); int rx_mode(int i, int *w, int *h); HRESULT rx_checkfmt(DWORD usage, DWORD type, DWORD f); void rx_raster(D3DRASTER_STATUS *o);
+void rx_caps8(D3DCAPS9 *c); int rx_mode(int i, int *w, int *h); HRESULT rx_checkfmt8(DWORD usage, DWORD type, DWORD f); void rx_raster(D3DRASTER_STATUS *o);
 #define BAD D3DERR_INVALIDCALL
 typedef struct { UINT w, h; DWORD fmt; UINT n; DWORD ms, effect; HWND wnd; BOOL windowed, autods; DWORD dsfmt, flags; UINT hz, interval; } PP8;      /* D3DPRESENT_PARAMETERS */
 typedef struct { DWORD fmt, type, usage, pool; UINT size; DWORD ms; UINT w, h; } SDESC8;       /* D3DSURFACE_DESC */
@@ -113,7 +113,7 @@ static HRESULT WINAPI d_ResourceManagerDiscardBytes(RXDEV *d, DWORD n) { (void)d
 static HRESULT WINAPI d_GetDirect3D(RXDEV *d, void **o) { if (!o) return BAD; *o = d->d3d; rx_addref(*o); return D3D_OK; }
 static void caps(BYTE *o)
 {
-    D3DCAPS9 c; rx_caps(&c);
+    D3DCAPS9 c; rx_caps8(&c);
     c.Caps2 |= 0x80000UL; c.Caps3 = 0x20;                            /* CANRENDERWINDOWED; ALPHA_FULLSCREEN_FLIP_OR_DISCARD */
     c.PrimitiveMiscCaps &= 0xFFF; c.RasterCaps = (c.RasterCaps & 0x7FFFFFUL) | 0x4000;        /* ZBIAS instead of DEPTHBIAS */
     c.SrcBlendCaps &= 0x1FFF; c.DestBlendCaps &= 0x1FFF; c.StencilCaps &= 0xFF; c.VertexProcessingCaps &= 0x7F;
@@ -324,11 +324,20 @@ static HRESULT WINAPI o_EnumAdapterModes(RXOBJ *T, UINT a, UINT i, D3DDISPLAYMOD
 static HRESULT WINAPI o_GetAdapterDisplayMode(RXOBJ *T, UINT a, D3DDISPLAYMODE *m) { (void)T; if (a || !m) return BAD; dmode(m, NULL); return D3D_OK; }
 static int scr(DWORD f) { return f == RXF_X8R8G8B8 || f == RXF_R5G6B5 || f == RXF_X1R5G5B5; }
 static HRESULT WINAPI o_CheckDeviceType(RXOBJ *T, UINT a, DWORD t, DWORD df, DWORD bf, BOOL win) { (void)T; if (a || t < 1 || t > 3) return BAD; if (t != 1 || !scr(df) || !rx_can_target(bf)) return D3DERR_NOTAVAILABLE; return !win && (df == RXF_R5G6B5) != (bf == RXF_R5G6B5) ? D3DERR_NOTAVAILABLE : D3D_OK; }
-static HRESULT WINAPI o_CheckDeviceFormat(RXOBJ *T, UINT a, DWORD t, DWORD af, DWORD u, DWORD rt, DWORD f) { (void)T; if (a) return BAD; if (t != 1 || !scr(af)) return D3DERR_NOTAVAILABLE; return rx_checkfmt(u, rt, f); }
+static HRESULT WINAPI o_CheckDeviceFormat(RXOBJ *T, UINT a, DWORD t, DWORD af, DWORD u, DWORD rt, DWORD f) { (void)T; if (a) return BAD; if (t != 1 || !scr(af)) return D3DERR_NOTAVAILABLE; return rx_checkfmt8(u, rt, f); }
 static HRESULT WINAPI o_CheckDeviceMultiSampleType(RXOBJ *T, UINT a, DWORD t, DWORD f, BOOL win, DWORD ms) { (void)T; (void)f; (void)win; if (a) return BAD; return t == 1 && ms <= 1 ? D3D_OK : D3DERR_NOTAVAILABLE; }
 static HRESULT WINAPI o_CheckDepthStencilMatch(RXOBJ *T, UINT a, DWORD t, DWORD af, DWORD rf, DWORD zf) { (void)T; (void)af; if (a) return BAD; return t == 1 && rx_can_target(rf) && rx_isdepth(zf) ? D3D_OK : D3DERR_NOTAVAILABLE; }
 static HRESULT WINAPI o_GetDeviceCaps(RXOBJ *T, UINT a, DWORD t, BYTE *c) { (void)T; if (a || !c) return BAD; if (t != 1) return t == 2 || t == 3 ? D3DERR_NOTAVAILABLE : BAD; caps(c); return D3D_OK; }
-static HMONITOR WINAPI o_GetAdapterMonitor(RXOBJ *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)0x00010001; }
+/* The monitor's handle: the system's (Windows 98, 2000 and later), else the one
+ * REXSHIM's EnumDisplayMonitors and MonitorFromPoint give out.  WPF looks for the
+ * adapter's among those it has enumerated, and shows nothing when it is not there. */
+HANDLE rx_monitor(void)
+{
+    typedef HANDLE (WINAPI *P)(POINT, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "MonitorFromPoint"); POINT p; HANDLE h;
+    p.x = p.y = 0; h = f ? f(p, 1) : NULL;
+    return h ? h : (HANDLE)(ULONG_PTR)0x00010001;
+}
+static HMONITOR WINAPI o_GetAdapterMonitor(RXOBJ *T, UINT a) { (void)T; return a ? NULL : (HMONITOR)rx_monitor(); }
 static HRESULT WINAPI o_CreateDevice(RXOBJ *T, UINT a, DWORD t, HWND w, DWORD b, PP8 *pp, RXDEV **o)
 {
     RXDEV *d; D3DPRESENT_PARAMETERS p; HRESULT h;

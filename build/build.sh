@@ -409,7 +409,7 @@ build_uni() {
     local dir="src/uni" s o=() w=()
     echo "[*] REXUNI  (dll)"
     python3 "$HERE/tools/mkuniapi.py"
-    local src="rexuni rexuni2 rexuni3 rexuni4 rexuni5 rexuni6 rexuni7 rexuni8 rexuni9 rexuni10"
+    local src="rexuni rexuni2 rexuni3 rexuni4 rexuni5 rexuni6 rexuni7 rexuni8 rexuni9 rexuni10 rexuni11"
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         for s in $src; do
             "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/$s.c" -o "$OBJ/x86-$s.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "$s x86"; }
@@ -441,9 +441,15 @@ build_dx() {
     [ "$REX_HAVE_WATCOM" = 1 ] || return 0
     echo "[*] REXDX  (dll)"
     local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
+    # the counting part of shaders 2.0 and 3.0: GCC, once with SSE2 and once for the FPU of a 486
+    local sm="-O3 -ffreestanding -fno-asynchronous-unwind-tables -fno-ident -fno-math-errno -fno-trapping-math -fno-signed-zeros -fno-strict-aliasing -fno-builtin -Wall -Wno-unused -Wno-misleading-indentation"
+    if [ ! -f "$OBJ/smsse.obj" ] || [ src/dx/sm/smcore.c -nt "$OBJ/smsse.obj" ] || [ src/dx/sm/smcore.h -nt "$OBJ/smsse.obj" ]; then
+        i686-w64-mingw32-gcc $sm -march=pentium3 -msse2 -mfpmath=sse '-DSM(x)=sse_##x' -c src/dx/sm/smcore.c -o "$OBJ/smsse.obj" || exit 1
+        i686-w64-mingw32-gcc $sm -march=pentium -mno-sse '-DSM(x)=x87_##x' -c src/dx/sm/smcore.c -o "$OBJ/smx87.obj" || exit 1
+    fi
     bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXDX.dll"
-    wlink SYS nt_dll op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+    wlink SYS nt_dll op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w "$OBJ/smsse.obj" "$OBJ/smx87.obj"} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
         2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
     [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
 }
@@ -522,6 +528,9 @@ build_test() {
         say mgx86 exe "build/obj/test/GLTEST.exe"
         "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLCMP.exe" src/test/glcmp.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "glcmp"; }
         say mgx86 exe "build/obj/test/GLCMP.exe"
+        # faults a thread must survive with every register, the XMM ones too
+        "${REX_MINGW32}-gcc" -O1 -march=pentium -fno-omit-frame-pointer -static-libgcc -s -Wl,--subsystem,console:3.10 -o "$OBJ/test/POLLT.exe" src/test/pollt.c 2>"$OBJ/err" || { cat "$OBJ/err"; fail "pollt"; }
+        say mgx86 exe "build/obj/test/POLLT.exe"
     fi
 }
 

@@ -1018,6 +1018,8 @@ Direct3DCreate9                          rex_Direct3DCreate9
 Direct3DCreate9Ex                        rex_Direct3DCreate9Ex
 timeBeginPeriod                          rex_timeBeginPeriod
 timeEndPeriod                            rex_timeEndPeriod
+LoadCursorA                              rex_LoadCursorA
+LoadCursorW                              rex_LoadCursorW
 Direct3DShaderValidatorCreate9           rex_Direct3DShaderValidatorCreate9
 Direct3DCreate8                          rex_Direct3DCreate8
 lstrlenA                                 rex_lstrlenA
@@ -2722,7 +2724,7 @@ CryptMsgSignCTL                          rexn_CryptMsgSignCTL
 CryptMsgUpdate                           rexn_CryptMsgUpdate
 CryptMsgVerifyCountersignatureEncoded    rexn_CryptMsgVerifyCountersignatureEncoded
 CryptMsgVerifyCountersignatureEncodedEx  rexn_CryptMsgVerifyCountersignatureEncodedEx
-CryptQueryObject                         rexn_CryptQueryObject
+CryptQueryObject                         rexo_CryptQueryObject
 CryptRegisterDefaultOIDFunction          rexn_CryptRegisterDefaultOIDFunction
 CryptRegisterOIDFunction                 rexn_CryptRegisterOIDFunction
 CryptRegisterOIDInfo                     rexn_CryptRegisterOIDInfo
@@ -3130,8 +3132,8 @@ WinHttpWebSocketSend                     rexn_WinHttpWebSocketSend
 WinHttpWebSocketShutdown                 rexn_WinHttpWebSocketShutdown
 WinHttpWriteData                         rexn_WinHttpWriteData
 WinHttpWriteProxySettings                rexn_WinHttpWriteProxySettings
-WinVerifyTrust                           rexn_WinVerifyTrust
-WinVerifyTrustEx                         rexn_WinVerifyTrustEx
+WinVerifyTrust                           rexo_WinVerifyTrust
+WinVerifyTrustEx                         rexo_WinVerifyTrustEx
 WintrustAddActionID                      rexn_WintrustAddActionID
 WintrustAddDefaultForUsage               rexn_WintrustAddDefaultForUsage
 WintrustCertificateTrust                 rexn_WintrustCertificateTrust
@@ -5463,6 +5465,8 @@ GetMessageW                              rex_GetMessageW
 GetMessageA                              rex_GetMessageA
 DispatchMessageW                         rex_DispatchMessageW
 DispatchMessageA                         rex_DispatchMessageA
+# shimapi247.c: small answers of 9x: the user's name without a logon
+GetUserNameA                             rex_GetUserNameA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6626,16 +6630,13 @@ CheckColorsInGamut                               rexb_CheckColorsInGamut
 ColorCorrectPalette                              rexb_ColorCorrectPalette
 ColorMatchToTarget                               rexb_ColorMatchToTarget
 CreateColorSpaceA                                rexb_CreateColorSpaceA
-CreateColorSpaceW                                rexb_CreateColorSpaceW
 DeleteColorSpace                                 rexb_DeleteColorSpace
 EnumICMProfilesA                                 rexb_EnumICMProfilesA
-EnumICMProfilesW                                 rexb_EnumICMProfilesW
 GdiTransparentBlt                                rexb_GdiTransparentBlt
 GetColorSpace                                    rexb_GetColorSpace
 GetEnhMetaFilePixelFormat                        rexb_GetEnhMetaFilePixelFormat
 GetICMProfileA                                   rexb_GetICMProfileA
 GetLogColorSpaceA                                rexb_GetLogColorSpaceA
-GetLogColorSpaceW                                rexb_GetLogColorSpaceW
 GetTextExtentExPointI                            rexb_GetTextExtentExPointI
 RemoveFontResourceExA                            rexb_RemoveFontResourceExA
 ScriptApplyDigitSubstitution                     rexb_ScriptApplyDigitSubstitution
@@ -6675,9 +6676,7 @@ ScriptTextOut                                    rexb_ScriptTextOut
 ScriptXtoCP                                      rexb_ScriptXtoCP
 SetColorSpace                                    rexb_SetColorSpace
 SetICMProfileA                                   rexb_SetICMProfileA
-SetICMProfileW                                   rexb_SetICMProfileW
 UpdateICMRegKeyA                                 rexb_UpdateICMRegKeyA
-UpdateICMRegKeyW                                 rexb_UpdateICMRegKeyW
 BrowseForGPO                                     rexb_BrowseForGPO
 CreateGPOLink                                    rexb_CreateGPOLink
 DeleteAllGPOLinks                                rexb_DeleteAllGPOLinks
@@ -6946,7 +6945,6 @@ CheckTokenCapability                             rexb_CheckTokenCapability
 CheckTokenMembershipEx                           rexb_CheckTokenMembershipEx
 ClosePrivateNamespace                            rexb_ClosePrivateNamespace
 CommConfigDialogA                                rexb_CommConfigDialogA
-CommConfigDialogW                                rexb_CommConfigDialogW
 CopyFileTransactedA                              rexb_CopyFileTransactedA
 CopyFileTransactedW                              rexb_CopyFileTransactedW
 CreateBoundaryDescriptorA                        rexb_CreateBoundaryDescriptorA
@@ -7012,7 +7010,6 @@ GetConsoleOriginalTitleA                         rexb_GetConsoleOriginalTitleA
 GetConsoleOriginalTitleW                         rexb_GetConsoleOriginalTitleW
 GetConsoleSelectionInfo                          rexb_GetConsoleSelectionInfo
 GetDefaultCommConfigA                            rexb_GetDefaultCommConfigA
-GetDefaultCommConfigW                            rexb_GetDefaultCommConfigW
 GetDevicePowerState                              rexb_GetDevicePowerState
 GetDurationFormat                                rexb_GetDurationFormat
 GetDurationFormatEx                              rexb_GetDurationFormatEx
@@ -7070,7 +7067,6 @@ SetConsoleHistoryInfo                            rexb_SetConsoleHistoryInfo
 SetConsoleNumberOfCommandsA                      rexb_SetConsoleNumberOfCommandsA
 SetConsoleNumberOfCommandsW                      rexb_SetConsoleNumberOfCommandsW
 SetDefaultCommConfigA                            rexb_SetDefaultCommConfigA
-SetDefaultCommConfigW                            rexb_SetDefaultCommConfigW
 SetFileAttributesTransactedA                     rexb_SetFileAttributesTransactedA
 SetFileAttributesTransactedW                     rexb_SetFileAttributesTransactedW
 SetFileBandwidthReservation                      rexb_SetFileBandwidthReservation

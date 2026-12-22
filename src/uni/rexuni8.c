@@ -693,8 +693,10 @@ static LRESULT call_dlg(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void
 static LRESULT call_frm(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { return DefFrameProcA(h, (HWND)ctx, m, wp, lp); }
 static LRESULT call_mdi(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void)ctx; return DefMDIChildProcA(h, m, wp, lp); }
 #define ASKED(m, lp) ((m) == WM_NOTIFYFORMAT && (lp) == NF_QUERY_)      /* "which form for WM_NOTIFY?" */
+/* (WM_NCCREATE without a CREATESTRUCT: Windows NT answers TRUE and does nothing, Windows 95 takes it for a window without
+ * a name and empties its title.  Inno Setup's wizard sends itself one: its title bar was empty, measured on 95 RTM.) */
 U LRESULT WINAPI rexu_DefWindowProcW(HWND h, UINT m, WPARAM wp, LPARAM lp)
-{ return ASKED(m, lp) ? NFR_UNICODE_ : rexu8_w2a(call_def, NULL, h, m, wp, lp); }
+{ return m == WM_NCCREATE && !lp ? TRUE : ASKED(m, lp) ? NFR_UNICODE_ : rexu8_w2a(call_def, NULL, h, m, wp, lp); }
 U LRESULT WINAPI rexu_DefDlgProcW(HWND h, UINT m, WPARAM wp, LPARAM lp)
 { return rexu8_w2a(call_dlg, NULL, h, m, wp, lp); }
 U LRESULT WINAPI rexu_DefFrameProcW(HWND h, HWND c, UINT m, WPARAM wp, LPARAM lp)

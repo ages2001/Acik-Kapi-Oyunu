@@ -127,7 +127,8 @@ static void fp_spread(BYTE *f, BYTE *t, int bw, int bh)
  * the light counts, on a curve between the numbers and a monitor's, straight
  * for the dark half; a colour far from the wanted one costs extra. */
 #define FP_MAX 20
-static struct { int ok, n; int q[FP_MAX][3], lum[FP_MAX], at[16], lv[16]; long rgb[FP_MAX][3]; BYTE val[FP_MAX], have[512], pat[4096][16]; } g_mix;      /* ok: -1 = not wanted */
+#define FP_CELL(r, g, b) (((r) >> 4) << 8 | ((g) >> 4) << 4 | (b) >> 4)
+static struct { int ok, n; DWORD own[FP_MAX]; BYTE cell[512]; int q[FP_MAX][3], lum[FP_MAX], at[16], lv[16]; long rgb[FP_MAX][3]; BYTE val[FP_MAX], have[512], pat[4096][16]; } g_mix;      /* ok: -1 = not wanted */
 static const BYTE g_fpbay[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 static int fp_curve(int v)
 {
@@ -143,9 +144,14 @@ static void fp_init(const DWORD *rgb, const BYTE *val, int n, int nt31)       /*
     static const DWORD vga[9] = { 0, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0x808080, 0xC0C0C0 };
     static const DWORD n31[9] = { 0, 0xA80057, 0x00A857, 0xA8A857, 0x0000A8, 0xA857A8, 0x57A8A8, 0x87888F, 0xC0C7C8 };       /* what NT 3.1's VGA driver shows for them */
     int i, k;
-    g_mix.n = n;
+    g_mix.n = n; memset(g_mix.cell, 0, sizeof g_mix.cell);
     for (i = 0; i < n; i++) {
-        DWORD c = rgb[i] & 0xFFFFFFUL;
+        DWORD c = rgb[i] & 0xFFFFFFUL; g_mix.own[i] = c;
+        for (k = 0; k < 27; k++) {                                  /* the cells it lies in or next to */
+            int r = (int)(c >> 16) + k % 3 - 1, g = (int)((c >> 8) & 255) + k / 3 % 3 - 1, b = (int)(c & 255) + k / 9 - 1, x;
+            if (r < 0 || g < 0 || b < 0 || r > 255 || g > 255 || b > 255) continue;
+            x = FP_CELL(r, g, b); g_mix.cell[x >> 3] |= (BYTE)(1 << (x & 7));
+        }
         for (k = 0; k < 9 && nt31; k++) if (c == vga[k]) { c = n31[k]; break; }
         g_mix.rgb[i][0] = (long)(c >> 16); g_mix.rgb[i][1] = (long)((c >> 8) & 255); g_mix.rgb[i][2] = (long)(c & 255); g_mix.val[i] = val[i];
         for (k = 0; k < 3; k++) g_mix.q[i][k] = fp_curve((int)g_mix.rgb[i][k]);
@@ -153,6 +159,19 @@ static void fp_init(const DWORD *rgb, const BYTE *val, int n, int nt31)       /*
     }
     for (i = 0; i < 16; i++) { g_mix.at[i] = !i ? 0 : i == 15 ? 255 : i * 16 + 8; g_mix.lv[i] = fp_curve(g_mix.at[i]); }
     memset(g_mix.have, 0, sizeof g_mix.have); g_mix.ok = 1;
+}
+/* One of the display's own colours, or one step beside it, is shown as it is: mixed, the
+ * window's grey in a picture's blocks had a dot of another colour in every sixteenth place
+ * (WPF draws its whole window as one surface). */
+static int fp_own(DWORD c)
+{
+    int i, r = (int)(c >> 16) & 255, g = (int)(c >> 8) & 255, b = (int)c & 255, k = FP_CELL(r, g, b);
+    if (!(g_mix.cell[k >> 3] & (1 << (k & 7)))) return 0;
+    for (i = 0; i < g_mix.n; i++) {
+        int x = r - (int)(g_mix.own[i] >> 16), y = g - (int)((g_mix.own[i] >> 8) & 255), z = b - (int)(g_mix.own[i] & 255);
+        if (x >= -1 && x <= 1 && y >= -1 && y <= 1 && z >= -1 && z <= 1) break;
+    }
+    return i < g_mix.n;
 }
 static const BYTE *fp_mix(DWORD c)                     /* a colour's 16 places: what is stored there */
 {
@@ -195,7 +214,7 @@ static void fp_row(const DWORD *s, const DWORD *up, const DWORD *dn, BYTE *n, in
                 DWORD c = s[x] & 0xFFFFFFUL;
                 for (r = x + 1; r < e && (s[r] & 0xFFFFFFUL) == c; r++) ;
                 for (l = i = 0; i < k && !l; i++) l = o[i] == c && r - x >= least[i];
-                if (l || FP_KEEP(c)) { x = r; continue; }
+                if (l || FP_KEEP(c) || fp_own(c)) { x = r; continue; }
                 { const BYTE *p = fp_mix(c) + (ay & 3) * 4; for (; x < r; x++) n[x] = p[(x + ax) & 3]; }
             }
         }

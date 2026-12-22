@@ -22,7 +22,12 @@ static const RXFMT g_f[] = {
     { RXF_L8,        8,   0, 8, 8, 8,   0,  0,  0,  0 },
     { RXF_A8L8,     16,   8, 8, 8, 8,   8,  0,  0,  0 },
     { RXF_A4L4,      8,   4, 4, 4, 4,   4,  0,  0,  0 },
-    { RXF_V8U8,     16,   0, 8, 8, 0,   0,  0,  8,  0 }          /* du, dv for the bump stages: kept as they are */
+    { RXF_V8U8,     16,   0, 8, 8, 0,   0,  0,  8,  0 },         /* du, dv for the bump stages: kept as they are */
+    { RXF_A2R10G10B10, 32, 2, 8, 8, 8, 0,  0,  0,  0 }, { RXF_A2B10G10R10, 32, 2, 8, 8, 8, 0, 0, 0, 0 },
+    /* more than 8 bits a channel: read and written by sm/smcore.c (rx_wide) */
+    { RXF_G16R16, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_A16B16G16R16, 64, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_Q8W8V8U8, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_V16U16, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_L16, 16, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { RXF_R16F, 16, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_G16R16F, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_A16B16G16R16F, 64, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { RXF_R32F, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_G32R32F, 64, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_A32B32G32R32F, 128, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 const RXFMT *rx_fmt(DWORD fmt)
 {
@@ -31,7 +36,9 @@ const RXFMT *rx_fmt(DWORD fmt)
     return NULL;
 }
 int rx_isdxt(DWORD f) { return (f & 0xFFFFFF) == (RXF_DXT(0) & 0xFFFFFF) && (f >> 24) >= '1' && (f >> 24) <= '5'; }
-int rx_isdepth(DWORD f) { return f == RXF_D16 || f == RXF_D24S8 || f == RXF_D24X8 || f == RXF_D32 || f == RXF_D15S1; }
+void (*rx_wide)(DWORD fmt, BYTE *p, DWORD *argb, int n, int write);       /* set by dxsm.c */
+int rx_iswide(DWORD f) { return f == RXF_G16R16 || f == RXF_A16B16G16R16 || f == RXF_Q8W8V8U8 || f == RXF_V16U16 || f == RXF_L16 || (f >= RXF_R16F && f <= RXF_A32B32G32R32F); }
+int rx_isdepth(DWORD f) { return f == RXF_INTZ || f == RXF_DF24 || f == RXF_DF16 || f == RXF_D24FS8 || f == RXF_D16 || f == RXF_D24S8 || f == RXF_D24X8 || f == RXF_D32 || f == RXF_D15S1; }
 int rx_pitch(DWORD fmt, int w)
 {
     const RXFMT *f;
@@ -74,7 +81,9 @@ void rx_to32(DWORD fmt, const BYTE *s, DWORD *d, int n, const DWORD *pal)
     case RXF_A8L8: for (i = 0; i < n; i++) d[i] = ((DWORD)(w[i] & 0xFF00) << 16) | ((w[i] & 0xFF) * 0x10101UL); break;
     case RXF_A4L4: for (i = 0; i < n; i++) d[i] = ((DWORD)g_x4[s[i] >> 4] << 24) | (g_x4[s[i] & 15] * 0x10101UL); break;
     case RXF_V8U8: for (i = 0; i < n; i++) d[i] = 0xFF000000UL | w[i]; break;        /* du in blue, dv in green, signed */
-    default: memset(d, 0, n * 4);
+    case RXF_A2R10G10B10: for (i = 0; i < n; i++) { v = q[i]; d[i] = ((v >> 30) * 85 << 24) | ((v >> 22 & 255) << 16) | ((v >> 12 & 255) << 8) | (v >> 2 & 255); } break;
+    case RXF_A2B10G10R10: for (i = 0; i < n; i++) { v = q[i]; d[i] = ((v >> 30) * 85 << 24) | ((v >> 2 & 255) << 16) | ((v >> 12 & 255) << 8) | (v >> 22 & 255); } break;
+    default: if (rx_wide && rx_iswide(fmt)) rx_wide(fmt, (BYTE *)s, d, n, 0); else memset(d, 0, n * 4);
     }
 }
 void rx_from32(DWORD fmt, const DWORD *s, BYTE *d, int n)
@@ -93,10 +102,12 @@ void rx_from32(DWORD fmt, const DWORD *s, BYTE *d, int n)
     case RXF_L8: for (i = 0; i < n; i++) { v = s[i]; d[i] = (BYTE)((((v >> 16) & 0xFF) * 77 + ((v >> 8) & 0xFF) * 150 + (v & 0xFF) * 29) >> 8); } break;
     case RXF_A8L8: for (i = 0; i < n; i++) { v = s[i]; w[i] = (WORD)(((v >> 16) & 0xFF00) | ((((v >> 16) & 0xFF) * 77 + ((v >> 8) & 0xFF) * 150 + (v & 0xFF) * 29) >> 8)); } break;
     case RXF_V8U8: for (i = 0; i < n; i++) w[i] = (WORD)s[i]; break;
-    default: break;                                          /* (palette formats are never written as colours) */
+    case RXF_A2R10G10B10: for (i = 0; i < n; i++) { v = s[i]; q[i] = (v & 0xC0000000UL) | (v & 0xFF0000UL) << 6 | (v >> 2 & 0x300000UL) << 0 | (v & 0xFF00) << 4 | (v >> 4 & 0xC00) | (v & 0xFF) << 2 | (v >> 6 & 3); } break;
+    case RXF_A2B10G10R10: for (i = 0; i < n; i++) { v = s[i]; q[i] = (v & 0xC0000000UL) | (v & 0xFF) << 22 | (v >> 6 & 3) << 20 | (v & 0xFF00) << 4 | (v >> 4 & 0xC00) | (v >> 16 & 0xFF) << 2 | (v >> 22 & 3); } break;
+    default: if (rx_wide && rx_iswide(fmt)) rx_wide(fmt, d, (DWORD *)s, n, 1); break;                                          /* (palette formats are never written as colours) */
     }
 }
-DWORD rx_color(DWORD fmt, DWORD argb) { DWORD o = 0; rx_from32(fmt, &argb, (BYTE *)&o, 1); return o; }
+DWORD rx_color(DWORD fmt, DWORD argb) { DWORD o[4]; o[0] = 0; rx_from32(fmt, &argb, (BYTE *)o, 1); return o[0]; }
 
 /* ---- DXT ---------------------------------------------------------------- */
 static DWORD c565(WORD v) { return ((DWORD)g_x5[v >> 11] << 16) | ((DWORD)g_x6[(v >> 5) & 63] << 8) | g_x5[v & 31]; }
