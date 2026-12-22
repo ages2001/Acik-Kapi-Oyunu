@@ -316,20 +316,78 @@ REXAPI BOOL WINAPI rex_QueueUserWorkItem(LPTHREAD_START_ROUTINE fn, PVOID ctx, U
     return TRUE;
 }
 
-/* CreateTimerQueueTimer: a thread per timer, waiting on its own event */
+/* Timer queues: a thread per timer, waiting on its own event.  The event says
+ * "stop" or "new times" (ChangeTimerQueueTimer).  The timer belongs to its
+ * thread and to the program; who leaves last frees it - a timer deleted in
+ * its own callback is the usual way to end one. */
 typedef VOID (CALLBACK *RX12_WAITCB)(PVOID, BOOLEAN);
-typedef struct { RX12_WAITCB cb; PVOID ctx; DWORD due, period; HANDLE stop, th; } RX12_TQT;
+typedef struct RX12_TQT { struct RX12_TQT *next; HANDLE q; RX12_WAITCB cb; PVOID ctx; DWORD due, period, tid; int stop, once, refs, changed; HANDLE ev, th; } RX12_TQT;
+typedef struct { DWORD magic; } RX12_TQ;
+#define TQ_MAGIC12 0x51545852UL
+static RX12_TQT *g_tq12; static CRITICAL_SECTION g_tqcs12; static LONG volatile g_tqi12;
+static void tqlock12(void) { rexl_cs_once(&g_tqi12, &g_tqcs12); EnterCriticalSection(&g_tqcs12); }
+#define TQUNLOCK12() LeaveCriticalSection(&g_tqcs12)
+static void tqfree12(RX12_TQT *t) { int k; tqlock12(); k = --t->refs; TQUNLOCK12(); if (!k) { CloseHandle(t->ev); CloseHandle(t->th); free12(t); } }
 static DWORD WINAPI tqt12(LPVOID p)
 {
-    RX12_TQT *t = (RX12_TQT *)p;
-    DWORD wait = t->due;
+    RX12_TQT *t = (RX12_TQT *)p; DWORD wait = t->due, w; int go;
     for (;;) {
-        if (WaitForSingleObject(t->stop, wait) != WAIT_TIMEOUT) break;
-        t->cb(t->ctx, TRUE);
-        if (!t->period) break;
-        wait = t->period;
+        w = WaitForSingleObject(t->ev, wait);
+        tqlock12();
+        go = !t->stop;
+        if (t->changed) { t->changed = 0; wait = t->due; TQUNLOCK12(); if (!go) break; continue; }
+        if (go && w == WAIT_TIMEOUT) wait = t->once || !t->period ? INFINITE : t->period;
+        TQUNLOCK12();
+        if (!go) break;
+        if (w == WAIT_TIMEOUT) t->cb(t->ctx, TRUE);
     }
+    tqfree12(t);
     return 0;
+}
+/* take the timer from its list and stop it; wait: until its callback is done */
+static void tqstop12(RX12_TQT *t, int wait)
+{
+    RX12_TQT **p; HANDLE th = NULL;
+    tqlock12();
+    for (p = &g_tq12; *p && *p != t; p = &(*p)->next) ;
+    if (*p) *p = t->next;
+    t->stop = 1; SetEvent(t->ev);
+    TQUNLOCK12();
+    if (wait && t->tid != GetCurrentThreadId()) { th = t->th; WaitForSingleObject(th, INFINITE); }
+    tqfree12(t);
+}
+static RX12_TQT *tqfind12(HANDLE tm) { RX12_TQT *t; tqlock12(); for (t = g_tq12; t && t != (RX12_TQT *)tm; t = t->next) ; TQUNLOCK12(); return t; }
+REXAPI HANDLE WINAPI rex_CreateTimerQueue(void)
+{
+    typedef HANDLE (WINAPI *P)(void); P h = (P)K32("CreateTimerQueue"); RX12_TQ *q;
+    if (h) return h();
+    q = (RX12_TQ *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *q);
+    if (q) q->magic = TQ_MAGIC12; else SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+    return (HANDLE)q;
+}
+REXAPI BOOL WINAPI rex_DeleteTimerQueueEx(HANDLE q, HANDLE ev)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, HANDLE); P h = (P)K32("DeleteTimerQueueEx"); RX12_TQT *t;
+    if (h) return h(q, ev);
+    if (!q || ((RX12_TQ *)q)->magic != TQ_MAGIC12) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    ((RX12_TQ *)q)->magic = 0;
+    for (;;) {
+        tqlock12(); for (t = g_tq12; t && t->q != q; t = t->next) ; TQUNLOCK12();
+        if (!t) break;
+        tqstop12(t, ev != NULL);
+    }
+    free12(q);
+    if (ev && ev != INVALID_HANDLE_VALUE) SetEvent(ev);
+    return TRUE;
+}
+REXAPI BOOL WINAPI rex_DeleteTimerQueue(HANDLE q) { typedef BOOL (WINAPI *P)(HANDLE); P h = (P)K32("DeleteTimerQueue"); return h ? h(q) : rex_DeleteTimerQueueEx(q, NULL); }
+REXAPI BOOL WINAPI rex_ChangeTimerQueueTimer(HANDLE q, HANDLE tm, ULONG due, ULONG per)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, HANDLE, ULONG, ULONG); P h = (P)K32("ChangeTimerQueueTimer"); RX12_TQT *t;
+    if (h && K32("CreateTimerQueueTimer")) return h(q, tm, due, per);
+    if ((t = tqfind12(tm)) == NULL) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    tqlock12(); t->due = due; t->period = per; t->changed = 1; SetEvent(t->ev); TQUNLOCK12();
+    return TRUE;
 }
 REXAPI BOOL WINAPI rex_CreateTimerQueueTimer(PHANDLE out, HANDLE q, RX12_WAITCB cb, PVOID ctx, DWORD due, DWORD per, ULONG fl)
 {
@@ -340,11 +398,14 @@ REXAPI BOOL WINAPI rex_CreateTimerQueueTimer(PHANDLE out, HANDLE q, RX12_WAITCB 
     if (!out || !cb) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     t = (RX12_TQT *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
     if (!t) return FALSE;
-    t->cb = cb; t->ctx = ctx; t->due = due; t->period = per;
-    t->stop = CreateEventA(NULL, TRUE, FALSE, NULL);
-    t->th = t->stop ? CreateThread(NULL, 0, tqt12, t, 0, &id) : NULL;
-    if (!t->th) { if (t->stop) CloseHandle(t->stop); free12(t); return FALSE; }
-    *out = (HANDLE)t;
+    t->cb = cb; t->ctx = ctx; t->due = due; t->period = per; t->q = q; t->once = (fl & 8 /* WT_EXECUTEONLYONCE */) != 0; t->refs = 2;
+    t->ev = CreateEventA(NULL, FALSE, FALSE, NULL);
+    t->th = t->ev ? CreateThread(NULL, 0, tqt12, t, CREATE_SUSPENDED, &id) : NULL;
+    if (!t->th) { if (t->ev) CloseHandle(t->ev); free12(t); return FALSE; }
+    t->tid = id;
+    tqlock12(); t->next = g_tq12; g_tq12 = t; TQUNLOCK12();
+    *out = (HANDLE)t;                                       /* (before the first call: it may ask for it) */
+    ResumeThread(t->th);
     return TRUE;
 }
 /* the matching delete: REXSHIM's timers are RX12_TQT, the host's are not */
@@ -354,11 +415,8 @@ REXAPI BOOL WINAPI rex_DeleteTimerQueueTimer(HANDLE q, HANDLE tm, HANDLE ev)
     P h = (P)K32("DeleteTimerQueueTimer");
     RX12_TQT *t = (RX12_TQT *)tm;
     if (h && K32("CreateTimerQueueTimer")) return h(q, tm, ev);   /* the host made it */
-    if (!t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    SetEvent(t->stop);
-    if (ev != NULL) WaitForSingleObject(t->th, INFINITE);   /* INVALID_HANDLE_VALUE: wait */
-    CloseHandle(t->th); CloseHandle(t->stop);
-    free12(t);
+    if (!t || !tqfind12(tm)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    tqstop12(t, ev != NULL);                                /* INVALID_HANDLE_VALUE: wait */
     if (ev && ev != INVALID_HANDLE_VALUE) SetEvent(ev);
     return TRUE;
 }

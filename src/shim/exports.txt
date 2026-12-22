@@ -2297,6 +2297,27 @@ mciSendStringW                           rex_mciSendStringW
 mciSendStringA                           rex_mciSendStringA
 mciSendCommandW                          rex_mciSendCommandW
 mciSendCommandA                          rex_mciSendCommandA
+# batch 165: page setup, menu item places, private data, timer queues (shimapi12.c) and others
+PageSetupDlgW                            rex_PageSetupDlgW
+PageSetupDlgA                            rex_PageSetupDlgA
+GetMenuItemRect                          rex_GetMenuItemRect
+MenuItemFromPoint                        rex_MenuItemFromPoint
+SetLayeredWindowAttributes               rex_SetLayeredWindowAttributes
+SHGetImageList                           rex_SHGetImageList
+GetSystemDefaultLocaleName               rex_GetSystemDefaultLocaleName
+EnumLanguageGroupLocalesW                rex_EnumLanguageGroupLocalesW
+EnumLanguageGroupLocalesA                rex_EnumLanguageGroupLocalesA
+LsaStorePrivateData                      rex_LsaStorePrivateData
+LsaRetrievePrivateData                   rex_LsaRetrievePrivateData
+WNetAddConnection3W                      rex_WNetAddConnection3W
+WNetAddConnection3A                      rex_WNetAddConnection3A
+WNetGetProviderNameW                     rex_WNetGetProviderNameW
+WNetGetProviderNameA                     rex_WNetGetProviderNameA
+GetProfileType                           rex_GetProfileType
+CreateTimerQueue                         rex_CreateTimerQueue
+DeleteTimerQueue                         rex_DeleteTimerQueue
+DeleteTimerQueueEx                       rex_DeleteTimerQueueEx
+ChangeTimerQueueTimer                    rex_ChangeTimerQueueTimer
 # shimapi111.c: reading INF files (SETUPAPI)
 SetupOpenInfFileA                        rex_SetupOpenInfFileA
 SetupOpenInfFileW                        rex_SetupOpenInfFileW
@@ -3206,13 +3227,11 @@ LsaQueryForestTrustInformation                   rexb_LsaQueryForestTrustInforma
 LsaQueryInformationPolicy                        rexb_LsaQueryInformationPolicy
 LsaQueryTrustedDomainInfo                        rexb_LsaQueryTrustedDomainInfo
 LsaQueryTrustedDomainInfoByName                  rexb_LsaQueryTrustedDomainInfoByName
-LsaRetrievePrivateData                           rexb_LsaRetrievePrivateData
 LsaSetDomainInformationPolicy                    rexb_LsaSetDomainInformationPolicy
 LsaSetForestTrustInformation                     rexb_LsaSetForestTrustInformation
 LsaSetInformationPolicy                          rexb_LsaSetInformationPolicy
 LsaSetTrustedDomainInfoByName                    rexb_LsaSetTrustedDomainInfoByName
 LsaSetTrustedDomainInformation                   rexb_LsaSetTrustedDomainInformation
-LsaStorePrivateData                              rexb_LsaStorePrivateData
 NotifyChangeEventLog                             rexb_NotifyChangeEventLog
 ObjectDeleteAuditAlarmA                          rexb_ObjectDeleteAuditAlarmA
 ObjectDeleteAuditAlarmW                          rexb_ObjectDeleteAuditAlarmW
@@ -3601,8 +3620,6 @@ ImageList_WriteEx                                rexb_ImageList_WriteEx
 InitializeFlatSB                                 rexb_InitializeFlatSB
 Str_SetPtrW                                      rexb_Str_SetPtrW
 UninitializeFlatSB                               rexb_UninitializeFlatSB
-PageSetupDlgA                                    rexb_PageSetupDlgA
-PageSetupDlgW                                    rexb_PageSetupDlgW
 PrintDlgExA                                      rexb_PrintDlgExA
 CredPackAuthenticationBufferA                    rexb_CredPackAuthenticationBufferA
 CredPackAuthenticationBufferW                    rexb_CredPackAuthenticationBufferW
@@ -4119,7 +4136,6 @@ ApplicationRecoveryInProgress                    rexb_ApplicationRecoveryInProgr
 BindIoCompletionCallback                         rexb_BindIoCompletionCallback
 CancelDeviceWakeupRequest                        rexb_CancelDeviceWakeupRequest
 CancelTimerQueueTimer                            rexb_CancelTimerQueueTimer
-ChangeTimerQueueTimer                            rexb_ChangeTimerQueueTimer
 CheckNameLegalDOS8Dot3A                          rexb_CheckNameLegalDOS8Dot3A
 CheckNameLegalDOS8Dot3W                          rexb_CheckNameLegalDOS8Dot3W
 CheckTokenCapability                             rexb_CheckTokenCapability
@@ -4156,15 +4172,12 @@ CreateSymbolicLinkTransactedW                    rexb_CreateSymbolicLinkTransact
 CreateThreadpool                                 rexb_CreateThreadpool
 CreateThreadpoolCleanupGroup                     rexb_CreateThreadpoolCleanupGroup
 CreateThreadpoolIo                               rexb_CreateThreadpoolIo
-CreateTimerQueue                                 rexb_CreateTimerQueue
 DebugActiveProcessStop                           rexb_DebugActiveProcessStop
 DebugBreakProcess                                rexb_DebugBreakProcess
 DebugSetProcessKillOnExit                        rexb_DebugSetProcessKillOnExit
 DeleteFileTransactedA                            rexb_DeleteFileTransactedA
 DeleteFileTransactedW                            rexb_DeleteFileTransactedW
 DeleteSynchronizationBarrier                     rexb_DeleteSynchronizationBarrier
-DeleteTimerQueue                                 rexb_DeleteTimerQueue
-DeleteTimerQueueEx                               rexb_DeleteTimerQueueEx
 DeleteVolumeMountPointA                          rexb_DeleteVolumeMountPointA
 DeleteVolumeMountPointW                          rexb_DeleteVolumeMountPointW
 DisableThreadProfiling                           rexb_DisableThreadProfiling
@@ -4173,8 +4186,6 @@ DnsHostnameToComputerNameW                       rexb_DnsHostnameToComputerNameW
 EnableThreadProfiling                            rexb_EnableThreadProfiling
 EnumCalendarInfoExEx                             rexb_EnumCalendarInfoExEx
 EnumDateFormatsExEx                              rexb_EnumDateFormatsExEx
-EnumLanguageGroupLocalesA                        rexb_EnumLanguageGroupLocalesA
-EnumLanguageGroupLocalesW                        rexb_EnumLanguageGroupLocalesW
 EnumResourceLanguagesExA                         rexb_EnumResourceLanguagesExA
 EnumResourceLanguagesExW                         rexb_EnumResourceLanguagesExW
 EnumResourceNamesExA                             rexb_EnumResourceNamesExA
@@ -4279,7 +4290,6 @@ GetProcessVersion                                rexb_GetProcessVersion
 GetProcessWorkingSetSizeEx                       rexb_GetProcessWorkingSetSizeEx
 GetProcessorSystemCycleTime                      rexb_GetProcessorSystemCycleTime
 GetStringScripts                                 rexb_GetStringScripts
-GetSystemDefaultLocaleName                       rexb_GetSystemDefaultLocaleName
 GetSystemFileCacheSize                           rexb_GetSystemFileCacheSize
 GetSystemRegistryQuota                           rexb_GetSystemRegistryQuota
 GetSystemWindowsDirectoryA                       rexb_GetSystemWindowsDirectoryA
@@ -4462,16 +4472,12 @@ SetEnlistmentRecoveryInformation                 rexb_SetEnlistmentRecoveryInfor
 SetResourceManagerCompletionPort                 rexb_SetResourceManagerCompletionPort
 SetTransactionInformation                        rexb_SetTransactionInformation
 SinglePhaseReject                                rexb_SinglePhaseReject
-WNetAddConnection3A                              rexb_WNetAddConnection3A
-WNetAddConnection3W                              rexb_WNetAddConnection3W
 WNetConnectionDialog1A                           rexb_WNetConnectionDialog1A
 WNetConnectionDialog1W                           rexb_WNetConnectionDialog1W
 WNetDisconnectDialog1A                           rexb_WNetDisconnectDialog1A
 WNetDisconnectDialog1W                           rexb_WNetDisconnectDialog1W
 WNetGetNetworkInformationA                       rexb_WNetGetNetworkInformationA
 WNetGetNetworkInformationW                       rexb_WNetGetNetworkInformationW
-WNetGetProviderNameA                             rexb_WNetGetProviderNameA
-WNetGetProviderNameW                             rexb_WNetGetProviderNameW
 WNetGetResourceInformationA                      rexb_WNetGetResourceInformationA
 WNetGetResourceInformationW                      rexb_WNetGetResourceInformationW
 WNetGetResourceParentA                           rexb_WNetGetResourceParentA
@@ -6125,7 +6131,6 @@ SHGetDataFromIDListA                             rexb_SHGetDataFromIDListA
 SHGetDataFromIDListW                             rexb_SHGetDataFromIDListW
 SHGetDriveMedia                                  rexb_SHGetDriveMedia
 SHGetIDListFromObject                            rexb_SHGetIDListFromObject
-SHGetImageList                                   rexb_SHGetImageList
 SHGetInstanceExplorer                            rexb_SHGetInstanceExplorer
 SHGetItemFromDataObject                          rexb_SHGetItemFromDataObject
 SHGetItemFromObject                              rexb_SHGetItemFromObject
@@ -6208,7 +6213,6 @@ GetDisplayAutoRotationPreferences                rexb_GetDisplayAutoRotationPref
 GetGestureConfig                                 rexb_GetGestureConfig
 GetGestureExtraArgs                              rexb_GetGestureExtraArgs
 GetGuiResources                                  rexb_GetGuiResources
-GetMenuItemRect                                  rexb_GetMenuItemRect
 GetMouseMovePointsEx                             rexb_GetMouseMovePointsEx
 GetPointerCursorId                               rexb_GetPointerCursorId
 GetPointerDevice                                 rexb_GetPointerDevice
@@ -6244,7 +6248,6 @@ IsTouchWindow                                    rexb_IsTouchWindow
 IsWinEventHookInstalled                          rexb_IsWinEventHookInstalled
 IsWow64Message                                   rexb_IsWow64Message
 LockWorkStation                                  rexb_LockWorkStation
-MenuItemFromPoint                                rexb_MenuItemFromPoint
 OpenDesktopW                                     rexb_OpenDesktopW
 OpenWindowStationW                               rexb_OpenWindowStationW
 PackTouchHitTestingProximityEvaluation           rexb_PackTouchHitTestingProximityEvaluation
@@ -6259,7 +6262,6 @@ SetDialogControlDpiChangeBehavior                rexb_SetDialogControlDpiChangeB
 SetDialogDpiChangeBehavior                       rexb_SetDialogDpiChangeBehavior
 SetDisplayAutoRotationPreferences                rexb_SetDisplayAutoRotationPreferences
 SetDisplayConfig                                 rexb_SetDisplayConfig
-SetLayeredWindowAttributes                       rexb_SetLayeredWindowAttributes
 SetProcessRestrictionExemption                   rexb_SetProcessRestrictionExemption
 SetUserObjectInformationA                        rexb_SetUserObjectInformationA
 SetUserObjectInformationW                        rexb_SetUserObjectInformationW
@@ -6285,7 +6287,6 @@ GetDefaultUserProfileDirectoryA                  rexb_GetDefaultUserProfileDirec
 GetDefaultUserProfileDirectoryW                  rexb_GetDefaultUserProfileDirectoryW
 GetGPOListA                                      rexb_GetGPOListA
 GetGPOListW                                      rexb_GetGPOListW
-GetProfileType                                   rexb_GetProfileType
 LoadUserProfileA                                 rexb_LoadUserProfileA
 LoadUserProfileW                                 rexb_LoadUserProfileW
 RefreshPolicy                                    rexb_RefreshPolicy
