@@ -27,7 +27,7 @@
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
-    { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    { "WaitForMultipleObjects", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
@@ -40,6 +40,21 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "AddAtomA", FX_NT31 | FX_NT35 }, { "AddAtomW", FX_NT31 | FX_NT35 }, { "FindAtomA", FX_NT31 | FX_NT35 }, { "FindAtomW", FX_NT31 | FX_NT35 },
     { "GlobalAddAtomA", FX_NT31 | FX_NT35 }, { "GlobalAddAtomW", FX_NT31 | FX_NT35 }, { "GlobalFindAtomA", FX_NT31 | FX_NT35 }, { "GlobalFindAtomW", FX_NT31 | FX_NT35 },
     { "GetAtomNameA", FX_NT31 | FX_NT35 }, { "GetAtomNameW", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameA", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameW", FX_NT31 | FX_NT35 },
+    /* the names of devices are in "\\??\\", not in "\\DosDevices\\" (shimapi213.c) */
+    { "QueryDosDeviceA", FX_NT3 }, { "QueryDosDeviceW", FX_NT3 }, { "DefineDosDeviceA", FX_NT3 }, { "DefineDosDeviceW", FX_NT3 },
+    /* no time before 1601 (shimapi214.c) */
+    { "FileTimeToSystemTime", FX_OLDNT },
+    /* asynchronous procedure calls (shimapi217.c); what is known about the end of a transfer */
+    { "SleepEx", FX_NT3 }, { "WaitForSingleObjectEx", FX_NT3 }, { "WaitForMultipleObjectsEx", FX_NT3 }, { "NtDelayExecution", FX_NT3 }, { "NtWaitForSingleObject", FX_NT3 },
+    { "NtWaitForMultipleObjects", FX_NT3 }, { "NtTestAlert", FX_NT3 }, { "GetOverlappedResult", FX_NT3 },
+    /* buffers of 64 KB and more (shimapi219.c) */
+    { "GetCurrentDirectoryA", FX_OLDNT }, { "GetCurrentDirectoryW", FX_OLDNT },
+    /* folders and files asked about natively: long names on NT 3.1's FAT, classes of later systems (shimapi220.c) */
+    { "NtQueryDirectoryFile", FX_ALLNT }, { "NtQueryInformationFile", FX_ALLNT },
+    /* access rights of Windows Vista (shimapi222.c) */
+    { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT }, { "DebugActiveProcess", FX_ALLNT },
+    /* a missing variable has the size 1, an empty one is removed (shimapi221.c) */
+    { "GetEnvironmentVariableA", FX_NT3 }, { "GetEnvironmentVariableW", FX_NT3 }, { "SetEnvironmentVariableA", FX_NT3 }, { "SetEnvironmentVariableW", FX_NT3 },
     { 0, 0 }
 };
 static int rexfix_system(void)

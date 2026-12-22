@@ -764,6 +764,13 @@ static int app_lacks(const char *dll, const char *fn, void *ctx)
     return fwd ? fwd_lacks(fwd, ctx) : 0;
 }
 
+/* a DLL's name in a list of names (each with its NUL, an empty one at the end) */
+static int named_in(const char *list, const char *dll)
+{
+    const char *q;
+    for (q = list; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, dll)) return 1;
+    return 0;
+}
 /* Make one image loadable here: redirect only the imports this host lacks
  * (REXSHIM, host-checked) plus the *W layer on 9x (REXUNI; the 9x stubs do
  * export the names, so no host filter), repoint whole DLLs the host does not
@@ -798,10 +805,15 @@ static void patch_image(const char *file)
         for (d = 0; d < g_nalias && nr < 48; d++) {            /* aliased runtime copies */
             ren[nr][0] = g_alias[d][0]; ren[nr][1] = g_alias[d][1]; nr++;
         }
-        for (d = 0; d < REX_MISSING_DLL_COUNT && nr < 200; d++)
-            if (!app_has_dll(REX_MISSING_DLLS[d][0])) {         /* host lacks it */
-                ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
+        {   /* the DLLs this file names, at load and later, that the host lacks */
+            char *im = rexpe_import_dlls(file), *dl = rexpe_delay_dlls(file);
+            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 200; d++) {
+                const char *n = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][0] : REX_ABSENT_DLLS[d - REX_MISSING_DLL_COUNT];
+                if ((!named_in(im, n) && !named_in(dl, n)) || app_has_dll(n)) continue;
+                ren[nr][0] = n; ren[nr][1] = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][1] : "REXSHIM.DLL"; nr++;
             }
+            free(im); free(dl);
+        }
         for (d = 0; d < REX_ALT_DLL_COUNT && nr < 220; d++)
             if (!app_has_dll(REX_ALT_DLLS[d][0]) && app_has_dll(REX_ALT_DLLS[d][1])) {
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;

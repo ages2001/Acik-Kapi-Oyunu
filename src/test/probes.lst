@@ -70,3 +70,6 @@ paltest
 cftest
 bftest
 nsptest
+vztest advapi32.lib
+nftest
+aptest advapi32.lib
