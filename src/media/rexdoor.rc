@@ -1,0 +1,37 @@
+/* rexdoor.rc - resources of REXDOOR.DLL, by ages2001.  WINMM takes the words of
+ * a driver's own answers (MCI_RESOURCE_DRIVER: "status film audio") from the
+ * DLL it has loaded, which is this one, not MCIQTZ32.DLL. */
+#include <windows.h>
+#include <digitalv.h>
+STRINGTABLE
+BEGIN
+    MCI_ON_S, "on"
+    MCI_OFF_S, "off"
+    MCI_DGV_FILE_S, "file"
+    MCI_DGV_FILE_MODE_IDLE_S, "idle"
+END
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DRV
+FILESUBTYPE VFT2_DRV_INSTALLABLE
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904E4"
+        BEGIN
+            VALUE "CompanyName", "ages2001"
+            VALUE "FileDescription", "[MCI] RetroExtender films and music (DirectShow)"
+            VALUE "FileVersion", "1.0"
+            VALUE "InternalName", "REXDOOR"
+            VALUE "LegalCopyright", "Copyright (C) 2026 ages2001, GPL-2.0"
+            VALUE "OriginalFilename", "REXDOOR.DLL"
+            VALUE "ProductName", "RetroExtender"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1252
+    END
+END

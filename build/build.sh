@@ -270,6 +270,21 @@ build_core() {
 # --------------------------------------------------------------------------
 # setup directory yields REXSETUP.EXE and REXUNINS.EXE (share rexshort.c).
 # --------------------------------------------------------------------------
+# REXLDR.COM: REXLDR as a console program, what a command prompt starts for "REXLDR" (src/loader/rexldrc.c).
+# The same code as REXLDR.EXE, so it is made with it: one of them with an older number (tools/prepno.py)
+# and every program is prepared again whenever the other one runs (seen on NT 3.1)
+build_ldrcom() {
+    [ "$REX_HAVE_WATCOM" = 1 ] || return 0
+    local co m; co=$(common_objs nt31)
+    for m in rexcom rexsys rexwatch; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
+    wc_cc "src/loader/rexldrc.c" "src/core/rexpe.c" "src/setup/rexshort.c" >/dev/null
+    wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexldr.rc -fo="$OBJ/nt31-REXLDRC.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXLDR.COM"; }
+    rm -f "$BIN/x86/REXLDR.com"
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXLDRC.res" name "$BIN/x86/REXLDR.com" \
+        file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexwatch.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
+    [ -f "$BIN/x86/REXLDR.com" ] && say x86 exe "REXLDR.com"
+}
+
 build_setup() {
     local dir="src/setup"
     local LNKLIBS="-lole32 -luuid -lshell32 -ladvapi32 -luser32 -lkernel32"
@@ -327,14 +342,7 @@ build_setup() {
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
         python3 -I tools/mark40.py "$BIN/x86/REXRUND.exe" || fail "REXRUND mark"
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
-        # REXLDR.COM: REXLDR as a console program, what a command prompt starts for "REXLDR" (src/loader/rexldrc.c)
-        local m; for m in rexcom rexsys rexwatch; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
-        wc_cc "src/loader/rexldrc.c" >/dev/null
-        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexldr.rc -fo="$OBJ/nt31-REXLDRC.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXLDR.COM"; }
-        rm -f "$BIN/x86/REXLDR.com"
-        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXLDRC.res" name "$BIN/x86/REXLDR.com" \
-            file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexwatch.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
-        [ -f "$BIN/x86/REXLDR.com" ] && say x86 exe "REXLDR.com"
+        build_ldrcom
         # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
         wc_cc "src/loader/rexnone.c" >/dev/null
         wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
@@ -478,6 +486,9 @@ build_test() {
     wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" src/test/vfwtest.c -fo="$OBJ/nt31-vfwtest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc vfwtest"; }
     wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/VFWTEST.exe" file {"$OBJ/nt31-vfwtest.obj"} library vfw32.lib library msacm32.lib library winmm.lib library advapi32.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "vfwtest"; }
     say x86 exe "build/obj/test/VFWTEST.exe"
+    wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" src/test/mcitest.c -fo="$OBJ/nt31-mcitest.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc mcitest"; }
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/MCITEST.exe" file {"$OBJ/nt31-mcitest.obj"} library winmm.lib >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "mcitest"; }
+    say x86 exe "build/obj/test/MCITEST.exe"
     # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
     # list view labels
     local t
@@ -562,6 +573,6 @@ case "${1:-all}" in
             rm -rf "$BIN/x86" "$MGX86"; [ "${QUICK:-0}" = 1 ] || rm -rf "$BIN/x64"; mkdir -p "$BIN/x86" "$BIN/x64" "$MGX86"
             rex_toolinfo; build_common; for c in $COMPONENTS; do build_component "$c"; done;;
     test)   build_common; build_test;;
-    *)      build_common; build_component "$1";;
+    *)      build_common; build_component "$1"; [ "$1" != loader ] || build_ldrcom;;
 esac
 echo "[done]"

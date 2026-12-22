@@ -113,7 +113,7 @@ static int g_nlx;
 /* deploy_rosrt: the runtime DLLs that come beside the program, all from one
  * folder - what else lies there is not the program's (measured on NT 3.1:
  * GDIPLUS.DLL kept its import of OLE32.DLL, which nobody had copied) */
-static char g_rset[64][40], g_rsrc[MAX_PATH]; static int g_nrset;
+static char g_rset[96][40], g_rsrc[MAX_PATH]; static int g_nrset;
 /* A file with a long name on a drive that keeps 8.3 names (NT 3.1 on FAT):
  * REXSHIM (shimapi90.c) lists the names in the folder's _REXLFN.TXT, a line
  * "SHORT<tab>long".  An import of such a DLL ("webengine.dll" of ASP.NET's
@@ -959,7 +959,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
     static char done[32][MAX_PATH]; static int ndone;
     if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[64][16]; int nset = -1; long nk, ik;
+        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[96][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -974,7 +974,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
             rex_strlcpy(g_rsrc, rdir, MAX_PATH);
             for (g_nrset = 0, k = keys; *k; k += lstrlenA(k) + 1) {            /* what will be beside the program when this is done */
                 char d[MAX_PATH];
-                if (g_nrset >= 64) break;
+                if (g_nrset >= 96) break;
                 rex_path_join(dir, k, d, MAX_PATH);
                 if (rosrt_in(set, nset, k) || (!ini_has("demand", k, rini) && !g_rt_want[0] && !dllonly) || GetFileAttributesA(d) != 0xFFFFFFFF) rex_strlcpy(g_rset[g_nrset++], k, 40);
             }
@@ -984,7 +984,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
              * with the names of the others, also of those that come after it (measured
              * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
              * one, because that one's copy RXMSVFW3.DLL was only made after it) */
-            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; int old, nal = g_nal;
                 as[ik][0] = 0;
                 if (!rosrt_use((int)ik, k, rini, &old)) continue;
@@ -1018,7 +1018,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; dn[0] = 0; }
                 }
             }
-            for (ik = 0, k = keys; *k && ik < 64; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH];
                 if (!as[ik][0]) continue;
                 rosrt_file(rdir, rini, k, s);
@@ -2410,11 +2410,28 @@ static void type_libs_out(void)
     RegCloseKey(h);
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib");
 }
+/* MCI's film devices and their file types (REXSHIM, batch 281), as far as they are still RetroExtender's */
+static void mci_out(void)
+{
+    static const char nt[] = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\"; HKEY h, k; char n[80], v[MAX_PATH + 16], w[MAX_PATH + 16], f[160], *q; DWORD cn, cv, i;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Mci", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
+        for (q = n; *q && *q != '\\'; q++) ;                    /* "MCI32\MPEGVideo" */
+        if (!*q) continue;
+        *q++ = 0; wsprintfA(f, "%s%s", nt, n);
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, f, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
+        cv = sizeof w;
+        if (RegQueryValueExA(k, q, NULL, NULL, (BYTE *)w, &cv) == ERROR_SUCCESS && !rex_stricmp(v, w)) RegDeleteValueA(k, q);
+        RegCloseKey(k);
+    }
+    RegCloseKey(h);
+    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Mci");
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
     HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
-    type_libs_out();
+    type_libs_out(); mci_out();
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
         rex_path_join(instdir, "ROSRT", r, MAX_PATH);

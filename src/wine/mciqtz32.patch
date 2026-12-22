@@ -22,6 +22,13 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
  MCIAVI RCDATA
  BEGIN
+@@ -572,4 +572,6 @@
+ 
+ MCI_ON_S,			"on"
+ MCI_OFF_S,			"off"
++MCI_DGV_FILE_S,			"file"
++MCI_DGV_FILE_MODE_IDLE_S,	"idle"
+ END
 --- a/mciqtz.c
 +++ b/mciqtz.c
 @@ -17,6 +17,12 @@
@@ -37,7 +44,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
  #include <stdarg.h>
  #include <stdbool.h>
-@@ -24,22 +30,19 @@
+@@ -24,22 +30,20 @@
  #include "windef.h"
  #include "winbase.h"
  #include "winuser.h"
@@ -60,11 +67,12 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 - *                          MCI QTZ implementation                      *
 - *======================================================================*/
 +#define WM_QTZ_DRAW   (WM_USER + WM_PAINT)              /* to DirectShow's window: its last picture into a DC (quartz.patch) */
++#define WM_QTZ_LAST   (WM_USER + WM_TIMER)              /* ... when it was to be seen, ms after the start of the stream, plus 1 */
 +#define WM_QTZ_WINDOW (WM_USER + 1)                     /* to ours: full screen has ended */
  
  static HINSTANCE MCIQTZ_hInstance = 0;
  
-@@ -71,334 +74,640 @@
+@@ -71,334 +75,691 @@
      return wma;
  }
  
@@ -132,23 +140,16 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
 -/**************************************************************************
 - *                              MCIQTZ_drvOpen                  [internal]
-- */
--static DWORD MCIQTZ_drvOpen(LPCWSTR str, LPMCI_OPEN_DRIVER_PARMSW modp)
 +/* ---- sound ---- */
 +static LONG decibel(DWORD v)            /* 0 - 1000 -> hundredths of a decibel */
- {
--    WINE_MCIQTZ* wma;
++{
 +    return v ? (LONG)(2000.0 * (log10(v) - 3.0)) : -10000;
 +}
- 
--    TRACE("(%s, %p)\n", debugstr_w(str), modp);
++
 +static HRESULT set_sound(WINE_MCIQTZ *wma)
 +{
 +    LONG l, r; HRESULT hr;
- 
--    /* session instance */
--    if (!modp)
--        return 0xFFFFFFFF;
++
 +    if (!wma->opened)
 +        return S_OK;
 +    l = decibel(wma->sound_off || wma->side_off[0] ? 0 : wma->volume[0]);
@@ -160,36 +161,32 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        IBasicAudio_put_Balance(wma->audio, r - l);
 +    return hr;
 +}
- 
--    if (!register_class())
--        return 0;
++
 +/* ---- notifications ----
 + *
 + * Notifications in MCI work like a 1-element queue.
 + * Each new notification request supersedes the previous one.
-+ */
+  */
+-static DWORD MCIQTZ_drvOpen(LPCWSTR str, LPMCI_OPEN_DRIVER_PARMSW modp)
 +static void MCIQTZ_mciNotify(DWORD_PTR hWndCallBack, WINE_MCIQTZ* wma, UINT wStatus)
-+{
+ {
+-    WINE_MCIQTZ* wma;
 +    MCIDEVICEID wDevID = wma->notify_devid;
 +    HANDLE old = InterlockedExchangePointer(&wma->callback, NULL);
 +    if (old) mciDriverNotify(old, wDevID, MCI_NOTIFY_SUPERSEDED);
 +    mciDriverNotify((HWND)hWndCallBack, wDevID, wStatus);
 +}
  
--    wma = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(WINE_MCIQTZ));
--    if (!wma)
--        return 0;
+-    TRACE("(%s, %p)\n", debugstr_w(str), modp);
 +static void tell(WINE_MCIQTZ *wma, UINT status)
 +{
 +    HANDLE old = InterlockedExchangePointer(&wma->callback, NULL);
 +    if (old) mciDriverNotify(old, wma->notify_devid, status);
 +}
  
--    wma->stop_event = CreateEventW(NULL, FALSE, FALSE, NULL);
--    modp->wType = MCI_DEVTYPE_DIGITAL_VIDEO;
--    wma->wDevID = modp->wDeviceID;
--    modp->wCustomCommandTable = wma->command_table = mciLoadCommandResource(MCIQTZ_hInstance, L"MCIAVI", 0);
--    mciSetDriverData(wma->wDevID, (DWORD_PTR)wma);
+-    /* session instance */
+-    if (!modp)
+-        return 0xFFFFFFFF;
 +/* ---- the windows ---- */
 +static void place_video(WINE_MCIQTZ *wma, LONG x, LONG y, LONG w, LONG h)
 +{
@@ -198,7 +195,8 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        IVideoWindow_SetWindowPosition(wma->vidwin, x, y, w, h);
 +}
  
--    return modp->wDeviceID;
+-    if (!register_class())
+-        return 0;
 +static void full_screen(WINE_MCIQTZ *wma, BOOL on)
 +{
 +    if (wma->fullscreen == on || !wma->opened || !wma->width)
@@ -207,19 +205,21 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        wma->fullscreen = on;
 +    else if (!on)
 +        wma->fullscreen = FALSE;
- }
++}
  
--/**************************************************************************
-- *                              MCIQTZ_drvClose         [internal]
-- */
--static DWORD MCIQTZ_drvClose(DWORD dwDevID)
+-    wma = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(WINE_MCIQTZ));
+-    if (!wma)
+-        return 0;
 +/* the graph stops where it is; whoever waits for the end of the film hears how it ended */
 +static void halt(WINE_MCIQTZ *wma, UINT how)
- {
--    WINE_MCIQTZ* wma;
++{
 +    HANDLE thread = wma->thread;
  
--    TRACE("(%04lx)\n", dwDevID);
+-    wma->stop_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+-    modp->wType = MCI_DEVTYPE_DIGITAL_VIDEO;
+-    wma->wDevID = modp->wDeviceID;
+-    modp->wCustomCommandTable = wma->command_table = mciLoadCommandResource(MCIQTZ_hInstance, L"MCIAVI", 0);
+-    mciSetDriverData(wma->wDevID, (DWORD_PTR)wma);
 +    if (thread)
 +    {
 +        SetEvent(wma->stop_event);
@@ -243,12 +243,40 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    if (how)
 +        tell(wma, how);
 +}
+ 
+-    return modp->wDeviceID;
++/* pictures the renderer has left out since the graph began to run */
++static int left_out(WINE_MCIQTZ *wma)
++{
++    IQualProp *prop; IEnumFilters *en; IBaseFilter *f; int n = 0, k;
 +
++    if (FAILED(IGraphBuilder_EnumFilters(wma->pgraph, &en)))
++        return 0;
++    while (IEnumFilters_Next(en, 1, &f, NULL) == S_OK)
++    {
++        if (SUCCEEDED(IBaseFilter_QueryInterface(f, &IID_IQualProp, (void **)&prop)))
++        {
++            if (SUCCEEDED(IQualProp_get_FramesDroppedInRenderer(prop, &k)))
++                n += k;
++            IQualProp_Release(prop);
++        }
++        IBaseFilter_Release(f);
++    }
++    IEnumFilters_Release(en);
++    return n;
+ }
+ 
+-/**************************************************************************
+- *                              MCIQTZ_drvClose         [internal]
+- */
+-static DWORD MCIQTZ_drvClose(DWORD dwDevID)
 +/* the picture of the place into the window, although nothing plays */
 +static BOOL show_frame(WINE_MCIQTZ *wma)
-+{
+ {
+-    WINE_MCIQTZ* wma;
 +    REFERENCE_TIME at, end; LONG state = State_Stopped; HRESULT hr;
-+
+ 
+-    TRACE("(%04lx)\n", dwDevID);
 +    if (!wma->opened || !wma->width || wma->mode != MCI_MODE_STOP)
 +        return FALSE;
 +    at = wma->pos; end = wma->length;
@@ -364,13 +392,12 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 -        return 0;
 +    return RegisterClassW(&class) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
 +}
- 
--    MCIQTZ_mciStop(dwDevID, MCI_WAIT, NULL);
++
 +static void window_size(LONG *width, LONG *height)
 +{
 +    RECT rc;
  
--    MessageBoxA(0, "Sample QTZ Wine Driver !", "MM-Wine Driver", MB_OK);
+-    MCIQTZ_mciStop(dwDevID, MCI_WAIT, NULL);
 +    /* Native always assumes an overlapped window
 +     * when calculating default video window size. */
 +    SetRect(&rc, 0, 0, *width, *height);
@@ -379,11 +406,12 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    *height = rc.bottom - rc.top;
 +}
  
--    return 1;
+-    MessageBoxA(0, "Sample QTZ Wine Driver !", "MM-Wine Driver", MB_OK);
 +static const WCHAR *base_name(const WCHAR *file)
 +{
 +    const WCHAR *p, *n = file;
-+
+ 
+-    return 1;
 +    for (p = file; p && *p; p++)
 +        if ((*p == '\\' || *p == '/' || *p == ':') && p[1])
 +            n = p + 1;
@@ -418,10 +446,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 -        ERR("Failed to get video size, hr %#lx.\n", hr);
 -        return false;
 -    }
-+        window_size(&width, &height);
-+        wma->window = CreateWindowW(mciqtz_class, base_name(params->lpstrElementName), style,
-+                CW_USEDEFAULT, CW_USEDEFAULT, width, height, parent, NULL, MCIQTZ_hInstance, NULL);
- 
+-
 -    /* Native always assumes an overlapped window
 -     * when calculating default video window size. */
 -    SetRect(&rc, 0, 0, width, height);
@@ -429,15 +454,18 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 -    min_width = GetSystemMetrics(SM_CXMIN);
 -    width = max(rc.right - rc.left, min_width);
 -    height = rc.bottom - rc.top;
+-
+-    wma->window = CreateWindowW(mciqtz_class, params->lpstrElementName, style,
+-            CW_USEDEFAULT, CW_USEDEFAULT, width, height, parent, NULL, MCIQTZ_hInstance, NULL);
++        window_size(&width, &height);
++        wma->window = CreateWindowW(mciqtz_class, base_name(params->lpstrElementName), style,
++                CW_USEDEFAULT, CW_USEDEFAULT, width, height, parent, NULL, MCIQTZ_hInstance, NULL);
+ 
+-    TRACE("device %#x, flags %#lx, style %#lx, parent %p, dimensions %ldx%ld, created window %p.\n",
+-            wma->wDevID, flags, style, parent, width, height, wma->window);
 +        TRACE("device %#x, flags %#lx, style %#lx, parent %p, dimensions %ldx%ld, created window %p.\n",
 +                wma->wDevID, flags, style, parent, width, height, wma->window);
  
--    wma->window = CreateWindowW(mciqtz_class, params->lpstrElementName, style,
--            CW_USEDEFAULT, CW_USEDEFAULT, width, height, parent, NULL, MCIQTZ_hInstance, NULL);
--
--    TRACE("device %#x, flags %#lx, style %#lx, parent %p, dimensions %ldx%ld, created window %p.\n",
--            wma->wDevID, flags, style, parent, width, height, wma->window);
--
 -    if (!wma->window)
 -    {
 -        ERR("Failed to create window, error %lu.\n", GetLastError());
@@ -711,13 +739,17 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    wma->lock = CreateMutexW(NULL, FALSE, NULL);
 +    modp->wType = MCI_DEVTYPE_DIGITAL_VIDEO;
 +    wma->wDevID = modp->wDeviceID;
-+    wma->avi = modp->lpstrParams && (modp->lpstrParams[0] | 0x20) == 'a';
++    if (!str || !str[0])                /* (what stands behind the driver's name in the registry) */
++        str = modp->lpstrParams;
++    while (str && *str == ' ')
++        str++;
++    wma->avi = str && (str[0] | 0x20) == 'a';
 +    wma->time_format = wma->avi ? MCI_FORMAT_FRAMES : MCI_FORMAT_MILLISECONDS;
 +    wma->mode = MCI_MODE_STOP;
 +    wma->volume[0] = wma->volume[1] = wma->speed = 1000;
 +    modp->wCustomCommandTable = wma->command_table = mciLoadCommandResource(MCIQTZ_hInstance, L"MCIAVI", 0);
 +    mciSetDriverData(wma->wDevID, (DWORD_PTR)wma);
- 
++
 +    return modp->wDeviceID;
 +}
 +
@@ -728,7 +760,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +{
 +    WINE_MCIQTZ* wma;
 +    HWND own;
-+
+ 
 +    TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
 +
 +    wma = MCIQTZ_mciGetOpenDev(wDevID);
@@ -780,8 +812,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 -        CoUninitialize();
 -    wma->uninit = FALSE;
 +    TRACE("(%04lx)\n", dwDevID);
- 
--    return MCIERR_INTERNAL;
++
 +    if (dwDevID == 0xFFFFFFFF)
 +        return 1;
 +
@@ -799,7 +830,8 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        HeapFree(GetProcessHeap(), 0, wma);
 +        return 1;
 +    }
-+
+ 
+-    return MCIERR_INTERNAL;
 +    return 0;
  }
  
@@ -842,6 +874,25 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    return 0;
 +}
 +
++/* DirectShow's window in ours */
++static BOOL CALLBACK is_video(HWND hwnd, LPARAM lparam)
++{
++    char name[32];
++
++    if (!GetClassNameA(hwnd, name, sizeof(name)) || lstrcmpA(name, "VideoRenderer"))
++        return TRUE;
++    *(HWND *)lparam = hwnd;
++    return FALSE;
++}
++static HWND video_window(WINE_MCIQTZ *wma)
++{
++    HWND w = NULL;
++    if (wma->parent)
++        EnumChildWindows(wma->parent, is_video, (LPARAM)&w);
++    return w;
++}
+ 
+-    MCIQTZ_mciStop(wDevID, MCI_WAIT, NULL);
 +/* ---- playing ---- */
 +static void drain_events(WINE_MCIQTZ *wma)
 +{
@@ -850,21 +901,25 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    while (IMediaEvent_GetEvent(wma->mevent, &code, &p1, &p2, 0) == S_OK)
 +        IMediaEvent_FreeEventParams(wma->mevent, code, p1, p2);
 +}
- 
--    MCIQTZ_mciStop(wDevID, MCI_WAIT, NULL);
++
 +/* (in the thread) the film has ended by itself */
 +static void finish(WINE_MCIQTZ *wma, REFERENCE_TIME pos)
 +{
++    /* played to a place in the film: on a slow machine its picture may be one of those left out */
++    HWND w = wma->width && pos < wma->length ? video_window(wma) : NULL;
++    DWORD last = w ? SendMessageW(w, WM_QTZ_LAST, 0, 0) : 0;
++    BOOL missed = w && wma->segment + ((REFERENCE_TIME)last + 1) * 10000 + wma->frame < pos;
++
 +    wma->pos = pos;
 +    IMediaControl_Stop(wma->pmctrl);
 +    wma->mode = MCI_MODE_STOP;
++    if (missed)
++        show_frame(wma);
 +    /* the display is the program's thread's to give back */
 +    if (wma->fullscreen && wma->window)
 +        PostMessageW(wma->window, WM_QTZ_WINDOW, 0, 0);
 +}
- 
--    if (wma->opened) {
--        if (wma->window)
++
 +static void signals(WINE_MCIQTZ *wma)
 +{
 +    REFERENCE_TIME now; int i;
@@ -877,6 +932,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        REFERENCE_TIME every = to_time(wma, wma->sig[i].every);
 +        if (!wma->sig[i].on || now < wma->sig[i].next)
 +            continue;
++        TRACE("%d to %p at %s ms\n", i, wma->sig[i].wnd, wine_dbgstr_longlong(now / 10000));
 +        PostMessageW(wma->sig[i].wnd, MM_MCISIGNAL, wma->notify_devid,
 +                wma->sig[i].position ? from_time(wma, wma->sig[i].next) : wma->sig[i].user);
 +        if (every > 0)
@@ -890,7 +946,9 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +static void aim_signals(WINE_MCIQTZ *wma, REFERENCE_TIME from)
 +{
 +    int i;
-+
+ 
+-    if (wma->opened) {
+-        if (wma->window)
 +    for (i = 0; i < MCIQTZ_SIGNALS; ++i)
 +    {
 +        REFERENCE_TIME at = to_time(wma, wma->sig[i].at), every = to_time(wma, wma->sig[i].every);
@@ -923,7 +981,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  }
  
  /***************************************************************************
-@@ -407,67 +716,146 @@
+@@ -407,67 +768,148 @@
  static DWORD CALLBACK MCIQTZ_notifyThread(LPVOID parm)
  {
      WINE_MCIQTZ* wma = (WINE_MCIQTZ *)parm;
@@ -1019,6 +1077,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +                IMediaControl_Pause(wma->pmctrl);
 +                IMediaSeeking_SetPositions(wma->seek, &wma->seek_start, AM_SEEKING_AbsolutePositioning,
 +                                           &wma->seek_stop, AM_SEEKING_AbsolutePositioning);
++                wma->segment = wma->seek_start;
 +                aim_signals(wma, wma->seek_start);
 +                IMediaControl_Run(wma->pmctrl);
 +            }
@@ -1033,13 +1092,13 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        tell(wma, how);
 +    return 0;
 +}
-+
+ 
+-    hr = IMediaControl_Stop(wma->pmctrl);
 +static BOOL still_playing(WINE_MCIQTZ *wma)
 +{
 +    return wma->thread && WaitForSingleObject(wma->thread, 0) == WAIT_TIMEOUT && wma->mode != MCI_MODE_STOP;
 +}
- 
--    hr = IMediaControl_Stop(wma->pmctrl);
++
 +/* the graph runs from "from" (-1: from where it is) to "to", and the thread looks after it */
 +static DWORD run(WINE_MCIQTZ *wma, REFERENCE_TIME from, REFERENCE_TIME to)
 +{
@@ -1056,6 +1115,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +            IMediaControl_Pause(wma->pmctrl);
 +        drain_events(wma);
 +        hr = IMediaSeeking_SetPositions(wma->seek, &from, AM_SEEKING_AbsolutePositioning, &to, AM_SEEKING_AbsolutePositioning);
++        wma->segment = from;
 +        aim_signals(wma, from);
 +    }
 +    else
@@ -1075,7 +1135,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        wma->pos = from;
 +        wma->mode = MCI_MODE_STOP;
 +        err = MCIERR_INTERNAL;
-     }
++    }
 +    else
 +    {
 +        wma->mode = MCI_MODE_PLAY;
@@ -1091,7 +1151,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +                err = MCIERR_OUT_OF_MEMORY;
 +            }
 +        }
-+    }
+     }
 +    unlock(wma);
 +    return err;
 +}
@@ -1121,7 +1181,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  }
  
  /***************************************************************************
-@@ -476,108 +864,147 @@
+@@ -476,108 +918,147 @@
  static DWORD MCIQTZ_mciPlay(UINT wDevID, DWORD dwFlags, LPMCI_PLAY_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1322,7 +1382,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      if (dwFlags & MCI_NOTIFY)
          MCIQTZ_mciNotify(lpParms->dwCallback, wma, MCI_NOTIFY_SUCCESSFUL);
-@@ -586,28 +1013,96 @@
+@@ -586,28 +1067,97 @@
  }
  
  /***************************************************************************
@@ -1380,6 +1440,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    {
 +        drain_events(wma);
 +        IMediaSeeking_SetPositions(wma->seek, &pos, AM_SEEKING_AbsolutePositioning, &end, AM_SEEKING_AbsolutePositioning);
++        wma->segment = pos;
 +    }
 +    hr = IMediaControl_Pause(wma->pmctrl);
 +    if (SUCCEEDED(hr))
@@ -1429,7 +1490,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
      return 0;
  }
  
-@@ -617,19 +1112,24 @@
+@@ -617,19 +1167,24 @@
  static DWORD MCIQTZ_mciPause(UINT wDevID, DWORD dwFlags, LPMCI_GENERIC_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1460,7 +1521,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      return 0;
  }
-@@ -640,20 +1140,73 @@
+@@ -640,20 +1195,73 @@
  static DWORD MCIQTZ_mciResume(UINT wDevID, DWORD dwFlags, LPMCI_GENERIC_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1539,7 +1600,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
      return 0;
  }
  
-@@ -663,6 +1216,7 @@
+@@ -663,6 +1271,7 @@
  static DWORD MCIQTZ_mciGetDevCaps(UINT wDevID, DWORD dwFlags, LPMCI_GETDEVCAPS_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1547,7 +1608,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-@@ -677,91 +1231,74 @@
+@@ -677,91 +1286,74 @@
          return MCIERR_MISSING_PARAMETER;
  
      switch (lpParms->dwItem) {
@@ -1678,7 +1739,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-@@ -772,43 +1309,57 @@
+@@ -772,43 +1364,57 @@
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
  
@@ -1759,7 +1820,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  }
  
  /***************************************************************************
-@@ -817,8 +1368,8 @@
+@@ -817,8 +1423,8 @@
  static DWORD MCIQTZ_mciStatus(UINT wDevID, DWORD dwFlags, LPMCI_DGV_STATUS_PARMSW lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1770,7 +1831,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-@@ -831,79 +1382,147 @@
+@@ -831,79 +1437,131 @@
  
      if (!(dwFlags & MCI_STATUS_ITEM)) {
          WARN("No status item specified\n");
@@ -1923,24 +1984,8 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +            break;
 +        }
 +        case MCI_AVI_STATUS_FRAMES_SKIPPED:
-+        {
-+            IQualProp *prop; IEnumFilters *en; IBaseFilter *f;
-+            num = 0;
-+            if (wma->opened && SUCCEEDED(IGraphBuilder_EnumFilters(wma->pgraph, &en)))
-+            {
-+                while (IEnumFilters_Next(en, 1, &f, NULL) == S_OK)
-+                {
-+                    if (SUCCEEDED(IBaseFilter_QueryInterface(f, &IID_IQualProp, (void **)&prop)))
-+                    {
-+                        IQualProp_get_FramesDroppedInRenderer(prop, &num);
-+                        IQualProp_Release(prop);
-+                    }
-+                    IBaseFilter_Release(f);
-+                }
-+                IEnumFilters_Release(en);
-+            }
++            num = wma->opened ? left_out(wma) : 0;
 +            break;
-+        }
 +        case MCI_AVI_STATUS_AUDIO_BREAKS:
 +        case MCI_DGV_STATUS_UNSAVED:
 +            num = 0;
@@ -1979,7 +2024,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
      }
  
      if (dwFlags & MCI_NOTIFY)
-@@ -913,15 +1532,68 @@
+@@ -913,15 +1571,68 @@
  }
  
  /***************************************************************************
@@ -2051,7 +2096,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-@@ -931,56 +1603,33 @@
+@@ -931,56 +1642,33 @@
      wma = MCIQTZ_mciGetOpenDev(wDevID);
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
@@ -2082,15 +2127,15 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 -    if (dwFlags & MCI_DGV_WHERE_FRAME) {
 -        if (dwFlags & MCI_DGV_WHERE_MAX)
 -            FIXME("MCI_DGV_WHERE_FRAME_MAX not supported yet\n");
--        else
++            GetClientRect(wma->parent, &rc);
+         else
 -            FIXME("MCI_DGV_WHERE_FRAME not supported yet\n");
 -        goto out;
 -    }
 -    if (dwFlags & MCI_DGV_WHERE_VIDEO) {
 -        if (dwFlags & MCI_DGV_WHERE_MAX)
 -            FIXME("MCI_DGV_WHERE_VIDEO_MAX not supported yet\n");
-+            GetClientRect(wma->parent, &rc);
-         else
+-        else
 -            FIXME("MCI_DGV_WHERE_VIDEO not supported yet\n");
 -        goto out;
 -    }
@@ -2129,7 +2174,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  }
  
  /***************************************************************************
-@@ -1001,29 +1650,30 @@
+@@ -1001,29 +1689,30 @@
          return 0;
  
      if (dwFlags & MCI_DGV_WINDOW_HWND) {
@@ -2171,7 +2216,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
          }
      }
      if (dwFlags & MCI_DGV_WINDOW_STATE) {
-@@ -1031,6 +1681,7 @@
+@@ -1031,6 +1720,7 @@
              return MCIERR_NO_WINDOW;
          TRACE("Setting nCmdShow to %d\n", lpParms->nCmdShow);
          ShowWindow(wma->parent, lpParms->nCmdShow);
@@ -2179,7 +2224,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
      }
      if (dwFlags & MCI_DGV_WINDOW_TEXT) {
          if (!wma->parent)
-@@ -1038,16 +1689,21 @@
+@@ -1038,16 +1728,21 @@
          TRACE("Setting caption to %s\n", debugstr_w(lpParms->lpstrText));
          SetWindowTextW(wma->parent, lpParms->lpstrText);
      }
@@ -2203,7 +2248,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
      HRESULT hr;
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
-@@ -1057,47 +1713,96 @@
+@@ -1057,36 +1752,64 @@
  
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
@@ -2293,28 +2338,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      return 0;
  }
- 
-+/* DirectShow's window in ours */
-+static BOOL CALLBACK is_video(HWND hwnd, LPARAM lparam)
-+{
-+    char name[32];
-+
-+    if (!GetClassNameA(hwnd, name, sizeof(name)) || lstrcmpA(name, "VideoRenderer"))
-+        return TRUE;
-+    *(HWND *)lparam = hwnd;
-+    return FALSE;
-+}
-+static HWND video_window(WINE_MCIQTZ *wma)
-+{
-+    HWND w = NULL;
-+    if (wma->parent)
-+        EnumChildWindows(wma->parent, is_video, (LPARAM)&w);
-+    return w;
-+}
-+
- /******************************************************************************
-  *              MCIAVI_mciUpdate            [internal]
-  */
+@@ -1097,7 +1820,10 @@
  static DWORD MCIQTZ_mciUpdate(UINT wDevID, DWORD dwFlags, LPMCI_DGV_UPDATE_PARMS lpParms)
  {
      WINE_MCIQTZ *wma;
@@ -2326,7 +2350,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      TRACE("%04x, %08lx, %p\n", wDevID, dwFlags, lpParms);
  
-@@ -1107,52 +1812,58 @@
+@@ -1107,52 +1833,58 @@
      wma = MCIQTZ_mciGetOpenDev(wDevID);
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
@@ -2429,7 +2453,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  }
  
  /***************************************************************************
-@@ -1161,7 +1872,7 @@
+@@ -1161,7 +1893,7 @@
  static DWORD MCIQTZ_mciSetAudio(UINT wDevID, DWORD dwFlags, LPMCI_DGV_SETAUDIO_PARMSW lpParms)
  {
      WINE_MCIQTZ *wma;
@@ -2438,7 +2462,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
  
      TRACE("(%04x, %08lx, %p)\n", wDevID, dwFlags, lpParms);
  
-@@ -1172,44 +1883,136 @@
+@@ -1172,44 +1904,143 @@
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
  
@@ -2567,6 +2591,9 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        return MCIERR_OUTOFRANGE;
 +    if ((dwFlags & MCI_DGV_SIGNAL_AT) && to_time(wma, lpParms->dwPosition) > wma->length)
 +        return MCIERR_OUTOFRANGE;
++    /* (a command string has a window only with "notify") */
++    if (!(dwFlags & MCI_DGV_SIGNAL_CANCEL) && !IsWindow((HWND)lpParms->dwCallback))
++        return MCIERR_NO_WINDOW;
 +    if (dwFlags & MCI_TEST)
 +        return 0;
 +
@@ -2596,13 +2623,17 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +        aim_signals(wma, position(wma));
 +    }
 +    unlock(wma);
-+    return k >= 0 ? 0 : MCIERR_OUT_OF_MEMORY;
++    if (k < 0)
++        return MCIERR_OUT_OF_MEMORY;
++    if (dwFlags & MCI_NOTIFY)
++        MCIQTZ_mciNotify(lpParms->dwCallback, wma, MCI_NOTIFY_SUCCESSFUL);
++    return 0;
 +}
 +
  /*======================================================================*
   *                          MCI QTZ entry points                        *
   *======================================================================*/
-@@ -1230,8 +2033,8 @@
+@@ -1230,8 +2061,8 @@
          case DRV_CLOSE:                 return MCIQTZ_drvClose(dwDevID);
          case DRV_ENABLE:                return 1;
          case DRV_DISABLE:               return 1;
@@ -2613,7 +2644,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
          case DRV_INSTALL:               return DRVCNF_RESTART;
          case DRV_REMOVE:                return DRVCNF_RESTART;
      }
-@@ -1252,49 +2055,45 @@
+@@ -1252,49 +2083,45 @@
          case MCI_SET:           return MCIQTZ_mciSet       (dwDevID, dwParam1, (LPMCI_DGV_SET_PARMS)       dwParam2);
          case MCI_STATUS:        return MCIQTZ_mciStatus    (dwDevID, dwParam1, (LPMCI_DGV_STATUS_PARMSW)   dwParam2);
          case MCI_WHERE:         return MCIQTZ_mciWhere     (dwDevID, dwParam1, (LPMCI_DGV_RECT_PARMS)      dwParam2);
@@ -2695,7 +2726,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
      IGraphBuilder* pgraph;
      IMediaControl* pmctrl;
      IMediaSeeking* seek;
-@@ -37,16 +41,30 @@
+@@ -37,16 +41,31 @@
      IBasicVideo*   vidbasic;
      IBasicAudio*   audio;
      DWORD          time_format;
@@ -2708,6 +2739,7 @@ The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 +    REFERENCE_TIME frame;               /* time of one picture */
 +    REFERENCE_TIME length;
 +    REFERENCE_TIME pos;                 /* while stopped */
++    REFERENCE_TIME segment;             /* where the graph's stream time begins */
      REFERENCE_TIME seek_start;
      REFERENCE_TIME seek_stop;
 +    BOOL           sound_off, video_off, exact;
