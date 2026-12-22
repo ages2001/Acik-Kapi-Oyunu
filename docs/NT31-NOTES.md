@@ -13,6 +13,7 @@ found on a real NT 3.1 installation (QEMU), with the tools in `tools/`.
 |------|-----|
 | **512 MB and more RAM** | The UNINTLDR boot loader (ages2001's patched Windows Server 2003 SP2 `NTLDR` 5.2.3790.3959 + its `NTDETECT.COM`) boots NT 3.1 with 1 GB in the test VM. NT 3.1's own `NTLDR` stays on the original disk. |
 | **SSE / SSE2 state** | NT 3.1 does not set CR4.OSFXSR, so SSE code faults. The **WINSIMD 1.3** runtime pack (`PACKS.INI`, `MinTier=NT31`) installs the WINSIMD driver. Validated in the Firefox run: after the restart REXTDRV reports `WSSVC yes` and `GuardFlags=0x3 (XMM guard ACTIVE)`. |
+| **More than 2 GB on one FAT volume** | FAT16 with clusters of 64 KB, at most 4095 MB. NT 3.1 starts from such a volume, CHKDSK finds nothing to complain about and copies compare equal (measured, build 528, 4090 MB). The setup of Office 2007 wants 1573 MB free on it; service packs and current programs unpack as much again. Each small file takes 64 KB. |
 
 ## Networking
 
