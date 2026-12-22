@@ -28,7 +28,13 @@
  *     acmDriverAdd / Remove: MMSYSERR_NOTSUPPORTED (no third-party codecs);
  *   filters: none (counts of 0, ACMERR_NOTPOSSIBLE for details).
  *
- * Every function uses the system's MSACM32 where there is one.
+ * The second driver decodes MPEG audio layer 3 (shimapi121.c), which Windows
+ * has in its ACM since 98 and 2000: tag WAVE_FORMAT_MPEGLAYER3 to PCM of any
+ * rate.  It cannot encode (ACMERR_NOTPOSSIBLE), so it names no standard
+ * formats a dialog could offer for saving.
+ *
+ * Every function uses the system's MSACM32 where there is one; the MP3
+ * driver is added to it when it has none for that tag (NT 3.5 - 4.0, 95).
  */
 #include <windows.h>
 #include <mmsystem.h>
@@ -42,9 +48,12 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* s
 
 static FARPROC host54(const char *fn)
 {
+    static int none, own = -1;
     HMODULE m = GetModuleHandleA("MSACM32.DLL"), self = GetModuleHandleA("REXSHIM.DLL");
     FARPROC f; MEMORY_BASIC_INFORMATION mi; DWORD e = GetLastError();
-    if (!m) m = LoadLibraryA("MSACM32.DLL");
+    if (own < 0) { char v[4]; own = GetEnvironmentVariableA("REX_TEST_OWNACM", v, sizeof v) > 0 && v[0] == '1'; }   /* for MP3TEST under Wine */
+    if (own) { SetLastError(e); return NULL; }
+    if (!m && !none) { m = LoadLibraryA("MSACM32.DLL"); none = !m; }   /* looked for along the PATH once, not with every buffer */
     f = m ? GetProcAddress(m, fn) : NULL;
     SetLastError(e);
     if (f && self && VirtualQuery((LPCVOID)f, &mi, sizeof mi) && mi.AllocationBase == (PVOID)self) return NULL;
@@ -59,6 +68,13 @@ static FARPROC host54(const char *fn)
 #define A54_PREP   0x00020000UL                        /* ..._PREPARED */
 #define A54_MAGIC  0x52584143UL                        /* 'CAXR' */
 #define A54_DRIVER ((HANDLE)(ULONG_PTR)0x52584131UL)   /* the PCM converter's driver id and handle */
+#define A54_MP3    ((HANDLE)(ULONG_PTR)0x52584132UL)   /* the MP3 decoder's */
+#define TAGMP3     0x55
+void *rexsh_mp3_open(void);                            /* shimapi121.c */
+void rexsh_mp3_reset(void *m);
+void rexsh_mp3_close(void *m);
+DWORD rexsh_mp3_feed(void *m, const BYTE *p, DWORD n);
+int rexsh_mp3_frame(void *m, short *out, DWORD *rate, int *ch, int last);
 
 typedef struct { WORD tag, ch; DWORD rate, bps; WORD align, bits, cb; } W54;   /* WAVEFORMATEX */
 
@@ -66,6 +82,11 @@ typedef struct {
     DWORD cbStruct, fdwStatus; DWORD_PTR dwUser; LPBYTE pbSrc; DWORD cbSrcLength, cbSrcLengthUsed; DWORD_PTR dwSrcUser;
     LPBYTE pbDst; DWORD cbDstLength, cbDstLengthUsed; DWORD_PTR dwDstUser; DWORD_PTR reserved[10];
 } H54;
+
+typedef struct { DWORD cbStruct, dwFormatTagIndex, dwFormatTag, cbFormatSize, fdwSupport, cStandardFormats; char szFormatTag[48]; } FT54A;
+typedef struct { DWORD cbStruct, dwFormatTagIndex, dwFormatTag, cbFormatSize, fdwSupport, cStandardFormats; WCHAR szFormatTag[48]; } FT54W;
+typedef struct { DWORD cbStruct, dwFormatIndex, dwFormatTag, fdwSupport; W54 *pwfx; DWORD cbwfx; char szFormat[128]; } FD54A;
+typedef struct { DWORD cbStruct, dwFormatIndex, dwFormatTag, fdwSupport; W54 *pwfx; DWORD cbwfx; WCHAR szFormat[128]; } FD54W;
 
 /* a format REX converts: what it is, in plain numbers */
 typedef struct { int fl, bits, ch; DWORD rate; int align; } F54;   /* fl: 0 integer, 1 float */
@@ -96,6 +117,8 @@ typedef struct {
     DWORD_PTR cb, inst; DWORD cbtype;                  /* 0 none, 1 window, 3 function, 5 event */
     double pos;                                        /* position between the last source frame and the next */
     float last[8]; int havelast;
+    void *mp3; DWORD block; int npcm, ppcm;            /* the decoder, bytes per frame as announced, samples it made and how many were taken */
+    short pcm[1152 * 2];
 } S54;
 
 static S54 *sv54(HANDLE h)
@@ -104,6 +127,29 @@ static S54 *sv54(HANDLE h)
     if (!s || IsBadReadPtr(s, sizeof *s) || s->magic != A54_MAGIC) return NULL;
     return s;
 }
+/* an MPEGLAYER3WAVEFORMAT: 1 or 2 channels, the rates of MPEG 1, 2 and 2.5; bytes per frame */
+static DWORD ismp354(const W54 *w)
+{
+    DWORD b;
+    if (!w || w->tag != TAGMP3 || w->ch < 1 || w->ch > 2 || w->rate < 8000 || w->rate > 48000) return 0;
+    b = (w->cb >= 12 && ((const WORD *)w)[13]) ? ((const WORD *)w)[12] / ((const WORD *)w)[13] : 0;   /* nBlockSize / nFramesPerBlock */
+    if (b < 24 || b > 1441) b = w->bps ? w->bps * (w->rate < 32000 ? 576 : 1152) / w->rate : 0;
+    return b < 24 ? 24 : b > 1441 ? 1441 : b;
+}
+/* the system's ACM has no MP3 driver (asked once), so REX's stands in */
+static int nomp354(void)
+{
+    static int known; FT54A t;
+    MMRESULT (WINAPI *h)(HANDLE, FT54A *, DWORD);
+    if (!known) {
+        h = (MMRESULT (WINAPI *)(HANDLE, FT54A *, DWORD))host54("acmFormatTagDetailsA");
+        memset(&t, 0, sizeof t); t.cbStruct = sizeof t; t.dwFormatTag = TAGMP3;
+        known = h && h(NULL, &t, 1) == MMSYSERR_NOERROR ? 1 : 2;
+    }
+    return known == 2;
+}
+/* a driver id or handle, or a stream, of REX */
+static int own54(HANDLE x) { return x == A54_DRIVER || x == A54_MP3 || sv54(x) != NULL; }
 static void cbk54(S54 *s, UINT msg, LPARAM p1)
 {
     typedef void (CALLBACK *CB)(HANDLE, UINT, DWORD_PTR, LPARAM, LPARAM);
@@ -162,6 +208,7 @@ static void convert54(S54 *s, const BYTE *src, DWORD nsrc, BYTE *dst, DWORD maxo
     double step = (double)s->s.rate / (double)s->d.rate;
     if (s->s.rate == s->d.rate) {                      /* no rate change: frame by frame */
         DWORD n = nsrc < maxout ? nsrc : maxout;
+        if (s->s.ch == s->d.ch && s->s.bits == s->d.bits && s->s.fl == s->d.fl) { memcpy(dst, src, n * s->s.align); *used = n; *made = n; return; }
         for (i = 0; i < n; i++) {
             frame54(src + i * s->s.align, s, cur);
             for (c = 0; c < s->d.ch; c++) put54(dst + i * s->d.align + c * (s->d.bits / 8), &s->d, cur[c]);
@@ -188,22 +235,58 @@ static void convert54(S54 *s, const BYTE *src, DWORD nsrc, BYTE *dst, DWORD maxo
     *used = i; *made = o;
 }
 
+/* MP3 to PCM: what is left of the last frame, then frame by frame until the
+ * destination is full or the source is used up.  The rest of the source stays
+ * in the decoder as far as it has room (8 KB): programs written for a constant
+ * bit rate do not look at cbSrcLengthUsed.  In the last call, which says so
+ * (ACM_STREAMCONVERTF_END), a byte is not used before all the others are
+ * played, so that a program that does look comes back for what is left. */
+static void mp3conv54(S54 *s, const BYTE *src, DWORD nsrc, BYTE *dst, DWORD maxout, DWORD *used, DWORD *made, int last)
+{
+    DWORD in = 0, o = 0, u, m, back = last && nsrc;
+    for (;;) {
+        DWORD rate; int ch;
+        if (s->ppcm < s->npcm) {
+            convert54(s, (BYTE *)(s->pcm + s->ppcm * s->s.ch), (DWORD)(s->npcm - s->ppcm), dst + o * s->d.align, maxout - o, &u, &m);
+            s->ppcm += (int)u; o += m;
+        }
+        in += rexsh_mp3_feed(s->mp3, src + in, nsrc - in - back);
+        if (s->ppcm < s->npcm || o >= maxout) break;   /* full */
+        s->ppcm = 0; s->npcm = rexsh_mp3_frame(s->mp3, s->pcm, &rate, &ch, last && in == nsrc);
+        if (!s->npcm) {
+            if (in + back < nsrc) continue;
+            if (!back) break;
+            back = 0; continue;
+        }
+        if (rate != s->s.rate || ch != s->s.ch) { s->s.rate = rate; s->s.ch = ch; s->s.align = ch * 2; s->havelast = 0; s->pos = 0; }
+    }
+    *used = in; *made = o;
+}
+
 /* ---- streams ----------------------------------------------------------------- */
 REXAPI MMRESULT WINAPI rex_acmStreamOpen(HANDLE *out, HANDLE drv, W54 *src, W54 *dst, void *filter, DWORD_PTR cb, DWORD_PTR inst, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE *, HANDLE, W54 *, W54 *, void *, DWORD_PTR, DWORD_PTR, DWORD), "acmStreamOpen");
-    F54 fs, fd; S54 *s;
-    if (h) return h(out, drv, src, dst, filter, cb, inst, fl);
+    F54 fs, fd; S54 *s; DWORD block;
+    if (h && !own54(drv)) {
+        MMRESULT r = h(out, drv, src, dst, filter, cb, inst, fl);
+        if (r != A54_NOTPOSSIBLE || drv || filter || !dst || !ismp354(src) || !nomp354()) return r;
+    }
     if (out) *out = NULL;
     if (!src || !dst) return MMSYSERR_INVALPARAM;
     if (filter) return A54_NOTPOSSIBLE;                /* no filters */
-    if (!fmt54(src, &fs) || !fmt54(dst, &fd)) return A54_NOTPOSSIBLE;
+    block = drv == A54_DRIVER ? 0 : ismp354(src);
+    if (block) { fs.fl = 0; fs.bits = 16; fs.ch = src->ch; fs.rate = src->rate; fs.align = src->ch * 2; }
+    else if (drv == A54_MP3 || !fmt54(src, &fs)) return A54_NOTPOSSIBLE;
+    if (!fmt54(dst, &fd)) return A54_NOTPOSSIBLE;
     if (fl & 1) return MMSYSERR_NOERROR;               /* ACM_STREAMOPENF_QUERY */
     if (!out) return MMSYSERR_INVALPARAM;
     s = (S54 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *s);
     if (!s) return MMSYSERR_NOMEM;
     s->magic = A54_MAGIC; s->s = fs; s->d = fd; s->open = fl;
     s->cb = cb; s->inst = inst; s->cbtype = (fl >> 16) & 7;
+    s->block = block;
+    if (block && (s->mp3 = rexsh_mp3_open()) == NULL) { HeapFree(GetProcessHeap(), 0, s); return MMSYSERR_NOMEM; }
     *out = (HANDLE)s;
     if (fl & 2) cbk54(s, 0x3D4 /* MM_ACM_OPEN */, 0);  /* ACM_STREAMOPENF_ASYNC */
     return MMSYSERR_NOERROR;
@@ -212,11 +295,12 @@ REXAPI MMRESULT WINAPI rex_acmStreamClose(HANDLE hs, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE, DWORD), "acmStreamClose");
     S54 *s;
-    if (h) return h(hs, fl);
+    if (h && !own54(hs)) return h(hs, fl);
     s = sv54(hs);
     if (!s) return MMSYSERR_INVALHANDLE;
     if (s->open & 2) cbk54(s, 0x3D5 /* MM_ACM_CLOSE */, 0);
     s->magic = 0;
+    rexsh_mp3_close(s->mp3);
     HeapFree(GetProcessHeap(), 0, s);
     return MMSYSERR_NOERROR;
 }
@@ -224,10 +308,20 @@ REXAPI MMRESULT WINAPI rex_acmStreamSize(HANDLE hs, DWORD in, LPDWORD outb, DWOR
 {
     HOST54(MMRESULT, (HANDLE, DWORD, LPDWORD, DWORD), "acmStreamSize");
     S54 *s;
-    if (h) return h(hs, in, outb, fl);
+    if (h && !own54(hs)) return h(hs, in, outb, fl);
     s = sv54(hs);
     if (!s) return MMSYSERR_INVALHANDLE;
     if (!outb) return MMSYSERR_INVALPARAM;
+    if (s->mp3) {                                      /* two frames more than the bytes make (the rest of the buffer before), and half the announced frame size: variable bit rate */
+        DWORD spf = s->s.rate < 32000 ? 576 : 1152;
+        if (!in) { *outb = 0; return A54_NOTPOSSIBLE; }
+        if ((fl & 0xF) == 0) *outb = outframes54(s, (in * 2 / s->block + 2) * spf) * s->d.align;
+        else {
+            double n = (double)(in / s->d.align) * s->s.rate / s->d.rate / spf;
+            *outb = n < 3.0 ? s->block : (DWORD)(n - 2.0) * s->block;
+        }
+        return MMSYSERR_NOERROR;
+    }
     if ((fl & 0xF) == 0) {                             /* ACM_STREAMSIZEF_SOURCE: room the destination needs */
         DWORD n = in / s->s.align;
         if (!n) { *outb = 0; return A54_NOTPOSSIBLE; }
@@ -244,7 +338,7 @@ REXAPI MMRESULT WINAPI rex_acmStreamSize(HANDLE hs, DWORD in, LPDWORD outb, DWOR
 REXAPI MMRESULT WINAPI rex_acmStreamPrepareHeader(HANDLE hs, H54 *hd, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE, H54 *, DWORD), "acmStreamPrepareHeader");
-    if (h) return h(hs, hd, fl);
+    if (h && !own54(hs)) return h(hs, hd, fl);
     if (!sv54(hs)) return MMSYSERR_INVALHANDLE;
     if (!hd || hd->cbStruct < (DWORD)((BYTE *)&hd->reserved - (BYTE *)hd) || !hd->pbSrc || !hd->pbDst) return MMSYSERR_INVALPARAM;
     hd->fdwStatus = (hd->fdwStatus & ~A54_DONE) | A54_PREP;
@@ -253,23 +347,31 @@ REXAPI MMRESULT WINAPI rex_acmStreamPrepareHeader(HANDLE hs, H54 *hd, DWORD fl)
 REXAPI MMRESULT WINAPI rex_acmStreamUnprepareHeader(HANDLE hs, H54 *hd, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE, H54 *, DWORD), "acmStreamUnprepareHeader");
-    if (h) return h(hs, hd, fl);
+    if (h && !own54(hs)) return h(hs, hd, fl);
     if (!sv54(hs)) return MMSYSERR_INVALHANDLE;
     if (!hd) return MMSYSERR_INVALPARAM;
     if (!(hd->fdwStatus & A54_PREP)) return A54_UNPREPARED;
     hd->fdwStatus &= ~A54_PREP;
     return MMSYSERR_NOERROR;
 }
+static void restart54(S54 *s) { s->havelast = 0; s->pos = 0; s->npcm = s->ppcm = 0; rexsh_mp3_reset(s->mp3); }
 REXAPI MMRESULT WINAPI rex_acmStreamConvert(HANDLE hs, H54 *hd, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE, H54 *, DWORD), "acmStreamConvert");
     S54 *s; DWORD used = 0, made = 0, nsrc, maxout;
-    if (h) return h(hs, hd, fl);
+    if (h && !own54(hs)) return h(hs, hd, fl);
     s = sv54(hs);
     if (!s) return MMSYSERR_INVALHANDLE;
     if (!hd) return MMSYSERR_INVALPARAM;
     if (!(hd->fdwStatus & A54_PREP)) return A54_UNPREPARED;
-    if (fl & 0x10) { s->havelast = 0; s->pos = 0; }    /* ACM_STREAMCONVERTF_START */
+    if (fl & 0x10) restart54(s);                       /* ACM_STREAMCONVERTF_START */
+    if (s->mp3) {
+        mp3conv54(s, hd->pbSrc, hd->cbSrcLength, hd->pbDst, hd->cbDstLength / s->d.align, &used, &made, (fl & 0x20) != 0);   /* ACM_STREAMCONVERTF_END */
+        hd->cbSrcLengthUsed = used; hd->cbDstLengthUsed = made * s->d.align;
+        hd->fdwStatus |= A54_DONE;
+        if (s->open & 2) cbk54(s, 0x3D3 /* MM_ACM_DONE */, (LPARAM)hd);
+        return MMSYSERR_NOERROR;
+    }
     nsrc = hd->cbSrcLength / s->s.align;
     maxout = hd->cbDstLength / s->d.align;
     convert54(s, hd->pbSrc, nsrc, hd->pbDst, maxout, &used, &made);
@@ -284,17 +386,17 @@ REXAPI MMRESULT WINAPI rex_acmStreamReset(HANDLE hs, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE, DWORD), "acmStreamReset");
     S54 *s;
-    if (h) return h(hs, fl);
+    if (h && !own54(hs)) return h(hs, fl);
     s = sv54(hs);
     if (!s) return MMSYSERR_INVALHANDLE;
-    s->havelast = 0; s->pos = 0;                       /* conversions are synchronous: nothing queued */
+    restart54(s);                                      /* conversions are synchronous: nothing queued */
     return MMSYSERR_NOERROR;
 }
 REXAPI MMRESULT WINAPI rex_acmStreamMessage(HANDLE hs, UINT m, LPARAM a, LPARAM b)
 {
     HOST54(MMRESULT, (HANDLE, UINT, LPARAM, LPARAM), "acmStreamMessage");
     (void)a; (void)b;
-    if (h) return h(hs, m, a, b);
+    if (h && !own54(hs)) return h(hs, m, a, b);
     return sv54(hs) ? MMSYSERR_NOTSUPPORTED : MMSYSERR_INVALHANDLE;
 }
 
@@ -308,6 +410,10 @@ static void stdfmt54(int k, W54 *w)
 }
 static void fmtname54(const W54 *w, char *out)
 {
+    if (w->tag == TAGMP3) {
+        wsprintfA(out, "%lu kBit/s, %lu Hz, %s", (unsigned long)(w->bps / 125), (unsigned long)w->rate, w->ch == 1 ? "Mono" : "Stereo");
+        return;
+    }
     wsprintfA(out, "%lu.%03lu kHz, %u Bit, %s", (unsigned long)(w->rate / 1000), (unsigned long)(w->rate % 1000),
               w->bits, w->ch == 1 ? "Mono" : w->ch == 2 ? "Stereo" : "Multichannel");
 }
@@ -316,9 +422,13 @@ REXAPI MMRESULT WINAPI rex_acmFormatSuggest(HANDLE drv, W54 *src, W54 *dst, DWOR
 {
     HOST54(MMRESULT, (HANDLE, W54 *, W54 *, DWORD, DWORD), "acmFormatSuggest");
     F54 f; W54 r;
-    if (h) return h(drv, src, dst, cb, fl);
+    if (h && !own54(drv)) {
+        MMRESULT e = h(drv, src, dst, cb, fl);
+        if (e != A54_NOTPOSSIBLE || drv || !dst || !ismp354(src) || !nomp354()) return e;
+    }
     if (!src || !dst || cb < 16) return MMSYSERR_INVALPARAM;
-    if (!fmt54(src, &f)) return A54_NOTPOSSIBLE;
+    if (drv != A54_DRIVER && ismp354(src)) { f.fl = 0; f.bits = 16; f.ch = src->ch; f.rate = src->rate; }
+    else if (drv == A54_MP3 || !fmt54(src, &f)) return A54_NOTPOSSIBLE;
     if ((fl & 0x10000) && dst->tag != 1) return A54_NOTPOSSIBLE;   /* only PCM out */
     r.tag = 1;
     r.ch = (fl & 0x20000) ? dst->ch : (WORD)f.ch;
@@ -331,45 +441,76 @@ REXAPI MMRESULT WINAPI rex_acmFormatSuggest(HANDLE drv, W54 *src, W54 *dst, DWOR
     return MMSYSERR_NOERROR;
 }
 
-typedef struct { DWORD cbStruct, dwFormatTagIndex, dwFormatTag, cbFormatSize, fdwSupport, cStandardFormats; char szFormatTag[48]; } FT54A;
-typedef struct { DWORD cbStruct, dwFormatTagIndex, dwFormatTag, cbFormatSize, fdwSupport, cStandardFormats; WCHAR szFormatTag[48]; } FT54W;
-typedef struct { DWORD cbStruct, dwFormatIndex, dwFormatTag, fdwSupport; W54 *pwfx; DWORD cbwfx; char szFormat[128]; } FD54A;
-typedef struct { DWORD cbStruct, dwFormatIndex, dwFormatTag, fdwSupport; W54 *pwfx; DWORD cbwfx; WCHAR szFormat[128]; } FD54W;
 #define SUP54 0x00000003UL                             /* ACMDRIVERDETAILS_SUPPORTF_CODEC | CONVERTER */
 
-static MMRESULT tagdet54(void *d, DWORD fl, int wide)
+/* a driver's format tags in its own order (NULL: of all drivers); 0 behind the last */
+static DWORD tag54(HANDLE drv, DWORD i)
 {
-    FT54A *a = (FT54A *)d;
+    if (drv == A54_DRIVER) return i == 0 ? 1 : 0;
+    if (drv == A54_MP3) return i == 0 ? TAGMP3 : i == 1 ? 1 : 0;
+    return i == 0 ? 1 : i == 1 ? TAGMP3 : 0;
+}
+static MMRESULT tagdet54(HANDLE drv, void *d, DWORD fl, int wide)
+{
+    FT54A *a = (FT54A *)d; DWORD i, tag; const char *nm;
     if (!d || a->cbStruct < 24) return MMSYSERR_INVALPARAM;
     switch (fl & 0xF) {
-    case 0: if (a->dwFormatTagIndex != 0) return A54_NOTPOSSIBLE; break;   /* INDEX */
-    case 1: if (a->dwFormatTag != 1) return A54_NOTPOSSIBLE; break;        /* FORMATTAG */
-    case 2: if (a->dwFormatTag != 0 && a->dwFormatTag != 1 && a->dwFormatTag != 0xFFFFFFFFUL) return A54_NOTPOSSIBLE; break;   /* LARGESTSIZE */
+    case 0: i = a->dwFormatTagIndex; if (i > 1) return A54_NOTPOSSIBLE; break;             /* INDEX */
+    case 2: if (a->dwFormatTag == 0 || a->dwFormatTag == 0xFFFFFFFFUL) { i = tag54(drv, 0) == TAGMP3 ? 0 : tag54(drv, 1) == TAGMP3 ? 1 : 0; break; }   /* LARGESTSIZE; one tag of it: */
+        /* fall through */
+    case 1: for (i = 0; tag54(drv, i) && tag54(drv, i) != a->dwFormatTag; i++) {} break;   /* FORMATTAG */
     default: return MMSYSERR_INVALFLAG;
     }
-    a->dwFormatTagIndex = 0; a->dwFormatTag = 1; a->cbFormatSize = 16; a->fdwSupport = SUP54; a->cStandardFormats = NFMT54;
-    if (wide) { if (a->cbStruct >= sizeof(FT54W)) MultiByteToWideChar(CP_ACP, 0, "PCM", -1, ((FT54W *)d)->szFormatTag, 48); }
-    else if (a->cbStruct >= sizeof(FT54A)) strcpy(a->szFormatTag, "PCM");
+    if ((tag = tag54(drv, i)) == 0) return A54_NOTPOSSIBLE;
+    a->dwFormatTagIndex = i; a->dwFormatTag = tag;
+    if (tag == 1) { a->cbFormatSize = 16; a->fdwSupport = drv == A54_MP3 ? 1 : SUP54; a->cStandardFormats = NFMT54; nm = "PCM"; }
+    else { a->cbFormatSize = 30; a->fdwSupport = 1; a->cStandardFormats = 0; nm = "MPEG Layer-3"; }   /* ACMDRIVERDETAILS_SUPPORTF_CODEC */
+    if (wide) { if (a->cbStruct >= sizeof(FT54W)) MultiByteToWideChar(CP_ACP, 0, nm, -1, ((FT54W *)d)->szFormatTag, 48); }
+    else if (a->cbStruct >= sizeof(FT54A)) strcpy(a->szFormatTag, nm);
     return MMSYSERR_NOERROR;
 }
-REXAPI MMRESULT WINAPI rex_acmFormatTagDetailsA(HANDLE drv, FT54A *d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FT54A *, DWORD), "acmFormatTagDetailsA"); if (h) return h(drv, d, fl); return tagdet54(d, fl, 0); }
-REXAPI MMRESULT WINAPI rex_acmFormatTagDetailsW(HANDLE drv, FT54W *d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FT54W *, DWORD), "acmFormatTagDetailsW"); if (h) return h(drv, d, fl); return tagdet54(d, fl, 1); }
+/* the system's own answer first; MP3 from here when it has none */
+#define TAGDET54(T, name, wide) \
+REXAPI MMRESULT WINAPI rex_##name(HANDLE drv, T *d, DWORD fl) \
+{ \
+    HOST54(MMRESULT, (HANDLE, T *, DWORD), #name); DWORD was = d ? d->dwFormatTag : 0; MMRESULT r; \
+    if (h && !own54(drv)) { \
+        r = h(drv, d, fl); \
+        if (r != A54_NOTPOSSIBLE || drv || !d || (fl & 0xF) != 1 || was != TAGMP3) return r; \
+        d->dwFormatTag = was; \
+    } \
+    return tagdet54(drv, d, fl, wide); \
+}
+TAGDET54(FT54A, acmFormatTagDetailsA, 0)
+TAGDET54(FT54W, acmFormatTagDetailsW, 1)
 
 typedef BOOL (CALLBACK *TAGCB54)(HANDLE, void *, DWORD_PTR, DWORD);
-static MMRESULT tagenum54(void *d, TAGCB54 cb, DWORD_PTR inst, int wide)
+static MMRESULT tagenum54(HANDLE drv, void *d, TAGCB54 cb, DWORD_PTR inst, int wide, DWORD first)
 {
-    FT54A *a = (FT54A *)d;
+    FT54A *a = (FT54A *)d; DWORD i, n = a ? a->cbStruct : 0;
     if (!d || !cb || a->cbStruct < 24) return MMSYSERR_INVALPARAM;
-    a->dwFormatTagIndex = 0;
-    if (tagdet54(d, 0, wide) == MMSYSERR_NOERROR) cb(A54_DRIVER, d, inst, SUP54);
+    for (i = first; tag54(drv, i); i++) {
+        a->cbStruct = n; a->dwFormatTagIndex = i;
+        if (tagdet54(drv, d, 0, wide) == MMSYSERR_NOERROR && !cb(a->dwFormatTag == TAGMP3 || drv == A54_MP3 ? A54_MP3 : A54_DRIVER, d, inst, a->fdwSupport)) break;
+    }
     return MMSYSERR_NOERROR;
 }
-REXAPI MMRESULT WINAPI rex_acmFormatTagEnumA(HANDLE drv, FT54A *d, TAGCB54 cb, DWORD_PTR inst, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FT54A *, TAGCB54, DWORD_PTR, DWORD), "acmFormatTagEnumA"); if (h) return h(drv, d, cb, inst, fl); return tagenum54(d, cb, inst, 0); }
-REXAPI MMRESULT WINAPI rex_acmFormatTagEnumW(HANDLE drv, FT54W *d, TAGCB54 cb, DWORD_PTR inst, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FT54W *, TAGCB54, DWORD_PTR, DWORD), "acmFormatTagEnumW"); if (h) return h(drv, d, cb, inst, fl); return tagenum54(d, cb, inst, 1); }
+/* the program's callback over the system's enumeration: did it ask to stop? */
+typedef struct { FARPROC cb; DWORD_PTR inst; int stop; } EN54;
+static BOOL CALLBACK tagnext54(HANDLE id, void *d, DWORD_PTR inst, DWORD sup)
+{ EN54 *e = (EN54 *)inst; BOOL r = ((TAGCB54)e->cb)(id, d, e->inst, sup); if (!r) e->stop = 1; return r; }
+#define TAGENUM54(T, name, wide) \
+REXAPI MMRESULT WINAPI rex_##name(HANDLE drv, T *d, TAGCB54 cb, DWORD_PTR inst, DWORD fl) \
+{ \
+    HOST54(MMRESULT, (HANDLE, T *, TAGCB54, DWORD_PTR, DWORD), #name); MMRESULT r; EN54 e; \
+    if (!h || own54(drv)) return tagenum54(drv, d, cb, inst, wide, 0); \
+    if (!cb || drv || !nomp354()) return h(drv, d, cb, inst, fl); \
+    e.cb = (FARPROC)cb; e.inst = inst; e.stop = 0; \
+    r = h(drv, d, tagnext54, (DWORD_PTR)&e, fl); \
+    return (r != MMSYSERR_NOERROR || e.stop) ? r : tagenum54(NULL, d, cb, inst, wide, 1); \
+}
+TAGENUM54(FT54A, acmFormatTagEnumA, 0)
+TAGENUM54(FT54W, acmFormatTagEnumW, 1)
 
 static void fdname54(void *d, const W54 *w, int wide)
 {
@@ -378,7 +519,7 @@ static void fdname54(void *d, const W54 *w, int wide)
     if (wide) { if (a->cbStruct >= sizeof(FD54W)) MultiByteToWideChar(CP_ACP, 0, nm, -1, ((FD54W *)d)->szFormat, 128); }
     else if (a->cbStruct >= sizeof(FD54A)) strcpy(a->szFormat, nm);
 }
-static MMRESULT fmtdet54(void *d, DWORD fl, int wide)
+static MMRESULT fmtdet54(HANDLE drv, void *d, DWORD fl, int wide)
 {
     FD54A *a = (FD54A *)d; W54 w;
     if (!d || a->cbStruct < 24 || !a->pwfx || a->cbwfx < 16) return MMSYSERR_INVALPARAM;
@@ -388,17 +529,25 @@ static MMRESULT fmtdet54(void *d, DWORD fl, int wide)
         memcpy(a->pwfx, &w, a->cbwfx >= 18 ? 18 : 16);
     } else if ((fl & 0xF) == 1) {                      /* FORMAT: describe the one given */
         F54 f;
-        if (!fmt54(a->pwfx, &f)) return A54_NOTPOSSIBLE;
+        if (!fmt54(a->pwfx, &f) && (drv == A54_DRIVER || a->cbwfx < 18 || !ismp354(a->pwfx))) return A54_NOTPOSSIBLE;
         memcpy(&w, a->pwfx, 16); w.cb = 0;
     } else return MMSYSERR_INVALFLAG;
-    a->dwFormatTag = a->pwfx->tag; a->fdwSupport = SUP54;
+    a->dwFormatTag = a->pwfx->tag; a->fdwSupport = a->dwFormatTag == TAGMP3 || drv == A54_MP3 ? 1 : SUP54;
     fdname54(d, &w, wide);
     return MMSYSERR_NOERROR;
 }
-REXAPI MMRESULT WINAPI rex_acmFormatDetailsA(HANDLE drv, FD54A *d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FD54A *, DWORD), "acmFormatDetailsA"); if (h) return h(drv, d, fl); return fmtdet54(d, fl, 0); }
-REXAPI MMRESULT WINAPI rex_acmFormatDetailsW(HANDLE drv, FD54W *d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FD54W *, DWORD), "acmFormatDetailsW"); if (h) return h(drv, d, fl); return fmtdet54(d, fl, 1); }
+#define FMTDET54(T, name, wide) \
+REXAPI MMRESULT WINAPI rex_##name(HANDLE drv, T *d, DWORD fl) \
+{ \
+    HOST54(MMRESULT, (HANDLE, T *, DWORD), #name); \
+    if (h && !own54(drv)) { \
+        MMRESULT r = h(drv, d, fl); \
+        if (r != A54_NOTPOSSIBLE || drv || !d || (fl & 0xF) != 1 || !d->pwfx || d->pwfx->tag != TAGMP3) return r; \
+    } \
+    return fmtdet54(drv, d, fl, wide); \
+}
+FMTDET54(FD54A, acmFormatDetailsA, 0)
+FMTDET54(FD54W, acmFormatDetailsW, 1)
 
 typedef BOOL (CALLBACK *FMTCB54)(HANDLE, void *, DWORD_PTR, DWORD);
 /* does standard format k pass the enumeration filter fl (with the format in want)? */
@@ -415,28 +564,30 @@ static int pass54(int k, DWORD fl, const W54 *want)
     if ((fl & 0x300000) && !fmt54(want, &f)) return 0;  /* CONVERT / SUGGEST: from a format REX converts */
     return 1;
 }
-static MMRESULT fmtenum54(void *d, FMTCB54 cb, DWORD_PTR inst, DWORD fl, int wide)
+static MMRESULT fmtenum54(HANDLE drv, void *d, FMTCB54 cb, DWORD_PTR inst, DWORD fl, int wide)
 {
-    FD54A *a = (FD54A *)d; W54 want; int k, have;
+    FD54A *a = (FD54A *)d; W54 want; int k, have, mp3 = 0;
     if (!d || !cb || a->cbStruct < 24 || !a->pwfx || a->cbwfx < 16) return MMSYSERR_INVALPARAM;
     if (fl & 0x00400000UL) return MMSYSERR_NOERROR;    /* HARDWARE: none */
     have = fl & 0x00FF0000UL;
     if (have) memcpy(&want, a->pwfx, 16);
+    if ((fl & 0x300000) && drv != A54_DRIVER && a->cbwfx >= 18 && ismp354(a->pwfx)) { fl &= ~0x310000UL; mp3 = 1; }   /* what an MP3 can become: the PCM formats */
+    if (drv == A54_MP3 && (fl & 0x300000)) return MMSYSERR_NOERROR;
     for (k = 0; k < NFMT54; k++) {
         W54 w;
         if (!pass54(k, fl, have ? &want : NULL)) continue;
         stdfmt54(k, &w);
         memcpy(a->pwfx, &w, a->cbwfx >= 18 ? 18 : 16);
-        a->dwFormatIndex = (DWORD)k; a->dwFormatTag = 1; a->fdwSupport = SUP54;
+        a->dwFormatIndex = (DWORD)k; a->dwFormatTag = 1; a->fdwSupport = drv == A54_MP3 || mp3 ? 1 : SUP54;
         fdname54(d, &w, wide);
-        if (!cb(A54_DRIVER, d, inst, SUP54)) break;
+        if (!cb(drv == A54_MP3 || mp3 ? A54_MP3 : A54_DRIVER, d, inst, a->fdwSupport)) break;
     }
     return MMSYSERR_NOERROR;
 }
 REXAPI MMRESULT WINAPI rex_acmFormatEnumA(HANDLE drv, FD54A *d, FMTCB54 cb, DWORD_PTR inst, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FD54A *, FMTCB54, DWORD_PTR, DWORD), "acmFormatEnumA"); if (h) return h(drv, d, cb, inst, fl); return fmtenum54(d, cb, inst, fl, 0); }
+{ HOST54(MMRESULT, (HANDLE, FD54A *, FMTCB54, DWORD_PTR, DWORD), "acmFormatEnumA"); if (h && !own54(drv)) return h(drv, d, cb, inst, fl); return fmtenum54(drv, d, cb, inst, fl, 0); }
 REXAPI MMRESULT WINAPI rex_acmFormatEnumW(HANDLE drv, FD54W *d, FMTCB54 cb, DWORD_PTR inst, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, FD54W *, FMTCB54, DWORD_PTR, DWORD), "acmFormatEnumW"); if (h) return h(drv, d, cb, inst, fl); return fmtenum54(d, cb, inst, fl, 1); }
+{ HOST54(MMRESULT, (HANDLE, FD54W *, FMTCB54, DWORD_PTR, DWORD), "acmFormatEnumW"); if (h && !own54(drv)) return h(drv, d, cb, inst, fl); return fmtenum54(drv, d, cb, inst, fl, 1); }
 
 /* acmFormatChoose: a list of the PCM formats */
 typedef struct {
@@ -554,14 +705,23 @@ REXAPI MMRESULT WINAPI rex_acmFormatChooseW(FC54W *fc)
     return r;
 }
 
-/* ---- the driver ------------------------------------------------------------- */
+/* ---- the drivers ------------------------------------------------------------ */
 typedef BOOL (CALLBACK *DRVCB54)(HANDLE, DWORD_PTR, DWORD);
+static BOOL CALLBACK drvnext54(HANDLE id, DWORD_PTR inst, DWORD sup)
+{ EN54 *e = (EN54 *)inst; BOOL r = ((DRVCB54)e->cb)(id, e->inst, sup); if (!r) e->stop = 1; return r; }
 REXAPI MMRESULT WINAPI rex_acmDriverEnum(DRVCB54 cb, DWORD_PTR inst, DWORD fl)
 {
     HOST54(MMRESULT, (DRVCB54, DWORD_PTR, DWORD), "acmDriverEnum");
-    if (h) return h(cb, inst, fl);
+    if (h) {
+        EN54 e; MMRESULT r;
+        if (!cb || !nomp354()) return h(cb, inst, fl);
+        e.cb = (FARPROC)cb; e.inst = inst; e.stop = 0;
+        r = h(drvnext54, (DWORD_PTR)&e, fl);
+        if (r == MMSYSERR_NOERROR && !e.stop) cb(A54_MP3, inst, 1);
+        return r;
+    }
     if (!cb) return MMSYSERR_INVALPARAM;
-    cb(A54_DRIVER, inst, SUP54);
+    if (cb(A54_DRIVER, inst, SUP54)) cb(A54_MP3, inst, 1);
     return MMSYSERR_NOERROR;
 }
 typedef struct {
@@ -575,49 +735,53 @@ typedef struct {
 static MMRESULT drvdet54(HANDLE id, void *d, int wide)
 {
     DD54A *a = (DD54A *)d;
-    static const char *s[5] = { "PCM Converter", "Microsoft PCM Converter (RetroExtender)", "", "", "Converts PCM: sample rate, bits per sample, channels" };
-    if (id != A54_DRIVER) return MMSYSERR_INVALHANDLE;
+    static const char *const names[2][5] = {
+        { "PCM Converter", "Microsoft PCM Converter (RetroExtender)", "", "", "Converts PCM: sample rate, bits per sample, channels" },
+        { "MPEG Layer-3", "MPEG Layer-3 decoder (RetroExtender)", "Copyright (C) 2000-2004 Underbit Technologies, Inc.", "GNU General Public License, version 2", "Decodes MPEG audio layer 3 to PCM (libmad)" } };
+    const char *const *s = names[id == A54_MP3];
+    if (id != A54_DRIVER && id != A54_MP3) return MMSYSERR_INVALHANDLE;
     if (!d || a->cbStruct < 44) return MMSYSERR_INVALPARAM;
     a->fccType = 0x63647561UL; a->fccComp = 0;          /* 'audc' */
-    a->wMid = 1; a->wPid = 13; a->vdwACM = 0x04000000UL; a->vdwDriver = 0x04000000UL;
-    a->fdwSupport = SUP54; a->cFormatTags = 1; a->cFilterTags = 0; a->hicon = NULL;
+    a->wMid = 1; a->wPid = (WORD)(id == A54_MP3 ? 0xFFFF : 13); a->vdwACM = 0x04000000UL; a->vdwDriver = 0x04000000UL;   /* MM_MICROSOFT, MM_MSFT_ACM_PCM / PID_UNMAPPED */
+    a->fdwSupport = id == A54_MP3 ? 1 : SUP54; a->cFormatTags = id == A54_MP3 ? 2 : 1; a->cFilterTags = 0; a->hicon = NULL;
     if (wide && a->cbStruct >= sizeof(DD54W)) {
         DD54W *w = (DD54W *)d;
         MultiByteToWideChar(CP_ACP, 0, s[0], -1, w->szShortName, 32); MultiByteToWideChar(CP_ACP, 0, s[1], -1, w->szLongName, 128);
-        w->szCopyright[0] = 0; w->szLicensing[0] = 0; MultiByteToWideChar(CP_ACP, 0, s[4], -1, w->szFeatures, 512);
+        MultiByteToWideChar(CP_ACP, 0, s[2], -1, w->szCopyright, 80); MultiByteToWideChar(CP_ACP, 0, s[3], -1, w->szLicensing, 128);
+        MultiByteToWideChar(CP_ACP, 0, s[4], -1, w->szFeatures, 512);
     } else if (!wide && a->cbStruct >= sizeof(DD54A)) {
-        strcpy(a->szShortName, s[0]); strcpy(a->szLongName, s[1]); a->szCopyright[0] = 0; a->szLicensing[0] = 0; strcpy(a->szFeatures, s[4]);
+        strcpy(a->szShortName, s[0]); strcpy(a->szLongName, s[1]); strcpy(a->szCopyright, s[2]); strcpy(a->szLicensing, s[3]); strcpy(a->szFeatures, s[4]);
     }
     return MMSYSERR_NOERROR;
 }
 REXAPI MMRESULT WINAPI rex_acmDriverDetailsA(HANDLE id, DD54A *d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, DD54A *, DWORD), "acmDriverDetailsA"); if (h) return h(id, d, fl); return drvdet54(id, d, 0); }
+{ HOST54(MMRESULT, (HANDLE, DD54A *, DWORD), "acmDriverDetailsA"); if (h && !own54(id)) return h(id, d, fl); return drvdet54(id, d, 0); }
 REXAPI MMRESULT WINAPI rex_acmDriverDetailsW(HANDLE id, DD54W *d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, DD54W *, DWORD), "acmDriverDetailsW"); if (h) return h(id, d, fl); return drvdet54(id, d, 1); }
+{ HOST54(MMRESULT, (HANDLE, DD54W *, DWORD), "acmDriverDetailsW"); if (h && !own54(id)) return h(id, d, fl); return drvdet54(id, d, 1); }
 REXAPI MMRESULT WINAPI rex_acmDriverOpen(HANDLE *out, HANDLE id, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE *, HANDLE, DWORD), "acmDriverOpen");
-    if (h) return h(out, id, fl);
+    if (h && !own54(id)) return h(out, id, fl);
     if (!out) return MMSYSERR_INVALPARAM;
-    if (id != A54_DRIVER) { *out = NULL; return MMSYSERR_INVALHANDLE; }
-    *out = A54_DRIVER;
+    if (id != A54_DRIVER && id != A54_MP3) { *out = NULL; return MMSYSERR_INVALHANDLE; }
+    *out = id;
     return MMSYSERR_NOERROR;
 }
 REXAPI MMRESULT WINAPI rex_acmDriverClose(HANDLE d, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, DWORD), "acmDriverClose"); if (h) return h(d, fl); return d == A54_DRIVER ? MMSYSERR_NOERROR : MMSYSERR_INVALHANDLE; }
+{ HOST54(MMRESULT, (HANDLE, DWORD), "acmDriverClose"); if (h && !own54(d)) return h(d, fl); return d == A54_DRIVER || d == A54_MP3 ? MMSYSERR_NOERROR : MMSYSERR_INVALHANDLE; }
 REXAPI MMRESULT WINAPI rex_acmDriverID(HANDLE obj, HANDLE *id, DWORD fl)
 {
     HOST54(MMRESULT, (HANDLE, HANDLE *, DWORD), "acmDriverID");
-    if (h) return h(obj, id, fl);
+    if (h && !own54(obj)) return h(obj, id, fl);
     if (!id) return MMSYSERR_INVALPARAM;
-    if (obj != A54_DRIVER && !sv54(obj)) return MMSYSERR_INVALHANDLE;
-    *id = A54_DRIVER;
+    if (!own54(obj)) return MMSYSERR_INVALHANDLE;
+    *id = obj == A54_MP3 || (sv54(obj) && sv54(obj)->mp3) ? A54_MP3 : A54_DRIVER;
     return MMSYSERR_NOERROR;
 }
 REXAPI MMRESULT WINAPI rex_acmDriverPriority(HANDLE id, DWORD pri, DWORD fl)
-{ HOST54(MMRESULT, (HANDLE, DWORD, DWORD), "acmDriverPriority"); (void)pri; (void)fl; if (h) return h(id, pri, fl); return (id == A54_DRIVER || !id) ? MMSYSERR_NOERROR : MMSYSERR_INVALHANDLE; }
+{ HOST54(MMRESULT, (HANDLE, DWORD, DWORD), "acmDriverPriority"); (void)pri; (void)fl; if (h && !own54(id)) return h(id, pri, fl); return (own54(id) || !id) ? MMSYSERR_NOERROR : MMSYSERR_INVALHANDLE; }
 REXAPI LRESULT WINAPI rex_acmDriverMessage(HANDLE d, UINT m, LPARAM a, LPARAM b)
-{ HOST54(LRESULT, (HANDLE, UINT, LPARAM, LPARAM), "acmDriverMessage"); (void)a; (void)b; if (h) return h(d, m, a, b); return d == A54_DRIVER ? MMSYSERR_NOTSUPPORTED : MMSYSERR_INVALHANDLE; }
+{ HOST54(LRESULT, (HANDLE, UINT, LPARAM, LPARAM), "acmDriverMessage"); (void)a; (void)b; if (h && !own54(d)) return h(d, m, a, b); return own54(d) ? MMSYSERR_NOTSUPPORTED : MMSYSERR_INVALHANDLE; }
 REXAPI MMRESULT WINAPI rex_acmDriverAddA(HANDLE *out, HINSTANCE hi, LPARAM lp, DWORD pri, DWORD fl)
 { HOST54(MMRESULT, (HANDLE *, HINSTANCE, LPARAM, DWORD, DWORD), "acmDriverAddA"); if (h) return h(out, hi, lp, pri, fl); if (out) *out = NULL; return MMSYSERR_NOTSUPPORTED; }
 REXAPI MMRESULT WINAPI rex_acmDriverAddW(HANDLE *out, HINSTANCE hi, LPARAM lp, DWORD pri, DWORD fl)
@@ -628,10 +792,18 @@ REXAPI MMRESULT WINAPI rex_acmMetrics(HANDLE obj, UINT metric, LPVOID out)
 {
     HOST54(MMRESULT, (HANDLE, UINT, LPVOID), "acmMetrics");
     DWORD v;
-    if (h) return h(obj, metric, out);
+    if (h && !own54(obj)) {
+        MMRESULT r = h(obj, metric, out);
+        if (r == MMSYSERR_NOERROR && !obj && out && nomp354()) {
+            if (metric == 1 || metric == 2) ++*(DWORD *)out;
+            if (metric == 50 && *(DWORD *)out < 30) *(DWORD *)out = 30;
+        }
+        return r;
+    }
     if (!out) return MMSYSERR_INVALPARAM;
     switch (metric) {
-    case 1: case 2: case 3: v = 1; break;              /* COUNT_DRIVERS / CODECS / CONVERTERS */
+    case 1: case 2: v = 2; break;                      /* COUNT_DRIVERS / CODECS */
+    case 3: v = 1; break;                              /* COUNT_CONVERTERS */
     case 4: case 5: case 6: v = 0; break;              /* FILTERS / DISABLED / HARDWARE */
     case 20: case 21: case 22: case 23: case 24: case 25: v = 0; break;   /* the local counts */
     case 30: v = 0; break;                             /* COUNT_LOCAL_DISABLED */
@@ -639,7 +811,7 @@ REXAPI MMRESULT WINAPI rex_acmMetrics(HANDLE obj, UINT metric, LPVOID out)
     case 41: v = 0; break;
     case 50: v = 40; break;                            /* MAX_SIZE_FORMAT (WAVEFORMATEXTENSIBLE) */
     case 51: v = 0; break;                             /* MAX_SIZE_FILTER */
-    case 100: v = SUP54; break;                        /* DRIVER_SUPPORT */
+    case 100: v = obj == A54_MP3 ? 1 : SUP54; break;   /* DRIVER_SUPPORT */
     case 101: v = 1; break;                            /* DRIVER_PRIORITY */
     default: return MMSYSERR_NOTSUPPORTED;
     }
