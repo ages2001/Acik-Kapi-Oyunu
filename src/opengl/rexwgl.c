@@ -309,6 +309,7 @@ static int big_load(void)
     HMODULE g; int i, n, have = 0; void **t;
     if (B3.tried) return B3.m != NULL;
     B3.tried = 1;
+    if (!getenv("GALLIUM_DRIVER")) _putenv("GALLIUM_DRIVER=softpipe");           /* its other drivers look for Vulkan and Direct3D 12 first */
     B3.m = LoadLibraryA("REXGL3.DLL");
     if (!B3.m) { rx_log("OpenGL 3: REXGL3.DLL does not load, error %lu", GetLastError()); return 0; }
 #define P3(f, n) *(PROC *)&B3.f = GetProcAddress(B3.m, n)
