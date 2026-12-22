@@ -49,6 +49,7 @@ BOOL WINAPI rex_RexTabFix(HWND h);                                              
 
 static int nt3_143(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
 
+int rexsh_ctlcolor(UINT *m, WPARAM w, LPARAM l, LRESULT *r, int asked);       /* shimapi80.c */
 static void paint143(HWND h, HDC dc, DWORD st)
 {
     RECT r; WCHAR s[2048]; int n; UINT f; HFONT fo, o = NULL; HBRUSH b; HWND p = GetParent(h); DWORD t = st & 0x1F;
@@ -71,7 +72,7 @@ static void paint143(HWND h, HDC dc, DWORD st)
     fo = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0);
     if (fo) o = (HFONT)SelectObject(dc, fo);
     b = (HBRUSH)SendMessageA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
-    if (!b) b = (HBRUSH)DefWindowProcA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
+    if (!b) { UINT m = WM_CTLCOLORSTATIC; LRESULT c = 0; rexsh_ctlcolor(&m, (WPARAM)dc, (LPARAM)h, &c, 1); b = (HBRUSH)c; }
     if (b && t != 0x0B) FillRect(dc, &r, b);
     n = GetWindowTextW(h, s, 2048);
     if (!IsWindowEnabled(h)) SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));

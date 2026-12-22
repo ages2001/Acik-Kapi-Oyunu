@@ -232,9 +232,28 @@ static const char P_IBIG80[] = "RexIconBig", P_ISMALL80[] = "RexIconSmall";
 static const char P_SIZE80[] = "RexLastSize", P_AT80[] = "RexLastPlace", P_SEEN80[] = "RexSizeSeen";
 typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
 LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
+/* What lies behind a dialog and the texts in a window.  Since Windows 95 /
+ * NT 4.0 the default answer to WM_CTLCOLORDLG, WM_CTLCOLORSTATIC and
+ * WM_CTLCOLORBTN is the button face for a program made for them; NT 3.x
+ * answers white.  Programs paint the rest of such a window in COLOR_3DFACE
+ * themselves (class brush, NSIS's branding line), so white boxes stood in
+ * grey windows and grey ones in white dialogs.  Edit controls that are
+ * read-only or disabled ask with WM_CTLCOLORSTATIC since then. */
+HBRUSH WINAPI rex_GetSysColorBrush(int i);                      /* shimapi11.c */
+int rexsh_ctlcolor(UINT *m, WPARAM w, LPARAM l, LRESULT *r, int asked)
+{
+    if (!nt3x80()) return 0;
+    if (*m == WM_CTLCOLOREDIT && l && (GetWindowLongA((HWND)l, GWL_STYLE) & (ES_READONLY | WS_DISABLED))) *m = WM_CTLCOLORSTATIC;
+    if (!asked || !w || (*m != WM_CTLCOLORDLG && *m != WM_CTLCOLORSTATIC && *m != WM_CTLCOLORBTN)) return 0;
+    SetBkColor((HDC)w, GetSysColor(COLOR_BTNFACE));
+    SetTextColor((HDC)w, GetSysColor(*m == WM_CTLCOLORBTN ? COLOR_BTNTEXT : COLOR_WINDOWTEXT));
+    *r = (LRESULT)rex_GetSysColorBrush(COLOR_BTNFACE);
+    return *r != 0;
+}
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_ctlcolor(&m, w, l, r, 1)) return 1;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
     if (m == 0x0317) {                                   /* WM_PRINT: Windows 95 / NT 4.0 */
         *r = rexsh_print(h, (HDC)w, (DWORD)l, IsWindowUnicode(h) ? (RX80_SEND)SendMessageW : (RX80_SEND)SendMessageA);
