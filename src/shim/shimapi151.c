@@ -10,6 +10,8 @@
  * When the system refuses one of these codes, the answer is put together
  * from what it does have, through the caller's handle:
  *
+ *   STORAGE_QUERY_PROPERTY           an ATDISK disk's model, firmware, serial
+ *       number (rexsh_atdisk, for shimapi26.c)
  *   STORAGE_GET_DEVICE_NUMBER        the device's name (NtQueryObject:
  *       "\Device\Harddisk0\Partition1", "\Device\CdRom0", "\Device\Floppy0")
  *   DISK_GET_DRIVE_GEOMETRY_EX       DISK_GET_DRIVE_GEOMETRY and the size
@@ -52,7 +54,12 @@ static int name151(HANDLE h, WCHAR *name, int *kind, DWORD *num, DWORD *part)
 {
     typedef LONG (WINAPI *Q)(HANDLE, int, PVOID, ULONG, PULONG); Q q = (Q)nt151("NtQueryObject");
     struct { US151 u; WCHAR b[300]; } n; ULONG got = 0; int i, k = 0; const WCHAR *p; char a[300];
-    if (!q || q(h, 1 /* ObjectNameInformation */, &n, sizeof n, &got) < 0 || !n.u.s) return 0;
+    /* NT 3.1 answers with an error for a device (C0000010h, C000000Dh: the part
+     * behind the device name) but has put the name there (measured) */
+    memset(&n, 0, sizeof n);
+    if (!q) return 0;
+    q(h, 1 /* ObjectNameInformation */, &n, sizeof n, &got);
+    if (!n.u.n || (BYTE *)n.u.s < (BYTE *)&n || (BYTE *)n.u.s + n.u.n > (BYTE *)&n + sizeof n) return 0;
     k = n.u.n / (int)sizeof(WCHAR); if (k > 258) return 0;
     for (i = 0; i < k; i++) { name[i] = n.u.s[i]; a[i] = (char)(n.u.s[i] < 128 ? n.u.s[i] : '?'); }
     name[k] = 0; a[k] = 0;
@@ -159,6 +166,46 @@ int rexsh_diskctl(HANDLE h, DWORD code, BYTE *out, DWORD outlen, LPDWORD ret)
         if (!old151(h, code == 0x002D0800UL ? 0x00074800UL : (code & 0xFFFFUL) | 0x00070000UL, out, outlen, &got)) return 0;
         if (ret) *ret = got;
         return 1;
+    }
+    return 0;
+}
+
+/* An ATDISK disk's strings: HARDWARE\DEVICEMAP\AtDisk\Controller c\Disk d,
+ * in the order the driver found them.  Which of the disks this is: its number
+ * less the disks before it that hang on a SCSI port driver.  model: 48, fw:
+ * 12, serial: 24 characters; blanks around them removed.  0: none. */
+static void str151(HKEY k, const char *n, char *out, int cap)
+{
+    BYTE b[80]; DWORD cb = sizeof b - 1, ty = 0; int i, j = 0, o = 0;
+    out[0] = 0;
+    memset(b, 0, sizeof b);
+    if (RegQueryValueExA(k, n, NULL, &ty, b, &cb) != ERROR_SUCCESS || ty != REG_SZ) return;
+    while (b[j] == ' ') j++;
+    for (i = j; b[i] && o < cap - 1; i++) out[o++] = (char)b[i];
+    while (o && out[o - 1] == ' ') o--;
+    out[o] = 0;
+}
+int rexsh_atdisk(HANDLE h, char *model, char *fw, char *serial)
+{
+    WCHAR n[300]; int kind, c, d, at; DWORD num, part, got, i; char p[80]; HKEY k; BYTE addr[8];
+    if (!name151(h, n, &kind, &num, &part) || kind != 7 || (n[8] != 'H' && n[8] != 'h')) return 0;
+    at = (int)num;
+    for (i = 0; i < num; i++) {
+        HANDLE q; wsprintfA(p, "\\\\.\\PhysicalDrive%lu", i);
+        q = CreateFileA(p, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (q == INVALID_HANDLE_VALUE) continue;
+        if ((DeviceIoControl)(q, 0x00041018UL /* IOCTL_SCSI_GET_ADDRESS */, NULL, 0, addr, sizeof addr, &got, NULL)) at--;
+        CloseHandle(q);
+    }
+    for (c = 0; c < 8; c++) for (d = 0; d < 4; d++) {
+        wsprintfA(p, "HARDWARE\\DEVICEMAP\\AtDisk\\Controller %d\\Disk %d", c, d);
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, p, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+        if (at-- == 0) {
+            str151(k, "Identifier", model, 48); str151(k, "Firmware revision", fw, 12); str151(k, "Serial number", serial, 24);
+            RegCloseKey(k);
+            return model[0] != 0;
+        }
+        RegCloseKey(k);
     }
     return 0;
 }

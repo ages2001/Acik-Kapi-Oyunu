@@ -197,6 +197,7 @@ static BOOL CALLBACK font25(HWND c, LPARAM f)
     return TRUE;
 }
 void rexsh_mlbuttons(HWND dlg);
+void rexsh_dlgcombos(HWND dlg);
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
@@ -233,6 +234,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
         if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
+        rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
         l = d->lp;
     }
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();

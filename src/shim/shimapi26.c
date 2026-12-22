@@ -525,8 +525,9 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
  *       then the device's inquiry string is read from the registry
  *       (HARDWARE\DEVICEMAP\Scsi\..., value "Identifier") and split into
  *       vendor (8 characters), product (16) and revision (4)
- * A drive that is not on a SCSI port (NT 3.x's ATDISK) has no such string:
- * the descriptor then says "bus unknown" and gives no vendor or product
+ * A disk of NT 3.x's ATDISK driver has its model, firmware revision and serial
+ * number under HARDWARE\DEVICEMAP\AtDisk (shimapi151.c): bus ATA, no vendor.
+ * For any other drive the descriptor says "bus unknown" and gives no names
  * (offset 0), which is what the structure provides for that case.  Only the
  * device descriptor (property 0) is answered; other properties (TRIM, seek
  * penalty, adapter) keep failing as they do on such a system.  Every other
@@ -539,10 +540,11 @@ static int stor26(void)
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
 }
+int rexsh_atdisk(HANDLE h, char *model, char *fw, char *serial);                 /* shimapi151.c */
 /* 1 answered, 0 not ours (the system's failure stands), -1 answered with a failure (error set) */
 static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret)
 {
-    BYTE geo[24], addr[8], blob[40 + 64]; DWORD got = 0, total = 40, type = 0; int have_geo, have_addr;
+    BYTE geo[24], addr[8], blob[40 + 96]; DWORD got = 0, total = 40, type = 0; int have_geo, have_addr;
     char ident[64], dtype[32]; BYTE *d = blob;
     if (!in || inlen < 8 || in[0] != 0 /* StorageDeviceProperty */) return 0;
     have_geo = (DeviceIoControl)(h, IOCTL_DISK_GET_GEOMETRY_26, NULL, 0, geo, sizeof geo, &got, NULL) && got >= 12;
@@ -581,6 +583,14 @@ static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD
     } else if (ident[0]) {                                /* some other form: all of it as the product */
         int i; for (i = 0; i < 59 && ident[i]; i++) d[total + i] = (BYTE)ident[i];
         *(DWORD *)(d + 16) = total; total += (DWORD)i + 1;
+    } else if (!have_addr) {                              /* an ATDISK drive: model, firmware and serial number from the device map (shimapi151.c) */
+        char md[48], fw[12], sn[24];
+        if (rexsh_atdisk(h, md, fw, sn)) {
+            *(DWORD *)(d + 28) = 3;                       /* BusTypeAta */
+            if (md[0]) { lstrcpyA((char *)d + total, md); *(DWORD *)(d + 16) = total; total += (DWORD)lstrlenA(md) + 1; }
+            if (fw[0]) { lstrcpyA((char *)d + total, fw); *(DWORD *)(d + 20) = total; total += (DWORD)lstrlenA(fw) + 1; }
+            if (sn[0]) { lstrcpyA((char *)d + total, sn); *(DWORD *)(d + 24) = total; total += (DWORD)lstrlenA(sn) + 1; }
+        }
     }
     *(DWORD *)(d + 4) = total;                            /* Size: all of it */
     if (outlen > total) outlen = total;
