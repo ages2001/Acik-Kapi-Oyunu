@@ -1670,7 +1670,6 @@ DWORD WINAPI rexb_NetFileGetInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void
 DWORD WINAPI rexb_NetGetAnyDCName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_NetGetDCName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_NetGetDisplayInformationIndex(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
-DWORD WINAPI rexb_NetGetJoinInformation(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_NetGetJoinableOUs(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 50; }
 DWORD WINAPI rexb_NetGroupAdd(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 50; }
 DWORD WINAPI rexb_NetGroupAddUser(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
@@ -2761,7 +2760,6 @@ HRESULT WINAPI rexb_SHCreateDataObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3, D
 HRESULT WINAPI rexb_SHCreateDefaultContextMenu(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateDefaultExtractIcon(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateDefaultPropertiesOp(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SHCreateFileExtractIconW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateItemFromIDList(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateItemFromRelativeName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateItemInKnownFolder(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -2771,7 +2769,6 @@ PVOID WINAPI rexb_SHCreatePropSheetExtArray(DWORD a0, DWORD a1, DWORD a2) { (voi
 HRESULT WINAPI rexb_SHCreateQueryCancelAutoPlayMoniker(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateShellFolderView(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateShellFolderViewEx(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_SHCreateShellItem(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateShellItemArray(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateShellItemArrayFromDataObject(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHCreateShellItemArrayFromIDLists(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -3125,8 +3122,6 @@ BOOL WINAPI rexb_IsValidDevmodeA(DWORD a0, DWORD a1) { (void)a0; (void)a1; retur
 BOOL WINAPI rexb_IsValidDevmodeW(DWORD a0, DWORD a1) { (void)a0; (void)a1; return FALSE; }
 BOOL WINAPI rexb_OpenPrinter2A(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_OpenPrinter2A); return FALSE; }
 BOOL WINAPI rexb_OpenPrinter2W(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_OpenPrinter2W); return FALSE; }
-BOOL WINAPI rexb_SetDefaultPrinterA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetDefaultPrinterA); return FALSE; }
-BOOL WINAPI rexb_SetDefaultPrinterW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetDefaultPrinterW); return FALSE; }
 BOOL WINAPI rexb_SetPortA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetPortA); return FALSE; }
 BOOL WINAPI rexb_SetPortW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SetPortW); return FALSE; }
 HRESULT WINAPI rexb_UploadPrinterDriverPackageA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
