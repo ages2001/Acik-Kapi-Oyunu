@@ -117,6 +117,10 @@ static const char *const REX_SETS[][2] = {
     { "api-ms-win-security-", "ADVAPI32.DLL" }, { "api-ms-win-service-", "ADVAPI32.DLL" }, { "api-ms-win-eventing-", "ADVAPI32.DLL" },
     { "api-ms-win-core-registry-", "ADVAPI32.DLL" }, { "api-ms-win-core-com-", "OLE32.DLL" }, { "api-ms-win-core-version-", "VERSION.DLL" },
     { "api-ms-win-mm-", "WINMM.DLL" }, { "api-ms-win-power-", "POWRPROF.DLL" }, { "api-ms-win-shcore-", "SHCORE.DLL" },
+    { "api-ms-win-rtcore-ntuser-", "USER32.DLL" }, { "api-ms-win-ntuser-", "USER32.DLL" },
+    /* extension sets: not there on every Windows; programs ask for them and have another way when there is none */
+    { "ext-ms-win-ntuser-", "USER32.DLL" }, { "ext-ms-win-rtcore-ntuser-", "USER32.DLL" }, { "ext-ms-win-gdi-", "GDI32.DLL" }, { "ext-ms-win-rtcore-gdi-", "GDI32.DLL" },
+    { "ext-ms-win-shell-shell32-", "SHELL32.DLL" }, { "ext-ms-win-advapi32-", "ADVAPI32.DLL" }, { "ext-ms-win-kernel32-", "KERNEL32.DLL" },
     { "api-ms-win-core-", "KERNEL32.DLL" }
 };
 #define REX_SET_COUNT (int)(sizeof(REX_SETS)/sizeof(REX_SETS[0]))
@@ -136,7 +140,8 @@ static const char *rex_set_host(const char *dll)             /* NULL: not one of
         for (k = 0; b[k]; k++) { int c = (unsigned char)dll[k]; if (c >= 'A' && c <= 'Z') c += 32; if (c != b[k]) break; }
         if (!b[k] && !dll[k]) return REX_KIN[i][1];
     }
-    if ((dll[0] | 32) != 'a' || (dll[1] | 32) != 'p' || (dll[2] | 32) != 'i' || dll[3] != '-') return NULL;
+    if (dll[0] == 0 || dll[1] == 0 || dll[2] == 0 || dll[3] != '-') return NULL;
+    if (((dll[0] | 32) != 'a' || (dll[1] | 32) != 'p' || (dll[2] | 32) != 'i') && ((dll[0] | 32) != 'e' || (dll[1] | 32) != 'x' || (dll[2] | 32) != 't')) return NULL;
     for (i = 0; i < REX_SET_COUNT; i++) {
         const char *b = REX_SETS[i][0];
         for (k = 0; b[k]; k++) { int c = (unsigned char)dll[k]; if (c >= 'A' && c <= 'Z') c += 32; if (c != b[k]) break; }

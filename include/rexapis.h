@@ -1122,6 +1122,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetUserNameA",
     /* batch 247: small answers of 9x */
     "GetLogicalDriveStringsA",
+    /* batch 248: NTDLL's empty functions of Windows 9x: heaps, image header, strings, performance counter */
+    "RtlCreateHeap", "RtlDestroyHeap", "RtlAllocateHeap", "RtlReAllocateHeap", "RtlFreeHeap", "RtlSizeHeap", "RtlValidateHeap", "RtlImageNtHeader", "RtlMultiByteToUnicodeN", "RtlUnicodeToMultiByteN", "NtQueryPerformanceCounter",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

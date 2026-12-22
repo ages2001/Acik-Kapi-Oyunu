@@ -331,13 +331,39 @@ static void forget245(int unit)
     if (g_cf || (r.fl & 1)) rexsh_trace("drive: its cache was not emptied", "", (DWORD)unit, r.eax & 0xFFFF);
 }
 static DWORD letters245(int unit);
+static DWORD let245(DK245 *d) { if (!d->haslet) { d->let = letters245(d->unit); d->haslet = 1; } return d->let; }
+/* the program has locked the disk, or a drive on it, itself (through this handle or another one) */
+static int own245(DK245 *d)
+{
+    DK245 *g; int i;
+    for (i = 0; i < MAX245; i++) if ((g = &g_dk[i])->h && g->locked) {
+        if (g->kind == d->kind && g->unit == d->unit) return 1;
+        if (g->kind == 2 && d->kind == 1 && ((let245(d) >> g->unit) & 1)) return 1;
+        if (g->kind == 1 && d->kind == 2 && ((let245(g) >> d->unit) & 1)) return 1;
+    }
+    return 0;
+}
+/* FSCTL_LOCK_VOLUME: level 0, nobody else reads or writes; refused while a file is open there.  On a disk of the
+ * BIOS's the lock of the disk, on one of the driver's that of each drive on it. */
+static int hold245(DK245 *d, int on)
+{
+    DK245 v; int L; DWORD m;
+    if (!d->raw) return lock245(d, 0, on);
+    memset(&v, 0, sizeof v); v.h = d->h; v.kind = 2; m = let245(d);
+    for (L = 2; L < 26; L++) if ((m >> L) & 1) {
+        v.unit = L; if (lock245(&v, 0, on) || !on) continue;
+        while (--L >= 2) if ((m >> L) & 1) { v.unit = L; lock245(&v, 0, 0); }
+        return 0;
+    }
+    return 1;
+}
 /* a disk of the driver's is written below Windows: its drives are locked, one by one, and their caches emptied */
 static int rawlock245(DK245 *d, int on)
 {
     DK245 v; int L, i, lv, mine;
-    if (!d->haslet) { d->let = letters245(d->unit); d->haslet = 1; }
+    let245(d);
     for (L = on ? 0 : 25; L >= 0 && L < 26; L += on ? 1 : -1) if ((d->let >> L) & 1) {
-        for (mine = i = 0; i < MAX245; i++) if (g_dk[i].h && g_dk[i].kind == 2 && g_dk[i].unit == L && g_dk[i].locked) mine = 1;       /* the program has locked it itself */
+        for (mine = i = 0; i < MAX245; i++) if (g_dk[i].h && g_dk[i].locked && (g_dk[i].kind == 2 ? g_dk[i].unit == L : g_dk[i].unit == d->unit)) mine = 1;       /* the program has locked it itself */
         if (!on) forget245(L);
         if (mine) continue;
         memset(&v, 0, sizeof v); v.h = d->h; v.kind = 2; v.unit = L;
@@ -360,13 +386,15 @@ static int sectors245(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)
         if (!ok) SetLastError(write ? ERROR_WRITE_FAULT : ERROR_READ_FAULT);
         return ok;
     }
-    if (write && !d->locked) for (lv = 1; lv <= 3; lv++) if (!lock245(d, lv, 1)) { while (--lv > 0) lock245(d, lv, 0); SetLastError(ERROR_ACCESS_DENIED); return 0; }
+    if (write && own245(d)) lv = -1;                                       /* its own lock lets it write */
+    else if (write) for (lv = 1; lv <= 3; lv++) if (!lock245(d, lv, 1)) { while (--lv > 0) lock245(d, lv, 0); SetLastError(ERROR_ACCESS_DENIED); return 0; }
     while (ok && n) {
         k = n > most ? most : n;
         ok = d->kind == 1 ? disk_rw(d, at, k, b, write) : drive_rw(d, at, k, b, write);
         at += k; b += k * d->bps; n -= k;
     }
-    if (write && !d->locked) for (lv = 3; lv > 0; lv--) lock245(d, lv, 0);
+    if (write && d->kind == 1) { DWORD m = let245(d); int L; for (L = 2; L < 26; L++) if ((m >> L) & 1) forget245(L); }
+    if (write && lv > 0) for (lv = 3; lv > 0; lv--) lock245(d, lv, 0);
     if (!ok) SetLastError(write ? ERROR_WRITE_FAULT : ERROR_READ_FAULT);
     return ok;
 }
@@ -487,7 +515,7 @@ void rexsh_dk9_close(HANDLE h)
     if (!g_dk245n) return;
     IN245
     d = find245(h);
-    if (d) { if (d->locked) lock245(d, 0, 0); d->h = NULL; if (!InterlockedDecrement(&g_dk245n)) gone245(); }
+    if (d) { if (d->locked == 1) hold245(d, 0); d->h = NULL; if (!InterlockedDecrement(&g_dk245n)) gone245(); }
     OUT245
     SetLastError(e);
 }
@@ -680,9 +708,10 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
     case 0x002D0C14UL: { DVFACT f; int dn = d->kind == 1 ? d->unit - 0x80 : !cd && where245(d, &disk, &one) ? (int)disk : -1; if (dn >= 0 && dv9x_fact(dn, &f)) { NEED245(8) out[0] = 8; out[4] = (BYTE)f.removable; out[6] = 1; break; } }      /* (a disk on USB can be pulled out) */
         NEED245(8) out[0] = 8; out[4] = (BYTE)(d->kind == 2 && (d->unit < 2 || cd)); break;    /* IOCTL_STORAGE_GET_HOTPLUG_INFO */
     case 0x00090018UL:                                                            /* FSCTL_LOCK_VOLUME */
-        if (d->kind != 2) e = ERROR_INVALID_FUNCTION; else if (d->locked) e = ERROR_ACCESS_DENIED; else if (lock245(d, 0, 1)) d->locked = 1; else e = ERROR_ACCESS_DENIED;
+        for (i = 0; i < MAX245; i++) if (g_dk[i].h && g_dk[i].locked && g_dk[i].kind == d->kind && g_dk[i].unit == d->unit) e = ERROR_ACCESS_DENIED;
+        if (!e) { if (own245(d)) d->locked = 2; else if (hold245(d, 1)) d->locked = 1; else e = ERROR_ACCESS_DENIED; }      /* 2: the program holds the disk (or the drive on it) already; a disk can be locked as on Windows NT, which has a file system for it, "raw" */
         break;
-    case 0x0009001CUL: if (!d->locked) e = ERROR_NOT_LOCKED; else { lock245(d, 0, 0); d->locked = 0; } break;   /* FSCTL_UNLOCK_VOLUME */
+    case 0x0009001CUL: if (!d->locked) e = ERROR_NOT_LOCKED; else { if (d->locked == 1) hold245(d, 0); d->locked = 0; } break;   /* FSCTL_UNLOCK_VOLUME */
     case 0x00090020UL: case 0x00070140UL:                                         /* FSCTL_DISMOUNT_VOLUME, IOCTL_DISK_UPDATE_PROPERTIES: nothing of it stays in the caches */
         if (d->kind == 2 && d->unit > 1 && !cd && ready245()) forget245(d->unit); else if (d->kind == 1) d->haslet = 0;
         break;

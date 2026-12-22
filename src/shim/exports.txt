@@ -5462,6 +5462,18 @@ RtlGetNativeSystemInformation            rex_RtlGetNativeSystemInformation
 GetUserNameA                             rex_GetUserNameA
 # shimapi247.c: small answers of 9x
 GetLogicalDriveStringsA                  rex_GetLogicalDriveStringsA
+# shimapi248.c: NTDLL's empty functions of Windows 9x: heaps, image header, strings, performance counter
+RtlCreateHeap                            rex_RtlCreateHeap
+RtlDestroyHeap                           rex_RtlDestroyHeap
+RtlAllocateHeap                          rex_RtlAllocateHeap
+RtlReAllocateHeap                        rex_RtlReAllocateHeap
+RtlFreeHeap                              rex_RtlFreeHeap
+RtlSizeHeap                              rex_RtlSizeHeap
+RtlValidateHeap                          rex_RtlValidateHeap
+RtlImageNtHeader                         rex_RtlImageNtHeader
+RtlMultiByteToUnicodeN                   rex_RtlMultiByteToUnicodeN
+RtlUnicodeToMultiByteN                   rex_RtlUnicodeToMultiByteN
+NtQueryPerformanceCounter                rex_NtQueryPerformanceCounter
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -99,8 +99,9 @@ static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 static const char *devpath0_a(const char *in, char *buf, int cap)
 {
     const char *r; int i = 0; char v;
-    if (!pre26a(in) || !old26()) return in;
+    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL))) return in;
     r = in + 4;
+    if ((GetVersion() & 0x80000000UL) && !vol26a(r) && r[1] != ':' && rexl_strnicmp(r, "UNC\\", 4)) return in;      /* (a device interface: iface26) */
     if ((v = vol26a(r)) != 0) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
@@ -294,6 +295,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
 {
     char g26[MAX_PATH], i26[64]; int ri; HANDLE hi26;
     if ((ri = iface26(f, acc, i26, &hi26)) != 0) { if (ri == 2) return hi26; f = i26; }
+    if (f && is9x_26() && pre26a(f) && vol26a(f + 4) && !f[4 + REXVOL_LEN]) f = devpath0_a(f, i26, sizeof i26);      /* a volume's name: "\\.\X:" */
     if (ISPIPE26(f) && !is9x_26()) { WCHAR w[MAX_PATH]; if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) return rex_CreateFileW(w, acc, share, sa, disp, fl, tmpl); }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
     share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);

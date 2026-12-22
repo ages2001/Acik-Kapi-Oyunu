@@ -150,4 +150,12 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     return r;
 }
 
+/* an export of Windows 9x's NTDLL that is nothing but a "ret" (RtlAllocateHeap ...; shimapi248.c): not the function */
+static int rexl_empty9x(const char *fn, const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p;
+    if (!p || !(GetVersion() & 0x80000000UL) || (c[0] != 0xC2 && c[0] != 0xC3)) return 0;
+    return (fn[0] == 'R' && fn[1] == 't' && fn[2] == 'l') || (fn[0] == 'N' && fn[1] == 't') || (fn[0] == 'Z' && fn[1] == 'w') || (fn[0] == 'D' && fn[1] == 'b' && fn[2] == 'g');
+}
+
 #endif /* REXLEGACY_H */

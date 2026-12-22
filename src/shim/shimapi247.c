@@ -13,6 +13,7 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 #include "rexuser.h"
+#include "rexfix.h"
 
 #define REXAPI
 REXAPI BOOL WINAPI rex_GetUserNameA(LPSTR out, LPDWORD n) { return rexl_user_name(out, n); }
@@ -24,4 +25,4 @@ REXAPI DWORD WINAPI rex_GetLogicalDriveStringsA(DWORD n, LPSTR out)
     return r;
 }
 
-int rexsh_user9x_override(const char *name) { return (GetVersion() & 0x80000000UL) && (!rexl_ncmp(name, "GetUserNameA") || !rexl_ncmp(name, "GetLogicalDriveStringsA")); }
+int rexsh_user9x_override(const char *name) { return rexh_9x_drives(name); }
