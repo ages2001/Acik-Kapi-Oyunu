@@ -259,42 +259,37 @@ static FARPROC override_of(LPCSTR name);
  * value.  REXCORE reads the export table itself and resolves the forwarder
  * through itself (so a missing target still reaches REXSHIM). */
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name);
-static int fwd_of(HMODULE mod, LPCSTR name, char *dll, int dn, char *fn, int fnn)
+static DWORD exp_rva(HMODULE mod, LPCSTR name, IMAGE_DATA_DIRECTORY **dir)      /* a named export's place in the module, read from its table; 0: none */
 {
     BYTE *b = (BYTE *)mod; IMAGE_NT_HEADERS *nt; IMAGE_DATA_DIRECTORY *d;
-    IMAGE_EXPORT_DIRECTORY *ed; DWORD *names, *funcs; WORD *ords; DWORD i;
+    IMAGE_EXPORT_DIRECTORY *ed; DWORD *names; DWORD i, lo = 0, hi; int c;
     if (!b || IsBadReadPtr(b, 0x40) || *(WORD *)b != 0x5A4D) return 0;
     nt = (IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C));
     if (IsBadReadPtr(nt, sizeof *nt) || nt->Signature != 0x4550) return 0;
-    d = &nt->OptionalHeader.DataDirectory[0];
+    *dir = d = &nt->OptionalHeader.DataDirectory[0];
     if (!d->VirtualAddress || !d->Size) return 0;
     ed = (IMAGE_EXPORT_DIRECTORY *)(b + d->VirtualAddress);
     names = (DWORD *)(b + ed->AddressOfNames);
-    funcs = (DWORD *)(b + ed->AddressOfFunctions);
-    ords  = (WORD *)(b + ed->AddressOfNameOrdinals);
-    {   /* (the names are sorted, as the system's own search needs them) */
-        DWORD lo = 0, hi = ed->NumberOfNames; int c = 1;
-        while (lo < hi) {
-            i = (lo + hi) / 2; c = rexl_ncmp(name, (const char *)(b + names[i]));
-            if (!c) break;
-            if (c < 0) hi = i; else lo = i + 1;
-        }
-        if (c) return 0;
+    for (hi = ed->NumberOfNames; lo < hi; ) {      /* (the names are sorted, as the system's own search needs them) */
+        i = (lo + hi) / 2; c = rexl_ncmp(name, (const char *)(b + names[i]));
+        if (!c) return ((DWORD *)(b + ed->AddressOfFunctions))[((WORD *)(b + ed->AddressOfNameOrdinals))[i]];
+        if (c < 0) hi = i; else lo = i + 1;
     }
-    {
-        DWORD rva = funcs[ords[i]];
-        const char *f, *dot;
-        int k;
-        if (rva < d->VirtualAddress || rva >= d->VirtualAddress + d->Size) return 0;   /* real code */
-        f = (const char *)(b + rva);
-        dot = f; while (*dot && *dot != '.') dot++;
-        if (!*dot || dot - f + 5 >= dn) return 0;
-        for (k = 0; f + k < dot; k++) dll[k] = f[k];
-        lstrcpyA(dll + k, ".DLL");
-        for (k = 0; dot[1 + k] && k < fnn - 1; k++) fn[k] = dot[1 + k];
-        fn[k] = 0;
-        return 1;
-    }
+    return 0;
+}
+static int fwd_of(HMODULE mod, LPCSTR name, char *dll, int dn, char *fn, int fnn)
+{
+    IMAGE_DATA_DIRECTORY *d; DWORD rva = exp_rva(mod, name, &d);
+    const char *f, *dot; int k;
+    if (!rva || rva < d->VirtualAddress || rva >= d->VirtualAddress + d->Size) return 0;   /* real code */
+    f = (const char *)mod + rva;
+    dot = f; while (*dot && *dot != '.') dot++;
+    if (!*dot || dot - f + 5 >= dn) return 0;
+    for (k = 0; f + k < dot; k++) dll[k] = f[k];
+    lstrcpyA(dll + k, ".DLL");
+    for (k = 0; dot[1 + k] && k < fnn - 1; k++) fn[k] = dot[1 + k];
+    fn[k] = 0;
+    return 1;
 }
 
 /* A DLL the host lacks that LoadLibrary gave REXSHIM for (ll_standin): the
@@ -523,6 +518,14 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = p_GetProcAddress ? p_GetProcAddress(mod, name) : NULL;
+    /* NT 3.1 refuses a name of more than some sixty characters (error 87): the
+     * module's table is read here.  (Measured: Java's native methods are such
+     * exports, _Java_java_security_AccessController_getStackAccessControlContext@8;
+     * the virtual machine ended before its first class was ready.) */
+    if (!r && ((ULONG_PTR)name >> 16) != 0 && lstrlenA(name) > 48) {
+        IMAGE_DATA_DIRECTORY *d; DWORD rva = exp_rva(mod, name, &d);
+        if (rva) return (FARPROC)((BYTE *)mod + rva);
+    }
     /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
     if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
         const BYTE *c = (const BYTE *)r;
@@ -1985,6 +1988,16 @@ static DWORD run_ldr(const char *verb, const char *arg)
     char ldr[MAX_PATH], cmd[2 * MAX_PATH + 32];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return code;
+    {   /* the folder of this program: a DLL of another folder finds what it imports there */
+        static int said; int k;
+        if (!said) {
+            said = 1; k = (int)GetModuleFileNameA(NULL, cmd, MAX_PATH);
+            while (k > 0 && cmd[k - 1] != '\\') k--;
+            if (k > 3) k--;                                    /* (a drive's root keeps its backslash) */
+            cmd[k > 0 ? k : 0] = 0;
+            if (k > 0) SetEnvironmentVariableA("REX_PROGDIR", cmd);
+        }
+    }
     if (!cpa) cpa = (CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!cpa) return code;
     wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, arg);

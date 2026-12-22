@@ -97,7 +97,13 @@ static int  g_nal = 0;
  * ucrtbase they are bound to it directly, as REXSETUP does - Windows NT 3.1's
  * loader does not follow export forwarders (measured: Firefox 115's
  * AccessibleMarshal.dll from its installer, imports unbound, setup gone). */
-static char g_ldir[2][MAX_PATH];
+static char g_ldir[3][MAX_PATH];
+/* the folder of the program that asked for a DLL in another folder (REXCORE
+ * says it in REX_PROGDIR): the system's loader looks there for what the DLL
+ * imports (measured on NT 3.1: Java's bin\client\jvm.dll imports
+ * vcruntime140.dll, which lies as VCRUNT~1.DLL in bin beside java.exe - the
+ * import kept its long name, error 126) */
+static char g_pdir[MAX_PATH];
 static struct { char name[64]; char *ex; int dir; } g_lx[24];
 static int g_nlx;
 /* deploy_rosrt: the runtime DLLs that come beside the program, all from one
@@ -153,7 +159,7 @@ static int lfn83(const char *dir, const char *name, char *sh)
 static const char *local_file(const char *dll, char *out)
 {
     int d, i;
-    for (d = 0; d < 2; d++) {
+    for (d = 0; d < 3; d++) {
         if (!g_ldir[d][0]) continue;
         if (g_nrset && !rex_stricmp(g_ldir[d], g_rsrc)) {
             for (i = 0; i < g_nrset && rex_stricmp(g_rset[i], dll); i++) ;
@@ -253,6 +259,12 @@ static void rosrt_file(const char *rdir, const char *rini, const char *name, cha
     GetPrivateProfileStringA("file", name, name, fn, sizeof fn, rini);
     rex_path_join(rdir, fn, out, MAX_PATH);
 }
+static void set_ldirs(const char *dstdir, const char *src)
+{
+    rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
+    rex_dirname(src, g_ldir[1], MAX_PATH);
+    rex_strlcpy(g_ldir[2], rex_stricmp(g_pdir, g_ldir[0]) && rex_stricmp(g_pdir, g_ldir[1]) ? g_pdir : "", MAX_PATH);
+}
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -266,8 +278,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
         int i;
         for (i = 0; i < g_nlx; i++) free(g_lx[i].ex);
         g_nlx = 0;
-        rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
-        rex_dirname(src, g_ldir[1], MAX_PATH);
+        set_ldirs(dstdir, src);
         if (!rex_stricmp(g_ldir[0], g_ldir[1])) g_ldir[1][0] = 0;
         {   /* the system's own DLLs are not "beside the program" (MSCOREE.DLL is
              * prepared from the system folder: KERNEL32's FindFirstFileW then
@@ -354,7 +365,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (!rexl_strnicmp(q, "api-ms-", 7) || !rexl_strnicmp(q, "ext-ms-", 7)) continue;
                     for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
                     if (f < nl) continue;
-                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl]))) {
+                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl]))) {
                         rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
                         ldr_trace("REXLDR: import by its short name", q, 0, 0);
                     }
@@ -553,6 +564,14 @@ static int vcrt_sxs(const char *dll)
     (void)n;
     return (v[0] == '8' || v[0] == '9') && v[1] == '0';
 }
+/* is NAME (long or 8.3) in the folder of the program that loads the DLL of folder dir? */
+static int in_pdir(const char *dir, const char *name)
+{
+    char f[MAX_PATH], sh[16];
+    if (!g_pdir[0] || !rex_stricmp(g_pdir, dir)) return 0;
+    rex_path_join(g_pdir, name, f, MAX_PATH);
+    return GetFileAttributesA(f) != 0xFFFFFFFF || lfn83(g_pdir, name, sh);
+}
 static void deploy_vcrt(const char *instdir, const char *dir, const char *file, int depth)
 {
     char ini[MAX_PATH], vdir[MAX_PATH], sn[40], src[MAX_PATH], dst[MAX_PATH], *im, *q;
@@ -571,6 +590,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
         rex_path_join(dir, want, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;         /* the program's own copy */
         { char sh[16]; if (lfn83(dir, want, sh)) continue; }         /* ... with a long name on an 8.3 drive (Firefox's vcruntime140.dll) */
+        if (in_pdir(dir, want)) continue;                            /* ... in the program's folder */
         m = GetModuleHandleA(want);
         if (!m) m = rexh_probe_load(want, 1);
         if (m) {                                                       /* the system has it */
@@ -585,6 +605,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
                 rex_strlcpy(g_al[g_nal][0], want, 40); rex_strlcpy(g_al[g_nal][1], sn, 40); g_nal++;
             }
         }
+        if (GetFileAttributesA(dst) == 0xFFFFFFFF && in_pdir(dir, sn)) continue;      /* (put there for the program itself) */
         if (GetFileAttributesA(dst) == 0xFFFFFFFF) {
             if (!CopyFileA(src, dst, FALSE)) { ldr_trace("VC++ runtime: copy failed", dst, GetLastError(), 0); continue; }
             ldr_trace("VC++ runtime placed beside the program", dst, 0, 0);
@@ -712,7 +733,7 @@ static void store_name(const char *s, const char *instdir, const char *dir, rex_
     v = GetVersion(); stamp = fnv(stamp, &v, 4); v = GetUserDefaultLangID(); stamp = fnv(stamp, &v, 4); v = (DWORD)tier; stamp = fnv(stamp, &v, 4);
     h = fnv_file(fnv_name(stamp, rex_basename(s)), s);
     /* the DLLs it imports: the system's, and what patch_one will find beside it */
-    rex_strlcpy(g_ldir[0], dir, MAX_PATH); rex_dirname(s, g_ldir[1], MAX_PATH);
+    set_ldirs(dir, s);
     if (!GetSystemDirectoryA(sy, MAX_PATH)) return;
     for (w = 0; w < 2; w++) {
         im = w ? rexpe_delay_dlls(s) : rexpe_import_dlls(s);
@@ -810,6 +831,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (g_nal < 40) { rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++; }
                 }
                 rex_path_join(dir, dn, d, MAX_PATH);
+                if (GetFileAttributesA(d) == 0xFFFFFFFF && in_pdir(dir, dn)) continue;      /* in the program's folder: that one is loaded (its alias stands) */
                 /* one of the large ones copied on demand ([demand] of ROSRT.INI: the
                  * Windows Installer and COM DLLs) not needed by this file and not
                  * there: not copied (its alias stands).  The others go beside every
@@ -1278,6 +1300,11 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
         if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
         { char sh[16]; if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(dir, q, sh)) rex_path_join(dir, sh, dep, MAX_PATH); }
+        if (GetFileAttributesA(dep) == 0xFFFFFFFF && in_pdir(dir, q)) {
+            char sh[16];
+            rex_path_join(g_pdir, q, dep, MAX_PATH);
+            if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(g_pdir, q, sh)) rex_path_join(g_pdir, sh, dep, MAX_PATH);
+        }
         if (rex_stricmp(dir, instdir) && (GetFileAttributesA(dep) == 0xFFFFFFFF || has_rex_section(dep)) && foreign_sysdll(q)) {
             prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
@@ -1418,6 +1445,8 @@ static int prep_locked(const char *instdir, const char *arg)
     GetWindowsDirectoryA(win, MAX_PATH);
     if (under_dir(path, win) && !netfx_dir(path, win)) return 3;
     rex_dirname(path, dir, MAX_PATH);
+    if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
+    if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
