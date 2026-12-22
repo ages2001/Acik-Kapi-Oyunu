@@ -892,6 +892,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
     /* batch 188: window properties named by a global atom on NT 3.x */
     "SetPropW", "SetPropA", "GetPropW", "GetPropA", "RemovePropW", "RemovePropA",
+    /* batch 189: the clip box of a window that reaches over the edge of the screen, before Vista */
+    "GetClipBox",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

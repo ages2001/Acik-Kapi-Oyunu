@@ -3454,6 +3454,8 @@ GetPropW                                 rex_GetPropW
 GetPropA                                 rex_GetPropA
 RemovePropW                              rex_RemovePropW
 RemovePropA                              rex_RemovePropA
+# shimapi189.c: the clip box of a window that reaches over the edge of the screen, before Vista
+GetClipBox                               rex_GetClipBox
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -29,6 +29,8 @@
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
 static int own_child(const char *f);
+static DWORD first_flags(const char *f, DWORD flags);
+static void first_init(void);
 static int has_rex_sec(const char *path);
 static void follow_prep_a(const char *file);
 static const char *winshadow_a(const char *name, char *out);
@@ -1404,6 +1406,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         augment_exports();
         crash_init();
         hang_init();
+        first_init();
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
@@ -1934,7 +1937,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
             }
         }
     }
-    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f) && !own_child(f)) follow_prep_a(f); }
+    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
@@ -2108,15 +2111,64 @@ static int own_child(const char *f)
     if (!own[0] && !GetModuleFileNameA(NULL, own, MAX_PATH)) return 0;
     return !lstrcmpiA(own, f) && has_rex_sec(f) == 1 && !older_rex(f);
 }
-static void follow_child_w(LPCWSTR app, LPCWSTR cmd)
+/* ---- a child of the same program comes first while it starts --------------
+ * Measured on NT 3.1 with Firefox 115 ESR: a content process was created while
+ * the browser process kept the only processor busy with threads of its own; the
+ * child's first instruction ran 8.4 s later.  Firefox gives a new process 10 s
+ * to connect to its pipe (ProcessConnection in ipc_channel_win.cc), then closes
+ * the pipe: "Your tab just crashed", or no add-ons.  NT 3.x runs the program in
+ * front at a higher base priority (9 against 7, measured); newer systems give
+ * it a longer time slice only, so a child is never left out there.
+ * On NT 3.x such a child is therefore created in the high priority class.  It
+ * goes back to the normal one as soon as it has opened a named pipe (REXSHIM
+ * calls RexStarted), after 10 s at the latest.  An event named after the
+ * program tells the child that the class was set here and not by a user. */
+static LONG g_first;
+static int first_name(char *o)
+{
+    char own[MAX_PATH]; DWORD h = 5381; int i;
+    if (!GetModuleFileNameA(NULL, own, MAX_PATH)) return 0;
+    for (i = 0; own[i]; i++) h = h * 33 + (BYTE)(own[i] >= 'a' && own[i] <= 'z' ? own[i] - 32 : own[i]);
+    wsprintfA(o, "REXFIRST%08lX", h);
+    return 1;
+}
+static DWORD first_flags(const char *f, DWORD flags)
+{
+    static HANDLE ev; char n[24];
+    if (!nt3x() || (flags & (NORMAL_PRIORITY_CLASS | IDLE_PRIORITY_CLASS | HIGH_PRIORITY_CLASS | REALTIME_PRIORITY_CLASS |
+                             0x4000 /* below normal */ | 0x8000 /* above normal */)) || !own_child(f)) return flags;
+    if (!ev && first_name(n)) ev = CreateEventA(NULL, TRUE, FALSE, n);        /* there as long as this process is */
+    return ev ? flags | HIGH_PRIORITY_CLASS : flags;
+}
+void WINAPI RexStarted(void)
+{
+    if (!g_first || !InterlockedExchange(&g_first, 0)) return;
+    if (GetPriorityClass(GetCurrentProcess()) == HIGH_PRIORITY_CLASS)         /* else: the program has chosen one itself */
+        SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+    rexc_trace("started: normal priority again", "", 0, 0);
+}
+static DWORD WINAPI first_limit(LPVOID p) { (void)p; Sleep(10000); RexStarted(); return 0; }
+static void first_init(void)
+{
+    char n[24]; HANDLE e; DWORD id;
+    if (!nt3x() || GetPriorityClass(GetCurrentProcess()) != HIGH_PRIORITY_CLASS || !first_name(n)) return;
+    if (!(e = OpenEventA(SYNCHRONIZE, FALSE, n))) return;
+    CloseHandle(e);
+    g_first = 1;
+    if ((e = CreateThread(NULL, 0, first_limit, NULL, 0, &id)) != NULL) CloseHandle(e);
+    else RexStarted();
+}
+static DWORD follow_child_w(LPCWSTR app, LPCWSTR cmd, DWORD flags)
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH];
-    if (!follow_on()) return;
+    if (!follow_on()) return flags;
     a[0] = c[0] = 0;
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
     if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, sizeof c, NULL, NULL);
     c[sizeof c - 1] = 0;
-    if (child_exe_a(app ? a : NULL, c, f) && !own_child(f)) follow_prep_a(f);
+    if (!child_exe_a(app ? a : NULL, c, f)) return flags;
+    if (!own_child(f)) follow_prep_a(f);
+    return first_flags(f, flags);
 }
 /* a DLL that did not load: prepare it and say whether to try again */
 static int follow_dll_a(LPCSTR name)
@@ -2334,7 +2386,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
             if (child_exe_a(app ? ca : NULL, cc, ce) && winshadow_a(ce, shb) == shb &&
                 MultiByteToWideChar(CP_ACP, 0, shb, -1, wsh, MAX_PATH)) app = wsh;
         }
-        follow_child_w(app, cmd);
+        flags = follow_child_w(app, cmd, flags);
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
         {
             static WCHAR fcmd[2048]; HANDLE rd = NULL, nul = NULL; STARTUPINFOW fsi;

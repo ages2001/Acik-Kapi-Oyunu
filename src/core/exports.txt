@@ -13,6 +13,7 @@ VerifyVersionInfoW rexc_VerifyVersionInfoW
 RtlGetVersion   rexc_RtlGetVersion
 GetProductInfo  rexc_GetProductInfo
 RexCompatInfo   RexCompatInfo
+RexStarted      RexStarted
 CreateProcessW  rexc_CreateProcessW
 CreateProcessA  rexc_CreateProcessA
 SetUnhandledExceptionFilter  rexc_SetUnhandledExceptionFilter

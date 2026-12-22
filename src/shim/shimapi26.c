@@ -161,6 +161,18 @@ static HANDLE mixed26(const WCHAR *b, HANDLE h, DWORD acc, DWORD share, LPSECURI
     }
     return CreateFileW(b, acc, share, sa, OPEN_EXISTING, fl, NULL);
 }
+/* a process that has opened a named pipe has done its start: REXCORE takes the
+ * priority back that it gives a child of the same program (rexcore.c, RexStarted) */
+static void pipe26(HANDLE h)
+{
+    typedef void (WINAPI *P)(void); static P f; static int asked; DWORD e = GetLastError();
+    if (h == INVALID_HANDLE_VALUE) return;
+    if (!asked) { HMODULE m = GetModuleHandleA("REXCORE.DLL"); if (m) f = (P)GetProcAddress(m, "RexStarted"); asked = 1; }
+    if (f) f();
+    SetLastError(e);
+}
+#define ISPIPE26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && (f)[2] == '.' && (f)[3] == '\\' && ((f)[4] | 32) == 'p' && \
+                     ((f)[5] | 32) == 'i' && ((f)[6] | 32) == 'p' && ((f)[7] | 32) == 'e' && (f)[8] == '\\')
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH];
@@ -177,6 +189,7 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl);
         if (h != INVALID_HANDLE_VALUE && disp == OPEN_EXISTING && acc == GENERIC_READ && b_) h = mixed26(b_, h, acc, share, sa, fl);
     }
+    if (ISPIPE26(f)) pipe26(h);
     if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PATH_NOT_FOUND) {   /* REX_TRACE: a folder that is not there */
         char a[300]; DWORD e = GetLastError();
         a[0] = 0; if (f) WideCharToMultiByte(CP_ACP, 0, f, -1, a, sizeof a, NULL, NULL);
@@ -211,7 +224,10 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
     }
     if (!OPENS26(disp)) { HANDLE h; NA(c, f); h = CreateFileA(c_, acc, share, sa, disp, fl, tmpl); MADE26A(h != INVALID_HANDLE_VALUE, c_); return h; }
     if (READS26(acc)) b_ = rexsh_sysfile_a(b_, b);
-    return CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
+    {   HANDLE h = CreateFileA(b_, acc, share, sa, disp, fl, tmpl);
+        if (ISPIPE26(f)) pipe26(h);
+        return h;
+    }
     }
 }
 
