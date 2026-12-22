@@ -78,6 +78,34 @@ such as Firefox open files by their long names (`mozavcodec.dll`,
 | **`CreateProcess` does not unquote** the first token of `lpCommandLine`. | REXSETUP, REXLDR and REXTDRV pass `lpApplicationName`. Program Manager items quote a path only when it contains a space. |
 | Export forwarding of the Universal CRT's API-set DLLs | Imports from `api-ms-win-crt-*` are bound directly to an app-local `ucrtbase.dll` (no forwarders involved). |
 
+## Windows, dialogs and menus of later programs
+
+Measured with small probes and in the programs named, all on build 511.
+
+| Windows NT 3.1 | Since Windows 95 / NT 4.0 | What REX does |
+|---|---|---|
+| The font of a dialog template is made bold, and the dialog units come from it: 7 for "MS Sans Serif" 8 | regular font, 6 | places every control again before `WM_INITDIALOG`, `MapDialogRect` to match (shimapi158.c; Winamp's setup was wider than 640 pixels) |
+| A classic template with an extended style above 0x3F is refused (error 87) | unknown bits are ignored | they are left out (shimapi25.c; ImDisk, `WS_EX_APPWINDOW`) |
+| A dialog whose menu is a `MENUEX` is not made | made | made without it, the menu set before `WM_INITDIALOG` (shimapi25.c) |
+| Check boxes, radio buttons and group boxes ask their parent with `WM_CTLCOLORBTN`, read-only and disabled edit fields with `WM_CTLCOLOREDIT` | `WM_CTLCOLORSTATIC` | the message is changed on its way (shimapi25.c, the thunk of shimapi80.c) |
+| An owner-drawn button clears its background with the brush the last button painted on the whole desktop got (one variable in WINSRV.DLL) | asks its parent (`WM_CTLCOLORBTN`) | asks (shimapi85.c; links in NSIS's wizards) |
+| `SetWindowLong(GWL_STYLE)` sends nothing | `WM_STYLECHANGING`, `WM_STYLECHANGED` | sends them (shimapi80.c) |
+| `CallWindowProc` through an A/W translation handle: the DC in `WM_PAINT`'s wParam arrives as another number | arrives | carried beside the call (shimapi80.c) |
+| A drop-down list is as high as the template says; Esc and Enter go to the dialog while it is open | as high as its items; the keys belong to the list | shimapi152.c |
+| `InsertMenuItemA/W` do not exist; `ModifyMenu` destroys the submenu of an item even when it is given again; a submenu's handle is the item's ID in `WM_MEASUREITEM` / `WM_DRAWITEM`; the high byte of `GetMenuState` is the number of items for a submenu | | shimapi88.c, 150.c, 154.c |
+| Menus higher than the screen run off it | scroll | broken into columns |
+| `GetOpenFileName` refuses the 88-byte structure and does not make the folder of a typed path the current one | | Explorer dialogs of REXSHIM's own (shimapi155.c, 156.c) |
+| SHELL32 has no icon resources | the pictures of folders and drives by number | REXSHIM's (shimapi142.c) |
+| Every icon is 32 x 32 | any size | the image beside the icon (shimapi146.c) |
+| `DeleteObject` on a bitmap that is selected answers 1 and deletes it later | answers 0 | shimapi17.c |
+| `CreateProcess` with no application name takes no quoted program name from the command line | takes it | REX's own programs always give the name |
+| `DeleteCriticalSection` reads through the NULL of a section that was never initialised | lets it pass (Windows 2000) | shimapi240.c; Winamp ended there |
+| CONTROL.EXE loads every `*.CPL` of the system folder; it asks with `CPL_NEWINQUIRE` first and takes the ANSI form (244 bytes) only | | applets of later systems get a stand-in (src/cpl/rexcpl.c) |
+
+The display of a plain VM is the VGA's: 640 x 480, 16 colours.  GDI makes
+other solid colours from dots, but `SetBkColor` takes the nearest single one;
+light greys of today's dialogs are therefore made plain (shimapi158.c).
+
 ## The Win32 API of 1993
 
 NT 3.1's kernel32 / user32 differ from later ones in ways a current program

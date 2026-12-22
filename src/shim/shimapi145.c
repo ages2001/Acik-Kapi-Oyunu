@@ -61,6 +61,14 @@ int rexsh_edit_static(HWND c)
     if (!IsWindowEnabled(c)) return 1;
     return (GetWindowLongA(c, GWL_STYLE) & ES_READONLY) && GetClassNameA(c, n, sizeof n) && !lstrcmpiA(n, "Edit");
 }
+/* check boxes, radio buttons and group boxes ask with WM_CTLCOLORBTN on NT 3.x
+ * and with WM_CTLCOLORSTATIC since Windows 95 (push-like ones, push buttons
+ * and owner-drawn ones with BTN): Winamp's pages answer STATIC only */
+int rexsh_btn_static(HWND c)
+{
+    DWORD st = c ? (DWORD)GetWindowLongA(c, GWL_STYLE) : 0, t = st & 0x0F;
+    return t >= 2 && t != 8 && t != BS_OWNERDRAW && t < 10 && !(st & 0x1000 /* BS_PUSHLIKE */);
+}
 /* the default colours for a WM_CTLCOLORxxx: the brush, or NULL (leave it to the system) */
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl)
 {

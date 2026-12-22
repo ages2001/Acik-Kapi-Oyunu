@@ -2921,6 +2921,18 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
 /* A DLL some product put into the Windows folder: built for a later system
  * than this one (its subsystem version says so - Windows' own never have a
  * higher one than the system's).  Looked at once for each file. */
+/* a Control Panel stand-in (REXLDR cpl_standins): the applet itself is meant */
+static int cpl_standin(const char *full)
+{
+    HANDLE h; DWORD t[2], n = 0; int k = lstrlenA(full), r = 0;
+    if (k < 5 || lstrcmpiA(full + k - 4, ".cpl")) return 0;
+    h = CreateFileA(full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    SetFilePointer(h, -8, NULL, FILE_END);
+    if (ReadFile(h, t, 8, &n, NULL) && n == 8 && t[0] == 0x31504352UL /* REXCPL_MAGIC, src/cpl/rexcpl.h */) r = 1;
+    CloseHandle(h);
+    return r;
+}
 static int foreign_sys(const char *full)
 {
     static char seen[96][64]; static signed char is[96]; static int n;
@@ -2976,7 +2988,7 @@ static const char *winshadow2_a(const char *name, char *out, int force)
         static char tried[8][16]; static int nt; int i; const char *b = rex_basename(full);
         if (miss) {
             if (!force && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3)) { SetLastError(e); return name; }
-            if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || !foreign_sys(full)) { SetLastError(e); return name; }
+            if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || (!foreign_sys(full) && !cpl_standin(full))) { SetLastError(e); return name; }
             for (i = 0; i < nt; i++) if (!lstrcmpiA(tried[i], b)) { SetLastError(e); return name; }
             if (nt < 8) lstrcpyA(tried[nt++], b);
         }

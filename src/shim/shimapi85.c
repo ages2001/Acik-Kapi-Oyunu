@@ -70,7 +70,7 @@ static void text85(HWND h)
     if (!dc) return;
     f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0);
     if (f) of = (HFONT)SelectObject(dc, f);
-    br = par ? (HBRUSH)SendMessageA(par, WM_CTLCOLORBTN, (WPARAM)dc, (LPARAM)h) : NULL;
+    br = par ? (HBRUSH)SendMessageA(par, WM_CTLCOLORBTN, (WPARAM)dc, (LPARAM)h) : NULL;      /* (becomes WM_CTLCOLORSTATIC on its way, shimapi80.c) */
     SetRect(&tr, x, 0, rc.right, rc.bottom);
     if (br) FillRect(dc, &tr, br);
     else { HBRUSH b = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); FillRect(dc, &tr, b); DeleteObject(b); SetBkColor(dc, GetSysColor(COLOR_WINDOW)); SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT)); }
