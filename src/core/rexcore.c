@@ -2307,6 +2307,12 @@ static DWORD run_ldr(const char *verb, const char *arg)
          * NT 3.1 in the emulator, and going on without it means loading a file
          * this system cannot (measured: "ktmw32.dll could not be found") */
         DWORD st = 0; int w16 = win16_leave(&st);
+        /* A program that computes in other threads meanwhile starves it on NT
+         * 3.x: the program in front runs at 9, this one at 7 (see first_flags;
+         * Minecraft 1.16 with SUNEC.DLL, 143 KB: over five minutes instead of
+         * seconds).  Two more make them equal; a higher class would stop
+         * everything else on the desktop for as long as it takes. */
+        if (nt3x()) SetThreadPriority(pi.hThread, THREAD_PRIORITY_HIGHEST);
         WaitForSingleObject(pi.hProcess, INFINITE);
         if (w16) win16_back(st);
         GetExitCodeProcess(pi.hProcess, &code);

@@ -134,6 +134,7 @@ static CRITICAL_SECTION g_cs;
 void **rxgl_slot(struct gl_context *g) { return &((RCTX *)g)->tri; }
 void rxt_init(struct gl_context *ctx); void rxt_free(struct gl_context *ctx); void rxt_prim(struct gl_context *ctx);
 gl_format rxt_texformat(struct gl_context *ctx, GLint internal, GLenum format, GLenum type);
+void rxt_copytex(struct gl_context *ctx, struct gl_texture_image *im, GLint tx, GLint ty, struct gl_renderbuffer *rb, GLint x, GLint y, GLsizei w, GLsizei h);
 struct gl_renderbuffer *rxt_renderbuffer(struct gl_context *ctx, GLuint name);
 void rxt_window_depth(struct gl_framebuffer *fb, int depth, int stencil);
 
@@ -254,7 +255,7 @@ static RCTX *new_ctx(int pf, RCTX *share)
     g = &c->gl; v = visual(pf);
     _mesa_init_driver_functions(&fn);
     fn.GetString = drv_string; fn.UpdateState = drv_state; fn.GetBufferSize = drv_size; fn.Viewport = drv_viewport; fn.Flush = drv_flush;
-    fn.DrawBuffer = drv_drawbuf; fn.ReadBuffer = drv_readbuf; fn.ChooseTextureFormat = rxt_texformat; fn.NewRenderbuffer = rxt_renderbuffer;
+    fn.DrawBuffer = drv_drawbuf; fn.ReadBuffer = drv_readbuf; fn.ChooseTextureFormat = rxt_texformat; fn.NewRenderbuffer = rxt_renderbuffer; fn.CopyTexSubImage2D = rxt_copytex;
     if (!v || !_mesa_initialize_context(g, API_OPENGL, v, share ? &share->gl : NULL, &fn, c)) { if (v) _mesa_destroy_visual(v); free(c); return NULL; }
     _mesa_destroy_visual(v);
     _mesa_enable_sw_extensions(g); _mesa_enable_1_3_extensions(g); _mesa_enable_1_4_extensions(g);
