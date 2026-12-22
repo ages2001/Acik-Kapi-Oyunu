@@ -3348,6 +3348,19 @@ LZStart                                  rex_LZStart
 LZDone                                   rex_LZDone
 RtlIsTextUnicode                         rex_RtlIsTextUnicode
 I_ScPnPGetServiceName                    rex_I_ScPnPGetServiceName
+# shimapi166.c: dates, times, locales and language names where a system has only part of the functions
+IsValidLocaleName                        rex_IsValidLocaleName
+GetDateFormatW                           rex_GetDateFormatW
+GetTimeFormatW                           rex_GetTimeFormatW
+EnumTimeFormatsEx                        rex_EnumTimeFormatsEx
+GetCalendarInfoEx                        rex_GetCalendarInfoEx
+EnumCalendarInfoExEx                     rex_EnumCalendarInfoExEx
+GetNLSVersion                            rex_GetNLSVersion
+GetNLSVersionEx                          rex_GetNLSVersionEx
+FindNLSString                            rex_FindNLSString
+FindNLSStringEx                          rex_FindNLSStringEx
+VerLanguageNameA                         rex_VerLanguageNameA
+VerLanguageNameW                         rex_VerLanguageNameW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -4433,7 +4446,6 @@ DisableThreadProfiling                           rexb_DisableThreadProfiling
 DnsHostnameToComputerNameA                       rexb_DnsHostnameToComputerNameA
 DnsHostnameToComputerNameW                       rexb_DnsHostnameToComputerNameW
 EnableThreadProfiling                            rexb_EnableThreadProfiling
-EnumCalendarInfoExEx                             rexb_EnumCalendarInfoExEx
 EnumDateFormatsExEx                              rexb_EnumDateFormatsExEx
 EnumResourceLanguagesExA                         rexb_EnumResourceLanguagesExA
 EnumResourceLanguagesExW                         rexb_EnumResourceLanguagesExW
@@ -4442,7 +4454,6 @@ EnumResourceNamesExW                             rexb_EnumResourceNamesExW
 EnumResourceTypesExA                             rexb_EnumResourceTypesExA
 EnumResourceTypesExW                             rexb_EnumResourceTypesExW
 EnumSystemGeoID                                  rexb_EnumSystemGeoID
-EnumTimeFormatsEx                                rexb_EnumTimeFormatsEx
 FindActCtxSectionGuid                            rexb_FindActCtxSectionGuid
 FindActCtxSectionStringA                         rexb_FindActCtxSectionStringA
 FindActCtxSectionStringW                         rexb_FindActCtxSectionStringW
@@ -4455,8 +4466,6 @@ FindFirstStreamW                                 rexb_FindFirstStreamW
 FindFirstVolumeA                                 rexb_FindFirstVolumeA
 FindFirstVolumeMountPointA                       rexb_FindFirstVolumeMountPointA
 FindFirstVolumeMountPointW                       rexb_FindFirstVolumeMountPointW
-FindNLSString                                    rexb_FindNLSString
-FindNLSStringEx                                  rexb_FindNLSStringEx
 FindNextFileNameW                                rexb_FindNextFileNameW
 FindNextStreamW                                  rexb_FindNextStreamW
 FindNextVolumeA                                  rexb_FindNextVolumeA
@@ -4468,7 +4477,6 @@ FreeUserPhysicalPages                            rexb_FreeUserPhysicalPages
 GetAppContainerAce                               rexb_GetAppContainerAce
 GetApplicationRecoveryCallback                   rexb_GetApplicationRecoveryCallback
 GetCachedSigningLevel                            rexb_GetCachedSigningLevel
-GetCalendarInfoEx                                rexb_GetCalendarInfoEx
 GetCommConfig                                    rexb_GetCommConfig
 GetCompressedFileSizeA                           rexb_GetCompressedFileSizeA
 GetCompressedFileSizeTransactedA                 rexb_GetCompressedFileSizeTransactedA
@@ -4516,8 +4524,6 @@ GetLargePageMinimum                              rexb_GetLargePageMinimum
 GetLongPathNameTransactedA                       rexb_GetLongPathNameTransactedA
 GetLongPathNameTransactedW                       rexb_GetLongPathNameTransactedW
 GetMemoryErrorHandlingCapabilities               rexb_GetMemoryErrorHandlingCapabilities
-GetNLSVersion                                    rexb_GetNLSVersion
-GetNLSVersionEx                                  rexb_GetNLSVersionEx
 GetNamedPipeClientComputerNameA                  rexb_GetNamedPipeClientComputerNameA
 GetNamedPipeClientComputerNameW                  rexb_GetNamedPipeClientComputerNameW
 GetNamedPipeClientSessionId                      rexb_GetNamedPipeClientSessionId
@@ -4564,7 +4570,6 @@ IsNLSDefinedString                               rexb_IsNLSDefinedString
 IsNativeVhdBoot                                  rexb_IsNativeVhdBoot
 IsNormalizedString                               rexb_IsNormalizedString
 IsSystemResumeAutomatic                          rexb_IsSystemResumeAutomatic
-IsValidLocaleName                                rexb_IsValidLocaleName
 IsValidNLSVersion                                rexb_IsValidNLSVersion
 IsWow64GuestMachineSupported                     rexb_IsWow64GuestMachineSupported
 K32EnumPageFilesA                                rexb_K32EnumPageFilesA
@@ -6398,8 +6403,6 @@ GetBufferedPaintTargetRect                       rexb_GetBufferedPaintTargetRect
 GetThemeBitmap                                   rexb_GetThemeBitmap
 GetThemeStream                                   rexb_GetThemeStream
 SetWindowThemeAttribute                          rexb_SetWindowThemeAttribute
-VerLanguageNameA                                 rexb_VerLanguageNameA
-VerLanguageNameW                                 rexb_VerLanguageNameW
 AddVirtualDiskParent                             rexb_AddVirtualDiskParent
 ApplySnapshotVhdSet                              rexb_ApplySnapshotVhdSet
 AttachVirtualDisk                                rexb_AttachVirtualDisk

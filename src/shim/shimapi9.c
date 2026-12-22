@@ -1372,12 +1372,7 @@ static LCID lcid9(LPCWSTR name)
     return l ? l : LOCALE_USER_DEFAULT;
 }
 
-REXAPI int WINAPI rex_GetDateFormatEx(LPCWSTR loc, DWORD fl, const SYSTEMTIME *d, LPCWSTR fmt,
-                                      LPWSTR out, int cch, LPCWSTR cal)
-{ (void)cal; return GetDateFormatW(lcid9(loc), fl, d, fmt, out, cch); }
-REXAPI int WINAPI rex_GetTimeFormatEx(LPCWSTR loc, DWORD fl, const SYSTEMTIME *t, LPCWSTR fmt,
-                                      LPWSTR out, int cch)
-{ return GetTimeFormatW(lcid9(loc), fl, t, fmt, out, cch); }
+/* GetDateFormatEx, GetTimeFormatEx: shimapi166.c */
 REXAPI int WINAPI rex_GetNumberFormatEx(LPCWSTR loc, DWORD fl, LPCWSTR v, const NUMBERFMTW *f,
                                         LPWSTR out, int cch)
 {

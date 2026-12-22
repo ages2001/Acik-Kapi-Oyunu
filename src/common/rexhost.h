@@ -370,7 +370,7 @@ static int rexh_nls(const char *fn)
 {
     typedef int (WINAPI *P)(LCID, LCTYPE, LPWSTR, int);
     static int old = -1;
-    if (lstrcmpA(fn, "GetLocaleInfoW") && lstrcmpA(fn, "GetLocaleInfoA")) return 0;
+    if (lstrcmpA(fn, "GetLocaleInfoW") && lstrcmpA(fn, "GetLocaleInfoA") && lstrcmpA(fn, "GetDateFormatW") && lstrcmpA(fn, "GetTimeFormatW")) return 0;   /* (the last two: shimapi166.c) */
     if (old < 0) {
         P w = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoW"); WCHAR b[16];
         old = !(GetVersion() & 0x80000000UL) && w && w(0x0409, 0x59, b, 16) == 0;

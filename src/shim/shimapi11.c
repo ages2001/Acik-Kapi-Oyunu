@@ -9,7 +9,7 @@
  *
  *   kernel32  NT 3.1: GetVersionExA/W, Free/GetEnvironmentStrings*,
  *             DisableThreadLibraryCalls, FreeLibraryAndExitThread,
- *             Get/SetHandleInformation, affinity, Heap* extras, IsValidLocale,
+ *             Get/SetHandleInformation, affinity, Heap* extras,
  *             GetDate/TimeFormatA, SystemTimeToTzSpecificLocalTime,
  *             AreFileApisANSI, GetShortPathNameW, user-mode I/O completion
  *             ports (Create/Get/PostQueuedCompletionStatus: packets posted by
@@ -358,44 +358,10 @@ REXAPI BOOL WINAPI rex_HeapLock(HANDLE h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_HeapUnlock(HANDLE h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_HeapValidate(HANDLE h, DWORD f, LPCVOID p) { (void)h; (void)f; (void)p; return TRUE; }
 REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastError(ERROR_NO_MORE_ITEMS); return FALSE; }
-REXAPI BOOL WINAPI rex_IsValidLocale(LCID l, DWORD f)
-{
-    typedef int (WINAPI *P)(LCID, LCTYPE, LPSTR, int);
-    P g = (P)host11("KERNEL32.DLL", "GetLocaleInfoA");
-    char b[8]; (void)f;
-    if (!g) return l == 0x0409 || l == LOCALE_SYSTEM_DEFAULT || l == LOCALE_USER_DEFAULT;
-    return g(l, LOCALE_ILANGUAGE, b, sizeof b) > 0;
-}
 REXAPI BOOL WINAPI rex_AreFileApisANSI(void) { return TRUE; }
 REXAPI BOOL WINAPI rex_GetSystemTimeAdjustment(PDWORD a, PDWORD i, PBOOL d)
 { if (a) *a = 100144; if (i) *i = 100144; if (d) *d = TRUE; return TRUE; }
 
-static void two(int v, char *o) { o[0] = (char)('0' + v / 10 % 10); o[1] = (char)('0' + v % 10); }
-REXAPI int WINAPI rex_GetDateFormatA(LCID l, DWORD f, const SYSTEMTIME *t, LPCSTR fmt, LPSTR out, int n)
-{
-    typedef int (WINAPI *P)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
-    P g = (P)host11("KERNEL32.DLL", "GetDateFormatA");
-    SYSTEMTIME now; char b[16];
-    if (g) return g(l, f, t, fmt, out, n);
-    if (!t) { GetLocalTime(&now); t = &now; }
-    two(t->wMonth, b); b[2] = '/'; two(t->wDay, b + 3); b[5] = '/';
-    two(t->wYear / 100, b + 6); two(t->wYear, b + 8); b[10] = 0;
-    if (!n) return 11;
-    { int q; for (q = 0; q < n - 1 && b[q]; q++) out[q] = b[q]; if (n > 0) out[q] = 0; }
-    return n >= 11 ? 11 : 0;
-}
-REXAPI int WINAPI rex_GetTimeFormatA(LCID l, DWORD f, const SYSTEMTIME *t, LPCSTR fmt, LPSTR out, int n)
-{
-    typedef int (WINAPI *P)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
-    P g = (P)host11("KERNEL32.DLL", "GetTimeFormatA");
-    SYSTEMTIME now; char b[16];
-    if (g) return g(l, f, t, fmt, out, n);
-    if (!t) { GetLocalTime(&now); t = &now; }
-    two(t->wHour, b); b[2] = ':'; two(t->wMinute, b + 3); b[5] = ':'; two(t->wSecond, b + 6); b[8] = 0;
-    if (!n) return 9;
-    { int q; for (q = 0; q < n - 1 && b[q]; q++) out[q] = b[q]; if (n > 0) out[q] = 0; }
-    return n >= 9 ? 9 : 0;
-}
 REXAPI BOOL WINAPI rex_SystemTimeToTzSpecificLocalTime(const TIME_ZONE_INFORMATION *tz, const SYSTEMTIME *u, LPSYSTEMTIME l)
 {
     FILETIME a, b;
