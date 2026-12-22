@@ -2151,9 +2151,15 @@ static int noprog(const WCHAR *w, const char *a)
     if (GetVersion() & 0x80000000UL) return 0;
     if (!C_(0) || C_(0) == ' ' || C_(0) == '\t') return 1;
     if (C_(0) != '"') return 0;
-    do i++; while (C_(i) == ' ' || C_(i) == '\t');
+    do i++; while (C_(i) == ' ');                              /* (a tab between them is a name that is not found) */
     return !C_(i) || C_(i) == '"';
 #undef C_
+}
+static void child_note(LPPROCESS_INFORMATION pi)                       /* its program's name, for when it is over (shimapi63.c) */
+{
+    typedef void (WINAPI *P)(HANDLE); static P f; static int asked;
+    if (!asked && g_shim) { f = (P)p_GetProcAddress(g_shim, "RexChildNote"); asked = 1; }
+    if (f && pi && pi->hProcess) f(pi->hProcess);
 }
 static BOOL attr_before(const void *si, BOOL *inh, void **st)
 {
@@ -2232,7 +2238,7 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
-    rexpp_note(pi, GetCurrentProcessId()); rexpp_go(pi, flags);   /* NT 3.1: rexppid.h */
+    rexpp_note(pi, GetCurrentProcessId()); child_note(pi); rexpp_go(pi, flags);   /* NT 3.1: rexppid.h */
     front_child(pi);
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
@@ -2916,7 +2922,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
             rexc_trace(ok ? "CreateProcess" : "CreateProcess failed", c, flags, ok && pi ? pi->dwProcessId : 0);
             SetLastError(e);
         }
-        if (ok) { rexpp_note(pi, GetCurrentProcessId()); rexpp_go(pi, flags); front_child(pi); }         /* NT 3.1: rexppid.h */
+        if (ok) { rexpp_note(pi, GetCurrentProcessId()); child_note(pi); rexpp_go(pi, flags); front_child(pi); }         /* NT 3.1: rexppid.h */
         if (ok && pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);     /* Windows 9x: rexpid.h */
         return ok;
     }

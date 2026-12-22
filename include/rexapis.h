@@ -1072,6 +1072,20 @@ static const char *const REX_SHIM_APIS[] = {
     "InitPropVariantFromFileTime", "PSCoerceToCanonicalValue", "PSGetNameFromPropertyKey", "PSGetPropertyKeyFromName", "PSPropertyKeyFromString", "PSStringFromPropertyKey",
     /* batch 62: programs started with an attribute list */
     "RexAttrAfter", "RexAttrBefore",
+    /* batch 64: rights that older systems do not know */
+    "NtOpenProcessToken", "NtOpenThreadToken",
+    /* batch 63: what later systems tell of a process */
+    "RexChildNote",
+    /* batch 65: languages and countries (REXNLS.DLL) */
+    "FindStringOrdinal", "EnumDateFormatsExEx", "EnumSystemGeoID", "GetGeoInfoEx", "SetUserGeoID", "GetUserDefaultGeoName", "SetUserGeoName", "IsNLSDefinedString", "IsValidNLSVersion", "NormalizeString", "IsNormalizedString", "FoldStringW",
+    /* batch 63: what later systems tell of a process */
+    "NtCreateDebugObject",
+    /* batch 66: who is at the other end of a named pipe */
+    "GetNamedPipeClientComputerNameA", "GetNamedPipeClientComputerNameW", "GetNamedPipeClientSessionId", "GetNamedPipeServerSessionId",
+    /* batch 65: the same in NTDLL */
+    "RtlNormalizeString", "RtlIsNormalizedString", "RtlIdnToAscii", "RtlIdnToUnicode", "RtlIdnToNameprepUnicode", "RtlLocaleNameToLcid", "RtlLcidToLocaleName", "RtlIsValidLocaleName",
+    /* batch 63: what later systems tell of a process */
+    "RtlGetNativeSystemInformation",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -73,7 +73,7 @@ static void t_hid(void)
     s = HidP_GetCaps(b, b); OK2(s == (LONG)0xC0110001L, "no preparsed data: %lx", s);
     s = HidP_UsageListDifference(was, is, g, m, 4); OK4(s == 0x110000L && g[0] == 1 && g[1] == 3 && !g[2] && m[0] == 4 && !m[1], "lists compared: %lx %d %d", s, g[0], m[0]);
 }
-static HANDLE mytok(DWORD acc) { HANDLE t = NULL; OpenProcessToken(GetCurrentProcess(), acc, &t); return t; }
+static HANDLE mytok(DWORD acc) { static BOOL (WINAPI *f)(HANDLE, DWORD, PHANDLE); HANDLE t = NULL; if (!f) *(FARPROC *)&f = t_fn("OpenProcessToken"); if (f) f(GetCurrentProcess(), acc, &t); return t; }
 static void t_tok(void)
 {
     F(BOOL, DuplicateTokenEx, (HANDLE, DWORD, LPSECURITY_ATTRIBUTES, int, int, PHANDLE)); F(BOOL, ImpersonateLoggedOnUser, (HANDLE)); F(BOOL, GetWindowsAccountDomainSid, (PSID, PSID, LPDWORD));
@@ -189,7 +189,6 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && !lstrcmpA(argv[1], "/7")) return 7;
     if (t_begin(argc, argv)) return 2;
-#define TK(n) { HANDLE q_ = mytok(TOKEN_ALL_ACCESS); OK3(q_ != NULL, "%d: this program's token: %lu", n, LE()); if (q_) CloseHandle(q_); }
-    TK(0) t_dev(); TK(1) t_hid(); TK(2) t_tok(); TK(3) t_names(); TK(4) t_run(); TK(5) t_svc(); t_files(); t_reg(); t_safer(); t_trace();
+    t_dev(); t_hid(); t_tok(); t_names(); t_run(); t_svc(); t_files(); t_reg(); t_safer(); t_trace();
     return t_end("DVTEST");
 }

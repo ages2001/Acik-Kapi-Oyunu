@@ -96,6 +96,8 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
              ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciavi32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", "")]
+# RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
+ROSRT_OWN = ["rexnls.dll"]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
@@ -307,6 +309,9 @@ def main(argv):
                 continue
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
+        for dll in ROSRT_OWN:
+            if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
+                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
         # OPENGL32.DLL is Mesa (MIT), built by tools/mkgl.sh
         if os.path.exists(os.path.join(rd, "OPENGL32.DLL")):
             for f, name in (("MESA.TXT", "MESA.TXT"), ("SOURCES.TXT", "GLSRC.TXT")):

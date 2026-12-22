@@ -28,9 +28,9 @@ static BYTE g_list[512]; static SIX g_x; static PROCESS_INFORMATION g_pi;
 static void fresh(int n) { SIZE_T z = sizeof g_list; memset(&g_x, 0, sizeof g_x); g_x.si.cb = sizeof g_x; g_x.list = g_list; pInitializeProcThreadAttributeList(g_list, n, 0, &z); }
 static BOOL go(const char *what, BOOL inh, DWORD fl)
 {
-    char c[600]; WCHAR w[600]; BOOL ok;
-    wsprintfA(c, "\"%s\" child %s", g_me, what); MultiByteToWideChar(CP_ACP, 0, c, -1, w, 600); memset(&g_pi, 0, sizeof g_pi);
-    ERR(); ok = pCreateProcessAsUserW(NULL, NULL, w, NULL, NULL, inh, fl | 0x80000UL, NULL, NULL, &g_x.si, &g_pi);
+    char c[600]; WCHAR w[600], a[MAX_PATH]; BOOL ok;
+    wsprintfA(c, "\"%s\" child %s", g_me, what); MultiByteToWideChar(CP_ACP, 0, c, -1, w, 600); MultiByteToWideChar(CP_ACP, 0, g_me, -1, a, MAX_PATH); memset(&g_pi, 0, sizeof g_pi);
+    ERR(); ok = pCreateProcessAsUserW(NULL, a, w, NULL, NULL, inh, fl | 0x80000UL, NULL, NULL, &g_x.si, &g_pi);
     return ok;
 }
 static DWORD ended(void) { DWORD c = 999, e = LE(); if (!g_pi.hProcess) return 998; WaitForSingleObject(g_pi.hProcess, 60000); GetExitCodeProcess(g_pi.hProcess, &c); CloseHandle(g_pi.hThread); CloseHandle(g_pi.hProcess); SetLastError(e); return c; }

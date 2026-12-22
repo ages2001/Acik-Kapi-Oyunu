@@ -394,8 +394,7 @@ REXAPI BOOL WINAPI rex_SetHandleInformation(HANDLE h, DWORD mask, DWORD flags)
     }
     return mask & HANDLE_FLAG_PROTECT_FROM_CLOSE ? keep11(h, (flags & HANDLE_FLAG_PROTECT_FROM_CLOSE) != 0) : TRUE;
 }
-REXAPI DWORD WINAPI rex_GetProcessHeaps(DWORD n, PHANDLE h) { if (n && h) h[0] = GetProcessHeap(); return 1; }
-REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastError(ERROR_NO_MORE_ITEMS); return FALSE; }
+/* GetProcessHeaps, HeapWalk: shimapi67.c */
 /* AreFileApisANSI, PathUnExpandEnvStrings: shimapi234.c */
 
 /* ---- user-mode I/O completion ports -----------------------------------

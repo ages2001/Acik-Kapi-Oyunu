@@ -59,12 +59,12 @@ SleepConditionVariableSRW                rex_SleepConditionVariableSRW
 WakeConditionVariable                    rex_WakeConditionVariable
 WakeAllConditionVariable                 rex_WakeAllConditionVariable
 # kernel32 - locale name family
-LocaleNameToLCID                         rex_LocaleNameToLCID
-LCIDToLocaleName                         rex_LCIDToLocaleName
-GetUserDefaultLocaleName                 rex_GetUserDefaultLocaleName
-GetLocaleInfoEx                          rex_GetLocaleInfoEx
-CompareStringEx                          rex_CompareStringEx
-LCMapStringEx                            rex_LCMapStringEx
+LocaleNameToLCID                         rexn_LocaleNameToLCID
+LCIDToLocaleName                         rexn_LCIDToLocaleName
+GetUserDefaultLocaleName                 rexn_GetUserDefaultLocaleName
+GetLocaleInfoEx                          rexn_GetLocaleInfoEx
+CompareStringEx                          rexn_CompareStringEx
+LCMapStringEx                            rexn_LCMapStringEx
 # kernel32 - process/module helpers
 QueryFullProcessImageNameA               rex_QueryFullProcessImageNameA
 SetThreadErrorMode                       rex_SetThreadErrorMode
@@ -117,9 +117,9 @@ SetDllDirectoryW                         rex_SetDllDirectoryW
 SetDllDirectoryA                         rex_SetDllDirectoryA
 GetDllDirectoryW                         rex_GetDllDirectoryW
 AttachConsole                            rex_AttachConsole
-GetUserGeoID                             rex_GetUserGeoID
-GetGeoInfoW                              rex_GetGeoInfoW
-GetGeoInfoA                              rex_GetGeoInfoA
+GetUserGeoID                             rexn_GetUserGeoID
+GetGeoInfoW                              rexn_GetGeoInfoW
+GetGeoInfoA                              rexn_GetGeoInfoA
 # advapi32
 CreateWellKnownSid                       rex_CreateWellKnownSid
 SystemFunction036                        rex_SystemFunction036
@@ -294,7 +294,7 @@ QueryMemoryResourceNotification          rex_QueryMemoryResourceNotification
 InitializeProcThreadAttributeList        rex_InitializeProcThreadAttributeList
 UpdateProcThreadAttribute                rex_UpdateProcThreadAttribute
 DeleteProcThreadAttributeList            rex_DeleteProcThreadAttributeList
-EnumSystemLocalesEx                      rex_EnumSystemLocalesEx
+EnumSystemLocalesEx                      rexn_EnumSystemLocalesEx
 GetProductInfo                           rex_GetProductInfo
 GetThreadGroupAffinity                   rex_GetThreadGroupAffinity
 GetThreadId                              rex_GetThreadId
@@ -416,11 +416,11 @@ RtlRunOnceExecuteOnce                    rex_RtlRunOnceExecuteOnce
 RtlRunOnceBeginInitialize                rex_RtlRunOnceBeginInitialize
 RtlRunOnceComplete                       rex_RtlRunOnceComplete
 # batch 9b
-GetDateFormatEx                          rex_GetDateFormatEx
-GetTimeFormatEx                          rex_GetTimeFormatEx
-GetNumberFormatEx                        rex_GetNumberFormatEx
-GetCurrencyFormatEx                      rex_GetCurrencyFormatEx
-ResolveLocaleName                        rex_ResolveLocaleName
+GetDateFormatEx                          rexn_GetDateFormatEx
+GetTimeFormatEx                          rexn_GetTimeFormatEx
+GetNumberFormatEx                        rexn_GetNumberFormatEx
+GetCurrencyFormatEx                      rexn_GetCurrencyFormatEx
+ResolveLocaleName                        rexn_ResolveLocaleName
 GetUserPreferredUILanguages              rex_GetUserPreferredUILanguages
 GetDynamicTimeZoneInformation            rex_GetDynamicTimeZoneInformation
 GetLogicalProcessorInformation           rex_GetLogicalProcessorInformation
@@ -637,7 +637,7 @@ GetUserDefaultUILanguage                 rex_GetUserDefaultUILanguage
 GetSystemDefaultUILanguage               rex_GetSystemDefaultUILanguage
 InterlockedExchangeAdd                   rex_InterlockedExchangeAdd
 GetCPInfoExW                             rex_GetCPInfoExW
-GetNumberFormatW                         rex_GetNumberFormatW
+GetNumberFormatW                         rexn_GetNumberFormatW
 GetCompressedFileSizeW                   rex_GetCompressedFileSizeW
 MoveFileWithProgressW                    rex_MoveFileWithProgressW
 FindFirstFileExA                         rex_FindFirstFileExA
@@ -865,8 +865,8 @@ EnumDisplayDevicesA                      rex_EnumDisplayDevicesA
 GetConsoleWindow                         rex_GetConsoleWindow
 GetVolumeNameForVolumeMountPointW        rex_GetVolumeNameForVolumeMountPointW
 CheckRemoteDebuggerPresent               rex_CheckRemoteDebuggerPresent
-IsValidLanguageGroup                     rex_IsValidLanguageGroup
-GetCurrencyFormatW                       rex_GetCurrencyFormatW
+IsValidLanguageGroup                     rexn_IsValidLanguageGroup
+GetCurrencyFormatW                       rexn_GetCurrencyFormatW
 CharNextExA                              rex_CharNextExA
 RealGetWindowClassW                      rex_RealGetWindowClassW
 RemoveFontResourceExW                    rex_RemoveFontResourceExW
@@ -955,7 +955,7 @@ GetGlyphOutlineW                         rex_GetGlyphOutlineW
 GetGlyphOutlineA                         rex_GetGlyphOutlineA
 InterlockedCompareExchange               rex_InterlockedCompareExchange
 EnumSystemLocalesA                       rex_EnumSystemLocalesA
-GetStringTypeExW                         rex_GetStringTypeExW
+GetStringTypeExW                         rexn_GetStringTypeExW
 GetBinaryTypeA                           rex_GetBinaryTypeA
 GetBinaryTypeW                           rex_GetBinaryTypeW
 IsTextUnicode                            rex_IsTextUnicode
@@ -1246,7 +1246,7 @@ IsThreadAFiber                           rex_IsThreadAFiber
 ConvertThreadToFiber                     rex_ConvertThreadToFiber
 CreateFiber                              rex_CreateFiber
 # batch 33: later LCTYPEs, preferred UI language lists (shimapi33.c)
-GetLocaleInfoW                           rex_GetLocaleInfoW
+GetLocaleInfoW                           rexn_GetLocaleInfoW
 GetSystemPreferredUILanguages            rex_GetSystemPreferredUILanguages
 GetProcessPreferredUILanguages           rex_GetProcessPreferredUILanguages
 SetProcessPreferredUILanguages           rex_SetProcessPreferredUILanguages
@@ -2195,9 +2195,9 @@ WindowFromPhysicalPoint                  rex_WindowFromPhysicalPoint
 # shimapi143.c: Windows 95's static control on NT 3.x
 RexCtlFix                                rex_RexCtlFix
 # shimapi181.c: international host names, IPv6 text, GUID text, certificates in program files
-IdnToAscii                               rex_IdnToAscii
-IdnToUnicode                             rex_IdnToUnicode
-IdnToNameprepUnicode                     rex_IdnToNameprepUnicode
+IdnToAscii                               rexn_IdnToAscii
+IdnToUnicode                             rexn_IdnToUnicode
+IdnToNameprepUnicode                     rexn_IdnToNameprepUnicode
 RtlIpv6AddressToStringExA                rex_RtlIpv6AddressToStringExA
 RtlIpv6AddressToStringExW                rex_RtlIpv6AddressToStringExW
 RtlIpv6AddressToStringA                  rex_RtlIpv6AddressToStringA
@@ -2227,23 +2227,23 @@ GetNumberFormatA                         rex_GetNumberFormatA
 GetCurrencyFormatA                       rex_GetCurrencyFormatA
 EnumDateFormatsW                         rex_EnumDateFormatsW
 EnumDateFormatsA                         rex_EnumDateFormatsA
-EnumDateFormatsExW                       rex_EnumDateFormatsExW
+EnumDateFormatsExW                       rexn_EnumDateFormatsExW
 EnumDateFormatsExA                       rex_EnumDateFormatsExA
 EnumTimeFormatsW                         rex_EnumTimeFormatsW
 EnumTimeFormatsA                         rex_EnumTimeFormatsA
-GetCalendarInfoW                         rex_GetCalendarInfoW
+GetCalendarInfoW                         rexn_GetCalendarInfoW
 GetCalendarInfoA                         rex_GetCalendarInfoA
 SetCalendarInfoW                         rex_SetCalendarInfoW
 SetCalendarInfoA                         rex_SetCalendarInfoA
 EnumCalendarInfoW                        rex_EnumCalendarInfoW
 EnumCalendarInfoA                        rex_EnumCalendarInfoA
-EnumCalendarInfoExW                      rex_EnumCalendarInfoExW
+EnumCalendarInfoExW                      rexn_EnumCalendarInfoExW
 EnumCalendarInfoExA                      rex_EnumCalendarInfoExA
 SetLocaleInfoW                           rex_SetLocaleInfoW
 SetLocaleInfoA                           rex_SetLocaleInfoA
 EnumSystemCodePagesW                     rex_EnumSystemCodePagesW
 EnumSystemCodePagesA                     rex_EnumSystemCodePagesA
-EnumSystemLanguageGroupsW                rex_EnumSystemLanguageGroupsW
+EnumSystemLanguageGroupsW                rexn_EnumSystemLanguageGroupsW
 EnumSystemLanguageGroupsA                rex_EnumSystemLanguageGroupsA
 # shimapi163.c: files in pieces, small things
 # shimapi110.c: waitable timers, context help ids, UI languages, computer object names
@@ -2319,8 +2319,8 @@ PageSetupDlgA                            rex_PageSetupDlgA
 GetMenuItemRect                          rex_GetMenuItemRect
 MenuItemFromPoint                        rex_MenuItemFromPoint
 SHGetImageList                           rex_SHGetImageList
-GetSystemDefaultLocaleName               rex_GetSystemDefaultLocaleName
-EnumLanguageGroupLocalesW                rex_EnumLanguageGroupLocalesW
+GetSystemDefaultLocaleName               rexn_GetSystemDefaultLocaleName
+EnumLanguageGroupLocalesW                rexn_EnumLanguageGroupLocalesW
 EnumLanguageGroupLocalesA                rex_EnumLanguageGroupLocalesA
 LsaStorePrivateData                      rex_LsaStorePrivateData
 LsaRetrievePrivateData                   rex_LsaRetrievePrivateData
@@ -3136,16 +3136,16 @@ LZDone                                   rex_LZDone
 RtlIsTextUnicode                         rex_RtlIsTextUnicode
 I_ScPnPGetServiceName                    rex_I_ScPnPGetServiceName
 # shimapi166.c: dates, times, locales and language names where a system has only part of the functions
-IsValidLocaleName                        rex_IsValidLocaleName
-GetDateFormatW                           rex_GetDateFormatW
-GetTimeFormatW                           rex_GetTimeFormatW
-EnumTimeFormatsEx                        rex_EnumTimeFormatsEx
-GetCalendarInfoEx                        rex_GetCalendarInfoEx
-EnumCalendarInfoExEx                     rex_EnumCalendarInfoExEx
-GetNLSVersion                            rex_GetNLSVersion
-GetNLSVersionEx                          rex_GetNLSVersionEx
-FindNLSString                            rex_FindNLSString
-FindNLSStringEx                          rex_FindNLSStringEx
+IsValidLocaleName                        rexn_IsValidLocaleName
+GetDateFormatW                           rexn_GetDateFormatW
+GetTimeFormatW                           rexn_GetTimeFormatW
+EnumTimeFormatsEx                        rexn_EnumTimeFormatsEx
+GetCalendarInfoEx                        rexn_GetCalendarInfoEx
+EnumCalendarInfoExEx                     rexn_EnumCalendarInfoExEx
+GetNLSVersion                            rexn_GetNLSVersion
+GetNLSVersionEx                          rexn_GetNLSVersionEx
+FindNLSString                            rexn_FindNLSString
+FindNLSStringEx                          rexn_FindNLSStringEx
 VerLanguageNameA                         rex_VerLanguageNameA
 VerLanguageNameW                         rex_VerLanguageNameW
 # shimapi185.c: wsprintf with the formats of later systems
@@ -3472,16 +3472,16 @@ LZDone                                   rex_LZDone
 RtlIsTextUnicode                         rex_RtlIsTextUnicode
 I_ScPnPGetServiceName                    rex_I_ScPnPGetServiceName
 # shimapi166.c: dates, times, locales and language names where a system has only part of the functions
-IsValidLocaleName                        rex_IsValidLocaleName
-GetDateFormatW                           rex_GetDateFormatW
-GetTimeFormatW                           rex_GetTimeFormatW
-EnumTimeFormatsEx                        rex_EnumTimeFormatsEx
-GetCalendarInfoEx                        rex_GetCalendarInfoEx
-EnumCalendarInfoExEx                     rex_EnumCalendarInfoExEx
-GetNLSVersion                            rex_GetNLSVersion
-GetNLSVersionEx                          rex_GetNLSVersionEx
-FindNLSString                            rex_FindNLSString
-FindNLSStringEx                          rex_FindNLSStringEx
+IsValidLocaleName                        rexn_IsValidLocaleName
+GetDateFormatW                           rexn_GetDateFormatW
+GetTimeFormatW                           rexn_GetTimeFormatW
+EnumTimeFormatsEx                        rexn_EnumTimeFormatsEx
+GetCalendarInfoEx                        rexn_GetCalendarInfoEx
+EnumCalendarInfoExEx                     rexn_EnumCalendarInfoExEx
+GetNLSVersion                            rexn_GetNLSVersion
+GetNLSVersionEx                          rexn_GetNLSVersionEx
+FindNLSString                            rexn_FindNLSString
+FindNLSStringEx                          rexn_FindNLSStringEx
 VerLanguageNameA                         rex_VerLanguageNameA
 VerLanguageNameW                         rex_VerLanguageNameW
 # shimapi185.c: wsprintf with the formats of later systems
@@ -5228,6 +5228,42 @@ PSStringFromPropertyKey                  rex_PSStringFromPropertyKey
 # shimapi62.c: programs started with an attribute list
 RexAttrAfter                             rex_RexAttrAfter
 RexAttrBefore                            rex_RexAttrBefore
+# shimapi64.c: rights that older systems do not know
+NtOpenProcessToken                       rex_NtOpenProcessToken
+NtOpenThreadToken                        rex_NtOpenThreadToken
+# languages and countries: REXNLS.DLL (shimapi65.c)
+FindStringOrdinal                        rexn_FindStringOrdinal
+EnumDateFormatsExEx                      rexn_EnumDateFormatsExEx
+EnumSystemGeoID                          rexn_EnumSystemGeoID
+GetGeoInfoEx                             rexn_GetGeoInfoEx
+SetUserGeoID                             rexn_SetUserGeoID
+GetUserDefaultGeoName                    rexn_GetUserDefaultGeoName
+SetUserGeoName                           rexn_SetUserGeoName
+IsNLSDefinedString                       rexn_IsNLSDefinedString
+IsValidNLSVersion                        rexn_IsValidNLSVersion
+NormalizeString                          rexn_NormalizeString
+IsNormalizedString                       rexn_IsNormalizedString
+FoldStringW                              rexn_FoldStringW
+
+# shimapi63.c: what later systems tell of a process
+RexChildNote                             rex_RexChildNote
+# shimapi63.c: what later systems tell of a process
+NtCreateDebugObject                      rex_NtCreateDebugObject
+# shimapi66.c: who is at the other end of a named pipe
+GetNamedPipeClientComputerNameA          rex_GetNamedPipeClientComputerNameA
+GetNamedPipeClientComputerNameW          rex_GetNamedPipeClientComputerNameW
+GetNamedPipeClientSessionId              rex_GetNamedPipeClientSessionId
+GetNamedPipeServerSessionId              rex_GetNamedPipeServerSessionId
+RtlNormalizeString                       rexn_RtlNormalizeString
+RtlIsNormalizedString                    rexn_RtlIsNormalizedString
+RtlIdnToAscii                            rexn_RtlIdnToAscii
+RtlIdnToUnicode                          rexn_RtlIdnToUnicode
+RtlIdnToNameprepUnicode                  rexn_RtlIdnToNameprepUnicode
+RtlLocaleNameToLcid                      rexn_RtlLocaleNameToLcid
+RtlLcidToLocaleName                      rexn_RtlLcidToLocaleName
+RtlIsValidLocaleName                     rexn_RtlIsValidLocaleName
+# shimapi63.c: what later systems tell of a process
+RtlGetNativeSystemInformation            rex_RtlGetNativeSystemInformation
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6759,14 +6795,12 @@ DisableThreadProfiling                           rexb_DisableThreadProfiling
 DnsHostnameToComputerNameA                       rexb_DnsHostnameToComputerNameA
 DnsHostnameToComputerNameW                       rexb_DnsHostnameToComputerNameW
 EnableThreadProfiling                            rexb_EnableThreadProfiling
-EnumDateFormatsExEx                              rexb_EnumDateFormatsExEx
 EnumResourceLanguagesExA                         rexb_EnumResourceLanguagesExA
 EnumResourceLanguagesExW                         rexb_EnumResourceLanguagesExW
 EnumResourceNamesExA                             rexb_EnumResourceNamesExA
 EnumResourceNamesExW                             rexb_EnumResourceNamesExW
 EnumResourceTypesExA                             rexb_EnumResourceTypesExA
 EnumResourceTypesExW                             rexb_EnumResourceTypesExW
-EnumSystemGeoID                                  rexb_EnumSystemGeoID
 FindActCtxSectionGuid                            rexb_FindActCtxSectionGuid
 FindActCtxSectionStringA                         rexb_FindActCtxSectionStringA
 FindActCtxSectionStringW                         rexb_FindActCtxSectionStringW
@@ -6774,7 +6808,6 @@ FindFirstFileNameTransactedW                     rexb_FindFirstFileNameTransacte
 FindFirstFileTransactedA                         rexb_FindFirstFileTransactedA
 FindFirstFileTransactedW                         rexb_FindFirstFileTransactedW
 FindFirstStreamTransactedW                       rexb_FindFirstStreamTransactedW
-FindStringOrdinal                                rexb_FindStringOrdinal
 FreeUserPhysicalPages                            rexb_FreeUserPhysicalPages
 GetAppContainerAce                               rexb_GetAppContainerAce
 GetApplicationRecoveryCallback                   rexb_GetApplicationRecoveryCallback
@@ -6817,22 +6850,14 @@ GetFullPathNameTransactedW                       rexb_GetFullPathNameTransactedW
 GetLongPathNameTransactedA                       rexb_GetLongPathNameTransactedA
 GetLongPathNameTransactedW                       rexb_GetLongPathNameTransactedW
 GetMemoryErrorHandlingCapabilities               rexb_GetMemoryErrorHandlingCapabilities
-GetNamedPipeClientComputerNameA                  rexb_GetNamedPipeClientComputerNameA
-GetNamedPipeClientComputerNameW                  rexb_GetNamedPipeClientComputerNameW
-GetNamedPipeClientSessionId                      rexb_GetNamedPipeClientSessionId
-GetNamedPipeServerSessionId                      rexb_GetNamedPipeServerSessionId
 GetProcessorSystemCycleTime                      rexb_GetProcessorSystemCycleTime
 GetStringScripts                                 rexb_GetStringScripts
 GetThreadIOPendingFlag                           rexb_GetThreadIOPendingFlag
 GetUILanguageInfo                                rexb_GetUILanguageInfo
-GetUserDefaultGeoName                            rexb_GetUserDefaultGeoName
 GlobalAddAtomExA                                 rexb_GlobalAddAtomExA
 GlobalAddAtomExW                                 rexb_GlobalAddAtomExW
-IsNLSDefinedString                               rexb_IsNLSDefinedString
 IsNativeVhdBoot                                  rexb_IsNativeVhdBoot
-IsNormalizedString                               rexb_IsNormalizedString
 IsSystemResumeAutomatic                          rexb_IsSystemResumeAutomatic
-IsValidNLSVersion                                rexb_IsValidNLSVersion
 IsWow64GuestMachineSupported                     rexb_IsWow64GuestMachineSupported
 K32EnumPageFilesA                                rexb_K32EnumPageFilesA
 K32EnumPageFilesW                                rexb_K32EnumPageFilesW
@@ -6844,7 +6869,6 @@ MapUserPhysicalPagesScatter                      rexb_MapUserPhysicalPagesScatte
 MoveFileTransactedA                              rexb_MoveFileTransactedA
 MoveFileTransactedW                              rexb_MoveFileTransactedW
 NeedCurrentDirectoryForExePathA                  rexb_NeedCurrentDirectoryForExePathA
-NormalizeString                                  rexb_NormalizeString
 NotifyUILanguageChange                           rexb_NotifyUILanguageChange
 OpenPrivateNamespaceA                            rexb_OpenPrivateNamespaceA
 OpenPrivateNamespaceW                            rexb_OpenPrivateNamespaceW
@@ -6886,7 +6910,6 @@ SetStdHandleEx                                   rexb_SetStdHandleEx
 SetSystemPowerState                              rexb_SetSystemPowerState
 SetSystemTimeAdjustment                          rexb_SetSystemTimeAdjustment
 SetTimerQueueTimer                               rexb_SetTimerQueueTimer
-SetUserGeoID                                     rexb_SetUserGeoID
 UnregisterApplicationRecoveryCallback            rexb_UnregisterApplicationRecoveryCallback
 UnregisterBadMemoryNotification                  rexb_UnregisterBadMemoryNotification
 VerifyScripts                                    rexb_VerifyScripts

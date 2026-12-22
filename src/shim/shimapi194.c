@@ -93,7 +93,17 @@ static DWORD more194(DWORD n) { return n && n < 0x10000000UL ? n + 28 + n / 8 : 
 /* what a pipe made here answers when it is asked for its sizes: the ones the program gave */
 DWORD rexsh_pipe194_told(DWORD q) { DWORD n; if (q < 29 || q >= 0x10000000UL) return q; for (n = (q - 28) / 9 * 8; more194(n) < q; n++) ; return more194(n) == q ? n : q; }
 REXAPI BOOL WINAPI rex_CreatePipe(PHANDLE r, PHANDLE w, LPSECURITY_ATTRIBUTES sa, DWORD n)
-{ return CreatePipe(r, w, sa, GetVersion() & 0x80000000UL ? n : more194(n ? n : 4096)); }
+{
+    BOOL ok = CreatePipe(r, w, sa, GetVersion() & 0x80000000UL ? n : more194(n ? n : 4096)); DWORD v = GetVersion(), fl;
+    /* the writing end may be asked about itself on later systems (120196h); NT 3.1 gives it 120116h */
+    if (ok && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !(GetNamedPipeInfo)(*w, &fl, NULL, NULL, NULL)) {
+        HANDLE x = NULL;
+        if (DuplicateHandle(GetCurrentProcess(), *w, GetCurrentProcess(), &x, FILE_GENERIC_WRITE | FILE_READ_ATTRIBUTES, sa ? sa->bInheritHandle : FALSE, 0)) { CloseHandle(*w); *w = x; }
+    }
+    if (ok) SetLastError(ERROR_SUCCESS);
+    return ok;
+}
+void rexsh_pipe66_made(HANDLE h, LPCWSTR name, DWORD openmode);                    /* shimapi66.c */
 REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo, LPSECURITY_ATTRIBUTES sa)
 {
     SA194 t; int bad, v = nt194(); HANDLE h; DWORD e, n = 0; LPSECURITY_ATTRIBUTES s;
@@ -110,7 +120,7 @@ REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWOR
     e = GetLastError();
     free194(&t);
     if (h != INVALID_HANDLE_VALUE && v < 5 && (om & FIRST194) && GetNamedPipeHandleStateA(h, NULL, &n, NULL, NULL, NULL, 0) && n > 1) { CloseHandle(h); h = INVALID_HANDLE_VALUE; e = ERROR_ACCESS_DENIED; }
-    if (h == INVALID_HANDLE_VALUE) rexsh_trace("CreateNamedPipe failed", "", e, om);
+    if (h == INVALID_HANDLE_VALUE) rexsh_trace("CreateNamedPipe failed", "", e, om); else rexsh_pipe66_made(h, name, om);
     SetLastError(e);
     return h;
 }

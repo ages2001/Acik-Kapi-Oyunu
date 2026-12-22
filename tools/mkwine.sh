@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by ages2001
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...)
+#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...; rexnls)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -24,10 +24,10 @@ CPU="${CPU--march=i586 -mtune=generic}"
 G="$HERE/src/wine"
 W="$SRC/wine-$WV"
 mkdir -p "$SRC"
-NEED=""; for M in "$@"; do [ -d "$W/dlls/$M" ] || NEED=1; done
+NEED=""; for M in "$@"; do [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
 if [ -n "$NEED" ] || [ ! -d "$W/libs/musl" ]; then
     [ -s "$SRC/wine-$WV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/wine-$WV.tar.xz" "https://dl.winehq.org/wine/source/${WV%.*}.0/wine-$WV.tar.xz"
-    tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
+    tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/nls" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
 fi
 B="$SRC/build"; GEN="$B/gen"; mkdir -p "$GEN"
 # headers from Wine's IDL (fragments and what this widl cannot read are not needed)
@@ -135,9 +135,26 @@ mklib() {
     done
     "$T-ar" rc "$A" "$B/$1.lib"/*.o
 }
+# REXNLS.DLL: no module of Wine's but the language part of KERNELBASE, with that of
+# NTDLL and the data files (src/wine/rexnls.c, rexnls2.c, rexnls.lst)
+mknls() {
+    local d="$B/rexnls" f="$CPU -O2 -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing -fno-builtin -fno-tree-loop-distribute-patterns -w" i
+    mkdir -p "$d"; cp "$W/dlls/kernelbase/locale.c" "$d/locale.c"; (cd "$d" && patch -s -p1 < "$G/rexnls.patch")
+    { echo "/* which order each language has: from Wine's kernelbase.rgs */"; echo 'static const struct { const WCHAR *name; GUID guid; } sort_ids[] = {'; echo '    { L"", { 1, 0x57ee, 0x1e5c, { 0x00, 0xb4, 0xd0, 0x00, 0x0b, 0xb1, 0xe1, 0x1e } } },'
+      sed -n "s/^ *val '\([^']*\)' = s '{\(0000[0-9a-f]*\)-57ee-1e5c-00b4-d0000bb1e11e}'.*/    { L\"\1\", { 0x\2, 0x57ee, 0x1e5c, { 0x00, 0xb4, 0xd0, 0x00, 0x0b, 0xb1, 0xe1, 0x1e } } },/p" "$W/dlls/kernelbase/kernelbase.rgs"; echo '};'; } > "$d/sortids.h"
+    compile $f $DEFS -include "$G/rexnls.h" $WINC -I"$d" -I"$W/dlls/kernelbase" -o "$d/kb.o" "$G/rexnls.c"
+    compile $f $DEFS -DREXNLS_NTDLL -include "$G/rexnls.h" $WINC -I"$W/dlls/ntdll" -o "$d/nt.o" "$W/dlls/ntdll/locale.c"
+    compile $f -o "$d/own.o" "$G/rexnls2.c"
+    i=0; for s in locale sortdefault normnfc normnfd normnfkc normnfkd normidna; do i=$((i + 1)); echo "$i RCDATA \"$W/nls/$s.nls\""; done > "$d/data.rc"
+    "$T-windres" "$d/data.rc" -o "$d/data.o"
+    { echo "LIBRARY REXNLS.DLL"; echo EXPORTS; "$T-nm" "$d/kb.o" "$d/nt.o" | sed -n 's/^.* T _\([A-Za-z]*\)\(@[0-9]*\)$/\1 = \1\2/p' | while read -r n r; do ! tr ' ' '\n' < "$G/rexnls.lst" | grep -qx "$n" || echo "$n $r"; done; } > "$d/rexnls.def"
+    "$T-gcc" -shared -nostdlib -o "$OUT/rexnls.dll" "$d/kb.o" "$d/nt.o" "$d/own.o" "$d/data.o" "$d/rexnls.def" -Wl,-e,_DllMain@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,--image-base,0x6C000000 -s -ladvapi32 -lkernel32 -lgcc
+    ls -l "$OUT/rexnls.dll"
+}
 for M in "$@"; do
     P="$B/$M"; O="$B/$M.obj${RN_TRACE:+t}"
     echo "[*] $M"
+    if [ "$M" = rexnls ]; then mknls; continue; fi
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete
         mkdir -p "$N"; cp -r "$W/dlls/$M/." "$N/"

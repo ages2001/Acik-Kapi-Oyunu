@@ -3,6 +3,9 @@
  * by ages2001
  *
  *     DHTEST.EXE OUT [DBGHELP.DLL]
+ *
+ * It imports from DBGHELP.DLL itself, so that RetroExtender brings one: to be
+ * started with REXLDR on systems that have none, or an older one.
  */
 #include "rxt.h"
 #define F(ret, name, args) typedef ret (WINAPI *P##name) args; P##name name = (P##name)t_fn(#name)
@@ -17,6 +20,8 @@ static int g_enum; static BOOL CALLBACK sym(SI *s, ULONG size, PVOID ctx) { (voi
 static DWORD g_deep; static HANDLE g_in, g_out;
 static int deep(int n) { if (n) return deep(n - 1) + 1; SetEvent(g_in); WaitForSingleObject(g_out, INFINITE); return g_deep; }
 static DWORD WINAPI th(LPVOID p) { (void)p; return (DWORD)deep(5); }
+__declspec(dllimport) BOOL WINAPI SymSetSearchPathW(HANDLE, LPCWSTR); __declspec(dllimport) BOOL WINAPI MiniDumpWriteDump(HANDLE, DWORD, HANDLE, int, PVOID, PVOID, PVOID);
+static PVOID g_need[2] = { (PVOID)SymSetSearchPathW, (PVOID)MiniDumpWriteDump };
 int main(int argc, char **argv)
 {
     HANDLE me = GetCurrentProcess(), t, f; DWORD id, n, off; BOOL ok; SI s; char p[MAX_PATH], *q; ULONGLONG d; int i; DWORD_PTR kb = (DWORD_PTR)GetModuleHandleA("KERNEL32.DLL"), fn = (DWORD_PTR)GetProcAddress((HMODULE)kb, "CreateFileA");

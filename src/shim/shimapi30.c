@@ -815,10 +815,12 @@ REXAPI BOOL WINAPI rex_WaitNamedPipeA(LPCSTR name, DWORD tmo)
     }
 }
 
+void rexsh_pipe66_off(HANDLE h);                                                  /* shimapi66.c */
 REXAPI BOOL WINAPI rex_DisconnectNamedPipe(HANDLE h)
 {
     P9 *me, *c; HANDLE lk, hc; char peer[P9_KEY];
-    if (!is9x30() || !(me = view_h30(h))) return (DisconnectNamedPipe)(h);
+    if (!is9x30()) { BOOL r = (DisconnectNamedPipe)(h); if (r) rexsh_pipe66_off(h); return r; }
+    if (!(me = view_h30(h))) return (DisconnectNamedPipe)(h);
     note30(h);
     if (me->end) { UnmapViewOfFile(me); SetLastError(ERROR_INVALID_FUNCTION); return FALSE; }
     lk = lock30(me->self);
@@ -929,29 +931,7 @@ static BOOL pids30(HANDLE h, DWORD *srv, DWORD *cli)
     UnmapViewOfFile(me);
     return TRUE;
 }
-REXAPI BOOL WINAPI rex_GetNamedPipeClientProcessId(HANDLE h, PULONG pid)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, PULONG);
-    DWORD s, c; P real;
-    if (pid && pids30(h, &s, &c)) {
-        if (!c) { SetLastError(ERROR_PIPE_NOT_CONNECTED); return FALSE; }
-        *pid = c; return TRUE;
-    }
-    real = (P)rexl_proc("KERNEL32.DLL", "GetNamedPipeClientProcessId");
-    if (real) return real(h, pid);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
-}
-REXAPI BOOL WINAPI rex_GetNamedPipeServerProcessId(HANDLE h, PULONG pid)
-{
-    typedef BOOL (WINAPI *P)(HANDLE, PULONG);
-    DWORD s, c; P real;
-    if (pid && pids30(h, &s, &c)) { *pid = s; return TRUE; }
-    real = (P)rexl_proc("KERNEL32.DLL", "GetNamedPipeServerProcessId");
-    if (real) return real(h, pid);
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-    return FALSE;
-}
+BOOL rexsh_pipe30_pids(HANDLE h, DWORD *srv, DWORD *cli) { return pids30(h, srv, cli); }          /* GetNamedPipeClientProcessId ...: shimapi66.c */
 
 int rexsh_port_io(int kind, HANDLE h, void *in, DWORD nin, void *out, DWORD nout, DWORD code, LPOVERLAPPED ov, DWORD *got, BOOL *ret);      /* shimapi57.c */
 void rexsh_io_going(HANDLE h, LPOVERLAPPED ov);

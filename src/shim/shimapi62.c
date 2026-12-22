@@ -42,6 +42,7 @@
 
 BOOL WINAPI rex_GetHandleInformation(HANDLE h, LPDWORD f); DWORD WINAPI rex_GetProcessId(HANDLE h);
 BOOL WINAPI rex_AssignProcessToJobObject(HANDLE job, HANDLE proc); DWORD WINAPI rex_SetThreadIdealProcessor(HANDLE t, DWORD n);
+DWORD_PTR WINAPI rex_SetThreadAffinityMask(HANDLE h, DWORD_PTR m);
 LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, PULONG ret);
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
@@ -227,21 +228,26 @@ REXAPI BOOL WINAPI rex_RexAttrBefore(const void *si, BOOL *inh, void **state)
     *state = t;
     return TRUE;
 }
-/* The parent's handles in the child, under the values they have there: a new
- * table fills up from the bottom, so copies are made until the value comes;
- * the ones in between are closed at the end. */
+/* The parent's handles in the child, under the values they have there.  Which
+ * value a new handle gets is the system's business (NT 3.1's tables fill up
+ * from the top of each piece), so handles are made until every wanted value has
+ * come; what then sits there is taken out and the right one put in, which gets
+ * the value just freed.  The others are closed at the end. */
 static void give62(ST62 *t, HANDLE child)
 {
-    HS62 more; DWORD i, j, k; memset(&more, 0, sizeof more);
-    for (i = 1; i < t->give.n; i++) for (j = i; j > 0 && t->give.h[j - 1] > t->give.h[j]; j--) { HANDLE x = t->give.h[j]; t->give.h[j] = t->give.h[j - 1]; t->give.h[j - 1] = x; }
-    for (i = 0; i < t->give.n; i++)
-        for (k = 0; k < 8192; k++) {
-            HANDLE x = NULL;
-            if (!DuplicateHandle(t->parent, t->give.h[i], child, &x, 0, TRUE, DUPLICATE_SAME_ACCESS)) break;
-            if (x == t->give.h[i]) break;
-            if (!add62(&more, x) || x > t->give.h[i]) break;     /* the value is taken */
-        }
+    HS62 more; DWORD i, k, left = t->give.n; HANDLE top = NULL, x, y; memset(&more, 0, sizeof more);
+    for (i = 0; i < t->give.n; i++) if (t->give.h[i] > top) top = t->give.h[i];
+    for (k = 0; left && k < 8192; k++) {
+        x = y = NULL;
+        if (!DuplicateHandle(t->parent, t->give.h[0], child, &x, 0, TRUE, DUPLICATE_SAME_ACCESS)) break;
+        if (in62(t->give.h, t->give.n, x)) {
+            shut62(child, x);
+            if (DuplicateHandle(t->parent, x, child, &y, 0, TRUE, DUPLICATE_SAME_ACCESS)) { if (y == x) left--; else if (!add62(&more, y)) break; }
+        } else if (!add62(&more, x)) break;
+        if ((ULONG_PTR)x > (ULONG_PTR)top + 0x1000) break;      /* the table has grown past it: the value is taken */
+    }
     for (i = 0; i < more.n; i++) shut62(child, more.h[i]);
+    if (left) rexsh_trace("CreateProcess: handles of the other parent whose values are taken", NULL, left, t->give.n);
     drop62(&more);
 }
 /* After CreateProcess (ok: its result).  *ppid gets another parent's number. */
@@ -253,7 +259,7 @@ REXAPI BOOL WINAPI rex_RexAttrAfter(void *state, BOOL ok, LPPROCESS_INFORMATION 
     if (ok && pi && pi->hProcess) {
         for (i = 0; i < t->shut.n; i++) shut62(pi->hProcess, t->shut.h[i]);
         if (t->parent) { give62(t, pi->hProcess); if (ppid) *ppid = t->ppid; }
-        if (t->aff) SetThreadAffinityMask(pi->hThread, t->ga.mask);
+        if (t->aff && !rex_SetThreadAffinityMask(pi->hThread, t->ga.mask)) { ok = FALSE; e = ERROR_INVALID_PARAMETER; }
         if (t->ideal) rex_SetThreadIdealProcessor(pi->hThread, t->ip[2]);
         for (i = 0; ok && i < t->jobs.n; i++) if (!rex_AssignProcessToJobObject(t->jobs.h[i], pi->hProcess)) { ok = FALSE; e = GetLastError(); }
         if (!ok) { TerminateProcess(pi->hProcess, e); CloseHandle(pi->hThread); CloseHandle(pi->hProcess); memset(pi, 0, sizeof *pi); }

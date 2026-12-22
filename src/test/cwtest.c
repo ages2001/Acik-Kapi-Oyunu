@@ -1,67 +1,37 @@
 /*
- * cwtest.c - RetroExtender probe: creating a window by its class atom
+ * cwtest.c - RetroExtender guest probe: is a program whole that is started right after it was written?
  * by ages2001
  *
- * CWTEST output-file
+ *     CWTEST.EXE OUT FILE [ROUNDS]      FILE: a large EXE or DLL to make copies of
  *
- * Registers window classes with RegisterClassW, RegisterClassExW,
- * RegisterClassA and RegisterClassExA and creates a window of each, once by
- * the class name and once by the atom the registration returned
- * (MAKEINTATOM).  Prints the atom, the window handle and the last error of
- * each attempt.  Process Explorer 17 creates its main window by the atom
- * RegisterClassExW gave it; on Windows NT 3.51 that failed with
- * ERROR_CANNOT_FIND_WND_CLASS (1407): its class had no hInstance, which
- * later Windows replace with the program's module.
+ * A copy is written, closed and mapped as an image at once; every page is
+ * compared with what was written.  The second half of the rounds flushes the
+ * file before it is closed.
  */
 #include <windows.h>
 #include <stdio.h>
-
-typedef ATOM (WINAPI *P_RCXW)(const WNDCLASSEXW *);
-typedef ATOM (WINAPI *P_RCXA)(const WNDCLASSEXA *);
-static P_RCXW rcxw; static P_RCXA rcxa;     /* not in NT 3.1 */
-static ATOM RegExW(const WNDCLASSEXW *c) { if (rcxw) return rcxw(c); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-static ATOM RegExA(const WNDCLASSEXA *c) { if (rcxa) return rcxa(c); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) { return DefWindowProcW(h, m, w, l); }
-static LRESULT CALLBACK proca(HWND h, UINT m, WPARAM w, LPARAM l) { return DefWindowProcA(h, m, w, l); }
-
-static void try_w(FILE *o, const char *how, ATOM a, const WCHAR *name)
-{
-    HWND h;
-    SetLastError(0);
-    h = CreateWindowExW(0, name, L"x", WS_OVERLAPPED, 0, 0, 50, 50, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    fprintf(o, "%-28s by name: hwnd=%p err=%lu\n", how, (void *)h, GetLastError());
-    if (h) DestroyWindow(h);
-    SetLastError(0);
-    h = CreateWindowExW(0, (LPCWSTR)(ULONG_PTR)a, L"x", WS_OVERLAPPED, 0, 0, 50, 50, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    fprintf(o, "%-28s by atom %u: hwnd=%p err=%lu\n", how, a, (void *)h, GetLastError());
-    if (h) DestroyWindow(h);
-    SetLastError(0);
-    h = CreateWindowExA(0, (LPCSTR)(ULONG_PTR)a, "x", WS_OVERLAPPED, 0, 0, 50, 50, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    fprintf(o, "%-28s by atom (A) %u: hwnd=%p err=%lu\n", how, a, (void *)h, GetLastError());
-    if (h) DestroyWindow(h);
-}
-
+#include <stdlib.h>
+#include <string.h>
 int main(int argc, char **argv)
 {
-    FILE *o; WNDCLASSW w; WNDCLASSEXW x; WNDCLASSA wa; WNDCLASSEXA xa; ATOM a; WCHAR fa[64]; UINT n;
-    if (argc < 2 || (o = fopen(argv[1], "w")) == NULL) return 2;
-    fprintf(o, "CWTEST version %08lx\n", GetVersion());
-    rcxw = (P_RCXW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "RegisterClassExW");
-    rcxa = (P_RCXA)GetProcAddress(GetModuleHandleA("USER32.DLL"), "RegisterClassExA");
-    ZeroMemory(&w, sizeof w); w.lpfnWndProc = proc; w.hInstance = GetModuleHandleA(NULL); w.lpszClassName = L"CwTestW";
-    a = RegisterClassW(&w); fprintf(o, "RegisterClassW atom=%u err=%lu\n", a, GetLastError()); try_w(o, "RegisterClassW", a, L"CwTestW");
-    ZeroMemory(&x, sizeof x); x.cbSize = sizeof x; x.lpfnWndProc = proc; x.hInstance = GetModuleHandleA(NULL); x.lpszClassName = L"CwTestExW";
-    a = RegExW(&x); fprintf(o, "RegisterClassExW atom=%u err=%lu\n", a, GetLastError()); try_w(o, "RegisterClassExW", a, L"CwTestExW");
-    n = GlobalGetAtomNameW(a, fa, 64); fprintf(o, "GlobalGetAtomNameW(atom) n=%u\n", n);
-    ZeroMemory(&wa, sizeof wa); wa.lpfnWndProc = proca; wa.hInstance = GetModuleHandleA(NULL); wa.lpszClassName = "CwTestA";
-    a = RegisterClassA(&wa); fprintf(o, "RegisterClassA atom=%u err=%lu\n", a, GetLastError()); try_w(o, "RegisterClassA", a, L"CwTestA");
-    ZeroMemory(&xa, sizeof xa); xa.cbSize = sizeof xa; xa.lpfnWndProc = proca; xa.hInstance = GetModuleHandleA(NULL); xa.lpszClassName = "CwTestExA";
-    a = RegExA(&xa); fprintf(o, "RegisterClassExA atom=%u err=%lu\n", a, GetLastError()); try_w(o, "RegisterClassExA", a, L"CwTestExA");
-    /* no hInstance in the class: later Windows take the program's module */
-    ZeroMemory(&x, sizeof x); x.cbSize = sizeof x; x.lpfnWndProc = proc; x.lpszClassName = L"CwTestNoInst";
-    a = RegExW(&x); fprintf(o, "RegisterClassExW hInstance=NULL atom=%u err=%lu\n", a, GetLastError()); try_w(o, "RegisterClassExW no inst", a, L"CwTestNoInst");
-    { WNDCLASSW g; BOOL ok = GetClassInfoW(GetModuleHandleA(NULL), L"CwTestNoInst", &g); fprintf(o, "GetClassInfoW(exe) ok=%d inst=%p\n", ok, ok ? (void *)g.hInstance : NULL);
-      ok = GetClassInfoW(NULL, L"CwTestNoInst", &g); fprintf(o, "GetClassInfoW(NULL) ok=%d inst=%p\n", ok, ok ? (void *)g.hInstance : NULL); }
-    fclose(o);
-    return 0;
+    FILE *o; HANDLE f, m; BYTE *b, *v; DWORD n, k, t; int i, r, half, s, bad[2], zero[2], runs[2]; char p[MAX_PATH]; IMAGE_NT_HEADERS *nt; IMAGE_SECTION_HEADER *h;
+    if (argc < 3 || !(o = fopen(argv[1], "w"))) return 2;
+    r = argc > 3 ? atoi(argv[3]) : 60; f = CreateFileA(argv[2], GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) { fprintf(o, "no %s\n", argv[2]); return 2; }
+    n = GetFileSize(f, NULL); b = malloc(n); ReadFile(f, b, n, &k, NULL); CloseHandle(f); nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); h = (IMAGE_SECTION_HEADER *)((BYTE *)&nt->OptionalHeader + nt->FileHeader.SizeOfOptionalHeader);
+    memset(bad, 0, sizeof bad); memset(zero, 0, sizeof zero); memset(runs, 0, sizeof runs); t = GetTickCount();
+    for (i = 0; i < 2 * r; i++) {
+        half = i >= r; sprintf(p, "CW%d.TMP", i % 7);
+        f = CreateFileA(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) { fprintf(o, "round %d: %lu\n", i, GetLastError()); continue; }
+        for (k = 0; k < n; ) { DWORD w = n - k > 4096 ? 4096 : n - k; WriteFile(f, b + k, w, &w, NULL); k += w; } if (half) FlushFileBuffers(f); CloseHandle(f);
+        f = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); m = CreateFileMappingA(f, NULL, PAGE_READONLY | 0x1000000 /* SEC_IMAGE */, 0, 0, NULL); v = m ? (BYTE *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : NULL;
+        if (!v) { fprintf(o, "round %d: no image, %lu\n", i, GetLastError()); if (m) CloseHandle(m); CloseHandle(f); continue; }
+        runs[half]++;
+        for (s = 0; s < nt->FileHeader.NumberOfSections; s++) for (k = 0; k + 4096 <= h[s].SizeOfRawData && k + 4096 <= h[s].Misc.VirtualSize; k += 4096) if (memcmp(v + h[s].VirtualAddress + k, b + h[s].PointerToRawData + k, 4096)) {
+            DWORD z; const BYTE *q = v + h[s].VirtualAddress + k; for (z = 0; z < 4096 && !q[z]; z++) ; bad[half]++; if (z == 4096) zero[half]++; fprintf(o, "round %d: page %lx %s\n", i, h[s].VirtualAddress + k, z == 4096 ? "is empty" : "differs");
+        }
+        UnmapViewOfFile(v); CloseHandle(m); CloseHandle(f); fflush(o);
+    }
+    for (i = 0; i < 7; i++) { sprintf(p, "CW%d.TMP", i); DeleteFileA(p); }
+    fprintf(o, "%lu bytes; closed only: %d rounds, %d wrong pages, %d of them empty; flushed: %d rounds, %d wrong, %d empty; %lu ms\n", n, runs[0], bad[0], zero[0], runs[1], bad[1], zero[1], GetTickCount() - t);
+    fclose(o); return 0;
 }

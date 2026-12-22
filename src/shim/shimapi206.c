@@ -534,19 +534,20 @@ static LONG tokattr206(LONG st, HANDLE *t, ULONG attr)
     if (st >= 0) *t = x;
     return st;
 }
+DWORD rexsh_token_rights(DWORD acc);                                                 /* shimapi64.c */
 REXAPI LONG WINAPI rex_NtOpenProcessTokenEx(HANDLE p, DWORD acc, ULONG attr, HANDLE *t)
 {
     typedef LONG (WINAPI *PX)(HANDLE, DWORD, ULONG, HANDLE *); typedef LONG (WINAPI *P)(HANDLE, DWORD, HANDLE *);
     PX f = (PX)nt206("NtOpenProcessTokenEx"); P o = (P)nt206("NtOpenProcessToken");
     if (f) return f(p, acc, attr, t);
-    return o ? tokattr206(o(p, acc, t), t, attr) : S_NOTIMPL206;
+    return o ? tokattr206(o(p, rexsh_token_rights(acc), t), t, attr) : S_NOTIMPL206;
 }
 REXAPI LONG WINAPI rex_NtOpenThreadTokenEx(HANDLE th, DWORD acc, BOOLEAN self, ULONG attr, HANDLE *t)
 {
     typedef LONG (WINAPI *PX)(HANDLE, DWORD, BOOLEAN, ULONG, HANDLE *); typedef LONG (WINAPI *P)(HANDLE, DWORD, BOOLEAN, HANDLE *);
     PX f = (PX)nt206("NtOpenThreadTokenEx"); P o = (P)nt206("NtOpenThreadToken");
     if (f) return f(th, acc, self, attr, t);
-    return o ? tokattr206(o(th, acc, self, t), t, attr) : S_NOTIMPL206;
+    return o ? tokattr206(o(th, rexsh_token_rights(acc), self, t), t, attr) : S_NOTIMPL206;
 }
 
 /* ---- power, clock --------------------------------------------------------------------------------- */

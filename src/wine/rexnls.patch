@@ -1,0 +1,181 @@
+--- a/locale.c	2026-12-22 20:32:26.440923562 +0300
++++ b/locale.c	2026-12-22 21:04:05.417036443 +0300
+@@ -659,17 +659,16 @@
+ }
+ 
+ 
++#include "sortids.h"   /* RetroExtender: made from kernelbase.rgs by tools/mkwine.sh */
++
+ static const struct sortguid *get_language_sort( const WCHAR *name )
+ {
+     const NLS_LOCALE_LCNAME_INDEX *entry;
+     const NLS_LOCALE_DATA *locale;
+-    WCHAR guidstr[39];
+     const struct sortguid *ret;
+-    UNICODE_STRING str;
++    unsigned int i;
+     LCID lcid;
+     GUID guid;
+-    HKEY key = 0;
+-    DWORD size, type;
+ 
+     if (name == LOCALE_NAME_USER_DEFAULT)
+     {
+@@ -692,22 +691,19 @@
+     lcid = entry->id;
+     name = locale_strings + entry->name + 1;
+     locale = get_locale_data( entry->idx );
+-    if (!RegOpenKeyExW( nls_key, L"Sorting\\Ids", 0, KEY_READ, &key ))
++    /* RetroExtender: the list Wine keeps in the registry (kernelbase.rgs) is a table here */
++    for (;;)
+     {
+-        for (;;)
++        for (i = 0; i < ARRAY_SIZE(sort_ids); i++) if (!compare_locale_names( name, sort_ids[i].name )) break;
++        if (i < ARRAY_SIZE(sort_ids))
+         {
+-            size = sizeof(guidstr);
+-            if (!RegQueryValueExW( key, name, NULL, &type, (BYTE *)guidstr, &size ) && type == REG_SZ)
+-            {
+-                RtlInitUnicodeString( &str, guidstr );
+-                if (!RtlGUIDFromString( &str, &guid )) ret = find_sortguid( &guid );
+-                break;
+-            }
+-            if (!name[0]) break;
+-            name = locale_strings + (SORTIDFROMLCID( lcid ) ? locale->sname : locale->sparent) + 1;
+-            if (!(locale = get_locale_by_name( name, &lcid ))) break;
++            guid = sort_ids[i].guid;
++            ret = find_sortguid( &guid );
++            break;
+         }
+-        RegCloseKey( key );
++        if (!name[0]) break;
++        name = locale_strings + (SORTIDFROMLCID( lcid ) ? locale->sname : locale->sparent) + 1;
++        if (!(locale = get_locale_by_name( name, &lcid ))) break;
+     }
+     if (!ret) ret = &sort.guids[0];
+     locale_sorts[entry - lcnames_index] = ret;
+@@ -1774,11 +1770,27 @@
+ 
+ 
+ /* get geo information from the locale.nls file */
++/* a language of the country: the one asked for, or any (RetroExtender) */
++static const NLS_LOCALE_DATA *get_geo_locale( const struct geo_id *geo, LANGID lang )
++{
++    unsigned int i;
++
++    for (i = 0; i < locale_table->nb_lcnames; i++)
++    {
++        const NLS_LOCALE_DATA *locale = get_locale_data( lcnames_index[i].idx );
++        if (locale->igeoid != geo->id || !locale->inotneutral) continue;
++        if (!lang || PRIMARYLANGID( locale->ilanguage ) == PRIMARYLANGID( lang )) return locale;
++    }
++    return NULL;
++}
++
++
+ static int get_geo_info( const struct geo_id *geo, enum SYSGEOTYPE type,
+                          WCHAR *buffer, int len, LANGID lang )
+ {
+-    WCHAR tmp[12];
++    WCHAR tmp[LOCALE_NAME_MAX_LENGTH];
+     const WCHAR *str = tmp;
++    const NLS_LOCALE_DATA *locale;
+     int ret;
+ 
+     switch (type)
+@@ -1816,13 +1828,38 @@
+     case GEO_CURRENCYSYMBOL:
+         str = geo->currsymbol;
+         break;
+-    case GEO_RFC1766:
+-    case GEO_LCID:
++    case GEO_NAME:
++        if (geo->class == GEOCLASS_NATION || wcscmp( geo->iso2, L"XX" )) str = geo->iso2;
++        else swprintf( tmp, ARRAY_SIZE(tmp), L"%03u", geo->uncode );
++        break;
++    /* RetroExtender: the country's English name, as the languages spoken there have it;
++     * the long official one is in no table, the same is given for it */
+     case GEO_FRIENDLYNAME:
+     case GEO_OFFICIALNAME:
++        if (!(locale = get_geo_locale( geo, 0 )))
++        {
++            SetLastError( ERROR_INVALID_PARAMETER );
++            return 0;
++        }
++        str = locale_strings + locale->sengcountry + 1;
++        break;
++    case GEO_RFC1766:
++    case GEO_LCID:
++        if (!(locale = get_geo_locale( geo, lang )))
++        {
++            SetLastError( ERROR_INVALID_PARAMETER );
++            return 0;
++        }
++        if (type == GEO_LCID) swprintf( tmp, ARRAY_SIZE(tmp), L"%08x", locale->ilanguage );
++        else
++        {
++            WCHAR *p;
++            lstrcpynW( tmp, locale_strings + locale->sname + 1, ARRAY_SIZE(tmp) );
++            for (p = tmp; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
++        }
++        break;
+     case GEO_TIMEZONES:
+     case GEO_OFFICIALLANGUAGES:
+-    case GEO_NAME:
+         FIXME( "type %u is not supported\n", type );
+         SetLastError( ERROR_CALL_NOT_IMPLEMENTED );
+         return 0;
+@@ -5681,7 +5718,7 @@
+     else
+     {
+         RtlLeaveCriticalSection( &tzname_section );
+-        if (!RegOpenKeyExW( tz_key, info->TimeZoneKeyName, 0, KEY_ALL_ACCESS, &key ))
++        if (!RegOpenKeyExW( tz_key, info->TimeZoneKeyName, 0, KEY_READ, &key ))
+         {
+             RegLoadMUIStringW( key, L"MUI_Std", info->StandardName,
+                                sizeof(info->StandardName), NULL, 0, system_dir );
+@@ -5713,7 +5750,7 @@
+     HKEY key, dst_key = 0;
+     DWORD type, count, ret = ERROR_FILE_NOT_FOUND;
+ 
+-    if (RegOpenKeyExW( tz_key, info->TimeZoneKeyName, 0, KEY_ALL_ACCESS, &key )) return ret;
++    if (RegOpenKeyExW( tz_key, info->TimeZoneKeyName, 0, KEY_READ, &key )) return ret;
+ 
+     if (RegOpenKeyExW( key, L"Dynamic DST", 0, KEY_ALL_ACCESS, &dst_key )) goto done;
+     count = sizeof(DWORD);
+@@ -6330,7 +6367,7 @@
+         dynamic = &local_info;
+     }
+ 
+-    if ((ret = RegOpenKeyExW( tz_key, dynamic->TimeZoneKeyName, 0, KEY_ALL_ACCESS, &key ))) goto done;
++    if ((ret = RegOpenKeyExW( tz_key, dynamic->TimeZoneKeyName, 0, KEY_READ, &key ))) goto done;
+     if (RegLoadMUIStringW( key, L"MUI_Std", info->StandardName,
+                            sizeof(info->StandardName), NULL, 0, system_dir ))
+     {
+@@ -6419,7 +6456,7 @@
+  */
+ GEOID WINAPI DECLSPEC_HOTPATCH GetUserGeoID( GEOCLASS geoclass )
+ {
+-    GEOID ret = 39070;
++    GEOID ret = geoclass == GEOCLASS_NATION && user_locale->igeoid ? user_locale->igeoid : 39070;  /* RetroExtender: the language's, where nobody chose one */
+     const WCHAR *name;
+     WCHAR bufferW[40];
+     HKEY hkey;
+@@ -6436,7 +6473,7 @@
+         WARN("Unknown geoclass %ld\n", geoclass);
+         return GEOID_NOT_AVAILABLE;
+     }
+-    if (!RegOpenKeyExW( intl_key, L"Geo", 0, KEY_ALL_ACCESS, &hkey ))
++    if (!RegOpenKeyExW( intl_key, L"Geo", 0, KEY_READ, &hkey ))
+     {
+         DWORD count = sizeof(bufferW);
+         if (!RegQueryValueExW( hkey, name, NULL, NULL, (BYTE *)bufferW, &count ))
+@@ -7432,7 +7469,7 @@
+         SetLastError( ERROR_INVALID_PARAMETER );
+         return 0;
+     }
+-    if (!(status = RegOpenKeyExW( intl_key, L"Geo", 0, KEY_ALL_ACCESS, &key )))
++    if (!(status = RegOpenKeyExW( intl_key, L"Geo", 0, KEY_READ, &key )))
+     {
+         size = sizeof(buffer);
+         status = RegQueryValueExW( key, L"Name", NULL, NULL, (BYTE *)buffer, &size );

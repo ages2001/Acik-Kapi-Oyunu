@@ -82,6 +82,7 @@ int rexsh_sysclass(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st)
     }
     return 0;
 }
+BOOL WINAPI rex_GetSystemCpuSetInformation(PVOID b, ULONG n, PULONG ret, HANDLE h, ULONG fl);                      /* shimapi205.c */
 /* the form with a question in front (Windows 7) */
 REXAPI LONG WINAPI rex_NtQuerySystemInformationEx(int cls, PVOID in, ULONG nin, PVOID b, ULONG len, PULONG ret)
 {
@@ -93,18 +94,26 @@ REXAPI LONG WINAPI rex_NtQuerySystemInformationEx(int cls, PVOID in, ULONG nin, 
         if (nin < 4) return (LONG)0xC000000DL;
         st = st216(rex_GetLogicalProcessorInformationEx(*(int *)in, (BYTE *)b, &n)); if (ret) *ret = n; return st;
     case 73: if (nin < 2) return (LONG)0xC000000DL; if (*(USHORT *)in) return (LONG)0xC000000DL; st = st216(rex_GetLogicalProcessorInformation(b, &n)); if (ret) *ret = n; return st;       /* processor group 0 */
+    case 175: {                                           /* SystemCpuSetInformation: of the process given */
+        ULONG k = 0; if (nin != sizeof(HANDLE)) return (LONG)0xC000000DL;
+        if (!rex_GetSystemCpuSetInformation(b, len, &k, *(HANDLE *)in, 0)) { DWORD e = GetLastError(); if (ret) *ret = k; return e == ERROR_INSUFFICIENT_BUFFER ? SMALL_ : e == ERROR_NOACCESS ? (LONG)0xC0000005L : (LONG)0xC0000008L; }
+        if (ret) *ret = k; return 0; }
+    case 181: case 230:                                   /* SystemSupportedProcessorArchitectures: this one alone; runs in user and system mode, native, the process's */
+        if (nin != sizeof(HANDLE)) return (LONG)0xC000000DL;
+        if (ret) *ret = 8; if (len < 8) return SMALL_; if (!b) return (LONG)0xC0000005L;
+        ((DWORD *)b)[0] = (sizeof(void *) == 8 ? 0x8664UL : 0x014CUL) | 0xF0000UL; ((DWORD *)b)[1] = 0; return 0;
     }
     if (ret) *ret = 0;
     return CLS_;
 }
 
 /* ---- heaps -------------------------------------------------------------------------- */
-/* What a heap holds.  Windows NT 3.51 - 4.0 and 2000 have HeapWalk; NT 3.1 and
- * 3.5 have no function that lists a heap's blocks */
+/* What a heap holds, counted block by block (HeapWalk: the system's, on NT 3.1 shimapi67.c's) */
+BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e);
 typedef struct { DWORD cb; SIZE_T alloc, commit, reserve, maxres; } HS216;
 REXAPI BOOL WINAPI rex_HeapSummary(HANDLE h, DWORD fl, HS216 *s)
 {
-    typedef BOOL (WINAPI *P)(HANDLE, DWORD, HS216 *); K216(P, "HeapSummary"); typedef BOOL (WINAPI *W)(HANDLE, LPPROCESS_HEAP_ENTRY); W w = (W)rexl_proc("KERNEL32.DLL", "HeapWalk"); PROCESS_HEAP_ENTRY e; DWORD er;
+    typedef BOOL (WINAPI *P)(HANDLE, DWORD, HS216 *); K216(P, "HeapSummary"); typedef BOOL (WINAPI *W)(HANDLE, LPPROCESS_HEAP_ENTRY); W w = (W)rex_HeapWalk; PROCESS_HEAP_ENTRY e; DWORD er;
     if (f) return f(h, fl, s);
     if (!h || !s || s->cb < sizeof *s) return no216(ERROR_INVALID_PARAMETER);
     if (!w) return no216(ERROR_CALL_NOT_IMPLEMENTED);

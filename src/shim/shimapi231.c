@@ -48,10 +48,12 @@ typedef struct { ULONG len; HANDLE root; PVOID name; ULONG attr; PVOID sd; PVOID
 typedef struct { DWORD len; int level; BOOLEAN dyn, eff; } QOS231;
 /* NtDuplicateToken makes a token of either kind from the first Windows NT on;
  * ADVAPI32 of NT 3.x only has DuplicateToken, for tokens to impersonate with */
+DWORD rexsh_token_rights(DWORD acc);                                                 /* shimapi64.c */
 REXAPI BOOL WINAPI rex_DuplicateTokenEx(HANDLE t, DWORD acc, LPSECURITY_ATTRIBUTES sa, int level, int type, PHANDLE out)
 {
     typedef BOOL (WINAPI *P)(HANDLE, DWORD, LPSECURITY_ATTRIBUTES, int, int, PHANDLE); typedef LONG (WINAPI *PN)(HANDLE, ACCESS_MASK, OA231 *, BOOLEAN, int, PHANDLE);
     P f = (P)rexl_proc("ADVAPI32.DLL", "DuplicateTokenEx"); PN n; OA231 oa; QOS231 q; HANDLE h = NULL; LONG st;
+    acc = rexsh_token_rights(acc);
     if (f) return f(t, acc, sa, level, type, out);
     n = nine231() ? NULL : (PN)rexl_proc("NTDLL.DLL", "NtDuplicateToken"); if (!n) { if (out) *out = NULL; return no231(ERROR_CALL_NOT_IMPLEMENTED); }
     if (!out) return no231(ERROR_INVALID_PARAMETER);
