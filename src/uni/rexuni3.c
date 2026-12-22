@@ -32,6 +32,7 @@
 #include "rex.h"
 #include "uniface.h"
 
+#include "rexuser.h"
 #define U
 
 static FARPROC up(const char *dll, const char *fn)
@@ -329,7 +330,7 @@ U BOOL WINAPI rexu_GetVolumeInformationW(LPCWSTR r, LPWSTR vn, DWORD vns, LPDWOR
 U BOOL WINAPI rexu_GetUserNameW(LPWSTR w, LPDWORD n)
 {
     char a[256]; DWORD na = sizeof a;
-    if (!GetUserNameA(a, &na)) return FALSE;
+    if (!rexl_user_name(a, &na)) return FALSE;
     na = (DWORD)MultiByteToWideChar(CP_ACP, 0, a, -1, NULL, 0);
     if (!w || *n < na) { *n = na; SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
     aw(a, w, (int)*n); *n = na;

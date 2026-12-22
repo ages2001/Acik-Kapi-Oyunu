@@ -1197,16 +1197,13 @@ BOOL WINAPI rexb_CheckColorsInGamut(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (v
 BOOL WINAPI rexb_ColorCorrectPalette(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ColorCorrectPalette); return FALSE; }
 BOOL WINAPI rexb_ColorMatchToTarget(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ColorMatchToTarget); return FALSE; }
 PVOID WINAPI rexb_CreateColorSpaceA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CreateColorSpaceA); return NULL; }
-PVOID WINAPI rexb_CreateColorSpaceW(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CreateColorSpaceW); return NULL; }
 BOOL WINAPI rexb_DeleteColorSpace(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteColorSpace); return FALSE; }
 DWORD WINAPI rexb_EnumICMProfilesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_EnumICMProfilesA); return 0; }
-DWORD WINAPI rexb_EnumICMProfilesW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_EnumICMProfilesW); return 0; }
 BOOL WINAPI rexb_GdiTransparentBlt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; rexsh_ni((const void *)rexb_GdiTransparentBlt); return FALSE; }
 PVOID WINAPI rexb_GetColorSpace(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetColorSpace); return NULL; }
 DWORD WINAPI rexb_GetEnhMetaFilePixelFormat(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetEnhMetaFilePixelFormat); return 0; }
 BOOL WINAPI rexb_GetICMProfileA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetICMProfileA); return FALSE; }
 BOOL WINAPI rexb_GetLogColorSpaceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetLogColorSpaceA); return FALSE; }
-BOOL WINAPI rexb_GetLogColorSpaceW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetLogColorSpaceW); return FALSE; }
 BOOL WINAPI rexb_GetTextExtentExPointI(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_GetTextExtentExPointI); return FALSE; }
 BOOL WINAPI rexb_RemoveFontResourceExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RemoveFontResourceExA); return FALSE; }
 HRESULT WINAPI rexb_ScriptApplyDigitSubstitution(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -1246,9 +1243,7 @@ HRESULT WINAPI rexb_ScriptTextOut(void) { return (HRESULT)0x80004001L /* E_NOTIM
 HRESULT WINAPI rexb_ScriptXtoCP(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 PVOID WINAPI rexb_SetColorSpace(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetColorSpace); return NULL; }
 BOOL WINAPI rexb_SetICMProfileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetICMProfileA); return FALSE; }
-BOOL WINAPI rexb_SetICMProfileW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetICMProfileW); return FALSE; }
 BOOL WINAPI rexb_UpdateICMRegKeyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_UpdateICMRegKeyA); return FALSE; }
-BOOL WINAPI rexb_UpdateICMRegKeyW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_UpdateICMRegKeyW); return FALSE; }
 /* ---- gpedit.dll ---- */
 HRESULT WINAPI rexb_BrowseForGPO(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_CreateGPOLink(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -1524,7 +1519,6 @@ BOOL WINAPI rexb_CheckTokenCapability(DWORD a0, DWORD a1, DWORD a2) { (void)a0; 
 BOOL WINAPI rexb_CheckTokenMembershipEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_CheckTokenMembershipEx); return FALSE; }
 BOOLEAN WINAPI rexb_ClosePrivateNamespace(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ClosePrivateNamespace); return FALSE; }
 BOOL WINAPI rexb_CommConfigDialogA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CommConfigDialogA); return FALSE; }
-BOOL WINAPI rexb_CommConfigDialogW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_CommConfigDialogW); return FALSE; }
 BOOL WINAPI rexb_CopyFileTransactedA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CopyFileTransactedA); return FALSE; }
 BOOL WINAPI rexb_CopyFileTransactedW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_CopyFileTransactedW); return FALSE; }
 PVOID WINAPI rexb_CreateBoundaryDescriptorA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_CreateBoundaryDescriptorA); return NULL; }
@@ -1590,7 +1584,6 @@ DWORD WINAPI rexb_GetConsoleOriginalTitleA(DWORD a0, DWORD a1) { (void)a0; (void
 DWORD WINAPI rexb_GetConsoleOriginalTitleW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetConsoleOriginalTitleW); return 0; }
 BOOL WINAPI rexb_GetConsoleSelectionInfo(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetConsoleSelectionInfo); return FALSE; }
 BOOL WINAPI rexb_GetDefaultCommConfigA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetDefaultCommConfigA); return FALSE; }
-BOOL WINAPI rexb_GetDefaultCommConfigW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetDefaultCommConfigW); return FALSE; }
 BOOL WINAPI rexb_GetDevicePowerState(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetDevicePowerState); return FALSE; }
 DWORD WINAPI rexb_GetDurationFormat(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_GetDurationFormat); return 0; }
 DWORD WINAPI rexb_GetDurationFormatEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_GetDurationFormatEx); return 0; }
@@ -1648,7 +1641,6 @@ BOOL WINAPI rexb_SetConsoleHistoryInfo(DWORD a0) { (void)a0; rexsh_ni((const voi
 BOOL WINAPI rexb_SetConsoleNumberOfCommandsA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetConsoleNumberOfCommandsA); return FALSE; }
 BOOL WINAPI rexb_SetConsoleNumberOfCommandsW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetConsoleNumberOfCommandsW); return FALSE; }
 BOOL WINAPI rexb_SetDefaultCommConfigA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDefaultCommConfigA); return FALSE; }
-BOOL WINAPI rexb_SetDefaultCommConfigW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDefaultCommConfigW); return FALSE; }
 BOOL WINAPI rexb_SetFileAttributesTransactedA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetFileAttributesTransactedA); return FALSE; }
 BOOL WINAPI rexb_SetFileAttributesTransactedW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetFileAttributesTransactedW); return FALSE; }
 BOOL WINAPI rexb_SetFileBandwidthReservation(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SetFileBandwidthReservation); return FALSE; }
