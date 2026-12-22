@@ -15,6 +15,7 @@ extern "C" {
 
 /* Create an Explorer .lnk. iconpath may be NULL (uses target's own icon). */
 int  rex_desktop_dir(char *out, int cb);
+int  rex_programs_dir(char *out, int cb);      /* Start menu, Programs */
 int  rex_make_lnk(const char *lnkpath, const char *target, const char *args,
                   const char *workdir, const char *iconpath, int iconindex,
                   const char *description);

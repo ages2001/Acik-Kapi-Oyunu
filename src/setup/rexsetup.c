@@ -1541,7 +1541,7 @@ bind:
                 logline("PROGMAN", group);
             }
         } else {
-            /* Explorer: Desktop shortcut (app only) + Add/Remove entry */
+            /* Explorer: Desktop shortcut (app only), a folder in the Start menu, Add/Remove entry */
             char desktop[MAX_PATH], lnk[MAX_PATH], si[MAX_PATH]; int use_old_icons = 0;
             /* icons with 32-bit colour only are drawn from Windows XP on;
              * the systems before it show the generic icon for them
@@ -1559,6 +1559,27 @@ bind:
                 if (rex_make_lnk(lnk, appexe, *appargs ? appargs : NULL, instdir,
                                  si, 0, name))
                     logline("LNK", lnk);
+            }
+            {   /* Start menu, Programs: a folder with the three items of the
+                 * Program Manager group (the folder is logged first: the
+                 * uninstaller removes it when its items are gone) */
+                char prog[MAX_PATH], dir[MAX_PATH], tgt[MAX_PATH], par[MAX_PATH + 4], iu[MAX_PATH];
+                if (rex_programs_dir(prog, MAX_PATH) && lstrlenA(prog) + lstrlenA(group) + lstrlenA(scName) + 24 < MAX_PATH) {
+                    rex_path_join(prog, group, dir, MAX_PATH);
+                    if (CreateDirectoryA(dir, NULL) || GetLastError() == ERROR_ALREADY_EXISTS) logline("DIR", dir);
+                    wsprintfA(lnk, "%s\\%s.lnk", dir, scName);
+                    if (rex_make_lnk(lnk, appexe, *appargs ? appargs : NULL, instdir, si, 0, name)) logline("LNK", lnk);
+                    rex_path_join(instdir, "REXCFG.EXE", tgt, MAX_PATH);
+                    if (GetFileAttributesA(tgt) != 0xFFFFFFFFUL) {
+                        wsprintfA(par, "\"%s\"", profile);
+                        wsprintfA(lnk, "%s\\%.70s Compatibility.lnk", dir, scName);
+                        if (rex_make_lnk(lnk, tgt, rex_ini_get_bool(pkg, "Package", "CfgPick", 0) ? NULL : par, instdir, NULL, 0, "Compatibility settings")) logline("LNK", lnk);
+                    }
+                    if (use_old_icons) icon_for_progman(iconuni, iu); else rex_strlcpy(iu, iconuni, MAX_PATH);
+                    wsprintfA(par, "\"%s\"", logpath);
+                    wsprintfA(lnk, "%s\\Uninstall %.80s.lnk", dir, scName);
+                    if (rex_make_lnk(lnk, uninexe, par, instdir, iu, 0, "Removes the program and RetroExtender's files")) logline("LNK", lnk);
+                }
             }
             /* Add/Remove Programs */
             {

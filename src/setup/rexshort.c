@@ -74,7 +74,7 @@ int rex_make_lnk(const char *lnkpath, const char *target, const char *args,
  *   SHGetSpecialFolderLocation +  (Windows 95 / NT 4.0 RTM shell32)
  *     SHGetPathFromIDListA
  *   "Shell Folders\Desktop"       (registry, last resort)          */
-int rex_desktop_dir(char *out, int cb)
+static int shell_dir(int csidl, const char *reg, char *out)
 {
     typedef BOOL    (WINAPI *PFN_SGSFP)(HWND, LPSTR, int, BOOL);
     typedef HRESULT (WINAPI *PFN_SGSFL)(HWND, int, LPITEMIDLIST *);
@@ -89,10 +89,10 @@ int rex_desktop_dir(char *out, int cb)
         PFN_SGPFI p3 = (PFN_SGPFI)GetProcAddress(sh, "SHGetPathFromIDListA");
         PFN_SGM   p4 = (PFN_SGM)  GetProcAddress(sh, "SHGetMalloc");
         tmp[0] = 0;
-        if (p1 && p1(NULL, tmp, CSIDL_DESKTOPDIRECTORY, FALSE) && tmp[0]) ok = 1;
+        if (p1 && p1(NULL, tmp, csidl, FALSE) && tmp[0]) ok = 1;
         if (!ok && p2 && p3) {
             LPITEMIDLIST pidl = NULL;
-            if (SUCCEEDED(p2(NULL, CSIDL_DESKTOPDIRECTORY, &pidl)) && pidl) {
+            if (SUCCEEDED(p2(NULL, csidl, &pidl)) && pidl) {
                 if (p3(pidl, tmp) && tmp[0]) ok = 1;
                 if (p4) { LPMALLOC m = NULL;
                           if (SUCCEEDED(p4(&m)) && m) { m->lpVtbl->Free(m, pidl);
@@ -106,15 +106,16 @@ int rex_desktop_dir(char *out, int cb)
         if (RegOpenKeyExA(HKEY_CURRENT_USER,
               "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders",
               0, KEY_READ, &k) == ERROR_SUCCESS) {
-            if (RegQueryValueExA(k, "Desktop", NULL, &t, (LPBYTE)tmp, &n) == ERROR_SUCCESS
+            if (RegQueryValueExA(k, reg, NULL, &t, (LPBYTE)tmp, &n) == ERROR_SUCCESS
                 && t == REG_SZ && tmp[0]) ok = 1;
             RegCloseKey(k);
         }
     }
     if (ok) lstrcpyA(out, tmp);   /* callers pass MAX_PATH buffers */
-    (void)cb;
     return ok;
 }
+int rex_desktop_dir(char *out, int cb) { (void)cb; return shell_dir(CSIDL_DESKTOPDIRECTORY, "Desktop", out); }
+int rex_programs_dir(char *out, int cb) { (void)cb; return shell_dir(CSIDL_PROGRAMS, "Programs", out); }
 
 /* ======================================================================== */
 /*  Program Manager group via DDE (Win32s / NT 3.1 / 3.5x)                  */
