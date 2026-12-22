@@ -4727,14 +4727,6 @@ RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
 RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
 RtlReleaseResource                       rex_RtlReleaseResource
 # shimapi173.c: the Restart Manager
-RmStartSession                           rex_RmStartSession
-RmJoinSession                            rex_RmJoinSession
-RmEndSession                             rex_RmEndSession
-RmRegisterResources                      rex_RmRegisterResources
-RmGetList                                rex_RmGetList
-RmShutdown                               rex_RmShutdown
-RmRestart                                rex_RmRestart
-RmCancelCurrentTask                      rex_RmCancelCurrentTask
 RmAddFilter                              rex_RmAddFilter
 RmRemoveFilter                           rex_RmRemoveFilter
 RmGetFilterList                          rex_RmGetFilterList
@@ -8661,9 +8653,6 @@ RpcSsContextLockShared                           rexb_RpcSsContextLockShared
 RpcSsGetContextBinding                           rexb_RpcSsGetContextBinding
 RpcTestCancel                                    rexb_RpcTestCancel
 UuidCreateNil                                    rexb_UuidCreateNil
-RmAddFilter                                      rexb_RmAddFilter
-RmGetFilterList                                  rexb_RmGetFilterList
-RmRemoveFilter                                   rexb_RmRemoveFilter
 ChangeAccountPasswordA                           rexb_ChangeAccountPasswordA
 ChangeAccountPasswordW                           rexb_ChangeAccountPasswordW
 LsaRegisterPolicyChangeNotification              rexb_LsaRegisterPolicyChangeNotification
