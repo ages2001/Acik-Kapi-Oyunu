@@ -4029,6 +4029,11 @@ DwmModifyPreviousDxFrameDuration         rex_DwmModifyPreviousDxFrameDuration
 DwmSetDxFrameDuration                    rex_DwmSetDxFrameDuration
 DwmSetPresentParameters                  rex_DwmSetPresentParameters
 # shimapi208.c: 
+# shimapi262.c: the shell's namespace for NT 3.x
+SHBindToObject                           rex_SHBindToObject
+SHGetDataFromIDListA                     rex_SHGetDataFromIDListA
+SHGetDataFromIDListW                     rex_SHGetDataFromIDListW
+SHGetRealIDL                             rex_SHGetRealIDL
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA
@@ -6769,7 +6774,6 @@ SHAssocEnumHandlers                              rexb_SHAssocEnumHandlers
 SHAssocEnumHandlersForProtocolByApplication      rexb_SHAssocEnumHandlersForProtocolByApplication
 SHBindToFolderIDListParent                       rexb_SHBindToFolderIDListParent
 SHBindToFolderIDListParentEx                     rexb_SHBindToFolderIDListParentEx
-SHBindToObject                                   rexb_SHBindToObject
 SHCLSIDFromString                                rexb_SHCLSIDFromString
 SHCoCreateInstance                               rexb_SHCoCreateInstance
 SHCreateAssociationRegistration                  rexb_SHCreateAssociationRegistration
@@ -6801,8 +6805,6 @@ SHEvaluateSystemCommandTemplate                  rexb_SHEvaluateSystemCommandTem
 SHFindFiles                                      rexb_SHFindFiles
 SHFind_InitMenuPopup                             rexb_SHFind_InitMenuPopup
 SHGetAttributesFromDataObject                    rexb_SHGetAttributesFromDataObject
-SHGetDataFromIDListA                             rexb_SHGetDataFromIDListA
-SHGetDataFromIDListW                             rexb_SHGetDataFromIDListW
 SHGetDriveMedia                                  rexb_SHGetDriveMedia
 SHGetIDListFromObject                            rexb_SHGetIDListFromObject
 SHGetInstanceExplorer                            rexb_SHGetInstanceExplorer
@@ -6815,7 +6817,6 @@ SHGetNewLinkInfoA                                rexb_SHGetNewLinkInfoA
 SHGetNewLinkInfoW                                rexb_SHGetNewLinkInfoW
 SHGetPropertyStoreFromIDList                     rexb_SHGetPropertyStoreFromIDList
 SHGetPropertyStoreFromParsingName                rexb_SHGetPropertyStoreFromParsingName
-SHGetRealIDL                                     rexb_SHGetRealIDL
 SHGetSetFolderCustomSettings                     rexb_SHGetSetFolderCustomSettings
 SHGetTemporaryPropertyForItem                    rexb_SHGetTemporaryPropertyForItem
 SHGetUnreadMailCountW                            rexb_SHGetUnreadMailCountW

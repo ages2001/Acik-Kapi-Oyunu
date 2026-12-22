@@ -117,6 +117,8 @@ static DWORD attr50(const WCHAR *p)
 #define K50_ROOT   0
 #define K50_ITEM   1
 #define K50_DRIVES 2                                   /* "My Computer": no path */
+#define K50_NET    3                                   /* "Network", and what is in it: a provider, a domain, a server */
+#define K50_NETC   4                                   /* (the byte behind the kind: its RESOURCEDISPLAYTYPE_*) */
 
 static USHORT cb50(const BYTE *p) { return (USHORT)(p[0] | (p[1] << 8)); }
 
@@ -278,6 +280,16 @@ static UINT put50(BYTE *at, int kind, const WCHAR *name, int len)
     }
     return n;
 }
+static const WCHAR mycomp50[] = { 'M','y',' ','C','o','m','p','u','t','e','r',0 }, network50[] = { 'N','e','t','w','o','r','k',0 };
+/* a list of one item (shimapi262.c) */
+BYTE *rexsh_pidl_one(int kind, int sub, const WCHAR *name)
+{
+    int l = wlen50(name); BYTE *p;
+    if (l > 30000) return NULL;
+    p = alloc50(put50(NULL, kind, name, l) + 2);
+    if (p) { put50(p, kind, name, l); p[5] = (BYTE)sub; }
+    return p;
+}
 /* the root of a full path: "C:\" -> 3, "\\server\share\" -> its length */
 static int root50(const WCHAR *p)
 {
@@ -304,7 +316,8 @@ static BYTE *frompath50(const WCHAR *in)
     } else if (!GetFullPathNameW(in, MAX_PATH, full, &fp)) return NULL;
     r = root50(full);
     if (!r) return NULL;
-    /* sizes first */
+    /* sizes first; a drive is in My Computer, as in the shell */
+    if (full[1] == ':') need += put50(NULL, K50_DRIVES, mycomp50, 11);
     need += put50(NULL, K50_ROOT, full, r);
     for (k = start = r; ; k++)
         if (!full[k] || full[k] == '\\' || full[k] == '/') {
@@ -315,7 +328,8 @@ static BYTE *frompath50(const WCHAR *in)
     out = alloc50(need);
     if (!out) return NULL;
     if (full[r - 1] == '/') full[r - 1] = '\\';
-    at += put50(out, K50_ROOT, full, full[r - 1] == ':' ? r : r);
+    if (full[1] == ':') at += put50(out, K50_DRIVES, mycomp50, 11);
+    at += put50(out + at, K50_ROOT, full, r);
     for (k = start = r; ; k++)
         if (!full[k] || full[k] == '\\' || full[k] == '/') {
             if (k > start) at += put50(out + at, K50_ITEM, full + start, k - start);
@@ -332,9 +346,14 @@ static int topath50(const BYTE *p, WCHAR *out, int cap)
     if (!p) return 0;
     if (!cb50(p))                                      /* the desktop */
         return rex_SHGetFolderPathW(NULL, 0x10, NULL, 0, out) == S_OK;
+    while (cb50(p) >= 8 && p[2] == 'R' && p[3] == 'X' && (p[4] == K50_DRIVES || p[4] == K50_NET || p[4] == K50_NETC) && cb50(p + cb50(p))) p += cb50(p);     /* what the drive or the share is in */
+    if (cb50(p) >= 8 && p[2] == 'R' && p[3] == 'X' && p[4] == K50_ITEM) {      /* a file on the desktop */
+        if (rex_SHGetFolderPathW(NULL, 0x10, NULL, 0, out) != S_OK) return 0;
+        n = wlen50(out); first = 0;
+    }
     for (; cb50(p); p += cb50(p)) {
         const WCHAR *nm; int l;
-        if (cb50(p) < 8 || p[2] != 'R' || p[3] != 'X' || p[4] == K50_DRIVES) return 0;
+        if (cb50(p) < 8 || p[2] != 'R' || p[3] != 'X' || p[4] >= K50_DRIVES) return 0;
         nm = (const WCHAR *)(p + 6); l = wlen50(nm);
         if (!first && n && out[n - 1] != '\\') { if (n + 1 >= cap) return 0; out[n++] = '\\'; }
         if (n + l >= cap) return 0;
@@ -420,13 +439,8 @@ REXAPI HRESULT WINAPI rex_SHGetFolderLocation(HWND w, int csidl, HANDLE t, DWORD
     case 0x00:                                         /* CSIDL_DESKTOP: the empty list */
         *out = alloc50(2);
         return *out ? S_OK : E_OUTOFMEMORY;
-    case 0x11: {                                       /* CSIDL_DRIVES: My Computer */
-        static const WCHAR mc[] = { 'M','y',' ','C','o','m','p','u','t','e','r',0 };
-        UINT n = put50(NULL, K50_DRIVES, mc, 11);
-        *out = alloc50(n + 2);
-        if (!*out) return E_OUTOFMEMORY;
-        put50(*out, K50_DRIVES, mc, 11);
-        return S_OK; }
+    case 0x11: *out = rexsh_pidl_one(K50_DRIVES, 0, mycomp50); return *out ? S_OK : E_OUTOFMEMORY;      /* CSIDL_DRIVES: My Computer */
+    case 0x12: *out = rexsh_pidl_one(K50_NET, 0, network50); return *out ? S_OK : E_OUTOFMEMORY;        /* CSIDL_NETWORK */
     }
     hr = rex_SHGetFolderPathW(w, csidl, t, 0, path);
     if (hr != S_OK) return hr == S_FALSE ? E_FAIL : hr;
@@ -720,19 +734,21 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     }
     if (!in) return 0;
     if (fl & F50_PIDL) {
-        if (!topath50((const BYTE *)in, path, MAX_PATH)) {
-            const BYTE *p = (const BYTE *)in;          /* My Computer */
-            if (cb50(p) >= 8 && p[2] == 'R' && p[3] == 'X' && p[4] == K50_DRIVES) {
-                if (sfi && cb >= sizeof *sfi) {
-                    if (fl & F50_DISPNAME) wcpy50(sfi->szDisplayName, L"My Computer", MAX_PATH);
-                    if (fl & F50_TYPENAME) wcpy50(sfi->szTypeName, L"System Folder", 80);
-                    if (fl & F50_ATTRS) sfi->dwAttributes = 0xA0000000UL;   /* FOLDER | HASSUBFOLDER */
-                    if (fl & F50_ICON) sfi->hIcon = CopyIcon(stock50(I50_COMP, sm));
-                    sfi->iIcon = 0;
-                    if (fl & F50_SYSINDEX) { iladd50(sm, NULL); if (il50[sm]) sfi->iIcon = ilstock50[sm][I50_COMP]; return (DWORD_PTR)il50[sm]; }
-                }
-                return 1;
+        const BYTE *p = (const BYTE *)in; int res = !cb50(p) ? 11 : 0;       /* the desktop; My Computer, the network and what is in it */
+        if (!res) { p = rex_ILFindLastID(p); if (cb50(p) >= 8 && p[2] == 'R' && p[3] == 'X') res = p[4] == K50_DRIVES ? 10 : p[4] == K50_NET || (p[4] == K50_NETC && p[5] != 2) ? 13 : p[4] == K50_NETC ? 10 : 0; }
+        if (res) {
+            if (sfi && cb >= sizeof *sfi) {
+                if (fl & F50_DISPNAME) { const WCHAR *t = res == 11 ? L"Desktop" : (const WCHAR *)(p + 6); if (t[0] == '\\' && t[1] == '\\') t += 2; wcpy50(sfi->szDisplayName, t, MAX_PATH); }
+                if (fl & F50_TYPENAME) wcpy50(sfi->szTypeName, L"System Folder", 80);
+                if (fl & F50_ATTRS) sfi->dwAttributes = 0xB0000000UL;       /* FOLDER | HASSUBFOLDER | FILESYSANCESTOR */
+                if (fl & F50_ICON) sfi->hIcon = (HICON)rex_LoadImageA((HINSTANCE)GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)res, IMAGE_ICON, sm ? 16 : 32, sm ? 16 : 32, 0);
+                if (fl & F50_ICONLOC) { char mp[MAX_PATH]; sfi->szDisplayName[0] = 0; if (GetModuleFileNameA(GetModuleHandleA("REXSHIM.DLL"), mp, MAX_PATH)) a2w50(mp, sfi->szDisplayName, MAX_PATH); }
+                sfi->iIcon = fl & F50_ICONLOC ? res - 1 : 0;
             }
+            if (fl & F50_SYSINDEX) { HANDLE il = NULL; int i = rexsh_sys_icon(res, sm, &il); if (sfi && cb >= sizeof *sfi) sfi->iIcon = i < 0 ? 0 : i; return (DWORD_PTR)il; }
+            return 1;
+        }
+        if (!topath50((const BYTE *)in, path, MAX_PATH)) {
             return 0;
         }
     } else {
