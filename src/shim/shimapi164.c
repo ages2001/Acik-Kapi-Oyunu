@@ -33,6 +33,8 @@
 const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);               /* shimapi90.c */
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);
 void rexsh_lfn_gone(const WCHAR *p, int check);
+int rexsh_lfn_active(void);
+const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap);
 
 static FARPROC sys164(const char *dll, const char *fn)
 {
@@ -59,8 +61,32 @@ REXAPI HFILE WINAPI rex__lopen(LPCSTR f, int mode)
     typedef HFILE (WINAPI *P)(LPCSTR, int); P p = (P)sys164("KERNEL32.DLL", "_lopen"); char o[PL]; A1(x, f, 0);
     return p ? p((mode & 3) == OF_READ ? rexsh_orig_a(x, o) : x, mode) : HFILE_ERROR;
 }
-WRAP(HFILE, HFILE_ERROR, A1, _lcreat, (LPCSTR f, int attr), f, 1, "KERNEL32.DLL", (LPCSTR, int), (x, attr))
-WRAP(HFILE, HFILE_ERROR, A1, OpenFile, (LPCSTR f, LPOFSTRUCT o, UINT st), f, (st & OF_CREATE) != 0, "KERNEL32.DLL", (LPCSTR, LPOFSTRUCT, UINT), (x, o, st))
+static void gone164(const char *x)                                                       /* (made or deleted: the list of the long names; keeps the last error) */
+{ WCHAR w[PL]; if (rexsh_lfn_active() && x && MultiByteToWideChar(CP_ACP, 0, x, -1, w, PL)) rexsh_lfn_gone(w, 1); }
+REXAPI HFILE WINAPI rex__lcreat(LPCSTR f, int attr)
+{
+    typedef HFILE (WINAPI *P)(LPCSTR, int); P p = (P)sys164("KERNEL32.DLL", "_lcreat"); HFILE h; A1(x, f, 1);
+    h = p ? p(x, attr) : HFILE_ERROR;
+    if (h == HFILE_ERROR) gone164(x);
+    return h;
+}
+/* the path it notes down has the long names, where they fit */
+REXAPI HFILE WINAPI rex_OpenFile(LPCSTR f, LPOFSTRUCT o, UINT st)
+{
+    typedef HFILE (WINAPI *P)(LPCSTR, LPOFSTRUCT, UINT); P p = (P)sys164("KERNEL32.DLL", "OpenFile"); HFILE h; A1(x, f, (st & OF_CREATE) != 0);
+    if ((st & OF_REOPEN) && o) x = f = o->szPathName;                                    /* (the path in it counts then) */
+    if (x == f && (st & OF_REOPEN) && o) x = rexsh_lfn_a(f, xb, PL, 0);
+    if (x == xb && (st & OF_REOPEN) && o && lstrlenA(x) < OFS_MAXPATHNAME) lstrcpyA(o->szPathName, x);
+    h = p ? p(x, o, st) : HFILE_ERROR;
+    if ((st & OF_DELETE) ? h != HFILE_ERROR : (st & OF_CREATE) && h == HFILE_ERROR) gone164(x);
+    if (o && h != HFILE_ERROR && rexsh_lfn_active()) {
+        WCHAR w[PL], l[PL]; const WCHAR *r; char a[PL]; DWORD e = GetLastError();
+        if (MultiByteToWideChar(CP_OEMCP, 0, o->szPathName, -1, w, PL) && (r = rexsh_lfn_long(w, l, PL)) != w &&
+            WideCharToMultiByte(CP_OEMCP, 0, r, -1, a, PL, NULL, NULL) && lstrlenA(a) < OFS_MAXPATHNAME) lstrcpyA(o->szPathName, a);
+        SetLastError(e);
+    }
+    return h;
+}
 
 WRAP(BOOL, FALSE, W1, GetFileSecurityW, (LPCWSTR f, SECURITY_INFORMATION si, PSECURITY_DESCRIPTOR sd, DWORD n, LPDWORD need), f, 0, "ADVAPI32.DLL", (LPCWSTR, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, DWORD, LPDWORD), (x, si, sd, n, need))
 WRAP(BOOL, FALSE, A1, GetFileSecurityA, (LPCSTR f, SECURITY_INFORMATION si, PSECURITY_DESCRIPTOR sd, DWORD n, LPDWORD need), f, 0, "ADVAPI32.DLL", (LPCSTR, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, DWORD, LPDWORD), (x, si, sd, n, need))

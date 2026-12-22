@@ -127,6 +127,7 @@ REXAPI HRESULT WINAPI rex_GetAppContainerFolderPath(PCWSTR sid, PWSTR *path)
 }
 
 typedef struct { LARGE_INTEGER idle, kernel, user, dpc, intr; ULONG count; } P56;   /* SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION */
+LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, PULONG ret);      /* shimapi29.c */
 REXAPI BOOL WINAPI rex_GetSystemTimes(FILETIME *idle, FILETIME *kern, FILETIME *user)
 {
     typedef BOOL (WINAPI *P)(FILETIME *, FILETIME *, FILETIME *);
@@ -135,8 +136,8 @@ REXAPI BOOL WINAPI rex_GetSystemTimes(FILETIME *idle, FILETIME *kern, FILETIME *
     Q q; P56 buf[32]; ULONG got = 0, n, k; ULONGLONG ti = 0, tk = 0, tu = 0;
     if (h) return h(idle, kern, user);
     if (GetVersion() & 0x80000000UL) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
-    q = (Q)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQuerySystemInformation");
-    if (!q || q(8 /* SystemProcessorPerformanceInformation */, buf, sizeof buf, &got) < 0 || got < sizeof(LARGE_INTEGER) * 3) {
+    q = (Q)rex_NtQuerySystemInformation;                   /* (the class came with NT 3.5: shimapi216.c) */
+    if (!q || q(8 /* SystemProcessorPerformanceInformation */, buf, sizeof(P56) * 32, &got) < 0 || got < sizeof(LARGE_INTEGER) * 3) {
         SetLastError(ERROR_NOT_SUPPORTED); return FALSE;
     }
     /* NT 3.x returns the shorter form (idle, kernel, user): take its own record size */

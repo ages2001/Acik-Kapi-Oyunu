@@ -75,13 +75,3 @@ REXAPI PVOID WINAPI rex_EncodeSystemPointer(PVOID p) { ULONG_PTR v = (ULONG_PTR)
 REXAPI PVOID WINAPI rex_DecodeSystemPointer(PVOID p) { ULONG_PTR v = (ULONG_PTR)p; return (PVOID)(((v << 7) | (v >> (sizeof v * 8 - 7))) ^ COOKIE170); }
 
 /* ---- the time zone in a given year ---- */
-REXAPI BOOL WINAPI rex_GetTimeZoneInformationForYear(USHORT year, PVOID dyn, LPTIME_ZONE_INFORMATION tz)
-{
-    typedef BOOL (WINAPI *P)(USHORT, PVOID, LPTIME_ZONE_INFORMATION); static P f; static int seen; DWORD r;
-    if (!seen) { f = (P)k170("GetTimeZoneInformationForYear"); seen = 1; }
-    if (f) return f(year, dyn, tz);
-    if (!tz) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (dyn) { memcpy(tz, dyn, sizeof *tz); return TRUE; }   /* (a DYNAMIC_TIME_ZONE_INFORMATION begins as the older one) */
-    r = GetTimeZoneInformation(tz);
-    return r != 0xFFFFFFFFUL;
-}

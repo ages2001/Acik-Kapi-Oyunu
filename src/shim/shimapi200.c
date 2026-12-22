@@ -208,7 +208,7 @@ REXAPI BOOL WINAPI rex_QueryUnbiasedInterruptTime(PULONGLONG t)
     return TRUE;
 }
 REXAPI void WINAPI rex_QueryUnbiasedInterruptTimePrecise(PULONGLONG t) { *t = fine200(); }
-REXAPI BOOL WINAPI rex_RtlQueryUnbiasedInterruptTime(PULONGLONG t) { if (!t) return FALSE; *t = coarse200(); return TRUE; }
+REXAPI BOOL WINAPI rex_RtlQueryUnbiasedInterruptTime(PULONGLONG t) { if (!t) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } *t = coarse200(); return TRUE; }
 
 /* ---- overlapped results with a time limit (Windows 8) ------------------------------- */
 #define PEND200 0x103UL                                  /* STATUS_PENDING */

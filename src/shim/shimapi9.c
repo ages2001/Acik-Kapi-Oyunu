@@ -215,16 +215,6 @@ REXAPI BOOL WINAPI rex_EnumSystemLocalesEx(RX_LOCEX fn, DWORD flags, LPARAM lp, 
 }
 
 int rexsh_product_info(DWORD *type);       /* shimapi10.c: edition of the compatibility mode */
-REXAPI BOOL WINAPI rex_GetProductInfo(DWORD a, DWORD b, DWORD c, DWORD d, PDWORD type)
-{
-    DWORD t = 0;
-    (void)a; (void)b; (void)c; (void)d;
-    if (!type) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    rexsh_product_info(&t);       /* PRODUCT_UNDEFINED unless a mode names an edition */
-    *type = t;
-    return TRUE;
-}
-
 typedef struct { KAFFINITY Mask; WORD Group; WORD Reserved[3]; } RX_GROUP_AFFINITY;
 REXAPI BOOL WINAPI rex_GetThreadGroupAffinity(HANDLE t, RX_GROUP_AFFINITY *ga)
 {
@@ -255,27 +245,8 @@ REXAPI DWORD WINAPI rex_GetThreadId(HANDLE t)
 
 /* IsProcessInJob: shimapi40.c */
 
-DWORD rexps_module_name(HANDLE p, HMODULE m, WCHAR *buf, DWORD n, int base_only);       /* shimapi29.c */
-void  rexps_counts(DWORD *nproc, DWORD *nthr);
-REXAPI BOOL WINAPI rex_QueryFullProcessImageNameW(HANDLE p, DWORD flags, LPWSTR buf, PDWORD size)
-{
-    typedef DWORD (WINAPI *P)(HANDLE, HMODULE, LPWSTR, DWORD);
-    P f; DWORD n;
-    (void)flags;
-    if (!buf || !size || !*size) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (p == GetCurrentProcess() || p == (HANDLE)(LONG_PTR)-1)
-        n = GetModuleFileNameW(NULL, buf, *size);
-    else {
-        f = (P)proc9("PSAPI.DLL", "GetModuleFileNameExW");
-        n = f ? f(p, NULL, buf, *size) : rexps_module_name(p, NULL, buf, *size, 0);
-    }
-    if (!n) return FALSE;
-    if (n >= *size) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-    *size = n;
-    return TRUE;
-}
-
-
+/* QueryFullProcessImageNameW: shimapi222.c */
+void  rexps_counts(DWORD *nproc, DWORD *nthr);                                          /* shimapi29.c */
 /* QueryUnbiasedInterruptTime: shimapi200.c */
 REXAPI BOOL WINAPI rex_SetThreadStackGuarantee(PULONG sz)
 {
@@ -283,13 +254,6 @@ REXAPI BOOL WINAPI rex_SetThreadStackGuarantee(PULONG sz)
     return TRUE;
 }
 
-
-REXAPI void WINAPI rex_GetSystemTimePreciseAsFileTime(LPFILETIME ft)
-{
-    typedef void (WINAPI *P)(LPFILETIME);
-    P f = (P)proc9("KERNEL32.DLL", "GetSystemTimeAsFileTime");
-    if (f) f(ft); else now9(ft);
-}
 
 /* ======================================================================== */
 /*  ntdll                                                                   */
@@ -1339,16 +1303,6 @@ REXAPI int WINAPI rex_ResolveLocaleName(LPCWSTR name, LPWSTR out, int cch)
 /* GetUserPreferredUILanguages and the rest of the family: shimapi33.c */
 
 /* DYNAMIC_TIME_ZONE_INFORMATION = TIME_ZONE_INFORMATION + key name[128] + flag */
-REXAPI DWORD WINAPI rex_GetDynamicTimeZoneInformation(BYTE *d)
-{
-    DWORD r;
-    if (!d) { SetLastError(ERROR_INVALID_PARAMETER); return (DWORD)-1; }
-    memset(d, 0, sizeof(TIME_ZONE_INFORMATION) + 128 * sizeof(WCHAR) + 4);
-    r = GetTimeZoneInformation((LPTIME_ZONE_INFORMATION)d);
-    lstrcpynW((WCHAR *)(d + sizeof(TIME_ZONE_INFORMATION)), ((TIME_ZONE_INFORMATION *)d)->StandardName, 128);
-    return r;
-}
-
 /* GetLogicalProcessorInformation: shimapi97.c */
 
 REXAPI DWORD WINAPI rex_GetProcessIdOfThread(HANDLE t)

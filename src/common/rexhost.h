@@ -139,7 +139,7 @@ static int rexh_fback(const char *fn)
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
- * not fit into the system's 16-bit count before Windows 2000 (shimapi109.c) */
+ * not fit into the system's 16-bit count before Windows 2000 (shimapi214.c) */
 static int rexh_env(const char *fn)
 {
     DWORD v = GetVersion();
@@ -260,8 +260,8 @@ static int rexh_devpath(const char *fn)
         "CreateFileW", "CreateFileA", "CreateDirectoryW", "CreateDirectoryA", "CreateDirectoryExW", "RemoveDirectoryW",
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
-        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW",
-        "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+        "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetVolumeInformationA",
+        "GetDriveTypeW", "GetDriveTypeA", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */

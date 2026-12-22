@@ -55,16 +55,6 @@ REXAPI HWND WINAPI rex_GetConsoleWindow(void)
     return h ? h() : NULL;
 }
 
-REXAPI BOOL WINAPI rex_GetVolumeNameForVolumeMountPointW(LPCWSTR mp, LPWSTR out, DWORD cch)
-{
-    typedef BOOL (WINAPI *P)(LPCWSTR, LPWSTR, DWORD);
-    P h = (P)host15("KERNEL32.DLL", "GetVolumeNameForVolumeMountPointW");
-    if (h) return h(mp, out, cch);
-    if (out && cch) out[0] = 0;
-    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);   /* no volume GUID names before Windows 2000 */
-    return FALSE;
-}
-
 REXAPI BOOL WINAPI rex_CheckRemoteDebuggerPresent(HANDLE proc, PBOOL present)
 {
     typedef BOOL (WINAPI *P)(HANDLE, PBOOL);

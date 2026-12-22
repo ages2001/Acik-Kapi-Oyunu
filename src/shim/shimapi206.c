@@ -223,6 +223,7 @@ static LONG create9x206(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, ULON
 /* ---- NtCreateFile NtOpenFile NtDeleteFile -------------------------------------------- */
 typedef LONG (WINAPI *PCF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
 typedef LONG (WINAPI *POF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, ULONG, ULONG);
+static LONG attrs206(const OA206 *oa, BYTE *b, BYTE *s);
 REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, PLARGE_INTEGER alloc, ULONG attr, ULONG share,
                                     ULONG disp, ULONG op, PVOID ea, ULONG eal)
 {
@@ -233,6 +234,10 @@ REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB2
         oa = &o;
     }
     oa = fix206(oa, &x, disp != 1 && disp != 4);
+    if ((op & 0x1000 /* FILE_DELETE_ON_CLOSE */) && disp != 2 && LOBYTE(LOWORD(GetVersion())) < 4) {                      /* NT 3.1 deletes a read-only file so; later systems do not */
+        LARGE_INTEGER b[5];
+        if (attrs206(oa, (BYTE *)b, NULL) >= 0 && (*(DWORD *)&b[4] & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY)) == FILE_ATTRIBUTE_READONLY) { unfix206(&x); return (LONG)0xC0000121L; }   /* STATUS_CANNOT_DELETE */
+    }
     st = f(h, acc, oa, io, alloc, attr, share, disp, opts206(op), ea, eal);
     unfix206(&x);
     return st;
@@ -468,9 +473,11 @@ REXAPI LONG WINAPI rex_NtQueryKey(HANDLE k, int cls, PVOID out, ULONG len, PULON
 }
 
 /* ---- handles, reading, waiting: Windows 9x --------------------------------------------------- */
+void rexsh_mask_closed(HANDLE h);                                                    /* shimapi220.c */
 REXAPI LONG WINAPI rex_NtClose(HANDLE h)
 {
     typedef LONG (WINAPI *P)(HANDLE); P f = (P)nt206("NtClose");
+    rexsh_mask_closed(h);
     if (f) return f(h);
     return CloseHandle(h) ? S_OK206 : S_HANDLE206;
 }
@@ -515,10 +522,11 @@ static DWORD ms206(const LARGE_INTEGER *t)
     d = (-d + 9999) / 10000;
     return d >= 0x7FFFFFFF ? 0x7FFFFFFFUL : (DWORD)d;
 }
+void rexsh_apc_ready(void);                                                          /* shimapi217.c: calls queued for this thread on NT 3.x */
 REXAPI LONG WINAPI rex_NtDelayExecution(BOOLEAN alert, const LARGE_INTEGER *t)
 {
     typedef LONG (WINAPI *P)(BOOLEAN, const LARGE_INTEGER *); P f = (P)nt206("NtDelayExecution");
-    if (f) return f(alert, t);
+    if (f) { if (alert) rexsh_apc_ready(); return f(alert, t); }
     return SleepEx(ms206(t), alert) ? 0xC0 : S_OK206;                                /* STATUS_USER_APC */
 }
 

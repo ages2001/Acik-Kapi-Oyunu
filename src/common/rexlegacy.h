@@ -80,10 +80,11 @@ static void rexl_mark83(const char *path, const char *tag, char *out, int cap)
     out[dot + 1] = path[dot + 1] ? path[dot + 1] : '_';
     out[dot + 2] = tag[0]; out[dot + 3] = tag[1]; out[dot + 4] = 0;
 }
-static FARPROC rexl_proc(const char *dll, const char *fn)
+static FARPROC rexl_proc(const char *dll, const char *fn)       /* the last error stays what it was */
 {
-    HMODULE m = GetModuleHandleA(dll);
-    return m ? GetProcAddress(m, fn) : NULL;
+    DWORD e = GetLastError(); HMODULE m = GetModuleHandleA(dll); FARPROC f = m ? GetProcAddress(m, fn) : NULL;
+    SetLastError(e);
+    return f;
 }
 
 static void rexl_disable_thread_calls(HINSTANCE h)

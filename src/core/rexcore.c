@@ -213,7 +213,7 @@ static BOOL WINAPI my_GetVersionExA(LPOSVERSIONINFOA vi)
     BOOL r = FALSE; DWORD want;
     if (!vi) return FALSE;
     want = vi->dwOSVersionInfoSize;
-    if (want < sizeof(OSVERSIONINFOA)) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if (want != sizeof(OSVERSIONINFOA) && want != sizeof(OSVERSIONINFOA) + 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }   /* (no other size, as later systems have it) */
     if (p_GetVersionExA) r = p_GetVersionExA(vi);
     if (!r) {
         OSVERSIONINFOA a;
@@ -231,7 +231,7 @@ static BOOL WINAPI my_GetVersionExW(LPOSVERSIONINFOW vi)
     BOOL r = FALSE; DWORD want;
     if (!vi) return FALSE;
     want = vi->dwOSVersionInfoSize;
-    if (want < sizeof(OSVERSIONINFOW)) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    if (want != sizeof(OSVERSIONINFOW) && want != sizeof(OSVERSIONINFOW) + 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
     if (!(GetVersion() & 0x80000000UL) && p_GetVersionExW) r = p_GetVersionExW(vi);
     if (!r) {
         OSVERSIONINFOA a; int i;
@@ -3552,7 +3552,7 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
         else {
             unsigned off = 0; DWORD pair = 0;
             OUT7('+');
-            while (i < n && !plain7(s[i])) {
+            while (i < n && !plain7(s[i]) && s[i] != '+') {                        /* (a "+" ends it: "+-" outside) */
                 pair = (pair << 16) | s[i]; off += 16; i++;
                 while (off >= 6) { off -= 6; OUT7(B[(pair >> off) & 0x3F]); }
             }
@@ -3577,7 +3577,10 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_mb2w) return 0;
-    if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }           /* (NT 3.1: ERROR_INVALID_PARAMETER) */
+    if (fl & ~0xFUL) {                                                          /* (NT 3.1: ERROR_INVALID_PARAMETER) */
+        SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_mb2w(cp, 0, "a", 1, NULL, 0) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
+        return 0;
+    }
     {
         /* MB_ERR_INVALID_CHARS (8) arrived with NT 3.5 / 95: Windows NT 3.1
          * rejects any flag above 7 with ERROR_INVALID_PARAMETER, which the
@@ -3608,7 +3611,10 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_w2mb) return 0;
-    if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }         /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
+    if (fl & ~0x6F0UL) {                                                        /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
+        SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_w2mb(cp, 0, L"a", 1, NULL, 0, NULL, NULL) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
+        return 0;
+    }
     {
         /* WC_NO_BEST_FIT_CHARS (0x400, 98 / 2000) and WC_ERR_INVALID_CHARS
          * (0x80, Vista) are refused by older hosts: retry without them. */

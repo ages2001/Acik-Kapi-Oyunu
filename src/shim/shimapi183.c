@@ -544,9 +544,10 @@ static int start183(SK *k, OP *o, int snd, DWORD *n)          /* called with the
     if (n) *n = m;
     return e ? err183(e) : 0;
 }
+int rexsh_apc_own(void);                                    /* shimapi217.c: NT 3.x has REXSHIM's own */
 static int hasapc183(void)
 {
-    return GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC") != NULL ||
+    return rexsh_apc_own() || GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC") != NULL ||
            GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueueApcThread") != NULL;
 }
 int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov)            /* CancelIo, CancelIoEx: 1 = it is a socket and had something */

@@ -266,6 +266,13 @@ static void set_ldirs(const char *dstdir, const char *src)
     rex_dirname(src, g_ldir[1], MAX_PATH);
     rex_strlcpy(g_ldir[2], rex_stricmp(g_pdir, g_ldir[0]) && rex_stricmp(g_pdir, g_ldir[1]) ? g_pdir : "", MAX_PATH);
 }
+/* a DLL's name in a list of names (each with its NUL, an empty one at the end) */
+static int ldr_named(const char *list, const char *dll)
+{
+    const char *q;
+    for (q = list; q && *q; q += lstrlenA(q) + 1) if (!rex_stricmp(q, dll)) return 1;
+    return 0;
+}
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -339,14 +346,21 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
          * loads it at run time - "ole32.dll could not be found") */
 #define IN_ROSRT(n) (rosrt_file(rd, ri, n, rp), GetFileAttributesA(rp) != 0xFFFFFFFF)
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
-        for (d = 0; auto_redir && d < REX_MISSING_DLL_COUNT && nr < 124; d++)
-            /* a DLL the host lacks goes to REXSHIM - unless it is beside the
-             * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
-             * its msi imports sent to REXSHIM, which has a few of them) */
-            if (!rexh_has_dll(REX_MISSING_DLLS[d][0]) && !local_file(REX_MISSING_DLLS[d][0], uc)) {
-                if (IN_ROSRT(REX_MISSING_DLLS[d][0])) dk[ndk++] = REX_MISSING_DLLS[d][0];
-                ren[nr][0] = REX_MISSING_DLLS[d][0]; ren[nr][1] = REX_MISSING_DLLS[d][1]; nr++;
+        if (auto_redir) {
+            char *im = rexpe_import_dlls(src), *dl = rexpe_delay_dlls(src);       /* the DLLs this file names, at load and later */
+            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 100; d++) {
+                /* a DLL the host lacks goes to REXSHIM - unless it is beside the
+                 * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
+                 * its msi imports sent to REXSHIM, which has a few of them) */
+                const char *n = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][0] : REX_ABSENT_DLLS[d - REX_MISSING_DLL_COUNT];
+                if (!ldr_named(im, n) && !ldr_named(dl, n)) continue;
+                if (rexh_has_dll(n) || local_file(n, uc)) continue;
+                if (IN_ROSRT(n)) dk[ndk++] = n;
+                ren[nr][0] = n; ren[nr][1] = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][1] : "REXSHIM.DLL"; nr++;
+                if (d >= REX_MISSING_DLL_COUNT) ldr_trace("REXLDR: a later system's DLL, answered by REXSHIM", n, 0, 0);
             }
+            free(im); free(dl);
+        }
         for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 126; d++)
             if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
                 if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];

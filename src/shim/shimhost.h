@@ -22,7 +22,8 @@
 
 static FARPROC rexsh_gpa(HMODULE m, LPCSTR n)
 {
-    FARPROC p = (GetProcAddress)(m, n);
+    DWORD e = GetLastError(); FARPROC p = (GetProcAddress)(m, n);
+    if (!p) SetLastError(e);             /* a program sees no error of a question it did not ask (Wine's locale and sync tests: 127) */
     if (p && (GetVersion() & 0x80000000UL) && ((ULONG_PTR)n >> 16) != 0) {
         const BYTE *c = (const BYTE *)p; int L = lstrlenA(n);
         if (L && n[L - 1] != 'W' && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) return NULL;
