@@ -13,6 +13,7 @@ found on a real NT 3.1 installation (QEMU), with the tools in `tools/`.
 |------|-----|
 | **512 MB and more RAM** | The UNINTLDR boot loader (ages2001's patched Windows Server 2003 SP2 `NTLDR` 5.2.3790.3959 + its `NTDETECT.COM`) boots NT 3.1 with 1 GB in the test VM. NT 3.1's own `NTLDR` stays on the original disk. |
 | **SSE / SSE2 state** | NT 3.1 does not set CR4.OSFXSR, so SSE code faults. The **WINSIMD 1.3** runtime pack (`PACKS.INI`, `MinTier=NT31`) installs the WINSIMD driver. Validated in the Firefox run: after the restart REXTDRV reports `WSSVC yes` and `GuardFlags=0x3 (XMM guard ACTIVE)`. |
+| **Kernel memory for programs of many processes** | All processes of a user share one quota: with 512 MB of RAM 16 MB of paged and 7 MB of nonpaged pool. Chrome 159 with ten processes and 180 threads needs 4.6 and 6.3 MB beside the 1.6 and 2.7 MB of the system; past the limit calls fail with `STATUS_QUOTA_EXCEEDED` (*"The application failed to initialize properly (0xc0000044)"*). The values `PagedPoolQuota` and `NonPagedPoolQuota` (MB, 0: the system's choice) under `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management` raise it from the next start on; 64 and 32 were taken over as they are |
 | **More than 2 GB on one FAT volume** | FAT16 with clusters of 64 KB, at most 4095 MB. NT 3.1 starts from such a volume, CHKDSK finds nothing to complain about and copies compare equal (measured, build 528, 4090 MB). The setup of Office 2007 wants 1573 MB free on it; service packs and current programs unpack as much again. Each small file takes 64 KB. |
 
 ## Networking
@@ -76,6 +77,9 @@ such as Firefox open files by their long names (`mozavcodec.dll`,
 | `LoadLibraryEx` knows only the flag `DONT_RESOLVE_DLL_REFERENCES`. `LOAD_LIBRARY_AS_DATAFILE` is an ordinary load: imports are bound, `DllMain` runs. | REXCORE maps the file itself for such a load and hands out a module the resource functions take (`data_load_w`). |
 | An exception nobody handles ends the program with **exit code 128 and no message** when it happens on a thread before the program's own code, or in a program without a debugger entry: it goes to the subsystem process, which just ends it. | Nothing to repair; worth knowing when a program "vanishes": `ExitStatus` 0x80 in the dead process. |
 | **`CreateProcess` does not unquote** the first token of `lpCommandLine`. | REXSETUP, REXLDR and REXTDRV pass `lpApplicationName`. Program Manager items quote a path only when it contains a space. |
+| **TLS callbacks of a DLL loaded at run time run or do not run by chance.** `LdrpAllocateDataTableEntry` takes the entry from the heap without clearing it and never writes `TlsIndex` for such a DLL; when the block held something else than 0 there, the callbacks are called at the begin and end of every thread. | A prepared DLL shows the loader an empty list, REXCORE calls the real one, once (`rexpe_set_tlscb`). Test: `src/test/tlstest.c`, `tlsdll.c`. |
+| **The loader's lock is a kernel object** (`NtWaitForProcessMutant`), and `GetModuleHandle` and `GetProcAddress` wait for it. A program that holds a lock of its own and calls a REXSHIM function that looks something up, while another thread starts or ends and wants that lock, stands still for ever (Chrome's allocator, `DiscardVirtualMemory`). | REXSHIM looks each function up once (`src/shim/shimlook.c`). `src/test/stacks.c` shows what every thread of a running process waits for. |
+| **No image over 256 MB** (`SizeOfImage` above 10000000h: `STATUS_INVALID_IMAGE_FORMAT`, `MiVerifyImageHeader`). | A DLL with an address of its own loses its relocation table, when that is what is too much (`pe_slim`; Chrome 159: 259 MB). |
 | Export forwarding of the Universal CRT's API-set DLLs | Imports from `api-ms-win-crt-*` are bound directly to an app-local `ucrtbase.dll` (no forwarders involved). |
 
 ## Windows, dialogs and menus of later programs
@@ -116,6 +120,9 @@ them (they are in REXCORE's always-redirected set):
 
 | NT 3.1 behaviour | What REX does |
 |---|---|
+| **`QueryPerformanceCounter` goes back** now and then, by up to 15 ms: the timer chip has begun its next period before the tick is counted (453 of 1.25 million calls). Chrome ends a process for it. | `shimapi197.c`: nothing smaller is given out than before (NT 3.x, 4.0). Test: `src/test/qpctest.c`. |
+| **`DuplicateHandle` with rights the system does not know** (`PROCESS_QUERY_LIMITED_INFORMATION`, 1000h) succeeds and gives a handle without any rights; `OpenProcess` refuses the same, and today's `PROCESS_ALL_ACCESS`. | The older right that contains the new one is asked for (`shimapi222.c`). Test: `src/test/acctest.c`. |
+| **A section without a name does not keep to its access list**: a handle for reading can be made one for writing (all Windows before 8). Chromium's processes try it and end. | Such a section gets a name nobody knows (`shimapi96.c`). Test: `src/test/w8test.c`. |
 | `GetProcAddress` does not follow export forwarders. | REXCORE resolves the forwarder itself (up to four hops); a target the host lacks comes from REXSHIM. |
 | No `CP_UTF8` in `MultiByteToWideChar` / `WideCharToMultiByte`. Firefox showed an empty "Firefox" message box: XPCOM could not convert its own path. | REXCORE converts UTF-8 itself when the host refuses the code page. |
 | `CreateThread(..., lpThreadId = NULL)` writes through the NULL pointer (an access violation inside kernel32). | REXCORE passes a local variable. `STACK_SIZE_PARAM_IS_A_RESERVATION` is dropped before NT 5. |

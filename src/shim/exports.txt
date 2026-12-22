@@ -38,6 +38,7 @@ SetProcessDEPPolicy                      rex_SetProcessDEPPolicy
 GetCurrentProcessId                      rex_GetCurrentProcessId
 OpenProcess                              rex_OpenProcess
 TerminateProcess                         rex_TerminateProcess
+GetExitCodeProcess                       rex_GetExitCodeProcess
 GetWindowThreadProcessId                 rex_GetWindowThreadProcessId
 GetModuleHandleExA                       rex_GetModuleHandleExA
 GetLongPathNameA                         rex_GetLongPathNameA
@@ -5240,6 +5241,8 @@ IsWinEventHookInstalled                  rex_IsWinEventHookInstalled
 RegisterShellHookWindow                  rex_RegisterShellHookWindow
 # shimapi245.c: disks and drives as devices on the systems based on DOS
 SetFilePointer                           rex_SetFilePointer
+# shimapi197.c: a performance counter that never goes back
+QueryPerformanceCounter                  rex_QueryPerformanceCounter
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

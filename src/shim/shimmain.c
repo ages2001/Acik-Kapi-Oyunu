@@ -8,8 +8,8 @@
  * Windows 2000, makes the fonts of the package's REXFONTS folder available
  * while the program runs (shimapi27.c).
  *
- * Also here: how REXSHIM looks up the system's functions (rexsh_module,
- * rexsh_export, for shimhost.h).  GetModuleHandle and GetProcAddress take the
+ * Also here: how REXSHIM looks up the system's functions (rexsh_export,
+ * for shimlook.c).  GetModuleHandle and GetProcAddress take the
  * lock of the loader, on NT 3.x a kernel object for the whole process.  A
  * thread that begins has it while the DLLs hear of it, and waits there for
  * the locks of the C runtime - and a function REXSHIM stands in for may be
@@ -24,6 +24,7 @@
 #include "rexlegacy.h"
 #include "rexwide9.h"
 
+void rexsh_look_init(HINSTANCE self);  /* shimlook.c: the system's functions, looked up once */
 void rexsh_apt_init(void);   /* shimapi11.c: COM apartment slot */
 void rexsh_rng_init(void);   /* shimapi9.c: software random generator lock */
 void rexsh_fonts_attach(HINSTANCE self);   /* shimapi27.c: the package's REXFONTS folder */
@@ -44,19 +45,6 @@ static struct { const char *name; HMODULE h; } g_sys[] = { { "KERNEL32", 0 }, { 
 static const IMAGE_NT_HEADERS *head(const void *m) { return (const IMAGE_NT_HEADERS *)((const BYTE *)m + ((const IMAGE_DOS_HEADER *)m)->e_lfanew); }
 /* is this address in REXSHIM? */
 int rexsh_own_code(const void *p) { return (const BYTE *)p >= g_self0 && (const BYTE *)p < g_self1; }
-/* GetModuleHandleA */
-HMODULE rexsh_module(LPCSTR n)
-{
-    int i, k;
-    if (n) for (i = 0; i < NSYS; i++) {
-        const char *s = g_sys[i].name;
-        for (k = 0; s[k] && (n[k] == s[k] || (n[k] >= 'a' && n[k] <= 'z' && n[k] - 32 == s[k])); k++) ;
-        if (s[k] || (n[k] && !(n[k] == '.' && (n[k + 1] | 32) == 'd' && (n[k + 2] | 32) == 'l' && (n[k + 3] | 32) == 'l' && !n[k + 4]))) continue;
-        if (!g_sys[i].h) g_sys[i].h = GetModuleHandleA(n);
-        return g_sys[i].h;
-    }
-    return GetModuleHandleA(n);
-}
 /* GetProcAddress for those modules: *known is set when the answer holds (it
  * is not for another module, for an export that points on to another DLL, and
  * on Windows 9x, where KERNEL32 is asked itself) */
@@ -93,6 +81,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         g_self0 = (const BYTE *)inst; g_self1 = g_self0 + head(inst)->OptionalHeader.SizeOfImage;
+        { int i; for (i = 0; i < NSYS; i++) g_sys[i].h = GetModuleHandleA(g_sys[i].name); }
+        rexsh_look_init(inst);            /* first: where the system's functions are */
 #ifndef _WIN64
         rexw9_bind(inst);                 /* Windows 9x: working *W functions */
 #endif

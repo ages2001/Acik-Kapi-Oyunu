@@ -280,14 +280,10 @@ static int ldr_lacks(const char *dll, const char *fn, void *ctx)
  * ("REXLDR patched <file> a=<GetVersion> b=<subsystem max major.minor, lower rc, changed>") */
 static void ldr_trace(const char *what, const char *detail, DWORD a, DWORD b)
 {
-    char f[MAX_PATH], line[MAX_PATH + 160]; HANDLE h; DWORD w, e = GetLastError();
+    char f[MAX_PATH], line[MAX_PATH + 160]; DWORD e = GetLastError();
     if (!GetEnvironmentVariableA("REX_TRACE", f, MAX_PATH) || !f[0]) return;
-    h = CreateFileA(f, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) { SetLastError(e); return; }
-    SetFilePointer(h, 0, NULL, FILE_END);
     wsprintfA(line, "[%lu pid %lu] %s %s a=%08lx b=%08lx\r\n", GetTickCount(), GetCurrentProcessId(), what, detail ? detail : "", a, b);
-    WriteFile(h, line, (DWORD)lstrlenA(line), &w, NULL);
-    CloseHandle(h);
+    rexl_append(f, line);
     SetLastError(e);
 }
 static void prep_note(const char *what, const char *detail) { ldr_trace("REXLDR: the file will not load:", what, 0, 0); ldr_trace("REXLDR: ...", detail, 0, 0); }
@@ -495,7 +491,9 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             rexpe_set_delay_keep(NULL, 0);
             if (rc != REXPE_OK) return rc;
             if (np) {
-                int tr = rexpe_tls_entry(dst), th = 0;
+                int tr, th = 0;
+                rexpe_set_tlscb(tier == REX_TIER_NT31 || tier == REX_TIER_NT35);
+                tr = rexpe_tls_entry(dst);
                 if (tr == REXPE_OK && (GetVersion() & 0x80000000UL)) th = rexpe_tls_hide(dst);      /* Windows 95 loads no DLL with a TLS directory later */
                 ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, (DWORD)th);
             }

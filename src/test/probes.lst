@@ -90,3 +90,6 @@ dibhdr
 acctest
 w8test
 udtest
+tlstest
+qpctest
+stacks

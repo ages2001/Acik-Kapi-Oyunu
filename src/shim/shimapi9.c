@@ -256,8 +256,9 @@ void  rexps_counts(DWORD *nproc, DWORD *nthr);                                  
 /* ======================================================================== */
 REXAPI ULONG WINAPI rex_RtlGetLastWin32Error(void) { return GetLastError(); }
 REXAPI void WINAPI rex_RtlSetLastWin32Error(ULONG e) { SetLastError(e); }
+BOOL WINAPI rex_QueryPerformanceCounter(LARGE_INTEGER *c);            /* shimapi197.c: it never goes back */
 REXAPI BOOLEAN WINAPI rex_RtlQueryPerformanceCounter(LARGE_INTEGER *c)
-{ return (BOOLEAN)(QueryPerformanceCounter(c) ? 1 : 0); }
+{ return (BOOLEAN)(rex_QueryPerformanceCounter(c) ? 1 : 0); }
 REXAPI BOOLEAN WINAPI rex_RtlQueryPerformanceFrequency(LARGE_INTEGER *f)
 { return (BOOLEAN)(QueryPerformanceFrequency(f) ? 1 : 0); }
 

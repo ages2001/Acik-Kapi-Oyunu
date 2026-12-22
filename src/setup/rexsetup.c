@@ -898,6 +898,7 @@ static void patch_image(const char *file)
             SetFileAttributesA(file, FILE_ATTRIBUTE_NORMAL);
             DeleteFileA(file); if (!MoveFileA(tmp, file)) DeleteFileA(tmp);
             g_npatched++;
+            rexpe_set_tlscb(!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4);          /* (NT 3.1 calls some DLLs' TLS callbacks itself, some not) */
             if (tls && rexpe_tls_entry(file) == REXPE_OK) {
                 if (GetVersion() & 0x80000000UL) rexpe_tls_hide(file);          /* Windows 95 loads no DLL with a TLS directory later */
                 logline("TLSENTRY", base_name(file));

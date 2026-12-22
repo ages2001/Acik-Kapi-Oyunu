@@ -223,13 +223,22 @@ REXAPI DWORD WINAPI rex_GetCurrentProcessId(void) { return rexpid_flip(GetCurren
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 REXAPI BOOL WINAPI rex_TerminateProcess(HANDLE h, UINT code)
 {
-    BOOL r = TerminateProcess(h, code); DWORD e = GetLastError();
+    BOOL r; DWORD e;
+    rexsh_trace("TerminateProcess", h == GetCurrentProcess() ? "(itself)" : "", rexsh_real_pid(h), code);
+    r = TerminateProcess(h, code); e = GetLastError();
     if (!(GetVersion() & 0x80000000UL)) return r;
     if (h == GetCurrentProcess() || (h && rexsh_real_pid(h) == GetCurrentProcessId())) {
         rexsh_trace("TerminateProcess of itself returned", "", (DWORD)r, e);
         ExitProcess(code);
     }
     SetLastError(e);
+    return r;
+}
+/* (for REX_TRACE: which process ended, and how - the first question with every program of several processes) */
+REXAPI BOOL WINAPI rex_GetExitCodeProcess(HANDLE h, LPDWORD code)
+{
+    BOOL r = GetExitCodeProcess(h, code);
+    if (r && code && *code != STILL_ACTIVE) { DWORD e = GetLastError(); rexsh_trace("a process has ended, its exit code", "", rexsh_real_pid(h), *code); SetLastError(e); }
     return r;
 }
 REXAPI DWORD WINAPI rex_GetWindowThreadProcessId(HWND w, LPDWORD pid)

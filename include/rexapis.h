@@ -496,7 +496,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 24c: the access-control helpers of NT 4.0 on NT 3.x and 9x (the W / handle forms: above) */
     "SetEntriesInAclA", "GetExplicitEntriesFromAclA", "GetExplicitEntriesFromAclW", "GetNamedSecurityInfoA", "SetNamedSecurityInfoA",
     /* process ids as on Windows NT, for Windows 9x (src/common/rexpid.h) */
-    "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "TerminateProcess",
+    "GetCurrentProcessId", "OpenProcess", "GetWindowThreadProcessId", "TerminateProcess", "GetExitCodeProcess",
     "CryptDuplicateHash",
     /* batch 10: USERENV profile folders */
     "GetUserProfileDirectoryA", "GetUserProfileDirectoryW", "GetProfilesDirectoryA", "GetProfilesDirectoryW",
@@ -1068,6 +1068,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DeregisterShellHookWindow", "IsWinEventHookInstalled", "RegisterShellHookWindow",
     /* batch 245: disks and drives as devices on the systems based on DOS */
     "SetFilePointer",
+    /* batch 197: a performance counter that never goes back */
+    "QueryPerformanceCounter",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

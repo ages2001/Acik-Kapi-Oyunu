@@ -893,11 +893,26 @@ BOOL rexps_memory_info(HANDLE p, DWORD *pmc, DWORD cb)
         if (!total) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
         vm[3] = vm[4] = vm[9] = vm[10] = total;
     }
-    memset(pmc, 0, cb < 44 ? 40 : 44);
-    pmc[0] = cb < 44 ? 40 : 44;
+    memset(pmc, 0, cb < 44 ? 40 : cb < 56 ? 44 : 56);
+    pmc[0] = cb < 44 ? 40 : cb < 56 ? 44 : 56;
     pmc[1] = vm[2];
     memcpy(pmc + 2, vm + 3, 8 * sizeof(DWORD));
     if (cb >= 44) pmc[10] = vm[9];                      /* PrivateUsage: what the process has committed */
+    if (cb >= 56) pmc[11] = vm[4] < vm[9] ? vm[4] : vm[9];      /* PrivateWorkingSetSize (Windows 10): not counted here - no more than either */
+    return TRUE;
+}
+/* The same from the system's PSAPI, for programs that ask with a structure it
+ * does not know: PrivateUsage came with XP SP2 (2000 and XP before that refuse
+ * the larger structure - Chromium's way for Windows 2000 asks for the short
+ * one there), PrivateWorkingSetSize and SharedCommitUsage with Windows 10. */
+BOOL rexps_memory_asked(BOOL (WINAPI *f)(HANDLE, PVOID, DWORD), HANDLE p, DWORD *pmc, DWORD cb)
+{
+    const DWORD old = 8 + 8 * (DWORD)sizeof(SIZE_T); SIZE_T *v = (SIZE_T *)(pmc + 2);
+    if (!pmc || cb <= old) return f(p, pmc, cb);
+    memset((BYTE *)pmc + old, 0, cb - old);
+    if (!f(p, pmc, cb) && !f(p, pmc, old)) return FALSE;
+    if (cb >= old + sizeof(SIZE_T) && !v[8]) v[8] = v[6];                                /* PagefileUsage: the same number */
+    if (cb >= old + 2 * sizeof(SIZE_T) && !v[9]) v[9] = v[1] < v[8] ? v[1] : v[8];
     return TRUE;
 }
 /* "C:\dir\file" as the device path PSAPI gives ("\Device\Harddisk0\Partition1\dir\file");

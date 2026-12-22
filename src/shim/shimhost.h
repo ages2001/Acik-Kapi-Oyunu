@@ -20,39 +20,9 @@
 
 #include <windows.h>
 
-/* shimmain.c: the modules REXSHIM is linked to, without the loader's lock */
-HMODULE rexsh_module(LPCSTR n);
-FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known);
-int rexsh_own_code(const void *p);
-#define GetModuleHandleA rexsh_module
-static FARPROC rexsh_gpa(HMODULE m, LPCSTR n)
-{
-    int known; DWORD e = GetLastError(); FARPROC p = rexsh_export(m, n, &known);
-    if (!known) { p = (GetProcAddress)(m, n); if (!p) SetLastError(e); }     /* a program sees no error of a question it did not ask (Wine's locale and sync tests: 127) */
-    if ((GetVersion() & 0x80000000UL) && ((ULONG_PTR)n >> 16) != 0) {
-        const BYTE *c = (const BYTE *)p; int L = lstrlenA(n), stub = p && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
-        if (L && n[L - 1] != 'W') { if (stub) return NULL; }
-        else if (L && (stub || !p)) {                                /* REXUNI's, as in REXSHIM's own import table (rexwide9.h) */
-            HMODULE u = GetModuleHandleA("REXUNI.DLL"); FARPROC q = u && u != m ? (GetProcAddress)(u, n) : NULL;
-            if (q) return q;
-            SetLastError(e);
-        }
-    }
-    /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions
-     * as stubs: "push 3 / push 78h / call [SetLastErrorEx]" and a failure
-     * value (SHFileOperation, SHGetSpecialFolderLocation, SHGetFileInfo,
-     * ShellExecuteEx, Shell_NotifyIcon, ...; measured with SFTEST and by
-     * disassembly).  Such an export is not the function. */
-    if (p && !(GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)p;
-        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) return NULL;
-    }
-    /* REXSHIM's own function: on NT 3.x REXCORE adds REXSHIM's functions to
-     * the export tables of the system DLLs (programs that read export tables
-     * themselves find them there), so a "does the system have it" lookup can
-     * come back to REXSHIM - that is the system not having it */
-    return p && rexsh_own_code((const void *)p) ? NULL : p;
-}
+/* (shimlook.c, where each answer for a DLL that stays is kept) */
+#undef GetProcAddress
+FARPROC rexsh_gpa(HMODULE m, LPCSTR n);
 #define GetProcAddress rexsh_gpa
 
 /* LoadLibraryA inside REXSHIM ("the system's COMCTL32"): a ReactOS DLL put
