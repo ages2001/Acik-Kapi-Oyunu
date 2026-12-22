@@ -43,6 +43,7 @@ static void destroy(RXOBJ *o)
         break; }
     case RXO_VB: case RXO_IB: rx_free(((RXBUF *)o)->p); break;
     case RXO_DECL: rx_free(((RXDECL *)o)->e); break;
+    case RXO_VS: case RXO_PS: rx_sh_free((RXSH *)o); break;
     case RXO_SBLK: state_free(&((RXSBLK *)o)->s); break;
     case RXO_SWAP: for (i = 0; i < 4; i++) rx_bind((RXOBJ **)&((RXSWAP *)o)->bb[i], NULL); break;
     default: break;
@@ -590,6 +591,61 @@ HRESULT rx_dev_reset(RXDEV *d, D3DPRESENT_PARAMETERS *p, const void *svt)
     if (d->rec) { RXSBLK *b = d->rec; d->rec = NULL; rx_release(b); }
     return targets(d, svt);
 }
+/* ---- what the two front ends (d3d8.c, d3d9.c) have in common ------------------------ */
+HRESULT rx_front(RXDEV *d, RXSURF *s)        /* the picture on the screen, as a program would photograph it */
+{
+    RXIMG a, b; RECT r; POINT p = { 0, 0 };
+    if (!s || s->l->fmt != RXF_A8R8G8B8 || s->pool != D3DPOOL_SYSTEMMEM) return D3DERR_INVALIDCALL;
+    a.bits = s->l->bits; a.pitch = s->l->pitch; a.w = s->l->w; a.h = s->l->h; a.fmt = RXF_X8R8G8B8; a.pal = NULL;
+    b.bits = d->sw->bb[0]->l->bits; b.pitch = d->sw->bb[0]->l->pitch; b.w = d->sw->w; b.h = d->sw->h; b.fmt = d->sw->fmt; b.pal = NULL;
+    if (d->sw->full) return rx_copy(&a, NULL, &b, NULL, RX_FLT_POINT) ? D3D_OK : D3DERR_INVALIDCALL;
+    rx_fill(&a, NULL, 0xFF000000UL); GetClientRect(d->sw->wnd, &r); ClientToScreen(d->sw->wnd, &p); OffsetRect(&r, p.x, p.y);        /* (the window's part of it) */
+    rx_copy(&a, &r, &b, NULL, RX_FLT_LINEAR);
+    return D3D_OK;
+}
+void rx_setgamma(RXDEV *d, const D3DGAMMARAMP *g)
+{
+    int i, same = 1;
+    if (!g) return;
+    for (i = 0; i < 256; i++) if ((g->red[i] >> 8) != i || (g->green[i] >> 8) != i || (g->blue[i] >> 8) != i) same = 0;
+    if (same) { rx_free(d->gamma); d->gamma = NULL; return; }
+    if (!d->gamma) d->gamma = (D3DGAMMARAMP *)rx_alloc(sizeof *g);
+    if (d->gamma) *d->gamma = *g;
+}
+HRESULT rx_validate(RXDEV *d)                    /* are the texture stages something that can be drawn? */
+{
+    int i;
+    if (d->s.ps) return D3D_OK;
+    for (i = 0; i < 8 && d->s.tss[i][D3DTSS_COLOROP] > 1; i++) {
+        DWORD a = d->s.tss[i][D3DTSS_COLOROP], b = d->s.tss[i][D3DTSS_ALPHAOP];
+        if (a == 17 || a == 22 || a == 23 || a > 26) return D3DERR_UNSUPPORTEDCOLOROPERATION;
+        if (b == 17 || b == 22 || b == 23 || b > 26) return D3DERR_UNSUPPORTEDALPHAOPERATION;
+    }
+    return D3D_OK;
+}
+HRESULT rx_setpal(RXDEV *d, UINT n, const PALETTEENTRY *e)
+{
+    if (!e || n >= 64) return D3DERR_INVALIDCALL;
+    if (!d->pals[n]) d->pals[n] = (PALETTEENTRY *)rx_alloc(1024);
+    if (!d->pals[n]) return E_OUTOFMEMORY;
+    memcpy(d->pals[n], e, 1024); if ((int)n == d->curpal) rx_palette(d, n);
+    return D3D_OK;
+}
+HRESULT rx_fvf(RXDEV *d, DWORD f, const void *vt)  /* a vertex format as the vertex declaration */
+{
+    D3DVERTEXELEMENT9 e[24]; int n; RXDECL *v; RXSTATE *s = ST;
+    if (s->decl && s->fvf == f && s->decl->fvf == f) { MARK(decl); return D3D_OK; }
+    n = rx_fvf_decl(f, e); if (!n) return D3DERR_INVALIDCALL;
+    v = rx_decl(d, e, n, f, vt); if (!v) return E_OUTOFMEMORY;
+    rx_bind((RXOBJ **)&s->decl, &v->o); s->fvf = f; MARK(decl); rx_release(v);
+    return D3D_OK;
+}
+void rx_state8(RXDEV *d)                         /* what Direct3D 8 begins with: filters and addressing among the texture stage states */
+{
+    int i;
+    for (i = 0; i < 8; i++) { DWORD *t = d->s.tss[i]; t[13] = t[14] = t[16] = t[17] = t[21] = t[25] = 1; }
+}
+
 static void rx_dev_free(RXDEV *d)
 {
     int i;
