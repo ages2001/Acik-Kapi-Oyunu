@@ -488,6 +488,7 @@ static HRESULT WINAPI n_Initialize(FACE *me, HINSTANCE i, DWORD v) { DIO *di = D
 static HRESULT WINAPI n_FindDevice(FACE *me, const GUID *g, void *n, GUID *o) { (void)me; (void)g; (void)n; (void)o; return DIERR_DEVICENOTREG; }
 static HRESULT WINAPI n_No5(FACE *me, void *a, void *b, void *c, void *e, DWORD f) { (void)me; (void)a; (void)b; (void)c; (void)e; (void)f; return DIERR_UNSUPPORTED; }
 static const void *const n_vt[] = { V(n_QI), V(n_AddRef), V(n_Release), V(n_CreateDevice), V(n_EnumDevices), V(n_GetDeviceStatus), V(n_RunControlPanel), V(n_Initialize), V(n_FindDevice), V(n_CreateDeviceEx) };
+const RXTAB rx_tabs_di[] = { RXTAB_OF(n_vt, "IDirectInput7A"), RXTAB_OF(v_vt, "IDirectInputDevice8A"), { NULL, 0, NULL } };
 static const void *const n_vt8[] = { V(n_QI), V(n_AddRef), V(n_Release), V(n_CreateDevice), V(n_EnumDevices), V(n_GetDeviceStatus), V(n_RunControlPanel), V(n_Initialize), V(n_FindDevice), V(n_No5) /* EnumDevicesBySemantics */, V(v_No4) /* ConfigureDevices */ };
 
 static HRESULT make(int v8, DWORD v, int wide, const GUID *i, void **o)
