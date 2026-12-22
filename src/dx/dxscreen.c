@@ -35,6 +35,7 @@ static struct {
     BYTE *pat;                                   /* [4096][16]: 4 bpp */
     HPALETTE hp; DWORD key[256]; int nkey; BYTE map[256]; int mapped;
     DWORD *prev; int prevok; HWND prevw; DWORD whole;         /* the picture that buf holds; when all of it was last put on the screen */
+    int px, py; UINT_PTR later;                  /* where; a timer for the rest is running */
 } S;
 static CRITICAL_SECTION g_cs; static LONG g_csi;
 static void lock(void) { rexl_cs_once(&g_csi, &g_cs); EnterCriticalSection(&g_cs); }
@@ -195,6 +196,17 @@ static void put(const DWORD *s, BYTE *d, int n, int y)
     }
 }
 /* source rows src of im into dst (client pixels) of the window, scaled when the sizes differ */
+/* the whole picture once more, some time after frames of which only a part
+ * went to the screen: the window may have been covered meanwhile */
+static void CALLBACK whole_later(HWND w, UINT m, UINT_PTR id, DWORD t)
+{
+    HDC dc; (void)m; (void)t;
+    KillTimer(w, id);
+    lock();
+    S.later = 0;
+    if (w == S.prevw && S.prevok && S.bm && (dc = GetDC(w)) != NULL) { BitBlt(dc, S.px, S.py, S.bw, S.bh, S.mdc, 0, 0, SRCCOPY); ReleaseDC(w, dc); S.whole = GetTickCount(); }
+    unlock();
+}
 void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags)
 {
     RECT s, d, cl; HDC dc; int x0, x1, y0, y1, n, y, dw, dh, sw, sh, plain, raw8, whole; DWORD *row, *r2, *big = NULL; int have = -1;
@@ -218,8 +230,8 @@ void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD fl
     row = (DWORD *)rx_alloc((RX_MAX(im->w, n) * 2 + 8) * 4); if (!row) goto out;
     r2 = row + RX_MAX(im->w, n) + 4;
     /* only the pixels that differ from the last picture are converted, and only
-     * that part is copied to the screen - all of it four times a second and
-     * when nothing differs (the window may have been covered meanwhile) */
+     * that part is copied to the screen - all of it four times a second, by a
+     * timer when no more frames come (the window may have been covered) */
     cmp = plain && !raw8 && S.bytes < 3 && (im->fmt == RXF_X8R8G8B8 || im->fmt == RXF_A8R8G8B8);
     if (cmp && !S.prev) S.prev = (DWORD *)rx_alloc((DWORD)n * (y1 - y0) * 4);
     if (!S.prev) cmp = 0;
@@ -271,13 +283,14 @@ void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD fl
     }
     rx_free(row); rx_free(big);
     now = GetTickCount();
-    if (!cmp || !S.prevok || cx1 <= cx0 || now - S.whole > 250) {
-        if (!cmp || cx1 > cx0) SetBitmapBits(S.bm, (DWORD)S.rowb * (y1 - y0), S.buf);
-        BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY); S.whole = now;
-    } else {
-        SetBitmapBits(S.bm, (DWORD)S.rowb * (cy1 - y0), S.buf);
-        BitBlt(dc, x0 + cx0, cy0, cx1 - cx0, cy1 - cy0, S.mdc, cx0, cy0 - y0, SRCCOPY);
+    if (!cmp) SetBitmapBits(S.bm, (DWORD)S.rowb * (y1 - y0), S.buf);
+    else if (cx1 > cx0) SetBitmapBits(S.bm, (DWORD)S.rowb * (cy1 - y0), S.buf);
+    if (!cmp || !S.prevok || S.bpp == 8 || now - S.whole > 250 || S.px != x0 || S.py != y0) { BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY); S.whole = now; }
+    else {
+        if (cx1 > cx0) BitBlt(dc, x0 + cx0, cy0, cx1 - cx0, cy1 - cy0, S.mdc, cx0, cy0 - y0, SRCCOPY);
+        if (!S.later && w) S.later = SetTimer(w, 0x5244, 250, (TIMERPROC)whole_later);
     }
+    S.px = x0; S.py = y0;
     S.prevok = cmp;
     if ((flags & RXS_STRETCH) && w) {                          /* what the picture leaves of the window: black */
         if (y0 > cl.top) PatBlt(dc, 0, 0, cl.right, y0, BLACKNESS);
