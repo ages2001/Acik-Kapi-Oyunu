@@ -64,7 +64,7 @@ static void lls_onpath(const WCHAR *w)
 }
 /* name: as asked for, *fl: the flags, on return without those of the search.
  * 0: load it as it is; 1: out is the file; 2: it is in none of the folders; 3: flags that do not go together */
-static int lls_find(const char *name, DWORD *fl, char *out)
+static int lls_find(const char *name, DWORD *fl, char *out, DWORD *eff)                /* *eff: with the default ones, where the call named none */
 {
     DWORD def, f = *fl; WCHAR *w, *p, *q; char d[MAX_PATH]; int r = 2, n, k, dir = has_dir_a(name), whole, own = 0, e = (int)GetLastError();
     if (ll_flags(LLS_SYS, 0) == LLS_SYS) return 0;                                    /* this loader knows them */
@@ -75,6 +75,7 @@ static int lls_find(const char *name, DWORD *fl, char *out)
     if (!(f & LLS_ALL) && def) f |= def | (f & 8 ? LLS_DIR : 0);
     whole = name[0] == '\\' || name[0] == '/' || (name[0] && name[1] == ':' && (name[2] == '\\' || name[2] == '/'));
     if ((f & LLS_DIR) && !whole) { HeapFree(GetProcessHeap(), 0, w); return 3; }
+    *eff = f;
     *fl = (f & ~LLS_ALL) | (f & LLS_DIR ? 8 : 0);                                      /* LOAD_WITH_ALTERED_SEARCH_PATH */
     if (f & (LLS_USER | LLS_DEF)) lls_onpath(w);
     else if (!(f & LLS_ALL)) { n = lls_dirs(&def, w, 4096, 1); own = 1; if (n) lls_onpath(w); }

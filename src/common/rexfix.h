@@ -53,6 +53,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "NtQueryDirectoryFile", FX_ALLNT }, { "NtQueryInformationFile", FX_ALLNT },
     /* access rights of Windows Vista (shimapi222.c) */
     { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT }, { "DebugActiveProcess", FX_ALLNT },
+    /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
+    { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* a missing variable is no error, an empty value removes the variable (shimapi221.c) */
     { "GetEnvironmentVariableA", FX_NT3 }, { "GetEnvironmentVariableW", FX_NT3 }, { "SetEnvironmentVariableA", FX_NT3 }, { "SetEnvironmentVariableW", FX_NT3 },
     { 0, 0 }

@@ -403,7 +403,7 @@ static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
 }
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
-    GPC *c = NULL; int hit = 0;
+    GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
     if (((ULONG_PTR)name >> 16) == 0 && mod) {
@@ -420,8 +420,9 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
             char m[MAX_PATH]; DWORD e = GetLastError();
             m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
             rexc_trace("GetProcAddress: none", name, (DWORD)(ULONG_PTR)mod, 0);
-            SetLastError(e);
+            SetLastError(mod && !m[0] ? ERROR_MOD_NOT_FOUND : e);
         }
+        if (r) SetLastError(e0);                       /* (NT 3.1 leaves 31 behind) */
         if (r && c && InterlockedExchange(&g_gpcw, 1) == 0) {      /* (one writer at a time; a second one leaves it) */
             if (!c->mod) {
                 int i; for (i = 0; name[i]; i++) c->name[i] = name[i];
@@ -1494,6 +1495,7 @@ static void tls_off_zero(void)
 static void tls_off_zero(void) { }
 #endif
 
+#include "rexstart.h"
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
@@ -1516,6 +1518,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
+        first_thread(reserved);
 #else
         if (!g_hangsec || !(GetVersion() & 0x80000000UL)) rexl_disable_thread_calls(inst);
 #endif
@@ -2984,6 +2987,7 @@ HMODULE WINAPI rexc_NeedDll(LPCSTR name)
     return m;
 }
 static int lls_there(const char *p);                       /* rexdirs.h */
+static HMODULE g_standin_got[REX_MISSING_DLL_COUNT];
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
@@ -3052,6 +3056,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
         if (ll_same(base, REX_MISSING_DLLS[i][0])) {
             HMODULE m = ll(REX_MISSING_DLLS[i][1]);
             if (m && ll_same(REX_MISSING_DLLS[i][1], "REXSHIM.DLL")) lstrcpyA(g_standin_last, base);   /* for imports by ordinal */
+            if (m) g_standin_got[i] = m;               /* GetModuleHandle knows it from now on */
             return m;
         }
     return NULL;
@@ -3401,17 +3406,20 @@ static void rt_fresh_w(LPCWSTR name)
     if (!name[i]) rt_fresh(a);
 }
 #include "rexdirs.h"
+static int api_set_a(LPCSTR n);
 /* the file the search flags mean; 1: *m is the answer already */
 static int lls_go(LPCSTR *name, DWORD *f, char *buf, HMODULE *m)                          /* buf: MAX_PATH */
 {
-    DWORD asked = *f; char al[MAX_PATH]; const char *r;
-    switch (lls_find(*name, f, buf)) {
+    DWORD asked = *f, eff = *f; char al[MAX_PATH]; const char *r;
+    switch (lls_find(*name, f, buf, &eff)) {
     case 1: *name = buf; return 0;
     case 2:                                          /* RetroExtender's DLL for one this system has not is one of the system's */
-        if ((*m = net_rt(*name, *f)) != NULL) return 1;
-        r = (*f & 0x62) ? *name : ros_alias_a(*name, *f, al);
-        if (r == al) { lstrcpyA(buf, al); *name = buf; return 0; }
-        if ((*m = ll_standin(*name, *f)) != NULL) return 1;
+        if ((eff & (LLS_SYS | LLS_DEF)) || api_set_a(*name)) {      /* ... and an API set is found from everywhere */
+            if ((*m = net_rt(*name, *f)) != NULL) return 1;
+            r = (*f & 0x62) ? *name : ros_alias_a(*name, *f, al);
+            if (r == al) { lstrcpyA(buf, al); *name = buf; return 0; }
+            if ((*m = ll_standin(*name, *f)) != NULL) return 1;
+        }
         rexc_trace("LoadLibrary: in none of the folders asked for", *name, ERROR_MOD_NOT_FOUND, asked);
         SetLastError(ERROR_MOD_NOT_FOUND);
         return 1;
@@ -3539,10 +3547,12 @@ static HMODULE alias_module(const char *n)
 /* GetModuleHandle of an API set: the DLL it stands for, once that is loaded.
  * Programs built with today's Visual C++ ask for api-ms-win-core-synch-l1-2-0
  * and take what they find there; a set nobody knows is not there. */
+static HMODULE standin_module(const char *n);
 static HMODULE api_set_module(const char *n)
 {
     char b[80]; const char *h; int i, k = lstrlenA(n); HMODULE m;
-    if (!api_set_a(n) || has_dir_a(n) || k > 74) return NULL;
+    if (has_dir_a(n) || k > 74) return NULL;
+    if (!api_set_a(n)) return standin_module(n);
     lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
     if (!b[i]) lstrcpyA(b + i, ".dll");
     if (!rexl_strnicmp(b, "api-ms-win-crt-", 15)) return GetModuleHandleA("ucrtbase.dll");
@@ -3550,7 +3560,18 @@ static HMODULE api_set_module(const char *n)
     if (!h) return NULL;
     if (h[0] == 'K' || h[0] == 'k') return GetModuleHandleA("kernel32.dll");
     m = GetModuleHandleA(h);
-    return m ? m : alias_module(h);
+    if (!m) m = alias_module(h);
+    return m ? m : standin_module(h);
+}
+/* ... and of a DLL this system lacks, once the program has loaded it: what it got */
+static HMODULE standin_module(const char *n)
+{
+    char b[80]; int i, k = lstrlenA(n);
+    if (k > 74) return NULL;
+    lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
+    if (!b[i]) lstrcpyA(b + i, ".dll");
+    for (i = 0; i < REX_MISSING_DLL_COUNT; i++) if (g_standin_got[i] && ll_same(b, REX_MISSING_DLLS[i][0])) return g_standin_got[i];
+    return NULL;
 }
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {

@@ -255,26 +255,7 @@ int rexsh_pid_override(const char *name)
 /* ======================================================================== */
 /*  Module helpers                                                          */
 /* ======================================================================== */
-REXAPI BOOL WINAPI
-rex_GetModuleHandleExA(DWORD flags, LPCSTR name, HMODULE *out)
-{
-    HMODULE h;
-    if (out == NULL) return FALSE;
-    if (flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery((LPCVOID)name, &mbi, sizeof(mbi)) == 0) return FALSE;
-        h = (HMODULE)mbi.AllocationBase;
-    } else {
-        h = GetModuleHandleA(name);
-    }
-    if (h == NULL) { *out = NULL; return FALSE; }
-    if ((flags & GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT) == 0) {
-        char path[MAX_PATH];
-        if (GetModuleFileNameA(h, path, MAX_PATH)) LoadLibraryA(path); /* pin */
-    }
-    *out = h;
-    return TRUE;
-}
+/* GetModuleHandleExA/W: shimapi227.c */
 
 /* ======================================================================== */
 /*  Long path names                                                         */

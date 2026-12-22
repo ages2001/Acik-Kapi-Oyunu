@@ -141,6 +141,6 @@ REXAPI LONG WINAPI rex_LdrGetDllDirectory(US226 *d)
 {
     DWORD L;
     if (!d) return (LONG)0xC000000DL;
-    L = rex_GetDllDirectoryW(d->max / sizeof(WCHAR), d->s); d->n = (USHORT)((L >= d->max / sizeof(WCHAR) ? L - 1 : L) * sizeof(WCHAR));
+    L = rex_GetDllDirectoryW(d->max / sizeof(WCHAR), d->s); d->n = (USHORT)(L * sizeof(WCHAR));       /* (too small: what it needs) */
     return L >= d->max / sizeof(WCHAR) ? (LONG)0xC0000023L : 0;
 }

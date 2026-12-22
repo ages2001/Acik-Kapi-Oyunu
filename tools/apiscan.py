@@ -1124,7 +1124,7 @@ def free_mb():
         return 1 << 20
 
 
-def fetch(ids, corpus, api, tmp, log, force=False):
+def fetch(ids, corpus, api, tmp, log, force=False, keep=None):
     lst, last = read_list(), ""
     for x in os.listdir(tmp):                                    # what a run that was stopped left behind
         if x.startswith("f_"):
@@ -1168,6 +1168,11 @@ def fetch(ids, corpus, api, tmp, log, force=False):
                 old = corpus.progs.get(i)
                 if old and old.sha not in ("", "-", pr.sha):
                     log("%s: the file at %s is another one now" % (i, url))
+                if keep and o.get("keep"):                       # somebody wants to run it
+                    d = os.path.join(keep, o["keep"])
+                    os.makedirs(d, exist_ok=True)
+                    src = os.path.join(d, o.get("name") or os.path.basename(f))
+                    shutil.move(f, src)
             scan_paths([src], pr, api, w, log, o.get("only"))
             if o.get("arch"):
                 pr.images = [x for x in pr.images if x[1] in (o["arch"], "any")]
@@ -1370,7 +1375,7 @@ def main():
     ap.add_argument("cmd")
     ap.add_argument("args", nargs="*")
     for a, d in (("id", ""), ("name", ""), ("version", ""), ("kind", ""), ("url", ""), ("sha256", ""), ("sys", "nt31"), ("arch", "x86"), ("state", "none,nodll,stub"),
-                 ("ways", "sdlp"), ("dll", ""), ("only", ""), ("tmp", os.environ.get("TMPDIR", "/tmp")), ("data", DATA)):
+                 ("ways", "sdlp"), ("keep", ""), ("dll", ""), ("only", ""), ("tmp", os.environ.get("TMPDIR", "/tmp")), ("data", DATA)):
         ap.add_argument("--" + a, default=d)
     ap.add_argument("--top", type=int, default=100)
     ap.add_argument("--force", action="store_true")
@@ -1397,7 +1402,7 @@ def main():
         co.save()
         log("%s: %d images" % (i, len(p.images)))
     elif a.cmd == "fetch":
-        fetch(a.args, co, api, a.tmp, log, a.force)
+        fetch(a.args, co, api, a.tmp, log, a.force, a.keep)
     elif a.cmd == "rank":
         tab, starts, n = rank(co, api, a.sys, a.arch, a.ways)
         want = set(a.state.split(","))
