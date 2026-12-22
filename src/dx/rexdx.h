@@ -33,12 +33,19 @@
 void *rx_alloc(DWORD n);                        /* zeroed; NULL when there is none */
 void  rx_free(void *p);
 void  rx_log(const char *fmt, ...);             /* a line in REX_TRACE's file */
+double rx_now(void);                            /* a clock in milliseconds */
 void  rx_once(const char *what);                /* the same, once per text: things a program asked for and did not get */
 extern HINSTANCE rx_inst;
 extern int rx_tracing;
 #define RXN 256                                 /* longest run of pixels handled at once */
 
-int rx_f2i(double v);                           /* nearest integer, without the C library's rounding mode changes */
+/* nearest integer, without the C library's rounding mode changes */
+#if defined(__GNUC__) && defined(__i386__)
+#define RX_F2I_INLINE 1
+static __inline__ int rx_f2i(double v) { int r; __asm__ __volatile__ ("fistpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
+#else
+int rx_f2i(double v);
+#endif
 #ifdef __WATCOMC__
 #pragma aux rx_f2i = "sub esp,4" "fistp dword ptr [esp]" "pop eax" parm [8087] value [eax] modify exact [eax];
 #endif

@@ -57,7 +57,8 @@ static int nls_old33(void)
 }
 int rexsh_nls_override(LPCSTR n)
 {
-    return nls_old33() && (!lstrcmpA(n, "GetLocaleInfoW") || !lstrcmpA(n, "GetLocaleInfoA"));      /* (and shimapi83.c) */
+    return nls_old33() && (!rexl_ncmp(n, "GetLocaleInfoW") || !rexl_ncmp(n, "GetLocaleInfoA") ||       /* (and shimapi83.c) */
+                           !rexl_ncmp(n, "GetDateFormatW") || !rexl_ncmp(n, "GetTimeFormatW"));     /* shimapi166.c */
 }
 
 static LCID lcid33(LCID l)

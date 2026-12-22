@@ -93,6 +93,6 @@ int rexsh_objns_override(const char *name)
     };
     int i;
     if (!oldns96()) return 0;
-    for (i = 0; fn[i]; i++) if (!lstrcmpA(fn[i], name)) return 1;
+    for (i = 0; fn[i]; i++) if (!rexl_ncmp(fn[i], name)) return 1;
     return 0;
 }

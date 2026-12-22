@@ -212,6 +212,7 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
     if (st & SS_NOTIFY) rex_SetWindowSubclass(h, note143, 144, 0);
     return 1;
 }
+void rexsh_combo_fix(HWND h);
 /* REXCORE, after a program created a control or a window with a title bar on NT 3.x */
 void rexsh_textfix(HWND h);
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
@@ -221,6 +222,7 @@ REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL w
     rexsh_textfix(h);                                                   /* shimapi187.c: characters the system cannot draw */
     if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) return FALSE;       /* (a window with a title bar) */
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
+    if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
     return rex_RexTabFix(h);
 }
 

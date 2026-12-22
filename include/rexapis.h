@@ -628,6 +628,9 @@ static const char *const REX_SHIM_APIS[] = {
     "WriteFileGather", "ReadFileScatter", "GetProcessWorkingSetSize", "SetProcessWorkingSetSize", "GetCharacterPlacementA", "GetCharacterPlacementW", "GetFontLanguageInfo", "SetICMMode", "SHBindToParent", "WNetGetUniversalNameA", "GetCurrentHwProfileW", "CredUIConfirmCredentialsA", "CredUIConfirmCredentialsW",
     /* shimapi164.c: long file names on NT 3.1 */
     "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
+    /* shimapi165.c: page setup, menu item places, private data and others */
+    "PageSetupDlgW", "PageSetupDlgA", "GetMenuItemRect", "MenuItemFromPoint", "SHGetImageList", "GetSystemDefaultLocaleName", "EnumLanguageGroupLocalesW", "EnumLanguageGroupLocalesA", "LsaStorePrivateData", "LsaRetrievePrivateData", "WNetAddConnection3W", "WNetAddConnection3A", "WNetGetProviderNameW", "WNetGetProviderNameA", "GetProfileType",
+    "SearchPathW", "SearchPathA", "OpenFile", "_lopen", "_lcreat", "FindFirstChangeNotificationW", "FindFirstChangeNotificationA", "GetFileSecurityW", "GetFileSecurityA", "SetFileSecurityW", "SetFileSecurityA", "AddFontResourceW", "AddFontResourceA", "RemoveFontResourceW", "RemoveFontResourceA", "CreateScalableFontResourceW", "CreateScalableFontResourceA", "GetEnhMetaFileW", "GetEnhMetaFileA", "CopyEnhMetaFileW", "CopyEnhMetaFileA", "CreateEnhMetaFileW", "CreateEnhMetaFileA", "GetMetaFileW", "GetMetaFileA", "CopyMetaFileW", "CopyMetaFileA", "CreateMetaFileW", "CreateMetaFileA", "WinHelpW", "WinHelpA", "FindExecutableW", "FindExecutableA", "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA", "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
     /* shimapi162.c: regional formats and calendars */
     "GetNumberFormatA", "GetCurrencyFormatA", "EnumDateFormatsW", "EnumDateFormatsA", "EnumDateFormatsExW", "EnumDateFormatsExA", "EnumTimeFormatsW", "EnumTimeFormatsA", "GetCalendarInfoW", "GetCalendarInfoA", "SetCalendarInfoW", "SetCalendarInfoA", "EnumCalendarInfoW", "EnumCalendarInfoA", "EnumCalendarInfoExW", "EnumCalendarInfoExA", "SetLocaleInfoW", "SetLocaleInfoA", "EnumSystemCodePagesW", "EnumSystemCodePagesA", "EnumSystemLanguageGroupsW", "EnumSystemLanguageGroupsA",
     /* batch 141: SHELL32's functions known by number, change notifications */
@@ -810,6 +813,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GetTempFileNameA",
     /* batch 184: section names and structures of profile files */
     "GetPrivateProfileSectionNamesA", "GetPrivateProfileSectionNamesW", "GetPrivateProfileStructA", "GetPrivateProfileStructW", "WritePrivateProfileStructA", "WritePrivateProfileStructW",
+    /* batch 149: fonts of later systems by their kind */
+    "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA",
+    /* batch 150: pop-up menus on NT 3.x */
+    "TrackPopupMenu", "TrackPopupMenuEx",
     /* batch 112: RXSETUP.DLL (tools/mkrosdoor.py) */
     "DoesUserHavePrivilege", "IsUserAdmin", "SetupAddInstallSectionToDiskSpaceListA", "SetupAddInstallSectionToDiskSpaceListW",
     "SetupAddSectionToDiskSpaceListA", "SetupAddSectionToDiskSpaceListW", "SetupAddToDiskSpaceListA", "SetupAddToDiskSpaceListW",
@@ -867,14 +874,22 @@ static const char *const REX_SHIM_APIS[] = {
     /* end of batch 112 */
     /* batch 113: SETUPAPI's module, LZ32 as KERNEL32, RtlIsTextUnicode */
     "GetExpandedNameA", "GetExpandedNameW", "LZInit", "LZOpenFileA", "LZOpenFileW", "LZCopy", "CopyLZFile", "LZRead", "LZSeek", "LZStart", "LZDone", "RtlIsTextUnicode", "I_ScPnPGetServiceName",
+    /* batch 166: dates, times, locales and language names where a system has only part of the functions */
+    "IsValidLocaleName", "GetDateFormatW", "GetTimeFormatW", "EnumTimeFormatsEx", "GetCalendarInfoEx", "EnumCalendarInfoExEx", "GetNLSVersion", "GetNLSVersionEx", "FindNLSString", "FindNLSStringEx", "VerLanguageNameA", "VerLanguageNameW",
     /* batch 185: wsprintf with the formats of later systems */
     "wsprintfA", "wsprintfW", "wvsprintfA", "wvsprintfW",
+    /* batch 26: NULL pointers in GetDiskFreeSpace */
+    "GetDiskFreeSpaceA",
     /* batch 114: work items, timer queues, SetLayeredWindowAttributes, small ends of ntdll, shlwapi and tracing */
     "CreateTimerQueue", "DeleteTimerQueue", "DeleteTimerQueueEx", "ChangeTimerQueueTimer", "CancelTimerQueueTimer", "DbgPrintEx", "vDbgPrintEx", "RtlInitializeSListHead", "RtlInterlockedPushEntrySList", "RtlInterlockedPopEntrySList", "RtlInterlockedFlushSList", "RtlQueryDepthSList", "RtlFirstEntrySList", "NtYieldExecution", "ZwYieldExecution", "NtSetSystemInformation", "ZwSetSystemInformation", "DelayLoadFailureHook", "TraceMessage", "TraceMessageVa", "GdiEntry13", "UrlIsW", "UrlIsA", "UrlIsOpaqueW", "UrlIsOpaqueA", "UrlIsNoHistoryW", "UrlIsNoHistoryA", "SetLayeredWindowAttributes",
     /* batch 186: volume information of an open file */
     "GetVolumeInformationByHandleW",
     /* batch 187: texts of buttons, labels and captions with characters the bitmap fonts lack */
     "SetWindowTextW", "SetWindowTextA", "SetDlgItemTextW", "SetDlgItemTextA",
+    /* batch 115: a signed .NET program's own header; names of performance counters */
+    "MapViewOfFile", "MapViewOfFileEx", "LoadPerfCounterTextStringsW", "LoadPerfCounterTextStringsA", "UnloadPerfCounterTextStringsW", "UnloadPerfCounterTextStringsA",
+    /* batch 17: DIB sections on NT 3.1: the rest of the drawing calls, and what moves or clips a DC */
+    "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile", "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits", "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx", "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn", "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath", "SetMetaRgn", "RestoreDC",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

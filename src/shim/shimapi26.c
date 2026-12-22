@@ -125,6 +125,42 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
  * Windows 2000 and later; before, every device name is global - "\\.\NAME"
  * (Process Explorer's "\\.\Global\PROCEXP152": path not found on NT 3.1) */
 static int global26(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; }
+/* A .NET assembly with machine code in it, opened by the runtime: prepared
+ * before it is read, and the original read (REXCORE, RexMixedImage).
+ * b: the path as it was opened; h: open on it.  The handle to use. */
+static HANDLE mixed26(const WCHAR *b, HANDLE h, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD fl)
+{
+    typedef int (WINAPI *P)(const char *, int, char *); static P f; static int asked;
+    BYTE q[1536]; DWORD n = 0, pe, va, i, ns, rs, e = GetLastError(); char a[MAX_PATH], o[MAX_PATH]; const BYTE *s; int k = lstrlenW(b), rex = 0; HANDLE h2;
+    if (k < 8 || k >= MAX_PATH || (b[k - 1] | 32) != 'l' || (b[k - 2] | 32) != 'l' || (b[k - 3] | 32) != 'd' || b[k - 4] != '.' || b[1] != ':' ||
+        !GetModuleHandleA("MSCOREE.DLL")) return h;                                           /* only DLLs, only in a .NET process */
+    if (!ReadFile(h, q, sizeof q, &n, NULL)) n = 0;
+    SetFilePointer(h, 0, NULL, FILE_BEGIN);
+    SetLastError(e);
+    if (n < 0x200 || q[0] != 'M' || q[1] != 'Z' || (pe = *(const DWORD *)(q + 0x3C)) > n - 0x100 || *(const DWORD *)(q + pe) != 0x4550UL) return h;
+    if (*(const WORD *)(q + pe + 24) != 0x10B || *(const DWORD *)(q + pe + 24 + 92) < 15 || !(va = *(const DWORD *)(q + pe + 24 + 96 + 14 * 8))) return h;
+    ns = *(const WORD *)(q + pe + 6); s = q + pe + 24 + *(const WORD *)(q + pe + 20);
+    for (i = 0, rs = 0; i < ns && s + 40 * (i + 1) <= q + n; i++) {
+        const DWORD *d = (const DWORD *)(s + 40 * i);
+        if (!rexl_strnicmp((const char *)d, ".rex", 4)) rex = 1;
+        if (va >= d[3] && va - d[3] < d[4]) rs = va - d[3] + d[5];                            /* where the CLR header is */
+    }
+    if (!rs) return h;
+    {   DWORD cor[5]; n = 0;
+        SetFilePointer(h, (LONG)rs, NULL, FILE_BEGIN);
+        if (!ReadFile(h, cor, sizeof cor, &n, NULL)) n = 0;
+        SetFilePointer(h, 0, NULL, FILE_BEGIN); SetLastError(e);
+        if (n != sizeof cor || (cor[4] & 1)) return h;                                        /* IL only: the runtime loads it itself */
+    }
+    if (!asked) { HMODULE m = GetModuleHandleA("REXCORE.DLL"); if (m) f = (P)GetProcAddress(m, "RexMixedImage"); asked = 1; }
+    if (!f || !WideCharToMultiByte(CP_ACP, 0, b, -1, a, MAX_PATH, NULL, NULL)) return h;
+    CloseHandle(h);                                      /* (it may be replaced now) */
+    if (f(a, rex, o)) {
+        h2 = CreateFileA(o, acc, share, sa, OPEN_EXISTING, fl, NULL);
+        if (h2 != INVALID_HANDLE_VALUE) { rexsh_trace("a .NET assembly with machine code: the original is read", o, (DWORD)rex, 0); SetLastError(e); return h2; }
+    }
+    return CreateFileW(b, acc, share, sa, OPEN_EXISTING, fl, NULL);
+}
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH];
@@ -139,6 +175,7 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
         PW(b, f);
         if (READS26(acc)) b_ = rexsh_sysfile(b_, b);
         h = CreateFileW(b_, acc, share, sa, disp, fl, tmpl);
+        if (h != INVALID_HANDLE_VALUE && disp == OPEN_EXISTING && acc == GENERIC_READ && b_) h = mixed26(b_, h, acc, share, sa, fl);
     }
     if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PATH_NOT_FOUND) {   /* REX_TRACE: a folder that is not there */
         char a[300]; DWORD e = GetLastError();
@@ -318,8 +355,13 @@ REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
     { PA(a, s); NA(b, d); return MoveFileA(a_, b_); }
 }
 REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { BOOL r; PA(a, s); NA(b, d); r = CopyFileA(a_, b_, fail); MADE26A(r, b_); return r; }
+/* NT 3.x stores through every pointer; later systems take NULL for a number
+ * the caller does not want (measured on NT 3.1: BOOTICE 1.3.4 died in
+ * GetDiskFreeSpaceA before its window) */
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
-{ PW(b, r); return GetDiskFreeSpaceW(b_, spc, bps, fc, tc); }
+{ DWORD x; PW(b, r); return GetDiskFreeSpaceW(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
+REXAPI BOOL WINAPI rex_GetDiskFreeSpaceA(LPCSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
+{ DWORD x; PA(b, r); return GetDiskFreeSpaceA(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
 { PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
 REXAPI UINT WINAPI rex_GetDriveTypeW(LPCWSTR r) { PW(b, r); return GetDriveTypeW(b_); }
@@ -377,7 +419,7 @@ static const char *const NAMES26[] = {
     "RemoveDirectoryW", "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW",
     "GetFileAttributesA", "SetFileAttributesW", "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA",
     "MoveFileW", "MoveFileA", "MoveFileExW", "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW",
-    "GetDiskFreeSpaceW", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+    "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetDriveTypeW", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
     /* long names on NT 3.1's FAT (shimapi90.c) */
     "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA"
 };
@@ -520,8 +562,9 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
  *       then the device's inquiry string is read from the registry
  *       (HARDWARE\DEVICEMAP\Scsi\..., value "Identifier") and split into
  *       vendor (8 characters), product (16) and revision (4)
- * A drive that is not on a SCSI port (NT 3.x's ATDISK) has no such string:
- * the descriptor then says "bus unknown" and gives no vendor or product
+ * A disk of NT 3.x's ATDISK driver has its model, firmware revision and serial
+ * number under HARDWARE\DEVICEMAP\AtDisk (shimapi151.c): bus ATA, no vendor.
+ * For any other drive the descriptor says "bus unknown" and gives no names
  * (offset 0), which is what the structure provides for that case.  Only the
  * device descriptor (property 0) is answered; other properties (TRIM, seek
  * penalty, adapter) keep failing as they do on such a system.  Every other
@@ -534,10 +577,11 @@ static int stor26(void)
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
 }
+int rexsh_atdisk(HANDLE h, char *model, char *fw, char *serial);                 /* shimapi151.c */
 /* 1 answered, 0 not ours (the system's failure stands), -1 answered with a failure (error set) */
 static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret)
 {
-    BYTE geo[24], addr[8], blob[40 + 64]; DWORD got = 0, total = 40, type = 0; int have_geo, have_addr;
+    BYTE geo[24], addr[8], blob[40 + 96]; DWORD got = 0, total = 40, type = 0; int have_geo, have_addr;
     char ident[64], dtype[32]; BYTE *d = blob;
     if (!in || inlen < 8 || in[0] != 0 /* StorageDeviceProperty */) return 0;
     have_geo = (DeviceIoControl)(h, IOCTL_DISK_GET_GEOMETRY_26, NULL, 0, geo, sizeof geo, &got, NULL) && got >= 12;
@@ -576,6 +620,14 @@ static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD
     } else if (ident[0]) {                                /* some other form: all of it as the product */
         int i; for (i = 0; i < 59 && ident[i]; i++) d[total + i] = (BYTE)ident[i];
         *(DWORD *)(d + 16) = total; total += (DWORD)i + 1;
+    } else if (!have_addr) {                              /* an ATDISK drive: model, firmware and serial number from the device map (shimapi151.c) */
+        char md[48], fw[12], sn[24];
+        if (rexsh_atdisk(h, md, fw, sn)) {
+            *(DWORD *)(d + 28) = 3;                       /* BusTypeAta */
+            if (md[0]) { lstrcpyA((char *)d + total, md); *(DWORD *)(d + 16) = total; total += (DWORD)lstrlenA(md) + 1; }
+            if (fw[0]) { lstrcpyA((char *)d + total, fw); *(DWORD *)(d + 20) = total; total += (DWORD)lstrlenA(fw) + 1; }
+            if (sn[0]) { lstrcpyA((char *)d + total, sn); *(DWORD *)(d + 24) = total; total += (DWORD)lstrlenA(sn) + 1; }
+        }
     }
     *(DWORD *)(d + 4) = total;                            /* Size: all of it */
     if (outlen > total) outlen = total;
@@ -712,6 +764,7 @@ static BOOL vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYT
     return TRUE;
 }
 
+int rexsh_diskctl(HANDLE h, DWORD code, BYTE *out, DWORD outlen, LPDWORD ret);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
@@ -722,6 +775,13 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         return FALSE;
     }
     ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov);
+    if (!ok && stor26() && code != IOCTL_STORAGE_QUERY_PROPERTY_26) {                /* the disk codes of Windows 2000 / XP (shimapi151.c) */
+        e = GetLastError();
+        r = rexsh_diskctl(h, code, (BYTE *)out, outlen, ret);
+        if (r > 0) return TRUE;
+        if (!r) SetLastError(e);
+        return FALSE;
+    }
     if (ok || code != IOCTL_STORAGE_QUERY_PROPERTY_26 || !stor26()) return ok;
     e = GetLastError();
     r = stor_query26(h, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);

@@ -9,7 +9,7 @@
  *
  *   kernel32  NT 3.1: GetVersionExA/W, Free/GetEnvironmentStrings*,
  *             DisableThreadLibraryCalls, FreeLibraryAndExitThread,
- *             Get/SetHandleInformation, affinity, Heap* extras, IsValidLocale,
+ *             Get/SetHandleInformation, affinity, Heap* extras,
  *             GetDate/TimeFormatA, SystemTimeToTzSpecificLocalTime,
  *             AreFileApisANSI, GetShortPathNameW, user-mode I/O completion
  *             ports (Create/Get/PostQueuedCompletionStatus: packets posted by
@@ -358,44 +358,10 @@ REXAPI BOOL WINAPI rex_HeapLock(HANDLE h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_HeapUnlock(HANDLE h) { (void)h; return TRUE; }
 REXAPI BOOL WINAPI rex_HeapValidate(HANDLE h, DWORD f, LPCVOID p) { (void)h; (void)f; (void)p; return TRUE; }
 REXAPI BOOL WINAPI rex_HeapWalk(HANDLE h, PVOID e) { (void)h; (void)e; SetLastError(ERROR_NO_MORE_ITEMS); return FALSE; }
-REXAPI BOOL WINAPI rex_IsValidLocale(LCID l, DWORD f)
-{
-    typedef int (WINAPI *P)(LCID, LCTYPE, LPSTR, int);
-    P g = (P)host11("KERNEL32.DLL", "GetLocaleInfoA");
-    char b[8]; (void)f;
-    if (!g) return l == 0x0409 || l == LOCALE_SYSTEM_DEFAULT || l == LOCALE_USER_DEFAULT;
-    return g(l, LOCALE_ILANGUAGE, b, sizeof b) > 0;
-}
 REXAPI BOOL WINAPI rex_AreFileApisANSI(void) { return TRUE; }
 REXAPI BOOL WINAPI rex_GetSystemTimeAdjustment(PDWORD a, PDWORD i, PBOOL d)
 { if (a) *a = 100144; if (i) *i = 100144; if (d) *d = TRUE; return TRUE; }
 
-static void two(int v, char *o) { o[0] = (char)('0' + v / 10 % 10); o[1] = (char)('0' + v % 10); }
-REXAPI int WINAPI rex_GetDateFormatA(LCID l, DWORD f, const SYSTEMTIME *t, LPCSTR fmt, LPSTR out, int n)
-{
-    typedef int (WINAPI *P)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
-    P g = (P)host11("KERNEL32.DLL", "GetDateFormatA");
-    SYSTEMTIME now; char b[16];
-    if (g) return g(l, f, t, fmt, out, n);
-    if (!t) { GetLocalTime(&now); t = &now; }
-    two(t->wMonth, b); b[2] = '/'; two(t->wDay, b + 3); b[5] = '/';
-    two(t->wYear / 100, b + 6); two(t->wYear, b + 8); b[10] = 0;
-    if (!n) return 11;
-    { int q; for (q = 0; q < n - 1 && b[q]; q++) out[q] = b[q]; if (n > 0) out[q] = 0; }
-    return n >= 11 ? 11 : 0;
-}
-REXAPI int WINAPI rex_GetTimeFormatA(LCID l, DWORD f, const SYSTEMTIME *t, LPCSTR fmt, LPSTR out, int n)
-{
-    typedef int (WINAPI *P)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
-    P g = (P)host11("KERNEL32.DLL", "GetTimeFormatA");
-    SYSTEMTIME now; char b[16];
-    if (g) return g(l, f, t, fmt, out, n);
-    if (!t) { GetLocalTime(&now); t = &now; }
-    two(t->wHour, b); b[2] = ':'; two(t->wMinute, b + 3); b[5] = ':'; two(t->wSecond, b + 6); b[8] = 0;
-    if (!n) return 9;
-    { int q; for (q = 0; q < n - 1 && b[q]; q++) out[q] = b[q]; if (n > 0) out[q] = 0; }
-    return n >= 9 ? 9 : 0;
-}
 REXAPI BOOL WINAPI rex_SystemTimeToTzSpecificLocalTime(const TIME_ZONE_INFORMATION *tz, const SYSTEMTIME *u, LPSYSTEMTIME l)
 {
     FILETIME a, b;
@@ -1443,10 +1409,39 @@ static BOOL WINAPI impl11_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh,
     return TRUE;
 }
 void *rexsh_dib_pre(HDC dc); void rexsh_dib_post(void *d);          /* shimapi17.c */
+int rexsh_dib_emul(void);
+int rexsh_dib_direct(HDC dc, RECT *c, BYTE **bits, int *h, DWORD *stride, int *topdown);
+/* gradients across (mode 0) and down (1) on a 32-bit section of REXSHIM's: each pixel in its colour.  0 = not done */
+static int grad_section11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh, ULONG nm, ULONG mode)
+{
+    RECT c, r; BYTE *bits; int H, td, x, y; DWORD st; ULONG i;
+    if (mode > 1 || !v || !mesh || !rexsh_dib_emul() || !rexsh_dib_direct(dc, &c, &bits, &H, &st, &td)) return 0;
+    for (i = 0; i < nm; i++) {
+        const RX_TRIV *a, *b; LONG span, k0;
+        if (mesh[2 * i] >= nv || mesh[2 * i + 1] >= nv) return 0;
+        a = v + mesh[2 * i]; b = v + mesh[2 * i + 1];
+        if (mode ? a->y > b->y : a->x > b->x) { const RX_TRIV *t = a; a = b; b = t; }
+        r.left = a->x < b->x ? a->x : b->x; r.right = a->x < b->x ? b->x : a->x; r.top = a->y < b->y ? a->y : b->y; r.bottom = a->y < b->y ? b->y : a->y;
+        span = mode ? r.bottom - r.top : r.right - r.left; k0 = mode ? r.top : r.left;
+        if (!IntersectRect(&r, &r, &c)) continue;
+#define MIX11(f, k) (((DWORD)(((double)a->f * (span - (k)) + (double)b->f * (k)) / span) >> 8) & 255)
+#define COL11(k) (MIX11(r, k) << 16 | MIX11(g, k) << 8 | MIX11(b, k))
+#define ROW11(y) ((DWORD *)(bits + (long)st * (td ? (y) : H - 1 - (y))))
+        if (mode) for (y = r.top; y < r.bottom; y++) { DWORD *o = ROW11(y), q = COL11(y - k0); for (x = r.left; x < r.right; x++) o[x] = q; }
+        else {
+            DWORD *o = ROW11(r.top);
+            for (x = r.left; x < r.right; x++) o[x] = COL11(x - k0);
+            for (y = r.top + 1; y < r.bottom; y++) memcpy(ROW11(y) + r.left, o + r.left, (size_t)(r.right - r.left) * 4);
+        }
+    }
+    return 1;
+}
 REXAPI BOOL WINAPI rex_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh, ULONG nm, ULONG mode)
 {
-    void *p17 = rexsh_dib_pre(dc);
-    BOOL r17 = impl11_GradientFill(dc, v, nv, mesh, nm, mode);
+    void *p17; BOOL r17;
+    if (grad_section11(dc, v, nv, (const ULONG *)mesh, nm, mode)) return TRUE;
+    p17 = rexsh_dib_pre(dc);
+    r17 = impl11_GradientFill(dc, v, nv, mesh, nm, mode);
     rexsh_dib_post(p17);
     return r17;
 }

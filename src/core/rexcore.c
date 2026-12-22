@@ -1645,7 +1645,8 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     /* a tool of Windows 7 that programs take for granted: not here, and
      * whoever starts it is told so (src/shim/shimapi140.c, rexnone.c) */
     { L"bcdboot", "REXNONE.EXE", 1 },
-    { L"regsvr32", "REXRUND.EXE", 2 }                /* its /REGSVR32 mode */
+    { L"regsvr32", "REXRUND.EXE", 2 },               /* its /REGSVR32 mode */
+    { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
@@ -1710,7 +1711,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
         MultiByteToWideChar(CP_ACP, 0, ldr, -1, wl, MAX_PATH);
         MultiByteToWideChar(CP_ACP, 0, rund, -1, wr, MAX_PATH);
         out[0] = '"'; lstrcpyW(out + 1, wl); lstrcatW(out, L"\" \""); lstrcatW(out, wr); lstrcatW(out, L"\" ");
-        if (g_tools[k].none == 2) lstrcatW(out, L"/REGSVR32 ");
+        if (g_tools[k].none > 1) lstrcatW(out, g_tools[k].none == 2 ? L"/REGSVR32 " : g_tools[k].none == 3 ? L"/LODCTR " : L"/UNLODCTR ");
         lstrcatW(out, p);
     }
     rexc_trace("CreateProcess: system tool -> RetroExtender's", rund, 0, 0);
@@ -1775,6 +1776,18 @@ static int name83(const char *n)
     if (n[b]) while (n[b + 1 + e] && n[b + 1 + e] != '.') e++;
     return b <= 8 && e <= 3 && !(n[b] && n[b + 1 + e]);
 }
+/* REXSHIM answers a system file the system lacks with RetroExtender's own
+ * (shimapi90.c vsys90) - for reading it, its version and its attributes.
+ * A DLL to be loaded is the prepared one with what it imports: RT\ (rt_dll). */
+static int in_rosrt(const char *f)
+{
+    char own[MAX_PATH]; int k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 16);
+    if (k <= 0 || k >= MAX_PATH - 16) return 0;
+    while (k > 0 && own[k - 1] != '\\') k--;
+    lstrcpyA(own + k, "ROSRT\\");
+    return !rexl_strnicmp(f, own, lstrlenA(own));
+}
+static int lfn_dll_a(const char *in, char *out) { return lfn_a(in, out) && !in_rosrt(out); }
 static int lfn_search_a(const char *name, char *out)
 {
     static char path[4096]; char d[MAX_PATH], f[MAX_PATH * 2]; int k, n; const char *p = NULL; DWORD v = GetVersion();
@@ -1802,7 +1815,7 @@ static int lfn_search_a(const char *name, char *out)
             if (d[n - 1] != '\\') { d[n++] = '\\'; d[n] = 0; }
             lstrcpyA(f, d); lstrcatA(f, nm);
             if (GetFileAttributesA(f) != 0xFFFFFFFFUL) return 0;              /* a drive with long names: the system finds it */
-            if (lfn_a(f, out) && GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
+            if (lfn_dll_a(f, out) && GetFileAttributesA(out) != 0xFFFFFFFFUL) return 1;
         }
     }
     return 0;
@@ -2021,6 +2034,31 @@ static void follow_prep_a(const char *file)
         if (i == g_ninuse && i < 8) { lstrcpyA(g_inuse[i], file); g_ninuse = i + 1; }
     }
     SetLastError(e);
+}
+/* A mixed .NET assembly (C++/CLI: IL and machine code in one file).  The
+ * runtime opens it for its metadata, keeps it open and only then loads it -
+ * too late to replace it, and a copy under another path is another assembly
+ * to it (measured on NT 3.1: System.EnterpriseServices, System.Data - "DLL
+ * initialization routine failed").  REXSHIM's CreateFile calls this when the
+ * runtime opens one: it is prepared first, and the runtime reads the original
+ * (same metadata, and the signature is still right).  1: out is its path. */
+__declspec(dllexport) int WINAPI RexMixedImage(const char *file, int prepared, char *out)
+{
+    int k = lstrlenA(file);
+    if (k + 6 >= MAX_PATH) return 0;
+    if (prepared) {                                      /* by this RetroExtender, or by an older one? */
+        char sh[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h1, h2; int n = (int)GetEnvironmentVariableA("REX_LDR", sh, MAX_PATH - 12);
+        while (n > 0 && sh[n - 1] != '\\') n--;
+        lstrcpyA(sh + n, "REXSHIM.DLL");
+        h1 = FindFirstFileA(file, &a); h2 = FindFirstFileA(sh, &b);
+        if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) < 0) prepared = 0;
+        if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
+        if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
+    }
+    if (!prepared) follow_prep_a(file);
+    while (k > 0 && file[k - 1] != '\\') k--;
+    memcpy(out, file, (size_t)k); lstrcpyA(out + k, "_REX\\"); lstrcatA(out, file + k);
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;
 }
 /* the prepared copy of a DLL that could not be replaced (above); NULL: none */
 static void path_add(const char *file);
@@ -2842,7 +2880,22 @@ static int dll_dir_retry(DWORD f2, int hasdir)
 {
     return hasdir && !(f2 & 0xA) && GetLastError() == ERROR_MOD_NOT_FOUND;
 }
-HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
+/* A DLL loaded at run time that is not there, or one it needs: the program
+ * is told by the return value.  Windows up to XP put a message box on the
+ * screen first ("The dynamic link library x could not be found"), Vista and
+ * later do not, and today's programs try DLLs in the knowledge of that. */
+static UINT em_on(void) { UINT o = SetErrorMode(SEM_FAILCRITICALERRORS); SetErrorMode(o | SEM_FAILCRITICALERRORS); return o; }
+static void em_off(UINT o)
+{
+    DWORD e = GetLastError(); UINT n = SetErrorMode(o);
+    if (n != (o | SEM_FAILCRITICALERRORS)) SetErrorMode(n);       /* the DLL has set its own */
+    SetLastError(e);
+}
+static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
+static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
+HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
+HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_w(name, h, f); em_off(o); return m; }
+static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
     char sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
@@ -2864,7 +2917,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
         /* the ReactOS DLL beside the program, also for a system folder path
          * the system has no file for (after LOAD_LIBRARY_SEARCH_SYSTEM32 above) */
         name = ros_alias_a(name, f, abuf);
-        if (name && (has_dir_a(name) ? lfn_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
+        if (name && (has_dir_a(name) ? lfn_dll_a(name, lb) : lfn_search_a(name, lb)) && lstrlenA(lb) < MAX_PATH) name = lb;    /* NT 3.1 FAT long names */
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
@@ -2920,7 +2973,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 /* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
  * stands for: NT 3.1's loader, given an address that is no module, faulted */
 BOOL WINAPI rexc_FreeLibrary(HMODULE m) { return FreeLibrary(shadow_real(m)); }
-HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
+static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
     WCHAR sys[MAX_PATH], nbuf[MAX_PATH]; PRE pre;
@@ -2968,7 +3021,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
             char an[MAX_PATH], lb[MAX_PATH * 2]; int i;
             for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
             an[i] = 0;
-            if (!name[i] && (has_dir_a(an) ? lfn_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) {
+            if (!name[i] && (has_dir_a(an) ? lfn_dll_a(an, lb) : lfn_search_a(an, lb)) && lstrlenA(lb) < MAX_PATH) {
                 for (i = 0; lb[i]; i++) nbuf[i] = (WCHAR)(BYTE)lb[i];
                 nbuf[i] = 0; name = nbuf;
             }
@@ -3579,9 +3632,17 @@ static void class_menu_fix(HWND w, HINSTANCE inst, const void *cls, BOOL wide)
     }
     if (f) f(w, inst, cls, wide);
 }
-static DWORD edge_style(DWORD ex, DWORD st)
+static int is_button(const void *cls, BOOL wide)
+{
+    static const char b[] = "button"; int i;
+    if (!cls || ((ULONG_PTR)cls >> 16) == 0) return 0;
+    for (i = 0; b[i]; i++) if (((wide ? ((const WCHAR *)cls)[i] : ((const char *)cls)[i]) | 0x20) != b[i]) return 0;
+    return wide ? !((const WCHAR *)cls)[i] : !((const char *)cls)[i];
+}
+static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
 {
     DWORD v = GetVersion();
+    if (is_button(cls, wide)) return st;                /* it has its own frame */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return st;
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
@@ -3634,7 +3695,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = edge_style(ex, st);
+        st = edge_style(ex, st, cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
@@ -3658,7 +3719,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = edge_style(ex, st);
+        st = edge_style(ex, st, cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);

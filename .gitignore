@@ -38,3 +38,7 @@ graphify-out/cache/
 
 # Python
 __pycache__/
+
+# sources and objects of tools/mkwine.sh, tools/mknet.sh
+/build/winesrc/
+/build/netsrc/

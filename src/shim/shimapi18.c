@@ -356,6 +356,9 @@ typedef BOOL (WINAPI *P_ETOA)(HDC, int, int, UINT, const RECT *, LPCSTR, UINT, c
 
 REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
 REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCSTR s, UINT n, const INT *dx);
+/* the opaque rectangle on a DIB section: in its own colour (shimapi17.c) */
+int rexsh_dib_fill(HDC dc, const RECT *rc, COLORREF c);
+static UINT opaque18(HDC dc, UINT opt, const RECT *rc) { return (opt & ETO_OPAQUE) && rc && rexsh_dib_fill(dc, rc, GetBkColor(dc)) ? opt & ~(UINT)ETO_OPAQUE : opt; }
 static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WORD *g, UINT n, const INT *dx)
 {
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
@@ -367,6 +370,7 @@ static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WOR
     ft = font18(dc);
     for (i = 0; i < n; i++) b[i] = g2u18(ft, g[i]);
     unlock18();
+    opt = opaque18(dc, opt, rc);
     d = rexsh_dib_pre(dc);
     if (rexsh_fb_needed(dc, b, (int)n)) ok = rexsh_fb_out(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
     else ok = f(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
@@ -415,6 +419,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *r
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;           /* ETO_RTLREADING, ETO_PDY, ... are later additions */
     }
+    if (opt & ETO_OPAQUE) { UINT o = opaque18(dc, opt, rc); if (o != opt && (!s || !n)) return TRUE; opt = o; }
     d = rexsh_dib_pre(dc);
     if (s && n && n < 65536 && rexsh_fb_needed(dc, s, (int)n)) ok = rexsh_fb_out(dc, x, y, opt, rc, s, n, dx);
     else ok = f(dc, x, y, opt, rc, s, n, dx);
@@ -432,6 +437,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;
     }
+    if (opt & ETO_OPAQUE) { UINT o = opaque18(dc, opt, rc); if (o != opt && (!s || !n)) return TRUE; opt = o; }
     d = rexsh_dib_pre(dc);
     {   WCHAR *w; int wn;
         if (s && n && n < 65536 && rexsh_fb_ansi(dc, s, (int)n, &w, &wn)) { ok = rexsh_fb_out(dc, x, y, opt, rc, w, (UINT)wn, dx); HeapFree(GetProcessHeap(), 0, w); }
