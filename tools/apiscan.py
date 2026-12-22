@@ -438,6 +438,9 @@ def build_winapi(wine, mingw="/usr/i686-w64-mingw32/lib"):
 IDENT = re.compile(rb"(?<![A-Za-z0-9_?@$.])([A-Za-z_][A-Za-z0-9_]{3,70})\0")
 
 
+PIECE = 16 << 20                                                 # big images are looked at in pieces: memory
+
+
 def refs(img, vas):
     """which of the addresses does the image's code or data refer to"""
     import numpy as np
@@ -450,30 +453,34 @@ def refs(img, vas):
     if not img.wide:
         for k in range(4):
             n = (len(d) - k) // 4
-            a = np.frombuffer(d, dtype="<u4", count=n, offset=k)
-            m = a[(a >= lo) & (a <= hi)]
-            if len(m):
-                hit.update(np.intersect1d(np.unique(m).astype(np.uint64), want).tolist())
+            for at in range(0, n, PIECE // 4):
+                a = np.frombuffer(d, dtype="<u4", count=min(PIECE // 4, n - at), offset=k + 4 * at)
+                m = a[(a >= lo) & (a <= hi)]
+                if len(m):
+                    hit.update(np.intersect1d(np.unique(m).astype(np.uint64), want).tolist())
         return hit
     n = len(d) // 8
-    a = np.frombuffer(d, dtype="<u8", count=n)                   # tables of pointers
-    m = a[(a >= lo) & (a <= hi)]
-    if len(m):
-        hit.update(np.intersect1d(np.unique(m), want).tolist())
+    for at in range(0, n, PIECE // 8):                           # tables of pointers
+        a = np.frombuffer(d, dtype="<u8", count=min(PIECE // 8, n - at), offset=8 * at)
+        m = a[(a >= lo) & (a <= hi)]
+        if len(m):
+            hit.update(np.intersect1d(np.unique(m), want).tolist())
     for va, vs, ra, rs, ch, _ in img.sec:                        # lea reg,[rip+x]
         if not ch & 0x20000000 or not rs:
             continue
-        b = np.frombuffer(d, dtype=np.uint8, count=min(rs, len(d) - ra), offset=ra)
-        if len(b) < 16:
-            continue
-        i = np.nonzero((b[1:-6] == 0x8D) & ((b[2:-5] & 0xC7) == 0x05) & ((b[:-7] & 0xFB) == 0x48))[0]
-        if not len(i):
-            continue
-        r = b[i + 3].astype(np.int64) | b[i + 4].astype(np.int64) << 8 | b[i + 5].astype(np.int64) << 16 | b[i + 6].astype(np.int8).astype(np.int64) << 24
-        t = (img.base + va + i.astype(np.int64) + 7 + r).astype(np.int64)
-        t = t[(t >= lo) & (t <= hi)].astype(np.uint64)
-        if len(t):
-            hit.update(np.intersect1d(np.unique(t), want).tolist())
+        end = min(rs, len(d) - ra)
+        for at in range(0, end, PIECE):
+            b = np.frombuffer(d, dtype=np.uint8, count=min(PIECE + 8, end - at), offset=ra + at)
+            if len(b) < 16:
+                continue
+            i = np.nonzero((b[1:-6] == 0x8D) & ((b[2:-5] & 0xC7) == 0x05) & ((b[:-7] & 0xFB) == 0x48))[0]
+            if not len(i):
+                continue
+            r = b[i + 3].astype(np.int64) | b[i + 4].astype(np.int64) << 8 | b[i + 5].astype(np.int64) << 16 | b[i + 6].astype(np.int8).astype(np.int64) << 24
+            t = (img.base + va + at + i.astype(np.int64) + 7 + r).astype(np.int64)
+            t = t[(t >= lo) & (t <= hi)].astype(np.uint64)
+            if len(t):
+                hit.update(np.intersect1d(np.unique(t), want).tolist())
     return hit
 
 
@@ -500,14 +507,17 @@ def looked_up(img, api, imported, own):
             out.add(va[v])
     if go:
         out |= go_names(img, api, imported)
-    low = d.lower()
-    names, seen = dll_names(low), {}
+    names, seen = set(), {}
+    base = [(x, x[:-4].encode() + b"\0", x[:-4].encode("utf-16-le") + b"\0\0") for x in api.ORDER]
+    for at in range(0, len(d), PIECE):
+        low = d[at:at + PIECE + 200].lower()
+        names |= dll_names(low)
+        for x, a, w in base:
+            if x not in names and (low.find(a) >= 0 or low.find(w) >= 0):
+                names.add(x)
 
     def has(dll):
-        if dll not in seen:
-            b = dll[:-4] if dll.endswith(".dll") else dll
-            seen[dll] = dll in names or dll in api.ORDER and (low.find(b.encode() + b"\0") >= 0 or low.find(b.encode("utf-16-le") + b"\0\0") >= 0)
-        return seen[dll]
+        return dll in names
     res = set()
     for s in out:
         w = api.where[s]
@@ -578,14 +588,15 @@ def classes(img, api):
         n = (len(d) - k) // 4
         if n < 4:
             break
-        a = np.frombuffer(d, dtype="<u2", count=n * 2, offset=k)
-        idx = np.nonzero(lo[a[0::2]] & hi[a[1::2]])[0]
-        for i in (idx.tolist() if len(idx) < 400000 else ()):
-            o = k + 4 * i - 4
-            if o >= 0:
-                nm = g.get(bytes(d[o:o + 16]))
-                if nm:
-                    res.add("{" + nm + "}")
+        for at in range(0, n, PIECE // 4):
+            a = np.frombuffer(d, dtype="<u2", count=min(PIECE // 4, n - at) * 2, offset=k + 4 * at)
+            idx = np.nonzero(lo[a[0::2]] & hi[a[1::2]])[0]
+            for i in (idx.tolist() if len(idx) < 400000 else ()):
+                o = k + 4 * (at + i) - 4
+                if o >= 0:
+                    nm = g.get(bytes(d[o:o + 16]))
+                    if nm:
+                        res.add("{" + nm + "}")
         if len(d) > 60 << 20:
             break                                                # (constants of big images are aligned)
     for m in re.finditer(rb"W\0i\0n\0d\0o\0w\0s\0\.\0(?:[A-Za-z0-9]\0){2,40}(?:\.\0(?:[A-Za-z0-9]\0){2,60}){1,6}\0\0", d):
@@ -1328,6 +1339,9 @@ def main():
     ap.add_argument("--top", type=int, default=100)
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
+    if a.cmd in ("fetch", "scan"):                               # (a machine others use too)
+        import resource
+        resource.setrlimit(resource.RLIMIT_DATA, (700 << 20, 700 << 20))
     log = lambda s: (print(s), sys.stdout.flush())
     if a.cmd == "winapi":
         return build_winapi(a.args[0])

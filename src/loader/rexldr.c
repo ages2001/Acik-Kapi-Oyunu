@@ -368,7 +368,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
                 for (q = im; q && *q && nh < 24 && nr < 126; q += lstrlenA(q) + 1) {
                     const char *h = rex_set_host(q);
-                    if (!h || !rex_stricmp(h, "KERNEL32.DLL") || lstrlenA(q) >= 64) continue;
+                    if (!h || (!rex_stricmp(h, "KERNEL32.DLL") && !rexl_strnicmp(q, "api-", 4)) || lstrlenA(q) >= 64) continue;
                     for (f = 0; f < nh && rex_stricmp(hs[f], q); f++) ;
                     if (f < nh || rexh_has_dll(q)) continue;
                     for (f = 0; f < g_nal; f++) if (!rex_stricmp(h, g_al[f][0])) break;
