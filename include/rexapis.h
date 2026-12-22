@@ -1058,6 +1058,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ClipCursor", "GetClipCursor", "GetRawInputBuffer", "SetCursorPos",
     /* batch 236: events of windows, the shell's hook messages */
     "DeregisterShellHookWindow", "IsWinEventHookInstalled", "RegisterShellHookWindow",
+    /* batch 263: DBGHELP: names from the export tables, the frames of the stack, its version */
+    "ImagehlpApiVersion", "ImagehlpApiVersionEx", "SymSetOptions", "SymGetOptions", "SymInitialize", "SymInitializeW", "SymCleanup", "SymRefreshModuleList", "SymSetSearchPath", "SymSetSearchPathW", "SymGetSearchPath", "SymGetSearchPathW", "SymGetSymFromAddr64", "SymGetSymFromAddr", "SymFromAddrW", "SymGetModuleBase64", "SymGetModuleBase", "SymGetModuleInfo64", "SymGetModuleInfoW64", "SymLoadModule64", "SymGetLineFromAddr64", "SymGetLineFromAddr", "SymFunctionTableAccess64", "SymFunctionTableAccess", "StackWalk64",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -667,8 +667,6 @@ PVOID WINAPI rexb_ImageDirectoryEntryToData(DWORD a0, DWORD a1, DWORD a2, DWORD 
 PVOID WINAPI rexb_ImageDirectoryEntryToDataEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_ImageDirectoryEntryToDataEx); return NULL; }
 PVOID WINAPI rexb_ImageRvaToSection(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ImageRvaToSection); return NULL; }
 PVOID WINAPI rexb_ImageRvaToVa(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ImageRvaToVa); return NULL; }
-PVOID WINAPI rexb_ImagehlpApiVersion(void) { rexsh_ni((const void *)rexb_ImagehlpApiVersion); return NULL; }
-PVOID WINAPI rexb_ImagehlpApiVersionEx(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_ImagehlpApiVersionEx); return NULL; }
 BOOL WINAPI rexb_MakeSureDirectoryPathExists(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_MakeSureDirectoryPathExists); return FALSE; }
 PVOID WINAPI rexb_MapDebugInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_MapDebugInformation); return NULL; }
 BOOL WINAPI rexb_MiniDumpReadDumpStream(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_MiniDumpReadDumpStream); return FALSE; }
@@ -679,7 +677,6 @@ BOOL WINAPI rexb_SymAddSourceStream(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWOR
 BOOL WINAPI rexb_SymAddSourceStreamW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymAddSourceStreamW); return FALSE; }
 BOOL WINAPI rexb_SymAddSymbol(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SymAddSymbol); return FALSE; }
 BOOL WINAPI rexb_SymAddSymbolW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_SymAddSymbolW); return FALSE; }
-BOOL WINAPI rexb_SymCleanup(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SymCleanup); return FALSE; }
 BOOL WINAPI rexb_SymDeleteSymbol(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SymDeleteSymbol); return FALSE; }
 BOOL WINAPI rexb_SymDeleteSymbolW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SymDeleteSymbolW); return FALSE; }
 BOOL WINAPI rexb_SymEnumLines(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SymEnumLines); return FALSE; }
@@ -710,17 +707,14 @@ PVOID WINAPI rexb_SymFindExecutableImage(DWORD a0, DWORD a1, DWORD a2, DWORD a3,
 PVOID WINAPI rexb_SymFindExecutableImageW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymFindExecutableImageW); return NULL; }
 BOOL WINAPI rexb_SymFindFileInPath(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_SymFindFileInPath); return FALSE; }
 BOOL WINAPI rexb_SymFindFileInPathW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; rexsh_ni((const void *)rexb_SymFindFileInPathW); return FALSE; }
-BOOL WINAPI rexb_SymFromAddrW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymFromAddrW); return FALSE; }
 BOOL WINAPI rexb_SymFromIndex(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymFromIndex); return FALSE; }
 BOOL WINAPI rexb_SymFromIndexW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymFromIndexW); return FALSE; }
 BOOL WINAPI rexb_SymFromName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymFromName); return FALSE; }
 BOOL WINAPI rexb_SymFromNameW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymFromNameW); return FALSE; }
 BOOL WINAPI rexb_SymFromToken(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymFromToken); return FALSE; }
 BOOL WINAPI rexb_SymFromTokenW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymFromTokenW); return FALSE; }
-PVOID WINAPI rexb_SymFunctionTableAccess(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymFunctionTableAccess); return NULL; }
 PVOID WINAPI rexb_SymGetHomeDirectory(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetHomeDirectory); return NULL; }
 PVOID WINAPI rexb_SymGetHomeDirectoryW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetHomeDirectoryW); return NULL; }
-BOOL WINAPI rexb_SymGetLineFromAddr(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SymGetLineFromAddr); return FALSE; }
 BOOL WINAPI rexb_SymGetLineFromAddrW64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetLineFromAddrW64); return FALSE; }
 BOOL WINAPI rexb_SymGetLineFromName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymGetLineFromName); return FALSE; }
 BOOL WINAPI rexb_SymGetLineFromName64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymGetLineFromName64); return FALSE; }
@@ -731,15 +725,10 @@ BOOL WINAPI rexb_SymGetLineNextW64(DWORD a0, DWORD a1) { (void)a0; (void)a1; rex
 BOOL WINAPI rexb_SymGetLinePrev(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymGetLinePrev); return FALSE; }
 BOOL WINAPI rexb_SymGetLinePrev64(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymGetLinePrev64); return FALSE; }
 BOOL WINAPI rexb_SymGetLinePrevW64(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymGetLinePrevW64); return FALSE; }
-DWORD WINAPI rexb_SymGetModuleBase(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymGetModuleBase); return 0; }
 BOOL WINAPI rexb_SymGetModuleInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetModuleInfo); return FALSE; }
 BOOL WINAPI rexb_SymGetModuleInfoW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetModuleInfoW); return FALSE; }
-BOOL WINAPI rexb_SymGetModuleInfoW64(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SymGetModuleInfoW64); return FALSE; }
-DWORD WINAPI rexb_SymGetOptions(void) { rexsh_ni((const void *)rexb_SymGetOptions); return 0; }
 BOOL WINAPI rexb_SymGetScope(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetScope); return FALSE; }
 BOOL WINAPI rexb_SymGetScopeW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetScopeW); return FALSE; }
-BOOL WINAPI rexb_SymGetSearchPath(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetSearchPath); return FALSE; }
-BOOL WINAPI rexb_SymGetSearchPathW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetSearchPathW); return FALSE; }
 BOOL WINAPI rexb_SymGetSourceFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SymGetSourceFile); return FALSE; }
 BOOL WINAPI rexb_SymGetSourceFileFromToken(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetSourceFileFromToken); return FALSE; }
 BOOL WINAPI rexb_SymGetSourceFileFromTokenW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetSourceFileFromTokenW); return FALSE; }
@@ -748,8 +737,6 @@ BOOL WINAPI rexb_SymGetSourceFileTokenW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, 
 BOOL WINAPI rexb_SymGetSourceFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SymGetSourceFileW); return FALSE; }
 BOOL WINAPI rexb_SymGetSourceVarFromToken(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymGetSourceVarFromToken); return FALSE; }
 BOOL WINAPI rexb_SymGetSourceVarFromTokenW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymGetSourceVarFromTokenW); return FALSE; }
-BOOL WINAPI rexb_SymGetSymFromAddr(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SymGetSymFromAddr); return FALSE; }
-BOOL WINAPI rexb_SymGetSymFromAddr64(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetSymFromAddr64); return FALSE; }
 BOOL WINAPI rexb_SymGetSymFromName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetSymFromName); return FALSE; }
 BOOL WINAPI rexb_SymGetSymFromName64(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymGetSymFromName64); return FALSE; }
 BOOL WINAPI rexb_SymGetSymNext(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymGetSymNext); return FALSE; }
@@ -761,7 +748,6 @@ BOOL WINAPI rexb_SymGetSymbolFileW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD
 BOOL WINAPI rexb_SymGetTypeFromName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetTypeFromName); return FALSE; }
 BOOL WINAPI rexb_SymGetTypeFromNameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymGetTypeFromNameW); return FALSE; }
 BOOL WINAPI rexb_SymGetTypeInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymGetTypeInfo); return FALSE; }
-BOOL WINAPI rexb_SymInitializeW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymInitializeW); return FALSE; }
 DWORD WINAPI rexb_SymLoadModule(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_SymLoadModule); return 0; }
 BOOL WINAPI rexb_SymMatchFileName(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SymMatchFileName); return FALSE; }
 BOOL WINAPI rexb_SymMatchFileNameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SymMatchFileNameW); return FALSE; }
@@ -771,7 +757,6 @@ BOOL WINAPI rexb_SymNext(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((con
 BOOL WINAPI rexb_SymNextW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymNextW); return FALSE; }
 BOOL WINAPI rexb_SymPrev(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymPrev); return FALSE; }
 BOOL WINAPI rexb_SymPrevW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymPrevW); return FALSE; }
-BOOL WINAPI rexb_SymRefreshModuleList(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SymRefreshModuleList); return FALSE; }
 BOOL WINAPI rexb_SymRegisterCallback(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymRegisterCallback); return FALSE; }
 BOOL WINAPI rexb_SymRegisterCallback64(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_SymRegisterCallback64); return FALSE; }
 BOOL WINAPI rexb_SymRegisterFunctionEntryCallback(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymRegisterFunctionEntryCallback); return FALSE; }
@@ -782,8 +767,6 @@ BOOL WINAPI rexb_SymSetContext(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a
 PVOID WINAPI rexb_SymSetHomeDirectory(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymSetHomeDirectory); return NULL; }
 PVOID WINAPI rexb_SymSetHomeDirectoryW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymSetHomeDirectoryW); return NULL; }
 BOOL WINAPI rexb_SymSetParentWindow(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SymSetParentWindow); return FALSE; }
-BOOL WINAPI rexb_SymSetSearchPath(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymSetSearchPath); return FALSE; }
-BOOL WINAPI rexb_SymSetSearchPathW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SymSetSearchPathW); return FALSE; }
 PVOID WINAPI rexb_SymSrvDeltaName(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymSrvDeltaName); return NULL; }
 PVOID WINAPI rexb_SymSrvDeltaNameW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SymSrvDeltaNameW); return NULL; }
 BOOL WINAPI rexb_SymSrvGetFileIndexInfo(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SymSrvGetFileIndexInfo); return FALSE; }

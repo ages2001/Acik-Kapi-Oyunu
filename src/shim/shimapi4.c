@@ -613,6 +613,7 @@ REXAPI int WINAPI rex_getnameinfo(const void *sa, int salen, char *host, DWORD h
 REXAPI BOOL WINAPI rex_WTSRegisterSessionNotification(HWND h, DWORD f) { (void)h;(void)f; return TRUE; }
 REXAPI BOOL WINAPI rex_WTSUnRegisterSessionNotification(HWND h) { (void)h; return TRUE; }
 
+BOOL rexsh_symfromaddr(HANDLE p, ULONGLONG a, ULONGLONG *disp, void *s);
 /* SymFromAddr over the older SymGetSymFromAddr (dbghelp 5.0 / imagehlp).
  * SYMBOL_INFO is laid out by offset (8-byte aligned ULONG64 members). */
 REXAPI BOOL WINAPI rex_SymFromAddr(HANDLE proc_, ULONGLONG addr, ULONGLONG *disp, void *si)
@@ -624,6 +625,7 @@ REXAPI BOOL WINAPI rex_SymFromAddr(HANDLE proc_, ULONGLONG addr, ULONGLONG *disp
     BYTE *o = (BYTE *)si;
     ULONG maxlen;
     if (!g) g = (P)proc("IMAGEHLP.DLL", "SymGetSymFromAddr");
+    if (!g && si) return rexsh_symfromaddr(proc_, addr, disp, si);          /* from the export tables (shimapi263.c) */
     if (!g || !si) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
     memset(&is, 0, sizeof is);
     is.sz = 20; is.maxlen = sizeof is.name - 1;
