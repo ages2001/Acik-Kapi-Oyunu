@@ -5467,6 +5467,8 @@ DispatchMessageW                         rex_DispatchMessageW
 DispatchMessageA                         rex_DispatchMessageA
 # shimapi247.c: small answers of 9x: the user's name without a logon
 GetUserNameA                             rex_GetUserNameA
+# shimapi362.c: RedrawWindow with a region on Windows NT 3.1
+RedrawWindow                             rex_RedrawWindow
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

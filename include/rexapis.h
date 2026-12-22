@@ -1122,6 +1122,8 @@ static const char *const REX_SHIM_APIS[] = {
     "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA",
     /* batch 247: small answers of 9x: the user's name without a logon */
     "GetUserNameA",
+    /* batch 362: RedrawWindow with a region on Windows NT 3.1 */
+    "RedrawWindow",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
