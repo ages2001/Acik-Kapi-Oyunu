@@ -633,6 +633,36 @@ static LPCSTR sys16a(LPCSTR f, char *b)
     r = sys16w(w, o);
     return r && WideCharToMultiByte(CP_ACP, 0, r, -1, b, MAX_PATH, NULL, NULL) ? b : NULL;
 }
+/* In a compatibility mode (REXCORE's version spoof) the system's own files
+ * tell that version too.  Programs that do not trust GetVersionEx read it
+ * from KERNEL32.DLL: Java since 8 (os.name was "Windows NT", os.version
+ * "3.10" on NT 3.1 while everything else said Windows 7), the Universal CRT,
+ * Qt, installers. */
+static void fvi_mode(LPCWSTR f, LPVOID d, DWORD n)
+{
+    static const WCHAR *const own[] = { L"kernel32.dll", L"kernelbase.dll", L"ntdll.dll", L"user32.dll", L"gdi32.dll", L"advapi32.dll", L"shell32.dll",
+                                        L"ntoskrnl.exe", L"hal.dll", L"winver.exe", L"win32k.sys" };
+    static const DWORD sub[][2] = { { 7601, 17514 }, { 6002, 18005 }, { 3790, 3959 }, { 2600, 5512 }, { 2195, 7006 }, { 9200, 16384 }, { 9600, 17415 } };
+    typedef BOOL (WINAPI *GV)(OSVERSIONINFOW *);
+    HMODULE c = GetModuleHandleA("REXCORE.DLL"); GV gv; OSVERSIONINFOW v; WCHAR sd[MAX_PATH]; LPCWSTR b = f; int i, k; DWORD *x, h = GetVersion(), r = 1;
+    if (!f || !d || !c || n < 0x28 + 52) return;
+    for (k = 0; f[k]; k++) if (f[k] == '\\' || f[k] == '/' || f[k] == ':') b = f + k + 1;
+    for (i = 0; i < (int)(sizeof own / sizeof own[0]) && lstrcmpiW(b, own[i]); i++) ;
+    if (i == (int)(sizeof own / sizeof own[0])) return;
+    if (b != f) {                                             /* a path: only the system folder's */
+        k = (int)GetSystemDirectoryW(sd, MAX_PATH);
+        if (b - f != k + 1) return;
+        for (i = 0; i < k; i++) if (CharUpperW((LPWSTR)(ULONG_PTR)f[i]) != CharUpperW((LPWSTR)(ULONG_PTR)sd[i])) return;
+    }
+    gv = (GV)GetProcAddress(c, "GetVersionExW");
+    memset(&v, 0, sizeof v); v.dwOSVersionInfoSize = sizeof v;
+    if (!gv || !gv(&v) || v.dwPlatformId != 2 || (v.dwMajorVersion == LOBYTE(LOWORD(h)) && v.dwMinorVersion == HIBYTE(LOWORD(h)))) return;
+    x = (DWORD *)((BYTE *)d + 0x28);                          /* VS_FIXEDFILEINFO */
+    if (x[0] != 0xFEEF04BDUL) return;
+    for (i = 0; i < (int)(sizeof sub / sizeof sub[0]); i++) if (sub[i][0] == v.dwBuildNumber) r = sub[i][1];
+    x[2] = x[4] = MAKELONG(v.dwMinorVersion, v.dwMajorVersion);
+    x[3] = x[5] = MAKELONG(r, v.dwBuildNumber);
+}
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 {
     GFVIS90 p = (GFVIS90)ver90("GetFileVersionInfoSizeW"); WCHAR b[MAX_PATH * 2]; DWORD n, r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
@@ -644,9 +674,10 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeW(LPCWSTR f, LPDWORD h)
 REXAPI BOOL WINAPI rex_GetFileVersionInfoW(LPCWSTR f, DWORD h, DWORD n, LPVOID d)
 {
     GFVI90 p = (GFVI90)ver90("GetFileVersionInfoW"); WCHAR b[MAX_PATH * 2]; int r; LPCWSTR u, s = rexsh_sysfile(rexsh_lfn(f, b, MAX_PATH * 2, 0), b);
-    if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) return r;
+    if (s && d && nt31_90() && (r = rexsh_fvi_get(s, n, d)) >= 0) { if (r) fvi_mode(s, d, n); return r; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
+    if (r) fvi_mode(s, d, n);
     return r || (u = sys16w(f, b)) == NULL ? r : p(u, h, n, d);
 }
 REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
@@ -660,9 +691,10 @@ REXAPI DWORD WINAPI rex_GetFileVersionInfoSizeA(LPCSTR f, LPDWORD h)
 REXAPI BOOL WINAPI rex_GetFileVersionInfoA(LPCSTR f, DWORD h, DWORD n, LPVOID d)
 {
     GFVIA90 p = (GFVIA90)ver90("GetFileVersionInfoA"); char b[MAX_PATH * 2]; WCHAR w[MAX_PATH * 2]; int r; LPCSTR u, s = rexsh_sysfile_a(rexsh_lfn_a(f, b, MAX_PATH * 2, 0), b);
-    if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(w, n, d)) >= 0) return r;
+    if (d && nt31_90() && wide90(s, w) && (r = rexsh_fvi_get(w, n, d)) >= 0) { if (r) fvi_mode(w, d, n); return r; }
     if (!p) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     r = p(s, h, n, d);
+    if (r && wide90(s, w)) fvi_mode(w, d, n);
     return r || (u = sys16a(f, b)) == NULL ? r : p(u, h, n, d);
 }
 /* (every Windows NT before Windows 7: the stand-ins of shimapi140.c) */
