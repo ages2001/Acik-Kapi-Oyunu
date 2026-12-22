@@ -1,14 +1,31 @@
 gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus, LGPL 2.1 or later
 
 * graphics.c: MLANG.DLL is asked for at run time, and not needed: without it a font that has the
-  characters is looked for among the usual ones.
+  characters is looked for among the usual ones.  Displays of 16 and 256 colours: dithering
+  (gdiplus_dither.c).
 * font.c: only TrueType fonts are fonts for GDI+.  Windows has vector fonts too (Modern, Roman,
   Script); asked for their outline metrics they ended the list of the installed fonts with
-  "out of memory" (measured on Windows NT 3.1).
+  "out of memory" (measured on Windows NT 3.1).  The generic font without serifs is any font
+  where none of the usual ones is installed.
 
 --- a/font.c
 +++ b/font.c
-@@ -1588,7 +1588,9 @@
+@@ -1045,6 +1045,14 @@
+     if (stat == FontFamilyNotFound)
+         stat = GdipCreateFontFamilyFromName(L"Liberation Sans", NULL, nativeFamily);
+ 
++    /* RetroExtender: any font at all */
++    if (stat == FontFamilyNotFound)
++    {
++        GpFontCollection *fonts;
++        if (GdipNewInstalledFontCollection(&fonts) == Ok && fonts->count)
++            stat = GdipCloneFontFamily(fonts->FontFamilies[0], nativeFamily);
++    }
++
+     return stat;
+ }
+ 
+@@ -1588,7 +1596,9 @@
  
      param->stat = Ok;
  
@@ -19,7 +36,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
          return 1;
  
      /* skip rotated fonts */
-@@ -1644,6 +1646,8 @@
+@@ -1644,6 +1654,8 @@
          DeleteObject(hfont);
  
          free(family);
@@ -30,7 +47,40 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      }
 --- a/graphics.c
 +++ b/graphics.c
-@@ -5443,6 +5443,58 @@
+@@ -374,6 +374,9 @@
+     }
+ }
+ 
++/* RetroExtender: gdiplus_dither.c */
++BOOL rn_dither_blend(HDC dst, INT dx, INT dy, INT dw, INT dh, HDC src, INT sx, INT sy, INT sw, INT sh, BOOL copy);
++
+ static void gdi_alpha_blend(GpGraphics *graphics, INT dst_x, INT dst_y, INT dst_width, INT dst_height,
+                             HDC hdc, INT src_x, INT src_y, INT src_width, INT src_height)
+ {
+@@ -388,7 +391,12 @@
+ 
+     GdipGetCompositingMode(graphics, &comp_mode);
+ 
+-    if ((technology == DT_RASPRINTER && shadeblendcaps == SB_NONE)
++    if (rn_dither_blend(dst_hdc, dst_x, dst_y, dst_width, dst_height, hdc, src_x, src_y, src_width, src_height,
++                        comp_mode == CompositingModeSourceCopy))
++    {
++        /* RetroExtender: a display of 16 or 256 colours */
++    }
++    else if ((technology == DT_RASPRINTER && shadeblendcaps == SB_NONE)
+         || comp_mode == CompositingModeSourceCopy)
+     {
+         TRACE("alpha blending not supported by device, fallback to StretchBlt\n");
+@@ -3528,6 +3536,8 @@
+             }
+             else
+             {
++                if (!rn_dither_blend(dst_hdc, pti[0].x, pti[0].y, pti[1].x-pti[0].x, pti[2].y-pti[0].y,
++                    src_hdc, srcx, srcy, srcwidth, srcheight, TRUE))
+                 StretchBlt(dst_hdc, pti[0].x, pti[0].y, pti[1].x-pti[0].x, pti[2].y-pti[0].y,
+                     src_hdc, srcx, srcy, srcwidth, srcheight, SRCCOPY);
+             }
+@@ -5443,6 +5453,58 @@
      return GdipIsVisibleRect(graphics, (REAL)x, (REAL)y, (REAL)width, (REAL)height, result);
  }
  
@@ -89,7 +139,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  /* Populates gdip_font_link_info struct based on the base_font and input string */
  static void generate_font_link_info(struct gdip_format_string_info *info, DWORD length, GDIPCONST GpFont *base_font)
  {
-@@ -5467,7 +5519,7 @@
+@@ -5467,7 +5529,7 @@
          if (info->string[progress] == '\r' || info->string[progress] == '\n')
              glyph_indices[progress] = 0;
  
@@ -98,7 +148,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  
      get_font_hfont(info->graphics, base_font, NULL, &hfont, NULL, NULL);
  
-@@ -5487,15 +5539,24 @@
+@@ -5487,15 +5549,24 @@
          }
          else
          {
@@ -124,7 +174,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
                  if (stat == Ok)
                      section->font = gpfont;
                  else
-@@ -5511,7 +5572,7 @@
+@@ -5511,7 +5582,7 @@
      }
  
      DeleteObject(hfont);

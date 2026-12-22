@@ -430,10 +430,49 @@ static int vsys90(const WCHAR *in, WCHAR *out, int cap)
     SetLastError(e);
     return 1;
 }
+/* The Fonts folder of the Windows folder: since Windows 95 / NT 4.0.  Windows
+ * NT 3.x keeps the .TTF files in the 16-bit system folder (measured: NT 3.1).
+ * Programs read the font files themselves - Microsoft's GDI+, which the .NET
+ * Framework brings, builds "<Windows>\Fonts\ARIAL.TTF" from the names in the
+ * registry and had no font at all ("Font '?' cannot be found") - and look
+ * through the folder.  On NT 3.x without such a folder its paths mean the
+ * system folder's; "everything in it" means the .TTF files. */
+static int fonts90(const WCHAR *in, WCHAR *out, int cap)
+{
+    static int st = -1, wn; static WCHAR wd[MAX_PATH]; const WCHAR *r; int i;
+    if (st == 0 || !in || !in[0] || in[1] != ':') return 0;
+    if (st < 0) {
+        DWORD v = GetVersion(), e = GetLastError(), a;
+        if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3) {
+            wn = (int)GetWindowsDirectoryW(wd, MAX_PATH - 8);
+            if (wn > 3 && wn < MAX_PATH - 8) {
+                lstrcpyW(wd + wn, L"\\FONTS");
+                a = GetFileAttributesW(wd);
+                if (a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY)) wn = 0; else wn += 6;
+            } else wn = 0;
+        }
+        st = wn > 0;
+        SetLastError(e);
+        if (!st) return 0;
+    }
+    for (i = 0; i < wn; i++) { WCHAR c = in[i] == '/' ? '\\' : in[i]; if (up90(c) != up90(wd[i])) return 0; }
+    r = in + wn;
+    if (*r && *r != '\\' && *r != '/') return 0;
+    if ((*r == '\\' || *r == '/') && r[1] == '*' && (!r[2] || (r[2] == '.' && r[3] == '*' && !r[4]))) r = L"\\*.TTF";
+    if (wn + 1 + lstrlenW(r) + 1 > cap) return 0;
+    {
+        WCHAR t[MAX_PATH * 2];
+        if (lstrlenW(r) >= MAX_PATH) return 0;
+        lstrcpyW(t, wd); lstrcpyW(t + wn - 5, L"SYSTEM"); lstrcatW(t, r);
+        lstrcpyW(out, t);
+    }
+    return 1;
+}
 /* ---- for shimapi26.c and the other path-taking batches ---- */
 const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 {
     WCHAR tmp[MAX_PATH * 2]; const WCHAR *r;
+    if (in && fonts90(in, out, cap)) in = out;
     if (in && nt31_90() && !create && in != out && vsys90(in, out, cap)) return out;
     if (!in || !nt31_90() || !needs90(in)) return in;
     if (in == out) { cpyn90(tmp, in, MAX_PATH * 2); in = tmp; }
@@ -442,9 +481,12 @@ const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 }
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
 {
-    WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r;
-    if (!in || !nt31_90()) return in;
+    WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r; DWORD v = GetVersion();
+    if (!in || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return in;
+    if (!nt31_90() && (in[1] != ':' || (in[0] && !in[2]))) return in;
     if (!MultiByteToWideChar(CP_ACP, 0, in, -1, w, MAX_PATH * 2)) return in;
+    if (fonts90(w, w, MAX_PATH * 2)) { if (!WideCharToMultiByte(CP_ACP, 0, w, -1, out, cap, NULL, NULL)) return in; in = out; }
+    if (!nt31_90()) return in;
     if (!create && vsys90(w, o, MAX_PATH * 2)) return WideCharToMultiByte(CP_ACP, 0, o, -1, out, cap, NULL, NULL) ? out : in;
     if (!needs90(w)) return in;
     r = map90(w, o, MAX_PATH * 2, create);

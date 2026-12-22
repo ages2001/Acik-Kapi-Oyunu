@@ -3921,6 +3921,27 @@ static LONG ver_answer(int r, const char *s, DWORD v, int wide, LPDWORD t, LPBYT
     }
     return ERROR_SUCCESS;
 }
+/* Windows NT 3.x lists its TrueType fonts in the registry by .FOT files
+ * (16-bit resource files that only name the font file), later systems by the
+ * .TTF itself, which is what programs that read font files want (GDI+, Java,
+ * FreeType users).  A value "ARIAL.FOT" is answered as "ARIAL.TTF" when that
+ * file is in the 16-bit system folder, where NT 3.x keeps both. */
+static void fot_value(int wide, const BYTE *d, const DWORD *cb)
+{
+    char n[MAX_PATH + 40]; int i, k, w = wide ? 2 : 1, len; BYTE *t = (BYTE *)d;
+    if (!d || !cb || *cb < (DWORD)(6 * w) || *cb > (DWORD)(80 * w)) return;
+    len = (int)(*cb / w);
+    while (len > 0 && !t[(len - 1) * w] && (!wide || !t[(len - 1) * w + 1])) len--;
+    if (len < 5) return;
+    for (i = 0; i < 4; i++) { BYTE c = t[(len - 4 + i) * w]; if ((c | 32) != ".fot"[i] || (wide && t[(len - 4 + i) * w + 1])) return; }
+    k = (int)GetWindowsDirectoryA(n, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH) return;
+    lstrcpyA(n + k, "\\SYSTEM\\"); k += 8;
+    for (i = 0; i < len; i++) { if ((wide && t[i * w + 1]) || t[i * w] == '\\' || t[i * w] == ':') return; n[k + i] = (char)t[i * w]; }
+    n[k + len] = 0; n[k + len - 3] = 'T'; n[k + len - 2] = 'T'; n[k + len - 1] = 'F';
+    if (GetFileAttributesA(n) == 0xFFFFFFFFUL) return;
+    for (i = 0; i < 3; i++) t[(len - 3 + i) * w] = (BYTE)("ttf"[i] - ((t[(len - 3 + i) * w] & 32) ? 0 : 32));
+}
 /* HKEY_PERFORMANCE_DATA with "Counter 009", "Help 009": the names of the
  * performance counters as a list of strings, since Windows NT 3.5.  NT 3.1
  * takes the text for an object to measure and answers with performance data
@@ -3964,7 +3985,7 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
         a[i] = 0;
         if (!n[i] && (r = ver_value(k, a, s, &v)) != 0) return ver_answer(r, s, v, 1, t, d, cb);
     }
-    return reg_qval(real, k, n, res, t, d, cb);
+    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 }
 LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
@@ -3974,16 +3995,16 @@ LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBY
         char s[128]; DWORD v = 0; int r = ver_value(k, n, s, &v);
         if (r) return ver_answer(r, s, v, 0, t, d, cb);
     }
-    return reg_qval(real, k, n, res, t, d, cb);
+    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
 }
 LONG WINAPI rexc_RegEnumKeyExW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPWSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExW", 1); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }
 LONG WINAPI rexc_RegEnumKeyExA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExA", 0); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }
 LONG WINAPI rexc_RegEnumValueW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
-{ static REX_REV real; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); return reg_eval(real, k, i, n, cn, res, t, d, cb); }
+{ static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 LONG WINAPI rexc_RegEnumValueA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
-{ static REX_REV real; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); return reg_eval(real, k, i, n, cn, res, t, d, cb); }
+{ static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
 static LONG reg_create(REX_RCK real, HKEY k, const void *sub, DWORD res, void *cls, DWORD opt, REGSAM sam,
                        LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 {
