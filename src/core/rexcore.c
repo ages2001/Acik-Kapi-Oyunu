@@ -3116,8 +3116,39 @@ static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f) { void *mk = 
 static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f);
-HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_a(name, h, f); em_off(o); return m; }
-HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m = load_ex_w(name, h, f); em_off(o); return m; }
+/* A DLL of RetroExtender's RT\ folder asked for by its path: that is how a COM
+ * server among them is registered (DirectShow's, windowscodecs.dll).  After an
+ * update of RetroExtender the copy there is still the old one; asked for by
+ * name (rt_dll) it is made again, by its path the old one went on for good
+ * (measured with REXMEDIA.DLL on NT 3.1). */
+static void rt_fresh(const char *name)
+{
+    char own[MAX_PATH], ini[MAX_PATH], keys[1024], v[40]; const char *q; int k, n;
+    if (!name || name[0] == 0 || name[1] != ':') return;
+    k = (int)GetEnvironmentVariableA("REX_LDR", own, MAX_PATH - 24);
+    if (k <= 0 || k >= MAX_PATH - 24) return;
+    while (k > 0 && own[k - 1] != '\\') k--;
+    lstrcpyA(own + k, "RT\\"); n = k + 3;
+    if (lstrlenA(name) <= n || rexl_strnicmp(name, own, n)) return;
+    for (q = name + n; *q; q++) if (*q == '\\' || *q == '/') return;
+    if (q - (name + n) >= 40 || GetModuleHandleA(name + n) || (GetFileAttributesA(name) != 0xFFFFFFFFUL && !older_rex(name))) return;
+    lstrcpyA(ini, own); lstrcpyA(ini + k, "ROSRT\\ROSRT.INI");
+    keys[0] = keys[1] = 0; GetPrivateProfileStringA("file", NULL, "", keys, sizeof keys - 1, ini);      /* WINCODEC.DLL is windowscodecs.dll */
+    for (q = keys; *q; q += lstrlenA(q) + 1)
+        if (GetPrivateProfileStringA("file", q, "", v, sizeof v, ini) && !lstrcmpiA(v, name + n)) break;
+    k = (int)run_ldr("/RT", *q ? q : name + n);
+    rexc_trace("REXLDR /RT (loaded by its path)", name, (DWORD)k, 0);
+}
+static void rt_fresh_w(LPCWSTR name)
+{
+    char a[MAX_PATH]; int i;
+    if (!name || !name[0] || name[1] != ':') return;
+    for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) a[i] = (char)name[i];
+    a[i] = 0;
+    if (!name[i]) rt_fresh(a);
+}
+HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m; rt_fresh(name); m = load_ex_a(name, h, f); em_off(o); return m; }
+HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f) { UINT o = em_on(); HMODULE m; rt_fresh_w(name); m = load_ex_w(name, h, f); em_off(o); return m; }
 /* The file of an API set (api-ms-win-crt-runtime-l1-1-0.dll beside a program):
  * forwarders only, no code.  NT 3.1 does not load such a file (ERROR_BAD_EXE_
  * FORMAT, measured with Firefox 115's) - there the DLL it stands for is given
@@ -4333,25 +4364,53 @@ LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY 
  * src/shim/shimapi16.c) are created when the system has no such class. */
 typedef HRESULT (WINAPI *REX_CCI)(const GUID *, void *, DWORD, const GUID *, void **);
 typedef HRESULT (WINAPI *REX_RCI)(const GUID *, const GUID *, void **);
+/* CoGetClassObject: the class objects of those classes and of the ones that
+ * are RetroExtender's altogether (DirectX, DirectShow - src/shim/shimapi280.c),
+ * for a program that creates its objects through them */
+typedef HRESULT (WINAPI *REX_GCO)(const GUID *, DWORD, void *, const GUID *, void **);
+static REX_CCI g_cci; static REX_GCO g_gco; static REX_RCI g_cciown, g_gcoown;
+static void com_init(void)
+{
+    static int init = 0; HMODULE o;
+    if (init) return;
+    o = GetModuleHandleA("OLE32.DLL");
+    if (!o) o = LoadLibraryA("OLE32.DLL");
+    if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    if (g_shim) {
+        g_cciown = (REX_RCI)GetProcAddress(g_shim, "RexCoCreateInstance"); g_gcoown = (REX_RCI)GetProcAddress(g_shim, "RexCoGetClassObject");
+        if (!g_cci) g_cci = (REX_CCI)GetProcAddress(g_shim, "CoCreateInstance");   /* no OLE32: NT 3.1 */
+        if (!g_gco) g_gco = (REX_GCO)GetProcAddress(g_shim, "CoGetClassObject");
+    }
+    init = 1;
+}
 HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, const GUID *iid, void **out)
 {
-    static REX_CCI real = NULL; static REX_RCI own = NULL; static int init = 0;
     HRESULT hr;
-    if (!init) {
-        HMODULE o = GetModuleHandleA("OLE32.DLL");
-        if (!o) o = LoadLibraryA("OLE32.DLL");
-        if (o) real = (REX_CCI)GetProcAddress(o, "CoCreateInstance");
-        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-        if (g_shim) {
-            own = (REX_RCI)GetProcAddress(g_shim, "RexCoCreateInstance");
-            if (!real) real = (REX_CCI)GetProcAddress(g_shim, "CoCreateInstance");   /* no OLE32: NT 3.1 */
+    com_init();
+    hr = g_cci ? g_cci(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
+    if (hr < 0 && g_cciown && out) {
+        HRESULT h2 = (HRESULT)0x80040154L;
+        if (!outer) h2 = g_cciown(clsid, iid, out);
+        else if (g_gcoown) {                                                       /* as a part of another object */
+            static const GUID fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *c = NULL;
+            if (g_gcoown(clsid, &fac, &c) >= 0) {
+                h2 = ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))(*(void ***)c)[3])(c, outer, iid, out);
+                ((ULONG (WINAPI *)(void *))(*(void ***)c)[2])(c);
+            }
         }
-        init = 1;
-    }
-    hr = real ? real(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
-    if (hr < 0 && own && !outer && out) {
-        HRESULT h2 = own(clsid, iid, out);
         if (h2 >= 0) return h2;
+        *out = NULL;
+    }
+    return hr;
+}
+HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server, const GUID *iid, void **out)
+{
+    HRESULT hr;
+    com_init();
+    hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
+    if (hr < 0 && g_gcoown && out && (!ctx || (ctx & 1))) {                        /* CLSCTX_INPROC_SERVER */
+        if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;
     }
     return hr;
@@ -4396,6 +4455,7 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "GetEnvironmentVariableW", (FARPROC)rexc_GetEnvironmentVariableW },
     { "GetEnvironmentVariableA", (FARPROC)rexc_GetEnvironmentVariableA },
     { "CoCreateInstance", (FARPROC)rexc_CoCreateInstance },
+    { "CoGetClassObject", (FARPROC)rexc_CoGetClassObject },
     { "RegQueryInfoKeyW", (FARPROC)rexc_RegQueryInfoKeyW },
     { "RegQueryInfoKeyA", (FARPROC)rexc_RegQueryInfoKeyA },
     { "RegQueryValueExW", (FARPROC)rexc_RegQueryValueExW },

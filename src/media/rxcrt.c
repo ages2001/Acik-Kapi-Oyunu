@@ -71,6 +71,30 @@ unsigned long long __cdecl strtoull(const char *s, char **e, int base)
     return neg ? 0 - v : v;
 }
 long long __cdecl strtoll(const char *s, char **e, int base) { return (long long)strtoull(s, e, base); }
+/* memory on 16-byte (and other) boundaries: Visual C++ .NET's C runtime was the first with it.  The block's
+ * own address lies before it */
+void *__cdecl malloc(size_t n); void __cdecl free(void *p);
+static void *__cdecl amalloc(size_t n, size_t al)
+{
+    char *b, *p;
+    if (n > ~(size_t)0 - al - sizeof(size_t) * 2 || !(b = malloc(n + al + sizeof(size_t) * 2))) return NULL;
+    p = (char *)(((size_t)b + sizeof(size_t) * 2 + al - 1) & ~(al - 1));
+    ((size_t *)p)[-1] = (size_t)b; ((size_t *)p)[-2] = n;
+    return p;
+}
+static void __cdecl afree(void *p) { if (p) free((void *)((size_t *)p)[-1]); }
+static void *__cdecl arealloc(void *p, size_t n, size_t al)
+{
+    void *q; size_t o;
+    if (!p) return amalloc(n, al);
+    if (!n) { afree(p); return NULL; }
+    if (!(q = amalloc(n, al))) return NULL;
+    o = ((size_t *)p)[-2]; memcpy(q, p, o < n ? o : n); afree(p);
+    return q;
+}
+void *_imp___aligned_malloc = amalloc, *_imp___aligned_free = afree, *_imp___aligned_realloc = arealloc;
+static int __cdecl vscp(const char *f, va_list ap) { return vsnprintf(NULL, 0, f, ap); }
+void *_imp___vscprintf = vscp;
 /* only FFmpeg's own way of writing its log asks for these, and rxback.c puts another in its place */
 static void *__cdecl iob(unsigned n) { return NULL; }
 void *_imp____acrt_iob_func = iob;

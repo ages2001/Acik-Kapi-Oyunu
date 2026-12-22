@@ -23,7 +23,7 @@ def code(t):
     t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S)          # comments and white space do not count
     return re.sub(r'\s+', ' ', t)
 h = 0
-for f in files('src/loader/*.[ch]', 'src/core/rexpe.[ch]', 'src/common/*.h', 'include/rexapis.h', 'include/rexuniapis.h', 'include/rexbulk.h', 'include/rexdlls.h', 'include/rexhash.h'):
+for f in files('src/loader/*.[ch]', 'src/core/rexpe.[ch]', 'src/common/*.h', 'include/rexapis.h', 'include/rexcorel.h', 'include/rexuniapis.h', 'include/rexbulk.h', 'include/rexdlls.h', 'include/rexhash.h'):
     h = zlib.crc32((os.path.basename(f) + code(open(f, encoding='latin-1').read())).encode('latin-1'), h)
 for f in files('src/shim/exports.txt', 'src/uni/exports.txt', 'src/uni/*.txt', 'runtime/rosrt/*', 'runtime/PACKS.INI', 'catalog/*.INI', 'catalog/*.ini'):
     if os.path.isfile(f): h = zlib.crc32(open(f, 'rb').read(), zlib.crc32(os.path.basename(f).encode(), h))

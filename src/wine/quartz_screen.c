@@ -13,6 +13,9 @@
 #include "quartz_screen.h"
 
 int rx_tracing;
+extern int rn_dbg_level;                                          /* wdbg.c: REX_TRACE */
+int rn_dbg_printf(int cls, const char *chan, const char *func, const char *fmt, ...);
+static unsigned g_shown;
 void *rx_alloc(DWORD n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n); }
 void rx_free(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
 
@@ -35,7 +38,7 @@ int rxq_show(HWND w, const BITMAPINFOHEADER *h, const BYTE *bits, const RECT *sr
     m.pal = pal; m.w = h->biWidth; m.h = h->biHeight < 0 ? -h->biHeight : h->biHeight; m.pitch = (m.w * h->biBitCount + 31) / 32 * 4;
     m.bits = (BYTE *)bits;
     if (h->biHeight > 0) { m.bits += m.pitch * (m.h - 1); m.pitch = -m.pitch; }     /* bottom up */
-    rx_show(w, &m, src, dst, 0);
+    rx_show(w, &m, src, dst, 0); g_shown++;
     return 1;
 }
 /* the last picture of the window once more (WM_PAINT); 0: it is not known here */
@@ -54,4 +57,9 @@ int rxq_repaint(HWND w)
     return ok;
 }
 /* the window is gone, or shows something else now */
-void rxq_forget(HWND w) { lock(); if (w == S.k.w) { memset(&S.k, 0, sizeof S.k); S.prevok = 0; } unlock(); }
+void rxq_forget(HWND w)
+{
+    lock(); if (w == S.k.w) { memset(&S.k, 0, sizeof S.k); S.prevok = 0; } unlock();
+    if (g_shown && rn_dbg_level) rn_dbg_printf(1, "quartz", "rxq_forget", "%u pictures shown\n", g_shown);
+    g_shown = 0;
+}

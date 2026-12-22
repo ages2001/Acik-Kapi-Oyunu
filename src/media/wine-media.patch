@@ -82,7 +82,18 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
                      }
                  }
                  else
-@@ -1492,56 +1485,18 @@
+@@ -1448,6 +1441,10 @@
+ 
+     TRACE("Starting streaming thread for pin %p.\n", pin);
+ 
++    /* RetroExtender: little to do and never late - on a slow machine pictures are left out, not sound */
++    if (IsEqualGUID(&pin->pin.pin.mt.majortype, &MEDIATYPE_Audio))
++        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
++
+     for (;;)
+     {
+         struct wg_parser_buffer buffer;
+@@ -1492,56 +1489,18 @@
      return 0;
  }
  
@@ -147,7 +158,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static inline struct parser_source *impl_from_IMediaSeeking(IMediaSeeking *iface)
-@@ -1617,8 +1572,9 @@
+@@ -1617,8 +1576,9 @@
          if (source->pin.pin.peer)
          {
              ret = amt_to_wg_format(&source->pin.pin.mt, &source->current_format);
@@ -159,7 +170,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          }
          else
          {
-@@ -1719,7 +1675,7 @@
+@@ -1719,7 +1679,7 @@
      IAsyncReader_Length(filter->reader, &file_size, &unused);
  
      filter->sink_connected = true;
@@ -168,7 +179,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
      if (FAILED(hr = wg_parser_connect(filter->wg_parser, file_size, NULL)))
          goto err;
-@@ -1833,9 +1789,14 @@
+@@ -1833,9 +1793,14 @@
              return E_OUTOFMEMORY;
          return S_OK;
      }
@@ -184,7 +195,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          if (!amt_from_wg_format(mt, &format, false))
              return E_OUTOFMEMORY;
          return S_OK;
-@@ -2230,6 +2191,8 @@
+@@ -2230,6 +2195,8 @@
          *out = &pin->seek.IMediaSeeking_iface;
      else if (IsEqualGUID(iid, &IID_IQualityControl))
          *out = &pin->IQualityControl_iface;
@@ -193,7 +204,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      else
          return E_NOINTERFACE;
  
-@@ -2363,11 +2326,7 @@
+@@ -2363,11 +2330,7 @@
  
      wg_parser_disconnect(This->wg_parser);
  
@@ -205,7 +216,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
      This->source_count = 0;
      free(This->sources);
-@@ -2500,7 +2459,15 @@
+@@ -2500,7 +2463,15 @@
      HRESULT hr;
  
      wg_parser_stream_get_current_format(pin->wg_stream, &format);
@@ -222,7 +233,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          format.u.video.height = -format.u.video.height;
      if (!amt_from_wg_format(&pad_mt, &format, false))
          return E_OUTOFMEMORY;
-@@ -2541,7 +2508,9 @@
+@@ -2541,7 +2512,9 @@
      else if (index > 0)
          return VFW_S_NO_MORE_ITEMS;
  

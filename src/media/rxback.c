@@ -122,18 +122,19 @@ struct deco                                /* a decoder and what follows it */
     AVFrame *frame; bool have;             /* a decoded frame waits */
     AVPacket *out;                         /* (scratch) */
     struct wg_format want;
-    struct SwsContext *sws; int cs, range;
+    struct SwsContext *sws; int key[6], cs, range;
     SwrContext *swr; int in_fmt, in_rate, in_ch; int out_fmt; AVChannelLayout in_cl;
     BYTE *snd; size_t snd_size, snd_cap;   /* converted samples */
     INT64 pts, dur;                        /* of the frame, 100 ns; AV_NOPTS_VALUE */
     INT64 next;                            /* where the one after it begins, for frames without a time */
     INT64 late;                            /* pictures before this time are too late to be seen (notify_qos) */
-    int skipping;
+    int skipping; unsigned given, tardy;   /* pictures (for the trace) */
     bool video, key_seen;
 };
 
 static void deco_close(struct deco *d)
 {
+    if (d->given | d->tardy) WARN("%s: %u pictures, %u more came too late.\n", d->dec ? avcodec_get_name(d->dec->codec_id) : "?", d->given, d->tardy);
     EnterCriticalSection(&g_codecs);
     avcodec_free_context(&d->dec);
     if (d->prs) av_parser_close(d->prs);
@@ -209,11 +210,12 @@ static size_t picture_size(const struct wg_format *f) { BYTE *d[4]; int s[4]; re
 
 static bool deco_picture(struct deco *d, BYTE *dst)
 {
-    const AVFrame *f = d->frame; BYTE *data[4]; int stride[4], w = d->want.u.video.width, h = abs(d->want.u.video.height), cs, range;
+    const AVFrame *f = d->frame; BYTE *data[4]; int stride[4], w = d->want.u.video.width, h = abs(d->want.u.video.height), key[6], cs, range;
     enum AVPixelFormat to = av_from_wg(d->want.u.video.format), from = f->format;
     struct SwsContext *s;
 
     if (to == AV_PIX_FMT_NONE) return false;
+    d->given++;
     picture_layout(&d->want, dst, data, stride);
     range = f->color_range == AVCOL_RANGE_JPEG;
     switch (from)                                       /* (names swscale warns about) */
@@ -230,12 +232,19 @@ static bool deco_picture(struct deco *d, BYTE *dst)
         av_image_copy(data, stride, (const uint8_t *const *)f->data, f->linesize, to, w, h);
         return true;
     }
-    s = sws_getCachedContext(d->sws, f->width, f->height, from, w, h, to, f->width == w && f->height == h ? SWS_POINT : SWS_FAST_BILINEAR, NULL, NULL, NULL);
-    if (!s) { d->sws = NULL; WARN("No way from %s to %s.\n", av_get_pix_fmt_name(from), av_get_pix_fmt_name(to)); return false; }
-    cs = f->colorspace == AVCOL_SPC_UNSPECIFIED ? (f->height >= 720 ? SWS_CS_ITU709 : SWS_CS_DEFAULT) : f->colorspace;
-    if (s != d->sws || cs != d->cs || range != d->range)
+    /* (sws_getCachedContext compares flags swscale has changed itself: a new context for every picture) */
+    key[0] = f->width; key[1] = f->height; key[2] = from; key[3] = w; key[4] = h; key[5] = to;
+    if (!d->sws || memcmp(key, d->key, sizeof key))
     {
-        d->sws = s; d->cs = cs; d->range = range;
+        sws_freeContext(d->sws); d->cs = -1; memcpy(d->key, key, sizeof key);
+        d->sws = sws_getContext(f->width, f->height, from, w, h, to, f->width == w && f->height == h ? SWS_POINT : SWS_FAST_BILINEAR, NULL, NULL, NULL);
+        if (!d->sws) { WARN("No way from %s to %s.\n", av_get_pix_fmt_name(from), av_get_pix_fmt_name(to)); return false; }
+    }
+    s = d->sws;
+    cs = f->colorspace == AVCOL_SPC_UNSPECIFIED ? (f->height >= 720 ? SWS_CS_ITU709 : SWS_CS_DEFAULT) : f->colorspace;
+    if (cs != d->cs || range != d->range)
+    {
+        d->cs = cs; d->range = range;
         sws_setColorspaceDetails(s, sws_getCoefficients(cs), range, sws_getCoefficients(SWS_CS_DEFAULT), 0, 0, 1 << 16, 1 << 16);
     }
     return sws_scale(s, (const uint8_t *const *)f->data, f->linesize, 0, f->height, data, stride) > 0;
@@ -360,7 +369,12 @@ static void deco_quality(struct deco *d, bool underflow, INT64 diff, INT64 time)
         if (d->skipping && diff < 200000) { d->skipping = 0; d->dec->skip_frame = AVDISCARD_DEFAULT; }
     }
 }
-static bool deco_too_late(const struct deco *d) { return d->video && d->pts != AV_NOPTS_VALUE && d->late != INT64_MIN && d->pts + d->dur < d->late; }
+static bool deco_too_late(struct deco *d)
+{
+    bool r = d->video && d->pts != AV_NOPTS_VALUE && d->late != INT64_MIN && d->pts + d->dur < d->late;
+    if (r) d->tardy++;
+    return r;
+}
 
 /* ==== a file ================================================================ */
 
