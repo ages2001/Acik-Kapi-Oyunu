@@ -75,7 +75,7 @@ U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
      * which is what the system can do. */
     typedef HANDLE (WINAPI *P)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
     char a[MAX_PATH*2]; w2a(fn,a,sizeof a);
-    if ((a[0] == '\\' && a[1] == '\\' && a[2] == '.' && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS)) {   /* + directories */
+    if ((a[0] == '\\' && a[1] == '\\' && (a[2] == '.' || a[2] == '?') && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS)) {   /* + device interfaces ("\\?\usbstor#disk..."), directories */
         P f = (P)shim_fn("CreateFileA");
         if (f) return f(a,acc,sh & ~4UL,sa,disp,fl,tpl);
     }
