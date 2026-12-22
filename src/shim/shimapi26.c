@@ -597,10 +597,19 @@ REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LP
 { DWORD x; PW(b, r); return GetDiskFreeSpaceW(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceA(LPCSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
 { DWORD x; PA(b, r); return GetDiskFreeSpaceA(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
+/* A FAT volume of NT 3.1 says "names of 12 characters"; with the long names
+ * RetroExtender keeps there (shimapi90.c) the answer is VFAT's.  Word 2007
+ * proposed "WindowsN.docx" for a document that begins with "Windows NT". */
+static void vfat26(LPDWORD maxc, LPDWORD fl)
+{
+    if (!maxc && !fl) return;
+    if (maxc && *maxc == 12) *maxc = 255; else if (maxc) return;
+    if (fl) *fl |= FILE_CASE_PRESERVED_NAMES | FILE_UNICODE_ON_DISK;
+}
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
-{ PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
+{ BOOL ok; DWORD m; PW(b, r); ok = GetVolumeInformationW(b_, name, nn, ser, maxc ? maxc : &m, fl, fs, nf); if (ok && rexsh_lfn_active()) vfat26(maxc ? maxc : &m, fl); return ok; }
 REXAPI BOOL WINAPI rex_GetVolumeInformationA(LPCSTR r, LPSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPSTR fs, DWORD nf)
-{ PA(b, r); return GetVolumeInformationA(b_, name, nn, ser, maxc, fl, fs, nf); }
+{ BOOL ok; DWORD m; PA(b, r); ok = GetVolumeInformationA(b_, name, nn, ser, maxc ? maxc : &m, fl, fs, nf); if (ok && rexsh_lfn_active()) vfat26(maxc ? maxc : &m, fl); return ok; }
 /* "X:" is the drive too since Windows 2000 (measured on NT 3.1: no such root) */
 static UINT type26(UINT t, char c, char c1, char c2)
 {
