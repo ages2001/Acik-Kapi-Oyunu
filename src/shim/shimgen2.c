@@ -1214,7 +1214,6 @@ BOOL WINAPI rexb_GetThreadInformation(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { 
 BOOL WINAPI rexb_GetThreadPriorityBoost(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetThreadPriorityBoost); return FALSE; }
 BOOL WINAPI rexb_GetUILanguageInfo(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_GetUILanguageInfo); return FALSE; }
 DWORD WINAPI rexb_GetUserDefaultGeoName(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_GetUserDefaultGeoName); return 0; }
-BOOL WINAPI rexb_GetVolumeInformationByHandleW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; rexsh_ni((const void *)rexb_GetVolumeInformationByHandleW); return FALSE; }
 BOOL WINAPI rexb_GetVolumeNameForVolumeMountPointA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetVolumeNameForVolumeMountPointA); return FALSE; }
 BOOL WINAPI rexb_GetVolumePathNameA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetVolumePathNameA); return FALSE; }
 BOOL WINAPI rexb_GetVolumePathNamesForVolumeNameA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_GetVolumePathNamesForVolumeNameA); return FALSE; }
