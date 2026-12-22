@@ -149,7 +149,7 @@ static bool deco_open(struct deco *d, const AVCodecParameters *par, AVRational t
     const AVCodec *c; int r = AVERROR_DECODER_NOT_FOUND;
 
     memset(d, 0, sizeof *d);
-    d->pts = d->next = AV_NOPTS_VALUE; d->late = INT64_MIN; d->video = par->codec_type == AVMEDIA_TYPE_VIDEO;
+    d->pts = AV_NOPTS_VALUE; d->next = 0; d->late = INT64_MIN; d->video = par->codec_type == AVMEDIA_TYPE_VIDEO;
     EnterCriticalSection(&g_codecs);
     if ((c = avcodec_find_decoder(par->codec_id)) && (d->dec = avcodec_alloc_context3(c)))
     {
@@ -165,13 +165,14 @@ static bool deco_open(struct deco *d, const AVCodecParameters *par, AVRational t
     deco_close(d);
     return false;
 }
-static void deco_flush(struct deco *d)
+/* next: the time of the first frame when nothing tells it */
+static void deco_flush(struct deco *d, INT64 next)
 {
     if (!d->dec) return;
     avcodec_flush_buffers(d->dec);
     if (d->prs) { enum AVCodecID id = d->dec->codec_id; EnterCriticalSection(&g_codecs); av_parser_close(d->prs); d->prs = av_parser_init(id); LeaveCriticalSection(&g_codecs); }
     av_frame_unref(d->frame); d->have = false; d->snd_size = 0;
-    d->next = AV_NOPTS_VALUE; d->late = INT64_MIN; d->dec->skip_frame = AVDISCARD_DEFAULT; d->skipping = 0;
+    d->next = next; d->late = INT64_MIN; d->dec->skip_frame = AVDISCARD_DEFAULT; d->skipping = 0;
     if (d->swr) swr_close(d->swr), d->in_rate = 0;
 }
 
@@ -574,6 +575,8 @@ HRESULT wg_parser_connect(wg_parser_t parser, uint64_t file_size, const WCHAR *u
             if (s->d.video && (st->avg_frame_rate.num > 0 || st->r_frame_rate.num > 0)) s->d.dec->framerate = st->avg_frame_rate.num > 0 ? st->avg_frame_rate : st->r_frame_rate;
         }
         else if (!s->raw) s->current = s->codec;        /* (a stream without a decoder keeps its place, and cannot be connected) */
+        /* (32 bits in an AVI file: the fourth byte says nothing) */
+        if (p->compressed && s->current.major_type == WG_MAJOR_TYPE_VIDEO && s->current.u.video.format == WG_VIDEO_FORMAT_BGRA) s->current.u.video.format = WG_VIDEO_FORMAT_BGRx;
         s->d.want = s->current;
         WARN("%s: stream %u is %s%s, wg type %u, start %s\n", p->fc->iformat->name, s->number, avcodec_get_name(a->codec_id), s->raw ? ", decoded" : "", (unsigned)s->current.major_type, debugstr_time(p->t0));
     }
@@ -799,7 +802,7 @@ void wg_parser_stream_seek(wg_parser_stream_t stream, double rate, uint64_t star
         for (i = 0; i < p->n; i++)
         {
             struct wg_parser_stream *s = p->s[i];
-            drop_queue(s); drop_buffer(s); deco_flush(&s->d);
+            drop_queue(s); drop_buffer(s); deco_flush(&s->d, AV_NOPTS_VALUE);
             s->eos = s->drain = false; s->first = true;
         }
         jump(p);
@@ -910,7 +913,7 @@ HRESULT wg_transform_flush(wg_transform_t transform)
     struct wg_transform *t = trf(transform);
     if (!t) return S_OK;
     EnterCriticalSection(&t->cs);
-    trf_clear(t); deco_flush(&t->d);
+    trf_clear(t); deco_flush(&t->d, 0);
     LeaveCriticalSection(&t->cs);
     return S_OK;
 }
@@ -999,7 +1002,7 @@ HRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sampl
         if (!d->have)
         {
             r = deco_frame(d, 0);
-            if (r < 0) { t->drain = t->sent_end = false; avcodec_flush_buffers(d->dec); r = 0; }
+            if (r < 0) { t->drain = t->sent_end = false; deco_flush(d, 0); r = 0; }          /* (the end of a stream; what comes now is another one) */
             if (!r) { if (trf_feed(t)) continue; sample->size = 0; hr = MF_E_TRANSFORM_NEED_MORE_INPUT; break; }
         }
         pts = d->pts;
