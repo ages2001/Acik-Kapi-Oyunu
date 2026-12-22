@@ -35,7 +35,7 @@ static void formats(void)
 }
 static void show(const char *t)
 {
-    memmove(g_line[0], g_line[1], sizeof g_line - sizeof g_line[0]); lstrcpynA(g_line[7], t, 79); InvalidateRect(g_w, NULL, TRUE); UpdateWindow(g_w);
+    memmove(g_line[0], g_line[1], sizeof g_line - sizeof g_line[0]); { int k = lstrlenA(t); if (k > 79) k = 79; memcpy(g_line[7], t, k); g_line[7][k] = 0; } InvalidateRect(g_w, NULL, TRUE); UpdateWindow(g_w);
 }
 static void say(const char *t, unsigned long h) { char b[200]; fprintf(f, "%d %-50s %08lX\n", g_part, t, h); fflush(f); wsprintfA(b, "%d %s %08lX", g_part, t, h); show(b); }
 static void pump(void) { MSG m; while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); } }
