@@ -26,7 +26,7 @@ static const char *const REX_CORE_APIS[] = {
     "RegEnumKeyExW", "RegEnumKeyExA",
     "RegEnumValueW", "RegEnumValueA",
     "RegCreateKeyExW", "RegCreateKeyExA",
-    "RegOpenKeyExW", "RegOpenKeyExA",
+    "RegOpenKeyExW", "RegOpenKeyExA", "RegOpenKeyW", "RegOpenKeyA",
     "CoCreateInstance", "CoGetClassObject",
     "ShellExecuteW", "ShellExecuteA", "ShellExecuteExW", "ShellExecuteExA",   /* "runas" where there is none */
 };

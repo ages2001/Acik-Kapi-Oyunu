@@ -3,7 +3,7 @@
  *            recording can be measured
  * by ages2001
  *
- *   DSTEST OUT.TXT [DLL]        DLL: REXDX.DLL (default) or DSOUND.DLL
+ *   DSTEST OUT.TXT [DLL [3d]]   DLL: REXDX.DLL (default) or DSOUND.DLL
  *
  * Every line of OUT.TXT is one check: what was asked, what came back.  The
  * sounds are, in this order, 600 ms each with 300 ms of silence between:
@@ -13,6 +13,8 @@
  *   7  a 50 ms loop of 1000 Hz   8  440 + 660 Hz: a duplicate at 3/2 the rate
  *   9  a stream: 4 x 60 ms ring filled at its position notifications, a
  *      sweep from 300 to 1200 Hz - a gap or a repeat shows as a jump
+ * With 3d: only 3D sounds, 440 Hz at half of full scale, 300 ms each; what
+ * each has to be (left, right of full scale, Hz) stands in its line.
  * tools/sndcmp.py measures the recording (QEMU: -audiodev wav).
  */
 #include <windows.h>
@@ -61,6 +63,34 @@ static void play(IDirectSoundBuffer *b, const char *what, int ms)
 }
 static BOOL CALLBACK list(LPGUID g, LPCSTR d, LPCSTR m, LPVOID x) { (void)x; fprintf(out, "  device: %s [%s]%s\n", d, m, g ? "" : " (default)"); return TRUE; }
 
+/* a sound in space, and what of it has to arrive */
+static void space(void)
+{
+    DSBUFFERDESC de; IDirectSoundBuffer *p = NULL, *b; IDirectSound3DListener *l = NULL; IDirectSound3DBuffer *q = NULL; HRESULT h;
+    memset(&de, 0, sizeof de); de.dwSize = sizeof de; de.dwFlags = DSBCAPS_PRIMARYBUFFER | DSBCAPS_CTRL3D;
+    h = IDirectSound_CreateSoundBuffer(ds, &de, &p, NULL); say("primary buffer with CTRL3D", h); if (h != DS_OK) return;
+    h = IDirectSoundBuffer_QueryInterface(p, &IID_IDirectSound3DListener, (void **)&l); say("IDirectSound3DListener", h); if (h != DS_OK) return;
+    b = make(22050, 1, 16, 22050 * 2 * 3 / 10, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLFREQUENCY | DSBCAPS_GLOBALFOCUS); if (!b) return;
+    h = IDirectSoundBuffer_QueryInterface(b, &IID_IDirectSound3DBuffer, (void **)&q); say("IDirectSound3DBuffer", h); if (h != DS_OK) return;
+    tone(b, 22050, 1, 16, 440, 0, 0.5);
+    IDirectSound3DBuffer_SetPosition(q, 0, 0, 1, DS3D_IMMEDIATE); play(b, "10: in front            0.500 0.500 440", 300);
+    IDirectSound3DBuffer_SetPosition(q, -1, 0, 0, DS3D_IMMEDIATE); play(b, "11: left                0.500 0.000 440", 300);
+    IDirectSound3DBuffer_SetPosition(q, 1, 0, 0, DS3D_IMMEDIATE); play(b, "12: right               0.000 0.500 440", 300);
+    IDirectSound3DBuffer_SetPosition(q, 0, 0, 2, DS3D_IMMEDIATE); play(b, "13: distance 2          0.250 0.250 440", 300);
+    IDirectSound3DBuffer_SetPosition(q, 0, 0, 8, DS3D_IMMEDIATE); play(b, "14: distance 8          0.062 0.062 440", 300);
+    IDirectSound3DBuffer_SetMaxDistance(q, 4, DS3D_IMMEDIATE); play(b, "15: 8, but at most 4    0.125 0.125 440", 300);
+    IDirectSound3DBuffer_SetMaxDistance(q, 1000, DS3D_IMMEDIATE); IDirectSound3DBuffer_SetPosition(q, 0, 0, 1, DS3D_IMMEDIATE);
+    IDirectSound3DListener_SetOrientation(l, 1, 0, 0, 0, 1, 0, DS3D_IMMEDIATE); play(b, "16: listener looks right 0.500 0.000 440", 300);
+    IDirectSound3DListener_SetOrientation(l, 0, 0, 1, 0, 1, 0, DS3D_IMMEDIATE);
+    IDirectSound3DBuffer_SetConeOrientation(q, 0, 0, 1, DS3D_IMMEDIATE); IDirectSound3DBuffer_SetConeAngles(q, 90, 180, DS3D_IMMEDIATE); IDirectSound3DBuffer_SetConeOutsideVolume(q, -1200, DS3D_IMMEDIATE);
+    play(b, "17: behind its cone     0.125 0.125 440", 300);
+    IDirectSound3DBuffer_SetConeAngles(q, 360, 360, DS3D_IMMEDIATE); IDirectSound3DBuffer_SetVelocity(q, 0, 0, -34, DS3D_IMMEDIATE); play(b, "18: coming at 34 m/s    0.500 0.500 489", 270);
+    IDirectSound3DBuffer_SetVelocity(q, 0, 0, 0, DS3D_IMMEDIATE); IDirectSound3DBuffer_SetPosition(q, -1, 0, 0, DS3D_DEFERRED); play(b, "19: left, not yet said  0.500 0.500 440", 300);
+    IDirectSound3DListener_CommitDeferredSettings(l); play(b, "20: now                 0.500 0.000 440", 300);
+    IDirectSound3DBuffer_SetMode(q, DS3DMODE_DISABLE, DS3D_IMMEDIATE); play(b, "21: 3D off              0.500 0.500 440", 300);
+    say("references: 3D buffer", (HRESULT)IDirectSound3DBuffer_Release(q)); say("references: buffer", (HRESULT)IDirectSoundBuffer_Release(b)); say("references: listener", (HRESULT)IDirectSound3DListener_Release(l)); say("references: primary buffer", (HRESULT)IDirectSoundBuffer_Release(p));
+}
+
 int main(int argc, char **argv)
 {
     typedef HRESULT (WINAPI *CRE)(LPCGUID, LPDIRECTSOUND8 *, LPUNKNOWN); typedef HRESULT (WINAPI *ENU)(LPDSENUMCALLBACKA, LPVOID);
@@ -73,6 +103,7 @@ int main(int argc, char **argv)
     say("DirectSoundEnumerate", enu(list, NULL));
     h = cre(NULL, &ds, NULL); say("DirectSoundCreate8", h); if (h != DS_OK) return 1;
     w = CreateWindowA("STATIC", "DSTEST", WS_POPUP, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
+    if (argc > 3) { say("SetCooperativeLevel(PRIORITY)", IDirectSound_SetCooperativeLevel(ds, w, DSSCL_PRIORITY)); space(); say("references: DirectSound", (HRESULT)IDirectSound_Release(ds)); fclose(out); return 0; }
     say("CreateSoundBuffer(NULL)", IDirectSound_CreateSoundBuffer(ds, NULL, &a, NULL));
     say("SetCooperativeLevel(no window)", IDirectSound_SetCooperativeLevel(ds, NULL, DSSCL_PRIORITY));
     say("SetCooperativeLevel(NORMAL)", IDirectSound_SetCooperativeLevel(ds, w, DSSCL_NORMAL));

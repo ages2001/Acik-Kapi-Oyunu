@@ -63,6 +63,7 @@ public class JCON1 implements Serializable {
     int f1 = 7; String f2 = "text \u011f"; long[] f3 = { 1, 2, 3 };
 
     public static void main(final String[] arg) throws Exception {
+        if (arg.length > 0 && arg[0].equals("-exit")) System.exit(7);
         if (arg.length > 0) log = new PrintWriter(new OutputStreamWriter(new FileOutputStream(arg[0]), "UTF8"));
         if (arg.length > 1) part = arg[1];
         new T("java") { Object run() { return P("java.version") + " " + P("java.vendor") + " " + P("java.vm.name") + " " + P("java.vm.info") + " " + P("java.class.version"); } }.go();
@@ -128,7 +129,7 @@ public class JCON1 implements Serializable {
         new T("connection refused") { Object run() throws Exception { ServerSocket s = new ServerSocket(0); int p = s.getLocalPort(); s.close(); try { new Socket("127.0.0.1", p); } catch (ConnectException e) { return e.getMessage(); } throw new RuntimeException("connected"); } }.go();
         new T("datagrams") { Object run() throws Exception { DatagramSocket a = new DatagramSocket(), b = new DatagramSocket(); byte[] m = "datagram".getBytes(); a.send(new DatagramPacket(m, m.length, InetAddress.getByName("127.0.0.1"), b.getLocalPort())); DatagramPacket p = new DatagramPacket(new byte[100], 100); b.setSoTimeout(3000); b.receive(p); String s = new String(p.getData(), 0, p.getLength()); a.close(); b.close(); need(s.equals("datagram"), s); return s + " from " + p.getAddress().getHostAddress(); } }.go();
         new T("child process") { Object run() throws Exception { Process p = Runtime.getRuntime().exec("cmd /c echo child of java"); String s = readAll(p.getInputStream()); int c = p.waitFor(); need(c == 0 && s.equals("child of java"), s + " " + c); return s + ", exit code " + c; } }.go();
-        new T("child: exit code") { Object run() throws Exception { Process p = Runtime.getRuntime().exec(new String[] { "cmd", "/c", "exit 7" }); int c = p.waitFor(); return "exit code " + c; } }.go();
+        new T("child: exit code") { Object run() throws Exception { Process p = Runtime.getRuntime().exec(new String[] { System.getProperty("java.home") + File.separator + "bin" + File.separator + "java", "-classpath", System.getProperty("java.class.path"), "JCON1", "-exit" }); int c = p.waitFor(); need(c == 7, "exit code " + c); return "this program again, exit code " + c; } }.go();
         new T("child: input") { Object run() throws Exception { Process p = Runtime.getRuntime().exec("sort"); OutputStream o = p.getOutputStream(); o.write("pear\r\napple\r\nmango\r\n".getBytes()); o.close(); String s = readAll(p.getInputStream()).replace('\r', ' ').replace('\n', ' '); p.waitFor(); need(s.startsWith("apple") && s.endsWith("pear"), s); return s; } }.go();
         new T("child: environment") { Object run() throws Exception { Process p = Runtime.getRuntime().exec(new String[] { "cmd", "/c", "echo %REXTEST%" }, env()); String s = readAll(p.getInputStream()); p.waitFor(); need(s.equals("value 42"), s); return s; } }.go();
         new T("child: destroy") { Object run() throws Exception { Process p = Runtime.getRuntime().exec("cmd /c pause"); Thread.sleep(300); p.destroy(); int c = p.waitFor(); return "ended with " + c; } }.go();

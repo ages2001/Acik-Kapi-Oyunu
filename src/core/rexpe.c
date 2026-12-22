@@ -251,6 +251,8 @@ static int pe_move(PEV *v, u32 newbase);
 void rexpe_set_base(unsigned long base) { g_newbase = (u32)base; }
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
+static void (*g_note)(const char *, const char *);
+void rexpe_set_note(void (*fn)(const char *what, const char *detail)) { g_note = fn; }
 /* the changed image as a new file with one section more: the bytes in memory,
  * the rest of the input file as it is, and the section's len bytes at offset
  * at, filled up to raw */
@@ -1076,6 +1078,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
                     while (dll[L] && dll[L] != '.' && q2 + L < 90) { unk[q2 + L] = dll[L]; L++; }
                     unk[q2 + L] = 0;
                     nm = unk;
+                    if (g_note) g_note("import by a number without a name", unk);
                 }
                 blob_align(&bl, 2);
                 hn = secVA + bl.len;
@@ -1553,6 +1556,35 @@ int rexpe_lower_subsystem(const char *path, int major, int minor, int *changed)
         if (lf >= 0x40) { fseek(of, 0x38L, SEEK_SET); fwrite(keep, 4, 1, of); }
         fclose(of);
         if (changed) *changed = 1;
+    }
+    pe_close(&v);
+    return REXPE_OK;
+}
+
+/* Windows 95 / 98 / ME commit the pages of a stack one by one, when the page
+ * below is touched for the first time.  Its exception dispatcher cannot do
+ * that for itself: an exception raised with less room left in the page than
+ * the dispatcher needs ends the program ("invalid page fault in KERNEL32.DLL
+ * at bff858cd", measured on Windows 95 with Notepad++ 8.9.9.1 in a new
+ * thread).  A program built today has one page to begin with and raises
+ * exceptions all the time.  So more of its stack is there from the start,
+ * for the first thread and for every thread created without a size. */
+int rexpe_stack_commit(const char *path, unsigned long min)
+{
+    PEV v; int rc; u32 *res, *com; FILE *of;
+    rc = pe_open2(path, &v, NULL, 0, 1);
+    if (rc != REXPE_OK) return rc;
+    if (v.is64) { pe_close(&v); return REXPE_ERR_NOTFOUND; }
+    res = (u32 *)(v.opt + 72); com = (u32 *)(v.opt + 76);
+    if (min > *res / 2) min = *res / 2;
+    min &= ~0xFFFUL;
+    if (*com < min) {
+        *com = (u32)min;
+        of = fopen(path, "r+b");
+        if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
+        fseek(of, (long)((u8 *)com - v.base), SEEK_SET);
+        fwrite(com, 4, 1, of);
+        fclose(of);
     }
     pe_close(&v);
     return REXPE_OK;

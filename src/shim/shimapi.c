@@ -380,21 +380,3 @@ rex_EnumDisplayMonitors(HDC hdc, LPCRECT clip, MONITORENUMPROC cb, LPARAM lp)
     return TRUE;
 }
 
-/* ======================================================================== */
-/*  Registry convenience (XP+)                                             */
-/* ======================================================================== */
-REXAPI LONG WINAPI
-rex_RegGetValueA(HKEY root, LPCSTR subkey, LPCSTR value, DWORD flags,
-                 LPDWORD type, PVOID data, LPDWORD pcb)
-{
-    HKEY  k;
-    LONG  rc;
-    DWORD t = 0;
-    (void)flags;
-    rc = RegOpenKeyExA(root, subkey, 0, KEY_QUERY_VALUE, &k);
-    if (rc != ERROR_SUCCESS) return rc;
-    rc = RegQueryValueExA(k, value, NULL, &t, (LPBYTE)data, pcb);
-    RegCloseKey(k);
-    if (rc == ERROR_SUCCESS && type) *type = t;
-    return rc;
-}

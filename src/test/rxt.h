@@ -41,7 +41,7 @@ static const char *t_file(const char *f) { const char *b = f; for (; *f; f++) if
 static FARPROC t_fn(const char *name)
 {
     static const char *const sys[] = { "KERNEL32.DLL", "KERNELBASE.DLL", "NTDLL.DLL", "ADVAPI32.DLL", "USER32.DLL", "GDI32.DLL", "OLE32.DLL", "OLEAUT32.DLL", "COMBASE.DLL",
-                                       "SHELL32.DLL", "SHLWAPI.DLL", "SHCORE.DLL", "PROPSYS.DLL", "VERSION.DLL", "NORMALIZ.DLL", "UXTHEME.DLL", "DWMAPI.DLL", "SETUPAPI.DLL", "POWRPROF.DLL", "BCRYPTPRIMITIVES.DLL" };
+                                       "SHELL32.DLL", "SHLWAPI.DLL", "SHCORE.DLL", "PROPSYS.DLL", "VERSION.DLL", "NORMALIZ.DLL", "UXTHEME.DLL", "DWMAPI.DLL", "SETUPAPI.DLL", "POWRPROF.DLL", "BCRYPTPRIMITIVES.DLL", "MSVCRT.DLL" };
     FARPROC p = NULL; int i;
     if (t_dll) p = GetProcAddress(t_dll, name);
     else for (i = 0; !p && i < (int)(sizeof sys / sizeof sys[0]); i++) { HMODULE m = LoadLibraryA(sys[i]); if (m) p = GetProcAddress(m, name); }

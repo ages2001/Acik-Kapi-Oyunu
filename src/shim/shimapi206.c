@@ -474,20 +474,12 @@ REXAPI LONG WINAPI rex_NtClose(HANDLE h)
     if (f) return f(h);
     return CloseHandle(h) ? S_OK206 : S_HANDLE206;
 }
+LONG WINAPI rexsh_ntread9x(HANDLE, HANDLE, PVOID, PVOID, PVOID, PVOID, ULONG, PLARGE_INTEGER, PULONG);         /* shimapi242.c */
 REXAPI LONG WINAPI rex_NtReadFile(HANDLE h, HANDLE ev, PVOID apc, PVOID ctx, IOSB206 *io, PVOID buf, ULONG len, PLARGE_INTEGER off, PULONG key)
 {
-    typedef LONG (WINAPI *P)(HANDLE, HANDLE, PVOID, PVOID, IOSB206 *, PVOID, ULONG, PLARGE_INTEGER, PULONG); P f = (P)nt206("NtReadFile"); DWORD done = 0; LONG st = 0;
+    typedef LONG (WINAPI *P)(HANDLE, HANDLE, PVOID, PVOID, IOSB206 *, PVOID, ULONG, PLARGE_INTEGER, PULONG); P f = (P)nt206("NtReadFile");
     if (f) return f(h, ev, apc, ctx, io, buf, len, off, key);
-    if (apc) { if (io) { io->Status = S_NOTSUPP206; io->Information = 0; } return S_NOTSUPP206; }
-    if (off && !(off->HighPart == -1 && off->LowPart == 0xFFFFFFFEUL)) {              /* (FILE_USE_FILE_POINTER_POSITION) */
-        LONG hi = off->HighPart;
-        if (SetFilePointer(h, (LONG)off->LowPart, &hi, FILE_BEGIN) == 0xFFFFFFFFUL && GetLastError() != NO_ERROR) st = st206(GetLastError());
-    }
-    if (st >= 0 && !ReadFile(h, buf, len, &done, NULL)) st = st206(GetLastError());
-    if (st >= 0 && len && !done && GetFileType(h) == FILE_TYPE_DISK) st = (LONG)0xC0000011UL;     /* STATUS_END_OF_FILE */
-    if (io) { io->Status = st; io->Information = done; }
-    if (ev && st >= 0) SetEvent(ev);
-    return st;
+    return rexsh_ntread9x(h, ev, apc, ctx, io, buf, len, off, key);
 }
 REXAPI LONG WINAPI rex_NtDuplicateObject(HANDLE sp, HANDLE sh, HANDLE tp, HANDLE *th, DWORD acc, ULONG attr, ULONG op)
 {

@@ -351,7 +351,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          }
      }
      else if (hr != S_FALSE)
-@@ -366,51 +413,44 @@
+@@ -366,51 +413,46 @@
  
      hr = wg_sample_create_quartz(sample, &wg_sample);
      if (FAILED(hr))
@@ -408,7 +408,9 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
 +    IMediaSample *output_sample;
  
 -        IMediaSample_Release(output_sample);
-+    if (filter->source.pMemInputPin && filter->filter.state != State_Stopped && !filter->sink.flushing
++    if (filter->sink.flushing)
++        return S_FALSE;
++    if (filter->source.pMemInputPin && filter->filter.state != State_Stopped
 +            && SUCCEEDED(wg_transform_drain(filter->transform))
 +            && SUCCEEDED(IMemAllocator_GetBuffer(filter->source.pAllocator, &output_sample, NULL, NULL, 0)))
 +        transform_deliver(filter, output_sample);
@@ -431,7 +433,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static const struct strmbase_sink_ops sink_ops =
-@@ -418,6 +458,8 @@
+@@ -418,6 +460,8 @@
      .base.pin_query_accept = transform_sink_query_accept,
      .base.pin_query_interface = transform_sink_query_interface,
      .pfnReceive = transform_sink_receive,
@@ -440,7 +442,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  };
  
  static HRESULT transform_source_query_accept(struct strmbase_pin *pin, const AM_MEDIA_TYPE *mt)
-@@ -800,7 +842,7 @@
+@@ -800,7 +844,7 @@
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
@@ -449,7 +451,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -939,7 +981,7 @@
+@@ -939,7 +983,7 @@
  
      if (FAILED(hr = check_video_transform_support(&input_format, &output_format)))
      {
@@ -458,7 +460,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -1057,7 +1099,7 @@
+@@ -1057,7 +1101,7 @@
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
