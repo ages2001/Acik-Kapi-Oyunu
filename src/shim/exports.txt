@@ -2248,7 +2248,6 @@ MD4Init                                  rex_MD4Init
 MD4Update                                rex_MD4Update
 MD4Final                                 rex_MD4Final
 # shimapi144.c: CryptoAPI with keys, WinVerifyTrust
-WinVerifyTrust                           rex_WinVerifyTrust
 # shimapi145.c: Windows 95's dialog colours on NT 3.x
 GetWindowLongA                           rex_GetWindowLongA
 GetWindowLongW                           rex_GetWindowLongW
