@@ -289,7 +289,7 @@ U HFONT WINAPI rexu_CreateFontW(int h, int w, int e, int o, int wt, DWORD it, DW
                                 DWORD op, DWORD cp, DWORD q, DWORD pf, LPCWSTR face)
 {
     char f[LF_FACESIZE]; const char *a = wa7(face, f, sizeof f), *n = a ? rexface_for(a, h, e != 0 || w != 0, (BYTE)pf, (BYTE)cs) : NULL;      /* (uniface.h) */
-    return CreateFontA(h, w, e, o, wt, it, ul, so, cs, op, cp, q, pf, n ? n : a);
+    return CreateFontA(h, w, e, o, rexface_weight(wt), it, ul, so, cs, op, cp, q, pf, n ? n : a);
 }
 U int WINAPI rexu_GetObjectW(HANDLE h, int cb, LPVOID out)
 {

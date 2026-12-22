@@ -290,16 +290,48 @@ REXAPI HICON WINAPI rex_CreateIconIndirect(PICONINFO ii)
     HeapFree(GetProcessHeap(), 0, px);
     return r ? r : CreateIconIndirect(ii);
 }
+/* An icon that has only a mask, for ReactOS's image lists: its colours as a 32-bit bitmap with that mask for the alpha.
+ * They note such an image as one without alpha, and a list of 32 bits made without a mask (ILC_COLOR32, today's usual way)
+ * then draws it with nothing left out: the two arrows of Rufus 4.16 were black squares on Windows 95 (its other icons have
+ * alpha).  Not for an icon that inverts what is below it, and not when the colours have an alpha channel already. */
+static void solid146(PICONINFO ii)
+{
+    BITMAP b, m; struct { BITMAPINFOHEADER h; DWORD c[2]; } bi; DWORD *px = NULL; BYTE *mb = NULL; HDC dc; int w, hh, x, y, ok = 0; DWORD st; HBITMAP n; DS146 ds;
+    if (!tab146() || !ii->hbmColor || !ii->hbmMask || !rex_GetObjectA(ii->hbmColor, sizeof b, &b) || !GetObjectA(ii->hbmMask, sizeof m, &m)) return;
+    w = b.bmWidth; hh = b.bmHeight; st = ((DWORD)w + 31) / 32 * 4;
+    if (w <= 0 || hh <= 0 || w > 256 || hh > 256 || m.bmWidth != w || m.bmHeight != hh || m.bmPlanes * m.bmBitsPixel != 1) return;
+    px = (DWORD *)mem146((SIZE_T)w * hh * 4); mb = (BYTE *)mem146((SIZE_T)st * hh);
+    if (px && mb) {
+        memset(&bi, 0, sizeof bi); bi.h.biSize = sizeof bi.h; bi.h.biWidth = w; bi.h.biHeight = hh; bi.h.biPlanes = 1; bi.h.biBitCount = 32;      /* bottom-up, both */
+        dc = GetDC(NULL);
+        ok = rex_GetDIBits(dc, ii->hbmColor, 0, (UINT)hh, px, (BITMAPINFO *)&bi, DIB_RGB_COLORS) == hh;
+        bi.h.biBitCount = 1; bi.h.biSizeImage = 0;
+        ok = ok && rex_GetDIBits(dc, ii->hbmMask, 0, (UINT)hh, mb, (BITMAPINFO *)&bi, DIB_RGB_COLORS) == hh;
+        ReleaseDC(NULL, dc);
+        for (y = 0; ok && y < hh; y++) for (x = 0; x < w; x++) {
+            DWORD c = px[y * w + x];
+            if (c >> 24) { ok = 0; break; }
+            if ((mb[(DWORD)y * st + x / 8] >> (7 - (x & 7))) & 1) { if (c) { ok = 0; break; } } else px[y * w + x] = c | 0xFF000000UL;
+        }
+    }
+    if (ok && (n = rexsh_ros_bitmap(w, hh)) != NULL) {
+        memset(&ds, 0, sizeof ds);
+        if (rex_GetObjectA(n, sizeof ds, &ds) == (int)sizeof ds && ds.bm.bmBits) { memcpy(ds.bm.bmBits, px, (SIZE_T)w * hh * 4); DeleteObject(ii->hbmColor); ii->hbmColor = n; }
+        else rex_DeleteObject(n);
+    }
+    if (px) HeapFree(GetProcessHeap(), 0, px);
+    if (mb) HeapFree(GetProcessHeap(), 0, mb);
+}
 REXAPI BOOL WINAPI rex_GetIconInfo(HICON h, PICONINFO ii)
 {
     const void *ra = ((void *const *)&h)[-1];                                     /* the caller */
     AI146 *a, *c = NULL; int y;
-    if (!g_any146 || !h || !ii) return GetIconInfo(h, ii);
+    if (!h || !ii) return GetIconInfo(h, ii);
     lock146();
     for (a = *slot146(h); a && a->h != h; a = a->next) ;
     if (a) { SIZE_T n = sizeof *a + (SIZE_T)a->w * a->hgt * 4; c = (AI146 *)mem146(n); if (c) memcpy(c, a, n - sizeof(DWORD)); }
     LeaveCriticalSection(&g_cs146);
-    if (!c) return GetIconInfo(h, ii);
+    if (!c) { BOOL r = GetIconInfo(h, ii); if (r && rexsh_ros_caller(ra)) solid146(ii); return r; }
     ii->fIcon = c->icon; ii->xHotspot = (DWORD)c->hx; ii->yHotspot = (DWORD)c->hy;
     if (!bmps146(c->px, c->w, c->hgt, &ii->hbmMask, &ii->hbmColor)) { HeapFree(GetProcessHeap(), 0, c); return FALSE; }
     if (rexsh_ros_caller(ra)) {
