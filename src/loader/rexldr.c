@@ -22,6 +22,7 @@
 #include "rexuniapis.h"
 #include "../core/rexpe.h"
 #include "rexhost.h"
+#include "rexfit.h"
 #include "rexcorel.h"
 #include "rexbulk.h"
 #include "rexlegacy.h"
@@ -106,7 +107,8 @@ static char g_ldir[3][MAX_PATH];
  * vcruntime140.dll, which lies as VCRUNT~1.DLL in bin beside java.exe - the
  * import kept its long name, error 126) */
 static char g_pdir[MAX_PATH];
-static struct { char name[64]; char *ex; int dir; } g_lx[24];
+#define G_LX_MAX 96
+static struct { char name[64]; char *ex; int dir; } g_lx[G_LX_MAX];
 static int g_nlx;
 /* deploy_rosrt: the runtime DLLs that come beside the program, all from one
  * folder - what else lies there is not the program's (measured on NT 3.1:
@@ -190,10 +192,11 @@ static const char *local_ex(const char *dll)
      * api-ms-win-core-localization-l1-2-0.dll, unbound on NT 3.1) */
     else if (rexl_strnicmp(dll, "api-ms-", 7) == 0 || rexl_strnicmp(dll, "ext-ms-", 7) == 0) return NULL;
     for (i = 0; i < g_nlx; i++) if (!rex_stricmp(g_lx[i].name, dll)) return g_lx[i].ex;
-    if (lstrlenA(dll) >= 64 || !local_file(dll, f)) return NULL;
-    if (g_nlx >= 24) return NULL;
+    if (lstrlenA(dll) >= 64) return NULL;
+    i = local_file(dll, f) != NULL;
+    if (g_nlx >= G_LX_MAX) return NULL;
     rex_strlcpy(g_lx[g_nlx].name, dll, 64);
-    g_lx[g_nlx].ex = rexpe_export_names(f);
+    g_lx[g_nlx].ex = i ? rexpe_export_names(f) : NULL;      /* (a DLL that is not there too: every function imported from it asks again) */
     return g_lx[g_nlx++].ex;
 }
 /* a local DLL's forwarded export: there only if the system has the target
@@ -254,11 +257,33 @@ static void ldr_trace(const char *what, const char *detail, DWORD a, DWORD b)
     SetLastError(e);
 }
 
+/* RetroExtender's own .INI files (ROSRT.INI, the descriptions of known
+ * programs), each read once: the preparation of one program asked them some
+ * three hundred times, and GetPrivateProfileString opens and reads the file
+ * every time.  Not for profiles, which are written meanwhile. */
+static DWORD ini_str(const char *sec, const char *key, const char *def, char *out, DWORD cb, const char *path)
+{
+    static struct { char path[MAX_PATH]; rex_ini *ini; } c[48]; static int n; int i, L; const char *v;
+    if (!key || !cb) return GetPrivateProfileStringA(sec, key, def, out, cb, path);
+    for (i = 0; i < n && rex_stricmp(c[i].path, path); i++) ;
+    if (i == n) {
+        if (n == 48) return GetPrivateProfileStringA(sec, key, def, out, cb, path);
+        rex_strlcpy(c[n].path, path, MAX_PATH); c[n].ini = rex_ini_load(path); n++;
+    }
+    v = c[i].ini ? rex_ini_get(c[i].ini, sec, key, NULL) : NULL;
+    if (!v) v = def ? def : "";
+    L = lstrlenA(v);
+    if (L >= 2 && (v[0] == '"' || v[0] == '\'') && v[L - 1] == v[0]) { v++; L -= 2; }      /* as Windows does it */
+    if ((DWORD)L > cb - 1) L = (int)cb - 1;
+    memcpy(out, v, (size_t)L); out[L] = 0;
+    return (DWORD)L;
+}
+
 /* the file of a runtime DLL: its own name, or the 8.3 one ROSRT.INI [file] gives it */
 static void rosrt_file(const char *rdir, const char *rini, const char *name, char *out)
 {
     char fn[MAX_PATH];
-    GetPrivateProfileStringA("file", name, name, fn, sizeof fn, rini);
+    ini_str("file", name, name, fn, sizeof fn, rini);
     rex_path_join(rdir, fn, out, MAX_PATH);
 }
 static void set_ldirs(const char *dstdir, const char *src)
@@ -423,12 +448,9 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 ldr_trace("REXLDR TLS entry stub", dst, (DWORD)tr, (DWORD)th);
             }
         }
-        rexh_subsys_max(&ma, &mi);          /* e.g. 5.01 -> 5.00 on 2000 */
-        rc = rexpe_lower_subsystem(dst, ma, mi, &ch);
-        if ((GetVersion() & 0x80000000UL) && rexpe_is_dll(dst) != 1) rexpe_stack_commit(dst, 0x40000UL);
-        ldr_trace("REXLDR patched", dst, GetVersion(), (DWORD)((ma << 24) | (mi << 16) | ((rc & 0xFF) << 8) | (ch & 0xFF)));
-        if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4)
-            rexpe_one_language(dst, GetUserDefaultLangID(), &ch);      /* NT 3.x resource search, see rexpe.c */
+        {   int f = rexf_fit(dst, &rc, &ma, &mi, &ch);
+            ldr_trace("REXLDR patched", dst, GetVersion(), (DWORD)((ma << 24) | (mi << 16) | ((rc & 0xFF) << 8) | (f << 4) | (ch & 0xF)));
+        }
     }
     return REXPE_OK;
 }
@@ -624,7 +646,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
         const char *want = q; HMODULE m; int i;
         if (!rexl_strnicmp(q, "api-ms-win-crt-", 15)) { if (ucrt++) continue; want = "ucrtbase.dll"; }
-        if (!GetPrivateProfileStringA("copy", want, "", sn, sizeof sn, ini) || !sn[0]) continue;
+        if (!ini_str("copy", want, "", sn, sizeof sn, ini) || !sn[0]) continue;
         if (sxs && vcrt_sxs(want)) continue;
         rex_path_join(dir, want, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;         /* the program's own copy */
@@ -665,7 +687,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
 static int ini_has(const char *sec, const char *key, const char *ini)
 {
     char v[8];
-    GetPrivateProfileStringA(sec, key, "?", v, sizeof v, ini);
+    ini_str(sec, key, "?", v, sizeof v, ini);
     return v[0] != '?';
 }
 static int rosrt_in(char (*set)[40], int n, const char *dll)
@@ -905,7 +927,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
             g_nal = 0;                                                     /* (the last file's: decided anew for this one) */
             for (k = keys; *k; k += lstrlenA(k) + 1) {
                 char need[128], s[MAX_PATH], d[MAX_PATH], dn[16]; HMODULE m; int use, old, nal = g_nal;
-                GetPrivateProfileStringA("copy", k, "", need, sizeof need, rini);
+                ini_str("copy", k, "", need, sizeof need, rini);
                 m = GetModuleHandleA(k);
                 if (!m) m = rexh_probe_load(k, 1);
                 use = !m || (need[0] && !GetProcAddress(m, need));
@@ -1179,7 +1201,7 @@ static int known_for(const char *ini, const char *appexe, const char *exe)
 {
     char want[80], prod[80], a[80], b[80]; static const char *const F[] = { "ProductName", "CompanyName" }; int i;
     if (!rex_stricmp(rex_basename(appexe), rex_basename(exe))) return 1;
-    GetPrivateProfileStringA("Package", "Product", "", want, sizeof want, ini);
+    ini_str("Package", "Product", "", want, sizeof want, ini);
     if (want[0]) {
         file_vertext(exe, "ProductName", prod, sizeof prod);
         if (!rex_stricmp(prod, want)) return 1;
@@ -1208,14 +1230,14 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
         rex_path_join(apps, fd.cFileName, d, MAX_PATH);
         rex_path_join(d, "REXPKG.INI", ini, MAX_PATH);
-        if (GetPrivateProfileStringA("Package", "Match", "", app, sizeof app, ini) && app[0]) {
+        if (ini_str("Package", "Match", "", app, sizeof app, ini) && app[0]) {
             if (match_file(dir, app)) { rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1; }     /* it says exactly what it is */
             continue;
         }
-        if (!GetPrivateProfileStringA("Package", "AppExe", "", app, sizeof app, ini) || !app[0]) continue;
+        if (!ini_str("Package", "AppExe", "", app, sizeof app, ini) || !app[0]) continue;
         rex_path_join(dir, rex_basename(app), full, MAX_PATH);
         if (exe ? !known_for(ini, full, exe) : GetFileAttributesA(full) == 0xFFFFFFFF) continue;
-        GetPrivateProfileStringA("Package", "Version", "0", ver, sizeof ver, ini);
+        ini_str("Package", "Version", "0", ver, sizeof ver, ini);
         pm = atoi(ver); em = file_major(GetFileAttributesA(full) != 0xFFFFFFFF ? full : exe);
         ok = em <= 0 || pm <= em;                           /* not newer than the program */
         if (best < 0 || (ok && !bestok) || (ok == bestok && (ok ? pm > best : pm < best))) {
@@ -1231,7 +1253,7 @@ static void known_get(const char *app, const char *key, char *val, int cb)
     val[0] = 0;
     if (!app || !app[0]) return;
     rex_path_join(app, "REXPKG.INI", ini, MAX_PATH);
-    GetPrivateProfileStringA(REX_PROFILE_SECTION, key, "", val, (DWORD)cb, ini);
+    ini_str(REX_PROFILE_SECTION, key, "", val, (DWORD)cb, ini);
 }
 /* is rel (a path inside the description) for another kind of Windows only? */
 static int known_other_tier(const char *app, const char *rel, rex_tier_t tier)
@@ -1261,7 +1283,7 @@ static void known_files(const char *app, const char *progdir, rex_tier_t tier)
     rex_path_join(app, "FILES.INI", ini, MAX_PATH);
     for (n = 1; n < 200; n++) {
         wsprintfA(key, "%d", n);
-        if (!GetPrivateProfileStringA("Files", key, "", rel, sizeof rel, ini) || !rel[0]) break;
+        if (!ini_str("Files", key, "", rel, sizeof rel, ini) || !rel[0]) break;
         if (known_other_tier(app, rel, tier)) continue;
         rex_path_join(progdir, rel, dst, MAX_PATH);
         if (GetFileAttributesA(dst) != 0xFFFFFFFF) continue;
@@ -1620,16 +1642,15 @@ again:
          * program marked for a newer Windows, or a DLL of resources without a
          * relocation table (measured: OSETUPUI.DLL of Office 2007's setup -
          * ERROR_BAD_EXE_FORMAT on NT 3.1) */
-        int ma, mi, ch = 0, one = 0, r, dll = rexpe_is_dll(path);
+        int ma, mi, ch = 0, f, r, dll = rexpe_is_dll(path);
         int fix = dll && (is9x || LOBYTE(LOWORD(GetVersion())) < 5) && rexpe_no_fixups(path);
-        rexh_subsys_max(&ma, &mi);
         DeleteFileA(tmp);
-        if ((fix || !dll) && CopyFileA(path, tmp, FALSE)) {
+        if ((fix || !dll || is9x) && CopyFileA(path, tmp, FALSE)) {
             SetFileAttributesA(tmp, FILE_ATTRIBUTE_NORMAL);
-            if (rexpe_lower_subsystem(tmp, ma, mi, &ch) == REXPE_OK && (fix || ch)) {
-                if (!is9x && LOBYTE(LOWORD(GetVersion())) < 4) rexpe_one_language(tmp, GetUserDefaultLangID(), &one);      /* NT 3.x resource search */
+            f = rexf_fit(tmp, &r, &ma, &mi, &ch);
+            if (r == REXPE_OK && (fix || ch || (f & (REXFIT_RESID | REXFIT_IAT)))) {
                 r = rexpe_mark(tmp, path, fix);
-                ldr_trace("REXLDR: made loadable, no imports to redirect", path, (DWORD)((ch << 16) | (fix << 8) | one), (DWORD)r);
+                ldr_trace("REXLDR: made loadable, no imports to redirect", path, (DWORD)((ch << 16) | (fix << 8) | f), (DWORD)r);
                 if (r == REXPE_OK || !fix) { rc = REXPE_OK; bare = 1; }
             }
         }
@@ -1951,7 +1972,7 @@ static void com_servers(const char *instdir)
     for (k = keys; *k; k += lstrlenA(k) + 1) {
         char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
         int byname;
-        if (GetPrivateProfileStringA("com", k, "", cls, sizeof cls, ini) < 38) continue;
+        if (ini_str("com", k, "", cls, sizeof cls, ini) < 38) continue;
         byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
         rex_path_join(rdir, k, src, MAX_PATH);
         if (byname) { rex_strlcpy(dst, k, MAX_PATH); CharLowerA(dst); }
@@ -1994,7 +2015,7 @@ static void type_libs(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("typelib", NULL, "", keys, sizeof keys, ini)) return;
     for (k = keys; *k; k += lstrlenA(k) + 1) {
         char v[160], key[260], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], *ver, *nm; HKEY h; DWORD cb, disp, ty; int n;
-        if (GetPrivateProfileStringA("typelib", k, "", v, sizeof v, ini) < 42 || v[38] != ',') continue;
+        if (ini_str("typelib", k, "", v, sizeof v, ini) < 42 || v[38] != ',') continue;
         v[38] = 0; ver = v + 39;
         for (nm = ver; *nm && *nm != ','; nm++) ;
         if (*nm) *nm++ = 0;

@@ -625,8 +625,10 @@ static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
  * Point Not Found" for such a probe). */
 static HMODULE rexh_probe_load(const char *dll, int sysonly)
 {
+    static char miss[48][32]; static int nmiss;             /* DLLs that are not there: each function imported from one asks again */
     char p[MAX_PATH]; UINT n, em; HMODULE m = NULL; int i, sep = 0;
     for (i = 0; dll[i]; i++) if (dll[i] == '\\' || dll[i] == '/' || dll[i] == ':') sep = 1;
+    if (!sep && !sysonly) for (i = 0; i < nmiss; i++) if (!lstrcmpiA(miss[i], dll)) return NULL;
     em = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
     n = sep ? 0 : GetSystemDirectoryA(p, MAX_PATH);
     if (n && n + (UINT)lstrlenA(dll) + 2 < MAX_PATH) {
@@ -635,6 +637,7 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly)
     }
     if (!m && (!sysonly || sep)) m = LoadLibraryA(dll);
     SetErrorMode(em);
+    if (!m && !sep && !sysonly && nmiss < 48 && lstrlenA(dll) < 32) lstrcpyA(miss[nmiss++], dll);
     return m;
 }
 /* comctl32's DefSubclassProc (#413) on NT 3.x: REXSHIM's, which answers

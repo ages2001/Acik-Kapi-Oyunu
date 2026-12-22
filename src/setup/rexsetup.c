@@ -27,6 +27,7 @@
 #include "rexshort.h"
 #include "../core/rexpe.h"
 #include "rexhost.h"
+#include "rexfit.h"
 #include "rexcorel.h"
 #include "rexbulk.h"
 
@@ -760,34 +761,10 @@ static void patch_image(const char *file)
             }
         } else DeleteFileA(tmp);        /* NOTFOUND or error: leave as is  */
     }
-    isdll = rexpe_is_dll(file);
-    /* EXEs and DLLs alike: NT 3.x refuses a DLL with a newer subsystem
-     * version (STATUS_INVALID_IMAGE_FORMAT) and so does Windows 95 ("The
-     * ...\MOZGLUE.DLL file expects a newer version of Windows", seen on 95
-     * RTM); the NT 4.0 and later loaders ignore a DLL's version, where
-     * lowering it changes nothing */
-    if (isdll == 0 || isdll == 1) {
-        int ma, mi;
-        rexh_subsys_max(&ma, &mi);
-        rexpe_lower_subsystem(file, ma, mi, &ch);
-        if ((GetVersion() & 0x80000000UL) && isdll == 0) rexpe_stack_commit(file, 0x40000UL);
-    }
-    /* NT 3.x: one language per resource (its resource search gives up on some directories
-     * with many languages - the ReactOS runtime DLLs carry 35) */
-    /* Windows 9x: resource IDs of 8000h and more make the loader refuse the
-     * image (ERROR_BAD_FORMAT); they become ID & 7FFFh, REXUNI finds them so */
-    if ((isdll == 0 || isdll == 1) && (GetVersion() & 0x80000000UL)) {
-        int nr = 0;
-        rexpe_low_resids(file, &nr);
-        if (nr) logline("RESID", file);
-        nr = 0;
-        rexpe_iat_writable(file, &nr);
-        if (nr) logline("IATWRITE", file);
-    }
-    if ((isdll == 0 || isdll == 1) && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
-        int nl = 0;
-        rexpe_one_language(file, GetUserDefaultLangID(), &nl);
-        if (nl) logline("ONELANG", file);
+    {   int rc, ma, mi, f = rexf_fit(file, &rc, &ma, &mi, &ch);          /* what this Windows needs in every file */
+        if (f & REXFIT_RESID) logline("RESID", file);
+        if (f & REXFIT_IAT) logline("IATWRITE", file);
+        if (f & REXFIT_ONELANG) logline("ONELANG", file);
     }
 }
 
