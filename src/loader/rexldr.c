@@ -1254,6 +1254,15 @@ static int electron_app(const char *exe)
     free(ex);
     return r;
 }
+/* a browser of the Chromium family, whatever its name: its EXE imports the
+ * family's start-up DLL (chrome_elf.dll, msedge_elf.dll).  APPS\CHROMIUM */
+static int chromium_app(const char *exe)
+{
+    char *im = rexpe_import_dlls(exe), *q; int r = 0, n;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if ((n = lstrlenA(q)) > 8 && !rex_stricmp(q + n - 8, "_ELF.DLL")) r = 1;
+    free(im);
+    return r;
+}
 /* the description (APPS\<id>) of the known program in folder dir, or 0.
  * exe: the program asked about (NULL: a DLL of that folder) */
 static int known_app(const char *instdir, const char *dir, const char *exe, char *out)
@@ -1287,6 +1296,8 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
     if (!out[0] && exe) {
         rex_path_join(apps, "EAPP", pat, MAX_PATH);
         if (GetFileAttributesA(pat) != 0xFFFFFFFF && electron_app(exe)) rex_strlcpy(out, pat, MAX_PATH);
+        rex_path_join(apps, "CHROMIUM", pat, MAX_PATH);
+        if (!out[0] && GetFileAttributesA(pat) != 0xFFFFFFFF && chromium_app(exe)) rex_strlcpy(out, pat, MAX_PATH);
     }
     return out[0] != 0;
 }
@@ -1362,6 +1373,22 @@ static void known_neuter(const char *app, const char *path, const char *name, re
 }
 /* A new profile for the program at exe: what its description says, else what
  * the program that started it ran with (REX_PROFILE), else the defaults. */
+/* The Windows a program's file asks for: the system starts none whose subsystem
+ * version is newer than itself, so a program made for 10.0 only (Chromium since
+ * version 110) runs on nothing older and is not told that it does.  A file that
+ * is prepared has a lower number; the original is in _REX\. */
+static const char *asked_mode(const char *exe)
+{
+    char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
+    rex_dirname(exe, d, MAX_PATH); rex_path_join(d, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(exe), d, MAX_PATH);
+    h = CreateFileA(GetFileAttributesA(d) != 0xFFFFFFFF ? d : exe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
+            v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+        CloseHandle(h);
+    }
+    return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
+}
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
@@ -1381,10 +1408,11 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         /* Today's programs and their installers refuse a Windows older than
          * Windows 7 by its version number alone (Mozilla's Firefox 115
          * installer on NT 3.1: "requires Microsoft Windows 7 or newer"), so
-         * the default is the Windows 7 SP1 compatibility mode - unless the
-         * machine has a system-wide mode, which CompatMode=default selects. */
+         * the default is the Windows 7 SP1 compatibility mode, or the newer one
+         * the program's file asks for - unless the machine has a system-wide
+         * mode, which CompatMode=default selects. */
         rexos_global_get(gm, sizeof gm);
-        lstrcpyA(mode, gm[0] ? "default" : "WIN7");
+        lstrcpyA(mode, gm[0] ? "default" : asked_mode(exe));
     }
     /* the data folders: the starting program's, else by the drives (data_env) */
     de[0] = 0;
