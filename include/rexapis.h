@@ -1034,6 +1034,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RexTimeZones",
     /* batch 227: modules: GetModuleHandleEx, GetModuleFileName, the loader's names, API sets */
     "GetModuleFileNameA", "GetModuleFileNameW", "LdrGetDllHandle", "LdrGetDllHandleEx", "LdrGetDllFullName", "LdrAddRefDll", "ApiSetQueryApiSetPresenceEx",
+    /* batch 300: thread local storage: index 0 of a system DLL */
+    "TlsAlloc", "TlsSetValue",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -4775,6 +4775,9 @@ LdrGetDllHandleEx                        rex_LdrGetDllHandleEx
 LdrGetDllFullName                        rex_LdrGetDllFullName
 LdrAddRefDll                             rex_LdrAddRefDll
 ApiSetQueryApiSetPresenceEx              rex_ApiSetQueryApiSetPresenceEx
+# shimapi300.c: thread local storage: index 0 of a system DLL
+TlsAlloc                                 rex_TlsAlloc
+TlsSetValue                              rex_TlsSetValue
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

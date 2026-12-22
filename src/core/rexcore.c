@@ -24,6 +24,7 @@
 #include "rexlegacy.h"
 #include "rexclass.h"
 #include "rexwdir.h"
+#include "rexexst.h"
 #include "rexini.h"
 #include "rexstr.h"
 #include "rexdlls.h"
@@ -76,6 +77,23 @@ static BOOL  (WINAPI *p_GetVersionExW)(LPOSVERSIONINFOW)         = NULL;
 static FARPROC (WINAPI *p_GetProcAddress)(HMODULE, LPCSTR)       = NULL;
 
 /* ---- IAT patch helper --------------------------------------------------- */
+/* A slot that a later descriptor fills as well: rexpe.c gave that import to
+ * another DLL, and the name in this descriptor is only the keeper's.  (On
+ * NT 4.0 Process Explorer's keeper was CreateFileW: every import REXSHIM and
+ * REXCORE had taken over was called as CreateFileW, LoadLibraryExW first.) */
+static int slot_taken(unsigned char *base, IMAGE_IMPORT_DESCRIPTOR *imp, void **slot)
+{
+    for (imp++; imp->Name; imp++) {
+        IMAGE_THUNK_DATA *oft, *ft;
+        if (!imp->FirstThunk || !imp->OriginalFirstThunk) continue;
+        ft  = (IMAGE_THUNK_DATA *)(base + imp->FirstThunk);
+        oft = (IMAGE_THUNK_DATA *)(base + imp->OriginalFirstThunk);
+        for (; oft->u1.Function && (void **)&ft->u1.Function <= slot; oft++, ft++)
+            if ((void **)&ft->u1.Function == slot) return 1;
+    }
+    return 0;
+}
+
 static void *patch_iat(HMODULE mod, const char *dllhint,
                        const char *func, void *newfn)
 {
@@ -125,6 +143,7 @@ static void *patch_iat(HMODULE mod, const char *dllhint,
             if (lstrcmpiA((const char *)ibn->Name, func) == 0) {
                 DWORD old;
                 void **slot = (void **)&ft->u1.Function;
+                if (slot_taken(base, imp, slot)) continue;
                 if (VirtualProtect(slot, sizeof(void *), PAGE_READWRITE, &old)) {
                     original = *slot;
                     *slot = newfn;
@@ -3648,6 +3667,20 @@ static HMODULE alias_module(const char *n)
  * Programs built with today's Visual C++ ask for api-ms-win-core-synch-l1-2-0
  * and take what they find there; a set nobody knows is not there. */
 static HMODULE standin_module(const char *n);
+/* The program's COMCTL32 is RXCOMCTL.DLL, also where the system's own one is in
+ * the process as well (NT 4.0, Windows 95: SHELL32 and COMDLG32 bring it) -
+ * LoadLibrary gives the program that one too.  HxD looked for the flat scroll
+ * bars in the system's. */
+static HMODULE alias_loaded(const char *n)
+{
+    char al[16]; int i, k;
+    for (i = 0; n[i] && n[i] != '.'; i++) if (n[i] == '\\' || n[i] == '/' || n[i] == ':') return NULL;
+    if (i < 4 || i > 32 || (n[i] && lstrcmpiA(n + i, ".dll"))) return NULL;
+    al[0] = 'R'; al[1] = 'X';
+    for (k = 0; k < i && k < 6; k++) al[2 + k] = n[k];
+    lstrcpyA(al + 2 + k, ".DLL");
+    return GetModuleHandleA(al);
+}
 static HMODULE api_set_module(const char *n)
 {
     char b[80]; const char *h; int i, k = lstrlenA(n); HMODULE m;
@@ -3675,13 +3708,22 @@ static HMODULE standin_module(const char *n)
 }
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
-    HMODULE m = GetModuleHandleA(n);
+    HMODULE m = n ? alias_loaded(n) : NULL;
+    if (m) return shadow_of(m);
+    m = GetModuleHandleA(n);
     if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 {
-    HMODULE m = GetModuleHandleW(n);
+    HMODULE m;
+    if (n) {
+        char b[40]; int k;
+        for (k = 0; n[k] && k < 39 && n[k] < 0x80; k++) b[k] = (char)n[k];
+        b[k] = 0;
+        if (!n[k] && (m = alias_loaded(b)) != NULL) return shadow_of(m);
+    }
+    m = GetModuleHandleW(n);
     if (!m && n) {
         char a[MAX_PATH]; int i; DWORD e = GetLastError();
         for (i = 0; n[i] && i < MAX_PATH - 1; i++) a[i] = (char)(n[i] < 0x80 ? n[i] : '_');
@@ -4744,7 +4786,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         st = edge_style(ex, st, cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
-            HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
+            HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
             else { ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return r;
@@ -4769,7 +4811,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         st = edge_style(ex, st, cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
-            HWND r = real(ex, cls, name, st, x, y, w, h, parent, menu, inst, param);
+            HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (r) { ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return r;
         }
