@@ -4343,6 +4343,25 @@ GlobalGetAtomNameA                       rex_GlobalGetAtomNameA
 GlobalGetAtomNameW                       rex_GlobalGetAtomNameW
 # shimapi156.c: the Explorer's Open and Save dialogs on NT 3.x
 CommDlgExtendedError                     rex_CommDlgExtendedError
+# shimapi242.c: HeapFree of nothing and NTDLL functions on Windows 9x
+HeapFree                                 rex_HeapFree
+RtlInitString                            rex_RtlInitString
+RtlCompareString                         rex_RtlCompareString
+RtlEqualString                           rex_RtlEqualString
+RtlLengthSid                             rex_RtlLengthSid
+NtQuerySystemTime                        rex_NtQuerySystemTime
+NtClose                                  rex_NtClose
+NtWaitForSingleObject                    rex_NtWaitForSingleObject
+NtDelayExecution                         rex_NtDelayExecution
+NtCreateSection                          rex_NtCreateSection
+NtReadFile                               rex_NtReadFile
+NtFsControlFile                          rex_NtFsControlFile
+NtCancelIoFile                           rex_NtCancelIoFile
+RtlInitializeResource                    rex_RtlInitializeResource
+RtlDeleteResource                        rex_RtlDeleteResource
+RtlAcquireResourceExclusive              rex_RtlAcquireResourceExclusive
+RtlAcquireResourceShared                 rex_RtlAcquireResourceShared
+RtlReleaseResource                       rex_RtlReleaseResource
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

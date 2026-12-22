@@ -389,6 +389,10 @@ static int rexh_cs9x(const char *fn)
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
 }
 
+/* Windows 9x: HeapFree(heap, 0, NULL) is an access violation there, handled at
+ * great cost and with a risk (shimapi242.c) */
+static int rexh_heap9x(const char *fn) { return (GetVersion() & 0x80000000UL) && !rexl_ncmp(fn, "HeapFree"); }
+
 /* SHGetFileInfo answers with the shell's image list, which the common
  * controls REX puts beside programs cannot read (shimapi241.c): where the
  * system's COMCTL32 has no InitCommonControlsEx (95, NT 4.0) */
@@ -556,7 +560,7 @@ static int rexh_lcid(const char *fn)
 static int rexh_img(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 6) return 0;   /* NT 4.0 - XP: PNG icon images */
+    if (LOBYTE(LOWORD(v)) >= 6) return 0;                         /* 9x, NT 4.0 - XP: PNG icon images; 9x: 32-bit ones too */
     return !rexl_ncmp(fn, "LoadImageA") || !rexl_ncmp(fn, "LoadImageW") || !rexl_ncmp(fn, "LoadIconA") || !rexl_ncmp(fn, "LoadIconW") || !rexl_ncmp(fn, "CreateIconFromResourceEx") || !rexl_ncmp(fn, "CreateIconFromResource") ||
            /* icons of any size and with alpha before Windows XP (shimapi146.c) */
            !rexl_ncmp(fn, "GetIconInfo") || !rexl_ncmp(fn, "DestroyIcon") || !rexl_ncmp(fn, "CopyIcon") || !rexl_ncmp(fn, "CreateIconIndirect") ||
@@ -623,8 +627,10 @@ static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
  * Point Not Found" for such a probe). */
 static HMODULE rexh_probe_load(const char *dll, int sysonly)
 {
+    static char miss[48][32]; static int nmiss;             /* DLLs that are not there: each function imported from one asks again */
     char p[MAX_PATH]; UINT n, em; HMODULE m = NULL; int i, sep = 0;
     for (i = 0; dll[i]; i++) if (dll[i] == '\\' || dll[i] == '/' || dll[i] == ':') sep = 1;
+    if (!sep && !sysonly) for (i = 0; i < nmiss; i++) if (!lstrcmpiA(miss[i], dll)) return NULL;
     em = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
     n = sep ? 0 : GetSystemDirectoryA(p, MAX_PATH);
     if (n && n + (UINT)lstrlenA(dll) + 2 < MAX_PATH) {
@@ -633,6 +639,7 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly)
     }
     if (!m && (!sysonly || sep)) m = LoadLibraryA(dll);
     SetErrorMode(em);
+    if (!m && !sep && !sysonly && nmiss < 48 && lstrlenA(dll) < 32) lstrcpyA(miss[nmiss++], dll);
     return m;
 }
 /* comctl32's DefSubclassProc (#413) on NT 3.x: REXSHIM's, which answers
@@ -876,6 +883,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_tok9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_cs9x(fn)) return 1;
+    if (fn[0] != '#' && ctx != REXH_BULK && rexh_heap9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_sysil(fn)) return 1;
     /* an API set the host lacks: the functions of the DLL behind it */
     { const char *h = rex_set_host(dll); if (h && !GetModuleHandleA(dll)) dll = h; }

@@ -22,6 +22,7 @@
 #include "rexpid.h"
 #include "rexppid.h"
 #include "rexlegacy.h"
+#include "rexwdir.h"
 #include "rexini.h"
 #include "rexstr.h"
 #include "rexdlls.h"
@@ -846,9 +847,18 @@ static void later_env(void)
         lstrcpyA(v, root); lstrcatA(v, "\\APPDATA");  env_def("APPDATA", v, 1);
         lstrcpyA(v, root); lstrcatA(v, "\\LOCALAPP"); env_def("LOCALAPPDATA", v, 1);
         lstrcpyA(v, root); lstrcatA(v, "\\COMAPP");   env_def("ALLUSERSPROFILE", v, 1); env_def("ProgramData", v, 1);
-    } else {                                          /* 95 with IE 4, 98, NT 4.0: the shell's own folders */
-        if (reg_str(HKEY_CURRENT_USER, SF, "AppData", v)) env_def("APPDATA", v, 0);
-        if (reg_str(HKEY_LOCAL_MACHINE, SF, "Common AppData", v)) env_def("ALLUSERSPROFILE", v, 0);
+    } else {                                          /* 95, 98, ME, NT 4.0: the shell's own folders, else where shimapi10.c (folder4x10) has them */
+        int k;
+        if (reg_str(HKEY_CURRENT_USER, SF, "Desktop", root)) { for (k = lstrlenA(root); k > 3 && root[k - 1] != '\\'; k--) ; if (k > 3) root[k - 1] = 0; else lstrcpyA(root, win); }
+        else lstrcpyA(root, win);
+        if ((ver & 0x80000000UL)) env_def("USERPROFILE", root, 0);
+        if (!reg_str(HKEY_CURRENT_USER, SF, "AppData", v)) { lstrcpyA(v, root); lstrcatA(v, "\\Application Data"); }
+        env_def("APPDATA", v, 1);
+        lstrcpyA(v, root); lstrcatA(v, "\\Local Settings"); CreateDirectoryA(v, NULL); lstrcatA(v, "\\Application Data"); env_def("LOCALAPPDATA", v, 1);
+        if (!reg_str(HKEY_LOCAL_MACHINE, SF, "Common AppData", v)) {
+            lstrcpyA(v, win); lstrcatA(v, (ver & 0x80000000UL) ? "\\All Users" : "\\Profiles\\All Users"); CreateDirectoryA(v, NULL); lstrcatA(v, "\\Application Data");
+        }
+        env_def("ALLUSERSPROFILE", v, 1); env_def("ProgramData", v, 1);
     }
     if (!(ver & 0x80000000UL)) env_def("OS", "Windows_NT", 0);
     GetSystemInfo(&si);
@@ -2155,19 +2165,39 @@ static int follow_on(void)
     return on;
 }
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
-/* the .NET Framework's own folders below the Windows folder: Microsoft.NET
- * and the assembly cache.  Not Windows' files but a product's, put there by
- * its installer - its native DLLs are prepared in place like a program's. */
-static int netfx_dir(const char *file, const char *win)
+/* Windows 9x has one lock for the 16-bit half of USER and GDI.  A thread that
+ * waits for another process while it has it (it is inside a callback of USER or
+ * GDI) stops every window of the system, that process's too: the lock is given
+ * up for the wait, as USER32 itself does before it calls a window procedure.
+ * KERNEL32 has the functions by number only and its GetProcAddress refuses
+ * numbers, so they come from its export table (48 ReleaseThunkLock,
+ * 49 RestoreThunkLock, 96 _ConfirmWin16Lock). */
+static FARPROC k32_ord(DWORD n)
 {
-    int n = lstrlenA(win), k; const char *p;
-    if (n && win[n - 1] == '\\') n--;
-    if (lstrlenA(file) <= n + 1 || rexl_strnicmp(file, win, n) || file[n] != '\\') return 0;
-    p = file + n + 1;
-    for (k = 0; p[k] && p[k] != '\\'; k++) ;
-    if (!p[k]) return 0;
-    return (k == 13 && !rexl_strnicmp(p, "Microsoft.NET", 13)) || (k == 8 && !rexl_strnicmp(p, "assembly", 8)) ||
-           (k == 12 && !rexl_strnicmp(p, "MICROS~", 7) && !rexl_strnicmp(p + 8, ".NET", 4));      /* its 8.3 name on FAT */
+    BYTE *b = (BYTE *)GetModuleHandleA("KERNEL32.DLL"); DWORD *d, a; IMAGE_EXPORT_DIRECTORY *x;
+    if (!b) return NULL;
+    d = &((IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.DataDirectory[0].VirtualAddress;
+    if (!d[0]) return NULL;
+    x = (IMAGE_EXPORT_DIRECTORY *)(b + d[0]);
+    if (n < x->Base || n - x->Base >= x->NumberOfFunctions) return NULL;
+    a = ((DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfFunctions))[n - x->Base];
+    return a ? (FARPROC)(b + a) : NULL;
+}
+static int win16_leave(DWORD *st)
+{
+    typedef DWORD (WINAPI *CONF)(void); typedef void (WINAPI *REL)(DWORD *);
+    CONF c; REL r; DWORD v = GetVersion(), n;
+    if (!(v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4) return 0;
+    c = (CONF)k32_ord(96); r = (REL)k32_ord(48);
+    if (!c || !r || !k32_ord(49) || (n = c()) == 0) return 0;
+    r(st);
+    rexc_trace("the 16-bit lock is given up for a wait", "", n, *st);
+    return 1;
+}
+static void win16_back(DWORD st)
+{
+    typedef void (WINAPI *RES)(DWORD);
+    ((RES)k32_ord(49))(st);
 }
 /* REXLDR <verb> "<arg>", run to its end; its exit code */
 static DWORD run_ldr(const char *verb, const char *arg)
@@ -2196,7 +2226,9 @@ static DWORD run_ldr(const char *verb, const char *arg)
         /* as long as it takes: Firefox's 117 MB XUL.DLL takes six minutes on
          * NT 3.1 in the emulator, and going on without it means loading a file
          * this system cannot (measured: "ktmw32.dll could not be found") */
+        DWORD st = 0; int w16 = win16_leave(&st);
         WaitForSingleObject(pi.hProcess, INFINITE);
+        if (w16) win16_back(st);
         GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
@@ -2224,8 +2256,7 @@ static void follow_prep_a(const char *file)
         const char *bn = rex_basename(file);
         if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL")) return;
     }
-    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
-    if (n > 0 && lstrlenA(file) > n && rexl_strnicmp(file, win, n) == 0 && (file[n] == '\\' || win[n - 1] == '\\') && !netfx_dir(file, win)) return;
+    if (rexl_windows_file(file)) return;
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
     {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
          * newer than REXLDR itself): no need to start it again */
@@ -2383,6 +2414,7 @@ static int follow_dll_a(LPCSTR name)
     char f[MAX_PATH], *fp; DWORD e = GetLastError();
     if (!follow_on() || !name) return 0;
     if (e != ERROR_PROC_NOT_FOUND && e != ERROR_MOD_NOT_FOUND && e != ERROR_DLL_INIT_FAILED &&
+        e != ERROR_GEN_FAILURE /* a missing import, on Windows 95 (measured) */ &&
         e != ERROR_BAD_EXE_FORMAT && e != 1157 /* ERROR_DLL_NOT_FOUND */ && e != ERROR_INVALID_ORDINAL) return 0;
     if (!SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return 0;
     follow_prep_a(f);
@@ -3134,10 +3166,8 @@ static const char *winshadow2_a(const char *name, char *out, int force)
     if (!have) return name;
     if (has_dir_a(name)) { if (!GetFullPathNameA(name, MAX_PATH, full, &fp)) return name; }
     else if (!SearchPathA(NULL, name, ".dll", MAX_PATH, full, &fp)) { SetLastError(e); return name; }
-    n = (int)GetWindowsDirectoryA(win, MAX_PATH);
-    if (n <= 0 || lstrlenA(full) <= n || rexl_strnicmp(full, win, n) != 0 || (full[n] != '\\' && win[n - 1] != '\\')) return name;
+    if (!rexl_windows_file(full)) return name;            /* a program's: prepared in place */
     if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
-    if (netfx_dir(full, win)) return name;                /* prepared in place */
     lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
     miss = GetFileAttributesA(out) == 0xFFFFFFFFUL;
     if (miss || older_rex(out)) {
@@ -3787,6 +3817,8 @@ HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_ST
     /* STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) is XP+: older kernels
      * reject the unknown flag; the size is then taken as the commit size */
     if ((fl & 0x10000UL) && LOBYTE(LOWORD(GetVersion())) < 5) fl &= ~0x10000UL;
+    /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
+    if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
     return real(sa, st, fn, p, fl, id ? id : &tid);
 }
 HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
@@ -4410,6 +4442,7 @@ static int ver_key(HKEY k)
     if (!q) return 0;
 #define HAS_VAL(n) (c = 0, t = 0, (q(k, n, NULL, &t, NULL, &c) == ERROR_SUCCESS || c) && (t == REG_SZ || t == REG_EXPAND_SZ))
     if (HAS_VAL("SystemRoot") && HAS_VAL("CurrentVersion")) return 2;
+    if (GetVersion() & 0x80000000UL) return HAS_VAL("SystemRoot") && HAS_VAL("VersionNumber") ? 3 : 0;      /* ...\\Windows\\CurrentVersion of 9x, see nt9_cut */
     if (HAS_VAL("SystemDirectory") && !HAS_VAL("CurrentVersion")) return 1;
 #undef HAS_VAL
     return 0;
@@ -4417,11 +4450,13 @@ static int ver_key(HKEY k)
 /* the mode's answer: 0 none, 1 text in s, 2 number in v, 3 "no such value" */
 static int ver_value(HKEY k, const char *n, char *s, DWORD *v)
 {
-    static const char *const N[] = { "CSDVersion", "CurrentVersion", "CurrentBuildNumber", "CurrentBuild", "ProductName", "CurrentMajorVersionNumber", "CurrentMinorVersionNumber" };
+    static const char *const N[] = { "CSDVersion", "CurrentVersion", "CurrentBuildNumber", "CurrentBuild", "ProductName", "CurrentMajorVersionNumber", "CurrentMinorVersionNumber",
+                                     "VersionNumber", "SubVersionNumber", "Version" };      /* the last three: Windows 9x only, no NT has them */
     int i, w;
-    if (!g_spoof_on || g_os.plat != 2 || (GetVersion() & 0x80000000UL)) return 0;
-    for (i = 0; i < 7; i++) if (!lstrcmpiA(n, N[i])) break;
-    if (i == 7 || !(w = ver_key(k))) return 0;
+    if (!g_spoof_on || g_os.plat != 2) return 0;
+    for (i = 0; i < 10; i++) if (!lstrcmpiA(n, N[i])) break;
+    if (i == 10 || (i >= 7 && !(GetVersion() & 0x80000000UL)) || !(w = ver_key(k))) return 0;
+    if (i >= 7) return 3;
     if (w == 1) { if (i) return 0; *v = (DWORD)g_os.sp << 8; return 2; }
     if (i >= 5) { if (g_os.major < 10) return 3; *v = i == 5 ? g_os.major : g_os.minor; return 2; }
     if (i == 0) { if (!g_os.csd || !g_os.csd[0]) return 3; lstrcpyA(s, g_os.csd); }
@@ -4430,6 +4465,7 @@ static int ver_value(HKEY k, const char *n, char *s, DWORD *v)
     else wsprintfA(s, "%lu", g_os.build);
     return 1;
 }
+#define VER_LETTER(c) ((c) == 'c' || (c) == 'p' || (c) == 'v' || (c) == 's')      /* how ver_value's names begin */
 static LONG ver_answer(int r, const char *s, DWORD v, int wide, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
     DWORD n, i;
@@ -4503,7 +4539,7 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
         a[i] = 0;
         if (!n[i] && perf_names(k, a, 1, t, d, cb, &r)) return r;
     }
-    if (n && g_spoof_on && ((n[0] | 32) == 'c' || (n[0] | 32) == 'p')) {
+    if (n && g_spoof_on && VER_LETTER(n[0] | 32)) {
         char a[32], s[128]; DWORD v = 0; int i, r;
         for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
         a[i] = 0;
@@ -4515,7 +4551,7 @@ LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBY
 {
     static REX_RQV real; LONG pr; if (!real) real = (REX_RQV)adv_fn("RegQueryValueExA", 0);
     if (k == HKEY_PERFORMANCE_DATA && n && perf_names(k, n, 0, t, d, cb, &pr)) return pr;
-    if (n && g_spoof_on && ((n[0] | 32) == 'c' || (n[0] | 32) == 'p')) {
+    if (n && g_spoof_on && VER_LETTER(n[0] | 32)) {
         char s[128]; DWORD v = 0; int r = ver_value(k, n, s, &v);
         if (r) return ver_answer(r, s, v, 0, t, d, cb);
     }
@@ -4529,88 +4565,84 @@ LONG WINAPI rexc_RegEnumValueW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD re
 { static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 LONG WINAPI rexc_RegEnumValueA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 { static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
-static LONG reg_create(REX_RCK real, HKEY k, const void *sub, DWORD res, void *cls, DWORD opt, REGSAM sam,
+/* HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion on the
+ * DOS-based Windows: there is no such key, and a program that asks the
+ * registry for the version looks there first and takes a system without it
+ * for Windows 95, whatever GetVersionEx says (measured on Windows 95:
+ * Notepad++'s NSIS installer, "does not support your OS").  What NT keeps in
+ * that key - SystemRoot, RegisteredOwner, ProductId, the subkeys Fonts and
+ * Time Zones - Windows 9x keeps in ...\\Windows\\CurrentVersion.  So under an
+ * NT compatibility mode the name leads there (the version values in it are
+ * ver_value's); a subkey only when it is there and not under the NT name.
+ * Returns where in the name the three characters " NT" are, or -1. */
+static int nt9_cut(HKEY k, const void *sub, int wide, int *more)
+{
+    static const char P[] = "microsoft\\windows nt\\currentversion";
+    int i, j, c;
+    if (!sub || !g_spoof_on || g_os.plat != 2 || k == HKEY_CURRENT_USER || k == HKEY_USERS || !(GetVersion() & 0x80000000UL)) return -1;
+#define NT9_CH(n) (wide ? (int)((const WCHAR *)sub)[n] : (int)((const BYTE *)sub)[n])
+    for (i = 0; NT9_CH(i); i++) {
+        if (i && NT9_CH(i - 1) != '\\') continue;
+        for (j = 0; P[j]; j++) { c = NT9_CH(i + j); if (c >= 'A' && c <= 'Z') c |= 32; if (c != P[j]) break; }
+        if (P[j]) continue;
+        c = NT9_CH(i + j);
+        if (c && c != '\\') continue;
+        *more = c == '\\' && NT9_CH(i + j + 1) != 0;
+        return i + 17;                                      /* behind "microsoft\\windows" */
+    }
+    return -1;
+}
+/* the name to use: sub itself, or (in o) the one without " NT" */
+static const void *nt9_name(HKEY k, const void *sub, int wide, WCHAR *o, int cap)
+{
+    int cut, more = 0, i, n; HKEY t;
+    cut = nt9_cut(k, sub, wide, &more);
+    if (cut < 0) return sub;
+    for (i = n = 0; NT9_CH(i) && n < cap - 1; i++) {
+        if (i >= cut && i < cut + 3) continue;
+        if (wide) o[n++] = ((const WCHAR *)sub)[i]; else ((char *)o)[n++] = ((const char *)sub)[i];
+    }
+    if (NT9_CH(i)) return sub;
+    if (wide) o[n] = 0; else ((char *)o)[n] = 0;
+    if (more) {
+        REX_ROK f = (REX_ROK)adv_fn(wide ? "RegOpenKeyExW" : "RegOpenKeyExA", wide);
+        if (!f) return sub;
+        if (f(k, sub, 0, KEY_READ, &t) == ERROR_SUCCESS) { RegCloseKey(t); return sub; }
+        if (f(k, o, 0, KEY_READ, &t) != ERROR_SUCCESS) return sub;
+        RegCloseKey(t);
+    }
+    return o;
+#undef NT9_CH
+}
+static LONG reg_create(REX_RCK real, HKEY k, const void *sub, int wide, DWORD res, void *cls, DWORD opt, REGSAM sam,
                        LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 {
-    DWORD dd;
+    DWORD dd; WCHAR nb[512];
     if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
     if (pre_xp()) sam &= ~RX_WOW64_KEYS;
     if (!disp && nt3_host()) disp = &dd;
-    return real(k, sub, res, cls, opt, sam, sa, out, disp);
+    return real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+}
+static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt, REGSAM sam, PHKEY out)
+{
+    WCHAR nb[512];
+    if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    return real(k, nt9_name(k, sub, wide, nb, 512), opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
-{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, res, cls, opt, sam, sa, out, disp); }
+{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegCreateKeyExA(HKEY k, LPCSTR sub, DWORD res, LPSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
-{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, k, sub, res, cls, opt, sam, sa, out, disp); }
-/* Installers ask the registry whether the Visual C++ runtime they need is
- * there and otherwise want to download it, or stop (Winamp 5.92: "will not run
- * until you install the required Microsoft VS2019 runtime").  RetroExtender
- * puts the runtimes of its VCRT folder beside every program that uses them,
- * so where the system has no such key, the program finds one that names what
- * VCRT holds.  It is a key of RetroExtender's own; nothing is written under
- * Microsoft's.  dev: the "Servicing" form (Install), else Installed. */
-static const struct { const char *key; int dev; WORD v[4]; } VCK[] = {
-    { "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x86", 0, { 14, 52, 37029, 0 } },
-    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\14.0\\RuntimeMinimum", 1, { 14, 52, 37029, 0 } },
-    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\14.0\\RuntimeAdditional", 1, { 14, 52, 37029, 0 } },
-    { "SOFTWARE\\Microsoft\\VisualStudio\\12.0\\VC\\Runtimes\\x86", 0, { 12, 0, 40664, 0 } },
-    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\12.0\\RuntimeMinimum", 1, { 12, 0, 40664, 0 } },
-    { "SOFTWARE\\Microsoft\\VisualStudio\\11.0\\VC\\Runtimes\\x86", 0, { 11, 0, 61135, 400 } },
-    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\11.0\\RuntimeMinimum", 1, { 11, 0, 61135, 400 } },
-    { "SOFTWARE\\Microsoft\\VisualStudio\\10.0\\VC\\VCRedist\\x86", 0, { 10, 0, 40219, 473 } },
-    { "SOFTWARE\\Microsoft\\VisualStudio\\10.0\\VC\\Runtimes\\x86", 0, { 10, 0, 40219, 473 } },
-    { "SOFTWARE\\Microsoft\\DevDiv\\VC\\Servicing\\9.0\\RED\\1033", 1, { 9, 0, 30729, 7523 } }
-};
-static LONG vc_key(LONG r0, HKEY k, const char *sub, PHKEY out)
-{
-    char t[200], f[MAX_PATH], own[80]; int i, n; HKEY h; DWORD d;
-    static const char *const nm[4] = { "Major", "Minor", "Bld", "Rbld" };
-    if ((r0 != ERROR_FILE_NOT_FOUND && r0 != ERROR_PATH_NOT_FOUND) || k != HKEY_LOCAL_MACHINE || !sub || !out) return r0;
-    while (*sub == '\\') sub++;
-    if (rexl_strnicmp(sub, "SOFTWARE\\", 9)) return r0;
-    lstrcpyA(t, "SOFTWARE\\"); n = 9;
-    if (!rexl_strnicmp(sub + 9, "Wow6432Node\\", 12)) sub += 12;
-    for (i = 9; sub[i] && n < 198; i++) t[n++] = sub[i];
-    while (n && t[n - 1] == '\\') n--;
-    t[n] = 0;
-    for (i = 0; i < (int)(sizeof VCK / sizeof VCK[0]); i++) if (!lstrcmpiA(t, VCK[i].key)) break;
-    if (i == (int)(sizeof VCK / sizeof VCK[0])) return r0;
-    n = (int)GetEnvironmentVariableA("REX_LDR", f, MAX_PATH - 16);
-    if (n <= 0 || n >= MAX_PATH - 16) return r0;
-    while (n > 0 && f[n - 1] != '\\') n--;
-    lstrcpyA(f + n, "VCRT\\VCRT.INI");
-    if (GetFileAttributesA(f) == 0xFFFFFFFFUL) return r0;             /* this RetroExtender came without them */
-    wsprintfA(own, "Software\\RetroExtender\\Runtimes\\%s%d", VCK[i].dev ? "Servicing" : "VC", (int)VCK[i].v[0] * 10 + (i & 1));
-    if (RegCreateKeyExA(HKEY_CURRENT_USER, own, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &d) != ERROR_SUCCESS) return r0;
-    d = 1; RegSetValueExA(h, VCK[i].dev ? "Install" : "Installed", 0, REG_DWORD, (const BYTE *)&d, 4);
-    if (VCK[i].dev) { RegSetValueExA(h, "SP", 0, REG_DWORD, (const BYTE *)&d, 4); wsprintfA(t, "%d.%d.%d", (int)VCK[i].v[0], (int)VCK[i].v[1], (int)VCK[i].v[2]); }
-    else wsprintfA(t, VCK[i].v[0] >= 14 ? "v%d.%d.%d.%02d" : "v%d.%d.%d.%d", (int)VCK[i].v[0], (int)VCK[i].v[1], (int)VCK[i].v[2], (int)VCK[i].v[3]);
-    RegSetValueExA(h, "Version", 0, REG_SZ, (const BYTE *)t, (DWORD)lstrlenA(t) + 1);
-    if (!VCK[i].dev) for (n = 0; n < 4; n++) { d = VCK[i].v[n]; RegSetValueExA(h, nm[n], 0, REG_DWORD, (const BYTE *)&d, 4); }
-    rexc_trace("Visual C++ runtime: RetroExtender's", VCK[i].key, VCK[i].v[0], VCK[i].v[1]);
-    *out = h;
-    return ERROR_SUCCESS;
-}
-static LONG vc_key_w(LONG r0, HKEY k, LPCWSTR sub, PHKEY out)
-{
-    char a[200]; int i;
-    if ((r0 != ERROR_FILE_NOT_FOUND && r0 != ERROR_PATH_NOT_FOUND) || k != HKEY_LOCAL_MACHINE || !sub) return r0;
-    for (i = 0; i < 199 && sub[i]; i++) { if (sub[i] >= 128) return r0; a[i] = (char)sub[i]; }
-    a[i] = 0;
-    return sub[i] ? r0 : vc_key(r0, k, a, out);
-}
+{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, k, sub, 0, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegOpenKeyExW(HKEY k, LPCWSTR sub, DWORD opt, REGSAM sam, PHKEY out)
-{
-    static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1);
-    if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return vc_key_w(real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, out);
-}
+{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1); return reg_open(real, k, sub, 1, opt, sam, out); }
 LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY out)
-{
-    static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0);
-    if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
-    return vc_key(real(k, sub, opt, pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam, out), k, sub, out);
-}
+{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0); return reg_open(real, k, sub, 0, opt, sam, out); }
+/* the calls of Windows 3.1, which programs and SHLWAPI still use */
+typedef LONG (WINAPI *REX_RO3)(HKEY, const void *, PHKEY);
+LONG WINAPI rexc_RegOpenKeyW(HKEY k, LPCWSTR sub, PHKEY out)
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); return real ? real(k, nt9_name(k, sub, 1, nb, 512), out) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegOpenKeyA(HKEY k, LPCSTR sub, PHKEY out)
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); return real ? real(k, nt9_name(k, sub, 0, nb, 512), out) : ERROR_CALL_NOT_IMPLEMENTED; }
 
 /* CoCreateInstance: COM classes of newer Windows versions that REXSHIM
  * implements itself (the Vista file dialogs, application associations - see
@@ -4728,6 +4760,8 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "RegCreateKeyExA", (FARPROC)rexc_RegCreateKeyExA },
     { "RegOpenKeyExW", (FARPROC)rexc_RegOpenKeyExW },
     { "RegOpenKeyExA", (FARPROC)rexc_RegOpenKeyExA },
+    { "RegOpenKeyW", (FARPROC)rexc_RegOpenKeyW },
+    { "RegOpenKeyA", (FARPROC)rexc_RegOpenKeyA },
 };
 static FARPROC override_of(LPCSTR name)
 {
