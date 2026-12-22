@@ -97,7 +97,10 @@ for M in "$@"; do
         esac
         OBJS="$OBJS $o"
     done
-    if [ -f "$G/${M}_late.c" ]; then "$T-gcc" -c $FL $WINC -o "$O/late.o" "$G/${M}_late.c"; OBJS="$OBJS $O/late.o"; fi
+    for s in "$G/${M}"_*.c; do                                       # ours: delay-loaded functions and additions
+        [ -f "$s" ] || continue
+        o="$O/x$(basename "${s%.c}").o"; "$T-gcc" -c $FL $WINC -o "$o" "$s"; OBJS="$OBJS $o"
+    done
     "$T-gcc" -c $FL -DWDLL="\"$M\"" $WINC -o "$O/wdbg.o" "$G/wdbg.c"
     for s in exception setjmp; do "$T-gcc" -c $FL $WINC -o "$O/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     "$T-gcc" -c $CPU -O2 -w $DEFS $WINC -o "$O/uuid.o" "$W/libs/uuid/uuid.c"

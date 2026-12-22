@@ -77,7 +77,7 @@ static int rexh_dibsync(const char *fn)
 static int rexh_glyphs(const char *fn)
 {
     DWORD v = GetVersion();
-    if (v & 0x80000000UL) return 0;
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "GetGlyphOutlineA");          /* GGO_BEZIER */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "ExtTextOutW") || !rexl_ncmp(fn, "ExtTextOutA"))) return 1;   /* (NT 4.0: ETO_PDY) */
     if (LOBYTE(LOWORD(v)) < 5 && (!rexl_ncmp(fn, "GetGlyphOutlineW") || !rexl_ncmp(fn, "GetGlyphOutlineA"))) return 1;
     return 0;
@@ -727,15 +727,6 @@ static int rexh_sock11(const char *dll, const char *fn)
     if (no < 0) no = rexh_probe_load("WS2_32.DLL", 1) == NULL;
     return no ? 1 : -1;
 }
-/* VirtualAlloc: a system without write watches (before Windows XP) refuses the
- * flag MEM_WRITE_WATCH and with it the memory (shimapi170.c) */
-static int rexh_watch(const char *fn)
-{
-    static int old = -1;
-    if (rexl_ncmp(fn, "VirtualAlloc")) return 0;
-    if (old < 0) old = GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetWriteWatch") == NULL;
-    return old;
-}
 /* USER32's wsprintf family without %p and %I64 (before Windows 2000, shimapi185.c) */
 static int rexh_wsprintf(const char *fn)
 {
@@ -774,7 +765,6 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#') { int s = rexh_sock11(dll, fn); if (s >= 0) return s; }
     if (fn[0] != '#' && rexh_dnd(fn)) return 1;
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
-    if (fn[0] != '#' && rexh_watch(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;

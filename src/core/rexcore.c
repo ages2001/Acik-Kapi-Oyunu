@@ -28,6 +28,8 @@
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int own_child(const char *f);
+static int has_rex_sec(const char *path);
 static void follow_prep_a(const char *file);
 static const char *winshadow_a(const char *name, char *out);
 
@@ -1968,7 +1970,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
             }
         }
     }
-    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) follow_prep_a(f); }
+    if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f) && !own_child(f)) follow_prep_a(f); }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, flags, ea ? (LPVOID)ea : env, dir, si, pi);
@@ -2053,16 +2055,18 @@ static void follow_prep_a(const char *file)
     {   /* REXLDR found nothing to prepare in it before (<dir>\_REX\<name>.NOP,
          * newer than REXLDR itself): no need to start it again */
         char mark[MAX_PATH]; int k = lstrlenA(file);
-        WIN32_FILE_ATTRIBUTE_DATA a, b;
-        typedef BOOL (WINAPI *GFAE)(LPCSTR, int, void *);
-        static GFAE gfae; static int got;
-        if (!got) { got = 1; gfae = (GFAE)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetFileAttributesExA"); }
         while (k > 0 && file[k - 1] != '\\') k--;
-        if (gfae && k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
-            char b2[MAX_PATH];
+        if (k > 0 && lstrlenA(file) + 10 < MAX_PATH) {
+            char b2[MAX_PATH]; WIN32_FIND_DATAA a; HANDLE h; static FILETIME lt; static int got;
             memcpy(b2, file, (size_t)k); lstrcpyA(b2 + k, "_REX\\"); lstrcatA(b2, file + k);
             rexl_mark83(b2, "NP", mark, MAX_PATH);
-            if (gfae(mark, 0, &a) && gfae(ldr, 0, &b) && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) >= 0) return;
+            /* (GetFileAttributesEx came with NT 4.0: asked for, it was never
+             * there on NT 3.x and the marks were not looked at) */
+            if (!got) { h = FindFirstFileA(ldr, &a); if (h != INVALID_HANDLE_VALUE) { FindClose(h); lt = a.ftLastWriteTime; got = 1; } }
+            if (got && mark[0] && (h = FindFirstFileA(mark, &a)) != INVALID_HANDLE_VALUE) {
+                FindClose(h);
+                if (CompareFileTime(&a.ftLastWriteTime, &lt) >= 0) { SetLastError(e); return; }
+            }
         }
     }
     code = run_ldr("/PREP", file);
@@ -2131,6 +2135,15 @@ static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
     if (SearchPathA(NULL, tok, ".exe", MAX_PATH, out, &fp)) return 1;
     return GetFullPathNameA(tok, MAX_PATH, out, &fp) != 0 && GetFileAttributesA(out) != 0xFFFFFFFFUL;
 }
+/* a child that is this very program (a browser's processes): running, so
+ * prepared; and up to date, or REXCORE would have sent the start through
+ * REXLDR - no need to ask it for each of them */
+static int own_child(const char *f)
+{
+    static char own[MAX_PATH];
+    if (!own[0] && !GetModuleFileNameA(NULL, own, MAX_PATH)) return 0;
+    return !lstrcmpiA(own, f) && has_rex_sec(f) == 1 && !older_rex(f);
+}
 static void follow_child_w(LPCWSTR app, LPCWSTR cmd)
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH];
@@ -2139,7 +2152,7 @@ static void follow_child_w(LPCWSTR app, LPCWSTR cmd)
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
     if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, sizeof c, NULL, NULL);
     c[sizeof c - 1] = 0;
-    if (child_exe_a(app ? a : NULL, c, f)) follow_prep_a(f);
+    if (child_exe_a(app ? a : NULL, c, f) && !own_child(f)) follow_prep_a(f);
 }
 /* a DLL that did not load: prepare it and say whether to try again */
 static int follow_dll_a(LPCSTR name)
@@ -3391,6 +3404,10 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
     if (!real) real = (REX_VA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "VirtualAlloc");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     r = real(a, n, type, prot);
+    /* MEM_WRITE_WATCH ("which pages were written", Windows XP) and
+     * MEM_TOP_DOWN: a system that does not know such a flag refuses the
+     * whole call (GetWriteWatch then names every page, shimapi170.c) */
+    if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: the pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows */
@@ -4018,6 +4035,27 @@ static LONG ver_answer(int r, const char *s, DWORD v, int wide, LPDWORD t, LPBYT
     }
     return ERROR_SUCCESS;
 }
+/* Windows NT 3.x lists its TrueType fonts in the registry by .FOT files
+ * (16-bit resource files that only name the font file), later systems by the
+ * .TTF itself, which is what programs that read font files want (GDI+, Java,
+ * FreeType users).  A value "ARIAL.FOT" is answered as "ARIAL.TTF" when that
+ * file is in the 16-bit system folder, where NT 3.x keeps both. */
+static void fot_value(int wide, const BYTE *d, const DWORD *cb)
+{
+    char n[MAX_PATH + 40]; int i, k, w = wide ? 2 : 1, len; BYTE *t = (BYTE *)d;
+    if (!d || !cb || *cb < (DWORD)(6 * w) || *cb > (DWORD)(80 * w)) return;
+    len = (int)(*cb / w);
+    while (len > 0 && !t[(len - 1) * w] && (!wide || !t[(len - 1) * w + 1])) len--;
+    if (len < 5) return;
+    for (i = 0; i < 4; i++) { BYTE c = t[(len - 4 + i) * w]; if ((c | 32) != ".fot"[i] || (wide && t[(len - 4 + i) * w + 1])) return; }
+    k = (int)GetWindowsDirectoryA(n, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH) return;
+    lstrcpyA(n + k, "\\SYSTEM\\"); k += 8;
+    for (i = 0; i < len; i++) { if ((wide && t[i * w + 1]) || t[i * w] == '\\' || t[i * w] == ':') return; n[k + i] = (char)t[i * w]; }
+    n[k + len] = 0; n[k + len - 3] = 'T'; n[k + len - 2] = 'T'; n[k + len - 1] = 'F';
+    if (GetFileAttributesA(n) == 0xFFFFFFFFUL) return;
+    for (i = 0; i < 3; i++) t[(len - 3 + i) * w] = (BYTE)("ttf"[i] - ((t[(len - 3 + i) * w] & 32) ? 0 : 32));
+}
 /* HKEY_PERFORMANCE_DATA with "Counter 009", "Help 009": the names of the
  * performance counters as a list of strings, since Windows NT 3.5.  NT 3.1
  * takes the text for an object to measure and answers with performance data
@@ -4061,7 +4099,7 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
         a[i] = 0;
         if (!n[i] && (r = ver_value(k, a, s, &v)) != 0) return ver_answer(r, s, v, 1, t, d, cb);
     }
-    return reg_qval(real, k, n, res, t, d, cb);
+    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 }
 LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
@@ -4071,16 +4109,16 @@ LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBY
         char s[128]; DWORD v = 0; int r = ver_value(k, n, s, &v);
         if (r) return ver_answer(r, s, v, 0, t, d, cb);
     }
-    return reg_qval(real, k, n, res, t, d, cb);
+    { LONG r = reg_qval(real, k, n, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
 }
 LONG WINAPI rexc_RegEnumKeyExW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPWSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExW", 1); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }
 LONG WINAPI rexc_RegEnumKeyExA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPSTR cls, LPDWORD ccls, PFILETIME ft)
 { static REX_REK real; if (!real) real = (REX_REK)adv_fn("RegEnumKeyExA", 0); return reg_ekey(real, k, i, n, cn, res, cls, ccls, ft); }
 LONG WINAPI rexc_RegEnumValueW(HKEY k, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
-{ static REX_REV real; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); return reg_eval(real, k, i, n, cn, res, t, d, cb); }
+{ static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueW", 1); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(1, d, cb); return r; }
 LONG WINAPI rexc_RegEnumValueA(HKEY k, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
-{ static REX_REV real; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); return reg_eval(real, k, i, n, cn, res, t, d, cb); }
+{ static REX_REV real; LONG r; if (!real) real = (REX_REV)adv_fn("RegEnumValueA", 0); r = reg_eval(real, k, i, n, cn, res, t, d, cb); if (!r && nt3_host()) fot_value(0, d, cb); return r; }
 static LONG reg_create(REX_RCK real, HKEY k, const void *sub, DWORD res, void *cls, DWORD opt, REGSAM sam,
                        LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 {

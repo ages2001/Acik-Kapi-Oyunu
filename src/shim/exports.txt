@@ -3596,7 +3596,6 @@ OleLoadPictureEx                         rex_OleLoadPictureEx
 OleTranslateColor                        rex_OleTranslateColor
 OleIconToCursor                          rex_OleIconToCursor
 # shimapi170.c: what components of Windows 7 ask of the system
-VirtualAlloc                             rex_VirtualAlloc
 GetWriteWatch                            rex_GetWriteWatch
 ResetWriteWatch                          rex_ResetWriteWatch
 GetFileVersionInfoExW                    rex_GetFileVersionInfoExW
