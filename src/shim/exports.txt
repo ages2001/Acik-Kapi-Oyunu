@@ -3426,6 +3426,8 @@ PlayMetaFileRecord                       rex_PlayMetaFileRecord
 PlayEnhMetaFileRecord                    rex_PlayEnhMetaFileRecord
 GetBitmapBits                            rex_GetBitmapBits
 SetBitmapBits                            rex_SetBitmapBits
+CreateBrushIndirect                      rex_CreateBrushIndirect
+ExtCreatePen                             rex_ExtCreatePen
 CreatePatternBrush                       rex_CreatePatternBrush
 SetMapMode                               rex_SetMapMode
 SetWindowOrgEx                           rex_SetWindowOrgEx
@@ -3440,6 +3442,9 @@ OffsetClipRgn                            rex_OffsetClipRgn
 SelectClipPath                           rex_SelectClipPath
 SetMetaRgn                               rex_SetMetaRgn
 RestoreDC                                rex_RestoreDC
+# shimapi116.c: RegConnectRegistry of this computer
+RegConnectRegistryA                      rex_RegConnectRegistryA
+RegConnectRegistryW                      rex_RegConnectRegistryW
 # generated bulk stubs (tools/mkbulk.py)
 AccessCheckByType                                rexb_AccessCheckByType
 AccessCheckByTypeAndAuditAlarmA                  rexb_AccessCheckByTypeAndAuditAlarmA

@@ -64,7 +64,7 @@ static int rexh_dibsync(const char *fn)
         "CreateCompatibleBitmap",
         "SetPixelV", "PolyDraw", "PolyTextOutA", "PolyTextOutW", "ArcTo", "AngleArc", "PlayMetaFile",
         "PlayEnhMetaFile", "PlayMetaFileRecord", "PlayEnhMetaFileRecord", "GetBitmapBits", "SetBitmapBits",
-        "CreatePatternBrush", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
+        "CreatePatternBrush", "CreateBrushIndirect", "ExtCreatePen", "SetMapMode", "SetWindowOrgEx", "SetViewportOrgEx", "OffsetWindowOrgEx",
         "OffsetViewportOrgEx", "SetWorldTransform", "ModifyWorldTransform", "SelectClipRgn",
         "ExtSelectClipRgn", "IntersectClipRect", "ExcludeClipRect", "OffsetClipRgn", "SelectClipPath",
         "SetMetaRgn", "RestoreDC"
@@ -162,6 +162,14 @@ static int rexh_map(const char *fn)
     DWORD v = GetVersion();
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !rexl_ncmp(fn, "MapViewOfFile") || !rexl_ncmp(fn, "MapViewOfFileEx");
+}
+
+/* the registry of this computer asked for as another one's (shimapi116.c) */
+static int rexh_regcon(const char *fn)
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5) return 0;
+    return !rexl_ncmp(fn, "RegConnectRegistryA") || !rexl_ncmp(fn, "RegConnectRegistryW");
 }
 
 /* DrawText's Windows 95 format bits (ellipsis, DT_MODIFYSTRING, DT_EDITCONTROL,
@@ -759,6 +767,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_fontsub(fn)) return 1;
     if (fn[0] != '#' && rexh_env(fn)) return 1;
     if (fn[0] != '#' && rexh_map(fn)) return 1;
+    if (fn[0] != '#' && rexh_regcon(fn)) return 1;
     if (fn[0] != '#' && rexh_spi(fn)) return 1;
     if (fn[0] != '#' && rexh_res(fn)) return 1;
     if (fn[0] != '#' && rexh_devpath(fn)) return 1;

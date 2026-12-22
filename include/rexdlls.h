@@ -23,6 +23,7 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "ktmw32.dll",  "REXSHIM.DLL" },   /* Vista+ Kernel Transaction Manager */
     { "propsys.dll", "REXSHIM.DLL" },   /* Vista+ property system            */
     { "loadperf.dll", "REXSHIM.DLL" },  /* NT 4.0+: names of counters        */
+    { "shfolder.dll", "REXSHIM.DLL" },  /* SHGetFolderPath: IE 5+, Windows 2000+ */
     { "avrt.dll",    "REXSHIM.DLL" },   /* Vista+ MMCSS                      */
     { "credui.dll",  "REXSHIM.DLL" },   /* XP+ credential UI                 */
     { "d3d11.dll",   "REXSHIM.DLL" },   /* Vista+ (WDDM): "unsupported"      */
