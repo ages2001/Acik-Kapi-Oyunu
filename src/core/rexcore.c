@@ -2038,6 +2038,16 @@ static DWORD run_ldr(const char *verb, const char *arg)
     return code;
 }
 static char g_inuse[8][MAX_PATH]; static int g_ninuse;
+/* the file whose time says since when programs are prepared as they are now:
+ * REXPREP.TXT beside REXLDR (see there), or REXLDR itself */
+static void prep_file(const char *ldr, char *out)
+{
+    int n = lstrlenA(ldr);
+    lstrcpyA(out, ldr);
+    while (n > 0 && ldr[n - 1] != '\\') n--;
+    if (n + 12 < MAX_PATH) lstrcpyA(out + n, "REXPREP.TXT");
+    if (GetFileAttributesA(out) == 0xFFFFFFFFUL) lstrcpyA(out, ldr);
+}
 static void follow_prep_a(const char *file)
 {
     char ldr[MAX_PATH], win[MAX_PATH];
@@ -2062,7 +2072,7 @@ static void follow_prep_a(const char *file)
             rexl_mark83(b2, "NP", mark, MAX_PATH);
             /* (GetFileAttributesEx came with NT 4.0: asked for, it was never
              * there on NT 3.x and the marks were not looked at) */
-            if (!got) { h = FindFirstFileA(ldr, &a); if (h != INVALID_HANDLE_VALUE) { FindClose(h); lt = a.ftLastWriteTime; got = 1; } }
+            if (!got) { char rf[MAX_PATH]; prep_file(ldr, rf); h = FindFirstFileA(rf, &a); if (h != INVALID_HANDLE_VALUE) { FindClose(h); lt = a.ftLastWriteTime; got = 1; } }
             if (got && mark[0] && (h = FindFirstFileA(mark, &a)) != INVALID_HANDLE_VALUE) {
                 FindClose(h);
                 if (CompareFileTime(&a.ftLastWriteTime, &lt) >= 0) { SetLastError(e); return; }
@@ -2090,9 +2100,8 @@ __declspec(dllexport) int WINAPI RexMixedImage(const char *file, int prepared, c
     int k = lstrlenA(file);
     if (k + 6 >= MAX_PATH) return 0;
     if (prepared) {                                      /* by this RetroExtender, or by an older one? */
-        char sh[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h1, h2; int n = (int)GetEnvironmentVariableA("REX_LDR", sh, MAX_PATH - 12);
-        while (n > 0 && sh[n - 1] != '\\') n--;
-        lstrcpyA(sh + n, "REXSHIM.DLL");
+        char ld[MAX_PATH], sh[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h1, h2;
+        ld[0] = 0; GetEnvironmentVariableA("REX_LDR", ld, MAX_PATH); prep_file(ld, sh);
         h1 = FindFirstFileA(file, &a); h2 = FindFirstFileA(sh, &b);
         if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) < 0) prepared = 0;
         if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);

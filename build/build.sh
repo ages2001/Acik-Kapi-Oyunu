@@ -19,8 +19,9 @@ GRO="$OBJ/nt31-rexgro.obj"   # Open Watcom: -sg calls __GRO, ours (src/common/re
 # Windows 95 RTM and NT 3.x lack.  The shipped x86 set is the Open Watcom one.
 MGX86="$OBJ/mgx86"
 BIN="$HERE/bin"
-INC="-Iinclude -Isrc/common"
+INC="-Iinclude -Isrc/common -Ibuild/obj"      # (build/obj: rexprep.h)
 mkdir -p "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"
+python3 -I tools/prepno.py "$OBJ/rexprep.h" || { echo "ERROR: prepno.py" >&2; exit 1; }
 [ "$REX_HAVE_MINGW32" = 1 ] || rm -f "$OBJ"/x86-*.o        # (checkconv.py reads them: no stale ones)
 
 COMMON_SRC="src/common/rexos.c src/common/rexini.c src/common/rexstr.c src/common/rexlog.c"
