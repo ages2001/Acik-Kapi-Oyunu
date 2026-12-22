@@ -418,6 +418,8 @@ REXAPI PVOID WINAPI rex_CreateFiberEx(SIZE_T commit, SIZE_T reserve, DWORD fl, L
     return f;
 }
 REXAPI PVOID WINAPI rex_CreateFiber(SIZE_T stack, LPFIBER_START_ROUTINE fn, PVOID p) { return rex_CreateFiberEx(0, stack, 0, fn, p); }
+void rexsh_fls_switch(const void *from, const void *to);                     /* shimapi208.c */
+void rexsh_fls_fiber_gone(const void *fiber);
 REXAPI void WINAPI rex_SwitchToFiber(PVOID f)
 {
     typedef void (WINAPI *P)(PVOID);
@@ -427,6 +429,7 @@ REXAPI void WINAPI rex_SwitchToFiber(PVOID f)
     cur = fb_cur();
     if (cur == (BYTE *)f || !cur) return;               /* (Windows 95: a thread that is no fiber cannot switch) */
     if (g_fb95) TlsSetValue(g_fbtls, f);
+    rexsh_fls_switch(cur, f);
     ((FB_SWITCH)g_fbcode)(cur, (BYTE *)f);
 }
 REXAPI void WINAPI rex_DeleteFiber(PVOID f)
@@ -436,6 +439,7 @@ REXAPI void WINAPI rex_DeleteFiber(PVOID f)
     if (h) { h(f); return; }
     if (!g_fbcode || !f) return;
     if (fb_cur() == (BYTE *)f) ExitThread(1);   /* the running fiber: its thread ends, as on NT */
+    rexsh_fls_fiber_gone(f);
     if (*(PVOID *)((BYTE *)f + FB_ALLOC)) VirtualFree(*(PVOID *)((BYTE *)f + FB_ALLOC), 0, MEM_RELEASE);
     HeapFree(GetProcessHeap(), 0, f);
 }

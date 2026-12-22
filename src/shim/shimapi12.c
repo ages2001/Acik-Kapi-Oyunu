@@ -217,8 +217,6 @@ REXAPI LCID WINAPI rex_ConvertDefaultLocale(LCID lc)
     if ((lc & 0x3FF) && !(lc >> 10 & 0x3F)) lc |= 0x400;           /* SUBLANG_NEUTRAL -> default */
     return lc;
 }
-REXAPI LANGID WINAPI rex_GetUserDefaultUILanguage(void)   { return GetUserDefaultLangID(); }
-REXAPI LANGID WINAPI rex_GetSystemDefaultUILanguage(void) { return GetSystemDefaultLangID(); }
 
 /* InterlockedExchangeAdd: a true atomic add (lock xadd) */
 #if defined(__WATCOMC__)

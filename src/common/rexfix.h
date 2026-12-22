@@ -22,10 +22,14 @@
 #define FX_NT3   (FX_NT31 | FX_NT35 | FX_NT351)
 #define FX_OLDNT (FX_NT3 | FX_NT4)
 #define FX_9X    (FX_W95 | FX_W98)
+#define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
     { "WaitForMultipleObjects", FX_NT31 }, { "WaitForMultipleObjectsEx", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
+    /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
+    { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
+    { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
     { 0, 0 }
 };
 static int rexfix_system(void)
