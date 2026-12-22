@@ -37,8 +37,7 @@
  *             ReadFile WriteFile (a NULL byte-count pointer, see below)
  *             ConnectNamedPipe CloseHandle (emulated completion ports; the
  *             named pipes of Windows 9x are in shimapi30.c)
- *             DeviceIoControl (IOCTL_STORAGE_QUERY_PROPERTY, at the end; on
- *             Windows 9x for a "\\.\X:" handle, which CreateFileA makes there)
+ *             DeviceIoControl (at the end)
  */
 #include <windows.h>
 #include <string.h>
@@ -207,9 +206,21 @@ static void pipe26(HANDLE h)
  * everything here. */
 #define DATA26 (GENERIC_READ | GENERIC_WRITE | GENERIC_EXECUTE | GENERIC_ALL | 0x02000000UL | DELETE | FILE_READ_DATA | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_EXECUTE)
 #define SHARE26(acc, share, disp, fl) (!((acc) & DATA26) && ((disp) == OPEN_EXISTING || (disp) == OPEN_ALWAYS) && !((fl) & FILE_FLAG_DELETE_ON_CLOSE) && (share) < 7 && old26() ? 7 : (share))
+static int iface26(const char *f, DWORD acc, char *t, HANDLE *h);
+static int ifaceW26(const WCHAR *f, DWORD acc, WCHAR *w, HANDLE *h)
+{
+    char a[330], t[64]; int i, r;
+    if (!f || f[0] != '\\' || f[1] != '\\' || (f[2] != '?' && f[2] != '.')) return 0;
+    for (i = 0; f[i] && i < 329; i++) a[i] = (char)(f[i] < 128 ? f[i] : '?');
+    if (f[i]) return 0;
+    a[i] = 0; r = iface26(a, acc, t, h);
+    if (r == 1) for (i = 0; ; i++) { w[i] = (WCHAR)(BYTE)t[i]; if (!t[i]) break; }
+    return r;
+}
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
-    HANDLE h; WCHAR g26[MAX_PATH];
+    HANDLE h; WCHAR g26[MAX_PATH], i26[64]; int ri;
+    if ((ri = ifaceW26(f, acc, i26, &h)) != 0) { if (ri == 2) return h; f = i26; }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* FILE_DELETE_CHILD: NT 3.1's FAT refuses the whole call with "access denied" (Wine's file test) */
     share = SHARE26(acc, share, disp, fl);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
@@ -253,7 +264,8 @@ int rexsh_d9_is(HANDLE h);
 void rexsh_d9_closed(HANDLE h);
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
-    char g26[MAX_PATH];
+    char g26[MAX_PATH], i26[64]; int ri; HANDLE hi26;
+    if ((ri = iface26(f, acc, i26, &hi26)) != 0) { if (ri == 2) return hi26; f = i26; }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
     share = SHARE26(acc, share, disp, fl);
     if (f && f[0] == '\\' && f[1] == '\\' && f[2] == '.' && f[3] == '\\' && global26() &&
@@ -755,6 +767,7 @@ int rexsh_job_close(HANDLE h);                          /* shimapi40.c */
 void rexsh_rdc_close(HANDLE h);                         /* shimapi42.c */
 void rexsh_mask_closed(HANDLE h);
 void rexsh_afd_close(HANDLE h);
+void rexsh_usb_closed(HANDLE h);
 REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r;
@@ -762,6 +775,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
+    rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {
         if (rexsh_p9_close(h, &r)) return r;
@@ -773,93 +787,35 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     return (CloseHandle)(h);
 }
 
-/* ---- DeviceIoControl: "what device is this?" before Windows 2000 ---------
- * IOCTL_STORAGE_QUERY_PROPERTY (the device descriptor: bus, removable or
- * not, vendor / product / revision strings) came with Windows 2000; NT 3.x
- * and 4.0 fail it with ERROR_INVALID_FUNCTION.  Programs ask it for the
- * drive they run from - Firefox does at every start, and the failure showed
- * as an error in its console.
- *
- * On those systems the call is answered from what they do offer, through
- * the caller's own handle:
- *   IOCTL_DISK_GET_DRIVE_GEOMETRY   removable or fixed medium
- *   IOCTL_SCSI_GET_ADDRESS          port / bus / target / unit, when the
- *       drive hangs on a SCSI port driver (ATAPI drives on NT 4.0 do too);
- *       then the device's inquiry string is read from the registry
- *       (HARDWARE\DEVICEMAP\Scsi\..., value "Identifier") and split into
- *       vendor (8 characters), product (16) and revision (4)
- * A disk of NT 3.x's ATDISK driver has its model, firmware revision and serial
- * number under HARDWARE\DEVICEMAP\AtDisk (shimapi151.c): bus ATA, no vendor.
- * For any other drive the descriptor says "bus unknown" and gives no names
- * (offset 0), which is what the structure provides for that case.  Only the
- * device descriptor (property 0) is answered; other properties (TRIM, seek
- * penalty, adapter) keep failing as they do on such a system.  Every other
- * control code goes to the system unchanged. */
+/* ---- DeviceIoControl before Windows 2000 -----------------------------------
+ * The control codes of later systems - "what device is this?"
+ * (IOCTL_STORAGE_QUERY_PROPERTY: Firefox asks it for the drive it runs from at
+ * every start), device numbers, sizes, partition tables - are answered from what
+ * NT 3.x and 4.0 do have (shimapi324.c), SMART and ATA requests are carried to
+ * the disk's port driver (shimapi325.c), and USB hubs and controllers have
+ * handles of their own (shimapi323.c).  Every code the system knows goes to
+ * the system. */
 #define IOCTL_STORAGE_QUERY_PROPERTY_26 0x002D1400UL
-#define IOCTL_SCSI_GET_ADDRESS_26       0x00041018UL
-#define IOCTL_DISK_GET_GEOMETRY_26      0x00070000UL
 static int stor26(void)
 {
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
 }
-int rexsh_atdisk(HANDLE h, char *model, char *fw, char *serial);                 /* shimapi151.c */
-/* 1 answered, 0 not ours (the system's failure stands), -1 answered with a failure (error set) */
-static int stor_query26(HANDLE h, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret)
+int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
+int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
+int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
+int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
+int dv_iftarget(const char *path, char *out);                                                                                          /* shimapi320.c */
+/* CreateFile on the name of a device's interface, "\\?\usbstor#disk&ven_...#{...}", or of a USB
+ * controller, "\\.\HCD0": what the system can open instead, in t; 2: *h is the handle, 0: no such name */
+static int iface26(const char *f, DWORD acc, char *t, HANDLE *h)
 {
-    BYTE geo[24], addr[8], blob[40 + 96]; DWORD got = 0, total = 40, type = 0; int have_geo, have_addr;
-    char ident[64], dtype[32]; BYTE *d = blob;
-    if (!in || inlen < 8 || in[0] != 0 /* StorageDeviceProperty */) return 0;
-    have_geo = (DeviceIoControl)(h, IOCTL_DISK_GET_GEOMETRY_26, NULL, 0, geo, sizeof geo, &got, NULL) && got >= 12;
-    have_addr = (DeviceIoControl)(h, IOCTL_SCSI_GET_ADDRESS_26, NULL, 0, addr, sizeof addr, &got, NULL) && got >= 8;
-    if (!have_geo && !have_addr) return 0;                /* not a disk-like device */
-    if (in[1] == 1) { if (ret) *ret = 0; return 1; }      /* PropertyExistsQuery */
-    if (in[1] != 0) return 0;
-    if (!out || outlen < 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return -1; }
-    memset(blob, 0, sizeof blob);
-    ident[0] = dtype[0] = 0;
-    if (have_addr) {
-        char key[160]; HKEY k; DWORD n, t;
-        wsprintfA(key, "HARDWARE\\DEVICEMAP\\Scsi\\Scsi Port %u\\Scsi Bus %u\\Target Id %u\\Logical Unit Id %u",
-                  (unsigned)addr[4], (unsigned)addr[5], (unsigned)addr[6], (unsigned)addr[7]);
-        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS) {
-            n = sizeof ident - 1; t = 0;
-            if (RegQueryValueExA(k, "Identifier", NULL, &t, (BYTE *)ident, &n) != ERROR_SUCCESS || t != REG_SZ) ident[0] = 0;
-            ident[sizeof ident - 1] = 0;
-            n = sizeof dtype - 1; t = 0;
-            if (RegQueryValueExA(k, "Type", NULL, &t, (BYTE *)dtype, &n) != ERROR_SUCCESS || t != REG_SZ) dtype[0] = 0;
-            dtype[sizeof dtype - 1] = 0;
-            RegCloseKey(k);
-        }
-    }
-    if (!lstrcmpiA(dtype, "CdRomPeripheral")) type = 5;
-    else if (!lstrcmpiA(dtype, "TapePeripheral")) type = 1;
-    *(DWORD *)(d + 0) = 40;                               /* Version: the size of the structure */
-    d[8] = (BYTE)type;                                    /* DeviceType (SCSI peripheral type) */
-    d[10] = (BYTE)(have_geo ? (*(DWORD *)(geo + 8) != 12 /* FixedMedia */) : type == 5);    /* RemovableMedia */
-    *(DWORD *)(d + 28) = have_addr ? 1 : 0;               /* BusTypeScsi / BusTypeUnknown */
-    if (lstrlenA(ident) >= 24) {                          /* vendor(8) product(16) revision(4) */
-        memcpy(d + total, ident, 8); *(DWORD *)(d + 12) = total; total += 9;
-        memcpy(d + total, ident + 8, 16); *(DWORD *)(d + 16) = total; total += 17;
-        { int i; for (i = 0; i < 4 && ident[24 + i]; i++) d[total + i] = (BYTE)ident[24 + i]; }
-        *(DWORD *)(d + 20) = total; total += 5;
-    } else if (ident[0]) {                                /* some other form: all of it as the product */
-        int i; for (i = 0; i < 59 && ident[i]; i++) d[total + i] = (BYTE)ident[i];
-        *(DWORD *)(d + 16) = total; total += (DWORD)i + 1;
-    } else if (!have_addr) {                              /* an ATDISK drive: model, firmware and serial number from the device map (shimapi151.c) */
-        char md[48], fw[12], sn[24];
-        if (rexsh_atdisk(h, md, fw, sn)) {
-            *(DWORD *)(d + 28) = 3;                       /* BusTypeAta */
-            if (md[0]) { lstrcpyA((char *)d + total, md); *(DWORD *)(d + 16) = total; total += (DWORD)lstrlenA(md) + 1; }
-            if (fw[0]) { lstrcpyA((char *)d + total, fw); *(DWORD *)(d + 20) = total; total += (DWORD)lstrlenA(fw) + 1; }
-            if (sn[0]) { lstrcpyA((char *)d + total, sn); *(DWORD *)(d + 24) = total; total += (DWORD)lstrlenA(sn) + 1; }
-        }
-    }
-    *(DWORD *)(d + 4) = total;                            /* Size: all of it */
-    if (outlen > total) outlen = total;
-    memcpy(out, d, outlen);
-    if (ret) *ret = outlen;
-    return 1;
+    int i, r;
+    if (!f || f[0] != '\\' || f[1] != '\\' || (f[2] != '?' && f[2] != '.') || f[3] != '\\') return 0;
+    if ((f[4] | 32) != 'h' || (f[5] | 32) != 'c' || (f[6] | 32) != 'd') { for (i = 4; f[i] && f[i] != '#'; i++) if (f[i] == '\\') return 0; if (!f[i]) return 0; }
+    r = dv_iftarget(f, t);
+    if (r == 1) return 1;
+    return rexsh_usb_open(f, acc, h) ? 2 : 0;
 }
 /* ---- Windows 9x: "\\.\X:" ---------------------------------------------------
  * Windows NT opens a drive itself under that name, and programs ask the
@@ -1006,25 +962,21 @@ int rexsh_diskctl(HANDLE h, DWORD code, BYTE *out, DWORD outlen, LPDWORD ret);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
-    BOOL ok; DWORD e; int r; char letter;
+    BOOL ok; DWORD e, none; int r; char letter;
     if (g_dk245n && is9x26() && rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) return ok;
     if (is9x26() && (letter = vol9_letter(h)) != 0) {
         if (code == IOCTL_STORAGE_QUERY_PROPERTY_26) return vol9_query(h, letter, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
         SetLastError(ERROR_INVALID_FUNCTION);
         return FALSE;
     }
+    if (!stor26()) return (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov);
+    if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
+    if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */
     ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov);
-    if (!ok && stor26() && code != IOCTL_STORAGE_QUERY_PROPERTY_26) {                /* the disk codes of Windows 2000 / XP (shimapi151.c) */
-        e = GetLastError();
-        r = rexsh_diskctl(h, code, (BYTE *)out, outlen, ret);
-        if (r > 0) return TRUE;
-        if (!r) SetLastError(e);
-        return FALSE;
-    }
-    if (ok || code != IOCTL_STORAGE_QUERY_PROPERTY_26 || !stor26()) return ok;
-    e = GetLastError();
-    r = stor_query26(h, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
-    if (r > 0) return TRUE;
+    if (ok || (e = GetLastError()) == ERROR_IO_PENDING) return ok;
+    r = rexsh_atactl(h, code, in, inlen, out, outlen, ret);
+    if (!r) { SetLastError(e); r = rexsh_diskctl(h, code, in, inlen, out, outlen, ret); }
+    if (r > 0) { if (ov) { ov->Internal = 0; ov->InternalHigh = ret ? *ret : 0; if (ov->hEvent) SetEvent(ov->hEvent); } return TRUE; }
     if (!r) SetLastError(e);
     return FALSE;
 }

@@ -41,6 +41,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexvol.h"
 
 #define REXAPI
 static FARPROC p11(const char *dll, const char *fn)
@@ -717,12 +718,16 @@ BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail);
 /* GetDiskFreeSpaceEx takes any directory of the volume; the GetDiskFreeSpace
  * it is built on here (NT 3.x, Windows 95 RTM) only the root ("E:\", or
  * "\\server\share\"), and answers ERROR_INVALID_NAME for anything else.
- * root11() cuts a path down to that root; NULL = current drive stays NULL. */
+ * root11() cuts a path down to that root; NULL = current drive stays NULL.
+ * A volume's name ("\\?\Volume{..}\", shimapi213.c) is its drive. */
+REXVOL_MATCH(char, vol11)
 static const char *root11(const char *path, char *out, int cap)
 {
     int i, n = 0;
     if (!path || !path[0]) return NULL;
     if (path[0] == '\\' && path[1] == '\\' && path[2] == '?' && path[3] == '\\') {   /* device syntax */
+        char v = vol11(path + 4);
+        if (v) { out[0] = v; out[1] = ':'; out[2] = '\\'; out[3] = 0; return out; }
         path += 4;
         if ((path[0] == 'U' || path[0] == 'u') && (path[1] == 'N' || path[1] == 'n') &&
             (path[2] == 'C' || path[2] == 'c') && path[3] == '\\') {

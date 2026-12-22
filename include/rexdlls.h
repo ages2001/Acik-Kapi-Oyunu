@@ -44,7 +44,7 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "secur32.dll",  "REXSHIM.DLL" }, { "msimg32.dll",  "REXSHIM.DLL" },
     { "hid.dll",      "REXSHIM.DLL" }, { "wtsapi32.dll", "REXSHIM.DLL" },
     { "oleacc.dll",   "REXSHIM.DLL" }, { "dbghelp.dll",  "REXSHIM.DLL" },
-    { "setupapi.dll", "REXSHIM.DLL" }, { "imm32.dll",    "REXSHIM.DLL" },
+    { "setupapi.dll", "REXSHIM.DLL" }, { "cfgmgr32.dll", "REXSHIM.DLL" }, { "imm32.dll",    "REXSHIM.DLL" },
     { "psapi.dll",    "REXSHIM.DLL" }, { "dhcpcsvc.dll", "REXSHIM.DLL" }, { "msi.dll",      "REXSHIM.DLL" },
     { "ole32.dll",    "REXSHIM.DLL" }, { "oleaut32.dll", "REXSHIM.DLL" },
     { "oledlg.dll",   "REXSHIM.DLL" },   /* the OLE dialogs: NT 3.1 has no OLE 2 */
