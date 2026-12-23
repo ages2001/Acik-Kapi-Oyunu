@@ -3989,6 +3989,27 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
     if (m) { dlls_changed(); SetLastError(e); }
     return m;
 }
+/* "\\\\?\\C:\\..." and "\\\\?\\UNC\\server\\...": the path without what only says
+ * "take it as it is".  Node.js loads every module of native code (.node) by
+ * such a name; the loaders of the older systems and the long names of NT 3.1's
+ * FAT know the plain one (measured: VS Code 1.83, error 126 for the first of
+ * them, and no window).  buf: MAX_PATH */
+static LPCSTR noprefix_a(LPCSTR n, char *buf)
+{
+    if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
+    if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
+    if (rexl_strnicmp(n + 4, "UNC\\", 4) || lstrlenA(n) >= MAX_PATH) return n;
+    buf[0] = buf[1] = '\\'; lstrcpyA(buf + 2, n + 8);
+    return buf;
+}
+static LPCWSTR noprefix_w(LPCWSTR n, WCHAR *buf)
+{
+    if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
+    if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
+    if ((n[4] | 32) != 'u' || (n[5] | 32) != 'n' || (n[6] | 32) != 'c' || n[7] != '\\' || lstrlenW(n) >= MAX_PATH) return n;
+    buf[0] = buf[1] = '\\'; memcpy(buf + 2, n + 8, (SIZE_T)(lstrlenW(n + 8) + 1) * sizeof(WCHAR));
+    return buf;
+}
 /* What LoadLibrary gave for a name when that is another file than the one asked
  * for (a stand-in, a runtime DLL from RT\\, RXCOMCTL): GetModuleHandle finds it
  * under the same name from then on, with or without the path.  Chromium loads
@@ -4038,7 +4059,8 @@ static HMODULE asked_module(const char *n)
 }
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0; LPCSTR want;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
+    name = noprefix_a(name, pb); n = name ? lstrlenA(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
@@ -4049,7 +4071,8 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n, i; WCHAR pb[MAX_PATH];
+    name = noprefix_w(name, pb); n = name ? lstrlenW(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
@@ -4315,7 +4338,7 @@ static HMODULE absent_module(const char *n)
 }
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
-    HMODULE m = n ? alias_loaded(n) : NULL;
+    char pb[MAX_PATH]; HMODULE m; n = noprefix_a(n, pb); m = n ? alias_loaded(n) : NULL;
     if (!m && n && has_dir_a(n)) m = asked_module(n);
     if (m) return shadow_of(m);
     m = GetModuleHandleA(n);
@@ -4325,7 +4348,7 @@ HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 {
-    HMODULE m;
+    HMODULE m; WCHAR pb[MAX_PATH]; n = noprefix_w(n, pb);
     if (n) {
         char b[MAX_PATH]; int k;
         for (k = 0; n[k] && k < MAX_PATH - 1 && n[k] < 0x80; k++) b[k] = (char)n[k];
