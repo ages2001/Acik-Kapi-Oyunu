@@ -23,7 +23,7 @@ RAW(no_service)
     if (h->op == 'a' || h->op == 'r' || h->op == 'g' || h->op == 'p') return WRT_PASS;
     if (k < 0) return WRT_PASS;
     p = slot(h, a, k); if (!*p) return E_POINTER; i = wm_if + wm_ty[t.type].num;
-    if (t.code != 'o' || i->kind != 3) return WRT_PASS;
+    if (t.code != 'o' || wm_ty[t.type].name || i->kind != 3) return WRT_PASS;
     if (wrt_tracing) { char b[160]; wsprintfA(b, "%.90s.%.60s", NM(h->i->name), NM(h->m->name)); wrt_once("a service that is not here:", b); }
     return wa_readyx(i, NULL, NOT_HERE, NULL, (void *)*p);
 }
@@ -48,7 +48,7 @@ static const WM M_NO[] = { { "*", (void *)no_service }, { NULL, NULL } };
 RAW(oi_make) { WO *o; int two = !strcmp(NM(h->m->name), "CreateOnlineIdServiceTicketRequest"), at = two ? 3 : 2; if (!a[at]) return E_POINTER; *(void **)a[at] = NULL; if ((o = wo_new(OID "OnlineIdServiceTicketRequest")) == NULL) return E_OUTOFMEMORY; o->bag = 1; wrt_put_s(o, "Service", (HS)a[1]); if (two) wrt_put_s(o, "Policy", (HS)a[2]); return wo_out(o, (void *)a[at]); }
 RAW(oi_sign)
 {
-    int more = !strcmp(NM(h->m->name), "AuthenticateUserAsync") && h->no == 7, out = !strcmp(NM(h->m->name), "SignOutUserAsync"); DWORD p = a[out ? 1 : more ? 3 : 2];
+    int more = !strcmp(NM(h->m->name), "AuthenticateUserAsync") && SLOT(h) == 7, out = !strcmp(NM(h->m->name), "SignOutUserAsync"); DWORD p = a[out ? 1 : more ? 3 : 2];
     wrt_once("signing in with an account of Microsoft's is not possible here", "");
     if (out) return wa_readyx(wm_iface("Windows.Foundation.IAsyncAction"), OID "SignOutUserOperation", NOT_HERE, NULL, (void *)p);
     return wa_readyx(wm_gen("Windows.Foundation.IAsyncOperation`1", OID "UserIdentity"), OID "UserAuthenticationOperation", NOT_HERE, NULL, (void *)p);
