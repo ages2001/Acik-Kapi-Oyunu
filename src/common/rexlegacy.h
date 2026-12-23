@@ -53,8 +53,28 @@ static __inline void *rexl_casp(void *volatile *p, void *xchg, void *cmp)
  * threads arrive at once: 0 = not yet, 1 = being initialised, 2 = ready.
  * (A plain "exchange the flag, then initialise" lets a second thread enter
  * the section before the first has finished initialising it.) */
+/* On Windows NT 3.1 InitializeCriticalSection waits for the process mutant,
+ * the loader's lock.  A thread that starts holds it while the DLLs hear of
+ * it; when one of them came here and another thread was at work below, each
+ * waited for the other (Chrome 159 stood still so at its start).  There the
+ * section is made on the stack first and then only moved: nobody waits for a
+ * thread that may wait itself. */
 static void rexl_cs_once_(long volatile *st, CRITICAL_SECTION *cs)
 {
+#ifndef _WIN64
+    if (*st != 2) {
+        DWORD ver = GetVersion();
+        if (LOBYTE(LOWORD(ver)) == 3 && HIBYTE(LOWORD(ver)) < 50 && !(ver & 0x80000000UL)) {
+            CRITICAL_SECTION t;
+            InitializeCriticalSection(&t);
+            if (rexl_cas(st, 1, 0) == 0) {
+                *cs = t; if (cs->DebugInfo) ((CRITICAL_SECTION **)cs->DebugInfo)[1] = cs;      /* (RTL_CRITICAL_SECTION_DEBUG.CriticalSection) */
+                rexl_cas(st, 2, 1);
+            } else { DeleteCriticalSection(&t); while (*st != 2) Sleep(0); }
+            return;
+        }
+    }
+#endif
     for (;;) {
         long v;
         if (*st == 2) return;

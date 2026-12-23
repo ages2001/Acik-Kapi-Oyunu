@@ -360,8 +360,33 @@ REXAPI LONG WINAPI rex_GetThreadDescription(HANDLE t, PWSTR *out)
 
 /* ---- error reporting and restart: nobody would do it ---------------------- */
 #define NOT208(name, args, call) REXAPI LONG WINAPI rex_##name args { typedef LONG (WINAPI *P) args; K208(P, #name); return f ? f call : E_NONE208; }
-NOT208(WerRegisterRuntimeExceptionModule, (PCWSTR dll, PVOID ctx), (dll, ctx))
-NOT208(WerUnregisterRuntimeExceptionModule, (PCWSTR dll, PVOID ctx), (dll, ctx))
+/* a DLL that error reporting would ask about a crash of this process: noted as Windows 7 does when error reporting is
+ * switched off - nobody asks on these systems.  (.NET 4 ends with "CLR error: 80004005" when it is told no.) */
+static struct { PVOID ctx; WCHAR dll[MAX_PATH]; } g_wer208[16]; static int g_nwer208;
+static int wer208(PCWSTR dll, PVOID ctx)
+{
+    int i; for (i = 0; i < g_nwer208; i++) if (g_wer208[i].ctx == ctx && !lstrcmpiW(g_wer208[i].dll, dll)) return i;
+    return -1;
+}
+static LONG wereg208(PCWSTR dll, PVOID ctx, int put)
+{
+    LONG r = 0; int i;
+    if (!dll || !dll[0]) return E_ARG208;
+    rexl_cs_once(&g_fci208, &g_fcs208); EnterCriticalSection(&g_fcs208);
+    i = wer208(dll, ctx);
+    if (put) {
+        if (g_nwer208 == 16) r = (LONG)0x8007007AUL;                                      /* (Windows' limit and its answer) */
+        else if (lstrlenW(dll) >= MAX_PATH) r = E_ARG208;
+        else if (i < 0) { lstrcpyW(g_wer208[g_nwer208].dll, dll); g_wer208[g_nwer208++].ctx = ctx; }
+    } else if (i < 0) r = (LONG)0x80070490UL;                                             /* ERROR_NOT_FOUND */
+    else g_wer208[i] = g_wer208[--g_nwer208];
+    LeaveCriticalSection(&g_fcs208);
+    return r;
+}
+REXAPI LONG WINAPI rex_WerRegisterRuntimeExceptionModule(PCWSTR dll, PVOID ctx)
+{ typedef LONG (WINAPI *P)(PCWSTR, PVOID); K208(P, "WerRegisterRuntimeExceptionModule"); return f ? f(dll, ctx) : wereg208(dll, ctx, 1); }
+REXAPI LONG WINAPI rex_WerUnregisterRuntimeExceptionModule(PCWSTR dll, PVOID ctx)
+{ typedef LONG (WINAPI *P)(PCWSTR, PVOID); K208(P, "WerUnregisterRuntimeExceptionModule"); return f ? f(dll, ctx) : wereg208(dll, ctx, 0); }
 NOT208(RegisterApplicationRestart, (PCWSTR cmd, DWORD fl), (cmd, fl))
 NOT208(RegisterApplicationRecoveryCallback, (PVOID cb, PVOID p, DWORD i, DWORD fl), (cb, p, i, fl))
 REXAPI LONG WINAPI rex_UnregisterApplicationRestart(void)

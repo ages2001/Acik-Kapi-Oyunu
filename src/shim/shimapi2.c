@@ -76,6 +76,17 @@ static void pk_ev_put(HANDLE h)
     if (h) CloseHandle(h);
 }
 
+/* All of them are made when REXSHIM is loaded (shimmain.c): on Windows NT 3.1
+ * making one waits for the loader's lock, and a program may release a lock
+ * here that a thread needs which holds the loader's - Chrome's allocator is
+ * asked for memory by every thread that starts. */
+void rexsh_park_init(void)
+{
+    int b;
+    for (b = 0; b < RX_NB; b++) rexl_cs_once(&g_pbi[b], &g_pb[b]);
+    rexl_cs_once(&g_evi, &g_evcs);
+}
+
 /* the three below: bucket lock held */
 static void pk_enqueue(int b, RX_PARK *n)
 {
