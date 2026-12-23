@@ -126,6 +126,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetPrinterW", FX_NT3 }, { "GetPrinterA", FX_NT3 }, { "GetPrinterDriverW", FX_NT3 }, { "GetPrinterDriverA", FX_NT3 },
     { "GetPrinterDriverDirectoryW", FX_NT3 }, { "GetPrinterDriverDirectoryA", FX_NT3 }, { "GetPrintProcessorDirectoryW", FX_NT3 }, { "GetPrintProcessorDirectoryA", FX_NT3 },
     /* a dialog's frame, asked for by its style only (shimapi284.c) */
+    { "DragDetect", FX_NT3 },                               /* shimapi406.c: it stopped the whole system's input */
     { "AdjustWindowRect", FX_NT3 }, { "AdjustWindowRectEx", FX_NT3 },
     /* a clock that cannot tick every millisecond (shimapi340.c) */
     { "timeBeginPeriod", FX_OLDNT }, { "timeEndPeriod", FX_OLDNT },

@@ -5542,6 +5542,8 @@ D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
 DeleteMenu                               rex88_DeleteMenu
 RemoveMenu                               rex88_RemoveMenu
 SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
+# shimapi406.c: DragDetect waits in the program
+DragDetect                               rex406_DragDetect
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
