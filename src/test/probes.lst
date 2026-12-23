@@ -128,3 +128,4 @@ icntest user32.lib shell32.lib advapi32.lib
 regtest user32.lib
 setdw advapi32.lib
 hogtest
+semtst
