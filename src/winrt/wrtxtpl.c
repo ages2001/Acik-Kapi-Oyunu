@@ -276,9 +276,14 @@ int xt_goto(XE *e, HS name)
 int xt_goto_a(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
 WO *wo_part(XE *e, const char *name) { HS h = hs_a(name); WO *r = e->tpl ? in_map(e->o, "*tnames", h) : NULL; hs_del(h); return r; }
 static int to(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
+static int silent(XE *e)                                     /* these go to no state by themselves: what is made of them does it (or means something of its own by "Normal") */
+{
+    static const char *const N[] = { "Control", "ContentControl", "UserControl", "ItemsControl", "Page", "Frame" }; const char *n = e->o->c ? NM(e->o->c->name) : ""; int i; if (strncmp(n, WUC, sizeof WUC - 1)) return 0;
+    for (i = 0; i < 6; i++) if (!strcmp(n + sizeof WUC - 1, N[i])) return 1; return 0;
+}
 void xt_looks(XE *e, int go)
 {
-    int on = 0; BYTE b = 0; void *c; const char *m, *pre; char k[40]; (void)go; if (!e->tpl || !e->kid) return; if (e->type == ET_BUTTON && e->o->c && !strcmp(NM(e->o->c->name), WUC "Primitives.ButtonBase")) return;        /* (ButtonBase shows nothing by itself: a class made from it does) */
+    int on = 0; BYTE b = 0; void *c; const char *m, *pre; char k[40]; (void)go; if (!e->tpl || !e->kid || silent(e)) return; if (e->type == ET_BUTTON && e->o->c && !strcmp(NM(e->o->c->name), WUC "Primitives.ButtonBase")) return;        /* (ButtonBase shows nothing by itself: a class made from it does) */
     m = !xe_b(e, "IsEnabled", 1) ? "Disabled" : e->down ? "Pressed" : e->hot ? "PointerOver" : "Normal";
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE) {
         if ((c = wrt_get_o(e->o, "IsChecked")) != NULL) { wrt_unbox(c, PT_BOOL, &b); on = b != 0; } else if (wrt_prop(e->o, "IsChecked") && xe_b(e, "IsThreeState", 0)) on = 2;

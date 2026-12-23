@@ -7,7 +7,7 @@
 typedef struct CVIEW {
     struct CVIEW *next; DWORD tid; HWND h, hq; WO *win, *disp, *view, *splash, *av, *di; int ismain;      /* hq: where tasks are announced; av: ApplicationView, di: DisplayInformation */
     void *tasks; int quit, stop, closed, shown, visible, max, full, drawn, inside, nocur; HCURSOR cur; COLORREF back; int minw, minh; float w, hh;
-    struct CVIEW *prime; int px, py; WPARAM keys; LONG style; RECT was;
+    struct CVIEW *prime; int px, py; WPARAM keys; LONG style; RECT was; int over; RECT wasov;        /* over: a small window that stays on top (CompactOverlay), wasov: where it was before */
     /* for XAML (wrtxaml.c): */
     int  (*input)(struct CVIEW *v, const char *ev, WO *args); int (*hook)(struct CVIEW *v, UINT m, WPARAM w, LPARAM l, LRESULT *r); void (*sized)(struct CVIEW *v); void (*paint)(struct CVIEW *v, HDC dc, const RECT *r); void (*suspending)(struct CVIEW *v, WO *args); void *xw; WO *xwin;
 } CVIEW;

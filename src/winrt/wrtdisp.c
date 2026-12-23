@@ -75,9 +75,26 @@ static HRESULT WINAPI va_resize(WF *t, FSIZE s, BYTE *out)
     return S_OK;
 }
 static HRESULT WINAPI va_min(WF *t, FSIZE s) { DV->minw = s.w < 192 ? 192 : s.w > 500 ? 500 : (int)s.w; DV->minh = s.h < 48 ? 48 : s.h > 500 ? 500 : (int)s.h; return S_OK; }       /* (Windows takes 500 x 500 at most) */
-static HRESULT WINAPI va_vmode(WF *t, int *out) { (void)t; OUTP(0); }
-static HRESULT WINAPI va_issup(WF *t, int m, BYTE *out) { (void)t; OUTP((BYTE)(m == 0)); }
-static HRESULT WINAPI va_try(WF *t, int m, void **out) { BYTE b = (BYTE)(m == 0); (void)t; return wa_ready("Boolean", S_OK, &b, out); }
+/* CompactOverlay: a small window (150 to 500 on a side) in the upper right corner that stays above the others */
+static HRESULT WINAPI va_vmode(WF *t, int *out) { OUTP(DV->over ? 1 : 0); }
+static HRESULT WINAPI va_issup(WF *t, int m, BYTE *out) { (void)t; OUTP((BYTE)(m == 0 || m == 1)); }
+static HRESULT WINAPI va_try2(WF *t, int m, void *pref, void **out)
+{
+    CVIEW *v = DV; WO *p = wo_of(pref); FSIZE s; RECT r, w; BYTE b = (BYTE)(m == 0 || m == 1); if (!out) return E_POINTER; *out = NULL;
+    if (m == 1 && !v->over && v->h) {
+        s.w = s.h = 0; if (p) wrt_get(p, "CustomSize", &s, 8); if (s.w <= 0 || s.h <= 0) { s.w = 228; s.h = 228; } if (s.w < 150) s.w = 150; if (s.h < 150) s.h = 150; if (s.w > 500) s.w = 500; if (s.h > 500) s.h = 500;
+        if (v->full) wd_full(v, 0); GetWindowRect(v->h, &v->wasov); if (IsZoomed(v->h)) { WINDOWPLACEMENT q; q.length = sizeof q; ShowWindow(v->h, SW_RESTORE); if (GetWindowPlacement(v->h, &q)) v->over = 2; } if (!v->over) v->over = 1;
+        r.left = r.top = 0; r.right = (int)s.w; r.bottom = (int)s.h; AdjustWindowRect(&r, GetWindowLongA(v->h, GWL_STYLE), FALSE); if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &w, 0)) { w.left = w.top = 0; w.right = GetSystemMetrics(SM_CXSCREEN); w.bottom = GetSystemMetrics(SM_CYSCREEN); }
+        r.right -= r.left; r.bottom -= r.top; if (r.right > w.right - w.left) r.right = w.right - w.left; if (r.bottom > w.bottom - w.top) r.bottom = w.bottom - w.top;
+        SetWindowPos(v->h, HWND_TOPMOST, w.right - r.right, w.top, r.right, r.bottom, SWP_SHOWWINDOW);
+    } else if (m == 0 && v->over && v->h) {
+        int z = v->over == 2; v->over = 0; SetWindowPos(v->h, HWND_NOTOPMOST, v->wasov.left, v->wasov.top, v->wasov.right - v->wasov.left, v->wasov.bottom - v->wasov.top, z ? SWP_NOMOVE | SWP_NOSIZE : 0); if (z) { if (IsZoomed(v->h)) ShowWindow(v->h, SW_RESTORE); ShowWindow(v->h, SW_MAXIMIZE); GetWindowRect(v->h, &r); if (!EqualRect(&r, &v->wasov)) SetWindowPos(v->h, NULL, v->wasov.left, v->wasov.top, v->wasov.right - v->wasov.left, v->wasov.bottom - v->wasov.top, SWP_NOZORDER | SWP_NOACTIVATE); }
+    }
+    return wa_ready("Boolean", S_OK, &b, out);
+}
+static HRESULT WINAPI va_try(WF *t, int m, void **out) { return va_try2(t, m, NULL, out); }
+static HRESULT WINAPI va_pref(WF *t, int m, void **out) { WO *o; (void)t; (void)m; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new("Windows.UI.ViewManagement.ViewModePreferences")) == NULL) return E_OUTOFMEMORY; return wo_out(o, out); }
+static const WM M_VMP[] = { { "CreateDefault", (void *)va_pref }, { NULL, NULL } };
 static HRESULT WINAPI va_getwm(WF *t, int *out) { (void)t; OUTP(g_mode); }
 static void at_once(void)                                    /* asked for in OnLaunched: the window is there, but nobody has seen it yet */
 {
@@ -96,7 +113,7 @@ static HRESULT WINAPI va_idfor(WF *t, void *w, int *out) { CVIEW *v = wc_view();
 static const WM M_AV[] = { { "get_Orientation", (void *)va_orient }, { "get_AdjacentToLeftDisplayEdge", (void *)va_edge }, { "get_AdjacentToRightDisplayEdge", (void *)va_edge }, { "get_IsFullScreen", (void *)va_full }, { "get_IsOnLockScreen", (void *)va_no }, { "put_Title", (void *)va_title }, { NULL, NULL } };
 static const WM M_AV2[] = { { "get_VisibleBounds", (void *)va_bounds }, { "SetDesiredBoundsMode", (void *)va_setmode }, { "get_DesiredBoundsMode", (void *)va_getmode }, { NULL, NULL } };
 static const WM M_AV3[] = { { "get_TitleBar", (void *)va_bar }, { "get_IsFullScreenMode", (void *)va_full }, { "TryEnterFullScreenMode", (void *)va_enter }, { "ExitFullScreenMode", (void *)va_leave }, { "ShowStandardSystemOverlays", (void *)va_nothing }, { "TryResizeView", (void *)va_resize }, { "SetPreferredMinSize", (void *)va_min }, { NULL, NULL } };
-static const WM M_AV4[] = { { "get_ViewMode", (void *)va_vmode }, { "IsViewModeSupported", (void *)va_issup }, { "TryEnterViewModeAsync#8", (void *)va_try }, { NULL, NULL } };
+static const WM M_AV4[] = { { "get_ViewMode", (void *)va_vmode }, { "IsViewModeSupported", (void *)va_issup }, { "TryEnterViewModeAsync#8", (void *)va_try }, { "TryEnterViewModeAsync#9", (void *)va_try2 }, { NULL, NULL } };
 static const WM M_AVS[] = { { "get_Value", (void *)va_state }, { "TryUnsnap", (void *)va_unsnap }, { NULL, NULL } };
 static const WM M_AVS2[] = { { "GetForCurrentView", (void *)va_cur }, { "get_TerminateAppOnFinalViewClose", (void *)va_getterm }, { "put_TerminateAppOnFinalViewClose", (void *)va_setterm }, { NULL, NULL } };
 static HRESULT WINAPI sw_ok(const WTH *h, DWORD *a) { (void)h; (void)a; return S_OK; }
@@ -204,6 +221,7 @@ void wd_splashrect(CVIEW *v, FRECT *r) { r->w = 620; r->h = 300; r->x = (v->w - 
 void wd_splash(CVIEW *v, HDC dc) { (void)v; (void)dc; }
 
 const WI wrt_i_disp[] = {
+    { "Windows.UI.ViewManagement.IViewModePreferencesStatics", M_VMP, 0 },
     { "Windows.UI.ViewManagement.IApplicationView", M_AV, 0 }, { "Windows.UI.ViewManagement.IApplicationView2", M_AV2, 0 }, { "Windows.UI.ViewManagement.IApplicationView3", M_AV3, 0 }, { "Windows.UI.ViewManagement.IApplicationView4", M_AV4, 0 }, { "Windows.UI.ViewManagement.IApplicationViewStatics", M_AVS, 0 }, { "Windows.UI.ViewManagement.IApplicationViewStatics2", M_AVS2, 0 },
     { "Windows.UI.ViewManagement.IApplicationViewSwitcherStatics*", M_SW, 1 },
     { "Windows.UI.ViewManagement.IApplicationViewStatics3", M_AVS3, 0 }, { "Windows.UI.ViewManagement.IApplicationViewFullscreenStatics", M_AVF, 0 }, { "Windows.UI.ViewManagement.IApplicationViewInteropStatics", M_AVI, 0 },
@@ -212,4 +230,4 @@ const WI wrt_i_disp[] = {
     { "Windows.UI.Core.ISystemNavigationManagerStatics", M_ONE, 0 }, { "Windows.UI.Input.IPointerVisualizationSettingsStatics", M_PVS, 0 }, { "Windows.UI.ViewManagement.IInputPaneStatics", M_ONE, 0 }, { "Windows.UI.ViewManagement.IInputPane", M_IP, 0 }, { "Windows.UI.ViewManagement.IInputPane2", M_IP2, 0 }, { "Windows.UI.Input.IEdgeGestureStatics", M_ONE, 0 }, { "Windows.UI.ApplicationSettings.ISettingsPaneStatics", M_ONE, 0 },
     { "Windows.ApplicationModel.DataTransfer.IDataTransferManagerStatics", M_ONE, 0 }, { "Windows.ApplicationModel.Search.ISearchPaneStatics", M_ONE, 0 },
     { "Windows.Devices.Input.IMouseCapabilities", M_MC, 0 }, { "Windows.Devices.Input.IKeyboardCapabilities", M_KC, 0 }, { "Windows.Devices.Input.ITouchCapabilities", M_TC, 0 }, { "Windows.Devices.Input.IMouseDeviceStatics", M_ONE, 0 }, { NULL, NULL, 0 } };
-const WC wrt_c_disp[] = { { NULL, NULL, 0 } };
+const WC wrt_c_disp[] = { { "Windows.UI.ViewManagement.ViewModePreferences", NULL, 1 }, { NULL, NULL, 0 } };

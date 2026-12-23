@@ -229,7 +229,7 @@ static LRESULT message(CVIEW *v, HWND h, UINT m, WPARAM w, LPARAM l)
             wd_changed(v);
         }
         return 0;
-    case WM_GETMINMAXINFO: { MINMAXINFO *i = (MINMAXINFO *)l; RECT r; if (v->full || v->prime) break; r.left = r.top = 0; r.right = v->minw; r.bottom = v->minh; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); i->ptMinTrackSize.x = r.right - r.left; i->ptMinTrackSize.y = r.bottom - r.top; return 0; }
+    case WM_GETMINMAXINFO: { MINMAXINFO *i = (MINMAXINFO *)l; RECT r; if (v->full || v->prime) break; r.left = r.top = 0; r.right = v->over ? 150 : v->minw; r.bottom = v->over ? 150 : v->minh; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); i->ptMinTrackSize.x = r.right - r.left; i->ptMinTrackSize.y = r.bottom - r.top; return 0; }
     case WM_ERASEBKGND: { RECT r; HBRUSH b; if (v->drawn) return 1; GetClientRect(h, &r); b = CreateSolidBrush(v->back); FillRect((HDC)w, &r, b); DeleteObject(b); return 1; }
     case WM_PAINT: { PAINTSTRUCT p; HDC dc = BeginPaint(h, &p); HOOKP *k = (HOOKP *)GetPropA(h, "REX.Present"); if (v->paint) v->paint(v, dc, &p.rcPaint); else if (!v->drawn) wd_splash(v, dc); EndPaint(h, &p); if (!v->paint && k && v->drawn) k->paint(k->ctx); return 0; }
     case WM_KEYDOWN: case WM_KEYUP: case WM_SYSKEYDOWN: case WM_SYSKEYUP:
