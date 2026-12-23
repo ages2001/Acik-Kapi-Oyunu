@@ -690,6 +690,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     }
     else if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
     else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0));
+    if (!modal && r) rexsh_front_new((HWND)r);
     rexsh_trace(((modal && r == -1) || (!modal && !r)) ? "dialog not created" : "dialog", isex25(tmpl) ? "extended template" : "classic template",
                 (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));
     { RX_DLG *pend = (RX_DLG *)TlsGetValue(g_tls); if (pend && (pend == d || !d)) { TlsSetValue(g_tls, NULL); free25(pend); } }   /* the dialog never came to life */

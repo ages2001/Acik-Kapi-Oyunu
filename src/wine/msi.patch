@@ -212,7 +212,37 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE)
      {
          WCHAR *tmpfileW, *pathW, *p;
-@@ -585,6 +616,7 @@
+@@ -486,6 +517,29 @@
+     return gle;
+ }
+ 
++/* REX: a file that cannot be read or written is said by its name, as Windows Installer does (errors 1309 and 1310);
++ * the user may try again.  Without this a set-up ended with "HRESULT 0x80070643" and nothing about it in the log. */
++static INT copy_error( MSIPACKAGE *package, const WCHAR *source, const WCHAR *target, UINT gle )
++{
++    BOOL reading = GetFileAttributesW( source ) == INVALID_FILE_ATTRIBUTES || gle == ERROR_CRC || gle == ERROR_READ_FAULT || gle == ERROR_NOT_READY;
++    int code = reading ? 1309 : 1310;
++    MSIRECORD *record = MSI_CreateRecord( 3 );
++    WCHAR *text = msi_get_error_message( package->db, code );
++    INT r;
++
++    if (!record) { free( text ); return IDCANCEL; }
++    MSI_RecordSetStringW( record, 0, text ? text : reading ?
++        L"Error reading from file: [2].  System error [3].  Verify that the file exists and that you can access it." :
++        L"Error writing to file: [2].  System error [3].  Verify that you have access to that directory." );
++    MSI_RecordSetInteger( record, 1, code );
++    MSI_RecordSetStringW( record, 2, reading ? source : target );
++    MSI_RecordSetInteger( record, 3, gle );
++    r = MSI_ProcessMessage( package, INSTALLMESSAGE_ERROR | MB_RETRYCANCEL, record );
++    msiobj_release( &record->hdr );
++    free( text );
++    return r;
++}
++
+ static UINT create_folder( MSIPACKAGE *package, const WCHAR *dir )
+ {
+     MSIFOLDER *folder;
+@@ -585,6 +639,7 @@
  
      if (package->script == SCRIPT_NONE)
          return msi_schedule_action(package, SCRIPT_INSTALL, L"InstallFiles");
@@ -220,7 +250,17 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      schedule_install_files(package);
      mi = calloc(1, sizeof(MSIMEDIAINFO));
-@@ -723,6 +755,7 @@
+@@ -644,7 +699,8 @@
+             {
+                 create_folder(package, file->Component->Directory);
+             }
+-            rc = copy_install_file(package, file, source);
++            do rc = copy_install_file(package, file, source);
++            while (rc != ERROR_SUCCESS && copy_error(package, source, file->TargetPath, rc) == IDRETRY);
+             if (rc != ERROR_SUCCESS)
+             {
+                 ERR("Failed to copy %s to %s (%u)\n", debugstr_w(source), debugstr_w(file->TargetPath), rc);
+@@ -723,6 +779,7 @@
      if (!tmpfile) return ERROR_INSTALL_FAILURE;
      if (apply_filepatch( package, patch->path, patch->File->TargetPath, tmpfile ))
      {
@@ -228,7 +268,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          msi_delete_file( package, patch->File->TargetPath );
          msi_move_file( package, tmpfile, patch->File->TargetPath, 0 );
      }
-@@ -765,6 +798,7 @@
+@@ -765,6 +822,7 @@
  
          if ((path = msi_get_assembly_path( displayname )))
          {
@@ -236,7 +276,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
              if (!msi_copy_file( package, path, patch->File->TargetPath, FALSE ))
              {
                  ERR( "failed to copy file %s -> %s (%lu)\n", debugstr_w(path),
-@@ -888,6 +922,8 @@
+@@ -888,6 +946,8 @@
      if (options == msidbMoveFileOptionsMove)
      {
          TRACE("moving %s -> %s\n", debugstr_w(source), debugstr_w(dest));
@@ -245,7 +285,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          ret = msi_move_file( package, source, dest, MOVEFILE_REPLACE_EXISTING );
          if (!ret)
          {
-@@ -898,6 +934,7 @@
+@@ -898,6 +958,7 @@
      else
      {
          TRACE("copying %s -> %s\n", debugstr_w(source), debugstr_w(dest));
@@ -253,7 +293,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          ret = msi_copy_file( package, source, dest, FALSE );
          if (!ret)
          {
-@@ -1386,6 +1423,7 @@
+@@ -1386,6 +1447,7 @@
      }
  
      TRACE("Removing duplicate %s of %s\n", debugstr_w(dest), debugstr_w(file->TargetPath));
@@ -261,7 +301,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (!msi_delete_file( package, dest ))
      {
          WARN( "failed to delete duplicate file %s (%lu)\n", debugstr_w(dest), GetLastError() );
-@@ -1504,6 +1542,7 @@
+@@ -1504,6 +1566,7 @@
          lstrcatW(path, filename);
  
          TRACE("Deleting misc file: %s\n", debugstr_w(path));
@@ -269,7 +309,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          msi_delete_file( package, path );
      }
      else
-@@ -1549,7 +1588,8 @@
+@@ -1549,7 +1612,8 @@
      if (package->script == SCRIPT_NONE)
          return msi_schedule_action(package, SCRIPT_INSTALL, L"RemoveFiles");
  
@@ -279,7 +319,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (r == ERROR_SUCCESS)
      {
          r = MSI_IterateRecords(view, NULL, ITERATE_RemoveFiles, package);
-@@ -1579,6 +1619,12 @@
+@@ -1579,6 +1643,12 @@
              continue;
          }
  
@@ -292,7 +332,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          if (file->Version)
          {
              ver = msi_get_disk_file_version( package, file->TargetPath );
-@@ -1596,6 +1642,7 @@
+@@ -1596,6 +1666,7 @@
  
          TRACE("removing %s\n", debugstr_w(file->File) );
  

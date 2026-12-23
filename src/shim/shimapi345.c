@@ -36,7 +36,7 @@ void rexsh_front_gone(void)
 {
     HWND w = GetForegroundWindow();
     if (ours345(w)) return;                                                   /* another one of this program: all is well */
-    g_next345 = w; g_left345 = GetTickCount() | 1;
+    g_next345 = w; g_left345 = GetTickCount() | 1;                             /* (none yet: the server is still at it) */
 }
 /* a window was shown */
 void rexsh_front_new(HWND h)
@@ -45,7 +45,7 @@ void rexsh_front_new(HWND h)
     if (!g_left345 || !h) return;
     if ((GetWindowLongA(h, GWL_STYLE) & (WS_CHILD | WS_VISIBLE)) != WS_VISIBLE || !IsWindowEnabled(h)) return;
     w = GetForegroundWindow();
-    if (GetTickCount() - g_left345 > 15000UL || (w && w != g_next345 && !ours345(w))) { g_left345 = 0; return; }        /* too late, or the user is somewhere else */
+    if (GetTickCount() - g_left345 > 15000UL || (w && g_next345 && w != g_next345 && !ours345(w))) { g_left345 = 0; return; }        /* too late, or the user is somewhere else */
     if (ours345(w)) return;
     f = (P)rexl_proc("USER32.DLL", "SetForegroundWindow");
     if (f) f(h);
