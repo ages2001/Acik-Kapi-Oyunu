@@ -446,6 +446,12 @@ static HRESULT ea_init(WO *o) { char n[64]; DWORD z = sizeof n; static const GUI
 static HRESULT WINAPI mm_use(WF *t, ULONGLONG *out) { typedef BOOL (WINAPI *P)(HANDLE, void *, DWORD); P f = (P)wrt_shim("GetProcessMemoryInfo"); DWORD c[10]; (void)t; memset(c, 0, sizeof c); c[0] = sizeof c; if (f) f(GetCurrentProcess(), c, sizeof c); OUTP(c[7]); }
 static HRESULT WINAPI mm_limit(WF *t, ULONGLONG *out) { MEMORYSTATUS m; (void)t; m.dwLength = sizeof m; GlobalMemoryStatus(&m); OUTP(m.dwTotalPhys); }
 static HRESULT WINAPI mm_level(WF *t, int *out) { (void)t; OUTP(0); }
+static HRESULT WINAPI mm_report(WF *t, void **out)           /* what the program has taken and what there is */
+{
+    WO *o; MEMORYSTATUS m; ULONGLONG v = 0; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new("Windows.System.AppMemoryReport")) == NULL) return E_OUTOFMEMORY; m.dwLength = sizeof m; GlobalMemoryStatus(&m);
+    mm_use(t, &v); wrt_put(o, "PrivateCommitUsage", 'l', &v, 8); wrt_put(o, "PeakPrivateCommitUsage", 'l', &v, 8); wrt_put(o, "TotalCommitUsage", 'l', &v, 8); v = m.dwTotalPhys; wrt_put(o, "TotalCommitLimit", 'l', &v, 8); wrt_put(o, "ExpectedTotalCommitLimit", 'l', &v, 8); return wo_out(o, out);
+}
+static const WM M_MM2[] = { { "GetAppMemoryReport", (void *)mm_report }, { NULL, NULL } };
 static const WM M_MM[] = { { "get_AppMemoryUsage", (void *)mm_use }, { "get_AppMemoryUsageLimit", (void *)mm_limit }, { "get_AppMemoryUsageLevel", (void *)mm_level }, { NULL, NULL } };
 static HRESULT WINAPI gh_new(WF *t, GUID *out) { typedef HRESULT (WINAPI *P)(GUID *); P f = (P)wrt_shim("CoCreateGuid"); (void)t; if (!out) return E_POINTER; return f ? f(out) : E_FAIL; }
 static HRESULT WINAPI gh_empty(WF *t, GUID *out) { static const GUID z; (void)t; OUTP(z); }
@@ -502,7 +508,7 @@ static const WM M_RLS[] = { { "GetForCurrentView#6", (void *)rl_cur }, { "GetFor
 const WI wrt_i_sys[] = {
     { "Windows.ApplicationModel.IPackageStatics", M_PKS, 0 }, { "Windows.ApplicationModel.IPackage3", M_PK3, 0 }, { "Windows.Storage.IApplicationDataContainer", M_AC, 0 }, { "Windows.Storage.IApplicationData", M_AD, 0 }, { "Windows.Storage.IApplicationData2", M_AD2, 0 }, { "Windows.Storage.IApplicationDataStatics", M_ADS, 0 },
     { "Windows.Foundation.IUriRuntimeClass", M_U, 0 }, { "Windows.Foundation.IUriRuntimeClassWithAbsoluteCanonicalUri", M_U2, 0 }, { "Windows.Foundation.IUriRuntimeClassFactory", M_UF, 0 }, { "Windows.Foundation.IUriEscapeStatics", M_UE, 0 }, { "Windows.Foundation.IStringable", M_SB, 0 },
-    { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
+    { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.System.IMemoryManagerStatics2", M_MM2, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
     { "Windows.Globalization.IApplicationLanguagesStatics", M_AL, 0 }, { "Windows.Globalization.IGeographicRegionFactory", M_GRF, 0 }, { "Windows.Globalization.IGeographicRegionStatics", M_GRS, 0 }, { "Windows.Networking.Connectivity.INetworkInformationStatics", M_NI, 0 }, { "Windows.Networking.Connectivity.IConnectionProfile", M_CP, 0 },
     { "Windows.ApplicationModel.Resources.IResourceLoader", M_RL, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderFactory", M_RLF, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderStatics2", M_RLS, 0 }, { NULL, NULL, 0 } };
 const WC wrt_c_sys[] = { { "Windows.ApplicationModel.Package", pk_init, 0 }, { "Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation", ea_init, 0 }, { "Windows.Globalization.GeographicRegion", gr_init, 0 }, { "Windows.System.LauncherOptions", NULL, 1 }, { "Windows.System.FolderLauncherOptions", NULL, 1 },

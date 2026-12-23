@@ -141,6 +141,7 @@ static HRESULT structure(const XV *v, const WT *t, DWORD *out)
     if ((!strcmp(n, "KeyTime") || !strcmp(n, "TimeSpan") || !strcmp(n, "Duration")) && k == 1 && v->k != XK_STR) { LONGLONG l = (LONGLONG)(d * 1e7); memset(out, 0, t->size); memcpy(out, &l, 8); if (n[0] == 'D') out[2] = 1; return S_OK; }        /* seconds */
     if (!strcmp(n, "KeyTime") || !strcmp(n, "TimeSpan")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
     if (!strcmp(n, "Duration")) { UINT m; const WCHAR *w; if (v->k != XK_STR) return E_INVALIDARG; w = hs_raw(v->v.s, &m); memset(out, 0, 16); if (wsame(w, m, "Automatic")) return S_OK; if (wsame(w, m, "Forever")) { out[2] = 2; return S_OK; } out[2] = 1; return span_of(v->v.s, (LONGLONG *)out); }
+    if (!strcmp(n, "RepeatBehavior")) { UINT m; const WCHAR *w; if (v->k != XK_STR) return E_INVALIDARG; w = hs_raw(v->v.s, &m); memset(out, 0, 24); g[0] = 1; if (wsame(w, m, "Forever")) { out[4] = 2; return S_OK; } if (m && (w[m - 1] | 32) == 'x') { g[0] = k ? q[0] : 1; return S_OK; } out[4] = 1; return span_of(v->v.s, (LONGLONG *)(out + 2)); }        /* "3x", "Forever", a time */
     if (!strcmp(n, "FontWeight")) { static const struct { const char *n; WORD w; } f[] = { { "Normal", 400 }, { "Bold", 700 }, { "SemiBold", 600 }, { "Light", 300 }, { "SemiLight", 350 }, { "Thin", 100 }, { "ExtraLight", 200 }, { "Medium", 500 }, { "ExtraBold", 800 }, { "Black", 900 } }; UINT m; const WCHAR *w; out[0] = 0; if (v->k != XK_STR) { if (!k) return E_INVALIDARG; *(WORD *)out = (WORD)q[0]; return S_OK; } w = hs_raw(v->v.s, &m); for (i = 0; i < 10; i++) if (wsame(w, m, f[i].n)) { *(WORD *)out = f[i].w; return S_OK; } if (k) { *(WORD *)out = (WORD)q[0]; return S_OK; } return E_INVALIDARG; }
     if (!strcmp(n, "TypeName")) { if (v->k != XK_STR) return E_INVALIDARG; ((HS *)out)[0] = hs_dup(v->v.s); { char b[260]; hs_to_a(v->v.s, b, sizeof b); out[1] = wm_class(b) || wm_iface(b) ? 1 : 2; } return S_OK; }
     if (!strcmp(n, "Point") || !strcmp(n, "Size") || !strcmp(n, "Rect") || !strcmp(n, "Vector2") || !strcmp(n, "Vector3") || !strcmp(n, "Vector4")) { if (k * 4 < t->size) return E_INVALIDARG; memcpy(out, q, t->size); return S_OK; }
@@ -162,6 +163,11 @@ static HRESULT boxed(const XV *v, void **out)                /* as an object, as
     default: return E_INVALIDARG;
     }
 }
+static int is_colour(IUnknown *u, DWORD *c)                  /* a Color in a box */
+{
+    const MIF *i = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Color"); void *p = NULL; BYTE b[4]; int ok; if (!i || FAILED(QI(u, &i->iid, &p)) || !p) return 0;
+    ok = SUCCEEDED(((HRESULT (WINAPI *)(void *, void *))VT(p)[6])(p, b)); RELEASE(p); *c = (DWORD)b[0] << 24 | (DWORD)b[1] << 16 | (DWORD)b[2] << 8 | b[3]; return ok;
+}
 static HRESULT object(const XV *v, const WT *t, DWORD *out)
 {
     const char *n = tname(t); const MTY *y = wm_ty + t->type; HS s = NULL; int own = 0; WO *o = NULL; HRESULT hr; const MIF *i = NULL; DWORD c;
@@ -173,10 +179,11 @@ static HRESULT object(const XV *v, const WT *t, DWORD *out)
         i = y->kind == 0 && y->num != 0xFFFF ? wm_if + y->num : y->kind == 1 && y->num != 0xFFFF && wm_cl[y->num].nif ? wm_if + *(const WORD *)(wm_ls + wm_cl[y->num].ifs) : NULL;
         if (!i) return boxed(v, (void **)out);
         if (SUCCEEDED(QI(v->v.u, &i->iid, out))) return S_OK;
-        if (!is_str(v->v.u, &s)) return E_NOINTERFACE;
+        if ((!strcmp(n, WUX "Media.Brush") || !strcmp(n, WUX "Media.SolidColorBrush")) && is_colour(v->v.u, &c)) { if ((o = brush(c)) == NULL) return E_OUTOFMEMORY; return wo_out(o, (void **)out); }
+        if (!is_str(v->v.u, &s)) { if (wrt_tracing) { HS h = xa_name(v->v.u); char b[200]; hs_to_a(h, b, 160); hs_del(h); lstrcatA(b, " for "); wrt_ncpy(b + lstrlenA(b), n, 36); wrt_once("a value of another kind:", b); } return E_NOINTERFACE; }
         own = 1;
     } else if (v->k == XK_STR) s = v->v.s;
-    if (!strcmp(n, WUX "Media.Brush")) { if (v->k == XK_COLOR) c = v->v.c; else if (!s || !colour(s, &c)) { hr = E_INVALIDARG; goto end; } o = brush(c); }
+    if (!strcmp(n, WUX "Media.Brush") || !strcmp(n, WUX "Media.SolidColorBrush")) { if (v->k == XK_COLOR) c = v->v.c; else if (!s || !colour(s, &c)) { hr = E_INVALIDARG; goto end; } o = brush(c); }
     else if (!s) return E_INVALIDARG;
     else if (!strcmp(n, WUX "Media.FontFamily")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "Source", s); }
     else if (!strcmp(n, WUX "Media.ImageSource")) { WO *u = uri_of(s); if (u && (o = wo_new(WUX "Media.Imaging.BitmapImage")) != NULL) wrt_put_own(o, "UriSource", u); else wo_rel(u); }
@@ -253,14 +260,35 @@ HRESULT xa_box(const WT *t, const void *v, void **out)
 /* ---- the program's own classes: IXamlMetadataProvider -------------------------------------------------- */
 static WO *g_app; static int g_appxaml;                      /* App.xaml has been loaded */
 WO *xa_app(void) { return g_app; }
+static HS bare(HS h);
+static void ready(void *t)                                   /* a class of the program's registers its properties before the first is asked for (IXamlType.RunInitializer, once for each class and those below it) */
+{
+    static DWORD *seen; static int n, room; HS s = NULL; UINT i, k; const WCHAR *w; DWORD h = 5381; void *b = NULL; int j;
+    if (FAILED(((HRESULT (WINAPI *)(void *, HS *))VT(t)[8])(t, &s))) return;
+    w = hs_raw(s, &k); for (i = 0; i < k; i++) h = h * 33 + w[i]; j = k > 8 && w[0] == 'W' && w[1] == 'i' && w[7] == '.'; hs_del(s); if (j) return;        /* (Windows. ...) */
+    for (j = 0; j < n; j++) if (seen[j] == h) return;
+    if (n == room) { DWORD *q = (DWORD *)wrt_alloc((room + 64) * 4); if (!q) return; if (n) memcpy(q, seen, n * 4); if (seen) wrt_free(seen); seen = q; room += 64; } seen[n++] = h;
+    if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void **))VT(t)[6])(t, &b)) && b) { ready(b); RELEASE(b); }
+    ((HRESULT (WINAPI *)(void *))VT(t)[23])(t);
+}
 static void *xtype(HS name)                                  /* an IXamlType; NULL */
 {
     void *p, *t = NULL; HRESULT hr;
     if (!g_app || !g_app->outer || FAILED(QI(g_app->outer, wrt_iid(WUX "Markup.IXamlMetadataProvider"), &p)) || !p) return NULL;
     { UINT n, i; const WCHAR *w = hs_raw(name, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '<'; i++) ; if (i < n && w[i] == ',') { HS s = hs_new(w, (int)i); hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, s, &t); hs_del(s); } else hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); } RELEASE(p);          /* (.NET names a type with its assembly: "App.MainPage, App, Version=1.0.0.0, ...") */
-    return SUCCEEDED(hr) ? t : NULL;
+    if (FAILED(hr) || !t) return NULL;
+    ready(t); return t;
 }
-static void *xtype_of(void *obj) { HS n = NULL; void *t; ((HRESULT (WINAPI *)(void *, HS *))VT(obj)[4])(obj, &n); t = xtype(n); hs_del(n); return t; }
+HS xa_name(void *obj)                                       /* the class of an object; .NET's objects answer with a class of Windows' and tell their own name another way; a reference */
+{
+    HS n = NULL; UINT k; const WCHAR *w; void *p = NULL; struct { HS name; int kind; } y; WO *o = wo_inner(obj);
+    if (o && !o->outer && o->c) return hs_a(NM(o->c->name)); if (o && (n = wrt_get_s(o, "*cn")) != NULL) return hs_dup(n);
+    n = NULL; if (FAILED(((HRESULT (WINAPI *)(void *, HS *))VT(obj)[4])(obj, &n))) n = NULL; w = hs_raw(n, &k);
+    if (k && !(k > 8 && w[0] == 'W' && w[1] == 'i' && w[7] == '.')) return n;
+    y.name = NULL; if (SUCCEEDED(QI(obj, wrt_iid(WUX "Data.ICustomPropertyProvider"), &p)) && p) { if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void *))VT(p)[9])(p, &y)) && y.name) { hs_del(n); n = bare(y.name); hs_del(y.name); } RELEASE(p); }
+    if (o) wrt_put_s(o, "*cn", n); return n;
+}
+static void *xtype_of(void *obj) { HS n = xa_name(obj); void *t = xtype(n); hs_del(n); return t; }
 static void *xmember(void *t, const char *prop) { HS n = hs_a(prop); void *m = NULL; if (FAILED(((HRESULT (WINAPI *)(void *, HS, void **))VT(t)[20])(t, n, &m))) m = NULL; hs_del(n); return m; }
 void *xa_make(const char *type)
 {
@@ -400,7 +428,7 @@ static DPD *own_dp(WO *o, const char *name, DPD *after)      /* properties the p
 static DPD *own_for(void *obj, const char *owner, const char *name)            /* the one of the object's class */
 {
     WO *o = wo_inner(obj); DPD *d, *any = NULL; HS h = NULL; char c[260]; if (!o || !o->outer) return NULL;
-    if (owner) lstrcpyA(c, owner); else { ((HRESULT (WINAPI *)(void *, HS *))VT(obj)[4])(obj, &h); hs_to_a(h, c, sizeof c); hs_del(h); }
+    if (owner) lstrcpyA(c, owner); else { h = xa_name(obj); hs_to_a(h, c, sizeof c); hs_del(h); }
     for (d = own_dp(o, name, NULL); d; d = own_dp(o, name, d)) { if (!strcmp(d->owner, c)) return d; any = d; }
     return any;
 }
@@ -700,7 +728,7 @@ void xa_dress(XE *e, int implicit)
     WO *o = e->o, *s; char k[300]; void *r = NULL; XE *q;
     if (!implicit) { dress(o, wo_inner(wrt_get_o(o, "Style")), 0); return; }
     if (!o->c) return; if (wrt_get_o(o, "Style")) { usual(o); return; }
-    if (o->outer) { HS h = NULL; char c[260]; ((HRESULT (WINAPI *)(void *, HS *))VT(o->outer)[4])(o->outer, &h); hs_to_a(h, c, sizeof c); hs_del(h); wsprintfA(k, "*style:%.250s", c); } else
+    if (o->outer) { char c[260]; HS h = xa_name(o->outer); hs_to_a(h, c, sizeof c); hs_del(h); wsprintfA(k, "*style:%.250s", c); } else
     wsprintfA(k, "*style:%.160s", NM(o->c->name)); for (q = e; q && !r; q = q->up) r = xa_look(q->o, k); if (!r && g_app) r = xa_look(g_app, k);
     if (r) { if ((s = wo_inner(r)) != NULL) dress(o, s, 0); RELEASE(r); }
     usual(o);
@@ -887,7 +915,7 @@ static const WM M_FO[] = { { "MeasureOverride", (void *)fo_meas }, { "ArrangeOve
 int xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh)
 {
     void *p; FSIZE s; HRESULT hr; if (!e->o->outer || e->tab) return 0;
-    if (!e->nx && e->type != ET_PANEL) return 0;             /* only a panel, or a class known to have some: asking costs time */
+    if (!e->nx && e->type != ET_PANEL && e->type != ET_ELEMENT) return 0;             /* only a panel, an icon, or a class known to have some: asking costs time */
     if (FAILED(QI(e->o->outer, wrt_iid(WUX "IFrameworkElementOverrides"), &p)) || !p) return 0;
     hr = ((HRESULT (WINAPI *)(void *, float, float, void *))VT(p)[arrange ? 7 : 6])(p, w, h, &s); RELEASE(p); if (FAILED(hr)) return 0;
     *rw = s.w; *rh = s.h; return 1;
@@ -1085,6 +1113,28 @@ static int pointer(XW *w, const char *ev, WO *core)
 }
 int xe_type(XE *e, int ch, int vk);                          /* wrtxlay.c: a key for a text box; 1: taken */
 static XE *next_stop(XE *e, XE *from, int *seen) { XE *k, *r; if (!xe_seen(e)) return NULL; if (*seen && e != from && wo_is(e->o, WUC "Control") && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame") && e->type != ET_SCROLL && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1)) return e; if (e == from) *seen = 1; for (k = e->kid; k; k = k->next) if ((r = next_stop(k, from, seen)) != NULL) return r; return NULL; }
+/* FocusManager: who has the keyboard, who would have it next */
+static XE *stop_from(XE *root, XE *from, int dir)            /* FocusNavigationDirection: 0 next, 1 previous, 2 up, 3 down, 4 left, 5 right */
+{
+    XE *k, *last = NULL, *best = NULL; int seen = from == NULL; float x, y, fx = 0, fy = 0; double b = 0; if (!root) return NULL; if (dir == 0) return next_stop(root, from, &seen);
+    if (from) { xe_where(from, &fx, &fy); fx += from->w / 2; fy += from->h / 2; }
+    for (k = NULL; ; ) { seen = k == NULL; if ((k = next_stop(root, k, &seen)) == NULL) break; if (dir == 1) { if (k == from) return last; last = k; continue; } if (k == from) continue;
+        xe_where(k, &x, &y); x += k->w / 2 - fx; y += k->h / 2 - fy; { double along = dir == 2 ? -y : dir == 3 ? y : dir == 4 ? -x : x, off = dir < 4 ? x : y, d; if (along <= 0.5) continue; d = along + 2 * (off < 0 ? -off : off); if (!best || d < b) { best = k; b = d; } } }
+    return dir == 1 ? from ? NULL : last : best;
+}
+static HRESULT WINAPI fman(const WTH *h, DWORD *a)
+{
+    const char *n = NM(h->m->name); XW *w = xw_here(); XE *e = NULL, *r = w ? w->root : NULL; DWORD *o = a + 1; int c = 0; WT t; while (wm_args(h->m, h->inst, c, &t)) c++;
+    if (!strcmp(n, "GetFocusedElement")) { void *p = NULL; o = a + c; if (!*o) return E_POINTER; if (w && w->focus) { p = me(w->focus); ADDREF(p); } *(void **)*o = p; return S_OK; }
+    if (!strcmp(n, "TryMoveFocus")) { int d = (int)a[1]; o = a + c; if (!*o) return E_POINTER; e = w ? stop_from(r, w->focus, d) : NULL; if (!e && w && d < 2) e = stop_from(r, NULL, d); *(BYTE *)*o = 0; if (e) { int was = g_bykey; g_bykey = 1; focus(e); g_bykey = was; *(BYTE *)*o = (BYTE)(w->focus == e); } return S_OK; }
+    if (!strncmp(n, "Find", 4)) { const char *cls = strstr(n, "FocusableElement") && !strstr(n, "First") && !strstr(n, "Last") ? WUX "IUIElement" : WUX "IDependencyObject"; o = a + (strstr(n, "NextFocusable") && c == 3 ? 6 : c); if (!*o) return E_POINTER; *(void **)*o = NULL;
+        if (strstr(n, "First") || strstr(n, "Last")) { XE *q = a[1] ? xe_from((void *)a[1]) : r; e = q ? stop_from(q, NULL, strstr(n, "Last") != NULL) : NULL; } else if (w) e = stop_from(r, w->focus, (int)a[1]); return e ? QI(me(e), wrt_iid(cls), (void **)*o) : S_OK; }
+    return WRT_PASS;
+}
+static const WM M_FMAN[] = { { "*", (void *)fman }, { NULL, NULL } };
+static HRESULT WINAPI ue_into(WF *t) { XE *e = xe_of(t->o); if (e) it_into(e); return S_OK; }
+static HRESULT WINAPI ue_into2(WF *t, void *opt) { (void)opt; return ue_into(t); }
+static const WM M_UE5[] = { { "StartBringIntoView#33", (void *)ue_into }, { "StartBringIntoView#34", (void *)ue_into2 }, { NULL, NULL } };
 static int key(XW *w, const char *ev, WO *core)
 {
     XE *e = w->focus; WO *a; int vk = wrt_get_i(core, "VirtualKey", 0), h = 0, down = !strcmp(ev, "KeyDown"); DWORD st[5]; memset(st, 0, sizeof st); wrt_get(core, "KeyStatus", st, 12);
@@ -1116,7 +1166,7 @@ static HRESULT ue_init(WO *o) { XE *e; if (o->d) return S_OK; if ((e = (XE *)wrt
 const WI wrt_i_xaml[] = {
     { WUX "IDependencyObject", M_DO, 0 }, { WUX "IDependencyObject2", M_DO2, 0 }, { WUX "IDependencyPropertyStatics", M_DPS, 0 }, { WUX "IDependencyProperty", M_DP, 0 }, { WUX "IPropertyMetadataStatics", M_PM, 0 }, { WUX "IPropertyMetadataFactory", M_PMF, 0 },
     { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationFactory", M_APF, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
-    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
+    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
     { WUC "IControl", M_CT, 0 }, { WUC "IFrame", M_FR, 0 }, { WUC "IFrame2", M_FR2, 0 }, { WUC "IPage", M_PG, 0 }, { WUC "IPageOverrides", M_APO, 0 }, { WUC "ISwapChainPanel", M_SP, 0 }, { "Windows.UI.Core.ICorePointerInputSource", M_CI, 0 },
     { WUX "Input.IPointerRoutedEventArgs", M_PR, 0 }, { WUX "Input.ITappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IRightTappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IDoubleTappedRoutedEventArgs", M_TA, 0 },
     { WUX "*", M_ANY, 1 }, { NULL, NULL, 0 } };

@@ -217,11 +217,18 @@ int it_more(XE *s)                                           /* a ScrollViewer h
     XE *k; for (k = s->kid; k; k = k->kid) if (k->type == ET_IPRES) { XE *e = owner_of(k); IC *c = e ? (IC *)e->x_ : NULL; if (!c || c->made >= c->n) return 0; if (s->sy + 2 * s->h < s->my && s->sx + 2 * s->w < s->mx + s->w + 1) return 0; c->made += FIRST; fill(e, c); xt_sync(k, e->ctx); xe_dirty(k); return 1; }
     return 0;
 }
+void it_into(XE *k)                                          /* whatever scrolls around it is moved so that it is seen */
+{
+    XE *s; float x, y, sx, sy; for (s = k->up; s; s = s->up) if (s->type == ET_SCROLL) {
+        xe_where(k, &x, &y); xe_where(s, &sx, &sy); y -= sy; x -= sx; if (y < 0) s->sy += y; else if (y + k->h > s->h) s->sy += k->h > s->h ? y : y + k->h - s->h; if (x < 0) s->sx += x; else if (x + k->w > s->w) s->sx += k->w > s->w ? x : x + k->w - s->w;
+        if (s->sy > s->my) s->sy = s->my; if (s->sy < 0) s->sy = 0; if (s->sx > s->mx) s->sx = s->mx; if (s->sx < 0) s->sx = 0; xe_dirty(s);
+    }
+}
 void it_show(XE *e, int i)                                   /* ScrollIntoView */
 {
-    IC *c = (IC *)e->x_; XE *k, *s; float x, y, sx, sy; if (!c || i < 0 || (DWORD)i >= c->n) return;
+    IC *c = (IC *)e->x_; XE *k; if (!c || i < 0 || (DWORD)i >= c->n) return;
     if ((DWORD)i >= c->made) { c->made = i + FIRST; if (c->panel) { fill(e, c); xe_dirty(e); } } { XW *w = xe_win(e); if (w) xw_layout(w); } if (!c->box[i] || (k = xe_from(c->box[i])) == NULL || !k->up) return;
-    for (s = k->up; s && s->type != ET_SCROLL; s = s->up) ; if (!s) return; xe_where(k, &x, &y); xe_where(s, &sx, &sy); y -= sy; if (y < 0) s->sy += y; else if (y + k->h > s->h) s->sy += y + k->h - s->h; if (s->sy > s->my) s->sy = s->my; if (s->sy < 0) s->sy = 0; xe_dirty(s);
+    it_into(k);
 }
 
 /* ---- properties and clicks --------------------------------------------------------------------------------------- */
@@ -365,6 +372,13 @@ void split_room(XE *e, float w, float *pane, float *left)    /* how wide the pan
 {
     int open = xe_b(e, "IsPaneOpen", 0), m = xe_i(e, "DisplayMode", 0); float o = (float)xe_d(e, "OpenPaneLength", 320), c = (float)xe_d(e, "CompactPaneLength", 48); if (o > w) o = w;
     *pane = open ? o : m >= 2 ? c : 0; *left = m == 0 ? 0 : m == 1 ? *pane : m == 2 ? c : *pane;
+}
+void split_set(XE *e)                                        /* TemplateSettings: the widths a template of a SplitView works with */
+{
+    WO *o = wo_of(wrt_get_o(e->o, "TemplateSettings")); double op = xe_d(e, "OpenPaneLength", 320), c = xe_d(e, "CompactPaneLength", 48), v[4]; int i; DWORD g[4]; static const char *const N[] = { "OpenPaneLength", "NegativeOpenPaneLength", "OpenPaneLengthMinusCompactLength", "NegativeOpenPaneLengthMinusCompactLength" };
+    if (!o) { if ((o = wo_new(WUC "Primitives.SplitViewTemplateSettings")) == NULL) return; wrt_put_own(e->o, "TemplateSettings", o); o = wo_of(wrt_get_o(e->o, "TemplateSettings")); }
+    v[0] = op; v[1] = -op; v[2] = op - c; v[3] = c - op; for (i = 0; i < 4; i++) if (wrt_get_d(o, N[i], -1e9) != v[i]) { wrt_put_d(o, N[i], v[i]); changed(o, N[i]); }
+    for (i = 0; i < 2; i++) { const char *k = i ? "CompactPaneGridLength" : "OpenPaneGridLength"; double *q = (double *)g, was = -1; wrt_get(o, k, g, 16); was = wrt_prop(o, k) ? *q : -1; *q = i ? c : op; g[2] = 1; g[3] = 0; if (was != *q) { wrt_put(o, k, 'v', g, 16); changed(o, k); } }
 }
 void split_prop(XE *e) { static const char *const M[] = { "OpenOverlay", "OpenInline", "OpenCompactOverlay", "OpenInline" }; int m = xe_i(e, "DisplayMode", 0) & 3; char b[40]; if (xe_b(e, "IsPaneOpen", 0)) wsprintfA(b, "%s%s", M[m], xe_i(e, "PanePlacement", 0) ? "Right" : "Left"); else if (m >= 2) wsprintfA(b, "ClosedCompact%s", xe_i(e, "PanePlacement", 0) ? "Right" : "Left"); else lstrcpyA(b, "Closed"); xt_goto_a(e, b); xe_dirty(e); }
 int split_away(XW *w, XE *hit)                               /* a click beside an open pane that lies over the page: it closes */

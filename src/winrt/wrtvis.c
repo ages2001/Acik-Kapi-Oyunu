@@ -4,7 +4,7 @@
  *
  * Visuals, brushes and property sets are kept as they are asked for, but there
  * is no engine of moving layers behind them: an animation is at its end at
- * once.  Of the visual of an element (ElementCompositionPreview) its opacity,
+ * once (what an expression says: wrtvexp.c).  Of the visual of an element (ElementCompositionPreview) its opacity,
  * its Translation and whether it is seen are followed; visuals of its own that
  * are of one colour are drawn.  Effects are said not to be there
  * (CompositionCapabilities), so programs take their plain colours.
@@ -49,7 +49,7 @@ RAW(any)
     if (!strcmp(n, "get_InteractionSources")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "InteractionSources")) wrt_put_own(SELF, "InteractionSources", wo_new(WUV "Interactions.CompositionInteractionSourceCollection")); return wo_give(wo_of(wrt_get_o(SELF, "InteractionSources")), (void *)a[1]); }
     if (!strcmp(n, "get_Children")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "Children")) wrt_put_own(SELF, "Children", wo_new(WUV "VisualCollection")); return wo_give(wo_of(wrt_get_o(SELF, "Children")), (void *)a[1]); }
     if (!strncmp(n, "get_", 4) && (c = args(h, t, at)) == 1 && a[1] && (t[0].code & 0x7F) == 'o') {        /* the lists an object has of its own: Shapes, ColorStops, StrokeDashArray */
-        const char *cls = NM(wm_ty[t[0].type].name); i = lstrlenA(cls); if (((i > 10 && !strcmp(cls + i - 10, "Collection")) || (i > 9 && !strcmp(cls + i - 9, "DashArray"))) && !wrt_prop(SELF, n + 4)) wrt_put_own(SELF, xa_key(NULL, n + 4), wo_new(cls));
+        const char *cls = NM(wm_ty[t[0].type].name); i = lstrlenA(cls); if (((i > 10 && !strcmp(cls + i - 10, "Collection")) || (i > 9 && !strcmp(cls + i - 9, "DashArray"))) && !wrt_prop(SELF, n + 4)) { WO *l = wo_new(cls); if (l) { if (!wv_of(l)) wv_init(l); wrt_put_own(SELF, xa_key(NULL, n + 4), l); } }
         return WRT_PASS;
     }
     if (!strncmp(n, "get_", 4)) {
@@ -58,15 +58,18 @@ RAW(any)
     }
     c = args(h, t, at); if (c && t[c - 1].code & 0x80) o = c - 1;
     if (!strncmp(n, "Are", 3)) { if (!a[1]) return E_POINTER; *(BYTE *)a[1] = 0; return S_OK; }          /* effects: not there */
-    if (!strcmp(n, "StartAnimation")) { WO *an = wo_of((void *)a[2]); if (an) set_last(SELF, (HS)a[1], an); seen(); return S_OK; }
+    if (!strcmp(n, "StartAnimation")) { WO *an = wo_of((void *)a[2]); if (an) { set_last(SELF, (HS)a[1], an); vx_start(SELF, (HS)a[1], an); } seen(); return S_OK; }
+    if (!strcmp(n, "StopAnimation")) { vx_stop(SELF, (HS)a[1]); return S_OK; }
+    if (!strcmp(n, "TryGetAnimationController")) { void *q; if (!a[2]) return E_POINTER; *(void **)a[2] = q = vx_ctl(SELF, (HS)a[1]); if (q) ADDREF(q); return S_OK; }
+    if (!strncmp(n, "Set", 3) && strstr(n, "Parameter") && c == 2) { char w[80]; hs_to_a((HS)a[1], w, sizeof w); wsprintfA(b, "par.%s", w); if (t[1].code == 'o') wrt_put_o(SELF, xa_key(NULL, b), (void *)a[at[1]]); else wrt_put(SELF, xa_key(NULL, b), 'v', a + at[1], t[1].size); return S_OK; }        /* what an expression refers to */
     if (!strcmp(n, "StartAnimationGroup")) { WO *g = wo_of((void *)a[1]), *l = g ? wo_of(wrt_get_o(g, "*list")) : NULL, *an; DWORD k; if (g && !l && wrt_get_s(g, "Target")) set_last(SELF, wrt_get_s(g, "Target"), g); for (k = 0; l && k < wv_n(l); k++) if ((an = wo_of(wv_at(l, k))) != NULL && wrt_get_s(an, "Target")) set_last(SELF, wrt_get_s(an, "Target"), an); seen(); return S_OK; }
-    if (!strcmp(n, "InsertKeyFrame")) { float p; memcpy(&p, &a[1], 4); if (!wrt_prop(SELF, "*last") || p >= (float)wrt_get_d(SELF, "*lp", 0)) { wrt_put_d(SELF, "*lp", p); wrt_put(SELF, "*last", (BYTE)(t[1].code == 'f' ? 'f' : 'v'), a + at[1], t[1].size); } return S_OK; }
+    if (!strcmp(n, "InsertKeyFrame")) { float p; memcpy(&p, &a[1], 4); if (t[1].size <= 16) { int k = wrt_get_i(SELF, "*kn", 0); DWORD f[5]; f[0] = a[1]; if (t[1].size == 4 && t[1].code != 'f') { int j; for (j = 0; j < 4; j++) { float q = ((BYTE *)(a + at[1]))[j]; memcpy(&f[1 + j], &q, 4); } } else memcpy(f + 1, a + at[1], t[1].size); wsprintfA(b, "*kf.%d", k); wrt_put(SELF, xa_key(NULL, b), 'v', f, 4 + (t[1].size == 4 && t[1].code != 'f' ? 16 : t[1].size)); wrt_put_i(SELF, "*kn", k + 1); } if (!wrt_prop(SELF, "*last") || p >= (float)wrt_get_d(SELF, "*lp", 0)) { wrt_put_d(SELF, "*lp", p); wrt_put(SELF, "*last", (BYTE)(t[1].code == 'f' ? 'f' : 'v'), a + at[1], t[1].size); } return S_OK; }
     if (!strcmp(n, "End")) { wrt_put_i(SELF, "IsActive", 0); wrt_put_i(SELF, "IsEnded", 1); wc_later(SELF, "Completed"); return S_OK; }
     if (!strncmp(n, "Insert", 6) && c == 2 && t[0].code == 's' && !(t[1].code & 0x80)) { WO *q = SELF, *v; wrt_put(q, key((HS)a[1], b), t[1].code == 'f' ? 'f' : 'v', a + at[1], t[1].size); if ((v = (WO *)wrt_get_i(q, "*of", 0)) != NULL) wrt_put(v, key((HS)a[1], b), t[1].code == 'f' ? 'f' : 'v', a + at[1], t[1].size); seen(); return S_OK; }
     if (!strncmp(n, "TryGet", 6) && c == 3) { WP *p = wrt_prop(SELF, key((HS)a[1], b)); if (!a[2] || !a[3]) return E_POINTER; if (!p) { memset((void *)a[2], 0, t[1].size); *(int *)a[3] = 2; return S_OK; } if (p->size != t[1].size) { *(int *)a[3] = 1; return S_OK; } memcpy((void *)a[2], p->size > 16 ? p->v.p : (void *)&p->v, p->size); *(int *)a[3] = 0; return S_OK; }
     if (o >= 0 && (t[o].code & 0x7F) == 'o') {               /* Create..., GetCommitBatch ... */
         const char *cls = NM(wm_ty[t[o].type].name); if (!a[at[o]]) return E_POINTER; *(void **)a[at[o]] = NULL; if (!cls[0] || (r = wo_new(cls)) == NULL) { wrt_once("Windows.UI.Composition does not make:", n); return E_NOTIMPL; }
-        for (i = 0; i < o; i++) { if (!strcmp(n, "CreateColorBrush")) wrt_put(r, "Color", 'v', a + at[i], 4); else if (!strcmp(n, "CreateSurfaceBrush")) wrt_put_o(r, "Surface", (void *)a[at[i]]); else if (!strcmp(n, "CreateExpressionAnimation")) wrt_put_s(r, "Expression", (HS)a[at[i]]); } if (strstr(n, "Batch")) wrt_put_i(r, "IsActive", 1);
+        for (i = 0; i < o; i++) { if (!strcmp(n, "CreateColorBrush")) wrt_put(r, "Color", 'v', a + at[i], 4); else if (!strcmp(n, "Create")) wrt_put_o(r, "*src", (void *)a[at[i]]); else if (!strcmp(n, "CreatePathGeometry")) wrt_put_o(r, "Path", (void *)a[at[i]]); else if (!strcmp(n, "CreateSpriteShape")) wrt_put_o(r, "Geometry", (void *)a[at[i]]); else if (!strcmp(n, "CreateSurfaceBrush")) wrt_put_o(r, "Surface", (void *)a[at[i]]); else if (!strcmp(n, "CreateExpressionAnimation")) wrt_put_s(r, "Expression", (HS)a[at[i]]); } if (strstr(n, "Batch")) wrt_put_i(r, "IsActive", 1);
         return wo_out(r, (void *)a[at[o]]);
     }
     if (o >= 0 && !strncmp(n, "Try", 3) && t[o].size <= 4) { if (!a[at[o]]) return E_POINTER; if (t[o].size == 1) *(BYTE *)a[at[o]] = 0; else *(DWORD *)a[at[o]] = 0; return S_OK; }        /* InteractionTracker: nothing is moved by a finger here */
@@ -75,7 +78,7 @@ RAW(any)
 }
 RAW(coll)                                                    /* VisualCollection: the last one is on top */
 {
-    WO *l = wo_of(wrt_get_o(SELF, "*list")); const char *n = MN; void *p = (void *)a[1]; DWORD i; WVEC *v; if (!l) { l = wv_new(WUV "Visual"); wrt_put_own(SELF, "*list", l); } if (!l || (v = wv_of(l)) == NULL) return E_FAIL;
+    WO *l = wo_of(wrt_get_o(SELF, "*list")); const char *n = MN; void *p = (void *)a[1]; DWORD i; WVEC *v; if (!l) { l = wv_new("Object"); wrt_put_own(SELF, "*list", l); } if (!l || (v = wv_of(l)) == NULL) return E_FAIL;
     if (!strcmp(n, "get_Count")) { if (!a[1]) return E_POINTER; *(int *)a[1] = (int)wv_n(l); return S_OK; } if (!strcmp(n, "RemoveAll")) { wv_clear(l); seen(); return S_OK; }
     if (!strcmp(n, "Remove")) { for (i = 0; i < wv_n(l); i++) if (wo_of(wv_at(l, i)) == wo_of(p)) { wv_del(l, i); break; } seen(); return S_OK; }
     if (!p) return E_INVALIDARG; wv_add(l, &p); { void **q = (void **)v->b; DWORD at = wv_n(l) - 1, to = at; if (!strcmp(n, "InsertAtBottom")) to = 0; else if (strcmp(n, "InsertAtTop")) for (i = 0; i < at; i++) if (wo_of(q[i]) == wo_of((void *)a[2])) { to = !strcmp(n, "InsertAbove") ? i + 1 : i; break; } if (to < at) { void *x = q[at]; memmove(q + to + 1, q + to, (at - to) * 4); q[to] = x; } } seen(); return S_OK;
@@ -98,16 +101,10 @@ RAW(ecp)
 }
 int vis_of(XE *e, float *x, float *y, double *op)            /* what the program has done to an element's visual; 0: it is not seen */
 {
-    WO *v = wo_of(wrt_get_o(e->o, "*visual")), *p; float t[3]; WP *w; if (!v) return 1; if (!wrt_get_i(v, "IsVisible", 1)) return 0; if ((w = wrt_prop(v, "Opacity")) != NULL && w->size == 4) *op *= w->v.f;
-    if (wrt_get(v, "ps.Translation", t, 12) || ((p = wo_of(wrt_get_o(v, "Properties"))) != NULL && wrt_get(p, "ps.Translation", t, 12))) { *x += t[0]; *y += t[1]; } return 1;
+    WO *v = wo_of(wrt_get_o(e->o, "*visual")); float t[6]; if (!v) return 1; if (!wrt_get_i(v, "IsVisible", 1)) return 0; if (vx_val(v, "Opacity", t, 0) == 1) *op *= t[0];
+    if (vx_val(v, "Translation", t, 0) >= 2) { *x += t[0]; *y += t[1]; } return 1;
 }
-static void sprite(HDC dc, WO *v, float x, float y, COLORREF under, int depth)
-{
-    float o[3], z[2]; WO *b, *l; BYTE c[4]; DWORD i; WP *w; float op = 1; if (!v || depth > 12 || !wrt_get_i(v, "IsVisible", 1)) return; if (wrt_get(v, "Offset", o, 12)) { x += o[0]; y += o[1]; } if ((w = wrt_prop(v, "Opacity")) != NULL && w->size == 4) op = w->v.f; if (op < 0.02f) return;
-    if ((b = wo_of(wrt_get_o(v, "Brush"))) != NULL && wrt_get(b, "Color", c, 4) && wrt_get(v, "Size", z, 8)) { RECT r; int A = (int)(c[0] * op), k; COLORREF m; HBRUSH h; r.left = (int)(x + 0.5f); r.top = (int)(y + 0.5f); r.right = (int)(x + z[0] + 0.5f); r.bottom = (int)(y + z[1] + 0.5f); k = 255 - A; m = RGB((c[1] * A + GetRValue(under) * k) / 255, (c[2] * A + GetGValue(under) * k) / 255, (c[3] * A + GetBValue(under) * k) / 255); if (A > 4 && (h = CreateSolidBrush(m)) != NULL) { FillRect(dc, &r, h); DeleteObject(h); } }
-    if ((l = wo_of(wrt_get_o(v, "Children"))) != NULL && (l = wo_of(wrt_get_o(l, "*list"))) != NULL) for (i = 0; i < wv_n(l); i++) sprite(dc, wo_of(wv_at(l, i)), x, y, under, depth + 1);
-}
-void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under) { WO *v = wo_of(wrt_get_o(e->o, "*childv")); if (v) sprite(dc, v, x, y, under, 0); }
+void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under) { WO *v = wo_of(wrt_get_o(e->o, "*childv")); if (v) vx_draw(dc, v, x, y, under); }
 
 static const WM M_ANY[] = { { "*", (void *)any }, { NULL, NULL } }, M_COLL[] = { { "*", (void *)coll }, { NULL, NULL } }, M_GRP[] = { { "*", (void *)group }, { NULL, NULL } }, M_CAP[] = { { "*", (void *)cap }, { NULL, NULL } }, M_ECP[] = { { "*", (void *)ecp }, { NULL, NULL } };
 const WI wrt_i_vis[] = { { WUV "ICompositionCapabilitiesStatics", M_CAP, 1 }, { WUV "IVisualCollection", M_COLL, 1 }, { WUV "ICompositionAnimationGroup", M_GRP, 1 }, { WUV "Interactions.ICompositionInteractionSourceCollection", M_GRP, 1 }, { WUX "Hosting.IElementCompositionPreviewStatics*", M_ECP, 1 }, { WUV "*", M_ANY, 1 }, { WUX "IWindow3", M_ANY, 1 }, { NULL, NULL, 0 } };

@@ -14,7 +14,7 @@
  *
  *   authz     resource managers, client contexts, AuthzAccessCheck
  *   dxva2     the physical monitors of a display (none has DDC/CI here)
- *   d2d1      the matrix, trigonometry and colour functions
+ *   d2d1      the matrix, trigonometry and colour functions (D2D1CreateFactory: shimapi425.c)
  *   avicap32  the capture window (no driver connects), capGetDriverDescription
  *   fontsub   CreateFontPackage: the whole font (a package may be larger than it has to)
  *   cfgmgr32  CM_MapCrToWin32Err, notifications, software devices
@@ -222,7 +222,6 @@ REXAPI C215 *WINAPI rex_D2D1ConvertColorSpace(C215 *out, int from, int to, const
     if (from != to) { if (from == 1 && to == 2) { r.r = lin215(c->r); r.g = lin215(c->g); r.b = lin215(c->b); } else if (from == 2 && to == 1) { r.r = srgb215(c->r); r.g = srgb215(c->g); r.b = srgb215(c->b); } else { r.r = r.g = r.b = 0; r.a = 0; } }
     *out = r; return out;
 }
-REXAPI HRESULT WINAPI rex_D2D1CreateFactory(int type, REFIID iid, const void *opt, void **out) { (void)type; (void)iid; (void)opt; if (!out) return E_INVALIDARG; *out = NULL; return ENOTIMPL_; }
 REXAPI HRESULT WINAPI rex_D2D1CreateDevice(void *dxgi, const void *props, void **out) { (void)dxgi; (void)props; if (!out) return E_INVALIDARG; *out = NULL; return ENOTIMPL_; }
 REXAPI HRESULT WINAPI rex_D2D1CreateDeviceContext(void *surf, const void *props, void **out) { (void)surf; (void)props; if (!out) return E_INVALIDARG; *out = NULL; return ENOTIMPL_; }
 

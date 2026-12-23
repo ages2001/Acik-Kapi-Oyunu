@@ -25,6 +25,7 @@ HRESULT xa_get(void *obj, const char *owner, const char *prop, void **out);     
 WO     *xa_prop(const char *owner, const char *prop);        /* its DependencyProperty; no reference */
 void   *xa_from(const char *type, HS s);
 void   *xa_make(const char *type);                           /* a new object, of the system's or of the program's; NULL */
+HS      xa_name(void *obj);                                  /* the class of an object, the program's own too; a reference */
 void   *xa_resource(WO *from, const char *key);              /* looked up from an element upwards; a reference; NULL */
 HRESULT xa_append(void *coll, void *item);                   /* to a vector, whoever made it */
 
@@ -58,6 +59,15 @@ int  xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh);     
 void __cdecl xp_present(void *ctx);
 int  wrt_resource_under(const char *name, int *pack, DWORD *at, char *rest, int cr);
 HS   wrt_resource_quiet(const char *name);                   /* a text of resources.pri; NULL and no line in the trace */
+/* ---- lines and curves ---- */
+typedef struct { int n, cap; float *p; BYTE *t; float x0, y0, x1, y1; } GEO;          /* t: 0 begins a figure, 1 a line, 2 a point of a curve (three of them), + 8 the figure is closed here */
+void xg_add(GEO *g, float x, float y, int t); void xg_free(GEO *g);
+void xg_arc(GEO *g, double x0, double y0, double rx, double ry, double rot, int large, int sweep, double x, double y);
+void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
+/* ---- wrtvexp.c: values that follow others, shapes ---- */
+void vx_start(WO *o, HS name, WO *an); void vx_stop(WO *o, HS name); void *vx_ctl(WO *o, HS name);
+int  vx_val(WO *o, const char *name, float *v, int depth);   /* a property's value at this moment; how many numbers, 0: it has none */
+void vx_draw(HDC dc, WO *v, float x, float y, COLORREF under);
 /* ---- wrtxbf.c ---- */
 typedef struct { WO *tp; WO *scope; } XTC;                    /* what a template is made for: the control (NULL: data), and from where resources are looked up */
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                      /* root: the object the page is for (LoadComponent), or NULL */
@@ -79,17 +89,17 @@ void xt_bind(XE *at, void *obj, const char *owner, const char *prop, WO *b, WO *
 void xt_tbind(XE *at, void *obj, const char *owner, const char *prop, const char *sprop, WO *tp);      /* {TemplateBinding} */
 void xt_unbind(XE *e);                                       /* (the element is going) */
 void xt_sync(XE *e, void *ctx);                              /* bindings of e and below, for the DataContext from above */
-void xt_apply(XE *e);                                        /* the Template of a control */
+void xt_icon(XE *e); void xt_apply(XE *e);                                        /* the Template of a control */
 void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
 int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
 WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */
 int  xt_goto_a(XE *e, const char *state); WO *wo_part(XE *e, const char *name);          /* a named part of a control's template */
 /* ---- wrtitem.c: lists and what opens ---- */
-void it_free(XE *e); XE *it_owner(XE *e); void it_stale(XE *e); void it_fresh(XE *presenter); void it_ready(XE *e); int it_more(XE *scroll); void it_show(XE *e, int i);
+void it_free(XE *e); XE *it_owner(XE *e); void it_stale(XE *e); void it_fresh(XE *presenter); void it_ready(XE *e); int it_more(XE *scroll); void it_into(XE *k); void it_show(XE *e, int i);
 void it_prop(XE *e, const char *k); int it_click(XE *box); int it_key(XE *e, int vk); int it_part(XE *button);
 void pop_prop(XE *e); int pop_all(XW *w, XE **a); void pop_gone(XE *e); void pop_place(XW *w, XE *e); int pop_away(XW *w, XE *hit); int pop_esc(XW *w); extern XE *pop_loose[16];
 void fly_open(WO *f, XE *at, const FPOINT *pt); int fly_menu(XE *b); void dlg_end(WO *d, int result); int dlg_click(XE *b);
-void split_room(XE *e, float w, float *pane, float *left); void split_prop(XE *e); int split_away(XW *w, XE *hit);
+void split_room(XE *e, float w, float *pane, float *left); void split_set(XE *e); void split_prop(XE *e); int split_away(XW *w, XE *hit);
 void *xa_select(void *selector, void *item, void *box);      /* a DataTemplateSelector's answer; a reference; NULL */
 int  xe_type_of(XE *e); int xe_text(XE *e, char *b, int max); XE *xw_hit(XW *w, float x, float y);
 /* ---- wrtxtxt.c: XAML from its text ---- */

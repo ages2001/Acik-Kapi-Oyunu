@@ -136,7 +136,7 @@ static void bd_do(BD *b)                                     /* from the source 
     for (i = 0; ok && i < b->path.n; i++) {
         if (!cur) { ok = 0; break; }
         sub(b, cur, b->path.s[i].own ? NULL : b->path.s[i].prop);
-        if (FAILED(seg_get(cur, &b->path.s[i], &nx))) { if (wrt_tracing) { ((HRESULT (WINAPI *)(void *, HS *))VT(cur)[4])(cur, &h); hs_to_a(h, type, 120); hs_del(h); wsprintfA(m, "%.80s of %.100s", b->path.s[i].prop ? b->path.s[i].prop : "[]", type); wrt_once("a binding asks for what is not there:", m); } ok = 0; nx = NULL; }
+        if (FAILED(seg_get(cur, &b->path.s[i], &nx))) { if (wrt_tracing) { h = xa_name(cur); hs_to_a(h, type, 120); hs_del(h); wsprintfA(m, "%.80s of %.100s", b->path.s[i].prop ? b->path.s[i].prop : "[]", type); wrt_once("a binding asks for what is not there:", m); } ok = 0; nx = NULL; }
         RELEASE(cur); cur = nx;
     }
     v = cur;
@@ -323,16 +323,25 @@ static void bar_ready(XE *e)                                 /* a CommandBar's b
     static const char *const P[] = { "PrimaryCommands", "PrimaryItemsControl", "SecondaryCommands", "SecondaryItemsControl" }; int i; WO *l; XV x; void *u; if (!wo_is(e->o, WUC "CommandBar")) return;
     for (i = 0; i < 4; i += 2) if ((l = wo_part(e, P[i + 1])) != NULL) { u = NULL; xa_get(xe_me(e), NULL, P[i], &u); if (!u) continue; x.k = XK_OBJ; x.v.u = (IUnknown *)u; xa_set(wo_def(l), NULL, "ItemsSource", &x); if (i == 2 && (l = wo_part(e, "MoreButton")) != NULL) { WO *v = wo_of(u); wrt_put_i(l, "Visibility", v && wv_of(v) && wv_n(v) ? 0 : 1); } RELEASE(u); }
 }
+static void called_ready(WO *o) { void *ov; if (o->outer && (ov = wo_over(o, WUX "IFrameworkElementOverrides")) != NULL) { ((HRESULT (WINAPI *)(void *))VT(ov)[8])(ov); RELEASE(ov); } }        /* OnApplyTemplate */
+void xt_icon(XE *e)                                          /* PathIcon, BitmapIcon: a Grid of their own with a Path or an Image in it; a class made from them puts something else there */
+{
+    WO *o = e->o, *g = wo_of(wrt_get_o(o, "*troot")), *k = NULL, *l; XV x; int first = !g; void *p; if (!wo_is(o, WUC "IconElement") || e->icon) return;
+    if (!g) { if ((g = wo_new(WUC "Grid")) == NULL) return; wrt_put_own(o, "*troot", g); e->tpl = 1; xe_kids(e); }
+    x.k = XK_OBJ; if (wo_is(o, WUC "PathIcon") && (p = wrt_get_o(o, "Data")) != NULL) { if ((k = wo_new(WUX "Shapes.Path")) != NULL) { wrt_put_i(k, "*ink", 1); x.v.u = (IUnknown *)p; xa_set(wo_def(k), NULL, "Data", &x); } }
+    else if (wo_is(o, WUC "BitmapIcon") && (p = wrt_get_o(o, "UriSource")) != NULL && (k = wo_new(WUC "Image")) != NULL) { WO *b = wo_new(WUX "Media.Imaging.BitmapImage"); if (b) { x.v.u = (IUnknown *)p; xa_set(wo_def(b), NULL, "UriSource", &x); x.v.u = (IUnknown *)wo_def(b); xa_set(wo_def(k), NULL, "Source", &x); wo_rel(b); } wrt_put_i(k, "*ink", wrt_get_i(o, "ShowAsMonochrome", 1)); }
+    if (k) { p = NULL; xa_get(wo_def(g), NULL, "Children", &p); if (p && (l = wo_of(p)) != NULL) { wv_clear(l); xa_append(p, wo_def(k)); } if (p) RELEASE(p); wo_rel(k); xe_dirty(e); }
+    if (first) called_ready(o);
+}
 void xt_apply(XE *e)
 {
-    WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL, *ov; XTC c; HRESULT hr; XE *k;
-    if (!t || wrt_get_o(o, "*tdone") == wo_def(t)) return;
-    wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
+    WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL; XTC c; HRESULT hr; XE *k;
+    if (!t) { xt_icon(e); return; } if (wrt_get_o(o, "*tdone") == wo_def(t)) return;
+    if (e->type == ET_SPLIT) split_set(e); wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
-    if (o->outer && (ov = wo_over(o, WUX "IFrameworkElementOverrides")) != NULL) { ((HRESULT (WINAPI *)(void *))VT(ov)[8])(ov); RELEASE(ov); }        /* OnApplyTemplate */
-    xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
+    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 
 /* ---- what programs call ---------------------------------------------------------------------------------------------------------- */
