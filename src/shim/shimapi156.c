@@ -98,6 +98,7 @@ HANDLE WINAPI rex_FindFirstFileW(LPCWSTR p, WIN32_FIND_DATAW *d);               
 BOOL WINAPI rex_FindNextFileW(HANDLE h, WIN32_FIND_DATAW *d);
 BOOL WINAPI rex_FindClose(HANDLE h);
 DWORD WINAPI rex_GetFileAttributesW(LPCWSTR p);
+DWORD WINAPI rex_GetFullPathNameW(LPCWSTR f, DWORD cap, LPWSTR out, LPWSTR *part);       /* shimapi26.c */
 BOOL WINAPI rex_CreateDirectoryW(LPCWSTR p, LPSECURITY_ATTRIBUTES sa);
 BOOL WINAPI rex_MoveFileW(LPCWSTR a, LPCWSTR b);
 BOOL WINAPI rex_SetCurrentDirectoryW(LPCWSTR p);
@@ -415,7 +416,8 @@ static LRESULT tell156(FD156 *d, UINT code)
 }
 static void go156(FD156 *d, const WCHAR *dir)
 {
-    cpy156(d->dir, dir, MAX_PATH); if (d->dir[0]) trim156(d->dir);
+    WCHAR f[MAX_PATH], *part; DWORD n = dir[0] ? rex_GetFullPathNameW(dir, MAX_PATH, f, &part) : 0;      /* ("." as the folder to start with - ePSXe - was looked in, and "Look in" said "My Documents") */
+    cpy156(d->dir, n && n < MAX_PATH ? f : dir, MAX_PATH); if (d->dir[0]) trim156(d->dir);
     look156(d); read156(d);
     SendMessageW(d->bar, 0x401 /* TB_ENABLEBUTTON */, TB_UP, MAKELONG(d->dir[0] != 0, 0));
     if (d->ready) tell156(d, CDN_FOLDERCHANGE_);
