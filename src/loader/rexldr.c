@@ -2924,6 +2924,42 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* The keyboard layouts: Windows NT 3.1 lists them as values of Control\\Keyboard Layout ("00000409" = KBDUS.DLL),
+         * every later system as keys of Control\\Keyboard Layouts with "Layout File".  GTK 3 reads the tables of the keys
+         * from that file; without it no key means anything in its windows (QEMU 7.2).  Made from the system's own list. */
+        static const char lk[] = "SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts"; char ol[sizeof lk]; HKEY o, k, r; DWORD disp, i;
+        lstrcpyA(ol, lk); ol[sizeof lk - 2] = 0;                    /* (without the s) */
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, lk, 0, KEY_READ, &k) == ERROR_SUCCESS) RegCloseKey(k);
+        else if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, ol, 0, KEY_READ, &o) == ERROR_SUCCESS) {
+            if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, lk, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+                for (i = 0; ; i++) {
+                    char n[40], f[MAX_PATH], t[80]; DWORD cn = sizeof n, cf = sizeof f - 1, ty = 0, id = 0; int j; HKEY e;
+                    LONG rc = RegEnumValueA(o, i, n, &cn, NULL, &ty, (BYTE *)f, &cf);
+                    if (rc == ERROR_MORE_DATA) continue;
+                    if (rc != ERROR_SUCCESS) break;
+                    f[cf] = 0;
+                    for (j = 0; n[j]; j++) { int c = n[j] | 32; if (c >= '0' && c <= '9') c -= '0'; else if (c >= 'a' && c <= 'f') c -= 'a' - 10; else break; id = id << 4 | (DWORD)c; }
+                    if (n[j] || j != 8 || ty != REG_SZ || !f[0]) continue;
+                    if (LOWORD(id) == 0x0409) lstrcpyA(t, "US");
+                    else {                                          /* (NT 3.1 has no GetLocaleInfoA) */
+                        typedef int (WINAPI *LI)(LCID, LCTYPE, LPWSTR, int); LI li = (LI)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoW"); WCHAR w[40];
+                        if (!li || li(LOWORD(id), 0x1001 /* LOCALE_SENGLANGUAGE */, w, 40) <= 0 || !WideCharToMultiByte(CP_ACP, 0, w, -1, t, sizeof t, NULL, NULL)) lstrcpyA(t, n);
+                    }
+                    if (RegCreateKeyExA(k, n, 0, NULL, 0, KEY_WRITE, NULL, &e, &disp) == ERROR_SUCCESS) {
+                        RegSetValueExA(e, "Layout File", 0, REG_SZ, (const BYTE *)f, (DWORD)lstrlenA(f) + 1);
+                        RegSetValueExA(e, "Layout Text", 0, REG_SZ, (const BYTE *)t, (DWORD)lstrlenA(t) + 1); RegCloseKey(e);
+                    }
+                }
+                RegCloseKey(k);
+                if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, NULL, 0, KEY_WRITE, NULL, &r, &disp) == ERROR_SUCCESS) {
+                    DWORD one = 1;
+                    RegSetValueExA(r, "MadeKeyboardLayouts", 0, REG_DWORD, (const BYTE *)&one, sizeof one); RegCloseKey(r);
+                }
+            }
+            RegCloseKey(o);
+        }
+    }
+
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
