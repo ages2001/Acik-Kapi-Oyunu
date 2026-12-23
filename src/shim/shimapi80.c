@@ -659,12 +659,34 @@ static LONG owncap80(HWND h, UINT m)                         /* its style if so,
     if (!GetWindowRect(h, &r) || !ClientToScreen(h, &o)) return 0;
     return o.y - r.top < GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CYCAPTION) / 2 ? st : 0;
 }
+/* WM_NCPAINT with "all of it" (1): NT 3.1 draws the whole frame, title bar and
+ * all, over the client area of such a window (measured, src/test/captst.c;
+ * VS Code had the system's title bar for half a minute while it loaded).  It
+ * is given what lies outside the client area.  NULL: nothing to change; *none:
+ * there is nothing outside. */
+static HRGN ownframe80(HWND h, UINT m, WPARAM w, int *none)
+{
+    RECT r, c; POINT o; HRGN a, b; LONG st; int k;
+    *none = 0;
+    if (m != WM_NCPAINT || w != 1 || !nt3x80()) return NULL;
+    st = GetWindowLongA(h, GWL_STYLE);
+    if ((st & (WS_CAPTION | WS_VISIBLE | WS_CHILD | WS_MINIMIZE)) != (WS_CAPTION | WS_VISIBLE)) return NULL;
+    o.x = o.y = 0;
+    if (!GetWindowRect(h, &r) || !GetClientRect(h, &c) || !ClientToScreen(h, &o) || o.y - r.top >= GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CYCAPTION) / 2) return NULL;
+    OffsetRect(&c, o.x, o.y); a = CreateRectRgnIndirect(&r); b = CreateRectRgnIndirect(&c);
+    k = a && b ? CombineRgn(a, a, b, RGN_DIFF) : ERROR;
+    if (b) DeleteObject(b);
+    if (k == ERROR || k == NULLREGION) { if (a) DeleteObject(a); *none = k == NULLREGION; return NULL; }
+    return a;
+}
 REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r; LONG st;
+    LRESULT r; LONG st; HRGN fr; int none;
     if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 1, &r)) return r;
     if (on80 == 2) deftrace80(h, m, w, l);
     if (defmsg80(h, m, w, l, &r)) return r;
+    if ((fr = ownframe80(h, m, w, &none)) != NULL) { r = DefWindowProcW(h, m, (WPARAM)fr, l); DeleteObject(fr); return r; }
+    if (none) return 0;
     depth80++; if (on80 != 2) deftrace80(h, m, w, l);
     if ((st = owncap80(h, m)) != 0) SetWindowLongW(h, GWL_STYLE, st & ~WS_VISIBLE);
     r = DefWindowProcW(h, m, w, l);
@@ -674,9 +696,11 @@ REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 }
 REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r; LONG st;
+    LRESULT r; LONG st; HRGN fr; int none;
     if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 0, &r)) return r;
     if (defmsg80(h, m, w, l, &r)) return r;
+    if ((fr = ownframe80(h, m, w, &none)) != NULL) { r = DefWindowProcA(h, m, (WPARAM)fr, l); DeleteObject(fr); return r; }
+    if (none) return 0;
     if ((st = owncap80(h, m)) != 0) SetWindowLongA(h, GWL_STYLE, st & ~WS_VISIBLE);
     r = DefWindowProcA(h, m, w, l);
     if (st) SetWindowLongA(h, GWL_STYLE, GetWindowLongA(h, GWL_STYLE) | WS_VISIBLE);

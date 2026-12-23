@@ -101,6 +101,18 @@ int rexsh_nt_to_dos(const WCHAR *nt, WCHAR *drive, const WCHAR **rest);
 int rexsh_d9_path(HANDLE h, char *out, int cch); DWORD rexsh_final_mapped_a(HANDLE h, LPSTR buf, DWORD cch);
 const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap);                    /* shimapi90.c */
 BOOL WINAPI rex_GetVolumeNameForVolumeMountPointW(LPCWSTR p, LPWSTR out, DWORD n);
+/* A program that reads its own file gets the one from before REX prepared it,
+ * which lies in the folder _REX beside it (shimapi167.c): to the program it is
+ * the file it asked for.  Git's launcher takes the folder it is installed in
+ * from this name ("error launching git", NT 3.1). */
+static void norex228(WCHAR *p)
+{
+    int n = lstrlenW(p), k; static const WCHAR R[] = L"\\_REX";
+    for (k = n; k > 0 && p[k - 1] != '\\'; k--) ;
+    if (k < 7 || !p[k]) return;
+    for (n = 0; n < 5; n++) { WCHAR c = p[k - 6 + n]; if (c >= 'a' && c <= 'z') c = (WCHAR)(c - 32); if (c != R[n]) return; }
+    memmove(p + k - 5, p + k, (size_t)(lstrlenW(p + k) + 1) * sizeof(WCHAR));
+}
 /* the name into o (PL228 and some); its length, 0: an error is set */
 static int final228(HANDLE h, DWORD fl, WCHAR *o)
 {
@@ -111,13 +123,14 @@ static int final228(HANDLE h, DWORD fl, WCHAR *o)
     full = nt + PL228 * 2 + 64;
     if (nine228()) {
         if (!rexsh_d9_path(h, a, sizeof a) && !rexsh_final_mapped_a(h, a, sizeof a)) { free228(nt); return 0; }
-        MultiByteToWideChar(CP_ACP, 0, a, -1, full, PL228);
+        MultiByteToWideChar(CP_ACP, 0, a, -1, full, PL228); norex228(full);
         if (vol == 2) { free228(nt); return no228(ERROR_PATH_NOT_FOUND); }            /* (no device names there) */
     } else {
         if (!rexsh_ntname(h, nt, PL228 * 2)) {
             if (GetFileInformationByHandle(h, &bi)) SetLastError(ERROR_PATH_NOT_FOUND);
             free228(nt); return 0;
         }
+        norex228(nt);
         if (!rexsh_nt_to_dos(nt, &drive, &rest)) {                                    /* a server's file, or a device */
             if (vol != 2) { free228(nt); return no228(ERROR_PATH_NOT_FOUND); }
             lstrcpyW(o, nt); n = lstrlenW(o); free228(nt); return n;

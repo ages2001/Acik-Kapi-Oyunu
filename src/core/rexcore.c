@@ -663,6 +663,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         if (g_shim) {
             FARPROC s = sys_gpa(g_shim, name);
             if (s && c_name(name) && !c_home(mod)) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+            if (s && name[0] == 'C' && name[6] == 'S' && !rexl_ncmp(name, "CancelSynchronousIo")) { FARPROC u = p_GetProcAddress(g_shim, "RexSyncCancelUsed"); if (u) ((void (WINAPI *)(void))u)(); }      /* its reads of pipes are to be such that they can be ended (shimapi367.c) */
             if (s) return s;
         }
     }
@@ -2482,6 +2483,31 @@ static BOOL attr_before(const void *si, BOOL *inh, void **st)
     *st = NULL;
     return f ? f(si, inh, st) : TRUE;
 }
+/* A program that is to run in a pseudo console (shimapi369.c): everything is
+ * made ready here as for any other, only the last step - the system's
+ * CreateProcess - is the host's of that console.  Which one it is, is kept for
+ * the thread while its CreateProcess goes on. */
+static LONG g_ptytls = -1, g_ptybusy;
+static void *pty_of(const void *si)
+{
+    typedef void *(WINAPI *P)(const void *); P f;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    f = g_shim ? (P)p_GetProcAddress(g_shim, "RexPtyOf") : NULL;
+    return f ? f(si) : NULL;
+}
+static void pty_set(void *p)
+{
+    if (g_ptytls == -1 && p) { while (InterlockedExchange(&g_ptybusy, 1)) Sleep(0); if (g_ptytls == -1) g_ptytls = (LONG)TlsAlloc(); InterlockedExchange(&g_ptybusy, 0); }
+    if (g_ptytls != -1) { DWORD e = GetLastError(); TlsSetValue((DWORD)g_ptytls, p); SetLastError(e); }
+}
+static void *pty_now(void) { void *p; DWORD e; if (g_ptytls == -1) return NULL; e = GetLastError(); p = TlsGetValue((DWORD)g_ptytls); SetLastError(e); return p; }
+static BOOL pty_run(void *pty, const void *app, const void *cmd, int wide, DWORD flags, const void *env, const void *dir, const void *si, LPPROCESS_INFORMATION pi)
+{
+    typedef BOOL (WINAPI *P)(void *, const void *, const void *, int, DWORD, const void *, const void *, const void *, LPPROCESS_INFORMATION);
+    P f = (P)p_GetProcAddress(g_shim, "RexPtyRun");
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return f(pty, app, cmd, wide, flags, env, dir, si, pi);
+}
 static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
 {
     typedef BOOL (WINAPI *P)(void *, BOOL, LPPROCESS_INFORMATION, DWORD, DWORD *);
@@ -2491,29 +2517,25 @@ static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
     if (ok && pp) rexpp_note(pi, pp);                             /* NT 3.1: the parent it asked for */
     return ok;
 }
-/* CREATE_NO_WINDOW (Windows NT 4.0): a console program without its window.
- * NT 3.x, 95, 98 and ME do not know the flag, and a black window came up for
- * every tool a program with windows starts (measured: NetBeans and Ant on NT
- * 3.1, java.exe in front of the editor for as long as it ran).  There: a
- * console of its own whose window is hidden.  Programs with windows are left
- * alone, as the flag means it.  1: *FL and SI (a copy) are changed. */
-static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
-static int no_window(LPCSTR app, LPCSTR cmd, DWORD *fl, DWORD *sifl, WORD *show)
+/* CREATE_NO_WINDOW is Windows NT 4.0's.  Older systems do not look at it, and
+ * the console programs a window program starts to read their output came up in
+ * console windows on top of it (measured on NT 3.1: git.exe over Visual Studio
+ * Code; Windows 9x do not have the flag either).  They get a console of their
+ * own there, as with the flag, whose window is hidden.  A window program does
+ * not have it changed: "hidden" would be its own first window. */
+static int no_window(LPCSTR app, LPCSTR cmd, DWORD *flags)
 {
-    DWORD v = GetVersion(), n; char f[MAX_PATH]; BYTE b[0x40], h[96]; HANDLE x; int con = 0, k;
-    if (!(*fl & 0x08000000UL) || (*fl & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4)) return 0;
-    if (!child_exe_a(app, cmd, f)) return 0;
-    k = lstrlenA(f);
-    if (k > 4 && (!lstrcmpiA(f + k - 4, ".bat") || !lstrcmpiA(f + k - 4, ".cmd") || !lstrcmpiA(f + k - 4, ".com"))) con = 1;
-    else {
-        x = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-        if (x == INVALID_HANDLE_VALUE) return 0;
-        if (ReadFile(x, b, sizeof b, &n, NULL) && n == sizeof b && *(WORD *)b == 0x5A4D && SetFilePointer(x, *(LONG *)(b + 0x3C), NULL, FILE_BEGIN) != 0xFFFFFFFFUL &&
-            ReadFile(x, h, sizeof h, &n, NULL) && n == sizeof h && *(DWORD *)h == 0x4550) con = *(WORD *)(h + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_CUI;
-        CloseHandle(x);
+    char f[MAX_PATH]; BYTE b[0x100]; DWORD n = 0; LONG o; HANDLE h; int gui = 0;
+    if (!(*flags & 0x08000000UL) || !(nt3x() || (GetVersion() & 0x80000000UL))) return 0;
+    *flags &= ~0x08000000UL;
+    if (*flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) return 0;           /* (goes before it, as documented) */
+    if (child_exe_a(app, cmd, f) && (h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL)) != INVALID_HANDLE_VALUE) {
+        if (ReadFile(h, b, 0x40, &n, NULL) && n == 0x40 && *(WORD *)b == 0x5A4D && (o = *(LONG *)(b + 0x3C)) > 0 && SetFilePointer(h, o, NULL, FILE_BEGIN) == (DWORD)o &&
+            ReadFile(h, b, 0x60, &n, NULL) && n == 0x60) gui = *(WORD *)b == 0x454E || (*(DWORD *)b == 0x4550 && *(WORD *)(b + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_GUI);
+        CloseHandle(h);
     }
-    if (!con) return 0;
-    *fl = (*fl & ~0x08000000UL) | CREATE_NEW_CONSOLE; *sifl |= STARTF_USESHOWWINDOW; *show = SW_HIDE;
+    if (gui) return 0;
+    *flags |= CREATE_NEW_CONSOLE;
     return 1;
 }
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2522,12 +2544,13 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOA plain; STARTUPINFOA hid; void *st; BOOL ok;
-    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) { memcpy(&hid, si, sizeof hid); if (no_window(app, cmd, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid; }
+    STARTUPINFOA plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    pty = pty_of(si); if (pty) pty_set(pty);
     ok = cp_a(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
 static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2583,7 +2606,9 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
-        char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+        STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
+        if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+        ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
@@ -3276,17 +3301,13 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOW plain; STARTUPINFOW hid; void *st; BOOL ok;
-    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) {
-        char aa[MAX_PATH * 2], ac[2048]; aa[0] = ac[0] = 0;
-        if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, aa, sizeof aa, NULL, NULL);
-        if (cmd && !WideCharToMultiByte(CP_ACP, 0, cmd, -1, ac, sizeof ac, NULL, NULL)) ac[sizeof ac - 1] = 0;      /* (a longer line: its beginning names the program) */
-        memcpy(&hid, si, sizeof hid); if (no_window(app ? aa : NULL, cmd ? ac : NULL, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid;
-    }
+    STARTUPINFOW plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    pty = pty_of(si); if (pty) pty_set(pty);
     ok = cp_w(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
 /* NT 3.1's FAT: the long names in their short form (through the ANSI form).  A
@@ -3401,8 +3422,16 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
                 }
             }
             {
-                char *ea = env_nt31(env, &flags);
-                ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                void *pty = pty_now(); char *ea; STARTUPINFOW nsi; int nw = 0;
+                if (flags & 0x08000000UL) {
+                    char ca[MAX_PATH], cc[1024]; ca[0] = cc[0] = 0;
+                    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+                    if (cmd) cmd_head(cmd, cc, sizeof cc);
+                    nw = no_window(app ? ca : NULL, cc, &flags);
+                }
+                if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+                ea = env_nt31(env, &flags);
+                ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
             if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
@@ -4996,6 +5025,14 @@ HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T
  * reports success).  Firefox's JIT commits its code pages PAGE_EXECUTE_READ
  * and re-commits them PAGE_READWRITE before writing - an access violation
  * on NT 3.1.  On NT 3.x the protection is set explicitly afterwards. */
+/* PAGE_TARGETS_INVALID / PAGE_TARGETS_NO_UPDATE (40000000h, Windows 8.1): what
+ * Control Flow Guard is to think of new executable pages.  A system without it
+ * has nobody who asks, and refuses the whole call for the unknown flag - V8
+ * uses it when it is told Windows 10 (Node.js 18 on NT 3.1: "Fatal javascript
+ * OOM").  Only with executable memory, as there. */
+static DWORD ti_prot(DWORD p) { DWORD v = GetVersion(); return (p & 0x40000000UL) && (p & 0xF0) && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 3)) ? p & ~0x40000000UL : p; }
+BOOL WINAPI rexc_VirtualProtect(LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtect(a, n, ti_prot(prot), old); }
+BOOL WINAPI rexc_VirtualProtectEx(HANDLE h, LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtectEx(h, a, n, ti_prot(prot), old); }
 typedef LPVOID (WINAPI *REX_VA)(LPVOID, SIZE_T, DWORD, DWORD);
 LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
 {
@@ -5004,6 +5041,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
     DWORD v = GetVersion();
     if (!real) real = (REX_VA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "VirtualAlloc");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    prot = ti_prot(prot);
     r = real(a, n, type, prot);
     /* MEM_WRITE_WATCH ("which pages were written", Windows XP) and
      * MEM_TOP_DOWN: a system that does not know such a flag refuses the
@@ -6255,6 +6293,8 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "WideCharToMultiByte",     (FARPROC)rexc_WideCharToMultiByte },
     { "CreateThread",            (FARPROC)rexc_CreateThread },
     { "VirtualAlloc",            (FARPROC)rexc_VirtualAlloc },
+    { "VirtualProtect",          (FARPROC)rexc_VirtualProtect },
+    { "VirtualProtectEx",        (FARPROC)rexc_VirtualProtectEx },
     { "CreateWindowExW",         (FARPROC)rexc_CreateWindowExW },
     { "CreateWindowExA",         (FARPROC)rexc_CreateWindowExA },
     { "CreateRemoteThread",      (FARPROC)rexc_CreateRemoteThread },

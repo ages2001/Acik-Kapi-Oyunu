@@ -164,7 +164,7 @@ REXAPI LPVOID WINAPI rex_VirtualAllocEx(HANDLE p, LPVOID a, SIZE_T n, DWORD type
     if (h) return h(p, a, n, type, prot);
     if (v & 0x80000000UL) { if (p == GetCurrentProcess()) return VirtualAlloc(a, n, type, prot); SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     f = (PAV232)rexl_proc("NTDLL.DLL", "NtAllocateVirtualMemory"); if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-    GetSystemInfo(&si);
+    GetSystemInfo(&si); if ((prot & 0x40000000UL) && (prot & 0xF0)) prot &= ~0x40000000UL;       /* PAGE_TARGETS_INVALID: see REXCORE's VirtualAlloc */
     if (!n || (a && (ULONG_PTR)a < (ULONG_PTR)si.lpMinimumApplicationAddress)) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     st = f(p, &b, 0, &k, type, prot);
     if (st < 0 && (type & 0x00300000UL)) { b = a; k = n; st = f(p, &b, 0, &k, type & ~0x00300000UL, prot); }           /* MEM_WRITE_WATCH, MEM_TOP_DOWN: as REXCORE's VirtualAlloc */

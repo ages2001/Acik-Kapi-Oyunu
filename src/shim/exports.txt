@@ -5604,6 +5604,19 @@ SetWindowsHookExA                        rex_SetWindowsHookExA
 SetWindowsHookExW                        rex_SetWindowsHookExW
 UnhookWindowsHookEx                      rex_UnhookWindowsHookEx
 CallNextHookEx                           rex_CallNextHookEx
+# shimapi367.c: a thread that waits for a pipe can be called back
+RexSyncCancelUsed                        rex_RexSyncCancelUsed
+# shimapi194.c: pipe names as libuv writes them
+CallNamedPipeW                           rex_CallNamedPipeW
+# shimapi369.c: pseudo consoles (Windows 10)
+CreatePseudoConsole                      rex_CreatePseudoConsole
+ResizePseudoConsole                      rex_ResizePseudoConsole
+ClosePseudoConsole                       rex_ClosePseudoConsole
+ReleasePseudoConsole                     rex_ReleasePseudoConsole
+RexPtyOf                                 rex_RexPtyOf
+RexPtyRun                                rex_RexPtyRun
+# shimapi370.c: the end of a process on Windows NT 3.x
+ExitProcess                              rex_ExitProcess
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

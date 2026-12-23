@@ -1182,6 +1182,14 @@ static const char *const REX_SHIM_APIS[] = {
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
     /* batch 407: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them */
     "SetWindowsHookExA", "SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx",
+    /* batch 367: a thread that waits for a pipe can be called back */
+    "RexSyncCancelUsed",
+    /* batch 194: pipe names as libuv writes them */
+    "CallNamedPipeW",
+    /* batch 369: pseudo consoles (Windows 10) */
+    "CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "ReleasePseudoConsole", "RexPtyOf", "RexPtyRun",
+    /* batch 370: the end of a process on Windows NT 3.x */
+    "ExitProcess",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
