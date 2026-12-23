@@ -140,6 +140,7 @@ static int put_text(WCHAR *b, int n, int max, HS s)          /* without the mark
     UINT L, i; const WCHAR *w = hs_raw(s, &L);
     for (i = 0; i < L && n < max; i++) {
         WCHAR c = w[i]; if (c == 0x200E || c == 0x200F || (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069) || c == 0xFE0E || c == 0xFE0F) continue;
+        if (c >= 0xD83C && c <= 0xD83E) { if (i + 1 < L) i++; continue; }          /* small coloured pictures (emoji): no font of these systems has them */
         if (c == 0xD835 && i + 1 < L && w[i + 1] >= 0xDC00 && w[i + 1] < 0xDEA4) { int k = (w[++i] - 0xDC00) % 52; c = (WCHAR)(k < 26 ? 'A' + k : 'a' + k - 26); } else if (c == 0xD835 && i + 1 < L && w[i + 1] >= 0xDFCE && w[i + 1] <= 0xDFFF) c = (WCHAR)('0' + (w[++i] - 0xDFCE) % 10); else if (c == 0x2044) c = '/';
         b[n++] = c;
     }
@@ -456,12 +457,12 @@ static void dump(XE *e, int depth)                           /* REX_XTREE=1: the
 }
 void xw_layout(XW *w)
 {
-    WO *a; XE *pa[16]; int np, i; if (!w->root) { w->dirty = 0; return; }
+    WO *a; XE *pa[16]; int np, i; if (!w->root) { w->dirty = 0; return; } if (w->busy) { w->dirty = 1; return; } w->busy = 1;          /* (never one inside the other: what a handler changes comes with the next one) */
     xt_adapt(w); xt_sync(w->root, NULL);
     EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); xe_arrange(w->root, 0, 0, w->w, w->h); np = pop_all(w, pa); for (i = 0; i < np; i++) { if (!pa[i]->up || pa[i]->ctx == NULL) xt_sync(pa[i], pa[i]->up ? pa[i]->up->ctx : NULL); pop_place(w, pa[i]); } covers(w, w->root); LeaveCriticalSection(&w->cs);
     { static int tree = -1; char q[8]; if (tree < 0) tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
     told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
-    if (w->root) wrt_fire(w->root->o, "LayoutUpdated", NULL, NULL);
+    w->busy = 0; if (w->root) wrt_fire(w->root->o, "LayoutUpdated", NULL, NULL);
 }
 static void load(XE *e)
 {

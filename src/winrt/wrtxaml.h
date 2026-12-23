@@ -40,7 +40,7 @@ typedef struct XE {
     float ow, oh;                                            /* its size before (stamp: it has changed) */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
-typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs; } XW;       /* what a view has of XAML */
+typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown, busy; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs; } XW;       /* what a view has of XAML */
 XE  *xe_of(WO *o);                                           /* NULL: no UIElement */
 XE  *xe_from(void *p);                                       /* also behind the program's own class */
 XW  *xe_win(XE *e);                                          /* the window it is in; NULL */

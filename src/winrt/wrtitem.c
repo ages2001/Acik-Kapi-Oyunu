@@ -252,7 +252,7 @@ int it_click(XE *b)                                          /* a container has 
 }
 int it_key(XE *e, int vk)                                    /* arrows in a list, or in what has the focus there; 1: taken */
 {
-    XE *o = e->type == ET_ITEMS ? e : owner_of(e); IC *c; int i, n, side; if (!o || (c = (IC *)o->x_) == NULL || !c->n) return 0; side = is(o, WUC "Pivot") || is(o, WUC "FlipView");
+    XE *o = e->type == ET_ITEMS ? e : owner_of(e); IC *c; int i, n, side; if (!o || (c = (IC *)o->x_) == NULL || !c->n || (GetKeyState(VK_MENU) < 0 && vk == VK_F4)) return 0; side = is(o, WUC "Pivot") || is(o, WUC "FlipView");
     i = c->sel < 0 && e->type == ET_ITEM ? wrt_get_i(e->o, "*at", c->sel) : c->sel; n = (int)c->n;
     if ((vk == VK_RETURN || vk == VK_SPACE) && e->type == ET_ITEM) return it_click(e);
     if (is(o, WUC "ComboBox") && (vk == VK_RETURN || vk == VK_SPACE || vk == VK_F4)) { BYTE y = (BYTE)!wrt_get_i(o->o, "IsDropDownOpen", 0); wrt_put(o->o, "IsDropDownOpen", 'b', &y, 1); changed(o->o, "IsDropDownOpen"); return 1; }
