@@ -56,8 +56,8 @@
 #include "shimhost.h"
 #include "../common/rexlegacy.h"
 
-#define TH80 64                       /* bytes per thunk */
-#define AT80 47                       /* where the procedure's address is in it */
+#define TH80 128                      /* bytes per thunk */
+#define AT80 50                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -187,7 +187,8 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
-    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(34 - (i + 2)); i = 34; goto args; }       /* jmp to the arguments: nothing to change in the messages */
+    t[i++] = 0x53; t[i++] = 0x56; t[i++] = 0x57;     /* push ebx, esi, edi: a procedure that loses them (PowerPoint 2007: ebx at WM_SETCURSOR, then USER32 wrote its answer to 0) */
+    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(37 - (i + 2)); i = 37; goto args; }       /* jmp to the arguments: nothing to change in the messages */
     t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
     t[i++] = 0x74; t[i++] = 0x0E;                    /* je +14            */
@@ -200,7 +201,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
     t[i++] = 0x59;                                   /* pop ecx           */
-args:                                                /* (offset 34)       */
+args:                                                /* (offset 37)       */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
@@ -208,7 +209,8 @@ args:                                                /* (offset 34)       */
     t[i++] = 0xB8;                                   /* mov eax, proc     */
     *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset AT80)  */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
-    t[i++] = 0x8B; t[i++] = 0xE5;                    /* mov esp,ebp       */
+    t[i++] = 0x8D; t[i++] = 0x65; t[i++] = 0xF4;     /* lea esp,[ebp-0Ch] */
+    t[i++] = 0x5F; t[i++] = 0x5E; t[i++] = 0x5B;     /* pop edi, esi, ebx */
     t[i++] = 0x5D;                                   /* pop ebp           */
     t[i++] = 0xC2; t[i++] = 0x10; t[i++] = 0x00;     /* ret 16            */
     FlushInstructionCache(GetCurrentProcess(), t, TH80);
