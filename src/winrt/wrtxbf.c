@@ -28,7 +28,7 @@ static const char *propname(int n, const char **owner) { const DWORD *p; *owner 
 typedef struct { const BYTE *b; DWORD n; const DWORD *str; DWORD nstr, nns, nty, npr, nsec, *sat; const DWORD *ns, *ty, *pr, *sec; DWORD base; int own; } XB;        /* sat: where each string begins; base: where the streams begin */
 typedef struct PEND { struct PEND *next; void *dict; char key[120]; int sec; DWORD at; int busy; } PEND;     /* a resource that is not made yet */
 typedef struct { void *o; int coll; } FR;
-typedef struct { XTC c; XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; void *into, *page; } RUN;
+typedef struct { XTC c; XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; void *into, *page, *conn2, *bc[12]; int nbc; } RUN;
 #define U4(p) (*(const DWORD *)(p))
 #define U2(p) (*(const WORD *)(p))
 static int table(const BYTE *b, DWORD n, DWORD *at, int z, DWORD *cnt, const DWORD **t) { if (*at + 4 > n) return 0; *cnt = U4(b + *at); *at += 4; if (*cnt > 0x100000UL || *cnt * z > n - *at) return 0; *t = (const DWORD *)(b + *at); *at += *cnt * z; return 1; }
@@ -111,13 +111,15 @@ static void set(RUN *r, void *o, DWORD prop, const XV *v)
         if (!strcmp(c, WUX "Data.Binding") && strcmp(own, WUX "Setter")) { xt_bind(near_(r), o, own[0] ? own : NULL, n, b, r->c.tp); return; }              /* (a style's setter keeps the binding itself) */
         if (!strcmp(c, WUX "Data.RelativeSource") && strcmp(n, "RelativeSource")) return;
     }
+    if (v->k == XK_STR && !strcmp(n, "Property") && (b = wo_of(o)) != NULL && wrt_prop(b, "*tb")) { wrt_put_s(b, "*tbp", v->v.s); return; }        /* a property of the program's own: only its name is in the page */
     hr = xa_set(o, own[0] ? own : NULL, n, v);
     if (FAILED(hr)) { char m[300]; WO *w = wo_inner(o); wsprintfA(m, "%.120s of %.120s: %08lX", n, w && w->c ? NM(w->c->name) : "(the program's own class)", hr); wrt_once("a page sets what is not there:", m); }
 }
 static void *lookup(RUN *r, const char *key)                 /* {StaticResource key}; a reference */
 {
     int i; void *p = NULL; PEND *q; WO *o;
-    for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key);
+    for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL && (p = xa_look(o, key)) == NULL)
+        for (q = r->pend; q && !p; q = q->next) if (!q->busy && q->dict == r->s[i].o && !strcmp(q->key, key)) { extern void xb_pending(void *run, void *pend); xb_pending(r, q); if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key); break; }          /* the nearest dictionary first, also with what it has not made yet */
     if (p) return p;
     for (q = r->pend; q; q = q->next) if (!q->busy && !strcmp(q->key, key)) { extern void xb_pending(void *run, void *pend); xb_pending(r, q); for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key); if (!p && (o = wo_inner(q->dict)) != NULL) p = xa_look(o, key); if (p) return p; }
     return xa_resource(r->c.scope, key);
@@ -229,7 +231,14 @@ static void name(RUN *r, HS n)
 {
     void *o = top(r); WO *w; XV v; char b[120]; if (!o || !n) return;
     v.k = XK_STR; v.v.s = n; if ((w = wo_inner(o)) != NULL && xe_of(w)) xa_set(o, NULL, "Name", &v); else if (w) wrt_put_s(w, "Name", n);
-    hs_to_a(n, b, sizeof b); if (o != r->root && r->names) { void *q = w && w->outer ? NULL : o; if (q) wmap_put(r->names, &n, &q); }
+    hs_to_a(n, b, sizeof b); if (o != r->root && r->names) wmap_put(r->names, &n, &o);
+}
+static void joined(RUN *r, int id, void *o)               /* the page hears of an element with events or {x:Bind}; its bindings (GetBindingConnector) hear of all that follow */
+{
+    HRESULT hr = S_OK; void *b = NULL; int i;
+    if (r->conn) hr = ((HRESULT (WINAPI *)(void *, int, void *))VT(r->conn)[6])(r->conn, id, o); if (FAILED(hr)) wrt_log("IComponentConnector.Connect(%d): %08lX", id, hr);
+    if (r->conn2) { hr = ((HRESULT (WINAPI *)(void *, int, void *, void **))VT(r->conn2)[6])(r->conn2, id, o, &b); if (FAILED(hr)) wrt_log("IComponentConnector2.GetBindingConnector(%d): %08lX", id, hr); else if (b) { if (r->nbc < 12) r->bc[r->nbc++] = b; else RELEASE(b); } }
+    for (i = 0; i < r->nbc; i++) { hr = ((HRESULT (WINAPI *)(void *, int, void *))VT(r->bc[i])[6])(r->bc[i], id, o); if (FAILED(hr)) wrt_log("bindings of a page: Connect(%d): %08lX", id, hr); }
 }
 static void run(RUN *r, int sec, DWORD at, int how)
 {
@@ -248,7 +257,7 @@ static void run(RUN *r, int sec, DWORD at, int how)
         case 9: if (!r->skip && r->v) { WO *q = wo_inner(r->v); struct { HS name; int kind; } y; if (q && wrt_get(q, "TargetType", &y, 8)) { hs_to_a(y.name, own, 200); wsprintfA(n, "*style:%.200s", own); put_key(top(r), n, r->v); } } break;
         case 10: constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); put_key(top(r), n, r->v); } vfree(&v); break;
         case 11: hs_del(rs(&c)); break;                      /* x:Class: the object is there already */
-        case 12: constant(x, &c, &v); if (!r->skip && r->conn && top(r)) { HRESULT hr = ((HRESULT (WINAPI *)(void *, int, void *))VT(r->conn)[6])(r->conn, v.v.i, top(r)); if (FAILED(hr)) wrt_log("IComponentConnector.Connect(%d): %08lX", v.v.i, hr); } break;
+        case 12: constant(x, &c, &v); if (!r->skip && top(r)) joined(r, v.v.i, top(r)); break;
         case 13: constant(x, &c, &v); if (!r->skip && v.k == XK_STR) name(r, v.v.s); vfree(&v); break;
         case 14: constant(x, &c, &v); if (!r->skip && v.k == XK_STR && top(r)) uid(r, v.v.s); vfree(&v); break;
         case 15: runtime_data(r, &c); break;
@@ -278,13 +287,14 @@ static HRESULT go(XB *x, int sec, void *root, const XTC *tc, void *page, WO **na
 {
     RUN r; WO *w; memset(&r, 0, sizeof r); r.x = x; r.root = root; if (tc) r.c = *tc; r.page = page;
     r.names = wmap_new("String", "Object", 0);
-    if (root) { QI(root, wrt_iid(WUX "Markup.IComponentConnector"), &r.conn); if ((w = wo_inner(root)) != NULL && r.names) wrt_put_o(w, "*names", wo_def(r.names)); }
+    if (root || page) { QI(root ? root : page, wrt_iid(WUX "Markup.IComponentConnector"), &r.conn); QI(root ? root : page, wrt_iid(WUX "Markup.IComponentConnector2"), &r.conn2); }
+    if (root) { if ((w = wo_inner(root)) != NULL && r.names) wrt_put_o(w, "*names", wo_def(r.names)); }
     run(&r, sec, 0, 0);
     while (r.d > 0) pop(&r);
     while (r.pend) { PEND *p = r.pend; r.pend = p->next; wrt_free(p); }
     if (!root && r.v && r.names && (w = wo_inner(r.v)) != NULL && !wrt_prop(w, "*names")) wrt_put_o(w, "*names", wo_def(r.names));
     if (out) { *out = r.v; r.v = NULL; } value(&r, NULL);
-    if (names) *names = r.names; else wo_rel(r.names); if (r.conn) RELEASE(r.conn);
+    if (names) *names = r.names; else wo_rel(r.names); if (r.conn) RELEASE(r.conn); if (r.conn2) RELEASE(r.conn2); while (r.nbc > 0) { r.nbc--; RELEASE(r.bc[r.nbc]); }
     return r.hr;
 }
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out)

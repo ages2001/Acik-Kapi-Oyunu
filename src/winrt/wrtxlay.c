@@ -41,8 +41,10 @@ static int kind(XE *e)
 }
 static WO *text_of(void *p)                                  /* what stands for an object that is no element: its text */
 {
-    HS s = NULL; WO *o; double d; void *q = NULL; if (!p) return NULL;
+    HS s = NULL; WO *o; double d; void *q = NULL; WCHAR ch; BYTE yes; if (!p) return NULL;
     if (wrt_box_kind(p) == PT_STRING) wrt_unbox(p, PT_STRING, &s);
+    else if (wrt_box_kind(p) == PT_CHAR && wrt_unbox(p, PT_CHAR, &ch) > 0) s = hs_new(&ch, 1);
+    else if (wrt_box_kind(p) == PT_BOOL && wrt_unbox(p, PT_BOOL, &yes) > 0) s = hs_a(yes ? "True" : "False");
     else if (wrt_unbox(p, PT_F8, &d) > 0) { char b[40]; int i = (int)d; if ((double)i == d) wsprintfA(b, "%d", i); else wsprintfA(b, "%d.%02d", i, (int)(fabs(d - i) * 100)); s = hs_a(b); }
     else if (SUCCEEDED(QI(p, wrt_iid("Windows.Foundation.IStringable"), &q)) && q) { ((HRESULT (WINAPI *)(void *, HS *))VT(q)[6])(q, &s); RELEASE(q); }
     if ((o = wo_new(WUC "TextBlock")) != NULL) wrt_put_s(o, "Text", s);
