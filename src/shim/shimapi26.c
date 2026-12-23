@@ -878,10 +878,10 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
+    rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends - while the port it reports to is still known (VS Code waited for that for ever when it was closed) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
-    rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
     rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
