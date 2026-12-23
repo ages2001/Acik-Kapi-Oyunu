@@ -1169,6 +1169,8 @@ static const char *const REX_SHIM_APIS[] = {
     "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
     /* batch 423: shimapi423.c */
     "GetIntegratedDisplaySize",
+    /* batch 424: shimapi424.c */
+    "RoParseTypeName", "RoGetMetaDataFile", "RoResolveNamespace",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -69,6 +69,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
     /* the performance counter goes back now and then (shimapi197.c) */
     { "QueryPerformanceCounter", FX_OLDNT },
+    /* Windows 8's: an older Windows that has it is Wine, whose one gives the program's hook an address without its base (shimapi421.c) */
+    { "ResolveDelayLoadedAPI", FX_ALLNT }, { "DelayLoadFailureHook", FX_OLDNT },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
