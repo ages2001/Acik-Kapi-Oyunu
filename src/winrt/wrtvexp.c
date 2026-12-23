@@ -102,9 +102,14 @@ static int eval(WO *an, WO *me, float *v, int depth)
     for (i = 0; i < n; i++) t[i] = (char)w[i]; memset(&x, 0, sizeof x); memset(&r, 0, sizeof r); x.s = t; x.an = an; x.me = me; x.depth = depth; cond(&x, &r); sp(&x); if (*x.s) x.bad = 1;
     if (x.bad) { wrt_once("an expression that is not understood:", t); r.n = 0; } wrt_free(t); if (r.n) memcpy(v, r.v, r.n * 4); return r.n;
 }
-static int sample(WO *an, float t, float *v)                 /* the value between two key frames, on a straight line */
+static float ease(WO *f, float u)                            /* how far on between two key frames: 0 .. 1 */
 {
-    int n = wrt_get_i(an, "*kn", 0), i, k = 0; char b[20]; float a[5], c[5]; WP *p; int have = 0; for (i = 0; i < n; i++) { wsprintfA(b, "*kf.%d", i); if ((p = wrt_prop(an, b)) == NULL) break; memcpy(c, p->size > 16 ? p->v.p : (void *)&p->v, p->size); k = p->size / 4 - 1; if (c[0] >= t) { if (have && c[0] > a[0]) { float u = (t - a[0]) / (c[0] - a[0]); int j; for (j = 1; j <= k; j++) c[j] = a[j] + (c[j] - a[j]) * u; } memcpy(v, c + 1, k * 4); return k; } memcpy(a, c, sizeof a); have = 1; }
+    float p[2], q[2]; double lo = 0, hi = 1, s = u, x; int i; if (!f) return u; if (wo_is(f, WUV "StepEasingFunction")) return 0; if (!wrt_get(f, "ControlPoint1", p, 8) || !wrt_get(f, "ControlPoint2", q, 8)) return u;
+    for (i = 0; i < 24; i++) { s = (lo + hi) / 2; x = 3 * (1 - s) * (1 - s) * s * p[0] + 3 * (1 - s) * s * s * q[0] + s * s * s; if (x < u) lo = s; else hi = s; } return (float)(3 * (1 - s) * (1 - s) * s * p[1] + 3 * (1 - s) * s * s * q[1] + s * s * s);
+}
+static int sample(WO *an, float t, float *v)                 /* the value between two key frames */
+{
+    int n = wrt_get_i(an, "*kn", 0), i, k = 0; char b[20]; float a[5], c[5]; WP *p; int have = 0; for (i = 0; i < n; i++) { wsprintfA(b, "*kf.%d", i); if ((p = wrt_prop(an, b)) == NULL) break; memcpy(c, p->size > 16 ? p->v.p : (void *)&p->v, p->size); k = p->size / 4 - 1; if (c[0] >= t) { if (have && c[0] > a[0] && t < c[0]) { float u; int j; wsprintfA(b, "*ke.%d", i); u = ease(wo_of(wrt_get_o(an, b)), (t - a[0]) / (c[0] - a[0])); for (j = 1; j <= k; j++) c[j] = a[j] + (c[j] - a[j]) * u; } memcpy(v, c + 1, k * 4); return k; } memcpy(a, c, sizeof a); have = 1; }
     if (have) memcpy(v, a + 1, k * 4); return have ? k : 0;
 }
 static int plain(WP *p, const char *name, float *v)

@@ -376,7 +376,7 @@ static void wants(XE *e, float w, float h)
         if ((k = e->kid) != NULL) { if (e->type == ET_VIEWBOX) { xe_measure(k, INF, INF); e->z = zoom(e, w, h, k->dw, k->dh); e->uw = k->dw * e->z; e->uh = k->dh * e->z; return; } xe_measure(k, w - p[0] - p[2], h - p[1] - p[3]); e->uw = k->dw; e->uh = k->dh; }
         if (e->type == ET_CHECK || e->type == ET_RADIO) e->uh = MAXF(e->uh, 22);
         e->uw += p[0] + p[2]; e->uh += p[1] + p[3]; return;
-    case ET_SCROLL: if ((k = e->kid) != NULL) { XE *v = xe_viewer(e); xe_measure(k, xe_i(v, "HorizontalScrollMode", 1) && xe_i(v, "HorizontalScrollBarVisibility", 0) != 0 ? INF : w, xe_i(v, "VerticalScrollMode", 1) && xe_i(v, "VerticalScrollBarVisibility", 1) != 0 ? INF : h); e->uw = k->dw; e->uh = k->dh; } return;
+    case ET_SCROLL: if ((k = e->kid) != NULL) { XE *v = xe_viewer(e); if (v == e) { thick(e, "Padding", p); w -= p[0] + p[2]; h -= p[1] + p[3]; } else p[0] = p[1] = p[2] = p[3] = 0; xe_measure(k, xe_i(v, "HorizontalScrollMode", 1) && xe_i(v, "HorizontalScrollBarVisibility", 0) != 0 ? INF : w, xe_i(v, "VerticalScrollMode", 1) && xe_i(v, "VerticalScrollBarVisibility", 1) != 0 ? INF : h); e->uw = k->dw + p[0] + p[2]; e->uh = k->dh + p[1] + p[3]; } return;
     case ET_TEXT: dc = GetDC(NULL); lines(e, dc, w, 0, 0, 0, 0, &z); ReleaseDC(NULL, dc); thick(e, "Padding", p); e->uw = (float)z.cx + p[0] + p[2]; e->uh = (float)z.cy + p[1] + p[3]; return;
     case ET_BOX: font(e, &i); e->uw = 64; e->uh = (float)i + 12; return;
     case ET_IMAGE: { PICT *q = picture(e); float s = 1; int how = xe_i(e, "Stretch", 2); if (!q || !q->b) return; e->uw = (float)q->w; e->uh = (float)q->h; if (how == 0) return; if (w < INF && h < INF) s = how == 3 ? MAXF(w / q->w, h / q->h) : MINF(w / q->w, h / q->h); else if (w < INF) s = w / q->w; else if (h < INF) s = h / q->h; if (how == 1 && w < INF && h < INF) { e->uw = w; e->uh = h; } else { e->uw = q->w * s; e->uh = q->h * s; } return; }
@@ -419,7 +419,7 @@ static void inner(XE *e, float w, float h)                   /* its children get
     case ET_CANVAS: for (k = e->kid; k; k = k->next) xe_arrange(k, (float)xe_d(k, "Canvas.Left", 0), (float)xe_d(k, "Canvas.Top", 0), k->dw, k->dh); return;
     case ET_REL: for (k = e->kid; k; k = k->next) { int bo = xe_b(k, "RelativePanel.AlignBottomWithPanel", 0), ri = xe_b(k, "RelativePanel.AlignRightWithPanel", 0), le = xe_b(k, "RelativePanel.AlignLeftWithPanel", 0), to = xe_b(k, "RelativePanel.AlignTopWithPanel", 0); s = le && ri ? w : k->dw; t = bo && to ? h : k->dh; x = ri && !le ? w - s : xe_b(k, "RelativePanel.AlignHorizontalCenterWithPanel", 0) ? (w - s) / 2 : 0; y = bo && !to ? h - t : xe_b(k, "RelativePanel.AlignVerticalCenterWithPanel", 0) ? (h - t) / 2 : 0; xe_arrange(k, x, y, s, t); } return;
     case ET_PANEL: for (k = e->kid; k; k = k->next) xe_arrange(k, 0, 0, w, h); return;
-    case ET_SCROLL: if ((k = e->kid) == NULL) return; e->mx = MAXF(k->dw - w, 0); e->my = MAXF(k->dh - h, 0); if (e->sx > e->mx) e->sx = e->mx; if (e->sy > e->my) e->sy = e->my; xe_arrange(k, 0, 0, MAXF(w, k->dw), MAXF(h, k->dh)); return;
+    case ET_SCROLL: if ((k = e->kid) == NULL) return; if (xe_viewer(e) == e) thick(e, "Padding", p); else p[0] = p[1] = p[2] = p[3] = 0; w = MAXF(w - p[0] - p[2], 0); h = MAXF(h - p[1] - p[3], 0); e->mx = MAXF(k->dw - w, 0); e->my = MAXF(k->dh - h, 0); if (e->sx > e->mx) e->sx = e->mx; if (e->sy > e->my) e->sy = e->my; xe_arrange(k, p[0], p[1], MAXF(w, k->dw), MAXF(h, k->dh)); return;
     case ET_BORDER: case ET_PRESENT: case ET_CONTENT: case ET_BUTTON: case ET_CHECK: case ET_RADIO: case ET_TOGGLE: case ET_VIEWBOX:
         if ((k = e->kid) == NULL) return; if (e->type == ET_VIEWBOX) { e->z = zoom(e, w, h, k->dw, k->dh); xe_arrange(k, (w / e->z - k->dw) / 2, (h / e->z - k->dh) / 2, k->dw, k->dh); return; }
         thick(e, "Padding", p); thick(e, "BorderThickness", b);
@@ -628,7 +628,7 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     default: break;
     }
     if (e->swap && (ch = wrt_get_o(e->o, "*chain")) != NULL && picf()) picf()((IUnknown *)ch, dc, &r, NULL, NULL);
-    if (e->type == ET_SCROLL) { ox -= e->sx * g_z; oy -= e->sy * g_z; clip = SaveDC(dc); IntersectClipRect(dc, r.left, r.top, r.right, r.bottom); }
+    if (e->type == ET_SCROLL) { ox -= e->sx * g_z; oy -= e->sy * g_z; clip = SaveDC(dc); if (xe_viewer(e) == e) thick(e, "Padding", b); else b[0] = b[1] = b[2] = b[3] = 0; IntersectClipRect(dc, r.left + (int)(b[0] * g_z), r.top + (int)(b[1] * g_z), r.right - (int)(b[2] * g_z), r.bottom - (int)(b[3] * g_z)); }
     if (e->type == ET_VIEWBOX && e->z > 0 && e->kid) { float was = g_z; g_z *= e->z; draw(w, dc, e->kid, ox, oy, under); g_z = was; }
     else { XE *o[64]; int n = order(e, o), i; if (n) for (i = 0; i < n; i++) draw(w, dc, o[i], ox, oy, under); else for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); }
     vis_draw(e, dc, ox, oy, under, g_z, g_op);
