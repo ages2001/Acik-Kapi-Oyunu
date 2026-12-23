@@ -170,6 +170,20 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     return r;
 }
 
+/* An export of Windows 95 / 98 / ME that only says "not implemented".  KERNEL32, USER32, GDI32 and ADVAPI32: xor eax,eax / mov cl,n /
+ * jmp to a common end.  SHELL32, WINMM and the CryptoAPI: push 120 / call [SetLastError] / 0 or an error number / ret. */
+static int rexl_say120(const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p;
+    return p && c[0] == 0x6A && c[1] == 0x78 && c[2] == 0xFF && c[3] == 0x15 && ((c[8] == 0x33 && c[9] == 0xC0 && c[10] == 0xC2) || (c[8] == 0xB8 && c[13] == 0xC2));
+}
+static int rexl_stub9x(const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p;
+    if (!p || !(GetVersion() & 0x80000000UL)) return 0;
+    return (c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) || rexl_say120(p);
+}
+
 /* an export of Windows 9x's NTDLL that is nothing but a "ret" (RtlAllocateHeap ...; shimapi248.c): not the function */
 static int rexl_empty9x(const char *fn, const void *p)
 {

@@ -357,3 +357,35 @@ EnumICMProfilesW                 rexu_EnumICMProfilesW
 UpdateICMRegKeyW                 rexu_UpdateICMRegKeyW
 VerFindFileW                     rexu_VerFindFileW
 VerInstallFileW                  rexu_VerInstallFileW
+
+# sound, notification area, About box: *W there but empty on 9x (rexuni12.c)
+waveOutGetDevCapsW               rexu_waveOutGetDevCapsW
+waveInGetDevCapsW                rexu_waveInGetDevCapsW
+midiOutGetDevCapsW               rexu_midiOutGetDevCapsW
+midiInGetDevCapsW                rexu_midiInGetDevCapsW
+auxGetDevCapsW                   rexu_auxGetDevCapsW
+mixerGetDevCapsW                 rexu_mixerGetDevCapsW
+joyGetDevCapsW                   rexu_joyGetDevCapsW
+waveOutGetErrorTextW             rexu_waveOutGetErrorTextW
+waveInGetErrorTextW              rexu_waveInGetErrorTextW
+midiOutGetErrorTextW             rexu_midiOutGetErrorTextW
+midiInGetErrorTextW              rexu_midiInGetErrorTextW
+mciGetErrorStringW               rexu_mciGetErrorStringW
+PlaySoundW                       rexu_PlaySoundW
+sndPlaySoundW                    rexu_sndPlaySoundW
+mmioOpenW                        rexu_mmioOpenW
+mmioRenameW                      rexu_mmioRenameW
+mmioStringToFOURCCW              rexu_mmioStringToFOURCCW
+mmioInstallIOProcW               rexu_mmioInstallIOProcW
+mciSendStringW                   rexu_mciSendStringW
+mciGetDeviceIDW                  rexu_mciGetDeviceIDW
+mciGetDeviceIDFromElementIDW     rexu_mciGetDeviceIDFromElementIDW
+mciSendCommandW                  rexu_mciSendCommandW
+mixerGetLineInfoW                rexu_mixerGetLineInfoW
+mixerGetLineControlsW            rexu_mixerGetLineControlsW
+mixerGetControlDetailsW          rexu_mixerGetControlDetailsW
+ShellAboutW                      rexu_ShellAboutW
+Shell_NotifyIconW                rexu_Shell_NotifyIconW
+ExtractIconW                     rexu_ExtractIconW
+DoEnvironmentSubstW              rexu_DoEnvironmentSubstW
+GetCharWidth32W                  rexu_GetCharWidth32W

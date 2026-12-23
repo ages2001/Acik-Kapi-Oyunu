@@ -277,13 +277,13 @@ static int rexh_res(const char *fn)
 #define REXH_BULK ((void *)1)
 static int rexh_9x_stub(const char *fn, FARPROC p)
 {
-    const BYTE *c = (const BYTE *)p; int L;
+    int L;
     if (!p || !(GetVersion() & 0x80000000UL)) return 0;
     L = lstrlenA(fn);
     if (!L) return 0;
     if (rexl_empty9x(fn, p)) return 1;
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
-    return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
+    return rexl_stub9x(p);
 }
 /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as
  * stubs ("push 3 / push 78h / call [SetLastErrorEx]" and a failure value):

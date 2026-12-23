@@ -264,6 +264,11 @@ typedef struct {
     RX19_ENT e[32];
 } RX19_WIN;
 static const char g_prop19[] = "RexSubclass";
+/* Before Windows XP the chains here are REXSHIM's own.  The system's COMCTL32 of Windows 98, ME and 2000 (ordinals 410 - 413) and
+ * the one RetroExtender brings along (RXCOMCTL.DLL) both keep theirs in the window's property "CC32SubclassInfo", in different
+ * forms: a window both had a part in ended the program (Character Map of Windows XP on 98, when it was closed: the system's
+ * COMCTL32 read RXCOMCTL's record of the RichEdit field). */
+static int own19(void) { static int r = -1; DWORD v = GetVersion(); if (r < 0) r = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v))); return r; }
 
 static LRESULT call_orig19(RX19_WIN *s, HWND w, UINT m, WPARAM wp, LPARAM lp)
 {
@@ -296,9 +301,9 @@ static LRESULT CALLBACK master19(HWND w, UINT m, WPARAM wp, LPARAM lp)
 REXAPI BOOL WINAPI rex_SetWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id, DWORD_PTR ref)
 {
     typedef BOOL (WINAPI *P)(HWND, RX19_SUB, UINT_PTR, DWORD_PTR);
-    P h = (P)host19("COMCTL32.DLL", "SetWindowSubclass");
+    P h = own19() ? NULL : (P)host19("COMCTL32.DLL", "SetWindowSubclass");
     RX19_WIN *s; int i;
-    if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)410);
+    if (!h && !own19()) h = (P)host19("COMCTL32.DLL", (LPCSTR)410);
     if (h) return h(w, fn, id, ref);
     if (!w || !fn || !IsWindow(w)) return FALSE;
     s = (RX19_WIN *)GetPropA(w, g_prop19);
@@ -326,8 +331,11 @@ REXAPI BOOL WINAPI rex_GetWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id, DWORD
     HMODULE rx = GetModuleHandleA("RXCOMCTL.DLL"); DWORD_PTR none = 0;
     P h = rx ? (P)GetProcAddress(rx, (LPCSTR)411) : NULL;
     RX19_WIN *s; int i;
-    if (!h) h = (P)host19("COMCTL32.DLL", "GetWindowSubclass");
-    if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)411);
+    if (own19()) { if (h && h(w, fn, id, ref ? ref : &none)) return TRUE; h = NULL; }
+    else {
+        if (!h) h = (P)host19("COMCTL32.DLL", "GetWindowSubclass");
+        if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)411);
+    }
     if (h) return h(w, fn, id, ref ? ref : &none);
     s = (RX19_WIN *)GetPropA(w, g_prop19);
     if (s) for (i = 0; i < s->n; i++)
@@ -337,9 +345,9 @@ REXAPI BOOL WINAPI rex_GetWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id, DWORD
 REXAPI BOOL WINAPI rex_RemoveWindowSubclass(HWND w, RX19_SUB fn, UINT_PTR id)
 {
     typedef BOOL (WINAPI *P)(HWND, RX19_SUB, UINT_PTR);
-    P h = (P)host19("COMCTL32.DLL", "RemoveWindowSubclass");
+    P h = own19() ? NULL : (P)host19("COMCTL32.DLL", "RemoveWindowSubclass");
     RX19_WIN *s; int i;
-    if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)412);
+    if (!h && !own19()) h = (P)host19("COMCTL32.DLL", (LPCSTR)412);
     if (h) return h(w, fn, id);
     s = (RX19_WIN *)GetPropA(w, g_prop19);
     if (s) for (i = 0; i < s->n; i++)
@@ -357,9 +365,9 @@ LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX19_SEND send);
 REXAPI LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 {
     typedef LRESULT (WINAPI *P)(HWND, UINT, WPARAM, LPARAM);
-    P h = (P)host19("COMCTL32.DLL", "DefSubclassProc");
+    P h = own19() ? NULL : (P)host19("COMCTL32.DLL", "DefSubclassProc");
     RX19_WIN *s;
-    if (!h) h = (P)host19("COMCTL32.DLL", (LPCSTR)413);
+    if (!h && !own19()) h = (P)host19("COMCTL32.DLL", (LPCSTR)413);
     if (m == 0x0317 && rexsh_nt3x87())                  /* WM_PRINT on NT 3.x: shimapi87.c */
         return rexsh_print(w, (HDC)wp, (DWORD)lp, (RX19_SEND)rex_DefSubclassProc);
     if (h) return h(w, m, wp, lp);
