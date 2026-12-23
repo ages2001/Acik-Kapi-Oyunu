@@ -134,3 +134,27 @@ HRESULT rexsh_wrt_factory(PVOID name, PVOID *out)        /* REGDB_E_CLASSNOTREG:
     *out = NULL;
     return f ? f(name, out) : (HRESULT)0x80040154L;
 }
+
+/* ---- Direct3D 11 -------------------------------------------------------------------------------- */
+/* REXDX.DLL has it at feature level 9_3.  Packaged programs get it: they have
+ * nothing else.  Others only with REX_D3D11=1: a browser or a game that is
+ * told "no Direct3D 11" takes a way of its own that is quicker here. */
+FARPROC rexsh_dx11(const char *fn)                       /* NULL: not for this program */
+{
+    static HMODULE m; static int tried; char b[MAX_PATH]; int k;
+    if (!tried) {
+        tried = 1;
+        if (rexsh_package() || (GetEnvironmentVariableA("REX_D3D11", b, sizeof b) == 1 && b[0] == '1')) {
+            m = LoadLibraryA("REXDX.DLL");
+            if (!m && (k = (int)GetEnvironmentVariableA("REX_LDR", b, MAX_PATH - 16)) > 0 && k < MAX_PATH - 16) { while (k > 0 && b[k - 1] != '\\') k--; lstrcpyA(b + k, "REXDX.DLL"); if (k > 0 && GetFileAttributesA(b) != 0xFFFFFFFFUL) m = LoadLibraryA(b); }
+        }
+    }
+    return m ? GetProcAddress(m, fn) : NULL;
+}
+REXAPI HRESULT WINAPI rex_D3D11CreateDeviceAndSwapChain(PVOID a, int t, HMODULE s, UINT f, const void *fl, UINT n, UINT sdk, const void *sd, void **sc, void **dev, void *lvl, void **ctx)
+{
+    typedef HRESULT (WINAPI *P)(PVOID, int, HMODULE, UINT, const void *, UINT, UINT, const void *, void **, void **, void *, void **); P g = (P)rexsh_dx11("D3D11CreateDeviceAndSwapChain");
+    if (g) return g(a, t, s, f, fl, n, sdk, sd, sc, dev, lvl, ctx);
+    if (sc) *sc = NULL; if (dev) *dev = NULL; if (ctx) *ctx = NULL;
+    return (HRESULT)0x887A0004L;                         /* DXGI_ERROR_UNSUPPORTED */
+}

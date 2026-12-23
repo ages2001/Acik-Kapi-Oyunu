@@ -195,11 +195,15 @@ static void suspend(CVIEW *v)                                /* a program is tol
     for (t0 = GetTickCount(); g_defer > 0 && GetTickCount() - t0 < 5000; ) { if (MsgWaitForMultipleObjects(1, &g_susp, FALSE, 200, QS_ALLINPUT) != WAIT_OBJECT_0) while (one(v, 0)) ; else break; }
 }
 
+/* a swap chain of Direct3D 11 (REXDX.DLL, src/dx/dxgi.c) leaves this in the window's property "REX.Present": it paints its last picture again */
+typedef struct { DWORD size; void (__cdecl *paint)(void *ctx); void *ctx; } HOOKP;
+static UINT g_first;                                         /* its message that the first picture is there */
 static int under(HWND h, POINT p) { ClientToScreen(h, &p); return WindowFromPoint(p) == h; }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     CVIEW *v = wc_view(); WO *a; KST k; FSIZE s;
     if (!v || v->h != h) return DefWindowProcA(h, m, w, l);
+    if (m == g_first && m) { wc_drawn(v); return 0; }
     if (v->hook) { LRESULT r = 0; if (v->hook(v, m, w, l, &r)) return r; }
     switch (m) {
     case WM_ACTIVATE:
@@ -218,7 +222,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case WM_GETMINMAXINFO: { MINMAXINFO *i = (MINMAXINFO *)l; RECT r; if (v->full) break; r.left = r.top = 0; r.right = v->minw; r.bottom = v->minh; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); i->ptMinTrackSize.x = r.right - r.left; i->ptMinTrackSize.y = r.bottom - r.top; return 0; }
     case WM_ERASEBKGND: { RECT r; HBRUSH b; if (v->drawn) return 1; GetClientRect(h, &r); b = CreateSolidBrush(v->back); FillRect((HDC)w, &r, b); DeleteObject(b); return 1; }
-    case WM_PAINT: { PAINTSTRUCT p; HDC dc = BeginPaint(h, &p); if (v->paint) v->paint(v, dc, &p.rcPaint); else if (!v->drawn) wd_splash(v, dc); EndPaint(h, &p); return 0; }
+    case WM_PAINT: { PAINTSTRUCT p; HDC dc = BeginPaint(h, &p); HOOKP *k = (HOOKP *)GetPropA(h, "REX.Present"); if (v->paint) v->paint(v, dc, &p.rcPaint); else if (!v->drawn) wd_splash(v, dc); EndPaint(h, &p); if (!v->paint && k && v->drawn) k->paint(k->ctx); return 0; }
     case WM_KEYDOWN: case WM_KEYUP: case WM_SYSKEYDOWN: case WM_SYSKEYUP:
         if (accel(v, m, w, l)) return 0;
         if ((a = args("Windows.UI.Core.KeyEventArgs")) != NULL) {
@@ -341,7 +345,7 @@ CVIEW *wc_make(int is_main)
     if (!v) return NULL;
     if (g_tls == 0xFFFFFFFFUL) g_tls = TlsAlloc();
     if (!reg) {
-        reg = 1; memset(&c, 0, sizeof c); c.lpfnWndProc = proc; c.hInstance = wrt_inst; c.lpszClassName = "Windows.UI.Core.CoreWindow"; c.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS; RegisterClassA(&c);
+        reg = 1; g_first = RegisterWindowMessageA("RetroExtender.FirstPicture"); memset(&c, 0, sizeof c); c.lpfnWndProc = proc; c.hInstance = wrt_inst; c.lpszClassName = "Windows.UI.Core.CoreWindow"; c.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS; RegisterClassA(&c);
         c.lpfnWndProc = qproc; c.lpszClassName = "REXWRT.Tasks"; c.style = 0; RegisterClassA(&c);
     }
     v->tid = GetCurrentThreadId(); v->ismain = is_main; v->minw = 192; v->minh = 48; v->back = RGB(255, 255, 255); wd_colour(p->bg, &v->back);

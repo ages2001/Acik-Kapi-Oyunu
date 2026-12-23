@@ -1158,16 +1158,18 @@ REXAPI void WINAPI rex_FreeMibTable(PVOID p) { if (p) HeapFree(GetProcessHeap(),
 /* ======================================================================== */
 /*  d3d11 / dxgi / credui / propsys / WinRT / dwmapi / uxtheme / dbghelp    */
 /* ======================================================================== */
+FARPROC rexsh_dx11(const char *fn);                                          /* shimapi420.c: RetroExtender's Direct3D 11, for the programs that get it */
 REXAPI HRESULT WINAPI rex_D3D11CreateDevice(PVOID a, int t, HMODULE s, UINT f, const void *fl, UINT n,
                                             UINT sdk, void **dev, void *lvl, void **ctx)
 {
-    (void)a; (void)t; (void)s; (void)f; (void)fl; (void)n; (void)sdk; (void)lvl;
+    typedef HRESULT (WINAPI *P)(PVOID, int, HMODULE, UINT, const void *, UINT, UINT, void **, void *, void **); P g = (P)rexsh_dx11("D3D11CreateDevice");
+    if (g) return g(a, t, s, f, fl, n, sdk, dev, lvl, ctx);
     if (dev) *dev = NULL;
     if (ctx) *ctx = NULL;
     return RX_DXGI_UNSUPPORTED;
 }
-REXAPI HRESULT WINAPI rex_CreateDXGIFactory(REFIID r, void **f) { (void)r; if (f) *f = NULL; return RX_DXGI_UNSUPPORTED; }
-REXAPI HRESULT WINAPI rex_CreateDXGIFactory1(REFIID r, void **f) { (void)r; if (f) *f = NULL; return RX_DXGI_UNSUPPORTED; }
+REXAPI HRESULT WINAPI rex_CreateDXGIFactory(REFIID r, void **f) { typedef HRESULT (WINAPI *P)(REFIID, void **); P g = (P)rexsh_dx11("CreateDXGIFactory1"); if (g) return g(r, f); if (f) *f = NULL; return RX_DXGI_UNSUPPORTED; }
+REXAPI HRESULT WINAPI rex_CreateDXGIFactory1(REFIID r, void **f) { typedef HRESULT (WINAPI *P)(REFIID, void **); P g = (P)rexsh_dx11("CreateDXGIFactory1"); if (g) return g(r, f); if (f) *f = NULL; return RX_DXGI_UNSUPPORTED; }
 
 REXAPI DWORD WINAPI rex_CredUIPromptForWindowsCredentialsW(PVOID ui, DWORD err, ULONG *pkg, LPCVOID in,
                                                            ULONG cbin, LPVOID *out, ULONG *cbout,

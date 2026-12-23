@@ -441,7 +441,11 @@ build_uni() {
 build_dx() {
     [ "$REX_HAVE_WATCOM" = 1 ] || return 0
     echo "[*] REXDX  (dll)"
-    local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
+    # Direct3D 11's headers: mingw-w64's (Open Watcom has none), alone in a folder, without the rest of mingw's
+    local h; mkdir -p "$OBJ/dx11h"
+    for h in d3d11.h d3d11_1.h d3dcommon.h dxgi.h dxgi1_2.h dxgi1_3.h dxgitype.h dxgiformat.h dxgicommon.h d3d11sdklayers.h; do cmp -s "/usr/share/mingw-w64/include/$h" "$OBJ/dx11h/$h" || cp "/usr/share/mingw-w64/include/$h" "$OBJ/dx11h/$h" || fail "mingw-w64's $h is missing"; done
+    for h in d3d10_1.h d3d10misc.h d3d10shader.h d3d10effect.h d3d10_1shader.h; do [ -f "$OBJ/dx11h/$h" ] || : > "$OBJ/dx11h/$h"; done
+    local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx -Ibuild/obj/dx11h" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
     # the counting part of shaders 2.0 and 3.0: GCC, once with SSE2 and once for the FPU of a 486
     local sm="-O3 -ffreestanding -fno-asynchronous-unwind-tables -fno-ident -fno-math-errno -fno-trapping-math -fno-signed-zeros -fno-strict-aliasing -fno-builtin -Wall -Wno-unused -Wno-misleading-indentation"
     if [ ! -f "$OBJ/smsse.obj" ] || [ src/dx/sm/smcore.c -nt "$OBJ/smsse.obj" ] || [ src/dx/sm/smcore.h -nt "$OBJ/smsse.obj" ]; then
