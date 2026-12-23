@@ -331,7 +331,7 @@ static HRESULT WINAPI f_name(WF *t, HS *out)
     char b[300];
     if (!out) return E_POINTER;
     if (t->o->c) { *out = hs_a(NM(t->o->c->name)); return S_OK; }
-    if (t->o->nxi) { wm_ifname(t->o->xi[0], b, sizeof b); *out = hs_a(b); return S_OK; }
+    if (t->o->nxi) { wm_rtname(t->o->xi[t->o->nxi > 1 && t->o->xi[1]->kind == 3 && !strcmp(NM(t->o->xi[0]->name), "Windows.Foundation.IPropertyValue")], b, sizeof b); *out = hs_a(b); return S_OK; }            /* (a value in a box: IReference<T>) */
     *out = NULL;
     return S_OK;
 }

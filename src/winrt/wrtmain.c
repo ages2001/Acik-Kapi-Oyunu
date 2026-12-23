@@ -155,6 +155,20 @@ void wm_ifname(const MIF *i, char *b, int cb)
     if (n < cb - 1) b[n++] = '>';
     b[n] = 0;
 }
+/* the same as IInspectable::GetRuntimeClassName has it: "Windows.Foundation.IReference`1<Int32>",
+ * "...IMap`2<String, Windows.Foundation.Collections.IVector`1<Object>>".  .NET knows by it what is in a box. */
+void wm_rtname(const MIF *i, char *b, int cb)
+{
+    int k, n; const char *a;
+    if (i->kind != 3) { wm_ifname(i, b, cb); return; }
+    wrt_ncpy(b, NM(wm_if[i->def].name), cb); n = lstrlenA(b);
+    for (k = 0; k < i->na && n < cb - 8; k++) {
+        lstrcpyA(b + n, k ? ", " : "<"); n += k ? 2 : 1; a = wm_argname(i, k);
+        if (*a) wrt_ncpy(b + n, a, cb - n - 1); else { WT t = wm_argtype(i, k); if (wm_ty[t.type].num < wm_nif) wm_rtname(wm_if + wm_ty[t.type].num, b + n, cb - n - 1); else b[n] = 0; }
+        n += lstrlenA(b + n);
+    }
+    lstrcpyA(b + n, ">");
+}
 const MIF *wm_gen2(const char *def, const char *a, const char *b)
 {
     const MIF *d = wm_iface(def); int i, n;
