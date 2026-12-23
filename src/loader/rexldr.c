@@ -145,25 +145,26 @@ static char g_rset[96][40], g_rsrc[MAX_PATH]; static int g_nrset;
  * aspnet_regiis.exe) means a file the system's loader cannot find, so it is
  * looked up here, prepared and imported by its short name.
  * 1: sh (16 bytes) is that name. */
+static char g_83d[MAX_PATH], *g_83m;                    /* the list read last, and its folder */
 static int lfn83(const char *dir, const char *name, char *sh)
 {
-    static char ld[MAX_PATH]; static char *m; char f[MAX_PATH], *p; int b = 0, e = 0, i;
+    char f[MAX_PATH], *p; int b = 0, e = 0, i;
     while (name[b] && name[b] != '.') b++;
     if (name[b]) while (name[b + 1 + e] && name[b + 1 + e] != '.') e++;
     if (b <= 8 && e <= 3 && !(name[b] && name[b + 1 + e])) return 0;
-    if (!m || rex_stricmp(ld, dir)) {
+    if (!g_83m || rex_stricmp(g_83d, dir)) {
         HANDLE h; DWORD n, got = 0;
-        free(m); m = NULL;
+        free(g_83m); g_83m = NULL;
         rex_path_join(dir, "_REXLFN.TXT", f, MAX_PATH);
         h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
         if (h == INVALID_HANDLE_VALUE) return 0;
         n = GetFileSize(h, NULL);
-        if (n && n < 0x400000UL && (m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, m, n, &got, NULL); m[got] = 0; }
+        if (n && n < 0x400000UL && (g_83m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, g_83m, n, &got, NULL); g_83m[got] = 0; }
         CloseHandle(h);
-        if (!m) return 0;
-        rex_strlcpy(ld, dir, MAX_PATH);
+        if (!g_83m) return 0;
+        rex_strlcpy(g_83d, dir, MAX_PATH);
     }
-    for (p = m; *p; ) {
+    for (p = g_83m; *p; ) {
         char *t = p, *l; int k;
         while (*p && *p != '\n') p++;
         for (l = t; l < p && *l != '\t'; l++) ;
@@ -184,6 +185,46 @@ static int lfn83(const char *dir, const char *name, char *sh)
         if (*p) p++;
     }
     return 0;
+}
+/* A DLL some product put into the system folder under a long name (the C
+ * runtime of .NET 4, MSVCR100_CLR0400.dll, lies there as MSVCR1~1.DLL): what
+ * imports it gets a prepared copy beside it (prep_sysdll) under a name of its
+ * own - with the short one the loader would find the system folder's first -
+ * and _REXLFN.TXT there says which that is.  1: sys = its short name in the
+ * system folder, sh = the copy's name. */
+static void lfn83_none(void) { free(g_83m); g_83m = NULL; }
+static int sys83(const char *name, char *sys, char *sh)
+{
+    char s[MAX_PATH]; DWORD h = 2166136261UL; int i;
+    if (!GetSystemDirectoryA(s, MAX_PATH) || !lfn83(s, name, sys)) return 0;
+    for (i = 0; name[i]; i++) { char c = name[i]; if (c >= 'a' && c <= 'z') c -= 32; h = (h ^ (BYTE)c) * 16777619UL; }
+    wsprintfA(sh, "RX%06lX.DLL", (h ^ (h >> 24)) & 0xFFFFFFUL);
+    return 1;
+}
+static struct { char as[16], sys[16], name[64]; } g_sysl[24]; static int g_nsysl;      /* the ones imported by files prepared now */
+static void note83(const char *name, const char *sys, const char *as)
+{
+    int i;
+    for (i = 0; i < g_nsysl; i++) if (!rex_stricmp(g_sysl[i].as, as)) return;
+    if (i == 24) return;
+    rex_strlcpy(g_sysl[i].as, as, 16); rex_strlcpy(g_sysl[i].sys, sys, 16); rex_strlcpy(g_sysl[i].name, name, 64); g_nsysl++;
+}
+/* one more line in the folder's list of long names */
+static void add83(const char *dir, const char *sh, const char *name)
+{
+    char f[MAX_PATH], b[MAX_PATH + 24], have[16]; HANDLE h; DWORD n; int i;
+    if (lfn83(dir, name, have) && !rex_stricmp(have, sh)) return;
+    rex_path_join(dir, "_REXLFN.TXT", f, MAX_PATH);
+    for (i = 0; i < 100; i++) {
+        h = CreateFileA(f, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, NULL);
+        if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_SHARING_VIOLATION) break;
+        Sleep(50);
+    }
+    if (h == INVALID_HANDLE_VALUE) return;
+    n = SetFilePointer(h, 0, NULL, FILE_END);
+    wsprintfA(b, "%s%s\t%s\r\n", n && n != 0xFFFFFFFFUL ? "\r\n" : "", sh, name);
+    WriteFile(h, b, (DWORD)lstrlenA(b), &n, NULL); CloseHandle(h);
+    lfn83_none();
 }
 static const char *local_file(const char *dll, char *out)
 {
@@ -435,7 +476,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             }
         for (d = 0; d < g_nal && nr < 204; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
         {   /* the program's own DLLs with long names on an 8.3 drive: by their short names */
-            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q;
+            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q, ssn[16];
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
                 for (q = im; q && *q && nl < 24 && nr < 228; q += lstrlenA(q) + 1) {
@@ -447,7 +488,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (!rexl_strnicmp(q, "api-ms-", 7) || !rexl_strnicmp(q, "ext-ms-", 7)) continue;
                     for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
                     if (f < nl) continue;
-                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl]))) {
+                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl])) || (!w && sys83(q, ssn, sh[nl]) && (note83(q, ssn, sh[nl]), 1))) {      /* (a delay-loaded one goes through REXCORE) */
                         rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
                         ldr_trace("REXLDR: import by its short name", q, 0, 0);
                     }
@@ -1624,7 +1665,7 @@ static int dep_on_path(const char *instdir, const char *name, char *out)
     }
     return 0;
 }
-static int prep_sysdll(const char *instdir, const char *dir, const char *name, rex_tier_t tier, int is9x);
+static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x);
 static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
 {
@@ -1640,8 +1681,13 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             rex_path_join(g_pdir, q, dep, MAX_PATH);
             if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(g_pdir, q, sh)) rex_path_join(g_pdir, sh, dep, MAX_PATH);
         }
+        for (i = 0; i < g_nsysl; i++) if (!rex_stricmp(q, g_sysl[i].as)) break;      /* the system folder's, with a long name (see sys83) */
+        if (i < g_nsysl) {
+            if (rex_stricmp(dir, instdir) && prep_sysdll(instdir, dir, g_sysl[i].sys, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0)) add83(dir, q, g_sysl[i].name);
+            continue;
+        }
         if (rex_stricmp(dir, instdir) && (GetFileAttributesA(dep) == 0xFFFFFFFF || has_rex_section(dep)) && foreign_sysdll(q)) {
-            prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
+            prep_sysdll(instdir, dir, q, NULL, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
@@ -1657,13 +1703,14 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
 /* A DLL of the system folder that is not Windows' own (its subsystem version
  * is higher than the system's: some product's installer put it there): a copy
  * prepared for this system goes beside the program that imports it - the
- * loader looks there first - with the runtime it needs.  1: it is there. */
-static int prep_sysdll(const char *instdir, const char *dir, const char *name, rex_tier_t tier, int is9x)
+ * loader looks there first - with the runtime it needs.  as: the copy's name,
+ * NULL = the same.  1: it is there. */
+static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x)
 {
     char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
     if (!GetSystemDirectoryA(sd, MAX_PATH)) return 0;
     rex_path_join(sd, name, s, MAX_PATH);
-    rex_path_join(dir, name, d, MAX_PATH);
+    rex_path_join(dir, as ? as : name, d, MAX_PATH);
     if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
     if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) {
         if (has_rex_section(d)) deploy_rex(instdir, dir, is9x);        /* (REX's own DLLs beside it follow every update: a .NET program has nothing else to renew) */
@@ -1672,7 +1719,10 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, s); deploy_vcrt(instdir, dir, s, 0); }
     rc = patch_one(s, d, g_prep_ini, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
     ldr_trace("REXLDR: prepared copy of a DLL of the system folder", d, (DWORD)rc, 0);
-    if (rc != REXPE_OK) { DeleteFileA(d); return 0; }          /* nothing this system lacks: its own is used */
+    if (rc != REXPE_OK) {                                      /* nothing this system lacks: its own is used */
+        DeleteFileA(d);
+        return as ? CopyFileA(s, d, FALSE) != 0 : 0;
+    }
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
             SYSTEMTIME st; FILETIME ft;
@@ -1744,7 +1794,7 @@ static int foreign_sysdll(const char *name)
  * later in every one; NT 3.x starts only its own and older). */
 static int prep_mscoree(const char *instdir, const char *dir, rex_tier_t tier, int is9x)
 {
-    int r = prep_sysdll(instdir, dir, "MSCOREE.DLL", tier, is9x);
+    int r = prep_sysdll(instdir, dir, "MSCOREE.DLL", NULL, tier, is9x);
     if (!r) ldr_trace("REXLDR: .NET program, no MSCOREE.DLL prepared", dir, 0, 0);
     return r;
 }
