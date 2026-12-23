@@ -37,6 +37,7 @@ static FARPROC host56(const char *dll, const char *fn)
     return f;
 }
 #define NOPKG56 15700L                                 /* APPMODEL_ERROR_NO_PACKAGE */
+const void *rexsh_package(void);
 LONG rexsh_pkg_text(int what, UINT32 *len, PWSTR out); LONG rexsh_pkg_id(UINT32 *len, BYTE *buf);          /* shimapi420.c: this program's package */
 static int me56(HANDLE p) { return p == GetCurrentProcess(); }
 
@@ -63,7 +64,7 @@ REXAPI LONG WINAPI rex_GetPackageFullName(HANDLE proc, UINT32 *len, PWSTR name)
 REXAPI LONG WINAPI rex_GetCurrentPackageFullName(UINT32 *len, PWSTR name)
 {
     typedef LONG (WINAPI *P)(UINT32 *, PWSTR);
-    P h = (P)host56("KERNEL32.DLL", "GetCurrentPackageFullName");
+    P h = rexsh_package() ? NULL : (P)host56("KERNEL32.DLL", "GetCurrentPackageFullName");
     if (h) return h(len, name);
     if (!len) return ERROR_INVALID_PARAMETER;
     return rexsh_pkg_text(0, len, name);
@@ -71,7 +72,7 @@ REXAPI LONG WINAPI rex_GetCurrentPackageFullName(UINT32 *len, PWSTR name)
 REXAPI LONG WINAPI rex_GetCurrentPackageFamilyName(UINT32 *len, PWSTR name)
 {
     typedef LONG (WINAPI *P)(UINT32 *, PWSTR);
-    P h = (P)host56("KERNEL32.DLL", "GetCurrentPackageFamilyName");
+    P h = rexsh_package() ? NULL : (P)host56("KERNEL32.DLL", "GetCurrentPackageFamilyName");
     if (h) return h(len, name);
     if (!len) return ERROR_INVALID_PARAMETER;
     return rexsh_pkg_text(1, len, name);
@@ -79,7 +80,7 @@ REXAPI LONG WINAPI rex_GetCurrentPackageFamilyName(UINT32 *len, PWSTR name)
 REXAPI LONG WINAPI rex_GetCurrentPackageId(UINT32 *len, BYTE *buf)
 {
     typedef LONG (WINAPI *P)(UINT32 *, BYTE *);
-    P h = (P)host56("KERNEL32.DLL", "GetCurrentPackageId");
+    P h = rexsh_package() ? NULL : (P)host56("KERNEL32.DLL", "GetCurrentPackageId");
     if (h) return h(len, buf);
     if (!len) return ERROR_INVALID_PARAMETER;
     return rexsh_pkg_id(len, buf);
@@ -87,7 +88,7 @@ REXAPI LONG WINAPI rex_GetCurrentPackageId(UINT32 *len, BYTE *buf)
 REXAPI LONG WINAPI rex_GetCurrentApplicationUserModelId(UINT32 *len, PWSTR id)
 {
     typedef LONG (WINAPI *P)(UINT32 *, PWSTR);
-    P h = (P)host56("KERNEL32.DLL", "GetCurrentApplicationUserModelId");
+    P h = rexsh_package() ? NULL : (P)host56("KERNEL32.DLL", "GetCurrentApplicationUserModelId");
     if (h) return h(len, id);
     if (!len) return ERROR_INVALID_PARAMETER;
     return rexsh_pkg_text(2, len, id);

@@ -82,6 +82,40 @@ LONG rexsh_pkg_info(UINT32 fl, UINT32 *len, BYTE *buf, UINT32 *count)
     return ERROR_SUCCESS;
 }
 
+/* ---- names of packages, taken apart and put together (none of these systems has the functions) --------------------- */
+static int len420(PCWSTR s) { int n = 0; while (s && s[n]) n++; return n; }
+static int family420(PCWSTR s, int n)                    /* "Name_publisherid": where the '_' is, 0: it is no such name */
+{ int i, k = 0; for (i = 0; i < n; i++) { if (s[i] == '_') { if (k) return 0; k = i; } else if (!((s[i] >= '0' && s[i] <= '9') || ((s[i] | 32) >= 'a' && (s[i] | 32) <= 'z') || s[i] == '.' || s[i] == '-')) return 0; } return k >= 3 && k <= 50 && n - k - 1 == 13 ? k : 0; }
+static LONG give420(PCWSTR s, int n, UINT32 *len, PWSTR out) { UINT32 have = *len; *len = (UINT32)n + 1; if (have < (UINT32)n + 1 || !out) return ERROR_INSUFFICIENT_BUFFER; memcpy(out, s, n * sizeof(WCHAR)); out[n] = 0; return ERROR_SUCCESS; }
+static int bang420(PCWSTR s) { int i, n = len420(s); for (i = 0; i < n && s[i] != '!'; i++) ; return i < n && n - i - 1 >= 1 && n - i - 1 <= 64 && family420(s, i) ? i : 0; }
+LONG WINAPI rex_ParseApplicationUserModelId(PCWSTR id, UINT32 *fn, PWSTR fam, UINT32 *an, PWSTR app)
+{
+    int k; LONG a, b; if (!id || !fn || !an || (*fn && !fam) || (*an && !app) || (k = bang420(id)) == 0) return ERROR_INVALID_PARAMETER;
+    a = give420(id, k, fn, fam); b = give420(id + k + 1, len420(id + k + 1), an, app); return a ? a : b;
+}
+LONG WINAPI rex_FormatApplicationUserModelId(PCWSTR fam, PCWSTR app, UINT32 *n, PWSTR out)
+{
+    int a = len420(fam), b = len420(app); UINT32 have; if (!fam || !app || !n || (*n && !out) || !family420(fam, a) || !b || b > 64) return ERROR_INVALID_PARAMETER;
+    have = *n; *n = (UINT32)(a + b + 2); if (have < *n) return ERROR_INSUFFICIENT_BUFFER; memcpy(out, fam, a * sizeof(WCHAR)); out[a] = '!'; memcpy(out + a + 1, app, (b + 1) * sizeof(WCHAR)); return ERROR_SUCCESS;
+}
+LONG WINAPI rex_VerifyApplicationUserModelId(PCWSTR id) { return id && bang420(id) ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER; }
+LONG WINAPI rex_VerifyPackageFamilyName(PCWSTR f) { return f && family420(f, len420(f)) ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER; }
+LONG WINAPI rex_PackageNameAndPublisherIdFromFamilyName(PCWSTR f, UINT32 *nn, PWSTR name, UINT32 *pn, PWSTR pub)
+{
+    int k; LONG a, b; if (!f || !nn || !pn || (*nn && !name) || (*pn && !pub) || (k = family420(f, len420(f))) == 0) return ERROR_INVALID_PARAMETER;
+    a = give420(f, k, nn, name); b = give420(f + k + 1, 13, pn, pub); return a ? a : b;
+}
+static int id2text420(const PID420 *p, int full, WCHAR *out)          /* out: 400; the length, 0: the ID is not complete */
+{
+    char a[260], b[20], t[60]; WCHAR w[20]; int n = len420(p->name), i; PCWSTR pub = p->pubid; if (!n || n > 50) return 0;
+    if (!pub) { if (!p->publisher || !WideCharToMultiByte(CP_ACP, 0, p->publisher, -1, a, 256, NULL, NULL)) return 0; rexa_pubid(a, b); MultiByteToWideChar(CP_ACP, 0, b, -1, w, 20); pub = w; } if (len420(pub) != 13) return 0;
+    memcpy(out, p->name, n * sizeof(WCHAR));
+    if (full) { wsprintfA(t, "_%u.%u.%u.%u_%s_", p->ver[3], p->ver[2], p->ver[1], p->ver[0], (LPSTR)(p->arch == 0 ? "x86" : p->arch == 9 ? "x64" : p->arch == 5 ? "arm" : p->arch == 12 ? "arm64" : "neutral")); for (i = 0; t[i]; i++) out[n++] = (WCHAR)t[i]; for (i = 0; p->resid && p->resid[i] && i < 30; i++) out[n++] = p->resid[i]; }
+    out[n++] = '_'; memcpy(out + n, pub, 13 * sizeof(WCHAR)); n += 13; out[n] = 0; return n;
+}
+LONG WINAPI rex_PackageFullNameFromId(const void *id, UINT32 *n, PWSTR out) { WCHAR w[400]; int k; if (!id || !n || (*n && !out) || (k = id2text420((const PID420 *)id, 1, w)) == 0) return ERROR_INVALID_PARAMETER; return give420(w, k, n, out); }
+LONG WINAPI rex_PackageFamilyNameFromId(const void *id, UINT32 *n, PWSTR out) { WCHAR w[400]; int k; if (!id || !n || (*n && !out) || (k = id2text420((const PID420 *)id, 0, w)) == 0) return ERROR_INVALID_PARAMETER; return give420(w, k, n, out); }
+
 /* ---- the classes a package brings along ------------------------------------------------- */
 static char *read420(const char *f, DWORD *n)
 {

@@ -250,6 +250,9 @@ static HRESULT WINAPI ks_get(WKS *t, void **out)
     wrt_unlock(); *out = w;
     return w ? S_OK : E_OUTOFMEMORY;
 }
+void *wo_weak(WO *o) { WKS s; void *w = NULL; s.v = NULL; s.o = o; ks_get(&s, &w); return w; }                        /* for ourselves; ended by wo_weak_end */
+WO *wo_weak_get(void *k) { WKR *t = (WKR *)k; WO *o; if (!t) return NULL; wrt_lock(); o = t->o; if (o && o->ref > 0 && o->ref < 0x40000000) rexl_add(&o->ref, 1); else o = NULL; wrt_unlock(); if (o) { wo_ref(o); drop(o); } return o; }          /* with a reference (of the program's object around it, if there is one); NULL: it is gone */
+void wo_weak_end(void *k) { if (k) k_rel((WKR *)k); }
 static void *const V_WKS[] = { (void *)ks_qi, (void *)ks_add, (void *)ks_rel, (void *)ks_get };
 
 /* ---- interfaces that are not in the tables --------------------------------------------------------- */

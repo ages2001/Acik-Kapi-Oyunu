@@ -51,6 +51,9 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
     { "CoInitializeEx", FX_NT31 }, { "CoInitialize", FX_NT31 }, { "CoUninitialize", FX_NT31 }, { "OleInitialize", FX_NT31 }, { "OleUninitialize", FX_NT31 },
     /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
+    { "GetCurrentPackageFullName", FX_ALLNT }, { "GetCurrentPackageFamilyName", FX_ALLNT }, { "GetCurrentPackageId", FX_ALLNT }, { "GetCurrentPackageInfo", FX_ALLNT }, { "GetCurrentApplicationUserModelId", FX_ALLNT },
+    { "ParseApplicationUserModelId", FX_ALLNT }, { "FormatApplicationUserModelId", FX_ALLNT }, { "VerifyApplicationUserModelId", FX_ALLNT }, { "VerifyPackageFamilyName", FX_ALLNT },
+    { "PackageNameAndPublisherIdFromFamilyName", FX_ALLNT }, { "PackageFullNameFromId", FX_ALLNT }, { "PackageFamilyNameFromId", FX_ALLNT },      /* (only a test bench has some of these, as a stop) */
     { "SearchPathW", FX_ALLNT }, { "SearchPathA", FX_ALLNT },
     /* names too long, buffers too small (shimapi212.c) */
     { "AddAtomA", FX_NT31 | FX_NT35 }, { "AddAtomW", FX_NT31 | FX_NT35 }, { "FindAtomA", FX_NT31 | FX_NT35 }, { "FindAtomW", FX_NT31 | FX_NT35 },

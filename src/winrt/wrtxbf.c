@@ -28,7 +28,7 @@ static const char *propname(int n, const char **owner) { const DWORD *p; *owner 
 typedef struct { const BYTE *b; DWORD n; const DWORD *str; DWORD nstr, nns, nty, npr, nsec, *sat; const DWORD *ns, *ty, *pr, *sec, *xns; DWORD nxns; DWORD base; int own; } XB;        /* sat: where each string begins; base: where the streams begin */
 typedef struct PEND { struct PEND *next; void *dict; char key[120]; int sec; DWORD at; int busy; } PEND;     /* a resource that is not made yet */
 typedef struct { void *o; int coll; } FR;
-typedef struct { XTC c; XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; void *into, *page, *conn2, *bc[12]; int nbc; } RUN;
+typedef struct RUN_ { XTC c; XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; void *into, *page, *conn2, *bc[12]; int nbc; struct RUN_ *prev; } RUN;
 #define U4(p) (*(const DWORD *)(p))
 #define U2(p) (*(const WORD *)(p))
 static int table(const BYTE *b, DWORD n, DWORD *at, int z, DWORD *cnt, const DWORD **t) { if (*at + 4 > n) return 0; *cnt = U4(b + *at); *at += 4; if (*cnt > 0x100000UL || *cnt * z > n - *at) return 0; *t = (const DWORD *)(b + *at); *at += *cnt * z; return 1; }
@@ -48,8 +48,9 @@ static XB *open_xb(const BYTE *b, DWORD n)
 bad: wrt_free(x->sat); wrt_free(x); return NULL;
 }
 static void close_xb(XB *x) { if (x->own) return; wrt_free(x->sat); wrt_free(x); }
+static XB *g_kept[48]; static int g_nkept;                   /* the same page again (a dictionary several controls name): no second copy */
 static void keep_xb(XB *x)                                   /* a template needs it as long as the program runs */
-{ BYTE *c; DWORD off; if (x->own || (c = (BYTE *)wrt_alloc(x->n)) == NULL) return; memcpy(c, x->b, x->n); off = (DWORD)(c - x->b); x->ns = (const DWORD *)((DWORD)x->ns + off); x->ty = (const DWORD *)((DWORD)x->ty + off); x->pr = (const DWORD *)((DWORD)x->pr + off); x->sec = (const DWORD *)((DWORD)x->sec + off); x->b = c; x->own = 1; }
+{ BYTE *c; DWORD off; if (x->own || (c = (BYTE *)wrt_alloc(x->n)) == NULL) return; memcpy(c, x->b, x->n); off = (DWORD)(c - x->b); x->ns = (const DWORD *)((DWORD)x->ns + off); x->ty = (const DWORD *)((DWORD)x->ty + off); x->pr = (const DWORD *)((DWORD)x->pr + off); x->sec = (const DWORD *)((DWORD)x->sec + off); x->xns = (const DWORD *)((DWORD)x->xns + off); x->b = c; x->own = 1; if (g_nkept < 48) g_kept[g_nkept++] = x; }
 static HS str(XB *x, DWORD i) { return i < x->nstr ? hs_new((const WCHAR *)(x->b + x->sat[i] + 4), (int)U4(x->b + x->sat[i])) : NULL; }
 static void stra(XB *x, DWORD i, char *b, int cb) { HS h = str(x, i); hs_to_a(h, b, cb); hs_del(h); }
 static void tyname1(XB *x, DWORD id, char *b);
@@ -189,18 +190,62 @@ void xb_pending(void *rr, void *pp)
     RUN *r = (RUN *)rr; PEND *q = (PEND *)pp; void *keepv = r->v; r->v = NULL; q->busy = 1;
     ADDREF(q->dict); push(r, q->dict); run(r, q->sec, q->at, 1); if (r->v) put_key(q->dict, q->key, r->v); value(r, NULL); if (r->d > 0) { r->d--; RELEASE(q->dict); } r->v = keepv;
 }
+/* Most of what a dictionary has is never asked for (a theme has 2000 brushes and styles, for light, dark and high contrast): a value is
+ * made when somebody wants it, as Windows does it.  The objects it lay in while the page was read are remembered without keeping them. */
+typedef struct { DWORD h, at; int sec; WORD str; short next; BYTE state, style; } LZE;          /* state: 0 waits, 1 is being made, 2 done */
+typedef struct { XB *x; WO *dict; int *quiet; LZE *e; int n, cap; short head[256]; void *ch[24]; int nch; void *page; } LAZY;
+static RUN *g_run;                                          /* the pages that are being read (the thread of the window; the last one first) */
+static DWORD hashw(const WCHAR *w, DWORD n, int style) { DWORD h = style ? 77 : 5381; while (n--) h = h * 33 + *w++; return h; }
+static const WCHAR *strw(XB *x, DWORD i, DWORD *n) { if (i >= x->nstr) { *n = 0; return L""; } *n = U4(x->b + x->sat[i]); return (const WCHAR *)(x->b + x->sat[i] + 4); }
+static void lz_add(LAZY *z, WORD st, int sec, DWORD at, int style)
+{
+    LZE *e; DWORD n; const WCHAR *w; if (z->n >= z->cap) { LZE *q = (LZE *)wrt_alloc((z->cap + 256) * sizeof *q); if (!q) return; if (z->n) memcpy(q, z->e, z->n * sizeof *q); wrt_free(z->e); z->e = q; z->cap += 256; } if (z->n >= 32000) return;
+    e = &z->e[z->n]; w = strw(z->x, st, &n); e->h = hashw(w, n, style); e->at = at; e->sec = sec; e->str = st; e->style = (BYTE)style; e->state = 0; e->next = z->head[e->h & 255]; z->head[e->h & 255] = (short)z->n++;          /* (the last one of a name comes first) */
+}
+static LZE *lz_find(LAZY *z, const void *key)                /* key: a boxed text */
+{
+    HS s = NULL; const WCHAR *w, *q; UINT n; DWORD h, m; int i, st = 0; LZE *e = NULL; if (wrt_box_kind(*(void *const *)key) != PT_STRING || wrt_unbox(*(void *const *)key, PT_STRING, &s) <= 0) return NULL;
+    w = hs_raw(s, &n); if (n > 7 && w[0] == '*' && !memcmp(w, L"*style:", 14)) { w += 7; n -= 7; st = 1; }
+    h = hashw(w, n, st); for (i = z->head[h & 255]; i >= 0 && !e; i = z->e[i].next) if (z->e[i].h == h && z->e[i].style == st && (q = strw(z->x, z->e[i].str, &m)) != NULL && m == n && !memcmp(q, w, n * 2)) e = &z->e[i];
+    hs_del(s); return e;
+}
+static void *com(WO *o) { void *p = o->outer ? (void *)o->outer : wo_def(o); if (p) ADDREF(p); return p; }
+static void lz_make(LAZY *z, LZE *e)
+{
+    RUN r, *q = NULL; WO *w, *pg; int i, k; char b[130], key[160]; if (e->state) return; e->state = 1; memset(&r, 0, sizeof r); r.x = z->x; wo_ref(z->dict);
+    if ((pg = wo_weak_get(z->page)) != NULL) { r.page = com(pg); for (q = g_run; q && (!q->root || wo_inner(q->root) != pg); q = q->prev) ; w = q ? q->names : wo_of(wrt_get_o(pg, "*names")); if (w) { r.names = w; wo_ref(w); }
+        if (q) for (; r.nbc < q->nbc; r.nbc++) { r.bc[r.nbc] = q->bc[r.nbc]; ADDREF(r.bc[r.nbc]); }          /* (that page is just being read: what is bound in it is not kept anywhere else yet) */
+        else if ((w = wo_of(wrt_get_o(pg, "*bcs"))) != NULL) { DWORD q; for (q = 0; q < wv_n(w) && r.nbc < 12; q++) if ((r.bc[r.nbc] = wv_at(w, q)) != NULL) { ADDREF(r.bc[r.nbc]); r.nbc++; } } QI(r.page, wrt_iid(WUX "Markup.IComponentConnector"), &r.conn); QI(r.page, wrt_iid(WUX "Markup.IComponentConnector2"), &r.conn2); }
+    if (!r.names) r.names = wmap_new("String", "Object", 0);
+    for (i = z->nch - 1; i >= 0; i--) if ((w = wo_weak_get(z->ch[i])) != NULL) { push(&r, com(w)); wo_rel(w); }
+    push(&r, com(z->dict)); stra(z->x, e->str, b, 120); wsprintfA(key, e->style ? "*style:%s" : "%s", (LPSTR)b);
+    run(&r, e->sec, e->at, 1); k = *z->quiet; *z->quiet = 1; if (r.v) put_key(r.s[r.d - 1].o, key, r.v); else wrt_log("a resource of a dictionary cannot be made: %s", key); *z->quiet = k; e->state = 2;
+    value(&r, NULL); while (r.d > 0) pop(&r); value(&r, NULL); while (r.pend) { PEND *p = r.pend; r.pend = p->next; wrt_free(p); } wo_rel(r.names); if (r.conn) RELEASE(r.conn); if (r.conn2) RELEASE(r.conn2); if (q) for (i = q->nbc; i < r.nbc; i++) { q->bc[q->nbc++] = r.bc[i]; ADDREF(r.bc[i]); } while (r.nbc > 0) { r.nbc--; RELEASE(r.bc[r.nbc]); } if (r.page) RELEASE(r.page); if (pg) wo_rel(pg); wo_rel(z->dict);
+}
+void xb_lz_get(void *lz, const void *key) { LZE *e = lz_find((LAZY *)lz, key); if (e) lz_make((LAZY *)lz, e); }
+void xb_lz_all(void *lz) { LAZY *z = (LAZY *)lz; int i, j; for (i = 0; i < z->n; i++) { LZE *e = &z->e[i]; if (e->state) continue; for (j = z->head[e->h & 255]; j > i; j = z->e[j].next) if (z->e[j].h == e->h && z->e[j].str == e->str && z->e[j].style == e->style) break; if (j > i) { e->state = 2; continue; } lz_make(z, e); } }
+void xb_lz_drop(void *lz, const void *key) { LZE *e = lz_find((LAZY *)lz, key); if (e && !e->state) e->state = 2; }
+void xb_lz_free(void *lz) { LAZY *z = (LAZY *)lz; int i; for (i = 0; i < z->nch; i++) wo_weak_end(z->ch[i]); wo_weak_end(z->page); wrt_free(z->e); wrt_free(z); }
+static LAZY *lz_new(RUN *r, void *d)                         /* NULL: this one is made at once (a template's: what it needs is there only now) */
+{
+    LAZY *z; WO *o, *w; void **at; int i, *quiet; if (r->skip || !d || r->c.tp || r->c.scope || (o = wo_inner(d)) == NULL || (at = wmap_lazy(o, &quiet)) == NULL) return NULL;
+    if (*at) { z = (LAZY *)*at; xb_lz_all(z); *at = NULL; xb_lz_free(z); } if ((z = (LAZY *)wrt_alloc(sizeof *z)) == NULL) return NULL; keep_xb(r->x); if (!r->x->own) { wrt_free(z); return NULL; }
+    z->x = r->x; z->dict = o; z->quiet = quiet; for (i = 0; i < 256; i++) z->head[i] = -1; for (i = r->d - 2; i >= 0 && z->nch < 24; i--) if (r->s[i].o && (w = wo_inner(r->s[i].o)) != NULL && w != o) z->ch[z->nch++] = wo_weak(w);
+    w = r->root ? wo_inner(r->root) : r->page ? wo_inner(r->page) : NULL; if (w) z->page = wo_weak(w); *at = z; return z;
+}
 static void dictionary(RUN *r, CUR *c, int sec, int ver)     /* ver: 1, 2, 3 */
 {
-    DWORD n = r7(c), i, m; PEND *first = NULL, *p; void *d = top(r); char k[160];
-    for (i = 0; i < n && !c->bad; i++) { char b[120]; DWORD at; stra(r->x, r2(c), b, sizeof b); at = r7(c); if (!r->skip && d && (p = (PEND *)wrt_alloc(sizeof *p)) != NULL) { lstrcpyA(p->key, b); p->sec = sec; p->at = at; p->dict = d; p->next = r->pend; r->pend = p; first = p; } }
-    m = r7(c); for (i = 0; i < m && !c->bad; i++) r2(c);
-    m = r7(c); for (i = 0; i < m && !c->bad; i++) { char b[120]; DWORD at; stra(r->x, r2(c), b, sizeof b); at = r7(c); if (!r->skip && d) { run(r, sec, at, 1); wsprintfA(k, "*style:%.120s", b); if (r->v) put_key(d, k, r->v); value(r, NULL); } }       /* styles for all of a type */
+    DWORD n = r7(c), i, m; PEND *p; void *d = top(r); char k[160]; LAZY *z = lz_new(r, d); WORD named[64]; int nn = 0;
+    for (i = 0; i < n && !c->bad; i++) { char b[120]; DWORD at; WORD st = r2(c); at = r7(c); if (z) { lz_add(z, st, sec, at, 0); continue; } stra(r->x, st, b, sizeof b); if (!r->skip && d && (p = (PEND *)wrt_alloc(sizeof *p)) != NULL) { lstrcpyA(p->key, b); p->sec = sec; p->at = at; p->dict = d; p->next = r->pend; r->pend = p; } }
+    m = r7(c); for (i = 0; i < m && !c->bad; i++) { WORD st = r2(c); if (nn < 64) named[nn++] = st; }          /* these have a name in the page too: they are made with it */
+    m = r7(c); for (i = 0; i < m && !c->bad; i++) { char b[120]; DWORD at; WORD st = r2(c); at = r7(c); if (z) { lz_add(z, st, sec, at, 1); continue; } stra(r->x, st, b, sizeof b); if (!r->skip && d) { run(r, sec, at, 1); wsprintfA(k, "*style:%.120s", b); if (r->v) put_key(d, k, r->v); value(r, NULL); } }       /* styles for all of a type */
     if (ver == 3) {                                          /* keys with several values, one for each version of Windows */
-        typedef struct { char k[160]; DWORD at; } ONE; ONE *q = (ONE *)wrt_alloc(200 * sizeof *q); int nq = 0, w, no; DWORD bad[100];
-        for (w = 0; w < 2; w++) for (m = r7(c); m && !c->bad; m--) { char b[120]; DWORD t, at; stra(r->x, r2(c), b, sizeof b); for (t = r7(c); t && !c->bad; t--) { at = r7(c); if (q && nq < 200) { wsprintfA(q[nq].k, w ? "*style:%.120s" : "%.120s", b); q[nq++].at = at; } } }
-        no = absent(r, c, bad, 100); for (w = 0; q && w < nq && !r->skip && d; w++) { int j; for (j = 0; j < no && bad[j] != q[w].at; j++) ; if (j < no) continue; run(r, sec, q[w].at, 1); if (r->v) put_key(d, q[w].k, r->v); value(r, NULL); } wrt_free(q);
+        typedef struct { WORD st; DWORD at; } ONE; ONE *q = (ONE *)wrt_alloc(400 * sizeof *q); int nq = 0, w, no, half = 0; DWORD bad[100];
+        for (w = 0; w < 2; w++) { half = w ? half : 0; for (m = r7(c); m && !c->bad; m--) { WORD st = r2(c); DWORD t, at; for (t = r7(c); t && !c->bad; t--) { at = r7(c); if (q && nq < 400) { q[nq].st = st; q[nq++].at = at; } } } if (!w) half = nq; }
+        no = absent(r, c, bad, 100); for (w = 0; q && w < nq && !r->skip && d; w++) { int j; char b[120]; for (j = 0; j < no && bad[j] != q[w].at; j++) ; if (j < no) continue; if (z) { lz_add(z, q[w].st, sec, q[w].at, w >= half); continue; } stra(r->x, q[w].st, b, sizeof b); wsprintfA(k, w >= half ? "*style:%.120s" : "%.120s", (LPSTR)b); run(r, sec, q[w].at, 1); if (r->v) put_key(d, k, r->v); value(r, NULL); } wrt_free(q);
     } else { if (ver == 1) r7(c); m = r7(c); for (i = 0; i < m && !c->bad; i++) r2(c); }
-    (void)first; for (;;) { for (p = r->pend; p && (p->busy || p->dict != d); p = p->next) ; if (!p) break; xb_pending(r, p); }
+    if (z) { int j; for (j = 0; j < nn; j++) for (i = 0; i < (DWORD)z->n; i++) if (z->e[i].str == named[j] && !z->e[i].style) lz_make(z, &z->e[i]); return; }
+    for (;;) { for (p = r->pend; p && (p->busy || p->dict != d); p = p->next) ; if (!p) break; xb_pending(r, p); }
     { PEND **q; for (q = &r->pend; *q; ) if ((*q)->dict == d) { p = *q; *q = p->next; wrt_free(p); } else q = &(*q)->next; }
 }
 static void states(CUR *c)                                   /* visual states: only to get past them */
@@ -309,7 +354,7 @@ static HRESULT go(XB *x, int sec, void *root, const XTC *tc, void *page, WO **na
     if (!root && page && (w = wo_inner(page)) != NULL && (w = wo_of(wrt_get_o(w, "*bcs"))) != NULL) { DWORD i; for (i = 0; i < wv_n(w) && r.nbc < 12; i++) if ((r.bc[r.nbc] = wv_at(w, i)) != NULL) { ADDREF(r.bc[r.nbc]); r.nbc++; } }          /* (the page's bindings hear of what is made later too) */
     if (root || page) { QI(root ? root : page, wrt_iid(WUX "Markup.IComponentConnector"), &r.conn); QI(root ? root : page, wrt_iid(WUX "Markup.IComponentConnector2"), &r.conn2); }
     if (root) { if ((w = wo_inner(root)) != NULL && r.names) wrt_put_o(w, "*names", wo_def(r.names)); }
-    run(&r, sec, 0, 0);
+    r.prev = g_run; g_run = &r; run(&r, sec, 0, 0); g_run = r.prev;
     while (r.d > 0) pop(&r);
     while (r.pend) { PEND *p = r.pend; r.pend = p->next; wrt_free(p); }
     if (!root && r.v && r.names && (w = wo_inner(r.v)) != NULL && !wrt_prop(w, "*names")) wrt_put_o(w, "*names", wo_def(r.names));
@@ -319,7 +364,8 @@ static HRESULT go(XB *x, int sec, void *root, const XTC *tc, void *page, WO **na
 }
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out)
 {
-    XB *x; HRESULT hr; if (out) *out = NULL;
+    XB *x; HRESULT hr; int i; if (out) *out = NULL;
+    for (i = 0; i < g_nkept; i++) if (g_kept[i]->n == n && !memcmp(g_kept[i]->b, b, n)) { if (!names()) break; if (wrt_tracing) wrt_log("a compiled page that is known: %lu bytes", n); return go(g_kept[i], 0, root, NULL, NULL, NULL, out); }
     if (!names() || (x = open_xb(b, n)) == NULL) { wrt_log("this is no compiled page (%lu bytes)", n); return PARSE; }
     if (wrt_tracing) wrt_log("a compiled page: %lu bytes, %lu parts", n, x->nsec);
     hr = go(x, 0, root, NULL, NULL, NULL, out); close_xb(x);
