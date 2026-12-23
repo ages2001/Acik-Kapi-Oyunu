@@ -745,7 +745,7 @@ static int under_dir(const char *path, const char *dir)
 static int rex_runtime(const char *path)
 {
     const char *b = rex_basename(path);
-    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL");
+    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL") || !rex_stricmp(b, "REXWRT.DLL");
 }
 /* (a copy that was cut off - the machine stopped in the middle - is newer than its original, but no copy) */
 static int same_size(const char *a, const char *b)
@@ -1710,7 +1710,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
     char *im = depth < 6 ? rexpe_import_dlls(file) : NULL, *q, dep[MAX_PATH];
     depth++;
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
-        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL")) continue;
+        if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL") || !rex_stricmp(q, "REXWRT.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
         { char sh[16]; if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(dir, q, sh)) rex_path_join(dir, sh, dep, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF && in_pdir(dir, q)) {
@@ -2434,7 +2434,7 @@ static int has_own_dlls(const char *dir)
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL") || !rex_stricmp(fd.cFileName, "REXDX.DLL")) continue;
+        if (!rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL") || !rex_stricmp(fd.cFileName, "REXDX.DLL") || !rex_stricmp(fd.cFileName, "REXWRT.DLL")) continue;
         found = 1;
     } while (!found && FindNextFileA(h, &fd));
     FindClose(h);
