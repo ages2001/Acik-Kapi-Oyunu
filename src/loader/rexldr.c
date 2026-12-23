@@ -1940,17 +1940,32 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
 }
 /* ---- a folder that cannot be written (rexcd.h) ---- */
 static int prep_locked(const char *instdir, const char *arg);
-static int ro_folder(const char *dir)
+/* what is free on a file's drive, in megabytes (-1: not known) */
+static long room_mb(const char *path)
 {
-    char t[MAX_PATH]; HANDLE h; DWORD e;
+    char t[4]; DWORD a, b, c, e;
+    if (!path[0] || path[1] != ':') return -1;
+    t[0] = path[0]; lstrcpyA(t + 1, ":\\");
+    if (!GetDiskFreeSpaceA(t, &a, &b, &c, &e)) return -1;
+    return (long)((double)a * b * c / 1048576.0);
+}
+static int ro_folder(const char *dir, const char *instdir)
+{
+    char t[MAX_PATH]; HANDLE h; DWORD e; long have;
     if (dir[0] && dir[1] == ':') { t[0] = dir[0]; lstrcpyA(t + 1, ":\\"); if (GetDriveTypeA(t) == DRIVE_CDROM) return 1; }
+    rex_path_join(dir, "REXSHIM.DLL", t, MAX_PATH);
+    if (GetFileAttributesA(t) != 0xFFFFFFFFUL) return 0;
+    /* it can be written, but the runtime would not fit in there (a floppy disk: "The dynamic link library REXCORE.DLL
+     * could not be found"), and RetroExtender's own drive has the room */
+    have = room_mb(dir);
+    if (have >= 0 && have < 24 && room_mb(instdir) > have + 24) return 1;
     rex_path_join(dir, "_REX", t, MAX_PATH);
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL) return 0;
     rex_path_join(dir, "REXRW.TMP", t, MAX_PATH);
     h = CreateFileA(t, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); DeleteFileA(t); return 0; }
     e = GetLastError();
-    return e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
+    return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL || e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
 }
 /* a program's image without the data behind it (a setup program's archive, up
  * to a whole CD of it): that is read from the original (REXCORE).  1: copied */
@@ -2039,7 +2054,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
-    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir)) return prep_cd(instdir, path, dir);
+    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir, instdir)) return prep_cd(instdir, path, dir);
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
