@@ -5503,6 +5503,8 @@ GetWindowRect                            rex_GetWindowRect
 # shimapi364.c: SendMessageTimeout without a place for the answer on Windows NT 3.x
 SendMessageTimeoutW                      rex_SendMessageTimeoutW
 SendMessageTimeoutA                      rex_SendMessageTimeoutA
+# shimapi402.c: a key that is down, as later systems say it
+GetKeyState                              rex_GetKeyState
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

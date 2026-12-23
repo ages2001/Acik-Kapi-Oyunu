@@ -1142,6 +1142,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetCursorPos", "GetMessagePos", "WindowFromPoint", "GetClientRect", "GetWindowRect",
     /* batch 364: SendMessageTimeout without a place for the answer on Windows NT 3.x */
     "SendMessageTimeoutW", "SendMessageTimeoutA",
+    /* batch 402: a key that is down, as later systems say it */
+    "GetKeyState",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
