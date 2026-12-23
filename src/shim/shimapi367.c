@@ -113,7 +113,7 @@ REXAPI void WINAPI rex_RexSyncCancelUsed(void) { g_want367 = 1; }
 /* before a read without an OVERLAPPED.  1: go on, 0: *r is the answer (called back) */
 int rexsh_syncread(HANDLE h, BOOL *r)
 {
-    RD367 *s = NULL; DWORD avail, fl, t0, wait, e = GetLastError(), me = GetCurrentThreadId(); int i, go = 1, n = 0;
+    RD367 *s = NULL; DWORD avail, fl, wait, e = GetLastError(), me = GetCurrentThreadId(); int i, go = 1, n = 0;
     if (!want367() || GetFileType(h) != FILE_TYPE_PIPE) return 1;
     if (!(PeekNamedPipe)(h, NULL, 0, NULL, &avail, NULL) || avail) { SetLastError(e); return 1; }      /* something is there, or its error */
     fl = 0; if ((GetNamedPipeInfo)(h, &fl, NULL, NULL, NULL) && (fl & PIPE_TYPE_MESSAGE)) return 1;
@@ -123,12 +123,10 @@ int rexsh_syncread(HANDLE h, BOOL *r)
     if (!s->ev) s->ev = CreateEventA(NULL, FALSE, FALSE, NULL);
     if (!s->ev) { InterlockedExchange((LONG *)&s->used, 0); return 1; }
     ResetEvent(s->ev); s->cancel = 0; s->tid = me; InterlockedExchange((LONG *)&s->waits, 1);
-    t0 = GetTickCount();
-    for (;;) {
-        DWORD d;
+    for (;;) {                                                                             /* (counted, not timed: every GetTickCount is a call into the kernel on NT 3.1) */
         if ((DWORD)s->cancel == me) { go = 0; break; }
         if (!(PeekNamedPipe)(h, NULL, 0, NULL, &avail, NULL) || avail) break;
-        d = GetTickCount() - t0; wait = ++n < 20 ? 0 : n < 60 ? 1 : d < 2000 ? 10 : d < 30000 ? 30 : 60;      /* (the one that answers may only need the processor: the shortest wait is a tick of 10 or 15 ms) */
+        n++; wait = n < 20 ? 0 : n < 60 ? 1 : n < 200 ? 10 : n < 1000 ? 30 : 60;      /* (the one that answers may only need the processor: the shortest wait is a tick of 10 or 15 ms) */
         if (!wait) Sleep(0); else WaitForSingleObject(s->ev, wait);
     }
     InterlockedExchange((LONG *)&s->waits, 0);

@@ -28,9 +28,11 @@
  * look again" answer.  The call may be synchronous, or overlapped with an
  * event (ov->Internal / InternalHigh are set as by the system, so
  * GetOverlappedResult works) or on a completion port of REXSHIM's
- * (shimapi11.c); a completion routine is called from the watcher through
- * QueueUserAPC where the system has it.  CancelIo / CancelIoEx and
- * CloseHandle end a pending call with ERROR_OPERATION_ABORTED.
+ * (shimapi11.c); a completion routine is called in the thread that asked, in
+ * its next alertable wait (QueueUserAPC: the system's, or shimapi217.c's before
+ * Windows NT 4.0); hEvent is the program's own then, as documented - VS Code's
+ * watcher keeps a pointer in it.  CancelIo / CancelIoEx and CloseHandle end a
+ * pending call with ERROR_OPERATION_ABORTED.
  *
  * The directory handle comes from CreateFile with FILE_FLAG_BACKUP_SEMANTICS;
  * its path is found with GetFinalPathNameByHandle (REXSHIM's: shimapi32.c),
@@ -46,6 +48,7 @@
 
 DWORD WINAPI rex_GetFinalPathNameByHandleW(HANDLE h, LPWSTR buf, DWORD cch, DWORD flags);   /* shimapi32.c */
 int rexsh_d9_path(HANDLE h, char *out, int cb);                                           /* shimapi32.c */
+DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data); int rexsh_apc_own(void);      /* shimapi217.c */
 int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key);                               /* shimapi11.c */
 void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWORD err);
 
@@ -255,15 +258,13 @@ static void complete42(RX_RDC *w, DWORD err)
         w->ov->InternalHigh = bytes;
         if (w->ret) *w->ret = bytes;
         if (w->cr) {
-            typedef DWORD (WINAPI *PQ)(PAPCFUNC, HANDLE, ULONG_PTR);
-            PQ q = (PQ)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC");
             RX_CRARG *a = (RX_CRARG *)HeapAlloc(GetProcessHeap(), 0, sizeof *a);
-            if (q && a && w->crthread) { a->cr = w->cr; a->err = err; a->bytes = bytes; a->ov = w->ov; q(crapc42, w->crthread, (ULONG_PTR)a); }
-            else if (a) HeapFree(GetProcessHeap(), 0, a);
+            if (a) { a->cr = w->cr; a->err = err; a->bytes = bytes; a->ov = w->ov; }
+            if (a && (!w->crthread || !rex_QueueUserAPC(crapc42, w->crthread, (ULONG_PTR)a))) HeapFree(GetProcessHeap(), 0, a);
         } else if (!((ULONG_PTR)w->ov->hEvent & 1) && rexsh_port_find(w->dir, &port, &key)) {
             rexsh_port_queue(port, bytes, key, w->ov, err);    /* low bit set: kept off the port, as documented */
         }
-        if (w->ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)w->ov->hEvent & ~(ULONG_PTR)1));
+        if (w->ov->hEvent && !w->cr) SetEvent((HANDLE)((ULONG_PTR)w->ov->hEvent & ~(ULONG_PTR)1));
     } else {
         w->syncres = bytes; w->syncerr = err;
         if (w->syncev) SetEvent(w->syncev);
@@ -322,7 +323,7 @@ REXAPI BOOL WINAPI rex_ReadDirectoryChangesW(HANDLE dir, LPVOID buf, DWORD len, 
     if (f) return f(dir, buf, len, sub, filter, ret, ov, cr);
     if (!buf || len < 16 || !filter || (filter & ~0x17FUL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (((ULONG_PTR)buf & 3)) { SetLastError(ERROR_NOACCESS); return FALSE; }
-    if (cr && !GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC")) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+    if (cr && !rexsh_apc_own() && !GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC")) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
     rlock();
     w = find42(dir);
     if (!w) {
@@ -361,7 +362,7 @@ REXAPI BOOL WINAPI rex_ReadDirectoryChangesW(HANDLE dir, LPVOID buf, DWORD len, 
     if (ov) {
         ov->Internal = 0x103;                           /* STATUS_PENDING */
         ov->InternalHigh = 0;
-        if (ov->hEvent) ResetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
+        if (ov->hEvent && !cr) ResetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
         if (w->npend || w->overflow) complete42(w, 0);  /* changes already waiting */
         runlock();
         if (g_rwake) SetEvent(g_rwake);
