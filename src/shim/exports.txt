@@ -5528,6 +5528,7 @@ ActivateKeyboardLayout                   rex_ActivateKeyboardLayout
 LoadKeyboardLayoutA                      rex_LoadKeyboardLayoutA
 LoadKeyboardLayoutW                      rex_LoadKeyboardLayoutW
 UnloadKeyboardLayout                     rex_UnloadKeyboardLayout
+SetWindowPlacement                       rex_SetWindowPlacement
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

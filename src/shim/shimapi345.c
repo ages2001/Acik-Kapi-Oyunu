@@ -13,7 +13,7 @@
  * which window the system put there instead.  If the program shows a window
  * within the next 15 seconds and the user has not gone on to something else
  * by then - that same window is still in front -, it gets the foreground.
- * Windows: DestroyWindow, ShowWindow, the dialogs of shimapi25.c, and those
+ * Windows: DestroyWindow, ShowWindow, SetWindowPlacement, SetWindowPos, the dialogs of shimapi25.c, and those
  * made with WS_VISIBLE (RexCtlFix, shimapi143.c).
  */
 #include <windows.h>
@@ -57,5 +57,12 @@ REXAPI BOOL WINAPI rex_DestroyWindow(HWND h)
 {
     int was = rexsh_front_left(h); BOOL r = DestroyWindow(h); DWORD e = GetLastError();
     if (was && r) { rexsh_front_gone(); SetLastError(e); }
+    return r;
+}
+/* (a wizard whose sheet is kept hidden until its first page is ready: .NET's Setup) */
+REXAPI BOOL WINAPI rex_SetWindowPlacement(HWND h, const WINDOWPLACEMENT *p)
+{
+    BOOL r = SetWindowPlacement(h, p); DWORD e = GetLastError();
+    if (r) { rexsh_front_new(h); SetLastError(e); }
     return r;
 }
