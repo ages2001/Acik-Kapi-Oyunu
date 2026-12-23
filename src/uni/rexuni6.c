@@ -230,6 +230,12 @@ U DWORD WINAPI rexu_SearchPathW(LPCWSTR path, LPCWSTR file, LPCWSTR ext, DWORD n
 {
     char p[2048], f[MAX_PATH], e[32], o[MAX_PATH]; LPSTR fp = NULL; DWORD r;
     r = SearchPathA(wa6(path, p, sizeof p), wa6(file, f, sizeof f), wa6(ext, e, sizeof e), MAX_PATH, o, &fp);
+    /* the drivers of the media control interface are 16-bit here: MCICDA.DRV is Windows NT's MCICDA.DLL (CD Player of Windows 2000 asks for the file) */
+    if (!r && !path && file && f[0] && lstrlenA(f) > 7) {
+        char *q = f + lstrlenA(f) - 4; DWORD e2 = GetLastError();
+        f[3] = 0; if (!lstrcmpiA(f, "mci") && !lstrcmpiA(q, ".dll")) { wa6(file, f, sizeof f); lstrcpyA(q, ".DRV"); r = SearchPathA(NULL, f, NULL, MAX_PATH, o, &fp); }
+        if (!r) SetLastError(e2);
+    }
     if (!r) return 0;
     if (r >= MAX_PATH || !out || n < r + 1) return r + 1;
     aw6(o, out, (int)n);
