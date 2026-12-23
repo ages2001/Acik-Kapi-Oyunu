@@ -17,6 +17,9 @@
 #include "rex.h"
 #include "shimhost.h"
 
+#ifndef REXAPI
+#define REXAPI
+#endif
 #define E_NOTIMPL_ ((HRESULT)0x80004001L)
 #define E_WRONGSTATE ((HRESULT)0x88990001L)                  /* D2DERR_WRONG_STATE */
 typedef struct { float x, y; } P2;

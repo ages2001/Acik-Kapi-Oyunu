@@ -33,7 +33,7 @@ static int num(double d) { DWORD w[2]; memcpy(w, &d, 8); return (w[1] & 0x7FF000
 static int kind(XE *e)
 {
     static const struct { const char *c; int t; } K[] = { { WUC "Grid", ET_GRID }, { WUC "StackPanel", ET_STACK }, { WUC "ItemsStackPanel", ET_STACK }, { WUC "VirtualizingStackPanel", ET_STACK }, { WUC "Primitives.CarouselPanel", ET_STACK }, { WUC "Primitives.PivotHeaderPanel", ET_STACK }, { WUC "ItemsWrapGrid", ET_WRAP }, { WUC "WrapGrid", ET_WRAP }, { WUC "VariableSizedWrapGrid", ET_WRAP }, { WUC "ItemsPresenter", ET_IPRES }, { WUC "Primitives.Popup", ET_POPUP }, { WUC "SplitView", ET_SPLIT }, { WUC "Primitives.SelectorItem", ET_ITEM }, { WUC "Primitives.PivotHeaderItem", ET_ITEM }, { WUC "MenuFlyoutItemBase", ET_ITEM }, { WUC "Canvas", ET_CANVAS }, { WUC "RelativePanel", ET_REL }, { WUC "Panel", ET_PANEL }, { WUC "Border", ET_BORDER }, { WUC "ContentPresenter", ET_PRESENT }, { WUC "Viewbox", ET_VIEWBOX }, { WUC "CheckBox", ET_CHECK }, { WUC "RadioButton", ET_RADIO },
-        { WUX "Controls.Primitives.ToggleButton", ET_TOGGLE }, { WUC "ToggleSwitch", ET_TOGGLE }, { WUX "Controls.Primitives.ButtonBase", ET_BUTTON }, { WUC "ScrollViewer", ET_SCROLL }, { WUC "ContentControl", ET_CONTENT }, { WUC "UserControl", ET_CONTENT }, { WUC "TextBlock", ET_TEXT }, { WUC "RichTextBlock", ET_TEXT }, { WUC "FontIcon", ET_TEXT }, { WUC "SymbolIcon", ET_TEXT }, { WUC "TextBox", ET_BOX }, { WUC "PasswordBox", ET_BOX }, { WUC "Image", ET_IMAGE },
+        { WUX "Controls.Primitives.ToggleButton", ET_TOGGLE }, { WUC "ToggleSwitch", ET_TOGGLE }, { WUX "Controls.Primitives.ButtonBase", ET_BUTTON }, { WUC "ScrollViewer", ET_SCROLL }, { WUC "ScrollContentPresenter", ET_SCROLL }, { WUC "ContentControl", ET_CONTENT }, { WUC "UserControl", ET_CONTENT }, { WUC "TextBlock", ET_TEXT }, { WUC "RichTextBlock", ET_TEXT }, { WUC "FontIcon", ET_TEXT }, { WUC "SymbolIcon", ET_TEXT }, { WUC "TextBox", ET_BOX }, { WUC "PasswordBox", ET_BOX }, { WUC "Image", ET_IMAGE },
         { WUX "Shapes.Rectangle", ET_RECT }, { WUX "Shapes.Ellipse", ET_ELLIPSE }, { WUX "Shapes.Line", ET_LINE }, { WUX "Shapes.Shape", ET_POLY }, { WUC "ItemsControl", ET_ITEMS }, { WUC "ProgressBar", ET_PROGRESS }, { WUC "Slider", ET_SLIDER }, { WUC "WebView", ET_WEB } };
     int i; if (e->type >= 0) return e->type;
     e->type = ET_ELEMENT; for (i = 0; i < (int)(sizeof K / sizeof K[0]); i++) if (wo_is(e->o, K[i].c)) { e->type = K[i].t; break; }
@@ -100,7 +100,8 @@ void xe_gone(XE *x)                                          /* (the object is g
     if (e->type == ET_IMAGE && e->x_) DeleteObject((HGDIOBJ)e->x_); else wrt_free(e->x_);
     wrt_free(e); o->d = NULL;
 }
-void xe_dirty(XE *e) { XW *w = e ? xe_win(e) : NULL; if (w) xw_dirty(w); }
+static int g_tree = -1;
+void xe_dirty(XE *e) { XW *w = e ? xe_win(e) : NULL; if (w) { if (g_tree > 0 && !w->dirty) wrt_log("T?layout for a %s", e->o->c ? NM(e->o->c->name) : "?"); xw_dirty(w); } }
 void xe_changed(WO *o, const char *key)
 {
     XE *e = xe_of(o); XW *w; char b[160]; static const char *const look[] = { "Background", "Foreground", "BorderBrush", "Fill", "Stroke", "Opacity", "IsChecked", "*caret", "Name", "Tag" }; int i;
@@ -117,6 +118,7 @@ void xe_changed(WO *o, const char *key)
     if ((w = xe_win(e)) == NULL) return;
     if (!strncmp(key, "Automation", 10) || !strncmp(key, "KeyTip", 6) || !strncmp(key, "AccessKey", 9)) return;         /* (nothing that can be seen) */
     for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { InvalidateRect(w->v->h, NULL, FALSE); return; }
+    if (g_tree > 0 && !w->dirty) wrt_log("T?layout for %s of %s", key, o->c ? NM(o->c->name) : "?");
     xw_dirty(w);
 }
 void xe_where(XE *e, float *x, float *y) { *x = *y = 0; for (; e; e = e->up) { *x += e->x; *y += e->y; if (e->up && e->up->type == ET_SCROLL) { *x -= e->up->sx; *y -= e->up->sy; } } }
@@ -368,7 +370,7 @@ static void wants(XE *e, float w, float h)
         if ((k = e->kid) != NULL) { if (e->type == ET_VIEWBOX) xe_measure(k, INF, INF); else xe_measure(k, w - p[0] - p[2], h - p[1] - p[3]); e->uw = k->dw; e->uh = k->dh; }
         if (e->type == ET_CHECK || e->type == ET_RADIO) e->uh = MAXF(e->uh, 22);
         e->uw += p[0] + p[2]; e->uh += p[1] + p[3]; return;
-    case ET_SCROLL: if ((k = e->kid) != NULL) { xe_measure(k, xe_i(e, "HorizontalScrollMode", 1) && xe_i(e, "HorizontalScrollBarVisibility", 0) != 0 ? INF : w, INF); e->uw = k->dw; e->uh = k->dh; } return;
+    case ET_SCROLL: if ((k = e->kid) != NULL) { XE *v = xe_viewer(e); xe_measure(k, xe_i(v, "HorizontalScrollMode", 1) && xe_i(v, "HorizontalScrollBarVisibility", 0) != 0 ? INF : w, xe_i(v, "VerticalScrollMode", 1) && xe_i(v, "VerticalScrollBarVisibility", 1) != 0 ? INF : h); e->uw = k->dw; e->uh = k->dh; } return;
     case ET_TEXT: dc = GetDC(NULL); lines(e, dc, w, 0, 0, 0, 0, &z); ReleaseDC(NULL, dc); thick(e, "Padding", p); e->uw = (float)z.cx + p[0] + p[2]; e->uh = (float)z.cy + p[1] + p[3]; return;
     case ET_BOX: font(e, &i); e->uw = 64; e->uh = (float)i + 12; return;
     case ET_IMAGE: { PICT *q = picture(e); float s = 1; int how = xe_i(e, "Stretch", 2); if (!q || !q->b) return; e->uw = (float)q->w; e->uh = (float)q->h; if (how == 0) return; if (w < INF && h < INF) s = how == 3 ? MAXF(w / q->w, h / q->h) : MINF(w / q->w, h / q->h); else if (w < INF) s = w / q->w; else if (h < INF) s = h / q->h; if (how == 1 && w < INF && h < INF) { e->uw = w; e->uh = h; } else { e->uw = q->w * s; e->uh = q->h * s; } return; }
@@ -430,7 +432,7 @@ void xe_arrange(XE *e, float x, float y, float w, float h)
 {
     float m[4], iw, ih, s, t, q, r; double a = xe_d(e, "Width", 1e300), b = xe_d(e, "Height", 1e300), c = xe_d(e, "MaxWidth", 1e300), d = xe_d(e, "MaxHeight", 1e300); int ha, va, fw = a < 1e29 && num(a), fh = b < 1e29 && num(b);
     if (e->tab) { inner(e, w, h); return; }
-    if (!xe_seen(e)) { e->w = e->h = 0; return; }
+    e->slot[0] = x; e->slot[1] = y; e->slot[2] = w; e->slot[3] = h; if (!xe_seen(e)) { e->w = e->h = 0; return; }
     thick(e, "Margin", m); iw = MAXF(w - m[0] - m[2], 0); ih = MAXF(h - m[1] - m[3], 0); ha = xe_i(e, "HorizontalAlignment", 3); va = xe_i(e, "VerticalAlignment", 3);
     s = fw ? (float)a : ha == 3 ? iw : MINF(e->dw - m[0] - m[2], iw); t = fh ? (float)b : va == 3 ? ih : MINF(e->dh - m[1] - m[3], ih);
     if (num(c) && c < 1e29 && s > c) s = (float)c; if (num(d) && d < 1e29 && t > d) t = (float)d; if (s < 0) s = 0; if (t < 0) t = 0;
@@ -440,9 +442,18 @@ void xe_arrange(XE *e, float x, float y, float w, float h)
     if (e->w != s || e->h != t) { if (!e->stamp) { e->stamp = 1; e->ow = e->w; e->oh = e->h; } e->w = s; e->h = t; }
     if (!xe_custom(e, 1, s, t, &q, &r)) inner(e, s, t);
 }
+static void viewport(XE *e)                                 /* EffectiveViewportChanged: what of it can be seen, in its own coordinates */
+{
+    XW *w = xe_win(e); XE *q; float v[4], x, y, was[4]; WO *a; static const char *const K = "*evp"; if (!w) return; v[0] = v[1] = 0; v[2] = w->w; v[3] = w->h;
+    for (q = e->up; q; q = q->up) if (q->type == ET_SCROLL && !q->tpl) { xe_where(q, &x, &y); v[0] = MAXF(v[0], x); v[1] = MAXF(v[1], y); v[2] = MINF(v[2], x + q->w); v[3] = MINF(v[3], y + q->h); }
+    xe_where(e, &x, &y); v[2] = MAXF(v[2] - v[0], 0); v[3] = MAXF(v[3] - v[1], 0); v[0] -= x; v[1] -= y; if (wrt_get(e->o, K, was, 16) && !memcmp(was, v, 16)) return; wrt_put(e->o, K, 'v', v, 16);
+    if ((a = wo_new(WUX "EffectiveViewportChangedEventArgs")) == NULL) return; wrt_put(a, "EffectiveViewport", 'v', v, 16); wrt_put(a, "MaxViewport", 'v', v, 16); wrt_fire(e->o, "EffectiveViewportChanged", xe_me(e), wo_def(a)); wo_rel(a);
+}
 static void told(XE *e)                                      /* SizeChanged, for those whose size is another one now */
 {
-    XE *k, *n; if (e->stamp) { e->stamp = 0; if (e->ow != e->w || e->oh != e->h) xe_sized(e, e->ow, e->oh); }
+    XE *k, *n;
+    if (e->live && wrt_has(e->o, "EffectiveViewportChanged") && xe_seen(e)) { WO *o = e->o; wo_ref(o); viewport(e); e = xe_of(o); wo_rel(o); if (!e) return; }
+    if (e->stamp) { e->stamp = 0; if (e->ow != e->w || e->oh != e->h) xe_sized(e, e->ow, e->oh); }
     for (k = e->kid; k; k = n) { n = k->next; told(k); }
 }
 void xe_sized(XE *e, float ow, float oh)
@@ -461,14 +472,16 @@ static void dump(XE *e, int depth)                           /* REX_XTREE=1: the
     if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { UINT L; const WCHAR *q = hs_raw(s, &L); int j; hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); for (j = 0; j < (int)L && j < 6; j++) if (q[j] > 255) wsprintfA(b + lstrlenA(b), " %04X", q[j]); } wrt_log("T|%s", b);
     if (xe_seen(e)) for (k = e->kid; k; k = k->next) dump(k, depth + 1);
 }
+static void updated(XE *e, WO **l, int *n)                   /* everybody who listens is told, wherever it is */
+{ XE *k; if (e->live && wrt_has(e->o, "LayoutUpdated") && *n < 200) { l[(*n)++] = e->o; wo_ref(e->o); } for (k = e->kid; k; k = k->next) updated(k, l, n); }
 void xw_layout(XW *w)
 {
     WO *a; XE *pa[16]; int np, i; if (!w->root) { w->dirty = 0; return; } if (w->busy) { w->dirty = 1; return; } w->busy = 1;          /* (never one inside the other: what a handler changes comes with the next one) */
     xt_adapt(w); xt_sync(w->root, NULL);
     EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); xe_arrange(w->root, 0, 0, w->w, w->h); np = pop_all(w, pa); for (i = 0; i < np; i++) { if (!pa[i]->up || pa[i]->ctx == NULL) xt_sync(pa[i], pa[i]->up ? pa[i]->up->ctx : NULL); pop_place(w, pa[i]); } covers(w, w->root); LeaveCriticalSection(&w->cs);
-    { static int tree = -1; char q[8]; if (tree < 0) tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
+    { char q[8]; if (g_tree < 0) g_tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (g_tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
     told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
-    w->busy = 0; if (w->root) wrt_fire(w->root->o, "LayoutUpdated", NULL, NULL);
+    w->busy = 0; if (w->root) { WO *l[200]; int n = 0; updated(w->root, l, &n); for (i = 0; i < np; i++) if (pa[i]->kid && pa[i]->kid->up == pa[i]) updated(pa[i]->kid, l, &n); for (i = 0; i < n; i++) { wrt_fire(l[i], "LayoutUpdated", NULL, NULL); wo_rel(l[i]); } }
 }
 static void load(XE *e)
 {
@@ -557,7 +570,7 @@ static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     XE *k; RECT r; DWORD c; float b[4]; HRGN old = NULL; int clip = 0, dis; COLORREF oc; void *ch; double op;
     if (!xe_seen(e)) return; op = xe_d(e, "Opacity", 1); if (!vis_of(e, &ox, &oy, &op) || op < 0.02) return;
     ox += e->x; oy += e->y; { WO *t = wo_of(wrt_get_o(e->o, "RenderTransform")); if (t) { ox += (float)(wrt_get_d(t, "X", 0) + wrt_get_d(t, "TranslateX", 0)); oy += (float)(wrt_get_d(t, "Y", 0) + wrt_get_d(t, "TranslateY", 0)); } }
-    r.left = (int)(ox + 0.5f); r.top = (int)(oy + 0.5f); r.right = (int)(ox + e->w + 0.5f); r.bottom = (int)(oy + e->h + 0.5f); if ((r.right <= r.left || r.bottom <= r.top) && e->type != ET_CANVAS) return;
+    r.left = (int)(ox + 0.5f); r.top = (int)(oy + 0.5f); r.right = (int)(ox + e->w + 0.5f); r.bottom = (int)(oy + e->h + 0.5f); if ((r.right <= r.left || r.bottom <= r.top) && e->type != ET_CANVAS) { vis_draw(e, dc, ox, oy, under); return; }
     if (e->type == ET_POPUP) return; if (e->tpl) { for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
     if (e->type == ET_PRESENT && e->up && e->up->type == ET_ITEM && look(e, e->up, &c)) { under = mix(c, under); fill(dc, &r, under); }
     if (e->type == ET_SPLIT) { float pw, le; XE *q = xe_from(wrt_get_o(e->o, "Pane")), *z = xe_from(wrt_get_o(e->o, "Content")); RECT s = r; if (colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } if (z && z->up == e) draw(w, dc, z, ox, oy, under); split_room(e, e->w, &pw, &le); if (!q || q->up != e || pw <= 0) return; if (xe_i(e, "PanePlacement", 0)) s.left = r.right - (int)(pw + 0.5f); else s.right = r.left + (int)(pw + 0.5f); clip = SaveDC(dc); IntersectClipRect(dc, s.left, s.top, s.right, s.bottom); if (colour_of(e, "PaneBackground", &c) && c >> 24) { under = mix(c, under); fill(dc, &s, under); } draw(w, dc, q, ox, oy, under); RestoreDC(dc, clip); return; }
@@ -641,13 +654,17 @@ int xe_type(XE *e, int ch, int vk)
 }
 
 /* ---- ScrollViewer: where it stands, by the program -------------------------------------------------------------- */
-static void sv_told(XE *e, int mid) { WO *a; void *me = xe_me(e); wrt_put_d(e->o, "HorizontalOffset", e->sx); wrt_put_d(e->o, "VerticalOffset", e->sy); if (wrt_has(e->o, "ViewChanged") && (a = xa_args(WUC "ScrollViewerViewChangedEventArgs", me)) != NULL) { BYTE y = (BYTE)mid; wrt_put(a, "IsIntermediate", 'b', &y, 1); wrt_fire(e->o, "ViewChanged", me, wo_def(a)); wo_rel(a); } }
-static int sv_to(XE *e, double x, double y) { XW *w = xe_win(e); float a, b; if (w && w->dirty) xw_layout(w); a = MINF(MAXF((float)x, 0), e->mx); b = MINF(MAXF((float)y, 0), e->my); if (a == e->sx && b == e->sy) return 0; e->sx = a; e->sy = b; sv_told(e, 0); if (w) InvalidateRect(w->v->h, NULL, FALSE); return 1; }
-static HRESULT WINAPI sv_change(WF *t, void *h, void *v, void *z, BYTE *ok) { XE *e = xe_of(t->o); double x, y; if (!ok) return E_POINTER; *ok = 0; (void)z; if (!e) return S_OK; x = e->sx; y = e->sy; if (h) wrt_unbox(h, PT_F8, &x); if (v) wrt_unbox(v, PT_F8, &y); *ok = (BYTE)sv_to(e, x, y); return S_OK; }
+static XE *xe_scroller_in(XE *e) { XE *k, *r; if (e->type == ET_SCROLL) return e->tpl ? NULL : e; for (k = e->kid; k; k = k->next) if ((r = xe_scroller_in(k)) != NULL) return r; return NULL; }
+XE *xe_viewer(XE *e) { XE *q; if (!wo_is(e->o, WUC "ScrollContentPresenter")) return e; for (q = e->up; q; q = q->up) if (wo_is(q->o, WUC "ScrollViewer")) return q; return e; }          /* the ScrollViewer whose template it is in */
+XE *xe_scroller(XE *e)                                       /* what moves in a ScrollViewer: itself, or the presenter in its template */
+{ XE *k, *r; if (!e || !e->tpl) return e; for (k = e->kid; k; k = k->next) { if (k->type == ET_SCROLL && !k->tpl) return k; if (k->type != ET_SCROLL && (r = xe_scroller_in(k)) != NULL) return r; } return e; }
+void sv_told(XE *e, int mid) { WO *a; double sx = e->sx, sy = e->sy; void *me; e = xe_viewer(e); me = xe_me(e); wrt_put_d(e->o, "HorizontalOffset", sx); wrt_put_d(e->o, "VerticalOffset", sy); if (wrt_has(e->o, "ViewChanged") && (a = xa_args(WUC "ScrollViewerViewChangedEventArgs", me)) != NULL) { BYTE y = (BYTE)mid; wrt_put(a, "IsIntermediate", 'b', &y, 1); wrt_fire(e->o, "ViewChanged", me, wo_def(a)); wo_rel(a); } }
+static int sv_to(XE *e, double x, double y) { XW *w = xe_win(e); float a, b; if (w && w->dirty) xw_layout(w); a = MINF(MAXF((float)x, 0), e->mx); b = MINF(MAXF((float)y, 0), e->my); if (a == e->sx && b == e->sy) return 0; e->sx = a; e->sy = b; sv_told(e, 0); xe_dirty(e); return 1; }
+static HRESULT WINAPI sv_change(WF *t, void *h, void *v, void *z, BYTE *ok) { XE *e = xe_scroller(xe_of(t->o)); double x, y; if (!ok) return E_POINTER; *ok = 0; (void)z; if (!e) return S_OK; x = e->sx; y = e->sy; if (h) wrt_unbox(h, PT_F8, &x); if (v) wrt_unbox(v, PT_F8, &y); *ok = (BYTE)sv_to(e, x, y); return S_OK; }
 static HRESULT WINAPI sv_change2(WF *t, void *h, void *v, void *z, BYTE no, BYTE *ok) { (void)no; return sv_change(t, h, v, z, ok); }
-static HRESULT WINAPI sv_x(WF *t, double d) { XE *e = xe_of(t->o); if (e) sv_to(e, d, e->sy); return S_OK; }
-static HRESULT WINAPI sv_y(WF *t, double d) { XE *e = xe_of(t->o); if (e) sv_to(e, e->sx, d); return S_OK; }
-#define SVG(n, x) static HRESULT WINAPI n(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? (x) : 0; return S_OK; }
+static HRESULT WINAPI sv_x(WF *t, double d) { XE *e = xe_scroller(xe_of(t->o)); if (e) sv_to(e, d, e->sy); return S_OK; }
+static HRESULT WINAPI sv_y(WF *t, double d) { XE *e = xe_scroller(xe_of(t->o)); if (e) sv_to(e, e->sx, d); return S_OK; }
+#define SVG(n, x) static HRESULT WINAPI n(WF *t, double *d) { XE *e = xe_scroller(xe_of(t->o)); if (!d) return E_POINTER; *d = e ? (x) : 0; return S_OK; }
 SVG(sv_ex, e->mx + e->w) SVG(sv_ey, e->my + e->h) SVG(sv_vw, e->w) SVG(sv_vh, e->h) SVG(sv_sw, e->mx) SVG(sv_sh, e->my) SVG(sv_hx, e->sx) SVG(sv_vy, e->sy)
 static const WM M_SV2[] = { { "ChangeView#14", (void *)sv_change }, { "ChangeView#15", (void *)sv_change2 }, { NULL, NULL } };
 static const WM M_SV[] = { { "ScrollToHorizontalOffset", (void *)sv_x }, { "ScrollToVerticalOffset", (void *)sv_y }, { "get_ExtentWidth", (void *)sv_ex }, { "get_ExtentHeight", (void *)sv_ey }, { "get_ViewportWidth", (void *)sv_vw }, { "get_ViewportHeight", (void *)sv_vh }, { "get_ScrollableWidth", (void *)sv_sw }, { "get_ScrollableHeight", (void *)sv_sh }, { "get_HorizontalOffset", (void *)sv_hx }, { "get_VerticalOffset", (void *)sv_vy }, { NULL, NULL } };

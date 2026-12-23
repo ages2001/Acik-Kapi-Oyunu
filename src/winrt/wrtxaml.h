@@ -39,6 +39,7 @@ typedef struct XE {
     BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon; int stamp;          /* tpl: what is in it comes from its template */
     struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
+    float slot[4];                                           /* the room it was given, with the margin */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
 typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown, busy; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs; } XW;       /* what a view has of XAML */
@@ -53,6 +54,7 @@ void xe_where(XE *e, float *x, float *y);                    /* its place in the
 XE  *xe_hit(XE *e, float x, float y);
 void xe_gone(XE *e);
 double xe_d(XE *e, const char *k, double def); int xe_i(XE *e, const char *k, int def); int xe_b(XE *e, const char *k, int def);
+XE  *xe_viewer(XE *e); XE *xe_scroller(XE *e); void sv_told(XE *e, int mid);
 int  xe_seen(XE *e);                                         /* Visibility */
 void xw_loaded(XW *w); void xe_sized(XE *e, float ow, float oh); int xe_measure(XE *e, float w, float h); void xe_arrange(XE *e, float x, float y, float w, float h);
 int  xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh);           /* MeasureOverride / ArrangeOverride of the program's own class; 0: it has none */

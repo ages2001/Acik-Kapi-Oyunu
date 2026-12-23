@@ -571,7 +571,7 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
 {
     static const struct { const char *k; double v; const char *cls; } D[] = {
         { "Width", -1 }, { "Height", -1 }, { "MaxWidth", -2 }, { "MaxHeight", -2 }, { "Opacity", 1 }, { "HorizontalAlignment", 3 }, { "VerticalAlignment", 3 }, { "IsHitTestVisible", 1 }, { "IsTapEnabled", 1 }, { "IsDoubleTapEnabled", 1 }, { "IsRightTapEnabled", 1 }, { "IsHoldingEnabled", 1 },
-        { "IsEnabled", 1 }, { "IsTabStop", 1 }, { "TabIndex", 2147483647.0 }, { "FontSize", 14 }, { "FontWeight", 400 }, { "UseLayoutRounding", 1 }, { "CompositionScaleX", 1 }, { "CompositionScaleY", 1 }, { "RowSpan", 1 }, { "ColumnSpan", 1 }, { "Stretch", 2, WUC "Image" }, { "Stretch", 2, WUC "Viewbox" },
+        { "IsEnabled", 1 }, { "IsTabStop", 1 }, { "TabIndex", 2147483647.0 }, { "FontSize", 14 }, { "FontWeight", 400 }, { "UseLayoutRounding", 1 }, { "HorizontalContentAlignment", 1 }, { "VerticalContentAlignment", 1 }, { "ComputedVerticalScrollBarVisibility", 1 }, { "ComputedHorizontalScrollBarVisibility", 1 }, { "CompositionScaleX", 1 }, { "CompositionScaleY", 1 }, { "RowSpan", 1 }, { "ColumnSpan", 1 }, { "Stretch", 2, WUC "Image" }, { "Stretch", 2, WUC "Viewbox" },
         { "StrokeThickness", 1 }, { "TextWrapping", 1 }, { "TextAlignment", 1 }, { "Maximum", 100, WUC "Slider" }, { "Maximum", 100, WUC "ProgressBar" }, { "Maximum", 1 }, { "LargeChange", 1 }, { "SmallChange", 0.1 }, { "ZoomFactor", 1 }, { "MaxZoomFactor", 10 }, { "MinZoomFactor", 0.1 }, { "SelectedIndex", -3 }, { "CacheSize", 10 },
         { "ScaleX", 1 }, { "ScaleY", 1 }, { "SpeedRatio", 1 }, { "StretchDirection", 2 }, { "IsActive", 0 }, { "Volume", 1 }, { "AutoPlay", 1 } };
     int i; double d = 0; float f;
@@ -1107,7 +1107,7 @@ static int pointer(XW *w, const char *ev, WO *core)
         if (pk == 1 && lx == e && GetTickCount() - last < GetDoubleClickTime() && (a = point_args(w, e, core, WUX "Input.DoubleTappedRoutedEventArgs")) != NULL) { xa_route(e, "DoubleTapped", a); wo_rel(a); lx = NULL; } else { lx = e; last = GetTickCount(); }
     }
     if (!strcmp(ev, "PointerReleased")) pressed = NULL;
-    if (!strcmp(ev, "PointerWheelChanged") && !h) { XE *s; int d = wrt_get_i(wo_of(wrt_get_o(p, "Properties")), "MouseWheelDelta", 0); for (s = e; s; s = s->up) if (s->type == ET_SCROLL && s->my > 0) { s->sy -= d * 0.5f; if (s->sy < 0) s->sy = 0; if (s->sy > s->my) s->sy = s->my; it_more(s); xe_dirty(s); h = 1; break; } }
+    if (!strcmp(ev, "PointerWheelChanged") && !h) { XE *s; int d = wrt_get_i(wo_of(wrt_get_o(p, "Properties")), "MouseWheelDelta", 0); for (s = e; s; s = s->up) if (s->type == ET_SCROLL && s->my > 0) { s->sy -= d * 0.5f; if (s->sy < 0) s->sy = 0; if (s->sy > s->my) s->sy = s->my; it_more(s); sv_told(s, 0); xe_dirty(s); h = 1; break; } }
     wo_rel(e->o);
     return h;
 }
