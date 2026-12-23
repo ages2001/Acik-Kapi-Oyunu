@@ -122,6 +122,7 @@ static void *lookup(RUN *r, const char *key)                 /* {StaticResource 
         for (q = r->pend; q && !p; q = q->next) if (!q->busy && q->dict == r->s[i].o && !strcmp(q->key, key)) { extern void xb_pending(void *run, void *pend); xb_pending(r, q); if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key); break; }          /* the nearest dictionary first, also with what it has not made yet */
     if (p) return p;
     for (q = r->pend; q; q = q->next) if (!q->busy && !strcmp(q->key, key)) { extern void xb_pending(void *run, void *pend); xb_pending(r, q); for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key); if (!p && (o = wo_inner(q->dict)) != NULL) p = xa_look(o, key); if (p) return p; }
+    if (r->page && (o = wo_inner(r->page)) != NULL && (p = xa_look(o, key)) != NULL) return p;          /* a template: what its page has, also before it is in the tree */
     return xa_resource(r->c.scope, key);
 }
 static void literal(RUN *r, DWORD type, const XV *v)         /* <x:Double>5</x:Double>, <Color>Red</Color> */
@@ -277,7 +278,7 @@ static void run(RUN *r, int sec, DWORD at, int how)
         case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *b = top(r) ? wo_of(top(r)) : NULL; if (b && wrt_prop(b, "*tb")) { HS h; if (own[0] && r->c.tp && wm_class(own) && !wo_is(r->c.tp, own)) { char q[300]; wsprintfA(q, "(%.120s.%.120s)", own, n); h = hs_a(q); } else h = hs_a(n); wrt_put_s(b, "*tbp", h); hs_del(h); break; } } { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
         case 29: id = r2(&c); tyname(x, r2(&c), n); if (r->skip) break; w.k = XK_STR; w.v.s = hs_a(n); set(r, top(r), id, &w); hs_del(w.v.s); break;
         case 30: case 36: id = r2(&c); constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); if ((w.v.u = (IUnknown *)lookup(r, n)) != NULL) { set(r, top(r), id, &w); RELEASE(w.v.u); } } vfree(&v); break;
-        case 31: id = r2(&c); id2 = r2(&c); if (r->skip || !top(r)) break; { char n2[128], own2[260]; prname(x, id, n, own); prname(x, id2, n2, own2); xt_tbind(near_(r), top(r), own[0] ? own : NULL, n, n2, r->c.tp); } break;
+        case 31: id = r2(&c); id2 = r2(&c); if (r->skip || !top(r)) break; { char n2[128], own2[260]; prname(x, id, n, own); prname(x, id2, n2, own2); if (own2[0] && r->c.tp && wm_class(own2) && !wo_is(r->c.tp, own2)) { char q[128]; wsprintfA(q, "(%.70s.%.50s)", own2, n2); lstrcpyA(n2, q); } xt_tbind(near_(r), top(r), own[0] ? own : NULL, n, n2, r->c.tp); } break;
         case 33: case 40: if (r->skip) break; if (k == 40 || r->d > 0) { void *t = top(r); WO *q = wo_inner(t); if (q && q->c && !strcmp(NM(q->c->name), WUX "Markup.StaticResource")) { } pop(r); } if (how == 1 && r->d == d0) return; if (r->d < d0) return; break;
         case 34: case 35: constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); push(r, lookup(r, n)); pop(r); } vfree(&v); if (how == 1 && r->d == d0) return; break;
         case 38: id = r2(&c); id2 = r2(&c); if (r->skip) r->skip++; else if (!condition(x, id, id2)) r->skip = 1; break;

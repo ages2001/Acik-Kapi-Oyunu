@@ -212,7 +212,7 @@ HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
 {
     double d; int i; UINT n; const WCHAR *w; float f; LONGLONG l; char b[40];
     memset(out, 0, 32);
-    if (v->k == XK_OBJ && (t->code == 'e' || t->code == 'b')) { HS s; XV x; HRESULT hr; if (is_str(v->v.u, &s)) { x.k = XK_STR; x.v.s = s; hr = xa_convert(&x, t, out); hs_del(s); return hr; } }
+    if (v->k == XK_OBJ && t->code != 'o' && t->code != 's') { HS s; XV x; HRESULT hr; if (is_str(v->v.u, &s)) { x.k = XK_STR; x.v.s = s; hr = xa_convert(&x, t, out); hs_del(s); return hr; } }
     switch (t->code) {
     case 'v': return structure(v, t, out);
     case 'o': return object(v, t, out);

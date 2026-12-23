@@ -48,7 +48,7 @@ static HRESULT item_at(void *o, int i, void **out)
         if (b) { HS s = NULL; hr = ((HRESULT (WINAPI *)(void *, int, HS *))VT(p)[6])(p, i, &s); if (SUCCEEDED(hr)) hr = wrt_box_s(s, out); hs_del(s); } else hr = ((HRESULT (WINAPI *)(void *, int, void **))VT(p)[6])(p, i, out);
         RELEASE(p); return hr;
     }
-    if (SUCCEEDED(QI(o, wrt_iid(WUX "Interop.IBindableVector"), &p)) && p) { hr = ((HRESULT (WINAPI *)(void *, int, void **))VT(p)[7])(p, i, out); RELEASE(p); }
+    if (SUCCEEDED(QI(o, wrt_iid(WUX "Interop.IBindableVector"), &p)) && p) { hr = ((HRESULT (WINAPI *)(void *, int, void **))VT(p)[6])(p, i, out); RELEASE(p); }
     return hr;
 }
 static HRESULT seg_get(void *o, const SEG *s, void **out) { *out = NULL; if (s->index >= 0) return item_at(o, s->index, out); if (s->own) return xa_get(o, xa_full(s->own), s->prop, out); return xa_member(o, s->prop, 0, out); }
