@@ -2791,7 +2791,7 @@ void rexsh_gdi_trace(const char *fn, HDC dc, HDC src, int n, const void *first)
         fr = (DWORD)(ULONG_PTR)&dc - 8;                              /* (the frame of this function: compiled with a frame pointer in its callers, not here) */
         if (VirtualQuery(&fr, &m, sizeof m)) for (lo = (DWORD)(ULONG_PTR)first & ~3UL, hi = (DWORD)(ULONG_PTR)m.BaseAddress + m.RegionSize, i = 0; lo < hi && i < 14; lo += 4) {
             DWORD v = *(DWORD *)(ULONG_PTR)lo; MEMORY_BASIC_INFORMATION c;
-            if (v < 0x10000 || VirtualQuery((void *)(ULONG_PTR)v, &c, sizeof c) != sizeof c || c.State != MEM_COMMIT || !(c.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) continue;
+            if (v < 0x10000 || (v & 0xFFF) < 6 || VirtualQuery((void *)(ULONG_PTR)v, &c, sizeof c) != sizeof c || c.State != MEM_COMMIT || !(c.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) continue;
             if (((BYTE *)(ULONG_PTR)v)[-5] != 0xE8 && ((BYTE *)(ULONG_PTR)v)[-6] != 0xFF && ((BYTE *)(ULONG_PTR)v)[-2] != 0xFF && ((BYTE *)(ULONG_PTR)v)[-3] != 0xFF) continue;
             o += wsprintfA(o, " <%lx", v); i++;
         }
