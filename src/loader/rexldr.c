@@ -2626,6 +2626,39 @@ static void com_servers(const char *instdir)
         }
     }
 }
+/* The Windows Installer's service: set-up programs ask the service controller
+ * for "MSIServer" before they begin (.NET 4.8: "Setup cannot run, because the
+ * Windows Installer Service is not available on this computer").  Where the
+ * system has none it is RetroExtender's MSI\MSIEXEC.EXE /V, started on demand.
+ * del: taken away again (REXUNINS), if it is this one */
+static void msi_service(const char *instdir, int del)
+{
+    static const char key[] = "SYSTEM\\CurrentControlSet\\Services\\MSIServer";
+    typedef SC_HANDLE (WINAPI *P_OM)(LPCSTR, LPCSTR, DWORD); typedef SC_HANDLE (WINAPI *P_OS)(SC_HANDLE, LPCSTR, DWORD); typedef BOOL (WINAPI *P_CL)(SC_HANDLE);
+    typedef SC_HANDLE (WINAPI *P_CS)(SC_HANDLE, LPCSTR, LPCSTR, DWORD, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR);
+    HMODULE a = GetModuleHandleA("ADVAPI32.DLL"); P_OM om; P_OS os; P_CS cs; P_CL cl; P_CL ds; SC_HANDLE m, s = NULL; HKEY k; char exe[MAX_PATH], cmd[MAX_PATH + 8], cur[MAX_PATH + 8]; DWORD cb = sizeof cur - 1, ty = 0; int have;
+    if ((GetVersion() & 0x80000000UL) || !a) return;
+    rex_path_join(instdir, "MSI\\MSIEXEC.EXE", exe, MAX_PATH); wsprintfA(cmd, strchr(exe, ' ') ? "\"%s\" /V" : "%s /V", exe);      /* (Windows NT 3.1's controller looks for a file with the quotation marks in its name) */
+    have = RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS; cur[0] = 0;
+    if (have) { if (RegQueryValueExA(k, "ImagePath", NULL, &ty, (BYTE *)cur, &cb) != ERROR_SUCCESS) cb = 0; cur[cb < sizeof cur ? cb : sizeof cur - 1] = 0; RegCloseKey(k); }
+    if (have && !del && lstrcmpiA(cur, cmd) && strstr(cur, "\\MSI\\MSIEXEC.EXE") && GetFileAttributesA(exe) != 0xFFFFFFFFUL) {      /* RetroExtender is in another folder now */
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_SET_VALUE, &k) == ERROR_SUCCESS) { RegSetValueExA(k, "ImagePath", 0, REG_EXPAND_SZ, (BYTE *)cmd, (DWORD)lstrlenA(cmd) + 1); RegCloseKey(k); }
+        rex_strlcpy(cur, cmd, sizeof cur);
+    }
+    if (have && !del) { if (!lstrcmpiA(cur, cmd) && GetFileAttributesA(exe) != 0xFFFFFFFFUL && !has_rex_section(exe)) prep_inplace(instdir, exe); return; }      /* (after an update; the controller starts it without REXLDR) */
+    if (del ? !have || lstrcmpiA(cur, cmd) : GetFileAttributesA(exe) == 0xFFFFFFFFUL) return;
+    om = (P_OM)GetProcAddress(a, "OpenSCManagerA"); os = (P_OS)GetProcAddress(a, "OpenServiceA"); cs = (P_CS)GetProcAddress(a, "CreateServiceA"); cl = (P_CL)GetProcAddress(a, "CloseServiceHandle"); ds = (P_CL)GetProcAddress(a, "DeleteService");
+    if (!om || !os || !cs || !cl || !ds) return;
+    m = om(NULL, NULL, del ? SC_MANAGER_CONNECT : SC_MANAGER_CREATE_SERVICE); if (!m) return;       /* (an ordinary user may not: the next administrator's program does it) */
+    if (del) { s = os(m, "MSIServer", DELETE); if (s) ds(s); }
+    else {
+        int r = prep_inplace(instdir, exe);                                              /* (the controller starts it without REXLDR) */
+        s = r <= 1 ? cs(m, "MSIServer", "Windows Installer", SERVICE_QUERY_CONFIG, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, cmd, NULL, NULL, NULL, NULL, NULL) : NULL;
+        ldr_trace("REXLDR: service of the Windows Installer", cmd, (DWORD)r, s ? 0 : GetLastError());
+    }
+    if (s) cl(s);
+    cl(m);
+}
 /* Type libraries later Windows bring: OLE Automation's own (STDOLE2.TLB,
  * STDOLE32.TLB), which nearly every other type library refers to.  Without
  * them no call between processes can be made whose interface is described by
@@ -2763,7 +2796,7 @@ static int prep_shared(const char *instdir)
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
         if (m) { ReleaseMutex(m); CloseHandle(m); }
     }
-    com_servers(instdir); type_libs(instdir); perf_libs();
+    com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0);
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
         for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }
     }
@@ -3016,7 +3049,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     {
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
-        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); ExitProcess(0); }
         if (rexl_strnicmp(p, "/SETUP", 6) == 0) ExitProcess((UINT)prep_shared(instdir));
     }
 
@@ -3212,7 +3245,7 @@ launch:
             SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
         }
     }
-    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); }
+    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
     rexg_end();
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
