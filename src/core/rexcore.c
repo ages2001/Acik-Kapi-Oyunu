@@ -3954,19 +3954,67 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
     if (m) { dlls_changed(); SetLastError(e); }
     return m;
 }
+/* What LoadLibrary gave for a name when that is another file than the one asked
+ * for (a stand-in, a runtime DLL from RT\\, RXCOMCTL): GetModuleHandle finds it
+ * under the same name from then on, with or without the path.  Chromium loads
+ * <system folder>\\uxtheme.dll and pins it with GetModuleHandleEx and that
+ * path; there was none, and GetProcAddress(NULL, 135) is function 135 of the
+ * program itself (measured: VS Code 1.83 on NT 3.1, access violation at once). */
+typedef struct { HMODULE m; char *n, *file; } ASKED;
+static ASKED g_asked[96]; static LONG g_askedn, g_askedb;
+static int asked_name(const char *n, char *o)            /* as it is compared: with its extension; 0: too long */
+{
+    int i, dot = 0;
+    for (i = 0; n[i]; i++) { if (i >= MAX_PATH - 5) return 0; o[i] = n[i] == '/' ? '\\' : n[i]; if (n[i] == '.') dot = 1; else if (n[i] == '\\' || n[i] == '/' || n[i] == ':') dot = 0; }
+    o[i] = 0; if (!dot) lstrcpyA(o + i, ".dll");
+    return i;
+}
+static void asked_note(const char *n, HMODULE m, DWORD f)
+{
+    char a[MAX_PATH], file[MAX_PATH]; const char *b, *q, *fb; int i, k; DWORD e = GetLastError(); char *z;
+    if (!m || !n || (f & 0x62) || !asked_name(n, a) || !(k = (int)GetModuleFileNameA(m, file, MAX_PATH)) || k >= MAX_PATH) { SetLastError(e); return; }
+    for (b = q = a; *q; q++) if (*q == '\\' || *q == ':') b = q + 1;
+    for (fb = q = file; *q; q++) if (*q == '\\' || *q == ':') fb = q + 1;
+    if (b == a ? ll_same(b, fb) : ll_same(a, file)) { SetLastError(e); return; }                 /* the file itself: the loader knows it */
+    for (i = 0; i < 96 && i < g_askedn; i++) if (g_asked[i].n && ll_same(g_asked[i].n, a)) { if (g_asked[i].m == m && ll_same(g_asked[i].file, file)) { SetLastError(e); return; } break; }
+    k = lstrlenA(a) + 1; z = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(k + lstrlenA(file) + 1));
+    if (z) {
+        lstrcpyA(z, a); lstrcpyA(z + k, file);
+        while (InterlockedExchange(&g_askedb, 1)) Sleep(0);                                      /* (InterlockedIncrement tells only the sign on NT 3.x) */
+        if (i >= g_askedn) i = (int)g_askedn;                                                    /* (a name given something else now keeps its place) */
+        if (i < 96) { g_asked[i].m = NULL; g_asked[i].file = z + k; g_asked[i].n = z; g_asked[i].m = m; if (i == g_askedn) g_askedn = i + 1; z = NULL; }
+        InterlockedExchange(&g_askedb, 0); if (z) HeapFree(GetProcessHeap(), 0, z);
+    }
+    SetLastError(e);
+}
+static HMODULE asked_module(const char *n)
+{
+    char a[MAX_PATH], file[MAX_PATH]; int i, k; HMODULE m; DWORD e;
+    if (!g_askedn || !n || !asked_name(n, a)) return NULL;
+    e = GetLastError();
+    for (i = 0; i < 96 && i < g_askedn; i++)
+        if ((m = g_asked[i].m) != NULL && ll_same(g_asked[i].n, a)) {
+            k = (int)GetModuleFileNameA(m, file, MAX_PATH);                                      /* still there? */
+            SetLastError(e);
+            return k && k < MAX_PATH && ll_same(file, g_asked[i].file) ? m : NULL;
+        }
+    SetLastError(e);
+    return NULL;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(); UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0; LPCSTR want;
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
-    o = em_on();
+    o = em_on(); want = name;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
+    asked_note(want, m, f0);
     return ll_done(m, e, o, name);
 }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(); UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
@@ -3977,6 +4025,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         if (i && a != an && MultiByteToWideChar(CP_ACP, 0, a, -1, nb, MAX_PATH)) name = nb;
         rt_fresh_w(name); m = load_ex_w(name, h, f);
     }
+    if (i) asked_note(an, m, f0);
     return ll_done(m, e, o, i ? a : NULL);
 }
 /* The file of an API set (api-ms-win-crt-runtime-l1-1-0.dll beside a program):
@@ -4209,23 +4258,44 @@ DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
     memcpy(b, w, (k + 1) * sizeof(WCHAR)); SetLastError(0);
     return k;
 }
+/* a DLL this system has not, asked for by its path in the system folder and in
+ * the process under another path (imported, or loaded by its name); WS2_32 is
+ * there with WSOCK32, as on every system that has both, REXDW is DWRITE */
+static HMODULE absent_module(const char *n)
+{
+    char sys[MAX_PATH]; const char *b = n; HMODULE m; int i; UINT sl;
+    if (has_dir_a(n)) {
+        sl = GetSystemDirectoryA(sys, sizeof sys);
+        if (!sl || sl >= sizeof sys || rexl_strnicmp(n, sys, (int)sl) || (n[sl] != '\\' && n[sl] != '/') || has_dir_a(n + sl + 1) || GetFileAttributesA(n) != 0xFFFFFFFFUL) return NULL;
+        b = n + sl + 1;
+        if ((m = asked_module(b)) != NULL || (m = GetModuleHandleA(b)) != NULL || (m = alias_module(b)) != NULL || (m = standin_module(b)) != NULL) return m;
+    }
+    for (i = 0; i < REX_ALT_DLL_COUNT; i++) {
+        const char *w = REX_ALT_DLLS[i][0], *t = REX_ALT_DLLS[i][1]; char x[64]; int k = lstrlenA(b);
+        if (k > 58) return NULL;
+        lstrcpyA(x, b); if (k < 4 || lstrcmpiA(x + k - 4, ".dll")) lstrcpyA(x + k, ".dll");
+        if (ll_same(x, w)) return i == 0 || !rexl_strnicmp(t, "REXDW", 5) ? GetModuleHandleA(t) : NULL;
+    }
+    return NULL;
+}
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
     HMODULE m = n ? alias_loaded(n) : NULL;
+    if (!m && n && has_dir_a(n)) m = asked_module(n);
     if (m) return shadow_of(m);
     m = GetModuleHandleA(n);
     if (!m && n && g_homen) { char t[MAX_PATH]; if (twin_path(n, t)) m = GetModuleHandleA(t); }
-    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) SetLastError(e); }
+    if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) m = asked_module(n); if (!m) m = absent_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 {
     HMODULE m;
     if (n) {
-        char b[40]; int k;
-        for (k = 0; n[k] && k < 39 && n[k] < 0x80; k++) b[k] = (char)n[k];
+        char b[MAX_PATH]; int k;
+        for (k = 0; n[k] && k < MAX_PATH - 1 && n[k] < 0x80; k++) b[k] = (char)n[k];
         b[k] = 0;
-        if (!n[k] && (m = alias_loaded(b)) != NULL) return shadow_of(m);
+        if (!n[k] && ((k < 40 && (m = alias_loaded(b)) != NULL) || (has_dir_a(b) && (m = asked_module(b)) != NULL))) return shadow_of(m);
     }
     m = GetModuleHandleW(n);
     if (!m && n) {
@@ -4236,6 +4306,8 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         m = alias_module(a);
         if (!m && !n[i]) m = lfn_module(a);
         if (!m && !n[i]) m = api_set_module(a);
+        if (!m && !n[i]) m = asked_module(a);
+        if (!m && !n[i]) m = absent_module(a);
         if (!m) SetLastError(e);
     }
     return n ? shadow_of(m) : m;
