@@ -115,7 +115,7 @@ build() {   # <triplet> <subdir> <cpu flags> <entry symbol>
     module tomcrypt "-DLTC_SOURCE -DLTC_NO_TEST -DMP_32BIT= $TC" $(sed -n '/^SOURCES/,$p' "$W/libs/tomcrypt/Makefile.in" | grep -o '[a-z0-9_/]*\.c' | sed "s|^|$W/libs/tomcrypt/|") "$G/rnrc2.c"
     cc mbedtls "-O2 -D_CRTIMP= -fno-asynchronous-unwind-tables -w -DMBEDTLS_CONFIG_FILE=\"rnmbed.h\" -I$G -I$M/include -I$M/library" "$M"/library/*.c
     cc own "$COMMON -Wall -Wno-unused -Wno-unknown-pragmas -Wno-missing-braces -DMBEDTLS_CONFIG_FILE=\"rnmbed.h\" -DRN_UNIX_TABLE=rn_none -DRN_DLLMAIN=rn_none -I$G -I$P/secur32 -I$P/crypt32 -I$P/bcrypt $WINC -I$M/include" \
-        "$G/rnmain.c" "$G/rnwin.c" "$G/rnmb.c" "$G/rnschan.c" "$G/rncrypt.c" "$G/rnbcrypt.c"
+        "$G/rnmain.c" "$G/rnwin.c" "$G/rnmb.c" "$G/rnschan.c" "$G/rncrypt.c" "$G/rnsip.c" "$G/rnbcrypt.c"
     cc own "-O2 -D_CRTIMP= -fno-builtin -fno-tree-loop-distribute-patterns -fno-asynchronous-unwind-tables -Wall -Wno-unused" "$G/rncrt.c"
     # each module as one object that shows only its exports and what rnmain.c calls
     list=""
