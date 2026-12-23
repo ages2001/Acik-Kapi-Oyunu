@@ -145,3 +145,5 @@ captst user32.lib gdi32.lib
 thrtop
 sockdup wsock32.lib
 qprptst
+lnktst
+modtst

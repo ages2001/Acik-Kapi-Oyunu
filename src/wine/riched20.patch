@@ -1,12 +1,26 @@
 riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched20, LGPL 2.1 or later
 
 * editor.c: WM_SETFONT is no step to undo: EM_SETTEXTMODE failed after it.
+* editor.c: fields (\field) of RTF show their result.  A link written by Word was left out with its text
+  ("available at  under the MIT license": the licence page of Visual Studio Code's set-up).
 * txthost.c: EM_SETMARGINS.  A program that measures its text itself makes the control exactly as wide.
 * richole.c: the type library of the Text Object Model comes from the DLL when nobody registered it.
 
 --- a/editor.c
 +++ b/editor.c
-@@ -3602,8 +3602,14 @@
+@@ -1670,6 +1670,11 @@
+       RTFSetDestinationCallback(&parser, rtfPict, ME_RTFReadPictGroup);
+       RTFSetDestinationCallback(&parser, rtfObject, ME_RTFReadObjectGroup);
+       RTFSetDestinationCallback(&parser, rtfParNumbering, ME_RTFReadParnumGroup);
++      /* RetroExtender: a field is its result, read like any text; what it was
++         made from (\fldinst) has no callback and is skipped.  Without these the
++         whole field was: a link had no text. */
++      RTFSetDestinationCallback(&parser, rtfField, RTFReadGroup);
++      RTFSetDestinationCallback(&parser, rtfFieldResult, RTFReadGroup);
+       if (!parser.editor->bEmulateVersion10) /* v4.1 */
+       {
+         RTFSetDestinationCallback(&parser, rtfNoNestTables, RTFSkipGroup);
+@@ -3602,8 +3607,14 @@
      ITextHost_TxReleaseDC(editor->texthost, hDC);
      if (editor->mode & TM_RICHTEXT) {
        ME_Cursor start;
