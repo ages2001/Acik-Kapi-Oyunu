@@ -1339,6 +1339,23 @@ static void tls_startup(void)
 }
 #endif /* !_WIN64 */
 
+/* called by the entry stub of a packed DLL (rexpe_hdr_entry): it runs with the
+ * header it came with, and gets the prepared one back afterwards */
+typedef struct { char id[4]; DWORD n, entry, old; BYTE hdr[1]; } RX_HDR;
+__declspec(dllexport) BOOL WINAPI RexHdrEntry(RX_HDR *r, HINSTANCE m, DWORD why, LPVOID resv)
+{
+    BOOL (WINAPI *f)(HINSTANCE, DWORD, LPVOID) = (BOOL (WINAPI *)(HINSTANCE, DWORD, LPVOID))((BYTE *)m + r->entry); BYTE *k; BOOL ok; DWORD p, q;
+    if (why != DLL_PROCESS_ATTACH) return f(m, why, resv);
+    k = (BYTE *)HeapAlloc(GetProcessHeap(), 0, r->n);
+    if (!k || !VirtualProtect(m, r->n, PAGE_READWRITE, &p)) { if (k) HeapFree(GetProcessHeap(), 0, k); return f(m, why, resv); }
+    memcpy(k, m, r->n); memcpy(m, r->hdr, r->n);
+    rexc_trace("a packed DLL starts with the header it came with", "", (DWORD)(ULONG_PTR)m, r->n);
+    ok = f(m, why, resv);
+    if (VirtualProtect(m, r->n, PAGE_READWRITE, &q)) memcpy(m, k, r->n);         /* (the unpacker may have changed the page) */
+    VirtualProtect(m, r->n, p, &q); HeapFree(GetProcessHeap(), 0, k);
+    return ok;
+}
+
 /* called by the entry stub of a prepared DLL that has thread-local storage,
  * before the DLL's own entry point (see above) */
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
@@ -3923,7 +3940,18 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
+/* Petite's unpacker (BASS.DLL, many games) calls this with a stack that is
+ * not at a multiple of 4 - it has pushed the flags as 16 bits.  The kernel of
+ * Windows NT 3.1 refuses structures at such an address, so that no file could
+ * be opened: every DLL not loaded yet was "not found" (measured). */
+#if defined(__WATCOMC__) && !defined(_WIN64)
+extern HMODULE al_call(void *f, const void *a);
+#pragma aux al_call = "mov ebx, esp" "and esp, -4" "push edx" "call eax" "mov esp, ebx" parm [eax] [edx] value [eax] modify [ebx ecx edx];
+static HMODULE WINAPI loadlib_a(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return ((ULONG_PTR)&name & 3) ? al_call((void *)loadlib_a, name) : rexc_LoadLibraryExA(name, NULL, 0); }
+#else
 HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+#endif
 /* GetModuleHandle of a DLL the program has as a ReactOS alias (RXCOMCTL.DLL
  * for COMCTL32.DLL): the alias.  Delphi's CommCtrl takes TaskDialogIndirect
  * from GetModuleHandle("comctl32.dll") - none on NT 3.1, so HxD's language

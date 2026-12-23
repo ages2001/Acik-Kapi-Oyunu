@@ -61,6 +61,8 @@ const DWORD *rx_ps_run(RXRS *r, const void *p, const DWORD *dif, const DWORD *sp
 int rx_ps_needs(const void *p, const BYTE **look, const BYTE **set, const BYTE **proj, const BYTE **raw) { return 0; }
 void rx_ras_begin_s(RXRS *r); void rx_tri_s(RXRS *r, const RXV *a, const RXV *b, const RXV *c); int rx_rect_s(RXRS *r, const RXV *a, const RXV *b, const RXV *c, const RXV *d);
 static void (*p_begin)(RXRS *) = rx_ras_begin; static void (*p_tri)(RXRS *, const RXV *, const RXV *, const RXV *) = rx_tri;
+void rx_fix_xy_s(RXV *v); void rx_fix_attr_s(const RXRS *r, RXV *v);
+static void (*p_xy)(RXV *) = rx_fix_xy; static void (*p_attr)(const RXRS *, RXV *) = rx_fix_attr;
 static int (*p_rect)(RXRS *, const RXV *, const RXV *, const RXV *, const RXV *) = rx_rect;
 static void pick(void)
 {
@@ -70,7 +72,7 @@ static void pick(void)
     if (GetEnvironmentVariableA("REX_GL_SSE", b, sizeof b) && b[0] == '0') return;
     for (i = 0; i < 2 && !f; i++) { HMODULE h = GetModuleHandleA(m[i]); if (h) f = (P)GetProcAddress(h, "IsProcessorFeaturePresent"); }
     if (!f || !f(10)) return;                            /* PF_XMMI64_INSTRUCTIONS_AVAILABLE: the processor has it and the system keeps its registers */
-    p_begin = rx_ras_begin_s; p_tri = rx_tri_s; p_rect = rx_rect_s;
+    p_begin = rx_ras_begin_s; p_tri = rx_tri_s; p_rect = rx_rect_s; p_xy = rx_fix_xy_s; p_attr = rx_fix_attr_s;
 }
 
 /* ---- the state ---- */
@@ -265,6 +267,8 @@ static int put(const RXTRI *t, const SWvertex *s, RXV *v)        /* 0: a project
         v->t[u][0] = q[0]; v->t[u][1] = q[1];
         if (q[3] != 1.0f) return 0;
     }
+    v->clip = 0; p_xy(v); if (v->clip) return 0;                         /* the whole numbers of a corner (dxfix.c); too far away */
+    if (t->r.solid) p_attr(&t->r, v);
     return 1;
 }
 static void one(RXV *v, const RXV *from) { memcpy(v->d, from->d, sizeof v->d); memcpy(v->s, from->s, 3 * sizeof(float)); v->dc = from->dc; v->sc = from->sc; }

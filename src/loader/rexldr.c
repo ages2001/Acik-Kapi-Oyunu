@@ -487,9 +487,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
              * index before its own code runs (systems before Windows Vista
              * do that only for DLLs present at process start) - an import of
              * REXCORE!RexTlsEntry and an entry stub that calls it */
-            const char *pre[1][2]; int np = 0;
+            const char *pre[1][2]; int np = 0, hd = 0;
 #ifndef _WIN64
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
+            else if (force_core && rexpe_packed(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexHdrEntry"; np = hd = 1; }
 #endif
             rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
             rexpe_set_delay_keep(dk, ndk);
@@ -497,7 +498,8 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
             rexpe_set_delay_keep(NULL, 0);
             if (rc != REXPE_OK) return rc;
-            if (np) {
+            if (hd) ldr_trace("REXLDR: header of its own for a packed DLL", dst, (DWORD)rexpe_hdr_entry(dst, src), 0);
+            else if (np) {
                 int tr, th = 0;
                 rexpe_set_tlscb(tier == REX_TIER_NT31 || tier == REX_TIER_NT35);
                 tr = rexpe_tls_entry(dst);
