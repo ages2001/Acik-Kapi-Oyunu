@@ -1,0 +1,59 @@
+Wine 11.0 XAudio 2.8 for RetroExtender: no sound card is an error of CreateMasteringVoice, and a lock is given back
+by ages2001
+
+--- a/xaudio_dll.c
++++ b/xaudio_dll.c
+@@ -1655,7 +1655,7 @@
+             src->effect_chain);
+     free_voice_sends(faudio_sends);
+     if(FAILED(hr)){
+-        LeaveCriticalSection(&This->lock);
++        LeaveCriticalSection(&src->lock);                       /* RetroExtender: (not This->lock, which is free) */
+         free_effect_chain(src->effect_chain);
+         return hr;
+     }
+@@ -1748,6 +1748,7 @@
+ {
+     IXAudio2Impl *This = impl_from_IXAudio2(iface);
+     FAudioEffectChain *chain;
++    HRESULT hr;
+ 
+     TRACE("(%p)->(%p, %u, %u, 0x%x, %p)\n", This,
+             ppMasteringVoice, inputChannels, inputSampleRate, flags, pEffectChain);
+@@ -1777,16 +1778,34 @@
+ #if XAUDIO2_VER >= 8
+     TRACE("device id %s, category %#x\n", debugstr_w(deviceId), streamCategory);
+ 
+-    FAudio_CreateMasteringVoice8(This->faudio, &This->mst.faudio_voice, inputChannels,
++    hr = FAudio_CreateMasteringVoice8(This->faudio, &This->mst.faudio_voice, inputChannels,
+             inputSampleRate, flags, NULL /* TODO: (uint16_t*)deviceId */,
+             This->mst.effect_chain, (FAudioStreamCategory)streamCategory);
+ #else
+     TRACE("device index %u\n", index);
+ 
+-    FAudio_CreateMasteringVoice(This->faudio, &This->mst.faudio_voice, inputChannels,
++    hr = FAudio_CreateMasteringVoice(This->faudio, &This->mst.faudio_voice, inputChannels,
+             inputSampleRate, flags, index, This->mst.effect_chain);
+ #endif
+ 
++    /* RetroExtender: a computer without a sound card.  Windows says so here, and
++     * programs go on in silence; told "S_OK" they make voices that lead nowhere. */
++    if (FAILED(hr))
++    {
++        This->mst.effect_chain = NULL;
++        This->mst.faudio_voice = NULL;
++        LeaveCriticalSection(&This->mst.lock);
++        free_effect_chain(chain);
++        *ppMasteringVoice = NULL;
++#if XAUDIO2_VER >= 8
++        {
++            UINT32 count = 0;
++            if (FAudio_GetDeviceCount(This->faudio, &count) || !count) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
++        }
++#endif
++        return hr;
++    }
++
+     This->mst.in_use = TRUE;
+ 
+     LeaveCriticalSection(&This->mst.lock);
