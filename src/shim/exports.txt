@@ -5584,6 +5584,13 @@ GetHostNameW                             rex_GetHostNameW
 RexSyncCancelUsed                        rex_RexSyncCancelUsed
 # shimapi194.c: pipe names as libuv writes them
 CallNamedPipeW                           rex_CallNamedPipeW
+# shimapi369.c: pseudo consoles (Windows 10)
+CreatePseudoConsole                      rex_CreatePseudoConsole
+ResizePseudoConsole                      rex_ResizePseudoConsole
+ClosePseudoConsole                       rex_ClosePseudoConsole
+ReleasePseudoConsole                     rex_ReleasePseudoConsole
+RexPtyOf                                 rex_RexPtyOf
+RexPtyRun                                rex_RexPtyRun
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

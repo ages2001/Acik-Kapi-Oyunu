@@ -1177,6 +1177,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RexSyncCancelUsed",
     /* batch 194: pipe names as libuv writes them */
     "CallNamedPipeW",
+    /* batch 369: pseudo consoles (Windows 10) */
+    "CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "ReleasePseudoConsole", "RexPtyOf", "RexPtyRun",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

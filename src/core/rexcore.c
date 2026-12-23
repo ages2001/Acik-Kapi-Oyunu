@@ -2483,6 +2483,31 @@ static BOOL attr_before(const void *si, BOOL *inh, void **st)
     *st = NULL;
     return f ? f(si, inh, st) : TRUE;
 }
+/* A program that is to run in a pseudo console (shimapi369.c): everything is
+ * made ready here as for any other, only the last step - the system's
+ * CreateProcess - is the host's of that console.  Which one it is, is kept for
+ * the thread while its CreateProcess goes on. */
+static LONG g_ptytls = -1, g_ptybusy;
+static void *pty_of(const void *si)
+{
+    typedef void *(WINAPI *P)(const void *); P f;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    f = g_shim ? (P)p_GetProcAddress(g_shim, "RexPtyOf") : NULL;
+    return f ? f(si) : NULL;
+}
+static void pty_set(void *p)
+{
+    if (g_ptytls == -1 && p) { while (InterlockedExchange(&g_ptybusy, 1)) Sleep(0); if (g_ptytls == -1) g_ptytls = (LONG)TlsAlloc(); InterlockedExchange(&g_ptybusy, 0); }
+    if (g_ptytls != -1) { DWORD e = GetLastError(); TlsSetValue((DWORD)g_ptytls, p); SetLastError(e); }
+}
+static void *pty_now(void) { void *p; DWORD e; if (g_ptytls == -1) return NULL; e = GetLastError(); p = TlsGetValue((DWORD)g_ptytls); SetLastError(e); return p; }
+static BOOL pty_run(void *pty, const void *app, const void *cmd, int wide, DWORD flags, const void *env, const void *dir, const void *si, LPPROCESS_INFORMATION pi)
+{
+    typedef BOOL (WINAPI *P)(void *, const void *, const void *, int, DWORD, const void *, const void *, const void *, LPPROCESS_INFORMATION);
+    P f = (P)p_GetProcAddress(g_shim, "RexPtyRun");
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return f(pty, app, cmd, wide, flags, env, dir, si, pi);
+}
 static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
 {
     typedef BOOL (WINAPI *P)(void *, BOOL, LPPROCESS_INFORMATION, DWORD, DWORD *);
@@ -2498,11 +2523,13 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOA plain; void *st; BOOL ok;
+    STARTUPINFOA plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    pty = pty_of(si); if (pty) pty_set(pty);
     ok = cp_a(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
 static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2558,7 +2585,8 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
-        char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+        char *ea = env_nt31(env, &flags); void *pty = pty_now();
+        BOOL ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
@@ -3206,11 +3234,13 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOW plain; void *st; BOOL ok;
+    STARTUPINFOW plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    pty = pty_of(si); if (pty) pty_set(pty);
     ok = cp_w(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
 /* NT 3.1's FAT: the long names in their short form (through the ANSI form).  A
@@ -3326,7 +3356,8 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
             }
             {
                 char *ea = env_nt31(env, &flags);
-                ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                void *pty = pty_now();
+                ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
             if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
