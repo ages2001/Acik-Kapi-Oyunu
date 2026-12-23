@@ -77,10 +77,18 @@ static void lut_channel(WORD *l, int levels, int mul)      /* l[16][256]: level 
  * colour far from the wanted one costs extra, which keeps the patterns quiet.
  * Windows NT 3.1's VGA driver shows other dark colours than it reports (seen in
  * the screen's own palette registers: "808000" is A8A857, "800000" is A80057). */
+/* This file is in OPENGL32.DLL too, which is bound like the program's own files: there GetVersion gives the Windows the
+ * program is told (Java: 6.1), and Minecraft's earth was mixed for a palette that Windows NT 3.1 does not show - pink and
+ * teal instead of brown.  REXCORE knows the real one. */
+static int nt31(void)
+{
+    typedef DWORD (WINAPI *HV)(void); HMODULE core = GetModuleHandleA("REXCORE.DLL"); HV hv = core ? (HV)GetProcAddress(core, "RexHostVersion") : NULL;
+    return LOWORD(hv ? hv() : GetVersion()) == 0x0A03;
+}
 static int curve(int v) { return v <= 0 ? 0 : v < 160 ? curve(160) * v / 160 : rx_f2i(4080.0 * exp(1.6 * log(v / 255.0))); }
 static void init_palette16(HDC dc)
 {
-    PALETTEENTRY pe[16]; int i, k, n, c, lum[16], q[16][3], lv[16], at[16]; long pen[16]; BYTE cell[16][3];
+    PALETTEENTRY pe[16]; int n3 = nt31(), i, k, n, c, lum[16], q[16][3], lv[16], at[16]; long pen[16]; BYTE cell[16][3];
     static const DWORD vga[16] = { 0, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0x808080, 0xC0C0C0, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF };
     static const DWORD n31[9] = { 0, 0xA80057, 0x00A857, 0xA8A857, 0x0000A8, 0xA857A8, 0x57A8A8, 0x87888F, 0xC0C7C8 };
     S.pat = (BYTE *)rx_alloc(65536); if (!S.pat) return;
@@ -88,7 +96,7 @@ static void init_palette16(HDC dc)
         for (i = 0; i < 16; i++) { pe[i].peRed = (BYTE)(vga[i] >> 16); pe[i].peGreen = (BYTE)(vga[i] >> 8); pe[i].peBlue = (BYTE)vga[i]; }
     for (i = 0; i < 16; i++) {
         cell[i][0] = (BYTE)(pe[i].peRed >> 4); cell[i][1] = (BYTE)(pe[i].peGreen >> 4); cell[i][2] = (BYTE)(pe[i].peBlue >> 4);
-        if (LOWORD(GetVersion()) == 0x0A03 && i < 9 && (((DWORD)pe[i].peRed << 16) | ((DWORD)pe[i].peGreen << 8) | pe[i].peBlue) == vga[i])
+        if (n3 && i < 9 && (((DWORD)pe[i].peRed << 16) | ((DWORD)pe[i].peGreen << 8) | pe[i].peBlue) == vga[i])
             { pe[i].peRed = (BYTE)(n31[i] >> 16); pe[i].peGreen = (BYTE)(n31[i] >> 8); pe[i].peBlue = (BYTE)n31[i]; }
         q[i][0] = curve(pe[i].peRed); q[i][1] = curve(pe[i].peGreen); q[i][2] = curve(pe[i].peBlue);
         lum[i] = q[i][0] * 77 + q[i][1] * 150 + q[i][2] * 29;
