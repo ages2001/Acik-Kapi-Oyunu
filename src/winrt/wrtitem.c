@@ -308,17 +308,23 @@ int pop_away(XW *w, XE *hit)                                 /* a click outside 
 int pop_light(XW *w) { XE *a[16]; int n = pop_all(w, a); if (n && xe_b(a[n - 1], "IsLightDismissEnabled", 0)) { set_open(a[n - 1]->o, 0); return 1; } return 0; }       /* the last one that goes by a click beside it: 1 it is closed now */
 int pop_esc(XW *w) { XE *a[16]; int n = pop_all(w, a); if (!n) return 0; if (xe_b(a[n - 1], "IsLightDismissEnabled", 0)) { set_open(a[n - 1]->o, 0); return 1; } if (wrt_get_i(a[n - 1]->o, "*full", 0)) { WO *d = wo_inner(wrt_get_o(a[n - 1]->o, "*dlg")); if (d) { dlg_end(d, 0); return 1; } } return 0; }
 
+/* what a flyout is shown in: made by it (or by the program's class, which may have asked us for ours first), filled here */
+static WO *pres_new(WO *f) { return wo_new(wo_is(f, WUC "MenuFlyout") ? WUC "MenuFlyoutPresenter" : WUC "FlyoutPresenter"); }
+static void pres_fill(WO *f, WO *pr)
+{
+    void *s, *u = NULL; DWORD i; WO *it, *v = wo_of(wrt_get_o(f, "Items")); if (wo_is(pr, WUC "MenuFlyoutPresenter")) {
+        if ((s = wrt_get_o(f, "MenuFlyoutPresenterStyle")) != NULL) put_xo(pr, "Style", s); xa_get(wo_def(pr), NULL, "Items", &u); if (u) RELEASE(u); it = wo_of(wrt_get_o(pr, "Items")); if (it && wv_n(it)) wv_clear(it);
+        for (i = 0; v && it && i < wv_n(v); i++) { void *x = wv_at(v, i); WO *xw = wo_inner(x); if (xw) { XE *xe = xe_of(xw); wrt_put_o(xw, "*menu", wo_def(f)); if (xe) xe->hot = xe->down = 0; } wv_add(it, &x); }
+    } else if (wo_is(pr, WUC "FlyoutPresenter")) { if ((s = wrt_get_o(f, "FlyoutPresenterStyle")) != NULL) put_xo(pr, "Style", s); put_xo(pr, "Content", wrt_get_o(f, "Content")); }
+}
 static void fly_close(WO *f) { WO *p = wo_of(wrt_get_o(f, "*pop")); if (p) set_open(p, 0); }
 void fly_open(WO *f, XE *at, const FPOINT *pt)
 {
     WO *p, *pr, *bg = NULL; void *ov = NULL, *c = NULL, *s; const char *cls = f->c ? NM(f->c->name) : ""; XE *k; int menu = wo_is(f, WUC "MenuFlyout"); BYTE yes = 1; (void)cls; (void)bg; if (!at) return; fly_close(f);
     event(f, "Opening"); if ((p = wo_new(WUC "Primitives.Popup")) == NULL) return;
     if (f->outer && (ov = wo_over(f, WUC "Primitives.IFlyoutBaseOverrides")) != NULL) { if (FAILED(((HRESULT (WINAPI *)(void *, void **))VT(ov)[6])(ov, &c))) c = NULL; RELEASE(ov); }
-    if (c) { wrt_put_o(p, "Child", c); RELEASE(c); }
-    else if (menu) {
-        WO *v = wo_of(wrt_get_o(f, "Items")); DWORD i; if ((pr = wo_new(WUC "MenuFlyoutPresenter")) == NULL) { wo_rel(p); return; } if ((s = wrt_get_o(f, "MenuFlyoutPresenterStyle")) != NULL) put_xo(pr, "Style", s);
-        { void *u = NULL; WO *it; xa_get(wo_def(pr), NULL, "Items", &u); if (u) RELEASE(u); it = wo_of(wrt_get_o(pr, "Items")); for (i = 0; v && it && i < wv_n(v); i++) { void *x = wv_at(v, i); WO *xw = wo_inner(x); if (xw) { XE *xe = xe_of(xw); wrt_put_o(xw, "*menu", wo_def(f)); if (xe) xe->hot = xe->down = 0; } wv_add(it, &x); } } wrt_put_own(p, "Child", pr);
-    } else { if ((pr = wo_new(WUC "FlyoutPresenter")) == NULL) { wo_rel(p); return; } if ((s = wrt_get_o(f, "FlyoutPresenterStyle")) != NULL) put_xo(pr, "Style", s); put_xo(pr, "Content", wrt_get_o(f, "Content")); wrt_put_own(p, "Child", pr); }
+    if (!c && (pr = pres_new(f)) != NULL) { c = wo_def(pr); ADDREF(c); wo_rel(pr); } if (!c) { wo_rel(p); return; }
+    if ((pr = wo_inner(c)) != NULL) pres_fill(f, pr); wrt_put_o(p, "Child", c); RELEASE(c);
     if ((k = xe_of(p)) == NULL) { wo_rel(p); return; } wrt_put_i(p, "*below", (int)at); wrt_put_i(p, "*place", wrt_get_i(f, "Placement", menu ? 1 : 0)); if (pt) { wrt_put_i(p, "*pt", 1); wrt_put(p, "*pos", 'v', pt, 8); } wrt_put(p, "IsLightDismissEnabled", 'b', &yes, 1); wrt_put_o(p, "*fly", wo_def(f)); wrt_put_o(f, "*pop", wo_def(p)); wrt_put_o(f, "Target", xe_me(at));
     xe_type_of(k); k->up = at; { int i; for (i = 0; i < 16 && pop_loose[i]; i++) ; if (i < 16) { pop_loose[i] = k; wo_ref(p); } } wrt_put(f, "IsOpen", 'b', &yes, 1); set_open(p, 1); event(f, "Opened"); wo_rel(p);
 }
@@ -338,6 +344,13 @@ int it_part(XE *b)                                           /* a button of a li
 }
 static HRESULT WINAPI fb_show(WF *t, void *at) { XE *e = xe_from(at); if (!e) return E_INVALIDARG; fly_open(t->o, e, NULL); return S_OK; }
 static HRESULT WINAPI fb_showp(WF *t, void *at, FPOINT p) { XE *e = at ? xe_from(at) : xw_here() ? xw_here()->root : NULL; if (!e) return E_INVALIDARG; fly_open(t->o, e, &p); return S_OK; }
+static HRESULT WINAPI fb_showo(WF *t, void *at, void *opt)   /* FlyoutShowOptions */
+{
+    XE *e = at ? xe_from(at) : xw_here() ? xw_here()->root : NULL; WO *o = wo_of(opt); void *p; FPOINT q; FRECT r; int where = o ? wrt_get_i(o, "Placement", 13) : 13, have = 0; if (!e) return E_INVALIDARG; q.x = q.y = 0;
+    if (o && (p = wrt_get_o(o, "Position")) != NULL && wrt_unbox(p, PT_POINT, &q) > 0) have = 1;
+    if (!have && o && (p = wrt_get_o(o, "ExclusionRect")) != NULL && wrt_unbox(p, PT_RECT, &r) > 0) { q.x = r.x; q.y = r.y + r.h; have = 1; }
+    if (where != 13 && !have) wrt_put_i(t->o, "Placement", where); fly_open(t->o, e, have ? &q : NULL); return S_OK;
+}
 static HRESULT WINAPI fb_hide(WF *t) { fly_close(t->o); return S_OK; }
 static HRESULT WINAPI fs_get(WF *t, void *at, void **out) { WO *o = wo_inner(at); void *p; (void)t; if (!out) return E_POINTER; *out = NULL; if (o && (p = wrt_get_o(o, "FlyoutBase.AttachedFlyout")) != NULL) { ADDREF(p); *out = p; } return S_OK; }
 static HRESULT WINAPI fs_set(WF *t, void *at, void *f) { WO *o = wo_inner(at); (void)t; if (o) wrt_put_o(o, "FlyoutBase.AttachedFlyout", f); return S_OK; }
@@ -415,7 +428,7 @@ void *xa_select(void *sel, void *item, void *box)            /* DataTemplateSele
 }
 static HRESULT WINAPI nothing(WF *t, void *a) { (void)t; (void)a; return S_OK; }
 static HRESULT WINAPI nothing2(WF *t, void *a, void *b) { (void)t; (void)a; (void)b; return S_OK; }
-static HRESULT WINAPI fo_pres(WF *t, void **out) { (void)t; if (!out) return E_POINTER; *out = NULL; return S_OK; }
+static HRESULT WINAPI fo_pres(WF *t, void **out) { WO *p; if (!out) return E_POINTER; *out = NULL; return (p = pres_new(t->o)) == NULL ? E_OUTOFMEMORY : wo_out(p, out); }
 static const WM M_IO[] = { { "IsItemItsOwnContainerOverride", (void *)io_is }, { "GetContainerForItemOverride", (void *)io_new }, { "PrepareContainerForItemOverride", (void *)io_prep }, { "OnItemsChanged", (void *)nothing }, { "*", (void *)nothing2 }, { NULL, NULL } };
 static const WM M_IM[] = { { "ItemFromContainer", (void *)im_item }, { "ContainerFromItem", (void *)im_box }, { "IndexFromContainer", (void *)im_index }, { "ContainerFromIndex", (void *)im_at }, { NULL, NULL } };
 static const WM M_LV[] = { { "ScrollIntoView#27", (void *)lv_into }, { "ScrollIntoView#30", (void *)lv_into2 }, { "SelectAll", (void *)lv_all }, { NULL, NULL } };
@@ -425,9 +438,10 @@ static const WM M_DTS2[] = { { "SelectTemplate", (void *)ds_sel1 }, { NULL, NULL
 static const WM M_DTO[] = { { "SelectTemplateCore", (void *)ds_none }, { "SelectStyleCore", (void *)ds_none }, { NULL, NULL } };
 static const WM M_DTO2[] = { { "SelectTemplateCore", (void *)ds_none1 }, { NULL, NULL } };
 static const WM M_FB[] = { { "ShowAt", (void *)fb_show }, { "Hide", (void *)fb_hide }, { NULL, NULL } };
+static const WM M_FB5[] = { { "ShowAt", (void *)fb_showo }, { NULL, NULL } };
 static const WM M_MF2[] = { { "ShowAt", (void *)fb_showp }, { NULL, NULL } };
 static const WM M_FBS[] = { { "GetAttachedFlyout", (void *)fs_get }, { "SetAttachedFlyout", (void *)fs_set }, { "ShowAttachedFlyout", (void *)fs_show }, { NULL, NULL } };
 static const WM M_FBO[] = { { "CreatePresenter", (void *)fo_pres }, { NULL, NULL } };
 static const WM M_CD[] = { { "ShowAsync", (void *)cd_show }, { "Hide", (void *)cd_hide }, { NULL, NULL } };
 static const WM M_CBO[] = { { "*", (void *)nothing }, { NULL, NULL } };
-const WI wrt_i_item[] = { { WUC "IItemsControlOverrides", M_IO, 0 }, { WUC "IItemContainerMapping", M_IM, 0 }, { WUC "IListViewBase", M_LV, 0 }, { WUC "IListBox", M_LB, 0 }, { WUC "IDataTemplateSelector", M_DTS, 0 }, { WUC "IStyleSelector", M_SS, 0 }, { WUC "IStyleSelectorOverrides", M_SSO, 0 }, { WUC "IDataTemplateSelector2", M_DTS2, 0 }, { WUC "IDataTemplateSelectorOverrides", M_DTO, 0 }, { WUC "IDataTemplateSelectorOverrides2", M_DTO2, 0 }, { WUC "IStyleSelectorOverrides", M_DTO, 0 }, { WUC "Primitives.IFlyoutBase", M_FB, 0 }, { WUC "IMenuFlyout2", M_MF2, 0 }, { WUC "Primitives.IFlyoutBaseStatics", M_FBS, 0 }, { WUC "Primitives.IFlyoutBaseOverrides", M_FBO, 0 }, { WUC "IContentDialog", M_CD, 0 }, { WUC "IComboBoxOverrides", M_CBO, 0 }, { NULL, NULL, 0 } };
+const WI wrt_i_item[] = { { WUC "IItemsControlOverrides", M_IO, 0 }, { WUC "IItemContainerMapping", M_IM, 0 }, { WUC "IListViewBase", M_LV, 0 }, { WUC "IListBox", M_LB, 0 }, { WUC "IDataTemplateSelector", M_DTS, 0 }, { WUC "IStyleSelector", M_SS, 0 }, { WUC "IStyleSelectorOverrides", M_SSO, 0 }, { WUC "IDataTemplateSelector2", M_DTS2, 0 }, { WUC "IDataTemplateSelectorOverrides", M_DTO, 0 }, { WUC "IDataTemplateSelectorOverrides2", M_DTO2, 0 }, { WUC "IStyleSelectorOverrides", M_DTO, 0 }, { WUC "Primitives.IFlyoutBase", M_FB, 0 }, { WUC "Primitives.IFlyoutBase5", M_FB5, 0 }, { WUC "IMenuFlyout2", M_MF2, 0 }, { WUC "Primitives.IFlyoutBaseStatics", M_FBS, 0 }, { WUC "Primitives.IFlyoutBaseOverrides", M_FBO, 0 }, { WUC "IContentDialog", M_CD, 0 }, { WUC "IComboBoxOverrides", M_CBO, 0 }, { NULL, NULL, 0 } };
