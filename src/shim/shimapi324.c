@@ -127,6 +127,10 @@ static void partex324(BYTE *o, const PI324 *p)                                  
 static DWORD str324(BYTE *d, DWORD at, int field, const char *s) { if (!s[0]) return at; lstrcpyA((char *)d + at, s); *(DWORD *)(d + field) = at; return at + (DWORD)lstrlenA(s) + 1; }
 static int give324(const BYTE *d, DWORD size, void *out, DWORD outlen, LPDWORD ret)    /* as much as fits: programs ask for the header first */
 { if (!out || outlen < 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return -1; } if (outlen > size) outlen = size; memcpy(out, d, outlen); if (ret) *ret = outlen; return 1; }
+/* vendor, product and revision filled up with blanks to their 8, 16 and 4 characters, as a disk answers INQUIRY and
+ * Windows hands it on: BOOTICE puts them together ("QEMUQEMU HARDDISK").  A disk on ATA has one name of 40
+ * characters and no vendor; ATAPI.SYS of NT 4.0 cut it after the eighth ("QEMU HAR", "DDISK"). */
+static const char *pad324(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 static int property324(HANDLE h, const DWORD *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret)
 {
     BYTE d[40 + 160], *id; DVFACT f; DWORD n, got = 0; int r;
@@ -138,7 +142,13 @@ static int property324(HANDLE h, const DWORD *in, DWORD inlen, void *out, DWORD 
     if (in[0] == 0) {                                                              /* STORAGE_DEVICE_DESCRIPTOR */
         if (in[1] == 1) { if (ret) *ret = 0; return 1; }
         *(DWORD *)d = 40; d[8] = (BYTE)(f.type > 0 ? f.type : 0); d[10] = (BYTE)(f.removable == 1 || f.type == 5); *(DWORD *)(d + 28) = (DWORD)f.bus;
-        n = str324(d, 40, 12, f.vendor); n = str324(d, n, 16, f.product); n = str324(d, n, 20, f.rev); n = str324(d, n, 24, f.serial); *(DWORD *)(d + 4) = n;
+        {   char pv[9], pp[17], pr[5], model[64]; int k;
+            if (f.bus == 3 && f.vendor[0] && lstrlenA(f.vendor) <= 8 && lstrlenA(f.product) < 40) {
+                pad324(model, f.vendor, 8); lstrcpyA(model + 8, f.product); for (k = lstrlenA(model); k > 0 && model[k - 1] == ' '; k--) ; model[k] = 0;
+                n = str324(d, 40, 16, model); n = str324(d, n, 20, f.rev);
+            } else if (f.bus == 3) { n = str324(d, 40, 12, f.vendor); n = str324(d, n, 16, f.product); n = str324(d, n, 20, f.rev); }
+            else { n = str324(d, 40, 12, pad324(pv, f.vendor, 8)); n = str324(d, n, 16, pad324(pp, f.product, 16)); n = str324(d, n, 20, pad324(pr, f.rev, 4)); }
+            n = str324(d, n, 24, f.serial); *(DWORD *)(d + 4) = n; }
         return give324(d, n, out, outlen, ret);
     }
     if (in[0] == 1) {                                                              /* STORAGE_ADAPTER_DESCRIPTOR */

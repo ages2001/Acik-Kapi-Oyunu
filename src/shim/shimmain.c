@@ -77,6 +77,7 @@ FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known)
 }
 
 void rexsh_xmm_init(void);
+void rexsh_park_init(void);              /* shimapi2.c */
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
@@ -87,6 +88,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #ifndef _WIN64
         rexw9_bind(inst);                 /* Windows 9x: working *W functions */
 #endif
+        rexsh_park_init();
         rexsh_apt_init();
         rexsh_rng_init();
         rexsh_start_init();

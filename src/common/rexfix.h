@@ -43,7 +43,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GlobalAddAtomA", FX_NT31 | FX_NT35 }, { "GlobalAddAtomW", FX_NT31 | FX_NT35 }, { "GlobalFindAtomA", FX_NT31 | FX_NT35 }, { "GlobalFindAtomW", FX_NT31 | FX_NT35 },
     { "GetAtomNameA", FX_NT31 | FX_NT35 }, { "GetAtomNameW", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameA", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameW", FX_NT31 | FX_NT35 },
     /* the names of devices are in "\\??\\", not in "\\DosDevices\\" (shimapi213.c) */
-    { "QueryDosDeviceA", FX_NT3 }, { "QueryDosDeviceW", FX_NT3 }, { "DefineDosDeviceA", FX_NT3 }, { "DefineDosDeviceW", FX_NT3 },
+    { "QueryDosDeviceA", FX_NT3 }, { "QueryDosDeviceW", FX_NT3 }, { "DefineDosDeviceA", FX_OLDNT }, { "DefineDosDeviceW", FX_OLDNT },
     /* no time before 1601 (shimapi214.c) */
     { "FileTimeToSystemTime", FX_OLDNT },
     /* asynchronous procedure calls (shimapi217.c); what is known about the end of a transfer */
@@ -80,6 +80,9 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* index 0 is a system DLL's, and programs write to it by mistake (shimapi300.c) */
     { "TlsAlloc", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsSetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
+    /* NT 4.0 has no names for device interfaces ("\\?\usbstor#disk...") and volumes ("\\?\Volume{...}\") either (shimapi26.c) */
+    { "CloseHandle", FX_NT4 } /* (what REXSHIM knows of a handle goes with it, its number comes again) */, { "CreateFileA", FX_NT4 }, { "CreateFileW", FX_NT4 }, { "GetVolumeInformationA", FX_NT4 }, { "GetVolumeInformationW", FX_NT4 }, { "GetDriveTypeA", FX_NT4 }, { "GetDriveTypeW", FX_NT4 },
+    { "FindFirstFileA", FX_NT4 }, { "FindFirstFileW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "GetFileAttributesW", FX_NT4 },
     { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 }, { "GetDiskFreeSpaceExA", FX_NT4 }, { "GetDiskFreeSpaceExW", FX_NT4 },
     /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
     { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
@@ -126,6 +129,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ShowWindow", FX_NT31 },
     /* a length of 0: the string's address (shimapi343.c) */
     { "LoadStringW", FX_NT3 },
+    /* threads that starve (shimapi365.c) */
+    { "SetThreadPriority", FX_NT3 },
     /* NULL for the answer (shimapi364.c) */
     { "SendMessageTimeoutW", FX_NT3 }, { "SendMessageTimeoutA", FX_NT3 },
     /* the window procedure of a class without REX's thunk (shimapi80.c) */

@@ -428,7 +428,11 @@ static void fill243(FD243 *t, CT243 *c)                    /* the items of a lis
     SendMessageW(c->w, CB_RESETCONTENT, 0, 0);
     for (i = 0; i < c->n; i++) {
         if (!(c->it[i].st & 2)) continue;
-        k = (int)SendMessageW(c->w, CB_ADDSTRING, 0, (LPARAM)(c->it[i].text ? c->it[i].text : L""));
+        if (c->kind == K_OPEN && c->it[i].text) {          /* (words of a menu: "&Open", "Open &Read-Only") */
+            WCHAR b[128]; int j, n = 0;
+            for (j = 0; c->it[i].text[j] && n < 126; j++) if (c->it[i].text[j] != '&' || c->it[i].text[j + 1] == '&') { b[n++] = c->it[i].text[j]; if (c->it[i].text[j] == '&') j++; }
+            b[n] = 0; k = (int)SendMessageW(c->w, CB_ADDSTRING, 0, (LPARAM)b);
+        } else k = (int)SendMessageW(c->w, CB_ADDSTRING, 0, (LPARAM)(c->it[i].text ? c->it[i].text : L""));
         if (k < 0) continue;
         SendMessageW(c->w, CB_SETITEMDATA, (WPARAM)k, (LPARAM)i);
         if (c->has && c->it[i].id == c->sel) SendMessageW(c->w, CB_SETCURSEL, (WPARAM)k, 0);

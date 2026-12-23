@@ -126,3 +126,6 @@ memst user32.lib
 rndtest user32.lib gdi32.lib
 icntest user32.lib shell32.lib advapi32.lib
 regtest user32.lib
+nstest
+setdw advapi32.lib
+hogtest

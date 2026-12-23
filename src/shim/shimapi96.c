@@ -50,11 +50,14 @@ static int pre96(const WCHAR *s, const char *p)
     }
     return i;
 }
+LPCWSTR rexsh_nsname(LPCWSTR name); LPCSTR rexsh_nsname_a(LPCSTR name);       /* shimapi344.c */
 /* the name without "Global\", "Local\" or "Session\<n>\" */
 LPCWSTR rexsh_objname_w(LPCWSTR n)
 {
-    int k;
-    if (!n || IsBadStringPtrW(n, 64) || !oldns96()) return n;
+    int k; LPCWSTR r;
+    if (!n || IsBadStringPtrW(n, 64)) return n;
+    if ((r = rexsh_nsname(n)) != NULL) return r;                                          /* a private namespace's (shimapi344.c) */
+    if (!oldns96()) return n;
     if ((k = pre96(n, "Global\\")) != 0 || (k = pre96(n, "Local\\")) != 0) return n + k;
     if ((k = pre96(n, "Session\\")) != 0) {
         const WCHAR *p = n + k;
@@ -65,8 +68,10 @@ LPCWSTR rexsh_objname_w(LPCWSTR n)
 }
 LPCSTR rexsh_objname_a(LPCSTR n)
 {
-    WCHAR w[16]; int i;
-    if (!n || IsBadStringPtrA(n, 64) || !oldns96()) return n;
+    WCHAR w[16]; int i; LPCSTR r;
+    if (!n || IsBadStringPtrA(n, 64)) return n;
+    if ((r = rexsh_nsname_a(n)) != NULL) return r;
+    if (!oldns96()) return n;
     for (i = 0; i < 15 && n[i]; i++) w[i] = (WCHAR)(unsigned char)n[i];
     w[i] = 0;
     return n + (rexsh_objname_w(w) - w);
@@ -121,8 +126,8 @@ int rexsh_objns_override(const char *name)
         "OpenEventW", "CreateSemaphoreA", "CreateSemaphoreW", "OpenSemaphoreA", "OpenSemaphoreW",
         "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
     };
-    int i;
-    if (!oldns96()) return 0;
-    for (i = 0; fn[i]; i++) if (!rexl_ncmp(fn[i], name)) return 1;
+    int i; DWORD v = GetVersion();
+    if (LOBYTE(LOWORD(v)) >= 6) return 0;                                                  /* (from Windows 2000 on for private namespaces only) */
+    for (i = 0; fn[i]; i++) if (!rexl_ncmp(fn[i], name)) return !(v & 0x80000000UL) || name[lstrlenA(name) - 1] == 'A';     /* (Windows 9x: the wide ones are REXUNI's) */
     return 0;
 }

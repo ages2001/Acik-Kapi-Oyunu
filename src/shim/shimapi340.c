@@ -33,7 +33,7 @@ static MMRESULT period340(const char *fn, UINT p)
     if (!f) return MMSYSERR_NODRIVER;
     r = f(p);
     if (r != TIMERR_NOCANDO || !p || !c || c(&t, sizeof t)) return r;
-    if (p < t.wPeriodMin) { rexsh_trace(fn, "shorter than this clock can: its shortest", p, t.wPeriodMin); return f(t.wPeriodMin); }
+    if (p < t.wPeriodMin) { static int told; if (!told) { told = 1; rexsh_trace(fn, "shorter than this clock can: its shortest", p, t.wPeriodMin); } return f(t.wPeriodMin); }
     return p > t.wPeriodMax ? f(t.wPeriodMax) : r;
 }
 REXAPI MMRESULT WINAPI rex_timeBeginPeriod(UINT p) { return period340("timeBeginPeriod", p); }

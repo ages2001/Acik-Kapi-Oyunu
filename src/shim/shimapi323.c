@@ -311,6 +311,7 @@ static int hcd323(const DUTREE *u, int node, DWORD fn, BYTE *o, DWORD no, DWORD 
     BAD323(ERROR_INVALID_FUNCTION);
 }
 /* DeviceIoControl on such a handle: 1 answered, -1 failed with the error set, 0 not one of these handles */
+int rexsh_devname(HANDLE h, WCHAR *name, int *kind, DWORD *num, DWORD *part);                /* shimapi151.c: disks and CD-ROM drives */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov)
 {
     int i, node = 0, r; DWORD n = 0; DVNODE *d; DUTREE *u;
@@ -319,7 +320,11 @@ int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, D
     for (i = 0; i < MAXH323 && g_h[i].h != h; i++) ;
     if (i == MAXH323) { dv_unlock(); return 0; }
     node = g_h[i].node;
-    if ((code >> 16) != 0x22 || (code & 0xC003)) { dv_unlock(); SetLastError(ERROR_INVALID_FUNCTION); return -1; }
+    if ((code >> 16) != 0x22 || (code & 0xC003)) {
+        WCHAR nm[300]; int kd; DWORD a, b;
+        if (rexsh_devname(h, nm, &kd, &a, &b)) { g_h[i].h = NULL; g_nh--; dv_unlock(); return 0; }       /* a disk: the hub was closed behind our back (NtClose), and its number is another handle now */
+        dv_unlock(); SetLastError(ERROR_INVALID_FUNCTION); return -1;
+    }
     dv_fresh(100); u = du_tree(); d = dv_any(node);                                      /* as it is now */
     r = node <= -100 || (d && d->kind == DV_PCI) ? hcd323(u, node, FN323(code), (BYTE *)out, out ? no : 0, &n) : d ? hub323(u, node, FN323(code), (const BYTE *)in, ni, (BYTE *)out, out ? no : 0, &n) : -1;
     dv_unlock();

@@ -77,12 +77,17 @@ static const char *newpath26a(const char *in, char *buf, int cap) { return rexsh
  * the backslash the volume itself, "\\.\X:" */
 REXVOL_MATCH(WCHAR, vol26w)
 REXVOL_MATCH(char, vol26a)
+char rexsh_volletter(char c);                             /* shimapi213.c */
+static int novol26(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4; }       /* NT 4.0: knows the prefix, not the volumes' names */
 static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 {
     const WCHAR *r; int i = 0; char v;
-    if (!pre26w(in) || !old26()) return in;
+    if (!pre26w(in) || (!old26() && !(novol26() && vol26w(in + 4)))) return in;
     r = in + 4;
-    if ((v = vol26w(r)) != 0) {
+    if ((v = vol26w(r)) != 0 && (v = rexsh_volletter(v)) == 0) {      /* a volume without a letter: by its device name */
+        if (!old26()) return in;
+        buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\';
+    } else if (v) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
         buf[i++] = (WCHAR)v; buf[i++] = ':';
@@ -99,10 +104,13 @@ static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 static const char *devpath0_a(const char *in, char *buf, int cap)
 {
     const char *r; int i = 0; char v;
-    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL))) return in;
+    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL) && !(novol26() && vol26a(in + 4)))) return in;
     r = in + 4;
     if ((GetVersion() & 0x80000000UL) && !vol26a(r) && r[1] != ':' && rexl_strnicmp(r, "UNC\\", 4)) return in;      /* (a device interface: iface26) */
-    if ((v = vol26a(r)) != 0) {
+    if ((v = vol26a(r)) != 0 && (v = rexsh_volletter(v)) == 0) {
+        if (!old26()) return in;
+        buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\';
+    } else if (v) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
         buf[i++] = v; buf[i++] = ':';
@@ -1060,6 +1068,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
     if (!r) { SetLastError(e); r = rexsh_diskctl(h, code, in, inlen, out, outlen, ret); }
     if (r > 0) { if (ov) { ov->Internal = 0; ov->InternalHigh = ret ? *ret : 0; if (ov->hEvent) SetEvent(ov->hEvent); } return TRUE; }
     if (!r) SetLastError(e);
+    rexsh_trace("DeviceIoControl refused: code, error", NULL, code, GetLastError());
     return FALSE;
 }
 
