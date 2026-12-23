@@ -5538,6 +5538,8 @@ EnumPropsExA                             rex_EnumPropsExA
 EnumPropsExW                             rex_EnumPropsExW
 # shimapi420.c: packaged programs: identity, classes, Direct3D 11
 D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
+# shimapi366.c: this computer's name for the network, in Unicode
+GetHostNameW                             rex_GetHostNameW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9660,7 +9662,6 @@ WlanSetProfilePosition                           rexb_WlanSetProfilePosition
 WlanSetPsdIEDataList                             rexb_WlanSetPsdIEDataList
 WlanSetSecuritySettings                          rexb_WlanSetSecuritySettings
 GetAddrInfoExA                                   rexb_GetAddrInfoExA
-GetHostNameW                                     rexb_GetHostNameW
 SetAddrInfoExA                                   rexb_SetAddrInfoExA
 SetAddrInfoExW                                   rexb_SetAddrInfoExW
 WSAConnectByList                                 rexb_WSAConnectByList

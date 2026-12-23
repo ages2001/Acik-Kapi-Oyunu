@@ -1159,6 +1159,8 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
     /* batch 420: packaged programs: identity, classes, Direct3D 11 */
     "D3D11CreateDeviceAndSwapChain",
+    /* batch 366: this computer's name for the network, in Unicode */
+    "GetHostNameW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
