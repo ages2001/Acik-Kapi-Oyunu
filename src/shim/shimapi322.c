@@ -40,6 +40,7 @@
 void dv9x_scan(void) { }
 int dv9x_pci(int bus, int dev, int fn) { (void)bus; (void)dev; (void)fn; return -1; }
 int dv9x_fact(int disk, DVFACT *f) { (void)disk; (void)f; return 0; }
+int dv9x_bus(int disk) { (void)disk; return 0; }
 #else
 HANDLE WINAPI rex_CreateFileA(LPCSTR n, DWORD a, DWORD sh, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD f, HANDLE t);
 BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD c, LPVOID in, DWORD ni, LPVOID out, DWORD no, LPDWORD r, LPOVERLAPPED o);
@@ -179,6 +180,18 @@ int dv9x_fact(int disk, DVFACT *f)
         l = du_letters(n->use); if (l[0]) { q[0] = l[0]; q[1] = ':'; q[2] = '\\'; q[3] = 0; f->removable = GetDriveTypeA(q) == DRIVE_REMOVABLE; }       /* (as the system has it) */
         lstrcpyA(f->vendor, t->vendor); lstrcpyA(f->product, t->product); lstrcpyA(f->rev, t->rev); lstrcpyA(f->serial, u->d[t->dev].serial);
         r = 1;
+    }
+    dv_unlock();
+    return r;
+}
+/* the bus \\.\PhysicalDriveN is on, as STORAGE_BUS_TYPE: by the branch of the registry its device stands in (0: not known) */
+int dv9x_bus(int disk)
+{
+    int i, k, r = 0; DVNODE *n;
+    dv_fresh(3000); dv_lock();
+    for (i = 0; i < dv_count() && !r; i++) if ((n = dv_node(i)) != NULL && n->kind == DV_DISK && n->num == disk) {
+        if (n->use >= 0) { r = 7; break; }
+        for (k = 0; k < g_np; k++) if (g_p[k].node == i) r = begins322(g_p[k].id, "SCSI\\") ? 1 : begins322(g_p[k].id, "ESDI\\") ? 3 : begins322(g_p[k].id, "USB") ? 7 : 0;
     }
     dv_unlock();
     return r;
