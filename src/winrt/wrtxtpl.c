@@ -341,7 +341,7 @@ void xt_apply(XE *e)
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
-    if ((wrt_get_o(o, "Header") || wrt_get_o(o, "HeaderTemplate")) && (wo_is(o, WUC "TextBox") || wo_is(o, WUC "PasswordBox") || wo_is(o, WUC "RichEditBox") || wo_is(o, WUC "ComboBox") || wo_is(o, WUC "AutoSuggestBox") || wo_is(o, WUC "CalendarDatePicker") || wo_is(o, WUC "DatePicker") || wo_is(o, WUC "TimePicker") || wo_is(o, WUC "Slider") || wo_is(o, WUC "ToggleSwitch"))) { WO *hp = wo_part(e, "HeaderContentPresenter"); if (hp) { wrt_put_i(hp, "Visibility", 0); if (xe_of(hp)) xe_dirty(xe_of(hp)); } }        /* the line above a control is there when it has one */
+    if ((wrt_get_o(o, "Header") || wrt_get_o(o, "HeaderTemplate")) && (wo_is(o, WUC "TextBox") || wo_is(o, WUC "PasswordBox") || wo_is(o, WUC "RichEditBox") || wo_is(o, WUC "ComboBox") || wo_is(o, WUC "AutoSuggestBox") || wo_is(o, WUC "CalendarDatePicker") || wo_is(o, WUC "DatePicker") || wo_is(o, WUC "TimePicker") || wo_is(o, WUC "Slider") || wo_is(o, WUC "ToggleSwitch"))) { WO *hp = wo_part(e, "HeaderContentPresenter"); if (!hp) { HS hn = hs_a("HeaderContentPresenter"); hp = xb_deferred(e, hn); hs_del(hn); } if (hp) { wrt_put_i(hp, "Visibility", 0); if (xe_of(hp)) xe_dirty(xe_of(hp)); } }        /* the line above a control is there when it has one */
     called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 

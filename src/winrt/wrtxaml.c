@@ -710,10 +710,16 @@ HRESULT xa_page(void *uri, void **out);
 static WO *generic(WO *o)                                    /* the style a library's or the program's own Themes/generic.xaml has for this control (DefaultStyleKey) */
 {
     static struct { char u[200]; WO *d; } G[12]; static int n, deep; void *k = wrt_get_o(o, "DefaultStyleKey"), *uri, *p = NULL, *own = NULL; HS h = NULL; char key[300], u[200]; int i; WO *r = NULL, *w; HRESULT hr;
-    if (!k || deep > 3 || !is_str(k, &h)) return NULL; hs_to_a(h, u, 180); hs_del(h); wsprintfA(key, "*style:%s", u); uri = wrt_get_o(o, "DefaultStyleResourceUri"); lstrcpyA(u, "ms-appx:///Themes/generic.xaml");
+    char lib[100]; lib[0] = 0; if (!k || deep > 3) return NULL;
+    if (!is_str(k, &h)) {                                    /* .NET: a type, "Library.Controls.Card, Library.Controls, Version=..." */
+        const MIF *f = wm_gen("Windows.Foundation.IReference`1", WUX "Interop.TypeName"); void *b = NULL; struct { HS name; int kind; } y; char *c, *e; y.name = NULL; if (!f || FAILED(QI(k, &f->iid, &b)) || !b) { wrt_once("a DefaultStyleKey that is no name:", o->c ? NM(o->c->name) : "?"); return NULL; }
+        hr = ((HRESULT (WINAPI *)(void *, void *))VT(b)[6])(b, &y); RELEASE(b); if (FAILED(hr) || !y.name) return NULL; hs_to_a(y.name, key, 290); hs_del(y.name);
+        if ((c = strchr(key, ',')) != NULL) { *c++ = 0; while (*c == ' ') c++; if ((e = strchr(c, ',')) != NULL) *e = 0; wrt_ncpy(lib, c, sizeof lib); } h = hs_a(key);
+    }
+    hs_to_a(h, u, 180); hs_del(h); wsprintfA(key, "*style:%s", u); uri = wrt_get_o(o, "DefaultStyleResourceUri"); lstrcpyA(u, "ms-appx:///Themes/generic.xaml"); if (lib[0]) wsprintfA(u, "ms-appx:///%s/Themes/generic.xaml", lib);
     if (uri) { HS t = NULL; WO *q = wo_of(uri); if (q && (t = wrt_get_s(q, "RawUri")) == NULL) t = wrt_get_s(q, "AbsoluteUri"); if (t) hs_to_a(t, u, sizeof u); }
     for (i = 0; i < n && strcmp(G[i].u, u); i++) ;
-    if (i == n) { if (n == 12) return NULL; n++; lstrcpyA(G[i].u, u); G[i].d = NULL; if (!uri) { h = hs_a(u); if ((w = wrt_uri(h)) != NULL) wo_out(w, &own); hs_del(h); uri = own; } deep++; if (uri && SUCCEEDED(hr = xa_page(uri, &p)) && p) G[i].d = wo_inner(p); else wrt_once("no looks of controls in", u); deep--; if (own) RELEASE(own); }
+    if (i == n) { if (n == 12) return NULL; n++; lstrcpyA(G[i].u, u); G[i].d = NULL; if (!uri) { h = hs_a(u); if ((w = wrt_uri(h)) != NULL) wo_out(w, &own); hs_del(h); uri = own; } deep++; if (uri && SUCCEEDED(hr = xa_page(uri, &p)) && p) G[i].d = wo_inner(p); else { wrt_once("no looks of controls in", u); if (lib[0]) { h = hs_a("ms-appx:///Themes/generic.xaml"); w = wrt_uri(h); hs_del(h); p = NULL; if (w) { void *g = NULL; wo_out(w, &g); if (g && SUCCEEDED(xa_page(g, &p)) && p) G[i].d = wo_inner(p); if (g) RELEASE(g); } } } deep--; if (own) RELEASE(own); }
     if (G[i].d && (p = xa_look(G[i].d, key)) != NULL) { r = wo_inner(p); RELEASE(p); } return r;
 }
 static void usual(WO *o)                                     /* what a control looks like when nobody says anything (defaults.xaml) */
