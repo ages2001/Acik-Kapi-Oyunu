@@ -118,6 +118,14 @@ static void bycmd88(HMENU *h, UINT *item, UINT *f)
     if (find88(*h, *item, &m, &p, 0)) { *h = m; *item = p; *f |= MF_BYPOSITION; }
 }
 
+/* the same for the functions of shimapi12.c: *item becomes a position in *h; 0: no such item */
+int rexsh_mi_find(HMENU *h, UINT *item)
+{
+    HMENU m; UINT p;
+    if (!*h || !find88(*h, *item, &m, &p, 0)) return 0;
+    *h = m; *item = p; return 1;
+}
+
 /* shimapi154.c: what NT 3.x does not keep of an item */
 void rexsh_mi_gone(HMENU m, HMENU sub, UINT id);
 void rexsh_mi_note(HMENU m, HMENU sub, UINT cur, const UINT *id, int own, const ULONG_PTR *data, const WCHAR *text);
@@ -299,7 +307,7 @@ static int note88(HMENU h, UINT item, BOOL bypos, const RX88_MII *m, RX88_MII *k
         else { t[0] = 0; MultiByteToWideChar(CP_ACP, 0, (const char *)m->dwTypeData, -1, t, 255); t[255] = 0; s = t; }
         if (IsBadReadPtr(s, 2)) s = NULL;
     }
-    if (own != 1 && !(m->fMask & (0x20 /* MIIM_DATA */)) && !(sub && (m->fMask & 2))) return 0;           /* nothing NT 3.x would lose */
+    if (own != 1 && !(m->fMask & (0x20 /* MIIM_DATA */)) && !((m->fMask & 2) && (sub || (set && m->wID != id)))) return 0;           /* nothing NT 3.x would lose */
     if (own == 1 && !s && set) {                                       /* (it was text until now: owned88) */
         int was = 0;
         if (!rexsh_mi_get(h, sub, id, NULL, NULL, &was, NULL, 0) || !was) { t[0] = 0; if (GetMenuStringW(h, item, t, 256, MF_BYPOSITION) > 0) s = t; }

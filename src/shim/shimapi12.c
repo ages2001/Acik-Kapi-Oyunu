@@ -556,12 +556,12 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     if ((m->fMask & MIIM_STATE_) && (m->fState & 0x1000 /* MFS_DEFAULT */) && id) { int i, c = GetMenuItemCount(h); for (i = 0; i < c; i++) if ((f & MF_POPUP) ? (UINT_PTR)GetSubMenu(h, i) == id : GetMenuItemID(h, i) == (UINT)id) { rex_SetMenuDefaultItem(h, (UINT)i, TRUE); break; } }
     return TRUE;
 }
-static int find12(HMENU h, UINT id)
-{
-    int i, n = GetMenuItemCount(h);
-    for (i = 0; i < n; i++) if (GetMenuItemID(h, i) == id) return i;
-    return -1;
-}
+/* An item by its identifier, as Windows NT 4.0 and later find it: in the
+ * submenus too, and an item that opens a submenu by the identifier it was
+ * given (NT 3.x has the submenu's handle in that place).  Eclipse gives each
+ * item of its menus an identifier and asks for its state with it; without
+ * this it stopped with "Cannot get the enabled state" (seen on NT 3.1). */
+int rexsh_mi_find(HMENU *h, UINT *item);          /* shimapi88.c */
 REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII *m)
 {
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, RX12_MII *);
@@ -569,11 +569,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     UINT st, kid; int pos, own = 0; HMENU sub; ULONG_PTR kdata;
     if (n) return n(h, item, bypos, m);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    pos = bypos ? (int)item : find12(h, item);
-    if (pos < 0) {                                /* maybe a popup's handle */
-        int i, c = GetMenuItemCount(h);
-        for (i = 0; i < c; i++) if ((UINT_PTR)GetSubMenu(h, i) == (UINT_PTR)item) { pos = i; break; }
-    }
+    pos = bypos || rexsh_mi_find(&h, &item) ? (int)item : -1;
     if (pos < 0) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }
     st = GetMenuState(h, (UINT)pos, MF_BYPOSITION);
     if (st == 0xFFFFFFFFUL) { SetLastError(1456); return FALSE; }
@@ -606,6 +602,10 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
     UINT by = bypos ? MF_BYPOSITION : MF_BYCOMMAND;
     if (n) return n(h, item, bypos, m);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (!bypos) {
+        if (!rexsh_mi_find(&h, &item)) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }
+        bypos = TRUE; by = MF_BYPOSITION;
+    }
     if (m->fMask & MIIM_STATE_) { UINT d = rex_GetMenuDefaultItem(h, (UINT)bypos, 1); if (m->fState & 0x1000 /* MFS_DEFAULT */) rex_SetMenuDefaultItem(h, item, (UINT)bypos); else if (d == item && d != (UINT)-1) rex_SetMenuDefaultItem(h, (UINT)-1, 0); }
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_FTYPE_)) {
         RX12_MII cur; WCHAR t[256];
