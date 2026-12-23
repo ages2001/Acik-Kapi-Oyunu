@@ -197,7 +197,8 @@ static void refresh(XE *e, IC *c)                            /* the list anew; c
     if (f.groups && (c->head = (void **)wrt_alloc((c->n + 1) * sizeof(void *))) != NULL) for (i = 0; i < c->n; i++) { void *g = wv_at(gl, i); if (g) c->head[i] = header_for(e, g); }
     made = c->made; if (made < FIRST) made = FIRST; c->made = made; wo_rel(old); wo_rel(gl);
     /* what was selected stays selected; at the beginning: what the program has asked for */
-    s = was ? index_of(c, was) : -1; if (s < 0 && !was && c->n) { int a = wrt_get_i(e->o, "SelectedIndex", -1); void *it = wrt_get_o(e->o, "SelectedItem"); if (it && (s = index_of(c, it)) < 0) s = a; else if (!it) s = a; if (s >= (int)c->n) s = -1; if (s < 0 && one(e)) s = 0; }
+    s = was ? index_of(c, was) : -1; if (s < 0 && !was && c->n) { int a = wrt_get_i(e->o, "SelectedIndex", -1); void *it = wrt_get_o(e->o, "SelectedItem"); if (it && (s = index_of(c, it)) < 0) s = a; else if (!it) s = a; if (s >= (int)c->n) s = -1; }
+    if (s < 0 && c->n && one(e)) s = 0;
     if (was || c->n) { int ws = c->sel; c->sel = s; if (s >= 0 && c->on) c->on[s] = 1; for (i = 0; i < c->n; i++) mark(e, c, i); picked(c, e->o); if (ws != s || (one(e) || is(e, WUC "ComboBox"))) { void *now = s >= 0 ? wv_at(c->list, (DWORD)s) : NULL; if (now == was) ws = s; selected(e, c, ws, was); } }
     if (was) RELEASE(was);
     if (wrt_tracing) wrt_log("%s: %lu items, %d selected", e->o->c ? NM(e->o->c->name) : "?", c->n, c->sel);

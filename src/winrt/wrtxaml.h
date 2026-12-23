@@ -56,6 +56,7 @@ int  xe_seen(XE *e);                                         /* Visibility */
 void xw_loaded(XW *w); void xe_sized(XE *e, float ow, float oh); int xe_measure(XE *e, float w, float h); void xe_arrange(XE *e, float x, float y, float w, float h);
 int  xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh);           /* MeasureOverride / ArrangeOverride of the program's own class; 0: it has none */
 void __cdecl xp_present(void *ctx);
+int  wrt_resource_under(const char *name, int *pack, DWORD *at, char *rest, int cr);
 HS   wrt_resource_quiet(const char *name);                   /* a text of resources.pri; NULL and no line in the trace */
 /* ---- wrtxbf.c ---- */
 typedef struct { WO *tp; WO *scope; } XTC;                    /* what a template is made for: the control (NULL: data), and from where resources are looked up */

@@ -12,6 +12,7 @@
  */
 #include "wrt.h"
 #define REXPRI_OPEN(f) wrt_open(f)
+#define REXPRI_UNDER
 #include "../common/rexpri.h"
 
 static struct { REXPRI f; int no; } g_pri[45]; static int g_n, g_tried;      /* no: -1 the program's own */ static char g_lang[100]; static REXPRIQ g_q;
@@ -48,6 +49,12 @@ static void path_of(const WCHAR *s, int n, const char *map, WCHAR *o, int co)
 static HS get(const char *name, const char *map, int say);
 HS wrt_resource(const char *dir, const char *name, const char *map) { (void)dir; return get(name, map, 1); }
 HS wrt_resource_quiet(const char *name) { return get(name, NULL, 0); }
+int wrt_resource_under(const char *name, int *pack, DWORD *at, char *rest, int cr)         /* the names below one ("okButton": "Content" ...), the program's own and its languages'; 0: no more; *pack and *at: 0 at first */
+{
+    WCHAR w[300], p[400]; int n = MultiByteToWideChar(CP_ACP, 0, name, -1, w, 300) - 1; DWORD k; if (n <= 0) return 0; path_of(w, n, "Resources", p, 400); pri();
+    for (; *pack < g_n; ++*pack, *at = 0) if ((k = rexp_under(&g_pri[*pack].f, p, *at, rest, cr)) != 0) { *at = k; return 1; }
+    return 0;
+}
 static HS get(const char *name, const char *map, int say)
 {
     WCHAR w[300], p[400], *t; REXPRIV v; int i, n, ok; HS h = NULL;

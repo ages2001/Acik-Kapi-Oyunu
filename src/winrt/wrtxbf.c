@@ -215,10 +215,16 @@ static void runtime_data(RUN *r, CUR *c)
     default: wrt_log("a compiled page has data of kind %d", t); c->bad = 1;
     }
 }
-static void uid(RUN *r, HS id)                               /* x:Uid: "Name.Text", "Name.Content" ... in the resources */
+static void uid(RUN *r, HS id)                               /* x:Uid: "Name.Text", "Name.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" ... in the resources */
 {
-    static const char *const P[] = { "Text", "Content", "Header", "PlaceholderText", "Title", "Label", "Description", "OnContent", "OffContent", "PrimaryButtonText", "SecondaryButtonText", "CloseButtonText", "Width", "Height" }; char b[200], k[300]; int i; HS t; XV v;
-    hs_to_a(id, b, sizeof b); for (i = 0; i < (int)(sizeof P / sizeof P[0]); i++) { if (b[0] == '/') wsprintfA(k, "ms-resource:%s/%s", b, P[i]); else wsprintfA(k, "%s/%s", b, P[i]); if ((t = wrt_resource_quiet(k)) == NULL) continue; v.k = XK_STR; v.v.s = t; xa_set(top(r), NULL, P[i], &v); hs_del(t); }
+    char b[200], k[460], q[220], own[200]; const char *ow; char *p, *d; int pack = 0, n = 0; DWORD at = 0; HS t; XV v; HRESULT hr;
+    hs_to_a(id, k, sizeof k); wrt_ncpy(q, k, sizeof q); if (k[0] == '/') wsprintfA(k, "ms-resource:%.180s", q); wrt_ncpy(b, k, sizeof b);
+    while (wrt_resource_under(b, &pack, &at, q, sizeof q) && n++ < 100) {
+        wsprintfA(k, "%.190s/%.215s", b, q); if ((t = wrt_resource_quiet(k)) == NULL) continue;
+        ow = NULL; p = q; if (*p == '[' && (d = strchr(p, ']')) != NULL) { *d++ = 0; if (!strncmp(p, "[using:", 7) && (p = strchr(d, '/')) != NULL) { *p++ = 0; wsprintfA(own, "%.90s.%.90s", q + 7, d); ow = own; } else p = d; }
+        else if ((d = strrchr(p, '/')) != NULL) { *d = 0; ow = xa_full(p); p = d + 1; }
+        v.k = XK_STR; v.v.s = t; hr = xa_set(top(r), ow, p, &v); hs_del(t); if (FAILED(hr) && wrt_tracing) { char m[300]; wsprintfA(m, "%.200s: %08lX", k, hr); wrt_once("resources of an element that it does not take:", m); }
+    }
 }
 static int condition(XB *x, DWORD type, DWORD arg)            /* contract7Present:... : 1 it is so here */
 {
