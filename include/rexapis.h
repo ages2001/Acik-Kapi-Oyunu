@@ -1140,6 +1140,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetForegroundWindow",
     /* batch 401: the mouse in a full-screen mode that is not the screen's own */
     "GetCursorPos", "GetMessagePos", "WindowFromPoint", "GetClientRect", "GetWindowRect",
+    /* batch 364: SendMessageTimeout without a place for the answer on Windows NT 3.x */
+    "SendMessageTimeoutW", "SendMessageTimeoutA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

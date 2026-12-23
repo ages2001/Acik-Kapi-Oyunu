@@ -1281,7 +1281,7 @@ REXAPI BOOL WINAPI rex_GetMonitorInfoW(HANDLE mon, RX12_MIW *mi)
     mi->rcMonitor.left = mi->rcMonitor.top = 0;
     mi->rcMonitor.right = GetSystemMetrics(SM_CXSCREEN);
     mi->rcMonitor.bottom = GetSystemMetrics(SM_CYSCREEN);
-    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &mi->rcWork, 0)) mi->rcWork = mi->rcMonitor;
+    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &mi->rcWork, 0) || mi->rcWork.right <= mi->rcWork.left || mi->rcWork.bottom <= mi->rcWork.top) mi->rcWork = mi->rcMonitor;
     mi->dwFlags = 1;                               /* MONITORINFOF_PRIMARY */
     if (mi->cbSize >= sizeof(RX12_MIW)) {
         static const WCHAR dn[] = { '\\','\\','.','\\','D','I','S','P','L','A','Y','1',0 };

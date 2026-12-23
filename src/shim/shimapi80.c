@@ -56,8 +56,8 @@
 #include "shimhost.h"
 #include "../common/rexlegacy.h"
 
-#define TH80 64                       /* bytes per thunk */
-#define AT80 47                       /* where the procedure's address is in it */
+#define TH80 128                      /* bytes per thunk */
+#define AT80 50                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -187,7 +187,8 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
-    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(34 - (i + 2)); i = 34; goto args; }       /* jmp to the arguments: nothing to change in the messages */
+    t[i++] = 0x53; t[i++] = 0x56; t[i++] = 0x57;     /* push ebx, esi, edi: kept around every procedure since Windows 2000; NT 3.1's USER32 lives on them (src/test/regtest.c) */
+    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(37 - (i + 2)); i = 37; goto args; }       /* jmp to the arguments: nothing to change in the messages */
     t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
     t[i++] = 0x74; t[i++] = 0x0E;                    /* je +14            */
@@ -200,7 +201,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
     t[i++] = 0x59;                                   /* pop ecx           */
-args:                                                /* (offset 34)       */
+args:                                                /* (offset 37)       */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
@@ -208,7 +209,8 @@ args:                                                /* (offset 34)       */
     t[i++] = 0xB8;                                   /* mov eax, proc     */
     *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset AT80)  */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
-    t[i++] = 0x8B; t[i++] = 0xE5;                    /* mov esp,ebp       */
+    t[i++] = 0x8D; t[i++] = 0x65; t[i++] = 0xF4;     /* lea esp,[ebp-0Ch] */
+    t[i++] = 0x5F; t[i++] = 0x5E; t[i++] = 0x5B;     /* pop edi, esi, ebx */
     t[i++] = 0x5D;                                   /* pop ebp           */
     t[i++] = 0xC2; t[i++] = 0x10; t[i++] = 0x00;     /* ret 16            */
     FlushInstructionCache(GetCurrentProcess(), t, TH80);
@@ -497,7 +499,13 @@ static int depth80, on80 = -1, cnt80;
 static void deftrace80(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     char c[48];
-    if (on80 < 0) { char v[4]; on80 = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (on80 < 0) { char v[4]; on80 = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0 ? (v[0] == '2' ? 2 : 1) : 0; }
+    if (on80 == 2) {                                     /* 2: what windows are drawn and changed by, while Scroll Lock is on */
+        if (!(GetKeyState(VK_SCROLL) & 1) || !(m == 3 || m == 5 || m == 6 || m == 0xA || m == 0xC || m == 0xF || m == 0x14 || m == 0x18 || m == 0x1C || m == 0x46 || m == 0x47 || (m >= 0x7C && m <= 0x86))) return;
+        c[0] = 0; GetClassNameA(h, c, sizeof c); lstrcatA(c, IsWindowVisible(h) ? " v" : " -");
+        { char q[64]; wsprintfA(q, "%lx DEF %x w %x l %lx", (DWORD)(ULONG_PTR)h, m, (UINT)w, (DWORD)l); rexsh_trace(q, c, (m == 0x47 || m == 0x46) && l ? ((const WINDOWPOS *)l)->flags : 0, 0); }
+        return;
+    }
     if (!on80 || depth80 < 6 || cnt80 > 200) return;
     cnt80++; c[0] = 0; GetClassNameA(h, c, sizeof c);
     if (m == WM_WINDOWPOSCHANGED && l) {
@@ -513,8 +521,9 @@ REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
     if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 1, &r)) return r;
+    if (on80 == 2) deftrace80(h, m, w, l);
     if (defmsg80(h, m, w, l, &r)) return r;
-    depth80++; deftrace80(h, m, w, l);
+    depth80++; if (on80 != 2) deftrace80(h, m, w, l);
     r = DefWindowProcW(h, m, w, l);
     depth80--;
     return r;

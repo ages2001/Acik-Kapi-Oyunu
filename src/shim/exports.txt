@@ -5500,6 +5500,9 @@ GetMessagePos                            rex_GetMessagePos
 WindowFromPoint                          rex_WindowFromPoint
 GetClientRect                            rex_GetClientRect
 GetWindowRect                            rex_GetWindowRect
+# shimapi364.c: SendMessageTimeout without a place for the answer on Windows NT 3.x
+SendMessageTimeoutW                      rex_SendMessageTimeoutW
+SendMessageTimeoutA                      rex_SendMessageTimeoutA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
