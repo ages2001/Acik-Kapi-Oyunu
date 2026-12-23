@@ -62,6 +62,22 @@ void rexsh_front_new(HWND h)
     rexsh_trace("the program's next window to the front", "", (DWORD)(ULONG_PTR)h, (DWORD)(ULONG_PTR)w);
     g_left345 = 0;
 }
+/* A game asks its first question while its window is still coming up.  NT 3.x hands the foreground to a new program a moment
+ * later than it asks for it, and to its first window: the main one, disabled as it is, and the dialog stands there with a grey
+ * title and hears no key (Spider and Hearts of Windows XP on NT 3.1).  For three seconds after a dialog came up the thread
+ * looks whether its active window is a disabled one with a dialog in front, and makes that active. */
+static DWORD volatile g_dlg345;
+static void CALLBACK timer345(HWND w, UINT m, UINT_PTR id, DWORD t)
+{
+    HWND a = GetActiveWindow(), p; (void)w; (void)m; (void)t;
+    if (a && !IsWindowEnabled(a) && (p = GetLastActivePopup(a)) != NULL && p != a && IsWindowVisible(p) && IsWindowEnabled(p)) SetActiveWindow(p);
+    if (GetTickCount() - g_dlg345 > 3000) KillTimer(NULL, id);
+}
+void rexsh_front_dialog(HWND h)
+{
+    if (!nt3x345() || !h || (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) || !GetWindow(h, GW_OWNER)) return;
+    g_dlg345 = GetTickCount(); SetTimer(NULL, 0, 250, (TIMERPROC)timer345);
+}
 REXAPI BOOL WINAPI rex_DestroyWindow(HWND h)
 {
     int was = rexsh_front_left(h); BOOL r = DestroyWindow(h); DWORD e = GetLastError();
