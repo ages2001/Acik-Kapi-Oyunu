@@ -142,8 +142,12 @@ libcf() {
 }
 mklib() {
     local L="$W/libs/$1" A="$B/lib_$1.a" s o D
-    [ ! -s "$A" ] || return 0
+    [ ! -s "$A" ] || [ "$G/$1.patch" -nt "$A" ] || return 0
     [ -d "$L" ] || { tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/libs/$1"; }
+    if [ -f "$G/$1.patch" ]; then                             # changed here (src/wine/<library>.patch): a copy
+        o="$B/$1.src"; [ ! -d "$o" ] || find "$o" -type f -delete
+        mkdir -p "$o"; cp -r "$L/." "$o/"; (cd "$o" && patch -s -p1 < "$G/$1.patch"); L="$o"
+    fi
     D="$(sed -n 's/^EXTRADEFS *= *//p' "$L/Makefile.in")"; mkdir -p "$B/$1.lib"
     case "$1" in fluidsynth|xml2|xslt) D="$D -U__WINESRC__";; esac       # (glib.h wants winsock.h, libxml2 strncpy)
     for s in $(sed -n '/^SOURCES/,$p' "$L/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.c\b'); do

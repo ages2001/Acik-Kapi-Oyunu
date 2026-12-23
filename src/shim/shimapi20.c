@@ -128,26 +128,73 @@ static void run20(HDC dc, int x0, int y0, int n, int dx, int dy, int ci)
     else { int i; COLORREF c = SC(ci); for (i = 0; i < n; i++) bar20(dc, x0 + i * dx, y0 + i * dy, x0 + i * dx + 1, y0 + i * dy + 1, c); }
 }
 
+/* A diagonal edge.  Where its two lines run, and which side of them is the
+ * inside, follows no simple rule in Windows; the cases here are the ones
+ * Bertho Stultiens measured on Windows 95 for Wine (dlls/user32/uitools.c,
+ * LGPL 2.1 or later).  Drawn with pens, whose lines leave out their last point. */
+static HPEN pen20(int ci) { return ci == NONE ? NULL : CreatePen(PS_SOLID, 0, SC(ci)); }
+static void line20(HDC dc, HPEN p, int x0, int y0, int x1, int y1)
+{
+    HGDIOBJ o; if (!p) return;
+    o = SelectObject(dc, p); MoveToEx(dc, x0, y0, NULL); LineTo(dc, x1, y1); SelectObject(dc, o);
+}
 static BOOL diag20(HDC dc, LPRECT rc, UINT edge, UINT fl)
 {
-    /* a diagonal edge: the two rings as parallel diagonals, the corner the
-     * flags name being where the line ends */
-    int i = edge & 15, w = rc->right - rc->left, h = rc->bottom - rc->top, n = w < h ? w : h;
-    int oc, ic, x0, y0, dx, dy;
+    int i = edge & 15, w = rc->right - rc->left, h = rc->bottom - rc->top, n = w < h ? w : h, oc, ic, sx, sy, ex, ey, k;
+    int add = (in_mono[i] != NONE ? 1 : 0) + (out_mono[i] != NONE ? 1 : 0), l = rc->left, t = rc->top, r = rc->right, b = rc->bottom;
+    BOOL ok = !(((i & 12) == 12 || (i & 3) == 3) && !(fl & (F_FLAT | F_MONO))); POINT p[4], was; HPEN po, pi;
     if (fl & F_MONO) { oc = out_mono[i]; ic = in_mono[i]; }
     else if (fl & F_FLAT) { oc = out_flat[i]; ic = in_flat[i]; }
-    else {
-        int up = ((fl & F_RECT) == (F_BOTTOM | F_LEFT)) || ((fl & F_RECT) == (F_TOP | F_RIGHT));
-        (void)up;
-        oc = (fl & (F_TOP)) ? lt_out[i] : rb_out[i];
-        ic = (fl & (F_TOP)) ? lt_in[i] : rb_in[i];
+    else if (fl & F_BOTTOM) { oc = rb_out[i]; ic = rb_in[i]; }                       /* (soft or not) */
+    else if (fl & F_SOFT) { oc = lt_out_soft[i]; ic = lt_in_soft[i]; }
+    else { oc = lt_out[i]; ic = lt_in[i]; }
+    po = pen20(oc); pi = pen20(ic);
+    MoveToEx(dc, 0, 0, &was);
+    k = (int)(fl & F_RECT);
+    switch (k) {
+    case 0: case F_LEFT: case F_BOTTOM: case F_BOTTOM | F_LEFT:                      /* ends at the left, below */
+        ex = l - 1; sx = ex + n; ey = b; sy = ey - n; break;
+    case F_TOP | F_LEFT: case F_BOTTOM | F_RIGHT:                                    /* at the left, above */
+        ex = l - 1; sx = ex + n; ey = t - 1; sy = ey + n; break;
+    default:                                                                         /* at the right, above */
+        sx = l; ex = sx + n; sy = b - 1; ey = sy - n; break;
     }
-    if ((fl & F_RECT) == (F_BOTTOM | F_LEFT) || (fl & F_RECT) == (F_TOP | F_RIGHT)) { x0 = rc->left; y0 = rc->bottom - 1; dx = 1; dy = -1; }
-    else { x0 = rc->left; y0 = rc->top; dx = 1; dy = 1; }
-    if (fl & F_MIDDLE) area20(dc, rc->left, rc->top, rc->right, rc->bottom, SC((fl & F_MONO) ? COLOR_WINDOW : COLOR_BTNFACE));
-    run20(dc, x0, y0, n, dx, dy, oc);
-    if (ic != NONE && n > 1) run20(dc, x0 + 1, y0, n - 1, dx, dy, ic);
-    return oc != NONE || ic != NONE;
+    line20(dc, po, sx, sy, ex, ey);
+    switch (k) {
+    case 0: case F_LEFT: case F_BOTTOM: case F_BOTTOM | F_LEFT:
+        line20(dc, pi, sx - 1, sy, ex, ey - 1);
+        p[0].x = sx - add; p[0].y = sy; p[1].x = l; p[1].y = t; p[2].x = ex + 1; p[2].y = ey - 1 - add; p[3] = p[2]; break;
+    case F_BOTTOM | F_RIGHT:
+        line20(dc, pi, sx - 1, sy, ex, ey + 1);
+        p[0].x = sx - add; p[0].y = sy; p[1].x = l; p[1].y = b - 1; p[2].x = ex + 1; p[2].y = ey + 1 + add; p[3] = p[2]; break;
+    case F_BOTTOM | F_RIGHT | F_TOP: case F_RECT: case F_TOP | F_RIGHT: case F_RIGHT | F_TOP | F_LEFT:
+        line20(dc, pi, sx + 1, sy, ex, ey + 1);
+        p[0].x = ex - 1; p[0].y = ey + 1 + add; p[1].x = r - 1; p[1].y = t + add; p[2].x = r - 1; p[2].y = b - 1; p[3].x = sx + add; p[3].y = sy; break;
+    case F_TOP | F_LEFT:
+        line20(dc, pi, sx, sy - 1, ex + 1, ey);
+        p[0].x = ex + 1 + add; p[0].y = ey + 1; p[1].x = r - 1; p[1].y = t; p[2].x = r - 1; p[2].y = b - 1 - add; p[3].x = sx; p[3].y = sy - add; break;
+    case F_TOP: case F_BOTTOM | F_TOP: case F_BOTTOM | F_TOP | F_LEFT:
+        line20(dc, pi, sx + 1, sy - 1, ex, ey);
+        p[0].x = ex - 1; p[0].y = ey + 1; p[1].x = r - 1; p[1].y = t; p[2].x = r - 1; p[2].y = b - 1 - add; p[3].x = sx + add; p[3].y = sy - add; break;
+    default:                                                                         /* right; right and left; right, left and bottom */
+        line20(dc, pi, sx, sy, ex - 1, ey + 1);
+        p[0].x = sx; p[0].y = sy; p[1].x = l; p[1].y = t + add; p[2].x = ex - 1 - add; p[2].y = ey + 1 + add; p[3] = p[2]; break;
+    }
+    if ((fl & F_MIDDLE) && ok) {
+        int c = fl & F_MONO ? COLOR_WINDOW : COLOR_BTNFACE; HPEN pm = pen20(c); HBRUSH bm = CreateSolidBrush(SC(c)); HGDIOBJ o1 = SelectObject(dc, pm), o2 = SelectObject(dc, bm);
+        Polygon(dc, p, 4);
+        SelectObject(dc, o1); SelectObject(dc, o2); DeleteObject(pm); DeleteObject(bm);
+    }
+    if (fl & F_ADJUST) {
+        if (fl & F_LEFT) rc->left += add;
+        if (fl & F_RIGHT) rc->right -= add;
+        if (fl & F_TOP) rc->top += add;
+        if (fl & F_BOTTOM) rc->bottom -= add;
+    }
+    if (po) DeleteObject(po);
+    if (pi) DeleteObject(pi);
+    MoveToEx(dc, was.x, was.y, NULL);
+    return ok;
 }
 
 BOOL rexui_DrawEdge(HDC dc, LPRECT rc, UINT edge, UINT fl)
@@ -160,7 +207,7 @@ BOOL rexui_DrawEdge(HDC dc, LPRECT rc, UINT edge, UINT fl)
     else if (fl & F_FLAT) { lti = rbi = in_flat[i]; lto = rbo = out_flat[i]; }
     else if (fl & F_SOFT) { lti = lt_in_soft[i]; lto = lt_out_soft[i]; rbi = rb_in[i]; rbo = rb_out[i]; }
     else { lti = lt_in[i]; lto = lt_out[i]; rbi = rb_in[i]; rbo = rb_out[i]; }
-    any = !(lti == NONE && lto == NONE && rbi == NONE && rbo == NONE);
+    any = !(((i & 12) == 12 || (i & 3) == 3) && !(fl & (F_FLAT | F_MONO)));       /* (no edge at all: the middle is filled, TRUE) */
     l = rc->left; t = rc->top; r = rc->right; b = rc->bottom;
     if ((fl & (F_BOTTOM | F_LEFT)) == (F_BOTTOM | F_LEFT)) lb = 1;
     if ((fl & (F_TOP | F_RIGHT)) == (F_TOP | F_RIGHT)) rt = 1;

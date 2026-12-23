@@ -558,14 +558,12 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     if ((m->fMask & MIIM_STATE_) && (m->fState & 0x1000 /* MFS_DEFAULT */) && id) { int i, c = GetMenuItemCount(h); for (i = 0; i < c; i++) if ((f & MF_POPUP) ? (UINT_PTR)GetSubMenu(h, i) == id : GetMenuItemID(h, i) == (UINT)id) { rex_SetMenuDefaultItem(h, (UINT)i, TRUE); break; } }
     return TRUE;
 }
-/* an item by its number, in the menus below this one too (as every system does it); *h is the menu it is in then */
-static int find12(HMENU *h, UINT id)
-{
-    int i, n = GetMenuItemCount(*h), r; HMENU s;
-    for (i = 0; i < n; i++) if (GetMenuItemID(*h, i) == id) return i;
-    for (i = 0; i < n; i++) if ((s = GetSubMenu(*h, i)) != NULL && s != *h && (r = find12(&s, id)) >= 0) { *h = s; return r; }
-    return -1;
-}
+/* An item by its identifier, as Windows NT 4.0 and later find it: in the
+ * submenus too, and an item that opens a submenu by the identifier it was
+ * given (NT 3.x has the submenu's handle in that place).  Eclipse gives each
+ * item of its menus an identifier and asks for its state with it; without
+ * this it stopped with "Cannot get the enabled state" (seen on NT 3.1). */
+int rexsh_mi_find(HMENU *h, UINT *item);          /* shimapi88.c */
 REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII *m)
 {
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, RX12_MII *);
@@ -573,11 +571,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     UINT st, kid; int pos, own = 0; HMENU sub; ULONG_PTR kdata;
     if (n) return rexsh_mii_get((FARPROC)n, h, item, bypos, m, 1);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    pos = bypos ? (int)item : find12(&h, item);
-    if (pos < 0) {                                /* maybe a popup's handle */
-        int i, c = GetMenuItemCount(h);
-        for (i = 0; i < c; i++) if ((UINT_PTR)GetSubMenu(h, i) == (UINT_PTR)item) { pos = i; break; }
-    }
+    pos = bypos || rexsh_mi_find(&h, &item) ? (int)item : -1;
     if (pos < 0) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }
     st = GetMenuState(h, (UINT)pos, MF_BYPOSITION);
     if (st == 0xFFFFFFFFUL) { SetLastError(1456); return FALSE; }
@@ -610,6 +604,10 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
     UINT by = bypos ? MF_BYPOSITION : MF_BYCOMMAND;
     if (n) return rexsh_mii_put((FARPROC)n, h, item, bypos, m, 1, 0);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (!bypos) {
+        if (!rexsh_mi_find(&h, &item)) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }
+        bypos = TRUE; by = MF_BYPOSITION;
+    }
     if (m->fMask & MIIM_STATE_) { UINT d = rex_GetMenuDefaultItem(h, (UINT)bypos, 1); if (m->fState & 0x1000 /* MFS_DEFAULT */) rex_SetMenuDefaultItem(h, item, (UINT)bypos); else if (d == item && d != (UINT)-1) rex_SetMenuDefaultItem(h, (UINT)-1, 0); }
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_FTYPE_)) {
         RX12_MII cur; WCHAR t[256];
@@ -967,6 +965,26 @@ static HICON resize12(HICON ic, int cx, int cy)
 }
 int rexsh_ros_caller(const void *ra);                   /* shimapi17.c */
 HBITMAP rexsh_ros_bitmap(int w, int h);
+int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out); HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o);
+BOOL WINAPI rex_DeleteObject(HGDIOBJ o);
+BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, int sw, int sh, DWORD rop);
+HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT use, void **bits, HANDLE sec, DWORD off);
+typedef struct { BITMAP bm; BITMAPINFOHEADER bh; DWORD f[3]; HANDLE sec; DWORD off; } DS12;                         /* DIBSECTION */
+/* From one 32-bit DIB section to another, in memory: a program has written its picture there, and GDI's bitmap behind it
+ * may know nothing of it yet; the alpha channel goes along (WinRAR's toolbar on a display of 16 colours was black). */
+static int copy32_12(HBITMAP from, HBITMAP to)
+{
+    DS12 s, d; int x, y, sh, dh;
+    memset(&s, 0, sizeof s); memset(&d, 0, sizeof d); GdiFlush();
+    if (rex_GetObjectA(from, sizeof s, &s) != (int)sizeof s || rex_GetObjectA(to, sizeof d, &d) != (int)sizeof d || !s.bm.bmBits || !d.bm.bmBits || s.bm.bmBitsPixel != 32 || d.bm.bmBitsPixel != 32) return 0;
+    sh = s.bm.bmHeight; dh = d.bm.bmHeight;
+    for (y = 0; y < dh; y++) {
+        int sy = y * sh / dh; const DWORD *q = (const DWORD *)((const BYTE *)s.bm.bmBits + (SIZE_T)(s.bh.biHeight < 0 ? sy : sh - 1 - sy) * s.bm.bmWidthBytes);
+        DWORD *p = (DWORD *)((BYTE *)d.bm.bmBits + (SIZE_T)(d.bh.biHeight < 0 ? y : dh - 1 - y) * d.bm.bmWidthBytes);
+        for (x = 0; x < d.bm.bmWidth; x++) p[x] = q[x * s.bm.bmWidth / d.bm.bmWidth];
+    }
+    return 1;
+}
 REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, UINT, int, int, UINT);
@@ -1004,15 +1022,21 @@ REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
         /* for ReactOS's common controls: as on a 32-bit display (shimapi17.c) */
         if (!nb && rexsh_ros_caller(((void *const *)&h)[-1]) && cy <= 64 && (DWORD)cx * (DWORD)cy <= 65536UL &&
             GetDeviceCaps(sc, BITSPIXEL) * GetDeviceCaps(sc, PLANES) < 32) nb = rexsh_ros_bitmap(cx, cy);
+        if (!nb && (fl & 0x2000 /* LR_CREATEDIBSECTION */)) {
+            DS12 q; BITMAPINFO bi; void *bits; memset(&q, 0, sizeof q); memset(&bi, 0, sizeof bi);
+            bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = cx; bi.bmiHeader.biHeight = cy; bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = (WORD)(rex_GetObjectA((HBITMAP)h, sizeof q, &q) == (int)sizeof q && q.bm.bmBitsPixel == 32 ? 32 : 24);
+            nb = rex_CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+        }
         if (!nb) nb = CreateCompatibleBitmap(sc, cx, cy);
         ReleaseDC(NULL, sc);
-        if (nb) {
-            o1 = SelectObject(s, (HBITMAP)h); o2 = SelectObject(d, nb);
-            StretchBlt(d, 0, 0, cx, cy, s, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
-            SelectObject(s, o1); SelectObject(d, o2);
+        if (nb && !copy32_12((HBITMAP)h, nb)) {
+            o1 = rex_SelectObject(s, (HBITMAP)h); o2 = rex_SelectObject(d, nb);
+            rex_StretchBlt(d, 0, 0, cx, cy, s, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+            rex_SelectObject(s, o1); rex_SelectObject(d, o2);
         }
         DeleteDC(s); DeleteDC(d);
-        if (nb && (fl & 8)) DeleteObject((HBITMAP)h);
+        if (nb && (fl & 8)) rex_DeleteObject((HBITMAP)h);
         return (HANDLE)nb;
     }
     SetLastError(ERROR_INVALID_PARAMETER);

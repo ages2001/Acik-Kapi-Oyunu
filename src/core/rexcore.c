@@ -706,6 +706,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                     if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
                         DWORD v = GetVersion();
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
+                        if (r && g_ordmap[i].ord == 680 && rexl_shell680(mod)) r = NULL;
                     }
                     if (r) break;
                     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -1418,12 +1419,23 @@ __declspec(dllexport) BOOL WINAPI RexHdrEntry(RX_HDR *r, HINSTANCE m, DWORD why,
     return ok;
 }
 
+/* A thread ends: Windows calls what is registered with FlsAlloc before any DLL
+ * is told.  REXSHIM's own DllMain comes last (it was loaded first), so the
+ * first DLL with an entry stub asks for it here.  .NET Native's runtime ends
+ * the whole program when its DllMain sees a thread it has not been called for. */
+static void fls_first(void)
+{
+    static void (WINAPI *f)(void); static int tried;
+    if (!tried) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); f = m && p_GetProcAddress ? (void (WINAPI *)(void))p_GetProcAddress(m, "RexFlsThreadEnd") : NULL; tried = 1; }
+    if (f) f();
+}
 /* called by the entry stub of a prepared DLL that has thread-local storage,
  * before the DLL's own entry point (see above) */
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
 {
 #ifndef _WIN64
     const RX_TLSDIR *d; int i, slot = -1, kind, own; RX_TLSTHR *t; RX_TLSCB *cb;
+    if (reason == DLL_THREAD_DETACH) fls_first();
     if (!g_tls_ready) return;
     d = tls_dir2(m, &kind);
     if (!d) return;
@@ -2318,10 +2330,12 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
 static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
 {
-    char exe[MAX_PATH], win[MAX_PATH], tok[MAX_PATH * 2], sh[MAX_PATH * 2]; int n, o = 0, changed = 0; const char *p = args; DWORD v = GetVersion();
+    char exe[MAX_PATH], win[MAX_PATH], tok[MAX_PATH * 2], sh[MAX_PATH * 2]; int n, o = 0, changed = 0; const char *p = args, *k0; DWORD v = GetVersion();
     if (!args || !args[0] || !prog || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (!child_exe_a(prog, NULL, exe) || n <= 0 || rexl_strnicmp(exe, win, n) || exe[n] != '\\') return 0;
+    k0 = exe + n + 1; if (!rexl_strnicmp(k0, "SYSTEM32\\", 9)) k0 += 9;
+    if (strchr(k0, '\\')) return 0;                          /* (what lies deeper came with a product: .NET's compilers are prepared and know long names) */
     while (*p) {
         int q = *p == '"', k = 0; const char *b;
         if (*p == ' ' || *p == '\t') { if (o >= cap - 1) return 0; out[o++] = *p++; continue; }
@@ -2329,7 +2343,7 @@ static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
         while (*p && (q ? *p != '"' : (*p != ' ' && *p != '\t'))) { if (k < MAX_PATH * 2 - 1) tok[k++] = *p; p++; }
         if (q && *p == '"') p++;
         tok[k] = 0;
-        if (has_dir_a(tok) && lfn_a(tok, sh)) {
+        if (tok[0] != '/' && has_dir_a(tok) && lfn_a(tok, sh)) {          /* ("/MACHINE:X86" is an option, no file) */
             if (o + lstrlenA(sh) + 1 >= cap) return 0;
             lstrcpyA(out + o, sh); o += lstrlenA(sh); changed = 1;
         } else { if (o + (int)(p - b) + 1 >= cap) return 0; memcpy(out + o, b, (size_t)(p - b)); o += (int)(p - b); }
@@ -3523,6 +3537,7 @@ static int lls_there(const char *p);                       /* rexdirs.h */
 static HMODULE g_standin_got[REX_MISSING_DLL_COUNT];
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
+    static BYTE kept[(REX_ALT_DLL_COUNT + 7) / 8];
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
     HMODULE (WINAPI *ll)(LPCSTR) = LoadLibraryA;
     if (!name || (flags & (0x2 | 0x20 | 0x40))) return NULL;
@@ -3597,6 +3612,16 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
                         rexc_trace("stand-in from RetroExtender's folder", own, (DWORD)(ULONG_PTR)m, 0);
                     }
                 }
+            }
+            /* It stays for good: REXSHIM keeps addresses of it (the functions
+             * that look at a DirectX window at every message), and a program
+             * that tries what is there loads and frees it over and over
+             * (.NET 4.8's WPF, the thread that draws: the next GetMessage
+             * called what had gone). */
+            if (m && !(kept[i >> 3] & (1 << (i & 7)))) {
+                char f[MAX_PATH]; DWORD e = GetLastError();
+                if (GetModuleFileNameA(m, f, MAX_PATH) && ll(f) == m) kept[i >> 3] |= (BYTE)(1 << (i & 7));
+                SetLastError(e);
             }
             return m;
         }
@@ -4058,21 +4083,40 @@ static HMODULE asked_module(const char *n)
     SetLastError(e);
     return NULL;
 }
+/* "sub\\x.dll", ".\\x.dll": Windows takes such a name from the current folder,
+ * then from the program's.  The loader of NT 3.x puts it behind every folder it
+ * searches, the program's first - and there REXCORE had not prepared it (the
+ * set-up of Visual C# 2008: ".\\HtmlLite.dll", in its own folder and in the
+ * one it was started from).  1: out is the file, with its whole path. */
+static int rel_name(const char *n, char *out)
+{
+    char t[MAX_PATH + 8], *fp; int i, k, dot = 0, L; DWORD a;
+    if (!n || !n[0] || n[0] == '\\' || n[0] == '/' || n[1] == ':' || !has_dir_a(n) || (L = lstrlenA(n)) >= MAX_PATH - 8) return 0;
+    for (i = L; i > 0 && n[i - 1] != '\\' && n[i - 1] != '/'; i--) if (n[i - 1] == '.') dot = 1;
+    for (k = 0; k < 2; k++) {
+        if (k) { i = (int)GetModuleFileNameA(NULL, t, MAX_PATH); while (i > 0 && t[i - 1] != '\\') i--; if (i <= 0 || i + L > MAX_PATH) return 0; } else i = 0;
+        lstrcpyA(t + i, n); if (!dot) lstrcatA(t, ".dll");
+        a = GetFullPathNameA(t, MAX_PATH, out, &fp);
+        if (a && a < MAX_PATH && (a = GetFileAttributesA(out)) != 0xFFFFFFFFUL && !(a & FILE_ATTRIBUTE_DIRECTORY)) return 1;
+    }
+    return 0;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
     name = noprefix_a(name, pb); n = name ? lstrlenA(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
     o = em_on(); want = name;
+    if (rel_name(name, rn)) name = rn;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
     asked_note(want, m, f0);
     return ll_done(m, e, o, name);
 }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n, i; WCHAR pb[MAX_PATH];
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; LPCSTR a = an; int n, i; WCHAR pb[MAX_PATH];
     name = noprefix_w(name, pb); n = name ? lstrlenW(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
@@ -4080,6 +4124,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
     for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
     an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
     o = em_on();
+    if (i && rel_name(an, rn)) a = rn;
     if (!i || !lls_go(&a, &f, fb, &m)) {
         if (i && a != an && MultiByteToWideChar(CP_ACP, 0, a, -1, nb, MAX_PATH)) name = nb;
         rt_fresh_w(name); m = load_ex_w(name, h, f);
@@ -4117,6 +4162,13 @@ static int lfn_loaded_a(const char *n, char *out)
  * 3D rasteriser: RGB9RAST.DLL belongs to Windows Vista, RGB9RAST_2.DLL is what the
  * .NET Framework 3.0 installs before it). */
 static const char *older_name(const char *n) { return n && (!lstrcmpiA(n, "RGB9Rast.dll") || !lstrcmpiA(n, "RGB9Rast")) ? "RGB9Rast_2.dll" : NULL; }
+/* ... and where neither is there (the .NET Framework 4.5 and later bring none: Windows Vista
+ * has it) and Direct3D is REXDX: that one rasterises itself and takes any (d3d9.c). */
+static HMODULE own_rast(const char *n)
+{
+    char f[MAX_PATH]; HMODULE m = older_name(n) ? GetModuleHandleA("REXDX.DLL") : NULL;
+    return m && GetModuleFileNameA(m, f, MAX_PATH) ? LoadLibraryA(f) : NULL;
+}
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -4163,6 +4215,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
         if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
+        if (!r) r = own_rast(asked);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); fcx_tell(fx); SetLastError(e); } }
         if (r && asked && !(f & 0x62)) long_note(asked, r);
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -4483,6 +4536,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             }
             pre_free(&pre);
             if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
+        if (!r) r = own_rast(asked);
             if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); fcx_tell(fx); SetLastError(e); }
         }
@@ -4671,8 +4725,42 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
     return o;
 #undef OUT7
 }
+/* The other one-byte code pages (rexsbcs.h): a Windows NT 3.1, 3.5x or 95 has
+ * only those of its own language, and a program that reads a Turkish or
+ * Russian text got nothing.  Only a page the system refuses is done here. */
+#include "../common/rexsbcs.h"
+static int own_page(UINT cp)
+{
+    static char known[sizeof rexsb_cp / sizeof *rexsb_cp]; typedef BOOL (WINAPI *PV)(UINT); PV vc; int i;      /* 1 the system's, 2 ours */
+    if (cp < 400 || (i = rexsb_find(cp)) < 0) return -1;
+    if (!known[i]) { vc = (PV)GetProcAddress(GetModuleHandleA("kernel32.dll"), "IsValidCodePage"); known[i] = (char)(!vc || vc(cp) ? 1 : 2); }
+    return known[i] == 2 ? i : -1;
+}
+static int page_to_w(int p, DWORD fl, const unsigned char *s, int n, LPWSTR d, int cap)
+{
+    int i; WCHAR w;
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    if (fl & 8) for (i = 0; i < n; i++) if (s[i] && !rexsb_to(p, s[i])) { SetLastError(1113 /* ERROR_NO_UNICODE_TRANSLATION */); return 0; }
+    if (!cap) return n;
+    for (i = 0; i < n && i < cap; i++) { w = rexsb_to(p, s[i]); d[i] = (WCHAR)(w || !s[i] ? w : 0xFFFD); }
+    if (n > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    return n;
+}
+static int w_to_page(int p, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
+{
+    int i, c; char x = def && *def ? *def : '?';
+    if (used) *used = FALSE;
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    if (cap && n > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    for (i = 0; i < n; i++) {
+        if ((c = rexsb_from(p, s[i])) < 0) { if (fl & 0x80) { SetLastError(1113); return 0; } if (used) *used = TRUE; c = (unsigned char)x; }
+        if (cap) d[i] = (char)c;
+    }
+    return n;
+}
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
+    int own;
     conv_init();
     if (!cap) d = NULL;          /* only the length is asked: where to is not looked at (Snes9x passes a pointer it has not set yet: by chance the source's) */
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
@@ -4686,6 +4774,11 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_mb2w) return 0;
+    if ((own = own_page(cp)) >= 0) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return page_to_w(own, fl, (const unsigned char *)s, n, d, cap);
+    }
     if (fl & ~0xFUL) {                                                          /* (NT 3.1: ERROR_INVALID_PARAMETER) */
         SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_mb2w(cp, 0, "a", 1, NULL, 0) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
         return 0;
@@ -4707,6 +4800,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 }
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
+    int own;
     conv_init();
     if (!cap) d = NULL;
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
@@ -4721,6 +4815,11 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_w2mb) return 0;
+    if ((own = own_page(cp)) >= 0) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return w_to_page(own, fl, s, n, d, cap, def, used);
+    }
     if (fl & ~0x6F0UL) {                                                        /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
         SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_w2mb(cp, 0, L"a", 1, NULL, 0, NULL, NULL) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
         return 0;
@@ -5269,6 +5368,16 @@ static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
+/* ... and what it asked for is kept: GetWindowLong(GWL_EXSTYLE) answers it
+ * (REXSHIM, shimapi80.c), and AdjustWindowRectEx counts with it - programs
+ * work out how high an edit field has to be from these two (Eclipse's were
+ * four pixels too low for their text on NT 3.1) */
+static void edge_note(HWND w, DWORD ex)
+{
+    DWORD v = GetVersion();
+    if (!w || !(ex & 0x00020200UL) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || !IsWindow(w)) return;
+    SetPropA(w, "RexEdge", (HANDLE)(ULONG_PTR)(ex & 0x00020200UL));
+}
 /* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
 static DWORD bar_style(DWORD st, const void *cls, BOOL wide)
 {
@@ -5496,7 +5605,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return winlog(r, cls, 1, asked, inst);
         }
     }
@@ -5520,7 +5629,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return winlog(r, cls, 0, asked, inst);
         }
     }

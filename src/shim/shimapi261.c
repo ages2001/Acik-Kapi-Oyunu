@@ -21,6 +21,12 @@
  *                            so GetObject and GetDIBits answer 32 bits
  *   EnumDisplaySettings      32 bits, where REXSHIM answers it (shimapi14.c)
  *
+ * The first two belong together: where the system has DIB sections (Windows 98
+ * and every NT from 3.5 on) only GetDeviceCaps was taken over at first.
+ * CrystalDiskInfo on Windows 98 compared a picture of 32 bits with its
+ * "compatible" one of 4, and drew none of its labels and buttons (followed
+ * with a debugger, 23 December 2026).
+ *
  * It is on for a process that has loaded one of the libraries below, which
  * are known not to understand planes, for programs made with Lazarus, for
  * programs linked with Visual C++ 2005 or later, and for a program whose
@@ -67,6 +73,7 @@
 #endif
 
 static const char *const g_noplanes[] = { "AWT.DLL",           /* Java */
+    "SDL.DLL",                                                 /* SDL 1.2 takes 8 to 32 bits only: DOSBox 0.74-3 ended with "Invalid bits per pixel (range is {8...32})" (seen on NT 3.1) */
     "SDL2.DLL", "SDL3.DLL" };                                  /* a display of 4 bits is "indexed" to SDL 2, which has no such textures: Chocolate Doom stayed black (seen on NT 3.1) */
 
 /* fewer than 256 colours? */
@@ -209,4 +216,4 @@ int WINAPI rex_GetDeviceCaps(HDC dc, int i)
     }
     return 0;                               /* no palette */
 }
-int rexsh_deep_override(const char *name) { return !rexl_ncmp(name, "GetDeviceCaps") && rexsh_few_colours(); }
+int rexsh_deep_override(const char *name) { return (!rexl_ncmp(name, "GetDeviceCaps") || !rexl_ncmp(name, "CreateCompatibleBitmap")) && rexsh_few_colours(); }

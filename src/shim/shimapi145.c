@@ -83,5 +83,7 @@ HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl)
  * takes its subclassing back only when it finds the procedure it set, Lazarus
  * compares it so as not to call itself */
 ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
-REXAPI LONG WINAPI rex_GetWindowLongW(HWND h, int i) { LONG v; if (i == 4 && rexsh_dlgproc(h, 0, 0, &v)) return v; v = GetWindowLongW(h, i); return i == -4 || i == 4 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
-REXAPI LONG WINAPI rex_GetWindowLongA(HWND h, int i) { LONG v; if (i == 4 && rexsh_dlgproc(h, 0, 0, &v)) return v; v = GetWindowLongA(h, i); return i == -4 || i == 4 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
+/* the 3D edges NT 3.x does not know, as the window was made with (REXCORE: "RexEdge") */
+static LONG edge145(HWND h, LONG v) { return nt3x145() ? v | (LONG)(ULONG_PTR)GetPropA(h, "RexEdge") : v; }
+REXAPI LONG WINAPI rex_GetWindowLongW(HWND h, int i) { LONG v; if (i == 4 && rexsh_dlgproc(h, 0, 0, &v)) return v; v = GetWindowLongW(h, i); if (i == GWL_EXSTYLE) return edge145(h, v); return i == -4 || i == 4 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
+REXAPI LONG WINAPI rex_GetWindowLongA(HWND h, int i) { LONG v; if (i == 4 && rexsh_dlgproc(h, 0, 0, &v)) return v; v = GetWindowLongA(h, i); if (i == GWL_EXSTYLE) return edge145(h, v); return i == -4 || i == 4 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }

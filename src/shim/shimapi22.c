@@ -558,6 +558,22 @@ static int paint22(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
     return 1;
 }
 static HWND tbfwd22(HWND h, UINT m, LPARAM l);
+/* A flat toolbar asks its parent with NM_CUSTOMDRAW / CDDS_PREERASE whether
+ * the parent paints the background.  Windows' toolbar says which part (its
+ * client area; an empty rectangle only from one that is not flat), ReactOS's,
+ * which RetroExtender gives the older systems, leaves the rectangle empty.
+ * Eclipse's SWT fills that rectangle and says "done": what had been on the
+ * screen before showed through all its toolbars (seen on NT 3.1). */
+typedef struct { NMHDR h; DWORD stage; HDC dc; RECT r; } NMCD22;
+static void preerase22(LPARAM l)
+{
+    NMCD22 *c = (NMCD22 *)l; char n[24];
+    if (!l || IsBadReadPtr(c, sizeof *c) || c->h.code != (UINT)-12 /* NM_CUSTOMDRAW */ || c->stage != 3 /* CDDS_PREERASE */ || !IsRectEmpty(&c->r)) return;
+    if (!IsWindow(c->h.hwndFrom) || !(GetWindowLongA(c->h.hwndFrom, GWL_STYLE) & 0x0800 /* TBSTYLE_FLAT */)) return;
+    n[0] = 0; GetClassNameA(c->h.hwndFrom, n, sizeof n);
+    if (!lstrcmpiA(n, "ToolbarWindow32")) GetClientRect(c->h.hwndFrom, &c->r);
+}
+int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);  /* shimapi404.c: an edit field's limit and places */
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -565,12 +581,13 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 0, &r)) return r;
+    if ((m == EM_LIMITTEXT || m == CB_LIMITTEXT || (m >= 0x00D5 && m <= 0x00D7)) && rexsh_editmsg(h, m, w, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
-    if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
+    if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
     if (m == WM_PAINT && paint22(h, m, w, l, 0, &r)) return r;
     sv = erase22(m, w);
     r = SendMessageA(h, m, w, l);
@@ -628,12 +645,13 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     msgtrace22(h, m, w); msgtrace22n(h, m, l);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 1, &r)) return r;
+    if ((m == EM_LIMITTEXT || m == CB_LIMITTEXT || (m >= 0x00D5 && m <= 0x00D7)) && rexsh_editmsg(h, m, w, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
-    if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); if (p) h = p; }
+    if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
     if (m == WM_PAINT && paint22(h, m, w, l, 1, &r)) return r;
     sv = erase22(m, w);
     r = SendMessageW(h, m, w, l);

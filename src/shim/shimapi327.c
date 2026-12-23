@@ -59,8 +59,33 @@ SET327(BOOL, SetupDiOpenDeviceInfoA, (HANDLE h, LPCSTR id, HWND w, DWORD fl, voi
 SET327(BOOL, SetupDiOpenDeviceInfoW, (HANDLE h, LPCWSTR id, HWND w, DWORD fl, void *dd), (h, id, w, fl, dd))
 SET327(BOOL, SetupDiGetDeviceInstanceIdA, (HANDLE h, void *dd, LPSTR b, DWORD n, LPDWORD need), (h, dd, b, n, need))
 SET327(BOOL, SetupDiGetDeviceInstanceIdW, (HANDLE h, void *dd, LPWSTR b, DWORD n, LPDWORD need), (h, dd, b, n, need))
-SET327(BOOL, SetupDiGetDeviceRegistryPropertyA, (HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need), (h, dd, p, t, b, n, need))
-SET327(BOOL, SetupDiGetDeviceRegistryPropertyW, (HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need), (h, dd, p, t, b, n, need))
+/* Windows 2000 does not know the removal policy (SPDRP_REMOVAL_POLICY and the two beside it came with XP): made here of what it
+ * does know, the bus and the capabilities.  balenaEtcher's list called a USB stick a fixed disk. */
+typedef BOOL (WINAPI *P_RP327)(HANDLE, void *, DWORD, PDWORD, BYTE *, DWORD, PDWORD);
+static BOOL prop327(HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need, int wide)
+{
+    static const char *const bus[] = { "USBSTOR", "USB", "SBP2", "1394", "PCMCIA" }; static P_RP327 fa, fw; DWORD v = GetVersion(), e, caps = 0, r = 1; char en[64]; int i; HMODULE m;
+    if ((v & 0x80000000UL) || LOWORD(v) != 5) return 2;
+    if (!fa && (m = GetModuleHandleA("SETUPAPI.DLL")) != NULL) { fw = (P_RP327)(GetProcAddress)(m, "SetupDiGetDeviceRegistryPropertyW"); fa = (P_RP327)(GetProcAddress)(m, "SetupDiGetDeviceRegistryPropertyA"); }
+    if (!fa || !fw) return 2;
+    if ((wide ? fw : fa)(h, dd, p, t, b, n, need)) return TRUE;
+    if (p < 0x1F || p > 0x21) return FALSE;                                          /* removal policy, the hardware's own, a person's */
+    e = GetLastError(); if (p == 0x21) { SetLastError(ERROR_INVALID_DATA); return FALSE; }      /* (nobody has set one) */
+    en[0] = 0; if (!fa(h, dd, 0x16 /* SPDRP_ENUMERATOR_NAME */, NULL, (BYTE *)en, sizeof en, NULL)) { SetLastError(e); return FALSE; }
+    fa(h, dd, 0x0F /* SPDRP_CAPABILITIES */, NULL, (BYTE *)&caps, sizeof caps, NULL);
+    if (caps & 4) r = caps & 0x80 ? 3 : 2;                                           /* removable; may be pulled out at any time */
+    for (i = 0; i < (int)(sizeof bus / sizeof bus[0]); i++) if (!lstrcmpiA(en, bus[i])) r = 3;
+    if (t) *t = REG_DWORD;
+    if (need) *need = 4;
+    if (!b || n < 4) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    *(DWORD *)b = r; return TRUE;                                                    /* CM_REMOVAL_POLICY_EXPECT_NO_ / _ORDERLY_ / _SURPRISE_REMOVAL */
+}
+BOOL WINAPI rex_SetupDiGetDeviceRegistryPropertyA(HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need);
+BOOL WINAPI rex_SetupDiGetDeviceRegistryPropertyW(HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need);
+REXAPI BOOL WINAPI rex27_SetupDiGetDeviceRegistryPropertyA(HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need)
+{ P_RP327 f; BOOL r = prop327(h, dd, p, t, b, n, need, 0); if (r != 2) return r; f = (P_RP327)set327(h, "SetupDiGetDeviceRegistryPropertyA"); return (f ? f : rex_SetupDiGetDeviceRegistryPropertyA)(h, dd, p, t, b, n, need); }
+REXAPI BOOL WINAPI rex27_SetupDiGetDeviceRegistryPropertyW(HANDLE h, void *dd, DWORD p, PDWORD t, BYTE *b, DWORD n, PDWORD need)
+{ P_RP327 f; BOOL r = prop327(h, dd, p, t, b, n, need, 1); if (r != 2) return r; f = (P_RP327)set327(h, "SetupDiGetDeviceRegistryPropertyW"); return (f ? f : rex_SetupDiGetDeviceRegistryPropertyW)(h, dd, p, t, b, n, need); }
 SET327(HKEY, SetupDiOpenDevRegKey, (HANDLE h, void *dd, DWORD scope, DWORD prof, DWORD kt, REGSAM sam), (h, dd, scope, prof, kt, sam))
 SET327(BOOL, SetupDiEnumDeviceInterfaces, (HANDLE h, void *dd, const GUID *g, DWORD k, void *out), (h, dd, g, k, out))
 SET327(BOOL, SetupDiGetDeviceInterfaceDetailW, (HANDLE h, PVOID id, PVOID det, DWORD n, PDWORD need, void *dd), (h, id, det, n, need, dd))

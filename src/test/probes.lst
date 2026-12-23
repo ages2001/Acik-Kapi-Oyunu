@@ -13,6 +13,7 @@ crtest
 p7test
 smartst
 mnusub
+gbbtest
 pitest
 cwtest
 cltest
@@ -143,6 +144,7 @@ lyrtst user32.lib gdi32.lib
 captst user32.lib gdi32.lib
 thrtop
 sockdup wsock32.lib
+qprptst
 lnktst
 modtst
 cmdlen

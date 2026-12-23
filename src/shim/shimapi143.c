@@ -213,6 +213,7 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
     return 1;
 }
 void rexsh_combo_fix(HWND h);
+void rexsh_edit_new(HWND h);
 void rexsh_ownbutton(HWND h);
 /* A progress bar has a frame around its whole length: COMCTL32 gives it
  * WS_EX_STATICEDGE when it is made.  NT 3.x does not draw that, and nobody could
@@ -237,6 +238,7 @@ REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL w
     rexsh_textfix(h);                                                   /* shimapi187.c: characters the system cannot draw */
     if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) { rexsh_front_new(h); return FALSE; }       /* (a window with a title bar; shimapi345.c) */
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
+    if (!lstrcmpiA(c, "Edit")) rexsh_edit_new(h);                              /* shimapi404.c */
     if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
     if (!lstrcmpiA(c, "Button")) rexsh_ownbutton(h);                           /* shimapi85.c */
     rexsh_progedge(h);

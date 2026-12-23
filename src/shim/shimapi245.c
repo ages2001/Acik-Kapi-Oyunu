@@ -46,6 +46,7 @@ int rexsh_dk9_seek(HANDLE h, LONGLONG off, DWORD how, LONGLONG *now, BOOL *r) { 
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r) { (void)h; (void)code; (void)in; (void)ni; (void)out; (void)no; (void)ret; (void)r; return 0; }
 void rexsh_dk9_close(HANDLE h) { (void)h; }
 void rexsh_dk9_exit(void) { }
+int rexsh_dk9_first(HANDLE h, BYTE *b) { (void)h; (void)b; return 0; }
 #else
 BOOL rexsh_vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret);      /* shimapi26.c */
 
@@ -687,10 +688,20 @@ static int smart245(DK245 *d, DWORD code, const void *in, DWORD ni, BYTE *out, D
     { DWORD e = GetLastError(); (CloseHandle)(h); *len = got; SetLastError(ok ? 0 : e ? e : ERROR_NOT_SUPPORTED); }
     return ok;
 }
+/* sector 0 of the disk behind a handle (b NULL: is it one?); 0: none (shimapi325.c) */
+int rexsh_dk9_first(HANDLE h, BYTE *b)
+{
+    DK245 *d; int r;
+    if (!g_dk245n) return 0;
+    IN245
+    d = find245(h); r = d && d->kind == 1 && d->bps == 512 && (!b || sectors245(d, 0, 1, b, 0));
+    OUT245
+    return r;
+}
 static const char *pad245(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r)
 {
-    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd; char l; DVFACT f; int known = 0;
+    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd, bus = 0; char l; DVFACT f; int known = 0;
     if (!g_dk245n) return 0;
     /* What a USB driver has told of the disk, asked for before this file's lock is taken: the list of devices opens
      * disks while it holds its own (two threads stood still on Windows 98, each with the lock the other wanted). */
@@ -699,7 +710,7 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         IN245
         d = find245(h); if (d) dn = d->kind == 1 ? d->unit - 0x80 : d->bps != 2048 && where245(d, &disk, &one) ? (int)disk : -1;
         OUT245
-        known = dn >= 0 && dv9x_fact(dn, &f);
+        known = dn >= 0 && dv9x_fact(dn, &f); if (dn >= 0 && code == 0x002D1400UL) bus = known ? f.bus : dv9x_bus(dn);
     }
     IN245
     d = find245(h);
@@ -736,6 +747,13 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         NEED245(32) *(DWORD *)out = 1; *(DWORD *)(out + 8) = disk; memcpy(out + 16, &one.start, 8); memcpy(out + 24, &one.len, 8);
         break;
     case 0x002D1400UL:                                                            /* IOCTL_STORAGE_QUERY_PROPERTY */
+        if (bus && in && ni >= 8 && ((const DWORD *)in)[0] == 1 && ((const DWORD *)in)[1] <= 1) {      /* STORAGE_ADAPTER_DESCRIPTOR: what is known of it, its bus (balenaEtcher leaves out a disk without: Windows 98's own disk was not marked as the system's) */
+            BYTE t[32];
+            if (((const DWORD *)in)[1]) break;
+            memset(t, 0, sizeof t); *(DWORD *)t = *(DWORD *)(t + 4) = 32; *(DWORD *)(t + 8) = 0x10000UL; *(DWORD *)(t + 12) = 17; t[24] = (BYTE)bus; *(WORD *)(t + 26) = 1;
+            NEED245(8) len = no < 32 ? no : 32; memcpy(out, t, len);
+            break;
+        }
         {   /* a disk on USB: the driver has told what it is */
             if (known && in && ni >= 8 && !((const DWORD *)in)[0] && ((const DWORD *)in)[1] <= 1) {
                 if (((const DWORD *)in)[1] == 0) {
@@ -752,7 +770,7 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         l = d->kind == 2 ? (char)('A' + d->unit) : letter245(d->unit);
         if (l) { if (!rexsh_vol9_query(d->h, l, (const DWORD *)in, ni, out, no, &len)) e = GetLastError(); }
         else if (!in || ni < 8 || ((const DWORD *)in)[0] || ((const DWORD *)in)[1] > 1) e = ERROR_INVALID_FUNCTION;
-        else if (((const DWORD *)in)[1] == 0) { NEED245(40) *(DWORD *)out = 40; *(DWORD *)(out + 4) = 40; }      /* no letter on the disk: no name, bus unknown */
+        else if (((const DWORD *)in)[1] == 0) { NEED245(40) *(DWORD *)out = 40; *(DWORD *)(out + 4) = 40; *(DWORD *)(out + 28) = (DWORD)bus; }      /* no letter on the disk: no name */
         break;
     case 0x002D0C14UL:
         if (known) { NEED245(8) out[0] = 8; out[4] = (BYTE)f.removable; out[6] = 1; break; }      /* (a disk on USB can be pulled out) */

@@ -486,6 +486,8 @@ UNK(d9, IDirect3D9, &IID_IDirect3D9, NULL, NULL)
 static LONG g_sw9;
 #define DTYPE9(t) ((t) == D3DDEVTYPE_HAL || ((t) == D3DDEVTYPE_SW && g_sw9))
 static D3D9_API d9_RegSW(IDirect3D9 *T, void *f) { (void)T; if (!f) return HR_BAD; InterlockedExchange(&g_sw9, 1); rx_once("a software rasteriser of the program's: ours is used"); return D3D_OK; }
+/* RGB9RAST.DLL's one function, for programs that must have such a rasteriser to hand over (rexcore.c): of no use to another Direct3D */
+HRESULT WINAPI rxe_D3D9GetSWInfo(void *caps, void *calls, DWORD *n, void **list) { (void)caps; (void)calls; (void)n; (void)list; return D3DERR_NOTAVAILABLE; }
 static UINT STDMETHODCALLTYPE d9_Count(IDirect3D9 *T) { (void)T; return 1; }
 void rx_ident(char *driver, char *desc, DWORD *ver)           /* (512 characters each) */
 {

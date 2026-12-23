@@ -127,6 +127,27 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
     t = GetCurrentThreadId();
     for (i = 0; i < 8; i++) if (g_pdc80[i].h == (HWND)f[2] && g_pdc80[i].tid == t) { f[4] = (ULONG_PTR)g_pdc80[i].dc; g_pdc80[i].h = NULL; return; }
 }
+/* A parent that paints its own background into the control when it is asked for
+ * the colours, and answers with the hollow brush: a check box or radio button
+ * whose state changes paints its box alone, so its text is gone until the next
+ * WM_PAINT.  (The licence page of Visual C# 2008's set-up; Windows XP's own
+ * classic buttons do the same, those of the themed look paint themselves whole
+ * each time - src/test/rbtest.c.)  Such a button is painted again.  g_hol80:
+ * the ones that wait for it; asked again with nothing left to be painted, they
+ * are being painted right now. */
+static HWND volatile g_hol80[16];
+static LRESULT __cdecl post80(ULONG_PTR *f, LRESULT r)
+{
+    HWND h = (HWND)f[5]; char c[16]; int i, k = -1; RECT u;
+    if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h)) return r;
+    lock80();
+    for (i = 0; i < 16 && g_hol80[i] != h; i++) if (k < 0 && (!g_hol80[i] || !IsWindow(g_hol80[i]))) k = i;
+    if (i < 16) { if (!GetUpdateRect(h, &u, FALSE)) g_hol80[i] = NULL; k = -1; }
+    else if (k >= 0) g_hol80[k] = h;
+    LeaveCriticalSection(&g_cs80);
+    if (k >= 0) InvalidateRect(h, NULL, FALSE);
+    return r;
+}
 /* the thunk made for a procedure, if there is one (the last ones asked for are kept at hand) */
 static WNDPROC again80(WNDPROC w)
 {
@@ -144,6 +165,19 @@ static WNDPROC again80(WNDPROC w)
     LeaveCriticalSection(&g_cs80);
     return (WNDPROC)r;
 }
+/* A group box that holds controls of its own (SWT, Visual Basic) hands their
+ * question for colours to the system's button procedure, and that one asks
+ * NT 3.x's DefWindowProc, not REXSHIM's: check boxes and radio buttons in it
+ * were white on grey (Eclipse, seen on NT 3.1). */
+HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
+static int groupbox80(WNDPROC p, HWND h)
+{
+    static WNDPROC sysw, sysa; WNDCLASSA a; WNDCLASSW w;
+    if (!nt3x80() || (GetWindowLongA(h, GWL_STYLE) & 0x0F) != BS_GROUPBOX) return 0;
+    if (!sysw && GetClassInfoW(NULL, L"BUTTON", &w)) sysw = w.lpfnWndProc;
+    if (!sysa && GetClassInfoA(NULL, "BUTTON", &a)) sysa = a.lpfnWndProc;
+    return p && (p == sysw || p == sysa);
+}
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8;
@@ -156,6 +190,7 @@ static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
     }
     r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
     if (i < 8) g_pdc80[i].h = NULL;
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && w && groupbox80(p, h)) { HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l); if (b) r = (LRESULT)b; }
     return r;
 }
 REXAPI LRESULT WINAPI rex_CallWindowProcW(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) { return callwp80(p, h, m, w, l, 1); }
@@ -209,6 +244,12 @@ args:                                                /* (offset 37)       */
     t[i++] = 0xB8;                                   /* mov eax, proc     */
     *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset AT80)  */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
+    t[i++] = 0x81; t[i++] = 0x7D; t[i++] = 0x0C; *(DWORD *)(t + i) = WM_CTLCOLORSTATIC; i += 4;    /* cmp dword [ebp+0Ch], WM_CTLCOLORSTATIC */
+    t[i++] = 0x75; t[i++] = 0x0B;                    /* jne +11           */
+    t[i++] = 0x50; t[i++] = 0x55;                    /* push eax, ebp     */
+    t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)post80; i += 4;     /* mov eax, post80 */
+    t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
+    t[i++] = 0x59; t[i++] = 0x59;                    /* pop ecx, ecx      */
     t[i++] = 0x8D; t[i++] = 0x65; t[i++] = 0xF4;     /* lea esp,[ebp-0Ch] */
     t[i++] = 0x5F; t[i++] = 0x5E; t[i++] = 0x5B;     /* pop edi, esi, ebx */
     t[i++] = 0x5D;                                   /* pop ebp           */
@@ -261,8 +302,18 @@ int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap); void rexsh_static_typ
 static LONG set80(HWND h, int i, LONG v, int wide) { if (styles80(h, i)) return style80(h, i, v, wide); return wide ? SetWindowLongW(h, i, v) : SetWindowLongA(h, i, v); }
 static LONG style_80(HWND h, LONG v, int wide)                  /* GWL_STYLE */
 { WCHAR t[512]; LONG r; int k = rexsh_static_pre(h, (DWORD)v, t, 512); r = set80(h, GWL_STYLE, v, wide); if (k > 0) rexsh_static_type(h, (DWORD)v, t); return r; }
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1); return back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
+/* the 3D edges (REXCORE's edge_note, shimapi145.c) set later: kept, not passed on; the ones before are returned */
+static LONG edge80(HWND h, int i, LONG *v)
+{
+    LONG o;
+    if (i != GWL_EXSTYLE || !nt3x80() || !IsWindow(h)) return 0;
+    o = (LONG)(ULONG_PTR)GetPropA(h, "RexEdge");
+    if (*v & 0x00020200L) SetPropA(h, "RexEdge", (HANDLE)(ULONG_PTR)(*v & 0x00020200L)); else if (o) RemovePropA(h, "RexEdge");
+    *v &= ~0x00020200L;
+    return o;
+}
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o, e = edge80(h, i, &v); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1) | e; return e | back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o, e = edge80(h, i, &v); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0) | e; return e | back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
 /* GCL_WNDPROC is the program's own procedure, never the thunk: Excel 2007
@@ -371,6 +422,24 @@ typedef LRESULT (WINAPI *RX80_SEND)(HWND, UINT, WPARAM, LPARAM);
 static void shaft80(HWND h);
 LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX80_SEND send);    /* shimapi87.c */
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
+/* A minimized window of NT 3.x is the icon of its class.  An icon set with
+ * WM_SETICON becomes that one, for as long as the window has it; Eclipse,
+ * whose class has none, was an empty white box (seen on NT 3.1). */
+static const char P_ICLS80[] = "RexIconClass";
+static void classicon80(HWND h, HICON now, HICON was)
+{
+    HICON c = (HICON)(ULONG_PTR)GetClassLongA(h, -14 /* GCL_HICON */); DWORD pid = 0;
+    if ((GetWindowLongA(h, GWL_STYLE) & (WS_CHILD | WS_MINIMIZEBOX)) != WS_MINIMIZEBOX || (WORD)GetClassLongA(h, -32 /* GCW_ATOM */) == 0x8002 /* a dialog: every program's class */) return;
+    GetWindowThreadProcessId(h, &pid); if (pid != GetCurrentProcessId()) return;
+    if (now) {
+        if (!GetPropA(h, P_ICLS80)) SetPropA(h, P_ICLS80, c ? (HANDLE)c : (HANDLE)1);
+        SetClassLongA(h, -14, (LONG)(ULONG_PTR)now);
+        if (IsIconic(h)) InvalidateRect(h, NULL, TRUE);
+    } else {
+        HANDLE o = RemovePropA(h, P_ICLS80);
+        if (o && was && c == was) SetClassLongA(h, -14, o == (HANDLE)1 ? 0 : (LONG)(ULONG_PTR)o);
+    }
+}
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
@@ -390,6 +459,7 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
         const char *p = w ? P_IBIG80 : P_ISMALL80;
         *r = (LRESULT)GetPropA(h, p);
         if (l) SetPropA(h, p, (HANDLE)l); else RemovePropA(h, p);
+        if (w == 1) classicon80(h, (HICON)l, (HICON)*r);
         return 1;
     }
     if (m == 0x007F) {                                   /* WM_GETICON */
@@ -447,6 +517,7 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
         return 0;
     }
     if (m == WM_NCDESTROY) {
+        classicon80(h, NULL, (HICON)GetPropA(h, P_IBIG80));
         RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80);
         RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80); RemovePropA(h, "RexSbOff"); RemovePropA(h, "RexShown");
     }

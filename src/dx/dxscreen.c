@@ -261,6 +261,7 @@ static DWORD l8(DWORD a, DWORD b, DWORD f)       /* a + (b - a) * f/256, four ch
  * more frames come (the window may have been covered).  part: nothing outside
  * of these pixels has changed; NULL: look everywhere.
  * Scaled by whole numbers the picture stays sharp, otherwise it is filtered. */
+static HDC g_to;                                 /* not to a window but there (rx_show_dc) */
 void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags, const RECT *part)
 {
     RECT s, d, cl; HDC dc; HPALETTE op = NULL; struct RXKEY k; const RXFMT *f = rx_fmt(im->fmt);
@@ -268,7 +269,7 @@ void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWO
     int *lo = NULL, *hi; DWORD *r0, *r1, *row; BYTE *ex;
     if (!f || (im->fmt == RXF_P8 && !im->pal)) return;
     lock();
-    dc = GetDC(w); if (!dc) { unlock(); return; }
+    dc = g_to ? g_to : GetDC(w); if (!dc) { unlock(); return; }
     if (!S.ok) init(dc);
     if (src) s = *src; else SetRect(&s, 0, 0, im->w, im->h);
     if (w) GetClientRect(w, &cl); else SetRect(&cl, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
@@ -343,7 +344,7 @@ void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWO
     }
     now = GetTickCount();
     if (cx1 > cx0) SetBitmapBits(S.bm, (DWORD)S.rowb * (cy1 - y0), S.buf);
-    if (!S.prevok || S.bpp == 8 || now - S.whole > 250 + 8 * S.cost) {
+    if (!S.prevok || g_to || S.bpp == 8 || now - S.whole > 250 + 8 * S.cost) {
         BitBlt(dc, x0, y0, n, y1 - y0, S.mdc, 0, 0, SRCCOPY); GdiFlush(); S.whole = GetTickCount(); S.cost = S.whole - now;
         if ((flags & RXS_STRETCH) && w) {                      /* what the picture leaves of the window: black */
             if (y0 > cl.top) PatBlt(dc, 0, 0, cl.right, y0, BLACKNESS);
@@ -359,9 +360,11 @@ void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWO
 out:
     rx_free(lo);
     if (op) SelectPalette(dc, op, TRUE);
-    ReleaseDC(w, dc); GdiFlush();
+    if (!g_to) ReleaseDC(w, dc);
+    GdiFlush();
     unlock();
 }
+void rx_show_dc(HDC to, const RXIMG *im, const RECT *src, const RECT *dst) { lock(); g_to = to; rx_show_part(NULL, im, src, dst, 0, NULL); g_to = NULL; unlock(); }          /* (a bitmap of the screen's kind) */
 void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags) { rx_show_part(w, im, src, dst, flags, NULL); }
 
 /* ---- the window of a full-screen program -------------------------------- */

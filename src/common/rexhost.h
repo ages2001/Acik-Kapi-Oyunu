@@ -109,7 +109,7 @@ static int rexh_front(const char *fn)
 static int rexh_deep(const char *fn)
 {
     static int need = -1;
-    if (rexl_ncmp(fn, "GetDeviceCaps")) return 0;
+    if (rexl_ncmp(fn, "GetDeviceCaps") && rexl_ncmp(fn, "CreateCompatibleBitmap")) return 0;      /* (both or none: the view is of one piece) */
     if (need < 0) {
         DWORD v = GetVersion(); HDC dc;
         need = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;
@@ -696,8 +696,8 @@ static int rexh_priv(const char *fn)
 static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
 {
     DWORD v = GetVersion();
-    (void)o; (void)m;
     if (lstrcmpiA(dll, "shell32.dll") && lstrcmpiA(dll, "shell32")) return 0;
+    if (o == 680 && m && rexl_shell680(m)) return 1;
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
 /* Load a DLL to ask what the system has: the system folder's copy when there
@@ -743,6 +743,7 @@ static int rexh_menu(const char *fn)
            !rexl_ncmp(fn, "SetMenuItemInfoW") || !rexl_ncmp(fn, "SetMenuItemInfoA") ||
            !rexl_ncmp(fn, "GetMenuStringW") || !rexl_ncmp(fn, "GetMenuStringA") || !rexl_ncmp(fn, "GetMenuState") ||
            !rexl_ncmp(fn, "CheckMenuItem") || !rexl_ncmp(fn, "EnableMenuItem") ||
+           !rexl_ncmp(fn, "DeleteMenu") || !rexl_ncmp(fn, "RemoveMenu") || !rexl_ncmp(fn, "SetMenuItemBitmaps") ||
            !rexl_ncmp(fn, "SetMenu") ||                                                              /* shimapi154.c */
            !rexl_ncmp(fn, "TrackPopupMenu") || !rexl_ncmp(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }

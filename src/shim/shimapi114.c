@@ -307,8 +307,11 @@ REXAPI LONG WINAPI rex_NtSetSystemInformation(int cls, PVOID p, ULONG n)
 }
 
 /* what the delay-load helper of the system's own DLLs calls when a DLL or a
- * function is missing: a function that raises Visual C++'s exception for it */
-static DWORD WINAPI delayfail114(void) { RaiseException(0xC06D007FUL, 0, 0, NULL); return 0; }
+ * function is missing: a function that raises ERROR_DELAY_LOAD_FAILED (1285).
+ * That number is what Microsoft's own code waits for: .NET Native's runtime
+ * (mrt100_app.dll) catches it and nothing else, and takes its own collector
+ * then.  (Visual C++'s helper in the program itself raises C06D007E / 7F.) */
+static DWORD WINAPI delayfail114(void) { RaiseException(1285, 0, 0, NULL); return 0; }
 REXAPI FARPROC WINAPI rex_DelayLoadFailureHook(LPCSTR dll, LPCSTR fn)
 {
     rexsh_trace("delay load failed", ((ULONG_PTR)fn >> 16) ? fn : dll ? dll : "", (DWORD)(ULONG_PTR)fn, 0);
