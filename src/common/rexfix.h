@@ -115,7 +115,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the hand and other cursors the system does not have (shimapi341.c) */
     { "LoadCursorA", FX_OLDNT | FX_W95 }, { "LoadCursorW", FX_OLDNT | FX_W95 },
     /* the number of the caret's timer message (shimapi361.c); a region for RedrawWindow (shimapi362.c) */
-    { "PeekMessageW", FX_NT3 }, { "PeekMessageA", FX_NT3 }, { "GetMessageW", FX_NT3 }, { "GetMessageA", FX_NT3 }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
+    /* ... and the mouse in a full-screen mode REXDX plays, the size of that mode (shimapi401.c); the W functions of Windows 9x are REXUNI's */
+    { "GetCursorPos", FX_PRE2K }, { "GetMessagePos", FX_PRE2K }, { "WindowFromPoint", FX_PRE2K },
+    { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
+    { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
     /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
     { "ShowWindow", FX_NT31 },

@@ -301,7 +301,7 @@ static D3D9_API dv_GetCaps(IDirect3DDevice9 *T, D3DCAPS9 *c) { DEV(T); if (!c) r
 static D3D9_API dv_GetMode(IDirect3DDevice9 *T, UINT i, D3DDISPLAYMODE *m) { DEV(T); if (i || !m) return HR_BAD; dmode(m, d); return D3D_OK; }
 static D3D9_API dv_GetCP(IDirect3DDevice9 *T, D3DDEVICE_CREATION_PARAMETERS *p) { DEV(T); if (!p) return HR_BAD; p->AdapterOrdinal = 0; p->DeviceType = (D3DDEVTYPE)d->type; p->hFocusWindow = d->focus; p->BehaviorFlags = d->behave; return D3D_OK; }
 static D3D9_API dv_CurProps(IDirect3DDevice9 *T, UINT x, UINT y, IDirect3DSurface9 *s) { (void)T; (void)x; (void)y; (void)s; rx_once("a cursor made of a Direct3D surface"); return HR_BAD; }      /* (CursorCaps 0) */
-static void STDMETHODCALLTYPE dv_CurPos(IDirect3DDevice9 *T, int x, int y, DWORD f) { (void)T; (void)f; SetCursorPos(x, y); }
+static void STDMETHODCALLTYPE dv_CurPos(IDirect3DDevice9 *T, int x, int y, DWORD f) { (void)T; (void)f; rx_view_point(&x, &y); SetCursorPos(x, y); }
 static BOOL STDMETHODCALLTYPE dv_ShowCur(IDirect3DDevice9 *T, BOOL b) { DEV(T); BOOL o = d->cursor; (void)b; return o; }
 /* one more for another window (WPF: one for each 3D picture; editors with several views) */
 static D3D9_API dv_AddSwap(IDirect3DDevice9 *T, D3DPRESENT_PARAMETERS *p, IDirect3DSwapChain9 **o)

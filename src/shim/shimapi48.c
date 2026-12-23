@@ -117,6 +117,7 @@ static int token_old48(void)
 }
 int rexsh_token_override(const char *name)
 {
+    { DWORD v = GetVersion(); if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !rexl_ncmp(name, "GetTokenInformation")) return 1; }      /* (elevated? - shimapi60.c) */
     if (!token_old48()) return 0;
     return !rexl_ncmp(name, "OpenProcessToken") || !rexl_ncmp(name, "OpenThreadToken");
 }

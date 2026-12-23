@@ -95,6 +95,13 @@ static int rexh_dibhdr(const char *fn)
     return 0;
 }
 
+/* Windows NT 3.x: which window is in front, asked for every key of every picture (shimapi400.c) */
+static int rexh_front(const char *fn)
+{
+    DWORD v = GetVersion();
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && !rexl_ncmp(fn, "GetForegroundWindow");
+}
+
 /* A display of planes is described in a way modern libraries misread; the
  * ones known for it are shown a true-colour screen (src/shim/shimapi261.c).
  * Bound where such a display is, and on every system its owner may switch to
@@ -660,6 +667,8 @@ static int rexh_signed(const char *fn)
 static int rexh_token(const char *fn)
 {
     DWORD v = GetVersion();
+    /* what a program that takes the system for Windows Vista or later asks of a token: elevated? (shimapi60.c) */
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !rexl_ncmp(fn, "GetTokenInformation")) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
     return !rexl_ncmp(fn, "OpenProcessToken") || !rexl_ncmp(fn, "OpenThreadToken");
 }
@@ -935,6 +944,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_dibsync(fn)) return 1;
     if (fn[0] != '#' && rexh_dibhdr(fn)) return 1;
     if (fn[0] != '#' && rexh_deep(fn)) return 1;
+    if (fn[0] != '#' && rexh_front(fn)) return 1;
     if (fn[0] != '#' && rexh_afd(fn)) return 1;
     if (fn[0] != '#' && rexh_glyphs(fn)) return 1;
     if (fn[0] != '#' && rexh_text(fn)) return 1;

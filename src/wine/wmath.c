@@ -17,6 +17,8 @@ float __cdecl sqrtf(float x) { long double r; __asm__("fsqrt" : "=t" (r) : "0" (
 /* the sign bits, as the C runtime of Visual C++ 2013 gives them */
 int __cdecl _dsign(double x) { union { double d; unsigned long long u; } v; v.d = x; return (int)((v.u >> 48) & 0x8000); }
 int __cdecl _fdsign(float x) { union { float f; unsigned u; } v; v.f = x; return (int)((v.u >> 16) & 0x8000); }
+/* to the nearest whole number, by the processor's rounding mode (musl's has no version for this machine's long) */
+long __cdecl lrint(double x) { long r; __asm__ __volatile__("fistpl %0" : "=m" (r) : "t" (x) : "st"); return r; }
 /* the C runtime's hook for domain and range errors: nobody installs one here */
 double math_error(int type, const char *name, double a, double b, double r) { (void)type; (void)name; (void)a; (void)b; return r; }
 
