@@ -103,6 +103,7 @@ build_component() {
     if [ "$name" = uni ]; then build_uni; return; fi
     if [ "$name" = kernel ]; then build_kernel; return; fi
     if [ "$name" = dx ]; then build_dx; return; fi
+    if [ "$name" = winrt ]; then build_winrt; return; fi
     [ -f "$dir/sources.mk" ] || { echo "    (skip $name: no sources.mk yet)"; return 0; }
     local SRC="" KIND="exe" LIBS="" GUI="1" OUT="$name" RC=""
     . "$dir/sources.mk"
@@ -276,12 +277,12 @@ build_core() {
 build_ldrcom() {
     [ "$REX_HAVE_WATCOM" = 1 ] || return 0
     local co m; co=$(common_objs nt31)
-    for m in rexcom rexsys rexwatch; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
+    for m in rexcom rexpkg rexsys rexwatch; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
     wc_cc "src/loader/rexldrc.c" "src/core/rexpe.c" "src/setup/rexshort.c" >/dev/null
     wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexldr.rc -fo="$OBJ/nt31-REXLDRC.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXLDR.COM"; }
     rm -f "$BIN/x86/REXLDR.com"
     wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXLDRC.res" name "$BIN/x86/REXLDR.com" \
-        file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexwatch.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
+        file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexpkg.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexwatch.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
     [ -f "$BIN/x86/REXLDR.com" ] && say x86 exe "REXLDR.com"
 }
 
@@ -455,6 +456,22 @@ build_dx() {
 }
 
 # --------------------------------------------------------------------------
+# REXWRT.DLL : the Windows Runtime's classes for packaged programs (src/winrt).
+# x86 only, Open Watcom.  Its tables: src/winrt/wrtmeta.bin (tools/mkwinrt.py).
+# --------------------------------------------------------------------------
+build_winrt() {
+    [ "$REX_HAVE_WATCOM" = 1 ] || return 0
+    echo "[*] REXWRT  (dll)"
+    local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -4s -fpi87 -otexan" wc_cc $(ls src/winrt/*.c | tr '\n' ' '))" || exit 1
+    wrc -q -r -bt=nt -i=src/winrt src/winrt/rexwrt.rc -fo="$OBJ/nt31-REXWRT.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXWRT"; }
+    bash "$HERE/build/mkexp_wc.sh" src/winrt/exports.txt "$OBJ/rexwrt_nt.exp" $w 2>/dev/null
+    rm -f "$BIN/x86/REXWRT.dll"
+    wlink SYS nt_dll op quiet op offset=0x3C800000 op map="$OBJ/REXWRT.map" op osversion=3.10 op resource="$OBJ/nt31-REXWRT.res" file "$GRO" runtime windows=3.10 name "$BIN/x86/REXWRT.dll" file {$w} @"$OBJ/rexwrt_nt.exp" library winmm.lib \
+        2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXWRT link issue"; }
+    [ -f "$BIN/x86/REXWRT.dll" ] && say x86 dll "REXWRT.dll"
+}
+
+# --------------------------------------------------------------------------
 # test: REXTDRV.EXE, the in-guest validation driver (not shipped in bin/).
 # --------------------------------------------------------------------------
 build_test() {
@@ -571,7 +588,7 @@ build_kernel() {
     say test sys "DRVPROBE.SYS"
 }
 
-COMPONENTS="shim core loader setup shell uni kernel dx"
+COMPONENTS="shim core loader setup shell uni kernel dx winrt"
 
 case "${1:-all}" in
     clean)  rm -rf "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"; echo "cleaned"; exit 0;;

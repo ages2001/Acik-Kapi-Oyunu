@@ -98,6 +98,14 @@ static void prep_progress(long done, long total)
     if (total >= 0x800000L) rexg_pos(done, total); else rexg_step(0);
 }
 
+/* for rexpkg.c, which unpacks packages of today's Windows */
+void rexpk_begin(const char *line, const char *note) { rexg_end(); rexg_begin(REX_NAME, line, note); }
+void rexpk_file(const char *n) { rexg_file(n); }
+void rexpk_pos(long d, long t) { if (d < 0) rexg_step(0); else rexg_pos(d, t); }
+void rexpk_end(void) { rexg_end(); }
+void rexpk_die(const char *msg) { die(msg); }
+int rexpkg_install(const char *self, const char *instdir, const char *path, int quiet, char *exe); int rexpkg_folder(const char *self, const char *instdir, const char *xml, char *exe); int rexpkg_remove(const char *self, const char *dir);
+
 /* Is 'a' present and at least as new as 'b'?  A missing 'a' is never newer
  * (so the caller rebuilds it); a present 'a' with a missing 'b' counts as up
  * to date. */
@@ -2527,7 +2535,7 @@ static int pick_program(char *out)
     ZeroMemory(&o, sizeof o);
     out[0] = 0;
     o.lStructSize = sizeof o;
-    o.lpstrFilter = "Programs and installers (*.exe)\0*.exe\0All files (*.*)\0*.*\0";
+    o.lpstrFilter = "Programs and installers (*.exe)\0*.exe\0Packages (*.appx, *.msix, bundles)\0*.appx;*.msix;*.appxbundle;*.msixbundle\0All files (*.*)\0*.*\0";
     o.lpstrFile = out; o.nMaxFile = MAX_PATH;
     o.lpstrTitle = REX_NAME " - choose the program or installer to run";
     o.Flags = 0x00001000UL | 0x00000800UL | 0x00000004UL;     /* OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY */
@@ -3046,6 +3054,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* packages (rexpkg.c): REXLDR /UNPKG <folder>, REXLDR /PKGQ <package> */
+        char *p = cmdline; int un, i;
+        while (*p == ' ' || *p == '\t') p++;
+        un = rexl_strnicmp(p, "/UNPKG ", 7) == 0;
+        if (un || rexl_strnicmp(p, "/PKGQ ", 6) == 0) {
+            for (p += 6; *p == ' ' || *p == '"'; p++) ;
+            rex_strlcpy(target, p, MAX_PATH); for (i = lstrlenA(target); i > 3 && (target[i - 1] == '"' || target[i - 1] == ' ' || target[i - 1] == '\\'); i--) target[i - 1] = 0;
+            ExitProcess(un ? (UINT)rexpkg_remove(self, target) : (UINT)!rexpkg_install(self, instdir, target, 1, base));
+        }
+    }
     {
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -3107,6 +3125,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             args = margs;
             msi = 1;
             ldr_trace("REXLDR package -> Windows Installer", margs, 0, 0);
+        }
+    }
+    {   /* a package of today's Windows (rexpkg.c), or its manifest in a folder that is unpacked already */
+        static const char *const px[] = { ".appx", ".msix", ".appxbundle", ".msixbundle", ".eappx", ".emsix", ".eappxbundle", ".emsixbundle", ".app", ".msb" }; const char *b = rex_basename(target), *e = strrchr(b, '.'); int i, pk = 0;
+        for (i = 0; e && i < 10; i++) if (!lstrcmpiA(e, px[i])) pk = 1;
+        if (e && !pk && (!lstrcmpiA(b, "AppxManifest.xml") || !lstrcmpiA(b, "APPXMA~1.XML") || !lstrcmpiA(b, "REXAPPX.XML"))) pk = 2;
+        if (pk) {
+            char x[MAX_PATH];
+            if (!(pk == 1 ? rexpkg_install(self, instdir, target, 0, x) : rexpkg_folder(self, instdir, target, x))) return 0;
+            rex_strlcpy(target, x, MAX_PATH);
         }
     }
     {   /* a program of the Windows folder that RetroExtender keeps a prepared
