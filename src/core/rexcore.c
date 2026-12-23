@@ -3050,10 +3050,25 @@ static int same_path_w(LPCWSTR a, int na, LPCWSTR b)
     }
     return 1;
 }
-static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd)
+/* Electron as Node.js: ELECTRON_RUN_AS_NODE in the environment the child gets.  Node.js ends itself for a switch it does
+ * not know (measured: the Python language server of Visual Studio Code, "bad option: --ipc-connection-timeout=600"). */
+static int run_as_node(DWORD flags, const void *env)
+{
+    static const char nm[] = "ELECTRON_RUN_AS_NODE="; char v[4]; int i;
+    if (!env) return GetEnvironmentVariableA("ELECTRON_RUN_AS_NODE", v, sizeof v) != 0;
+    if (flags & 0x400UL /* CREATE_UNICODE_ENVIRONMENT */) {
+        const WCHAR *w = (const WCHAR *)env;
+        for (; *w; w += lstrlenW(w) + 1) { for (i = 0; nm[i] && (w[i] == (BYTE)nm[i] || w[i] == (BYTE)(nm[i] + 32)); i++) ; if (!nm[i]) return w[i] != 0; }
+    } else {
+        const char *a = (const char *)env;
+        for (; *a; a += lstrlenA(a) + 1) { for (i = 0; nm[i] && (a[i] == nm[i] || a[i] == (char)(nm[i] + 32)); i++) ; if (!nm[i]) return a[i] != 0; }
+    }
+    return 0;
+}
+static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd, DWORD flags, const void *env)
 {
     WCHAR self[MAX_PATH]; LPCWSTR t; int n, end, la, lc; LPWSTR out;
-    if (!g_childargs[0] || !cmd) return NULL;
+    if (!g_childargs[0] || !cmd || run_as_node(flags, env)) return NULL;
     {   /* crashpad's handler takes no switch it does not know and ends itself (Chrome 159: "invalid option") */
         static const WCHAR ch[] = L"--type=crashpad-handler"; int i, k;
         for (i = 0; cmd[i]; i++) { for (k = 0; ch[k] && cmd[i + k] == ch[k]; k++) ; if (!ch[k]) return NULL; }
@@ -3356,7 +3371,7 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     }
     {
-        WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd);
+        WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd, flags, env);
         WCHAR expl[MAX_PATH + 4]; int ex;
         if (cmd2) cmd = cmd2;
         ex = explorer_w(app, cmd, expl, MAX_PATH + 4);
