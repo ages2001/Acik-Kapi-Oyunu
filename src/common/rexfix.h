@@ -24,6 +24,7 @@
 #define FX_9X    (FX_W95 | FX_W98)
 #define FX_PRE2K (FX_OLDNT | FX_9X)
 #define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
+#define FX_AES   (FX_NT4 | FX_W98 | FX_W2K)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
@@ -61,6 +62,13 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "QueryPerformanceCounter", FX_OLDNT },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
+    { "CryptAcquireContextA", FX_AES }, { "CryptAcquireContextW", FX_AES }, { "CryptContextAddRef", FX_AES }, { "CryptCreateHash", FX_AES }, { "CryptDecrypt", FX_AES },
+    { "CryptDeriveKey", FX_AES }, { "CryptDestroyHash", FX_AES }, { "CryptDestroyKey", FX_AES }, { "CryptDuplicateHash", FX_AES }, { "CryptDuplicateKey", FX_AES },
+    { "CryptEncrypt", FX_AES }, { "CryptExportKey", FX_AES }, { "CryptGenKey", FX_AES }, { "CryptGenRandom", FX_AES }, { "CryptGetHashParam", FX_AES }, { "CryptGetKeyParam", FX_AES },
+    { "CryptGetProvParam", FX_AES }, { "CryptGetUserKey", FX_AES }, { "CryptHashData", FX_AES }, { "CryptHashSessionKey", FX_AES }, { "CryptImportKey", FX_AES },
+    { "CryptReleaseContext", FX_AES }, { "CryptSetHashParam", FX_AES }, { "CryptSetKeyParam", FX_AES }, { "CryptSetProvParam", FX_AES }, { "CryptSignHashA", FX_AES },
+    { "CryptSignHashW", FX_AES }, { "CryptVerifySignatureA", FX_AES }, { "CryptVerifySignatureW", FX_AES },
     /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
     { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */

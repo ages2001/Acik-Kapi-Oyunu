@@ -15,4 +15,6 @@
 /* the DLLs this one stands for are this one (rnmain.c) */
 HMODULE WINAPI rn_LoadLibraryW(const WCHAR *name);
 #define LoadLibraryW rn_LoadLibraryW
+FARPROC WINAPI rn_GetProcAddress(HMODULE m, LPCSTR name);
+#define GetProcAddress rn_GetProcAddress
 #endif
