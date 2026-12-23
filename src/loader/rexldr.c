@@ -2804,6 +2804,23 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* Which DirectX is there?  Set-up programs read it from HKLM\Software\Microsoft\DirectX (or ask DxDiag's
+         * provider, DXDIAGN.DLL).  A system that has none gets RetroExtender's (REXDX.DLL: up to 9.0c); marked, so that
+         * REXUNINS takes it back out. */
+        HKEY k, r; DWORD cb = 0, ty = 0, disp; char dx[MAX_PATH]; static const char ver[] = "4.09.00.0904"; static const BYTE inst[8] = { 0, 0, 0, 9, 0, 0, 0, 0 };
+        rex_path_join(instdir, "REXDX.DLL", dx, MAX_PATH);
+        if (GetFileAttributesA(dx) != 0xFFFFFFFFUL && RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\DirectX", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "Version", NULL, &ty, NULL, &cb) != ERROR_SUCCESS && RegSetValueExA(k, "Version", 0, REG_SZ, (const BYTE *)ver, sizeof ver) == ERROR_SUCCESS) {
+                RegSetValueExA(k, "InstalledVersion", 0, REG_BINARY, inst, sizeof inst);
+                if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, NULL, 0, KEY_WRITE, NULL, &r, &disp) == ERROR_SUCCESS) {
+                    DWORD one = 1;
+                    RegSetValueExA(r, "MadeDirectXVersion", 0, REG_DWORD, (const BYTE *)&one, sizeof one); RegCloseKey(r);
+                }
+            }
+            RegCloseKey(k);
+        }
+    }
+
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
