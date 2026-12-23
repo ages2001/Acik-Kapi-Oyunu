@@ -116,7 +116,7 @@ wlib() {
     for s in "$d"/*.c; do [ "${s%.c}.o" -nt "$s" ] && [ "${s%.c}.o" -nt "$d/.hdr" ] || compile $FL $WINC $(sed -n 's/^EXTRADEFS *= *//p' "$W/libs/$n/Makefile.in") -I"$W/libs/$n/inc" -o "${s%.c}.o" "$s"; done
     "$T-ar" rc "$LIBD/lib$n.a" "$d"/*.o
 }
-LIBD="$B/lib${RN_TRACE:+t}"
+LIBD="$B/lib${RN_TRACE:+t}"; mkdir -p "$LIBD"
 # the picture libraries (libs/tiff, jpeg, png, zlib): plain C, in the files Makefile.in names
 plib() {
     local n s d o
@@ -180,9 +180,11 @@ mkrpcss() {
     cp "$SRC/programs/wine-$WV/programs/rpcss/"* "$d/"
     sed -i 's/^static CRITICAL_SECTION csRunningObjectTable = .*/static CRITICAL_SECTION csRunningObjectTable = { NULL, -1, 0, 0, 0, 0 };/; /^static CRITICAL_SECTION csRunningObjectTable;$/d; /^static CRITICAL_SECTION_DEBUG critsect_debug/,/^};/d' "$d/irotp.c"
     sed -i 's/^static CRITICAL_SECTION csEpm = .*/static CRITICAL_SECTION csEpm = { NULL, -1, 0, 0, 0, 0 };/; /^static CRITICAL_SECTION csEpm;$/d; /^static CRITICAL_SECTION_DEBUG critsect_debug/,/^};/d' "$d/epmp.c"
-    for s in irot epm; do
-        "$T-widl" --win32 -h -I "$d" -I "$GEN" -I "$W/include" -o "$d/$s.h" "$d/$s.idl"
-        "$T-widl" --win32 -s -I "$d" -I "$GEN" -I "$W/include" -o "$d/${s}_s.c" "$d/$s.idl"
+    # (the classes of running programs - CoRegisterClassObject: the part of rpcss_main.c without the service)
+    sed '/^static RPC_STATUS RPCSS_Initialize/,$d; s/^WINE_DEFAULT_DEBUG_CHANNEL.*//; /^static WCHAR rpcssW/d; /^static HANDLE exit_event/d; /^static SERVICE_STATUS_HANDLE/d' "$d/rpcss_main.c" > "$d/irpcssp.c"
+    for s in irot epm irpcss; do
+        "$T-widl" --win32 -Oicf -h -I "$d" -I "$GEN" -I "$W/include" -o "$d/$s.h" "$d/$s.idl"
+        "$T-widl" --win32 -Oicf -s -I "$d" -I "$GEN" -I "$W/include" -o "$d/${s}_s.c" "$d/$s.idl"
         compile $f -DEH_UNWINDING=2 -DEH_EXIT_UNWIND=4 -DEH_NESTED_CALL=16 -I"$d" $WINC -o "$d/${s}_s.o" "$d/${s}_s.c"
     done
     compile $f -I"$d" $WINC -o "$d/rxrpcss.o" "$G/rxrpcss.c"
@@ -190,7 +192,7 @@ mkrpcss() {
     compile $f $WINC -o "$d/wdbg.o" "$G/wdbg.c"
     for s in exception setjmp; do compile $f $WINC -o "$d/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
     printf 'LIBRARY RXRPCSS.DLL\nEXPORTS\nRpcssMain = RpcssMain@16\n' > "$d/rxrpcss.def"
-    "$T-gcc" -shared -nostdlib -o "$OUT/rxrpcss.dll" "$d/rxrpcss.o" "$d/epmp.o" "$d/irot_s.o" "$d/epm_s.o" "$d/wdbg.o" "$d/we_exception.o" "$d/we_setjmp.o" "$d/rxrpcss.def" \
+    "$T-gcc" -shared -nostdlib -o "$OUT/rxrpcss.dll" "$d/rxrpcss.o" "$d/epmp.o" "$d/irot_s.o" "$d/epm_s.o" "$d/irpcss_s.o" "$d/wdbg.o" "$d/we_exception.o" "$d/we_setjmp.o" "$d/rxrpcss.def" \
         -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxrpcss.map" -s -lrpcrt4 -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
     ls -l "$OUT/rxrpcss.dll"
 }
@@ -232,6 +234,9 @@ for M in "$@"; do
     comctl32_v6) sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"
               LIBS="-lusp10 -lshlwapi $LIBS"; OWNLIB="";;
     oleaut32) OWNLIB=""; export SPEC_IMPORT=OLE32;;             # (the error objects)
+    ole32)    LIBS="$(echo "$LIBS" | sed 's/-lcombase\b//; s/-lcoml2\b//')"; OWNLIB=""; export SPEC_LOCAL="combase coml2"
+              CF="$CF -DDllMain=ole32_DllMain -DDllGetClassObject=ole32_DllGetClassObject";;
+    combase)  CF="$CF -DDllMain=combase_DllMain -DDllGetClassObject=combase_DllGetClassObject -DhProxyDll=combase_hProxyDll -DIID_IRemUnknown=combase_IID_IRemUnknown -DMIDL_user_allocate=combase_midl_alloc -DMIDL_user_free=combase_midl_free"; OWNLIB="";;
     msi)      ilib mspatcha; OWNLIB="";;
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
@@ -245,6 +250,7 @@ for M in "$@"; do
     [ -z "$LATE" ] || compile $FL $WINC -o "$O/we_mf.o" "$G/faudio_late.c"
     SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\|l\)\b')"
     WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep '^-D' | tr '\n' ' ') $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
+    case "$M" in rpcrt4|ole32|combase) WL="$WL -Oicf";; esac        # (stubs for the interpreter, as Wine's own build makes them: RPCRT4 takes its tables from such a one)
     for s in $SRCS; do                                               # headers of its own first
         case "$s" in
         *.idl) ! { grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || grep -qs "include \"$(basename "$s" .idl)\.h\"" "$P"/*.c "$P"/*.h; } || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";;
@@ -290,7 +296,7 @@ for M in "$@"; do
     done
     if [ -n "$PROXY" ]; then
         "$T-widl" --dlldata-only -o "$O/dlldata.c" $PROXY
-        compile $CF $(sed -n 's/^dlldata_EXTRADEFS *= *//p' "$P/Makefile.in") -I"$P" $WINC -o "$O/dlldata.o" "$O/dlldata.c"; OBJS="$OBJS $O/dlldata.o"
+        compile $CF -UDllGetClassObject -UDllMain $(sed -n 's/^dlldata_EXTRADEFS *= *//p' "$P/Makefile.in") -I"$P" $WINC -o "$O/dlldata.o" "$O/dlldata.c"; OBJS="$OBJS $O/dlldata.o"
     fi
     for s in "$G/${M}"_*.c; do                                       # ours: delay-loaded functions and additions
         [ -f "$s" ] || continue
@@ -305,6 +311,14 @@ for M in "$@"; do
     "$T-ar" rc "$O/libwx.a" "$O"/we_*.o
     if grep -q "DllCanUnloadNow" "$P/$M.spec" && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllCanUnloadNow"; then OBJS="$OBJS $O/we_dll_canunload.o"; fi
     if grep -q "DllRegisterServer" "$P/$M.spec" && grep -qi "makedep .*register\|WINE_REGISTRY" "$P"/*.idl "$P"/*.rc 2>/dev/null && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllRegisterServer"; then OBJS="$OBJS $O/we_dll_register.o"; fi
+    [ -z "${OBJONLY:-}" ] || continue
+    # OLE32.DLL of Windows up to 7 is one DLL; Wine 11 has it in three, and Windows NT 3.1 follows no forwarders
+    if [ "$M" = ole32 ]; then
+        for s in combase coml2; do
+            OBJONLY=1 bash "$0" "$s"
+            for o in $(find "$B/$s.obj${RN_TRACE:+t}" -name '*.o' ! -name 'wdbg.o' ! -name 'we_*'); do OBJS="$OBJS $o"; done
+        done
+    fi
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
     "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/$M.def" -L"$LIBD" -Wl,--start-group "$O/libwx.a" $LIBS $XL -Wl,--end-group -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
         -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--exclude-all-symbols -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s

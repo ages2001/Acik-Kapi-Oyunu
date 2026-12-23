@@ -143,11 +143,11 @@ REXAPI BOOL WINAPI rex_RemoveFontResourceExW(LPCWSTR name, DWORD fl, PVOID res)
 }
 
 /* OpenGL pixel formats on NT 3.1: from an installed OPENGL32.DLL, else none */
-FARPROC rexsh_glpf(const char *name);                       /* shimapi14.c */
+FARPROC rexsh_glpf(const char *name); FARPROC rexsh_gdipf(const char *name);   /* shimapi14.c */
 REXAPI int WINAPI rex_DescribePixelFormat(HDC dc, int i, UINT cb, LPVOID pfd)
 {
     typedef int (WINAPI *P)(HDC, int, UINT, LPVOID);
-    P h = (P)host15("GDI32.DLL", "DescribePixelFormat");
+    P h = (P)rexsh_gdipf("DescribePixelFormat");
     if (!h) h = (P)rexsh_glpf("DescribePixelFormat");
     if (h) return h(dc, i, cb, pfd);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -156,7 +156,7 @@ REXAPI int WINAPI rex_DescribePixelFormat(HDC dc, int i, UINT cb, LPVOID pfd)
 REXAPI int WINAPI rex_GetPixelFormat(HDC dc)
 {
     typedef int (WINAPI *P)(HDC);
-    P h = (P)host15("GDI32.DLL", "GetPixelFormat");
+    P h = (P)rexsh_gdipf("GetPixelFormat");
     if (!h) h = (P)rexsh_glpf("GetPixelFormat");
     if (h) return h(dc);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);

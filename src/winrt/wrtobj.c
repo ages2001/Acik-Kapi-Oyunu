@@ -232,7 +232,7 @@ static HRESULT WINAPI k_resolve(WKR *t, const GUID *r, void **out)
     if (o && o->ref > 0 && o->ref < 0x40000000) rexl_add(&o->ref, 1); else o = NULL;
     wrt_unlock();
     if (!o) return S_OK;                                     /* it is gone: NULL and no error */
-    hr = wo_qi(o, r, out); drop(o);
+    hr = o->outer ? QI(o->outer, r, out) : wo_qi(o, r, out); drop(o);        /* an object inside one of the program's: that one is meant */
     return hr;
 }
 static void *const V_WK[] = { (void *)k_qi, (void *)k_add, (void *)k_rel, (void *)k_resolve };
@@ -412,13 +412,13 @@ WP *wrt_prop(WO *o, const char *key) { return prop(o, key, wrt_hash(key)); }
 static void put(WO *o, const char *key, DWORD hash, BYTE code, const void *v, int size)
 {
     WP *p, old; int fresh = 0;
-    if (code == 's') { HS s = hs_dup(*(HS *)v); wrt_lock(); p = prop(o, key, hash); if (!p) { fresh = 1; p = (WP *)wrt_alloc(sizeof *p); } if (p) { old = *p; p->code = code; p->size = 4; p->v.s = s; } }
+    if (code == 's') { HS s = hs_dup(*(HS *)v); wrt_lock(); p = prop(o, key, hash); if (!p) { fresh = 1; p = (WP *)wrt_alloc(sizeof *p); } if (p) { old = *p; p->code = code; p->size = 4; p->src = 0; p->v.s = s; } }
     else {
         void *big = NULL;
         if (code == 'o' && *(IUnknown **)v) ADDREF(*(IUnknown **)v);
         if (size > 16 && (big = wrt_alloc(size)) != NULL) memcpy(big, v, size);
         wrt_lock(); p = prop(o, key, hash); if (!p) { fresh = 1; p = (WP *)wrt_alloc(sizeof *p); }
-        if (p) { old = *p; p->code = code; p->size = (BYTE)size; if (size > 16) p->v.p = big; else memcpy(&p->v, v, size); }
+        if (p) { old = *p; p->code = code; p->size = (BYTE)size; p->src = 0; if (size > 16) p->v.p = big; else memcpy(&p->v, v, size); }
     }
     if (p && fresh) { p->key = key; p->hash = hash; p->next = o->p; o->p = p; }
     wrt_unlock();
@@ -430,6 +430,8 @@ void wrt_put_f(WO *o, const char *key, float v) { wrt_put(o, key, 'f', &v, 4); }
 void wrt_put_d(WO *o, const char *key, double v) { wrt_put(o, key, 'd', &v, 8); }
 void wrt_put_s(WO *o, const char *key, HS v) { wrt_put(o, key, 's', &v, 4); }
 void wrt_put_o(WO *o, const char *key, void *v) { wrt_put(o, key, 'o', &v, 4); }
+int wrt_same(WO *o, const char *key, BYTE code, const void *v, int size)              /* it has this value already (numbers, structs, texts): nothing to be told about */
+{ WP *p; int r = 0; if (code == 'o') return 0; if ((p = wrt_prop(o, key)) == NULL || p->code != code) return 0; if (code == 's') return hs_same(p->v.s, *(const HS *)v); if (p->size == size) r = !memcmp(size > 16 ? p->v.p : (void *)&p->v, v, size); return r; }
 void wrt_put_own(WO *o, const char *key, WO *v) { void *p; if (!v) return; p = wo_def(v); wrt_put(o, key, 'o', &p, 4); wo_rel(v); }
 int wrt_get_i(WO *o, const char *key, int def) { WP *p = wrt_prop(o, key); return !p ? def : p->code == 'b' ? (int)*(BYTE *)p->v.d : p->code == 'h' ? (int)*(short *)p->v.d : p->code == 'f' ? (int)p->v.f : p->code == 'd' ? (int)p->v.g : (int)p->v.d[0]; }
 double wrt_get_d(WO *o, const char *key, double def) { WP *p = wrt_prop(o, key); return !p ? def : p->code == 'd' ? p->v.g : p->code == 'f' ? (double)p->v.f : (double)(int)p->v.d[0]; }
@@ -439,17 +441,17 @@ int wrt_get(WO *o, const char *key, void *v, int size) { WP *p = wrt_prop(o, key
 
 /* ---- events ------------------------------------------------------------------------------------------------- */
 static LONG g_token;
-static WE *next_of(WO *o, const char *ev, DWORD h, LONGLONG after)       /* the handler that was added next after that one, with a reference */
+static WE *next_of(WO *o, const char *ev, DWORD h, LONGLONG after, LONGLONG upto)       /* the handler that was added next after that one, with a reference */
 {
     WE *e, *b = NULL;
-    for (e = o->e; e; e = e->next) if (e->hash == h && e->id > after && (!b || e->id < b->id) && !strcmp(e->key, ev)) b = e;
+    for (e = o->e; e; e = e->next) if (e->hash == h && e->id > after && e->id <= upto && (!b || e->id < b->id) && !strcmp(e->key, ev)) b = e;
     return b;
 }
 void wrt_fire(WO *o, const char *ev, void *sender, void *args)
 {
-    DWORD h = wrt_hash(ev); LONGLONG at = 0; WE *e; IUnknown *u; HRESULT hr;
+    DWORD h = wrt_hash(ev); LONGLONG at = 0, upto = g_token; WE *e; IUnknown *u; HRESULT hr;          /* (one that is added meanwhile is not told this time) */
     for (;;) {
-        wrt_lock(); e = next_of(o, ev, h, at); u = NULL; if (e) { at = e->id; u = e->h; ADDREF(u); } wrt_unlock();
+        wrt_lock(); e = next_of(o, ev, h, at, upto); u = NULL; if (e) { at = e->id; u = e->h; ADDREF(u); } wrt_unlock();
         if (!u) break;
         hr = ((HRESULT (WINAPI *)(void *, void *, void *))VT(u)[3])(u, sender, args);
         if (FAILED(hr) && wrt_tracing) wrt_log("the handler of %s answered %08lX", ev, hr);
@@ -457,7 +459,7 @@ void wrt_fire(WO *o, const char *ev, void *sender, void *args)
     }
 }
 void wrt_fire_own(WO *o, const char *ev, void *args) { wrt_fire(o, ev, wo_def(o), args); }
-int wrt_has(WO *o, const char *ev) { DWORD h = wrt_hash(ev); int r; wrt_lock(); r = next_of(o, ev, h, 0) != NULL; wrt_unlock(); return r; }
+int wrt_has(WO *o, const char *ev) { DWORD h = wrt_hash(ev); int r; wrt_lock(); r = next_of(o, ev, h, 0, 0x7FFFFFFFL) != NULL; wrt_unlock(); return r; }
 static HRESULT ev_add(WO *o, const WTH *h, IUnknown *u, LONGLONG *token)
 {
     WE *e;
@@ -523,6 +525,7 @@ HRESULT wo_call(WF *f, int slot, const DWORD *args, DWORD nb)
     return (HRESULT)call_n(f->v[slot], b, nb + 4, &off);
 }
 int wm_args(const MME *m, const MIF *inst, int k, WT *t) { const BYTE *s = wm_sig + m->sig; int c = 0; for (; k >= 0; k--) if ((c = sig_next(&s, inst, t)) == 0) return 0; return c; }
+int wrt_is_tn(const WT *t) { return t->code == 'v' && t->size == 8 && !strcmp(NM(wm_ty[t->type].name), "Windows.UI.Xaml.Interop.TypeName"); }          /* a struct with a text in it: the text is kept and given as one's own */
 static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
 {
     WO *o = ((WF *)a[0])->o; WT t; int c; const BYTE *s = wm_sig + h->m->sig; WP *p; char b[160];
@@ -531,7 +534,7 @@ static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
     if (h->op == 'r') return ev_del(o, h, *(LONGLONG *)(a + 1));
     if (h->op == 'p' && o->bag) {
         c = sig_next(&s, h->inst, &t);
-        if (c && c < 0x80 && c != 'a') { put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg) o->chg(o, h->key); return S_OK; }
+        if (c && c < 0x80 && c != 'a') { int same = o->chg && wrt_same(o, h->key, t.code, a + 1, t.size); if (wrt_is_tn(&t)) { DWORD q[2]; HS was = (p = prop(o, h->key, h->hash)) != NULL && p->size == 8 ? (HS)p->v.d[0] : NULL; q[0] = (DWORD)hs_dup((HS)a[1]); q[1] = a[2]; put(o, h->key, h->hash, 'v', q, 8); hs_del(was); if (o->chg && !same) o->chg(o, h->key); return S_OK; } put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg && !same) o->chg(o, h->key); return S_OK; }
     }
     if (h->op == 'g') {
         p = prop(o, h->key, h->hash); c = sig_next(&s, h->inst, &t);
@@ -541,6 +544,7 @@ static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
             if (!p) { memset((void *)a[1], 0, t.size); wsprintfA(b, "%.60s.%.60s", NM(h->i->name), NM(h->m->name)); wrt_once("never set, given as nothing:", b); return S_OK; }
             if (t.code == 's') { *(HS *)a[1] = hs_dup(p->v.s); return S_OK; }
             if (t.code == 'o') { if ((*(IUnknown **)a[1] = p->v.u) != NULL) ADDREF(p->v.u); return S_OK; }
+            if (wrt_is_tn(&t)) { ((DWORD *)a[1])[0] = (DWORD)hs_dup((HS)p->v.d[0]); ((DWORD *)a[1])[1] = p->v.d[1]; return S_OK; }
             if (t.size == 1) { *(BYTE *)a[1] = (BYTE)wrt_get_i(o, h->key, 0); return S_OK; }
             if (t.code == 'd') { *(double *)a[1] = wrt_get_d(o, h->key, 0); return S_OK; }
             if (t.code == 'f') { *(float *)a[1] = (float)wrt_get_d(o, h->key, 0); return S_OK; }

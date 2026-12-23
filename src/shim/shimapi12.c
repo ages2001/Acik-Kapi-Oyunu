@@ -1076,17 +1076,17 @@ REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
         return a;
     }
 }
-ULONG_PTR rexsh_class_proc(ULONG_PTR p, int uni);     /* shimapi94.c */
+void rexsh_class_told(void *wc, int uni);              /* shimapi80.c */
 LPCWSTR rexsh_class_name_w(LPCWSTR cls, WCHAR *b);   /* shimapi80.c: a class atom's name (NT 3.x) */
 REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls0, BYTE *wc)
 {
     WCHAR cb[256]; LPCWSTR cls = rexsh_class_name_w(cls0, cb);
     typedef BOOL (WINAPI *P)(HINSTANCE, LPCWSTR, BYTE *);
     P n = (P)U32("GetClassInfoExW");
-    if (n) { BOOL r = n(hi, cls, wc); if (r && wc) ((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc, 1); return r; }
+    if (n) { BOOL r = n(hi, cls, wc); if (r && wc) rexsh_class_told(wc + sizeof(UINT), 1); return r; }
     if (!wc) return FALSE;
     if (!GetClassInfoW(hi, cls, (WNDCLASSW *)(wc + sizeof(UINT)))) return FALSE;
-    ((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)((WNDCLASSW *)(wc + sizeof(UINT)))->lpfnWndProc, 1);
+    rexsh_class_told(wc + sizeof(UINT), 1);
     if (cls != cls0) ((WNDCLASSW *)(wc + sizeof(UINT)))->lpszClassName = cls0;
     *(UINT *)wc = sizeof(UINT) + sizeof(WNDCLASSW) + sizeof(HICON);
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSW)) = NULL;
@@ -1716,20 +1716,29 @@ REXAPI BOOL WINAPI rex_GetCharWidthInfo(HDC dc, LPVOID info)
 }
 /* GetGlyphIndices, GetCharWidthI, GetCharABCWidthsI: shimapi18.c */
 /* AddFontMemResourceEx: shimapi27.c */
-/* EnumFontFamiliesExW over EnumFontFamiliesW: the Ex structures only add
- * the script name / font signature, filled with blanks */
+/* EnumFontFamiliesExW over EnumFontFamiliesW: the Ex structures add the
+ * script's name and the font's signature, and a font is told once for each of
+ * its scripts (shimapi336.c) */
 typedef int (CALLBACK *RX12_FEW)(const LOGFONTW *, const TEXTMETRICW *, DWORD, LPARAM);
 typedef struct { RX12_FEW fn; LPARAM lp; BYTE charset; } RX12_FE;
+int rexsh_font_script(const LOGFONTW *lf, int tt, int *k, BYTE *cs, const char **name, DWORD *sig);
 static int CALLBACK fe12(const LOGFONTW *lf, const TEXTMETRICW *tm, DWORD type, LPARAM p)
 {
     RX12_FE *c = (RX12_FE *)p;
     BYTE elf[sizeof(LOGFONTW) + 64 * 2 + 32 * 2 + 32 * 2];     /* ENUMLOGFONTEXW */
     BYTE ntm[sizeof(TEXTMETRICW) + 16 + 24 + 8];                /* NEWTEXTMETRICEXW */
-    if (c->charset != DEFAULT_CHARSET && lf->lfCharSet != c->charset) return 1;
-    memset(elf, 0, sizeof elf); memset(ntm, 0, sizeof ntm);
-    memcpy(elf, lf, sizeof(LOGFONTW) + 64 * 2 + 32 * 2);       /* ENUMLOGFONTW part */
-    memcpy(ntm, tm, sizeof(TEXTMETRICW) + 16);                 /* NEWTEXTMETRICW part */
-    return c->fn((const LOGFONTW *)elf, (const TEXTMETRICW *)ntm, type, c->lp);
+    int k = 0, i, r = 1; BYTE cs; const char *name; DWORD sig[6]; WCHAR *s = (WCHAR *)(elf + sizeof(LOGFONTW) + 64 * 2 + 32 * 2);
+    while (r && rexsh_font_script(lf, (type & TRUETYPE_FONTTYPE) != 0, &k, &cs, &name, sig)) {
+        if (c->charset != DEFAULT_CHARSET && cs != c->charset) continue;
+        memset(elf, 0, sizeof elf); memset(ntm, 0, sizeof ntm);
+        memcpy(elf, lf, sizeof(LOGFONTW) + 64 * 2 + 32 * 2);       /* ENUMLOGFONTW part */
+        memcpy(ntm, tm, sizeof(TEXTMETRICW) + 16);                 /* NEWTEXTMETRICW part */
+        ((LOGFONTW *)elf)->lfCharSet = cs; ((TEXTMETRICW *)ntm)->tmCharSet = cs;
+        for (i = 0; name[i] && i < 31; i++) s[i] = (WCHAR)name[i];
+        memcpy(ntm + sizeof(TEXTMETRICW) + 16, sig, sizeof sig);
+        r = c->fn((const LOGFONTW *)elf, (const TEXTMETRICW *)ntm, type, c->lp);
+    }
+    return r;
 }
 REXAPI int WINAPI rex_EnumFontFamiliesExW(HDC dc, LOGFONTW *lf, RX12_FEW fn, LPARAM lp, DWORD fl)
 {

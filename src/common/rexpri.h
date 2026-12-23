@@ -194,4 +194,39 @@ static int rexp_text(const REXPRIV *v, WCHAR *w, int cw)
     w[n] = 0;
     return n;
 }
+#ifdef REXPRI_UNDER
+static int rexp_mapname(const REXPRI *p, char *b, int cb)          /* the name of its map: the package it was made for */
+{
+    DWORD i, o, len, un, nn, k; char id[16]; b[0] = 0; if (!p->b) return 0;
+    for (i = 0; i < RP2(24); i++) if ((o = rexp_sec(p, i, id, &len)) != 0 && !memcmp(id, "[mrm_hschema", 12)) { un = RP2(o + 2); nn = RP2(o + 4); if (id[12] == 'e') o += 16; o += 28 + un * 2; for (k = 0; k < nn && (int)k < cb - 1; k++) b[k] = (char)RP2(o + k * 2); b[k] = 0; return b[0] != 0; }
+    return 0;
+}
+/* what stands below a name, one after the other: "Resources/okButton" gives "Content", "[using:...]ToolTipService/ToolTip" ...; at: 0 to begin with, then what it has given; 0: no more */
+static DWORD rexp_under(const REXPRI *p, const WCHAR *path, DWORD at, char *rest, int cr)
+{
+    DWORD i, o, len, sec = at >> 20, from = at & 0xFFFFF; char id[16];
+    if (!p->b) return 0;
+    for (i = sec; i < RP2(24) && i < 0xFFF; i++, from = 0) {
+        DWORD n, ns, ni, uni, asc, t, k, q, un, nn, hx = 0, end; int L;
+        if ((o = rexp_sec(p, i, id, &len)) == 0 || memcmp(id, "[mrm_hschema", 12)) continue;
+        end = o + len; un = RP2(o + 2); nn = RP2(o + 4); if (id[12] == 'e') { hx = !memcmp(p->b + o + 8, "[def_hnamesx]", 13); o += 16; }
+        o += 8 + 20 + (un + nn) * 2 + 2; if (o + 28 > end) continue;
+        n = RP4(o + 4); ns = RP4(o + 8); ni = RP4(o + 12); uni = RP4(o + 16); t = o + (hx ? 28 : 24);
+        if (n > 0x40000UL || ns > n || ni > n || t + n * 12 + ns * 8 + ni * 2 > end) continue;
+        asc = t + n * 12 + ns * 8 + ni * 2; { DWORD u = asc; asc = u + uni * 2; uni = u; }
+        for (L = 0; path[L]; L++) ;
+        for (k = from; k < n; k++) {
+            WCHAR b[300]; int w = 299, depth, ok = 1; const BYTE *e = p->b + t + k * 12; if (e[7] & 0x10) continue; b[w] = 0;
+            for (q = k, depth = 0; depth < 40; depth++) {
+                const BYTE *f = p->b + t + q * 12; DWORD a = *(const WORD *)(f + 8) | (DWORD)(f[7] & 15) << 16, up = *(const WORD *)f; int as = (f[7] & 0x20) != 0, m, c; if (up >= n) { ok = 0; break; } if (up == q || !*(const WORD *)(f + 2)) break;
+                o = (as ? asc : uni) + (as ? a : a * 2); for (m = 0; (c = as ? (o + m < p->n ? p->b[o + m] : 0) : (int)RP2(o + m * 2)) != 0; m++) ; if (w - m - 1 < 0) { ok = 0; break; }
+                if (w != 299) b[--w] = '/'; while (m > 0) { m--; b[--w] = (WCHAR)(as ? p->b[o + m] : RP2(o + m * 2)); } q = up;
+            }
+            if (!ok) continue; for (q = 0; q < (DWORD)L && rexp_low(b[w + q]) == rexp_low(path[q]); q++) ; if (q < (DWORD)L || b[w + L] != '/') continue;
+            for (q = 0; q < (DWORD)cr - 1 && b[w + L + 1 + q]; q++) rest[q] = (char)b[w + L + 1 + q]; rest[q] = 0; return i << 20 | (k + 1);
+        }
+    }
+    return 0;
+}
+#endif
 #endif

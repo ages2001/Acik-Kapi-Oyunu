@@ -2865,6 +2865,51 @@ static const char *inuse_of(const char *name, char *out)
     rexc_trace("the prepared copy of a file that is open", out, 0, 0);
     return out;
 }
+/* A DLL of RetroExtender's runtime (OLE32, RPCRT4, SHLWAPI, ...) lies beside
+ * each program that needs it, where Windows has one in its system folder.  In
+ * a process that begins in one folder and goes on in another - a program of
+ * Visual C# 2008 being debugged finds the IDE's copy through PATH, the .NET
+ * runtime loads the one beside itself - there were two, and COM in one knew
+ * nothing of the apartments of the other.  The one that is loaded is meant.
+ * PATH: a file; the answer is the loaded one's file, NULL: none. */
+static int rt_name(const char *b)
+{
+    static char seen[64][16]; static signed char is[64]; static int n; char d[MAX_PATH], v[40]; int k, i;
+    if (lstrlenA(b) > 15) return 0;
+    for (i = 0; i < n; i++) if (!lstrcmpiA(seen[i], b)) return is[i];
+    k = (int)GetEnvironmentVariableA("REX_LDR", d, MAX_PATH - 40); i = 0;
+    if (k > 0 && k < MAX_PATH - 40) {
+        while (k > 0 && d[k - 1] != '\\') k--;
+        lstrcpyA(d + k, "ROSRT\\"); lstrcpyA(d + k + 6, b);
+        i = GetFileAttributesA(d) != 0xFFFFFFFFUL;
+        if (!i && (b[0] == 'R' || b[0] == 'r') && (b[1] == 'X' || b[1] == 'x')) {      /* RXCOMCTL.DLL, RXRPCRT4.DLL: where the system has one of the name */
+            static const char *const f[] = { "COMCTL32.DLL", "RPCRT4.DLL", "OLE32.DLL", "OLEAUT32.DLL", "SHLWAPI.DLL", "MSVFW32.DLL", "OPENGL32.DLL", "GLU32.DLL", "AVIFIL32.DLL", "MSACM32.DLL", "MSVCRT.DLL", "RICHED20.DLL", "RICHED32.DLL", "IMAGEHLP.DLL", "OLEPRO32.DLL" };
+            const char *c = b + 2; int j, l = 0;
+            while (c[l] && c[l] != '.') l++;
+            for (j = 0; j < (int)(sizeof f / sizeof f[0]) && !i; j++) i = l > 2 && !rexl_strnicmp(c, f[j], l);
+        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0; }
+    }
+    if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
+    return i;
+}
+static const char *loaded_twin(const char *path, char *out)
+{
+    const char *b = rex_basename(path); HMODULE m; HANDLE h; BYTE d[1024]; DWORD got = 0, e = GetLastError(), k; const char *res = NULL;
+    if (!has_dir_a(path) || (m = GetModuleHandleA(b)) == NULL || !rt_name(b)) { SetLastError(e); return NULL; }
+    k = GetModuleFileNameA(m, out, MAX_PATH);
+    if (k && k < MAX_PATH && lstrcmpiA(out, path)) {
+        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C);
+            if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4) &&
+                *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28)) res = out;          /* TimeDateStamp, SizeOfCode */
+            CloseHandle(h);
+        }
+        if (res) rexc_trace("RetroExtender's own, loaded already from another folder", out, 0, 0);
+    }
+    SetLastError(e);
+    return res;
+}
 /* the program file a CreateProcess call will run: lpApplicationName, else
  * the first token of the command line, searched as CreateProcess does */
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
@@ -3543,6 +3588,7 @@ static HMODULE rt_dll(const char *base)
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL) { if (GetFileAttributesA(al) == 0xFFFFFFFFUL) return NULL; lstrcpyA(own, al); }
     }
+    { char tb[MAX_PATH]; if (loaded_twin(own, tb)) lstrcpyA(own, tb); }
     alt_path(own); pre.n = 0; pre_deps(own, &pre, 0);
     m = LoadLibraryExA(own, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);
     if (!m) m = LoadLibraryA(own);
@@ -3569,11 +3615,20 @@ static HMODULE net_rt(const char *name, DWORD f)
 {
     static int net; char base[40], sd[MAX_PATH], ini[MAX_PATH], v[8]; int n, k;
     if (!name || (f & 0x62)) return NULL;
+    k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);                    /* ("C:\WINNT\SYSTEM32\opengl32.dll" means the system's as well) */
+    if (k > 0 && k < MAX_PATH - 40 && !rexl_strnicmp(name, sd, k) && name[k] == '\\' && !rexl_strnicmp(name + k + 1, "opengl32", 8)) name += k + 1;
     for (n = 0; name[n]; n++) if (n >= 32 || name[n] == '\\' || name[n] == '/' || name[n] == ':') return NULL;
-    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     lstrcpyA(base, name);
     for (k = 0; base[k] && base[k] != '.'; k++) ;
     if (!base[k]) lstrcpyA(base + k, ".DLL");
+    if (rexl_soft_gl(base)) {                                          /* OpenGL of Windows NT 3.x (rexlegacy.h); one that is loaded, or lies beside the program, stays */
+        if (GetModuleHandleA(base)) return NULL;
+        n = (int)GetModuleFileNameA(NULL, sd, MAX_PATH - 40);
+        while (n > 0 && sd[n - 1] != '\\') n--;
+        lstrcpyA(sd + n, base);
+        return GetFileAttributesA(sd) != 0xFFFFFFFFUL ? NULL : rt_dll(base);
+    }
+    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);
     if (k <= 0 || k >= MAX_PATH - 40) return NULL;
     sd[k] = '\\'; lstrcpyA(sd + k + 1, base);
@@ -3979,6 +4034,19 @@ static void pre_deps(const char *file, PRE *p, int depth)
     CloseHandle(f);
     SetLastError(e);
 }
+/* does RetroExtender's OPENGL32.DLL lie beside FILE, a DLL loaded by its path?
+ * It has the name of one a display driver may have put into NT 3.1's system
+ * folder, which comes first: the load does not fail, it gets the wrong one
+ * (measured: Minecraft 1.8.9's lwjgl.dll). */
+static int gl_beside(const char *file)
+{
+    char d[MAX_PATH]; int k = file ? lstrlenA(file) : 0; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || k < 4 || k >= MAX_PATH - 14 || file[1] != ':' || !rexl_soft_gl("OPENGL32.DLL") || GetModuleHandleA("OPENGL32.DLL")) return 0;
+    lstrcpyA(d, file);
+    while (k > 0 && d[k - 1] != '\\') k--;
+    lstrcpyA(d + k, "OPENGL32.DLL");
+    return GetFileAttributesA(d) != 0xFFFFFFFFUL && lstrcmpiA(d, file);
+}
 static void pre_free(PRE *p) { DWORD e = GetLastError(); while (p->n > 0) FreeLibrary(p->h[--p->n]); SetLastError(e); }
 /* A DLL loaded by its path without LOAD_WITH_ALTERED_SEARCH_PATH: Windows
  * looks for the DLLs it imports in the program's folder and the system's.
@@ -4262,7 +4330,9 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
+        { char tb[MAX_PATH]; if (name && !(f & 0x62) && loaded_twin(name, tb)) { lstrcpyA(nbuf, tb); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
+        else if (!(f & 0x62) && gl_beside(name)) pre_deps(name, &pre, 0);
         r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3);
@@ -4564,11 +4634,22 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 if (!(f & 0x62) && (u = inuse_of(a8, ub)) != NULL) { for (k = 0; u[k]; k++) nbuf[k] = (WCHAR)(BYTE)u[k]; nbuf[k] = 0; name = nbuf; }
             }
         }
+        if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH], tb[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && loaded_twin(a8, tb)) { for (k = 0; tb[k]; k++) nbuf[k] = (WCHAR)(BYTE)tb[k]; nbuf[k] = 0; name = nbuf; }
+        }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_w(name)) {
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
+        } else if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && gl_beside(a8)) pre_deps(a8, &pre, 0);
         }
         r = try_w(real, name, h, f2);
         if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3);
@@ -4927,7 +5008,14 @@ HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_ST
     stack_res(&st, &fl);
     /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
     if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
-    return real(sa, st, fn, p, fl, id ? id : &tid);
+    {   /* what is kept for the thread (FlsAlloc) goes to its callbacks before the loader hears of its end (shimapi208.c) */
+        static LPTHREAD_START_ROUTINE (WINAPI *w)(LPTHREAD_START_ROUTINE, LPVOID *); static int tried; LPVOID was = p; HANDLE t; DWORD e;
+        if (!tried) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); if (m && p_GetProcAddress) w = (LPTHREAD_START_ROUTINE (WINAPI *)(LPTHREAD_START_ROUTINE, LPVOID *))p_GetProcAddress(m, "RexThreadWrap"); tried = m != NULL; }
+        if (w) fn = w(fn, &p);
+        t = real(sa, st, fn, p, fl, id ? id : &tid);
+        if (!t && p != was) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, p); SetLastError(e); }
+        return t;
+    }
 }
 HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
 {
@@ -5392,12 +5480,14 @@ static void ml_button(HWND w, DWORD st, const void *cls, int wide)
  * (shimapi94.c) and gives static controls what Windows 95's have (RexCtlFix,
  * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names), and the
  * texts it and its title bars cannot show are written with others */
-static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide)
+static int is_class(const void *cls, BOOL wide, const char *b);
+static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide, const void *cls)
 {
     typedef BOOL (WINAPI *P)(HWND, HINSTANCE, const void *, BOOL);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION)) return;
+    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit")))) return;      /* (later ones: shimapi337.c, 338.c) */
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -5426,6 +5516,14 @@ static int is_class(const void *cls, BOOL wide, const char *b)        /* b: smal
     for (i = 0; b[i]; i++) if (((wide ? ((const WCHAR *)cls)[i] : ((const char *)cls)[i]) | 0x20) != b[i]) return 0;
     return wide ? !((const WCHAR *)cls)[i] : !((const char *)cls)[i];
 }
+/* a centred or right-aligned edit field of one line is one of several lines before Windows 98 / 2000 (REXSHIM, shimapi338.c) */
+static DWORD align_style(DWORD st, const void *cls, BOOL wide)
+{
+    DWORD v = GetVersion();
+    if (!(st & 3) || (st & (ES_MULTILINE | ES_PASSWORD)) || !(st & WS_CHILD) || !is_class(cls, wide, "edit")) return st;
+    if (v & 0x80000000UL ? LOBYTE(LOWORD(v)) != 4 || HIBYTE(LOWORD(v)) != 0 : LOBYTE(LOWORD(v)) >= 5) return st;
+    return st | ES_MULTILINE | 0x8000;
+}
 static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
 {
     DWORD v = GetVersion();
@@ -5445,6 +5543,7 @@ static void edge_note(HWND w, DWORD ex)
 {
     DWORD v = GetVersion();
     if (!w || !(ex & 0x00020200UL) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || !IsWindow(w)) return;
+    if (RemovePropA(w, "RexEdgeOwn")) return;                                 /* (the window has changed them itself in the meantime) */
     SetPropA(w, "RexEdge", (HANDLE)(ULONG_PTR)(ex & 0x00020200UL));
 }
 /* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
@@ -5669,12 +5768,12 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE);
+        st = align_style(bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE), cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return winlog(r, cls, 1, asked, inst);
         }
     }
@@ -5694,11 +5793,11 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE);
+        st = align_style(bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE), cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return winlog(r, cls, 0, asked, inst);
         }
     }

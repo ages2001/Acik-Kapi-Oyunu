@@ -742,6 +742,18 @@ static u32 emit_entry(BLOB *bl, u32 secVA, u32 copy, u32 target)
     return at;
 }
 
+/* Newer compilers put the security cookie into .rdata: Windows 8 and later set it
+ * while the image is made, older systems leave it to the program's own start code,
+ * which writes to it like to any other variable.  Its section becomes writable. */
+static void cookie_open(PEV *v)
+{
+    u32 off = v->is64 ? 88 : 60, sz = v->is64 ? 8 : 4, rva; long o; int i; u8 *b;
+    if (v->nrva <= 10 || !v->dd[10].VirtualAddress || (o = pe_peek(v, v->dd[10].VirtualAddress, off + sz)) < 0) return;
+    b = v->base + o; if (*(u32 *)b < off + sz) return;
+    if (v->is64) { u32 lo = *(u32 *)(b + off), hi = *(u32 *)(b + off + 4), bl = *(u32 *)(v->opt + 24), bh = *(u32 *)(v->opt + 28); if (!lo && !hi) return; rva = lo - bl; if (hi - bh - (lo < bl)) return; }
+    else { if (!*(u32 *)(b + off)) return; rva = *(u32 *)(b + off) - *(u32 *)(v->opt + 28); }
+    for (i = 0; i < v->nsec; i++) if (rva >= v->sec[i].VirtualAddress && rva - v->sec[i].VirtualAddress < (v->sec[i].VirtualSize ? v->sec[i].VirtualSize : v->sec[i].SizeOfRawData)) { v->sec[i].Characteristics |= SCN_WRITE; return; }
+}
 /* The common language runtime refuses an image with a section marked as code
  * and writable at once (PEDecoder::CheckNTHeaders; System.Data.dll of .NET
  * 2.0 on NT 3.1: "DLL initialization routine failed").  Made writable for
@@ -805,6 +817,42 @@ static void split_writable(PEV *v, int q, u32 lo, u32 hi)
     v->headers_end += (u32)(n - 1) * sizeof(SECH);
 }
 
+/* The same for a .NET assembly with machine code (C++/CLI).  The common
+ * language runtime takes it only when its metadata lies within one section and
+ * its CLR header in one that is not writable (PEDecoder::CheckCorHeader;
+ * System.Transactions.dll, CustomMarshalers.dll: "DLL initialization routine
+ * failed", 0x8007045A) - the section with the import address table, for most.
+ * So its sections stay as they are: every import address is bound in REX's own
+ * section, and this routine, run in the copy routine's place, opens the pages
+ * with VirtualProtect (bound at vp; the old protection goes to spare) before
+ * it goes on to the copy. */
+static u32 emit_open(BLOB *bl, u32 secVA, const u32 (*rg)[2], int nrg, u32 vp, u32 flag, u32 spare, u32 copy)
+{
+    u8 c[300]; int k = 0, i, jne_at; u32 at = secVA + bl->len, l1; long rel;
+    c[k++] = 0x60;                                                    /* pushad          */
+    c[k++] = 0xE8; c[k++] = 0; c[k++] = 0; c[k++] = 0; c[k++] = 0;    /* call $+5        */
+    l1 = at + (u32)k;
+    c[k++] = 0x5B;                                                    /* pop ebx         */
+    c[k++] = 0x81; c[k++] = 0xEB; memcpy(c + k, &l1, 4); k += 4;      /* sub ebx, L1     */
+    c[k++] = 0x83; c[k++] = 0xBB; memcpy(c + k, &flag, 4); k += 4; c[k++] = 0;   /* cmp [ebx+flag],0 */
+    c[k++] = 0x0F; c[k++] = 0x85; jne_at = k; k += 4;                 /* jne done        */
+    for (i = 0; i < nrg; i++) {
+        c[k++] = 0x8D; c[k++] = 0x83; memcpy(c + k, &spare, 4); k += 4;      /* lea eax,[ebx+spare] */
+        c[k++] = 0x50;                                                /* push eax        */
+        c[k++] = 0x6A; c[k++] = 0x40;                                 /* push PAGE_EXECUTE_READWRITE */
+        c[k++] = 0x68; memcpy(c + k, &rg[i][1], 4); k += 4;           /* push length     */
+        c[k++] = 0x8D; c[k++] = 0x83; memcpy(c + k, &rg[i][0], 4); k += 4;   /* lea eax,[ebx+rva] */
+        c[k++] = 0x50;                                                /* push eax        */
+        c[k++] = 0xFF; c[k++] = 0x93; memcpy(c + k, &vp, 4); k += 4;  /* call [ebx+vp]   */
+    }
+    rel = (long)k - (long)(jne_at + 4);
+    memcpy(c + jne_at, &rel, 4);
+    c[k++] = 0x61;                                                    /* done: popad     */
+    rel = (long)copy - (long)(at + (u32)k + 5);
+    c[k++] = 0xE9; memcpy(c + k, &rel, 4); k += 4;                    /* jmp copy        */
+    blob_put(bl, c, (u32)k);
+    return at;
+}
 static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 rva_k32, u32 rva_ph,
                         REXSTOLEN *st, int ns, const int *dfirst, const int *dlast,
                         const short *rento, const u32 *rva_ren,
@@ -817,6 +865,8 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     IMPD *nd; int nnd = 0, i, g, s, nmap = 0, total = 0, z;
     IATMAP *map; u32 *raws; u32 ftlo = 0xFFFFFFFFu, fthi = 0, tab, copy, ep, ib, ztab, nz = 0, flag, keep;
     unsigned char premerged[16];
+    int cor = v->nrva > 14 && v->dd[14].VirtualAddress != 0, nrg = 0, vpmap = -1; u32 rg[8][2], vpname = 0;      /* emit_open */
+    if (cor) { blob_align(bl, 4); vpname = secVA + bl->len; blob_put(bl, "\0\0VirtualProtect", 17); blob_align(bl, 4); }
     for (i = 0; i < ndesc; i++) {
         u32 nr = desc[i].OriginalFirstThunk ? desc[i].OriginalFirstThunk : desc[i].FirstThunk;
         long no = rva2off(v, nr); int k;
@@ -877,7 +927,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             int j, dup = 0;
             if (done[i] || allstolen[i]) continue;
             for (j = i + 1; j < ndesc; j++) if (!allstolen[j] && ieq(fname[i], fname[j])) dup = 1;
-            if (!dup) {                                  /* unique: kept in place */
+            if (!dup && !cor) {                          /* unique: kept in place */
                 nd[nnd] = desc[i];
                 nd[nnd].Name = fnrva[i];
                 nd[nnd].TimeDateStamp = 0; nd[nnd].ForwarderChain = 0;
@@ -903,6 +953,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
                         raws[cnt++] = raw; map[nmap++].oldslot = slot;
                     }
                 }
+                if (cnt && cor && vpmap < 0 && ieq(fname[i], "KERNEL32.DLL")) { vpmap = nmap; raws[cnt++] = vpname; map[nmap++].oldslot = 0; }
                 if (cnt) NEWARRAYS(cnt, fnrva[i]);
             }
         }
@@ -946,6 +997,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             }
             if (cnt) NEWARRAYS(cnt, rva_dll[g]);
         }
+        if (cor && vpmap < 0) { int nmap0 = nmap; vpmap = nmap; raws[0] = vpname; map[nmap++].oldslot = 0; NEWARRAYS(1, rva_k32); }
         free(fname); free(fnrva); free(done);
     }
 #undef NEWARRAYS
@@ -962,7 +1014,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     /* copy table + stubs */
     blob_align(bl, 4);
     tab = secVA + bl->len;
-    for (z = 0; z < nmap; z++) { blob_put(bl, &map[z].oldslot, 4); blob_put(bl, &map[z].newslot, 4); }
+    for (z = 0, i = 0; z < nmap; z++) if (map[z].oldslot) { blob_put(bl, &map[z].oldslot, 4); blob_put(bl, &map[z].newslot, 4); i++; }
     /* uninitialised section tails, the once-flag and a spare slot */
     ztab = secVA + bl->len;
     for (z = 0; z < v->nsec; z++) {
@@ -974,18 +1026,29 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             u32 r = v->sec[z].VirtualAddress + rs, l = vs - rs; blob_put(bl, &r, 4); blob_put(bl, &l, 4); nz++;
             /* the routine writes there: a read-only section (.rdata with a
              * short raw size - UltraISO's) must let it */
-            v->sec[z].Characteristics |= SCN_WRITE;
+            if (!cor) v->sec[z].Characteristics |= SCN_WRITE;
+            else if (!(v->sec[z].Characteristics & SCN_WRITE) && nrg < 4) { rg[nrg][0] = r; rg[nrg++][1] = l; }
         }
     }
     flag = secVA + bl->len;
-    { u32 zz[2] = { 0, 0 }; blob_put(bl, zz, 8); }
+    { u32 zz[3] = { 0, 0, 0 }; blob_put(bl, zz, 12); }
     keep = flag + 4;
     if (v->nrva > 9 && v->dd[9].VirtualAddress) {          /* the TLS index slot */
         long to = rva2off(v, v->dd[9].VirtualAddress);
         if (to >= 0 && *(u32 *)(v->base + to + 8)) keep = *(u32 *)(v->base + to + 8) - *(u32 *)(v->opt + 28);
     }
     blob_align(bl, 16);
-    copy = emit_copy(bl, secVA, tab, (u32)nmap, ztab, nz, flag, keep);
+    copy = emit_copy(bl, secVA, tab, (u32)i, ztab, nz, flag, keep);
+    if (cor) {
+        for (z = 0; z < v->nsec && nrg < 8; z++) {
+            u32 va = v->sec[z].VirtualAddress, sz = v->sec[z].VirtualSize ? v->sec[z].VirtualSize : v->sec[z].SizeOfRawData, lo = 0xFFFFFFFFu, hi = 0;
+            if (v->sec[z].Characteristics & SCN_WRITE) continue;
+            for (i = 0; i < nmap; i++)
+                if (map[i].oldslot >= va && map[i].oldslot < va + sz) { if (map[i].oldslot < lo) lo = map[i].oldslot; if (map[i].oldslot + 4 > hi) hi = map[i].oldslot + 4; }
+            if (lo < hi) { rg[nrg][0] = lo; rg[nrg++][1] = hi - lo; }
+        }
+        if (nrg) { blob_align(bl, 16); copy = emit_open(bl, secVA, (const u32 (*)[2])rg, nrg, map[vpmap].newslot, flag, flag + 8, copy); }
+    }
     /* where it is, for REXCORE (early_imports): the DLL may be used before its own start code runs.  In the reserved
      * words of the old header; a program whose new header begins there keeps them. */
     if (*(u32 *)(v->base + 0x3C) >= 0x40) { *(u32 *)(v->base + 0x28) = 0x50435852UL; *(u32 *)(v->base + 0x2C) = copy; *(u32 *)(v->base + 0x30) = flag; }
@@ -1007,7 +1070,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     }
     /* the original IAT slots are written at run time: their pages become
      * writable (split_writable - the rest of a read-only section stays so) */
-    {
+    if (!cor) {
         int q;
         for (q = v->nsec - 1; q >= 0; q--) {
             u32 va = v->sec[q].VirtualAddress, sz = v->sec[q].VirtualSize ? v->sec[q].VirtualSize : v->sec[q].SizeOfRawData;
@@ -1595,6 +1658,7 @@ place:
             memcpy((u8 *)(v.sec + v.nsec), &ns2, sizeof ns2);
         }
         v.fh->NumberOfSections = (u16)(v.nsec + 1);
+        cookie_open(&v);
         cor_sections(&v, v.nsec + 1);
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;

@@ -74,6 +74,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
     /* the performance counter goes back now and then (shimapi197.c) */
     { "QueryPerformanceCounter", FX_OLDNT },
+    /* Windows 8's: an older Windows that has it is Wine, whose one gives the program's hook an address without its base (shimapi421.c) */
+    { "ResolveDelayLoadedAPI", FX_ALLNT }, { "DelayLoadFailureHook", FX_OLDNT },
+    /* callbacks of FlsAlloc before the lock of the loader (shimapi208.c) */
+    { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
@@ -91,7 +95,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* flags of common controls 6 (shimapi11.c) */
     { "ImageList_Create", FX_9X | FX_NT4 | FX_W2K | FX_XP },
     /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */
-    { "GetDlgItem", FX_9X },
+    { "GetDlgItem", FX_9X | FX_NT3 },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* no MWMO_INPUTAVAILABLE (shimapi217.c) */
@@ -131,6 +135,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetPrinterW", FX_NT3 }, { "GetPrinterA", FX_NT3 }, { "GetPrinterDriverW", FX_NT3 }, { "GetPrinterDriverA", FX_NT3 },
     { "GetPrinterDriverDirectoryW", FX_NT3 }, { "GetPrinterDriverDirectoryA", FX_NT3 }, { "GetPrintProcessorDirectoryW", FX_NT3 }, { "GetPrintProcessorDirectoryA", FX_NT3 },
     /* a dialog's frame, asked for by its style only (shimapi284.c) */
+    /* WH_KEYBOARD_LL and WH_MOUSE_LL (shimapi407.c) */
+    { "SetWindowsHookExA", FX_OLDNT | FX_9X }, { "SetWindowsHookExW", FX_OLDNT | FX_9X }, { "UnhookWindowsHookEx", FX_OLDNT | FX_9X }, { "CallNextHookEx", FX_OLDNT | FX_9X },
     { "DragDetect", FX_NT3 },                               /* shimapi406.c: it stopped the whole system's input */
     { "AdjustWindowRect", FX_NT3 }, { "AdjustWindowRectEx", FX_NT3 },
     /* a clock that cannot tick every millisecond (shimapi340.c) */
@@ -160,6 +166,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the window procedure of a class without REX's thunk (shimapi80.c) */
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
+    /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
+    { "ChoosePixelFormat", FX_NT31 }, { "DescribePixelFormat", FX_NT31 }, { "GetPixelFormat", FX_NT31 }, { "SetPixelFormat", FX_NT31 }, { "SwapBuffers", FX_NT31 },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };

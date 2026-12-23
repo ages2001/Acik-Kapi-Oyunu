@@ -41,6 +41,12 @@ typedef struct { HDC dc; COLORREF bc, pc; HBRUSH b; HPEN p; } DC81;
 static DC81 g_dc81[128]; static int g_ndc81, g_next81;
 static CRITICAL_SECTION g_cs81; static long volatile g_csinit81;
 
+/* DeleteObject on a stock object or a system colour's brush does nothing and
+ * succeeds.  MFC's font objects delete what was attached to them: the boxes
+ * of WordPad's format bar lost DEFAULT_GUI_FONT and showed the System font
+ * (NT 3.1).  Asked by rex_DeleteObject (shimapi17.c). */
+int rexsh_sysbrush_is(HGDIOBJ o);                       /* shimapi11.c */
+int rexsh_is_stock(HGDIOBJ o) { return o && (o == (HGDIOBJ)g_guifont81 || o == (HGDIOBJ)g_dcb81 || o == (HGDIOBJ)g_dcp81 || rexsh_sysbrush_is(o)); }
 static void lock81(void)
 {
     if (rexl_cas(&g_csinit81, 1, 0) == 0) { InitializeCriticalSection(&g_cs81); g_csinit81 = 2; }
@@ -184,7 +190,7 @@ REXAPI COLORREF WINAPI rex_GetDCPenColor(HDC dc)   { return getcol81(dc, 0); }
 
 int rexsh_stock_override(const char *name)
 {
-    if (!rexl_ncmp(name, "GetStockObject")) return GetStockObject(RX_DEFAULT_GUI_FONT) == NULL || no_dcobj81();
+    if (!rexl_ncmp(name, "GetStockObject") || !rexl_ncmp(name, "DeleteObject")) return GetStockObject(RX_DEFAULT_GUI_FONT) == NULL || no_dcobj81();
     if (!rexl_ncmp(name, "SelectObject")) return no_dcobj81();
     return 0;
 }

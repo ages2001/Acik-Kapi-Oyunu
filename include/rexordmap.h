@@ -20,6 +20,7 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "shlwapi.dll", 176, "IUnknown_QueryService" },   /* noname; XP shlwapi.dll disassembled: QI IServiceProvider, QueryService, Release */
     { "shlwapi.dll", 219, "QISearch" },
     { "mmdevapi.dll", 17, "ActivateAudioInterfaceAsync" },   /* ordinal as in Wine's mmdevapi */              /* documented as exported by ordinal 219 */
+    { "d2d1.dll", 1, "D2D1CreateFactory" },             /* as the Windows SDK's d2d1.lib binds it (awt.dll of Java 9 and later uses nothing else of it) */
     { "dsound.dll", 1, "DirectSoundCreate" },
     { "dsound.dll", 2, "DirectSoundEnumerateA" },
     { "dsound.dll", 3, "DirectSoundEnumerateW" },
@@ -95,6 +96,7 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "shell32.dll",   55, "PathQuoteSpacesW" },
     { "shell32.dll",   56, "PathUnquoteSpacesW" },
     { "shell32.dll",   57, "PathGetDriveNumberW" },
+    { "shell32.dll",   61, "RunFileDlg" },
     { "shell32.dll",   63, "GetFileNameFromBrowse" },
     { "shell32.dll",   64, "DriveType" },
     { "shell32.dll",   65, "InvalidateDriveType" },
@@ -139,6 +141,9 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "shell32.dll",  251, "PathRemoveArgsW" },
     { "shell32.dll",  524, "RealDriveType" },
     { "shell32.dll",  526, "SHFlushSFCache" },
+    { "shell32.dll",  236, "SHTestTokenPrivilegeW" },
+    { "shell32.dll",  241, "SHGetUserDisplayName" },
+    { "shell32.dll",  245, "SHTestTokenMembership" },
     { "shell32.dll",  644, "SHChangeNotification_Lock" },
     { "shell32.dll",  645, "SHChangeNotification_Unlock" },
     { "shell32.dll",  650, "PathIsSameRootW" },

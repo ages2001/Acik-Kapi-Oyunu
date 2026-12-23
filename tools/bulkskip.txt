@@ -99,7 +99,6 @@ advapi32.dll   GetSecurityInfoExW                           no prototype in the 
 advapi32.dll   GetSiteDirectoryA                            no prototype in the headers
 advapi32.dll   GetSiteDirectoryW                            no prototype in the headers
 advapi32.dll   GetSiteNameFromSid                           no prototype in the headers
-advapi32.dll   GetSiteSidFromToken                          no prototype in the headers
 advapi32.dll   GetSiteSidFromUrl                            no prototype in the headers
 advapi32.dll   GetThreadWaitChain                           no prototype in the headers
 advapi32.dll   I_QueryTagInformation                        no prototype in the headers
@@ -2060,7 +2059,6 @@ iphlpapi.dll   NTPTimeToNTFileTime                          no prototype in the 
 iphlpapi.dll   NTTimeToNTPTime                              no prototype in the headers
 iphlpapi.dll   NhGetGuidFromInterfaceName                   no prototype in the headers
 iphlpapi.dll   NhGetInterfaceDescriptionFromGuid            no prototype in the headers
-iphlpapi.dll   NhGetInterfaceNameFromDeviceGuid             no prototype in the headers
 iphlpapi.dll   NhGetInterfaceNameFromGuid                   no prototype in the headers
 iphlpapi.dll   NotifyCompartmentChange                      no prototype in the headers
 iphlpapi.dll   NotifyIfTimestampConfigChange                no prototype in the headers
@@ -2291,7 +2289,6 @@ kernel32.dll   PackageFamilyNameFromId                      no prototype in the 
 kernel32.dll   PackageFullNameFromId                        no prototype in the headers
 kernel32.dll   PackageNameAndPublisherIdFromFamilyName      no prototype in the headers
 kernel32.dll   ParseApplicationUserModelId                  no prototype in the headers
-kernel32.dll   PrivCopyFileExW                              no prototype in the headers
 kernel32.dll   PrivMoveFileIdentityW                        no prototype in the headers
 kernel32.dll   PssDuplicateSnapshot                         no prototype in the headers
 kernel32.dll   PssWalkMarkerCreate                          no prototype in the headers
@@ -4611,9 +4608,7 @@ shcore.dll     SHRegDuplicateHKey                           no prototype in the 
 shcore.dll     SHRegGetIntW                                 no prototype in the headers
 shcore.dll     SHRegGetPathA                                no prototype in the headers
 shcore.dll     SHRegGetPathW                                no prototype in the headers
-shcore.dll     SHRegGetValueA                               no prototype in the headers
 shcore.dll     SHRegGetValueFromHKCUHKLM                    no prototype in the headers
-shcore.dll     SHRegGetValueW                               no prototype in the headers
 shcore.dll     SHRegSetPathA                                no prototype in the headers
 shcore.dll     SHRegSetPathW                                no prototype in the headers
 shcore.dll     SHSetThreadRef                               no prototype in the headers

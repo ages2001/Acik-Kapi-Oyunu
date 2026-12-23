@@ -10,7 +10,9 @@
 # origin: REX ---------------------------------------------------------------
 RexShimVersion                           rex_ShimVersion
 RexFlsThreadEnd                          rex_FlsThreadEnd
+RexThreadWrap                            rex_ThreadWrap
 RexCName                                 rex_CName
+RexPngBGRA                               rex_PngBGRA
 # origin: kernel32 ----------------------------------------------------------
 InitializeCriticalSectionAndSpinCount    rex_InitializeCriticalSectionAndSpinCount
 TryEnterCriticalSection                  rex_TryEnterCriticalSection
@@ -513,6 +515,7 @@ FreeEnvironmentStringsW                  rex_FreeEnvironmentStringsW
 FreeEnvironmentStringsA                  rex_FreeEnvironmentStringsA
 DisableThreadLibraryCalls                rex_DisableThreadLibraryCalls
 FreeLibraryAndExitThread                 rex_FreeLibraryAndExitThread
+ExitThread                               rex_ExitThread
 GetHandleInformation                     rex_GetHandleInformation
 SetHandleInformation                     rex_SetHandleInformation
 GetProcessAffinityMask                   rex_GetProcessAffinityMask
@@ -5580,6 +5583,30 @@ MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
 MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
 # shimapi366.c: this computer's name for the network, in Unicode
 GetHostNameW                             rex_GetHostNameW
+# shimapi26.c: the folder for temporary files
+GetTempPathW                             rex_GetTempPathW
+# shimapi334.c: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk
+GetSiteSidFromToken                      rex_GetSiteSidFromToken
+VDMEnumTaskWOWEx                         rex_VDMEnumTaskWOWEx
+VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
+RunFileDlg                               rex_RunFileDlg
+_chkstk                                  rex_ntchkstk
+# shimapi335.c: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL
+SHRegGetValueA                           rex_SHRegGetValueA
+SHRegGetValueW                           rex_SHRegGetValueW
+PrivCopyFileExW                          rex_PrivCopyFileExW
+SHTestTokenMembership                    rex_SHTestTokenMembership
+SHTestTokenPrivilegeW                    rex_SHTestTokenPrivilegeW
+SHGetUserDisplayName                     rex_SHGetUserDisplayName
+CachedGetUserFromSid                     rex_CachedGetUserFromSid
+CurrentDateTimeString                    rex_CurrentDateTimeString
+NtInitiatePowerAction                    rex_NtInitiatePowerAction
+NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
+# shimapi407.c: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them
+SetWindowsHookExA                        rex_SetWindowsHookExA
+SetWindowsHookExW                        rex_SetWindowsHookExW
+UnhookWindowsHookEx                      rex_UnhookWindowsHookEx
+CallNextHookEx                           rex_CallNextHookEx
 # shimapi367.c: a thread that waits for a pipe can be called back
 RexSyncCancelUsed                        rex_RexSyncCancelUsed
 # shimapi194.c: pipe names as libuv writes them
@@ -5593,6 +5620,10 @@ RexPtyOf                                 rex_RexPtyOf
 RexPtyRun                                rex_RexPtyRun
 # shimapi370.c: the end of a process on Windows NT 3.x
 ExitProcess                              rex_ExitProcess
+GetIntegratedDisplaySize                 rex_GetIntegratedDisplaySize
+RoParseTypeName                          rex_RoParseTypeName
+RoGetMetaDataFile                        rex_RoGetMetaDataFile
+RoResolveNamespace                       rex_RoResolveNamespace
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9407,7 +9438,6 @@ SHSetTemporaryPropertyForItem                    rexb_SHSetTemporaryPropertyForI
 SHSetUnreadMailCountW                            rexb_SHSetUnreadMailCountW
 SHShowManageLibraryUI                            rexb_SHShowManageLibraryUI
 SHStartNetConnectionDialogW                      rexb_SHStartNetConnectionDialogW
-SHTestTokenMembership                            rexb_SHTestTokenMembership
 SHValidateUNC                                    rexb_SHValidateUNC
 Shell_GetImageLists                              rexb_Shell_GetImageLists
 SignalFileOpen                                   rexb_SignalFileOpen

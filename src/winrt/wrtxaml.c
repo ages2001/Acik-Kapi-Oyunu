@@ -121,15 +121,16 @@ static HRESULT span_of(HS s, LONGLONG *t)                    /* "0:0:1.5", "Auto
 static int unref(IUnknown *u, const WT *t, void *out)        /* IReference<struct>: its value */
 {
     const MIF *i = wm_gen("Windows.Foundation.IReference`1", tname(t)); void *p = NULL; HRESULT hr;
-    if (!i || !u || FAILED(QI(u, &i->iid, &p)) || !p) return 0;
+    if (u && wrt_unbox_t(u, t, out)) return 1; if (!i || !u || FAILED(QI(u, &i->iid, &p)) || !p) return 0;
     hr = ((HRESULT (WINAPI *)(void *, void *))VT(p)[6])(p, out); RELEASE(p);
     return SUCCEEDED(hr);
 }
+static int word(const char *type, HS s, int *v);
 static HRESULT structure(const XV *v, const WT *t, DWORD *out)
 {
     const char *n = tail(tname(t)); float q[6]; int k = 0, i; double *g = (double *)out, d; DWORD c;
     if (v->k == XK_OBJ && unref(v->v.u, t, out)) return S_OK;
-    if (v->k == XK_OBJ) { HS s; HRESULT hr; XV w; if (!is_str(v->v.u, &s)) return (HRESULT)0x80004002L; w.k = XK_STR; w.v.s = s; hr = structure(&w, t, out); hs_del(s); return hr; }
+    if (v->k == XK_OBJ) { HS s; HRESULT hr; XV w; if (!is_str(v->v.u, &s)) { if (!v->v.u || !number(v, &d)) return (HRESULT)0x80004002L; w.k = XK_FLOAT; w.v.f = (float)d; return structure(&w, t, out); } w.k = XK_STR; w.v.s = s; hr = structure(&w, t, out); hs_del(s); return hr; }
     if (!strcmp(n, "Color")) { BYTE *b = (BYTE *)out; if (v->k == XK_COLOR) c = v->v.c; else if (v->k != XK_STR || !colour(v->v.s, &c)) return E_INVALIDARG; b[0] = (BYTE)(c >> 24); b[1] = (BYTE)(c >> 16); b[2] = (BYTE)(c >> 8); b[3] = (BYTE)c; return S_OK; }
     if (v->k == XK_STR) k = numbers(v->v.s, q, 6); else if (v->k == XK_THICK) { memcpy(q, v->v.q, 16); k = 4; } else if (v->k != XK_GRID && number(v, &d)) { q[0] = (float)d; k = 1; }
     if (!strcmp(n, "Thickness") || !strcmp(n, "CornerRadius")) { if (!k) return E_INVALIDARG; if (k == 1) q[1] = q[2] = q[3] = q[0]; else if (k == 2) { q[2] = q[0]; q[3] = q[1]; } for (i = 0; i < 4; i++) g[i] = q[i]; return S_OK; }
@@ -137,9 +138,10 @@ static HRESULT structure(const XV *v, const WT *t, DWORD *out)
         if (v->k == XK_GRID) { g[0] = v->v.q[1]; out[2] = (DWORD)(int)v->v.q[0]; } else if (v->k == XK_STR) { UINT m; const WCHAR *w = hs_raw(v->v.s, &m); if (wsame(w, m, "Auto")) { g[0] = 1; out[2] = 0; } else { g[0] = k ? q[0] : 1; out[2] = m && w[m - 1] == '*' ? 2 : 1; } } else { g[0] = q[0]; out[2] = 1; }
         out[3] = 0; return S_OK;
     }
-    if (!strcmp(n, "TimeSpan")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
-    if (!strcmp(n, "KeyTime")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
+    if ((!strcmp(n, "KeyTime") || !strcmp(n, "TimeSpan") || !strcmp(n, "Duration")) && k == 1 && v->k != XK_STR) { LONGLONG l = (LONGLONG)(d * 1e7); memset(out, 0, t->size); memcpy(out, &l, 8); if (n[0] == 'D') out[2] = 1; return S_OK; }        /* seconds */
+    if (!strcmp(n, "KeyTime") || !strcmp(n, "TimeSpan")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
     if (!strcmp(n, "Duration")) { UINT m; const WCHAR *w; if (v->k != XK_STR) return E_INVALIDARG; w = hs_raw(v->v.s, &m); memset(out, 0, 16); if (wsame(w, m, "Automatic")) return S_OK; if (wsame(w, m, "Forever")) { out[2] = 2; return S_OK; } out[2] = 1; return span_of(v->v.s, (LONGLONG *)out); }
+    if (!strcmp(n, "RepeatBehavior")) { UINT m; const WCHAR *w; if (v->k != XK_STR) return E_INVALIDARG; w = hs_raw(v->v.s, &m); memset(out, 0, 24); g[0] = 1; if (wsame(w, m, "Forever")) { out[4] = 2; return S_OK; } if (m && (w[m - 1] | 32) == 'x') { g[0] = k ? q[0] : 1; return S_OK; } out[4] = 1; return span_of(v->v.s, (LONGLONG *)(out + 2)); }        /* "3x", "Forever", a time */
     if (!strcmp(n, "FontWeight")) { static const struct { const char *n; WORD w; } f[] = { { "Normal", 400 }, { "Bold", 700 }, { "SemiBold", 600 }, { "Light", 300 }, { "SemiLight", 350 }, { "Thin", 100 }, { "ExtraLight", 200 }, { "Medium", 500 }, { "ExtraBold", 800 }, { "Black", 900 } }; UINT m; const WCHAR *w; out[0] = 0; if (v->k != XK_STR) { if (!k) return E_INVALIDARG; *(WORD *)out = (WORD)q[0]; return S_OK; } w = hs_raw(v->v.s, &m); for (i = 0; i < 10; i++) if (wsame(w, m, f[i].n)) { *(WORD *)out = f[i].w; return S_OK; } if (k) { *(WORD *)out = (WORD)q[0]; return S_OK; } return E_INVALIDARG; }
     if (!strcmp(n, "TypeName")) { if (v->k != XK_STR) return E_INVALIDARG; ((HS *)out)[0] = hs_dup(v->v.s); { char b[260]; hs_to_a(v->v.s, b, sizeof b); out[1] = wm_class(b) || wm_iface(b) ? 1 : 2; } return S_OK; }
     if (!strcmp(n, "Point") || !strcmp(n, "Size") || !strcmp(n, "Rect") || !strcmp(n, "Vector2") || !strcmp(n, "Vector3") || !strcmp(n, "Vector4")) { if (k * 4 < t->size) return E_INVALIDARG; memcpy(out, q, t->size); return S_OK; }
@@ -161,6 +163,11 @@ static HRESULT boxed(const XV *v, void **out)                /* as an object, as
     default: return E_INVALIDARG;
     }
 }
+static int is_colour(IUnknown *u, DWORD *c)                  /* a Color in a box */
+{
+    const MIF *i = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Color"); void *p = NULL; BYTE b[4]; int ok; if (!i || FAILED(QI(u, &i->iid, &p)) || !p) return 0;
+    ok = SUCCEEDED(((HRESULT (WINAPI *)(void *, void *))VT(p)[6])(p, b)); RELEASE(p); *c = (DWORD)b[0] << 24 | (DWORD)b[1] << 16 | (DWORD)b[2] << 8 | b[3]; return ok;
+}
 static HRESULT object(const XV *v, const WT *t, DWORD *out)
 {
     const char *n = tname(t); const MTY *y = wm_ty + t->type; HS s = NULL; int own = 0; WO *o = NULL; HRESULT hr; const MIF *i = NULL; DWORD c;
@@ -172,32 +179,50 @@ static HRESULT object(const XV *v, const WT *t, DWORD *out)
         i = y->kind == 0 && y->num != 0xFFFF ? wm_if + y->num : y->kind == 1 && y->num != 0xFFFF && wm_cl[y->num].nif ? wm_if + *(const WORD *)(wm_ls + wm_cl[y->num].ifs) : NULL;
         if (!i) return boxed(v, (void **)out);
         if (SUCCEEDED(QI(v->v.u, &i->iid, out))) return S_OK;
-        if (!is_str(v->v.u, &s)) return E_NOINTERFACE;
+        if ((!strcmp(n, WUX "Media.Brush") || !strcmp(n, WUX "Media.SolidColorBrush")) && is_colour(v->v.u, &c)) { if ((o = brush(c)) == NULL) return E_OUTOFMEMORY; return wo_out(o, (void **)out); }
+        if (!is_str(v->v.u, &s)) { if (wrt_tracing) { HS h = xa_name(v->v.u); char b[200]; hs_to_a(h, b, 160); hs_del(h); lstrcatA(b, " for "); wrt_ncpy(b + lstrlenA(b), n, 36); wrt_once("a value of another kind:", b); } return E_NOINTERFACE; }
         own = 1;
     } else if (v->k == XK_STR) s = v->v.s;
-    if (!strcmp(n, WUX "Media.Brush")) { if (v->k == XK_COLOR) c = v->v.c; else if (!s || !colour(s, &c)) { hr = E_INVALIDARG; goto end; } o = brush(c); }
+    if (!strcmp(n, WUX "Media.Brush") || !strcmp(n, WUX "Media.SolidColorBrush")) { if (v->k == XK_COLOR) c = v->v.c; else if (!s || !colour(s, &c)) { hr = E_INVALIDARG; goto end; } o = brush(c); }
     else if (!s) return E_INVALIDARG;
     else if (!strcmp(n, WUX "Media.FontFamily")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "Source", s); }
     else if (!strcmp(n, WUX "Media.ImageSource")) { WO *u = uri_of(s); if (u && (o = wo_new(WUX "Media.Imaging.BitmapImage")) != NULL) wrt_put_own(o, "UriSource", u); else wo_rel(u); }
     else if (!strcmp(n, "Windows.Foundation.Uri")) o = uri_of(s);
     else if (!strcmp(n, WUX "Documents.Inline")) { if ((o = wo_new(WUX "Documents.Run")) != NULL) wrt_put_s(o, "Text", s); }
+    else if (!strcmp(n, WUX "TargetPropertyPath")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "*text", s); }
     else if (!strcmp(n, WUX "PropertyPath")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "Path", s); }
+    else if (!strcmp(n, WUC "IconElement")) { int e; if (!word(WUC "Symbol", s, &e)) { hr = E_INVALIDARG; goto end; } if ((o = wo_new(WUC "SymbolIcon")) != NULL) wrt_put_i(o, "Symbol", e); }
+    else if (!strcmp(n, WUX "Media.Animation.KeySpline")) { float q[4]; if (numbers(s, q, 4) < 4) { hr = E_INVALIDARG; goto end; } if ((o = wo_new(n)) != NULL) { wrt_put(o, "ControlPoint1", 'v', q, 8); wrt_put(o, "ControlPoint2", 'v', q + 2, 8); } }
+    else if (!strcmp(n, WUX "Media.Geometry")) { if ((o = wo_new(WUX "Media.PathGeometry")) != NULL) wrt_put_s(o, "*path", s); }
+    else if (!strcmp(n, WUX "Media.DoubleCollection") || !strcmp(n, WUX "Media.PointCollection")) {
+        const WCHAR *p = hs_raw(s, NULL); int ok, two = n[lstrlenA(n) - 15] == 'P'; double d; FPOINT q; if ((o = wo_new(n)) != NULL) for (;;) { d = wnum(&p, &ok); if (!ok) break; if (!two) { wv_add(o, &d); continue; } q.x = (float)d; q.y = (float)wnum(&p, &ok); if (!ok) break; wv_add(o, &q); }
+    }
     else { wrt_once("no way from a text to a", n); hr = E_INVALIDARG; goto end; }
     hr = o ? wo_out(o, out) : E_INVALIDARG;
 end:
     if (own) hs_del(s);
     return hr;
 }
-static int word(HS s, int *v)                                /* the names of the commonest enumerations (pages have their numbers, the program's own classes the names) */
+static int word1(const char *type, const WCHAR *p, UINT n, int *v)
 {
-    static const struct { const char *n; int v; } w[] = { { "Visible", 0 }, { "Collapsed", 1 }, { "Left", 0 }, { "Top", 0 }, { "Center", 1 }, { "Right", 2 }, { "Bottom", 2 }, { "Stretch", 3 }, { "Vertical", 0 }, { "Horizontal", 1 }, { "NoWrap", 1 }, { "Wrap", 2 } };
-    UINT n; const WCHAR *p = hs_raw(s, &n); int i; for (i = 0; i < 12; i++) if (wsame(p, n, w[i].n)) { *v = w[i].v; return 1; }
+    static const BYTE *b, *e, *q; static char last[80]; const BYTE *t; HRSRC r; int k, c;        /* (wrtenum.bin, tools/mkwinrt.py: type, number of names, names with their values) */
+    if (!b) { if ((r = FindResourceA(wrt_inst, "XENUMS", RT_RCDATA)) == NULL) return 0; b = (const BYTE *)LockResource(LoadResource(wrt_inst, r)); e = b + SizeofResource(wrt_inst, r); if (memcmp(b, "WREN", 4)) { b = NULL; return 0; } }
+    if (!q || strcmp(last, type)) for (q = NULL, t = b + 8; t < e; ) { c = strcmp((const char *)t, type); if (!c) q = t; if (c >= 0) break; t += lstrlenA((const char *)t) + 1; k = *(const WORD *)t; for (t += 2; k--; ) t += lstrlenA((const char *)t) + 5; }
+    if (!q) return 0; wrt_ncpy(last, type, sizeof last); t = q + lstrlenA((const char *)q) + 1; k = *(const WORD *)t;
+    for (t += 2; k--; t += lstrlenA((const char *)t) + 5) if (wsame(p, n, (const char *)t)) { memcpy(v, t + lstrlenA((const char *)t) + 1, 4); return 1; }
     return 0;
+}
+static int word(const char *type, HS s, int *v)              /* the value of an enumeration by its name; "A, B": both */
+{
+    UINT n, i, a; const WCHAR *p = hs_raw(s, &n); int x, any = 0; *v = 0;
+    for (a = 0; a < n; a = i + 1) { while (a < n && p[a] == ' ') a++; for (i = a; i < n && p[i] != ','; i++) ; if (!word1(type, p + a, i - a, &x)) return 0; *v |= x; any = 1; }
+    return any;
 }
 HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
 {
     double d; int i; UINT n; const WCHAR *w; float f; LONGLONG l; char b[40];
     memset(out, 0, 32);
+    if (v->k == XK_OBJ && t->code != 'o' && t->code != 's') { HS s; XV x; HRESULT hr; if (is_str(v->v.u, &s)) { x.k = XK_STR; x.v.s = s; hr = xa_convert(&x, t, out); hs_del(s); return hr; } }
     switch (t->code) {
     case 'v': return structure(v, t, out);
     case 'o': return object(v, t, out);
@@ -209,7 +234,7 @@ HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
         i = (int)d; if ((double)i == d) wsprintfA(b, "%d", i); else { l = (LONGLONG)(d * 1000); wsprintfA(b, "%d.%03d", (int)(l / 1000), (int)(l < 0 ? -l % 1000 : l % 1000)); }
         *(HS *)out = hs_a(b); return S_OK;
     case 'b': if (v->k == XK_STR) { w = hs_raw(v->v.s, &n); if (wsame(w, n, "true")) { *(BYTE *)out = 1; return S_OK; } if (wsame(w, n, "false")) return S_OK; } break;
-    case 'e': case 'i': if (v->k == XK_STR && word(v->v.s, &i)) { out[0] = (DWORD)i; return S_OK; } break;
+    case 'e': if (v->k == XK_STR && word(tname(t), v->v.s, &i)) { out[0] = (DWORD)i; return S_OK; } break;
     }
     if (v->k == XK_OBJ && t->code == 'e' && unref(v->v.u, t, out)) return S_OK;
     if (!number(v, &d)) return E_INVALIDARG;
@@ -222,44 +247,65 @@ HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
 void xa_leave(const WT *t, DWORD *v) { if (t->code == 's') hs_del(*(HS *)v); else if (t->code == 'o' && *(IUnknown **)v) RELEASE(*(IUnknown **)v); else if (t->code == 'v' && !strcmp(tail(tname(t)), "TypeName")) hs_del(*(HS *)v); }
 HRESULT xa_box(const WT *t, const void *v, void **out)
 {
-    WO *o; const MIF *i;
+    const MIF *i;
     switch (t->code) {
-    case 'b': return wrt_box(PT_BOOL, v, out); case 'h': return wrt_box(PT_I2, v, out); case 'e': case 'i': return wrt_box(PT_I4, v, out); case 'f': return wrt_box(PT_F4, v, out); case 'd': return wrt_box(PT_F8, v, out);
+    case 'b': return wrt_box(PT_BOOL, v, out); case 'h': return wrt_box(PT_I2, v, out); case 'e': return wrt_box_t(t, wm_gen("Windows.Foundation.IReference`1", tname(t)), v, out); case 'i': return wrt_box(PT_I4, v, out); case 'f': return wrt_box(PT_F4, v, out); case 'd': return wrt_box(PT_F8, v, out);
     case 'l': return wrt_box(PT_I8, v, out); case 's': return wrt_box(PT_STRING, v, out); case 'g': return wrt_box(PT_GUID, v, out);
     case 'o': if ((*out = *(void *const *)v) != NULL) ADDREF(*out); return S_OK;
     }
     { static const struct { const char *n; int p; } k[] = { { "Point", PT_POINT }, { "Size", PT_SIZE }, { "Rect", PT_RECT }, { "DateTime", PT_DATE }, { "TimeSpan", PT_SPAN } }; int q; for (q = 0; q < 5; q++) if (!strncmp(tname(t), "Windows.Foundation.", 19) && !strcmp(tname(t) + 19, k[q].n)) return wrt_box(k[q].p, v, out); }
-    if ((i = wm_gen("Windows.Foundation.IReference`1", tname(t))) == NULL || (o = wo_make(NULL, i)) == NULL) return E_NOTIMPL;
-    wrt_put(o, "Value", 'v', v, t->size);
-    return wo_out(o, out);
+    i = wm_gen("Windows.Foundation.IReference`1", tname(t)); return wrt_box_t(t, i, v, out);
 }
 
 /* ---- the program's own classes: IXamlMetadataProvider -------------------------------------------------- */
-static WO *g_app;
+static WO *g_app; static int g_appxaml;                      /* App.xaml has been loaded */
 WO *xa_app(void) { return g_app; }
+static HS bare(HS h);
+static void ready(void *t)                                   /* a class of the program's registers its properties before the first is asked for (IXamlType.RunInitializer, once for each class and those below it) */
+{
+    static DWORD *seen; static int n, room; HS s = NULL; UINT i, k; const WCHAR *w; DWORD h = 5381; void *b = NULL; int j;
+    if (FAILED(((HRESULT (WINAPI *)(void *, HS *))VT(t)[8])(t, &s))) return;
+    w = hs_raw(s, &k); for (i = 0; i < k; i++) h = h * 33 + w[i]; j = k > 8 && w[0] == 'W' && w[1] == 'i' && w[7] == '.'; hs_del(s); if (j) return;        /* (Windows. ...) */
+    for (j = 0; j < n; j++) if (seen[j] == h) return;
+    if (n == room) { DWORD *q = (DWORD *)wrt_alloc((room + 64) * 4); if (!q) return; if (n) memcpy(q, seen, n * 4); if (seen) wrt_free(seen); seen = q; room += 64; } seen[n++] = h;
+    if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void **))VT(t)[6])(t, &b)) && b) { ready(b); RELEASE(b); }
+    ((HRESULT (WINAPI *)(void *))VT(t)[23])(t);
+}
 static void *xtype(HS name)                                  /* an IXamlType; NULL */
 {
     void *p, *t = NULL; HRESULT hr;
     if (!g_app || !g_app->outer || FAILED(QI(g_app->outer, wrt_iid(WUX "Markup.IXamlMetadataProvider"), &p)) || !p) return NULL;
-    hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); RELEASE(p);
-    return SUCCEEDED(hr) ? t : NULL;
+    { UINT n, i; const WCHAR *w = hs_raw(name, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '<'; i++) ; if (i < n && w[i] == ',') { HS s = hs_new(w, (int)i); hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, s, &t); hs_del(s); } else hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); } RELEASE(p);          /* (.NET names a type with its assembly: "App.MainPage, App, Version=1.0.0.0, ...") */
+    if (FAILED(hr) || !t) return NULL;
+    ready(t); return t;
 }
-static void *xtype_of(void *obj) { HS n = NULL; void *t; ((HRESULT (WINAPI *)(void *, HS *))VT(obj)[4])(obj, &n); t = xtype(n); hs_del(n); return t; }
+HS xa_name(void *obj)                                       /* the class of an object; .NET's objects answer with a class of Windows' and tell their own name another way; a reference */
+{
+    HS n = NULL; UINT k; const WCHAR *w; void *p = NULL; struct { HS name; int kind; } y; WO *o = wo_inner(obj);
+    if (o && !o->outer && o->c) return hs_a(NM(o->c->name)); if (o && (n = wrt_get_s(o, "*cn")) != NULL) return hs_dup(n);
+    n = NULL; if (FAILED(((HRESULT (WINAPI *)(void *, HS *))VT(obj)[4])(obj, &n))) n = NULL; w = hs_raw(n, &k);
+    if (k && !(k > 8 && w[0] == 'W' && w[1] == 'i' && w[7] == '.')) return n;
+    y.name = NULL; if (SUCCEEDED(QI(obj, wrt_iid(WUX "Data.ICustomPropertyProvider"), &p)) && p) { if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void *))VT(p)[9])(p, &y)) && y.name) { hs_del(n); n = bare(y.name); hs_del(y.name); } RELEASE(p); }
+    if (o) wrt_put_s(o, "*cn", n); return n;
+}
+static void *xtype_of(void *obj) { HS n = xa_name(obj); void *t = xtype(n); hs_del(n); return t; }
 static void *xmember(void *t, const char *prop) { HS n = hs_a(prop); void *m = NULL; if (FAILED(((HRESULT (WINAPI *)(void *, HS, void **))VT(t)[20])(t, n, &m))) m = NULL; hs_del(n); return m; }
 void *xa_make(const char *type)
 {
     const MCL *c = wm_class(type); WO *o; void *p = NULL, *t; HS n; HRESULT hr = E_FAIL;
     if (c) { if ((o = wo_make(c, NULL)) == NULL || FAILED(wo_out(o, &p))) return NULL; if (wrt_tracing) wrt_log("new %s", type); return p; }
     n = hs_a(type); t = xtype(n); hs_del(n);
-    if (t) { hr = ((HRESULT (WINAPI *)(void *, void **))VT(t)[18])(t, &p); RELEASE(t); }
+    if (t) { BYTE can = 1; ((HRESULT (WINAPI *)(void *, BYTE *))VT(t)[11])(t, &can); hr = can ? ((HRESULT (WINAPI *)(void *, void **))VT(t)[18])(t, &p) : E_NOTIMPL; RELEASE(t); }        /* (IsConstructible: an enumeration has no ActivateInstance at all) */
     if (FAILED(hr) || !p) { wrt_log("a %s cannot be made: %08lX", type, t ? hr : REGDB_E_CLASSNOTREG); return NULL; }
     return p;
 }
+void *xa_from(const char *type, HS s)                        /* a value of a type of the program's own from its text (enumerations); NULL */
+{ HS n = hs_a(type); void *t = xtype(n), *p = NULL; BYTE can = 1; hs_del(n); if (!t) return NULL; ((HRESULT (WINAPI *)(void *, BYTE *))VT(t)[11])(t, &can); if (!can && FAILED(((HRESULT (WINAPI *)(void *, HS, void **))VT(t)[19])(t, s, &p))) p = NULL; RELEASE(t); return p; }
 /* a value for a member of the program's own class: what its type wants */
 static HRESULT member_value(void *m, const XV *v, void **out)
 {
     void *t = NULL; HS n = NULL; char b[200]; WT w; DWORD q[9]; HRESULT hr; const MIF *i; int k; static const struct { const char *n; char c; BYTE z; } S[] = { { "Double", 'd', 8 }, { "Single", 'f', 4 }, { "Int32", 'i', 4 }, { "UInt32", 'i', 4 }, { "Boolean", 'b', 1 }, { "String", 's', 4 }, { "Int64", 'l', 8 } };
-    if (v->k == XK_OBJ) return boxed(v, out);
+    if (v->k == XK_NULL || (v->k == XK_OBJ && wrt_box_kind(v->v.u) < 0)) return boxed(v, out);
     if (FAILED(((HRESULT (WINAPI *)(void *, void **))VT(m)[11])(m, &t)) || !t) return boxed(v, out);
     ((HRESULT (WINAPI *)(void *, HS *))VT(t)[8])(t, &n); hs_to_a(n, b, sizeof b); hs_del(n); memset(&w, 0, sizeof w);
     for (k = 0; k < 7; k++) if (!strcmp(b, S[k].n)) { w.code = S[k].c; w.size = S[k].z; break; }
@@ -285,7 +331,7 @@ HRESULT xa_set(void *obj, const char *owner, const char *prop, const XV *v)
     if (o && owner && (c = wm_class(owner)) != NULL && method(c, 1, "Set", prop, &m)) {
         const char *k = xa_key(owner, prop);
         wm_args(m.m, m.i, 1, &t); if (FAILED(hr = xa_convert(v, &t, b))) return hr;
-        wrt_put(o, k, t.code, b, t.size); xa_leave(&t, b); if (o->chg) o->chg(o, k);
+        { int same = o->chg && wrt_same(o, k, t.code, b, t.size); wrt_put(o, k, t.code, b, t.size); xa_leave(&t, b); if (o->chg && !same) o->chg(o, k); }
         return S_OK;
     }
     if (owner) { HS n = hs_a(owner); x = xtype(n); hs_del(n); } else x = xtype_of(obj);
@@ -345,17 +391,19 @@ static void told(WO *o, const char *key, WO *dp)             /* RegisterProperty
     char b[160]; if (!o->e) return;
     wsprintfA(b, "*cb.%.140s", key); if (wrt_has(o, b)) wrt_fire(o, b, o->outer ? (void *)o->outer : wo_def(o), dp ? wo_def(dp) : NULL);
 }
+static const char *att(WO *o, DPD *d)                        /* the owner when it is an attached property of this object (ScrollViewer.HorizontalScrollMode of a ListView), or NULL */
+{ MTH m; const MCL *c; if (d->own) return NULL; if (d->attached) return d->owner; return !wo_is(o, d->owner) && (c = wm_class(d->owner)) != NULL && method(c, 1, "Set", d->name, &m) ? d->owner : NULL; }
 static HRESULT own_default(DPD *d, void **out) { void *p = NULL; *out = NULL; if (d->def) { *out = d->def; ADDREF(d->def); } (void)p; return S_OK; }
 static HRESULT dp_get(WO *o, DPD *d, void **out)
 {
-    void *p; if (!d->own) return xa_get(o->outer ? (void *)o->outer : wo_def(o), d->attached ? d->owner : NULL, d->name, out);
+    void *p; if (!d->own) return xa_get(o->outer ? (void *)o->outer : wo_def(o), att(o, d), d->name, out);
     if (wrt_prop(o, d->key)) { if ((p = wrt_get_o(o, d->key)) != NULL) ADDREF(p); *out = p; return S_OK; }
     return own_default(d, out);
 }
 static HRESULT dp_put(WO *o, DPD *d, IUnknown *v)
 {
     XV x; IUnknown *old = NULL; WO *a; int same;
-    if (!d->own) { x.k = v ? XK_OBJ : XK_NULL; x.v.u = v; return xa_set(o->outer ? (void *)o->outer : wo_def(o), d->attached ? d->owner : NULL, d->name, &x); }
+    if (!d->own) { x.k = v ? XK_OBJ : XK_NULL; x.v.u = v; return xa_set(o->outer ? (void *)o->outer : wo_def(o), att(o, d), d->name, &x); }
     dp_get(o, d, (void **)&old); same = old == v; if (!same && old && v) { HS s, q; double e, f; if (is_str(old, &s)) { if (is_str(v, &q)) { same = hs_same(s, q); hs_del(q); } hs_del(s); } else if (wrt_unbox(old, PT_F8, &e) > 0 && wrt_unbox(v, PT_F8, &f) > 0) same = e == f; }
     wrt_put_o(o, d->key, v);
     if (!same) {
@@ -373,24 +421,84 @@ static void unput(WO *o, const char *key)
     WP **pp, *p; wrt_lock(); for (pp = &o->p; (p = *pp) != NULL; pp = &p->next) if (!strcmp(p->key, key)) { *pp = p->next; break; } wrt_unlock();
     if (p) { if (p->code == 's') hs_del(p->v.s); else if (p->code == 'o' && p->v.u) RELEASE(p->v.u); else if (p->size > 16) wrt_free(p->v.p); wrt_free(p); if (o->chg) o->chg(o, key); }
 }
-static const char *dkey(DPD *d) { return d->attached && !d->own ? xa_key(d->owner, d->name) : d->key; }
-static HRESULT WINAPI do_clear(WF *t, void *p) { DPD *d = dp_of(p); if (!d) return E_INVALIDARG; unput(t->o, dkey(d)); return S_OK; }
+static const char *dkey(WO *o, DPD *d) { return att(o, d) ? xa_key(d->owner, d->name) : d->key; }
+/* ---- for visual states and bindings (wrtxtpl.c) ---- */
+static DPD *own_dp(WO *o, const char *name, DPD *after)      /* properties the program has registered under that name */
+{ DPD *d; (void)o; wrt_lock(); for (d = after ? after->next : g_dps; d; d = d->next) if (d->own && !strcmp(d->name, name)) break; wrt_unlock(); return d; }
+static DPD *own_for(void *obj, const char *owner, const char *name)            /* the one of the object's class */
+{
+    WO *o = wo_inner(obj); DPD *d, *any = NULL; HS h = NULL; char c[260]; if (!o || !o->outer) return NULL;
+    if (owner) lstrcpyA(c, owner); else { h = xa_name(obj); hs_to_a(h, c, sizeof c); hs_del(h); }
+    for (d = own_dp(o, name, NULL); d; d = own_dp(o, name, d)) { if (!strcmp(d->owner, c)) return d; any = d; }
+    return any;
+}
+static const char *key_of(void *obj, const char *owner, const char *prop, DPD **own)
+{
+    WO *o = wo_inner(obj); MTH m; const MCL *c; *own = NULL; if (!o) return NULL;
+    if (o->c && (!owner || wo_is(o, owner)) && method(o->c, 0, "get_", prop, &m)) return keep(prop);
+    if (owner && (c = wm_class(owner)) != NULL && method(c, 1, "Get", prop, &m)) return xa_key(owner, prop);
+    if ((*own = own_for(obj, owner, prop)) != NULL) return (*own)->key;
+    return NULL;
+}
+const char *xa_dpname(WO *d) { DPD *p = dp_of(wo_def(d)); return p ? p->name : NULL; }
+void *xe_me(XE *e) { return e->o->outer ? (void *)e->o->outer : wo_def(e->o); }
+static void wp_free(WP *p) { if (p->code == 's') hs_del(p->v.s); else if (p->code == 'o' && p->v.u) RELEASE(p->v.u); else if (p->size > 16) wrt_free(p->v.p); }
+XSV *xa_save(void *obj, const char *owner, const char *prop)
+{
+    WO *o = wo_inner(obj); DPD *d; const char *k = key_of(obj, owner, prop, &d); XSV *s; WP *p; if (!o || !k || (s = (XSV *)wrt_alloc(sizeof *s)) == NULL) return NULL;
+    memset(s, 0, sizeof *s); s->o = o; wo_ref(o); s->key = k; s->own = d != NULL; s->dp = d ? d->o : NULL;
+    if (d) { if ((s->had = wrt_prop(o, k) != NULL) != 0) dp_get(o, d, &s->old); return s; }
+    if ((p = wrt_prop(o, k)) != NULL) { s->had = 1; s->was = *p; if (p->code == 's') s->was.v.s = hs_dup(p->v.s); else if (p->code == 'o') { if (p->v.u) ADDREF(p->v.u); } else if (p->size > 16 && (s->was.v.p = wrt_alloc(p->size)) != NULL) memcpy(s->was.v.p, p->v.p, p->size); }
+    return s;
+}
+void xa_back(XSV *s)
+{
+    WP *p; if (s->own) { if (s->had) dp_put(s->o, dp_of(wo_def(s->dp)), (IUnknown *)s->old); else unput(s->o, s->key); if (s->old) RELEASE(s->old); }
+    else if (!s->had) unput(s->o, s->key);
+    else { wrt_put(s->o, s->key, s->was.code, s->was.size > 16 ? s->was.v.p : (void *)&s->was.v, s->was.size); if ((p = wrt_prop(s->o, s->key)) != NULL) p->src = s->was.src; wp_free(&s->was); if (s->o->chg) s->o->chg(s->o, s->key); }
+    wo_rel(s->o); wrt_free(s);
+}
+int xa_watch(WO *o, const char *prop, IUnknown *h, const char **key, LONGLONG *tok)
+{
+    void *me = o->outer ? (void *)o->outer : wo_def(o); DPD *d; const char *k = key_of(me, NULL, prop, &d); char b[160]; if (!k) return 0;
+    wsprintfA(b, "*cb.%.140s", k); *key = keep(b); *tok = wrt_listen(o, *key, h); return 1;
+}
+void xa_type(void *obj, const char *owner, const char *prop, char *b)
+{
+    WO *o = wo_inner(obj); MTH m; WT t; const MCL *c; DPD *d; int at = -1; b[0] = 0; if (!o) return;
+    if (o->c && (!owner || wo_is(o, owner)) && method(o->c, 0, "put_", prop, &m)) at = 0; else if (owner && (c = wm_class(owner)) != NULL && method(c, 1, "Set", prop, &m)) at = 1;
+    if (at >= 0) { static const struct { char c; const char *n; } S[] = { { 's', "String" }, { 'b', "Boolean" }, { 'd', "Double" }, { 'f', "Single" }, { 'i', "Int32" }, { 'l', "Int64" } }; int i; wm_args(m.m, m.i, at, &t); for (i = 0; i < 6; i++) if (t.code == S[i].c) { lstrcpyA(b, S[i].n); return; } wrt_ncpy(b, tname(&t), 200); if (!b[0] && wm_ty[t.type].num < wm_nif) wm_rtname(wm_if + wm_ty[t.type].num, b, 200); return; }
+    if ((d = own_for(obj, owner, prop)) != NULL && d->type) hs_to_a(d->type, b, 200);
+}
+HRESULT xa_member(void *obj, const char *prop, int put, void **v)               /* v: a reference (get), none is taken (put) */
+{
+    WO *o = wo_inner(obj); MTH m; void *t, *y, *p = NULL, *cp = NULL; HRESULT hr = E_FAIL; HS n; XV x; if (!put) *v = NULL;
+    if (o && o->c && method(o->c, 0, put ? "put_" : "get_", prop, &m)) { if (!put) return xa_get(obj, NULL, prop, v); x.k = *v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)*v; return xa_set(obj, NULL, prop, &x); }
+    if ((t = xtype_of(obj)) != NULL) { if ((y = xmember(t, prop)) != NULL) { if (put) { void *q = NULL; x.k = *v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)*v; if (SUCCEEDED(hr = member_value(y, &x, &q))) { hr = ((HRESULT (WINAPI *)(void *, void *, void *))VT(y)[13])(y, obj, q); if (q) RELEASE(q); } } else hr = ((HRESULT (WINAPI *)(void *, void *, void **))VT(y)[12])(y, obj, v); RELEASE(y); RELEASE(t); return hr; } RELEASE(t); }
+    n = hs_a(prop);
+    if (SUCCEEDED(QI(obj, wrt_iid(WUX "Data.ICustomPropertyProvider"), &p)) && p) { if (SUCCEEDED(((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[6])(p, n, &cp)) && cp) { hr = put ? ((HRESULT (WINAPI *)(void *, void *, void *))VT(cp)[9])(cp, obj, *v) : ((HRESULT (WINAPI *)(void *, void *, void **))VT(cp)[8])(cp, obj, v); RELEASE(cp); } RELEASE(p); }
+    else { const MIF *i = wm_gen2("Windows.Foundation.Collections.IMap`2", "String", "Object"); if (!put && i && SUCCEEDED(QI(obj, &i->iid, &p)) && p) { hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[6])(p, n, v); RELEASE(p); } }
+    hs_del(n); return hr;
+}
+static HRESULT WINAPI do_clear(WF *t, void *p) { DPD *d = dp_of(p); if (!d) return E_INVALIDARG; unput(t->o, dkey(t->o, d)); return S_OK; }
 static WO *g_unset;
 static HRESULT WINAPI ds_unset(WF *t, void **out) { (void)t; if (!out) return E_POINTER; if (!g_unset) g_unset = wo_make(NULL, wm_iface("Windows.Foundation.IStringable")); return wo_give(g_unset, out); }          /* one object that stands for "no value" */
-static HRESULT WINAPI do_local(WF *t, void *p, void **out) { DPD *d = dp_of(p); if (!out) return E_POINTER; *out = NULL; if (!d) return E_INVALIDARG; return wrt_prop(t->o, dkey(d)) ? dp_get(t->o, d, out) : ds_unset(t, out); }
+static HRESULT WINAPI do_local(WF *t, void *p, void **out) { DPD *d = dp_of(p); if (!out) return E_POINTER; *out = NULL; if (!d) return E_INVALIDARG; return wrt_prop(t->o, dkey(t->o, d)) ? dp_get(t->o, d, out) : ds_unset(t, out); }
 static HRESULT WINAPI do_disp(WF *t, void **out) { CVIEW *v = wc_main(); XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!out) return E_POINTER; if (w) v = w->v; return wo_give(v ? v->disp : NULL, out); }
-static HRESULT WINAPI do_reg(WF *t, void *p, IUnknown *h, LONGLONG *k) { DPD *d = dp_of(p); char b[160]; if (!k) return E_POINTER; *k = 0; if (!d || !h) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(d)); *k = wrt_listen(t->o, keep(b), h); return S_OK; }
-static HRESULT WINAPI do_unreg(WF *t, void *p, LONGLONG k) { DPD *d = dp_of(p); char b[160]; if (!d) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(d)); wrt_unlisten(t->o, b, k); return S_OK; }
+static HRESULT WINAPI do_reg(WF *t, void *p, IUnknown *h, LONGLONG *k) { DPD *d = dp_of(p); char b[160]; if (!k) return E_POINTER; *k = 0; if (!d || !h) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(t->o, d)); *k = wrt_listen(t->o, keep(b), h); return S_OK; }
+static HRESULT WINAPI do_unreg(WF *t, void *p, LONGLONG k) { DPD *d = dp_of(p); char b[160]; if (!d) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(t->o, d)); wrt_unlisten(t->o, b, k); return S_OK; }
 static const WM M_DO[] = { { "GetValue", (void *)do_get }, { "SetValue", (void *)do_set }, { "ClearValue", (void *)do_clear }, { "ReadLocalValue", (void *)do_local }, { "GetAnimationBaseValue", (void *)do_get }, { "get_Dispatcher", (void *)do_disp }, { NULL, NULL } };
 static const WM M_DO2[] = { { "RegisterPropertyChangedCallback", (void *)do_reg }, { "UnregisterPropertyChangedCallback", (void *)do_unreg }, { NULL, NULL } };
 typedef struct { HS name; int kind; } TYN;                   /* Windows.UI.Xaml.Interop.TypeName */
+static HS bare(HS h)                                         /* .NET's names without the assembly behind the comma; a reference */
+{ UINT n, i; const WCHAR *w = hs_raw(h, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '`' && w[i] != '<'; i++) ; return i < n && w[i] == ',' ? hs_new(w, (int)i) : hs_dup(h); }
 static HRESULT dreg(HS name, TYN type, TYN owner, void *meta, int att, void **out)
 {
     char n[120], w[260]; DPD *d; WO *m = wo_of(meta); IUnknown *q;
     if (!out) return E_POINTER;
-    *out = NULL; hs_to_a(name, n, sizeof n); hs_to_a(owner.name, w, sizeof w); if (!n[0]) return E_INVALIDARG;
+    *out = NULL; hs_to_a(name, n, sizeof n); { HS s = bare(owner.name); hs_to_a(s, w, sizeof w); hs_del(s); } if (!n[0]) return E_INVALIDARG;
     if ((d = dp_new(w, n, 1)) == NULL) return E_OUTOFMEMORY;
-    d->attached = att; d->type = hs_dup(type.name);
+    d->attached = att; d->type = bare(type.name);
     if (m) { if ((q = (IUnknown *)wrt_get_o(m, "DefaultValue")) != NULL) { ADDREF(q); d->def = q; } if ((q = (IUnknown *)wrt_get_o(m, "*cb")) != NULL) { ADDREF(q); d->cb = q; } wrt_put_o(d->o, "*meta", meta); }
     if (!d->def) { static const struct { const char *n; int p; } z[] = { { "Double", PT_F8 }, { "Int32", PT_I4 }, { "Boolean", PT_BOOL }, { "Single", PT_F4 } }; int i; double zero = 0; for (i = 0; i < 4; i++) if (hs_isa(type.name, z[i].n)) wrt_box(z[i].p, &zero, &d->def); }          /* a number is never nothing */
     return wo_give(d->o, out);
@@ -414,11 +522,26 @@ static const WM M_PMF[] = { { "CreateInstanceWithDefaultValue", (void *)pm_new }
 /* the statics of all classes: XProperty, GetX(element), SetX(element, value), XEvent */
 #define SELF (((WF *)a[0])->o)
 #define PASS ((HRESULT)0xE0520001L)                          /* wrtobj.c goes on as if there were no method */
+static HRESULT WINAPI ds_make(const WTH *h, DWORD *a)       /* CreateInstanceWithXAndY(x, y [, outer, inner], out): an object with these properties */
+{
+    static const struct { const char *i, *p; } N[] = { { "IPropertyChangedEventArgsFactory", "PropertyName" }, { "IPropertyPathFactory", "Path" }, { "IStyleFactory", "TargetType" }, { "ISetterFactory", "PropertyAndValue" }, { "IPageStackEntryFactory", "SourcePageTypeAndParameterAndNavigationTransitionInfo" }, { "IInputScopeNameFactory", "NameValue" }, { "INotifyCollectionChangedEventArgsFactory", "ActionAndNewItemsAndOldItemsAndNewStartingIndexAndOldStartingIndex" }, { "IFontFamilyFactory", "Source" }, { "IDataTemplateKeyFactory", "DataType" }, { "ISelectionChangedEventArgsFactory", "RemovedItemsAndAddedItems" } };
+    const char *n = NM(h->m->name), *in = tail(NM(h->i->name)), *p; int k, c, np = 0, at = 1, pos[12], comp; WT t[12]; WO *o; HRESULT hr; char b[80];
+    if (strncmp(n, "CreateInstance", 14) || strcmp(in + lstrlenA(in) - 7, "Factory")) return PASS;
+    for (k = 0; k < 11 && (c = wm_args(h->m, h->inst, k, &t[k])) != 0; k++) { pos[k] = at; at += c & 0x80 ? 1 : (t[k].size + 3) / 4; t[k].code = (BYTE)c; } np = k; if (!np || !(t[np - 1].code & 0x80)) return PASS;
+    comp = np >= 3 && (t[np - 2].code & 0x80) && t[np - 3].code == 'o'; if (!a[pos[np - 1]]) return E_POINTER;
+    p = !strncmp(n + 14, "With", 4) ? n + 18 : ""; for (k = 0; k < (int)(sizeof N / sizeof N[0]); k++) if (!strcmp(in, N[k].i)) p = N[k].p;
+    if (comp) { if (FAILED(hr = wrt_compose((WF *)a[0], (void *)a[pos[np - 3]], (void *)a[pos[np - 2]], (void *)a[pos[np - 1]], &o))) return hr; } else { *(void **)a[pos[np - 1]] = NULL; if ((o = wo_new(NM(SELF->c->name))) == NULL) return E_OUTOFMEMORY; }
+    for (k = 0; k < np - (comp ? 3 : 1); k++) {
+        const char *e = strstr(p, "And"); int L = e ? (int)(e - p) : lstrlenA(p); if (!L) { wsprintfA(b, "Parameter%d", k); } else { wrt_ncpy(b, p, L + 1 < 80 ? L + 1 : 80); p = e ? e + 3 : p + L; }
+        if (t[k].code == 'v' && t[k].size == 8 && !strcmp(tname(&t[k]), WUX "Interop.TypeName")) { DWORD q[2]; q[0] = (DWORD)hs_dup((HS)a[pos[k]]); q[1] = a[pos[k] + 1]; wrt_put(o, keep(b), 'v', q, 8); } else wrt_put(o, keep(b), t[k].code, a + pos[k], t[k].size);
+    }
+    return comp ? S_OK : wo_out(o, (void *)a[pos[np - 1]]);
+}
 static HRESULT WINAPI any(const WTH *h, DWORD *a)
 {
     const char *n = NM(h->m->name), *cl; int L = lstrlenA(n); char b[120]; WT t; DWORD v[9]; WO *o; void *p; HRESULT hr;
     if (!SELF->fac || !SELF->c) return PASS;
-    cl = NM(SELF->c->name);
+    cl = NM(SELF->c->name); if (n[0] == 'C' && (hr = ds_make(h, a)) != PASS) return hr;
     if (!strncmp(n, "get_", 4) && L > 12 && !strcmp(n + L - 8, "Property")) { if (!a[1]) return E_POINTER; wrt_ncpy(b, n + 4, L - 11); return wo_give(xa_prop(cl, b), (void *)a[1]); }
     if (!strncmp(n, "get_", 4) && L > 9 && !strcmp(n + L - 5, "Event")) {
         const char *k; if (!a[1]) return E_POINTER; wrt_ncpy(b, n + 4, L - 8); k = keep(b);
@@ -435,7 +558,7 @@ static HRESULT WINAPI any(const WTH *h, DWORD *a)
         return S_OK;
     }
     if (!strncmp(n, "Set", 3) && h->nb >= 12 && wm_args(h->m, h->inst, 0, &t) == 'o' && (o = wo_inner((void *)a[1])) != NULL && !(wm_args(h->m, h->inst, 1, &t) & 0x80) && !wm_args(h->m, h->inst, 2, &t)) {
-        const char *k = xa_key(cl, n + 3); wm_args(h->m, h->inst, 1, &t); wrt_put(o, k, t.code, a + 2, t.size); if (o->chg) o->chg(o, k); return S_OK;
+        const char *k = xa_key(cl, n + 3); wm_args(h->m, h->inst, 1, &t); { int same = o->chg && wrt_same(o, k, t.code, a + 2, t.size); wrt_put(o, k, t.code, a + 2, t.size); if (o->chg && !same) o->chg(o, k); } return S_OK;
     }
     hr = PASS;
     return hr;
@@ -448,7 +571,7 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
 {
     static const struct { const char *k; double v; const char *cls; } D[] = {
         { "Width", -1 }, { "Height", -1 }, { "MaxWidth", -2 }, { "MaxHeight", -2 }, { "Opacity", 1 }, { "HorizontalAlignment", 3 }, { "VerticalAlignment", 3 }, { "IsHitTestVisible", 1 }, { "IsTapEnabled", 1 }, { "IsDoubleTapEnabled", 1 }, { "IsRightTapEnabled", 1 }, { "IsHoldingEnabled", 1 },
-        { "IsEnabled", 1 }, { "IsTabStop", 1 }, { "TabIndex", 2147483647.0 }, { "FontSize", 14 }, { "FontWeight", 400 }, { "UseLayoutRounding", 1 }, { "CompositionScaleX", 1 }, { "CompositionScaleY", 1 }, { "RowSpan", 1 }, { "ColumnSpan", 1 }, { "Stretch", 2, WUC "Image" }, { "Stretch", 2, WUC "Viewbox" },
+        { "IsEnabled", 1 }, { "IsTabStop", 1 }, { "TabIndex", 2147483647.0 }, { "FontSize", 14 }, { "FontWeight", 400 }, { "UseLayoutRounding", 1 }, { "HorizontalContentAlignment", 1 }, { "VerticalContentAlignment", 1 }, { "ComputedVerticalScrollBarVisibility", 1 }, { "ComputedHorizontalScrollBarVisibility", 1 }, { "CompositionScaleX", 1 }, { "CompositionScaleY", 1 }, { "RowSpan", 1 }, { "ColumnSpan", 1 }, { "Stretch", 2, WUC "Image" }, { "Stretch", 2, WUC "Viewbox" },
         { "StrokeThickness", 1 }, { "TextWrapping", 1 }, { "TextAlignment", 1 }, { "Maximum", 100, WUC "Slider" }, { "Maximum", 100, WUC "ProgressBar" }, { "Maximum", 1 }, { "LargeChange", 1 }, { "SmallChange", 0.1 }, { "ZoomFactor", 1 }, { "MaxZoomFactor", 10 }, { "MinZoomFactor", 0.1 }, { "SelectedIndex", -3 }, { "CacheSize", 10 },
         { "ScaleX", 1 }, { "ScaleY", 1 }, { "SpeedRatio", 1 }, { "StretchDirection", 2 }, { "IsActive", 0 }, { "Volume", 1 }, { "AutoPlay", 1 } };
     int i; double d = 0; float f;
@@ -480,12 +603,18 @@ static void *look(WO *d, void *key, int depth)               /* in a dictionary 
     m = wo_of(wrt_get_o(d, "MergedDictionaries")); if (m) for (i = (int)wv_n(m) - 1; i >= 0; i--) { WO *x = wo_inner(wv_at(m, i)); if (x && (r = look(x, key, depth + 1)) != NULL) return r; }          /* the last one wins */
     return NULL;
 }
-HRESULT xa_miss(WO *o, const void *key, void **out) { void *r; if (!o->c || strcmp(NM(o->c->name), RD) || (r = look(o, *(void *const *)key, 0)) == NULL) return WE_BOUNDS; if (out) { ADDREF(r); *out = r; } return S_OK; }
+static void *system_resource(const char *key);
+HRESULT xa_miss(WO *o, const void *key, void **out) { void *r; if (!o->c || strcmp(NM(o->c->name), RD) || (r = look(o, *(void *const *)key, 0)) == NULL) { HS n = NULL; char b[160]; void *q; if (!o->c || strcmp(NM(o->c->name), RD) || !g_app || wo_of(wrt_get_o(g_app, "Resources")) != o || wrt_unbox(*(void *const *)key, PT_STRING, &n) <= 0) return WE_BOUNDS; hs_to_a(n, b, sizeof b); hs_del(n); if ((q = system_resource(b)) == NULL) return WE_BOUNDS; if (out) *out = q; else RELEASE(q); return S_OK; } if (out) { ADDREF(r); *out = r; } return S_OK; }
 static DWORD system_colour(const char *k)                    /* names of the system's own brushes, by what is in them (the light theme); 0: none of these */
 {
     static const struct { const char *n; DWORD c; } S[] = { { "Accent", 0xFF0078D7UL }, { "Hyperlink", 0xFF0066B4UL }, { "DisabledForeground", 0x66000000UL }, { "ApplicationPageBackground", 0xFFFFFFFFUL }, { "SystemControlBackground", 0xFFE6E6E6UL }, { "ChromeMediumLow", 0xFFF2F2F2UL }, { "ChromeMedium", 0xFFE6E6E6UL }, { "ChromeLow", 0xFFF2F2F2UL }, { "ChromeHigh", 0xFFCCCCCCUL }, { "ChromeWhite", 0xFFFFFFFFUL }, { "ChromeBlack", 0xFF000000UL }, { "AltHigh", 0xFFFFFFFFUL }, { "AltMedium", 0x99FFFFFFUL }, { "AltLow", 0x33FFFFFFUL },
-        { "BaseHigh", 0xFF000000UL }, { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseLow", 0x33000000UL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "Background", 0xFFFFFFFFUL }, { "Foreground", 0xFF000000UL }, { "Border", 0x66000000UL } };
-    int i; for (i = 0; i < (int)(sizeof S / sizeof S[0]); i++) if (strstr(k, S[i].n)) return S[i].c | 1;
+        { "BaseHigh", 0xFF000000UL }, { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseLow", 0x33000000UL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "Background", 0xFFFFFFFFUL }, { "Foreground", 0xFF000000UL }, { "Border", 0x66000000UL }, { "FocusVisualPrimary", 0xFF000000UL }, { "FocusVisualSecondary", 0x99FFFFFFUL } };
+    static const struct { const char *n; DWORD c; } E[] = { { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseHigh", 0xFF000000UL }, { "BaseLow", 0x33000000UL }, { "AltMediumHigh", 0xCCFFFFFFUL }, { "AltMediumLow", 0x66FFFFFFUL }, { "AltMedium", 0x99FFFFFFUL }, { "AltHigh", 0xFFFFFFFFUL }, { "ChromeAltLow", 0xFF171717UL }, { "AltLow", 0x33FFFFFFUL },
+        { "ChromeBlackHigh", 0xFF000000UL }, { "ChromeBlackMediumLow", 0x66000000UL }, { "ChromeBlackMedium", 0xCC000000UL }, { "ChromeBlackLow", 0x33000000UL }, { "ChromeDisabledHigh", 0xFFCCCCCCUL }, { "ChromeDisabledLow", 0xFF7A7A7AUL }, { "ChromeMediumLow", 0xFFF2F2F2UL }, { "ChromeMedium", 0xFFE6E6E6UL }, { "ChromeHigh", 0xFFCCCCCCUL }, { "ChromeLow", 0xFFF2F2F2UL }, { "ChromeWhite", 0xFFFFFFFFUL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "AccentLow", 0x660078D7UL }, { "AccentMedium", 0x990078D7UL }, { "AccentHigh", 0xB30078D7UL }, { "Accent", 0xFF0078D7UL } };
+    static const struct { const char *n; int c; } W[] = { { "SystemColorButtonFaceColor", COLOR_BTNFACE }, { "SystemColorButtonTextColor", COLOR_BTNTEXT }, { "SystemColorGrayTextColor", COLOR_GRAYTEXT }, { "SystemColorHighlightTextColor", COLOR_HIGHLIGHTTEXT }, { "SystemColorHighlightColor", COLOR_HIGHLIGHT }, { "SystemColorWindowTextColor", COLOR_WINDOWTEXT }, { "SystemColorWindowColor", COLOR_WINDOW }, { "SystemColorActiveCaptionColor", COLOR_ACTIVECAPTION }, { "SystemColorCaptionTextColor", COLOR_CAPTIONTEXT } };
+    int i, L = lstrlenA(k), m; if (!strncmp(k, "SystemColorHotlight", 19)) return 0xFF0066CDUL; if (!strncmp(k, "SystemColor", 11)) for (i = 0; i < 9; i++) if (!strncmp(k, W[i].n, lstrlenA(W[i].n)) && (!k[lstrlenA(W[i].n)] || !strcmp(k + lstrlenA(W[i].n), "Brush"))) { COLORREF c = GetSysColor(W[i].c); return 0xFF000001UL | (DWORD)GetRValue(c) << 16 | (DWORD)GetGValue(c) << 8 | GetBValue(c); }          /* (what the user has set) */
+    if (L > 5 && (!strcmp(k + L - 5, "Brush") || !strcmp(k + L - 5, "Color"))) L -= 5; if (!strncmp(k, "System", 6)) for (i = 0; i < (int)(sizeof E / sizeof E[0]); i++) { m = lstrlenA(E[i].n); if (L >= m && !strncmp(k + L - m, E[i].n, m)) return E[i].c | 1; }           /* (SystemControlHighlightAltBaseHighBrush: BaseHigh) */
+    for (i = 0; i < (int)(sizeof S / sizeof S[0]); i++) if (strstr(k, S[i].n)) return S[i].c | 1;
     return 0;
 }
 void *xa_look(WO *o, const char *key)
@@ -496,21 +625,62 @@ void *xa_look(WO *o, const char *key)
     if ((r = look(d, b, 0)) != NULL) ADDREF(r);
     RELEASE(b); return r;
 }
-/* {Binding}: taken once, from the DataContext or the Source, by names of properties the program's class says it has */
-void xa_bind(void *obj, const char *owner, const char *prop, WO *b) { WO *o = wo_inner(obj); (void)owner; if (o) wrt_put_o(o, xa_key("*bind", prop), wo_def(b)); wrt_once("a binding is kept, but not followed:", prop); }
+/* what every program finds in Windows 10's own resources (generic.xaml, the light theme) */
+static WO *text_style(double size, WORD weight)
+{
+    WO *s = wo_new(WUX "Style"), *t; void *c = NULL; int i; static const char *const P[] = { "FontSize", "FontWeight", "TextWrapping" }; TYN y; if (!s) return NULL;
+    y.name = hs_a(WUC "TextBlock"); y.kind = 1; wrt_put(s, "TargetType", 'v', &y, 8); if (FAILED(xa_get(wo_def(s), NULL, "Setters", &c)) || !c) return s;
+    for (i = 0; i < 3; i++) { void *v = NULL; int n = i == 2 ? 2 : 0; if ((t = wo_new(WUX "Setter")) == NULL) break; wrt_put_o(t, "Property", wo_def(xa_prop(WUC "TextBlock", P[i]))); if (i == 0) wrt_box(PT_F8, &size, &v); else if (i == 1) { const MIF *m = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Text.FontWeight"); WT w; if (m) { w = wm_argtype(m, 0); xa_box(&w, &weight, &v); } } else wrt_box(PT_I4, &n, &v); wrt_put_o(t, "Value", v); if (v) RELEASE(v); xa_append(c, wo_def(t)); wo_rel(t); }
+    RELEASE(c); return s;
+}
+static DWORD part_colour(const char *k)                      /* "TextControlForegroundPointerOver": the newer names, a part of a control and its state; 0: none of these */
+{
+    static const char *const ST[] = { "PointerOver", "Pressed", "Disabled", "Selected", "Checked", "Focused", "Unchecked", "Indeterminate", "Unselected", "Opened", "Expanded", "ReadOnly", "Highlighted" }; char b[120]; int L, i, z, over = 0, down = 0, off = 0, on = 0, again = 1; wrt_ncpy(b, k, sizeof b); L = lstrlenA(b);
+    while (again) { again = 0; for (i = 0; i < 13; i++) { z = lstrlenA(ST[i]); if (L > z && !strcmp(b + L - z, ST[i])) { b[L -= z] = 0; again = 1; if (i == 0) over = 1; else if (i == 1) down = 1; else if (i == 2) off = 1; else if (i == 3 || i == 4 || i == 7) on = 1; break; } } }
+#define ENDS(s) (L >= (int)sizeof s - 1 && !strcmp(b + L - (sizeof s - 1), s))
+    if (ENDS("Foreground") || ENDS("Glyph") || ENDS("GlyphForeground")) return off ? 0x66000001UL : strstr(b, "Placeholder") ? 0x99000001UL : strstr(b, "Hyperlink") ? 0xFF0066B5UL : 0xFF000001UL;
+    if (ENDS("SelectionHighlight") || ENDS("SelectionIndicator") || ENDS("SelectionIndicatorForeground")) return 0xFF0078D7UL;
+    if (ENDS("BorderBrush") || ENDS("Border") || ENDS("Stroke")) return strstr(b, "TextControl") || strstr(b, "ComboBox") || strstr(b, "CheckBox") || strstr(b, "RadioButton") || strstr(b, "ToggleSwitch") ? off ? 0x33000001UL : over ? 0xCC000001UL : 0x66000001UL : strstr(b, "Flyout") || strstr(b, "ToolTip") || strstr(b, "DropDown") || strstr(b, "Popup") ? 0xFFCCCCCDUL : 0x00FFFFFFUL;
+    if (ENDS("Fill")) return on ? 0xFF0078D7UL : off ? 0x33000001UL : 0x66000001UL;
+    if (ENDS("Background")) { if (on) return over ? 0x990078D7UL : down ? 0xB30078D7UL : 0x660078D7UL; if (strstr(b, "Flyout") || strstr(b, "ToolTip") || strstr(b, "DropDown") || strstr(b, "Popup")) return over ? 0x19000001UL : down ? 0x33000001UL : 0xFFF2F2F3UL; if (strstr(b, "TextControl") || strstr(b, "ComboBox")) return off ? 0x33000001UL : 0xFFFFFFFFUL; if (!strncmp(b, "Button", 6) || strstr(b, "ToggleButton") || strstr(b, "RepeatButton")) return down ? 0x66000001UL : 0x33000001UL; return down ? 0x33000001UL : over ? 0x19000001UL : 0x00FFFFFFUL; }
+    return 0;
+}
+static void *system_resource(const char *key)
+{
+    static const struct { const char *n; char k; double v; } T[] = {          /* d a number, t a Thickness, f a font, s a style for texts (size; + weight / 10000), g a GridLength, v a Visibility */
+        { "ContentControlThemeFontFamily", 'f', 0 }, { "SymbolThemeFontFamily", 'f', 1 }, { "PivotHeaderItemFontFamily", 'f', 0 }, { "PivotTitleFontFamily", 'f', 0 }, { "XamlAutoFontFamily", 'f', 0 }, { "ControlContentThemeFontSize", 'd', 15 }, { "ContentControlFontSize", 'd', 20 }, { "TextStyleLargeFontSize", 'd', 18.14 }, { "TextStyleExtraLargeFontSize", 'd', 25.5 }, { "ToolTipContentThemeFontSize", 'd', 12 }, { "PivotTitleFontSize", 'd', 15 }, { "PivotHeaderItemFontSize", 'd', 24 }, { "CaptionTextBlockFontSize", 'd', 12 },
+        { "HeaderTextBlockStyle", 's', 46.03 }, { "SubheaderTextBlockStyle", 's', 34.03 }, { "TitleTextBlockStyle", 's', 24.035 }, { "SubtitleTextBlockStyle", 's', 20.04 }, { "BaseTextBlockStyle", 's', 15.06 }, { "BodyTextBlockStyle", 's', 15.04 }, { "CaptionTextBlockStyle", 's', 12.04 }, { "HighContrastStrokeThickness", 'd', 0 }, { "ButtonBorderThemeThickness", 't', 2 }, { "CheckBoxBorderThemeThickness", 'd', 2 }, { "RadioButtonBorderThemeThickness", 'd', 2 }, { "ToggleButtonBorderThemeThickness", 't', 2 }, { "TextControlBorderThemeThickness", 't', 2 }, { "ComboBoxBorderThemeThickness", 't', 2 }, { "ComboBoxDropdownBorderThickness", 't', 1 }, { "FlyoutBorderThemeThickness", 't', 1 }, { "HyperlinkButtonBorderThemeThickness", 't', 2 }, { "MenuFlyoutPresenterBorderThemeThickness", 't', 1 }, { "ToolTipBorderThemeThickness", 't', 1 }, { "SplitViewLeftBorderThemeThickness", 't', 0 }, { "ContentDialogBorderWidth", 't', 1 },
+        { "TextControlThemeMinHeight", 'd', 32 }, { "TextControlThemeMinWidth", 'd', 64 }, { "ListViewItemMinHeight", 'd', 44 }, { "ListViewItemMinWidth", 'd', 88 }, { "FlyoutThemeMaxHeight", 'd', 758 }, { "FlyoutThemeMaxWidth", 'd', 456 }, { "FlyoutThemeMinHeight", 'd', 44 }, { "FlyoutThemeMinWidth", 'd', 96 }, { "ComboBoxPopupThemeMinWidth", 'd', 80 }, { "ComboBoxArrowThemeFontSize", 'd', 21 }, { "SplitViewOpenPaneThemeLength", 'd', 320 }, { "SplitViewCompactPaneThemeLength", 'd', 48 }, { "SliderHorizontalHeight", 'd', 44 }, { "ScrollBarSize", 'd', 12 }, { "ContentDialogMinWidth", 'd', 320 }, { "ContentDialogMaxWidth", 'd', 548 }, { "ContentDialogMinHeight", 'd', 184 }, { "ContentDialogMaxHeight", 'd', 756 }, { "ContentDialogButtonMinWidth", 'd', 130 }, { "ContentDialogButtonMaxWidth", 'd', 202 }, { "ContentDialogButtonHeight", 'd', 32 }, { "ContentDialogTitleMaxHeight", 'd', 56 },
+        { "ListPickerFlyoutPresenterItemMargin", 't', 0 }, { "ListViewItemDisabledThemeOpacity", 'd', 0.3 }, { "ListViewItemDragThemeOpacity", 'd', 0.8 }, { "AppBarThemeMinHeight", 'd', 48 }, { "AppBarThemeCompactHeight", 'd', 48 }, { "PivotItemMargin", 't', 12 }, { "FlyoutContentThemePadding", 't', 12 } };
+    int i; void *r = NULL; WO *o; DWORD c, own; WT t; BYTE q[4]; const MIF *m; double v, th[4]; HS h;
+    for (i = 0; i < (int)(sizeof T / sizeof T[0]); i++) if (!strcmp(T[i].n, key)) {
+        v = T[i].v;
+        switch (T[i].k) {
+        case 'd': wrt_box(PT_F8, &v, &r); return r;
+        case 't': th[0] = th[1] = th[2] = th[3] = v; if ((m = wm_gen("Windows.Foundation.IReference`1", WUX "Thickness")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, th, &r); } return r;
+        case 'f': if ((o = wo_new(WUX "Media.FontFamily")) != NULL) { h = hs_a(v ? "Segoe MDL2 Assets" : "Segoe UI"); wrt_put_s(o, "Source", h); hs_del(h); wo_out(o, &r); } return r;
+        default: i = (int)v; if ((o = text_style(i, (WORD)((v - i) * 10000 + 0.5))) != NULL) wo_out(o, &r); return r;
+        }
+    }
+    { int L = lstrlenA(key); if (L > 20 && !strcmp(key + L - 20, "BorderThemeThickness")) { th[0] = th[1] = th[2] = th[3] = 2; if ((m = wm_gen("Windows.Foundation.IReference`1", WUX "Thickness")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, th, &r); } return r; } }
+    if (!strstr(key, "Brush") && !strstr(key, "Color") && (c = part_colour(key)) != 0) { own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
+    if ((!strstr(key, "Brush") && !strstr(key, "Color")) || (c = system_colour(key)) == 0) return NULL;
+    own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1;
+    if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
+    q[0] = (BYTE)(own >> 24); q[1] = (BYTE)(own >> 16); q[2] = (BYTE)(own >> 8); q[3] = (BYTE)own; if ((m = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Color")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, q, &r); }
+    return r;
+}
+static struct { char u[200]; WO *d; } G[12]; static int g_ng;         /* the generic.xaml of libraries (generic()): what their templates name is looked for there too */
 void *xa_resource(WO *from, const char *key)
 {
-    HS h = hs_a(key); void *b = NULL, *r = NULL; XE *e = from ? xe_of(from) : NULL; WO *d; DWORD c; DWORD own = 0;
+    HS h = hs_a(key); void *b = NULL, *r = NULL; XE *e = from ? xe_of(from) : NULL; WO *d;
     wrt_box_s(h, &b); hs_del(h); if (!b) return NULL;
     if (from && from->c && !strcmp(NM(from->c->name), RD)) r = look(from, b, 0);
     for (; e && !r; e = e->up) if ((d = wo_inner(wrt_get_o(e->o, "Resources"))) != NULL) r = look(d, b, 0);
     if (!r && g_app && (d = wo_inner(wrt_get_o(g_app, "Resources"))) != NULL) r = look(d, b, 0);
+    { int i; for (i = 0; i < g_ng && !r; i++) if (G[i].d) r = look(G[i].d, b, 0); }
     RELEASE(b); if (r) { ADDREF(r); return r; }
-    if ((strstr(key, "Brush") || strstr(key, "Color")) && (c = system_colour(key)) != 0) {
-        c = c & 1 ? c & ~1UL : c; own = c; if ((c & 0xFFFFFF) == 0xFFFFFE) own |= 1;
-        if (!strstr(key, "Brush")) { WT t; BYTE q[4]; const MIF *i = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Color"); q[0] = (BYTE)(own >> 24); q[1] = (BYTE)(own >> 16); q[2] = (BYTE)(own >> 8); q[3] = (BYTE)own; if (i) { t = wm_argtype(i, 0); xa_box(&t, q, &r); } return r; }
-        { WO *o = brush(own); if (o) wo_out(o, &r); } return r;
-    }
+    if ((r = system_resource(key)) != NULL) return r;
     wrt_once("no such resource:", key);
     return NULL;
 }
@@ -530,46 +700,88 @@ HRESULT xa_append(void *coll, void *item)
 /* a Style: its values where the element has none of its own, then those of the style it is based on */
 static void dress(WO *o, WO *s, int depth)
 {
-    WO *v = s ? wo_of(wrt_get_o(s, "Setters")) : NULL, *t; DWORD i; DPD *d; HRESULT hr;
+    WO *v = s ? wo_of(wrt_get_o(s, "Setters")) : NULL, *t; DWORD i; DPD *d, *w; HRESULT hr; const char *key; void *me = o->outer ? (void *)o->outer : wo_def(o); WP *p;
     for (i = 0; v && i < wv_n(v); i++) {
-        if ((t = wo_inner(wv_at(v, i))) == NULL || (d = dp_of(wrt_get_o(t, "Property"))) == NULL || wrt_prop(o, dkey(d))) continue;
-        if (!strcmp(d->name, "Template")) { wrt_once("a control is drawn the built-in way, not by the template of its style:", o->c ? NM(o->c->name) : ""); continue; }
-        hr = dp_put(o, d, (IUnknown *)wrt_get_o(t, "Value")); if (FAILED(hr)) { char b[200]; wsprintfA(b, "%.100s: %08lX", d->name, hr); wrt_once("a style sets what cannot be set:", b); }
+        if ((t = wo_inner(wv_at(v, i))) == NULL || (d = dp_of(wrt_get_o(t, "Property"))) == NULL) continue;
+        key = !d->own && !wm_class(d->owner) && (w = own_for(me, NULL, d->name)) != NULL ? w->key : dkey(o, d); if (wrt_prop(o, key)) continue;          /* (a property of the program's own is known by the one it has registered) */
+        hr = dp_put(o, d, (IUnknown *)wrt_get_o(t, "Value")); if ((p = wrt_prop(o, key)) != NULL) p->src = 1; if (FAILED(hr)) { char b[200]; wsprintfA(b, "%.100s: %08lX", d->name, hr); wrt_once("a style sets what cannot be set:", b); }
     }
     if (s && depth < 12) { t = wo_inner(wrt_get_o(s, "BasedOn")); if (t) dress(o, t, depth + 1); }
 }
+HRESULT xa_page(void *uri, void **out);
+static WO *generic(WO *o)                                    /* the style a library's or the program's own Themes/generic.xaml has for this control (DefaultStyleKey) */
+{
+    static int deep; void *k = wrt_get_o(o, "DefaultStyleKey"), *uri, *p = NULL, *own = NULL; HS h = NULL; char key[300], u[200]; int i; WO *r = NULL, *w; HRESULT hr;
+    char lib[100]; lib[0] = 0; if (!k || deep > 3) return NULL;
+    if (!is_str(k, &h)) {                                    /* .NET: a type, "Library.Controls.Card, Library.Controls, Version=..." */
+        const MIF *f = wm_gen("Windows.Foundation.IReference`1", WUX "Interop.TypeName"); void *b = NULL; struct { HS name; int kind; } y; char *c, *e; y.name = NULL; if (!f || FAILED(QI(k, &f->iid, &b)) || !b) { wrt_once("a DefaultStyleKey that is no name:", o->c ? NM(o->c->name) : "?"); return NULL; }
+        hr = ((HRESULT (WINAPI *)(void *, void *))VT(b)[6])(b, &y); RELEASE(b); if (FAILED(hr) || !y.name) return NULL; hs_to_a(y.name, key, 290); hs_del(y.name);
+        if ((c = strchr(key, ',')) != NULL) { *c++ = 0; while (*c == ' ') c++; if ((e = strchr(c, ',')) != NULL) *e = 0; wrt_ncpy(lib, c, sizeof lib); } h = hs_a(key);
+    }
+    hs_to_a(h, u, 180); hs_del(h); wsprintfA(key, "*style:%s", u); uri = wrt_get_o(o, "DefaultStyleResourceUri"); lstrcpyA(u, "ms-appx:///Themes/generic.xaml"); if (lib[0]) wsprintfA(u, "ms-appx:///%s/Themes/generic.xaml", lib);
+    if (uri) { HS t = NULL; WO *q = wo_of(uri); if (q && (t = wrt_get_s(q, "RawUri")) == NULL) t = wrt_get_s(q, "AbsoluteUri"); if (t) hs_to_a(t, u, sizeof u); }
+    for (i = 0; i < g_ng && strcmp(G[i].u, u); i++) ;
+    if (i == g_ng) { if (g_ng == 12) return NULL; g_ng++; lstrcpyA(G[i].u, u); G[i].d = NULL; if (!uri) { h = hs_a(u); if ((w = wrt_uri(h)) != NULL) wo_out(w, &own); hs_del(h); uri = own; } deep++; if (uri && SUCCEEDED(hr = xa_page(uri, &p)) && p) G[i].d = wo_inner(p); else { wrt_once("no looks of controls in", u); if (lib[0]) { h = hs_a("ms-appx:///Themes/generic.xaml"); w = wrt_uri(h); hs_del(h); p = NULL; if (w) { void *g = NULL; wo_out(w, &g); if (g && SUCCEEDED(xa_page(g, &p)) && p) G[i].d = wo_inner(p); if (g) RELEASE(g); } } } deep--; if (own) RELEASE(own); }
+    if (G[i].d && (p = xa_look(G[i].d, key)) != NULL) { r = wo_inner(p); RELEASE(p); } return r;
+}
+static void usual(WO *o)                                     /* what a control looks like when nobody says anything (defaults.xaml) */
+{ const MCL *c; WO *s; if (!wo_is(o, WUC "Control")) return; if (o->outer && (s = generic(o)) != NULL) dress(o, s, 0); for (c = o->c; c; c = c->base == 0xFFFF ? NULL : wm_cl + c->base) if ((s = xr_default(NM(c->name))) != NULL) { dress(o, s, 0); return; } }
+void xa_redress(XE *e)                                       /* what the old one has set goes */
+{
+    WO *o = e->o; WP *p; for (;;) { wrt_lock(); for (p = o->p; p && p->src != 1; p = p->next) ; wrt_unlock(); if (!p) break; unput(o, p->key); }
+    dress(o, wo_inner(wrt_get_o(o, "Style")), 0); usual(o);
+}
 void xa_dress(XE *e, int implicit)
 {
-    WO *o = e->o, *s; char k[200]; void *r = NULL; XE *q;
+    WO *o = e->o, *s; char k[300]; void *r = NULL; XE *q;
     if (!implicit) { dress(o, wo_inner(wrt_get_o(o, "Style")), 0); return; }
-    if (!o->c || wrt_get_o(o, "Style")) return;
+    if (!o->c) return; if (wrt_get_o(o, "Style")) { usual(o); return; }
+    if (o->outer) { char c[260]; HS h = xa_name(o->outer); hs_to_a(h, c, sizeof c); hs_del(h); wsprintfA(k, "*style:%.250s", c); } else
     wsprintfA(k, "*style:%.160s", NM(o->c->name)); for (q = e; q && !r; q = q->up) r = xa_look(q->o, k); if (!r && g_app) r = xa_look(g_app, k);
     if (r) { if ((s = wo_inner(r)) != NULL) dress(o, s, 0); RELEASE(r); }
+    usual(o);
 }
 
 /* ---- events --------------------------------------------------------------------------------------------------- */
 WO *xa_args(const char *cls, void *source) { WO *a = wo_new(cls); if (a) { a->bag = 1; if (source) wrt_put_o(a, "OriginalSource", source); } return a; }
 static void *me(XE *e) { return e->o->outer ? (void *)e->o->outer : wo_def(e->o); }
+/* the methods a class made from Control may have of its own (OnPointerPressed ...): it is asked first, and goes on to the ones of the class below if it likes */
+static WO *g_did[8]; static int g_ndid;                      /* these have been asked already */
+static HRESULT WINAPI co_base(const WTH *h, DWORD *a) { XE *e = xe_of(((WF *)a[0])->o); if (e) e->based |= 1UL << (SLOT(h) & 31); return S_OK; }
+static const WM M_CO[] = { { "*", (void *)co_base }, { NULL, NULL } };
+static int over_slot(const char *ev)
+{ static const struct { const char *n; int s; } S[] = { { "PointerEntered", 6 }, { "PointerPressed", 7 }, { "PointerMoved", 8 }, { "PointerReleased", 9 }, { "PointerExited", 10 }, { "PointerCaptureLost", 11 }, { "PointerCanceled", 12 }, { "PointerWheelChanged", 13 }, { "Tapped", 14 }, { "DoubleTapped", 15 }, { "Holding", 16 }, { "RightTapped", 17 }, { "KeyUp", 23 }, { "KeyDown", 24 }, { "GotFocus", 25 }, { "LostFocus", 26 }, { "DragEnter", 27 }, { "DragLeave", 28 }, { "DragOver", 29 }, { "Drop", 30 } }; int i; for (i = 0; i < 20; i++) if (!strcmp(S[i].n, ev)) return S[i].s; return 0; }
+static int over_(XE *e, int slot, WO *args)                  /* 1: what the system's own class does is to be done */
+{
+    void *p = NULL; WO *o = e->o; int r; if (!o->outer || !slot || !wo_is(o, WUC "Control")) return 1; if (FAILED(QI(o->outer, wrt_iid(WUC "IControlOverrides"), &p)) || !p) return 1;
+    e->based &= ~(1UL << slot); wo_ref(o); ((HRESULT (WINAPI *)(void *, void *))VT(p)[slot])(p, wo_def(args)); RELEASE(p); e = xe_of(o); r = !e || (e->based >> slot & 1); wo_rel(o); return r;
+}
 int xa_route(XE *e, const char *ev, WO *args)
 {
-    char b[80]; int h = 0;
-    wsprintfA(b, "*all.%.60s", ev);
-    while (e) {
-        XE *up = e->up; WO *o = e->o; wo_ref(o); h = wrt_get_i(args, "Handled", 0);
-        if (!h) wrt_fire(o, ev, me(e), wo_def(args));
-        if (o->e) wrt_fire(o, b, me(e), wo_def(args));        /* (AddHandler with "handled events too") */
-        wo_rel(o); e = up;
+    char b[80]; WO *r[200], *did[8]; int n = 0, i, k, nd = g_ndid, slot = over_slot(ev); memcpy(did, g_did, sizeof did); g_ndid = 0;                    /* (who is on the way is settled before the first is told: a handler may take the page apart) */
+    wsprintfA(b, "*all.%.60s", ev); for (; e && n < 200; e = e->up) if (e->o->e || (slot && e->o->outer)) { r[n++] = e->o; wo_ref(e->o); }
+    for (i = 0; i < n; i++) {
+        WO *o = r[i]; void *m = o->outer ? (void *)o->outer : wo_def(o); for (k = 0; k < nd && did[k] != o; k++) ; if (slot && o->outer && k == nd && xe_of(o) && !wrt_get_i(args, "Handled", 0)) over_(xe_of(o), slot, args); if (!wrt_get_i(args, "Handled", 0)) wrt_fire(o, ev, m, wo_def(args));
+        if (o->e) wrt_fire(o, b, m, wo_def(args));           /* (AddHandler with "handled events too") */
+        wo_rel(o);
     }
     return wrt_get_i(args, "Handled", 0);
+}
+static IUnknown *handler_of(const char *ev, IUnknown *h)     /* a delegate comes as an object: in a box of ours, of the program's runtime, or as it is; a reference */
+{
+    void *d = NULL, *p = NULL; WO *bx = wo_of(h); const MIF *i; char n[120]; if (bx && (d = wrt_get_o(bx, "Value")) != NULL) { ADDREF(d); return (IUnknown *)d; }
+    if (!strncmp(ev, "Pointer", 7)) lstrcpyA(n, WUX "Input.PointerEventHandler"); else if (!strncmp(ev, "Key", 3)) lstrcpyA(n, WUX "Input.KeyEventHandler"); else if (!strncmp(ev, "PreviewKey", 10)) lstrcpyA(n, WUX "Input.KeyEventHandler"); else if (!strncmp(ev, "Drag", 4) || !strcmp(ev, "Drop")) lstrcpyA(n, WUX "DragEventHandler");
+    else if (strstr(ev, "Tapped") || !strcmp(ev, "Holding") || !strncmp(ev, "Manip", 5) || !strncmp(ev, "Char", 4)) wsprintfA(n, WUX "Input.%.60sEventHandler", ev); else lstrcpyA(n, WUX "RoutedEventHandler");
+    if ((i = wm_gen("Windows.Foundation.IReference`1", n)) != NULL && SUCCEEDED(QI(h, &i->iid, &p)) && p) { if (FAILED(((HRESULT (WINAPI *)(void *, void **))VT(p)[6])(p, &d))) d = NULL; RELEASE(p); if (d) return (IUnknown *)d; } else if (!i) wrt_once("no box is known for", n);
+    ADDREF(h); return h;
 }
 static HRESULT WINAPI ue_addh(WF *t, void *ev, IUnknown *h, BYTE too)
 {
     WO *r = wo_of(ev); char b[80]; LONGLONG k; if (!r || !r->d || !h) return E_INVALIDARG;
-    wsprintfA(b, too ? "*all.%.60s" : "%.60s", (const char *)r->d);
-    { void *d = NULL; WO *bx = wo_of(h); if (bx && (d = wrt_get_o(bx, "Value")) != NULL) h = (IUnknown *)d; }        /* (a delegate comes as an object) */
-    k = wrt_listen(t->o, keep(b), h); (void)k; return S_OK;
+    wsprintfA(b, too ? "*all.%.60s" : "%.60s", (const char *)r->d); h = handler_of((const char *)r->d, h);
+    k = wrt_listen(t->o, keep(b), h); (void)k; RELEASE(h); return S_OK;
 }
-static HRESULT WINAPI ue_delh(WF *t, void *ev, IUnknown *h) { WO *r = wo_of(ev); WE *e; LONGLONG k = 0; const char *key = NULL; if (!r || !r->d) return E_INVALIDARG; wrt_lock(); for (e = t->o->e; e; e = e->next) if (e->h == h) { k = e->id; key = e->key; break; } wrt_unlock(); if (key) wrt_unlisten(t->o, key, k); return S_OK; }
+static HRESULT WINAPI ue_delh(WF *t, void *ev, IUnknown *h) { WO *r = wo_of(ev); WE *e; LONGLONG k = 0; const char *key = NULL; if (!r || !r->d || !h) return E_INVALIDARG; h = handler_of((const char *)r->d, h); wrt_lock(); for (e = t->o->e; e; e = e->next) if (e->h == h) { k = e->id; key = e->key; break; } wrt_unlock(); if (key) wrt_unlisten(t->o, key, k); RELEASE(h); return S_OK; }
 
 /* ---- windows --------------------------------------------------------------------------------------------------------- */
 XW *xw_list;
@@ -640,6 +852,7 @@ static void failed(const char *what, HRESULT hr)
     if (a) { wsprintfA(b, "%s: %08lX", what, hr); s = hs_a(b); wrt_put_s(a, "Message", s); hs_del(s); wrt_put_i(a, "Exception", (int)hr); if (g_app) wrt_fire_own(g_app, "UnhandledException", wo_def(a)); if (wrt_get_i(a, "Handled", 0)) { wo_rel(a); return; } wo_rel(a); }
     wsprintfA(b, "The program ended with an error of its own (%08lX, %s).", hr, what); MessageBoxA(NULL, b, wrt_package()->display, MB_ICONERROR | MB_OK | MB_SETFOREGROUND); ExitProcess((UINT)hr);
 }
+static HRESULT WINAPI ap_load(WF *t, void *comp, void *uri);
 static void started(void *p)                                 /* on the thread of the window */
 {
     START *s = (START *)p; CVIEW *v = wc_make(1); XW *w; WO *a; void *ov; HRESULT hr; HWND h;
@@ -647,6 +860,9 @@ static void started(void *p)                                 /* on the thread of
     a = xa_args(WUX "ApplicationInitializationCallbackParams", NULL); hr = ((HRESULT (WINAPI *)(void *, void *))VT(s->cb)[3])(s->cb, a ? wo_def(a) : NULL); if (a) wo_rel(a);
     if (FAILED(hr)) { failed("start", hr); return; }
     if (!g_app) { wrt_log("the program has made no Application"); return; }
+    if (!g_appxaml && g_app->outer) {                         /* (a program in C++/CX leaves that to the system) */
+        HS u = hs_a("ms-appx:///App.xaml"); WO *q = wrt_uri(u); hs_del(u); if (q) { hr = ap_load(NULL, g_app->outer, wo_def(q)); if (FAILED(hr)) wrt_log("App.xaml: %08lX", hr); wo_rel(q); }
+    }
     if ((ov = wo_over(g_app, WUX "IApplicationOverrides")) == NULL) return;
     if ((a = xa_args(WUX "WindowCreatedEventArgs", NULL)) != NULL) { wrt_put_o(a, "Window", wo_def(w->win)); ((HRESULT (WINAPI *)(void *, void *))VT(ov)[14])(ov, wo_def(a)); wo_rel(a); }
     if ((a = wc_launch()) != NULL) {
@@ -676,6 +892,7 @@ static HRESULT WINAPI ap_load(WF *t, void *comp, void *uri)
 {
     const BYTE *b; DWORD n; HANDLE m; HRESULT hr; (void)t;
     if (!comp) return E_INVALIDARG;
+    if (g_app && wo_inner(comp) == g_app) g_appxaml = 1;
     if (FAILED(hr = page_file(uri, &b, &n, &m))) return hr;
     hr = xb_load(b, n, comp, NULL); if (m) { UnmapViewOfFile((LPVOID)b); CloseHandle(m); }
     return hr;
@@ -694,7 +911,7 @@ static HRESULT WINAPI rd_source(WF *t, void *uri)
 {
     void *p = NULL; HRESULT hr; WO *d, *m; wrt_put_o(t->o, "Source", uri); if (!uri) return S_OK;
     if (FAILED(hr = xa_page(uri, &p)) || !p) { wrt_log("a dictionary of resources cannot be read: %08lX", hr); return hr; }
-    if ((d = wo_inner(p)) != NULL) { void *x = NULL; WT q; if (!wrt_prop(t->o, "MergedDictionaries")) xa_get(wo_def(t->o), NULL, "MergedDictionaries", &x); if (x) RELEASE(x); (void)q; m = wo_of(wrt_get_o(t->o, "MergedDictionaries")); if (m) xa_append(wo_def(m), p); }
+    if ((d = wo_inner(p)) != NULL) { void *x = NULL; WT q; if (!wrt_prop(t->o, "MergedDictionaries")) xa_get(wo_def(t->o), NULL, "MergedDictionaries", &x); if (x) RELEASE(x); (void)q; m = wo_of(wrt_get_o(t->o, "MergedDictionaries")); if (m) xa_append(wo_def(m), p); if (wrt_get_o(d, "ThemeDictionaries")) wrt_put_o(t->o, "ThemeDictionaries", wrt_get_o(d, "ThemeDictionaries")); }          /* (what is in it is there as if it stood here: Lookup in its themes) */
     RELEASE(p);
     return S_OK;
 }
@@ -707,35 +924,40 @@ static HRESULT WINAPI fe_name(WF *t, HS n, void **out)
 {
     XE *e = xe_of(t->o); WO *s; void **p; if (!out) return E_POINTER; *out = NULL; if (!e || !n) return S_OK;
     for (; e; e = e->up) if ((s = wo_of(wrt_get_o(e->o, "*names"))) != NULL && (p = (void **)wmap_find(s, &n)) != NULL) { WO *k = wo_of(*p); if (!k) { ADDREF(*p); *out = *p; } else if (k->outer) return QI(k->outer, wrt_iid(WUX "IDependencyObject"), out); else wo_give(k, out); return S_OK; }          /* names of the page */
-    if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); }
+    if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); } else { XE *q = xe_of(t->o); while (q && q->up && !wrt_prop(q->o, "*names")) q = q->up; if (q && (s = xb_deferred(q, n)) != NULL) { *out = s->outer ? (void *)s->outer : wo_def(s); ADDREF(*out); } }
     return S_OK;
 }
-static HRESULT WINAPI fe_aw(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->w : 0; return S_OK; }
+static HRESULT WINAPI fe_aw(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->type == ET_TEXT && e->w > 1 ? e->w - 0.3 : e->w : 0; return S_OK; }          /* (a text is a fraction narrower than the whole pixels it gets: programs compare the two) */
 static HRESULT WINAPI fe_ah(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->h : 0; return S_OK; }
 static HRESULT WINAPI fe_parent(WF *t, void **out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; *out = NULL; if (e && e->up) { *out = me(e->up); ADDREF(*out); } return S_OK; }
 static HRESULT WINAPI fe_uri(WF *t, void **out) { HS h; (void)t; if (!out) return E_POINTER; h = hs_a("ms-appx:///"); *out = NULL; { WO *u = wrt_uri(h); hs_del(h); return u ? wo_out(u, out) : E_FAIL; } }
 static HRESULT WINAPI fe_ctx(WF *t, void **out) { XE *e = xe_of(t->o); void *p = NULL; if (!out) return E_POINTER; for (; e && !p; e = e->up) p = wrt_get_o(e->o, "DataContext"); if (!e && !p) p = wrt_get_o(t->o, "DataContext"); if ((*out = p) != NULL) ADDREF(p); return S_OK; }
 static const WM M_FE[] = { { "FindName", (void *)fe_name }, { "get_ActualWidth", (void *)fe_aw }, { "get_ActualHeight", (void *)fe_ah }, { "get_Parent", (void *)fe_parent }, { "get_BaseUri", (void *)fe_uri }, { "get_DataContext", (void *)fe_ctx }, { NULL, NULL } };
-static HRESULT WINAPI fo_meas(WF *t, float w, float h, FSIZE *out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; out->w = out->h = 0; if (!e) return S_OK; e->tab = 1; xe_measure(e, w, h); e->tab = 0; out->w = e->uw; out->h = e->uh; return S_OK; }          /* (tab: from inside the program's own method: not to it again) */
+#define ROOM(x) if (x > 1e29f) x = 1e30f                      /* "as much as it wants": infinite for programs, INF in wrtxlay.c */
+static HRESULT WINAPI fo_meas(WF *t, float w, float h, FSIZE *out) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (!out) return E_POINTER; out->w = out->h = 0; if (!e) return S_OK; e->tab = 1; xe_measure(e, w, h); e->tab = 0; out->w = e->uw; out->h = e->uh; return S_OK; }          /* (tab: from inside the program's own method: not to it again) */
 static HRESULT WINAPI fo_arr(WF *t, float w, float h, FSIZE *out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; out->w = w; out->h = h; if (e) { e->tab = 1; xe_arrange(e, 0, 0, w, h); e->tab = 0; } return S_OK; }
 static HRESULT WINAPI fo_tmpl(WF *t) { (void)t; return S_OK; }
 static const WM M_FO[] = { { "MeasureOverride", (void *)fo_meas }, { "ArrangeOverride", (void *)fo_arr }, { "OnApplyTemplate", (void *)fo_tmpl }, { NULL, NULL } };
 int xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh)
 {
     void *p; FSIZE s; HRESULT hr; if (!e->o->outer || e->tab) return 0;
-    if (!e->nx && e->type != ET_PANEL) return 0;             /* only a panel, or a class known to have some: asking costs time */
+    if (!e->nx && e->type != ET_PANEL && e->type != ET_ELEMENT) return 0;             /* only a panel, an icon, or a class known to have some: asking costs time */
     if (FAILED(QI(e->o->outer, wrt_iid(WUX "IFrameworkElementOverrides"), &p)) || !p) return 0;
+    if (w > 1e29f) w = (float)g_inf; if (h > 1e29f) h = (float)g_inf;
     hr = ((HRESULT (WINAPI *)(void *, float, float, void *))VT(p)[arrange ? 7 : 6])(p, w, h, &s); RELEASE(p); if (FAILED(hr)) return 0;
     *rw = s.w; *rh = s.h; return 1;
 }
 static HRESULT WINAPI ue_want(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->dw : 0; s->h = e ? e->dh : 0; return S_OK; }
 static HRESULT WINAPI ue_size(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->w : 0; s->h = e ? e->h : 0; return S_OK; }
-static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); if (e) xe_measure(e, w, h); return S_OK; }
+static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (e) xe_measure(e, w, h); return S_OK; }
 static HRESULT WINAPI ue_arr(WF *t, FRECT r) { XE *e = xe_of(t->o); if (e) xe_arrange(e, r.x, r.y, r.w, r.h); return S_OK; }
+static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || (w->busy != 1 && w->busy != 2)) xe_dirty(e); return S_OK; }       /* (while everything is measured and arranged: it is on its way) */
 static HRESULT WINAPI ue_inval(WF *t) { xe_dirty(xe_of(t->o)); return S_OK; }
 static HRESULT WINAPI ue_update(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (w && w->dirty) { xw_layout(w); redraw(w); } return S_OK; }
 static HRESULT WINAPI ue_capt(WF *t, void *p, BYTE *ok) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; (void)p; if (!ok) return E_POINTER; *ok = 0; if (w) { w->hold = e; SetCapture(w->v->h); *ok = 1; } return S_OK; }
-static void drop(XW *w, XE *e) { if (w && w->hold == e) { WO *a = xa_args(WUX "Input.PointerRoutedEventArgs", me(e)); w->hold = NULL; if (GetCapture() == w->v->h && !(w->v->keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) ReleaseCapture(); if (a) { xa_route(e, "PointerCaptureLost", a); wo_rel(a); } } }
+static WO *g_core;                                           /* what the last thing the pointer did looked like: an event without one of its own takes it from there */
+static WO *point_args(XW *w, XE *e, WO *core, const char *cls);
+static void drop(XW *w, XE *e) { if (w && w->hold == e) { WO *a = g_core ? point_args(w, e, g_core, WUX "Input.PointerRoutedEventArgs") : xa_args(WUX "Input.PointerRoutedEventArgs", me(e)); w->hold = NULL; if (GetCapture() == w->v->h && !(w->v->keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) ReleaseCapture(); if (a) { xa_route(e, "PointerCaptureLost", a); wo_rel(a); } } }
 static HRESULT WINAPI ue_rel(WF *t, void *p) { XE *e = xe_of(t->o); (void)p; if (e) drop(xe_win(e), e); return S_OK; }
 static HRESULT WINAPI ue_rels(WF *t) { return ue_rel(t, NULL); }
 static HRESULT WINAPI ue_trans(WF *t, void *to, void **out)
@@ -747,17 +969,18 @@ static HRESULT WINAPI ue_trans(WF *t, void *to, void **out)
     d = x - a; wrt_put_d(o, "X", d); d = y - b; wrt_put_d(o, "Y", d);
     { void *q = NULL; HRESULT hr = wo_qi(o, wrt_iid(WUX "Media.IGeneralTransform"), &q); wo_rel(o); *out = q; return hr; }
 }
-static const WM M_UE[] = { { "get_DesiredSize", (void *)ue_want }, { "get_RenderSize", (void *)ue_size }, { "Measure", (void *)ue_meas }, { "Arrange", (void *)ue_arr }, { "InvalidateMeasure", (void *)ue_inval }, { "InvalidateArrange", (void *)ue_inval }, { "UpdateLayout", (void *)ue_update }, { "CapturePointer", (void *)ue_capt }, { "ReleasePointerCapture", (void *)ue_rel }, { "ReleasePointerCaptures", (void *)ue_rels },
+static const WM M_UE[] = { { "get_DesiredSize", (void *)ue_want }, { "get_RenderSize", (void *)ue_size }, { "Measure", (void *)ue_meas }, { "Arrange", (void *)ue_arr }, { "InvalidateMeasure", (void *)ue_inval }, { "InvalidateArrange", (void *)ue_inva }, { "UpdateLayout", (void *)ue_update }, { "CapturePointer", (void *)ue_capt }, { "ReleasePointerCapture", (void *)ue_rel }, { "ReleasePointerCaptures", (void *)ue_rels },
     { "AddHandler", (void *)ue_addh }, { "RemoveHandler", (void *)ue_delh }, { "TransformToVisual", (void *)ue_trans }, { NULL, NULL } };
 static HRESULT WINAPI gt_point(WF *t, FPOINT p, FPOINT *out) { if (!out) return E_POINTER; if (!t->o->c || strcmp(NM(t->o->c->name), WUX "Media.TranslateTransform")) return E_NOTIMPL; out->x = p.x + (float)wrt_get_d(t->o, "X", 0); out->y = p.y + (float)wrt_get_d(t->o, "Y", 0); return S_OK; }
 static HRESULT WINAPI gt_rect(WF *t, FRECT p, FRECT *out) { if (!out) return E_POINTER; if (!t->o->c || strcmp(NM(t->o->c->name), WUX "Media.TranslateTransform")) return E_NOTIMPL; *out = p; out->x += (float)wrt_get_d(t->o, "X", 0); out->y += (float)wrt_get_d(t->o, "Y", 0); return S_OK; }
 static const WM M_GT[] = { { "TransformPoint", (void *)gt_point }, { "TransformBounds", (void *)gt_rect }, { NULL, NULL } };
+static int g_bykey;                                           /* the last thing touched was the keyboard */
 static HRESULT WINAPI ct_focus(WF *t, int how, BYTE *ok)
 {
-    XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; WO *a; XE *was; (void)how; if (!ok) return E_POINTER; *ok = 0; if (!w || !xe_b(e, "IsEnabled", 1) || !xe_b(e, "IsTabStop", 1)) return S_OK;
+    XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; WO *a; XE *was; if (!ok) return E_POINTER; *ok = 0; if (!w || !xe_b(e, "IsEnabled", 1) || !xe_b(e, "IsTabStop", 1)) return S_OK;
     if (w->focus != e) {
-        was = w->focus; w->focus = e; if (was && (a = xa_args(WUX "RoutedEventArgs", me(was))) != NULL) { was->focus = 0; xa_route(was, "LostFocus", a); wo_rel(a); }
-        e->focus = 1; if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { xa_route(e, "GotFocus", a); wo_rel(a); } redraw(w);
+        was = w->focus; w->focus = e; if (was && (a = xa_args(WUX "RoutedEventArgs", me(was))) != NULL) { was->focus = 0; wrt_put_i(was->o, "FocusState", 0); xt_looks(was, 1); xa_route(was, "LostFocus", a); wo_rel(a); }
+        e->focus = (BYTE)(how == 2 || (how == 3 && g_bykey) ? 2 : 1); wrt_put_i(e->o, "FocusState", how); xt_looks(e, 1); if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { xa_route(e, "GotFocus", a); wo_rel(a); } redraw(w);
     }
     *ok = 1; return S_OK;
 }
@@ -766,8 +989,6 @@ static HRESULT WINAPI vt_n(WF *t, void *p, int *n) { XE *e = xe_from(p), *k; (vo
 static HRESULT WINAPI vt_kid(WF *t, void *p, int n, void **out) { XE *e = xe_from(p), *k; (void)t; if (!out) return E_POINTER; *out = NULL; if (!e) return E_INVALIDARG; for (k = e->kid; k && n > 0; k = k->next) n--; if (!k || n) return WE_BOUNDS; return QI(me(k), wrt_iid(WUX "IDependencyObject"), out); }
 static HRESULT WINAPI vt_up(WF *t, void *p, void **out) { XE *e = xe_from(p); (void)t; if (!out) return E_POINTER; *out = NULL; return e && e->up ? QI(me(e->up), wrt_iid(WUX "IDependencyObject"), out) : S_OK; }
 static const WM M_VT[] = { { "GetChildrenCount", (void *)vt_n }, { "GetChild", (void *)vt_kid }, { "GetParent", (void *)vt_up }, { NULL, NULL } };
-static HRESULT WINAPI vs_go(WF *t, void *c, HS s, BYTE tr, BYTE *ok) { char b[80]; (void)t; (void)c; (void)tr; if (!ok) return E_POINTER; *ok = 0; hs_to_a(s, b, sizeof b); wrt_once("visual states are not done, GoToState says so:", b); return S_OK; }
-static const WM M_VS[] = { { "GoToState", (void *)vs_go }, { NULL, NULL } };
 
 /* ---- Frame and its pages -------------------------------------------------------------------------------------------------------------- */
 static WO *nav_args(const char *cls, void *page, void *param, HS type, int mode) { WO *a = xa_args(cls, NULL); TYN y; if (!a) return NULL; y.name = hs_dup(type); y.kind = 2; if (page) wrt_put_o(a, "Content", page); wrt_put_o(a, "Parameter", param); wrt_put(a, "SourcePageType", 'v', &y, 8); wrt_put_i(a, "NavigationMode", mode); return a; }
@@ -861,15 +1082,18 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
 {
     XE *e, *was = w->over; WO *a; if (was == now) return;
     w->over = now;
-    for (e = was; e && !inside(e, now); e = e->up) { e->hot = 0; if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { wrt_fire(e->o, "PointerExited", me(e), wo_def(a)); wo_rel(a); } }
-    for (e = now; e && !inside(e, was); e = e->up) { e->hot = 1; if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
+    for (e = was; e && !inside(e, now); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 10, a); (void)b; e->hot = 0; xt_looks(e, 1); if (a) { wrt_fire(e->o, "PointerExited", me(e), wo_def(a)); wo_rel(a); } }
+    for (e = now; e && !inside(e, was); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 6, a); if (b) { e->hot = 1; xt_looks(e, 1); } if (a) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
     redraw(w);
 }
-static XE *button_of(XE *e) { for (; e; e = e->up) if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE) return e; return NULL; }
+static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }
 static void click(XE *e)
 {
     WO *a, *o = e->o; void *c, *p; BYTE b = 0; int on;
     wo_ref(o);
+    if (e->type == ET_ITEMS) { BYTE y = (BYTE)!xe_b(e, "IsDropDownOpen", 0); wrt_put(o, "IsDropDownOpen", 'b', &y, 1); if (o->chg) o->chg(o, "IsDropDownOpen"); wo_rel(o); return; }
+    if (e->type == ET_ITEM) { if (!fly_menu(e)) { it_click(e); wo_rel(o); return; } if (wo_is(o, WUC "MenuFlyoutSubItem") || wo_is(o, WUC "MenuFlyoutSeparator")) { wo_rel(o); return; } }
+    if (e->type == ET_BUTTON && (dlg_click(e) || it_part(e))) { wo_rel(o); return; }
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE) {
         void *r = wrt_get_o(o, "IsChecked"); wrt_unbox(r, PT_BOOL, &b); on = !b; if (e->type == ET_RADIO) { XE *k; on = 1; if (e->up) for (k = e->up->kid; k; k = k->next) if (k != e && k->type == ET_RADIO) { HS g = wrt_get_s(k->o, "GroupName"), h = wrt_get_s(o, "GroupName"); BYTE z = 0; if ((g || h) && !hs_same(g, h)) continue; wrt_box(PT_BOOL, &z, &r); wrt_put_o(k->o, "IsChecked", r); RELEASE(r); } }
         b = (BYTE)on; wrt_box(PT_BOOL, &b, &r); wrt_put_o(o, "IsChecked", r); RELEASE(r); if (o->chg) o->chg(o, "IsChecked");
@@ -877,16 +1101,20 @@ static void click(XE *e)
         { const char *k = "IsOn"; if (wo_is(o, WUC "ToggleSwitch")) { wrt_put(o, k, 'b', &b, 1); if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Toggled", me(e), wo_def(a)); wo_rel(a); } } }
     }
     if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Click", me(e), wo_def(a)); wo_rel(a); }
-    if ((c = wrt_get_o(o, "Command")) != NULL) { p = wrt_get_o(o, "CommandParameter"); b = 0; if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void *, BYTE *))VT(c)[8])(c, p, &b)) && b) ((HRESULT (WINAPI *)(void *, void *))VT(c)[9])(c, p); }
+    if (wrt_tracing) { char n[60]; hs_to_a(wrt_get_s(o, "Name"), n, sizeof n); wrt_log("click: %s \"%s\", command %p", o->c ? NM(o->c->name) : "?", n, wrt_get_o(o, "Command")); }
+    if ((c = wrt_get_o(o, "Command")) != NULL) { HRESULT hr; p = wrt_get_o(o, "CommandParameter"); b = 0; hr = ((HRESULT (WINAPI *)(void *, void *, BYTE *))VT(c)[8])(c, p, &b); if (wrt_tracing) wrt_log("CanExecute(%s) of the button's command: %08lX %d", p ? "a parameter" : "NULL", hr, b); if (SUCCEEDED(hr) && b) ((HRESULT (WINAPI *)(void *, void *))VT(c)[9])(c, p); }
+    if (e->type == ET_BUTTON && (a = wo_inner(wrt_get_o(o, "Flyout"))) != NULL && xe_of(o)) fly_open(a, e, NULL);
     wo_rel(o);
 }
-static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, 1, &ok); return; } }
+static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, g_bykey ? 2 : 1, &ok); return; } }
 static int pointer(XW *w, const char *ev, WO *core)
 {
     WO *p = wo_of(wrt_get_o(core, "CurrentPoint")), *q, *a; FPOINT f; XE *e, *b; int h = 0, kind; static XE *pressed; static int pk;
-    if (!p || !w->root) return 0;
+    if (!p || !w->root) return 0; if (g_core != core) { wo_ref(core); if (g_core) wo_rel(g_core); g_core = core; }
     wrt_get(p, "Position", &f, 8); q = wo_of(wrt_get_o(p, "Properties")); kind = q ? wrt_get_i(q, "PointerUpdateKind", 0) : 0;
-    e = w->hold ? w->hold : xe_hit(w->root, f.x, f.y);
+    if (!strcmp(ev, "PointerPressed")) g_bykey = 0;
+    e = w->hold ? w->hold : xw_hit(w, f.x, f.y);
+    if (!strcmp(ev, "PointerPressed") && !w->hold) { static int eaten; (void)eaten; if (pop_away(w, e) || split_away(w, e)) { redraw(w); return 1; } }
     if ((q = source_at(w->hold ? w->hold : e)) != NULL) {     /* the program reads this panel's pointer itself, on another thread */
         CVIEW *v = (CVIEW *)q->d; POST *o; if (!wrt_has(q, ev)) return 1;
         if ((o = (POST *)wrt_alloc(sizeof *o)) != NULL) { o->v = V_PO; o->ref = 1; o->src = q; wo_ref(q); o->args = core; wo_ref(core); o->ev = keep(ev); wc_post(v, 1, o); po_rel(o); }
@@ -894,38 +1122,70 @@ static int pointer(XW *w, const char *ev, WO *core)
     }
     if (!strcmp(ev, "PointerEntered")) { crossed(w, e, core); return 0; }
     if (!strcmp(ev, "PointerExited")) { crossed(w, NULL, core); return 0; }
-    if (!strcmp(ev, "PointerCaptureLost")) { if (w->hold) { b = w->hold; w->hold = NULL; b->down = 0; if ((a = point_args(w, b, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { xa_route(b, ev, a); wo_rel(a); } } pressed = NULL; return 0; }
-    crossed(w, xe_hit(w->root, f.x, f.y), core);
+    if (!strcmp(ev, "PointerCaptureLost")) { if (w->hold) { b = w->hold; w->hold = NULL; b->down = 0; xt_looks(b, 1); if ((a = point_args(w, b, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { xa_route(b, ev, a); wo_rel(a); } } pressed = NULL; return 0; }
+    crossed(w, xw_hit(w, f.x, f.y), core);
     if (!e) return 0;
-    b = button_of(e); if (b && !xe_b(b, "IsEnabled", 1)) return 0;
+    if (wrt_tracing && strcmp(ev, "PointerMoved")) { XE *t = button_of(e); wrt_log("%s %d,%d kind %d on %s, button %s", ev, (int)f.x, (int)f.y, kind, NM(e->o->c->name), t ? NM(t->o->c->name) : "none"); }
+    b = w->hold && !strcmp(ev, "PointerReleased") && w->hold->down ? w->hold : button_of(e); g_ndid = 0;
+    if (b && b->o->outer && (!strcmp(ev, "PointerReleased") ? b->down : kind == 1 && !strcmp(ev, "PointerPressed")) && (a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) {
+        if (ev[7] == 'R') { over_(b, 9, a); g_did[g_ndid++] = b->o; }
+        else while (b && b->o->outer && xe_b(b, "IsEnabled", 1) && g_ndid < 8) { g_did[g_ndid++] = b->o; if (over_(b, 7, a)) break; b = button_of(b->up); }        /* (one that does not go on to ButtonBase is none at this time: the one around it may be meant) */
+        wo_rel(a);
+    }
+    if (b && !xe_b(b, "IsEnabled", 1)) return 0;
     wo_ref(e->o);
     if (!strcmp(ev, "PointerPressed")) { pressed = e; pk = kind; focus(e); if (e->type == ET_BOX || (e->up && e->up->type == ET_BOX)) xe_changed(e->o, "*caret"); }
-    if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; redraw(w); }
-    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xe_hit(w->root, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; redraw(w); if (in) click(b); h = 1; }
+    if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; xt_looks(b, 1); redraw(w); }
+    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) click(b); h = 1; }
     if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { if (h || (b && kind == 1)) { BYTE y = 1; wrt_put(a, "Handled", 'b', &y, 1); } h |= xa_route(e, ev, a); wo_rel(a); }
-    if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xe_hit(w->root, f.x, f.y))) {
+    if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xw_hit(w, f.x, f.y))) {
         const char *g = pk == 3 ? "RightTapped" : "Tapped"; static DWORD last; static XE *lx; if ((a = point_args(w, e, core, pk == 3 ? WUX "Input.RightTappedRoutedEventArgs" : WUX "Input.TappedRoutedEventArgs")) != NULL) { xa_route(e, g, a); wo_rel(a); }
         if (pk == 1 && lx == e && GetTickCount() - last < GetDoubleClickTime() && (a = point_args(w, e, core, WUX "Input.DoubleTappedRoutedEventArgs")) != NULL) { xa_route(e, "DoubleTapped", a); wo_rel(a); lx = NULL; } else { lx = e; last = GetTickCount(); }
     }
     if (!strcmp(ev, "PointerReleased")) pressed = NULL;
-    if (!strcmp(ev, "PointerWheelChanged") && !h) { XE *s; int d = wrt_get_i(wo_of(wrt_get_o(p, "Properties")), "MouseWheelDelta", 0); for (s = e; s; s = s->up) if (s->type == ET_SCROLL && s->my > 0) { s->sy -= d * 0.5f; if (s->sy < 0) s->sy = 0; if (s->sy > s->my) s->sy = s->my; xe_dirty(s); h = 1; break; } }
+    if (!strcmp(ev, "PointerWheelChanged") && !h) { XE *s; int d = wrt_get_i(wo_of(wrt_get_o(p, "Properties")), "MouseWheelDelta", 0); for (s = e; s; s = s->up) if (s->type == ET_SCROLL && s->my > 0) { s->sy -= d * 0.5f; if (s->sy < 0) s->sy = 0; if (s->sy > s->my) s->sy = s->my; it_more(s); sv_told(s, 0); xe_dirty(s); h = 1; break; } }
     wo_rel(e->o);
     return h;
 }
 int xe_type(XE *e, int ch, int vk);                          /* wrtxlay.c: a key for a text box; 1: taken */
 static XE *next_stop(XE *e, XE *from, int *seen) { XE *k, *r; if (!xe_seen(e)) return NULL; if (*seen && e != from && wo_is(e->o, WUC "Control") && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame") && e->type != ET_SCROLL && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1)) return e; if (e == from) *seen = 1; for (k = e->kid; k; k = k->next) if ((r = next_stop(k, from, seen)) != NULL) return r; return NULL; }
+/* FocusManager: who has the keyboard, who would have it next */
+static XE *stop_from(XE *root, XE *from, int dir)            /* FocusNavigationDirection: 0 next, 1 previous, 2 up, 3 down, 4 left, 5 right */
+{
+    XE *k, *last = NULL, *best = NULL; int seen = from == NULL; float x, y, fx = 0, fy = 0; double b = 0; if (!root) return NULL; if (dir == 0) return next_stop(root, from, &seen);
+    if (from) { xe_where(from, &fx, &fy); fx += from->w / 2; fy += from->h / 2; }
+    for (k = NULL; ; ) { seen = k == NULL; if ((k = next_stop(root, k, &seen)) == NULL) break; if (dir == 1) { if (k == from) return last; last = k; continue; } if (k == from) continue;
+        xe_where(k, &x, &y); x += k->w / 2 - fx; y += k->h / 2 - fy; { double along = dir == 2 ? -y : dir == 3 ? y : dir == 4 ? -x : x, off = dir < 4 ? x : y, d; if (along <= 0.5) continue; d = along + 2 * (off < 0 ? -off : off); if (!best || d < b) { best = k; b = d; } } }
+    return dir == 1 ? from ? NULL : last : best;
+}
+static HRESULT WINAPI fman(const WTH *h, DWORD *a)
+{
+    const char *n = NM(h->m->name); XW *w = xw_here(); XE *e = NULL, *r = w ? w->root : NULL; DWORD *o = a + 1; int c = 0; WT t; while (wm_args(h->m, h->inst, c, &t)) c++;
+    if (!strcmp(n, "GetFocusedElement")) { void *p = NULL; o = a + c; if (!*o) return E_POINTER; if (w && w->focus) { p = me(w->focus); ADDREF(p); } *(void **)*o = p; return S_OK; }
+    if (!strcmp(n, "TryMoveFocus")) { int d = (int)a[1]; o = a + c; if (!*o) return E_POINTER; e = w ? stop_from(r, w->focus, d) : NULL; if (!e && w && d < 2) e = stop_from(r, NULL, d); *(BYTE *)*o = 0; if (e) { int was = g_bykey; g_bykey = 1; focus(e); g_bykey = was; *(BYTE *)*o = (BYTE)(w->focus == e); } return S_OK; }
+    if (!strncmp(n, "Find", 4)) { const char *cls = strstr(n, "FocusableElement") && !strstr(n, "First") && !strstr(n, "Last") ? WUX "IUIElement" : WUX "IDependencyObject"; o = a + (strstr(n, "NextFocusable") && c == 3 ? 6 : c); if (!*o) return E_POINTER; *(void **)*o = NULL;
+        if (strstr(n, "First") || strstr(n, "Last")) { XE *q = a[1] ? xe_from((void *)a[1]) : r; e = q ? stop_from(q, NULL, strstr(n, "Last") != NULL) : NULL; } else if (w) e = stop_from(r, w->focus, (int)a[1]); return e ? QI(me(e), wrt_iid(cls), (void **)*o) : S_OK; }
+    return WRT_PASS;
+}
+static const WM M_FMAN[] = { { "*", (void *)fman }, { NULL, NULL } };
+static HRESULT WINAPI ue_into(WF *t) { XE *e = xe_of(t->o); if (e) it_into(e); return S_OK; }
+static HRESULT WINAPI ue_into2(WF *t, void *opt) { (void)opt; return ue_into(t); }
+static const WM M_UE5[] = { { "StartBringIntoView#33", (void *)ue_into }, { "StartBringIntoView#34", (void *)ue_into2 }, { NULL, NULL } };
 static int key(XW *w, const char *ev, WO *core)
 {
     XE *e = w->focus; WO *a; int vk = wrt_get_i(core, "VirtualKey", 0), h = 0, down = !strcmp(ev, "KeyDown"); DWORD st[5]; memset(st, 0, sizeof st); wrt_get(core, "KeyStatus", st, 12);
     if (!strcmp(ev, "CharacterReceived")) { if (e && e->type == ET_BOX && xe_type(e, wrt_get_i(core, "KeyCode", 0), 0)) { redraw(w); return 1; } return 0; }
     if (!e) e = w->root;
     if (!e) return 0;
+    if (down) g_bykey = 1;
     if ((a = xa_args(WUX "Input.KeyRoutedEventArgs", me(e))) == NULL) return 0;
     wrt_put_i(a, "Key", vk); wrt_put_i(a, "OriginalKey", vk); wrt_put(a, "KeyStatus", 'v', st, 12); h = xa_route(e, ev, a); wo_rel(a);
+    if (down && vk == VK_ESCAPE && pop_esc(w)) { redraw(w); return 1; }
     if (h || !w->focus) return h;
+    if (down && (e->type == ET_ITEM || e->type == ET_ITEMS) && it_key(e, vk)) { redraw(w); return 1; }
     if (down && e->type == ET_BOX && xe_type(e, 0, vk)) { redraw(w); return 1; }
     if (down && vk == VK_TAB) { int seen = 0; XE *n = next_stop(w->root, e, &seen); if (!n) { seen = 1; n = next_stop(w->root, NULL, &seen); } if (n) focus(n); return 1; }
-    if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; } else if (e->down) { e->down = 0; click(e); } redraw(w); return 1; }
+    if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; xt_looks(e, 1); } else if (e->down) { e->down = 0; xt_looks(e, 1); click(e); } redraw(w); return 1; }
     return 0;
 }
 static int input(CVIEW *v, const char *ev, WO *a) { XW *w = (XW *)v->xw; if (!w) return 0; return !strncmp(ev, "Pointer", 7) ? pointer(w, ev, a) : key(w, ev, a); }
@@ -942,7 +1202,7 @@ static HRESULT ue_init(WO *o) { XE *e; if (o->d) return S_OK; if ((e = (XE *)wrt
 const WI wrt_i_xaml[] = {
     { WUX "IDependencyObject", M_DO, 0 }, { WUX "IDependencyObject2", M_DO2, 0 }, { WUX "IDependencyPropertyStatics", M_DPS, 0 }, { WUX "IDependencyProperty", M_DP, 0 }, { WUX "IPropertyMetadataStatics", M_PM, 0 }, { WUX "IPropertyMetadataFactory", M_PMF, 0 },
     { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationFactory", M_APF, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
-    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 }, { WUX "IVisualStateManagerStatics", M_VS, 0 },
+    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUC "IControlOverrides", M_CO, 1 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
     { WUC "IControl", M_CT, 0 }, { WUC "IFrame", M_FR, 0 }, { WUC "IFrame2", M_FR2, 0 }, { WUC "IPage", M_PG, 0 }, { WUC "IPageOverrides", M_APO, 0 }, { WUC "ISwapChainPanel", M_SP, 0 }, { "Windows.UI.Core.ICorePointerInputSource", M_CI, 0 },
     { WUX "Input.IPointerRoutedEventArgs", M_PR, 0 }, { WUX "Input.ITappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IRightTappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IDoubleTappedRoutedEventArgs", M_TA, 0 },
     { WUX "*", M_ANY, 1 }, { NULL, NULL, 0 } };

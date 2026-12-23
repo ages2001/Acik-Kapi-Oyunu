@@ -1,0 +1,38 @@
+RPCRT4.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
+interface pointers within structures.
+
+--- a/ndr_ole.c
++++ b/ndr_ole.c
+@@ -285,6 +285,17 @@
+   TRACE("(%p,%p,%p)\n", pStubMsg, pMemory, pFormat);
+   pStubMsg->MaxCount = 0;
+   if (pStubMsg->Buffer + sizeof(DWORD) <= (unsigned char *)pStubMsg->RpcMsg->Buffer + pStubMsg->BufferLength) {
++    unsigned char *start = pStubMsg->Buffer;
++    ULONG max = 0;
++
++    /* REX: inside a structure the place of what follows it has been worked out with the largest size an object
++     * reference can have (NdrComplexStructMarshall, NdrInterfacePointerBufferSize), and the other side finds it with
++     * the real ones: such a reference takes all of its place.  (The debugger of Visual C# 2008 sends a structure of
++     * eight interface pointers by value - "Bad OBJREF signature", "The debugger cannot continue running the process") */
++    if (pStubMsg->PointerBufferMark && pMemory &&
++        FAILED(CoGetMarshalSizeMax(&max, riid, (IUnknown *)pMemory, pStubMsg->dwDestContext, pStubMsg->pvDestContext, MSHLFLAGS_NORMAL)))
++      max = 0;
++
+     hr = RpcStream_Create(pStubMsg, TRUE, NULL, &stream);
+     if (hr == S_OK) {
+       if (pMemory)
+@@ -292,6 +303,14 @@
+                                 pStubMsg->dwDestContext, pStubMsg->pvDestContext,
+                                 MSHLFLAGS_NORMAL);
+       IStream_Release(stream);
++
++      if (SUCCEEDED(hr) && *(ULONG *)start < max &&
++          start + sizeof(DWORD) + max <= (unsigned char *)pStubMsg->RpcMsg->Buffer + pStubMsg->BufferLength)
++      {
++        memset(pStubMsg->Buffer, 0, max - *(ULONG *)start);
++        *(ULONG *)start = max;
++        pStubMsg->Buffer = start + sizeof(DWORD) + max;
++      }
+     }
+ 
+     if (FAILED(hr))

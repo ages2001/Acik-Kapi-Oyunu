@@ -512,7 +512,7 @@ int rexsh_streamin(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);   
 int rexsh_settextex(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r);          /* shimapi84.c: ... and set as such */
 int rexsh_rebar(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *out);      /* shimapi89.c: Vista's REBARBANDINFO */
 static void msgtrace22(HWND h, UINT m, WPARAM w);
-static void msgtrace22n(HWND h, UINT m, LPARAM l);
+static void msgtrace22n(HWND h, UINT m, LPARAM l);  static void msgtrace22s(HWND h, UINT m, LPARAM l, int wide);
 /* WM_MDISETMENU (0x230) with no frame menu (wParam NULL: "keep it") on
  * Windows NT 3.x: the USER server in CSRSS faults on it, the program's
  * connection to it is gone (STATUS_PORT_DISCONNECTED in every USER call -
@@ -578,7 +578,7 @@ int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv;
-    msgtrace22(h, m, w); msgtrace22n(h, m, l);
+    msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 0);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 0, &r)) return r;
     if ((m == EM_LIMITTEXT || m == CB_LIMITTEXT || (m >= 0x00D5 && m <= 0x00D7)) && rexsh_editmsg(h, m, w, l, &r)) return r;
@@ -611,6 +611,16 @@ static void msgtrace22n(HWND h, UINT m, LPARAM l)
     c[0] = 0; GetClassNameA(h, c, sizeof c);
     rexsh_trace("SendMessage WM_NOTIFY code", c, (DWORD)((NMHDR *)l)->code, (DWORD)(ULONG_PTR)((NMHDR *)l)->hwndFrom);
 }
+static void msgtrace22s(HWND h, UINT m, LPARAM l, int wide)                       /* the lines of lists: the string, the list's style */
+{
+    static int on = -1; char c[80]; int i;
+    if (on < 0) { char v[4]; on = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (!on || (m != LB_ADDSTRING && m != LB_INSERTSTRING && m != CB_ADDSTRING && m != CB_INSERTSTRING)) return;
+    lstrcpyA(c, "line of a list: "); i = lstrlenA(c);
+    if (!l || IsBadReadPtr((void *)l, 2)) lstrcpyA(c + i, "(no string)");
+    else { const char *a = (const char *)l; for (; i < 78; i++) { WCHAR x = wide ? *(const WCHAR *)a : (WCHAR)(BYTE)*a; if (!x) break; c[i] = x < 256 ? (char)x : '?'; a += wide ? 2 : 1; if (!((ULONG_PTR)a & 0xFFF) && IsBadReadPtr(a, 2)) { i++; break; } } c[i] = 0; }
+    rexsh_trace(c, "", (DWORD)GetWindowLongA(h, GWL_STYLE), (DWORD)l);
+}
 /* WM_NOTIFY from a toolbar's child window (a combo box put in the toolbar):
  * Windows' toolbar passes it on to the toolbar's parent; ReactOS's, which
  * RetroExtender gives NT 3.x (RXCOMCTL), keeps all but its own tooltip
@@ -642,7 +652,7 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv;
-    msgtrace22(h, m, w); msgtrace22n(h, m, l);
+    msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 1);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 1, &r)) return r;
     if ((m == EM_LIMITTEXT || m == CB_LIMITTEXT || (m >= 0x00D5 && m <= 0x00D7)) && rexsh_editmsg(h, m, w, l, &r)) return r;

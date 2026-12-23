@@ -1321,12 +1321,14 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
 void rexsh_font_gone(HGDIOBJ o);                         /* shimapi18.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static int asked17(HGDIOBJ b, COLORREF *c, int drop);
+int rexsh_is_stock(HGDIOBJ o);                            /* shimapi81.c */
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
     typedef BOOL (WINAPI *P)(HGDIOBJ);
     BOOL ok; RX17_DIB *d;
     if (!r_DeleteObject) r_DeleteObject = (P)G17("DeleteObject");
     if (!r_DeleteObject) return FALSE;
+    if (rexsh_is_stock(o)) return TRUE;                       /* nobody deletes a stock object */
     {   /* REX_TRACE_FONT=1: who deletes a font (a program whose texts turn into the System font) */
         static int tr = -1; char v[4]; if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_FONT", v, sizeof v) > 0;
         if (tr && GetObjectType(o) == OBJ_FONT) {
@@ -1670,13 +1672,13 @@ static void pattern17(const LOGBRUSH *lb, HBITMAP bm)
     if (lb) { if (lb->lbStyle != BS_PATTERN && lb->lbStyle != 7 /* BS_PATTERN8X8 */) return; bm = (HBITMAP)(ULONG_PTR)lb->lbHatch; }
     if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
 }
-void rexsh_editbrush(HBITMAP bm);                                              /* shimapi331.c */
+void rexsh_editbrush(HBITMAP bm); HBRUSH rexsh_brush95(HBITMAP bm);            /* shimapi331.c */
 REXAPI HBRUSH WINAPI rex_CreatePatternBrush(HBITMAP bm)
 {
     typedef HBRUSH (WINAPI *P)(HBITMAP); static P r;
     if (!r) r = (P)G17("CreatePatternBrush");
     pattern17(NULL, bm);
-    if (bm) rexsh_editbrush(bm);
+    if (bm) { HBRUSH b; rexsh_editbrush(bm); if ((b = rexsh_brush95(bm)) != NULL) return b; }
     return r ? r(bm) : NULL;
 }
 COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
@@ -2653,6 +2655,7 @@ REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, i
  * with 16 colours: Notepad++'s disabled toolbar buttons were empty).  Small
  * screen-compatible bitmaps RXCOMCTL makes are 32-bit DIB sections here. */
 static BYTE *g_rosb, *g_rose;
+void rexsh_ros_patch(BYTE *b, DWORD size);              /* shimapi339.c */
 int rexsh_ros_caller(const void *ra)
 {
     if (!g_rosb) {
@@ -2661,6 +2664,7 @@ int rexsh_ros_caller(const void *ra)
         if (!m) return 0;
         g_rose = (BYTE *)m + ((const IMAGE_NT_HEADERS *)((const BYTE *)m + dh->e_lfanew))->OptionalHeader.SizeOfImage;
         g_rosb = (BYTE *)m;
+        rexsh_ros_patch(g_rosb, (DWORD)(g_rose - g_rosb));
     }
     return (const BYTE *)ra >= g_rosb && (const BYTE *)ra < g_rose;
 }

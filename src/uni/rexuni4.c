@@ -117,7 +117,9 @@ static BYTE *fit_dlg(const BYTE *p, DWORD cb)
         if (w < e) w = (WCHAR *)((BYTE *)w + 2 + (ex ? *w : *w > 2 ? *w - 2 : 0));
     }
     {   BYTE *g = rexface_dlg(hit ? c : p, cb);           /* a font this system does not have (uniface.h) */
-        if (g) { HeapFree(GetProcessHeap(), 0, c); return g; } }
+        int one = LOBYTE(LOWORD(GetVersion())) == 4 && HIBYTE(LOWORD(GetVersion())) == 0;     /* Windows 95: centred and right-aligned fields of one line (uniface.h) */
+        if (g) { HeapFree(GetProcessHeap(), 0, c); if (one) rexdlg_align(g, cb + 64, 1); return g; }
+        if (one && rexdlg_align(c, cb, 0)) { if (!hit) memcpy(c, p, cb); rexdlg_align(c, cb, 1); return c; } }
     if (hit) return c;
     HeapFree(GetProcessHeap(), 0, c);
     return NULL;
@@ -173,6 +175,7 @@ U HANDLE WINAPI rexu_LoadImageW(HINSTANCE h, LPCWSTR n, UINT t, int cx, int cy, 
 INT_PTR CALLBACK rexu5_dlgthunk(HWND h, UINT m, WPARAM wp, LPARAM lp);
 LPARAM rexu5_dlgbegin(DLGPROC app, LPARAM lp);
 void rexu5_dlgend(LPARAM l);
+HWND rexu5_dlgfixed(HWND h);                               /* (a class of the program's own may never ask the dialog procedure) */
 #define DLG_CALL(R, call, copy) { \
     R r; DWORD e; LPARAM c = proc ? rexu5_dlgbegin(proc, lp) : lp; DLGPROC p = proc ? (DLGPROC)rexu5_dlgthunk : NULL; \
     r = call; e = GetLastError(); if (!r || r == (R)-1) rex_note("dialog: none, or it ended with 0 or -1", "", (DWORD)(ULONG_PTR)r, (DWORD)(ULONG_PTR)par); \
@@ -185,7 +188,7 @@ U INT_PTR WINAPI rexu_DialogBoxParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC 
 U HWND WINAPI rexu_CreateDialogParamW(HINSTANCE h, LPCWSTR t, HWND par, DLGPROC proc, LPARAM lp)
 {
     char a[256]; LPCSTR n = resname(t, a, sizeof a); DWORD cb; const BYTE *r4 = res4(h, n, (LPCSTR)RT_DIALOG, &cb); BYTE *f = fit_dlg(r4, cb);
-    DLG_CALL(HWND, f ? CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)f, par, p, c) : CreateDialogParamA(h, n, par, p, c), f);
+    DLG_CALL(HWND, rexu5_dlgfixed(f ? CreateDialogIndirectParamA(h, (LPCDLGTEMPLATEA)f, par, p, c) : CreateDialogParamA(h, n, par, p, c)), f);
 }
 U INT_PTR WINAPI rexu_DialogBoxIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)
 {
@@ -195,7 +198,7 @@ U INT_PTR WINAPI rexu_DialogBoxIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HW
 U HWND WINAPI rexu_CreateDialogIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HWND par, DLGPROC proc, LPARAM lp)
 {
     BYTE *f = fit_dlg((const BYTE *)t, dlg_cb(t));
-    DLG_CALL(HWND, CreateDialogIndirectParamA(h, f ? (LPCDLGTEMPLATEA)f : (LPCDLGTEMPLATEA)t, par, p, c), f);
+    DLG_CALL(HWND, rexu5_dlgfixed(CreateDialogIndirectParamA(h, f ? (LPCDLGTEMPLATEA)f : (LPCDLGTEMPLATEA)t, par, p, c)), f);
 }
 
 /* ---- menus ------------------------------------------------------------------ */

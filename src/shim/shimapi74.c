@@ -106,8 +106,10 @@ static void paint74(HWND h, HDC dc, HBITMAP bm)
     br = (HBRUSH)SendMessageA(p ? p : h, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
     if (br && GetObjectA(br, sizeof lb, &lb) && lb.lbStyle == BS_SOLID) SetBkColor(dc, lb.lbColor);                 /* (the ones of a monochrome bitmap) */
     if (st & RX_SS_CENTERIMAGE) { r.left = (c.right - b.bmWidth) / 2; r.top = (c.bottom - b.bmHeight) / 2; r.right = r.left + b.bmWidth; r.bottom = r.top + b.bmHeight; }
-    if ((a || (st & RX_SS_CENTERIMAGE)) && br) rex_FillRect(dc, &c, br);
     prev = rex_SelectObject(mem, a ? a : bm);
+    if (!a && (st & RX_SS_CENTERIMAGE) && !rexsh_cc6()) {     /* USER32's own fills the rest with the colour of the picture's corner (measured on Windows XP, sbtest.c) */
+        HBRUSH cb = CreateSolidBrush(GetPixel(mem, 0, 0)); rex_FillRect(dc, &c, cb); DeleteObject(cb);
+    } else if ((a || (st & RX_SS_CENTERIMAGE)) && br) rex_FillRect(dc, &c, br);
     if (a) rex_GdiAlphaBlend(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, mem, 0, 0, b.bmWidth, b.bmHeight, 0x01FF0000UL);
     else { SetStretchBltMode(dc, COLORONCOLOR); rex_StretchBlt(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, mem, 0, 0, b.bmWidth, b.bmHeight, SRCCOPY); }
     rex_SelectObject(mem, prev);
@@ -121,6 +123,10 @@ static void size74(HWND h, HBITMAP bm)
     if (GetObjectA(bm, sizeof b, &b) && b.bmWidth > 0 && b.bmHeight > 0)
         SetWindowPos(h, NULL, 0, 0, b.bmWidth, b.bmHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+/* Common controls 6: a control for a picture that has none is filled with the
+ * parent's brush, USER32's own is left as it is (measured on Windows XP,
+ * sftest.c: the sides of the boxes on Visual C# 2008's start page are such). */
+static int empty74(HWND h) { DWORD t = (DWORD)GetWindowLongA(h, GWL_STYLE) & 0x1F; return (t == 0x0E || t == 0x0F) && rexsh_cc6(); }
 static LRESULT CALLBACK proc74(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     WNDPROC old = (WNDPROC)GetPropA(h, P_OLD);
@@ -141,9 +147,15 @@ static LRESULT CALLBACK proc74(HWND h, UINT m, WPARAM w, LPARAM l)
         if (w == IMAGE_BITMAP) return (LRESULT)bm;
         break;
     case WM_ERASEBKGND:
-        if (bm) return 1;                                    /* (all of it is painted below) */
+        if (bm || empty74(h)) return 1;                      /* (all of it is painted below) */
         break;
     case WM_PAINT:
+        if (!bm && empty74(h)) {
+            PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT c; HWND p = GetParent(h); HBRUSH br = dc && p ? (HBRUSH)SendMessageA(p, WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h) : NULL;
+            GetClientRect(h, &c); if (dc) rex_FillRect(dc, &c, br ? br : (HBRUSH)(COLOR_BTNFACE + 1));
+            EndPaint(h, &ps);
+            return 0;
+        }
         if (bm) {
             PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
             if (dc) paint74(h, dc, bm);
@@ -158,6 +170,13 @@ static LRESULT CALLBACK proc74(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     return old ? CallWindowProcA(old, h, m, w, l) : DefWindowProcA(h, m, w, l);
 }
+static void take74(HWND h)
+{
+    LONG_PTR old = GetPropA(h, P_OLD) ? 0 : GetWindowLongPtrA(h, -4 /* GWLP_WNDPROC */);
+    if (old && SetPropA(h, P_OLD, (HANDLE)old)) SetWindowLongPtrA(h, -4, (LONG_PTR)proc74);
+}
+/* a static control has been made (shimapi143.c) */
+void rexsh_static_pic(HWND h) { if (empty74(h)) take74(h); }
 /* SendMessage(h, m, w, l) on NT 3.x: 1 when the message was changed (an
  * icon through STM_SETIMAGE / STM_GETIMAGE); a static control that is sent
  * a bitmap is prepared here and then gets the message as it is */
@@ -175,9 +194,6 @@ int rexsh_static_image(HWND h, UINT *m, WPARAM *w, LPARAM *l)
     if (*w != IMAGE_BITMAP || *m != RX_STM_SETIMAGE || GetPropA(h, P_OLD)) return 0;
     GetWindowThreadProcessId(h, &pid);
     if (pid != GetCurrentProcessId()) return 0;
-    {
-        LONG_PTR old = GetWindowLongPtrA(h, -4 /* GWLP_WNDPROC */);
-        if (old && SetPropA(h, P_OLD, (HANDLE)old)) SetWindowLongPtrA(h, -4, (LONG_PTR)proc74);
-    }
+    take74(h);
     return 0;
 }
