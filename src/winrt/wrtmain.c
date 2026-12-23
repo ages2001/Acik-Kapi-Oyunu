@@ -85,6 +85,7 @@ int hs_to_a(HS h, char *b, int cb)
     b[r] = 0;
     return r;
 }
+void wrt_ncpy(char *d, const char *s, int n) { if (n <= 0) return; while (--n > 0 && *s) *d++ = *s++; *d = 0; }
 HRESULT wrt_error(HRESULT hr, const char *text)
 {
     typedef BOOL (WINAPI *P)(HRESULT, HS); P f = (P)wrt_shim("RoOriginateError"); HS s = hs_a(text);
@@ -216,7 +217,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r)
 }
 
 /* ---- what the parts give ------------------------------------------------------------------------------- */
+extern const WI wrt_i_xaml[], wrt_i_thr[], wrt_i_http[], wrt_i_svc[]; extern const WC wrt_c_xaml[], wrt_c_thr[], wrt_c_http[], wrt_c_svc[]; extern const WX wrt_x_xaml[];
 extern const WI wrt_i_coll[], wrt_i_core[], wrt_i_disp[], wrt_i_sys[], wrt_i_stor[]; extern const WC wrt_c_coll[], wrt_c_core[], wrt_c_disp[], wrt_c_sys[], wrt_c_stor[]; extern const WX wrt_x_core[], wrt_x_stor[];
-const WI *const wrt_ifs[] = { wrt_i_coll, wrt_i_core, wrt_i_disp, wrt_i_sys, wrt_i_stor, NULL };
-const WC *const wrt_cls[] = { wrt_c_coll, wrt_c_core, wrt_c_disp, wrt_c_sys, wrt_c_stor, NULL };
-const WX *const wrt_xis[] = { wrt_x_core, wrt_x_stor, NULL };
+const WI *const wrt_ifs[] = { wrt_i_coll, wrt_i_core, wrt_i_disp, wrt_i_sys, wrt_i_stor, wrt_i_http, wrt_i_svc, wrt_i_thr, wrt_i_xaml, NULL };      /* (XAML last: it has a word to say for every interface of its own) */
+const WC *const wrt_cls[] = { wrt_c_coll, wrt_c_core, wrt_c_disp, wrt_c_sys, wrt_c_stor, wrt_c_http, wrt_c_svc, wrt_c_thr, wrt_c_xaml, NULL };
+const WX *const wrt_xis[] = { wrt_x_core, wrt_x_stor, wrt_x_xaml, NULL };

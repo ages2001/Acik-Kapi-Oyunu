@@ -162,9 +162,9 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
             continue;
         }
         if (!any) {
-            static const WCHAR *const own[] = { L"_REXLFN.TXT", L"REXSHIM.DLL", L"REXCORE.DLL", L"REXUNI.DLL", L"REXNET.DLL", L"REXDX.DLL" }; int i; WCHAR o[CAP167];
-            for (i = 0; i < 6 && lstrcmpiW(n, own[i]); i++) ;
-            if (i < 6 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) continue;
+            static const WCHAR *const own[] = { L"_REXLFN.TXT", L"REXSHIM.DLL", L"REXCORE.DLL", L"REXUNI.DLL", L"REXNET.DLL", L"REXDX.DLL", L"REXWRT.DLL" }; int i; WCHAR o[CAP167];
+            for (i = 0; i < 7 && lstrcmpiW(n, own[i]); i++) ;
+            if (i < 7 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) continue;
             /* a runtime DLL: REX's section, and no original (the program's own files have one) */
             if ((kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) || has167(f) != 1) { ok = 0; break; }
         } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f)) ok = 0; }

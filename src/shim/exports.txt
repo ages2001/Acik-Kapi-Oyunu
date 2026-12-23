@@ -5550,6 +5550,13 @@ GetDialogControlDpiChangeBehavior        rex_GetDialogControlDpiChangeBehavior
 DeleteMenu                               rex88_DeleteMenu
 RemoveMenu                               rex88_RemoveMenu
 SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
+# shimapi421.c: delay-loaded functions by the system, numbers of generic interfaces
+ResolveDelayLoadedAPI                    rex_ResolveDelayLoadedAPI
+ResolveDelayLoadsFromDll                 rex_ResolveDelayLoadsFromDll
+QueryOptionalDelayLoadedAPI              rex_QueryOptionalDelayLoadedAPI
+RoGetParameterizedTypeInstanceIID        rex_RoGetParameterizedTypeInstanceIID
+RoParameterizedTypeExtraGetTypeSignature rex_RoParameterizedTypeExtraGetTypeSignature
+RoFreeParameterizedTypeExtra             rex_RoFreeParameterizedTypeExtra
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

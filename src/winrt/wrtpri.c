@@ -44,15 +44,18 @@ static void path_of(const WCHAR *s, int n, const char *map, WCHAR *o, int co)
     for (; i < n && k < co - 1; i++) o[k++] = s[i] == '\\' ? '/' : s[i];
     o[k] = 0;
 }
-HS wrt_resource(const char *dir, const char *name, const char *map)
+static HS get(const char *name, const char *map, int say);
+HS wrt_resource(const char *dir, const char *name, const char *map) { (void)dir; return get(name, map, 1); }
+HS wrt_resource_quiet(const char *name) { return get(name, NULL, 0); }
+static HS get(const char *name, const char *map, int say)
 {
-    WCHAR w[300], p[400], *t; REXPRIV v; int i, n, ok; HS h = NULL; (void)dir;
+    WCHAR w[300], p[400], *t; REXPRIV v; int i, n, ok; HS h = NULL;
     if (!name[0]) return NULL;
     n = MultiByteToWideChar(CP_ACP, 0, name, -1, w, 300) - 1; if (n <= 0) return NULL;
     path_of(w, n, map && *map ? map : "Resources", p, 400);
     ok = look(p, 1, &v);
     if (!ok) { for (i = 0; p[i]; i++) if (p[i] == '.') p[i] = '/'; ok = look(p, 1, &v); }          /* ("Button.Content" of a .resw file is Button/Content) */
-    if (!ok || (v.kind & 255) > 1) { wrt_once("no such text in resources.pri:", name); return NULL; }
+    if (!ok || (v.kind & 255) > 1) { if (say) wrt_once("no such text in resources.pri:", name); return NULL; }
     if ((t = (WCHAR *)wrt_alloc(v.n * 2 + 4)) == NULL) return NULL;
     n = rexp_text(&v, t, (int)v.n + 2); h = hs_new(t, n); wrt_free(t);
     return h;
