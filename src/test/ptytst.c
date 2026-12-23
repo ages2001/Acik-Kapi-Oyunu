@@ -42,7 +42,7 @@ int main(int argc, char **argv)
     at = n; keys("for %i in (1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20) do @echo line %i.\r"); is("20 lines on 12: the last one", wait("line 20.", at, 10000), 0); { int i, m = 0; char s[12]; for (i = 1; i <= 20; i++) { sprintf(s, "line %d.", i); if (strstr(all + at, s)) m++; } is("... and all the others", m == 20, m); }
     c.X = 90; c.Y = 20; hr = rsz(pc, c); is("ResizePseudoConsole", hr == S_OK, hr); Sleep(300); at = n; sprintf(cmd, "%s SIZE\r", me); keys(cmd); is("the program sees the new size", wait("inside: 90 x 20", at, 15000), 0);
     at = n; keys("pause\r"); Sleep(500); t0 = GetTickCount(); keys("\003"); is("Ctrl+C ends a wait", wait(">", at + 8, 5000), GetTickCount() - t0);
-    at = n; keys("exit 7\r"); is("\"exit 7\"", WaitForSingleObject(pi.hProcess, 10000) == 0 && GetExitCodeProcess(pi.hProcess, &e) && (e == 7 || e == 0), e); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    at = n; keys("exit 7\r"); e = WaitForSingleObject(pi.hProcess, 10000); is("\"exit 7\": the interpreter is over", e == 0, e); GetExitCodeProcess(pi.hProcess, &e); printf("    its code: %lu (NT 3.1's takes none from \"exit\")\n", e); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     if (start(pc, "cmd.exe", &pi)) { Sleep(1500); t0 = GetTickCount(); clo(pc); is("ClosePseudoConsole ends the program in it", WaitForSingleObject(pi.hProcess, 5000) == 0, GetTickCount() - t0); }
     is("... and the pipe", WaitForSingleObject(t, 5000) == 0 && over, over);
     log_ = fopen("C:\\PRB\\PTYOUT.TXT", "wb"); if (log_) { fwrite(all, 1, n, log_); fclose(log_); } printf("%ld bytes of the screen\n%d wrong\n", n, bad); fflush(stdout); return bad;
