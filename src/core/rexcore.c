@@ -1736,6 +1736,23 @@ static void tls_off_zero(void)
 static void tls_off_zero(void) { }
 #endif
 
+/* A console program REXCORE started with a hidden console (no_window): the
+ * system hides the first window such a program shows as well, which is not
+ * meant - a Java program run by NetBeans had no window at all on NT 3.1.  A
+ * window of ours is the first one. */
+#define NOWIN_MARK 0x52584E57UL
+static void shown_first(HINSTANCE inst)
+{
+    STARTUPINFOA si; HWND w; DWORD e = GetLastError();
+    memset(&si, 0, sizeof si); si.cb = sizeof si; GetStartupInfoA(&si);
+    if ((si.dwFlags & (STARTF_USESHOWWINDOW | STARTF_USEFILLATTRIBUTE)) == STARTF_USESHOWWINDOW && si.wShowWindow == SW_HIDE && si.dwFillAttribute == NOWIN_MARK) {
+        w = CreateWindowExA(0, "STATIC", "", WS_OVERLAPPEDWINDOW, -300, -300, 20, 20, NULL, NULL, inst, NULL);
+        if (w) { ShowWindow(w, SW_SHOW); DestroyWindow(w); }
+        rexc_trace("started with a hidden console: its windows are shown", "", (DWORD)(ULONG_PTR)w, 0);
+    }
+    SetLastError(e);
+}
+
 #include "rexstart.h"
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
@@ -1764,6 +1781,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         first_init();
         home_init();
         front_self();
+        shown_first(inst);
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
@@ -2485,7 +2503,7 @@ static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
  * console of its own whose window is hidden.  Programs with windows are left
  * alone, as the flag means it.  1: *FL and SI (a copy) are changed. */
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
-static int no_window(LPCSTR app, LPCSTR cmd, DWORD *fl, DWORD *sifl, WORD *show)
+static int no_window(LPCSTR app, LPCSTR cmd, DWORD *fl, DWORD *sifl, WORD *show, DWORD *fill)
 {
     DWORD v = GetVersion(), n; char f[MAX_PATH]; BYTE b[0x40], h[96]; HANDLE x; int con = 0, k;
     if (!(*fl & 0x08000000UL) || (*fl & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4)) return 0;
@@ -2501,6 +2519,7 @@ static int no_window(LPCSTR app, LPCSTR cmd, DWORD *fl, DWORD *sifl, WORD *show)
     }
     if (!con) return 0;
     *fl = (*fl & ~0x08000000UL) | CREATE_NEW_CONSOLE; *sifl |= STARTF_USESHOWWINDOW; *show = SW_HIDE;
+    if (!(*sifl & STARTF_USEFILLATTRIBUTE)) *fill = NOWIN_MARK;                      /* (a field nobody looks at without that flag: shown_first) */
     return 1;
 }
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2510,7 +2529,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
     STARTUPINFOA plain; STARTUPINFOA hid; void *st; BOOL ok;
-    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) { memcpy(&hid, si, sizeof hid); if (no_window(app, cmd, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid; }
+    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) { memcpy(&hid, si, sizeof hid); if (no_window(app, cmd, &flags, &hid.dwFlags, &hid.wShowWindow, &hid.dwFillAttribute)) si = &hid; }
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
@@ -3207,7 +3226,7 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
         char aa[MAX_PATH * 2], ac[2048]; aa[0] = ac[0] = 0;
         if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, aa, sizeof aa, NULL, NULL);
         if (cmd && !WideCharToMultiByte(CP_ACP, 0, cmd, -1, ac, sizeof ac, NULL, NULL)) ac[sizeof ac - 1] = 0;      /* (a longer line: its beginning names the program) */
-        memcpy(&hid, si, sizeof hid); if (no_window(app ? aa : NULL, cmd ? ac : NULL, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid;
+        memcpy(&hid, si, sizeof hid); if (no_window(app ? aa : NULL, cmd ? ac : NULL, &flags, &hid.dwFlags, &hid.wShowWindow, &hid.dwFillAttribute)) si = &hid;
     }
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
