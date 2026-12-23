@@ -60,7 +60,7 @@ static FARPROC checked(HMODULE m, LPCSTR n)
     DWORD e = GetLastError(); FARPROC p = ask(m, n);
     if (!p) SetLastError(e);             /* a program sees no error of a question it did not ask (Wine's locale and sync tests: 127) */
     if ((GetVersion() & 0x80000000UL) && ((ULONG_PTR)n >> 16) != 0) {
-        const BYTE *c = (const BYTE *)p; int L = lstrlenA(n), stub = p && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
+        const BYTE *c = (const BYTE *)p; int L = lstrlenA(n), stub = p && ((c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) || rexl_empty9x(n, p));
         if (L && n[L - 1] != 'W') { if (stub) return NULL; }
         else if (L && (stub || !p)) {                                /* REXUNI's, as in REXSHIM's own import table (rexwide9.h) */
             HMODULE u = GetModuleHandleA("REXUNI.DLL"); FARPROC q = u && u != m ? (GetProcAddress)(u, n) : NULL;

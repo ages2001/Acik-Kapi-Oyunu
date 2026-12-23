@@ -99,8 +99,9 @@ static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 static const char *devpath0_a(const char *in, char *buf, int cap)
 {
     const char *r; int i = 0; char v;
-    if (!pre26a(in) || !old26()) return in;
+    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL))) return in;
     r = in + 4;
+    if ((GetVersion() & 0x80000000UL) && !vol26a(r) && r[1] != ':' && rexl_strnicmp(r, "UNC\\", 4)) return in;      /* (a device interface: iface26) */
     if ((v = vol26a(r)) != 0) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
@@ -297,6 +298,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
 {
     char g26[MAX_PATH], i26[64]; int ri; HANDLE hi26;
     if ((ri = iface26(f, acc, i26, &hi26)) != 0) { if (ri == 2) return hi26; f = i26; }
+    if (f && is9x_26() && pre26a(f) && vol26a(f + 4) && !f[4 + REXVOL_LEN]) f = devpath0_a(f, i26, sizeof i26);      /* a volume's name: "\\.\X:" */
     if (ISPIPE26(f) && !is9x_26()) { WCHAR w[MAX_PATH]; if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) return rex_CreateFileW(w, acc, share, sa, disp, fl, tmpl); }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
     share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);
@@ -600,10 +602,19 @@ REXAPI BOOL WINAPI rex_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LP
 { DWORD x; PW(b, r); return GetDiskFreeSpaceW(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
 REXAPI BOOL WINAPI rex_GetDiskFreeSpaceA(LPCSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
 { DWORD x; PA(b, r); return GetDiskFreeSpaceA(b_, spc ? spc : &x, bps ? bps : &x, fc ? fc : &x, tc ? tc : &x); }
+/* A FAT volume of NT 3.1 says "names of 12 characters"; with the long names
+ * RetroExtender keeps there (shimapi90.c) the answer is VFAT's.  Word 2007
+ * proposed "WindowsN.docx" for a document that begins with "Windows NT". */
+static void vfat26(LPDWORD maxc, LPDWORD fl)
+{
+    if (!maxc && !fl) return;
+    if (maxc && *maxc == 12) *maxc = 255; else if (maxc) return;
+    if (fl) *fl |= FILE_CASE_PRESERVED_NAMES | FILE_UNICODE_ON_DISK;
+}
 REXAPI BOOL WINAPI rex_GetVolumeInformationW(LPCWSTR r, LPWSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPWSTR fs, DWORD nf)
-{ PW(b, r); return GetVolumeInformationW(b_, name, nn, ser, maxc, fl, fs, nf); }
+{ BOOL ok; DWORD m; PW(b, r); ok = GetVolumeInformationW(b_, name, nn, ser, maxc ? maxc : &m, fl, fs, nf); if (ok && rexsh_lfn_active()) vfat26(maxc ? maxc : &m, fl); return ok; }
 REXAPI BOOL WINAPI rex_GetVolumeInformationA(LPCSTR r, LPSTR name, DWORD nn, LPDWORD ser, LPDWORD maxc, LPDWORD fl, LPSTR fs, DWORD nf)
-{ PA(b, r); return GetVolumeInformationA(b_, name, nn, ser, maxc, fl, fs, nf); }
+{ BOOL ok; DWORD m; PA(b, r); ok = GetVolumeInformationA(b_, name, nn, ser, maxc ? maxc : &m, fl, fs, nf); if (ok && rexsh_lfn_active()) vfat26(maxc ? maxc : &m, fl); return ok; }
 /* "X:" is the drive too since Windows 2000 (measured on NT 3.1: no such root) */
 static UINT type26(UINT t, char c, char c1, char c2)
 {
@@ -1019,6 +1030,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         return FALSE;
     }
     if (ov && !is9x26() && rexsh_port_io(code >> 16 == 9 ? IO26_FS : IO26_DEV, h, in, inlen, out, outlen, code, ov, ret, &ok)) return ok;
+    if (is9x26() && (r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;      /* a USB hub or controller (WINUSB's tree) */
     if (!stor26()) { BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov); return ok; }
     if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
     if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */

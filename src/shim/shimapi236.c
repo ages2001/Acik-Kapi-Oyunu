@@ -70,10 +70,20 @@ static void shell236(UINT what, HWND w)                                         
     if (what != 2 && (!IsWindowVisible(w) || GetWindow(w, GW_OWNER) || (GetWindowLongA(w, GWL_EXSTYLE) & 0x80))) return;
     lock236(); for (i = 0; i < 16; i++) if (g_sh[i]) PostMessageA(g_sh[i], g_shmsg, what, (LPARAM)w); unlock236();
 }
+static int names236(void)                                                             /* does anybody want to hear of changed titles? */
+{
+    int i, r = 0;
+    lock236(); for (i = 0; i < MAXHK && !r; i++) if (g_hk[i].fn && g_hk[i].lo <= 0x800C && g_hk[i].hi >= 0x800C) r = 1; for (i = 0; i < 16 && !r; i++) if (g_sh[i]) r = 1; unlock236();
+    return r;
+}
 static DWORD name236(HWND w)                                                          /* (InternalGetWindowText asks no program; here only windows that answer) */
 {
-    char t[128]; DWORD h = 0; int i, n; DWORD_PTR r = 0;
-    t[0] = 0; if (!SendMessageTimeoutA(w, WM_GETTEXT, sizeof t, (LPARAM)t, SMTO_ABORTIFHUNG | SMTO_BLOCK, 50, (PDWORD_PTR)&r)) return 0xFFFFFFFFUL;
+    char t[128]; DWORD h = 0; int i, n; DWORD_PTR r = 0; int nine = (GetVersion() & 0x80000000UL) != 0;
+    if (!names236()) return 0xFFFFFFFFUL;
+    /* On Windows 9x no buffer may go with a time limit: when the time is over its selector is gone, and the window that
+     * answers later writes there (measured on 95: general protection fault in USER.EXE, in the program that was slow) */
+    t[0] = 0; if (!SendMessageTimeoutA(w, nine ? WM_NULL : WM_GETTEXT, nine ? 0 : sizeof t, nine ? 0 : (LPARAM)t, SMTO_ABORTIFHUNG | SMTO_BLOCK, 50, (PDWORD_PTR)&r)) return 0xFFFFFFFFUL;
+    if (nine) GetWindowTextA(w, t, sizeof t);
     n = lstrlenA(t); for (i = 0; i < n; i++) h = h * 33 + (BYTE)t[i];
     return h & 0x7FFFFFFF;
 }

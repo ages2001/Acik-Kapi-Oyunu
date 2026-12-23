@@ -1118,10 +1118,20 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlNormalizeString", "RtlIsNormalizedString", "RtlIdnToAscii", "RtlIdnToUnicode", "RtlIdnToNameprepUnicode", "RtlLocaleNameToLcid", "RtlLcidToLocaleName", "RtlIsValidLocaleName",
     /* batch 63: what later systems tell of a process */
     "RtlGetNativeSystemInformation",
-    /* batch 247: small answers of 9x: the user's name without a logon */
-    "GetUserNameA",
     /* batch 361: the caret's timer message on Windows NT 3.x */
     "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA",
+    /* batch 247: small answers of 9x */
+    "GetLogicalDriveStringsA",
+    /* batch 248: NTDLL's empty functions of Windows 9x: heaps, image header, strings, performance counter */
+    "RtlCreateHeap", "RtlDestroyHeap", "RtlAllocateHeap", "RtlReAllocateHeap", "RtlFreeHeap", "RtlSizeHeap", "RtlValidateHeap", "RtlImageNtHeader", "RtlMultiByteToUnicodeN", "RtlUnicodeToMultiByteN", "NtQueryPerformanceCounter",
+    /* batch 247: small answers of 9x: the user's name without a logon */
+    "GetUserNameA",
+    /* batch 362: RedrawWindow with a region on Windows NT 3.1 */
+    "RedrawWindow",
+    /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
+    "ShowWindow",
+    /* batch 80: GetClassLong on Windows NT 3.x and 4.0 */
+    "GetClassLongW", "GetClassLongA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

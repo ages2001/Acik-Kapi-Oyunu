@@ -22,6 +22,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "rexdlls.h"
+#include "rexlegacy.h"
 #include "rexfix.h"
 #include "rexdibh.h"
 
@@ -271,6 +272,7 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     if (!p || !(GetVersion() & 0x80000000UL)) return 0;
     L = lstrlenA(fn);
     if (!L) return 0;
+    if (rexl_empty9x(fn, p)) return 1;
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
     return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
 }
@@ -861,14 +863,6 @@ static int rexh_clipbox(const char *fn)
 {
     return fn[0] == 'G' && LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(fn, "GetClipBox");
 }
-/* the number of the caret's timer message on NT 3.x (shimapi361.c) */
-static int rexh_caret(const char *fn)
-{
-    static const char *const n[] = { "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA" }; int i; DWORD v = GetVersion();
-    if ((fn[0] != 'P' && fn[0] != 'G' && fn[0] != 'D') || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
-    for (i = 0; i < 6; i++) if (!rexl_ncmp(fn, n[i])) return 1;
-    return 0;
-}
 /* window properties named by a global atom on NT 3.x (shimapi188.c) */
 static int rexh_prop(const char *fn)
 {
@@ -925,7 +919,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_wsprintf(fn)) return 1;
     if (fn[0] != '#' && rexh_ctltext(fn)) return 1;
     if (fn[0] != '#' && rexh_prop(fn)) return 1;
-    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn) || rexh_caret(fn))) return 1;
+    if (fn[0] != '#' && (rexh_clipbox(fn) || rexh_pipes(fn))) return 1;
     if (fn[0] != '#' && rexh_asuser(fn)) return 1;
     if (fn[0] != '#' && rexh_svc(fn)) return 1;
     if (fn[0] != '#' && rexh_objns(fn)) return 1;
@@ -975,7 +969,8 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_signed(fn)) return 1;
-    if (fn[0] != '#' && (GetVersion() & 0x80000000UL) && !rexl_ncmp(fn, "GetUserNameA")) return 1;      /* nobody logged on (shimapi247.c) */
+    if (fn[0] != '#' && rexfix_devlists(fn)) return 1;
+    if (fn[0] != '#' && rexh_9x_drives(fn)) return 1;      /* shimapi247.c, shimapi213.c, shimapi26.c */
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;

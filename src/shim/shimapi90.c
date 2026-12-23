@@ -523,6 +523,8 @@ static int fonts90(const WCHAR *in, WCHAR *out, int cap)
     }
     return 1;
 }
+/* "<Windows>\\FONTS\\x" as it is there (shimapi123.c): 1 = OUT has it */
+int rexsh_fonts_path(const WCHAR *in, WCHAR *out, int cap) { return fonts90(in, out, cap); }
 /* ---- for shimapi26.c and the other path-taking batches ---- */
 const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 {

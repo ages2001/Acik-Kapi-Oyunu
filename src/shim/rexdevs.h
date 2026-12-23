@@ -78,6 +78,8 @@ int dv_facts(HANDLE h, DVFACT *f);                                    /* 0: not 
 void dvnt_scan(void);
 void dv9x_scan(void);
 int dvnt_pci(int bus, int dev, int fn);                               /* a PCI function's node, -1 */
+int dv9x_pci(int bus, int dev, int fn);
+int dv9x_fact(int disk, DVFACT *f);                                   /* \\.\PhysicalDriveN on Windows 9x: 1 = a disk whose USB driver has told what it is */
 
 /* the USB driver's devices on Windows NT 3.x / 4.0 (shimapi323.c): what a driver has told, in one form for all of them */
 #define DU_HC 16
@@ -95,4 +97,10 @@ typedef struct { int ok, scsiport, nhc, nslot; DWORD changes; DUHC hc[DU_HC]; DU
 DUTREE *du_tree(void);                                                /* as of the last look round; ok 0: no USB driver */
 void du_scan(void);                                                   /* asks the driver, makes the nodes */
 HANDLE du_open(int node, DWORD acc);                                  /* a hub or a controller as a program opens it */
+const char *du_letters(int slot);                                     /* WINUSB on Windows 9x: the drive letters of a place for a disk */
+void du_hasletters(int dev, const char *let);                          /* ... which the registry knows, not the driver */
+int du_byname(const char *name);                                      /* ... and the device behind its entry in the registry, -1 */
+
+/* systems with a SETUPAPI.DLL that knows no disks (Windows 98, ME, NT 4.0): shimapi327.c */
+DWORD dv_dnbase(void);                                                /* what our numbers of devices begin with there; 0: they are the only ones */
 #endif

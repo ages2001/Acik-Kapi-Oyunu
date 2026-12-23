@@ -58,7 +58,7 @@ if [ ! -f "$P/.done" ] || [ "$G/wine-net.patch" -nt "$P/.done" ]; then
     (cd "$P" && patch -s -p1 < "$G/wine-net.patch")
     touch "$P/.done"
 fi
-python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN"
+python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN" "$G/coderoot.bin"
 
 # the last error, thread and process numbers from KERNEL32, not out of the thread block (tools/mkwine.sh says why)
 [ -s "$B/gen/winbase.h" ] || { sed 's/^#elif defined(__WINESRC__)$/#elif 0/' "$W/include/winbase.h" > "$B/gen/winbase.h"; }
@@ -115,7 +115,7 @@ build() {   # <triplet> <subdir> <cpu flags> <entry symbol>
     module tomcrypt "-DLTC_SOURCE -DLTC_NO_TEST -DMP_32BIT= $TC" $(sed -n '/^SOURCES/,$p' "$W/libs/tomcrypt/Makefile.in" | grep -o '[a-z0-9_/]*\.c' | sed "s|^|$W/libs/tomcrypt/|") "$G/rnrc2.c"
     cc mbedtls "-O2 -D_CRTIMP= -fno-asynchronous-unwind-tables -w -DMBEDTLS_CONFIG_FILE=\"rnmbed.h\" -I$G -I$M/include -I$M/library" "$M"/library/*.c
     cc own "$COMMON -Wall -Wno-unused -Wno-unknown-pragmas -Wno-missing-braces -DMBEDTLS_CONFIG_FILE=\"rnmbed.h\" -DRN_UNIX_TABLE=rn_none -DRN_DLLMAIN=rn_none -I$G -I$P/secur32 -I$P/crypt32 -I$P/bcrypt $WINC -I$M/include" \
-        "$G/rnmain.c" "$G/rnwin.c" "$G/rnmb.c" "$G/rnschan.c" "$G/rncrypt.c" "$G/rnbcrypt.c"
+        "$G/rnmain.c" "$G/rnwin.c" "$G/rnmb.c" "$G/rnschan.c" "$G/rncrypt.c" "$G/rnsip.c" "$G/rnbcrypt.c"
     cc own "-O2 -D_CRTIMP= -fno-builtin -fno-tree-loop-distribute-patterns -fno-asynchronous-unwind-tables -Wall -Wno-unused" "$G/rncrt.c"
     # each module as one object that shows only its exports and what rnmain.c calls
     list=""
@@ -159,7 +159,7 @@ Built by tools/mknet.sh from:
   mbed TLS $MV        https://github.com/Mbed-TLS/mbedtls
       Apache License 2.0 or GNU General Public License 2.0 or later (MBEDTLS.TXT); used under the GPL
   Mozilla's root certificate list (certdata.txt of the Firefox sources, NSS)
-      $(python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN")
+      $(python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN" "$G/coderoot.bin")
   src/net/ of the RetroExtender sources (GPL 2.0)
 
 REXNET.DLL as a whole is distributed under the GPL 2.0; its Wine parts stay under the LGPL 2.1 or later.

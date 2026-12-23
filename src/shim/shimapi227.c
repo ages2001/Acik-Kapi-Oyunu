@@ -38,7 +38,8 @@ static BOOL no227(DWORD e) { SetLastError(e); return FALSE; }
 /* the whole name of a module as the program knows it; its length, 0: no such module */
 static int name227(HMODULE m, WCHAR *f)
 {
-    WCHAR s[NAME227]; const WCHAR *l; DWORD r;
+    static struct { HMODULE m; WCHAR s[MAX_PATH], f[MAX_PATH]; } last[6]; static LONG busy; static int nextl;      /* (each folder's list of names would be read every time) */
+    WCHAR s[NAME227]; const WCHAR *l; DWORD r; int i;
     if (GetVersion() & 0x80000000UL) {
         char a[MAX_PATH]; r = (GetModuleFileNameA)(m, a, sizeof a);
         if (!r || r >= sizeof a) return 0;
@@ -46,10 +47,20 @@ static int name227(HMODULE m, WCHAR *f)
     }
     r = (GetModuleFileNameW)(m, s, NAME227);
     if (!r || r >= NAME227) return 0;
-    s[r] = 0;
+    s[r] = 0; f[0] = 0;
+    if (!InterlockedExchange(&busy, 1)) {
+        for (i = 0; i < 6; i++) if (last[i].s[0] && last[i].m == m && !lstrcmpW(last[i].s, s)) { lstrcpyW(f, last[i].f); break; }
+        InterlockedExchange(&busy, 0);
+        if (f[0]) return lstrlenW(f);
+    }
     l = rexsh_lfn_long(s, f, NAME227);
     if (l != f) lstrcpyW(f, l ? l : s);
-    return lstrlenW(f);
+    r = (DWORD)lstrlenW(f);
+    if (r < MAX_PATH && lstrlenW(s) < MAX_PATH && !InterlockedExchange(&busy, 1)) {
+        i = nextl; nextl = (nextl + 1) % 6; last[i].m = m; lstrcpyW(last[i].s, s); lstrcpyW(last[i].f, f);
+        InterlockedExchange(&busy, 0);
+    }
+    return (int)r;
 }
 REXAPI DWORD WINAPI rex_GetModuleFileNameW(HMODULE m, LPWSTR buf, DWORD n)
 {

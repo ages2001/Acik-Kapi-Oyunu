@@ -595,7 +595,7 @@ static void *menu25(HINSTANCE hi, const void *tmpl, HMENU *menu)
 }
 
 /* Does the template hold a check box or radio button with BS_MULTILINE or
- * BS_PUSHLIKE, or a button with BS_BITMAP or BS_ICON (shimapi85.c)? */
+ * BS_PUSHLIKE, BS_TOP or BS_BOTTOM, or a button with BS_BITMAP or BS_ICON (shimapi85.c)? */
 static int ml25(const void *tmpl)
 {
     const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl); DWORD style;
@@ -613,7 +613,7 @@ static int ml25(const void *tmpl)
         t = st & 0x0F;
         if (*(const WORD *)c == 0xFFFF && *(const WORD *)(c + 2) == 0x0080) {
             int check = t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 9;
-            if (check ? (st & 0x10C0) || ((st & 0x2000) && !(st & 0x20)) : t <= 1 && (st & 0xC0)) return 1;
+            if (check ? (st & 0x10C0) || (((st & 0x2000) || (st & 0xC00) == 0x400 || (st & 0xC00) == 0x800 /* BS_TOP, BS_BOTTOM */) && !(st & 0x20)) : t <= 1 && (st & 0xC0)) return 1;
         }
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;

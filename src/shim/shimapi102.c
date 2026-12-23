@@ -101,9 +101,10 @@ typedef struct { DWORD cbSize; GUID ClassGuid; DWORD DevInst; ULONG_PTR Reserved
 #define DIGCF_ALLCLASSES_ 0x04
 #define DIGCF_PROFILE_ 0x08
 #define DIGCF_DEVICEINTERFACE_ 0x10
-/* devnode handles: index + 2 (1: the root) */
-#define DN_OF(i) ((DWORD)((i) + 2))
-#define IX_OF(dn) ((int)(dn) - 2)
+/* devnode handles: index + 2 (1: the root), behind a base where the system has numbers of its own (shimapi327.c) */
+#define ROOTDN (dv_dnbase() + 1)
+#define DN_OF(i) (dv_dnbase() + (DWORD)((i) + 2))
+#define IX_OF(dn) ((int)((dn) - dv_dnbase()) - 2)
 
 static RX102_SET *set102(HANDLE h)
 {
@@ -388,7 +389,7 @@ REXAPI BOOL WINAPI rex_SetupDiGetDeviceInterfaceDetailA(HANDLE h, PVOID id, PVOI
 #define CR_NO_SUCH_VALUE_ 0x25
 
 static void first102(void) { if (!dv_count()) dv_scan(); }                                  /* a program that starts here */
-static int okdn102(DWORD dn) { return dn == 1 || dv_node(IX_OF(dn)) != NULL; }
+static int okdn102(DWORD dn) { return dn == ROOTDN || dv_node(IX_OF(dn)) != NULL; }
 REXAPI DWORD WINAPI rex_CM_Get_Parent(PDWORD out, DWORD dn, ULONG fl)
 {
     DVNODE *n; DWORD r = CR_SUCCESS_;
@@ -396,8 +397,8 @@ REXAPI DWORD WINAPI rex_CM_Get_Parent(PDWORD out, DWORD dn, ULONG fl)
     if (!out) return CR_INVALID_POINTER_;
     dv_lock(); first102();
     if (!okdn102(dn)) r = CR_INVALID_DEVNODE_;
-    else if (dn == 1) r = CR_NO_SUCH_DEVNODE_;
-    else { n = dv_node(IX_OF(dn)); *out = dv_node(n->parent) ? DN_OF(n->parent) : 1; }
+    else if (dn == ROOTDN) r = CR_NO_SUCH_DEVNODE_;
+    else { n = dv_node(IX_OF(dn)); *out = dv_node(n->parent) ? DN_OF(n->parent) : ROOTDN; }
     dv_unlock();
     return r;
 }
@@ -414,7 +415,7 @@ REXAPI DWORD WINAPI rex_CM_Get_Child(PDWORD out, DWORD dn, ULONG fl)
     if (!out) return CR_INVALID_POINTER_;
     dv_lock(); first102();
     if (!okdn102(dn)) r = CR_INVALID_DEVNODE_;
-    else { k = kids102(dn == 1 ? -1 : IX_OF(dn), -1); r = k < 0 ? CR_NO_SUCH_DEVNODE_ : CR_SUCCESS_; }
+    else { k = kids102(dn == ROOTDN ? -1 : IX_OF(dn), -1); r = k < 0 ? CR_NO_SUCH_DEVNODE_ : CR_SUCCESS_; }
     dv_unlock();
     if (!r) *out = DN_OF(k);
     return r;
@@ -426,7 +427,7 @@ REXAPI DWORD WINAPI rex_CM_Get_Sibling(PDWORD out, DWORD dn, ULONG fl)
     if (!out) return CR_INVALID_POINTER_;
     dv_lock();
     if (!okdn102(dn)) r = CR_INVALID_DEVNODE_;
-    else if (dn == 1) r = CR_NO_SUCH_DEVNODE_;
+    else if (dn == ROOTDN) r = CR_NO_SUCH_DEVNODE_;
     else { i = IX_OF(dn); n = dv_node(i); k = kids102(dv_node(n->parent) ? n->parent : -1, i); r = k < 0 ? CR_NO_SUCH_DEVNODE_ : CR_SUCCESS_; }
     dv_unlock();
     if (!r) *out = DN_OF(k);
@@ -438,7 +439,7 @@ REXAPI DWORD WINAPI rex_CM_Get_Device_ID_Size(PULONG len, DWORD dn, ULONG fl)
     (void)fl;
     if (!len) return CR_INVALID_POINTER_;
     dv_lock();
-    if (!okdn102(dn)) r = CR_INVALID_DEVNODE_; else *len = (ULONG)instid102(dn == 1 ? -1 : IX_OF(dn), id);
+    if (!okdn102(dn)) r = CR_INVALID_DEVNODE_; else *len = (ULONG)instid102(dn == ROOTDN ? -1 : IX_OF(dn), id);
     dv_unlock();
     return r;
 }
@@ -448,7 +449,7 @@ static DWORD devid102(DWORD dn, BYTE *b, ULONG n, int wide)
     if (!b) return CR_INVALID_POINTER_;
     dv_lock();
     if (!okdn102(dn)) { dv_unlock(); return CR_INVALID_DEVNODE_; }
-    L = instid102(dn == 1 ? -1 : IX_OF(dn), id);
+    L = instid102(dn == ROOTDN ? -1 : IX_OF(dn), id);
     dv_unlock();
     if ((ULONG)L > n) return CR_BUFFER_SMALL_;
     if (wide) { MultiByteToWideChar(CP_ACP, 0, id, L, (LPWSTR)b, L); if ((ULONG)L < n) ((LPWSTR)b)[L] = 0; }
@@ -461,7 +462,7 @@ static DWORD locate102(PDWORD out, const char *id)
 {
     int i;
     if (!out) return CR_INVALID_POINTER_;
-    if (!id || !id[0] || !lstrcmpiA(id, ROOTID)) { *out = 1; return CR_SUCCESS_; }
+    if (!id || !id[0] || !lstrcmpiA(id, ROOTID)) { *out = ROOTDN; return CR_SUCCESS_; }
     dv_lock(); first102(); i = dv_find(id); if (i < 0) { dv_scan(); i = dv_find(id); } dv_unlock();
     if (i < 0) return CR_NO_SUCH_DEVNODE_;
     *out = DN_OF(i);
@@ -492,7 +493,7 @@ REXAPI DWORD WINAPI rex_CM_Get_DevNode_Registry_PropertyW(DWORD dn, ULONG p, PUL
     (void)fl;
     if (!len) return CR_INVALID_POINTER_;
     dv_lock();
-    if (!okdn102(dn) || dn == 1) { dv_unlock(); return dn == 1 ? CR_NO_SUCH_VALUE_ : CR_INVALID_DEVNODE_; }
+    if (!okdn102(dn) || dn == ROOTDN) { dv_unlock(); return dn == ROOTDN ? CR_NO_SUCH_VALUE_ : CR_INVALID_DEVNODE_; }
     n = prop102(IX_OF(dn), p - 1 /* CM_DRP_x = SPDRP_x + 1 */, &t, v, &tx);
     dv_unlock();
     if (n < 0) return CR_NO_SUCH_VALUE_;
@@ -521,8 +522,8 @@ int rexsh_dev_next(int after)                                 /* the next device
 int rexsh_dev_id(int i, char *b) { int n; dv_lock(); n = instid102(i, b); dv_unlock(); return n; }          /* b: 300 */
 int rexsh_dev_prop(int i, DWORD p, DWORD *type, char *b, int *istext) { int n; dv_lock(); n = i < 0 ? -1 : prop102(i, p, type, b, istext); dv_unlock(); return n; }        /* b: 1024 */
 int rexsh_dev_text(int i, int t, char *b, int cap) { DVNODE *n; int L = -1; dv_lock(); n = dv_node(i); if (n && n->t[t]) { L = lstrlenA(n->t[t]); if (L < cap) lstrcpyA(b, n->t[t]); else L = -1; } dv_unlock(); return L; }
-int rexsh_dev_of_node(DWORD dn) { int r; dv_lock(); r = !okdn102(dn) ? -3 : dn == 1 ? -1 : IX_OF(dn); dv_unlock(); return r; }
-DWORD rexsh_dev_node(int i) { return i < 0 ? 1 : DN_OF(i); }
+int rexsh_dev_of_node(DWORD dn) { int r; dv_lock(); r = !okdn102(dn) ? -3 : dn == ROOTDN ? -1 : IX_OF(dn); dv_unlock(); return r; }
+DWORD rexsh_dev_node(int i) { return i < 0 ? ROOTDN : DN_OF(i); }
 int rexsh_dev_parent(int i) { int r; DVNODE *n; dv_lock(); n = dv_node(i); r = !n ? -3 : dv_node(n->parent) ? n->parent : -1; dv_unlock(); return r; }
 /* the device of a set's SP_DEVINFO_DATA; -3: the set or the device is none (last error) */
 int rexsh_dev_of_set(HANDLE h, const void *dd) { int r; if (!set102(h)) return -3; dv_lock(); r = dev102((const RX102_DID *)dd); dv_unlock(); return r < 0 ? -3 : r; }

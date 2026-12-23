@@ -181,7 +181,23 @@
       CERT_TRUST_IS_NOT_SIGNATURE_VALID)
      {
          pPolicyStatus->dwError = TRUST_E_CERT_SIGNATURE;
-@@ -3480,7 +3506,12 @@
+@@ -3033,6 +3059,15 @@
+         /* For a cyclic chain, which element is a cycle isn't meaningful */
+         pPolicyStatus->lElementIndex = -1;
+     }
++    /* REXNET: a chain that ends at a certificate whose issuer nobody knows is no
++     * better than one with an unknown root; Wine called it good */
++    if (!pPolicyStatus->dwError &&
++     pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_PARTIAL_CHAIN &&
++     !(checks & CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG))
++    {
++        pPolicyStatus->dwError = CERT_E_CHAINING;
++        pPolicyStatus->lChainIndex = 0;
++    }
+     if (!pPolicyStatus->dwError &&
+      pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_UNTRUSTED_ROOT &&
+      !(checks & CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG))
+@@ -3480,7 +3515,12 @@
      if (sslPara && sslPara->cbSize >= sizeof(HTTPSPolicyCallbackData))
          checks = sslPara->fdwChecks;
      pPolicyStatus->lChainIndex = pPolicyStatus->lElementIndex = -1;
@@ -195,6 +211,21 @@
       CERT_TRUST_IS_NOT_SIGNATURE_VALID)
      {
          pPolicyStatus->dwError = TRUST_E_CERT_SIGNATURE;
+@@ -3498,6 +3538,14 @@
+          CERT_TRUST_IS_UNTRUSTED_ROOT, &pPolicyStatus->lChainIndex,
+          &pPolicyStatus->lElementIndex);
+     }
++    else if (pChainContext->TrustStatus.dwErrorStatus &     /* REXNET: see verify_base_policy */
++     CERT_TRUST_IS_PARTIAL_CHAIN &&
++     !(checks & SECURITY_FLAG_IGNORE_UNKNOWN_CA) &&
++     !(baseChecks & CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG))
++    {
++        pPolicyStatus->dwError = CERT_E_CHAINING;
++        pPolicyStatus->lChainIndex = 0;
++    }
+     else if (pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_CYCLIC)
+     {
+         pPolicyStatus->dwError = CERT_E_UNTRUSTEDROOT;
 --- a/crypt32/crypt32_private.h
 +++ b/crypt32/crypt32_private.h
 @@ -356,6 +356,8 @@
@@ -677,7 +708,32 @@
              {
 --- a/crypt32/sip.c
 +++ b/crypt32/sip.c
-@@ -504,6 +504,30 @@
+@@ -262,6 +262,9 @@
+     return func;
+ }
+ 
++BOOL rn_is_msi(HANDLE);                 /* REXNET: rnsip.c */
++extern const GUID rn_msi_subject;
++
+ /***********************************************************************
+  *             CryptSIPRetrieveSubjectGuid (CRYPT32.@)
+  *
+@@ -347,6 +350,14 @@
+         bRet = TRUE;
+         goto cleanup;
+     }
++    /* REXNET: a compound file with the class number of the Windows Installer */
++    if (hdr[0] == 0xD0 && hdr[1] == 0xCF && rn_is_msi(hFile))
++    {
++        *pgSubject = rn_msi_subject;
++        SetLastError(S_OK);
++        bRet = TRUE;
++        goto cleanup;
++    }
+     /* If it's asn.1-encoded, it's probably a .cat file. */
+     if (hdr[0] == 0x30)
+     {
+@@ -504,6 +515,31 @@
   * returns it if found.  Returns NULL on error.  If the function is loaded,
   * *pLib is set to the library in which it is found.
   */
@@ -693,10 +749,11 @@
 +    static const GUID G[] = {
 +        { 0xC689AAB8, 0x8E78, 0x11D0, { 0x8C,0x47,0x00,0xC0,0x4F,0xC2,0x95,0xEE } },    /* PE */
 +        { 0xC689AABA, 0x8E78, 0x11D0, { 0x8C,0x47,0x00,0xC0,0x4F,0xC2,0x95,0xEE } },    /* cabinet */
-+        { 0xDE351A43, 0x8E59, 0x11D0, { 0x8C,0x47,0x00,0xC0,0x4F,0xC2,0x95,0xEE } } };  /* catalog */
++        { 0xDE351A43, 0x8E59, 0x11D0, { 0x8C,0x47,0x00,0xC0,0x4F,0xC2,0x95,0xEE } },    /* catalog */
++        { 0x000C10F1, 0, 0, { 0xC0,0,0,0,0,0,0,0x46 } } };                              /* Windows Installer package */
 +    void *f = NULL; int i;
-+    for (i = 0; i < 3 && !IsEqualGUID(subject, &G[i]); i++) ;
-+    if (i == 3) return NULL;
++    for (i = 0; i < 4 && !IsEqualGUID(subject, &G[i]); i++) ;
++    if (i == 4) return NULL;
 +    if (function[0] == 'G') f = wt_CryptSIPGetSignedDataMsg;
 +    else if (function[0] == 'P') f = wt_CryptSIPPutSignedDataMsg;
 +    else if (function[0] == 'C') f = wt_CryptSIPCreateIndirectData;
@@ -708,7 +765,7 @@
  static void *CRYPT_LoadSIPFunc(const GUID *pgSubject, LPCWSTR function,
   HMODULE *pLib)
  {
-@@ -513,6 +537,7 @@
+@@ -513,6 +549,7 @@
  
      TRACE("(%s, %s)\n", debugstr_guid(pgSubject), debugstr_w(function));
  
@@ -2282,3 +2339,96 @@
  }
  
  void free_urlcache(void)
+--- a/wintrust/crypt.c
++++ b/wintrust/crypt.c
+@@ -1619,6 +1619,16 @@
+ static const GUID catGUID = { 0xDE351A43, 0x8E59, 0x11D0, { 0x8C,0x47,
+      0x00,0xC0,0x4F,0xC2,0x95,0xEE }};
+ 
++/* REXNET: Windows Installer packages, and the hash of every file type (rnsip.c) */
++extern const GUID rn_msi_subject;
++BOOL rn_msi_message(HANDLE, DWORD *, BYTE *);
++DWORD rn_verify_subject(const GUID *, const SPC_INDIRECT_DATA_CONTENT *, HANDLE);
++static HANDLE rn_subject_file(SIP_SUBJECTINFO *info, BOOL *own)
++{
++    *own = !info->hFile || info->hFile == INVALID_HANDLE_VALUE;
++    return *own ? CreateFileW(info->pwsFileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL) : info->hFile;
++}
++
+ /***********************************************************************
+  *      CryptSIPGetSignedDataMsg  (WINTRUST.@)
+  */
+@@ -1645,6 +1655,17 @@
+     else if (!memcmp(pSubjectInfo->pgSubjectType, &catGUID, sizeof(catGUID)))
+         ret = WINTRUST_GetSignedMsgFromCatFile(pSubjectInfo, pdwEncodingType,
+          dwIndex, pcbSignedDataMsg, pbSignedDataMsg);
++    else if (IsEqualGUID(pSubjectInfo->pgSubjectType, &rn_msi_subject))
++    {
++        BOOL own;
++        HANDLE file = rn_subject_file(pSubjectInfo, &own);
++
++        if (file == INVALID_HANDLE_VALUE) return FALSE;
++        if (dwIndex) { SetLastError(TRUST_E_NOSIGNATURE); ret = FALSE; }
++        else ret = rn_msi_message(file, pcbSignedDataMsg, pbSignedDataMsg);
++        if (ret && pbSignedDataMsg) *pdwEncodingType = X509_ASN_ENCODING | PKCS_7_ASN_ENCODING;
++        if (own) { DWORD err = GetLastError(); CloseHandle(file); SetLastError(err); }
++    }
+     else
+     {
+         FIXME("unimplemented for subject type %s\n",
+@@ -1697,7 +1718,20 @@
+ BOOL WINAPI CryptSIPVerifyIndirectData(SIP_SUBJECTINFO* pSubjectInfo,
+                                        SIP_INDIRECT_DATA* pIndirectData)
+ {
+-    FIXME("(%p %p) stub\n", pSubjectInfo, pIndirectData);
+- 
+-    return FALSE;
++    HANDLE file;
++    DWORD err;
++    BOOL own;
++
++    TRACE("(%p %p)\n", pSubjectInfo, pIndirectData);
++
++    if (!pSubjectInfo || !pSubjectInfo->pgSubjectType || !pIndirectData)
++    {
++        SetLastError(ERROR_INVALID_PARAMETER);
++        return FALSE;
++    }
++    if ((file = rn_subject_file(pSubjectInfo, &own)) == INVALID_HANDLE_VALUE) return FALSE;
++    err = rn_verify_subject(pSubjectInfo->pgSubjectType, (SPC_INDIRECT_DATA_CONTENT *)pIndirectData, file);
++    if (own) CloseHandle(file);
++    SetLastError(err);
++    return !err;
+ }
+--- a/wintrust/softpub.c
++++ b/wintrust/softpub.c
+@@ -305,6 +305,9 @@
+     return TRUE;
+ }
+ 
++DWORD rn_verify_subject(const GUID *, const SPC_INDIRECT_DATA_CONTENT *, HANDLE);    /* REXNET: rnsip.c */
++DWORD rn_verify_member(HCRYPTMSG, DWORD, WINTRUST_CATALOG_INFO *);
++
+ static DWORD SOFTPUB_VerifyImageHash(CRYPT_PROVIDER_DATA *data, HANDLE file)
+ {
+     SPC_INDIRECT_DATA_CONTENT *indirect = (SPC_INDIRECT_DATA_CONTENT *)data->pPDSip->psIndirectData;
+@@ -318,8 +321,7 @@
+     if (((ULONG_PTR)indirect->Data.pszObjId >> 16) == 0 ||
+         strcmp(indirect->Data.pszObjId, SPC_PE_IMAGE_DATA_OBJID))
+     {
+-        FIXME("Cannot verify hash for pszObjId=%s\n", debugstr_a(indirect->Data.pszObjId));
+-        return ERROR_SUCCESS;
++        return rn_verify_subject(&data->pPDSip->gSubject, indirect, file);      /* REXNET */
+     }
+ 
+     if (!(algID = CertOIDToAlgId(indirect->DigestAlgorithm.pszObjId)))
+@@ -589,7 +591,8 @@
+     if (err)
+         goto error;
+     err = SOFTPUB_DecodeInnerContent(data);
+-    /* FIXME: this loads the catalog file, but doesn't validate the member. */
++    if (!err)                                   /* REXNET: the member must be in it */
++        err = rn_verify_member(data->hMsg, data->dwEncoding, data->pWintrustData->pCatalog);
+ error:
+     CloseHandle(catalog);
+     return err;

@@ -145,25 +145,26 @@ static char g_rset[96][40], g_rsrc[MAX_PATH]; static int g_nrset;
  * aspnet_regiis.exe) means a file the system's loader cannot find, so it is
  * looked up here, prepared and imported by its short name.
  * 1: sh (16 bytes) is that name. */
+static char g_83d[MAX_PATH], *g_83m;                    /* the list read last, and its folder */
 static int lfn83(const char *dir, const char *name, char *sh)
 {
-    static char ld[MAX_PATH]; static char *m; char f[MAX_PATH], *p; int b = 0, e = 0, i;
+    char f[MAX_PATH], *p; int b = 0, e = 0, i;
     while (name[b] && name[b] != '.') b++;
     if (name[b]) while (name[b + 1 + e] && name[b + 1 + e] != '.') e++;
     if (b <= 8 && e <= 3 && !(name[b] && name[b + 1 + e])) return 0;
-    if (!m || rex_stricmp(ld, dir)) {
+    if (!g_83m || rex_stricmp(g_83d, dir)) {
         HANDLE h; DWORD n, got = 0;
-        free(m); m = NULL;
+        free(g_83m); g_83m = NULL;
         rex_path_join(dir, "_REXLFN.TXT", f, MAX_PATH);
         h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
         if (h == INVALID_HANDLE_VALUE) return 0;
         n = GetFileSize(h, NULL);
-        if (n && n < 0x400000UL && (m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, m, n, &got, NULL); m[got] = 0; }
+        if (n && n < 0x400000UL && (g_83m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, g_83m, n, &got, NULL); g_83m[got] = 0; }
         CloseHandle(h);
-        if (!m) return 0;
-        rex_strlcpy(ld, dir, MAX_PATH);
+        if (!g_83m) return 0;
+        rex_strlcpy(g_83d, dir, MAX_PATH);
     }
-    for (p = m; *p; ) {
+    for (p = g_83m; *p; ) {
         char *t = p, *l; int k;
         while (*p && *p != '\n') p++;
         for (l = t; l < p && *l != '\t'; l++) ;
@@ -184,6 +185,46 @@ static int lfn83(const char *dir, const char *name, char *sh)
         if (*p) p++;
     }
     return 0;
+}
+/* A DLL some product put into the system folder under a long name (the C
+ * runtime of .NET 4, MSVCR100_CLR0400.dll, lies there as MSVCR1~1.DLL): what
+ * imports it gets a prepared copy beside it (prep_sysdll) under a name of its
+ * own - with the short one the loader would find the system folder's first -
+ * and _REXLFN.TXT there says which that is.  1: sys = its short name in the
+ * system folder, sh = the copy's name. */
+static void lfn83_none(void) { free(g_83m); g_83m = NULL; }
+static int sys83(const char *name, char *sys, char *sh)
+{
+    char s[MAX_PATH]; DWORD h = 2166136261UL; int i;
+    if (!GetSystemDirectoryA(s, MAX_PATH) || !lfn83(s, name, sys)) return 0;
+    for (i = 0; name[i]; i++) { char c = name[i]; if (c >= 'a' && c <= 'z') c -= 32; h = (h ^ (BYTE)c) * 16777619UL; }
+    wsprintfA(sh, "RX%06lX.DLL", (h ^ (h >> 24)) & 0xFFFFFFUL);
+    return 1;
+}
+static struct { char as[16], sys[16], name[64]; } g_sysl[24]; static int g_nsysl;      /* the ones imported by files prepared now */
+static void note83(const char *name, const char *sys, const char *as)
+{
+    int i;
+    for (i = 0; i < g_nsysl; i++) if (!rex_stricmp(g_sysl[i].as, as)) return;
+    if (i == 24) return;
+    rex_strlcpy(g_sysl[i].as, as, 16); rex_strlcpy(g_sysl[i].sys, sys, 16); rex_strlcpy(g_sysl[i].name, name, 64); g_nsysl++;
+}
+/* one more line in the folder's list of long names */
+static void add83(const char *dir, const char *sh, const char *name)
+{
+    char f[MAX_PATH], b[MAX_PATH + 24], have[16]; HANDLE h; DWORD n; int i;
+    if (lfn83(dir, name, have) && !rex_stricmp(have, sh)) return;
+    rex_path_join(dir, "_REXLFN.TXT", f, MAX_PATH);
+    for (i = 0; i < 100; i++) {
+        h = CreateFileA(f, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_HIDDEN, NULL);
+        if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_SHARING_VIOLATION) break;
+        Sleep(50);
+    }
+    if (h == INVALID_HANDLE_VALUE) return;
+    n = SetFilePointer(h, 0, NULL, FILE_END);
+    wsprintfA(b, "%s%s\t%s\r\n", n && n != 0xFFFFFFFFUL ? "\r\n" : "", sh, name);
+    WriteFile(h, b, (DWORD)lstrlenA(b), &n, NULL); CloseHandle(h);
+    lfn83_none();
 }
 static const char *local_file(const char *dll, char *out)
 {
@@ -332,6 +373,10 @@ static int ldr_named(const char *list, const char *dll)
     return 0;
 }
 static void way_stamp(const char *file);
+/* Windows 9x: fs:[18h] and fs:[30h] are not what they are on Windows NT; REXCORE's stand-ins take their
+ * place in every file, runtime DLLs too (they were prepared before this was set: a ReactOS OLE32 without it
+ * faulted in Rufus and was kept for other programs).  g_nopeb: the description of the program says no. */
+static int g_nopeb;
 static int patch_one(const char *src, const char *dst, rex_ini *ini, const char *instdir,
                      const char *dstdir, int force_core, int auto_redir, int uni_redir,
                      rex_tier_t tier, char *err, int errsz)
@@ -431,7 +476,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             }
         for (d = 0; d < g_nal && nr < 204; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
         {   /* the program's own DLLs with long names on an 8.3 drive: by their short names */
-            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q;
+            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q, ssn[16];
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
                 for (q = im; q && *q && nl < 24 && nr < 228; q += lstrlenA(q) + 1) {
@@ -443,7 +488,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (!rexl_strnicmp(q, "api-ms-", 7) || !rexl_strnicmp(q, "ext-ms-", 7)) continue;
                     for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
                     if (f < nl) continue;
-                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl]))) {
+                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl])) || (!w && sys83(q, ssn, sh[nl]) && (note83(q, ssn, sh[nl]), 1))) {      /* (a delay-loaded one goes through REXCORE) */
                         rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
                         ldr_trace("REXLDR: import by its short name", q, 0, 0);
                     }
@@ -476,6 +521,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             const char *ir = ini ? rex_ini_get(ini, REX_PROFILE_SECTION, "IatRelocate", "auto") : "auto";
             rexpe_set_iatrel((*ir == '1') || ((*ir == 'a' || *ir == 'A') && tier == REX_TIER_NT31));
         }
+        rexpe_set_pebfix((GetVersion() & 0x80000000UL) != 0 && !g_nopeb);
         err[0] = 0;
         {
             /* a DLL with thread-local storage: REXCORE has to give it its TLS
@@ -642,6 +688,32 @@ static int has_rex_section(const char *path)
     }
     CloseHandle(h);
     return r;
+}
+
+/* A program's own DLL that has the name of one of REX's runtime DLLs (Office
+ * 2007 brings its own RICHED20.DLL): prepared, it has REX's section like a
+ * copy of ours, but its original is in _REX\ - copies of ours never have one
+ * there.  After an update of REX it was taken for an old copy and Wine's was
+ * written over it (measured: no CreateTextBoxLayout any more, Excel's charts
+ * without a single letter).  1: the program's own, not to be replaced; one
+ * that was replaced before (another link time than its original) gets its
+ * original back and is prepared again when it is loaded. */
+static DWORD link_time(const char *path)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    unsigned char b[1024]; DWORD got = 0, r = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &got, NULL) && got >= 0x40 && b[0] == 'M' && b[1] == 'Z' && *(DWORD *)(b + 0x3C) + 24 < got) r = *(DWORD *)(b + *(DWORD *)(b + 0x3C) + 8);
+    CloseHandle(h);
+    return r;
+}
+static int own_dll(const char *dir, const char *name, const char *d)
+{
+    char bd[MAX_PATH], o[MAX_PATH];
+    rex_path_join(dir, "_REX", bd, MAX_PATH); rex_path_join(bd, name, o, MAX_PATH);
+    if (GetFileAttributesA(o) == 0xFFFFFFFF || has_rex_section(o)) return 0;
+    if (link_time(o) != link_time(d) && restore_orig(o, d, bd)) ldr_trace("REXLDR: the program's own DLL again", d, 0, 0);
+    return 1;
 }
 
 /* is path inside dir (both full paths)? */
@@ -1092,7 +1164,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                      * section and is older than this REXSHIM): patched again, so that
                      * functions REXSHIM has taken over since reach it too (NT 3.1's
                      * SetRectEmpty(NULL) from the ReactOS common controls) */
-                    if (!has_rex_section(d) || !older_than_shim(d, instdir)) continue;
+                    if (!has_rex_section(d) || own_dll(dir, as[ik], d) || !older_than_shim(d, instdir)) continue;
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
                     {
@@ -1260,7 +1332,11 @@ static int match_file(const char *dir, const char *m)
     t = strchr(m, ':');
     if (t && t - m < MAX_PATH) f[t++ - m] = 0;
     rex_path_join(dir, f, full, MAX_PATH);
-    if (GetFileAttributesA(full) == 0xFFFFFFFF) return 0;
+    if (GetFileAttributesA(full) == 0xFFFFFFFF) {
+        char sh[16];                                  /* ParameterInfo.xml on NT 3.1's FAT */
+        if (!lfn83(dir, f, sh)) return 0;
+        rex_path_join(dir, sh, full, MAX_PATH);
+    }
     if (!t || !*t) return 1;
     h = CreateFileA(full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return 0;
@@ -1536,7 +1612,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         char ip[MAX_PATH], aa[1024];
         rex_path_join(app, "REXPKG.INI", ip, MAX_PATH);
         GetPrivateProfileStringA("Package", "AppArgs", "", aa, sizeof aa, ip);
-        if (aa[0] == '-' && !strchr(aa, '%') && !strchr(aa, '{') && !strchr(aa, '<')) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Args", aa, prof);
+        if ((aa[0] == '-' || aa[0] == '/') && !strchr(aa, '%') && !strchr(aa, '{') && !strchr(aa, '<')) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Args", aa, prof);
     }
     if (app[0]) { ldr_trace("REXLDR known program", app, 0, 0); known_files(app, dir, tier); }
 }
@@ -1615,7 +1691,7 @@ static int dep_on_path(const char *instdir, const char *name, char *out)
     }
     return 0;
 }
-static int prep_sysdll(const char *instdir, const char *dir, const char *name, rex_tier_t tier, int is9x);
+static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x);
 static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
 {
@@ -1631,8 +1707,13 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             rex_path_join(g_pdir, q, dep, MAX_PATH);
             if (GetFileAttributesA(dep) == 0xFFFFFFFF && lfn83(g_pdir, q, sh)) rex_path_join(g_pdir, sh, dep, MAX_PATH);
         }
+        for (i = 0; i < g_nsysl; i++) if (!rex_stricmp(q, g_sysl[i].as)) break;      /* the system folder's, with a long name (see sys83) */
+        if (i < g_nsysl) {
+            if (rex_stricmp(dir, instdir) && prep_sysdll(instdir, dir, g_sysl[i].sys, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0)) add83(dir, q, g_sysl[i].name);
+            continue;
+        }
         if (rex_stricmp(dir, instdir) && (GetFileAttributesA(dep) == 0xFFFFFFFF || has_rex_section(dep)) && foreign_sysdll(q)) {
-            prep_sysdll(instdir, dir, q, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
+            prep_sysdll(instdir, dir, q, NULL, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
@@ -1648,13 +1729,14 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
 /* A DLL of the system folder that is not Windows' own (its subsystem version
  * is higher than the system's: some product's installer put it there): a copy
  * prepared for this system goes beside the program that imports it - the
- * loader looks there first - with the runtime it needs.  1: it is there. */
-static int prep_sysdll(const char *instdir, const char *dir, const char *name, rex_tier_t tier, int is9x)
+ * loader looks there first - with the runtime it needs.  as: the copy's name,
+ * NULL = the same.  1: it is there. */
+static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x)
 {
     char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
     if (!GetSystemDirectoryA(sd, MAX_PATH)) return 0;
     rex_path_join(sd, name, s, MAX_PATH);
-    rex_path_join(dir, name, d, MAX_PATH);
+    rex_path_join(dir, as ? as : name, d, MAX_PATH);
     if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
     if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) {
         if (has_rex_section(d)) deploy_rex(instdir, dir, is9x);        /* (REX's own DLLs beside it follow every update: a .NET program has nothing else to renew) */
@@ -1663,7 +1745,10 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, r
     if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, s); deploy_vcrt(instdir, dir, s, 0); }
     rc = patch_one(s, d, g_prep_ini, instdir, dir, 1, 1, is9x, tier, err, sizeof err);
     ldr_trace("REXLDR: prepared copy of a DLL of the system folder", d, (DWORD)rc, 0);
-    if (rc != REXPE_OK) { DeleteFileA(d); return 0; }          /* nothing this system lacks: its own is used */
+    if (rc != REXPE_OK) {                                      /* nothing this system lacks: its own is used */
+        DeleteFileA(d);
+        return as ? CopyFileA(s, d, FALSE) != 0 : 0;
+    }
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
             SYSTEMTIME st; FILETIME ft;
@@ -1735,7 +1820,7 @@ static int foreign_sysdll(const char *name)
  * later in every one; NT 3.x starts only its own and older). */
 static int prep_mscoree(const char *instdir, const char *dir, rex_tier_t tier, int is9x)
 {
-    int r = prep_sysdll(instdir, dir, "MSCOREE.DLL", tier, is9x);
+    int r = prep_sysdll(instdir, dir, "MSCOREE.DLL", NULL, tier, is9x);
     if (!r) ldr_trace("REXLDR: .NET program, no MSCOREE.DLL prepared", dir, 0, 0);
     return r;
 }
@@ -2034,7 +2119,7 @@ again:
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
-    { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); rexpe_set_pebfix(is9x && pf[0] != '0'); }
+    { char pf[8]; known_get(app, "PebFix", pf, sizeof pf); g_nopeb = pf[0] == '0'; }
     rexpe_set_keeptail(renew); rexpe_set_again(renew && again);
     {   unsigned long nb = prep_base(renew ? backup : path, path, dir, instdir);
         if (nb) ldr_trace("REXLDR: address of its own", path, nb, 0);
@@ -2043,6 +2128,7 @@ again:
         { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
     rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    g_nopeb = 0;
     rexpe_set_keeptail(0); rexpe_set_again(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
         char b2[MAX_PATH];
@@ -2345,22 +2431,37 @@ static BOOL CALLBACK front_enum(HWND w, LPARAM l)
     if (pid == f->pid && IsWindowVisible(w) && ((own = GetWindow(w, GW_OWNER)) == NULL || !IsWindowVisible(own))) { f->found = w; return FALSE; }
     return TRUE;
 }
-static void bring_front(const PROCESS_INFORMATION *pi)
+static HWND front_first(const PROCESS_INFORMATION *pi)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw; HWND was;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    DWORD t0 = GetTickCount(); FRONT_FIND f; SFW sfw; HWND was;
     sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
     f.pid = pi->dwProcessId; f.found = NULL; was = GetForegroundWindow();
     while (GetTickCount() - t0 < 600000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine, a WPF program after two minutes) */
-        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) return;      /* the user has gone on to something else */
-        if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
+        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) return NULL;      /* the user has gone on to something else */
+        if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return NULL;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {
-            if (sfw) { sfw(f.found); Sleep(100); if (GetForegroundWindow() == f.found) return; }
+            if (sfw) { sfw(f.found); Sleep(100); if (GetForegroundWindow() == f.found) return f.found; }
             BringWindowToTop(f.found);
-            return;
+            return f.found;
         }
+    }
+    return NULL;
+}
+static int front_ours(DWORD me) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == me; }
+/* a picture without a title bar shown while the program starts: when it goes, the
+ * window behind it follows, if the program was in front until then (front_thread in rexcore.c) */
+static void bring_front(const PROCESS_INFORMATION *pi)
+{
+    DWORD v = GetVersion(), t0; HWND w; int again = 5, ours, now;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    while (again-- && (w = front_first(pi)) != NULL && (GetWindowLongA(w, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) {
+        for (t0 = GetTickCount(), ours = 1; GetTickCount() - t0 < 120000 && IsWindow(w) && IsWindowVisible(w); ) {
+            if (WaitForSingleObject(pi->hProcess, 200) == WAIT_OBJECT_0) return;
+            if ((now = front_ours(pi->dwProcessId)) != 0 || IsWindow(w)) ours = now;
+        }
+        if (!ours || front_ours(pi->dwProcessId) || (IsWindow(w) && IsWindowVisible(w))) break;
     }
 }
 
