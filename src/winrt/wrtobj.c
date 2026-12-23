@@ -497,8 +497,9 @@ static void zero_outs(const WTH *h, DWORD *a)
 HRESULT wrt_compose(WF *fac, void *out_, void **inner, void *v, WO **made)
 {
     WO *f = fac->o, *o; IUnknown *outer = (IUnknown *)out_; void **val = (void **)v;
-    if (!inner || !val) return E_POINTER;
-    *inner = *val = NULL;
+    if (!val || (outer && !inner)) return E_POINTER;         /* (C++/CX asks without a place for the inner object when there is no outer one) */
+    if (inner) *inner = NULL;
+    *val = NULL;
     if ((o = wo_make(f->c, NULL)) == NULL) return E_OUTOFMEMORY;
     if (made) *made = o;
     if (wrt_tracing) wrt_log("new %s%s", NM(f->c->name), outer ? ", inside a class of the program's" : "");
