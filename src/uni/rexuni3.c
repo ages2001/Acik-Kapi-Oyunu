@@ -84,20 +84,27 @@ U BOOL WINAPI rexu_CopyFileExW(LPCWSTR s, LPCWSTR d, void *prog, LPVOID data, LP
     return CopyFileA(wa(s, x, sizeof x), wa(d, y, sizeof y), (f & 1) != 0);
 }
 
+/* an object's name: in a private namespace REXSHIM knows the real one (shimapi344.c) */
+static char *oname(LPCWSTR n, char *a, int cb)
+{
+    typedef LPCWSTR (WINAPI *P)(LPCWSTR); static P f; HMODULE m;
+    if (n && !f && (m = GetModuleHandleA("REXSHIM.DLL")) != NULL) f = (P)GetProcAddress(m, "RexObjName");
+    return wa(n && f ? f(n) : n, a, cb);
+}
 U HANDLE WINAPI rexu_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCWSTR n)
-{ char a[MAX_PATH]; return CreateEventA(sa, man, init, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return CreateEventA(sa, man, init, oname(n, a, sizeof a)); }
 U HANDLE WINAPI rexu_CreateMutexW(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCWSTR n)
-{ char a[MAX_PATH]; return CreateMutexA(sa, own, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return CreateMutexA(sa, own, oname(n, a, sizeof a)); }
 U HANDLE WINAPI rexu_CreateSemaphoreW(LPSECURITY_ATTRIBUTES sa, LONG i, LONG m, LPCWSTR n)
-{ char a[MAX_PATH]; return CreateSemaphoreA(sa, i, m, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return CreateSemaphoreA(sa, i, m, oname(n, a, sizeof a)); }
 U HANDLE WINAPI rexu_OpenEventW(DWORD acc, BOOL inh, LPCWSTR n)
-{ char a[MAX_PATH]; return OpenEventA(acc, inh, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return OpenEventA(acc, inh, oname(n, a, sizeof a)); }
 U HANDLE WINAPI rexu_OpenMutexW(DWORD acc, BOOL inh, LPCWSTR n)
-{ char a[MAX_PATH]; return OpenMutexA(acc, inh, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return OpenMutexA(acc, inh, oname(n, a, sizeof a)); }
 U HANDLE WINAPI rexu_CreateFileMappingW(HANDLE h, LPSECURITY_ATTRIBUTES sa, DWORD p, DWORD hi, DWORD lo, LPCWSTR n)
-{ char a[MAX_PATH]; return CreateFileMappingA(h, sa, p, hi, lo, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return CreateFileMappingA(h, sa, p, hi, lo, oname(n, a, sizeof a)); }
 U HANDLE WINAPI rexu_OpenFileMappingW(DWORD acc, BOOL inh, LPCWSTR n)
-{ char a[MAX_PATH]; return OpenFileMappingA(acc, inh, wa(n, a, sizeof a)); }
+{ char a[MAX_PATH]; return OpenFileMappingA(acc, inh, oname(n, a, sizeof a)); }
 
 U BOOL WINAPI rexu_CreateHardLinkW(LPCWSTR l, LPCWSTR t, LPSECURITY_ATTRIBUTES sa)
 { (void)l; (void)t; (void)sa; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }   /* FAT */

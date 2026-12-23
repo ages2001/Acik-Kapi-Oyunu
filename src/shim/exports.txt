@@ -5503,6 +5503,18 @@ GetWindowRect                            rex_GetWindowRect
 # shimapi364.c: SendMessageTimeout without a place for the answer on Windows NT 3.x
 SendMessageTimeoutW                      rex_SendMessageTimeoutW
 SendMessageTimeoutA                      rex_SendMessageTimeoutA
+# batch 344 (shimapi344.c): private namespaces
+CreateBoundaryDescriptorW                rex_CreateBoundaryDescriptorW
+CreateBoundaryDescriptorA                rex_CreateBoundaryDescriptorA
+AddSIDToBoundaryDescriptor               rex_AddSIDToBoundaryDescriptor
+AddIntegrityLabelToBoundaryDescriptor    rex_AddIntegrityLabelToBoundaryDescriptor
+DeleteBoundaryDescriptor                 rex_DeleteBoundaryDescriptor
+CreatePrivateNamespaceW                  rex_CreatePrivateNamespaceW
+CreatePrivateNamespaceA                  rex_CreatePrivateNamespaceA
+OpenPrivateNamespaceW                    rex_OpenPrivateNamespaceW
+OpenPrivateNamespaceA                    rex_OpenPrivateNamespaceA
+ClosePrivateNamespace                    rex_ClosePrivateNamespace
+RexObjName                               rex_RexObjName
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6966,9 +6978,7 @@ SetIScsiTunnelModeOuterAddressA                  rexb_SetIScsiTunnelModeOuterAdd
 SetIScsiTunnelModeOuterAddressW                  rexb_SetIScsiTunnelModeOuterAddressW
 AddConsoleAliasA                                 rexb_AddConsoleAliasA
 AddConsoleAliasW                                 rexb_AddConsoleAliasW
-AddIntegrityLabelToBoundaryDescriptor            rexb_AddIntegrityLabelToBoundaryDescriptor
 AddResourceAttributeAce                          rexb_AddResourceAttributeAce
-AddSIDToBoundaryDescriptor                       rexb_AddSIDToBoundaryDescriptor
 AddScopedPolicyIDAce                             rexb_AddScopedPolicyIDAce
 AddSecureMemoryCacheCallback                     rexb_AddSecureMemoryCacheCallback
 AllocateUserPhysicalPages                        rexb_AllocateUserPhysicalPages
@@ -6979,12 +6989,9 @@ CheckNameLegalDOS8Dot3A                          rexb_CheckNameLegalDOS8Dot3A
 CheckNameLegalDOS8Dot3W                          rexb_CheckNameLegalDOS8Dot3W
 CheckTokenCapability                             rexb_CheckTokenCapability
 CheckTokenMembershipEx                           rexb_CheckTokenMembershipEx
-ClosePrivateNamespace                            rexb_ClosePrivateNamespace
 CommConfigDialogA                                rexb_CommConfigDialogA
 CopyFileTransactedA                              rexb_CopyFileTransactedA
 CopyFileTransactedW                              rexb_CopyFileTransactedW
-CreateBoundaryDescriptorA                        rexb_CreateBoundaryDescriptorA
-CreateBoundaryDescriptorW                        rexb_CreateBoundaryDescriptorW
 CreateDirectoryTransactedA                       rexb_CreateDirectoryTransactedA
 CreateDirectoryTransactedW                       rexb_CreateDirectoryTransactedW
 CreateFileTransactedA                            rexb_CreateFileTransactedA
@@ -6993,8 +7000,6 @@ CreateHardLinkTransactedA                        rexb_CreateHardLinkTransactedA
 CreateHardLinkTransactedW                        rexb_CreateHardLinkTransactedW
 CreateJobSet                                     rexb_CreateJobSet
 CreateMutexExA                                   rexb_CreateMutexExA
-CreatePrivateNamespaceA                          rexb_CreatePrivateNamespaceA
-CreatePrivateNamespaceW                          rexb_CreatePrivateNamespaceW
 CreateSemaphoreExA                               rexb_CreateSemaphoreExA
 CreateSymbolicLinkTransactedA                    rexb_CreateSymbolicLinkTransactedA
 CreateSymbolicLinkTransactedW                    rexb_CreateSymbolicLinkTransactedW
@@ -7080,8 +7085,6 @@ MoveFileTransactedA                              rexb_MoveFileTransactedA
 MoveFileTransactedW                              rexb_MoveFileTransactedW
 NeedCurrentDirectoryForExePathA                  rexb_NeedCurrentDirectoryForExePathA
 NotifyUILanguageChange                           rexb_NotifyUILanguageChange
-OpenPrivateNamespaceA                            rexb_OpenPrivateNamespaceA
-OpenPrivateNamespaceW                            rexb_OpenPrivateNamespaceW
 QueryActCtxSettingsW                             rexb_QueryActCtxSettingsW
 QueryActCtxW                                     rexb_QueryActCtxW
 QueryProcessAffinityUpdateMode                   rexb_QueryProcessAffinityUpdateMode

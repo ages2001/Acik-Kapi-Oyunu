@@ -817,8 +817,8 @@ static int rexh_objns(const char *fn)
         "CreateFileMappingA", "CreateFileMappingW", "OpenFileMappingA", "OpenFileMappingW", NULL
     };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
-    for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
+    if (LOBYTE(LOWORD(v)) >= 6) return 0;                                                  /* (from Windows 2000 on for private namespaces only, shimapi344.c) */
+    for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return !(v & 0x80000000UL) || fn[lstrlenA(fn) - 1] == 'A';     /* (Windows 9x: the wide ones are REXUNI's) */
     return 0;
 }
 /* CreateProcessAsUserW without a token means CreateProcess since Windows
