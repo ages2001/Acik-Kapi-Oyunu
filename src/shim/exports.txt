@@ -5599,6 +5599,14 @@ NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
 RtlLargeIntegerToChar                    rex_RtlLargeIntegerToChar
 RtlTimeToElapsedTimeFields               rex_RtlTimeToElapsedTimeFields
 NtShutdownSystem                         rex_NtShutdownSystem
+# shimapi382.c: the window station and the desktop of Windows 9x
+GetProcessWindowStation                  rex_GetProcessWindowStation
+SetProcessWindowStation                  rex_SetProcessWindowStation
+CloseDesktop                             rex_CloseDesktop
+SwitchDesktop                            rex_SwitchDesktop
+# shimapi244.c: NTDLL strings of Windows 9x
+RtlAnsiStringToUnicodeString             rex_RtlAnsiStringToUnicodeString
+RtlUnicodeStringToAnsiString             rex_RtlUnicodeStringToAnsiString
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

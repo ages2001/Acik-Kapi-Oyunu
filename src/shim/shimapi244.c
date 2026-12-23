@@ -290,6 +290,9 @@ static LONG towc244(UINT cp, US244 *d, const AS244 *s, BOOLEAN alloc)
     return S_OK244;
 }
 REXAPI LONG WINAPI rex_RtlUnicodeStringToOemString(AS244 *d, const US244 *s, BOOLEAN a) { return tomb244(CP_OEMCP, d, s, a, 0); }
+/* Windows 98's NTDLL has these two in a small form: no length in the answer, no end mark, no memory of its own ("int 3"), letters above 127 cut or stretched */
+REXAPI LONG WINAPI rex_RtlAnsiStringToUnicodeString(US244 *d, const AS244 *s, BOOLEAN a) { return towc244(CP_ACP, d, s, a); }
+REXAPI LONG WINAPI rex_RtlUnicodeStringToAnsiString(AS244 *d, const US244 *s, BOOLEAN a) { return tomb244(CP_ACP, d, s, a, 0); }
 REXAPI LONG WINAPI rex_RtlUpcaseUnicodeStringToAnsiString(AS244 *d, const US244 *s, BOOLEAN a) { return tomb244(CP_ACP, d, s, a, 1); }
 REXAPI LONG WINAPI rex_RtlUpcaseUnicodeStringToOemString(AS244 *d, const US244 *s, BOOLEAN a) { return tomb244(CP_OEMCP, d, s, a, 1); }
 REXAPI LONG WINAPI rex_RtlOemStringToUnicodeString(US244 *d, const AS244 *s, BOOLEAN a) { return towc244(CP_OEMCP, d, s, a); }

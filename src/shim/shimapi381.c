@@ -8,7 +8,8 @@
  * how much memory is in use.  These systems know most of it:
  *
  *   class 0   the computer       GetSystemInfo, GlobalMemoryStatus
- *   class 2   memory             GlobalMemoryStatus
+ *   class 2   memory             GlobalMemoryStatus; VMM\cpgCommit, cPageFaults,
+ *                                cpgLockedNoncache (the kernel's locked memory)
  *   class 3   time               the clock and GetTickCount
  *   class 8   the processor      KERNEL\CPUUsage of the performance numbers
  *                                (HKEY_DYN_DATA\PerfStats, what System Monitor
@@ -30,13 +31,13 @@
 /* a number of the performance data; it has to be started once */
 static int stat381(const char *name, DWORD *v)
 {
-    HKEY k; DWORD n = 4, t; LONG r; static char on[4][40]; static int non; int i;
+    HKEY k; DWORD n = 4, t; LONG r; static char on[8][40]; static int non; int i;
     for (i = 0; i < non && lstrcmpA(on[i], name); i++) ;
     if (i == non) {
         if (RegOpenKeyExA(DYN381, "PerfStats\\StartStat", 0, KEY_READ, &k)) return 0;
         r = RegQueryValueExA(k, name, NULL, &t, (LPBYTE)v, &n); RegCloseKey(k);
         if (r) return 0;
-        if (non < 4 && lstrlenA(name) < 40) lstrcpyA(on[non++], name);
+        if (non < 8 && lstrlenA(name) < 40) lstrcpyA(on[non++], name);
     }
     if (RegOpenKeyExA(DYN381, "PerfStats\\StatData", 0, KEY_READ, &k)) return 0;
     n = 4; r = RegQueryValueExA(k, name, NULL, &t, (LPBYTE)v, &n); RegCloseKey(k);
@@ -77,6 +78,10 @@ int rexsh_sys9x(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st)
         DWORD k[2], u[2];
         n = 312; cpu381(o, k, u);
         o[0x2C / 4] = (DWORD)(ms.dwAvailPhys / pg); o[0x34 / 4] = (DWORD)(ms.dwTotalPageFile / pg); o[0x30 / 4] = o[0x34 / 4] - (DWORD)(ms.dwAvailPageFile / pg);
+        /* (these numbers are bytes for all their names, "locked and not the cache" alone is pages) */
+        if (stat381("VMM\\cpgCommit", &v) && v) { o[0x30 / 4] = v / pg; o[0x34 / 4] += (DWORD)(ms.dwTotalPhys / pg); }
+        if (stat381("VMM\\cPageFaults", &v)) o[0x3C / 4] = v;
+        if (stat381("VMM\\cpgLockedNoncache", &v)) o[0x74 / 4] = v;
         { static DWORD peak; if (o[0x30 / 4] > peak) peak = o[0x30 / 4]; o[0x38 / 4] = peak; }
         break; }
     case 3: {
@@ -91,7 +96,7 @@ int rexsh_sys9x(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st)
         n = 48; cpu381(o, o + 2, o + 4);
         break;
     case 21:
-        n = 36; if (stat381("VMM\\cpgDiskcache", &v)) { o[0] = v * pg; o[5] = v; o[6] = v; }
+        n = 36; if (stat381("VMM\\cpgDiskcache", &v)) { o[0] = v; o[5] = o[6] = v / pg; }
         { static DWORD top; if (o[0] > top) top = o[0]; o[1] = top; }
         break;
     default: return 0;

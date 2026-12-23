@@ -1177,6 +1177,10 @@ static const char *const REX_SHIM_APIS[] = {
     "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
     /* batch 380: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME */
     "RtlLargeIntegerToChar", "RtlTimeToElapsedTimeFields", "NtShutdownSystem",
+    /* batch 382: the window station and the desktop of Windows 9x */
+    "GetProcessWindowStation", "SetProcessWindowStation", "CloseDesktop", "SwitchDesktop",
+    /* batch 244: NTDLL strings of Windows 9x */
+    "RtlAnsiStringToUnicodeString", "RtlUnicodeStringToAnsiString",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

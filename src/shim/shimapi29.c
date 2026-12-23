@@ -1107,6 +1107,10 @@ static LONG procs_from_toolhelp(BYTE *out, ULONG len, ULONG *ret)
                 RD(t, ST_OWNER) = rexpid_flip(x->th32OwnerProcessID); RD(t, ST_TID) = x->th32ThreadID;
                 RD(t, 0x28) = (DWORD)(x->tpBasePri + x->tpDeltaPri); RD(t, ST_BASEPRI) = (DWORD)x->tpBasePri;
             }
+            {                                                                       /* the memory it has committed, counted (rexps_memory_info) */
+                HANDLE ph = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, p->th32ProcessID); DWORD m[10];
+                if (ph) { if (rexps_memory_info(ph, m, sizeof m)) { RD(d, 0x64) = m[2]; RD(d, 0x68) = m[3]; RD(d, 0x7C) = m[8]; RD(d, 0x80) = m[9]; } CloseHandle(ph); }
+            }
             t = d + NEW_HDR + p->cntThreads * ST_SIZE;
             if (nl) {
                 MultiByteToWideChar(CP_ACP, 0, p->szExeFile, -1, (WCHAR *)t, (int)(nl / sizeof(WCHAR) + 1));

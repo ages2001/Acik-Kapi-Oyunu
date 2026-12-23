@@ -421,11 +421,13 @@ REXAPI HANDLE WINAPI rex_CreateWindowStationW(LPCWSTR n, DWORD f, DWORD a, LPSEC
     if (n) { b[0] = 0; WideCharToMultiByte(CP_ACP, 0, n, -1, b, MAX_PATH, NULL, NULL); }
     return rex_CreateWindowStationA(n ? b : NULL, f, a, sa);                            /* shimapi233.c */
 }
+int rexsh_nine382(void); BOOL rexsh_closesta382(HANDLE h);                                 /* shimapi382.c */
 REXAPI BOOL WINAPI rex_CloseWindowStation(HANDLE w)
 {
     typedef BOOL (WINAPI *P)(HANDLE);
     P h = (P)U14("CloseWindowStation");
     if (h) return h(w);
+    if (rexsh_nine382()) return rexsh_closesta382(w);
     SetLastError(ERROR_INVALID_HANDLE);
     return FALSE;
 }

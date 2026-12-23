@@ -480,11 +480,13 @@ REXAPI HRESULT WINAPI rex_ProgIDFromCLSID(REFCLSID c, LPWSTR *out)
   if (h) return h(c, out); if (out) *out = NULL; return (HRESULT)0x80040154L; /* REGDB_E_CLASSNOTREG */ }
 REXAPI HRESULT WINAPI rex_VariantToString(const void *v, LPWSTR b, UINT n)
 { (void)v; if (b && n) b[0] = 0; return (HRESULT)0x80004001L; }
+int rexsh_nine382(void); BOOL rexsh_objinfo382(HANDLE o, int idx, PVOID out, DWORD len, LPDWORD need);        /* shimapi382.c */
 REXAPI BOOL WINAPI rex_GetUserObjectInformationW(HANDLE o, int idx, PVOID info, DWORD len, LPDWORD need)
 {
     typedef BOOL (WINAPI *P)(HANDLE, int, PVOID, DWORD, LPDWORD);
     P h = (P)host13("USER32.DLL", "GetUserObjectInformationW");
     if (h) return h(o, idx, info, len, need);
+    if (rexsh_nine382()) return rexsh_objinfo382(o, idx, info, len, need);
     if (need) *need = 0;
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);       /* no window stations before NT 3.5 */
     return FALSE;
