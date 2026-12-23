@@ -3886,7 +3886,6 @@ HRESULT WINAPI rexb_SHSetTemporaryPropertyForItem(DWORD a0, DWORD a1, DWORD a2) 
 HRESULT WINAPI rexb_SHSetUnreadMailCountW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHShowManageLibraryUI(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHStartNetConnectionDialogW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_SHTestTokenMembership(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SHTestTokenMembership); return FALSE; }
 BOOL WINAPI rexb_SHValidateUNC(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SHValidateUNC); return FALSE; }
 BOOL WINAPI rexb_Shell_GetImageLists(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_Shell_GetImageLists); return FALSE; }
 BOOL WINAPI rexb_SignalFileOpen(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SignalFileOpen); return FALSE; }
