@@ -356,7 +356,8 @@ RAW(p_get)                                                   /* GetInt32, GetStr
 }
 RAW(r_get)                                                   /* IReference::get_Value, IReferenceArray::get_Value */
 {
-    BOX *b = (BOX *)SELF->d; (void)h;
+    BOX *b = (BOX *)SELF->d; WP *v; (void)h;
+    if (SELF->fin != bfin) { if ((v = wrt_prop(SELF, "Value")) == NULL) return WRT_PASS; if (!a[1]) return E_POINTER; memcpy((void *)a[1], v->size > 16 ? v->v.p : (void *)&v->v, v->size); return S_OK; }         /* (a struct, xa_box) */
     if (b->pt & 1024) { BYTE *p; DWORD i; if (!a[1] || !a[2]) return E_POINTER; if ((p = (BYTE *)wrt_com(b->n * b->t.size + 1)) == NULL) return E_OUTOFMEMORY; for (i = 0; i < b->n; i++) take(&b->t, p + i * b->t.size, b->v.a + i * b->t.size); *(DWORD *)a[1] = b->n; *(void **)a[2] = p; return S_OK; }
     if (!a[1]) return E_POINTER;
     take(&b->t, (void *)a[1], b->v.b);

@@ -470,7 +470,7 @@ build_winrt() {
     wrc -q -r -bt=nt -i=src/winrt src/winrt/rexwrt.rc -fo="$OBJ/nt31-REXWRT.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXWRT"; }
     bash "$HERE/build/mkexp_wc.sh" src/winrt/exports.txt "$OBJ/rexwrt_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXWRT.dll"
-    wlink SYS nt_dll op quiet op offset=0x3C800000 op map="$OBJ/REXWRT.map" op osversion=3.10 op resource="$OBJ/nt31-REXWRT.res" file "$GRO" runtime windows=3.10 name "$BIN/x86/REXWRT.dll" file {$w} @"$OBJ/rexwrt_nt.exp" library winmm.lib \
+    wlink SYS nt_dll op quiet op offset=0x3C800000 op map="$OBJ/REXWRT.map" op statics op osversion=3.10 op resource="$OBJ/nt31-REXWRT.res" file "$GRO" runtime windows=3.10 name "$BIN/x86/REXWRT.dll" file {$w} @"$OBJ/rexwrt_nt.exp" library winmm.lib \
         2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXWRT link issue"; }
     [ -f "$BIN/x86/REXWRT.dll" ] && say x86 dll "REXWRT.dll"
 }

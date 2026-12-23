@@ -5565,6 +5565,7 @@ MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
 MFCreateFile                             rex_MFCreateFile
 MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
 MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
+GetIntegratedDisplaySize                 rex_GetIntegratedDisplaySize
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

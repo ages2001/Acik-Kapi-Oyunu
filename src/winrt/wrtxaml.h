@@ -23,6 +23,7 @@ const char *xa_key(const char *owner, const char *prop);     /* "Grid.Row": one 
 HRESULT xa_set(void *obj, const char *owner, const char *prop, const XV *v);          /* owner: the full name of the class that has it (attached), or NULL */
 HRESULT xa_get(void *obj, const char *owner, const char *prop, void **out);           /* as an object; strings and numbers in a box */
 WO     *xa_prop(const char *owner, const char *prop);        /* its DependencyProperty; no reference */
+void   *xa_from(const char *type, HS s);
 void   *xa_make(const char *type);                           /* a new object, of the system's or of the program's; NULL */
 void   *xa_resource(WO *from, const char *key);              /* looked up from an element upwards; a reference; NULL */
 HRESULT xa_append(void *coll, void *item);                   /* to a vector, whoever made it */

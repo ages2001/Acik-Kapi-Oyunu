@@ -92,6 +92,8 @@ static const WM M_AV3[] = { { "get_TitleBar", (void *)va_bar }, { "get_IsFullScr
 static const WM M_AV4[] = { { "get_ViewMode", (void *)va_vmode }, { "IsViewModeSupported", (void *)va_issup }, { "TryEnterViewModeAsync#8", (void *)va_try }, { NULL, NULL } };
 static const WM M_AVS[] = { { "get_Value", (void *)va_state }, { "TryUnsnap", (void *)va_unsnap }, { NULL, NULL } };
 static const WM M_AVS2[] = { { "GetForCurrentView", (void *)va_cur }, { "get_TerminateAppOnFinalViewClose", (void *)va_getterm }, { "put_TerminateAppOnFinalViewClose", (void *)va_setterm }, { NULL, NULL } };
+static HRESULT WINAPI sw_ok(const WTH *h, DWORD *a) { (void)h; (void)a; return S_OK; }
+static const WM M_SW[] = { { "DisableShowingMainViewOnActivation", (void *)sw_ok }, { "DisableSystemViewActivationPolicy", (void *)sw_ok }, { NULL, NULL } };      /* (what is to happen with a second window; there is one) */
 static const WM M_AVS3[] = { { "get_PreferredLaunchWindowingMode", (void *)va_getwm }, { "put_PreferredLaunchWindowingMode", (void *)va_setwm }, { "get_PreferredLaunchViewSize", (void *)va_getws }, { "put_PreferredLaunchViewSize", (void *)va_setws }, { NULL, NULL } };
 static const WM M_AVF[] = { { "TryUnsnapToFullscreen", (void *)va_unsnap }, { NULL, NULL } };
 static const WM M_AVI[] = { { "GetApplicationViewIdForWindow", (void *)va_idfor }, { NULL, NULL } };
@@ -196,6 +198,7 @@ void wd_splash(CVIEW *v, HDC dc) { (void)v; (void)dc; }
 
 const WI wrt_i_disp[] = {
     { "Windows.UI.ViewManagement.IApplicationView", M_AV, 0 }, { "Windows.UI.ViewManagement.IApplicationView2", M_AV2, 0 }, { "Windows.UI.ViewManagement.IApplicationView3", M_AV3, 0 }, { "Windows.UI.ViewManagement.IApplicationView4", M_AV4, 0 }, { "Windows.UI.ViewManagement.IApplicationViewStatics", M_AVS, 0 }, { "Windows.UI.ViewManagement.IApplicationViewStatics2", M_AVS2, 0 },
+    { "Windows.UI.ViewManagement.IApplicationViewSwitcherStatics*", M_SW, 1 },
     { "Windows.UI.ViewManagement.IApplicationViewStatics3", M_AVS3, 0 }, { "Windows.UI.ViewManagement.IApplicationViewFullscreenStatics", M_AVF, 0 }, { "Windows.UI.ViewManagement.IApplicationViewInteropStatics", M_AVI, 0 },
     { "Windows.Graphics.Display.IDisplayInformation", M_DI, 0 }, { "Windows.Graphics.Display.IDisplayInformation2", M_DI2, 0 }, { "Windows.Graphics.Display.IDisplayInformation3", M_DI3, 0 }, { "Windows.Graphics.Display.IDisplayInformation4", M_DI4, 0 }, { "Windows.Graphics.Display.IDisplayInformationStatics", M_DIS, 0 }, { "Windows.Graphics.Display.IDisplayPropertiesStatics", M_DPS, 0 },
     { "Windows.UI.ViewManagement.IUISettings", M_US, 0 }, { "Windows.UI.ViewManagement.IUISettings2", M_US2, 0 }, { "Windows.UI.ViewManagement.IUISettings3", M_US3, 0 }, { "Windows.UI.ViewManagement.IUISettings4", M_US4, 0 }, { "Windows.UI.ViewManagement.IUISettings5", M_US5, 0 }, { "Windows.UI.ViewManagement.IAccessibilitySettings", M_AS, 0 },

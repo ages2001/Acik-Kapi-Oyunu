@@ -127,6 +127,7 @@ static void literal(RUN *r, DWORD type, const XV *v)         /* <x:Double>5</x:D
     if (!w.code) for (k = 0; k < wm_nty; k++) if (!strcmp(NM(wm_ty[k].name), n)) { w.type = (WORD)k; w.code = wm_ty[k].kind == 2 ? 'e' : wm_ty[k].kind == 3 ? 'v' : 'o'; w.size = 4; if (w.code == 'v' && (i = wm_gen("Windows.Foundation.IReference`1", n)) != NULL) w.size = wm_argtype(i, 0).size; break; }
     if (w.code == 'o' && !strcmp(n, WUX "Media.SolidColorBrush")) for (k = 0; k < wm_nty; k++) if (!strcmp(NM(wm_ty[k].name), WUX "Media.Brush")) w.type = (WORD)k;
     if (w.code && SUCCEEDED(xa_convert(v, &w, q))) { xa_box(&w, q, &o); xa_leave(&w, q); }
+    if (!o && !w.code && v->k == XK_STR) o = xa_from(n, v->v.s);
     if (!o && (o = xa_make(n)) != NULL && v->k == XK_STR) { XV t = *v; xa_set(o, NULL, "Text", &t); }
     if (!o) { wrt_once("a page has a value of a type that is not there:", n); }
     push(r, o);
@@ -203,7 +204,7 @@ static void runtime_data(RUN *r, CUR *c)
     case 2: case 8: style(r, c, sec, 0); return;
     case 11: style(r, c, sec, 1); return;
     case 7: dictionary(r, c, sec, 0); return; case 371: dictionary(r, c, sec, 1); return; case 10: dictionary(r, c, sec, 3); return;
-    case 1: case 3: case 4: case 5: case 420: states(c); if (!r->skip && !c->bad) { r->into = top(r); run(r, sec, 0, 0); r->into = NULL; } return;          /* (they stand once more in that part, as ordinary steps) */
+    case 1: case 3: case 4: case 5: case 420: states(c); if (!r->skip && !c->bad) { r->into = r->d > 1 ? r->s[r->d - 2].o : top(r); run(r, sec, 0, 0); r->into = NULL; } return;          /* (they stand once more in that part, as ordinary steps) */
     case 6: case 9: case 745: case 746: { char b[120]; XV v; stra(r->x, r2(c), b, sizeof b); if (t != 746 && t != 745) { n = r7(c); for (i = 0; i < n && !c->bad; i++) { r2(c); constant(r->x, c, &v); vfree(&v); } } if (t == 9) r7(c); if (!r->skip) wrt_once("an element that is to be made later (x:Load) is not made:", b); return; }
     default: wrt_log("a compiled page has data of kind %d", t); c->bad = 1;
     }
