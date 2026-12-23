@@ -54,6 +54,7 @@ DWORD WINAPI rex_GetFileAttributesW(LPCWSTR p);                                 
 BOOL WINAPI rex_GetOpenFileNameW(OPENFILENAMEW *o);                                /* shimapi155.c, 156.c: NT 3.x */
 BOOL WINAPI rex_GetSaveFileNameW(OPENFILENAMEW *o);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);                                     /* shimapi145.c */
+int rexsh_filedlg_grow(HWND dlg, int dy);                                          /* shimapi156.c: NT 3.x */
 int rexsh_pidl_path(const BYTE *p, WCHAR *out, int cap);                           /* shimapi50.c */
 
 #define H_NOIFACE    ((HRESULT)0x80004002L)
@@ -523,15 +524,15 @@ static void place243(FD243 *t)
 }
 static void again243(FD243 *t)                             /* something is shown now, or no longer: the dialog as high as it needs to be */
 {
-    RECT q, w, c; int d, cy;
+    RECT q, c; int d, cy;
     if (!t->child || !t->dlg || !pack243(t)) return;
     cy = lay243(t);
     if (cy != t->cy) {
         q.left = q.top = 0; q.right = 400; q.bottom = 800; MapDialogRect(t->child, &q);
         d = DY(cy) - DY(t->cy); t->cy = cy;
-        GetWindowRect(t->dlg, &w); GetWindowRect(t->child, &c);
-        SetWindowPos(t->dlg, NULL, 0, 0, w.right - w.left, w.bottom - w.top + d, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        GetWindowRect(t->child, &c);
         SetWindowPos(t->child, NULL, 0, 0, c.right - c.left, c.bottom - c.top + d, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        rexsh_filedlg_grow(t->dlg, d);
     }
     place243(t);
     InvalidateRect(t->child, NULL, TRUE);
