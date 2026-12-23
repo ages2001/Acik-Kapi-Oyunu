@@ -12,13 +12,13 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"; INC="$1"; shift; OUT="$HERE/build/obj/
 for n in ${*:-coreapp}; do
     D="$OUT/$n"; rm -rf "$D"; mkdir -p "$D/Assets"; exe="$(sed -n 's/.*Executable="\([^"]*\)".*/\1/p' "$HERE/src/test/uwp/$n.xml")"
     libs="$(sed -n 's|^// libs: ||p' "$HERE/src/test/uwp/$n.cpp")"
-    ANGLE="${ANGLE:-}"; libs="${libs//\$ANGLE/$ANGLE}"          # ANGLE: NuGet's ANGLE.WindowsStore, unpacked (glapp)
+    ANGLE="${ANGLE:-}"; libs="${libs//\$ANGLE/$ANGLE}"; ADS="${ADS:-}"; libs="${libs//\$ADS/$ADS}"          # ANGLE: NuGet's ANGLE.WindowsStore, unpacked (glapp); ADS: headers cppwinrt.exe made from Microsoft.Advertising.winmd (adsapp)
     with="$(sed -n 's|^// with: ||p' "$HERE/src/test/uwp/$n.cpp")"; for f in ${with//\$ANGLE/$ANGLE}; do cp "$f" "$D/"; done
     for f in $(sed -n 's|^// xaml: ||p' "$HERE/src/test/uwp/$n.cpp"); do b="$(basename "$f" .xaml)"; python3 -I "$HERE/tools/mkxbf.py" "$HERE/src/test/uwp/$f" "$D/$b.xbf" "$OUT/$b.h"; done        # its pages
     what="$HERE/src/test/uwp/$n.cpp"; flags=(-std=c++20 -march=i686 -I"$INC" -I"$HERE/src/test/uwp" -I"$OUT" -D_WIN32_WINNT=0x0A00)
     if grep -q '^// clang:' "$what"; then               # compiled by clang (less memory), linked by g++
         G="$(ls -d /usr/lib/gcc/i686-w64-mingw32/*-posix | tail -1)/include/c++"
-        clang++ --target=i686-w64-mingw32 -O1 -DUNICODE -D_UNICODE "${flags[@]}" -isystem "$G" -isystem "$G/i686-w64-mingw32" -isystem "$G/backward" -Wno-everything -c -o "$OUT/$n.o" "$what"; what="$OUT/$n.o"
+        clang++ --target=i686-w64-mingw32 $(for f in $libs; do case "$f" in -I*) echo "$f";; esac; done) -O1 -DUNICODE -D_UNICODE "${flags[@]}" -isystem "$G" -isystem "$G/i686-w64-mingw32" -isystem "$G/backward" -Wno-everything -c -o "$OUT/$n.o" "$what"; what="$OUT/$n.o"
     fi
     i686-w64-mingw32-g++ -O1 "${flags[@]}" -municode -mwindows -static -s -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,2 -o "$D/$exe" "$what" $libs -lole32 -loleaut32 -lruntimeobject
     cp "$HERE/src/test/uwp/$n.xml" "$D/AppxManifest.xml"
