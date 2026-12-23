@@ -750,8 +750,10 @@ U BOOL WINAPI rexu_SendMessageCallbackW(HWND h, UINT m, WPARAM wp, LPARAM lp, SE
     {   LRESULT r = rexu_SendMessageW(h, m, wp, lp); if (fn) fn(h, m, data, r); }
     return TRUE;
 }
+/* a control's number has 16 bits: -1 is kept as 65535 (shim, shimapi329.c) */
+static HWND item8(HWND d, int id) { HWND h = GetDlgItem(d, id); return h || id == (int)LOWORD((DWORD)id) ? h : GetDlgItem(d, (int)LOWORD((DWORD)id)); }
 U LRESULT WINAPI rexu_SendDlgItemMessageW(HWND d, int id, UINT m, WPARAM wp, LPARAM lp)
-{ HWND h = GetDlgItem(d, id); return h ? rexu_SendMessageW(h, m, wp, lp) : 0; }
+{ HWND h = item8(d, id); return h ? rexu_SendMessageW(h, m, wp, lp) : 0; }
 
 /* ---- the message queue ----------------------------------------------------------------- */
 U BOOL WINAPI rexu_PostMessageW(HWND h, UINT m, WPARAM wp, LPARAM lp)
@@ -895,10 +897,10 @@ U int WINAPI rexu_GetWindowTextLengthW(HWND h)
     if (IsWindow(h) && own_window(h)) return (int)rexu_SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
     return GetWindowTextLengthA(h);
 }
-U BOOL WINAPI rexu_SetDlgItemTextW(HWND d, int id, LPCWSTR s) { HWND h = GetDlgItem(d, id); return h ? rexu_SetWindowTextW(h, s) : FALSE; }
+U BOOL WINAPI rexu_SetDlgItemTextW(HWND d, int id, LPCWSTR s) { HWND h = item8(d, id); return h ? rexu_SetWindowTextW(h, s) : FALSE; }
 U UINT WINAPI rexu_GetDlgItemTextW(HWND d, int id, LPWSTR s, int n)
 {
-    HWND h = GetDlgItem(d, id);
+    HWND h = item8(d, id);
     if (s && n > 0) s[0] = 0;
     return h ? (UINT)rexu_GetWindowTextW(h, s, n) : 0;
 }

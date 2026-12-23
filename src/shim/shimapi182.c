@@ -37,6 +37,9 @@ static const char *const D182[] = { "WININET.DLL", "WINHTTP.DLL", "URLMON.DLL", 
                                     "WINTRUST.DLL", "SECUR32.DLL", "BCRYPT.DLL", "ADVAPI32.DLL" };
 #define D_ADVAPI 9
 #define D_BCRYPT 8
+#define D_CRYPT32 3                     /* CRYPT32, CRYPTNET, CRYPTUI, WINTRUST */
+#define D_WINTRUST 6
+int rexsh_oldcrypt(const char *fn);     /* shimlook.c */
 #define NF 900
 #define NONE182 ((FARPROC)(ULONG_PTR)1)
 static FARPROC g_f182[NF];
@@ -81,6 +84,8 @@ static HMODULE host182(int dll)
         if (n && n < MAX_PATH - 16) {
             p[n] = '\\'; lstrcpyA(p + n + 1, D182[dll]);
             if (GetFileAttributesA(p) != 0xFFFFFFFFUL) h[dll] = LoadLibraryA(p);
+            /* certificates from before Internet Explorer 5 (98, NT 4.0): as if there were none (rexfix_oldcrypt) */
+            if (h[dll] && dll >= D_CRYPT32 && dll <= D_WINTRUST && rexsh_oldcrypt(dll == D_WINTRUST ? "WinVerifyTrust" : "CertOpenStore")) h[dll] = NULL;
         }
         known[dll] = 1;
     }

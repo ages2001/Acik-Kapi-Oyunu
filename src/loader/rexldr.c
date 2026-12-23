@@ -269,6 +269,8 @@ static const char *local_ex(const char *dll)
     if (lstrlenA(dll) >= 64) return NULL;
     i = local_file(dll, f) != NULL;
     if (!i && own && g_nrset) i = rsrc_file(own, f);        /* its copy is only made after this file: what the one in ROSRT\ has */
+    if (!i) { char sy[16], as[16], sd[MAX_PATH]; if (GetSystemDirectoryA(sd, MAX_PATH) && sys83(dll, sy, as)) { rex_path_join(sd, sy, f, MAX_PATH); i = GetFileAttributesA(f) != 0xFFFFFFFFUL; } }
+                                                            /* the system folder's with a long name (.NET 4's MSVCR100_CLR0400.dll): its own functions, REXSHIM's of the same names are other ones */
     if (g_nlx >= G_LX_MAX) return NULL;
     rex_strlcpy(g_lx[g_nlx].name, dll, 64);
     g_lx[g_nlx].ex = i ? rexpe_export_names(f) : NULL;      /* (a DLL that is not there too: every function imported from it asks again) */

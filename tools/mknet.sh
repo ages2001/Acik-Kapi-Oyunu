@@ -56,13 +56,16 @@ B="$SRC/build"; P="$B/wsrc"; mkdir -p "$B/gen" "$P"
 if [ ! -f "$P/.done" ] || [ "$G/wine-net.patch" -nt "$P/.done" ]; then
     for m in $MODS winecrt0; do mkdir -p "$P/$m"; find "$W/dlls/$m" -maxdepth 1 -type f -exec cp {} "$P/$m/" \; ; done
     (cd "$P" && patch -s -p1 < "$G/wine-net.patch")
+    # a name for debuggers in a field that critical sections of Windows NT have; on Windows 98 the address there is
+    # the process heap's (+4), and the name went over the heap's list of free blocks
+    for m in $MODS; do sed -i 's/^\(.*[ \t]\)[^ \t]*DebugInfo->Spare\[0\] *=.*;/\1;/' "$P/$m"/*.c; done
     touch "$P/.done"
 fi
 python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN" "$G/coderoot.bin"
 
 # the last error, thread and process numbers from KERNEL32, not out of the thread block (tools/mkwine.sh says why)
 [ -s "$B/gen/winbase.h" ] || { sed 's/^#elif defined(__WINESRC__)$/#elif 0/' "$W/include/winbase.h" > "$B/gen/winbase.h"; }
-COMMON="-O2 -ffunction-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing -D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D__WINE_PE_BUILD"
+COMMON="-O2 -ffunction-sections -fno-asynchronous-unwind-tables -fno-strict-aliasing -D__WINESRC__ -D_MSVCR_VER=0 -DDECLSPEC_IMPORT= -D_ACRTIMP= -D_CRTIMP= -D__WINE_PE_BUILD -fmacro-prefix-map=$P/="
 [ -z "${RN_TRACE:-}" ] || COMMON="$COMMON -DRN_TRACE"
 WINC="-I$G/compat -I$B/gen -I$W/include -I$W/include/msvcrt"
 

@@ -492,11 +492,13 @@ UINT rexsh_shell_icon(int idx)
     if (idx < -1) idx = -idx - 1; else if (idx == -1) return 0;
     return idx < (int)sizeof shico142 ? shico142[idx] : 0;
 }
+const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);         /* shimapi90.c */
 REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int cy, HICON *out, UINT *ids, UINT n, UINT fl)
 {
-    typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], *fp; PEI142 q; BOOL (WINAPI *fr)(HMODULE); HOST142(P, "PrivateExtractIconsW");
+    typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], lfn[MAX_PATH * 2], *fp; PEI142 q; BOOL (WINAPI *fr)(HMODULE); HOST142(P, "PrivateExtractIconsW");
     if (f) return f(file, idx, cx, cy, out, ids, n, fl);
-    if (!file || !SearchPathW(NULL, file, NULL, MAX_PATH, full, &fp)) return 0xFFFFFFFF;
+    /* (a long name on an 8.3 drive: SearchPath of NT 3.1 does not find it - the icons of Office 2007's documents are in Installer\{90120000-...}) */
+    if (!file || !SearchPathW(NULL, rexsh_lfn(file, lfn, MAX_PATH * 2, 0), NULL, MAX_PATH, full, &fp)) return 0xFFFFFFFF;
     q.cx = LOWORD(cx); q.cy = LOWORD(cy);                                    /* (the high words: a second size, not given) */
     len = lstrlenW(full);
     if (len > 11 && out && n && rexsh_shell_icon(idx) && !lstrcmpiW(full + len - 12, L"\\shell32.dll")) {

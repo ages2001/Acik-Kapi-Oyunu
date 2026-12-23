@@ -111,9 +111,18 @@ hwtest
 alptest
 wgttest
 fmttest
+wndat
+tbwtest
 clptest user32.lib gdi32.lib
 clptest user32.lib gdi32.lib
 alptest
 rdwtest user32.lib gdi32.lib
 sh1test user32.lib
+rkdup
+dlgid user32.lib
 viewtest
+hngtest user32.lib gdi32.lib
+memst user32.lib
+rndtest user32.lib gdi32.lib
+icntest user32.lib shell32.lib advapi32.lib
+regtest user32.lib

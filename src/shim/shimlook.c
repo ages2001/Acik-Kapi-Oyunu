@@ -54,11 +54,16 @@ HMODULE rexsh_gmh(const char *n)
     if (n) for (i = 0; i < STAY; i++) if (same_dll(n, g_stay[i].n, g_stay[i].len)) return g_stay[i].h ? g_stay[i].h : (g_stay[i].h = GetModuleHandleA(n));
     return GetModuleHandleA(n);
 }
+#include "rexfix.h"
+/* CRYPT32 and WINTRUST from before Internet Explorer 5: nothing of them is used, the whole set is REXSHIM's (rexfix.h).
+ * Asked here, where GetProcAddress is the system's. */
+int rexsh_oldcrypt(const char *fn) { return rexfix_oldcrypt(fn); }
 /* "does the host really have this function?" - the reasons are in shimhost.h */
 static FARPROC checked(HMODULE m, LPCSTR n)
 {
     DWORD e = GetLastError(); FARPROC p = ask(m, n);
     if (!p) SetLastError(e);             /* a program sees no error of a question it did not ask (Wine's locale and sync tests: 127) */
+    if (p && ((ULONG_PTR)n >> 16) != 0 && rexfix_oldcrypt(n) && (m == GetModuleHandleA("CRYPT32.DLL") || m == GetModuleHandleA("WINTRUST.DLL"))) return NULL;
     if ((GetVersion() & 0x80000000UL) && ((ULONG_PTR)n >> 16) != 0) {
         const BYTE *c = (const BYTE *)p; int L = lstrlenA(n), stub = p && ((c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) || rexl_empty9x(n, p));
         if (L && n[L - 1] != 'W') { if (stub) return NULL; }

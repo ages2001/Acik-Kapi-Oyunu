@@ -80,7 +80,7 @@ const char *rn_dbgstr_guid(const GUID *g)
 #undef LoadLibraryW
 HMODULE WINAPI rn_LoadLibraryW(const WCHAR *name)
 {
-    static const WCHAR *const OURS[] = { L"wininet", L"winhttp", L"urlmon", L"crypt32", L"cryptnet", L"cryptui", L"wintrust", L"secur32", L"schannel", L"rsaenh", L"bcrypt" };
+    static const WCHAR *const OURS[] = { L"wininet", L"winhttp", L"urlmon", L"crypt32", L"cryptnet", L"cryptui", L"wintrust", L"softpub" /* the trust providers in the registry of Windows 98 and later: Wine has them in WINTRUST */, L"secur32", L"schannel", L"rsaenh", L"bcrypt" };
     const WCHAR *b = name, *p; WCHAR self[MAX_PATH]; unsigned i; int n;
     for (p = name; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1;
     n = lstrlenW(b);
@@ -88,6 +88,18 @@ HMODULE WINAPI rn_LoadLibraryW(const WCHAR *name)
     for (i = 0; i < sizeof OURS / sizeof OURS[0]; i++)
         if (lstrlenW(OURS[i]) == n && !_wcsnicmp(OURS[i], b, n) && GetModuleFileNameW(rn_instance, self, MAX_PATH)) return LoadLibraryW(self);
     return LoadLibraryW(name);
+}
+
+/* A function of one of them.  Windows 98, ME, NT 4.0 and 2000 have WINTRUST's
+ * decoders in the registry by their old names ("OssX509SpcIndirectData-
+ * ContentDecode"); they are the same functions, and Wine has the later names. */
+#undef GetProcAddress
+FARPROC WINAPI rn_GetProcAddress(HMODULE m, LPCSTR name)
+{
+    FARPROC f = GetProcAddress(m, name); char n[80];
+    if (f || m != (HMODULE)rn_instance || ((ULONG_PTR)name >> 16) == 0 || strncmp(name, "OssX509", 7) || strlen(name) >= sizeof n) return f;
+    strcpy(n, "WVTAsn1"); strcat(n, name + 7);
+    return GetProcAddress(m, n);
 }
 
 /* ---- parts of Windows the modules ask for that are not here --------------------- */

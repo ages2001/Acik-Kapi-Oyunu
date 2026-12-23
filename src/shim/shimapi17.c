@@ -92,6 +92,7 @@ typedef struct {
     BYTE *few; DWORD fstride;   /* 16 or 256 colours: the bitmap's stored bytes, top row first (syncfew17) */
     BYTE *map;                  /* a section of 16 or 256 colours: its indices as stored bytes, stored bytes as its indices (maptab17) */
     BYTE *pics;                 /* 16 or 256 colours: where in it pictures are (pics17) */
+    BYTE whole;                 /* a loaded picture: all of it is mixed (1 = its colours are not counted yet) */
     HDC pdc; LONG pgen;         /* plain17: the DC looked at, and when (g_dcgen) */
     int pstate, pdx, pdy;       /* 1 = its coordinates are the bitmap's plus pdx, pdy; 2 = clipped to pclip at most; 3 = to the nrg rectangles of rg */
     RECT pclip;
@@ -491,11 +492,10 @@ static int anypic17(const BYTE *f, int n) { int i; for (i = 0; i < n; i++) if (f
  * Framework 4: patches of grey and cyan instead of a blue that fades to white.) */
 static DWORD g_loading17;                              /* the thread that loads one */
 void rexsh_loading_picture(int on) { g_loading17 = on ? GetCurrentThreadId() : 0; }
-static void whole17(BYTE *f, int bw, int bh, const DWORD *seen)
+static int many17(const DWORD *seen) { int i, n = 0; for (i = 0; i < 8; i++) n += fp_bits(seen[i]); return n >= 48; }
+static void whole17(BYTE *f, int bw, int bh)
 {
-    int i, n = 0, x, y, more = 3;
-    for (i = 0; i < 8; i++) n += fp_bits(seen[i]);
-    if (n < 48) return;
+    int i, x, y, more = 3;
     for (i = 0; i < bw * bh; i++) if (!(f[i] & FP_EVEN)) f[i] |= FP_PIC;
     while (more--) for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) {
         BYTE *p = f + y * bw + x;
@@ -519,7 +519,7 @@ static int mixall17(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost
         for (x = 0; x < bw; x++) { f[b * bw + x] = fp_kind(st + x); if (load) for (y = 0; y < 8; y++) seen[y] |= st[x].set[y]; }
     }
     fp_spread(f, t, bw, bh); t += bw * bh;
-    if (load) whole17(f, bw, bh, seen);
+    if (load && many17(seen)) whole17(f, bw, bh);
     if (anypic17(f, bw * bh)) for (any = 1, y = 0; y < h; y++, o += ost) {
         const BYTE *g = f + (y >> 4) * bw; b = y >> 4;
         if (!anypic17(g, bw)) fewto17(ROW17(y), o, w);
@@ -610,8 +610,8 @@ static int line17(int w)                               /* g_fline: w 32-bit pixe
 static BYTE *g_chg; static int g_chgn; static DWORD *g_near; static int g_nearn;    /* (g_near: two rows and a row of bytes) */
 static int pics17(RX17_DIB *d, int *changed)
 {
-    int bw = FP_BLOCKS(d->w), bh = FP_BLOCKS(d->h), n = bw * bh, b, x, y, any = 0; BYTE *f, *old, *redo; FPSTAT *st;
-    *changed = 0;
+    int bw = FP_BLOCKS(d->w), bh = FP_BLOCKS(d->h), n = bw * bh, b, x, y, any = 0; BYTE *f, *old, *redo; FPSTAT *st; DWORD seen[8];
+    *changed = 0; memset(seen, 0, sizeof seen);
     if (g_chgn < d->h) { if (g_chg) HeapFree(GetProcessHeap(), 0, g_chg); g_chgn = d->h + 64; g_chg = (BYTE *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)g_chgn); if (!g_chg) g_chgn = 0; }
     if (g_chg) for (y = 0; y < d->h; y++) if ((g_chg[y] = (BYTE)(memcmp(row17(d, d->bits, y), row17(d, d->shadow, y), d->stride) != 0)) != 0) *changed = 1;
     if (!g_chg || d->w < PICMIN17 || d->h < PICMIN17 || !mixok17()) return 0;
@@ -628,10 +628,12 @@ static int pics17(RX17_DIB *d, int *changed)
         if (y == e) continue;
         memset(st, 0, (size_t)bw * sizeof(FPSTAT));
         for (y = b << 4; y < e; y++) fp_look(row32_17(d, y, g_fline), d->w, st);
-        for (x = 0; x < bw; x++) f[b * bw + x] = (BYTE)((f[b * bw + x] & FP_PIC) | fp_kind(st + x));
+        for (x = 0; x < bw; x++) { f[b * bw + x] = (BYTE)((f[b * bw + x] & FP_PIC) | fp_kind(st + x)); if (d->whole == 1) for (y = 0; y < 8; y++) seen[y] |= st[x].set[y]; }
     }
     HeapFree(GetProcessHeap(), 0, st);
     fp_spread(f, old + n, bw, bh);
+    if (d->whole == 1) d->whole = (BYTE)(many17(seen) ? 2 : 0);          /* a loaded picture (rex_CreateDIBitmap) */
+    if (d->whole) whole17(f, bw, bh);
     for (b = 0; b < bh; b++) for (x = 0; x < bw && !redo[b]; x++) redo[b] = (BYTE)((f[b * bw + x] ^ old[b * bw + x]) & FP_PIC);
     for (b = 0; b < bh; b++) if (redo[b]) for (y = b << 4; y < (b << 4) + 16 && y < d->h; y++) g_chg[y] = 1;
     return anypic17(f, n);
@@ -1708,10 +1710,12 @@ REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWOR
     n = !bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ? 0 : (UINT)(bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight);
     if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && (rexsh_deep_view() || rexsh_dx_mode(NULL, NULL)) && rexsh_screen_dc(dc) &&
         (bm = rex_CreateCompatibleBitmap(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
+        if (g_loading17 == GetCurrentThreadId()) { RX17_DIB *d; lock17(); d = by_bm(bm); if (d) d->whole = 1; unlock17(); }
         if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
         return bm;
     }
     if (h && h->biSize >= sizeof *h && dc && (!init || init == CBM_INIT) && h->biWidth > 0 && h->biHeight && (bm = like17(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
+        if (g_loading17 == GetCurrentThreadId()) { RX17_DIB *d; lock17(); d = by_bm(bm); if (d) d->whole = 1; unlock17(); }
         if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
         return bm;
     }
@@ -2759,7 +2763,7 @@ static char *gtrdc17(HDC dc, char *o)
     GetViewportOrgEx(dc, &v); GetWindowOrgEx(dc, &g);
     if (t == OBJ_MEMDC) {
         BITMAP b; HBITMAP h = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP); RX17_DIB *d; memset(&b, 0, sizeof b);
-        lock17(); d = by_bm(h); if (d) { o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); if (d->bpp <= 8) { tab17(d); if (g_tab.n > 1) o += wsprintfA(o, " table %d: %06lx .. %06lx", (int)g_tab.n, *(DWORD *)&g_tab.q[0] & 0xFFFFFF, *(DWORD *)&g_tab.q[g_tab.n - 1] & 0xFFFFFF); } } unlock17();
+        lock17(); d = by_bm(h); if (d) { o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); if (d->bpp == 32 && d->bits && d->shadow) { int y = d->h / 2, x = d->w / 5; const DWORD *b1 = (const DWORD *)row17(d, d->bits, y), *s1 = (const DWORD *)row17(d, d->shadow, y); o += wsprintfA(o, " #%d%s%s px %lx/%lx %lx/%lx", (int)(d - g_d), d->few ? "f" : "", d->gdi_drawn ? "g" : "", b1[x], s1[x], b1[d->w - 1 - x], s1[d->w - 1 - x]); } if (d->bpp <= 8) { tab17(d); if (g_tab.n > 1) o += wsprintfA(o, " table %d: %06lx .. %06lx", (int)g_tab.n, *(DWORD *)&g_tab.q[0] & 0xFFFFFF, *(DWORD *)&g_tab.q[g_tab.n - 1] & 0xFFFFFF); } } unlock17();
         if (!d) { GetObjectA(h, sizeof b, &b); o += wsprintfA(o, " bmp %dx%dx%d", (int)b.bmWidth, (int)b.bmHeight, b.bmPlanes * b.bmBitsPixel); }
     } else {
         char c[40]; c[0] = 0; w = wd ? wd(dc) : NULL; GetDCOrgEx(dc, &q);

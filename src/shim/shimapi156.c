@@ -79,6 +79,8 @@ typedef struct {
     OPENFILENAMEW *o;                 /* the request in its W form              */
     void *orig; int ansi;             /* the program's own structure            */
     int save, multi, details, col, down, ready, noedit;
+    LPWSTR *place; int nplace;        /* folders the program added to the list of "Look in" (IFileDialog::AddPlace) */
+    int lent;                         /* height the list gave away (fit156) */
     int around, cw, ch;               /* the child dialog lies around the controls; the client size they are laid out for */
     HWND dlg, view, list, bar, child;
     HANDLE il;                        /* the system image list                  */
@@ -357,6 +359,13 @@ static void look156(FD156 *d)
     d->nlook = 0;
     p[0] = 0;
     if (rex_SHGetFolderPathW(NULL, 5 /* CSIDL_PERSONAL */, NULL, 0, p) == 0 && p[0] && rex_GetFileAttributesW(p) != 0xFFFFFFFFUL) looks156(d, p, L"My Documents", 0, 1);
+    for (i = 0; i < d->nplace && i < 8; i++) {
+        WCHAR q[MAX_PATH]; const WCHAR *leaf = d->place[i], *z; int desk;
+        if (!cmp156(d->place[i], p)) continue;             /* "My Documents" is there already */
+        q[0] = 0; desk = rex_SHGetFolderPathW(NULL, 0x10 /* CSIDL_DESKTOPDIRECTORY */, NULL, 0, q) == 0 && !cmp156(d->place[i], q);
+        for (z = leaf; *z; z++) if (*z == '\\' && z[1]) leaf = z + 1;
+        looks156(d, d->place[i], desk ? L"Desktop" : leaf, 0, desk ? 11 : 1);
+    }
     if (!d->dir[0]) sel = d->nlook;
     looks156(d, L"", L"My Computer", 0, 10);
     for (i = 0; i < 26; i++) if (m & (1UL << i)) {
@@ -766,6 +775,33 @@ static void sized156(FD156 *d)
     SendMessageW(d->dlg, WM_SETREDRAW, TRUE, 0);
     RedrawWindow(d->dlg, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
+/* What is below the standard controls became dy higher (shimapi243.c: the
+ * program shows more of its own).  The list keeps its height - unless the
+ * dialog would be higher than the screen: then the list lends what is
+ * missing and gets it back when there is room again. */
+static void fit156(FD156 *d, int dy)
+{
+    RECT q, v; int h, sy = GetSystemMetrics(SM_CYSCREEN), n;
+    GetWindowRect(d->dlg, &q); h = q.bottom - q.top;
+    if (dy) { d->ch += dy; h += dy; SetWindowPos(d->dlg, NULL, 0, 0, q.right - q.left, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); }
+    GetWindowRect(d->view, &v); n = 0;
+    if (h > sy) { n = v.bottom - v.top - 52; if (n > h - sy) n = h - sy; if (n < 0) n = 0; }
+    else if (d->lent) { n = sy - h; if (n > d->lent) n = d->lent; n = -n; }
+    if (n) { d->lent += n; h -= n; SetWindowPos(d->dlg, NULL, 0, 0, q.right - q.left, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); }
+    if (q.top + h > sy) SetWindowPos(d->dlg, NULL, q.left, sy > h ? sy - h : 0, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+void rexsh_filedlg_places(HWND dlg, LPWSTR *place, int n)      /* (kept by the caller while the dialog is shown) */
+{
+    FD156 *d = (FD156 *)GetPropA(dlg, P156);
+    if (d) { d->place = place; d->nplace = n; }
+}
+int rexsh_filedlg_grow(HWND dlg, int dy)
+{
+    FD156 *d = (FD156 *)GetPropA(dlg, P156);
+    if (!d || !d->cw) return 0;
+    fit156(d, dy);
+    return 1;
+}
 /* CDM_GETSPEC .. CDM_SETDEFEXT; the text in the program's form */
 static LRESULT cdm156(FD156 *d, UINT m, WPARAM w, LPARAM l)
 {
@@ -823,6 +859,11 @@ static void init156(FD156 *d)
     if (!o->lpstrFilter && !n) { EnableWindow(GetDlgItem(d->dlg, C_TYPE), FALSE); d->spec[0] = 0; }
     if (o->Flags & OFN_HIDEREADONLY) ShowWindow(GetDlgItem(d->dlg, X_RO), SW_HIDE); else CheckDlgButton(d->dlg, X_RO, (o->Flags & OFN_READONLY) != 0);
     if (!(o->Flags & OFN_SHOWHELP)) ShowWindow(GetDlgItem(d->dlg, B_HELP), SW_HIDE);
+    if ((o->Flags & (OFN_HIDEREADONLY | OFN_SHOWHELP)) == OFN_HIDEREADONLY) {      /* nothing in the last row: the dialog ends above it, as on later systems */
+        RECT c, h, q;
+        GetWindowRect(GetDlgItem(d->dlg, IDCANCEL), &c); GetWindowRect(GetDlgItem(d->dlg, B_HELP), &h); GetWindowRect(d->dlg, &q);
+        if (h.bottom > c.bottom) SetWindowPos(d->dlg, NULL, 0, 0, q.right - q.left, q.bottom - q.top - (h.bottom - c.bottom), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
     if (o->lpstrDefExt) { s = o->lpstrDefExt; while (*s == '.') s++; cpy156(d->defext, s, 16); for (i = 0; d->defext[i]; i++) if (d->defext[i] == ';' || d->defext[i] == ' ') d->defext[i] = 0; }
     /* the folder and the name to start with */
     dir[0] = name[0] = 0;
@@ -849,6 +890,7 @@ static void init156(FD156 *d)
     }
     sized156(d);
     d->ready = 1;
+    fit156(d, 0);
     tell156(d, CDN_INITDONE_); tell156(d, CDN_FOLDERCHANGE_);
 }
 static LRESULT note156(FD156 *d, NMHDR *h)

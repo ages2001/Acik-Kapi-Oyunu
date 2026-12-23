@@ -738,7 +738,10 @@ int rexsh_port_close(HANDLE h);
  * call made without the structure, the pair under one lock, with NT's
  * results: the byte count also in InternalHigh, the file pointer behind the
  * data, and a read that starts at or behind the end of the file fails with
- * ERROR_HANDLE_EOF. */
+ * ERROR_HANDLE_EOF.  The event of the structure is taken back at the
+ * beginning and set at the end, as NT does it: a program may wait for it
+ * although the call has done everything already (Rufus's image reader:
+ * "Read error", a wait of 5 seconds that ended with WAIT_TIMEOUT). */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c: REX_TRACE=file */
 static CRITICAL_SECTION g_pos26; static LONG g_pos26i;
 static int is9x26(void) { return (GetVersion() & 0x80000000UL) != 0; }
@@ -748,9 +751,11 @@ static BOOL pos26(HANDLE h, LPOVERLAPPED ov)
     DWORD lo = SetFilePointer(h, (LONG)ov->Offset, &hi, FILE_BEGIN);
     return !(lo == 0xFFFFFFFFUL && GetLastError() != NO_ERROR);
 }
+static HANDLE event26(LPOVERLAPPED ov) { return ov ? (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) : NULL; }       /* (bit 0: not to a completion port) */
 static BOOL rw9x26(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, int write)
 {
-    BOOL r; DWORD e;
+    BOOL r; DWORD e; HANDLE ev = event26(ov);
+    if (ev) ResetEvent(ev);
     rexl_cs_once(&g_pos26i, &g_pos26);
     EnterCriticalSection(&g_pos26);
     *done = 0;
@@ -761,6 +766,7 @@ static BOOL rw9x26(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov,
     if (!r) { SetLastError(e); rexsh_trace(write ? "WriteFile at a position" : "ReadFile at a position", NULL, ov->Offset, n); }
     ov->Internal = r ? 0 : 0xC0000001UL; ov->InternalHigh = *done;
     if (r && !write && n && !*done) { ov->Internal = 0xC0000011UL; SetLastError(ERROR_HANDLE_EOF); return FALSE; }
+    if (r && ev) SetEvent(ev);
     SetLastError(e);
     return r;
 }

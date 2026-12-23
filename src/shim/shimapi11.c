@@ -1255,10 +1255,53 @@ static int grad_section11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh,
     }
     return 1;
 }
+int rexsh_dib_rows(HDC dc, int x, int y, int w, int h, DWORD *px, int put);
+int rexsh_few_dc(HDC dc);
+int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h, int xs, int ys, UINT start, UINT lines, const void *bits, const BITMAPINFO *bi, UINT use);
+/* the same where the clip region is more than a rectangle, or on a window of a
+ * display of few colours: as pictures of 32 bits, 64 rows at a time.  With one
+ * brush for each shade GDI mixed every one of them of dark grey, blue and cyan
+ * dots (Office 2007's large tooltips have round corners: grey writing on dots). */
+static int grad_rows11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh, ULONG nm, ULONG mode)
+{
+    ULONG i; DWORD *px; BITMAPINFO bi; int drawn = 0, win = 0;
+    if (mode > 1 || !v || !mesh || !rexsh_dib_emul() || GetMapMode(dc) != MM_TEXT) return 0;
+    if (GetObjectType(dc) == OBJ_DC) { if (!rexsh_few_dc(dc)) return 0; win = 1; }
+    for (i = 0; i < nm; i++) {
+        const RX_TRIV *a, *b; LONG span, k0; RECT r, c; int x, y, w, h, n;
+        if (mesh[2 * i] >= nv || mesh[2 * i + 1] >= nv) return drawn;
+        a = v + mesh[2 * i]; b = v + mesh[2 * i + 1];
+        if (mode ? a->y > b->y : a->x > b->x) { const RX_TRIV *t = a; a = b; b = t; }
+        r.left = a->x < b->x ? a->x : b->x; r.right = a->x < b->x ? b->x : a->x; r.top = a->y < b->y ? a->y : b->y; r.bottom = a->y < b->y ? b->y : a->y;
+        span = mode ? r.bottom - r.top : r.right - r.left; k0 = mode ? r.top : r.left;
+        if (GetClipBox(dc, &c) == ERROR || !IntersectRect(&r, &r, &c)) continue;
+        w = r.right - r.left;
+        px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * 64 * 4);
+        if (!px) return drawn;
+        for (y = r.top; y < r.bottom; y += h) {
+            h = r.bottom - y; if (h > 64) h = 64;
+            for (n = 0; n < h; n++) {
+                DWORD *o = px + (long)n * w;
+                if (mode) { DWORD q = COL11(y + n - k0); for (x = 0; x < w; x++) o[x] = q; }
+                else if (n) memcpy(o, px, (size_t)w * 4);
+                else for (x = 0; x < w; x++) o[x] = COL11(r.left + x - k0);
+            }
+            if (!win && !rexsh_dib_rows(dc, r.left, y, w, h, px, 1)) { HeapFree(GetProcessHeap(), 0, px); return drawn; }
+            if (win) {
+                memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+                rex_SetDIBitsToDevice(dc, r.left, y, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, px, &bi, DIB_RGB_COLORS);
+            }
+            drawn = 1;
+        }
+        HeapFree(GetProcessHeap(), 0, px);
+    }
+    return 1;
+}
 REXAPI BOOL WINAPI rex_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh, ULONG nm, ULONG mode)
 {
     void *p17; BOOL r17;
     if (grad_section11(dc, v, nv, (const ULONG *)mesh, nm, mode)) return TRUE;
+    if (grad_rows11(dc, v, nv, (const ULONG *)mesh, nm, mode)) return TRUE;
     p17 = rexsh_dib_pre(dc);
     r17 = impl11_GradientFill(dc, v, nv, mesh, nm, mode);
     rexsh_dib_post(p17);
