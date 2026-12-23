@@ -919,12 +919,12 @@ static const WM M_RD[] = { { "put_Source", (void *)rd_source }, { NULL, NULL } }
 
 /* ---- elements ---------------------------------------------------------------------------------------------------------------- */
 static HRESULT WINAPI fe_name(WF *t, HS n, void **out);
-static XE *named_(XE *e, HS n) { XE *k, *r; HS q = wrt_get_s(e->o, "Name"); if (q && hs_same(q, n)) return e; for (k = e->kid; k; k = k->next) if ((r = named_(k, n)) != NULL) return r; return NULL; }
+static XE *named_(XE *e, HS n) { XE *k, *r; HS q = wrt_get_s(e->o, "Name"); if (q && hs_same(q, n)) return e; for (k = e->kid; k; k = k->next) { if (wrt_prop(k->o, "*names")) { if ((q = wrt_get_s(k->o, "Name")) != NULL && hs_same(q, n)) return k; } else if ((r = named_(k, n)) != NULL) return r; } return NULL; }        /* (what a page inside this one calls its parts is its own affair) */
 static HRESULT WINAPI fe_name(WF *t, HS n, void **out)
 {
     XE *e = xe_of(t->o); WO *s; void **p; if (!out) return E_POINTER; *out = NULL; if (!e || !n) return S_OK;
     for (; e; e = e->up) if ((s = wo_of(wrt_get_o(e->o, "*names"))) != NULL && (p = (void **)wmap_find(s, &n)) != NULL) { WO *k = wo_of(*p); if (!k) { ADDREF(*p); *out = *p; } else if (k->outer) return QI(k->outer, wrt_iid(WUX "IDependencyObject"), out); else wo_give(k, out); return S_OK; }          /* names of the page */
-    if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); } else { XE *q = xe_of(t->o); while (q && q->up && !wrt_prop(q->o, "*names")) q = q->up; if (q && (s = xb_deferred(q, n)) != NULL) { *out = s->outer ? (void *)s->outer : wo_def(s); ADDREF(*out); } }
+    { XE *q = xe_of(t->o); while (q && q->up && !wrt_prop(q->o, "*names")) q = q->up; if (q && (s = xb_deferred(q, n)) != NULL) { *out = s->outer ? (void *)s->outer : wo_def(s); ADDREF(*out); } else if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); } }
     return S_OK;
 }
 static HRESULT WINAPI fe_aw(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->type == ET_TEXT && e->w > 1 ? e->w - 0.3 : e->w : 0; return S_OK; }          /* (a text is a fraction narrower than the whole pixels it gets: programs compare the two) */
@@ -1168,6 +1168,8 @@ static HRESULT WINAPI fman(const WTH *h, DWORD *a)
     return WRT_PASS;
 }
 static const WM M_FMAN[] = { { "*", (void *)fman }, { NULL, NULL } };
+static HRESULT WINAPI mh_unload(WF *t, void *o) { (void)t; return xb_unload(o); }
+static const WM M_XMH[] = { { "UnloadObject", (void *)mh_unload }, { NULL, NULL } };
 static HRESULT WINAPI ue_into(WF *t) { XE *e = xe_of(t->o); if (e) it_into(e); return S_OK; }
 static HRESULT WINAPI ue_into2(WF *t, void *opt) { (void)opt; return ue_into(t); }
 static const WM M_UE5[] = { { "StartBringIntoView#33", (void *)ue_into }, { "StartBringIntoView#34", (void *)ue_into2 }, { NULL, NULL } };
@@ -1202,7 +1204,7 @@ static HRESULT ue_init(WO *o) { XE *e; if (o->d) return S_OK; if ((e = (XE *)wrt
 const WI wrt_i_xaml[] = {
     { WUX "IDependencyObject", M_DO, 0 }, { WUX "IDependencyObject2", M_DO2, 0 }, { WUX "IDependencyPropertyStatics", M_DPS, 0 }, { WUX "IDependencyProperty", M_DP, 0 }, { WUX "IPropertyMetadataStatics", M_PM, 0 }, { WUX "IPropertyMetadataFactory", M_PMF, 0 },
     { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationFactory", M_APF, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
-    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUC "IControlOverrides", M_CO, 1 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
+    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUC "IControlOverrides", M_CO, 1 }, { WUX "Markup.IXamlMarkupHelperStatics", M_XMH, 0 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
     { WUC "IControl", M_CT, 0 }, { WUC "IFrame", M_FR, 0 }, { WUC "IFrame2", M_FR2, 0 }, { WUC "IPage", M_PG, 0 }, { WUC "IPageOverrides", M_APO, 0 }, { WUC "ISwapChainPanel", M_SP, 0 }, { "Windows.UI.Core.ICorePointerInputSource", M_CI, 0 },
     { WUX "Input.IPointerRoutedEventArgs", M_PR, 0 }, { WUX "Input.ITappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IRightTappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IDoubleTappedRoutedEventArgs", M_TA, 0 },
     { WUX "*", M_ANY, 1 }, { NULL, NULL, 0 } };
