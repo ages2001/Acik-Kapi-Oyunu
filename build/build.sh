@@ -413,7 +413,7 @@ build_uni() {
     local dir="src/uni" s o=() w=()
     echo "[*] REXUNI  (dll)"
     python3 "$HERE/tools/mkuniapi.py"
-    local src="rexuni rexuni2 rexuni3 rexuni4 rexuni5 rexuni6 rexuni7 rexuni8 rexuni9 rexuni10 rexuni11"
+    local src="rexuni rexuni2 rexuni3 rexuni4 rexuni5 rexuni6 rexuni7 rexuni8 rexuni9 rexuni10 rexuni11 rexuni12"
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         for s in $src; do
             "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/$s.c" -o "$OBJ/x86-$s.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "$s x86"; }

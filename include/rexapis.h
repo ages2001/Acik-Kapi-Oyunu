@@ -1179,6 +1179,12 @@ static const char *const REX_SHIM_APIS[] = {
     "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
     /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
     "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
+    /* batch 380: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME */
+    "RtlLargeIntegerToChar", "RtlTimeToElapsedTimeFields", "NtShutdownSystem",
+    /* batch 382: the window station and the desktop of Windows 9x */
+    "GetProcessWindowStation", "SetProcessWindowStation", "CloseDesktop", "SwitchDesktop",
+    /* batch 244: NTDLL strings of Windows 9x */
+    "RtlAnsiStringToUnicodeString", "RtlUnicodeStringToAnsiString",
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
     /* batch 407: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them */
     "SetWindowsHookExA", "SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx",

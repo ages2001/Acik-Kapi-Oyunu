@@ -170,6 +170,32 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     return r;
 }
 
+/* An export of Windows 95 / 98 / ME that only says "not implemented".  KERNEL32, USER32, GDI32 and ADVAPI32: xor eax,eax / mov cl,n /
+ * jmp to a common end.  SHELL32, WINMM and the CryptoAPI: push 120 / call [SetLastError] / 0 or an error number / ret. */
+static int rexl_say120(const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p;
+    return p && c[0] == 0x6A && c[1] == 0x78 && c[2] == 0xFF && c[3] == 0x15 && ((c[8] == 0x33 && c[9] == 0xC0 && c[10] == 0xC2) || (c[8] == 0xB8 && c[13] == 0xC2));
+}
+static int rexl_stub9x(const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p;
+    if (!p || !(GetVersion() & 0x80000000UL)) return 0;
+    return (c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) || rexl_say120(p);
+}
+
+/* The same question with the name.  SHELL32 of Windows 98 has a third form for Unicode functions, "xor eax,eax / ret n"
+ * (SHGetFileInfoW, ShellExecuteExW, SHFileOperationW, SHBrowseForFolderW, FindExecutableW ...: 7-Zip's list had no icons).
+ * A function that ends in W and does only that is none; another one may well have nothing to do but return 0. */
+static int rexl_stub9xn(const char *fn, const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p; int n;
+    if (!p || !(GetVersion() & 0x80000000UL)) return 0;
+    if (rexl_stub9x(p)) return 1;
+    for (n = 0; fn[n]; n++) ;
+    return n > 1 && fn[n - 1] == 'W' && c[0] == 0x33 && c[1] == 0xC0 && (c[2] == 0xC2 || c[2] == 0xC3);
+}
+
 /* an export of Windows 9x's NTDLL that is nothing but a "ret" (RtlAllocateHeap ...; shimapi248.c): not the function */
 static int rexl_empty9x(const char *fn, const void *p)
 {
@@ -187,6 +213,42 @@ static int rexl_shell680(HMODULE m)
     typedef HRESULT (WINAPI *V)(DWORD *); static int old = -1; DWORD d[5]; V v;
     if (old < 0) { d[0] = sizeof d; d[1] = 0; v = m ? (V)GetProcAddress(m, "DllGetVersion") : NULL; old = !v || FAILED(v(d)) || d[1] < 5; }
     return old;
+}
+
+/* Numbers of SHELL32 and SHLWAPI are not the same function in every version.
+ * Windows 98's SHELL32 has InternalExtractIconListW at 245, where Windows 2000
+ * and later have SHTestTokenMembership: three arguments taken off the stack
+ * instead of two (Task Manager of Windows XP fell).  1: number `o` of this DLL
+ * is not `want`: the DLL itself gives it another name, or it does nothing but
+ * return 0, or it is the ANSI function under the number of the Unicode one
+ * (Windows 95 / 98 / ME).  Asked on systems before Windows 2000 only. */
+/* `dll` (with or without ".DLL") is this one of the two whose numbers changed? */
+static int rexl_ord_dll(const char *dll, const char *is)
+{
+    char a[16]; int i;
+    if (lstrlenA(dll) > 11) return 0;
+    for (i = 0; dll[i] && dll[i] != '.'; i++) a[i] = dll[i];
+    lstrcpyA(a + i, ".dll");
+    return !lstrcmpiA(a, is) && (!lstrcmpiA(a, "shell32.dll") || !lstrcmpiA(a, "shlwapi.dll"));
+}
+static int rexl_ord_other(HMODULE m, unsigned o, const char *want)
+{
+    const unsigned char *b = (const unsigned char *)m, *c; const IMAGE_NT_HEADERS *nt; const IMAGE_EXPORT_DIRECTORY *x;
+    const DWORD *fn, *na; const WORD *no; DWORD v = GetVersion(), i, k; const char *q; int n9 = (v & 0x80000000UL) != 0;
+    if (!m || !want || (!n9 && LOBYTE(LOWORD(v)) >= 5)) return 0;
+    nt = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (!nt->OptionalHeader.DataDirectory[0].VirtualAddress) return 0;
+    x = (const IMAGE_EXPORT_DIRECTORY *)(b + nt->OptionalHeader.DataDirectory[0].VirtualAddress);
+    if (o < x->Base || (k = o - x->Base) >= x->NumberOfFunctions) return 0;
+    fn = (const DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfFunctions); na = (const DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfNames);
+    no = (const WORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfNameOrdinals);
+    if (!fn[k]) return 0;
+    for (i = 0; i < x->NumberOfNames; i++) if (no[i] == k) return lstrcmpA((const char *)(b + na[i]), want) != 0;
+    c = b + fn[k];
+    if (c[0] == 0x33 && c[1] == 0xC0 && (c[2] == 0xC3 || c[2] == 0xC2)) return 1;
+    for (q = want; *q; q++) ;
+    if (n9 && q > want && q[-1] == 'W') for (i = 0; i < x->NumberOfFunctions; i++) if (i != k && fn[i] == fn[k]) return 1;
+    return 0;
 }
 
 /* OPENGL32.DLL of a Windows NT 3.x system: OpenGL drawn by the processor in any

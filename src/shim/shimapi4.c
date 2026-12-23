@@ -136,8 +136,9 @@ REXAPI void WINAPI rex_InitializeSListHead(void *h) { memset(h, 0, 16); }
 /*  default (process-wide) context is the only one - which is exactly what */
 /*  an application gets on XP when its manifest names nothing new.         */
 /* ======================================================================== */
+int rexsh_ros_caller(const void *ra);                     /* shimapi17.c */
 REXAPI HANDLE WINAPI rex_CreateActCtxW(const void *actctx)
-{ (void)actctx; SetLastError(ERROR_NOT_SUPPORTED); return INVALID_HANDLE_VALUE; }
+{ (void)actctx; rexsh_ros_caller(NULL); /* (the first thing RXCOMCTL asks for: shimapi339.c finds its place in it) */ SetLastError(ERROR_NOT_SUPPORTED); return INVALID_HANDLE_VALUE; }
 REXAPI HANDLE WINAPI rex_CreateActCtxA(const void *actctx)
 { (void)actctx; SetLastError(ERROR_NOT_SUPPORTED); return INVALID_HANDLE_VALUE; }
 REXAPI BOOL WINAPI rex_ActivateActCtx(HANDLE h, ULONG_PTR *cookie)

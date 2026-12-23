@@ -28,14 +28,15 @@ static int nine233(void) { return (GetVersion() & 0x80000000UL) != 0; }
  * (USER32 76a1bbd6, 76a24536), a name to make a window station; its
  * CreateDesktop wants a structure nobody has described (76a243a6: five words),
  * so no second desktop there.  rexfix.h tells the two forms apart. */
+HANDLE rexsh_open382(const char *name, int sta);                                         /* shimapi382.c: the one of Windows 9x */
 REXAPI HANDLE WINAPI rex_OpenDesktopA(LPCSTR n, DWORD fl, BOOL inh, DWORD acc)
-{ typedef HANDLE (WINAPI *P2)(LPCSTR, DWORD); if (!rexfix("OpenDesktopA")) return (HANDLE)OpenDesktopA((LPSTR)n, fl, inh, acc); if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; } return ((P2)OpenDesktopA)(n, acc); }
+{ typedef HANDLE (WINAPI *P2)(LPCSTR, DWORD); if (nine233()) return rexsh_open382(n, 0); if (!rexfix("OpenDesktopA")) return (HANDLE)OpenDesktopA((LPSTR)n, fl, inh, acc); if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; } return ((P2)OpenDesktopA)(n, acc); }
 REXAPI HANDLE WINAPI rex_OpenWindowStationA(LPCSTR n, BOOL inh, DWORD acc)
-{ typedef HANDLE (WINAPI *P2)(LPCSTR, DWORD); if (!rexfix("OpenWindowStationA")) return (HANDLE)OpenWindowStationA((LPSTR)n, inh, acc); if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; } return ((P2)OpenWindowStationA)(n, acc); }
+{ typedef HANDLE (WINAPI *P2)(LPCSTR, DWORD); if (nine233()) return rexsh_open382(n, 1); if (!rexfix("OpenWindowStationA")) return (HANDLE)OpenWindowStationA((LPSTR)n, inh, acc); if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; } return ((P2)OpenWindowStationA)(n, acc); }
 REXAPI HANDLE WINAPI rex_CreateWindowStationA(LPCSTR n, DWORD fl, DWORD acc, LPSECURITY_ATTRIBUTES sa)
-{ if (!rexfix("CreateWindowStationA")) return (HANDLE)CreateWindowStationA((LPSTR)n, fl, acc, sa); SetLastError(ERROR_NOT_SUPPORTED); return NULL; }
+{ if (!nine233() && !rexfix("CreateWindowStationA")) return (HANDLE)CreateWindowStationA((LPSTR)n, fl, acc, sa); SetLastError(ERROR_NOT_SUPPORTED); return NULL; }
 REXAPI HANDLE WINAPI rex_CreateDesktopA(LPCSTR n, LPCSTR dev, LPVOID dm, DWORD fl, DWORD acc, LPSECURITY_ATTRIBUTES sa)
-{ if (!rexfix("CreateDesktopA")) return (HANDLE)CreateDesktopA((LPSTR)n, (LPSTR)dev, (LPDEVMODEA)dm, fl, acc, sa); SetLastError(n && !dev && !dm ? ERROR_NOT_SUPPORTED : ERROR_INVALID_PARAMETER); return NULL; }
+{ if (!nine233() && !rexfix("CreateDesktopA")) return (HANDLE)CreateDesktopA((LPSTR)n, (LPSTR)dev, (LPDEVMODEA)dm, fl, acc, sa); SetLastError(n && !dev && !dm ? ERROR_NOT_SUPPORTED : ERROR_INVALID_PARAMETER); return NULL; }
 static char *nar233(const WCHAR *w, char *a) { if (!w) return NULL; a[0] = 0; WideCharToMultiByte(CP_ACP, 0, w, -1, a, MAX_PATH, NULL, NULL); a[MAX_PATH - 1] = 0; return a; }
 REXAPI HANDLE WINAPI rex_OpenDesktopW(LPCWSTR n, DWORD fl, BOOL inh, DWORD acc)
 { typedef HANDLE (WINAPI *P)(LPCWSTR, DWORD, BOOL, DWORD); U233(P, "OpenDesktopW"); char a[MAX_PATH]; return f && !nine233() ? f(n, fl, inh, acc) : rex_OpenDesktopA(nar233(n, a), fl, inh, acc); }

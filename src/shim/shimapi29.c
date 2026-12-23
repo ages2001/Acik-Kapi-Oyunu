@@ -1107,6 +1107,10 @@ static LONG procs_from_toolhelp(BYTE *out, ULONG len, ULONG *ret)
                 RD(t, ST_OWNER) = rexpid_flip(x->th32OwnerProcessID); RD(t, ST_TID) = x->th32ThreadID;
                 RD(t, 0x28) = (DWORD)(x->tpBasePri + x->tpDeltaPri); RD(t, ST_BASEPRI) = (DWORD)x->tpBasePri;
             }
+            {                                                                       /* the memory it has committed, counted (rexps_memory_info) */
+                HANDLE ph = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, p->th32ProcessID); DWORD m[10];
+                if (ph) { if (rexps_memory_info(ph, m, sizeof m)) { RD(d, 0x64) = m[2]; RD(d, 0x68) = m[3]; RD(d, 0x7C) = m[8]; RD(d, 0x80) = m[9]; } CloseHandle(ph); }
+            }
             t = d + NEW_HDR + p->cntThreads * ST_SIZE;
             if (nl) {
                 MultiByteToWideChar(CP_ACP, 0, p->szExeFile, -1, (WCHAR *)t, (int)(nl / sizeof(WCHAR) + 1));
@@ -1155,6 +1159,7 @@ static LONG handles_16(LONG (WINAPI *q)(int, PVOID, ULONG, PULONG), BYTE *out, U
 }
 
 int rexsh_sysclass(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st);
+int rexsh_sys9x(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st);
 REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, PULONG ret)
 {
     typedef LONG (WINAPI *NQSI)(int, PVOID, ULONG, PULONG);
@@ -1171,6 +1176,7 @@ REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, P
         if (st == (LONG)0xC0000003L && buf && rexsh_sysclass(cls, (BYTE *)buf, len, ret, &st2)) return st2;      /* a later class (shimapi216.c) */
         return st;
     }
+    { LONG st; if (rexsh_sys9x(cls, (BYTE *)buf, len, ret, &st)) return st; }                 /* Windows 9x (shimapi381.c) */
     if (ret) *ret = 0;
     return ST_NOTIMPL;
 }

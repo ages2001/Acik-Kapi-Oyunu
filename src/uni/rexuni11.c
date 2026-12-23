@@ -89,7 +89,19 @@ U LPWSTR WINAPI rexu_CharNextExW(WORD cp, LPCWSTR s, DWORD fl) { (void)cp; (void
 U LPWSTR WINAPI rexu_CharPrevExW(WORD cp, LPCWSTR start, LPCWSTR s, DWORD fl) { (void)cp; (void)fl; return (LPWSTR)(s > start ? s - 1 : start); }
 /* the window's text without asking its procedure (Windows NT: also that of another process): on 9x the text of a window
  * is with USER, and GetWindowText of another process's window does not send a message there either */
-U int WINAPI rexu_InternalGetWindowText(HWND h, LPWSTR out, int n) { return rexu_GetWindowTextW(h, out, n); }
+U int WINAPI rexu_InternalGetWindowText(HWND h, LPWSTR out, int n)
+{
+    DWORD pid = 0; char a[512]; int k;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) return rexu_GetWindowTextW(h, out, n);
+    /* a window of this process: GetWindowText would send WM_GETTEXT, and a thread that waits for the one that asks (Task
+     * Manager's main thread) could not answer.  The system's own procedure reads the text for any thread. */
+    if (!out || n <= 0) return 0;
+    a[0] = 0; DefWindowProcA(h, WM_GETTEXT, sizeof a, (LPARAM)a); a[sizeof a - 1] = 0;
+    k = MultiByteToWideChar(CP_ACP, 0, a, -1, out, n);
+    if (!k) { out[n - 1] = 0; return n - 1; }
+    return k - 1;
+}
 
 /* ---- lists of a folder's files in a dialog --------------------------------------- */
 /* the path comes back shortened to what is after the folder */

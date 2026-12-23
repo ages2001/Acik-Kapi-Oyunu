@@ -50,6 +50,7 @@ static FARPROC uni_real(const char *dll, const char *fn)
     const BYTE *c = (const BYTE *)f;
     if (!f) return NULL;
     if (c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) return NULL;      /* xor eax,eax / mov cl,n / jmp */
+    if (c[0] == 0x6A && c[1] == 0x78 && c[2] == 0xFF && c[3] == 0x15) return NULL;        /* push 120 / call [SetLastError] */
     return f;
 }
 

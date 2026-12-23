@@ -24,6 +24,7 @@
 #include "rexdlls.h"
 #include "rexlegacy.h"
 #include "rexfix.h"
+#include "rexordmap.h"
 #include "rexdibh.h"
 
 /* The common controls programs of today are written for have this function
@@ -277,13 +278,13 @@ static int rexh_res(const char *fn)
 #define REXH_BULK ((void *)1)
 static int rexh_9x_stub(const char *fn, FARPROC p)
 {
-    const BYTE *c = (const BYTE *)p; int L;
+    int L;
     if (!p || !(GetVersion() & 0x80000000UL)) return 0;
     L = lstrlenA(fn);
     if (!L) return 0;
     if (rexl_empty9x(fn, p)) return 1;
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
-    return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
+    return rexl_stub9xn(fn, p);
 }
 /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as
  * stubs ("push 3 / push 78h / call [SetLastErrorEx]" and a failure value):
@@ -1013,6 +1014,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
         unsigned o = 0; const char *p = fn + 1;
         while (*p >= '0' && *p <= '9') o = o * 10 + (unsigned)(*p++ - '0');
         if (rexh_shell_ns_ord(dll, o, m)) return 1;
+        { int i; for (i = 0; i < (int)(sizeof g_ordmap / sizeof g_ordmap[0]); i++) if (g_ordmap[i].ord == o && rexl_ord_dll(dll, g_ordmap[i].dll) && rexl_ord_other(m, o, g_ordmap[i].name)) return 1; }
         return GetProcAddress(m, (LPCSTR)(ULONG_PTR)o) == NULL;
     }
     {

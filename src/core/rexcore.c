@@ -636,8 +636,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
     }
     /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)r; int L = lstrlenA(name);
-        if (L && c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) {
+        if (name[0] && rexl_stub9xn(name, r)) {
             if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
             if (g_shim) { FARPROC s4 = p_GetProcAddress(g_shim, name); if (s4) return s4; }
         }
@@ -708,7 +707,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
                         if (r && g_ordmap[i].ord == 680 && rexl_shell680(mod)) r = NULL;
                     }
-                    if (r) break;
+                    if (r && !(rexl_ord_dll(b, g_ordmap[i].dll) && rexl_ord_other(mod, g_ordmap[i].ord, g_ordmap[i].name))) break;     /* another function under this number */
                     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
                     if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, g_ordmap[i].name); if (s5) return s5; }
                     break;

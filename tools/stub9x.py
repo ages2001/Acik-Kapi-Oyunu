@@ -49,10 +49,12 @@ def stubs(sysdir):
             if not s.name or not s.address:
                 continue
             try:
-                d = pe.get_data(s.address, 5)
+                d = pe.get_data(s.address, 16)
             except Exception:
                 continue
-            if len(d) == 5 and d[0] == 0x33 and d[1] == 0xC0 and d[2] == 0xB1 and d[4] == 0xE9:
+            if len(d) == 16 and d[:4] == b"\x6A\x78\xFF\x15" and (d[8:11] == b"\x33\xC0\xC2" or (d[8] == 0xB8 and d[13] == 0xC2)):
+                ret[s.name.decode()] = "120, 0 or an error number"        # SHELL32, WINMM, CryptoAPI
+            if len(d) == 16 and d[0] == 0x33 and d[1] == 0xC0 and d[2] == 0xB1 and d[4] == 0xE9:
                 ret[s.name.decode()] = {0: "0", 1: "1", 0xD: "50", 0xE: "120", 0xF: "-1"}.get(d[3] >> 4, "0")
         if ret:
             out[low] = ret

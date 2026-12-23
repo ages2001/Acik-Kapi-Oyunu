@@ -5602,6 +5602,18 @@ CachedGetUserFromSid                     rex_CachedGetUserFromSid
 CurrentDateTimeString                    rex_CurrentDateTimeString
 NtInitiatePowerAction                    rex_NtInitiatePowerAction
 NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
+# shimapi380.c: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME
+RtlLargeIntegerToChar                    rex_RtlLargeIntegerToChar
+RtlTimeToElapsedTimeFields               rex_RtlTimeToElapsedTimeFields
+NtShutdownSystem                         rex_NtShutdownSystem
+# shimapi382.c: the window station and the desktop of Windows 9x
+GetProcessWindowStation                  rex_GetProcessWindowStation
+SetProcessWindowStation                  rex_SetProcessWindowStation
+CloseDesktop                             rex_CloseDesktop
+SwitchDesktop                            rex_SwitchDesktop
+# shimapi244.c: NTDLL strings of Windows 9x
+RtlAnsiStringToUnicodeString             rex_RtlAnsiStringToUnicodeString
+RtlUnicodeStringToAnsiString             rex_RtlUnicodeStringToAnsiString
 # shimapi407.c: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them
 SetWindowsHookExA                        rex_SetWindowsHookExA
 SetWindowsHookExW                        rex_SetWindowsHookExW

@@ -564,10 +564,12 @@ U LRESULT WINAPI rexu_CallWindowProcW(WNDPROC prev, HWND h, UINT m, WPARAM wp, L
 /* class and menu names: a string, or a number in the low word */
 static LPCSTR name_a(UBUFA *b, LPCWSTR w) { b->heap = NULL; return is_ptr((LPARAM)w) ? rexu8_a(b, w, -1) : (LPCSTR)w; }
 /* a background that is a system colour this Windows does not have yet: a brush of it (shimapi80.c does the same for the A functions) */
+static HBRUSH g_bgmade[32];
+static HBRUSH bg_w(HBRUSH b) { int k; if (b) for (k = 22; k < 32; k++) if (g_bgmade[k] == b) return (HBRUSH)(ULONG_PTR)k; return b; }      /* ... and the number again for who asks */
 static HBRUSH bg_a(HBRUSH b)
 {
     typedef HBRUSH (WINAPI *PB)(int); typedef DWORD (WINAPI *PC)(int);
-    static HBRUSH made[32]; ULONG_PTR k = (ULONG_PTR)b; PB have; COLORREF c;
+    ULONG_PTR k = (ULONG_PTR)b; PB have; COLORREF c;
     if (k < 22 || k > 31) return b;
     have = (PB)rexl_proc("USER32.DLL", "GetSysColorBrush");
     if (have && have((int)k - 1)) return b;
@@ -576,8 +578,8 @@ static HBRUSH bg_a(HBRUSH b)
     case 27: c = GetSysColor(2); break; case 28: c = GetSysColor(3); break; case 29: c = GetSysColor(13); break;
     case 30: c = GetSysColor(4); break; default: c = 0; break;
     }
-    if (!made[k]) made[k] = CreateSolidBrush(c);
-    return made[k] ? made[k] : b;
+    if (!g_bgmade[k]) g_bgmade[k] = CreateSolidBrush(c);
+    return g_bgmade[k] ? g_bgmade[k] : b;
 }
 U ATOM WINAPI rexu_RegisterClassW(const WNDCLASSW *wc)
 {
@@ -623,7 +625,7 @@ U BOOL WINAPI rexu_GetClassInfoW(HINSTANCE h, LPCWSTR cls, LPWNDCLASSW wc)
     rexu8_fa(&c);
     if (!r) return FALSE;
     memcpy(wc, &a, sizeof a);
-    wc->lpfnWndProc = rexu8_toapp(a.lpfnWndProc);
+    wc->lpfnWndProc = rexu8_toapp(a.lpfnWndProc); wc->hbrBackground = bg_w(a.hbrBackground);
     wc->lpszClassName = cls;                                 /* the text pointers are ANSI: the caller's own name, and */
     wc->lpszMenuName = is_ptr((LPARAM)a.lpszMenuName) ? NULL : (LPCWSTR)a.lpszMenuName;      /* only a menu's number */
     return TRUE;
@@ -641,16 +643,17 @@ U BOOL WINAPI rexu_GetClassInfoExW(HINSTANCE h, LPCWSTR cls, LPWNDCLASSEXW wc)
     if (!r) return FALSE;
     memcpy(wc, &a, sizeof a);
     wc->cbSize = cb;
-    wc->lpfnWndProc = rexu8_toapp(a.lpfnWndProc);
+    wc->lpfnWndProc = rexu8_toapp(a.lpfnWndProc); wc->hbrBackground = bg_w(a.hbrBackground);
     wc->lpszClassName = cls;
     wc->lpszMenuName = is_ptr((LPARAM)a.lpszMenuName) ? NULL : (LPCWSTR)a.lpszMenuName;
     return r;
 }
 U DWORD WINAPI rexu_GetClassLongW(HWND h, int i)
-{ DWORD v = GetClassLongA(h, i); return i == GCL_WNDPROC ? (DWORD)(ULONG_PTR)rexu8_toapp((WNDPROC)(ULONG_PTR)v) : v; }
+{ DWORD v = GetClassLongA(h, i); if (i == -10 /* GCL_HBRBACKGROUND */) return (DWORD)(ULONG_PTR)bg_w((HBRUSH)(ULONG_PTR)v); return i == GCL_WNDPROC ? (DWORD)(ULONG_PTR)rexu8_toapp((WNDPROC)(ULONG_PTR)v) : v; }
 U DWORD WINAPI rexu_SetClassLongW(HWND h, int i, LONG v)
 {
     if (i == GCL_WNDPROC) return (DWORD)(ULONG_PTR)rexu8_toapp((WNDPROC)(ULONG_PTR)SetClassLongA(h, i, (LONG)(ULONG_PTR)rexu8_tosys((WNDPROC)(ULONG_PTR)v)));
+    if (i == -10) return (DWORD)(ULONG_PTR)bg_w((HBRUSH)(ULONG_PTR)SetClassLongA(h, i, (LONG)(ULONG_PTR)bg_a((HBRUSH)(ULONG_PTR)v)));
     if (i == GCL_MENUNAME && is_ptr(v)) { UBUFA b; DWORD r = SetClassLongA(h, i, (LONG)(ULONG_PTR)rexu8_a(&b, (LPCWSTR)(ULONG_PTR)v, -1)); rexu8_fa(&b); return r; }
     return SetClassLongA(h, i, v);
 }

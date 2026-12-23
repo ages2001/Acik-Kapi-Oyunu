@@ -73,7 +73,13 @@ static const char *const REX_UNI_APIS[] = {
     "OemToCharW", "CharNextExW", "CharPrevExW", "InternalGetWindowText", "DlgDirListW", "DlgDirListComboBoxW",
     "DlgDirSelectExW", "DlgDirSelectComboBoxExW", "EnumPropsExW", "EnumPropsW", "SetWindowsHookW", "GetKerningPairsW",
     "CreateColorSpaceW", "GetLogColorSpaceW", "SetICMProfileW", "EnumICMProfilesW", "UpdateICMRegKeyW",
-    "VerFindFileW", "VerInstallFileW",
+    "VerFindFileW", "VerInstallFileW", "waveOutGetDevCapsW", "waveInGetDevCapsW", "midiOutGetDevCapsW",
+    "midiInGetDevCapsW", "auxGetDevCapsW", "mixerGetDevCapsW", "joyGetDevCapsW", "waveOutGetErrorTextW",
+    "waveInGetErrorTextW", "midiOutGetErrorTextW", "midiInGetErrorTextW", "mciGetErrorStringW", "PlaySoundW",
+    "sndPlaySoundW", "mmioOpenW", "mmioRenameW", "mmioStringToFOURCCW", "mmioInstallIOProcW", "mciSendStringW",
+    "mciGetDeviceIDW", "mciGetDeviceIDFromElementIDW", "mciSendCommandW", "mixerGetLineInfoW",
+    "mixerGetLineControlsW", "mixerGetControlDetailsW", "ShellAboutW", "ExtractIconW", "DoEnvironmentSubstW",
+    "GetCharWidth32W",
     0
 };
 #define REX_UNI_API_COUNT (int)(sizeof(REX_UNI_APIS)/sizeof(REX_UNI_APIS[0]) - 1)
