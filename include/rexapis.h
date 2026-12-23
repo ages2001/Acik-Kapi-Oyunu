@@ -1161,6 +1161,8 @@ static const char *const REX_SHIM_APIS[] = {
     "D3D11CreateDeviceAndSwapChain",
     /* batch 366: this computer's name for the network, in Unicode */
     "GetHostNameW",
+    /* batch 367: a thread that waits for a pipe can be called back */
+    "RexSyncCancelUsed",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

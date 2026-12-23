@@ -147,3 +147,4 @@ lnktst
 modtst
 cmdlen
 hosttst wsock32.lib
+synccan

@@ -663,6 +663,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         if (g_shim) {
             FARPROC s = sys_gpa(g_shim, name);
             if (s && c_name(name) && !c_home(mod)) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+            if (s && name[0] == 'C' && name[6] == 'S' && !rexl_ncmp(name, "CancelSynchronousIo")) { FARPROC u = p_GetProcAddress(g_shim, "RexSyncCancelUsed"); if (u) ((void (WINAPI *)(void))u)(); }      /* its reads of pipes are to be such that they can be ended (shimapi367.c) */
             if (s) return s;
         }
     }

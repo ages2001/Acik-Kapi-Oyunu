@@ -811,10 +811,13 @@ static BOOL rw9x(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, i
  * file; later systems fail with ERROR_HANDLE_EOF, and a program that reads with
  * an OVERLAPPED looks for that (measured on NT 3.1, src/test/aptest.c) */
 static int eof26(HANDLE h) { return old26() && GetFileType(h) == FILE_TYPE_DISK; }
+int rexsh_syncread(HANDLE h, BOOL *r);                                          /* shimapi367.c: a wait for a pipe that CancelSynchronousIo can end */
 REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov)
 {
     DWORD dummy = 0; BOOL r;
     if (!got) got = &dummy;
+    if (!ov && !rexsh_syncread(h, &r)) { *got = 0; return r; }
+    if (!is9x26() && !old26()) return (ReadFile)(h, buf, n, got, ov);              /* (Windows NT 4.0 to 2003 are here for that only) */
     if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
     if (ov && rexsh_port_io(IO26_READ, h, NULL, 0, buf, n, 0, ov, NULL, &r)) { *got = 0; return r; }
     BEGIN26(ov); r = (ReadFile)(h, buf, n, got, ov); r = done26(r, got, ov); GOING26(r, h, ov);

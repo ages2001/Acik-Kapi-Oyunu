@@ -85,13 +85,7 @@ int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread);
 int rexsh_p9_known(HANDLE h);
 int rexsh_rdc_cancel(HANDLE h);                         /* shimapi42.c */
 int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov);
-/* CancelIoEx, NtCancelIoFileEx: shimapi57.c */
-REXAPI BOOL WINAPI rex_CancelSynchronousIo(HANDLE thread)
-{
-    (void)thread;
-    SetLastError(ERROR_NOT_FOUND);
-    return FALSE;
-}
+/* CancelIoEx, NtCancelIoFileEx: shimapi57.c; CancelSynchronousIo: shimapi367.c */
 
 static WCHAR up9(WCHAR c)
 {

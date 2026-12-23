@@ -5540,6 +5540,8 @@ EnumPropsExW                             rex_EnumPropsExW
 D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
 # shimapi366.c: this computer's name for the network, in Unicode
 GetHostNameW                             rex_GetHostNameW
+# shimapi367.c: a thread that waits for a pipe can be called back
+RexSyncCancelUsed                        rex_RexSyncCancelUsed
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
