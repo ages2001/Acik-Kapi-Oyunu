@@ -486,7 +486,7 @@ void xw_layout(XW *w)
     xt_adapt(w); xt_sync(w->root, NULL);
     EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); w->busy = 2; xe_arrange(w->root, 0, 0, w->w, w->h); np = pop_all(w, pa); for (i = 0; i < np; i++) { if (!pa[i]->up || pa[i]->ctx == NULL) xt_sync(pa[i], pa[i]->up ? pa[i]->up->ctx : NULL); pop_place(w, pa[i]); } covers(w, w->root); LeaveCriticalSection(&w->cs);
     { char q[8]; if (g_tree < 0) g_tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (g_tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
-    told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
+    w->busy = 3; told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
     w->busy = 0; if (w->root) { WO *l[200]; int n = 0; updated(w->root, l, &n); for (i = 0; i < np; i++) if (pa[i]->kid && pa[i]->kid->up == pa[i]) updated(pa[i]->kid, l, &n); for (i = 0; i < n; i++) { wrt_fire(l[i], "LayoutUpdated", NULL, NULL); wo_rel(l[i]); } }
 }
 static void load(XE *e)

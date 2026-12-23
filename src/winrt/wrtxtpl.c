@@ -278,7 +278,7 @@ WO *wo_part(XE *e, const char *name) { HS h = hs_a(name); WO *r = e->tpl ? in_ma
 static int to(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
 void xt_looks(XE *e, int go)
 {
-    int on = 0; BYTE b = 0; void *c; const char *m, *pre; char k[40]; (void)go; if (!e->tpl || !e->kid) return;
+    int on = 0; BYTE b = 0; void *c; const char *m, *pre; char k[40]; (void)go; if (!e->tpl || !e->kid) return; if (e->type == ET_BUTTON && e->o->c && !strcmp(NM(e->o->c->name), WUC "Primitives.ButtonBase")) return;        /* (ButtonBase shows nothing by itself: a class made from it does) */
     m = !xe_b(e, "IsEnabled", 1) ? "Disabled" : e->down ? "Pressed" : e->hot ? "PointerOver" : "Normal";
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE) {
         if ((c = wrt_get_o(e->o, "IsChecked")) != NULL) { wrt_unbox(c, PT_BOOL, &b); on = b != 0; } else if (wrt_prop(e->o, "IsChecked") && xe_b(e, "IsThreeState", 0)) on = 2;

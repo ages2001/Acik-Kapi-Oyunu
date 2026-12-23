@@ -40,6 +40,7 @@ typedef struct XE {
     struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
     float z;                                                 /* Viewbox: how much larger */
+    DWORD based;                                             /* which of its class's own methods have been reached (wrtxaml.c, over_()) */
     float slot[4];                                           /* the room it was given, with the margin */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;

@@ -745,12 +745,23 @@ void xa_dress(XE *e, int implicit)
 /* ---- events --------------------------------------------------------------------------------------------------- */
 WO *xa_args(const char *cls, void *source) { WO *a = wo_new(cls); if (a) { a->bag = 1; if (source) wrt_put_o(a, "OriginalSource", source); } return a; }
 static void *me(XE *e) { return e->o->outer ? (void *)e->o->outer : wo_def(e->o); }
+/* the methods a class made from Control may have of its own (OnPointerPressed ...): it is asked first, and goes on to the ones of the class below if it likes */
+static WO *g_did[8]; static int g_ndid;                      /* these have been asked already */
+static HRESULT WINAPI co_base(const WTH *h, DWORD *a) { XE *e = xe_of(((WF *)a[0])->o); if (e) e->based |= 1UL << (SLOT(h) & 31); return S_OK; }
+static const WM M_CO[] = { { "*", (void *)co_base }, { NULL, NULL } };
+static int over_slot(const char *ev)
+{ static const struct { const char *n; int s; } S[] = { { "PointerEntered", 6 }, { "PointerPressed", 7 }, { "PointerMoved", 8 }, { "PointerReleased", 9 }, { "PointerExited", 10 }, { "PointerCaptureLost", 11 }, { "PointerCanceled", 12 }, { "PointerWheelChanged", 13 }, { "Tapped", 14 }, { "DoubleTapped", 15 }, { "Holding", 16 }, { "RightTapped", 17 }, { "KeyUp", 23 }, { "KeyDown", 24 }, { "GotFocus", 25 }, { "LostFocus", 26 }, { "DragEnter", 27 }, { "DragLeave", 28 }, { "DragOver", 29 }, { "Drop", 30 } }; int i; for (i = 0; i < 20; i++) if (!strcmp(S[i].n, ev)) return S[i].s; return 0; }
+static int over_(XE *e, int slot, WO *args)                  /* 1: what the system's own class does is to be done */
+{
+    void *p = NULL; WO *o = e->o; int r; if (!o->outer || !slot || !wo_is(o, WUC "Control")) return 1; if (FAILED(QI(o->outer, wrt_iid(WUC "IControlOverrides"), &p)) || !p) return 1;
+    e->based &= ~(1UL << slot); wo_ref(o); ((HRESULT (WINAPI *)(void *, void *))VT(p)[slot])(p, wo_def(args)); RELEASE(p); e = xe_of(o); r = !e || (e->based >> slot & 1); wo_rel(o); return r;
+}
 int xa_route(XE *e, const char *ev, WO *args)
 {
-    char b[80]; WO *r[200]; int n = 0, i;                    /* (who is on the way is settled before the first is told: a handler may take the page apart) */
-    wsprintfA(b, "*all.%.60s", ev); for (; e && n < 200; e = e->up) if (e->o->e) { r[n++] = e->o; wo_ref(e->o); }
+    char b[80]; WO *r[200], *did[8]; int n = 0, i, k, nd = g_ndid, slot = over_slot(ev); memcpy(did, g_did, sizeof did); g_ndid = 0;                    /* (who is on the way is settled before the first is told: a handler may take the page apart) */
+    wsprintfA(b, "*all.%.60s", ev); for (; e && n < 200; e = e->up) if (e->o->e || (slot && e->o->outer)) { r[n++] = e->o; wo_ref(e->o); }
     for (i = 0; i < n; i++) {
-        WO *o = r[i]; void *m = o->outer ? (void *)o->outer : wo_def(o); if (!wrt_get_i(args, "Handled", 0)) wrt_fire(o, ev, m, wo_def(args));
+        WO *o = r[i]; void *m = o->outer ? (void *)o->outer : wo_def(o); for (k = 0; k < nd && did[k] != o; k++) ; if (slot && o->outer && k == nd && xe_of(o) && !wrt_get_i(args, "Handled", 0)) over_(xe_of(o), slot, args); if (!wrt_get_i(args, "Handled", 0)) wrt_fire(o, ev, m, wo_def(args));
         if (o->e) wrt_fire(o, b, m, wo_def(args));           /* (AddHandler with "handled events too") */
         wo_rel(o);
     }
@@ -940,7 +951,7 @@ static HRESULT WINAPI ue_want(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) re
 static HRESULT WINAPI ue_size(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->w : 0; s->h = e ? e->h : 0; return S_OK; }
 static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (e) xe_measure(e, w, h); return S_OK; }
 static HRESULT WINAPI ue_arr(WF *t, FRECT r) { XE *e = xe_of(t->o); if (e) xe_arrange(e, r.x, r.y, r.w, r.h); return S_OK; }
-static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || w->busy != 1) xe_dirty(e); return S_OK; }       /* (while everything is measured: it will be arranged in any case) */
+static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || (w->busy != 1 && w->busy != 2)) xe_dirty(e); return S_OK; }       /* (while everything is measured and arranged: it is on its way) */
 static HRESULT WINAPI ue_inval(WF *t) { xe_dirty(xe_of(t->o)); return S_OK; }
 static HRESULT WINAPI ue_update(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (w && w->dirty) { xw_layout(w); redraw(w); } return S_OK; }
 static HRESULT WINAPI ue_capt(WF *t, void *p, BYTE *ok) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; (void)p; if (!ok) return E_POINTER; *ok = 0; if (w) { w->hold = e; SetCapture(w->v->h); *ok = 1; } return S_OK; }
@@ -1071,8 +1082,8 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
 {
     XE *e, *was = w->over; WO *a; if (was == now) return;
     w->over = now;
-    for (e = was; e && !inside(e, now); e = e->up) { e->hot = 0; xt_looks(e, 1); if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { wrt_fire(e->o, "PointerExited", me(e), wo_def(a)); wo_rel(a); } }
-    for (e = now; e && !inside(e, was); e = e->up) { e->hot = 1; xt_looks(e, 1); if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
+    for (e = was; e && !inside(e, now); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 10, a); (void)b; e->hot = 0; xt_looks(e, 1); if (a) { wrt_fire(e->o, "PointerExited", me(e), wo_def(a)); wo_rel(a); } }
+    for (e = now; e && !inside(e, was); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 6, a); if (b) { e->hot = 1; xt_looks(e, 1); } if (a) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
     redraw(w);
 }
 static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }
@@ -1115,7 +1126,13 @@ static int pointer(XW *w, const char *ev, WO *core)
     crossed(w, xw_hit(w, f.x, f.y), core);
     if (!e) return 0;
     if (wrt_tracing && strcmp(ev, "PointerMoved")) { XE *t = button_of(e); wrt_log("%s %d,%d kind %d on %s, button %s", ev, (int)f.x, (int)f.y, kind, NM(e->o->c->name), t ? NM(t->o->c->name) : "none"); }
-    b = button_of(e); if (b && !xe_b(b, "IsEnabled", 1)) return 0;
+    b = w->hold && !strcmp(ev, "PointerReleased") && w->hold->down ? w->hold : button_of(e); g_ndid = 0;
+    if (b && b->o->outer && (!strcmp(ev, "PointerReleased") ? b->down : kind == 1 && !strcmp(ev, "PointerPressed")) && (a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) {
+        if (ev[7] == 'R') { over_(b, 9, a); g_did[g_ndid++] = b->o; }
+        else while (b && b->o->outer && xe_b(b, "IsEnabled", 1) && g_ndid < 8) { g_did[g_ndid++] = b->o; if (over_(b, 7, a)) break; b = button_of(b->up); }        /* (one that does not go on to ButtonBase is none at this time: the one around it may be meant) */
+        wo_rel(a);
+    }
+    if (b && !xe_b(b, "IsEnabled", 1)) return 0;
     wo_ref(e->o);
     if (!strcmp(ev, "PointerPressed")) { pressed = e; pk = kind; focus(e); if (e->type == ET_BOX || (e->up && e->up->type == ET_BOX)) xe_changed(e->o, "*caret"); }
     if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; xt_looks(b, 1); redraw(w); }
@@ -1185,7 +1202,7 @@ static HRESULT ue_init(WO *o) { XE *e; if (o->d) return S_OK; if ((e = (XE *)wrt
 const WI wrt_i_xaml[] = {
     { WUX "IDependencyObject", M_DO, 0 }, { WUX "IDependencyObject2", M_DO2, 0 }, { WUX "IDependencyPropertyStatics", M_DPS, 0 }, { WUX "IDependencyProperty", M_DP, 0 }, { WUX "IPropertyMetadataStatics", M_PM, 0 }, { WUX "IPropertyMetadataFactory", M_PMF, 0 },
     { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationFactory", M_APF, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
-    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
+    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUC "IControlOverrides", M_CO, 1 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
     { WUC "IControl", M_CT, 0 }, { WUC "IFrame", M_FR, 0 }, { WUC "IFrame2", M_FR2, 0 }, { WUC "IPage", M_PG, 0 }, { WUC "IPageOverrides", M_APO, 0 }, { WUC "ISwapChainPanel", M_SP, 0 }, { "Windows.UI.Core.ICorePointerInputSource", M_CI, 0 },
     { WUX "Input.IPointerRoutedEventArgs", M_PR, 0 }, { WUX "Input.ITappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IRightTappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IDoubleTappedRoutedEventArgs", M_TA, 0 },
     { WUX "*", M_ANY, 1 }, { NULL, NULL, 0 } };
