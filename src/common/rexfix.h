@@ -130,8 +130,12 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
     { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
+    /* keyboard layouts by the handles GetKeyboardLayout gives (shimapi403.c) */
+    { "ActivateKeyboardLayout", FX_NT3 }, { "LoadKeyboardLayoutA", FX_NT3 }, { "LoadKeyboardLayoutW", FX_NT3 }, { "UnloadKeyboardLayout", FX_NT3 },
+    /* FF80h for a key that is down (shimapi402.c) */
+    { "GetKeyState", FX_NT3 },
     /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
-    { "ShowWindow", FX_NT31 },
+    { "ShowWindow", FX_NT3 }, { "DestroyWindow", FX_NT3 },                          /* and the next window to the front (shimapi345.c) */
     /* a length of 0: the string's address (shimapi343.c) */
     { "LoadStringW", FX_NT3 },
     /* threads that starve (shimapi365.c) */

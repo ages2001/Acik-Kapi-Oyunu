@@ -1131,6 +1131,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 343: a string of the resources by its address on Windows NT 3.x */
     "LoadStringW",
     /* batch 344: private namespaces before Windows Vista */
+    "DestroyWindow",                                                                 /* batch 345 */
     "CreateBoundaryDescriptorW", "CreateBoundaryDescriptorA", "AddSIDToBoundaryDescriptor", "AddIntegrityLabelToBoundaryDescriptor", "DeleteBoundaryDescriptor", "CreatePrivateNamespaceW", "CreatePrivateNamespaceA", "OpenPrivateNamespaceW", "OpenPrivateNamespaceA", "ClosePrivateNamespace",
     /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
     "ShowWindow",
@@ -1146,8 +1147,12 @@ static const char *const REX_SHIM_APIS[] = {
     "SendMessageTimeoutW", "SendMessageTimeoutA",
     /* batch 158: RexBarStyle: a toolbar keeps its width (REXCORE) */
     "RexBarStyle",
+    /* batch 402: a key that is down, as later systems say it */
+    "GetKeyState",
     /* batch 365: threads that starve on Windows NT 3.x */
     "SetThreadPriority",
+    /* batch 403: keyboard layouts by their handles */
+    "ActivateKeyboardLayout", "LoadKeyboardLayoutA", "LoadKeyboardLayoutW", "UnloadKeyboardLayout",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

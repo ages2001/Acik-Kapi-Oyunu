@@ -201,12 +201,12 @@ static int sys83(const char *name, char *sys, char *sh)
     wsprintfA(sh, "RX%06lX.DLL", (h ^ (h >> 24)) & 0xFFFFFFUL);
     return 1;
 }
-static struct { char as[16], sys[16], name[64]; } g_sysl[24]; static int g_nsysl;      /* the ones imported by files prepared now */
+static struct { char as[16], sys[16], name[64]; } g_sysl[64]; static int g_nsysl;      /* the ones imported by files prepared now */
 static void note83(const char *name, const char *sys, const char *as)
 {
     int i;
     for (i = 0; i < g_nsysl; i++) if (!rex_stricmp(g_sysl[i].as, as)) return;
-    if (i == 24) return;
+    if (i == (int)(sizeof g_sysl / sizeof g_sysl[0])) return;
     rex_strlcpy(g_sysl[i].as, as, 16); rex_strlcpy(g_sysl[i].sys, sys, 16); rex_strlcpy(g_sysl[i].name, name, 64); g_nsysl++;
 }
 /* one more line in the folder's list of long names */
@@ -444,7 +444,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[256][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[256];      /* (rexpe.c takes 256) */
+        static const char *ren[REXPE_MAXREN][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[256];
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
@@ -458,7 +458,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
         if (auto_redir) {
             char *im = rexpe_import_dlls(src), *dl = rexpe_delay_dlls(src);       /* the DLLs this file names, at load and later */
-            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 180; d++) {
+            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 340; d++) {
                 /* a DLL the host lacks goes to REXSHIM - unless it is beside the
                  * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
                  * its msi imports sent to REXSHIM, which has a few of them) */
@@ -471,17 +471,17 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             }
             free(im); free(dl);
         }
-        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 200; d++)
+        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 420; d++)
             if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
                 if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < g_nal && nr < 204; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        for (d = 0; d < g_nal && nr < 440; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
         {   /* the program's own DLLs with long names on an 8.3 drive: by their short names */
-            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q, ssn[16];
+            static char lg[128][64], sh[128][16]; int nl = 0, w, f; char *im, *q, ssn[16];
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
-                for (q = im; q && *q && nl < 24 && nr < 228; q += lstrlenA(q) + 1) {
+                for (q = im; q && *q && nl < 128 && nr < 570; q += lstrlenA(q) + 1) {
                     if (lstrlenA(q) >= 64) continue;
                     /* API sets a program ships are forwarders to KERNEL32 and
                      * UCRTBASE, whose names their imports get (below and in
@@ -499,10 +499,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             }
         }
         if (auto_redir) {       /* API sets: each import by the DLL that has its functions here (rexdlls.h) */
-            static char hs[24][64]; int nh = 0, w, f; char *im, *q;
+            static char hs[64][64]; int nh = 0, w, f; char *im, *q;
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
-                for (q = im; q && *q && nh < 24 && nr < 254; q += lstrlenA(q) + 1) {
+                for (q = im; q && *q && nh < 64 && nr < REXPE_MAXREN - 2; q += lstrlenA(q) + 1) {
                     const char *h = rex_set_host(q);
                     if (!h || (!rex_stricmp(h, "KERNEL32.DLL") && !rexl_strnicmp(q, "api-", 4)) || lstrlenA(q) >= 64) continue;
                     for (f = 0; f < nh && rex_stricmp(hs[f], q); f++) ;
@@ -516,7 +516,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 free(im);
             }
         }
-        if (auto_redir && nr < 256 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        if (auto_redir && nr < REXPE_MAXREN && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
         {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */
@@ -1940,17 +1940,32 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
 }
 /* ---- a folder that cannot be written (rexcd.h) ---- */
 static int prep_locked(const char *instdir, const char *arg);
-static int ro_folder(const char *dir)
+/* what is free on a file's drive, in megabytes (-1: not known) */
+static long room_mb(const char *path)
 {
-    char t[MAX_PATH]; HANDLE h; DWORD e;
+    char t[4]; DWORD a, b, c, e;
+    if (!path[0] || path[1] != ':') return -1;
+    t[0] = path[0]; lstrcpyA(t + 1, ":\\");
+    if (!GetDiskFreeSpaceA(t, &a, &b, &c, &e)) return -1;
+    return (long)((double)a * b * c / 1048576.0);
+}
+static int ro_folder(const char *dir, const char *instdir)
+{
+    char t[MAX_PATH]; HANDLE h; DWORD e; long have;
     if (dir[0] && dir[1] == ':') { t[0] = dir[0]; lstrcpyA(t + 1, ":\\"); if (GetDriveTypeA(t) == DRIVE_CDROM) return 1; }
+    rex_path_join(dir, "REXSHIM.DLL", t, MAX_PATH);
+    if (GetFileAttributesA(t) != 0xFFFFFFFFUL) return 0;
+    /* it can be written, but the runtime would not fit in there (a floppy disk: "The dynamic link library REXCORE.DLL
+     * could not be found"), and RetroExtender's own drive has the room */
+    have = room_mb(dir);
+    if (have >= 0 && have < 24 && room_mb(instdir) > have + 24) return 1;
     rex_path_join(dir, "_REX", t, MAX_PATH);
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL) return 0;
     rex_path_join(dir, "REXRW.TMP", t, MAX_PATH);
     h = CreateFileA(t, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); DeleteFileA(t); return 0; }
     e = GetLastError();
-    return e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
+    return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL || e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
 }
 /* a program's image without the data behind it (a setup program's archive, up
  * to a whole CD of it): that is read from the original (REXCORE).  1: copied */
@@ -2039,7 +2054,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
-    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir)) return prep_cd(instdir, path, dir);
+    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir, instdir)) return prep_cd(instdir, path, dir);
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
@@ -2227,7 +2242,9 @@ again:
         if ((e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED) && in_use(bdir, base, tmp, path)) return 4;
         DeleteFileA(tmp);
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
-        return 2;
+        /* a program somebody keeps open: its prepared copy runs from RetroExtender's folder, as one on a CD (the set-up
+         * of .NET 4.8 holds its SetupUtility.exe open from the check of its signature on, and then starts it) */
+        return rexpe_is_dll(path) == 1 ? 2 : prep_cd(instdir, path, dir);
     }
     tier_mark(backup, tier);
     return 0;
@@ -2611,6 +2628,39 @@ static void com_servers(const char *instdir)
         }
     }
 }
+/* The Windows Installer's service: set-up programs ask the service controller
+ * for "MSIServer" before they begin (.NET 4.8: "Setup cannot run, because the
+ * Windows Installer Service is not available on this computer").  Where the
+ * system has none it is RetroExtender's MSI\MSIEXEC.EXE /V, started on demand.
+ * del: taken away again (REXUNINS), if it is this one */
+static void msi_service(const char *instdir, int del)
+{
+    static const char key[] = "SYSTEM\\CurrentControlSet\\Services\\MSIServer";
+    typedef SC_HANDLE (WINAPI *P_OM)(LPCSTR, LPCSTR, DWORD); typedef SC_HANDLE (WINAPI *P_OS)(SC_HANDLE, LPCSTR, DWORD); typedef BOOL (WINAPI *P_CL)(SC_HANDLE);
+    typedef SC_HANDLE (WINAPI *P_CS)(SC_HANDLE, LPCSTR, LPCSTR, DWORD, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR);
+    HMODULE a = GetModuleHandleA("ADVAPI32.DLL"); P_OM om; P_OS os; P_CS cs; P_CL cl; P_CL ds; SC_HANDLE m, s = NULL; HKEY k; char exe[MAX_PATH], cmd[MAX_PATH + 8], cur[MAX_PATH + 8]; DWORD cb = sizeof cur - 1, ty = 0; int have;
+    if ((GetVersion() & 0x80000000UL) || !a) return;
+    rex_path_join(instdir, "MSI\\MSIEXEC.EXE", exe, MAX_PATH); wsprintfA(cmd, strchr(exe, ' ') ? "\"%s\" /V" : "%s /V", exe);      /* (Windows NT 3.1's controller looks for a file with the quotation marks in its name) */
+    have = RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) == ERROR_SUCCESS; cur[0] = 0;
+    if (have) { if (RegQueryValueExA(k, "ImagePath", NULL, &ty, (BYTE *)cur, &cb) != ERROR_SUCCESS) cb = 0; cur[cb < sizeof cur ? cb : sizeof cur - 1] = 0; RegCloseKey(k); }
+    if (have && !del && lstrcmpiA(cur, cmd) && strstr(cur, "\\MSI\\MSIEXEC.EXE") && GetFileAttributesA(exe) != 0xFFFFFFFFUL) {      /* RetroExtender is in another folder now */
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_SET_VALUE, &k) == ERROR_SUCCESS) { RegSetValueExA(k, "ImagePath", 0, REG_EXPAND_SZ, (BYTE *)cmd, (DWORD)lstrlenA(cmd) + 1); RegCloseKey(k); }
+        rex_strlcpy(cur, cmd, sizeof cur);
+    }
+    if (have && !del) { if (!lstrcmpiA(cur, cmd) && GetFileAttributesA(exe) != 0xFFFFFFFFUL && !has_rex_section(exe)) prep_inplace(instdir, exe); return; }      /* (after an update; the controller starts it without REXLDR) */
+    if (del ? !have || lstrcmpiA(cur, cmd) : GetFileAttributesA(exe) == 0xFFFFFFFFUL) return;
+    om = (P_OM)GetProcAddress(a, "OpenSCManagerA"); os = (P_OS)GetProcAddress(a, "OpenServiceA"); cs = (P_CS)GetProcAddress(a, "CreateServiceA"); cl = (P_CL)GetProcAddress(a, "CloseServiceHandle"); ds = (P_CL)GetProcAddress(a, "DeleteService");
+    if (!om || !os || !cs || !cl || !ds) return;
+    m = om(NULL, NULL, del ? SC_MANAGER_CONNECT : SC_MANAGER_CREATE_SERVICE); if (!m) return;       /* (an ordinary user may not: the next administrator's program does it) */
+    if (del) { s = os(m, "MSIServer", DELETE); if (s) ds(s); }
+    else {
+        int r = prep_inplace(instdir, exe);                                              /* (the controller starts it without REXLDR) */
+        s = r <= 1 ? cs(m, "MSIServer", "Windows Installer", SERVICE_QUERY_CONFIG, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, cmd, NULL, NULL, NULL, NULL, NULL) : NULL;
+        ldr_trace("REXLDR: service of the Windows Installer", cmd, (DWORD)r, s ? 0 : GetLastError());
+    }
+    if (s) cl(s);
+    cl(m);
+}
 /* Type libraries later Windows bring: OLE Automation's own (STDOLE2.TLB,
  * STDOLE32.TLB), which nearly every other type library refers to.  Without
  * them no call between processes can be made whose interface is described by
@@ -2748,7 +2798,7 @@ static int prep_shared(const char *instdir)
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
         if (m) { ReleaseMutex(m); CloseHandle(m); }
     }
-    com_servers(instdir); type_libs(instdir); perf_libs();
+    com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0);
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
         for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }
     }
@@ -2924,6 +2974,42 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* The keyboard layouts: Windows NT 3.1 lists them as values of Control\\Keyboard Layout ("00000409" = KBDUS.DLL),
+         * every later system as keys of Control\\Keyboard Layouts with "Layout File".  GTK 3 reads the tables of the keys
+         * from that file; without it no key means anything in its windows (QEMU 7.2).  Made from the system's own list. */
+        static const char lk[] = "SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts"; char ol[sizeof lk]; HKEY o, k, r; DWORD disp, i;
+        lstrcpyA(ol, lk); ol[sizeof lk - 2] = 0;                    /* (without the s) */
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, lk, 0, KEY_READ, &k) == ERROR_SUCCESS) RegCloseKey(k);
+        else if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, ol, 0, KEY_READ, &o) == ERROR_SUCCESS) {
+            if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, lk, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+                for (i = 0; ; i++) {
+                    char n[40], f[MAX_PATH], t[80]; DWORD cn = sizeof n, cf = sizeof f - 1, ty = 0, id = 0; int j; HKEY e;
+                    LONG rc = RegEnumValueA(o, i, n, &cn, NULL, &ty, (BYTE *)f, &cf);
+                    if (rc == ERROR_MORE_DATA) continue;
+                    if (rc != ERROR_SUCCESS) break;
+                    f[cf] = 0;
+                    for (j = 0; n[j]; j++) { int c = n[j] | 32; if (c >= '0' && c <= '9') c -= '0'; else if (c >= 'a' && c <= 'f') c -= 'a' - 10; else break; id = id << 4 | (DWORD)c; }
+                    if (n[j] || j != 8 || ty != REG_SZ || !f[0]) continue;
+                    if (LOWORD(id) == 0x0409) lstrcpyA(t, "US");
+                    else {                                          /* (NT 3.1 has no GetLocaleInfoA) */
+                        typedef int (WINAPI *LI)(LCID, LCTYPE, LPWSTR, int); LI li = (LI)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoW"); WCHAR w[40];
+                        if (!li || li(LOWORD(id), 0x1001 /* LOCALE_SENGLANGUAGE */, w, 40) <= 0 || !WideCharToMultiByte(CP_ACP, 0, w, -1, t, sizeof t, NULL, NULL)) lstrcpyA(t, n);
+                    }
+                    if (RegCreateKeyExA(k, n, 0, NULL, 0, KEY_WRITE, NULL, &e, &disp) == ERROR_SUCCESS) {
+                        RegSetValueExA(e, "Layout File", 0, REG_SZ, (const BYTE *)f, (DWORD)lstrlenA(f) + 1);
+                        RegSetValueExA(e, "Layout Text", 0, REG_SZ, (const BYTE *)t, (DWORD)lstrlenA(t) + 1); RegCloseKey(e);
+                    }
+                }
+                RegCloseKey(k);
+                if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, NULL, 0, KEY_WRITE, NULL, &r, &disp) == ERROR_SUCCESS) {
+                    DWORD one = 1;
+                    RegSetValueExA(r, "MadeKeyboardLayouts", 0, REG_DWORD, (const BYTE *)&one, sizeof one); RegCloseKey(r);
+                }
+            }
+            RegCloseKey(o);
+        }
+    }
+
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -3001,7 +3087,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     {
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
-        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); ExitProcess(0); }
         if (rexl_strnicmp(p, "/SETUP", 6) == 0) ExitProcess((UINT)prep_shared(instdir));
     }
 
@@ -3145,6 +3231,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 if (GetFileAttributesA(twin) != 0xFFFFFFFFUL) {
                     if (ini) rex_ini_free(ini);
                     rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); ini = rex_ini_load(profile);
+                    g_prep_ini = ini;                         /* (what is prepared later asks it too) */
                     inplace = 2; goto launch;
                 }
             }
@@ -3196,7 +3283,7 @@ launch:
             SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
         }
     }
-    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); }
+    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
     rexg_end();
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
