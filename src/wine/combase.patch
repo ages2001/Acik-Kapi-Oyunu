@@ -357,3 +357,84 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
  #define CHARS_IN_GUID 39
  
+--- a/rpc.c
++++ b/rpc.c
+@@ -110,8 +110,18 @@
+     BOOL               bypass_rpcrt; /* bypass RPC runtime? */
+     RPC_STATUS         status; /* status (out) */
+     HRESULT            hr; /* hresult (out) */
++    LONG               started; /* (RetroExtender) the apartment's thread took it */
+ };
+ 
++/* RetroExtender: a call posted to an apartment is lost when its thread ends
++ * before it takes the message, and the caller waited for ever (Visual C# 2008
++ * on Windows NT 3.1).  TRUE: nobody will run it any more. */
++static BOOL call_is_lost(const struct dispatch_params *params, HWND hwnd, DWORD tid)
++{
++    if (params->started || GetWindowThreadProcessId(hwnd, NULL) == tid) return FALSE;
++    return !params->started;                       /* (asked again: it may have begun in between) */
++}
++
+ struct message_state
+ {
+     RPC_BINDING_HANDLE binding_handle;
+@@ -1410,6 +1420,7 @@
+      * from DllMain */
+ 
+     message_state->params.msg = olemsg;
++    message_state->params.started = 0;
+     if (message_state->params.bypass_rpcrt)
+     {
+         TRACE("Calling apartment thread %#lx...\n", message_state->target_tid);
+@@ -1449,7 +1460,15 @@
+         if (WaitForSingleObject(message_state->params.handle, 0))
+         {
+             tlsdata->pending_call_count_client++;
+-            hr = CoWaitForMultipleHandles(0, INFINITE, 1, &message_state->params.handle, &index);
++            do
++            {
++                hr = CoWaitForMultipleHandles(0, message_state->params.bypass_rpcrt ? 500 : INFINITE, 1, &message_state->params.handle, &index);
++                if (hr == RPC_S_CALLPENDING && message_state->params.bypass_rpcrt && call_is_lost(&message_state->params, message_state->target_hwnd, message_state->target_tid))
++                {
++                    WARN("the thread %#lx of the called apartment is gone\n", message_state->target_tid);
++                    hr = RPC_E_SERVER_DIED_DNE;
++                }
++            } while (hr == RPC_S_CALLPENDING);
+             tlsdata->pending_call_count_client--;
+         }
+     }
+@@ -1879,6 +1898,7 @@
+     struct tlsdata *tlsdata;
+     struct apartment *apt;
+ 
++    InterlockedExchange(&params->started, 1);
+     if (FAILED(com_get_tlsdata(&tlsdata)))
+         return;
+ 
+@@ -2024,6 +2044,7 @@
+     params->hr = S_OK;
+     params->handle = NULL;
+     params->bypass_rpcrt = FALSE;
++    params->started = 0;
+ 
+     /* Note: this is the important difference between STAs and MTAs - we
+      * always execute RPCs to STAs in the thread that originally created the
+@@ -2035,7 +2056,17 @@
+         TRACE("Calling apartment thread %#lx...\n", apt->tid);
+ 
+         if (PostMessageW(apartment_getwindow(apt), DM_EXECUTERPC, 0, (LPARAM)params))
+-            WaitForSingleObject(params->handle, INFINITE);
++        {
++            HWND window = apartment_getwindow(apt);
++
++            while (WaitForSingleObject(params->handle, 500) == WAIT_TIMEOUT)
++            {
++                if (!call_is_lost(params, window, apt->tid)) continue;
++                WARN("the thread %#lx of the called apartment is gone\n", apt->tid);
++                params->hr = RPC_E_DISCONNECTED;
++                break;
++            }
++        }
+         else
+         {
+             ERR("PostMessage failed with error %lu\n", GetLastError());
