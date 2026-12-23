@@ -138,6 +138,8 @@ void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD fl
 void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags, const RECT *part);     /* part: only there something changed */
 int  rx_screen_bpp(void);
 DWORD rx_screen_fmt(void);                      /* the Direct3D format closest to the screen's */
+void rx_view(HWND w, int mw, int mh, const RECT *r);                  /* full screen: the mode played and where its picture is (NULL: all of the window) */
+void rx_view_point(int *x, int *y);
 void rx_cover(HWND w, int on);                  /* full screen: the window covers the screen (on) or goes back (off) */
 HDC  rx_dc_open(const RXIMG *im, HBITMAP *bm, void **bits);      /* a DC with the picture in it ... */
 void rx_dc_close(HDC dc, HBITMAP bm, void *bits, const RXIMG *im, int back);   /* ... and what was drawn back into it */

@@ -1,13 +1,19 @@
 --- a/advapi32/crypt.c
 +++ b/advapi32/crypt.c
-@@ -343,6 +343,54 @@
+@@ -343,6 +343,103 @@
   * RETURNS 
   *  TRUE on success, FALSE on failure.
   */
 +/* REXNET: Windows NT 3.x and the first Windows 95 have no CryptoAPI and so
 + * none of its registry entries.  They are made once, as Windows 2000 has
 + * them (programs list the providers); where that is not allowed the table
-+ * alone serves CryptAcquireContext. */
++ * alone serves CryptAcquireContext.
++ *
++ * A system with a CryptoAPI of its own is left alone, and only the table
++ * counts: its CryptAcquireContext would find entries whose provider it does
++ * not have or whose signature is missing.  (Windows 98 answered 8009001A for
++ * PROV_RSA_AES then, not "no such type".)  What an earlier REXNET wrote there
++ * is taken away. */
 +static const struct { DWORD type; const WCHAR *name; BOOL def; } rn_providers[] = {
 +	{ PROV_RSA_FULL, L"Microsoft Base Cryptographic Provider v1.0", FALSE },
 +	{ PROV_RSA_FULL, L"Microsoft Enhanced Cryptographic Provider v1.0", FALSE },
@@ -16,12 +22,55 @@
 +	{ PROV_RSA_AES, L"Microsoft Enhanced RSA and AES Cryptographic Provider", TRUE },
 +	{ PROV_RSA_AES, L"Microsoft Enhanced RSA and AES Cryptographic Provider (Prototype)", FALSE },
 +};
++static LONG rn_del_key(const WCHAR *path)            /* (Windows 9x has RegDeleteKeyA alone) */
++{
++	char a[300];
++	WideCharToMultiByte(CP_ACP, 0, path, -1, a, sizeof(a), NULL, NULL); a[sizeof(a) - 1] = 0;
++	return RegDeleteKeyA(HKEY_LOCAL_MACHINE, a);
++}
++/* a provider's entry: 0 none, 1 made here (no signature, the bare file name), 2 the system's or another maker's */
++static int rn_entry(const WCHAR *path)
++{
++	HKEY key; WCHAR img[MAX_PATH]; DWORD n = sizeof(img) - sizeof(WCHAR), t = 0; int r = 2;
++	if (RegOpenKeyW(HKEY_LOCAL_MACHINE, path, &key)) return 0;
++	memset(img, 0, sizeof(img));
++	if (RegQueryValueExW(key, L"Signature", NULL, NULL, NULL, NULL) && RegQueryValueExW(key, L"SigInFile", NULL, NULL, NULL, NULL) &&
++	    !RegQueryValueExW(key, L"Image Path", NULL, &t, (BYTE *)img, &n) && t == REG_SZ && !lstrcmpiW(img, L"rsaenh.dll")) r = 1;
++	RegCloseKey(key);
++	return r;
++}
++static BOOL rn_foreign;                               /* the system has providers of its own */
 +static void rn_crypto_registry(void)
 +{
-+	static LONG done; HKEY key; unsigned i;
++	static LONG done; HKEY key; unsigned i; DWORD n; WCHAR name[200]; PWSTR kn;
 +	if (InterlockedExchange(&done, 1)) return;
++	if (!RegOpenKeyW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Cryptography\\Defaults\\Provider", &key)) {
++		for (i = 0; !rn_foreign && !RegEnumKeyW(key, i, name, ARRAY_SIZE(name)); i++) {
++			if (!(kn = CRYPT_GetProvKeyName(name))) break;
++			if (rn_entry(kn) == 2) rn_foreign = TRUE;
++			CRYPT_Free(kn);
++		}
++		RegCloseKey(key);
++	}
++	if (rn_foreign) {
++		for (i = 0; i < ARRAY_SIZE(rn_providers); i++) {
++			int e;
++			if (!(kn = CRYPT_GetProvKeyName(rn_providers[i].name))) return;
++			if ((e = rn_entry(kn)) == 1 && !rn_del_key(kn)) e = 0;
++			CRYPT_Free(kn);
++			if (e || !rn_providers[i].def || !(kn = CRYPT_GetTypeKeyName(rn_providers[i].type, FALSE))) continue;
++			name[0] = 0; n = sizeof(name) - sizeof(WCHAR);
++			if (!RegOpenKeyW(HKEY_LOCAL_MACHINE, kn, &key)) {
++				if (RegQueryValueExW(key, L"Name", NULL, NULL, (BYTE *)name, &n)) name[0] = 0;
++				RegCloseKey(key);
++				if (!lstrcmpiW(name, rn_providers[i].name)) rn_del_key(kn);
++			}
++			CRYPT_Free(kn);
++		}
++		return;
++	}
 +	for (i = 0; i < ARRAY_SIZE(rn_providers); i++) {
-+		PWSTR kn = CRYPT_GetProvKeyName(rn_providers[i].name);
++		kn = CRYPT_GetProvKeyName(rn_providers[i].name);
 +		if (kn && RegOpenKeyW(HKEY_LOCAL_MACHINE, kn, &key)) {
 +			if (RegCreateKeyW(HKEY_LOCAL_MACHINE, kn, &key)) { CRYPT_Free(kn); return; }
 +			RegSetValueExW(key, L"Image Path", 0, REG_SZ, (const BYTE *)L"rsaenh.dll", 11 * sizeof(WCHAR));
@@ -55,7 +104,7 @@
  BOOL WINAPI CryptAcquireContextW (HCRYPTPROV *phProv, LPCWSTR pszContainer,
  		LPCWSTR pszProvider, DWORD dwProvType, DWORD dwFlags)
  {
-@@ -370,6 +418,7 @@
+@@ -370,12 +467,17 @@
  
  	/* Make sure the MachineGuid value exists */
  	CRYPT_CreateMachineGuid();
@@ -63,7 +112,17 @@
  
  	if (!pszProvider || !*pszProvider)
  	{
-@@ -391,6 +440,11 @@
+ 		/* No CSP name specified so try the user default CSP first
+ 		 * then try the machine default CSP
+ 		 */
++		if (rn_foreign && rn_default_provider(dwProvType) && (provname = CRYPT_Alloc((lstrlenW(rn_default_provider(dwProvType)) + 1) * sizeof(WCHAR)))) {
++			lstrcpyW(provname, rn_default_provider(dwProvType));
++			goto have_name;
++		}
+ 		if ( !(keyname = CRYPT_GetTypeKeyName(dwProvType, TRUE)) ) {
+ 			TRACE("No provider registered for crypto provider type %ld.\n", dwProvType);
+ 			SetLastError(NTE_PROV_TYPE_NOT_DEF);
+@@ -391,6 +493,11 @@
  				goto error;
  			}
  			if (RegOpenKeyW(HKEY_LOCAL_MACHINE, keyname, &key)) {
@@ -75,13 +134,14 @@
  				TRACE("Did not find registry entry of crypto provider for %s.\n", debugstr_w(keyname));
  				CRYPT_Free(keyname);
  				RegCloseKey(key);
-@@ -431,9 +485,15 @@
+@@ -431,9 +538,15 @@
  		lstrcpyW(provname, pszProvider);
  	}
  
 +have_name:
  	keyname = CRYPT_GetProvKeyName(provname);
- 	r = RegOpenKeyW(HKEY_LOCAL_MACHINE, keyname, &key);
+-	r = RegOpenKeyW(HKEY_LOCAL_MACHINE, keyname, &key);
++	r = rn_foreign && rn_is_provider(provname, dwProvType) ? ERROR_FILE_NOT_FOUND : RegOpenKeyW(HKEY_LOCAL_MACHINE, keyname, &key);
  	CRYPT_Free(keyname);
 +	if (r != ERROR_SUCCESS && rn_is_provider(provname, dwProvType) && (imagepath = CRYPT_Alloc(11 * sizeof(WCHAR))))
 +	{
@@ -91,7 +151,7 @@
  	if (r != ERROR_SUCCESS)
  	{
  		SetLastError(NTE_KEYSET_NOT_DEF);
-@@ -487,6 +547,7 @@
+@@ -487,6 +600,7 @@
  		/* ExpandEnvironmentStrings will call SetLastError */
  		goto error;
  	}
@@ -99,7 +159,7 @@
  	pProv = CRYPT_LoadProvider(imagepath);
  	if (!pProv) {
  		/* CRYPT_LoadProvider calls SetLastError */
-@@ -1106,6 +1167,7 @@
+@@ -1106,6 +1220,7 @@
  	HKEY hKey;
  	BOOL ret;
  
@@ -107,7 +167,7 @@
  	TRACE("(%ld, %p, %ld, %p, %p, %p)\n", dwIndex, pdwReserved, dwFlags,
  			pdwProvType, pszProvName, pcbProvName);
  
-@@ -1247,6 +1309,7 @@
+@@ -1247,6 +1362,7 @@
  	PWSTR keyname, ch;
  	DWORD result;
  
@@ -115,7 +175,7 @@
  	TRACE("(%ld, %p, %08lx, %p, %p, %p)\n", dwIndex, pdwReserved,
  		dwFlags, pdwProvType, pszTypeName, pcbTypeName);
  
-@@ -1466,6 +1529,7 @@
+@@ -1466,6 +1582,7 @@
  	PWSTR keyname;
  	DWORD result;
  

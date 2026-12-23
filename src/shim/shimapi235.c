@@ -264,9 +264,12 @@ REXAPI UINT WINAPI rex_GetRawInputDeviceInfoA(HANDLE h, UINT cmd, LPVOID d, PUIN
 /* A cursor caught in a room too small to move in (SDL catches it in one single
  * point): with a mouse registered the room is made wide enough for the way of
  * the mouse to show, 200 points; the program is told what it asked for. */
+int rexsh_knows_planes(const void *ra);                         /* shimapi261.c: REX's own DLLs count in the screen's points */
+int rexsh_view_out(POINT *p); int rexsh_view_rect(RECT *r);       /* shimapi401.c: a point, a room of the full-screen mode REXDX plays, as the screen's */
 REXAPI BOOL WINAPI rex_ClipCursor(const RECT *r)
 {
-    RECT q; int on;
+    const void *ra = ((void *const *)&r)[-1]; RECT q, vr; int on;
+    if (r && !rexsh_knows_planes(ra)) { vr = *r; if (rexsh_view_rect(&vr)) r = &vr; }
     lock235(); on = reg235(2) != NULL; unlock235();
     g_clipped = r != NULL; if (r) g_clip = *r; g_wide = 0;
     if (r && on && !rexl_proc("USER32.DLL", "RegisterRawInputDevices") && (r->right - r->left < 100 || r->bottom - r->top < 100)) {
@@ -278,5 +281,5 @@ REXAPI BOOL WINAPI rex_ClipCursor(const RECT *r)
     return ClipCursor(r);
 }
 /* a cursor the program puts somewhere is no movement of the mouse */
-REXAPI BOOL WINAPI rex_SetCursorPos(int x, int y) { BOOL r = SetCursorPos(x, y); if (r && g_nreg) { POINT p; if (GetCursorPos(&p)) g_last = p; } return r; }
+REXAPI BOOL WINAPI rex_SetCursorPos(int x, int y) { const void *ra = ((void *const *)&x)[-1]; BOOL r; POINT v; v.x = x; v.y = y; if (!rexsh_knows_planes(ra) && rexsh_view_out(&v)) { x = v.x; y = v.y; } r = SetCursorPos(x, y); if (r && g_nreg) { POINT p; if (GetCursorPos(&p)) g_last = p; } return r; }
 REXAPI BOOL WINAPI rex_GetClipCursor(LPRECT r) { if (g_wide && r) { *r = g_clip; return TRUE; } return GetClipCursor(r); }

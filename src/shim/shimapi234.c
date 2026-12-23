@@ -202,25 +202,44 @@ static SG234 *mine234(void)
 }
 void rexsh_stack_thread(void)                                                         /* DllMain: a thread ends */
 {
-    SG234 **p, *s; DWORD me = GetCurrentThreadId();
+    SG234 **p, *s; BYTE **at; DWORD me = GetCurrentThreadId();
     if (!g_sg234) return;
     EnterCriticalSection(&g_cs234);
-    for (p = &g_sg234; (s = *p) != NULL; p = &s->next) if (s->tid == me) { *p = s->next; *(BYTE **)(teb234() + s->at) = s->base; HeapFree(GetProcessHeap(), 0, s); break; }
+    for (p = &g_sg234; (s = *p) != NULL; p = &s->next) if (s->tid == me) { *p = s->next; at = (BYTE **)(teb234() + s->at); if (*at > s->base && *at < (BYTE *)&p && (BYTE *)&p - s->base < *(BYTE **)(teb234() + 4) - s->base) *at = s->base; HeapFree(GetProcessHeap(), 0, s); break; }
+    LeaveCriticalSection(&g_cs234);
+}
+static void rexsh_stack_forget(void)
+{
+    SG234 **p, *s; DWORD me = GetCurrentThreadId();
+    EnterCriticalSection(&g_cs234);
+    for (p = &g_sg234; (s = *p) != NULL; p = &s->next) if (s->tid == me) { *p = s->next; HeapFree(GetProcessHeap(), 0, s); break; }
     LeaveCriticalSection(&g_cs234);
 }
 static BOOL keep234(PULONG sz)
 {
-    MEMORY_BASIC_INFORMATION mi; SYSTEM_INFO si; SG234 *s = mine234(); BYTE *teb = teb234(), *limit; DWORD want, i, at = 0, hits = 0, was = s ? s->kept : 0;
+    MEMORY_BASIC_INFORMATION mi; SYSTEM_INFO si; SG234 *s = mine234(); BYTE *teb = teb234(), *limit; DWORD want, i, at = 0, hits = 0, was, have;
     if (!sz) return no234(ERROR_INVALID_PARAMETER);
+    if (!VirtualQuery(&mi, &mi, sizeof mi)) return FALSE;
+    if (s && s->base != (BYTE *)mi.AllocationBase) { rexsh_stack_forget(); s = NULL; }    /* of a thread that was ended from outside: its number is used again */
+    was = s ? s->kept : 0;
     want = *sz; *sz = was; if (!want || want <= was) return TRUE;                     /* a question; it is never made smaller */
     if (nine234()) return no234(ERROR_CALL_NOT_IMPLEMENTED);
-    GetSystemInfo(&si); if (!VirtualQuery(&mi, &mi, sizeof mi)) return FALSE;
+    GetSystemInfo(&si);
     want = (want + si.dwPageSize - 1) & ~(si.dwPageSize - 1); limit = *(BYTE **)(teb + 8);                                    /* NT_TIB.StackLimit */
     if (!s) {
         for (i = 0x20; i < 0x1000; i += 4) if (*(PVOID *)(teb + i) == mi.AllocationBase) { hits++; at = i; }
         if (hits != 1) return no234(ERROR_CALL_NOT_IMPLEMENTED);                       /* a system that keeps it elsewhere */
     }
-    if ((DWORD)(limit - (BYTE *)mi.AllocationBase) < want + 4 * si.dwPageSize) return no234(ERROR_INVALID_PARAMETER);           /* more than this stack still has */
+    have = (DWORD)(limit - (BYTE *)mi.AllocationBase);
+    if (have < want + 3 * si.dwPageSize) {
+        /* A stack that was given its memory from the start has its guard page at the lower end already: the kernel raises
+         * the exception there, and what lies between is the handler's.  (.NET 4's finalizer thread, made with a stack of
+         * 1 MB, all of it committed on Windows NT 3.1: told "no" it never ran, and NGEN waited for it for ever.) */
+        if (have < want + si.dwPageSize) return no234(ERROR_INVALID_PARAMETER);                                                 /* more than this stack still has */
+        if (have > 2 * si.dwPageSize && !VirtualAlloc((BYTE *)mi.AllocationBase + si.dwPageSize, have - 2 * si.dwPageSize, MEM_COMMIT, PAGE_READWRITE)) return FALSE;
+        if (s) s->kept = want;
+        return TRUE;
+    }
     if (!VirtualAlloc((BYTE *)mi.AllocationBase + si.dwPageSize, want + si.dwPageSize, MEM_COMMIT, PAGE_READWRITE)) return FALSE;
     if (!s) {
         s = (SG234 *)HeapAlloc(GetProcessHeap(), 0, sizeof *s); if (!s) return no234(ERROR_NOT_ENOUGH_MEMORY);

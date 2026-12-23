@@ -12,6 +12,11 @@
  * PROCESS_ALL_ACCESS and THREAD_ALL_ACCESS of today's headers (1FFFFFh).
  * Every browser asks that way for the processes around it.  The older right
  * that contains the new one is asked for instead.
+ *
+ * Windows 95, 98 and ME: a registry key is no object of the kernel there, and
+ * DuplicateHandle answers "invalid handle" (measured on 98; Wine's and with it
+ * many programs' certificate stores copy their key so).  RegOpenKeyEx without
+ * a name gives the key once more, to be closed on its own.
  */
 #include <windows.h>
 #include <string.h>
@@ -118,6 +123,14 @@ DWORD rexsh_duprights222(HANDLE sp, HANDLE h, DWORD acc, DWORD opt)
 }
 REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE th, DWORD access, BOOL inh, DWORD opt)
 {
+    if (GetVersion() & 0x80000000UL) {
+        HKEY k = NULL; DWORD e = GetLastError();
+        if ((DuplicateHandle)(sp, sh, tp, th, access, inh, opt)) return TRUE;
+        if (GetLastError() != ERROR_INVALID_HANDLE || (DWORD)(ULONG_PTR)sh < 0x80000000UL || (DWORD)(ULONG_PTR)sh >= 0xFFFF0000UL || sp != tp || sp != GetCurrentProcess() || !th) return FALSE;
+        if (RegOpenKeyExA((HKEY)sh, NULL, 0, KEY_READ, &k) != ERROR_SUCCESS) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+        if (opt & DUPLICATE_CLOSE_SOURCE) RegCloseKey((HKEY)sh);
+        *th = (HANDLE)k; SetLastError(e); return TRUE;
+    }
     return (DuplicateHandle)(sp, sh, tp, th, rexsh_duprights222(sp, sh, access, opt), inh, opt);
 }
 /* a process that waits for itself as its debugger stands still for ever: refused, as later systems do */

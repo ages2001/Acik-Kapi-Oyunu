@@ -269,6 +269,8 @@ static const char *local_ex(const char *dll)
     if (lstrlenA(dll) >= 64) return NULL;
     i = local_file(dll, f) != NULL;
     if (!i && own && g_nrset) i = rsrc_file(own, f);        /* its copy is only made after this file: what the one in ROSRT\ has */
+    if (!i) { char sy[16], as[16], sd[MAX_PATH]; if (GetSystemDirectoryA(sd, MAX_PATH) && sys83(dll, sy, as)) { rex_path_join(sd, sy, f, MAX_PATH); i = GetFileAttributesA(f) != 0xFFFFFFFFUL; } }
+                                                            /* the system folder's with a long name (.NET 4's MSVCR100_CLR0400.dll): its own functions, REXSHIM's of the same names are other ones */
     if (g_nlx >= G_LX_MAX) return NULL;
     rex_strlcpy(g_lx[g_nlx].name, dll, 64);
     g_lx[g_nlx].ex = i ? rexpe_export_names(f) : NULL;      /* (a DLL that is not there too: every function imported from it asks again) */
@@ -2905,6 +2907,23 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* Which DirectX is there?  Set-up programs read it from HKLM\Software\Microsoft\DirectX (or ask DxDiag's
+         * provider, DXDIAGN.DLL).  A system that has none gets RetroExtender's (REXDX.DLL: up to 9.0c); marked, so that
+         * REXUNINS takes it back out. */
+        HKEY k, r; DWORD cb = 0, ty = 0, disp; char dx[MAX_PATH]; static const char ver[] = "4.09.00.0904"; static const BYTE inst[8] = { 0, 0, 0, 9, 0, 0, 0, 0 };
+        rex_path_join(instdir, "REXDX.DLL", dx, MAX_PATH);
+        if (GetFileAttributesA(dx) != 0xFFFFFFFFUL && RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\DirectX", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "Version", NULL, &ty, NULL, &cb) != ERROR_SUCCESS && RegSetValueExA(k, "Version", 0, REG_SZ, (const BYTE *)ver, sizeof ver) == ERROR_SUCCESS) {
+                RegSetValueExA(k, "InstalledVersion", 0, REG_BINARY, inst, sizeof inst);
+                if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, NULL, 0, KEY_WRITE, NULL, &r, &disp) == ERROR_SUCCESS) {
+                    DWORD one = 1;
+                    RegSetValueExA(r, "MadeDirectXVersion", 0, REG_DWORD, (const BYTE *)&one, sizeof one); RegCloseKey(r);
+                }
+            }
+            RegCloseKey(k);
+        }
+    }
+
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -3186,7 +3205,8 @@ launch:
     /* environment + launch */
     SetEnvironmentVariableA("REX_PROFILE", profile);
     if (args && *args) wsprintfA(cmd, "\"%s\" %s", inplace == 2 ? target : twin, args);
-    else               wsprintfA(cmd, "\"%s\"", inplace == 2 ? target : twin);
+    else               wsprintfA(cmd, "\"%s\" ", inplace == 2 ? target : twin);     /* the blank: as Explorer starts a program ("%1" %*). PopCap's trial games look
+                                                                                    * for it behind the name, and passed the quotation mark on without it */
 
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     ZeroMemory(&pi, sizeof pi);

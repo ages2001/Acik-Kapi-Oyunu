@@ -225,6 +225,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                         RegCloseKey(cv);
                     }
                     RegDeleteValueA(k, "MadeProgramFilesDir");
+                    made = 0; mc = sizeof made;                      /* and the DirectX version */
+                    if (RegQueryValueExA(k, "MadeDirectXVersion", NULL, NULL, (BYTE *)&made, &mc) == ERROR_SUCCESS && made &&
+                        RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\DirectX", 0, KEY_WRITE, &cv) == ERROR_SUCCESS) {
+                        RegDeleteValueA(cv, "Version"); RegDeleteValueA(cv, "InstalledVersion"); RegCloseKey(cv);
+                    }
+                    RegDeleteValueA(k, "MadeDirectXVersion");
                     break;
                 }
             RegCloseKey(k);
