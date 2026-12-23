@@ -739,24 +739,30 @@ WO *xa_args(const char *cls, void *source) { WO *a = wo_new(cls); if (a) { a->ba
 static void *me(XE *e) { return e->o->outer ? (void *)e->o->outer : wo_def(e->o); }
 int xa_route(XE *e, const char *ev, WO *args)
 {
-    char b[80]; int h = 0;
-    wsprintfA(b, "*all.%.60s", ev);
-    while (e) {
-        XE *up = e->up; WO *o = e->o; wo_ref(o); h = wrt_get_i(args, "Handled", 0);
-        if (!h) wrt_fire(o, ev, me(e), wo_def(args));
-        if (o->e) wrt_fire(o, b, me(e), wo_def(args));        /* (AddHandler with "handled events too") */
-        wo_rel(o); e = up;
+    char b[80]; WO *r[200]; int n = 0, i;                    /* (who is on the way is settled before the first is told: a handler may take the page apart) */
+    wsprintfA(b, "*all.%.60s", ev); for (; e && n < 200; e = e->up) if (e->o->e) { r[n++] = e->o; wo_ref(e->o); }
+    for (i = 0; i < n; i++) {
+        WO *o = r[i]; void *m = o->outer ? (void *)o->outer : wo_def(o); if (!wrt_get_i(args, "Handled", 0)) wrt_fire(o, ev, m, wo_def(args));
+        if (o->e) wrt_fire(o, b, m, wo_def(args));           /* (AddHandler with "handled events too") */
+        wo_rel(o);
     }
     return wrt_get_i(args, "Handled", 0);
+}
+static IUnknown *handler_of(const char *ev, IUnknown *h)     /* a delegate comes as an object: in a box of ours, of the program's runtime, or as it is; a reference */
+{
+    void *d = NULL, *p = NULL; WO *bx = wo_of(h); const MIF *i; char n[120]; if (bx && (d = wrt_get_o(bx, "Value")) != NULL) { ADDREF(d); return (IUnknown *)d; }
+    if (!strncmp(ev, "Pointer", 7)) lstrcpyA(n, WUX "Input.PointerEventHandler"); else if (!strncmp(ev, "Key", 3)) lstrcpyA(n, WUX "Input.KeyEventHandler"); else if (!strncmp(ev, "PreviewKey", 10)) lstrcpyA(n, WUX "Input.KeyEventHandler"); else if (!strncmp(ev, "Drag", 4) || !strcmp(ev, "Drop")) lstrcpyA(n, WUX "DragEventHandler");
+    else if (strstr(ev, "Tapped") || !strcmp(ev, "Holding") || !strncmp(ev, "Manip", 5) || !strncmp(ev, "Char", 4)) wsprintfA(n, WUX "Input.%.60sEventHandler", ev); else lstrcpyA(n, WUX "RoutedEventHandler");
+    if ((i = wm_gen("Windows.Foundation.IReference`1", n)) != NULL && SUCCEEDED(QI(h, &i->iid, &p)) && p) { if (FAILED(((HRESULT (WINAPI *)(void *, void **))VT(p)[6])(p, &d))) d = NULL; RELEASE(p); if (d) return (IUnknown *)d; } else if (!i) wrt_once("no box is known for", n);
+    ADDREF(h); return h;
 }
 static HRESULT WINAPI ue_addh(WF *t, void *ev, IUnknown *h, BYTE too)
 {
     WO *r = wo_of(ev); char b[80]; LONGLONG k; if (!r || !r->d || !h) return E_INVALIDARG;
-    wsprintfA(b, too ? "*all.%.60s" : "%.60s", (const char *)r->d);
-    { void *d = NULL; WO *bx = wo_of(h); if (bx && (d = wrt_get_o(bx, "Value")) != NULL) h = (IUnknown *)d; }        /* (a delegate comes as an object) */
-    k = wrt_listen(t->o, keep(b), h); (void)k; return S_OK;
+    wsprintfA(b, too ? "*all.%.60s" : "%.60s", (const char *)r->d); h = handler_of((const char *)r->d, h);
+    k = wrt_listen(t->o, keep(b), h); (void)k; RELEASE(h); return S_OK;
 }
-static HRESULT WINAPI ue_delh(WF *t, void *ev, IUnknown *h) { WO *r = wo_of(ev); WE *e; LONGLONG k = 0; const char *key = NULL; if (!r || !r->d) return E_INVALIDARG; wrt_lock(); for (e = t->o->e; e; e = e->next) if (e->h == h) { k = e->id; key = e->key; break; } wrt_unlock(); if (key) wrt_unlisten(t->o, key, k); return S_OK; }
+static HRESULT WINAPI ue_delh(WF *t, void *ev, IUnknown *h) { WO *r = wo_of(ev); WE *e; LONGLONG k = 0; const char *key = NULL; if (!r || !r->d || !h) return E_INVALIDARG; h = handler_of((const char *)r->d, h); wrt_lock(); for (e = t->o->e; e; e = e->next) if (e->h == h) { k = e->id; key = e->key; break; } wrt_unlock(); if (key) wrt_unlisten(t->o, key, k); RELEASE(h); return S_OK; }
 
 /* ---- windows --------------------------------------------------------------------------------------------------------- */
 XW *xw_list;
@@ -908,7 +914,8 @@ static HRESULT WINAPI fe_parent(WF *t, void **out) { XE *e = xe_of(t->o); if (!o
 static HRESULT WINAPI fe_uri(WF *t, void **out) { HS h; (void)t; if (!out) return E_POINTER; h = hs_a("ms-appx:///"); *out = NULL; { WO *u = wrt_uri(h); hs_del(h); return u ? wo_out(u, out) : E_FAIL; } }
 static HRESULT WINAPI fe_ctx(WF *t, void **out) { XE *e = xe_of(t->o); void *p = NULL; if (!out) return E_POINTER; for (; e && !p; e = e->up) p = wrt_get_o(e->o, "DataContext"); if (!e && !p) p = wrt_get_o(t->o, "DataContext"); if ((*out = p) != NULL) ADDREF(p); return S_OK; }
 static const WM M_FE[] = { { "FindName", (void *)fe_name }, { "get_ActualWidth", (void *)fe_aw }, { "get_ActualHeight", (void *)fe_ah }, { "get_Parent", (void *)fe_parent }, { "get_BaseUri", (void *)fe_uri }, { "get_DataContext", (void *)fe_ctx }, { NULL, NULL } };
-static HRESULT WINAPI fo_meas(WF *t, float w, float h, FSIZE *out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; out->w = out->h = 0; if (!e) return S_OK; e->tab = 1; xe_measure(e, w, h); e->tab = 0; out->w = e->uw; out->h = e->uh; return S_OK; }          /* (tab: from inside the program's own method: not to it again) */
+#define ROOM(x) if (x > 1e29f) x = 1e30f                      /* "as much as it wants": infinite for programs, INF in wrtxlay.c */
+static HRESULT WINAPI fo_meas(WF *t, float w, float h, FSIZE *out) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (!out) return E_POINTER; out->w = out->h = 0; if (!e) return S_OK; e->tab = 1; xe_measure(e, w, h); e->tab = 0; out->w = e->uw; out->h = e->uh; return S_OK; }          /* (tab: from inside the program's own method: not to it again) */
 static HRESULT WINAPI fo_arr(WF *t, float w, float h, FSIZE *out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; out->w = w; out->h = h; if (e) { e->tab = 1; xe_arrange(e, 0, 0, w, h); e->tab = 0; } return S_OK; }
 static HRESULT WINAPI fo_tmpl(WF *t) { (void)t; return S_OK; }
 static const WM M_FO[] = { { "MeasureOverride", (void *)fo_meas }, { "ArrangeOverride", (void *)fo_arr }, { "OnApplyTemplate", (void *)fo_tmpl }, { NULL, NULL } };
@@ -917,18 +924,21 @@ int xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh)
     void *p; FSIZE s; HRESULT hr; if (!e->o->outer || e->tab) return 0;
     if (!e->nx && e->type != ET_PANEL && e->type != ET_ELEMENT) return 0;             /* only a panel, an icon, or a class known to have some: asking costs time */
     if (FAILED(QI(e->o->outer, wrt_iid(WUX "IFrameworkElementOverrides"), &p)) || !p) return 0;
+    if (w > 1e29f) w = (float)g_inf; if (h > 1e29f) h = (float)g_inf;
     hr = ((HRESULT (WINAPI *)(void *, float, float, void *))VT(p)[arrange ? 7 : 6])(p, w, h, &s); RELEASE(p); if (FAILED(hr)) return 0;
     *rw = s.w; *rh = s.h; return 1;
 }
 static HRESULT WINAPI ue_want(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->dw : 0; s->h = e ? e->dh : 0; return S_OK; }
 static HRESULT WINAPI ue_size(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->w : 0; s->h = e ? e->h : 0; return S_OK; }
-static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); if (e) xe_measure(e, w, h); return S_OK; }
+static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (e) xe_measure(e, w, h); return S_OK; }
 static HRESULT WINAPI ue_arr(WF *t, FRECT r) { XE *e = xe_of(t->o); if (e) xe_arrange(e, r.x, r.y, r.w, r.h); return S_OK; }
 static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || w->busy != 1) xe_dirty(e); return S_OK; }       /* (while everything is measured: it will be arranged in any case) */
 static HRESULT WINAPI ue_inval(WF *t) { xe_dirty(xe_of(t->o)); return S_OK; }
 static HRESULT WINAPI ue_update(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (w && w->dirty) { xw_layout(w); redraw(w); } return S_OK; }
 static HRESULT WINAPI ue_capt(WF *t, void *p, BYTE *ok) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; (void)p; if (!ok) return E_POINTER; *ok = 0; if (w) { w->hold = e; SetCapture(w->v->h); *ok = 1; } return S_OK; }
-static void drop(XW *w, XE *e) { if (w && w->hold == e) { WO *a = xa_args(WUX "Input.PointerRoutedEventArgs", me(e)); w->hold = NULL; if (GetCapture() == w->v->h && !(w->v->keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) ReleaseCapture(); if (a) { xa_route(e, "PointerCaptureLost", a); wo_rel(a); } } }
+static WO *g_core;                                           /* what the last thing the pointer did looked like: an event without one of its own takes it from there */
+static WO *point_args(XW *w, XE *e, WO *core, const char *cls);
+static void drop(XW *w, XE *e) { if (w && w->hold == e) { WO *a = g_core ? point_args(w, e, g_core, WUX "Input.PointerRoutedEventArgs") : xa_args(WUX "Input.PointerRoutedEventArgs", me(e)); w->hold = NULL; if (GetCapture() == w->v->h && !(w->v->keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) ReleaseCapture(); if (a) { xa_route(e, "PointerCaptureLost", a); wo_rel(a); } } }
 static HRESULT WINAPI ue_rel(WF *t, void *p) { XE *e = xe_of(t->o); (void)p; if (e) drop(xe_win(e), e); return S_OK; }
 static HRESULT WINAPI ue_rels(WF *t) { return ue_rel(t, NULL); }
 static HRESULT WINAPI ue_trans(WF *t, void *to, void **out)
@@ -1081,7 +1091,7 @@ static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, 
 static int pointer(XW *w, const char *ev, WO *core)
 {
     WO *p = wo_of(wrt_get_o(core, "CurrentPoint")), *q, *a; FPOINT f; XE *e, *b; int h = 0, kind; static XE *pressed; static int pk;
-    if (!p || !w->root) return 0;
+    if (!p || !w->root) return 0; if (g_core != core) { wo_ref(core); if (g_core) wo_rel(g_core); g_core = core; }
     wrt_get(p, "Position", &f, 8); q = wo_of(wrt_get_o(p, "Properties")); kind = q ? wrt_get_i(q, "PointerUpdateKind", 0) : 0;
     if (!strcmp(ev, "PointerPressed")) g_bykey = 0;
     e = w->hold ? w->hold : xw_hit(w, f.x, f.y);

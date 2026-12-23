@@ -324,6 +324,7 @@ def main():
             if g in T: X.see(('gen', g, ('string', el))); X.see(('gen', g, ('System.Guid', el))) if el == 'object' else 0
     for n in sorted(T):                                      # values of XAML's own types in a box: IReference<Visibility>, IReference<Thickness>
         if n.startswith('Windows.UI.') and T[n]['kind'] in ('enum', 'struct'): X.see(('gen', F + 'IReference`1', (n,)))
+        if n.startswith('Windows.UI.Xaml.') and T[n]['kind'] not in ('enum', 'struct') and n.endswith('EventHandler') and '`' not in n: X.see(('gen', F + 'IReference`1', (n,)))      # UIElement.AddHandler gets its delegate in a box
     names = bytearray(b'\0'); at = {}
     def nm(s):
         if s not in at: at[s] = len(names); names.extend(s.encode() + b'\0')
