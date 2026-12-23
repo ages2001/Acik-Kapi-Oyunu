@@ -334,46 +334,65 @@ REXAPI void *__cdecl rex_nt_bsearch(const void *key, const void *base, size_t n,
     }
     return NULL;
 }
-/* a small vsnprintf: %d %i %u %x %X %c %s %S %ls %p %%, width, '0', '-', 'l'/'h' */
-static int fmt12(char *out, size_t cap, WCHAR *wout, const char *f, const WCHAR *wf, va_list ap)
+/* a small vsnprintf: %d %i %u %o %x %X %c %s %S %ls %p %%, width, '0', '-', '+', ' ', '#', 'l'/'h'/'I64'/'ll' */
+static int fmt12x(char *out, size_t cap, WCHAR *wout, const char *f, const WCHAR *wf, va_list ap, int full)      /* full: up to cap letters, then no zero (_vsnprintf) */
 {
-    size_t n = 0;
-#define PUT(ch) do { if (n + 1 < cap) { if (wout) wout[n] = (WCHAR)(ch); else out[n] = (char)(ch); } n++; } while (0)
+    size_t n = 0, room = full || !cap ? cap : cap - 1;
+#define PUT(ch) do { unsigned l_ = (unsigned)(ch); if (n < room) { if (wout) wout[n] = (WCHAR)l_; else out[n] = (char)l_; } n++; } while (0)
     for (;;) {
         unsigned c = wf ? *wf : (unsigned char)*f;
-        int width = 0, zero = 0, left = 0, isw = 0, prec = -1;
-        char num[24]; int nl = 0;
+        int width = 0, zero = 0, left = 0, isw = 0, prec = -1, big = 0, plus = 0, alt = 0, sho = 0;
+        char num[72]; int nl = 0;
         if (!c) break;
         if (wf) wf++; else f++;
         if (c != '%') { PUT(c); continue; }
 #define NX() (wf ? *wf : (unsigned char)*f)
 #define ADV() (wf ? (void)wf++ : (void)f++)
-        if (NX() == '-') { left = 1; ADV(); }
-        if (NX() == '0') { zero = 1; ADV(); }
-        if (NX() == '*') { width = va_arg(ap, int); ADV(); }
+        for (;; ADV()) { if (NX() == '-') left = 1; else if (NX() == '0') zero = 1; else if (NX() == '+') plus = '+'; else if (NX() == ' ') { if (!plus) plus = ' '; } else if (NX() == '#') alt = 1; else break; }
+        if (NX() == '*') { width = va_arg(ap, int); if (width < 0) { left = 1; width = -width; } ADV(); }
         while (NX() >= '0' && NX() <= '9') { width = width * 10 + (int)(NX() - '0'); ADV(); }
-        if (NX() == '.') { ADV(); prec = 0; while (NX() >= '0' && NX() <= '9') { prec = prec * 10 + (int)(NX() - '0'); ADV(); } }
-        while (NX() == 'l' || NX() == 'h' || NX() == 'I' || NX() == 'w') { if (NX() == 'l' || NX() == 'w') isw = 1; ADV(); }
-        c = NX(); ADV();
-        if (c == 'd' || c == 'i' || c == 'u' || c == 'x' || c == 'X' || c == 'p') {
-            unsigned long v; int neg = 0, b = (c == 'x' || c == 'X' || c == 'p') ? 16 : 10;
-            if (c == 'd' || c == 'i') { long s = va_arg(ap, long); if (s < 0) { neg = 1; v = (unsigned long)-s; } else v = (unsigned long)s; }
-            else v = va_arg(ap, unsigned long);
-            if (c == 'p') { width = 8; zero = 1; }
-            do { int d = (int)(v % b); num[nl++] = (char)(d < 10 ? '0' + d : (c == 'x' ? 'a' : 'A') + d - 10); v /= b; } while (v);
-            if (neg) num[nl++] = '-';
-            { int L = nl;
-              if (!left) while (width-- > L) PUT(zero ? '0' : ' ');
+        if (NX() == '.') { ADV(); prec = 0; if (NX() == '*') { prec = va_arg(ap, int); ADV(); } while (NX() >= '0' && NX() <= '9') { prec = prec * 10 + (int)(NX() - '0'); ADV(); } }
+        while (NX() == 'l' || NX() == 'h' || NX() == 'I' || NX() == 'w') {
+            if (NX() == 'l' && isw) big = 1;                                          /* ll */
+            if (NX() == 'I') {
+                ADV();
+                if (NX() == '6' && (wf ? wf[1] : (WCHAR)(unsigned char)f[1]) == '4') { ADV(); ADV(); big = 1; }
+                else if (NX() == '3' && (wf ? wf[1] : (WCHAR)(unsigned char)f[1]) == '2') { ADV(); ADV(); }
+                else if (sizeof(void *) == 8) big = 1;
+                continue;
+            }
+            if (NX() == 'l' || NX() == 'w') isw = 1; else sho = 1;
+            ADV();
+        }
+        c = NX(); if (!c) break;
+        ADV();
+        if (c == 'd' || c == 'i' || c == 'u' || c == 'o' || c == 'x' || c == 'X' || c == 'p') {
+            unsigned __int64 v; int sg = 0; unsigned b = (c == 'x' || c == 'X' || c == 'p') ? 16 : c == 'o' ? 8 : 10;
+            if (c == 'p') { v = (unsigned __int64)(ULONG_PTR)va_arg(ap, void *); prec = 2 * sizeof(void *); }
+            else if (c == 'd' || c == 'i') { __int64 s = big ? va_arg(ap, __int64) : (__int64)va_arg(ap, int); if (sho) s = (short)s; if (s < 0) { sg = '-'; v = 0 - (unsigned __int64)s; } else { sg = plus; v = (unsigned __int64)s; } }
+            else v = big ? va_arg(ap, unsigned __int64) : (unsigned __int64)va_arg(ap, unsigned int);
+            if (sho) v = c == 'd' || c == 'i' ? v : (unsigned short)v;
+            if (!v || c == 'o' || c == 'p') alt = 0;
+            if (prec > 60) prec = 60;
+            while (v || nl < (prec < 0 ? 1 : prec)) { int d = (int)(v % b); num[nl++] = (char)(d < 10 ? '0' + d : (c == 'x' ? 'a' : 'A') + d - 10); v /= b; }
+            { int L = nl + (sg != 0) + (alt && b == 16 ? 2 : 0);
+              if (prec >= 0) zero = 0;
+              if (!left && !zero) while (width > L) { PUT(' '); width--; }
+              if (sg) PUT(sg);
+              if (alt && b == 16) { PUT('0'); PUT(c); }
+              if (!left) while (width > L) { PUT('0'); width--; }
               while (nl) PUT(num[--nl]);
-              if (left) while (width-- > L) PUT(' '); }
-        } else if (c == 'c') {
-            PUT(va_arg(ap, int));
+              while (width-- > L) PUT(' '); }
+        } else if (c == 'c' || c == 'C') {
+            int ch = va_arg(ap, int);
+            if (!left) while (width-- > 1) PUT(' ');
+            PUT(ch);
+            if (left) while (width-- > 1) PUT(' ');
         } else if (c == 's' || c == 'S') {
-            int wide = (c == 'S') ? !wf : (isw || (wf && c == 's'));
+            int wide = isw || (!sho && (c == 'S' ? !wf : wf != NULL));
             const void *s = va_arg(ap, const void *); int L = 0, i;
             if (!s) { s = wide ? (const void *)L"(null)" : (const void *)"(null)"; }
-            if (wide) { while (((const WCHAR *)s)[L]) L++; } else { while (((const char *)s)[L]) L++; }
-            if (prec >= 0 && L > prec) L = prec;
+            if (wide) { while ((prec < 0 || L < prec) && ((const WCHAR *)s)[L]) L++; } else { while ((prec < 0 || L < prec) && ((const char *)s)[L]) L++; }      /* (with a precision the text need not end) */
             if (!left) while (width-- > L) PUT(' ');
             for (i = 0; i < L; i++) PUT(wide ? ((const WCHAR *)s)[i] : (unsigned char)((const char *)s)[i]);
             if (left) while (width-- > L) PUT(' ');
@@ -381,14 +400,18 @@ static int fmt12(char *out, size_t cap, WCHAR *wout, const char *f, const WCHAR 
 #undef NX
 #undef ADV
     }
-    if (cap) { size_t z = n < cap ? n : cap - 1; if (wout) wout[z] = 0; else out[z] = 0; }
+    if (n < cap || (cap && !full)) { size_t z = n < cap ? n : cap - 1; if (wout) wout[z] = 0; else out[z] = 0; }
 #undef PUT
     return (int)n;
 }
+static int fmt12(char *out, size_t cap, WCHAR *wout, const char *f, const WCHAR *wf, va_list ap) { return fmt12x(out, cap, wout, f, wf, ap, 0); }
+/* As the C run time's: a text of exactly n letters fits, it has no zero then and n is the answer - StringCchPrintf asks
+ * for the size less one and puts the zero there itself (.NET 4 measures a name first and then prints it into just that
+ * room: "buffer too small", and mscorlib could not be installed); a longer one is cut at n letters: -1. */
 REXAPI int __cdecl rex_nt__vsnprintf(char *b, size_t n, const char *f, va_list ap)
-{ int r = fmt12(b, n, NULL, f, NULL, ap); return (size_t)r >= n ? -1 : r; }
+{ int r = fmt12x(b, n, NULL, f, NULL, ap, 1); return (size_t)r > n ? -1 : r; }
 REXAPI int __cdecl rex_nt__vsnwprintf(WCHAR *b, size_t n, const WCHAR *f, va_list ap)
-{ int r = fmt12(NULL, n, b, NULL, f, ap); return (size_t)r >= n ? -1 : r; }
+{ int r = fmt12x(NULL, n, b, NULL, f, ap, 1); return (size_t)r > n ? -1 : r; }
 REXAPI int __cdecl rex_nt_sprintf(char *b, const char *f, ...)
 { va_list ap; int r; va_start(ap, f); r = fmt12(b, 0x7FFFFFFF, NULL, f, NULL, ap); va_end(ap); return r; }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c: REX_TRACE=file */
