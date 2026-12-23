@@ -36,6 +36,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
+    /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
+    { "CoInitializeEx", FX_NT31 }, { "CoInitialize", FX_NT31 }, { "CoUninitialize", FX_NT31 }, { "OleInitialize", FX_NT31 }, { "OleUninitialize", FX_NT31 },
     /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
     { "SearchPathW", FX_ALLNT }, { "SearchPathA", FX_ALLNT },
     /* names too long, buffers too small (shimapi212.c) */

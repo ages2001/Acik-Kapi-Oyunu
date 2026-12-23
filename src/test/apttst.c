@@ -1,0 +1,36 @@
+/* apttst.c - RetroExtender (REX) by ages2001, GPL-2.0
+ * Which COM apartment is a thread in?  Asked the way programs do that look
+ * into the thread block themselves (TEB+F80h, flags at +0Ch: 80h single,
+ * 140h multithreaded; Chrome's base::win::GetComApartmentTypeForThread) and
+ * with CoGetApartmentType.  Functions through GetProcAddress, as with a delay
+ * load.  Run it through REXLDR. */
+#include <windows.h>
+#include <stdio.h>
+extern DWORD teb(void);
+#pragma aux teb = "mov eax,fs:[18h]" value [eax] modify exact [eax];
+typedef HRESULT (WINAPI *INIX)(LPVOID, DWORD); typedef HRESULT (WINAPI *INI)(LPVOID); typedef void (WINAPI *UNI)(void); typedef HRESULT (WINAPI *TYP)(int *, int *);
+static INIX ix; static INI oi; static UNI un, ou; static TYP ty; static int bad;
+static void say(const char *what, HRESULT hr, int want)      /* want: 0 none, 1 STA, 2 MTA */
+{
+    DWORD *t = *(DWORD **)(teb() + 0xF80), f = t ? t[3] : 0; int has = !t ? 0 : f & 0x80 ? 1 : (f & 0x140) == 0x140 ? 2 : 0, k = -9, q = 0; HRESULT h = ty ? ty(&k, &q) : -1;
+    int api = h < 0 ? 0 : k == 1 ? 2 : 1, ok = has == want && api == want;
+    if (!ok) bad++;
+    printf("%-34s %08lx  thread block %d (flags %03lx)  CoGetApartmentType %d (%08lx)  %s\n", what, hr, has, f, api, h, ok ? "right" : "WRONG"); fflush(stdout);
+}
+static DWORD WINAPI th(LPVOID x)
+{
+    HRESULT h;
+    say("new thread", 0, 0);
+    if ((int)x == 1) { h = ix(NULL, 0); say("CoInitializeEx(MULTITHREADED)", h, 2); h = ix(NULL, 2); say("the other kind: refused", h, 2); h = ix(NULL, 0); say("once more", h, 2); un(); say("CoUninitialize", 0, 2); un(); say("CoUninitialize, the last", 0, 0); }
+    else { h = ix(NULL, 6); say("CoInitializeEx(APARTMENT, no DDE)", h, 1); un(); say("CoUninitialize", 0, 0); if (oi && ou) { h = oi(NULL); say("OleInitialize", h, 1); ou(); say("OleUninitialize", 0, 0); } }
+    return 0;
+}
+int main(void)
+{
+    HMODULE m = LoadLibraryA("OLE32.DLL"); DWORD id; HANDLE t; int i;
+    if (!m) { printf("no OLE32: %lu\n", GetLastError()); return 1; }
+    ix = (INIX)GetProcAddress(m, "CoInitializeEx"); oi = (INI)GetProcAddress(m, "OleInitialize"); un = (UNI)GetProcAddress(m, "CoUninitialize"); ou = (UNI)GetProcAddress(m, "OleUninitialize"); ty = (TYP)GetProcAddress(m, "CoGetApartmentType");
+    if (!ix || !un) { printf("no CoInitializeEx\n"); return 1; }
+    for (i = 0; i < 2; i++) { t = CreateThread(NULL, 0, th, (LPVOID)i, 0, &id); WaitForSingleObject(t, 20000); CloseHandle(t); }
+    printf("%d wrong\n", bad); return bad;
+}

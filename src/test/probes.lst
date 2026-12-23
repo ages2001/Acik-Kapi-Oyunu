@@ -130,3 +130,4 @@ setdw advapi32.lib
 hogtest
 semtst
 addroot
+apttst
