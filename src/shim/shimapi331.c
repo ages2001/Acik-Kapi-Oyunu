@@ -16,9 +16,14 @@
  * 180 x 20 points, counted from the dialog's corner).  REXSHIM gives the field
  * the same pattern, begun so many points earlier that it starts at its corner.
  *
- * How: a program that makes a brush of a bitmap larger than 8 x 8 points gets a
- * hook for its thread that sees the question for the first time; the parent's
- * window procedure is then called through par331, which changes the answer.
+ * How: once a program has made a brush of a bitmap larger than 8 x 8 points, the
+ * first such question to a window has its procedure called through par331, which
+ * changes the answer.  The question is seen by the thunks round all window
+ * procedures (shimapi80.c, Windows NT up to 4.0), elsewhere by a hook of the
+ * thread.  Not by a hook on Windows NT 3.1: with one, an owner-drawn list with
+ * strings asked its parent for the height of a line with an address of the
+ * program instead of its own, and the system's side of the thread died of it
+ * (the start page of Visual C# 2008: STATUS_PORT_DISCONNECTED).
  * Programs without that manifest are left alone: they were made for it.
  */
 #include <windows.h>
@@ -86,17 +91,21 @@ static LRESULT CALLBACK par331(HWND h, UINT m, WPARAM w, LPARAM l)
     if (r && (m == WM_CTLCOLOREDIT || m == WM_CTLCOLORSTATIC) && edit331((HWND)l) && GetParent((HWND)l) == h) r = (LRESULT)shift331(h, (HWND)l, (HDC)w, (HBRUSH)r);
     return r;
 }
+int rexsh_eb331;                                                 /* such a brush has been made, and the thunks are there to see the questions */
+void rexsh_ask331(HWND h, UINT m, HWND ctl)                      /* a window is asked for the colours of a control */
+{
+    if ((m == WM_CTLCOLOREDIT || m == WM_CTLCOLORSTATIC) && edit331(ctl) && GetParent(ctl) == h && !GetPropA(h, P_OLD) && GetWindowThreadProcessId(h, NULL) == GetCurrentThreadId()) {
+        int wide = IsWindowUnicode(h); LONG_PTR p = wide ? GetWindowLongPtrW(h, GWLP_WNDPROC) : GetWindowLongPtrA(h, GWLP_WNDPROC);
+        if (p && SetPropA(h, P_OLD, (HANDLE)p)) {
+            if (wide) SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)par331); else SetWindowLongPtrA(h, GWLP_WNDPROC, (LONG_PTR)par331);
+            InvalidateRect(ctl, NULL, TRUE);                     /* (this answer may still go by the old way) */
+        }
+    }
+}
 static LRESULT CALLBACK hook331(int code, WPARAM w, LPARAM l)
 {
     const CWPSTRUCT *c = (const CWPSTRUCT *)l;
-    if (code == HC_ACTION && c && (c->message == WM_CTLCOLOREDIT || c->message == WM_CTLCOLORSTATIC) && edit331((HWND)c->lParam) && GetParent((HWND)c->lParam) == c->hwnd && !GetPropA(c->hwnd, P_OLD) &&
-        GetWindowThreadProcessId(c->hwnd, NULL) == GetCurrentThreadId()) {
-        int wide = IsWindowUnicode(c->hwnd); LONG_PTR p = wide ? GetWindowLongPtrW(c->hwnd, GWLP_WNDPROC) : GetWindowLongPtrA(c->hwnd, GWLP_WNDPROC);
-        if (p && SetPropA(c->hwnd, P_OLD, (HANDLE)p)) {
-            if (wide) SetWindowLongPtrW(c->hwnd, GWLP_WNDPROC, (LONG_PTR)par331); else SetWindowLongPtrA(c->hwnd, GWLP_WNDPROC, (LONG_PTR)par331);
-            InvalidateRect((HWND)c->lParam, NULL, TRUE);         /* (this answer may still go by the old way) */
-        }
-    }
+    if (code == HC_ACTION && c) rexsh_ask331(c->hwnd, c->message, (HWND)c->lParam);
     return CallNextHookEx(NULL, code, w, l);
 }
 /* a program has made a brush of this bitmap (rex_CreatePatternBrush) */
@@ -104,6 +113,7 @@ void rexsh_editbrush(HBITMAP bm)
 {
     static DWORD tid[16]; static LONG n; BITMAP b; DWORD t; int i;
     if (!on331() || !GetObjectA(bm, sizeof b, &b) || (b.bmWidth <= 8 && b.bmHeight <= 8)) return;
+    { DWORD v = GetVersion(); if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) <= 4) { rexsh_eb331 = 1; return; } }
     t = GetCurrentThreadId();
     for (i = 0; i < 16; i++) if (tid[i] == t) return;
     i = (int)rexl_add(&n, 1) - 1; if (i >= 16) return;

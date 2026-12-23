@@ -136,10 +136,14 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
  * the ones that wait for it; asked again with nothing left to be painted, they
  * are being painted right now. */
 static struct { HWND h; DWORD t; int n, wait; } g_hol80[16];     /* n: how often since t - one that asks for the colours twice while it paints would go on for ever */
+extern int rexsh_eb331; void rexsh_ask331(HWND h, UINT m, HWND ctl);  /* shimapi331.c */
 int rexsh_ml85(HWND h);                                             /* shimapi85.c: it paints such a button whole each time */
 static LRESULT __cdecl post80(ULONG_PTR *f, LRESULT r)
 {
-    HWND h = (HWND)f[5]; char c[16]; int i, k = -1, go = 0; RECT u; DWORD now = GetTickCount();
+    HWND h = (HWND)f[5]; char c[16]; int i, k = -1, go = 0; RECT u; DWORD now;
+    if (rexsh_eb331) rexsh_ask331((HWND)f[2], (UINT)f[3], h);
+    if (f[3] != WM_CTLCOLORSTATIC) return r;
+    now = GetTickCount();
     if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h) || rexsh_ml85(h)) return r;
     lock80();
     for (i = 0; i < 16 && g_hol80[i].h != h; i++) if (k < 0 && (!g_hol80[i].h || !IsWindow(g_hol80[i].h))) k = i;
@@ -248,8 +252,10 @@ args:                                                /* (offset 37)       */
     t[i++] = 0xB8;                                   /* mov eax, proc     */
     *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset AT80)  */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
-    t[i++] = 0x81; t[i++] = 0x7D; t[i++] = 0x0C; *(DWORD *)(t + i) = WM_CTLCOLORSTATIC; i += 4;    /* cmp dword [ebp+0Ch], WM_CTLCOLORSTATIC */
-    t[i++] = 0x75; t[i++] = 0x0B;                    /* jne +11           */
+    t[i++] = 0x8B; t[i++] = 0x4D; t[i++] = 0x0C;     /* mov ecx,[ebp+0Ch] */
+    t[i++] = 0x81; t[i++] = 0xE9; *(DWORD *)(t + i) = WM_CTLCOLOREDIT; i += 4;    /* sub ecx, WM_CTLCOLOREDIT */
+    t[i++] = 0x83; t[i++] = 0xF9; t[i++] = 0x05;     /* cmp ecx, 5: up to WM_CTLCOLORSTATIC */
+    t[i++] = 0x77; t[i++] = 0x0B;                    /* ja +11            */
     t[i++] = 0x50; t[i++] = 0x55;                    /* push eax, ebp     */
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)post80; i += 4;     /* mov eax, post80 */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
