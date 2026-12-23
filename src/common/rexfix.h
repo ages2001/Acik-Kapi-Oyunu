@@ -41,6 +41,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "SetMenuItemInfoA", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoW", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoA", FX_NT351 | FX_NT4 },
     /* where the pattern of an edit field begins (shimapi331.c) */
     { "CreatePatternBrush", FX_OLDNT | FX_W2K },
+    /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
+    { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
+    /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
+    { "CoInitializeEx", FX_NT31 }, { "CoInitialize", FX_NT31 }, { "CoUninitialize", FX_NT31 }, { "OleInitialize", FX_NT31 }, { "OleUninitialize", FX_NT31 },
     /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
     { "SearchPathW", FX_ALLNT }, { "SearchPathA", FX_ALLNT },
     /* names too long, buffers too small (shimapi212.c) */

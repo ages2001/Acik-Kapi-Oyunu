@@ -973,14 +973,57 @@ int rexsh_apt_get(void)
     ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t);
     return (v >> 2) ? (int)(v & 3) : 0;
 }
+/* What OLE keeps in the thread block since Windows NT 4.0 (TEB+F80h,
+ * ReservedForOle; at +0Ch the flags): programs read there which apartment a
+ * thread is in, without a call - Chrome 159 does (base::win::
+ * GetComApartmentTypeForThread) and ends itself where its own thread has none.
+ * REX's OLE32 for Windows NT 3.1 (ReactOS's) has the structure and leaves the
+ * flags at 0.  They are taken from its own record of the thread: the apartment
+ * at +0, and in that at +0Ch whether it is the one of many threads. */
+#ifndef _WIN64
+extern DWORD teb11(void);
+#pragma aux teb11 = "mov eax,fs:[18h]" value [eax] modify exact [eax];
+static void apt_flags11(DWORD m)
+{
+    DWORD *t, *ap, v = GetVersion();
+    if ((v & 0x80000000UL) || LOWORD(v) != 0x0A03) return;            /* NT 3.1: nobody but this OLE32 writes there */
+    if ((t = *(DWORD **)(teb11() + 0xF80)) == NULL) return;
+    ap = (DWORD *)t[0];
+    t[3] = (t[3] & ~0x1C0UL) | (!ap ? 0 : ap[3] ? 0x140 /* multithreaded; no OLE 1 */ : 0x80 | ((m & 4) ? 0x40 : t[3] & 0x40) /* COINIT_DISABLE_OLE1DDE */);
+}
+#else
+#define apt_flags11(m) ((void)0)
+#endif
+/* the OLE32 the program has: RetroExtender's copy beside the system's, the one
+ * that is loaded, or the one that would be - REXCORE knows the runtime DLLs */
+static FARPROC ole11(const char *fn)
+{
+    typedef HMODULE (WINAPI *ND)(LPCSTR); HMODULE m = GetModuleHandleA("RXOLE32.DLL"), c; ND nd;
+    if (m) return GetProcAddress(m, fn);
+    if (!GetModuleHandleA("OLE32.DLL") && (c = GetModuleHandleA("REXCORE.DLL")) != NULL && (nd = (ND)GetProcAddress(c, "RexNeedDll")) != NULL && (m = nd("OLE32.DLL")) != NULL) return GetProcAddress(m, fn);
+    return host11("OLE32.DLL", fn);
+}
+static void apt_count11(int by, ULONG_PTR want)
+{
+    DWORD t = apt_slot(); ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t), n;
+    if (t == 0xFFFFFFFF || (by < 0 && !(v >> 2))) return;
+    n = (v >> 2) + by;
+    TlsSetValue(t, n ? (LPVOID)((n << 2) | (by > 0 ? want : v & 3)) : NULL);
+}
 REXAPI HRESULT WINAPI rex_CoInitializeEx(LPVOID r, DWORD m)
 {
-    typedef HRESULT (WINAPI *P)(LPVOID);
-    P h = (P)host11("OLE32.DLL", "CoInitialize");
+    typedef HRESULT (WINAPI *P)(LPVOID); typedef HRESULT (WINAPI *PX)(LPVOID, DWORD);
+    PX x = (PX)ole11("CoInitializeEx");
+    P h = x ? NULL : (P)ole11("CoInitialize");
     DWORD t = apt_slot();
     ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t);
     ULONG_PTR want = (m & 2) ? 1 : 2;              /* COINIT_APARTMENTTHREADED */
     HRESULT hr = S_OK;
+    if (x) {                                       /* an OLE32 that knows apartments decides */
+        hr = x(r, m);
+        if (SUCCEEDED(hr)) { apt_count11(1, want); apt_flags11(m); }
+        return hr;
+    }
     if (v >> 2) {
         if ((v & 3) != want) return (HRESULT)0x80010106L;   /* RPC_E_CHANGED_MODE */
         if (h) h(r);                               /* keeps the host's count balanced */
@@ -990,33 +1033,30 @@ REXAPI HRESULT WINAPI rex_CoInitializeEx(LPVOID r, DWORD m)
         if (FAILED(hr)) return hr;
         hr = S_OK;
     }
-    if (t != 0xFFFFFFFF) TlsSetValue(t, (LPVOID)((((v >> 2) + 1) << 2) | want));
+    apt_count11(1, want);
     return hr;
 }
 REXAPI HRESULT WINAPI rex_CoInitialize(LPVOID r) { return rex_CoInitializeEx(r, 2); }
 REXAPI void WINAPI rex_CoUninitialize(void)
 {
     typedef void (WINAPI *P)(void);
-    P h = (P)host11("OLE32.DLL", "CoUninitialize");
-    DWORD t = apt_slot();
-    ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t);
-    if (v >> 2) {
-        ULONG_PTR n = (v >> 2) - 1;
-        TlsSetValue(t, n ? (LPVOID)((n << 2) | (v & 3)) : NULL);
-    }
-    if (h) h();
+    P h = (P)ole11("CoUninitialize");
+    apt_count11(-1, 0);
+    if (h) { h(); apt_flags11(0); }
 }
 REXAPI HRESULT WINAPI rex_OleInitialize(LPVOID r)
 {
     typedef HRESULT (WINAPI *P)(LPVOID);
-    P h = (P)host11("OLE32.DLL", "OleInitialize");
-    return h ? h(r) : S_OK;
+    P h = (P)ole11("OleInitialize");
+    HRESULT hr = h ? h(r) : S_OK;
+    if (h && SUCCEEDED(hr)) { apt_count11(1, 1); apt_flags11(4); }
+    return hr;
 }
 REXAPI void WINAPI rex_OleUninitialize(void)
 {
     typedef void (WINAPI *P)(void);
-    P h = (P)host11("OLE32.DLL", "OleUninitialize");
-    if (h) h();
+    P h = (P)ole11("OleUninitialize");
+    if (h) { h(); apt_count11(-1, 0); apt_flags11(0); }
 }
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */

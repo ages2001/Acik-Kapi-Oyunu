@@ -1155,6 +1155,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ActivateKeyboardLayout", "LoadKeyboardLayoutA", "LoadKeyboardLayoutW", "UnloadKeyboardLayout",
     /* batch 217: what is waiting, asked for with kinds the system does not know */
     "GetQueueStatus",
+    /* batch 188: a window's properties, seen by all processes (NT 3.x) */
+    "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
