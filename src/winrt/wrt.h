@@ -118,6 +118,7 @@ WP  *wrt_prop(WO *o, const char *key);                       /* NULL: never set 
 void wrt_put(WO *o, const char *key, BYTE code, const void *v, int size);                /* strings and objects: a reference of its own is taken */
 void wrt_put_i(WO *o, const char *key, int v); void wrt_put_f(WO *o, const char *key, float v); void wrt_put_d(WO *o, const char *key, double v);
 void wrt_put_s(WO *o, const char *key, HS v); void wrt_put_o(WO *o, const char *key, void *v);
+int  wrt_is_tn(const WT *t);                                /* Windows.UI.Xaml.Interop.TypeName */
 int  wrt_same(WO *o, const char *key, BYTE code, const void *v, int size);
 void wrt_put_own(WO *o, const char *key, WO *v);             /* the reference is handed over */
 int  wrt_get_i(WO *o, const char *key, int def); double wrt_get_d(WO *o, const char *key, double def); void *wrt_get_o(WO *o, const char *key); HS wrt_get_s(WO *o, const char *key);       /* no reference */

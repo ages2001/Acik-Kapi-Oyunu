@@ -15,9 +15,9 @@
 static void take(const WT *t, void *d, const void *s)        /* a copy with a reference of its own */
 {
     if (t->code == 's') *(HS *)d = hs_dup(*(HS const *)s);
-    else { memmove(d, s, t->size); if (t->code == 'o' && *(IUnknown **)d) ADDREF(*(IUnknown **)d); }
+    else { memmove(d, s, t->size); if (t->code == 'o' && *(IUnknown **)d) ADDREF(*(IUnknown **)d); else if (wrt_is_tn(t)) *(HS *)d = hs_dup(*(HS *)d); }
 }
-static void leave(const WT *t, void *d) { if (t->code == 's') hs_del(*(HS *)d); else if (t->code == 'o' && *(IUnknown **)d) RELEASE(*(IUnknown **)d); }
+static void leave(const WT *t, void *d) { if (t->code == 's' || wrt_is_tn(t)) hs_del(*(HS *)d); else if (t->code == 'o' && *(IUnknown **)d) RELEASE(*(IUnknown **)d); }
 #define NOCASE 0xFFFE                                        /* WT.type of a map's texts that are the same in large and small letters (headers) */
 static int hs_likely(HS x, HS y)
 {
@@ -321,10 +321,10 @@ static HRESULT box(int pt, const void *v, DWORD n, void *out)
 HRESULT wrt_box_t(const WT *t, const MIF *ref, const void *v, void *out)             /* an enumeration or a struct (up to 32 bytes) as IPropertyValue ("other type") and IReference<it> */
 {
     WO *o; BOX *b; if (t->size > 32) return E_NOTIMPL; if ((o = wo_make(NULL, wm_iface("Windows.Foundation.IPropertyValue"))) == NULL) return E_OUTOFMEMORY; if (ref) o->xi[o->nxi++] = ref;
-    if ((b = (BOX *)wrt_alloc(sizeof *b)) == NULL) { wo_rel(o); return E_OUTOFMEMORY; } b->pt = PT_OTHER; b->t = *t; memcpy(b->v.b, v, t->size); o->d = b; o->fin = bfin; return wo_out(o, out);
+    if ((b = (BOX *)wrt_alloc(sizeof *b)) == NULL) { wo_rel(o); return E_OUTOFMEMORY; } b->pt = PT_OTHER; b->t = *t; take(t, b->v.b, v); o->d = b; o->fin = bfin; return wo_out(o, out);
 }
 int wrt_unbox_t(void *u, const WT *t, void *v)               /* 1: it was one of that type */
-{ WO *o = wo_of(u); BOX *b; if (!o || o->fin != bfin || (b = (BOX *)o->d)->pt != PT_OTHER || b->t.type != t->type || b->t.size != t->size) return 0; memcpy(v, b->v.b, t->size); return 1; }
+{ WO *o = wo_of(u); BOX *b; if (!o || o->fin != bfin || (b = (BOX *)o->d)->pt != PT_OTHER || b->t.type != t->type || b->t.size != t->size) return 0; take(t, v, b->v.b); return 1; }
 HRESULT wrt_box(int pt, const void *v, void *out) { return box(pt, v, 0, out); }
 int wrt_box_items(void *u, DWORD *n, const BYTE **items) { WO *o = wo_of(u); BOX *b; if (!o || o->fin != bfin || !((b = (BOX *)o->d)->pt & 1024)) return 0; *n = b->n; *items = b->v.a; return 1; }
 HRESULT wrt_box_array(int pt, const void *items, DWORD n, void *out) { return box(pt | 1024, items, n, out); }

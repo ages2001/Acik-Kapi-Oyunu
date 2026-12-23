@@ -525,6 +525,7 @@ HRESULT wo_call(WF *f, int slot, const DWORD *args, DWORD nb)
     return (HRESULT)call_n(f->v[slot], b, nb + 4, &off);
 }
 int wm_args(const MME *m, const MIF *inst, int k, WT *t) { const BYTE *s = wm_sig + m->sig; int c = 0; for (; k >= 0; k--) if ((c = sig_next(&s, inst, t)) == 0) return 0; return c; }
+int wrt_is_tn(const WT *t) { return t->code == 'v' && t->size == 8 && !strcmp(NM(wm_ty[t->type].name), "Windows.UI.Xaml.Interop.TypeName"); }          /* a struct with a text in it: the text is kept and given as one's own */
 static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
 {
     WO *o = ((WF *)a[0])->o; WT t; int c; const BYTE *s = wm_sig + h->m->sig; WP *p; char b[160];
@@ -533,7 +534,7 @@ static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
     if (h->op == 'r') return ev_del(o, h, *(LONGLONG *)(a + 1));
     if (h->op == 'p' && o->bag) {
         c = sig_next(&s, h->inst, &t);
-        if (c && c < 0x80 && c != 'a') { int same = o->chg && wrt_same(o, h->key, t.code, a + 1, t.size); put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg && !same) o->chg(o, h->key); return S_OK; }
+        if (c && c < 0x80 && c != 'a') { int same = o->chg && wrt_same(o, h->key, t.code, a + 1, t.size); if (wrt_is_tn(&t)) { DWORD q[2]; HS was = (p = prop(o, h->key, h->hash)) != NULL && p->size == 8 ? (HS)p->v.d[0] : NULL; q[0] = (DWORD)hs_dup((HS)a[1]); q[1] = a[2]; put(o, h->key, h->hash, 'v', q, 8); hs_del(was); if (o->chg && !same) o->chg(o, h->key); return S_OK; } put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg && !same) o->chg(o, h->key); return S_OK; }
     }
     if (h->op == 'g') {
         p = prop(o, h->key, h->hash); c = sig_next(&s, h->inst, &t);
@@ -543,6 +544,7 @@ static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
             if (!p) { memset((void *)a[1], 0, t.size); wsprintfA(b, "%.60s.%.60s", NM(h->i->name), NM(h->m->name)); wrt_once("never set, given as nothing:", b); return S_OK; }
             if (t.code == 's') { *(HS *)a[1] = hs_dup(p->v.s); return S_OK; }
             if (t.code == 'o') { if ((*(IUnknown **)a[1] = p->v.u) != NULL) ADDREF(p->v.u); return S_OK; }
+            if (wrt_is_tn(&t)) { ((DWORD *)a[1])[0] = (DWORD)hs_dup((HS)p->v.d[0]); ((DWORD *)a[1])[1] = p->v.d[1]; return S_OK; }
             if (t.size == 1) { *(BYTE *)a[1] = (BYTE)wrt_get_i(o, h->key, 0); return S_OK; }
             if (t.code == 'd') { *(double *)a[1] = wrt_get_d(o, h->key, 0); return S_OK; }
             if (t.code == 'f') { *(float *)a[1] = (float)wrt_get_d(o, h->key, 0); return S_OK; }
