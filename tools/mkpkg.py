@@ -98,6 +98,12 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
              ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", ""),
+             # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser), without the pages themselves
+             ("ieframe.dll", ""),
+             # Wine's (FAudio): the sound of DirectX's last issue, June 2010 (XAudio 2.7 and XACT 3.7 are COM classes), and Windows 8's XAudio 2.8
+             ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
+             # Wine's: DirectMusic (GameMaker 8 plays its music with it, and calls a system without it one without sound)
+             ("dmusic.dll", ""), ("dmsynth.dll", ""), ("dmime.dll", ""), ("dmloader.dll", ""), ("dmband.dll", ""), ("dmstyle.dll", ""), ("dmcompos.dll", ""), ("dmscript.dll", ""), ("dswave.dll", ""),
              # the running object table's server (REXSHIM batch 360 starts it)
              ("rxrpcss.dll", "")]
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
@@ -110,7 +116,9 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "rxrpcss.dll"]
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll",
+                "xaudio2_7.dll", "xaudio2_8.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
+                "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
@@ -118,7 +126,15 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("ole32.dll", "{00000320-0000-0000-C000-000000000046},name"),
              ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
              ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name"),
-             ("actxprxy.dll", "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}")]
+             ("actxprxy.dll", "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"),
+             ("ieframe.dll", "{8856F961-340A-11D0-A96B-00C04FD705A2}"),
+             ("xaudio2_7.dll", "{5A508685-A254-4FBA-9B82-9A24B00306AF}"),
+             ("xactengine3_7.dll", "{BCC782BC-6492-4C22-8C35-F5D72FE73C6E}"),
+             ("dmusic.dll", "{636B9F10-0C7D-11D1-95B2-0020AFDC7421}"), ("dmsynth.dll", "{58C2B4D0-46E7-11D1-89AC-00A0C9054129}"),
+             ("dmime.dll", "{D2AC2881-B39B-11D1-8704-00600893B1BD}"), ("dmloader.dll", "{D2AC2892-B39B-11D1-8704-00600893B1BD}"),
+             ("dmband.dll", "{79BA9E00-B6EE-11D1-86BE-00C04FBF8FEF}"), ("dmstyle.dll", "{D2AC288A-B39B-11D1-8704-00600893B1BD}"),
+             ("dmcompos.dll", "{D2AC2890-B39B-11D1-8704-00600893B1BD}"), ("dmscript.dll", "{810B5013-E88D-11D2-8BC1-00600893B1B6}"),
+             ("dswave.dll", "{8A667154-F9CB-11D2-AD8A-0060B0575ABC}")]
 # type libraries a system may lack: registered by REXLDR from <REX>\COM\
 ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE Automation"),
                  ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation")]
@@ -135,7 +151,8 @@ ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE
 
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
 # pointed at it, REXCORE looks it up when the real name is asked for
-ROSRT_83 = {"windowscodecs.dll": "wincodec.dll"}
+ROSRT_83 = {"windowscodecs.dll": "wincodec.dll", "xaudio2_7.dll": "xaudio27.dll", "xaudio2_8.dll": "xaudio28.dll", "x3daudio1_7.dll": "x3daud17.dll",
+            "xapofx1_5.dll": "xapofx15.dll", "xactengine3_7.dll": "xacten37.dll"}
 
 
 def rosrt_ini(folder, full, need_over={}):

@@ -40,3 +40,4 @@ DirectPlayLobbyCreateW                   rxe_DirectPlayLobbyCreateW
 # COM classes
 DllGetClassObject                        rxe_DllGetClassObject
 DllCanUnloadNow                          rxe_DllCanUnloadNow
+RexDxMode                                rxe_RexDxMode

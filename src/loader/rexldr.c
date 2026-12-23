@@ -2550,13 +2550,14 @@ static void com_servers(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
     prep_window("", 1);
     for (k = keys; *k; k += lstrlenA(k) + 1) {
-        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
         int byname;
         if (ini_str("com", k, "", cls, sizeof cls, ini) < 38) continue;
         byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
-        rex_path_join(rdir, k, src, MAX_PATH);
+        ini_str("file", k, k, fn, sizeof fn, ini);              /* (XAUDIO2_7.DLL is XAUDIO27.DLL: NT 3.1's FAT has no long names) */
+        rex_path_join(rdir, fn, src, MAX_PATH);
         if (byname) { rex_strlcpy(dst, k, MAX_PATH); CharLowerA(dst); }
-        else rex_path_join(cdir, k, dst, MAX_PATH);
+        else rex_path_join(cdir, fn, dst, MAX_PATH);
         cur[0] = 0;
         wsprintfA(key, "CLSID\\%s\\InprocServer32", cls);
         if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &h) == ERROR_SUCCESS) {
@@ -2773,6 +2774,25 @@ static int console_exe(const char *f)
     if (ReadFile(h, b, sizeof b, &n, NULL) && n >= 0x100 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n - 0x80) r = *(WORD *)(b + pe + 24 + 68) == 3;
     CloseHandle(h);
     return r;
+}
+/* A program for another kind of processor: what to call it, or NULL (GameMaker's
+ * newer games are 64-bit only: Deltarune's demo was prepared, and then "Failed
+ * to start the patched application" was all REXLDR said) */
+static const char *other_machine(const char *f)
+{
+    BYTE b[1024]; DWORD n = 0, pe; WORD m = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    typedef BOOL (WINAPI *W64)(HANDLE, BOOL *); W64 w; BOOL on = FALSE;
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n >= 0x40 && b[0] == 'M' && b[1] == 'Z') {
+        pe = *(DWORD *)(b + 0x3C);
+        if (pe > n - 8) { if (SetFilePointer(h, (LONG)pe, NULL, FILE_BEGIN) != pe || !ReadFile(h, b, 8, &n, NULL) || n != 8) pe = 0xFFFFFFFFUL; else pe = 0; }
+        if (pe != 0xFFFFFFFFUL && *(DWORD *)(b + pe) == IMAGE_NT_SIGNATURE) m = *(WORD *)(b + pe + 4);
+    }
+    CloseHandle(h);
+    if (m != 0x8664 && m != 0x200 && m != 0xAA64) return NULL;
+    w = (W64)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "IsWow64Process");
+    if (w && w(GetCurrentProcess(), &on) && on) return NULL;      /* a 64-bit Windows decides itself */
+    return m == 0x8664 ? "x64" : m == 0x200 ? "Itanium" : "ARM64";
 }
 /* "REXLDR program > file" in a command window: the program gets the file, as if it had been started itself */
 static BOOL std_handles(STARTUPINFOA *si)
@@ -3010,6 +3030,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
     rex_dirname(target, targdir, MAX_PATH);
     rex_strlcpy(base, rex_basename(target), MAX_PATH);
+    {
+        const char *om = other_machine(target);
+        if (om) {
+            char t[MAX_PATH + 256];
+            wsprintfA(t, "%s is a 64-bit program (%s).\n\nThis Windows is a 32-bit one and cannot run it, with or without RetroExtender. Look for the program's 32-bit (x86) version.", base, om);
+            die(t);
+        }
+    }
     if (!rex_stricmp(targdir, instdir) && !rex_stricmp(base, "REXRUND.EXE")) {
         /* it runs other programs' DLLs, and those load their runtime from
          * the folder of the running program first: not from RetroExtender's

@@ -967,7 +967,10 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     ztab = secVA + bl->len;
     for (z = 0; z < v->nsec; z++) {
         u32 vs = v->sec[z].VirtualSize, rs = v->sec[z].SizeOfRawData;
-        if (vs > rs) {
+        /* (one without any bytes in the file has zeros on Windows NT 3.1 too - measured - and must not be cleared: another
+         * DLL may have used this one before its start.  libwinpthread registers its frames with libgcc that way, and
+         * libgcc, its list emptied afterwards, ended Chocolate Doom with abort() when they were taken back) */
+        if (vs > rs && (rs || v->sec[z].PointerToRawData)) {
             u32 r = v->sec[z].VirtualAddress + rs, l = vs - rs; blob_put(bl, &r, 4); blob_put(bl, &l, 4); nz++;
             /* the routine writes there: a read-only section (.rdata with a
              * short raw size - UltraISO's) must let it */
