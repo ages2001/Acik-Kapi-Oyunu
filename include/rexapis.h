@@ -1153,6 +1153,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SetThreadPriority",
     /* batch 403: keyboard layouts by their handles */
     "ActivateKeyboardLayout", "LoadKeyboardLayoutA", "LoadKeyboardLayoutW", "UnloadKeyboardLayout",
+    /* batch 217: what is waiting, asked for with kinds the system does not know */
+    "GetQueueStatus",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
