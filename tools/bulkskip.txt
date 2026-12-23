@@ -654,7 +654,6 @@ d3d11.dll      D3D11CoreCreateDevice                        no prototype in the 
 d3d11.dll      D3D11CoreCreateLayeredDevice                 no prototype in the headers
 d3d11.dll      D3D11CoreGetLayeredDeviceSize                no prototype in the headers
 d3d11.dll      D3D11CoreRegisterLayers                      no prototype in the headers
-d3d11.dll      D3D11CreateDeviceAndSwapChain                no prototype in the headers
 d3d11.dll      D3D11CreateDeviceForD3D12                    no prototype in the headers
 d3d11.dll      D3D11On12CreateDevice                        no prototype in the headers
 d3d11.dll      D3DKMTCloseAdapter                           no prototype in the headers
@@ -2194,7 +2193,6 @@ kernel32.dll   CreateSocketHandle                           no prototype in the 
 kernel32.dll   CreateVirtualBuffer                          no prototype in the headers
 kernel32.dll   CtrlRoutine                                  no prototype in the headers
 kernel32.dll   DeactivateActCtxWorker                       no prototype in the headers
-kernel32.dll   DeleteBoundaryDescriptor                     returns void
 kernel32.dll   DnsHostnameToComputerNameExW                 no prototype in the headers
 kernel32.dll   DosPathToSessionPathA                        no prototype in the headers
 kernel32.dll   DosPathToSessionPathW                        no prototype in the headers

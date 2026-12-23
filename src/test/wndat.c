@@ -12,6 +12,13 @@ static void one(HWND w, int deep)
     GetWindowRect(w, &r);
     fprintf(g_f, "%*s%c %08lX id %5ld %-22s %4ld,%4ld - %4ld,%4ld %s %s style %08lX ex %08lX '%s'\n", deep * 2, "", PtInRect(&r, g_p) ? '*' : ' ', (unsigned long)(ULONG_PTR)w, (long)GetWindowLongA(w, GWL_ID), c, (long)r.left, (long)r.top, (long)r.right, (long)r.bottom,
             IsWindowVisible(w) ? "vis" : "hid", IsWindowEnabled(w) ? "on " : "off", (unsigned long)GetWindowLongA(w, GWL_STYLE), (unsigned long)GetWindowLongA(w, GWL_EXSTYLE), t);
+    { HFONT f = (HFONT)SendMessageA(w, WM_GETFONT, 0, 0); LOGFONTA l; TEXTMETRICA m; char face[40]; HDC dc = GetDC(w); HGDIOBJ o;      /* the font asked for (a handle of another program's: NT tells its LOGFONT too) */
+      if (f && GetObjectA(f, sizeof l, &l) && (o = SelectObject(dc, f)) != NULL) {
+          face[0] = 0; GetTextFaceA(dc, sizeof face, face); GetTextMetricsA(dc, &m);
+          fprintf(g_f, "%*s  font '%s' %ld weight %ld charset %d -> '%s' %ld weight %ld\n", deep * 2, "", l.lfFaceName, (long)l.lfHeight, (long)l.lfWeight, l.lfCharSet, face, (long)m.tmHeight, (long)m.tmWeight);
+          SelectObject(dc, o);
+      }
+      ReleaseDC(w, dc); }
     for (k = GetWindow(w, GW_CHILD); k; k = GetWindow(k, GW_HWNDNEXT)) one(k, deep + 1);
 }
 int main(int c, char **v)

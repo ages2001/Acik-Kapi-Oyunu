@@ -84,7 +84,7 @@ typedef struct RXRS {
     int fog, fogm; DWORD fogc; float fs, fe, fd;               /* fog: 1 factor from the vertex, 2 from w, 3 from z */
     int spec, needs, flat, cull, fill, needa, ptsprite;        /* needs: some step reads the specular colour */
     int proj[8], anyproj;               /* coordinate set divided by its third value at every pixel */
-    const void *sm; RXLEV *rtx[3]; DWORD cwmx[3];                      /* a pixel shader 2.0 or later (dxsm.c) draws everything itself; targets 1 to 3 */
+    const void *sm; int easy; RXLEV *rtx[3]; DWORD cwmx[3];                      /* a pixel shader 2.0 or later (dxsm.c) draws everything itself; targets 1 to 3 */
     const void *ps; int asa, raw[8], rawat, setmask, vproj[8];         /* a pixel shader (dxps.c): where the specular alpha and coordinates as plain vectors start; which outputs t[] of a vertex are wanted; those whose last value is the divisor */
     int nst, ckey; RXSTG s[8]; DWORD tf;                       /* ckey: some stage has a colour key */
     int used[8], nused;                 /* texture coordinate sets in use */
@@ -174,7 +174,7 @@ typedef struct RXSWAP { RXOBJ o; HWND wnd; int w, h, nbb, full; DWORD fmt, flags
 struct RXDEV {
     RXOBJ o; int ver, type; RXOBJ *d3d; HWND focus; DWORD behave; D3DPRESENT_PARAMETERS pp;
     RXSTATE s; RXSBLK *rec;                     /* rec: Begin/EndStateBlock is recording */
-    RXSWAP *sw; RXSURF *rt, *rtx[3], *ds, *autods; RXRS r; int dirty, scene;
+    RXSWAP *sw; RXSURF *rt, *rtx[3], *ds, *autods; RXRS r; int dirty, hard, scene;
     struct RXPAL **pals; int npal, curpal; DWORD palx[256], palseq;  /* texture palettes (0 to 65535); palx: none set */
     BYTE *vbuf; DWORD vbufn;                    /* transformed vertices */
     D3DGAMMARAMP *gamma; int cursor; void *own; /* the front end's */
@@ -212,7 +212,7 @@ void rx_rs(RXDEV *d, DWORD n, DWORD v); void rx_tss(RXDEV *d, DWORD s, DWORD n, 
 int rx_xfi(DWORD st); HRESULT rx_xf(RXDEV *d, DWORD st, const D3DMATRIX *m, int mul);
 RXLIGHT *rx_light(RXSTATE *s, DWORD ix, int make);
 void rx_mask_type(RXMASK *m, int type); void rx_capture(RXDEV *d, RXSBLK *b); void rx_apply(RXDEV *d, RXSBLK *b);
-void rx_prepare(RXDEV *d);
+void rx_prepare(RXDEV *d); void rx_stage_tex(RXDEV *d, RXSTG *g, int samp);
 HRESULT rx_drawcall(RXDEV *d, int prim, UINT count, UINT start, int basev, int indexed, const void *up, UINT upst, const void *uidx, int uisz);
 HRESULT rx_clearcall(RXDEV *d, DWORD n, const D3DRECT *r, DWORD fl, DWORD c, float z, DWORD st);
 HRESULT rx_swap_init(RXDEV *d, RXSWAP *s, D3DPRESENT_PARAMETERS *p, HWND focus, const void *svt); void rx_swap_show(RXSWAP *s, const RECT *src, const RECT *dst, HWND w);
@@ -233,6 +233,6 @@ HRESULT rx_sh_new(RXDEV *d, int ps, const DWORD *fn, const void *vt, RXSH **o);
 RXSH *rx_sh_find(RXDEV *d, int ps, DWORD handle);
 void rx_sh_free(RXSH *s);                                     /* what it has besides itself */
 /* dxsm.c: version 2 and 3 */
-void *rx_sm_make(const DWORD *fn, int n); void rx_sm_free(void *p); int rx_sm_is(const void *p, int vs); int rx_sm_format(DWORD f); int rx_sm_ready(void); extern int rx_smlevel;     /* rx_smlevel: the shader version offered, 0 11 14 20 30 */
+void *rx_sm_make(const DWORD *fn, int n); void rx_sm_free(void *p); int rx_sm_is(const void *p, int vs); int rx_sm_format(DWORD f); int rx_sm_ready(void); int rx_sm_easy(RXDEV *d); int rx_sm_corners(RXV *o, UINT n); extern int rx_smlevel;     /* rx_smlevel: the shader version offered, 0 11 14 20 30 */
 void rx_sm_begin(RXDEV *d); void rx_sm_vbegin(RXDEV *d, const void *p, signed char *reg); float *rx_sm_vinput(int reg, int c); void rx_sm_vrun(const void *p, RXV *o, float *psize, int n, int fixed);
 #endif

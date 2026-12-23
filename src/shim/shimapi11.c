@@ -1538,7 +1538,20 @@ REXAPI BOOL WINAPI rex_CryptGenRandom(ULONG_PTR h, DWORD n, BYTE *b)
  * channel; what is clear in them came out black (PeaZip).  A program with the
  * manifest for common controls 6 gets one of 32 bits there, as on the displays
  * it was made for: COMCTL32 blends the pictures with what is behind them.
- * (NT 3.5's own COMCTL32 has no image lists: NULL without RXCOMCTL.) */
+ * (NT 3.5's own COMCTL32 has no image lists: NULL without RXCOMCTL.)
+ *
+ * Flags of version 6 (ILC_MIRROR, ILC_PERITEMMIRROR, ILC_ORIGINALSIZE,
+ * ILC_HIGHQUALITYSCALE) are wishes: a COMCTL32 before it makes no list at all
+ * when it is asked for one of them (measured on 98; Rufus on Windows 2000 had
+ * no picture on any button).  It is asked again without them.  Nor does it
+ * blend the pictures of a 32-bit list, they stand on black: such a list gets
+ * a mask there, and what is clear in an icon stays clear. */
+int rexsh_cc5(void)                                          /* is the system's COMCTL32 older than version 6? */
+{
+    typedef HRESULT (WINAPI *V)(DWORD *); static int old = -1; DWORD d[5]; V v;
+    if (old < 0) { d[0] = sizeof d; d[1] = 0; v = (V)host11("COMCTL32.DLL", "DllGetVersion"); old = !v || FAILED(v(d)) || d[1] < 6; }
+    return old;
+}
 int rexsh_cc6(void);                                             /* shimapi74.c */
 REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g)
 {
@@ -1547,7 +1560,9 @@ REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g)
     if (!r) r = (P)host11("COMCTL32.DLL", "ImageList_Create");
     if (!bits) { HDC dc = GetDC(NULL); bits = GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES); ReleaseDC(NULL, dc); }
     if (m && (d == 4 || d == 8) && (int)d == bits && rexsh_cc6()) f = (f & ~0xFEU) | 0x20;          /* ILC_COLOR32 */
-    return r ? r(cx, cy, f, n, g) : NULL;
+    if (!m && (f & 0xFF) == 0x20 && rexsh_cc5() && rexsh_cc6()) f |= 1;                                /* ILC_MASK */
+    if (r) { PVOID il = r(cx, cy, f, n, g); return il || !(f & ~0x8FFUL) ? il : r(cx, cy, f & 0x8FF, n, g); }
+    return NULL;
 }
 REXAPI int WINAPI rex_ImageList_AddMasked(PVOID il, HBITMAP b, COLORREF c) { (void)il; (void)b; (void)c; return -1; }
 REXAPI BOOL WINAPI rex_ImageList_Destroy(PVOID il) { (void)il; return TRUE; }

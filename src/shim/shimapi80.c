@@ -257,8 +257,12 @@ static LONG style80(HWND h, int i, LONG v, int wide)
 }
 ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
 static LONG back80(int i, LONG v) { return i == -4 || i == 4 || i == -24 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 1); return back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
+int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap); void rexsh_static_type(HWND h, DWORD to, const WCHAR *t);                      /* shimapi94.c */
+static LONG set80(HWND h, int i, LONG v, int wide) { if (styles80(h, i)) return style80(h, i, v, wide); return wide ? SetWindowLongW(h, i, v) : SetWindowLongA(h, i, v); }
+static LONG style_80(HWND h, LONG v, int wide)                  /* GWL_STYLE */
+{ WCHAR t[512]; LONG r; int k = rexsh_static_pre(h, (DWORD)v, t, 512); r = set80(h, GWL_STYLE, v, wide); if (k > 0) rexsh_static_type(h, (DWORD)v, t); return r; }
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1); return back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
 /* GCL_WNDPROC is the program's own procedure, never the thunk: Excel 2007

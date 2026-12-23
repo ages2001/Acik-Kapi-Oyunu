@@ -28,7 +28,7 @@
  * word, not the fourth: where it is, is looked for.
  *
  * On Windows NT all of them are the system's own, but for DeleteCriticalSection
- * on NT 3.x (below).
+ * before Vista (below).
  */
 #include <windows.h>
 #include <string.h>
@@ -100,9 +100,22 @@ REXAPI VOID WINAPI rex_EnterCriticalSection(LPCRITICAL_SECTION c)
  * Winamp ended at the last page of its setup, its download manager deletes a
  * static section it had not used).  Since Windows 2000 it is let pass. */
 static int nt3x240(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
+/* A section filled in at compile time with debugging data of its own, as in every DLL of Wine and ReactOS:
+ * NTDLL takes that data back as if it had handed it out.  NT 3.1 keeps it in a list for the next section; when the DLL
+ * was unloaded, the next InitializeCriticalSection of the process read through it (.NET 4.8: OLE32 and RPCRT4 of the
+ * runtime loaded and freed once, then an access violation inside the loader, and the CLR's exception handler, not ready
+ * yet, fell over it again and again until the stack was used up).  Windows 2000 and XP give it to the heap.  Such a
+ * section is taken apart here; NTDLL's list never sees it. */
+static int own_debug240(const void *p)
+{
+    MEMORY_BASIC_INFORMATION m;
+    if (!p || VirtualQuery(p, &m, sizeof m) != sizeof m || m.State != MEM_COMMIT || !m.AllocationBase || (const void *)m.AllocationBase == p) return 0;
+    if (IsBadReadPtr(m.AllocationBase, 2) || *(const WORD *)m.AllocationBase != IMAGE_DOS_SIGNATURE) return 0;
+    return (HMODULE)m.AllocationBase != GetModuleHandleA("NTDLL.DLL");           /* (NTDLL has some for the first ones itself) */
+}
 REXAPI VOID WINAPI rex_DeleteCriticalSection(LPCRITICAL_SECTION c)
 {
-    if (nt3x240() && !*(void *volatile *)c) {
+    if (!(GetVersion() & 0x80000000UL) && (nt3x240() && !*(void *volatile *)c || own_debug240(*(void *volatile *)c))) {
         if (c->LockSemaphore) CloseHandle(c->LockSemaphore);
         ZeroMemory(c, sizeof *c);
         return;
@@ -126,7 +139,7 @@ int try240(LPCRITICAL_SECTION c)
 /* asked by RexWantsOverride (shimapi17.c), and by rexh_cs9x in rexhost.h for imports */
 int rexsh_cs9x_override(const char *name)
 {
-    if (!(GetVersion() & 0x80000000UL)) return nt3x240() && !rexl_ncmp(name, "DeleteCriticalSection");
+    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(name, "DeleteCriticalSection");
     return !rexl_ncmp(name, "EnterCriticalSection") || !rexl_ncmp(name, "DeleteCriticalSection") || !rexl_ncmp(name, "TryEnterCriticalSection") ||
            !rexl_ncmp(name, "InitializeCriticalSectionAndSpinCount");
 }

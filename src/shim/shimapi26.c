@@ -77,12 +77,17 @@ static const char *newpath26a(const char *in, char *buf, int cap) { return rexsh
  * the backslash the volume itself, "\\.\X:" */
 REXVOL_MATCH(WCHAR, vol26w)
 REXVOL_MATCH(char, vol26a)
+char rexsh_volletter(char c);                             /* shimapi213.c */
+static int novol26(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4; }       /* NT 4.0: knows the prefix, not the volumes' names */
 static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 {
     const WCHAR *r; int i = 0; char v;
-    if (!pre26w(in) || !old26()) return in;
+    if (!pre26w(in) || (!old26() && !(novol26() && vol26w(in + 4)))) return in;
     r = in + 4;
-    if ((v = vol26w(r)) != 0) {
+    if ((v = vol26w(r)) != 0 && (v = rexsh_volletter(v)) == 0) {      /* a volume without a letter: by its device name */
+        if (!old26()) return in;
+        buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\';
+    } else if (v) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
         buf[i++] = (WCHAR)v; buf[i++] = ':';
@@ -99,10 +104,13 @@ static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 static const char *devpath0_a(const char *in, char *buf, int cap)
 {
     const char *r; int i = 0; char v;
-    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL))) return in;
+    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL) && !(novol26() && vol26a(in + 4)))) return in;
     r = in + 4;
     if ((GetVersion() & 0x80000000UL) && !vol26a(r) && r[1] != ':' && rexl_strnicmp(r, "UNC\\", 4)) return in;      /* (a device interface: iface26) */
-    if ((v = vol26a(r)) != 0) {
+    if ((v = vol26a(r)) != 0 && (v = rexsh_volletter(v)) == 0) {
+        if (!old26()) return in;
+        buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\';
+    } else if (v) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
         buf[i++] = v; buf[i++] = ':';
@@ -516,8 +524,20 @@ REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd)
     }
     { HANDLE h = firsta26(FindFirstFileA(b_, fd), b_, fd); if (b_ && fd) seen26(h, NULL, fd->cFileName, NULL, b_); return h; }
 }
+/* A handle of a search is an address in Windows NT.  Before 2000 it is used without a look at it: ePSXe searches its
+ * folder for a BIOS file, finds none and asks for the next one all the same - with INVALID_HANDLE_VALUE, which ended it
+ * on NT 3.1 (RtlEnterCriticalSection at 13h).  Later systems answer that it is no handle.  (1 is what NT gives for a
+ * device's name.) */
+static int nosearch26(HANDLE h)
+{
+    static int old = -1; if (old < 0) { DWORD v = GetVersion(); old = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; }
+    if (!old || h == (HANDLE)1) return 0;
+    if (h != INVALID_HANDLE_VALUE && (ULONG_PTR)h >= 0x10000 && !((ULONG_PTR)h & 3) && !IsBadWritePtr(h, 0x20)) return 0;
+    SetLastError(ERROR_INVALID_HANDLE); return 1;
+}
 REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
 {
+    if (nosearch26(h)) return FALSE;
     for (;;) {
         if (!FindNextFileW(h, fd)) return FALSE;
         if (old26() && own26(fd->cFileName, NULL)) continue;       /* (after a single name there is no next one) */
@@ -528,6 +548,7 @@ REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
 REXAPI BOOL WINAPI rex_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA fd)
 {
     WIN32_FIND_DATAW wd;
+    if (nosearch26(h)) return FALSE;
     if (!rexsh_lfn_active() || !fd) { BOOL r; do r = FindNextFileA(h, fd); while (r && fd && ((old26() && own26(NULL, fd->cFileName)) || seen26(h, NULL, fd->cFileName, NULL, NULL))); return r; }
     if (!rex_FindNextFileW(h, &wd)) return FALSE;
     fda26(&wd, fd);
@@ -535,6 +556,7 @@ REXAPI BOOL WINAPI rex_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA fd)
 }
 REXAPI BOOL WINAPI rex_FindClose(HANDLE h)
 {
+    if (nosearch26(h)) return FALSE;
     if (rexsh_lfn_active()) rexsh_lfn_closed(h);
     unseen26(h);
     return FindClose(h);
@@ -852,24 +874,28 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     return (CloseHandle)(h);
 }
 
-/* ---- DeviceIoControl before Windows 2000 -----------------------------------
+/* ---- DeviceIoControl before Windows XP --------------------------------------
  * The control codes of later systems - "what device is this?"
  * (IOCTL_STORAGE_QUERY_PROPERTY: Firefox asks it for the drive it runs from at
  * every start), device numbers, sizes, partition tables - are answered from what
  * NT 3.x and 4.0 do have (shimapi324.c), SMART and ATA requests are carried to
  * the disk's port driver (shimapi325.c), and USB hubs and controllers have
  * handles of their own (shimapi323.c).  Every code the system knows goes to
- * the system. */
+ * the system.  Windows 2000 lacks only what XP brought: DISK_GET_DRIVE_GEOMETRY_EX
+ * and DISK_GET_LENGTH_INFO above all (Rufus: "appears to contain no media");
+ * XP and 2003 are here for the NULL below and for codes of Vista. */
 #define IOCTL_STORAGE_QUERY_PROPERTY_26 0x002D1400UL
 static int stor26(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) <= 5;
 }
 int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
+void rexsh_atamend(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen);
+int rexsh_usbex(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret);                                     /* shimapi330.c */
 int dv_iftarget(const char *path, char *out);                                                                                          /* shimapi320.c */
 void rexsh_watch_disks(void);
 /* CreateFile on the name of a device's interface, "\\?\usbstor#disk&ven_...#{...}", or of a USB
@@ -1028,7 +1054,7 @@ REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)  
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
-    BOOL ok; DWORD e, none; int r; char letter;
+    BOOL ok; DWORD e, none, ask; int r; char letter; BYTE req[64];
     if (g_dk245n && is9x26() && rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) return ok;
     if (is9x26() && (letter = vol9_letter(h)) != 0) {
         if (code == IOCTL_STORAGE_QUERY_PROPERTY_26) return vol9_query(h, letter, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
@@ -1039,13 +1065,17 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
     if (is9x26() && (r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;      /* a USB hub or controller (WINUSB's tree) */
     if (!stor26()) { BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov); return ok; }
     if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
-    if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */
+    if (!ret && !ov) ret = &none;                                                    /* every NT before Vista writes there whatever it is; programs of today pass NULL (Rufus) */
+    ask = !ov && in && (code == 0x0007C088UL || code == 0x0004D008UL) ? inlen < sizeof req ? inlen : sizeof req : 0; if (ask) memcpy(req, in, ask);      /* (request and answer may be one buffer) */
     BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov);
-    if (ok || (e = GetLastError()) == ERROR_IO_PENDING) return ok;
-    r = rexsh_atactl(h, code, in, inlen, out, outlen, ret);
+    if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); return ok; }
+    if ((e = GetLastError()) == ERROR_IO_PENDING) return ok;
+    r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);
+    if (!r) { SetLastError(e); r = rexsh_atactl(h, code, in, inlen, out, outlen, ret); }
     if (!r) { SetLastError(e); r = rexsh_diskctl(h, code, in, inlen, out, outlen, ret); }
     if (r > 0) { if (ov) { ov->Internal = 0; ov->InternalHigh = ret ? *ret : 0; if (ov->hEvent) SetEvent(ov->hEvent); } return TRUE; }
     if (!r) SetLastError(e);
+    rexsh_trace("DeviceIoControl refused: code, error", NULL, code, GetLastError());
     return FALSE;
 }
 

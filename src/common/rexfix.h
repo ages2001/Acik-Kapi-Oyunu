@@ -36,6 +36,11 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
+    /* the masks of Windows 98 and 2000 in a menu item's record (shimapi332.c; Windows 95: REXUNI) */
+    { "InsertMenuItemW", FX_NT351 | FX_NT4 }, { "InsertMenuItemA", FX_NT351 | FX_NT4 }, { "SetMenuItemInfoW", FX_NT351 | FX_NT4 },
+    { "SetMenuItemInfoA", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoW", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoA", FX_NT351 | FX_NT4 },
+    /* where the pattern of an edit field begins (shimapi331.c) */
+    { "CreatePatternBrush", FX_OLDNT | FX_W2K },
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
     { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
@@ -47,7 +52,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GlobalAddAtomA", FX_NT31 | FX_NT35 }, { "GlobalAddAtomW", FX_NT31 | FX_NT35 }, { "GlobalFindAtomA", FX_NT31 | FX_NT35 }, { "GlobalFindAtomW", FX_NT31 | FX_NT35 },
     { "GetAtomNameA", FX_NT31 | FX_NT35 }, { "GetAtomNameW", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameA", FX_NT31 | FX_NT35 }, { "GlobalGetAtomNameW", FX_NT31 | FX_NT35 },
     /* the names of devices are in "\\??\\", not in "\\DosDevices\\" (shimapi213.c) */
-    { "QueryDosDeviceA", FX_NT3 }, { "QueryDosDeviceW", FX_NT3 }, { "DefineDosDeviceA", FX_NT3 }, { "DefineDosDeviceW", FX_NT3 },
+    { "QueryDosDeviceA", FX_NT3 }, { "QueryDosDeviceW", FX_NT3 }, { "DefineDosDeviceA", FX_OLDNT }, { "DefineDosDeviceW", FX_OLDNT },
     /* no time before 1601 (shimapi214.c) */
     { "FileTimeToSystemTime", FX_OLDNT },
     /* asynchronous procedure calls (shimapi217.c); what is known about the end of a transfer */
@@ -75,6 +80,11 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CryptSignHashW", FX_AES }, { "CryptVerifySignatureA", FX_AES }, { "CryptVerifySignatureW", FX_AES },
     /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
     { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
+    /* filters of Windows 7 for lists of devices (shimapi330.c) */
+    { "CM_Get_Device_ID_ListA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_ListW", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_ExA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_ExW", FX_W2K | FX_XP },
+    { "CM_Get_Device_ID_List_SizeA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_SizeW", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_Size_ExA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_Size_ExW", FX_W2K | FX_XP },
+    /* flags of common controls 6 (shimapi11.c) */
+    { "ImageList_Create", FX_9X | FX_NT4 | FX_W2K | FX_XP },
     /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */
     { "GetDlgItem", FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
@@ -84,6 +94,9 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* index 0 is a system DLL's, and programs write to it by mistake (shimapi300.c) */
     { "TlsAlloc", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsSetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
+    /* NT 4.0 has no names for device interfaces ("\\?\usbstor#disk...") and volumes ("\\?\Volume{...}\") either (shimapi26.c) */
+    { "CloseHandle", FX_NT4 } /* (what REXSHIM knows of a handle goes with it, its number comes again) */, { "CreateFileA", FX_NT4 }, { "CreateFileW", FX_NT4 }, { "GetVolumeInformationA", FX_NT4 }, { "GetVolumeInformationW", FX_NT4 }, { "GetDriveTypeA", FX_NT4 }, { "GetDriveTypeW", FX_NT4 },
+    { "FindFirstFileA", FX_NT4 }, { "FindFirstFileW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "GetFileAttributesW", FX_NT4 },
     { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 }, { "GetDiskFreeSpaceExA", FX_NT4 }, { "GetDiskFreeSpaceExW", FX_NT4 },
     /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
     { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
@@ -124,8 +137,14 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
     { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
+    /* kinds of messages the system does not know yet (shimapi217.c) */
+    { "GetQueueStatus", FX_PRE2K | FX_W2K },
+    /* keyboard layouts by the handles GetKeyboardLayout gives (shimapi403.c) */
+    { "ActivateKeyboardLayout", FX_NT3 }, { "LoadKeyboardLayoutA", FX_NT3 }, { "LoadKeyboardLayoutW", FX_NT3 }, { "UnloadKeyboardLayout", FX_NT3 },
+    /* FF80h for a key that is down (shimapi402.c) */
+    { "GetKeyState", FX_NT3 },
     /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
-    { "ShowWindow", FX_NT31 },
+    { "ShowWindow", FX_NT3 }, { "DestroyWindow", FX_NT3 }, { "SetWindowPlacement", FX_NT3 },                          /* and the next window to the front (shimapi345.c) */
     /* a length of 0: the string's address (shimapi343.c) */
     { "LoadStringW", FX_NT3 },
     /* threads that starve (shimapi365.c) */
@@ -239,13 +258,20 @@ static int rexfix_oldcrypt(const char *fn)
 {
     static int old = -1; static HMODULE c32, wtr; DWORD v = GetVersion();
     if (fn[0] != 'C' && fn[0] != 'W' && fn[0] != 'P') return 0;
-    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4) return 0;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4 && LOBYTE(LOWORD(v)) != 5) return 0;
     if (old < 0) {
         char d[MAX_PATH + 16]; DWORD e = GetLastError(); UINT n = GetSystemDirectoryA(d, MAX_PATH);
         old = 0;
         if (n && n < MAX_PATH) {
             lstrcpyA(d + n, "\\CRYPT32.DLL"); c32 = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL;
-            if (c32 && !GetProcAddress(c32, "CryptQueryObject")) { old = 1; lstrcpyA(d + n, "\\WINTRUST.DLL"); wtr = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL; }
+            if (c32 && !GetProcAddress(c32, "CryptQueryObject")) old = 1;
+            else if (c32) {
+                /* Windows 2000, XP before SP3: no SHA-256.  2000's CryptQueryObject says "bad message" of every program signed today
+                 * (measured: Rufus 4.16 asked whether it was unofficial), and WinVerifyTrust trusts none */
+                typedef const void *(WINAPI *OI)(DWORD, void *, DWORD); OI oi = (OI)GetProcAddress(c32, "CryptFindOIDInfo");
+                old = !oi || !oi(1 /* CRYPT_OID_INFO_OID_KEY */, (void *)"2.16.840.1.101.3.4.2.1", 0);
+            }
+            if (old) { lstrcpyA(d + n, "\\WINTRUST.DLL"); wtr = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL; }
         }
         SetLastError(e);
     }

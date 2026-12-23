@@ -12,6 +12,13 @@
  * next to "C:" (DefineDosDevice, until the system is started again), so that
  * the system's own functions of NT 4.0 and the native ones open it too.
  *
+ * On Windows NT a volume can lose its letter and get another one, as with the
+ * mount manager: DeleteVolumeMountPoint("F:\\") takes the letter away, the
+ * volume stays in the list under its name (the device name of above keeps
+ * it), and SetVolumeMountPoint gives it a free letter.  Disk programs do so
+ * around every write (Rufus: without the volume it waited in vain for the
+ * drive it had written).  On 9x a letter belongs to its drive for good.
+ *
  * Errors as measured by Wine's kernel32 volume test on Windows XP and later.
  * No file system of these systems can mount a volume on a folder: the answer
  * there is "not a mount point" / "not supported".
@@ -72,9 +79,54 @@ static void device213(char c)
     r[0] = c; r[1] = ':'; r[2] = 0; name213(c, w);
     for (i = 0; w[i + 4] && w[i + 4] != '\\'; i++) v[i] = (char)w[i + 4];
     v[i] = 0;
-    if (!QueryDosDeviceA(v, t, sizeof t) && QueryDosDeviceA(r, t, sizeof t)) DefineDosDeviceA(DDD_RAW_TARGET_PATH, v, t);
+    if (QueryDosDeviceA(r, t, sizeof t)) {
+        char o[MAX_PATH]; o[0] = 0;
+        if (QueryDosDeviceA(v, o, sizeof o) && lstrcmpiA(o, t)) { DefineDosDeviceA(DDD_REMOVE_DEFINITION, v, NULL); o[0] = 0; if (QueryDosDeviceA(v, o, sizeof o)) t[0] = 0; }      /* the letter is another drive's now */
+        else if (!lstrcmpiA(o, t)) t[0] = 0;
+        if (t[0]) DefineDosDeviceA(DDD_RAW_TARGET_PATH, v, t);
+    }
     done |= bit;
     SetLastError(e);
+}
+/* the device behind a name of "\\DosDevices" ("F:"), or behind a volume's name; 0: none */
+static int target213(char c, int vol, char *t, char *v)
+{
+    char b[NAME213 + 2]; WCHAR w[NAME213]; int i;
+    if (!v) v = b;
+    if (vol) { name213(c, w); for (i = 0; w[i + 4] && w[i + 4] != '\\'; i++) v[i] = (char)w[i + 4]; v[i] = 0; } else { v[0] = c; v[1] = ':'; v[2] = 0; }
+    return QueryDosDeviceA(v, t, MAX_PATH) != 0;
+}
+/* the letter the volume called C is on now; 0: on none.  (NT; on 9x always its own) */
+char rexsh_volletter(char c)
+{
+    char v[MAX_PATH], t[MAX_PATH]; int i; DWORD e = GetLastError();
+    if (nine213() || target213(c, 0, t, NULL)) { SetLastError(e); return c; }
+    if (target213(c, 1, v, NULL)) for (i = 'A'; i <= 'Z'; i++) if (i != c && target213((char)i, 0, t, NULL) && !lstrcmpiA(v, t)) { SetLastError(e); return (char)i; }
+    SetLastError(e);
+    return 0;
+}
+/* is there a volume of that name: with a letter, or without one and its medium is in */
+static int vstate213(char c)
+{
+    char l = rexsh_volletter(c), t[MAX_PATH], v[NAME213 + 2], f[NAME213 + 8]; HANDLE h; DWORD n = 0, e; BOOL ok;
+    if (l) return state213(l);
+    if (!target213(c, 1, t, v)) return 0;
+    lstrcpyA(f, "\\\\.\\"); lstrcatA(f, v); e = SetErrorMode(SEM_FAILCRITICALERRORS);
+    h = (CreateFileA)(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); ok = h != INVALID_HANDLE_VALUE;
+    if (ok) {
+        ok = (DeviceIoControl)(h, 0x00074800UL /* IOCTL_DISK_CHECK_VERIFY */, NULL, 0, NULL, 0, &n, NULL) || GetLastError() == ERROR_INVALID_FUNCTION || GetLastError() == 1110 /* ERROR_MEDIA_CHANGED: one is in */;
+        (CloseHandle)(h);
+    }
+    SetErrorMode(e);
+    return ok;
+}
+/* the name of the volume on a letter: a volume that had another letter before keeps its name */
+static char canon213(char l)
+{
+    char v[MAX_PATH], t[MAX_PATH], x[MAX_PATH]; int i;
+    if (nine213() || !target213(l, 0, t, NULL)) return l;
+    for (i = 'A'; i <= 'Z'; i++) if (i != l && target213((char)i, 1, v, NULL) && !lstrcmpiA(v, t) && !target213((char)i, 0, x, NULL)) return (char)i;
+    return l;
 }
 static char cur213(void) { WCHAR d[MAX_PATH]; d[0] = 0; if (!GetCurrentDirectoryW(MAX_PATH, d)) { char a[MAX_PATH]; a[0] = 0; GetCurrentDirectoryA(MAX_PATH, a); d[0] = (WCHAR)a[0]; d[1] = (WCHAR)a[1]; } return d[1] == ':' ? (char)up213(d[0]) : 0; }
 static int alpha213(WCHAR c) { c |= 32; return c >= 'a' && c <= 'z'; }
@@ -91,7 +143,10 @@ REXAPI BOOL WINAPI rex_GetVolumeNameForVolumeMountPointW(LPCWSTR mp, LPWSTR out,
     if (cch) out[0] = 0;
     if (cch < NAME213) return no213(ERROR_FILENAME_EXCED_RANGE);
     if (n > 4 && mp[0] == '\\' && mp[1] == '\\' && (mp[2] == '?' || mp[2] == '.') && mp[3] == '\\') {
-        if ((c = letter213(mp + 4)) != 0 && mp[4 + REXVOL_LEN] == '\\' && !mp[5 + REXVOL_LEN]) goto drive;
+        if ((c = letter213(mp + 4)) != 0 && mp[4 + REXVOL_LEN] == '\\' && !mp[5 + REXVOL_LEN]) {
+            if (vstate213(c) != 1) return no213(ERROR_FILE_NOT_FOUND);
+            name213(c, out); return TRUE;
+        }
         mp += 4; n -= 4;
     }
     if (n == 1) c = cur213();
@@ -100,12 +155,11 @@ REXAPI BOOL WINAPI rex_GetVolumeNameForVolumeMountPointW(LPCWSTR mp, LPWSTR out,
         at = GetFileAttributesW(mp);
         return no213(at == 0xFFFFFFFFUL ? ERROR_FILE_NOT_FOUND : E_REPARSE);
     }
-drive:
     switch (state213(c)) {
     case 0: return no213(ERROR_FILE_NOT_FOUND);
     case 2: return no213(ERROR_INVALID_PARAMETER);
     }
-    name213(c, out); device213(c);
+    c = canon213(c); name213(c, out); device213(c);
     return TRUE;
 }
 /* an ANSI form over its wide one: the output is plain ASCII but for paths */
@@ -137,7 +191,7 @@ REXAPI BOOL WINAPI rex_GetVolumePathNameW(LPCWSTR path, LPWSTR out, DWORD cch)
     if (p[0] == '\\' && p[1] == '\\' && (p[2] == '?' || p[2] == '.') && (p[3] == '\\' || p[3] == '/')) {
         pre = 4; p += 4;
         if ((c = letter213(p)) != 0) {                                                       /* a volume's name */
-            if (state213(c) != 1) return no213(ERROR_FILE_NOT_FOUND);
+            if (vstate213(c) != 1) return no213(ERROR_FILE_NOT_FOUND);
             if (cch < NAME213) return no213(ERROR_FILENAME_EXCED_RANGE);
             memcpy(out, path, (4 + REXVOL_LEN) * sizeof(WCHAR)); out[4 + REXVOL_LEN] = '\\'; out[5 + REXVOL_LEN] = 0;
             return TRUE;
@@ -182,7 +236,8 @@ REXAPI BOOL WINAPI rex_GetVolumePathNamesForVolumeNameW(LPCWSTR v, LPWSTR out, D
     if (n == 1 && v[0] == '\\') return no213(ERROR_INVALID_PARAMETER);
     if (n != NAME213 - 1 || v[0] != '\\' || v[1] != '\\' || v[2] != '?' || v[3] != '\\' || v[n - 1] != '\\') return no213(ERROR_INVALID_NAME);
     c = letter213(v + 4);
-    if (!c || state213(c) != 1) return no213(ERROR_FILE_NOT_FOUND);
+    if (!c || vstate213(c) != 1) return no213(ERROR_FILE_NOT_FOUND);
+    if ((c = rexsh_volletter(c)) == 0) { if (need) *need = 1; if (!out || !cch) return no213(ERROR_MORE_DATA); out[0] = 0; return TRUE; }      /* no letter: an empty list */
     if (need) *need = 5;
     if (!out || cch < 5) return no213(ERROR_MORE_DATA);
     out[0] = (WCHAR)c; out[1] = ':'; out[2] = '\\'; out[3] = 0; out[4] = 0;
@@ -193,7 +248,7 @@ REXAPI BOOL WINAPI rex_GetVolumePathNamesForVolumeNameA(LPCSTR v, LPSTR out, DWO
     typedef BOOL (WINAPI *P)(LPCSTR, LPSTR, DWORD, PDWORD); K213(P, "GetVolumePathNamesForVolumeNameA"); WCHAR w[MAX_PATH * 2], r[8]; int i;
     if (f) return f(v, out, cch, need);
     if (!rex_GetVolumePathNamesForVolumeNameW(in213(v, w), out ? r : NULL, cch < 8 ? cch : 8, need)) return FALSE;
-    for (i = 0; i < 5; i++) out[i] = (char)r[i];
+    for (i = 0; i < 5; i++) { out[i] = (char)r[i]; if (!i && !r[0]) break; }
     return TRUE;
 }
 
@@ -218,8 +273,9 @@ REXAPI HANDLE WINAPI rex_FindFirstVolumeW(LPWSTR out, DWORD cch)
     e->magic = MAGIC213; m = GetLogicalDrives(); r[1] = ':'; r[2] = '\\'; r[3] = 0;
     for (k = 0; k < 2; k++) for (i = 0; i < 26; i++) {
         r[0] = (char)('A' + i);
-        if ((m >> i & 1) && (GetDriveTypeA(r) == DRIVE_FIXED) == !k && state213(r[0]) == 1) e->list[n++] = r[0];
+        if ((m >> i & 1) && (GetDriveTypeA(r) == DRIVE_FIXED) == !k && state213(r[0]) == 1) e->list[n++] = canon213(r[0]);
     }
+    if (!nine213()) for (i = 'A'; i <= 'Z' && n < 26; i++) if (!rexsh_volletter((char)i) && vstate213((char)i) == 1) e->list[n++] = (char)i;      /* those without a letter */
     if (step213(e, out, cch)) return (HANDLE)e;
     HeapFree(GetProcessHeap(), 0, e);
     return INVALID_HANDLE_VALUE;
@@ -242,7 +298,7 @@ REXAPI BOOL WINAPI rex_FindNextVolumeA(HANDLE h, LPSTR out, DWORD cch)
 
 /* ---- volumes mounted on folders: none ---------------------------------------------------- */
 static DWORD vol213(LPCWSTR v)                             /* is it one of the volumes: 0, or the error */
-{ int n = v ? lstrlenW(v) : 0; char c; if (n == 3 && v[1] == ':' && v[2] == '\\') return state213((char)up213(v[0])) == 1 ? 0 : ERROR_FILE_NOT_FOUND; if (n != NAME213 - 1 || v[n - 1] != '\\') return ERROR_INVALID_NAME; c = letter213(v + 4); return c && state213(c) == 1 ? 0 : ERROR_FILE_NOT_FOUND; }
+{ int n = v ? lstrlenW(v) : 0; char c; if (n == 3 && v[1] == ':' && v[2] == '\\') return state213((char)up213(v[0])) == 1 ? 0 : ERROR_FILE_NOT_FOUND; if (n != NAME213 - 1 || v[n - 1] != '\\') return ERROR_INVALID_NAME; c = letter213(v + 4); return c && vstate213(c) == 1 ? 0 : ERROR_FILE_NOT_FOUND; }
 REXAPI HANDLE WINAPI rex_FindFirstVolumeMountPointW(LPCWSTR v, LPWSTR out, DWORD cch)
 { typedef HANDLE (WINAPI *P)(LPCWSTR, LPWSTR, DWORD); K213(P, "FindFirstVolumeMountPointW"); DWORD e; if (f) return f(v, out, cch); e = vol213(v); if (out && cch) out[0] = 0; SetLastError(e ? e : ERROR_NO_MORE_FILES); return INVALID_HANDLE_VALUE; }
 REXAPI HANDLE WINAPI rex_FindFirstVolumeMountPointA(LPCSTR v, LPSTR out, DWORD cch)
@@ -262,7 +318,15 @@ REXAPI BOOL WINAPI rex_SetVolumeMountPointW(LPCWSTR mp, LPCWSTR v)
     if (!n || !v) return no213(ERROR_INVALID_PARAMETER);
     if (mp[n - 1] != '\\') return no213(ERROR_INVALID_NAME);
     if ((e = vol213(v)) != 0) return no213(e == ERROR_FILE_NOT_FOUND ? ERROR_INVALID_PARAMETER : e);
-    if (n == 3 && mp[1] == ':') return no213(state213((char)up213(mp[0])) ? ERROR_DIR_NOT_EMPTY : ERROR_NOT_SUPPORTED);
+    if (n == 3 && mp[1] == ':') {
+        char l = (char)up213(mp[0]), t[MAX_PATH], r[3], c = v[1] == ':' ? canon213((char)up213(v[0])) : letter213(v + 4);
+        if (!alpha213(mp[0])) return no213(ERROR_INVALID_NAME);
+        if (state213(l) || target213(l, 0, t, r)) return no213(ERROR_DIR_NOT_EMPTY);
+        if (nine213()) return no213(ERROR_NOT_SUPPORTED);
+        if (rexsh_volletter(c)) return no213(ERROR_INVALID_PARAMETER);                    /* it has a letter */
+        r[0] = l; r[1] = ':'; r[2] = 0;
+        return target213(c, 1, t, NULL) ? DefineDosDeviceA(DDD_RAW_TARGET_PATH, r, t) : no213(ERROR_INVALID_PARAMETER);
+    }
     at = GetFileAttributesW(mp); if (at == 0xFFFFFFFFUL) return no213(ERROR_FILE_NOT_FOUND);
     return no213(at & FILE_ATTRIBUTE_DIRECTORY ? ERROR_NOT_SUPPORTED : ERROR_DIRECTORY);
 }
@@ -275,7 +339,16 @@ REXAPI BOOL WINAPI rex_DeleteVolumeMountPointW(LPCWSTR mp)
     n = mp ? lstrlenW(mp) : 0;
     if (!n) return no213(ERROR_INVALID_PARAMETER);
     if (mp[n - 1] != '\\') return no213(ERROR_INVALID_NAME);
-    if (n == 3 && mp[1] == ':') return no213(state213((char)up213(mp[0])) ? ERROR_NOT_SUPPORTED : ERROR_FILE_NOT_FOUND);
+    if (n == 3 && mp[1] == ':') {
+        char l = (char)up213(mp[0]), t[MAX_PATH], w[MAX_PATH], r[3], c;
+        switch (state213(l)) { case 0: return no213(ERROR_FILE_NOT_FOUND); case 2: return no213(ERROR_INVALID_PARAMETER); }
+        if (nine213()) return no213(ERROR_NOT_SUPPORTED);
+        if (GetWindowsDirectoryA(w, MAX_PATH) && up213((WCHAR)(unsigned char)w[0]) == l) return no213(ERROR_ACCESS_DENIED);      /* the system's own drive */
+        c = canon213(l); device213(c);
+        if (!target213(c, 1, t, NULL)) return no213(ERROR_NOT_SUPPORTED);                 /* its volume would be lost */
+        r[0] = l; r[1] = ':'; r[2] = 0;
+        return DefineDosDeviceA(DDD_REMOVE_DEFINITION, r, NULL);
+    }
     return no213(GetFileAttributesW(mp) == 0xFFFFFFFFUL ? ERROR_FILE_NOT_FOUND : E_REPARSE);
 }
 REXAPI BOOL WINAPI rex_DeleteVolumeMountPointA(LPCSTR mp)
@@ -384,11 +457,13 @@ REXAPI BOOL WINAPI rex_DefineDosDeviceW(DWORD fl, LPCWSTR name, LPCWSTR to)
 {
     WCHAR t[MAX_PATH * 2]; static const WCHAR dd[] = { '\\','D','o','s','D','e','v','i','c','e','s','\\',0 };
     if ((fl & DDD_RAW_TARGET_PATH) && to && to[0] == '\\' && to[1] == '?' && to[2] == '?' && to[3] == '\\' && lstrlenW(to) < MAX_PATH * 2 - 12) { lstrcpyW(t, dd); lstrcatW(t, to + 4); to = t; }
+    if ((fl & DDD_REMOVE_DEFINITION) && name && alpha213(name[0]) && name[1] == ':' && !name[2]) device213((char)up213(name[0]));      /* a letter goes: its volume keeps a name */
     return DefineDosDeviceW(fl & 7, name, to);                                                /* (flags of later systems: no message to windows ...) */
 }
 REXAPI BOOL WINAPI rex_DefineDosDeviceA(DWORD fl, LPCSTR name, LPCSTR to)
 {
     char t[MAX_PATH * 2];
     if ((fl & DDD_RAW_TARGET_PATH) && to && !memcmp(to, "\\??\\", 4) && lstrlenA(to) < MAX_PATH * 2 - 12) { lstrcpyA(t, "\\DosDevices\\"); lstrcatA(t, to + 4); to = t; }
+    if ((fl & DDD_REMOVE_DEFINITION) && name && alpha213((WCHAR)(unsigned char)name[0]) && name[1] == ':' && !name[2]) device213((char)up213((WCHAR)(unsigned char)name[0]));
     return DefineDosDeviceA(fl & 7, name, to);
 }

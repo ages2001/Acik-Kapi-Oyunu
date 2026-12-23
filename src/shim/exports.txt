@@ -2718,7 +2718,7 @@ CryptMsgDuplicate                        rexn_CryptMsgDuplicate
 CryptMsgEncodeAndSignCTL                 rexn_CryptMsgEncodeAndSignCTL
 CryptMsgGetAndVerifySigner               rexn_CryptMsgGetAndVerifySigner
 CryptMsgGetParam                         rexn_CryptMsgGetParam
-CryptMsgOpenToDecode                     rexn_CryptMsgOpenToDecode
+CryptMsgOpenToDecode                     rexo_CryptMsgOpenToDecode
 CryptMsgOpenToEncode                     rexn_CryptMsgOpenToEncode
 CryptMsgSignCTL                          rexn_CryptMsgSignCTL
 CryptMsgUpdate                           rexn_CryptMsgUpdate
@@ -5003,14 +5003,14 @@ CM_Get_DevNode_Registry_Property_ExW     rex27_CM_Get_DevNode_Registry_Property_
 CM_Get_DevNode_Status_Ex                 rex27_CM_Get_DevNode_Status_Ex
 CM_Get_Device_ID_ExA                     rex27_CM_Get_Device_ID_ExA
 CM_Get_Device_ID_ExW                     rex27_CM_Get_Device_ID_ExW
-CM_Get_Device_ID_ListA                   rex_CM_Get_Device_ID_ListA
-CM_Get_Device_ID_ListW                   rex_CM_Get_Device_ID_ListW
-CM_Get_Device_ID_List_ExA                rex_CM_Get_Device_ID_List_ExA
-CM_Get_Device_ID_List_ExW                rex_CM_Get_Device_ID_List_ExW
-CM_Get_Device_ID_List_SizeA              rex_CM_Get_Device_ID_List_SizeA
-CM_Get_Device_ID_List_SizeW              rex_CM_Get_Device_ID_List_SizeW
-CM_Get_Device_ID_List_Size_ExA           rex_CM_Get_Device_ID_List_Size_ExA
-CM_Get_Device_ID_List_Size_ExW           rex_CM_Get_Device_ID_List_Size_ExW
+CM_Get_Device_ID_ListA                   rexb_CM_Get_Device_ID_ListA
+CM_Get_Device_ID_ListW                   rexb_CM_Get_Device_ID_ListW
+CM_Get_Device_ID_List_ExA                rexb_CM_Get_Device_ID_List_ExA
+CM_Get_Device_ID_List_ExW                rexb_CM_Get_Device_ID_List_ExW
+CM_Get_Device_ID_List_SizeA              rexb_CM_Get_Device_ID_List_SizeA
+CM_Get_Device_ID_List_SizeW              rexb_CM_Get_Device_ID_List_SizeW
+CM_Get_Device_ID_List_Size_ExA           rexb_CM_Get_Device_ID_List_Size_ExA
+CM_Get_Device_ID_List_Size_ExW           rexb_CM_Get_Device_ID_List_Size_ExW
 CM_Get_Device_ID_Size_Ex                 rex27_CM_Get_Device_ID_Size_Ex
 CM_Get_Device_Interface_ListA            rex27_CM_Get_Device_Interface_ListA
 CM_Get_Device_Interface_ListW            rex27_CM_Get_Device_Interface_ListW
@@ -5503,13 +5503,41 @@ GetWindowRect                            rex_GetWindowRect
 # shimapi364.c: SendMessageTimeout without a place for the answer on Windows NT 3.x
 SendMessageTimeoutW                      rex_SendMessageTimeoutW
 SendMessageTimeoutA                      rex_SendMessageTimeoutA
+# shimapi158.c: RexBarStyle: a toolbar keeps its width (REXCORE)
+RexBarStyle                              rex_RexBarStyle
+# shimapi402.c: a key that is down, as later systems say it
+GetKeyState                              rex_GetKeyState
+# batch 344 (shimapi344.c): private namespaces
+CreateBoundaryDescriptorW                rex_CreateBoundaryDescriptorW
+CreateBoundaryDescriptorA                rex_CreateBoundaryDescriptorA
+AddSIDToBoundaryDescriptor               rex_AddSIDToBoundaryDescriptor
+AddIntegrityLabelToBoundaryDescriptor    rex_AddIntegrityLabelToBoundaryDescriptor
+DeleteBoundaryDescriptor                 rex_DeleteBoundaryDescriptor
+CreatePrivateNamespaceW                  rex_CreatePrivateNamespaceW
+CreatePrivateNamespaceA                  rex_CreatePrivateNamespaceA
+OpenPrivateNamespaceW                    rex_OpenPrivateNamespaceW
+OpenPrivateNamespaceA                    rex_OpenPrivateNamespaceA
+ClosePrivateNamespace                    rex_ClosePrivateNamespace
+RexObjName                               rex_RexObjName
 # shimapi365.c: threads that starve on Windows NT 3.x
 SetThreadPriority                        rex_SetThreadPriority
+# batch 345 (shimapi345.c): the next window to the front
+DestroyWindow                            rex_DestroyWindow
+# shimapi403.c: keyboard layouts by their handles
+ActivateKeyboardLayout                   rex_ActivateKeyboardLayout
+LoadKeyboardLayoutA                      rex_LoadKeyboardLayoutA
+LoadKeyboardLayoutW                      rex_LoadKeyboardLayoutW
+UnloadKeyboardLayout                     rex_UnloadKeyboardLayout
+SetWindowPlacement                       rex_SetWindowPlacement
+# shimapi217.c: what is waiting, asked for with kinds the system does not know
+GetQueueStatus                           rex_GetQueueStatus
 # shimapi188.c: a window's properties, seen by all processes (NT 3.x)
 EnumPropsA                               rex_EnumPropsA
 EnumPropsW                               rex_EnumPropsW
 EnumPropsExA                             rex_EnumPropsExA
 EnumPropsExW                             rex_EnumPropsExW
+# shimapi420.c: packaged programs: identity, classes, Direct3D 11
+D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6973,9 +7001,7 @@ SetIScsiTunnelModeOuterAddressA                  rexb_SetIScsiTunnelModeOuterAdd
 SetIScsiTunnelModeOuterAddressW                  rexb_SetIScsiTunnelModeOuterAddressW
 AddConsoleAliasA                                 rexb_AddConsoleAliasA
 AddConsoleAliasW                                 rexb_AddConsoleAliasW
-AddIntegrityLabelToBoundaryDescriptor            rexb_AddIntegrityLabelToBoundaryDescriptor
 AddResourceAttributeAce                          rexb_AddResourceAttributeAce
-AddSIDToBoundaryDescriptor                       rexb_AddSIDToBoundaryDescriptor
 AddScopedPolicyIDAce                             rexb_AddScopedPolicyIDAce
 AddSecureMemoryCacheCallback                     rexb_AddSecureMemoryCacheCallback
 AllocateUserPhysicalPages                        rexb_AllocateUserPhysicalPages
@@ -6986,12 +7012,9 @@ CheckNameLegalDOS8Dot3A                          rexb_CheckNameLegalDOS8Dot3A
 CheckNameLegalDOS8Dot3W                          rexb_CheckNameLegalDOS8Dot3W
 CheckTokenCapability                             rexb_CheckTokenCapability
 CheckTokenMembershipEx                           rexb_CheckTokenMembershipEx
-ClosePrivateNamespace                            rexb_ClosePrivateNamespace
 CommConfigDialogA                                rexb_CommConfigDialogA
 CopyFileTransactedA                              rexb_CopyFileTransactedA
 CopyFileTransactedW                              rexb_CopyFileTransactedW
-CreateBoundaryDescriptorA                        rexb_CreateBoundaryDescriptorA
-CreateBoundaryDescriptorW                        rexb_CreateBoundaryDescriptorW
 CreateDirectoryTransactedA                       rexb_CreateDirectoryTransactedA
 CreateDirectoryTransactedW                       rexb_CreateDirectoryTransactedW
 CreateFileTransactedA                            rexb_CreateFileTransactedA
@@ -7000,8 +7023,6 @@ CreateHardLinkTransactedA                        rexb_CreateHardLinkTransactedA
 CreateHardLinkTransactedW                        rexb_CreateHardLinkTransactedW
 CreateJobSet                                     rexb_CreateJobSet
 CreateMutexExA                                   rexb_CreateMutexExA
-CreatePrivateNamespaceA                          rexb_CreatePrivateNamespaceA
-CreatePrivateNamespaceW                          rexb_CreatePrivateNamespaceW
 CreateSemaphoreExA                               rexb_CreateSemaphoreExA
 CreateSymbolicLinkTransactedA                    rexb_CreateSymbolicLinkTransactedA
 CreateSymbolicLinkTransactedW                    rexb_CreateSymbolicLinkTransactedW
@@ -7087,8 +7108,6 @@ MoveFileTransactedA                              rexb_MoveFileTransactedA
 MoveFileTransactedW                              rexb_MoveFileTransactedW
 NeedCurrentDirectoryForExePathA                  rexb_NeedCurrentDirectoryForExePathA
 NotifyUILanguageChange                           rexb_NotifyUILanguageChange
-OpenPrivateNamespaceA                            rexb_OpenPrivateNamespaceA
-OpenPrivateNamespaceW                            rexb_OpenPrivateNamespaceW
 QueryActCtxSettingsW                             rexb_QueryActCtxSettingsW
 QueryActCtxW                                     rexb_QueryActCtxW
 QueryProcessAffinityUpdateMode                   rexb_QueryProcessAffinityUpdateMode

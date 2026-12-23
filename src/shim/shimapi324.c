@@ -89,9 +89,14 @@ static int size324(HANDLE h, GEO324 *g, LARGE_INTEGER *s)
     if (!old324(h, O_GEO, NULL, 0, g, sizeof *g, &got) || got < sizeof *g) return 0;
     s->QuadPart = g->cyl.QuadPart * (LONGLONG)g->heads * (LONGLONG)g->secs * (LONGLONG)g->bps;
     if (!whole324(h) && rexsh_devname(h, n, &kind, &num, &part)) { wsprintfA(nm, "\\\\.\\PhysicalDrive%lu", num); d = CreateFileA(nm, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (d != INVALID_HANDLE_VALUE) w = d; else d = NULL; }
+    if (LOBYTE(LOWORD(GetVersion())) >= 5) {                                       /* Windows 2000: the "partition" that is the whole disk has its size (a USB stick there has no SCSI address) */
+        PI324 wp; memset(&wp, 0, sizeof wp);
+        if (old324(w, O_PART, NULL, 0, &wp, sizeof wp, &got) && got >= 28 && !wp.start.QuadPart && wp.len.QuadPart > s->QuadPart) s->QuadPart = wp.len.QuadPart;
+    }
     {   /* a SCSI disk's own word: READ CAPACITY (needs a handle that may write) */
         BYTE q[80 + 8]; HANDLE x; WCHAR nw[300]; BYTE ad[8];
-        if ((DeviceIoControl)(w, 0x00041018UL, NULL, 0, ad, 8, &got, NULL) && rexsh_devname(w, nw, &kind, &num, &part) && (x = rexsh_reopen(nw, GENERIC_READ | GENERIC_WRITE)) != NULL) {
+        memset(ad, 0, 8);
+        if (((DeviceIoControl)(w, 0x00041018UL, NULL, 0, ad, 8, &got, NULL) || LOBYTE(LOWORD(GetVersion())) >= 5) && rexsh_devname(w, nw, &kind, &num, &part) && (x = rexsh_reopen(nw, GENERIC_READ | GENERIC_WRITE)) != NULL) {
             memset(q, 0, sizeof q); *(WORD *)q = 44; q[3] = ad[5]; q[4] = ad[6]; q[5] = ad[7]; q[6] = 10; q[7] = 24; q[8] = 1; *(DWORD *)(q + 12) = 8; *(DWORD *)(q + 16) = 10; *(DWORD *)(q + 20) = 80; *(DWORD *)(q + 24) = 48; q[28] = 0x25;
             if ((DeviceIoControl)(x, 0x0004D004UL, q, sizeof q, q, sizeof q, &got, NULL) && !q[2] && *(DWORD *)(q + 12) == 8) {
                 DWORD last = (DWORD)q[80] << 24 | (DWORD)q[81] << 16 | (DWORD)q[82] << 8 | q[83], bs = (DWORD)q[84] << 24 | (DWORD)q[85] << 16 | (DWORD)q[86] << 8 | q[87];
@@ -127,6 +132,10 @@ static void partex324(BYTE *o, const PI324 *p)                                  
 static DWORD str324(BYTE *d, DWORD at, int field, const char *s) { if (!s[0]) return at; lstrcpyA((char *)d + at, s); *(DWORD *)(d + field) = at; return at + (DWORD)lstrlenA(s) + 1; }
 static int give324(const BYTE *d, DWORD size, void *out, DWORD outlen, LPDWORD ret)    /* as much as fits: programs ask for the header first */
 { if (!out || outlen < 8) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return -1; } if (outlen > size) outlen = size; memcpy(out, d, outlen); if (ret) *ret = outlen; return 1; }
+/* vendor, product and revision filled up with blanks to their 8, 16 and 4 characters, as a disk answers INQUIRY and
+ * Windows hands it on: BOOTICE puts them together ("QEMUQEMU HARDDISK").  A disk on ATA has one name of 40
+ * characters and no vendor; ATAPI.SYS of NT 4.0 cut it after the eighth ("QEMU HAR", "DDISK"). */
+static const char *pad324(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 static int property324(HANDLE h, const DWORD *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret)
 {
     BYTE d[40 + 160], *id; DVFACT f; DWORD n, got = 0; int r;
@@ -138,7 +147,13 @@ static int property324(HANDLE h, const DWORD *in, DWORD inlen, void *out, DWORD 
     if (in[0] == 0) {                                                              /* STORAGE_DEVICE_DESCRIPTOR */
         if (in[1] == 1) { if (ret) *ret = 0; return 1; }
         *(DWORD *)d = 40; d[8] = (BYTE)(f.type > 0 ? f.type : 0); d[10] = (BYTE)(f.removable == 1 || f.type == 5); *(DWORD *)(d + 28) = (DWORD)f.bus;
-        n = str324(d, 40, 12, f.vendor); n = str324(d, n, 16, f.product); n = str324(d, n, 20, f.rev); n = str324(d, n, 24, f.serial); *(DWORD *)(d + 4) = n;
+        {   char pv[9], pp[17], pr[5], model[64]; int k;
+            if (f.bus == 3 && f.vendor[0] && lstrlenA(f.vendor) <= 8 && lstrlenA(f.product) < 40) {
+                pad324(model, f.vendor, 8); lstrcpyA(model + 8, f.product); for (k = lstrlenA(model); k > 0 && model[k - 1] == ' '; k--) ; model[k] = 0;
+                n = str324(d, 40, 16, model); n = str324(d, n, 20, f.rev);
+            } else if (f.bus == 3) { n = str324(d, 40, 12, f.vendor); n = str324(d, n, 16, f.product); n = str324(d, n, 20, f.rev); }
+            else { n = str324(d, 40, 12, pad324(pv, f.vendor, 8)); n = str324(d, n, 16, pad324(pp, f.product, 16)); n = str324(d, n, 20, pad324(pr, f.rev, 4)); }
+            n = str324(d, n, 24, f.serial); *(DWORD *)(d + 4) = n; }
         return give324(d, n, out, outlen, ret);
     }
     if (in[0] == 1) {                                                              /* STORAGE_ADAPTER_DESCRIPTOR */
