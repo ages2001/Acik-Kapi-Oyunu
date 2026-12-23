@@ -617,6 +617,7 @@ static void *system_resource(const char *key)
         default: i = (int)v; if ((o = text_style(i, (WORD)((v - i) * 10000 + 0.5))) != NULL) wo_out(o, &r); return r;
         }
     }
+    { int L = lstrlenA(key); if (L > 20 && !strcmp(key + L - 20, "BorderThemeThickness")) { th[0] = th[1] = th[2] = th[3] = 2; if ((m = wm_gen("Windows.Foundation.IReference`1", WUX "Thickness")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, th, &r); } return r; } }
     if ((!strstr(key, "Brush") && !strstr(key, "Color")) || (c = system_colour(key)) == 0) return NULL;
     own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1;
     if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
@@ -887,12 +888,13 @@ static const WM M_UE[] = { { "get_DesiredSize", (void *)ue_want }, { "get_Render
 static HRESULT WINAPI gt_point(WF *t, FPOINT p, FPOINT *out) { if (!out) return E_POINTER; if (!t->o->c || strcmp(NM(t->o->c->name), WUX "Media.TranslateTransform")) return E_NOTIMPL; out->x = p.x + (float)wrt_get_d(t->o, "X", 0); out->y = p.y + (float)wrt_get_d(t->o, "Y", 0); return S_OK; }
 static HRESULT WINAPI gt_rect(WF *t, FRECT p, FRECT *out) { if (!out) return E_POINTER; if (!t->o->c || strcmp(NM(t->o->c->name), WUX "Media.TranslateTransform")) return E_NOTIMPL; *out = p; out->x += (float)wrt_get_d(t->o, "X", 0); out->y += (float)wrt_get_d(t->o, "Y", 0); return S_OK; }
 static const WM M_GT[] = { { "TransformPoint", (void *)gt_point }, { "TransformBounds", (void *)gt_rect }, { NULL, NULL } };
+static int g_bykey;                                           /* the last thing touched was the keyboard */
 static HRESULT WINAPI ct_focus(WF *t, int how, BYTE *ok)
 {
-    XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; WO *a; XE *was; (void)how; if (!ok) return E_POINTER; *ok = 0; if (!w || !xe_b(e, "IsEnabled", 1) || !xe_b(e, "IsTabStop", 1)) return S_OK;
+    XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; WO *a; XE *was; if (!ok) return E_POINTER; *ok = 0; if (!w || !xe_b(e, "IsEnabled", 1) || !xe_b(e, "IsTabStop", 1)) return S_OK;
     if (w->focus != e) {
-        was = w->focus; w->focus = e; if (was && (a = xa_args(WUX "RoutedEventArgs", me(was))) != NULL) { was->focus = 0; xt_looks(was, 1); xa_route(was, "LostFocus", a); wo_rel(a); }
-        e->focus = 1; xt_looks(e, 1); if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { xa_route(e, "GotFocus", a); wo_rel(a); } redraw(w);
+        was = w->focus; w->focus = e; if (was && (a = xa_args(WUX "RoutedEventArgs", me(was))) != NULL) { was->focus = 0; wrt_put_i(was->o, "FocusState", 0); xt_looks(was, 1); xa_route(was, "LostFocus", a); wo_rel(a); }
+        e->focus = (BYTE)(how == 2 || (how == 3 && g_bykey) ? 2 : 1); wrt_put_i(e->o, "FocusState", how); xt_looks(e, 1); if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { xa_route(e, "GotFocus", a); wo_rel(a); } redraw(w);
     }
     *ok = 1; return S_OK;
 }
@@ -1018,12 +1020,13 @@ static void click(XE *e)
     if (e->type == ET_BUTTON && (a = wo_inner(wrt_get_o(o, "Flyout"))) != NULL && xe_of(o)) fly_open(a, e, NULL);
     wo_rel(o);
 }
-static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, 1, &ok); return; } }
+static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, g_bykey ? 2 : 1, &ok); return; } }
 static int pointer(XW *w, const char *ev, WO *core)
 {
     WO *p = wo_of(wrt_get_o(core, "CurrentPoint")), *q, *a; FPOINT f; XE *e, *b; int h = 0, kind; static XE *pressed; static int pk;
     if (!p || !w->root) return 0;
     wrt_get(p, "Position", &f, 8); q = wo_of(wrt_get_o(p, "Properties")); kind = q ? wrt_get_i(q, "PointerUpdateKind", 0) : 0;
+    if (!strcmp(ev, "PointerPressed")) g_bykey = 0;
     e = w->hold ? w->hold : xw_hit(w, f.x, f.y);
     if (!strcmp(ev, "PointerPressed") && !w->hold) { static int eaten; (void)eaten; if (pop_away(w, e) || split_away(w, e)) { redraw(w); return 1; } }
     if ((q = source_at(w->hold ? w->hold : e)) != NULL) {     /* the program reads this panel's pointer itself, on another thread */
@@ -1060,6 +1063,7 @@ static int key(XW *w, const char *ev, WO *core)
     if (!strcmp(ev, "CharacterReceived")) { if (e && e->type == ET_BOX && xe_type(e, wrt_get_i(core, "KeyCode", 0), 0)) { redraw(w); return 1; } return 0; }
     if (!e) e = w->root;
     if (!e) return 0;
+    if (down) g_bykey = 1;
     if ((a = xa_args(WUX "Input.KeyRoutedEventArgs", me(e))) == NULL) return 0;
     wrt_put_i(a, "Key", vk); wrt_put_i(a, "OriginalKey", vk); wrt_put(a, "KeyStatus", 'v', st, 12); h = xa_route(e, ev, a); wo_rel(a);
     if (down && vk == VK_ESCAPE && pop_esc(w)) { redraw(w); return 1; }

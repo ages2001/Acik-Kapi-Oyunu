@@ -315,12 +315,11 @@ static void grid(XE *e, float w, float h)
         xe_measure(k, INF, has(g->r, r, rs, 1) && rs == 1 ? g->r[r].size : INF); if (cs == 1) { if (g->c[c].type != 1 && k->dw > g->c[c].size) g->c[c].size = MINF(k->dw, g->c[c].max); } else { float have = sum(g->c, c, cs, g->nc); if (k->dw > have) for (i = c + cs - 1; i >= c; i--) if (g->c[i].type != 1) { g->c[i].size += k->dw - have; break; } }
     }
     share(g->c, g->nc, w);
-    for (pass = 0; pass < 2; pass++) for (k = e->kid; k; k = k->next) {           /* rows, with the widths known */
+    for (pass = 0; pass < 2; pass++) { if (pass) share(g->r, g->nr, h); for (k = e->kid; k; k = k->next) {           /* rows, with the widths known */
         int star; float cw, ch; cell(k, g, &r, &c, &rs, &cs); star = has(g->r, r, rs, 2) && h < INF; if (star != pass) continue;
-        if (pass && k == e->kid) share(g->r, g->nr, h);
         cw = sum(g->c, c, cs, g->nc) + gx * (cs - 1); ch = star ? sum(g->r, r, rs, g->nr) + gy * (rs - 1) : has(g->r, r, rs, 1) && rs == 1 ? g->r[r].size : INF; xe_measure(k, cw, ch);
         if (!star) { if (rs == 1) { if (g->r[r].type != 1 && k->dh > g->r[r].size) g->r[r].size = MINF(k->dh, g->r[r].max); } else { float have = sum(g->r, r, rs, g->nr); if (k->dh > have) for (i = r + rs - 1; i >= r; i--) if (g->r[i].type != 1) { g->r[i].size += k->dh - have; break; } } }
-    }
+    } }
     {   /* what it wants: stars count as much as what is in them */
         float sw = 0, sh = 0; for (k = e->kid; k; k = k->next) { cell(k, g, &r, &c, &rs, &cs); if (cs == 1 && g->c[c].type == 2 && w < INF && k->dw > g->c[c].min) g->c[c].min = MINF(k->dw, g->c[c].max); if (rs == 1 && g->r[r].type == 2 && h < INF && k->dh > g->r[r].min) g->r[r].min = MINF(k->dh, g->r[r].max); if (cs > 1 && k->dw > sw) sw = k->dw; if (rs > 1 && k->dh > sh) sh = k->dh; }
         e->uw = gx * (g->nc - 1); for (i = 0; i < g->nc; i++) { e->uw += g->c[i].type == 2 ? g->c[i].min : g->c[i].size; } e->uh = gy * (g->nr - 1); for (i = 0; i < g->nr; i++) e->uh += g->r[i].type == 2 ? g->r[i].min : g->r[i].size;

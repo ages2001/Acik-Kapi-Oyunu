@@ -280,7 +280,7 @@ void xt_looks(XE *e, int go)
     } else if (wo_is(e->o, WUC "MenuFlyoutItemBase") || !e->sel) { if (!to(e, m) && !strcmp(m, "Pressed")) to(e, "PointerOver"); if (wo_is(e->o, WUC "ToggleMenuFlyoutItem")) to(e, xe_b(e, "IsChecked", 0) ? "Checked" : "Unchecked"); if (e->type == ET_ITEM) to(e, "Unselected"); }
     else { wsprintfA(k, "Selected%s", (LPSTR)(strcmp(m, "Normal") ? m : "")); if (!to(e, k)) { wsprintfA(k, "%sSelected", (LPSTR)m); if (!to(e, k)) { to(e, m); to(e, "Selected"); } } }
     if (e->type == ET_TOGGLE && wo_is(e->o, WUC "ToggleSwitch")) to(e, xe_b(e, "IsOn", 0) ? "On" : "Off");
-    to(e, e->focus ? "Focused" : "Unfocused");
+    to(e, e->focus > 1 ? "Focused" : "Unfocused"); if (e->focus == 1) to(e, "PointerFocused");           /* (the frame is for the keyboard only) */
 }
 /* AdaptiveTrigger, and triggers of the program's own */
 static int active(XW *w, WO *st, double *best)               /* -1: this state has no triggers */
