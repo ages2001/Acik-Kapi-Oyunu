@@ -79,6 +79,7 @@ void dvnt_scan(void);
 void dv9x_scan(void);
 int dvnt_pci(int bus, int dev, int fn);                               /* a PCI function's node, -1 */
 int dv9x_pci(int bus, int dev, int fn);
+int dv9x_bus(int disk);                                              /* its STORAGE_BUS_TYPE there, 0: not known */
 int dv9x_fact(int disk, DVFACT *f);                                   /* \\.\PhysicalDriveN on Windows 9x: 1 = a disk whose USB driver has told what it is */
 
 /* the USB driver's devices on Windows NT 3.x / 4.0 (shimapi323.c): what a driver has told, in one form for all of them */

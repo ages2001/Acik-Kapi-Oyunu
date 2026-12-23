@@ -109,7 +109,7 @@ static int rexh_front(const char *fn)
 static int rexh_deep(const char *fn)
 {
     static int need = -1;
-    if (rexl_ncmp(fn, "GetDeviceCaps")) return 0;
+    if (rexl_ncmp(fn, "GetDeviceCaps") && rexl_ncmp(fn, "CreateCompatibleBitmap")) return 0;      /* (both or none: the view is of one piece) */
     if (need < 0) {
         DWORD v = GetVersion(); HDC dc;
         need = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5;

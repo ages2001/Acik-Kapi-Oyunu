@@ -82,7 +82,7 @@ REXAPI WCHAR *__cdecl rex_ldap_err2stringW(ULONG e)
     P h = (P)L55("ldap_err2stringW");
     WCHAR *w;
     if (h) return h(e);
-    w = buf[(InterlockedIncrement(&slot) & 0x7FFFFFFF) % 64];
+    w = buf[(rexl_add(&slot, 1) & 0x7FFFFFFF) % 64];
     MultiByteToWideChar(CP_ACP, 0, text55(e), -1, w, 64);
     return w;
 }

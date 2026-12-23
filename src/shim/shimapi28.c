@@ -179,16 +179,25 @@ static DWORD *ring28(int x, int y, int w, int h)
 /* what is beside the window has changed: the edge of the backdrop follows, pixel by pixel.  1: something did */
 static int edge28(LW28 *e)
 {
-    DWORD *n; int w = e->w, h = e->hgt, x, y, any = 0;
+    DWORD *n; int w = e->w, h = e->hgt, x, y, any = 0; RECT oc; HWND ow = GetWindow(e->h, GW_OWNER);
+    /* a pixel over the owner's client area is made of one from there, not of the owner's frame or of what is beyond it */
+    SetRectEmpty(&oc);
+    if (ow && IsWindowVisible(ow) && GetClientRect(ow, &oc)) { MapWindowPoints(ow, NULL, (POINT *)&oc, 2); OffsetRect(&oc, -e->x, -e->y); }
+#define IN28(px, py) ((px) >= oc.left && (px) < oc.right && (py) >= oc.top && (py) < oc.bottom)
     if (!e->back || !(n = ring28(e->x, e->y, w, h))) return 0;
     if (e->ring && e->rw == w && e->rh == h && memcmp(n, e->ring, (DWORD)(w + h) * 2 * sizeof(DWORD))) {
         for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-            int d[4], i[4], k, m = -1; BYTE *p;
+            int d[4], i[4], q[4], k, m = -1, in = IN28(x, y); BYTE *p;
             if (x >= EDGE28 && x < w - EDGE28 && y >= EDGE28 && y < h - EDGE28) { x = w - EDGE28 - 1; continue; }
             d[0] = y; i[0] = x; d[1] = h - 1 - y; i[1] = w + x; d[2] = x; i[2] = 2 * w + y; d[3] = w - 1 - x; i[3] = 2 * w + h + y;
-            for (k = 0; k < 4; k++) if (n[i[k]] != NONE28 && (m < 0 || d[k] < d[m])) m = k;         /* the nearest pixel outside */
-            if (m < 0 || d[m] >= EDGE28 || n[i[m]] == e->ring[i[m]]) continue;
+            q[0] = IN28(x, -1); q[1] = IN28(x, h); q[2] = IN28(-1, y); q[3] = IN28(w, y);
+            for (k = 0; k < 4; k++) if (n[i[k]] != NONE28 && q[k] == in && (m < 0 || d[k] < d[m])) m = k;         /* the nearest pixel outside */
             p = e->back + (DWORD)(h - 1 - y) * stride24(w) + (DWORD)x * 3;
+            if (m < 0 || d[m] >= EDGE28) {               /* none near: the one in its row or column that had the same colour before */
+                DWORD was = p[0] | (DWORD)p[1] << 8 | (DWORD)p[2] << 16;
+                for (m = -1, k = 0; k < 4; k++) if (n[i[k]] != NONE28 && q[k] == in && e->ring[i[k]] == was && (m < 0 || d[k] < d[m])) m = k;
+            }
+            if (m < 0 || n[i[m]] == e->ring[i[m]]) continue;
             p[0] = (BYTE)n[i[m]]; p[1] = (BYTE)(n[i[m]] >> 8); p[2] = (BYTE)(n[i[m]] >> 16); any = 1;
         }
     }
@@ -196,6 +205,7 @@ static int edge28(LW28 *e)
     e->ring = n; e->rw = w; e->rh = h;
     return any;
 }
+#undef IN28
 static void watch28(LW28 *e) { if (!e->timer) e->timer = SetTimer(e->h, TIMER28, 250, NULL) != 0; }
 
 /* a backdrop for the rectangle the window is about to take.  hidden = the

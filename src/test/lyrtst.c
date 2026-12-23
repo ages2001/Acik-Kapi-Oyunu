@@ -27,5 +27,10 @@ int main(void)
     at("square", 140, 140, RGB(0, 0, 255)); at("left edge, yellow behind", 104, 140, RGB(255, 255, 0));
     g_c = RGB(0, 255, 0); InvalidateRect(a, NULL, FALSE); pump(1200);
     at("beside it, now green", 95, 140, RGB(0, 255, 0)); at("left edge", 104, 140, RGB(0, 255, 0)); at("upper edge", 140, 103, RGB(0, 255, 0)); at("right edge", 175, 140, RGB(0, 255, 0)); at("lower edge", 140, 176, RGB(0, 255, 0)); at("corner", 101, 101, RGB(0, 255, 0)); at("square", 140, 140, RGB(0, 0, 255));
+    /* at the right edge of the window behind: beyond it is another colour */
+    { HWND k = CreateWindowA("LyrTst", "", WS_POPUP | WS_CLIPSIBLINGS, 260, 60, 100, 200, NULL, NULL, c.hInstance, NULL); COLORREF g = g_c; HDC q; RECT r; HBRUSH br;
+      ShowWindow(k, SW_SHOWNOACTIVATE); g_c = RGB(255, 0, 0); UpdateWindow(k); g_c = g; at0.x = 180; f(b, NULL, &at0, &s, sd, &z, 0, bf, 2); pump(600);
+      g_c = RGB(255, 255, 0); InvalidateRect(a, NULL, FALSE); UpdateWindow(a); q = GetDC(k); GetClientRect(k, &r); br = CreateSolidBrush(RGB(0, 255, 255)); FillRect(q, &r, br); DeleteObject(br); ReleaseDC(k, q); pump(1200);
+      at("beyond the edge", 262, 140, RGB(0, 255, 255)); at("last pixels before the edge", 256, 140, RGB(255, 255, 0)); at("... in the lower corner", 258, 178, RGB(255, 255, 0)); }
     printf("%d wrong\n", bad); return bad;
 }

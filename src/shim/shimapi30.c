@@ -760,7 +760,7 @@ HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl)
         if (s->state == P9_LISTEN) {
             int tries;
             for (tries = 0; tries < 64 && !h; tries++) {
-                wsprintfA(ck, "C%08lX%08lX%04lX", GetCurrentProcessId(), GetTickCount(), (DWORD)(InterlockedIncrement(&ctr) & 0xFFFF));
+                wsprintfA(ck, "C%08lX%08lX%04lX", GetCurrentProcessId(), GetTickCount(), (DWORD)(rexl_add(&ctr, 1) & 0xFFFF));
                 nm30(n, 'E', ck);
                 h = CreateFileMappingA(INVALID_HANDLE_VALUE, sa, PAGE_READWRITE, 0, P9_SIZE, n);
                 if (h && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(h); h = NULL; }

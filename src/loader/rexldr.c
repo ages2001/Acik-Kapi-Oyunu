@@ -31,6 +31,7 @@
 #include "rexprog.h"
 #include "rexcd.h"
 #include "rexosver.h"
+#include "rexinno.h"
 #include "../setup/rexshort.h"
 #include <string.h>
 #include <stdlib.h>
@@ -1629,7 +1630,9 @@ static void known_neuter(const char *app, const char *path, const char *name, re
 /* The Windows a program's file asks for: the system starts none whose subsystem
  * version is newer than itself, so a program made for 10.0 only (Chromium since
  * version 110) runs on nothing older and is not told that it does.  A file that
- * is prepared has a lower number; the original is in _REX\. */
+ * is prepared has a lower number; the original is in _REX\.  An Inno Setup
+ * installer keeps what it asks for in its data (rexinno.h: VS Code's is a
+ * program for 5.0 that wants 10.0). */
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
@@ -1638,6 +1641,7 @@ static const char *asked_mode(const char *exe)
     if (h != INVALID_HANDLE_VALUE) {
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+        { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
         CloseHandle(h);
     }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
@@ -2104,15 +2108,33 @@ static int prep_cd(const char *instdir, const char *path, const char *dir)
     ldr_trace("REXLDR: the prepared copy of a file that cannot be written", f, (DWORD)r, 0);
     return r > 1 ? 2 : has_rex_section(f) || (rexpe_managed(f) == 1 && !r) ? 5 : 1;
 }
+/* The Explorer of Windows 95 / 98 starts a program under its short name (C:\CDI\DISKIN~1.EXE), everybody else under its
+ * long one.  The original in _REX and the profile are named after the program: with two names it had two profiles, and the
+ * original was not found under the other name, so that a newer RetroExtender never prepared the program again
+ * (CrystalDiskInfo on Windows 98).  Here the last part of a path becomes the long name; alt: its short name, or "". */
+static void long_name(char *path, char *alt)
+{
+    WIN32_FIND_DATAA d; HANDLE h; char p[MAX_PATH]; int n;
+    if (alt) alt[0] = 0;
+    if (strchr(path, '*') || strchr(path, '?') || (h = FindFirstFileA(path, &d)) == INVALID_HANDLE_VALUE) return;
+    FindClose(h);
+    n = (int)(rex_basename(path) - path);
+    if (!d.cAlternateFileName[0] || !rex_stricmp(d.cAlternateFileName, d.cFileName) || strchr(d.cFileName, '?') || n + lstrlenA(d.cFileName) >= MAX_PATH) return;
+    if (alt) rex_strlcpy(alt, d.cAlternateFileName, 14);
+    if (!rex_stricmp(path + n, d.cFileName)) return;
+    memcpy(p, path, (size_t)n); lstrcpyA(p + n, d.cFileName);
+    if (GetFileAttributesA(p) != 0xFFFFFFFFUL) lstrcpyA(path, p);
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
-    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
+    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], alt[14], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, again = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
+    long_name(path, alt);
     if (rexl_windows_file(path)) return 3;
     rex_dirname(path, dir, MAX_PATH);
     if (!rex_stricmp(rex_basename(dir), "_REX")) {
@@ -2144,6 +2166,10 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
+    if (alt[0] && GetFileAttributesA(backup) == 0xFFFFFFFFUL) {                     /* prepared under its short name once */
+        rex_path_join(bdir, alt, busy, MAX_PATH);
+        if (GetFileAttributesA(busy) != 0xFFFFFFFFUL && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
+    }
     rexl_mark83(backup, "UP", busy, MAX_PATH);
     if (busy[0] && GetFileAttributesA(busy) != 0xFFFFFFFFUL && GetFileAttributesA(backup) != 0xFFFFFFFFUL) {
         /* a renewal in place (below) did not come to its end */
@@ -3235,6 +3261,20 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (GetFullPathNameA(target, MAX_PATH, targdir, &fp) == 0)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
+        long_name(target, NULL);
+    }
+    {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
+        int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
+        if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
+            if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
+            if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
+            { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
+            wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
+            ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+            if (!CreateProcessA(NULL, bc, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) die("The command interpreter did not start.");
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            return 0;
+        }
     }
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where

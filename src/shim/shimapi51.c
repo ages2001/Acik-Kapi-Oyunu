@@ -13,6 +13,11 @@
  * REXSHIM's shell link (offered by CoCreateInstance only where the system's
  * OLE32 has no CLSID_ShellLink, shimapi16.c):
  *
+ *   IPropertyStore (Windows 7): setup programs give a link the program's
+ *   AppUserModelID there (VS Code's: "Interface not supported" without it).
+ *   The values are kept in the link file as Windows keeps them, in a block
+ *   behind its strings (MS-SHLLINK PropertyStoreDataBlock, MS-PROPSTORE);
+ *
  *   IShellLinkW, IShellLinkA, IPersistFile (IPersist), with every method;
  *   Save writes a real shell link file (MS-SHLLINK: header, LinkInfo with
  *   the local base path, and the name / relative path / working directory
@@ -56,11 +61,13 @@ static const GUID iid51_unk    = { 0x00000000, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0
 static const GUID iid51_linkw  = { 0x000214F9, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID iid51_linka  = { 0x000214EE, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID iid51_pfile  = { 0x0000010B, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static const GUID iid51_store  = { 0x886D8EEBUL, 0x8CF2, 0x4446, { 0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99 } };
 static const GUID iid51_persist= { 0x0000010C, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 
 #define L51_ARGS 1024
 typedef struct {
-    void **vtw, **vta, **vtf;                          /* IShellLinkW, IShellLinkA, IPersistFile */
+    void **vtw, **vta, **vtf, **vts;                   /* IShellLinkW, IShellLinkA, IPersistFile, IPropertyStore */
+    void *ps;                                          /* the properties, in memory (shimapi239.c), once there are any */
     LONG refs;
     WCHAR path[MAX_PATH], dir[MAX_PATH], icon[MAX_PATH], desc[MAX_PATH], rel[MAX_PATH], file[MAX_PATH];
     WCHAR args[L51_ARGS];
@@ -71,6 +78,7 @@ typedef struct {
 #define FROMW(p) ((L51 *)(p))
 #define FROMA(p) ((L51 *)((BYTE *)(p) - sizeof(void *)))
 #define FROMF(p) ((L51 *)((BYTE *)(p) - 2 * sizeof(void *)))
+#define FROMS(p) ((L51 *)((BYTE *)(p) - 3 * sizeof(void *)))
 
 static int is9x51(void) { return (GetVersion() & 0x80000000UL) != 0; }
 static int wlen51(const WCHAR *s) { int n = 0; if (s) while (s[n]) n++; return n; }
@@ -104,6 +112,7 @@ static HRESULT qi51(L51 *o, const GUID *i, void **out)
     if (guideq51(i, &iid51_unk) || guideq51(i, &iid51_linkw)) *out = &o->vtw;
     else if (guideq51(i, &iid51_linka)) *out = &o->vta;
     else if (guideq51(i, &iid51_pfile) || guideq51(i, &iid51_persist)) *out = &o->vtf;
+    else if (guideq51(i, &iid51_store)) *out = &o->vts;
     else { *out = NULL; return E_NOINTERFACE; }
     InterlockedIncrement(&o->refs);
     return S_OK;
@@ -112,7 +121,7 @@ static ULONG add51(L51 *o) { return (ULONG)InterlockedIncrement(&o->refs); }
 static ULONG rel51(L51 *o)
 {
     LONG n = InterlockedDecrement(&o->refs);
-    if (!n) { if (o->idl) HeapFree(GetProcessHeap(), 0, o->idl); HeapFree(GetProcessHeap(), 0, o); }
+    if (!n) { if (o->ps) ((ULONG (WINAPI *)(void *))(*(void ***)o->ps)[2])(o->ps); if (o->idl) HeapFree(GetProcessHeap(), 0, o->idl); HeapFree(GetProcessHeap(), 0, o); }
     return (ULONG)n;
 }
 static HRESULT WINAPI w_qi(void *t, const GUID *i, void **o) { return qi51(FROMW(t), i, o); }
@@ -124,6 +133,27 @@ static ULONG WINAPI a_rel(void *t) { return rel51(FROMA(t)); }
 static HRESULT WINAPI f_qi(void *t, const GUID *i, void **o) { return qi51(FROMF(t), i, o); }
 static ULONG WINAPI f_add(void *t) { return add51(FROMF(t)); }
 static ULONG WINAPI f_rel(void *t) { return rel51(FROMF(t)); }
+
+/* ---- IPropertyStore: a store in memory does the work -------------------------- */
+HRESULT WINAPI rex_PSCreateMemoryPropertyStore(const void *iid, void **out);        /* shimapi239.c */
+HRESULT WINAPI rex_PropVariantClear(void *v);
+typedef struct { GUID f; DWORD pid; } KEY51;
+typedef struct { USHORT vt, r1, r2, r3; union { WCHAR *s; DWORD d; LONG l; SHORT b; ULONGLONG q; GUID *g; void *two[2]; } u; } PV51;   /* PROPVARIANT */
+static void **store51(L51 *o) { if (!o->ps && rex_PSCreateMemoryPropertyStore(&iid51_store, &o->ps) != S_OK) o->ps = NULL; return o->ps ? *(void ***)o->ps : NULL; }
+static HRESULT WINAPI s_qi(void *t, const GUID *i, void **o) { return qi51(FROMS(t), i, o); }
+static ULONG WINAPI s_add(void *t) { return add51(FROMS(t)); }
+static ULONG WINAPI s_rel(void *t) { return rel51(FROMS(t)); }
+static HRESULT WINAPI s_count(void *t, DWORD *n) { void **v = store51(FROMS(t)); return v ? ((HRESULT (WINAPI *)(void *, DWORD *))v[3])(FROMS(t)->ps, n) : E_OUTOFMEMORY; }
+static HRESULT WINAPI s_at(void *t, DWORD i, KEY51 *k) { void **v = store51(FROMS(t)); return v ? ((HRESULT (WINAPI *)(void *, DWORD, KEY51 *))v[4])(FROMS(t)->ps, i, k) : E_OUTOFMEMORY; }
+static HRESULT WINAPI s_get(void *t, const KEY51 *k, PV51 *p) { void **v = store51(FROMS(t)); return v ? ((HRESULT (WINAPI *)(void *, const KEY51 *, PV51 *))v[5])(FROMS(t)->ps, k, p) : E_OUTOFMEMORY; }
+static HRESULT WINAPI s_set(void *t, const KEY51 *k, const PV51 *p)
+{
+    void **v = store51(FROMS(t)); HRESULT hr = v ? ((HRESULT (WINAPI *)(void *, const KEY51 *, const PV51 *))v[6])(FROMS(t)->ps, k, p) : E_OUTOFMEMORY;
+    if (SUCCEEDED(hr)) FROMS(t)->dirty = 1;
+    return hr;
+}
+static HRESULT WINAPI s_commit(void *t) { (void)t; return S_OK; }                    /* (they go into the file with IPersistFile::Save) */
+static void *vts51[] = { (void *)s_qi, (void *)s_add, (void *)s_rel, (void *)s_count, (void *)s_at, (void *)s_get, (void *)s_set, (void *)s_commit };
 
 /* ---- the link's data, shared by both string forms ----------------------- */
 static HRESULT getpath51(L51 *o, WIN32_FIND_DATAW *fdw, WIN32_FIND_DATAA *fda)
@@ -339,6 +369,55 @@ static void putstr51(B51 *b, const WCHAR *s)
     put16(b, (WORD)n); put51(b, s, (DWORD)n * 2);
 }
 
+/* the properties as a block of the link file: per format identifier a storage
+ * ("1SPS", the identifier, the values, 0), and 0 behind the last one */
+static void props51(L51 *o, B51 *b)
+{
+    DWORD n = 0, i, j, at = b->n, st, sz; KEY51 k, q; PV51 v; int len;
+    if (!o->ps || s_count(&o->vts, &n) != S_OK || !n) return;
+    put32(b, 0); put32(b, 0xA0000009UL);
+    for (i = 0; i < n; i++) {
+        if (s_at(&o->vts, i, &k) != S_OK) continue;
+        for (j = 0; j < i; j++) if (s_at(&o->vts, j, &q) == S_OK && guideq51(&q.f, &k.f)) break;
+        if (j < i) continue;                           /* this identifier's storage is written already */
+        st = b->n; put32(b, 0); put32(b, 0x53505331UL); put51(b, &k.f, 16);
+        for (j = i; j < n; j++) {
+            if (s_at(&o->vts, j, &q) != S_OK || !guideq51(&q.f, &k.f)) continue;
+            memset(&v, 0, sizeof v); if (s_get(&o->vts, &q, &v) != S_OK) continue;
+            sz = b->n; put32(b, 0); put32(b, q.pid); put51(b, "", 1);
+            if ((v.vt == 31 /* VT_LPWSTR */ || v.vt == 8 /* VT_BSTR */) && v.u.s) {
+                len = wlen51(v.u.s) + 1; put32(b, 31); put32(b, (DWORD)len); put51(b, v.u.s, (DWORD)len * 2); if (len & 1) put16(b, 0);
+            } else if (v.vt == 11 /* VT_BOOL */) { put32(b, 11); put16(b, (WORD)v.u.b); put16(b, 0); }
+            else if (v.vt == 19 || v.vt == 3) { put32(b, v.vt); put32(b, v.u.d); }       /* VT_UI4, VT_I4 */
+            else if (v.vt == 64 || v.vt == 21) { put32(b, v.vt); put51(b, &v.u.q, 8); }  /* VT_FILETIME, VT_UI8 */
+            else if (v.vt == 72 /* VT_CLSID */ && v.u.g) { put32(b, 72); put51(b, v.u.g, 16); }
+            else { if (v.vt) rexsh_trace("shell link: a property of a kind that is not written", "", v.vt, q.pid); b->n = sz; rex_PropVariantClear(&v); continue; }
+            rex_PropVariantClear(&v);
+            if (!b->bad) *(DWORD *)(b->b + sz) = b->n - sz;
+        }
+        put32(b, 0); if (!b->bad) *(DWORD *)(b->b + st) = b->n - st;
+    }
+    put32(b, 0); if (!b->bad) *(DWORD *)(b->b + at) = b->n - at;
+}
+static void getprops51(L51 *o, const BYTE *d, DWORD n)  /* d: behind the signature */
+{
+    DWORD p = 0, st, e, z; KEY51 k; PV51 v; WORD vt;
+    while (p + 28 <= n && (st = *(const DWORD *)(d + p)) >= 28 && st <= n - p && *(const DWORD *)(d + p + 4) == 0x53505331UL) {
+        memcpy(&k.f, d + p + 8, 16); e = p + st; p += 24;
+        while (p + 13 <= e && (z = *(const DWORD *)(d + p)) >= 13 && z <= e - p) {
+            const BYTE *q = d + p + 13; DWORD r = z - 13;
+            k.pid = *(const DWORD *)(d + p + 4); vt = *(const WORD *)(d + p + 9); memset(&v, 0, sizeof v); v.vt = vt;
+            if (vt == 31 && r >= 6) { DWORD c = *(const DWORD *)q; WCHAR *w; if (c && c <= (r - 4) / 2 && (w = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (c + 1) * 2)) != NULL) { memcpy(w, q + 4, c * 2); w[c] = 0; v.u.s = w; s_set(&o->vts, &k, &v); HeapFree(GetProcessHeap(), 0, w); } }
+            else if (vt == 11 && r >= 2) { v.u.b = *(const SHORT *)q; s_set(&o->vts, &k, &v); }
+            else if ((vt == 19 || vt == 3) && r >= 4) { v.u.d = *(const DWORD *)q; s_set(&o->vts, &k, &v); }
+            else if ((vt == 64 || vt == 21) && r >= 8) { memcpy(&v.u.q, q, 8); s_set(&o->vts, &k, &v); }
+            else if (vt == 72 && r >= 16) { GUID g; memcpy(&g, q, 16); v.u.g = &g; s_set(&o->vts, &k, &v); }
+            p += z;
+        }
+        p = e;
+    }
+}
+
 /* A volume without long names (FAT under Windows NT 3.x's own driver, which
  * answers ERROR_INVALID_NAME for "Mozilla Firefox.lnk"): the link file goes
  * under an 8.3 alias of every long component instead - the first four letters
@@ -461,6 +540,7 @@ static HRESULT save51(L51 *o, const WCHAR *file)
     if (flags & LF_WORKDIR) putstr51(&b, o->dir);
     if (flags & LF_ARGS) putstr51(&b, o->args);
     if (flags & LF_ICON) putstr51(&b, o->icon);
+    props51(o, &b);
     put32(&b, 0);                                      /* terminal block */
     if (b.bad) { if (b.b) HeapFree(GetProcessHeap(), 0, b.b); return E_OUTOFMEMORY; }
     if (is9x51()) { char a[MAX_PATH]; w2a51(file, a, MAX_PATH); h = CreateFileA(a, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); }
@@ -533,6 +613,13 @@ static HRESULT load51(L51 *o, const WCHAR *file)
     if ((flags & LF_WORKDIR) && !getstr51(d, n, &at, uni, o->dir, MAX_PATH)) goto bad;
     if ((flags & LF_ARGS) && !getstr51(d, n, &at, uni, o->args, L51_ARGS)) goto bad;
     if ((flags & LF_ICON) && !getstr51(d, n, &at, uni, o->icon, MAX_PATH)) goto bad;
+    if (o->ps) { ((ULONG (WINAPI *)(void *))(*(void ***)o->ps)[2])(o->ps); o->ps = NULL; }     /* (those of the file before) */
+    while (at + 8 <= n) {                              /* what stands behind the strings */
+        DWORD z = *(DWORD *)(d + at);
+        if (z < 8 || z > n - at) break;
+        if (*(DWORD *)(d + at + 4) == 0xA0000009UL) getprops51(o, d + at + 8, z - 8);
+        at += z;
+    }
     if (!o->path[0] && o->rel[0]) {                    /* relative to the link's own folder */
         WCHAR p[MAX_PATH]; int k = wlen51(file);
         wcpy51(p, file, MAX_PATH);
@@ -816,7 +903,7 @@ HRESULT rexsh_link_create(const GUID *clsid, const GUID *iid, void **out)
     if (!guideq51(clsid, &clsid51_link)) return (HRESULT)0x80040154L;   /* REGDB_E_CLASSNOTREG */
     o = (L51 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *o);
     if (!o) return E_OUTOFMEMORY;
-    o->vtw = vtw51; o->vta = vta51; o->vtf = vtf51; o->refs = 1; o->show = SW_SHOWNORMAL;
+    o->vtw = vtw51; o->vta = vta51; o->vtf = vtf51; o->vts = vts51; o->refs = 1; o->show = SW_SHOWNORMAL;
     hr = qi51(o, iid, out);
     rel51(o);
     return hr;
