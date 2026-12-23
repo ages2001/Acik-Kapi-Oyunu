@@ -881,6 +881,9 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
         }
         rex_path_join(vdir, sn, src, MAX_PATH);
         rex_path_join(dir, sn, dst, MAX_PATH);
+        /* nothing to put there: the name stays, so that a copy the process has loaded from elsewhere is found by it
+         * (NetBeans' starter loads Java's vcruntime140.dll first, then jvm.dll from another folder) */
+        if (GetFileAttributesA(src) == 0xFFFFFFFF && GetFileAttributesA(dst) == 0xFFFFFFFF && !in_pdir(dir, sn)) { ldr_trace("VC++ runtime: not in RetroExtender's folder", src, 0, 0); continue; }
         if (rex_stricmp(sn, want)) {
             for (i = 0; i < g_nal; i++) if (!rex_stricmp(g_al[i][0], want)) break;
             if (i == g_nal && g_nal < 40 && lstrlenA(want) < 40) {
@@ -1120,6 +1123,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
         }
     }
     *old = m != NULL;
+    if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
     if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
     return use;

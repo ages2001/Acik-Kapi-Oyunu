@@ -1179,6 +1179,9 @@ static const char *const REX_SHIM_APIS[] = {
     "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
     /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
     "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    /* batch 407: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them */
+    "SetWindowsHookExA", "SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

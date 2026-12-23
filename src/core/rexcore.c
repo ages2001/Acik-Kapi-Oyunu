@@ -2491,13 +2491,39 @@ static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
     if (ok && pp) rexpp_note(pi, pp);                             /* NT 3.1: the parent it asked for */
     return ok;
 }
+/* CREATE_NO_WINDOW (Windows NT 4.0): a console program without its window.
+ * NT 3.x, 95, 98 and ME do not know the flag, and a black window came up for
+ * every tool a program with windows starts (measured: NetBeans and Ant on NT
+ * 3.1, java.exe in front of the editor for as long as it ran).  There: a
+ * console of its own whose window is hidden.  Programs with windows are left
+ * alone, as the flag means it.  1: *FL and SI (a copy) are changed. */
+static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int no_window(LPCSTR app, LPCSTR cmd, DWORD *fl, DWORD *sifl, WORD *show)
+{
+    DWORD v = GetVersion(), n; char f[MAX_PATH]; BYTE b[0x40], h[96]; HANDLE x; int con = 0, k;
+    if (!(*fl & 0x08000000UL) || (*fl & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4)) return 0;
+    if (!child_exe_a(app, cmd, f)) return 0;
+    k = lstrlenA(f);
+    if (k > 4 && (!lstrcmpiA(f + k - 4, ".bat") || !lstrcmpiA(f + k - 4, ".cmd") || !lstrcmpiA(f + k - 4, ".com"))) con = 1;
+    else {
+        x = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (x == INVALID_HANDLE_VALUE) return 0;
+        if (ReadFile(x, b, sizeof b, &n, NULL) && n == sizeof b && *(WORD *)b == 0x5A4D && SetFilePointer(x, *(LONG *)(b + 0x3C), NULL, FILE_BEGIN) != 0xFFFFFFFFUL &&
+            ReadFile(x, h, sizeof h, &n, NULL) && n == sizeof h && *(DWORD *)h == 0x4550) con = *(WORD *)(h + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_CUI;
+        CloseHandle(x);
+    }
+    if (!con) return 0;
+    *fl = (*fl & ~0x08000000UL) | CREATE_NEW_CONSOLE; *sifl |= STARTF_USESHOWWINDOW; *show = SW_HIDE;
+    return 1;
+}
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOA plain; void *st; BOOL ok;
+    STARTUPINFOA plain; STARTUPINFOA hid; void *st; BOOL ok;
+    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) { memcpy(&hid, si, sizeof hid); if (no_window(app, cmd, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid; }
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
@@ -3250,7 +3276,13 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOW plain; void *st; BOOL ok;
+    STARTUPINFOW plain; STARTUPINFOW hid; void *st; BOOL ok;
+    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) {
+        char aa[MAX_PATH * 2], ac[2048]; aa[0] = ac[0] = 0;
+        if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, aa, sizeof aa, NULL, NULL);
+        if (cmd && !WideCharToMultiByte(CP_ACP, 0, cmd, -1, ac, sizeof ac, NULL, NULL)) ac[sizeof ac - 1] = 0;      /* (a longer line: its beginning names the program) */
+        memcpy(&hid, si, sizeof hid); if (no_window(app ? aa : NULL, cmd ? ac : NULL, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid;
+    }
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
@@ -3554,11 +3586,20 @@ static HMODULE net_rt(const char *name, DWORD f)
 {
     static int net; char base[40], sd[MAX_PATH], ini[MAX_PATH], v[8]; int n, k;
     if (!name || (f & 0x62)) return NULL;
+    k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);                    /* ("C:\WINNT\SYSTEM32\opengl32.dll" means the system's as well) */
+    if (k > 0 && k < MAX_PATH - 40 && !rexl_strnicmp(name, sd, k) && name[k] == '\\' && !rexl_strnicmp(name + k + 1, "opengl32", 8)) name += k + 1;
     for (n = 0; name[n]; n++) if (n >= 32 || name[n] == '\\' || name[n] == '/' || name[n] == ':') return NULL;
-    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     lstrcpyA(base, name);
     for (k = 0; base[k] && base[k] != '.'; k++) ;
     if (!base[k]) lstrcpyA(base + k, ".DLL");
+    if (rexl_soft_gl(base)) {                                          /* OpenGL of Windows NT 3.x (rexlegacy.h); one that is loaded, or lies beside the program, stays */
+        if (GetModuleHandleA(base)) return NULL;
+        n = (int)GetModuleFileNameA(NULL, sd, MAX_PATH - 40);
+        while (n > 0 && sd[n - 1] != '\\') n--;
+        lstrcpyA(sd + n, base);
+        return GetFileAttributesA(sd) != 0xFFFFFFFFUL ? NULL : rt_dll(base);
+    }
+    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);
     if (k <= 0 || k >= MAX_PATH - 40) return NULL;
     sd[k] = '\\'; lstrcpyA(sd + k + 1, base);
@@ -3964,6 +4005,19 @@ static void pre_deps(const char *file, PRE *p, int depth)
     CloseHandle(f);
     SetLastError(e);
 }
+/* does RetroExtender's OPENGL32.DLL lie beside FILE, a DLL loaded by its path?
+ * It has the name of one a display driver may have put into NT 3.1's system
+ * folder, which comes first: the load does not fail, it gets the wrong one
+ * (measured: Minecraft 1.8.9's lwjgl.dll). */
+static int gl_beside(const char *file)
+{
+    char d[MAX_PATH]; int k = file ? lstrlenA(file) : 0; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || k < 4 || k >= MAX_PATH - 14 || file[1] != ':' || !rexl_soft_gl("OPENGL32.DLL") || GetModuleHandleA("OPENGL32.DLL")) return 0;
+    lstrcpyA(d, file);
+    while (k > 0 && d[k - 1] != '\\') k--;
+    lstrcpyA(d + k, "OPENGL32.DLL");
+    return GetFileAttributesA(d) != 0xFFFFFFFFUL && lstrcmpiA(d, file);
+}
 static void pre_free(PRE *p) { DWORD e = GetLastError(); while (p->n > 0) FreeLibrary(p->h[--p->n]); SetLastError(e); }
 /* A DLL loaded by its path without LOAD_WITH_ALTERED_SEARCH_PATH: Windows
  * looks for the DLLs it imports in the program's folder and the system's.
@@ -4249,6 +4303,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
         { char tb[MAX_PATH]; if (name && !(f & 0x62) && loaded_twin(name, tb)) { lstrcpyA(nbuf, tb); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
+        else if (!(f & 0x62) && gl_beside(name)) pre_deps(name, &pre, 0);
         r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3);
@@ -4561,6 +4616,11 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
+        } else if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && gl_beside(a8)) pre_deps(a8, &pre, 0);
         }
         r = try_w(real, name, h, f2);
         if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3);

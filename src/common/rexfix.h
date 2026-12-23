@@ -128,6 +128,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetPrinterW", FX_NT3 }, { "GetPrinterA", FX_NT3 }, { "GetPrinterDriverW", FX_NT3 }, { "GetPrinterDriverA", FX_NT3 },
     { "GetPrinterDriverDirectoryW", FX_NT3 }, { "GetPrinterDriverDirectoryA", FX_NT3 }, { "GetPrintProcessorDirectoryW", FX_NT3 }, { "GetPrintProcessorDirectoryA", FX_NT3 },
     /* a dialog's frame, asked for by its style only (shimapi284.c) */
+    /* WH_KEYBOARD_LL and WH_MOUSE_LL (shimapi407.c) */
+    { "SetWindowsHookExA", FX_OLDNT | FX_9X }, { "SetWindowsHookExW", FX_OLDNT | FX_9X }, { "UnhookWindowsHookEx", FX_OLDNT | FX_9X }, { "CallNextHookEx", FX_OLDNT | FX_9X },
     { "DragDetect", FX_NT3 },                               /* shimapi406.c: it stopped the whole system's input */
     { "AdjustWindowRect", FX_NT3 }, { "AdjustWindowRectEx", FX_NT3 },
     /* a clock that cannot tick every millisecond (shimapi340.c) */
@@ -157,6 +159,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the window procedure of a class without REX's thunk (shimapi80.c) */
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
+    /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
+    { "ChoosePixelFormat", FX_NT31 }, { "DescribePixelFormat", FX_NT31 }, { "GetPixelFormat", FX_NT31 }, { "SetPixelFormat", FX_NT31 }, { "SwapBuffers", FX_NT31 },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };

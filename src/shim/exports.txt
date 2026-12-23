@@ -5599,6 +5599,11 @@ CachedGetUserFromSid                     rex_CachedGetUserFromSid
 CurrentDateTimeString                    rex_CurrentDateTimeString
 NtInitiatePowerAction                    rex_NtInitiatePowerAction
 NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
+# shimapi407.c: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them
+SetWindowsHookExA                        rex_SetWindowsHookExA
+SetWindowsHookExW                        rex_SetWindowsHookExW
+UnhookWindowsHookEx                      rex_UnhookWindowsHookEx
+CallNextHookEx                           rex_CallNextHookEx
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
