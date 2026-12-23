@@ -39,8 +39,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the masks of Windows 98 and 2000 in a menu item's record (shimapi332.c; Windows 95: REXUNI) */
     { "InsertMenuItemW", FX_NT351 | FX_NT4 }, { "InsertMenuItemA", FX_NT351 | FX_NT4 }, { "SetMenuItemInfoW", FX_NT351 | FX_NT4 },
     { "SetMenuItemInfoA", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoW", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoA", FX_NT351 | FX_NT4 },
+    /* pictures of 24 and 32 bits onto a display of 16 colours (shimapi333.c) */
+    { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
     /* where the pattern of an edit field begins (shimapi331.c) */
-    { "CreatePatternBrush", FX_OLDNT | FX_W2K },
+    { "CreatePatternBrush", FX_OLDNT | FX_W2K | FX_9X },
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
     { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */

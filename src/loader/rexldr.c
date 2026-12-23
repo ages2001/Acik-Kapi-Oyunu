@@ -2103,15 +2103,33 @@ static int prep_cd(const char *instdir, const char *path, const char *dir)
     ldr_trace("REXLDR: the prepared copy of a file that cannot be written", f, (DWORD)r, 0);
     return r > 1 ? 2 : has_rex_section(f) || (rexpe_managed(f) == 1 && !r) ? 5 : 1;
 }
+/* The Explorer of Windows 95 / 98 starts a program under its short name (C:\CDI\DISKIN~1.EXE), everybody else under its
+ * long one.  The original in _REX and the profile are named after the program: with two names it had two profiles, and the
+ * original was not found under the other name, so that a newer RetroExtender never prepared the program again
+ * (CrystalDiskInfo on Windows 98).  Here the last part of a path becomes the long name; alt: its short name, or "". */
+static void long_name(char *path, char *alt)
+{
+    WIN32_FIND_DATAA d; HANDLE h; char p[MAX_PATH]; int n;
+    if (alt) alt[0] = 0;
+    if (strchr(path, '*') || strchr(path, '?') || (h = FindFirstFileA(path, &d)) == INVALID_HANDLE_VALUE) return;
+    FindClose(h);
+    n = (int)(rex_basename(path) - path);
+    if (!d.cAlternateFileName[0] || !rex_stricmp(d.cAlternateFileName, d.cFileName) || strchr(d.cFileName, '?') || n + lstrlenA(d.cFileName) >= MAX_PATH) return;
+    if (alt) rex_strlcpy(alt, d.cAlternateFileName, 14);
+    if (!rex_stricmp(path + n, d.cFileName)) return;
+    memcpy(p, path, (size_t)n); lstrcpyA(p + n, d.cFileName);
+    if (GetFileAttributesA(p) != 0xFFFFFFFFUL) lstrcpyA(path, p);
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
-    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
+    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], alt[14], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, again = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
+    long_name(path, alt);
     if (rexl_windows_file(path)) return 3;
     rex_dirname(path, dir, MAX_PATH);
     if (!rex_stricmp(rex_basename(dir), "_REX")) {
@@ -2143,6 +2161,10 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
+    if (alt[0] && GetFileAttributesA(backup) == 0xFFFFFFFFUL) {                     /* prepared under its short name once */
+        rex_path_join(bdir, alt, busy, MAX_PATH);
+        if (GetFileAttributesA(busy) != 0xFFFFFFFFUL && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
+    }
     rexl_mark83(backup, "UP", busy, MAX_PATH);
     if (busy[0] && GetFileAttributesA(busy) != 0xFFFFFFFFUL && GetFileAttributesA(backup) != 0xFFFFFFFFUL) {
         /* a renewal in place (below) did not come to its end */
@@ -3234,6 +3256,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (GetFullPathNameA(target, MAX_PATH, targdir, &fp) == 0)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
+        long_name(target, NULL);
     }
     {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
         int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];

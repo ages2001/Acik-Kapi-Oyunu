@@ -314,7 +314,7 @@ int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp,
         if (ret) *ret = got;
         return 1;
     case 0x00070024UL:                                                              /* DISK_IS_WRITABLE */
-        if (GetLastError() != ERROR_INVALID_FUNCTION || !old324(h, O_GEO, NULL, 0, &g, sizeof g, &got) || g.type != 12) return 0;
+        if ((GetLastError() != ERROR_INVALID_FUNCTION && GetLastError() != ERROR_IO_DEVICE /* NT 4.0's ATAPI.SYS, to MODE SENSE: balenaEtcher called every hard disk read-only */) || !old324(h, O_GEO, NULL, 0, &g, sizeof g, &got) || g.type != 12) return 0;
         if (ret) *ret = 0;
         return 1;
     case 0x00090028UL:                                                              /* FSCTL_IS_VOLUME_MOUNTED: a handle to a volume is one to a mounted volume */
