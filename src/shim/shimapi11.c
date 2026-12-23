@@ -671,11 +671,13 @@ REXAPI BOOL WINAPI rex_SHGetDiskFreeSpaceExA(LPCSTR dir, PULARGE_INTEGER avail, 
 REXAPI BOOL WINAPI rex_SHGetDiskFreeSpaceExW(LPCWSTR dir, PULARGE_INTEGER avail, PULARGE_INTEGER total, PULARGE_INTEGER fr)
 { return rex_GetDiskFreeSpaceExW(dir, avail, total, fr); }
 
+BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info);
 REXAPI BOOL WINAPI rex_GetFileAttributesExA(LPCSTR f, int lvl, LPVOID info)
 {
     WIN32_FIND_DATAA fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
     DWORD at;
     if (lvl != 0 || !f || !info) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (is_nt11()) { WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH * 2)) return rex_GetFileAttributesExW(w, lvl, info); }
     at = GetFileAttributesA(f);
     if (at == 0xFFFFFFFF) return FALSE;
     memset(d, 0, sizeof *d);
@@ -689,9 +691,23 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExA(LPCSTR f, int lvl, LPVOID info)
     }
     return TRUE;
 }
+/* A file REX has prepared in place is read as it was before (shimapi167.c, on
+ * NT 3.x): its size and time are those of the original then, too.  The .NET
+ * Framework 4.5 and later compare what the path says with what the open file
+ * says - System.Data and every other assembly with machine code in it "could
+ * not be loaded" (80131621h). */
+const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out);
+const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap);
+static const WCHAR *orig11(const WCHAR *f, WCHAR *b, WCHAR *o)
+{
+    DWORD v = GetVersion(); const WCHAR *p, *q;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 3) return f;
+    p = rexsh_devpath(f, b, MAX_PATH * 2); q = rexsh_orig_w(p, o);
+    return q != p ? q : f;
+}
 REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 {
-    WIN32_FIND_DATAW fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
+    WCHAR b11[MAX_PATH * 2], o11[MAX_PATH * 2]; WIN32_FIND_DATAW fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
     DWORD at; char a[MAX_PATH * 2];
     if (!is_nt11()) return rex_GetFileAttributesExA(pa11(f, a, sizeof a), lvl, info);
     if (lvl != 0 || !f || !info) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
@@ -699,7 +715,7 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
     if (at == 0xFFFFFFFF) return FALSE;
     memset(d, 0, sizeof *d);
     d->dwFileAttributes = at;
-    h = FindFirstFileW(f, &fd);
+    h = FindFirstFileW(at & FILE_ATTRIBUTE_DIRECTORY ? f : orig11(f, b11, o11), &fd);
     if (h != INVALID_HANDLE_VALUE) {
         FindClose(h);
         d->ftCreationTime = fd.ftCreationTime; d->ftLastAccessTime = fd.ftLastAccessTime;
