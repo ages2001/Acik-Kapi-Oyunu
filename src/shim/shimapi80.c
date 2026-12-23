@@ -127,6 +127,27 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
     t = GetCurrentThreadId();
     for (i = 0; i < 8; i++) if (g_pdc80[i].h == (HWND)f[2] && g_pdc80[i].tid == t) { f[4] = (ULONG_PTR)g_pdc80[i].dc; g_pdc80[i].h = NULL; return; }
 }
+/* A parent that paints its own background into the control when it is asked for
+ * the colours, and answers with the hollow brush: a check box or radio button
+ * whose state changes paints its box alone, so its text is gone until the next
+ * WM_PAINT.  (The licence page of Visual C# 2008's set-up; Windows XP's own
+ * classic buttons do the same, those of the themed look paint themselves whole
+ * each time - src/test/rbtest.c.)  Such a button is painted again.  g_hol80:
+ * the ones that wait for it; asked again with nothing left to be painted, they
+ * are being painted right now. */
+static HWND volatile g_hol80[16];
+static LRESULT __cdecl post80(ULONG_PTR *f, LRESULT r)
+{
+    HWND h = (HWND)f[5]; char c[16]; int i, k = -1; RECT u;
+    if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h)) return r;
+    lock80();
+    for (i = 0; i < 16 && g_hol80[i] != h; i++) if (k < 0 && (!g_hol80[i] || !IsWindow(g_hol80[i]))) k = i;
+    if (i < 16) { if (!GetUpdateRect(h, &u, FALSE)) g_hol80[i] = NULL; k = -1; }
+    else if (k >= 0) g_hol80[k] = h;
+    LeaveCriticalSection(&g_cs80);
+    if (k >= 0) InvalidateRect(h, NULL, FALSE);
+    return r;
+}
 /* the thunk made for a procedure, if there is one (the last ones asked for are kept at hand) */
 static WNDPROC again80(WNDPROC w)
 {
@@ -223,6 +244,12 @@ args:                                                /* (offset 37)       */
     t[i++] = 0xB8;                                   /* mov eax, proc     */
     *(ULONG_PTR *)(t + i) = proc; i += 4;            /* (at offset AT80)  */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
+    t[i++] = 0x81; t[i++] = 0x7D; t[i++] = 0x0C; *(DWORD *)(t + i) = WM_CTLCOLORSTATIC; i += 4;    /* cmp dword [ebp+0Ch], WM_CTLCOLORSTATIC */
+    t[i++] = 0x75; t[i++] = 0x0B;                    /* jne +11           */
+    t[i++] = 0x50; t[i++] = 0x55;                    /* push eax, ebp     */
+    t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)post80; i += 4;     /* mov eax, post80 */
+    t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
+    t[i++] = 0x59; t[i++] = 0x59;                    /* pop ecx, ecx      */
     t[i++] = 0x8D; t[i++] = 0x65; t[i++] = 0xF4;     /* lea esp,[ebp-0Ch] */
     t[i++] = 0x5F; t[i++] = 0x5E; t[i++] = 0x5B;     /* pop edi, esi, ebx */
     t[i++] = 0x5D;                                   /* pop ebp           */
