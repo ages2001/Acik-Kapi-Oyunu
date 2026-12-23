@@ -3973,6 +3973,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
     DWORD e = GetLastError(); UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    if (n > 6 && n < MAX_PATH + 4 && !memcmp(name, "\\\\?\\", 4) && name[5] == ':') { name += 4; n -= 4; }      /* "\\\\?\\C:\\..." means the same here; none of these loaders, nor REXCORE below, reads it (Wine's OLEAUT32 opens type libraries so: .NET 4.8's were not registered) */
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
     o = em_on();
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
@@ -3983,6 +3984,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
     DWORD e = GetLastError(); UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    if (n > 6 && n < MAX_PATH + 4 && !memcmp(name, L"\\\\?\\", 8) && name[5] == ':') { name += 4; n -= 4; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
     for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
     an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
