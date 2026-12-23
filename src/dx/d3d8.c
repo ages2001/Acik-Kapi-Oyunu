@@ -131,7 +131,7 @@ static void dmode(D3DDISPLAYMODE *m, const RXDEV *d)
 static HRESULT WINAPI d_GetDisplayMode(RXDEV *d, D3DDISPLAYMODE *m) { if (!m) return BAD; dmode(m, d); return D3D_OK; }
 static HRESULT WINAPI d_GetCreationParameters(RXDEV *d, D3DDEVICE_CREATION_PARAMETERS *p) { if (!p) return BAD; p->AdapterOrdinal = 0; p->DeviceType = D3DDEVTYPE_HAL; p->hFocusWindow = d->focus; p->BehaviorFlags = d->behave; return D3D_OK; }
 static HRESULT WINAPI d_SetCursorProperties(RXDEV *d, UINT x, UINT y, RXSURF *s) { (void)d; (void)x; (void)y; (void)s; rx_once("a cursor made of a Direct3D surface"); return BAD; }        /* (CursorCaps 0) */
-static void WINAPI d_SetCursorPosition(RXDEV *d, int x, int y, DWORD f) { (void)d; (void)f; SetCursorPos(x, y); }
+static void WINAPI d_SetCursorPosition(RXDEV *d, int x, int y, DWORD f) { (void)d; (void)f; rx_view_point(&x, &y); SetCursorPos(x, y); }
 static BOOL WINAPI d_ShowCursor(RXDEV *d, BOOL b) { (void)b; return d->cursor; }
 static HRESULT WINAPI d_CreateAdditionalSwapChain(RXDEV *d, void *p, void **o) { (void)d; (void)p; if (o) *o = NULL; rx_once("a second swap chain"); return D3DERR_NOTAVAILABLE; }
 static HRESULT WINAPI d_Reset(RXDEV *d, PP8 *a)

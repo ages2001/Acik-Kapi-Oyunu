@@ -910,7 +910,8 @@ static HRESULT WINAPI x_DuplicateSurface(IFC *me, IFC *si, IFC **o)
 }
 static const short g_modes[][2] = { { 320, 200 }, { 320, 240 }, { 400, 300 }, { 512, 384 }, { 640, 400 }, { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1152, 864 }, { 1280, 1024 }, { 1600, 1200 } };
 static const DWORD g_depth[4] = { RXF_P8, RXF_R5G6B5, RXF_R8G8B8, RXF_X8R8G8B8 };
-/* the sizes offered: up to 800x600 always (larger ones than the screen's are shown smaller), then what the screen has room for, and its own */
+/* the sizes offered: up to 800x600 always (larger ones than the screen's are shown smaller), then what the screen has room for, and its own;
+ * 2: not offered - a program would choose a larger picture than anybody can see - but taken (mode_set) */
 static int mode_at(int k, int *w, int *h)
 {
     int n = sizeof g_modes / sizeof g_modes[0], sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN), i;
@@ -972,7 +973,7 @@ static HRESULT WINAPI x_GetMonitorFrequency(IFC *me, DWORD *f) { (void)me; if (!
 static HRESULT WINAPI x_GetScanLine(IFC *me, DWORD *l) { int w, h, y; DWORD f; if (!l) return DDERR_INVALIDPARAMS; modeof(DDO(me), &w, &h, &f); y = (int)(phase() / FRAME * h * 1.08); *l = (DWORD)y; return y >= h ? DDERR_VERTICALBLANKINPROGRESS : DD_OK; }
 static HRESULT WINAPI x_GetVerticalBlankStatus(IFC *me, BOOL *b) { (void)me; if (!b) return DDERR_INVALIDPARAMS; *b = phase() > FRAME / 1.08; return DD_OK; }
 static HRESULT WINAPI x_Initialize(IFC *me, GUID *g) { DDX *x = DDO(me); if (!x->raw) return DDERR_ALREADYINITIALIZED; if (g && g != (GUID *)DDCREATE_EMULATIONONLY) return DDERR_INVALIDDIRECTDRAWGUID; x->raw = 0; return DD_OK; }
-static HRESULT WINAPI x_RestoreDisplayMode(IFC *me) { DDX *x = DDO(me); in(); g_mbits = 0; if (x->mw) { x->mw = 0; x->seq++; } return out(DD_OK); }
+static HRESULT WINAPI x_RestoreDisplayMode(IFC *me) { DDX *x = DDO(me); in(); g_mbits = 0; if (x->excl) { RECT c; GetClientRect(x->w, &c); rx_view(x->w, c.right, c.bottom, NULL); } if (x->mw) { x->mw = 0; x->seq++; } return out(DD_OK); }
 static HRESULT WINAPI x_SetCooperativeLevel(IFC *me, HWND w, DWORD fl)
 {
     DDX *x = DDO(me); int ex = (fl & DDSCL_EXCLUSIVE) != 0;
@@ -993,13 +994,14 @@ static HRESULT mode_set(DDX *x, DWORD w, DWORD h, DWORD bpp)
 {
     int k, r, mw, mh; DWORD f = bpp == 8 ? RXF_P8 : bpp == 16 ? RXF_R5G6B5 : bpp == 24 ? RXF_R8G8B8 : bpp == 32 ? RXF_X8R8G8B8 : 0;
     if (!f) return DDERR_INVALIDMODE;
-    for (k = 0; (r = mode_at(k, &mw, &mh)) != 0; k++) if (r == 1 && (DWORD)mw == w && (DWORD)mh == h) break;
+    for (k = 0; (r = mode_at(k, &mw, &mh)) != 0; k++) if ((DWORD)mw == w && (DWORD)mh == h) break;      /* (also the larger ones that are not offered: who asks for 1024x768 outright knows no other) */
     if (!r) return DDERR_INVALIDMODE;
     if (!x->excl) {                                                  /* a real mode change would be needed: only the one that is there */
         int sw, sh; DWORD sf; modeof(x, &sw, &sh, &sf);
         return (DWORD)sw == w && (DWORD)sh == h && rx_fmt(sf)->bits == (int)bpp ? DD_OK : DDERR_NOEXCLUSIVEMODE;
     }
     in(); g_msize = w | h << 16; g_mbits = bpp;
+    { RECT d; place(x, (int)w, (int)h, &d); rx_view(x->w, (int)w, (int)h, &d); }
     if (x->mw != (int)w || x->mh != (int)h || x->mfmt != f) { x->mw = (int)w; x->mh = (int)h; x->mfmt = f; x->seq++; rx_log("DirectDraw mode %lux%lu, %lu bits", w, h, bpp); }
     return out(DD_OK);
 }

@@ -5490,6 +5490,12 @@ GetClassLongW                            rex_GetClassLongW
 GetClassLongA                            rex_GetClassLongA
 # shimapi400.c: a question asked hundreds of times for one picture (NT 3.x)
 GetForegroundWindow                      rex_GetForegroundWindow
+# shimapi401.c: the mouse in a full-screen mode that is not the screen's own
+GetCursorPos                             rex_GetCursorPos
+GetMessagePos                            rex_GetMessagePos
+WindowFromPoint                          rex_WindowFromPoint
+GetClientRect                            rex_GetClientRect
+GetWindowRect                            rex_GetWindowRect
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

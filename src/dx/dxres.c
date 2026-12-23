@@ -557,7 +557,7 @@ HRESULT rx_swap_init(RXDEV *d, RXSWAP *s, D3DPRESENT_PARAMETERS *p, HWND focus, 
     }
     if (s->full && p->Windowed) rx_cover(s->wnd, 0);
     s->full = !p->Windowed;
-    if (s->full) rx_cover(s->wnd, 1);
+    if (s->full) { rx_cover(s->wnd, 1); rx_view(s->wnd, s->w, s->h, NULL); }
     s->pp = *p;
     return D3D_OK;
 }

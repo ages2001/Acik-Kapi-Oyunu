@@ -1134,6 +1134,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetClassLongW", "GetClassLongA",
     /* batch 400: a question asked hundreds of times for one picture (NT 3.x) */
     "GetForegroundWindow",
+    /* batch 401: the mouse in a full-screen mode that is not the screen's own */
+    "GetCursorPos", "GetMessagePos", "WindowFromPoint", "GetClientRect", "GetWindowRect",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

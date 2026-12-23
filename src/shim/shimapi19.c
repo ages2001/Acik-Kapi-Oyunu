@@ -717,8 +717,10 @@ static int nt3minor19(void)                 /* NT 3.x: 10, 50 or 51; anything el
     return HIBYTE(LOWORD(v)) < 50 ? 10 : HIBYTE(LOWORD(v));
 }
 
+int rexsh_view_metric(int i, const void *ra);                    /* shimapi401.c: the size of the full-screen mode REXDX plays */
 REXAPI int WINAPI rex_GetSystemMetrics(int i)
 {
+    const void *ra = ((void *const *)&i)[-1];
     typedef int (WINAPI *P)(int);
     typedef LONG (WINAPI *PD)(void);
     static P r; static int limit; int v;
@@ -728,6 +730,7 @@ REXAPI int WINAPI rex_GetSystemMetrics(int i)
         r = (P)host19("USER32.DLL", "GetSystemMetrics");
     }
     if (!r) return 0;
+    if (i >= 0 && i <= SM_CYFULLSCREEN && (v = rexsh_view_metric(i, ra)) != 0) return v;
     v = (i >= 0 && i < limit) ? r(i) : 0;
     if (v) return v;
     switch (i) {

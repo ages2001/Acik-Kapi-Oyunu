@@ -352,6 +352,22 @@ out:
 void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags) { rx_show_part(w, im, src, dst, flags, NULL); }
 
 /* ---- the window of a full-screen program -------------------------------- */
+/* The picture of a full-screen mode that is not the screen's own: which mode,
+ * and where on the screen it lies.  REXSHIM asks (batch 401): the program must
+ * see the mouse where the picture has it. */
+static struct { HWND w; int mw, mh; RECT r; } g_view;
+void rx_view(HWND w, int mw, int mh, const RECT *r) { g_view.w = NULL; g_view.mw = mw; g_view.mh = mh; if (r) g_view.r = *r; else GetClientRect(w, &g_view.r); g_view.w = w; }
+void rx_view_point(int *x, int *y)                               /* a point of the mode as one of the screen */
+{
+    if (!g_view.w) return;
+    *x = g_view.r.left + MulDiv(*x, g_view.r.right - g_view.r.left, RX_MAX(g_view.mw, 1)); *y = g_view.r.top + MulDiv(*y, g_view.r.bottom - g_view.r.top, RX_MAX(g_view.mh, 1));
+}
+BOOL WINAPI rxe_RexDxView(HWND *w, DWORD *mode, RECT *r)
+{
+    if (!g_view.w) return FALSE;
+    *w = g_view.w; *mode = (DWORD)g_view.mw | (DWORD)g_view.mh << 16; *r = g_view.r;
+    return TRUE;
+}
 static struct { HWND w; LONG st, ex; RECT r; } g_cov[8];
 void rx_cover(HWND w, int on)
 {
@@ -368,6 +384,7 @@ void rx_cover(HWND w, int on)
         SetWindowPos(w, HWND_TOP, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), 0x0020 /* SWP_FRAMECHANGED */ | SWP_SHOWWINDOW);
         SetForegroundWindow(w);
     } else if (k >= 0) {
+        if (g_view.w == w) g_view.w = NULL;
         SetWindowLongA(w, GWL_STYLE, (g_cov[k].st & ~WS_VISIBLE) | (GetWindowLongA(w, GWL_STYLE) & WS_VISIBLE));
         SetWindowPos(w, NULL, g_cov[k].r.left, g_cov[k].r.top, g_cov[k].r.right - g_cov[k].r.left, g_cov[k].r.bottom - g_cov[k].r.top, SWP_NOZORDER | SWP_NOACTIVATE | 0x0020);
         g_cov[k].w = NULL;
