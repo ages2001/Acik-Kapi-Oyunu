@@ -4915,6 +4915,14 @@ HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T
  * reports success).  Firefox's JIT commits its code pages PAGE_EXECUTE_READ
  * and re-commits them PAGE_READWRITE before writing - an access violation
  * on NT 3.1.  On NT 3.x the protection is set explicitly afterwards. */
+/* PAGE_TARGETS_INVALID / PAGE_TARGETS_NO_UPDATE (40000000h, Windows 8.1): what
+ * Control Flow Guard is to think of new executable pages.  A system without it
+ * has nobody who asks, and refuses the whole call for the unknown flag - V8
+ * uses it when it is told Windows 10 (Node.js 18 on NT 3.1: "Fatal javascript
+ * OOM").  Only with executable memory, as there. */
+static DWORD ti_prot(DWORD p) { DWORD v = GetVersion(); return (p & 0x40000000UL) && (p & 0xF0) && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 3)) ? p & ~0x40000000UL : p; }
+BOOL WINAPI rexc_VirtualProtect(LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtect(a, n, ti_prot(prot), old); }
+BOOL WINAPI rexc_VirtualProtectEx(HANDLE h, LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtectEx(h, a, n, ti_prot(prot), old); }
 typedef LPVOID (WINAPI *REX_VA)(LPVOID, SIZE_T, DWORD, DWORD);
 LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
 {
@@ -4923,6 +4931,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
     DWORD v = GetVersion();
     if (!real) real = (REX_VA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "VirtualAlloc");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    prot = ti_prot(prot);
     r = real(a, n, type, prot);
     /* MEM_WRITE_WATCH ("which pages were written", Windows XP) and
      * MEM_TOP_DOWN: a system that does not know such a flag refuses the
@@ -6163,6 +6172,8 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "WideCharToMultiByte",     (FARPROC)rexc_WideCharToMultiByte },
     { "CreateThread",            (FARPROC)rexc_CreateThread },
     { "VirtualAlloc",            (FARPROC)rexc_VirtualAlloc },
+    { "VirtualProtect",          (FARPROC)rexc_VirtualProtect },
+    { "VirtualProtectEx",        (FARPROC)rexc_VirtualProtectEx },
     { "CreateWindowExW",         (FARPROC)rexc_CreateWindowExW },
     { "CreateWindowExA",         (FARPROC)rexc_CreateWindowExA },
     { "CreateRemoteThread",      (FARPROC)rexc_CreateRemoteThread },
