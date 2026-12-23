@@ -37,6 +37,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
+    { "RtlNtStatusToDosError", FX_ALLNT },                    /* a Windows error kept as a status (shimapi11.c) */
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
     /* the masks of Windows 98 and 2000 in a menu item's record (shimapi332.c; Windows 95: REXUNI) */
     { "InsertMenuItemW", FX_NT351 | FX_NT4 }, { "InsertMenuItemA", FX_NT351 | FX_NT4 }, { "SetMenuItemInfoW", FX_NT351 | FX_NT4 },

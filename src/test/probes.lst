@@ -153,3 +153,4 @@ synccan
 basetst user32.lib gdi32.lib
 uvpipe
 ptytst
+uvread

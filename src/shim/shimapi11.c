@@ -735,6 +735,12 @@ REXAPI BOOL WINAPI rex_GetSystemPowerStatus(LPSYSTEM_POWER_STATUS s)
 /* CreateToolhelp32Snapshot, Process32FirstW / NextW: shimapi29.c */
 
 /* ---- ntdll ---------------------------------------------------------------- */
+/* Later systems know some statuses that are no NT ones: an RPC status or a
+ * Windows error in the clothes of one (C001xxxx, 8007xxxx, C007xxxx: the low
+ * half is the error), a D for a C, and the program's own (bit 29), which stay
+ * as they are.  libuv keeps the error of a read that fails at once as C007xxxx
+ * and got 317 for it on NT 3.1: "read UNKNOWN" where the output of a child
+ * process had ended (src/test/uvread.c). */
 REXAPI ULONG WINAPI rex_RtlNtStatusToDosError(LONG s)
 {
     static const struct { LONG st; ULONG e; } m[] = {
@@ -748,6 +754,9 @@ REXAPI ULONG WINAPI rex_RtlNtStatusToDosError(LONG s)
     typedef ULONG (WINAPI *P)(LONG);
     P h = (P)host11("NTDLL.DLL", "RtlNtStatusToDosError");
     int i;
+    if (s & 0x20000000L) return (ULONG)s;
+    if (((ULONG)s & 0xF0000000UL) == 0xD0000000UL) s = (LONG)((ULONG)s & ~0x10000000UL);
+    if (HIWORD(s) == 0xC001 || HIWORD(s) == 0x8007 || HIWORD(s) == 0xC007) return LOWORD(s);
     if (h) return h(s);
     for (i = 0; i < (int)(sizeof m / sizeof m[0]); i++) if (m[i].st == s) return m[i].e;
     return ERROR_MR_MID_NOT_FOUND;
