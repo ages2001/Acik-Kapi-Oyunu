@@ -2160,6 +2160,7 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
  * the colour from those the display has, and where the old pixel is stored as
  * the same one the comparison (sync17) sees nothing drawn.  c: 0x00RRGGBB;
  * inv: the bits are turned round instead.  0 = not done here. */
+#define BGR17(c) (((DWORD)(c) & 0xFF) << 16 | ((DWORD)(c) & 0xFF00) | ((DWORD)(c) >> 16 & 0xFF))
 COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
 static int fill17(HDC dc, int x, int y, int w, int h, DWORD c, int inv)
 {
@@ -2197,7 +2198,6 @@ static int fill17(HDC dc, int x, int y, int w, int h, DWORD c, int inv)
     return ok;
 }
 #define RGBREF17(c) (((c) & 0xFD000000UL) == 0)         /* a colour, not a palette index */
-#define BGR17(c) (((DWORD)(c) & 0xFF) << 16 | ((DWORD)(c) & 0xFF00) | ((DWORD)(c) >> 16 & 0xFF))
 int rexsh_dib_fill(HDC dc, const RECT *rc, COLORREF c)  /* for ExtTextOut's opaque rectangle (shimapi18.c) */
 { return g_n && rc && RGBREF17(c) && fill17(dc, rc->left, rc->top, rc->right - rc->left, rc->bottom - rc->top, BGR17(c), 0); }
 /* The colour a brush was asked for with, where the brush itself has the plain
