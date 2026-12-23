@@ -79,6 +79,7 @@ static VOID CALLBACK dt_proc(HWND h, UINT m, UINT id, DWORD tm)
     int i; WO *o = NULL; (void)h; (void)m; (void)tm;
     wrt_lock(); for (i = 0; i < NDT; i++) if (g_dt[i].o && g_dt[i].id == id) { o = g_dt[i].o; wo_ref(o); break; } wrt_unlock();
     if (!o) { KillTimer(NULL, id); return; }
+    if (wrt_prop(o, "*q") && !wrt_get_i(o, "IsRepeating", 1)) { KillTimer(NULL, id); wrt_lock(); if (g_dt[i].o == o) { g_dt[i].o = NULL; wrt_unlock(); wo_rel(o); } else wrt_unlock(); }          /* (a DispatcherQueueTimer for one time) */
     wrt_fire_own(o, "Tick", NULL); wo_rel(o);
 }
 static HRESULT WINAPI dt_stop(WF *t)
@@ -98,5 +99,22 @@ static HRESULT WINAPI dt_on(WF *t, BYTE *out) { int i; if (!out) return E_POINTE
 static HRESULT WINAPI dt_set(WF *t, LONGLONG s) { BYTE on; if (s < 0) return E_INVALIDARG; wrt_put(t->o, "Interval", 'v', &s, 8); dt_on(t, &on); return on ? dt_start(t) : S_OK; }
 static const WM M_DT[] = { { "Start", (void *)dt_start }, { "Stop", (void *)dt_stop }, { "get_IsEnabled", (void *)dt_on }, { "put_Interval", (void *)dt_set }, { NULL, NULL } };
 
-const WI wrt_i_thr[] = { { "Windows.System.Threading.IThreadPoolStatics", M_TP, 0 }, { "Windows.System.Threading.IThreadPoolTimerStatics", M_TTS, 0 }, { "Windows.System.Threading.IThreadPoolTimer", M_TT, 0 }, { "Windows.UI.Xaml.IDispatcherTimer", M_DT, 0 }, { NULL, NULL, 0 } };
-const WC wrt_c_thr[] = { { "Windows.UI.Xaml.DispatcherTimer", NULL, 1 }, { NULL, NULL, 0 } };
+/* ---- DispatcherQueue: the same queue as the CoreDispatcher's ------------------------------------- */
+#define WSQ "Windows.System."
+static HRESULT WINAPI dq_cur(WF *t, void **out)
+{
+    CVIEW *v = wc_view(); WO *q; (void)t; if (!out) return E_POINTER; *out = NULL; if (!v || !v->disp) return S_OK;          /* NULL: this thread has none */
+    if ((q = wo_of(wrt_get_o(v->disp, "*dq"))) == NULL) { if ((q = wo_new(WSQ "DispatcherQueue")) == NULL) return E_OUTOFMEMORY; wrt_put_i(q, "*v", (int)v); wrt_put_own(v->disp, "*dq", q); q = wo_of(wrt_get_o(v->disp, "*dq")); }
+    return wo_give(q, out);
+}
+static HRESULT WINAPI dq_put(WF *t, void *h, BYTE *ok) { CVIEW *v = (CVIEW *)wrt_get_i(t->o, "*v", 0); if (!ok) return E_POINTER; *ok = (BYTE)(v && h ? wc_post(v, 0, h) : 0); return S_OK; }
+static HRESULT WINAPI dq_putp(WF *t, int p, void *h, BYTE *ok) { CVIEW *v = (CVIEW *)wrt_get_i(t->o, "*v", 0); if (!ok) return E_POINTER; *ok = (BYTE)(v && h ? wc_post(v, p < 0 ? -1 : p > 0 ? 1 : 0, h) : 0); return S_OK; }
+static HRESULT WINAPI dq_here(WF *t, BYTE *ok) { if (!ok) return E_POINTER; *ok = (BYTE)((CVIEW *)wrt_get_i(t->o, "*v", 0) == wc_view()); return S_OK; }
+static HRESULT WINAPI dq_timer(WF *t, void **out) { WO *o; BYTE y = 1; (void)t; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new(WSQ "DispatcherQueueTimer")) == NULL) return E_OUTOFMEMORY; wrt_put_i(o, "*q", 1); wrt_put(o, "IsRepeating", 'b', &y, 1); return wo_out(o, out); }
+static const WM M_DQ[] = { { "CreateTimer", (void *)dq_timer }, { "TryEnqueue#7", (void *)dq_put }, { "TryEnqueue#8", (void *)dq_putp }, { NULL, NULL } };
+static const WM M_DQ2[] = { { "get_HasThreadAccess", (void *)dq_here }, { NULL, NULL } };
+static const WM M_DQS[] = { { "GetForCurrentThread", (void *)dq_cur }, { NULL, NULL } };
+static const WM M_DQT[] = { { "Start", (void *)dt_start }, { "Stop", (void *)dt_stop }, { "get_IsRunning", (void *)dt_on }, { "put_Interval", (void *)dt_set }, { NULL, NULL } };
+
+const WI wrt_i_thr[] = { { WSQ "IDispatcherQueue", M_DQ, 0 }, { WSQ "IDispatcherQueue2", M_DQ2, 0 }, { WSQ "IDispatcherQueueStatics", M_DQS, 0 }, { WSQ "IDispatcherQueueTimer", M_DQT, 0 }, { "Windows.System.Threading.IThreadPoolStatics", M_TP, 0 }, { "Windows.System.Threading.IThreadPoolTimerStatics", M_TTS, 0 }, { "Windows.System.Threading.IThreadPoolTimer", M_TT, 0 }, { "Windows.UI.Xaml.IDispatcherTimer", M_DT, 0 }, { NULL, NULL, 0 } };
+const WC wrt_c_thr[] = { { "Windows.UI.Xaml.DispatcherTimer", NULL, 1 }, { WSQ "DispatcherQueue", NULL, 1 }, { WSQ "DispatcherQueueTimer", NULL, 1 }, { NULL, NULL, 0 } };

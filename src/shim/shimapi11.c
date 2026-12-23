@@ -40,6 +40,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+void rexsh_fls_thread(void);                             /* shimapi208.c */
 #include "rexlegacy.h"
 #include "rexvol.h"
 
@@ -195,7 +196,7 @@ REXAPI BOOL WINAPI rex_FreeEnvironmentStringsA(LPCH p)
     return TRUE;
 }
 REXAPI BOOL WINAPI rex_DisableThreadLibraryCalls(HMODULE m) { (void)m; return TRUE; }
-REXAPI void WINAPI rex_FreeLibraryAndExitThread(HMODULE m, DWORD c) { FreeLibrary(m); ExitThread(c); }
+REXAPI void WINAPI rex_FreeLibraryAndExitThread(HMODULE m, DWORD c) { rexsh_fls_thread(); FreeLibrary(m); ExitThread(c); }
 /* ---- SetHandleInformation / GetHandleInformation: the inherit flag of a handle --------
  *
  * NT 3.51 and later have the two functions.  Programs make an existing handle

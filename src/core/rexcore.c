@@ -5008,7 +5008,14 @@ HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_ST
     stack_res(&st, &fl);
     /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
     if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
-    return real(sa, st, fn, p, fl, id ? id : &tid);
+    {   /* what is kept for the thread (FlsAlloc) goes to its callbacks before the loader hears of its end (shimapi208.c) */
+        static LPTHREAD_START_ROUTINE (WINAPI *w)(LPTHREAD_START_ROUTINE, LPVOID *); static int tried; LPVOID was = p; HANDLE t; DWORD e;
+        if (!tried) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); if (m && p_GetProcAddress) w = (LPTHREAD_START_ROUTINE (WINAPI *)(LPTHREAD_START_ROUTINE, LPVOID *))p_GetProcAddress(m, "RexThreadWrap"); tried = m != NULL; }
+        if (w) fn = w(fn, &p);
+        t = real(sa, st, fn, p, fl, id ? id : &tid);
+        if (!t && p != was) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, p); SetLastError(e); }
+        return t;
+    }
 }
 HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
 {

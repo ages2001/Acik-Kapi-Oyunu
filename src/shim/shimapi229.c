@@ -33,6 +33,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+void rexsh_fls_thread(void);                             /* shimapi208.c */
 #include "rexlegacy.h"
 
 #ifndef REXAPI
@@ -333,7 +334,7 @@ REXAPI LONG WINAPI rex_RtlHashUnicodeString(const US229 *s, BOOLEAN nocase, ULON
 REXAPI void WINAPI rex_RtlRestoreLastWin32Error(DWORD e) { SetLastError(e); }
 REXAPI DWORD WINAPI rex_BaseSetLastNTError(LONG st) { DWORD e = rex_RtlNtStatusToDosError(st); SetLastError(e); return e; }
 REXAPI void WINAPI rex_RtlSetLastWin32ErrorAndNtStatusFromNtStatus(LONG st) { SetLastError(rex_RtlNtStatusToDosError(st)); }
-REXAPI void WINAPI rex_RtlExitUserThread(ULONG c) { ExitThread(c); }
+REXAPI void WINAPI rex_RtlExitUserThread(ULONG c) { rexsh_fls_thread(); ExitThread(c); }
 REXAPI void WINAPI rex_RtlExitUserProcess(ULONG c) { ExitProcess(c); }
 /* the same file mapped twice: only an older system's name of a view can tell, and the oldest have none */
 REXAPI LONG WINAPI rex_NtAreMappedFilesTheSame(PVOID a, PVOID b)

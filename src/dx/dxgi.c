@@ -113,7 +113,7 @@ static HRESULT STDMETHODCALLTYPE sw_Present(IDXGISwapChain2 *T, UINT iv, UINT fl
     if (s->tell) s->tell(s->tctx);
     if (rx_tracing) {                            /* how fast, once in ten seconds */
         static double since, show; static UINT n; show += rx_now() - t1; n++; if (since == 0) since = t0;
-        if (rx_now() - since > 10000) { double q = rx_now() - since; rx_log("D3D11: %u pictures in %u ms, %u ms of them for showing", n, (UINT)q, (UINT)show); since = 0; show = 0; n = 0; }
+        if (rx_now() - since > 10000) { double q = rx_now() - since; MEMORYSTATUS ms; ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); rx_log("D3D11: %u pictures in %u ms, %u ms of them for showing; free: %u KB of memory, %u KB with the paging file, %u KB of addresses", n, (UINT)q, (UINT)show, (UINT)(ms.dwAvailPhys >> 10), (UINT)(ms.dwAvailPageFile >> 10), (UINT)(ms.dwAvailVirtual >> 10)); since = 0; show = 0; n = 0; }
     }
     return S_OK;
 }

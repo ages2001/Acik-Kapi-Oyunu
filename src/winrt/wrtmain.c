@@ -227,14 +227,14 @@ HRESULT WINAPI wrte_WrtGetFactory(HS name, void **out)
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r)
 {
     (void)r;
-    if (why == DLL_PROCESS_DETACH) { wrt_flush(); wrt_awake_end(); }
+    if (why == DLL_PROCESS_DETACH) { extern void sy_end(void); wrt_flush(); wrt_awake_end(); sy_end(); }
     if (why == DLL_PROCESS_ATTACH) { wrt_inst = inst; wrt_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; }
     return TRUE;
 }
 
 /* ---- what the parts give ------------------------------------------------------------------------------- */
-extern const WI wrt_i_xaml[], wrt_i_thr[], wrt_i_http[], wrt_i_svc[], wrt_i_game[], wrt_i_pri[]; extern const WC wrt_c_xaml[], wrt_c_thr[], wrt_c_http[], wrt_c_svc[], wrt_c_game[], wrt_c_pri[]; extern const WX wrt_x_xaml[];
+extern const WI wrt_i_xaml[], wrt_i_thr[], wrt_i_http[], wrt_i_svc[], wrt_i_game[], wrt_i_pri[], wrt_i_xml[], wrt_i_comp[], wrt_i_xtpl[], wrt_i_num[], wrt_i_xlay[], wrt_i_item[], wrt_i_xtxt[], wrt_i_date[], wrt_i_xhlp[], wrt_i_vis[], wrt_i_log[]; extern const WC wrt_c_xaml[], wrt_c_thr[], wrt_c_http[], wrt_c_svc[], wrt_c_game[], wrt_c_pri[], wrt_c_xml[], wrt_c_num[], wrt_c_date[], wrt_c_vis[], wrt_c_log[]; extern const WX wrt_x_xaml[];
 extern const WI wrt_i_coll[], wrt_i_core[], wrt_i_disp[], wrt_i_sys[], wrt_i_stor[]; extern const WC wrt_c_coll[], wrt_c_core[], wrt_c_disp[], wrt_c_sys[], wrt_c_stor[]; extern const WX wrt_x_core[], wrt_x_stor[];
-const WI *const wrt_ifs[] = { wrt_i_coll, wrt_i_core, wrt_i_disp, wrt_i_sys, wrt_i_stor, wrt_i_http, wrt_i_svc, wrt_i_game, wrt_i_pri, wrt_i_thr, wrt_i_xaml, NULL };      /* (XAML last: it has a word to say for every interface of its own) */
-const WC *const wrt_cls[] = { wrt_c_coll, wrt_c_core, wrt_c_disp, wrt_c_sys, wrt_c_stor, wrt_c_http, wrt_c_svc, wrt_c_game, wrt_c_pri, wrt_c_thr, wrt_c_xaml, NULL };
+const WI *const wrt_ifs[] = { wrt_i_xhlp, wrt_i_vis, wrt_i_log, wrt_i_item, wrt_i_xtxt, wrt_i_coll, wrt_i_core, wrt_i_disp, wrt_i_sys, wrt_i_stor, wrt_i_http, wrt_i_xml, wrt_i_comp, wrt_i_num, wrt_i_date, wrt_i_svc, wrt_i_game, wrt_i_pri, wrt_i_thr, wrt_i_xtpl, wrt_i_xlay, wrt_i_xaml, NULL };      /* (XAML last: it has a word to say for every interface of its own) */
+const WC *const wrt_cls[] = { wrt_c_coll, wrt_c_core, wrt_c_disp, wrt_c_sys, wrt_c_stor, wrt_c_http, wrt_c_xml, wrt_c_num, wrt_c_date, wrt_c_vis, wrt_c_log, wrt_c_svc, wrt_c_game, wrt_c_pri, wrt_c_thr, wrt_c_xaml, NULL };
 const WX *const wrt_xis[] = { wrt_x_core, wrt_x_stor, wrt_x_xaml, NULL };

@@ -742,6 +742,18 @@ static u32 emit_entry(BLOB *bl, u32 secVA, u32 copy, u32 target)
     return at;
 }
 
+/* Newer compilers put the security cookie into .rdata: Windows 8 and later set it
+ * while the image is made, older systems leave it to the program's own start code,
+ * which writes to it like to any other variable.  Its section becomes writable. */
+static void cookie_open(PEV *v)
+{
+    u32 off = v->is64 ? 88 : 60, sz = v->is64 ? 8 : 4, rva; long o; int i; u8 *b;
+    if (v->nrva <= 10 || !v->dd[10].VirtualAddress || (o = pe_peek(v, v->dd[10].VirtualAddress, off + sz)) < 0) return;
+    b = v->base + o; if (*(u32 *)b < off + sz) return;
+    if (v->is64) { u32 lo = *(u32 *)(b + off), hi = *(u32 *)(b + off + 4), bl = *(u32 *)(v->opt + 24), bh = *(u32 *)(v->opt + 28); if (!lo && !hi) return; rva = lo - bl; if (hi - bh - (lo < bl)) return; }
+    else { if (!*(u32 *)(b + off)) return; rva = *(u32 *)(b + off) - *(u32 *)(v->opt + 28); }
+    for (i = 0; i < v->nsec; i++) if (rva >= v->sec[i].VirtualAddress && rva - v->sec[i].VirtualAddress < (v->sec[i].VirtualSize ? v->sec[i].VirtualSize : v->sec[i].SizeOfRawData)) { v->sec[i].Characteristics |= SCN_WRITE; return; }
+}
 /* The common language runtime refuses an image with a section marked as code
  * and writable at once (PEDecoder::CheckNTHeaders; System.Data.dll of .NET
  * 2.0 on NT 3.1: "DLL initialization routine failed").  Made writable for
@@ -1646,6 +1658,7 @@ place:
             memcpy((u8 *)(v.sec + v.nsec), &ns2, sizeof ns2);
         }
         v.fh->NumberOfSections = (u16)(v.nsec + 1);
+        cookie_open(&v);
         cor_sections(&v, v.nsec + 1);
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;

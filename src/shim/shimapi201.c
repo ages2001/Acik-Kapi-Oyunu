@@ -35,6 +35,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+void rexsh_fls_thread(void);                             /* shimapi208.c */
 #include "rexlegacy.h"
 
 #ifndef REXAPI
@@ -123,10 +124,14 @@ static PO201 *g_def; static CRITICAL_SECTION g_defcs; static LONG g_defini;
 
 static void *new201(SIZE_T n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n); }
 static void free201(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+typedef struct { LPTHREAD_START_ROUTINE fn; void *arg; } BG201;
+static DWORD WINAPI begin201(LPVOID p)                   /* what is kept for a thread goes before the loader is asked about its end */
+{ BG201 b = *(BG201 *)p; DWORD r; free201(p); r = b.fn(b.arg); rexsh_fls_thread(); return r; }
 static int start201(LPTHREAD_START_ROUTINE fn, void *arg, SIZE_T reserve)
 {
-    DWORD id; HANDLE t = CreateThread(NULL, reserve, fn, arg, 0, &id);
-    if (!t) return 0;
+    DWORD id; HANDLE t; BG201 *b = (BG201 *)new201(sizeof *b); if (!b) return 0;
+    b->fn = fn; b->arg = arg; t = CreateThread(NULL, reserve, begin201, b, 0, &id);
+    if (!t) { free201(b); return 0; }
     CloseHandle(t);
     return 1;
 }

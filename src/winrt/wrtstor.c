@@ -124,12 +124,13 @@ static HRESULT WINAPI st_pos(WF *t, ULONGLONG *out) { OPEN; OUTP(ST->at); }
 static HRESULT WINAPI st_seek(WF *t, ULONGLONG at) { OPEN; ST->at = at; return S_OK; }
 static HRESULT WINAPI st_canr(WF *t, BYTE *out) { OPEN; OUTP((BYTE)ST->rd); }
 static HRESULT WINAPI st_canw(WF *t, BYTE *out) { OPEN; OUTP((BYTE)ST->wr); }
+HRESULT wrt_decompress(WO *o);                               /* wrtcomp.c */
 static HRESULT WINAPI st_read(WF *t, void *buf, DWORD n, int opt, void **out)
 {
     static const MIF *k; DWORD len, cap, got = 0; BYTE *b; HRESULT hr; (void)opt;
     if (!out || !buf) return E_POINTER;
     OPEN; b = buf_of(buf, &len, &cap); if (n > cap) return E_INVALIDARG;
-    hr = !b && n ? E_INVALIDARG : ST->rd ? src_read(ST->s, ST->at, b, n, &got) : E_ACCESSDENIED;
+    hr = !b && n ? E_INVALIDARG : ST->rd ? wrt_decompress(t->o) : E_ACCESSDENIED; if (SUCCEEDED(hr)) hr = src_read(ST->s, ST->at, b, n, &got);
     if (SUCCEEDED(hr)) { ST->at += got; buf_len(buf, got); }
     if (!k) k = wm_gen2("Windows.Foundation.IAsyncOperationWithProgress`2", WSS "IBuffer", "UInt32");
     return wa_readyx(k, NULL, hr, &buf, out);
@@ -162,6 +163,9 @@ WO *wrt_memstream(const void *p, DWORD n)
     if (!s || (n && FAILED(src_write(s, 0, p, n, &got)))) { src_rel(s); return NULL; }
     return str_new(WSS "InMemoryRandomAccessStream", s, 0, 1, 1);
 }
+HRESULT wrt_memmake(WO *o, int rd, int wr) { HRESULT hr = ms_init(o); if (SUCCEEDED(hr)) { ((STR *)o->d)->rd = rd; ((STR *)o->d)->wr = wr; } return hr; }             /* an object becomes a stream in memory; what is in it; put something in, to be read from its begin */
+BYTE *wrt_memof(WO *o, DWORD *n) { STR *s = (STR *)o->d; *n = o->fin == sfin && s && s->s ? s->s->n : 0; return *n ? s->s->b : NULL; }
+HRESULT wrt_memput(WO *o, const void *p, DWORD n) { STR *s = (STR *)o->d; DWORD got; s->at = 0; return n ? src_write(s->s, 0, p, n, &got) : S_OK; }
 static HRESULT open_file(HS path, int write, SRC **out)
 {
     HANDLE h; files(); h = F.create(hs_raw(path, NULL), GENERIC_READ | (write ? GENERIC_WRITE : 0), FILE_SHARE_READ | (write ? 0 : FILE_SHARE_WRITE), NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -407,6 +411,8 @@ static HRESULT spill(HS p, const void *b, DWORD n, int append)
     CloseHandle(h);
     return hr;
 }
+HRESULT wrt_slurp(HS p, BYTE **b, DWORD *n) { return slurp(p, b, n); }
+HRESULT wrt_spill(HS p, const void *b, DWORD n) { return spill(p, b, n, 0); }
 static HS decode(const BYTE *b, DWORD n, int enc)            /* UnicodeEncoding: UTF-8, UTF-16LE, UTF-16BE; a mark at the begin counts more; -1: not said */
 {
     HS h; WCHAR *w; int k; DWORD i;
