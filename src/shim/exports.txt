@@ -2718,7 +2718,7 @@ CryptMsgDuplicate                        rexn_CryptMsgDuplicate
 CryptMsgEncodeAndSignCTL                 rexn_CryptMsgEncodeAndSignCTL
 CryptMsgGetAndVerifySigner               rexn_CryptMsgGetAndVerifySigner
 CryptMsgGetParam                         rexn_CryptMsgGetParam
-CryptMsgOpenToDecode                     rexn_CryptMsgOpenToDecode
+CryptMsgOpenToDecode                     rexo_CryptMsgOpenToDecode
 CryptMsgOpenToEncode                     rexn_CryptMsgOpenToEncode
 CryptMsgSignCTL                          rexn_CryptMsgSignCTL
 CryptMsgUpdate                           rexn_CryptMsgUpdate

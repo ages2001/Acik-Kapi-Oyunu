@@ -882,12 +882,13 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
  * the disk's port driver (shimapi325.c), and USB hubs and controllers have
  * handles of their own (shimapi323.c).  Every code the system knows goes to
  * the system.  Windows 2000 lacks only what XP brought: DISK_GET_DRIVE_GEOMETRY_EX
- * and DISK_GET_LENGTH_INFO above all (Rufus: "appears to contain no media"). */
+ * and DISK_GET_LENGTH_INFO above all (Rufus: "appears to contain no media");
+ * XP and 2003 are here for the NULL below and for codes of Vista. */
 #define IOCTL_STORAGE_QUERY_PROPERTY_26 0x002D1400UL
 static int stor26(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || LOWORD(v) == 5);
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) <= 5;
 }
 int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
@@ -1063,7 +1064,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
     if (is9x26() && (r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;      /* a USB hub or controller (WINUSB's tree) */
     if (!stor26()) { BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov); return ok; }
     if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
-    if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */
+    if (!ret && !ov) ret = &none;                                                    /* every NT before Vista writes there whatever it is; programs of today pass NULL (Rufus) */
     BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov);
     if (ok || (e = GetLastError()) == ERROR_IO_PENDING) return ok;
     r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);

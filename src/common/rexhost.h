@@ -393,8 +393,10 @@ static int rexh_sysinfo(const char *fn)
 static int rexh_storage(const char *fn)
 {
     DWORD v = GetVersion();
-    /* (Windows 2000 too: the codes with 64-bit sizes and _EX came with XP) */
-    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || LOWORD(v) == 5) && !rexl_ncmp(fn, "DeviceIoControl");
+    /* (Windows 2000 too: the codes with 64-bit sizes and _EX came with XP;
+     * XP and 2003: a program may pass no place for the number of bytes, which
+     * they would write to all the same - Rufus fell over it) */
+    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5) && !rexl_ncmp(fn, "DeviceIoControl");
 }
 /* Windows 9x cannot offer a named pipe.  REXSHIM's pipes (shimapi30.c) are
  * made of sections and events, so every function that takes a pipe handle
@@ -662,7 +664,11 @@ static int rexh_net(const char *fn)
 }
 /* who checks a signature gets the original of a file REX prepared (shimapi246.c), on every system */
 static int rexh_signed(const char *fn)
-{ return !rexl_ncmp(fn, "CryptQueryObject") || !rexl_ncmp(fn, "WinVerifyTrust") || !rexl_ncmp(fn, "WinVerifyTrustEx"); }
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) >= 1 && !rexl_ncmp(fn, "CryptMsgOpenToDecode")) return 1;     /* XP: SHA-256 (shimapi246.c) */
+    return !rexl_ncmp(fn, "CryptQueryObject") || !rexl_ncmp(fn, "WinVerifyTrust") || !rexl_ncmp(fn, "WinVerifyTrustEx");
+}
 /* Token rights (shimapi48.c): TOKEN_ALL_ACCESS of today's headers includes
  * TOKEN_ADJUST_SESSIONID, which NT before 5.0 does not grant */
 static int rexh_token(const char *fn)
