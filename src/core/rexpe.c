@@ -1080,7 +1080,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     unsigned char *allstolen = NULL;   /* per descriptor: no keeper left   */
     short *rento = NULL;               /* per descriptor: rename target    */
     int *dfirst = NULL, *dlast = NULL; /* per descriptor: its range of st[] */
-    u32 rva_k32 = 0, descpos, rva_ren[256]; int nrn = 0;
+    u32 rva_k32 = 0, descpos, rva_ren[REXPE_MAXREN]; int nrn = 0;
     u32 rva_pre[16][3];                 /* per preload: dll name, INT, IAT   */
     unsigned char preskip[16]; int r0, npreuse = 0;
     long dlyfld[128]; int dlyren[128], ndly = 0; u8 dlyva[128];   /* delay-import renames (Chrome 159 delay-loads 58 DLLs) */
@@ -1095,7 +1095,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     if (nrenamed) *nrenamed = 0;
     if (ngroups > 16) ngroups = 16;
     gbuild(groups, ngroups);
-    if (nren > 256) nren = 256;
+    if (nren > REXPE_MAXREN) nren = REXPE_MAXREN;
     if (npre > 16) npre = 16;
     if (npre < 0 || !pre) npre = 0;
     memset(preskip, 0, sizeof preskip);

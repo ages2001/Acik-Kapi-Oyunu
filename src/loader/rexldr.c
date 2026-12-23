@@ -201,12 +201,12 @@ static int sys83(const char *name, char *sys, char *sh)
     wsprintfA(sh, "RX%06lX.DLL", (h ^ (h >> 24)) & 0xFFFFFFUL);
     return 1;
 }
-static struct { char as[16], sys[16], name[64]; } g_sysl[24]; static int g_nsysl;      /* the ones imported by files prepared now */
+static struct { char as[16], sys[16], name[64]; } g_sysl[64]; static int g_nsysl;      /* the ones imported by files prepared now */
 static void note83(const char *name, const char *sys, const char *as)
 {
     int i;
     for (i = 0; i < g_nsysl; i++) if (!rex_stricmp(g_sysl[i].as, as)) return;
-    if (i == 24) return;
+    if (i == (int)(sizeof g_sysl / sizeof g_sysl[0])) return;
     rex_strlcpy(g_sysl[i].as, as, 16); rex_strlcpy(g_sysl[i].sys, sys, 16); rex_strlcpy(g_sysl[i].name, name, 64); g_nsysl++;
 }
 /* one more line in the folder's list of long names */
@@ -444,7 +444,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
     /* one pass: every group plus whole-DLL renames for DLLs the host
      * lacks, all in a single new section */
     {
-        const char *ren[256][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[256];      /* (rexpe.c takes 256) */
+        static const char *ren[REXPE_MAXREN][2]; int nr = 0, nrn = 0, d, ma, mi, ch, ndk = 0; static const char *dk[256];
         char uc[MAX_PATH], rp[MAX_PATH], rd[MAX_PATH], ri[MAX_PATH];
         if (auto_redir && local_file("ucrtbase.dll", uc) && !rexh_has_dll("api-ms-win-crt-runtime-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-crt-*"; ren[nr][1] = "ucrtbase.dll"; nr++;
@@ -458,7 +458,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
         rex_path_join(instdir, "ROSRT", rd, MAX_PATH); rex_path_join(rd, "ROSRT.INI", ri, MAX_PATH);
         if (auto_redir) {
             char *im = rexpe_import_dlls(src), *dl = rexpe_delay_dlls(src);       /* the DLLs this file names, at load and later */
-            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 180; d++) {
+            for (d = 0; d < REX_MISSING_DLL_COUNT + REX_ABSENT_COUNT && nr < 340; d++) {
                 /* a DLL the host lacks goes to REXSHIM - unless it is beside the
                  * program (measured: ReactOS's MSIEXEC.EXE beside its MSI.DLL had
                  * its msi imports sent to REXSHIM, which has a few of them) */
@@ -471,17 +471,17 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             }
             free(im); free(dl);
         }
-        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 200; d++)
+        for (d = 0; auto_redir && d < REX_ALT_DLL_COUNT && nr < 420; d++)
             if (!rexh_has_dll(REX_ALT_DLLS[d][0]) && rexh_has_dll(REX_ALT_DLLS[d][1])) {
                 if (IN_ROSRT(REX_ALT_DLLS[d][0]) && !local_file(REX_ALT_DLLS[d][0], uc)) dk[ndk++] = REX_ALT_DLLS[d][0];
                 ren[nr][0] = REX_ALT_DLLS[d][0]; ren[nr][1] = REX_ALT_DLLS[d][1]; nr++;
             }
-        for (d = 0; d < g_nal && nr < 204; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
+        for (d = 0; d < g_nal && nr < 440; d++) { ren[nr][0] = g_al[d][0]; ren[nr][1] = g_al[d][1]; nr++; }
         {   /* the program's own DLLs with long names on an 8.3 drive: by their short names */
-            static char lg[24][64], sh[24][16]; int nl = 0, w, f; char *im, *q, ssn[16];
+            static char lg[128][64], sh[128][16]; int nl = 0, w, f; char *im, *q, ssn[16];
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
-                for (q = im; q && *q && nl < 24 && nr < 228; q += lstrlenA(q) + 1) {
+                for (q = im; q && *q && nl < 128 && nr < 570; q += lstrlenA(q) + 1) {
                     if (lstrlenA(q) >= 64) continue;
                     /* API sets a program ships are forwarders to KERNEL32 and
                      * UCRTBASE, whose names their imports get (below and in
@@ -499,10 +499,10 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             }
         }
         if (auto_redir) {       /* API sets: each import by the DLL that has its functions here (rexdlls.h) */
-            static char hs[24][64]; int nh = 0, w, f; char *im, *q;
+            static char hs[64][64]; int nh = 0, w, f; char *im, *q;
             for (w = 0; w < 2; w++) {
                 im = w ? rexpe_delay_dlls(src) : rexpe_import_dlls(src);
-                for (q = im; q && *q && nh < 24 && nr < 254; q += lstrlenA(q) + 1) {
+                for (q = im; q && *q && nh < 64 && nr < REXPE_MAXREN - 2; q += lstrlenA(q) + 1) {
                     const char *h = rex_set_host(q);
                     if (!h || (!rex_stricmp(h, "KERNEL32.DLL") && !rexl_strnicmp(q, "api-", 4)) || lstrlenA(q) >= 64) continue;
                     for (f = 0; f < nh && rex_stricmp(hs[f], q); f++) ;
@@ -516,7 +516,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 free(im);
             }
         }
-        if (auto_redir && nr < 256 && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
+        if (auto_redir && nr < REXPE_MAXREN && !rexh_has_dll("api-ms-win-core-synch-l1-1-0.dll")) {
             ren[nr][0] = "api-ms-win-core-*"; ren[nr][1] = "KERNEL32.DLL"; nr++;
         }
         {   /* NT 3.1 binds by FirstThunk: rebuilt import table (see rexpe.c) */
