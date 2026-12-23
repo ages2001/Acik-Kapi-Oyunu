@@ -276,9 +276,14 @@ int xt_goto(XE *e, HS name)
 int xt_goto_a(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
 WO *wo_part(XE *e, const char *name) { HS h = hs_a(name); WO *r = e->tpl ? in_map(e->o, "*tnames", h) : NULL; hs_del(h); return r; }
 static int to(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
+static int silent(XE *e)                                     /* these go to no state by themselves: what is made of them does it (or means something of its own by "Normal") */
+{
+    static const char *const N[] = { "Control", "ContentControl", "UserControl", "ItemsControl", "Page", "Frame" }; const char *n = e->o->c ? NM(e->o->c->name) : ""; int i; if (strncmp(n, WUC, sizeof WUC - 1)) return 0;
+    for (i = 0; i < 6; i++) if (!strcmp(n + sizeof WUC - 1, N[i])) return 1; return 0;
+}
 void xt_looks(XE *e, int go)
 {
-    int on = 0; BYTE b = 0; void *c; const char *m, *pre; char k[40]; (void)go; if (!e->tpl || !e->kid) return; if (e->type == ET_BUTTON && e->o->c && !strcmp(NM(e->o->c->name), WUC "Primitives.ButtonBase")) return;        /* (ButtonBase shows nothing by itself: a class made from it does) */
+    int on = 0; BYTE b = 0; void *c; const char *m, *pre; char k[40]; (void)go; if (!e->tpl || !e->kid || silent(e)) return; if (e->type == ET_BUTTON && e->o->c && !strcmp(NM(e->o->c->name), WUC "Primitives.ButtonBase")) return;        /* (ButtonBase shows nothing by itself: a class made from it does) */
     m = !xe_b(e, "IsEnabled", 1) ? "Disabled" : e->down ? "Pressed" : e->hot ? "PointerOver" : "Normal";
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE) {
         if ((c = wrt_get_o(e->o, "IsChecked")) != NULL) { wrt_unbox(c, PT_BOOL, &b); on = b != 0; } else if (wrt_prop(e->o, "IsChecked") && xe_b(e, "IsThreeState", 0)) on = 2;
@@ -333,6 +338,11 @@ void xt_icon(XE *e)                                          /* PathIcon, Bitmap
     if (k) { p = NULL; xa_get(wo_def(g), NULL, "Children", &p); if (p && (l = wo_of(p)) != NULL) { wv_clear(l); xa_append(p, wo_def(k)); } if (p) RELEASE(p); wo_rel(k); xe_dirty(e); }
     if (first) called_ready(o);
 }
+void xt_header(XE *e)                                        /* the line above a control is there when it has one */
+{
+    WO *o = e->o; if (!e->tpl) return;
+    if ((wrt_get_o(o, "Header") || wrt_get_o(o, "HeaderTemplate")) && (wo_is(o, WUC "TextBox") || wo_is(o, WUC "PasswordBox") || wo_is(o, WUC "RichEditBox") || wo_is(o, WUC "ComboBox") || wo_is(o, WUC "AutoSuggestBox") || wo_is(o, WUC "CalendarDatePicker") || wo_is(o, WUC "DatePicker") || wo_is(o, WUC "TimePicker") || wo_is(o, WUC "Slider") || wo_is(o, WUC "ToggleSwitch"))) { WO *hp = wo_part(e, "HeaderContentPresenter"); if (!hp) { HS hn = hs_a("HeaderContentPresenter"); hp = xb_deferred(e, hn); hs_del(hn); } if (hp) { wrt_put_i(hp, "Visibility", 0); if (xe_of(hp)) xe_dirty(xe_of(hp)); } }
+}
 void xt_apply(XE *e)
 {
     WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL; XTC c; HRESULT hr; XE *k;
@@ -341,7 +351,7 @@ void xt_apply(XE *e)
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
-    if ((wrt_get_o(o, "Header") || wrt_get_o(o, "HeaderTemplate")) && (wo_is(o, WUC "TextBox") || wo_is(o, WUC "PasswordBox") || wo_is(o, WUC "RichEditBox") || wo_is(o, WUC "ComboBox") || wo_is(o, WUC "AutoSuggestBox") || wo_is(o, WUC "CalendarDatePicker") || wo_is(o, WUC "DatePicker") || wo_is(o, WUC "TimePicker") || wo_is(o, WUC "Slider") || wo_is(o, WUC "ToggleSwitch"))) { WO *hp = wo_part(e, "HeaderContentPresenter"); if (!hp) { HS hn = hs_a("HeaderContentPresenter"); hp = xb_deferred(e, hn); hs_del(hn); } if (hp) { wrt_put_i(hp, "Visibility", 0); if (xe_of(hp)) xe_dirty(xe_of(hp)); } }        /* the line above a control is there when it has one */
+    xt_header(e);
     called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 

@@ -149,7 +149,7 @@ WVEC *wv_of(WO *v); int wv_add(WO *v, const void *item); DWORD wv_n(WO *v); void
 void  wv_del(WO *v, DWORD i); void wv_clear(WO *v);
 WO   *wmap_new(const char *k, const char *v, int kind);      /* kind: 0 IMap, 1 IObservableMap, 2 IMapView; keys and values up to 4 bytes, strings, objects */
 HRESULT wmap_init(WO *o);
-int   wmap_put(WO *m, const void *key, const void *val); void *wmap_find(WO *m, const void *key);           /* the place of the value; NULL */
+int   wmap_put(WO *m, const void *key, const void *val); void wmap_del(WO *m, const void *key); void *wmap_find(WO *m, const void *key);           /* the place of the value; NULL */
 enum { PT_EMPTY, PT_U1, PT_I2, PT_U2, PT_I4, PT_U4, PT_I8, PT_U8, PT_F4, PT_F8, PT_CHAR, PT_BOOL, PT_STRING, PT_OBJECT, PT_DATE, PT_SPAN, PT_GUID, PT_POINT, PT_SIZE, PT_RECT, PT_OTHER };        /* Windows.Foundation.PropertyType */
 HRESULT wrt_box(int pt, const void *v, void *out);           /* an IInspectable with that value */
 HRESULT wrt_box_s(HS s, void *out);

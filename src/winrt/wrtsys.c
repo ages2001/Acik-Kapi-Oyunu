@@ -439,6 +439,40 @@ static HRESULT WINAPI ai_con(WF *t, HS s, WORD maj, BYTE *out) { return ai_con2(
 static const WM M_AI[] = { { "IsTypePresent", (void *)ai_type }, { "IsMethodPresent#7", (void *)ai_meth }, { "IsMethodPresent#8", (void *)ai_methn }, { "IsEventPresent", (void *)ai_event }, { "IsPropertyPresent", (void *)ai_prop }, { "IsReadOnlyPropertyPresent", (void *)ai_rprop }, { "IsWriteablePropertyPresent", (void *)ai_wprop }, { "IsEnumNamedValuePresent", (void *)ai_enum }, { "IsApiContractPresent#14", (void *)ai_con }, { "IsApiContractPresent#15", (void *)ai_con2 }, { NULL, NULL } };
 
 /* ---- the system, the computer --------------------------------------------------------------------------------------- */
+static HRESULT WINAPI pw_all(const WTH *h, DWORD *a)         /* PowerManager: a battery or none */
+{
+    typedef BOOL (WINAPI *P)(LPSYSTEM_POWER_STATUS); static P f; static int tried; SYSTEM_POWER_STATUS s; const char *n = NM(h->m->name); int bat; LONGLONG l; if (strncmp(n, "get_", 4)) return WRT_PASS; if (!a[1]) return E_POINTER;
+    if (!tried) { tried = 1; if ((f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetSystemPowerStatus")) == NULL) f = (P)wrt_shim("GetSystemPowerStatus"); } memset(&s, 0, sizeof s); s.ACLineStatus = 1; s.BatteryFlag = 128; s.BatteryLifePercent = 255; s.BatteryLifeTime = 0xFFFFFFFFUL; if (f) f(&s);
+    bat = !(s.BatteryFlag & 128) && s.BatteryFlag != 255; if (!strcmp(n, "get_EnergySaverStatus")) *(int *)a[1] = 0; else if (!strcmp(n, "get_BatteryStatus")) *(int *)a[1] = !bat ? 0 : s.BatteryFlag & 8 ? 3 : s.ACLineStatus == 0 ? 1 : 2; else if (!strcmp(n, "get_PowerSupplyStatus")) *(int *)a[1] = s.ACLineStatus == 0 ? 0 : 2;
+    else if (!strcmp(n, "get_RemainingChargePercent")) *(int *)a[1] = bat && s.BatteryLifePercent <= 100 ? s.BatteryLifePercent : 100; else { l = bat && s.BatteryLifeTime != 0xFFFFFFFFUL ? (LONGLONG)s.BatteryLifeTime * 10000000 : 0x7FFFFFFFFFFFFFFFI64; memcpy((void *)a[1], &l, 8); } return S_OK;
+}
+static const WM M_PWR[] = { { "*", (void *)pw_all }, { NULL, NULL } };
+/* Windows Information Protection: an administrator's rules for a company's files.  There are none here, every file is an ordinary one, and that is the answer. */
+#define WSE "Windows.Security.EnterpriseData."
+static DWORD last_arg(const WTH *h) { int n = 0; WT t; while (wm_args(h->m, h->inst, n, &t)) n++; return (DWORD)n; }
+static HRESULT WINAPI pp_all(const WTH *h, DWORD *a)
+{
+    const char *n = NM(h->m->name); void *out; int zero = 0;
+    if (!strncmp(n, "add_", 4) || !strncmp(n, "remove_", 7) || !strcmp(n, "CreateCurrentThreadNetworkContext")) return WRT_PASS;
+    if (!strcmp(n, "ClearProcessUIPolicy") || !strcmp(n, "RevokeContent") || !strcmp(n, "LogAuditEvent")) return S_OK;
+    out = (void *)a[!strcmp(n, "HasContentBeenRevokedSince") ? 4 : last_arg(h)]; if (!out) return E_POINTER;
+    if (!strcmp(n, "GetForCurrentView")) { static WO *one; if (!one) one = wo_new(WSE "ProtectionPolicyManager"); *(void **)out = NULL; return one ? wo_give(one, (void **)out) : E_OUTOFMEMORY; }
+    if (!strcmp(n, "GetPrimaryManagedIdentityForNetworkEndpointAsync")) { *(void **)out = NULL; return wa_ready("String", S_OK, &zero, out); }
+    if (!strncmp(n, "RequestAccess", 13)) { *(void **)out = NULL; return wa_ready(WSE "ProtectionPolicyEvaluationResult", S_OK, &zero, out); }          /* Allowed */
+    if (!strncmp(n, "IsFileProtectionRequired", 24)) { *(void **)out = NULL; return wa_ready("Boolean", S_OK, &zero, out); }
+    if (strstr(n, "PrimaryManagedIdentity")) { *(void **)out = NULL; return S_OK; }                 /* "" */
+    if (!strncmp(n, "CheckAccess", 11) || !strcmp(n, "GetEnforcementLevel")) *(int *)out = 0;       /* Allowed, NoProtection */
+    else *(BYTE *)out = (BYTE)!strcmp(n, "IsUserDecryptionAllowed");
+    return S_OK;
+}
+static HRESULT WINAPI fp_all(const WTH *h, DWORD *a)
+{
+    const char *n = NM(h->m->name); void **out = (void **)a[last_arg(h)]; int zero = 0; WO *o; BYTE yes = 1; if (!out) return E_POINTER; *out = NULL;
+    if (!strcmp(n, "IsContainerAsync")) return wa_ready("Boolean", S_OK, &zero, out);
+    if (strcmp(n, "GetProtectionInfoAsync") && strcmp(n, "UnprotectAsync")) return WRT_PASS;
+    if ((o = wo_new(WSE "FileProtectionInfo")) == NULL) return E_OUTOFMEMORY; wrt_put_i(o, "Status", 1); wrt_put(o, "IsRoamable", 'b', &yes, 1); { void *u = wo_def(o); HRESULT hr = wa_ready(WSE "FileProtectionInfo", S_OK, &u, out); wo_rel(o); return hr; }          /* Unprotected */
+}
+static const WM M_PPM[] = { { "*", (void *)pp_all }, { NULL, NULL } }, M_FPM[] = { { "*", (void *)fp_all }, { NULL, NULL } };
 static HRESULT WINAPI la_try(WF *t, HS id, HS tok, HS who, void **out)            /* features Microsoft lets only some programs use: none of them is here */
 { WO *o; (void)t; (void)tok; (void)who; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new("Windows.ApplicationModel.LimitedAccessFeatureRequestResult")) == NULL) return E_OUTOFMEMORY; wrt_put_s(o, "FeatureId", id); wrt_put_i(o, "Status", 3); return wo_out(o, out); }        /* Unavailable */
 static const WM M_LAF[] = { { "TryUnlockFeature", (void *)la_try }, { NULL, NULL } };
@@ -509,9 +543,10 @@ static const WM M_RLF[] = { { "CreateResourceLoaderByName", (void *)rl_map }, { 
 static const WM M_RLS[] = { { "GetForCurrentView#6", (void *)rl_cur }, { "GetForCurrentView#7", (void *)rl_map }, { "GetForViewIndependentUse#8", (void *)rl_cur }, { "GetForViewIndependentUse#9", (void *)rl_map }, { NULL, NULL } };
 
 const WI wrt_i_sys[] = {
+    { WSE "IProtectionPolicyManagerStatics*", M_PPM, 1 }, { WSE "IFileProtectionManagerStatics*", M_FPM, 1 },
     { "Windows.ApplicationModel.IPackageStatics", M_PKS, 0 }, { "Windows.ApplicationModel.IPackage3", M_PK3, 0 }, { "Windows.Storage.IApplicationDataContainer", M_AC, 0 }, { "Windows.Storage.IApplicationData", M_AD, 0 }, { "Windows.Storage.IApplicationData2", M_AD2, 0 }, { "Windows.Storage.IApplicationDataStatics", M_ADS, 0 },
     { "Windows.Foundation.IUriRuntimeClass", M_U, 0 }, { "Windows.Foundation.IUriRuntimeClassWithAbsoluteCanonicalUri", M_U2, 0 }, { "Windows.Foundation.IUriRuntimeClassFactory", M_UF, 0 }, { "Windows.Foundation.IUriEscapeStatics", M_UE, 0 }, { "Windows.Foundation.IStringable", M_SB, 0 },
-    { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.System.IMemoryManagerStatics2", M_MM2, 0 }, { "Windows.ApplicationModel.ILimitedAccessFeaturesStatics", M_LAF, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
+    { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.System.IMemoryManagerStatics2", M_MM2, 0 }, { "Windows.System.Power.IPowerManagerStatics", M_PWR, 1 }, { "Windows.ApplicationModel.ILimitedAccessFeaturesStatics", M_LAF, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
     { "Windows.Globalization.IApplicationLanguagesStatics", M_AL, 0 }, { "Windows.Globalization.IGeographicRegionFactory", M_GRF, 0 }, { "Windows.Globalization.IGeographicRegionStatics", M_GRS, 0 }, { "Windows.Networking.Connectivity.INetworkInformationStatics", M_NI, 0 }, { "Windows.Networking.Connectivity.IConnectionProfile", M_CP, 0 },
     { "Windows.ApplicationModel.Resources.IResourceLoader", M_RL, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderFactory", M_RLF, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderStatics2", M_RLS, 0 }, { NULL, NULL, 0 } };
 const WC wrt_c_sys[] = { { "Windows.ApplicationModel.Package", pk_init, 0 }, { "Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation", ea_init, 0 }, { "Windows.Globalization.GeographicRegion", gr_init, 0 }, { "Windows.System.LauncherOptions", NULL, 1 }, { "Windows.System.FolderLauncherOptions", NULL, 1 },

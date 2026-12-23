@@ -332,7 +332,7 @@ REXAPI int WINAPI RexXformText(HDC dc, int x, int y, UINT opt, const RECT *rc, c
  * (AddFontResource counts, so two running programs do not disturb each
  * other).  Nothing is copied to the system and no setting is written.
  * Windows 2000, XP and 2003 have fonts for those scripts: there only the
- * stand-in for Segoe UI (REXUI*.TTF) and what the user put beside it (the
+ * stand-ins for Segoe UI (REXUI*.TTF) and its signs (REXSYM.TTF) and what the user put beside it (the
  * real SEG*.TTF) are added, for the program alone.  Later systems have it.
  */
 static char g_fontdir[MAX_PATH];
@@ -355,12 +355,12 @@ static int sys_marlett27(void)
 }
 
 static int g_nt5f27;
-static int ui27(const char *f)                               /* REXUI*.TTF, SEG*.TTF */
+static int ui27(const char *f)                               /* REXUI*.TTF, REXSYM.TTF, SEG*.TTF */
 {
     char b[6]; int i;
     for (i = 0; i < 5 && f[i]; i++) b[i] = (char)(f[i] >= 'a' && f[i] <= 'z' ? f[i] - 32 : f[i]);
     b[i] = 0;
-    return !lstrcmpA(b, "REXUI") || (b[0] == 'S' && b[1] == 'E' && b[2] == 'G');
+    return !lstrcmpA(b, "REXUI") || !lstrcmpA(b, "REXSY") || (b[0] == 'S' && b[1] == 'E' && b[2] == 'G');
 }
 static void fonts27(int add)
 {

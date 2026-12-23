@@ -4158,10 +4158,35 @@ static void rt_fresh_w(LPCWSTR name)
 }
 #include "rexdirs.h"
 static int api_set_a(LPCSTR n);
+/* A packaged program (MSIX) finds the DLLs of its package before those of the
+ * system, wherever in the package its EXE lies (Notepad\Notepad.exe and the
+ * riched20.dll beside the manifest).  Windows does that from the package's
+ * identity; here the folder is looked for once. */
+static int pkg_dll(const char *name, char *buf)
+{
+    static char dir[MAX_PATH]; static int known; int i, k, up, dot = 0; char p[MAX_PATH], lb[MAX_PATH * 2]; DWORD e = GetLastError();
+    if (!known) {
+        i = (int)GetModuleFileNameA(NULL, p, MAX_PATH - 16); if (i >= MAX_PATH - 16) i = 0; p[i] = 0;
+        for (up = 0; up < 4 && i > 3; up++) {
+            while (i > 0 && p[i - 1] != '\\') i--;
+            if (i < 3) break;
+            lstrcpyA(p + i, "REXAPPX.XML"); k = GetFileAttributesA(p) != 0xFFFFFFFFUL; p[i] = 0;
+            if (k) { if (up) lstrcpyA(dir, p); break; }           /* (beside the EXE: every system looks there first) */
+            p[--i] = 0;
+        }
+        known = 1;
+    }
+    if (!dir[0] || !name) { SetLastError(e); return 0; }
+    for (i = 0; name[i]; i++) if (name[i] == '\\' || name[i] == '/' || name[i] == ':') break; else if (name[i] == '.') dot = 1;
+    k = !name[i] && lstrlenA(dir) + i + 5 < MAX_PATH && !GetModuleHandleA(name);
+    if (k) { lstrcpyA(buf, dir); lstrcatA(buf, name); if (!dot) lstrcatA(buf, ".dll"); if (GetFileAttributesA(buf) == 0xFFFFFFFFUL) { k = lfn_dll_a(buf, lb) && lstrlenA(lb) < MAX_PATH; if (k) lstrcpyA(buf, lb); } }
+    SetLastError(e); return k;
+}
 /* the file the search flags mean; 1: *m is the answer already */
 static int lls_go(LPCSTR *name, DWORD *f, char *buf, HMODULE *m)                          /* buf: MAX_PATH */
 {
     DWORD asked = *f, eff = *f; char al[MAX_PATH]; const char *r;
+    if (!(*f & 0x1F62) && pkg_dll(*name, buf)) { *name = buf; return 0; }
     switch (lls_find(*name, f, buf, &eff)) {
     case 1: *name = buf; return 0;
     case 2:                                          /* RetroExtender's DLL for one this system has not is one of the system's */

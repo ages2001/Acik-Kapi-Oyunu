@@ -439,6 +439,9 @@ static void program(const char *dir, const char *rel, char *exe)
         if (lstrlenA(exe) + lstrlenA(part) + 2 > MAX_PATH) return;
         lstrcatA(exe, "\\"); lstrcatA(exe, part);
     }
+    /* a packaged program finds the DLLs of its package wherever it lies in it (Notepad\\Notepad.exe and riched20.dll beside the manifest) */
+    rex_dirname(exe, part, MAX_PATH);
+    if (lstrcmpiA(part, dir)) { DWORD n = GetEnvironmentVariableA("PATH", NULL, 0); char *p = (char *)malloc(n + MAX_PATH + 4); if (p) { rex_strlcpy(p, dir, MAX_PATH); i = lstrlenA(p); if (n) { p[i++] = ';'; GetEnvironmentVariableA("PATH", p + i, n + 1); } SetEnvironmentVariableA("PATH", p); free(p); } }
 }
 /* the whole way; exe: what is to be started.  1 done, 0 the user said no */
 /* the names a manifest takes from its resources ("ms-resource:AppName"): from the resources.pri of these packages */

@@ -111,13 +111,14 @@ void xe_changed(WO *o, const char *key)
     if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "OpenPaneLength") || !strcmp(key, "CompactPaneLength"))) split_set(e);
     if (!strcmp(key, "Style")) { xa_redress(e); if (e->live) xt_apply(e); }
     if (!strcmp(key, "Template") && e->live) xt_apply(e);
+    if (e->tpl && (!strcmp(key, "Header") || !strcmp(key, "HeaderTemplate"))) xt_header(e);
     if (e->live && (!strcmp(key, "UriSource") || (!strcmp(key, "Data") && e->type == ET_ELEMENT))) xt_icon(e);
     if (!strcmp(key, "IsEnabled") || !strcmp(key, "IsChecked") || !strcmp(key, "IsOn")) xt_looks(e, 1);
     if (!strcmp(key, "DataContext") && e->up) { XE *q = e->up; void *c = NULL; for (; q && !c; q = q->up) c = wrt_get_o(q->o, "DataContext"); xt_sync(e, c); }
     if (e->type == ET_IMAGE && !strcmp(key, "Source") && e->x_) { DeleteObject((HGDIOBJ)e->x_); e->x_ = NULL; }
     if ((w = xe_win(e)) == NULL) return;
     if (!strncmp(key, "Automation", 10) || !strncmp(key, "KeyTip", 6) || !strncmp(key, "AccessKey", 9)) return;         /* (nothing that can be seen) */
-    for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { InvalidateRect(w->v->h, NULL, FALSE); return; }
+    for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { xw_redraw(w); return; }
     if (g_tree > 0 && !w->dirty) wrt_log("T?layout for %s of %s", key, o->c ? NM(o->c->name) : "?");
     xw_dirty(w);
 }
@@ -126,24 +127,16 @@ void xe_where(XE *e, float *x, float *y) { *x = *y = 0; for (; e; e = e->up) { *
 /* ---- texts --------------------------------------------------------------------------------- */
 static int g_own;                                            /* that font is one the program has brought along: its signs are its own */
 static int g_em;                                             /* the size of the font asked for last */
-static struct { int h, w, it, mono; HFONT f; } g_font[24];         /* mono: 1 fixed pitch, 16 and up: 15 + the number of sy_font() */
 static float g_z = 1; static double g_op = 1;               /* while something is drawn: how much larger (Viewbox), how much of it is seen (Opacity of those around it) */
-static HFONT font(XE *e, int *line)                          /* by the properties of the element or of those around it */
+static TXF *font(XE *e, int *line)                           /* by the properties of the element or of those around it */
 {
-    double z = 0; int w = 0, it = 0, h, i, mono = 0; XE *q; HDC dc; TEXTMETRICA tm; HFONT f, o; WO *fam = NULL; static int next; char face[64];
+    double z = 0; int w = 0, it = 0, h; XE *q; TXF *t; WO *fam = NULL; char face[64], b[160]; HS src;
     if (e->icon) z = xe_d(e, "FontSize", 20); for (q = e; q && !z; q = q->up) z = xe_d(q, "FontSize", 0);
     for (q = e; q && !w; q = q->up) { WORD v = 0; if (wrt_get(q->o, "FontWeight", &v, 2)) w = v; }
-    for (q = e; q && !fam; q = q->up) fam = wo_of(wrt_get_o(q->o, "FontFamily"));
+    for (q = e; q && !fam; q = q->up) fam = wo_of(wrt_get_o(q->o, "FontFamily")); src = fam ? wrt_get_s(fam, "Source") : NULL;
     it = xe_i(e, "FontStyle", 0) == 2; if (!z) z = 14; if (!w) w = 400; h = (int)(z * g_z + 0.5); if (h < (g_z < 1 ? 1 : 6)) h = g_z < 1 ? 1 : 6; if (h > 400) h = 400; g_em = h;
-    if (fam) { char b[80]; hs_to_a(wrt_get_s(fam, "Source"), b, sizeof b); mono = strstr(b, "Consol") || strstr(b, "Courier"); if ((i = sy_font(wrt_get_s(fam, "Source"), face)) != 0) mono = 15 + i; }
-    g_own = mono > 15;
-    for (i = 0; i < 24; i++) if (g_font[i].f && g_font[i].h == h && g_font[i].w == w && g_font[i].it == it && g_font[i].mono == mono) break;
-    if (i == 24) {
-        f = CreateFontA(-h, 0, 0, 0, w, it, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, PROOF_QUALITY, (mono == 1 ? FIXED_PITCH | FF_MODERN : VARIABLE_PITCH | (mono ? FF_DONTCARE : FF_SWISS)), mono > 15 ? face : mono ? "Courier New" : "Arial");
-        i = next++ % 24; if (g_font[i].f) DeleteObject(g_font[i].f); g_font[i].f = f; g_font[i].h = h; g_font[i].w = w; g_font[i].it = it; g_font[i].mono = mono;
-    }
-    if (line) { dc = GetDC(NULL); o = SelectObject(dc, g_font[i].f); GetTextMetricsA(dc, &tm); SelectObject(dc, o); ReleaseDC(NULL, dc); *line = tm.tmHeight + (h + 4) / 8; }
-    return g_font[i].f;
+    g_own = src && sy_font(src, face); if (!g_own) { b[0] = 0; if (src) hs_to_a(src, b, sizeof b); tx_family(src ? b : NULL, h, &w, face); }
+    t = tx_font(face, h, w, it); if (line) *line = t->lh; return t;
 }
 static int put_text(WCHAR *b, int n, int max, HS s)          /* without the marks for the direction of writing; mathematical letters (U+1D400 ...) as plain ones: older fonts have neither */
 {
@@ -171,29 +164,36 @@ static WCHAR *words(XE *e, int *n)                           /* the text of an e
     *n = put_text(b, 0, (int)L, s); return b;
 }
 static int sign_(WCHAR c) { return !g_own && sy_is(c); }
-static int width(HDC dc, const WCHAR *w, int n)              /* signs of the symbol fonts are as wide as they are high */
-{ SIZE z; int i = 0, k, c = 0; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { z.cx = 0; GetTextExtentPointW(dc, w + i, k - i, &z); c += z.cx; } for (i = k; i < n && sign_(w[i]); i++) c += g_em; } return c; }
-static void put(HDC dc, int x, int y, const WCHAR *w, int n, int high)
-{ int i = 0, k; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { TextOutW(dc, x, y, w + i, k - i); x += width(dc, w + i, k - i); } for (i = k; i < n && sign_(w[i]); i++, x += g_em) sy_draw(dc, w[i], x, y + (high - g_em) / 2, g_em); } }
+static int width(TXF *t, const WCHAR *w, int n)              /* signs of the symbol fonts are as wide as they are high */
+{ int i = 0, k, c = 0; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) c += tx_wide(t, w + i, k - i); for (i = k; i < n && sign_(w[i]); i++) c += g_em; } return c; }
+/* a sign: Microsoft's font where it is installed; RexSym (runtime/fonts/REXSYM.TXT), whose lines want a smooth edge; the lines of wrtsym.c on displays of few colours */
+typedef struct { WCHAR c; int em; } SGN; static void sign_in(HDC dc, void *p) { sy_draw(dc, ((SGN *)p)->c, 0, 0, ((SGN *)p)->em); }
+static void sign_put(HDC dc, WCHAR c, int x, int y)
+{
+    static const char *const F[] = { "Segoe Fluent Icons", "Segoe MDL2 Assets", "RexSym" }; int i; TXF *t;
+    for (i = 0; i < 3; i++) if (tx_there(F[i])) { if (i == 2 && !tx_soft() && sy_known(c)) break; t = tx_font(F[i], g_em, 400, 0); if (tx_has(t, c)) { tx_out(dc, t, x, y + (g_em - t->lh) / 2, &c, 1); return; } }
+    { SGN s; s.c = c; s.em = g_em * 4; if (!sy_known(c) || !tx_draw(dc, x, y, g_em, g_em, sign_in, &s)) sy_draw(dc, c, x, y, g_em); }
+}
+static void put(HDC dc, TXF *t, int x, int y, const WCHAR *w, int n, int high)
+{ int i = 0, k; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { tx_out(dc, t, x, y + (high - t->lh) / 2, w + i, k - i); x += tx_wide(t, w + i, k - i); } for (i = k; i < n && sign_(w[i]); i++, x += g_em) sign_put(dc, w[i], x, y + (high - g_em) / 2); } }
 /* goes through the lines: draws them (on), or finds the size */
 static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *z)
 {
-    int n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); HFONT f = font(e, &ln), o; int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
+    int n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); TXF *f = font(e, &ln); int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
     z->cx = z->cy = 0; if (!b) return;
     for (i = 0; i < n && sign_(b[i]); i++) ; if (n && i == n) ln = g_em;       /* (that font has no room above and below) */
     if (lh > ln) ln = (int)lh;
-    o = SelectObject(dc, f);
     for (i = 0; i <= n; ) {
         for (k = i; k < n && b[k] != '\n' && b[k] != '\r'; k++) ;
-        if (wrap && width(dc, b + i, k - i) > lim) {          /* as many words as fit */
-            int a = i + 1, q = k, m; while (a < q) { m = (a + q + 1) / 2; if (width(dc, b + i, m - i) <= lim) a = m; else q = m - 1; }
+        if (wrap && width(f, b + i, k - i) > lim) {          /* as many words as fit */
+            int a = i + 1, q = k, m; while (a < q) { m = (a + q + 1) / 2; if (width(f, b + i, m - i) <= lim) a = m; else q = m - 1; }
             for (last = a; last > i && b[last] != ' '; last--) ; if (last <= i) last = a; k = last;
         }
-        { int cx = width(dc, b + i, k - i), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) put(dc, x + (at > 0 ? at : 0), y + z->cy, b + i, k - i, ln); }
+        { int cx = width(f, b + i, k - i), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) put(dc, f, x + (at > 0 ? at : 0), y + z->cy, b + i, k - i, ln); }
         z->cy += ln; if (max && ++c >= max) break;
         i = k; if (i < n && b[i] == '\r') i++; if (i < n && b[i] == '\n') i++; else if (i < n && b[i] == ' ') i++; else if (i >= n) break;
     }
-    SelectObject(dc, o); wrt_free(b);
+    wrt_free(b);
 }
 
 /* ---- pictures -------------------------------------------------------------------------------- */
@@ -294,7 +294,7 @@ static void g_scale(XE *e, const GEO *g, float w, float h, float *sx, float *sy,
 }
 
 /* ---- how much room ------------------------------------------------------------------------------ */
-typedef struct { float v, min, max, size; int type; } TRK;   /* a row or a column: type 0 by its content, 1 pixels, 2 its share of the rest */
+typedef struct { float v, min, max, size, want; int type; } TRK;   /* a row or a column: type 0 by its content, 1 pixels, 2 its share of the rest */
 typedef struct { int nr, nc; TRK *r, *c; } GRD;
 static void thick(XE *e, const char *k, float *m) { double d[4]; int i; if (wrt_get(e->o, k, d, 32)) for (i = 0; i < 4; i++) m[i] = (float)d[i]; else m[0] = m[1] = m[2] = m[3] = 0; }
 static int tracks(XE *e, const char *k, const char *size, const char *mn, const char *mx, TRK **out)
@@ -307,10 +307,11 @@ static int tracks(XE *e, const char *k, const char *size, const char *mn, const 
 }
 static float share(TRK *t, int n, float all)                 /* the rest among those with a star; the sum */
 {
-    int i, again; float rest = all, sum = 0, w = 0;
-    for (i = 0; i < n; i++) if (t[i].type != 2) rest -= t[i].size; else w += t[i].v;
-    if (rest < 0) rest = 0;
-    if (all < INF) for (again = 1; again && w > 0; ) { again = 0; for (i = 0; i < n; i++) if (t[i].type == 2) { float s = rest * t[i].v / w; if (s < t[i].min || s > t[i].max) { t[i].size = s < t[i].min ? t[i].min : t[i].max; t[i].type = 3; rest -= t[i].size; w -= t[i].v; if (rest < 0) rest = 0; again = 1; break; } t[i].size = s; } }
+    int i, again; float rest, sum = 0, w;
+    if (all < INF) do {                                      /* (added up anew each time: what is left of a difference would be a share as well) */
+        again = 0; rest = all; w = 0; for (i = 0; i < n; i++) if (t[i].type != 2) rest -= t[i].size; else w += t[i].v; if (rest < 0) rest = 0; if (w <= 0) { for (i = 0; i < n; i++) if (t[i].type == 2) t[i].size = t[i].min; break; }          /* ("0*") */
+        for (i = 0; i < n; i++) if (t[i].type == 2) { float s = rest * t[i].v / w; if (s < t[i].min || s > t[i].max) { t[i].size = s < t[i].min ? t[i].min : t[i].max; t[i].type = 3; again = 1; break; } t[i].size = s; }
+    } while (again);
     for (i = 0; i < n; i++) { if (t[i].type == 3) t[i].type = 2; sum += t[i].size; }
     return sum;
 }
@@ -339,8 +340,9 @@ static void grid(XE *e, float w, float h)
         if (!star) { if (rs == 1) { if (g->r[r].type != 1 && k->dh > g->r[r].size) g->r[r].size = MINF(k->dh, g->r[r].max); } else { float have = sum(g->r, r, rs, g->nr); if (k->dh > have) for (i = r + rs - 1; i >= r; i--) if (g->r[i].type != 1) { g->r[i].size += k->dh - have; break; } } }
     } }
     {   /* what it wants: stars count as much as what is in them */
-        float sw = 0, sh = 0; for (k = e->kid; k; k = k->next) { cell(k, g, &r, &c, &rs, &cs); if (cs == 1 && g->c[c].type == 2 && w < INF && k->dw > g->c[c].min) g->c[c].min = MINF(k->dw, g->c[c].max); if (rs == 1 && g->r[r].type == 2 && h < INF && k->dh > g->r[r].min) g->r[r].min = MINF(k->dh, g->r[r].max); if (cs > 1 && k->dw > sw) sw = k->dw; if (rs > 1 && k->dh > sh) sh = k->dh; }
-        e->uw = gx * (g->nc - 1); for (i = 0; i < g->nc; i++) { e->uw += g->c[i].type == 2 ? g->c[i].min : g->c[i].size; } e->uh = gy * (g->nr - 1); for (i = 0; i < g->nr; i++) e->uh += g->r[i].type == 2 ? g->r[i].min : g->r[i].size;
+        float sw = 0, sh = 0; for (i = 0; i < g->nc; i++) g->c[i].want = g->c[i].min; for (i = 0; i < g->nr; i++) g->r[i].want = g->r[i].min;          /* (a share itself is not kept from being smaller than what is in it: that is cut off) */
+        for (k = e->kid; k; k = k->next) { cell(k, g, &r, &c, &rs, &cs); if (cs == 1 && g->c[c].type == 2 && w < INF && k->dw > g->c[c].want) g->c[c].want = MINF(k->dw, g->c[c].max); if (rs == 1 && g->r[r].type == 2 && h < INF && k->dh > g->r[r].want) g->r[r].want = MINF(k->dh, g->r[r].max); if (cs > 1 && k->dw > sw) sw = k->dw; if (rs > 1 && k->dh > sh) sh = k->dh; }
+        e->uw = gx * (g->nc - 1); for (i = 0; i < g->nc; i++) { e->uw += g->c[i].type == 2 ? g->c[i].want : g->c[i].size; } e->uh = gy * (g->nr - 1); for (i = 0; i < g->nr; i++) e->uh += g->r[i].type == 2 ? g->r[i].want : g->r[i].size;
         if (w >= INF) { e->uw = gx * (g->nc - 1) + sum(g->c, 0, g->nc, g->nc); } if (h >= INF) e->uh = gy * (g->nr - 1) + sum(g->r, 0, g->nr, g->nr);
         e->uw = MAXF(e->uw, sw) + pad[0] + pad[2]; e->uh = MAXF(e->uh, sh) + pad[1] + pad[3];
     }
@@ -483,6 +485,7 @@ static void dump(XE *e, int depth)                           /* REX_XTREE=1: the
 {
     XE *k; char b[300], t[60]; int i; DWORD c = 0; HS s; HS cn = NULL; for (i = 0; i < depth * 2 && i < 80; i++) b[i] = ' '; b[i] = 0; if (e->o->outer) { cn = xa_name(e->o->outer); hs_to_a(cn, t, sizeof t); hs_del(cn); } else { const char *n = e->o->c ? NM(e->o->c->name) : "?", *p; for (p = n; *p; p++) if (*p == '.') n = p + 1; wrt_ncpy(t, n, sizeof t); }
     lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T"); if (xe_i(e, "HorizontalAlignment", 3) != 3 || xe_i(e, "VerticalAlignment", 3) != 3) wsprintfA(b + lstrlenA(b), " al %d%d", xe_i(e, "HorizontalAlignment", 3), xe_i(e, "VerticalAlignment", 3)); if (e->type == ET_GRID && e->x_) { GRD *g = (GRD *)e->x_; int q; lstrcatA(b, " ["); for (q = 0; q < g->nc && q < 6; q++) wsprintfA(b + lstrlenA(b), "%d%c ", (int)g->c[q].size, "ap*"[g->c[q].type % 3]); lstrcatA(b, "]"); }
+    { WORD v = 0; if (wrt_get(e->o, "FontWeight", &v, 2) && v != 400) wsprintfA(b + lstrlenA(b), " w%d", v); }
     if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { UINT L; const WCHAR *q = hs_raw(s, &L); int j; hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); for (j = 0; j < (int)L && j < 6; j++) if (q[j] > 255) wsprintfA(b + lstrlenA(b), " %04X", q[j]); } wrt_log("T|%s", b);
     if (xe_seen(e)) for (k = e->kid; k; k = k->next) dump(k, depth + 1);
 }
@@ -496,6 +499,7 @@ void xw_layout(XW *w)
     { char q[8]; if (g_tree < 0) g_tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (g_tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
     w->busy = 3; told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
     w->busy = 0; if (w->root) { WO *l[200]; int n = 0; updated(w->root, l, &n); for (i = 0; i < np; i++) if (pa[i]->kid && pa[i]->kid->up == pa[i]) updated(pa[i]->kid, l, &n); for (i = 0; i < n; i++) { wrt_fire(l[i], "LayoutUpdated", NULL, NULL); wo_rel(l[i]); } }
+    if (w->v->prime) isle_popups(w);
 }
 static void load(XE *e)
 {
@@ -564,16 +568,21 @@ static void shape(HDC dc, XE *e, const RECT *r, COLORREF under)
     else { int rx = (int)xe_d(e, "RadiusX", 0) * 2, ry = (int)xe_d(e, "RadiusY", 0) * 2; if (rx > 0 && ry > 0) RoundRect(dc, r->left, r->top, r->right + !p, r->bottom + !p, rx, ry); else Rectangle(dc, r->left, r->top, r->right + !p, r->bottom + !p); }
     SelectObject(dc, ob); SelectObject(dc, op); if (b) DeleteObject(b); if (p) DeleteObject(p);
 }
+static HBRUSH plain(HDC dc, const GEO *g, const float *m, HBRUSH b)        /* with 16 colours a mixed one is a pattern of dots: a line two or three wide shall be of one colour */
+{
+    LOGBRUSH l; float w, h; if (!b || GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) > 4 || !GetObjectA(b, sizeof l, &l) || l.lbStyle != BS_SOLID) return NULL;
+    w = (float)fabs(m[0]) * (g->x1 - g->x0) + (float)fabs(m[2]) * (g->y1 - g->y0); h = (float)fabs(m[1]) * (g->x1 - g->x0) + (float)fabs(m[3]) * (g->y1 - g->y0); if (w > 24 && h > 24) return NULL; return CreateSolidBrush(GetNearestColor(dc, l.lbColor));
+}
 void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind)        /* m: x' = x m0 + y m2 + m4, y' = x m1 + y m3 + m5 */
 {
-    int i; POINT q[3]; HGDIOBJ ob, op;
+    int i; POINT q[3]; HGDIOBJ ob, op; HBRUSH b2 = plain(dc, g, m, b); if (b2) b = b2;
 #define GX(i) ((int)floor(g->p[2 * (i)] * m[0] + g->p[2 * (i) + 1] * m[2] + m[4] + 0.5f))
 #define GY(i) ((int)floor(g->p[2 * (i)] * m[1] + g->p[2 * (i) + 1] * m[3] + m[5] + 0.5f))
-    if (!g->n || (!b && !p)) return; BeginPath(dc);
+    if (!g->n || (!b && !p)) { if (b2) DeleteObject(b2); return; } BeginPath(dc);
     for (i = 0; i < g->n; i++) { int k = g->t[i] & 7; if (k == 0) MoveToEx(dc, GX(i), GY(i), NULL); else if (k == 1) LineTo(dc, GX(i), GY(i)); else if (i + 2 < g->n) { int n; for (n = 0; n < 3; n++) { q[n].x = GX(i + n); q[n].y = GY(i + n); } PolyBezierTo(dc, q, 3); i += 2; } if (g->t[i] & 8) CloseFigure(dc); }
     EndPath(dc); ob = SelectObject(dc, b ? (HGDIOBJ)b : GetStockObject(NULL_BRUSH)); op = SelectObject(dc, p ? (HGDIOBJ)p : GetStockObject(NULL_PEN)); SetPolyFillMode(dc, wind ? WINDING : ALTERNATE);
     if (b && p) StrokeAndFillPath(dc); else if (b) FillPath(dc); else StrokePath(dc);
-    SelectObject(dc, ob); SelectObject(dc, op);
+    SelectObject(dc, ob); SelectObject(dc, op); if (b2) DeleteObject(b2);
 }
 static void poly(HDC dc, XE *e, float x, float y, COLORREF under)
 {
@@ -622,9 +631,9 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (!rnd && e->type < ET_TEXT && (b[0] > 0 || b[1] > 0 || b[2] > 0 || b[3] > 0) && colour_of(e, "BorderBrush", &c) && c >> 24) frame(dc, &r, b, mix(c, under));
     switch (e->type) {
     case ET_TEXT: { SIZE z; float p[4]; thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= g_z; oc = SetTextColor(dc, ink(e, under)); { XE *q; for (q = e; q; q = q->up) if (!xe_b(q, "IsEnabled", 1)) { SetTextColor(dc, mix(0x66000000UL, under)); break; } } SetBkMode(dc, TRANSPARENT); lines(e, dc, e->w * g_z - p[0] - p[2] + (g_z == 1 ? 0.6f : 1.6f), 1, r.left + (int)p[0], r.top + (int)p[1], (int)(e->w * g_z - p[0] - p[2]), &z); SetTextColor(dc, oc); break; }
-    case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; HFONT of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : RGB(255, 255, 255); fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = SelectObject(dc, font(e, &car)); SetBkMode(dc, TRANSPARENT);
-        IntersectClipRect(dc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2); oc = SetTextColor(dc, ink(e, under)); if (!n && !e->focus) { HS ph = wrt_get_s(e->o, "PlaceholderText"); UINT L; const WCHAR *q = hs_raw(ph, &L); SetTextColor(dc, RGB(110, 110, 110)); if (L) TextOutW(dc, r.left + 8, r.top + 5, q, (int)L); } if (t && n) TextOutW(dc, r.left + 8, r.top + 5, t, n);
-        if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(dc, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, RGB(0, 0, 0)); } SetTextColor(dc, oc); SelectObject(dc, of); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }
+    case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; TXF *of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : RGB(255, 255, 255); fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = font(e, &car); SetBkMode(dc, TRANSPARENT);
+        IntersectClipRect(dc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2); oc = SetTextColor(dc, ink(e, under)); if (!n && !e->focus) { HS ph = wrt_get_s(e->o, "PlaceholderText"); UINT L; const WCHAR *q = hs_raw(ph, &L); SetTextColor(dc, RGB(110, 110, 110)); if (L) tx_out(dc, of, r.left + 8, r.top + 5, q, (int)L); } if (t && n) tx_out(dc, of, r.left + 8, r.top + 5, t, n);
+        if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(of, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, RGB(0, 0, 0)); } SetTextColor(dc, oc); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }
     case ET_CHECK: case ET_RADIO: { RECT q; BYTE on = 0; HBRUSH br, obr; HPEN pn, opn; wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); q.left = r.left; q.top = (r.top + r.bottom) / 2 - 10; q.right = q.left + 20; q.bottom = q.top + 20; pn = CreatePen(PS_INSIDEFRAME, 2, e->hot ? RGB(0, 0, 0) : RGB(100, 100, 100)); br = CreateSolidBrush(on && e->type == ET_CHECK ? RGB(0, 120, 215) : RGB(255, 255, 255)); obr = SelectObject(dc, br); opn = SelectObject(dc, pn);
         if (e->type == ET_RADIO) Ellipse(dc, q.left, q.top, q.right, q.bottom); else Rectangle(dc, q.left, q.top, q.right, q.bottom); SelectObject(dc, opn); DeleteObject(pn); if (on) { if (e->type == ET_RADIO) { SelectObject(dc, GetStockObject(BLACK_BRUSH)); Ellipse(dc, q.left + 5, q.top + 5, q.right - 5, q.bottom - 5); } else { pn = CreatePen(PS_SOLID, 2, RGB(255, 255, 255)); opn = SelectObject(dc, pn); MoveToEx(dc, q.left + 4, q.top + 10, NULL); LineTo(dc, q.left + 8, q.top + 14); LineTo(dc, q.left + 16, q.top + 5); SelectObject(dc, opn); DeleteObject(pn); } } SelectObject(dc, obr); DeleteObject(br); break; }
     case ET_IMAGE: image(dc, e, &r, under); break;
@@ -643,6 +652,8 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (clip) { RestoreDC(dc, clip); if (e->my > 0) { RECT q; float a = (float)(r.bottom - r.top); q.left = r.right - 6; q.right = r.right - 2; q.top = r.top + (int)(a * e->sy / (a + e->my)); q.bottom = q.top + (int)(a * a / (a + e->my)); fill(dc, &q, RGB(130, 130, 130)); } }
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
 }
+void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y)        /* a popup of an island, in a window of its own whose corner is at x, y */
+{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, RGB(255, 255, 255)); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, RGB(255, 255, 255)); } }
 void xw_paint(XW *w, HDC dc, const RECT *r)
 {
     RECT c; HDC s; int cx, cy; GetClientRect(w->v->h, &c); cx = c.right; cy = c.bottom; (void)r; if (cx <= 0 || cy <= 0) return;
@@ -652,7 +663,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255)); { XE *a[16]; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
+    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255)); { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */

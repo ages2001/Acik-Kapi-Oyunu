@@ -335,16 +335,28 @@ HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out)
 static XE *waits(XE *e, HS n, XE **own)                     /* own: in whom it is (what is in a closed Popup is not hung in the tree) */
 {
     static const char *const K[] = { "Child", "Content", "Pane" }; XE *k, *r; HS q; int i; if (wrt_prop(e->o, "*defer") && (q = wrt_get_s(e->o, "*dname")) != NULL && hs_same(q, n)) return e;
-    for (k = e->kid; k; k = k->next) { if (!*own || (*own)->kid != k) *own = e; if ((r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } }
-    for (i = 0; i < 3; i++) if ((k = xe_from(wrt_get_o(e->o, K[i]))) != NULL && !k->up && k != e && (r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } return NULL;
+    for (k = e->kid; k; k = k->next) { if (!*own || (*own)->kid != k) *own = e; if (wrt_prop(k->o, "*names")) continue; if ((r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } }
+    for (i = 0; i < 3; i++) if ((k = xe_from(wrt_get_o(e->o, K[i]))) != NULL && !k->up && k != e && !wrt_prop(k->o, "*names") && (r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } return NULL;
 }
+static const char *const XL[] = { "*dxb", "*dsec", "*page", "*dtp" };
 WO *xb_deferred(XE *from, HS name)                           /* made and put in its place; no reference; NULL: there is none of that name below */
 {
-    XE *up = NULL, *p = from && name ? waits(from, name, &up) : NULL, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p || (p->up ? (up = p->up) : up) == NULL) return NULL;
+    XE *up = NULL, *p = from && name ? waits(from, name, &up) : NULL, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p && from && name && from->tpl && from->kid && wrt_prop(from->kid->o, "*names")) { up = from; p = waits(from->kid, name, &up); }         /* (what a control's template holds has names of its own, and the control asks for them) */
+    if (!p || (p->up ? (up = p->up) : up) == NULL) return NULL;
     o = p->o; wo_ref(o); tp = (WO *)wrt_get_i(o, "*dtp", 0); c.tp = tp; c.scope = up->o; if (tp) m = wo_of(wrt_get_o(tp, "*tnames")); for (q = up; q && !m; q = q->up) m = wo_of(wrt_get_o(q->o, "*names")); g_into = m; wrt_put_s(o, "*dname", NULL);
     hr = go((XB *)wrt_get_i(o, "*dxb", 0), wrt_get_i(o, "*dsec", 0), NULL, &c, (void *)wrt_get_i(o, "*page", 0), NULL, &u); g_into = NULL;
+    if (SUCCEEDED(hr) && u && (r = wo_inner(u)) != NULL) { for (i = 0; i < 4; i++) wrt_put_i(r, XL[i], wrt_get_i(o, XL[i], 0)); wrt_put_s(r, "*dnm", name); }        /* (it may go again: xb_unload) */
     if (FAILED(hr) || !u) { wrt_log("an element that was to be made later cannot be made: %08lX", hr); wo_rel(o); return NULL; }
     r = wo_inner(u); if ((v = wo_of(wrt_get_o(up->o, "Children"))) != NULL && wv_of(v)) for (i = 0; i < wv_n(v); i++) if (wo_inner(wv_at(v, i)) == o) { void **b = (void **)wv_of(v)->b + i; void *old = *b; p->up = NULL; *b = xe_from(u) ? xe_me(xe_from(u)) : u; ADDREF(*b); RELEASE(old); break; }
     for (i = 0; i < 3; i++) if (wo_inner(wrt_get_o(up->o, K[i])) == o) { p->up = NULL; x.k = XK_OBJ; x.v.u = (IUnknown *)u; xa_set(xe_me(up), NULL, K[i], &x); }
     xe_kids(up); xe_dirty(up); if (tp && (q = xe_of(tp)) != NULL && xe_from(u)) xt_presenters(xe_from(u), tp); RELEASE(u); wo_rel(o); return r;
+}
+HRESULT xb_unload(void *obj)                                 /* XamlMarkupHelper.UnloadObject (x:Load is false again): the empty Canvas comes back in its place */
+{
+    static const char *const K[] = { "Content", "Child", "Pane" }; XE *e = xe_from(obj), *up, *q; WO *o, *ph, *v, *m = NULL, *tp, *a; HS n; DWORD i; XV x; void *pu = NULL, *me; if (!e || !wrt_get_i(e->o, "*dxb", 0)) return E_INVALIDARG; if ((up = e->up) == NULL) return S_OK;
+    o = e->o; if ((ph = wo_new(WUX "Controls.Canvas")) == NULL) return E_OUTOFMEMORY; wrt_put_i(ph, "*defer", 1); wrt_put_i(ph, "Visibility", 1); for (i = 0; i < 4; i++) wrt_put_i(ph, XL[i], wrt_get_i(o, XL[i], 0)); n = hs_dup(wrt_get_s(o, "*dnm")); wrt_put_s(ph, "*dname", n); wo_out(ph, &pu);
+    me = xe_me(e); ADDREF(me); tp = (WO *)wrt_get_i(o, "*dtp", 0); if (tp) m = wo_of(wrt_get_o(tp, "*tnames")); for (q = up; q && !m; q = q->up) m = wo_of(wrt_get_o(q->o, "*names")); if (m && n) wmap_del(m, &n); hs_del(n);
+    if ((v = wo_of(wrt_get_o(up->o, "Children"))) != NULL && wv_of(v)) for (i = 0; i < wv_n(v); i++) if (wo_inner(wv_at(v, i)) == o) { void **b = (void **)wv_of(v)->b + i; void *old = *b; e->up = NULL; *b = pu; ADDREF(pu); RELEASE(old); break; }
+    for (i = 0; i < 3; i++) if (wo_inner(wrt_get_o(up->o, K[i])) == o) { e->up = NULL; x.k = XK_OBJ; x.v.u = (IUnknown *)pu; xa_set(xe_me(up), NULL, K[i], &x); }
+    xe_kids(up); xe_dirty(up); if (wrt_has(o, "Unloaded") && (a = wo_new(WUX "RoutedEventArgs")) != NULL) { wrt_fire(o, "Unloaded", me, wo_def(a)); wo_rel(a); } RELEASE(pu); RELEASE(me); return S_OK;
 }

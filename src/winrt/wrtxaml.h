@@ -49,6 +49,8 @@ XE  *xe_of(WO *o);                                           /* NULL: no UIEleme
 XE  *xe_from(void *p);                                       /* also behind the program's own class */
 XW  *xe_win(XE *e);                                          /* the window it is in; NULL */
 XW  *xw_here(void);                                          /* of this thread */
+XW  *xw_make(CVIEW *v); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
+int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
 void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
 void xe_changed(WO *o, const char *key);
@@ -76,7 +78,7 @@ void vx_draw(HDC dc, WO *v, float x, float y, COLORREF under, float z, double op
 typedef struct { WO *tp; WO *scope; } XTC;                    /* what a template is made for: the control (NULL: data), and from where resources are looked up */
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                      /* root: the object the page is for (LoadComponent), or NULL */
 const char *xb_typename(int stable); HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out);         /* what a DataTemplate or ControlTemplate describes, made once more; names: String -> Object of its named parts */
-WO *xb_deferred(XE *from, HS name); void xt_presenters(XE *e, WO *tp);
+WO *xb_deferred(XE *from, HS name); HRESULT xb_unload(void *obj); void xt_presenters(XE *e, WO *tp);
 void xa_dress(XE *e, int implicit);                          /* its Style, or the one for all of its type */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
 /* ---- wrtxaml.c, for wrtxtpl.c ---- */
@@ -93,7 +95,7 @@ void xt_bind(XE *at, void *obj, const char *owner, const char *prop, WO *b, WO *
 void xt_tbind(XE *at, void *obj, const char *owner, const char *prop, const char *sprop, WO *tp);      /* {TemplateBinding} */
 void xt_unbind(XE *e);                                       /* (the element is going) */
 void xt_sync(XE *e, void *ctx);                              /* bindings of e and below, for the DataContext from above */
-void xt_icon(XE *e); void xt_apply(XE *e);                                        /* the Template of a control */
+void xt_icon(XE *e); void xt_apply(XE *e); void xt_header(XE *e);                                        /* the Template of a control */
 void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
 int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
 WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */
@@ -112,7 +114,9 @@ WO  *xr_default(const char *cls);                            /* the style of def
 /* ---- wrtvis.c: Windows.UI.Composition ---- */
 int  vis_of(XE *e, float *x, float *y, double *op); void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under, float z, double op); void wc_later(WO *o, const char *ev);          /* wc_later: an event with no arguments, when the queue is reached */
 /* ---- wrtsym.c: the symbol fonts ---- */
-int  sy_font(HS src, char *face); int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
+typedef struct { int h, w, it, sub, soft, used, tall, asc, over, lh, base; char face[64]; HFONT f, b; void *fc; } TXF;          /* wrttext.c: a font; lh: the height of a line, base: from its top to the letters' feet; soft: b is four times as large and tall, asc, over are its */
+TXF *tx_font(const char *face, int h, int w, int it); void tx_family(const char *src, int h, int *w, char *face); int tx_draw(HDC dc, int x, int y, int w, int h, void (*f)(HDC dc, void *p), void *p); int tx_there(const char *face); int tx_soft(void); int tx_wide(TXF *t, const WCHAR *s, int n); void tx_out(HDC dc, TXF *t, int x, int y, const WCHAR *s, int n); void tx_end(void); int tx_has(TXF *t, WCHAR c);
+int  sy_font(HS src, char *face); int  sy_is(WCHAR c); int sy_known(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */

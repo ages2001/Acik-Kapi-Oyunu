@@ -30,7 +30,7 @@ void wc_later(WO *o, const char *ev) { CVIEW *v = wc_view(); LATE *t; if (!v || 
 /* ---- all methods that are more than a property ----------------------------------------------------- */
 static WO *g_comp;                                           /* one Compositor for all */
 static WO *compositor(void) { if (!g_comp) g_comp = wo_new(WUV "Compositor"); return g_comp; }
-static void seen(void) { XW *w; for (w = xw_list; w; w = w->next) if (w->shown) InvalidateRect(w->v->h, NULL, FALSE); }
+static void seen(void) { XW *w; for (w = xw_list; w; w = w->next) if (w->shown) xw_redraw(w); }
 static int args(const WTH *h, WT *t, int *at)                /* the parameters: their kinds and where they are; how many */
 { int n = 0, k = 1, c; for (; n < 12 && (c = wm_args(h->m, h->inst, n, &t[n])) != 0; n++) { t[n].code = (BYTE)c; at[n] = k; k += c & 0x80 ? 1 : (t[n].size + 3) / 4; } return n; }
 static const char *key(HS s, char *b) { char n[80]; hs_to_a(s, n, sizeof n); wsprintfA(b, "ps.%s", n); return xa_key(NULL, b); }
