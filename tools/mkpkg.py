@@ -107,7 +107,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # Wine's: what DxDiag knows (set-up programs ask it which DirectX there is)
              ("dxdiagn.dll", ""),
              # the running object table's server (REXSHIM batch 360 starts it)
-             ("rxrpcss.dll", "")]
+             ("rxrpcss.dll", ""), ("rxmscor.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
 ROSRT_OWN = ["rexnls.dll"]
 # copied only beside a program that imports them, directly or through another
@@ -118,7 +118,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll",
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll", "rxmscor.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
                 "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
