@@ -1056,7 +1056,7 @@ REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)  
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
-    BOOL ok; DWORD e, none, ask; int r; char letter; BYTE req[64];
+    BOOL ok; DWORD e, none, ask, prop26; int r; char letter; BYTE req[64];
     if (g_dk245n && is9x26()) {
         if ((code == 0x0004D028UL || code == 0x0004D02CUL || code == 0x0004D030UL) && rexsh_dk9_first(h, NULL) && (r = rexsh_atactl(h, code, in, inlen, out, outlen, ret)) != 0) return r > 0;      /* ATA commands for a disk */
         if (rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) {
@@ -1074,8 +1074,15 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
     if (!stor26()) { BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov); return ok; }
     if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
     if (!ret && !ov) ret = &none;                                                    /* every NT before Vista writes there whatever it is; programs of today pass NULL (Rufus) */
+    prop26 = code == IOCTL_STORAGE_QUERY_PROPERTY_26 && in && inlen >= 8 && ((const DWORD *)in)[1] <= 1 ? *(const DWORD *)in : 0;
     ask = !ov && in && (code == 0x0007C088UL || code == 0x0004D008UL) ? inlen < sizeof req ? inlen : sizeof req : 0; if (ask) memcpy(req, in, ask);      /* (request and answer may be one buffer) */
     BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov);
+    if (ok && code == IOCTL_STORAGE_QUERY_PROPERTY_26 && prop26 >= 2 && !(ret ? *ret : ov ? (DWORD)ov->InternalHigh : 0)) {
+        /* XP's drivers say yes to every question they do not know, and write nothing (measured on XP SP3: properties 2 to 13,
+         * 0 bytes).  balenaEtcher took the size of a sector (property 6) from there: whatever its stack held */
+        rexsh_trace("disk property: the driver said yes and gave nothing, refused", NULL, prop26, outlen);
+        SetLastError(ERROR_INVALID_FUNCTION); return FALSE;
+    }
     if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); return ok; }
     if ((e = GetLastError()) == ERROR_IO_PENDING) return ok;
     r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);

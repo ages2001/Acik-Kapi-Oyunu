@@ -42,7 +42,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* pictures of 24 and 32 bits onto a display of 16 colours (shimapi333.c) */
     { "BitBlt", FX_9X }, { "StretchBlt", FX_9X },
     /* where the pattern of an edit field begins (shimapi331.c) */
-    { "CreatePatternBrush", FX_OLDNT | FX_W2K },
+    { "CreatePatternBrush", FX_OLDNT | FX_W2K | FX_9X },
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
     { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */

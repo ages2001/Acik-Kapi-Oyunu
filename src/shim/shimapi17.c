@@ -2690,7 +2690,9 @@ REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
         /* the process is shown a screen of 32 bits (shimapi261.c); a memory DC
          * passes on the format of the picture in it, a fresh one is monochrome */
         RX17_DIB *d = NULL; int deep;
-        if (GetObjectType(dc) == OBJ_MEMDC) { lock17(); d = by_dc(dc); deep = d && d->bpp == 32; unlock17(); } else deep = 1;
+        if (GetObjectType(dc) != OBJ_MEMDC) deep = 1;
+        else if (host_cds17()) { DIBSECTION s; deep = GetObjectA(GetCurrentObject(dc, OBJ_BITMAP), sizeof s, &s) == sizeof s && s.dsBm.bmBitsPixel == 32; }      /* (the system's own sections) */
+        else { lock17(); d = by_dc(dc); deep = d && d->bpp == 32; unlock17(); }
         if (deep) { HBITMAP b = rexsh_ros_bitmap(w, h); if (b) return b; }
     }
     if (w > 0 && h > 0 && h <= 64 && (DWORD)w * (DWORD)h <= 65536UL && !host_cds17() && rexsh_ros_caller(ra) &&
