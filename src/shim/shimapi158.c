@@ -156,7 +156,8 @@ COLORREF rexsh_plain_colour(COLORREF c)
     if (dr > 48 || dr < -48 || dg > 48 || dg < -48 || db > 48 || db < -48) return c;          /* too far: GDI's dots are closer to it */
     return RGB(v[best][0], v[best][1], v[best][2]);
 }
-REXAPI HBRUSH WINAPI rex_CreateSolidBrush(COLORREF c) { return CreateSolidBrush(rexsh_plain_colour(c)); }
+void rexsh_brush_note(HBRUSH b, COLORREF c);                  /* shimapi17.c: the colour asked for, for pictures of more colours */
+REXAPI HBRUSH WINAPI rex_CreateSolidBrush(COLORREF c) { COLORREF p = rexsh_plain_colour(c); HBRUSH b = CreateSolidBrush(p); if (p != c) rexsh_brush_note(b, c); return b; }
 
 /* ---- the later flags of SetWindowPos ---- */
 #define NOSEND158 0x0400u

@@ -1303,12 +1303,14 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
     return rexsh_dcobj_post(dc, prev);
 }
 void rexsh_font_gone(HGDIOBJ o);                         /* shimapi18.c */
+static int asked17(HGDIOBJ b, COLORREF *c, int drop);
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
     typedef BOOL (WINAPI *P)(HGDIOBJ);
     BOOL ok; RX17_DIB *d;
     if (!r_DeleteObject) r_DeleteObject = (P)G17("DeleteObject");
     if (!r_DeleteObject) return FALSE;
+    asked17(o, NULL, 1);
     if (o == (HGDIOBJ)g_brh) g_brh = NULL;               /* (solid17: its number may come back with another colour) */
     rexsh_font_gone(o);
     /* a bitmap still selected into a DC: DeleteObject answers TRUE, the DC
@@ -1368,6 +1370,7 @@ REXAPI BOOL WINAPI rex_GdiFlush(void)
     return ok;
 }
 /* GetObject: a DIB section answers with its own format and bits pointer */
+static int asked17(HGDIOBJ b, COLORREF *c, int drop);
 static int getobj17(HGDIOBJ o, int cb, void *out, int wide)
 {
     typedef int (WINAPI *P)(HGDIOBJ, int, void *);
@@ -1391,8 +1394,9 @@ static int getobj17(HGDIOBJ o, int cb, void *out, int wide)
         if (n) memcpy(out, &ds, n);
         return n;
     }
-    if (wide) return rw ? rw(o, cb, out) : 0;
-    return ra ? ra(o, cb, out) : 0;
+    n = wide ? rw ? rw(o, cb, out) : 0 : ra ? ra(o, cb, out) : 0;
+    if (n == sizeof(LOGBRUSH) && out && ((LOGBRUSH *)out)->lbStyle == BS_SOLID) asked17(o, &((LOGBRUSH *)out)->lbColor, 0);      /* (a brush: the colour it was made with) */
+    return n;
 }
 REXAPI int WINAPI rex_GetObjectA(HGDIOBJ o, int cb, void *out) { return getobj17(o, cb, out, 0); }
 /* ReactOS's image list (RXCOMCTL.DLL) makes the alpha channel of a 32-bit
@@ -1649,12 +1653,13 @@ REXAPI HBRUSH WINAPI rex_CreatePatternBrush(HBITMAP bm)
     return r ? r(bm) : NULL;
 }
 COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
+void rexsh_brush_note(HBRUSH b, COLORREF c);
 REXAPI HBRUSH WINAPI rex_CreateBrushIndirect(const LOGBRUSH *lb)
 {
     typedef HBRUSH (WINAPI *P)(const LOGBRUSH *); static P r;
     if (!r) r = (P)G17("CreateBrushIndirect");
     if (lb) pattern17(lb, NULL);
-    if (lb && lb->lbStyle == BS_SOLID) { LOGBRUSH l = *lb; l.lbColor = rexsh_plain_colour(l.lbColor); return r ? r(&l) : NULL; }        /* as CreateSolidBrush (shimapi158.c) */
+    if (lb && lb->lbStyle == BS_SOLID) { LOGBRUSH l = *lb; HBRUSH b; l.lbColor = rexsh_plain_colour(l.lbColor); b = r ? r(&l) : NULL; if (l.lbColor != lb->lbColor) rexsh_brush_note(b, lb->lbColor); return b; }        /* as CreateSolidBrush (shimapi158.c) */
     return r ? r(lb) : NULL;
 }
 REXAPI HPEN WINAPI rex_ExtCreatePen(DWORD style, DWORD w, const LOGBRUSH *lb, DWORD n, const DWORD *st)
@@ -2155,6 +2160,7 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
  * the colour from those the display has, and where the old pixel is stored as
  * the same one the comparison (sync17) sees nothing drawn.  c: 0x00RRGGBB;
  * inv: the bits are turned round instead.  0 = not done here. */
+COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
 static int fill17(HDC dc, int x, int y, int w, int h, DWORD c, int inv)
 {
     RX17_DIB *d; RECT r; int k, i, ok = 0, z, x0 = x, y0 = y, w0 = w, h0 = h;
@@ -2165,6 +2171,7 @@ static int fill17(HDC dc, int x, int y, int w, int h, DWORD c, int inv)
          * raster operations are the first and the last index, whatever colour
          * those are */
         BYTE v = c == 0xFFFFFFFFUL ? 255 : c == 0xFF000000UL ? 0 : neari17(c);
+        if (!inv && c <= 0xFFFFFFUL && !(g_tab.n > v && (((DWORD)g_tab.q[v].rgbRed << 16) | ((DWORD)g_tab.q[v].rgbGreen << 8) | g_tab.q[v].rgbBlue) == c)) { c = BGR17(rexsh_plain_colour(BGR17(c))); v = neari17(c); }      /* (the plain one next to it) */
         if (inv || c > 0xFFFFFFUL || (g_tab.n > v && (((DWORD)g_tab.q[v].rgbRed << 16) | ((DWORD)g_tab.q[v].rgbGreen << 8) | g_tab.q[v].rgbBlue) == c)) {
             ok = 1;
             for (z = 0; z < NCLIP17(d); z++) if (r = edge17(d, z), x = x0, y = y0, w = w0, h = h0, sect17(&r, &x, &y, &w, &h)) for (k = 0; k < h; k++) {
@@ -2193,6 +2200,31 @@ static int fill17(HDC dc, int x, int y, int w, int h, DWORD c, int inv)
 #define BGR17(c) (((DWORD)(c) & 0xFF) << 16 | ((DWORD)(c) & 0xFF00) | ((DWORD)(c) >> 16 & 0xFF))
 int rexsh_dib_fill(HDC dc, const RECT *rc, COLORREF c)  /* for ExtTextOut's opaque rectangle (shimapi18.c) */
 { return g_n && rc && RGBREF17(c) && fill17(dc, rc->left, rc->top, rc->right - rc->left, rc->bottom - rc->top, BGR17(c), 0); }
+/* The colour a brush was asked for with, where the brush itself has the plain
+ * one of the display next to it (CreateSolidBrush, shimapi158.c).  A picture of
+ * 24 or 32 bits gets the asked one: Eclipse fills one with 7D0000h, draws on it
+ * and looks for the points that are 7D0000h still - they had become 800000h,
+ * and its trim had dark red corners (seen on NT 3.1). */
+static struct { HGDIOBJ b; COLORREF c; } g_ask[512];
+#define ASK17(b) ((((DWORD)(ULONG_PTR)(b)) ^ ((DWORD)(ULONG_PTR)(b) >> 9)) & 511)
+void rexsh_brush_note(HBRUSH b, COLORREF c)
+{
+    int i, k = (int)ASK17(b), at = k;
+    if (!b) return;
+    lock17();
+    for (i = 0; i < 8; i++) { int j = (k + i) & 511; if (g_ask[j].b == (HGDIOBJ)b || !g_ask[j].b) { at = j; break; } }
+    g_ask[at].b = (HGDIOBJ)b; g_ask[at].c = c; if (g_brh == b) g_brh = NULL;
+    unlock17();
+}
+static int asked17(HGDIOBJ b, COLORREF *c, int drop)        /* 1 = noted; drop: the brush is gone */
+{
+    int i, k = (int)ASK17(b), r = 0;
+    if (!b) return 0;
+    lock17();
+    for (i = 0; i < 8; i++) { int j = (k + i) & 511; if (g_ask[j].b == b) { if (c) *c = g_ask[j].c; if (drop) g_ask[j].b = NULL; r = 1; if (!drop) break; } }
+    unlock17();
+    return r;
+}
 /* the colour of a solid brush; asked once as long as it is the same brush */
 static int solid17(HBRUSH b, DWORD *c)
 {
@@ -2201,6 +2233,7 @@ static int solid17(HBRUSH b, DWORD *c)
     if (hit) return 1;
     if (!go) go = (P_GO)G17("GetObjectA");
     if (!b || !go || !go(b, sizeof l, &l) || l.lbStyle != BS_SOLID || !RGBREF17(l.lbColor)) return 0;
+    asked17((HGDIOBJ)b, &l.lbColor, 0);
     *c = BGR17(l.lbColor);
     lock17(); g_brc = *c; g_brh = b; unlock17();
     return 1;
