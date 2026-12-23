@@ -147,3 +147,5 @@ sockdup wsock32.lib
 qprptst
 lnktst
 modtst
+cmdlen
+hosttst wsock32.lib

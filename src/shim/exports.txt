@@ -5578,6 +5578,8 @@ MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
 MFCreateFile                             rex_MFCreateFile
 MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
 MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
+# shimapi366.c: this computer's name for the network, in Unicode
+GetHostNameW                             rex_GetHostNameW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9695,7 +9697,6 @@ WlanSetProfilePosition                           rexb_WlanSetProfilePosition
 WlanSetPsdIEDataList                             rexb_WlanSetPsdIEDataList
 WlanSetSecuritySettings                          rexb_WlanSetSecuritySettings
 GetAddrInfoExA                                   rexb_GetAddrInfoExA
-GetHostNameW                                     rexb_GetHostNameW
 SetAddrInfoExA                                   rexb_SetAddrInfoExA
 SetAddrInfoExW                                   rexb_SetAddrInfoExW
 WSAConnectByList                                 rexb_WSAConnectByList

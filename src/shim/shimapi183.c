@@ -48,7 +48,7 @@
  *
  * IPv6 sockets carry IPv4 (shimapi260.c, in front of the table below).
  *
- * Not there: an IPv6 network, sockets shared between processes (WSADuplicateSocket),
+ * Not there: an IPv6 network, IPv6 sockets shared between processes (WSADuplicateSocket),
  * keep-alive times per socket, DisconnectEx with TF_REUSE_SOCKET,
  * WSASendMsg / WSARecvMsg, quality of service.  (TransmitFile: shimapi190.c)
  *
