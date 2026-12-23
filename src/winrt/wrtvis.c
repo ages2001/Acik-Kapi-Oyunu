@@ -46,6 +46,7 @@ RAW(any)
     if (!strncmp(n, "put_", 4)) { seen(); return WRT_PASS; } if (!strncmp(n, "add_", 4) || !strncmp(n, "remove_", 7)) return WRT_PASS;
     if (!strcmp(n, "get_Compositor")) { if (!a[1]) return E_POINTER; return wo_give(compositor(), (void *)a[1]); }
     if (!strcmp(n, "get_Properties")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "Properties")) wrt_put_own(SELF, "Properties", wo_new(WUV "CompositionPropertySet")); return wo_give(wo_of(wrt_get_o(SELF, "Properties")), (void *)a[1]); }
+    if (!strcmp(n, "get_InteractionSources")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "InteractionSources")) wrt_put_own(SELF, "InteractionSources", wo_new(WUV "Interactions.CompositionInteractionSourceCollection")); return wo_give(wo_of(wrt_get_o(SELF, "InteractionSources")), (void *)a[1]); }
     if (!strcmp(n, "get_Children")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "Children")) wrt_put_own(SELF, "Children", wo_new(WUV "VisualCollection")); return wo_give(wo_of(wrt_get_o(SELF, "Children")), (void *)a[1]); }
     if (!strncmp(n, "get_", 4)) {
         static const float one[4] = { 1, 1, 1, 1 }; const char *p = n + 4; c = args(h, t, at); if (wrt_prop(SELF, p) || c != 1 || !a[1]) return WRT_PASS;
@@ -64,6 +65,7 @@ RAW(any)
         for (i = 0; i < o; i++) { if (!strcmp(n, "CreateColorBrush")) wrt_put(r, "Color", 'v', a + at[i], 4); else if (!strcmp(n, "CreateSurfaceBrush")) wrt_put_o(r, "Surface", (void *)a[at[i]]); else if (!strcmp(n, "CreateExpressionAnimation")) wrt_put_s(r, "Expression", (HS)a[at[i]]); } if (strstr(n, "Batch")) wrt_put_i(r, "IsActive", 1);
         return wo_out(r, (void *)a[at[o]]);
     }
+    if (o >= 0 && !strncmp(n, "Try", 3) && t[o].size <= 4) { if (!a[at[o]]) return E_POINTER; if (t[o].size == 1) *(BYTE *)a[at[o]] = 0; else *(DWORD *)a[at[o]] = 0; return S_OK; }        /* InteractionTracker: nothing is moved by a finger here */
     if (o < 0) return S_OK;                                  /* Set...Parameter, Stop..., Suspend ...: nothing here to do them to */
     return wrt_missing(h, a);
 }
@@ -104,7 +106,7 @@ static void sprite(HDC dc, WO *v, float x, float y, COLORREF under, int depth)
 void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under) { WO *v = wo_of(wrt_get_o(e->o, "*childv")); if (v) sprite(dc, v, x, y, under, 0); }
 
 static const WM M_ANY[] = { { "*", (void *)any }, { NULL, NULL } }, M_COLL[] = { { "*", (void *)coll }, { NULL, NULL } }, M_GRP[] = { { "*", (void *)group }, { NULL, NULL } }, M_CAP[] = { { "*", (void *)cap }, { NULL, NULL } }, M_ECP[] = { { "*", (void *)ecp }, { NULL, NULL } };
-const WI wrt_i_vis[] = { { WUV "ICompositionCapabilitiesStatics", M_CAP, 1 }, { WUV "IVisualCollection", M_COLL, 1 }, { WUV "ICompositionAnimationGroup", M_GRP, 1 }, { WUX "Hosting.IElementCompositionPreviewStatics*", M_ECP, 1 }, { WUV "*", M_ANY, 1 }, { NULL, NULL, 0 } };
+const WI wrt_i_vis[] = { { WUV "ICompositionCapabilitiesStatics", M_CAP, 1 }, { WUV "IVisualCollection", M_COLL, 1 }, { WUV "ICompositionAnimationGroup", M_GRP, 1 }, { WUV "Interactions.ICompositionInteractionSourceCollection", M_GRP, 1 }, { WUX "Hosting.IElementCompositionPreviewStatics*", M_ECP, 1 }, { WUV "*", M_ANY, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_vis[] = { { WUV "ImplicitAnimationCollection", wmap_init, 0 }, { WUV "*", NULL, 1 }, { NULL, NULL, 0 } };
 
 /* ---- Windows.Foundation.Diagnostics: records for the system's event tracing; nobody listens here ------------- */
