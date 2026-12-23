@@ -202,11 +202,13 @@ static WO *groups(XE *e)                                     /* of a control: in
     WO *g; if (!e->tpl && (g = wo_of(wrt_get_o(e->o, VSG))) != NULL) return g;
     return e->kid ? wo_of(wrt_get_o(e->kid->o, VSG)) : NULL;
 }
+static WO *called(XE *e, HS h, int all)                      /* an element the program has made and named itself; all: also inside other pages */
+{ XE *k; WO *r = NULL; HS n; for (k = e->kid; k && !r; k = k->next) { n = wrt_get_s(k->o, "Name"); if (n && hs_same(n, h)) return k->o; if (all || !wrt_prop(k->o, "*names")) r = called(k, h, all); } return r; }
 static WO *part(XE *e, const char *name)                     /* what a state's TargetName means */
 {
     HS h = hs_a(name); WO *r = e->tpl ? in_map(e->o, "*tnames", h) : NULL; XE *q;
     for (q = e; q && !r; q = q->up) r = in_map(q->o, "*names", h);
-    if (!r) r = below(e, h);
+    if (!r) r = called(e, h, 0); if (!r) r = below(e, h); if (!r) r = called(e, h, 1);
     hs_del(h); return r;
 }
 static void keep_sv(WO *grp, XSV *s) { if (!s) return; s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
