@@ -332,10 +332,15 @@ HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out)
 }
 
 /* x:Load, x:DeferLoadStrategy: an empty Canvas stands where the element will be, until somebody asks for its name */
-static XE *waits(XE *e, HS n) { XE *k, *r; HS q; if (wrt_prop(e->o, "*defer") && (q = wrt_get_s(e->o, "*dname")) != NULL && hs_same(q, n)) return e; for (k = e->kid; k; k = k->next) if ((r = waits(k, n)) != NULL) return r; return NULL; }
+static XE *waits(XE *e, HS n, XE **own)                     /* own: in whom it is (what is in a closed Popup is not hung in the tree) */
+{
+    static const char *const K[] = { "Child", "Content", "Pane" }; XE *k, *r; HS q; int i; if (wrt_prop(e->o, "*defer") && (q = wrt_get_s(e->o, "*dname")) != NULL && hs_same(q, n)) return e;
+    for (k = e->kid; k; k = k->next) { if (!*own || (*own)->kid != k) *own = e; if ((r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } }
+    for (i = 0; i < 3; i++) if ((k = xe_from(wrt_get_o(e->o, K[i]))) != NULL && !k->up && k != e && (r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } return NULL;
+}
 WO *xb_deferred(XE *from, HS name)                           /* made and put in its place; no reference; NULL: there is none of that name below */
 {
-    XE *p = from && name ? waits(from, name) : NULL, *up, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p || (up = p->up) == NULL) return NULL;
+    XE *up = NULL, *p = from && name ? waits(from, name, &up) : NULL, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p || (p->up ? (up = p->up) : up) == NULL) return NULL;
     o = p->o; wo_ref(o); tp = (WO *)wrt_get_i(o, "*dtp", 0); c.tp = tp; c.scope = up->o; if (tp) m = wo_of(wrt_get_o(tp, "*tnames")); for (q = up; q && !m; q = q->up) m = wo_of(wrt_get_o(q->o, "*names")); g_into = m; wrt_put_s(o, "*dname", NULL);
     hr = go((XB *)wrt_get_i(o, "*dxb", 0), wrt_get_i(o, "*dsec", 0), NULL, &c, (void *)wrt_get_i(o, "*page", 0), NULL, &u); g_into = NULL;
     if (FAILED(hr) || !u) { wrt_log("an element that was to be made later cannot be made: %08lX", hr); wo_rel(o); return NULL; }
