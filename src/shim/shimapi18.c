@@ -401,6 +401,9 @@ REXAPI BOOL WINAPI rex_GetTextExtentPointI(HDC dc, LPWORD gi, int n, LPSIZE sz)
 typedef BOOL (WINAPI *P_ETOW)(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, const INT *);
 typedef BOOL (WINAPI *P_ETOA)(HDC, int, int, UINT, const RECT *, LPCSTR, UINT, const INT *);
 #define RX_ETO_GLYPH_INDEX 0x0010
+/* ETO_NUMERICSLOCAL, _NUMERICSLATIN, _IGNORELANGUAGE: which digits and whether the script engine looks at the
+ * text.  NT 4.0 has no such engine and draws nothing when it is asked (seen: the text in Rufus's status bar) */
+#define RX_ETO_SCRIPT 0x1C00
 #define RX_ETO_KNOWN_NT3   0x0006          /* ETO_OPAQUE | ETO_CLIPPED */
 
 REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCWSTR s, UINT n, const INT *dx);
@@ -468,7 +471,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *r
     if (nt3_18()) {
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;           /* ETO_RTLREADING, ETO_PDY, ... are later additions */
-    }
+    } else if (before2000_18()) opt &= ~(UINT)RX_ETO_SCRIPT;
     if (opt & ETO_OPAQUE) { UINT o = opaque18(dc, opt, rc); if (o != opt && (!s || !n)) return TRUE; opt = o; }
     d = rexsh_dib_pre(dc);
     if (s && n && n < 65536 && rexsh_fb_needed(dc, s, (int)n)) ok = rexsh_fb_out(dc, x, y, opt, rc, s, n, dx);
@@ -487,7 +490,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
         /* with ETO_GLYPH_INDEX the "string" is an array of 16-bit glyph indices here too */
         if ((opt & RX_ETO_GLYPH_INDEX) && s) return eto_glyphs(dc, x, y, opt, rc, (const WORD *)s, n, dx);
         opt &= RX_ETO_KNOWN_NT3;
-    }
+    } else if (before2000_18()) opt &= ~(UINT)RX_ETO_SCRIPT;
     if (opt & ETO_OPAQUE) { UINT o = opaque18(dc, opt, rc); if (o != opt && (!s || !n)) return TRUE; opt = o; }
     d = rexsh_dib_pre(dc);
     {   WCHAR *w; int wn;
