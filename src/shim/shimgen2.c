@@ -3948,8 +3948,6 @@ BOOL WINAPI rexb_LockWorkStation(void) { rexsh_ni((const void *)rexb_LockWorkSta
 DWORD WINAPI rexb_PackTouchHitTestingProximityEvaluation(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_PackTouchHitTestingProximityEvaluation); return 0; }
 BOOL WINAPI rexb_RegisterPointerInputTarget(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_RegisterPointerInputTarget); return FALSE; }
 BOOL WINAPI rexb_RegisterPointerInputTargetEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RegisterPointerInputTargetEx); return FALSE; }
-BOOL WINAPI rexb_SetDialogControlDpiChangeBehavior(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDialogControlDpiChangeBehavior); return FALSE; }
-BOOL WINAPI rexb_SetDialogDpiChangeBehavior(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SetDialogDpiChangeBehavior); return FALSE; }
 BOOL WINAPI rexb_SetProcessRestrictionExemption(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SetProcessRestrictionExemption); return FALSE; }
 BOOL WINAPI rexb_SetWindowFeedbackSetting(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_SetWindowFeedbackSetting); return FALSE; }
 BOOL WINAPI rexb_SoundSentry(void) { rexsh_ni((const void *)rexb_SoundSentry); return FALSE; }

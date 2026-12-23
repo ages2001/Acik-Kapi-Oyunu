@@ -9802,7 +9802,7 @@ ImmSetCompositionWindow                  rexg_ImmSetCompositionWindow
 ImmSetOpenStatus                         rexg_ImmSetOpenStatus
 CLIPFORMAT_UserFree                      rexg_CLIPFORMAT_UserFree
 CLIPFORMAT_UserSize                      rexg_CLIPFORMAT_UserSize
-CoCreateFreeThreadedMarshaler            rex_CoCreateFreeThreadedMarshaler
+CoCreateFreeThreadedMarshaler            rexg_CoCreateFreeThreadedMarshaler
 CoGetCallerTID                           rexg_CoGetCallerTID
 CoInitializeSecurity                     rexg_CoInitializeSecurity
 CoRegisterChannelHook                    rexg_CoRegisterChannelHook
