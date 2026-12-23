@@ -95,8 +95,10 @@ int  xe_type_of(XE *e); int xe_text(XE *e, char *b, int max); XE *xw_hit(XW *w, 
 /* ---- wrtxtxt.c: XAML from its text ---- */
 int  xb_has(WO *t); HRESULT xr_template(WO *t, const XTC *x, WO **names, void **out); void *xr_text(char *utf8, WO *scope, HRESULT *hr);          /* xb_has: a template with something in it */
 WO  *xr_default(const char *cls);                            /* the style of defaults.xaml for a class; no reference; NULL */
+/* ---- wrtvis.c: Windows.UI.Composition ---- */
+int  vis_of(XE *e, float *x, float *y, double *op); void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under); void wc_later(WO *o, const char *ev);          /* wc_later: an event with no arguments, when the queue is reached */
 /* ---- wrtsym.c: the symbol fonts ---- */
-int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
+int  sy_font(HS src, char *face); int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */

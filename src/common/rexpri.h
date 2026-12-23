@@ -195,6 +195,12 @@ static int rexp_text(const REXPRIV *v, WCHAR *w, int cw)
     return n;
 }
 #ifdef REXPRI_UNDER
+static int rexp_mapname(const REXPRI *p, char *b, int cb)          /* the name of its map: the package it was made for */
+{
+    DWORD i, o, len, un, nn, k; char id[16]; b[0] = 0; if (!p->b) return 0;
+    for (i = 0; i < RP2(24); i++) if ((o = rexp_sec(p, i, id, &len)) != 0 && !memcmp(id, "[mrm_hschema", 12)) { un = RP2(o + 2); nn = RP2(o + 4); if (id[12] == 'e') o += 16; o += 28 + un * 2; for (k = 0; k < nn && (int)k < cb - 1; k++) b[k] = (char)RP2(o + k * 2); b[k] = 0; return b[0] != 0; }
+    return 0;
+}
 /* what stands below a name, one after the other: "Resources/okButton" gives "Content", "[using:...]ToolTipService/ToolTip" ...; at: 0 to begin with, then what it has given; 0: no more */
 static DWORD rexp_under(const REXPRI *p, const WCHAR *path, DWORD at, char *rest, int cr)
 {

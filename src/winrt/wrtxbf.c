@@ -25,7 +25,7 @@ const char *xb_typename(int n) { return names() && (DWORD)n < g_nt ? (const char
 static const char *propname(int n, const char **owner) { const DWORD *p; *owner = ""; if (!names() || (DWORD)n >= g_np) return ""; p = (const DWORD *)(g_nm + 12 + 4 * g_nt) + 2 * n; *owner = xb_typename((int)p[1]); return (const char *)g_nm + p[0]; }
 
 /* ---- a file ----------------------------------------------------------------------------------- */
-typedef struct { const BYTE *b; DWORD n; const DWORD *str; DWORD nstr, nns, nty, npr, nsec, *sat; const DWORD *ns, *ty, *pr, *sec; DWORD base; int own; } XB;        /* sat: where each string begins; base: where the streams begin */
+typedef struct { const BYTE *b; DWORD n; const DWORD *str; DWORD nstr, nns, nty, npr, nsec, *sat; const DWORD *ns, *ty, *pr, *sec, *xns; DWORD nxns; DWORD base; int own; } XB;        /* sat: where each string begins; base: where the streams begin */
 typedef struct PEND { struct PEND *next; void *dict; char key[120]; int sec; DWORD at; int busy; } PEND;     /* a resource that is not made yet */
 typedef struct { void *o; int coll; } FR;
 typedef struct { XTC c; XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; void *into, *page, *conn2, *bc[12]; int nbc; } RUN;
@@ -41,7 +41,7 @@ static XB *open_xb(const BYTE *b, DWORD n)
     x->b = b; x->n = n; at = 20 + 6 * 8 + 64; if (at + 4 > n) goto bad;
     x->nstr = U4(b + at); at += 4; if (x->nstr > 0x40000UL || (x->sat = (DWORD *)wrt_alloc((x->nstr + 1) * 4)) == NULL) goto bad;
     for (i = 0; i < x->nstr; i++) { if (at + 4 > n) goto bad; k = U4(b + at); if (k > n / 2 || at + 4 + k * 2 + 2 > n) goto bad; x->sat[i] = at; at += 4 + k * 2 + 2; }
-    if (!table(b, n, &at, 8, &c, &t) || !table(b, n, &at, 8, &x->nns, &x->ns) || !table(b, n, &at, 12, &x->nty, &x->ty) || !table(b, n, &at, 12, &x->npr, &x->pr) || !table(b, n, &at, 4, &c, &t) || !table(b, n, &at, 8, &x->nsec, &x->sec)) goto bad;
+    if (!table(b, n, &at, 8, &c, &t) || !table(b, n, &at, 8, &x->nns, &x->ns) || !table(b, n, &at, 12, &x->nty, &x->ty) || !table(b, n, &at, 12, &x->npr, &x->pr) || !table(b, n, &at, 4, &x->nxns, &x->xns) || !table(b, n, &at, 8, &x->nsec, &x->sec)) goto bad;
     x->base = at; if (!x->nsec) goto bad;
     for (i = 0; i < x->nsec; i++) if (x->sec[2 * i] > x->sec[2 * i + 1] || x->base + x->sec[2 * i + 1] > n) goto bad;
     return x;
@@ -60,7 +60,12 @@ static void tyname1(XB *x, DWORD id, char *b)
     const DWORD *t; char n[128]; b[0] = 0;
     if (id & 0x8000) { wrt_ncpy(b, xb_typename((int)(id & 0x7FFF)), 260); return; }
     if (id >= x->nty) return;
-    t = x->ty + 3 * id; stra(x, t[2], n, sizeof n); if (!(t[0] & 2) && t[1] < x->nns) { stra(x, x->ns[2 * t[1] + 1], b, 130); if (b[0]) lstrcatA(b, "."); } lstrcatA(b, n);
+    t = x->ty + 3 * id; stra(x, t[2], n, sizeof n);
+    if ((t[0] & 2) && t[1] < x->nxns) {                       /* a type the compiler did not know (from a newer Windows, or a library): the namespace is the page's ("using:...") */
+        char q[200], *p; const char *f; stra(x, x->xns[t[1]], q, sizeof q); if ((p = strchr(q, '?')) != NULL) *p = 0;
+        if (!strncmp(q, "using:", 6)) { wsprintfA(b, "%.120s.%.120s", q + 6, n); return; } if ((f = xa_full(n)) != NULL) { wrt_ncpy(b, f, 260); return; }
+    }
+    if (!(t[0] & 2) && t[1] < x->nns) { stra(x, x->ns[2 * t[1] + 1], b, 130); if (b[0]) lstrcatA(b, "."); } lstrcatA(b, n);
 }
 static void prname(XB *x, DWORD id, char *n, char *owner)
 {
@@ -270,7 +275,7 @@ static void run(RUN *r, int sec, DWORD at, int how)
         case 15: runtime_data(r, &c); break;
         case 17: { int s2; DWORD a, b; WO *t = wo_inner(top(r)); id = r2(&c); s2 = (int)r7(&c); a = r7(&c); b = r7(&c); for (a += b; a && !c.bad; a--) r2(&c); if (!r->skip && t && s2 >= 0 && (DWORD)s2 < x->nsec) { keep_xb(x); wrt_put_i(t, "*xb", (int)x); wrt_put_i(t, "*sec", s2); wrt_put_i(t, "*page", (int)(r->root ? r->root : r->page)); } break; }
         case 19: id = r2(&c); if (r->skip) break; prname(x, id, n, own); p = NULL; if (top(r) && (FAILED(xa_get(top(r), own[0] ? own : NULL, n, &p)) || !p)) { char m[300]; wsprintfA(m, "%.120s (%.120s)", n, own); wrt_once("a page fills what is not there:", m); } push(r, p); break;
-        case 20: tyname(x, r2(&c), n); if (r->skip) break; if (!strcmp(n, WUX "TemplateBinding") || !strcmp(n, "TemplateBinding")) { WO *q = wo_new(WUX "Data.Binding"); void *u = NULL; if (q) { wrt_put_i(q, "*tb", 1); wo_out(q, &u); } push(r, u); break; } if (!strcmp(n, "DeferredElement") || !strcmp(n, WUX "DeferredElement")) { WO *q = wo_new(WUX "Controls.Canvas"); void *u = NULL; if (q) { wrt_put_i(q, "*defer", 1); wrt_put_i(q, "Visibility", 1); wo_out(q, &u); } push(r, u); break; } push(r, xa_make(n)); break;            /* (<TemplateBinding Property="X"/>: written out, no class of the metadata) */
+        case 20: tyname(x, r2(&c), n); if (r->skip) break; if (!strcmp(n, WUX "TemplateBinding") || !strcmp(n, "TemplateBinding")) { WO *q = wo_new(WUX "Data.Binding"); void *u = NULL; if (q) { wrt_put_i(q, "*tb", 1); wo_out(q, &u); } push(r, u); break; } if (!strcmp(n, "NullExtension") || !strcmp(n, "x:Null") || !strcmp(n, WUX "NullExtension")) { push(r, NULL); break; } if (!strcmp(n, "DeferredElement") || !strcmp(n, WUX "DeferredElement")) { WO *q = wo_new(WUX "Controls.Canvas"); void *u = NULL; if (q) { wrt_put_i(q, "*defer", 1); wrt_put_i(q, "Visibility", 1); wo_out(q, &u); } push(r, u); break; } push(r, xa_make(n)); break;            /* (<TemplateBinding Property="X"/>: written out, no class of the metadata) */
         case 21: case 22: id = r2(&c); constant(x, &c, &v); if (!r->skip) literal(r, id, &v); vfree(&v); break;
         case 23: tyname(x, r2(&c), n); if (r->skip || r->d <= 0) break; if (!r->s[r->d - 1].o) { if (r->root && !r->cls) { r->cls = "x"; ADDREF(r->root); r->s[r->d - 1].o = r->root; } else r->s[r->d - 1].o = xa_make(n); } break;
         case 24: case 25: id = r2(&c); constant(x, &c, &v); if (!r->skip && r->d > 0) { literal(r, id, &v); if (r->d > 1) { r->d--; if (r->s[r->d - 1].o) RELEASE(r->s[r->d - 1].o); r->s[r->d - 1].o = r->s[r->d].o; } } vfree(&v); break;

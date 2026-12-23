@@ -211,6 +211,11 @@ static WO *part(XE *e, const char *name)                     /* what a state's T
     if (!r) r = called(e, h, 0); if (!r) r = below(e, h); if (!r) r = xb_deferred(e, h); if (!r) r = called(e, h, 1);
     hs_del(h); return r;
 }
+static void *value_of(XE *e, WO *bi)                         /* {Binding} as the value of a setter or key frame: what it gives now; a reference; NULL */
+{
+    BD b; void *cur, *nx, *c = NULL; int i; WO *p; HS s; char t[300]; memset(&b, 0, sizeof b); b.at = e; b.t = xe_me(e); b.tw = e->o; b.tp = e->o; b.b = bi; b.prop = "Value"; b.src = e->ctx; b.nsub = 9; t[0] = 0; if ((p = wo_of(wrt_get_o(bi, "Path"))) != NULL && (s = wrt_get_s(p, "Path")) != NULL) hs_to_a(s, t, sizeof t); path_of(&b.path, t);
+    cur = start(&b); for (i = 0; i < b.path.n && cur; i++) { nx = NULL; if (FAILED(seg_get(cur, &b.path.s[i], &nx))) nx = NULL; RELEASE(cur); cur = nx; } if (conv(&b, 0, cur, "Object", &c)) { if (cur) RELEASE(cur); cur = c; } path_free(&b.path); return cur;
+}
 static void keep_sv(WO *grp, XSV *s) { if (!s) return; s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
 static void change(WO *grp, WO *o, PATH *p, int from, void *v)          /* the property at the end of a path gets v, for as long as the state lasts */
 {
@@ -237,12 +242,15 @@ static void timeline(XE *e, WO *grp, WO *sb, WO *t)          /* one animation: i
     if (!n) n = wrt_get_s(sb, "Storyboard.TargetName"); if (!q) q = wrt_get_s(sb, "Storyboard.TargetProperty"); if (strstr(c, "Theme")) return;       /* (PointerDownThemeAnimation and the like: only a movement) */
     if ((o = wo_inner(wrt_get_o(t, "*target"))) == NULL && (o = wo_inner(wrt_get_o(sb, "*target"))) == NULL && n) { hs_to_a(n, b, sizeof b); o = e ? part(e, b) : NULL; } if (!o || !q) return;
     if ((v = wo_of(wrt_get_o(t, "KeyFrames"))) != NULL && wv_n(v)) { if ((i = wo_inner(wv_at(v, wv_n(v) - 1))) != NULL) xa_get(wo_def(i), NULL, "Value", &val); } else { xa_get(wo_def(t), NULL, "To", &val); if (!val) xa_get(wo_def(t), NULL, "From", &val); }
-    hs_to_a(q, b, sizeof b); path_of(&p, b); if (p.n) change(grp, o, &p, 0, val); path_free(&p); if (val) RELEASE(val);
+    hs_to_a(q, b, sizeof b); path_of(&p, b); if (val && e && (i = wo_of(val)) != NULL && i->c && !strcmp(NM(i->c->name), WUX "Data.Binding")) { void *x = value_of(e, i); RELEASE(val); val = x; if (!val) { path_free(&p); return; } } if (p.n) change(grp, o, &p, 0, val); path_free(&p); if (val) RELEASE(val);
 }
 static void leave(WO *grp) { XSV *s = (XSV *)wrt_get_i(grp, "*sv", 0), *n; if (!s) return; wrt_put_i(grp, "*sv", 0); for (; s; s = n) { n = s->next; xa_back(s); } }
-static void setter(XE *e, WO *grp, WO *s)                    /* Target: "Name.Property", or an object with a path */
+static void setter2(XE *e, WO *grp, WO *s, void *val);
+static void setter(XE *e, WO *grp, WO *s)
+{ void *v = wrt_get_o(s, "Value"), *x; WO *b = v ? wo_of(v) : NULL; if (b && e && b->c && !strcmp(NM(b->c->name), WUX "Data.Binding")) { if ((x = value_of(e, b)) != NULL) { setter2(e, grp, s, x); RELEASE(x); } } else setter2(e, grp, s, v); }
+static void setter2(XE *e, WO *grp, WO *s, void *val)        /* Target: "Name.Property", or an object with a path */
 {
-    WO *t = wo_of(wrt_get_o(s, "Target")), *pp, *o; PATH p; HS n; char b[200]; void *val = wrt_get_o(s, "Value"); if (!t) return;
+    WO *t = wo_of(wrt_get_o(s, "Target")), *pp, *o; PATH p; HS n; char b[200]; if (!t) return;
     if ((n = wrt_get_s(t, "*text")) == NULL) { pp = wo_of(wrt_get_o(t, "Path")); o = wo_inner(wrt_get_o(t, "Target")); if (!pp || !o) return; hs_to_a(wrt_get_s(pp, "Path"), b, sizeof b); path_of(&p, b); if (p.n) change(grp, o, &p, 0, val); path_free(&p); return; }
     hs_to_a(n, b, sizeof b); path_of(&p, b);
     if (p.n > 1 && p.s[0].prop) { if ((o = part(e, p.s[0].prop)) != NULL) change(grp, o, &p, 1, val); else { hs_to_a(n, b, sizeof b); wrt_once("a visual state names what is not there:", b); } }

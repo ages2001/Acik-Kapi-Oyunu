@@ -35,7 +35,7 @@ static const SY S[] = {
     { 0xE96D, "GPMJSP" }, { 0xE96E, "GJMPSJ" }, { 0xE96F, "PGJMPS" }, { 0xE970, "JGPMJS" }, { 0xE971, "DQMHVQ" }, { 0xE972, "DHMQVH" }, { 0xE973, "QDHMQV" }, { 0xE974, "HDQMHV" }, { 0xE992, "CJGJMEMTGPCPCJ" }, { 0xE993, "CJGJMEMTGPCPCJ (MMFWZ (MMFAD" }, { 0xE994, "CJGJMEMTGPCPCJ (MMFWZ (MMFAD" }, { 0xE995, "CJGJMEMTGPCPCJ (MMFWZ (MMFAD (MMJWZ (MMJAD" },
     { 0xE9A6, "CGWGWSCSCG FKFO TKTO FMTM" }, { 0xE9CE, "oMMK JJKHMGOHPJMMMO MQMR" }, { 0xE9D2, "CCCWWW FTFOKJOMVFVTFT" }, { 0xE9D9, "CNHNKFPTSNWN" }, { 0xE9E9, "GCGW CKKK MCMW IRQR SCSW OIWI" }, { 0xE9F5, "oJKF oSSD" }, { 0xEA39, "oMMK MGMN MQMR" }, { 0xEA3A, "oMMK" }, { 0xEA3B, ".MMK" }, { 0xEA80, "(MJHKZ (MJHAC JPJTPTPP KWOW" }, { 0xEA8F, "CSFOFKHFMDRFTKTOWSCS KVOV" }, { 0xEA99, "WCNL KJPOKXBROI" },
     { 0xEB51, "MVCMCHFDJDMGPDTDWHWMMV" }, { 0xEB52, "@MVCMCHFDJDMGPDTDWHWM" }, { 0xEB9D, "CEMMCUCE MEWMMUME" }, { 0xEB9E, "WEMMWUWE MECMMUME" }, { 0xEB9F, "CEWEWUCUCE CRIKNPRMWR .RIB" }, { 0xEBE8, "HIRIRRMVHRHI JIJFMDPFPI HLCJ HPCS RLWJ RPWS" }, { 0xEC4F, "KRKETCTO oHRD oQOD" }, { 0xEC50, "CTCFJFLHWHWTCT CLWL" }, { 0xEC92, "oMMK MGMNSN" }, { 0xECA5, "CCKCKKCKCC OCWCWKOKOC COKOKWCWCO OOWOWWOWOO" },
-    { 0xED1E, "CEWEWTCTCE FMKM MMTM FPPP RPTP" }, { 0xED25, "CTCFJFLHSHSK CTGKXKTTCT" }, { 0xED3C, "(MNJNZ (MNJAD EDEJKJ" }, { 0xED3D, "(MNJJV UDUJOJ" }, { 0xED5E, "BPPBXJJXBP FLIO JHMK NDQG" }, { 0xEDE1, "MSMD FKMDTK DWVW" },
+    { 0xED1E, "CEWEWTCTCE FMKM MMTM FPPP RPTP" }, { 0xED25, "CTCFJFLHSHSK CTGKXKTTCT" }, { 0xED3C, "(MNJNZ (MNJAD EDEJKJ" }, { 0xED3D, "(MNJJV UDUJOJ" }, { 0xED5E, "BPPBXJJXBP FLIO JHMK NDQG" }, { 0xEDE1, "MSMD FKMDTK DWVW" }, { 0xEE49, "CEWEWTCTCE KMUMURKRKM" }, { 0xEE47, "CEWEWTCTCE KMUMURKRKM" },
     { 0xF006, "DCLL LCDL" }, { 0xF011, "DDIK LDFQ" },          /* (a raised x and y) */
     /* the older numbers ("Segoe UI Symbol") */
     { 0xE100, "=E892" }, { 0xE101, "=E893" }, { 0xE102, "=E768" }, { 0xE103, "=E769" }, { 0xE104, "=E70F" }, { 0xE105, "=E74E" }, { 0xE106, "=E894" }, { 0xE107, "=E74D" }, { 0xE108, "=E738" }, { 0xE109, "=E710" }, { 0xE10A, "=E711" }, { 0xE10B, "=E8FB" }, { 0xE10C, "=E712" }, { 0xE10D, "=E7A6" }, { 0xE10E, "=E7A7" }, { 0xE10F, "=E80F" }, { 0xE110, "=E74A" }, { 0xE111, "=E72A" }, { 0xE112, "=E72B" }, { 0xE113, "=E734" }, { 0xE114, "=E722" }, { 0xE115, "=E713" }, { 0xE116, "=E714" }, { 0xE117, "=E895" }, { 0xE118, "=E896" }, { 0xE119, "=E715" }, { 0xE11A, "=E721" }, { 0xE11B, "=E897" }, { 0xE11C, "=E898" }, { 0xE11D, "=E899" }, { 0xE11E, "=E89A" },
@@ -59,3 +59,32 @@ void sy_draw(HDC dc, WCHAR c, int x, int y, int em)          /* in the text's co
     }
     SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(pen); DeleteObject(br);
 }
+
+/* ---- fonts a program brings along ("ms-appx:///Assets/Signs.ttf#Signs of mine"): registered for as long as it runs --------------- */
+#define NF 16
+static struct { char src[200], face[64], file[MAX_PATH], fot[MAX_PATH]; int ok, ex; } g_f[NF]; static int g_nf;
+static DWORD be(const BYTE *p, int n) { DWORD v = 0; while (n-- > 0) v = v << 8 | *p++; return v; }
+static int family(const BYTE *b, DWORD n, char *face)        /* the family's name in the file (Windows, English if there is one) */
+{
+    DWORD t, i, nt, at, c, o; int best = 0; if (n < 12) return 0; nt = be(b + 4, 2);
+    for (t = 0; t < nt; t++) { const BYTE *e = b + 12 + t * 16; if (12 + (t + 1) * 16 > n) return 0; if (memcmp(e, "name", 4)) continue; at = be(e + 8, 4); if (at > n || at + 6 > n) return 0; c = be(b + at + 2, 2); o = at + be(b + at + 4, 2);
+        for (i = 0; i < c && at + 6 + (i + 1) * 12 <= n; i++) { const BYTE *r = b + at + 6 + i * 12; DWORD L, q, k; int g; if (be(r, 2) != 3 || be(r + 6, 2) != 1) continue; g = be(r + 4, 2) == 0x409 ? 2 : 1; if (g <= best) continue; L = be(r + 8, 2) / 2; q = o + be(r + 10, 2); if (L > 62) L = 62; if (q + L * 2 > n) continue; for (k = 0; k < L; k++) face[k] = (char)b[q + k * 2 + 1]; face[L] = 0; best = g; }
+        break; }
+    return best;
+}
+int sy_font(HS src, char *face)                              /* 0: none of these; else its number, and the name GDI knows it by (64) */
+{
+    char s[200], u[260], p[MAX_PATH], tmp[MAX_PATH]; char *d; int i; HS h, f; WO *w; HANDLE x; DWORD n, k; BYTE *b; typedef int (WINAPI *EX)(LPCSTR, DWORD, void *); EX ex; if (!src) return 0; hs_to_a(src, s, sizeof s); if (!strstr(s, ".ttf") && !strstr(s, ".TTF") && !strstr(s, ".otf") && !strstr(s, ".OTF")) return 0;
+    for (i = 0; i < g_nf; i++) if (!strcmp(g_f[i].src, s)) { lstrcpyA(face, g_f[i].face); return g_f[i].ok ? i + 1 : 0; } if (g_nf >= NF) return 0; i = g_nf++; lstrcpyA(g_f[i].src, s); g_f[i].ok = 0;
+    if ((d = strchr(s, '#')) != NULL) *d++ = 0; if (strstr(s, "://")) lstrcpyA(u, s); else wsprintfA(u, "ms-appx:///%s", s[0] == '/' ? s + 1 : s); h = hs_a(u); w = wrt_uri(h); hs_del(h); f = w ? wrt_uri_file(wo_def(w)) : NULL; wo_rel(w); if (!f) { wrt_once("a font of the program's own is not found:", u); return 0; } hs_to_a(f, p, sizeof p); hs_del(f);
+    x = wrt_open(p); if (x == INVALID_HANDLE_VALUE) { wrt_once("a font of the program's own is not found:", p); return 0; } n = GetFileSize(x, NULL); b = n && n < 0x4000000UL ? (BYTE *)wrt_alloc(n) : NULL; if (!b || !ReadFile(x, b, n, &k, NULL) || k != n) n = 0; CloseHandle(x);
+    if (n && !family(b, n, g_f[i].face)) wrt_ncpy(g_f[i].face, d ? d : "", 64); GetTempPathA(MAX_PATH - 20, tmp); wsprintfA(g_f[i].file, "%sRXF%lX%d.TTF", tmp, GetCurrentProcessId() & 0xFFFF, i);
+    if (n && (x = CreateFileA(g_f[i].file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)) != INVALID_HANDLE_VALUE) {
+        WriteFile(x, b, n, &k, NULL); CloseHandle(x); ex = (EX)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "AddFontResourceExA");
+        if (ex && ex(g_f[i].file, 0x10, NULL) > 0) g_f[i].ok = g_f[i].ex = 1; else if (AddFontResourceA(g_f[i].file) > 0) g_f[i].ok = 1;
+        else { char nm[24]; wsprintfA(nm, "RXF%lX%d.TTF", GetCurrentProcessId() & 0xFFFF, i); lstrcpyA(g_f[i].fot, g_f[i].file); lstrcpyA(g_f[i].fot + lstrlenA(g_f[i].fot) - 3, "FOT"); if (tmp[0]) tmp[lstrlenA(tmp) - 1] = 0; if (CreateScalableFontResourceA(0, g_f[i].fot, nm, tmp) && AddFontResourceA(g_f[i].fot) > 0) g_f[i].ok = 1; }          /* (NT 3.x wants a .FOT beside it) */
+    }
+    wrt_free(b); wrt_log("font %s: \"%s\" %s", u, g_f[i].face, g_f[i].ok ? "" : "CANNOT BE USED"); lstrcpyA(face, g_f[i].face); return g_f[i].ok ? i + 1 : 0;
+}
+void sy_end(void)
+{ int i; typedef BOOL (WINAPI *RX)(LPCSTR, DWORD, void *); RX rx = (RX)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "RemoveFontResourceExA"); for (i = 0; i < g_nf; i++) if (g_f[i].file[0]) { if (g_f[i].ex && rx) rx(g_f[i].file, 0x10, NULL); else if (g_f[i].ok) RemoveFontResourceA(g_f[i].fot[0] ? g_f[i].fot : g_f[i].file); if (g_f[i].fot[0]) DeleteFileA(g_f[i].fot); DeleteFileA(g_f[i].file); } g_nf = 0; }

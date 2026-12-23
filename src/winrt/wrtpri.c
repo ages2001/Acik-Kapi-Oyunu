@@ -99,6 +99,12 @@ static HRESULT cx_init(WO *o)                                /* ResourceContext:
 RAW(cx_get) { (void)h; if (!a[1]) return E_POINTER; *(void **)a[1] = NULL; return wo_out(wo_new(RC "ResourceContext"), (void *)a[1]); }
 static WO *map_new(const WCHAR *path) { WO *o = wo_new(RC "ResourceMap"); HS s; if (!o) return NULL; o->bag = 1; s = hs_new(path, -1); wrt_put_s(o, "*path", s); hs_del(s); return o; }
 RAW(rm_cur) { WO *o, *m, *c; WCHAR none = 0; (void)h; if (!a[1]) return E_POINTER; *(void **)a[1] = NULL; if (!wrt_prop(SELF, "*one")) { o = wo_new(RC "ResourceManager"); m = map_new(&none); c = wo_new(RC "ResourceContext"); if (!o || !m || !c) return E_OUTOFMEMORY; o->bag = 1; wrt_put_own(o, "MainResourceMap", m); wrt_put_own(o, "DefaultContext", c); wrt_put_own(SELF, "*one", o); } return wo_give(wo_of(wrt_get_o(SELF, "*one")), (void *)a[1]); }
+RAW(rm_all)                                                 /* one map for each package: the program's own, frameworks */
+{
+    WO *m = wmap_new("String", RC "ResourceMap", 2), *q; char n[120]; HS k; int i; WCHAR none = 0; void *v; (void)h; if (!a[1]) return E_POINTER; *(void **)a[1] = NULL; if (!m) return E_OUTOFMEMORY; pri();
+    for (i = 0; i < g_n; i++) if (rexp_mapname(&g_pri[i].f, n, sizeof n)) { k = hs_a(n); if (!wmap_find(m, &k) && (q = map_new(&none)) != NULL) { v = wo_def(q); wmap_put(m, &k, &v); wo_rel(q); } hs_del(k); }
+    return wo_out(m, (void *)a[1]);
+}
 RAW(rm_isref) { UINT n; const WCHAR *w = hs_raw((HS)a[1], &n); static const char pre[] = "ms-resource:"; int i; (void)h; if (!a[2]) return E_POINTER; for (i = 0; pre[i] && (UINT)i < n && (w[i] | 32) == (WCHAR)(pre[i] | 32); i++) ; *(BYTE *)a[2] = (BYTE)!pre[i]; return S_OK; }
 static void below(WO *map, HS name, WCHAR *p)                /* "Resources" + "Errors/Text" */
 {
@@ -131,5 +137,6 @@ RAW(mp_val)
 static const WM M_CXS[] = { { "GetForCurrentView", (void *)cx_get }, { "GetForViewIndependentUse", (void *)cx_get }, { "CreateMatchingContext", (void *)cx_get }, { NULL, NULL } };
 static const WM M_RMS[] = { { "get_Current", (void *)rm_cur }, { "IsResourceReference", (void *)rm_isref }, { NULL, NULL } };
 static const WM M_MP[] = { { "GetSubtree", (void *)mp_sub }, { "GetValue", (void *)mp_val }, { NULL, NULL } };
-const WI wrt_i_pri[] = { { RC "IResourceContextStatics2", M_CXS, 1 }, { RC "IResourceContextStatics3", M_CXS, 1 }, { RC "IResourceManagerStatics", M_RMS, 1 }, { RC "IResourceMap", M_MP, 1 }, { NULL, NULL, 0 } };
+static const WM M_RM[] = { { "get_AllResourceMaps", (void *)rm_all }, { NULL, NULL } };
+const WI wrt_i_pri[] = { { RC "IResourceManager", M_RM, 1 }, { RC "IResourceContextStatics2", M_CXS, 1 }, { RC "IResourceContextStatics3", M_CXS, 1 }, { RC "IResourceManagerStatics", M_RMS, 1 }, { RC "IResourceMap", M_MP, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_pri[] = { { RC "ResourceContext", cx_init, 1 }, { NULL, NULL, 0 } };

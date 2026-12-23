@@ -114,15 +114,15 @@ def clen(b, p):
 DROP = """Windows.AI. Windows.Phone. Windows.Perception. Windows.Management. Windows.Embedded. Windows.Services. Windows.Graphics.Holographic. Windows.Graphics.Printing3D. Windows.Graphics.Printing.
 Windows.Graphics.Capture. Windows.ApplicationModel.Calls. Windows.ApplicationModel.Email. Windows.ApplicationModel.Appointments. Windows.ApplicationModel.Contacts. Windows.ApplicationModel.Chat.
 Windows.ApplicationModel.Payments. Windows.ApplicationModel.ConversationalAgent. Windows.ApplicationModel.CommunicationBlocking. Windows.ApplicationModel.Wallet. Windows.ApplicationModel.UserDataAccounts.
-Windows.ApplicationModel.UserDataTasks. Windows.ApplicationModel.UserActivities. Windows.ApplicationModel.VoiceCommands. Windows.ApplicationModel.SocialInfo. Windows.ApplicationModel.Holographic.
-Windows.ApplicationModel.Preview. Windows.ApplicationModel.Store.Preview. Windows.Devices.AllJoyn. Windows.Devices.Adc. Windows.Devices.Bluetooth. Windows.Devices.Custom. Windows.Devices.Gpio. Windows.Devices.I2c. Windows.Devices.Lights.
+Windows.ApplicationModel.UserDataTasks. Windows.ApplicationModel.VoiceCommands. Windows.ApplicationModel.SocialInfo. Windows.ApplicationModel.Holographic.
+Windows.ApplicationModel.Preview. Windows.Devices.AllJoyn. Windows.Devices.Adc. Windows.Devices.Bluetooth. Windows.Devices.Custom. Windows.Devices.Gpio. Windows.Devices.I2c. Windows.Devices.Lights.
 Windows.Devices.Midi. Windows.Devices.Perception. Windows.Devices.PointOfService. Windows.Devices.Printers. Windows.Devices.Pwm. Windows.Devices.Scanners. Windows.Devices.SerialCommunication. Windows.Devices.SmartCards. Windows.Devices.Sms. Windows.Devices.Spi.
 Windows.Devices.Usb. Windows.Devices.WiFi. Windows.Devices.WiFiDirect. Windows.Devices.Display. Windows.Devices.Radios. Windows.Devices.Background. Windows.Devices.Portable. Windows.Devices.HumanInterfaceDevice. Windows.Devices.Geolocation.Geofencing. Windows.Devices.Sensors.Custom.
-Windows.Media.AppBroadcasting. Windows.Media.AppRecording. Windows.Media.Capture. Windows.Media.ContentRestrictions. Windows.Media.DialProtocol. Windows.Media.FaceAnalysis. Windows.Media.Import. Windows.Media.Miracast. Windows.Media.Ocr. Windows.Media.PlayTo.
-Windows.Media.Protection. Windows.Media.Streaming. Windows.Media.Editing. Windows.Media.SpeechRecognition. Windows.Media.SpeechSynthesis. Windows.Networking.NetworkOperators. Windows.Networking.Proximity. Windows.Networking.Vpn. Windows.Networking.XboxLive. Windows.Networking.ServiceDiscovery.
+Windows.Media.AppBroadcasting. Windows.Media.ContentRestrictions. Windows.Media.DialProtocol. Windows.Media.FaceAnalysis. Windows.Media.Import. Windows.Media.Miracast. Windows.Media.Ocr. Windows.Media.PlayTo.
+Windows.Media.Protection. Windows.Media.Streaming. Windows.Media.Editing. Windows.Media.SpeechRecognition. Windows.Networking.NetworkOperators. Windows.Networking.Proximity. Windows.Networking.Vpn. Windows.Networking.XboxLive. Windows.Networking.ServiceDiscovery.
 Windows.Security.Authentication.Identity. Windows.Security.Isolation. Windows.Security.EnterpriseData. Windows.Storage.Provider. Windows.System.Diagnostics.DevicePortal. Windows.System.Diagnostics.TraceReporting. Windows.System.Diagnostics.Telemetry. Windows.System.Implementation. Windows.System.Preview. Windows.System.RemoteSystems. Windows.System.Update.
-Windows.UI.Input.Inking. Windows.UI.Input.Preview. Windows.UI.Input.Spatial. Windows.UI.WebUI. Windows.UI.Xaml.Core.Direct. Windows.UI.UIAutomation. Windows.UI.Composition.Scenes.  Windows.UI.Composition.Diagnostics. Windows.UI.Shell.
-Windows.Web.UI. Windows.Web.AtomPub. Windows.Web.Syndication. Windows.Data.Pdf. Windows.Globalization.PhoneNumberFormatting. Windows.Foundation.Diagnostics. Windows.Security.Credentials.UI. Windows.UI.StartScreen. Windows.UI.Text.Core.""".split()
+ Windows.UI.Input.Preview. Windows.UI.Input.Spatial. Windows.UI.WebUI. Windows.UI.Xaml.Core.Direct. Windows.UI.UIAutomation. Windows.UI.Composition.Scenes.  Windows.UI.Composition.Diagnostics.
+Windows.Web.UI. Windows.Web.AtomPub. Windows.Web.Syndication. Windows.Data.Pdf. Windows.Globalization.PhoneNumberFormatting.""".split()
 
 
 def load(folder):

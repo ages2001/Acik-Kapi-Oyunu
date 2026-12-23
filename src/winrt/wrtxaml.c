@@ -575,7 +575,7 @@ HRESULT xa_miss(WO *o, const void *key, void **out) { void *r; if (!o->c || strc
 static DWORD system_colour(const char *k)                    /* names of the system's own brushes, by what is in them (the light theme); 0: none of these */
 {
     static const struct { const char *n; DWORD c; } S[] = { { "Accent", 0xFF0078D7UL }, { "Hyperlink", 0xFF0066B4UL }, { "DisabledForeground", 0x66000000UL }, { "ApplicationPageBackground", 0xFFFFFFFFUL }, { "SystemControlBackground", 0xFFE6E6E6UL }, { "ChromeMediumLow", 0xFFF2F2F2UL }, { "ChromeMedium", 0xFFE6E6E6UL }, { "ChromeLow", 0xFFF2F2F2UL }, { "ChromeHigh", 0xFFCCCCCCUL }, { "ChromeWhite", 0xFFFFFFFFUL }, { "ChromeBlack", 0xFF000000UL }, { "AltHigh", 0xFFFFFFFFUL }, { "AltMedium", 0x99FFFFFFUL }, { "AltLow", 0x33FFFFFFUL },
-        { "BaseHigh", 0xFF000000UL }, { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseLow", 0x33000000UL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "Background", 0xFFFFFFFFUL }, { "Foreground", 0xFF000000UL }, { "Border", 0x66000000UL } };
+        { "BaseHigh", 0xFF000000UL }, { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseLow", 0x33000000UL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "Background", 0xFFFFFFFFUL }, { "Foreground", 0xFF000000UL }, { "Border", 0x66000000UL }, { "FocusVisualPrimary", 0xFF000000UL }, { "FocusVisualSecondary", 0x99FFFFFFUL } };
     static const struct { const char *n; DWORD c; } E[] = { { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseHigh", 0xFF000000UL }, { "BaseLow", 0x33000000UL }, { "AltMediumHigh", 0xCCFFFFFFUL }, { "AltMediumLow", 0x66FFFFFFUL }, { "AltMedium", 0x99FFFFFFUL }, { "AltHigh", 0xFFFFFFFFUL }, { "ChromeAltLow", 0xFF171717UL }, { "AltLow", 0x33FFFFFFUL },
         { "ChromeBlackHigh", 0xFF000000UL }, { "ChromeBlackMediumLow", 0x66000000UL }, { "ChromeBlackMedium", 0xCC000000UL }, { "ChromeBlackLow", 0x33000000UL }, { "ChromeDisabledHigh", 0xFFCCCCCCUL }, { "ChromeDisabledLow", 0xFF7A7A7AUL }, { "ChromeMediumLow", 0xFFF2F2F2UL }, { "ChromeMedium", 0xFFE6E6E6UL }, { "ChromeHigh", 0xFFCCCCCCUL }, { "ChromeLow", 0xFFF2F2F2UL }, { "ChromeWhite", 0xFFFFFFFFUL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "AccentLow", 0x660078D7UL }, { "AccentMedium", 0x990078D7UL }, { "AccentHigh", 0xB30078D7UL }, { "Accent", 0xFF0078D7UL } };
     static const struct { const char *n; int c; } W[] = { { "SystemColorButtonFaceColor", COLOR_BTNFACE }, { "SystemColorButtonTextColor", COLOR_BTNTEXT }, { "SystemColorGrayTextColor", COLOR_GRAYTEXT }, { "SystemColorHighlightTextColor", COLOR_HIGHLIGHTTEXT }, { "SystemColorHighlightColor", COLOR_HIGHLIGHT }, { "SystemColorWindowTextColor", COLOR_WINDOWTEXT }, { "SystemColorWindowColor", COLOR_WINDOW }, { "SystemColorActiveCaptionColor", COLOR_ACTIVECAPTION }, { "SystemColorCaptionTextColor", COLOR_CAPTIONTEXT } };
@@ -600,6 +600,18 @@ static WO *text_style(double size, WORD weight)
     for (i = 0; i < 3; i++) { void *v = NULL; int n = i == 2 ? 2 : 0; if ((t = wo_new(WUX "Setter")) == NULL) break; wrt_put_o(t, "Property", wo_def(xa_prop(WUC "TextBlock", P[i]))); if (i == 0) wrt_box(PT_F8, &size, &v); else if (i == 1) { const MIF *m = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Text.FontWeight"); WT w; if (m) { w = wm_argtype(m, 0); xa_box(&w, &weight, &v); } } else wrt_box(PT_I4, &n, &v); wrt_put_o(t, "Value", v); if (v) RELEASE(v); xa_append(c, wo_def(t)); wo_rel(t); }
     RELEASE(c); return s;
 }
+static DWORD part_colour(const char *k)                      /* "TextControlForegroundPointerOver": the newer names, a part of a control and its state; 0: none of these */
+{
+    static const char *const ST[] = { "PointerOver", "Pressed", "Disabled", "Selected", "Checked", "Focused", "Unchecked", "Indeterminate", "Unselected", "Opened", "Expanded", "ReadOnly", "Highlighted" }; char b[120]; int L, i, z, over = 0, down = 0, off = 0, on = 0, again = 1; wrt_ncpy(b, k, sizeof b); L = lstrlenA(b);
+    while (again) { again = 0; for (i = 0; i < 13; i++) { z = lstrlenA(ST[i]); if (L > z && !strcmp(b + L - z, ST[i])) { b[L -= z] = 0; again = 1; if (i == 0) over = 1; else if (i == 1) down = 1; else if (i == 2) off = 1; else if (i == 3 || i == 4 || i == 7) on = 1; break; } } }
+#define ENDS(s) (L >= (int)sizeof s - 1 && !strcmp(b + L - (sizeof s - 1), s))
+    if (ENDS("Foreground") || ENDS("Glyph") || ENDS("GlyphForeground")) return off ? 0x66000001UL : strstr(b, "Placeholder") ? 0x99000001UL : strstr(b, "Hyperlink") ? 0xFF0066B5UL : 0xFF000001UL;
+    if (ENDS("SelectionHighlight") || ENDS("SelectionIndicator") || ENDS("SelectionIndicatorForeground")) return 0xFF0078D7UL;
+    if (ENDS("BorderBrush") || ENDS("Border") || ENDS("Stroke")) return strstr(b, "TextControl") || strstr(b, "ComboBox") || strstr(b, "CheckBox") || strstr(b, "RadioButton") || strstr(b, "ToggleSwitch") ? off ? 0x33000001UL : over ? 0xCC000001UL : 0x66000001UL : strstr(b, "Flyout") || strstr(b, "ToolTip") || strstr(b, "DropDown") || strstr(b, "Popup") ? 0xFFCCCCCDUL : 0x00FFFFFFUL;
+    if (ENDS("Fill")) return on ? 0xFF0078D7UL : off ? 0x33000001UL : 0x66000001UL;
+    if (ENDS("Background")) { if (on) return over ? 0x990078D7UL : down ? 0xB30078D7UL : 0x660078D7UL; if (strstr(b, "Flyout") || strstr(b, "ToolTip") || strstr(b, "DropDown") || strstr(b, "Popup")) return over ? 0x19000001UL : down ? 0x33000001UL : 0xFFF2F2F3UL; if (strstr(b, "TextControl") || strstr(b, "ComboBox")) return off ? 0x33000001UL : 0xFFFFFFFFUL; if (!strncmp(b, "Button", 6) || strstr(b, "ToggleButton") || strstr(b, "RepeatButton")) return down ? 0x66000001UL : 0x33000001UL; return down ? 0x33000001UL : over ? 0x19000001UL : 0x00FFFFFFUL; }
+    return 0;
+}
 static void *system_resource(const char *key)
 {
     static const struct { const char *n; char k; double v; } T[] = {          /* d a number, t a Thickness, f a font, s a style for texts (size; + weight / 10000), g a GridLength, v a Visibility */
@@ -618,6 +630,7 @@ static void *system_resource(const char *key)
         }
     }
     { int L = lstrlenA(key); if (L > 20 && !strcmp(key + L - 20, "BorderThemeThickness")) { th[0] = th[1] = th[2] = th[3] = 2; if ((m = wm_gen("Windows.Foundation.IReference`1", WUX "Thickness")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, th, &r); } return r; } }
+    if (!strstr(key, "Brush") && !strstr(key, "Color") && (c = part_colour(key)) != 0) { own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
     if ((!strstr(key, "Brush") && !strstr(key, "Color")) || (c = system_colour(key)) == 0) return NULL;
     own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1;
     if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
@@ -660,8 +673,18 @@ static void dress(WO *o, WO *s, int depth)
     }
     if (s && depth < 12) { t = wo_inner(wrt_get_o(s, "BasedOn")); if (t) dress(o, t, depth + 1); }
 }
+HRESULT xa_page(void *uri, void **out);
+static WO *generic(WO *o)                                    /* the style a library's or the program's own Themes/generic.xaml has for this control (DefaultStyleKey) */
+{
+    static struct { char u[200]; WO *d; } G[12]; static int n, deep; void *k = wrt_get_o(o, "DefaultStyleKey"), *uri, *p = NULL, *own = NULL; HS h = NULL; char key[300], u[200]; int i; WO *r = NULL, *w; HRESULT hr;
+    if (!k || deep > 3 || !is_str(k, &h)) return NULL; hs_to_a(h, u, 180); hs_del(h); wsprintfA(key, "*style:%s", u); uri = wrt_get_o(o, "DefaultStyleResourceUri"); lstrcpyA(u, "ms-appx:///Themes/generic.xaml");
+    if (uri) { HS t = NULL; WO *q = wo_of(uri); if (q && (t = wrt_get_s(q, "RawUri")) == NULL) t = wrt_get_s(q, "AbsoluteUri"); if (t) hs_to_a(t, u, sizeof u); }
+    for (i = 0; i < n && strcmp(G[i].u, u); i++) ;
+    if (i == n) { if (n == 12) return NULL; n++; lstrcpyA(G[i].u, u); G[i].d = NULL; if (!uri) { h = hs_a(u); if ((w = wrt_uri(h)) != NULL) wo_out(w, &own); hs_del(h); uri = own; } deep++; if (uri && SUCCEEDED(hr = xa_page(uri, &p)) && p) G[i].d = wo_inner(p); else wrt_once("no looks of controls in", u); deep--; if (own) RELEASE(own); }
+    if (G[i].d && (p = xa_look(G[i].d, key)) != NULL) { r = wo_inner(p); RELEASE(p); } return r;
+}
 static void usual(WO *o)                                     /* what a control looks like when nobody says anything (defaults.xaml) */
-{ const MCL *c; WO *s; if (!wo_is(o, WUC "Control")) return; for (c = o->c; c; c = c->base == 0xFFFF ? NULL : wm_cl + c->base) if ((s = xr_default(NM(c->name))) != NULL) { dress(o, s, 0); return; } }
+{ const MCL *c; WO *s; if (!wo_is(o, WUC "Control")) return; if (o->outer && (s = generic(o)) != NULL) dress(o, s, 0); for (c = o->c; c; c = c->base == 0xFFFF ? NULL : wm_cl + c->base) if ((s = xr_default(NM(c->name))) != NULL) { dress(o, s, 0); return; } }
 void xa_redress(XE *e)                                       /* what the old one has set goes */
 {
     WO *o = e->o; WP *p; for (;;) { wrt_lock(); for (p = o->p; p && p->src != 1; p = p->next) ; wrt_unlock(); if (!p) break; unput(o, p->key); }

@@ -117,19 +117,21 @@ void xe_changed(WO *o, const char *key)
 void xe_where(XE *e, float *x, float *y) { *x = *y = 0; for (; e; e = e->up) { *x += e->x; *y += e->y; if (e->up && e->up->type == ET_SCROLL) { *x -= e->up->sx; *y -= e->up->sy; } } }
 
 /* ---- texts --------------------------------------------------------------------------------- */
+static int g_own;                                            /* that font is one the program has brought along: its signs are its own */
 static int g_em;                                             /* the size of the font asked for last */
-static struct { int h, w, it, mono; HFONT f; } g_font[24];
+static struct { int h, w, it, mono; HFONT f; } g_font[24];         /* mono: 1 fixed pitch, 16 and up: 15 + the number of sy_font() */
 static HFONT font(XE *e, int *line)                          /* by the properties of the element or of those around it */
 {
-    double z = 0; int w = 0, it = 0, h, i, mono = 0; XE *q; HDC dc; TEXTMETRICA tm; HFONT f, o; WO *fam = NULL; static int next;
+    double z = 0; int w = 0, it = 0, h, i, mono = 0; XE *q; HDC dc; TEXTMETRICA tm; HFONT f, o; WO *fam = NULL; static int next; char face[64];
     if (e->icon) z = xe_d(e, "FontSize", 20); for (q = e; q && !z; q = q->up) z = xe_d(q, "FontSize", 0);
     for (q = e; q && !w; q = q->up) { WORD v = 0; if (wrt_get(q->o, "FontWeight", &v, 2)) w = v; }
     for (q = e; q && !fam; q = q->up) fam = wo_of(wrt_get_o(q->o, "FontFamily"));
     it = xe_i(e, "FontStyle", 0) == 2; if (!z) z = 14; if (!w) w = 400; h = (int)(z + 0.5); if (h < 6) h = 6; if (h > 400) h = 400; g_em = h;
-    if (fam) { char b[80]; hs_to_a(wrt_get_s(fam, "Source"), b, sizeof b); mono = strstr(b, "Consol") || strstr(b, "Courier"); }
+    if (fam) { char b[80]; hs_to_a(wrt_get_s(fam, "Source"), b, sizeof b); mono = strstr(b, "Consol") || strstr(b, "Courier"); if ((i = sy_font(wrt_get_s(fam, "Source"), face)) != 0) mono = 15 + i; }
+    g_own = mono > 15;
     for (i = 0; i < 24; i++) if (g_font[i].f && g_font[i].h == h && g_font[i].w == w && g_font[i].it == it && g_font[i].mono == mono) break;
     if (i == 24) {
-        f = CreateFontA(-h, 0, 0, 0, w, it, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, PROOF_QUALITY, (mono ? FIXED_PITCH | FF_MODERN : VARIABLE_PITCH | FF_SWISS), mono ? "Courier New" : "Arial");
+        f = CreateFontA(-h, 0, 0, 0, w, it, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, PROOF_QUALITY, (mono == 1 ? FIXED_PITCH | FF_MODERN : VARIABLE_PITCH | (mono ? FF_DONTCARE : FF_SWISS)), mono > 15 ? face : mono ? "Courier New" : "Arial");
         i = next++ % 24; if (g_font[i].f) DeleteObject(g_font[i].f); g_font[i].f = f; g_font[i].h = h; g_font[i].w = w; g_font[i].it = it; g_font[i].mono = mono;
     }
     if (line) { dc = GetDC(NULL); o = SelectObject(dc, g_font[i].f); GetTextMetricsA(dc, &tm); SelectObject(dc, o); ReleaseDC(NULL, dc); *line = tm.tmHeight + (h + 4) / 8; }
@@ -160,16 +162,17 @@ static WCHAR *words(XE *e, int *n)                           /* the text of an e
     if ((b = (WCHAR *)wrt_alloc((L + 1) * 2)) == NULL) return NULL;
     *n = put_text(b, 0, (int)L, s); return b;
 }
+static int sign_(WCHAR c) { return !g_own && sy_is(c); }
 static int width(HDC dc, const WCHAR *w, int n)              /* signs of the symbol fonts are as wide as they are high */
-{ SIZE z; int i = 0, k, c = 0; while (i < n) { for (k = i; k < n && !sy_is(w[k]); k++) ; if (k > i) { z.cx = 0; GetTextExtentPointW(dc, w + i, k - i, &z); c += z.cx; } for (i = k; i < n && sy_is(w[i]); i++) c += g_em; } return c; }
+{ SIZE z; int i = 0, k, c = 0; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { z.cx = 0; GetTextExtentPointW(dc, w + i, k - i, &z); c += z.cx; } for (i = k; i < n && sign_(w[i]); i++) c += g_em; } return c; }
 static void put(HDC dc, int x, int y, const WCHAR *w, int n, int high)
-{ int i = 0, k; while (i < n) { for (k = i; k < n && !sy_is(w[k]); k++) ; if (k > i) { TextOutW(dc, x, y, w + i, k - i); x += width(dc, w + i, k - i); } for (i = k; i < n && sy_is(w[i]); i++, x += g_em) sy_draw(dc, w[i], x, y + (high - g_em) / 2, g_em); } }
+{ int i = 0, k; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { TextOutW(dc, x, y, w + i, k - i); x += width(dc, w + i, k - i); } for (i = k; i < n && sign_(w[i]); i++, x += g_em) sy_draw(dc, w[i], x, y + (high - g_em) / 2, g_em); } }
 /* goes through the lines: draws them (on), or finds the size */
 static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *z)
 {
     int n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); HFONT f = font(e, &ln), o; int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
     z->cx = z->cy = 0; if (!b) return;
-    for (i = 0; i < n && sy_is(b[i]); i++) ; if (n && i == n) ln = g_em;       /* (that font has no room above and below) */
+    for (i = 0; i < n && sign_(b[i]); i++) ; if (n && i == n) ln = g_em;       /* (that font has no room above and below) */
     if (lh > ln) ln = (int)lh;
     o = SelectObject(dc, f);
     for (i = 0; i <= n; ) {
@@ -490,7 +493,7 @@ static COLORREF mix(DWORD argb, COLORREF under) { DWORD a = argb >> 24, r = argb
 static int colour_of(XE *e, const char *k, DWORD *c)         /* 1: a brush of one colour (or, of a gradient, the first) */
 {
     WO *b = wo_of(wrt_get_o(e->o, k)), *v; BYTE q[4]; double op; if (!b) return 0;
-    if (!wrt_get(b, "Color", q, 4)) { v = wo_of(wrt_get_o(b, "GradientStops")); if (!v || !wv_n(v) || !wrt_get(wo_inner(wv_at(v, 0)), "Color", q, 4)) { if (wo_is(b, WUX "Media.SolidColorBrush")) { *c = 0; return 1; } wrt_once("a brush that is not drawn:", b->c ? NM(b->c->name) : ""); return 0; } }
+    if (!wrt_get(b, "Color", q, 4)) { v = wo_of(wrt_get_o(b, "GradientStops")); if (!v || !wv_n(v) || !wrt_get(wo_inner(wv_at(v, 0)), "Color", q, 4)) { if (wo_is(b, WUX "Media.SolidColorBrush")) { *c = 0; return 1; } if (wrt_get(b, "FallbackColor", q, 4) || wrt_get(b, "TintColor", q, 4)) { *c = (DWORD)(q[0] * wrt_get_d(b, "Opacity", 1)) << 24 | (DWORD)q[1] << 16 | (DWORD)q[2] << 8 | q[3]; return 1; } if (wo_is(b, WUX "Media.XamlCompositionBrushBase")) return 0;          /* (Acrylic, Reveal: the plain colour they name for when there are no effects) */ wrt_once("a brush that is not drawn:", b->c ? NM(b->c->name) : ""); return 0; } }
     op = wrt_get_d(b, "Opacity", 1); *c = (DWORD)(q[0] * op) << 24 | (DWORD)q[1] << 16 | (DWORD)q[2] << 8 | q[3]; return 1;
 }
 static void fill(HDC dc, const RECT *r, COLORREF c) { COLORREF o = SetBkColor(dc, c); ExtTextOutA(dc, 0, 0, ETO_OPAQUE, r, "", 0, NULL); SetBkColor(dc, o); }
@@ -538,7 +541,7 @@ static int look(XE *p, XE *b, DWORD *c)                      /* a ListViewItemPr
 static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
 {
     XE *k; RECT r; DWORD c; float b[4]; HRGN old = NULL; int clip = 0, dis; COLORREF oc; void *ch; double op;
-    if (!xe_seen(e) || (op = xe_d(e, "Opacity", 1)) < 0.02) return;
+    if (!xe_seen(e)) return; op = xe_d(e, "Opacity", 1); if (!vis_of(e, &ox, &oy, &op) || op < 0.02) return;
     ox += e->x; oy += e->y; { WO *t = wo_of(wrt_get_o(e->o, "RenderTransform")); if (t) { ox += (float)(wrt_get_d(t, "X", 0) + wrt_get_d(t, "TranslateX", 0)); oy += (float)(wrt_get_d(t, "Y", 0) + wrt_get_d(t, "TranslateY", 0)); } }
     r.left = (int)(ox + 0.5f); r.top = (int)(oy + 0.5f); r.right = (int)(ox + e->w + 0.5f); r.bottom = (int)(oy + e->h + 0.5f); if ((r.right <= r.left || r.bottom <= r.top) && e->type != ET_CANVAS) return;
     if (e->type == ET_POPUP) return; if (e->tpl) { for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
@@ -566,6 +569,7 @@ static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (e->swap && (ch = wrt_get_o(e->o, "*chain")) != NULL && picf()) picf()((IUnknown *)ch, dc, &r, NULL, NULL);
     if (e->type == ET_SCROLL) { ox -= e->sx; oy -= e->sy; clip = SaveDC(dc); IntersectClipRect(dc, r.left, r.top, r.right, r.bottom); }
     for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under);
+    vis_draw(e, dc, ox, oy, under);
     if (clip) { RestoreDC(dc, clip); if (e->my > 0) { RECT q; float a = (float)(r.bottom - r.top); q.left = r.right - 6; q.right = r.right - 2; q.top = r.top + (int)(a * e->sy / (a + e->my)); q.bottom = q.top + (int)(a * a / (a + e->my)); fill(dc, &q, RGB(130, 130, 130)); } }
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
     (void)old;
