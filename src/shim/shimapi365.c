@@ -15,7 +15,7 @@
  * a second and did not once, while another of higher priority had more than
  * half of the time, that one goes down to the level of the first, so that
  * they take turns.  It gets its priority back when it no longer needs so
- * much.  Threads that only do a little often (sound) are never touched.  One
+ * much, and that is: when it waits for something, not for the processor.  Threads that only do a little often (sound) are never touched.  One
  * process does this for all (mutex RexStarve).
  */
 #include <windows.h>
@@ -83,7 +83,8 @@ static DWORD WINAPI watch365(LPVOID x)
                 if (RD365(t, T_STATE) == 1 && s->sw == o->sw && !d) s->wait = o->wait + 1;
                 if (d > hogcpu) { hogcpu = d; hogpid = RD365(t, T_PID); hogtid = tid; hogbase = s->base; }
                 for (k = 0; k < nlow; k++) if (low[k].tid == tid) {
-                    low[k].calm = d * 10 < span * 3 ? low[k].calm + 1 : 0;
+                    DWORD z = RD365(t, T_STATE);             /* 1 to 3: it has the processor or wants it - a third of the time is all it got then, not all it needs */
+                    low[k].calm = d * 10 < span * 3 && (z < 1 || z > 3) ? low[k].calm + 1 : 0;
                     if (low[k].calm >= 2) {
                         if (GetThreadPriority(low[k].h) == low[k].now) SetThreadPriority(low[k].h, low[k].was);
                         CloseHandle(low[k].h); low[k] = low[--nlow];

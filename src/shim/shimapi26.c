@@ -874,24 +874,28 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     return (CloseHandle)(h);
 }
 
-/* ---- DeviceIoControl before Windows 2000 -----------------------------------
+/* ---- DeviceIoControl before Windows XP --------------------------------------
  * The control codes of later systems - "what device is this?"
  * (IOCTL_STORAGE_QUERY_PROPERTY: Firefox asks it for the drive it runs from at
  * every start), device numbers, sizes, partition tables - are answered from what
  * NT 3.x and 4.0 do have (shimapi324.c), SMART and ATA requests are carried to
  * the disk's port driver (shimapi325.c), and USB hubs and controllers have
  * handles of their own (shimapi323.c).  Every code the system knows goes to
- * the system. */
+ * the system.  Windows 2000 lacks only what XP brought: DISK_GET_DRIVE_GEOMETRY_EX
+ * and DISK_GET_LENGTH_INFO above all (Rufus: "appears to contain no media");
+ * XP and 2003 are here for the NULL below and for codes of Vista. */
 #define IOCTL_STORAGE_QUERY_PROPERTY_26 0x002D1400UL
 static int stor26(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) <= 5;
 }
 int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
+void rexsh_atamend(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen);
+int rexsh_usbex(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret);                                     /* shimapi330.c */
 int dv_iftarget(const char *path, char *out);                                                                                          /* shimapi320.c */
 void rexsh_watch_disks(void);
 /* CreateFile on the name of a device's interface, "\\?\usbstor#disk&ven_...#{...}", or of a USB
@@ -1050,7 +1054,7 @@ REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)  
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
-    BOOL ok; DWORD e, none; int r; char letter;
+    BOOL ok; DWORD e, none, ask; int r; char letter; BYTE req[64];
     if (g_dk245n && is9x26() && rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) return ok;
     if (is9x26() && (letter = vol9_letter(h)) != 0) {
         if (code == IOCTL_STORAGE_QUERY_PROPERTY_26) return vol9_query(h, letter, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
@@ -1061,10 +1065,13 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
     if (is9x26() && (r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;      /* a USB hub or controller (WINUSB's tree) */
     if (!stor26()) { BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov); return ok; }
     if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
-    if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */
+    if (!ret && !ov) ret = &none;                                                    /* every NT before Vista writes there whatever it is; programs of today pass NULL (Rufus) */
+    ask = !ov && in && (code == 0x0007C088UL || code == 0x0004D008UL) ? inlen < sizeof req ? inlen : sizeof req : 0; if (ask) memcpy(req, in, ask);      /* (request and answer may be one buffer) */
     BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov);
-    if (ok || (e = GetLastError()) == ERROR_IO_PENDING) return ok;
-    r = rexsh_atactl(h, code, in, inlen, out, outlen, ret);
+    if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); return ok; }
+    if ((e = GetLastError()) == ERROR_IO_PENDING) return ok;
+    r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);
+    if (!r) { SetLastError(e); r = rexsh_atactl(h, code, in, inlen, out, outlen, ret); }
     if (!r) { SetLastError(e); r = rexsh_diskctl(h, code, in, inlen, out, outlen, ret); }
     if (r > 0) { if (ov) { ov->Internal = 0; ov->InternalHigh = ret ? *ret : 0; if (ov->hEvent) SetEvent(ov->hEvent); } return TRUE; }
     if (!r) SetLastError(e);

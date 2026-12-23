@@ -395,17 +395,50 @@ static FARPROC standin_ord(HMODULE mod, unsigned ord, void *caller)
 #define GPC_LEN 36
 typedef struct { volatile HMODULE mod; volatile FARPROC r; volatile char name[GPC_LEN]; } GPC;
 static GPC g_gpc[GPC_N]; static LONG g_gpcw;
-static HMODULE g_perm[128]; static int g_nperm = -1;
+static HMODULE g_perm[256]; static int g_nperm = -1;
 static void perm_modules(void)                         /* called once, when the process starts */
 {
     MEMORY_BASIC_INFORMATION mi; BYTE *p = (BYTE *)0x10000; int n = 0;
-    while ((ULONG_PTR)p < 0x7FFE0000UL && n < 128 && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize) {
+    while ((ULONG_PTR)p < 0x7FFE0000UL && n < 256 && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize) {
         if (mi.State == MEM_COMMIT && mi.AllocationBase == mi.BaseAddress && !IsBadReadPtr(mi.BaseAddress, 0x40) &&
             *(WORD *)mi.BaseAddress == IMAGE_DOS_SIGNATURE) g_perm[n++] = (HMODULE)mi.BaseAddress;
         p = (BYTE *)mi.BaseAddress + mi.RegionSize;
     }
     g_nperm = n;
 }
+#ifndef _WIN64
+/* Windows NT 3.1: a prepared file gets its imports from its own start code (rexpe.c, build_iatrel).  A system fills all
+ * of them before the first start code runs, and programs rely on it: SDL2.DLL (QEMU 7.2) asks libgcc for a function in
+ * its start code, without importing it, libgcc calls libwinpthread, and neither has been started: CreateEvent went to
+ * EnterCriticalSection, the name that keeps the place.  So the copying is done here for every file there is when the
+ * process starts - REXCORE is the first to be started, the others import it - and for one loaded later when it is asked
+ * for a function before its start, with the files it needs.  Each does it once (the flag). */
+#define EARLY_MARK 0x50435852UL
+static int early_pending(HMODULE m)
+{
+    BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS *nt;
+    if (!b || ((ULONG_PTR)b & 0xFFFF) || IsBadReadPtr(b, 0x40) || *(WORD *)b != IMAGE_DOS_SIGNATURE || *(DWORD *)(b + 0x28) != EARLY_MARK) return 0;
+    nt = (IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C));
+    if (*(DWORD *)(b + 0x3C) > 0x1000 || IsBadReadPtr(nt, sizeof *nt) || nt->Signature != IMAGE_NT_SIGNATURE) return 0;
+    if (*(DWORD *)(b + 0x2C) >= nt->OptionalHeader.SizeOfImage || *(DWORD *)(b + 0x30) >= nt->OptionalHeader.SizeOfImage - 3) return 0;
+    return !IsBadReadPtr(b + *(DWORD *)(b + 0x30), 4) && !*(DWORD *)(b + *(DWORD *)(b + 0x30));
+}
+static void early_one(HMODULE m) { ((void (*)(void))((BYTE *)m + *(DWORD *)((BYTE *)m + 0x2C)))(); }
+static void early_needed(HMODULE m, int deep)
+{
+    BYTE *b = (BYTE *)m; IMAGE_IMPORT_DESCRIPTOR *d; DWORD at;
+    if (!early_pending(m)) return;
+    early_one(m);
+    at = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->OptionalHeader.DataDirectory[1].VirtualAddress;
+    if (at && deep < 32) for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + at); d->Name; d++) early_needed(GetModuleHandleA((const char *)(b + d->Name)), deep + 1);
+}
+static void early_imports(void)
+{
+    int i, n = 0;
+    for (i = 0; i < g_nperm; i++) if (early_pending(g_perm[i])) { early_one(g_perm[i]); n++; }
+    if (n) rexc_trace("imports filled in before the first start code", "", (DWORD)n, (DWORD)g_nperm);
+}
+#endif
 static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
 {
     DWORD h = (DWORD)(ULONG_PTR)mod >> 16; int i, n, k; GPC *e;
@@ -428,6 +461,9 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
     GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
+#ifndef _WIN64
+    { static int n3 = -1; if (n3 < 0) n3 = LOWORD(GetVersion()) == 0x0A03; if (n3 && early_pending(mod)) { early_needed(mod, 0); SetLastError(e0); } }
+#endif
     if (((ULONG_PTR)name >> 16) == 0 && mod) {
         if (g_shim == NULL) g_shim = GetModuleHandleA("REXSHIM.DLL");
         if (mod == g_shim) {
@@ -1003,6 +1039,31 @@ static void nt31_peb(void)
         *(ULONG *)(p + 0xA4) = g_spoof_on ? g_os.major : LOBYTE(LOWORD(v)); *(ULONG *)(p + 0xA8) = g_spoof_on ? g_os.minor : HIBYTE(LOWORD(v));
         *(USHORT *)(p + 0xAC) = (USHORT)(g_spoof_on ? g_os.build : HIWORD(v)); *(ULONG *)(p + 0xB0) = 2;
     }
+}
+/* Windows NT 3.1 counts the users of each DLL of a program, those the program was started with too.  Every later NT
+ * marks these "for good" (the count FFFFh, which its loader leaves alone); NT 3.1 does it for NTDLL alone.  And its count
+ * for KERNEL32 is wrong when a DLL with needs of its own comes and goes: 22 more at LoadLibrary, 27 fewer at FreeLibrary
+ * (.NET 4.8's NetFXCA.DLL; probe src/test/lctest.c).  After ten times KERNEL32.DLL itself was gone, and the program with
+ * it, without a word - the Windows Installer's server of .NET 4.8 between two of its steps ("HRESULT 0x80070643"); any
+ * program that loads its plug-ins again and again could go like that.  So the mark is set here. */
+static void nt31_pin(int all)
+{
+    static const char *const own[] = { "KERNEL32.DLL", "USER32.DLL", "GDI32.DLL", "ADVAPI32.DLL", "RPCRT4.DLL", "REXCORE.DLL", "REXSHIM.DLL" };
+    BYTE *p, *head, *e; DWORD v = GetVersion(); HMODULE m[7]; int i, n = 0, k = 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return;
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (!p || !(p = *(BYTE **)(p + 0x0C))) return;
+    for (i = 0; i < 7; i++) m[i] = GetModuleHandleA(own[i]);
+    head = p + 0x0C;
+    for (e = *(BYTE **)head; e && e != head && n < 1024; e = *(BYTE **)e, n++) {
+        for (i = 0; i < 7; i++) if (m[i] && m[i] == *(HMODULE *)(e + 0x18)) break;
+        if ((all || i < 7) && *(WORD *)(e + 0x38) != 0xFFFF) { *(WORD *)(e + 0x38) = 0xFFFF; k++; }
+    }
+    rexc_trace("DLLs marked as loaded for good (NT 3.1)", "", (DWORD)k, (DWORD)n);
 }
 #endif
 
@@ -1685,11 +1746,15 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
         load_profile(inst);
         perm_modules();
+#ifndef _WIN64
+        early_imports();
+#endif
         later_env();
         ldr_from_registry();
         fill_peb();
 #ifndef _WIN64
         nt31_peb();
+        nt31_pin(reserved != NULL);
 #endif
         install_hooks();
         augment_exports();
@@ -5069,6 +5134,14 @@ static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
+/* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
+static DWORD bar_style(DWORD st, const void *cls, BOOL wide)
+{
+    typedef DWORD (WINAPI *P)(DWORD); static P f; static int asked;
+    if ((st & 0x0C) != 0x08 || !is_class(cls, wide, "toolbarwindow32")) return st;
+    if (!asked) { asked = 1; if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexBarStyle"); }
+    return f ? f(st) : st;
+}
 /* CW_USEDEFAULT on Windows NT 3.x: a window without a size of its own gets a
  * quarter of the screen (measured on NT 3.1 at 640x480: 320x240) and HxD's
  * panels did not fit into it.  Windows 95 / NT 4.0 and later give three
@@ -5283,7 +5356,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = edge_style(ex, st, cls, TRUE);
+        st = bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
@@ -5308,7 +5381,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = edge_style(ex, st, cls, FALSE);
+        st = bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);

@@ -121,7 +121,7 @@ static const WCHAR *face25(const WCHAR *f)
 }
 
 /* a modal dialog whose message loop REXSHIM runs (NT 3.x, see dialog25) */
-typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable; } RX_MODAL;
+typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable, front; } RX_MODAL;
 typedef struct RX_DLG {
     DLGPROC proc; LPARAM lp; HFONT font, given; int center, ml, tmpl_font; RX_MODAL *modal; WNDPROC oldwp;
     HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
@@ -518,11 +518,12 @@ static void *known25(const void *tmpl)
 {
     const BYTE *base = (const BYTE *)tmpl, *p, *q; int n, i, k, ex = isex25(tmpl), hd = ex ? 26 : 18, ih = ex ? 24 : 18, changed = 0, sus, pt = 0, wt = 400, it = 0; DWORD v = GetVersion(), style, *x; BYTE *c, *o; SIZE_T cap;
     WCHAR face[64], tx[600]; HDC dc = NULL; HFONT f = NULL; HGDIOBJ old = NULL;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4) return NULL;
+    if ((v & 0x80000000UL) || (LOBYTE(LOWORD(v)) != 4 && LOBYTE(LOWORD(v)) != 5)) return NULL;        /* (2000, XP: the font alone) */
     style = *(const DWORD *)(base + (ex ? 12 : 0)); n = *(const WORD *)(base + (ex ? 16 : 8));
     p = base + hd; p = skipsz25(p); p = skipsz25(p); sus = suspects25(p); p = skipsz25(p);
     if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
     for (i = 0; i < n; i++) { p = al25(p, base) + ih; p = skipsz25(p); sus += suspects25(p); p = skipsz25(p); p += 2 + *(const WORD *)p; }
+    if (LOBYTE(LOWORD(v)) == 5) sus = 0;
     cap = (SIZE_T)(p - base) + sizeof face + (SIZE_T)sus * 6 + 16;
     if ((c = (BYTE *)mem25(cap)) == NULL) return NULL;
 #define PUT25(from, len) (memcpy(o, from, (size_t)(len)), o += (len))
@@ -623,6 +624,7 @@ static int ml25(const void *tmpl)
 
 int rexsh_dlgnav_on(void);
 int rexsh_dlgnav_msg(MSG *m);
+int rexsh_front_left(HWND h); void rexsh_front_gone(void), rexsh_front_new(HWND h);      /* shimapi345.c: the next window comes to the front */
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
@@ -665,7 +667,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
             if (md.reenable) { md.reenable = 0; EnableWindow(owner, TRUE); }
             r = dlg ? md.result : -1;
         } else {
-            if (!md.ended) ShowWindow(dlg, SW_SHOWNORMAL);
+            if (!md.ended) { ShowWindow(dlg, SW_SHOWNORMAL); rexsh_front_new(dlg); }
             while (!md.ended) {
                 if (!(wide ? GetMessageW(&msg, NULL, 0, 0) : GetMessageA(&msg, NULL, 0, 0))) { PostQuitMessage((int)msg.wParam); break; }
                 if (md.ended) { if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg); break; }
@@ -680,13 +682,16 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
             if (!md.gone) {
                 RX_DLG *d2 = (RX_DLG *)GetPropA(dlg, g_prop);
                 if (d2) d2->modal = NULL;
+                if (rexsh_front_left(dlg)) md.front = 1;
                 DestroyWindow(dlg);
+                if (md.front) rexsh_front_gone();
             }
         }
         d = NULL;                             /* (freed with the window, or below when it never came to life) */
     }
     else if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
     else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0));
+    if (!modal && r) rexsh_front_new((HWND)r);
     rexsh_trace(((modal && r == -1) || (!modal && !r)) ? "dialog not created" : "dialog", isex25(tmpl) ? "extended template" : "classic template",
                 (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));
     { RX_DLG *pend = (RX_DLG *)TlsGetValue(g_tls); if (pend && (pend == d || !d)) { TlsSetValue(g_tls, NULL); free25(pend); } }   /* the dialog never came to life */
@@ -722,6 +727,7 @@ REXAPI BOOL WINAPI rex_EndDialog(HWND h, INT_PTR result)
     if (!d || !d->modal) return EndDialog(h, result);
     d->modal->result = result;
     d->modal->ended = 1;
+    d->modal->front = rexsh_front_left(h);
     if (d->modal->reenable) { d->modal->reenable = 0; EnableWindow(d->modal->owner, TRUE); }
     SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (d->modal->owner && GetActiveWindow() == h) SetActiveWindow(d->modal->owner);
@@ -871,8 +877,8 @@ int rexsh_res_override(const char *name)
     /* before Windows XP: the dialog functions, for the common-control
      * classes a template names (cc25; Mozilla's 7-Zip installer stub on
      * NT 3.51 - its progress dialog was never created, both of its threads
-     * then waited for ever) */
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
+     * then waited for ever); XP and 2003: for the font of a template */
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5)
         for (i = 0; i < 8; i++) if (!rexl_ncmp(name, g_names25[i])) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     for (i = 0; i < (int)(sizeof g_names25 / sizeof g_names25[0]); i++) if (!rexl_ncmp(name, g_names25[i])) return 1;

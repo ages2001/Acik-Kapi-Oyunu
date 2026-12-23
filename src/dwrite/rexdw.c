@@ -227,7 +227,7 @@ static const struct { const char *name; void *fn; } rexdw_ft[] = {
     F(FT_MulDiv), T(New_Memory_Face), T(New_Size), F(FT_Outline_Copy),
     F(FT_Outline_Decompose), F(FT_Outline_Done), F(FT_Outline_EmboldenXY),
     T(Outline_Get_Bitmap), F(FT_Outline_New), F(FT_Outline_Transform),
-    F(FT_Outline_Translate), T(Set_Pixel_Sizes),
+    F(FT_Outline_Translate), F(FT_Set_Char_Size), T(Set_Pixel_Sizes),
 #undef F
 #undef T
 };

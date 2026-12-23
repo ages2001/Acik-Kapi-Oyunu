@@ -28,6 +28,7 @@
 #include "rex.h"
 #include "shimhost.h"
 
+BOOL rexsh_mii_put(FARPROC fn, HMENU h, UINT item, BOOL bypos, const void *m, int wide, int insert);           /* shimapi332.c */
 #define RX_MFT_RIGHTJUSTIFY 0x4000
 #define RX_MIIM_STRING 0x40
 #define RX_MIIM_FTYPE  0x100
@@ -212,11 +213,19 @@ static int isbar88(HMENU h)
 }
 /* ModifyMenu destroys the submenu of the item it changes, on NT 3.x also
  * when the item keeps it (measured, shimapi150.c); later systems leave it
- * then - programs write new texts into their menu bars that way */
-static int keepsub88(HMENU h, UINT *p, UINT f, UINT_PTR id)
+ * then - programs write new texts into their menu bars that way.  It stays
+ * there as well when the item is made a string and no word is said of the
+ * submenu (measured on NT 4.0, probe MNUSUB; CrystalDiskInfo translates its
+ * bar like this and then asks for the submenus) */
+static int keepsub88(HMENU h, UINT *p, UINT *pf, UINT_PTR *pid)
 {
-    int i, n;
-    if (!nt3x88() || !(f & MF_POPUP) || !id) return 0;
+    int i, n; UINT f = *pf; UINT_PTR id = *pid; HMENU s;
+    if (!nt3x88()) return 0;
+    if (!(f & MF_POPUP)) {
+        if (!(f & MF_BYPOSITION) || (f & MF_SEPARATOR) || (s = GetSubMenu(h, (int)*p)) == NULL) return 0;
+        *pf = f |= MF_POPUP; *pid = id = (UINT_PTR)s;
+    }
+    if (!id) return 0;
     if (f & MF_BYPOSITION) i = (int)*p;
     else { n = GetMenuItemCount(h); for (i = 0; i < n && GetSubMenu(h, i) != (HMENU)id; i++) ; if (i == n) return 0; }
     if (GetSubMenu(h, i) != (HMENU)id) return 0;
@@ -243,7 +252,7 @@ REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWS
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     changed88(h, p, f, id, s);
-    if (keepsub88(h, &p, f, id)) return InsertMenuW(h, p, f | MF_BYPOSITION, id, s);
+    if (keepsub88(h, &p, &f, &id)) return InsertMenuW(h, p, f | MF_BYPOSITION, id, s);
     return ModifyMenuW(h, p, f, id, s);
 }
 REXAPI BOOL WINAPI rex88_ModifyMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCSTR s)
@@ -253,7 +262,7 @@ REXAPI BOOL WINAPI rex88_ModifyMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCST
     if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     changed88(h, p, f, id, s);
-    if (keepsub88(h, &p, f, id)) return InsertMenuA(h, p, f | MF_BYPOSITION, id, s);
+    if (keepsub88(h, &p, &f, &id)) return InsertMenuA(h, p, f | MF_BYPOSITION, id, s);
     return ModifyMenuA(h, p, f, id, s);
 }
 
@@ -353,7 +362,7 @@ REXAPI BOOL WINAPI rex88_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, const R
     RX88_MII c, k; WCHAR b[256];
     if (!f) return rex88_InsertMenuItemW(h, item, bypos, towide88(m, &c, b, 256));
     if (note88(h, item, bypos, m, &k, 0, 0)) m = &k;
-    return f(h, item, bypos, mii88(m, &c, b, 256, 0));
+    return rexsh_mii_put((FARPROC)f, h, item, bypos, mii88(m, &c, b, 256, 0), 0, 1);
 }
 REXAPI BOOL WINAPI rex88_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, const RX88_MII *m)
 {
@@ -362,7 +371,7 @@ REXAPI BOOL WINAPI rex88_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, const 
     RX88_MII c, n; WCHAR b[256];
     if (!f) return rex88_SetMenuItemInfoW(h, item, bypos, towide88(m, &c, b, 256));
     if (note88(h, item, bypos, m, &n, 0, 1)) m = &n;
-    return f(h, item, bypos, mii88(m, &c, b, 256, 0));
+    return rexsh_mii_put((FARPROC)f, h, item, bypos, mii88(m, &c, b, 256, 0), 0, 0);
 }
 
 static void cpyn88(WCHAR *d, const WCHAR *s, int n) { int i; for (i = 0; i < n - 1 && s[i]; i++) d[i] = s[i]; d[i] = 0; }

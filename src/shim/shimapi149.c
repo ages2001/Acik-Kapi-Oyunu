@@ -45,16 +45,20 @@ static int there149(const WCHAR *f)                              /* a font of th
  * name it does not know, whatever the weight: Rufus (Segoe UI), WinRAR
  * (MS Shell Dlg 2) and BOOTICE looked shouted.  There every name without a
  * font is given one of its kind: MS Sans Serif in the sizes it has, else
- * Arial, for everything that is neither fixed nor serif. */
+ * Arial, for everything that is neither fixed nor serif.
+ *
+ * Windows 2000 does the same with "Segoe UI Symbol" (seen: Rufus, bold and a
+ * quarter too wide).  It and XP have Tahoma, which is what Segoe UI took the
+ * place of: the Segoe UI names are Tahoma there, other unknown ones Arial. */
 int rexsh_face(WCHAR *f, int h, int w, int pf, int cs)
 {
     static WCHAR last[16][LF_FACESIZE]; static signed char kind[16]; static DWORD at[16]; static int next; static int cons = -1;      /* the names met last: 0 leave, 1 fixed, 2 serif, 3 another one */
     int i, k = 0, nt = nt149(); DWORD now;
-    if (!f[0] || !nt || nt > 4 || (cs == SYMBOL_CHARSET && nt == 4)) return 0;
+    if (!f[0] || !nt || nt > 5 || (cs == SYMBOL_CHARSET && nt >= 4)) return 0;
     now = GetTickCount();
     for (i = 0; i < 16; i++) if (last[i][0] && !lstrcmpiW(last[i], f)) { k = kind[i]; if (nt == 3 || now - at[i] < 2000) goto have; break; }      /* (a program may bring its fonts at any time) */
     if (i == 16) { i = next; next = (next + 1) & 15; }
-    k = nt == 4 ? 3 : 0;
+    k = nt >= 4 ? 3 : 0;
     { int j; for (j = 0; FIXED149[j]; j++) if (!lstrcmpiW(f, FIXED149[j])) k = 1; for (j = 0; SERIF149[j]; j++) if (!lstrcmpiW(f, SERIF149[j])) k = 2; }
     if (k && there149(f)) k = 0;
     lstrcpyW(last[i], f); kind[i] = (signed char)k; at[i] = now;
@@ -62,10 +66,15 @@ have:
     if (!k) return 0;
     if (k == 3) { if ((pf & 3) == FIXED_PITCH || (pf & 0xF0) == FF_MODERN) k = 1; else if ((pf & 0xF0) == FF_ROMAN) k = 2; }
     if (k == 1) {
-        if (cons < 0) cons = nt == 4 && there149(L"Lucida Console");
+        if (cons < 0) cons = nt >= 4 && there149(L"Lucida Console");
         lstrcpyW(f, cons ? L"Lucida Console" : L"Courier New");
     } else if (k == 2) lstrcpyW(f, L"Times New Roman");
-    else {
+    else if (nt == 5) {
+        static const WCHAR sg[] = L"segoe ui"; static int tah = -1;
+        for (i = 0; sg[i] && (f[i] >= 'A' && f[i] <= 'Z' ? f[i] + 32 : f[i]) == sg[i]; i++) ;
+        if (tah < 0) tah = there149(L"Tahoma");
+        lstrcpyW(f, !sg[i] && tah ? L"Tahoma" : L"Arial");
+    } else {
         static const BYTE em[6] = { 11, 13, 16, 19, 24, 32 }, cell[6] = { 13, 16, 20, 24, 29, 37 };                 /* MS Sans Serif 8 to 24 at 96 dots an inch */
         int fit = !h;
         for (i = 0; i < 6 && !fit; i++) { int d = h < 0 ? -h - em[i] : h - cell[i]; if (d >= -1 && d <= 1) fit = 1; }

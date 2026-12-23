@@ -89,9 +89,14 @@ static int size324(HANDLE h, GEO324 *g, LARGE_INTEGER *s)
     if (!old324(h, O_GEO, NULL, 0, g, sizeof *g, &got) || got < sizeof *g) return 0;
     s->QuadPart = g->cyl.QuadPart * (LONGLONG)g->heads * (LONGLONG)g->secs * (LONGLONG)g->bps;
     if (!whole324(h) && rexsh_devname(h, n, &kind, &num, &part)) { wsprintfA(nm, "\\\\.\\PhysicalDrive%lu", num); d = CreateFileA(nm, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (d != INVALID_HANDLE_VALUE) w = d; else d = NULL; }
+    if (LOBYTE(LOWORD(GetVersion())) >= 5) {                                       /* Windows 2000: the "partition" that is the whole disk has its size (a USB stick there has no SCSI address) */
+        PI324 wp; memset(&wp, 0, sizeof wp);
+        if (old324(w, O_PART, NULL, 0, &wp, sizeof wp, &got) && got >= 28 && !wp.start.QuadPart && wp.len.QuadPart > s->QuadPart) s->QuadPart = wp.len.QuadPart;
+    }
     {   /* a SCSI disk's own word: READ CAPACITY (needs a handle that may write) */
         BYTE q[80 + 8]; HANDLE x; WCHAR nw[300]; BYTE ad[8];
-        if ((DeviceIoControl)(w, 0x00041018UL, NULL, 0, ad, 8, &got, NULL) && rexsh_devname(w, nw, &kind, &num, &part) && (x = rexsh_reopen(nw, GENERIC_READ | GENERIC_WRITE)) != NULL) {
+        memset(ad, 0, 8);
+        if (((DeviceIoControl)(w, 0x00041018UL, NULL, 0, ad, 8, &got, NULL) || LOBYTE(LOWORD(GetVersion())) >= 5) && rexsh_devname(w, nw, &kind, &num, &part) && (x = rexsh_reopen(nw, GENERIC_READ | GENERIC_WRITE)) != NULL) {
             memset(q, 0, sizeof q); *(WORD *)q = 44; q[3] = ad[5]; q[4] = ad[6]; q[5] = ad[7]; q[6] = 10; q[7] = 24; q[8] = 1; *(DWORD *)(q + 12) = 8; *(DWORD *)(q + 16) = 10; *(DWORD *)(q + 20) = 80; *(DWORD *)(q + 24) = 48; q[28] = 0x25;
             if ((DeviceIoControl)(x, 0x0004D004UL, q, sizeof q, q, sizeof q, &got, NULL) && !q[2] && *(DWORD *)(q + 12) == 8) {
                 DWORD last = (DWORD)q[80] << 24 | (DWORD)q[81] << 16 | (DWORD)q[82] << 8 | q[83], bs = (DWORD)q[84] << 24 | (DWORD)q[85] << 16 | (DWORD)q[86] << 8 | q[87];

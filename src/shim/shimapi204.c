@@ -502,16 +502,11 @@ REXAPI HRESULT WINAPI rex_RoSetErrorReportingFlags(UINT f) { if (f & ~7U) return
 REXAPI BOOL WINAPI rex_IsErrorPropagationEnabled(void) { return (g_eflags & 4) != 0; }
 
 /* ---- apartments --------------------------------------------------------------------------- */
-static HRESULT coinit204(DWORD m)
-{
-    typedef HRESULT (WINAPI *P)(LPVOID, DWORD); P f = (P)sys204("OLE32.DLL", "CoInitializeEx");
-    return f ? f(NULL, m) : rex_CoInitializeEx(NULL, m);
-}
-static void couninit204(void)
-{
-    typedef void (WINAPI *P)(void); P f = sys204("OLE32.DLL", "CoInitializeEx") ? (P)sys204("OLE32.DLL", "CoUninitialize") : NULL;
-    if (f) f(); else rex_CoUninitialize();
-}
+/* one way for all: shimapi11.c finds the program's OLE32 and keeps what later
+ * systems keep of a thread's apartment (Chrome's thread pool is initialised
+ * with RoInitialize and looks for it in the thread block) */
+static HRESULT coinit204(DWORD m) { return rex_CoInitializeEx(NULL, m); }
+static void couninit204(void) { rex_CoUninitialize(); }
 static int g_mta204;                                     /* there was a multithreaded apartment: threads without one of their own belong to it */
 REXAPI HRESULT WINAPI rex_RoInitialize(int type)
 {

@@ -118,6 +118,20 @@ static void signer(FILE *out, const char *file)
         r = wv(NULL, &v2, wd); e = GetLastError();
         fprintf(out, "WinVerifyTrust: 0x%08lx (last error 0x%08lx, %lu ms)   0 trusted, 800b0100 no signature, 80096010 changed, 800b0109 root not trusted\n",
                 (unsigned long)r, (unsigned long)e, (unsigned long)(GetTickCount() - t0));
+        {   /* the same with its details: who signed, by the record the check leaves; then the record is closed */
+            typedef void *(WINAPI *PD)(HANDLE); typedef void *(WINAPI *GS)(void *, DWORD, BOOL, DWORD); typedef void *(WINAPI *GC)(void *, DWORD); typedef BOOL (WINAPI *FC)(void *); typedef void *(WINAPI *DC)(void *);
+            HMODULE w = GetModuleHandleA("WINTRUST.DLL"), k = GetModuleHandleA("CRYPT32.DLL"); char name[200]; void *pd, *sg, **pc; int i;
+            PD fpd = (PD)GetProcAddress(w, "WTHelperProvDataFromStateData"); GS fgs = (GS)GetProcAddress(w, "WTHelperGetProvSignerFromChain"); GC fgc = (GC)GetProcAddress(w, "WTHelperGetProvCertFromChain");
+            FC ffc = (FC)GetProcAddress(k, "CertFreeCertificateContext"); DC fdc = (DC)GetProcAddress(k, "CertDuplicateCertificateContext");
+            wd[7] = 1; wd[8] = 0; r = wv(NULL, &v2, wd); fprintf(out, "  with details: 0x%08lx, record %s", (unsigned long)r, wd[8] ? "there" : "none");
+            pd = fpd && wd[8] ? fpd((HANDLE)(ULONG_PTR)wd[8]) : NULL; sg = fgs && pd ? fgs(pd, 0, FALSE, 0) : NULL;
+            for (i = 0; fgc && sg && i < 6 && (pc = (void **)fgc(sg, i)) != NULL; i++) {
+                name[0] = 0; if (pc[1] && ns) ns(pc[1], 5 /* CERT_NAME_FRIENDLY_DISPLAY_TYPE */, 0, NULL, name, sizeof name);
+                if (pc[1] && fdc && ffc) ffc(fdc(pc[1]));
+                fprintf(out, "%s %s", i ? " <-" : ", signed by", name[0] ? name : "?");
+            }
+            wd[7] = 2; r = wv(NULL, &v2, wd); fprintf(out, "; closed: 0x%08lx, record %s\n", (unsigned long)r, wd[8] ? "there" : "none");
+        }
     }
 }
 
