@@ -10,7 +10,9 @@
 # origin: REX ---------------------------------------------------------------
 RexShimVersion                           rex_ShimVersion
 RexFlsThreadEnd                          rex_FlsThreadEnd
+RexThreadWrap                            rex_ThreadWrap
 RexCName                                 rex_CName
+RexPngBGRA                               rex_PngBGRA
 # origin: kernel32 ----------------------------------------------------------
 InitializeCriticalSectionAndSpinCount    rex_InitializeCriticalSectionAndSpinCount
 TryEnterCriticalSection                  rex_TryEnterCriticalSection

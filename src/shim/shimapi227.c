@@ -116,6 +116,15 @@ static LDRE227 *entry227(HMODULE m)
     return NULL;
 }
 #endif
+/* another entry point for a loaded DLL, in the loader's list only (shimapi208.c); what it was */
+PVOID rexsh_entry_instead(HMODULE m, PVOID fn)
+{
+#if !defined(_WIN64)
+    LDRE227 *d = m ? entry227(m) : NULL; PVOID was; if (!d || !d->entry) return NULL; was = d->entry; d->entry = fn; return was;
+#else
+    (void)m; (void)fn; return NULL;
+#endif
+}
 /* one more reference, or (pin) as many as nobody gives back */
 static BOOL hold227(HMODULE m, BOOL pin)
 {

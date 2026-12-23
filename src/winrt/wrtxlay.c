@@ -198,10 +198,18 @@ static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *
 
 /* ---- pictures -------------------------------------------------------------------------------- */
 /* a file by way of the Windows Imaging Component (the system's or ReactOS's): 32-bit pixels, blue green red alpha */
+static BYTE *png(const WCHAR *file, int *w, int *h)
+{
+    typedef BYTE *(WINAPI *P)(const BYTE *, DWORD, int *, int *); P f = (P)wrt_shim("RexPngBGRA"); HANDLE t; DWORD n, got = 0; BYTE *d, *p, *b = NULL; char a[MAX_PATH]; HS s = hs_new(file, -1); hs_to_a(s, a, sizeof a); hs_del(s);
+    if (!f || (t = wrt_open(a)) == INVALID_HANDLE_VALUE) return NULL; n = GetFileSize(t, NULL);
+    if (n > 40 && n < 0x2000000UL && (d = (BYTE *)wrt_alloc(n)) != NULL) { if (ReadFile(t, d, n, &got, NULL) && got == n && !memcmp(d + 1, "PNG\r\n", 5) && (p = f(d, n, w, h)) != NULL) { if ((b = (BYTE *)wrt_alloc((DWORD)*w * *h * 4)) != NULL) memcpy(b, p, (DWORD)*w * *h * 4); HeapFree(GetProcessHeap(), 0, p); } wrt_free(d); }
+    CloseHandle(t); return b;
+}
 static BYTE *decode(const WCHAR *file, int *w, int *h)
 {
     static const GUID CF = { 0xCACAF262, 0x9370, 0x4615, { 0xA1, 0x3B, 0x9F, 0x55, 0x39, 0xDA, 0x4C, 0x0A } }, IF = { 0xEC5EC8A9, 0xC395, 0x4314, { 0x9C, 0x77, 0x54, 0xD7, 0xA9, 0x35, 0xFF, 0x70 } }, BGRA = { 0x6FDDC324, 0x4E03, 0x4BFE, { 0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, 0x0F } };
     typedef HRESULT (WINAPI *P)(const GUID *, void *, DWORD, const GUID *, void **); P mk = (P)wrt_shim("CoCreateInstance"); void *f = NULL, *d = NULL, *r = NULL, *c = NULL; BYTE *b = NULL; HMODULE ole; HRESULT hr;
+    if ((b = png(file, w, h)) != NULL) return b;             /* (REX's own way: no other library has to be there for it) */
     if (!mk && (ole = LoadLibraryA("OLE32.DLL")) != NULL) mk = (P)GetProcAddress(ole, "CoCreateInstance");
     if (!mk || FAILED(hr = mk(&CF, NULL, 1, &IF, &f))) { wrt_once("no Windows Imaging Component:", "pictures are left out"); return NULL; }
 #define M(p, n, t) ((HRESULT (WINAPI *) t)VT(p)[n])

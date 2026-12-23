@@ -26,11 +26,12 @@ void vx_start(WO *o, HS name, WO *an)                        /* the animation ma
 {
     char b[100]; WO *s = an->c ? wo_new(NM(an->c->name)) : NULL; WP *p; if (!s) return;
     for (p = an->p; p; p = p->next) if (strcmp(p->key, "*weak")) wrt_put(s, p->key, p->code, p->size > 16 ? p->v.p : (void *)&p->v, p->size);
+    { char n[80]; hs_to_a(name, n, sizeof n); if ((p = wrt_prop(o, n)) != NULL && p->size <= 16) wrt_put(s, "*was", p->code, &p->v, p->size); }        /* (as it stood: what is led by a controller has not arrived at its end) */
     wrt_put_i(o, "*anc", 1); wrt_put_own(o, akey(name, b), s);
 }
 void vx_stop(WO *o, HS name) { char b[100]; const char *k = akey(name, b); if (wrt_get_o(o, k)) wrt_put_o(o, k, NULL); }
 void *vx_ctl(WO *o, HS name)                                 /* the AnimationController of a running animation; no reference */
-{ char b[100]; WO *an = wo_of(wrt_get_o(o, akey(name, b))); if (!an) return NULL; if (!wrt_get_o(an, "*ctl")) wrt_put_own(an, "*ctl", wo_new(WUV "AnimationController")); return wrt_get_o(an, "*ctl"); }
+{ char b[100], n[80]; WP *p; WO *an = wo_of(wrt_get_o(o, akey(name, b))); if (!an) return NULL; if ((p = wrt_prop(an, "*was")) != NULL) { hs_to_a(name, n, sizeof n); wrt_put(o, xa_key(NULL, n), p->code, &p->v, p->size); } if (!wrt_get_o(an, "*ctl")) wrt_put_own(an, "*ctl", wo_new(WUV "AnimationController")); return wrt_get_o(an, "*ctl"); }
 
 /* ---- expressions ----------------------------------------------------------------------------------- */
 typedef struct { int n; float v[6]; } EV;                    /* 1 a number (or yes / no), 2 .. 4 a vector or colour (a, r, g, b), 6 a Matrix3x2; 0 nothing */
@@ -109,7 +110,7 @@ static float ease(WO *f, float u)                            /* how far on betwe
 }
 static int sample(WO *an, float t, float *v)                 /* the value between two key frames */
 {
-    int n = wrt_get_i(an, "*kn", 0), i, k = 0; char b[20]; float a[5], c[5]; WP *p; int have = 0; for (i = 0; i < n; i++) { wsprintfA(b, "*kf.%d", i); if ((p = wrt_prop(an, b)) == NULL) break; memcpy(c, p->size > 16 ? p->v.p : (void *)&p->v, p->size); k = p->size / 4 - 1; if (c[0] >= t) { if (have && c[0] > a[0] && t < c[0]) { float u; int j; wsprintfA(b, "*ke.%d", i); u = ease(wo_of(wrt_get_o(an, b)), (t - a[0]) / (c[0] - a[0])); for (j = 1; j <= k; j++) c[j] = a[j] + (c[j] - a[j]) * u; } memcpy(v, c + 1, k * 4); return k; } memcpy(a, c, sizeof a); have = 1; }
+    int n = wrt_get_i(an, "*kn", 0), i, k = 0, yes = wo_is(an, WUV "BooleanKeyFrameAnimation"); char b[20]; float a[5], c[5]; WP *p; int have = 0; for (i = 0; i < n; i++) { wsprintfA(b, "*kf.%d", i); if ((p = wrt_prop(an, b)) == NULL) break; memcpy(c, p->size > 16 ? p->v.p : (void *)&p->v, p->size); k = p->size / 4 - 1; if (yes && c[0] > t) { if (have) v[0] = a[1]; return have; } if (c[0] >= t) { if (have && c[0] > a[0] && t < c[0]) { float u; int j; wsprintfA(b, "*ke.%d", i); u = ease(wo_of(wrt_get_o(an, b)), (t - a[0]) / (c[0] - a[0])); for (j = 1; j <= k; j++) c[j] = a[j] + (c[j] - a[j]) * u; } memcpy(v, c + 1, k * 4); return k; } memcpy(a, c, sizeof a); have = 1; }
     if (have) memcpy(v, a + 1, k * 4); return have ? k : 0;
 }
 static int plain(WP *p, const char *name, float *v)
@@ -200,7 +201,7 @@ static void shape(HDC dc, WO *s, const float *up, COLORREF under, float op, int 
 }
 static void visual(HDC dc, WO *v, const float *up, COLORREF under, float op, int depth)
 {
-    float m[6], z[2]; WO *b, *l; DWORD i, c; if (!v || depth > 20 || !wrt_get_i(v, "IsVisible", 1)) return; op *= num(v, "Opacity", 1); if (op < 0.02f) return; memcpy(m, up, 24); vec(v, "Size", z, 2, 0); local(v, z, m);
+    float m[6], z[2]; WO *b, *l; DWORD i, c; if (!v || depth > 20 || num(v, "IsVisible", 1) == 0) return; op *= num(v, "Opacity", 1); if (op < 0.02f) return; memcpy(m, up, 24); vec(v, "Size", z, 2, 0); local(v, z, m);
     if ((b = wo_of(wrt_get_o(v, "Brush"))) != NULL && colour(b, op, &c)) { GEO g; HBRUSH h = CreateSolidBrush(on(c, under)); memset(&g, 0, sizeof g); if (h) { xg_add(&g, 0, 0, 0); xg_add(&g, z[0], 0, 1); xg_add(&g, z[0], z[1], 1); xg_add(&g, 0, z[1], 9); xg_draw(dc, &g, m, h, NULL, 0); DeleteObject(h); xg_free(&g); if (c >> 24 == 255) under = on(c, under); } }
     if ((l = wo_of(wrt_get_o(v, "Shapes"))) != NULL && wv_n(l)) {
         WO *w = wo_of(wrt_get_o(v, "ViewBox")); float s[6]; int saved = SaveDC(dc); memcpy(s, m, 24);
