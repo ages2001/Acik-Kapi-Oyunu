@@ -184,6 +184,7 @@ int rexsh_static_super(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     return 0;
 }
 
+void rexsh_static_pic(HWND h);                                                  /* shimapi74.c */
 /* name: the resource a template or CreateWindow names (a string or an ordinal), NULL when there is none */
 int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
 {
@@ -203,7 +204,8 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
         if (((ULONG_PTR)name >> 16) == 0 || *(const char *)name)
             b = wide ? rex_LoadImageW(hi, (LPCWSTR)name, IMAGE_BITMAP, 0, 0, 0) : rex_LoadImageA(hi, (LPCSTR)name, IMAGE_BITMAP, 0, 0, 0);
         if (b) { m = 0x0172 /* STM_SETIMAGE */; w = IMAGE_BITMAP; l = (LPARAM)b; rexsh_static_image(h, &m, &w, &l); SendMessageA(h, m, w, l); }
-    } else if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
+    } else if (t == 0x0E || t == 0x0F) rexsh_static_pic(h);
+    else if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
         /* an SS_OWNERDRAW static: USER32 did not keep the text it was created with */
         if (rex_RexTabFix(h) && t == 0x0D && ((ULONG_PTR)name >> 16)) { if (wide) SetWindowTextW(h, (LPCWSTR)name); else SetWindowTextA(h, (LPCSTR)name); }
     }
@@ -272,7 +274,7 @@ int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl)
         else { static const char sn[] = "static"; for (k = 0; sn[k] && (cl[k] | 0x20) == sn[k]; k++) ; is = !sn[k] && !cl[k]; }
         if (is) {
             DWORD t = st & 0x1F;
-            if (((t == 3 || t == 0x0E) && *ti) || (t == 3 && rexsh_icon_table()) || t == 0x0D || (t >= 0x10 && t <= 0x12) || (st & SS_NOTIFY) ||
+            if (((t == 3 || t == 0x0E) && *ti) || ((t == 0x0E || t == 0x0F) && rexsh_cc6()) || (t == 3 && rexsh_icon_table()) || t == 0x0D || (t >= 0x10 && t <= 0x12) || (st & SS_NOTIFY) ||
                 ((t <= 2 || t == 0x0C) && (st & (S143_CENTER | S143_ELL | S143_EDIT)))) {
                 any = 1;
                 if (!h) return 1;

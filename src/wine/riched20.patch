@@ -5,6 +5,8 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
   ("available at  under the MIT license": the licence page of Visual Studio Code's set-up).
 * style.c: an empty font name is the default font, Arial (WordPad's box of fonts was empty).
 * txthost.c: EM_SETMARGINS.  A program that measures its text itself makes the control exactly as wide.
+* editor.c, paint.c: a control without the focus that hides its selection leaves its text where it is; the caret comes into
+  view with the focus (the licence of Visual C# 2008 was shown from its end).
 * richole.c: the type library of the Text Object Model comes from the DLL when nobody registered it.
 
 --- a/editor.c
@@ -21,7 +23,39 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
        if (!parser.editor->bEmulateVersion10) /* v4.1 */
        {
          RTFSetDestinationCallback(&parser, rtfNoNestTables, RTFSkipGroup);
-@@ -3602,8 +3607,14 @@
+@@ -2148,7 +2153,7 @@
+ 
+     if (!editor->bHideSelection) ME_InvalidateSelection( editor );
+     end = set_selection_cursors( editor, to, from );
+-    editor_ensure_visible( editor, &editor->pCursors[0] );
++    caret_into_view( editor );
+     if (!editor->bHideSelection) ME_InvalidateSelection( editor );
+     update_caret( editor );
+     ME_Repaint( editor );
+@@ -3288,7 +3293,12 @@
+ /* Messages specific to Richedit controls */
+ 
+   case EM_STREAMIN:
+-   return ME_StreamIn(editor, wParam, (EDITSTREAM*)lParam, TRUE);
++  {
++    BOOL later = editor->caret_on_focus;      /* RetroExtender: not changed by it, caret_into_view() */
++    LRESULT ret = ME_StreamIn(editor, wParam, (EDITSTREAM*)lParam, TRUE);
++    editor->caret_on_focus = later;
++    return ret;
++  }
+   case EM_STREAMOUT:
+    return ME_StreamOut(editor, wParam, (EDITSTREAM *)lParam);
+   case EM_EMPTYUNDOBUFFER:
+@@ -3582,7 +3592,7 @@
+     return len;
+   }
+   case EM_SCROLLCARET:
+-    editor_ensure_visible( editor, &editor->pCursors[0] );
++    caret_into_view( editor );
+     return 0;
+   case WM_SETFONT:
+   {
+@@ -3602,8 +3612,14 @@
      ITextHost_TxReleaseDC(editor->texthost, hDC);
      if (editor->mode & TM_RICHTEXT) {
        ME_Cursor start;
@@ -36,6 +70,61 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      }
      ME_SetDefaultCharFormat(editor, &fmt);
  
+@@ -3942,6 +3958,7 @@
+     break;
+   case WM_SETFOCUS:
+     editor->bHaveFocus = TRUE;
++    if (editor->caret_on_focus) caret_into_view( editor );
+     create_caret(editor);
+     update_caret(editor);
+     ITextHost_TxNotify( editor->texthost, EN_SETFOCUS, NULL );
+--- a/editor.h
++++ b/editor.h
+@@ -241,6 +241,7 @@
+ void ME_Repaint(ME_TextEditor *editor);
+ void ME_RewrapRepaint(ME_TextEditor *editor);
+ void ME_UpdateRepaint(ME_TextEditor *editor, BOOL update_now);
++void caret_into_view( ME_TextEditor *editor );
+ void editor_ensure_visible( ME_TextEditor *editor, ME_Cursor *cursor );
+ void ME_InvalidateSelection(ME_TextEditor *editor);
+ BOOL ME_SetZoom(ME_TextEditor *editor, int numerator, int denominator);
+--- a/editstr.h
++++ b/editstr.h
+@@ -428,6 +428,7 @@
+   BOOL AutoURLDetect_bEnable;
+   WCHAR password_char;
+   BOOL bHaveFocus;
++  BOOL caret_on_focus; /* RetroExtender: the caret comes into view with the focus */
+   DWORD freeze_count;
+   /*for IME */
+   int imeStartIndex;
+--- a/paint.c
++++ b/paint.c
+@@ -139,7 +139,7 @@
+     ME_UpdateScrollBar(editor);
+ 
+   /* Ensure that the cursor is visible */
+-  editor_ensure_visible( editor, &editor->pCursors[0] );
++  caret_into_view( editor );
+ 
+   update_caret( editor );
+ 
+@@ -1207,6 +1207,15 @@
+   }
+ }
+ 
++/* RetroExtender: a control that hides its selection without the focus does not
++   move its text to the caret then, not for EM_SCROLLCARET either; it does so when
++   it gets the focus (measured with Windows XP's own, src/test/rstest.c). */
++void caret_into_view( ME_TextEditor *editor )
++{
++  editor->caret_on_focus = !editor->bHaveFocus && (editor->props & TXTBIT_HIDESELECTION);
++  if (!editor->caret_on_focus) editor_ensure_visible( editor, &editor->pCursors[0] );
++}
++
+ void editor_ensure_visible( ME_TextEditor *editor, ME_Cursor *cursor )
+ {
+   ME_Run *run = cursor->run;
 --- a/richole.c
 +++ b/richole.c
 @@ -81,6 +81,12 @@

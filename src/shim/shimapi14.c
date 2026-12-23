@@ -573,6 +573,17 @@ REXAPI BOOL WINAPI rex_GetICMProfileW(HDC dc, LPDWORD n, LPWSTR out)
  * calls go to it - to its export of the same name, else to wglXxx (the names
  * Microsoft's and Mesa's OPENGL32 use); without one they fail and the caller
  * takes its non-OpenGL path. */
+FARPROC rexsh_glpf(const char *name);
+/* GDI32's own; on Windows NT 3.1 never: a GDI32 that has the five there was
+ * given them by a display driver (WINVBE 1.3) and forwards them to "OPENGL32",
+ * which is the one beside the program when there is one - no program with
+ * RetroExtender's OPENGL32.DLL started any more (rexfix.h has the imports) */
+FARPROC rexsh_gdipf(const char *name)
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50) return NULL;
+    return host14("GDI32.DLL", name);
+}
 FARPROC rexsh_glpf(const char *name)
 {
     static HMODULE gl; static int tried;
@@ -586,7 +597,7 @@ FARPROC rexsh_glpf(const char *name)
 REXAPI int WINAPI rex_ChoosePixelFormat(HDC dc, const void *pfd)
 {
     typedef int (WINAPI *P)(HDC, const void *);
-    P h = (P)G14("ChoosePixelFormat");
+    P h = (P)rexsh_gdipf("ChoosePixelFormat");
     if (!h) h = (P)rexsh_glpf("ChoosePixelFormat");
     if (h) return h(dc, pfd);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -595,7 +606,7 @@ REXAPI int WINAPI rex_ChoosePixelFormat(HDC dc, const void *pfd)
 REXAPI BOOL WINAPI rex_SetPixelFormat(HDC dc, int f, const void *pfd)
 {
     typedef BOOL (WINAPI *P)(HDC, int, const void *);
-    P h = (P)G14("SetPixelFormat");
+    P h = (P)rexsh_gdipf("SetPixelFormat");
     if (!h) h = (P)rexsh_glpf("SetPixelFormat");
     if (h) return h(dc, f, pfd);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
@@ -604,7 +615,7 @@ REXAPI BOOL WINAPI rex_SetPixelFormat(HDC dc, int f, const void *pfd)
 REXAPI BOOL WINAPI rex_SwapBuffers(HDC dc)
 {
     typedef BOOL (WINAPI *P)(HDC);
-    P h = (P)G14("SwapBuffers");
+    P h = (P)rexsh_gdipf("SwapBuffers");
     if (!h) h = (P)rexsh_glpf("SwapBuffers");
     if (h) return h(dc);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);

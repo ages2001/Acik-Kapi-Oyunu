@@ -1075,7 +1075,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 245: disks and drives as devices on the systems based on DOS */
     "SetFilePointer",
     /* batch 197: a performance counter that never goes back */
-    "QueryPerformanceCounter",
+    "QueryPerformanceCounter", "ExitThread",
     /* batch 263: DBGHELP: names from the export tables, the frames of the stack, its version */
     "ImagehlpApiVersion", "ImagehlpApiVersionEx", "SymSetOptions", "SymGetOptions", "SymInitialize", "SymInitializeW", "SymCleanup", "SymRefreshModuleList", "SymSetSearchPath", "SymSetSearchPathW", "SymGetSearchPath", "SymGetSearchPathW", "SymGetSymFromAddr64", "SymGetSymFromAddr", "SymFromAddrW", "SymGetModuleBase64", "SymGetModuleBase", "SymGetModuleInfo64", "SymGetModuleInfoW64", "SymLoadModule64", "SymGetLineFromAddr64", "SymGetLineFromAddr", "SymFunctionTableAccess64", "SymFunctionTableAccess", "StackWalk64",
     /* batch 237: the screen as Windows 7 describes it, stock icons, the newer print dialog */
@@ -1171,6 +1171,10 @@ static const char *const REX_SHIM_APIS[] = {
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra", "RoGetBufferMarshaler",
     /* batch 422: Media Foundation: the source reader, byte streams */
     "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
+    /* batch 366: this computer's name for the network, in Unicode */
+    "GetHostNameW",
+    /* batch 26: the folder for temporary files */
+    "GetTempPathW",
     /* batch 334: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk */
     "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
     /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
@@ -1181,6 +1185,21 @@ static const char *const REX_SHIM_APIS[] = {
     "GetProcessWindowStation", "SetProcessWindowStation", "CloseDesktop", "SwitchDesktop",
     /* batch 244: NTDLL strings of Windows 9x */
     "RtlAnsiStringToUnicodeString", "RtlUnicodeStringToAnsiString",
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    /* batch 407: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them */
+    "SetWindowsHookExA", "SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx",
+    /* batch 367: a thread that waits for a pipe can be called back */
+    "RexSyncCancelUsed",
+    /* batch 194: pipe names as libuv writes them */
+    "CallNamedPipeW",
+    /* batch 369: pseudo consoles (Windows 10) */
+    "CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "ReleasePseudoConsole", "RexPtyOf", "RexPtyRun",
+    /* batch 370: the end of a process on Windows NT 3.x */
+    "ExitProcess",
+    /* batch 423: shimapi423.c */
+    "GetIntegratedDisplaySize",
+    /* batch 424: shimapi424.c */
+    "RoParseTypeName", "RoGetMetaDataFile", "RoResolveNamespace",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

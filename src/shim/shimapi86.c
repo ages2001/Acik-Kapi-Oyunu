@@ -290,3 +290,5 @@ BYTE *rexsh_png_dib(const BYTE *p, DWORD n, DWORD *outsz)
     *outsz = sz;
     return d;
 }
+/* for REXWRT.DLL, which shows the pictures of programs: the pixels (blue, green, red, alpha; top line first), to be freed with HeapFree */
+REXAPI BYTE *WINAPI rex_PngBGRA(const BYTE *p, DWORD n, int *w, int *h) { return p && w && h ? rexsh_png_bgra(p, n, w, h) : NULL; }

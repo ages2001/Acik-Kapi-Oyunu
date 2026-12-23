@@ -44,7 +44,8 @@ def api_list(header, marker):
 
 SHIM_APIS = api_list("include/rexapis.h", "REX_SHIM_APIS[]") + api_list("include/rexbulk.h", "REX_BULK_APIS[]")
 UNI_APIS = api_list("include/rexuniapis.h", "REX_UNI_APIS[]")
-NEED = {"REXSHIM.dll": SHIM_APIS, "REXUNI.dll": UNI_APIS}
+CORE_APIS = api_list("include/rexcorel.h", "REX_CORE_APIS[]")        # without the export no program starts that imports one of them (c0000139)
+NEED = {"REXSHIM.dll": SHIM_APIS, "REXUNI.dll": UNI_APIS, "REXCORE.dll": CORE_APIS}
 
 bad = 0
 for f in REQUIRED + SYSTEM:
@@ -54,7 +55,7 @@ for f in REQUIRED + SYSTEM:
 
 for f in REQUIRED:
     base = os.path.basename(f)
-    if base not in NEED or not os.path.isfile(f):
+    if base not in NEED or not os.path.isfile(f) or (base == "REXCORE.dll" and "x86" not in f):      # (x64: REXCORE puts itself in at run time)
         continue
     have = tiercheck.exports_of(f)
     miss = [n for n in NEED[base] if n not in have]

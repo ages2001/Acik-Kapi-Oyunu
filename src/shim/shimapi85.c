@@ -91,7 +91,8 @@ static void mark85(HWND h, HDC dc, HBRUSH br, int y, int height)
         col = (int)SendMessageA(h, BM_GETCHECK, 0, 0); row = (GetWindowLongA(h, GWL_STYLE) & 0x0F) == BS_RADIOBUTTON || (GetWindowLongA(h, GWL_STYLE) & 0x0F) == BS_AUTORADIOBUTTON;
         if (col == 2) { row = 2; col = 1; }
         if (SendMessageA(h, BM_GETSTATE, 0, 0) & 4) col += 2;
-        if (y < 0) y = height - k;                       /* (BS_BOTTOM) */
+        if (y == -1) y = height - k;                     /* (BS_BOTTOM) */
+        else if (y < 0) y = (height - k) / 2;            /* (the middle) */
         SetRect(&r, 0, 0, box85() + 4, height);
         if (br) FillRect(dc, &r, br); else { HBRUSH f = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); FillRect(dc, &r, f); DeleteObject(f); }
         o = SelectObject(m, b); tc = SetTextColor(dc, RGB(0, 0, 0));
@@ -119,6 +120,7 @@ static void text85(HWND h)
     if (br) FillRect(dc, &tr, br);
     else { HBRUSH b = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); FillRect(dc, &tr, b); DeleteObject(b); SetBkColor(dc, GetSysColor(COLOR_WINDOW)); SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT)); }
     if ((st & 0xC00) == 0x400 || (st & 0xC00) == 0x800) mark85(h, dc, br, (st & 0xC00) == 0x400 ? 0 : -1, rc.bottom);
+    else if (br && (HGDIOBJ)br == GetStockObject(NULL_BRUSH)) mark85(h, dc, br, -2, rc.bottom);      /* the parent has painted its background over the box, too (Visual C# 2008's set-up) */
     SetBkMode(dc, TRANSPARENT);
     if (!IsWindowEnabled(h)) SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));
     if ((st & 0x300) == 0x300) fmt |= DT_CENTER;
@@ -294,6 +296,7 @@ static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
     return r;
 }
 
+int rexsh_ml85(HWND h) { return GetPropA(h, g_old85) != NULL; }
 /* subclass one button when it needs it; 1 when it was */
 static BOOL sub85(HWND h, int pic);
 REXAPI BOOL WINAPI rex_RexMultiLineButton(HWND h)

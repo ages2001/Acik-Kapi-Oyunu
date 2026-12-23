@@ -328,7 +328,7 @@ static int rexh_devpath(const char *fn)
         "RemoveDirectoryA", "DeleteFileW", "DeleteFileA", "GetFileAttributesW", "GetFileAttributesA", "SetFileAttributesW",
         "SetFileAttributesA", "FindFirstFileW", "FindFirstFileA", "MoveFileW", "MoveFileA", "MoveFileExW",
         "MoveFileExA", "CopyFileW", "CopyFileA", "GetFullPathNameW", "GetDiskFreeSpaceW", "GetDiskFreeSpaceA", "GetVolumeInformationW", "GetVolumeInformationA",
-        "GetDriveTypeW", "GetDriveTypeA", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA",
+        "GetDriveTypeW", "GetDriveTypeA", "SetCurrentDirectoryW", "GetTempFileNameW", "GetTempFileNameA", "GetTempPathW",
         "FindNextFileW", "FindNextFileA", "FindClose", "SetCurrentDirectoryA",
         /* NT 3.x ReadFile / WriteFile store through the byte-count pointer
          * unconditionally; NULL is allowed with OVERLAPPED (shimapi26.c) */
@@ -576,10 +576,14 @@ static int rexh_dlgnav(const char *fn)
 static int rexh_wndproc(const char *fn)
 {
     DWORD v = GetVersion();
+    if ((!rexl_ncmp(fn, "RegisterClassA") || !rexl_ncmp(fn, "RegisterClassExA") ||       /* backgrounds of the later system colours (shimapi80.c) */
+         (!(v & 0x80000000UL) && (!rexl_ncmp(fn, "RegisterClassW") || !rexl_ncmp(fn, "RegisterClassExW")))) &&
+        (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v))))) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 4) return 0;
     if (!rexl_ncmp(fn, "SetWindowLongW") || !rexl_ncmp(fn, "SetWindowLongA") ||
            !rexl_ncmp(fn, "GetWindowLongW") || !rexl_ncmp(fn, "GetWindowLongA") ||
            !rexl_ncmp(fn, "SetClassLongW") || !rexl_ncmp(fn, "SetClassLongA") ||
+           !rexl_ncmp(fn, "GetClassLongW") || !rexl_ncmp(fn, "GetClassLongA") ||
            !rexl_ncmp(fn, "RegisterClassW") || !rexl_ncmp(fn, "RegisterClassA") ||
            !rexl_ncmp(fn, "RegisterClassExW") || !rexl_ncmp(fn, "RegisterClassExA") ||
            !rexl_ncmp(fn, "GetClassInfoW") || !rexl_ncmp(fn, "GetClassInfoA") ||

@@ -322,7 +322,7 @@ static void tr72(const char *what, const WCHAR *sec, const WCHAR *key, const WCH
 REXAPI DWORD WINAPI rex_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR def, LPWSTR out, DWORD size, LPCWSTR file)
 {
     DWORD n = 0, r; int found = 0, an; WCHAR fb[MAX_PATH * 2], *t = own72(sec, file = file72(file, fb, 0), &n, &an);
-    if (!t) return GetPrivateProfileStringW(sec, key, def, out, size, file);
+    if (!t) return size ? GetPrivateProfileStringW(sec, key, def, out, size, file) : 0;            /* (NT 3.1 answers to 0 with what lies on its stack) */
     if (!sec) r = read72(t, 2, NULL, NULL, out, size, NULL);
     else if (!key) r = read72(t, 1, sec, NULL, out, size, NULL);
     else {

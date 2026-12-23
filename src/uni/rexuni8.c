@@ -563,12 +563,29 @@ U LRESULT WINAPI rexu_CallWindowProcW(WNDPROC prev, HWND h, UINT m, WPARAM wp, L
 /* ---- classes ------------------------------------------------------------------ */
 /* class and menu names: a string, or a number in the low word */
 static LPCSTR name_a(UBUFA *b, LPCWSTR w) { b->heap = NULL; return is_ptr((LPARAM)w) ? rexu8_a(b, w, -1) : (LPCSTR)w; }
+/* a background that is a system colour this Windows does not have yet: a brush of it (shimapi80.c does the same for the A functions) */
+static HBRUSH bg_a(HBRUSH b)
+{
+    typedef HBRUSH (WINAPI *PB)(int); typedef DWORD (WINAPI *PC)(int);
+    static HBRUSH made[32]; ULONG_PTR k = (ULONG_PTR)b; PB have; COLORREF c;
+    if (k < 22 || k > 31) return b;
+    have = (PB)rexl_proc("USER32.DLL", "GetSysColorBrush");
+    if (have && have((int)k - 1)) return b;
+    switch (k - 1) {
+    case 22: c = GetSysColor(15); break; case 24: c = RGB(255, 255, 225); break; case 26: c = RGB(0, 0, 128); break;
+    case 27: c = GetSysColor(2); break; case 28: c = GetSysColor(3); break; case 29: c = GetSysColor(13); break;
+    case 30: c = GetSysColor(4); break; default: c = 0; break;
+    }
+    if (!made[k]) made[k] = CreateSolidBrush(c);
+    return made[k] ? made[k] : b;
+}
 U ATOM WINAPI rexu_RegisterClassW(const WNDCLASSW *wc)
 {
     WNDCLASSA a; UBUFA c, m; ATOM at;
     if (!wc) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     memcpy(&a, wc, sizeof a);                                /* the same layout */
     a.lpfnWndProc = rexu8_tosys(wc->lpfnWndProc);
+    a.hbrBackground = bg_a(wc->hbrBackground);
     a.lpszClassName = name_a(&c, wc->lpszClassName);
     a.lpszMenuName = name_a(&m, wc->lpszMenuName);
     at = RegisterClassA(&a);
@@ -583,6 +600,7 @@ U ATOM WINAPI rexu_RegisterClassExW(const WNDCLASSEXW *wc)
     if (!wc) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     memcpy(&a, wc, sizeof a);
     a.lpfnWndProc = rexu8_tosys(wc->lpfnWndProc);
+    a.hbrBackground = bg_a(wc->hbrBackground);
     a.lpszClassName = name_a(&c, wc->lpszClassName);
     a.lpszMenuName = name_a(&m, wc->lpszMenuName);
     if (f) at = f(&a);

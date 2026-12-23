@@ -362,7 +362,7 @@ def main(argv):
             shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(md, "MSIEXEC.EXE"))
         for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
-                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
+                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="") as fh:
             fh.write(rosrt_ini(rd, base.upper() == "REX", need_over))
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):

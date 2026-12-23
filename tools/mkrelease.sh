@@ -19,6 +19,9 @@ zip -rq "$OUT" \
     packages/*/REXPKG.INI packages/*/PACKS.INI packages/*/*.JS packages/*/*.json \
     packages/*/src packages/*/defaults packages/*/distribution \
     -x '*.err' -x '*/__pycache__/*' -x '*.pyc' -x 'tools/osexp/*.raw' -x 'build/obj/*' -x 'build/obj' -x 'runtime/*/*.exe' -x 'runtime/*/*.EXE'
+# texts people read or edit on Windows: CRLF in the package (zip -l); what the
+# build reads with a shell (*.sh, *.txt lists, patches) stays as it is
+zip -lq "$OUT" README.md MANUAL.md LICENSE CHANGELOG.md STATUS.TXT docs/*.md packages/*/REXPKG.INI packages/*/PACKS.INI $(find profiles catalog -iname '*.ini' -o -iname '*.md')
 rm -rf "$HERE/SETUP"
 echo "$OUT  ($(du -h "$OUT" | cut -f1))"
 unzip -l "$OUT" | tail -1

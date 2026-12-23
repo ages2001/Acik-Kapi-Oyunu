@@ -662,6 +662,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         if (g_shim) {
             FARPROC s = sys_gpa(g_shim, name);
             if (s && c_name(name) && !c_home(mod)) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+            if (s && name[0] == 'C' && name[6] == 'S' && !rexl_ncmp(name, "CancelSynchronousIo")) { FARPROC u = p_GetProcAddress(g_shim, "RexSyncCancelUsed"); if (u) ((void (WINAPI *)(void))u)(); }      /* its reads of pipes are to be such that they can be ended (shimapi367.c) */
             if (s) return s;
         }
     }
@@ -2481,6 +2482,31 @@ static BOOL attr_before(const void *si, BOOL *inh, void **st)
     *st = NULL;
     return f ? f(si, inh, st) : TRUE;
 }
+/* A program that is to run in a pseudo console (shimapi369.c): everything is
+ * made ready here as for any other, only the last step - the system's
+ * CreateProcess - is the host's of that console.  Which one it is, is kept for
+ * the thread while its CreateProcess goes on. */
+static LONG g_ptytls = -1, g_ptybusy;
+static void *pty_of(const void *si)
+{
+    typedef void *(WINAPI *P)(const void *); P f;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    f = g_shim ? (P)p_GetProcAddress(g_shim, "RexPtyOf") : NULL;
+    return f ? f(si) : NULL;
+}
+static void pty_set(void *p)
+{
+    if (g_ptytls == -1 && p) { while (InterlockedExchange(&g_ptybusy, 1)) Sleep(0); if (g_ptytls == -1) g_ptytls = (LONG)TlsAlloc(); InterlockedExchange(&g_ptybusy, 0); }
+    if (g_ptytls != -1) { DWORD e = GetLastError(); TlsSetValue((DWORD)g_ptytls, p); SetLastError(e); }
+}
+static void *pty_now(void) { void *p; DWORD e; if (g_ptytls == -1) return NULL; e = GetLastError(); p = TlsGetValue((DWORD)g_ptytls); SetLastError(e); return p; }
+static BOOL pty_run(void *pty, const void *app, const void *cmd, int wide, DWORD flags, const void *env, const void *dir, const void *si, LPPROCESS_INFORMATION pi)
+{
+    typedef BOOL (WINAPI *P)(void *, const void *, const void *, int, DWORD, const void *, const void *, const void *, LPPROCESS_INFORMATION);
+    P f = (P)p_GetProcAddress(g_shim, "RexPtyRun");
+    if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    return f(pty, app, cmd, wide, flags, env, dir, si, pi);
+}
 static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
 {
     typedef BOOL (WINAPI *P)(void *, BOOL, LPPROCESS_INFORMATION, DWORD, DWORD *);
@@ -2490,33 +2516,66 @@ static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
     if (ok && pp) rexpp_note(pi, pp);                             /* NT 3.1: the parent it asked for */
     return ok;
 }
+/* CREATE_NO_WINDOW is Windows NT 4.0's.  Older systems do not look at it, and
+ * the console programs a window program starts to read their output came up in
+ * console windows on top of it (measured on NT 3.1: git.exe over Visual Studio
+ * Code; Windows 9x do not have the flag either).  They get a console of their
+ * own there, as with the flag, whose window is hidden.  A window program does
+ * not have it changed: "hidden" would be its own first window. */
+static int no_window(LPCSTR app, LPCSTR cmd, DWORD *flags)
+{
+    char f[MAX_PATH]; BYTE b[0x100]; DWORD n = 0; LONG o; HANDLE h; int gui = 0;
+    if (!(*flags & 0x08000000UL) || !(nt3x() || (GetVersion() & 0x80000000UL))) return 0;
+    *flags &= ~0x08000000UL;
+    if (*flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) return 0;           /* (goes before it, as documented) */
+    if (child_exe_a(app, cmd, f) && (h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL)) != INVALID_HANDLE_VALUE) {
+        if (ReadFile(h, b, 0x40, &n, NULL) && n == 0x40 && *(WORD *)b == 0x5A4D && (o = *(LONG *)(b + 0x3C)) > 0 && SetFilePointer(h, o, NULL, FILE_BEGIN) == (DWORD)o &&
+            ReadFile(h, b, 0x60, &n, NULL) && n == 0x60) gui = *(WORD *)b == 0x454E || (*(DWORD *)b == 0x4550 && *(WORD *)(b + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_GUI);
+        CloseHandle(h);
+    }
+    if (gui) return 0;
+    *flags |= CREATE_NEW_CONSOLE;
+    return 1;
+}
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOA plain; void *st; BOOL ok;
+    STARTUPINFOA plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    pty = pty_of(si); if (pty) pty_set(pty);
     ok = cp_a(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
+static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
+{   /* NT 3.1 FAT: long names in their short form, a command line of any length (as in the W form below) */
+    int cap = cmd ? lstrlenA(cmd) + 4096 : 1; char *b; BOOL ok; DWORD e;
+    if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    b = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(cap + 4096));
+    if (b) {
+        if (app && lfn_a(app, b)) app = b;
+        if (dir && lfn_a(dir, b + 2048)) dir = b + 2048;
+        if (cmd && lfn_cmd_a(cmd, b + 4096, cap)) cmd = b + 4096;
+    }
+    ok = cp2_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    e = GetLastError(); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
+    return ok;
+}
+static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
     static REX_CPA real = NULL;
     char found[MAX_PATH];
     if (!real) real = (REX_CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    {   /* NT 3.1 FAT: long names in their short form */
-        static char la[MAX_PATH * 2], lc[2048], ld[MAX_PATH * 2];
-        if (app && lfn_a(app, la)) app = la;
-        if (cmd && lfn_cmd_a(cmd, lc, sizeof lc)) cmd = lc;
-        if (dir && lfn_a(dir, ld)) dir = ld;
-    }
     if (nt3x() && cmd) {
         WCHAR wa[MAX_PATH], wc[1024], ex[MAX_PATH + 4]; static char ea[2 * MAX_PATH + 8]; int k;
         wa[0] = 0;
@@ -2546,7 +2605,9 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
-        char *ea = env_nt31(env, &flags); BOOL ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+        STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
+        if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+        ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
@@ -2803,6 +2864,51 @@ static const char *inuse_of(const char *name, char *out)
     rexc_trace("the prepared copy of a file that is open", out, 0, 0);
     return out;
 }
+/* A DLL of RetroExtender's runtime (OLE32, RPCRT4, SHLWAPI, ...) lies beside
+ * each program that needs it, where Windows has one in its system folder.  In
+ * a process that begins in one folder and goes on in another - a program of
+ * Visual C# 2008 being debugged finds the IDE's copy through PATH, the .NET
+ * runtime loads the one beside itself - there were two, and COM in one knew
+ * nothing of the apartments of the other.  The one that is loaded is meant.
+ * PATH: a file; the answer is the loaded one's file, NULL: none. */
+static int rt_name(const char *b)
+{
+    static char seen[64][16]; static signed char is[64]; static int n; char d[MAX_PATH], v[40]; int k, i;
+    if (lstrlenA(b) > 15) return 0;
+    for (i = 0; i < n; i++) if (!lstrcmpiA(seen[i], b)) return is[i];
+    k = (int)GetEnvironmentVariableA("REX_LDR", d, MAX_PATH - 40); i = 0;
+    if (k > 0 && k < MAX_PATH - 40) {
+        while (k > 0 && d[k - 1] != '\\') k--;
+        lstrcpyA(d + k, "ROSRT\\"); lstrcpyA(d + k + 6, b);
+        i = GetFileAttributesA(d) != 0xFFFFFFFFUL;
+        if (!i && (b[0] == 'R' || b[0] == 'r') && (b[1] == 'X' || b[1] == 'x')) {      /* RXCOMCTL.DLL, RXRPCRT4.DLL: where the system has one of the name */
+            static const char *const f[] = { "COMCTL32.DLL", "RPCRT4.DLL", "OLE32.DLL", "OLEAUT32.DLL", "SHLWAPI.DLL", "MSVFW32.DLL", "OPENGL32.DLL", "GLU32.DLL", "AVIFIL32.DLL", "MSACM32.DLL", "MSVCRT.DLL", "RICHED20.DLL", "RICHED32.DLL", "IMAGEHLP.DLL", "OLEPRO32.DLL" };
+            const char *c = b + 2; int j, l = 0;
+            while (c[l] && c[l] != '.') l++;
+            for (j = 0; j < (int)(sizeof f / sizeof f[0]) && !i; j++) i = l > 2 && !rexl_strnicmp(c, f[j], l);
+        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0; }
+    }
+    if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
+    return i;
+}
+static const char *loaded_twin(const char *path, char *out)
+{
+    const char *b = rex_basename(path); HMODULE m; HANDLE h; BYTE d[1024]; DWORD got = 0, e = GetLastError(), k; const char *res = NULL;
+    if (!has_dir_a(path) || (m = GetModuleHandleA(b)) == NULL || !rt_name(b)) { SetLastError(e); return NULL; }
+    k = GetModuleFileNameA(m, out, MAX_PATH);
+    if (k && k < MAX_PATH && lstrcmpiA(out, path)) {
+        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C);
+            if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4) &&
+                *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28)) res = out;          /* TimeDateStamp, SizeOfCode */
+            CloseHandle(h);
+        }
+        if (res) rexc_trace("RetroExtender's own, loaded already from another folder", out, 0, 0);
+    }
+    SetLastError(e);
+    return res;
+}
 /* the program file a CreateProcess call will run: lpApplicationName, else
  * the first token of the command line, searched as CreateProcess does */
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
@@ -2886,14 +2992,20 @@ static void first_init(void)
     if ((e = CreateThread(NULL, 0, first_limit, NULL, 0, &id)) != NULL) CloseHandle(e);
     else RexStarted();
 }
+/* the beginning of a command line of any length: enough to find the program in it */
+static void cmd_head(LPCWSTR cmd, char *c, int cap)
+{
+    int n = lstrlenW(cmd); if (n > (cap - 1) / 2) n = (cap - 1) / 2;
+    n = n ? WideCharToMultiByte(CP_ACP, 0, cmd, n, c, cap - 1, NULL, NULL) : 0;
+    c[n > 0 ? n : 0] = 0;
+}
 static DWORD follow_child_w(LPCWSTR app, LPCWSTR cmd, DWORD flags)
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH];
     if (!follow_on()) return flags;
     a[0] = c[0] = 0;
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
-    if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, sizeof c, NULL, NULL);
-    c[sizeof c - 1] = 0;
+    if (cmd) cmd_head(cmd, c, sizeof c);
     if (!child_exe_a(app ? a : NULL, c, f)) return flags;
     if (!own_child(f)) follow_prep_a(f);
     return first_flags(f, flags);
@@ -3188,15 +3300,49 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOW plain; void *st; BOOL ok;
+    STARTUPINFOW plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
+    pty = pty_of(si); if (pty) pty_set(pty);
     ok = cp_w(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
+    if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
+}
+/* NT 3.1's FAT: the long names in their short form (through the ANSI form).  A
+ * command line may be 32767 characters long (measured: VS Code's helper
+ * processes, more than 520 - with the buffers of a fixed size that were here
+ * "C:\\Program Files\\Microsoft VS Code\\Code.exe" stayed as it was and was
+ * not found), and two threads may start programs at the same time. */
+typedef struct { WCHAR app[MAX_PATH * 2], dir[MAX_PATH * 2]; char a[MAX_PATH * 2], o[2048]; } CPLFN;
+static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi);
+static LPWSTR lfn_cmd_w(LPCWSTR cmd)                       /* NULL: as it is; else from the process heap */
+{
+    int n = WideCharToMultiByte(CP_ACP, 0, cmd, -1, NULL, 0, NULL, NULL), cap = n + 4096; char *a; LPWSTR w = NULL;
+    if (n <= 0 || (a = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(n + cap))) == NULL) return NULL;
+    if (WideCharToMultiByte(CP_ACP, 0, cmd, -1, a, n, NULL, NULL) && lfn_cmd_a(a, a + n, cap) && (w = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)cap * sizeof(WCHAR))) != NULL &&
+        !MultiByteToWideChar(CP_ACP, 0, a + n, -1, w, cap)) { HeapFree(GetProcessHeap(), 0, w); w = NULL; }
+    HeapFree(GetProcessHeap(), 0, a);
+    return w;
 }
 static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
+{
+    CPLFN *b; LPWSTR hc = NULL; BOOL ok; DWORD e;
+    if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    b = (CPLFN *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
+    if (b) {
+        if (app && WideCharToMultiByte(CP_ACP, 0, app, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->app, MAX_PATH * 2)) app = b->app;
+        if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->dir, MAX_PATH * 2)) dir = b->dir;
+        if (cmd && (hc = lfn_cmd_w(cmd)) != NULL) cmd = hc;
+    }
+    ok = cp2_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    e = GetLastError(); if (hc) HeapFree(GetProcessHeap(), 0, hc); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
+    return ok;
+}
+static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
     static REX_CPW real = NULL;
     DWORD v = GetVersion();
@@ -3207,17 +3353,6 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
         }
         if (!real) real = (REX_CPW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessW");
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    }
-    if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    {   /* NT 3.1 FAT: long names in their short form (through the ANSI form) */
-        static WCHAR wa2[MAX_PATH * 2], wc2[2048], wd2[MAX_PATH * 2];
-        char a[MAX_PATH * 2], o[2048];
-        if (app && WideCharToMultiByte(CP_ACP, 0, app, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
-            MultiByteToWideChar(CP_ACP, 0, o, -1, wa2, MAX_PATH * 2)) app = wa2;
-        if (cmd && WideCharToMultiByte(CP_ACP, 0, cmd, -1, a, sizeof a, NULL, NULL) && lfn_cmd_a(a, o, sizeof o) &&
-            MultiByteToWideChar(CP_ACP, 0, o, -1, wc2, 2048)) cmd = wc2;
-        if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
-            MultiByteToWideChar(CP_ACP, 0, o, -1, wd2, MAX_PATH * 2)) dir = wd2;
     }
     {
         WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd);
@@ -3239,8 +3374,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
             char ca[MAX_PATH], cc[1024], ce[MAX_PATH], shb[MAX_PATH]; static WCHAR wsh[MAX_PATH];
             ca[0] = cc[0] = 0;
             if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
-            if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, cc, sizeof cc, NULL, NULL);
-            cc[sizeof cc - 1] = 0;
+            if (cmd) cmd_head(cmd, cc, sizeof cc);
             if (child_exe_a(app ? ca : NULL, cc, ce) && winshadow_a(ce, shb) == shb &&
                 MultiByteToWideChar(CP_ACP, 0, shb, -1, wsh, MAX_PATH)) app = wsh;
         }
@@ -3249,8 +3383,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
             char ca[MAX_PATH], cc[1024], ce[MAX_PATH]; const char *t; static WCHAR wcd[MAX_PATH];
             ca[0] = cc[0] = 0;
             if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
-            if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, cc, sizeof cc, NULL, NULL);
-            cc[sizeof cc - 1] = 0;
+            if (cmd) cmd_head(cmd, cc, sizeof cc);
             if (child_exe_a(app ? ca : NULL, cc, ce) && (t = cd_twin(ce)) != NULL && MultiByteToWideChar(CP_ACP, 0, t, -1, wcd, MAX_PATH)) app = wcd;
         }
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
@@ -3288,8 +3421,16 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
                 }
             }
             {
-                char *ea = env_nt31(env, &flags);
-                ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                void *pty = pty_now(); char *ea; STARTUPINFOW nsi; int nw = 0;
+                if (flags & 0x08000000UL) {
+                    char ca[MAX_PATH], cc[1024]; ca[0] = cc[0] = 0;
+                    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+                    if (cmd) cmd_head(cmd, cc, sizeof cc);
+                    nw = no_window(app ? ca : NULL, cc, &flags);
+                }
+                if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+                ea = env_nt31(env, &flags);
+                ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
             if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
@@ -3446,6 +3587,7 @@ static HMODULE rt_dll(const char *base)
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL) { if (GetFileAttributesA(al) == 0xFFFFFFFFUL) return NULL; lstrcpyA(own, al); }
     }
+    { char tb[MAX_PATH]; if (loaded_twin(own, tb)) lstrcpyA(own, tb); }
     alt_path(own); pre.n = 0; pre_deps(own, &pre, 0);
     m = LoadLibraryExA(own, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);
     if (!m) m = LoadLibraryA(own);
@@ -3472,11 +3614,20 @@ static HMODULE net_rt(const char *name, DWORD f)
 {
     static int net; char base[40], sd[MAX_PATH], ini[MAX_PATH], v[8]; int n, k;
     if (!name || (f & 0x62)) return NULL;
+    k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);                    /* ("C:\WINNT\SYSTEM32\opengl32.dll" means the system's as well) */
+    if (k > 0 && k < MAX_PATH - 40 && !rexl_strnicmp(name, sd, k) && name[k] == '\\' && !rexl_strnicmp(name + k + 1, "opengl32", 8)) name += k + 1;
     for (n = 0; name[n]; n++) if (n >= 32 || name[n] == '\\' || name[n] == '/' || name[n] == ':') return NULL;
-    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     lstrcpyA(base, name);
     for (k = 0; base[k] && base[k] != '.'; k++) ;
     if (!base[k]) lstrcpyA(base + k, ".DLL");
+    if (rexl_soft_gl(base)) {                                          /* OpenGL of Windows NT 3.x (rexlegacy.h); one that is loaded, or lies beside the program, stays */
+        if (GetModuleHandleA(base)) return NULL;
+        n = (int)GetModuleFileNameA(NULL, sd, MAX_PATH - 40);
+        while (n > 0 && sd[n - 1] != '\\') n--;
+        lstrcpyA(sd + n, base);
+        return GetFileAttributesA(sd) != 0xFFFFFFFFUL ? NULL : rt_dll(base);
+    }
+    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);
     if (k <= 0 || k >= MAX_PATH - 40) return NULL;
     sd[k] = '\\'; lstrcpyA(sd + k + 1, base);
@@ -3882,6 +4033,19 @@ static void pre_deps(const char *file, PRE *p, int depth)
     CloseHandle(f);
     SetLastError(e);
 }
+/* does RetroExtender's OPENGL32.DLL lie beside FILE, a DLL loaded by its path?
+ * It has the name of one a display driver may have put into NT 3.1's system
+ * folder, which comes first: the load does not fail, it gets the wrong one
+ * (measured: Minecraft 1.8.9's lwjgl.dll). */
+static int gl_beside(const char *file)
+{
+    char d[MAX_PATH]; int k = file ? lstrlenA(file) : 0; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || k < 4 || k >= MAX_PATH - 14 || file[1] != ':' || !rexl_soft_gl("OPENGL32.DLL") || GetModuleHandleA("OPENGL32.DLL")) return 0;
+    lstrcpyA(d, file);
+    while (k > 0 && d[k - 1] != '\\') k--;
+    lstrcpyA(d + k, "OPENGL32.DLL");
+    return GetFileAttributesA(d) != 0xFFFFFFFFUL && lstrcmpiA(d, file);
+}
 static void pre_free(PRE *p) { DWORD e = GetLastError(); while (p->n > 0) FreeLibrary(p->h[--p->n]); SetLastError(e); }
 /* A DLL loaded by its path without LOAD_WITH_ALTERED_SEARCH_PATH: Windows
  * looks for the DLLs it imports in the program's folder and the system's.
@@ -3978,6 +4142,27 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
     if (m) { dlls_changed(); SetLastError(e); }
     return m;
 }
+/* "\\\\?\\C:\\..." and "\\\\?\\UNC\\server\\...": the path without what only says
+ * "take it as it is".  Node.js loads every module of native code (.node) by
+ * such a name; the loaders of the older systems and the long names of NT 3.1's
+ * FAT know the plain one (measured: VS Code 1.83, error 126 for the first of
+ * them, and no window).  buf: MAX_PATH */
+static LPCSTR noprefix_a(LPCSTR n, char *buf)
+{
+    if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
+    if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
+    if (rexl_strnicmp(n + 4, "UNC\\", 4) || lstrlenA(n) >= MAX_PATH) return n;
+    buf[0] = buf[1] = '\\'; lstrcpyA(buf + 2, n + 8);
+    return buf;
+}
+static LPCWSTR noprefix_w(LPCWSTR n, WCHAR *buf)
+{
+    if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
+    if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
+    if ((n[4] | 32) != 'u' || (n[5] | 32) != 'n' || (n[6] | 32) != 'c' || n[7] != '\\' || lstrlenW(n) >= MAX_PATH) return n;
+    buf[0] = buf[1] = '\\'; memcpy(buf + 2, n + 8, (SIZE_T)(lstrlenW(n + 8) + 1) * sizeof(WCHAR));
+    return buf;
+}
 /* What LoadLibrary gave for a name when that is another file than the one asked
  * for (a stand-in, a runtime DLL from RT\\, RXCOMCTL): GetModuleHandle finds it
  * under the same name from then on, with or without the path.  Chromium loads
@@ -4025,28 +4210,48 @@ static HMODULE asked_module(const char *n)
     SetLastError(e);
     return NULL;
 }
+/* "sub\\x.dll", ".\\x.dll": Windows takes such a name from the current folder,
+ * then from the program's.  The loader of NT 3.x puts it behind every folder it
+ * searches, the program's first - and there REXCORE had not prepared it (the
+ * set-up of Visual C# 2008: ".\\HtmlLite.dll", in its own folder and in the
+ * one it was started from).  1: out is the file, with its whole path. */
+static int rel_name(const char *n, char *out)
+{
+    char t[MAX_PATH + 8], *fp; int i, k, dot = 0, L; DWORD a;
+    if (!n || !n[0] || n[0] == '\\' || n[0] == '/' || n[1] == ':' || !has_dir_a(n) || (L = lstrlenA(n)) >= MAX_PATH - 8) return 0;
+    for (i = L; i > 0 && n[i - 1] != '\\' && n[i - 1] != '/'; i--) if (n[i - 1] == '.') dot = 1;
+    for (k = 0; k < 2; k++) {
+        if (k) { i = (int)GetModuleFileNameA(NULL, t, MAX_PATH); while (i > 0 && t[i - 1] != '\\') i--; if (i <= 0 || i + L > MAX_PATH) return 0; } else i = 0;
+        lstrcpyA(t + i, n); if (!dot) lstrcatA(t, ".dll");
+        a = GetFullPathNameA(t, MAX_PATH, out, &fp);
+        if (a && a < MAX_PATH && (a = GetFileAttributesA(out)) != 0xFFFFFFFFUL && !(a & FILE_ATTRIBUTE_DIRECTORY)) return 1;
+    }
+    return 0;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0; LPCSTR want;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
+    name = noprefix_a(name, pb); n = name ? lstrlenA(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
-    if (n > 6 && n < MAX_PATH + 4 && !memcmp(name, "\\\\?\\", 4) && name[5] == ':') { name += 4; n -= 4; }      /* "\\\\?\\C:\\..." means the same here; none of these loaders, nor REXCORE below, reads it (Wine's OLEAUT32 opens type libraries so: .NET 4.8's were not registered) */
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
     o = em_on(); want = name;
+    if (rel_name(name, rn)) name = rn;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
     asked_note(want, m, f0);
     return ll_done(m, e, o, name);
 }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; LPCSTR a = an; int n, i; WCHAR pb[MAX_PATH];
+    name = noprefix_w(name, pb); n = name ? lstrlenW(name) : 0;
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
-    if (n > 6 && n < MAX_PATH + 4 && !memcmp(name, L"\\\\?\\", 8) && name[5] == ':') { name += 4; n -= 4; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
     for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
     an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
     o = em_on();
+    if (i && rel_name(an, rn)) a = rn;
     if (!i || !lls_go(&a, &f, fb, &m)) {
         if (i && a != an && MultiByteToWideChar(CP_ACP, 0, a, -1, nb, MAX_PATH)) name = nb;
         rt_fresh_w(name); m = load_ex_w(name, h, f);
@@ -4124,7 +4329,9 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
+        { char tb[MAX_PATH]; if (name && !(f & 0x62) && loaded_twin(name, tb)) { lstrcpyA(nbuf, tb); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
+        else if (!(f & 0x62) && gl_beside(name)) pre_deps(name, &pre, 0);
         r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3);
@@ -4314,7 +4521,7 @@ static HMODULE absent_module(const char *n)
 }
 HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 {
-    HMODULE m = n ? alias_loaded(n) : NULL;
+    char pb[MAX_PATH]; HMODULE m; n = noprefix_a(n, pb); m = n ? alias_loaded(n) : NULL;
     if (!m && n && has_dir_a(n)) m = asked_module(n);
     if (m) return shadow_of(m);
     m = GetModuleHandleA(n);
@@ -4324,7 +4531,7 @@ HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
 }
 HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 {
-    HMODULE m;
+    HMODULE m; WCHAR pb[MAX_PATH]; n = noprefix_w(n, pb);
     if (n) {
         char b[MAX_PATH]; int k;
         for (k = 0; n[k] && k < MAX_PATH - 1 && n[k] < 0x80; k++) b[k] = (char)n[k];
@@ -4426,11 +4633,22 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 if (!(f & 0x62) && (u = inuse_of(a8, ub)) != NULL) { for (k = 0; u[k]; k++) nbuf[k] = (WCHAR)(BYTE)u[k]; nbuf[k] = 0; name = nbuf; }
             }
         }
+        if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH], tb[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && loaded_twin(a8, tb)) { for (k = 0; tb[k]; k++) nbuf[k] = (WCHAR)(BYTE)tb[k]; nbuf[k] = 0; name = nbuf; }
+        }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_w(name)) {
             char a8[MAX_PATH]; int k = 0;
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
+        } else if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && gl_beside(a8)) pre_deps(a8, &pre, 0);
         }
         r = try_w(real, name, h, f2);
         if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3);
@@ -4789,7 +5007,14 @@ HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_ST
     stack_res(&st, &fl);
     /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
     if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
-    return real(sa, st, fn, p, fl, id ? id : &tid);
+    {   /* what is kept for the thread (FlsAlloc) goes to its callbacks before the loader hears of its end (shimapi208.c) */
+        static LPTHREAD_START_ROUTINE (WINAPI *w)(LPTHREAD_START_ROUTINE, LPVOID *); static int tried; LPVOID was = p; HANDLE t; DWORD e;
+        if (!tried) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); if (m && p_GetProcAddress) w = (LPTHREAD_START_ROUTINE (WINAPI *)(LPTHREAD_START_ROUTINE, LPVOID *))p_GetProcAddress(m, "RexThreadWrap"); tried = m != NULL; }
+        if (w) fn = w(fn, &p);
+        t = real(sa, st, fn, p, fl, id ? id : &tid);
+        if (!t && p != was) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, p); SetLastError(e); }
+        return t;
+    }
 }
 HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
 {
@@ -4806,6 +5031,14 @@ HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T
  * reports success).  Firefox's JIT commits its code pages PAGE_EXECUTE_READ
  * and re-commits them PAGE_READWRITE before writing - an access violation
  * on NT 3.1.  On NT 3.x the protection is set explicitly afterwards. */
+/* PAGE_TARGETS_INVALID / PAGE_TARGETS_NO_UPDATE (40000000h, Windows 8.1): what
+ * Control Flow Guard is to think of new executable pages.  A system without it
+ * has nobody who asks, and refuses the whole call for the unknown flag - V8
+ * uses it when it is told Windows 10 (Node.js 18 on NT 3.1: "Fatal javascript
+ * OOM").  Only with executable memory, as there. */
+static DWORD ti_prot(DWORD p) { DWORD v = GetVersion(); return (p & 0x40000000UL) && (p & 0xF0) && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 3)) ? p & ~0x40000000UL : p; }
+BOOL WINAPI rexc_VirtualProtect(LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtect(a, n, ti_prot(prot), old); }
+BOOL WINAPI rexc_VirtualProtectEx(HANDLE h, LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtectEx(h, a, n, ti_prot(prot), old); }
 typedef LPVOID (WINAPI *REX_VA)(LPVOID, SIZE_T, DWORD, DWORD);
 LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
 {
@@ -4814,6 +5047,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
     DWORD v = GetVersion();
     if (!real) real = (REX_VA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "VirtualAlloc");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
+    prot = ti_prot(prot);
     r = real(a, n, type, prot);
     /* MEM_WRITE_WATCH ("which pages were written", Windows XP) and
      * MEM_TOP_DOWN: a system that does not know such a flag refuses the
@@ -6065,6 +6299,8 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "WideCharToMultiByte",     (FARPROC)rexc_WideCharToMultiByte },
     { "CreateThread",            (FARPROC)rexc_CreateThread },
     { "VirtualAlloc",            (FARPROC)rexc_VirtualAlloc },
+    { "VirtualProtect",          (FARPROC)rexc_VirtualProtect },
+    { "VirtualProtectEx",        (FARPROC)rexc_VirtualProtectEx },
     { "CreateWindowExW",         (FARPROC)rexc_CreateWindowExW },
     { "CreateWindowExA",         (FARPROC)rexc_CreateWindowExA },
     { "CreateRemoteThread",      (FARPROC)rexc_CreateRemoteThread },

@@ -70,7 +70,8 @@ static HRESULT WINAPI va_resize(WF *t, FSIZE s, BYTE *out)
     *out = 0; r.left = r.top = 0; r.right = (int)s.w; r.bottom = (int)s.h; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     if (v->full || r.right - r.left > GetSystemMetrics(SM_CXSCREEN) || r.bottom - r.top > GetSystemMetrics(SM_CYSCREEN) || s.w < v->minw || s.h < v->minh) return S_OK;
     if (IsZoomed(v->h)) ShowWindow(v->h, SW_RESTORE);
-    v->max = 0; *out = (BYTE)(SetWindowPos(v->h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER) != 0);
+    { RECT n; int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN), w = r.right - r.left, hh = r.bottom - r.top, x, y; GetWindowRect(v->h, &n); x = n.left; y = n.top; if (v->max || !v->shown) { x = (cx - w) / 2; y = (cy - hh) / 2; } if (x + w > cx) x = cx - w; if (y + hh > cy) y = cy - hh; if (x < 0) x = 0; if (y < 0) y = 0;          /* (it stays on the screen) */
+    v->max = 0; *out = (BYTE)(SetWindowPos(v->h, NULL, x, y, w, hh, SWP_NOZORDER) != 0); }
     return S_OK;
 }
 static HRESULT WINAPI va_min(WF *t, FSIZE s) { DV->minw = s.w < 192 ? 192 : s.w > 500 ? 500 : (int)s.w; DV->minh = s.h < 48 ? 48 : s.h > 500 ? 500 : (int)s.h; return S_OK; }       /* (Windows takes 500 x 500 at most) */
@@ -78,9 +79,15 @@ static HRESULT WINAPI va_vmode(WF *t, int *out) { (void)t; OUTP(0); }
 static HRESULT WINAPI va_issup(WF *t, int m, BYTE *out) { (void)t; OUTP((BYTE)(m == 0)); }
 static HRESULT WINAPI va_try(WF *t, int m, void **out) { BYTE b = (BYTE)(m == 0); (void)t; return wa_ready("Boolean", S_OK, &b, out); }
 static HRESULT WINAPI va_getwm(WF *t, int *out) { (void)t; OUTP(g_mode); }
-static HRESULT WINAPI va_setwm(WF *t, int m) { (void)t; g_mode = m; return S_OK; }
+static void at_once(void)                                    /* asked for in OnLaunched: the window is there, but nobody has seen it yet */
+{
+    CVIEW *v = wc_view(); RECT r; int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN); if (g_mode != 1 || g_want.w <= 0 || !v || v->shown || v->full) return;
+    r.left = r.top = 0; r.right = (int)g_want.w; r.bottom = (int)g_want.h; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); r.right -= r.left; r.bottom -= r.top; if (r.right > cx || r.bottom > cy) return;
+    v->max = 0; MoveWindow(v->h, (cx - r.right) / 2, (cy - r.bottom) / 2, r.right, r.bottom, FALSE);
+}
+static HRESULT WINAPI va_setwm(WF *t, int m) { (void)t; g_mode = m; at_once(); return S_OK; }
 static HRESULT WINAPI va_getws(WF *t, FSIZE *out) { (void)t; OUTP(g_want); }
-static HRESULT WINAPI va_setws(WF *t, FSIZE s) { (void)t; g_want = s; return S_OK; }
+static HRESULT WINAPI va_setws(WF *t, FSIZE s) { (void)t; g_want = s; at_once(); return S_OK; }
 static HRESULT WINAPI va_state(WF *t, int *out) { CVIEW *v = wc_view(); (void)t; OUTP(v && v->w < v->hh ? 3 : 0); }       /* full-screen portrait, landscape */
 static HRESULT WINAPI va_unsnap(WF *t, BYTE *out) { (void)t; OUTP(1); }
 static HRESULT WINAPI va_getterm(WF *t, BYTE *out) { (void)t; OUTP(g_term); }
@@ -92,6 +99,8 @@ static const WM M_AV3[] = { { "get_TitleBar", (void *)va_bar }, { "get_IsFullScr
 static const WM M_AV4[] = { { "get_ViewMode", (void *)va_vmode }, { "IsViewModeSupported", (void *)va_issup }, { "TryEnterViewModeAsync#8", (void *)va_try }, { NULL, NULL } };
 static const WM M_AVS[] = { { "get_Value", (void *)va_state }, { "TryUnsnap", (void *)va_unsnap }, { NULL, NULL } };
 static const WM M_AVS2[] = { { "GetForCurrentView", (void *)va_cur }, { "get_TerminateAppOnFinalViewClose", (void *)va_getterm }, { "put_TerminateAppOnFinalViewClose", (void *)va_setterm }, { NULL, NULL } };
+static HRESULT WINAPI sw_ok(const WTH *h, DWORD *a) { (void)h; (void)a; return S_OK; }
+static const WM M_SW[] = { { "DisableShowingMainViewOnActivation", (void *)sw_ok }, { "DisableSystemViewActivationPolicy", (void *)sw_ok }, { NULL, NULL } };      /* (what is to happen with a second window; there is one) */
 static const WM M_AVS3[] = { { "get_PreferredLaunchWindowingMode", (void *)va_getwm }, { "put_PreferredLaunchWindowingMode", (void *)va_setwm }, { "get_PreferredLaunchViewSize", (void *)va_getws }, { "put_PreferredLaunchViewSize", (void *)va_setws }, { NULL, NULL } };
 static const WM M_AVF[] = { { "TryUnsnapToFullscreen", (void *)va_unsnap }, { NULL, NULL } };
 static const WM M_AVI[] = { { "GetApplicationViewIdForWindow", (void *)va_idfor }, { NULL, NULL } };
@@ -196,6 +205,7 @@ void wd_splash(CVIEW *v, HDC dc) { (void)v; (void)dc; }
 
 const WI wrt_i_disp[] = {
     { "Windows.UI.ViewManagement.IApplicationView", M_AV, 0 }, { "Windows.UI.ViewManagement.IApplicationView2", M_AV2, 0 }, { "Windows.UI.ViewManagement.IApplicationView3", M_AV3, 0 }, { "Windows.UI.ViewManagement.IApplicationView4", M_AV4, 0 }, { "Windows.UI.ViewManagement.IApplicationViewStatics", M_AVS, 0 }, { "Windows.UI.ViewManagement.IApplicationViewStatics2", M_AVS2, 0 },
+    { "Windows.UI.ViewManagement.IApplicationViewSwitcherStatics*", M_SW, 1 },
     { "Windows.UI.ViewManagement.IApplicationViewStatics3", M_AVS3, 0 }, { "Windows.UI.ViewManagement.IApplicationViewFullscreenStatics", M_AVF, 0 }, { "Windows.UI.ViewManagement.IApplicationViewInteropStatics", M_AVI, 0 },
     { "Windows.Graphics.Display.IDisplayInformation", M_DI, 0 }, { "Windows.Graphics.Display.IDisplayInformation2", M_DI2, 0 }, { "Windows.Graphics.Display.IDisplayInformation3", M_DI3, 0 }, { "Windows.Graphics.Display.IDisplayInformation4", M_DI4, 0 }, { "Windows.Graphics.Display.IDisplayInformationStatics", M_DIS, 0 }, { "Windows.Graphics.Display.IDisplayPropertiesStatics", M_DPS, 0 },
     { "Windows.UI.ViewManagement.IUISettings", M_US, 0 }, { "Windows.UI.ViewManagement.IUISettings2", M_US2, 0 }, { "Windows.UI.ViewManagement.IUISettings3", M_US3, 0 }, { "Windows.UI.ViewManagement.IUISettings4", M_US4, 0 }, { "Windows.UI.ViewManagement.IUISettings5", M_US5, 0 }, { "Windows.UI.ViewManagement.IAccessibilitySettings", M_AS, 0 },

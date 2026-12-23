@@ -83,6 +83,23 @@ static int here208(DWORD i)
     return m && m == g_f208[i].m && st == g_f208[i].stamp;
 }
 
+/* The Universal C Runtime makes a thread's data when the thread begins, under
+ * the loader's lock, and takes its own lock of the locale for it.  A thread
+ * that has that one (setlocale) and looks for a function of the system waits
+ * for the loader's lock on these systems: neither goes on (the newest Windows
+ * Calculator on NT 3.1, now and then).  The runtime makes the data when it is
+ * first needed as well, and gives it back through FlsAlloc's callback, so it
+ * is not told of threads at all. */
+PVOID rexsh_entry_instead(HMODULE m, PVOID fn);
+typedef BOOL (WINAPI *PENT208)(HMODULE, DWORD, LPVOID);
+static PENT208 g_crt208;
+static BOOL WINAPI crt208(HMODULE m, DWORD why, LPVOID r) { return why == DLL_THREAD_ATTACH || why == DLL_THREAD_DETACH ? TRUE : g_crt208(m, why, r); }
+static void quiet208(HMODULE m)
+{
+    const BYTE *b = (const BYTE *)m; DWORD d; PENT208 was; if (!m || g_crt208 || b[0] != 'M' || b[1] != 'Z') return;
+    b += *(const DWORD *)(b + 0x3C); if (*(const WORD *)(b + 24) != 0x10B || (d = *(const DWORD *)(b + 24 + 96)) == 0 || (d = *(const DWORD *)((const BYTE *)m + d + 12)) == 0) return;
+    if (lstrcmpiA((const char *)m + d, "ucrtbase.dll")) return; g_crt208 = (PENT208)((BYTE *)m + *(const DWORD *)(b + 24 + 16)); was = (PENT208)rexsh_entry_instead(m, (PVOID)crt208); if (was) g_crt208 = was; else g_crt208 = NULL;
+}
 REXAPI DWORD WINAPI rex_FlsAlloc(PVOID cb)
 {
     DWORD i;
@@ -93,6 +110,7 @@ REXAPI DWORD WINAPI rex_FlsAlloc(PVOID cb)
     if (g_fsl208 == FLSOUT208 || i == FLSMAX208) { i = FLSOUT208; SetLastError(ERROR_NO_MORE_ITEMS); }
     else { g_f208[i].used = 1; g_f208[i].cb = (PFLS208)cb; g_f208[i].m = mod208((PFLS208)cb, &g_f208[i].stamp); }
     LeaveCriticalSection(&g_fcs208);
+    if (cb && i != FLSOUT208) quiet208(g_f208[i].m);
     return i;
 }
 REXAPI PVOID WINAPI rex_FlsGetValue(DWORD i)
@@ -168,6 +186,14 @@ void rexsh_fls_thread(void)
     end208(t);
     TlsSetValue(g_fsl208, NULL);
 }
+/* Windows does this before it takes the lock of the loader: a callback that waits for a lock of the C runtime, whose owner
+ * loads a DLL, would wait for ever under it (the newest Windows Calculator did on NT 3.1) */
+REXAPI void WINAPI rex_ExitThread(DWORD code) { rexsh_fls_thread(); ExitThread(code); }
+typedef struct { LPTHREAD_START_ROUTINE fn; LPVOID arg; } BG208;
+static DWORD WINAPI begin208(LPVOID p) { BG208 b = *(BG208 *)p; DWORD r; HeapFree(GetProcessHeap(), 0, p); r = b.fn(b.arg); rexsh_fls_thread(); return r; }
+/* for REXCORE's CreateThread: a thread that only returns from its function; nothing is changed when nobody keeps anything for threads */
+LPTHREAD_START_ROUTINE WINAPI rex_ThreadWrap(LPTHREAD_START_ROUTINE fn, LPVOID *arg)
+{ BG208 *b; if (g_fsl208 == FLSOUT208 || !fn || (b = (BG208 *)HeapAlloc(GetProcessHeap(), 0, sizeof *b)) == NULL) return fn; b->fn = fn; b->arg = *arg; *arg = b; return begin208; }
 void WINAPI rex_FlsThreadEnd(void) { rexsh_fls_thread(); }                         /* exported for REXCORE: before the DLLs are told (rexcore.c, fls_first) */
 /* the fibres of shimapi13.c (systems without their own) */
 void rexsh_fls_switch(const void *from, const void *to)

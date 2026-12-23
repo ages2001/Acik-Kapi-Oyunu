@@ -35,6 +35,34 @@ typedef struct { USHORT n, max; WCHAR *s; } US227;
 const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap);                    /* shimapi90.c */
 static BOOL no227(DWORD e) { SetLastError(e); return FALSE; }
 
+/* A file of the Windows folder is loaded from the copy RetroExtender prepared
+ * in its SHADOW folder: its name stays the one the program knows - MSXML6.DLL
+ * looks for MSXML6R.DLL, its texts, beside itself. */
+static int shadow227(WCHAR *f)
+{
+    static WCHAR sd[MAX_PATH]; static int n = -1; WCHAR o[MAX_PATH]; int i, k; char a[MAX_PATH];
+    if (n < 0) {
+        int j = 0; DWORD l = GetEnvironmentVariableA("REX_LDR", a, MAX_PATH);
+        if (l && l < MAX_PATH - 8) {
+            while (l && a[l - 1] != '\\') l--;
+            lstrcpyA(a + l, "SHADOW\\"); j = MultiByteToWideChar(CP_ACP, 0, a, -1, sd, MAX_PATH) - 1;
+        }
+        n = j > 0 ? j : 0;
+    }
+    if (!n) return 0;
+    for (i = 0; i < n; i++) if (f[i] != sd[i] && (WCHAR)(f[i] | 0x20) != (WCHAR)(sd[i] | 0x20)) return 0;
+    for (k = n; f[k]; k++) if (f[k] == '\\') return 0;
+    for (i = 0; i < 2; i++) {
+        UINT l = i ? GetWindowsDirectoryA(a, MAX_PATH) : GetSystemDirectoryA(a, MAX_PATH); int w;
+        if (!l || l >= MAX_PATH || (w = MultiByteToWideChar(CP_ACP, 0, a, -1, o, MAX_PATH) - 1) <= 0 || w + (k - n) + 2 > MAX_PATH) continue;
+        if (o[w - 1] != '\\') o[w++] = '\\';
+        lstrcpyW(o + w, f + n);
+        if (!WideCharToMultiByte(CP_ACP, 0, o, -1, a, MAX_PATH, NULL, NULL) || GetFileAttributesA(a) == 0xFFFFFFFFUL) continue;
+        lstrcpyW(f, o);
+        return 1;
+    }
+    return 0;
+}
 /* the whole name of a module as the program knows it; its length, 0: no such module */
 static int name227(HMODULE m, WCHAR *f)
 {
@@ -43,7 +71,8 @@ static int name227(HMODULE m, WCHAR *f)
     if (GetVersion() & 0x80000000UL) {
         char a[MAX_PATH]; r = (GetModuleFileNameA)(m, a, sizeof a);
         if (!r || r >= sizeof a) return 0;
-        return MultiByteToWideChar(CP_ACP, 0, a, -1, f, NAME227) - 1;
+        r = (DWORD)MultiByteToWideChar(CP_ACP, 0, a, -1, f, NAME227) - 1;
+        return shadow227(f) ? lstrlenW(f) : (int)r;
     }
     r = (GetModuleFileNameW)(m, s, NAME227);
     if (!r || r >= NAME227) return 0;
@@ -53,6 +82,7 @@ static int name227(HMODULE m, WCHAR *f)
         InterlockedExchange(&busy, 0);
         if (f[0]) return lstrlenW(f);
     }
+    if (shadow227(s)) f[0] = 0;
     l = rexsh_lfn_long(s, f, NAME227);
     if (l != f) lstrcpyW(f, l ? l : s);
     r = (DWORD)lstrlenW(f);
@@ -116,6 +146,15 @@ static LDRE227 *entry227(HMODULE m)
     return NULL;
 }
 #endif
+/* another entry point for a loaded DLL, in the loader's list only (shimapi208.c); what it was */
+PVOID rexsh_entry_instead(HMODULE m, PVOID fn)
+{
+#if !defined(_WIN64)
+    LDRE227 *d = m ? entry227(m) : NULL; PVOID was; if (!d || !d->entry) return NULL; was = d->entry; d->entry = fn; return was;
+#else
+    (void)m; (void)fn; return NULL;
+#endif
+}
 /* one more reference, or (pin) as many as nobody gives back */
 static BOOL hold227(HMODULE m, BOOL pin)
 {

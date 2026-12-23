@@ -239,4 +239,15 @@ static int rexl_ord_other(HMODULE m, unsigned o, const char *want)
     return 0;
 }
 
+/* OPENGL32.DLL of a Windows NT 3.x system: OpenGL drawn by the processor in any
+ * case (NT 3.1 has none of its own; a display driver, WINVBE 1.3, brings
+ * OpenGL 2.1).  RetroExtender's goes on to 3.3, which games ask for (Minecraft
+ * 1.17 and later), so it is used there; REX_SYSTEM_GL=1 keeps the system's. */
+static int rexl_soft_gl(const char *dll)
+{
+    DWORD v = GetVersion(); char e[4]; int i; static const char n[] = "OPENGL32.DLL";
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    for (i = 0; n[i]; i++) if ((dll[i] >= 'a' && dll[i] <= 'z' ? dll[i] - 32 : dll[i]) != n[i]) return 0;
+    return !dll[i] && !GetEnvironmentVariableA("REX_SYSTEM_GL", e, sizeof e);
+}
 #endif /* REXLEGACY_H */

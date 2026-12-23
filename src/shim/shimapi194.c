@@ -103,10 +103,28 @@ REXAPI BOOL WINAPI rex_CreatePipe(PHANDLE r, PHANDLE w, LPSECURITY_ATTRIBUTES sa
     if (ok) SetLastError(ERROR_SUCCESS);
     return ok;
 }
+/* "\\\\?\\pipe\\name", as libuv calls the pipes to its child processes (Node.js,
+ * Electron), and "//./pipe/name": NT 3.1 has pipes under "\\\\.\\pipe\\" only -
+ * ERROR_FILE_NOT_FOUND for the first, and WaitNamedPipe does not take the
+ * second (measured, src/test/uvpipe.c; VS Code: "read ENOTCONN", no language
+ * server).  buf: MAX_PATH characters; the name itself when there is nothing to do. */
+#define SL194(c) ((c) == '\\' || (c) == '/')
+#define PIPENAME194(T, fn, len) const T *fn(const T *n, T *buf) \
+{ \
+    int i, k; DWORD v = GetVersion(); \
+    if (!n || !SL194(n[0]) || !SL194(n[1]) || (n[2] != '?' && n[2] != '.') || !SL194(n[3]) || (n[4] | 32) != 'p' || (n[5] | 32) != 'i' || (n[6] | 32) != 'p' || (n[7] | 32) != 'e' || !SL194(n[8])) return n; \
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || (k = len(n)) >= MAX_PATH) return n; \
+    for (i = 0; i <= k; i++) buf[i] = n[i] == '/' && n[2] == '.' ? (T)'\\' : n[i]; \
+    buf[2] = '.'; \
+    return buf; \
+}
+PIPENAME194(WCHAR, rexsh_pipename_w, lstrlenW)
+PIPENAME194(char, rexsh_pipename_a, lstrlenA)
 void rexsh_pipe66_made(HANDLE h, LPCWSTR name, DWORD openmode);                    /* shimapi66.c */
 REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo, LPSECURITY_ATTRIBUTES sa)
 {
-    SA194 t; int bad, v = nt194(); HANDLE h; DWORD e, n = 0; LPSECURITY_ATTRIBUTES s;
+    SA194 t; int bad, v = nt194(); HANDLE h; DWORD e, n = 0; LPSECURITY_ATTRIBUTES s; WCHAR pb[MAX_PATH];
+    name = rexsh_pipename_w(name, pb);
     if (!v) {                                                   /* Windows 9x: REXSHIM's own pipes */
         char a[MAX_PATH];
         if (!name || !WideCharToMultiByte(CP_ACP, 0, name, -1, a, MAX_PATH, NULL, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; }
@@ -124,6 +142,8 @@ REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWOR
     SetLastError(e);
     return h;
 }
+REXAPI BOOL WINAPI rex_CallNamedPipeW(LPCWSTR name, LPVOID in, DWORD nin, LPVOID out, DWORD nout, LPDWORD got, DWORD tmo)
+{ WCHAR pb[MAX_PATH]; return CallNamedPipeW(rexsh_pipename_w(name, pb), in, nin, out, nout, got, tmo); }         /* (Windows 9x: REXUNI's) */
 /* for shimapi30.c: the ANSI function on Windows NT */
 HANDLE rexsh_pipe194_a(LPCSTR name, DWORD om, DWORD pm, DWORD maxi, DWORD ob, DWORD ib, DWORD tmo, LPSECURITY_ATTRIBUTES sa)
 {
