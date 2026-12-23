@@ -52,6 +52,7 @@ static void ob_new(XE *e, IC *c, void *src)
     t->v = V_OB; t->ref = 1; t->e = e; c->obs = t;
     if (w && w->fin == wv_fin()) { t->w = w; wo_ref(w); t->tok = wrt_listen(w, "VectorChanged", t); return; }
     for (i = 0; i < 2; i++) if (SUCCEEDED(QI(src, wrt_iid(I[i]), &t->o)) && t->o) { if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void *, LONGLONG *))VT(t->o)[6])(t->o, t, &t->tok))) return; RELEASE(t->o); t->o = NULL; }
+    { const MIF *m = wm_gen("Windows.Foundation.Collections.IObservableVector`1", "Object"); if (m && SUCCEEDED(QI(src, &m->iid, &t->o)) && t->o) { if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void *, LONGLONG *))VT(t->o)[6])(t->o, t, &t->tok))) return; RELEASE(t->o); t->o = NULL; } }          /* (C++/WinRT's lists have only that) */
 }
 
 /* ---- going through any list -------------------------------------------------------------------------- */

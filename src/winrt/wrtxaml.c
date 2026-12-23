@@ -1051,6 +1051,13 @@ static HRESULT WINAPI sp_chain(XF *t, IUnknown *chain)       /* ISwapChainPanelN
     return S_OK;
 }
 static HRESULT WINAPI sp_handle(XF *t, HANDLE h) { (void)t; (void)h; wrt_once("not there:", "ISwapChainPanelNative2.SetSwapChainHandle"); return E_NOTIMPL; }
+/* IWindowPrivate: nobody has written it down, but Microsoft's own programs ask Window for it (islands whose ground is that of the window around them) */
+static HRESULT WINAPI wp_iids(XF *t, DWORD *n, void **l) { (void)t; if (!n || !l) return E_POINTER; *n = 0; *l = NULL; return S_OK; }
+static HRESULT WINAPI wp_name(XF *t, HS *h) { (void)t; if (!h) return E_POINTER; *h = hs_a(WUX "Window"); return S_OK; }
+static HRESULT WINAPI wp_trust(XF *t, int *l) { (void)t; if (!l) return E_POINTER; *l = 0; return S_OK; }
+static HRESULT WINAPI wp_get(XF *t, BYTE *b) { if (!b) return E_POINTER; *b = (BYTE)wrt_get_i(t->o, "*transparent", 0); return S_OK; }
+static HRESULT WINAPI wp_put(XF *t, BYTE b) { wrt_put_i(t->o, "*transparent", b != 0); return S_OK; }
+static void *const V_WPR[] = { (void *)xi_qi, (void *)xi_add, (void *)xi_rel, (void *)wp_iids, (void *)wp_name, (void *)wp_trust, (void *)wp_get, (void *)wp_put };
 static void *const V_SP[] = { (void *)xi_qi, (void *)xi_add, (void *)xi_rel, (void *)sp_chain, (void *)sp_handle };
 /* CoreIndependentInputSource: the pointer's events on the thread that asked for them */
 typedef struct { void *const *v; LONG ref; WO *src, *args; const char *ev; } POST;
@@ -1242,4 +1249,4 @@ const WI wrt_i_xaml[] = {
     { WUX "*", M_ANY, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_xaml[] = { { WUX "UIElement", ue_init, 1 }, { WUX "*", x_init, 1 }, { WUX "Application", app_init, 1 }, { NULL, NULL, 0 } };
 #define SPN { 0xF92F19D2, 0x3ADE, 0x45A6, { 0xA2, 0x0C, 0xF6, 0xF1, 0xEA, 0x90, 0x55, 0x4B } }
-const WX wrt_x_xaml[] = { { WUC "SwapChainPanel", SPN, V_SP }, { WUC "SwapChainPanel", { 0xD5A2F60C, 0x37B2, 0x44A2, { 0x93, 0x7B, 0x8D, 0x8E, 0xB9, 0x72, 0x68, 0x21 } }, V_SP }, { WUC "SwapChainBackgroundPanel", { 0x43BEBD4E, 0xADD5, 0x4035, { 0x8F, 0x85, 0x56, 0x08, 0xD0, 0x8E, 0x9D, 0xC9 } }, V_SP }, { NULL } };
+const WX wrt_x_xaml[] = { { WUX "Window", { 0x06636C29, 0x5A17, 0x458D, { 0x8E, 0xA2, 0x24, 0x22, 0xD9, 0x97, 0xA9, 0x22 } }, V_WPR }, { WUC "SwapChainPanel", SPN, V_SP }, { WUC "SwapChainPanel", { 0xD5A2F60C, 0x37B2, 0x44A2, { 0x93, 0x7B, 0x8D, 0x8E, 0xB9, 0x72, 0x68, 0x21 } }, V_SP }, { WUC "SwapChainBackgroundPanel", { 0x43BEBD4E, 0xADD5, 0x4035, { 0x8F, 0x85, 0x56, 0x08, 0xD0, 0x8E, 0x9D, 0xC9 } }, V_SP }, { NULL } };
