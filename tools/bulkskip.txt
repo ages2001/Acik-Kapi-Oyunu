@@ -2174,7 +2174,6 @@ kernel32.dll   CheckElevation                               no prototype in the 
 kernel32.dll   CheckForReadOnlyResource                     no prototype in the headers
 kernel32.dll   CheckForReadOnlyResourceFilter               no prototype in the headers
 kernel32.dll   CloseConsoleHandle                           no prototype in the headers
-kernel32.dll   ClosePseudoConsole                           no prototype in the headers
 kernel32.dll   CloseState                                   no prototype in the headers
 kernel32.dll   CmdBatNotification                           no prototype in the headers
 kernel32.dll   CompareCalendarDates                         no prototype in the headers
@@ -2188,7 +2187,6 @@ kernel32.dll   CreateActCtxWWorker                          no prototype in the 
 kernel32.dll   CreateEnclave                                no prototype in the headers
 kernel32.dll   CreateProcessInternalA                       no prototype in the headers
 kernel32.dll   CreateProcessInternalW                       no prototype in the headers
-kernel32.dll   CreatePseudoConsole                          no prototype in the headers
 kernel32.dll   CreateSocketHandle                           no prototype in the headers
 kernel32.dll   CreateVirtualBuffer                          no prototype in the headers
 kernel32.dll   CtrlRoutine                                  no prototype in the headers
@@ -2336,7 +2334,6 @@ kernel32.dll   RegisterWowExec                              no prototype in the 
 kernel32.dll   ReleaseActCtxWorker                          no prototype in the headers
 kernel32.dll   RemoveLocalAlternateComputerNameA            no prototype in the headers
 kernel32.dll   RemoveLocalAlternateComputerNameW            no prototype in the headers
-kernel32.dll   ResizePseudoConsole                          no prototype in the headers
 kernel32.dll   RestoreLastError                             no prototype in the headers
 kernel32.dll   RtlSecureZeroMemory                          must work (not stubbed)
 kernel32.dll   SetClientTimeZoneInformation                 no prototype in the headers

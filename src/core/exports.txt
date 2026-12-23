@@ -37,6 +37,8 @@ WideCharToMultiByte rexc_WideCharToMultiByte
 CreateThread rexc_CreateThread
 CreateRemoteThread rexc_CreateRemoteThread
 VirtualAlloc rexc_VirtualAlloc
+VirtualProtect rexc_VirtualProtect
+VirtualProtectEx rexc_VirtualProtectEx
 CreateWindowExW rexc_CreateWindowExW
 CreateWindowExA rexc_CreateWindowExA
 GetEnvironmentVariableW rexc_GetEnvironmentVariableW
