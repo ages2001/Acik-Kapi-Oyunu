@@ -101,7 +101,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser), without the pages themselves
              ("ieframe.dll", ""),
              # Wine's (FAudio): the sound of DirectX's last issue, June 2010 (XAudio 2.7 and XACT 3.7 are COM classes), and Windows 8's XAudio 2.8
-             ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
+             ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("xaudio2_9.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
              # Wine's: DirectMusic (GameMaker 8 plays its music with it, and calls a system without it one without sound)
              ("dmusic.dll", ""), ("dmsynth.dll", ""), ("dmime.dll", ""), ("dmloader.dll", ""), ("dmband.dll", ""), ("dmstyle.dll", ""), ("dmcompos.dll", ""), ("dmscript.dll", ""), ("dswave.dll", ""),
              # Wine's: what DxDiag knows (set-up programs ask it which DirectX there is)
@@ -119,7 +119,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll", "rxmscor.dll",
-                "xaudio2_7.dll", "xaudio2_8.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
+                "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
                 "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
@@ -153,8 +153,10 @@ ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE
 
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
 # pointed at it, REXCORE looks it up when the real name is asked for
-ROSRT_83 = {"windowscodecs.dll": "wincodec.dll", "xaudio2_7.dll": "xaudio27.dll", "xaudio2_8.dll": "xaudio28.dll", "x3daudio1_7.dll": "x3daud17.dll",
+ROSRT_83 = {"windowscodecs.dll": "wincodec.dll", "xaudio2_7.dll": "xaudio27.dll", "xaudio2_8.dll": "xaudio28.dll", "xaudio2_9.dll": "xaudio28.dll", "x3daudio1_7.dll": "x3daud17.dll",
             "xapofx1_5.dll": "xapofx15.dll", "xactengine3_7.dll": "xacten37.dll"}
+# the same file under a later name: XAudio 2.9 (Windows 10) has the functions and methods of 2.8
+ROSRT_ALSO = {"xaudio2_9.dll": "xaudio2_8.dll"}
 
 
 def rosrt_ini(folder, full, need_over={}):
@@ -163,6 +165,7 @@ def rosrt_ini(folder, full, need_over={}):
     if full and os.path.isdir(os.path.join(folder, "..", "gl3")):       # runtime/gl3 beside runtime/rosrt
         have |= {f.lower() for f in os.listdir(os.path.join(folder, "..", "gl3"))}
     have |= {d for d, f in ROSRT_83.items() if f in have}
+    have |= {d for d, f in ROSRT_ALSO.items() if f in have}
     lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
              "; https://reactos.org - sources at https://github.com/reactos/reactos).",
              "; REXSETUP copies a DLL next to the program when the host has no such DLL,",

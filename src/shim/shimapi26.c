@@ -130,6 +130,7 @@ static const char *devpath0_a(const char *in, char *buf, int cap)
 void rexsh_lfn_gone(const WCHAR *p, int check);
 void rexsh_lfn_recase(const WCHAR *p, const WCHAR *newpath);
 int rexsh_lfn_emptied(const WCHAR *dir);
+void rexsh_lfn_dirs(const WCHAR *p);
 int rexsh_lfn_active(void);
 static void gone26a(const char *p, int check)
 { WCHAR w[MAX_PATH * 2]; if (rexsh_lfn_active() && p && MultiByteToWideChar(CP_ACP, 0, p, -1, w, MAX_PATH * 2)) rexsh_lfn_gone(w, check); }
@@ -366,7 +367,7 @@ static BOOL rmdir26(const WCHAR *p)
     BOOL r = RemoveDirectoryW(p);
     if (!r && rexsh_lfn_active()) { DWORD e = GetLastError(); if (rexsh_lfn_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(e); }
     if (!r && old26() && GetLastError() == ERROR_DIR_NOT_EMPTY) { if (rexsh_orig_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(ERROR_DIR_NOT_EMPTY); }
-    if (r) rexsh_lfn_gone(p, 0);
+    if (r) { rexsh_lfn_gone(p, 0); rexsh_lfn_dirs(NULL); }
     return r;
 }
 REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return rmdir26(b_); }
@@ -581,7 +582,7 @@ static BOOL moved26(BOOL r, const WCHAR *a, const WCHAR *b, const WCHAR *d, DWOR
     if (r && b && old26() && !(fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) rexsh_orig_moved(a, b);
     if (!b || !rexsh_lfn_active() || (fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) return r;
     if (!r) { DWORD e = GetLastError(); rexsh_lfn_gone(b, 1); SetLastError(e == ERROR_ALREADY_EXISTS && (fl & 1) ? ERROR_ACCESS_DENIED : e); }      /* (a folder is not replaced) */
-    else { if (lstrcmpiW(a, b)) rexsh_lfn_gone(a, 0); rexsh_lfn_recase(b, d); }        /* (a file that was replaced has the new name's letters too) */
+    else { if (lstrcmpiW(a, b)) rexsh_lfn_gone(a, 0); rexsh_lfn_recase(b, d); rexsh_lfn_dirs(b); }        /* (a file that was replaced has the new name's letters too) */
     return r;
 }
 REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { BOOL r; PW(a, s); NW(b, d); r = moved26(MoveFileW(a_, b_), a_, b_, d, 0); if (r) rexsh_cpl_put(b_); return r; }

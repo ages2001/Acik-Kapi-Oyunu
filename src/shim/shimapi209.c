@@ -727,6 +727,35 @@ static I64 join209(TM209 *r, int local)
 REXAPI I64 C209 rex__mktime64(TM209 *r) { return join209(r, 1); }
 REXAPI I64 C209 rex__mkgmtime64(TM209 *r) { return join209(r, 0); }
 REXAPI double C209 rex__difftime64(I64 a, I64 b) { return (double)(a - b); }
+/* The same with times of 32 bits (Visual C++ 2005; in MSVCRT.DLL since Windows
+ * Vista): what is behind 18 January 2038 does not fit and is refused.  86Box
+ * and its libraries (MSYS2, 32 bits) are bound to _mkgmtime32 and _putenv_s. */
+typedef long T32;
+static T32 fit209(I64 v) { if (v < 0 || v > 0x7FFFFFFF) { if (v != -1) bad209(EINVAL209); return -1; } return (T32)v; }
+REXAPI T32 C209 rex__time32(T32 *t) { T32 v = fit209(now209() / 1000); if (t) *t = v; return v; }
+REXAPI T32 C209 rex__mktime32(TM209 *r) { return fit209(join209(r, 1)); }
+REXAPI T32 C209 rex__mkgmtime32(TM209 *r) { return fit209(join209(r, 0)); }
+REXAPI double C209 rex__difftime32(T32 a, T32 b) { return (double)a - (double)b; }
+REXAPI int C209 rex__gmtime32_s(TM209 *r, const T32 *t) { I64 v = t ? *t : -1; return rex__gmtime64_s(r, t ? &v : NULL); }
+REXAPI int C209 rex__localtime32_s(TM209 *r, const T32 *t) { I64 v = t ? *t : -1; return rex__localtime64_s(r, t ? &v : NULL); }
+REXAPI TM209 *C209 rex__gmtime32(const T32 *t) { TM209 *b = buf209(); return rex__gmtime32_s(b, t) ? NULL : b; }
+REXAPI TM209 *C209 rex__localtime32(const T32 *t) { TM209 *b = buf209(); return rex__localtime32_s(b, t) ? NULL : b; }
+/* a variable of the program's own C run time; an empty value removes it */
+#define PUTENV209(T, fn, put, len, eq) \
+REXAPI int C209 fn(const T *n, const T *v) \
+{ \
+    typedef int (C209 *P)(const T *); T *b; size_t a, c, i; int r; CRT(P, f, put); \
+    if (!n || !v || !*n) return bad209(EINVAL209); \
+    a = (size_t)len(n); c = (size_t)len(v); \
+    for (i = 0; i < a; i++) if (n[i] == eq) return bad209(EINVAL209); \
+    if (!f) return bad209(12); \
+    b = (T *)HeapAlloc(GetProcessHeap(), 0, (a + c + 2) * sizeof(T)); if (!b) return bad209(12); \
+    memcpy(b, n, a * sizeof(T)); b[a] = eq; memcpy(b + a + 1, v, (c + 1) * sizeof(T)); \
+    r = f(b); HeapFree(GetProcessHeap(), 0, b); \
+    return r ? *errno209() : 0; \
+}
+PUTENV209(char, rex__putenv_s, "_putenv", lstrlenA, '=')
+PUTENV209(WCHAR, rex__wputenv_s, "_wputenv", lstrlenW, '=')
 typedef struct { I64 time; unsigned short ms; short zone, dst; } TIMEB209;
 REXAPI void C209 rex__ftime64(TIMEB209 *t)
 {

@@ -79,12 +79,14 @@ struct WO {
     void *d; void (*fin)(WO *o);                             /* the data of whoever made it */
     WT ty[2];                                                /* a collection's or value's types */
     void *wk; int bag;                                       /* its weak reference; bag: properties without a method of their own are kept */
+    void (*chg)(WO *o, const char *key);                     /* told when such a property has been set */
 };
 /* what the parts give: methods by interface, and what a new object of a class needs */
 typedef struct { const char *m; void *f; } WM;
-typedef struct { const char *iface; const WM *m; int raw; } WI;                 /* raw: HRESULT WINAPI f(const WTH *, DWORD *args) */
+typedef struct { const char *iface; const WM *m; int raw; } WI;                 /* iface: with '*' at its end all that begin so; raw: HRESULT WINAPI f(const WTH *, DWORD *args) */
 typedef struct { const char *cls; HRESULT (*init)(WO *o); int bag; } WC;                /* cls: a class, or with '*' at its end all that begin so; bag: properties are kept and given back */
-typedef struct { const MIF *i; const MME *m; void *f; const char *key; DWORD hash; WORD nb; BYTE op, raw; int no; const MIF *inst; } WTH;      /* one method; i: the interface it is defined in, inst: with its types */
+typedef struct { const MIF *i; const MME *m; void *f; const char *key; DWORD hash; WORD nb; BYTE op, raw; int no; const MIF *inst; } WTH;
+#define SLOT(h) ((h)->no + 6)                                /* its place in the table: which one of several with the same name */      /* one method; i: the interface it is defined in, inst: with its types */
 /* interfaces that are not in the metadata (IBufferByteAccess ...): the object is t->o as well; the first three methods are always xi_qi, xi_add, xi_rel */
 typedef struct { void *const *v; WO *o; } XF;
 typedef struct { const char *cls; GUID iid; void *const *v; } WX;
@@ -116,6 +118,7 @@ void wrt_put_own(WO *o, const char *key, WO *v);             /* the reference is
 int  wrt_get_i(WO *o, const char *key, int def); double wrt_get_d(WO *o, const char *key, double def); void *wrt_get_o(WO *o, const char *key); HS wrt_get_s(WO *o, const char *key);       /* no reference */
 int  wrt_get(WO *o, const char *key, void *v, int size);
 const GUID *wrt_iid(const char *iface);
+#define WRT_PASS ((HRESULT)0xE0520001L)                       /* a raw method that leaves the call to what is done without it */
 void *wo_over(WO *o, const char *iface);                     /* the methods a program's class may have replaced (IApplicationOverrides ...): its pointer, with a reference */
 extern void *const wrt_nothing;                              /* for tables marked raw: a method that has nothing to do here, and that is right (S_OK) */
 #define QI(p, iid, out) (((IUnknown *)(p))->lpVtbl->QueryInterface((IUnknown *)(p), (iid), (void **)(out)))
@@ -123,9 +126,16 @@ extern void *const wrt_nothing;                              /* for tables marke
 #define RELEASE(p) (((IUnknown *)(p))->lpVtbl->Release((IUnknown *)(p)))
 #define VT(p) (*(void ***)(p))                               /* the methods of a program's object by number: 6 is the first one behind IInspectable's */
 HRESULT wrt_error(HRESULT hr, const char *text);             /* RoOriginateError */
+HRESULT wo_call(WF *f, int slot, const DWORD *args, DWORD nb);                         /* a method by its place in the table; args: nb bytes behind the object */
+int  wm_args(const MME *m, const MIF *inst, int k, WT *t);   /* the k-th parameter: its code (80h: out), 0 when there are fewer */
+HRESULT wrt_missing(const WTH *h, DWORD *a);                 /* what a method answers that is not there: E_NOTIMPL, and a line in the trace */
+int  wrt_default(WO *o, const char *key, const WT *t, void *out);                       /* (wrtxaml.c) a property nobody has set; 1: it has a value all the same */
+LONGLONG wrt_listen(WO *o, const char *event, void *handler); void wrt_unlisten(WO *o, const char *event, LONGLONG token);
+HRESULT wrt_compose(WF *fac, void *outer, void **inner, void *val, WO **made);          /* the same for a factory with parameters of its own */
 
 /* ---- wrtcoll.c ---------------------------------------------------------------------- */
 typedef struct { DWORD n, cap, stamp; BYTE *b; int z; WT t; WO *of; void (*changed)(WO *o, int what, DWORD at); void *ctx; } WVEC;       /* of: a view of that one; what: 0 reset, 1 inserted, 2 removed, 3 changed */
+WO   *wv_newi(const MIF *i); WO *wmap_newi(const MIF *i); void (*wv_fin(void))(WO *);               /* by the interface; what ends a vector (to know one) */
 WO   *wv_new(const char *elem);                              /* an IVector of that type ("String", "Object", "Windows.UI.Xaml.UIElement") */
 WO   *wv_view(const char *elem);                             /* an IVectorView with items of its own (wv_add) */
 HRESULT wv_init(WO *o);                                      /* a class that is a collection by its interfaces */
@@ -154,6 +164,7 @@ void *wrt_alloc(DWORD n); void wrt_free(void *p);
 FARPROC wrt_shim(const char *fn);                            /* a function of REXSHIM.DLL (or of the system) */
 void *wrt_com(DWORD n);                                      /* CoTaskMemAlloc */
 void wrt_lock(void); void wrt_unlock(void);
+void wrt_ncpy(char *d, const char *s, int n);                /* lstrcpynA (Windows NT 3.1 has none) */
 
 /* ---- wrtsys.c ------------------------------------------------------------------------- */
 typedef REXAPPX WPK;
@@ -164,6 +175,7 @@ void wrt_flush(void);                                        /* settings that ar
 WO  *wrt_uri(HS s);                                          /* NULL: not one */
 int  wrt_utf8(const BYTE *s, int n, WCHAR *w); int wrt_to8(const WCHAR *w, int n, BYTE *b);
 void wrt_language(char *b);
+HANDLE wrt_open(const char *path);                           /* to be read, by its long name also where the disk has short ones (NT 3.1's FAT); INVALID_HANDLE_VALUE */
 /* ---- wrtstor.c, wrtpri.c ---------------------------------------------------------------- */
 WO  *wrt_folder(HS path); WO *wrt_file(HS path);             /* StorageFolder, StorageFile */
 HS   wrt_resource(const char *dir, const char *name, const char *map);        /* a text of resources.pri; NULL: none */

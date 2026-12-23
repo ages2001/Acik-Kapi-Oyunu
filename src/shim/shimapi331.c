@@ -148,7 +148,7 @@ void rexsh_editbrush(HBITMAP bm)
     if (!on331() || !GetObjectA(bm, sizeof b, &b) || (b.bmWidth <= 8 && b.bmHeight <= 8)) return;
     t = GetCurrentThreadId();
     for (i = 0; i < 16; i++) if (tid[i] == t) return;
-    i = (int)InterlockedIncrement(&n) - 1; if (i >= 16) return;
+    i = (int)rexl_add(&n, 1) - 1; if (i >= 16) return;
     tid[i] = t;
     if (SetWindowsHookExA(WH_CALLWNDPROC, hook331, NULL, t)) rexsh_trace("edit fields: a program for common controls 6 paints them with a pattern", NULL, (DWORD)b.bmWidth, (DWORD)b.bmHeight);
 }

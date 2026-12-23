@@ -71,6 +71,7 @@ void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, D
 int  rexsh_port_mode(HANDLE h);                                                              /* 1: no packet for what is done at once (SetFileCompletionNotificationModes) */
 int  rexsh_port_close(HANDLE h);
 DWORD WINAPI rex_QueueUserAPC(PAPCFUNC fn, HANDLE th, ULONG_PTR data);                       /* shimapi12.c */
+HANDLE WINAPI rex_OpenProcess(DWORD acc, BOOL inh, DWORD pid);
 #undef GetTickCount
 
 #define E_INTR        10004
@@ -922,6 +923,50 @@ REXAPI int WINAPI rex_select(int n, FDS *r, FDS *w, FDS *x, const TVAL *t)
 }
 
 /* ---- Winsock 2: sockets --------------------------------------------------- */
+/* A socket for another process.  Winsock 1.1's sockets are handles of the
+ * kernel, and NT 3.1's WSOCK32 takes one it has not made itself (measured:
+ * src/test/sockdup.c): the handle is copied into that process and its value
+ * travels as dwProviderReserved.  What only REXSHIM knows of the socket goes
+ * with it in dwServiceFlags4 - these numbers mean something to the two halves
+ * here only.  (Chrome 159's browser makes the sockets of its network process:
+ * without this no request ever got an answer.)  Not for REXSHIM's IPv6
+ * sockets: their other half is a table of this process (shimapi260.c). */
+#define DUPMARK183 0x52580000UL
+#define AF6_183 23
+static SOCK adopt183(const PI183 *p)
+{
+    SOCK r = (SOCK)p->resv; SK *k; int t = 0, n = sizeof t; ULONG one = 1;
+    NEED(NOSOCK)
+    if ((p->f4 & 0xFFFF0000UL) != DUPMARK183 || HF(PI_GSO, H_getsockopt)(r, 0xFFFF, 0x1008 /* SO_TYPE */, (char *)&t, &n)) { err183(E_INVAL); return NOSOCK; }
+    if (p->f4 & 1) HF(PI_IOC, H_ioctlsocket)(r, (long)0x8004667E /* FIONBIO */, &one);
+    lock();
+    k = fresh(r, p->af, t, p->proto);
+    if (k) { k->nb = (BYTE)(p->f4 & 1); if (p->f4 & 2) { k->conn = 1; k->tcon = GetTickCount(); } }
+    unlock();
+    rexsh_trace("WSASocket: from another process", NULL, (DWORD)r, p->f4);
+    return r;
+}
+static int dup183(SOCK s, DWORD pid, void *info, int wide)
+{
+    HANDLE p, h = NULL; SK *k; SOCK r; int af, type, proto, i; DWORD fl; PI183 *o = (PI183 *)info;
+    if (!info) return err183(E_FAULT);
+    NEED(-1)
+    if (up183 != 1) return err183(E_OPNOTSUPP);
+    lock();
+    k = get(s);
+    if (!k) { unlock(); return err183(E_NOTSOCK); }
+    r = k->real; af = k->af; type = k->type; proto = k->proto; fl = DUPMARK183 | (k->nb ? 1 : 0) | (isconn(k) ? 2 : 0);
+    unlock();
+    if (af == AF6_183) { rexsh_trace("WSADuplicateSocket: an IPv6 socket", NULL, (DWORD)s, pid); return err183(E_OPNOTSUPP); }
+    if ((p = rex_OpenProcess(PROCESS_DUP_HANDLE, FALSE, pid)) == NULL) return err183(GetLastError() == ERROR_ACCESS_DENIED ? E_ACCES : E_INVAL);
+    i = DuplicateHandle(GetCurrentProcess(), (HANDLE)r, p, &h, 0, FALSE, DUPLICATE_SAME_ACCESS); CloseHandle(p);
+    if (!i) { rexsh_trace("WSADuplicateSocket: no copy of the handle", NULL, (DWORD)r, GetLastError()); return err183(E_NOBUFS); }
+    memset(o, 0, wide ? PIWSZ : PIASZ);
+    proto183(o, (char *)info + sizeof(PI183), wide, type == 2);
+    o->af = af; o->type = type; o->proto = proto; o->resv = (DWORD)(ULONG_PTR)h; o->f4 = fl;
+    rexsh_trace("WSADuplicateSocket: for process", NULL, pid, o->resv);
+    return 0;
+}
 REXAPI SOCK WINAPI rex_WSASocketW(int af, int type, int proto, void *info, UINT g, DWORD fl)
 {
     typedef SOCK (WINAPI *P)(int, int, int, void *, UINT, DWORD);
@@ -929,7 +974,7 @@ REXAPI SOCK WINAPI rex_WSASocketW(int af, int type, int proto, void *info, UINT 
     if (h) return h(af, type, proto, info, g, fl);
     if (info) {
         const PI183 *p = (const PI183 *)info;
-        if (p->resv) { err183(E_INVAL); return NOSOCK; }            /* a socket of another process */
+        if (p->resv) return adopt183(p);                            /* a socket of another process: WSADuplicateSocket made it ours */
         if (af == -1) af = p->af;
         if (type == -1) type = p->type;
         if (proto == -1) proto = p->proto;
@@ -963,13 +1008,13 @@ REXAPI int WINAPI rex_WSADuplicateSocketW(SOCK s, DWORD pid, void *info)
 {
     typedef int (WINAPI *P)(SOCK, DWORD, void *);
     P h = (P)ws2_183("WSADuplicateSocketW");
-    return h ? h(s, pid, info) : err183(E_OPNOTSUPP);
+    return h ? h(s, pid, info) : dup183(s, pid, info, 1);
 }
 REXAPI int WINAPI rex_WSADuplicateSocketA(SOCK s, DWORD pid, void *info)
 {
     typedef int (WINAPI *P)(SOCK, DWORD, void *);
     P h = (P)ws2_183("WSADuplicateSocketA");
-    return h ? h(s, pid, info) : err183(E_OPNOTSUPP);
+    return h ? h(s, pid, info) : dup183(s, pid, info, 0);
 }
 static int enum183(const char *fn, int *want, void *buf, DWORD *len, int wide)
 {

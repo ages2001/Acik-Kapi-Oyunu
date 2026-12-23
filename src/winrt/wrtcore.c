@@ -114,7 +114,8 @@ static WO *args(const char *cls) { WO *o = wo_new(cls); if (o) o->bag = 1; retur
 static void put_b(WO *o, const char *k, int v) { BYTE b = (BYTE)(v != 0); wrt_put(o, k, 'b', &b, 1); }
 static KST keyst(LPARAM l) { KST k; k.repeat = LOWORD(l); k.scan = HIWORD(l) & 0xFF; k.ext = (BYTE)(l >> 24 & 1); k.menu = (BYTE)(l >> 29 & 1); k.was = (BYTE)(l >> 30 & 1); k.up = (BYTE)((DWORD)l >> 31); return k; }
 static int fire(CVIEW *v, const char *ev, WO *a)             /* 1: a handler has set Handled */
-{ int h; if (!a) return 0; wrt_fire(v->win, ev, wo_def(v->win), wo_def(a)); h = wrt_get_i(a, "Handled", 0); wo_rel(a); return h; }
+{ int h; if (!a) return 0; wrt_fire(v->win, ev, wo_def(v->win), wo_def(a)); if (v->xwin) wrt_fire(v->xwin, ev, wo_def(v->xwin), wo_def(a));       /* (XAML's Window has some of the same) */
+  h = wrt_get_i(a, "Handled", 0); wo_rel(a); return h; }
 static int mods(void) { return (GetKeyState(VK_CONTROL) < 0 ? 1 : 0) | (GetKeyState(VK_MENU) < 0 ? 2 : 0) | (GetKeyState(VK_SHIFT) < 0 ? 4 : 0); }          /* VirtualKeyModifiers */
 static WO *g_mouse;
 static WO *mouse(void)
@@ -367,6 +368,15 @@ CVIEW *wc_make(int is_main)
     v->win->d = v->disp->d = v->view->d = v;
     v->next = g_views; g_views = v; if (is_main) g_main = v->view;
     return v;
+}
+
+CVIEW *wc_worker(void)
+{
+    CVIEW *v; if (g_tls == 0xFFFFFFFFUL) g_tls = TlsAlloc();
+    if ((v = (CVIEW *)wrt_alloc(sizeof *v)) == NULL) return NULL;
+    v->tid = GetCurrentThreadId(); TlsSetValue(g_tls, v); v->disp = wo_new("Windows.UI.Core.CoreDispatcher"); v->hq = CreateWindowA("REXWRT.Tasks", "", WS_POPUP, 0, 0, 0, 0, NULL, NULL, wrt_inst, NULL);
+    if (!v->disp || !v->hq) return NULL;
+    v->disp->d = v; return v;
 }
 
 /* ---- CoreApplicationView ------------------------------------------------------------------------------------ */

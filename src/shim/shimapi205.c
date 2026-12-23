@@ -665,21 +665,9 @@ REXAPI BOOL WINAPI rex_UpdateLayeredWindowIndirect(HWND h, const ULWI205 *i)
     }
     return rex_UpdateLayeredWindow(h, i->dst, (POINT *)i->pt, (SIZE *)i->sz, i->src, (POINT *)i->spt, i->key, (LPVOID)i->bf, i->fl & 7);
 }
-REXAPI int WINAPI rex_GetAwarenessFromDpiAwarenessContext(HANDLE c)
-{
-    typedef int (WINAPI *P)(HANDLE); P f = (P)rexl_proc("USER32.DLL", "GetAwarenessFromDpiAwarenessContext"); LONG_PTR v = (LONG_PTR)c;
-    if (f) return f(c);
-    switch (v) {
-    case -1: case -5: return 0;                                                      /* unaware */
-    case -2: return 1;                                                               /* of the system's */
-    case -3: case -4: return 2;                                                      /* of each monitor's */
-    }
-    return -1;                                                                       /* DPI_AWARENESS_INVALID */
-}
-
 /* ---- shcore: one resolution for all monitors ---------------------------------------- */
 #define E_ARG205 ((LONG)0x80070057UL)
-static int g_aware205 = -1;                                                          /* not set yet */
+int rexsh_dpi_process(int v);                                                        /* shimapi346.c */
 REXAPI LONG WINAPI rex_GetDpiForMonitor(HANDLE m, int type, UINT *x, UINT *y)
 {
     typedef LONG (WINAPI *P)(HANDLE, int, UINT *, UINT *); P f = (P)rexl_proc("SHCORE.DLL", "GetDpiForMonitor");
@@ -693,8 +681,7 @@ REXAPI LONG WINAPI rex_SetProcessDpiAwareness(int v)
     typedef LONG (WINAPI *P)(int); P f = (P)rexl_proc("SHCORE.DLL", "SetProcessDpiAwareness");
     if (f) return f(v);
     if (v < 0 || v > 2) return E_ARG205;
-    if (g_aware205 >= 0) return (LONG)0x80070005UL;                                  /* once for a process */
-    g_aware205 = v;                                                                  /* (nothing is scaled: a program that is aware sees the truth) */
+    if (!rexsh_dpi_process(v)) return (LONG)0x80070005UL;                            /* once for a process */
     return 0;
 }
 REXAPI LONG WINAPI rex_GetProcessDpiAwareness(HANDLE h, int *v)
@@ -703,7 +690,7 @@ REXAPI LONG WINAPI rex_GetProcessDpiAwareness(HANDLE h, int *v)
     if (f) return f(h, v);
     if (!v) return E_ARG205;
     if (h && h != GetCurrentProcess() && !isproc205(h)) return (LONG)(0x80070000UL | (GetLastError() & 0xFFFF));
-    *v = (!h || h == GetCurrentProcess()) && g_aware205 >= 0 ? g_aware205 : 0;
+    *v = (!h || h == GetCurrentProcess()) && rexsh_dpi_process(-1) >= 0 ? rexsh_dpi_process(-1) : 0;
     return 0;
 }
 static int scale205(UINT dpi)

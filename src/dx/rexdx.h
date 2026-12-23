@@ -134,7 +134,7 @@ void  rx_fill(const RXIMG *d, const RECT *r, DWORD raw);                        
 
 /* ---- dxscreen.c -------------------------------------------------------- */
 #define RXS_STRETCH 1                           /* the picture fills dst; otherwise 1:1 from its left top corner */
-void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags);
+void rx_show(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags); void rx_show_dc(HDC to, const RXIMG *im, const RECT *src, const RECT *dst);
 void rx_show_part(HWND w, const RXIMG *im, const RECT *src, const RECT *dst, DWORD flags, const RECT *part);     /* part: only there something changed */
 int  rx_screen_bpp(void);
 DWORD rx_screen_fmt(void);                      /* the Direct3D format closest to the screen's */

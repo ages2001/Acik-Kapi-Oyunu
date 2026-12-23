@@ -174,16 +174,19 @@ static HRESULT mkswap(GOBJ *fact, IUnknown *dev, HWND w, IUnknown *core, int com
     *out = s;
     return S_OK;
 }
-/* for REXWRT (XAML's SwapChainPanel): the picture of a swap chain made for composition, and a call when there is a new one */
+/* for REXWRT (XAML's SwapChainPanel): the picture of a swap chain made for composition - into a DC, or without one straight to the window ctx -, and a call when there is a new one (tell, with ctx; ctx NULL: no more) */
 int WINAPI rxe_RexDxgiPicture(IUnknown *chain, HDC dc, const RECT *to, void (__cdecl *tell)(void *), void *ctx)
 {
-    GSWAP *s = NULL; RXIMG m; RXLEV *l; HBITMAP bm; void *bits; HDC q; int r = 0;
+    GSWAP *s = NULL; RXIMG m; RXLEV *l; int r = 0;
     if (!chain || FAILED(chain->lpVtbl->QueryInterface(chain, &IID_IDXGISwapChain1, (void **)&s))) return 0;
     if (((GOBJ *)s)->kind == GK_SWAP && s->buf) {
-        if (tell) { s->tell = tell; s->tctx = ctx; }
+        if (tell) { s->tell = ctx ? tell : NULL; s->tctx = ctx; }
+        else if (!dc && to && ctx && s->shown) {             /* straight to a window (ctx), at that place in it */
+            RECT src, dst; GLOCK(s->o.dev); l = g_level(s->buf, 0, NULL); m.bits = l->bits; m.pitch = l->pitch; m.w = l->w; m.h = l->h; m.fmt = l->fmt; m.pal = NULL; SetRect(&src, 0, 0, l->w, l->h); dst = *to;
+            rx_show((HWND)ctx, &m, &src, &dst, 0); GUNLOCK(s->o.dev);
+        }
         if (dc && s->shown) {
-            GLOCK(s->o.dev); l = g_level(s->buf, 0, NULL); m.bits = l->bits; m.pitch = l->pitch; m.w = l->w; m.h = l->h; m.fmt = l->fmt; m.pal = NULL; q = rx_dc_open(&m, &bm, &bits);
-            if (q) { if (to->right - to->left == l->w && to->bottom - to->top == l->h) BitBlt(dc, to->left, to->top, l->w, l->h, q, 0, 0, SRCCOPY); else { SetStretchBltMode(dc, COLORONCOLOR); StretchBlt(dc, to->left, to->top, to->right - to->left, to->bottom - to->top, q, 0, 0, l->w, l->h, SRCCOPY); } rx_dc_close(q, bm, bits, &m, 0); }
+            RECT src, dst; GLOCK(s->o.dev); l = g_level(s->buf, 0, NULL); m.bits = l->bits; m.pitch = l->pitch; m.w = l->w; m.h = l->h; m.fmt = l->fmt; m.pal = NULL; SetRect(&src, 0, 0, l->w, l->h); dst = *to; rx_show_dc(dc, &m, &src, &dst);
             GUNLOCK(s->o.dev);
         }
         r = s->shown ? 2 : 1;

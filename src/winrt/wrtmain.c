@@ -7,6 +7,7 @@
 #include <stdarg.h>
 
 HINSTANCE wrt_inst; int wrt_tracing;
+void wrt_awake_end(void);                                   /* wrtgame.c */
 static char g_file[MAX_PATH]; static CRITICAL_SECTION g_cs; static LONG g_csi;
 
 void *wrt_alloc(DWORD n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n ? n : 1); }
@@ -85,6 +86,7 @@ int hs_to_a(HS h, char *b, int cb)
     b[r] = 0;
     return r;
 }
+void wrt_ncpy(char *d, const char *s, int n) { if (n <= 0) return; while (--n > 0 && *s) *d++ = *s++; *d = 0; }
 HRESULT wrt_error(HRESULT hr, const char *text)
 {
     typedef BOOL (WINAPI *P)(HRESULT, HS); P f = (P)wrt_shim("RoOriginateError"); HS s = hs_a(text);
@@ -202,6 +204,7 @@ HRESULT WINAPI wrte_WrtGetFactory(HS name, void **out)
     *out = NULL;
     if (!tables()) return E_FAIL;
     hs_to_a(name, b, sizeof b); c = wm_class(b);
+    if (c && c->flags >> 8 == 255) { wrt_once("a class only telephones have:", b); return 0x80040154L; }                /* REGDB_E_CLASSNOTREG, as on every other Windows 10 */
     if (!c || (!c->nfac && !(c->flags & 1))) { if (wrt_tracing) wrt_log("no class %s", b); return REGDB_E_CLASSNOTREG; }
     if (wrt_tracing) wrt_log("class %s", b);
     return wrt_factory(c, out);
@@ -210,13 +213,14 @@ HRESULT WINAPI wrte_WrtGetFactory(HS name, void **out)
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r)
 {
     (void)r;
-    if (why == DLL_PROCESS_DETACH) wrt_flush();
+    if (why == DLL_PROCESS_DETACH) { wrt_flush(); wrt_awake_end(); }
     if (why == DLL_PROCESS_ATTACH) { wrt_inst = inst; wrt_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; }
     return TRUE;
 }
 
 /* ---- what the parts give ------------------------------------------------------------------------------- */
+extern const WI wrt_i_xaml[], wrt_i_thr[], wrt_i_http[], wrt_i_svc[], wrt_i_game[], wrt_i_pri[]; extern const WC wrt_c_xaml[], wrt_c_thr[], wrt_c_http[], wrt_c_svc[], wrt_c_game[], wrt_c_pri[]; extern const WX wrt_x_xaml[];
 extern const WI wrt_i_coll[], wrt_i_core[], wrt_i_disp[], wrt_i_sys[], wrt_i_stor[]; extern const WC wrt_c_coll[], wrt_c_core[], wrt_c_disp[], wrt_c_sys[], wrt_c_stor[]; extern const WX wrt_x_core[], wrt_x_stor[];
-const WI *const wrt_ifs[] = { wrt_i_coll, wrt_i_core, wrt_i_disp, wrt_i_sys, wrt_i_stor, NULL };
-const WC *const wrt_cls[] = { wrt_c_coll, wrt_c_core, wrt_c_disp, wrt_c_sys, wrt_c_stor, NULL };
-const WX *const wrt_xis[] = { wrt_x_core, wrt_x_stor, NULL };
+const WI *const wrt_ifs[] = { wrt_i_coll, wrt_i_core, wrt_i_disp, wrt_i_sys, wrt_i_stor, wrt_i_http, wrt_i_svc, wrt_i_game, wrt_i_pri, wrt_i_thr, wrt_i_xaml, NULL };      /* (XAML last: it has a word to say for every interface of its own) */
+const WC *const wrt_cls[] = { wrt_c_coll, wrt_c_core, wrt_c_disp, wrt_c_sys, wrt_c_stor, wrt_c_http, wrt_c_svc, wrt_c_game, wrt_c_pri, wrt_c_thr, wrt_c_xaml, NULL };
+const WX *const wrt_xis[] = { wrt_x_core, wrt_x_stor, wrt_x_xaml, NULL };

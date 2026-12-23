@@ -347,6 +347,7 @@ HRESULT rexsh_link_create(const GUID *clsid, const GUID *iid, void **out);   /* 
 HRESULT rexsh_netcfg_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi168.c */
 HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out);     /* shimapi120.c */
 HRESULT rexsh_dshow_create(const GUID *clsid, const GUID *iid, void **out);  /* shimapi280.c */
+HRESULT rexsh_taskbar_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi405.c */
 HRESULT rexsh_class_object(const GUID *clsid, const GUID *iid, void **out);
 REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out)
 {
@@ -367,6 +368,8 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     hr = rexsh_dx_create(clsid, iid, out);                       /* DirectDraw, DirectSound, DirectInput (shimapi120.c) */
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_dshow_create(clsid, iid, out);                    /* DirectShow (shimapi280.c) */
+    if (hr != RX_NOCLASS) return hr;
+    hr = rexsh_taskbar_create(clsid, iid, out);                  /* CLSID_TaskbarList (shimapi405.c) */
     if (hr != RX_NOCLASS) return hr;
     return rexsh_nlm_create(clsid, iid, out);                    /* CLSID_NetworkListManager (shimapi147.c) */
 }

@@ -1761,7 +1761,6 @@ BOOL WINAPI rexb_MFCompareFullToPartialMediaType(DWORD a0, DWORD a1) { (void)a0;
 HRESULT WINAPI rexb_MFCreate2DMediaBuffer(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_MFCreateAMMediaTypeFromMFMediaType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_MFCreateAudioMediaType(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_MFCreateFile(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_MFCreateLegacyMediaBufferOnMFMediaBuffer(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_MFCreateMFByteStreamWrapper(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_MFCreateMFVideoFormatFromMFMediaType(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -1830,8 +1829,6 @@ HRESULT WINAPI rexb_MFWrapMediaType(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (v
 /* ---- mfreadwrite.dll ---- */
 HRESULT WINAPI rexb_MFCreateSinkWriterFromMediaSink(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_MFCreateSinkWriterFromURL(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_MFCreateSourceReaderFromByteStream(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_MFCreateSourceReaderFromURL(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 /* ---- mgmtapi.dll ---- */
 BOOL WINAPI rexb_SnmpMgrClose(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SnmpMgrClose); return FALSE; }
 BOOL WINAPI rexb_SnmpMgrCtl(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_SnmpMgrCtl); return FALSE; }

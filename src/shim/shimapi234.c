@@ -117,7 +117,8 @@ REXAPI BOOL WINAPI rex_GetComboBoxInfo(HWND h, CBI234 *o)
     if (o->edit) { GetWindowRect(o->edit, &o->item); MapWindowPoints(NULL, h, (POINT *)&o->item, 2); }
     else { o->item = r; o->item.right -= cx; InflateRect(&o->item, -1, -1); if (kind == CBS_DROPDOWNLIST) o->edit = h; }
     if (kind == CBS_SIMPLE) { SetRectEmpty(&o->button); o->st = 0x8000 /* STATE_SYSTEM_INVISIBLE */; }
-    else { o->button = r; o->button.left = r.right - cx; o->st = SendMessageA(h, CB_GETDROPPEDSTATE, 0, 0) ? 8 /* STATE_SYSTEM_PRESSED */ : 0; }
+    else { o->button = r; o->button.left = r.right - cx; if (kind == CBS_DROPDOWN && o->edit && o->item.right < o->button.left) o->button.left = o->item.right;      /* NT 3.x leaves a gap between the field and the arrow: it is the button's, or a program makes the box too narrow for its text */
+        o->st = SendMessageA(h, CB_GETDROPPEDSTATE, 0, 0) ? 8 /* STATE_SYSTEM_PRESSED */ : 0; }
     return TRUE;
 }
 typedef struct { DWORD cb; RECT rc; int line, top, bottom, res; DWORD st[6]; } SBI234;

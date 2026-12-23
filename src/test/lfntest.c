@@ -50,7 +50,7 @@ int main(int c, char **v)
     wsprintfA(f, "%s\\*.*", d); t0 = GetTickCount(); wsprintfA(g, "Some long file name %d.text", n - 1); k = count(f, g, &q);
     printf("%d found in %lu ms\n", k, GetTickCount() - t0); t(k == n && q, "FindFirstFile / FindNextFile: all, with their long names, no map file");
     wsprintfA(f, "%s\\*.text", d); t(count(f, NULL, NULL) == n, "FindFirstFile *.text");
-    wsprintfA(f, "%s\\Some long file name 1?.text", d); t(count(f, NULL, NULL) == 10, "FindFirstFile with a question mark");
+    wsprintfA(f, "%s\\Some long file name 1?.text", d); k = count(f, NULL, NULL); t(k == 11, "FindFirstFile with a question mark (1 and 10 to 19: before a point it may stand for nothing)");
     /* two programs at once */
     GetModuleFileNameA(NULL, g, sizeof g); wsprintfA(s, "\"%s\" %s 60 second", g, v[1]);
     {

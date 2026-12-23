@@ -31,6 +31,7 @@
 #include "rexprog.h"
 #include "rexcd.h"
 #include "rexosver.h"
+#include "rexinno.h"
 #include "../setup/rexshort.h"
 #include <string.h>
 #include <stdlib.h>
@@ -201,6 +202,7 @@ static int lfn83(const char *dir, const char *name, char *sh)
  * and _REXLFN.TXT there says which that is.  1: sys = its short name in the
  * system folder, sh = the copy's name. */
 static void lfn83_none(void) { free(g_83m); g_83m = NULL; }
+int rexl_name83(const char *dir, const char *name, char *sh) { lfn83_none(); return lfn83(dir, name, sh); }       /* for rexpkg.c, which has just written the list */
 static int sys83(const char *name, char *sys, char *sh)
 {
     char s[MAX_PATH]; DWORD h = 2166136261UL; int i;
@@ -1628,7 +1630,9 @@ static void known_neuter(const char *app, const char *path, const char *name, re
 /* The Windows a program's file asks for: the system starts none whose subsystem
  * version is newer than itself, so a program made for 10.0 only (Chromium since
  * version 110) runs on nothing older and is not told that it does.  A file that
- * is prepared has a lower number; the original is in _REX\. */
+ * is prepared has a lower number; the original is in _REX\.  An Inno Setup
+ * installer keeps what it asks for in its data (rexinno.h: VS Code's is a
+ * program for 5.0 that wants 10.0). */
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
@@ -1637,6 +1641,7 @@ static const char *asked_mode(const char *exe)
     if (h != INVALID_HANDLE_VALUE) {
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+        { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
         CloseHandle(h);
     }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
@@ -3279,6 +3284,19 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
         long_name(target, NULL);
+    }
+    {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
+        int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
+        if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
+            if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
+            if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
+            { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
+            wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
+            ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+            if (!CreateProcessA(NULL, bc, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) die("The command interpreter did not start.");
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            return 0;
+        }
     }
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where

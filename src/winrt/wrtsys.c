@@ -65,6 +65,18 @@ const WCHAR *wrt_datadirw(int which)
     return d[which];
 }
 static HRESULT ver8(WO *o, const char *k, const WORD *v) { wrt_put(o, k, 'v', v, 8); return S_OK; }
+/* PackageSignatureKind by the package's own signature file, as far as it can be
+ * read without checking it: 0 none, 3 the certificate is one of the Store's,
+ * 1 somebody else's (Developer) */
+static int signer(const char *dir)
+{
+    static const char ST[] = "Microsoft Marketplace CA"; char f[MAX_PATH]; HANDLE h; DWORD n, i; BYTE *b; int r = 0;
+    wsprintfA(f, "%.230s\\AppxSignature.p7x", dir); h = wrt_open(f); if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL); b = n && n < 0x100000UL ? (BYTE *)wrt_alloc(n) : NULL;
+    if (b && ReadFile(h, b, n, &n, NULL)) { r = 1; for (i = 0; i + sizeof ST - 1 <= n; i++) if (!memcmp(b + i, ST, sizeof ST - 1)) { r = 3; break; } }
+    wrt_free(b); CloseHandle(h);
+    return r;
+}
 static HRESULT pk_init(WO *o)
 {
     const WPK *p = wrt_package(); WO *id = wo_new("Windows.ApplicationModel.PackageId"); WORD v[4]; LONGLONG t = 0; WCHAR w[MAX_PATH]; HS h; WIN32_FIND_DATAA fd; HANDLE f;
@@ -74,7 +86,7 @@ static HRESULT pk_init(WO *o)
     wrt_put_own(o, "Id", id); put_b(o, "IsFramework", p->framework); put_a(o, "DisplayName", p->display); put_a(o, "PublisherDisplayName", p->pubdisp); put_a(o, "Description", p->desc); put_b(o, "IsResourcePackage", 0); put_b(o, "IsBundle", 0); put_b(o, "IsDevelopmentMode", 0); put_b(o, "IsOptional", 0);
     MultiByteToWideChar(CP_ACP, 0, p->dir, -1, w, MAX_PATH); h = hs_new(w, -1); wrt_put_own(o, "InstalledLocation", wrt_folder(h)); wrt_put_s(o, "InstalledPath", h); wrt_put_s(o, "EffectivePath", h); hs_del(h);
     { char l[200]; int i; wsprintfA(l, "ms-appx:///%.160s", p->logo); for (i = 0; l[i]; i++) if (l[i] == '\\') l[i] = '/'; h = hs_a(l); wrt_put_own(o, "Logo", wrt_uri(h)); hs_del(h); }
-    wrt_put_i(o, "SignatureKind", 3);                        /* PackageSignatureKind.Store */
+    wrt_put_i(o, "SignatureKind", signer(p->dir));
     if ((f = FindFirstFileA(p->dir, &fd)) != INVALID_HANDLE_VALUE) { t = (LONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32 | fd.ftLastWriteTime.dwLowDateTime; FindClose(f); }
     wrt_put(o, "InstalledDate", 'v', &t, 8); wrt_put(o, "InstallDate", 'v', &t, 8); wrt_put_own(o, "Dependencies", wv_view("Windows.ApplicationModel.Package"));
     return S_OK;
@@ -340,7 +352,8 @@ static const WM M_U[] = { { "get_AbsoluteUri", (void *)u_abs }, { "get_DisplayUr
 static const WM M_U2[] = { { "get_AbsoluteCanonicalUri", (void *)u_abs }, { "get_DisplayIri", (void *)u_abs }, { NULL, NULL } };
 static const WM M_UF[] = { { "CreateUri", (void *)u_make }, { "CreateWithRelativeUri", (void *)u_make2 }, { NULL, NULL } };
 static const WM M_UE[] = { { "UnescapeComponent", (void *)u_unesc }, { "EscapeComponent", (void *)u_esc }, { NULL, NULL } };
-static HRESULT WINAPI sb_text(WF *t, HS *out) { if (!out) return E_POINTER; if (t->o->fin == ufin) return u_abs(t, out); if (t->o->c) *out = hs_a(NM(t->o->c->name)); else *out = NULL; return S_OK; }        /* IStringable: the class's name when there is nothing better */
+int wrt_http_text(WO *o, HS *out);                           /* wrthttp.c */
+static HRESULT WINAPI sb_text(WF *t, HS *out) { if (!out) return E_POINTER; if (wrt_http_text(t->o, out)) return S_OK; if (t->o->fin == ufin) return u_abs(t, out); if (t->o->c) *out = hs_a(NM(t->o->c->name)); else *out = NULL; return S_OK; }        /* IStringable: the class's name when there is nothing better */
 static const WM M_SB[] = { { "ToString", (void *)sb_text }, { NULL, NULL } };
 
 int wrt_utf8(const BYTE *s, int n, WCHAR *w)                 /* the letters written */

@@ -9,6 +9,7 @@
 #
 # origin: REX ---------------------------------------------------------------
 RexShimVersion                           rex_ShimVersion
+RexFlsThreadEnd                          rex_FlsThreadEnd
 RexCName                                 rex_CName
 # origin: kernel32 ----------------------------------------------------------
 InitializeCriticalSectionAndSpinCount    rex_InitializeCriticalSectionAndSpinCount
@@ -5538,6 +5539,45 @@ EnumPropsExA                             rex_EnumPropsExA
 EnumPropsExW                             rex_EnumPropsExW
 # shimapi420.c: packaged programs: identity, classes, Direct3D 11
 D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
+GetDpiAwarenessContextForProcess         rex_GetDpiAwarenessContextForProcess
+SetThreadDpiHostingBehavior              rex_SetThreadDpiHostingBehavior
+GetThreadDpiHostingBehavior              rex_GetThreadDpiHostingBehavior
+GetWindowDpiHostingBehavior              rex_GetWindowDpiHostingBehavior
+SetDialogDpiChangeBehavior               rex_SetDialogDpiChangeBehavior
+GetDialogDpiChangeBehavior               rex_GetDialogDpiChangeBehavior
+SetDialogControlDpiChangeBehavior        rex_SetDialogControlDpiChangeBehavior
+GetDialogControlDpiChangeBehavior        rex_GetDialogControlDpiChangeBehavior
+# shimapi405.c: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList
+DeleteMenu                               rex88_DeleteMenu
+RemoveMenu                               rex88_RemoveMenu
+SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
+# shimapi406.c: DragDetect waits in the program
+DragDetect                               rex406_DragDetect
+# shimapi209.c: C functions with 32-bit times, _putenv_s
+_time32                                  rex__time32
+_mktime32                                rex__mktime32
+_mkgmtime32                              rex__mkgmtime32
+_difftime32                              rex__difftime32
+_gmtime32                                rex__gmtime32
+_gmtime32_s                              rex__gmtime32_s
+_localtime32                             rex__localtime32
+_localtime32_s                           rex__localtime32_s
+_putenv_s                                rex__putenv_s
+_wputenv_s                               rex__wputenv_s
+# shimapi421.c: delay-loaded functions by the system, numbers of generic interfaces
+ResolveDelayLoadedAPI                    rex_ResolveDelayLoadedAPI
+ResolveDelayLoadsFromDll                 rex_ResolveDelayLoadsFromDll
+QueryOptionalDelayLoadedAPI              rex_QueryOptionalDelayLoadedAPI
+RoGetParameterizedTypeInstanceIID        rex_RoGetParameterizedTypeInstanceIID
+RoParameterizedTypeExtraGetTypeSignature rex_RoParameterizedTypeExtraGetTypeSignature
+RoFreeParameterizedTypeExtra             rex_RoFreeParameterizedTypeExtra
+RoGetBufferMarshaler                     rex_RoGetBufferMarshaler
+# shimapi422.c: Media Foundation: the source reader, byte streams
+MFCreateSourceReaderFromURL              rex_MFCreateSourceReaderFromURL
+MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
+MFCreateFile                             rex_MFCreateFile
+MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
+MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -7255,7 +7295,6 @@ MFCompareFullToPartialMediaType                  rexb_MFCompareFullToPartialMedi
 MFCreate2DMediaBuffer                            rexb_MFCreate2DMediaBuffer
 MFCreateAMMediaTypeFromMFMediaType               rexb_MFCreateAMMediaTypeFromMFMediaType
 MFCreateAudioMediaType                           rexb_MFCreateAudioMediaType
-MFCreateFile                                     rexb_MFCreateFile
 MFCreateLegacyMediaBufferOnMFMediaBuffer         rexb_MFCreateLegacyMediaBufferOnMFMediaBuffer
 MFCreateMFByteStreamWrapper                      rexb_MFCreateMFByteStreamWrapper
 MFCreateMFVideoFormatFromMFMediaType             rexb_MFCreateMFVideoFormatFromMFMediaType
@@ -7323,8 +7362,6 @@ MFValidateMediaTypeSize                          rexb_MFValidateMediaTypeSize
 MFWrapMediaType                                  rexb_MFWrapMediaType
 MFCreateSinkWriterFromMediaSink                  rexb_MFCreateSinkWriterFromMediaSink
 MFCreateSinkWriterFromURL                        rexb_MFCreateSinkWriterFromURL
-MFCreateSourceReaderFromByteStream               rexb_MFCreateSourceReaderFromByteStream
-MFCreateSourceReaderFromURL                      rexb_MFCreateSourceReaderFromURL
 SnmpMgrClose                                     rexb_SnmpMgrClose
 SnmpMgrCtl                                       rexb_SnmpMgrCtl
 SnmpMgrGetTrap                                   rexb_SnmpMgrGetTrap
@@ -9412,8 +9449,6 @@ LockWorkStation                                  rexb_LockWorkStation
 PackTouchHitTestingProximityEvaluation           rexb_PackTouchHitTestingProximityEvaluation
 RegisterPointerInputTarget                       rexb_RegisterPointerInputTarget
 RegisterPointerInputTargetEx                     rexb_RegisterPointerInputTargetEx
-SetDialogControlDpiChangeBehavior                rexb_SetDialogControlDpiChangeBehavior
-SetDialogDpiChangeBehavior                       rexb_SetDialogDpiChangeBehavior
 SetProcessRestrictionExemption                   rexb_SetProcessRestrictionExemption
 SetWindowFeedbackSetting                         rexb_SetWindowFeedbackSetting
 SoundSentry                                      rexb_SoundSentry
@@ -9767,7 +9802,7 @@ ImmSetCompositionWindow                  rexg_ImmSetCompositionWindow
 ImmSetOpenStatus                         rexg_ImmSetOpenStatus
 CLIPFORMAT_UserFree                      rexg_CLIPFORMAT_UserFree
 CLIPFORMAT_UserSize                      rexg_CLIPFORMAT_UserSize
-CoCreateFreeThreadedMarshaler            rexg_CoCreateFreeThreadedMarshaler
+CoCreateFreeThreadedMarshaler            rex_CoCreateFreeThreadedMarshaler
 CoGetCallerTID                           rexg_CoGetCallerTID
 CoInitializeSecurity                     rexg_CoInitializeSecurity
 CoRegisterChannelHook                    rexg_CoRegisterChannelHook
