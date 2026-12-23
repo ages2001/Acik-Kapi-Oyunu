@@ -530,6 +530,22 @@ static int mixall17(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost
     return any;
 }
 
+/* For Windows 95 / 98 / ME (shimapi333.c), whose GDI has sections of its own: h rows of w 32-bit pixels as a 4-bit
+ * picture with the colours *rgb, by the same rules */
+void rexsh_few9(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, int ax, int ay, const DWORD **rgb)
+{
+    static const DWORD C[16] = { 0, 0x800000UL, 0x008000UL, 0x808000UL, 0x000080UL, 0x800080UL, 0x008080UL, 0x808080UL, 0xC0C0C0UL, 0xFF0000UL, 0x00FF00UL, 0xFFFF00UL, 0x0000FFUL, 0xFF00FFUL, 0x00FFFFUL, 0xFFFFFFUL }; int i;
+    lock17();
+    if (g_few.state <= 0) {
+        g_few.bpp = 4; g_few.n = 16; for (i = 0; i < 16; i++) { g_few.pal[i] = g_few.rgb[i] = C[i]; g_few.val[i] = (BYTE)i; }
+        memset(g_few.lut, NONE17, sizeof g_few.lut); g_few.state = 1;
+    }
+    if (!mixall17(top, step, w, h, o, ost, ax, ay)) for (i = 0; i < h; i++) fewto17((const DWORD *)(top + (long)i * step), o + (DWORD)i * ost, w);
+    unlock17();
+    *rgb = C;
+}
+int rexsh_blit9(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy);             /* shimapi333.c */
+
 /* ---- sections of 16 and 256 colours ----
  * On such a display a program's back buffer is usually one: a section in the
  * display's own format with the display's colours (MSDN's "compatible DIB",
@@ -2524,6 +2540,7 @@ REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int s
     RX17_DIB *d; BOOL r; int direct = 0;
     REAL17(f, "GDI32.DLL", "BitBlt")
     GTR("BitBlt", dc, src, 8, x);
+    if (rop == SRCCOPY && src && rexsh_blit9(dc, x, y, w, h, src, sx, sy)) return TRUE;
     if (g_n && blit17(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
     if (g_n && rop == SRCCOPY && onto17(dc, x, y, w, h, src, sx, sy, &direct)) return TRUE;
     if (direct) return ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, rop);
@@ -2551,6 +2568,7 @@ REXAPI BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, i
     RX17_DIB *d; BOOL r;
     REAL17(f, "GDI32.DLL", "StretchBlt")
     GTR("StretchBlt", dc, src, 10, x);
+    if (rop == SRCCOPY && src && w == sw && h == sh && rexsh_blit9(dc, x, y, w, h, src, sx, sy)) return TRUE;
     if (g_n && src && rop == SRCCOPY && sw > 0 && sh > 0 && w && h) {
         if (w == sw && h == sh) return rex_BitBlt(dc, x, y, w, h, src, sx, sy, rop);
         if (grow17(dc, x, y, w, h, src, sx, sy, sw, sh)) return TRUE;

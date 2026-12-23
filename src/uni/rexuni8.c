@@ -521,12 +521,26 @@ static LRESULT call_proc(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { retu
 static LRESULT call_cwp(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { return CallWindowProcA((WNDPROC)ctx, h, m, wp, lp); }
 static LRESULT call_send(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void)ctx; return SendMessageA(h, m, wp, lp); }
 
+/* What a program answers to WM_GETMINMAXINFO is a wish: under Windows NT a window with a title is never smaller than
+ * the system's least one, nor its largest size below its smallest.  Windows 98 takes what it gets: CrystalDiskInfo
+ * answers before it knows its sizes, its window was 8 x 8 points, had no client area, and stayed so. */
+static void least8(HWND h, MINMAXINFO *i)
+{
+    int x, y;
+    if ((GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return;
+    x = GetSystemMetrics(SM_CXMIN); y = GetSystemMetrics(SM_CYMIN);
+    if (i->ptMinTrackSize.x < x) i->ptMinTrackSize.x = x;
+    if (i->ptMinTrackSize.y < y) i->ptMinTrackSize.y = y;
+    if (i->ptMaxTrackSize.x < i->ptMinTrackSize.x) i->ptMaxTrackSize.x = i->ptMinTrackSize.x;
+    if (i->ptMaxTrackSize.y < i->ptMinTrackSize.y) i->ptMaxTrackSize.y = i->ptMinTrackSize.y;
+}
 static LRESULT CALLBACK aw_entry(STUB *s, HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     if (m >= 0xC000 && g_pkt) {
         if (m == g_pkt && wp == PKT_WP && lp) { const PKT *k = (const PKT *)lp; return ((WNDPROC)s->proc)(h, k->m, k->wp, k->lp); }
         if (m == g_chr) return ((WNDPROC)s->proc)(h, HIWORD(wp), LOWORD(wp), lp);
     }
+    if (m == WM_GETMINMAXINFO && is_ptr(lp)) { LRESULT r = rexu8_a2w(call_proc, (void *)s->proc, h, m, wp, lp); least8(h, (MINMAXINFO *)lp); return r; }
     return rexu8_a2w(call_proc, (void *)s->proc, h, m, wp, lp);
 }
 static LRESULT to_ansi_proc(WNDPROC p, HWND h, UINT m, WPARAM wp, LPARAM lp)
