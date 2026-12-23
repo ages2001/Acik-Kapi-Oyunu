@@ -122,7 +122,7 @@ static void *start(BD *b)                                    /* where the path b
     WO *w, *rs, *cv; HS n; void *s, *u; char k[100];
     if (b->sprop) { u = b->tp ? OBJ(b->tp) : NULL; if (u) ADDREF(u); return u; }
     if ((s = wrt_get_o(b->b, "Source")) != NULL) {
-        if ((cv = wo_of(s)) != NULL && cv->c && !strcmp(NM(cv->c->name), WUX "Data.CollectionViewSource")) { sub(b, s, "Source"); if ((u = wrt_get_o(cv, "Source")) != NULL) s = u; }
+        if ((cv = wo_of(s)) != NULL && cv->c && !strcmp(NM(cv->c->name), WUX "Data.CollectionViewSource")) { sub(b, s, "Source"); if (strcmp(b->prop, "ItemsSource") && (u = wrt_get_o(cv, "Source")) != NULL) s = u; }          /* (a list takes the whole: groups) */
         ADDREF(s); return s;
     }
     if ((n = wrt_get_s(b->b, "ElementName")) != NULL) { b->sync = 1; hs_to_a(n, k, sizeof k); w = b->at ? xt_named(b->at, k) : NULL; if (!w && b->tp) w = in_map(b->tp, "*tnames", n); u = w ? OBJ(w) : NULL; if (u) ADDREF(u); return u; }

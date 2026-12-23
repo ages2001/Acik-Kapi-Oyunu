@@ -352,7 +352,7 @@ static void wants(XE *e, float w, float h)
     case ET_WRAP: wrap(e, w, h, 0); return;
     case ET_IPRES: it_fresh(e); { int side = 0; for (k = e->kid; k; k = k->next) if (k->type == ET_STACK && across(k)) side = 1; thick(e, "Padding", p); w -= p[0] + p[2]; h -= p[1] + p[3]; for (k = e->kid; k; k = k->next) { xe_measure(k, w, h); if (side) { e->uw += k->dw; e->uh = MAXF(e->uh, k->dh); if (w < INF) w = MAXF(w - k->dw, 0); } else { e->uh += k->dh; e->uw = MAXF(e->uw, k->dw); if (h < INF) h = MAXF(h - k->dh, 0); } } e->uw += p[0] + p[2]; e->uh += p[1] + p[3]; return; }
     case ET_POPUP: return;
-    case ET_SPLIT: { float pw, le; XE *c = xe_from(wrt_get_o(e->o, "Content")), *q = xe_from(wrt_get_o(e->o, "Pane")); split_room(e, w, &pw, &le); if (c) { xe_measure(c, w < INF ? MAXF(w - le, 0) : w, h); e->uw = c->dw + le; e->uh = c->dh; } if (q) { xe_measure(q, (float)xe_d(e, "OpenPaneLength", 320), h); if (q->dh > e->uh) e->uh = q->dh; } return; }
+    case ET_SPLIT: { float pw, le; XE *c = xe_from(wrt_get_o(e->o, "Content")), *q = xe_from(wrt_get_o(e->o, "Pane")); split_room(e, w, &pw, &le); if (c) { xe_measure(c, w < INF ? MAXF(w - le, 0) : w, h); e->uw = c->dw + le; e->uh = c->dh; } if (q) { xe_measure(q, (float)xe_d(e, "OpenPaneLength", 320), h); if (q->dh > e->uh) e->uh = q->dh; if (pw > e->uw) e->uw = pw; } return; }
     case ET_REL: case ET_PANEL: for (k = e->kid; k; k = k->next) { xe_measure(k, w, h); e->uw = MAXF(e->uw, k->dw); e->uh = MAXF(e->uh, k->dh); } return;
     case ET_BORDER: case ET_PRESENT: case ET_CONTENT: case ET_BUTTON: case ET_CHECK: case ET_RADIO: case ET_TOGGLE: case ET_VIEWBOX:
         thick(e, "Padding", p); thick(e, "BorderThickness", b);
