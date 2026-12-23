@@ -225,6 +225,8 @@ for M in "$@"; do
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
     imagehlp) LIBS="-ldbghelp $LIBS"; OWNLIB=""; export SPEC_IMPORT=DBGHELP;;   # (loaded at the first call in Wine)
     windowscodecs) plib tiff jpeg png zlib; CF="$FL $PINC"; LIBS="-lwtiff -lwjpeg -lwpng -lwzlib $(echo "$LIBS" | sed 's/-lwindowscodecs\b//')"; OWNLIB="";;
+    comctl32_v6) sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"
+              LIBS="-lusp10 -lshlwapi $LIBS"; OWNLIB="";;
     oleaut32) OWNLIB=""; export SPEC_IMPORT=OLE32;;             # (the error objects)
     msi)      ilib mspatcha; OWNLIB="";;
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
