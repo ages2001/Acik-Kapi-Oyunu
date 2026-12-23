@@ -1,0 +1,6 @@
+<Page x:Class="AdsApp.AdsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel x:Name="list" Background="White" Padding="12" Spacing="6">
+    <TextBlock x:Name="text" TextWrapping="Wrap" FontSize="15">starting</TextBlock>
+    <Border x:Name="place" BorderBrush="Gray" BorderThickness="1" Width="302" Height="52" HorizontalAlignment="Left"/>
+  </StackPanel>
+</Page>

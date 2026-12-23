@@ -178,4 +178,15 @@ static int rexl_empty9x(const char *fn, const void *p)
     return (fn[0] == 'R' && fn[1] == 't' && fn[2] == 'l') || (fn[0] == 'N' && fn[1] == 't') || (fn[0] == 'Z' && fn[1] == 'w') || (fn[0] == 'D' && fn[1] == 'b' && fn[2] == 'g');
 }
 
+/* SHELL32's number 680 is IsUserAnAdmin since version 5.0 (Windows 2000, ME).
+ * Version 4.72 (Windows 98, Internet Explorer 4's desktop on 95 and NT 4.0) has
+ * another function there, which takes an argument: CrystalDiskInfo got its 0
+ * for "no administrator" and started itself again without end.  1: such a one */
+static int rexl_shell680(HMODULE m)
+{
+    typedef HRESULT (WINAPI *V)(DWORD *); static int old = -1; DWORD d[5]; V v;
+    if (old < 0) { d[0] = sizeof d; d[1] = 0; v = m ? (V)GetProcAddress(m, "DllGetVersion") : NULL; old = !v || FAILED(v(d)) || d[1] < 5; }
+    return old;
+}
+
 #endif /* REXLEGACY_H */

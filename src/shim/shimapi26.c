@@ -894,6 +894,8 @@ int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
+int rexsh_smart9(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen, LPDWORD ret);
+int rexsh_dk9_first(HANDLE h, BYTE *b);                                                                                                  /* shimapi245.c */
 void rexsh_atamend(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen);
 int rexsh_usbex(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret);                                     /* shimapi330.c */
 int dv_iftarget(const char *path, char *out);                                                                                          /* shimapi320.c */
@@ -1055,7 +1057,13 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
     BOOL ok; DWORD e, none, ask; int r; char letter; BYTE req[64];
-    if (g_dk245n && is9x26() && rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) return ok;
+    if (g_dk245n && is9x26()) {
+        if ((code == 0x0004D028UL || code == 0x0004D02CUL || code == 0x0004D030UL) && rexsh_dk9_first(h, NULL) && (r = rexsh_atactl(h, code, in, inlen, out, outlen, ret)) != 0) return r > 0;      /* ATA commands for a disk */
+        if (rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) {
+            if (!ok && (code == 0x00074080UL || code == 0x0007C084UL || code == 0x0007C088UL) && GetLastError() != ERROR_INVALID_FUNCTION && (r = rexsh_smart9(h, code, in, inlen, out, outlen, ret)) != 0) return r > 0;
+            return ok;
+        }
+    }
     if (is9x26() && (letter = vol9_letter(h)) != 0) {
         if (code == IOCTL_STORAGE_QUERY_PROPERTY_26) return vol9_query(h, letter, (const DWORD *)in, inlen, (BYTE *)out, outlen, ret);
         SetLastError(ERROR_INVALID_FUNCTION);

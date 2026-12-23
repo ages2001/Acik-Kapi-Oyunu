@@ -376,7 +376,7 @@ static void unpack(const ZIP *z, const char *dir, int dep, const char *skip, ULO
         int L = zname(&e, w); *done += e.size + 4096; rexpk_pos((long)(*done >> 12), (long)(total >> 12));
         if (!L || L > 400) continue;
         WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL);
-        if (!lstrcmpiA(a, "AppxBlockMap.xml") || !lstrcmpiA(a, "AppxSignature.p7x") || !lstrcmpiA(a, "[Content_Types].xml") || !rexl_strnicmp(a, "AppxMetadata\\", 13)) continue;
+        if (!lstrcmpiA(a, "AppxBlockMap.xml") || (dep >= 0 && !lstrcmpiA(a, "AppxSignature.p7x")) || !lstrcmpiA(a, "[Content_Types].xml") || !rexl_strnicmp(a, "AppxMetadata\\", 13)) continue;
         if (dep >= 0) {
             if (!lstrcmpiA(a, "AppxManifest.xml")) wsprintfA(a, "REXDEP%d.XML", dep); else if (!lstrcmpiA(a, "resources.pri")) wsprintfA(a, "REXDEP%d.PRI", dep);
             else { char t[MAX_PATH * 2]; wsprintfA(t, "%s\\%s", dir, a); if (GetFileAttributesA(t) != 0xFFFFFFFFUL) continue; }

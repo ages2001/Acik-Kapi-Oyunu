@@ -32,7 +32,10 @@
  * tells it, and S.M.A.R.T. (words 80, 82, 85) when the drive has just answered
  * a SMART command.  Drivers that keep all of the data are left alone.
  *
- * Windows 95 / 98 / ME: SMARTVSD.VXD, shimapi245.c.
+ * Windows 95 / 98 / ME: SMARTVSD.VXD, where the system has it (OSR2, 98) and the
+ * disk is on the system's IDE driver (shimapi245.c); else way 1 through ASPI,
+ * for the miniports of the Retro-Driver-Consortium (AHCINT9X, IDENT9X, NVMENT9X).
+ * Which of ASPI's disks is meant is told by the first sector.
  */
 #include <windows.h>
 #include <string.h>
@@ -218,9 +221,11 @@ void rexsh_atamend(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp
     }
     SetLastError(0);
 }
+static int run9_325(HANDLE h, CMD325 *c);
 static int run325(HANDLE h, const DVFACT *f, CMD325 *c, int smart)        /* smart: the program used the system's own codes, and those were refused */
 {
-    int want = c->t[6] == 0xB0 && c->t[0] == 0xDA, r; DWORD e = GetLastError(); BYTE cmd = c->t[6];        /* RETURN STATUS: the answer is in the registers */
+    int want = c->t[6] == 0xB0 && c->t[0] == 0xDA, r; DWORD e = GetLastError(); BYTE cmd = c->t[6];
+    if (GetVersion() & 0x80000000UL) { r = run9_325(h, c); SetLastError(e); return r; }        /* RETURN STATUS: the answer is in the registers */
     if (!c->secs || c->secs > 3600) c->secs = 10;
     r = sat325(h, f, c, want);
     if (r == R_NONE) r = mini325(f, c, want);
@@ -231,6 +236,95 @@ static int run325(HANDLE h, const DVFACT *f, CMD325 *c, int smart)        /* sma
     }
     SetLastError(e);
     return r;
+}
+
+/* ---- Windows 95 / 98 / ME ---- */
+#ifndef _WIN64
+#pragma pack(push, 1)
+typedef struct { BYTE cmd, status, ha, flags; DWORD r0; BYTE target, lun; WORD r1; DWORD len; BYTE *buf; BYTE senselen, cdblen, hastat, tgstat; HANDLE post; BYTE r2[20], cdb[16], sense[34]; } ASPI325;      /* SRB_ExecSCSICmd */
+typedef struct { BYTE cmd, status, ha, flags; DWORD r0; BYTE count, id, manager[16], identifier[16], unique[16]; WORD r1; } ASPIHA325;
+typedef struct { BYTE cmd, status, ha, flags; DWORD r0; BYTE target, lun, type, r1; } ASPIDT325;
+#pragma pack(pop)
+typedef DWORD (__cdecl *SEND325)(void *);
+static int cdb325(SEND325 f, int ha, int target, const BYTE *cdb, int n, int dir, BYTE *buf, DWORD len, BYTE *sense)       /* the target's status, -1: not done */
+{
+    ASPI325 s; HANDLE ev = CreateEventA(NULL, TRUE, FALSE, NULL); int r = -1;
+    if (!ev) return -1;
+    memset(&s, 0, sizeof s); s.cmd = 2; s.ha = (BYTE)ha; s.flags = (BYTE)(0x40 | (dir == 1 ? 0x08 : dir == 2 ? 0x10 : 0)); s.target = (BYTE)target; s.len = len; s.buf = buf; s.senselen = 32; s.cdblen = (BYTE)n; s.post = ev; memcpy(s.cdb, cdb, (size_t)n);
+    f(&s); if (!s.status) WaitForSingleObject(ev, 15000);
+    if (s.status == 1 || s.status == 4) { r = s.status == 1 ? 0 : s.tgstat; if (sense) memcpy(sense, s.sense, 32); }          /* done; done with an error */
+    CloseHandle(ev);
+    return r;
+}
+int rexsh_dk9_first(HANDLE h, BYTE *b);                                               /* shimapi245.c: sector 0 of the disk behind a handle */
+static int aspi325(HANDLE h, CMD325 *c, int want)
+{
+    static HMODULE m; static int asked; SEND325 f; BYTE *b, *u, cdb[16], sense[34]; int ha, t, n, r = R_NONE, st; ASPIHA325 q; ASPIDT325 d;
+    if (!asked) { asked = 1; m = LoadLibraryA("WNASPI32.DLL"); }
+    f = m ? (SEND325)GetProcAddress(m, "SendASPI32Command") : NULL; if (!f || c->ext) return R_NONE;
+    b = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 8192); if (!b) return R_NONE;
+    u = b + 4096;
+    if (rexsh_dk9_first(h, b)) {
+        memset(&q, 0, sizeof q); f(&q); n = q.status == 1 ? q.count : 0;                 /* SC_HA_INQUIRY */
+        for (ha = 0; ha < n && ha < 16 && r == R_NONE; ha++) for (t = 0; t < 32 && r == R_NONE; t++) {
+            memset(&d, 0, sizeof d); d.cmd = 1; d.ha = (BYTE)ha; d.target = (BYTE)t; f(&d); if (d.status != 1 || d.type != 0) continue;      /* SC_GET_DEV_TYPE: a disk */
+            memset(cdb, 0, sizeof cdb); cdb[0] = 0x28; cdb[8] = 1; memset(u, 0xEE, 4096);
+            if (cdb325(f, ha, t, cdb, 10, 1, u, 512, NULL) != 0 || memcmp(u, b, 512)) continue;             /* (disks of 512-byte sectors) */
+            memset(cdb, 0, sizeof cdb); memset(sense, 0, sizeof sense);
+            cdb[0] = 0xA1; cdb[1] = (BYTE)((c->dma ? 6 : c->dir == 1 ? 4 : c->dir == 2 ? 5 : 3) << 1); cdb[2] = (BYTE)((want ? 0x20 : 0) | (c->dir ? 6 : 0) | (c->dir == 1 ? 8 : 0)); memcpy(cdb + 3, c->t, 7);
+            st = cdb325(f, ha, t, cdb, 12, c->dir, c->data, c->len, sense);
+            if (st == 0 && !want) { r = R_OK; c->t[6] = 0x50; c->t[0] = 0; }
+            else if (st == 2 && ((sense[0] & 0x7F) == 0x72 || (sense[0] & 0x7F) == 0x70)) { c->t[6] = 0; regs325(c, sense, 32); if (c->t[6]) r = c->t[6] & 0x21 ? R_BAD : R_OK; }
+            t = 32;                                                                          /* (this was the disk) */
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+    return r;
+}
+#endif
+int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r);        /* shimapi245.c */
+static int run9_325(HANDLE h, CMD325 *c)
+{
+    int want = c->t[6] == 0xB0 && c->t[0] == 0xDA, r = R_NONE, send = c->dir == 0; BYTE *b, *o; DWORD got = 0; BOOL ok = FALSE;
+#ifndef _WIN64
+    if (function325(c) && c->dir != 2 && c->len <= 512 && (b = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 640)) != NULL) {       /* SMARTVSD moves one sector */
+        o = b + 64; *(DWORD *)b = c->len; memcpy(b + 4, c->t, 7);
+        if (rexsh_dk9_ctl(h, send ? C_SEND : C_RCV, b, IN325 + 1, o, OUT325 + (c->len ? c->len : 16), &got, &ok) && ok) {
+            if (o[4]) { r = R_BAD; c->t[0] = o[5]; c->t[6] = 0x51; }
+            else { r = R_OK; if (c->dir == 1) memcpy(c->data, o + OUT325, c->len); if (want) { memcpy(c->t, o + OUT325, 7); if (c->t[6] == 0xB0 || !c->t[6]) c->t[6] = 0x50; } else { c->t[0] = 0; c->t[6] = 0x50; } }
+        }
+        HeapFree(GetProcessHeap(), 0, b);
+    }
+    if (r == R_NONE) r = aspi325(h, c, want);
+#else
+    (void)h; (void)want; (void)send; (void)b; (void)o; (void)got; (void)ok;
+#endif
+    return r;
+}
+/* SMARTVSD.VXD does not have this disk (or is not there): 1 answered, -1 failed (the error is set).  The caller holds no lock. */
+int rexsh_smart9(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen, LPDWORD ret)
+{
+#ifndef _WIN64
+    CMD325 c; const BYTE *p = (const BYTE *)in; BYTE *out = (BYTE *)outp; int r; DWORD n, want; BYTE *id = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 1024);
+    if (!id) return 0;
+    memset(&c, 0, sizeof c); r = R_NONE; n = 0;
+    if (code == C_VERSION) {
+        c.t[1] = 1; c.t[6] = 0xEC; c.dir = 1; c.data = id; c.len = 512;
+        if (out && outlen >= 24 && (r = aspi325(h, &c, 0)) == R_OK) { memset(out, 0, 24); out[0] = out[1] = 1; out[3] = 1; *(DWORD *)(out + 4) = 1 | ((((const WORD *)id)[82] & 1) ? 4 : 0); if (ret) *ret = 24; }
+    } else if (p && inlen >= IN325) {
+        memcpy(c.t, p + 4, 7); c.dir = code == C_RCV; n = c.dir ? 512 : 0; if (c.dir) c.t[1] = 1; c.data = n ? id : NULL; c.len = n; want = OUT325 + (n ? n : c.t[0] == 0xDA ? 8 : 0);
+        if (out && outlen >= want && !(code == C_SEND && c.t[0] == 0xD6) && (r = aspi325(h, &c, c.t[6] == 0xB0 && c.t[0] == 0xDA)) == R_OK) {
+            memset(out, 0, want); *(DWORD *)out = want - OUT325; if (n) memcpy(out + OUT325, id, n); else if (want > OUT325) memcpy(out + OUT325, c.t, 7);
+            if (ret) *ret = want;
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, id);
+    if (r == R_OK) { SetLastError(0); return 1; }
+    SetLastError(r == R_BAD ? ERROR_IO_DEVICE : ERROR_NOT_SUPPORTED);
+    return -1;
+#else
+    (void)h; (void)code; (void)in; (void)inlen; (void)outp; (void)outlen; (void)ret; return 0;
+#endif
 }
 
 /* the 512 bytes of IDENTIFY DEVICE (shimapi324.c); 0: cannot be read */
@@ -246,7 +340,8 @@ int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, 
 {
     CMD325 c; DVFACT f; BYTE *out = (BYTE *)outp; const BYTE *p = (const BYTE *)in; int r; DWORD n;
     if (code != C_VERSION && code != C_SEND && code != C_RCV && code != C_IDEPASS && code != C_ATAPASS && code != C_ATADIRECT) return 0;
-    if (!dv_facts(h, &f) || f.type > 0 || f.empty) return 0;
+    if (GetVersion() & 0x80000000UL) { memset(&f, 0, sizeof f); f.port = -1; if (code == C_VERSION || code == C_SEND || code == C_RCV) return 0; }        /* (those: shimapi245.c) */
+    else if (!dv_facts(h, &f) || f.type > 0 || f.empty) return 0;
     memset(&c, 0, sizeof c);
     if (code == C_VERSION) {
         BYTE *id; int num = 0, k; WCHAR w[300]; DWORD dn = 0, part;

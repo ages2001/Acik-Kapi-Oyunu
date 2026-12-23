@@ -36,6 +36,7 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "dxgi.dll",    "REXSHIM.DLL" },   /* Vista+ (WDDM): "unsupported"      */
     { "api-ms-win-core-winrt-l1-1-0.dll",        "REXSHIM.DLL" },   /* Win8+ */
     { "api-ms-win-core-winrt-string-l1-1-0.dll", "REXSHIM.DLL" },   /* Win8+ */
+    { "api-ms-win-core-winrt-roparameterizediid-l1-1-0.dll", "REXSHIM.DLL" },   /* Win8+ (shimapi421.c) */
     /* absent on NT 3.x and/or Windows 95 RTM (and 98 for some) */
     { "shlwapi.dll",  "REXSHIM.DLL" }, { "crypt32.dll",  "REXSHIM.DLL" },
     { "wintrust.dll", "REXSHIM.DLL" }, { "wininet.dll",  "REXSHIM.DLL" },

@@ -46,6 +46,7 @@ int rexsh_dk9_seek(HANDLE h, LONGLONG off, DWORD how, LONGLONG *now, BOOL *r) { 
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r) { (void)h; (void)code; (void)in; (void)ni; (void)out; (void)no; (void)ret; (void)r; return 0; }
 void rexsh_dk9_close(HANDLE h) { (void)h; }
 void rexsh_dk9_exit(void) { }
+int rexsh_dk9_first(HANDLE h, BYTE *b) { (void)h; (void)b; return 0; }
 #else
 BOOL rexsh_vol9_query(HANDLE vw, char letter, const DWORD *in, DWORD inlen, BYTE *out, DWORD outlen, LPDWORD ret);      /* shimapi26.c */
 
@@ -686,6 +687,16 @@ static int smart245(DK245 *d, DWORD code, const void *in, DWORD ni, BYTE *out, D
     ok = (DeviceIoControl)(h, code, in ? b : NULL, ni, out, no, &got, NULL);
     { DWORD e = GetLastError(); (CloseHandle)(h); *len = got; SetLastError(ok ? 0 : e ? e : ERROR_NOT_SUPPORTED); }
     return ok;
+}
+/* sector 0 of the disk behind a handle (b NULL: is it one?); 0: none (shimapi325.c) */
+int rexsh_dk9_first(HANDLE h, BYTE *b)
+{
+    DK245 *d; int r;
+    if (!g_dk245n) return 0;
+    IN245
+    d = find245(h); r = d && d->kind == 1 && d->bps == 512 && (!b || sectors245(d, 0, 1, b, 0));
+    OUT245
+    return r;
 }
 static const char *pad245(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r)

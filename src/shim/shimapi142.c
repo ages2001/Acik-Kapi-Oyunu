@@ -685,20 +685,13 @@ REXAPI BOOL WINAPI rex_GetUpdatedClipboardFormats(UINT *l, UINT n, UINT *out)
 
 /* ---- DPI: one screen of one resolution ---------------------------------- */
 static UINT dpi142(void) { static UINT d; if (!d) { HDC dc = GetDC(NULL); d = (UINT)GetDeviceCaps(dc, LOGPIXELSX); ReleaseDC(NULL, dc); if (!d) d = 96; } return d; }
-#define CTX142 ((HANDLE)(LONG_PTR)-2)                                        /* DPI_AWARENESS_CONTEXT_SYSTEM_AWARE */
+/* the contexts: shimapi346.c */
 REXAPI UINT WINAPI rex_GetDpiForSystem(void) { typedef UINT (WINAPI *P)(void); HOST142(P, "GetDpiForSystem"); return f ? f() : dpi142(); }
 REXAPI UINT WINAPI rex_GetDpiForWindow(HWND h) { typedef UINT (WINAPI *P)(HWND); HOST142(P, "GetDpiForWindow"); return f ? f(h) : IsWindow(h) ? dpi142() : 0; }
 REXAPI UINT WINAPI rex_GetSystemDpiForProcess(HANDLE p) { typedef UINT (WINAPI *P)(HANDLE); HOST142(P, "GetSystemDpiForProcess"); return f ? f(p) : dpi142(); }
-REXAPI UINT WINAPI rex_GetDpiFromDpiAwarenessContext(HANDLE c) { typedef UINT (WINAPI *P)(HANDLE); HOST142(P, "GetDpiFromDpiAwarenessContext"); return f ? f(c) : dpi142(); }
 REXAPI int WINAPI rex_GetSystemMetricsForDpi(int i, UINT d) { typedef int (WINAPI *P)(int, UINT); int v; HOST142(P, "GetSystemMetricsForDpi"); if (f) return f(i, d); v = GetSystemMetrics(i); return d && d != dpi142() && i != SM_CXSCREEN && i != SM_CYSCREEN ? MulDiv(v, (int)d, (int)dpi142()) : v; }
 REXAPI BOOL WINAPI rex_AdjustWindowRectExForDpi(RECT *r, DWORD s, BOOL m, DWORD x, UINT d) { typedef BOOL (WINAPI *P)(RECT *, DWORD, BOOL, DWORD, UINT); HOST142(P, "AdjustWindowRectExForDpi"); return f ? f(r, s, m, x, d) : AdjustWindowRectEx(r, s, m, x); }
 REXAPI BOOL WINAPI rex_SystemParametersInfoForDpi(UINT a, UINT u, PVOID p, UINT w, UINT d) { typedef BOOL (WINAPI *P)(UINT, UINT, PVOID, UINT, UINT); HOST142(P, "SystemParametersInfoForDpi"); return f ? f(a, u, p, w, d) : SystemParametersInfoW(a, u, p, w); }
-REXAPI HANDLE WINAPI rex_GetThreadDpiAwarenessContext(void) { typedef HANDLE (WINAPI *P)(void); HOST142(P, "GetThreadDpiAwarenessContext"); return f ? f() : CTX142; }
-REXAPI HANDLE WINAPI rex_SetThreadDpiAwarenessContext(HANDLE c) { typedef HANDLE (WINAPI *P)(HANDLE); HOST142(P, "SetThreadDpiAwarenessContext"); return f ? f(c) : CTX142; }
-REXAPI HANDLE WINAPI rex_GetWindowDpiAwarenessContext(HWND h) { typedef HANDLE (WINAPI *P)(HWND); HOST142(P, "GetWindowDpiAwarenessContext"); return f ? f(h) : IsWindow(h) ? CTX142 : NULL; }
-REXAPI BOOL WINAPI rex_AreDpiAwarenessContextsEqual(HANDLE a, HANDLE b) { typedef BOOL (WINAPI *P)(HANDLE, HANDLE); HOST142(P, "AreDpiAwarenessContextsEqual"); return f ? f(a, b) : a == b; }
-REXAPI BOOL WINAPI rex_IsValidDpiAwarenessContext(HANDLE c) { typedef BOOL (WINAPI *P)(HANDLE); LONG_PTR v = (LONG_PTR)c; HOST142(P, "IsValidDpiAwarenessContext"); return f ? f(c) : v <= -1 && v >= -5; }
-REXAPI BOOL WINAPI rex_SetProcessDpiAwarenessContext(HANDLE c) { typedef BOOL (WINAPI *P)(HANDLE); HOST142(P, "SetProcessDpiAwarenessContext"); return f ? f(c) : TRUE; }
 REXAPI BOOL WINAPI rex_EnableNonClientDpiScaling(HWND h) { typedef BOOL (WINAPI *P)(HWND); HOST142(P, "EnableNonClientDpiScaling"); return f ? f(h) : IsWindow(h); }
 REXAPI BOOL WINAPI rex_LogicalToPhysicalPoint(HWND h, POINT *p) { (void)h; return p != NULL; }
 REXAPI BOOL WINAPI rex_PhysicalToLogicalPoint(HWND h, POINT *p) { (void)h; return p != NULL; }

@@ -1132,6 +1132,8 @@ static const char *const REX_SHIM_APIS[] = {
     "LoadStringW",
     /* batch 344: private namespaces before Windows Vista */
     "DestroyWindow", "SetWindowPlacement",                                                            /* batch 345 */
+    "GetDpiAwarenessContextForProcess", "SetThreadDpiHostingBehavior", "GetThreadDpiHostingBehavior", "GetWindowDpiHostingBehavior",
+    "SetDialogDpiChangeBehavior", "GetDialogDpiChangeBehavior", "SetDialogControlDpiChangeBehavior", "GetDialogControlDpiChangeBehavior",     /* batch 346 */
     "CreateBoundaryDescriptorW", "CreateBoundaryDescriptorA", "AddSIDToBoundaryDescriptor", "AddIntegrityLabelToBoundaryDescriptor", "DeleteBoundaryDescriptor", "CreatePrivateNamespaceW", "CreatePrivateNamespaceA", "OpenPrivateNamespaceW", "OpenPrivateNamespaceA", "ClosePrivateNamespace",
     /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
     "ShowWindow",
@@ -1165,6 +1167,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DragDetect",
     /* batch 209: C functions with 32-bit times, _putenv_s */
     "_time32", "_mktime32", "_mkgmtime32", "_difftime32", "_gmtime32", "_gmtime32_s", "_localtime32", "_localtime32_s", "_putenv_s", "_wputenv_s",
+    /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
