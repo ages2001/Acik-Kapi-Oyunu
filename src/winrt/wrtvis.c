@@ -48,6 +48,10 @@ RAW(any)
     if (!strcmp(n, "get_Properties")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "Properties")) wrt_put_own(SELF, "Properties", wo_new(WUV "CompositionPropertySet")); return wo_give(wo_of(wrt_get_o(SELF, "Properties")), (void *)a[1]); }
     if (!strcmp(n, "get_InteractionSources")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "InteractionSources")) wrt_put_own(SELF, "InteractionSources", wo_new(WUV "Interactions.CompositionInteractionSourceCollection")); return wo_give(wo_of(wrt_get_o(SELF, "InteractionSources")), (void *)a[1]); }
     if (!strcmp(n, "get_Children")) { if (!a[1]) return E_POINTER; if (!wrt_prop(SELF, "Children")) wrt_put_own(SELF, "Children", wo_new(WUV "VisualCollection")); return wo_give(wo_of(wrt_get_o(SELF, "Children")), (void *)a[1]); }
+    if (!strncmp(n, "get_", 4) && (c = args(h, t, at)) == 1 && a[1] && (t[0].code & 0x7F) == 'o') {        /* the lists an object has of its own: Shapes, ColorStops, StrokeDashArray */
+        const char *cls = NM(wm_ty[t[0].type].name); i = lstrlenA(cls); if (((i > 10 && !strcmp(cls + i - 10, "Collection")) || (i > 9 && !strcmp(cls + i - 9, "DashArray"))) && !wrt_prop(SELF, n + 4)) wrt_put_own(SELF, xa_key(NULL, n + 4), wo_new(cls));
+        return WRT_PASS;
+    }
     if (!strncmp(n, "get_", 4)) {
         static const float one[4] = { 1, 1, 1, 1 }; const char *p = n + 4; c = args(h, t, at); if (wrt_prop(SELF, p) || c != 1 || !a[1]) return WRT_PASS;
         if (!strcmp(p, "Opacity")) { *(float *)a[1] = 1; return S_OK; } if (!strcmp(p, "Scale")) { memcpy((void *)a[1], one, 12); return S_OK; } if (!strcmp(p, "IsVisible")) { *(BYTE *)a[1] = 1; return S_OK; } return WRT_PASS;
@@ -106,7 +110,7 @@ static void sprite(HDC dc, WO *v, float x, float y, COLORREF under, int depth)
 void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under) { WO *v = wo_of(wrt_get_o(e->o, "*childv")); if (v) sprite(dc, v, x, y, under, 0); }
 
 static const WM M_ANY[] = { { "*", (void *)any }, { NULL, NULL } }, M_COLL[] = { { "*", (void *)coll }, { NULL, NULL } }, M_GRP[] = { { "*", (void *)group }, { NULL, NULL } }, M_CAP[] = { { "*", (void *)cap }, { NULL, NULL } }, M_ECP[] = { { "*", (void *)ecp }, { NULL, NULL } };
-const WI wrt_i_vis[] = { { WUV "ICompositionCapabilitiesStatics", M_CAP, 1 }, { WUV "IVisualCollection", M_COLL, 1 }, { WUV "ICompositionAnimationGroup", M_GRP, 1 }, { WUV "Interactions.ICompositionInteractionSourceCollection", M_GRP, 1 }, { WUX "Hosting.IElementCompositionPreviewStatics*", M_ECP, 1 }, { WUV "*", M_ANY, 1 }, { NULL, NULL, 0 } };
+const WI wrt_i_vis[] = { { WUV "ICompositionCapabilitiesStatics", M_CAP, 1 }, { WUV "IVisualCollection", M_COLL, 1 }, { WUV "ICompositionAnimationGroup", M_GRP, 1 }, { WUV "Interactions.ICompositionInteractionSourceCollection", M_GRP, 1 }, { WUX "Hosting.IElementCompositionPreviewStatics*", M_ECP, 1 }, { WUV "*", M_ANY, 1 }, { WUX "IWindow3", M_ANY, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_vis[] = { { WUV "ImplicitAnimationCollection", wmap_init, 0 }, { WUV "*", NULL, 1 }, { NULL, NULL, 0 } };
 
 /* ---- Windows.Foundation.Diagnostics: records for the system's event tracing; nobody listens here ------------- */
