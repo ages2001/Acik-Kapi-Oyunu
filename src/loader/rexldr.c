@@ -2590,9 +2590,31 @@ static int is_console(const char *f)
     return r;
 }
 /* the program as typed: "java" is java.exe, here or along the PATH */
+/* A long name on a drive that keeps short ones (NT 3.x on FAT): every part of the path that is not there is looked up in its
+ * folder's list (lfn83).  D:\CDI\DiskInfo32.exe typed at the prompt was "cannot open file". */
+static void long_typed(char *t)
+{
+    char o[MAX_PATH], d[MAX_PATH], part[MAX_PATH], sh[16]; const char *p = t; int n = 0, k;
+    if (GetVersion() & 0x80000000UL || lstrlenA(t) >= MAX_PATH) return;
+    while (*p) {
+        while ((*p == '\\' || *p == '/') && n < MAX_PATH - 1) o[n++] = *p++;
+        for (k = 0; *p && *p != '\\' && *p != '/'; ) part[k++] = *p++;
+        part[k] = 0; o[n] = 0;
+        if (n + k >= MAX_PATH - 1) return;
+        lstrcpyA(o + n, part);
+        if (k && !strchr(part, ':') && !strchr(part, '*') && !strchr(part, '?') && GetFileAttributesA(o) == 0xFFFFFFFFUL) {
+            memcpy(d, o, (size_t)n); d[n] = 0; if (!n) lstrcpyA(d, "."); else if (n > 1 && d[n - 1] == '\\' && d[n - 2] != ':') d[n - 1] = 0;
+            if (!lfn83(d, part, sh)) return;
+            lstrcpyA(o + n, sh);
+        }
+        n = lstrlenA(o);
+    }
+    if (lstrlenA(o) < MAX_PATH && GetFileAttributesA(o) != 0xFFFFFFFFUL) lstrcpyA(t, o);
+}
 static void find_program(char *t)
 {
     char f[MAX_PATH], *p = t + lstrlenA(t), *part; int ext = 0, dir = 0;
+    if (GetFileAttributesA(t) == 0xFFFFFFFFUL) long_typed(t);
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL && !(GetFileAttributesA(t) & FILE_ATTRIBUTE_DIRECTORY)) return;
     while (p > t) { p--; if (*p == '.' && !dir) ext = 1; if (*p == '\\' || *p == '/' || *p == ':') dir = 1; }
     if (!ext && lstrlenA(t) < MAX_PATH - 5) { lstrcpyA(f, t); lstrcatA(f, ".exe"); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) { lstrcpyA(t, f); return; } }
