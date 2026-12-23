@@ -102,7 +102,7 @@ static void *markup(BC *c, ND *n, const char *s, char *tb)   /* "{...}"; a refer
     while (blank(*p)) p++; while (*p && !blank(*p) && *p != '}' && k < 59) kind[k++] = *p++; kind[k] = 0;
     if (!strcmp(kind, "x:Null")) return NULL;
     if (!strcmp(kind, "StaticResource") || !strcmp(kind, "ThemeResource")) { word(&p, a, sizeof a); if (*p == '=') { p++; word(&p, a, sizeof a); } if ((r = resource(c, a)) == NULL) c->hr = PARSE; return r; }
-    if (!strcmp(kind, "TemplateBinding")) { word(&p, a, sizeof a); if (*p == '=') { p++; word(&p, a, sizeof a); } wrt_ncpy(tb, a, 120); return NULL; }
+    if (!strcmp(kind, "TemplateBinding")) { word(&p, a, sizeof a); if (*p == '=') { p++; word(&p, a, sizeof a); } wrt_ncpy(tb, a, 110); return NULL; }
     if (!strcmp(kind, "Binding")) o = xa_make(WUX "Data.Binding"); else if (!strcmp(kind, "RelativeSource")) o = xa_make(WUX "Data.RelativeSource"); else { wrt_once("a page's text asks for:", kind); c->hr = PARSE; return NULL; }
     while (o && *p && *p != '}') {
         if (*p == ',') p++; if (!word(&p, a, sizeof a) && *p != '=') break;
@@ -117,7 +117,7 @@ static void put(BC *c, ND *n, void *o, const char *owner, const char *prop, cons
     XV x; HRESULT hr; char tb[120]; WO *b, *w = wo_inner(o); void *r;
     if (v[0] == '{' && v[1] != '}') {
         r = markup(c, n, v, tb);
-        if (tb[0]) { xt_tbind(near_(c), o, owner, prop, tb, c->tp); return; }
+        if (tb[0]) { char q[300], g[260], *d; wrt_ncpy(q, tb, sizeof q); if ((d = strrchr(q, '.')) != NULL && q[0] != '(') { const char *ow; *d++ = 0; ow = full(n, q, g); if (ow && c->tp && !wo_is(c->tp, ow)) wsprintfA(tb, "(%.60s.%.50s)", q, d); else wrt_ncpy(tb, strrchr(tb, '.') + 1, 100); } xt_tbind(near_(c), o, owner, prop, tb, c->tp); return; }
         if (r && (b = wo_of(r)) != NULL && b->c && !strcmp(NM(b->c->name), WUX "Data.Binding") && !(w && wo_is(w, WUX "Setter"))) { xt_bind(near_(c), o, owner, prop, b, c->tp); RELEASE(r); return; }
         x.k = r ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)r; hr = xa_set(o, owner, prop, &x); if (r) RELEASE(r);
     } else { if (v[0] == '{') v += 2; x.k = XK_STR; x.v.s = u8(v); hr = xa_set(o, owner, prop, &x); hs_del(x.v.s); }

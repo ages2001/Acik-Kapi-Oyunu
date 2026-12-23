@@ -360,17 +360,19 @@ static void told(WO *o, const char *key, WO *dp)             /* RegisterProperty
     char b[160]; if (!o->e) return;
     wsprintfA(b, "*cb.%.140s", key); if (wrt_has(o, b)) wrt_fire(o, b, o->outer ? (void *)o->outer : wo_def(o), dp ? wo_def(dp) : NULL);
 }
+static const char *att(WO *o, DPD *d)                        /* the owner when it is an attached property of this object (ScrollViewer.HorizontalScrollMode of a ListView), or NULL */
+{ MTH m; const MCL *c; if (d->own) return NULL; if (d->attached) return d->owner; return !wo_is(o, d->owner) && (c = wm_class(d->owner)) != NULL && method(c, 1, "Set", d->name, &m) ? d->owner : NULL; }
 static HRESULT own_default(DPD *d, void **out) { void *p = NULL; *out = NULL; if (d->def) { *out = d->def; ADDREF(d->def); } (void)p; return S_OK; }
 static HRESULT dp_get(WO *o, DPD *d, void **out)
 {
-    void *p; if (!d->own) return xa_get(o->outer ? (void *)o->outer : wo_def(o), d->attached ? d->owner : NULL, d->name, out);
+    void *p; if (!d->own) return xa_get(o->outer ? (void *)o->outer : wo_def(o), att(o, d), d->name, out);
     if (wrt_prop(o, d->key)) { if ((p = wrt_get_o(o, d->key)) != NULL) ADDREF(p); *out = p; return S_OK; }
     return own_default(d, out);
 }
 static HRESULT dp_put(WO *o, DPD *d, IUnknown *v)
 {
     XV x; IUnknown *old = NULL; WO *a; int same;
-    if (!d->own) { x.k = v ? XK_OBJ : XK_NULL; x.v.u = v; return xa_set(o->outer ? (void *)o->outer : wo_def(o), d->attached ? d->owner : NULL, d->name, &x); }
+    if (!d->own) { x.k = v ? XK_OBJ : XK_NULL; x.v.u = v; return xa_set(o->outer ? (void *)o->outer : wo_def(o), att(o, d), d->name, &x); }
     dp_get(o, d, (void **)&old); same = old == v; if (!same && old && v) { HS s, q; double e, f; if (is_str(old, &s)) { if (is_str(v, &q)) { same = hs_same(s, q); hs_del(q); } hs_del(s); } else if (wrt_unbox(old, PT_F8, &e) > 0 && wrt_unbox(v, PT_F8, &f) > 0) same = e == f; }
     wrt_put_o(o, d->key, v);
     if (!same) {
@@ -388,7 +390,7 @@ static void unput(WO *o, const char *key)
     WP **pp, *p; wrt_lock(); for (pp = &o->p; (p = *pp) != NULL; pp = &p->next) if (!strcmp(p->key, key)) { *pp = p->next; break; } wrt_unlock();
     if (p) { if (p->code == 's') hs_del(p->v.s); else if (p->code == 'o' && p->v.u) RELEASE(p->v.u); else if (p->size > 16) wrt_free(p->v.p); wrt_free(p); if (o->chg) o->chg(o, key); }
 }
-static const char *dkey(DPD *d) { return d->attached && !d->own ? xa_key(d->owner, d->name) : d->key; }
+static const char *dkey(WO *o, DPD *d) { return att(o, d) ? xa_key(d->owner, d->name) : d->key; }
 /* ---- for visual states and bindings (wrtxtpl.c) ---- */
 static DPD *own_dp(WO *o, const char *name, DPD *after)      /* properties the program has registered under that name */
 { DPD *d; (void)o; wrt_lock(); for (d = after ? after->next : g_dps; d; d = d->next) if (d->own && !strcmp(d->name, name)) break; wrt_unlock(); return d; }
@@ -447,13 +449,13 @@ HRESULT xa_member(void *obj, const char *prop, int put, void **v)               
     else { const MIF *i = wm_gen2("Windows.Foundation.Collections.IMap`2", "String", "Object"); if (!put && i && SUCCEEDED(QI(obj, &i->iid, &p)) && p) { hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[6])(p, n, v); RELEASE(p); } }
     hs_del(n); return hr;
 }
-static HRESULT WINAPI do_clear(WF *t, void *p) { DPD *d = dp_of(p); if (!d) return E_INVALIDARG; unput(t->o, dkey(d)); return S_OK; }
+static HRESULT WINAPI do_clear(WF *t, void *p) { DPD *d = dp_of(p); if (!d) return E_INVALIDARG; unput(t->o, dkey(t->o, d)); return S_OK; }
 static WO *g_unset;
 static HRESULT WINAPI ds_unset(WF *t, void **out) { (void)t; if (!out) return E_POINTER; if (!g_unset) g_unset = wo_make(NULL, wm_iface("Windows.Foundation.IStringable")); return wo_give(g_unset, out); }          /* one object that stands for "no value" */
-static HRESULT WINAPI do_local(WF *t, void *p, void **out) { DPD *d = dp_of(p); if (!out) return E_POINTER; *out = NULL; if (!d) return E_INVALIDARG; return wrt_prop(t->o, dkey(d)) ? dp_get(t->o, d, out) : ds_unset(t, out); }
+static HRESULT WINAPI do_local(WF *t, void *p, void **out) { DPD *d = dp_of(p); if (!out) return E_POINTER; *out = NULL; if (!d) return E_INVALIDARG; return wrt_prop(t->o, dkey(t->o, d)) ? dp_get(t->o, d, out) : ds_unset(t, out); }
 static HRESULT WINAPI do_disp(WF *t, void **out) { CVIEW *v = wc_main(); XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!out) return E_POINTER; if (w) v = w->v; return wo_give(v ? v->disp : NULL, out); }
-static HRESULT WINAPI do_reg(WF *t, void *p, IUnknown *h, LONGLONG *k) { DPD *d = dp_of(p); char b[160]; if (!k) return E_POINTER; *k = 0; if (!d || !h) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(d)); *k = wrt_listen(t->o, keep(b), h); return S_OK; }
-static HRESULT WINAPI do_unreg(WF *t, void *p, LONGLONG k) { DPD *d = dp_of(p); char b[160]; if (!d) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(d)); wrt_unlisten(t->o, b, k); return S_OK; }
+static HRESULT WINAPI do_reg(WF *t, void *p, IUnknown *h, LONGLONG *k) { DPD *d = dp_of(p); char b[160]; if (!k) return E_POINTER; *k = 0; if (!d || !h) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(t->o, d)); *k = wrt_listen(t->o, keep(b), h); return S_OK; }
+static HRESULT WINAPI do_unreg(WF *t, void *p, LONGLONG k) { DPD *d = dp_of(p); char b[160]; if (!d) return E_INVALIDARG; wsprintfA(b, "*cb.%.140s", dkey(t->o, d)); wrt_unlisten(t->o, b, k); return S_OK; }
 static const WM M_DO[] = { { "GetValue", (void *)do_get }, { "SetValue", (void *)do_set }, { "ClearValue", (void *)do_clear }, { "ReadLocalValue", (void *)do_local }, { "GetAnimationBaseValue", (void *)do_get }, { "get_Dispatcher", (void *)do_disp }, { NULL, NULL } };
 static const WM M_DO2[] = { { "RegisterPropertyChangedCallback", (void *)do_reg }, { "UnregisterPropertyChangedCallback", (void *)do_unreg }, { NULL, NULL } };
 typedef struct { HS name; int kind; } TYN;                   /* Windows.UI.Xaml.Interop.TypeName */
@@ -652,7 +654,7 @@ static void dress(WO *o, WO *s, int depth)
     WO *v = s ? wo_of(wrt_get_o(s, "Setters")) : NULL, *t; DWORD i; DPD *d, *w; HRESULT hr; const char *key; void *me = o->outer ? (void *)o->outer : wo_def(o); WP *p;
     for (i = 0; v && i < wv_n(v); i++) {
         if ((t = wo_inner(wv_at(v, i))) == NULL || (d = dp_of(wrt_get_o(t, "Property"))) == NULL) continue;
-        key = !d->own && !wm_class(d->owner) && (w = own_for(me, NULL, d->name)) != NULL ? w->key : dkey(d); if (wrt_prop(o, key)) continue;          /* (a property of the program's own is known by the one it has registered) */
+        key = !d->own && !wm_class(d->owner) && (w = own_for(me, NULL, d->name)) != NULL ? w->key : dkey(o, d); if (wrt_prop(o, key)) continue;          /* (a property of the program's own is known by the one it has registered) */
         hr = dp_put(o, d, (IUnknown *)wrt_get_o(t, "Value")); if ((p = wrt_prop(o, key)) != NULL) p->src = 1; if (FAILED(hr)) { char b[200]; wsprintfA(b, "%.100s: %08lX", d->name, hr); wrt_once("a style sets what cannot be set:", b); }
     }
     if (s && depth < 12) { t = wo_inner(wrt_get_o(s, "BasedOn")); if (t) dress(o, t, depth + 1); }
