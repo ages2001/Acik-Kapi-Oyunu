@@ -678,6 +678,19 @@ REXAPI BOOL WINAPI rex_SetCurrentDirectoryA(LPCSTR d) { PA(b, d); return SetCurr
     UINT r; int i = 0; \
     do r = call; while (!r && !uniq && GetLastError() == ERROR_ACCESS_DENIED && ++i < 100); \
     return r
+/* Windows NT 3.1 puts the end of GetTempPathW's answer at twice its length -
+ * the number of bytes taken for one of characters - when it adds the
+ * backslash: a buffer of just the right size, as programs ask for with (0,
+ * NULL), has a zero written behind it (Visual C# 2008: "Attempted to read or
+ * write protected memory" while a project was made).  A large one of our own. */
+REXAPI DWORD WINAPI rex_GetTempPathW(DWORD n, LPWSTR out)
+{
+    WCHAR t[MAX_PATH * 4]; DWORD r = (GetTempPathW)(MAX_PATH, t);
+    if (!r || r >= MAX_PATH || t[r]) return r >= MAX_PATH ? r : 0;
+    if (n <= r || !out) { if (n && out) out[0] = 0; return r + 1; }
+    memcpy(out, t, (r + 1) * sizeof(WCHAR));
+    return r;
+}
 REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
 { PW(b, dir); { TEMPTRY(GetTempFileNameW(b_, pre, uniq, out)); } }
 REXAPI UINT WINAPI rex_GetTempFileNameA(LPCSTR dir, LPCSTR pre, UINT uniq, LPSTR out)

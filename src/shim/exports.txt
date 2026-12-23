@@ -5580,6 +5580,8 @@ MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
 MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
 # shimapi366.c: this computer's name for the network, in Unicode
 GetHostNameW                             rex_GetHostNameW
+# shimapi26.c: the folder for temporary files
+GetTempPathW                             rex_GetTempPathW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9803,7 +9805,7 @@ ImmSetCompositionWindow                  rexg_ImmSetCompositionWindow
 ImmSetOpenStatus                         rexg_ImmSetOpenStatus
 CLIPFORMAT_UserFree                      rexg_CLIPFORMAT_UserFree
 CLIPFORMAT_UserSize                      rexg_CLIPFORMAT_UserSize
-CoCreateFreeThreadedMarshaler            rex_CoCreateFreeThreadedMarshaler
+CoCreateFreeThreadedMarshaler            rexg_CoCreateFreeThreadedMarshaler
 CoGetCallerTID                           rexg_CoGetCallerTID
 CoInitializeSecurity                     rexg_CoInitializeSecurity
 CoRegisterChannelHook                    rexg_CoRegisterChannelHook

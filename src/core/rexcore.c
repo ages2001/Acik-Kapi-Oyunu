@@ -2814,6 +2814,51 @@ static const char *inuse_of(const char *name, char *out)
     rexc_trace("the prepared copy of a file that is open", out, 0, 0);
     return out;
 }
+/* A DLL of RetroExtender's runtime (OLE32, RPCRT4, SHLWAPI, ...) lies beside
+ * each program that needs it, where Windows has one in its system folder.  In
+ * a process that begins in one folder and goes on in another - a program of
+ * Visual C# 2008 being debugged finds the IDE's copy through PATH, the .NET
+ * runtime loads the one beside itself - there were two, and COM in one knew
+ * nothing of the apartments of the other.  The one that is loaded is meant.
+ * PATH: a file; the answer is the loaded one's file, NULL: none. */
+static int rt_name(const char *b)
+{
+    static char seen[64][16]; static signed char is[64]; static int n; char d[MAX_PATH], v[40]; int k, i;
+    if (lstrlenA(b) > 15) return 0;
+    for (i = 0; i < n; i++) if (!lstrcmpiA(seen[i], b)) return is[i];
+    k = (int)GetEnvironmentVariableA("REX_LDR", d, MAX_PATH - 40); i = 0;
+    if (k > 0 && k < MAX_PATH - 40) {
+        while (k > 0 && d[k - 1] != '\\') k--;
+        lstrcpyA(d + k, "ROSRT\\"); lstrcpyA(d + k + 6, b);
+        i = GetFileAttributesA(d) != 0xFFFFFFFFUL;
+        if (!i && (b[0] == 'R' || b[0] == 'r') && (b[1] == 'X' || b[1] == 'x')) {      /* RXCOMCTL.DLL, RXRPCRT4.DLL: where the system has one of the name */
+            static const char *const f[] = { "COMCTL32.DLL", "RPCRT4.DLL", "OLE32.DLL", "OLEAUT32.DLL", "SHLWAPI.DLL", "MSVFW32.DLL", "OPENGL32.DLL", "GLU32.DLL", "AVIFIL32.DLL", "MSACM32.DLL", "MSVCRT.DLL", "RICHED20.DLL", "RICHED32.DLL", "IMAGEHLP.DLL", "OLEPRO32.DLL" };
+            const char *c = b + 2; int j, l = 0;
+            while (c[l] && c[l] != '.') l++;
+            for (j = 0; j < (int)(sizeof f / sizeof f[0]) && !i; j++) i = l > 2 && !rexl_strnicmp(c, f[j], l);
+        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0; }
+    }
+    if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
+    return i;
+}
+static const char *loaded_twin(const char *path, char *out)
+{
+    const char *b = rex_basename(path); HMODULE m; HANDLE h; BYTE d[1024]; DWORD got = 0, e = GetLastError(), k; const char *res = NULL;
+    if (!has_dir_a(path) || (m = GetModuleHandleA(b)) == NULL || !rt_name(b)) { SetLastError(e); return NULL; }
+    k = GetModuleFileNameA(m, out, MAX_PATH);
+    if (k && k < MAX_PATH && lstrcmpiA(out, path)) {
+        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C);
+            if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4) &&
+                *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28)) res = out;          /* TimeDateStamp, SizeOfCode */
+            CloseHandle(h);
+        }
+        if (res) rexc_trace("RetroExtender's own, loaded already from another folder", out, 0, 0);
+    }
+    SetLastError(e);
+    return res;
+}
 /* the program file a CreateProcess call will run: lpApplicationName, else
  * the first token of the command line, searched as CreateProcess does */
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out)
@@ -3482,6 +3527,7 @@ static HMODULE rt_dll(const char *base)
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL) { if (GetFileAttributesA(al) == 0xFFFFFFFFUL) return NULL; lstrcpyA(own, al); }
     }
+    { char tb[MAX_PATH]; if (loaded_twin(own, tb)) lstrcpyA(own, tb); }
     alt_path(own); pre.n = 0; pre_deps(own, &pre, 0);
     m = LoadLibraryExA(own, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);
     if (!m) m = LoadLibraryA(own);
@@ -4201,6 +4247,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (name == abuf) f2 = ll_flags(f, 1);
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
+        { char tb[MAX_PATH]; if (name && !(f & 0x62) && loaded_twin(name, tb)) { lstrcpyA(nbuf, tb); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
         r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
@@ -4502,6 +4549,12 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
                 follow_pre_dll_a(a8, f2);
                 if (!(f & 0x62) && (u = inuse_of(a8, ub)) != NULL) { for (k = 0; u[k]; k++) nbuf[k] = (WCHAR)(BYTE)u[k]; nbuf[k] = 0; name = nbuf; }
             }
+        }
+        if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH], tb[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && loaded_twin(a8, tb)) { for (k = 0; tb[k]; k++) nbuf[k] = (WCHAR)(BYTE)tb[k]; nbuf[k] = 0; name = nbuf; }
         }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_w(name)) {
             char a8[MAX_PATH]; int k = 0;

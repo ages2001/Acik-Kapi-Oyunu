@@ -77,6 +77,30 @@ static BOOL copy_file(const char *from, const char *to, BOOL keep) { BOOL r = Co
  * when it is prepared (376 MB took 3.5 minutes on NT 3.1 in the test machine),
  * and the first program of all waits for the runtime as well. */
 static int g_nested;                     /* started by REXCORE for a program that waits */
+/* a file's name as people know it: "Microsoft.VisualStudio.dll", not MICROS~1.DLL (the folder's _REXLFN.TXT on NT 3.x's FAT drives) */
+static const char *shown_name(const char *file)
+{
+    static char nm[2][64]; static int w; char f[MAX_PATH], *b = nm[w ^= 1], *m = NULL, *p; const char *s = rex_basename(file); WIN32_FIND_DATAA d; HANDLE h; DWORD n, got = 0; int k = (int)(s - file), l = lstrlenA(s);
+    rex_strlcpy(b, s, 64);
+    h = FindFirstFileA(file, &d);
+    if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (d.cFileName[0]) rex_strlcpy(b, d.cFileName, 64); }
+    for (p = b; *p && *p != '~'; p++) ;
+    if (!*p || k + 12 >= MAX_PATH) return b;
+    if (k > 6 && !rexl_strnicmp(file + k - 6, "\\_REX\\", 6)) k -= 5;                   /* (the original, kept there) */
+    memcpy(f, file, (size_t)k); lstrcpyA(f + k, "_REXLFN.TXT");
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return b;
+    n = GetFileSize(h, NULL);
+    if (n && n < 0x400000UL && (m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, m, n, &got, NULL); m[got] = 0; }
+    CloseHandle(h);
+    for (p = m; p && *p; ) {
+        if (!rexl_strnicmp(p, s, l) && p[l] == '\t') { for (k = 0, p += l + 1; p[k] && p[k] != '\r' && p[k] != '\n' && k < 63; k++) b[k] = p[k]; b[k] = 0; break; }
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    free(m);
+    return b;
+}
 static void prep_window(const char *file, int own)
 {
     static char l[160], nm[64];
@@ -90,7 +114,7 @@ static void prep_window(const char *file, int own)
         }
         rexg.quiet = 1;
     }
-    rex_strlcpy(nm, own ? REX_NAME : rex_basename(file), sizeof nm);
+    rex_strlcpy(nm, own ? REX_NAME : shown_name(file), sizeof nm);
     wsprintfA(l, "Preparing %s for this version of Windows.", nm);
     rexg_begin(REX_NAME, l, "This is done only once.");
 }
@@ -549,7 +573,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
             else if (force_core && rexpe_packed(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexHdrEntry"; np = hd = 1; }
 #endif
-            rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
+            rexg_file(shown_name(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
             rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
@@ -1191,7 +1215,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 {
                     char cf[MAX_PATH];
-                    rexg_file(rex_basename(d)); rexg_pos(ik, nk);
+                    rexg_file(shown_name(d)); rexg_pos(ik, nk);
                     store_name(s, instdir, dir, tier, cf);
                     if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
                     else {
