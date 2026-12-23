@@ -10,7 +10,8 @@
  * installers (HxD's) stopped with "Invalid code page" on NT 3.51.
  * REXSHIM answers them for CP_UTF8 (MaxCharSize 4, the default characters
  * '?' and U+FFFD, as later Windows) and for CP_UTF7 (65000, which came with
- * it; 5), and hands every other code page to the system.
+ * it; 5), and for the one-byte code pages REXCORE has tables of (rexsbcs.h);
+ * every other code page is the system's.
  *
  * Bound where IsValidCodePage(CP_UTF8) is FALSE (rexh_utf8, rexsh_utf8_override).
  */
@@ -20,6 +21,8 @@
 #include "rex.h"
 #include "shimhost.h"
 
+#define REXSBCS_NAMES
+#include "../common/rexsbcs.h"
 #define RX_CP_UTF8 65001
 #define RX_CP_UTF7 65000
 #define OURS82(cp) (((cp) == RX_CP_UTF8 || (cp) == RX_CP_UTF7) && !host_utf8_82())
@@ -34,7 +37,7 @@ static int host_utf8_82(void)
 REXAPI BOOL WINAPI rex_IsValidCodePage(UINT cp)
 {
     if (OURS82(cp)) return TRUE;
-    return IsValidCodePage(cp);
+    return IsValidCodePage(cp) || (cp >= 400 && rexsb_find(cp) >= 0);         /* (REXCORE converts those as well: own_page) */
 }
 
 static void cpinfo82(UINT cp, CPINFO *ci)
@@ -66,6 +69,7 @@ REXAPI BOOL WINAPI rex_GetCPInfo(UINT cp, LPCPINFO ci)
         return TRUE;
     }
     if (GetCPInfo(cp, ci)) return TRUE;
+    if (cp >= 400 && ci && rexsb_find(cp) >= 0) { memset(ci, 0, sizeof *ci); ci->MaxCharSize = 1; ci->DefaultChar[0] = '?'; return TRUE; }
     return cp <= 3 && GetCPInfo(page82(cp), ci);
 }
 
