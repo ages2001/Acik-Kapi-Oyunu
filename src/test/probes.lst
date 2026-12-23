@@ -132,3 +132,4 @@ semtst
 addroot
 apttst
 proptst user32.lib
+lyrtst user32.lib gdi32.lib
