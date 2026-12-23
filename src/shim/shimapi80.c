@@ -497,7 +497,13 @@ static int depth80, on80 = -1, cnt80;
 static void deftrace80(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     char c[48];
-    if (on80 < 0) { char v[4]; on80 = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
+    if (on80 < 0) { char v[4]; on80 = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0 ? (v[0] == '2' ? 2 : 1) : 0; }
+    if (on80 == 2) {                                     /* 2: what windows are drawn and changed by, while Scroll Lock is on */
+        if (!(GetKeyState(VK_SCROLL) & 1) || !(m == 3 || m == 5 || m == 6 || m == 0xA || m == 0xC || m == 0xF || m == 0x14 || m == 0x18 || m == 0x1C || m == 0x46 || m == 0x47 || (m >= 0x7C && m <= 0x86))) return;
+        c[0] = 0; GetClassNameA(h, c, sizeof c); lstrcatA(c, IsWindowVisible(h) ? " v" : " -");
+        { char q[64]; wsprintfA(q, "%lx DEF %x w %x l %lx", (DWORD)(ULONG_PTR)h, m, (UINT)w, (DWORD)l); rexsh_trace(q, c, (m == 0x47 || m == 0x46) && l ? ((const WINDOWPOS *)l)->flags : 0, 0); }
+        return;
+    }
     if (!on80 || depth80 < 6 || cnt80 > 200) return;
     cnt80++; c[0] = 0; GetClassNameA(h, c, sizeof c);
     if (m == WM_WINDOWPOSCHANGED && l) {
@@ -513,8 +519,9 @@ REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r;
     if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 1, &r)) return r;
+    if (on80 == 2) deftrace80(h, m, w, l);
     if (defmsg80(h, m, w, l, &r)) return r;
-    depth80++; deftrace80(h, m, w, l);
+    depth80++; if (on80 != 2) deftrace80(h, m, w, l);
     r = DefWindowProcW(h, m, w, l);
     depth80--;
     return r;

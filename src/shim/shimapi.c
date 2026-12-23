@@ -308,6 +308,14 @@ REXAPI BOOL WINAPI rex_GetMonitorInfoA(HMONITOR m, LPMONITORINFO mi)
         mi->rcWork.bottom <= mi->rcWork.top)
         mi->rcWork = mi->rcMonitor;
     mi->dwFlags = MONITORINFOF_PRIMARY;
+    /* MONITORINFOEX: the device's name, the one EnumDisplayDevices says.  GDI+
+     * (Office 2007's OGL.DLL) puts the two together by it; without it it knew
+     * no monitor at all and dropped without an error whatever it painted on a
+     * window: Excel's charts lost bars, lines and ground at the next repaint. */
+    if (mi->cbSize >= sizeof(MONITORINFO) + 32) {
+        char *d = (char *)mi + sizeof(MONITORINFO);
+        memset(d, 0, 32); memcpy(d, "\\\\.\\DISPLAY1", 13);
+    }
     return TRUE;
 }
 REXAPI BOOL WINAPI
