@@ -5129,6 +5129,36 @@ static int cc_find(const void *cls, int wide)
     }
     return -1;
 }
+/* A program with a comctl32 6 manifest need not call InitCommonControls: since
+ * Windows XP the first window of such a class loads and registers them.  Here
+ * the first one was the system's control when nothing had asked for ours yet
+ * (Rufus on Windows 98: the toolbar it takes its sizes from; that COMCTL32
+ * does not know TB_GETIDEALSIZE, and the dialog was laid out with 6 pixels).
+ * So RXCOMCTL.DLL, when the program has it (loaded, or beside it and not
+ * loaded yet: delayed imports), registers its classes at the first name that
+ * is one of them. */
+static void cc_first(const void *cls, int wide)
+{
+    static const char *const pre[] = { "msctls_", "sys", "toolbarwindow32", "comboboxex32", "rebarwindow32", "tooltips_class32", "nativefontctl" };
+    typedef BOOL (WINAPI *ICCEX)(const void *); static int done; int i, k; HMODULE m; ICCEX ex; DWORD icc[2], e; char al[MAX_PATH];
+    if (done || !((ULONG_PTR)cls >> 16)) return;
+    for (i = 0; i < (int)(sizeof pre / sizeof pre[0]); i++) {
+        for (k = 0; pre[i][k]; k++) {
+            WCHAR a = wide ? ((const WCHAR *)cls)[k] : (WCHAR)((const BYTE *)cls)[k];
+            if (a >= 'A' && a <= 'Z') a += 32;
+            if (a != (WCHAR)pre[i][k]) break;
+        }
+        if (!pre[i][k]) break;
+    }
+    if (i == (int)(sizeof pre / sizeof pre[0])) return;
+    e = GetLastError(); m = cc_module();
+    if (!m && ros_alias_a("comctl32.dll", 0, al) == al) { rexc_LoadLibraryA("comctl32.dll"); m = cc_module(); }
+    if (!m) { SetLastError(e); return; }                 /* (a program with the system's controls) */
+    done = 1;
+    ex = (ICCEX)GetProcAddress(m, "InitCommonControlsEx"); icc[0] = sizeof icc; icc[1] = 0x3FFF;      /* every ICC_* class set */
+    if (ex) ex(icc);
+    SetLastError(e);
+}
 typedef ATOM (WINAPI *RX_RCW)(const WNDCLASSW *); typedef BOOL (WINAPI *RX_GCW)(HINSTANCE, LPCWSTR, LPWNDCLASSW); typedef BOOL (WINAPI *RX_UCW)(LPCWSTR, HINSTANCE);
 static RX_RCW cc_rcw(void) { static RX_RCW f; if (!f) f = (RX_RCW)cc_next("RegisterClassW"); return f; }
 static RX_GCW cc_gcw(void) { static RX_GCW f; if (!f) f = (RX_GCW)cc_next("GetClassInfoW"); return f; }
@@ -5136,7 +5166,9 @@ static RX_GCW cc_gcw(void) { static RX_GCW f; if (!f) f = (RX_GCW)cc_next("GetCl
  * INST itself, with the class registered for it, or RXCOMCTL.DLL */
 HINSTANCE WINAPI RexCcInst(HINSTANCE inst, const void *cls, int wide)
 {
-    int k = cc_find(cls, wide), i; WNDCLASSW w; RX_RCW reg = cc_rcw(); RX_GCW get = cc_gcw();
+    int k, i; WNDCLASSW w; RX_RCW reg = cc_rcw(); RX_GCW get = cc_gcw();
+    if (!g_nccls) cc_first(cls, wide);
+    k = cc_find(cls, wide);
     if (k < 0) return inst;
     if (!inst || inst == (HINSTANCE)g_ccm || !reg || !get) return (HINSTANCE)g_ccm;
     memset(&w, 0, sizeof w);
@@ -5212,7 +5244,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
 {
     static REX_CWW real = NULL; HINSTANCE asked = inst;
     if (!real) real = (REX_CWW)user32_fn("CreateWindowExW", 1);
-    if (g_nccls) inst = RexCcInst(inst, cls, 1);
+    inst = RexCcInst(inst, cls, 1);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (parent == RX_HWND_MESSAGE && no_msgonly()) {
         parent = NULL; menu = NULL;
@@ -5237,7 +5269,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
 {
     static REX_CWA real = NULL; HINSTANCE asked = inst;
     if (!real) real = (REX_CWA)user32_fn("CreateWindowExA", 0);
-    if (g_nccls) inst = RexCcInst(inst, cls, 0);
+    inst = RexCcInst(inst, cls, 0);
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     if (parent == RX_HWND_MESSAGE && no_msgonly()) {
         parent = NULL; menu = NULL;

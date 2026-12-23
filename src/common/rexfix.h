@@ -24,6 +24,7 @@
 #define FX_9X    (FX_W95 | FX_W98)
 #define FX_PRE2K (FX_OLDNT | FX_9X)
 #define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
+#define FX_AES   (FX_NT4 | FX_W98 | FX_W2K)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
@@ -53,7 +54,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* folders and files asked about natively: long names on NT 3.1's FAT, classes of later systems (shimapi220.c) */
     { "NtQueryDirectoryFile", FX_ALLNT }, { "NtQueryInformationFile", FX_ALLNT },
     /* access rights of Windows Vista (shimapi222.c) */
-    { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT }, { "DebugActiveProcess", FX_ALLNT },
+    { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT | FX_9X /* registry keys */ }, { "DebugActiveProcess", FX_ALLNT },
     { "NtDuplicateObject", FX_ALLNT },
     /* an access list of a section without a name is not kept to (shimapi96.c) */
     { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
@@ -61,8 +62,17 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "QueryPerformanceCounter", FX_OLDNT },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
+    { "CryptAcquireContextA", FX_AES }, { "CryptAcquireContextW", FX_AES }, { "CryptContextAddRef", FX_AES }, { "CryptCreateHash", FX_AES }, { "CryptDecrypt", FX_AES },
+    { "CryptDeriveKey", FX_AES }, { "CryptDestroyHash", FX_AES }, { "CryptDestroyKey", FX_AES }, { "CryptDuplicateHash", FX_AES }, { "CryptDuplicateKey", FX_AES },
+    { "CryptEncrypt", FX_AES }, { "CryptExportKey", FX_AES }, { "CryptGenKey", FX_AES }, { "CryptGenRandom", FX_AES }, { "CryptGetHashParam", FX_AES }, { "CryptGetKeyParam", FX_AES },
+    { "CryptGetProvParam", FX_AES }, { "CryptGetUserKey", FX_AES }, { "CryptHashData", FX_AES }, { "CryptHashSessionKey", FX_AES }, { "CryptImportKey", FX_AES },
+    { "CryptReleaseContext", FX_AES }, { "CryptSetHashParam", FX_AES }, { "CryptSetKeyParam", FX_AES }, { "CryptSetProvParam", FX_AES }, { "CryptSignHashA", FX_AES },
+    { "CryptSignHashW", FX_AES }, { "CryptVerifySignatureA", FX_AES }, { "CryptVerifySignatureW", FX_AES },
     /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
     { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
+    /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */
+    { "GetDlgItem", FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* no MWMO_INPUTAVAILABLE (shimapi217.c) */
@@ -210,5 +220,24 @@ static int rexfix_devlists(const char *fn)
     if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4) return 0;
     for (i = 0; i < (int)(sizeof nd / sizeof nd[0]); i++) if (!rexl_ncmp(fn, nd[i])) return 1;
     return 0;
+}
+/* CRYPT32.DLL and WINTRUST.DLL from before Internet Explorer 5 (Windows 98, NT 4.0) have no CryptQueryObject and no
+ * CertGetNameString.  Those are REXSHIM's then, with messages and stores of REXSHIM's own, which the system's other
+ * functions do not know (Rufus on 98: "not produced by its official developer").  So all of them are REXSHIM's there. */
+static int rexfix_oldcrypt(const char *fn)
+{
+    static int old = -1; static HMODULE c32, wtr; DWORD v = GetVersion();
+    if (fn[0] != 'C' && fn[0] != 'W' && fn[0] != 'P') return 0;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4) return 0;
+    if (old < 0) {
+        char d[MAX_PATH + 16]; DWORD e = GetLastError(); UINT n = GetSystemDirectoryA(d, MAX_PATH);
+        old = 0;
+        if (n && n < MAX_PATH) {
+            lstrcpyA(d + n, "\\CRYPT32.DLL"); c32 = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL;
+            if (c32 && !GetProcAddress(c32, "CryptQueryObject")) { old = 1; lstrcpyA(d + n, "\\WINTRUST.DLL"); wtr = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL; }
+        }
+        SetLastError(e);
+    }
+    return old && (GetProcAddress(c32, fn) || (wtr && GetProcAddress(wtr, fn)));
 }
 #endif

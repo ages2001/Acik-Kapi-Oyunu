@@ -443,7 +443,7 @@ static int rexh_cs9x(const char *fn)
 {
     /* NT 3.x: DeleteCriticalSection reads through the NULL of a section that was never initialised */
     if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) == 3 && !rexl_ncmp(fn, "DeleteCriticalSection");
-    return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection");
+    return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection") || !rexl_ncmp(fn, "InitializeCriticalSectionAndSpinCount");
 }
 
 /* Windows 9x: HeapFree(heap, 0, NULL) is an access violation there, handled at
@@ -903,8 +903,9 @@ static int rexh_filedlg(const char *fn)
 static int rexh_dlglook(const char *fn)
 {
     DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
-    if (LOBYTE(LOWORD(v)) == 4) return !rexl_ncmp(fn, "CreateSolidBrush");      /* NT 4.0: the colours only */
+    if (v & 0x80000000UL) return !rexl_ncmp(fn, "SetWindowPos");                 /* 9x: the width of ReactOS's toolbars only */
+    if (LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (LOBYTE(LOWORD(v)) == 4) return !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos");      /* NT 4.0: the colours and that */
     return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
@@ -967,7 +968,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_signed(fn)) return 1;
-    if (fn[0] != '#' && rexfix_devlists(fn)) return 1;
+    if (fn[0] != '#' && (rexfix_devlists(fn) || rexfix_oldcrypt(fn))) return 1;
     if (fn[0] != '#' && rexh_9x_drives(fn)) return 1;      /* shimapi247.c, shimapi213.c, shimapi26.c */
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;

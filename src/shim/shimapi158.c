@@ -28,6 +28,13 @@
  * all: the window stays where it was and as large as it was.  Winamp's skins
  * pass SWP_DEFERERASE with every call - its main window kept the 275 x 116
  * pixels it was made with (measured with POSTEST).
+ *
+ * Toolbars.  A toolbar with CCS_NOPARENTALIGN keeps its place and its width;
+ * only the height follows the buttons.  ReactOS's (and Wine 11's) gives itself
+ * the width of the parent each time its size is set (measured on 98 with
+ * TBWTEST: 492 for the 100 asked for; Microsoft's 4.72 does not take the
+ * parent's).  Rufus' row of icons lay over START and CLOSE, invisible, and no
+ * click reached them.
  */
 #define REXAPI
 #include <windows.h>
@@ -211,8 +218,17 @@ static int later158(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
     if (!ok) HeapFree(GetProcessHeap(), 0, p);
     return ok;
 }
+int rexsh_ros_caller(const void *ra);                      /* shimapi17.c: a DLL of the ReactOS runtime */
+static int toolwidth158(HWND h, int cx)                    /* TOOLBAR_AutoSize wants the parent's width: the width there is */
+{
+    char c[24]; RECT r, p; LONG st = GetWindowLongA(h, GWL_STYLE);
+    if ((st & 0x0C /* CCS_NORESIZE | CCS_NOPARENTALIGN */) != 0x08 || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "ToolbarWindow32")) return cx;
+    if (!GetWindowRect(h, &r) || !GetClientRect(GetParent(h), &p) || cx < p.right) return cx;
+    return (int)(r.right - r.left);
+}
 REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
 {
+    if (f == (SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE) && !a && rexsh_ros_caller(((void *const *)&h)[-1])) cx = toolwidth158(h, cx);
     if (!(f & LATER158) || !(f & refused158())) return SetWindowPos(h, a, x, y, cx, cy, f);
     if ((f & refused158() & ASYNC158) && IsWindow(h) && GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId() && later158(h, a, x, y, cx, cy, f)) return TRUE;
     return pos158(h, a, x, y, cx, cy, f);
@@ -226,6 +242,7 @@ REXAPI HDWP WINAPI rex_DeferWindowPos(HDWP d, HWND h, HWND a, int x, int y, int 
 
 int rexsh_dlglook_override(const char *name)                /* (rexh_dlglook in rexhost.h) */
 {
-    if (nt4_158()) return !rexl_ncmp(name, "CreateSolidBrush");
+    if (GetVersion() & 0x80000000UL) return !rexl_ncmp(name, "SetWindowPos");
+    if (nt4_158()) return !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos");
     return nt3x158() && (!rexl_ncmp(name, "MapDialogRect") || !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos") || !rexl_ncmp(name, "DeferWindowPos"));
 }

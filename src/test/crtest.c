@@ -30,6 +30,14 @@ typedef BOOL (WINAPI *DSH)(ULONG_PTR);
 typedef BOOL (WINAPI *DUP)(ULONG_PTR, DWORD *, DWORD, ULONG_PTR *);
 typedef BOOL (WINAPI *RND)(ULONG_PTR, DWORD, BYTE *);
 
+/* The text goes to the disk at once (a crash must not take it along); a damaged process heap is named where it is first seen. */
+static void step(FILE *out, const char *what)
+{
+    typedef BOOL (WINAPI *HV)(HANDLE, DWORD, LPCVOID); HV hv = (HV)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "HeapValidate");      /* (NT 3.1 has none) */
+    if (hv && !hv(GetProcessHeap(), 0, NULL)) fprintf(out, "!!! the process heap is DAMAGED after: %s\n", what);
+    fflush(out);
+}
+
 static void hex(char *o, const BYTE *b, DWORD n) { DWORD i; for (i = 0; i < n; i++) wsprintfA(o + 2 * i, "%02x", b[i]); o[2 * n] = 0; }
 
 /* ---- keys ---- */
@@ -87,6 +95,7 @@ static void signer(FILE *out, const char *file)
     FC fc = c ? (FC)GetProcAddress(c, "CertFindCertificateInStore") : NULL; NS ns = c ? (NS)GetProcAddress(c, "CertGetNameStringA") : NULL; WV wv = w ? (WV)GetProcAddress(w, "WinVerifyTrust") : NULL;
     WCHAR wf[MAX_PATH]; HANDLE store = NULL, msg = NULL; DWORD a = 0, b = 0, d = 0, n = 0; SIGNERX *si; CERTINFOX ci; void *cx; char name[200]; DWORD t0 = GetTickCount();
     MultiByteToWideChar(CP_ACP, 0, file, -1, wf, MAX_PATH);
+    step(out, "loading CRYPT32 and WINTRUST");
     fprintf(out, "CRYPT32 %s, WINTRUST %s\n", c ? "loaded" : "NOT LOADED", w ? "loaded" : "NOT LOADED");
     if (!qo || !mp || !fc || !ns) return;
     if (!qo(1, wf, 1 << 10, 1 << 1, 0, &a, &b, &d, &store, &msg, NULL)) { fprintf(out, "CryptQueryObject(%s): error 0x%08lx\n", file, (unsigned long)GetLastError()); }
@@ -100,6 +109,7 @@ static void signer(FILE *out, const char *file)
             fprintf(out, "signed by: %s   (%lu ms)\n", cx ? name : "certificate not found", (unsigned long)(GetTickCount() - t0));
         }
     }
+    step(out, "CryptQueryObject and the signer's name");
     if (wv) {
         static GUID v2 = { 0x00AAC56B, 0xCD44, 0x11D0, { 0x8C, 0xC2, 0x00, 0xC0, 0x4F, 0xC2, 0x95, 0xEE } };
         struct { DWORD cb; WCHAR *path; HANDLE f; GUID *k; } fi; DWORD wd[12]; LONG r; DWORD e;
@@ -133,7 +143,7 @@ int main(int argc, char **argv)
     SetLastError(0);
     if (!acq(&prov, NULL, NULL, 1 /* PROV_RSA_FULL */, 0xF0000000UL /* CRYPT_VERIFYCONTEXT */)) {
         fprintf(out, "CryptAcquireContext(PROV_RSA_FULL, VERIFYCONTEXT): FAILED, error 0x%08lx\n", (unsigned long)GetLastError()); fclose(out); return 1; }
-    fprintf(out, "CryptAcquireContext(PROV_RSA_FULL, VERIFYCONTEXT): ok\n");
+    fprintf(out, "CryptAcquireContext(PROV_RSA_FULL, VERIFYCONTEXT): ok\n"); step(out, "CryptAcquireContext");
     for (i = 0; i < 3; i++) {
         h = 0; SetLastError(0);
         if (!crh(prov, t[i].alg, 0, 0, &h)) { fprintf(out, "%-8s CryptCreateHash FAILED, error 0x%08lx\n", t[i].name, (unsigned long)GetLastError()); continue; }
@@ -162,8 +172,9 @@ int main(int argc, char **argv)
       fprintf(out, "CryptCreateHash(an algorithm that does not exist, 0x8fff): %s (error 0x%08lx)\n", bad ? "accepted" : "refused", (unsigned long)e); }
     if (rnd) { BYTE r1[16], r2[16]; BOOL a = rnd(prov, 16, r1), b = rnd(prov, 16, r2);
         fprintf(out, "CryptGenRandom: %s, two 16-byte results %s\n", a && b ? "ok" : "FAILED", memcmp(r1, r2, 16) ? "differ" : "ARE EQUAL"); }
+    step(out, "the digests");
     fprintf(out, "CryptReleaseContext: %s\n", rel(prov, 0) ? "ok" : "FAILED");
-    keys(out, m, acq, crh, hsd, ghp);
+    keys(out, m, acq, crh, hsd, ghp); step(out, "the keys");
     if (argc > 3) signer(out, argv[3]);
     fclose(out);
     return 0;
