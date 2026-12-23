@@ -11,6 +11,32 @@ Windows 95 loader's rules for patched images. **by ages2001**
 
 ### Added
 
+- ImageList_ReadEx, ImageList_WriteEx and HIMAGELIST_QueryInterface (batch 347). HxD said
+  "Failed to write ImageList data to stream." several times at its start.
+- RexUI, a free font with the widths of Segoe UI (made from Microsoft's Selawik, SIL Open Font
+  License): programs that ask for Segoe UI, Segoe UI Light / Semibold / Semilight get it from 14
+  pixels on; own SEG*.TTF files go before it when they lie in REXFONTS.
+- **UWP / XAML:** texts are drawn in Segoe UI when it is installed (or its files are in
+  `REXFONTS\`), else in RexUI, with Segoe UI's widths, line heights and weights. On displays
+  with 32768 colours or more the letters are smooth on every Windows, NT 3.1 included; with 16
+  and 256 colours they are drawn as sharp as before.
+- **RexSym** (`REXFONTS\REXSYM.TTF`): 598 signs under the numbers of "Segoe Fluent Icons" and
+  "Segoe MDL2 Assets", made from Microsoft's fluentui-system-icons (MIT). The real fonts are
+  used first when they are there.
+- **DirectWrite (REXDW.DLL):** "Segoe UI", "Segoe UI Variable", Calibri, Cambria, Consolas,
+  Tahoma, Verdana and other fonts every Windows with DirectWrite has are found by name; where
+  they are missing the nearest installed font stands for them (RichEdit 8 could not start
+  without Calibri).
+- **UWP:** windows that stay on top (CompactOverlay): Calculator's "Keep on top" works. Rows and
+  columns that share the rest may be smaller than their contents (Calculator's Programmer page
+  was empty at 640 x 480). The headers of date pickers and other controls appear also when they
+  are set later. Controls a program makes itself keep the states it gives them (Calculator's
+  result is bold again).
+- **Packages:** DLLs of a package are found before those of Windows also when the program lies
+  in a folder below it.
+- **Windows Runtime:** WindowsXamlManager and DesktopWindowXamlSource (XAML inside the windows
+  of an ordinary program), Windows.Security.EnterpriseData (nothing is protected).
+
 - .NET Framework 4.0's set-up has its description (`packages/NETFX40`): it is shown Windows XP
   SP3, for which it brings Windows Installer packages.
 - Windows 95/98/ME: USB sticks of the WINUSB driver are USB sticks to programs: PhysicalDriveN
@@ -1501,6 +1527,36 @@ Windows 95 loader's rules for patched images. **by ages2001**
   REX_TRACE_WIN=1 every window with the module of its class.
 
 ### Fixed
+
+- A COM call to an apartment whose thread has ended comes back with an error; it was waited for
+  without end (Visual C# 2008 stopped answering). Visual C# 2008 builds a project and starts it
+  with F5 on Windows NT 3.1.
+- A window that RetroExtender shapes or makes see-through (SetWindowRgn, layered windows on
+  systems without them) tells the program its own window procedure, and takes a new one behind
+  it: Delphi programs free what they are told (HxD ended with an access violation).
+- FillRect and FrameRect with the DC brush fill with the DC's colour, not with white; a new DC
+  with an old handle begins with white and black.
+- What the system's own window procedures draw into a memory DC (WM_ERASEBKGND, WM_PRINT ...) is
+  kept (black band beside the tabs of Notepad++ on Windows NT 3.1).
+- The set-up package names every runtime DLL in 8.3 form (XAUDIO27.DLL, XACTEN37.DLL).
+- **Windows 95, 98, ME: more of Windows XP's own programs.** The colours of image lists are
+  right (icons were black in the Registry Editor), pictures of disabled toolbar buttons are
+  engraved, Unicode programs have sound, icons in the notification area and About boxes, the
+  Character Map's letters are not cut (GetCharWidth32W) and it closes without a fault (REXSHIM's
+  window subclassing keeps its own chain), Paint starts (CommandLineToArgvW), Task Manager finds
+  the functions of NTDLL and the system's numbers (NtQuerySystemInformation: processor time,
+  memory, number of processors).
+- Hidden icons (NIF_STATE, NIS_HIDDEN) stay hidden in the notification area of Windows 95, 98
+  and NT 4.0: Windows XP's Task Manager had twelve green pictures beside the clock.
+- Functions imported by number from SHELL32 and SHLWAPI: on systems before Windows 2000 a number
+  that is another function there is not called any more (245: SHTestTokenMembership in Windows
+  2000, InternalExtractIconListW in Windows 98; Task Manager fell).
+- Windows NT 3.x, 95, 98 and ME: a console program that is started without its console
+  (CREATE_NO_WINDOW) shows its own windows (Java programs with a window, run from NetBeans).
+- Window programs that write into a file or a pipe get it from REXLDR.COM too, and are waited
+  for (the command line of Visual Studio Code)
+- Windows NT 3.x, 95: programs built with libuv (Node.js, Electron) no longer wait for ever for
+  data that has already come
 
 - GetModuleFileName gives the long name on NT 3.1's FAT again (REXCORE's own answer for programs
   on a CD hid REXSHIM's): .NET's NGEN service took its version from the folder "V20~1.507" and

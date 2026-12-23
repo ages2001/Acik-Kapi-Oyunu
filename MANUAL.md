@@ -2,142 +2,287 @@
 
 *by ages2001*
 
-RetroExtender (REX) lets programs written for a newer Windows run on an
-older one: Windows NT 3.1, 3.5, 3.51, 4.0, Windows 95, 98, Me, 2000, XP and
-XP x64. It never changes a file of Windows itself.
+RetroExtender (REX) lets programs written for a newer Windows run on an older
+one. This manual shows how to install it, how to start your first program with
+it, and what to do when something does not work. You need no other document.
 
-This manual is for people who want to **use** RetroExtender. Developers
-find the build and design notes in [README.md](README.md) and `docs/`.
+Developers find the build and design notes in [README.md](README.md) and in
+the `docs` folder.
+
+**Contents**
+
+1. [What you need](#1-what-you-need)
+2. [Install RetroExtender](#2-install-retroextender)
+3. [Your first program, step by step](#3-your-first-program-step-by-step)
+4. [Install a program with its own installer](#4-install-a-program-with-its-own-installer)
+5. [Microsoft Store programs (.appx, .msix)](#5-microsoft-store-programs-appx-msix)
+6. [Choose the Windows version a program sees](#6-choose-the-windows-version-a-program-sees)
+7. [Programs with a driver of their own](#7-programs-with-a-driver-of-their-own)
+8. [Fonts of Windows 10 and 11](#8-fonts-of-windows-10-and-11)
+9. [Remove a program, or RetroExtender](#9-remove-a-program-or-retroextender)
+10. [When something does not work](#10-when-something-does-not-work)
+11. [For the command line](#11-for-the-command-line)
+12. [What to expect](#12-what-to-expect)
 
 ---
 
-## 1. Install RetroExtender
+## 1. What you need
 
-1. Unpack the RetroExtender zip anywhere on the old computer (or bring the
-   unpacked folder over on a CD, a network share or a USB stick).
-2. Open the `SETUP` folder and start **`REXSETUP.EXE`**.
-3. Setup asks nothing. It copies RetroExtender to `C:\REXAPPS\REX` (on the
-   drive Windows is on) and tells you when it is done.
-4. If the message says **"Restart Windows before starting the application"**,
-   do restart. (On Windows NT 3.1 - 4.0 and Windows 95 / 98 First Edition
-   Setup also installs WINSIMD, a small driver that lets programs use SSE
-   instructions. It only works after the restart.)
+| | |
+|---|---|
+| **Windows** | NT 3.1, NT 3.5, NT 3.51, NT 4.0, 95, 98, Me, 2000, XP or XP x64 |
+| **Account** | an administrator (on Windows NT, 2000 and XP) |
+| **Disk** | about 200 MB free for RetroExtender itself |
+| **Memory** | what the *program* asks for: a small tool runs with 32 MB, a current browser wants 512 MB or more |
 
-After that you have these icons:
+RetroExtender never changes a file of Windows itself.
+
+> **Windows NT 3.1 on a FAT disk:** NT 3.1 keeps only short names (8 letters,
+> a dot, 3 letters) on FAT disks, and today's programs need long ones. Have a
+> second disk or partition formatted with **NTFS** (or HPFS) and install your
+> programs there. RetroExtender then keeps their settings and temporary files
+> on that disk too, in the folder `\REXDATA`.
+
+---
+
+## 2. Install RetroExtender
+
+**Step 1.** Unpack the RetroExtender zip. You can do that on any computer and
+bring the `SETUP` folder to the old one on a CD, a USB stick or over the
+network. Every file in it has a short name, so any medium will do.
+
+**Step 2.** On the old computer open the `SETUP` folder and start
+**`REXSETUP.EXE`**. (Program Manager: *File*, *Run...*, for example
+`D:\SETUP\REXSETUP.EXE`.)
+
+![Program Manager, File, Run: D:\\SETUP\\REXSETUP.EXE](docs/img/manual/RUN.png)
+
+**Step 3.** Wait. Setup asks nothing; it copies RetroExtender to
+`C:\REXAPPS\REX` (the disk Windows is on) and says when it is done.
+
+![Setup copies the files](docs/img/manual/COPYING.png) ![RetroExtender was installed to C:\\REXAPPS\\REX](docs/img/manual/DONE.png)
+
+**Step 4.** If the message says **"Restart Windows before starting the
+application"**, restart now. On Windows NT 3.1 - 4.0, 95 and 98 First Edition
+Setup also installs WINSIMD, a small driver that lets programs use the SSE
+instructions of your processor. It works after the restart only.
+
+You now have:
 
 | Windows | Where | Icons |
 |---------|-------|-------|
 | NT 3.1, NT 3.5, NT 3.51 | Program Manager, group **RetroExtender** | **RetroExtender**, RetroExtender Compatibility, Uninstall RetroExtender |
-| 95, 98, Me, NT 4.0, 2000, XP | the **Desktop** | **RetroExtender** |
+| NT 4.0, 95, 98, Me, 2000, XP | the **Desktop** | **RetroExtender** |
 
-## 2. Run a program
+![The RetroExtender group in Program Manager of Windows NT 3.1](docs/img/manual/GROUP.png)
 
-1. Start the **RetroExtender** icon.
-2. In the dialog that opens, choose the program - or the program's own
-   **installer** (`setup.exe`, `Firefox Setup ....exe`, ...) - and press OK.
-3. RetroExtender asks whether you want an icon that starts this program with
-   RetroExtender next time. For a program: **Yes**. For an installer you run
-   only once: **No**.
+**Updating:** run the `SETUP` of the newer version over the old one. Your
+programs, their icons and their settings stay.
 
-That is all. The first start takes longer, because RetroExtender prepares the
-program for this Windows (a large program can take a few minutes on an old
-machine). Later starts are quick.
+---
 
-**After an installer has finished** you start the installed program with the
-icon the installer made, like on any Windows. RetroExtender has prepared it
-on the way; you do not need the RetroExtender icon for it again.
+## 3. Your first program, step by step
 
-What "prepares" means: RetroExtender never changes Windows. It adapts the
-program's files where they are and keeps the untouched originals in a folder
-named `_REX` beside them.
+The example is Notepad++; any other program goes the same way.
 
-People who prefer a command line can type
+**Step 1.** Double-click the **RetroExtender** icon.
+
+**Step 2.** Choose the program's `.exe` file and press **OK**.
+
+![Choose the program or installer to run](docs/img/manual/OPEN.png)
+
+**Step 3.** RetroExtender asks whether you want an icon for it.
+
+* A program you will use again: **Yes**.
+* An installer you run only once: **No**.
+
+![Do you also want an icon that starts it with RetroExtender next time?](docs/img/manual/ASK.png)
+
+**Step 4.** The program starts. The first start takes longer, because
+RetroExtender prepares the program for your Windows: some seconds for a small
+tool, a few minutes for a browser on an old machine. Later starts are quick.
+
+![Notepad++ on Windows NT 3.1](docs/img/manual/NPP.png)
+
+*What "prepares" means:* RetroExtender adapts the **program's own** files where
+they are, and keeps the untouched originals in a folder named `_REX` beside
+them.
+
+---
+
+## 4. Install a program with its own installer
+
+Use the same icon for installers (`setup.exe`, `Firefox Setup.exe`, `.msi`
+files ...):
+
+1. Double-click **RetroExtender** and choose the installer. When it asks about
+   an icon, say **No**.
+2. Go through the installer as usual. On Windows NT 3.1 choose a folder on
+   your NTFS disk, for example `D:\PROGRAMS\...`.
+3. Afterwards start the program with the icon **its installer** made, like on
+   any Windows. RetroExtender has prepared the program on the way; you do not
+   need the RetroExtender icon for it again.
+
+If the installer made no icon, start the installed `.exe` once as in chapter 3
+and answer **Yes**.
+
+**Ready-made packages.** Some programs come as a RetroExtender package: a
+folder that already holds a `REXSETUP.EXE`. Start that one; it brings
+everything the program needs, even if RetroExtender was never installed.
+
+---
+
+## 5. Microsoft Store programs (.appx, .msix)
+
+RetroExtender opens the packages of Windows 10 and 11 too: `.appx`, `.msix`,
+`.appxbundle` and `.msixbundle`.
+
+1. Put the package and the packages it depends on (such as
+   `Microsoft.VCLibs...` and `Microsoft.UI.Xaml...`) into **one folder**. Take
+   the **x86** ones on every 32-bit Windows; `x64` ones run on XP x64 only.
+2. Start **RetroExtender** and choose the package. In *List Files of Type*
+   pick **Packages**.
+3. RetroExtender shows name, publisher and version and asks once. After **Yes**
+   it unpacks the program, makes its icon and starts it.
+4. If a package is missing, RetroExtender names it. Put it into the same folder
+   and try again.
+
+![Windows 11's Calculator on Windows NT 3.1](docs/img/manual/CALC11.png)
+
+*Windows 11's Calculator on Windows NT 3.1, with a display driver for true colour.*
+
+On a FAT disk of Windows NT 3.1 name the file with three letters after the
+dot, for example `CALC.APP` or `CALC.MSB`.
+
+Encrypted packages (`.eappx`, `.emsix` ...) cannot be opened. They belong to
+the account that bought them.
+
+---
+
+## 6. Choose the Windows version a program sees
+
+A program sees **Windows 7** unless you say otherwise. If one says that it
+needs a newer (or an older) Windows:
+
+* **NT 3.1 - 3.51:** double-click **RetroExtender Compatibility** and choose
+  the program.
+* **All others:** right-click the program's `.exe`, *Properties*, page
+  **RetroExtender**; or start `C:\REXAPPS\REX\REXCFG.EXE`.
+
+Pick the version in **"Report Windows version as"** and press **Save**.
+
+![Compatibility Settings](docs/img/manual/COMPAT.png)
+
+**System-wide default...** sets the version for all programs that have no
+setting of their own. Leave the other boxes as they are; they are for the rare
+program that needs them.
+
+---
+
+## 7. Programs with a driver of their own
+
+Tools such as CPU-Z, GPU-Z or ImDisk install a small driver the first time they
+run. Start them as in chapter 3, as an administrator. RetroExtender prepares
+the driver for your Windows:
+
+* On Windows NT 3.1 - 2000 it gets the newer kernel functions from
+  **REXK.SYS**, RetroExtender's helper driver (service "RexK"). It starts with
+  Windows from then on.
+* The original driver is kept in a `_REX` folder beside it.
+* After an update of RetroExtender restart Windows once.
+* A driver that needs something no old Windows can give (for example the
+  Plug and Play bus driver of Daemon Tools) stays as it is, and the program
+  says that its driver could not be loaded.
+
+Disk tools (CrystalDiskInfo, Rufus, BOOTICE ...) show what your disk driver
+reports. If it cannot be asked for S.M.A.R.T. data, they say so.
+
+---
+
+## 8. Fonts of Windows 10 and 11
+
+Newer programs ask for the font **Segoe UI**. Microsoft does not allow it to be
+passed on, so RetroExtender brings **RexUI**, a free font of the same widths
+made from Microsoft's open *Selawik*. You need to do nothing.
+
+If you own a Windows 10 or 11, you may copy its `segoeui.ttf`, `segoeuib.ttf`,
+`segoeuil.ttf` and `seguisb.ttf` into `C:\REXAPPS\REX\REXFONTS`. RetroExtender
+is made to prefer them; this has not been tested yet.
+
+**More colours on Windows NT 3.1:** the standard VGA driver has 16 colours. A
+display driver with more colours (for example WINVBE by the same author) makes
+programs look as on a newer Windows. It is optional and not part of this
+package.
+
+---
+
+## 9. Remove a program, or RetroExtender
+
+| What | How |
+|------|-----|
+| A program with its own installer | its own uninstaller, as usual |
+| A Store program | the **Uninstall** icon in its group |
+| RetroExtender, or a RetroExtender package, on NT 3.x | the **Uninstall** icon in its Program Manager group |
+| the same on NT 4.0, 95, 98, Me, 2000, XP | Control Panel, **Add/Remove Programs** |
+
+Icons made in chapter 3 are ordinary icons: delete them like any other.
+
+To give a program its original files back, move the files of its `_REX` folder
+over the ones beside it.
+
+---
+
+## 10. When something does not work
+
+| What you see | What to do |
+|--------------|------------|
+| "... requires Windows 8 / 10 or newer" | Chapter 6: choose a newer version. |
+| Nothing happens, or the program closes at once (NT 3.x, NT 4.0, 95, 98 First Edition) | It probably needs SSE: restart Windows once after installing RetroExtender (chapter 2, step 4). |
+| The first start takes very long | Let it finish; it is quick the next time. |
+| "Cannot find ..." or half of the program is missing on NT 3.1 | It was installed on a FAT disk. Install it on an NTFS or HPFS disk (chapter 1). |
+| "Not enough memory" | Give the machine more memory, or make the paging file bigger (Control Panel, System, *Virtual Memory*). |
+| "This is not a valid Win32 application" | It is a 64-bit program. Get the 32-bit (x86) version; 64-bit ones run on XP x64 only. |
+| An icon in Program Manager looks plain | Program Manager of NT 3.x shows icons of 16 colours only. |
+
+**Still stuck?** Let RetroExtender write down what the program asks for:
+
+1. Open a command prompt and type
+
+   ```
+   SET REX_TRACE=C:\REXTRACE.TXT
+   C:\REXAPPS\REX\REXLDR.EXE C:\PATH\PROGRAM.EXE
+   ```
+
+2. Wait until the program fails.
+3. Send `C:\REXTRACE.TXT` with your report: the name and version of the
+   program, your Windows, and what you saw.
+
+---
+
+## 11. For the command line
 
 ```
-C:\REXAPPS\REX\REXLDR.EXE  C:\PATH\PROGRAM.EXE  [arguments]
+C:\REXAPPS\REX\REXLDR.EXE  PROGRAM.EXE [arguments]    start a program
+C:\REXAPPS\REX\REXLDR.EXE  SETUP.MSI                  start an installer package
+C:\REXAPPS\REX\REXLDR.EXE  PROGRAM.APPX               install and start a Store package
+C:\REXAPPS\REX\REXLDR.EXE  /PKGQ PROGRAM.APPX         the same without questions, not started
+C:\REXAPPS\REX\REXCFG.EXE  PROGRAM.EXE                Windows version for this program
+REXSETUP.EXE /S                                       install RetroExtender without messages
 ```
 
-### Windows NT 3.1 on a FAT drive
+For a console program write `REXLDR` without `.EXE`: it then uses the window
+you are in, and its output can be sent to a file.
 
-NT 3.1 keeps only short (8.3) file names on FAT drives, and today's programs
-need long ones. Have a second drive formatted with NTFS (or HPFS) and install
-your programs there. RetroExtender then also puts the programs' own data
-(settings, temporary files) on that drive, in `\REXDATA`.
+---
 
-## 3. Ready-made packages
+## 12. What to expect
 
-Some programs come as a RetroExtender **package**: a folder that already
-contains `REXSETUP.EXE` (for example the Firefox 115 ESR package). For those
-you do not need step 2:
+RetroExtender supplies the functions of newer Windows that a program asks for
+and the old Windows does not have. It cannot add hardware. A program that needs
+a modern graphics card, a 64-bit processor on a 32-bit Windows, or more memory
+than there is will still not run.
 
-1. Open the package folder and start **`REXSETUP.EXE`**.
-2. Start the program with the icon Setup created.
-
-A package installs everything the program needs, including RetroExtender's
-own files, so it also works on a computer where RetroExtender itself was
-never installed.
-
-## 4. Remove a program, or RetroExtender
-
-* A program you installed with its own installer is removed with that
-  installer's own uninstaller, as usual.
-* A RetroExtender package, and RetroExtender itself:
-
-| Windows | How |
-|---------|-----|
-| NT 3.1, NT 3.5, NT 3.51 | the **Uninstall** item in its Program Manager group |
-| 95, 98, Me, NT 4.0, 2000, XP | Control Panel, **Add/Remove Programs** |
-
-Icons made in step 2 are ordinary icons: delete them like any other.
-
-To give a program its original files back, move the files of its `_REX`
-folder back over the ones beside it.
-
-## 5. If a program does not start
-
-* **"... requires Windows 7 / Windows 10 or newer"** - RetroExtender tells a
-  program it runs on Windows 7 unless you say otherwise. Some programs want
-  a newer one: start **RetroExtender Compatibility** (the icon, or
-  `REXCFG.EXE` in the RetroExtender folder), choose the program and pick a
-  newer Windows in the list.
-* **Nothing happens, or the program closes at once on NT 3.x / NT 4.0 /
-  Windows 95 / 98 First Edition** - the program probably needs SSE. Restart
-  Windows once after installing RetroExtender (step 1.4).
-* **Windows NT 3.1** - install programs on an NTFS or HPFS drive (see the
-  end of step 2).
-* **Not enough memory** - current browsers want 512 MB or more.
-* Still stuck? Set the environment variable `REX_TRACE` to a file name
-  (for example `SET REX_TRACE=C:\REXTRACE.TXT`) before starting the program;
-  RetroExtender then writes there which requests of the program it could not
-  serve. That file is what a bug report needs.
-
-## 5a. Programs with a driver of their own
-
-Some programs install a small kernel driver of their own the first time they
-run: CPU-Z, GPU-Z, ImDisk and the like. Start them the usual way (step 2);
-RetroExtender prepares the driver for your Windows by itself:
-
-* On Windows NT 3.1 - 2000 the driver is linked to **REXK.SYS**,
-  RetroExtender's kernel helper, which supplies the newer kernel functions
-  the driver asks for. REXK.SYS is put into `SYSTEM32\DRIVERS` and starts
-  with Windows from then on (service "RexK").
-* The original driver file is kept in a `_REX` folder beside it.
-* After RetroExtender is updated, a REXK.SYS that is in use is replaced the
-  next time Windows starts: restart Windows once.
-* A driver that needs something no old Windows can give (for example
-  Plug and Play bus drivers such as the one of Daemon Tools) is left as it
-  is; the program then reports that its driver could not be loaded.
-
-Run such programs as an administrator.
-
-## 6. What to expect
-
-RetroExtender supplies the Windows functions a program asks for and the old
-Windows does not have. It cannot add hardware or drivers: a program that
-needs a modern graphics card, a 64-bit processor on a 32-bit Windows, or
-more memory than the machine has will still not run. Programs made only for
-the Microsoft Store (UWP) are not supported.
-
-Which programs were tried on which Windows, and what was seen, is listed
-honestly in [docs/COMPAT-MATRIX.md](docs/COMPAT-MATRIX.md) and
-[STATUS.TXT](STATUS.TXT).
+This is a development version. What has been tried, on which Windows, and what
+was seen is written down honestly in [STATUS.TXT](STATUS.TXT) (what works, what
+is known to be wrong, what is missing) and in
+[docs/COMPAT-MATRIX.md](docs/COMPAT-MATRIX.md).
