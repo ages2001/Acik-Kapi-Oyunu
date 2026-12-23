@@ -2653,6 +2653,7 @@ REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, i
  * with 16 colours: Notepad++'s disabled toolbar buttons were empty).  Small
  * screen-compatible bitmaps RXCOMCTL makes are 32-bit DIB sections here. */
 static BYTE *g_rosb, *g_rose;
+void rexsh_ros_patch(BYTE *b, DWORD size);              /* shimapi339.c */
 int rexsh_ros_caller(const void *ra)
 {
     if (!g_rosb) {
@@ -2661,6 +2662,7 @@ int rexsh_ros_caller(const void *ra)
         if (!m) return 0;
         g_rose = (BYTE *)m + ((const IMAGE_NT_HEADERS *)((const BYTE *)m + dh->e_lfanew))->OptionalHeader.SizeOfImage;
         g_rosb = (BYTE *)m;
+        rexsh_ros_patch(g_rosb, (DWORD)(g_rose - g_rosb));
     }
     return (const BYTE *)ra >= g_rosb && (const BYTE *)ra < g_rose;
 }
