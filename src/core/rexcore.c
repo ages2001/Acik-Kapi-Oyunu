@@ -605,6 +605,11 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
             if (g_shim) { FARPROC s4 = p_GetProcAddress(g_shim, name); if (s4) return s4; }
         }
+        if (rexl_empty9x(name, r)) {                                         /* NTDLL's "ret": REXSHIM's (shimapi248.c), or there is none */
+            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+            r = g_shim ? p_GetProcAddress(g_shim, name) : NULL;
+            if (!r) SetLastError(ERROR_PROC_NOT_FOUND); else return r;
+        }
     }
     /* activation contexts (Windows XP): the runtime of Visual C++ 2005 / 2008
      * asks for FindActCtxSectionStringW and, when there is one, looks for the
@@ -3379,6 +3384,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
           if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
+      if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
         sl = GetSystemDirectoryA(sys, sizeof sys);

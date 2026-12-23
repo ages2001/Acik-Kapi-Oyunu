@@ -287,8 +287,9 @@ U HANDLE WINAPI rexu_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op, LPV
 U DWORD WINAPI rexu_QueryDosDeviceW(LPCWSTR dev, LPWSTR out, DWORD n)
 {
     typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD);
-    P q = (P)up6("KERNEL32.DLL", "QueryDosDeviceA");
+    HMODULE m = GetModuleHandleA("REXSHIM.DLL"); P q = m ? (P)GetProcAddress(m, "QueryDosDeviceA") : NULL;      /* (it knows the drives' devices) */
     char d[64], o[1024]; DWORD r, i, k = 0;
+    if (!q) q = (P)up6("KERNEL32.DLL", "QueryDosDeviceA");
     if (!q) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     r = q(wa6(dev, d, sizeof d), o, sizeof o);
     if (!r) return 0;

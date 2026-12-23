@@ -141,9 +141,12 @@ U DWORD WINAPI rexu_FormatMessageW(DWORD fl, LPCVOID src, DWORD id, DWORD lang,
     char s[2048], *out = NULL, tmp[4096];
     LPCVOID srcA = src;
     DWORD r;
+    typedef DWORD (WINAPI *P)(DWORD, LPCVOID, DWORD, DWORD, LPSTR, DWORD, va_list *);        /* REXSHIM's has the texts the system lacks (shimapi103.c) */
+    HMODULE m = GetModuleHandleA("REXSHIM.DLL"); P fm = m ? (P)GetProcAddress(m, "FormatMessageA") : NULL;
+    if (!fm) fm = (P)FormatMessageA;
     if ((fl & 0x400 /* FROM_STRING */) && src) srcA = wa((LPCWSTR)src, s, sizeof s);
     if (fl & 0x100 /* ALLOCATE_BUFFER */) {
-        r = FormatMessageA(fl, srcA, id, lang, (LPSTR)&out, 0, args);
+        r = fm(fl, srcA, id, lang, (LPSTR)&out, 0, args);
         if (!r || !out) return 0;
         {
             int wc = MultiByteToWideChar(CP_ACP, 0, out, -1, NULL, 0);
@@ -155,7 +158,7 @@ U DWORD WINAPI rexu_FormatMessageW(DWORD fl, LPCVOID src, DWORD id, DWORD lang,
             return (DWORD)(wc ? wc - 1 : 0);
         }
     }
-    r = FormatMessageA(fl, srcA, id, lang, tmp, sizeof tmp, args);
+    r = fm(fl, srcA, id, lang, tmp, sizeof tmp, args);
     if (!r) return 0;
     aw(tmp, buf, (int)n);
     return (DWORD)wlen(buf);

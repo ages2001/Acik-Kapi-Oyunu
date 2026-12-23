@@ -170,4 +170,14 @@ static int rexfix(const char *fn)
     for (i = 0; REX_FIXES[i].fn; i++) if ((REX_FIXES[i].on & me) && !rexl_ncmp(fn, REX_FIXES[i].fn)) return 1;
     return 0;
 }
+/* Windows 9x: functions that are there and answer otherwise than on Windows NT.  GetUserName fails without a
+ * logon, the drives' names have small letters, no drive has a device, and a volume's name ("\\?\Volume{...}\",
+ * which FindFirstVolume gives out there) is a server to the system. */
+static int rexh_9x_drives(const char *fn)
+{
+    static const char *const n9[] = { "GetUserNameA", "GetLogicalDriveStringsA", "QueryDosDeviceA", "GetVolumeInformationA", "GetDriveTypeA", "GetDiskFreeSpaceA", "FormatMessageA" }; int i;
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < (int)(sizeof n9 / sizeof n9[0]); i++) if (!rexl_ncmp(fn, n9[i])) return 1;
+    return 0;
+}
 #endif
