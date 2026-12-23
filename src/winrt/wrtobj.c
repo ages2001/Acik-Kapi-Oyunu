@@ -79,10 +79,11 @@ static int named(const char *w, const char *m, int no)
     if (*w == '#' && !*m) { int n = 0; for (w++; *w; w++) n = n * 10 + *w - '0'; return n == no; }
     return *w == *m || (*w == '*' && !w[1]);
 }
+static int starts(const char *w, const char *n) { int L = lstrlenA(w); return L > 1 && w[L - 1] == '*' && !strncmp(w, n, L - 1); }
 static void find_impl(const char *iface, const char *m, int no, void **fn, BYTE *raw)
 {
     int i, k; const WM *w;
-    for (i = 0; wrt_ifs[i]; i++) for (k = 0; wrt_ifs[i][k].iface; k++) if (!strcmp(wrt_ifs[i][k].iface, iface))
+    for (i = 0; wrt_ifs[i]; i++) for (k = 0; wrt_ifs[i][k].iface; k++) if (named(wrt_ifs[i][k].iface, iface, -1) || starts(wrt_ifs[i][k].iface, iface))
         for (w = wrt_ifs[i][k].m; w->m; w++) if (named(w->m, m, no)) { *fn = w->f; *raw = (BYTE)wrt_ifs[i][k].raw; return; }
 }
 static void **make_vt(const MIF *i)
@@ -469,6 +470,9 @@ static HRESULT ev_add(WO *o, const WTH *h, IUnknown *u, LONGLONG *token)
     *token = e->id;
     return S_OK;
 }
+LONGLONG wrt_listen(WO *o, const char *ev, void *h) { WTH q; LONGLONG k = 0; memset(&q, 0, sizeof q); q.key = ev; q.hash = wrt_hash(ev); ev_add(o, &q, (IUnknown *)h, &k); return k; }
+static HRESULT ev_del(WO *o, const WTH *h, LONGLONG token);
+void wrt_unlisten(WO *o, const char *ev, LONGLONG k) { WTH q; memset(&q, 0, sizeof q); q.key = ev; q.hash = wrt_hash(ev); ev_del(o, &q, k); }
 static HRESULT ev_del(WO *o, const WTH *h, LONGLONG token)
 {
     WE **pp, *e = NULL;
@@ -490,12 +494,13 @@ static void zero_outs(const WTH *h, DWORD *a)
     }
 }
 /* the constructor of a class programs build theirs on: (outer object, what it holds of ours, the new object) behind at most a parameter that nobody knows here */
-static HRESULT compose(const WTH *h, DWORD *a)
+HRESULT wrt_compose(WF *fac, void *out_, void **inner, void *v, WO **made)
 {
-    WO *f = ((WF *)a[0])->o, *o; IUnknown *outer = (IUnknown *)a[1]; void **inner = (void **)a[2], **val = (void **)a[3];
+    WO *f = fac->o, *o; IUnknown *outer = (IUnknown *)out_; void **val = (void **)v;
     if (!inner || !val) return E_POINTER;
-    *inner = *val = NULL; (void)h;
+    *inner = *val = NULL;
     if ((o = wo_make(f->c, NULL)) == NULL) return E_OUTOFMEMORY;
+    if (made) *made = o;
     if (wrt_tracing) wrt_log("new %s%s", NM(f->c->name), outer ? ", inside a class of the program's" : "");
     if (!outer) return wo_out(o, val);
     o->outer = outer; *inner = &o->in;                       /* (the one reference is the inner pointer's) */
@@ -503,20 +508,35 @@ static HRESULT compose(const WTH *h, DWORD *a)
     ADDREF(outer);
     return S_OK;
 }
+HRESULT wrt_missing(const WTH *h, DWORD *a)
+{
+    char b[160]; zero_outs(h, a);
+    if (wrt_tracing) { wsprintfA(b, "%.90s.%.60s", NM(h->i->name), NM(h->m->name)); wrt_once("not there:", b); }
+    return E_NOTIMPL;
+}
+HRESULT wo_call(WF *f, int slot, const DWORD *args, DWORD nb)
+{
+    DWORD b[16]; long off = 0;
+    if (!f || nb > 60) return E_FAIL;
+    b[0] = (DWORD)f; memcpy(b + 1, args, nb);
+    return (HRESULT)call_n(f->v[slot], b, nb + 4, &off);
+}
+int wm_args(const MME *m, const MIF *inst, int k, WT *t) { const BYTE *s = wm_sig + m->sig; int c = 0; for (; k >= 0; k--) if ((c = sig_next(&s, inst, t)) == 0) return 0; return c; }
 static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
 {
     WO *o = ((WF *)a[0])->o; WT t; int c; const BYTE *s = wm_sig + h->m->sig; WP *p; char b[160];
-    if (h->f && h->raw) return ((HRESULT (WINAPI *)(const WTH *, DWORD *))h->f)(h, a);
+    if (h->f && h->raw) { HRESULT hr = ((HRESULT (WINAPI *)(const WTH *, DWORD *))h->f)(h, a); if (hr != WRT_PASS) return hr; }
     if (h->op == 'a') { sig_next(&s, h->inst, &t); return ev_add(o, h, (IUnknown *)a[1], (LONGLONG *)a[2]); }
     if (h->op == 'r') return ev_del(o, h, *(LONGLONG *)(a + 1));
     if (h->op == 'p' && o->bag) {
         c = sig_next(&s, h->inst, &t);
-        if (c && c < 0x80 && c != 'a') { put(o, h->key, h->hash, t.code, a + 1, t.size); return S_OK; }
+        if (c && c < 0x80 && c != 'a') { put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg) o->chg(o, h->key); return S_OK; }
     }
     if (h->op == 'g') {
         p = prop(o, h->key, h->hash); c = sig_next(&s, h->inst, &t);
         if (c & 0x80 && (p || o->bag)) {
             if (!a[1]) return E_POINTER;
+            if (!p && wrt_default(o, h->key, &t, (void *)a[1])) return S_OK;
             if (!p) { memset((void *)a[1], 0, t.size); wsprintfA(b, "%.60s.%.60s", NM(h->i->name), NM(h->m->name)); wrt_once("never set, given as nothing:", b); return S_OK; }
             if (t.code == 's') { *(HS *)a[1] = hs_dup(p->v.s); return S_OK; }
             if (t.code == 'o') { if ((*(IUnknown **)a[1] = p->v.u) != NULL) ADDREF(p->v.u); return S_OK; }
@@ -529,11 +549,9 @@ static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
     }
     if (o->fac && o->c) {                                    /* a factory: composition without parameters of its own */
         const WORD *l = (const WORD *)(wm_ls + o->c->facs); int k, n = (int)(h->i - wm_if);
-        for (k = 0; k < o->c->nfac; k++) if (l[2 * k] == n && l[2 * k + 1] == 4 && h->nb == 16) return compose(h, a);
+        for (k = 0; k < o->c->nfac; k++) if (l[2 * k] == n && l[2 * k + 1] == 4 && h->nb == 16) return wrt_compose((WF *)a[0], (void *)a[1], (void **)a[2], (void *)a[3], NULL);
     }
-    zero_outs(h, a);
-    if (wrt_tracing) { wsprintfA(b, "%.90s.%.60s", NM(h->i->name), NM(h->m->name)); wrt_once("not there:", b); }
-    return E_NOTIMPL;
+    return wrt_missing(h, a);
 }
 
 /* ---- the same, written down --------------------------------------------------------------------------------------- */

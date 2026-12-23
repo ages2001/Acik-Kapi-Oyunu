@@ -26,7 +26,9 @@ static int alike(const WT *t, const void *x, const void *y)
     p = *(IUnknown *const *)x; q = *(IUnknown *const *)y; if (p == q) return 1; if (!p || !q) return 0;
     if (FAILED(QI(p, &unk, &p))) return 0;
     if (FAILED(QI(q, &unk, &q))) { RELEASE(p); return 0; }
-    r = p == q; RELEASE(p); RELEASE(q);
+    r = p == q;
+    if (!r && wrt_box_kind(p) == PT_STRING && wrt_box_kind(q) == PT_STRING) { HS s = NULL, u = NULL; wrt_unbox(p, PT_STRING, &s); wrt_unbox(q, PT_STRING, &u); r = hs_same(s, u); hs_del(s); hs_del(u); }          /* two boxes with the same text: the key of a resource */
+    RELEASE(p); RELEASE(q);
     return r;
 }
 
@@ -67,6 +69,8 @@ static WO *vnew(const char *def, const char *elem)
     if (!vmake(o, i)) { wo_rel(o); return NULL; }
     return o;
 }
+WO *wv_newi(const MIF *i) { WO *o = wo_make(NULL, i); if (!o) return NULL; if (!vmake(o, i)) { wo_rel(o); return NULL; } return o; }
+void (*wv_fin(void))(WO *) { return vfin; }
 WO *wv_new(const char *elem) { return vnew(WFC "IVector`1", elem); }
 WO *wv_view(const char *elem) { return vnew(WFC "IVectorView`1", elem); }
 HRESULT wv_init(WO *o)
@@ -207,6 +211,14 @@ WO *wmap_new(const char *k, const char *v, int kind)
     if (!mmake(o, i)) { wo_rel(o); return NULL; }
     return o;
 }
+WO *wmap_newi(const MIF *i)
+{
+    WO *o = wo_make(NULL, i); const MIF *p; if (!o) return NULL;
+    if ((p = wm_sib(i, WFC "IKeyValuePair`2", 0, 2)) != NULL && (p = wm_over(p, WFC "IIterable`1")) != NULL) o->xi[o->nxi++] = p;
+    if (!mmake(o, i)) { wo_rel(o); return NULL; }
+    return o;
+}
+HRESULT xa_miss(WO *o, const void *key, void **out);          /* wrtxaml.c: a dictionary of resources looks further */
 HRESULT wmap_init(WO *o)
 {
     const MCL *c; const WORD *l; int k;
@@ -247,9 +259,9 @@ static WO *pair(const MIF *p, WMP *m, DWORD i)
 }
 #define MAP WMP *m = map_of(SELF); if (!m) return E_FAIL; (void)h
 #define KW (1 + (((WMP *)SELF->d)->k.z + 3) / 4)
-RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER; i = mfind(m, a + 1); if (i < 0) { memset(o, 0, m->v.z); return WE_BOUNDS; } take(&m->v.t, o, m->v.b + i * m->v.z); return S_OK; }
+RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER; i = mfind(m, a + 1); if (i < 0) { memset(o, 0, m->v.z); return xa_miss(SELF, a + 1, (void **)o); } take(&m->v.t, o, m->v.b + i * m->v.z); return S_OK; }
 RAW(m_size) { MAP; if (!a[1]) return E_POINTER; *(DWORD *)a[1] = m->k.n; return S_OK; }
-RAW(m_has) { BYTE *o = (BYTE *)a[KW]; MAP; if (!o) return E_POINTER; *o = (BYTE)(mfind(m, a + 1) >= 0); return S_OK; }
+RAW(m_has) { BYTE *o = (BYTE *)a[KW]; MAP; if (!o) return E_POINTER; *o = (BYTE)(mfind(m, a + 1) >= 0 || SUCCEEDED(xa_miss(SELF, a + 1, NULL))); return S_OK; }
 RAW(m_insert) { DWORD k = KW; MAP; return minsert(SELF, m, a + 1, a + k, (BYTE *)a[k + (m->v.z + 3) / 4]); }
 RAW(m_remove)
 {

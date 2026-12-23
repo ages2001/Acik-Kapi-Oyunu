@@ -14,7 +14,13 @@ for n in ${*:-coreapp}; do
     libs="$(sed -n 's|^// libs: ||p' "$HERE/src/test/uwp/$n.cpp")"
     ANGLE="${ANGLE:-}"; libs="${libs//\$ANGLE/$ANGLE}"          # ANGLE: NuGet's ANGLE.WindowsStore, unpacked (glapp)
     with="$(sed -n 's|^// with: ||p' "$HERE/src/test/uwp/$n.cpp")"; for f in ${with//\$ANGLE/$ANGLE}; do cp "$f" "$D/"; done
-    i686-w64-mingw32-g++ -std=c++20 -O1 -march=i686 -municode -mwindows -static -s -I"$INC" -I"$HERE/src/test/uwp" -D_WIN32_WINNT=0x0A00 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,2 -o "$D/$exe" "$HERE/src/test/uwp/$n.cpp" $libs -lole32 -loleaut32 -lruntimeobject
+    for f in $(sed -n 's|^// xaml: ||p' "$HERE/src/test/uwp/$n.cpp"); do b="$(basename "$f" .xaml)"; python3 -I "$HERE/tools/mkxbf.py" "$HERE/src/test/uwp/$f" "$D/$b.xbf" "$OUT/$b.h"; done        # its pages
+    what="$HERE/src/test/uwp/$n.cpp"; flags=(-std=c++20 -march=i686 -I"$INC" -I"$HERE/src/test/uwp" -I"$OUT" -D_WIN32_WINNT=0x0A00)
+    if grep -q '^// clang:' "$what"; then               # compiled by clang (less memory), linked by g++
+        G="$(ls -d /usr/lib/gcc/i686-w64-mingw32/*-posix | tail -1)/include/c++"
+        clang++ --target=i686-w64-mingw32 -O1 -DUNICODE -D_UNICODE "${flags[@]}" -isystem "$G" -isystem "$G/i686-w64-mingw32" -isystem "$G/backward" -Wno-everything -c -o "$OUT/$n.o" "$what"; what="$OUT/$n.o"
+    fi
+    i686-w64-mingw32-g++ -O1 "${flags[@]}" -municode -mwindows -static -s -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,2 -o "$D/$exe" "$what" $libs -lole32 -loleaut32 -lruntimeobject
     cp "$HERE/src/test/uwp/$n.xml" "$D/AppxManifest.xml"
     python3 -I - "$D" <<'PY'
 import sys
