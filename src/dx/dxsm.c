@@ -153,6 +153,22 @@ static void easy(RXSM *p)
 no: rx_free(r);
 }
 void rx_sm_free(void *q) { RXSM *p = (RXSM *)q; int i; if (!p) return; for (i = 0; i < 2; i++) if (g_side[i] && g_side[i]->of == p) g_side[i]->of = NULL; rx_free(p->ins); rx_free(p->def); rx_free(p); }
+static char *reg_text(const RXSM *p, char *b, int r)         /* t0, v0, c5, oC0 ... */
+{
+    if (r < 32) wsprintfA(b, "r%d", r); else if (r < SMR_IN + 2 && p->ver < 0x300) wsprintfA(b, "v%d", r - SMR_IN); else if (r < SMR_IN + 16) wsprintfA(b, p->ver < 0x300 ? "t%d" : "v%d", p->ver < 0x300 ? r - SMR_IN - 2 : r - SMR_IN);
+    else if (r < SMR_DEPTH) wsprintfA(b, "oC%d", r - SMR_OUT); else if (r >= SMR_C && r - SMR_C < p->nc) wsprintfA(b, "c%d", (int)p->c[r - SMR_C]); else wsprintfA(b, "#%d", r);
+    return b + lstrlenA(b);
+}
+static void listing(const RXSM *p, DWORD ver)                /* into the trace: why a shader is not a simple one */
+{
+    int i, k, c; char b[200], *q; static const char X[] = "xyzw";
+    for (k = 0; k < p->ndef; k++) { const float *f = p->def[k].v; rx_log("   c%d = %d %d %d %d / 1000", (int)p->def[k].c, (int)(f[0] * 1000), (int)(f[1] * 1000), (int)(f[2] * 1000), (int)(f[3] * 1000)); }
+    for (i = 0; i < p->p.n && i < 40; i++) {
+        const SMI *I = &p->ins[i]; const char *n = rx_sh_name(ver, I->op); q = b; wsprintfA(q, "%s%s ", (LPSTR)(n ? n : "?"), (LPSTR)(I->sat ? "_sat" : "")); q += lstrlenA(q); q = reg_text(p, q, I->d); *q++ = '.'; for (c = 0; c < 4; c++) if (I->mask >> c & 1) *q++ = X[c];
+        for (k = 0; k < I->ns && k < 4; k++) { *q++ = ','; *q++ = ' '; if (I->op == SH_TEX && k == 1) { wsprintfA(q, "s%d", (int)I->samp); q += lstrlenA(q); } else { if (I->s[k].neg) *q++ = '-'; if (I->s[k].abs) *q++ = '|'; q = reg_text(p, q, I->s[k].reg); } *q++ = '.'; for (c = 0; c < 4; c++) *q++ = X[I->s[k].sw[c] & 3]; }
+        *q = 0; rx_log("   %s", (LPSTR)b);
+    }
+}
 void *rx_sm_make(const DWORD *fn, int n)
 {
     RXSM *p; int at, l, k, r, no = 0, nl = 0, open[40], loop[8], lab[32]; SHI o; const int v = SH_VER(fn[0]);
@@ -217,6 +233,7 @@ void *rx_sm_make(const DWORD *fn, int n)
     for (k = 0; k < p->ndef; k++) place(p, p->def[k].c);
     p->p.i = p->ins; p->p.vs = p->vs; p->p.ver = v;
     easy(p); if (rx_tracing && !p->vs) rx_log("pixel shader %X, %d instructions%s", v, p->p.n, (LPSTR)(p->easy ? ", all of them multiplications" : ""));
+    if (rx_tracing && !p->vs && !p->easy) listing(p, fn[0]);
     return p;
 no: rx_sm_free(p); return NULL;
 }
