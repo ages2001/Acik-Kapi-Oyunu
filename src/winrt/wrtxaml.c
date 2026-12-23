@@ -129,7 +129,7 @@ static HRESULT structure(const XV *v, const WT *t, DWORD *out)
 {
     const char *n = tail(tname(t)); float q[6]; int k = 0, i; double *g = (double *)out, d; DWORD c;
     if (v->k == XK_OBJ && unref(v->v.u, t, out)) return S_OK;
-    if (v->k == XK_OBJ) { HS s; HRESULT hr; XV w; if (!is_str(v->v.u, &s)) return (HRESULT)0x80004002L; w.k = XK_STR; w.v.s = s; hr = structure(&w, t, out); hs_del(s); return hr; }
+    if (v->k == XK_OBJ) { HS s; HRESULT hr; XV w; if (!is_str(v->v.u, &s)) { if (!v->v.u || !number(v, &d)) return (HRESULT)0x80004002L; w.k = XK_FLOAT; w.v.f = (float)d; return structure(&w, t, out); } w.k = XK_STR; w.v.s = s; hr = structure(&w, t, out); hs_del(s); return hr; }
     if (!strcmp(n, "Color")) { BYTE *b = (BYTE *)out; if (v->k == XK_COLOR) c = v->v.c; else if (v->k != XK_STR || !colour(v->v.s, &c)) return E_INVALIDARG; b[0] = (BYTE)(c >> 24); b[1] = (BYTE)(c >> 16); b[2] = (BYTE)(c >> 8); b[3] = (BYTE)c; return S_OK; }
     if (v->k == XK_STR) k = numbers(v->v.s, q, 6); else if (v->k == XK_THICK) { memcpy(q, v->v.q, 16); k = 4; } else if (v->k != XK_GRID && number(v, &d)) { q[0] = (float)d; k = 1; }
     if (!strcmp(n, "Thickness") || !strcmp(n, "CornerRadius")) { if (!k) return E_INVALIDARG; if (k == 1) q[1] = q[2] = q[3] = q[0]; else if (k == 2) { q[2] = q[0]; q[3] = q[1]; } for (i = 0; i < 4; i++) g[i] = q[i]; return S_OK; }
@@ -183,6 +183,8 @@ static HRESULT object(const XV *v, const WT *t, DWORD *out)
     else if (!strcmp(n, WUX "Documents.Inline")) { if ((o = wo_new(WUX "Documents.Run")) != NULL) wrt_put_s(o, "Text", s); }
     else if (!strcmp(n, WUX "TargetPropertyPath")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "*text", s); }
     else if (!strcmp(n, WUX "PropertyPath")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "Path", s); }
+    else if (!strcmp(n, WUC "IconElement")) { int e; if (!word(WUC "Symbol", s, &e)) { hr = E_INVALIDARG; goto end; } if ((o = wo_new(WUC "SymbolIcon")) != NULL) wrt_put_i(o, "Symbol", e); }
+    else if (!strcmp(n, WUX "Media.Animation.KeySpline")) { float q[4]; if (numbers(s, q, 4) < 4) { hr = E_INVALIDARG; goto end; } if ((o = wo_new(n)) != NULL) { wrt_put(o, "ControlPoint1", 'v', q, 8); wrt_put(o, "ControlPoint2", 'v', q + 2, 8); } }
     else if (!strcmp(n, WUX "Media.Geometry")) { if ((o = wo_new(WUX "Media.PathGeometry")) != NULL) wrt_put_s(o, "*path", s); }
     else if (!strcmp(n, WUX "Media.DoubleCollection") || !strcmp(n, WUX "Media.PointCollection")) {
         const WCHAR *p = hs_raw(s, NULL); int ok, two = n[lstrlenA(n) - 15] == 'P'; double d; FPOINT q; if ((o = wo_new(n)) != NULL) for (;;) { d = wnum(&p, &ok); if (!ok) break; if (!two) { wv_add(o, &d); continue; } q.x = (float)d; q.y = (float)wnum(&p, &ok); if (!ok) break; wv_add(o, &q); }
@@ -300,7 +302,7 @@ HRESULT xa_set(void *obj, const char *owner, const char *prop, const XV *v)
     if (o && owner && (c = wm_class(owner)) != NULL && method(c, 1, "Set", prop, &m)) {
         const char *k = xa_key(owner, prop);
         wm_args(m.m, m.i, 1, &t); if (FAILED(hr = xa_convert(v, &t, b))) return hr;
-        wrt_put(o, k, t.code, b, t.size); xa_leave(&t, b); if (o->chg) o->chg(o, k);
+        { int same = o->chg && wrt_same(o, k, t.code, b, t.size); wrt_put(o, k, t.code, b, t.size); xa_leave(&t, b); if (o->chg && !same) o->chg(o, k); }
         return S_OK;
     }
     if (owner) { HS n = hs_a(owner); x = xtype(n); hs_del(n); } else x = xtype_of(obj);
@@ -525,7 +527,7 @@ static HRESULT WINAPI any(const WTH *h, DWORD *a)
         return S_OK;
     }
     if (!strncmp(n, "Set", 3) && h->nb >= 12 && wm_args(h->m, h->inst, 0, &t) == 'o' && (o = wo_inner((void *)a[1])) != NULL && !(wm_args(h->m, h->inst, 1, &t) & 0x80) && !wm_args(h->m, h->inst, 2, &t)) {
-        const char *k = xa_key(cl, n + 3); wm_args(h->m, h->inst, 1, &t); wrt_put(o, k, t.code, a + 2, t.size); if (o->chg) o->chg(o, k); return S_OK;
+        const char *k = xa_key(cl, n + 3); wm_args(h->m, h->inst, 1, &t); { int same = o->chg && wrt_same(o, k, t.code, a + 2, t.size); wrt_put(o, k, t.code, a + 2, t.size); if (o->chg && !same) o->chg(o, k); } return S_OK;
     }
     hr = PASS;
     return hr;
@@ -869,7 +871,7 @@ static HRESULT WINAPI fe_name(WF *t, HS n, void **out)
     if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); } else { XE *q = xe_of(t->o); while (q && q->up && !wrt_prop(q->o, "*names")) q = q->up; if (q && (s = xb_deferred(q, n)) != NULL) { *out = s->outer ? (void *)s->outer : wo_def(s); ADDREF(*out); } }
     return S_OK;
 }
-static HRESULT WINAPI fe_aw(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->w : 0; return S_OK; }
+static HRESULT WINAPI fe_aw(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->type == ET_TEXT && e->w > 1 ? e->w - 0.3 : e->w : 0; return S_OK; }          /* (a text is a fraction narrower than the whole pixels it gets: programs compare the two) */
 static HRESULT WINAPI fe_ah(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->h : 0; return S_OK; }
 static HRESULT WINAPI fe_parent(WF *t, void **out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; *out = NULL; if (e && e->up) { *out = me(e->up); ADDREF(*out); } return S_OK; }
 static HRESULT WINAPI fe_uri(WF *t, void **out) { HS h; (void)t; if (!out) return E_POINTER; h = hs_a("ms-appx:///"); *out = NULL; { WO *u = wrt_uri(h); hs_del(h); return u ? wo_out(u, out) : E_FAIL; } }

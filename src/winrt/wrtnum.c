@@ -107,6 +107,12 @@ static HRESULT WINAPI tr_num(WF *t, HS s, HS *out) { (void)t; if (!out) return E
 static HRESULT font_of(WO *g, const char *key) { WO *o = wo_new(WGF "LanguageFont"); HS h; WORD w = strstr(key, "Heading") || strstr(key, "Title") ? 300 : 400; if (!o) return E_OUTOFMEMORY; o->bag = 1; h = hs_a(strstr(key, "Fixed") ? "Courier New" : strstr(key, "Traditional") ? "Times New Roman" : "Segoe UI"); wrt_put_s(o, "FontFamily", h); hs_del(h); wrt_put(o, "FontWeight", 'v', &w, 2); wrt_put_i(o, "FontStretch", 5); wrt_put_i(o, "FontStyle", 0); wrt_put_d(o, "ScaleFactor", 100); wrt_put_own(g, key, o); return S_OK; }
 RAW(fg_make) { static const char *const K[] = { "UITextFont", "UIHeadingFont", "UITitleFont", "UICaptionFont", "UINotificationHeadingFont", "TraditionalDocumentFont", "ModernDocumentFont", "DocumentHeadingFont", "FixedWidthTextFont", "DocumentAlternate1Font", "DocumentAlternate2Font" }; WO *g; int i; (void)h; if (!a[2]) return E_POINTER; *(void **)a[2] = NULL; if ((g = wo_new(WGF "LanguageFontGroup")) == NULL) return E_OUTOFMEMORY; g->bag = 1; for (i = 0; i < 11; i++) font_of(g, K[i]); return wo_out(g, (void *)a[2]); }
 
+static HRESULT WINAPI cu_round(WF *t, int how)               /* ApplyRoundingForCurrency: to the smallest coin */
+{
+    static const char Z[] = "JPY KRW VND CLP ISK UGX XAF XOF XPF PYG RWF KMF GNF DJF BIF VUV", T[] = "KWD BHD OMR JOD TND IQD LYD"; char b[16]; int d; WO *r; double inc; hs_to_a(wrt_get_s(t->o, "Currency"), b, sizeof b); d = b[0] && strstr(Z, b) ? 0 : b[0] && strstr(T, b) ? 3 : 2;
+    wrt_put_i(t->o, "FractionDigits", d); if ((r = wo_new(NF "IncrementNumberRounder")) == NULL) return E_OUTOFMEMORY; inc = d == 0 ? 1.0 : d == 3 ? 0.001 : 0.01; wrt_put_d(r, "Increment", inc); wrt_put_i(r, "RoundingAlgorithm", how); wrt_put_own(t->o, "NumberRounder", r); return S_OK;
+}
+static const WM M_CU2[] = { { "ApplyRoundingForCurrency", (void *)cu_round }, { NULL, NULL } };
 static const WM M_NF[] = { { "Format#6", (void *)nf_i }, { "Format#7", (void *)nf_u }, { "Format#8", (void *)nf_d }, { NULL, NULL } };
 static const WM M_NF2[] = { { "FormatInt", (void *)nf_i }, { "FormatUInt", (void *)nf_u }, { "FormatDouble", (void *)nf_d }, { NULL, NULL } };
 static const WM M_NP[] = { { "ParseInt", (void *)np_i }, { "ParseUInt", (void *)np_u }, { "ParseDouble", (void *)np_d }, { NULL, NULL } };
@@ -115,6 +121,7 @@ static const WM M_MK[] = { { "*", (void *)nf_make }, { NULL, NULL } };
 static const WM M_TR[] = { { "TranslateNumerals", (void *)tr_num }, { NULL, NULL } };
 static const WM M_FG[] = { { "CreateLanguageFontGroup", (void *)fg_make }, { NULL, NULL } };
 const WI wrt_i_num[] = {
+    { NF "ICurrencyFormatter2", M_CU2, 0 },
     { NF "INumberFormatter", M_NF, 0 }, { NF "INumberFormatter2", M_NF2, 0 }, { NF "INumberParser", M_NP, 0 }, { NF "INumberRounder", M_NR, 0 }, { NF "IDecimalFormatterFactory", M_MK, 1 }, { NF "IPercentFormatterFactory", M_MK, 1 }, { NF "IPermilleFormatterFactory", M_MK, 1 }, { NF "ICurrencyFormatterFactory", M_MK, 1 }, { NF "INumeralSystemTranslator", M_TR, 0 },
     { WGF "ILanguageFontGroupFactory", M_FG, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_num[] = { { NF "*", init, 1 }, { NULL, NULL, 0 } };

@@ -430,6 +430,8 @@ void wrt_put_f(WO *o, const char *key, float v) { wrt_put(o, key, 'f', &v, 4); }
 void wrt_put_d(WO *o, const char *key, double v) { wrt_put(o, key, 'd', &v, 8); }
 void wrt_put_s(WO *o, const char *key, HS v) { wrt_put(o, key, 's', &v, 4); }
 void wrt_put_o(WO *o, const char *key, void *v) { wrt_put(o, key, 'o', &v, 4); }
+int wrt_same(WO *o, const char *key, BYTE code, const void *v, int size)              /* it has this value already (numbers, structs, texts): nothing to be told about */
+{ WP *p; int r = 0; if (code == 'o') return 0; if ((p = wrt_prop(o, key)) == NULL || p->code != code) return 0; if (code == 's') return hs_same(p->v.s, *(const HS *)v); if (p->size == size) r = !memcmp(size > 16 ? p->v.p : (void *)&p->v, v, size); return r; }
 void wrt_put_own(WO *o, const char *key, WO *v) { void *p; if (!v) return; p = wo_def(v); wrt_put(o, key, 'o', &p, 4); wo_rel(v); }
 int wrt_get_i(WO *o, const char *key, int def) { WP *p = wrt_prop(o, key); return !p ? def : p->code == 'b' ? (int)*(BYTE *)p->v.d : p->code == 'h' ? (int)*(short *)p->v.d : p->code == 'f' ? (int)p->v.f : p->code == 'd' ? (int)p->v.g : (int)p->v.d[0]; }
 double wrt_get_d(WO *o, const char *key, double def) { WP *p = wrt_prop(o, key); return !p ? def : p->code == 'd' ? p->v.g : p->code == 'f' ? (double)p->v.f : (double)(int)p->v.d[0]; }
@@ -531,7 +533,7 @@ static HRESULT WINAPI dispatch(const WTH *h, DWORD *a)
     if (h->op == 'r') return ev_del(o, h, *(LONGLONG *)(a + 1));
     if (h->op == 'p' && o->bag) {
         c = sig_next(&s, h->inst, &t);
-        if (c && c < 0x80 && c != 'a') { put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg) o->chg(o, h->key); return S_OK; }
+        if (c && c < 0x80 && c != 'a') { int same = o->chg && wrt_same(o, h->key, t.code, a + 1, t.size); put(o, h->key, h->hash, t.code, a + 1, t.size); if (o->chg && !same) o->chg(o, h->key); return S_OK; }
     }
     if (h->op == 'g') {
         p = prop(o, h->key, h->hash); c = sig_next(&s, h->inst, &t);

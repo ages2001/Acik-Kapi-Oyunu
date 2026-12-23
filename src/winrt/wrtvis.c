@@ -124,6 +124,13 @@ RAW(peer)
     return WRT_PASS;
 }
 static const WM M_PEER[] = { { "*", (void *)peer }, { NULL, NULL } };
+/* ---- the jump list of a program's button: these systems have none ----------------------------------------------- */
+#define WSS "Windows.UI.StartScreen."
+static HRESULT jl_init(WO *o) { WO *v = wv_new(WSS "JumpListItem"); if (!v) return E_OUTOFMEMORY; o->bag = 1; wrt_put_own(o, "Items", v); return S_OK; }
+RAW(jls) { WO *o; void *u; HRESULT hr; if (!a[1]) return E_POINTER; if (SLOT(h) == 7) { *(BYTE *)a[1] = 0; return S_OK; } *(void **)a[1] = NULL; if ((o = wo_new(WSS "JumpList")) == NULL) return E_OUTOFMEMORY; u = wo_def(o); hr = wa_ready(WSS "JumpList", S_OK, &u, (void *)a[1]); wo_rel(o); return hr; }
+RAW(jl) { (void)h; return wa_ready(NULL, S_OK, NULL, (void *)a[1]); }
+RAW(jli) { WO *o; int k = SLOT(h) == 6; if (!a[k ? 3 : 1]) return E_POINTER; *(void **)a[k ? 3 : 1] = NULL; if ((o = wo_new(WSS "JumpListItem")) == NULL) return E_OUTOFMEMORY; wrt_put_i(o, "Kind", !k); if (k) { wrt_put_s(o, "Arguments", (HS)a[1]); wrt_put_s(o, "DisplayName", (HS)a[2]); } return wo_out(o, (void *)a[k ? 3 : 1]); }
+static const WM M_JLS[] = { { "*", (void *)jls }, { NULL, NULL } }, M_JL[] = { { "SaveAsync", (void *)jl }, { NULL, NULL } }, M_JLI[] = { { "*", (void *)jli }, { NULL, NULL } };
 static const WM M_LOG[] = { { "*", (void *)logm }, { NULL, NULL } };
-const WI wrt_i_log[] = { { WFD "*", M_LOG, 1 }, { WUX "Automation.Peers.*", M_PEER, 1 }, { NULL, NULL, 0 } };
-const WC wrt_c_log[] = { { WFD "*", NULL, 1 }, { NULL, NULL, 0 } };
+const WI wrt_i_log[] = { { WFD "*", M_LOG, 1 }, { WUX "Automation.Peers.*", M_PEER, 1 }, { WSS "IJumpListStatics", M_JLS, 1 }, { WSS "IJumpList", M_JL, 1 }, { WSS "IJumpListItemStatics", M_JLI, 1 }, { NULL, NULL, 0 } };
+const WC wrt_c_log[] = { { WFD "*", NULL, 1 }, { WSS "JumpList", jl_init, 1 }, { WSS "JumpListItem", NULL, 1 }, { NULL, NULL, 0 } };

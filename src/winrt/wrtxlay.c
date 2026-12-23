@@ -82,7 +82,10 @@ void xe_kids(XE *e)
         return;
     default: return;
     }
-    if (p && (k = xe_from(p)) != NULL && !k->up && k != e) { k->up = e; k->next = NULL; e->kid = k; }
+    if (p && (k = xe_from(p)) != NULL && k != e) {
+        if (k->up && t == ET_PRESENT) { XE **q; for (q = &k->up->kid; *q; q = &(*q)->next) if (*q == k) { *q = k->next; break; } k->up = NULL; }          /* (the presenter of today takes it from the one of yesterday) */
+        if (!k->up) { k->up = e; k->next = NULL; e->kid = k; }
+    }
 }
 void xe_gone(XE *x)                                          /* (the object is going: x is the WO, see xe_of) */
 {
@@ -111,6 +114,7 @@ void xe_changed(WO *o, const char *key)
     if (!strcmp(key, "DataContext") && e->up) { XE *q = e->up; void *c = NULL; for (; q && !c; q = q->up) c = wrt_get_o(q->o, "DataContext"); xt_sync(e, c); }
     if (e->type == ET_IMAGE && !strcmp(key, "Source") && e->x_) { DeleteObject((HGDIOBJ)e->x_); e->x_ = NULL; }
     if ((w = xe_win(e)) == NULL) return;
+    if (!strncmp(key, "Automation", 10) || !strncmp(key, "KeyTip", 6) || !strncmp(key, "AccessKey", 9)) return;         /* (nothing that can be seen) */
     for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { InvalidateRect(w->v->h, NULL, FALSE); return; }
     xw_dirty(w);
 }
@@ -453,7 +457,7 @@ static void covers(XW *w, XE *e) { XE *k; int seen = 0; if (e->swap) e->swap = (
 static void dump(XE *e, int depth)                           /* REX_XTREE=1: the tree of elements after each layout, into the trace */
 {
     XE *k; char b[300], t[60]; int i; DWORD c = 0; HS s; HS cn = NULL; for (i = 0; i < depth * 2 && i < 80; i++) b[i] = ' '; b[i] = 0; if (e->o->outer) { ((HRESULT (WINAPI *)(void *, HS *))VT(e->o->outer)[4])(e->o->outer, &cn); hs_to_a(cn, t, sizeof t); hs_del(cn); } else { const char *n = e->o->c ? NM(e->o->c->name) : "?", *p; for (p = n; *p; p++) if (*p == '.') n = p + 1; wrt_ncpy(t, n, sizeof t); }
-    lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T");
+    lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T"); if (xe_i(e, "HorizontalAlignment", 3) != 3 || xe_i(e, "VerticalAlignment", 3) != 3) wsprintfA(b + lstrlenA(b), " al %d%d", xe_i(e, "HorizontalAlignment", 3), xe_i(e, "VerticalAlignment", 3)); if (e->type == ET_GRID && e->x_) { GRD *g = (GRD *)e->x_; int q; lstrcatA(b, " ["); for (q = 0; q < g->nc && q < 6; q++) wsprintfA(b + lstrlenA(b), "%d%c ", (int)g->c[q].size, "ap*"[g->c[q].type % 3]); lstrcatA(b, "]"); }
     if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { UINT L; const WCHAR *q = hs_raw(s, &L); int j; hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); for (j = 0; j < (int)L && j < 6; j++) if (q[j] > 255) wsprintfA(b + lstrlenA(b), " %04X", q[j]); } wrt_log("T|%s", b);
     if (xe_seen(e)) for (k = e->kid; k; k = k->next) dump(k, depth + 1);
 }
@@ -477,12 +481,14 @@ static void load(XE *e)
 void xw_loaded(XW *w) { XE *a[16]; int n, i; if (w->root && !w->dirty) { load(w->root); n = pop_all(w, a); for (i = 0; i < n; i++) if (a[i]->kid && !a[i]->kid->loaded) load(a[i]->kid); } }
 XE *xw_hit(XW *w, float x, float y)                          /* what is open lies over the page */
 { XE *a[16], *h; int n = pop_all(w, a); float px, py; while (n-- > 0) { if (!a[n]->kid) continue; xe_where(a[n], &px, &py); if ((h = xe_hit(a[n]->kid, x - px, y - py)) != NULL) return h; if (wrt_get_i(a[n]->o, "*full", 0)) return a[n]->kid; } return w->root ? xe_hit(w->root, x, y) : NULL; }
+static int order(XE *e, XE **o)                              /* the children by their Canvas.ZIndex; 0: as they stand */
+{ XE *k; int n = 0, any = 0, i, j, z[64], v; if (e->type < ET_GRID || e->type > ET_WRAP) return 0; for (k = e->kid; k; k = k->next) { v = xe_i(k, "Canvas.ZIndex", 0); if (v) any = 1; if (n < 64) { o[n] = k; z[n++] = v; } else return 0; } if (!any) return 0; for (i = 1; i < n; i++) for (j = i; j > 0 && z[j - 1] > z[j]; j--) { v = z[j]; z[j] = z[j - 1]; z[j - 1] = v; k = o[j]; o[j] = o[j - 1]; o[j - 1] = k; } return n; }
 XE *xe_hit(XE *e, float x, float y)                          /* the last one drawn there that can be touched */
 {
     XE *k, *h = NULL, *r; float a = x - e->x, b = y - e->y; int in = a >= 0 && b >= 0 && a < e->w && b < e->h;
     if (!xe_seen(e) || e->type == ET_POPUP || !xe_b(e, "IsHitTestVisible", 1) || (!in && e->type != ET_CANVAS)) return NULL;
     if (e->type == ET_SCROLL) { a += e->sx; b += e->sy; }
-    for (k = e->kid; k; k = k->next) if ((r = xe_hit(k, a, b)) != NULL) h = r;
+    { XE *o[64]; int n = order(e, o), i; if (n) for (i = 0; i < n; i++) { if ((r = xe_hit(o[i], a, b)) != NULL) h = r; } else for (k = e->kid; k; k = k->next) if ((r = xe_hit(k, a, b)) != NULL) h = r; }
     if (h) return h;
     if (!in) return NULL;
     return e->swap || wrt_get_o(e->o, "*input") || e->type >= ET_BUTTON || wrt_get_o(e->o, "Background") ? e : NULL;         /* (a panel without a background lets it through) */
@@ -568,7 +574,7 @@ static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     }
     if (e->swap && (ch = wrt_get_o(e->o, "*chain")) != NULL && picf()) picf()((IUnknown *)ch, dc, &r, NULL, NULL);
     if (e->type == ET_SCROLL) { ox -= e->sx; oy -= e->sy; clip = SaveDC(dc); IntersectClipRect(dc, r.left, r.top, r.right, r.bottom); }
-    for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under);
+    { XE *o[64]; int n = order(e, o), i; if (n) for (i = 0; i < n; i++) draw(w, dc, o[i], ox, oy, under); else for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); }
     vis_draw(e, dc, ox, oy, under);
     if (clip) { RestoreDC(dc, clip); if (e->my > 0) { RECT q; float a = (float)(r.bottom - r.top); q.left = r.right - 6; q.right = r.right - 2; q.top = r.top + (int)(a * e->sy / (a + e->my)); q.bottom = q.top + (int)(a * a / (a + e->my)); fill(dc, &q, RGB(130, 130, 130)); } }
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
