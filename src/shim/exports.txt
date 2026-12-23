@@ -5624,6 +5624,10 @@ GetIntegratedDisplaySize                 rex_GetIntegratedDisplaySize
 RoParseTypeName                          rex_RoParseTypeName
 RoGetMetaDataFile                        rex_RoGetMetaDataFile
 RoResolveNamespace                       rex_RoResolveNamespace
+# shimapi347.c: image lists of the common controls 6
+ImageList_ReadEx                         rex_ImageList_ReadEx
+ImageList_WriteEx                        rex_ImageList_WriteEx
+HIMAGELIST_QueryInterface                rex_HIMAGELIST_QueryInterface
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6150,7 +6154,6 @@ FlatSB_GetScrollProp                             rexb_FlatSB_GetScrollProp
 FlatSB_GetScrollRange                            rexb_FlatSB_GetScrollRange
 FlatSB_SetScrollProp                             rexb_FlatSB_SetScrollProp
 FlatSB_ShowScrollBar                             rexb_FlatSB_ShowScrollBar
-HIMAGELIST_QueryInterface                        rexb_HIMAGELIST_QueryInterface
 ImageList_BeginDrag                              rexb_ImageList_BeginDrag
 ImageList_Copy                                   rexb_ImageList_Copy
 ImageList_DragEnter                              rexb_ImageList_DragEnter
@@ -6169,7 +6172,6 @@ ImageList_LoadImageA                             rexb_ImageList_LoadImageA
 ImageList_LoadImageW                             rexb_ImageList_LoadImageW
 ImageList_Merge                                  rexb_ImageList_Merge
 ImageList_Read                                   rexb_ImageList_Read
-ImageList_ReadEx                                 rexb_ImageList_ReadEx
 ImageList_Remove                                 rexb_ImageList_Remove
 ImageList_Replace                                rexb_ImageList_Replace
 ImageList_SetDragCursorImage                     rexb_ImageList_SetDragCursorImage
@@ -6177,7 +6179,6 @@ ImageList_SetIconSize                            rexb_ImageList_SetIconSize
 ImageList_SetImageCount                          rexb_ImageList_SetImageCount
 ImageList_SetOverlayImage                        rexb_ImageList_SetOverlayImage
 ImageList_Write                                  rexb_ImageList_Write
-ImageList_WriteEx                                rexb_ImageList_WriteEx
 InitializeFlatSB                                 rexb_InitializeFlatSB
 Str_SetPtrW                                      rexb_Str_SetPtrW
 UninitializeFlatSB                               rexb_UninitializeFlatSB

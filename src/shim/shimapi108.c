@@ -73,10 +73,12 @@ static int regsub108(const WCHAR *face, WCHAR *out)
     return r;
 }
 
+const WCHAR *rexsh_segoe(const WCHAR *f);                       /* shimapi149.c */
 static const WCHAR *stand108(const WCHAR *face, const void *ra, WCHAR *buf)
 {
     int i;
     if (regsub108(face, buf) && lstrcmpiW(buf, face)) return buf;
+    if (gdiplus108(ra) && rexsh_segoe(face)) return rexsh_segoe(face);
     if (gdiplus108(ra))
         for (i = 0; i < (int)(sizeof SUB108 / sizeof SUB108[0]); i++)
             if (!lstrcmpiW(face, SUB108[i].name)) return SUB108[i].stand;

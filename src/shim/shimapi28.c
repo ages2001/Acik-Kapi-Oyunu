@@ -414,6 +414,26 @@ static LW28 *take28(HWND h)
     }
     return e;
 }
+/* A program asks for its window's procedure or sets another: it is told and
+ * changes its own one, behind this layer's.  Delphi frees what GetWindowLong
+ * answers when it ends a window (HxD ended with an access violation: it was
+ * proc28).  1: *INNER is the program's procedure; with SET, NW took its place. */
+int rexsh_layer_proc(HWND h, int wide, int set, ULONG_PTR nw, ULONG_PTR *inner)
+{
+#ifdef _WIN64
+    (void)h; (void)wide; (void)set; (void)nw; (void)inner; return 0;
+#else
+    LW28 *e; int i, any = 0, r = 0;
+    for (i = 0; i < LW_MAX && !any; i++) any = g_lw[i].h == h;
+    if (!any || !h) return 0;
+    lock28(); e = find28(h, 0);
+    if (e && e->old && !e->wide == !wide && (wide ? GetWindowLongW(h, -4) : GetWindowLongA(h, -4)) == (LONG)proc28) {
+        r = 1; *inner = (ULONG_PTR)e->old; if (set) e->old = (WNDPROC)nw;
+    }
+    unlock28();
+    return r;
+#endif
+}
 REXAPI int WINAPI rex_SetWindowRgn(HWND h, HRGN r, BOOL redraw)
 {
     typedef int (WINAPI *P)(HWND, HRGN, BOOL); P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetWindowRgn"); LW28 *e; DWORD pid = 0; HRGN was; RECT wr; int vis, need = 0;

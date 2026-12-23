@@ -51,11 +51,23 @@ have:
     }
     return k;
 }
+/* Segoe UI from 14 points of height on: RexUI where its files are there (../shim/shimapi149.c, runtime/fonts/REXUI.TXT) */
+static const char *rexface_segoe(const char *f, int height, int turned)
+{
+    static int have; HDC dc; char b[LF_FACESIZE + 1]; int i;
+    if (!turned && height > -14 && height < 19) return NULL;
+    for (i = 0; i < LF_FACESIZE - 1 && f[i]; i++) b[i] = f[i];
+    b[i] = 0; CharLowerA(b);
+    if (memcmp(b, "segoe ui", 8) || (b[8] && b[8] != ' ') || strstr(b, "symbol") || strstr(b, "emoji") || strstr(b, "historic")) return NULL;
+    if (!have) { dc = GetDC(NULL); i = 0; EnumFontFamiliesA(dc, "RexUI", (FONTENUMPROCA)rexface_one, (LPARAM)&i); ReleaseDC(NULL, dc); if (!(have = i)) return NULL; }
+    return strstr(b, "semilig") ? "RexUI Semilight" : strstr(b, "light") ? "RexUI Light" : strstr(b, "semib") ? "RexUI Semibold" : "RexUI";
+}
 /* height as in LOGFONT; turned: not horizontal (no bitmap font then) */
 static const char *rexface_for(const char *f, int height, int turned, BYTE pitch, BYTE charset)
 {
     int k = rexface_kind(f, pitch, charset);
     if (!k) return NULL;
+    { const char *u = rexface_segoe(f, height, turned); if (u) return u; }
     if (k == 2) return "Courier New";
     if (k == 3) return "Times New Roman";
     return !turned && height >= -16 && height <= 20 ? "MS Sans Serif" : "Arial";

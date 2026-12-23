@@ -37,7 +37,9 @@
 static HFONT g_guifont81;
 static HBRUSH g_dcb81;          /* what GetStockObject(DC_BRUSH) answers */
 static HPEN g_dcp81;            /* what GetStockObject(DC_PEN) answers   */
-typedef struct { HDC dc; COLORREF bc, pc; HBRUSH b; HPEN p; } DC81;
+/* bc, pc: the DC's colours; b, p: the DC's own brush and pen while they are
+ * selected; fb, fbc: the brush FillRect and FrameRect use */
+typedef struct { HDC dc; COLORREF bc, pc; HBRUSH b; HPEN p; HBRUSH fb; COLORREF fbc; } DC81;
 static DC81 g_dc81[128]; static int g_ndc81, g_next81;
 static CRITICAL_SECTION g_cs81; static long volatile g_csinit81;
 
@@ -76,12 +78,16 @@ static DC81 *entry81(HDC dc, int make)
     int i;
     for (i = 0; i < g_ndc81; i++) if (g_dc81[i].dc == dc) return &g_dc81[i];
     if (!make) return NULL;
-    if (g_ndc81 < 128) i = g_ndc81++;
+    for (i = 0; i < g_ndc81 && g_dc81[i].dc; i++) ;           /* a place a deleted DC left */
+    if (i < g_ndc81) ;
+    else if (g_ndc81 < 128) i = g_ndc81++;
     else {
         i = g_next81; g_next81 = (g_next81 + 1) % 128;          /* the oldest goes */
         if (g_dc81[i].b) DeleteObject(g_dc81[i].b);
         if (g_dc81[i].p) DeleteObject(g_dc81[i].p);
+        if (g_dc81[i].fb) DeleteObject(g_dc81[i].fb);
     }
+    g_dc81[i].fb = NULL; g_dc81[i].fbc = 0;
     g_dc81[i].dc = dc; g_dc81[i].bc = RGB(255, 255, 255); g_dc81[i].pc = RGB(0, 0, 0);
     g_dc81[i].b = NULL; g_dc81[i].p = NULL;
     return &g_dc81[i];
@@ -168,6 +174,41 @@ static COLORREF setcol81(HDC dc, COLORREF c, int brush)
     if (cur && cur == (brush ? (HGDIOBJ)e->b : (HGDIOBJ)e->p)) { LeaveCriticalSection(&g_cs81); dcsel81(dc, brush); }
     else LeaveCriticalSection(&g_cs81);
     return old;
+}
+/* FillRect and FrameRect take the DC brush without its being selected: the
+ * brush of the DC's colour (they filled with white, the stand-in's own
+ * colour: tabs of Notepad++, measured with MBTEST on NT 3.1) */
+HBRUSH rexsh_dcbrush(HDC dc, HBRUSH b)
+{
+    DC81 *e; HBRUSH n; COLORREF c;
+    if (!b || b != g_dcb81) return b;
+    lock81();
+    e = entry81(dc, 0);
+    if (e) {
+        c = rexsh_plain_colour(e->bc);
+        if (!e->fb || e->fbc != c) {
+            n = CreateSolidBrush(c);
+            if (n) { if (e->fb) DeleteObject(e->fb); e->fb = n; e->fbc = c; }
+        }
+        if (e->fb) b = e->fb;
+    }
+    LeaveCriticalSection(&g_cs81);
+    return b;
+}
+/* a DC is gone: the next one with its handle begins with white and black */
+void rexsh_dc_gone(HDC dc)
+{
+    DC81 *e;
+    if (!g_ndc81) return;
+    lock81();
+    e = entry81(dc, 0);
+    if (e) {
+        if (e->b) DeleteObject(e->b);
+        if (e->p) DeleteObject(e->p);
+        if (e->fb) DeleteObject(e->fb);
+        e->b = NULL; e->p = NULL; e->fb = NULL; e->dc = NULL; e->bc = RGB(255, 255, 255); e->pc = RGB(0, 0, 0);
+    }
+    LeaveCriticalSection(&g_cs81);
 }
 REXAPI COLORREF WINAPI rex_SetDCBrushColor(HDC dc, COLORREF c) { return setcol81(dc, c, 1); }
 REXAPI COLORREF WINAPI rex_SetDCPenColor(HDC dc, COLORREF c)   { return setcol81(dc, c, 0); }

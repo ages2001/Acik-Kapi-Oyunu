@@ -38,6 +38,22 @@ static int there149(const WCHAR *f)                              /* a font of th
     }
     return there;
 }
+/* Segoe UI and Segoe UI Variable (Windows Vista to 11): RexUI, the free font
+ * of the same widths in the REXFONTS folder (runtime/fonts/REXUI.TXT).  Its
+ * name for F, NULL: another font, or RexUI is not there.  A real Segoe UI in
+ * REXFONTS or in the system is found before this is asked. */
+const WCHAR *rexsh_segoe(const WCHAR *f)
+{
+    static const WCHAR sg[] = L"segoe ui"; static int have = -1; WCHAR b[LF_FACESIZE]; const WCHAR *r; int i;
+    for (i = 0; i < LF_FACESIZE - 1 && f[i]; i++) b[i] = (WCHAR)(f[i] >= 'A' && f[i] <= 'Z' ? f[i] + 32 : f[i]);
+    b[i] = 0;
+    for (i = 0; sg[i]; i++) if (b[i] != sg[i]) return NULL;
+    if ((b[i] && b[i] != ' ') || wcsstr(b, L"symbol") || wcsstr(b, L"emoji") || wcsstr(b, L"historic")) return NULL;
+    if (have <= 0) have = there149(L"RexUI");
+    if (!have) return NULL;
+    r = wcsstr(b, L"semilight") || wcsstr(b, L"semilig") ? L"RexUI Semilight" : wcsstr(b, L"light") ? L"RexUI Light" : wcsstr(b, L"semib") ? L"RexUI Semibold" : L"RexUI";
+    return r;
+}
 /* The face for a font of height h (a LOGFONT's), width w, family bits pf that
  * is asked for by the name F: 1, F has another name now.
  *
@@ -58,12 +74,14 @@ int rexsh_face(WCHAR *f, int h, int w, int pf, int cs)
     now = GetTickCount();
     for (i = 0; i < 16; i++) if (last[i][0] && !lstrcmpiW(last[i], f)) { k = kind[i]; if (nt == 3 || now - at[i] < 2000) goto have; break; }      /* (a program may bring its fonts at any time) */
     if (i == 16) { i = next; next = (next + 1) & 15; }
-    k = nt >= 4 ? 3 : 0;
+    k = nt >= 4 || rexsh_segoe(f) ? 3 : 0;
     { int j; for (j = 0; FIXED149[j]; j++) if (!lstrcmpiW(f, FIXED149[j])) k = 1; for (j = 0; SERIF149[j]; j++) if (!lstrcmpiW(f, SERIF149[j])) k = 2; }
     if (k && there149(f)) k = 0;
     lstrcpyW(last[i], f); kind[i] = (signed char)k; at[i] = now;
 have:
     if (!k) return 0;
+    /* Segoe UI: small letters stay in the fonts made for few pixels (below) */
+    if (k == 3 && (w || h <= -14 || h >= 19)) { const WCHAR *u = rexsh_segoe(f); if (u) { lstrcpyW(f, u); return 1; } }
     if (k == 3) { if ((pf & 3) == FIXED_PITCH || (pf & 0xF0) == FF_MODERN) k = 1; else if ((pf & 0xF0) == FF_ROMAN) k = 2; }
     if (k == 1) {
         if (cons < 0) cons = nt >= 4 && there149(L"Lucida Console");

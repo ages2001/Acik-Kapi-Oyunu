@@ -547,7 +547,6 @@ BOOL WINAPI rexb_FlatSB_GetScrollProp(DWORD a0, DWORD a1, DWORD a2) { (void)a0; 
 BOOL WINAPI rexb_FlatSB_GetScrollRange(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_FlatSB_GetScrollRange); return FALSE; }
 BOOL WINAPI rexb_FlatSB_SetScrollProp(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_FlatSB_SetScrollProp); return FALSE; }
 BOOL WINAPI rexb_FlatSB_ShowScrollBar(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_FlatSB_ShowScrollBar); return FALSE; }
-HRESULT WINAPI rexb_HIMAGELIST_QueryInterface(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_ImageList_BeginDrag(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ImageList_BeginDrag); return FALSE; }
 BOOL WINAPI rexb_ImageList_Copy(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; rexsh_ni((const void *)rexb_ImageList_Copy); return FALSE; }
 BOOL WINAPI rexb_ImageList_DragEnter(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ImageList_DragEnter); return FALSE; }
@@ -566,7 +565,6 @@ PVOID WINAPI rexb_ImageList_LoadImageA(DWORD a0, DWORD a1, DWORD a2, DWORD a3, D
 PVOID WINAPI rexb_ImageList_LoadImageW(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_ImageList_LoadImageW); return NULL; }
 PVOID WINAPI rexb_ImageList_Merge(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; rexsh_ni((const void *)rexb_ImageList_Merge); return NULL; }
 PVOID WINAPI rexb_ImageList_Read(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_ImageList_Read); return NULL; }
-HRESULT WINAPI rexb_ImageList_ReadEx(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_ImageList_Remove(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ImageList_Remove); return FALSE; }
 BOOL WINAPI rexb_ImageList_Replace(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ImageList_Replace); return FALSE; }
 BOOL WINAPI rexb_ImageList_SetDragCursorImage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_ImageList_SetDragCursorImage); return FALSE; }
@@ -574,7 +572,6 @@ BOOL WINAPI rexb_ImageList_SetIconSize(DWORD a0, DWORD a1, DWORD a2) { (void)a0;
 BOOL WINAPI rexb_ImageList_SetImageCount(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ImageList_SetImageCount); return FALSE; }
 BOOL WINAPI rexb_ImageList_SetOverlayImage(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_ImageList_SetOverlayImage); return FALSE; }
 BOOL WINAPI rexb_ImageList_Write(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_ImageList_Write); return FALSE; }
-HRESULT WINAPI rexb_ImageList_WriteEx(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 BOOL WINAPI rexb_InitializeFlatSB(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_InitializeFlatSB); return FALSE; }
 BOOL WINAPI rexb_Str_SetPtrW(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_Str_SetPtrW); return FALSE; }
 HRESULT WINAPI rexb_UninitializeFlatSB(DWORD a0) { (void)a0; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -3886,7 +3883,6 @@ HRESULT WINAPI rexb_SHSetTemporaryPropertyForItem(DWORD a0, DWORD a1, DWORD a2) 
 HRESULT WINAPI rexb_SHSetUnreadMailCountW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHShowManageLibraryUI(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_SHStartNetConnectionDialogW(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-BOOL WINAPI rexb_SHTestTokenMembership(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SHTestTokenMembership); return FALSE; }
 BOOL WINAPI rexb_SHValidateUNC(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_SHValidateUNC); return FALSE; }
 BOOL WINAPI rexb_Shell_GetImageLists(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_Shell_GetImageLists); return FALSE; }
 BOOL WINAPI rexb_SignalFileOpen(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_SignalFileOpen); return FALSE; }
