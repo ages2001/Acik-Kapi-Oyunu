@@ -24,6 +24,7 @@
 #include "rexdlls.h"
 #include "rexlegacy.h"
 #include "rexfix.h"
+#include "rexordmap.h"
 #include "rexdibh.h"
 
 /* The common controls programs of today are written for have this function
@@ -1009,6 +1010,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
         unsigned o = 0; const char *p = fn + 1;
         while (*p >= '0' && *p <= '9') o = o * 10 + (unsigned)(*p++ - '0');
         if (rexh_shell_ns_ord(dll, o, m)) return 1;
+        { int i; for (i = 0; i < (int)(sizeof g_ordmap / sizeof g_ordmap[0]); i++) if (g_ordmap[i].ord == o && rexl_ord_dll(dll, g_ordmap[i].dll) && rexl_ord_other(m, o, g_ordmap[i].name)) return 1; }
         return GetProcAddress(m, (LPCSTR)(ULONG_PTR)o) == NULL;
     }
     {

@@ -203,4 +203,40 @@ static int rexl_shell680(HMODULE m)
     return old;
 }
 
+/* Numbers of SHELL32 and SHLWAPI are not the same function in every version.
+ * Windows 98's SHELL32 has InternalExtractIconListW at 245, where Windows 2000
+ * and later have SHTestTokenMembership: three arguments taken off the stack
+ * instead of two (Task Manager of Windows XP fell).  1: number `o` of this DLL
+ * is not `want`: the DLL itself gives it another name, or it does nothing but
+ * return 0, or it is the ANSI function under the number of the Unicode one
+ * (Windows 95 / 98 / ME).  Asked on systems before Windows 2000 only. */
+/* `dll` (with or without ".DLL") is this one of the two whose numbers changed? */
+static int rexl_ord_dll(const char *dll, const char *is)
+{
+    char a[16]; int i;
+    if (lstrlenA(dll) > 11) return 0;
+    for (i = 0; dll[i] && dll[i] != '.'; i++) a[i] = dll[i];
+    lstrcpyA(a + i, ".dll");
+    return !lstrcmpiA(a, is) && (!lstrcmpiA(a, "shell32.dll") || !lstrcmpiA(a, "shlwapi.dll"));
+}
+static int rexl_ord_other(HMODULE m, unsigned o, const char *want)
+{
+    const unsigned char *b = (const unsigned char *)m, *c; const IMAGE_NT_HEADERS *nt; const IMAGE_EXPORT_DIRECTORY *x;
+    const DWORD *fn, *na; const WORD *no; DWORD v = GetVersion(), i, k; const char *q; int n9 = (v & 0x80000000UL) != 0;
+    if (!m || !want || (!n9 && LOBYTE(LOWORD(v)) >= 5)) return 0;
+    nt = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (!nt->OptionalHeader.DataDirectory[0].VirtualAddress) return 0;
+    x = (const IMAGE_EXPORT_DIRECTORY *)(b + nt->OptionalHeader.DataDirectory[0].VirtualAddress);
+    if (o < x->Base || (k = o - x->Base) >= x->NumberOfFunctions) return 0;
+    fn = (const DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfFunctions); na = (const DWORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfNames);
+    no = (const WORD *)(b + (DWORD)(ULONG_PTR)x->AddressOfNameOrdinals);
+    if (!fn[k]) return 0;
+    for (i = 0; i < x->NumberOfNames; i++) if (no[i] == k) return lstrcmpA((const char *)(b + na[i]), want) != 0;
+    c = b + fn[k];
+    if (c[0] == 0x33 && c[1] == 0xC0 && (c[2] == 0xC3 || c[2] == 0xC2)) return 1;
+    for (q = want; *q; q++) ;
+    if (n9 && q > want && q[-1] == 'W') for (i = 0; i < x->NumberOfFunctions; i++) if (i != k && fn[i] == fn[k]) return 1;
+    return 0;
+}
+
 #endif /* REXLEGACY_H */

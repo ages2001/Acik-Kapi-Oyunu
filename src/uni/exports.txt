@@ -385,7 +385,6 @@ mixerGetLineInfoW                rexu_mixerGetLineInfoW
 mixerGetLineControlsW            rexu_mixerGetLineControlsW
 mixerGetControlDetailsW          rexu_mixerGetControlDetailsW
 ShellAboutW                      rexu_ShellAboutW
-Shell_NotifyIconW                rexu_Shell_NotifyIconW
 ExtractIconW                     rexu_ExtractIconW
 DoEnvironmentSubstW              rexu_DoEnvironmentSubstW
 GetCharWidth32W                  rexu_GetCharWidth32W

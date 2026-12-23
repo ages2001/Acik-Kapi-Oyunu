@@ -452,11 +452,82 @@ static int norm46(const void *in, T46_NID *d)
     d->szTip[127] = 0; d->szInfo[255] = 0; d->szInfoTitle[63] = 0;
     return 1;
 }
+/* ---- the notification area of Windows 95, 98 and NT 4.0 ---------------------
+ * SHELL32 before version 5.0 knows an icon's callback message, picture and tip,
+ * nothing else.  An icon added as hidden (NIF_STATE, NIS_HIDDEN) was shown: Task
+ * Manager of Windows XP puts its twelve pictures there so, to have them ready,
+ * and all twelve stood beside the clock.  REXSHIM keeps the icons of the process
+ * and gives the system only those that are to be seen; an icon that is shown
+ * later is added then.  A balloon's text and NIM_SETVERSION / NIM_SETFOCUS are
+ * what that shell does not have: the last two say so (FALSE). */
+typedef struct { HWND w; UINT id, msg; HICON ic; WCHAR tip[64]; DWORD st; } T46_OLD;
+static T46_OLD *g46_old; static int g46_nold, g46_cold;
+static BOOL give46(DWORD m, const T46_OLD *o, UINT fl)
+{
+    typedef BOOL (WINAPI *P)(DWORD, LPVOID); P f; T46_NID d; T46_NIDA a;
+    if (GetVersion() & 0x80000000UL) {
+        f = (P)host46("Shell_NotifyIconA"); if (!f) return FALSE;
+        memset(&a, 0, sizeof a); a.cbSize = T46_V1A; a.hWnd = o->w; a.uID = o->id; a.uFlags = fl; a.uCallbackMessage = o->msg; a.hIcon = o->ic;
+        if (!WideCharToMultiByte(CP_ACP, 0, o->tip, -1, a.szTip, 64, NULL, NULL)) a.szTip[63] = 0;
+        return f(m, &a);
+    }
+    f = (P)host46("Shell_NotifyIconW"); if (!f) return FALSE;
+    memset(&d, 0, sizeof d); d.cbSize = T46_V1W; d.hWnd = o->w; d.uID = o->id; d.uFlags = fl; d.uCallbackMessage = o->msg; d.hIcon = o->ic; wcpy46(d.szTip, o->tip, 64);
+    return f(m, &d);
+}
+static BOOL old46(DWORD m, const T46_NID *d)
+{
+    T46_OLD *o = NULL, t; int i; BOOL ok = TRUE; UINT fl = d->uFlags & 7; DWORD st;
+    if (m > 2) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+    rexl_cs_once(&g46_st, &g46_cs);
+    EnterCriticalSection(&g46_cs);
+    for (i = g46_nold; i-- > 0; ) if (!IsWindow(g46_old[i].w)) { if (g46_old[i].ic) DestroyIcon(g46_old[i].ic); g46_old[i] = g46_old[--g46_nold]; }
+    for (i = 0; i < g46_nold; i++) if (g46_old[i].w == d->hWnd && g46_old[i].id == d->uID) { o = g46_old + i; break; }
+    if (!o) { memset(&t, 0, sizeof t); t.w = d->hWnd; t.id = d->uID; } else t = *o;
+    if (fl & 1) t.msg = d->uCallbackMessage;
+    if (fl & 2) t.ic = d->hIcon;
+    if (fl & 4) wcpy46(t.tip, d->szTip, 64);
+    st = t.st; if (d->uFlags & 8) st = (st & ~d->dwStateMask) | (d->dwState & d->dwStateMask);
+    t.st = st;
+    if (m == 0 /* NIM_ADD */ && o && (o->st & 1)) ok = FALSE;                    /* there already, unseen */
+    else if (m == 0 || (m == 1 && o && (o->st & 1) && !(st & 1))) {
+        if (!(st & 1)) ok = give46(0, &t, m == 0 ? fl : (t.msg ? 1U : 0U) | (t.ic ? 2U : 0U) | (t.tip[0] ? 4U : 0U));
+        if (ok && !o) {
+            if (g46_nold == g46_cold) {
+                T46_OLD *n = (T46_OLD *)(g46_old ? HeapReAlloc(GetProcessHeap(), 0, g46_old, (g46_cold + 16) * sizeof *n) : HeapAlloc(GetProcessHeap(), 0, 16 * sizeof *n));
+                if (n) { g46_old = n; g46_cold += 16; }
+            }
+            if (g46_nold < g46_cold) { o = g46_old + g46_nold++; memset(o, 0, sizeof *o); }
+            else if (st & 1) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); ok = FALSE; }
+        }
+    } else if (m == 1 /* NIM_MODIFY */) {
+        if (o && !(o->st & 1) && (st & 1)) ok = give46(2, &t, 0);
+        else if (!o || !(st & 1)) ok = fl ? give46(1, &t, fl) : o != NULL;
+    } else {                                                                     /* NIM_DELETE */
+        if (!o || !(o->st & 1)) ok = give46(2, &t, 0);
+        if (o) { if (o->ic) DestroyIcon(o->ic); *o = g46_old[--g46_nold]; o = NULL; }
+    }
+    if (ok && o) {                                                               /* a picture of REXSHIM's own: the program may destroy its icon */
+        HICON was = o->ic;
+        if (fl & 2) t.ic = d->hIcon ? CopyIcon(d->hIcon) : NULL;
+        *o = t;
+        if ((fl & 2) && was) DestroyIcon(was);
+    }
+    LeaveCriticalSection(&g46_cs);
+    return ok;
+}
+static int oldshell46(void)
+{
+    static int is = -1; DWORD v = GetVersion();
+    if (is < 0) is = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) && rexl_shell680(GetModuleHandleA("SHELL32.DLL"));
+    return is;
+}
 REXAPI BOOL WINAPI rex_Shell_NotifyIconW(DWORD m, LPVOID data)
 {
     typedef BOOL (WINAPI *P)(DWORD, LPVOID);
     P h = (P)host46("Shell_NotifyIconW");
     T46_NID d;
+    if (oldshell46() || rexl_stub9x((const void *)h)) { if (!norm46(data, &d)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } return old46(m, &d); }
     if (h) return h(m, data);
     if (!data || m > 4 || !norm46(data, &d)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (!g46_taskbarcreated) g46_taskbarcreated = RegisterWindowMessageA("TaskbarCreated");
@@ -473,7 +544,7 @@ REXAPI BOOL WINAPI rex_Shell_NotifyIconA(DWORD m, LPVOID data)
     typedef BOOL (WINAPI *P)(DWORD, LPVOID);
     P h = (P)host46("Shell_NotifyIconA");
     const T46_NIDA *a = (const T46_NIDA *)data; T46_NID w; DWORD cb;
-    if (h) return h(m, data);
+    if (h && !oldshell46()) return h(m, data);
     if (!a || m > 4) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     cb = a->cbSize;
     if (cb < (DWORD)(ULONG_PTR)&((T46_NIDA *)0)->szTip) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }

@@ -78,8 +78,8 @@ static const char *const REX_UNI_APIS[] = {
     "waveInGetErrorTextW", "midiOutGetErrorTextW", "midiInGetErrorTextW", "mciGetErrorStringW", "PlaySoundW",
     "sndPlaySoundW", "mmioOpenW", "mmioRenameW", "mmioStringToFOURCCW", "mmioInstallIOProcW", "mciSendStringW",
     "mciGetDeviceIDW", "mciGetDeviceIDFromElementIDW", "mciSendCommandW", "mixerGetLineInfoW",
-    "mixerGetLineControlsW", "mixerGetControlDetailsW", "ShellAboutW", "Shell_NotifyIconW", "ExtractIconW",
-    "DoEnvironmentSubstW", "GetCharWidth32W",
+    "mixerGetLineControlsW", "mixerGetControlDetailsW", "ShellAboutW", "ExtractIconW", "DoEnvironmentSubstW",
+    "GetCharWidth32W",
     0
 };
 #define REX_UNI_API_COUNT (int)(sizeof(REX_UNI_APIS)/sizeof(REX_UNI_APIS[0]) - 1)

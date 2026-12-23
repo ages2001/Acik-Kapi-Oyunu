@@ -15,7 +15,7 @@
  *          waveOut / waveIn / midiOut / midiIn GetDevCapsW and GetErrorTextW
  *          auxGetDevCapsW joyGetDevCapsW mixerGetDevCapsW mixerGetLineInfoW
  *          mixerGetLineControlsW mixerGetControlDetailsW
- * shell32  ShellAboutW Shell_NotifyIconW ExtractIconW DoEnvironmentSubstW
+ * shell32  ShellAboutW ExtractIconW DoEnvironmentSubstW
  * gdi32    GetCharWidth32W
  */
 #include <windows.h>
@@ -216,15 +216,6 @@ U int WINAPI rexu_ShellAboutW(HWND h, LPCWSTR app, LPCWSTR other, HICON ic)
 }
 /* NOTIFYICONDATA: a tip of 64 letters before Windows 2000, then 128, state, balloon.  What is larger than the shell here knows
  * is cut (it asks for the size it was made for). */
-U BOOL WINAPI rexu_Shell_NotifyIconW(DWORD m, const DWORD *d)
-{
-    typedef BOOL (WINAPI *P)(DWORD, void *); P f = (P)SH("Shell_NotifyIconA"); struct { DWORD cb; HWND w; UINT id, fl, msg; HICON ic; char tip[64]; } a;
-    if (!f || !d) return FALSE;
-    if (m > 2) { if (m == 4 /* NIM_SETVERSION */ || m == 3) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; } }
-    memset(&a, 0, sizeof a); memcpy(&a, d, 24); a.cb = sizeof a; a.fl &= 7;
-    if ((a.fl & 4) && d[0] >= 24 + 2 * sizeof(WCHAR)) { WCHAR t[64]; int i; for (i = 0; i < 63 && ((const WCHAR *)(d + 6))[i]; i++) t[i] = ((const WCHAR *)(d + 6))[i]; t[i] = 0; WideCharToMultiByte(CP_ACP, 0, t, -1, a.tip, 64, NULL, NULL); a.tip[63] = 0; }
-    return f(m, &a);
-}
 U HICON WINAPI rexu_ExtractIconW(HINSTANCE hi, LPCWSTR file, UINT i)
 {
     typedef HICON (WINAPI *P)(HINSTANCE, LPCSTR, UINT); P f = (P)SH("ExtractIconA"); char a[MAX_PATH];

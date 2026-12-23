@@ -1155,6 +1155,7 @@ static LONG handles_16(LONG (WINAPI *q)(int, PVOID, ULONG, PULONG), BYTE *out, U
 }
 
 int rexsh_sysclass(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st);
+int rexsh_sys9x(int cls, BYTE *b, ULONG len, PULONG ret, LONG *st);
 REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, PULONG ret)
 {
     typedef LONG (WINAPI *NQSI)(int, PVOID, ULONG, PULONG);
@@ -1171,6 +1172,7 @@ REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, P
         if (st == (LONG)0xC0000003L && buf && rexsh_sysclass(cls, (BYTE *)buf, len, ret, &st2)) return st2;      /* a later class (shimapi216.c) */
         return st;
     }
+    { LONG st; if (rexsh_sys9x(cls, (BYTE *)buf, len, ret, &st)) return st; }                 /* Windows 9x (shimapi381.c) */
     if (ret) *ret = 0;
     return ST_NOTIMPL;
 }
