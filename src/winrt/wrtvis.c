@@ -104,7 +104,7 @@ int vis_of(XE *e, float *x, float *y, double *op)            /* what the program
     WO *v = wo_of(wrt_get_o(e->o, "*visual")); float t[6]; if (!v) return 1; if (!wrt_get_i(v, "IsVisible", 1)) return 0; if (vx_val(v, "Opacity", t, 0) == 1) *op *= t[0];
     if (vx_val(v, "Translation", t, 0) >= 2) { *x += t[0]; *y += t[1]; } return 1;
 }
-void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under) { WO *v = wo_of(wrt_get_o(e->o, "*childv")); if (v) vx_draw(dc, v, x, y, under); }
+void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under, float z, double op) { WO *v = wo_of(wrt_get_o(e->o, "*childv")); if (v) vx_draw(dc, v, x, y, under, z, op); }
 
 static const WM M_ANY[] = { { "*", (void *)any }, { NULL, NULL } }, M_COLL[] = { { "*", (void *)coll }, { NULL, NULL } }, M_GRP[] = { { "*", (void *)group }, { NULL, NULL } }, M_CAP[] = { { "*", (void *)cap }, { NULL, NULL } }, M_ECP[] = { { "*", (void *)ecp }, { NULL, NULL } };
 const WI wrt_i_vis[] = { { WUV "ICompositionCapabilitiesStatics", M_CAP, 1 }, { WUV "IVisualCollection", M_COLL, 1 }, { WUV "ICompositionAnimationGroup", M_GRP, 1 }, { WUV "Interactions.ICompositionInteractionSourceCollection", M_GRP, 1 }, { WUX "Hosting.IElementCompositionPreviewStatics*", M_ECP, 1 }, { WUV "*", M_ANY, 1 }, { WUX "IWindow3", M_ANY, 1 }, { NULL, NULL, 0 } };

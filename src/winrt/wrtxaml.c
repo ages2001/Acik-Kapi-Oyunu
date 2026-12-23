@@ -924,6 +924,7 @@ static HRESULT WINAPI ue_want(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) re
 static HRESULT WINAPI ue_size(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->w : 0; s->h = e ? e->h : 0; return S_OK; }
 static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); if (e) xe_measure(e, w, h); return S_OK; }
 static HRESULT WINAPI ue_arr(WF *t, FRECT r) { XE *e = xe_of(t->o); if (e) xe_arrange(e, r.x, r.y, r.w, r.h); return S_OK; }
+static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || w->busy != 1) xe_dirty(e); return S_OK; }       /* (while everything is measured: it will be arranged in any case) */
 static HRESULT WINAPI ue_inval(WF *t) { xe_dirty(xe_of(t->o)); return S_OK; }
 static HRESULT WINAPI ue_update(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (w && w->dirty) { xw_layout(w); redraw(w); } return S_OK; }
 static HRESULT WINAPI ue_capt(WF *t, void *p, BYTE *ok) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; (void)p; if (!ok) return E_POINTER; *ok = 0; if (w) { w->hold = e; SetCapture(w->v->h); *ok = 1; } return S_OK; }
@@ -939,7 +940,7 @@ static HRESULT WINAPI ue_trans(WF *t, void *to, void **out)
     d = x - a; wrt_put_d(o, "X", d); d = y - b; wrt_put_d(o, "Y", d);
     { void *q = NULL; HRESULT hr = wo_qi(o, wrt_iid(WUX "Media.IGeneralTransform"), &q); wo_rel(o); *out = q; return hr; }
 }
-static const WM M_UE[] = { { "get_DesiredSize", (void *)ue_want }, { "get_RenderSize", (void *)ue_size }, { "Measure", (void *)ue_meas }, { "Arrange", (void *)ue_arr }, { "InvalidateMeasure", (void *)ue_inval }, { "InvalidateArrange", (void *)ue_inval }, { "UpdateLayout", (void *)ue_update }, { "CapturePointer", (void *)ue_capt }, { "ReleasePointerCapture", (void *)ue_rel }, { "ReleasePointerCaptures", (void *)ue_rels },
+static const WM M_UE[] = { { "get_DesiredSize", (void *)ue_want }, { "get_RenderSize", (void *)ue_size }, { "Measure", (void *)ue_meas }, { "Arrange", (void *)ue_arr }, { "InvalidateMeasure", (void *)ue_inval }, { "InvalidateArrange", (void *)ue_inva }, { "UpdateLayout", (void *)ue_update }, { "CapturePointer", (void *)ue_capt }, { "ReleasePointerCapture", (void *)ue_rel }, { "ReleasePointerCaptures", (void *)ue_rels },
     { "AddHandler", (void *)ue_addh }, { "RemoveHandler", (void *)ue_delh }, { "TransformToVisual", (void *)ue_trans }, { NULL, NULL } };
 static HRESULT WINAPI gt_point(WF *t, FPOINT p, FPOINT *out) { if (!out) return E_POINTER; if (!t->o->c || strcmp(NM(t->o->c->name), WUX "Media.TranslateTransform")) return E_NOTIMPL; out->x = p.x + (float)wrt_get_d(t->o, "X", 0); out->y = p.y + (float)wrt_get_d(t->o, "Y", 0); return S_OK; }
 static HRESULT WINAPI gt_rect(WF *t, FRECT p, FRECT *out) { if (!out) return E_POINTER; if (!t->o->c || strcmp(NM(t->o->c->name), WUX "Media.TranslateTransform")) return E_NOTIMPL; *out = p; out->x += (float)wrt_get_d(t->o, "X", 0); out->y += (float)wrt_get_d(t->o, "Y", 0); return S_OK; }

@@ -206,4 +206,4 @@ static void visual(HDC dc, WO *v, const float *up, COLORREF under, float op, int
     }
     if ((l = wo_of(wrt_get_o(v, "Children"))) != NULL && (l = wo_of(wrt_get_o(l, "*list"))) != NULL) for (i = 0; i < wv_n(l); i++) visual(dc, wo_of(wv_at(l, i)), m, under, op, depth + 1);
 }
-void vx_draw(HDC dc, WO *v, float x, float y, COLORREF under) { float m[6]; m[0] = m[3] = 1; m[1] = m[2] = 0; m[4] = x; m[5] = y; visual(dc, v, m, under, 1, 0); }
+void vx_draw(HDC dc, WO *v, float x, float y, COLORREF under, float z, double op) { float m[6]; m[0] = m[3] = z; m[1] = m[2] = 0; m[4] = x; m[5] = y; visual(dc, v, m, under, (float)op, 0); }

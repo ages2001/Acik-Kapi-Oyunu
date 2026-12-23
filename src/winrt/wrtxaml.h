@@ -39,6 +39,7 @@ typedef struct XE {
     BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon; int stamp;          /* tpl: what is in it comes from its template */
     struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
+    float z;                                                 /* Viewbox: how much larger */
     float slot[4];                                           /* the room it was given, with the margin */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
@@ -69,7 +70,7 @@ void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
 /* ---- wrtvexp.c: values that follow others, shapes ---- */
 void vx_start(WO *o, HS name, WO *an); void vx_stop(WO *o, HS name); void *vx_ctl(WO *o, HS name);
 int  vx_val(WO *o, const char *name, float *v, int depth);   /* a property's value at this moment; how many numbers, 0: it has none */
-void vx_draw(HDC dc, WO *v, float x, float y, COLORREF under);
+void vx_draw(HDC dc, WO *v, float x, float y, COLORREF under, float z, double op);
 /* ---- wrtxbf.c ---- */
 typedef struct { WO *tp; WO *scope; } XTC;                    /* what a template is made for: the control (NULL: data), and from where resources are looked up */
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                      /* root: the object the page is for (LoadComponent), or NULL */
@@ -108,7 +109,7 @@ int  xe_type_of(XE *e); int xe_text(XE *e, char *b, int max); XE *xw_hit(XW *w, 
 int  xb_has(WO *t); HRESULT xr_template(WO *t, const XTC *x, WO **names, void **out); void *xr_text(char *utf8, WO *scope, HRESULT *hr);          /* xb_has: a template with something in it */
 WO  *xr_default(const char *cls);                            /* the style of defaults.xaml for a class; no reference; NULL */
 /* ---- wrtvis.c: Windows.UI.Composition ---- */
-int  vis_of(XE *e, float *x, float *y, double *op); void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under); void wc_later(WO *o, const char *ev);          /* wc_later: an event with no arguments, when the queue is reached */
+int  vis_of(XE *e, float *x, float *y, double *op); void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under, float z, double op); void wc_later(WO *o, const char *ev);          /* wc_later: an event with no arguments, when the queue is reached */
 /* ---- wrtsym.c: the symbol fonts ---- */
 int  sy_font(HS src, char *face); int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;

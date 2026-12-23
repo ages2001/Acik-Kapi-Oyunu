@@ -315,7 +315,7 @@ void xt_adapt(XW *w) { if (w->root) adapt(w, w->root); }
 void xt_presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds */
 {
     XE *k; BD *b; const char *c = xa_key(NULL, "Content");
-    if (e->type == ET_PRESENT && wo_is(tp, WUC "ContentControl") && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
+    if ((e->type == ET_PRESENT || (e->type == ET_SCROLL && wo_is(e->o, WUC "ContentPresenter"))) && wo_is(tp, WUC "ContentControl") && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
     if (!e->tpl) for (k = e->kid; k; k = k->next) xt_presenters(k, tp);
 }
 static void bar_ready(XE *e)                                 /* a CommandBar's buttons go into its two lists */
