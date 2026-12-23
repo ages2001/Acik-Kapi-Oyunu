@@ -427,6 +427,26 @@ REXAPI BOOL WINAPI rex88_EnableMenuItem(HMENU h, UINT item, UINT f)
     return EnableMenuItem(h, item, f);
 }
 
+/* the same for an item that is taken out: NT 3.x knows an item that opens a
+ * submenu by the submenu's handle only (Eclipse: "Item not removed", and it
+ * ended; seen on NT 3.1).  What was noted of the item goes with it. */
+static BOOL out88(HMENU h, UINT item, UINT f, int del)
+{
+    HMENU sub = NULL; UINT id = 0; BOOL r;
+    bycmd88(&h, &item, &f);
+    if (nt3x88() && h && (f & MF_BYPOSITION)) { sub = GetSubMenu(h, (int)item); id = sub ? 0 : GetMenuItemID(h, (int)item); }
+    r = del ? DeleteMenu(h, item, f) : RemoveMenu(h, item, f);
+    if (r && nt3x88() && (sub || (id && id != 0xFFFFFFFFUL))) rexsh_mi_gone(h, sub, id);
+    return r;
+}
+REXAPI BOOL WINAPI rex88_DeleteMenu(HMENU h, UINT item, UINT f) { return out88(h, item, f, 1); }
+REXAPI BOOL WINAPI rex88_RemoveMenu(HMENU h, UINT item, UINT f) { return out88(h, item, f, 0); }
+REXAPI BOOL WINAPI rex88_SetMenuItemBitmaps(HMENU h, UINT item, UINT f, HBITMAP no, HBITMAP yes)
+{
+    bycmd88(&h, &item, &f);
+    return SetMenuItemBitmaps(h, item, f, no, yes);
+}
+
 /* A menu loaded from a resource (shimapi25.c's LoadMenu on NT 3.x): the
  * symbols of its items written as above, and the menu bar's first item with
  * MF_RIGHTJUSTIFY (classic template) and those after it at the right end. */

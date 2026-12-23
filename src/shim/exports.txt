@@ -5538,6 +5538,10 @@ EnumPropsExA                             rex_EnumPropsExA
 EnumPropsExW                             rex_EnumPropsExW
 # shimapi420.c: packaged programs: identity, classes, Direct3D 11
 D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
+# shimapi405.c: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList
+DeleteMenu                               rex88_DeleteMenu
+RemoveMenu                               rex88_RemoveMenu
+SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
