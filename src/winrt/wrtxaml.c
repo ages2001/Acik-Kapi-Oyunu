@@ -276,7 +276,7 @@ HRESULT xa_set(void *obj, const char *owner, const char *prop, const XV *v)
 {
     WO *o = wo_inner(obj); MTH m; WT t; DWORD b[9]; HRESULT hr; const MCL *c; void *x, *y, *q;
     if (!obj) return E_POINTER;
-    if (o && owner && wo_is(o, owner)) owner = NULL;
+    if (o && owner && wo_is(o, owner) && method(o->c, 0, "put_", prop, &m)) owner = NULL;       /* (Grid.Row of a Grid is still the attached one) */
     if (o && o->c && !owner && method(o->c, 0, "put_", prop, &m)) {
         wm_args(m.m, m.i, 0, &t); if (FAILED(hr = xa_convert(v, &t, b))) return hr;
         hr = wo_call(wo_face(o, m.i), m.slot, b, LOW(t)); xa_leave(&t, b);
@@ -299,7 +299,7 @@ HRESULT xa_get(void *obj, const char *owner, const char *prop, void **out)
 {
     WO *o = wo_inner(obj); MTH m; WT t; DWORD b[9], *p = b; HRESULT hr; const MCL *c; void *x, *y; WP *w;
     *out = NULL; if (!obj) return E_POINTER;
-    if (o && owner && wo_is(o, owner)) owner = NULL;
+    if (o && owner && wo_is(o, owner) && method(o->c, 0, "get_", prop, &m)) owner = NULL;
     memset(b, 0, sizeof b);
     if (o && o->c && !owner && method(o->c, 0, "get_", prop, &m)) {
         wm_args(m.m, m.i, 0, &t); hr = wo_call(wo_face(o, m.i), m.slot, (DWORD *)&p, 4);
@@ -419,9 +419,9 @@ static HRESULT WINAPI any(const WTH *h, DWORD *a)
     const char *n = NM(h->m->name), *cl; int L = lstrlenA(n); char b[120]; WT t; DWORD v[9]; WO *o; void *p; HRESULT hr;
     if (!SELF->fac || !SELF->c) return PASS;
     cl = NM(SELF->c->name);
-    if (!strncmp(n, "get_", 4) && L > 12 && !strcmp(n + L - 8, "Property")) { if (!a[1]) return E_POINTER; lstrcpynA(b, n + 4, L - 11); return wo_give(xa_prop(cl, b), (void *)a[1]); }
+    if (!strncmp(n, "get_", 4) && L > 12 && !strcmp(n + L - 8, "Property")) { if (!a[1]) return E_POINTER; wrt_ncpy(b, n + 4, L - 11); return wo_give(xa_prop(cl, b), (void *)a[1]); }
     if (!strncmp(n, "get_", 4) && L > 9 && !strcmp(n + L - 5, "Event")) {
-        const char *k; if (!a[1]) return E_POINTER; lstrcpynA(b, n + 4, L - 8); k = keep(b);
+        const char *k; if (!a[1]) return E_POINTER; wrt_ncpy(b, n + 4, L - 8); k = keep(b);
         if ((p = wrt_get_o(SELF, k)) == NULL) { if ((o = wo_new(WUX "RoutedEvent")) == NULL) return E_OUTOFMEMORY; o->d = (void *)k; wrt_put_own(SELF, k, o); p = wrt_get_o(SELF, k); }
         ADDREF(p); *(void **)a[1] = p; return S_OK;
     }
@@ -429,7 +429,7 @@ static HRESULT WINAPI any(const WTH *h, DWORD *a)
         const char *k = xa_key(cl, n + 3); WP *w = wrt_prop(o, k);
         if (!(wm_args(h->m, h->inst, 1, &t) & 0x80)) return PASS;
         if (!a[2]) return E_POINTER;
-        memset(v, 0, sizeof v); if (!w) { if (!wrt_default(o, k, &t, (void *)a[2])) { memset((void *)a[2], 0, t.size); wrt_default(o, n + 3, &t, (void *)a[2]); } return S_OK; }
+        memset(v, 0, sizeof v); if (!w) { if (!wrt_default(o, t.code == 'o' ? k : n + 3, &t, (void *)a[2])) memset((void *)a[2], 0, t.size); return S_OK; }
         if (t.code == 's') *(HS *)a[2] = hs_dup(w->v.s); else memcpy((void *)a[2], w->size > 16 ? w->v.p : (void *)&w->v, t.size);
         if (t.code == 'o' && *(void **)a[2]) ADDREF(*(void **)a[2]);
         return S_OK;
@@ -684,6 +684,8 @@ HRESULT xa_page(void *uri, void **out) { const BYTE *b; DWORD n; HANDLE m; HRESU
 static HRESULT WINAPI ap_load2(WF *t, void *comp, void *uri, int where) { (void)where; return ap_load(t, comp, uri); }
 static HRESULT WINAPI ap_exit(WF *t) { (void)t; wrt_log("Application.Exit"); ExitProcess(0); return S_OK; }
 static HRESULT WINAPI ok0(WF *t, void *a) { (void)t; (void)a; return S_OK; }         /* what a class does whose method the program has not replaced: nothing */
+static HRESULT WINAPI ap_new(WF *t, IUnknown *outer, void **inner, void **val) { HRESULT hr = wrt_compose(t, outer, inner, val, NULL); if (SUCCEEDED(hr)) { if (outer) ADDREF(outer); else ADDREF(*val); } return hr; }          /* it lives as long as the program: who makes it lets go of it at once */
+static const WM M_APF[] = { { "CreateInstance", (void *)ap_new }, { NULL, NULL } };
 static const WM M_AP[] = { { "Exit", (void *)ap_exit }, { NULL, NULL } };
 static const WM M_APS[] = { { "get_Current", (void *)ap_cur }, { "Start", (void *)ap_start }, { "LoadComponent#8", (void *)ap_load }, { "LoadComponent#9", (void *)ap_load2 }, { NULL, NULL } };
 static const WM M_APO[] = { { "*", (void *)ok0 }, { NULL, NULL } };
@@ -939,7 +941,7 @@ static HRESULT x_init(WO *o)                                 /* every object of 
 static HRESULT ue_init(WO *o) { XE *e; if (o->d) return S_OK; if ((e = (XE *)wrt_alloc(sizeof *e)) == NULL) return E_OUTOFMEMORY; e->o = o; o->d = e; o->fin = (void (*)(WO *))xe_gone; e->type = -1; return S_OK; }
 const WI wrt_i_xaml[] = {
     { WUX "IDependencyObject", M_DO, 0 }, { WUX "IDependencyObject2", M_DO2, 0 }, { WUX "IDependencyPropertyStatics", M_DPS, 0 }, { WUX "IDependencyProperty", M_DP, 0 }, { WUX "IPropertyMetadataStatics", M_PM, 0 }, { WUX "IPropertyMetadataFactory", M_PMF, 0 },
-    { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
+    { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationFactory", M_APF, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
     { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 }, { WUX "IVisualStateManagerStatics", M_VS, 0 },
     { WUC "IControl", M_CT, 0 }, { WUC "IFrame", M_FR, 0 }, { WUC "IFrame2", M_FR2, 0 }, { WUC "IPage", M_PG, 0 }, { WUC "IPageOverrides", M_APO, 0 }, { WUC "ISwapChainPanel", M_SP, 0 }, { "Windows.UI.Core.ICorePointerInputSource", M_CI, 0 },
     { WUX "Input.IPointerRoutedEventArgs", M_PR, 0 }, { WUX "Input.ITappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IRightTappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IDoubleTappedRoutedEventArgs", M_TA, 0 },

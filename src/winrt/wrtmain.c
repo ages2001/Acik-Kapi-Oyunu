@@ -85,6 +85,7 @@ int hs_to_a(HS h, char *b, int cb)
     b[r] = 0;
     return r;
 }
+void wrt_ncpy(char *d, const char *s, int n) { if (n <= 0) return; while (--n > 0 && *s) *d++ = *s++; *d = 0; }
 HRESULT wrt_error(HRESULT hr, const char *text)
 {
     typedef BOOL (WINAPI *P)(HRESULT, HS); P f = (P)wrt_shim("RoOriginateError"); HS s = hs_a(text);

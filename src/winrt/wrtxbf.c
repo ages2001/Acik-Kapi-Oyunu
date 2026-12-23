@@ -56,14 +56,14 @@ static void stra(XB *x, DWORD i, char *b, int cb) { HS h = str(x, i); hs_to_a(h,
 static void tyname(XB *x, DWORD id, char *b)                 /* the full name (260) */
 {
     const DWORD *t; char n[128]; b[0] = 0;
-    if (id & 0x8000) { lstrcpynA(b, xb_typename((int)(id & 0x7FFF)), 260); return; }
+    if (id & 0x8000) { wrt_ncpy(b, xb_typename((int)(id & 0x7FFF)), 260); return; }
     if (id >= x->nty) return;
     t = x->ty + 3 * id; stra(x, t[2], n, sizeof n); if (!(t[0] & 2) && t[1] < x->nns) { stra(x, x->ns[2 * t[1] + 1], b, 130); if (b[0]) lstrcatA(b, "."); } lstrcatA(b, n);
 }
 static void prname(XB *x, DWORD id, char *n, char *owner)
 {
     n[0] = owner[0] = 0;
-    if (id & 0x8000) { const char *o, *p = propname((int)(id & 0x7FFF), &o); lstrcpynA(n, p, 128); lstrcpynA(owner, o, 260); return; }
+    if (id & 0x8000) { const char *o, *p = propname((int)(id & 0x7FFF), &o); wrt_ncpy(n, p, 128); wrt_ncpy(owner, o, 260); return; }
     if (id < x->npr) { stra(x, x->pr[3 * id + 2], n, 128); tyname(x, x->pr[3 * id + 1] & 0x7FFF, owner); }
 }
 

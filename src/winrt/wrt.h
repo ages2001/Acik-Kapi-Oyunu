@@ -163,6 +163,7 @@ void *wrt_alloc(DWORD n); void wrt_free(void *p);
 FARPROC wrt_shim(const char *fn);                            /* a function of REXSHIM.DLL (or of the system) */
 void *wrt_com(DWORD n);                                      /* CoTaskMemAlloc */
 void wrt_lock(void); void wrt_unlock(void);
+void wrt_ncpy(char *d, const char *s, int n);                /* lstrcpynA (Windows NT 3.1 has none) */
 
 /* ---- wrtsys.c ------------------------------------------------------------------------- */
 typedef REXAPPX WPK;
