@@ -217,6 +217,8 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
 void rexsh_combo_fix(HWND h);
 void rexsh_edit_new(HWND h);
 void rexsh_ownbutton(HWND h);
+void rexsh_cdbutton(HWND h);
+void rexsh_alignedit(HWND h);
 /* A progress bar has a frame around its whole length: COMCTL32 gives it
  * WS_EX_STATICEDGE when it is made.  NT 3.x does not draw that, and nobody could
  * see how long the bar will get (the setup of PeaZip): WS_BORDER, as for other
@@ -236,13 +238,14 @@ void rexsh_front_new(HWND h);
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
 {
     char c[32];
-    if (!nt3_143() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
+    if (!nt3_143()) { if (h) { rexsh_cdbutton(h); rexsh_alignedit(h); } return FALSE; }        /* shimapi337.c, shimapi338.c */
+    if (!h || !GetClassNameA(h, c, sizeof c)) return FALSE;
     rexsh_textfix(h);                                                   /* shimapi187.c: characters the system cannot draw */
     if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) { rexsh_front_new(h); return FALSE; }       /* (a window with a title bar; shimapi345.c) */
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
-    if (!lstrcmpiA(c, "Edit")) rexsh_edit_new(h);                              /* shimapi404.c */
+    if (!lstrcmpiA(c, "Edit")) { rexsh_edit_new(h); rexsh_alignedit(h); }      /* shimapi404.c, shimapi338.c */
     if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
-    if (!lstrcmpiA(c, "Button")) rexsh_ownbutton(h);                           /* shimapi85.c */
+    if (!lstrcmpiA(c, "Button")) { rexsh_ownbutton(h); rexsh_cdbutton(h); }    /* shimapi85.c, shimapi337.c */
     rexsh_progedge(h);
     return rex_RexTabFix(h);
 }

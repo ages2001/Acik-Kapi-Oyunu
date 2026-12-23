@@ -3,6 +3,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
 * editor.c: WM_SETFONT is no step to undo: EM_SETTEXTMODE failed after it.
 * editor.c: fields (\field) of RTF show their result.  A link written by Word was left out with its text
   ("available at  under the MIT license": the licence page of Visual Studio Code's set-up).
+* style.c: an empty font name is the default font, Arial (WordPad's box of fonts was empty).
 * txthost.c: EM_SETMARGINS.  A program that measures its text itself makes the control exactly as wide.
 * editor.c, paint.c: a control without the focus that hides its selection leaves its text where it is; the caret comes into
   view with the focus (the licence of Visual C# 2008 was shown from its end).
@@ -139,6 +140,18 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
          ERR("LoadRegTypeLib failed: %08lx\n", hr);
          return hr;
      }
+--- a/style.c
++++ b/style.c
+@@ -164,6 +164,9 @@
+   COPY_STYLE_ITEM(CFM_CHARSET, bCharSet);
+   COPY_STYLE_ITEM(CFM_COLOR, crTextColor);
+   COPY_STYLE_ITEM_MEMCPY(CFM_FACE, szFaceName);
++  /* RetroExtender: a font without a name asks for the control's own one, and
++     that is the name to be told (WordPad's box of fonts was empty). */
++  if ((mod->dwMask & CFM_FACE) && !fmt.szFaceName[0]) lstrcpyW(fmt.szFaceName, L"Arial");
+   COPY_STYLE_ITEM(CFM_KERNING, wKerning);
+   COPY_STYLE_ITEM(CFM_LCID, lcid);
+   COPY_STYLE_ITEM(CFM_OFFSET, yOffset);
 --- a/txthost.c
 +++ b/txthost.c
 @@ -45,6 +45,8 @@

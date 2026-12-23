@@ -1386,13 +1386,16 @@ REXAPI BOOL WINAPI rex_DestroyEnvironmentBlock(LPVOID env) { return env ? HeapFr
 /*  user32 (NT 3.1) / shell32 (NT 3.5) / advapi32 / comctl32                 */
 /* ======================================================================== */
 DWORD WINAPI rex_GetSysColor(int i);                                 /* shimapi19.c */
+static struct { HBRUSH b; COLORREF c; } g_sb11[32];
 REXAPI HBRUSH WINAPI rex_GetSysColorBrush(int i)
 {
-    static HBRUSH cache[32];
+    COLORREF c;
     if (i < 0 || i >= 31) return NULL;
-    if (!cache[i]) cache[i] = CreateSolidBrush(rex_GetSysColor(i));  /* colours the host lacks included */
-    return cache[i];
+    c = rex_GetSysColor(i);                                          /* colours the host lacks included */
+    if (!g_sb11[i].b || g_sb11[i].c != c) { g_sb11[i].b = CreateSolidBrush(c); g_sb11[i].c = c; }      /* (after a change of colours: another one; the old may be in use) */
+    return g_sb11[i].b;
 }
+int rexsh_sysbrush_is(HGDIOBJ o) { int i; for (i = 0; i < 31; i++) if (o == (HGDIOBJ)g_sb11[i].b) return o != NULL; return 0; }      /* (shimapi81.c) */
 /* LoadImageW: shimapi41.c */
 REXAPI HWND WINAPI rex_FindWindowExW(HWND p, HWND after, LPCWSTR cls, LPCWSTR title)
 {

@@ -235,9 +235,19 @@ static BOOL swp158(HWND h, HWND a, int x, int y, int cx, int cy, UINT f, void *f
     return pos158(h, a, x, y, cx, cy, f);
 }
 void rexsh_front_new(HWND h);                                                   /* shimapi345.c */
+/* A 3D edge taken off or put on with SetWindowLong and SWP_FRAMECHANGED makes the client area larger or smaller, and since Windows
+ * NT 4.0 / 95 the window gets WM_SIZE for it.  NT 3.x knows no such edges and sends nothing.  MFC takes WS_EX_CLIENTEDGE off every frame
+ * it makes, before the frame is shown: WordPad notes its place at that WM_SIZE and puts its window there (seen on NT 3.1: as
+ * small as a window can be). */
+static void edge158(HWND h)
+{
+    RECT r; if (!RemovePropA(h, "RexEdgeSet") || IsIconic(h) || GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId()) return;
+    GetClientRect(h, &r); SendMessageA(h, WM_SIZE, IsZoomed(h) ? SIZE_MAXIMIZED : SIZE_RESTORED, MAKELPARAM(r.right, r.bottom));
+}
 REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
 {
     BOOL r = swp158(h, a, x, y, cx, cy, f, ((void *const *)&h)[-1]);
+    if (r && (f & (SWP_FRAMECHANGED | SWP_NOSIZE)) == (SWP_FRAMECHANGED | SWP_NOSIZE) && nt3x158() && GetPropA(h, "RexEdgeSet")) { DWORD e = GetLastError(); edge158(h); SetLastError(e); }
     if (r && (f & (SWP_SHOWWINDOW | SWP_NOACTIVATE)) == SWP_SHOWWINDOW) { DWORD e = GetLastError(); rexsh_front_new(h); SetLastError(e); }
     return r;
 }

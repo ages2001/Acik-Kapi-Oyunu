@@ -7,7 +7,9 @@
  * with src/test/dlgid.c, extended and classic templates alike); on Windows NT
  * it finds the first such label.  Programs of today move and stretch their
  * unnumbered labels so: the white background of Rufus's messages stayed at
- * its first height, and the text went over its edge.
+ * its first height, and the text went over its edge.  NT 3.x is like 98 (the
+ * templates of today's kind come to it with numbers of 16 bits): Task Manager's
+ * CPU gauge was at 32788,700 (measured on NT 3.1).
  */
 #include <windows.h>
 #include "rex.h"
@@ -19,8 +21,8 @@
 
 REXAPI HWND WINAPI rex_GetDlgItem(HWND dlg, int id)
 {
-    HWND w = (GetDlgItem)(dlg, id); DWORD e;
-    if (w || !(GetVersion() & 0x80000000UL) || id == (int)LOWORD((DWORD)id)) return w;
+    HWND w = (GetDlgItem)(dlg, id); DWORD e, v = GetVersion();
+    if (w || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 3) || id == (int)LOWORD((DWORD)id)) return w;
     e = GetLastError(); w = (GetDlgItem)(dlg, (int)LOWORD((DWORD)id));
     if (w) SetLastError(e);
     return w;

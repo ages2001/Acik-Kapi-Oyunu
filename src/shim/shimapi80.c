@@ -318,7 +318,9 @@ static LONG edge80(HWND h, int i, LONG *v)
     LONG o;
     if (i != GWL_EXSTYLE || !nt3x80() || !IsWindow(h)) return 0;
     o = (LONG)(ULONG_PTR)GetPropA(h, "RexEdge");
+    if (!o && (o = GetWindowLongA(h, GWL_EXSTYLE) & 0x00020200L) != 0) SetPropA(h, "RexEdgeOwn", (HANDLE)1);      /* (in WM_CREATE, where MFC takes them off: REXCORE has not noted them yet, and is not to do it after this) */
     if (*v & 0x00020200L) SetPropA(h, "RexEdge", (HANDLE)(ULONG_PTR)(*v & 0x00020200L)); else if (o) RemovePropA(h, "RexEdge");
+    if ((*v & 0x00020200L) != o) SetPropA(h, "RexEdgeSet", (HANDLE)1);                /* (the next SWP_FRAMECHANGED: shimapi158.c) */
     *v &= ~0x00020200L;
     return o;
 }

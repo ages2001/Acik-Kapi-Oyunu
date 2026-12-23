@@ -149,3 +149,6 @@ lnktst
 modtst
 cmdlen
 hosttst wsock32.lib
+gwptst user32.lib
+cbotst user32.lib
+fsctst user32.lib gdi32.lib
