@@ -5545,6 +5545,12 @@ QueryOptionalDelayLoadedAPI              rex_QueryOptionalDelayLoadedAPI
 RoGetParameterizedTypeInstanceIID        rex_RoGetParameterizedTypeInstanceIID
 RoParameterizedTypeExtraGetTypeSignature rex_RoParameterizedTypeExtraGetTypeSignature
 RoFreeParameterizedTypeExtra             rex_RoFreeParameterizedTypeExtra
+# shimapi422.c: Media Foundation: the source reader, byte streams
+MFCreateSourceReaderFromURL              rex_MFCreateSourceReaderFromURL
+MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
+MFCreateFile                             rex_MFCreateFile
+MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
+MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -7262,7 +7268,6 @@ MFCompareFullToPartialMediaType                  rexb_MFCompareFullToPartialMedi
 MFCreate2DMediaBuffer                            rexb_MFCreate2DMediaBuffer
 MFCreateAMMediaTypeFromMFMediaType               rexb_MFCreateAMMediaTypeFromMFMediaType
 MFCreateAudioMediaType                           rexb_MFCreateAudioMediaType
-MFCreateFile                                     rexb_MFCreateFile
 MFCreateLegacyMediaBufferOnMFMediaBuffer         rexb_MFCreateLegacyMediaBufferOnMFMediaBuffer
 MFCreateMFByteStreamWrapper                      rexb_MFCreateMFByteStreamWrapper
 MFCreateMFVideoFormatFromMFMediaType             rexb_MFCreateMFVideoFormatFromMFMediaType
@@ -7330,8 +7335,6 @@ MFValidateMediaTypeSize                          rexb_MFValidateMediaTypeSize
 MFWrapMediaType                                  rexb_MFWrapMediaType
 MFCreateSinkWriterFromMediaSink                  rexb_MFCreateSinkWriterFromMediaSink
 MFCreateSinkWriterFromURL                        rexb_MFCreateSinkWriterFromURL
-MFCreateSourceReaderFromByteStream               rexb_MFCreateSourceReaderFromByteStream
-MFCreateSourceReaderFromURL                      rexb_MFCreateSourceReaderFromURL
 SnmpMgrClose                                     rexb_SnmpMgrClose
 SnmpMgrCtl                                       rexb_SnmpMgrCtl
 SnmpMgrGetTrap                                   rexb_SnmpMgrGetTrap

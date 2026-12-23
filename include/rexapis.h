@@ -1161,6 +1161,8 @@ static const char *const REX_SHIM_APIS[] = {
     "D3D11CreateDeviceAndSwapChain",
     /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    /* batch 422: Media Foundation: the source reader, byte streams */
+    "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
