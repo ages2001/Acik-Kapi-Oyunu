@@ -5069,6 +5069,14 @@ static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
+/* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
+static DWORD bar_style(DWORD st, const void *cls, BOOL wide)
+{
+    typedef DWORD (WINAPI *P)(DWORD); static P f; static int asked;
+    if ((st & 0x0C) != 0x08 || !is_class(cls, wide, "toolbarwindow32")) return st;
+    if (!asked) { asked = 1; if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexBarStyle"); }
+    return f ? f(st) : st;
+}
 /* CW_USEDEFAULT on Windows NT 3.x: a window without a size of its own gets a
  * quarter of the screen (measured on NT 3.1 at 640x480: 320x240) and HxD's
  * panels did not fit into it.  Windows 95 / NT 4.0 and later give three
@@ -5283,7 +5291,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = edge_style(ex, st, cls, TRUE);
+        st = bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
@@ -5308,7 +5316,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = edge_style(ex, st, cls, FALSE);
+        st = bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
