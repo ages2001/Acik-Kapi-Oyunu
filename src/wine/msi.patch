@@ -12,7 +12,29 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
 
 --- a/action.c
 +++ b/action.c
-@@ -2683,6 +2683,32 @@
+@@ -69,6 +69,12 @@
+     return rc;
+ }
+ 
++/* REX: the values Windows Installer writes: 0 not invoked, 1 done, 2 ended by the user, 3 ended by a failure */
++static INT ended_value( UINT rc )
++{
++    return rc == ERROR_SUCCESS ? 1 : rc == ERROR_FUNCTION_NOT_CALLED ? 0 : rc == ERROR_INSTALL_USEREXIT ? 2 : 3;
++}
++
+ static void ui_actioninfo(MSIPACKAGE *package, const WCHAR *action, BOOL start, INT rc)
+ {
+     MSIRECORD *row;
+@@ -518,7 +524,7 @@
+         return ERROR_INSTALL_USEREXIT;
+     ui_actioninfo(package, action, TRUE, 0);
+     arc = ACTION_CustomAction(package, action);
+-    uirc = !arc;
++    uirc = ended_value(arc);
+ 
+     if (arc == ERROR_FUNCTION_NOT_CALLED && needs_ui_sequence(package))
+     {
+@@ -2683,6 +2689,32 @@
      return ret;
  }
  
@@ -45,7 +67,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  static UINT ITERATE_WriteRegistryValues(MSIRECORD *row, LPVOID param)
  {
      MSIPACKAGE *package = param;
-@@ -2764,6 +2790,7 @@
+@@ -2764,6 +2796,7 @@
              free( new_value );
              new_value = new;
          }
@@ -53,7 +75,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          if (!check_first)
          {
              TRACE( "setting value %s of %s type %lu\n", debugstr_w(deformated), debugstr_w(uikey), type );
-@@ -2809,6 +2836,10 @@
+@@ -2809,6 +2842,10 @@
      if (rc != ERROR_SUCCESS)
          return ERROR_SUCCESS;
  
@@ -64,7 +86,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      rc = MSI_IterateRecords(view, NULL, ITERATE_WriteRegistryValues, package);
      msiobj_release(&view->hdr);
      return rc;
-@@ -2948,7 +2979,9 @@
+@@ -2948,7 +2985,9 @@
  
      deformat_string( package, name, &deformated_name );
  
@@ -75,7 +97,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      else delete_value( comp, hkey_root, deformated_key, deformated_name );
      free( deformated_key );
  
-@@ -5349,12 +5382,31 @@
+@@ -5349,12 +5388,31 @@
      return rc;
  }
  
@@ -107,7 +129,16 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5830,7 +5882,8 @@
+@@ -5449,7 +5507,7 @@
+         rc = ACTION_ProcessExecSequence(package, exec_sequence);
+ 
+         /* Send return value and INSTALLEND. */
+-        ui_actioninfo(package, action, FALSE, !rc);
++        ui_actioninfo(package, action, FALSE, ended_value(rc));
+         uirow = MSI_CreateRecord(3);
+         if (!uirow)
+         {
+@@ -5830,7 +5888,8 @@
  
      if (!service)
      {
@@ -117,7 +148,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6282,12 @@
+@@ -6229,6 +6288,12 @@
          free( name );
          return ERROR_SUCCESS;
      }
@@ -130,7 +161,16 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7974,7 +8033,10 @@
+@@ -7792,7 +7857,7 @@
+             {
+                 ui_actioninfo( package, action, TRUE, 0 );
+                 rc = StandardActions[i].handler( package );
+-                ui_actioninfo( package, action, FALSE, !rc );
++                ui_actioninfo( package, action, FALSE, ended_value(rc));
+ 
+                 if (StandardActions[i].action_rollback && !package->need_rollback)
+                 {
+@@ -7974,7 +8039,10 @@
      if (rc == ERROR_SUCCESS)
          ACTION_PerformEndAction(package, action, -1);
      else if (rc == ERROR_INSTALL_USEREXIT)
@@ -141,7 +181,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8055,16 @@
+@@ -7993,12 +8061,16 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -158,6 +198,44 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      return rc;
  }
+--- a/custom.c
++++ b/custom.c
+@@ -320,11 +320,24 @@
+     return ERROR_SUCCESS;
+ }
+ 
+-static UINT custom_get_thread_return( MSIPACKAGE *package, HANDLE thread )
++static UINT custom_get_thread_return( MSIPACKAGE *package, HANDLE thread, const WCHAR *action )
+ {
+     DWORD rc = 0;
+ 
+-    GetExitCodeThread( thread, &rc );
++    if (!GetExitCodeThread( thread, &rc )) rc = GetLastError();
++    if (rc != ERROR_SUCCESS && rc != ERROR_FUNCTION_NOT_CALLED && rc != ERROR_NO_MORE_ITEMS && rc != ERROR_INSTALL_SUSPEND)
++    {
++        MSIRECORD *record = MSI_CreateRecord( 2 );      /* REX: said in the log, as Windows Installer does */
++
++        if (record)
++        {
++            MSI_RecordSetStringW( record, 0, L"CustomAction [1] returned actual error code [2]" );
++            MSI_RecordSetStringW( record, 1, action );
++            MSI_RecordSetInteger( record, 2, rc );
++            MSI_ProcessMessageVerbatim( package, INSTALLMESSAGE_INFO, record );
++            msiobj_release( &record->hdr );
++        }
++    }
+ 
+     switch (rc)
+     {
+@@ -413,7 +426,7 @@
+         msi_dialog_check_messages( info->handle );
+ 
+         if (!(info->type & msidbCustomActionTypeContinue))
+-            rc = custom_get_thread_return( info->package, info->handle );
++            rc = custom_get_thread_return( info->package, info->handle, info->action );
+ 
+         free_custom_action_data( info );
+     }
 --- a/files.c
 +++ b/files.c
 @@ -148,6 +148,33 @@
