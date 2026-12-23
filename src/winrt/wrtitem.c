@@ -314,7 +314,7 @@ static void pres_fill(WO *f, WO *pr)
 {
     void *s, *u = NULL; DWORD i; WO *it, *v = wo_of(wrt_get_o(f, "Items")); if (wo_is(pr, WUC "MenuFlyoutPresenter")) {
         if ((s = wrt_get_o(f, "MenuFlyoutPresenterStyle")) != NULL) put_xo(pr, "Style", s); xa_get(wo_def(pr), NULL, "Items", &u); if (u) RELEASE(u); it = wo_of(wrt_get_o(pr, "Items")); if (it && wv_n(it)) wv_clear(it);
-        for (i = 0; v && it && i < wv_n(v); i++) { void *x = wv_at(v, i); WO *xw = wo_inner(x); if (xw) { XE *xe = xe_of(xw); wrt_put_o(xw, "*menu", wo_def(f)); if (xe) xe->hot = xe->down = 0; } wv_add(it, &x); }
+        for (i = 0; v && it && i < wv_n(v); i++) { void *x = wv_at(v, i); WO *xw = wo_inner(x); if (xw) { XE *xe = xe_of(xw); wrt_put_o(xw, "*menu", wo_def(f)); if (xe) xe->hot = xe->down = 0; } wv_add(it, &x); } acc_wide(f);
     } else if (wo_is(pr, WUC "FlyoutPresenter")) { if ((s = wrt_get_o(f, "FlyoutPresenterStyle")) != NULL) put_xo(pr, "Style", s); put_xo(pr, "Content", wrt_get_o(f, "Content")); }
 }
 static void fly_close(WO *f) { WO *p = wo_of(wrt_get_o(f, "*pop")); if (p) set_open(p, 0); }

@@ -36,7 +36,7 @@ typedef struct XE {
     float x, y, w, h;                                        /* its place in the parent, without the margin */
     float dw, dh;                                            /* the size it wants, with the margin */
     float uw, uh;                                            /* ... of what is in it, without */
-    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon; int stamp;          /* tpl: what is in it comes from its template */
+    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon, waits; int stamp;          /* tpl: what is in it comes from its template */
     struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
     float z;                                                 /* Viewbox: how much larger */
@@ -119,6 +119,7 @@ TXF *tx_font(const char *face, int h, int w, int it); void tx_family(const char 
 int  sy_font(HS src, char *face); int  sy_is(WCHAR c); int sy_known(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
+int acc_key(XW *w, XE *focus, int vk); void acc_text(WO *o); void acc_show(XE *e); void acc_wide(WO *menu); void xe_click(XE *e);          /* wrtacc.c: keyboard accelerators; xe_click: what a click on it does */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */
 WO *xa_app(void);
 #endif

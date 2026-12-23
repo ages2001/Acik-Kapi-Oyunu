@@ -1106,7 +1106,7 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
     redraw(w);
 }
 static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }
-static void click(XE *e)
+void xe_click(XE *e)
 {
     WO *a, *o = e->o; void *c, *p; BYTE b = 0; int on;
     wo_ref(o);
@@ -1155,7 +1155,7 @@ static int pointer(XW *w, const char *ev, WO *core)
     wo_ref(e->o);
     if (!strcmp(ev, "PointerPressed")) { pressed = e; pk = kind; focus(e); if (e->type == ET_BOX || (e->up && e->up->type == ET_BOX)) xe_changed(e->o, "*caret"); }
     if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; xt_looks(b, 1); redraw(w); }
-    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) click(b); h = 1; }
+    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) xe_click(b); h = 1; }
     if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { if (h || (b && kind == 1)) { BYTE y = 1; wrt_put(a, "Handled", 'b', &y, 1); } h |= xa_route(e, ev, a); wo_rel(a); }
     if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xw_hit(w, f.x, f.y))) {
         const char *g = pk == 3 ? "RightTapped" : "Tapped"; static DWORD last; static XE *lx; if ((a = point_args(w, e, core, pk == 3 ? WUX "Input.RightTappedRoutedEventArgs" : WUX "Input.TappedRoutedEventArgs")) != NULL) { xa_route(e, g, a); wo_rel(a); }
@@ -1219,6 +1219,7 @@ static int key(XW *w, const char *ev, WO *core)
     if (!e) e = w->root;
     if (!e) return 0;
     if (down) g_bykey = 1;
+    if (down && acc_key(w, w->focus, vk)) { redraw(w); return 1; }
     if ((a = xa_args(WUX "Input.KeyRoutedEventArgs", me(e))) == NULL) return 0;
     wrt_put_i(a, "Key", vk); wrt_put_i(a, "OriginalKey", vk); wrt_put(a, "KeyStatus", 'v', st, 12); h = xa_route(e, ev, a); wo_rel(a);
     if (down && vk == VK_ESCAPE && pop_esc(w)) { redraw(w); return 1; }
@@ -1226,7 +1227,7 @@ static int key(XW *w, const char *ev, WO *core)
     if (down && (e->type == ET_ITEM || e->type == ET_ITEMS) && it_key(e, vk)) { redraw(w); return 1; }
     if (down && e->type == ET_BOX && xe_type(e, 0, vk)) { redraw(w); return 1; }
     if (down && vk == VK_TAB) { int seen = 0; XE *n = next_stop(w->root, e, &seen); if (!n) { seen = 1; n = next_stop(w->root, NULL, &seen); } if (n) focus(n); return 1; }
-    if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; xt_looks(e, 1); } else if (e->down) { e->down = 0; xt_looks(e, 1); click(e); } redraw(w); return 1; }
+    if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; xt_looks(e, 1); } else if (e->down) { e->down = 0; xt_looks(e, 1); xe_click(e); } redraw(w); return 1; }
     return 0;
 }
 static int input(CVIEW *v, const char *ev, WO *a) { XW *w = (XW *)v->xw; if (!w) return 0; return !strncmp(ev, "Pointer", 7) ? pointer(w, ev, a) : key(w, ev, a); }

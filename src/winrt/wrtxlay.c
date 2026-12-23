@@ -109,8 +109,8 @@ void xe_changed(WO *o, const char *key)
     if (!e) { for (w = xw_list; w; w = w->next) xw_dirty(w); return; }       /* a brush, a row ...: whoever uses it */
     if (!strcmp(key, "Children") || !strcmp(key, "Content") || !strcmp(key, "Child") || !strcmp(key, "Items") || !strcmp(key, "Header") || !strcmp(key, "ContentTemplate") || !strcmp(key, "Pane")) xe_kids(e);
     if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "OpenPaneLength") || !strcmp(key, "CompactPaneLength"))) split_set(e);
-    if (!strcmp(key, "Style")) { xa_redress(e); if (e->live) xt_apply(e); }
-    if (!strcmp(key, "Template") && e->live) xt_apply(e);
+    if (!strcmp(key, "Style")) { xa_redress(e); if (e->live && !e->waits) xt_apply(e); }
+    if (!strcmp(key, "Template") && e->live && !e->waits) xt_apply(e);
     if (e->tpl && (!strcmp(key, "Header") || !strcmp(key, "HeaderTemplate"))) xt_header(e);
     if (e->live && (!strcmp(key, "UriSource") || (!strcmp(key, "Data") && e->type == ET_ELEMENT))) xt_icon(e);
     if (!strcmp(key, "IsEnabled") || !strcmp(key, "IsChecked") || !strcmp(key, "IsOn")) xt_looks(e, 1);
@@ -397,12 +397,18 @@ static void wants(XE *e, float w, float h)
     default: return;
     }
 }
+static void retake(XE *e)                                    /* what a presenter lost to one that nobody sees any more comes back to it */
+{
+    XE *k = xe_from(wrt_get_o(e->o, "Content")), *u; if (!k || !k->up || k->up == e) return;
+    for (u = k->up; u; u = u->up) if (u->type >= 0 && !xe_seen(u)) { for (u = e->up; u; u = u->up) if (u == k || !xe_seen(u)) return; xe_kids(e); return; }
+}
 int xe_measure(XE *e, float aw, float ah)
 {
     float m[4], iw, ih, x, y; double w = xe_d(e, "Width", 1e300), h = xe_d(e, "Height", 1e300), a = xe_d(e, "MinWidth", 0), b = xe_d(e, "MinHeight", 0), c = xe_d(e, "MaxWidth", 1e300), d = xe_d(e, "MaxHeight", 1e300); int fw = w < 1e29 && num(w), fh = h < 1e29 && num(h);
-    kind(e); if (!e->live) { e->live = 1; xa_dress(e, 1); xt_apply(e); w = xe_d(e, "Width", 1e300); h = xe_d(e, "Height", 1e300); a = xe_d(e, "MinWidth", 0); b = xe_d(e, "MinHeight", 0); c = xe_d(e, "MaxWidth", 1e300); d = xe_d(e, "MaxHeight", 1e300); fw = w < 1e29 && num(w); fh = h < 1e29 && num(h); }
+    kind(e); if (!e->live) { e->live = 1; xa_dress(e, 1); if (e->tab || xe_seen(e)) xt_apply(e); else e->waits = 1; w = xe_d(e, "Width", 1e300); h = xe_d(e, "Height", 1e300); a = xe_d(e, "MinWidth", 0); b = xe_d(e, "MinHeight", 0); c = xe_d(e, "MaxWidth", 1e300); d = xe_d(e, "MaxHeight", 1e300); fw = w < 1e29 && num(w); fh = h < 1e29 && num(h); }
     if (e->tab) { wants(e, aw, ah); return 1; }
-    if (!xe_seen(e)) { e->dw = e->dh = 0; return 0; }
+    if (!xe_seen(e)) { e->dw = e->dh = 0; return 0; } if (e->waits) { e->waits = 0; xt_apply(e); }          /* (what cannot be seen gets its template when it can) */
+    if (e->type == ET_PRESENT && !e->kid && !e->tpl) retake(e);
     thick(e, "Margin", m); iw = fw ? (float)w : aw >= INF ? INF : MAXF(aw - m[0] - m[2], 0); ih = fh ? (float)h : ah >= INF ? INF : MAXF(ah - m[1] - m[3], 0);
     if (num(c) && c < 1e29 && iw > c) iw = (float)c; if (num(d) && d < 1e29 && ih > d) ih = (float)d; if (iw < a) iw = (float)a; if (ih < b) ih = (float)b;
     if (xe_custom(e, 0, iw, ih, &x, &y)) { e->uw = x; e->uh = y; } else wants(e, iw, ih);
@@ -630,7 +636,7 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if ((e->type == ET_BUTTON || e->type == ET_TOGGLE) && !dis) { float bb[4]; int i; for (i = 0; i < 4; i++) bb[i] = wrt_prop(e->o, "BorderThickness") ? b[i] : 2; if (e->down) { under = mix(0x33000000UL, under); fill(dc, &r, under); } else if (e->hot) frame(dc, &r, bb, mix(0x66000000UL, under)); }
     if (!rnd && e->type < ET_TEXT && (b[0] > 0 || b[1] > 0 || b[2] > 0 || b[3] > 0) && colour_of(e, "BorderBrush", &c) && c >> 24) frame(dc, &r, b, mix(c, under));
     switch (e->type) {
-    case ET_TEXT: { SIZE z; float p[4]; thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= g_z; oc = SetTextColor(dc, ink(e, under)); { XE *q; for (q = e; q; q = q->up) if (!xe_b(q, "IsEnabled", 1)) { SetTextColor(dc, mix(0x66000000UL, under)); break; } } SetBkMode(dc, TRANSPARENT); lines(e, dc, e->w * g_z - p[0] - p[2] + (g_z == 1 ? 0.6f : 1.6f), 1, r.left + (int)p[0], r.top + (int)p[1], (int)(e->w * g_z - p[0] - p[2]), &z); SetTextColor(dc, oc); break; }
+    case ET_TEXT: { SIZE z; float p[4]; thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= g_z; oc = SetTextColor(dc, ink(e, under)); { XE *q; for (q = e; q; q = q->up) if (!xe_b(q, "IsEnabled", 1)) { SetTextColor(dc, mix(0x66000000UL, under)); break; } } SetBkMode(dc, TRANSPARENT); lines(e, dc, e->w * g_z - p[0] - p[2] + (g_z == 1 ? 0.6f : 1.6f), 1, r.left + (int)p[0], r.top + (int)p[1] + (e->icon && e->h > e->uh ? (int)((e->h - e->uh) * g_z / 2) : 0), (int)(e->w * g_z - p[0] - p[2]), &z); SetTextColor(dc, oc); break; }
     case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; TXF *of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : RGB(255, 255, 255); fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = font(e, &car); SetBkMode(dc, TRANSPARENT);
         IntersectClipRect(dc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2); oc = SetTextColor(dc, ink(e, under)); if (!n && !e->focus) { HS ph = wrt_get_s(e->o, "PlaceholderText"); UINT L; const WCHAR *q = hs_raw(ph, &L); SetTextColor(dc, RGB(110, 110, 110)); if (L) tx_out(dc, of, r.left + 8, r.top + 5, q, (int)L); } if (t && n) tx_out(dc, of, r.left + 8, r.top + 5, t, n);
         if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(of, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, RGB(0, 0, 0)); } SetTextColor(dc, oc); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }

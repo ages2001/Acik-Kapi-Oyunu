@@ -347,18 +347,18 @@ void xt_apply(XE *e)
 {
     WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL; XTC c; HRESULT hr; XE *k;
     if (!t) { xt_icon(e); return; } if (wrt_get_o(o, "*tdone") == wo_def(t)) return;
-    if (e->type == ET_SPLIT) split_set(e); wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
+    if (wo_is(o, WUC "MenuFlyoutItem")) acc_text(o); if (e->type == ET_SPLIT) split_set(e); wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
     xt_header(e);
-    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
+    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (wo_is(o, WUC "MenuFlyoutItem")) acc_show(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 
 /* ---- what programs call ---------------------------------------------------------------------------------------------------------- */
 static HRESULT WINAPI vs_go(WF *t, void *c, HS s, BYTE tr, BYTE *ok) { XE *e = xe_from(c); (void)t; (void)tr; if (!ok) return E_POINTER; *ok = (BYTE)(e ? xt_goto(e, s) : 0); return S_OK; }
 static HRESULT WINAPI ct_child(WF *t, HS n, void **out) { WO *m = wo_of(wrt_get_o(t->o, "*tnames")); void **p; if (!out) return E_POINTER; *out = NULL; p = m ? (void **)wmap_find(m, &n) : NULL; return p ? QI(*p, wrt_iid(WUX "IDependencyObject"), out) : S_OK; }
-static HRESULT WINAPI ct_apply(WF *t, BYTE *ok) { XE *e = xe_of(t->o); int was; if (!ok) return E_POINTER; *ok = 0; if (!e) return S_OK; was = e->tpl; if (!e->live && e->up) { e->live = 1; xa_dress(e, 1); } xt_apply(e); *ok = (BYTE)(!was && e->tpl); return S_OK; }
+static HRESULT WINAPI ct_apply(WF *t, BYTE *ok) { XE *e = xe_of(t->o); int was; if (!ok) return E_POINTER; *ok = 0; if (!e) return S_OK; was = e->tpl; if (!e->live && e->up) { e->live = 1; xa_dress(e, 1); } e->waits = 0; xt_apply(e); *ok = (BYTE)(!was && e->tpl); return S_OK; }
 static HRESULT WINAPI dt_load(WF *t, void **out) { XTC c; void *r = NULL; HRESULT hr; if (!out) return E_POINTER; *out = NULL; memset(&c, 0, sizeof c); hr = xb_template(t->o, &c, NULL, &r); if (SUCCEEDED(hr) && r) { hr = QI(r, wrt_iid(WUX "IDependencyObject"), out); RELEASE(r); } return hr; }
 static HRESULT WINAPI tr_set(WF *t, BYTE on) { XW *w; wrt_put_i(t->o, "*active", on); for (w = xw_list; w; w = w->next) xt_adapt(w); return S_OK; }
 /* a storyboard a program starts: it is at its end at once */

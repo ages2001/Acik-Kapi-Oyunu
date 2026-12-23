@@ -63,6 +63,7 @@ static HS get(const char *name, const char *map, int say)
     path_of(w, n, map && *map ? map : "Resources", p, 400);
     ok = look(p, 1, &v);
     if (!ok) { for (i = 0; p[i]; i++) if (p[i] == '.') p[i] = '/'; ok = look(p, 1, &v); }          /* ("Button.Content" of a .resw file is Button/Content) */
+    if (!ok && (!map || !*map)) { path_of(w, n, "", p, 400); ok = look(p[0] == '/' ? p + 1 : p, 1, &v); }          /* ("ms-resource:Resources/Name" of a manifest: with its map in front) */
     if (!ok || (v.kind & 255) > 1) { if (say) wrt_once("no such text in resources.pri:", name); return NULL; }
     if ((t = (WCHAR *)wrt_alloc(v.n * 2 + 4)) == NULL) return NULL;
     n = rexp_text(&v, t, (int)v.n + 2); h = hs_new(t, n); wrt_free(t);
