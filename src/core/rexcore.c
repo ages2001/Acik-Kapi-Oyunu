@@ -1747,6 +1747,23 @@ static void tls_off_zero(void)
 static void tls_off_zero(void) { }
 #endif
 
+/* A console program REXCORE started with a hidden console (no_window): the
+ * system hides the first window such a program shows as well, which is not
+ * meant - a Java program run by NetBeans had no window at all on NT 3.1.  A
+ * window of ours is the first one. */
+#define NOWIN_MARK 0x52584E57UL
+static void shown_first(HINSTANCE inst)
+{
+    STARTUPINFOA si; HWND w; DWORD e = GetLastError();
+    memset(&si, 0, sizeof si); si.cb = sizeof si; GetStartupInfoA(&si);
+    if ((si.dwFlags & (STARTF_USESHOWWINDOW | STARTF_USEFILLATTRIBUTE)) == STARTF_USESHOWWINDOW && si.wShowWindow == SW_HIDE && si.dwFillAttribute == NOWIN_MARK) {
+        w = CreateWindowExA(0, "STATIC", "", WS_OVERLAPPEDWINDOW, -300, -300, 20, 20, NULL, NULL, inst, NULL);
+        if (w) { ShowWindow(w, SW_SHOW); DestroyWindow(w); }
+        rexc_trace("started with a hidden console: its windows are shown", "", (DWORD)(ULONG_PTR)w, 0);
+    }
+    SetLastError(e);
+}
+
 #include "rexstart.h"
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
@@ -1775,6 +1792,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         first_init();
         home_init();
         front_self();
+        shown_first(inst);
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
@@ -2606,7 +2624,7 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
-        if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+        if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
         ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
@@ -2886,7 +2904,7 @@ static int rt_name(const char *b)
             const char *c = b + 2; int j, l = 0;
             while (c[l] && c[l] != '.') l++;
             for (j = 0; j < (int)(sizeof f / sizeof f[0]) && !i; j++) i = l > 2 && !rexl_strnicmp(c, f[j], l);
-        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0; }
+        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0 || GetPrivateProfileStringA("from", b, "", v, sizeof v, d) > 0; }
     }
     if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
     return i;
@@ -3428,7 +3446,7 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
                     if (cmd) cmd_head(cmd, cc, sizeof cc);
                     nw = no_window(app ? ca : NULL, cc, &flags);
                 }
-                if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+                if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
                 ea = env_nt31(env, &flags);
                 ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
@@ -3576,7 +3594,7 @@ static HMODULE rt_dll(const char *base)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL) return NULL;
     GetPrivateProfileStringA("file", base, base, fn, sizeof fn, ini);        /* (windowscodecs.dll is WINCODEC.DLL) */
     lstrcpyA(src, own); lstrcatA(src, "ROSRT\\"); lstrcatA(src, file == base ? fn : file);
-    if (GetFileAttributesA(src) == 0xFFFFFFFFUL) return NULL;
+    if (GetFileAttributesA(src) == 0xFFFFFFFFUL && !GetPrivateProfileStringA("from", base, "", key, sizeof key, ini)) return NULL;      /* ([from]: one file for many versions) */
     lstrcatA(own, "RT\\"); k = lstrlenA(own); lstrcatA(own, fn);
     {   /* where the system has an old DLL of that name the runtime's is RX + six letters of it (RXCOMCTL.DLL) */
         char al[MAX_PATH]; int i, n = k + 2;

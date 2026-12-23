@@ -1594,11 +1594,12 @@ REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, 
         if (r > 0 && GetObjectA(bm, sizeof o, &o) && o.bmPlanes * o.bmBitsPixel != 32) for (k = (DWORD)r * (DWORD)bi->bmiHeader.biWidth; k; k--) *p++ &= 0x00FFFFFFUL;
         return r;
     }
-    if (bi && r_GetDIBits && host_cds17() && short17(bi, use, &b)) {
+    /* (NT 3.1 as well: DeSmuME writes sizeof(BITMAPINFO), 44, into the header, got nothing, and its toolbar was black) */
+    if (bi && r_GetDIBits && short17(bi, use, &b)) {
         /* the caller's header keeps its length, and what GDI writes behind
          * the short one goes to its place: behind the long one, the masks in it */
         DWORD sz = bi->bmiHeader.biSize; WORD bpp = bi->bmiHeader.biBitCount;
-        r = r_GetDIBits(dc, bm, s, n, bits, &b.bi, use);
+        r = host_cds17() ? r_GetDIBits(dc, bm, s, n, bits, &b.bi, use) : rex_GetDIBits(dc, bm, s, n, bits, &b.bi, use);
         memcpy(&bi->bmiHeader.biWidth, &b.bi.bmiHeader.biWidth, sizeof(BITMAPINFOHEADER) - sizeof(DWORD));
         if (b.bi.bmiHeader.biCompression == BI_BITFIELDS) memcpy((BYTE *)bi + sizeof(BITMAPINFOHEADER), b.bi.bmiColors, 12);
         else if (r && bpp && bpp <= 8) memcpy((BYTE *)bi + sz, b.bi.bmiColors, (1UL << bpp) * (use == DIB_PAL_COLORS ? sizeof(WORD) : sizeof(RGBQUAD)));

@@ -391,11 +391,17 @@ static DWORD ini_str(const char *sec, const char *key, const char *def, char *ou
     return (DWORD)L;
 }
 
-/* the file of a runtime DLL: its own name, or the 8.3 one ROSRT.INI [file] gives it */
+/* the file of a runtime DLL beside a program: its own name, or the 8.3 one ROSRT.INI [file] gives it */
+static void rosrt_name(const char *rini, const char *name, char *out, DWORD cb)
+{
+    ini_str("file", name, name, out, cb, rini);
+}
+/* ... and in ROSRT\: one file may stand for many versions ([from]: D3DX9_24.DLL to D3DX9_43.DLL, each copied under its own name) */
 static void rosrt_file(const char *rdir, const char *rini, const char *name, char *out)
 {
     char fn[MAX_PATH];
-    ini_str("file", name, name, fn, sizeof fn, rini);
+    ini_str("from", name, "", fn, sizeof fn, rini);
+    if (!fn[0]) rosrt_name(rini, name, fn, sizeof fn);
     rex_path_join(rdir, fn, out, MAX_PATH);
 }
 static void set_ldirs(const char *dstdir, const char *src)
@@ -1107,8 +1113,8 @@ static void store_put(const char *d, const char *cf)     /* not when the drive i
  * too old */
 static int rosrt_use(int n, const char *k, const char *rini, int *old)
 {
-    static struct { char asked, use, old; } q[128]; char need[128]; HMODULE m; int use;
-    if (n < 128 && q[n].asked) { *old = q[n].old; return q[n].use; }
+    static struct { char asked, use, old; } q[192]; char need[128]; HMODULE m; int use;
+    if (n < 192 && q[n].asked) { *old = q[n].old; return q[n].use; }
     ini_str("copy", k, "", need, sizeof need, rini);
     m = GetModuleHandleA(k);
     if (!m) m = rexh_probe_load(k, 1);
@@ -1125,8 +1131,23 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
-    if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
+    if (n < 192) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
     return use;
+}
+/* is a copy of it beside the program, or the program's own? */
+static int rosrt_there(const char *dir, const char *k, const char *rini)
+{
+    char n[3][MAX_PATH], d[MAX_PATH]; int i, j = 2;
+    rex_strlcpy(n[0], k, MAX_PATH); rosrt_name(rini, k, n[1], MAX_PATH);
+    n[2][0] = 'R'; n[2][1] = 'X';
+    for (i = 0; k[i] && k[i] != '.' && i < 6; i++) n[2][j++] = k[i];
+    lstrcpyA(n[2] + j, ".DLL");
+    for (i = 0; i < 3; i++) {
+        if (i == 1 && !rex_stricmp(n[0], n[1])) continue;
+        rex_path_join(dir, n[i], d, MAX_PATH);
+        if (GetFileAttributesA(d) != 0xFFFFFFFF || in_pdir(dir, n[i])) return 1;
+    }
+    return 0;
 }
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
@@ -1134,7 +1155,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
     static char done[32][MAX_PATH]; static int ndone;
     if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
     {
-        static char keys[2048]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[96][16]; int nset = -1; long nk, ik;
+        static char keys[4096]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[160][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
          * (measured: every folder of .NET's assembly cache with native code
          * in it got the whole set, 12 MB) */
@@ -1164,9 +1185,11 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
              * with the names of the others, also of those that come after it (measured
              * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
              * one, because that one's copy RXMSVFW3.DLL was only made after it) */
-            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 160; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; int old, nal = g_nal;
                 as[ik][0] = 0;
+                /* (not wanted, not there: the system is not asked for it - that means loading it, sixty DLLs at each start) */
+                if (nset >= 0 && !rosrt_in(set, nset, k) && (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) && !rosrt_there(dir, k, rini)) continue;
                 if (!rosrt_use((int)ik, k, rini, &old)) continue;
                 rex_strlcpy(dn, k, 16);
                 if (old && lstrlenA(k) < 16) {
@@ -1182,9 +1205,9 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                         rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++;
                     }
                 }
-                rosrt_file(rdir, rini, k, s);
-                if (rex_stricmp(rex_basename(s), k)) {                /* (windowscodecs.dll is WINCODEC.DLL) */
-                    rex_strlcpy(dn, rex_basename(s), 16);
+                rosrt_name(rini, k, s, MAX_PATH);
+                if (rex_stricmp(s, k)) {                              /* (windowscodecs.dll is WINCODEC.DLL) */
+                    rex_strlcpy(dn, s, 16);
                     if (g_nal < 40) { rex_strlcpy(g_al[g_nal][0], k, 40); rex_strlcpy(g_al[g_nal][1], dn, 40); g_nal++; }
                 }
                 rex_path_join(dir, dn, d, MAX_PATH);
@@ -1198,7 +1221,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                     if (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) { g_nal = nal; dn[0] = 0; }
                 }
             }
-            for (ik = 0, k = keys; *k && ik < 96; k += lstrlenA(k) + 1, ik++) {
+            for (ik = 0, k = keys; *k && ik < 160; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH];
                 if (!as[ik][0]) continue;
                 rosrt_file(rdir, rini, k, s);
@@ -2413,7 +2436,8 @@ static int runtime_dll(const char *instdir, const char *name)
     deploy(instdir, rt, "REXSHIM.DLL");
     deploy(instdir, rt, "REXCORE.DLL");
     if (GetVersion() & 0x80000000UL) deploy(instdir, rt, "REXUNI.DLL");
-    rex_path_join(rt, rex_basename(src), d, MAX_PATH);
+    rosrt_name(rini, name, src, sizeof src);
+    rex_path_join(rt, src, d, MAX_PATH);
     if (GetFileAttributesA(d) != 0xFFFFFFFF) r = 0;
     ldr_trace("REXLDR /RT", d, (DWORD)r, 0);
     if (m) { ReleaseMutex(m); CloseHandle(m); }

@@ -106,6 +106,9 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("dmusic.dll", ""), ("dmsynth.dll", ""), ("dmime.dll", ""), ("dmloader.dll", ""), ("dmband.dll", ""), ("dmstyle.dll", ""), ("dmcompos.dll", ""), ("dmscript.dll", ""), ("dswave.dll", ""),
              # Wine's: what DxDiag knows (set-up programs ask it which DirectX there is)
              ("dxdiagn.dll", ""),
+             # Wine's: the helper library of Direct3D 9 (games of 2004 to 2011 bring no copy: "install DirectX"), .X files, the HLSL compiler (VKD3D);
+             # one file for all versions (ROSRT_FROM)
+             ("d3dx9_43.dll", ""), ("d3dcompiler_47.dll", ""), ("d3dxof.dll", ""),
              # the running object table's server (REXSHIM batch 360 starts it)
              ("rxrpcss.dll", ""), ("rxmscor.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
@@ -120,7 +123,8 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll", "rxmscor.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
-                "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll"]
+                "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll",
+                "d3dx9_43.dll", "d3dcompiler_47.dll", "d3dxof.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
@@ -154,9 +158,15 @@ ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
 # pointed at it, REXCORE looks it up when the real name is asked for
 ROSRT_83 = {"windowscodecs.dll": "wincodec.dll", "xaudio2_7.dll": "xaudio27.dll", "xaudio2_8.dll": "xaudio28.dll", "xaudio2_9.dll": "xaudio28.dll", "x3daudio1_7.dll": "x3daud17.dll",
-            "xapofx1_5.dll": "xapofx15.dll", "xactengine3_7.dll": "xacten37.dll"}
+            "xapofx1_5.dll": "xapofx15.dll", "xactengine3_7.dll": "xacten37.dll", "d3dcompiler_47.dll": "d3dcmp47.dll"}
 # the same file under a later name: XAudio 2.9 (Windows 10) has the functions and methods of 2.8
 ROSRT_ALSO = {"xaudio2_9.dll": "xaudio2_8.dll"}
+# one file for many versions, each copied under its own name, which tells the DLL which one it is (src/wine/dxver.h)
+ROSRT_FROM = {"d3dx9_%d.dll" % v: "d3dx9_43.dll" for v in range(24, 43)}
+ROSRT_FROM.update({"d3dcompiler_%d.dll" % v: "d3dcompiler_47.dll" for v in list(range(33, 44)) + [46]})
+ROSRT_83.update({"d3dcompiler_%d.dll" % v: "d3dcmp%d.dll" % v for v in list(range(33, 44)) + [46]})
+ROSRT_SET += [(d, "") for d in ROSRT_FROM]
+ROSRT_DEMAND += list(ROSRT_FROM)
 
 
 def rosrt_ini(folder, full, need_over={}):
@@ -166,6 +176,7 @@ def rosrt_ini(folder, full, need_over={}):
         have |= {f.lower() for f in os.listdir(os.path.join(folder, "..", "gl3"))}
     have |= {d for d, f in ROSRT_83.items() if f in have}
     have |= {d for d, f in ROSRT_ALSO.items() if f in have}
+    have |= {d for d, f in ROSRT_FROM.items() if f in have}
     lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
              "; https://reactos.org - sources at https://github.com/reactos/reactos).",
              "; REXSETUP copies a DLL next to the program when the host has no such DLL,",
@@ -174,6 +185,7 @@ def rosrt_ini(folder, full, need_over={}):
     lines += ["%s=%s" % (d.upper(), need_over.get(d, n)) for d, n in use]
     lines += ["[demand]"] + ["%s=1" % d.upper() for d in ROSRT_DEMAND if full and d in have]
     lines += ["[file]"] + ["%s=%s" % (d.upper(), f.upper()) for d, f in ROSRT_83.items() if full and d in have]
+    lines += ["[from]"] + ["%s=%s" % (d.upper(), ROSRT_83.get(f, f).upper()) for d, f in ROSRT_FROM.items() if full and d in have]
     lines += ["[register]"] + ["%s=%s" % (d.upper(), k) for d, k in ROSRT_REGISTER.items() if full and d in have]
     lines += ["[com]"] + ["%s=%s" % (d.upper(), c) for d, c in ROSRT_COM if full and d in have]
     lines += ["[typelib]"] + ["%s=%s" % (d.upper(), c) for d, c in ROSRT_TYPELIB if full and d in have]

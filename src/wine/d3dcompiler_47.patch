@@ -1,0 +1,127 @@
+RetroExtender's changes to Wine 11.0's D3DCOMPILER_47.DLL (LGPL 2.1 or later), by ages2001.
+Applied by tools/mkwine.sh.
+
+One file for D3DCOMPILER_33.DLL to D3DCOMPILER_47.DLL: which one it is says its name (src/wine/dxver.h).
+--- a/compiler.c
++++ b/compiler.c
+@@ -24,6 +24,7 @@
+ #include "wine/debug.h"
+ 
+ #include "d3dcompiler_private.h"
++#include "dxver.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(d3dcompiler);
+ 
+@@ -333,7 +334,7 @@
+         shader_blob = &dummy_blob;
+ 
+     hr = vkd3d_D3DCompile2VKD3D(data, data_size, filename, macros, include, entry_point, profile, flags, effect_flags,
+-            secondary_flags, secondary_data, secondary_data_size, shader_blob, messages_blob, D3D_COMPILER_VERSION);
++            secondary_flags, secondary_data, secondary_data_size, shader_blob, messages_blob, rex_dx_version(D3D_COMPILER_VERSION));
+     if (SUCCEEDED(hr) && shader_blob == &dummy_blob)
+         ID3D10Blob_Release(dummy_blob);
+     return hr;
+@@ -387,10 +388,8 @@
+     if (comments)
+         FIXME("Ignoring comments %s.\n", debugstr_a(comments));
+ 
+-#if D3D_COMPILER_VERSION >= 46
+-    if (!size)
++    if (rex_dx_version(D3D_COMPILER_VERSION) >= 46 && !size)
+         return E_INVALIDARG;
+-#endif
+ 
+     if (size >= 4 && read_u32(&ptr) == TAG_DXBC)
+         source_type = VKD3D_SHADER_SOURCE_DXBC_TPF;
+--- a/d3dcompiler_47.spec
++++ b/d3dcompiler_47.spec
+@@ -27,3 +27,4 @@
+ @ stdcall D3DStripShader(ptr long long ptr)
+ @ stdcall D3DWriteBlobToFile(ptr wstr long)
+ @ stub DebugSetMute
++@ stdcall vkd3d_D3DCompile2VKD3D(ptr long str ptr ptr str str long long long ptr long ptr ptr long)
+--- a/reflection.c
++++ b/reflection.c
+@@ -21,6 +21,8 @@
+ #include "initguid.h"
+ #include "d3dcompiler_private.h"
+ #include "d3d10.h"
++#include "dxver.h"
++#define DCVER rex_dx_version(D3D_COMPILER_VERSION)
+ 
+ #if !D3D_COMPILER_VERSION
+ #define ID3D11ShaderReflection ID3D10ShaderReflection
+@@ -352,7 +354,7 @@
+ 
+     if (IsEqualGUID(riid, &IID_ID3D11ShaderReflection)
+             || IsEqualGUID(riid, &IID_IUnknown)
+-            || (D3D_COMPILER_VERSION >= 47 && IsEqualGUID(riid, &IID_ID3D12ShaderReflection)))
++            || (DCVER >= 47 && IsEqualGUID(riid, &IID_ID3D12ShaderReflection)))
+     {
+         IUnknown_AddRef(iface);
+         *object = iface;
+@@ -1479,9 +1481,7 @@
+     size_t size = data_size >> 2;
+     uint32_t target_version;
+     const char *ptr = data;
+-#if D3D_COMPILER_VERSION < 47
+     uint32_t shader_type;
+-#endif
+     HRESULT hr;
+ 
+     TRACE("Size %Iu.\n", size);
+@@ -1502,16 +1502,13 @@
+     TRACE("Target: %#x.\n", r->target);
+ 
+     target_version = r->target & D3DCOMPILER_SHADER_TARGET_VERSION_MASK;
+-#if D3D_COMPILER_VERSION < 47
+     shader_type = (r->target & D3DCOMPILER_SHADER_TARGET_SHADERTYPE_MASK)
+             >> D3DCOMPILER_SHADER_TARGET_SHADERTYPE_SHIFT;
+-    if ((target_version >= 0x501 && shader_type != D3DCOMPILER_SHDR_SHADER_TYPE_CS)
+-            || (!D3D_COMPILER_VERSION && shader_type == D3DCOMPILER_SHDR_SHADER_TYPE_CS))
++    if (DCVER < 47 && target_version >= 0x501 && shader_type != D3DCOMPILER_SHDR_SHADER_TYPE_CS)
+     {
+-        WARN("Target version %#x is not supported in d3dcompiler %u.\n", target_version, D3D_COMPILER_VERSION);
++        WARN("Target version %#x is not supported in d3dcompiler %u.\n", target_version, DCVER);
+         return E_INVALIDARG;
+     }
+-#endif
+ 
+     r->flags = read_u32(&ptr);
+     TRACE("Flags: %u.\n", r->flags);
+@@ -2009,7 +2006,7 @@
+     if (!data || data_size < 32)
+     {
+         WARN("Invalid argument supplied.\n");
+-        if (D3D_COMPILER_VERSION >= 43)
++        if (DCVER >= 43)
+             return D3DERR_INVALIDCALL;
+         if (D3D_COMPILER_VERSION)
+             return E_INVALIDARG;
+@@ -2019,22 +2016,18 @@
+     if (temp[6] != data_size)
+     {
+         WARN("Wrong size supplied.\n");
+-        if (D3D_COMPILER_VERSION >= 46)
++        if (DCVER >= 46)
+             return D3DERR_INVALIDCALL;
+-        if (D3D_COMPILER_VERSION == 42)
++        if (DCVER == 42)
+             return E_INVALIDARG;
+         return E_FAIL;
+     }
+ 
+     if (!IsEqualGUID(riid, &IID_ID3D11ShaderReflection)
+-            && (D3D_COMPILER_VERSION < 47 || !IsEqualGUID(riid, &IID_ID3D12ShaderReflection)))
++            && (DCVER < 47 || !IsEqualGUID(riid, &IID_ID3D12ShaderReflection)))
+     {
+         WARN("Wrong riid %s, accept only %s!\n", debugstr_guid(riid), debugstr_guid(&IID_ID3D11ShaderReflection));
+-#if D3D_COMPILER_VERSION >= 46
+-        return E_INVALIDARG;
+-#else
+-        return E_NOINTERFACE;
+-#endif
++        return DCVER >= 46 ? E_INVALIDARG : E_NOINTERFACE;
+     }
+ 
+     object = calloc(1, sizeof(*object));

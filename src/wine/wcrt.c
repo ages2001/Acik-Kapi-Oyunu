@@ -24,3 +24,10 @@ int _fseeki64(FILE *f, long long pos, int whence)
 }
 FILE *__p__iob(void);
 FILE *__acrt_iob_func(unsigned i) { return (FILE *)((char *)__p__iob() + 32 * i); }      /* (a FILE of MSVCRT.DLL's has 32 bytes) */
+
+/* VKD3D (D3DCOMPILER) */
+size_t strnlen(const char *s, size_t n) { size_t i; for (i = 0; i < n && s[i]; i++) ; return i; }
+/* C99's rounding mode and exception flags, for musl's fmaf(): the numbers are those of Microsoft's _RC_... and _SW_... */
+unsigned _controlfp(unsigned, unsigned); unsigned _statusfp(void);
+int fegetround(void) { return (int)(_controlfp(0, 0) & 0x300); }
+int fetestexcept(int m) { return (int)(_statusfp() & (unsigned)m & 0x1F); }

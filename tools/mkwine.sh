@@ -137,22 +137,31 @@ PINC="-DFAR= -DZ_SOLO -I$W/libs/tiff/libtiff -I$W/libs/jpeg -I$W/libs/png -I$W/l
 # what a source that uses it is compiled with (Wine's configure: ZLIB_PE_CFLAGS ...)
 libcf() {
     printf %s "-I$W/libs/$1 -I$W/libs/$1/include "
-    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC -I$W/libs/xslt/libxslt -I$W/libs/xml2/include -DLIBXML_STATIC";; vkd3d) printf %s "-DLIBVKD3D_SOURCE";; mpg123) printf %s "-I$W/libs/mpg123/src/include -I$W/libs/mpg123/src/compat";;
+    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC -I$W/libs/xslt/libxslt -I$W/libs/xml2/include -DLIBXML_STATIC";; vkd3d) printf %s "-include $G/vkd3d.h -DLIBVKD3D_SOURCE -I$W/libs/vkd3d/include/private -I$W/libs/vkd3d/libs/vkd3d-shader";; mpg123) printf %s "-I$W/libs/mpg123/src/include -I$W/libs/mpg123/src/compat";;
         fluidsynth) for d in bindings drivers midi rvoice sfloader synth utils; do printf %s " -I$W/libs/fluidsynth/src/$d"; done;; esac
 }
 mklib() {
-    local L="$W/libs/$1" A="$B/lib_$1.a" s o D
+    local L="$W/libs/$1" A="$B/lib_$1.a" s o x D
     [ ! -s "$A" ] || [ "$G/$1.patch" -nt "$A" ] || return 0
     [ -d "$L" ] || { tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/libs/$1"; }
     if [ -f "$G/$1.patch" ]; then                             # changed here (src/wine/<library>.patch): a copy
         o="$B/$1.src"; [ ! -d "$o" ] || find "$o" -type f -delete
         mkdir -p "$o"; cp -r "$L/." "$o/"; (cd "$o" && patch -s -p1 < "$G/$1.patch"); L="$o"
     fi
-    D="$(sed -n 's/^EXTRADEFS *= *//p' "$L/Makefile.in")"; mkdir -p "$B/$1.lib"
+    D="$(sed -e ':a' -e '/\\$/N; s/\\\n//; ta' "$L/Makefile.in" | sed -n 's/^EXTRADEFS *= *//p')"; mkdir -p "$B/$1.lib"        # (a list may go over several lines)
     case "$1" in fluidsynth|xml2|xslt) D="$D -U__WINESRC__";; esac       # (glib.h wants winsock.h, libxml2 strncpy)
-    for s in $(sed -n '/^SOURCES/,$p' "$L/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.c\b'); do
-        o="$B/$1.lib/$(echo "${s%.c}" | tr / _).o"
-        compile $FL $D $(libcf "$1") -I"$L/src" $WINC -o "$o" "$L/$s"
+    for s in $(sed -n '/^SOURCES/,$p' "$L/Makefile.in" | grep -o '[A-Za-z0-9_/-]*\.y\b'); do      # (parsers: the HLSL compiler of VKD3D; their headers first)
+        bison -Wno-other --defines="$B/$1.lib/$(basename "${s%.y}").tab.h" -o "$B/$1.lib/$(basename "${s%.y}").tab.c" "$L/$s"
+    done
+    for s in $(sed -n '/^SOURCES/,$p' "$L/Makefile.in" | grep -o '[A-Za-z0-9_/-]*\.\(c\|y\|l\)\b'); do
+        case "$s" in libs/vkd3d/*|libs/vkd3d-utils/reflection.c) continue;; esac           # (Direct3D 12 on Vulkan: not here)
+        o="$B/$1.lib/$(echo "${s%.*}" | tr / _)"; x=""; case "$s" in libs/vkd3d-utils/*) x=-DREX_VKD3D_UTILS;; esac
+        case "$s" in
+        *.c) [ "$o.o" -nt "$L/$s" ] || compile $FL $D $x $(libcf "$1") -I"$L/src" $WINC -o "$o.o" "$L/$s";;
+        *.y) compile $FL $D $(libcf "$1") -I"$B/$1.lib" $WINC -o "$o.tab.o" "$B/$1.lib/$(basename "${s%.y}").tab.c";;
+        *.l) flex -o "$B/$1.lib/$(basename "${s%.l}").yy.c" "$L/$s"
+             compile $FL $D $(libcf "$1") -I"$B/$1.lib" $WINC -o "$o.yy.o" "$B/$1.lib/$(basename "${s%.l}").yy.c";;
+        esac
     done
     "$T-ar" rc "$A" "$B/$1.lib"/*.o
 }
@@ -243,6 +252,8 @@ for M in "$@"; do
     xaudio2_*|xactengine*|xapofx*|x3daudio*)                   # (FAudio, libs/faudio: what it wants of Media Foundation at the first use)
               wlib mfuuid; LATE=1; LIBS="$LIBS -lmfuuid"; OWNLIB="";;
     d3dx9_*)  LIBS="-lusp10 $LIBS"; OWNLIB="";;                 # (Wine's GDI32 has Uniscribe's functions)
+    d3dcompiler_*)                                             # (Wine's WINED3D has the compiler, libs/vkd3d, for all of them)
+              mklib vkd3d; XL="$XL $B/lib_vkd3d.a"; CF="$CF $(libcf vkd3d)"; LIBS=""; OWNLIB="$B/lib_vkd3d.a";;
     msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac
