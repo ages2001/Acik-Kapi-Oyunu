@@ -1321,12 +1321,14 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
 void rexsh_font_gone(HGDIOBJ o);                         /* shimapi18.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static int asked17(HGDIOBJ b, COLORREF *c, int drop);
+int rexsh_is_stock(HGDIOBJ o);                            /* shimapi81.c */
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
     typedef BOOL (WINAPI *P)(HGDIOBJ);
     BOOL ok; RX17_DIB *d;
     if (!r_DeleteObject) r_DeleteObject = (P)G17("DeleteObject");
     if (!r_DeleteObject) return FALSE;
+    if (rexsh_is_stock(o)) return TRUE;                       /* nobody deletes a stock object */
     {   /* REX_TRACE_FONT=1: who deletes a font (a program whose texts turn into the System font) */
         static int tr = -1; char v[4]; if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_FONT", v, sizeof v) > 0;
         if (tr && GetObjectType(o) == OBJ_FONT) {

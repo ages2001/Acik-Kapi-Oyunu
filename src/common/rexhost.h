@@ -590,10 +590,11 @@ static int rexh_wndproc(const char *fn)
 }
 /* Stock objects the system answers NULL for: DEFAULT_GUI_FONT (before
  * 95 / NT 4.0), DC_BRUSH / DC_PEN (before 2000) - REXSHIM's GetStockObject,
- * and its SelectObject where the DC objects are missing (shimapi81.c). */
+ * and its SelectObject where the DC objects are missing (shimapi81.c).  A
+ * stock object cannot be deleted: DeleteObject knows REXSHIM's own. */
 static int rexh_stock(const char *fn)
 {
-    if (!rexl_ncmp(fn, "GetStockObject")) return GetStockObject(17) == NULL || GetStockObject(18) == NULL;
+    if (!rexl_ncmp(fn, "GetStockObject") || !rexl_ncmp(fn, "DeleteObject")) return GetStockObject(17) == NULL || GetStockObject(18) == NULL;
     if (!rexl_ncmp(fn, "SelectObject")) return GetStockObject(18) == NULL;
     return 0;
 }
