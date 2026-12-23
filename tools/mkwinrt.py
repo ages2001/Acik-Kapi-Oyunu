@@ -292,6 +292,21 @@ def since(e):                                                # the version of th
     return 0
 
 
+def enums(files, out):
+    """the names of the values of XAML's enumerations: type, WORD number, { name, 4 bytes value } ..."""
+    d = {}
+    for f in files:
+        w = Winmd(f); td = w.t.get(2, []); con = {r[1]: w.b(r[2]) for r in w.t.get(0x0B, [])}
+        for i, r in enumerate(td):
+            ns = w.s(r[2]); n = ns + '.' + w.s(r[1])
+            if not (ns.startswith('Windows.UI.Xaml') or ns == 'Windows.UI.Text') or w.tdor(r[3]) != 'System.Enum': continue
+            a, b = r[4], td[i + 1][4] if i + 1 < len(td) else len(w.t[4]) + 1
+            d[n] = [(w.s(w.t[4][k - 1][1]), con[k << 2][:4]) for k in range(a, b) if (k << 2) in con]
+    b = b'WREN' + struct.pack('<I', len(d))
+    for n in sorted(d): b += n.encode() + b'\0' + struct.pack('<H', len(d[n])) + b''.join(q.encode() + b'\0' + v for q, v in d[n])
+    open(out, 'wb').write(b); print('%s: %d enumerations, %d bytes' % (out, len(d), len(b)))
+
+
 def main():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T = load(sys.argv[1]); out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, 'src', 'winrt', 'wrtmeta.bin')
     X = Tab(T)
@@ -307,6 +322,8 @@ def main():
             if g in T: X.see(('gen', g, (el,)))
         for g in (C + 'IMap`2', C + 'IMapView`2', C + 'IObservableMap`2', C + 'MapChangedEventHandler`2', C + 'IKeyValuePair`2'):
             if g in T: X.see(('gen', g, ('string', el))); X.see(('gen', g, ('System.Guid', el))) if el == 'object' else 0
+    for n in sorted(T):                                      # values of XAML's own types in a box: IReference<Visibility>, IReference<Thickness>
+        if n.startswith('Windows.UI.') and T[n]['kind'] in ('enum', 'struct'): X.see(('gen', F + 'IReference`1', (n,)))
     names = bytearray(b'\0'); at = {}
     def nm(s):
         if s not in at: at[s] = len(names); names.extend(s.encode() + b'\0')
@@ -368,6 +385,7 @@ def main():
     open(out, 'wb').write(head + body)
     print('%s: %d interfaces (%d generic ones with types), %d methods, %d classes, %d types, %d bytes' % (out, len(L), len(X.gen), nm_, len(cls), len(X.tl), len(head) + len(body)))
     print('  ' + ' '.join('%d:%d' % (n, len(b)) for n, b in parts))
+    enums(sorted(glob.glob(os.path.join(sys.argv[1], '*.winmd'))), os.path.join(os.path.dirname(out), 'wrtenum.bin'))
     return T, X, num
 
 

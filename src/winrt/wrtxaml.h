@@ -72,6 +72,7 @@ HRESULT xa_member(void *obj, const char *prop, int put, void **v);              
 void xa_redress(XE *e);                                      /* its Style is another one */
 void *xe_me(XE *e); const char *xa_dpname(WO *d);
 /* ---- wrtxtpl.c ---- */
+const char *xa_full(const char *c);                          /* "Grid": "Windows.UI.Xaml.Controls.Grid"; NULL */
 void xt_bind(XE *at, void *obj, const char *owner, const char *prop, WO *b, WO *tp);        /* {Binding}; at: the element it belongs to */
 void xt_tbind(XE *at, void *obj, const char *owner, const char *prop, const char *sprop, WO *tp);      /* {TemplateBinding} */
 void xt_unbind(XE *e);                                       /* (the element is going) */

@@ -1,3 +1,4 @@
 /* rexwrt.rc - RetroExtender's Windows Runtime: the tables of classes (tools/mkwinrt.py) - by ages2001 */
 WRTMETA RCDATA "wrtmeta.bin"
 XBFNAMES RCDATA "xbfnames.bin"
+XENUMS RCDATA "wrtenum.bin"

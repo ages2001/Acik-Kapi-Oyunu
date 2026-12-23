@@ -151,6 +151,7 @@ int   wmap_put(WO *m, const void *key, const void *val); void *wmap_find(WO *m, 
 enum { PT_EMPTY, PT_U1, PT_I2, PT_U2, PT_I4, PT_U4, PT_I8, PT_U8, PT_F4, PT_F8, PT_CHAR, PT_BOOL, PT_STRING, PT_OBJECT, PT_DATE, PT_SPAN, PT_GUID, PT_POINT, PT_SIZE, PT_RECT, PT_OTHER };        /* Windows.Foundation.PropertyType */
 HRESULT wrt_box(int pt, const void *v, void *out);           /* an IInspectable with that value */
 HRESULT wrt_box_s(HS s, void *out);
+HRESULT wrt_box_t(const WT *t, const MIF *ref, const void *v, void *out); int wrt_unbox_t(void *u, const WT *t, void *v);            /* enumerations and structs; ref: IReference<it>, or NULL */
 int   wrt_unbox(void *insp, int pt, void *v);                /* 1: it was one of that kind, or a number that can be made one; a string: a reference of its own */
 int   wrt_box_items(void *insp, DWORD *n, const BYTE **items);                     /* an array of our own: its items, 0: none */
 HRESULT wrt_box_array(int pt, const void *items, DWORD n, void *out);

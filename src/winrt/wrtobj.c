@@ -439,17 +439,17 @@ int wrt_get(WO *o, const char *key, void *v, int size) { WP *p = wrt_prop(o, key
 
 /* ---- events ------------------------------------------------------------------------------------------------- */
 static LONG g_token;
-static WE *next_of(WO *o, const char *ev, DWORD h, LONGLONG after)       /* the handler that was added next after that one, with a reference */
+static WE *next_of(WO *o, const char *ev, DWORD h, LONGLONG after, LONGLONG upto)       /* the handler that was added next after that one, with a reference */
 {
     WE *e, *b = NULL;
-    for (e = o->e; e; e = e->next) if (e->hash == h && e->id > after && (!b || e->id < b->id) && !strcmp(e->key, ev)) b = e;
+    for (e = o->e; e; e = e->next) if (e->hash == h && e->id > after && e->id <= upto && (!b || e->id < b->id) && !strcmp(e->key, ev)) b = e;
     return b;
 }
 void wrt_fire(WO *o, const char *ev, void *sender, void *args)
 {
-    DWORD h = wrt_hash(ev); LONGLONG at = 0; WE *e; IUnknown *u; HRESULT hr;
+    DWORD h = wrt_hash(ev); LONGLONG at = 0, upto = g_token; WE *e; IUnknown *u; HRESULT hr;          /* (one that is added meanwhile is not told this time) */
     for (;;) {
-        wrt_lock(); e = next_of(o, ev, h, at); u = NULL; if (e) { at = e->id; u = e->h; ADDREF(u); } wrt_unlock();
+        wrt_lock(); e = next_of(o, ev, h, at, upto); u = NULL; if (e) { at = e->id; u = e->h; ADDREF(u); } wrt_unlock();
         if (!u) break;
         hr = ((HRESULT (WINAPI *)(void *, void *, void *))VT(u)[3])(u, sender, args);
         if (FAILED(hr) && wrt_tracing) wrt_log("the handler of %s answered %08lX", ev, hr);
@@ -457,7 +457,7 @@ void wrt_fire(WO *o, const char *ev, void *sender, void *args)
     }
 }
 void wrt_fire_own(WO *o, const char *ev, void *args) { wrt_fire(o, ev, wo_def(o), args); }
-int wrt_has(WO *o, const char *ev) { DWORD h = wrt_hash(ev); int r; wrt_lock(); r = next_of(o, ev, h, 0) != NULL; wrt_unlock(); return r; }
+int wrt_has(WO *o, const char *ev) { DWORD h = wrt_hash(ev); int r; wrt_lock(); r = next_of(o, ev, h, 0, 0x7FFFFFFFL) != NULL; wrt_unlock(); return r; }
 static HRESULT ev_add(WO *o, const WTH *h, IUnknown *u, LONGLONG *token)
 {
     WE *e;

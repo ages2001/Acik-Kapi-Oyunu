@@ -21,7 +21,7 @@
 /* ---- paths: "A.B[2].C", "(Grid.Row)", "(Border.Background).(SolidColorBrush.Color)" ------------------------- */
 typedef struct { char *own, *prop; int index; } SEG;         /* index: -1 none, else prop is NULL */
 typedef struct { int n; SEG s[8]; char *text; } PATH;
-static const char *full(const char *c)                       /* the full name of a class of XAML's that a path names shortly */
+const char *xa_full(const char *c)                       /* the full name of a class of XAML's that a path names shortly */
 {
     static const char *const P[] = { WUC, WUX "Controls.Primitives.", WUX, WUX "Media.", WUX "Shapes.", WUX "Documents.", WUX "Media.Animation.", WUX "Automation." }; char b[260]; int i; const MCL *k; const char *p;
     if (strchr(c, '.')) return c; if ((p = strchr(c, ':')) != NULL) c = p + 1;
@@ -51,7 +51,7 @@ static HRESULT item_at(void *o, int i, void **out)
     if (SUCCEEDED(QI(o, wrt_iid(WUX "Interop.IBindableVector"), &p)) && p) { hr = ((HRESULT (WINAPI *)(void *, int, void **))VT(p)[7])(p, i, out); RELEASE(p); }
     return hr;
 }
-static HRESULT seg_get(void *o, const SEG *s, void **out) { *out = NULL; if (s->index >= 0) return item_at(o, s->index, out); if (s->own) return xa_get(o, full(s->own), s->prop, out); return xa_member(o, s->prop, 0, out); }
+static HRESULT seg_get(void *o, const SEG *s, void **out) { *out = NULL; if (s->index >= 0) return item_at(o, s->index, out); if (s->own) return xa_get(o, xa_full(s->own), s->prop, out); return xa_member(o, s->prop, 0, out); }
 
 /* ---- names --------------------------------------------------------------------------------------------------- */
 static WO *in_map(WO *o, const char *map, HS h) { WO *m = wo_of(wrt_get_o(o, map)); void **p = m ? (void **)wmap_find(m, &h) : NULL; return p ? wo_inner(*p) : NULL; }
@@ -214,7 +214,7 @@ static void change(WO *grp, WO *o, PATH *p, int from, void *v)          /* the p
 {
     void *cur = OBJ(o), *nx = NULL; int i; XV x; HRESULT hr; const char *ow; SEG *s; ADDREF(cur);
     for (i = from; i < p->n - 1; i++) {
-        WO *b, *c; BYTE q[4]; double op; s = &p->s[i]; ow = s->own ? full(s->own) : NULL; if (FAILED(seg_get(cur, s, &nx)) || !nx) { RELEASE(cur); return; }
+        WO *b, *c; BYTE q[4]; double op; s = &p->s[i]; ow = s->own ? xa_full(s->own) : NULL; if (FAILED(seg_get(cur, s, &nx)) || !nx) { RELEASE(cur); return; }
         if ((b = wo_of(nx)) != NULL && b->c && s->prop && !strcmp(NM(b->c->name), WUX "Media.SolidColorBrush") && (c = wo_new(WUX "Media.SolidColorBrush")) != NULL) {          /* a brush may be shared: this one gets its own */
             if (wrt_get(b, "Color", q, 4)) wrt_put(c, "Color", 'v', q, 4); if (wrt_get(b, "Opacity", &op, 8)) wrt_put_d(c, "Opacity", op);
             keep_sv(grp, xa_save(cur, ow, s->prop)); x.k = XK_OBJ; x.v.u = (IUnknown *)wo_def(c); xa_set(cur, ow, s->prop, &x); RELEASE(nx); nx = NULL; wo_out(c, &nx);
@@ -223,7 +223,7 @@ static void change(WO *grp, WO *o, PATH *p, int from, void *v)          /* the p
     }
     s = &p->s[p->n - 1];
     if (s->prop) {
-        ow = s->own ? full(s->own) : NULL; keep_sv(grp, xa_save(cur, ow, s->prop)); x.k = v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)v; hr = xa_set(cur, ow, s->prop, &x);
+        ow = s->own ? xa_full(s->own) : NULL; keep_sv(grp, xa_save(cur, ow, s->prop)); x.k = v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)v; hr = xa_set(cur, ow, s->prop, &x);
         if (FAILED(hr)) { char m[200]; WO *w = wo_inner(cur); wsprintfA(m, "%.80s of %.90s: %08lX", s->prop, w && w->c ? NM(w->c->name) : "", hr); wrt_once("a visual state cannot set", m); }
     }
     RELEASE(cur);

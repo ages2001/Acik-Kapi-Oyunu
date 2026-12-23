@@ -12,6 +12,7 @@
  * the thread that draws them.
  */
 #include <math.h>
+#include <stdlib.h>
 #include "wrtxaml.h"
 #include "../common/rexlegacy.h"
 #define WUX "Windows.UI.Xaml."
@@ -190,6 +191,68 @@ static PICT *picture(XE *e)                                  /* what an Image sh
     r = (PICT *)&wrt_prop(s, "*pic")->v; return r;
 }
 
+/* ---- Path, Polygon, Polyline: lines and Bezier curves -------------------------------------------- */
+typedef struct { int n, cap; float *p; BYTE *t; float x0, y0, x1, y1; } GEO;          /* t: 0 begins a figure, 1 a line, 2 a point of a curve (three of them), + 8 the figure is closed here */
+static void g_add(GEO *g, float x, float y, int t)
+{
+    if (g->n == g->cap) { int c = g->cap * 2 + 64; float *p = (float *)wrt_alloc(c * 8); BYTE *q = (BYTE *)wrt_alloc(c); if (!p || !q) { wrt_free(p); wrt_free(q); return; } if (g->n) { memcpy(p, g->p, g->n * 8); memcpy(q, g->t, g->n); } wrt_free(g->p); wrt_free(g->t); g->p = p; g->t = q; g->cap = c; }
+    if (!g->n) { g->x0 = g->x1 = x; g->y0 = g->y1 = y; } g->x0 = MINF(g->x0, x); g->y0 = MINF(g->y0, y); g->x1 = MAXF(g->x1, x); g->y1 = MAXF(g->y1, y); g->p[2 * g->n] = x; g->p[2 * g->n + 1] = y; g->t[g->n++] = (BYTE)t;
+}
+static void g_arc(GEO *g, double x0, double y0, double rx, double ry, double rot, int large, int sweep, double x, double y)       /* an elliptical arc as curves (SVG 1.1, F.6) */
+{
+    double c = cos(rot), s = sin(rot), dx = (x0 - x) / 2, dy = (y0 - y) / 2, a = c * dx + s * dy, b = -s * dx + c * dy, q, cx, cy, ux, uy, t0, dt, mx, my; int n, i; rx = fabs(rx); ry = fabs(ry);
+    if (rx < 1e-6 || ry < 1e-6) { g_add(g, (float)x, (float)y, 1); return; } q = a * a / (rx * rx) + b * b / (ry * ry); if (q > 1) { q = sqrt(q); rx *= q; ry *= q; }
+    q = (rx * rx * ry * ry - rx * rx * b * b - ry * ry * a * a) / (rx * rx * b * b + ry * ry * a * a + 1e-30); q = q > 0 ? sqrt(q) : 0; if (large == sweep) q = -q; ux = q * rx * b / ry; uy = -q * ry * a / rx; cx = c * ux - s * uy + (x0 + x) / 2; cy = s * ux + c * uy + (y0 + y) / 2;
+    t0 = atan2((b - uy) / ry, (a - ux) / rx); dt = atan2((-b - uy) / ry, (-a - ux) / rx) - t0; if (sweep && dt < 0) dt += 6.283185307179586; else if (!sweep && dt > 0) dt -= 6.283185307179586; n = (int)(fabs(dt) / 1.5707963) + 1; dt /= n; q = 4.0 / 3.0 * tan(dt / 4);
+    for (i = 0; i < n; i++, t0 += dt) { double c0 = cos(t0), s0 = sin(t0), c1 = cos(t0 + dt), s1 = sin(t0 + dt), p[3][2]; int k; p[0][0] = c0 - q * s0; p[0][1] = s0 + q * c0; p[1][0] = c1 + q * s1; p[1][1] = s1 - q * c1; p[2][0] = c1; p[2][1] = s1; for (k = 0; k < 3; k++) { mx = p[k][0] * rx; my = p[k][1] * ry; g_add(g, (float)(c * mx - s * my + cx), (float)(s * mx + c * my + cy), 2); } }
+}
+static void g_text(GEO *g, HS s)                             /* "M 0,0 L 10,5 C ... Z" */
+{
+    UINT n; const WCHAR *p = hs_raw(s, &n), *e; char cmd = 0, was = 0; double v[7], x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0; char num[40]; int k, need, i, rel; if (!p) return; e = p + n;
+    for (;;) {
+        while (p < e && (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r' || *p == '\t')) p++; if (p >= e) break;
+        if ((*p | 32) >= 'a' && (*p | 32) <= 'z') { cmd = (char)*p++; if ((cmd | 32) == 'z') { if (g->n) g->t[g->n - 1] |= 8; x = sx; y = sy; was = cmd; continue; } if ((cmd | 32) == 'f') { while (p < e && *p == ' ') p++; p++; continue; } } else if (!cmd || (cmd | 32) == 'z') break;
+        rel = cmd >= 'a'; switch (cmd | 32) { case 'm': case 'l': case 't': need = 2; break; case 'h': case 'v': need = 1; break; case 'c': need = 6; break; case 's': case 'q': need = 4; break; case 'a': need = 7; break; default: return; }
+        for (k = 0; k < need; k++) { while (p < e && (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r' || *p == '\t')) p++; i = 0; if (p < e && (*p == '-' || *p == '+')) num[i++] = (char)*p++; while (p < e && i < 38 && ((*p >= '0' && *p <= '9') || (*p == '.' && !memchr(num, '.', i)) || ((*p | 32) == 'e' && i) || ((*p == '-' || *p == '+') && i && (num[i - 1] | 32) == 'e'))) { num[i++] = (char)*p++; if ((cmd | 32) == 'a' && (k == 3 || k == 4)) break; } if (!i) return; num[i] = 0; v[k] = atof(num); }
+        switch (cmd | 32) {
+        case 'm': x = v[0] + (rel ? x : 0); y = v[1] + (rel ? y : 0); sx = x; sy = y; g_add(g, (float)x, (float)y, 0); was = cmd; cmd = rel ? 'l' : 'L'; continue;
+        case 'l': x = v[0] + (rel ? x : 0); y = v[1] + (rel ? y : 0); g_add(g, (float)x, (float)y, 1); break;
+        case 'h': x = v[0] + (rel ? x : 0); g_add(g, (float)x, (float)y, 1); break; case 'v': y = v[0] + (rel ? y : 0); g_add(g, (float)x, (float)y, 1); break;
+        case 'c': case 's': { double a, b; if ((cmd | 32) == 's') { v[5] = v[3]; v[4] = v[2]; v[3] = v[1]; v[2] = v[0]; a = (was | 32) == 'c' || (was | 32) == 's' ? 2 * x - cx : x; b = (was | 32) == 'c' || (was | 32) == 's' ? 2 * y - cy : y; } else { a = v[0] + (rel ? x : 0); b = v[1] + (rel ? y : 0); } if (rel) for (k = 2; k < 6; k += 2) { v[k] += x; v[k + 1] += y; } g_add(g, (float)a, (float)b, 2); g_add(g, (float)v[2], (float)v[3], 2); g_add(g, (float)v[4], (float)v[5], 2); cx = v[2]; cy = v[3]; x = v[4]; y = v[5]; break; }
+        case 'q': case 't': { double a, b; if ((cmd | 32) == 't') { a = (was | 32) == 'q' || (was | 32) == 't' ? 2 * x - cx : x; b = (was | 32) == 'q' || (was | 32) == 't' ? 2 * y - cy : y; v[2] = v[0]; v[3] = v[1]; } else { a = v[0] + (rel ? x : 0); b = v[1] + (rel ? y : 0); } if (rel) { v[2] += x; v[3] += y; } g_add(g, (float)(x + (a - x) * 2 / 3), (float)(y + (b - y) * 2 / 3), 2); g_add(g, (float)(v[2] + (a - v[2]) * 2 / 3), (float)(v[3] + (b - v[3]) * 2 / 3), 2); g_add(g, (float)v[2], (float)v[3], 2); cx = a; cy = b; x = v[2]; y = v[3]; break; }
+        default: if (rel) { v[5] += x; v[6] += y; } g_arc(g, x, y, v[0], v[1], v[2] * 0.017453292519943295, v[3] != 0, v[4] != 0, v[5], v[6]); x = v[5]; y = v[6]; break;
+        }
+        was = cmd;
+    }
+}
+static void g_pts(GEO *g, WO *v, int t) { DWORD i; if (v) for (i = 0; i < wv_n(v); i++) { FPOINT *q = (FPOINT *)(wv_of(v)->b + i * wv_of(v)->z); g_add(g, q->x, q->y, t < 0 ? i > 0 : t); } }
+static void g_of(GEO *g, WO *d, int depth)                   /* a Geometry object */
+{
+    HS s; WO *v, *f, *w, *q; DWORD i, k; FPOINT p; float r[4]; if (!d || depth > 6) return;
+    if ((s = wrt_get_s(d, "*path")) != NULL) { g_text(g, s); return; }
+    if ((v = wo_of(wrt_get_o(d, "Children"))) != NULL) { for (i = 0; i < wv_n(v); i++) g_of(g, wo_inner(wv_at(v, i)), depth + 1); return; }
+    if (wo_is(d, WUX "Media.RectangleGeometry")) { if (wrt_get(d, "Rect", r, 16)) { g_add(g, r[0], r[1], 0); g_add(g, r[0] + r[2], r[1], 1); g_add(g, r[0] + r[2], r[1] + r[3], 1); g_add(g, r[0], r[1] + r[3], 9); } return; }
+    if (wo_is(d, WUX "Media.EllipseGeometry")) { double rx = wrt_get_d(d, "RadiusX", 0), ry = wrt_get_d(d, "RadiusY", 0); p.x = p.y = 0; wrt_get(d, "Center", &p, 8); g_add(g, (float)(p.x - rx), p.y, 0); g_arc(g, p.x - rx, p.y, rx, ry, 0, 0, 1, p.x + rx, p.y); g_arc(g, p.x + rx, p.y, rx, ry, 0, 0, 1, p.x - rx, p.y); if (g->n) g->t[g->n - 1] |= 8; return; }
+    if (wo_is(d, WUX "Media.LineGeometry")) { p.x = p.y = 0; wrt_get(d, "StartPoint", &p, 8); g_add(g, p.x, p.y, 0); p.x = p.y = 0; wrt_get(d, "EndPoint", &p, 8); g_add(g, p.x, p.y, 1); return; }
+    if ((v = wo_of(wrt_get_o(d, "Figures"))) != NULL) for (i = 0; i < wv_n(v); i++) if ((f = wo_inner(wv_at(v, i))) != NULL) {
+        p.x = p.y = 0; wrt_get(f, "StartPoint", &p, 8); g_add(g, p.x, p.y, 0);
+        if ((w = wo_of(wrt_get_o(f, "Segments"))) != NULL) for (k = 0; k < wv_n(w); k++) if ((q = wo_inner(wv_at(w, k))) != NULL) {
+            FPOINT last; last.x = g->p[2 * g->n - 2]; last.y = g->p[2 * g->n - 1]; p.x = p.y = 0;
+            if (wrt_get(q, "Point3", &p, 8)) { FPOINT a; memset(&a, 0, 8); wrt_get(q, "Point1", &a, 8); g_add(g, a.x, a.y, 2); memset(&a, 0, 8); wrt_get(q, "Point2", &a, 8); g_add(g, a.x, a.y, 2); g_add(g, p.x, p.y, 2); }
+            else if (wo_is(q, WUX "Media.ArcSegment")) { FSIZE z; z.w = z.h = 0; wrt_get(q, "Size", &z, 8); wrt_get(q, "Point", &p, 8); g_arc(g, last.x, last.y, z.w, z.h, wrt_get_d(q, "RotationAngle", 0) * 0.017453292519943295, wrt_get_i(q, "IsLargeArc", 0), wrt_get_i(q, "SweepDirection", 0), p.x, p.y); }
+            else if (wo_is(q, WUX "Media.PolyBezierSegment")) g_pts(g, wo_of(wrt_get_o(q, "Points")), 2); else if (wrt_get_o(q, "Points")) g_pts(g, wo_of(wrt_get_o(q, "Points")), 1); else if (wrt_get(q, "Point", &p, 8)) g_add(g, p.x, p.y, 1);
+        }
+        if (wrt_get_i(f, "IsClosed", 0) && g->n) g->t[g->n - 1] |= 8;
+    }
+}
+static void g_free(GEO *g) { wrt_free(g->p); wrt_free(g->t); memset(g, 0, sizeof *g); }
+static void g_shape(XE *e, GEO *g) { memset(g, 0, sizeof *g); if (wo_is(e->o, WUX "Shapes.Path")) g_of(g, wo_inner(wrt_get_o(e->o, "Data")), 0); else { g_pts(g, wo_of(wrt_get_o(e->o, "Points")), -1); if (g->n && wo_is(e->o, WUX "Shapes.Polygon")) g->t[g->n - 1] |= 8; } }
+static void g_scale(XE *e, const GEO *g, float w, float h, float *sx, float *sy, float *ox, float *oy)       /* Stretch: 0 as it is, 1 to fill, 2 as large as fits, 3 so that all is covered */
+{
+    int how = xe_i(e, "Stretch", 0); float gw = g->x1 - g->x0, gh = g->y1 - g->y0; *sx = *sy = 1; *ox = *oy = 0; if (!how || !g->n) return;
+    *sx = gw > 0 && w < INF ? w / gw : 0; *sy = gh > 0 && h < INF ? h / gh : 0; if (!*sx) *sx = *sy ? *sy : 1; if (!*sy) *sy = *sx; if (how == 2) *sx = *sy = MINF(*sx, *sy); else if (how == 3) *sx = *sy = MAXF(*sx, *sy); *ox = -g->x0 * *sx; *oy = -g->y0 * *sy;
+}
+
 /* ---- how much room ------------------------------------------------------------------------------ */
 typedef struct { float v, min, max, size; int type; } TRK;   /* a row or a column: type 0 by its content, 1 pixels, 2 its share of the rest */
 typedef struct { int nr, nc; TRK *r, *c; } GRD;
@@ -268,6 +331,7 @@ static void wants(XE *e, float w, float h)
     case ET_TEXT: dc = GetDC(NULL); lines(e, dc, w, 0, 0, 0, 0, &z); ReleaseDC(NULL, dc); thick(e, "Padding", p); e->uw = (float)z.cx + p[0] + p[2]; e->uh = (float)z.cy + p[1] + p[3]; return;
     case ET_BOX: font(e, &i); e->uw = 64; e->uh = (float)i + 12; return;
     case ET_IMAGE: { PICT *q = picture(e); float s = 1; int how = xe_i(e, "Stretch", 2); if (!q || !q->b) return; e->uw = (float)q->w; e->uh = (float)q->h; if (how == 0) return; if (w < INF && h < INF) s = how == 3 ? MAXF(w / q->w, h / q->h) : MINF(w / q->w, h / q->h); else if (w < INF) s = w / q->w; else if (h < INF) s = h / q->h; if (how == 1 && w < INF && h < INF) { e->uw = w; e->uh = h; } else { e->uw = q->w * s; e->uh = q->h * s; } return; }
+    case ET_POLY: { GEO g; float sx, sy, ox, oy, t2 = (float)xe_d(e, "StrokeThickness", 1); if (!wrt_get_o(e->o, "Stroke")) t2 = 0; g_shape(e, &g); if (g.n) { g_scale(e, &g, w - t2, h - t2, &sx, &sy, &ox, &oy); if (xe_i(e, "Stretch", 0)) { e->uw = (g.x1 - g.x0) * sx + t2; e->uh = (g.y1 - g.y0) * sy + t2; } else { e->uw = MAXF(g.x1, 0) + t2 / 2; e->uh = MAXF(g.y1, 0) + t2 / 2; } } g_free(&g); return; }
     case ET_LINE: e->uw = (float)MAXF(xe_d(e, "X1", 0), xe_d(e, "X2", 0)); e->uh = (float)MAXF(xe_d(e, "Y1", 0), xe_d(e, "Y2", 0)); return;
     case ET_PROGRESS: e->uh = 6; return;
     case ET_SLIDER: e->uh = 32; e->uw = 60; return;
@@ -341,14 +405,23 @@ void xe_sized(XE *e, float ow, float oh)
     WO *a; FSIZE s; void *me = e->o->outer ? (void *)e->o->outer : wo_def(e->o); if (!wrt_has(e->o, "SizeChanged") || (a = xa_args(WUX "SizeChangedEventArgs", me)) == NULL) return;
     s.w = ow; s.h = oh; wrt_put(a, "PreviousSize", 'v', &s, 8); s.w = e->w; s.h = e->h; wrt_put(a, "NewSize", 'v', &s, 8); wrt_fire(e->o, "SizeChanged", me, wo_def(a)); wo_rel(a);
 }
+static int colour_of(XE *e, const char *k, DWORD *c);
 static int draws(XE *e) { return (e->type >= ET_BUTTON && !e->tpl) || wrt_get_o(e->o, "Background") || wrt_get_o(e->o, "BorderBrush"); }
 static int above(XE *e, XE *panel, int *seen) { XE *k; if (!xe_seen(e)) return 0; if (*seen && e != panel && draws(e) && e->w > 0 && e->h > 0) return 1; if (e == panel) *seen = 1; for (k = e->kid; k; k = k->next) if (above(k, panel, seen)) return 1; return 0; }
 static void covers(XW *w, XE *e) { XE *k; int seen = 0; if (e->swap) e->swap = (BYTE)(above(w->root, e, &seen) ? 2 : 1); for (k = e->kid; k; k = k->next) covers(w, k); }
+static void dump(XE *e, int depth)                           /* REX_XTREE=1: the tree of elements after each layout, into the trace */
+{
+    XE *k; char b[300], t[60]; int i; DWORD c = 0; HS s; HS cn = NULL; for (i = 0; i < depth * 2 && i < 80; i++) b[i] = ' '; b[i] = 0; if (e->o->outer) { ((HRESULT (WINAPI *)(void *, HS *))VT(e->o->outer)[4])(e->o->outer, &cn); hs_to_a(cn, t, sizeof t); hs_del(cn); } else { const char *n = e->o->c ? NM(e->o->c->name) : "?", *p; for (p = n; *p; p++) if (*p == '.') n = p + 1; wrt_ncpy(t, n, sizeof t); }
+    lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T");
+    if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); } wrt_log("T|%s", b);
+    if (xe_seen(e)) for (k = e->kid; k; k = k->next) dump(k, depth + 1);
+}
 void xw_layout(XW *w)
 {
     WO *a; if (!w->root) { w->dirty = 0; return; }
     xt_adapt(w); xt_sync(w->root, NULL);
     EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); xe_arrange(w->root, 0, 0, w->w, w->h); covers(w, w->root); LeaveCriticalSection(&w->cs);
+    { static int tree = -1; char q[8]; if (tree < 0) tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); } }
     told(w->root); (void)a;
     if (w->root) wrt_fire(w->root->o, "LayoutUpdated", NULL, NULL);
 }
@@ -394,6 +467,19 @@ static void shape(HDC dc, XE *e, const RECT *r, COLORREF under)
     else { int rx = (int)xe_d(e, "RadiusX", 0) * 2, ry = (int)xe_d(e, "RadiusY", 0) * 2; if (rx > 0 && ry > 0) RoundRect(dc, r->left, r->top, r->right + !p, r->bottom + !p, rx, ry); else Rectangle(dc, r->left, r->top, r->right + !p, r->bottom + !p); }
     SelectObject(dc, ob); SelectObject(dc, op); if (b) DeleteObject(b); if (p) DeleteObject(p);
 }
+static void poly(HDC dc, XE *e, float x, float y, COLORREF under)
+{
+    GEO g; float sx, sy, ox, oy, t = (float)xe_d(e, "StrokeThickness", 1); DWORD c; HBRUSH b = NULL, ob; HPEN p = NULL, op; int i, open = 0; POINT q[3]; g_shape(e, &g); if (!g.n) return;
+    if (colour_of(e, "Stroke", &c) && c >> 24 && t > 0) p = CreatePen(PS_SOLID, (int)(t + 0.5) > 1 ? (int)(t + 0.5) : 1, mix(c, under)); else t = 0; if (colour_of(e, "Fill", &c) && c >> 24) b = CreateSolidBrush(mix(c, under)); if (!b && !p) { g_free(&g); return; }
+    g_scale(e, &g, e->w - t, e->h - t, &sx, &sy, &ox, &oy); if (xe_i(e, "Stretch", 0)) { ox += t / 2; oy += t / 2; } ox += x; oy += y;
+#define GX(i) ((int)floor(g.p[2 * (i)] * sx + ox + 0.5f))
+#define GY(i) ((int)floor(g.p[2 * (i) + 1] * sy + oy + 0.5f))
+    BeginPath(dc);
+    for (i = 0; i < g.n; i++) { int k = g.t[i] & 7; if (k == 0) { MoveToEx(dc, GX(i), GY(i), NULL); open = 1; } else if (k == 1) LineTo(dc, GX(i), GY(i)); else if (i + 2 < g.n) { int m; for (m = 0; m < 3; m++) { q[m].x = GX(i + m); q[m].y = GY(i + m); } PolyBezierTo(dc, q, 3); i += 2; } if (g.t[i] & 8) CloseFigure(dc); }
+    (void)open; EndPath(dc); ob = SelectObject(dc, b ? b : GetStockObject(NULL_BRUSH)); op = SelectObject(dc, p ? p : GetStockObject(NULL_PEN)); SetPolyFillMode(dc, ALTERNATE);
+    if (b && p) StrokeAndFillPath(dc); else if (b) FillPath(dc); else StrokePath(dc);
+    SelectObject(dc, ob); SelectObject(dc, op); if (b) DeleteObject(b); if (p) DeleteObject(p); g_free(&g);
+}
 static void image(HDC dc, XE *e, const RECT *r, COLORREF under)
 {
     PICT *p = picture(e); BITMAPINFOHEADER h; int w = r->right - r->left, k = r->bottom - r->top, x, y; DWORD *o; if (!p || !p->b || w <= 0 || k <= 0 || w > 8000 || k > 8000 || (o = (DWORD *)wrt_alloc((DWORD)w * k * 4)) == NULL) return;
@@ -424,7 +510,7 @@ static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
         if (e->type == ET_RADIO) Ellipse(dc, q.left, q.top, q.right, q.bottom); else Rectangle(dc, q.left, q.top, q.right, q.bottom); SelectObject(dc, opn); DeleteObject(pn); if (on) { if (e->type == ET_RADIO) { SelectObject(dc, GetStockObject(BLACK_BRUSH)); Ellipse(dc, q.left + 5, q.top + 5, q.right - 5, q.bottom - 5); } else { pn = CreatePen(PS_SOLID, 2, RGB(255, 255, 255)); opn = SelectObject(dc, pn); MoveToEx(dc, q.left + 4, q.top + 10, NULL); LineTo(dc, q.left + 8, q.top + 14); LineTo(dc, q.left + 16, q.top + 5); SelectObject(dc, opn); DeleteObject(pn); } } SelectObject(dc, obr); DeleteObject(br); break; }
     case ET_IMAGE: image(dc, e, &r, under); break;
     case ET_RECT: case ET_ELLIPSE: case ET_LINE: shape(dc, e, &r, under); break;
-    case ET_POLY: wrt_once("a shape that is not drawn:", NM(e->o->c->name)); break;
+    case ET_POLY: poly(dc, e, ox, oy, under); break;
     case ET_PROGRESS: { double v = xe_d(e, "Value", 0), lo = xe_d(e, "Minimum", 0), hi = xe_d(e, "Maximum", 100); RECT q = r; fill(dc, &r, mix(0x33000000UL, under)); if (hi > lo) { q.right = q.left + (int)((r.right - r.left) * (v - lo) / (hi - lo)); fill(dc, &q, RGB(0, 120, 215)); } break; }
     case ET_SLIDER: { double v = xe_d(e, "Value", 0), lo = xe_d(e, "Minimum", 0), hi = xe_d(e, "Maximum", 100); RECT q = r; int at = hi > lo ? (int)((r.right - r.left - 8) * (v - lo) / (hi - lo)) : 0; q.top = (r.top + r.bottom) / 2 - 1; q.bottom = q.top + 2; fill(dc, &q, RGB(150, 150, 150)); q.right = q.left + at; fill(dc, &q, RGB(0, 120, 215)); q.left = r.left + at; q.right = q.left + 8; q.top -= 11; q.bottom += 11; fill(dc, &q, RGB(0, 120, 215)); break; }
     case ET_WEB: wrt_once("not there:", "a web page inside the program (WebView)"); break;
@@ -485,3 +571,16 @@ int xe_type(XE *e, int ch, int vk)
     if ((a = xa_args(k[0] == 'P' ? WUX "RoutedEventArgs" : WUC "TextChangedEventArgs", me)) != NULL) { wrt_fire(e->o, k[0] == 'P' ? "PasswordChanged" : "TextChanged", me, wo_def(a)); wo_rel(a); }
     return 1;
 }
+
+/* ---- ScrollViewer: where it stands, by the program -------------------------------------------------------------- */
+static void sv_told(XE *e, int mid) { WO *a; void *me = xe_me(e); wrt_put_d(e->o, "HorizontalOffset", e->sx); wrt_put_d(e->o, "VerticalOffset", e->sy); if (wrt_has(e->o, "ViewChanged") && (a = xa_args(WUC "ScrollViewerViewChangedEventArgs", me)) != NULL) { BYTE y = (BYTE)mid; wrt_put(a, "IsIntermediate", 'b', &y, 1); wrt_fire(e->o, "ViewChanged", me, wo_def(a)); wo_rel(a); } }
+static int sv_to(XE *e, double x, double y) { XW *w = xe_win(e); float a, b; if (w && w->dirty) xw_layout(w); a = MINF(MAXF((float)x, 0), e->mx); b = MINF(MAXF((float)y, 0), e->my); if (a == e->sx && b == e->sy) return 0; e->sx = a; e->sy = b; sv_told(e, 0); if (w) InvalidateRect(w->v->h, NULL, FALSE); return 1; }
+static HRESULT WINAPI sv_change(WF *t, void *h, void *v, void *z, BYTE *ok) { XE *e = xe_of(t->o); double x, y; if (!ok) return E_POINTER; *ok = 0; (void)z; if (!e) return S_OK; x = e->sx; y = e->sy; if (h) wrt_unbox(h, PT_F8, &x); if (v) wrt_unbox(v, PT_F8, &y); *ok = (BYTE)sv_to(e, x, y); return S_OK; }
+static HRESULT WINAPI sv_change2(WF *t, void *h, void *v, void *z, BYTE no, BYTE *ok) { (void)no; return sv_change(t, h, v, z, ok); }
+static HRESULT WINAPI sv_x(WF *t, double d) { XE *e = xe_of(t->o); if (e) sv_to(e, d, e->sy); return S_OK; }
+static HRESULT WINAPI sv_y(WF *t, double d) { XE *e = xe_of(t->o); if (e) sv_to(e, e->sx, d); return S_OK; }
+#define SVG(n, x) static HRESULT WINAPI n(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? (x) : 0; return S_OK; }
+SVG(sv_ex, e->mx + e->w) SVG(sv_ey, e->my + e->h) SVG(sv_vw, e->w) SVG(sv_vh, e->h) SVG(sv_sw, e->mx) SVG(sv_sh, e->my) SVG(sv_hx, e->sx) SVG(sv_vy, e->sy)
+static const WM M_SV2[] = { { "ChangeView#14", (void *)sv_change }, { "ChangeView#15", (void *)sv_change2 }, { NULL, NULL } };
+static const WM M_SV[] = { { "ScrollToHorizontalOffset", (void *)sv_x }, { "ScrollToVerticalOffset", (void *)sv_y }, { "get_ExtentWidth", (void *)sv_ex }, { "get_ExtentHeight", (void *)sv_ey }, { "get_ViewportWidth", (void *)sv_vw }, { "get_ViewportHeight", (void *)sv_vh }, { "get_ScrollableWidth", (void *)sv_sw }, { "get_ScrollableHeight", (void *)sv_sh }, { "get_HorizontalOffset", (void *)sv_hx }, { "get_VerticalOffset", (void *)sv_vy }, { NULL, NULL } };
+const WI wrt_i_xlay[] = { { WUC "IScrollViewer", M_SV, 0 }, { WUC "IScrollViewer2", M_SV2, 0 }, { NULL, NULL, 0 } };

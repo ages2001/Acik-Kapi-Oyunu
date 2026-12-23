@@ -303,7 +303,7 @@ static const struct { const char *n, *ref; BYTE code, size; } PV[] = {
     { "Single", "Single", 'f', 4 }, { "Double", "Double", 'd', 8 }, { "Char16", "Char16", 'h', 2 }, { "Boolean", "Boolean", 'b', 1 }, { "String", "String", 's', 4 }, { "Inspectable", NULL, 'o', 4 },
     { "DateTime", "Windows.Foundation.DateTime", 'v', 8 }, { "TimeSpan", "Windows.Foundation.TimeSpan", 'v', 8 }, { "Guid", "Guid", 'g', 16 }, { "Point", "Windows.Foundation.Point", 'v', 8 }, { "Size", "Windows.Foundation.Size", 'v', 8 }, { "Rect", "Windows.Foundation.Rect", 'v', 16 } };
 #define NPV (int)(sizeof PV / sizeof PV[0])
-typedef struct { int pt; DWORD n; WT t; union { BYTE b[16]; int i; LONGLONG l; float f; double d; HS s; BYTE *a; } v; } BOX;        /* pt | 1024: an array of n */
+typedef struct { int pt; DWORD n; WT t; union { BYTE b[32]; int i; LONGLONG l; float f; double d; HS s; BYTE *a; } v; } BOX;        /* pt | 1024: an array of n */
 static void bfin(WO *o) { BOX *b = (BOX *)o->d; DWORD i; if (!b) return; if (b->pt & 1024) { for (i = 0; i < b->n; i++) leave(&b->t, b->v.a + i * b->t.size); wrt_free(b->v.a); } else if (b->pt) leave(&b->t, b->v.b); wrt_free(b); }
 static HRESULT box(int pt, const void *v, DWORD n, void *out)
 {
@@ -318,6 +318,13 @@ static HRESULT box(int pt, const void *v, DWORD n, void *out)
     else if (k) take(&b->t, b->v.b, v);
     return wo_out(o, out);
 }
+HRESULT wrt_box_t(const WT *t, const MIF *ref, const void *v, void *out)             /* an enumeration or a struct (up to 32 bytes) as IPropertyValue ("other type") and IReference<it> */
+{
+    WO *o; BOX *b; if (t->size > 32) return E_NOTIMPL; if ((o = wo_make(NULL, wm_iface("Windows.Foundation.IPropertyValue"))) == NULL) return E_OUTOFMEMORY; if (ref) o->xi[o->nxi++] = ref;
+    if ((b = (BOX *)wrt_alloc(sizeof *b)) == NULL) { wo_rel(o); return E_OUTOFMEMORY; } b->pt = PT_OTHER; b->t = *t; memcpy(b->v.b, v, t->size); o->d = b; o->fin = bfin; return wo_out(o, out);
+}
+int wrt_unbox_t(void *u, const WT *t, void *v)               /* 1: it was one of that type */
+{ WO *o = wo_of(u); BOX *b; if (!o || o->fin != bfin || (b = (BOX *)o->d)->pt != PT_OTHER || b->t.type != t->type || b->t.size != t->size) return 0; memcpy(v, b->v.b, t->size); return 1; }
 HRESULT wrt_box(int pt, const void *v, void *out) { return box(pt, v, 0, out); }
 int wrt_box_items(void *u, DWORD *n, const BYTE **items) { WO *o = wo_of(u); BOX *b; if (!o || o->fin != bfin || !((b = (BOX *)o->d)->pt & 1024)) return 0; *n = b->n; *items = b->v.a; return 1; }
 HRESULT wrt_box_array(int pt, const void *items, DWORD n, void *out) { return box(pt | 1024, items, n, out); }
@@ -326,7 +333,7 @@ static int number(const BOX *b, int pt, void *v)             /* one number as an
 {
     double d; int neg = 0;
     switch (b->pt) { case PT_U1: d = b->v.b[0]; break; case PT_I2: d = *(short *)b->v.b; break; case PT_U2: d = *(WORD *)b->v.b; break; case PT_I4: d = b->v.i; break; case PT_U4: d = (DWORD)b->v.i; break; case PT_I8: d = (double)b->v.l; break;
-    case PT_U8: d = (double)(LONGLONG)(b->v.l & 0x7FFFFFFFFFFFFFFFI64) + (b->v.l < 0 ? 9223372036854775808.0 : 0); break; case PT_F4: d = b->v.f; break; case PT_F8: d = b->v.d; break; default: return 0; }
+    case PT_U8: d = (double)(LONGLONG)(b->v.l & 0x7FFFFFFFFFFFFFFFI64) + (b->v.l < 0 ? 9223372036854775808.0 : 0); break; case PT_F4: d = b->v.f; break; case PT_F8: d = b->v.d; break; case PT_OTHER: if (b->t.code != 'e') return 0; d = b->v.i; break; default: return 0; }
     neg = d < 0;
     switch (pt) {
     case PT_U1: if (neg || d > 255) return -1; *(BYTE *)v = (BYTE)d; return 1; case PT_I2: if (d < -32768.0 || d > 32767) return -1; *(short *)v = (short)d; return 1; case PT_U2: if (neg || d > 65535) return -1; *(WORD *)v = (WORD)d; return 1;
@@ -356,8 +363,8 @@ RAW(p_get)                                                   /* GetInt32, GetStr
 }
 RAW(r_get)                                                   /* IReference::get_Value, IReferenceArray::get_Value */
 {
-    BOX *b = (BOX *)SELF->d; WP *v; (void)h;
-    if (SELF->fin != bfin) { if ((v = wrt_prop(SELF, "Value")) == NULL) return WRT_PASS; if (!a[1]) return E_POINTER; memcpy((void *)a[1], v->size > 16 ? v->v.p : (void *)&v->v, v->size); return S_OK; }         /* (a struct, xa_box) */
+    BOX *b = (BOX *)SELF->d; (void)h;
+    if (SELF->fin != bfin) return WRT_PASS;
     if (b->pt & 1024) { BYTE *p; DWORD i; if (!a[1] || !a[2]) return E_POINTER; if ((p = (BYTE *)wrt_com(b->n * b->t.size + 1)) == NULL) return E_OUTOFMEMORY; for (i = 0; i < b->n; i++) take(&b->t, p + i * b->t.size, b->v.a + i * b->t.size); *(DWORD *)a[1] = b->n; *(void **)a[2] = p; return S_OK; }
     if (!a[1]) return E_POINTER;
     take(&b->t, (void *)a[1], b->v.b);

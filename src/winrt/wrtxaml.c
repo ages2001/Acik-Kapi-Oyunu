@@ -121,7 +121,7 @@ static HRESULT span_of(HS s, LONGLONG *t)                    /* "0:0:1.5", "Auto
 static int unref(IUnknown *u, const WT *t, void *out)        /* IReference<struct>: its value */
 {
     const MIF *i = wm_gen("Windows.Foundation.IReference`1", tname(t)); void *p = NULL; HRESULT hr;
-    if (!i || !u || FAILED(QI(u, &i->iid, &p)) || !p) return 0;
+    if (u && wrt_unbox_t(u, t, out)) return 1; if (!i || !u || FAILED(QI(u, &i->iid, &p)) || !p) return 0;
     hr = ((HRESULT (WINAPI *)(void *, void *))VT(p)[6])(p, out); RELEASE(p);
     return SUCCEEDED(hr);
 }
@@ -137,8 +137,8 @@ static HRESULT structure(const XV *v, const WT *t, DWORD *out)
         if (v->k == XK_GRID) { g[0] = v->v.q[1]; out[2] = (DWORD)(int)v->v.q[0]; } else if (v->k == XK_STR) { UINT m; const WCHAR *w = hs_raw(v->v.s, &m); if (wsame(w, m, "Auto")) { g[0] = 1; out[2] = 0; } else { g[0] = k ? q[0] : 1; out[2] = m && w[m - 1] == '*' ? 2 : 1; } } else { g[0] = q[0]; out[2] = 1; }
         out[3] = 0; return S_OK;
     }
-    if (!strcmp(n, "TimeSpan")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
-    if (!strcmp(n, "KeyTime")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
+    if ((!strcmp(n, "KeyTime") || !strcmp(n, "TimeSpan") || !strcmp(n, "Duration")) && k == 1 && v->k != XK_STR) { LONGLONG l = (LONGLONG)(d * 1e7); memset(out, 0, t->size); memcpy(out, &l, 8); if (n[0] == 'D') out[2] = 1; return S_OK; }        /* seconds */
+    if (!strcmp(n, "KeyTime") || !strcmp(n, "TimeSpan")) { if (v->k != XK_STR) return E_INVALIDARG; return span_of(v->v.s, (LONGLONG *)out); }
     if (!strcmp(n, "Duration")) { UINT m; const WCHAR *w; if (v->k != XK_STR) return E_INVALIDARG; w = hs_raw(v->v.s, &m); memset(out, 0, 16); if (wsame(w, m, "Automatic")) return S_OK; if (wsame(w, m, "Forever")) { out[2] = 2; return S_OK; } out[2] = 1; return span_of(v->v.s, (LONGLONG *)out); }
     if (!strcmp(n, "FontWeight")) { static const struct { const char *n; WORD w; } f[] = { { "Normal", 400 }, { "Bold", 700 }, { "SemiBold", 600 }, { "Light", 300 }, { "SemiLight", 350 }, { "Thin", 100 }, { "ExtraLight", 200 }, { "Medium", 500 }, { "ExtraBold", 800 }, { "Black", 900 } }; UINT m; const WCHAR *w; out[0] = 0; if (v->k != XK_STR) { if (!k) return E_INVALIDARG; *(WORD *)out = (WORD)q[0]; return S_OK; } w = hs_raw(v->v.s, &m); for (i = 0; i < 10; i++) if (wsame(w, m, f[i].n)) { *(WORD *)out = f[i].w; return S_OK; } if (k) { *(WORD *)out = (WORD)q[0]; return S_OK; } return E_INVALIDARG; }
     if (!strcmp(n, "TypeName")) { if (v->k != XK_STR) return E_INVALIDARG; ((HS *)out)[0] = hs_dup(v->v.s); { char b[260]; hs_to_a(v->v.s, b, sizeof b); out[1] = wm_class(b) || wm_iface(b) ? 1 : 2; } return S_OK; }
@@ -183,22 +183,36 @@ static HRESULT object(const XV *v, const WT *t, DWORD *out)
     else if (!strcmp(n, WUX "Documents.Inline")) { if ((o = wo_new(WUX "Documents.Run")) != NULL) wrt_put_s(o, "Text", s); }
     else if (!strcmp(n, WUX "TargetPropertyPath")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "*text", s); }
     else if (!strcmp(n, WUX "PropertyPath")) { if ((o = wo_new(n)) != NULL) wrt_put_s(o, "Path", s); }
+    else if (!strcmp(n, WUX "Media.Geometry")) { if ((o = wo_new(WUX "Media.PathGeometry")) != NULL) wrt_put_s(o, "*path", s); }
+    else if (!strcmp(n, WUX "Media.DoubleCollection") || !strcmp(n, WUX "Media.PointCollection")) {
+        const WCHAR *p = hs_raw(s, NULL); int ok, two = n[lstrlenA(n) - 15] == 'P'; double d; FPOINT q; if ((o = wo_new(n)) != NULL) for (;;) { d = wnum(&p, &ok); if (!ok) break; if (!two) { wv_add(o, &d); continue; } q.x = (float)d; q.y = (float)wnum(&p, &ok); if (!ok) break; wv_add(o, &q); }
+    }
     else { wrt_once("no way from a text to a", n); hr = E_INVALIDARG; goto end; }
     hr = o ? wo_out(o, out) : E_INVALIDARG;
 end:
     if (own) hs_del(s);
     return hr;
 }
-static int word(HS s, int *v)                                /* the names of the commonest enumerations (pages have their numbers, the program's own classes the names) */
+static int word1(const char *type, const WCHAR *p, UINT n, int *v)
 {
-    static const struct { const char *n; int v; } w[] = { { "Visible", 0 }, { "Collapsed", 1 }, { "Left", 0 }, { "Top", 0 }, { "Center", 1 }, { "Right", 2 }, { "Bottom", 2 }, { "Stretch", 3 }, { "Vertical", 0 }, { "Horizontal", 1 }, { "NoWrap", 1 }, { "Wrap", 2 } };
-    UINT n; const WCHAR *p = hs_raw(s, &n); int i; for (i = 0; i < 12; i++) if (wsame(p, n, w[i].n)) { *v = w[i].v; return 1; }
+    static const BYTE *b, *e, *q; static char last[80]; const BYTE *t; HRSRC r; int k, c;        /* (wrtenum.bin, tools/mkwinrt.py: type, number of names, names with their values) */
+    if (!b) { if ((r = FindResourceA(wrt_inst, "XENUMS", RT_RCDATA)) == NULL) return 0; b = (const BYTE *)LockResource(LoadResource(wrt_inst, r)); e = b + SizeofResource(wrt_inst, r); if (memcmp(b, "WREN", 4)) { b = NULL; return 0; } }
+    if (!q || strcmp(last, type)) for (q = NULL, t = b + 8; t < e; ) { c = strcmp((const char *)t, type); if (!c) q = t; if (c >= 0) break; t += lstrlenA((const char *)t) + 1; k = *(const WORD *)t; for (t += 2; k--; ) t += lstrlenA((const char *)t) + 5; }
+    if (!q) return 0; wrt_ncpy(last, type, sizeof last); t = q + lstrlenA((const char *)q) + 1; k = *(const WORD *)t;
+    for (t += 2; k--; t += lstrlenA((const char *)t) + 5) if (wsame(p, n, (const char *)t)) { memcpy(v, t + lstrlenA((const char *)t) + 1, 4); return 1; }
     return 0;
+}
+static int word(const char *type, HS s, int *v)              /* the value of an enumeration by its name; "A, B": both */
+{
+    UINT n, i, a; const WCHAR *p = hs_raw(s, &n); int x, any = 0; *v = 0;
+    for (a = 0; a < n; a = i + 1) { while (a < n && p[a] == ' ') a++; for (i = a; i < n && p[i] != ','; i++) ; if (!word1(type, p + a, i - a, &x)) return 0; *v |= x; any = 1; }
+    return any;
 }
 HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
 {
     double d; int i; UINT n; const WCHAR *w; float f; LONGLONG l; char b[40];
     memset(out, 0, 32);
+    if (v->k == XK_OBJ && (t->code == 'e' || t->code == 'b')) { HS s; XV x; HRESULT hr; if (is_str(v->v.u, &s)) { x.k = XK_STR; x.v.s = s; hr = xa_convert(&x, t, out); hs_del(s); return hr; } }
     switch (t->code) {
     case 'v': return structure(v, t, out);
     case 'o': return object(v, t, out);
@@ -210,7 +224,7 @@ HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
         i = (int)d; if ((double)i == d) wsprintfA(b, "%d", i); else { l = (LONGLONG)(d * 1000); wsprintfA(b, "%d.%03d", (int)(l / 1000), (int)(l < 0 ? -l % 1000 : l % 1000)); }
         *(HS *)out = hs_a(b); return S_OK;
     case 'b': if (v->k == XK_STR) { w = hs_raw(v->v.s, &n); if (wsame(w, n, "true")) { *(BYTE *)out = 1; return S_OK; } if (wsame(w, n, "false")) return S_OK; } break;
-    case 'e': case 'i': if (v->k == XK_STR && word(v->v.s, &i)) { out[0] = (DWORD)i; return S_OK; } break;
+    case 'e': if (v->k == XK_STR && word(tname(t), v->v.s, &i)) { out[0] = (DWORD)i; return S_OK; } break;
     }
     if (v->k == XK_OBJ && t->code == 'e' && unref(v->v.u, t, out)) return S_OK;
     if (!number(v, &d)) return E_INVALIDARG;
@@ -223,16 +237,14 @@ HRESULT xa_convert(const XV *v, const WT *t, DWORD *out)
 void xa_leave(const WT *t, DWORD *v) { if (t->code == 's') hs_del(*(HS *)v); else if (t->code == 'o' && *(IUnknown **)v) RELEASE(*(IUnknown **)v); else if (t->code == 'v' && !strcmp(tail(tname(t)), "TypeName")) hs_del(*(HS *)v); }
 HRESULT xa_box(const WT *t, const void *v, void **out)
 {
-    WO *o; const MIF *i;
+    const MIF *i;
     switch (t->code) {
-    case 'b': return wrt_box(PT_BOOL, v, out); case 'h': return wrt_box(PT_I2, v, out); case 'e': case 'i': return wrt_box(PT_I4, v, out); case 'f': return wrt_box(PT_F4, v, out); case 'd': return wrt_box(PT_F8, v, out);
+    case 'b': return wrt_box(PT_BOOL, v, out); case 'h': return wrt_box(PT_I2, v, out); case 'e': return wrt_box_t(t, wm_gen("Windows.Foundation.IReference`1", tname(t)), v, out); case 'i': return wrt_box(PT_I4, v, out); case 'f': return wrt_box(PT_F4, v, out); case 'd': return wrt_box(PT_F8, v, out);
     case 'l': return wrt_box(PT_I8, v, out); case 's': return wrt_box(PT_STRING, v, out); case 'g': return wrt_box(PT_GUID, v, out);
     case 'o': if ((*out = *(void *const *)v) != NULL) ADDREF(*out); return S_OK;
     }
     { static const struct { const char *n; int p; } k[] = { { "Point", PT_POINT }, { "Size", PT_SIZE }, { "Rect", PT_RECT }, { "DateTime", PT_DATE }, { "TimeSpan", PT_SPAN } }; int q; for (q = 0; q < 5; q++) if (!strncmp(tname(t), "Windows.Foundation.", 19) && !strcmp(tname(t) + 19, k[q].n)) return wrt_box(k[q].p, v, out); }
-    if ((i = wm_gen("Windows.Foundation.IReference`1", tname(t))) == NULL || (o = wo_make(NULL, i)) == NULL) return E_NOTIMPL;
-    wrt_put(o, "Value", 'v', v, t->size);
-    return wo_out(o, out);
+    i = wm_gen("Windows.Foundation.IReference`1", tname(t)); return wrt_box_t(t, i, v, out);
 }
 
 /* ---- the program's own classes: IXamlMetadataProvider -------------------------------------------------- */
@@ -262,7 +274,7 @@ void *xa_from(const char *type, HS s)                        /* a value of a typ
 static HRESULT member_value(void *m, const XV *v, void **out)
 {
     void *t = NULL; HS n = NULL; char b[200]; WT w; DWORD q[9]; HRESULT hr; const MIF *i; int k; static const struct { const char *n; char c; BYTE z; } S[] = { { "Double", 'd', 8 }, { "Single", 'f', 4 }, { "Int32", 'i', 4 }, { "UInt32", 'i', 4 }, { "Boolean", 'b', 1 }, { "String", 's', 4 }, { "Int64", 'l', 8 } };
-    if (v->k == XK_OBJ) return boxed(v, out);
+    if (v->k == XK_NULL || (v->k == XK_OBJ && wrt_box_kind(v->v.u) < 0)) return boxed(v, out);
     if (FAILED(((HRESULT (WINAPI *)(void *, void **))VT(m)[11])(m, &t)) || !t) return boxed(v, out);
     ((HRESULT (WINAPI *)(void *, HS *))VT(t)[8])(t, &n); hs_to_a(n, b, sizeof b); hs_del(n); memset(&w, 0, sizeof w);
     for (k = 0; k < 7; k++) if (!strcmp(b, S[k].n)) { w.code = S[k].c; w.size = S[k].z; break; }
@@ -429,7 +441,7 @@ HRESULT xa_member(void *obj, const char *prop, int put, void **v)               
 {
     WO *o = wo_inner(obj); MTH m; void *t, *y, *p = NULL, *cp = NULL; HRESULT hr = E_FAIL; HS n; XV x; if (!put) *v = NULL;
     if (o && o->c && method(o->c, 0, put ? "put_" : "get_", prop, &m)) { if (!put) return xa_get(obj, NULL, prop, v); x.k = *v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)*v; return xa_set(obj, NULL, prop, &x); }
-    if ((t = xtype_of(obj)) != NULL) { if ((y = xmember(t, prop)) != NULL) { hr = put ? ((HRESULT (WINAPI *)(void *, void *, void *))VT(y)[13])(y, obj, *v) : ((HRESULT (WINAPI *)(void *, void *, void **))VT(y)[12])(y, obj, v); RELEASE(y); RELEASE(t); return hr; } RELEASE(t); }
+    if ((t = xtype_of(obj)) != NULL) { if ((y = xmember(t, prop)) != NULL) { if (put) { void *q = NULL; x.k = *v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)*v; if (SUCCEEDED(hr = member_value(y, &x, &q))) { hr = ((HRESULT (WINAPI *)(void *, void *, void *))VT(y)[13])(y, obj, q); if (q) RELEASE(q); } } else hr = ((HRESULT (WINAPI *)(void *, void *, void **))VT(y)[12])(y, obj, v); RELEASE(y); RELEASE(t); return hr; } RELEASE(t); }
     n = hs_a(prop);
     if (SUCCEEDED(QI(obj, wrt_iid(WUX "Data.ICustomPropertyProvider"), &p)) && p) { if (SUCCEEDED(((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[6])(p, n, &cp)) && cp) { hr = put ? ((HRESULT (WINAPI *)(void *, void *, void *))VT(cp)[9])(cp, obj, *v) : ((HRESULT (WINAPI *)(void *, void *, void **))VT(cp)[8])(cp, obj, v); RELEASE(cp); } RELEASE(p); }
     else { const MIF *i = wm_gen2("Windows.Foundation.Collections.IMap`2", "String", "Object"); if (!put && i && SUCCEEDED(QI(obj, &i->iid, &p)) && p) { hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[6])(p, n, v); RELEASE(p); } }

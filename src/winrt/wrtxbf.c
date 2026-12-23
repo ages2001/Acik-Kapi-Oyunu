@@ -52,7 +52,10 @@ static void keep_xb(XB *x)                                   /* a template needs
 { BYTE *c; DWORD off; if (x->own || (c = (BYTE *)wrt_alloc(x->n)) == NULL) return; memcpy(c, x->b, x->n); off = (DWORD)(c - x->b); x->ns = (const DWORD *)((DWORD)x->ns + off); x->ty = (const DWORD *)((DWORD)x->ty + off); x->pr = (const DWORD *)((DWORD)x->pr + off); x->sec = (const DWORD *)((DWORD)x->sec + off); x->b = c; x->own = 1; }
 static HS str(XB *x, DWORD i) { return i < x->nstr ? hs_new((const WCHAR *)(x->b + x->sat[i] + 4), (int)U4(x->b + x->sat[i])) : NULL; }
 static void stra(XB *x, DWORD i, char *b, int cb) { HS h = str(x, i); hs_to_a(h, b, cb); hs_del(h); }
-static void tyname(XB *x, DWORD id, char *b)                 /* the full name (260) */
+static void tyname1(XB *x, DWORD id, char *b);
+static void tyname(XB *x, DWORD id, char *b)                 /* the full name (260); a page can have a class of XAML's under the name of its assembly only (Windows.UI.Xaml.Pivot) */
+{ const char *f, *p, *q; tyname1(x, id, b); if (!strncmp(b, WUX, 16) && !wm_class(b)) { for (p = q = b; *p; p++) if (*p == '.') q = p + 1; if ((f = xa_full(q)) != NULL) lstrcpyA(b, f); } }
+static void tyname1(XB *x, DWORD id, char *b)
 {
     const DWORD *t; char n[128]; b[0] = 0;
     if (id & 0x8000) { wrt_ncpy(b, xb_typename((int)(id & 0x7FFF)), 260); return; }
@@ -104,6 +107,7 @@ static void set(RUN *r, void *o, DWORD prop, const XV *v)
     prname(r->x, prop, n, own);
     if (v->k == XK_OBJ && v->v.u && (b = wo_of(v->v.u)) != NULL && b->c) {
         const char *c = NM(b->c->name);
+        if (!strcmp(c, WUX "Data.Binding") && wrt_prop(b, "*tb")) { char p[120]; hs_to_a(wrt_get_s(b, "*tbp"), p, sizeof p); xt_tbind(near_(r), o, own[0] ? own : NULL, n, p, r->c.tp); return; }
         if (!strcmp(c, WUX "Data.Binding") && strcmp(own, WUX "Setter")) { xt_bind(near_(r), o, own[0] ? own : NULL, n, b, r->c.tp); return; }              /* (a style's setter keeps the binding itself) */
         if (!strcmp(c, WUX "Data.RelativeSource") && strcmp(n, "RelativeSource")) return;
     }
@@ -204,7 +208,7 @@ static void runtime_data(RUN *r, CUR *c)
     case 2: case 8: style(r, c, sec, 0); return;
     case 11: style(r, c, sec, 1); return;
     case 7: dictionary(r, c, sec, 0); return; case 371: dictionary(r, c, sec, 1); return; case 10: dictionary(r, c, sec, 3); return;
-    case 1: case 3: case 4: case 5: case 420: states(c); if (!r->skip && !c->bad) { r->into = r->d > 1 ? r->s[r->d - 2].o : top(r); run(r, sec, 0, 0); r->into = NULL; } return;          /* (they stand once more in that part, as ordinary steps) */
+    case 1: case 3: case 4: case 5: case 420: states(c); if (!r->skip && !c->bad) { int d = r->d; r->into = d > 1 ? r->s[d - 2].o : top(r); run(r, sec, 0, 0); r->into = NULL; while (r->d > d) { void *o = r->s[--r->d].o; if (o) RELEASE(o); } } return;          /* (they stand once more in that part, as ordinary steps) */
     case 6: case 9: case 745: case 746: { char b[120]; XV v; stra(r->x, r2(c), b, sizeof b); if (t != 746 && t != 745) { n = r7(c); for (i = 0; i < n && !c->bad; i++) { r2(c); constant(r->x, c, &v); vfree(&v); } } if (t == 9) r7(c); if (!r->skip) wrt_once("an element that is to be made later (x:Load) is not made:", b); return; }
     default: wrt_log("a compiled page has data of kind %d", t); c->bad = 1;
     }
@@ -250,12 +254,12 @@ static void run(RUN *r, int sec, DWORD at, int how)
         case 15: runtime_data(r, &c); break;
         case 17: { int s2; DWORD a, b; WO *t = wo_inner(top(r)); id = r2(&c); s2 = (int)r7(&c); a = r7(&c); b = r7(&c); for (a += b; a && !c.bad; a--) r2(&c); if (!r->skip && t && s2 >= 0 && (DWORD)s2 < x->nsec) { keep_xb(x); wrt_put_i(t, "*xb", (int)x); wrt_put_i(t, "*sec", s2); wrt_put_i(t, "*page", (int)(r->root ? r->root : r->page)); } break; }
         case 19: id = r2(&c); if (r->skip) break; prname(x, id, n, own); p = NULL; if (top(r) && (FAILED(xa_get(top(r), own[0] ? own : NULL, n, &p)) || !p)) { char m[300]; wsprintfA(m, "%.120s (%.120s)", n, own); wrt_once("a page fills what is not there:", m); } push(r, p); break;
-        case 20: tyname(x, r2(&c), n); if (!r->skip) push(r, xa_make(n)); break;
+        case 20: tyname(x, r2(&c), n); if (r->skip) break; if (!strcmp(n, WUX "TemplateBinding") || !strcmp(n, "TemplateBinding")) { WO *q = wo_new(WUX "Data.Binding"); void *u = NULL; if (q) { wrt_put_i(q, "*tb", 1); wo_out(q, &u); } push(r, u); break; } push(r, xa_make(n)); break;            /* (<TemplateBinding Property="X"/>: written out, no class of the metadata) */
         case 21: case 22: id = r2(&c); constant(x, &c, &v); if (!r->skip) literal(r, id, &v); vfree(&v); break;
         case 23: tyname(x, r2(&c), n); if (r->skip || r->d <= 0) break; if (!r->s[r->d - 1].o) { if (r->root && !r->cls) { r->cls = "x"; ADDREF(r->root); r->s[r->d - 1].o = r->root; } else r->s[r->d - 1].o = xa_make(n); } break;
         case 24: case 25: id = r2(&c); constant(x, &c, &v); if (!r->skip && r->d > 0) { literal(r, id, &v); if (r->d > 1) { r->d--; if (r->s[r->d - 1].o) RELEASE(r->s[r->d - 1].o); r->s[r->d - 1].o = r->s[r->d].o; } } vfree(&v); break;
         case 26: case 27: id = r2(&c); constant(x, &c, &v); if (!r->skip) set(r, top(r), id, &v); vfree(&v); break;
-        case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
+        case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *b = top(r) ? wo_of(top(r)) : NULL; if (b && wrt_prop(b, "*tb")) { HS h = hs_a(n); wrt_put_s(b, "*tbp", h); hs_del(h); break; } } { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
         case 29: id = r2(&c); tyname(x, r2(&c), n); if (r->skip) break; w.k = XK_STR; w.v.s = hs_a(n); set(r, top(r), id, &w); hs_del(w.v.s); break;
         case 30: case 36: id = r2(&c); constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); if ((w.v.u = (IUnknown *)lookup(r, n)) != NULL) { set(r, top(r), id, &w); RELEASE(w.v.u); } } vfree(&v); break;
         case 31: id = r2(&c); id2 = r2(&c); if (r->skip || !top(r)) break; { char n2[128], own2[260]; prname(x, id, n, own); prname(x, id2, n2, own2); xt_tbind(near_(r), top(r), own[0] ? own : NULL, n, n2, r->c.tp); } break;
