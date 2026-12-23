@@ -1171,6 +1171,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra", "RoGetBufferMarshaler",
     /* batch 422: Media Foundation: the source reader, byte streams */
     "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
+    /* batch 334: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk */
+    "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -147,3 +147,4 @@ sockdup wsock32.lib
 qprptst
 lnktst
 modtst
+gwptst user32.lib

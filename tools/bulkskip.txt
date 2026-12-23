@@ -99,7 +99,6 @@ advapi32.dll   GetSecurityInfoExW                           no prototype in the 
 advapi32.dll   GetSiteDirectoryA                            no prototype in the headers
 advapi32.dll   GetSiteDirectoryW                            no prototype in the headers
 advapi32.dll   GetSiteNameFromSid                           no prototype in the headers
-advapi32.dll   GetSiteSidFromToken                          no prototype in the headers
 advapi32.dll   GetSiteSidFromUrl                            no prototype in the headers
 advapi32.dll   GetThreadWaitChain                           no prototype in the headers
 advapi32.dll   I_QueryTagInformation                        no prototype in the headers

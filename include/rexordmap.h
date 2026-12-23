@@ -95,6 +95,7 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "shell32.dll",   55, "PathQuoteSpacesW" },
     { "shell32.dll",   56, "PathUnquoteSpacesW" },
     { "shell32.dll",   57, "PathGetDriveNumberW" },
+    { "shell32.dll",   61, "RunFileDlg" },
     { "shell32.dll",   63, "GetFileNameFromBrowse" },
     { "shell32.dll",   64, "DriveType" },
     { "shell32.dll",   65, "InvalidateDriveType" },

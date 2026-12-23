@@ -5578,6 +5578,12 @@ MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
 MFCreateFile                             rex_MFCreateFile
 MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
 MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
+# shimapi334.c: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk
+GetSiteSidFromToken                      rex_GetSiteSidFromToken
+VDMEnumTaskWOWEx                         rex_VDMEnumTaskWOWEx
+VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
+RunFileDlg                               rex_RunFileDlg
+_chkstk                                  rex_ntchkstk
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
