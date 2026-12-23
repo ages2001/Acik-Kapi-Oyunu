@@ -578,7 +578,19 @@ static HBRUSH bg_a(HBRUSH b)
     case 27: c = GetSysColor(2); break; case 28: c = GetSysColor(3); break; case 29: c = GetSysColor(13); break;
     case 30: c = GetSysColor(4); break; default: c = 0; break;
     }
-    if (!g_bgmade[k]) g_bgmade[k] = CreateSolidBrush(c);
+    if (!g_bgmade[k]) {
+        HBRUSH n = CreateSolidBrush(c); int i, dup = 0;
+        for (i = 22; i < 32; i++) if (n && g_bgmade[i] == n) dup = 1;
+        if (dup) {                                                /* Windows 95 gives the same handle for the same colour: this one as a pattern, or the number could not be told */
+            HDC s = GetDC(NULL), d = CreateCompatibleDC(s); HBITMAP bm = CreateCompatibleBitmap(s, 8, 8); RECT r; HGDIOBJ o; HBRUSH p = NULL;
+            ReleaseDC(NULL, s); SetRect(&r, 0, 0, 8, 8);
+            if (d && bm) { o = SelectObject(d, bm); FillRect(d, &r, n); SelectObject(d, o); p = CreatePatternBrush(bm); }
+            if (bm) DeleteObject(bm);
+            if (d) DeleteDC(d);
+            if (p) { DeleteObject(n); n = p; }
+        }
+        g_bgmade[k] = n;
+    }
     return g_bgmade[k] ? g_bgmade[k] : b;
 }
 U ATOM WINAPI rexu_RegisterClassW(const WNDCLASSW *wc)
