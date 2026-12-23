@@ -3513,6 +3513,10 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
               return u;
           }
       }
+      /* The Windows Runtime came with Windows 8: a program told an older version finds none, as there.  (.NET 4.8's CLR
+       * takes COMBASE.DLL with RoInitialize for the whole of it and asks for more: "Failed to get entry point
+       * RoGetParameterizedTypeInstanceIID") */
+      if (g_spoof_on && g_os.plat == 2 && (g_os.major < 6 || (g_os.major == 6 && g_os.minor < 2)) && (ll_same(base, "combase.dll") || !rexl_strnicmp(base, "api-ms-win-core-winrt-", 22))) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
           if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }

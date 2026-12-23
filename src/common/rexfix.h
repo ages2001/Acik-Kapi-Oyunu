@@ -144,7 +144,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* FF80h for a key that is down (shimapi402.c) */
     { "GetKeyState", FX_NT3 },
     /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
-    { "ShowWindow", FX_NT3 }, { "DestroyWindow", FX_NT3 },                          /* and the next window to the front (shimapi345.c) */
+    { "ShowWindow", FX_NT3 }, { "DestroyWindow", FX_NT3 }, { "SetWindowPlacement", FX_NT3 },                          /* and the next window to the front (shimapi345.c) */
     /* a length of 0: the string's address (shimapi343.c) */
     { "LoadStringW", FX_NT3 },
     /* threads that starve (shimapi365.c) */

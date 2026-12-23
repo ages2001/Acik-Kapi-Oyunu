@@ -57,6 +57,13 @@ static int rexl_windows_file(const char *file)
         if (lstrlenA(sub) > j + 1 && !rexl_strnicmp(sub, six, j) && sub[j] == '~') return 0;
     }
     /* temporary files below the Windows folder under another name */
+    /* (only a folder TMP or TEMP names: without them GetTempPath answers with the current folder - for a service that is
+     * the system folder.  .NET 4.8's NGEN service, started by Windows NT 3.1 itself, loaded VERSION.DLL; that counted as
+     * a temporary file, and KERNEL32, USER32 and GDI32 were prepared in place: "STOP c0000221 Bad Image Checksum" at the
+     * next start.  The system folder is never one, whatever the variables say) */
+    if (!GetEnvironmentVariableA("TMP", t, 2) && !GetEnvironmentVariableA("TEMP", t, 2)) return 1;
+    i = (int)GetSystemDirectoryA(t, MAX_PATH);
+    if (i > 0 && i < MAX_PATH && !rexl_strnicmp(file, t, i) && (file[i] == '\\' || !file[i])) return 1;
     k = (int)GetTempPathA(MAX_PATH, t);
     if (k > n + 1 && k < MAX_PATH && lstrlenA(file) > k && !rexl_strnicmp(t, win, n) && !rexl_strnicmp(file, t, k)) return 0;
     return 1;
