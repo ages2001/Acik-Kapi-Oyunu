@@ -2242,7 +2242,9 @@ again:
         if ((e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED) && in_use(bdir, base, tmp, path)) return 4;
         DeleteFileA(tmp);
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
-        return 2;
+        /* a program somebody keeps open: its prepared copy runs from RetroExtender's folder, as one on a CD (the set-up
+         * of .NET 4.8 holds its SetupUtility.exe open from the check of its signature on, and then starts it) */
+        return rexpe_is_dll(path) == 1 ? 2 : prep_cd(instdir, path, dir);
     }
     tier_mark(backup, tier);
     return 0;
