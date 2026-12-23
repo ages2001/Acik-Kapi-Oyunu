@@ -2718,7 +2718,7 @@ static char *gtrdc17(HDC dc, char *o)
     GetViewportOrgEx(dc, &v); GetWindowOrgEx(dc, &g);
     if (t == OBJ_MEMDC) {
         BITMAP b; HBITMAP h = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP); RX17_DIB *d; memset(&b, 0, sizeof b);
-        lock17(); d = by_bm(h); if (d) { o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); if (d->bpp <= 8) { tab17(d); if (g_tab.n > 1) o += wsprintfA(o, " table %d: %06lx .. %06lx", (int)g_tab.n, *(DWORD *)&g_tab.q[0] & 0xFFFFFF, *(DWORD *)&g_tab.q[g_tab.n - 1] & 0xFFFFFF); } } unlock17();
+        lock17(); d = by_bm(h); if (d) { o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); if (d->bpp == 32 && d->bits && d->shadow) { int y = d->h / 2, x = d->w / 5; const DWORD *b1 = (const DWORD *)row17(d, d->bits, y), *s1 = (const DWORD *)row17(d, d->shadow, y); o += wsprintfA(o, " #%d%s%s px %lx/%lx %lx/%lx", (int)(d - g_d), d->few ? "f" : "", d->gdi_drawn ? "g" : "", b1[x], s1[x], b1[d->w - 1 - x], s1[d->w - 1 - x]); } if (d->bpp <= 8) { tab17(d); if (g_tab.n > 1) o += wsprintfA(o, " table %d: %06lx .. %06lx", (int)g_tab.n, *(DWORD *)&g_tab.q[0] & 0xFFFFFF, *(DWORD *)&g_tab.q[g_tab.n - 1] & 0xFFFFFF); } } unlock17();
         if (!d) { GetObjectA(h, sizeof b, &b); o += wsprintfA(o, " bmp %dx%dx%d", (int)b.bmWidth, (int)b.bmHeight, b.bmPlanes * b.bmBitsPixel); }
     } else {
         char c[40]; c[0] = 0; w = wd ? wd(dc) : NULL; GetDCOrgEx(dc, &q);
