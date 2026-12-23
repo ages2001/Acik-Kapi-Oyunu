@@ -2475,13 +2475,14 @@ static void com_servers(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
     prep_window("", 1);
     for (k = keys; *k; k += lstrlenA(k) + 1) {
-        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
         int byname;
         if (ini_str("com", k, "", cls, sizeof cls, ini) < 38) continue;
         byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
-        rex_path_join(rdir, k, src, MAX_PATH);
+        ini_str("file", k, k, fn, sizeof fn, ini);              /* (XAUDIO2_7.DLL is XAUDIO27.DLL: NT 3.1's FAT has no long names) */
+        rex_path_join(rdir, fn, src, MAX_PATH);
         if (byname) { rex_strlcpy(dst, k, MAX_PATH); CharLowerA(dst); }
-        else rex_path_join(cdir, k, dst, MAX_PATH);
+        else rex_path_join(cdir, fn, dst, MAX_PATH);
         cur[0] = 0;
         wsprintfA(key, "CLSID\\%s\\InprocServer32", cls);
         if (RegOpenKeyExA(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &h) == ERROR_SUCCESS) {

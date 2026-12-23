@@ -47,7 +47,7 @@
 #include "rexgtr.h"
 
 #define REXAPI
-int rexsh_deep_view(void); int rexsh_screen_dc(HDC dc); int rexsh_knows_planes(const void *ra);         /* shimapi261.c */
+int rexsh_deep_view(void); int rexsh_dx_mode(int *w, int *h); int rexsh_screen_dc(HDC dc); int rexsh_knows_planes(const void *ra);         /* shimapi261.c */
 
 HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h);
 
@@ -1680,7 +1680,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWOR
     if (!r) r = (P)G17("CreateDIBitmap");
     if (!r) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     n = !bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ? 0 : (UINT)(bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight);
-    if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && rexsh_deep_view() && rexsh_screen_dc(dc) &&
+    if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && (rexsh_deep_view() || rexsh_dx_mode(NULL, NULL)) && rexsh_screen_dc(dc) &&
         (bm = rex_CreateCompatibleBitmap(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
         if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
         return bm;
@@ -2580,6 +2580,16 @@ HBITMAP rexsh_ros_bitmap(int w, int h)
     if (b && bits) memset(bits, 0, (size_t)w * (size_t)h * 4);
     return b;
 }
+/* ... of the mode a game has set (16 bits: 5, 6 and 5 for red, green and blue, as REXDX.DLL says of it) */
+static HBITMAP mode_bitmap17(int w, int h, int bpp)
+{
+    struct { BITMAPINFOHEADER h; DWORD c[3]; } b; void *bits = NULL; HBITMAP bm;
+    if (bpp != 16) return rexsh_ros_bitmap(w, h);
+    memset(&b, 0, sizeof b); b.h.biSize = sizeof b.h; b.h.biWidth = w; b.h.biHeight = h; b.h.biPlanes = 1; b.h.biBitCount = 16; b.h.biCompression = BI_BITFIELDS; b.c[0] = 0xF800; b.c[1] = 0x7E0; b.c[2] = 0x1F;
+    bm = rex_CreateDIBSection(NULL, (const BITMAPINFO *)&b, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (bm && bits) memset(bits, 0, ((size_t)w * 2 + 3 & ~(size_t)3) * (size_t)h);
+    return bm;
+}
 /* A bitmap like the DIB section in a memory DC.  Windows NT 4.0 SP1 makes it
  * from what GetObject says about the section, and that calls every one of 32
  * bits BI_BITFIELDS, with masks of zero where it was made as BI_RGB: the call
@@ -2620,7 +2630,12 @@ static HBITMAP like17(HDC dc, int w, int h)
 }
 REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
 {
-    const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
+    const void *ra = ((void *const *)&dc)[-1]; int mb;  /* the caller (stdcall: just below the first argument) */
+    if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && (mb = rexsh_dx_mode(NULL, NULL)) != 0 && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra) && !host_cds17()) {
+        RX17_DIB *d = NULL; int deep = 1;
+        if (GetObjectType(dc) == OBJ_MEMDC) { lock17(); d = by_dc(dc); deep = d && d->bpp >= 16; unlock17(); }
+        if (deep) { HBITMAP b = mode_bitmap17(w, h, mb); if (b) return b; }
+    }
     if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && rexsh_deep_view() && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra)) {
         /* the process is shown a screen of 32 bits (shimapi261.c); a memory DC
          * passes on the format of the picture in it, a fresh one is monochrome */

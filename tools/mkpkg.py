@@ -151,7 +151,8 @@ ROSRT_REGISTER = {"windowscodecs.dll": "CLSID\\{DDE33513-774E-4BCD-AE79-02F4ADFE
 
 # names that do not fit 8.3 (NT 3.1's FAT): the file's name here; importers are
 # pointed at it, REXCORE looks it up when the real name is asked for
-ROSRT_83 = {"windowscodecs.dll": "wincodec.dll"}
+ROSRT_83 = {"windowscodecs.dll": "wincodec.dll", "xaudio2_7.dll": "xaudio27.dll", "xaudio2_8.dll": "xaudio28.dll", "x3daudio1_7.dll": "x3daud17.dll",
+            "xapofx1_5.dll": "xapofx15.dll", "xactengine3_7.dll": "xacten37.dll"}
 
 
 def rosrt_ini(folder, full, need_over={}):

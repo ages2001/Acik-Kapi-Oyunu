@@ -28,6 +28,11 @@
  * others get the display's own numbers, because a program that does
  * understand them has pictures made for 16 colours.
  *
+ * Direct3D 8 and later has no mode below 16 bits: a program that imports it
+ * (Direct3DCreate8 / 9 ...) is shown true colour too.  Undertale's demo
+ * (GameMaker 8) on NT 3.1's VGA display: "This program requires 16-bit (High
+ * Color) or 32-bit (Full Color) mode", and it ended (seen).
+ *
  * Visual C++ 2005 (linker 8): Windows XP starts with 256 colours at least, and
  * what was made since then for 16 is made for the contrast colours of people
  * who see badly.  Office 2007 on NT 3.1's VGA display: no Office button, no
@@ -101,6 +106,29 @@ static int late261(void)
     n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
     return n->OptionalHeader.MajorLinkerVersion >= 8;
 }
+/* does the program import a function that makes a Direct3D 8 to 11 object?  (By
+ * the name in its import table, or by the address there: REXLDR has the DLL
+ * itself changed to REXDX.DLL.) */
+static int d3d261(void)
+{
+    static const char *const fn[] = { "Direct3DCreate8", "Direct3DCreate9", "Direct3DCreate9Ex", "D3D10CreateDevice", "D3D10CreateDeviceAndSwapChain", "D3D11CreateDevice", "D3D11CreateDeviceAndSwapChain" };
+    const BYTE *b = (const BYTE *)GetModuleHandleA(NULL); const IMAGE_NT_HEADERS *n; const IMAGE_IMPORT_DESCRIPTOR *d; HMODULE m = GetModuleHandleA("REXDX.DLL"); FARPROC a[sizeof fn / sizeof fn[0]]; int i;
+    if (!b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
+    n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (n->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_IMPORT || !n->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress) return 0;
+    for (i = 0; i < (int)(sizeof fn / sizeof fn[0]); i++) a[i] = m ? GetProcAddress(m, fn[i]) : NULL;
+    for (d = (const IMAGE_IMPORT_DESCRIPTOR *)(b + n->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress); d->Name && d->FirstThunk; d++) {
+        const DWORD *o = d->OriginalFirstThunk ? (const DWORD *)(b + d->OriginalFirstThunk) : NULL, *t = (const DWORD *)(b + d->FirstThunk);
+        for (; *t; t++) {
+            if (a[0] || a[1]) for (i = 0; i < (int)(sizeof fn / sizeof fn[0]); i++) if (a[i] && *t == (DWORD)a[i]) return 1;
+            if (!o) continue;
+            if (!*o) break;
+            if (!(*o & 0x80000000UL) && *o < n->OptionalHeader.SizeOfImage - 34) for (i = 0; i < (int)(sizeof fn / sizeof fn[0]); i++) if (!lstrcmpA((const char *)b + *o + 2, fn[i])) return 1;
+            o++;
+        }
+    }
+    return 0;
+}
 /* is this process shown a true-colour screen? */
 int rexsh_deep_view(void)
 {
@@ -108,7 +136,7 @@ int rexsh_deep_view(void)
     int i;
     if (st < 0) {
         char v[8]; DWORD n = GetEnvironmentVariableA("REX_DEEPCOLOR", v, sizeof v);
-        st = !rexsh_few_colours() ? 0 : n && n < sizeof v ? v[0] == '1' : lazarus261() || late261() ? 1 : 2;
+        st = !rexsh_few_colours() ? 0 : n && n < sizeof v ? v[0] == '1' : lazarus261() || late261() || d3d261() ? 1 : 2;
     }
     if (st == 2) for (i = 0; i < (int)(sizeof g_noplanes / sizeof g_noplanes[0]); i++) if (GetModuleHandleA(g_noplanes[i])) st = 1;
     return st == 1;
@@ -130,10 +158,34 @@ int rexsh_knows_planes(const void *ra)
     }
     return 0;
 }
+/* the display mode the program has set through DirectDraw (REXDX.DLL, which
+ * shows its picture in the mode the system has): bits, 16 or more; 0: none */
+int rexsh_dx_mode(int *w, int *h)
+{
+    typedef DWORD (WINAPI *P)(DWORD *); static P f; DWORD z = 0, b;
+    if (!f) { HMODULE m = GetModuleHandleA("REXDX.DLL"); f = m ? (P)GetProcAddress(m, "RexDxMode") : NULL; if (!f) return 0; }
+    b = f(&z); if (b < 16) return 0;
+    if (w) *w = (int)LOWORD(z);
+    if (h) *h = (int)HIWORD(z);
+    return (int)b;
+}
 int WINAPI rex_GetDeviceCaps(HDC dc, int i)
 {
     const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
-    int r = GetDeviceCaps(dc, i);
+    int r = GetDeviceCaps(dc, i), b, w, h;
+    if ((b = rexsh_dx_mode(&w, &h)) != 0 && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra)) {
+        switch (i) {
+        case BITSPIXEL:  return b;
+        case PLANES:     return 1;
+        case NUMCOLORS:  return -1;
+        case COLORRES:   return b == 16 ? 16 : 24;
+        case RASTERCAPS: return r & ~RC_PALETTE;
+        case SIZEPALETTE: case NUMRESERVED: return 0;
+        case HORZRES:    return w;
+        case VERTRES:    return h;
+        default:         return r;
+        }
+    }
     switch (i) {
     case BITSPIXEL: case PLANES: case NUMCOLORS: case SIZEPALETTE: case NUMRESERVED: case COLORRES: case RASTERCAPS: break;
     default: return r;

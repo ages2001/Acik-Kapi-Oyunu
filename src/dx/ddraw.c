@@ -420,7 +420,12 @@ static DDSF *surf_new(DDX *x, int made, int w, int h, DWORD fmt, DWORD caps)
 }
 static void clip_drop(DDCL *c) { if (c && rexl_add(&c->ref, -1) == 0) { if (c->rgn) DeleteObject(c->rgn); if (c->last) DeleteObject(c->last); rx_free(c); } }
 static void x_free(DDX *x);
-static void uncover(DDX *x) { HWND w = x->w; if (x->excl) { x->excl = 0; x->mw = 0; x->seq++; rx_cover(w, 0); } }
+/* The mode a program has set: REXSHIM tells it of that one when it asks GDI
+ * (GetDeviceCaps), and makes its bitmaps in it.  Clickteam's games turn their
+ * pictures into the display's format and copy them into the surfaces themselves. */
+static DWORD g_mbits, g_msize;
+DWORD WINAPI rxe_RexDxMode(DWORD *size) { if (size) *size = g_msize; return g_mbits; }         /* bits, 0: none is set; width, height (high word) */
+static void uncover(DDX *x) { HWND w = x->w; if (x->excl) { x->excl = 0; x->mw = 0; g_mbits = 0; x->seq++; rx_cover(w, 0); } }
 #define x_let rx_x_let
 long rx_x_let(IFC *i)                                           /* one reference less; surfaces of version 1 to 3 do not keep the object, but their memory stays usable */
 {
@@ -967,7 +972,7 @@ static HRESULT WINAPI x_GetMonitorFrequency(IFC *me, DWORD *f) { (void)me; if (!
 static HRESULT WINAPI x_GetScanLine(IFC *me, DWORD *l) { int w, h, y; DWORD f; if (!l) return DDERR_INVALIDPARAMS; modeof(DDO(me), &w, &h, &f); y = (int)(phase() / FRAME * h * 1.08); *l = (DWORD)y; return y >= h ? DDERR_VERTICALBLANKINPROGRESS : DD_OK; }
 static HRESULT WINAPI x_GetVerticalBlankStatus(IFC *me, BOOL *b) { (void)me; if (!b) return DDERR_INVALIDPARAMS; *b = phase() > FRAME / 1.08; return DD_OK; }
 static HRESULT WINAPI x_Initialize(IFC *me, GUID *g) { DDX *x = DDO(me); if (!x->raw) return DDERR_ALREADYINITIALIZED; if (g && g != (GUID *)DDCREATE_EMULATIONONLY) return DDERR_INVALIDDIRECTDRAWGUID; x->raw = 0; return DD_OK; }
-static HRESULT WINAPI x_RestoreDisplayMode(IFC *me) { DDX *x = DDO(me); in(); if (x->mw) { x->mw = 0; x->seq++; } return out(DD_OK); }
+static HRESULT WINAPI x_RestoreDisplayMode(IFC *me) { DDX *x = DDO(me); in(); g_mbits = 0; if (x->mw) { x->mw = 0; x->seq++; } return out(DD_OK); }
 static HRESULT WINAPI x_SetCooperativeLevel(IFC *me, HWND w, DWORD fl)
 {
     DDX *x = DDO(me); int ex = (fl & DDSCL_EXCLUSIVE) != 0;
@@ -994,7 +999,8 @@ static HRESULT mode_set(DDX *x, DWORD w, DWORD h, DWORD bpp)
         int sw, sh; DWORD sf; modeof(x, &sw, &sh, &sf);
         return (DWORD)sw == w && (DWORD)sh == h && rx_fmt(sf)->bits == (int)bpp ? DD_OK : DDERR_NOEXCLUSIVEMODE;
     }
-    in(); if (x->mw != (int)w || x->mh != (int)h || x->mfmt != f) { x->mw = (int)w; x->mh = (int)h; x->mfmt = f; x->seq++; rx_log("DirectDraw mode %lux%lu, %lu bits", w, h, bpp); }
+    in(); g_msize = w | h << 16; g_mbits = bpp;
+    if (x->mw != (int)w || x->mh != (int)h || x->mfmt != f) { x->mw = (int)w; x->mh = (int)h; x->mfmt = f; x->seq++; rx_log("DirectDraw mode %lux%lu, %lu bits", w, h, bpp); }
     return out(DD_OK);
 }
 static HRESULT WINAPI x_SetDisplayMode1(IFC *me, DWORD w, DWORD h, DWORD bpp) { return mode_set(DDO(me), w, h, bpp); }
