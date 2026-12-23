@@ -25,6 +25,13 @@
  * NT 3.x and 4.0 has none of the three ways: such a disk is ERROR_NOT_SUPPORTED,
  * and a disk that refuses the command is ERROR_IO_DEVICE as on later systems.
  *
+ * ATAPI.SYS of NT 4.0 keeps the first 60 words of a drive's IDENTIFY data and
+ * hands out 256: what follows is the next drive's data and whatever comes after
+ * it (measured on SP1).  CrystalDiskInfo found no disk in that.  Those words
+ * are cleared, and what is known of them is put in: the size as the system
+ * tells it, and S.M.A.R.T. (words 80, 82, 85) when the drive has just answered
+ * a SMART command.  Drivers that keep all of the data are left alone.
+ *
  * Windows 95 / 98 / ME: SMARTVSD.VXD, shimapi245.c.
  */
 #include <windows.h>
@@ -140,7 +147,7 @@ static int mini325(const DVFACT *f, CMD325 *c, int want)
             if (p[4]) { r = R_BAD; c->t[0] = p[5]; c->t[6] = 0x51; }        /* DRIVERSTATUS: bDriverError, bIDEError */
             else {
                 r = R_OK; if (c->dir == 1) memcpy(c->data, p + OUT325, c->len);
-                if (want) memcpy(c->t, p + OUT325, 7); else { c->t[0] = 0; c->t[6] = 0x50; }
+                if (want) { memcpy(c->t, p + OUT325, 7); if (c->t[6] == 0xB0) c->t[6] = 0x50; /* (ATAPI.SYS leaves the command there) */ } else { c->t[0] = 0; c->t[6] = 0x50; }
             }
         }
         HeapFree(GetProcessHeap(), 0, b);
@@ -158,20 +165,70 @@ static int own325(HANDLE h, CMD325 *c, int want)
         o = b + IN325 + 8; *(DWORD *)b = c->len; memcpy(b + 4, c->t, 7);
         if ((DeviceIoControl)(d, send ? C_SEND : C_RCV, b, IN325 + 1, o, size, &got, NULL)) {
             if (o[4]) { r = R_BAD; c->t[0] = o[5]; c->t[6] = 0x51; }
-            else { r = R_OK; if (c->dir == 1) memcpy(c->data, o + OUT325, c->len); if (want) memcpy(c->t, o + OUT325, 7); else { c->t[0] = 0; c->t[6] = 0x50; } }
+            else { r = R_OK; if (c->dir == 1) memcpy(c->data, o + OUT325, c->len); if (want) { memcpy(c->t, o + OUT325, 7); if (c->t[6] == 0xB0) c->t[6] = 0x50; } else { c->t[0] = 0; c->t[6] = 0x50; } }
         }
         HeapFree(GetProcessHeap(), 0, b);
     }
     CloseHandle(d);
     return r;
 }
+/* ---- NT 4.0: the IDENTIFY data ATAPI.SYS cuts off */
+static int nt4_325(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4; }
+static int cut325(const WORD *w)
+{
+    const BYTE *b = (const BYTE *)w; int i, sum = 0, name = 1;
+    if (!(w[49] & 0x200) || !w[0]) return 0;                        /* (a drive without LBA: capacity 0 is right) */
+    for (i = 0; i < 512; i++) sum += b[i];
+    if (b[510] == 0xA5 && !(sum & 255)) return 0;                   /* complete: its checksum is right */
+    for (i = 2 * 87; i < 2 * 107; i++) if (b[i] < 0x20 || b[i] > 0x7E) name = 0;       /* the next drive's name, 60 words on */
+    return name || (!w[60] && !w[61]);
+}
+static void mend325(WORD *w, int smart, LONGLONG secs)
+{
+    DWORD n;
+    memset(w + 60, 0, (256 - 60) * 2);
+    if (secs <= 0 && (w[53] & 1)) secs = (LONGLONG)((DWORD)w[58] << 16 | w[57]);       /* the capacity in cylinders, heads and sectors */
+    n = secs > 0x0FFFFFFFL ? 0x0FFFFFFFUL : (DWORD)secs; w[60] = LOWORD(n); w[61] = HIWORD(n);
+    if (smart) { w[80] = 8; w[82] = w[85] = 1; }                      /* ATA-3 brought it */
+}
+static LONGLONG secs325(HANDLE h)
+{
+    struct { LARGE_INTEGER cyl; DWORD type, heads, secs, bps; } g; DWORD got = 0; memset(&g, 0, sizeof g);
+    return (DeviceIoControl)(h, 0x00070000UL, NULL, 0, &g, sizeof g, &got, NULL) && got >= 24 ? g.cyl.QuadPart * (LONGLONG)g.heads * (LONGLONG)g.secs * (LONGLONG)(g.bps / 512) : 0;
+}
+/* the system has answered this request (rex_DeviceIoControl); in: a copy of its first 64 bytes */
+void rexsh_atamend(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen)
+{
+    BYTE *out = (BYTE *)outp, q[80], a[64]; const BYTE *p = (const BYTE *)in; DWORD got = 0; int smart;
+    if ((code != C_RCV && code != C_MINIPORT) || !out || !nt4_325()) return;
+    if (code == C_RCV) {
+        if (inlen < IN325 || p[10] != 0xEC || outlen < OUT325 + 512 || out[4] || !cut325((const WORD *)(out + OUT325))) return;
+        memset(q, 0, sizeof q); q[4] = 0xDA; q[5] = q[6] = 1; q[7] = 0x4F; q[8] = 0xC2; q[9] = p[9]; q[10] = 0xB0; q[12] = p[12];
+        smart = (DeviceIoControl)(h, C_SEND, q, IN325 + 1, a, OUT325 + 8, &got, NULL) && !a[4];
+        mend325((WORD *)(out + OUT325), smart, secs325(h));
+    } else {
+        SRBIO325 *s = (SRBIO325 *)out, *k = (SRBIO325 *)q;
+        if (inlen < sizeof *s + IN325 || outlen < sizeof *s + OUT325 + 512 || memcmp(s->Signature, "SCSIDISK", 8) || s->ControlCode != 0x1B0501UL || s->ReturnCode || s->HeaderLength != sizeof *s || out[sizeof *s + 4] || !cut325((const WORD *)(out + sizeof *s + OUT325))) return;
+        {
+            memset(q, 0, sizeof q); k->HeaderLength = sizeof *k; memcpy(k->Signature, "SCSIDISK", 8); k->Timeout = 10; k->ControlCode = 0x1B0506UL; k->Length = sizeof q - sizeof *k;
+            memcpy(q + sizeof *k, p + sizeof *k, IN325); { BYTE *t = q + sizeof *k + 4; t[0] = 0xDA; t[1] = t[2] = 1; t[3] = 0x4F; t[4] = 0xC2; t[6] = 0xB0; }
+            smart = (DeviceIoControl)(h, C_MINIPORT, q, sizeof q, q, sizeof q, &got, NULL) && !k->ReturnCode && !q[sizeof *k + 4];
+        }
+        mend325((WORD *)(out + sizeof *s + OUT325), smart, 0);
+    }
+    SetLastError(0);
+}
 static int run325(HANDLE h, const DVFACT *f, CMD325 *c, int smart)        /* smart: the program used the system's own codes, and those were refused */
 {
-    int want = c->t[6] == 0xB0 && c->t[0] == 0xDA, r; DWORD e = GetLastError();        /* RETURN STATUS: the answer is in the registers */
+    int want = c->t[6] == 0xB0 && c->t[0] == 0xDA, r; DWORD e = GetLastError(); BYTE cmd = c->t[6];        /* RETURN STATUS: the answer is in the registers */
     if (!c->secs || c->secs > 3600) c->secs = 10;
     r = sat325(h, f, c, want);
     if (r == R_NONE) r = mini325(f, c, want);
     if (r == R_NONE && !smart) r = own325(h, c, want);
+    if (r == R_OK && c->dir == 1 && c->len >= 512 && cmd == 0xEC && nt4_325() && cut325((const WORD *)c->data)) {
+        CMD325 s; memset(&s, 0, sizeof s); s.t[0] = 0xDA; s.t[1] = s.t[2] = 1; s.t[3] = 0x4F; s.t[4] = 0xC2; s.t[6] = 0xB0;
+        mend325((WORD *)c->data, run325(h, f, &s, smart) == R_OK, secs325(h));
+    }
     SetLastError(e);
     return r;
 }

@@ -2,7 +2,7 @@
  * smartst.c - RetroExtender probe: S.M.A.R.T. of a disk, by every way programs use
  * by ages2001
  *
- * SMARTST output-file [disk number]
+ * SMARTST output-file [disk number [all]]
  *
  * SMART_GET_VERSION, SMART_RCV_DRIVE_DATA (IDENTIFY, attributes, thresholds),
  * SMART_SEND_DRIVE_COMMAND (status), IOCTL_IDE_PASS_THROUGH and
@@ -12,13 +12,16 @@
 #include <stdio.h>
 #include <string.h>
 
+static int g_all;                                                    /* a third argument: the 256 words too */
 static void text(char *o, const BYTE *id, int w, int n)              /* n words of the IDENTIFY data as text */
 {
     int i; for (i = 0; i < n; i++) { o[2 * i] = (char)id[2 * (w + i) + 1]; o[2 * i + 1] = (char)id[2 * (w + i)]; }
     for (i = 2 * n; i > 0 && (o[i - 1] == ' ' || !o[i - 1]); i--) ; o[i] = 0;
 }
 static void ident(FILE *f, const BYTE *id)
-{ char m[44], s[24], r[12]; text(s, id, 10, 10); text(r, id, 23, 4); text(m, id, 27, 20); fprintf(f, "model '%s' serial '%s' firmware '%s' SMART %s\n", m, s, r, id[164] & 1 ? id[170] & 1 ? "on" : "off" : "none"); }
+{ char m[44], s[24], r[12]; text(s, id, 10, 10); text(r, id, 23, 4); text(m, id, 27, 20); fprintf(f, "model '%s' serial '%s' firmware '%s' SMART %s\n", m, s, r, id[164] & 1 ? id[170] & 1 ? "on" : "off" : "none");
+  { const WORD *w = (const WORD *)id; int i, last = 0; for (i = 0; i < 256; i++) if (w[i]) last = i; fprintf(f, "                 last word that is not 0: %d; words 0 %04x, 47 %04x, 49 %04x, 53 %04x, 60 %04x %04x, 63 %04x, 80 %04x, 82 %04x, 85 %04x, 88 %04x\n", last, w[0], w[47], w[49], w[53], w[60], w[61], w[63], w[80], w[82], w[85], w[88]);
+    if (g_all) for (i = 0; i < 256; i++) fprintf(f, "%s%04x%s", i & 15 ? "" : "                 ", w[i], (i & 15) == 15 ? "\n" : " "); } }
 static void attrs(FILE *f, const BYTE *d)
 {
     int i, sum = 0; for (i = 0; i < 512; i++) sum += d[i];
@@ -30,6 +33,7 @@ int main(int argc, char **argv)
 {
     char p[40]; FILE *f; HANDLE h; DWORD got = 0; static BYTE in[600], out[1100]; int i, n = argc > 2 ? atoi(argv[2]) : 0; BOOL ok;
     if (argc < 2 || !(f = fopen(argv[1], "w"))) { printf("SMARTST output-file [disk number]\n"); return 2; }
+    g_all = argc > 3;
     sprintf(p, "\\\\.\\PhysicalDrive%d", n);
     fprintf(f, "SMARTST  host GetVersion=0x%08lx  %s\n", (unsigned long)GetVersion(), p);
     h = CreateFileA(p, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
