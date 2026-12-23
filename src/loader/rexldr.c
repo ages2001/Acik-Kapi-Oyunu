@@ -642,6 +642,32 @@ static int has_rex_section(const char *path)
     return r;
 }
 
+/* A program's own DLL that has the name of one of REX's runtime DLLs (Office
+ * 2007 brings its own RICHED20.DLL): prepared, it has REX's section like a
+ * copy of ours, but its original is in _REX\ - copies of ours never have one
+ * there.  After an update of REX it was taken for an old copy and Wine's was
+ * written over it (measured: no CreateTextBoxLayout any more, Excel's charts
+ * without a single letter).  1: the program's own, not to be replaced; one
+ * that was replaced before (another link time than its original) gets its
+ * original back and is prepared again when it is loaded. */
+static DWORD link_time(const char *path)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    unsigned char b[1024]; DWORD got = 0, r = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &got, NULL) && got >= 0x40 && b[0] == 'M' && b[1] == 'Z' && *(DWORD *)(b + 0x3C) + 24 < got) r = *(DWORD *)(b + *(DWORD *)(b + 0x3C) + 8);
+    CloseHandle(h);
+    return r;
+}
+static int own_dll(const char *dir, const char *name, const char *d)
+{
+    char bd[MAX_PATH], o[MAX_PATH];
+    rex_path_join(dir, "_REX", bd, MAX_PATH); rex_path_join(bd, name, o, MAX_PATH);
+    if (GetFileAttributesA(o) == 0xFFFFFFFF || has_rex_section(o)) return 0;
+    if (link_time(o) != link_time(d) && restore_orig(o, d, bd)) ldr_trace("REXLDR: the program's own DLL again", d, 0, 0);
+    return 1;
+}
+
 /* is path inside dir (both full paths)? */
 static int under_dir(const char *path, const char *dir)
 {
@@ -1090,7 +1116,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                      * section and is older than this REXSHIM): patched again, so that
                      * functions REXSHIM has taken over since reach it too (NT 3.1's
                      * SetRectEmpty(NULL) from the ReactOS common controls) */
-                    if (!has_rex_section(d) || !older_than_shim(d, instdir)) continue;
+                    if (!has_rex_section(d) || own_dll(dir, as[ik], d) || !older_than_shim(d, instdir)) continue;
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
                     {
