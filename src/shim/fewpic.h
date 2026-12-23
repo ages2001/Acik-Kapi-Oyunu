@@ -129,7 +129,7 @@ static void fp_spread(BYTE *f, BYTE *t, int bw, int bh)
 #define FP_MAX 20
 #define FP_CELL(r, g, b) (((r) >> 4) << 8 | ((g) >> 4) << 4 | (b) >> 4)
 static struct { int ok, n; DWORD own[2 * FP_MAX]; BYTE cell[512]; int q[FP_MAX][3], lum[FP_MAX], at[16], lv[16]; long rgb[FP_MAX][3]; BYTE val[FP_MAX], have[512], pat[4096][16]; } g_mix;      /* ok: -1 = not wanted */
-static const BYTE g_fpbay[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+static const BYTE g_fpbay[16] = { 14, 2, 10, 5, 11, 6, 15, 3, 0, 9, 4, 12, 7, 13, 1, 8 };      /* (dxscreen.c says why this order) */
 static int fp_curve(int v)
 {
     double x, y; int i;

@@ -26,7 +26,12 @@
 #include "rexdx.h"
 #include "rexlegacy.h"
 
-static const BYTE g_bay[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+/* The order in which the 16 places of a 4 x 4 field get the darker colours.  Every beginning of it lies evenly in the
+ * field, and evenly on the four grids of every second row and column: with the usual order (0 8 2 10 / 12 4 14 6 ...)
+ * the few red and purple dots of a brown or a sky all stood on one of them, and the picture of a virtual machine's
+ * window at half size, or a photograph of the screen, was pink.  Measured on two games: 33 and 35 off at half size
+ * before, 13 and 18 now; the means and the noise are the same. */
+static const BYTE g_bay[16] = { 14, 2, 10, 5, 11, 6, 15, 3, 0, 9, 4, 12, 7, 13, 1, 8 };
 struct RXKEY { HWND w; DWORD fmt; int sw, sh, x0, y0; RECT d; };      /* which picture, where */
 static struct {
     int ok, bpp; DWORD fmt;                      /* fmt: the layout as a Direct3D format, 0 for 4 and 8 bpp */
