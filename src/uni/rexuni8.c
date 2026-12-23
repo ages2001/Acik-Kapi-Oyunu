@@ -36,6 +36,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "../common/rexpeek.h"
 #include "rexlegacy.h"
 #include "unimsg.h"
 #include "unifit.h"
@@ -820,7 +821,7 @@ static void got8(LPMSG g, int removed)
 U BOOL WINAPI rexu_GetMessageW(LPMSG g, HWND h, UINT f1, UINT f2)
 { BOOL r = GetMessageA(g, h, f1, f2); if (r && r != -1) got8(g, 1); return r; }
 U BOOL WINAPI rexu_PeekMessageW(LPMSG g, HWND h, UINT f1, UINT f2, UINT rm)
-{ BOOL r = PeekMessageA(g, h, f1, f2, rm); if (r) got8(g, rm & PM_REMOVE); return r; }
+{ BOOL r = g && (rm & 0xFFFF0000UL) && LOWORD(GetVersion()) == 4 /* 95 */ ? rexpeek_qs(PeekMessageA, g, h, f1, f2, rm) : PeekMessageA(g, h, f1, f2, rm); if (r) got8(g, rm & PM_REMOVE); return r; }
 /* ... and back to what the system knows; 0: the character is in no code page */
 static int back8(const MSG *g, MSG *a)
 {

@@ -167,7 +167,27 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      free(tlsdata);
      NtCurrentTeb()->ReservedForOle = NULL;
-@@ -2443,8 +2321,36 @@
+@@ -2163,6 +2041,19 @@
+                 check_apc = FALSE;
+             }
+ 
++            /* (RetroExtender) A look for other messages takes the "new message" mark from a call that was posted to the
++             * apartment's window meanwhile, on Windows before 2000 always: the last look before the wait is for calls. */
++            if (res == WAIT_TIMEOUT && apt->win && !(flags & COWAIT_WAITALL))
++            {
++                MSG msg;
++
++                if (PeekMessageW(&msg, apt->win, 0, 0, PM_NOREMOVE | PM_NOYIELD))
++                {
++                    res = WaitForMultipleObjectsEx(handle_count, handles, FALSE, 0, FALSE);
++                    if (res == WAIT_TIMEOUT) res = WAIT_OBJECT_0 + handle_count;
++                }
++            }
++
+             if (res == WAIT_TIMEOUT)
+                 res = MsgWaitForMultipleObjectsEx(handle_count, handles,
+                         timeout == INFINITE ? INFINITE : start_time + timeout - now,
+@@ -2443,8 +2334,36 @@
      IContextCallback IContextCallback_iface;
      IObjContext IObjContext_iface;
      LONG refcount;
@@ -204,7 +224,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  static inline struct thread_context *impl_from_IComThreadingInfo(IComThreadingInfo *iface)
  {
      return CONTAINING_RECORD(iface, struct thread_context, IComThreadingInfo_iface);
-@@ -2500,15 +2406,25 @@
+@@ -2500,15 +2419,25 @@
  {
      struct thread_context *context = impl_from_IComThreadingInfo(iface);
  
@@ -238,7 +258,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  static HRESULT WINAPI thread_context_info_GetCurrentApartmentType(IComThreadingInfo *iface, APTTYPE *apttype)
-@@ -2591,9 +2507,47 @@
+@@ -2591,9 +2520,47 @@
  static HRESULT WINAPI thread_context_callback_ContextCallback(IContextCallback *iface,
          PFNCONTEXTCALL callback, ComCallData *param, REFIID riid, int method, IUnknown *punk)
  {
@@ -288,7 +308,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  static const IContextCallbackVtbl thread_context_callback_vtbl =
-@@ -2709,6 +2663,7 @@
+@@ -2709,6 +2676,7 @@
  HRESULT WINAPI CoGetContextToken(ULONG_PTR *token)
  {
      struct tlsdata *tlsdata;
@@ -296,7 +316,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      HRESULT hr;
  
      TRACE("%p\n", token);
-@@ -2725,13 +2680,22 @@
+@@ -2725,13 +2693,22 @@
      if (!token)
          return E_POINTER;
  
@@ -320,7 +340,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
          context->IComThreadingInfo_iface.lpVtbl = &thread_context_info_vtbl;
          context->IContextCallback_iface.lpVtbl = &thread_context_callback_vtbl;
-@@ -2739,9 +2703,13 @@
+@@ -2739,9 +2716,13 @@
          /* Context token does not take a reference, it's always zero until the
             interface is explicitly requested with CoGetObjectContext(). */
          context->refcount = 0;

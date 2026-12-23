@@ -16,13 +16,26 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "../common/rexpeek.h"
 #define REXAPI
 
 #define SYSTIMER361 0x0118
 void rexsh_view_msg(MSG *m);                                     /* shimapi401.c */
 static void later361(LPMSG m) { if (m) rexsh_view_msg(m); if (m && m->message == SYSTIMER361 && m->wParam == (WPARAM)0xFFFFFFFFUL) m->wParam = 0xFFFF; }
-REXAPI BOOL WINAPI rex_PeekMessageW(LPMSG m, HWND h, UINT a, UINT b, UINT f) { BOOL r = PeekMessageW(m, h, a, b, f); if (r) later361(m); return r; }
-REXAPI BOOL WINAPI rex_PeekMessageA(LPMSG m, HWND h, UINT a, UINT b, UINT f) { BOOL r = PeekMessageA(m, h, a, b, f); if (r) later361(m); return r; }
+/* the kinds of messages in the high word (src/common/rexpeek.h): Windows 98 / 2000 know them */
+static BOOL old_361(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); int a = LOBYTE(LOWORD(v)), b = HIBYTE(LOWORD(v)); is = (v & 0x80000000UL) ? a == 4 && b < 10 : a < 5; } return is; }
+REXAPI BOOL WINAPI rex_PeekMessageW(LPMSG m, HWND h, UINT a, UINT b, UINT f)
+{
+    BOOL r = m && (f & 0xFFFF0000UL) && old_361() ? rexpeek_qs(PeekMessageW, m, h, a, b, f) : PeekMessageW(m, h, a, b, f);
+    if (r) later361(m);
+    return r;
+}
+REXAPI BOOL WINAPI rex_PeekMessageA(LPMSG m, HWND h, UINT a, UINT b, UINT f)
+{
+    BOOL r = m && (f & 0xFFFF0000UL) && old_361() ? rexpeek_qs(PeekMessageA, m, h, a, b, f) : PeekMessageA(m, h, a, b, f);
+    if (r) later361(m);
+    return r;
+}
 REXAPI BOOL WINAPI rex_GetMessageW(LPMSG m, HWND h, UINT a, UINT b) { BOOL r = GetMessageW(m, h, a, b); if (r) later361(m); return r; }
 REXAPI BOOL WINAPI rex_GetMessageA(LPMSG m, HWND h, UINT a, UINT b) { BOOL r = GetMessageA(m, h, a, b); if (r) later361(m); return r; }
 static int nt3_361(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; } return is; }

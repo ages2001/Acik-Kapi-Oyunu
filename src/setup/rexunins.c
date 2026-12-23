@@ -160,7 +160,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     if (!silent) {
         char q[512];
-        wsprintfA(q,"Remove %s and all of its RetroExtender files?",name);
+        wsprintfA(q, lstrcmpiA(name, "RetroExtender") ? "Remove %s and all of its RetroExtender files?" : "Remove %s and all of its files?", name);
         if (MessageBoxA(NULL,q,REX_NAME" - Uninstall",MB_YESNO|MB_ICONQUESTION)!=IDYES)
             return 0;
     }

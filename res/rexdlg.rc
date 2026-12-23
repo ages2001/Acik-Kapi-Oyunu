@@ -18,8 +18,8 @@ BEGIN
     GROUPBOX        "Compatibility mode", -1, 7, 108, 238, 60
     LTEXT           "Report Windows version as:", -1, 14, 123, 92, 10
     COMBOBOX        IDC_SPOOF, 108, 121, 130, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "", IDC_GNOTE, 14, 142, 150, 18
-    PUSHBUTTON      "System-wide default...", IDC_GLOBAL, 166, 146, 72, 14
+    LTEXT           "", IDC_GNOTE, 14, 142, 136, 18
+    PUSHBUTTON      "System-wide default...", IDC_GLOBAL, 153, 146, 85, 14
     LTEXT           "", IDC_PATH, 7, 172, 238, 16
     DEFPUSHBUTTON   "Save", IDOK, 136, 192, 52, 16
     PUSHBUTTON      "Cancel", IDCANCEL, 193, 192, 52, 16
