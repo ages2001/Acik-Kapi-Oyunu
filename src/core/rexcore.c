@@ -2478,13 +2478,39 @@ static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
     if (ok && pp) rexpp_note(pi, pp);                             /* NT 3.1: the parent it asked for */
     return ok;
 }
+/* CREATE_NO_WINDOW (Windows NT 4.0): a console program without its window.
+ * NT 3.x, 95, 98 and ME do not know the flag, and a black window came up for
+ * every tool a program with windows starts (measured: NetBeans and Ant on NT
+ * 3.1, java.exe in front of the editor for as long as it ran).  There: a
+ * console of its own whose window is hidden.  Programs with windows are left
+ * alone, as the flag means it.  1: *FL and SI (a copy) are changed. */
+static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
+static int no_window(LPCSTR app, LPCSTR cmd, DWORD *fl, DWORD *sifl, WORD *show)
+{
+    DWORD v = GetVersion(), n; char f[MAX_PATH]; BYTE b[0x40], h[96]; HANDLE x; int con = 0, k;
+    if (!(*fl & 0x08000000UL) || (*fl & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) || (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 4)) return 0;
+    if (!child_exe_a(app, cmd, f)) return 0;
+    k = lstrlenA(f);
+    if (k > 4 && (!lstrcmpiA(f + k - 4, ".bat") || !lstrcmpiA(f + k - 4, ".cmd") || !lstrcmpiA(f + k - 4, ".com"))) con = 1;
+    else {
+        x = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (x == INVALID_HANDLE_VALUE) return 0;
+        if (ReadFile(x, b, sizeof b, &n, NULL) && n == sizeof b && *(WORD *)b == 0x5A4D && SetFilePointer(x, *(LONG *)(b + 0x3C), NULL, FILE_BEGIN) != 0xFFFFFFFFUL &&
+            ReadFile(x, h, sizeof h, &n, NULL) && n == sizeof h && *(DWORD *)h == 0x4550) con = *(WORD *)(h + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_CUI;
+        CloseHandle(x);
+    }
+    if (!con) return 0;
+    *fl = (*fl & ~0x08000000UL) | CREATE_NEW_CONSOLE; *sifl |= STARTF_USESHOWWINDOW; *show = SW_HIDE;
+    return 1;
+}
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOA plain; void *st; BOOL ok;
+    STARTUPINFOA plain; STARTUPINFOA hid; void *st; BOOL ok;
+    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) { memcpy(&hid, si, sizeof hid); if (no_window(app, cmd, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid; }
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
@@ -3176,7 +3202,13 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    STARTUPINFOW plain; void *st; BOOL ok;
+    STARTUPINFOW plain; STARTUPINFOW hid; void *st; BOOL ok;
+    if (si && (flags & 0x08000000UL) && !(flags & 0x00080000UL)) {
+        char aa[MAX_PATH * 2], ac[2048]; aa[0] = ac[0] = 0;
+        if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, aa, sizeof aa, NULL, NULL);
+        if (cmd && !WideCharToMultiByte(CP_ACP, 0, cmd, -1, ac, sizeof ac, NULL, NULL)) ac[sizeof ac - 1] = 0;      /* (a longer line: its beginning names the program) */
+        memcpy(&hid, si, sizeof hid); if (no_window(app ? aa : NULL, cmd ? ac : NULL, &flags, &hid.dwFlags, &hid.wShowWindow)) si = &hid;
+    }
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
