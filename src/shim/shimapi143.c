@@ -229,12 +229,13 @@ void rexsh_progedge(HWND h)
 }
 /* REXCORE, after a program created a control or a window with a title bar on NT 3.x */
 void rexsh_textfix(HWND h);
+void rexsh_front_new(HWND h);
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
 {
     char c[32];
     if (!nt3_143() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
     rexsh_textfix(h);                                                   /* shimapi187.c: characters the system cannot draw */
-    if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) return FALSE;       /* (a window with a title bar) */
+    if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) { rexsh_front_new(h); return FALSE; }       /* (a window with a title bar; shimapi345.c) */
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
     if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
     if (!lstrcmpiA(c, "Button")) rexsh_ownbutton(h);                           /* shimapi85.c */

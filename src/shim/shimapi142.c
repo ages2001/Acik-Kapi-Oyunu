@@ -392,10 +392,11 @@ REXAPI BOOL WINAPI rex_EndMenu(void)
 }
 typedef struct { UINT cb, mask, type, state, id; HMENU sub; HBITMAP chk, unchk; ULONG_PTR data; void *text; UINT cch; HBITMAP bmp; } MII142;
 BOOL WINAPI rex_GetMenuItemInfoW(HMENU, UINT, BOOL, MII142 *);
+BOOL rexsh_mii_get(FARPROC fn, HMENU h, UINT item, BOOL bypos, void *m, int wide);       /* shimapi332.c */
 REXAPI BOOL WINAPI rex_GetMenuItemInfoA(HMENU m, UINT it, BOOL pos, MII142 *i)
 {
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, MII142 *); WCHAR w[1024]; void *t; UINT n; BOOL r; HOST142(P, "GetMenuItemInfoA");
-    if (f) return f(m, it, pos, i);
+    if (f) return rexsh_mii_get((FARPROC)f, m, it, pos, i, 0);
     if (!i || !(i->mask & (0x40 /* MIIM_STRING */ | 0x10 /* MIIM_TYPE */)) || !i->text || !i->cch) return rex_GetMenuItemInfoW(m, it, pos, i);
     t = i->text; n = i->cch;
     i->text = w; i->cch = 1024; w[0] = 0;

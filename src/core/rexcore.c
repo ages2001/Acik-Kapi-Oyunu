@@ -1040,6 +1040,31 @@ static void nt31_peb(void)
         *(USHORT *)(p + 0xAC) = (USHORT)(g_spoof_on ? g_os.build : HIWORD(v)); *(ULONG *)(p + 0xB0) = 2;
     }
 }
+/* Windows NT 3.1 counts the users of each DLL of a program, those the program was started with too.  Every later NT
+ * marks these "for good" (the count FFFFh, which its loader leaves alone); NT 3.1 does it for NTDLL alone.  And its count
+ * for KERNEL32 is wrong when a DLL with needs of its own comes and goes: 22 more at LoadLibrary, 27 fewer at FreeLibrary
+ * (.NET 4.8's NetFXCA.DLL; probe src/test/lctest.c).  After ten times KERNEL32.DLL itself was gone, and the program with
+ * it, without a word - the Windows Installer's server of .NET 4.8 between two of its steps ("HRESULT 0x80070643"); any
+ * program that loads its plug-ins again and again could go like that.  So the mark is set here. */
+static void nt31_pin(int all)
+{
+    static const char *const own[] = { "KERNEL32.DLL", "USER32.DLL", "GDI32.DLL", "ADVAPI32.DLL", "RPCRT4.DLL", "REXCORE.DLL", "REXSHIM.DLL" };
+    BYTE *p, *head, *e; DWORD v = GetVersion(); HMODULE m[7]; int i, n = 0, k = 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return;
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (!p || !(p = *(BYTE **)(p + 0x0C))) return;
+    for (i = 0; i < 7; i++) m[i] = GetModuleHandleA(own[i]);
+    head = p + 0x0C;
+    for (e = *(BYTE **)head; e && e != head && n < 1024; e = *(BYTE **)e, n++) {
+        for (i = 0; i < 7; i++) if (m[i] && m[i] == *(HMODULE *)(e + 0x18)) break;
+        if ((all || i < 7) && *(WORD *)(e + 0x38) != 0xFFFF) { *(WORD *)(e + 0x38) = 0xFFFF; k++; }
+    }
+    rexc_trace("DLLs marked as loaded for good (NT 3.1)", "", (DWORD)k, (DWORD)n);
+}
 #endif
 
 /* RetroExtender's own programs never get the program-side hooks: REXLDR,
@@ -1729,6 +1754,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         fill_peb();
 #ifndef _WIN64
         nt31_peb();
+        nt31_pin(reserved != NULL);
 #endif
         install_hooks();
         augment_exports();
@@ -2691,7 +2717,7 @@ static void follow_prep_a(const char *file)
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     {   /* RetroExtender's own files are never prepared (REXLDR: rex_runtime) */
         const char *bn = rex_basename(file);
-        if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL")) return;
+        if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
     }
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
     fresh_to_disk(file); SetLastError(e);
@@ -3487,6 +3513,10 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
               return u;
           }
       }
+      /* The Windows Runtime came with Windows 8: a program told an older version finds none, as there.  (.NET 4.8's CLR
+       * takes COMBASE.DLL with RoInitialize for the whole of it and asks for more: "Failed to get entry point
+       * RoGetParameterizedTypeInstanceIID") */
+      if (g_spoof_on && g_os.plat == 2 && (g_os.major < 6 || (g_os.major == 6 && g_os.minor < 2)) && (ll_same(base, "combase.dll") || !rexl_strnicmp(base, "api-ms-win-core-winrt-", 22))) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
           if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
@@ -5108,6 +5138,14 @@ static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
+/* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
+static DWORD bar_style(DWORD st, const void *cls, BOOL wide)
+{
+    typedef DWORD (WINAPI *P)(DWORD); static P f; static int asked;
+    if ((st & 0x0C) != 0x08 || !is_class(cls, wide, "toolbarwindow32")) return st;
+    if (!asked) { asked = 1; if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); if (g_shim && p_GetProcAddress) f = (P)p_GetProcAddress(g_shim, "RexBarStyle"); }
+    return f ? f(st) : st;
+}
 /* CW_USEDEFAULT on Windows NT 3.x: a window without a size of its own gets a
  * quarter of the screen (measured on NT 3.1 at 640x480: 320x240) and HxD's
  * panels did not fit into it.  Windows 95 / NT 4.0 and later give three
@@ -5322,7 +5360,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = edge_style(ex, st, cls, TRUE);
+        st = bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
@@ -5347,7 +5385,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = edge_style(ex, st, cls, FALSE);
+        st = bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);

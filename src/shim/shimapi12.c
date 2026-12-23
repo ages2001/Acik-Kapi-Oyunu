@@ -520,6 +520,8 @@ typedef struct { UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu; HBITMAP
 #define MIIM_FTYPE_ 0x100
 int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);   /* shimapi154.c */
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s);                       /* shimapi88.c */
+BOOL rexsh_mii_put(FARPROC fn, HMENU h, UINT item, BOOL bypos, const void *m, int wide, int insert);           /* shimapi332.c */
+BOOL rexsh_mii_get(FARPROC fn, HMENU h, UINT item, BOOL bypos, void *m, int wide);
 static UINT mflags12(const RX12_MII *m)
 {
     UINT f = 0;
@@ -544,7 +546,7 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, const RX12_MII *);
     P n = (P)U32("InsertMenuItemW");
     UINT f; UINT_PTR id; LPCWSTR text = L"";
-    if (n) return n(h, item, bypos, m);
+    if (n) return rexsh_mii_put((FARPROC)n, h, item, bypos, m, 1, 1);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     f = mflags12(m) | (bypos ? MF_BYPOSITION : MF_BYCOMMAND);
     id = (f & MF_POPUP) ? (UINT_PTR)m->hSubMenu : ((m->fMask & MIIM_ID_) ? m->wID : 0);
@@ -567,7 +569,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, RX12_MII *);
     P n = (P)U32("GetMenuItemInfoW");
     UINT st, kid; int pos, own = 0; HMENU sub; ULONG_PTR kdata;
-    if (n) return n(h, item, bypos, m);
+    if (n) return rexsh_mii_get((FARPROC)n, h, item, bypos, m, 1);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     pos = bypos || rexsh_mi_find(&h, &item) ? (int)item : -1;
     if (pos < 0) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }
@@ -600,7 +602,7 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, const RX12_MII *);
     P n = (P)U32("SetMenuItemInfoW");
     UINT by = bypos ? MF_BYPOSITION : MF_BYCOMMAND;
-    if (n) return n(h, item, bypos, m);
+    if (n) return rexsh_mii_put((FARPROC)n, h, item, bypos, m, 1, 0);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (!bypos) {
         if (!rexsh_mi_find(&h, &item)) { SetLastError(1456 /* ERROR_MENU_ITEM_NOT_FOUND */); return FALSE; }

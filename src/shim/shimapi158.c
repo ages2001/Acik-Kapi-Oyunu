@@ -226,12 +226,19 @@ static int toolwidth158(HWND h, int cx)                    /* TOOLBAR_AutoSize w
     if (!GetWindowRect(h, &r) || !GetClientRect(GetParent(h), &p) || cx < p.right) return cx;
     return (int)(r.right - r.left);
 }
-REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
+static BOOL swp158(HWND h, HWND a, int x, int y, int cx, int cy, UINT f, void *from)
 {
-    if (f == (SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE) && !a && rexsh_ros_caller(((void *const *)&h)[-1])) cx = toolwidth158(h, cx);
+    if (f == (SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE) && !a && rexsh_ros_caller(from)) cx = toolwidth158(h, cx);
     if (!(f & LATER158) || !(f & refused158())) return SetWindowPos(h, a, x, y, cx, cy, f);
     if ((f & refused158() & ASYNC158) && IsWindow(h) && GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId() && later158(h, a, x, y, cx, cy, f)) return TRUE;
     return pos158(h, a, x, y, cx, cy, f);
+}
+void rexsh_front_new(HWND h);                                                   /* shimapi345.c */
+REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
+{
+    BOOL r = swp158(h, a, x, y, cx, cy, f, ((void *const *)&h)[-1]);
+    if (r && (f & (SWP_SHOWWINDOW | SWP_NOACTIVATE)) == SWP_SHOWWINDOW) { DWORD e = GetLastError(); rexsh_front_new(h); SetLastError(e); }
+    return r;
 }
 /* (SWP_NOSENDCHANGING is left out here: the window hears of the move before,
  * as on every NT 3.1, when EndDeferWindowPos makes it) */
@@ -245,4 +252,19 @@ int rexsh_dlglook_override(const char *name)                /* (rexh_dlglook in 
     if (GetVersion() & 0x80000000UL) return !rexl_ncmp(name, "SetWindowPos");
     if (nt4_158()) return !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos");
     return nt3x158() && (!rexl_ncmp(name, "MapDialogRect") || !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos") || !rexl_ncmp(name, "DeferWindowPos"));
+}
+
+/* ---- a toolbar that keeps the width it is given -------------------------------------------
+ * CCS_NOPARENTALIGN without CCS_NORESIZE: common controls 6 leave the width as
+ * it is set.  COMCTL32 before that makes such a toolbar wider with every call
+ * (measured on Windows 2000 with TBWTEST: 100 points became 360, then 630, then
+ * 900), and it lies over what stands beside it (Rufus: START could not be
+ * clicked).  A program with the manifest for version 6 gets its toolbar with
+ * CCS_NORESIZE where the system's control is the older one (REXCORE,
+ * CreateWindowEx). */
+int rexsh_cc6(void);                                            /* shimapi74.c */
+REXAPI DWORD WINAPI rex_RexBarStyle(DWORD st)
+{
+    DWORD v = GetVersion();          /* (XP's version 6.0 does it as well: Rufus' START lay under the toolbar there too) */
+    return (st & 0x0C) == 0x08 && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) && !GetModuleHandleA("RXCOMCTL.DLL") && rexsh_cc6() ? st | 0x04 : st;
 }

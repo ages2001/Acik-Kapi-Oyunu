@@ -10,11 +10,15 @@ hitest
 tltest
 cptest
 crtest
+p7test
+smartst
+mnusub
 pitest
 cwtest
 cltest
 runwait
 lctest
+edgetst user32.lib gdi32.lib
 fptest
 sdtest
 rdtest
@@ -127,5 +131,13 @@ rndtest user32.lib gdi32.lib
 icntest user32.lib shell32.lib advapi32.lib
 regtest user32.lib
 nstest
+lctest
+edgetst user32.lib gdi32.lib
 setdw advapi32.lib
 hogtest
+semtst
+addroot
+apttst
+proptst user32.lib
+lyrtst user32.lib gdi32.lib
+captst user32.lib gdi32.lib

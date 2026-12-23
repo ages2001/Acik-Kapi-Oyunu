@@ -257,8 +257,12 @@ static LONG style80(HWND h, int i, LONG v, int wide)
 }
 ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
 static LONG back80(int i, LONG v) { return i == -4 || i == 4 || i == -24 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 1); return back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
+int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap); void rexsh_static_type(HWND h, DWORD to, const WCHAR *t);                      /* shimapi94.c */
+static LONG set80(HWND h, int i, LONG v, int wide) { if (styles80(h, i)) return style80(h, i, v, wide); return wide ? SetWindowLongW(h, i, v) : SetWindowLongA(h, i, v); }
+static LONG style_80(HWND h, LONG v, int wide)                  /* GWL_STYLE */
+{ WCHAR t[512]; LONG r; int k = rexsh_static_pre(h, (DWORD)v, t, 512); r = set80(h, GWL_STYLE, v, wide); if (k > 0) rexsh_static_type(h, (DWORD)v, t); return r; }
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1); return back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
 /* GCL_WNDPROC is the program's own procedure, never the thunk: Excel 2007
@@ -517,23 +521,44 @@ static void deftrace80(HWND h, UINT m, WPARAM w, LPARAM l)
 /* the command that opens the menu bar (SC_MOUSEMENU, SC_KEYMENU): shimapi154.c */
 int rexsh_menuloop(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);
 #define MENULOOP80(m, w) ((m) == WM_SYSCOMMAND && (((w) & 0xFFF0) == 0xF090 || ((w) & 0xFFF0) == 0xF100) && nt3x80())
+/* A window that has made the room of its title bar a part of its client area
+ * (WM_NCCALCSIZE: Office 2007, Chrome, Electron) and draws there itself.
+ * DefWindowProc paints the system's title bar for a new text or another
+ * active window at once, over the program's own; where windows are composed
+ * (since Vista) it does not.  Such a window is not visible to the painting
+ * code for the time of the call - what programs of that time did themselves. */
+static LONG owncap80(HWND h, UINT m)                         /* its style if so, else 0 */
+{
+    LONG st; RECT r; POINT o;
+    if ((m != WM_SETTEXT && m != WM_NCACTIVATE) || !nt3x80()) return 0;
+    st = GetWindowLongA(h, GWL_STYLE);
+    if ((st & (WS_CAPTION | WS_VISIBLE | WS_CHILD | WS_MINIMIZE)) != (WS_CAPTION | WS_VISIBLE)) return 0;
+    o.x = o.y = 0;
+    if (!GetWindowRect(h, &r) || !ClientToScreen(h, &o)) return 0;
+    return o.y - r.top < GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CYCAPTION) / 2 ? st : 0;
+}
 REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r;
+    LRESULT r; LONG st;
     if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 1, &r)) return r;
     if (on80 == 2) deftrace80(h, m, w, l);
     if (defmsg80(h, m, w, l, &r)) return r;
     depth80++; if (on80 != 2) deftrace80(h, m, w, l);
+    if ((st = owncap80(h, m)) != 0) SetWindowLongW(h, GWL_STYLE, st & ~WS_VISIBLE);
     r = DefWindowProcW(h, m, w, l);
+    if (st) SetWindowLongW(h, GWL_STYLE, GetWindowLongW(h, GWL_STYLE) | WS_VISIBLE);
     depth80--;
     return r;
 }
 REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r;
+    LRESULT r; LONG st;
     if (MENULOOP80(m, w) && rexsh_menuloop(h, m, w, l, 0, &r)) return r;
     if (defmsg80(h, m, w, l, &r)) return r;
-    return DefWindowProcA(h, m, w, l);
+    if ((st = owncap80(h, m)) != 0) SetWindowLongA(h, GWL_STYLE, st & ~WS_VISIBLE);
+    r = DefWindowProcA(h, m, w, l);
+    if (st) SetWindowLongA(h, GWL_STYLE, GetWindowLongA(h, GWL_STYLE) | WS_VISIBLE);
+    return r;
 }
 
 int rexsh_wndproc_override(const char *name)

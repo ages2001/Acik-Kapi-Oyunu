@@ -193,8 +193,8 @@ static int rexh_fback(const char *fn)
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "CreateFontIndirectA") || !rexl_ncmp(fn, "CreateFontA");      /* fonts Windows 9x lacks (src/uni/uniface.h) */
-    if (LOBYTE(LOWORD(v)) >= 5) return 0;
-    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
+    if (LOBYTE(LOWORD(v)) > 5) return 0;
+    for (i = LOBYTE(LOWORD(v)) == 5 ? (int)(sizeof n / sizeof n[0]) - 4 : 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;      /* (2000, XP: names of fonts only, their GDI finds missing characters itself) */
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
@@ -253,8 +253,10 @@ static int rexh_res(const char *fn)
     DWORD v = GetVersion(); int i;
     /* before Windows XP: the dialog functions (the first eight names) - a
      * template that names a common-control class gets the class registered
-     * first, which XP's activation contexts do by themselves (shimapi25.c) */
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) == 0))
+     * first, which XP's activation contexts do by themselves (shimapi25.c);
+     * XP and 2003: for the font of a template alone ("Segoe UI Symbol" was
+     * Tahoma Bold there: Rufus' window was a quarter too wide) */
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5)
         for (i = 0; i < 8; i++) if (!rexl_ncmp(fn, names[i])) return 1;
     /* Windows 9x: ReadFile / WriteFile refuse an OVERLAPPED structure for disk
      * files; REXSHIM does the positioned read / write (shimapi26.c), and keeps
@@ -393,7 +395,10 @@ static int rexh_sysinfo(const char *fn)
 static int rexh_storage(const char *fn)
 {
     DWORD v = GetVersion();
-    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) && !rexl_ncmp(fn, "DeviceIoControl");
+    /* (Windows 2000 too: the codes with 64-bit sizes and _EX came with XP;
+     * XP and 2003: a program may pass no place for the number of bytes, which
+     * they would write to all the same - Rufus fell over it) */
+    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5) && !rexl_ncmp(fn, "DeviceIoControl");
 }
 /* Windows 9x cannot offer a named pipe.  REXSHIM's pipes (shimapi30.c) are
  * made of sections and events, so every function that takes a pipe handle
@@ -448,8 +453,8 @@ static int rexh_tok9x(const char *fn)
  * (shimapi240.c) */
 static int rexh_cs9x(const char *fn)
 {
-    /* NT 3.x: DeleteCriticalSection reads through the NULL of a section that was never initialised */
-    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) == 3 && !rexl_ncmp(fn, "DeleteCriticalSection");
+    /* NT: DeleteCriticalSection takes debugging data of a DLL's own for its own (3.x: and reads through the NULL of a section that was never initialised) */
+    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(fn, "DeleteCriticalSection");
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection") || !rexl_ncmp(fn, "InitializeCriticalSectionAndSpinCount");
 }
 
@@ -661,7 +666,11 @@ static int rexh_net(const char *fn)
 }
 /* who checks a signature gets the original of a file REX prepared (shimapi246.c), on every system */
 static int rexh_signed(const char *fn)
-{ return !rexl_ncmp(fn, "CryptQueryObject") || !rexl_ncmp(fn, "WinVerifyTrust") || !rexl_ncmp(fn, "WinVerifyTrustEx"); }
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) >= 1 && !rexl_ncmp(fn, "CryptMsgOpenToDecode")) return 1;     /* XP: SHA-256 (shimapi246.c) */
+    return !rexl_ncmp(fn, "CryptQueryObject") || !rexl_ncmp(fn, "WinVerifyTrust") || !rexl_ncmp(fn, "WinVerifyTrustEx");
+}
 /* Token rights (shimapi48.c): TOKEN_ALL_ACCESS of today's headers includes
  * TOKEN_ADJUST_SESSIONID, which NT before 5.0 does not grant */
 static int rexh_token(const char *fn)

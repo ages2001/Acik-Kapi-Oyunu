@@ -61,6 +61,8 @@ const char *rn_dbgstr_guid(const GUID *g);
 #define wine_dbg_sprintf  rn_dbg_sprintf
 #define wine_dbg_printf(...) rn_dbg_printf(0, "", "", __VA_ARGS__)
 #define __wine_dbg_strdup(s) rn_dbg_sprintf("%s", s)
+enum __wine_debug_class { __WINE_DBCL_TRACE, __WINE_DBCL_WARN, __WINE_DBCL_FIXME, __WINE_DBCL_ERR };      /* (our numbers) */
+#define wine_dbg_log(cls, ch, func, ...) do { if (rn_dbg_level >= ((cls) ? 1 : 2)) rn_dbg_printf(cls, "", func, __VA_ARGS__); } while (0)
 static inline const char *debugstr_a(const char *s) { return rn_dbgstr_an(s, -1); }
 static inline const char *debugstr_an(const char *s, int n) { return rn_dbgstr_an(s, n); }
 static inline const char *debugstr_w(const WCHAR *s) { return rn_dbgstr_wn(s, -1); }

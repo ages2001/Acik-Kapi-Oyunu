@@ -1131,6 +1131,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 343: a string of the resources by its address on Windows NT 3.x */
     "LoadStringW",
     /* batch 344: private namespaces before Windows Vista */
+    "DestroyWindow", "SetWindowPlacement",                                                            /* batch 345 */
     "CreateBoundaryDescriptorW", "CreateBoundaryDescriptorA", "AddSIDToBoundaryDescriptor", "AddIntegrityLabelToBoundaryDescriptor", "DeleteBoundaryDescriptor", "CreatePrivateNamespaceW", "CreatePrivateNamespaceA", "OpenPrivateNamespaceW", "OpenPrivateNamespaceA", "ClosePrivateNamespace",
     /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
     "ShowWindow",
@@ -1144,6 +1145,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetCursorPos", "GetMessagePos", "WindowFromPoint", "GetClientRect", "GetWindowRect",
     /* batch 364: SendMessageTimeout without a place for the answer on Windows NT 3.x */
     "SendMessageTimeoutW", "SendMessageTimeoutA",
+    /* batch 158: RexBarStyle: a toolbar keeps its width (REXCORE) */
+    "RexBarStyle",
     /* batch 402: a key that is down, as later systems say it */
     "GetKeyState",
     /* batch 365: threads that starve on Windows NT 3.x */
@@ -1152,6 +1155,10 @@ static const char *const REX_SHIM_APIS[] = {
     "ActivateKeyboardLayout", "LoadKeyboardLayoutA", "LoadKeyboardLayoutW", "UnloadKeyboardLayout",
     /* batch 217: what is waiting, asked for with kinds the system does not know */
     "GetQueueStatus",
+    /* batch 188: a window's properties, seen by all processes (NT 3.x) */
+    "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
+    /* batch 420: packaged programs: identity, classes, Direct3D 11 */
+    "D3D11CreateDeviceAndSwapChain",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
