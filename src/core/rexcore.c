@@ -395,17 +395,50 @@ static FARPROC standin_ord(HMODULE mod, unsigned ord, void *caller)
 #define GPC_LEN 36
 typedef struct { volatile HMODULE mod; volatile FARPROC r; volatile char name[GPC_LEN]; } GPC;
 static GPC g_gpc[GPC_N]; static LONG g_gpcw;
-static HMODULE g_perm[128]; static int g_nperm = -1;
+static HMODULE g_perm[256]; static int g_nperm = -1;
 static void perm_modules(void)                         /* called once, when the process starts */
 {
     MEMORY_BASIC_INFORMATION mi; BYTE *p = (BYTE *)0x10000; int n = 0;
-    while ((ULONG_PTR)p < 0x7FFE0000UL && n < 128 && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize) {
+    while ((ULONG_PTR)p < 0x7FFE0000UL && n < 256 && VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.RegionSize) {
         if (mi.State == MEM_COMMIT && mi.AllocationBase == mi.BaseAddress && !IsBadReadPtr(mi.BaseAddress, 0x40) &&
             *(WORD *)mi.BaseAddress == IMAGE_DOS_SIGNATURE) g_perm[n++] = (HMODULE)mi.BaseAddress;
         p = (BYTE *)mi.BaseAddress + mi.RegionSize;
     }
     g_nperm = n;
 }
+#ifndef _WIN64
+/* Windows NT 3.1: a prepared file gets its imports from its own start code (rexpe.c, build_iatrel).  A system fills all
+ * of them before the first start code runs, and programs rely on it: SDL2.DLL (QEMU 7.2) asks libgcc for a function in
+ * its start code, without importing it, libgcc calls libwinpthread, and neither has been started: CreateEvent went to
+ * EnterCriticalSection, the name that keeps the place.  So the copying is done here for every file there is when the
+ * process starts - REXCORE is the first to be started, the others import it - and for one loaded later when it is asked
+ * for a function before its start, with the files it needs.  Each does it once (the flag). */
+#define EARLY_MARK 0x50435852UL
+static int early_pending(HMODULE m)
+{
+    BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS *nt;
+    if (!b || ((ULONG_PTR)b & 0xFFFF) || IsBadReadPtr(b, 0x40) || *(WORD *)b != IMAGE_DOS_SIGNATURE || *(DWORD *)(b + 0x28) != EARLY_MARK) return 0;
+    nt = (IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C));
+    if (*(DWORD *)(b + 0x3C) > 0x1000 || IsBadReadPtr(nt, sizeof *nt) || nt->Signature != IMAGE_NT_SIGNATURE) return 0;
+    if (*(DWORD *)(b + 0x2C) >= nt->OptionalHeader.SizeOfImage || *(DWORD *)(b + 0x30) >= nt->OptionalHeader.SizeOfImage - 3) return 0;
+    return !IsBadReadPtr(b + *(DWORD *)(b + 0x30), 4) && !*(DWORD *)(b + *(DWORD *)(b + 0x30));
+}
+static void early_one(HMODULE m) { ((void (*)(void))((BYTE *)m + *(DWORD *)((BYTE *)m + 0x2C)))(); }
+static void early_needed(HMODULE m, int deep)
+{
+    BYTE *b = (BYTE *)m; IMAGE_IMPORT_DESCRIPTOR *d; DWORD at;
+    if (!early_pending(m)) return;
+    early_one(m);
+    at = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->OptionalHeader.DataDirectory[1].VirtualAddress;
+    if (at && deep < 32) for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + at); d->Name; d++) early_needed(GetModuleHandleA((const char *)(b + d->Name)), deep + 1);
+}
+static void early_imports(void)
+{
+    int i, n = 0;
+    for (i = 0; i < g_nperm; i++) if (early_pending(g_perm[i])) { early_one(g_perm[i]); n++; }
+    if (n) rexc_trace("imports filled in before the first start code", "", (DWORD)n, (DWORD)g_nperm);
+}
+#endif
 static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
 {
     DWORD h = (DWORD)(ULONG_PTR)mod >> 16; int i, n, k; GPC *e;
@@ -428,6 +461,9 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
     GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
+#ifndef _WIN64
+    { static int n3 = -1; if (n3 < 0) n3 = LOWORD(GetVersion()) == 0x0A03; if (n3 && early_pending(mod)) { early_needed(mod, 0); SetLastError(e0); } }
+#endif
     if (((ULONG_PTR)name >> 16) == 0 && mod) {
         if (g_shim == NULL) g_shim = GetModuleHandleA("REXSHIM.DLL");
         if (mod == g_shim) {
@@ -1685,6 +1721,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
         load_profile(inst);
         perm_modules();
+#ifndef _WIN64
+        early_imports();
+#endif
         later_env();
         ldr_from_registry();
         fill_peb();

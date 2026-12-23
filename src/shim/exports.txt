@@ -5505,6 +5505,8 @@ SendMessageTimeoutW                      rex_SendMessageTimeoutW
 SendMessageTimeoutA                      rex_SendMessageTimeoutA
 # shimapi158.c: RexBarStyle: a toolbar keeps its width (REXCORE)
 RexBarStyle                              rex_RexBarStyle
+# shimapi402.c: a key that is down, as later systems say it
+GetKeyState                              rex_GetKeyState
 # batch 344 (shimapi344.c): private namespaces
 CreateBoundaryDescriptorW                rex_CreateBoundaryDescriptorW
 CreateBoundaryDescriptorA                rex_CreateBoundaryDescriptorA
@@ -5521,6 +5523,11 @@ RexObjName                               rex_RexObjName
 SetThreadPriority                        rex_SetThreadPriority
 # batch 345 (shimapi345.c): the next window to the front
 DestroyWindow                            rex_DestroyWindow
+# shimapi403.c: keyboard layouts by their handles
+ActivateKeyboardLayout                   rex_ActivateKeyboardLayout
+LoadKeyboardLayoutA                      rex_LoadKeyboardLayoutA
+LoadKeyboardLayoutW                      rex_LoadKeyboardLayoutW
+UnloadKeyboardLayout                     rex_UnloadKeyboardLayout
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
