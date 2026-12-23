@@ -5546,6 +5546,10 @@ SetDialogDpiChangeBehavior               rex_SetDialogDpiChangeBehavior
 GetDialogDpiChangeBehavior               rex_GetDialogDpiChangeBehavior
 SetDialogControlDpiChangeBehavior        rex_SetDialogControlDpiChangeBehavior
 GetDialogControlDpiChangeBehavior        rex_GetDialogControlDpiChangeBehavior
+# shimapi405.c: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList
+DeleteMenu                               rex88_DeleteMenu
+RemoveMenu                               rex88_RemoveMenu
+SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

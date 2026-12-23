@@ -1161,6 +1161,8 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
     /* batch 420: packaged programs: identity, classes, Direct3D 11 */
     "D3D11CreateDeviceAndSwapChain",
+    /* batch 405: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList */
+    "DeleteMenu", "RemoveMenu", "SetMenuItemBitmaps",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

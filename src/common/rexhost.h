@@ -743,6 +743,7 @@ static int rexh_menu(const char *fn)
            !rexl_ncmp(fn, "SetMenuItemInfoW") || !rexl_ncmp(fn, "SetMenuItemInfoA") ||
            !rexl_ncmp(fn, "GetMenuStringW") || !rexl_ncmp(fn, "GetMenuStringA") || !rexl_ncmp(fn, "GetMenuState") ||
            !rexl_ncmp(fn, "CheckMenuItem") || !rexl_ncmp(fn, "EnableMenuItem") ||
+           !rexl_ncmp(fn, "DeleteMenu") || !rexl_ncmp(fn, "RemoveMenu") || !rexl_ncmp(fn, "SetMenuItemBitmaps") ||
            !rexl_ncmp(fn, "SetMenu") ||                                                              /* shimapi154.c */
            !rexl_ncmp(fn, "TrackPopupMenu") || !rexl_ncmp(fn, "TrackPopupMenuEx");       /* shimapi150.c */
 }
