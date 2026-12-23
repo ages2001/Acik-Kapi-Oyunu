@@ -32,7 +32,7 @@ int xe_seen(XE *e) { return xe_i(e, "Visibility", 0) == 0; }
 static int num(double d) { DWORD w[2]; memcpy(w, &d, 8); return (w[1] & 0x7FF00000UL) != 0x7FF00000UL; }           /* not NaN, not infinite */
 static int kind(XE *e)
 {
-    static const struct { const char *c; int t; } K[] = { { WUC "Grid", ET_GRID }, { WUC "StackPanel", ET_STACK }, { WUC "VariableSizedWrapGrid", ET_STACK }, { WUC "Canvas", ET_CANVAS }, { WUC "RelativePanel", ET_REL }, { WUC "Panel", ET_PANEL }, { WUC "Border", ET_BORDER }, { WUC "ContentPresenter", ET_PRESENT }, { WUC "Viewbox", ET_VIEWBOX }, { WUC "CheckBox", ET_CHECK }, { WUC "RadioButton", ET_RADIO },
+    static const struct { const char *c; int t; } K[] = { { WUC "Grid", ET_GRID }, { WUC "StackPanel", ET_STACK }, { WUC "ItemsStackPanel", ET_STACK }, { WUC "VirtualizingStackPanel", ET_STACK }, { WUC "CarouselPanel", ET_STACK }, { WUC "Primitives.PivotHeaderPanel", ET_STACK }, { WUC "ItemsWrapGrid", ET_WRAP }, { WUC "WrapGrid", ET_WRAP }, { WUC "VariableSizedWrapGrid", ET_WRAP }, { WUC "ItemsPresenter", ET_IPRES }, { WUC "Primitives.Popup", ET_POPUP }, { WUC "SplitView", ET_SPLIT }, { WUC "Primitives.SelectorItem", ET_ITEM }, { WUC "Primitives.PivotHeaderItem", ET_ITEM }, { WUC "MenuFlyoutItemBase", ET_ITEM }, { WUC "Canvas", ET_CANVAS }, { WUC "RelativePanel", ET_REL }, { WUC "Panel", ET_PANEL }, { WUC "Border", ET_BORDER }, { WUC "ContentPresenter", ET_PRESENT }, { WUC "Viewbox", ET_VIEWBOX }, { WUC "CheckBox", ET_CHECK }, { WUC "RadioButton", ET_RADIO },
         { WUX "Controls.Primitives.ToggleButton", ET_TOGGLE }, { WUC "ToggleSwitch", ET_TOGGLE }, { WUX "Controls.Primitives.ButtonBase", ET_BUTTON }, { WUC "ScrollViewer", ET_SCROLL }, { WUC "ContentControl", ET_CONTENT }, { WUC "UserControl", ET_CONTENT }, { WUC "TextBlock", ET_TEXT }, { WUC "RichTextBlock", ET_TEXT }, { WUC "FontIcon", ET_TEXT }, { WUC "SymbolIcon", ET_TEXT }, { WUC "TextBox", ET_BOX }, { WUC "PasswordBox", ET_BOX }, { WUC "Image", ET_IMAGE },
         { WUX "Shapes.Rectangle", ET_RECT }, { WUX "Shapes.Ellipse", ET_ELLIPSE }, { WUX "Shapes.Line", ET_LINE }, { WUX "Shapes.Shape", ET_POLY }, { WUC "ItemsControl", ET_ITEMS }, { WUC "ProgressBar", ET_PROGRESS }, { WUC "Slider", ET_SLIDER }, { WUC "WebView", ET_WEB } };
     int i; if (e->type >= 0) return e->type;
@@ -40,6 +40,7 @@ static int kind(XE *e)
     if (e->type == ET_TEXT) e->icon = (BYTE)(wo_is(e->o, WUC "FontIcon") ? 1 : wo_is(e->o, WUC "SymbolIcon") ? 2 : 0);
     return e->type;
 }
+int xe_type_of(XE *e) { return kind(e); }
 static WO *text_of(void *p)                                  /* what stands for an object that is no element: its text */
 {
     HS s = NULL; WO *o; double d; void *q = NULL; WCHAR ch; BYTE yes; if (!p) return NULL;
@@ -68,10 +69,12 @@ void xe_kids(XE *e)
     case ET_GRID: case ET_STACK: case ET_CANVAS: case ET_REL: case ET_PANEL:
         v = wo_of(wrt_get_o(e->o, "Children")); for (i = 0; v && i < wv_n(v); i++) if ((k = xe_from(wv_at(v, i))) != NULL && !k->up && k != e) { k->up = e; k->next = NULL; *pp = k; pp = &k->next; }
         return;
+    case ET_IPRES: case ET_SPLIT: { static const char *const N[] = { "*hdr", "*panel", "*ftr", "Content", "Pane", NULL }; int j; for (j = t == ET_SPLIT ? 3 : 0; j < (t == ET_SPLIT ? 5 : 3); j++) if ((k = xe_from(wrt_get_o(e->o, N[j]))) != NULL && !k->up && k != e) { k->up = e; k->next = NULL; *pp = k; pp = &k->next; } return; }
+    case ET_POPUP: if (!e->nx) return; p = wrt_get_o(e->o, "Child"); break;          /* (what is closed takes no part in anything) */
     case ET_BORDER: case ET_VIEWBOX: p = wrt_get_o(e->o, "Child"); break;
     case ET_PRESENT: case ET_CONTENT: case ET_BUTTON: case ET_CHECK: case ET_RADIO: case ET_TOGGLE: case ET_SCROLL:
         p = wrt_get_o(e->o, "Content");
-        if ((v = wo_inner(wrt_get_o(e->o, "ContentTemplate"))) != NULL && p && wrt_prop(v, "*xb")) p = templated(e, v, p);
+        if ((v = wo_inner(wrt_get_o(e->o, "ContentTemplate"))) != NULL && p && xb_has(v)) p = templated(e, v, p);
         else if (p && !xe_from(p)) { if ((v = text_of(p)) != NULL) { wrt_put_own(e->o, "*text", v); p = wrt_get_o(e->o, "*text"); } else p = NULL; }
         break;
     case ET_ITEMS:
@@ -85,7 +88,7 @@ void xe_gone(XE *x)                                          /* (the object is g
 {
     WO *o = (WO *)x; XE *e = (XE *)o->d, *k, *n; XW *w; WP *p; void *c;
     if (!e) return;
-    xt_unbind(e);
+    xt_unbind(e); pop_gone(e); if (e->type == ET_ITEMS) it_free(e);
     for (w = xw_list; w; w = w->next) { if (w->over == e) w->over = NULL; if (w->hold == e) w->hold = NULL; if (w->focus == e) w->focus = NULL; if (w->root == e) { EnterCriticalSection(&w->cs); w->root = NULL; LeaveCriticalSection(&w->cs); } }
     if ((c = wrt_get_o(o, "*chain")) != NULL && e->swap) { typedef int (WINAPI *P)(IUnknown *, HDC, const RECT *, void (__cdecl *)(void *), void *); HMODULE m = GetModuleHandleA("REXDX.DLL"); P f = m ? (P)GetProcAddress(m, "RexDxgiPicture") : NULL; e->swap = 0; if (f) f((IUnknown *)c, NULL, NULL, xp_present, NULL); }
     if (e->up) { XE **q; for (q = &e->up->kid; *q; q = &(*q)->next) if (*q == e) { *q = e->next; break; } }
@@ -100,10 +103,11 @@ void xe_changed(WO *o, const char *key)
     XE *e = xe_of(o); XW *w; char b[160]; static const char *const look[] = { "Background", "Foreground", "BorderBrush", "Fill", "Stroke", "Opacity", "IsChecked", "*caret", "Name", "Tag" }; int i;
     if (o->e) { wsprintfA(b, "*cb.%.140s", key); if (wrt_has(o, b) && o->c) { WO *d = xa_prop(NM(o->c->name), key); wrt_fire(o, b, o->outer ? (void *)o->outer : wo_def(o), d ? wo_def(d) : NULL); } }
     if (!e) { for (w = xw_list; w; w = w->next) xw_dirty(w); return; }       /* a brush, a row ...: whoever uses it */
-    if (!strcmp(key, "Children") || !strcmp(key, "Content") || !strcmp(key, "Child") || !strcmp(key, "Items") || !strcmp(key, "Header") || !strcmp(key, "ContentTemplate")) xe_kids(e);
+    if (!strcmp(key, "Children") || !strcmp(key, "Content") || !strcmp(key, "Child") || !strcmp(key, "Items") || !strcmp(key, "Header") || !strcmp(key, "ContentTemplate") || !strcmp(key, "Pane")) xe_kids(e);
+    if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e);
     if (!strcmp(key, "Style")) { xa_redress(e); if (e->live) xt_apply(e); }
     if (!strcmp(key, "Template") && e->live) xt_apply(e);
-    if (!strcmp(key, "IsEnabled") || !strcmp(key, "IsChecked")) xt_looks(e, 1);
+    if (!strcmp(key, "IsEnabled") || !strcmp(key, "IsChecked") || !strcmp(key, "IsOn")) xt_looks(e, 1);
     if (!strcmp(key, "DataContext") && e->up) { XE *q = e->up; void *c = NULL; for (; q && !c; q = q->up) c = wrt_get_o(q->o, "DataContext"); xt_sync(e, c); }
     if (e->type == ET_IMAGE && !strcmp(key, "Source") && e->x_) { DeleteObject((HGDIOBJ)e->x_); e->x_ = NULL; }
     if ((w = xe_win(e)) == NULL) return;
@@ -323,7 +327,16 @@ static void grid(XE *e, float w, float h)
         e->uw = MAXF(e->uw, sw) + pad[0] + pad[2]; e->uh = MAXF(e->uh, sh) + pad[1] + pad[3];
     }
 }
-static int across(XE *e) { return e->type == ET_ITEMS ? wo_is(e->o, WUC "FlipView") || wo_is(e->o, WUC "Pivot") : xe_i(e, "Orientation", 0) == 1; }
+static int across(XE *e) { return wo_is(e->o, WUC "Primitives.PivotHeaderPanel") ? 1 : e->type == ET_ITEMS ? wo_is(e->o, WUC "FlipView") || wo_is(e->o, WUC "Pivot") : xe_i(e, "Orientation", 0) == 1; }
+static void wrap(XE *e, float w, float h, int on)            /* ItemsWrapGrid, WrapGrid: all of one size, in rows (or columns); on: they get their places */
+{
+    XE *k; float cw = (float)xe_d(e, "ItemWidth", 0), ch = (float)xe_d(e, "ItemHeight", 0), p[4], x, y; int down = wrt_prop(e->o, "Orientation") && xe_i(e, "Orientation", 1) == 0, max = xe_i(e, "MaximumRowsOrColumns", 0), per, n = 0; thick(e, "Padding", p); w -= p[0] + p[2]; h -= p[1] + p[3];
+    if (!(cw > 0)) cw = 0; if (!(ch > 0)) ch = 0; for (k = e->kid; k; k = k->next) { if (!on) xe_measure(k, cw > 0 ? cw : INF, ch > 0 ? ch : INF); n++; } if (!n) return;
+    if (cw == 0) for (k = e->kid; k; k = k->next) cw = MAXF(cw, k->dw); if (ch == 0) for (k = e->kid; k; k = k->next) ch = MAXF(ch, k->dh); if (cw < 1) cw = 1; if (ch < 1) ch = 1;
+    per = down ? (h < INF ? (int)((h + 0.5f) / ch) : n) : (w < INF ? (int)((w + 0.5f) / cw) : n); if (max > 0 && per > max) per = max; if (per < 1) per = 1;
+    if (!on) { int lines = (n + per - 1) / per, a = per < n ? per : n; e->uw = (down ? lines : a) * cw + p[0] + p[2]; e->uh = (down ? a : lines) * ch + p[1] + p[3]; return; }
+    for (n = 0, k = e->kid; k; k = k->next, n++) { x = (float)(down ? n / per : n % per); y = (float)(down ? n % per : n / per); xe_arrange(k, p[0] + x * cw, p[1] + y * ch, cw, ch); }
+}
 static void wants(XE *e, float w, float h)
 {
     XE *k; float p[4], b[4], gap; SIZE z; HDC dc; int i;
@@ -336,6 +349,10 @@ static void wants(XE *e, float w, float h)
         for (k = e->kid; k; k = k->next) { if (across(e)) xe_measure(k, INF, h); else xe_measure(k, w, INF); if (across(e)) { e->uw += k->dw + (k != e->kid ? gap : 0); e->uh = MAXF(e->uh, k->dh); } else { e->uh += k->dh + (k != e->kid ? gap : 0); e->uw = MAXF(e->uw, k->dw); } }
         e->uw += p[0] + p[2]; e->uh += p[1] + p[3]; return;
     case ET_CANVAS: for (k = e->kid; k; k = k->next) xe_measure(k, INF, INF); return;
+    case ET_WRAP: wrap(e, w, h, 0); return;
+    case ET_IPRES: it_fresh(e); { int side = 0; for (k = e->kid; k; k = k->next) if (k->type == ET_STACK && across(k)) side = 1; thick(e, "Padding", p); w -= p[0] + p[2]; h -= p[1] + p[3]; for (k = e->kid; k; k = k->next) { xe_measure(k, w, h); if (side) { e->uw += k->dw; e->uh = MAXF(e->uh, k->dh); if (w < INF) w = MAXF(w - k->dw, 0); } else { e->uh += k->dh; e->uw = MAXF(e->uw, k->dw); if (h < INF) h = MAXF(h - k->dh, 0); } } e->uw += p[0] + p[2]; e->uh += p[1] + p[3]; return; }
+    case ET_POPUP: return;
+    case ET_SPLIT: { float pw, le; XE *c = xe_from(wrt_get_o(e->o, "Content")), *q = xe_from(wrt_get_o(e->o, "Pane")); split_room(e, w, &pw, &le); if (c) { xe_measure(c, w < INF ? MAXF(w - le, 0) : w, h); e->uw = c->dw + le; e->uh = c->dh; } if (q) { xe_measure(q, (float)xe_d(e, "OpenPaneLength", 320), h); if (q->dh > e->uh) e->uh = q->dh; } return; }
     case ET_REL: case ET_PANEL: for (k = e->kid; k; k = k->next) { xe_measure(k, w, h); e->uw = MAXF(e->uw, k->dw); e->uh = MAXF(e->uh, k->dh); } return;
     case ET_BORDER: case ET_PRESENT: case ET_CONTENT: case ET_BUTTON: case ET_CHECK: case ET_RADIO: case ET_TOGGLE: case ET_VIEWBOX:
         thick(e, "Padding", p); thick(e, "BorderThickness", b);
@@ -380,6 +397,10 @@ static void inner(XE *e, float w, float h)                   /* its children get
         for (k = e->kid; k; k = k->next) { cell(k, g, &r, &c, &rs, &cs); xe_arrange(k, p[0] + sum(g->c, 0, c, g->nc) + gx * c, p[1] + sum(g->r, 0, r, g->nr) + gy * r, sum(g->c, c, cs, g->nc) + gx * (cs - 1), sum(g->r, r, rs, g->nr) + gy * (rs - 1)); }
         return; }
     case ET_STACK: case ET_ITEMS: { float gap = (float)xe_d(e, "Spacing", 0); thick(e, "Padding", p); at = across(e) ? p[0] : p[1]; for (k = e->kid; k; k = k->next) { if (across(e)) { xe_arrange(k, at, p[1], k->dw, h - p[1] - p[3]); at += k->dw + gap; } else { xe_arrange(k, p[0], at, w - p[0] - p[2], k->dh); at += k->dh + gap; } } return; }
+    case ET_WRAP: wrap(e, w, h, 1); return;
+    case ET_IPRES: { int side = 0; for (k = e->kid; k; k = k->next) if (k->type == ET_STACK && across(k)) side = 1; thick(e, "Padding", p); x = p[0]; y = p[1]; w -= p[0] + p[2]; h -= p[1] + p[3]; for (k = e->kid; k; k = k->next) { int body = wrt_get_i(k->o, "*items", 0) != 0; if (side) { s = body && !k->next ? MAXF(w - (x - p[0]), k->dw) : k->dw; xe_arrange(k, x, y, s, h); x += s; } else { s = body && !k->next ? MAXF(h - (y - p[1]), k->dh) : k->dh; xe_arrange(k, x, y, w, s); y += s; } } return; }
+    case ET_POPUP: return;
+    case ET_SPLIT: { float pw, le; XE *z = xe_from(wrt_get_o(e->o, "Content")), *q = xe_from(wrt_get_o(e->o, "Pane")); int right = xe_i(e, "PanePlacement", 0); split_room(e, w, &pw, &le); if (z && z->up == e) xe_arrange(z, right ? 0 : le, 0, MAXF(w - le, 0), h); if (q && q->up == e) xe_arrange(q, right ? w - pw : 0, 0, pw > 0 ? (float)xe_d(e, "OpenPaneLength", 320) : 0, h); return; }
     case ET_CANVAS: for (k = e->kid; k; k = k->next) xe_arrange(k, (float)xe_d(k, "Canvas.Left", 0), (float)xe_d(k, "Canvas.Top", 0), k->dw, k->dh); return;
     case ET_REL: for (k = e->kid; k; k = k->next) { int bo = xe_b(k, "RelativePanel.AlignBottomWithPanel", 0), ri = xe_b(k, "RelativePanel.AlignRightWithPanel", 0), le = xe_b(k, "RelativePanel.AlignLeftWithPanel", 0), to = xe_b(k, "RelativePanel.AlignTopWithPanel", 0); s = le && ri ? w : k->dw; t = bo && to ? h : k->dh; x = ri && !le ? w - s : xe_b(k, "RelativePanel.AlignHorizontalCenterWithPanel", 0) ? (w - s) / 2 : 0; y = bo && !to ? h - t : xe_b(k, "RelativePanel.AlignVerticalCenterWithPanel", 0) ? (h - t) / 2 : 0; xe_arrange(k, x, y, s, t); } return;
     case ET_PANEL: for (k = e->kid; k; k = k->next) xe_arrange(k, 0, 0, w, h); return;
@@ -435,11 +456,11 @@ static void dump(XE *e, int depth)                           /* REX_XTREE=1: the
 }
 void xw_layout(XW *w)
 {
-    WO *a; if (!w->root) { w->dirty = 0; return; }
+    WO *a; XE *pa[16]; int np, i; if (!w->root) { w->dirty = 0; return; }
     xt_adapt(w); xt_sync(w->root, NULL);
-    EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); xe_arrange(w->root, 0, 0, w->w, w->h); covers(w, w->root); LeaveCriticalSection(&w->cs);
-    { static int tree = -1; char q[8]; if (tree < 0) tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); } }
-    told(w->root); (void)a;
+    EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); xe_arrange(w->root, 0, 0, w->w, w->h); np = pop_all(w, pa); for (i = 0; i < np; i++) { if (!pa[i]->up || pa[i]->ctx == NULL) xt_sync(pa[i], pa[i]->up ? pa[i]->up->ctx : NULL); pop_place(w, pa[i]); } covers(w, w->root); LeaveCriticalSection(&w->cs);
+    { static int tree = -1; char q[8]; if (tree < 0) tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
+    told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
     if (w->root) wrt_fire(w->root->o, "LayoutUpdated", NULL, NULL);
 }
 static void load(XE *e)
@@ -450,11 +471,13 @@ static void load(XE *e)
     if (!e->loaded) { e->loaded = 1; if (wrt_has(o, "Loaded") && (a = xa_args(WUX "RoutedEventArgs", me)) != NULL) { wrt_fire(o, "Loaded", me, wo_def(a)); wo_rel(a); } }
     wo_rel(o);
 }
-void xw_loaded(XW *w) { if (w->root && !w->dirty) load(w->root); }
+void xw_loaded(XW *w) { XE *a[16]; int n, i; if (w->root && !w->dirty) { load(w->root); n = pop_all(w, a); for (i = 0; i < n; i++) if (a[i]->kid && !a[i]->kid->loaded) load(a[i]->kid); } }
+XE *xw_hit(XW *w, float x, float y)                          /* what is open lies over the page */
+{ XE *a[16], *h; int n = pop_all(w, a); float px, py; while (n-- > 0) { if (!a[n]->kid) continue; xe_where(a[n], &px, &py); if ((h = xe_hit(a[n]->kid, x - px, y - py)) != NULL) return h; if (wrt_get_i(a[n]->o, "*full", 0)) return a[n]->kid; } return w->root ? xe_hit(w->root, x, y) : NULL; }
 XE *xe_hit(XE *e, float x, float y)                          /* the last one drawn there that can be touched */
 {
     XE *k, *h = NULL, *r; float a = x - e->x, b = y - e->y; int in = a >= 0 && b >= 0 && a < e->w && b < e->h;
-    if (!xe_seen(e) || !xe_b(e, "IsHitTestVisible", 1) || (!in && e->type != ET_CANVAS)) return NULL;
+    if (!xe_seen(e) || e->type == ET_POPUP || !xe_b(e, "IsHitTestVisible", 1) || (!in && e->type != ET_CANVAS)) return NULL;
     if (e->type == ET_SCROLL) { a += e->sx; b += e->sy; }
     for (k = e->kid; k; k = k->next) if ((r = xe_hit(k, a, b)) != NULL) h = r;
     if (h) return h;
@@ -507,13 +530,20 @@ static void image(HDC dc, XE *e, const RECT *r, COLORREF under)
 }
 typedef int (WINAPI *PICF)(IUnknown *, HDC, const RECT *, void (__cdecl *)(void *), void *);
 static PICF picf(void) { static PICF f; HMODULE m; if (!f && (m = GetModuleHandleA("REXDX.DLL")) != NULL) f = (PICF)GetProcAddress(m, "RexDxgiPicture"); return f; }
+static int look(XE *p, XE *b, DWORD *c)                      /* a ListViewItemPresenter shows by itself what the mouse does and what is selected */
+{
+    const char *k; if (!wo_is(p->o, WUC "Primitives.ListViewItemPresenter") && !wo_is(p->o, WUC "Primitives.GridViewItemPresenter")) return 0;
+    k = b->sel ? b->down ? "SelectedPressedBackground" : b->hot ? "SelectedPointerOverBackground" : "SelectedBackground" : b->down ? "PressedBackground" : b->hot ? "PointerOverBackground" : NULL; return k && colour_of(p, k, c) && *c >> 24;
+}
 static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
 {
     XE *k; RECT r; DWORD c; float b[4]; HRGN old = NULL; int clip = 0, dis; COLORREF oc; void *ch; double op;
     if (!xe_seen(e) || (op = xe_d(e, "Opacity", 1)) < 0.02) return;
     ox += e->x; oy += e->y; { WO *t = wo_of(wrt_get_o(e->o, "RenderTransform")); if (t) { ox += (float)(wrt_get_d(t, "X", 0) + wrt_get_d(t, "TranslateX", 0)); oy += (float)(wrt_get_d(t, "Y", 0) + wrt_get_d(t, "TranslateY", 0)); } }
     r.left = (int)(ox + 0.5f); r.top = (int)(oy + 0.5f); r.right = (int)(ox + e->w + 0.5f); r.bottom = (int)(oy + e->h + 0.5f); if ((r.right <= r.left || r.bottom <= r.top) && e->type != ET_CANVAS) return;
-    if (e->tpl) { for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
+    if (e->type == ET_POPUP) return; if (e->tpl) { for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
+    if (e->type == ET_PRESENT && e->up && e->up->type == ET_ITEM && look(e, e->up, &c)) { under = mix(c, under); fill(dc, &r, under); }
+    if (e->type == ET_SPLIT) { float pw, le; XE *q = xe_from(wrt_get_o(e->o, "Pane")), *z = xe_from(wrt_get_o(e->o, "Content")); RECT s = r; if (colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } if (z && z->up == e) draw(w, dc, z, ox, oy, under); split_room(e, e->w, &pw, &le); if (!q || q->up != e || pw <= 0) return; if (xe_i(e, "PanePlacement", 0)) s.left = r.right - (int)(pw + 0.5f); else s.right = r.left + (int)(pw + 0.5f); clip = SaveDC(dc); IntersectClipRect(dc, s.left, s.top, s.right, s.bottom); if (colour_of(e, "PaneBackground", &c) && c >> 24) { under = mix(c, under); fill(dc, &s, under); } draw(w, dc, q, ox, oy, under); RestoreDC(dc, clip); return; }
     dis = !xe_b(e, "IsEnabled", 1); thick(e, "BorderThickness", b);
     if (e->type < ET_TEXT && colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } else if (e->type == ET_BUTTON || (e->type == ET_TOGGLE)) { if (!wo_is(e->o, WUC "HyperlinkButton")) { BYTE on = 0; if (e->type == ET_TOGGLE) wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); under = mix(on ? 0xFF0078D7UL : 0x33000000UL, under); fill(dc, &r, under); } }
     if ((e->type == ET_BUTTON || e->type == ET_TOGGLE) && !dis) { float bb[4]; int i; for (i = 0; i < 4; i++) bb[i] = wrt_prop(e->o, "BorderThickness") ? b[i] : 2; if (e->down) { under = mix(0x33000000UL, under); fill(dc, &r, under); } else if (e->hot) frame(dc, &r, bb, mix(0x66000000UL, under)); }
@@ -549,7 +579,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255));
+    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255)); { XE *a[16]; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */
@@ -565,6 +595,9 @@ void __cdecl xp_present(void *ctx)                           /* a new picture of
         LeaveCriticalSection(&w->cs); break;
     }
 }
+
+int xe_text(XE *e, char *b, int max)                         /* the first text found in an element */
+{ XE *k; HS s; b[0] = 0; if (kind(e) == ET_TEXT && (s = wrt_get_s(e->o, "Text")) != NULL) return hs_to_a(s, b, max); { void *p = wrt_get_o(e->o, "Content"); if (p && wrt_box_kind(p) == PT_STRING) { s = NULL; wrt_unbox(p, PT_STRING, &s); hs_to_a(s, b, max); hs_del(s); return lstrlenA(b); } } if (!e->kid) xe_kids(e); for (k = e->kid; k; k = k->next) if (xe_text(k, b, max)) return lstrlenA(b); return 0; }
 
 /* ---- typing -------------------------------------------------------------------------------------------------- */
 int xe_type(XE *e, int ch, int vk)

@@ -29,7 +29,7 @@ void   *xa_resource(WO *from, const char *key);              /* looked up from a
 HRESULT xa_append(void *coll, void *item);                   /* to a vector, whoever made it */
 
 /* ---- the tree -------------------------------------------------------------------------------------- */
-enum { ET_ELEMENT, ET_GRID, ET_STACK, ET_CANVAS, ET_PANEL, ET_BORDER, ET_PRESENT, ET_CONTENT, ET_BUTTON, ET_CHECK, ET_RADIO, ET_TOGGLE, ET_TEXT, ET_BOX, ET_IMAGE, ET_RECT, ET_ELLIPSE, ET_LINE, ET_POLY, ET_ITEMS, ET_SCROLL, ET_PROGRESS, ET_SLIDER, ET_VIEWBOX, ET_REL, ET_WEB };
+enum { ET_ELEMENT, ET_GRID, ET_STACK, ET_CANVAS, ET_PANEL, ET_WRAP, ET_IPRES, ET_POPUP, ET_SPLIT, ET_BORDER, ET_PRESENT, ET_CONTENT, ET_BUTTON, ET_CHECK, ET_RADIO, ET_TOGGLE, ET_ITEM, ET_TEXT, ET_BOX, ET_IMAGE, ET_RECT, ET_ELLIPSE, ET_LINE, ET_POLY, ET_ITEMS, ET_SCROLL, ET_PROGRESS, ET_SLIDER, ET_VIEWBOX, ET_REL, ET_WEB };
 typedef struct XE {
     WO *o; struct XE *up, *kid, *next; int type;
     float x, y, w, h;                                        /* its place in the parent, without the margin */
@@ -81,6 +81,18 @@ void xt_apply(XE *e);                                        /* the Template of 
 void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
 int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
 WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */
+int  xt_goto_a(XE *e, const char *state); WO *wo_part(XE *e, const char *name);          /* a named part of a control's template */
+/* ---- wrtitem.c: lists and what opens ---- */
+void it_free(XE *e); XE *it_owner(XE *e); void it_stale(XE *e); void it_fresh(XE *presenter); void it_ready(XE *e); int it_more(XE *scroll); void it_show(XE *e, int i);
+void it_prop(XE *e, const char *k); int it_click(XE *box); int it_key(XE *e, int vk); int it_part(XE *button);
+void pop_prop(XE *e); int pop_all(XW *w, XE **a); void pop_gone(XE *e); void pop_place(XW *w, XE *e); int pop_away(XW *w, XE *hit); int pop_esc(XW *w); extern XE *pop_loose[16];
+void fly_open(WO *f, XE *at, const FPOINT *pt); int fly_menu(XE *b); void dlg_end(WO *d, int result); int dlg_click(XE *b);
+void split_room(XE *e, float w, float *pane, float *left); void split_prop(XE *e); int split_away(XW *w, XE *hit);
+void *xa_select(void *selector, void *item, void *box);      /* a DataTemplateSelector's answer; a reference; NULL */
+int  xe_type_of(XE *e); int xe_text(XE *e, char *b, int max); XE *xw_hit(XW *w, float x, float y);
+/* ---- wrtxtxt.c: XAML from its text ---- */
+int  xb_has(WO *t); HRESULT xr_template(WO *t, const XTC *x, WO **names, void **out); void *xr_text(char *utf8, WO *scope, HRESULT *hr);          /* xb_has: a template with something in it */
+WO  *xr_default(const char *cls);                            /* the style of defaults.xaml for a class; no reference; NULL */
 /* ---- wrtsym.c: the symbol fonts ---- */
 int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;

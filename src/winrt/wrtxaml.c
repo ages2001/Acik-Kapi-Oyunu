@@ -657,19 +657,22 @@ static void dress(WO *o, WO *s, int depth)
     }
     if (s && depth < 12) { t = wo_inner(wrt_get_o(s, "BasedOn")); if (t) dress(o, t, depth + 1); }
 }
+static void usual(WO *o)                                     /* what a control looks like when nobody says anything (defaults.xaml) */
+{ const MCL *c; WO *s; if (!wo_is(o, WUC "Control")) return; for (c = o->c; c; c = c->base == 0xFFFF ? NULL : wm_cl + c->base) if ((s = xr_default(NM(c->name))) != NULL) { dress(o, s, 0); return; } }
 void xa_redress(XE *e)                                       /* what the old one has set goes */
 {
     WO *o = e->o; WP *p; for (;;) { wrt_lock(); for (p = o->p; p && p->src != 1; p = p->next) ; wrt_unlock(); if (!p) break; unput(o, p->key); }
-    dress(o, wo_inner(wrt_get_o(o, "Style")), 0);
+    dress(o, wo_inner(wrt_get_o(o, "Style")), 0); usual(o);
 }
 void xa_dress(XE *e, int implicit)
 {
     WO *o = e->o, *s; char k[300]; void *r = NULL; XE *q;
     if (!implicit) { dress(o, wo_inner(wrt_get_o(o, "Style")), 0); return; }
-    if (!o->c || wrt_get_o(o, "Style")) return;
+    if (!o->c) return; if (wrt_get_o(o, "Style")) { usual(o); return; }
     if (o->outer) { HS h = NULL; char c[260]; ((HRESULT (WINAPI *)(void *, HS *))VT(o->outer)[4])(o->outer, &h); hs_to_a(h, c, sizeof c); hs_del(h); wsprintfA(k, "*style:%.250s", c); } else
     wsprintfA(k, "*style:%.160s", NM(o->c->name)); for (q = e; q && !r; q = q->up) r = xa_look(q->o, k); if (!r && g_app) r = xa_look(g_app, k);
     if (r) { if ((s = wo_inner(r)) != NULL) dress(o, s, 0); RELEASE(r); }
+    usual(o);
 }
 
 /* ---- events --------------------------------------------------------------------------------------------------- */
@@ -993,11 +996,14 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
     for (e = now; e && !inside(e, was); e = e->up) { e->hot = 1; xt_looks(e, 1); if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
     redraw(w);
 }
-static XE *button_of(XE *e) { for (; e; e = e->up) if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE) return e; return NULL; }
+static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }
 static void click(XE *e)
 {
     WO *a, *o = e->o; void *c, *p; BYTE b = 0; int on;
     wo_ref(o);
+    if (e->type == ET_ITEMS) { BYTE y = (BYTE)!xe_b(e, "IsDropDownOpen", 0); wrt_put(o, "IsDropDownOpen", 'b', &y, 1); if (o->chg) o->chg(o, "IsDropDownOpen"); wo_rel(o); return; }
+    if (e->type == ET_ITEM) { if (!fly_menu(e)) { it_click(e); wo_rel(o); return; } if (wo_is(o, WUC "MenuFlyoutSubItem") || wo_is(o, WUC "MenuFlyoutSeparator")) { wo_rel(o); return; } }
+    if (e->type == ET_BUTTON && (dlg_click(e) || it_part(e))) { wo_rel(o); return; }
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE) {
         void *r = wrt_get_o(o, "IsChecked"); wrt_unbox(r, PT_BOOL, &b); on = !b; if (e->type == ET_RADIO) { XE *k; on = 1; if (e->up) for (k = e->up->kid; k; k = k->next) if (k != e && k->type == ET_RADIO) { HS g = wrt_get_s(k->o, "GroupName"), h = wrt_get_s(o, "GroupName"); BYTE z = 0; if ((g || h) && !hs_same(g, h)) continue; wrt_box(PT_BOOL, &z, &r); wrt_put_o(k->o, "IsChecked", r); RELEASE(r); } }
         b = (BYTE)on; wrt_box(PT_BOOL, &b, &r); wrt_put_o(o, "IsChecked", r); RELEASE(r); if (o->chg) o->chg(o, "IsChecked");
@@ -1007,6 +1013,7 @@ static void click(XE *e)
     if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Click", me(e), wo_def(a)); wo_rel(a); }
     if (wrt_tracing) { char n[60]; hs_to_a(wrt_get_s(o, "Name"), n, sizeof n); wrt_log("click: %s \"%s\", command %p", o->c ? NM(o->c->name) : "?", n, wrt_get_o(o, "Command")); }
     if ((c = wrt_get_o(o, "Command")) != NULL) { HRESULT hr; p = wrt_get_o(o, "CommandParameter"); b = 0; hr = ((HRESULT (WINAPI *)(void *, void *, BYTE *))VT(c)[8])(c, p, &b); if (wrt_tracing) wrt_log("CanExecute(%s) of the button's command: %08lX %d", p ? "a parameter" : "NULL", hr, b); if (SUCCEEDED(hr) && b) ((HRESULT (WINAPI *)(void *, void *))VT(c)[9])(c, p); }
+    if (e->type == ET_BUTTON && (a = wo_inner(wrt_get_o(o, "Flyout"))) != NULL && xe_of(o)) fly_open(a, e, NULL);
     wo_rel(o);
 }
 static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, 1, &ok); return; } }
@@ -1015,7 +1022,8 @@ static int pointer(XW *w, const char *ev, WO *core)
     WO *p = wo_of(wrt_get_o(core, "CurrentPoint")), *q, *a; FPOINT f; XE *e, *b; int h = 0, kind; static XE *pressed; static int pk;
     if (!p || !w->root) return 0;
     wrt_get(p, "Position", &f, 8); q = wo_of(wrt_get_o(p, "Properties")); kind = q ? wrt_get_i(q, "PointerUpdateKind", 0) : 0;
-    e = w->hold ? w->hold : xe_hit(w->root, f.x, f.y);
+    e = w->hold ? w->hold : xw_hit(w, f.x, f.y);
+    if (!strcmp(ev, "PointerPressed") && !w->hold) { static int eaten; (void)eaten; if (pop_away(w, e) || split_away(w, e)) { redraw(w); return 1; } }
     if ((q = source_at(w->hold ? w->hold : e)) != NULL) {     /* the program reads this panel's pointer itself, on another thread */
         CVIEW *v = (CVIEW *)q->d; POST *o; if (!wrt_has(q, ev)) return 1;
         if ((o = (POST *)wrt_alloc(sizeof *o)) != NULL) { o->v = V_PO; o->ref = 1; o->src = q; wo_ref(q); o->args = core; wo_ref(core); o->ev = keep(ev); wc_post(v, 1, o); po_rel(o); }
@@ -1024,21 +1032,21 @@ static int pointer(XW *w, const char *ev, WO *core)
     if (!strcmp(ev, "PointerEntered")) { crossed(w, e, core); return 0; }
     if (!strcmp(ev, "PointerExited")) { crossed(w, NULL, core); return 0; }
     if (!strcmp(ev, "PointerCaptureLost")) { if (w->hold) { b = w->hold; w->hold = NULL; b->down = 0; xt_looks(b, 1); if ((a = point_args(w, b, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { xa_route(b, ev, a); wo_rel(a); } } pressed = NULL; return 0; }
-    crossed(w, xe_hit(w->root, f.x, f.y), core);
+    crossed(w, xw_hit(w, f.x, f.y), core);
     if (!e) return 0;
     if (wrt_tracing && strcmp(ev, "PointerMoved")) { XE *t = button_of(e); wrt_log("%s %d,%d kind %d on %s, button %s", ev, (int)f.x, (int)f.y, kind, NM(e->o->c->name), t ? NM(t->o->c->name) : "none"); }
     b = button_of(e); if (b && !xe_b(b, "IsEnabled", 1)) return 0;
     wo_ref(e->o);
     if (!strcmp(ev, "PointerPressed")) { pressed = e; pk = kind; focus(e); if (e->type == ET_BOX || (e->up && e->up->type == ET_BOX)) xe_changed(e->o, "*caret"); }
     if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; xt_looks(b, 1); redraw(w); }
-    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xe_hit(w->root, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) click(b); h = 1; }
+    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) click(b); h = 1; }
     if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { if (h || (b && kind == 1)) { BYTE y = 1; wrt_put(a, "Handled", 'b', &y, 1); } h |= xa_route(e, ev, a); wo_rel(a); }
-    if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xe_hit(w->root, f.x, f.y))) {
+    if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xw_hit(w, f.x, f.y))) {
         const char *g = pk == 3 ? "RightTapped" : "Tapped"; static DWORD last; static XE *lx; if ((a = point_args(w, e, core, pk == 3 ? WUX "Input.RightTappedRoutedEventArgs" : WUX "Input.TappedRoutedEventArgs")) != NULL) { xa_route(e, g, a); wo_rel(a); }
         if (pk == 1 && lx == e && GetTickCount() - last < GetDoubleClickTime() && (a = point_args(w, e, core, WUX "Input.DoubleTappedRoutedEventArgs")) != NULL) { xa_route(e, "DoubleTapped", a); wo_rel(a); lx = NULL; } else { lx = e; last = GetTickCount(); }
     }
     if (!strcmp(ev, "PointerReleased")) pressed = NULL;
-    if (!strcmp(ev, "PointerWheelChanged") && !h) { XE *s; int d = wrt_get_i(wo_of(wrt_get_o(p, "Properties")), "MouseWheelDelta", 0); for (s = e; s; s = s->up) if (s->type == ET_SCROLL && s->my > 0) { s->sy -= d * 0.5f; if (s->sy < 0) s->sy = 0; if (s->sy > s->my) s->sy = s->my; xe_dirty(s); h = 1; break; } }
+    if (!strcmp(ev, "PointerWheelChanged") && !h) { XE *s; int d = wrt_get_i(wo_of(wrt_get_o(p, "Properties")), "MouseWheelDelta", 0); for (s = e; s; s = s->up) if (s->type == ET_SCROLL && s->my > 0) { s->sy -= d * 0.5f; if (s->sy < 0) s->sy = 0; if (s->sy > s->my) s->sy = s->my; it_more(s); xe_dirty(s); h = 1; break; } }
     wo_rel(e->o);
     return h;
 }
@@ -1052,7 +1060,9 @@ static int key(XW *w, const char *ev, WO *core)
     if (!e) return 0;
     if ((a = xa_args(WUX "Input.KeyRoutedEventArgs", me(e))) == NULL) return 0;
     wrt_put_i(a, "Key", vk); wrt_put_i(a, "OriginalKey", vk); wrt_put(a, "KeyStatus", 'v', st, 12); h = xa_route(e, ev, a); wo_rel(a);
+    if (down && vk == VK_ESCAPE && pop_esc(w)) { redraw(w); return 1; }
     if (h || !w->focus) return h;
+    if (down && (e->type == ET_ITEM || e->type == ET_ITEMS) && it_key(e, vk)) { redraw(w); return 1; }
     if (down && e->type == ET_BOX && xe_type(e, 0, vk)) { redraw(w); return 1; }
     if (down && vk == VK_TAB) { int seen = 0; XE *n = next_stop(w->root, e, &seen); if (!n) { seen = 1; n = next_stop(w->root, NULL, &seen); } if (n) focus(n); return 1; }
     if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; xt_looks(e, 1); } else if (e->down) { e->down = 0; xt_looks(e, 1); click(e); } redraw(w); return 1; }

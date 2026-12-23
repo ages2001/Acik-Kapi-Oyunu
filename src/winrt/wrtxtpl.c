@@ -263,6 +263,8 @@ int xt_goto(XE *e, HS name)
     for (i = 0; i < wv_n(g); i++) if ((x = wo_inner(wv_at(g, i))) != NULL && (v = wo_of(wrt_get_o(x, "States"))) != NULL) for (k = 0; k < wv_n(v); k++) if ((s = wo_inner(wv_at(v, k))) != NULL && (n = wrt_get_s(s, "Name")) != NULL && hs_same(n, name)) { wo_ref(s); enter(e, x, s); wo_rel(s); return 1; }
     return 0;
 }
+int xt_goto_a(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
+WO *wo_part(XE *e, const char *name) { HS h = hs_a(name); WO *r = e->tpl ? in_map(e->o, "*tnames", h) : NULL; hs_del(h); return r; }
 static int to(XE *e, const char *s) { HS h = hs_a(s); int r = xt_goto(e, h); hs_del(h); return r; }
 void xt_looks(XE *e, int go)
 {
@@ -273,8 +275,9 @@ void xt_looks(XE *e, int go)
         pre = on == 1 ? "Checked" : on == 2 ? "Indeterminate" : "Unchecked";
         if (e->type == ET_CHECK) wsprintfA(k, "%s%s", (LPSTR)pre, (LPSTR)m); else if (on && e->type == ET_TOGGLE) wsprintfA(k, "%s%s", (LPSTR)pre, (LPSTR)(strcmp(m, "Normal") ? m : "")); else lstrcpyA(k, m);
         if (e->type == ET_RADIO || !to(e, k)) { to(e, m); to(e, pre); }                    /* (one group for both, or two of them) */
-    } else if (e->sel) { wsprintfA(k, "Selected%s", (LPSTR)(strcmp(m, "Normal") ? m : "")); if (!to(e, k)) { wsprintfA(k, "%sSelected", (LPSTR)m); if (!to(e, k)) to(e, "Selected"); } }
-    else if (!to(e, m) && !strcmp(m, "Pressed")) to(e, "PointerOver");
+    } else if (wo_is(e->o, WUC "MenuFlyoutItemBase") || !e->sel) { if (!to(e, m) && !strcmp(m, "Pressed")) to(e, "PointerOver"); if (wo_is(e->o, WUC "ToggleMenuFlyoutItem")) to(e, xe_b(e, "IsChecked", 0) ? "Checked" : "Unchecked"); if (e->type == ET_ITEM) to(e, "Unselected"); }
+    else { wsprintfA(k, "Selected%s", (LPSTR)(strcmp(m, "Normal") ? m : "")); if (!to(e, k)) { wsprintfA(k, "%sSelected", (LPSTR)m); if (!to(e, k)) { to(e, m); to(e, "Selected"); } } }
+    if (e->type == ET_TOGGLE && wo_is(e->o, WUC "ToggleSwitch")) to(e, xe_b(e, "IsOn", 0) ? "On" : "Off");
     to(e, e->focus ? "Focused" : "Unfocused");
 }
 /* AdaptiveTrigger, and triggers of the program's own */
@@ -305,6 +308,11 @@ static void presenters(XE *e, WO *tp)                        /* a ContentPresent
     if (e->type == ET_PRESENT && wo_is(tp, WUC "ContentControl") && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
     if (!e->tpl) for (k = e->kid; k; k = k->next) presenters(k, tp);
 }
+static void bar_ready(XE *e)                                 /* a CommandBar's buttons go into its two lists */
+{
+    static const char *const P[] = { "PrimaryCommands", "PrimaryItemsControl", "SecondaryCommands", "SecondaryItemsControl" }; int i; WO *l; XV x; void *u; if (!wo_is(e->o, WUC "CommandBar")) return;
+    for (i = 0; i < 4; i += 2) if ((l = wo_part(e, P[i + 1])) != NULL) { u = NULL; xa_get(xe_me(e), NULL, P[i], &u); if (!u) continue; x.k = XK_OBJ; x.v.u = (IUnknown *)u; xa_set(wo_def(l), NULL, "ItemsSource", &x); if (i == 2 && (l = wo_part(e, "MoreButton")) != NULL) { WO *v = wo_of(u); wrt_put_i(l, "Visibility", v && wv_of(v) && wv_n(v) ? 0 : 1); } RELEASE(u); }
+}
 void xt_apply(XE *e)
 {
     WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL, *ov; XTC c; HRESULT hr; XE *k;
@@ -314,7 +322,7 @@ void xt_apply(XE *e)
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); presenters(k, o);
     if (o->outer && (ov = wo_over(o, WUX "IFrameworkElementOverrides")) != NULL) { ((HRESULT (WINAPI *)(void *))VT(ov)[8])(ov); RELEASE(ov); }        /* OnApplyTemplate */
-    xt_looks(e, 0); wo_rel(o);
+    xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 
 /* ---- what programs call ---------------------------------------------------------------------------------------------------------- */

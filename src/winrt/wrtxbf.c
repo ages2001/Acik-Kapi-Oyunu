@@ -268,7 +268,7 @@ static void run(RUN *r, int sec, DWORD at, int how)
         case 23: tyname(x, r2(&c), n); if (r->skip || r->d <= 0) break; if (!r->s[r->d - 1].o) { if (r->root && !r->cls) { r->cls = "x"; ADDREF(r->root); r->s[r->d - 1].o = r->root; } else r->s[r->d - 1].o = xa_make(n); } break;
         case 24: case 25: id = r2(&c); constant(x, &c, &v); if (!r->skip && r->d > 0) { literal(r, id, &v); if (r->d > 1) { r->d--; if (r->s[r->d - 1].o) RELEASE(r->s[r->d - 1].o); r->s[r->d - 1].o = r->s[r->d].o; } } vfree(&v); break;
         case 26: case 27: id = r2(&c); constant(x, &c, &v); if (!r->skip) set(r, top(r), id, &v); vfree(&v); break;
-        case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *b = top(r) ? wo_of(top(r)) : NULL; if (b && wrt_prop(b, "*tb")) { HS h = hs_a(n); wrt_put_s(b, "*tbp", h); hs_del(h); break; } } { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
+        case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *b = top(r) ? wo_of(top(r)) : NULL; if (b && wrt_prop(b, "*tb")) { HS h; if (own[0] && r->c.tp && wm_class(own) && !wo_is(r->c.tp, own)) { char q[300]; wsprintfA(q, "(%.120s.%.120s)", own, n); h = hs_a(q); } else h = hs_a(n); wrt_put_s(b, "*tbp", h); hs_del(h); break; } } { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
         case 29: id = r2(&c); tyname(x, r2(&c), n); if (r->skip) break; w.k = XK_STR; w.v.s = hs_a(n); set(r, top(r), id, &w); hs_del(w.v.s); break;
         case 30: case 36: id = r2(&c); constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); if ((w.v.u = (IUnknown *)lookup(r, n)) != NULL) { set(r, top(r), id, &w); RELEASE(w.v.u); } } vfree(&v); break;
         case 31: id = r2(&c); id2 = r2(&c); if (r->skip || !top(r)) break; { char n2[128], own2[260]; prname(x, id, n, own); prname(x, id2, n2, own2); xt_tbind(near_(r), top(r), own[0] ? own : NULL, n, n2, r->c.tp); } break;
@@ -307,6 +307,6 @@ HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out)
 }
 HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out)
 {
-    XB *x = (XB *)wrt_get_i(t, "*xb", 0); if (names) *names = NULL; *out = NULL;
+    XB *x = (XB *)wrt_get_i(t, "*xb", 0); if (names) *names = NULL; *out = NULL; if (!x && wrt_prop(t, "*xt")) return xr_template(t, c, names, out);
     return x ? go(x, wrt_get_i(t, "*sec", 0), NULL, c, (void *)wrt_get_i(t, "*page", 0), names, out) : E_FAIL;
 }
