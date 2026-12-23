@@ -110,6 +110,7 @@ nltest
 hwtest
 alptest
 wgttest
+fmttest
 clptest user32.lib gdi32.lib
 clptest user32.lib gdi32.lib
 alptest
