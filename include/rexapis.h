@@ -1075,7 +1075,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 245: disks and drives as devices on the systems based on DOS */
     "SetFilePointer",
     /* batch 197: a performance counter that never goes back */
-    "QueryPerformanceCounter",
+    "QueryPerformanceCounter", "ExitThread",
     /* batch 263: DBGHELP: names from the export tables, the frames of the stack, its version */
     "ImagehlpApiVersion", "ImagehlpApiVersionEx", "SymSetOptions", "SymGetOptions", "SymInitialize", "SymInitializeW", "SymCleanup", "SymRefreshModuleList", "SymSetSearchPath", "SymSetSearchPathW", "SymGetSearchPath", "SymGetSearchPathW", "SymGetSymFromAddr64", "SymGetSymFromAddr", "SymFromAddrW", "SymGetModuleBase64", "SymGetModuleBase", "SymGetModuleInfo64", "SymGetModuleInfoW64", "SymLoadModule64", "SymGetLineFromAddr64", "SymGetLineFromAddr", "SymFunctionTableAccess64", "SymFunctionTableAccess", "StackWalk64",
     /* batch 237: the screen as Windows 7 describes it, stock icons, the newer print dialog */

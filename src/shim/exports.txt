@@ -513,6 +513,7 @@ FreeEnvironmentStringsW                  rex_FreeEnvironmentStringsW
 FreeEnvironmentStringsA                  rex_FreeEnvironmentStringsA
 DisableThreadLibraryCalls                rex_DisableThreadLibraryCalls
 FreeLibraryAndExitThread                 rex_FreeLibraryAndExitThread
+ExitThread                               rex_ExitThread
 GetHandleInformation                     rex_GetHandleInformation
 SetHandleInformation                     rex_SetHandleInformation
 GetProcessAffinityMask                   rex_GetProcessAffinityMask

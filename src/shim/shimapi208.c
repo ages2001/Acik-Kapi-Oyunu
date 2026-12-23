@@ -168,6 +168,9 @@ void rexsh_fls_thread(void)
     end208(t);
     TlsSetValue(g_fsl208, NULL);
 }
+/* Windows does this before it takes the lock of the loader: a callback that waits for a lock of the C runtime, whose owner
+ * loads a DLL, would wait for ever under it (the newest Windows Calculator did on NT 3.1) */
+REXAPI void WINAPI rex_ExitThread(DWORD code) { rexsh_fls_thread(); ExitThread(code); }
 void WINAPI rex_FlsThreadEnd(void) { rexsh_fls_thread(); }                         /* exported for REXCORE: before the DLLs are told (rexcore.c, fls_first) */
 /* the fibres of shimapi13.c (systems without their own) */
 void rexsh_fls_switch(const void *from, const void *to)

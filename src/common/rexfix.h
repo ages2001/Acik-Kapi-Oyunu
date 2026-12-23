@@ -73,6 +73,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "QueryPerformanceCounter", FX_OLDNT },
     /* Windows 8's: an older Windows that has it is Wine, whose one gives the program's hook an address without its base (shimapi421.c) */
     { "ResolveDelayLoadedAPI", FX_ALLNT }, { "DelayLoadFailureHook", FX_OLDNT },
+    /* callbacks of FlsAlloc before the lock of the loader (shimapi208.c) */
+    { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
