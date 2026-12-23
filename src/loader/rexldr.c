@@ -3485,12 +3485,12 @@ launch:
     ZeroMemory(&pi, sizeof pi);
 #ifdef REX_CONSOLE
     {   /* a text program: in this console, with its input and output; its exit code is this program's */
-        int con = is_console(twin); DWORD code = 0;
+        int con = is_console(twin), inh = !con && std_handles(&si); DWORD code = 0;     /* (a window program that writes into a file or a pipe: VS Code and other Electron programs as Node.js) */
         if (con) SetConsoleCtrlHandler(ctrl_c, TRUE);
         if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
         note_start(&pi);
         CloseHandle(pi.hThread);
-        if (con || nested) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
+        if (con || nested || inh) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
         CloseHandle(pi.hProcess);
         if (ini) rex_ini_free(ini);
         return (int)code;

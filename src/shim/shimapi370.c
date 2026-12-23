@@ -22,7 +22,7 @@
  * processes that end while their threads come and go, 5 stayed.  And a thread
  * that was just being made is the last one to go: the process's result is then
  * that thread's, C000004Bh instead of the number given to ExitProcess, and
- * more often than not the console window stays open with nobody in it.
+ * the console window it was in stayed open with nobody in it.
  *
  * From Windows Vista on the loader and the heap of the process are taken
  * first, and the others are ended after that; the same is done here.  Then the
