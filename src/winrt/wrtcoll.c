@@ -18,9 +18,17 @@ static void take(const WT *t, void *d, const void *s)        /* a copy with a re
     else { memmove(d, s, t->size); if (t->code == 'o' && *(IUnknown **)d) ADDREF(*(IUnknown **)d); }
 }
 static void leave(const WT *t, void *d) { if (t->code == 's') hs_del(*(HS *)d); else if (t->code == 'o' && *(IUnknown **)d) RELEASE(*(IUnknown **)d); }
+#define NOCASE 0xFFFE                                        /* WT.type of a map's texts that are the same in large and small letters (headers) */
+static int hs_likely(HS x, HS y)
+{
+    UINT n, m, i; const WCHAR *a = hs_raw(x, &n), *b = hs_raw(y, &m); if (n != m) return 0;
+    for (i = 0; i < n; i++) { WCHAR c = a[i], d = b[i]; if (c >= 'A' && c <= 'Z') c += 32; if (d >= 'A' && d <= 'Z') d += 32; if (c != d) return 0; }
+    return 1;
+}
 static int alike(const WT *t, const void *x, const void *y)
 {
     static const GUID unk = { 0, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; IUnknown *p, *q; int r;
+    if (t->code == 's' && t->type == NOCASE) return hs_likely(*(HS const *)x, *(HS const *)y);
     if (t->code == 's') return hs_same(*(HS const *)x, *(HS const *)y);
     if (t->code != 'o') return !memcmp(x, y, t->size);
     p = *(IUnknown *const *)x; q = *(IUnknown *const *)y; if (p == q) return 1; if (!p || !q) return 0;
@@ -251,6 +259,8 @@ static HRESULT minsert(WO *o, WMP *m, const void *key, const void *val, BYTE *re
     return S_OK;
 }
 int wmap_put(WO *o, const void *key, const void *val) { WMP *m = map_of(o); return m && SUCCEEDED(minsert(o, m, key, val, NULL)); }
+void wmap_nocase(WO *o) { WMP *m = map_of(o); if (m) m->k.t.type = NOCASE; }
+int wmap_at(WO *o, DWORD i, HS *k, HS *v) { WMP *m = map_of(o); if (!m || i >= m->k.n) return 0; *k = ((HS *)m->k.b)[i]; *v = ((HS *)m->v.b)[i]; return 1; }        /* the i-th pair of texts; no references */
 static WO *pair(const MIF *p, WMP *m, DWORD i)
 {
     WO *o = wo_make(NULL, p); if (!o) return NULL;
@@ -263,14 +273,16 @@ RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER
 RAW(m_size) { MAP; if (!a[1]) return E_POINTER; *(DWORD *)a[1] = m->k.n; return S_OK; }
 RAW(m_has) { BYTE *o = (BYTE *)a[KW]; MAP; if (!o) return E_POINTER; *o = (BYTE)(mfind(m, a + 1) >= 0 || SUCCEEDED(xa_miss(SELF, a + 1, NULL))); return S_OK; }
 RAW(m_insert) { DWORD k = KW; MAP; return minsert(SELF, m, a + 1, a + k, (BYTE *)a[k + (m->v.z + 3) / 4]); }
-RAW(m_remove)
+static HRESULT mremove(WO *o, WMP *m, const void *key)
 {
-    long i; BYTE k[64], v[64]; MAP; i = mfind(m, a + 1); if (i < 0) return WE_BOUNDS;
+    BYTE k[64], v[64]; long i = mfind(m, key); if (i < 0) return WE_BOUNDS;
     memcpy(k, m->k.b + i * m->k.z, m->k.z); memcpy(v, m->v.b + i * m->v.z, m->v.z); m->k.n--; m->v.n--; m->k.stamp++;
     memmove(m->k.b + i * m->k.z, m->k.b + (i + 1) * m->k.z, (m->k.n - i) * m->k.z); memmove(m->v.b + i * m->v.z, m->v.b + (i + 1) * m->v.z, (m->v.n - i) * m->v.z);
-    mnote(SELF, 2, k); leave(&m->k.t, k); leave(&m->v.t, v);
+    mnote(o, 2, k); leave(&m->k.t, k); leave(&m->v.t, v);
     return S_OK;
 }
+void wmap_del(WO *o, const void *key) { WMP *m = map_of(o); if (m) mremove(o, m, key); }
+RAW(m_remove) { MAP; return mremove(SELF, m, a + 1); }
 RAW(m_clear) { MAP; vclear(&m->k); vclear(&m->v); mnote(SELF, 0, NULL); return S_OK; }
 RAW(m_view)
 {
@@ -430,16 +442,19 @@ HRESULT wa_readyx(const MIF *i, const char *cls, HRESULT hr, const void *v, void
     return wo_out(o, out);
 }
 static DWORD WINAPI a_thread(LPVOID p) { WO *o = (WO *)p; ASY *y = (ASY *)o->d; y->fn(o, y->ctx); wo_rel(o); return 0; }
-HRESULT wa_run(const char *result, WAFN fn, void *ctx, void *out)
+void *wa_prog(WO *o) { ASY *y = (ASY *)o->d; IUnknown *p; wrt_lock(); p = y->status ? NULL : y->prog; if (p) ADDREF(p); wrt_unlock(); return p; }
+static HRESULT run(WO *o, WAFN fn, void *ctx, void *out)
 {
-    WO *o; ASY *y; HANDLE t; DWORD id;
+    ASY *y; HANDLE t; DWORD id;
     if (!out) return E_POINTER;
-    *(void **)out = NULL; if ((o = wa_op(result)) == NULL) return E_OUTOFMEMORY;
+    *(void **)out = NULL; if (!o) return E_OUTOFMEMORY;
     y = (ASY *)o->d; y->fn = fn; y->ctx = ctx; wo_ref(o);
     t = CreateThread(NULL, 0x10000, a_thread, o, 0, &id);
     if (t) CloseHandle(t); else { wo_rel(o); wo_rel(o); return E_OUTOFMEMORY; }
     return wo_out(o, out);
 }
+HRESULT wa_run(const char *result, WAFN fn, void *ctx, void *out) { return run(wa_op(result), fn, ctx, out); }
+HRESULT wa_runx(const MIF *i, const char *cls, WAFN fn, void *ctx, void *out) { return run(wa_opx(i, cls), fn, ctx, out); }
 RAW(a_setdone)
 {
     WO *o = SELF; ASY *y = (ASY *)o->d; IUnknown *n = (IUnknown *)a[1]; (void)h;

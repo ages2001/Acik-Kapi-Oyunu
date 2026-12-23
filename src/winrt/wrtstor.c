@@ -151,6 +151,15 @@ static const WM M_RS[] = { { "get_Size", (void *)st_size }, { "put_Size", (void 
 static const WM M_IS[] = { { "ReadAsync", (void *)st_read }, { NULL, NULL } };
 static const WM M_OS[] = { { "WriteAsync", (void *)st_write }, { "FlushAsync", (void *)st_flush }, { NULL, NULL } };
 static const WM M_CL[] = { { "Close", (void *)cl_close }, { NULL, NULL } };
+/* for wrthttp.c: a buffer and a stream with these bytes, the bytes of any buffer */
+WO *wrt_buffer(const void *p, DWORD n) { return buf_new(p, p ? n : 0, n); }
+BYTE *wrt_bufbytes(void *u, DWORD *n) { DWORD c; return buf_of(u, n, &c); }
+WO *wrt_memstream(const void *p, DWORD n)
+{
+    SRC *s = src_new(NULL); DWORD got;
+    if (!s || (n && FAILED(src_write(s, 0, p, n, &got)))) { src_rel(s); return NULL; }
+    return str_new(WSS "InMemoryRandomAccessStream", s, 0, 1, 1);
+}
 static HRESULT open_file(HS path, int write, SRC **out)
 {
     HANDLE h; files(); h = F.create(hs_raw(path, NULL), GENERIC_READ | (write ? GENERIC_WRITE : 0), FILE_SHARE_READ | (write ? 0 : FILE_SHARE_WRITE), NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
