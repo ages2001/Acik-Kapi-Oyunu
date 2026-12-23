@@ -27,6 +27,8 @@ static void files(void)
     F.create = (P_CF)either("CreateFileW"); F.attr = (P_GA)either("GetFileAttributesW"); F.mkdir = (P_CD)either("CreateDirectoryW"); F.rmdir = (P_D)either("RemoveDirectoryW"); F.del = (P_D)either("DeleteFileW"); F.move = (P_MF)either("MoveFileExW"); F.first = (P_FF)either("FindFirstFileW"); F.next = (P_FN)either("FindNextFileW"); F.copy = (P_CP)either("CopyFileW");
 }
 
+HANDLE wrt_open(const char *path) { WCHAR w[MAX_PATH]; files(); if (!MultiByteToWideChar(CP_ACP, 0, path, -1, w, MAX_PATH)) return INVALID_HANDLE_VALUE; return F.create(w, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL); }
+
 /* ---- buffers --------------------------------------------------------------------------- */
 typedef struct { DWORD cap, len; BYTE *b; } BFR;
 static void bfin(WO *o) { BFR *b = (BFR *)o->d; if (b) { wrt_free(b->b); wrt_free(b); } }

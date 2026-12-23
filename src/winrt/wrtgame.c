@@ -122,6 +122,8 @@ static const WM M_DR[] = { { "*", (void *)dr_set }, { NULL, NULL } };
 RAW(uv_get) { OUT1; *(void **)a[1] = NULL; (void)h; if (!wrt_prop(SELF, "*one")) { WO *o = wo_new("Windows.UI.ViewManagement.UIViewSettings"); if (!o) return E_OUTOFMEMORY; o->bag = 1; wrt_put_i(o, "UserInteractionMode", 0); wrt_put_own(SELF, "*one", o); } return wo_give(wo_of(wrt_get_o(SELF, "*one")), (void *)a[1]); }                /* mouse */
 static const WM M_UV[] = { { "GetForCurrentView", (void *)uv_get }, { NULL, NULL } };
 
+#define NOT "Windows.UI.Notifications."
+#define BKG "Windows.ApplicationModel.Background."
 /* ---- background tasks and notifications: switched off --------------------------------------------------------- */
 RAW(bt_any)                                                  /* BackgroundTaskRegistration.AllTasks: empty */
 { WT t; if (h->op != 'g' || !wm_args(h->m, h->inst, 0, &t) || t.code != 'o' || wm_ty[t.type].name || wm_if[wm_ty[t.type].num].kind != 3) return WRT_PASS; OUT1; *(void **)a[1] = NULL; return wo_out(wmap_newi(wm_if + wm_ty[t.type].num), (void *)a[1]); }
@@ -150,6 +152,38 @@ RAW(nt_any)                                                  /* what such an obj
     return S_OK;
 }
 RAW(nt_make) { WT t; int k = 0, c, at = 1; WO *o; while ((c = wm_args(h->m, h->inst, k, &t)) != 0 && !(c & 0x80)) { at += (t.size + 3) / 4; k++; } if (!c || !a[at]) return E_POINTER; *(void **)a[at] = NULL; if (!SELF->c || (o = wo_new(NM(SELF->c->name))) == NULL) return E_OUTOFMEMORY; o->bag = 1; wrt_put_o(o, "Content", (void *)a[1]); return wo_out(o, (void *)a[at]); }
+/* Triggers and tasks can be made and registered, as on a Windows 10 where the
+ * user has denied them (RequestAccessAsync says so): they never run. */
+RAW(tg_make) { WT t; int k = 0, c, at = 1; if (strcmp(MN, "Create")) return WRT_PASS; while ((c = wm_args(h->m, h->inst, k, &t)) != 0 && !(c & 0x80)) { at += (t.size + 3) / 4; k++; } if (!c || !a[at]) return E_POINTER; *(void **)a[at] = NULL; return SELF->c ? wo_out(wo_new(NM(SELF->c->name)), (void *)a[at]) : E_FAIL; }
+RAW(tb_any)
+{
+    static LONG no; WO *o; GUID g;
+    if (strcmp(MN, "Register")) return S_OK;               /* SetTrigger, AddCondition */
+    OUT1; *(void **)a[1] = NULL; if ((o = wo_new(BKG "BackgroundTaskRegistration")) == NULL) return E_OUTOFMEMORY;
+    o->bag = 1; wrt_put_s(o, "Name", wrt_get_s(SELF, "Name")); memset(&g, 0, sizeof g); g.Data1 = 0x52455854UL; g.Data2 = (WORD)InterlockedIncrement(&no); wrt_put(o, "TaskId", 'g', &g, 16); (void)h;
+    wrt_once("a background task is registered, and will not run: background tasks are not there", "");
+    return wo_out(o, (void *)a[1]);
+}
+RAW(tr_off) { (void)h; (void)a; return S_OK; }               /* Unregister */
+static const WM M_TG[] = { { "*", (void *)tg_make }, { NULL, NULL } };
+static const WM M_TB[] = { { "SetTrigger", (void *)tb_any }, { "AddCondition", (void *)tb_any }, { "Register", (void *)tb_any }, { NULL, NULL } };
+static const WM M_TR[] = { { "Unregister", (void *)tr_off }, { NULL, NULL } };
+
+/* ---- GlobalizationPreferences -------------------------------------------------------------------- */
+RAW(gb_any)
+{
+    const char *m = MN; char b[40], *q; WO *v; HS s; typedef int (WINAPI *P)(LCID, LCTYPE, LPSTR, int); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoA"); LCID l = GetUserDefaultLCID(); OUT1; if (h->op != 'g') return WRT_PASS;
+    wrt_language(b); if (!f) f = (P)wrt_shim("GetLocaleInfoA");
+    if (!strcmp(m, "get_HomeGeographicRegion")) { q = strchr(b, '-'); *(HS *)a[1] = hs_a(q ? q + 1 : "US"); return S_OK; }
+    if (!strcmp(m, "get_WeekStartsOn")) { char d[4]; d[0] = '0'; if (f) f(l, LOCALE_IFIRSTDAYOFWEEK, d, 4); *(int *)a[1] = (d[0] - '0' + 1) % 7; return S_OK; }              /* (Windows: 0 is Monday; here 0 is Sunday) */
+    if (!strcmp(m, "get_Calendars")) lstrcpyA(b, "GregorianCalendar");
+    else if (!strcmp(m, "get_Clocks")) { char d[4]; d[0] = '1'; if (f) f(l, LOCALE_ITIME, d, 4); lstrcpyA(b, d[0] == '0' ? "12HourClock" : "24HourClock"); }
+    else if (!strcmp(m, "get_Currencies")) { b[0] = 0; if (f) f(l, LOCALE_SINTLSYMBOL, b, 8); b[3] = 0; if (!b[0]) lstrcpyA(b, "USD"); }
+    else if (strcmp(m, "get_Languages")) return WRT_PASS;
+    *(void **)a[1] = NULL; if ((v = wv_view("String")) == NULL) return E_OUTOFMEMORY; s = hs_a(b); wv_add(v, &s); hs_del(s);
+    return wo_out(v, (void *)a[1]);
+}
+static const WM M_GB[] = { { "*", (void *)gb_any }, { NULL, NULL } };
 static const WM M_BT[] = { { "*", (void *)bt_any }, { NULL, NULL } };
 static const WM M_BE[] = { { "*", (void *)be_any }, { NULL, NULL } };
 static const WM M_NTS[] = { { "*", (void *)nt_maker }, { NULL, NULL } };
@@ -311,14 +345,12 @@ static const WM M_CRM[] = { { "CreateKey", (void *)cr_key }, { "CreateHash", (vo
 static const WM M_CRC[] = { { "Append", (void *)cr_app }, { "GetValueAndReset", (void *)cr_val }, { NULL, NULL } };
 static const WM M_CRE[] = { { "*", (void *)ce_any }, { NULL, NULL } };
 
-#define NOT "Windows.UI.Notifications."
-#define BKG "Windows.ApplicationModel.Background."
 const WI wrt_i_game[] = {
     { GI "IGamepadStatics", M_GPS, 1 }, { GI "IGamepad", M_GP, 1 }, { GI "IGamepadStatics2", M_GIN, 1 }, { GI "IRawGameControllerStatics", M_GIN, 1 }, { GI "IArcadeStickStatics*", M_GIN, 1 }, { GI "IRacingWheelStatics*", M_GIN, 1 }, { GI "IFlightStickStatics", M_GIN, 1 }, { GI "IUINavigationControllerStatics*", M_GIN, 1 }, { "Windows.Devices.Sensors.I*", M_SN, 1 },
     { UP "IMessageDialogFactory", M_MDF, 1 }, { UP "IMessageDialog", M_MD, 1 }, { UP "IUICommandFactory", M_UCF, 1 }, { "Windows.System.Display.IDisplayRequest", M_DR, 1 }, { "Windows.UI.ViewManagement.IUIViewSettingsStatics", M_UV, 1 },
-    { BKG "IBackgroundTaskRegistrationStatics*", M_BT, 1 }, { BKG "IBackgroundExecutionManagerStatics*", M_BE, 1 },
+    { BKG "IBackgroundTaskRegistrationStatics*", M_BT, 1 }, { BKG "IBackgroundTaskBuilder", M_TB, 1 }, { BKG "IBackgroundTaskRegistration", M_TR, 1 }, { BKG "IMaintenanceTriggerFactory", M_TG, 1 }, { BKG "ITimeTriggerFactory", M_TG, 1 }, { BKG "ISystemTriggerFactory", M_TG, 1 }, { BKG "ISystemConditionFactory", M_TG, 1 }, { BKG "IPushNotificationTriggerFactory", M_TG, 1 }, { "Windows.System.UserProfile.IGlobalizationPreferencesStatics*", M_GB, 1 }, { BKG "IBackgroundExecutionManagerStatics*", M_BE, 1 },
     { NOT "IToastNotificationManagerStatics", M_NTS, 1 }, { NOT "ITileUpdateManagerStatics", M_NTS, 1 }, { NOT "IBadgeUpdateManagerStatics", M_NTS, 1 }, { NOT "IToastNotifier", M_NT, 1 }, { NOT "ITileUpdater", M_NT, 1 }, { NOT "ITileUpdater2", M_NT, 1 }, { NOT "IBadgeUpdater", M_NT, 1 }, { NOT "IToastNotificationFactory", M_NTF, 1 }, { NOT "ITileNotificationFactory", M_NTF, 1 }, { NOT "IBadgeNotificationFactory", M_NTF, 1 },
     { DT "IDataPackageView*", M_DV, 1 }, { DT "IDataPackage", M_DP, 1 }, { DT "IClipboardStatics", M_CB, 1 }, { DT "IStandardDataFormatsStatics*", M_SF, 1 },
     { CC "IHashAlgorithmProviderStatics", M_CRO, 1 }, { CC "IMacAlgorithmProviderStatics", M_CRO, 1 }, { CC "ISymmetricKeyAlgorithmProviderStatics", M_CRO, 1 }, { CC "IHashAlgorithmNamesStatics", M_CRN, 1 }, { CC "IMacAlgorithmNamesStatics", M_CRN, 1 }, { CC "ISymmetricAlgorithmNamesStatics", M_CRN, 1 },
     { CC "IHashAlgorithmProvider", M_CRH, 1 }, { CC "IMacAlgorithmProvider*", M_CRM, 1 }, { CC "ISymmetricKeyAlgorithmProvider", M_CRM, 1 }, { CC "IHashComputation", M_CRC, 1 }, { CC "ICryptographicEngineStatics", M_CRE, 1 }, { NULL, NULL, 0 } };
-const WC wrt_c_game[] = { { UP "MessageDialog", md_init, 1 }, { UP "UICommand", NULL, 1 }, { DT "DataPackage", dp_init, 1 }, { DT "DataPackageView", NULL, 1 }, { DT "DataPackagePropertySet", wmap_init, 1 }, { NULL, NULL, 0 } };
+const WC wrt_c_game[] = { { BKG "BackgroundTaskBuilder", NULL, 1 }, { BKG "MaintenanceTrigger", NULL, 1 }, { BKG "TimeTrigger", NULL, 1 }, { BKG "SystemTrigger", NULL, 1 }, { BKG "SystemCondition", NULL, 1 }, { BKG "PushNotificationTrigger", NULL, 1 }, { UP "MessageDialog", md_init, 1 }, { UP "UICommand", NULL, 1 }, { DT "DataPackage", dp_init, 1 }, { DT "DataPackageView", NULL, 1 }, { DT "DataPackagePropertySet", wmap_init, 1 }, { NULL, NULL, 0 } };

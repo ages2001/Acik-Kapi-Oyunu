@@ -175,6 +175,7 @@ void wrt_flush(void);                                        /* settings that ar
 WO  *wrt_uri(HS s);                                          /* NULL: not one */
 int  wrt_utf8(const BYTE *s, int n, WCHAR *w); int wrt_to8(const WCHAR *w, int n, BYTE *b);
 void wrt_language(char *b);
+HANDLE wrt_open(const char *path);                           /* to be read, by its long name also where the disk has short ones (NT 3.1's FAT); INVALID_HANDLE_VALUE */
 /* ---- wrtstor.c, wrtpri.c ---------------------------------------------------------------- */
 WO  *wrt_folder(HS path); WO *wrt_file(HS path);             /* StorageFolder, StorageFile */
 HS   wrt_resource(const char *dir, const char *name, const char *map);        /* a text of resources.pri; NULL: none */

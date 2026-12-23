@@ -21,7 +21,7 @@ typedef struct { const char *lang; int scale, size, dark; } REXPRIQ;            
 
 static BYTE *rexp_read(const char *file, DWORD *n)
 {
-    HANDLE h = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); BYTE *b = NULL; DWORD z, got;
+    HANDLE h = REXPRI_OPEN(file); BYTE *b = NULL; DWORD z, got;
     *n = 0; if (h == INVALID_HANDLE_VALUE) return NULL;
     z = GetFileSize(h, NULL);
     if (z != 0xFFFFFFFFUL && z < 0x10000000UL && (b = (BYTE *)VirtualAlloc(NULL, z + 16, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL) { if (!ReadFile(h, b, z, &got, NULL) || got != z) { VirtualFree(b, 0, MEM_RELEASE); b = NULL; } else *n = z; }
@@ -30,6 +30,9 @@ static BYTE *rexp_read(const char *file, DWORD *n)
 }
 #define RP2(o) ((o) + 2 <= p->n ? (DWORD)*(const WORD *)(p->b + (o)) : 0)
 #define RP4(o) ((o) + 4 <= p->n ? *(const DWORD *)(p->b + (o)) : 0)
+#ifndef REXPRI_OPEN                                          /* (the DLLs of REX open files by their long names on a disk that has none) */
+#define REXPRI_OPEN(f) CreateFileA((f), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)
+#endif
 static int rexp_open(const char *file, REXPRI *p)
 {
     p->b = rexp_read(file, &p->n);

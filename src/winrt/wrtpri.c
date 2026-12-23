@@ -11,6 +11,7 @@
  * REXDEP20.PRI and up, and REXDEP0.PRI and up.
  */
 #include "wrt.h"
+#define REXPRI_OPEN(f) wrt_open(f)
 #include "../common/rexpri.h"
 
 static struct { REXPRI f; int no; } g_pri[45]; static int g_n, g_tried;      /* no: -1 the program's own */ static char g_lang[100]; static REXPRIQ g_q;

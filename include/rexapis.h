@@ -1164,7 +1164,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 405: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList */
     "DeleteMenu", "RemoveMenu", "SetMenuItemBitmaps",
     /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
-    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra", "RoGetBufferMarshaler",
     /* batch 422: Media Foundation: the source reader, byte streams */
     "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
     /* batch 42: directory changes */

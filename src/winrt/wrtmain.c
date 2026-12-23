@@ -204,6 +204,7 @@ HRESULT WINAPI wrte_WrtGetFactory(HS name, void **out)
     *out = NULL;
     if (!tables()) return E_FAIL;
     hs_to_a(name, b, sizeof b); c = wm_class(b);
+    if (c && c->flags >> 8 == 255) { wrt_once("a class only telephones have:", b); return 0x80040154L; }                /* REGDB_E_CLASSNOTREG, as on every other Windows 10 */
     if (!c || (!c->nfac && !(c->flags & 1))) { if (wrt_tracing) wrt_log("no class %s", b); return REGDB_E_CLASSNOTREG; }
     if (wrt_tracing) wrt_log("class %s", b);
     return wrt_factory(c, out);

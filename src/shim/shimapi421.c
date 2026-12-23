@@ -14,9 +14,12 @@
  *             ("The Windows Runtime (WinRT) type system", Guid generation for
  *             parameterized types).  .NET 4.8's CLR asks for them as soon as
  *             there is a RoInitialize.
+ *   winrt     RoGetBufferMarshaler (robuffer): buffers here belong to no
+ *             apartment, so it is the free-threaded marshaler.
  */
 #include <windows.h>
 #include <string.h>
+#include <stddef.h>
 #include "rex.h"
 #include "shimhost.h"
 #include "rexhash.h"
@@ -126,3 +129,60 @@ REXAPI HRESULT WINAPI rex_RoGetParameterizedTypeInstanceIID(UINT n, const LPCWST
 }
 REXAPI LPCSTR WINAPI rex_RoParameterizedTypeExtraGetTypeSignature(const char *x) { return x; }
 REXAPI void WINAPI rex_RoFreeParameterizedTypeExtra(char *x) { if (x) HeapFree(GetProcessHeap(), 0, x); }
+
+/* ---- objects of no apartment: the free-threaded marshaler, buffers ----------------------------- */
+/* Inside one process it writes the pointer itself, with a reference; between
+ * processes there is nothing it could do (OLE32's hands that to the standard
+ * marshaler).  An OLE32 that has been loaded comes first. */
+typedef struct { const void *v; LONG ref; IUnknown *outer; const void *in; } FTM421;                /* v: IUnknown of its own, in: IMarshal */
+#define FT421(p) ((FTM421 *)((BYTE *)(p) - offsetof(FTM421, in)))
+static const GUID U421 = { 0, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, M421 = { 3, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, FREE421 = { 0x33A, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+static HRESULT WINAPI fu_qi(FTM421 *t, const GUID *i, void **o) { if (!o) return (HRESULT)0x80004003L; *o = NULL; if (!memcmp(i, &U421, 16)) *o = t; else if (!memcmp(i, &M421, 16)) *o = &t->in; else return (HRESULT)0x80004002L; ((IUnknown *)*o)->lpVtbl->AddRef((IUnknown *)*o); return 0; }
+static ULONG WINAPI fu_add(FTM421 *t) { InterlockedIncrement(&t->ref); return (ULONG)t->ref; }
+static ULONG WINAPI fu_rel(FTM421 *t) { ULONG n = (ULONG)t->ref - 1; if (InterlockedDecrement(&t->ref) == 0) { HeapFree(GetProcessHeap(), 0, t); return 0; } return n; }
+static const void *const fu_vt[] = { (void *)fu_qi, (void *)fu_add, (void *)fu_rel };
+static HRESULT WINAPI fm_qi(void *p, const GUID *i, void **o) { IUnknown *u = FT421(p)->outer; return u->lpVtbl->QueryInterface(u, (REFIID)i, o); }
+static ULONG WINAPI fm_add(void *p) { IUnknown *u = FT421(p)->outer; return u->lpVtbl->AddRef(u); }
+static ULONG WINAPI fm_rel(void *p) { IUnknown *u = FT421(p)->outer; return u->lpVtbl->Release(u); }
+#define HERE421(ctx) ((ctx) == 3 || (ctx) == 4)              /* MSHCTX_INPROC, MSHCTX_CROSSCTX */
+static HRESULT WINAPI fm_class(void *p, const GUID *i, void *pv, DWORD ctx, void *pc, DWORD fl, GUID *c) { (void)p; (void)i; (void)pv; (void)pc; (void)fl; if (!c) return (HRESULT)0x80004003L; *c = FREE421; return HERE421(ctx) ? 0 : (HRESULT)0x80004005L; }
+static HRESULT WINAPI fm_size(void *p, const GUID *i, void *pv, DWORD ctx, void *pc, DWORD fl, DWORD *n) { (void)p; (void)i; (void)pv; (void)pc; (void)fl; if (!n) return (HRESULT)0x80004003L; *n = 4 + 2 * sizeof(void *); return HERE421(ctx) ? 0 : (HRESULT)0x80004005L; }
+typedef HRESULT (WINAPI *SRW421)(void *, void *, ULONG, ULONG *);
+static HRESULT WINAPI fm_put(void *p, void *st, const GUID *i, void *pv, DWORD ctx, void *pc, DWORD fl)
+{
+    struct { DWORD fl, pid; void *o; } d; void *o = NULL; HRESULT hr; (void)p; (void)pc;
+    if (!st || !pv) return (HRESULT)0x80004003L; if (!HERE421(ctx)) return (HRESULT)0x80004005L;
+    hr = ((IUnknown *)pv)->lpVtbl->QueryInterface((IUnknown *)pv, (REFIID)i, &o); if (FAILED(hr)) return hr;
+    memset(&d, 0, sizeof d); d.fl = fl; d.pid = GetCurrentProcessId(); d.o = o; hr = ((SRW421)(*(void ***)st)[4])(st, &d, sizeof d, NULL); if (FAILED(hr)) ((IUnknown *)o)->lpVtbl->Release((IUnknown *)o);
+    return hr;
+}
+static HRESULT take421(void *st, const GUID *i, void **out)
+{
+    struct { DWORD fl, pid; void *o; } d; ULONG n = 0; HRESULT hr; IUnknown *u;
+    memset(&d, 0, sizeof d); hr = ((SRW421)(*(void ***)st)[3])(st, &d, sizeof d, &n); if (FAILED(hr)) return hr; if (n != sizeof d || d.pid != GetCurrentProcessId() || !d.o) return (HRESULT)0x80004005L;
+    u = (IUnknown *)d.o; hr = i ? u->lpVtbl->QueryInterface(u, (REFIID)i, out) : 0;
+    if (!i || !(d.fl & 1)) u->lpVtbl->Release(u);            /* (MSHLFLAGS_TABLESTRONG: may be read again) */
+    return hr;
+}
+static HRESULT WINAPI fm_get(void *p, void *st, const GUID *i, void **out) { (void)p; if (!out) return (HRESULT)0x80004003L; *out = NULL; return st && i ? take421(st, i, out) : (HRESULT)0x80004003L; }
+static HRESULT WINAPI fm_drop(void *p, void *st) { (void)p; return st ? take421(st, NULL, NULL) : (HRESULT)0x80004003L; }
+static HRESULT WINAPI fm_cut(void *p, DWORD r) { (void)p; (void)r; return 0; }
+static const void *const fm_vt[] = { (void *)fm_qi, (void *)fm_add, (void *)fm_rel, (void *)fm_class, (void *)fm_size, (void *)fm_put, (void *)fm_get, (void *)fm_drop, (void *)fm_cut };
+REXAPI HRESULT WINAPI rex_CoCreateFreeThreadedMarshaler(LPUNKNOWN outer, LPUNKNOWN *out)
+{
+    typedef HRESULT (WINAPI *P)(LPUNKNOWN, LPUNKNOWN *); HMODULE m = GetModuleHandleA("OLE32.DLL"), self = GetModuleHandleA("REXSHIM.DLL"); P h = m && m != self ? (P)GetProcAddress(m, "CoCreateFreeThreadedMarshaler") : NULL; FTM421 *t; MEMORY_BASIC_INFORMATION mi;
+    if (h && VirtualQuery((LPCVOID)h, &mi, sizeof mi) && mi.AllocationBase == (PVOID)self) h = NULL;
+    if (h) return h(outer, out);
+    if (!out) return (HRESULT)0x80004003L; *out = NULL;
+    if ((t = (FTM421 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t)) == NULL) return (HRESULT)0x8007000EL;
+    t->v = fu_vt; t->in = fm_vt; t->ref = 1; t->outer = outer ? outer : (IUnknown *)t; *out = (LPUNKNOWN)t;
+    return 0;
+}
+REXAPI HRESULT WINAPI rex_RoGetBufferMarshaler(void **out)      /* IMarshal ** */
+{
+    LPUNKNOWN u = NULL; HRESULT hr;
+    if (!out) return (HRESULT)0x80004003L;
+    *out = NULL; hr = rex_CoCreateFreeThreadedMarshaler(NULL, &u); if (FAILED(hr) || !u) return FAILED(hr) ? hr : (HRESULT)0x80004005L;
+    hr = u->lpVtbl->QueryInterface(u, (REFIID)&M421, out); u->lpVtbl->Release(u);
+    return hr;
+}

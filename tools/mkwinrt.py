@@ -281,9 +281,14 @@ class Tab:
         return s + b'\0'
 
 
-def since(e):                                                # the version of the contract a type came with (Windows.Foundation.UniversalApiContract: 1 is Windows 10.0.10240), 0 not said
+PHONE = ('Windows.Phone.PhoneContract', 'Windows.ApplicationModel.Calls.CallsPhoneContract', 'Windows.ApplicationModel.Calls.Background.CallsBackgroundContract')
+
+
+def since(e):                                                # the version of the contract a type came with (Windows.Foundation.UniversalApiContract: 1 is Windows 10.0.10240), 0 not said, 255: only on telephones
     for a, v, s in e['attr']:
-        if a == 'ContractVersionAttribute' and len(v) >= 8: return min(255, U('<I', v, len(v) - 6)[0] >> 16)
+        if a == 'ContractVersionAttribute' and len(v) >= 8:
+            if any(c.encode() in v for c in PHONE): return 255
+            return min(254, U('<I', v, len(v) - 6)[0] >> 16)
     return 0
 
 

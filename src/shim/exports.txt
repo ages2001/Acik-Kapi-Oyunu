@@ -5557,6 +5557,7 @@ QueryOptionalDelayLoadedAPI              rex_QueryOptionalDelayLoadedAPI
 RoGetParameterizedTypeInstanceIID        rex_RoGetParameterizedTypeInstanceIID
 RoParameterizedTypeExtraGetTypeSignature rex_RoParameterizedTypeExtraGetTypeSignature
 RoFreeParameterizedTypeExtra             rex_RoFreeParameterizedTypeExtra
+RoGetBufferMarshaler                     rex_RoGetBufferMarshaler
 # shimapi422.c: Media Foundation: the source reader, byte streams
 MFCreateSourceReaderFromURL              rex_MFCreateSourceReaderFromURL
 MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
@@ -9787,7 +9788,7 @@ ImmSetCompositionWindow                  rexg_ImmSetCompositionWindow
 ImmSetOpenStatus                         rexg_ImmSetOpenStatus
 CLIPFORMAT_UserFree                      rexg_CLIPFORMAT_UserFree
 CLIPFORMAT_UserSize                      rexg_CLIPFORMAT_UserSize
-CoCreateFreeThreadedMarshaler            rexg_CoCreateFreeThreadedMarshaler
+CoCreateFreeThreadedMarshaler            rex_CoCreateFreeThreadedMarshaler
 CoGetCallerTID                           rexg_CoGetCallerTID
 CoInitializeSecurity                     rexg_CoInitializeSecurity
 CoRegisterChannelHook                    rexg_CoRegisterChannelHook
