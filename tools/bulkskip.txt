@@ -5159,9 +5159,6 @@ user32.dll     GetAppCompatFlags2                           no prototype in the 
 user32.dll     GetClipboardAccessToken                      no prototype in the headers
 user32.dll     GetCursorFrameInfo                           no prototype in the headers
 user32.dll     GetDesktopID                                 no prototype in the headers
-user32.dll     GetDialogControlDpiChangeBehavior            return type DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS not classified
-user32.dll     GetDialogDpiChangeBehavior                   return type DIALOG_DPI_CHANGE_BEHAVIORS not classified
-user32.dll     GetDpiAwarenessContextForProcess             no prototype in the headers
 user32.dll     GetDpiForMonitorInternal                     no prototype in the headers
 user32.dll     GetExtendedPointerDeviceProperty             no prototype in the headers
 user32.dll     GetInputLocaleInfo                           no prototype in the headers
@@ -5180,13 +5177,11 @@ user32.dll     GetReasonTitleFromReasonCode                 no prototype in the 
 user32.dll     GetSendMessageReceiver                       no prototype in the headers
 user32.dll     GetShellChangeNotifyWindow                   no prototype in the headers
 user32.dll     GetTaskmanWindow                             no prototype in the headers
-user32.dll     GetThreadDpiHostingBehavior                  return type DPI_HOSTING_BEHAVIOR not classified
 user32.dll     GetTopLevelWindow                            no prototype in the headers
 user32.dll     GetWinStationInfo                            no prototype in the headers
 user32.dll     GetWindowBand                                no prototype in the headers
 user32.dll     GetWindowCompositionAttribute                no prototype in the headers
 user32.dll     GetWindowCompositionInfo                     no prototype in the headers
-user32.dll     GetWindowDpiHostingBehavior                  return type DPI_HOSTING_BEHAVIOR not classified
 user32.dll     GetWindowMinimizeRect                        no prototype in the headers
 user32.dll     GetWindowProcessHandle                       no prototype in the headers
 user32.dll     GetWindowRgnEx                               no prototype in the headers
@@ -5318,7 +5313,6 @@ user32.dll     SetShellWindowEx                             no prototype in the 
 user32.dll     SetSysColorsTemp                             no prototype in the headers
 user32.dll     SetSystemMenu                                no prototype in the headers
 user32.dll     SetTaskmanWindow                             no prototype in the headers
-user32.dll     SetThreadDpiHostingBehavior                  return type DPI_HOSTING_BEHAVIOR not classified
 user32.dll     SetThreadInputBlocked                        no prototype in the headers
 user32.dll     SetWindowBand                                no prototype in the headers
 user32.dll     SetWindowCompositionTransition               no prototype in the headers

@@ -5538,6 +5538,18 @@ EnumPropsExA                             rex_EnumPropsExA
 EnumPropsExW                             rex_EnumPropsExW
 # shimapi420.c: packaged programs: identity, classes, Direct3D 11
 D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
+GetDpiAwarenessContextForProcess         rex_GetDpiAwarenessContextForProcess
+SetThreadDpiHostingBehavior              rex_SetThreadDpiHostingBehavior
+GetThreadDpiHostingBehavior              rex_GetThreadDpiHostingBehavior
+GetWindowDpiHostingBehavior              rex_GetWindowDpiHostingBehavior
+SetDialogDpiChangeBehavior               rex_SetDialogDpiChangeBehavior
+GetDialogDpiChangeBehavior               rex_GetDialogDpiChangeBehavior
+SetDialogControlDpiChangeBehavior        rex_SetDialogControlDpiChangeBehavior
+GetDialogControlDpiChangeBehavior        rex_GetDialogControlDpiChangeBehavior
+# shimapi405.c: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList
+DeleteMenu                               rex88_DeleteMenu
+RemoveMenu                               rex88_RemoveMenu
+SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
 # shimapi421.c: delay-loaded functions by the system, numbers of generic interfaces
 ResolveDelayLoadedAPI                    rex_ResolveDelayLoadedAPI
 ResolveDelayLoadsFromDll                 rex_ResolveDelayLoadsFromDll
@@ -9422,8 +9434,6 @@ LockWorkStation                                  rexb_LockWorkStation
 PackTouchHitTestingProximityEvaluation           rexb_PackTouchHitTestingProximityEvaluation
 RegisterPointerInputTarget                       rexb_RegisterPointerInputTarget
 RegisterPointerInputTargetEx                     rexb_RegisterPointerInputTargetEx
-SetDialogControlDpiChangeBehavior                rexb_SetDialogControlDpiChangeBehavior
-SetDialogDpiChangeBehavior                       rexb_SetDialogDpiChangeBehavior
 SetProcessRestrictionExemption                   rexb_SetProcessRestrictionExemption
 SetWindowFeedbackSetting                         rexb_SetWindowFeedbackSetting
 SoundSentry                                      rexb_SoundSentry

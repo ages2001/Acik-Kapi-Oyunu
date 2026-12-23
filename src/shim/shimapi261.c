@@ -67,6 +67,7 @@
 #endif
 
 static const char *const g_noplanes[] = { "AWT.DLL",           /* Java */
+    "SDL.DLL",                                                 /* SDL 1.2 takes 8 to 32 bits only: DOSBox 0.74-3 ended with "Invalid bits per pixel (range is {8...32})" (seen on NT 3.1) */
     "SDL2.DLL", "SDL3.DLL" };                                  /* a display of 4 bits is "indexed" to SDL 2, which has no such textures: Chocolate Doom stayed black (seen on NT 3.1) */
 
 /* fewer than 256 colours? */

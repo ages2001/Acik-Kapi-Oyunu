@@ -705,6 +705,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                     if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
                         DWORD v = GetVersion();
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
+                        if (r && g_ordmap[i].ord == 680 && rexl_shell680(mod)) r = NULL;
                     }
                     if (r) break;
                     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -3487,6 +3488,7 @@ static int lls_there(const char *p);                       /* rexdirs.h */
 static HMODULE g_standin_got[REX_MISSING_DLL_COUNT];
 static HMODULE ll_standin(LPCSTR name, DWORD flags)
 {
+    static BYTE kept[(REX_ALT_DLL_COUNT + 7) / 8];
     char base[64], sys[MAX_PATH]; const char *p, *b; int i, n; UINT sl;
     HMODULE (WINAPI *ll)(LPCSTR) = LoadLibraryA;
     if (!name || (flags & (0x2 | 0x20 | 0x40))) return NULL;
@@ -3561,6 +3563,16 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
                         rexc_trace("stand-in from RetroExtender's folder", own, (DWORD)(ULONG_PTR)m, 0);
                     }
                 }
+            }
+            /* It stays for good: REXSHIM keeps addresses of it (the functions
+             * that look at a DirectX window at every message), and a program
+             * that tries what is there loads and frees it over and over
+             * (.NET 4.8's WPF, the thread that draws: the next GetMessage
+             * called what had gone). */
+            if (m && !(kept[i >> 3] & (1 << (i & 7)))) {
+                char f[MAX_PATH]; DWORD e = GetLastError();
+                if (GetModuleFileNameA(m, f, MAX_PATH) && ll(f) == m) kept[i >> 3] |= (BYTE)(1 << (i & 7));
+                SetLastError(e);
             }
             return m;
         }
@@ -4009,6 +4021,13 @@ static int lfn_loaded_a(const char *n, char *out)
  * 3D rasteriser: RGB9RAST.DLL belongs to Windows Vista, RGB9RAST_2.DLL is what the
  * .NET Framework 3.0 installs before it). */
 static const char *older_name(const char *n) { return n && (!lstrcmpiA(n, "RGB9Rast.dll") || !lstrcmpiA(n, "RGB9Rast")) ? "RGB9Rast_2.dll" : NULL; }
+/* ... and where neither is there (the .NET Framework 4.5 and later bring none: Windows Vista
+ * has it) and Direct3D is REXDX: that one rasterises itself and takes any (d3d9.c). */
+static HMODULE own_rast(const char *n)
+{
+    char f[MAX_PATH]; HMODULE m = older_name(n) ? GetModuleHandleA("REXDX.DLL") : NULL;
+    return m && GetModuleFileNameA(m, f, MAX_PATH) ? LoadLibraryA(f) : NULL;
+}
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
 {
     static REX_LLA real = NULL;
@@ -4055,6 +4074,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         if (!r && !(f & 0x62)) { DWORD e = GetLastError(); char fb[MAX_PATH]; if (winshadow2_a(name, fb, 1) == fb) { pre_deps(fb, &pre, 0); r = try_a(real, fb, h, f2 & 3); if (!r && dll_dir_retry(f2, 1)) { alt_path(fb); r = try_a(real, fb, h, f2 & 3); } } if (!r) SetLastError(e); }
         pre_free(&pre);
         if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
+        if (!r) r = own_rast(asked);
         if (!r) { DWORD e = GetLastError(); r = ll_standin(api_set_a(asked) ? asked : name, f2); if (!r) { rexc_trace("LoadLibrary failed", name, e, f); fcx_tell(fx); SetLastError(e); } }
         if (r && asked && !(f & 0x62)) long_note(asked, r);
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
@@ -4352,6 +4372,7 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             }
             pre_free(&pre);
             if (!r && older_name(asked)) r = load_ex_a(older_name(asked), h, f);
+        if (!r) r = own_rast(asked);
             if (!r && !name[k]) r = ll_standin(api_set_a(asked) ? asked : a8, f2);
             if (!r) { rexc_trace("LoadLibrary failed", a8, e, f); fcx_tell(fx); SetLastError(e); }
         }

@@ -4,6 +4,7 @@
 # d3d9
 Direct3DCreate9                          rxe_Direct3DCreate9
 Direct3DShaderValidatorCreate9           rxe_Direct3DShaderValidatorCreate9
+D3D9GetSWInfo                            rxe_D3D9GetSWInfo
 # d3d8
 Direct3DCreate8                          rxe_Direct3DCreate8
 # dsound (its own ordinals: programs import DSOUND.DLL by number)
