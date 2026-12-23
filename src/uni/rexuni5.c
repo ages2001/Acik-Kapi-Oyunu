@@ -308,6 +308,16 @@ static int pend_del(DLGCTX *x)
 static LRESULT call_dlg(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp)
 { return (LRESULT)((DLGPROC)ctx)(h, m, wp, lp); }
 
+/* what a dialog's buttons and edit fields have since Windows XP / 98 (REXSHIM's RexCtlFix: shimapi337.c, 338.c) */
+typedef BOOL (WINAPI *CTLFIX5)(HWND, HINSTANCE, const void *, BOOL);
+static BOOL CALLBACK fix5(HWND c, LPARAM l) { ((CTLFIX5)l)(c, NULL, NULL, FALSE); return TRUE; }
+void rexu5_dlgfix(HWND h)
+{
+    static CTLFIX5 f; static int asked;
+    if (!asked) { HMODULE s = GetModuleHandleA("REXSHIM.DLL"); asked = 1; if (s) f = (CTLFIX5)GetProcAddress(s, "RexCtlFix"); }
+    if (f && h) EnumChildWindows(h, fix5, (LPARAM)f);
+}
+HWND rexu5_dlgfixed(HWND h) { DWORD e = GetLastError(); if (h && !GetPropA(h, DLGPROP)) rexu5_dlgfix(h); SetLastError(e); return h; }
 INT_PTR CALLBACK rexu5_dlgthunk(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     DLGCTX *c = (DLGCTX *)GetPropA(h, DLGPROP);
@@ -317,6 +327,7 @@ INT_PTR CALLBACK rexu5_dlgthunk(HWND h, UINT m, WPARAM wp, LPARAM lp)
         if (m == WM_INITDIALOG) {
             pend_del(c);
             SetPropA(h, DLGPROP, (HANDLE)c);
+            rexu5_dlgfix(h);
             return (INT_PTR)c->app(h, m, wp, c->lp);
         }
         return (INT_PTR)rexu8_a2w(call_dlg, (void *)c->app, h, m, wp, lp);

@@ -26,7 +26,7 @@ static void run(std::wstring const &base, Say const &say)
     auto at = [&](wchar_t const *p) { return Uri(base + p); };
     HttpBaseProtocolFilter flt; flt.UseProxy(false); HttpClient c(flt);
     part(say, L"GetStringAsync", [&] { say(wait(c.GetStringAsync(at(L"/hello"))) == L"Merhaba D\x00FCnya, \x015F\x0131k g\x00FCn!", L"GetStringAsync, UTF-8"); });
-    part(say, L"another character set", [&] { say(wait(c.GetStringAsync(at(L"/iso"))) == L"\x011Eg\x0130\x0131\x015E\x015F", L"GetStringAsync, ISO-8859-9"); });
+    part(say, L"another character set", [&] { hstring s = wait(c.GetStringAsync(at(L"/iso"))); std::wstring m = L"GetStringAsync, ISO-8859-9"; bool ok = s == L"\x011Eg\x0130\x0131\x015E\x015F"; if (!ok) for (wchar_t x : s) { wchar_t b[8]; wsprintfW(b, L" %04X", x); m += b; } say(ok, m); });
     part(say, L"GetAsync", [&] {
         auto r = wait(c.GetAsync(at(L"/hello"))); say(r.StatusCode() == HttpStatusCode::Ok && r.IsSuccessStatusCode() && r.ReasonPhrase() == L"OK" && r.Version() == HttpVersion::Http11, L"GetAsync: status, reason, version");
         say(r.Content().Headers().ContentType().MediaType() == L"text/plain" && r.Content().Headers().ContentType().CharSet() == L"utf-8", L"Content-Type in its pieces");

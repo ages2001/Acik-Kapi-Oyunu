@@ -13,6 +13,9 @@
  *               properties, events
  *   wrtcoll.c   vectors, maps, iterators, references to values, operations
  *   wrtcore.c   CoreApplication, CoreWindow, CoreDispatcher and what they hand out
+ *   wrtxml.c    Windows.Data.Xml.Dom, the templates of tiles and toasts
+ *   wrtcomp.c   Windows.Storage.Compression
+ *   wrtnum.c    numbers as texts
  *   wrtsys.c    package, storage, settings, display, system information
  *
  * An object is a WO; each interface of it a program has asked for is a WF
@@ -49,6 +52,7 @@ const MCL *wm_class(const char *name);
 const MIF *wm_gen(const char *def, const char *arg);         /* "Windows.Foundation.IAsyncOperation`1", "Windows.Storage.StorageFile": the generic one with that (first) type */
 const MIF *wm_gen2(const char *def, const char *a, const char *b);
 void wm_ifname(const MIF *i, char *b, int cb);               /* also for generic ones with types */
+void wm_rtname(const MIF *i, char *b, int cb);               /* as GetRuntimeClassName gives it */
 const char *wm_argname(const MIF *i, int k);                 /* the k-th type of a generic interface; "" when that is generic itself */
 
 typedef struct { BYTE code, size; WORD type; } WT;           /* a kind of value: the code of tools/mkwinrt.py, its bytes, its type */
@@ -68,7 +72,7 @@ int  hs_to_a(HS h, char *b, int cb);                         /* in the ANSI code
 /* ---- objects -------------------------------------------------------------------------- */
 typedef struct WO WO; typedef struct WF WF;
 struct WF { void *const *v; WO *o; const MIF *i; WF *next; };
-typedef struct WP { struct WP *next; const char *key; DWORD hash; BYTE code; BYTE size; union { DWORD d[4]; float f; double g; LONGLONG l; HS s; IUnknown *u; void *p; } v; } WP;      /* one property; size > 16: v.p */
+typedef struct WP { struct WP *next; const char *key; DWORD hash; BYTE code; BYTE size; BYTE src; union { DWORD d[4]; float f; double g; LONGLONG l; HS s; IUnknown *u; void *p; } v; } WP;      /* one property; size > 16: v.p; src: who set it: 0 the program or the page, 1 a style */
 typedef struct WE { struct WE *next; const char *key; DWORD hash; IUnknown *h; LONGLONG id; } WE;         /* one handler of an event */
 struct WO {
     WF *f; LONG ref; const MCL *c; int fac;                  /* fac: the object of the class itself (factories, statics) */
@@ -85,7 +89,8 @@ struct WO {
 typedef struct { const char *m; void *f; } WM;
 typedef struct { const char *iface; const WM *m; int raw; } WI;                 /* iface: with '*' at its end all that begin so; raw: HRESULT WINAPI f(const WTH *, DWORD *args) */
 typedef struct { const char *cls; HRESULT (*init)(WO *o); int bag; } WC;                /* cls: a class, or with '*' at its end all that begin so; bag: properties are kept and given back */
-typedef struct { const MIF *i; const MME *m; void *f; const char *key; DWORD hash; WORD nb; BYTE op, raw; int no; const MIF *inst; } WTH;      /* one method; i: the interface it is defined in, inst: with its types */
+typedef struct { const MIF *i; const MME *m; void *f; const char *key; DWORD hash; WORD nb; BYTE op, raw; int no; const MIF *inst; } WTH;
+#define SLOT(h) ((h)->no + 6)                                /* its place in the table: which one of several with the same name */      /* one method; i: the interface it is defined in, inst: with its types */
 /* interfaces that are not in the metadata (IBufferByteAccess ...): the object is t->o as well; the first three methods are always xi_qi, xi_add, xi_rel */
 typedef struct { void *const *v; WO *o; } XF;
 typedef struct { const char *cls; GUID iid; void *const *v; } WX;
@@ -113,6 +118,8 @@ WP  *wrt_prop(WO *o, const char *key);                       /* NULL: never set 
 void wrt_put(WO *o, const char *key, BYTE code, const void *v, int size);                /* strings and objects: a reference of its own is taken */
 void wrt_put_i(WO *o, const char *key, int v); void wrt_put_f(WO *o, const char *key, float v); void wrt_put_d(WO *o, const char *key, double v);
 void wrt_put_s(WO *o, const char *key, HS v); void wrt_put_o(WO *o, const char *key, void *v);
+int  wrt_is_tn(const WT *t);                                /* Windows.UI.Xaml.Interop.TypeName */
+int  wrt_same(WO *o, const char *key, BYTE code, const void *v, int size);
 void wrt_put_own(WO *o, const char *key, WO *v);             /* the reference is handed over */
 int  wrt_get_i(WO *o, const char *key, int def); double wrt_get_d(WO *o, const char *key, double def); void *wrt_get_o(WO *o, const char *key); HS wrt_get_s(WO *o, const char *key);       /* no reference */
 int  wrt_get(WO *o, const char *key, void *v, int size);
@@ -146,7 +153,10 @@ int   wmap_put(WO *m, const void *key, const void *val); void *wmap_find(WO *m, 
 enum { PT_EMPTY, PT_U1, PT_I2, PT_U2, PT_I4, PT_U4, PT_I8, PT_U8, PT_F4, PT_F8, PT_CHAR, PT_BOOL, PT_STRING, PT_OBJECT, PT_DATE, PT_SPAN, PT_GUID, PT_POINT, PT_SIZE, PT_RECT, PT_OTHER };        /* Windows.Foundation.PropertyType */
 HRESULT wrt_box(int pt, const void *v, void *out);           /* an IInspectable with that value */
 HRESULT wrt_box_s(HS s, void *out);
+HRESULT wrt_box_t(const WT *t, const MIF *ref, const void *v, void *out); int wrt_unbox_t(void *u, const WT *t, void *v);            /* enumerations and structs; ref: IReference<it>, or NULL */
 int   wrt_unbox(void *insp, int pt, void *v);                /* 1: it was one of that kind, or a number that can be made one; a string: a reference of its own */
+int   wrt_box_items(void *insp, DWORD *n, const BYTE **items);                     /* an array of our own: its items, 0: none */
+HRESULT wrt_box_array(int pt, const void *items, DWORD n, void *out);
 int   wrt_box_kind(void *insp);                              /* PropertyType; -1: not a value */
 WO   *wa_op(const char *result);                             /* an IAsyncOperation of that type (NULL: an IAsyncAction) that has not ended yet */
 void  wa_done(WO *op, HRESULT hr, const void *result);       /* ends it (the operation takes a reference of its own) */
@@ -169,11 +179,13 @@ void wrt_ncpy(char *d, const char *s, int n);                /* lstrcpynA (Windo
 typedef REXAPPX WPK;
 const WPK *wrt_package(void);
 const WCHAR *wrt_datadirw(int which);                        /* 0 local, 1 roaming, 2 temporary, 3 local cache, 4 the settings; without a \ at the end */
+WO  *wrt_user(void);                                         /* Windows.System.User; no reference */
 WORD wrt_build(void); int wrt_contract(void);                /* the Windows 10 we say we are; the version of its UniversalApiContract */
 void wrt_flush(void);                                        /* settings that are not written yet */
 WO  *wrt_uri(HS s);                                          /* NULL: not one */
 int  wrt_utf8(const BYTE *s, int n, WCHAR *w); int wrt_to8(const WCHAR *w, int n, BYTE *b);
 void wrt_language(char *b);
+HANDLE wrt_open(const char *path);                           /* to be read, by its long name also where the disk has short ones (NT 3.1's FAT); INVALID_HANDLE_VALUE */
 /* ---- wrtstor.c, wrtpri.c ---------------------------------------------------------------- */
 WO  *wrt_folder(HS path); WO *wrt_file(HS path);             /* StorageFolder, StorageFile */
 HS   wrt_resource(const char *dir, const char *name, const char *map);        /* a text of resources.pri; NULL: none */

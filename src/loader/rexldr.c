@@ -31,6 +31,7 @@
 #include "rexprog.h"
 #include "rexcd.h"
 #include "rexosver.h"
+#include "rexinno.h"
 #include "../setup/rexshort.h"
 #include <string.h>
 #include <stdlib.h>
@@ -76,6 +77,30 @@ static BOOL copy_file(const char *from, const char *to, BOOL keep) { BOOL r = Co
  * when it is prepared (376 MB took 3.5 minutes on NT 3.1 in the test machine),
  * and the first program of all waits for the runtime as well. */
 static int g_nested;                     /* started by REXCORE for a program that waits */
+/* a file's name as people know it: "Microsoft.VisualStudio.dll", not MICROS~1.DLL (the folder's _REXLFN.TXT on NT 3.x's FAT drives) */
+static const char *shown_name(const char *file)
+{
+    static char nm[2][64]; static int w; char f[MAX_PATH], *b = nm[w ^= 1], *m = NULL, *p; const char *s = rex_basename(file); WIN32_FIND_DATAA d; HANDLE h; DWORD n, got = 0; int k = (int)(s - file), l = lstrlenA(s);
+    rex_strlcpy(b, s, 64);
+    h = FindFirstFileA(file, &d);
+    if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (d.cFileName[0]) rex_strlcpy(b, d.cFileName, 64); }
+    for (p = b; *p && *p != '~'; p++) ;
+    if (!*p || k + 12 >= MAX_PATH) return b;
+    if (k > 6 && !rexl_strnicmp(file + k - 6, "\\_REX\\", 6)) k -= 5;                   /* (the original, kept there) */
+    memcpy(f, file, (size_t)k); lstrcpyA(f + k, "_REXLFN.TXT");
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return b;
+    n = GetFileSize(h, NULL);
+    if (n && n < 0x400000UL && (m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, m, n, &got, NULL); m[got] = 0; }
+    CloseHandle(h);
+    for (p = m; p && *p; ) {
+        if (!rexl_strnicmp(p, s, l) && p[l] == '\t') { for (k = 0, p += l + 1; p[k] && p[k] != '\r' && p[k] != '\n' && k < 63; k++) b[k] = p[k]; b[k] = 0; break; }
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    free(m);
+    return b;
+}
 static void prep_window(const char *file, int own)
 {
     static char l[160], nm[64];
@@ -89,7 +114,7 @@ static void prep_window(const char *file, int own)
         }
         rexg.quiet = 1;
     }
-    rex_strlcpy(nm, own ? REX_NAME : rex_basename(file), sizeof nm);
+    rex_strlcpy(nm, own ? REX_NAME : shown_name(file), sizeof nm);
     wsprintfA(l, "Preparing %s for this version of Windows.", nm);
     rexg_begin(REX_NAME, l, "This is done only once.");
 }
@@ -201,6 +226,7 @@ static int lfn83(const char *dir, const char *name, char *sh)
  * and _REXLFN.TXT there says which that is.  1: sys = its short name in the
  * system folder, sh = the copy's name. */
 static void lfn83_none(void) { free(g_83m); g_83m = NULL; }
+int rexl_name83(const char *dir, const char *name, char *sh) { lfn83_none(); return lfn83(dir, name, sh); }       /* for rexpkg.c, which has just written the list */
 static int sys83(const char *name, char *sys, char *sh)
 {
     char s[MAX_PATH]; DWORD h = 2166136261UL; int i;
@@ -547,7 +573,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
             else if (force_core && rexpe_packed(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexHdrEntry"; np = hd = 1; }
 #endif
-            rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
+            rexg_file(shown_name(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
             rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
@@ -1193,7 +1219,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 {
                     char cf[MAX_PATH];
-                    rexg_file(rex_basename(d)); rexg_pos(ik, nk);
+                    rexg_file(shown_name(d)); rexg_pos(ik, nk);
                     store_name(s, instdir, dir, tier, cf);
                     if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
                     else {
@@ -1632,7 +1658,9 @@ static void known_neuter(const char *app, const char *path, const char *name, re
 /* The Windows a program's file asks for: the system starts none whose subsystem
  * version is newer than itself, so a program made for 10.0 only (Chromium since
  * version 110) runs on nothing older and is not told that it does.  A file that
- * is prepared has a lower number; the original is in _REX\. */
+ * is prepared has a lower number; the original is in _REX\.  An Inno Setup
+ * installer keeps what it asks for in its data (rexinno.h: VS Code's is a
+ * program for 5.0 that wants 10.0). */
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
@@ -1641,6 +1669,7 @@ static const char *asked_mode(const char *exe)
     if (h != INVALID_HANDLE_VALUE) {
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+        { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
         CloseHandle(h);
     }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
@@ -2107,15 +2136,33 @@ static int prep_cd(const char *instdir, const char *path, const char *dir)
     ldr_trace("REXLDR: the prepared copy of a file that cannot be written", f, (DWORD)r, 0);
     return r > 1 ? 2 : has_rex_section(f) || (rexpe_managed(f) == 1 && !r) ? 5 : 1;
 }
+/* The Explorer of Windows 95 / 98 starts a program under its short name (C:\CDI\DISKIN~1.EXE), everybody else under its
+ * long one.  The original in _REX and the profile are named after the program: with two names it had two profiles, and the
+ * original was not found under the other name, so that a newer RetroExtender never prepared the program again
+ * (CrystalDiskInfo on Windows 98).  Here the last part of a path becomes the long name; alt: its short name, or "". */
+static void long_name(char *path, char *alt)
+{
+    WIN32_FIND_DATAA d; HANDLE h; char p[MAX_PATH]; int n;
+    if (alt) alt[0] = 0;
+    if (strchr(path, '*') || strchr(path, '?') || (h = FindFirstFileA(path, &d)) == INVALID_HANDLE_VALUE) return;
+    FindClose(h);
+    n = (int)(rex_basename(path) - path);
+    if (!d.cAlternateFileName[0] || !rex_stricmp(d.cAlternateFileName, d.cFileName) || strchr(d.cFileName, '?') || n + lstrlenA(d.cFileName) >= MAX_PATH) return;
+    if (alt) rex_strlcpy(alt, d.cAlternateFileName, 14);
+    if (!rex_stricmp(path + n, d.cFileName)) return;
+    memcpy(p, path, (size_t)n); lstrcpyA(p + n, d.cFileName);
+    if (GetFileAttributesA(p) != 0xFFFFFFFFUL) lstrcpyA(path, p);
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
-    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], *fp;
+    char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], alt[14], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, again = 0, bare = 0;
 
     if (!GetFullPathNameA(arg, MAX_PATH, path, &fp)) return 2;
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
+    long_name(path, alt);
     if (rexl_windows_file(path)) return 3;
     rex_dirname(path, dir, MAX_PATH);
     if (!rex_stricmp(rex_basename(dir), "_REX")) {
@@ -2147,6 +2194,10 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_strlcpy(base, rex_basename(path), MAX_PATH);
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
+    if (alt[0] && GetFileAttributesA(backup) == 0xFFFFFFFFUL) {                     /* prepared under its short name once */
+        rex_path_join(bdir, alt, busy, MAX_PATH);
+        if (GetFileAttributesA(busy) != 0xFFFFFFFFUL && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
+    }
     rexl_mark83(backup, "UP", busy, MAX_PATH);
     if (busy[0] && GetFileAttributesA(busy) != 0xFFFFFFFFUL && GetFileAttributesA(backup) != 0xFFFFFFFFUL) {
         /* a renewal in place (below) did not come to its end */
@@ -2572,9 +2623,31 @@ static int is_console(const char *f)
     return r;
 }
 /* the program as typed: "java" is java.exe, here or along the PATH */
+/* A long name on a drive that keeps short ones (NT 3.x on FAT): every part of the path that is not there is looked up in its
+ * folder's list (lfn83).  D:\CDI\DiskInfo32.exe typed at the prompt was "cannot open file". */
+static void long_typed(char *t)
+{
+    char o[MAX_PATH], d[MAX_PATH], part[MAX_PATH], sh[16]; const char *p = t; int n = 0, k;
+    if (GetVersion() & 0x80000000UL || lstrlenA(t) >= MAX_PATH) return;
+    while (*p) {
+        while ((*p == '\\' || *p == '/') && n < MAX_PATH - 1) o[n++] = *p++;
+        for (k = 0; *p && *p != '\\' && *p != '/'; ) part[k++] = *p++;
+        part[k] = 0; o[n] = 0;
+        if (n + k >= MAX_PATH - 1) return;
+        lstrcpyA(o + n, part);
+        if (k && !strchr(part, ':') && !strchr(part, '*') && !strchr(part, '?') && GetFileAttributesA(o) == 0xFFFFFFFFUL) {
+            memcpy(d, o, (size_t)n); d[n] = 0; if (!n) lstrcpyA(d, "."); else if (n > 1 && d[n - 1] == '\\' && d[n - 2] != ':') d[n - 1] = 0;
+            if (!lfn83(d, part, sh)) return;
+            lstrcpyA(o + n, sh);
+        }
+        n = lstrlenA(o);
+    }
+    if (lstrlenA(o) < MAX_PATH && GetFileAttributesA(o) != 0xFFFFFFFFUL) lstrcpyA(t, o);
+}
 static void find_program(char *t)
 {
     char f[MAX_PATH], *p = t + lstrlenA(t), *part; int ext = 0, dir = 0;
+    if (GetFileAttributesA(t) == 0xFFFFFFFFUL) long_typed(t);
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL && !(GetFileAttributesA(t) & FILE_ATTRIBUTE_DIRECTORY)) return;
     while (p > t) { p--; if (*p == '.' && !dir) ext = 1; if (*p == '\\' || *p == '/' || *p == ':') dir = 1; }
     if (!ext && lstrlenA(t) < MAX_PATH - 5) { lstrcpyA(f, t); lstrcatA(f, ".exe"); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) { lstrcpyA(t, f); return; } }
@@ -3238,6 +3311,20 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (GetFullPathNameA(target, MAX_PATH, targdir, &fp) == 0)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
+        long_name(target, NULL);
+    }
+    {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
+        int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
+        if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
+            if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
+            if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
+            { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
+            wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
+            ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+            if (!CreateProcessA(NULL, bc, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) die("The command interpreter did not start.");
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            return 0;
+        }
     }
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where

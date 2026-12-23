@@ -126,13 +126,17 @@ static int hit46(int x)
     }
     return -1;
 }
+void rexsh_front_lent(HWND had, HWND got);                     /* shimapi345.c */
+static HWND g46_had; static DWORD g46_placed;                  /* who was in front when the area was put on the screen, and when */
 static void place46(void)
 {
+    HWND had = GetForegroundWindow();
     int n = nvis46(), sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
     int w = 6 + n * T46_CELL + 2 * GetSystemMetrics(SM_CXBORDER), h = T46_CELL + 6 + 2 * GetSystemMetrics(SM_CYBORDER);
     if (!g46_wnd) return;
     if (!n) { ShowWindow(g46_wnd, SW_HIDE); return; }
     SetWindowPos(g46_wnd, HWND_TOPMOST, sw - w - 2, sh - h - 2, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (had != g46_wnd) { g46_had = had; g46_placed = GetTickCount(); rexsh_front_lent(had, g46_wnd); }
     InvalidateRect(g46_wnd, NULL, TRUE);
 }
 static void rect46(int i, RECT *r)
@@ -349,6 +353,13 @@ static LRESULT CALLBACK areaproc46(HWND w, UINT m, WPARAM wp, LPARAM lp)
         }
         return 0;
     }
+    case WM_ACTIVATE:                                            /* nobody clicked it: NT 3.x made it active for being new (the server does so a moment later) */
+        if (LOWORD(wp) == WA_ACTIVE && g46_had && GetTickCount() - g46_placed < 3000) PostMessageA(w, WM_APP + 46, 0, 0);
+        return 0;
+    case WM_APP + 46:
+        if (g46_had) rexsh_front_lent(g46_had, w);
+        g46_had = NULL;
+        return 0;
     case WM_TIMER:
         if (wp == 1) {                                           /* the tooltip, and the hover's end */
             POINT p; RECT r;
@@ -386,7 +397,7 @@ static DWORD WINAPI thread46(LPVOID p)
     RegisterClassA(&wc);
     wc.lpfnWndProc = tipproc46; wc.lpszClassName = T46_TIP; wc.style = CS_SAVEBITS;
     RegisterClassA(&wc);
-    g46_wnd = CreateWindowExA(WS_EX_TOPMOST, T46_CLASS, "Notification Area", WS_POPUP | WS_BORDER,
+    g46_wnd = CreateWindowExA(WS_EX_TOPMOST, T46_CLASS, "" /* (no title: it is no task, neither in the Task List nor in Task Manager) */, WS_POPUP | WS_BORDER,
                               0, 0, 10, 10, NULL, NULL, hi, NULL);
     g46_tipw = CreateWindowExA(WS_EX_TOPMOST, T46_TIP, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, hi, NULL);
     g46_balw = CreateWindowExA(WS_EX_TOPMOST, T46_TIP, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, hi, NULL);

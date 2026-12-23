@@ -181,7 +181,7 @@ static char *text90(HANDLE h, DWORD *len)                /* all of it, a zero by
     for (i = 0; i < got; i++) if (!b[i]) b[i] = '\n';
     return b;
 }
-static char *load90(const WCHAR *dir)                    /* NULL: the folder has no map */
+static char *read90(const WCHAR *dir)                    /* NULL: the folder has no map */
 {
     HANDLE h = open90(dir, 0, OPEN_EXISTING); char *b;
     if (h == INVALID_HANDLE_VALUE) return NULL;
@@ -228,11 +228,86 @@ static int toshort90(char *m, const WCHAR *name, WCHAR *sh)            /* sh: 13
     while (line90(&m, &l)) if (islong90(&l, name)) { for (i = 0; i < l.ns; i++) sh[i] = (WCHAR)(BYTE)l.sh[i]; sh[i] = 0; return 1; }
     return 0;
 }
-static int tolong90(char *m, const WCHAR *sh, WCHAR *name)             /* name: MAX_PATH */
+/* ---- the maps in memory ----
+ * A path with four folders asked for four maps, each opened, read and searched
+ * from its start, at every call; a compiler looks for thousands of files
+ * (measured with F#'s on Windows NT 3.1: a third of the time went into it).
+ * So a program keeps the maps it has read.  All programs share one number that
+ * goes up with every change of any map; while it stands still, what is in
+ * memory is right.  Without that number (no shared memory) every map is read
+ * again.  Three seconds are the limit in any case: programs RetroExtender does
+ * not run may delete a folder or put one back. */
+typedef struct MAP90 { struct MAP90 *next; DWORD hd; long gen; DWORD tick; char *m; int n; LINE90 *l; DWORD *hl, *hs; WCHAR dir[1]; } MAP90;
+static MAP90 *g_maps90; static int g_nmap90; static DWORD g_now90; static long volatile *g_gen90; static int g_genst90;
+static DWORD hash90(const WCHAR *p) { DWORD h = 0; for (; *p; p++) h = h * 33 + up90(*p); return h; }
+static void gen90(void)                                  /* (NT 3.1 only: a NULL DACL, services and users share it) */
 {
-    LINE90 l;
-    while (line90(&m, &l)) if (isshort90(&l, sh)) { dec90(l.lg, l.nl, name, MAX_PATH); return 1; }
+    SECURITY_DESCRIPTOR sd; SECURITY_ATTRIBUTES sa; HANDLE m;
+    if (g_genst90) return;
+    sa.nLength = sizeof sa; sa.bInheritHandle = FALSE; sa.lpSecurityDescriptor = &sd;
+    if (InitializeSecurityDescriptor(&sd, 1) && SetSecurityDescriptorDacl(&sd, TRUE, NULL, FALSE) &&
+        (m = CreateFileMappingA((HANDLE)(LONG_PTR)-1, &sa, PAGE_READWRITE, 0, 4096, "RexLfnMaps")) != NULL)
+        g_gen90 = (long volatile *)MapViewOfFile(m, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 0);            /* (kept until the program ends) */
+    g_genst90 = 1;
+}
+static void bump90(void) { DWORD e = GetLastError(); gen90(); if (g_gen90) InterlockedIncrement((LONG *)g_gen90); SetLastError(e); }
+static void drop90(MAP90 *e) { free90(e->m); if (e->l) HeapFree(GetProcessHeap(), 0, e->l); e->m = NULL; e->l = NULL; e->n = 0; }
+static void fill90(MAP90 *e)
+{
+    char *p; LINE90 l; int n = 0; WCHAR w[MAX_PATH]; int i;
+    e->gen = g_gen90 ? *g_gen90 : 0; e->tick = g_now90;
+    if ((e->m = p = read90(e->dir)) == NULL) return;
+    while (line90(&p, &l)) n++;
+    e->l = (LINE90 *)HeapAlloc(GetProcessHeap(), 0, (n + 1) * (sizeof(LINE90) + 2 * sizeof(DWORD)));
+    if (!e->l) { free90(e->m); e->m = NULL; e->gen--; return; }
+    e->hl = (DWORD *)(e->l + n); e->hs = e->hl + n;
+    for (p = e->m; e->n < n && line90(&p, &l); e->n++) {
+        e->l[e->n] = l; dec90(l.lg, l.nl, w, MAX_PATH); e->hl[e->n] = hash90(w);
+        for (i = 0; i < l.ns; i++) w[i] = (WCHAR)(BYTE)l.sh[i];
+        w[i] = 0; e->hs[e->n] = hash90(w);
+    }
+}
+/* the map of a folder, m NULL: it has none.  With the lock held, and good until it is given back; now: g_now90 */
+static MAP90 *get90(const WCHAR *dir)
+{
+    MAP90 *e, **pp; int k = lstrlenW(dir); DWORD h = hash90(dir), was = GetLastError();
+    gen90();
+    for (pp = &g_maps90; (e = *pp) != NULL; pp = &e->next) if (e->hd == h && !lstrcmpiW(e->dir, dir)) break;
+    if (e) {
+        *pp = e->next; e->next = g_maps90; g_maps90 = e;                             /* the last one used comes first */
+        if (!g_gen90 || e->gen != *g_gen90 || g_now90 - e->tick > 3000) { drop90(e); fill90(e); }
+        SetLastError(was); return e;
+    }
+    if (g_nmap90 >= 64) {
+        for (pp = &g_maps90; (*pp)->next; pp = &(*pp)->next) ;
+        e = *pp; *pp = NULL; g_nmap90--; drop90(e); HeapFree(GetProcessHeap(), 0, e);
+    }
+    e = (MAP90 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *e + k * sizeof(WCHAR));
+    if (!e) { SetLastError(was); return NULL; }
+    e->hd = h; lstrcpyW(e->dir, dir); e->next = g_maps90; g_maps90 = e; g_nmap90++;
+    fill90(e);
+    SetLastError(was); return e;
+}
+static int cshort90(MAP90 *e, const WCHAR *name, WCHAR *sh)            /* toshort90 */
+{
+    DWORD h = hash90(name); int i, k;
+    if (e && e->m) for (i = 0; i < e->n; i++) if (e->hl[i] == h && islong90(&e->l[i], name)) { for (k = 0; k < e->l[i].ns; k++) sh[k] = (WCHAR)(BYTE)e->l[i].sh[k]; sh[k] = 0; return 1; }
     return 0;
+}
+static int clong90(MAP90 *e, const WCHAR *sh, WCHAR *name)             /* tolong90 */
+{
+    DWORD h = hash90(sh); int i;
+    if (e && e->m) for (i = 0; i < e->n; i++) if (e->hs[i] == h && isshort90(&e->l[i], sh)) { dec90(e->l[i].lg, e->l[i].nl, name, MAX_PATH); return 1; }
+    return 0;
+}
+static void lock90(void);
+static char *load90(const WCHAR *dir)                    /* a copy of one's own */
+{
+    MAP90 *e; char *b = NULL; int n;
+    lock90(); g_now90 = GetTickCount(); e = get90(dir);
+    if (e && e->m) { n = lstrlenA(e->m); b = (char *)HeapAlloc(GetProcessHeap(), 0, n + 1); if (b) memcpy(b, e->m, n + 1); }
+    LeaveCriticalSection(&g_cs90);
+    return b;
 }
 /* the same for one name after the other of a folder: the search begins behind
  * the last one found (*cur), for both are in the order they were made in */
@@ -319,6 +394,7 @@ static void new90(const WCHAR *dir, const WCHAR *lg, WCHAR *sh)
     if (!m || !toshort90(m, lg, sh)) { alias90(dir, lg, m, sh); if (m) add90(h, m, n, sh, lg); }
     free90(m);
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    bump90();
 }
 /* the letters of an 8.3 name; one of capitals only needs no line */
 static void note90(const WCHAR *dir, const WCHAR *name)
@@ -334,6 +410,7 @@ static void note90(const WCHAR *dir, const WCHAR *name)
         if (memcmp(u, l.lg, nl)) { SetFilePointer(h, (LONG)(l.lg - m), NULL, FILE_BEGIN); WriteFile(h, u, (DWORD)nl, &w, NULL); }
     } else if (m && !hit && sm) add90(h, m, n, name, name);
     free90(m); CloseHandle(h);
+    bump90();
 }
 /* a short path -> its folder and name; 0: nothing the maps know */
 static int split90(const WCHAR *p, WCHAR *dir, WCHAR **name)           /* dir: DIR90 */
@@ -356,7 +433,7 @@ void rexsh_lfn_gone(const WCHAR *p, int check)
         if (h != INVALID_HANDLE_VALUE) {
             m = q = text90(h, NULL);
             while (m && line90(&q, &l)) if (isshort90(&l, sh)) { SetFilePointer(h, (LONG)(l.lg - 1 - m), NULL, FILE_BEGIN); WriteFile(h, "|", 1, &w, NULL); }
-            free90(m); CloseHandle(h);
+            free90(m); CloseHandle(h); bump90();
         }
     }
     SetLastError(e);
@@ -375,9 +452,16 @@ void rexsh_lfn_recase(const WCHAR *p, const WCHAR *newpath)
         if (h != INVALID_HANDLE_VALUE) {
             m = q = text90(h, NULL);
             while (m && line90(&q, &l)) if (isshort90(&l, sh) && l.nl == k) { SetFilePointer(h, (LONG)(l.lg - m), NULL, FILE_BEGIN); WriteFile(h, u, (DWORD)k, &w, NULL); }
-            free90(m); CloseHandle(h);
+            free90(m); CloseHandle(h); bump90();
         }
     }
+    SetLastError(e);
+}
+/* a folder has gone (NULL) or has another name now: the maps in memory are of folders by their names */
+void rexsh_lfn_dirs(const WCHAR *p)
+{
+    DWORD a, e = GetLastError();
+    if (nt31_90() && (!p || ((a = GetFileAttributesW(p)) != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY)))) bump90();
     SetLastError(e);
 }
 /* RemoveDirectory was refused: when the map is all that is left in the folder,
@@ -399,7 +483,8 @@ int rexsh_lfn_emptied(const WCHAR *dir)
     if (!only || !map) return 0;
     in90(full, MAPNAME, f);
     SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL);
-    return DeleteFileW(f);
+    only = DeleteFileW(f); bump90();
+    return only;
 }
 
 /* in -> out (the short form); create: record a new name for the last component */
@@ -410,7 +495,7 @@ static const WCHAR *map90(const WCHAR *in, WCHAR *out, int cap, int create)
     if (!GetFullPathNameW(in, MAX_PATH * 2, full, &fp)) return in;
     if (!(full[0] && full[1] == ':' && full[2] == '\\') || !short_drive90(full[0])) return in;
     cur[0] = full[0]; cur[1] = ':'; cur[2] = '\\'; cur[3] = 0; len = 3;
-    lock90();
+    lock90(); g_now90 = GetTickCount();
     for (s = full + 3; *s; s = q) {
         WCHAR comp[MAX_PATH]; int n, last;
         while (*s == '\\') s++;
@@ -420,9 +505,8 @@ static const WCHAR *map90(const WCHAR *in, WCHAR *out, int cap, int create)
         memcpy(comp, s, n * sizeof(WCHAR)); comp[n] = 0;
         last = !*q || (q[0] == '\\' && !q[1]);
         if (!is83(comp, n) && !wild(comp, n)) {
-            char *m = load90(cur); WCHAR sh[13];
-            if (!toshort90(m, comp, sh)) { if (create && last) new90(cur, comp, sh); else alias90(cur, comp, m, sh); }
-            free90(m);
+            MAP90 *m = get90(cur); WCHAR sh[13];
+            if (!cshort90(m, comp, sh)) { if (create && last) new90(cur, comp, sh); else alias90(cur, comp, m ? m->m : NULL, sh); }
             lstrcpyW(comp, sh); n = lstrlenW(comp);
         } else if (create && last && small90(comp, n)) {     /* (before it is made, as above; when that fails rexsh_lfn_gone takes it out again) */
             WCHAR f[DIR90 + 16]; in90(cur, comp, f);
@@ -666,7 +750,7 @@ const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap)
         shortp[so] = 0;
         if (so == 2) { shortp[so] = '\\'; shortp[so + 1] = 0; }
         k = 0;
-        if (is83(s, n) && one[0] != '.') { char *m = load90(shortp); k = m && tolong90(m, one, lg); free90(m); }
+        if (is83(s, n) && one[0] != '.') { lock90(); if (s == in + 3) g_now90 = GetTickCount(); k = clong90(get90(shortp), one, lg); LeaveCriticalSection(&g_cs90); }
         if (o + 1 + (k ? lstrlenW(lg) : n) >= cap || so + 1 + n >= MAX_PATH) return in;
         out[o++] = '\\';
         lstrcpyW(out + o, k ? lg : one); o += lstrlenW(out + o);

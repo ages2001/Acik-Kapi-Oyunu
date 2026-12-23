@@ -200,6 +200,7 @@ static void suspend(CVIEW *v)                                /* a program is tol
 typedef struct { DWORD size; void (__cdecl *paint)(void *ctx); void *ctx; } HOOKP;
 static UINT g_first;                                         /* its message that the first picture is there */
 static int under(HWND h, POINT p) { ClientToScreen(h, &p); return WindowFromPoint(p) == h; }
+static void size_keep(CVIEW *v);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     CVIEW *v = wc_view(); WO *a; KST k; FSIZE s;
@@ -256,14 +257,15 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_RBUTTON, 0, 0, 3); return 0;
     case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_MBUTTON, 0, 0, 5); return 0;
     case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_MBUTTONUP:
-        if (!(w & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) && GetCapture() == h) ReleaseCapture();
         pointer(v, "PointerReleased", (short)LOWORD(l), (short)HIWORD(l), w, 0, 0, m == WM_LBUTTONUP ? 2 : m == WM_RBUTTONUP ? 4 : 6);
+        if (!(w & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) && GetCapture() == h) ReleaseCapture();          /* (after it: WM_CAPTURECHANGED would take the button away) */
         return 0;
     case WM_MOUSEWHEEL: { POINT p; p.x = (short)LOWORD(l); p.y = (short)HIWORD(l); ScreenToClient(h, &p); pointer(v, "PointerWheelChanged", p.x, p.y, LOWORD(w), (short)HIWORD(w), 0, 0); return 0; }
     case WM_CAPTURECHANGED: if ((HWND)l != h && v->keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) pointer(v, "PointerCaptureLost", v->px, v->py, 0, 0, 0, 0); return 0;
     case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT) { SetCursor(v->nocur ? NULL : v->cur ? v->cur : LoadCursor(NULL, IDC_ARROW)); return TRUE; } break;
     case WM_CLOSE:
         if (v->closed) return 0;
+        size_keep(v);
         wc_visible(v, 0); suspend(v);
         if ((a = args("Windows.UI.Core.CoreWindowEventArgs")) != NULL) fire(v, "Closed", a);
         ShowWindow(h, SW_HIDE); wrt_log("the window is closed: the program ends");
@@ -333,12 +335,26 @@ void wc_show(CVIEW *v)
     if (!v->shown) {
         FSIZE s; WO *a;
         if (v->max) mode = SW_SHOWMAXIMIZED;
-        v->shown = 1; size_of(v, &s); v->w = s.w; v->hh = s.h;        /* (WM_SIZE below: only when it is another one) */
+        v->shown = 1; size_of(v, &s); { int other = v->w != s.w || v->hh != s.h; v->w = s.w; v->hh = s.h; if (other && v->sized) v->sized(v); }        /* (WM_SIZE below: only when it is another one) */
         if (v->full) wd_full(v, 1); else ShowWindow(v->h, mode);
+        if (!v->max) size_keep(v);
         UpdateWindow(v->h);
         if (!v->visible) { v->visible = 1; if ((a = args("Windows.UI.Core.VisibilityChangedEventArgs")) != NULL) { put_b(a, "Visible", 1); fire(v, "VisibilityChanged", a); } }
     }
     SetForegroundWindow(v->h);
+}
+/* the size a program's window had the last time (Windows keeps it, not the program: "Auto" of PreferredLaunchWindowingMode) */
+static const char *sizefile(void) { static char f[MAX_PATH + 16]; if (!f[0]) { WideCharToMultiByte(CP_ACP, 0, wrt_datadirw(4), -1, f, MAX_PATH, NULL, NULL); lstrcatA(f, "\\WINDOW.INI"); } return f; }
+static void size_keep(CVIEW *v)
+{
+    WINDOWPLACEMENT p; char b[60]; if (!v->ismain || v->full) return; memset(&p, 0, sizeof p); p.length = sizeof p; if (!GetWindowPlacement(v->h, &p)) return;
+    if (v->max) wsprintfA(b, "0,0,1"); else wsprintfA(b, "%ld,%ld,%d", p.rcNormalPosition.right - p.rcNormalPosition.left, p.rcNormalPosition.bottom - p.rcNormalPosition.top, IsZoomed(v->h) ? 1 : 0);
+    WritePrivateProfileStringA("Window", "Size", b, sizefile());
+}
+static int size_last(int *w, int *h)
+{
+    char b[60], *p = b; int z; if (!GetPrivateProfileStringA("Window", "Size", "", b, sizeof b, sizefile())) return 0;
+    { int v[3], i; for (i = 0; i < 3; i++) { v[i] = 0; for (; *p >= '0' && *p <= '9'; p++) v[i] = v[i] * 10 + *p - '0'; if (*p == ',') p++; } *w = v[0]; *h = v[1]; z = v[2]; } return z ? 2 : *w > 100 && *h > 60 ? 1 : 0;
 }
 CVIEW *wc_make(int is_main)
 {
@@ -353,8 +369,9 @@ CVIEW *wc_make(int is_main)
     TlsSetValue(g_tls, v);
     lstrcpyA(title, p->display[0] ? p->display : p->name[0] ? p->name : "Application");
     wa.left = wa.top = 0; wa.right = GetSystemMetrics(SM_CXSCREEN); wa.bottom = GetSystemMetrics(SM_CYSCREEN);
-    if (wd_launch(&want, &v->full)) { r.left = r.top = 0; r.right = (int)want.w; r.bottom = (int)want.h; } else { r.left = r.top = 0; r.right = 1024; r.bottom = 768; }
+    want.w = 0; if (wd_launch(&want, &v->full)) { r.left = r.top = 0; r.right = (int)want.w; r.bottom = (int)want.h; } else { r.left = r.top = 0; r.right = 1024; r.bottom = 768; }
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); r.right -= r.left; r.bottom -= r.top;
+    if (is_main && !v->full && !(want.w > 0)) { int lw, lh, k = size_last(&lw, &lh); if (k == 1 && lw <= wa.right && lh <= wa.bottom) { r.right = lw; r.bottom = lh; } else if (k == 2) r.right = wa.right + 1; }
     if (r.right > wa.right || r.bottom > wa.bottom) { v->max = 1; r.right = wa.right - wa.right / 8; r.bottom = wa.bottom - wa.bottom / 8; }
     v->h = CreateWindowA("Windows.UI.Core.CoreWindow", title, WS_OVERLAPPEDWINDOW, (wa.right - r.right) / 2, (wa.bottom - r.bottom) / 2, r.right, r.bottom, NULL, NULL, wrt_inst, NULL);
     v->hq = CreateWindowA("REXWRT.Tasks", "", WS_POPUP, 0, 0, 0, 0, NULL, NULL, wrt_inst, NULL);
@@ -405,7 +422,7 @@ WO *wc_launch(void)                                          /* LaunchActivatedE
 {
     WO *a = args("Windows.ApplicationModel.Activation.LaunchActivatedEventArgs"), *s; FRECT r; CVIEW *v = wc_view(); HS h; const WPK *p = wrt_package();
     if (!a) return NULL;
-    wrt_put_i(a, "Kind", 0); wrt_put_i(a, "PreviousExecutionState", 0); h = hs_a(p->app[0] ? p->app : "App"); wrt_put_s(a, "TileId", h); hs_del(h); wrt_put_s(a, "Arguments", NULL); put_b(a, "PrelaunchActivated", 0);
+    wrt_put_i(a, "Kind", 0); wrt_put_i(a, "PreviousExecutionState", 0); h = hs_a(p->app[0] ? p->app : "App"); wrt_put_s(a, "TileId", h); hs_del(h); wrt_put_s(a, "Arguments", NULL); put_b(a, "PrelaunchActivated", 0); { WO *u = wrt_user(); if (u) wrt_put_o(a, "User", wo_def(u)); }
     if ((s = args("Windows.ApplicationModel.Activation.SplashScreen")) != NULL) { memset(&r, 0, sizeof r); if (v) wd_splashrect(v, &r); wrt_put(s, "ImageLocation", 'v', &r, 16); if (v) { wo_ref(s); v->splash = s; } wrt_put_own(a, "SplashScreen", s); }
     return a;
 }

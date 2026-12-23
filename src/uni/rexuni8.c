@@ -521,12 +521,26 @@ static LRESULT call_proc(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { retu
 static LRESULT call_cwp(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { return CallWindowProcA((WNDPROC)ctx, h, m, wp, lp); }
 static LRESULT call_send(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void)ctx; return SendMessageA(h, m, wp, lp); }
 
+/* What a program answers to WM_GETMINMAXINFO is a wish: under Windows NT a window with a title is never smaller than
+ * the system's least one, nor its largest size below its smallest.  Windows 98 takes what it gets: CrystalDiskInfo
+ * answers before it knows its sizes, its window was 8 x 8 points, had no client area, and stayed so. */
+static void least8(HWND h, MINMAXINFO *i)
+{
+    int x, y;
+    if ((GetWindowLongA(h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return;
+    x = GetSystemMetrics(SM_CXMIN); y = GetSystemMetrics(SM_CYMIN);
+    if (i->ptMinTrackSize.x < x) i->ptMinTrackSize.x = x;
+    if (i->ptMinTrackSize.y < y) i->ptMinTrackSize.y = y;
+    if (i->ptMaxTrackSize.x < i->ptMinTrackSize.x) i->ptMaxTrackSize.x = i->ptMinTrackSize.x;
+    if (i->ptMaxTrackSize.y < i->ptMinTrackSize.y) i->ptMaxTrackSize.y = i->ptMinTrackSize.y;
+}
 static LRESULT CALLBACK aw_entry(STUB *s, HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     if (m >= 0xC000 && g_pkt) {
         if (m == g_pkt && wp == PKT_WP && lp) { const PKT *k = (const PKT *)lp; return ((WNDPROC)s->proc)(h, k->m, k->wp, k->lp); }
         if (m == g_chr) return ((WNDPROC)s->proc)(h, HIWORD(wp), LOWORD(wp), lp);
     }
+    if (m == WM_GETMINMAXINFO && is_ptr(lp)) { LRESULT r = rexu8_a2w(call_proc, (void *)s->proc, h, m, wp, lp); least8(h, (MINMAXINFO *)lp); return r; }
     return rexu8_a2w(call_proc, (void *)s->proc, h, m, wp, lp);
 }
 static LRESULT to_ansi_proc(WNDPROC p, HWND h, UINT m, WPARAM wp, LPARAM lp)
@@ -549,12 +563,29 @@ U LRESULT WINAPI rexu_CallWindowProcW(WNDPROC prev, HWND h, UINT m, WPARAM wp, L
 /* ---- classes ------------------------------------------------------------------ */
 /* class and menu names: a string, or a number in the low word */
 static LPCSTR name_a(UBUFA *b, LPCWSTR w) { b->heap = NULL; return is_ptr((LPARAM)w) ? rexu8_a(b, w, -1) : (LPCSTR)w; }
+/* a background that is a system colour this Windows does not have yet: a brush of it (shimapi80.c does the same for the A functions) */
+static HBRUSH bg_a(HBRUSH b)
+{
+    typedef HBRUSH (WINAPI *PB)(int); typedef DWORD (WINAPI *PC)(int);
+    static HBRUSH made[32]; ULONG_PTR k = (ULONG_PTR)b; PB have; COLORREF c;
+    if (k < 22 || k > 31) return b;
+    have = (PB)rexl_proc("USER32.DLL", "GetSysColorBrush");
+    if (have && have((int)k - 1)) return b;
+    switch (k - 1) {
+    case 22: c = GetSysColor(15); break; case 24: c = RGB(255, 255, 225); break; case 26: c = RGB(0, 0, 128); break;
+    case 27: c = GetSysColor(2); break; case 28: c = GetSysColor(3); break; case 29: c = GetSysColor(13); break;
+    case 30: c = GetSysColor(4); break; default: c = 0; break;
+    }
+    if (!made[k]) made[k] = CreateSolidBrush(c);
+    return made[k] ? made[k] : b;
+}
 U ATOM WINAPI rexu_RegisterClassW(const WNDCLASSW *wc)
 {
     WNDCLASSA a; UBUFA c, m; ATOM at;
     if (!wc) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     memcpy(&a, wc, sizeof a);                                /* the same layout */
     a.lpfnWndProc = rexu8_tosys(wc->lpfnWndProc);
+    a.hbrBackground = bg_a(wc->hbrBackground);
     a.lpszClassName = name_a(&c, wc->lpszClassName);
     a.lpszMenuName = name_a(&m, wc->lpszMenuName);
     at = RegisterClassA(&a);
@@ -569,6 +600,7 @@ U ATOM WINAPI rexu_RegisterClassExW(const WNDCLASSEXW *wc)
     if (!wc) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     memcpy(&a, wc, sizeof a);
     a.lpfnWndProc = rexu8_tosys(wc->lpfnWndProc);
+    a.hbrBackground = bg_a(wc->hbrBackground);
     a.lpszClassName = name_a(&c, wc->lpszClassName);
     a.lpszMenuName = name_a(&m, wc->lpszMenuName);
     if (f) at = f(&a);

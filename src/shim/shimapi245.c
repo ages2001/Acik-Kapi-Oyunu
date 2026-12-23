@@ -275,11 +275,19 @@ static int dioc245(HANDLE h, DWORD code, DIOC245 *r)
 }
 
 /* ---- sectors --------------------------------------------------------------------------------- */
+/* A disk on a controller without a driver of its own (SATA in AHCI mode under Windows 95) is the BIOS's alone, and a BIOS that cannot
+ * work under Windows either lets a second or five go by and refuses, or says it has read and has not (both seen, SeaBIOS): the
+ * buffer still held another disk's first sector, whose text was taken for a partition table, and a list of disks took minutes.
+ * So the buffer is marked before a read; and a disk that took its time to refuse is left alone for half a minute. */
+static DWORD g_slow[16];
 static int disk_rw(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)    /* N sectors, at most BUF245 / 512 */
 {
-    RM245 r; DWORD s = (DWORD)at; int try_;
+    RM245 r; DWORD s = (DWORD)at, t0 = GetTickCount(), *slow = &g_slow[d->unit & 15], mark; int try_;
+    if (*slow && t0 - *slow < 30000UL) return 0;
+    *slow = 0;
     if (write) memcpy(g_lin, b, n * 512);
     for (try_ = 0; try_ < 2; try_++) {
+        mark = 0x5AC3691EUL ^ GetTickCount() ^ s << 7; if (!write) { *(DWORD *)g_lin = mark; *(DWORD *)(g_lin + 256) = ~mark; *(DWORD *)(g_lin + n * 512 - 4) = mark; }
         memset(&r, 0, sizeof r); r.edx = (DWORD)d->unit;
         if (s + n <= 1024UL * d->heads * d->secs && !(at >> 32)) {         /* what the first BIOS reaches: by cylinder, head and sector */
             DWORD c = s / (d->heads * d->secs), h = s / d->secs % d->heads, k = s % d->secs + 1;
@@ -290,10 +298,15 @@ static int disk_rw(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)    /* N s
             memset(p, 0, sizeof *p); p->size = sizeof *p; p->n = (WORD)n; p->seg = g_seg; p->lo = s; p->hi = (DWORD)(at >> 32);
             r.eax = write ? 0x4300UL : 0x4200UL; r.ds = g_seg; r.esi = BUF245;
         }
-        if (i13(&r)) { if (!write) memcpy(b, g_lin, n * 512); return 1; }
+        if (i13(&r)) {
+            if (write || *(DWORD *)g_lin != mark || *(DWORD *)(g_lin + 256) != ~mark || *(DWORD *)(g_lin + n * 512 - 4) != mark) { if (!write) memcpy(b, g_lin, n * 512); return 1; }
+            rexsh_trace("disk: Int 13h says it has read, and has not", "", s, (DWORD)d->unit);
+        } else
         rexsh_trace(write ? "disk: Int 13h does not write" : "disk: Int 13h does not read", "", s, r.eax & 0xFFFF);
+        if (GetTickCount() - t0 > 3000UL) break;
         memset(&r, 0, sizeof r); r.edx = (DWORD)d->unit; i13(&r);          /* the disk is reset, once more */
     }
+    if (GetTickCount() - t0 > 2000UL) *slow = GetTickCount() | 1;
     return 0;
 }
 static int raw_rw(DK245 *d, LONGLONG at, DWORD n, BYTE *b, int write)     /* the driver may do fewer at a time than asked for */
@@ -611,7 +624,7 @@ static int layout245(DK245 *d, PI245 *p, int max, DWORD *sig)
     *sig = 0; memset(p, 0, sizeof *p * (size_t)max);
     for (;;) {
         if (n + 4 > max || !sectors245(d, ebr, 1, b, 0)) break;
-        if (b[510] != 0x55 || b[511] != 0xAA) break;
+        if (b[510] != 0x55 || b[511] != 0xAA || (b[0x1BE] | b[0x1CE] | b[0x1DE] | b[0x1EE]) & 0x7F) break;      /* (a file system's first sector ends in 55AAh too, with text where the table is) */
         if (!ebr) *sig = *(DWORD *)(b + 0x1B8);
         next = 0;
         for (i = 0; i < 4; i++) {
@@ -623,7 +636,7 @@ static int layout245(DK245 *d, PI245 *p, int max, DWORD *sig)
             p[n + i].rec = (BYTE)(!x && (e[4] == 1 || e[4] == 4 || e[4] == 6 || e[4] == 7 || e[4] == 0x0B || e[4] == 0x0C || e[4] == 0x0E));
         }
         n += 4; ebr = next;
-        if (!next || ++deep > 64) break;
+        if (!next || ++deep > 64 || (d->size && next >= d->size / 512)) break;
     }
     for (k = 0; k < n; k++) if (p[k].type && !extended245(p[k].type)) p[k].num = (DWORD)num++;
     return n;
@@ -701,7 +714,7 @@ int rexsh_dk9_first(HANDLE h, BYTE *b)
 static const char *pad245(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r)
 {
-    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd; char l; DVFACT f; int known = 0;
+    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd, bus = 0; char l; DVFACT f; int known = 0;
     if (!g_dk245n) return 0;
     /* What a USB driver has told of the disk, asked for before this file's lock is taken: the list of devices opens
      * disks while it holds its own (two threads stood still on Windows 98, each with the lock the other wanted). */
@@ -710,7 +723,7 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         IN245
         d = find245(h); if (d) dn = d->kind == 1 ? d->unit - 0x80 : d->bps != 2048 && where245(d, &disk, &one) ? (int)disk : -1;
         OUT245
-        known = dn >= 0 && dv9x_fact(dn, &f);
+        known = dn >= 0 && dv9x_fact(dn, &f); if (dn >= 0 && code == 0x002D1400UL) bus = known ? f.bus : dv9x_bus(dn);
     }
     IN245
     d = find245(h);
@@ -747,6 +760,13 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         NEED245(32) *(DWORD *)out = 1; *(DWORD *)(out + 8) = disk; memcpy(out + 16, &one.start, 8); memcpy(out + 24, &one.len, 8);
         break;
     case 0x002D1400UL:                                                            /* IOCTL_STORAGE_QUERY_PROPERTY */
+        if (bus && in && ni >= 8 && ((const DWORD *)in)[0] == 1 && ((const DWORD *)in)[1] <= 1) {      /* STORAGE_ADAPTER_DESCRIPTOR: what is known of it, its bus (balenaEtcher leaves out a disk without: Windows 98's own disk was not marked as the system's) */
+            BYTE t[32];
+            if (((const DWORD *)in)[1]) break;
+            memset(t, 0, sizeof t); *(DWORD *)t = *(DWORD *)(t + 4) = 32; *(DWORD *)(t + 8) = 0x10000UL; *(DWORD *)(t + 12) = 17; t[24] = (BYTE)bus; *(WORD *)(t + 26) = 1;
+            NEED245(8) len = no < 32 ? no : 32; memcpy(out, t, len);
+            break;
+        }
         {   /* a disk on USB: the driver has told what it is */
             if (known && in && ni >= 8 && !((const DWORD *)in)[0] && ((const DWORD *)in)[1] <= 1) {
                 if (((const DWORD *)in)[1] == 0) {
@@ -763,7 +783,7 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         l = d->kind == 2 ? (char)('A' + d->unit) : letter245(d->unit);
         if (l) { if (!rexsh_vol9_query(d->h, l, (const DWORD *)in, ni, out, no, &len)) e = GetLastError(); }
         else if (!in || ni < 8 || ((const DWORD *)in)[0] || ((const DWORD *)in)[1] > 1) e = ERROR_INVALID_FUNCTION;
-        else if (((const DWORD *)in)[1] == 0) { NEED245(40) *(DWORD *)out = 40; *(DWORD *)(out + 4) = 40; }      /* no letter on the disk: no name, bus unknown */
+        else if (((const DWORD *)in)[1] == 0) { NEED245(40) *(DWORD *)out = 40; *(DWORD *)(out + 4) = 40; *(DWORD *)(out + 28) = (DWORD)bus; }      /* no letter on the disk: no name */
         break;
     case 0x002D0C14UL:
         if (known) { NEED245(8) out[0] = 8; out[4] = (BYTE)f.removable; out[6] = 1; break; }      /* (a disk on USB can be pulled out) */

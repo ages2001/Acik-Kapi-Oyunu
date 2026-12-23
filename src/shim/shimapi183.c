@@ -48,7 +48,7 @@
  *
  * IPv6 sockets carry IPv4 (shimapi260.c, in front of the table below).
  *
- * Not there: an IPv6 network, sockets shared between processes (WSADuplicateSocket),
+ * Not there: an IPv6 network, IPv6 sockets shared between processes (WSADuplicateSocket),
  * keep-alive times per socket, DisconnectEx with TF_REUSE_SOCKET,
  * WSASendMsg / WSARecvMsg, quality of service.  (TransmitFile: shimapi190.c)
  *
@@ -943,6 +943,7 @@ static SOCK adopt183(const PI183 *p)
     k = fresh(r, p->af, t, p->proto);
     if (k) { k->nb = (BYTE)(p->f4 & 1); if (p->f4 & 2) { k->conn = 1; k->tcon = GetTickCount(); } }
     unlock();
+    rexsh_trace("WSASocket: from another process", NULL, (DWORD)r, p->f4);
     return r;
 }
 static int dup183(SOCK s, DWORD pid, void *info, int wide)
@@ -963,6 +964,7 @@ static int dup183(SOCK s, DWORD pid, void *info, int wide)
     memset(o, 0, wide ? PIWSZ : PIASZ);
     proto183(o, (char *)info + sizeof(PI183), wide, type == 2);
     o->af = af; o->type = type; o->proto = proto; o->resv = (DWORD)(ULONG_PTR)h; o->f4 = fl;
+    rexsh_trace("WSADuplicateSocket: for process", NULL, pid, o->resv);
     return 0;
 }
 REXAPI SOCK WINAPI rex_WSASocketW(int af, int type, int proto, void *info, UINT g, DWORD fl)

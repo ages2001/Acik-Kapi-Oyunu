@@ -291,3 +291,12 @@ REXAPI LONG WINAPI rex_NtCreateDebugObject(PHANDLE h, DWORD access, PVOID oa, UL
     *h = NULL;
     return (LONG)0xC0000002L;                                                                                       /* STATUS_NOT_IMPLEMENTED */
 }
+/* the process that started this one, 0: not known (shimapi345.c; Windows NT) */
+DWORD rexsh_parent(void)
+{
+    typedef LONG (WINAPI *Q)(HANDLE, ULONG, PVOID, ULONG, PULONG); Q q = (Q)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationProcess"); PB63 b; DWORD lo, hi; ULONG x = 0;
+    memset(&b, 0, sizeof b);
+    if (!q || q(GetCurrentProcess(), 0, &b, sizeof b, &x) < 0) return 0;
+    if (b.ppid) return (DWORD)b.ppid;
+    return rexpp_born(GetCurrentProcess(), &lo, &hi) ? rexpp_of(GetCurrentProcessId(), lo, hi) : 0;
+}

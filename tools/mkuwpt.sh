@@ -12,8 +12,8 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"; INC="$1"; shift; OUT="$HERE/build/obj/
 for n in ${*:-coreapp}; do
     D="$OUT/$n"; rm -rf "$D"; mkdir -p "$D/Assets"; exe="$(sed -n 's/.*Executable="\([^"]*\)".*/\1/p' "$HERE/src/test/uwp/$n.xml")"
     libs="$(sed -n 's|^// libs: ||p' "$HERE/src/test/uwp/$n.cpp")"
-    ANGLE="${ANGLE:-}"; libs="${libs//\$ANGLE/$ANGLE}"; ADS="${ADS:-}"; libs="${libs//\$ADS/$ADS}"          # ANGLE: NuGet's ANGLE.WindowsStore, unpacked (glapp); ADS: headers cppwinrt.exe made from Microsoft.Advertising.winmd (adsapp)
-    with="$(sed -n 's|^// with: ||p' "$HERE/src/test/uwp/$n.cpp")"; for f in ${with//\$ANGLE/$ANGLE}; do cp "$f" "$D/"; done
+    SND="${SND:-}"; libs="${libs//\$SND/$SND}"; ANGLE="${ANGLE:-}"; libs="${libs//\$ANGLE/$ANGLE}"; ADS="${ADS:-}"; libs="${libs//\$ADS/$ADS}"          # ANGLE: NuGet's ANGLE.WindowsStore, unpacked (glapp); ADS: headers cppwinrt.exe made from Microsoft.Advertising.winmd (adsapp)
+    with="$(sed -n 's|^// with: ||p' "$HERE/src/test/uwp/$n.cpp")"; with="${with//\$SND/$SND}"; for f in ${with//\$ANGLE/$ANGLE}; do cp "$f" "$D/"; done
     for f in $(sed -n 's|^// xaml: ||p' "$HERE/src/test/uwp/$n.cpp"); do b="$(basename "$f" .xaml)"; python3 -I "$HERE/tools/mkxbf.py" "$HERE/src/test/uwp/$f" "$D/$b.xbf" "$OUT/$b.h"; done        # its pages
     what="$HERE/src/test/uwp/$n.cpp"; flags=(-std=c++20 -march=i686 -I"$INC" -I"$HERE/src/test/uwp" -I"$OUT" -D_WIN32_WINNT=0x0A00)
     if grep -q '^// clang:' "$what"; then               # compiled by clang (less memory), linked by g++

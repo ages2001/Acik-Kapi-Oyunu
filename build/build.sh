@@ -15,6 +15,7 @@ cd "$HERE"
 
 OBJ="$HERE/build/obj"
 GRO="$OBJ/nt31-rexgro.obj"   # Open Watcom: -sg calls __GRO, ours (src/common/rexgro.c)
+DLE="op start='_RexDllStart@12' file $OBJ/nt31-dllend.obj"   # ... and the entry of the DLLs (src/common/dllend.c)
 # mingw i686 builds are compile checks only: they need MSVCRT.DLL, which
 # Windows 95 RTM and NT 3.x lack.  The shipped x86 set is the Open Watcom one.
 MGX86="$OBJ/mgx86"
@@ -81,6 +82,8 @@ build_common() {
     [ "$REX_HAVE_WATCOM"  = 1 ] && { wc_cc $COMMON_SRC >/dev/null; say x86 cc "rexcommon"; }
     # the stack prober every Open Watcom binary links (src/common/rexgro.c)
     [ "$REX_HAVE_WATCOM"  = 1 ] && { wcc386 -bt=nt -q -s -sg src/common/rexgro.c -fo="$GRO" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc rexgro"; }; }
+    # the entry of the DLLs (src/common/dllend.c): the runtime library is not asked to tidy up in a process that ends
+    [ "$REX_HAVE_WATCOM"  = 1 ] && { wcc386 -bt=nt -q -s src/common/dllend.c -fo="$OBJ/nt31-dllend.obj" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "wcc dllend"; }; }
 }
 
 common_objs() { # tier
@@ -157,7 +160,7 @@ build_component() {
         local fmt="nt"; [ "$GUI" = 1 ] && fmt="nt_win"
         local rt="runtime console=3.10"; [ "$GUI" = 1 ] && rt="runtime windows=3.10"
         if [ "$KIND" = dll ]; then
-            wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+            wlink SYS nt_dll $DLE op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
                 name "$BIN/x86/$OUT.dll" file {$objs $co} \
                 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 $OUT.dll link issue - see log"; }
             [ -f "$BIN/x86/$OUT.dll" ] && say x86 dll "$OUT.dll"
@@ -208,7 +211,7 @@ build_shim() {
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexshim_nt.exp" $w 2>/dev/null
         wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexshim.rc -fo="$OBJ/nt31-REXSHIM.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXSHIM"; }
         rm -f "$BIN/x86/REXSHIM.dll"
-        wlink SYS nt_dll op quiet op offset=0x3C000000 op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSHIM.res" name "$BIN/x86/REXSHIM.dll" \
+        wlink SYS nt_dll $DLE op quiet op offset=0x3C000000 op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSHIM.res" name "$BIN/x86/REXSHIM.dll" \
             file {$w} @"$OBJ/rexshim_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXSHIM link issue"; }
         [ -f "$BIN/x86/REXSHIM.dll" ] && say x86 dll "REXSHIM.dll"
@@ -261,7 +264,7 @@ build_core() {
         # REXCORE for NT 3.1: exact exports via the wdis-derived EXPORT list.
         wc_cc "$dir/rexcore.c" >/dev/null
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexcore_nt.exp" "$OBJ/nt31-rexcore.obj" 2>/dev/null
-        wlink SYS nt_dll op quiet op offset=0x3C400000 op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
+        wlink SYS nt_dll $DLE op quiet op offset=0x3C400000 op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
             file {"$OBJ/nt31-rexcore.obj" $co} @"$OBJ/rexcore_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXCORE link issue"
         [ -f "$BIN/x86/REXCORE.dll" ] && say x86 dll "REXCORE.dll"
@@ -345,10 +348,10 @@ build_setup() {
         [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
         build_ldrcom
         # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
-        wc_cc "src/loader/rexnone.c" >/dev/null
+        wc_cc "src/loader/rexnone.c" >/dev/null; wc_cc "src/loader/rexpty.c" >/dev/null      # (and the host of pseudo consoles)
         wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
-            file {"$OBJ/nt31-rexnone.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
+            file {"$OBJ/nt31-rexnone.obj" "$OBJ/nt31-rexpty.obj"} library user32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
         [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
     fi
 }
@@ -393,7 +396,7 @@ build_shell() {
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 REXCFG link issue"; }
         [ -f "$BIN/x86/REXCFG.exe" ] && say x86 exe "REXCFG.exe"
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexprop_nt.exp" "$OBJ/nt31-rexprop.obj" 2>/dev/null
-        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+        wlink SYS nt_dll $DLE op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
             op resource="$OBJ/nt31-REXPROP.res" name "$BIN/x86/REXPROP.dll" \
             file {"$OBJ/nt31-rexprop.obj" "$OBJ/nt31-rexcompat.obj" $co} @"$OBJ/rexprop_nt.exp" \
             library ole32.lib,shell32.lib,comctl32.lib \
@@ -429,7 +432,7 @@ build_uni() {
             w+=("$OBJ/nt31-$s.obj")
         done
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "${w[@]}" 2>/dev/null
-        wlink SYS nt_dll op quiet op offset=0x3C500000 op map="$OBJ/REXUNI.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
+        wlink SYS nt_dll $DLE op quiet op offset=0x3C500000 op map="$OBJ/REXUNI.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
         [ -f "$BIN/x86/REXUNI.dll" ] && say x86 dll "REXUNI.dll"
     fi
 }
@@ -454,7 +457,7 @@ build_dx() {
     fi
     bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXDX.dll"
-    wlink SYS nt_dll op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w "$OBJ/smsse.obj" "$OBJ/smx87.obj"} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+    wlink SYS nt_dll $DLE op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w "$OBJ/smsse.obj" "$OBJ/smx87.obj"} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
         2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
     [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
 }
@@ -470,7 +473,7 @@ build_winrt() {
     wrc -q -r -bt=nt -i=src/winrt src/winrt/rexwrt.rc -fo="$OBJ/nt31-REXWRT.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXWRT"; }
     bash "$HERE/build/mkexp_wc.sh" src/winrt/exports.txt "$OBJ/rexwrt_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXWRT.dll"
-    wlink SYS nt_dll op quiet op offset=0x3C800000 op map="$OBJ/REXWRT.map" op osversion=3.10 op resource="$OBJ/nt31-REXWRT.res" file "$GRO" runtime windows=3.10 name "$BIN/x86/REXWRT.dll" file {$w} @"$OBJ/rexwrt_nt.exp" library winmm.lib \
+    wlink SYS nt_dll $DLE op quiet op offset=0x3C800000 op map="$OBJ/REXWRT.map" op statics op osversion=3.10 op resource="$OBJ/nt31-REXWRT.res" file "$GRO" runtime windows=3.10 name "$BIN/x86/REXWRT.dll" file {$w} @"$OBJ/rexwrt_nt.exp" library winmm.lib \
         2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXWRT link issue"; }
     [ -f "$BIN/x86/REXWRT.dll" ] && say x86 dll "REXWRT.dll"
 }

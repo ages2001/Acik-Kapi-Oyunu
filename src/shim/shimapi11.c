@@ -40,6 +40,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+void rexsh_fls_thread(void);                             /* shimapi208.c */
 #include "rexlegacy.h"
 #include "rexvol.h"
 
@@ -195,7 +196,7 @@ REXAPI BOOL WINAPI rex_FreeEnvironmentStringsA(LPCH p)
     return TRUE;
 }
 REXAPI BOOL WINAPI rex_DisableThreadLibraryCalls(HMODULE m) { (void)m; return TRUE; }
-REXAPI void WINAPI rex_FreeLibraryAndExitThread(HMODULE m, DWORD c) { FreeLibrary(m); ExitThread(c); }
+REXAPI void WINAPI rex_FreeLibraryAndExitThread(HMODULE m, DWORD c) { rexsh_fls_thread(); FreeLibrary(m); ExitThread(c); }
 /* ---- SetHandleInformation / GetHandleInformation: the inherit flag of a handle --------
  *
  * NT 3.51 and later have the two functions.  Programs make an existing handle
@@ -671,11 +672,13 @@ REXAPI BOOL WINAPI rex_SHGetDiskFreeSpaceExA(LPCSTR dir, PULARGE_INTEGER avail, 
 REXAPI BOOL WINAPI rex_SHGetDiskFreeSpaceExW(LPCWSTR dir, PULARGE_INTEGER avail, PULARGE_INTEGER total, PULARGE_INTEGER fr)
 { return rex_GetDiskFreeSpaceExW(dir, avail, total, fr); }
 
+BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info);
 REXAPI BOOL WINAPI rex_GetFileAttributesExA(LPCSTR f, int lvl, LPVOID info)
 {
     WIN32_FIND_DATAA fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
     DWORD at;
     if (lvl != 0 || !f || !info) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (is_nt11()) { WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH * 2)) return rex_GetFileAttributesExW(w, lvl, info); }
     at = GetFileAttributesA(f);
     if (at == 0xFFFFFFFF) return FALSE;
     memset(d, 0, sizeof *d);
@@ -689,9 +692,23 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExA(LPCSTR f, int lvl, LPVOID info)
     }
     return TRUE;
 }
+/* A file REX has prepared in place is read as it was before (shimapi167.c, on
+ * NT 3.x): its size and time are those of the original then, too.  The .NET
+ * Framework 4.5 and later compare what the path says with what the open file
+ * says - System.Data and every other assembly with machine code in it "could
+ * not be loaded" (80131621h). */
+const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out);
+const WCHAR *rexsh_devpath(const WCHAR *in, WCHAR *buf, int cap);
+static const WCHAR *orig11(const WCHAR *f, WCHAR *b, WCHAR *o)
+{
+    DWORD v = GetVersion(); const WCHAR *p, *q;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 3) return f;
+    p = rexsh_devpath(f, b, MAX_PATH * 2); q = rexsh_orig_w(p, o);
+    return q != p ? q : f;
+}
 REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 {
-    WIN32_FIND_DATAW fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
+    WCHAR b11[MAX_PATH * 2], o11[MAX_PATH * 2]; WIN32_FIND_DATAW fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
     DWORD at; char a[MAX_PATH * 2];
     if (!is_nt11()) return rex_GetFileAttributesExA(pa11(f, a, sizeof a), lvl, info);
     if (lvl != 0 || !f || !info) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
@@ -699,7 +716,7 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
     if (at == 0xFFFFFFFF) return FALSE;
     memset(d, 0, sizeof *d);
     d->dwFileAttributes = at;
-    h = FindFirstFileW(f, &fd);
+    h = FindFirstFileW(at & FILE_ATTRIBUTE_DIRECTORY ? f : orig11(f, b11, o11), &fd);
     if (h != INVALID_HANDLE_VALUE) {
         FindClose(h);
         d->ftCreationTime = fd.ftCreationTime; d->ftLastAccessTime = fd.ftLastAccessTime;
@@ -735,6 +752,12 @@ REXAPI BOOL WINAPI rex_GetSystemPowerStatus(LPSYSTEM_POWER_STATUS s)
 /* CreateToolhelp32Snapshot, Process32FirstW / NextW: shimapi29.c */
 
 /* ---- ntdll ---------------------------------------------------------------- */
+/* Later systems know some statuses that are no NT ones: an RPC status or a
+ * Windows error in the clothes of one (C001xxxx, 8007xxxx, C007xxxx: the low
+ * half is the error), a D for a C, and the program's own (bit 29), which stay
+ * as they are.  libuv keeps the error of a read that fails at once as C007xxxx
+ * and got 317 for it on NT 3.1: "read UNKNOWN" where the output of a child
+ * process had ended (src/test/uvread.c). */
 REXAPI ULONG WINAPI rex_RtlNtStatusToDosError(LONG s)
 {
     static const struct { LONG st; ULONG e; } m[] = {
@@ -748,6 +771,9 @@ REXAPI ULONG WINAPI rex_RtlNtStatusToDosError(LONG s)
     typedef ULONG (WINAPI *P)(LONG);
     P h = (P)host11("NTDLL.DLL", "RtlNtStatusToDosError");
     int i;
+    if (s & 0x20000000L) return (ULONG)s;
+    if (((ULONG)s & 0xF0000000UL) == 0xD0000000UL) s = (LONG)((ULONG)s & ~0x10000000UL);
+    if (HIWORD(s) == 0xC001 || HIWORD(s) == 0x8007 || HIWORD(s) == 0xC007) return LOWORD(s);
     if (h) return h(s);
     for (i = 0; i < (int)(sizeof m / sizeof m[0]); i++) if (m[i].st == s) return m[i].e;
     return ERROR_MR_MID_NOT_FOUND;
@@ -1370,13 +1396,16 @@ REXAPI BOOL WINAPI rex_DestroyEnvironmentBlock(LPVOID env) { return env ? HeapFr
 /*  user32 (NT 3.1) / shell32 (NT 3.5) / advapi32 / comctl32                 */
 /* ======================================================================== */
 DWORD WINAPI rex_GetSysColor(int i);                                 /* shimapi19.c */
+static struct { HBRUSH b; COLORREF c; } g_sb11[32];
 REXAPI HBRUSH WINAPI rex_GetSysColorBrush(int i)
 {
-    static HBRUSH cache[32];
+    COLORREF c;
     if (i < 0 || i >= 31) return NULL;
-    if (!cache[i]) cache[i] = CreateSolidBrush(rex_GetSysColor(i));  /* colours the host lacks included */
-    return cache[i];
+    c = rex_GetSysColor(i);                                          /* colours the host lacks included */
+    if (!g_sb11[i].b || g_sb11[i].c != c) { g_sb11[i].b = CreateSolidBrush(c); g_sb11[i].c = c; }      /* (after a change of colours: another one; the old may be in use) */
+    return g_sb11[i].b;
 }
+int rexsh_sysbrush_is(HGDIOBJ o) { int i; for (i = 0; i < 31; i++) if (o == (HGDIOBJ)g_sb11[i].b) return o != NULL; return 0; }      /* (shimapi81.c) */
 /* LoadImageW: shimapi41.c */
 REXAPI HWND WINAPI rex_FindWindowExW(HWND p, HWND after, LPCWSTR cls, LPCWSTR title)
 {
@@ -1477,6 +1506,7 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
     v[0] = f[0] = p[0] = d[0] = 0;
     wa11(e->lpVerb, v, sizeof v); wa11(e->lpFile, f, sizeof f); wa11(e->lpParameters, p, sizeof p);
     wa11(e->lpDirectory, d, sizeof d);
+    {   int n = lstrlenA(f); while (n > 0 && f[n - 1] == ' ') f[--n] = 0; }           /* (Windows leaves them out; F#'s compiler asks for "...\\cvtres.exe " and waits for its process) */
     {   /* long names on NT 3.1's FAT (shimapi90.c) */
         char t[MAX_PATH * 2]; const char *m;
         m = rexsh_lfn_a(f, t, sizeof t, 0); if (m == t) lstrcpyA(f, t);
@@ -1494,14 +1524,17 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
      * programs: ExecWait, "launch the program when setup ends") */
     if ((e->fMask & 0x40) && (!v[0] || !lstrcmpiA(v, "open"))) {
         int n = lstrlenA(f);
-        if (n > 4 && (!lstrcmpiA(f + n - 4, ".exe") || !lstrcmpiA(f + n - 4, ".com"))) {
+        char x[5]; int k = n > 5 && f[n - 1] == '"' ? n - 5 : n - 4;
+        x[0] = 0; if (k > 0) { memcpy(x, f + k, 4); x[4] = 0; }
+        if (!lstrcmpiA(x, ".exe") || !lstrcmpiA(x, ".com") || !lstrcmpiA(x, ".bat") || (!lstrcmpiA(x, ".cmd") && !(GetVersion() & 0x80000000UL))) {
             char *cl = (char *)HeapAlloc(GetProcessHeap(), 0, MAX_PATH * 2 + 1100);
             STARTUPINFOA si; PROCESS_INFORMATION pi; BOOL ok;
             if (!cl) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
-            wsprintfA(cl, f[0] == '"' ? "%s%s%s" : "\"%s\"%s%s", f, p[0] ? " " : "", p);
+            wsprintfA(cl, f[0] == '"' || !strchr(f, ' ') ? "%s%s%s" : "\"%s\"%s%s", f, p[0] ? " " : "", p);      /* (NT 3.1 takes no quotation marks round the program) */
             memset(&si, 0, sizeof si); si.cb = sizeof si;
             si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)e->nShow;
             ok = CreateProcessA(NULL, cl, NULL, NULL, FALSE, 0, NULL, d[0] ? d : NULL, &si, &pi);
+            rexsh_trace("ShellExecuteEx: started with its handle", cl, (DWORD)ok, e->fMask);
             HeapFree(GetProcessHeap(), 0, cl);
             if (ok) {
                 CloseHandle(pi.hThread);

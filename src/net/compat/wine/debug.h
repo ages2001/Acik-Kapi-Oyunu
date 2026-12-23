@@ -79,6 +79,11 @@ static inline const char *wine_dbgstr_rect(const RECT *r)
 #define wine_dbgstr_point(p) "(point)"
 #define wine_dbgstr_variant(v) "(variant)"
 #define debugstr_variant(v) "(variant)"
+struct HSTRING__;
+extern const unsigned short *__stdcall WindowsGetStringRawBuffer(struct HSTRING__ *, unsigned *);
+static inline const char *debugstr_hstring(struct HSTRING__ *h)
+{ unsigned n = 0; const unsigned short *w = WindowsGetStringRawBuffer(h, &n); return h ? debugstr_wn((const void *)w, (int)n) : "(null)"; }
+#define wine_dbgstr_hstring debugstr_hstring
 static inline const char *debugstr_vt(int vt) { return rn_dbg_sprintf("VT %#x", vt); }
 #define wine_dbgstr_vt debugstr_vt
 static inline const char *debugstr_fourcc(unsigned int cc)

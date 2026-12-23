@@ -1,0 +1,359 @@
+COMBASE (part of OLE32.DLL) from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
+the registry's classes through ADVAPI32; a context for each apartment, with IContextCallback.
+
+--- a/apartment.c
++++ b/apartment.c
+@@ -531,6 +531,7 @@
+             free(apartment_loaded_dll);
+         }
+ 
++        if (apt->context) context_apartment_gone(apt->context);
+         DeleteCriticalSection(&apt->cs);
+ 
+         free(apt);
+@@ -1112,6 +1113,9 @@
+     case DM_EXECUTERPC:
+         rpc_execute_call((struct dispatch_params *)lParam);
+         return 0;
++    case DM_CONTEXTCALL:
++        context_call_run((struct context_call *)lParam);
++        return 0;
+     case DM_HOSTOBJECT:
+         return apartment_hostobject(com_get_current_apt(), (const struct host_object_params *)lParam);
+     default:
+--- a/combase.c
++++ b/combase.c
+@@ -174,131 +174,11 @@
+     return NULL;
+ }
+ 
+-static NTSTATUS create_key(HKEY *retkey, ACCESS_MASK access, const OBJECT_ATTRIBUTES *attr)
+-{
+-    NTSTATUS status = NtCreateKey((HANDLE *)retkey, access, attr, 0, NULL, 0, NULL);
+-
+-    if (status == STATUS_OBJECT_NAME_NOT_FOUND)
+-    {
+-        HANDLE subkey;
+-        WCHAR *buffer = attr->ObjectName->Buffer;
+-        DWORD pos = 0, i = 0, len = attr->ObjectName->Length / sizeof(WCHAR);
+-        UNICODE_STRING str;
+-        OBJECT_ATTRIBUTES attr2 = *attr;
+-
+-        while (i < len && buffer[i] != '\\') i++;
+-        if (i == len) return status;
+-
+-        attr2.ObjectName = &str;
+-
+-        while (i < len)
+-        {
+-            str.Buffer = buffer + pos;
+-            str.Length = (i - pos) * sizeof(WCHAR);
+-            status = NtCreateKey(&subkey, access, &attr2, 0, NULL, 0, NULL);
+-            if (attr2.RootDirectory != attr->RootDirectory) NtClose(attr2.RootDirectory);
+-            if (status) return status;
+-            attr2.RootDirectory = subkey;
+-            while (i < len && buffer[i] == '\\') i++;
+-            pos = i;
+-            while (i < len && buffer[i] != '\\') i++;
+-        }
+-        str.Buffer = buffer + pos;
+-        str.Length = (i - pos) * sizeof(WCHAR);
+-        status = NtCreateKey((HANDLE *)retkey, access, &attr2, 0, NULL, 0, NULL);
+-        if (attr2.RootDirectory != attr->RootDirectory) NtClose(attr2.RootDirectory);
+-    }
+-    return status;
+-}
+-
+-static HKEY classes_root_hkey;
+-
+-static HKEY create_classes_root_hkey(DWORD access)
+-{
+-    HKEY hkey, ret = 0;
+-    OBJECT_ATTRIBUTES attr;
+-    UNICODE_STRING name = RTL_CONSTANT_STRING(L"\\Registry\\Machine\\Software\\Classes");
+-
+-    attr.Length = sizeof(attr);
+-    attr.RootDirectory = 0;
+-    attr.ObjectName = &name;
+-    attr.Attributes = 0;
+-    attr.SecurityDescriptor = NULL;
+-    attr.SecurityQualityOfService = NULL;
+-
+-    if (create_key( &hkey, access, &attr )) return 0;
+-    TRACE( "%s -> %p\n", debugstr_w(attr.ObjectName->Buffer), hkey );
+-
+-    if (!(access & KEY_WOW64_64KEY))
+-    {
+-        if (!(ret = InterlockedCompareExchangePointer( (void **)&classes_root_hkey, hkey, 0 )))
+-            ret = hkey;
+-        else
+-            NtClose( hkey );  /* somebody beat us to it */
+-    }
+-    else
+-        ret = hkey;
+-    return ret;
+-}
+-
+-static HKEY get_classes_root_hkey(HKEY hkey, REGSAM access);
+-
+-static LSTATUS create_classes_key(HKEY hkey, const WCHAR *name, REGSAM access, HKEY *retkey)
+-{
+-    OBJECT_ATTRIBUTES attr;
+-    UNICODE_STRING nameW;
+-
+-    if (!(hkey = get_classes_root_hkey(hkey, access)))
+-        return ERROR_INVALID_HANDLE;
+-
+-    attr.Length = sizeof(attr);
+-    attr.RootDirectory = hkey;
+-    attr.ObjectName = &nameW;
+-    attr.Attributes = 0;
+-    attr.SecurityDescriptor = NULL;
+-    attr.SecurityQualityOfService = NULL;
+-    RtlInitUnicodeString( &nameW, name );
+-
+-    return RtlNtStatusToDosError(create_key(retkey, access, &attr));
+-}
+-
+-static HKEY get_classes_root_hkey(HKEY hkey, REGSAM access)
+-{
+-    HKEY ret = hkey;
+-    const BOOL is_win64 = sizeof(void*) > sizeof(int);
+-    const BOOL force_wow32 = is_win64 && (access & KEY_WOW64_32KEY);
+-
+-    if (hkey == HKEY_CLASSES_ROOT &&
+-        ((access & KEY_WOW64_64KEY) || !(ret = classes_root_hkey)))
+-        ret = create_classes_root_hkey(MAXIMUM_ALLOWED | (access & KEY_WOW64_64KEY));
+-    if (force_wow32 && ret && ret == classes_root_hkey)
+-    {
+-        access &= ~KEY_WOW64_32KEY;
+-        if (create_classes_key(classes_root_hkey, L"Wow6432Node", access, &hkey))
+-            return 0;
+-        ret = hkey;
+-    }
+-
+-    return ret;
+-}
+-
++/* REX: the registry through ADVAPI32, not through NTDLL's objects - what RetroExtender knows about these keys applies to
++ * COM as well, and Windows NT 3.1's NtOpenKey is another in details (a class was "not registered", or its key unreadable) */
+ static LSTATUS open_classes_key(HKEY hkey, const WCHAR *name, REGSAM access, HKEY *retkey)
+ {
+-    OBJECT_ATTRIBUTES attr;
+-    UNICODE_STRING nameW;
+-
+-    if (!(hkey = get_classes_root_hkey(hkey, access)))
+-        return ERROR_INVALID_HANDLE;
+-
+-    attr.Length = sizeof(attr);
+-    attr.RootDirectory = hkey;
+-    attr.ObjectName = &nameW;
+-    attr.Attributes = 0;
+-    attr.SecurityDescriptor = NULL;
+-    attr.SecurityQualityOfService = NULL;
+-    RtlInitUnicodeString( &nameW, name );
+-
+-    return RtlNtStatusToDosError(NtOpenKey((HANDLE *)retkey, access, &attr));
++    return RegOpenKeyExW(hkey, name, 0, access & ~(KEY_WOW64_32KEY | KEY_WOW64_64KEY), retkey);
+ }
+ 
+ HRESULT open_key_for_clsid(REFCLSID clsid, const WCHAR *keyname, REGSAM access, HKEY *subkey)
+@@ -422,8 +302,6 @@
+         free(cursor);
+     }
+ 
+-    if (tlsdata->context_token)
+-        IObjContext_Release(tlsdata->context_token);
+ 
+     free(tlsdata);
+     NtCurrentTeb()->ReservedForOle = NULL;
+@@ -2443,8 +2321,36 @@
+     IContextCallback IContextCallback_iface;
+     IObjContext IObjContext_iface;
+     LONG refcount;
++    OXID oxid;      /* the apartment, and is it there still? */
++    BOOL dead;
++};
++
++/* REX: a context belongs to an apartment, not to a thread.  All threads of the multi-threaded one have the same
++ * token, and IContextCallback::ContextCallback calls a function there - the .NET runtime compares the tokens and
++ * goes to the object's own apartment with it (Wine: another token for each thread, ContextCallback a stub;
++ * Visual C# 2008's debugger, and every .NET program that uses a COM object from two threads, needs it). */
++static CRITICAL_SECTION context_cs = { NULL, -1, 0, 0, 0, 0 };
++
++struct context_call
++{
++    PFNCONTEXTCALL callback;
++    ComCallData *param;
++    HANDLE event;
++    HRESULT hr;
+ };
+ 
++void context_call_run(struct context_call *call)
++{
++    call->hr = call->callback(call->param);
++    SetEvent(call->event);
++}
++
++static DWORD WINAPI context_call_thread(void *arg)
++{
++    context_call_run(arg);
++    return 0;
++}
++
+ static inline struct thread_context *impl_from_IComThreadingInfo(IComThreadingInfo *iface)
+ {
+     return CONTAINING_RECORD(iface, struct thread_context, IComThreadingInfo_iface);
+@@ -2500,15 +2406,25 @@
+ {
+     struct thread_context *context = impl_from_IComThreadingInfo(iface);
+ 
+-    /* Context instance is initially created with CoGetContextToken() with refcount set to 0,
+-       releasing context while refcount is at 0 destroys it. */
+-    if (!context->refcount)
+-    {
+-        free(context);
+-        return 0;
+-    }
++    LONG refcount;
++
++    /* (the apartment keeps its context as long as it is there itself) */
++    EnterCriticalSection(&context_cs);
++    refcount = context->refcount ? InterlockedDecrement(&context->refcount) : 0;
++    if (!refcount && context->dead) free(context);
++    LeaveCriticalSection(&context_cs);
+ 
+-    return InterlockedDecrement(&context->refcount);
++    return refcount;
++}
++
++void context_apartment_gone(IObjContext *iface)
++{
++    struct thread_context *context = CONTAINING_RECORD(iface, struct thread_context, IObjContext_iface);
++
++    EnterCriticalSection(&context_cs);
++    context->dead = TRUE;
++    if (!context->refcount) free(context);
++    LeaveCriticalSection(&context_cs);
+ }
+ 
+ static HRESULT WINAPI thread_context_info_GetCurrentApartmentType(IComThreadingInfo *iface, APTTYPE *apttype)
+@@ -2591,9 +2507,47 @@
+ static HRESULT WINAPI thread_context_callback_ContextCallback(IContextCallback *iface,
+         PFNCONTEXTCALL callback, ComCallData *param, REFIID riid, int method, IUnknown *punk)
+ {
+-    FIXME("%p, %p, %p, %s, %d, %p\n", iface, callback, param, debugstr_guid(riid), method, punk);
++    struct thread_context *context = impl_from_IContextCallback(iface);
++    struct apartment *apt, *current;
++    struct context_call call;
++    HRESULT hr = S_OK;
++    DWORD index;
+ 
+-    return E_NOTIMPL;
++    TRACE("%p, %p, %p, %s, %d, %p\n", iface, callback, param, debugstr_guid(riid), method, punk);
++
++    if (!callback) return E_INVALIDARG;
++    if (context->dead) return RPC_E_DISCONNECTED;
++
++    current = apartment_get_current_or_mta();
++    index = current && current->context == &context->IObjContext_iface;
++    if (current) apartment_release(current);
++    if (index) return callback(param);
++
++    if (!(apt = apartment_findfromoxid(context->oxid))) return RPC_E_DISCONNECTED;
++    call.callback = callback;
++    call.param = param;
++    call.hr = S_OK;
++    if (!(call.event = CreateEventW(NULL, TRUE, FALSE, NULL))) hr = HRESULT_FROM_WIN32(GetLastError());
++    else if (apt->multi_threaded ? !QueueUserWorkItem(context_call_thread, &call, WT_EXECUTELONGFUNCTION)
++                                 : !PostMessageW(apartment_getwindow(apt), DM_CONTEXTCALL, 0, (LPARAM)&call))
++        hr = HRESULT_FROM_WIN32(GetLastError());
++    apartment_release(apt);
++
++    while (hr == S_OK)
++    {
++        HRESULT wait = CoWaitForMultipleHandles(0, 2000, 1, &call.event, &index);
++
++        if (wait != RPC_S_CALLPENDING)
++        {
++            hr = SUCCEEDED(wait) ? call.hr : wait;
++            break;
++        }
++        /* (a message to an apartment that went away meanwhile is lost) */
++        if (context->dead && WaitForSingleObject(call.event, 0) != WAIT_OBJECT_0) hr = RPC_E_DISCONNECTED;
++    }
++    if (call.event) CloseHandle(call.event);
++
++    return hr;
+ }
+ 
+ static const IContextCallbackVtbl thread_context_callback_vtbl =
+@@ -2709,6 +2663,7 @@
+ HRESULT WINAPI CoGetContextToken(ULONG_PTR *token)
+ {
+     struct tlsdata *tlsdata;
++    struct apartment *apt;
+     HRESULT hr;
+ 
+     TRACE("%p\n", token);
+@@ -2725,13 +2680,22 @@
+     if (!token)
+         return E_POINTER;
+ 
+-    if (!tlsdata->context_token)
++    if (!(apt = apartment_get_current_or_mta()))
++        return CO_E_NOTINITIALIZED;
++    if (!apt->multi_threaded) apartment_createwindowifneeded(apt);      /* (where ContextCallback sends its message) */
++
++    EnterCriticalSection(&apt->cs);
++    if (!apt->context)
+     {
+         struct thread_context *context;
+ 
+         context = calloc(1, sizeof(*context));
+         if (!context)
++        {
++            LeaveCriticalSection(&apt->cs);
++            apartment_release(apt);
+             return E_OUTOFMEMORY;
++        }
+ 
+         context->IComThreadingInfo_iface.lpVtbl = &thread_context_info_vtbl;
+         context->IContextCallback_iface.lpVtbl = &thread_context_callback_vtbl;
+@@ -2739,9 +2703,13 @@
+         /* Context token does not take a reference, it's always zero until the
+            interface is explicitly requested with CoGetObjectContext(). */
+         context->refcount = 0;
++        context->oxid = apt->oxid;
+ 
+-        tlsdata->context_token = &context->IObjContext_iface;
++        apt->context = &context->IObjContext_iface;
+     }
++    tlsdata->context_token = apt->context;
++    LeaveCriticalSection(&apt->cs);
++    apartment_release(apt);
+ 
+     *token = (ULONG_PTR)tlsdata->context_token;
+     TRACE("context_token %p\n", tlsdata->context_token);
+--- a/combase_private.h
++++ b/combase_private.h
+@@ -44,6 +44,8 @@
+     /* FIXME: OIDs should be given out by RPCSS */
+     OID oidc;                /* object ID counter, starts at 1, zero is invalid OID (CS cs) */
+ 
++    IObjContext *context;    /* REX: what CoGetContextToken() gives for this apartment (CS cs) */
++
+     /* STA-only fields */
+     HWND win;                /* message window (LOCK) */
+     IMessageFilter *filter;  /* message filter (CS cs) */
+@@ -59,6 +61,10 @@
+ /* DCOM messages used by the apartment window (not compatible with native) */
+ #define DM_EXECUTERPC   (WM_USER + 0) /* WPARAM = 0, LPARAM = (struct dispatch_params *) */
+ #define DM_HOSTOBJECT   (WM_USER + 1) /* WPARAM = 0, LPARAM = (struct host_object_params *) */
++#define DM_CONTEXTCALL  (WM_USER + 2) /* REX: WPARAM = 0, LPARAM = (struct context_call *) */
++struct context_call;
++void context_call_run(struct context_call *call);
++void context_apartment_gone(IObjContext *context);
+ 
+ #define CHARS_IN_GUID 39
+ 

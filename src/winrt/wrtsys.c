@@ -29,8 +29,8 @@ const WPK *wrt_package(void)
         const char *b = exe, *p; for (p = exe; *p; p++) if (*p == '\\') b = p + 1;
         lstrcpyA(n->name, b); lstrcpyA(n->app, "App"); lstrcpyA(n->display, b);
     }
+    k = n;                                                   /* (looking up its names asks for the package again) */
     { HS s = NULL; int i; char *f[4]; f[0] = n->display; f[1] = n->pubdisp; f[2] = n->desc; f[3] = n->appname; for (i = 0; i < 4; i++) if (!strncmp(f[i], "ms-resource:", 12) && (s = wrt_resource(n->dir, f[i], NULL)) != NULL) { hs_to_a(s, f[i], 128); hs_del(s); } }
-    k = n;
     if (wrt_tracing) wrt_log("package \"%s\" in %s, program %s, entry point %s", n->have ? n->full : "(none)", n->dir, n->app, n->entry);
     return k;
 }
@@ -71,7 +71,7 @@ static HRESULT ver8(WO *o, const char *k, const WORD *v) { wrt_put(o, k, 'v', v,
 static int signer(const char *dir)
 {
     static const char ST[] = "Microsoft Marketplace CA"; char f[MAX_PATH]; HANDLE h; DWORD n, i; BYTE *b; int r = 0;
-    wsprintfA(f, "%.230s\\AppxSignature.p7x", dir); h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    wsprintfA(f, "%.230s\\AppxSignature.p7x", dir); h = wrt_open(f); if (h == INVALID_HANDLE_VALUE) return 0;
     n = GetFileSize(h, NULL); b = n && n < 0x100000UL ? (BYTE *)wrt_alloc(n) : NULL;
     if (b && ReadFile(h, b, n, &n, NULL)) { r = 1; for (i = 0; i + sizeof ST - 1 <= n; i++) if (!memcmp(b + i, ST, sizeof ST - 1)) { r = 3; break; } }
     wrt_free(b); CloseHandle(h);
@@ -132,6 +132,12 @@ static void vals_out(BUF *b, WO *m)
             memset(q, 0, sizeof q); if (!wrt_unbox(u, t, q)) continue;
             bputs(b, ((HS *)k->b)[i]); bput(b, &t, 4); if (t == PT_STRING) { s = *(HS *)q; bputs(b, s); hs_del(s); } else bput(b, q, g_pz[t]);
             n++;
+        } else if (t >= 1024) {                              /* an array: the number of its items before them */
+            DWORD k2, cnt; const BYTE *it; int e = t & 1023;
+            if (e >= 20 || e == PT_OBJECT || !wrt_box_items(u, &cnt, &it)) { wrt_once("a setting of this kind is not kept:", "an array"); continue; }
+            bputs(b, ((HS *)k->b)[i]); bput(b, &t, 4); bput(b, &cnt, 4);
+            for (k2 = 0; k2 < cnt; k2++) if (e == PT_STRING) bputs(b, ((HS const *)it)[k2]); else bput(b, it + k2 * g_pz[e], g_pz[e]);
+            n++;
         } else wrt_once("a setting of this kind is not kept:", "");
     }
     *(DWORD *)(b->b + at) = n;
@@ -143,6 +149,10 @@ static void vals_in(BUF *b, WO *m)
         k = bgets(b); bget(b, &t, 4); u = NULL;
         if (t == 1000) { WO *c = wo_new("Windows.Storage.ApplicationDataCompositeValue"); if (!c) break; vals_in(b, c); wo_out(c, &u); }
         else if (t == PT_STRING) { s = bgets(b); wrt_box_s(s, &u); hs_del(s); }
+        else if (t >= 1024 && (t & 1023) < 20 && (g_pz[t & 1023] || (t & 1023) == PT_STRING)) {
+            DWORD cnt, j; int e = t & 1023; BYTE *it; bget(b, &cnt, 4); if (b->bad || cnt > b->n) { b->bad = 1; hs_del(k); break; }
+            if ((it = (BYTE *)wrt_alloc(cnt * (e == PT_STRING ? 4 : g_pz[e]) + 1)) != NULL) { for (j = 0; j < cnt; j++) if (e == PT_STRING) ((HS *)it)[j] = bgets(b); else bget(b, it + j * g_pz[e], g_pz[e]); if (!b->bad) wrt_box_array(e, it, cnt, &u); if (e == PT_STRING) for (j = 0; j < cnt; j++) hs_del(((HS *)it)[j]); wrt_free(it); }
+        }
         else if (t > 0 && t < 20 && g_pz[t]) { bget(b, q, g_pz[t]); wrt_box(t, q, &u); } else b->bad = 1;
         if (u) { wmap_put(m, &k, &u); RELEASE(u); }
         hs_del(k);
@@ -429,6 +439,9 @@ static HRESULT WINAPI ai_con(WF *t, HS s, WORD maj, BYTE *out) { return ai_con2(
 static const WM M_AI[] = { { "IsTypePresent", (void *)ai_type }, { "IsMethodPresent#7", (void *)ai_meth }, { "IsMethodPresent#8", (void *)ai_methn }, { "IsEventPresent", (void *)ai_event }, { "IsPropertyPresent", (void *)ai_prop }, { "IsReadOnlyPropertyPresent", (void *)ai_rprop }, { "IsWriteablePropertyPresent", (void *)ai_wprop }, { "IsEnumNamedValuePresent", (void *)ai_enum }, { "IsApiContractPresent#14", (void *)ai_con }, { "IsApiContractPresent#15", (void *)ai_con2 }, { NULL, NULL } };
 
 /* ---- the system, the computer --------------------------------------------------------------------------------------- */
+static HRESULT WINAPI la_try(WF *t, HS id, HS tok, HS who, void **out)            /* features Microsoft lets only some programs use: none of them is here */
+{ WO *o; (void)t; (void)tok; (void)who; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new("Windows.ApplicationModel.LimitedAccessFeatureRequestResult")) == NULL) return E_OUTOFMEMORY; wrt_put_s(o, "FeatureId", id); wrt_put_i(o, "Status", 3); return wo_out(o, out); }        /* Unavailable */
+static const WM M_LAF[] = { { "TryUnlockFeature", (void *)la_try }, { NULL, NULL } };
 static HRESULT WINAPI an_info(WF *t, void **out) { WO *o = wo_new("Windows.System.Profile.AnalyticsVersionInfo"); char b[40]; (void)t; if (!out) return E_POINTER; *out = NULL; if (!o) return E_OUTOFMEMORY; put_a(o, "DeviceFamily", "Windows.Desktop"); wsprintfA(b, "%lu", 0UL); { ULONGLONG v = (ULONGLONG)10 << 48 | (ULONGLONG)wrt_build() << 16; char *p = b + 30; *p = 0; do { *--p = (char)('0' + (int)(v % 10)); v /= 10; } while (v); put_a(o, "DeviceFamilyVersion", p); } return wo_out(o, out); }
 static HRESULT WINAPI an_form(WF *t, HS *out) { (void)t; OUTP(hs_a("Desktop")); }
 static const WM M_AN[] = { { "get_VersionInfo", (void *)an_info }, { "get_DeviceForm", (void *)an_form }, { NULL, NULL } };
@@ -436,6 +449,12 @@ static HRESULT ea_init(WO *o) { char n[64]; DWORD z = sizeof n; static const GUI
 static HRESULT WINAPI mm_use(WF *t, ULONGLONG *out) { typedef BOOL (WINAPI *P)(HANDLE, void *, DWORD); P f = (P)wrt_shim("GetProcessMemoryInfo"); DWORD c[10]; (void)t; memset(c, 0, sizeof c); c[0] = sizeof c; if (f) f(GetCurrentProcess(), c, sizeof c); OUTP(c[7]); }
 static HRESULT WINAPI mm_limit(WF *t, ULONGLONG *out) { MEMORYSTATUS m; (void)t; m.dwLength = sizeof m; GlobalMemoryStatus(&m); OUTP(m.dwTotalPhys); }
 static HRESULT WINAPI mm_level(WF *t, int *out) { (void)t; OUTP(0); }
+static HRESULT WINAPI mm_report(WF *t, void **out)           /* what the program has taken and what there is */
+{
+    WO *o; MEMORYSTATUS m; ULONGLONG v = 0; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new("Windows.System.AppMemoryReport")) == NULL) return E_OUTOFMEMORY; m.dwLength = sizeof m; GlobalMemoryStatus(&m);
+    mm_use(t, &v); wrt_put(o, "PrivateCommitUsage", 'l', &v, 8); wrt_put(o, "PeakPrivateCommitUsage", 'l', &v, 8); wrt_put(o, "TotalCommitUsage", 'l', &v, 8); v = m.dwTotalPhys; wrt_put(o, "TotalCommitLimit", 'l', &v, 8); wrt_put(o, "ExpectedTotalCommitLimit", 'l', &v, 8); return wo_out(o, out);
+}
+static const WM M_MM2[] = { { "GetAppMemoryReport", (void *)mm_report }, { NULL, NULL } };
 static const WM M_MM[] = { { "get_AppMemoryUsage", (void *)mm_use }, { "get_AppMemoryUsageLimit", (void *)mm_limit }, { "get_AppMemoryUsageLevel", (void *)mm_level }, { NULL, NULL } };
 static HRESULT WINAPI gh_new(WF *t, GUID *out) { typedef HRESULT (WINAPI *P)(GUID *); P f = (P)wrt_shim("CoCreateGuid"); (void)t; if (!out) return E_POINTER; return f ? f(out) : E_FAIL; }
 static HRESULT WINAPI gh_empty(WF *t, GUID *out) { static const GUID z; (void)t; OUTP(z); }
@@ -492,7 +511,7 @@ static const WM M_RLS[] = { { "GetForCurrentView#6", (void *)rl_cur }, { "GetFor
 const WI wrt_i_sys[] = {
     { "Windows.ApplicationModel.IPackageStatics", M_PKS, 0 }, { "Windows.ApplicationModel.IPackage3", M_PK3, 0 }, { "Windows.Storage.IApplicationDataContainer", M_AC, 0 }, { "Windows.Storage.IApplicationData", M_AD, 0 }, { "Windows.Storage.IApplicationData2", M_AD2, 0 }, { "Windows.Storage.IApplicationDataStatics", M_ADS, 0 },
     { "Windows.Foundation.IUriRuntimeClass", M_U, 0 }, { "Windows.Foundation.IUriRuntimeClassWithAbsoluteCanonicalUri", M_U2, 0 }, { "Windows.Foundation.IUriRuntimeClassFactory", M_UF, 0 }, { "Windows.Foundation.IUriEscapeStatics", M_UE, 0 }, { "Windows.Foundation.IStringable", M_SB, 0 },
-    { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
+    { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.System.IMemoryManagerStatics2", M_MM2, 0 }, { "Windows.ApplicationModel.ILimitedAccessFeaturesStatics", M_LAF, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
     { "Windows.Globalization.IApplicationLanguagesStatics", M_AL, 0 }, { "Windows.Globalization.IGeographicRegionFactory", M_GRF, 0 }, { "Windows.Globalization.IGeographicRegionStatics", M_GRS, 0 }, { "Windows.Networking.Connectivity.INetworkInformationStatics", M_NI, 0 }, { "Windows.Networking.Connectivity.IConnectionProfile", M_CP, 0 },
     { "Windows.ApplicationModel.Resources.IResourceLoader", M_RL, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderFactory", M_RLF, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderStatics2", M_RLS, 0 }, { NULL, NULL, 0 } };
 const WC wrt_c_sys[] = { { "Windows.ApplicationModel.Package", pk_init, 0 }, { "Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation", ea_init, 0 }, { "Windows.Globalization.GeographicRegion", gr_init, 0 }, { "Windows.System.LauncherOptions", NULL, 1 }, { "Windows.System.FolderLauncherOptions", NULL, 1 },

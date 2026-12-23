@@ -28,6 +28,8 @@
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
+    /* a read from a pipe that CancelSynchronousIo can end (shimapi367.c; Windows NT 3.x and 9x: rexhost.h has it) */
+    { "ReadFile", FX_NT4 | FX_W2K | FX_XP },
     { "WaitForMultipleObjects", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
@@ -35,12 +37,15 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
+    { "RtlNtStatusToDosError", FX_ALLNT },                    /* a Windows error kept as a status (shimapi11.c) */
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
     /* the masks of Windows 98 and 2000 in a menu item's record (shimapi332.c; Windows 95: REXUNI) */
     { "InsertMenuItemW", FX_NT351 | FX_NT4 }, { "InsertMenuItemA", FX_NT351 | FX_NT4 }, { "SetMenuItemInfoW", FX_NT351 | FX_NT4 },
     { "SetMenuItemInfoA", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoW", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoA", FX_NT351 | FX_NT4 },
+    /* pictures of 24 and 32 bits onto a display of 16 colours (shimapi333.c) */
+    { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
     /* where the pattern of an edit field begins (shimapi331.c) */
-    { "CreatePatternBrush", FX_OLDNT | FX_W2K },
+    { "CreatePatternBrush", FX_OLDNT | FX_W2K | FX_9X },
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
     { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
@@ -69,8 +74,12 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
     /* the performance counter goes back now and then (shimapi197.c) */
     { "QueryPerformanceCounter", FX_OLDNT },
+    /* Windows 8's: an older Windows that has it is Wine, whose one gives the program's hook an address without its base (shimapi421.c) */
+    { "ResolveDelayLoadedAPI", FX_ALLNT }, { "DelayLoadFailureHook", FX_OLDNT },
+    /* callbacks of FlsAlloc before the lock of the loader (shimapi208.c) */
+    { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
-    { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
     { "CryptAcquireContextA", FX_AES }, { "CryptAcquireContextW", FX_AES }, { "CryptContextAddRef", FX_AES }, { "CryptCreateHash", FX_AES }, { "CryptDecrypt", FX_AES },
     { "CryptDeriveKey", FX_AES }, { "CryptDestroyHash", FX_AES }, { "CryptDestroyKey", FX_AES }, { "CryptDuplicateHash", FX_AES }, { "CryptDuplicateKey", FX_AES },
@@ -86,7 +95,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* flags of common controls 6 (shimapi11.c) */
     { "ImageList_Create", FX_9X | FX_NT4 | FX_W2K | FX_XP },
     /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */
-    { "GetDlgItem", FX_9X },
+    { "GetDlgItem", FX_9X | FX_NT3 },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* no MWMO_INPUTAVAILABLE (shimapi217.c) */
@@ -112,7 +121,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a mouse read as raw input: where the cursor may go, where it was put; how often it was hidden (shimapi235.c, shimapi14.c) */
     { "ClipCursor", FX_PRE2K | FX_W2K }, { "GetClipCursor", FX_PRE2K | FX_W2K }, { "SetCursorPos", FX_PRE2K | FX_W2K }, { "ShowCursor", FX_OLDNT | FX_W95 },
     /* a buffer that holds what is written into it (shimapi194.c) */
-    { "CreatePipe", FX_ALLNT }, { "DisconnectNamedPipe", FX_ALLNT }, { "TransactNamedPipe", FX_NT3 }, { "WaitCommEvent", FX_NT3 }, { "LockFileEx", FX_NT3 }, { "GetStartupInfoA", FX_NT3 }, { "GetStartupInfoW", FX_NT3 }, { "GetNamedPipeInfo", FX_ALLNT },
+    { "CreatePipe", FX_ALLNT }, { "DisconnectNamedPipe", FX_ALLNT }, { "TransactNamedPipe", FX_NT3 }, { "CallNamedPipeA", FX_NT3 }, { "CallNamedPipeW", FX_NT3 }, { "WaitCommEvent", FX_NT3 }, { "LockFileEx", FX_NT3 }, { "GetStartupInfoA", FX_NT3 }, { "GetStartupInfoW", FX_NT3 }, { "GetNamedPipeInfo", FX_ALLNT },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* "leave this time alone" (shimapi32.c) */

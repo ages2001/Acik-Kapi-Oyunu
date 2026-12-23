@@ -111,18 +111,18 @@ def clen(b, p):
 
 
 # left out: what a program can do without, or what needs a device or service that is not there
-DROP = """Windows.AI. Windows.Phone. Windows.Perception. Windows.Management. Windows.Embedded. Windows.Services. Windows.Graphics.Holographic. Windows.Graphics.Printing3D. Windows.Graphics.Printing.
+DROP = """Windows.AI. Windows.Phone. Windows.Perception. Windows.Management.Core. Windows.Management.Deployment. Windows.Management.Orchestration. Windows.Management.Setup. Windows.Management.Update. Windows.Management.Workplace. Windows.Embedded. Windows.Services. Windows.Graphics.Holographic. Windows.Graphics.Printing3D. Windows.Graphics.Printing.
 Windows.Graphics.Capture. Windows.ApplicationModel.Calls. Windows.ApplicationModel.Email. Windows.ApplicationModel.Appointments. Windows.ApplicationModel.Contacts. Windows.ApplicationModel.Chat.
 Windows.ApplicationModel.Payments. Windows.ApplicationModel.ConversationalAgent. Windows.ApplicationModel.CommunicationBlocking. Windows.ApplicationModel.Wallet. Windows.ApplicationModel.UserDataAccounts.
-Windows.ApplicationModel.UserDataTasks. Windows.ApplicationModel.UserActivities. Windows.ApplicationModel.VoiceCommands. Windows.ApplicationModel.SocialInfo. Windows.ApplicationModel.Holographic.
-Windows.ApplicationModel.Preview. Windows.ApplicationModel.Store.Preview. Windows.Devices.AllJoyn. Windows.Devices.Adc. Windows.Devices.Bluetooth. Windows.Devices.Custom. Windows.Devices.Gpio. Windows.Devices.I2c. Windows.Devices.Lights.
+Windows.ApplicationModel.UserDataTasks. Windows.ApplicationModel.VoiceCommands. Windows.ApplicationModel.SocialInfo. Windows.ApplicationModel.Holographic.
+Windows.ApplicationModel.Preview. Windows.Devices.AllJoyn. Windows.Devices.Adc. Windows.Devices.Bluetooth. Windows.Devices.Custom. Windows.Devices.Gpio. Windows.Devices.I2c. Windows.Devices.Lights.
 Windows.Devices.Midi. Windows.Devices.Perception. Windows.Devices.PointOfService. Windows.Devices.Printers. Windows.Devices.Pwm. Windows.Devices.Scanners. Windows.Devices.SerialCommunication. Windows.Devices.SmartCards. Windows.Devices.Sms. Windows.Devices.Spi.
 Windows.Devices.Usb. Windows.Devices.WiFi. Windows.Devices.WiFiDirect. Windows.Devices.Display. Windows.Devices.Radios. Windows.Devices.Background. Windows.Devices.Portable. Windows.Devices.HumanInterfaceDevice. Windows.Devices.Geolocation.Geofencing. Windows.Devices.Sensors.Custom.
-Windows.Media.AppBroadcasting. Windows.Media.AppRecording. Windows.Media.Capture. Windows.Media.ContentRestrictions. Windows.Media.DialProtocol. Windows.Media.FaceAnalysis. Windows.Media.Import. Windows.Media.Miracast. Windows.Media.Ocr. Windows.Media.PlayTo.
-Windows.Media.Protection. Windows.Media.Streaming. Windows.Media.Editing. Windows.Media.SpeechRecognition. Windows.Media.SpeechSynthesis. Windows.Networking.NetworkOperators. Windows.Networking.Proximity. Windows.Networking.Vpn. Windows.Networking.XboxLive. Windows.Networking.ServiceDiscovery.
+Windows.Media.AppBroadcasting. Windows.Media.ContentRestrictions. Windows.Media.DialProtocol. Windows.Media.FaceAnalysis. Windows.Media.Import. Windows.Media.Miracast. Windows.Media.Ocr. Windows.Media.PlayTo.
+Windows.Media.Protection. Windows.Media.Streaming. Windows.Media.Editing. Windows.Media.SpeechRecognition. Windows.Networking.NetworkOperators. Windows.Networking.Proximity. Windows.Networking.Vpn. Windows.Networking.XboxLive. Windows.Networking.ServiceDiscovery.
 Windows.Security.Authentication.Identity. Windows.Security.Isolation. Windows.Security.EnterpriseData. Windows.Storage.Provider. Windows.System.Diagnostics.DevicePortal. Windows.System.Diagnostics.TraceReporting. Windows.System.Diagnostics.Telemetry. Windows.System.Implementation. Windows.System.Preview. Windows.System.RemoteSystems. Windows.System.Update.
-Windows.UI.Input.Inking. Windows.UI.Input.Preview. Windows.UI.Input.Spatial. Windows.UI.WebUI. Windows.UI.Xaml.Core.Direct. Windows.UI.UIAutomation. Windows.UI.Composition.Scenes.  Windows.UI.Composition.Diagnostics. Windows.UI.Shell.
-Windows.Web.UI. Windows.Web.AtomPub. Windows.Web.Syndication. Windows.Data.Pdf. Windows.Globalization.PhoneNumberFormatting. Windows.Foundation.Diagnostics. Windows.Security.Credentials.UI. Windows.UI.StartScreen. Windows.UI.Text.Core.""".split()
+ Windows.UI.Input.Preview. Windows.UI.Input.Spatial. Windows.UI.WebUI. Windows.UI.Xaml.Core.Direct. Windows.UI.UIAutomation. Windows.UI.Composition.Scenes.  Windows.UI.Composition.Diagnostics.
+Windows.Web.UI. Windows.Web.AtomPub. Windows.Web.Syndication. Windows.Data.Pdf. Windows.Globalization.PhoneNumberFormatting.""".split()
 
 
 def load(folder):
@@ -281,10 +281,30 @@ class Tab:
         return s + b'\0'
 
 
-def since(e):                                                # the version of the contract a type came with (Windows.Foundation.UniversalApiContract: 1 is Windows 10.0.10240), 0 not said
+PHONE = ('Windows.Phone.PhoneContract', 'Windows.ApplicationModel.Calls.CallsPhoneContract', 'Windows.ApplicationModel.Calls.Background.CallsBackgroundContract')
+
+
+def since(e):                                                # the version of the contract a type came with (Windows.Foundation.UniversalApiContract: 1 is Windows 10.0.10240), 0 not said, 255: only on telephones
     for a, v, s in e['attr']:
-        if a == 'ContractVersionAttribute' and len(v) >= 8: return min(255, U('<I', v, len(v) - 6)[0] >> 16)
+        if a == 'ContractVersionAttribute' and len(v) >= 8:
+            if any(c.encode() in v for c in PHONE): return 255
+            return min(254, U('<I', v, len(v) - 6)[0] >> 16)
     return 0
+
+
+def enums(files, out):
+    """the names of the values of XAML's enumerations: type, WORD number, { name, 4 bytes value } ..."""
+    d = {}
+    for f in files:
+        w = Winmd(f); td = w.t.get(2, []); con = {r[1]: w.b(r[2]) for r in w.t.get(0x0B, [])}
+        for i, r in enumerate(td):
+            ns = w.s(r[2]); n = ns + '.' + w.s(r[1])
+            if not (ns.startswith('Windows.UI.Xaml') or ns == 'Windows.UI.Text') or w.tdor(r[3]) != 'System.Enum': continue
+            a, b = r[4], td[i + 1][4] if i + 1 < len(td) else len(w.t[4]) + 1
+            d[n] = [(w.s(w.t[4][k - 1][1]), con[k << 2][:4]) for k in range(a, b) if (k << 2) in con]
+    b = b'WREN' + struct.pack('<I', len(d))
+    for n in sorted(d): b += n.encode() + b'\0' + struct.pack('<H', len(d[n])) + b''.join(q.encode() + b'\0' + v for q, v in d[n])
+    open(out, 'wb').write(b); print('%s: %d enumerations, %d bytes' % (out, len(d), len(b)))
 
 
 def main():
@@ -302,6 +322,9 @@ def main():
             if g in T: X.see(('gen', g, (el,)))
         for g in (C + 'IMap`2', C + 'IMapView`2', C + 'IObservableMap`2', C + 'MapChangedEventHandler`2', C + 'IKeyValuePair`2'):
             if g in T: X.see(('gen', g, ('string', el))); X.see(('gen', g, ('System.Guid', el))) if el == 'object' else 0
+    for n in sorted(T):                                      # values of XAML's own types in a box: IReference<Visibility>, IReference<Thickness>
+        if n.startswith('Windows.UI.') and T[n]['kind'] in ('enum', 'struct'): X.see(('gen', F + 'IReference`1', (n,)))
+        if n.startswith('Windows.UI.Xaml.') and T[n]['kind'] not in ('enum', 'struct') and n.endswith('EventHandler') and '`' not in n: X.see(('gen', F + 'IReference`1', (n,)))      # UIElement.AddHandler gets its delegate in a box
     names = bytearray(b'\0'); at = {}
     def nm(s):
         if s not in at: at[s] = len(names); names.extend(s.encode() + b'\0')
@@ -363,6 +386,7 @@ def main():
     open(out, 'wb').write(head + body)
     print('%s: %d interfaces (%d generic ones with types), %d methods, %d classes, %d types, %d bytes' % (out, len(L), len(X.gen), nm_, len(cls), len(X.tl), len(head) + len(body)))
     print('  ' + ' '.join('%d:%d' % (n, len(b)) for n, b in parts))
+    enums(sorted(glob.glob(os.path.join(sys.argv[1], '*.winmd'))), os.path.join(os.path.dirname(out), 'wrtenum.bin'))
     return T, X, num
 
 

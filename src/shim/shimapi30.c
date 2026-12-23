@@ -760,7 +760,7 @@ HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl)
         if (s->state == P9_LISTEN) {
             int tries;
             for (tries = 0; tries < 64 && !h; tries++) {
-                wsprintfA(ck, "C%08lX%08lX%04lX", GetCurrentProcessId(), GetTickCount(), (DWORD)(InterlockedIncrement(&ctr) & 0xFFFF));
+                wsprintfA(ck, "C%08lX%08lX%04lX", GetCurrentProcessId(), GetTickCount(), (DWORD)(rexl_add(&ctr, 1) & 0xFFFF));
                 nm30(n, 'E', ck);
                 h = CreateFileMappingA(INVALID_HANDLE_VALUE, sa, PAGE_READWRITE, 0, P9_SIZE, n);
                 if (h && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(h); h = NULL; }
@@ -954,10 +954,12 @@ REXAPI BOOL WINAPI rex_TransactNamedPipe(HANDLE h, LPVOID in, DWORD nin, LPVOID 
     return r;
 }
 HANDLE rexsh_p9_open(LPCSTR name, DWORD acc, LPSECURITY_ATTRIBUTES sa, DWORD fl);
+const char *rexsh_pipename_a(const char *n, char *buf);          /* shimapi194.c */
 REXAPI BOOL WINAPI rex_CallNamedPipeA(LPCSTR name, LPVOID in, DWORD nin, LPVOID out, DWORD nout, LPDWORD got, DWORD tmo)
 {
     char low[P9_NAME]; HANDLE h; DWORD mode = PIPE_READMODE_MESSAGE, e; BOOL r; int again = 0;
-    if (!is9x30() || !pname30(name, low)) return (CallNamedPipeA)(name, in, nin, out, nout, got, tmo);
+    if (!is9x30()) { char pb[MAX_PATH]; return (CallNamedPipeA)(rexsh_pipename_a(name, pb), in, nin, out, nout, got, tmo); }
+    if (!pname30(name, low)) return (CallNamedPipeA)(name, in, nin, out, nout, got, tmo);
     for (;;) {
         h = rexsh_p9_open(name, GENERIC_READ | GENERIC_WRITE, NULL, 0);
         if (h != INVALID_HANDLE_VALUE) break;

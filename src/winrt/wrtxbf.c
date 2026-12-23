@@ -11,8 +11,7 @@
  * The first stream is the page.  Others hold what Windows makes only when it
  * is needed: the values of a dictionary, a Style's setters, templates, visual
  * states.  Dictionaries and styles are made at once (a value that is asked for
- * before its turn is made then); a template is kept and made for each use;
- * visual states are passed over.
+ * before its turn is made then); a template is kept and made for each use.
  */
 #include "wrtxaml.h"
 #define WUX "Windows.UI.Xaml."
@@ -26,10 +25,10 @@ const char *xb_typename(int n) { return names() && (DWORD)n < g_nt ? (const char
 static const char *propname(int n, const char **owner) { const DWORD *p; *owner = ""; if (!names() || (DWORD)n >= g_np) return ""; p = (const DWORD *)(g_nm + 12 + 4 * g_nt) + 2 * n; *owner = xb_typename((int)p[1]); return (const char *)g_nm + p[0]; }
 
 /* ---- a file ----------------------------------------------------------------------------------- */
-typedef struct { const BYTE *b; DWORD n; const DWORD *str; DWORD nstr, nns, nty, npr, nsec, *sat; const DWORD *ns, *ty, *pr, *sec; DWORD base; int own; } XB;        /* sat: where each string begins; base: where the streams begin */
+typedef struct { const BYTE *b; DWORD n; const DWORD *str; DWORD nstr, nns, nty, npr, nsec, *sat; const DWORD *ns, *ty, *pr, *sec, *xns; DWORD nxns; DWORD base; int own; } XB;        /* sat: where each string begins; base: where the streams begin */
 typedef struct PEND { struct PEND *next; void *dict; char key[120]; int sec; DWORD at; int busy; } PEND;     /* a resource that is not made yet */
 typedef struct { void *o; int coll; } FR;
-typedef struct { XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; } RUN;
+typedef struct { XTC c; XB *x; FR s[64]; int d; void *v; void *root; void *conn; WO *names; PEND *pend; int skip; HRESULT hr; const char *cls; int steps; void *into, *page, *conn2, *bc[12]; int nbc; } RUN;
 #define U4(p) (*(const DWORD *)(p))
 #define U2(p) (*(const WORD *)(p))
 static int table(const BYTE *b, DWORD n, DWORD *at, int z, DWORD *cnt, const DWORD **t) { if (*at + 4 > n) return 0; *cnt = U4(b + *at); *at += 4; if (*cnt > 0x100000UL || *cnt * z > n - *at) return 0; *t = (const DWORD *)(b + *at); *at += *cnt * z; return 1; }
@@ -42,7 +41,7 @@ static XB *open_xb(const BYTE *b, DWORD n)
     x->b = b; x->n = n; at = 20 + 6 * 8 + 64; if (at + 4 > n) goto bad;
     x->nstr = U4(b + at); at += 4; if (x->nstr > 0x40000UL || (x->sat = (DWORD *)wrt_alloc((x->nstr + 1) * 4)) == NULL) goto bad;
     for (i = 0; i < x->nstr; i++) { if (at + 4 > n) goto bad; k = U4(b + at); if (k > n / 2 || at + 4 + k * 2 + 2 > n) goto bad; x->sat[i] = at; at += 4 + k * 2 + 2; }
-    if (!table(b, n, &at, 8, &c, &t) || !table(b, n, &at, 8, &x->nns, &x->ns) || !table(b, n, &at, 12, &x->nty, &x->ty) || !table(b, n, &at, 12, &x->npr, &x->pr) || !table(b, n, &at, 4, &c, &t) || !table(b, n, &at, 8, &x->nsec, &x->sec)) goto bad;
+    if (!table(b, n, &at, 8, &c, &t) || !table(b, n, &at, 8, &x->nns, &x->ns) || !table(b, n, &at, 12, &x->nty, &x->ty) || !table(b, n, &at, 12, &x->npr, &x->pr) || !table(b, n, &at, 4, &x->nxns, &x->xns) || !table(b, n, &at, 8, &x->nsec, &x->sec)) goto bad;
     x->base = at; if (!x->nsec) goto bad;
     for (i = 0; i < x->nsec; i++) if (x->sec[2 * i] > x->sec[2 * i + 1] || x->base + x->sec[2 * i + 1] > n) goto bad;
     return x;
@@ -53,12 +52,20 @@ static void keep_xb(XB *x)                                   /* a template needs
 { BYTE *c; DWORD off; if (x->own || (c = (BYTE *)wrt_alloc(x->n)) == NULL) return; memcpy(c, x->b, x->n); off = (DWORD)(c - x->b); x->ns = (const DWORD *)((DWORD)x->ns + off); x->ty = (const DWORD *)((DWORD)x->ty + off); x->pr = (const DWORD *)((DWORD)x->pr + off); x->sec = (const DWORD *)((DWORD)x->sec + off); x->b = c; x->own = 1; }
 static HS str(XB *x, DWORD i) { return i < x->nstr ? hs_new((const WCHAR *)(x->b + x->sat[i] + 4), (int)U4(x->b + x->sat[i])) : NULL; }
 static void stra(XB *x, DWORD i, char *b, int cb) { HS h = str(x, i); hs_to_a(h, b, cb); hs_del(h); }
-static void tyname(XB *x, DWORD id, char *b)                 /* the full name (260) */
+static void tyname1(XB *x, DWORD id, char *b);
+static void tyname(XB *x, DWORD id, char *b)                 /* the full name (260); a page can have a class of XAML's under the name of its assembly only (Windows.UI.Xaml.Pivot) */
+{ const char *f, *p, *q; tyname1(x, id, b); if (!strncmp(b, WUX, 16) && !wm_class(b)) { for (p = q = b; *p; p++) if (*p == '.') q = p + 1; if ((f = xa_full(q)) != NULL) lstrcpyA(b, f); } }
+static void tyname1(XB *x, DWORD id, char *b)
 {
     const DWORD *t; char n[128]; b[0] = 0;
     if (id & 0x8000) { wrt_ncpy(b, xb_typename((int)(id & 0x7FFF)), 260); return; }
     if (id >= x->nty) return;
-    t = x->ty + 3 * id; stra(x, t[2], n, sizeof n); if (!(t[0] & 2) && t[1] < x->nns) { stra(x, x->ns[2 * t[1] + 1], b, 130); if (b[0]) lstrcatA(b, "."); } lstrcatA(b, n);
+    t = x->ty + 3 * id; stra(x, t[2], n, sizeof n);
+    if ((t[0] & 2) && t[1] < x->nxns) {                       /* a type the compiler did not know (from a newer Windows, or a library): the namespace is the page's ("using:...") */
+        char q[200], *p; const char *f; stra(x, x->xns[t[1]], q, sizeof q); if ((p = strchr(q, '?')) != NULL) *p = 0;
+        if (!strncmp(q, "using:", 6)) { wsprintfA(b, "%.120s.%.120s", q + 6, n); return; } if ((f = xa_full(n)) != NULL) { wrt_ncpy(b, f, 260); return; }
+    }
+    if (!(t[0] & 2) && t[1] < x->nns) { stra(x, x->ns[2 * t[1] + 1], b, 130); if (b[0]) lstrcatA(b, "."); } lstrcatA(b, n);
 }
 static void prname(XB *x, DWORD id, char *n, char *owner)
 {
@@ -98,26 +105,37 @@ static void value(RUN *r, void *o) { if (r->v) RELEASE(r->v); r->v = o; }       
 static void *top(RUN *r) { return r->d > 0 ? r->s[r->d - 1].o : NULL; }
 static void push(RUN *r, void *o) { if (r->d >= 64) { r->hr = PARSE; if (o) RELEASE(o); return; } r->s[r->d].o = o; r->s[r->d++].coll = 0; }
 static void pop(RUN *r) { if (r->d <= 0) { r->hr = PARSE; return; } value(r, r->s[--r->d].o); }
+static XE *near_(RUN *r) { int i; XE *e; for (i = r->d - 1; i >= 0; i--) if ((e = xe_from(r->s[i].o)) != NULL) return e; return r->root ? xe_from(r->root) : r->c.tp ? xe_of(r->c.tp) : NULL; }         /* the element an object belongs to */
 static void set(RUN *r, void *o, DWORD prop, const XV *v)
 {
     char n[128], own[260]; HRESULT hr; WO *b; if (!o) { return; }
     prname(r->x, prop, n, own);
+    if (v->k == XK_OBJ && v->v.u && (b = wo_inner(v->v.u)) != NULL && b->outer && wo_is(b, WUX "Markup.MarkupExtension")) {      /* a markup extension of the program's own: asked for the value */
+        void *p = NULL, *r2 = NULL; XV x; hr = QI(v->v.u, wrt_iid(WUX "Markup.IMarkupExtensionOverrides"), &p); if (FAILED(hr) || !p) return; hr = ((HRESULT (WINAPI *)(void *, void **))VT(p)[6])(p, &r2); RELEASE(p); if (FAILED(hr)) { wrt_log("a markup extension answers %08lX", hr); return; }
+        x.k = r2 ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)r2; set(r, o, prop, &x); if (r2) RELEASE(r2); return;
+    }
     if (v->k == XK_OBJ && v->v.u && (b = wo_of(v->v.u)) != NULL && b->c) {
         const char *c = NM(b->c->name);
-        if (!strcmp(c, WUX "Data.Binding")) { xa_bind(o, own[0] ? own : NULL, n, b); return; }
+        if (!strcmp(c, WUX "Data.Binding") && wrt_prop(b, "*tb")) { char p[120]; hs_to_a(wrt_get_s(b, "*tbp"), p, sizeof p); xt_tbind(near_(r), o, own[0] ? own : NULL, n, p, r->c.tp); return; }
+        if (!strcmp(c, WUX "Data.Binding") && strcmp(own, WUX "Setter")) { xt_bind(near_(r), o, own[0] ? own : NULL, n, b, r->c.tp); return; }              /* (a style's setter keeps the binding itself) */
         if (!strcmp(c, WUX "Data.RelativeSource") && strcmp(n, "RelativeSource")) return;
     }
+    if (v->k == XK_STR && !strcmp(n, "Property") && (b = wo_of(o)) != NULL && wrt_prop(b, "*tb")) { wrt_put_s(b, "*tbp", v->v.s); return; }        /* a property of the program's own: only its name is in the page */
     hr = xa_set(o, own[0] ? own : NULL, n, v);
     if (FAILED(hr)) { char m[300]; WO *w = wo_inner(o); wsprintfA(m, "%.120s of %.120s: %08lX", n, w && w->c ? NM(w->c->name) : "(the program's own class)", hr); wrt_once("a page sets what is not there:", m); }
 }
 static void *lookup(RUN *r, const char *key)                 /* {StaticResource key}; a reference */
 {
     int i; void *p = NULL; PEND *q; WO *o;
-    for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key);
+    for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL && (p = xa_look(o, key)) == NULL)
+        for (q = r->pend; q && !p; q = q->next) if (!q->busy && q->dict == r->s[i].o && !strcmp(q->key, key)) { extern void xb_pending(void *run, void *pend); xb_pending(r, q); if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key); break; }          /* the nearest dictionary first, also with what it has not made yet */
     if (p) return p;
     for (q = r->pend; q; q = q->next) if (!q->busy && !strcmp(q->key, key)) { extern void xb_pending(void *run, void *pend); xb_pending(r, q); for (i = r->d - 1; i >= 0 && !p; i--) if ((o = wo_inner(r->s[i].o)) != NULL) p = xa_look(o, key); if (!p && (o = wo_inner(q->dict)) != NULL) p = xa_look(o, key); if (p) return p; }
-    return xa_resource(NULL, key);
+    if (r->page && (o = wo_inner(r->page)) != NULL && (p = xa_look(o, key)) != NULL) return p;          /* a template: what its page has, also before it is in the tree */
+    return xa_resource(r->c.scope, key);
 }
+static void *newobj(const char *n)                           /* an element that is made later has something in its place that is not seen */
+{ WO *q; void *u = NULL; if (strcmp(n, "DeferredElement") && strcmp(n, WUX "DeferredElement")) return xa_make(n); if ((q = wo_new(WUX "Controls.Canvas")) != NULL) { wrt_put_i(q, "*defer", 1); wrt_put_i(q, "Visibility", 1); wo_out(q, &u); } return u; }
 static void literal(RUN *r, DWORD type, const XV *v)         /* <x:Double>5</x:Double>, <Color>Red</Color> */
 {
     char n[260]; WT w; DWORD q[9]; int k; void *o = NULL; const MIF *i;
@@ -127,6 +145,7 @@ static void literal(RUN *r, DWORD type, const XV *v)         /* <x:Double>5</x:D
     if (!w.code) for (k = 0; k < wm_nty; k++) if (!strcmp(NM(wm_ty[k].name), n)) { w.type = (WORD)k; w.code = wm_ty[k].kind == 2 ? 'e' : wm_ty[k].kind == 3 ? 'v' : 'o'; w.size = 4; if (w.code == 'v' && (i = wm_gen("Windows.Foundation.IReference`1", n)) != NULL) w.size = wm_argtype(i, 0).size; break; }
     if (w.code == 'o' && !strcmp(n, WUX "Media.SolidColorBrush")) for (k = 0; k < wm_nty; k++) if (!strcmp(NM(wm_ty[k].name), WUX "Media.Brush")) w.type = (WORD)k;
     if (w.code && SUCCEEDED(xa_convert(v, &w, q))) { xa_box(&w, q, &o); xa_leave(&w, q); }
+    if (!o && !w.code && v->k == XK_STR) o = xa_from(n, v->v.s);
     if (!o && (o = xa_make(n)) != NULL && v->k == XK_STR) { XV t = *v; xa_set(o, NULL, "Text", &t); }
     if (!o) { wrt_once("a page has a value of a type that is not there:", n); }
     push(r, o);
@@ -203,28 +222,41 @@ static void runtime_data(RUN *r, CUR *c)
     case 2: case 8: style(r, c, sec, 0); return;
     case 11: style(r, c, sec, 1); return;
     case 7: dictionary(r, c, sec, 0); return; case 371: dictionary(r, c, sec, 1); return; case 10: dictionary(r, c, sec, 3); return;
-    case 1: case 3: case 4: case 5: case 420: states(c); if (!r->skip) wrt_once("a page has visual states:", "they are passed over"); return;
-    case 6: case 9: case 745: case 746: { char b[120]; XV v; stra(r->x, r2(c), b, sizeof b); if (t != 746 && t != 745) { n = r7(c); for (i = 0; i < n && !c->bad; i++) { r2(c); constant(r->x, c, &v); vfree(&v); } } if (t == 9) r7(c); if (!r->skip) wrt_once("an element that is to be made later (x:Load) is not made:", b); return; }
+    case 1: case 3: case 4: case 5: case 420: states(c); if (!r->skip && !c->bad) { int d = r->d; r->into = d > 1 ? r->s[d - 2].o : top(r); run(r, sec, 0, 0); r->into = NULL; while (r->d > d) { void *o = r->s[--r->d].o; if (o) RELEASE(o); } } return;          /* (they stand once more in that part, as ordinary steps) */
+    case 6: case 9: case 745: case 746: { char b[120]; XV v; stra(r->x, r2(c), b, sizeof b); if (t != 746 && t != 745) { n = r7(c); for (i = 0; i < n && !c->bad; i++) { r2(c); constant(r->x, c, &v); vfree(&v); } } if (t == 9) r7(c); if (!r->skip) { WO *q = r->d > 0 ? wo_of(top(r)) : NULL; if (q && wrt_prop(q, "*defer")) { HS h = hs_a(b); keep_xb(r->x); wrt_put_s(q, "*dname", h); hs_del(h); wrt_put_i(q, "*dxb", (int)r->x); wrt_put_i(q, "*dsec", sec); wrt_put_i(q, "*page", (int)(r->root ? r->root : r->page)); wrt_put_i(q, "*dtp", (int)r->c.tp); } else wrt_once("an element that is to be made later (x:Load) is not made:", b); } return; }
     default: wrt_log("a compiled page has data of kind %d", t); c->bad = 1;
     }
 }
-static void uid(RUN *r, HS id)                               /* x:Uid: "Name.Text", "Name.Content" ... in the resources */
+static void uid(RUN *r, HS id)                               /* x:Uid: "Name.Text", "Name.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" ... in the resources */
 {
-    static const char *const P[] = { "Text", "Content", "Header", "PlaceholderText", "Title", "Label", "Description", "OnContent", "OffContent", "PrimaryButtonText", "SecondaryButtonText", "CloseButtonText", "Width", "Height" }; char b[200], k[300]; int i; HS t; XV v;
-    hs_to_a(id, b, sizeof b); for (i = 0; i < (int)(sizeof P / sizeof P[0]); i++) { if (b[0] == '/') wsprintfA(k, "ms-resource:%s/%s", b, P[i]); else wsprintfA(k, "%s/%s", b, P[i]); if ((t = wrt_resource_quiet(k)) == NULL) continue; v.k = XK_STR; v.v.s = t; xa_set(top(r), NULL, P[i], &v); hs_del(t); }
+    char b[200], k[460], q[220], own[200]; const char *ow; char *p, *d; int pack = 0, n = 0; DWORD at = 0; HS t; XV v; HRESULT hr;
+    hs_to_a(id, k, sizeof k); wrt_ncpy(q, k, sizeof q); if (k[0] == '/') wsprintfA(k, "ms-resource:%.180s", q); wrt_ncpy(b, k, sizeof b);
+    while (wrt_resource_under(b, &pack, &at, q, sizeof q) && n++ < 100) {
+        wsprintfA(k, "%.190s/%.215s", b, q); if ((t = wrt_resource_quiet(k)) == NULL) continue;
+        ow = NULL; p = q; if (*p == '[' && (d = strchr(p, ']')) != NULL) { *d++ = 0; if (!strncmp(p, "[using:", 7) && (p = strchr(d, '/')) != NULL) { *p++ = 0; wsprintfA(own, "%.90s.%.90s", q + 7, d); ow = own; } else p = d; }
+        else if ((d = strrchr(p, '/')) != NULL) { *d = 0; ow = xa_full(p); p = d + 1; }
+        v.k = XK_STR; v.v.s = t; hr = xa_set(top(r), ow, p, &v); hs_del(t); if (FAILED(hr) && wrt_tracing) { char m[300]; wsprintfA(m, "%.200s: %08lX", k, hr); wrt_once("resources of an element that it does not take:", m); }
+    }
 }
 static int condition(XB *x, DWORD type, DWORD arg)            /* contract7Present:... : 1 it is so here */
 {
     char t[260], a[200], *p; int no; tyname(x, type, t); stra(x, arg, a, sizeof a); no = strstr(t, "Not") != NULL; p = strchr(a, ',');
-    if (strstr(t, "ContractPresent")) { int v = 0; if (p) for (p++; *p; p++) if (*p >= '0' && *p <= '9') v = v * 10 + *p - '0'; else if (*p == ',') break; return (strstr(a, "UniversalApiContract") && v <= wrt_contract()) != no; }
-    if (strstr(t, "TypePresent")) return (wm_class(a) != NULL) != no;
+    if (strstr(t, "ContractPresent") || strstr(t, "ContractNotPresent")) { int v = 0; if (p) for (p++; *p; p++) if (*p >= '0' && *p <= '9') v = v * 10 + *p - '0'; else if (*p == ',') break; return (strstr(a, "UniversalApiContract") && v <= wrt_contract()) != no; }
+    if (strstr(t, "TypePresent") || strstr(t, "TypeNotPresent")) { const MCL *k = wm_class(a); return (k != NULL && (k->flags >> 8) <= wrt_contract()) != no; }
     wrt_once("a condition in a page that is not known (taken as not so):", t); return 0;
 }
 static void name(RUN *r, HS n)
 {
     void *o = top(r); WO *w; XV v; char b[120]; if (!o || !n) return;
     v.k = XK_STR; v.v.s = n; if ((w = wo_inner(o)) != NULL && xe_of(w)) xa_set(o, NULL, "Name", &v); else if (w) wrt_put_s(w, "Name", n);
-    hs_to_a(n, b, sizeof b); if (o != r->root && r->names) { void *q = w && w->outer ? NULL : o; if (q) wmap_put(r->names, &n, &q); }
+    hs_to_a(n, b, sizeof b); if (o != r->root && r->names) wmap_put(r->names, &n, &o); if (o == r->root && w) wrt_put_s(w, "*rname", n);
+}
+static void joined(RUN *r, int id, void *o)               /* the page hears of an element with events or {x:Bind}; its bindings (GetBindingConnector) hear of all that follow */
+{
+    HRESULT hr = S_OK; void *b = NULL; int i;
+    if (r->conn) hr = ((HRESULT (WINAPI *)(void *, int, void *))VT(r->conn)[6])(r->conn, id, o); if (FAILED(hr)) wrt_log("IComponentConnector.Connect(%d): %08lX", id, hr);
+    if (r->conn2) { hr = ((HRESULT (WINAPI *)(void *, int, void *, void **))VT(r->conn2)[6])(r->conn2, id, o, &b); if (FAILED(hr)) wrt_log("IComponentConnector2.GetBindingConnector(%d): %08lX", id, hr); else if (b) { if (r->nbc < 12) r->bc[r->nbc++] = b; else RELEASE(b); } }
+    for (i = 0; i < r->nbc; i++) { hr = ((HRESULT (WINAPI *)(void *, int, void *))VT(r->bc[i])[6])(r->bc[i], id, o); if (FAILED(hr)) wrt_log("bindings of a page: Connect(%d): %08lX", id, hr); }
 }
 static void run(RUN *r, int sec, DWORD at, int how)
 {
@@ -234,7 +266,7 @@ static void run(RUN *r, int sec, DWORD at, int how)
     while (c.p < c.e && !c.bad && SUCCEEDED(r->hr)) {
         const BYTE *was = c.p; k = r1(&c); w.k = XK_OBJ;
         switch (k) {
-        case 1: if (!r->skip) push(r, NULL); break;
+        case 1: if (!r->skip) { if (r->into) { ADDREF(r->into); push(r, r->into); r->into = NULL; } else push(r, NULL); } break;
         case 2: if (!r->skip) pop(r); break;
         case 3: case 18: r2(&c); hs_del(rs(&c)); if (k == 18 && !r->skip) push(r, NULL); break;
         case 4: constant(x, &c, &v); if (!r->skip) { WT t; DWORD q[9]; int i; memset(&t, 0, sizeof t); t.code = 'o'; t.size = 4; for (i = 0; i < wm_nty; i++) if (!strcmp(NM(wm_ty[i].name), "Object")) t.type = (WORD)i; if (SUCCEEDED(xa_convert(&v, &t, q))) value(r, *(void **)q); } vfree(&v); break;
@@ -243,21 +275,21 @@ static void run(RUN *r, int sec, DWORD at, int how)
         case 9: if (!r->skip && r->v) { WO *q = wo_inner(r->v); struct { HS name; int kind; } y; if (q && wrt_get(q, "TargetType", &y, 8)) { hs_to_a(y.name, own, 200); wsprintfA(n, "*style:%.200s", own); put_key(top(r), n, r->v); } } break;
         case 10: constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); put_key(top(r), n, r->v); } vfree(&v); break;
         case 11: hs_del(rs(&c)); break;                      /* x:Class: the object is there already */
-        case 12: constant(x, &c, &v); if (!r->skip && r->conn && top(r)) { HRESULT hr = ((HRESULT (WINAPI *)(void *, int, void *))VT(r->conn)[6])(r->conn, v.v.i, top(r)); if (FAILED(hr)) wrt_log("IComponentConnector.Connect(%d): %08lX", v.v.i, hr); } break;
+        case 12: constant(x, &c, &v); if (!r->skip && top(r)) joined(r, v.v.i, top(r)); break;
         case 13: constant(x, &c, &v); if (!r->skip && v.k == XK_STR) name(r, v.v.s); vfree(&v); break;
         case 14: constant(x, &c, &v); if (!r->skip && v.k == XK_STR && top(r)) uid(r, v.v.s); vfree(&v); break;
         case 15: runtime_data(r, &c); break;
-        case 17: { int s2; DWORD a, b; WO *t = wo_inner(top(r)); id = r2(&c); s2 = (int)r7(&c); a = r7(&c); b = r7(&c); for (a += b; a && !c.bad; a--) r2(&c); if (!r->skip && t && s2 >= 0 && (DWORD)s2 < x->nsec) { keep_xb(x); wrt_put_i(t, "*xb", (int)x); wrt_put_i(t, "*sec", s2); } break; }
+        case 17: { int s2; DWORD a, b; WO *t = wo_inner(top(r)); id = r2(&c); s2 = (int)r7(&c); a = r7(&c); b = r7(&c); for (a += b; a && !c.bad; a--) r2(&c); if (!r->skip && t && s2 >= 0 && (DWORD)s2 < x->nsec) { keep_xb(x); wrt_put_i(t, "*xb", (int)x); wrt_put_i(t, "*sec", s2); wrt_put_i(t, "*page", (int)(r->root ? r->root : r->page)); } break; }
         case 19: id = r2(&c); if (r->skip) break; prname(x, id, n, own); p = NULL; if (top(r) && (FAILED(xa_get(top(r), own[0] ? own : NULL, n, &p)) || !p)) { char m[300]; wsprintfA(m, "%.120s (%.120s)", n, own); wrt_once("a page fills what is not there:", m); } push(r, p); break;
-        case 20: tyname(x, r2(&c), n); if (!r->skip) push(r, xa_make(n)); break;
+        case 20: tyname(x, r2(&c), n); if (r->skip) break; if (!strcmp(n, WUX "TemplateBinding") || !strcmp(n, "TemplateBinding")) { WO *q = wo_new(WUX "Data.Binding"); void *u = NULL; if (q) { wrt_put_i(q, "*tb", 1); wo_out(q, &u); } push(r, u); break; } if (!strcmp(n, "NullExtension") || !strcmp(n, "x:Null") || !strcmp(n, WUX "NullExtension")) { push(r, NULL); break; } push(r, newobj(n)); break;            /* (<TemplateBinding Property="X"/>: written out, no class of the metadata) */
         case 21: case 22: id = r2(&c); constant(x, &c, &v); if (!r->skip) literal(r, id, &v); vfree(&v); break;
-        case 23: tyname(x, r2(&c), n); if (r->skip || r->d <= 0) break; if (!r->s[r->d - 1].o) { if (r->root && !r->cls) { r->cls = "x"; ADDREF(r->root); r->s[r->d - 1].o = r->root; } else r->s[r->d - 1].o = xa_make(n); } break;
+        case 23: tyname(x, r2(&c), n); if (r->skip || r->d <= 0) break; if (!r->s[r->d - 1].o) { if (r->root && !r->cls) { r->cls = "x"; ADDREF(r->root); r->s[r->d - 1].o = r->root; } else r->s[r->d - 1].o = newobj(n); } break;
         case 24: case 25: id = r2(&c); constant(x, &c, &v); if (!r->skip && r->d > 0) { literal(r, id, &v); if (r->d > 1) { r->d--; if (r->s[r->d - 1].o) RELEASE(r->s[r->d - 1].o); r->s[r->d - 1].o = r->s[r->d].o; } } vfree(&v); break;
         case 26: case 27: id = r2(&c); constant(x, &c, &v); if (!r->skip) set(r, top(r), id, &v); vfree(&v); break;
-        case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
+        case 28: id = r2(&c); id2 = r2(&c); if (r->skip) break; prname(x, id2, n, own); { WO *b = top(r) ? wo_of(top(r)) : NULL; if (b && wrt_prop(b, "*tb")) { HS h; if (own[0] && r->c.tp && wm_class(own) && !wo_is(r->c.tp, own)) { char q[300]; wsprintfA(q, "(%.120s.%.120s)", own, n); h = hs_a(q); } else h = hs_a(n); wrt_put_s(b, "*tbp", h); hs_del(h); break; } } { WO *q = xa_prop(own, n); if (q) { w.v.u = (IUnknown *)wo_def(q); set(r, top(r), id, &w); } } break;
         case 29: id = r2(&c); tyname(x, r2(&c), n); if (r->skip) break; w.k = XK_STR; w.v.s = hs_a(n); set(r, top(r), id, &w); hs_del(w.v.s); break;
         case 30: case 36: id = r2(&c); constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); if ((w.v.u = (IUnknown *)lookup(r, n)) != NULL) { set(r, top(r), id, &w); RELEASE(w.v.u); } } vfree(&v); break;
-        case 31: r2(&c); r2(&c); if (!r->skip) wrt_once("not done:", "TemplateBinding"); break;
+        case 31: id = r2(&c); id2 = r2(&c); if (r->skip || !top(r)) break; { char n2[128], own2[260]; prname(x, id, n, own); prname(x, id2, n2, own2); if (own2[0] && r->c.tp && wm_class(own2) && !wo_is(r->c.tp, own2)) { char q[128]; wsprintfA(q, "(%.70s.%.50s)", own2, n2); lstrcpyA(n2, q); } xt_tbind(near_(r), top(r), own[0] ? own : NULL, n, n2, r->c.tp); } break;
         case 33: case 40: if (r->skip) break; if (k == 40 || r->d > 0) { void *t = top(r); WO *q = wo_inner(t); if (q && q->c && !strcmp(NM(q->c->name), WUX "Markup.StaticResource")) { } pop(r); } if (how == 1 && r->d == d0) return; if (r->d < d0) return; break;
         case 34: case 35: constant(x, &c, &v); if (!r->skip && v.k == XK_STR) { hs_to_a(v.v.s, n, sizeof n); push(r, lookup(r, n)); pop(r); } vfree(&v); if (how == 1 && r->d == d0) return; break;
         case 38: id = r2(&c); id2 = r2(&c); if (r->skip) r->skip++; else if (!condition(x, id, id2)) r->skip = 1; break;
@@ -269,17 +301,20 @@ static void run(RUN *r, int sec, DWORD at, int how)
     }
     if (c.bad) { wrt_log("a compiled page is damaged (part %d)", sec); r->hr = PARSE; }
 }
-static HRESULT go(XB *x, int sec, void *root, void **out)
+static WO *g_into;                                           /* names go into this map instead of a new one (an element made later) */
+static HRESULT go(XB *x, int sec, void *root, const XTC *tc, void *page, WO **names, void **out)
 {
-    RUN r; WO *w; memset(&r, 0, sizeof r); r.x = x; r.root = root;
-    r.names = wmap_new("String", "Object", 0);
-    if (root) { QI(root, wrt_iid(WUX "Markup.IComponentConnector"), &r.conn); if ((w = wo_inner(root)) != NULL && r.names) wrt_put_o(w, "*names", wo_def(r.names)); }
+    RUN r; WO *w; memset(&r, 0, sizeof r); r.x = x; r.root = root; if (tc) r.c = *tc; r.page = page;
+    if (g_into) { r.names = g_into; wo_ref(g_into); g_into = NULL; } else r.names = wmap_new("String", "Object", 0);
+    if (!root && page && (w = wo_inner(page)) != NULL && (w = wo_of(wrt_get_o(w, "*bcs"))) != NULL) { DWORD i; for (i = 0; i < wv_n(w) && r.nbc < 12; i++) if ((r.bc[r.nbc] = wv_at(w, i)) != NULL) { ADDREF(r.bc[r.nbc]); r.nbc++; } }          /* (the page's bindings hear of what is made later too) */
+    if (root || page) { QI(root ? root : page, wrt_iid(WUX "Markup.IComponentConnector"), &r.conn); QI(root ? root : page, wrt_iid(WUX "Markup.IComponentConnector2"), &r.conn2); }
+    if (root) { if ((w = wo_inner(root)) != NULL && r.names) wrt_put_o(w, "*names", wo_def(r.names)); }
     run(&r, sec, 0, 0);
     while (r.d > 0) pop(&r);
     while (r.pend) { PEND *p = r.pend; r.pend = p->next; wrt_free(p); }
     if (!root && r.v && r.names && (w = wo_inner(r.v)) != NULL && !wrt_prop(w, "*names")) wrt_put_o(w, "*names", wo_def(r.names));
     if (out) { *out = r.v; r.v = NULL; } value(&r, NULL);
-    wo_rel(r.names); if (r.conn) RELEASE(r.conn);
+    if (names) *names = r.names; else wo_rel(r.names); if (r.conn) RELEASE(r.conn); if (r.conn2) RELEASE(r.conn2); if (root && r.nbc && (w = wo_inner(root)) != NULL) { WO *l = wv_new("Object"); int i; for (i = 0; l && i < r.nbc; i++) wv_add(l, &r.bc[i]); wrt_put_own(w, "*bcs", l); } while (r.nbc > 0) { r.nbc--; RELEASE(r.bc[r.nbc]); }
     return r.hr;
 }
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out)
@@ -287,7 +322,29 @@ HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out)
     XB *x; HRESULT hr; if (out) *out = NULL;
     if (!names() || (x = open_xb(b, n)) == NULL) { wrt_log("this is no compiled page (%lu bytes)", n); return PARSE; }
     if (wrt_tracing) wrt_log("a compiled page: %lu bytes, %lu parts", n, x->nsec);
-    hr = go(x, 0, root, out); close_xb(x);
+    hr = go(x, 0, root, NULL, NULL, NULL, out); close_xb(x);
     return hr;
 }
-HRESULT xb_template(WO *t, void **out) { XB *x = (XB *)wrt_get_i(t, "*xb", 0); *out = NULL; return x ? go(x, wrt_get_i(t, "*sec", 0), NULL, out) : E_FAIL; }
+HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out)
+{
+    XB *x = (XB *)wrt_get_i(t, "*xb", 0); if (names) *names = NULL; *out = NULL; if (!x && wrt_prop(t, "*xt")) return xr_template(t, c, names, out);
+    return x ? go(x, wrt_get_i(t, "*sec", 0), NULL, c, (void *)wrt_get_i(t, "*page", 0), names, out) : E_FAIL;
+}
+
+/* x:Load, x:DeferLoadStrategy: an empty Canvas stands where the element will be, until somebody asks for its name */
+static XE *waits(XE *e, HS n, XE **own)                     /* own: in whom it is (what is in a closed Popup is not hung in the tree) */
+{
+    static const char *const K[] = { "Child", "Content", "Pane" }; XE *k, *r; HS q; int i; if (wrt_prop(e->o, "*defer") && (q = wrt_get_s(e->o, "*dname")) != NULL && hs_same(q, n)) return e;
+    for (k = e->kid; k; k = k->next) { if (!*own || (*own)->kid != k) *own = e; if ((r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } }
+    for (i = 0; i < 3; i++) if ((k = xe_from(wrt_get_o(e->o, K[i]))) != NULL && !k->up && k != e && (r = waits(k, n, own)) != NULL) { if (r == k) *own = e; return r; } return NULL;
+}
+WO *xb_deferred(XE *from, HS name)                           /* made and put in its place; no reference; NULL: there is none of that name below */
+{
+    XE *up = NULL, *p = from && name ? waits(from, name, &up) : NULL, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p || (p->up ? (up = p->up) : up) == NULL) return NULL;
+    o = p->o; wo_ref(o); tp = (WO *)wrt_get_i(o, "*dtp", 0); c.tp = tp; c.scope = up->o; if (tp) m = wo_of(wrt_get_o(tp, "*tnames")); for (q = up; q && !m; q = q->up) m = wo_of(wrt_get_o(q->o, "*names")); g_into = m; wrt_put_s(o, "*dname", NULL);
+    hr = go((XB *)wrt_get_i(o, "*dxb", 0), wrt_get_i(o, "*dsec", 0), NULL, &c, (void *)wrt_get_i(o, "*page", 0), NULL, &u); g_into = NULL;
+    if (FAILED(hr) || !u) { wrt_log("an element that was to be made later cannot be made: %08lX", hr); wo_rel(o); return NULL; }
+    r = wo_inner(u); if ((v = wo_of(wrt_get_o(up->o, "Children"))) != NULL && wv_of(v)) for (i = 0; i < wv_n(v); i++) if (wo_inner(wv_at(v, i)) == o) { void **b = (void **)wv_of(v)->b + i; void *old = *b; p->up = NULL; *b = xe_from(u) ? xe_me(xe_from(u)) : u; ADDREF(*b); RELEASE(old); break; }
+    for (i = 0; i < 3; i++) if (wo_inner(wrt_get_o(up->o, K[i])) == o) { p->up = NULL; x.k = XK_OBJ; x.v.u = (IUnknown *)u; xa_set(xe_me(up), NULL, K[i], &x); }
+    xe_kids(up); xe_dirty(up); if (tp && (q = xe_of(tp)) != NULL && xe_from(u)) xt_presenters(xe_from(u), tp); RELEASE(u); wo_rel(o); return r;
+}
