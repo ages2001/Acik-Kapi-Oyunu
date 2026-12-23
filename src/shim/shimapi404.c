@@ -71,12 +71,19 @@ static WCHAR *text404(HWND h, int *n)
     }
     *n = k; return t;
 }
+/* (GetTabbedTextExtent of NT 3.1 leaves a tab at the end out: counted here,
+ * with the tab stops an edit field has, every 8 average characters) */
 static int wide404(HDC dc, const WCHAR *t, int n)
 {
-    SIZE z;
-    if (n <= 0) return 0;
-    for (z.cx = 0; z.cx < n; z.cx++) if (t[z.cx] == '\t') return (int)LOWORD(GetTabbedTextExtentW(dc, (LPWSTR)t, n, 0, NULL));
-    return GetTextExtentPointW(dc, t, n, &z) ? (int)z.cx : 0;
+    SIZE z; TEXTMETRICA tm; int i, a, x = 0, tab = 0;
+    for (i = a = 0; i <= n; i++) {
+        if (i < n && t[i] != '\t') continue;
+        if (i > a && GetTextExtentPointW(dc, t + a, i - a, &z)) x += (int)z.cx;
+        if (i == n) break;
+        if (!tab) { GetTextMetricsA(dc, &tm); tab = 8 * (int)tm.tmAveCharWidth; if (tab <= 0) tab = 64; }
+        x = (x / tab + 1) * tab; a = i + 1;
+    }
+    return x;
 }
 typedef struct { HDC dc; HFONT was; RECT r; int ht, multi, first, nt, scroll; WCHAR *t; } E404;
 static int open404(HWND h, E404 *e)
