@@ -1169,6 +1169,8 @@ static const char *const REX_SHIM_APIS[] = {
     "_time32", "_mktime32", "_mkgmtime32", "_difftime32", "_gmtime32", "_gmtime32_s", "_localtime32", "_localtime32_s", "_putenv_s", "_wputenv_s",
     /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    /* batch 407: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them */
+    "SetWindowsHookExA", "SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

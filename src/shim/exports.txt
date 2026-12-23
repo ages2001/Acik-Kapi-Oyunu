@@ -5570,6 +5570,11 @@ QueryOptionalDelayLoadedAPI              rex_QueryOptionalDelayLoadedAPI
 RoGetParameterizedTypeInstanceIID        rex_RoGetParameterizedTypeInstanceIID
 RoParameterizedTypeExtraGetTypeSignature rex_RoParameterizedTypeExtraGetTypeSignature
 RoFreeParameterizedTypeExtra             rex_RoFreeParameterizedTypeExtra
+# shimapi407.c: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them
+SetWindowsHookExA                        rex_SetWindowsHookExA
+SetWindowsHookExW                        rex_SetWindowsHookExW
+UnhookWindowsHookEx                      rex_UnhookWindowsHookEx
+CallNextHookEx                           rex_CallNextHookEx
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

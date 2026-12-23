@@ -170,8 +170,8 @@ int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
  * given its place afterwards (SWT's Spinner): NT 3.x shows the caret by moving
  * the text out of the field and leaves it there when there is room - the
  * number was not to be seen (SwtT, seen on NT 3.1).  Later systems move it for
- * EM_SCROLLCARET only.  Once, when the field gets its size, the text starts at
- * the left again, unless the caret needs it otherwise. */
+ * EM_SCROLLCARET only.  Each time such a field gets another size, the text
+ * starts at the left again, unless the caret needs it otherwise. */
 typedef LRESULT (CALLBACK *SUB404)(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 BOOL WINAPI rex_SetWindowSubclass(HWND h, SUB404 p, UINT_PTR id, DWORD_PTR data);
 BOOL WINAPI rex_RemoveWindowSubclass(HWND h, SUB404 p, UINT_PTR id);
@@ -181,12 +181,12 @@ static LRESULT CALLBACK grow404(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id,
     LRESULT r = rex_DefSubclassProc(h, m, w, l); RECT c; DWORD s;
     (void)id; (void)data;
     if (m == WM_SIZE && GetClientRect(h, &c) && c.right >= 12) {
-        rex_RemoveWindowSubclass(h, grow404, 404);
         if (SendMessageA(h, EM_GETFIRSTVISIBLELINE, 0, 0) > 0) {
             s = (DWORD)SendMessageA(h, EM_GETSEL, 0, 0);
             SendMessageA(h, EM_SETSEL, 0, 0); SendMessageA(h, EM_SETSEL, LOWORD(s), HIWORD(s)); InvalidateRect(h, NULL, TRUE);
         }
     }
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, grow404, 404);
     return r;
 }
 void rexsh_edit_new(HWND h)                                     /* RexCtlFix (shimapi143.c): NT 3.x, a control was made */
