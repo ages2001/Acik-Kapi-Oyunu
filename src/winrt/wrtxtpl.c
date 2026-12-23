@@ -208,7 +208,7 @@ static WO *part(XE *e, const char *name)                     /* what a state's T
 {
     HS h = hs_a(name); WO *r = e->tpl ? in_map(e->o, "*tnames", h) : NULL; XE *q;
     for (q = e; q && !r; q = q->up) r = in_map(q->o, "*names", h);
-    if (!r) r = called(e, h, 0); if (!r) r = below(e, h); if (!r) r = called(e, h, 1);
+    if (!r) r = called(e, h, 0); if (!r) r = below(e, h); if (!r) r = xb_deferred(e, h); if (!r) r = called(e, h, 1);
     hs_del(h); return r;
 }
 static void keep_sv(WO *grp, XSV *s) { if (!s) return; s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
@@ -304,11 +304,11 @@ static void adapt(XW *w, XE *e)
 void xt_adapt(XW *w) { if (w->root) adapt(w, w->root); }
 
 /* ---- the template of a control ---------------------------------------------------------------------------------------------- */
-static void presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds */
+void xt_presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds */
 {
     XE *k; BD *b; const char *c = xa_key(NULL, "Content");
     if (e->type == ET_PRESENT && wo_is(tp, WUC "ContentControl") && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
-    if (!e->tpl) for (k = e->kid; k; k = k->next) presenters(k, tp);
+    if (!e->tpl) for (k = e->kid; k; k = k->next) xt_presenters(k, tp);
 }
 static void bar_ready(XE *e)                                 /* a CommandBar's buttons go into its two lists */
 {
@@ -322,7 +322,7 @@ void xt_apply(XE *e)
     wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);
-    wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); presenters(k, o);
+    wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
     if (o->outer && (ov = wo_over(o, WUX "IFrameworkElementOverrides")) != NULL) { ((HRESULT (WINAPI *)(void *))VT(ov)[8])(ov); RELEASE(ov); }        /* OnApplyTemplate */
     xt_looks(e, 0); it_ready(e); bar_ready(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }

@@ -842,7 +842,7 @@ static HRESULT WINAPI fe_name(WF *t, HS n, void **out)
 {
     XE *e = xe_of(t->o); WO *s; void **p; if (!out) return E_POINTER; *out = NULL; if (!e || !n) return S_OK;
     for (; e; e = e->up) if ((s = wo_of(wrt_get_o(e->o, "*names"))) != NULL && (p = (void **)wmap_find(s, &n)) != NULL) { WO *k = wo_of(*p); if (!k) { ADDREF(*p); *out = *p; } else if (k->outer) return QI(k->outer, wrt_iid(WUX "IDependencyObject"), out); else wo_give(k, out); return S_OK; }          /* names of the page */
-    if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); }
+    if ((e = named_(xe_of(t->o), n)) != NULL) { *out = me(e); ADDREF(*out); } else { XE *q = xe_of(t->o); while (q && q->up && !wrt_prop(q->o, "*names")) q = q->up; if (q && (s = xb_deferred(q, n)) != NULL) { *out = s->outer ? (void *)s->outer : wo_def(s); ADDREF(*out); } }
     return S_OK;
 }
 static HRESULT WINAPI fe_aw(WF *t, double *d) { XE *e = xe_of(t->o); if (!d) return E_POINTER; *d = e ? e->w : 0; return S_OK; }

@@ -62,6 +62,7 @@ HS   wrt_resource_quiet(const char *name);                   /* a text of resour
 typedef struct { WO *tp; WO *scope; } XTC;                    /* what a template is made for: the control (NULL: data), and from where resources are looked up */
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                      /* root: the object the page is for (LoadComponent), or NULL */
 const char *xb_typename(int stable); HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out);         /* what a DataTemplate or ControlTemplate describes, made once more; names: String -> Object of its named parts */
+WO *xb_deferred(XE *from, HS name); void xt_presenters(XE *e, WO *tp);
 void xa_dress(XE *e, int implicit);                          /* its Style, or the one for all of its type */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
 /* ---- wrtxaml.c, for wrtxtpl.c ---- */
