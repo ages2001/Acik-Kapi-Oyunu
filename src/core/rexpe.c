@@ -986,6 +986,9 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     }
     blob_align(bl, 16);
     copy = emit_copy(bl, secVA, tab, (u32)nmap, ztab, nz, flag, keep);
+    /* where it is, for REXCORE (early_imports): the DLL may be used before its own start code runs.  In the reserved
+     * words of the old header; a program whose new header begins there keeps them. */
+    if (*(u32 *)(v->base + 0x3C) >= 0x40) { *(u32 *)(v->base + 0x28) = 0x50435852UL; *(u32 *)(v->base + 0x2C) = copy; *(u32 *)(v->base + 0x30) = flag; }
     ep = *(u32 *)(v->opt + 16);
     *(u32 *)(v->opt + 16) = emit_entry(bl, secVA, copy, ep);
     ib = *(u32 *)(v->opt + 28);
