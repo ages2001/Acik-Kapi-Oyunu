@@ -88,7 +88,7 @@ static HFONT made149(HFONT f, const LOGFONTA *a, const LOGFONTW *w, const void *
     static int tr = -1; char v[4], t[120], n[LF_FACESIZE * 2]; const LOGFONTA *l = a ? a : (const LOGFONTA *)w;
     if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_FONT", v, sizeof v) > 0;
     if (!tr) return f;
-    if (a) lstrcpynA(n, a->lfFaceName, LF_FACESIZE); else { n[0] = 0; WideCharToMultiByte(CP_ACP, 0, w->lfFaceName, -1, n, sizeof n, NULL, NULL); }
+    if (a) rexl_strcpyn(n, a->lfFaceName, LF_FACESIZE); else { n[0] = 0; WideCharToMultiByte(CP_ACP, 0, w->lfFaceName, -1, n, sizeof n, NULL, NULL); }
     wsprintfA(t, "\"%s\" %ld weight %ld set %u", n, l->lfHeight, l->lfWeight, (UINT)l->lfCharSet); rexsh_trace("font made", t, (DWORD)(ULONG_PTR)f, (DWORD)(ULONG_PTR)ra);
     return f;
 }
