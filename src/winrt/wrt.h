@@ -167,6 +167,8 @@ void wrt_language(char *b);
 /* ---- wrtstor.c, wrtpri.c ---------------------------------------------------------------- */
 WO  *wrt_folder(HS path); WO *wrt_file(HS path);             /* StorageFolder, StorageFile */
 HS   wrt_resource(const char *dir, const char *name, const char *map);        /* a text of resources.pri; NULL: none */
+int  wrt_pri_file(const WCHAR *rel, const BYTE **data, DWORD *n, WCHAR *file);         /* a file as resources.pri has it: 1 its data, 2 its name (MAX_PATH), 0 nothing */
+HS   wrt_uri_file(void *uri);                                /* ms-appx:, ms-appdata: the file; NULL: another scheme */
 
 typedef struct { float x, y, w, h; } FRECT; typedef struct { float x, y; } FPOINT; typedef struct { float w, h; } FSIZE;
 #define WE_CHANGED ((HRESULT)0x8000000CL)                    /* E_CHANGED_STATE */

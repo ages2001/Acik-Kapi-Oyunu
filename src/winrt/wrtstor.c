@@ -363,7 +363,10 @@ HS wrt_uri_file(void *uri)                                   /* ms-appx:///x, ms
     else if (!lstrcmpA(sch, "ms-appdata")) { static const char *const p[] = { "/local/", "/roaming/", "/temp/", "/localcache/" }; int i, j; for (i = 0; i < 4; i++) { for (j = 0; p[i][j] && (WCHAR)p[i][j] == (w[j] | (w[j] >= 'A' && w[j] <= 'Z' ? 32 : 0)); j++) ; if (!p[i][j]) break; } if (i == 4) { hs_del(h); return NULL; } lstrcpyW(d, wrt_datadirw(i)); k = lstrlenA(p[i]) - 1; }
     else { hs_del(h); return NULL; }
     while (k < (int)n && w[k] == '/') k++;
-    dir = hs_new(d, -1); s = hs_new(w + k, (int)n - k); r = joinp(dir, s); hs_del(dir); hs_del(s); hs_del(h);
+    dir = hs_new(d, -1); s = hs_new(w + k, (int)n - k); r = joinp(dir, s);
+    if (r && sch[3] == 'a' && sch[6] == 'x' && FAILED(there(r, 0))) {         /* (Logo.png is Logo.scale-100.png on the disk) */
+        WCHAR p[MAX_PATH]; HS q; if (wrt_pri_file(hs_raw(s, NULL), NULL, NULL, p) == 2) { q = hs_new(p, -1); hs_del(r); r = joinp(dir, q); hs_del(q); } }
+    hs_del(dir); hs_del(s); hs_del(h);
     return r;
 }
 static HRESULT WINAPI ff_uri(WF *t, void *u, void **out) { HS p = wrt_uri_file(u); (void)t; return give(SFI, p ? there(p, 0) : E_INVALIDARG, p, out); }

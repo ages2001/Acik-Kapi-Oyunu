@@ -28,6 +28,7 @@
 #include "rexstr.h"
 #include "rexlegacy.h"
 #include "../common/rexappx.h"
+#include "../common/rexpri.h"
 #include "../setup/rexshort.h"
 
 void rexw_trace(const char *what, const char *detail, DWORD a, DWORD b);         /* rexldr.c */
@@ -310,7 +311,7 @@ static void folder_for(const REXAPPX *a, const char *nice, ULONGLONG need, char 
 static void nice_name(const char *dir, const REXAPPX *a, char *n)
 {
     char t[MAX_PATH]; HANDLE h; DWORD got; const char *s = a->appname[0] ? a->appname : a->display; int i, k = 0;
-    /* a name from the resources: REXWRT looks it up at the program's start; here it is what the package's name says */
+    /* (a name that is not in the resources: what the package's name says) */
     if (!s[0] || !strncmp(s, "ms-resource", 11)) s = !strncmp(a->display, "ms-resource", 11) || !a->display[0] ? a->name : a->display;
     if (s == a->name) { const char *q = strrchr(s, '.'); if (q && lstrlenA(q) > 3) s = q + 1; for (i = 0; s[i] && k < 70; i++) { if (i && s[i] >= 'A' && s[i] <= 'Z' && s[i - 1] >= 'a' && s[i - 1] <= 'z') n[k++] = ' '; n[k++] = s[i]; } n[k] = 0; } else rex_strlcpy(n, s, 80);
     for (i = 0; n[i]; i++) if (strchr("()[],\"", n[i])) n[i] = ' ';      /* (they mean something to Program Manager) */
@@ -425,6 +426,30 @@ static void missing(const REXAPPX *a, const char *names)  /* frameworks nobody h
     MessageBoxA(NULL, m, REX_NAME, MB_ICONEXCLAMATION | MB_OK);
 }
 /* the whole way; exe: what is to be started.  1 done, 0 the user said no */
+/* the names a manifest takes from its resources ("ms-resource:AppName"): from the resources.pri of these packages */
+static void names(const ZIP *in, int n, int main_, REXAPPX *a)
+{
+    char *f[3], lang[64], b[256]; int cb[3], i, k, m; WCHAR w[300], p[340]; REXPRI pr; REXPRIQ q; REXPRIV v; ZEN e;
+    f[0] = a->display; cb[0] = sizeof a->display; f[1] = a->pubdisp; cb[1] = sizeof a->pubdisp; f[2] = a->appname; cb[2] = sizeof a->appname;
+    for (i = 0; i < 3 && strncmp(f[i], "ms-resource", 11); i++) ;
+    if (i == 3) return;
+    memset(&q, 0, sizeof q); lang[0] = b[0] = 0;
+    { typedef int (WINAPI *P)(LCID, LCTYPE, LPSTR, int); P g = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetLocaleInfoA"); LCID l = GetUserDefaultLCID(); if (g && g(l, 0x59, lang, 9) > 0) { lstrcatA(lang, "-"); if (g(l, 0x5A, b, 9) > 0) lstrcatA(lang, b); lstrcatA(lang, ";"); } }
+    lstrcatA(lang, "en-US"); q.lang = lang;
+    for (m = 0; m < n; m++) {                                /* a language's own package first */
+        int z = m < n - 1 ? m + (m >= main_) : main_;
+        if (!zfind(&in[z], "resources.pri", &e) || e.size < 48 || e.size > 0x2000000UL || (pr.b = (BYTE *)malloc((DWORD)e.size + 16)) == NULL) continue;
+        pr.n = (DWORD)e.size;
+        if (zget(&in[z], &e, NULL, pr.b) == 1 && !memcmp(pr.b, "mrm_pri", 7)) for (i = 0; i < 3; i++) if (!strncmp(f[i], "ms-resource:", 12)) {
+            const char *s = f[i] + 12; int own = 1;
+            if (s[0] == '/' && s[1] == '/') { for (s += 2; *s && *s != '/'; s++) ; own = 0; } else if (*s == '/') own = 0;
+            while (*s == '/') s++;
+            wsprintfA(b, "%s%.200s", own ? "Resources/" : "", s); MultiByteToWideChar(CP_ACP, 0, b, -1, p, 340); if (!rexp_get(&pr, p, &q, &v) || (v.kind & 255)) continue;
+            rexp_text(&v, w, 300); k = WideCharToMultiByte(CP_ACP, 0, w, -1, b, 250, NULL, NULL); if (k > 1) rex_strlcpy(f[i], b, cb[i]);
+        }
+        free(pr.b);
+    }
+}
 int rexpkg_install(const char *self, const char *instdir, const char *path, int quiet, char *exe)
 {
     static REXAPPX a, b; ZIP z, in[24]; HANDLE h, dh; char *t, *t2, m[900], dir[MAX_PATH], dp[MAX_PATH], logo[164], lack[800]; DWORD tn, at, n2; int k, i, nin = 0, main_ = -1, other = 0, rank = 0, ndep = 0; ULONGLONG total = 0, done = 0; ZEN e; PIC pic; char other_arch[16];
@@ -451,6 +476,7 @@ int rexpkg_install(const char *self, const char *instdir, const char *path, int 
         in[0] = z; in[0].name[0] = 'm'; main_ = 0; nin = 1;
     }
     if (!a.exe[0]) rexpk_die("The package names no program to start: it is an extension, or a program made of web pages only.");
+    names(in, nin, main_, &a);
     { char nn[96]; const char *s = strncmp(a.display, "ms-resource", 11) && a.display[0] ? a.display : a.name, *p = strncmp(a.pubdisp, "ms-resource", 11) && a.pubdisp[0] ? a.pubdisp : a.publisher; rex_strlcpy(nn, s, sizeof nn);
       if (!quiet) { wsprintfA(m, "Install %s ?\n\nPublisher: %.200s\nVersion: %s\n\nIt was made for Windows 10 or 11. RetroExtender unpacks it, makes an icon for it and starts it.", nn, p, a.version); if (MessageBoxA(NULL, m, REX_NAME, MB_ICONQUESTION | MB_YESNO) != IDYES) return 0; } }
     for (i = 0; i < nin; i++) total += unpacked(&in[i]);
