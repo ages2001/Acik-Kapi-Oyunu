@@ -7,7 +7,7 @@
 # SETUP\REXSETUP.EXE installs RetroExtender itself: the launcher (REXLDR.EXE,
 # and REXLDR.COM for command prompts)
 # with the runtime beside it (REXSHIM, REXCORE, REXUNI, REXDX, REXCFG, REXPATCH),
-# DirectWrite (REXDW.DLL), the network DLL (REXNET.DLL) and the fonts
+# the Windows Runtime for packaged programs (REXWRT), DirectWrite (REXDW.DLL), the network DLL (REXNET.DLL) and the fonts
 # (REXFONTS\) for programs that need them, the ReactOS runtime DLLs (ROSRT\),
 # the Visual C++ runtimes (VCRT\, tools/mkvcrt.py), the descriptions of known
 # programs (APPS\, tools/mkapps.py), WINSIMD for the systems that need it, the
@@ -25,6 +25,7 @@ cp "$HERE/bin/x86/REXPATCH.exe" "$PAY/REXPATCH.EXE"
 cp "$HERE/bin/x86/REXK.SYS"     "$PAY/REXK.SYS"
 cp "$HERE/bin/x86/REXRUND.exe"  "$PAY/REXRUND.EXE"
 cp "$HERE/bin/x86/REXNONE.exe"  "$PAY/REXNONE.EXE"
+cp "$HERE/bin/x86/REXWRT.dll"   "$PAY/REXWRT.DLL"
 python3 "$HERE/tools/mkapps.py" "$PAY/APPS" "$HERE/packages"
 # the manual and the licence as text files with DOS line ends (Notepad of every Windows shows them)
 sed 's/\r$//; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"

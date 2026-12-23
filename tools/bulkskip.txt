@@ -654,7 +654,6 @@ d3d11.dll      D3D11CoreCreateDevice                        no prototype in the 
 d3d11.dll      D3D11CoreCreateLayeredDevice                 no prototype in the headers
 d3d11.dll      D3D11CoreGetLayeredDeviceSize                no prototype in the headers
 d3d11.dll      D3D11CoreRegisterLayers                      no prototype in the headers
-d3d11.dll      D3D11CreateDeviceAndSwapChain                no prototype in the headers
 d3d11.dll      D3D11CreateDeviceForD3D12                    no prototype in the headers
 d3d11.dll      D3D11On12CreateDevice                        no prototype in the headers
 d3d11.dll      D3DKMTCloseAdapter                           no prototype in the headers

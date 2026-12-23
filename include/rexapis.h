@@ -1157,6 +1157,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetQueueStatus",
     /* batch 188: a window's properties, seen by all processes (NT 3.x) */
     "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
+    /* batch 420: packaged programs: identity, classes, Direct3D 11 */
+    "D3D11CreateDeviceAndSwapChain",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

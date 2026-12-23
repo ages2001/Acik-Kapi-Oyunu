@@ -28,6 +28,11 @@ rexldr.c, deploy_vcrt) - on Windows NT 3.x, 95 and every system that has
 no Windows Installer for the redistributables' own setup.  The files are
 Microsoft's redistributable runtime files, used app-locally as the Visual
 C++ redistributable licence allows; they are not in the source tree.
+
+Packaged programs of Windows 8 and later bring these DLLs as a framework
+package of their own (Microsoft.VCLibs.140.00) under other names,
+vcruntime140_app.dll ...; the desktop files have the same functions and more
+(compared for what ANGLE's UWP build asks), so these names lead to them.
 """
 import os
 import re
@@ -108,6 +113,8 @@ def main():
             used.add(s)
             shutil.copy(found[name], os.path.join(out, s))
             lines.append("%s=%s" % (name, s))
+            if re.match(r"^(msvcp1[24]0(_[12])?|msvcr120|vcruntime140|vccorlib1[24]0|concrt140|vcamp140|vcomp140)\.dll$", name):
+                lines.append("%s_app.dll=%s" % (name[:-4], s))       # packaged programs (UWP) name the same files so
         with open(os.path.join(out, "VCRT.INI"), "w", newline="\r\n") as fh:
             fh.write("\n".join(lines) + "\n")
         print("%s: %d DLLs" % (out, len(found)))

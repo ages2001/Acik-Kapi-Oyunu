@@ -382,6 +382,18 @@ void rx_apply(RXDEV *d, RXSBLK *b) { move(ST, &b->s, &b->m); d->dirty = 1; }
 /* ---- the drawing state from it all ------------------------------------------------ */
 #define RS(n) (d->s.rs[n])
 static int flt(DWORD f) { return f == 2 || f == 3 || f == 6 || f == 7 ? 2 : 1; }
+/* a stage's texture and how it is read: what the sampler of that number says */
+void rx_stage_tex(RXDEV *d, RXSTG *g, int samp)
+{
+    RXT *x = d->s.tex[samp]; const DWORD *q = d->s.smp[samp]; float b;
+    g->tex = x ? &x->x : NULL; g->mag = flt(q[D3DSAMP_MAGFILTER]); g->min = flt(q[D3DSAMP_MINFILTER]); g->mip = q[D3DSAMP_MIPFILTER] > 1 ? 2 : (int)q[D3DSAMP_MIPFILTER];
+    g->au = (int)q[D3DSAMP_ADDRESSU]; g->av = (int)q[D3DSAMP_ADDRESSV]; g->border = q[D3DSAMP_BORDERCOLOR]; b = asf(q[D3DSAMP_MIPMAPLODBIAS]); g->bias16 = b > 15 ? 240 : b < -15 ? -240 : rx_f2i(b * 16.0f);
+    g->top = RX_MAX((int)q[D3DSAMP_MAXMIPLEVEL], x ? x->lod : 0);
+    g->ckey = x && x->x.keyed;
+    if (x && x->x.fmt == RXF_P8 && d->ver >= 8) {   /* (a texture that always comes with its own palette is taken apart once) */
+        RXPAL *p = d->curpal < d->npal ? d->pals[d->curpal] : NULL; DWORD v = 0x10000UL + (p ? p->seq : 0);
+        x->x.pal = p ? p->x : d->palx; if (x->agf != v) { int f, l; x->agf = v; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
+}
 void rx_prepare(RXDEV *d)
 {
     RXRS *r = &d->r; const RXSTATE *s = &d->s; int i, k; const D3DVIEWPORT9 *v = &s->vp;
@@ -411,8 +423,9 @@ void rx_prepare(RXDEV *d)
     r->spec = RS(D3DRS_SPECULARENABLE) != 0; r->flat = RS(D3DRS_SHADEMODE) == 1; r->cull = (int)RS(D3DRS_CULLMODE); r->fill = (int)RS(D3DRS_FILLMODE); r->ptsprite = RS(D3DRS_POINTSPRITEENABLE) != 0;
     r->tf = RS(D3DRS_TEXTUREFACTOR); r->sm = s->ps ? ((RXSH *)s->ps)->sm : NULL;
     for (i = 0; i < 3; i++) { k = (int)RS(190 + i /* D3DRS_COLORWRITEENABLE1 to 3 */); r->rtx[i] = r->sm && d->rtx[i] ? d->rtx[i]->l : NULL; r->cwmx[i] = ((k & 1) ? 0xFF0000UL : 0) | ((k & 2) ? 0xFF00 : 0) | ((k & 4) ? 0xFF : 0) | ((k & 8) ? 0xFF000000UL : 0); }
+    r->easy = r->sm && !d->hard ? rx_sm_easy(d) : 0; if (r->easy) { r->sm = NULL; r->ps = NULL; rx_ras_begin(r); return; }
     for (i = 0; i < 8 && !r->sm; i++) {
-        const DWORD *t = s->tss[i], *q = s->smp[i]; RXSTG *g = &r->s[i]; RXT *x = s->tex[i]; float b;
+        const DWORD *t = s->tss[i]; RXSTG *g = &r->s[i]; RXT *x = s->tex[i];
         if (s->ps ? i >= 6 : t[D3DTSS_COLOROP] <= 1) break;
         for (k = 0; k < 4; k++) g->bem[k] = asf(t[D3DTSS_BUMPENVMAT00 + k]);
         g->bem[4] = asf(t[D3DTSS_BUMPENVLSCALE]); g->bem[5] = asf(t[D3DTSS_BUMPENVLOFFSET]);
@@ -423,13 +436,7 @@ void rx_prepare(RXDEV *d)
             if (rx_takestex(g->aop, g->aa)) { g->aop = 2; g->aa[1] = 1; }
         }
         g->same = g->cop == g->aop && g->ca[1] == g->aa[1] && (g->cop == 2 || g->ca[2] == g->aa[2]) && (g->cop < 25 || g->ca[0] == g->aa[0]) && !(g->cop >= 18 && g->cop <= 23);
-        g->tex = x ? &x->x : NULL; g->mag = flt(q[D3DSAMP_MAGFILTER]); g->min = flt(q[D3DSAMP_MINFILTER]); g->mip = q[D3DSAMP_MIPFILTER] > 1 ? 2 : (int)q[D3DSAMP_MIPFILTER];
-        g->au = (int)q[D3DSAMP_ADDRESSU]; g->av = (int)q[D3DSAMP_ADDRESSV]; g->border = q[D3DSAMP_BORDERCOLOR]; b = asf(q[D3DSAMP_MIPMAPLODBIAS]); g->bias16 = b > 15 ? 240 : b < -15 ? -240 : rx_f2i(b * 16.0f);
-        g->top = RX_MAX((int)q[D3DSAMP_MAXMIPLEVEL], x ? x->lod : 0);
-        g->ckey = x && x->x.keyed;
-        if (x && x->x.fmt == RXF_P8 && d->ver >= 8) {   /* (a texture that always comes with its own palette is taken apart once) */
-            RXPAL *p = d->curpal < d->npal ? d->pals[d->curpal] : NULL; DWORD v = 0x10000UL + (p ? p->seq : 0);
-            x->x.pal = p ? p->x : d->palx; if (x->agf != v) { int f, l; x->agf = v; for (f = 0; f < x->x.nface; f++) for (l = 0; l < x->x.nlev; l++) x->x.lev[f][l].dirty = 1; } }
+        rx_stage_tex(d, g, i);
         r->proj[i] = r->vproj[i] = (t[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0 && !(s->ps && SH_VER(((RXSH *)s->ps)->fn[0]) >= 0x104);
         /* two textures of one size at the same coordinates: interpolated once */
         g->set = i;
