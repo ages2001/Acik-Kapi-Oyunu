@@ -114,7 +114,9 @@ WO  *xr_default(const char *cls);                            /* the style of def
 /* ---- wrtvis.c: Windows.UI.Composition ---- */
 int  vis_of(XE *e, float *x, float *y, double *op); void vis_draw(XE *e, HDC dc, float x, float y, COLORREF under, float z, double op); void wc_later(WO *o, const char *ev);          /* wc_later: an event with no arguments, when the queue is reached */
 /* ---- wrtsym.c: the symbol fonts ---- */
-int  sy_font(HS src, char *face); int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
+typedef struct { int h, w, it, sub, soft, used, tall, asc, over, lh, base; char face[64]; HFONT f, b; void *fc; } TXF;          /* wrttext.c: a font; lh: the height of a line, base: from its top to the letters' feet; soft: b is four times as large and tall, asc, over are its */
+TXF *tx_font(const char *face, int h, int w, int it); void tx_family(const char *src, int h, int *w, char *face); int tx_draw(HDC dc, int x, int y, int w, int h, void (*f)(HDC dc, void *p), void *p); int tx_there(const char *face); int tx_soft(void); int tx_wide(TXF *t, const WCHAR *s, int n); void tx_out(HDC dc, TXF *t, int x, int y, const WCHAR *s, int n); void tx_end(void); int tx_has(TXF *t, WCHAR c);
+int  sy_font(HS src, char *face); int  sy_is(WCHAR c); int sy_known(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */

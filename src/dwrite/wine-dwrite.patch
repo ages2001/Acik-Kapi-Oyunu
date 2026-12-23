@@ -1,7 +1,7 @@
 diff -ruN a/font.c b/font.c
---- a/font.c	2026-12-23 21:27:47.178038823 +0300
-+++ b/font.c	2026-12-23 21:27:47.273327646 +0300
-@@ -4663,6 +4663,35 @@
+--- a/font.c	2026-12-23 22:36:16.557944448 +0300
++++ b/font.c	2026-12-23 22:36:16.622064458 +0300
+@@ -4663,6 +4663,39 @@
      RegCloseKey(hkey);
  }
  
@@ -13,7 +13,11 @@ diff -ruN a/font.c b/font.c
 +{
 +    static const struct { const WCHAR *name; const WCHAR *stand[4]; } base[] =
 +    {
-+        { L"Segoe UI", { L"Tahoma", L"Arial", L"DejaVu Sans" } },
++        { L"Segoe UI", { L"RexUI", L"Tahoma", L"Arial", L"DejaVu Sans" } },
++        { L"Segoe UI Variable", { L"Segoe UI Variable Static Text", L"Segoe UI" } },
++        { L"Segoe UI Variable Text", { L"Segoe UI Variable Static Text", L"Segoe UI" } },
++        { L"Segoe UI Variable Display", { L"Segoe UI Variable Static Display", L"Segoe UI" } },
++        { L"Segoe UI Variable Small", { L"Segoe UI Variable Static Small", L"Segoe UI" } },
 +        { L"Tahoma", { L"Arial", L"DejaVu Sans" } },
 +        { L"Microsoft Sans Serif", { L"Tahoma", L"Arial", L"DejaVu Sans" } },
 +        { L"Verdana", { L"DejaVu Sans", L"Arial" } },
@@ -37,7 +41,7 @@ diff -ruN a/font.c b/font.c
  HRESULT create_font_collection(IDWriteFactory7 *factory, IDWriteFontFileEnumerator *enumerator, IDWriteFontCollection3 **ret)
  {
      struct fontfile_enum {
-@@ -4842,7 +4871,10 @@
+@@ -4842,7 +4875,10 @@
      }
  
      if (set->is_system)
@@ -48,7 +52,7 @@ diff -ruN a/font.c b/font.c
  
      hr = IDWriteFontCollection3_QueryInterface(&collection->IDWriteFontCollection3_iface, riid, ret);
      IDWriteFontCollection3_Release(&collection->IDWriteFontCollection3_iface);
-@@ -5740,7 +5772,6 @@
+@@ -5740,7 +5776,6 @@
      local_fontfile_loader.refcount = 1;
      list_init(&local_fontfile_loader.streams);
      InitializeCriticalSectionEx(&local_fontfile_loader.cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
@@ -57,8 +61,8 @@ diff -ruN a/font.c b/font.c
  
  IDWriteFontFileLoader *get_local_fontfile_loader(void)
 diff -ruN a/freetype.c b/freetype.c
---- a/freetype.c	2026-12-23 21:27:47.178493914 +0300
-+++ b/freetype.c	2026-12-23 21:27:47.224364291 +0300
+--- a/freetype.c	2026-12-23 22:36:16.558046812 +0300
++++ b/freetype.c	2026-12-23 22:36:16.579443427 +0300
 @@ -85,6 +85,7 @@
  MAKE_FUNCPTR(FT_Outline_New);
  MAKE_FUNCPTR(FT_Outline_Transform);
@@ -175,8 +179,8 @@ diff -ruN a/freetype.c b/freetype.c
              /* Includes oblique and user transform. */
              pFT_Glyph_Transform(glyph, &m, NULL);
 diff -ruN a/main.c b/main.c
---- a/main.c	2026-12-23 21:27:47.184744682 +0300
-+++ b/main.c	2026-12-23 21:27:47.224151537 +0300
+--- a/main.c	2026-12-23 22:36:16.558185748 +0300
++++ b/main.c	2026-12-23 22:36:16.579603932 +0300
 @@ -682,7 +682,6 @@
      if (factory->fallback)
          release_system_fontfallback(factory->fallback);

@@ -227,7 +227,7 @@ HRESULT WINAPI wrte_WrtGetFactory(HS name, void **out)
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r)
 {
     (void)r;
-    if (why == DLL_PROCESS_DETACH) { extern void sy_end(void); wrt_flush(); wrt_awake_end(); sy_end(); }
+    if (why == DLL_PROCESS_DETACH) { extern void sy_end(void), tx_end(void); wrt_flush(); wrt_awake_end(); tx_end(); sy_end(); }
     if (why == DLL_PROCESS_ATTACH) { wrt_inst = inst; wrt_tracing = GetEnvironmentVariableA("REX_TRACE", g_file, MAX_PATH) > 0 && g_file[0]; }
     return TRUE;
 }
