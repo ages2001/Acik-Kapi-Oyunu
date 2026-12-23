@@ -518,11 +518,12 @@ static void *known25(const void *tmpl)
 {
     const BYTE *base = (const BYTE *)tmpl, *p, *q; int n, i, k, ex = isex25(tmpl), hd = ex ? 26 : 18, ih = ex ? 24 : 18, changed = 0, sus, pt = 0, wt = 400, it = 0; DWORD v = GetVersion(), style, *x; BYTE *c, *o; SIZE_T cap;
     WCHAR face[64], tx[600]; HDC dc = NULL; HFONT f = NULL; HGDIOBJ old = NULL;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4) return NULL;
+    if ((v & 0x80000000UL) || (LOBYTE(LOWORD(v)) != 4 && LOBYTE(LOWORD(v)) != 5)) return NULL;        /* (2000, XP: the font alone) */
     style = *(const DWORD *)(base + (ex ? 12 : 0)); n = *(const WORD *)(base + (ex ? 16 : 8));
     p = base + hd; p = skipsz25(p); p = skipsz25(p); sus = suspects25(p); p = skipsz25(p);
     if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
     for (i = 0; i < n; i++) { p = al25(p, base) + ih; p = skipsz25(p); sus += suspects25(p); p = skipsz25(p); p += 2 + *(const WORD *)p; }
+    if (LOBYTE(LOWORD(v)) == 5) sus = 0;
     cap = (SIZE_T)(p - base) + sizeof face + (SIZE_T)sus * 6 + 16;
     if ((c = (BYTE *)mem25(cap)) == NULL) return NULL;
 #define PUT25(from, len) (memcpy(o, from, (size_t)(len)), o += (len))

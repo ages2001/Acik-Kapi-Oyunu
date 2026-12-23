@@ -193,8 +193,8 @@ static int rexh_fback(const char *fn)
                                      "CreateFontIndirectW", "CreateFontIndirectA", "CreateFontW", "CreateFontA" /* shimapi149.c */ };
     DWORD v = GetVersion(); int i;
     if (v & 0x80000000UL) return !rexl_ncmp(fn, "CreateFontIndirectA") || !rexl_ncmp(fn, "CreateFontA");      /* fonts Windows 9x lacks (src/uni/uniface.h) */
-    if (LOBYTE(LOWORD(v)) >= 5) return 0;
-    for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;
+    if (LOBYTE(LOWORD(v)) > 5) return 0;
+    for (i = LOBYTE(LOWORD(v)) == 5 ? (int)(sizeof n / sizeof n[0]) - 4 : 0; i < (int)(sizeof n / sizeof n[0]); i++) if (!rexl_ncmp(fn, n[i])) return 1;      /* (2000, XP: names of fonts only, their GDI finds missing characters itself) */
     return 0;
 }
 /* ExpandEnvironmentStrings with a buffer of 64 K characters: the size does
@@ -393,7 +393,8 @@ static int rexh_sysinfo(const char *fn)
 static int rexh_storage(const char *fn)
 {
     DWORD v = GetVersion();
-    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) && !rexl_ncmp(fn, "DeviceIoControl");
+    /* (Windows 2000 too: the codes with 64-bit sizes and _EX came with XP) */
+    return ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || LOWORD(v) == 5) && !rexl_ncmp(fn, "DeviceIoControl");
 }
 /* Windows 9x cannot offer a named pipe.  REXSHIM's pipes (shimapi30.c) are
  * made of sections and events, so every function that takes a pipe handle

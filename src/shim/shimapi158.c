@@ -246,3 +246,18 @@ int rexsh_dlglook_override(const char *name)                /* (rexh_dlglook in 
     if (nt4_158()) return !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos");
     return nt3x158() && (!rexl_ncmp(name, "MapDialogRect") || !rexl_ncmp(name, "CreateSolidBrush") || !rexl_ncmp(name, "SetWindowPos") || !rexl_ncmp(name, "DeferWindowPos"));
 }
+
+/* ---- a toolbar that keeps the width it is given -------------------------------------------
+ * CCS_NOPARENTALIGN without CCS_NORESIZE: common controls 6 leave the width as
+ * it is set.  COMCTL32 before that makes such a toolbar wider with every call
+ * (measured on Windows 2000 with TBWTEST: 100 points became 360, then 630, then
+ * 900), and it lies over what stands beside it (Rufus: START could not be
+ * clicked).  A program with the manifest for version 6 gets its toolbar with
+ * CCS_NORESIZE where the system's control is the older one (REXCORE,
+ * CreateWindowEx). */
+int rexsh_cc5(void);                                            /* shimapi11.c */
+int rexsh_cc6(void);                                            /* shimapi74.c */
+REXAPI DWORD WINAPI rex_RexBarStyle(DWORD st)
+{
+    return (st & 0x0C) == 0x08 && !GetModuleHandleA("RXCOMCTL.DLL") && rexsh_cc5() && rexsh_cc6() ? st | 0x04 : st;
+}

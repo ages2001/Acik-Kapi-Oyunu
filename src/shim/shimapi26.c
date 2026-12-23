@@ -860,19 +860,20 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     return (CloseHandle)(h);
 }
 
-/* ---- DeviceIoControl before Windows 2000 -----------------------------------
+/* ---- DeviceIoControl before Windows XP --------------------------------------
  * The control codes of later systems - "what device is this?"
  * (IOCTL_STORAGE_QUERY_PROPERTY: Firefox asks it for the drive it runs from at
  * every start), device numbers, sizes, partition tables - are answered from what
  * NT 3.x and 4.0 do have (shimapi324.c), SMART and ATA requests are carried to
  * the disk's port driver (shimapi325.c), and USB hubs and controllers have
  * handles of their own (shimapi323.c).  Every code the system knows goes to
- * the system. */
+ * the system.  Windows 2000 lacks only what XP brought: DISK_GET_DRIVE_GEOMETRY_EX
+ * and DISK_GET_LENGTH_INFO above all (Rufus: "appears to contain no media"). */
 #define IOCTL_STORAGE_QUERY_PROPERTY_26 0x002D1400UL
 static int stor26(void)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5;
+    return !(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || LOWORD(v) == 5);
 }
 int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);

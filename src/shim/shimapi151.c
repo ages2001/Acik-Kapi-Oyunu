@@ -36,6 +36,11 @@ int rexsh_devname(HANDLE h, WCHAR *name, int *kind, DWORD *num, DWORD *part)
     for (i = 0; i < k; i++) { name[i] = n.u.s[i]; a[i] = (char)(n.u.s[i] < 128 ? n.u.s[i] : '?'); }
     name[k] = 0; a[k] = 0;
     *kind = 0; *num = 0; *part = 0xFFFFFFFFUL; p = name;
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) >= 5) {        /* "\\Device\\HarddiskVolume2", "\\Device\\Harddisk1\\DR3": the system says itself which disk that is */
+        DWORD b[3], g = 0;
+        if (memcmp(a, "\\Device\\", 8) || !(DeviceIoControl)(h, 0x002D1080UL, NULL, 0, b, sizeof b, &g, NULL) || g < 12 || (b[0] != 7 && b[0] != 2)) return 0;
+        *kind = (int)b[0]; *num = b[1]; *part = b[2]; return 1;
+    }
 #define NUM151(o, v) for (i = (o), v = 0; a[i] >= '0' && a[i] <= '9'; i++) v = v * 10 + (DWORD)(a[i] - '0');
     CharLowerA(a);
     if (!memcmp(a, "\\device\\harddisk", 16)) {
