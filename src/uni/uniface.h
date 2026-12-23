@@ -12,6 +12,9 @@
  * of its kind the system has.  Nothing happens on Windows NT (shimapi149.c).
  *
  * Used by REXUNI (the *W functions) and REXSHIM (the *A ones).
+ *
+ * rexdlg_align: a dialog's centred and right-aligned edit fields of one line,
+ * which Windows 95 and NT 3.1 - 4.0 do not have (../shim/shimapi338.c).
  */
 #ifndef UNIFACE_H
 #define UNIFACE_H
@@ -94,5 +97,29 @@ static BYTE *rexface_dlg(const BYTE *t, DWORD cb)
     for (i = 0; to[i]; i++) ((WORD *)(c + k))[i] = (WORD)(BYTE)to[i];
     memcpy(c + b, t + a, cb - a);
     return c;
+}
+/* ES_CENTER / ES_RIGHT without ES_MULTILINE: set it, and 8000h as the mark.  How many there are; set: 0 counts only. */
+static int rexdlg_align(BYTE *t, DWORD cb, int set)
+{
+    const WORD *w = (const WORD *)t, *e; int ex = w[0] == 1 && w[1] == 0xFFFF, i, k, n, hits = 0; DWORD style, st, *p; BYTE *q;
+    style = *(const DWORD *)(t + (ex ? 12 : 0)); n = *(const WORD *)(t + (ex ? 16 : 8));
+    e = cb == 0xFFFFFFFFUL ? (const WORD *)~(ULONG_PTR)1 : (const WORD *)(t + (cb & ~1UL));
+    w = (const WORD *)(t + (ex ? 26 : 18));
+#define REXDLG_SKIP(w) if (*(w) == 0xFFFF) (w) += 2; else { while ((w) < e && *(w)) (w)++; (w)++; }
+    for (i = 0; i < 3; i++) { if (w >= e) return hits; REXDLG_SKIP(w) }
+    if (style & 0x40) { w += ex ? 3 : 1; while (w < e && *w) w++; w++; }
+    for (i = 0; i < n; i++) {
+        q = t + (((const BYTE *)w - t + 3) & ~3L);
+        if ((const WORD *)(q + (ex ? 28 : 22)) >= e) return hits;
+        p = (DWORD *)(q + (ex ? 8 : 0)); st = *p; w = (const WORD *)(q + (ex ? 24 : 18));
+        k = w[0] == 0xFFFF ? w[1] == 0x81 : (w[0] | 32) == 'e' && (w[1] | 32) == 'd' && (w[2] | 32) == 'i' && (w[3] | 32) == 't' && !w[4];
+        if (k && (st & 3) && !(st & (4 /* ES_MULTILINE */ | 0x20 /* ES_PASSWORD */))) { hits++; if (set) *p = st | 0x8004; }
+        REXDLG_SKIP(w)
+        if (w >= e) return hits;
+        REXDLG_SKIP(w)
+        if (w >= e) return hits;
+        w = (const WORD *)((const BYTE *)w + 2 + *w);
+    }
+    return hits;
 }
 #endif

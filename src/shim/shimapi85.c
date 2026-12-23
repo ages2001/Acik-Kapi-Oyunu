@@ -182,6 +182,7 @@ static void edge85(HDC dc, RECT r, int def, int down)           /* a push button
     }
     DeleteObject(lo);
 }
+void rexsh_btnedge(HDC dc, RECT r, int def, int down) { edge85(dc, r, def, down); }      /* (shimapi337.c) */
 static void pic85(HWND h, BX85 *b)                              /* over the text the system has just painted */
 {
     RECT rc, at; HDC dc = GetDC(h); int t = (int)(GetWindowLongA(h, GWL_STYLE) & 0x0F), dis = !IsWindowEnabled(h), mine = 0;

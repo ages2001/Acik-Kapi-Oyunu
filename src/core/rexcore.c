@@ -5246,12 +5246,14 @@ static void ml_button(HWND w, DWORD st, const void *cls, int wide)
  * (shimapi94.c) and gives static controls what Windows 95's have (RexCtlFix,
  * shimapi143.c; title: the resource an SS_ICON / SS_BITMAP names), and the
  * texts it and its title bars cannot show are written with others */
-static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide)
+static int is_class(const void *cls, BOOL wide, const char *b);
+static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wide, const void *cls)
 {
     typedef BOOL (WINAPI *P)(HWND, HINSTANCE, const void *, BOOL);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION)) return;
+    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit")))) return;      /* (later ones: shimapi337.c, 338.c) */
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -5279,6 +5281,14 @@ static int is_class(const void *cls, BOOL wide, const char *b)        /* b: smal
     if (!cls || ((ULONG_PTR)cls >> 16) == 0) return 0;
     for (i = 0; b[i]; i++) if (((wide ? ((const WCHAR *)cls)[i] : ((const char *)cls)[i]) | 0x20) != b[i]) return 0;
     return wide ? !((const WCHAR *)cls)[i] : !((const char *)cls)[i];
+}
+/* a centred or right-aligned edit field of one line is one of several lines before Windows 98 / 2000 (REXSHIM, shimapi338.c) */
+static DWORD align_style(DWORD st, const void *cls, BOOL wide)
+{
+    DWORD v = GetVersion();
+    if (!(st & 3) || (st & (ES_MULTILINE | ES_PASSWORD)) || !(st & WS_CHILD) || !is_class(cls, wide, "edit")) return st;
+    if (v & 0x80000000UL ? LOBYTE(LOWORD(v)) != 4 || HIBYTE(LOWORD(v)) != 0 : LOBYTE(LOWORD(v)) >= 5) return st;
+    return st | ES_MULTILINE | 0x8000;
 }
 static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
 {
@@ -5524,12 +5534,12 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, TRUE);
-        st = bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE);
+        st = align_style(bar_style(edge_style(ex, st, cls, TRUE), cls, TRUE), cls, TRUE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return winlog(r, cls, 1, asked, inst);
         }
     }
@@ -5549,11 +5559,11 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
     {
         int cm = !menu && !(st & WS_CHILD);
         if (cm) menu = class_menu(inst, cls, FALSE);
-        st = bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE);
+        st = align_style(bar_style(edge_style(ex, st, cls, FALSE), cls, FALSE), cls, FALSE);
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return winlog(r, cls, 0, asked, inst);
         }
     }

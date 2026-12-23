@@ -127,6 +127,7 @@ typedef struct RX_DLG {
     HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
     HMENU menu;                                          /* a menu the system could not load, until WM_INITDIALOG (menu25) */
+    int own;                                             /* the window procedure asks no dialog procedure (below) */
     int early;                                           /* REXSHIM lays the dialog out: the program has not heard of it yet */
     const void *place; int bx, by;                       /* the template, until WM_INITDIALOG; the dialog's units when they are not the system's (shimapi158.c) */
 } RX_DLG;
@@ -204,6 +205,10 @@ static BOOL CALLBACK text25(HWND c, LPARAM l) { (void)l; rexsh_textfix(c); rexsh
 void rexsh_mlbuttons(HWND dlg);
 void rexsh_ownbuttons(HWND dlg);                                /* shimapi85.c: the background of owner-drawn buttons */
 void rexsh_dlgcombos(HWND dlg);
+int rexsh_cdwant(void);
+int rexsh_alignwant(void);
+void rexsh_alignedits(HWND dlg);                               /* shimapi338.c: centred and right-aligned fields of one line */
+void rexsh_cdbuttons(HWND dlg);                                /* shimapi337.c: buttons that ask how to be painted */
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
 int rexsh_btn_static(HWND c);
@@ -231,7 +236,68 @@ static LRESULT CALLBACK fontwp25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (!d || !d->oldwp) return IsWindowUnicode(h) ? DefDlgProcW(h, m, w, l) : DefDlgProcA(h, m, w, l);
     if (m == WM_GETFONT) return (LRESULT)d->given;
     if (m == WM_SETFONT) d->given = (HFONT)w;
+    if (d->own && d->early && m != WM_DESTROY && m != WM_NCDESTROY) return IsWindowUnicode(h) ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);     /* (REXSHIM's layout) */
+    if (d->own && m == WM_NCDESTROY) {                          /* no dialog procedure to clean up */
+        WNDPROC p = d->oldwp; LRESULT r = IsWindowUnicode(h) ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
+        RemovePropA(h, g_prop);
+        if (d->font) DeleteObject(d->font);
+        free25(d);
+        return r;
+    }
     return IsWindowUnicode(h) ? CallWindowProcW(d->oldwp, h, m, w, l) : CallWindowProcA(d->oldwp, h, m, w, l);
+}
+static void mkfont25(HWND h, RX_DLG *d)
+{
+    HDC dc; LOGFONTW lf;
+    if (d->font || !d->face[0] || !d->points) return;
+    dc = GetDC(h);
+    memset(&lf, 0, sizeof lf);
+    lf.lfHeight = -MulDiv(d->points, GetDeviceCaps(dc, LOGPIXELSY), 72);
+    lf.lfWeight = d->weight ? d->weight : FW_NORMAL; lf.lfItalic = d->italic; lf.lfCharSet = d->charset;
+    lstrcpyW(lf.lfFaceName, d->face);
+    ReleaseDC(h, dc);
+    d->font = CreateFontIndirectW(&lf);
+}
+/* the dialog stands with its controls: what Windows 95 has different, before the program hears WM_INITDIALOG */
+static void init25(HWND h, RX_DLG *d)
+{
+    d->tmpl_font = 0; d->early = 1;
+    if (nt3x25()) { HWND c; for (c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) if (GetDlgCtrlID(c) == 0xFFFF) SetWindowLongA(c, GWL_ID, -1); }      /* IDC_STATIC, cut to 16 bits by the old form of the template */
+    if (d->menu) {                        /* the window grows by the menu bar */
+        RECT a, b, r;
+        GetClientRect(h, &a); SetMenu(h, d->menu); GetClientRect(h, &b); GetWindowRect(h, &r);
+        SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top + a.bottom - b.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        d->menu = NULL;
+    }
+    if (d->font) {
+        EnumChildWindows(h, font25, (LPARAM)d->font);
+        if (d->place && nt3x25()) {
+            RECT u; int bx, by;
+            SetRect(&u, 0, 0, 4, 8); MapDialogRect(h, &u); rexsh_font_units(d->font, &bx, &by);
+            if (bx > 0 && by > 0 && u.right > 0 && u.bottom > 0 && (bx != u.right || by != u.bottom)) { rexsh_dlg_place(h, d->place, u.right, u.bottom, bx, by); d->bx = bx; d->by = by; }
+        }
+        if (!d->oldwp && nt3x25()) {
+            d->given = d->font;
+            d->oldwp = (WNDPROC)SETPROC25(h, IsWindowUnicode(h), fontwp25);
+        }
+    }
+    if (d->center) {
+        RECT r, pr; HWND par = GetParent(h); int x, y;
+        GetWindowRect(h, &r);
+        if (par && IsWindowVisible(par) && !IsIconic(par)) GetWindowRect(par, &pr);
+        else SetRect(&pr, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        x = pr.left + ((pr.right - pr.left) - (r.right - r.left)) / 2; y = pr.top + ((pr.bottom - pr.top) - (r.bottom - r.top)) / 2;
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        SetWindowPos(h, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
+    if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
+    d->place = NULL;
+    rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
+    if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
+    rexsh_cdbuttons(h); rexsh_alignedits(h);
+    d->early = 0;
 }
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -244,53 +310,11 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     /* What the layout below sends (WM_SIZE, WM_MOVE ...) comes before WM_INITDIALOG; Windows has a dialog's size settled before its
      * procedure hears anything.  Task Manager's pages took it for a real one, their data not there yet (crash on NT 3.1). */
     if (d->early && m != WM_DESTROY && m != WM_NCDESTROY && !(m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC)) return FALSE;
-    if ((m == WM_INITDIALOG || m == WM_SETFONT) && !d->font && d->face[0] && d->points) {
-        HDC dc = GetDC(h); LOGFONTW lf;
-        memset(&lf, 0, sizeof lf);
-        lf.lfHeight = -MulDiv(d->points, GetDeviceCaps(dc, LOGPIXELSY), 72);
-        lf.lfWeight = d->weight ? d->weight : FW_NORMAL; lf.lfItalic = d->italic; lf.lfCharSet = d->charset;
-        lstrcpyW(lf.lfFaceName, d->face);
-        ReleaseDC(h, dc);
-        d->font = CreateFontIndirectW(&lf);
-    }
+    if (m == WM_INITDIALOG || m == WM_SETFONT) mkfont25(h, d);
     if (m == WM_SETFONT && d->font && d->tmpl_font) { w = (WPARAM)d->font; d->tmpl_font = 0; }     /* the system's bold one */
     if (m == WM_INITDIALOG) {
-        d->tmpl_font = 0; d->early = 1;
-        if (nt3x25()) { HWND c; for (c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) if (GetDlgCtrlID(c) == 0xFFFF) SetWindowLongA(c, GWL_ID, -1); }      /* IDC_STATIC, cut to 16 bits by the old form of the template */
-        if (d->menu) {                        /* the window grows by the menu bar */
-            RECT a, b, r;
-            GetClientRect(h, &a); SetMenu(h, d->menu); GetClientRect(h, &b); GetWindowRect(h, &r);
-            SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top + a.bottom - b.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            d->menu = NULL;
-        }
-        if (d->font) {
-            EnumChildWindows(h, font25, (LPARAM)d->font);
-            if (d->place && nt3x25()) {
-                RECT u; int bx, by;
-                SetRect(&u, 0, 0, 4, 8); MapDialogRect(h, &u); rexsh_font_units(d->font, &bx, &by);
-                if (bx > 0 && by > 0 && u.right > 0 && u.bottom > 0 && (bx != u.right || by != u.bottom)) { rexsh_dlg_place(h, d->place, u.right, u.bottom, bx, by); d->bx = bx; d->by = by; }
-            }
-            if (!d->oldwp && nt3x25()) {
-                d->given = d->font;
-                d->oldwp = (WNDPROC)SETPROC25(h, IsWindowUnicode(h), fontwp25);
-            }
-        }
-        if (d->center) {
-            RECT r, pr; HWND par = GetParent(h); int x, y;
-            GetWindowRect(h, &r);
-            if (par && IsWindowVisible(par) && !IsIconic(par)) GetWindowRect(par, &pr);
-            else SetRect(&pr, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-            x = pr.left + ((pr.right - pr.left) - (r.right - r.left)) / 2; y = pr.top + ((pr.bottom - pr.top) - (r.bottom - r.top)) / 2;
-            if (x < 0) x = 0;
-            if (y < 0) y = 0;
-            SetWindowPos(h, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-        if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
-        if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
-        d->place = NULL;
-        rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
-        if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
-        l = d->lp; d->early = 0;
+        init25(h, d);
+        l = d->lp;
     }
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();
     if (look && ((m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) || (m == WM_CTLCOLORBTN && rexsh_btn_static((HWND)l)))) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */
@@ -631,24 +655,40 @@ int rexsh_dlgnav_on(void);
 int rexsh_dlgnav_msg(MSG *m);
 int rexsh_front_left(HWND h); void rexsh_front_gone(void), rexsh_front_new(HWND h);      /* shimapi345.c: the next window comes to the front */
 /* one dialog from a template in memory; modal or not, A or W */
+/* the length of a template */
+static SIZE_T size25(const void *tmpl)
+{
+    const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl); DWORD style;
+    if (ex) { style = *(const DWORD *)(base + 12); n = *(const WORD *)(base + 16); p = base + 26; }
+    else    { style = *(const DWORD *)base;        n = *(const WORD *)(base + 8);  p = base + 18; }
+    p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);
+    if (style & DS_SETFONT) { p += ex ? 6 : 2; while (*(const WCHAR *)p) p += 2; p += 2; }
+    for (i = 0; i < n; i++) { p = al25(p, base); p += ex ? 24 : 18; p = skipsz25(p); p = skipsz25(p); p += 2 + *(const WORD *)p; }
+    return (SIZE_T)(p - base);
+}
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
-    RX_DLG *d; void *conv = NULL, *edged = NULL, *bare = NULL; const void *use = tmpl; INT_PTR r; int ml = 0, st = 0; HMENU menu = NULL;
+    RX_DLG *d; void *conv = NULL, *edged = NULL, *bare = NULL, *lined = NULL; const void *use = tmpl; INT_PTR r; int ml = 0, st = 0, al = 0; HMENU menu = NULL;
     if (proc) proc = (DLGPROC)rexsh_wndproc_thunk((ULONG_PTR)proc);   /* shimapi80.c: NT 3.x only */
     if (tmpl) cc25(tmpl, &hi);
     if (tmpl && (bare = menu25(hi, tmpl, &menu)) != NULL) { tmpl = bare; use = bare; }
     if (tmpl) { void *e = edge25(tmpl); if (!e) e = known25(tmpl); if (e) { edged = e; tmpl = e; use = e; } }
+    if (tmpl && rexsh_alignwant() && (al = rexdlg_align((BYTE *)tmpl, 0xFFFFFFFFUL, 0)) != 0) {
+        SIZE_T n = size25(tmpl);
+        if ((lined = mem25(n + 4)) != NULL) { memcpy(lined, tmpl, n); rexdlg_align((BYTE *)lined, 0xFFFFFFFFUL, 1); tmpl = use = lined; } else al = 0;
+    }
     if (tmpl) { ml = ml25(tmpl); st = rexsh_dlgstatics(NULL, hi, tmpl); }
-    if (!tmpl || (!noex25() && !ml && !st && !menu && !rexsh_app40())) {
+    if (!tmpl || (!noex25() && !ml && !st && !menu && !al && !rexsh_app40() && !rexsh_cdwant())) {
         if (!wide && !edged && (edged = face9x25(tmpl)) != NULL) tmpl = edged;
         if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp);
         else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)tmpl, par, proc, lp) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)tmpl, par, proc, lp));
         if (edged) free25(edged);
+        free25(lined); free25(bare);
         return r;
     }
     if (g_tls == 0xFFFFFFFF) { DWORD t = TlsAlloc(); if (g_tls == 0xFFFFFFFF) g_tls = t; }
     d = (RX_DLG *)mem25(sizeof *d);
-    if (!d) return modal ? -1 : 0;
+    if (!d) { free25(lined); return modal ? -1 : 0; }
     d->proc = proc; d->lp = lp; d->ml = ml; d->hi = hi; d->tmpl = st ? tmpl : NULL; d->tmpl_font = 1; d->place = tmpl; d->menu = menu;
     if (isex25(tmpl) && !noex25()) ;                       /* the system reads it (relayed for ml only) */
     else if (isex25(tmpl)) { conv = classic25(tmpl, d); if (!conv) { free25(d); return modal ? -1 : 0; } use = conv; }
@@ -696,11 +736,23 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
     }
     else if (modal) r = wide ? DialogBoxIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : DialogBoxIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0);
     else r = (INT_PTR)(wide ? CreateDialogIndirectParamW(hi, (LPCDLGTEMPLATEW)use, par, relay25, 0) : CreateDialogIndirectParamA(hi, (LPCDLGTEMPLATEA)use, par, relay25, 0));
+    if (!modal && r && d && TlsGetValue(g_tls) == (LPVOID)d) {
+        /* A window class of the program's own whose procedure ends in DefWindowProc (Windows 2000's Calculator): nobody ever calls the
+         * dialog procedure.  The font, the places and the controls are seen to all the same. */
+        HWND h = (HWND)r;
+        TlsSetValue(g_tls, NULL); SetPropA(h, g_prop, (HANDLE)d); d->own = 1;
+        mkfont25(h, d);
+        if (nt3x25()) { d->early = 1; d->given = d->font ? d->font : (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); d->oldwp = (WNDPROC)SETPROC25(h, IsWindowUnicode(h), fontwp25); }
+        init25(h, d);
+        if (!d->oldwp) { RemovePropA(h, g_prop); free25(d); }
+        d = NULL;
+    }
     if (!modal && r) { rexsh_front_new((HWND)r); rexsh_front_dialog((HWND)r); }
     rexsh_trace(((modal && r == -1) || (!modal && !r)) ? "dialog not created" : "dialog", isex25(tmpl) ? "extended template" : "classic template",
                 (DWORD)(ULONG_PTR)r, *(const DWORD *)((const BYTE *)tmpl + (isex25(tmpl) ? 12 : 0)));
     { RX_DLG *pend = (RX_DLG *)TlsGetValue(g_tls); if (pend && (pend == d || !d)) { TlsSetValue(g_tls, NULL); free25(pend); } }   /* the dialog never came to life */
     free25(conv);
+    free25(lined);
     free25(edged);
     free25(bare);
     return r;
