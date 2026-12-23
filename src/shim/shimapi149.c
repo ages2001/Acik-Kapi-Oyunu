@@ -82,6 +82,16 @@ have:
     }
     return 1;
 }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static HFONT made149(HFONT f, const LOGFONTA *a, const LOGFONTW *w, const void *ra)      /* REX_TRACE_FONT=1 (see DeleteObject, shimapi17.c) */
+{
+    static int tr = -1; char v[4], t[120], n[LF_FACESIZE * 2]; const LOGFONTA *l = a ? a : (const LOGFONTA *)w;
+    if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_FONT", v, sizeof v) > 0;
+    if (!tr) return f;
+    if (a) lstrcpynA(n, a->lfFaceName, LF_FACESIZE); else { n[0] = 0; WideCharToMultiByte(CP_ACP, 0, w->lfFaceName, -1, n, sizeof n, NULL, NULL); }
+    wsprintfA(t, "\"%s\" %ld weight %ld set %u", n, l->lfHeight, l->lfWeight, (UINT)l->lfCharSet); rexsh_trace("font made", t, (DWORD)(ULONG_PTR)f, (DWORD)(ULONG_PTR)ra);
+    return f;
+}
 REXAPI HFONT WINAPI rex_CreateFontIndirectW(const LOGFONTW *l)
 {
     typedef HFONT (WINAPI *P)(const LOGFONTW *); static P f; LOGFONTW w;
@@ -90,7 +100,7 @@ REXAPI HFONT WINAPI rex_CreateFontIndirectW(const LOGFONTW *l)
     if (!l) return f(l);
     w = *l; w.lfFaceName[LF_FACESIZE - 1] = 0;
     rexsh_face(w.lfFaceName, (int)w.lfHeight, (int)w.lfWidth, w.lfPitchAndFamily, w.lfCharSet);
-    return f(&w);
+    return made149(f(&w), NULL, &w, ((void *const *)&l)[-1]);
 }
 REXAPI HFONT WINAPI rex_CreateFontIndirectA(const LOGFONTA *l)
 {
@@ -102,7 +112,7 @@ REXAPI HFONT WINAPI rex_CreateFontIndirectA(const LOGFONTA *l)
     rexface_lf(&a);                                             /* Windows 9x */
     if (!(GetVersion() & 0x80000000UL) && a.lfFaceName[0] && MultiByteToWideChar(CP_ACP, 0, a.lfFaceName, -1, n, LF_FACESIZE) && rexsh_face(n, (int)a.lfHeight, (int)a.lfWidth, a.lfPitchAndFamily, a.lfCharSet))
         WideCharToMultiByte(CP_ACP, 0, n, -1, a.lfFaceName, LF_FACESIZE, NULL, NULL);
-    return f(&a);
+    return made149(f(&a), &a, NULL, ((void *const *)&l)[-1]);
 }
 #define ARGS149(C) int h, int w, int e, int o, int wt, DWORD it, DWORD un, DWORD so, DWORD cs, DWORD op, DWORD cp, DWORD q, DWORD pf, C face
 #define FILL149(L) L l; int i = 0; memset(&l, 0, sizeof l); l.lfHeight = h; l.lfWidth = w; l.lfEscapement = e; l.lfOrientation = o; l.lfWeight = wt; l.lfItalic = (BYTE)it; l.lfUnderline = (BYTE)un; \
