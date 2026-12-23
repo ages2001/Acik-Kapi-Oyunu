@@ -1,7 +1,54 @@
 diff -ruN a/font.c b/font.c
---- a/font.c	2026-11-13 21:36:10.530619730 +0300
-+++ b/font.c	2026-11-13 21:36:29.923339347 +0300
-@@ -5740,7 +5740,6 @@
+--- a/font.c	2026-12-23 21:27:47.178038823 +0300
++++ b/font.c	2026-12-23 21:27:47.273327646 +0300
+@@ -4663,6 +4663,35 @@
+     RegCloseKey(hkey);
+ }
+ 
++/* RetroExtender: a program written for DirectWrite (Windows 7 and later) takes
++ * it for granted that the fonts of Windows itself are there; RichEdit 8 ends
++ * when not even Calibri can be had.  A name that is missing stands for the
++ * first of these that is installed. */
++static void rexdw_add_base_fonts(struct dwrite_fontcollection *collection)
++{
++    static const struct { const WCHAR *name; const WCHAR *stand[4]; } base[] =
++    {
++        { L"Segoe UI", { L"Tahoma", L"Arial", L"DejaVu Sans" } },
++        { L"Tahoma", { L"Arial", L"DejaVu Sans" } },
++        { L"Microsoft Sans Serif", { L"Tahoma", L"Arial", L"DejaVu Sans" } },
++        { L"Verdana", { L"DejaVu Sans", L"Arial" } },
++        { L"Trebuchet MS", { L"Arial", L"DejaVu Sans" } },
++        { L"Calibri", { L"Carlito", L"Arial", L"DejaVu Sans" } },
++        { L"Cambria", { L"Caladea", L"Times New Roman", L"FreeSerif" } },
++        { L"Georgia", { L"Times New Roman", L"FreeSerif" } },
++        { L"Consolas", { L"Lucida Console", L"DejaVu Sans Mono", L"Courier New" } },
++        { L"Lucida Console", { L"DejaVu Sans Mono", L"Courier New" } },
++    };
++    unsigned int i, k;
++
++    for (i = 0; i < ARRAY_SIZE(base); ++i)
++    {
++        if (collection_find_family(collection, base[i].name) != ~0u) continue;
++        for (k = 0; k < ARRAY_SIZE(base[i].stand) && base[i].stand[k]; ++k)
++            if (fontcollection_add_replacement(collection, base[i].name, base[i].stand[k])) break;
++    }
++}
++
+ HRESULT create_font_collection(IDWriteFactory7 *factory, IDWriteFontFileEnumerator *enumerator, IDWriteFontCollection3 **ret)
+ {
+     struct fontfile_enum {
+@@ -4842,7 +4871,10 @@
+     }
+ 
+     if (set->is_system)
++    {
+         fontcollection_add_replacements(collection);
++        rexdw_add_base_fonts(collection);
++    }
+ 
+     hr = IDWriteFontCollection3_QueryInterface(&collection->IDWriteFontCollection3_iface, riid, ret);
+     IDWriteFontCollection3_Release(&collection->IDWriteFontCollection3_iface);
+@@ -5740,7 +5772,6 @@
      local_fontfile_loader.refcount = 1;
      list_init(&local_fontfile_loader.streams);
      InitializeCriticalSectionEx(&local_fontfile_loader.cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
@@ -9,9 +56,127 @@ diff -ruN a/font.c b/font.c
  }
  
  IDWriteFontFileLoader *get_local_fontfile_loader(void)
+diff -ruN a/freetype.c b/freetype.c
+--- a/freetype.c	2026-12-23 21:27:47.178493914 +0300
++++ b/freetype.c	2026-12-23 21:27:47.224364291 +0300
+@@ -85,6 +85,7 @@
+ MAKE_FUNCPTR(FT_Outline_New);
+ MAKE_FUNCPTR(FT_Outline_Transform);
+ MAKE_FUNCPTR(FT_Outline_Translate);
++MAKE_FUNCPTR(FT_Set_Char_Size);
+ MAKE_FUNCPTR(FT_Set_Pixel_Sizes);
+ #undef MAKE_FUNCPTR
+ 
+@@ -151,6 +152,7 @@
+     LOAD_FUNCPTR(FT_Outline_New)
+     LOAD_FUNCPTR(FT_Outline_Transform)
+     LOAD_FUNCPTR(FT_Outline_Translate)
++    LOAD_FUNCPTR(FT_Set_Char_Size)
+     LOAD_FUNCPTR(FT_Set_Pixel_Sizes)
+ #undef LOAD_FUNCPTR
+ 
+@@ -528,6 +530,43 @@
+     return TRUE;
+ }
+ 
++/* RetroExtender: a scale in the transform belongs to the size of the font.  Cairo asks for size 1 and enlarges the
++   outlines by 10.67; fitted to the pixels of a font one pixel high they were crushed first (GTK 3: a, c, e, h and n
++   were black blocks).  What is left in the transform is rotation, slant and a scale that differs by direction. */
++static BOOL take_scale(float *emsize, MATRIX_2X2 *m)
++{
++    float d = m->m11 * m->m22 - m->m12 * m->m21, s, n;
++    int i;
++
++    if (d < 0.0f) d = -d;
++    if (!(d > 0.0001f && d < 1000000.0f) || (d > 0.998f && d < 1.002f)) return FALSE;
++    s = d > 1.0f ? d : 1.0f;
++    for (i = 0; i < 40; i++) /* the square root */
++    {
++        n = 0.5f * (s + d / s);
++        if (n == s) break;
++        s = n;
++    }
++    m->m11 /= s; m->m12 /= s; m->m21 /= s; m->m22 /= s;
++    if (m->m11 > 0.999f && m->m11 < 1.001f && m->m22 > 0.999f && m->m22 < 1.001f &&
++            m->m12 > -0.001f && m->m12 < 0.001f && m->m21 > -0.001f && m->m21 < 0.001f)
++        *m = identity_2x2;
++    *emsize *= s;
++    return TRUE;
++}
++
++static FT_Size set_scaled_size(FT_Face face, float *emsize, MATRIX_2X2 *m)
++{
++    FT_Size size;
++
++    if (!FT_IS_SCALABLE(face) || !take_scale(emsize, m)) return freetype_set_face_size(face, *emsize);
++    if (pFT_New_Size(face, &size)) return NULL;
++    pFT_Activate_Size(size);
++    if (!pFT_Set_Char_Size(face, (FT_F26Dot6)(*emsize * 64.0f + 0.5f), 0, 72, 72)) return size;
++    pFT_Done_Size(size);
++    return NULL;
++}
++
+ static NTSTATUS get_glyph_bbox(void *args)
+ {
+     struct get_glyph_bbox_params *params = args;
+@@ -536,14 +575,16 @@
+     FT_BBox bbox = { 0 };
+     BOOL needs_transform;
+     FT_Matrix m;
++    MATRIX_2X2 t = params->m;
++    float emsize = params->emsize;
+     FT_Size size;
+ 
+     SetRectEmpty(params->bbox);
+ 
+-    if (!(size = freetype_set_face_size(face, params->emsize)))
++    if (!(size = set_scaled_size(face, &emsize, &t)))
+         return STATUS_UNSUCCESSFUL;
+ 
+-    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &params->m, &m);
++    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &t, &m);
+ 
+     if (pFT_Load_Glyph(face, params->glyph, needs_transform ? FT_LOAD_NO_BITMAP : 0))
+     {
+@@ -556,7 +597,7 @@
+     if (needs_transform)
+     {
+         if (params->simulations & DWRITE_FONT_SIMULATIONS_BOLD)
+-            embolden_glyph(glyph, params->emsize);
++            embolden_glyph(glyph, emsize);
+ 
+         /* Includes oblique and user transform. */
+         pFT_Glyph_Transform(glyph, &m, NULL);
+@@ -678,13 +719,15 @@
+     FT_Glyph glyph;
+     FT_Size size;
+     FT_Matrix m;
++    MATRIX_2X2 t = params->m;
++    float emsize = params->emsize;
+ 
+     *params->is_1bpp = 0;
+ 
+-    if (!(size = freetype_set_face_size(face, params->emsize)))
++    if (!(size = set_scaled_size(face, &emsize, &t)))
+         return STATUS_UNSUCCESSFUL;
+ 
+-    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &params->m, &m);
++    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &t, &m);
+ 
+     if (!pFT_Load_Glyph(face, params->glyph, needs_transform ? FT_LOAD_NO_BITMAP : 0))
+     {
+@@ -693,7 +736,7 @@
+         if (needs_transform)
+         {
+             if (params->simulations & DWRITE_FONT_SIMULATIONS_BOLD)
+-                embolden_glyph(glyph, params->emsize);
++                embolden_glyph(glyph, emsize);
+ 
+             /* Includes oblique and user transform. */
+             pFT_Glyph_Transform(glyph, &m, NULL);
 diff -ruN a/main.c b/main.c
---- a/main.c	2026-11-13 21:36:10.531017067 +0300
-+++ b/main.c	2026-11-13 21:36:29.922714653 +0300
+--- a/main.c	2026-12-23 21:27:47.184744682 +0300
++++ b/main.c	2026-12-23 21:27:47.224151537 +0300
 @@ -682,7 +682,6 @@
      if (factory->fallback)
          release_system_fontfallback(factory->fallback);
@@ -152,121 +317,3 @@ diff -ruN a/main.c b/main.c
  }
  
  void factory_detach_fontcollection(IDWriteFactory7 *iface, IDWriteFontCollection3 *collection)
-diff -ruN a/freetype.c b/freetype.c
---- a/freetype.c	2026-12-23 09:27:02.563346608 +0300
-+++ b/freetype.c	2026-12-23 09:27:24.263649092 +0300
-@@ -85,6 +85,7 @@
- MAKE_FUNCPTR(FT_Outline_New);
- MAKE_FUNCPTR(FT_Outline_Transform);
- MAKE_FUNCPTR(FT_Outline_Translate);
-+MAKE_FUNCPTR(FT_Set_Char_Size);
- MAKE_FUNCPTR(FT_Set_Pixel_Sizes);
- #undef MAKE_FUNCPTR
- 
-@@ -151,6 +152,7 @@
-     LOAD_FUNCPTR(FT_Outline_New)
-     LOAD_FUNCPTR(FT_Outline_Transform)
-     LOAD_FUNCPTR(FT_Outline_Translate)
-+    LOAD_FUNCPTR(FT_Set_Char_Size)
-     LOAD_FUNCPTR(FT_Set_Pixel_Sizes)
- #undef LOAD_FUNCPTR
- 
-@@ -528,6 +530,43 @@
-     return TRUE;
- }
- 
-+/* RetroExtender: a scale in the transform belongs to the size of the font.  Cairo asks for size 1 and enlarges the
-+   outlines by 10.67; fitted to the pixels of a font one pixel high they were crushed first (GTK 3: a, c, e, h and n
-+   were black blocks).  What is left in the transform is rotation, slant and a scale that differs by direction. */
-+static BOOL take_scale(float *emsize, MATRIX_2X2 *m)
-+{
-+    float d = m->m11 * m->m22 - m->m12 * m->m21, s, n;
-+    int i;
-+
-+    if (d < 0.0f) d = -d;
-+    if (!(d > 0.0001f && d < 1000000.0f) || (d > 0.998f && d < 1.002f)) return FALSE;
-+    s = d > 1.0f ? d : 1.0f;
-+    for (i = 0; i < 40; i++) /* the square root */
-+    {
-+        n = 0.5f * (s + d / s);
-+        if (n == s) break;
-+        s = n;
-+    }
-+    m->m11 /= s; m->m12 /= s; m->m21 /= s; m->m22 /= s;
-+    if (m->m11 > 0.999f && m->m11 < 1.001f && m->m22 > 0.999f && m->m22 < 1.001f &&
-+            m->m12 > -0.001f && m->m12 < 0.001f && m->m21 > -0.001f && m->m21 < 0.001f)
-+        *m = identity_2x2;
-+    *emsize *= s;
-+    return TRUE;
-+}
-+
-+static FT_Size set_scaled_size(FT_Face face, float *emsize, MATRIX_2X2 *m)
-+{
-+    FT_Size size;
-+
-+    if (!FT_IS_SCALABLE(face) || !take_scale(emsize, m)) return freetype_set_face_size(face, *emsize);
-+    if (pFT_New_Size(face, &size)) return NULL;
-+    pFT_Activate_Size(size);
-+    if (!pFT_Set_Char_Size(face, (FT_F26Dot6)(*emsize * 64.0f + 0.5f), 0, 72, 72)) return size;
-+    pFT_Done_Size(size);
-+    return NULL;
-+}
-+
- static NTSTATUS get_glyph_bbox(void *args)
- {
-     struct get_glyph_bbox_params *params = args;
-@@ -536,14 +575,16 @@
-     FT_BBox bbox = { 0 };
-     BOOL needs_transform;
-     FT_Matrix m;
-+    MATRIX_2X2 t = params->m;
-+    float emsize = params->emsize;
-     FT_Size size;
- 
-     SetRectEmpty(params->bbox);
- 
--    if (!(size = freetype_set_face_size(face, params->emsize)))
-+    if (!(size = set_scaled_size(face, &emsize, &t)))
-         return STATUS_UNSUCCESSFUL;
- 
--    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &params->m, &m);
-+    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &t, &m);
- 
-     if (pFT_Load_Glyph(face, params->glyph, needs_transform ? FT_LOAD_NO_BITMAP : 0))
-     {
-@@ -556,7 +597,7 @@
-     if (needs_transform)
-     {
-         if (params->simulations & DWRITE_FONT_SIMULATIONS_BOLD)
--            embolden_glyph(glyph, params->emsize);
-+            embolden_glyph(glyph, emsize);
- 
-         /* Includes oblique and user transform. */
-         pFT_Glyph_Transform(glyph, &m, NULL);
-@@ -678,13 +719,15 @@
-     FT_Glyph glyph;
-     FT_Size size;
-     FT_Matrix m;
-+    MATRIX_2X2 t = params->m;
-+    float emsize = params->emsize;
- 
-     *params->is_1bpp = 0;
- 
--    if (!(size = freetype_set_face_size(face, params->emsize)))
-+    if (!(size = set_scaled_size(face, &emsize, &t)))
-         return STATUS_UNSUCCESSFUL;
- 
--    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &params->m, &m);
-+    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &t, &m);
- 
-     if (!pFT_Load_Glyph(face, params->glyph, needs_transform ? FT_LOAD_NO_BITMAP : 0))
-     {
-@@ -693,7 +736,7 @@
-         if (needs_transform)
-         {
-             if (params->simulations & DWRITE_FONT_SIMULATIONS_BOLD)
--                embolden_glyph(glyph, params->emsize);
-+                embolden_glyph(glyph, emsize);
- 
-             /* Includes oblique and user transform. */
-             pFT_Glyph_Transform(glyph, &m, NULL);

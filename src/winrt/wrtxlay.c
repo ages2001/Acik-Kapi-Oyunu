@@ -117,7 +117,7 @@ void xe_changed(WO *o, const char *key)
     if (e->type == ET_IMAGE && !strcmp(key, "Source") && e->x_) { DeleteObject((HGDIOBJ)e->x_); e->x_ = NULL; }
     if ((w = xe_win(e)) == NULL) return;
     if (!strncmp(key, "Automation", 10) || !strncmp(key, "KeyTip", 6) || !strncmp(key, "AccessKey", 9)) return;         /* (nothing that can be seen) */
-    for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { InvalidateRect(w->v->h, NULL, FALSE); return; }
+    for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { xw_redraw(w); return; }
     if (g_tree > 0 && !w->dirty) wrt_log("T?layout for %s of %s", key, o->c ? NM(o->c->name) : "?");
     xw_dirty(w);
 }
@@ -496,6 +496,7 @@ void xw_layout(XW *w)
     { char q[8]; if (g_tree < 0) g_tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (g_tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
     w->busy = 3; told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
     w->busy = 0; if (w->root) { WO *l[200]; int n = 0; updated(w->root, l, &n); for (i = 0; i < np; i++) if (pa[i]->kid && pa[i]->kid->up == pa[i]) updated(pa[i]->kid, l, &n); for (i = 0; i < n; i++) { wrt_fire(l[i], "LayoutUpdated", NULL, NULL); wo_rel(l[i]); } }
+    if (w->v->prime) isle_popups(w);
 }
 static void load(XE *e)
 {
@@ -643,6 +644,8 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (clip) { RestoreDC(dc, clip); if (e->my > 0) { RECT q; float a = (float)(r.bottom - r.top); q.left = r.right - 6; q.right = r.right - 2; q.top = r.top + (int)(a * e->sy / (a + e->my)); q.bottom = q.top + (int)(a * a / (a + e->my)); fill(dc, &q, RGB(130, 130, 130)); } }
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
 }
+void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y)        /* a popup of an island, in a window of its own whose corner is at x, y */
+{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, RGB(255, 255, 255)); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, RGB(255, 255, 255)); } }
 void xw_paint(XW *w, HDC dc, const RECT *r)
 {
     RECT c; HDC s; int cx, cy; GetClientRect(w->v->h, &c); cx = c.right; cy = c.bottom; (void)r; if (cx <= 0 || cy <= 0) return;
@@ -652,7 +655,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255)); { XE *a[16]; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
+    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255)); { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */

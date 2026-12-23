@@ -145,8 +145,10 @@ static HRESULT WINAPI st_write(WF *t, void *buf, void **out)
     return wa_readyx(k, NULL, hr, &got, out);
 }
 static HRESULT WINAPI st_flush(WF *t, void **out) { BYTE y = 1; OPEN; if (ST->s->h && ST->wr) y = (BYTE)(FlushFileBuffers(ST->s->h) != 0); return wa_ready("Boolean", S_OK, &y, out); }
+int isle_close(WF *t);                                       /* wrtisle.c */
 static HRESULT WINAPI cl_close(WF *t)                        /* IClosable of the classes here */
 {
+    if (isle_close(t)) return S_OK;
     if (t->o->fin == sfin && ST && ST->s) { src_rel(ST->s); ST->s = NULL; }
     return S_OK;
 }

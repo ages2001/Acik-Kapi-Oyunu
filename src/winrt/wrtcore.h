@@ -7,11 +7,12 @@
 typedef struct CVIEW {
     struct CVIEW *next; DWORD tid; HWND h, hq; WO *win, *disp, *view, *splash, *av, *di; int ismain;      /* hq: where tasks are announced; av: ApplicationView, di: DisplayInformation */
     void *tasks; int quit, stop, closed, shown, visible, max, full, drawn, inside, nocur; HCURSOR cur; COLORREF back; int minw, minh; float w, hh;
-    int px, py; WPARAM keys; LONG style; RECT was;
+    struct CVIEW *prime; int px, py; WPARAM keys; LONG style; RECT was;
     /* for XAML (wrtxaml.c): */
     int  (*input)(struct CVIEW *v, const char *ev, WO *args); int (*hook)(struct CVIEW *v, UINT m, WPARAM w, LPARAM l, LRESULT *r); void (*sized)(struct CVIEW *v); void (*paint)(struct CVIEW *v, HDC dc, const RECT *r); void (*suspending)(struct CVIEW *v, WO *args); void *xw; WO *xwin;
 } CVIEW;
 CVIEW *wc_view(void); CVIEW *wc_main(void);                  /* of this thread; the first one */
+CVIEW *wc_isle(HWND parent);                                 /* a child window of a window of the program's */
 CVIEW *wc_make(int is_main); CVIEW *wc_worker(void);          /* worker: only a dispatcher, no window (CoreIndependentInputSource) */
 void wc_show(CVIEW *v); void wc_visible(CVIEW *v, int on); void wc_drawn(CVIEW *v); void wc_loop(CVIEW *v);
 int  wc_post(CVIEW *v, int prio, void *handler);

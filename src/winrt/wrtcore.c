@@ -12,6 +12,7 @@
  */
 #include "wrt.h"
 #include "wrtcore.h"
+#include "wrtxaml.h"
 #include "../common/rexlegacy.h"
 #ifndef WM_MOUSEWHEEL
 #define WM_MOUSEWHEEL 0x20A
@@ -48,7 +49,7 @@ static HRESULT post(CVIEW *v, int prio, IUnknown *h, int idle, WO *op)
     TASK *t, **pp;
     if (!h) return E_INVALIDARG;
     if ((t = (TASK *)wrt_alloc(sizeof *t)) == NULL) return E_OUTOFMEMORY;
-    ADDREF(h); t->h = h; t->prio = prio; t->idle = idle; t->op = op; if (op) wo_ref(op);
+    while (v->prime) v = v->prime; ADDREF(h); t->h = h; t->prio = prio; t->idle = idle; t->op = op; if (op) wo_ref(op);
     rexl_cs_once(&g_tci, &g_tcs); EnterCriticalSection(&g_tcs);
     for (pp = (TASK **)&v->tasks; *pp; pp = &(*pp)->next) ;
     *pp = t; LeaveCriticalSection(&g_tcs);
@@ -201,10 +202,16 @@ typedef struct { DWORD size; void (__cdecl *paint)(void *ctx); void *ctx; } HOOK
 static UINT g_first;                                         /* its message that the first picture is there */
 static int under(HWND h, POINT p) { ClientToScreen(h, &p); return WindowFromPoint(p) == h; }
 static void size_keep(CVIEW *v);
+static LRESULT message(CVIEW *v, HWND h, UINT m, WPARAM w, LPARAM l);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    CVIEW *v = wc_view(); WO *a; KST k; FSIZE s;
-    if (!v || v->h != h) return DefWindowProcA(h, m, w, l);
+    CVIEW *was = wc_view(), *v = was; LRESULT r; if (v && v->h == h) return message(v, h, m, w, l);
+    for (v = g_views; v && v->h != h; v = v->next) ; if (!v || v->tid != GetCurrentThreadId() || v->closed) return DefWindowProcA(h, m, w, l);
+    TlsSetValue(g_tls, v); r = message(v, h, m, w, l); TlsSetValue(g_tls, was); return r;               /* one of several in this thread: it is the one that is asked for now */
+}
+static LRESULT message(CVIEW *v, HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    WO *a; KST k; FSIZE s;
     if (m == g_first && m) { wc_drawn(v); return 0; }
     if (v->hook) { LRESULT r = 0; if (v->hook(v, m, w, l, &r)) return r; }
     switch (m) {
@@ -222,7 +229,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
             wd_changed(v);
         }
         return 0;
-    case WM_GETMINMAXINFO: { MINMAXINFO *i = (MINMAXINFO *)l; RECT r; if (v->full) break; r.left = r.top = 0; r.right = v->minw; r.bottom = v->minh; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); i->ptMinTrackSize.x = r.right - r.left; i->ptMinTrackSize.y = r.bottom - r.top; return 0; }
+    case WM_GETMINMAXINFO: { MINMAXINFO *i = (MINMAXINFO *)l; RECT r; if (v->full || v->prime) break; r.left = r.top = 0; r.right = v->minw; r.bottom = v->minh; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); i->ptMinTrackSize.x = r.right - r.left; i->ptMinTrackSize.y = r.bottom - r.top; return 0; }
     case WM_ERASEBKGND: { RECT r; HBRUSH b; if (v->drawn) return 1; GetClientRect(h, &r); b = CreateSolidBrush(v->back); FillRect((HDC)w, &r, b); DeleteObject(b); return 1; }
     case WM_PAINT: { PAINTSTRUCT p; HDC dc = BeginPaint(h, &p); HOOKP *k = (HOOKP *)GetPropA(h, "REX.Present"); if (v->paint) v->paint(v, dc, &p.rcPaint); else if (!v->drawn) wd_splash(v, dc); EndPaint(h, &p); if (!v->paint && k && v->drawn) k->paint(k->ctx); return 0; }
     case WM_KEYDOWN: case WM_KEYUP: case WM_SYSKEYDOWN: case WM_SYSKEYUP:
@@ -251,9 +258,9 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
         pointer(v, "PointerMoved", (short)LOWORD(l), (short)HIWORD(l), w, 0, 0, 0);
         return 0;
     case WM_TIMER:                                           /* (WM_MOUSELEAVE is there from Windows 98 and NT 4.0 on) */
-        if (w == 77) { POINT p; RECT r; GetCursorPos(&p); ScreenToClient(h, &p); GetClientRect(h, &r); if (GetCapture() == h || (PtInRect(&r, p) && under(h, p))) return 0; KillTimer(h, 77); v->inside = 0; pointer(v, "PointerExited", p.x, p.y, 0, 0, 0, 0); return 0; }
+        if (w == 77) { POINT p; RECT r; GetCursorPos(&p); ScreenToClient(h, &p); GetClientRect(h, &r); if (GetCapture() == h || (PtInRect(&r, p) && under(h, p)) || (v->prime && isle_over((XW *)v->xw))) return 0; KillTimer(h, 77); v->inside = 0; pointer(v, "PointerExited", p.x, p.y, 0, 0, 0, 0); return 0; }
         break;
-    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_LBUTTON, 0, 0, 1); return 0;
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: if (v->prime && GetFocus() != h) SetFocus(h); SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_LBUTTON, 0, 0, 1); return 0;
     case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_RBUTTON, 0, 0, 3); return 0;
     case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_MBUTTON, 0, 0, 5); return 0;
     case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_MBUTTONUP:
@@ -356,15 +363,20 @@ static int size_last(int *w, int *h)
     char b[60], *p = b; int z; if (!GetPrivateProfileStringA("Window", "Size", "", b, sizeof b, sizefile())) return 0;
     { int v[3], i; for (i = 0; i < 3; i++) { v[i] = 0; for (; *p >= '0' && *p <= '9'; p++) v[i] = v[i] * 10 + *p - '0'; if (*p == ',') p++; } *w = v[0]; *h = v[1]; z = v[2]; } return z ? 2 : *w > 100 && *h > 60 ? 1 : 0;
 }
-CVIEW *wc_make(int is_main)
+static void registered(void)
 {
-    static int reg; WNDCLASSA c; CVIEW *v = (CVIEW *)wrt_alloc(sizeof *v); const WPK *p = wrt_package(); RECT r, wa; char title[128]; FSIZE want; HICON ic;
-    if (!v) return NULL;
-    if (g_tls == 0xFFFFFFFFUL) g_tls = TlsAlloc();
+    static int reg; WNDCLASSA c;
     if (!reg) {
         reg = 1; g_first = RegisterWindowMessageA("RetroExtender.FirstPicture"); memset(&c, 0, sizeof c); c.lpfnWndProc = proc; c.hInstance = wrt_inst; c.lpszClassName = "Windows.UI.Core.CoreWindow"; c.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS; RegisterClassA(&c);
         c.lpfnWndProc = qproc; c.lpszClassName = "REXWRT.Tasks"; c.style = 0; RegisterClassA(&c);
     }
+}
+CVIEW *wc_make(int is_main)
+{
+    CVIEW *v = (CVIEW *)wrt_alloc(sizeof *v); const WPK *p = wrt_package(); RECT r, wa; char title[128]; FSIZE want; HICON ic;
+    if (!v) return NULL;
+    if (g_tls == 0xFFFFFFFFUL) g_tls = TlsAlloc();
+    registered();
     v->tid = GetCurrentThreadId(); v->ismain = is_main; v->minw = 192; v->minh = 48; v->back = RGB(255, 255, 255); wd_colour(p->bg, &v->back);
     TlsSetValue(g_tls, v);
     lstrcpyA(title, p->display[0] ? p->display : p->name[0] ? p->name : "Application");
@@ -387,10 +399,16 @@ CVIEW *wc_make(int is_main)
     return v;
 }
 
+CVIEW *wc_isle(HWND parent)
+{
+    CVIEW *v = (CVIEW *)wrt_alloc(sizeof *v), *p = wc_view(); if (!v || !p) return NULL; while (p->prime) p = p->prime; registered();
+    v->tid = GetCurrentThreadId(); v->prime = p; v->shown = v->visible = v->drawn = 1; v->back = RGB(255, 255, 255); v->disp = p->disp; wo_ref(p->disp); v->hq = p->hq; v->win = wo_new("Windows.UI.Core.CoreWindow"); v->view = wo_new("Windows.ApplicationModel.Core.CoreApplicationView"); if (!v->win || !v->view) return NULL;
+    v->win->d = v->view->d = v; v->next = g_views; g_views = v; v->h = CreateWindowA("Windows.UI.Core.CoreWindow", "", WS_CHILD | WS_CLIPSIBLINGS | WS_VISIBLE, 0, 0, 0, 0, parent, NULL, wrt_inst, NULL); return v->h ? v : NULL;
+}
 CVIEW *wc_worker(void)
 {
     CVIEW *v; if (g_tls == 0xFFFFFFFFUL) g_tls = TlsAlloc();
-    if ((v = (CVIEW *)wrt_alloc(sizeof *v)) == NULL) return NULL;
+    if ((v = (CVIEW *)wrt_alloc(sizeof *v)) == NULL) return NULL; registered();
     v->tid = GetCurrentThreadId(); TlsSetValue(g_tls, v); v->disp = wo_new("Windows.UI.Core.CoreDispatcher"); v->hq = CreateWindowA("REXWRT.Tasks", "", WS_POPUP, 0, 0, 0, 0, NULL, NULL, wrt_inst, NULL);
     if (!v->disp || !v->hq) return NULL;
     v->disp->d = v; return v;

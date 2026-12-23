@@ -286,15 +286,15 @@ int pop_all(XW *w, XE **a)                                   /* the open ones, t
 void pop_gone(XE *e) { int i; for (i = 0; i < 16; i++) if (pop_loose[i] && pop_loose[i]->up == e) pop_loose[i]->up = NULL; }
 void pop_place(XW *w, XE *e)                                 /* measured and put in its place */
 {
-    XE *k = e->kid; float x, y, px, py, W = w->w, H = w->h; XE *at = (XE *)wrt_get_i(e->o, "*below", 0); int pl = wrt_get_i(e->o, "*place", 1); double hx = xe_d(e, "HorizontalOffset", 0), hy = xe_d(e, "VerticalOffset", 0); if (!k) return;
-    xe_measure(k, 1e30f, 1e30f); if (k->dh > H || k->dw > W) xe_measure(k, k->dw > W ? W : k->dw, k->dh > H ? H : k->dh); e->x = e->y = 0; e->w = e->h = 0; xe_where(e, &px, &py);
+    XE *k = e->kid; float x, y, px, py, L = 0, T = 0, W = w->w, H = w->h; XE *at = (XE *)wrt_get_i(e->o, "*below", 0); int pl = wrt_get_i(e->o, "*place", 1); double hx = xe_d(e, "HorizontalOffset", 0), hy = xe_d(e, "VerticalOffset", 0); if (!k) return; if (!wrt_get_i(e->o, "*full", 0)) isle_room(w, &L, &T, &W, &H);         /* (an island's may lie anywhere on the screen) */
+    xe_measure(k, 1e30f, 1e30f); if (k->dh > H - T || k->dw > W - L) xe_measure(k, k->dw > W - L ? W - L : k->dw, k->dh > H - T ? H - T : k->dh); e->x = e->y = 0; e->w = e->h = 0; xe_where(e, &px, &py);
     if (wrt_get_i(e->o, "*full", 0)) { xe_measure(k, W, H); xe_arrange(k, -px, -py, W, H); return; }
     if (at) {                                                /* beside an element: where there is room */
         xe_where(at, &x, &y); if (wrt_get_i(e->o, "*pt", 0)) { FPOINT q; q.x = q.y = 0; wrt_get(e->o, "*pos", &q, 8); x += q.x; y += q.y; }
-        else if (at->type == ET_ITEMS) { y += at->h; if (y + k->dh > H && y - at->h - k->dh >= 0) y -= at->h + k->dh; }
-        else if (pl == 4) { x = (W - k->dw) / 2; y = (H - k->dh) / 2; }
-        else { int t; float a = x, b = y; for (t = 0; t < 2; t++) { int q = t ? (pl ^ 1) : pl; if (q == 0) { x = a + (at->w - k->dw) / 2; y = b - k->dh - 4; } else if (q == 1) { x = a + (at->w - k->dw) / 2; y = b + at->h + 4; } else if (q == 2) { x = a - k->dw - 4; y = b + (at->h - k->dh) / 2; } else { x = a + at->w + 4; y = b + (at->h - k->dh) / 2; } if (q < 2 ? y >= 0 && y + k->dh <= H : x >= 0 && x + k->dw <= W) break; } }
-        if (x + k->dw > W) x = W - k->dw; if (y + k->dh > H) y = H - k->dh; if (x < 0) x = 0; if (y < 0) y = 0; hx = x - px; hy = y - py;
+        else if (at->type == ET_ITEMS) { y += at->h; if (y + k->dh > H && y - at->h - k->dh >= T) y -= at->h + k->dh; }
+        else if (pl == 4) { x = L + (W - L - k->dw) / 2; y = T + (H - T - k->dh) / 2; }
+        else { int t; float a = x, b = y; for (t = 0; t < 2; t++) { int q = t ? (pl ^ 1) : pl; if (q == 0) { x = a + (at->w - k->dw) / 2; y = b - k->dh - 4; } else if (q == 1) { x = a + (at->w - k->dw) / 2; y = b + at->h + 4; } else if (q == 2) { x = a - k->dw - 4; y = b + (at->h - k->dh) / 2; } else { x = a + at->w + 4; y = b + (at->h - k->dh) / 2; } if (q < 2 ? y >= T && y + k->dh <= H : x >= L && x + k->dw <= W) break; } }
+        if (x + k->dw > W) x = W - k->dw; if (y + k->dh > H) y = H - k->dh; if (x < L) x = L; if (y < T) y = T; hx = x - px; hy = y - py;
     }
     xe_arrange(k, (float)hx, (float)hy, k->dw, k->dh);
 }
@@ -304,6 +304,7 @@ int pop_away(XW *w, XE *hit)                                 /* a click outside 
     for (i = n - 1; i >= 0; i--) { for (q = hit; q && q != a[i]; q = q->up) ; if (q) break; if (!xe_b(a[i], "IsLightDismissEnabled", 0)) break; set_open(a[i]->o, 0); r = 1; }
     return r;
 }
+int pop_light(XW *w) { XE *a[16]; int n = pop_all(w, a); if (n && xe_b(a[n - 1], "IsLightDismissEnabled", 0)) { set_open(a[n - 1]->o, 0); return 1; } return 0; }       /* the last one that goes by a click beside it: 1 it is closed now */
 int pop_esc(XW *w) { XE *a[16]; int n = pop_all(w, a); if (!n) return 0; if (xe_b(a[n - 1], "IsLightDismissEnabled", 0)) { set_open(a[n - 1]->o, 0); return 1; } if (wrt_get_i(a[n - 1]->o, "*full", 0)) { WO *d = wo_inner(wrt_get_o(a[n - 1]->o, "*dlg")); if (d) { dlg_end(d, 0); return 1; } } return 0; }
 
 static void fly_close(WO *f) { WO *p = wo_of(wrt_get_o(f, "*pop")); if (p) set_open(p, 0); }

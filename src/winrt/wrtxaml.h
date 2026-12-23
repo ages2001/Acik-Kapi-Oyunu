@@ -49,6 +49,8 @@ XE  *xe_of(WO *o);                                           /* NULL: no UIEleme
 XE  *xe_from(void *p);                                       /* also behind the program's own class */
 XW  *xe_win(XE *e);                                          /* the window it is in; NULL */
 XW  *xw_here(void);                                          /* of this thread */
+XW  *xw_make(CVIEW *v); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
+int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
 void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
 void xe_changed(WO *o, const char *key);
