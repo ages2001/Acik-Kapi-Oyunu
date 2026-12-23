@@ -538,6 +538,7 @@ static int prevista41(void)
  * Windows 95: the pin on Notepad++'s tab (16 x 16, 32 bits, no mask) was a
  * black square, while the cross beside it, a PNG image the system refuses,
  * was right.  1: the image that would be taken has one - REXSHIM loads it. */
+int rexsh_fewscreen9(void); static HBITMAP few41(HINSTANCE hi, LPCSTR nm, int cx, int cy, UINT fl);
 static int alpha41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy)
 {
     DWORD v = GetVersion(); HRSRC rs; HGLOBAL g; const BYTE *d, *b; RX_ICE e[64]; int cnt, i, k; DWORD n, sz; const BITMAPINFOHEADER *bh;
@@ -558,6 +559,7 @@ static int alpha41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy)
     if (!b || sz < sizeof *bh) return 0;
     if (!memcmp(b, "\x89PNG", 4)) return 1;
     bh = (const BITMAPINFOHEADER *)b;
+    if (bh->biBitCount >= 8 && (v & 0x80000000UL) && rexsh_fewscreen9()) return 1;        /* 9x at 16 colours: REXSHIM chooses them (shimapi333.c) */
     if (bh->biBitCount != 32 || bh->biWidth <= 0 || bh->biWidth > 256 || bh->biHeight <= 0 || bh->biHeight > 512 || bh->biSize < 40) return 0;
     i = (int)(bh->biWidth * (bh->biHeight / 2));
     return sz >= bh->biSize + (DWORD)i * 4 && rexsh_has_alpha((const DWORD *)(b + bh->biSize), i);
@@ -594,9 +596,20 @@ static HBITMAP loadbm41(HINSTANCE hi, LPCSTR nm, HBITMAP b)
     if (!b) SetLastError(e);
     return b;
 }
+/* Windows 9x at 16 colours: a bitmap of 256 colours or more gets REXSHIM's choice of them (shimapi333.c) */
+static HBITMAP few41(HINSTANCE hi, LPCSTR nm, int cx, int cy, UINT fl)
+{
+    HRSRC rs; HGLOBAL g; const BITMAPINFOHEADER *h; HBITMAP b; DWORD e;
+    if (!(GetVersion() & 0x80000000UL) || !hi || (fl & 0x2010) /* a section, from a file */ || !rexsh_fewscreen9()) return NULL;
+    e = GetLastError(); rs = find41(hi, nm, 2); g = rs ? LoadResource(hi, rs) : NULL; h = g ? (const BITMAPINFOHEADER *)LockResource(g) : NULL;
+    b = h && SizeofResource(hi, rs) > sizeof *h && h->biSize >= sizeof *h && h->biBitCount >= 8 && h->biCompression == BI_RGB ? (HBITMAP)load41(hi, nm, IMAGE_BITMAP, cx, cy, fl) : NULL;
+    SetLastError(e);
+    return b;
+}
 REXAPI HBITMAP WINAPI rex_LoadBitmapA(HINSTANCE hi, LPCSTR nm)
 {
     HBITMAP b = hi ? large41(hi, nm) : NULL;
+    if (!b) b = few41(hi, nm, 0, 0, 0);
     return b ? b : loadbm41(hi, nm, LoadBitmapA(hi, nm));
 }
 REXAPI HBITMAP WINAPI rex_LoadBitmapW(HINSTANCE hi, LPCWSTR nm)
@@ -604,6 +617,7 @@ REXAPI HBITMAP WINAPI rex_LoadBitmapW(HINSTANCE hi, LPCWSTR nm)
     typedef HBITMAP (WINAPI *P)(HINSTANCE, LPCWSTR); P f; char a[256]; HBITMAP b = NULL;
     if (hi && !((ULONG_PTR)nm >> 16)) b = large41(hi, (LPCSTR)nm);
     else if (hi && WideCharToMultiByte(CP_ACP, 0, nm, -1, a, sizeof a, NULL, NULL)) b = large41(hi, a);
+    if (!b && hi) b = few41(hi, (ULONG_PTR)nm >> 16 ? a : (LPCSTR)nm, 0, 0, 0);
     if (b) return b;
     f = (P)host41("USER32.DLL", "LoadBitmapW");
     if (f) { b = f(hi, nm); return b || ((ULONG_PTR)nm >> 16) ? b : loadbm41(hi, (LPCSTR)nm, b); }
@@ -615,7 +629,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCSTR, UINT, int, int, UINT);
     P f = (P)host41("USER32.DLL", "LoadImageA");
     if (f && !nt3x41()) {
-        HANDLE r = !(fl & 0x10) && alpha41(hi, n, t, cx, cy) ? load41(hi, n, t, cx, cy, fl) : NULL;
+        HANDLE r = !(fl & 0x10) && alpha41(hi, n, t, cx, cy) ? load41(hi, n, t, cx, cy, fl) : t == IMAGE_BITMAP ? (HANDLE)few41(hi, n, cx, cy, fl) : NULL;
         if (r) return r;
         r = f(hi, n, t, cx, cy, fl);
         if (!r && prevista41() && (hi || (fl & 0x10))) { DWORD e = GetLastError(); r = load41(hi, n, t, cx, cy, fl); if (!r) SetLastError(e); }
@@ -638,6 +652,7 @@ REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int
         HANDLE r = load41(hi, (LPCSTR)n, t, cx, cy, fl);
         if (r) return r;
     }
+    if (t == IMAGE_BITMAP && !((ULONG_PTR)n >> 16)) { HANDLE r = (HANDLE)few41(hi, (LPCSTR)n, cx, cy, fl); if (r) return r; }
     if (f && !nt3x41()) {
         HANDLE r = f(hi, n, t, cx, cy, fl);
         if (r || !prevista41() || (!hi && !(fl & 0x10))) return r;
