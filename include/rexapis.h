@@ -1144,6 +1144,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SendMessageTimeoutW", "SendMessageTimeoutA",
     /* batch 365: threads that starve on Windows NT 3.x */
     "SetThreadPriority",
+    /* batch 188: a window's properties, seen by all processes (NT 3.x) */
+    "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

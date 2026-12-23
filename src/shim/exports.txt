@@ -5505,6 +5505,11 @@ SendMessageTimeoutW                      rex_SendMessageTimeoutW
 SendMessageTimeoutA                      rex_SendMessageTimeoutA
 # shimapi365.c: threads that starve on Windows NT 3.x
 SetThreadPriority                        rex_SetThreadPriority
+# shimapi188.c: a window's properties, seen by all processes (NT 3.x)
+EnumPropsA                               rex_EnumPropsA
+EnumPropsW                               rex_EnumPropsW
+EnumPropsExA                             rex_EnumPropsExA
+EnumPropsExW                             rex_EnumPropsExW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

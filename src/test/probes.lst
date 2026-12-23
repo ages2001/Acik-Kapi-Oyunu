@@ -131,3 +131,4 @@ hogtest
 semtst
 addroot
 apttst
+proptst user32.lib
