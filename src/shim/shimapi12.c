@@ -520,6 +520,8 @@ typedef struct { UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu; HBITMAP
 #define MIIM_FTYPE_ 0x100
 int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);   /* shimapi154.c */
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s);                       /* shimapi88.c */
+BOOL rexsh_mii_put(FARPROC fn, HMENU h, UINT item, BOOL bypos, const void *m, int wide, int insert);           /* shimapi332.c */
+BOOL rexsh_mii_get(FARPROC fn, HMENU h, UINT item, BOOL bypos, void *m, int wide);
 static UINT mflags12(const RX12_MII *m)
 {
     UINT f = 0;
@@ -544,7 +546,7 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, const RX12_MII *);
     P n = (P)U32("InsertMenuItemW");
     UINT f; UINT_PTR id; LPCWSTR text = L"";
-    if (n) return n(h, item, bypos, m);
+    if (n) return rexsh_mii_put((FARPROC)n, h, item, bypos, m, 1, 1);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     f = mflags12(m) | (bypos ? MF_BYPOSITION : MF_BYCOMMAND);
     id = (f & MF_POPUP) ? (UINT_PTR)m->hSubMenu : ((m->fMask & MIIM_ID_) ? m->wID : 0);
@@ -556,10 +558,12 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     if ((m->fMask & MIIM_STATE_) && (m->fState & 0x1000 /* MFS_DEFAULT */) && id) { int i, c = GetMenuItemCount(h); for (i = 0; i < c; i++) if ((f & MF_POPUP) ? (UINT_PTR)GetSubMenu(h, i) == id : GetMenuItemID(h, i) == (UINT)id) { rex_SetMenuDefaultItem(h, (UINT)i, TRUE); break; } }
     return TRUE;
 }
-static int find12(HMENU h, UINT id)
+/* an item by its number, in the menus below this one too (as every system does it); *h is the menu it is in then */
+static int find12(HMENU *h, UINT id)
 {
-    int i, n = GetMenuItemCount(h);
-    for (i = 0; i < n; i++) if (GetMenuItemID(h, i) == id) return i;
+    int i, n = GetMenuItemCount(*h), r; HMENU s;
+    for (i = 0; i < n; i++) if (GetMenuItemID(*h, i) == id) return i;
+    for (i = 0; i < n; i++) if ((s = GetSubMenu(*h, i)) != NULL && s != *h && (r = find12(&s, id)) >= 0) { *h = s; return r; }
     return -1;
 }
 REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII *m)
@@ -567,9 +571,9 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, RX12_MII *);
     P n = (P)U32("GetMenuItemInfoW");
     UINT st, kid; int pos, own = 0; HMENU sub; ULONG_PTR kdata;
-    if (n) return n(h, item, bypos, m);
+    if (n) return rexsh_mii_get((FARPROC)n, h, item, bypos, m, 1);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    pos = bypos ? (int)item : find12(h, item);
+    pos = bypos ? (int)item : find12(&h, item);
     if (pos < 0) {                                /* maybe a popup's handle */
         int i, c = GetMenuItemCount(h);
         for (i = 0; i < c; i++) if ((UINT_PTR)GetSubMenu(h, i) == (UINT_PTR)item) { pos = i; break; }
@@ -604,7 +608,7 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
     typedef BOOL (WINAPI *P)(HMENU, UINT, BOOL, const RX12_MII *);
     P n = (P)U32("SetMenuItemInfoW");
     UINT by = bypos ? MF_BYPOSITION : MF_BYCOMMAND;
-    if (n) return n(h, item, bypos, m);
+    if (n) return rexsh_mii_put((FARPROC)n, h, item, bypos, m, 1, 0);
     if (!m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (m->fMask & MIIM_STATE_) { UINT d = rex_GetMenuDefaultItem(h, (UINT)bypos, 1); if (m->fState & 0x1000 /* MFS_DEFAULT */) rex_SetMenuDefaultItem(h, item, (UINT)bypos); else if (d == item && d != (UINT)-1) rex_SetMenuDefaultItem(h, (UINT)-1, 0); }
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_ | MIIM_ID_ | MIIM_SUBMENU_ | MIIM_FTYPE_)) {

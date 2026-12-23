@@ -122,6 +122,7 @@ int rexsh_rect_override(const char *name)
 typedef LRESULT (CALLBACK *RX94_SUB)(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 REXAPI BOOL WINAPI rex_SetWindowSubclass(HWND w, RX94_SUB fn, UINT_PTR id, DWORD_PTR ref);    /* shimapi19.c */
 REXAPI BOOL WINAPI rex_RemoveWindowSubclass(HWND w, RX94_SUB fn, UINT_PTR id);
+REXAPI BOOL WINAPI rex_GetWindowSubclass(HWND w, RX94_SUB fn, UINT_PTR id, DWORD_PTR *ref);
 REXAPI LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp);
 static LRESULT CALLBACK tab94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
@@ -217,6 +218,26 @@ static LRESULT CALLBACK sta94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
     if (t == 0x0D && (m == WM_SETTEXT || m == WM_GETTEXT || m == WM_GETTEXTLENGTH)) return def94(h, m, w, l);
     if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, sta94, 96);
     return rex_DefSubclassProc(h, m, w, l);
+}
+/* A static that gets one of these types later (SetWindowLong: the labels of
+ * CrystalDiskInfo and CrystalDiskMark are made as plain text and become
+ * SS_OWNERDRAW when the program lays its window out; they were not there).
+ * Before the style is set: the text, in t; -1: nothing to do here. */
+static int own94(DWORD st) { st &= 0x1F; return st == 0x0D || (st >= 0x10 && st <= 0x12); }
+int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap)
+{
+    char c[12]; DWORD_PTR ref; DWORD pid = 0;
+    if (!nt3x94() || !h || GetClassNameA(h, c, sizeof c) != 6 || lstrcmpiA(c, "Static")) return -1;
+    if (own94(to) == (rex_GetWindowSubclass(h, sta94, 96, &ref) != 0) && (!own94(to) || (to & 0x1F) == (DWORD)ref)) return -1;
+    GetWindowThreadProcessId(h, &pid); if (pid != GetCurrentProcessId()) return -1;
+    t[0] = 0; GetWindowTextW(h, t, cap); t[cap - 1] = 0;
+    return 1;
+}
+void rexsh_static_type(HWND h, DWORD to, const WCHAR *t)
+{
+    if (own94(to)) rex_SetWindowSubclass(h, sta94, 96, (DWORD_PTR)(to & 0x1F)); else rex_RemoveWindowSubclass(h, sta94, 96);
+    if ((to & 0x1F) != 3 && (to & 0x1F) != 0x0E) SetWindowTextW(h, t);         /* (an icon's or a bitmap's "text" names a resource) */
+    InvalidateRect(h, NULL, TRUE);
 }
 /* Classes a program builds on the system's "STATIC" (GetClassInfo, its own
  * procedure in front: the Label of Windows Forms, TStaticText of the VCL):
