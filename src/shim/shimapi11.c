@@ -994,6 +994,15 @@ static void apt_flags11(DWORD m)
 #else
 #define apt_flags11(m) ((void)0)
 #endif
+/* the OLE32 the program has: RetroExtender's copy beside the system's, the one
+ * that is loaded, or the one that would be - REXCORE knows the runtime DLLs */
+static FARPROC ole11(const char *fn)
+{
+    typedef HMODULE (WINAPI *ND)(LPCSTR); HMODULE m = GetModuleHandleA("RXOLE32.DLL"), c; ND nd;
+    if (m) return GetProcAddress(m, fn);
+    if (!GetModuleHandleA("OLE32.DLL") && (c = GetModuleHandleA("REXCORE.DLL")) != NULL && (nd = (ND)GetProcAddress(c, "RexNeedDll")) != NULL && (m = nd("OLE32.DLL")) != NULL) return GetProcAddress(m, fn);
+    return host11("OLE32.DLL", fn);
+}
 static void apt_count11(int by, ULONG_PTR want)
 {
     DWORD t = apt_slot(); ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t), n;
@@ -1004,8 +1013,8 @@ static void apt_count11(int by, ULONG_PTR want)
 REXAPI HRESULT WINAPI rex_CoInitializeEx(LPVOID r, DWORD m)
 {
     typedef HRESULT (WINAPI *P)(LPVOID); typedef HRESULT (WINAPI *PX)(LPVOID, DWORD);
-    PX x = (PX)host11("OLE32.DLL", "CoInitializeEx");
-    P h = x ? NULL : (P)host11("OLE32.DLL", "CoInitialize");
+    PX x = (PX)ole11("CoInitializeEx");
+    P h = x ? NULL : (P)ole11("CoInitialize");
     DWORD t = apt_slot();
     ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t);
     ULONG_PTR want = (m & 2) ? 1 : 2;              /* COINIT_APARTMENTTHREADED */
@@ -1031,14 +1040,14 @@ REXAPI HRESULT WINAPI rex_CoInitialize(LPVOID r) { return rex_CoInitializeEx(r, 
 REXAPI void WINAPI rex_CoUninitialize(void)
 {
     typedef void (WINAPI *P)(void);
-    P h = (P)host11("OLE32.DLL", "CoUninitialize");
+    P h = (P)ole11("CoUninitialize");
     apt_count11(-1, 0);
     if (h) { h(); apt_flags11(0); }
 }
 REXAPI HRESULT WINAPI rex_OleInitialize(LPVOID r)
 {
     typedef HRESULT (WINAPI *P)(LPVOID);
-    P h = (P)host11("OLE32.DLL", "OleInitialize");
+    P h = (P)ole11("OleInitialize");
     HRESULT hr = h ? h(r) : S_OK;
     if (h && SUCCEEDED(hr)) { apt_count11(1, 1); apt_flags11(4); }
     return hr;
@@ -1046,7 +1055,7 @@ REXAPI HRESULT WINAPI rex_OleInitialize(LPVOID r)
 REXAPI void WINAPI rex_OleUninitialize(void)
 {
     typedef void (WINAPI *P)(void);
-    P h = (P)host11("OLE32.DLL", "OleUninitialize");
+    P h = (P)ole11("OleUninitialize");
     if (h) { h(); apt_count11(-1, 0); apt_flags11(0); }
 }
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
