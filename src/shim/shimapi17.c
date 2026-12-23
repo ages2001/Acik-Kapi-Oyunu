@@ -1655,13 +1655,13 @@ static void pattern17(const LOGBRUSH *lb, HBITMAP bm)
     if (lb) { if (lb->lbStyle != BS_PATTERN && lb->lbStyle != 7 /* BS_PATTERN8X8 */) return; bm = (HBITMAP)(ULONG_PTR)lb->lbHatch; }
     if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
 }
-void rexsh_editbrush(HBITMAP bm);                                              /* shimapi331.c */
+void rexsh_editbrush(HBITMAP bm); HBRUSH rexsh_brush95(HBITMAP bm);            /* shimapi331.c */
 REXAPI HBRUSH WINAPI rex_CreatePatternBrush(HBITMAP bm)
 {
     typedef HBRUSH (WINAPI *P)(HBITMAP); static P r;
     if (!r) r = (P)G17("CreatePatternBrush");
     pattern17(NULL, bm);
-    if (bm) rexsh_editbrush(bm);
+    if (bm) { HBRUSH b; rexsh_editbrush(bm); if ((b = rexsh_brush95(bm)) != NULL) return b; }
     return r ? r(bm) : NULL;
 }
 COLORREF rexsh_plain_colour(COLORREF c);                                     /* shimapi158.c */
