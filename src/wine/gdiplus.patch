@@ -2,7 +2,9 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
 
 * graphics.c: MLANG.DLL is asked for at run time, and not needed: without it a font that has the
   characters is looked for among the usual ones.  Displays of 16 and 256 colours: dithering
-  (gdiplus_dither.c).
+  (gdiplus_dither.c).  Text drawn from the glyphs' outlines (into bitmaps with alpha: .NET's double
+  buffers) has its underline and strike-out lines - Wine leaves them out - and no grey edges where the
+  system has no smooth fonts or the program asks for none.
 * font.c: only TrueType fonts are fonts for GDI+.  Windows has vector fonts too (Modern, Roman,
   Script); asked for their outline metrics they ended the list of the installed fonts with
   "out of memory" (measured on Windows NT 3.1).  The generic font without serifs is any font
@@ -183,6 +185,134 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      free(glyph_indices);
  }
  
+@@ -6069,6 +6140,67 @@
+     return Ok;
+ }
+ 
++/* RetroExtender: is this text drawn by GDI itself (with its own underline)? */
++static BOOL text_by_gdi(GpGraphics *graphics, GDIPCONST GpBrush *brush)
++{
++    return is_metafile_graphics(graphics) ||
++        (has_gdi_dc(graphics) && !graphics->alpha_hdc && brush->bt == BrushTypeSolidColor &&
++         (((GpSolidFill*)brush)->color & 0xff000000) == 0xff000000);
++}
++
++/* RetroExtender: the lines of underlined and struck out text that is drawn
++ * from the glyphs' outlines (hdc: the font is selected into it) */
++static void draw_text_lines(GpGraphics *graphics, HDC hdc, GDIPCONST GpFont *font, GDIPCONST GpBrush *brush,
++                            GDIPCONST PointF *pos, REAL width, REAL rel_height)
++{
++    OUTLINETEXTMETRICW otm;
++    TEXTMETRICW tm;
++    INT i, off, size;
++
++    if (!font->otm.otmTextMetrics.tmUnderlined && !font->otm.otmTextMetrics.tmStruckOut) return;
++    GetTextMetricsW(hdc, &tm);
++    otm.otmSize = sizeof(otm);
++    if (!GetOutlineTextMetricsW(hdc, sizeof(otm), &otm))
++    {
++        otm.otmsUnderscoreSize = otm.otmsStrikeoutSize = max(1, tm.tmHeight / 16);
++        otm.otmsUnderscorePosition = -max(1, tm.tmDescent / 2);
++        otm.otmsStrikeoutPosition = (tm.tmAscent - tm.tmInternalLeading) / 3;
++    }
++    for (i = 0; i < 2; i++)
++    {
++        PointF p[2];
++
++        if (!(i ? font->otm.otmTextMetrics.tmStruckOut : font->otm.otmTextMetrics.tmUnderlined)) continue;
++        size = max(1, (INT)(i ? otm.otmsStrikeoutSize : otm.otmsUnderscoreSize));
++        off = i ? -otm.otmsStrikeoutPosition : max(1, -otm.otmsUnderscorePosition);
++
++        p[0].X = pos->X; p[0].Y = pos->Y;
++        p[1].X = pos->X + width; p[1].Y = pos->Y;
++        gdip_transform_points(graphics, WineCoordinateSpaceGdiDevice, CoordinateSpaceWorld, p, 2);
++        if (fabs(p[0].Y - p[1].Y) < 0.01 && p[1].X > p[0].X)
++        {
++            /* whole points of the device, next to the glyphs' own base line */
++            POINT q[2];
++            GpRect area;
++            DWORD *pixels;
++
++            round_points(q, p, 2);
++            area.X = q[0].x; area.Y = q[0].y + off; area.Width = q[1].x - q[0].x; area.Height = size;
++            if (area.Width <= 0 || !(pixels = calloc(area.Width * area.Height, 4))) continue;
++            if (brush_fill_pixels(graphics, (GpBrush*)brush, pixels, &area, area.Width) == Ok)
++            {
++                gdi_transform_acquire(graphics);
++                alpha_blend_pixels(graphics, area.X, area.Y, (BYTE*)pixels, area.Width, area.Height,
++                                   area.Width * 4, PixelFormat32bppARGB);
++                gdi_transform_release(graphics);
++            }
++            free(pixels);
++        }
++        else
++            GdipFillRectangle(graphics, (GpBrush*)brush, pos->X, pos->Y + off / rel_height, width, size / rel_height);
++    }
++}
++
+ struct draw_string_args {
+     GDIPCONST GpBrush *brush;
+     REAL x, y, rel_width, rel_height, ascent;
+@@ -6097,6 +6229,9 @@
+         stat = draw_driver_string(info->graphics, &info->string[i], to_draw_length,
+             section->font, info->format, args->brush, &position,
+             DriverStringOptionsCmapLookup|DriverStringOptionsRealizedAdvance, NULL);
++        if (stat == Ok && !text_by_gdi(info->graphics, args->brush))      /* RetroExtender */
++            draw_text_lines(info->graphics, info->hdc, info->font_link_info.base_font, args->brush, &position,
++                            size.cx / args->rel_width, args->rel_height);
+         position.X += size.cx / args->rel_width;
+         i += to_draw_length;
+         if (stat != Ok || (i - info->index) >= info->length) break;
+@@ -7774,10 +7909,22 @@
+     int pixel_data_stride;
+     GpRect pixel_area;
+     UINT ggo_flags = GGO_GRAY8_BITMAP;
++    BOOL mono;
+ 
+     if (length <= 0)
+         return Ok;
+ 
++    /* RetroExtender: text without grey edges where that is asked for, or where
++     * the system has no smooth fonts (before Windows 98 / 2000) or not switched on */
++    mono = graphics->texthint == TextRenderingHintSingleBitPerPixel ||
++           graphics->texthint == TextRenderingHintSingleBitPerPixelGridFit;
++    if (graphics->texthint == TextRenderingHintSystemDefault)
++    {
++        BOOL smooth = FALSE;
++        mono = !SystemParametersInfoW(SPI_GETFONTSMOOTHING, 0, &smooth, 0) || !smooth;
++    }
++    if (mono) ggo_flags = GGO_BITMAP;
++
+     if (!(flags & DriverStringOptionsCmapLookup))
+         ggo_flags |= GGO_GLYPH_INDEX;
+ 
+@@ -7895,7 +8042,7 @@
+ 
+         left = pti[i].x + glyphmetrics.gmptGlyphOrigin.x;
+         top = pti[i].y - glyphmetrics.gmptGlyphOrigin.y;
+-        stride = (glyphmetrics.gmBlackBoxX + 3) & (~3);
++        stride = mono ? ((glyphmetrics.gmBlackBoxX + 31) >> 5) * 4 : (glyphmetrics.gmBlackBoxX + 3) & (~3);
+ 
+         for (y=0; y<glyphmetrics.gmBlackBoxY; y++)
+         {
+@@ -7903,8 +8050,15 @@
+             BYTE *text_val = text_mask + (left - min_x) + (top - min_y + y) * text_mask_stride;
+             for (x=0; x<glyphmetrics.gmBlackBoxX; x++)
+             {
+-                *text_val = min(64, *text_val + *glyph_val);
+-                glyph_val++;
++                if (mono)
++                {
++                    if (glyph_val[x >> 3] & (0x80 >> (x & 7))) *text_val = 64;
++                }
++                else
++                {
++                    *text_val = min(64, *text_val + *glyph_val);
++                    glyph_val++;
++                }
+                 text_val++;
+             }
+         }
 --- a/region.c
 +++ b/region.c
 @@ -20,6 +20,8 @@

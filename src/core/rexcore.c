@@ -605,6 +605,11 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
             if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
             if (g_shim) { FARPROC s4 = p_GetProcAddress(g_shim, name); if (s4) return s4; }
         }
+        if (rexl_empty9x(name, r)) {                                         /* NTDLL's "ret": REXSHIM's (shimapi248.c), or there is none */
+            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+            r = g_shim ? p_GetProcAddress(g_shim, name) : NULL;
+            if (!r) SetLastError(ERROR_PROC_NOT_FOUND); else return r;
+        }
     }
     /* activation contexts (Windows XP): the runtime of Visual C++ 2005 / 2008
      * asks for FindActCtxSectionStringW and, when there is one, looks for the
@@ -1333,6 +1338,23 @@ static void tls_startup(void)
     tls_thread_attach();                    /* the thread the process starts with */
 }
 #endif /* !_WIN64 */
+
+/* called by the entry stub of a packed DLL (rexpe_hdr_entry): it runs with the
+ * header it came with, and gets the prepared one back afterwards */
+typedef struct { char id[4]; DWORD n, entry, old; BYTE hdr[1]; } RX_HDR;
+__declspec(dllexport) BOOL WINAPI RexHdrEntry(RX_HDR *r, HINSTANCE m, DWORD why, LPVOID resv)
+{
+    BOOL (WINAPI *f)(HINSTANCE, DWORD, LPVOID) = (BOOL (WINAPI *)(HINSTANCE, DWORD, LPVOID))((BYTE *)m + r->entry); BYTE *k; BOOL ok; DWORD p, q;
+    if (why != DLL_PROCESS_ATTACH) return f(m, why, resv);
+    k = (BYTE *)HeapAlloc(GetProcessHeap(), 0, r->n);
+    if (!k || !VirtualProtect(m, r->n, PAGE_READWRITE, &p)) { if (k) HeapFree(GetProcessHeap(), 0, k); return f(m, why, resv); }
+    memcpy(k, m, r->n); memcpy(m, r->hdr, r->n);
+    rexc_trace("a packed DLL starts with the header it came with", "", (DWORD)(ULONG_PTR)m, r->n);
+    ok = f(m, why, resv);
+    if (VirtualProtect(m, r->n, PAGE_READWRITE, &q)) memcpy(m, k, r->n);         /* (the unpacker may have changed the page) */
+    VirtualProtect(m, r->n, p, &q); HeapFree(GetProcessHeap(), 0, k);
+    return ok;
+}
 
 /* called by the entry stub of a prepared DLL that has thread-local storage,
  * before the DLL's own entry point (see above) */
@@ -2235,11 +2257,14 @@ static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
     if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
     return TRUE;
 }
-static DWORD WINAPI front_thread(LPVOID p)
+static int front_ours(const FRONT1 *f) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == f->pid; }
+/* 1: the program is over or the user has gone on to something else */
+static int front_first(FRONT1 *f)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
+    DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
         if (!f->proc) Sleep(200);
@@ -2248,8 +2273,27 @@ static DWORD WINAPI front_thread(LPVOID p)
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
-            break;
+            return 0;
         }
+    }
+    return 1;
+}
+/* The first window may be a picture shown while the program starts; when it
+ * goes, NT 3.x gives the foreground to another program's window, and the one
+ * it was shown for lay behind (the set-up of the .NET Framework 4).  So the
+ * next one is brought to the front as well, as long as this program was in
+ * front until then and its window lived for less than two minutes. */
+static DWORD WINAPI front_thread(LPVOID p)
+{
+    FRONT1 *f = (FRONT1 *)p; int again = 5;
+    while (again-- && !front_first(f) && (GetWindowLongA(f->found, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) {     /* (a window with a title is no such picture) */
+        DWORD t0 = GetTickCount(); int ours = 1, now;
+        while (GetTickCount() - t0 < 120000 && IsWindow(f->found) && IsWindowVisible(f->found)) {
+            if (!f->proc) Sleep(200);
+            else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
+            if ((now = front_ours(f)) != 0 || IsWindow(f->found)) ours = now;
+        }
+        if (!ours || front_ours(f) || (IsWindow(f->found) && IsWindowVisible(f->found))) break;
     }
     if (f->proc) CloseHandle(f->proc);
     HeapFree(GetProcessHeap(), 0, f);
@@ -3379,6 +3423,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
           if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
+      if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
         sl = GetSystemDirectoryA(sys, sizeof sys);
@@ -3917,7 +3962,18 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
+/* Petite's unpacker (BASS.DLL, many games) calls this with a stack that is
+ * not at a multiple of 4 - it has pushed the flags as 16 bits.  The kernel of
+ * Windows NT 3.1 refuses structures at such an address, so that no file could
+ * be opened: every DLL not loaded yet was "not found" (measured). */
+#if defined(__WATCOMC__) && !defined(_WIN64)
+extern HMODULE al_call(void *f, const void *a);
+#pragma aux al_call = "mov ebx, esp" "and esp, -4" "push edx" "call eax" "mov esp, ebx" parm [eax] [edx] value [eax] modify [ebx ecx edx];
+static HMODULE WINAPI loadlib_a(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return ((ULONG_PTR)&name & 3) ? al_call((void *)loadlib_a, name) : rexc_LoadLibraryExA(name, NULL, 0); }
+#else
 HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+#endif
 /* GetModuleHandle of a DLL the program has as a ReactOS alias (RXCOMCTL.DLL
  * for COMCTL32.DLL): the alias.  Delphi's CommCtrl takes TaskDialogIndirect
  * from GetModuleHandle("comctl32.dll") - none on NT 3.1, so HxD's language
@@ -4026,10 +4082,18 @@ static int twin_path(const char *f, char *out)             /* the other way */
     lstrcpyA(out, g_twin); lstrcpyA(out + g_twinn, f + g_homen);
     return 1;
 }
+/* everywhere else REXSHIM's answer (shimapi227.c): the long name on NT 3.1's
+ * FAT drives, the error of later systems for a buffer that is too small */
+static FARPROC shim_modname(const char *n)
+{
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    return g_shim && p_GetProcAddress ? p_GetProcAddress(g_shim, n) : NULL;
+}
 DWORD WINAPI rexc_GetModuleFileNameA(HMODULE m, LPSTR b, DWORD n)
 {
-    char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return GetModuleFileNameA(m, b, n);
+    typedef DWORD (WINAPI *P)(HMODULE, LPSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
+    if (!real) { real = (P)shim_modname("GetModuleFileNameA"); if (!real) real = GetModuleFileNameA; }
+    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
     k = (DWORD)lstrlenA(o);
     if (k >= n) { memcpy(b, o, n); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, o, k + 1); SetLastError(0);
@@ -4039,6 +4103,7 @@ DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
 {
     typedef DWORD (WINAPI *P)(HMODULE, LPWSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; WCHAR w[MAX_PATH]; DWORD r, k;
     if (!real && (GetVersion() & 0x80000000UL)) { if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL"); if (g_uni) real = (P)p_GetProcAddress(g_uni, "GetModuleFileNameW"); }
+    if (!real) real = (P)shim_modname("GetModuleFileNameW");
     if (!real) real = GetModuleFileNameW;
     if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
     k = (DWORD)lstrlenW(w);
@@ -4380,6 +4445,7 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
     conv_init();
+    if (!cap) d = NULL;          /* only the length is asked: where to is not looked at (Snes9x passes a pointer it has not set yet: by chance the source's) */
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         if (cp == 65000 ? fl != 0 : (fl & ~8UL) != 0) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
@@ -4413,6 +4479,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
     conv_init();
+    if (!cap) d = NULL;
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
         /* (every character can be written: a program must not ask which could not) */
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d || def || used) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
@@ -4902,7 +4969,7 @@ static void ml_button(HWND w, DWORD st, const void *cls, int wide)
     typedef BOOL (WINAPI *P)(HWND);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || !(st & 0x30C0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || !(st & 0x3CC0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     if ((ULONG_PTR)cls >= 0x10000UL && ((wide ? *(const WCHAR *)cls : *(const char *)cls) | 0x20) != 'b') return;      /* the bits mean other things to other classes */
     if (!asked) {
         asked = 1;

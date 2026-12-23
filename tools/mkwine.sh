@@ -61,6 +61,9 @@ if [ ! -s "$MUSL" ]; then
     "$T-gcc" -c $CPU -O2 -w -D_ACRTIMP= -D_CRTIMP= -D_MSVCR_VER=0 -I"$W/include/msvcrt" -I"$W/include" -o "$B/musl/wmath.o" "$G/wmath.c"
     "$T-ar" rc "$MUSL" "$B"/musl/*.o
 fi
+if [ "$G/wmath.c" -nt "$B/musl/wmath.o" ]; then               # (ours has more by now)
+    "$T-gcc" -c $CPU -O2 -w -D_ACRTIMP= -D_CRTIMP= -D_MSVCR_VER=0 -I"$W/include/msvcrt" -I"$W/include" -o "$B/musl/wmath.o" "$G/wmath.c"; "$T-ar" r "$MUSL" "$B/musl/wmath.o"
+fi
 # MSVCRT.DLL under the names it exports (the import library of mingw-w64 leaves out pow, exp, fmod ...)
 CRT="$B/libcrt.a"
 if [ ! -s "$CRT" ]; then
@@ -128,13 +131,15 @@ PINC="-DFAR= -DZ_SOLO -I$W/libs/tiff/libtiff -I$W/libs/jpeg -I$W/libs/png -I$W/l
 # what a source that uses it is compiled with (Wine's configure: ZLIB_PE_CFLAGS ...)
 libcf() {
     printf %s "-I$W/libs/$1 -I$W/libs/$1/include "
-    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC";; vkd3d) printf %s "-DLIBVKD3D_SOURCE";; mpg123) printf %s "-I$W/libs/mpg123/src/include -I$W/libs/mpg123/src/compat";; esac
+    case "$1" in zlib) printf %s "-DFAR= -DZ_SOLO";; xml2) printf %s "-DLIBXML_STATIC";; xslt) printf %s "-DLIBXSLT_STATIC -DLIBEXSLT_STATIC";; vkd3d) printf %s "-DLIBVKD3D_SOURCE";; mpg123) printf %s "-I$W/libs/mpg123/src/include -I$W/libs/mpg123/src/compat";;
+        fluidsynth) for d in bindings drivers midi rvoice sfloader synth utils; do printf %s " -I$W/libs/fluidsynth/src/$d"; done;; esac
 }
 mklib() {
     local L="$W/libs/$1" A="$B/lib_$1.a" s o D
     [ ! -s "$A" ] || return 0
     [ -d "$L" ] || { tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/libs/$1"; }
     D="$(sed -n 's/^EXTRADEFS *= *//p' "$L/Makefile.in")"; mkdir -p "$B/$1.lib"
+    [ "$1" != fluidsynth ] || D="$D -U__WINESRC__"                  # (its glib.h wants winsock.h)
     for s in $(sed -n '/^SOURCES/,$p' "$L/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.c\b'); do
         o="$B/$1.lib/$(echo "${s%.c}" | tr / _).o"
         compile $FL $D $(libcf "$1") -I"$L/src" $WINC -o "$o" "$L/$s"
@@ -186,7 +191,10 @@ for M in "$@"; do
     if [ "$M" = rxrpcss ]; then mkrpcss; continue; fi
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete
-        mkdir -p "$N"; cp -r "$W/dlls/$M/." "$N/"
+        mkdir -p "$N"
+        PS="$(sed -n 's/^PARENTSRC *= *//p' "$W/dlls/$M/Makefile.in")"      # (one source for many versions: D3DX9_24 to 43, XAUDIO2_0 to 7)
+        [ -z "$PS" ] || (cd "$W/dlls/$M/$PS" && find . -maxdepth 1 -type f ! -name Makefile.in ! -name '*.spec' -exec cp {} "$N/" \;)
+        cp -r "$W/dlls/$M/." "$N/"
         sed -i '/DebugInfo->Spare\[0\] *=/d' "$N"/*.c
         [ ! -f "$G/$M.patch" ] || (cd "$N" && patch -s -p1 < "$G/$M.patch")
         update "$N" "$P"; find "$N" -type f -delete; touch "$P/.done"
@@ -197,13 +205,14 @@ for M in "$@"; do
     for s in $LIBS; do s="${s#-l}"; [ "$s" = uuid ] || wlib "$s" || true; done
     # (a module built here before: its import library from its own list of functions - RTWORKQ for MFPLAT, MFPLAT for MF)
     for s in $LIBS; do s="${s#-l}"; [ ! -f "$B/$s.obj/$s.def" ] || [ "$LIBD/lib$s.a" -nt "$B/$s.obj/$s.def" ] || python3 -I "$HERE/tools/implib.py" "$B/$s.obj/$s.def" "$LIBD/lib$s.a" "$T-dlltool"; done
-    CF="$FL $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in")"; CLIB="$CRT $MUSL $CRT"; PROXY=""; XL=""
+    CF="$FL $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in")"; CLIB="$CRT $MUSL $CRT"; PROXY=""; XL=""; LATE=""
     for n in $(grep -o '\$([A-Z0-9]*_PE_LIBS)' "$P/Makefile.in" | sed 's/^\$(//; s/_PE_LIBS)$//' | tr A-Z a-z | sort -u); do
         case "$n" in musl|tiff|jpeg|png) continue;; esac              # (the picture libraries need each other: plib)
         mklib "$n"; XL="$XL $B/lib_$n.a"; CF="$CF $(libcf "$n")"
     done
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
+    riched32) ilib riched20; OWNLIB="";;                         # (the window procedure is RICHED20.DLL's)
     riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/we_uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)
     mlang)    LIBS="-loleaut32 $LIBS"; OWNLIB="";;
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
@@ -212,12 +221,15 @@ for M in "$@"; do
     msi)      ilib mspatcha; OWNLIB="";;
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
+    xaudio2_*|xactengine*|xapofx*|x3daudio*)                   # (FAudio, libs/faudio: what it wants of Media Foundation at the first use)
+              wlib mfuuid; LATE=1; LIBS="$LIBS -lmfuuid"; OWNLIB="";;
     msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac
     if [ "$(cat "$O/.opt" 2>/dev/null)" != "$CF" ]; then find "$O" -name '*.o' -delete; printf '%s' "$CF" > "$O/.opt"; fi       # other options: everything anew
+    [ -z "$LATE" ] || compile $FL $WINC -o "$O/we_mf.o" "$G/faudio_late.c"
     SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\)\b')"
-    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
+    WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep '^-D' | tr '\n' ' ') $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
     for s in $SRCS; do                                               # headers of its own first
         case "$s" in
         *.idl) ! grep -q "pragma makedep .*\(header\|proxy\|typelib\)\b" "$P/$s" || $WL -h -o "$P/$(basename "$s" .idl).h" "$P/$s";;
@@ -277,7 +289,7 @@ for M in "$@"; do
     if grep -q "DllRegisterServer" "$P/$M.spec" && grep -qi "makedep .*register\|WINE_REGISTRY" "$P"/*.idl "$P"/*.rc 2>/dev/null && ! "$T-nm" $OBJS 2>/dev/null | grep -q " T _DllRegisterServer"; then OBJS="$OBJS $O/we_dll_register.o"; fi
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$DLL" | tr a-z A-Z)" "$T-nm" "$O/$M.def" $(echo "$OBJS" | tr ' ' '\n' | grep -v '\.res\.o$') $OWNLIB
     "$T-gcc" -shared -nostdlib -o "$O/$DLL" $OBJS "$O/wdbg.o" "$O/$M.def" -L"$LIBD" -Wl,--start-group "$O/libwx.a" $LIBS $XL -Wl,--end-group -luuid -luser32 -ladvapi32 -lkernel32 -lntdll $CLIB -lgcc \
-        -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
+        -Wl,-e,_wine_entry@12 -Wl,--enable-stdcall-fixup -Wl,--exclude-all-symbols -Wl,--gc-sections -Wl,-Map,"$O/$M.map" -s
     cp "$O/$DLL" "$OUT/$DLL"
     ls -l "$OUT/$DLL"
 done

@@ -22,6 +22,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "rexdlls.h"
+#include "rexlegacy.h"
 #include "rexfix.h"
 #include "rexdibh.h"
 
@@ -271,6 +272,7 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     if (!p || !(GetVersion() & 0x80000000UL)) return 0;
     L = lstrlenA(fn);
     if (!L) return 0;
+    if (rexl_empty9x(fn, p)) return 1;
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
     return c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9;
 }
@@ -965,7 +967,8 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
     if (fn[0] != '#' && rexh_signed(fn)) return 1;
-    if (fn[0] != '#' && (GetVersion() & 0x80000000UL) && !rexl_ncmp(fn, "GetUserNameA")) return 1;      /* nobody logged on (shimapi247.c) */
+    if (fn[0] != '#' && rexfix_devlists(fn)) return 1;
+    if (fn[0] != '#' && rexh_9x_drives(fn)) return 1;      /* shimapi247.c, shimapi213.c, shimapi26.c */
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;

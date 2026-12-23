@@ -99,8 +99,9 @@ static const WCHAR *devpath0(const WCHAR *in, WCHAR *buf, int cap)
 static const char *devpath0_a(const char *in, char *buf, int cap)
 {
     const char *r; int i = 0; char v;
-    if (!pre26a(in) || !old26()) return in;
+    if (!pre26a(in) || (!old26() && !(GetVersion() & 0x80000000UL))) return in;
     r = in + 4;
+    if ((GetVersion() & 0x80000000UL) && !vol26a(r) && r[1] != ':' && rexl_strnicmp(r, "UNC\\", 4)) return in;      /* (a device interface: iface26) */
     if ((v = vol26a(r)) != 0) {
         r += REXVOL_LEN;
         if (!*r) { buf[i++] = '\\'; buf[i++] = '\\'; buf[i++] = '.'; buf[i++] = '\\'; }
@@ -244,6 +245,7 @@ static int ifaceW26(const WCHAR *f, DWORD acc, WCHAR *w, HANDLE *h)
 #define ATTR26(acc, f) do { if ((acc) && !((acc) & (GENERIC_READ | GENERIC_ALL | FILE_READ_ATTRIBUTES)) && (f) && !CON26(f) && old26()) (acc) |= FILE_READ_ATTRIBUTES; } while (0)
 HANDLE rexsh_pipe66_open(LPCWSTR name, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl); void rexsh_pipe66_closed(HANDLE h);     /* shimapi66.c */
 static int is9x_26(void) { return (GetVersion() & 0x80000000UL) != 0; }
+const WCHAR *rexsh_compfont(const WCHAR *asked, const WCHAR *real, WCHAR *out);          /* shimapi342.c: WPF's lists of fonts */
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     HANDLE h; WCHAR g26[MAX_PATH], i26[64]; int ri;
@@ -262,7 +264,9 @@ REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURI
     if (!OPENS26(disp)) { NW(c, f); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); MADE26(h != INVALID_HANDLE_VALUE, c_); rexsh_cpl_open(h, c_); }
     else {
         PW(b, f);
+        WCHAR cf26[MAX_PATH]; const WCHAR *cf;
         if (READS26(acc)) b_ = rexsh_sysfile(b_, b);
+        if (acc == GENERIC_READ && disp == OPEN_EXISTING && (cf = rexsh_compfont(f, b_, cf26)) != NULL) b_ = cf;
         h = INVALID_HANDLE_VALUE;
         if (disp == OPEN_EXISTING && ONLYREADS26(acc, fl) && old26()) {
             WCHAR o26[MAX_PATH * 2]; const WCHAR *q; int did = 0;
@@ -294,6 +298,7 @@ REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURIT
 {
     char g26[MAX_PATH], i26[64]; int ri; HANDLE hi26;
     if ((ri = iface26(f, acc, i26, &hi26)) != 0) { if (ri == 2) return hi26; f = i26; }
+    if (f && is9x_26() && pre26a(f) && vol26a(f + 4) && !f[4 + REXVOL_LEN]) f = devpath0_a(f, i26, sizeof i26);      /* a volume's name: "\\.\X:" */
     if (ISPIPE26(f) && !is9x_26()) { WCHAR w[MAX_PATH]; if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) return rex_CreateFileW(w, acc, share, sa, disp, fl, tmpl); }
     if ((acc & 0x40) && old26()) acc &= ~0x40UL;         /* (see the W form) */
     share = SHARE26(acc, share, disp, fl); ATTR26(acc, f);
@@ -1025,6 +1030,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         return FALSE;
     }
     if (ov && !is9x26() && rexsh_port_io(code >> 16 == 9 ? IO26_FS : IO26_DEV, h, in, inlen, out, outlen, code, ov, ret, &ok)) return ok;
+    if (is9x26() && (r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;      /* a USB hub or controller (WINUSB's tree) */
     if (!stor26()) { BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov); return ok; }
     if ((r = rexsh_usb_ioctl(h, code, in, inlen, out, outlen, ret, ov)) != 0) return r > 0;
     if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */

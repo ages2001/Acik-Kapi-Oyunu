@@ -893,6 +893,476 @@ Windows 95 loader's rules for patched images. **by ages2001**
 - `tools/vmtest.py --put` creates the folders of its target (files can be
   placed before the package is installed).
 
+#### .NET, WPF, Windows Installer
+
+- .NET: the CLR 2.0 (2.0.50727.3053) runs console and Windows Forms programs
+  on Windows NT 3.1 (menus, tool and status strips, tab control, list and tree
+  views with images).
+- Microsoft's original .NET Framework 2.0 SP1 setup starts and installs on NT
+  3.1 (in work - to be verified to its end).
+- Windows Installer version 4.5 (ReactOS's msi.dll) stands where a program
+  looks for it: a file of the system folder that is not there, but among
+  RetroExtender's runtime DLLs, is read from there (version, attributes,
+  contents).
+- Runtime DLLs a program asks for at run time (LoadLibrary, delay load) come
+  from `RT\` in RetroExtender's folder, prepared once for all programs.
+- Program descriptions: `Match=<file>[:<text>]` recognises a setup by a file
+  beside it.
+- The version values in the registry (CSDVersion, CurrentVersion,
+  CurrentBuildNumber, ProductName ...) follow the compatibility mode, as
+  GetVersion does.
+- SETUPAPI: 27 functions that read INF files (checked against Wine's on 4
+  files, 17469 fields: no difference).
+- Waitable timers, context help ids, EnumUILanguages; code pages CP_THREAD_ACP
+  and CP_SYMBOL; windowscodecs (picture decoders) as a runtime DLL.
+
+#### Office
+
+- Office 2007's original Setup runs on Windows NT 3.1 (in work): its COM
+  servers, custom actions in a process of their own, version resources of
+  newer files, service rights by name.
+- COM servers a system lacks are registered from RetroExtender's own folder
+  (MSXML 3); the proxies of OLE32 and OLEAUT32 where there is no OLE32 at all,
+  so that calls between processes work.
+- OpenGL 2.1 in software (OPENGL32.DLL and GLU32.DLL: Mesa 8.0.5 with
+  RetroExtender's own Windows side and REXDX's rasteriser) for programs that
+  use it on systems without it, such as Windows NT 3.1.
+- HLINK.DLL (ReactOS) for programs that import it on systems without it.
+- The Marlett font for NT 3.x: arrows and check marks that programs draw as
+  letters.
+- ProgramFiles, CommonProgramFiles, APPDATA, ALLUSERSPROFILE, PUBLIC ... in a
+  program's environment before Windows 2000.
+- Regional formats before Windows NT 3.5: GetNumberFormat, GetCurrencyFormat
+  (rounded, grouped, signs), EnumDateFormats, EnumTimeFormats, calendars,
+  SetLocaleInfo.
+- ReadFileScatter / WriteFileGather, SHBindToParent, GetCharacterPlacement and
+  other small functions.
+- NT 3.1: long file names also for fonts, metafiles, sounds, MCI, help files,
+  file security, change notifications and SearchPath.
+- REXLDR.COM: REXLDR for a command prompt - `rexldr program.exe` there keeps
+  the console, so that the output of a console program is seen (REXLDR.EXE is
+  a windowed program and hands no console on).
+- PageSetupDlg (margins, paper, orientation), timer queues
+  (CreateTimerQueueTimer ...), GetMenuItemRect, MenuItemFromPoint, private
+  data of the LSA and other functions current programs ask for.
+- FindNLSString, GetNLSVersion, IsValidLocaleName, GetCalendarInfoEx,
+  EnumCalendarInfoExEx, EnumTimeFormatsEx, VerLanguageName from KERNEL32;
+  year-and-month dates (DATE_YEARMONTH) before Windows 2000.
+- MSVCRT.DLL built from Wine 11.0 for Windows NT 3.1 and later (1296
+  functions, `tools/mkwine.sh`).
+- The runtimes MFC42, MFC42U, MSVCP60, MSVCIRT, those of Visual C++ 2002 and
+  2003 and MSVBVM50, from Microsoft's own packages.
+- The API sets of Windows 7 and later (`api-ms-win-...`) by family instead of
+  a list of names, and the DLLs Windows 7 split off (kernelbase, sechost,
+  cryptsp, cryptbase).
+- NT 3.1: the script engines of Internet Explorer 6 to 8 (JScript, VBScript).
+- NT 3.1: network components (INetCfg: install, find and remove a driver from
+  its INF file), SetupCopyOEMInf, functions of OLEPRO32.
+- EnumSystemLocales, also the W and Ex forms, lists every locale the system
+  has data for.
+- SHCreateFileExtractIcon, SHCreateShellItem, SetDefaultPrinter,
+  NetGetJoinInformation, DsGetDcName, DsMakeSpn. T2EMBED, NTDSAPI, ACTIVEDS,
+  RASDLG, RTUTILS, SNMPAPI, SFC, RASAPI32 and MPRAPI can be loaded where the
+  system has none; what cannot be done there is said with each function's own
+  error.
+- Displays of 16 and 256 colours on NT 3.1: pictures, DIB sections and
+  AlphaBlend no longer go pixel by pixel through CSRSS (about ten times
+  faster). What a program draws on a 16, 24 or 32-bit DIB section is exactly
+  what later systems give: fills, gradients, pictures, copies, blends.
+- The first start of a program in a new folder is much quicker: the ReactOS
+  runtime DLLs are patched once and then copied (NT 3.1: 0.2 instead of 17
+  seconds).
+- NT 3.1: drawing on DIB sections compares sixteen bytes at a time instead of
+  one.
+
+#### Windows programs on NT 3.x
+
+- Dialogs of programs made for Windows 4.0 or later are grey on NT 3.x as on
+  Windows 95; labels, check boxes, read-only and disabled fields with them.
+- Icons keep their own size and their transparency on NT 3.1 (which makes
+  every icon 32 x 32); small icons of lists, trees, toolbars and of the shell
+  are the file's own small images.
+- Characters a font does not have (bullets, dashes, Greek, Cyrillic, Chinese,
+  ...) are taken from another font on NT 3.x.
+- Pop-up menus higher than the screen are broken into columns; menu text in
+  any script; TPM_RETURNCMD works on NT 3.x.
+- Consolas, Cambria and other names of later fonts stay fixed-width or serif
+  fonts on NT 3.x.
+- Known programs are recognised by the program (file and product name), not by
+  the folder they are in.
+- Static controls: SS_ICON / SS_BITMAP resources, SS_NOTIFY, SS_CENTERIMAGE,
+  ellipsis styles on NT 3.x.
+- Programs: Rufus 4.16 (main window, settings, About, languages, log).
+- Drop-down lists are as high as their entries need (up to 30, as with the
+  common controls 6) and never higher than the screen on NT 3.x: a list higher
+  than the screen was not shown at all.
+- Disks and drives are found through the device interface functions
+  (SetupDi...), and answer Windows 2000's / XP's disk control codes (device
+  number, geometry and layout "Ex", length, storage properties with model and
+  serial number).
+- GetDiskFreeSpace takes NULL for the values that are not wanted on NT 3.x (it
+  stored through them before).
+- Error texts of COM / the shell (0x8000xxxx) are known on NT 3.x.
+- Programs: BOOTICE 1.3.4 (disks, all tabs).
+- Menus of ANSI programs (InsertMenuItemA, SetMenuItemInfoA) on NT 3.x: they
+  were missing altogether.
+- Menus with pictures (Delphi, C++Builder and others that draw their items)
+  look as they should on NT 3.x: bar, submenus, shortcuts, widths.
+- Page controls and tool bars of Delphi / C++Builder programs are painted on
+  NT 3.x (WM_PAINT with a DC).
+- Disabled toolbar buttons are grey instead of empty on displays of 16 and 256
+  colours.
+- The shell's icons programs take by number (folders, drives, My Computer,
+  printer, ...) exist on NT 3.x.
+- Programs that import SHELL32 names without A or W (SHBrowseForFolder ...)
+  start on NT 3.x.
+- Programs: UltraISO 9.76 (installer, menus, configuration).
+- Open and Save dialogs come up for programs made for Windows 2000 and later
+  on NT 3.x (they were refused); several chosen files, long names and the
+  current folder come back as programs expect.
+- Menus of a menu bar that are higher than the screen are broken into columns
+  on NT 3.x.
+- ShellExecute and CreateProcess take long names on NT 3.1's FAT drives, also
+  as arguments of the system's own programs.
+- GetPrivateProfileString keeps a default that lies in the output buffer
+  (settings of some programs came back empty).
+- Installers that look for the Visual C++ runtime (2008 to 2026) in the
+  registry find RetroExtender's.
+- Programs: IrfanView 4.76 (setup, pictures, settings).
+- Open and Save dialogs on NT 3.x are those of Windows 95 and later (long
+  names, list and details, "Look in", new folder, renaming) and take the
+  program's own part (hook and template), as the preview of IrfanView.
+- My Computer, drives and folders have their own pictures in lists and trees
+  of the shell on NT 3.x.
+- A control told of a new style with SetWindowLong hears of it
+  (WM_STYLECHANGED) on NT 3.1 and 3.5: lists change from "List" to "Details".
+- Drop-down lists are no longer higher than their items on NT 3.x; Esc closes
+  the open list, not the dialog.
+- Owner-drawn buttons stand on their window's colour on NT 3.x (links in
+  installers stood on a grey strip).
+- Dialogs of programs made for Windows 4.0 or later have the size they have on
+  Windows 95 on NT 3.x (they were a sixth too wide), MapDialogRect answers to
+  match.
+- Check boxes, radio buttons, group boxes and read-only fields take the
+  colours a program gives its labels on NT 3.x.
+- Light greys and other colours close to one of the display's are plain
+  instead of dotted on displays of 16 and 256 colours (NT 3.x).
+- LoadImage: LR_LOADTRANSPARENT, LR_LOADMAP3DCOLORS, LR_MONOCHROME, a size for
+  bitmaps, real DIB sections (NT 3.x).
+- Dialogs with an extended menu (MENUEX) or extended styles of Windows 95 come
+  up on NT 3.x.
+- Control Panel items of later programs (*.CPL in the system folder) work in
+  the Control Panel of NT 3.x: it showed "msvcrt.dll could not be found" each
+  time.  "rundll32 shell32.dll,Control_RunDLL file.cpl" works there too.
+- A setup program stays in front when it makes its Program Manager group.
+- Programs: Winamp 5.92 (setup), ImDisk's Control Panel item.
+- Windows of later programs move and get their size on NT 3.1 again:
+  SetWindowPos refused every call with one of the flags that came after it
+  (skinned programs stayed at the size they were created with).
+- QueueUserAPC, and waitable timers with a completion routine, on NT 3.1 and
+  3.5: threads that wait get the calls other threads send them (Winamp waited
+  for ever when it was closed).
+- DIB sections of 1, 4 and 8 bits: no write past a short colour table (a
+  program's heap was damaged), the program's own colours in GetDIBits /
+  SetDIBits; drawing in sections keeps to clip regions of any shape and is
+  faster (NT 3.x).
+- Menu items keep their text when a program draws them itself (skinned menus
+  came up without words on NT 3.x).
+- RetroExtender's own folder _REX is not shown to programs that search their
+  folders; one of them prepared itself for ever.
+- Folders given to SetDllDirectory are searched, and DLLs a plug-in takes from
+  there are prepared.
+- A search in a folder on NT 3.1's FAT drives gives each file once, also when
+  it is written anew meanwhile.
+- LoadImage without a size gives an icon's image that suits the display.
+- Objects protected with the integrity labels of Windows Vista can be created
+  on NT 3.x.
+- New tools: THRSTK (where the threads of a running process stand), PALTEST,
+  POSTEST, APCTEST.
+- Programs: Winamp 5.92 (main window with its skins).
+- Number fields and other controls that a program places itself in a dialog
+  keep their place, the arrows beside a number field stand inside it (NT 3.x).
+- Pictures in dialogs that a program puts there itself are drawn in full, with
+  their transparency for programs that use the common controls of Windows XP
+  (NT 3.x: they were black or missing).
+- Programs with long file names that are started by their bare name
+  ("uninstall.exe") are found and prepared on NT 3.1.
+- A program started while another one is being loaded no longer waits for ever
+  (a lookup in RetroExtender took the system loader's lock).
+- Properties of windows (SetProp / GetProp) with names given as text are found
+  again on NT 3.x, and programs that replace a window's procedure get their
+  own one back when they ask for it (programs made with Lazarus ended with an
+  error).
+- Progress bars have a frame on NT 3.x.
+- Programs: WinRAR 7.01 (setup, all menus, settings, archives), PeaZip 11.5.0
+  (setup).
+
+#### Games and DirectX
+
+- **REXDX.DLL: DirectX for systems without it** (NT 3.1 - 4.0, 95 without
+  DirectX): Direct3D 9 with a software rasteriser (vertex and index buffers,
+  fixed-function transform, lighting and fog, texture stages, mip maps, DXT
+  textures, alpha test and blending, z and stencil, viewport and scissor,
+  render targets, additional swap chains, state blocks) and DirectSound 1 / 8
+  mixed onto waveOut (notifications, duplicates, volume, pan, frequency). What
+  it does not have - shaders, volume textures, multisampling, 3D sound,
+  effects, recording - it reports as absent.  The picture reaches displays of
+  16, 256, 32768, 65536 and 16.7 million colours, 1:1 or scaled to a window
+  that covers the screen; on 16 colours it is mixed by light from the colours
+  the driver really shows.  Tests: D9TEST (24 scenes, compared with Wine by
+  tools/dxcmp.py), DSTEST (recording measured by tools/sndcmp.py), SHWTEST,
+  DXBENCH.
+- **REXDX.DLL, the rest of DirectX**: DirectDraw 1 to 7 (surfaces, blits with
+  scaling, mirroring, colour keys and clip lists, flipping, palettes, display
+  modes shown scaled in a window over the screen), Direct3D 2 to 7 and 8 on
+  the same rasteriser, palettes of any number, DirectInput 1 to 8 (keyboard,
+  mouse, joysticks with hat, sliders, ranges, dead zone; buffered, immediate,
+  with events, exclusive), DirectSound 3D buffers and listener (distance,
+  side, cone, Doppler), DirectSound's I3DL2 reverb as a media object, the
+  DirectX classes for CoCreateInstance.  DirectPlay and DirectMusic objects
+  can be made; there is nothing behind them, and they say so.  Not there, and
+  reported so: vertex and pixel shaders, volume textures, multisampling, force
+  feedback, the other sound effects, recording.
+- Textures in space are drawn in one loop (hidden points fetch nothing), films
+  and menus without checking every point; on 16-colour screens dark colours
+  keep their brightness.
+- joyGetPosEx on Windows NT 3.1 / 3.5, and joyGetDevCaps with the structure of
+  Windows 95 on every NT 3.x (the system copied its stack into it).
+- Buttons with pictures (BS_BITMAP, BS_ICON, BM_SETIMAGE) and BS_PUSHLIKE on
+  Windows NT 3.x, which drew nothing for them; DrawState complete.
+- Tools: D8TEST, DDWTEST, DITEST (with a made-up joystick), DSTEST 3d and fx,
+  BTNTEST, WINLIST -N; tools/dxspy.py names the calls of a DirectX trace
+  (REX_DXAPI), tools/dxcheck.py compares REXDX's method tables with the
+  headers.
+- **MP3 in the Audio Compression Manager** (NT 3.1, and beside an ACM without
+  an MP3 driver): WAVE_FORMAT_MPEGLAYER3 to PCM of any rate; the decoder is
+  libmad 0.15.1b (Copyright (C) 2000-2004 Underbit Technologies, Inc., GPL 2
+  or later, src/shim/mad).  No encoder.  Test: MP3TEST.
+- Programs with hundreds of MB of data behind them (self-extracting games) are
+  prepared without reading them into memory, with a progress window, and
+  renewed in place when REX is newer.
+- Mario Forever World CH (Multimedia Fusion 2, Direct3D 9) runs on Windows NT
+  3.1 in 16 colours with music and sound.
+
+#### Multimedia
+
+- **DirectShow** for Windows versions that have none (NT 3.x, NT 4.0, 95):
+  films and music in MPEG-1/2/4, AVI, WMV/ASF, MP4/MOV, Matroska/WebM, FLV,
+  Ogg, MP3, WAV, WMA, AAC, FLAC and more play in programs that use
+  quartz.dll's filter graph. QUARTZ, DEVENUM and MSDMO come from Wine 11.0,
+  file formats and codecs from FFmpeg 7.1.3 (LGPL parts) in the new
+  REXMEDIA.DLL. They are registered the first time a program asks for them; a
+  system with its own DirectShow keeps it, and filters a program installs
+  itself take part.
+- `tools/mkmedia.sh` builds REXMEDIA.DLL, `tools/mkwine.sh` Wine's COM
+  modules; test program GRTEST.
+- **Windows Media Format** (WMVCORE.DLL: IWMSyncReader, IWMReader) for systems
+  without it: programs that read WMA / WMV files themselves, such as a game
+  with the player's own music. Protected files are refused.
+- **Video for Windows and the ACM**: AVIFIL32, MSVFW32 (with MCIWnd, DrawDib,
+  the common codecs from Cinepak to H.264) and MSACM32 (MP3, WMA, AAC, AC-3,
+  MS and IMA ADPCM, G.711, GSM 6.10) for Windows NT 3.1, which has only an
+  early MSVFW32 and no ACM or AVIFile at all.
+- **MCI films and music**: "open film.mpg", MP3, WMA, MPEG-4 and more by the
+  device "MPEGVideo" where the system has no driver for them (NT 3.x, NT 4.0),
+  and AVI films the system's own AVI driver refuses; MCIWnd with play bar and
+  menu.
+- **The mixer functions** (mixerOpen, mixerGetLineInfo, mixerSetControlDetails
+  ...) on Windows NT 3.1, on the volumes of the sound devices.
+- **MIDI streams** (midiStreamOpen, midiStreamOut ...) on Windows NT 3.1 and
+  3.5: the usual way of games for their music.
+- DirectShow: single pictures (IVideoFrameStep).
+- Test programs WMTEST, VFWTEST, MCITEST, MIXTEST and DWPTEST.
+
+#### Network
+
+- **REXNET.DLL**: WinINet, WinHTTP, URLMON, SChannel / SSPI, CRYPT32,
+  WINTRUST, BCRYPT and the CryptoAPI for systems without them (Wine 11.0 on
+  mbed TLS 3.6.8, TLS 1.2 and 1.3, Mozilla's root certificates;
+  `tools/mknet.sh`, docs/NETWORK.md). Seen on NT 3.1: pages over HTTPS through
+  WinINet and WinHTTP; expired, wrong-name and self-signed certificates
+  refused with Windows' error numbers.
+- **Winsock 2 on Winsock 1.1** (`shimapi183.c`): network events, overlapped
+  operations with events and completion ports, ConnectEx / AcceptEx, WSAPoll,
+  receive time-outs, MSG_WAITALL. WS2TEST: 62 checks right on NT 3.1.
+- The patcher's table of DLL renames held 64 entries and dropped later ones
+  without a word: 128 now.
+- `stdrelay.py`: `REX_RELAY_DUMP` keeps the bytes of each connection.
+- REXRUND (the RUNDLL32 / REGSVR32 stand-in) keeps its stack when it calls an
+  entry point that takes no parameters (Notepad++'s installer ended in an
+  access violation).
+- Dialogs on NT 3.x: a page (DS_CONTROL) has no title bar; WM_GETFONT answers
+  the template's font in its own weight instead of NT 3.1's bold one, so pages
+  that NSIS plug-ins build look right.
+- INI files with long names on NT 3.1's FAT drives (NSIS's `ioSpecial.ini`:
+  the first and the last page of installers were missing).
+- "explorer.exe <file>" on systems without Explorer finds files with long
+  names.
+- `shimapi184.c`: GetPrivateProfileSectionNames, GetPrivateProfileStruct,
+  WritePrivateProfileStruct.
+- REXNET: private keys of PFX files, proxy passwords for WinINet and WinHTTP,
+  tunnels answered with something else than 200.
+- A program started from its own icon after RetroExtender was updated is
+  brought up to date first (an old REXSHIM.DLL beside it met newly prepared
+  plug-ins: "Entry Point Not Found").
+- Common controls: GetWindowSubclass with a NULL reference pointer
+  (Notepad++'s Plugins Admin ended in an access violation).
+- `shimapi185.c`: wsprintf with %p, %I64d / %I64u / %I64x and NULL strings on
+  systems before Windows 2000.
+- Runtime DLLs with long names that a program brings along are found on NT
+  3.1's FAT drives; API-set DLLs are left out of that rule.
+- `shimapi186.c`: GetVolumeInformationByHandleW. `shimapi187.c`: texts of
+  buttons, labels and window titles whose characters the system's bitmap fonts
+  lack (the one-character ellipsis of "Browse..." was a black bar).
+- The user's folders (desktop, start menu, documents ...) are always there
+  when a program asks for them.
+- `shimapi188.c`: window properties named by a global atom do not collide with
+  those named by a string on NT 3.x (Firefox ended without a word).
+- Preparing a very large DLL (Firefox's XUL.DLL, 117 MB) is waited for as long
+  as it takes.
+- Files that need no preparation are remembered on NT 3.x too: a browser
+  process starts within 2 s instead of 35.
+- REXNET: the WinINet option by which newer programs ask for the proxy
+  settings (INTERNET_PER_CONN_FLAGS_UI).
+- On NT 3.x a process that a program starts of itself (browser processes)
+  comes first until it is connected to its parent.
+- `shimapi189.c`: GetClipBox of a window that reaches over the edge of the
+  screen (Firefox maximized: the window was drawn 4 rows too high now and
+  then).
+- API-set DLLs that a program brings along are answered with the DLL they
+  stand for on NT 3.1 (Firefox: "Couldn't load XPCOM").
+- **Every DLL of a program gets a load address of its own when REXLDR prepares
+  it** (until now only for programs of RetroExtender's own packages). Before
+  Windows Vista a DLL whose address is taken is rewritten in memory by every
+  process: Firefox 115's XUL.DLL took 27 seconds and 100 MB in each. Firefox's
+  processes start in 1.5 seconds on NT 3.1 now.
+- `shimapi190.c`: ping (IcmpCreateFile, IcmpSendEcho, IcmpSendEcho2,
+  IcmpParseReplies) also on NT 3.1's own TCP/IP, TransmitFile.
+- Displays of 16 and 256 colours: nearly grey pixels stay grey (smoothed text
+  had coloured dots at its edges).
+- Displays of 16 and 256 colours: programs that draw their own pictures
+  (browsers, Qt, SDL) get the colour that looks most alike; Google's blue was
+  light cyan, its green teal.
+- Electron programs are recognised when their own installer puts them there,
+  and get the start switches old systems need.
+- Pings from several threads at once on NT 3.1 (each request to the stream
+  driver has an event of its own).
+- Imports by number: the table of REXSHIM's stand-in DLLs is made from the
+  export tables of the real systems (704 numbers, 367 before; UXTHEME 47,
+  OLEAUT32's 64-bit integers, MSI). Pale Moon: "Couldn't load XPCOM".
+- A setup program stays in front when its icons go into Program Manager.
+- `shimapi191.c`: DsRoleGetPrimaryDomainInformation, NetGetAadJoinInformation.
+- Bitmap fonts: glyph numbers are the codes of the font's code page before
+  Windows 2000 (Pale Moon ended when its Preferences were opened).
+- `shimapi192.c`: HKEY_CLASSES_ROOT with the user's own classes over the
+  computer's (Windows 2000's way) on NT 3.x and 4.0; default programs
+  (IApplicationAssociationRegistration); an address or a document is opened by
+  the program registered for it where the system's shell knows none. Pale Moon
+  sets itself as default browser and knows it.
+- `shimapi193.c`: GetAddrInfoExW with cancelling, FreeAddrInfoExW, DirectWrite
+  bound at load time, honest answers for wevtapi, ndfapi, tbs, d3d12, dcomp,
+  winusb, bthprops, esent and power plans.
+- `shimapi194.c`: named pipes with an integrity label, for local clients only,
+  or the first of their name, before Windows Vista.
+- PEB fields that Windows NT 3.1 leaves empty (the loader's lock) are filled
+  for programs that read them themselves.
+- A program is told at least the Windows version its own file asks for (10.0
+  for Chromium 110 and later).
+- Programs whose DLL is larger than 256 MB in memory (Chrome 159: 259 MB) load
+  on Windows NT before XP: once it has an address of its own its relocation
+  table is left out.
+- Up to 256 DLL names per program can lead to RetroExtender's own (128
+  before).
+- `shimapi195.c`: RtlGetUnloadEventTrace(Ex) - Chromium's crash handler ended
+  itself without it.
+- `shimapi222.c`: a copy of a process or thread handle with rights only
+  Windows Vista knows has no rights at all on NT 3.1 and is made with the
+  older ones now (Chrome ended itself at its start).
+- `shimapi96.c`: shared memory with an access list and no name keeps to it on
+  Windows NT before 8 (Chromium's processes try it and end themselves
+  otherwise).
+- `shimapi196.c`: RegNotifyChangeKeyValue with REG_NOTIFY_THREAD_AGNOSTIC.
+- Thread-local storage of DLLs loaded at run time on NT 3.x: their callbacks
+  run exactly once (NT 3.1 sometimes called them as well, by what a block of
+  memory held before); blocks are aligned as the DLL asks. Browser tabs that
+  crashed now and then.
+- After an update of RetroExtender a program's big files are renewed in
+  seconds: only what changes is written (Chrome's 270 MB DLL: 13 minutes
+  before, about half a minute now, on NT 3.1 in QEMU).
+- REX_TRACE names who ended a process and its exit code.
+
+#### Windows 95 / 98 / ME
+
+- **A progress window for REXSETUP and REXLDR** (`src/common/rexprog.h`): what
+  is done, the file, a bar. Until now nothing was on the screen while Setup
+  copied or a program was prepared. Seen on Windows 95.
+- **REXLDR /SETUP**, run at the end of RetroExtender's own Setup: the COM
+  servers, the type libraries and the patched runtime DLLs are prepared there
+  and not before the first window of the first program.
+- REXSETUP: files copied from a CD do not stay read-only; a file that is in
+  use is named, with Retry and Cancel; only the runtime DLLs that REXDW and
+  REXNET need go into RetroExtender's own folder.
+- **Import tables in sections without the WRITE flag** lost their bindings on
+  Windows 9x when Windows threw the page out (Notepad++ 8.9.9.1 ended in
+  KERNEL32). REXLDR makes them writable, as REXSETUP did.
+- Windows 95 refuses DLLs with a TLS directory (error 1114): hidden from its
+  loader, REXCORE does the storage.
+- Critical sections filled in at compile time (every ReactOS and Wine DLL) on
+  Windows 9x (`shimapi240.c`).
+- The system's own OLE32, OLEAUT32 and RPCRT4 stay unless a file needs more.
+- **REXUNI: the window layer anew** (`rexuni8.c`): every window procedure
+  keeps its own text form. 7-Zip's address box showed a "?" before.
+- REXUNI: the nine common dialogs (`rexuni9.c`; COMDLG32's *W functions are
+  stubs on Windows 95).
+- REXUNI: upper and lower case, character types and comparisons for all of
+  Unicode (`rexuni10.c`, `tools/mkunitab.py`); LoadStringW from the resource
+  itself; similar characters in menus and window texts for those the code page
+  lacks.
+- REX's own DLLs call working *W functions on Windows 9x (`rexwide9.h`).
+- Icons with 32-bit or PNG images, bitmaps with V4 and V5 headers, the shell's
+  icons in lists of REX's common controls (`shimapi241.c`) on Windows 9x and
+  NT 4.0.
+- Shell links on Windows 9x (IShellLinkW), and a link's target is prepared.
+- Files in the temporary folder, on the desktop and in the Start menu are not
+  Windows' own, though they lie in C:\WINDOWS on Windows 9x: they are prepared
+  (`src/common/rexwdir.h`).
+- `shimapi242.c`: HeapFree of NULL, and the NTDLL functions Windows 95 lacks
+  that runtime DLLs import.
+- The registry's version key of Windows NT under an NT compatibility mode on
+  Windows 9x (Notepad++: "does not support your OS").
+- Folders of the user on Windows 9x and NT 4.0: the shell's own, not
+  C:\REXDATA.
+- REXCORE gives up the 16-bit lock of Windows 9x while it waits for REXLDR.
+- `docs/W9X-NOTES.md`: what was measured on Windows 95.
+- **The file dialog object of Windows Vista** (IFileOpenDialog,
+  IFileSaveDialog; `shimapi243.c`) anew over the classic dialog, for every
+  system before Vista: the program's own controls (IFileDialogCustomize:
+  buttons, check boxes, lists, radio buttons, edit fields, groups, menus), the
+  events of the dialog and of the controls, labels, places, default extension,
+  the overwrite question in the system's words, Close from an event,
+  FOS_PICKFOLDERS with a folder tree. File > Open of Notepad++ 8.9.9.1 did
+  nothing before.
+- "Browse for Folder" as a tree on Windows 9x and NT 4.0, too.
+- Icons with 32-bit images: alpha before Windows XP (`alpha41`), no black
+  squares.
+- **UNICOWS.DLL**: programs linked with the Microsoft Layer for Unicode find
+  REXUNI under that name on Windows 9x (Everything 1.4 could not register its
+  window class).
+- **NTDLL.DLL for the systems based on DOS** (`shimapi244.c`, 156 functions):
+  files, events, mutexes, semaphores, memory, threads, keys, strings, SIDs,
+  access lists, bit maps, time, paths, modules. What such a system has not
+  (tokens, security of files, extended attributes) is answered with "not
+  supported".
+- **Fonts of later systems on Windows 9x** (`src/uni/uniface.h`): "MS Shell
+  Dlg 2", Tahoma, Segoe UI and others were drawn in the bold System font and
+  made dialogs too wide.
+- REXUNI: registry values of any length, REG_MULTI_SZ, size questions without
+  a buffer; message boxes and DrawText of any length; EnumFontsW,
+  GetEnhMetaFileDescriptionW; control messages write only what their mask
+  names.
+- REX_TRACE names windows, classes and dialogs that could not be made;
+  REX_TRACE_WIN=1 every window with the module of its class.
+
 ### Fixed
 - **The keyboard in dialogs that hold dialogs, on NT 3.x** (batch 76,
   `shimapi76.c`, `shimapi25.c`): installer wizards (an outer dialog with
@@ -1111,6 +1581,204 @@ Windows 95 loader's rules for patched images. **by ages2001**
   NT 3.1 start-up code zeroes section tails that newer linkers leave in
   `.rdata`; such sections are made writable (UltraISO).
 - `SHFileOperationW` was a stub that reported failure; see above.
+
+#### .NET, WPF, Windows Installer
+
+- 16-bit USER.EXE, GDI.EXE, KRNL386.EXE of NT 3.x have version information
+  (their 32-bit counterpart's): setup programs read the system's language
+  there.
+- GDI+ pictures with a transparent colour lost their black pixels on displays
+  with 256 colours or fewer (check marks, radio dots, arrows of Windows
+  Forms).
+- memcpy, memmove, memset, memcmp work word by word: installations through
+  Windows Installer spent most of their time in memmove.
+- Profile files with lines without "=" (list sections) are read whole.
+- **Pictures on displays of 16 and 256 colours** (`src/shim/fewpic.h`,
+  shimapi17.c): photographs are found among the pixels a program draws (many
+  colours, few repeats, next to more of that kind) and mixed from the few
+  colours in a 4 x 4 pattern; windows, text and icons stay as they are. For
+  DIB sections, SetDIBitsToDevice, StretchDIBits and StretchBlt (also scaled:
+  averaged in HALFTONE mode), SetDIBits, CreateDIBitmap and LoadBitmap. Seen
+  on NT 3.1 with 16 colours. `REX_NOMIX=1` switches it off.
+- **Windows Installer of Wine 11** in place of ReactOS's MSI.DLL
+  (`src/wine/msi.patch`): rows are found by their key at once (.NET Framework
+  2.0 SP2 goes in in 7 minutes on the test machine; one of its patches alone
+  had taken 13), files in use are moved aside, properties the package hides
+  stay out of the log. MSPATCHA.DLL, WINDOWSCODECS.DLL, PRNTVPT.DLL of Wine
+  11.
+- **.NET Framework 3.5 SP1's own setup** on NT 3.1: shown Windows XP
+  (`packages/NETFX35`), finds its packages (a program's parent process is
+  known there now, `src/common/rexppid.h`), .NET Framework 2.0 SP2 goes in
+  completely.
+- Version resources: the neutral language comes first, then the user's (setups
+  compared the wrong one: "File version mismatch").
+- A program started by another goes by that program's compatibility mode
+  (REX_PROFILE), not by the one before it.
+- CreateProcess: a path with blanks and without quotation marks on NT 3.1's
+  FAT. Services of `NT AUTHORITY\LocalService` and `NetworkService` before
+  Windows XP run as LocalSystem. IsValidDevmode.
+- Services: failure actions and descriptions (ChangeServiceConfig2) are kept
+  where Windows NT 3.x has no place for them; a service whose command line is
+  longer than NT 3.x takes is started through a short one (.NET's NGEN
+  service: error 123 before).
+- Windows NT 3.x: a program or DLL REX has prepared, and one an installer has
+  just written, is written through to the disk before it is started (an image
+  page could still show what stood there before: .NET Framework 3.5's
+  clwireg.exe ended with exit code 128).
+- Performance counters: a service's performance DLL this system cannot load is
+  moved to the value RexLibrary, and programs run through REX get its counters
+  all the same. Before, Dr. Watson and Performance Monitor of NT 3.1 failed
+  with "Entry Point Not Found" after .NET had been installed.
+- Batch 119: NtSecureConnectPort (with a SID: "the server is somebody else",
+  as nobody can tell before Windows 2000), WTSRegisterSessionNotification for
+  one session.
+- Vectored exception handlers work while REX_TRACE is set (.NET ended with
+  "CLR error: 80004005" in every trace).
+- Windows NT 3.1's FAT: a DLL loaded by its long path is found by its bare
+  long name afterwards, in LoadLibrary and GetModuleHandle (WPF: "Unable to
+  load DLL 'wpfgfx_v0300.dll'").
+- NONCLIENTMETRICS and ICONMETRICS: fonts have a weight (400) where the system
+  says "any"; WPF takes 1 to 999 only.
+- Batch 340: timeBeginPeriod / timeEndPeriod take a period shorter than NT
+  3.x's clock can as its shortest one; Direct3DCreate9Ex answers "not
+  available", as Windows Vista without a display driver of its model does.
+- Direct3D 8/9: GetAdapterMonitor gives the handle EnumDisplayMonitors and
+  MonitorFromPoint give (WPF looked for it among them, and drew nothing).
+- Batch 341: LoadCursor and LoadImage give the cursors NT 3.x does not have
+  (hand, help, "no", arrow with hourglass, four arrows); WPF's pages with a
+  Cursor="Hand" ended with a XamlParseException.
+- Batch 342: WPF's composite fonts name fonts that are there (Lucida Sans
+  Unicode, REXFONTS): password dots, arrows and boxes were empty.
+- Direct3D 9: software device (RegisterSoftwareDevice, D3DDEVTYPE_SW),
+  additional swap chains with their own parameters; WPF's render thread takes
+  its own software path instead of one it could not draw with.
+- The .NET set-up's RGB9Rast_2.dll answers for RGB9Rast.dll, the name Windows
+  Vista has.
+- A program's first window comes to the front also when it takes minutes to
+  appear, unless the user has turned to another window.
+- Pictures on 16 colours: a program's own flat colours and the driver's
+  version of them are no longer mixed.
+
+#### Office
+
+- A program or DLL RetroExtender prepared in place looked changed to setups
+  that check their files; on NT 3.x it is now read, copied and moved as the
+  original, and uninstallers can remove its folder.
+- NT 3.1: every locale except US English counted as not installed
+  (IsValidLocale); GetDateFormatA and GetTimeFormatA ignored format and
+  language. Setups in other languages were refused.
+- NT 3.1: GetDIBits of a large picture with the top row first came in bands in
+  the wrong order.
+- NT 3.1: SetPixelV, PolyDraw, PolyTextOut, ArcTo, AngleArc, metafiles,
+  pattern brushes and RestoreDC on DIB sections.
+- ReactOS's IMM32.DLL beside a program called ReactOS's kernel
+  (ImmDisableIME): crash on every other system.
+- NT 3.1: a folder with long file names could not be removed after its files
+  were deleted; more than 256 long names in one folder were not found; two
+  programs could lose each other's names.
+- NT 3.1: a window class given by its atom ended the program in
+  UnregisterClass.
+- NT 3.1: text with pairs of distances (ETO_PDY) was spread over the line.
+- NT 3.1: WaitNamedPipe waited for ever for a pipe whose server had ended.
+- A DLL that another handle keeps open is loaded as a prepared copy instead of
+  failing with "Entry Point Not Found".
+- Files a product put into the Windows folder (MSCOREE.DLL) are loaded as
+  prepared copies.
+- Windows Installer (ReactOS): the setup log names an installation's
+  properties without their values - a product key was written there in clear
+  text.
+- CreateProcessAsUser without a token (Windows XP) starts the program instead
+  of failing.
+- SetSecurityDescriptorControl, Get/SetNamedSecurityInfo for services and
+  named kernel objects.
+- NT 3.1: a DLL of resources only was refused (error 193) when its address was
+  taken - the setup of Office 2007 ended at its start.
+- NT 3.1: a DLL that could not be loaded stayed in the process; the next
+  thread ran into it and the program vanished without a message (the setup of
+  Office 2007 after nine of its eighteen packages).
+- NT 3.1: LoadLibraryEx with LOAD_LIBRARY_AS_DATAFILE ran the DLL; it is
+  mapped as data now.
+- NT 3.1: quoted text in the pictures of GetDateFormat and GetTimeFormat cut
+  the rest off.
+- VirtualAlloc with MEM_WRITE_WATCH failed before Windows XP.
+- NT 3.1: a DLL loaded as a data file was not found under its long name -
+  Windows Installer could not register type libraries (the setup of Office
+  2007 after eight packages).
+- Services whose program has a long or quoted path could not be started on
+  Windows NT 3.1; programs that run as services are prepared like others.
+- NT 3.1: ChangeServiceConfig with a new command line ended the service
+  controller.
+- RICHED20.DLL from Wine 11: the last word of a text was cut off, bold text
+  and the first line of a licence text were missing.
+- NT 3.x: typing into a field that Uniscribe draws was very slow - the font
+  was asked for its OpenType tables at every piece of text.
+- MsiExtractPatchXMLData, which the installers of service packs ask about each
+  patch.
+- Windows Installer: side-by-side assemblies (Visual C++ 2005 and later) are
+  installed on systems without a winsxs folder.
+- Displays of 16 and 256 colours: programs that draw into a back buffer of the
+  display's own format (Office 2007's windows) are drawn in place, without a
+  search for the nearest colour in the graphics subsystem.
+- REXLDR asks the system once per run what it has: preparing a DLL that brings
+  many others takes a fraction of the time.
+- Windows Installer (ReactOS): a custom action that crashes ends alone, as one
+  that failed. Until now the process of all custom actions was gone with it
+  and the installation was taken back (Office 2007's last package).
+- MSIEXEC started with a package waited for ever at the first custom action
+  from a DLL: it took RetroExtender's own MSIEXEC for the system's.
+- NT 3.x: after a failure the print spooler's Enum and Get functions left
+  garbage as the size of the buffer; the environment "all" stands for this
+  computer's.
+- The Restart Manager (RSTRTMGR.DLL), which the installers of service packs
+  ask who uses the files they replace, and MsiGetPatchFileList.
+- The thread data of a DLL whose start code failed is no longer handed to that
+  DLL when a thread ends.
+- Vectored exception handlers (AddVectoredExceptionHandler,
+  AddVectoredContinueHandler and NTDLL's names for them) are really called on
+  Windows NT 3.1 to 2000; they were only kept in a list.
+- REX_TRACE names the exception behind a LoadLibrary that failed.
+
+#### Games and DirectX
+
+- GetTempFileName on NT 3.1 goes on to the next name when a folder has the
+  name (it failed with ERROR_ACCESS_DENIED).
+- INI files with long names on NT 3.1's FAT drives.
+- RemoveDirectory on NT 3.1's FAT drives: a folder that only holds REX's list
+  of long names is empty (programs left their temporary folders behind).
+- RegSetValueEx on Windows NT 3.x counts the end of a string when the program
+  forgot it (a game then looked for "dmavideo.dlle").
+- wsprintf survives a %s without memory, as on Windows 95.
+- The first window of a program whose starter ends (setup engines) comes to
+  the front on NT 3.1; a program's message box is no longer hidden behind its
+  own window.
+- A DLL whose header has no room for one more section (binkw32.dll) can be
+  prepared.
+- A program started with Program Manager's File / Run gets its own folder as
+  the current one, not REXLDR's.
+- DirectInput on NT 3.1: only the thread whose window is in front is told the
+  state of the keys (WINSRV); an input thread of the program no longer takes
+  that for "all keys up".  Enter and the keypad are told apart.
+- Sound: no deadlock with libraries that stop the main thread (Miles).
+- Seen running on Windows NT 3.1, 16 colours, with sound: the demo of Grand
+  Theft Auto 2 (original set-up, level, score page), the demo of Asterix &
+  Obelix XXL 2 (films, title, menu).
+
+#### Multimedia
+
+- REXLDR: a runtime DLL that imports another one the system has in an older
+  version was tied to the system's when it was prepared first ("procedure
+  entry point ICCompressorChoose could not be located").
+- DLLs in RetroExtender's RT folder that are registered COM servers follow an
+  update.
+- Menus of MFC programs on NT 3.x that showed only the shortcuts
+  (GetMenuString asked for the length of a text).
+- Dialogs on NT 3.x whose size is calculated from their style came out eight
+  points too narrow and too low: property sheets had no margin on the right.
+- Tool bars of MFC programs on NT 3.x that did not follow the window after
+  being hidden (WM_SIZE left out).
+- A size grip (SBS_SIZEGRIP) was a tiny scroll bar on NT 3.x.
+- The position of a film was counted on after its end (DirectShow).
+- `REXLDR.COM` was not built by "build.sh loader".
 
 ### Validated on real systems (QEMU)
 - **Mozilla's own Firefox 115.45.0 ESR installer on Windows NT 3.1**

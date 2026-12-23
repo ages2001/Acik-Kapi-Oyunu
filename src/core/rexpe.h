@@ -129,6 +129,10 @@ int rexpe_managed(const char *path);      /* .NET: 1 IL only, 2 with native code
 /* the entry stub of a DLL with thread-local storage that calls
  * REXCORE!RexTlsEntry first (the image must import it already) */
 int rexpe_tls_entry(const char *path);
+/* a packed DLL, and the entry stub through which it sees the header it came
+ * with (REXCORE!RexHdrEntry, imported already; orig: the file before it was prepared) */
+int rexpe_packed(const char *path);
+int rexpe_hdr_entry(const char *path, const char *orig);
 void rexpe_set_tlscb(int on);             /* ... and the callbacks are REXCORE's to call, not NTDLL's (Windows NT 3.x) */
 /* Windows 9x: the TLS directory of a DLL with that stub is moved out of the
  * loader's sight (its loader refuses such a DLL in LoadLibrary) */

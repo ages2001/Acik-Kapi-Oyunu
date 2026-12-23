@@ -28,6 +28,7 @@ static void undev(char *a)
     if (!a || a[0] != '\\' || a[1] != '\\' || a[2] != '?' || a[3] != '\\') return;
     n = lstrlenA(a);
     if ((v = undev_volume(a + 4)) != 0) {                /* a volume's name (REXSHIM's, rexvol.h): "X:\..." */
+        if (!a[4 + REXVOL_LEN]) { a[2] = '.'; a[4] = v; a[5] = ':'; a[6] = 0; return; }      /* the volume itself */
         a[0] = v; a[1] = ':'; MoveMemory(a + 2, a + 4 + REXVOL_LEN, n - 4 - REXVOL_LEN + 1);
         return;
     }

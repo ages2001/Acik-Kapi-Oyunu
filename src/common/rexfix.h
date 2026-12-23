@@ -174,4 +174,39 @@ static int rexfix(const char *fn)
     for (i = 0; REX_FIXES[i].fn; i++) if ((REX_FIXES[i].on & me) && !rexl_ncmp(fn, REX_FIXES[i].fn)) return 1;
     return 0;
 }
+/* Windows 9x: functions that are there and answer otherwise than on Windows NT.  GetUserName fails without a
+ * logon, the drives' names have small letters, no drive has a device, and a volume's name ("\\?\Volume{...}\",
+ * which FindFirstVolume gives out there) is a server to the system. */
+static int rexh_9x_drives(const char *fn)
+{
+    static const char *const n9[] = { "GetUserNameA", "GetLogicalDriveStringsA", "QueryDosDeviceA", "GetVolumeInformationA", "GetDriveTypeA", "GetDiskFreeSpaceA", "FormatMessageA" }; int i;
+    if (!(GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < (int)(sizeof n9 / sizeof n9[0]); i++) if (!rexl_ncmp(fn, n9[i])) return 1;
+    return 0;
+}
+/* Windows 98, ME and NT 4.0 have a SETUPAPI.DLL without a list of disks: these functions decide for each question
+ * whose list it is about (shimapi327.c).  Where the DLL is missing every import of it is REXSHIM's anyway. */
+static int rexfix_devlists(const char *fn)
+{
+    static const char *const nd[] = {
+        "SetupDiDestroyDeviceInfoList", "SetupDiGetDeviceInfoListDetailW", "SetupDiGetDeviceInfoListDetailA", "SetupDiEnumDeviceInfo", "SetupDiOpenDeviceInfoA", "SetupDiOpenDeviceInfoW",
+        "SetupDiGetDeviceInstanceIdA", "SetupDiGetDeviceInstanceIdW", "SetupDiGetDeviceRegistryPropertyA", "SetupDiGetDeviceRegistryPropertyW", "SetupDiOpenDevRegKey", "SetupDiEnumDeviceInterfaces",
+        "SetupDiGetDeviceInterfaceDetailW", "SetupDiGetDeviceInterfaceDetailA", "CM_Get_Parent", "CM_Get_Child", "CM_Get_Sibling", "CM_Get_Device_ID_Size", "CM_Get_Device_IDW", "CM_Get_Device_IDA",
+        "CM_Get_DevNode_Status", "CM_Get_DevNode_Registry_PropertyW", "CM_Get_DevNode_PropertyW", "CM_Get_DevNode_Property_ExW", "SetupDiGetDevicePropertyW", "SetupDiGetDevicePropertyKeys",
+        "CM_Get_DevNode_Registry_PropertyA", "CM_Get_DevNode_Registry_Property_ExA", "CM_Get_DevNode_Registry_Property_ExW", "CM_Open_DevNode_Key", "CM_Open_DevNode_Key_Ex", "CM_Get_Parent_Ex",
+        "CM_Get_Child_Ex", "CM_Get_Sibling_Ex", "CM_Get_DevNode_Status_Ex", "CM_Get_Device_ID_ExA", "CM_Get_Device_ID_ExW", "CM_Get_Device_ID_Size_Ex", "CM_Get_First_Log_Conf",
+        "CM_Get_First_Log_Conf_Ex", "SetupDiOpenDeviceInterfaceA", "SetupDiOpenDeviceInterfaceW", "SetupDiOpenDeviceInterfaceRegKey", "SetupDiDeleteDeviceInfo", "SetupDiDeleteDeviceInterfaceData",
+        "SetupDiBuildDriverInfoList", "SetupDiEnumDriverInfoA", "SetupDiEnumDriverInfoW", "SetupDiDestroyDriverInfoList", "SetupDiGetDriverInfoDetailA", "SetupDiGetDriverInfoDetailW",
+        "SetupDiGetSelectedDriverA", "SetupDiGetSelectedDriverW", "SetupDiSetSelectedDriverA", "SetupDiSetSelectedDriverW", "SetupDiSetSelectedDevice", "SetupDiGetSelectedDevice",
+        "SetupDiCreateDeviceInfoA", "SetupDiCreateDeviceInfoW", "SetupDiGetDeviceInstallParamsA", "SetupDiSetDeviceInstallParamsA", "SetupDiGetClassInstallParamsA", "SetupDiSetClassInstallParamsA",
+        "SetupDiGetDeviceInstallParamsW", "SetupDiSetDeviceInstallParamsW", "SetupDiGetClassInstallParamsW", "SetupDiSetClassInstallParamsW", "SetupDiGetClassDevsA", "SetupDiGetClassDevsW",
+        "SetupDiGetClassDevsExA", "SetupDiGetClassDevsExW", "CM_Locate_DevNodeA", "CM_Locate_DevNodeW", "CM_Locate_DevNode_ExA", "CM_Locate_DevNode_ExW", "CM_Get_Device_Interface_List_SizeA",
+        "CM_Get_Device_Interface_List_SizeW", "CM_Get_Device_Interface_List_Size_ExA", "CM_Get_Device_Interface_List_Size_ExW", "CM_Get_Device_Interface_ListA", "CM_Get_Device_Interface_ListW",
+        "CM_Get_Device_Interface_List_ExA", "CM_Get_Device_Interface_List_ExW" };
+    DWORD v = GetVersion(); int i;
+    if ((fn[0] != 'S' || fn[1] != 'e') && (fn[0] != 'C' || fn[1] != 'M')) return 0;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4) return 0;
+    for (i = 0; i < (int)(sizeof nd / sizeof nd[0]); i++) if (!rexl_ncmp(fn, nd[i])) return 1;
+    return 0;
+}
 #endif

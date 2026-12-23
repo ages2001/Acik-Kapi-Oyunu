@@ -333,9 +333,41 @@ REXAPI DWORD WINAPI rex_QueryDosDeviceW(LPCWSTR name, LPWSTR out, DWORD cch)
     }
     return o;
 }
+/* Windows 9x says "module not found" for every drive.  Here: the disk and partition the drive is on, in the
+ * names of Windows NT (IOCTL_STORAGE_GET_DEVICE_NUMBER, shimapi245.c); what has none keeps the system's error */
+REXVOL_MATCH(char, letter213a)
+HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
+BOOL WINAPI rex_CloseHandle(HANDLE h);
+BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov);
+static DWORD dosdev9x(const char *name, char *out, DWORD cch)
+{
+    DWORD n = QueryDosDeviceA(name, out, cch), e = GetLastError(), b[3], got = 0; char t[64], r[8], c = 0; int i, k; UINT ty; HANDLE h;
+    if (n || !name) return n;
+    t[0] = 0;
+    if (name[0] && name[1] == ':' && !name[2]) c = (char)up213((WCHAR)(unsigned char)name[0]);
+    else if (lstrlenA(name) == REXVOL_LEN) c = letter213a(name);
+    else if (!rexl_strnicmp(name, "PhysicalDrive", 13) && lstrlenA(name) < 16) {
+        wsprintfA(t, "\\\\.\\%s", name); h = rex_CreateFileA(t, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); t[0] = 0;
+        if (h != INVALID_HANDLE_VALUE) { rex_CloseHandle(h); wsprintfA(t, "\\Device\\Harddisk%s\\Partition0", name + 13); } else e = ERROR_FILE_NOT_FOUND;
+    }
+    if (c >= 'A' && c <= 'Z') {
+        lstrcpyA(r, "A:\\"); r[0] = c; ty = GetDriveTypeA(r);
+        if (ty == DRIVE_CDROM) { for (k = i = 0; i < c - 'A'; i++) { r[0] = (char)('A' + i); k += GetDriveTypeA(r) == DRIVE_CDROM; } wsprintfA(t, "\\Device\\CdRom%d", k); }
+        else if (ty == DRIVE_REMOVABLE && c < 'C') wsprintfA(t, "\\Device\\Floppy%d", c - 'A');
+        else if (ty == DRIVE_REMOVABLE || ty == DRIVE_FIXED) {
+            lstrcpyA(r, "\\\\.\\A:"); r[4] = c; h = rex_CreateFileA(r, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            if (h != INVALID_HANDLE_VALUE) { if (rex_DeviceIoControl(h, 0x002D1080UL /* IOCTL_STORAGE_GET_DEVICE_NUMBER */, NULL, 0, b, sizeof b, &got, NULL) && got >= 12 && b[0] == 7) wsprintfA(t, "\\Device\\Harddisk%lu\\Partition%lu", b[1], b[2]); rex_CloseHandle(h); }
+        } else if (ty == DRIVE_NO_ROOT_DIR || ty == DRIVE_UNKNOWN) e = ERROR_FILE_NOT_FOUND;
+    }
+    if (!t[0]) { SetLastError(e); return 0; }
+    n = (DWORD)lstrlenA(t) + 2; if (!out || cch < n) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    lstrcpyA(out, t); out[n - 1] = 0; SetLastError(0);
+    return n;
+}
 REXAPI DWORD WINAPI rex_QueryDosDeviceA(LPCSTR name, LPSTR out, DWORD cch)
 {
     static const char dd[] = "\\dosdevices\\"; DWORD n, i, o; int k, st = 1;
+    if (nine213()) return dosdev9x(name, out, cch);
     n = QueryDosDeviceA(name, out, cch);
     if (!n || !name || !out) return n;
     for (i = o = 0; i < n; i++) {

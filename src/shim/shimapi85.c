@@ -27,6 +27,10 @@
  * BM_GETIMAGE are answered here; SendMessage (shimapi22.c) brings buttons in
  * that get a picture before or without the style.
  *
+ * BS_TOP and BS_BOTTOM put the box beside the text; NT 3.x knows its middle
+ * only, so there the box is painted here, too (the terms page of the .NET
+ * Framework 4 set-up: boxes half a line below their texts).
+ *
  * BS_PUSHLIKE: a check box or radio button that looks like a push button and
  * stays down while it is checked is drawn here whole, in NT 3.x's own look.
  *
@@ -75,10 +79,32 @@ static int box85(void)
     return w;
 }
 
+/* the box or circle itself, at y, in NT 3.x's own look: OBM_CHECKBOXES has
+ * boxes, circles and third states in its rows, and in its columns not
+ * checked, checked, and both while the button is held down */
+static void mark85(HWND h, HDC dc, HBRUSH br, int y, int height)
+{
+    HBITMAP b = LoadBitmapA(NULL, MAKEINTRESOURCEA(32759)); BITMAP bm; HDC m; HGDIOBJ o; RECT r; int w, k, row, col; COLORREF tc;
+    if (!b) return;
+    if (GetObjectA(b, sizeof bm, &bm) && (m = CreateCompatibleDC(dc)) != NULL) {
+        w = bm.bmWidth / 4; k = bm.bmHeight / 3;
+        col = (int)SendMessageA(h, BM_GETCHECK, 0, 0); row = (GetWindowLongA(h, GWL_STYLE) & 0x0F) == BS_RADIOBUTTON || (GetWindowLongA(h, GWL_STYLE) & 0x0F) == BS_AUTORADIOBUTTON;
+        if (col == 2) { row = 2; col = 1; }
+        if (SendMessageA(h, BM_GETSTATE, 0, 0) & 4) col += 2;
+        if (y < 0) y = height - k;                       /* (BS_BOTTOM) */
+        SetRect(&r, 0, 0, box85() + 4, height);
+        if (br) FillRect(dc, &r, br); else { HBRUSH f = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); FillRect(dc, &r, f); DeleteObject(f); }
+        o = SelectObject(m, b); tc = SetTextColor(dc, RGB(0, 0, 0));
+        BitBlt(dc, 0, y, w, k, m, col * w, row * k, SRCCOPY);
+        SetTextColor(dc, tc); SelectObject(m, o); DeleteDC(m);
+    }
+    DeleteObject(b);
+}
+
 static void text85(HWND h)
 {
     RECT rc, tr, cr; HDC dc; HFONT f, of = NULL; HBRUSH br; HWND par = GetParent(h);
-    DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE); UINT fmt = DT_WORDBREAK;
+    DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE); UINT fmt = st & RX_BS_MULTILINE ? DT_WORDBREAK : DT_SINGLELINE;
     char buf[1024]; int n, tall, x;
     n = GetWindowTextA(h, buf, sizeof buf);
     GetClientRect(h, &rc);
@@ -92,6 +118,7 @@ static void text85(HWND h)
     SetRect(&tr, x, 0, rc.right, rc.bottom);
     if (br) FillRect(dc, &tr, br);
     else { HBRUSH b = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); FillRect(dc, &tr, b); DeleteObject(b); SetBkColor(dc, GetSysColor(COLOR_WINDOW)); SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT)); }
+    if ((st & 0xC00) == 0x400 || (st & 0xC00) == 0x800) mark85(h, dc, br, (st & 0xC00) == 0x400 ? 0 : -1, rc.bottom);
     SetBkMode(dc, TRANSPARENT);
     if (!IsWindowEnabled(h)) SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));
     if ((st & 0x300) == 0x300) fmt |= DT_CENTER;
@@ -206,7 +233,7 @@ static void again85(HWND h, BX85 *b)
     if (!b) text85(h);
     else if (b->like) { HDC dc = GetDC(h); if (dc) { like85(h, b, dc); ReleaseDC(h, dc); } }
     else if (b->on && b->pic) pic85(h, b);
-    else if (GetWindowLongA(h, GWL_STYLE) & RX_BS_MULTILINE && (GetWindowLongA(h, GWL_STYLE) & 0x0F) > 1) text85(h);
+    else if (GetWindowLongA(h, GWL_STYLE) & (RX_BS_MULTILINE | 0xC00) && (GetWindowLongA(h, GWL_STYLE) & 0x0F) > 1) text85(h);
 }
 
 static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -265,7 +292,7 @@ static BOOL sub85(HWND h, int pic)
     if (!check && t > 1) return FALSE;
     if (st & RX_BS_PIC) pic = 1;
     like = check && (st & RX_BS_PUSHLIKE);
-    if (!pic && !like && (!check || !(st & RX_BS_MULTILINE) || (st & BS_LEFTTEXT))) return FALSE;
+    if (!pic && !like && (!check || !(st & (RX_BS_MULTILINE | 0xC00)) || (st & 0xC00) == 0xC00 && !(st & RX_BS_MULTILINE) || (st & BS_LEFTTEXT))) return FALSE;
     if (pic || like) {
         BX85 *b = (BX85 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *b);
         if (!b) return FALSE;

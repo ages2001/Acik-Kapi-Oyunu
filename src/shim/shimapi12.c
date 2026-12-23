@@ -834,6 +834,7 @@ HICON rexsh_icon_copy(HICON h, int cx, int cy);
 HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);
 HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h);        /* shimapi17.c: CreateCompatibleBitmap, also like a section of 32 bits (NT 4.0) */
 static DWORD *grab12(HDC dc, int x, int y, int w, int h, HDC *mdc, HBITMAP *mbm, BITMAPINFO *bi);
+void *rexsh_dib_pre(HDC dc);
 static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITMAPINFO *bi, DWORD *px);
 static void free12(void *p);
 /* An icon's two bitmaps and its size.  A monochrome icon has no colour bitmap: its mask
@@ -1354,6 +1355,7 @@ static void put12(HDC dc, int x, int y, int w, int h, HDC mdc, HBITMAP mbm, BITM
     }
     if (!rexsh_bm_put32(mbm, w, h, px)) SetDIBits(mdc, mbm, 0, (UINT)h, px, bi, DIB_RGB_COLORS);
     o = SelectObject(mdc, mbm);
+    if (rexsh_dib_emul()) rexsh_dib_pre(mdc);             /* (it may be a section itself: from its pixels into GDI's bitmap) */
     BitBlt(dc, x, y, w, h, mdc, 0, 0, SRCCOPY);
     SelectObject(mdc, o);
 }
@@ -1450,6 +1452,38 @@ static void blend12(DWORD *d, const DWORD *s, int n, DWORD sca, int premul)
         d[i] = a == 255 ? S : a ? add12(S, mul12(d[i], 255 - a)) : add12(S, d[i]);
     } else for (i = 0; i < n; i++) d[i] = sca == 255 ? s[i] : mix12(s[i], sca, d[i]);
 }
+/* A display of 16 colours has nothing between a line and what is below it: half transparent teal over the grey of a dialog
+ * is nearest to that grey, and the thin lines today's icons are made of were not there (the globe and the "i" of Rufus
+ * 4.16, Windows 95 and NT 3.1).  A point at least three eighths there that would come out as what was below it, or as a
+ * grey the picture has not, gets the picture's own colour. */
+static DWORD near16_12(DWORD c)
+{
+    static const DWORD C[16] = { 0, 0x800000UL, 0x8000UL, 0x808000UL, 0x80UL, 0x800080UL, 0x8080UL, 0x808080UL, 0xC0C0C0UL, 0xFF0000UL, 0xFF00UL, 0xFFFF00UL, 0xFFUL, 0xFF00FFUL, 0xFFFFUL, 0xFFFFFFUL };
+    int i, k = 0; long best = 0x7FFFFFFFL, r, g, b, q;
+    for (i = 0; i < 16; i++) {
+        r = (long)((c >> 16) & 255) - (long)((C[i] >> 16) & 255); g = (long)((c >> 8) & 255) - (long)((C[i] >> 8) & 255); b = (long)(c & 255) - (long)(C[i] & 255);
+        q = r * r + g * g + b * b; if (q < best) { best = q; k = i; }
+    }
+    return C[k];
+}
+static int grey12(DWORD c) { return ((c >> 16) & 255) == ((c >> 8) & 255) && ((c >> 8) & 255) == (c & 255); }
+/* The colour is chosen here, not left to the driver: Windows 95's VGA driver makes light grey of what is nearest to dark
+ * grey (39,126,182 at one half over 192,192,192). */
+static void seen12(DWORD *n, const DWORD *was, const DWORD *s, int cnt)      /* s: premultiplied */
+{
+    int i;
+    for (i = 0; i < cnt; i++) {
+        DWORD a = s[i] >> 24, c, r, g, b, q;
+        if (!s[i]) continue;
+        q = near16_12(n[i] & 0xFFFFFFUL);
+        if (a >= 0x60) {
+            r = ((s[i] >> 16) & 255) * 255 / a; g = ((s[i] >> 8) & 255) * 255 / a; b = (s[i] & 255) * 255 / a;
+            c = near16_12(((r > 255 ? 255 : r) << 16) | ((g > 255 ? 255 : g) << 8) | (b > 255 ? 255 : b));
+            if (q == near16_12(was[i] & 0xFFFFFFUL) || (grey12(q) && !grey12(c))) q = c;
+        }
+        n[i] = q;
+    }
+}
 static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int sx, int sy, int sw, int sh, DWORD bf)
 {
     typedef BOOL (WINAPI *P)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
@@ -1521,7 +1555,13 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
         if (!m1 || !b1) { free12(dp); dp = NULL; }
     } else dp = grab12(d, dx + b.left, dy + b.top, w, h, &m1, &b1, &i1);
     if (dp) {
-        for (y = 0; y < h; y++) blend12(dp + y * w, sp + (b.top + y) * dw + b.left, w, sca, fmt & 1);
+        int few = !solid && (fmt & 1) && sca == 255 && GetDeviceCaps(d, BITSPIXEL) * GetDeviceCaps(d, PLANES) == 4; DWORD *was = few ? (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)w * 4) : NULL;
+        for (y = 0; y < h; y++) {
+            if (was) memcpy(was, dp + y * w, (size_t)w * 4);
+            blend12(dp + y * w, sp + (b.top + y) * dw + b.left, w, sca, fmt & 1);
+            if (was) seen12(dp + y * w, was, sp + (b.top + y) * dw + b.left, w);
+        }
+        free12(was);
         put12(d, dx + b.left, dy + b.top, w, h, m1, b1, &i1, dp);
         ok = TRUE;
     }

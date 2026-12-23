@@ -10,7 +10,11 @@
  * (rn_root_store, called by crypt32's CRYPT_SysOpenStoreW).  Mozilla trusts
  * some roots only for certificates issued before a date; the date is kept as
  * the root's CERT_NOT_BEFORE_FILETIME_PROP_ID and looked at by the chain
- * check (rn_root_distrusts).
+ * check (rn_root_distrusts).  Behind Mozilla's are Microsoft's own roots and
+ * those of the companies that sold certificates for signing programs
+ * (tools/msroots.py): every Windows knows them, and WinVerifyTrust needs them.
+ * The latter count for signed programs and time stamps only
+ * (CERT_ENHKEY_USAGE_PROP_ID), never for a web server.
  *
  * PKCS #12 (PFXImportCertStore): the files Windows, OpenSSL and browsers
  * write - RC2-40, 3DES and AES (PBES2) - with an RSA key.
@@ -59,9 +63,13 @@ HCERTSTORE rn_root_store(void)
             n = p[0];
             if (!CertAddEncodedCertificateToStore(s, X509_ASN_ENCODING, (const BYTE *)(p + 2), n, CERT_STORE_ADD_ALWAYS, p[1] ? &c : NULL)) { WARN("root %lu\n", i); continue; }
             if (c) {
-                ULONGLONG t = ((ULONGLONG)p[1] + 11644473600ULL) * 10000000ULL; FILETIME ft; CRYPT_DATA_BLOB b;
+                /* signing programs, time stamps */
+                static const BYTE code[] = { 0x30, 20, 6, 8, 0x2B, 6, 1, 5, 5, 7, 3, 3, 6, 8, 0x2B, 6, 1, 5, 5, 7, 3, 8 };
+                ULONGLONG t = ((ULONGLONG)(p[1] & 0x7FFFFFFF) + 11644473600ULL) * 10000000ULL; FILETIME ft; CRYPT_DATA_BLOB b;
                 ft.dwLowDateTime = (DWORD)t; ft.dwHighDateTime = (DWORD)(t >> 32); b.cbData = sizeof ft; b.pbData = (BYTE *)&ft;
-                CertSetCertificateContextProperty(c, CERT_NOT_BEFORE_FILETIME_PROP_ID, 0, &b);
+                if (p[1] & 0x7FFFFFFF) CertSetCertificateContextProperty(c, CERT_NOT_BEFORE_FILETIME_PROP_ID, 0, &b);
+                b.cbData = sizeof code; b.pbData = (BYTE *)code;
+                if (p[1] & 0x80000000) CertSetCertificateContextProperty(c, CERT_ENHKEY_USAGE_PROP_ID, 0, &b);
                 CertFreeCertificateContext(c);
             }
         }
@@ -70,10 +78,22 @@ HCERTSTORE rn_root_store(void)
     InterlockedExchange(&lock, 0);
     return store;
 }
-/* does this root refuse the end certificate for its date of issue? */
+/* is a certificate one for signing programs or time stamps? */
+static BOOL for_code(PCCERT_CONTEXT c)
+{
+    CERT_EXTENSION *e = CertFindExtension(szOID_ENHANCED_KEY_USAGE, c->pCertInfo->cExtension, c->pCertInfo->rgExtension); DWORD i;
+    static const BYTE o[] = { 6, 8, 0x2B, 6, 1, 5, 5, 7, 3 };
+    if (!e) return FALSE;
+    for (i = 0; i + sizeof o < e->Value.cbData; i++)
+        if (!memcmp(e->Value.pbData + i, o, sizeof o) && (e->Value.pbData[i + sizeof o] == 3 || e->Value.pbData[i + sizeof o] == 8)) return TRUE;
+    return FALSE;
+}
+/* does this root refuse the end certificate, for its use or its date of issue? */
 BOOL rn_root_distrusts(PCCERT_CONTEXT root, PCCERT_CONTEXT leaf)
 {
-    FILETIME ft; DWORD n = sizeof ft;
+    FILETIME ft; DWORD n = 0;
+    if (CertGetCertificateContextProperty(root, CERT_ENHKEY_USAGE_PROP_ID, NULL, &n) && !for_code(leaf)) return TRUE;
+    n = sizeof ft;
     if (!CertGetCertificateContextProperty(root, CERT_NOT_BEFORE_FILETIME_PROP_ID, &ft, &n)) return FALSE;
     return CompareFileTime(&leaf->pCertInfo->NotBefore, &ft) > 0;
 }
