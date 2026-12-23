@@ -212,8 +212,10 @@ def build(what):
         if r.returncode:
             die("list " + n, r)
             continue
+        own = os.path.join(SRC, "build", dll + ".obj", "uuid.o")                # (the ids a module mkwine.sh built has of its own)
+        own = [own] if os.path.exists(own) else []
         e = os.path.join(OUT, nm + ".EXE")
-        r = run([T + "-gcc", "-nostartfiles", "-nodefaultlibs", "-mconsole", "-Wl,-e,_mainCRTStartup", "-o", e, os.path.join(OUT, "start.o"), l + ".o", o] + objs + res +
+        r = run([T + "-gcc", "-nostartfiles", "-nodefaultlibs", "-mconsole", "-Wl,-e,_mainCRTStartup", "-Wl,--allow-multiple-definition", "-o", e, os.path.join(OUT, "start.o"), l + ".o", o] + objs + res + own +
                 ["-Wl,--enable-stdcall-fixup", "-Wl,--gc-sections", "-Wl,--start-group", crt] + libs + [base, "-lgcc", "-Wl,--end-group", "-Wl,--subsystem,console:4.0", "-s", "-Wl,-Map," + e[:-4] + ".map"])      # (the map names the function of an address)
         if r.returncode:
             die("link " + nm, r)

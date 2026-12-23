@@ -216,6 +216,7 @@ for M in "$@"; do
         case "$n" in musl|tiff|jpeg|png) continue;; esac              # (the picture libraries need each other: plib)
         mklib "$n"; XL="$XL $B/lib_$n.a"; CF="$CF $(libcf "$n")"
     done
+    unset SPEC_IMPORT
     case "$M" in
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
     riched32) ilib riched20; OWNLIB="";;                         # (the window procedure is RICHED20.DLL's)
@@ -224,6 +225,7 @@ for M in "$@"; do
     dbghelp)  LIBS="-lversion $LIBS"; OWNLIB="";;              # (Wine's KERNELBASE has VERSION.DLL's)
     imagehlp) LIBS="-ldbghelp $LIBS"; OWNLIB=""; export SPEC_IMPORT=DBGHELP;;   # (loaded at the first call in Wine)
     windowscodecs) plib tiff jpeg png zlib; CF="$FL $PINC"; LIBS="-lwtiff -lwjpeg -lwpng -lwzlib $(echo "$LIBS" | sed 's/-lwindowscodecs\b//')"; OWNLIB="";;
+    oleaut32) OWNLIB=""; export SPEC_IMPORT=OLE32;;             # (the error objects)
     msi)      ilib mspatcha; OWNLIB="";;
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
@@ -235,7 +237,7 @@ for M in "$@"; do
     esac
     if [ "$(cat "$O/.opt" 2>/dev/null)" != "$CF" ]; then find "$O" -name '*.o' -delete; printf '%s' "$CF" > "$O/.opt"; fi       # other options: everything anew
     [ -z "$LATE" ] || compile $FL $WINC -o "$O/we_mf.o" "$G/faudio_late.c"
-    SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\)\b')"
+    SRCS="$(sed -n '/^SOURCES/,$p' "$P/Makefile.in" | grep -o '[A-Za-z0-9_/]*\.\(c\|rc\|idl\|y\|l\)\b')"
     WL="$T-widl --win32 --nostdinc $(sed -n 's/^EXTRADEFS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep '^-D' | tr '\n' ' ') $(sed -n 's/^EXTRAIDLFLAGS *= *//p' "$P/Makefile.in") -I $P -I $GEN -I $W/include -L $HERE/runtime/rosrt"
     for s in $SRCS; do                                               # headers of its own first
         case "$s" in
@@ -250,6 +252,9 @@ for M in "$@"; do
         case "$s" in
         *.c)  o="$o.o"
               [ -f "$o" ] && [ "$o" -nt "$P/$s" ] && [ "$o" -nt "$P/.hdr" ] || compile $CF -DWDLL="\"$M\"" -I"$P" -I"$G" $WINC -o "$o" "$P/$s";;
+        *.l)  o="$o.yy.o"                                             # (its scanner)
+              [ "$P/${s%.l}.yy.c" -nt "$P/$s" ] || flex -o "$P/${s%.l}.yy.c" "$P/$s"
+              [ -f "$o" ] && [ "$o" -nt "$P/${s%.l}.yy.c" ] || compile $CF -DWDLL="\"$M\"" -I"$P" -I"$G" $WINC -o "$o" "$P/${s%.l}.yy.c";;
         *.y)  o="$o.tab.o"
               [ -f "$o" ] && [ "$o" -nt "$P/$s" ] || compile $CF -DWDLL="\"$M\"" -I"$P" -I"$G" $WINC -o "$o" "$P/${s%.y}.tab.c";;
         *.rc) o="$o.res.o"

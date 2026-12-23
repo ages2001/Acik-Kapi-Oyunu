@@ -1,0 +1,59 @@
+OLEAUT32.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
+numbers to text without the CRT's functions with a locale of their own.
+
+--- a/vartype.c
++++ b/vartype.c
+@@ -6537,18 +6537,36 @@
+   return bstrOut;
+ }
+ 
++/* REX: MSVCRT.DLL of these systems has no functions with a locale of their own; the only thing the program's
++ * locale changes in these numbers is the decimal point */
++static int print_c_locale( WCHAR *buff, int size, const WCHAR *fmt, int ndigits, double d )
++{
++  const char *point = localeconv()->decimal_point;
++  int len = _snwprintf( buff, size - 1, fmt, ndigits, d );
++  WCHAR *p;
++
++  buff[size - 1] = 0;
++  if (len < 0) len = lstrlenW( buff );
++  /* (an exponent has three digits there, OLEAUT32's has two where that is enough) */
++  if ((p = wcschr( buff, 'E' )) && (p[1] == '+' || p[1] == '-') && p[2] == '0' && p[3] && p[4] && !p[5])
++  {
++    p[2] = p[3]; p[3] = p[4]; p[4] = 0;
++    len--;
++  }
++  if (point && point[0] && !point[1] && point[0] != '.' && (p = wcschr( buff, (WCHAR)(unsigned char)point[0] ))) *p = '.';
++  return len;
++}
++
+ static HRESULT VARIANT_BstrFromReal(DOUBLE dblIn, LCID lcid, ULONG dwFlags,
+                                     BSTR* pbstrOut, int ndigits)
+ {
+-  _locale_t locale;
+   WCHAR *e, buff[256];
+   int len;
+ 
+   if (!pbstrOut)
+     return E_INVALIDARG;
+ 
+-  if (!(locale = _create_locale(LC_ALL, "C"))) return E_OUTOFMEMORY;
+-  len = _swprintf_l(buff, ARRAY_SIZE(buff), L"%.*G", locale, ndigits, dblIn);
++  len = print_c_locale(buff, ARRAY_SIZE(buff), L"%.*G", ndigits, dblIn);
+   e = wcschr(buff, 'E');
+   if (e)
+   {
+@@ -6559,12 +6577,11 @@
+       extra_decimals = dot ? e - dot - 2 : 0;
+       if (labs(wcstol(e+1, NULL, 10)) + extra_decimals < ndigits)
+       {
+-          len = _swprintf_l(buff, ARRAY_SIZE(buff), L"%.*f", locale, ndigits, dblIn);
++          len = print_c_locale(buff, ARRAY_SIZE(buff), L"%.*f", ndigits, dblIn);
+           while (len > 0 && (buff[len-1] == '0')) len--;
+       }
+   }
+   buff[len] = 0;
+-  _free_locale(locale);
+ 
+   /* Negative zeroes are disallowed (some applications depend on this).
+      If buff starts with a minus, and then nothing follows but zeroes
