@@ -1163,6 +1163,10 @@ static const char *const REX_SHIM_APIS[] = {
     "D3D11CreateDeviceAndSwapChain",
     /* batch 405: menu items taken out by identifier (shimapi88.c); CLSID_TaskbarList */
     "DeleteMenu", "RemoveMenu", "SetMenuItemBitmaps",
+    /* batch 406: DragDetect waits in the program */
+    "DragDetect",
+    /* batch 209: C functions with 32-bit times, _putenv_s */
+    "_time32", "_mktime32", "_mkgmtime32", "_difftime32", "_gmtime32", "_gmtime32_s", "_localtime32", "_localtime32_s", "_putenv_s", "_wputenv_s",
     /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
     /* batch 42: directory changes */

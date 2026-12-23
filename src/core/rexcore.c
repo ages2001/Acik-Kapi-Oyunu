@@ -5163,6 +5163,16 @@ static DWORD edge_style(DWORD ex, DWORD st, const void *cls, BOOL wide)
     if ((st & WS_CHILD) && (ex & (0x00000200UL | 0x00020000UL)) && !(st & (WS_BORDER | WS_DLGFRAME))) st |= WS_BORDER;
     return st;
 }
+/* ... and what it asked for is kept: GetWindowLong(GWL_EXSTYLE) answers it
+ * (REXSHIM, shimapi80.c), and AdjustWindowRectEx counts with it - programs
+ * work out how high an edit field has to be from these two (Eclipse's were
+ * four pixels too low for their text on NT 3.1) */
+static void edge_note(HWND w, DWORD ex)
+{
+    DWORD v = GetVersion();
+    if (!w || !(ex & 0x00020200UL) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || !IsWindow(w)) return;
+    SetPropA(w, "RexEdge", (HANDLE)(ULONG_PTR)(ex & 0x00020200UL));
+}
 /* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
 static DWORD bar_style(DWORD st, const void *cls, BOOL wide)
 {
@@ -5390,7 +5400,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
-            else { ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
+            else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return winlog(r, cls, 1, asked, inst);
         }
     }
@@ -5414,7 +5424,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
-            if (r) { ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
+            if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return winlog(r, cls, 0, asked, inst);
         }
     }
