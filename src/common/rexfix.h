@@ -71,6 +71,9 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CryptSignHashW", FX_AES }, { "CryptVerifySignatureA", FX_AES }, { "CryptVerifySignatureW", FX_AES },
     /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
     { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
+    /* filters of Windows 7 for lists of devices (shimapi330.c) */
+    { "CM_Get_Device_ID_ListA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_ListW", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_ExA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_ExW", FX_W2K | FX_XP },
+    { "CM_Get_Device_ID_List_SizeA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_SizeW", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_Size_ExA", FX_W2K | FX_XP }, { "CM_Get_Device_ID_List_Size_ExW", FX_W2K | FX_XP },
     /* flags of common controls 6 (shimapi11.c) */
     { "ImageList_Create", FX_9X | FX_NT4 | FX_W2K | FX_XP },
     /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */

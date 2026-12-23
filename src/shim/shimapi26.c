@@ -879,6 +879,7 @@ int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
+int rexsh_usbex(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret);                                     /* shimapi330.c */
 int dv_iftarget(const char *path, char *out);                                                                                          /* shimapi320.c */
 void rexsh_watch_disks(void);
 /* CreateFile on the name of a device's interface, "\\?\usbstor#disk&ven_...#{...}", or of a USB
@@ -1051,7 +1052,8 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
     if (!ret && !ov) ret = &none;                                                    /* NT 3.x and 4.0 write there whatever it is; programs of today pass NULL (Rufus) */
     BEGIN26(ov); ok = (DeviceIoControl)(h, code, in, inlen, out, outlen, ret, ov); GOING26(ok, h, ov);
     if (ok || (e = GetLastError()) == ERROR_IO_PENDING) return ok;
-    r = rexsh_atactl(h, code, in, inlen, out, outlen, ret);
+    r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);
+    if (!r) { SetLastError(e); r = rexsh_atactl(h, code, in, inlen, out, outlen, ret); }
     if (!r) { SetLastError(e); r = rexsh_diskctl(h, code, in, inlen, out, outlen, ret); }
     if (r > 0) { if (ov) { ov->Internal = 0; ov->InternalHigh = ret ? *ret : 0; if (ov->hEvent) SetEvent(ov->hEvent); } return TRUE; }
     if (!r) SetLastError(e);
