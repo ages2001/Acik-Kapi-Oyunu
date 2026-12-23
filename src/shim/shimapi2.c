@@ -574,10 +574,54 @@ REXAPI int WINAPI rex_GetUserDefaultLocaleName(LPWSTR out, int cch)
 }
 
 int WINAPI rex_GetLocaleInfoW(LCID lc, LCTYPE t, LPWSTR out, int cch);   /* shimapi33.c */
+/* A language without a country ("en", "zh-Hans"): Windows 7 and later know it
+ * as a locale of its own - its name, the language it belongs to, the names it
+ * is shown by - and give the rest from the language's first country.  .NET
+ * goes from "en-US" to "en" to "" for a text in the user's language; as long
+ * as "en" was "en-US" again it never came to the end (F#'s compiler).  The
+ * answers are those of Wine 9 and Windows 7.  -1: not one of them */
+static int neutral2(LPCWSTR nm, LCID l, LCTYPE t, LPWSTR out, int cch)
+{
+    LCTYPE base = t & 0xFFFF; WCHAR b[200]; char a[32]; int i, k, sub = 0, dash = -1, n, script = 0;
+    if (!nm || !nm[0]) return -1;
+    for (i = 0; nm[i]; i = k + (nm[k] != 0), sub++) {
+        for (k = i; nm[k] && nm[k] != '-' && nm[k] != '_'; k++) ;
+        if (sub && (k - i == 2 || (k - i == 3 && nm[i] >= '0' && nm[i] <= '9'))) return -1;                 /* a country */
+        if (sub && k - i != 4) return -1;                                                                    /* something else ("zh-CHS", "es-ES_tradnl") */
+        if (sub) { script = 1; dash = i - 1; }
+        if (sub > 1 || k > 30) return -1;
+    }
+    for (i = 0; i < REX_LCID_COUNT && REX_LCIDS[i].lcid != l; i++) ;
+    if (i == REX_LCID_COUNT) return -1;
+    if (lstrlenA(REX_LCIDS[i].name) >= (int)sizeof a) return -1;
+    lstrcpyA(a, REX_LCIDS[i].name);
+    switch (base) {
+    case 0x71:                                                                       /* LOCALE_INEUTRAL */
+        if (t & 0x20000000UL) { if (!cch) return 2; if (cch < 2) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } out[0] = 1; out[1] = 0; return 2; }
+        lstrcpyA(a, "1"); break;
+    case 0x5C: break;                                                                /* LOCALE_SNAME */
+    case 0x6D: a[script ? dash : 0] = 0; break;                                      /* LOCALE_SPARENT */
+    case 0x02: case 0x04: case 0x72: case 0x73: case 0x6F: case 0x1001:              /* the names it is shown by, without the country */
+        if ((script && (base == 0x04 || base == 0x6F || base == 0x1001)) || (n = rex_GetLocaleInfoW(l, base, b, 200)) <= 0) return -1;
+        for (i = 0; b[i] && !(b[i] == ' ' && b[i + 1] == '('); i++) ;
+        if (script && b[i]) { for (k = i; b[k] && b[k] != ','; k++) ; if (b[k]) { b[k++] = ')'; b[k] = 0; } i = lstrlenW(b); }      /* "Serbian (Latin, Serbia)" */
+        b[i] = 0;
+        if (cch && (!out || cch < i + 1)) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+        if (cch) lstrcpyW(out, b);
+        return i + 1;
+    default: return -1;
+    }
+    n = lstrlenA(a) + 1;
+    if (!cch) return n;
+    if (!out || cch < n) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    return MultiByteToWideChar(CP_ACP, 0, a, -1, out, cch);
+}
 REXAPI int WINAPI
 rex_GetLocaleInfoEx(LPCWSTR locale, LCTYPE type, LPWSTR data, int cch)
 {
     LCID l = rex_LocaleNameToLCID(locale, 0);
+    int r = neutral2(locale, l, type, data, cch);
+    if (r >= 0) return r;
     return rex_GetLocaleInfoW(l, type, data, cch);      /* shimapi33.c: also the later LCTYPEs */
 }
 
