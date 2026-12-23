@@ -110,6 +110,10 @@ static void set(RUN *r, void *o, DWORD prop, const XV *v)
 {
     char n[128], own[260]; HRESULT hr; WO *b; if (!o) { return; }
     prname(r->x, prop, n, own);
+    if (v->k == XK_OBJ && v->v.u && (b = wo_inner(v->v.u)) != NULL && b->outer && wo_is(b, WUX "Markup.MarkupExtension")) {      /* a markup extension of the program's own: asked for the value */
+        void *p = NULL, *r2 = NULL; XV x; hr = QI(v->v.u, wrt_iid(WUX "Markup.IMarkupExtensionOverrides"), &p); if (FAILED(hr) || !p) return; hr = ((HRESULT (WINAPI *)(void *, void **))VT(p)[6])(p, &r2); RELEASE(p); if (FAILED(hr)) { wrt_log("a markup extension answers %08lX", hr); return; }
+        x.k = r2 ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)r2; set(r, o, prop, &x); if (r2) RELEASE(r2); return;
+    }
     if (v->k == XK_OBJ && v->v.u && (b = wo_of(v->v.u)) != NULL && b->c) {
         const char *c = NM(b->c->name);
         if (!strcmp(c, WUX "Data.Binding") && wrt_prop(b, "*tb")) { char p[120]; hs_to_a(wrt_get_s(b, "*tbp"), p, sizeof p); xt_tbind(near_(r), o, own[0] ? own : NULL, n, p, r->c.tp); return; }
@@ -235,8 +239,8 @@ static void uid(RUN *r, HS id)                               /* x:Uid: "Name.Tex
 static int condition(XB *x, DWORD type, DWORD arg)            /* contract7Present:... : 1 it is so here */
 {
     char t[260], a[200], *p; int no; tyname(x, type, t); stra(x, arg, a, sizeof a); no = strstr(t, "Not") != NULL; p = strchr(a, ',');
-    if (strstr(t, "ContractPresent")) { int v = 0; if (p) for (p++; *p; p++) if (*p >= '0' && *p <= '9') v = v * 10 + *p - '0'; else if (*p == ',') break; return (strstr(a, "UniversalApiContract") && v <= wrt_contract()) != no; }
-    if (strstr(t, "TypePresent")) return (wm_class(a) != NULL) != no;
+    if (strstr(t, "ContractPresent") || strstr(t, "ContractNotPresent")) { int v = 0; if (p) for (p++; *p; p++) if (*p >= '0' && *p <= '9') v = v * 10 + *p - '0'; else if (*p == ',') break; return (strstr(a, "UniversalApiContract") && v <= wrt_contract()) != no; }
+    if (strstr(t, "TypePresent") || strstr(t, "TypeNotPresent")) { const MCL *k = wm_class(a); return (k != NULL && (k->flags >> 8) <= wrt_contract()) != no; }
     wrt_once("a condition in a page that is not known (taken as not so):", t); return 0;
 }
 static void name(RUN *r, HS n)

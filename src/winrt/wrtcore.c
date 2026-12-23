@@ -422,7 +422,7 @@ WO *wc_launch(void)                                          /* LaunchActivatedE
 {
     WO *a = args("Windows.ApplicationModel.Activation.LaunchActivatedEventArgs"), *s; FRECT r; CVIEW *v = wc_view(); HS h; const WPK *p = wrt_package();
     if (!a) return NULL;
-    wrt_put_i(a, "Kind", 0); wrt_put_i(a, "PreviousExecutionState", 0); h = hs_a(p->app[0] ? p->app : "App"); wrt_put_s(a, "TileId", h); hs_del(h); wrt_put_s(a, "Arguments", NULL); put_b(a, "PrelaunchActivated", 0);
+    wrt_put_i(a, "Kind", 0); wrt_put_i(a, "PreviousExecutionState", 0); h = hs_a(p->app[0] ? p->app : "App"); wrt_put_s(a, "TileId", h); hs_del(h); wrt_put_s(a, "Arguments", NULL); put_b(a, "PrelaunchActivated", 0); { WO *u = wrt_user(); if (u) wrt_put_o(a, "User", wo_def(u)); }
     if ((s = args("Windows.ApplicationModel.Activation.SplashScreen")) != NULL) { memset(&r, 0, sizeof r); if (v) wd_splashrect(v, &r); wrt_put(s, "ImageLocation", 'v', &r, 16); if (v) { wo_ref(s); v->splash = s; } wrt_put_own(a, "SplashScreen", s); }
     return a;
 }

@@ -125,6 +125,7 @@ static int unref(IUnknown *u, const WT *t, void *out)        /* IReference<struc
     hr = ((HRESULT (WINAPI *)(void *, void *))VT(p)[6])(p, out); RELEASE(p);
     return SUCCEEDED(hr);
 }
+static int word(const char *type, HS s, int *v);
 static HRESULT structure(const XV *v, const WT *t, DWORD *out)
 {
     const char *n = tail(tname(t)); float q[6]; int k = 0, i; double *g = (double *)out, d; DWORD c;
@@ -256,7 +257,7 @@ static void *xtype(HS name)                                  /* an IXamlType; NU
 {
     void *p, *t = NULL; HRESULT hr;
     if (!g_app || !g_app->outer || FAILED(QI(g_app->outer, wrt_iid(WUX "Markup.IXamlMetadataProvider"), &p)) || !p) return NULL;
-    hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); RELEASE(p);
+    { UINT n, i; const WCHAR *w = hs_raw(name, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '<'; i++) ; if (i < n && w[i] == ',') { HS s = hs_new(w, (int)i); hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, s, &t); hs_del(s); } else hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); } RELEASE(p);          /* (.NET names a type with its assembly: "App.MainPage, App, Version=1.0.0.0, ...") */
     return SUCCEEDED(hr) ? t : NULL;
 }
 static void *xtype_of(void *obj) { HS n = NULL; void *t; ((HRESULT (WINAPI *)(void *, HS *))VT(obj)[4])(obj, &n); t = xtype(n); hs_del(n); return t; }
@@ -461,13 +462,15 @@ static HRESULT WINAPI do_unreg(WF *t, void *p, LONGLONG k) { DPD *d = dp_of(p); 
 static const WM M_DO[] = { { "GetValue", (void *)do_get }, { "SetValue", (void *)do_set }, { "ClearValue", (void *)do_clear }, { "ReadLocalValue", (void *)do_local }, { "GetAnimationBaseValue", (void *)do_get }, { "get_Dispatcher", (void *)do_disp }, { NULL, NULL } };
 static const WM M_DO2[] = { { "RegisterPropertyChangedCallback", (void *)do_reg }, { "UnregisterPropertyChangedCallback", (void *)do_unreg }, { NULL, NULL } };
 typedef struct { HS name; int kind; } TYN;                   /* Windows.UI.Xaml.Interop.TypeName */
+static HS bare(HS h)                                         /* .NET's names without the assembly behind the comma; a reference */
+{ UINT n, i; const WCHAR *w = hs_raw(h, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '`' && w[i] != '<'; i++) ; return i < n && w[i] == ',' ? hs_new(w, (int)i) : hs_dup(h); }
 static HRESULT dreg(HS name, TYN type, TYN owner, void *meta, int att, void **out)
 {
     char n[120], w[260]; DPD *d; WO *m = wo_of(meta); IUnknown *q;
     if (!out) return E_POINTER;
-    *out = NULL; hs_to_a(name, n, sizeof n); hs_to_a(owner.name, w, sizeof w); if (!n[0]) return E_INVALIDARG;
+    *out = NULL; hs_to_a(name, n, sizeof n); { HS s = bare(owner.name); hs_to_a(s, w, sizeof w); hs_del(s); } if (!n[0]) return E_INVALIDARG;
     if ((d = dp_new(w, n, 1)) == NULL) return E_OUTOFMEMORY;
-    d->attached = att; d->type = hs_dup(type.name);
+    d->attached = att; d->type = bare(type.name);
     if (m) { if ((q = (IUnknown *)wrt_get_o(m, "DefaultValue")) != NULL) { ADDREF(q); d->def = q; } if ((q = (IUnknown *)wrt_get_o(m, "*cb")) != NULL) { ADDREF(q); d->cb = q; } wrt_put_o(d->o, "*meta", meta); }
     if (!d->def) { static const struct { const char *n; int p; } z[] = { { "Double", PT_F8 }, { "Int32", PT_I4 }, { "Boolean", PT_BOOL }, { "Single", PT_F4 } }; int i; double zero = 0; for (i = 0; i < 4; i++) if (hs_isa(type.name, z[i].n)) wrt_box(z[i].p, &zero, &d->def); }          /* a number is never nothing */
     return wo_give(d->o, out);
@@ -581,7 +584,7 @@ static DWORD system_colour(const char *k)                    /* names of the sys
     static const struct { const char *n; DWORD c; } E[] = { { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseHigh", 0xFF000000UL }, { "BaseLow", 0x33000000UL }, { "AltMediumHigh", 0xCCFFFFFFUL }, { "AltMediumLow", 0x66FFFFFFUL }, { "AltMedium", 0x99FFFFFFUL }, { "AltHigh", 0xFFFFFFFFUL }, { "ChromeAltLow", 0xFF171717UL }, { "AltLow", 0x33FFFFFFUL },
         { "ChromeBlackHigh", 0xFF000000UL }, { "ChromeBlackMediumLow", 0x66000000UL }, { "ChromeBlackMedium", 0xCC000000UL }, { "ChromeBlackLow", 0x33000000UL }, { "ChromeDisabledHigh", 0xFFCCCCCCUL }, { "ChromeDisabledLow", 0xFF7A7A7AUL }, { "ChromeMediumLow", 0xFFF2F2F2UL }, { "ChromeMedium", 0xFFE6E6E6UL }, { "ChromeHigh", 0xFFCCCCCCUL }, { "ChromeLow", 0xFFF2F2F2UL }, { "ChromeWhite", 0xFFFFFFFFUL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "AccentLow", 0x660078D7UL }, { "AccentMedium", 0x990078D7UL }, { "AccentHigh", 0xB30078D7UL }, { "Accent", 0xFF0078D7UL } };
     static const struct { const char *n; int c; } W[] = { { "SystemColorButtonFaceColor", COLOR_BTNFACE }, { "SystemColorButtonTextColor", COLOR_BTNTEXT }, { "SystemColorGrayTextColor", COLOR_GRAYTEXT }, { "SystemColorHighlightTextColor", COLOR_HIGHLIGHTTEXT }, { "SystemColorHighlightColor", COLOR_HIGHLIGHT }, { "SystemColorWindowTextColor", COLOR_WINDOWTEXT }, { "SystemColorWindowColor", COLOR_WINDOW }, { "SystemColorActiveCaptionColor", COLOR_ACTIVECAPTION }, { "SystemColorCaptionTextColor", COLOR_CAPTIONTEXT } };
-    int i, L = lstrlenA(k), m; if (!strncmp(k, "SystemColor", 11)) for (i = 0; i < 9; i++) if (!strcmp(k, W[i].n)) { COLORREF c = GetSysColor(W[i].c); return 0xFF000001UL | (DWORD)GetRValue(c) << 16 | (DWORD)GetGValue(c) << 8 | GetBValue(c); }          /* (what the user has set) */
+    int i, L = lstrlenA(k), m; if (!strncmp(k, "SystemColorHotlight", 19)) return 0xFF0066CDUL; if (!strncmp(k, "SystemColor", 11)) for (i = 0; i < 9; i++) if (!strncmp(k, W[i].n, lstrlenA(W[i].n)) && (!k[lstrlenA(W[i].n)] || !strcmp(k + lstrlenA(W[i].n), "Brush"))) { COLORREF c = GetSysColor(W[i].c); return 0xFF000001UL | (DWORD)GetRValue(c) << 16 | (DWORD)GetGValue(c) << 8 | GetBValue(c); }          /* (what the user has set) */
     if (L > 5 && (!strcmp(k + L - 5, "Brush") || !strcmp(k + L - 5, "Color"))) L -= 5; if (!strncmp(k, "System", 6)) for (i = 0; i < (int)(sizeof E / sizeof E[0]); i++) { m = lstrlenA(E[i].n); if (L >= m && !strncmp(k + L - m, E[i].n, m)) return E[i].c | 1; }           /* (SystemControlHighlightAltBaseHighBrush: BaseHigh) */
     for (i = 0; i < (int)(sizeof S / sizeof S[0]); i++) if (strstr(k, S[i].n)) return S[i].c | 1;
     return 0;
@@ -855,7 +858,7 @@ static HRESULT WINAPI rd_source(WF *t, void *uri)
 {
     void *p = NULL; HRESULT hr; WO *d, *m; wrt_put_o(t->o, "Source", uri); if (!uri) return S_OK;
     if (FAILED(hr = xa_page(uri, &p)) || !p) { wrt_log("a dictionary of resources cannot be read: %08lX", hr); return hr; }
-    if ((d = wo_inner(p)) != NULL) { void *x = NULL; WT q; if (!wrt_prop(t->o, "MergedDictionaries")) xa_get(wo_def(t->o), NULL, "MergedDictionaries", &x); if (x) RELEASE(x); (void)q; m = wo_of(wrt_get_o(t->o, "MergedDictionaries")); if (m) xa_append(wo_def(m), p); }
+    if ((d = wo_inner(p)) != NULL) { void *x = NULL; WT q; if (!wrt_prop(t->o, "MergedDictionaries")) xa_get(wo_def(t->o), NULL, "MergedDictionaries", &x); if (x) RELEASE(x); (void)q; m = wo_of(wrt_get_o(t->o, "MergedDictionaries")); if (m) xa_append(wo_def(m), p); if (wrt_get_o(d, "ThemeDictionaries")) wrt_put_o(t->o, "ThemeDictionaries", wrt_get_o(d, "ThemeDictionaries")); }          /* (what is in it is there as if it stood here: Lookup in its themes) */
     RELEASE(p);
     return S_OK;
 }

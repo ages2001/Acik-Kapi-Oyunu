@@ -133,6 +133,36 @@ RAW(jls) { WO *o; void *u; HRESULT hr; if (!a[1]) return E_POINTER; if (SLOT(h) 
 RAW(jl) { (void)h; return wa_ready(NULL, S_OK, NULL, (void *)a[1]); }
 RAW(jli) { WO *o; int k = SLOT(h) == 6; if (!a[k ? 3 : 1]) return E_POINTER; *(void **)a[k ? 3 : 1] = NULL; if ((o = wo_new(WSS "JumpListItem")) == NULL) return E_OUTOFMEMORY; wrt_put_i(o, "Kind", !k); if (k) { wrt_put_s(o, "Arguments", (HS)a[1]); wrt_put_s(o, "DisplayName", (HS)a[2]); } return wo_out(o, (void *)a[k ? 3 : 1]); }
 static const WM M_JLS[] = { { "*", (void *)jls }, { NULL, NULL } }, M_JL[] = { { "SaveAsync", (void *)jl }, { NULL, NULL } }, M_JLI[] = { { "*", (void *)jli }, { NULL, NULL } };
+/* ---- Windows.System.User: whoever is logged on ------------------------------------------------------------------------ */
+#define WSY "Windows.System."
+static WO *g_user;
+WO *wrt_user(void)                                           /* no reference */
+{ if (!g_user && (g_user = wo_new(WSY "User")) != NULL) { HS s = hs_a("1"); g_user->bag = 1; wrt_put_s(g_user, "NonRoamableId", s); hs_del(s); wrt_put_i(g_user, "AuthenticationStatus", 1); wrt_put_i(g_user, "Type", 0); } return g_user; }
+static void property(HS name, void **out)                    /* only what this computer knows: the name of the account */
+{ char b[80]; DWORD n = sizeof b; HS s; b[0] = 0; if (hs_isa(name, "DisplayName") || hs_isa(name, "AccountName")) { if (!GetUserNameA(b, &n)) b[0] = 0; } s = hs_a(b); wrt_box_s(s, out); hs_del(s); }
+RAW(us)
+{
+    void *u = NULL, *v; HRESULT hr; int s = SLOT(h); if (s < 9) return WRT_PASS; if (s == 9) { if (!a[2]) return E_POINTER; property((HS)a[1], &u); hr = wa_ready("Object", S_OK, &u, (void *)a[2]); if (u) RELEASE(u); return hr; }
+    if (s == 10) { WO *m = wo_new("Windows.Foundation.Collections.PropertySet"); if (!a[2]) return E_POINTER; if (!m) return E_OUTOFMEMORY; v = wo_def(m); hr = wa_ready("Windows.Foundation.Collections.IPropertySet", S_OK, &v, (void *)a[2]); wo_rel(m); return hr; }
+    if (!a[2]) return E_POINTER; return wa_ready("Windows.Storage.Streams.IRandomAccessStreamReference", S_OK, &u, (void *)a[2]);          /* no picture */
+}
+static const MIF *result_of(const WTH *h, int k) { WT t; return wm_args(h->m, h->inst, k, &t) ? wm_if + wm_ty[t.type].num : NULL; }
+RAW(uss)
+{
+    int s = SLOT(h), at = s == 7 ? 1 : s == 8 ? 2 : 3; WO *l; void *u; HRESULT hr; if (s == 6) return wrt_missing(h, a); if (s == 10) { if (!a[2]) return E_POINTER; return wo_give(wrt_user(), (void *)a[2]); }
+    if (!a[at]) return E_POINTER; if ((l = wv_view(WSY "User")) == NULL) return E_OUTOFMEMORY; u = wo_def(wrt_user()); if (s == 7 || a[1] == 0) wv_add(l, &u); u = wo_def(l); hr = wa_readyx(result_of(h, at - 1), NULL, S_OK, &u, (void *)a[at]); wo_rel(l); return hr;
+}
+RAW(kup) { static const char *const N[] = { "DisplayName", "FirstName", "LastName", "ProviderName", "AccountName", "GuestHost", "PrincipalName", "DomainName", "SessionInitiationProtocolUri" }; int s = SLOT(h) - 6; if (s < 0 || s > 8) return wrt_missing(h, a); if (!a[1]) return E_POINTER; *(HS *)a[1] = hs_a(N[s]); return S_OK; }
+static const WM M_US[] = { { "*", (void *)us }, { NULL, NULL } }, M_USS[] = { { "*", (void *)uss }, { NULL, NULL } }, M_KUP[] = { { "*", (void *)kup }, { NULL, NULL } };
+/* ---- policies of an organisation: there are none; what is called Allow... is allowed ----------------------------------- */
+#define WMP "Windows.Management.Policies."
+RAW(pol) { WO *o; int u = SLOT(h) == 7, at = u ? 4 : 3; if (!a[at]) return E_POINTER; *(void **)a[at] = NULL; if ((o = wo_new(WMP "NamedPolicyData")) == NULL) return E_OUTOFMEMORY; wrt_put_s(o, "Area", (HS)a[u ? 2 : 1]); wrt_put_s(o, "Name", (HS)a[u ? 3 : 2]); return wo_out(o, (void *)a[at]); }
+RAW(pold) { char b[12]; const char *n = MN; if (strncmp(n, "Get", 3)) return WRT_PASS; if (!a[1]) return E_POINTER; if (!strcmp(n, "GetBoolean")) { hs_to_a(wrt_get_s(SELF, "Name"), b, sizeof b); *(BYTE *)a[1] = (BYTE)!strncmp(b, "Allow", 5); return S_OK; } if (!strcmp(n, "GetInt32")) { *(int *)a[1] = 0; return S_OK; } if (!strcmp(n, "GetInt64")) { memset((void *)a[1], 0, 8); return S_OK; } if (!strcmp(n, "GetString")) { *(HS *)a[1] = NULL; return S_OK; } return wrt_missing(h, a); }
+static const WM M_POL[] = { { "*", (void *)pol }, { NULL, NULL } }, M_POLD[] = { { "*", (void *)pold }, { NULL, NULL } };
+/* ---- the activities of the time line (Windows 10 1709 to 21H2): nobody asks for them here ----------------------------- */
+#define WUA "Windows.ApplicationModel.UserActivities."
+RAW(uar) { static WO *o; (void)h; if (!a[1]) return E_POINTER; if (!o) o = wo_new(WUA "UserActivityRequestManager"); return o ? wo_give(o, (void *)a[1]) : E_OUTOFMEMORY; }
+static const WM M_UAR[] = { { "*", (void *)uar }, { NULL, NULL } };
 static const WM M_LOG[] = { { "*", (void *)logm }, { NULL, NULL } };
-const WI wrt_i_log[] = { { WFD "*", M_LOG, 1 }, { WUX "Automation.Peers.*", M_PEER, 1 }, { WSS "IJumpListStatics", M_JLS, 1 }, { WSS "IJumpList", M_JL, 1 }, { WSS "IJumpListItemStatics", M_JLI, 1 }, { NULL, NULL, 0 } };
-const WC wrt_c_log[] = { { WFD "*", NULL, 1 }, { WSS "JumpList", jl_init, 1 }, { WSS "JumpListItem", NULL, 1 }, { NULL, NULL, 0 } };
+const WI wrt_i_log[] = { { WFD "*", M_LOG, 1 }, { WUX "Automation.Peers.*", M_PEER, 1 }, { WSY "IUser", M_US, 1 }, { WSY "IUserStatics", M_USS, 1 }, { WSY "IKnownUserPropertiesStatics", M_KUP, 1 }, { WMP "INamedPolicyStatics", M_POL, 1 }, { WMP "INamedPolicyData", M_POLD, 1 }, { WUA "IUserActivityRequestManagerStatics", M_UAR, 1 }, { WSS "IJumpListStatics", M_JLS, 1 }, { WSS "IJumpList", M_JL, 1 }, { WSS "IJumpListItemStatics", M_JLI, 1 }, { NULL, NULL, 0 } };
+const WC wrt_c_log[] = { { WFD "*", NULL, 1 }, { WSS "JumpList", jl_init, 1 }, { WSS "JumpListItem", NULL, 1 }, { WMP "NamedPolicyData", NULL, 1 }, { NULL, NULL, 0 } };

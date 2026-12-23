@@ -111,7 +111,7 @@ def clen(b, p):
 
 
 # left out: what a program can do without, or what needs a device or service that is not there
-DROP = """Windows.AI. Windows.Phone. Windows.Perception. Windows.Management. Windows.Embedded. Windows.Services. Windows.Graphics.Holographic. Windows.Graphics.Printing3D. Windows.Graphics.Printing.
+DROP = """Windows.AI. Windows.Phone. Windows.Perception. Windows.Management.Core. Windows.Management.Deployment. Windows.Management.Orchestration. Windows.Management.Setup. Windows.Management.Update. Windows.Management.Workplace. Windows.Embedded. Windows.Services. Windows.Graphics.Holographic. Windows.Graphics.Printing3D. Windows.Graphics.Printing.
 Windows.Graphics.Capture. Windows.ApplicationModel.Calls. Windows.ApplicationModel.Email. Windows.ApplicationModel.Appointments. Windows.ApplicationModel.Contacts. Windows.ApplicationModel.Chat.
 Windows.ApplicationModel.Payments. Windows.ApplicationModel.ConversationalAgent. Windows.ApplicationModel.CommunicationBlocking. Windows.ApplicationModel.Wallet. Windows.ApplicationModel.UserDataAccounts.
 Windows.ApplicationModel.UserDataTasks. Windows.ApplicationModel.VoiceCommands. Windows.ApplicationModel.SocialInfo. Windows.ApplicationModel.Holographic.

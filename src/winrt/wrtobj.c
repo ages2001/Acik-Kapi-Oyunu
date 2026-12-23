@@ -232,7 +232,7 @@ static HRESULT WINAPI k_resolve(WKR *t, const GUID *r, void **out)
     if (o && o->ref > 0 && o->ref < 0x40000000) rexl_add(&o->ref, 1); else o = NULL;
     wrt_unlock();
     if (!o) return S_OK;                                     /* it is gone: NULL and no error */
-    hr = wo_qi(o, r, out); drop(o);
+    hr = o->outer ? QI(o->outer, r, out) : wo_qi(o, r, out); drop(o);        /* an object inside one of the program's: that one is meant */
     return hr;
 }
 static void *const V_WK[] = { (void *)k_qi, (void *)k_add, (void *)k_rel, (void *)k_resolve };

@@ -178,6 +178,7 @@ void wrt_ncpy(char *d, const char *s, int n);                /* lstrcpynA (Windo
 typedef REXAPPX WPK;
 const WPK *wrt_package(void);
 const WCHAR *wrt_datadirw(int which);                        /* 0 local, 1 roaming, 2 temporary, 3 local cache, 4 the settings; without a \ at the end */
+WO  *wrt_user(void);                                         /* Windows.System.User; no reference */
 WORD wrt_build(void); int wrt_contract(void);                /* the Windows 10 we say we are; the version of its UniversalApiContract */
 void wrt_flush(void);                                        /* settings that are not written yet */
 WO  *wrt_uri(HS s);                                          /* NULL: not one */
