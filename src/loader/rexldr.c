@@ -3160,6 +3160,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 if (GetFileAttributesA(twin) != 0xFFFFFFFFUL) {
                     if (ini) rex_ini_free(ini);
                     rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); ini = rex_ini_load(profile);
+                    g_prep_ini = ini;                         /* (what is prepared later asks it too) */
                     inplace = 2; goto launch;
                 }
             }
