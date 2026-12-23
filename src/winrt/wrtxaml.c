@@ -1005,7 +1005,8 @@ static void click(XE *e)
         { const char *k = "IsOn"; if (wo_is(o, WUC "ToggleSwitch")) { wrt_put(o, k, 'b', &b, 1); if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Toggled", me(e), wo_def(a)); wo_rel(a); } } }
     }
     if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Click", me(e), wo_def(a)); wo_rel(a); }
-    if ((c = wrt_get_o(o, "Command")) != NULL) { p = wrt_get_o(o, "CommandParameter"); b = 0; if (SUCCEEDED(((HRESULT (WINAPI *)(void *, void *, BYTE *))VT(c)[8])(c, p, &b)) && b) ((HRESULT (WINAPI *)(void *, void *))VT(c)[9])(c, p); }
+    if (wrt_tracing) { char n[60]; hs_to_a(wrt_get_s(o, "Name"), n, sizeof n); wrt_log("click: %s \"%s\", command %p", o->c ? NM(o->c->name) : "?", n, wrt_get_o(o, "Command")); }
+    if ((c = wrt_get_o(o, "Command")) != NULL) { HRESULT hr; p = wrt_get_o(o, "CommandParameter"); b = 0; hr = ((HRESULT (WINAPI *)(void *, void *, BYTE *))VT(c)[8])(c, p, &b); if (wrt_tracing) wrt_log("CanExecute(%s) of the button's command: %08lX %d", p ? "a parameter" : "NULL", hr, b); if (SUCCEEDED(hr) && b) ((HRESULT (WINAPI *)(void *, void *))VT(c)[9])(c, p); }
     wo_rel(o);
 }
 static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, 1, &ok); return; } }
@@ -1025,6 +1026,7 @@ static int pointer(XW *w, const char *ev, WO *core)
     if (!strcmp(ev, "PointerCaptureLost")) { if (w->hold) { b = w->hold; w->hold = NULL; b->down = 0; xt_looks(b, 1); if ((a = point_args(w, b, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { xa_route(b, ev, a); wo_rel(a); } } pressed = NULL; return 0; }
     crossed(w, xe_hit(w->root, f.x, f.y), core);
     if (!e) return 0;
+    if (wrt_tracing && strcmp(ev, "PointerMoved")) { XE *t = button_of(e); wrt_log("%s %d,%d kind %d on %s, button %s", ev, (int)f.x, (int)f.y, kind, NM(e->o->c->name), t ? NM(t->o->c->name) : "none"); }
     b = button_of(e); if (b && !xe_b(b, "IsEnabled", 1)) return 0;
     wo_ref(e->o);
     if (!strcmp(ev, "PointerPressed")) { pressed = e; pk = kind; focus(e); if (e->type == ET_BOX || (e->up && e->up->type == ET_BOX)) xe_changed(e->o, "*caret"); }

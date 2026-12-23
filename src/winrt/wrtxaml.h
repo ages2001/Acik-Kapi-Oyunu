@@ -35,7 +35,7 @@ typedef struct XE {
     float x, y, w, h;                                        /* its place in the parent, without the margin */
     float dw, dh;                                            /* the size it wants, with the margin */
     float uw, uh;                                            /* ... of what is in it, without */
-    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel; int stamp;          /* tpl: what is in it comes from its template */
+    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon; int stamp;          /* tpl: what is in it comes from its template */
     struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
@@ -81,6 +81,8 @@ void xt_apply(XE *e);                                        /* the Template of 
 void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
 int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
 WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */
+/* ---- wrtsym.c: the symbol fonts ---- */
+int  sy_is(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */

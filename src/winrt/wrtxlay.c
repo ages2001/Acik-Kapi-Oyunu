@@ -33,10 +33,11 @@ static int num(double d) { DWORD w[2]; memcpy(w, &d, 8); return (w[1] & 0x7FF000
 static int kind(XE *e)
 {
     static const struct { const char *c; int t; } K[] = { { WUC "Grid", ET_GRID }, { WUC "StackPanel", ET_STACK }, { WUC "VariableSizedWrapGrid", ET_STACK }, { WUC "Canvas", ET_CANVAS }, { WUC "RelativePanel", ET_REL }, { WUC "Panel", ET_PANEL }, { WUC "Border", ET_BORDER }, { WUC "ContentPresenter", ET_PRESENT }, { WUC "Viewbox", ET_VIEWBOX }, { WUC "CheckBox", ET_CHECK }, { WUC "RadioButton", ET_RADIO },
-        { WUX "Controls.Primitives.ToggleButton", ET_TOGGLE }, { WUC "ToggleSwitch", ET_TOGGLE }, { WUX "Controls.Primitives.ButtonBase", ET_BUTTON }, { WUC "ScrollViewer", ET_SCROLL }, { WUC "ContentControl", ET_CONTENT }, { WUC "UserControl", ET_CONTENT }, { WUC "TextBlock", ET_TEXT }, { WUC "RichTextBlock", ET_TEXT }, { WUC "TextBox", ET_BOX }, { WUC "PasswordBox", ET_BOX }, { WUC "Image", ET_IMAGE },
+        { WUX "Controls.Primitives.ToggleButton", ET_TOGGLE }, { WUC "ToggleSwitch", ET_TOGGLE }, { WUX "Controls.Primitives.ButtonBase", ET_BUTTON }, { WUC "ScrollViewer", ET_SCROLL }, { WUC "ContentControl", ET_CONTENT }, { WUC "UserControl", ET_CONTENT }, { WUC "TextBlock", ET_TEXT }, { WUC "RichTextBlock", ET_TEXT }, { WUC "FontIcon", ET_TEXT }, { WUC "SymbolIcon", ET_TEXT }, { WUC "TextBox", ET_BOX }, { WUC "PasswordBox", ET_BOX }, { WUC "Image", ET_IMAGE },
         { WUX "Shapes.Rectangle", ET_RECT }, { WUX "Shapes.Ellipse", ET_ELLIPSE }, { WUX "Shapes.Line", ET_LINE }, { WUX "Shapes.Shape", ET_POLY }, { WUC "ItemsControl", ET_ITEMS }, { WUC "ProgressBar", ET_PROGRESS }, { WUC "Slider", ET_SLIDER }, { WUC "WebView", ET_WEB } };
     int i; if (e->type >= 0) return e->type;
     e->type = ET_ELEMENT; for (i = 0; i < (int)(sizeof K / sizeof K[0]); i++) if (wo_is(e->o, K[i].c)) { e->type = K[i].t; break; }
+    if (e->type == ET_TEXT) e->icon = (BYTE)(wo_is(e->o, WUC "FontIcon") ? 1 : wo_is(e->o, WUC "SymbolIcon") ? 2 : 0);
     return e->type;
 }
 static WO *text_of(void *p)                                  /* what stands for an object that is no element: its text */
@@ -112,14 +113,15 @@ void xe_changed(WO *o, const char *key)
 void xe_where(XE *e, float *x, float *y) { *x = *y = 0; for (; e; e = e->up) { *x += e->x; *y += e->y; if (e->up && e->up->type == ET_SCROLL) { *x -= e->up->sx; *y -= e->up->sy; } } }
 
 /* ---- texts --------------------------------------------------------------------------------- */
+static int g_em;                                             /* the size of the font asked for last */
 static struct { int h, w, it, mono; HFONT f; } g_font[24];
 static HFONT font(XE *e, int *line)                          /* by the properties of the element or of those around it */
 {
     double z = 0; int w = 0, it = 0, h, i, mono = 0; XE *q; HDC dc; TEXTMETRICA tm; HFONT f, o; WO *fam = NULL; static int next;
-    for (q = e; q && !z; q = q->up) z = xe_d(q, "FontSize", 0);
+    if (e->icon) z = xe_d(e, "FontSize", 20); for (q = e; q && !z; q = q->up) z = xe_d(q, "FontSize", 0);
     for (q = e; q && !w; q = q->up) { WORD v = 0; if (wrt_get(q->o, "FontWeight", &v, 2)) w = v; }
     for (q = e; q && !fam; q = q->up) fam = wo_of(wrt_get_o(q->o, "FontFamily"));
-    it = xe_i(e, "FontStyle", 0) == 2; if (!z) z = 14; if (!w) w = 400; h = (int)(z + 0.5); if (h < 6) h = 6; if (h > 400) h = 400;
+    it = xe_i(e, "FontStyle", 0) == 2; if (!z) z = 14; if (!w) w = 400; h = (int)(z + 0.5); if (h < 6) h = 6; if (h > 400) h = 400; g_em = h;
     if (fam) { char b[80]; hs_to_a(wrt_get_s(fam, "Source"), b, sizeof b); mono = strstr(b, "Consol") || strstr(b, "Courier"); }
     for (i = 0; i < 24; i++) if (g_font[i].f && g_font[i].h == h && g_font[i].w == w && g_font[i].it == it && g_font[i].mono == mono) break;
     if (i == 24) {
@@ -129,7 +131,16 @@ static HFONT font(XE *e, int *line)                          /* by the propertie
     if (line) { dc = GetDC(NULL); o = SelectObject(dc, g_font[i].f); GetTextMetricsA(dc, &tm); SelectObject(dc, o); ReleaseDC(NULL, dc); *line = tm.tmHeight + (h + 4) / 8; }
     return g_font[i].f;
 }
-static int put_text(WCHAR *b, int n, int max, HS s) { UINT L; const WCHAR *w = hs_raw(s, &L); if ((int)L > max - n) L = max - n; memcpy(b + n, w, L * 2); return n + (int)L; }
+static int put_text(WCHAR *b, int n, int max, HS s)          /* without the marks for the direction of writing; mathematical letters (U+1D400 ...) as plain ones: older fonts have neither */
+{
+    UINT L, i; const WCHAR *w = hs_raw(s, &L);
+    for (i = 0; i < L && n < max; i++) {
+        WCHAR c = w[i]; if (c == 0x200E || c == 0x200F || (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069) || c == 0xFE0E || c == 0xFE0F) continue;
+        if (c == 0xD835 && i + 1 < L && w[i + 1] >= 0xDC00 && w[i + 1] < 0xDEA4) { int k = (w[++i] - 0xDC00) % 52; c = (WCHAR)(k < 26 ? 'A' + k : 'a' + k - 26); } else if (c == 0xD835 && i + 1 < L && w[i + 1] >= 0xDFCE && w[i + 1] <= 0xDFFF) c = (WCHAR)('0' + (w[++i] - 0xDFCE) % 10); else if (c == 0x2044) c = '/';
+        b[n++] = c;
+    }
+    return n;
+}
 static int inlines(WO *v, WCHAR *b, int n, int max, int depth)
 {
     DWORD i; WO *o, *q; HS s; if (!v || depth > 6) return n;
@@ -138,18 +149,22 @@ static int inlines(WO *v, WCHAR *b, int n, int max, int depth)
 }
 static WCHAR *words(XE *e, int *n)                           /* the text of an element; to be freed */
 {
-    HS s = wrt_get_s(e->o, "Text"); UINT L; WO *v; WCHAR *b; hs_raw(s, &L);
+    HS s = wrt_get_s(e->o, "Text"); UINT L; WO *v; WCHAR *b; if (e->icon) { WCHAR c; if (e->icon == 1) s = wrt_get_s(e->o, "Glyph"); else { if ((b = (WCHAR *)wrt_alloc(4)) == NULL) return NULL; c = (WCHAR)xe_i(e, "Symbol", 0); b[0] = c; *n = c != 0; return b; } } hs_raw(s, &L);
     if (e->type == ET_BOX && wo_is(e->o, WUC "PasswordBox")) { s = wrt_get_s(e->o, "Password"); hs_raw(s, &L); if ((b = (WCHAR *)wrt_alloc((L + 1) * 2)) != NULL) for (*n = 0; *n < (int)L; ++*n) b[*n] = '*'; return b; }
     if (!L && ((v = wo_of(wrt_get_o(e->o, "Inlines"))) != NULL || (v = wo_of(wrt_get_o(e->o, "Blocks"))) != NULL)) { if ((b = (WCHAR *)wrt_alloc(8194)) == NULL) return NULL; *n = inlines(v, b, 0, 4096, 0); return b; }
     if ((b = (WCHAR *)wrt_alloc((L + 1) * 2)) == NULL) return NULL;
     *n = put_text(b, 0, (int)L, s); return b;
 }
-static int width(HDC dc, const WCHAR *w, int n) { SIZE z; if (n <= 0) return 0; z.cx = 0; GetTextExtentPointW(dc, w, n, &z); return z.cx; }
+static int width(HDC dc, const WCHAR *w, int n)              /* signs of the symbol fonts are as wide as they are high */
+{ SIZE z; int i = 0, k, c = 0; while (i < n) { for (k = i; k < n && !sy_is(w[k]); k++) ; if (k > i) { z.cx = 0; GetTextExtentPointW(dc, w + i, k - i, &z); c += z.cx; } for (i = k; i < n && sy_is(w[i]); i++) c += g_em; } return c; }
+static void put(HDC dc, int x, int y, const WCHAR *w, int n, int high)
+{ int i = 0, k; while (i < n) { for (k = i; k < n && !sy_is(w[k]); k++) ; if (k > i) { TextOutW(dc, x, y, w + i, k - i); x += width(dc, w + i, k - i); } for (i = k; i < n && sy_is(w[i]); i++, x += g_em) sy_draw(dc, w[i], x, y + (high - g_em) / 2, g_em); } }
 /* goes through the lines: draws them (on), or finds the size */
 static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *z)
 {
     int n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); HFONT f = font(e, &ln), o; int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
     z->cx = z->cy = 0; if (!b) return;
+    for (i = 0; i < n && sy_is(b[i]); i++) ; if (n && i == n) ln = g_em;       /* (that font has no room above and below) */
     if (lh > ln) ln = (int)lh;
     o = SelectObject(dc, f);
     for (i = 0; i <= n; ) {
@@ -158,7 +173,7 @@ static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *
             int a = i + 1, q = k, m; while (a < q) { m = (a + q + 1) / 2; if (width(dc, b + i, m - i) <= lim) a = m; else q = m - 1; }
             for (last = a; last > i && b[last] != ' '; last--) ; if (last <= i) last = a; k = last;
         }
-        { int cx = width(dc, b + i, k - i), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) TextOutW(dc, x + (at > 0 ? at : 0), y + z->cy, b + i, k - i); }
+        { int cx = width(dc, b + i, k - i), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) put(dc, x + (at > 0 ? at : 0), y + z->cy, b + i, k - i, ln); }
         z->cy += ln; if (max && ++c >= max) break;
         i = k; if (i < n && b[i] == '\r') i++; if (i < n && b[i] == '\n') i++; else if (i < n && b[i] == ' ') i++; else if (i >= n) break;
     }
@@ -415,7 +430,7 @@ static void dump(XE *e, int depth)                           /* REX_XTREE=1: the
 {
     XE *k; char b[300], t[60]; int i; DWORD c = 0; HS s; HS cn = NULL; for (i = 0; i < depth * 2 && i < 80; i++) b[i] = ' '; b[i] = 0; if (e->o->outer) { ((HRESULT (WINAPI *)(void *, HS *))VT(e->o->outer)[4])(e->o->outer, &cn); hs_to_a(cn, t, sizeof t); hs_del(cn); } else { const char *n = e->o->c ? NM(e->o->c->name) : "?", *p; for (p = n; *p; p++) if (*p == '.') n = p + 1; wrt_ncpy(t, n, sizeof t); }
     lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T");
-    if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); } wrt_log("T|%s", b);
+    if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { UINT L; const WCHAR *q = hs_raw(s, &L); int j; hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); for (j = 0; j < (int)L && j < 6; j++) if (q[j] > 255) wsprintfA(b + lstrlenA(b), " %04X", q[j]); } wrt_log("T|%s", b);
     if (xe_seen(e)) for (k = e->kid; k; k = k->next) dump(k, depth + 1);
 }
 void xw_layout(XW *w)

@@ -256,8 +256,8 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_RBUTTON, 0, 0, 3); return 0;
     case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: SetCapture(h); pointer(v, "PointerPressed", (short)LOWORD(l), (short)HIWORD(l), w | MK_MBUTTON, 0, 0, 5); return 0;
     case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_MBUTTONUP:
-        if (!(w & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) && GetCapture() == h) ReleaseCapture();
         pointer(v, "PointerReleased", (short)LOWORD(l), (short)HIWORD(l), w, 0, 0, m == WM_LBUTTONUP ? 2 : m == WM_RBUTTONUP ? 4 : 6);
+        if (!(w & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) && GetCapture() == h) ReleaseCapture();          /* (after it: WM_CAPTURECHANGED would take the button away) */
         return 0;
     case WM_MOUSEWHEEL: { POINT p; p.x = (short)LOWORD(l); p.y = (short)HIWORD(l); ScreenToClient(h, &p); pointer(v, "PointerWheelChanged", p.x, p.y, LOWORD(w), (short)HIWORD(w), 0, 0); return 0; }
     case WM_CAPTURECHANGED: if ((HWND)l != h && v->keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) pointer(v, "PointerCaptureLost", v->px, v->py, 0, 0, 0, 0); return 0;

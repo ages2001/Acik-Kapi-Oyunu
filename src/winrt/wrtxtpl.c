@@ -55,7 +55,7 @@ static HRESULT seg_get(void *o, const SEG *s, void **out) { *out = NULL; if (s->
 
 /* ---- names --------------------------------------------------------------------------------------------------- */
 static WO *in_map(WO *o, const char *map, HS h) { WO *m = wo_of(wrt_get_o(o, map)); void **p = m ? (void **)wmap_find(m, &h) : NULL; return p ? wo_inner(*p) : NULL; }
-WO *xt_named(XE *e, const char *name) { HS h = hs_a(name); WO *r = NULL; for (; e && !r; e = e->up) r = in_map(e->o, "*names", h); hs_del(h); return r; }
+WO *xt_named(XE *e, const char *name) { HS h = hs_a(name); WO *r = NULL; for (; e && !r; e = e->up) if ((r = in_map(e->o, "*names", h)) == NULL && wrt_prop(e->o, "*names") && hs_same(wrt_get_s(e->o, "Name"), h)) r = e->o; hs_del(h); return r; }          /* (the page itself has a name too) */
 static WO *below(XE *e, HS h) { XE *k; WO *r = in_map(e->o, "*names", h); for (k = e->kid; k && !r; k = k->next) r = below(k, h); return r; }
 
 /* ---- bindings ------------------------------------------------------------------------------------------------------ */
