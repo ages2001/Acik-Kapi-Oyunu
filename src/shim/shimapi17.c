@@ -484,12 +484,31 @@ static void mixto17(const DWORD *s, const DWORD *up, const DWORD *dn, BYTE *o, i
     if (x < w) o[x >> 1] = (BYTE)(t[x] << 4);
 }
 static int anypic17(const BYTE *f, int n) { int i; for (i = 0; i < n; i++) if (f[i] & FP_PIC) return 1; return 0; }
+/* A bitmap loaded from a file or a resource (shimapi41.c) is a picture of its own,
+ * not a surface with one somewhere on it.  When it has many colours - an installer's
+ * or a wizard's, one soft shade beside the other, in 256 colours - all of it is
+ * mixed; its even parts where they lie between others.  (The set-up of the .NET
+ * Framework 4: patches of grey and cyan instead of a blue that fades to white.) */
+static DWORD g_loading17;                              /* the thread that loads one */
+void rexsh_loading_picture(int on) { g_loading17 = on ? GetCurrentThreadId() : 0; }
+static void whole17(BYTE *f, int bw, int bh, const DWORD *seen)
+{
+    int i, n = 0, x, y, more = 3;
+    for (i = 0; i < 8; i++) n += fp_bits(seen[i]);
+    if (n < 48) return;
+    for (i = 0; i < bw * bh; i++) if (!(f[i] & FP_EVEN)) f[i] |= FP_PIC;
+    while (more--) for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) {
+        BYTE *p = f + y * bw + x;
+        if (!(*p & FP_PIC) && (x && (p[-1] & FP_PIC)) + (x + 1 < bw && (p[1] & FP_PIC)) + (y && (p[-bw] & FP_PIC)) + (y + 1 < bh && (p[bw] & FP_PIC)) >= 2) *p |= FP_PIC;
+    }
+}
 /* h rows of w 32-bit pixels, the first at top, as stored bytes at o (ost bytes a row); ax, ay: their place on the
  * screen.  0 = there is no picture in them and nothing was done */
 static int mixall17(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, int ax, int ay)
 {
-    int bw = FP_BLOCKS(w), bh = FP_BLOCKS(h), b, x, y, any = 0; FPSTAT *st; BYTE *f, *t;
+    int bw = FP_BLOCKS(w), bh = FP_BLOCKS(h), b, x, y, any = 0, load = g_loading17 && g_loading17 == GetCurrentThreadId(); FPSTAT *st; BYTE *f, *t; DWORD seen[8];
     if (w < PICMIN17 || h < PICMIN17 || !mixok17()) return 0;
+    memset(seen, 0, sizeof seen);
     st = (FPSTAT *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)bw * sizeof(FPSTAT) + (SIZE_T)bw * bh * 2 + (SIZE_T)w + 8);
     if (!st) return 0;
     f = (BYTE *)(st + bw); t = f + bw * bh;
@@ -497,9 +516,10 @@ static int mixall17(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost
     for (b = 0; b < bh; b++) {
         memset(st, 0, (size_t)bw * sizeof(FPSTAT));
         for (y = b << 4; y < (b << 4) + 16 && y < h; y++) fp_look(ROW17(y), w, st);
-        for (x = 0; x < bw; x++) f[b * bw + x] = fp_kind(st + x);
+        for (x = 0; x < bw; x++) { f[b * bw + x] = fp_kind(st + x); if (load) for (y = 0; y < 8; y++) seen[y] |= st[x].set[y]; }
     }
     fp_spread(f, t, bw, bh); t += bw * bh;
+    if (load) whole17(f, bw, bh, seen);
     if (anypic17(f, bw * bh)) for (any = 1, y = 0; y < h; y++, o += ost) {
         const BYTE *g = f + (y >> 4) * bw; b = y >> 4;
         if (!anypic17(g, bw)) fewto17(ROW17(y), o, w);

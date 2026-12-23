@@ -374,6 +374,7 @@ static HBITMAP size1_41(HBITMAP r, int w, int h, int cx, int cy, const BITMAPINF
     ReleaseDC(NULL, dc);
     return r;
 }
+void rexsh_loading_picture(int on);                      /* shimapi17.c */
 static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy, UINT fl)
 {
     struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } x; BITMAPINFO *bi = (BITMAPINFO *)&x; DWORD hs, off, len; int w, h, ah, bpp, nc = 0, i; HDC dc; HBITMAP r = NULL; void *pv = NULL;
@@ -417,7 +418,7 @@ static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy,
         if (r && pv && comp == BI_RGB) memcpy(pv, bits, len < n - (DWORD)(bits - d) ? len : n - (DWORD)(bits - d));
         else if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS);
     } else if (fl & 1 /* LR_MONOCHROME */) { r = CreateBitmap(w, ah, 1, 1, NULL); if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS); }
-    if (!r) r = rex_CreateDIBitmap(dc, &x.h, CBM_INIT, bits, bi, DIB_RGB_COLORS);
+    if (!r) { rexsh_loading_picture(1); r = rex_CreateDIBitmap(dc, &x.h, CBM_INIT, bits, bi, DIB_RGB_COLORS); rexsh_loading_picture(0); }
     ReleaseDC(NULL, dc);
     return size1_41(r, w, ah, cx, cy, bi, fl);
 }

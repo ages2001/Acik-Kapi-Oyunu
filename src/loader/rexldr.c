@@ -1545,7 +1545,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         char ip[MAX_PATH], aa[1024];
         rex_path_join(app, "REXPKG.INI", ip, MAX_PATH);
         GetPrivateProfileStringA("Package", "AppArgs", "", aa, sizeof aa, ip);
-        if (aa[0] == '-' && !strchr(aa, '%') && !strchr(aa, '{') && !strchr(aa, '<')) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Args", aa, prof);
+        if ((aa[0] == '-' || aa[0] == '/') && !strchr(aa, '%') && !strchr(aa, '{') && !strchr(aa, '<')) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Args", aa, prof);
     }
     if (app[0]) { ldr_trace("REXLDR known program", app, 0, 0); known_files(app, dir, tier); }
 }
@@ -2355,22 +2355,37 @@ static BOOL CALLBACK front_enum(HWND w, LPARAM l)
     if (pid == f->pid && IsWindowVisible(w) && ((own = GetWindow(w, GW_OWNER)) == NULL || !IsWindowVisible(own))) { f->found = w; return FALSE; }
     return TRUE;
 }
-static void bring_front(const PROCESS_INFORMATION *pi)
+static HWND front_first(const PROCESS_INFORMATION *pi)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    DWORD v = GetVersion(), t0 = GetTickCount(); FRONT_FIND f; SFW sfw; HWND was;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    DWORD t0 = GetTickCount(); FRONT_FIND f; SFW sfw; HWND was;
     sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
     f.pid = pi->dwProcessId; f.found = NULL; was = GetForegroundWindow();
     while (GetTickCount() - t0 < 600000) {       /* (as long as REXCORE waits: Rufus 4 shows its window after more than 30 s on a slow machine, a WPF program after two minutes) */
-        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) return;      /* the user has gone on to something else */
-        if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return;   /* ended */
+        if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) return NULL;      /* the user has gone on to something else */
+        if (WaitForSingleObject(pi->hProcess, 250) == WAIT_OBJECT_0) return NULL;   /* ended */
         EnumWindows(front_enum, (LPARAM)&f);
         if (f.found) {
-            if (sfw) { sfw(f.found); Sleep(100); if (GetForegroundWindow() == f.found) return; }
+            if (sfw) { sfw(f.found); Sleep(100); if (GetForegroundWindow() == f.found) return f.found; }
             BringWindowToTop(f.found);
-            return;
+            return f.found;
         }
+    }
+    return NULL;
+}
+static int front_ours(DWORD me) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == me; }
+/* a picture without a title bar shown while the program starts: when it goes, the
+ * window behind it follows, if the program was in front until then (front_thread in rexcore.c) */
+static void bring_front(const PROCESS_INFORMATION *pi)
+{
+    DWORD v = GetVersion(), t0; HWND w; int again = 5, ours, now;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    while (again-- && (w = front_first(pi)) != NULL && (GetWindowLongA(w, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) {
+        for (t0 = GetTickCount(), ours = 1; GetTickCount() - t0 < 120000 && IsWindow(w) && IsWindowVisible(w); ) {
+            if (WaitForSingleObject(pi->hProcess, 200) == WAIT_OBJECT_0) return;
+            if ((now = front_ours(pi->dwProcessId)) != 0 || IsWindow(w)) ours = now;
+        }
+        if (!ours || front_ours(pi->dwProcessId) || (IsWindow(w) && IsWindowVisible(w))) break;
     }
 }
 

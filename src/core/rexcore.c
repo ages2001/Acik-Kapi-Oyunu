@@ -2257,11 +2257,14 @@ static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
     if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
     return TRUE;
 }
-static DWORD WINAPI front_thread(LPVOID p)
+static int front_ours(const FRONT1 *f) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == f->pid; }
+/* 1: the program is over or the user has gone on to something else */
+static int front_first(FRONT1 *f)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
+    DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
         if (!f->proc) Sleep(200);
@@ -2270,8 +2273,27 @@ static DWORD WINAPI front_thread(LPVOID p)
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
-            break;
+            return 0;
         }
+    }
+    return 1;
+}
+/* The first window may be a picture shown while the program starts; when it
+ * goes, NT 3.x gives the foreground to another program's window, and the one
+ * it was shown for lay behind (the set-up of the .NET Framework 4).  So the
+ * next one is brought to the front as well, as long as this program was in
+ * front until then and its window lived for less than two minutes. */
+static DWORD WINAPI front_thread(LPVOID p)
+{
+    FRONT1 *f = (FRONT1 *)p; int again = 5;
+    while (again-- && !front_first(f) && (GetWindowLongA(f->found, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) {     /* (a window with a title is no such picture) */
+        DWORD t0 = GetTickCount(); int ours = 1, now;
+        while (GetTickCount() - t0 < 120000 && IsWindow(f->found) && IsWindowVisible(f->found)) {
+            if (!f->proc) Sleep(200);
+            else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
+            if ((now = front_ours(f)) != 0 || IsWindow(f->found)) ours = now;
+        }
+        if (!ours || front_ours(f) || (IsWindow(f->found) && IsWindowVisible(f->found))) break;
     }
     if (f->proc) CloseHandle(f->proc);
     HeapFree(GetProcessHeap(), 0, f);

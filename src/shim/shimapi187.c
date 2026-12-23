@@ -162,7 +162,7 @@ REXAPI BOOL WINAPI rex_SetWindowTextW(HWND h, LPCWSTR s)
 {
     WCHAR *t; BOOL r;
 #ifndef _WIN64
-    if (s && !*s && notitle187(h, ((void **)&h)[-1])) return TRUE;             /* (the word before the first argument: who called) */
+    if ((!s || !*s) && notitle187(h, ((void **)&h)[-1])) return TRUE;             /* (the word before the first argument: who called) */
 #endif
     t = fix187(h, s); r = SetWindowTextW(h, t ? t : s);
     if (t) HeapFree(GetProcessHeap(), 0, t);
