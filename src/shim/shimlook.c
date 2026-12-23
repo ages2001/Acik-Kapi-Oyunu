@@ -71,7 +71,7 @@ static FARPROC checked(HMODULE m, LPCSTR n)
             HMODULE u = GetModuleHandleA("REXUNI.DLL"); FARPROC q = u && u != m ? (GetProcAddress)(u, n) : NULL;
             if (q) return q;
             SetLastError(e);
-            if (p && rexl_say120(p)) return NULL;
+            if (stub) return NULL;                                   /* it only says "not implemented": REXSHIM does it itself */
         }
     }
     /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions
