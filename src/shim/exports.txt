@@ -5515,6 +5515,8 @@ OpenPrivateNamespaceW                    rex_OpenPrivateNamespaceW
 OpenPrivateNamespaceA                    rex_OpenPrivateNamespaceA
 ClosePrivateNamespace                    rex_ClosePrivateNamespace
 RexObjName                               rex_RexObjName
+# shimapi365.c: threads that starve on Windows NT 3.x
+SetThreadPriority                        rex_SetThreadPriority
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
