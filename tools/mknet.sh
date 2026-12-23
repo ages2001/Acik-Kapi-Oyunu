@@ -58,7 +58,7 @@ if [ ! -f "$P/.done" ] || [ "$G/wine-net.patch" -nt "$P/.done" ]; then
     (cd "$P" && patch -s -p1 < "$G/wine-net.patch")
     touch "$P/.done"
 fi
-python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN"
+python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN" "$G/coderoot.bin"
 
 # the last error, thread and process numbers from KERNEL32, not out of the thread block (tools/mkwine.sh says why)
 [ -s "$B/gen/winbase.h" ] || { sed 's/^#elif defined(__WINESRC__)$/#elif 0/' "$W/include/winbase.h" > "$B/gen/winbase.h"; }
@@ -159,7 +159,7 @@ Built by tools/mknet.sh from:
   mbed TLS $MV        https://github.com/Mbed-TLS/mbedtls
       Apache License 2.0 or GNU General Public License 2.0 or later (MBEDTLS.TXT); used under the GPL
   Mozilla's root certificate list (certdata.txt of the Firefox sources, NSS)
-      $(python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN")
+      $(python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN" "$G/coderoot.bin")
   src/net/ of the RetroExtender sources (GPL 2.0)
 
 REXNET.DLL as a whole is distributed under the GPL 2.0; its Wine parts stay under the LGPL 2.1 or later.

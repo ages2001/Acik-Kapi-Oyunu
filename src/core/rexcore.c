@@ -4913,7 +4913,7 @@ static void ml_button(HWND w, DWORD st, const void *cls, int wide)
     typedef BOOL (WINAPI *P)(HWND);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || !(st & 0x30C0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || !(st & 0x3CC0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     if ((ULONG_PTR)cls >= 0x10000UL && ((wide ? *(const WCHAR *)cls : *(const char *)cls) | 0x20) != 'b') return;      /* the bits mean other things to other classes */
     if (!asked) {
         asked = 1;

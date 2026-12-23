@@ -148,9 +148,23 @@ void rexsh_textfix(HWND h)
     SetWindowTextW(h, t);
     HeapFree(GetProcessHeap(), 0, t);
 }
+/* A wizard whose pages have no title of their own keeps the one the program
+ * gave its window in PSN_SETACTIVE: ReactOS's COMCTL32 puts the page's empty
+ * one there afterwards (set-up of the .NET Framework 4: no title at all). */
+static int notitle187(HWND h, const void *caller)
+{
+    static HMODULE cc; MEMORY_BASIC_INFORMATION m;
+    if (!h || !GetPropA(h, "PropertySheetInfo")) return 0;
+    if (!cc && (cc = GetModuleHandleA("RXCOMCTL.DLL")) == NULL) return 0;
+    return VirtualQuery(caller, &m, sizeof m) == sizeof m && m.AllocationBase == (PVOID)cc && GetWindowTextLengthA(h) > 0;
+}
 REXAPI BOOL WINAPI rex_SetWindowTextW(HWND h, LPCWSTR s)
 {
-    WCHAR *t = fix187(h, s); BOOL r = SetWindowTextW(h, t ? t : s);
+    WCHAR *t; BOOL r;
+#ifndef _WIN64
+    if (s && !*s && notitle187(h, ((void **)&h)[-1])) return TRUE;             /* (the word before the first argument: who called) */
+#endif
+    t = fix187(h, s); r = SetWindowTextW(h, t ? t : s);
     if (t) HeapFree(GetProcessHeap(), 0, t);
     return r;
 }

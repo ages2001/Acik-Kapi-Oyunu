@@ -181,7 +181,23 @@
       CERT_TRUST_IS_NOT_SIGNATURE_VALID)
      {
          pPolicyStatus->dwError = TRUST_E_CERT_SIGNATURE;
-@@ -3480,7 +3506,12 @@
+@@ -3033,6 +3059,15 @@
+         /* For a cyclic chain, which element is a cycle isn't meaningful */
+         pPolicyStatus->lElementIndex = -1;
+     }
++    /* REXNET: a chain that ends at a certificate whose issuer nobody knows is no
++     * better than one with an unknown root; Wine called it good */
++    if (!pPolicyStatus->dwError &&
++     pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_PARTIAL_CHAIN &&
++     !(checks & CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG))
++    {
++        pPolicyStatus->dwError = CERT_E_CHAINING;
++        pPolicyStatus->lChainIndex = 0;
++    }
+     if (!pPolicyStatus->dwError &&
+      pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_UNTRUSTED_ROOT &&
+      !(checks & CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG))
+@@ -3480,7 +3515,12 @@
      if (sslPara && sslPara->cbSize >= sizeof(HTTPSPolicyCallbackData))
          checks = sslPara->fdwChecks;
      pPolicyStatus->lChainIndex = pPolicyStatus->lElementIndex = -1;
@@ -195,6 +211,21 @@
       CERT_TRUST_IS_NOT_SIGNATURE_VALID)
      {
          pPolicyStatus->dwError = TRUST_E_CERT_SIGNATURE;
+@@ -3498,6 +3538,14 @@
+          CERT_TRUST_IS_UNTRUSTED_ROOT, &pPolicyStatus->lChainIndex,
+          &pPolicyStatus->lElementIndex);
+     }
++    else if (pChainContext->TrustStatus.dwErrorStatus &     /* REXNET: see verify_base_policy */
++     CERT_TRUST_IS_PARTIAL_CHAIN &&
++     !(checks & SECURITY_FLAG_IGNORE_UNKNOWN_CA) &&
++     !(baseChecks & CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG))
++    {
++        pPolicyStatus->dwError = CERT_E_CHAINING;
++        pPolicyStatus->lChainIndex = 0;
++    }
+     else if (pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_CYCLIC)
+     {
+         pPolicyStatus->dwError = CERT_E_UNTRUSTEDROOT;
 --- a/crypt32/crypt32_private.h
 +++ b/crypt32/crypt32_private.h
 @@ -356,6 +356,8 @@
