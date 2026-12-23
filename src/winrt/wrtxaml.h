@@ -5,6 +5,7 @@
  *   wrtxaml.c   Application, Window, Frame, properties (DependencyObject),
  *               values from texts, resources, events, input
  *   wrtxbf.c    compiled pages (.xbf) and the objects they describe
+ *   wrtxtpl.c   templates of controls, visual states, bindings, lists
  *   wrtxlay.c   the tree of elements: measuring, arranging, drawing
  */
 #ifndef WRTXAML_H
@@ -27,13 +28,14 @@ void   *xa_resource(WO *from, const char *key);              /* looked up from a
 HRESULT xa_append(void *coll, void *item);                   /* to a vector, whoever made it */
 
 /* ---- the tree -------------------------------------------------------------------------------------- */
-enum { ET_ELEMENT, ET_GRID, ET_STACK, ET_CANVAS, ET_PANEL, ET_BORDER, ET_CONTENT, ET_BUTTON, ET_CHECK, ET_RADIO, ET_TOGGLE, ET_TEXT, ET_BOX, ET_IMAGE, ET_RECT, ET_ELLIPSE, ET_LINE, ET_POLY, ET_ITEMS, ET_SCROLL, ET_PROGRESS, ET_SLIDER, ET_VIEWBOX, ET_REL, ET_WEB };
+enum { ET_ELEMENT, ET_GRID, ET_STACK, ET_CANVAS, ET_PANEL, ET_BORDER, ET_PRESENT, ET_CONTENT, ET_BUTTON, ET_CHECK, ET_RADIO, ET_TOGGLE, ET_TEXT, ET_BOX, ET_IMAGE, ET_RECT, ET_ELLIPSE, ET_LINE, ET_POLY, ET_ITEMS, ET_SCROLL, ET_PROGRESS, ET_SLIDER, ET_VIEWBOX, ET_REL, ET_WEB };
 typedef struct XE {
     WO *o; struct XE *up, *kid, *next; int type;
     float x, y, w, h;                                        /* its place in the parent, without the margin */
     float dw, dh;                                            /* the size it wants, with the margin */
     float uw, uh;                                            /* ... of what is in it, without */
-    BYTE live, loaded, swap, hot, down, focus, tab; int stamp;
+    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel; int stamp;          /* tpl: what is in it comes from its template */
+    struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
@@ -55,11 +57,28 @@ int  xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh);     
 void __cdecl xp_present(void *ctx);
 HS   wrt_resource_quiet(const char *name);                   /* a text of resources.pri; NULL and no line in the trace */
 /* ---- wrtxbf.c ---- */
+typedef struct { WO *tp; WO *scope; } XTC;                    /* what a template is made for: the control (NULL: data), and from where resources are looked up */
 HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                      /* root: the object the page is for (LoadComponent), or NULL */
-const char *xb_typename(int stable); HRESULT xb_template(WO *t, void **out);          /* what a DataTemplate or ControlTemplate describes, made once more */
+const char *xb_typename(int stable); HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out);         /* what a DataTemplate or ControlTemplate describes, made once more; names: String -> Object of its named parts */
 void xa_dress(XE *e, int implicit);                          /* its Style, or the one for all of its type */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
-void xa_bind(void *obj, const char *owner, const char *prop, WO *binding);
+/* ---- wrtxaml.c, for wrtxtpl.c ---- */
+typedef struct XSV { struct XSV *next; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */
+XSV *xa_save(void *obj, const char *owner, const char *prop); void xa_back(XSV *s);         /* xa_back: as it was; gives s back */
+int  xa_watch(WO *o, const char *prop, IUnknown *h, const char **key, LONGLONG *tok);        /* h is called when the property changes; 0: no such property */
+void xa_type(void *obj, const char *owner, const char *prop, char *b);                      /* the name of a property's type (200); "" */
+HRESULT xa_member(void *obj, const char *prop, int put, void **v);                          /* a property of any object by its name, also a class of the program's own */
+void xa_redress(XE *e);                                      /* its Style is another one */
+void *xe_me(XE *e); const char *xa_dpname(WO *d);
+/* ---- wrtxtpl.c ---- */
+void xt_bind(XE *at, void *obj, const char *owner, const char *prop, WO *b, WO *tp);        /* {Binding}; at: the element it belongs to */
+void xt_tbind(XE *at, void *obj, const char *owner, const char *prop, const char *sprop, WO *tp);      /* {TemplateBinding} */
+void xt_unbind(XE *e);                                       /* (the element is going) */
+void xt_sync(XE *e, void *ctx);                              /* bindings of e and below, for the DataContext from above */
+void xt_apply(XE *e);                                        /* the Template of a control */
+void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
+int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
+WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */

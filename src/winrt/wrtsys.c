@@ -29,8 +29,8 @@ const WPK *wrt_package(void)
         const char *b = exe, *p; for (p = exe; *p; p++) if (*p == '\\') b = p + 1;
         lstrcpyA(n->name, b); lstrcpyA(n->app, "App"); lstrcpyA(n->display, b);
     }
+    k = n;                                                   /* (looking up its names asks for the package again) */
     { HS s = NULL; int i; char *f[4]; f[0] = n->display; f[1] = n->pubdisp; f[2] = n->desc; f[3] = n->appname; for (i = 0; i < 4; i++) if (!strncmp(f[i], "ms-resource:", 12) && (s = wrt_resource(n->dir, f[i], NULL)) != NULL) { hs_to_a(s, f[i], 128); hs_del(s); } }
-    k = n;
     if (wrt_tracing) wrt_log("package \"%s\" in %s, program %s, entry point %s", n->have ? n->full : "(none)", n->dir, n->app, n->entry);
     return k;
 }

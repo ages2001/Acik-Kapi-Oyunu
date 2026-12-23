@@ -71,7 +71,7 @@ int  hs_to_a(HS h, char *b, int cb);                         /* in the ANSI code
 /* ---- objects -------------------------------------------------------------------------- */
 typedef struct WO WO; typedef struct WF WF;
 struct WF { void *const *v; WO *o; const MIF *i; WF *next; };
-typedef struct WP { struct WP *next; const char *key; DWORD hash; BYTE code; BYTE size; union { DWORD d[4]; float f; double g; LONGLONG l; HS s; IUnknown *u; void *p; } v; } WP;      /* one property; size > 16: v.p */
+typedef struct WP { struct WP *next; const char *key; DWORD hash; BYTE code; BYTE size; BYTE src; union { DWORD d[4]; float f; double g; LONGLONG l; HS s; IUnknown *u; void *p; } v; } WP;      /* one property; size > 16: v.p; src: who set it: 0 the program or the page, 1 a style */
 typedef struct WE { struct WE *next; const char *key; DWORD hash; IUnknown *h; LONGLONG id; } WE;         /* one handler of an event */
 struct WO {
     WF *f; LONG ref; const MCL *c; int fac;                  /* fac: the object of the class itself (factories, statics) */

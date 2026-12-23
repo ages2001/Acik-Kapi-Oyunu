@@ -412,13 +412,13 @@ WP *wrt_prop(WO *o, const char *key) { return prop(o, key, wrt_hash(key)); }
 static void put(WO *o, const char *key, DWORD hash, BYTE code, const void *v, int size)
 {
     WP *p, old; int fresh = 0;
-    if (code == 's') { HS s = hs_dup(*(HS *)v); wrt_lock(); p = prop(o, key, hash); if (!p) { fresh = 1; p = (WP *)wrt_alloc(sizeof *p); } if (p) { old = *p; p->code = code; p->size = 4; p->v.s = s; } }
+    if (code == 's') { HS s = hs_dup(*(HS *)v); wrt_lock(); p = prop(o, key, hash); if (!p) { fresh = 1; p = (WP *)wrt_alloc(sizeof *p); } if (p) { old = *p; p->code = code; p->size = 4; p->src = 0; p->v.s = s; } }
     else {
         void *big = NULL;
         if (code == 'o' && *(IUnknown **)v) ADDREF(*(IUnknown **)v);
         if (size > 16 && (big = wrt_alloc(size)) != NULL) memcpy(big, v, size);
         wrt_lock(); p = prop(o, key, hash); if (!p) { fresh = 1; p = (WP *)wrt_alloc(sizeof *p); }
-        if (p) { old = *p; p->code = code; p->size = (BYTE)size; if (size > 16) p->v.p = big; else memcpy(&p->v, v, size); }
+        if (p) { old = *p; p->code = code; p->size = (BYTE)size; p->src = 0; if (size > 16) p->v.p = big; else memcpy(&p->v, v, size); }
     }
     if (p && fresh) { p->key = key; p->hash = hash; p->next = o->p; o->p = p; }
     wrt_unlock();
