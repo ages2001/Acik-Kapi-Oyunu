@@ -19,7 +19,7 @@ typedef struct { IUnknown *h; int prio; } WORK;
 static void work(WO *op, void *ctx)
 {
     WORK *w = (WORK *)ctx; HRESULT hr;
-    if (w->prio) SetThreadPriority(GetCurrentThread(), w->prio > 0 ? THREAD_PRIORITY_ABOVE_NORMAL : THREAD_PRIORITY_BELOW_NORMAL);
+    if (w->prio < 0) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);       /* (a high one stays normal: games draw on such a thread without a pause, where a graphics card would make them wait; one processor would have no time left for the window - seen with xglapp on NT 3.1) */
     mta(1); hr = INV1(w->h, wo_def(op)); if (FAILED(hr)) wrt_log("the work item answered %08lX", hr);
     wa_done(op, hr, NULL);                                   /* (one that was cancelled stays so) */
     RELEASE(w->h); wrt_free(w); mta(0);

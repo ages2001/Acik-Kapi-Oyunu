@@ -814,7 +814,7 @@ static HRESULT WINAPI sp_chain(XF *t, IUnknown *chain)       /* ISwapChainPanelN
     if (!e) return E_FAIL;
     if (!pic && (m = LoadLibraryA("REXDX.DLL")) != NULL) pic = (P)GetProcAddress(m, "RexDxgiPicture");
     wrt_put_o(t->o, "*chain", chain); e->swap = chain != NULL; if (chain) { if (!pic || !pic(chain, NULL, NULL, xp_present, e)) { wrt_log("SetSwapChain: not a swap chain of REXDX.DLL's"); return E_INVALIDARG; } wrt_log("a swap chain for a SwapChainPanel of %d x %d", (int)e->w, (int)e->h); }
-    { XW *w = xe_win(e); redraw(w); }
+    xe_dirty(e); redraw(xe_win(e));
     return S_OK;
 }
 static HRESULT WINAPI sp_handle(XF *t, HANDLE h) { (void)t; (void)h; wrt_once("not there:", "ISwapChainPanelNative2.SetSwapChainHandle"); return E_NOTIMPL; }
@@ -836,7 +836,7 @@ static HRESULT WINAPI sp_input(WF *t, DWORD types, void **out)
 static HRESULT WINAPI ci_cursor(WF *t, void *c) { CVIEW *m = wc_main(); WF *f; wrt_put_o(t->o, "PointerCursor", c); if (!m) return S_OK; f = wo_face(m->win, wm_iface("Windows.UI.Core.ICoreWindow")); return ((HRESULT (WINAPI *)(void *, void *))VT(f)[15])(f, c); }
 static const WM M_SP[] = { { "CreateCoreIndependentInputSource", (void *)sp_input }, { NULL, NULL } };
 static const WM M_CI[] = { { "put_PointerCursor", (void *)ci_cursor }, { NULL, NULL } };
-static WO *source_at(XE *e) { for (; e; e = e->up) { WO *o = wo_of(wrt_get_o(e->o, "*input")); if (o) return o; } return NULL; }
+static WO *source_at(XE *e) { return e ? wo_of(wrt_get_o(e->o, "*input")) : NULL; }           /* (what lies on the panel gets its events as usual) */
 
 /* ---- where events come from ---------------------------------------------------------------------------------------------------------------------- */
 static WO *point_args(XW *w, XE *e, WO *core, const char *cls)
