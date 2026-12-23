@@ -187,7 +187,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     i = 0;
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
-    t[i++] = 0x53; t[i++] = 0x56; t[i++] = 0x57;     /* push ebx, esi, edi: a procedure that loses them (PowerPoint 2007: ebx at WM_SETCURSOR, then USER32 wrote its answer to 0) */
+    t[i++] = 0x53; t[i++] = 0x56; t[i++] = 0x57;     /* push ebx, esi, edi: kept around every procedure since Windows 2000; NT 3.1's USER32 lives on them (src/test/regtest.c) */
     if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(37 - (i + 2)); i = 37; goto args; }       /* jmp to the arguments: nothing to change in the messages */
     t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
