@@ -166,6 +166,22 @@ static HBRUSH back85(HWND h, HDC dc, int *mine)                 /* what lies beh
     HWND par = GetParent(h); HBRUSH br = par ? (HBRUSH)SendMessageA(par, WM_CTLCOLORBTN, (WPARAM)dc, (LPARAM)h) : NULL;
     *mine = !br; return br ? br : CreateSolidBrush(GetSysColor(COLOR_WINDOW));
 }
+static void edge85(HDC dc, RECT r, int def, int down)           /* a push button's frame and edges, as NT 3.x paints them */
+{
+    HBRUSH bb = (HBRUSH)GetStockObject(BLACK_BRUSH), w = (HBRUSH)GetStockObject(WHITE_BRUSH), lo = CreateSolidBrush(GetSysColor(COLOR_BTNSHADOW)); RECT q; int k;
+    for (k = 0; k <= def; k++) {
+        SetRect(&q, r.left + !k, r.top, r.right - !k, r.top + 1); FillRect(dc, &q, bb); SetRect(&q, r.left + !k, r.bottom - 1, r.right - !k, r.bottom); FillRect(dc, &q, bb);
+        SetRect(&q, r.left, r.top + !k, r.left + 1, r.bottom - !k); FillRect(dc, &q, bb); SetRect(&q, r.right - 1, r.top + !k, r.right, r.bottom - !k); FillRect(dc, &q, bb);
+        InflateRect(&r, -1, -1);
+    }
+    if (down) { SetRect(&q, r.left, r.top, r.right, r.top + 1); FillRect(dc, &q, lo); SetRect(&q, r.left, r.top, r.left + 1, r.bottom); FillRect(dc, &q, lo); }
+    else for (k = 0; k < 2; k++) {
+        SetRect(&q, r.left, r.top, r.right, r.top + 1); FillRect(dc, &q, w); SetRect(&q, r.left, r.top, r.left + 1, r.bottom); FillRect(dc, &q, w);
+        SetRect(&q, r.left, r.bottom - 1, r.right, r.bottom); FillRect(dc, &q, lo); SetRect(&q, r.right - 1, r.top, r.right, r.bottom); FillRect(dc, &q, lo);
+        InflateRect(&r, -1, -1);
+    }
+    DeleteObject(lo);
+}
 static void pic85(HWND h, BX85 *b)                              /* over the text the system has just painted */
 {
     RECT rc, at; HDC dc = GetDC(h); int t = (int)(GetWindowLongA(h, GWL_STYLE) & 0x0F), dis = !IsWindowEnabled(h), mine = 0;
@@ -174,6 +190,9 @@ static void pic85(HWND h, BX85 *b)                              /* over the text
     if (t <= 1) {
         int d = 3 + t, down = (int)(SendMessageA(h, BM_GETSTATE, 0, 0) & 4) != 0;
         HBRUSH br = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
+        /* (the edges as well: a text wider than the button - "Save" on a small button with a diskette - left its first points on them) */
+        if (down) { RECT f = rc; InflateRect(&f, -1 - t, -1 - t); FillRect(dc, &f, br); }
+        edge85(dc, rc, t, down);
         InflateRect(&rc, -d, -d); FillRect(dc, &rc, br); DeleteObject(br);
         if (down) OffsetRect(&rc, 1, 1);
         draw85(dc, b, &rc, -1, dis, &at);
