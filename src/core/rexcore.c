@@ -1418,12 +1418,23 @@ __declspec(dllexport) BOOL WINAPI RexHdrEntry(RX_HDR *r, HINSTANCE m, DWORD why,
     return ok;
 }
 
+/* A thread ends: Windows calls what is registered with FlsAlloc before any DLL
+ * is told.  REXSHIM's own DllMain comes last (it was loaded first), so the
+ * first DLL with an entry stub asks for it here.  .NET Native's runtime ends
+ * the whole program when its DllMain sees a thread it has not been called for. */
+static void fls_first(void)
+{
+    static void (WINAPI *f)(void); static int tried;
+    if (!tried) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); f = m && p_GetProcAddress ? (void (WINAPI *)(void))p_GetProcAddress(m, "RexFlsThreadEnd") : NULL; tried = 1; }
+    if (f) f();
+}
 /* called by the entry stub of a prepared DLL that has thread-local storage,
  * before the DLL's own entry point (see above) */
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
 {
 #ifndef _WIN64
     const RX_TLSDIR *d; int i, slot = -1, kind, own; RX_TLSTHR *t; RX_TLSCB *cb;
+    if (reason == DLL_THREAD_DETACH) fls_first();
     if (!g_tls_ready) return;
     d = tls_dir2(m, &kind);
     if (!d) return;
