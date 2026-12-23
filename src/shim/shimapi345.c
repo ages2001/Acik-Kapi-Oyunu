@@ -64,14 +64,37 @@ void rexsh_front_new(HWND h)
 }
 /* A game asks its first question while its window is still coming up.  NT 3.x hands the foreground to a new program a moment
  * later than it asks for it, and to its first window: the main one, disabled as it is, and the dialog stands there with a grey
- * title and hears no key (Spider and Hearts of Windows XP on NT 3.1).  For three seconds after a dialog came up the thread
+ * title and hears no key (Spider and Hearts of Windows XP on NT 3.1).  For twenty seconds after a dialog came up the thread
  * looks whether its active window is a disabled one with a dialog in front, and makes that active. */
 static DWORD volatile g_dlg345;
+typedef struct { HWND own, hit; } OV345;
+static BOOL CALLBACK ov345(HWND w, LPARAM l)
+{
+    OV345 *o = (OV345 *)l; HWND q = w;
+    if (!IsWindowVisible(w) || !IsWindowEnabled(w)) return TRUE;
+    while ((q = GetWindow(q, GW_OWNER)) != NULL) if (q == o->own) { o->hit = w; return FALSE; }
+    return TRUE;
+}
+/* the dialog that waits in front of this disabled window (GetLastActivePopup names the window itself once it was active after the dialog) */
+static HWND over345(HWND a)
+{
+    OV345 o;
+    if (!a || !ours345(a) || IsWindowEnabled(a)) return NULL;
+    o.hit = GetLastActivePopup(a); if (o.hit && o.hit != a && IsWindowVisible(o.hit) && IsWindowEnabled(o.hit)) return o.hit;
+    o.own = a; o.hit = NULL; EnumThreadWindows(GetCurrentThreadId(), ov345, (LPARAM)&o);
+    return o.hit;
+}
 static void CALLBACK timer345(HWND w, UINT m, UINT_PTR id, DWORD t)
 {
-    HWND a = GetActiveWindow(), p; (void)w; (void)m; (void)t;
-    if (a && !IsWindowEnabled(a) && (p = GetLastActivePopup(a)) != NULL && p != a && IsWindowVisible(p) && IsWindowEnabled(p)) SetActiveWindow(p);
-    if (GetTickCount() - g_dlg345 > 3000) KillTimer(NULL, id);
+    HWND p; (void)w; (void)m; (void)t;
+    if ((p = over345(GetForegroundWindow())) != NULL) {      /* (Hearts: the thread took its dialog for the active window, the system the main one - both titles were grey) */
+        typedef BOOL (WINAPI *P)(HWND); static P f;
+        if (!f) f = (P)rexl_proc("USER32.DLL", "SetForegroundWindow");
+        if (f) f(p);
+        if (GetActiveWindow() != p) SetActiveWindow(p);
+        rexsh_trace("the dialog in front of a disabled window is active again", "", (DWORD)(ULONG_PTR)p, (DWORD)(ULONG_PTR)GetForegroundWindow());
+    } else if ((p = over345(GetActiveWindow())) != NULL) SetActiveWindow(p);
+    if (GetTickCount() - g_dlg345 > 20000) KillTimer(NULL, id);
 }
 void rexsh_front_dialog(HWND h)
 {
