@@ -70,7 +70,8 @@ static HRESULT WINAPI va_resize(WF *t, FSIZE s, BYTE *out)
     *out = 0; r.left = r.top = 0; r.right = (int)s.w; r.bottom = (int)s.h; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     if (v->full || r.right - r.left > GetSystemMetrics(SM_CXSCREEN) || r.bottom - r.top > GetSystemMetrics(SM_CYSCREEN) || s.w < v->minw || s.h < v->minh) return S_OK;
     if (IsZoomed(v->h)) ShowWindow(v->h, SW_RESTORE);
-    v->max = 0; *out = (BYTE)(SetWindowPos(v->h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER) != 0);
+    { RECT n; int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN), w = r.right - r.left, hh = r.bottom - r.top, x, y; GetWindowRect(v->h, &n); x = n.left; y = n.top; if (v->max || !v->shown) { x = (cx - w) / 2; y = (cy - hh) / 2; } if (x + w > cx) x = cx - w; if (y + hh > cy) y = cy - hh; if (x < 0) x = 0; if (y < 0) y = 0;          /* (it stays on the screen) */
+    v->max = 0; *out = (BYTE)(SetWindowPos(v->h, NULL, x, y, w, hh, SWP_NOZORDER) != 0); }
     return S_OK;
 }
 static HRESULT WINAPI va_min(WF *t, FSIZE s) { DV->minw = s.w < 192 ? 192 : s.w > 500 ? 500 : (int)s.w; DV->minh = s.h < 48 ? 48 : s.h > 500 ? 500 : (int)s.h; return S_OK; }       /* (Windows takes 500 x 500 at most) */
