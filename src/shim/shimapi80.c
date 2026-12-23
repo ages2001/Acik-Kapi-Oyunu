@@ -259,6 +259,11 @@ REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o; if (i ==
 REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o; if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (styles80(h, i)) return style80(h, i, v, 0); return back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
 REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
+/* GCL_WNDPROC is the program's own procedure, never the thunk: Excel 2007
+ * knows the parts of its window by it (GetClassLongW == its procedure) and
+ * gave none of them a place, 0 pixels wide each, when it read the thunk. */
+REXAPI DWORD WINAPI rex_GetClassLongW(HWND h, int i)          { return (DWORD)back80(i, (LONG)GetClassLongW(h, i)); }
+REXAPI DWORD WINAPI rex_GetClassLongA(HWND h, int i)          { return (DWORD)back80(i, (LONG)GetClassLongA(h, i)); }
 
 /* the procedure a thunk calls (anything else unchanged): GetClassInfo
  * answers the program's own procedure - Delphi's VCL compares it with its
@@ -437,7 +442,7 @@ static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     }
     if (m == WM_NCDESTROY) {
         RemovePropA(h, P_IBIG80); RemovePropA(h, P_ISMALL80);
-        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80); RemovePropA(h, "RexSbOff");
+        RemovePropA(h, P_SIZE80); RemovePropA(h, P_AT80); RemovePropA(h, P_SEEN80); RemovePropA(h, "RexSbOff"); RemovePropA(h, "RexShown");
     }
     return 0;
 }
