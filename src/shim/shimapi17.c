@@ -1531,7 +1531,7 @@ REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, 
             lock17();
             if ((d = by_bm(bm)) != NULL) {
                 q->biWidth = d->w; q->biHeight = d->h; q->biPlanes = 1; q->biBitCount = (WORD)d->bpp;
-                q->biCompression = d->mk ? BI_BITFIELDS : BI_RGB; q->biSizeImage = d->size;
+                q->biCompression = d->mk || d->bpp == 16 || d->bpp == 32 ? BI_BITFIELDS : BI_RGB; q->biSizeImage = d->size;      /* (as Windows NT answers for every bitmap of 16 and 32 bits: SDL 2 asks a compatible bitmap for the display's format and takes nothing else) */
                 q->biXPelsPerMeter = q->biYPelsPerMeter = 0; q->biClrUsed = q->biClrImportant = 0;
             }
             unlock17();

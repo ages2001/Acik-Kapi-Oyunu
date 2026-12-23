@@ -59,7 +59,8 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 
-static const char *const g_noplanes[] = { "AWT.DLL" };         /* Java */
+static const char *const g_noplanes[] = { "AWT.DLL",           /* Java */
+    "SDL2.DLL", "SDL3.DLL" };                                  /* a display of 4 bits is "indexed" to SDL 2, which has no such textures: Chocolate Doom stayed black (seen on NT 3.1) */
 
 /* fewer than 256 colours? */
 int rexsh_few_colours(void)
