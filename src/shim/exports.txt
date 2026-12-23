@@ -5544,6 +5544,17 @@ RemoveMenu                               rex88_RemoveMenu
 SetMenuItemBitmaps                       rex88_SetMenuItemBitmaps
 # shimapi406.c: DragDetect waits in the program
 DragDetect                               rex406_DragDetect
+# shimapi209.c: C functions with 32-bit times, _putenv_s
+_time32                                  rex__time32
+_mktime32                                rex__mktime32
+_mkgmtime32                              rex__mkgmtime32
+_difftime32                              rex__difftime32
+_gmtime32                                rex__gmtime32
+_gmtime32_s                              rex__gmtime32_s
+_localtime32                             rex__localtime32
+_localtime32_s                           rex__localtime32_s
+_putenv_s                                rex__putenv_s
+_wputenv_s                               rex__wputenv_s
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
