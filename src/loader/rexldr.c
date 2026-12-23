@@ -1097,6 +1097,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
         }
     }
     *old = m != NULL;
+    if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
     if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
     return use;

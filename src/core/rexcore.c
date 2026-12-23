@@ -3492,11 +3492,20 @@ static HMODULE net_rt(const char *name, DWORD f)
 {
     static int net; char base[40], sd[MAX_PATH], ini[MAX_PATH], v[8]; int n, k;
     if (!name || (f & 0x62)) return NULL;
+    k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);                    /* ("C:\WINNT\SYSTEM32\opengl32.dll" means the system's as well) */
+    if (k > 0 && k < MAX_PATH - 40 && !rexl_strnicmp(name, sd, k) && name[k] == '\\' && !rexl_strnicmp(name + k + 1, "opengl32", 8)) name += k + 1;
     for (n = 0; name[n]; n++) if (n >= 32 || name[n] == '\\' || name[n] == '/' || name[n] == ':') return NULL;
-    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     lstrcpyA(base, name);
     for (k = 0; base[k] && base[k] != '.'; k++) ;
     if (!base[k]) lstrcpyA(base + k, ".DLL");
+    if (rexl_soft_gl(base)) {                                          /* OpenGL of Windows NT 3.x (rexlegacy.h); one that is loaded, or lies beside the program, stays */
+        if (GetModuleHandleA(base)) return NULL;
+        n = (int)GetModuleFileNameA(NULL, sd, MAX_PATH - 40);
+        while (n > 0 && sd[n - 1] != '\\') n--;
+        lstrcpyA(sd + n, base);
+        return GetFileAttributesA(sd) != 0xFFFFFFFFUL ? NULL : rt_dll(base);
+    }
+    if (!net) { if (!GetModuleHandleA("MSCOREE.DLL")) return NULL; net = 1; }
     k = (int)GetSystemDirectoryA(sd, MAX_PATH - 40);
     if (k <= 0 || k >= MAX_PATH - 40) return NULL;
     sd[k] = '\\'; lstrcpyA(sd + k + 1, base);
