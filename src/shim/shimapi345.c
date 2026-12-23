@@ -38,6 +38,15 @@ void rexsh_front_gone(void)
     if (ours345(w)) return;                                                   /* another one of this program: all is well */
     g_next345 = w; g_left345 = GetTickCount() | 1;                             /* (none yet: the server is still at it) */
 }
+/* A window of REXSHIM's own (the notification area) got the foreground that NT 3.x gives to the first window a new program shows,
+ * SWP_NOACTIVATE or not: back to the one that had it, and the program's next window may still take it (Task Manager puts its
+ * icon there before it shows itself, and stood there with a grey title). */
+void rexsh_front_lent(HWND had, HWND got)
+{
+    if (!nt3x345() || !had || had == got || GetForegroundWindow() != got || !IsWindow(had)) return;
+    SetForegroundWindow(had);
+    if (!ours345(had)) { g_next345 = had; g_left345 = GetTickCount() | 1; }
+}
 /* a window was shown */
 void rexsh_front_new(HWND h)
 {

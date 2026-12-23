@@ -256,6 +256,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_SETFONT && d->font && d->tmpl_font) { w = (WPARAM)d->font; d->tmpl_font = 0; }     /* the system's bold one */
     if (m == WM_INITDIALOG) {
         d->tmpl_font = 0; d->early = 1;
+        if (nt3x25()) { HWND c; for (c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) if (GetDlgCtrlID(c) == 0xFFFF) SetWindowLongA(c, GWL_ID, -1); }      /* IDC_STATIC, cut to 16 bits by the old form of the template */
         if (d->menu) {                        /* the window grows by the menu bar */
             RECT a, b, r;
             GetClientRect(h, &a); SetMenu(h, d->menu); GetClientRect(h, &b); GetWindowRect(h, &r);

@@ -88,7 +88,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* flags of common controls 6 (shimapi11.c) */
     { "ImageList_Create", FX_9X | FX_NT4 | FX_W2K | FX_XP },
     /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */
-    { "GetDlgItem", FX_9X },
+    { "GetDlgItem", FX_9X | FX_NT3 },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* no MWMO_INPUTAVAILABLE (shimapi217.c) */
