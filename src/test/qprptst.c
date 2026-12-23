@@ -17,6 +17,7 @@ int main(int argc, char **argv)
 {
     static BYTE b[1024]; FILE *f; int i, p, k; char n[32]; HANDLE h; DWORD q[3], r, e, g[6]; BOOL ok;
     if (argc < 2 || !(f = fopen(argv[1], "w"))) return 2;
+    SetErrorMode(SEM_FAILCRITICALERRORS);                      /* (no box for an empty drive) */
     fprintf(f, "QPRPTST  host GetVersion=0x%08lx\n", (unsigned long)GetVersion());
     for (i = 0; i < 14; i++) {
         if (i < 8) sprintf(n, "\\\\.\\PhysicalDrive%d", i); else sprintf(n, "\\\\.\\%c:", 'A' + i - 8);
