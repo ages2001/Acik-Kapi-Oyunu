@@ -31,7 +31,8 @@
  *                        (elevated), TokenIntegrityLevel (high)
  *   CheckTokenMembership (shimapi10.c) answers TRUE for those groups here.
  *
- * On Windows NT nothing here is used: the system's functions are called.
+ * On Windows NT the system's functions are called; GetTokenInformation answers
+ * there what only Windows Vista and later know (nt5tok60).
  */
 #include <windows.h>
 #include <string.h>
@@ -164,10 +165,35 @@ static BOOL put_sid(void *buf, DWORD len, PDWORD ret, const BYTE *sid, DWORD sl,
     if (with_attr) ((DWORD *)buf)[1] = attr;
     return TRUE;
 }
+/* Windows NT before 6.0 (Vista) knows no user account control: it refuses the
+ * questions about it, and a program that takes the system for a later one
+ * believes it runs without an administrator's rights (PopCap's installers on
+ * NT 3.1: "This product must be installed using an administrator account").
+ * The answers are those of a Vista with user account control switched off:
+ * elevated is who belongs to the administrators. */
+BOOL WINAPI rex_CheckTokenMembership(HANDLE t, PSID sid, PBOOL is);
+static BOOL nt5tok60(HANDLE tok, int cls, LPVOID buf, DWORD len, PDWORD ret)
+{
+    static const BYTE SID_MEDIUM[12] = { 1, 1, 0, 0, 0, 0, 0, 16, 0, 0x20, 0, 0 };      /* S-1-16-8192 */
+    BOOL adm = FALSE; DWORD v = 0, e, n; TOKEN_STATISTICS ts;
+    if (GetTokenInformation(tok, (TOKEN_INFORMATION_CLASS)cls, buf, len, ret)) return TRUE;
+    e = GetLastError();
+    if (LOBYTE(LOWORD(GetVersion())) >= 6 || cls < 18 || cls > 29 || cls == 22 || cls == 27 || cls == 28) { SetLastError(e); return FALSE; }
+    if (!GetTokenInformation(tok, TokenStatistics, &ts, sizeof ts, &n)) return FALSE;              /* no token, or no right to ask */
+    if (!rex_CheckTokenMembership(tok, (PSID)SID_ADMINS, &adm)) return FALSE;
+    if (cls == 25) return put_sid(buf, len, ret, adm ? SID_HIGH : SID_MEDIUM, 12, 0x20, 1);        /* TokenIntegrityLevel */
+    if (cls == 19) { SetLastError(1312 /* ERROR_NO_SUCH_LOGON_SESSION */); return FALSE; }         /* TokenLinkedToken: there is none */
+    if (cls == 18) v = 1;                                                                         /* TokenElevationType: default */
+    if (cls == 20) v = adm ? 1 : 0;                                                               /* TokenElevation; the others: no */
+    if (ret) *ret = 4;
+    if (!buf || len < 4) { SetLastError(ERROR_BAD_LENGTH); return FALSE; }
+    *(DWORD *)buf = v;
+    return TRUE;
+}
 REXAPI BOOL WINAPI rex_GetTokenInformation(HANDLE tok, TOKEN_INFORMATION_CLASS cls, LPVOID buf, DWORD len, PDWORD ret)
 {
     DWORD need;
-    if (!is9x60()) return GetTokenInformation(tok, cls, buf, len, ret);
+    if (!is9x60()) return nt5tok60(tok, (int)cls, buf, len, ret);
     (void)tok;
     switch ((int)cls) {
     case 1:  return put_sid(buf, len, ret, SID_ADMINS, 16, 0, 1);              /* TokenUser */

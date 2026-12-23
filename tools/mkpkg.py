@@ -104,6 +104,8 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
              # Wine's: DirectMusic (GameMaker 8 plays its music with it, and calls a system without it one without sound)
              ("dmusic.dll", ""), ("dmsynth.dll", ""), ("dmime.dll", ""), ("dmloader.dll", ""), ("dmband.dll", ""), ("dmstyle.dll", ""), ("dmcompos.dll", ""), ("dmscript.dll", ""), ("dswave.dll", ""),
+             # Wine's: what DxDiag knows (set-up programs ask it which DirectX there is)
+             ("dxdiagn.dll", ""),
              # the running object table's server (REXSHIM batch 360 starts it)
              ("rxrpcss.dll", "")]
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
@@ -118,7 +120,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
-                "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll"]
+                "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
@@ -134,7 +136,7 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("dmime.dll", "{D2AC2881-B39B-11D1-8704-00600893B1BD}"), ("dmloader.dll", "{D2AC2892-B39B-11D1-8704-00600893B1BD}"),
              ("dmband.dll", "{79BA9E00-B6EE-11D1-86BE-00C04FBF8FEF}"), ("dmstyle.dll", "{D2AC288A-B39B-11D1-8704-00600893B1BD}"),
              ("dmcompos.dll", "{D2AC2890-B39B-11D1-8704-00600893B1BD}"), ("dmscript.dll", "{810B5013-E88D-11D2-8BC1-00600893B1B6}"),
-             ("dswave.dll", "{8A667154-F9CB-11D2-AD8A-0060B0575ABC}")]
+             ("dswave.dll", "{8A667154-F9CB-11D2-AD8A-0060B0575ABC}"), ("dxdiagn.dll", "{A65B8071-3BFE-4213-9A5B-491DA4461CA7}")]
 # type libraries a system may lack: registered by REXLDR from <REX>\COM\
 ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE Automation"),
                  ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation")]

@@ -10,7 +10,8 @@
  * that waits for a pause - what was typed did not appear until another key came.
  *
  * GetMessage and PeekMessage give the later number, DispatchMessage gives the
- * system its own back (NT 3.x: src/common/rexfix.h).
+ * system its own back (NT 3.x: src/common/rexfix.h).  They also put the mouse
+ * into the points of a full-screen mode that REXDX plays (shimapi401.c).
  */
 #include <windows.h>
 #include "rex.h"
@@ -18,7 +19,8 @@
 #define REXAPI
 
 #define SYSTIMER361 0x0118
-static void later361(LPMSG m) { if (m && m->message == SYSTIMER361 && m->wParam == (WPARAM)0xFFFFFFFFUL) m->wParam = 0xFFFF; }
+void rexsh_view_msg(MSG *m);                                     /* shimapi401.c */
+static void later361(LPMSG m) { if (m) rexsh_view_msg(m); if (m && m->message == SYSTIMER361 && m->wParam == (WPARAM)0xFFFFFFFFUL) m->wParam = 0xFFFF; }
 REXAPI BOOL WINAPI rex_PeekMessageW(LPMSG m, HWND h, UINT a, UINT b, UINT f) { BOOL r = PeekMessageW(m, h, a, b, f); if (r) later361(m); return r; }
 REXAPI BOOL WINAPI rex_PeekMessageA(LPMSG m, HWND h, UINT a, UINT b, UINT f) { BOOL r = PeekMessageA(m, h, a, b, f); if (r) later361(m); return r; }
 REXAPI BOOL WINAPI rex_GetMessageW(LPMSG m, HWND h, UINT a, UINT b) { BOOL r = GetMessageW(m, h, a, b); if (r) later361(m); return r; }

@@ -5488,8 +5488,21 @@ ShowWindow                               rex_ShowWindow
 # shimapi80.c: GetClassLong on Windows NT 3.x and 4.0
 GetClassLongW                            rex_GetClassLongW
 GetClassLongA                            rex_GetClassLongA
+# shimapi343.c: LoadStringW with a length of 0 on Windows NT 3.x
+LoadStringW                              rex_LoadStringW
 # shimapi329.c: GetDlgItem: numbers of more than 16 bits (-1) on Windows 9x
 GetDlgItem                               rex_GetDlgItem
+# shimapi400.c: a question asked hundreds of times for one picture (NT 3.x)
+GetForegroundWindow                      rex_GetForegroundWindow
+# shimapi401.c: the mouse in a full-screen mode that is not the screen's own
+GetCursorPos                             rex_GetCursorPos
+GetMessagePos                            rex_GetMessagePos
+WindowFromPoint                          rex_WindowFromPoint
+GetClientRect                            rex_GetClientRect
+GetWindowRect                            rex_GetWindowRect
+# shimapi364.c: SendMessageTimeout without a place for the answer on Windows NT 3.x
+SendMessageTimeoutW                      rex_SendMessageTimeoutW
+SendMessageTimeoutA                      rex_SendMessageTimeoutA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -44,6 +44,12 @@ if [ ! -f "$GEN/wine/.done" ]; then
     for f in "$W"/include/wine/*.idl; do "$T-widl" -h -I "$W/include" -I "$GEN" -o "$GEN/wine/$(basename "$f" .idl).h" "$f" 2>/dev/null || true; done
     touch "$GEN/wine/.done"
 fi
+# the templates of .X files (D3DX9, D3DXOF): made by a small tool of Wine's, built here for this machine
+if [ ! -s "$GEN/rmxftmpl.h" ]; then
+    XT="$B/xftmpl"; mkdir -p "$XT"
+    tar -C "$XT" --strip-components=2 -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/tools/make_xftmpl.c" "wine-$WV/tools/tools.h" && echo '#define __WINE_CONFIG_H' > "$XT/config.h" \
+        && ${HOSTCC:-gcc} -O1 -w -I"$XT" -idirafter "$W/include" -o "$XT/make_xftmpl" "$XT/make_xftmpl.c" && "$XT/make_xftmpl" -H -o "$GEN/rmxftmpl.h" "$W/include/rmxftmpl.x" || echo "  (rmxftmpl.h: not made - D3DX9 and D3DXOF need it)"
+fi
 # Wine's own code reads the last error, the thread's and the process's number and the heap out of the thread block
 # (inline functions in winbase.h: TEB + 34h, 24h, 20h, 30h).  On Windows 95 / 98 / ME other things are there: + 34h are
 # the flags of the kernel's thread object, so every SetLastError() changed those and GetLastError() read them.  The
@@ -223,6 +229,7 @@ for M in "$@"; do
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
     xaudio2_*|xactengine*|xapofx*|x3daudio*)                   # (FAudio, libs/faudio: what it wants of Media Foundation at the first use)
               wlib mfuuid; LATE=1; LIBS="$LIBS -lmfuuid"; OWNLIB="";;
+    d3dx9_*)  LIBS="-lusp10 $LIBS"; OWNLIB="";;                 # (Wine's GDI32 has Uniscribe's functions)
     msacm32)  wlib gsm; LIBS="$LIBS -lgsm"; OWNLIB="";;         # (msacm32_gsm.c)
     *)        OWNLIB="";;
     esac

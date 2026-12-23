@@ -1616,8 +1616,37 @@ static HMODULE shadow_of(HMODULE m)
     LeaveCriticalSection(&g_shcs);
     return f ? f : m;
 }
+/* Is the program linked with the Microsoft Layer for Unicode?  Its loader finds
+ * every function, GetProcAddress itself included, in the export tables, and it
+ * leaves its DLL's name among the program's constants.  Plants vs. Zombies on
+ * NT 3.1 got no SHGetFolderPath that way and jumped to address 0.  (Only
+ * Visual C++ 6 to 2008 made such programs; the others are not searched.) */
+static int is_mslu(void)
+{
+#ifdef _WIN64
+    return 0;
+#else
+    static const char name[] = "unicows.dll"; const BYTE *b = (const BYTE *)GetModuleHandleA(NULL), *p, *e; const IMAGE_NT_HEADERS *n; const IMAGE_SECTION_HEADER *s; int i, k; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5 || !b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
+    n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (n->OptionalHeader.MajorLinkerVersion < 6 || n->OptionalHeader.MajorLinkerVersion > 9) return 0;
+    s = (const IMAGE_SECTION_HEADER *)((const BYTE *)&n->OptionalHeader + n->FileHeader.SizeOfOptionalHeader);
+    for (i = 0; i < n->FileHeader.NumberOfSections; i++, s++) {
+        DWORD c = s->Misc.VirtualSize && s->Misc.VirtualSize < s->SizeOfRawData ? s->Misc.VirtualSize : s->SizeOfRawData;
+        if (!(s->Characteristics & IMAGE_SCN_MEM_READ) || c < sizeof name || c > 0x2000000UL || !memcmp(s->Name, ".rsrc", 6) ||
+            s->VirtualAddress > n->OptionalHeader.SizeOfImage || c > n->OptionalHeader.SizeOfImage - s->VirtualAddress) continue;
+        for (p = b + s->VirtualAddress, e = p + c - sizeof name; p <= e; p += 4) {      /* (the linker puts such constants on addresses that divide by 4) */
+            if (*(const DWORD *)p != 0x63696E75UL) continue;                            /* "unic" */
+            for (k = 4; k < (int)sizeof name && p[k] == (BYTE)name[k]; k++) ;
+            if (k == (int)sizeof name) return 1;
+        }
+    }
+    return 0;
+#endif
+}
 static void augment_exports(void)
 {
+    if (!g_exptab && is_mslu()) { g_exptab = 1; rexc_trace("exports: a program with the Microsoft Layer for Unicode", NULL, 0, 0); }
     if (!g_exptab) return;
     InitializeCriticalSection(&g_shcs); g_shcs_ok = 1;
 }
@@ -4515,15 +4544,28 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
  * NT 3.5 on; Windows NT 3.1 and 95 write the thread id unconditionally. */
 typedef HANDLE (WINAPI *REX_CT)(LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, LPDWORD);
 typedef HANDLE (WINAPI *REX_CRT)(HANDLE, LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, LPDWORD);
+/* STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) is Windows XP's: older kernels
+ * reject the unknown flag and take the size as what is to have memory at once.
+ * A stack no larger than what the program's header reserves for every thread
+ * anyway asks for nothing then - a megabyte for each thread was lost, and its
+ * guard page lay at the lower end (.NET 4) -; a larger one gets its size so. */
+static void stack_res(SIZE_T *st, DWORD *fl)
+{
+    BYTE *b; IMAGE_NT_HEADERS *nt;
+    if (!(*fl & 0x10000UL) || LOBYTE(LOWORD(GetVersion())) >= 5) return;
+    *fl &= ~0x10000UL;
+    b = (BYTE *)GetModuleHandleA(NULL); if (!b) return;
+    nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (*st <= nt->OptionalHeader.SizeOfStackReserve) *st = 0;
+    else if (!(GetVersion() & 0x80000000UL)) *st = ((*st + 0xFFFFFUL) & ~0xFFFFFUL) - 0x4000UL;     /* (what is reserved is rounded up to a megabyte; four pages less leave the guard page) */
+}
 HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
 {
     static REX_CT real = NULL;
     DWORD tid;
     if (!real) real = (REX_CT)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateThread");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-    /* STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) is XP+: older kernels
-     * reject the unknown flag; the size is then taken as the commit size */
-    if ((fl & 0x10000UL) && LOBYTE(LOWORD(GetVersion())) < 5) fl &= ~0x10000UL;
+    stack_res(&st, &fl);
     /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
     if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
     return real(sa, st, fn, p, fl, id ? id : &tid);
@@ -4534,7 +4576,7 @@ HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T
     DWORD tid;
     if (!real) real = (REX_CRT)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateRemoteThread");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-    if ((fl & 0x10000UL) && LOBYTE(LOWORD(GetVersion())) < 5) fl &= ~0x10000UL;
+    stack_res(&st, &fl);
     return real(h, sa, st, fn, p, fl, id ? id : &tid);
 }
 

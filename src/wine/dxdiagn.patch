@@ -1,0 +1,39 @@
+dxdiagn.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/dxdiagn, LGPL 2.1 or later
+
+* provider.c: where there is no WMI (Windows NT 3.x, 4.0 and Windows 9x without it) the processor's
+  name comes from the registry.  Without it the whole provider failed, and PopCap's installers
+  said "requires at least DirectX 3.0" (seen on Windows NT 3.1).
+
+--- a/provider.c
++++ b/provider.c
+@@ -743,6 +743,30 @@
+         return hr;
+ 
+     hr = fill_processor_information(node);
++    /* RetroExtender: no WMI on this system - the registry knows the processor, too */
++    if (FAILED(hr))
++    {
++        WCHAR name[128];
++        DWORD size = sizeof(name) - sizeof(WCHAR), type = 0, mhz = 0, n = sizeof(mhz);
++        SYSTEM_INFO si;
++        HKEY key;
++
++        memset(name, 0, sizeof(name));
++        GetSystemInfo(&si);
++        if (!RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", 0, KEY_READ, &key))
++        {
++            if (RegQueryValueExW(key, L"ProcessorNameString", NULL, &type, (BYTE *)name, &size) || type != REG_SZ)
++            {
++                size = sizeof(name) - sizeof(WCHAR);
++                if (RegQueryValueExW(key, L"Identifier", NULL, &type, (BYTE *)name, &size) || type != REG_SZ) name[0] = 0;
++            }
++            if (RegQueryValueExW(key, L"~MHz", NULL, &type, (BYTE *)&mhz, &n)) mhz = 0;
++            RegCloseKey(key);
++        }
++        if (mhz) swprintf(print_buf, ARRAY_SIZE(print_buf), L"%s(%d CPUs), ~%dMHz", name[0] ? name : L"x86", (int)si.dwNumberOfProcessors, (int)mhz);
++        else swprintf(print_buf, ARRAY_SIZE(print_buf), L"%s(%d CPUs)", name[0] ? name : L"x86", (int)si.dwNumberOfProcessors);
++        hr = add_bstr_property(node, L"szProcessorEnglish", print_buf);
++    }
+     if (FAILED(hr))
+         return hr;
+ 

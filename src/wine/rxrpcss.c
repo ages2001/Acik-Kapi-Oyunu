@@ -25,6 +25,7 @@
 #include <stdarg.h>
 #include "windef.h"
 #include "winbase.h"
+#include "winuser.h"
 #include "irotp.c"
 #include "epm.h"
 #undef WINE_DEFAULT_DEBUG_CHANNEL
@@ -37,7 +38,7 @@ static RPC_STATUS serve(const WCHAR *seq, const WCHAR *end)
 void CALLBACK RpcssMain(HWND w, HINSTANCE hi, LPSTR args, int show)
 {
     HANDLE one = CreateMutexA(NULL, FALSE, "RexRpcssOne"), ready; int quiet = 0; LONG last = 0; RPC_STATUS s;
-    (void)w; (void)hi; (void)args; (void)show;
+    (void)hi; (void)args; (void)show;
     if (one && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(one); return; }
     ready = CreateEventA(NULL, TRUE, FALSE, "RexRpcssReady");
     if ((s = RpcServerRegisterIf(Irot_v0_2_s_ifspec, NULL, NULL)) == RPC_S_OK && (s = serve(L"ncalrpc", L"irot")) == RPC_S_OK) {
@@ -47,8 +48,15 @@ void CALLBACK RpcssMain(HWND w, HINSTANCE hi, LPSTR args, int show)
     }
     if (s != RPC_S_OK) { ERR("the running object table cannot be served: %ld\n", s); return; }
     SetEvent(ready);
-    while (quiet < 30) {
-        Sleep(10000);
+    /* The window that REXRUND made answers messages while the table is kept:
+     * without it Windows NT asked at every shutdown "RunDLL cannot respond to
+     * the End Task request" and waited for an answer.  WM_CLOSE ends the server. */
+    while (quiet < 30 && (!w || IsWindow(w))) {
+        DWORD t0 = GetTickCount(), d; MSG m;
+        while ((d = GetTickCount() - t0) < 10000 && (!w || IsWindow(w))) {
+            MsgWaitForMultipleObjects(0, NULL, FALSE, 10000 - d, QS_ALLINPUT);
+            while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
+        }
         EnterCriticalSection(&csRunningObjectTable);
         quiet = list_empty(&RunningObjectTable) && last_cookie == last ? quiet + 1 : 0; last = last_cookie;
         LeaveCriticalSection(&csRunningObjectTable);
