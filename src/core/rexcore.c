@@ -705,6 +705,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                     if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
                         DWORD v = GetVersion();
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
+                        if (r && g_ordmap[i].ord == 680 && rexl_shell680(mod)) r = NULL;
                     }
                     if (r) break;
                     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
