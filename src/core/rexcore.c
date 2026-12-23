@@ -3911,6 +3911,19 @@ static void pre_deps(const char *file, PRE *p, int depth)
     CloseHandle(f);
     SetLastError(e);
 }
+/* does RetroExtender's OPENGL32.DLL lie beside FILE, a DLL loaded by its path?
+ * It has the name of one a display driver may have put into NT 3.1's system
+ * folder, which comes first: the load does not fail, it gets the wrong one
+ * (measured: Minecraft 1.8.9's lwjgl.dll). */
+static int gl_beside(const char *file)
+{
+    char d[MAX_PATH]; int k = file ? lstrlenA(file) : 0; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || k < 4 || k >= MAX_PATH - 14 || file[1] != ':' || !rexl_soft_gl("OPENGL32.DLL") || GetModuleHandleA("OPENGL32.DLL")) return 0;
+    lstrcpyA(d, file);
+    while (k > 0 && d[k - 1] != '\\') k--;
+    lstrcpyA(d + k, "OPENGL32.DLL");
+    return GetFileAttributesA(d) != 0xFFFFFFFFUL && lstrcmpiA(d, file);
+}
 static void pre_free(PRE *p) { DWORD e = GetLastError(); while (p->n > 0) FreeLibrary(p->h[--p->n]); SetLastError(e); }
 /* A DLL loaded by its path without LOAD_WITH_ALTERED_SEARCH_PATH: Windows
  * looks for the DLLs it imports in the program's folder and the system's.
@@ -4103,6 +4116,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         follow_pre_dll_a(name, f2);
         if (!(f & 0x62)) { char ub[MAX_PATH]; const char *u = inuse_of(name, ub); if (u) { lstrcpyA(nbuf, u); name = nbuf; } }
         if ((f2 & 8) && !(f2 & 2) && name && has_dir_a(name)) { alt_path(name); pre_deps(name, &pre, 0); }
+        else if (!(f & 0x62) && gl_beside(name)) pre_deps(name, &pre, 0);
         r = try_a(real, name, h, f2);
         /* the oldest systems know only some flags (NT 3.1: no ALTERED_SEARCH_PATH) */
         if (!r && f2 > 3) r = try_a(real, name, h, f2 & 3);
@@ -4386,6 +4400,11 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
             while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
             a8[k] = 0;
             if (!name[k]) { alt_path(a8); pre_deps(a8, &pre, 0); }
+        } else if (name && !(f & 0x62) && has_dir_w(name)) {
+            char a8[MAX_PATH]; int k = 0;
+            while (name[k] && k < MAX_PATH - 1 && name[k] < 128) { a8[k] = (char)name[k]; k++; }
+            a8[k] = 0;
+            if (!name[k] && gl_beside(a8)) pre_deps(a8, &pre, 0);
         }
         r = try_w(real, name, h, f2);
         if (!r && f2 > 3) r = try_w(real, name, h, f2 & 3);
