@@ -1544,7 +1544,9 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     BYTE sca = (BYTE)(bf >> 16), fmt = (BYTE)(bf >> 24), *bits;
     HDC m1 = NULL, m2 = NULL; HBITMAP b1 = NULL, b2 = NULL; BITMAPINFO i1, i2; RECT c, b; DWORD st;
     DWORD *dp, *sp = NULL; int x, y, w, h, H, td, solid, ok = FALSE; void *p17;
-    if (!n) n = (P)msimg12("AlphaBlend");
+    /* Not Windows 98's own: with a picture that is stored from the top down it reads in front of the first line (Notepad++
+     * fell at its start: MSIMG32.DLL+1f0e, the source at the picture's address less 3A18h). */
+    if (!n && !(GetVersion() & 0x80000000UL)) n = (P)msimg12("AlphaBlend");
     if (n && !rexsh_dib_emul()) return n(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
     if (dw <= 0 || dh <= 0) return FALSE;
     if (!sca) return TRUE;                               /* nothing to see of it */
