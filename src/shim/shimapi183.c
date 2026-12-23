@@ -395,7 +395,14 @@ static int step183(SK *k, OP *o, int ev, int e)
     case K_RECV: case K_ACCDATA:
         if (!o->len) {                              /* no room: the caller only wants to know when something is there */
             r = wait183(k->real, 0, 0);
-            if (!r && ev != F_CLOSE) return 0;
+            if (!r && ev != F_CLOSE) {
+                char c;                             /* Winsock 1.1 reports new data only after a recv(), and the last event can be for data the program
+                                                     * has read by then: without the call here the next one never came (measured on NT 3.1 with
+                                                     * Node.js: 7300 bytes in the socket, and the program waited for ever) */
+                if (!k->async) return 0;
+                r = recv183(k->real, &c, 1, 2 /* MSG_PEEK */);
+                if (r < 0 && gete183() == E_WOULDBLOCK) return 0;
+            }
             finish(k, o, ev == F_CLOSE && e ? e : 0, 0);
             return 1;
         }

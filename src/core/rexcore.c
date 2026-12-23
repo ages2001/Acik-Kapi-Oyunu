@@ -1546,7 +1546,19 @@ static void update_start(const char *ldr)
     lstrcpyA(sh, exe);
     while (k > 0 && sh[k - 1] != '\\') k--;
     lstrcpyA(sh + k, "REXSHIM.DLL");
-    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL || !older_rex(sh) || service_exe(exe + k)) return;
+    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL || !older_rex(sh)) return;
+    {   /* the very file of RetroExtender's folder is as new as it can be, whatever REXPREP.TXT says (it is written by the first
+         * REXLDR after an update, later than any file of RetroExtender was built: every start from an icon went round
+         * through REXLDR, and Node.js, started by Visual Studio Code's debugger, came a second time in a console window) */
+        WIN32_FIND_DATAA x, y; HANDLE h; char src[MAX_PATH]; int n = lstrlenA(ldr);
+        lstrcpyA(src, ldr); while (n > 0 && src[n - 1] != '\\') n--;
+        lstrcpyA(src + n, "REXSHIM.DLL"); h = n + 12 < MAX_PATH ? FindFirstFileA(src, &x) : INVALID_HANDLE_VALUE;
+        if (h != INVALID_HANDLE_VALUE) {
+            FindClose(h); h = FindFirstFileA(sh, &y);
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (x.nFileSizeLow == y.nFileSizeLow && !CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime)) return; }
+        }
+    }
+    if (service_exe(exe + k)) return;
     rexc_trace("RetroExtender is newer than the one beside this program: brought up to date first", exe, 0, 0);
     memset(&si, 0, sizeof si); memset(&pi, 0, sizeof pi);
     GetStartupInfoA(&si); si.cb = sizeof si;
@@ -1555,7 +1567,11 @@ static void update_start(const char *ldr)
         if (!c) return;
         lstrcpyA(c, a);
         run_ldr("/PREP", exe);
-        if (!cpa(exe, c, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) { HeapFree(GetProcessHeap(), 0, c); return; }
+        {   /* (without a console, as this one was started: DETACHED_PROCESS - else it would get one of its own, with a window) */
+            HANDLE con = CreateFileA("CONOUT$", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            if (con != INVALID_HANDLE_VALUE) CloseHandle(con);
+            if (!cpa(exe, c, NULL, NULL, TRUE, con == INVALID_HANDLE_VALUE ? DETACHED_PROCESS : 0, NULL, NULL, &si, &pi)) { HeapFree(GetProcessHeap(), 0, c); return; }
+        }
         SetConsoleCtrlHandler(NULL, TRUE);                    /* Ctrl+C is the program's */
         WaitForSingleObject(pi.hProcess, INFINITE);
         if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0;
@@ -3067,10 +3083,25 @@ static int same_path_w(LPCWSTR a, int na, LPCWSTR b)
     }
     return 1;
 }
-static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd)
+/* Electron as Node.js: ELECTRON_RUN_AS_NODE in the environment the child gets.  Node.js ends itself for a switch it does
+ * not know (measured: the Python language server of Visual Studio Code, "bad option: --ipc-connection-timeout=600"). */
+static int run_as_node(DWORD flags, const void *env)
+{
+    static const char nm[] = "ELECTRON_RUN_AS_NODE="; char v[4]; int i;
+    if (!env) return GetEnvironmentVariableA("ELECTRON_RUN_AS_NODE", v, sizeof v) != 0;
+    if (flags & 0x400UL /* CREATE_UNICODE_ENVIRONMENT */) {
+        const WCHAR *w = (const WCHAR *)env;
+        for (; *w; w += lstrlenW(w) + 1) { for (i = 0; nm[i] && (w[i] == (BYTE)nm[i] || w[i] == (BYTE)(nm[i] + 32)); i++) ; if (!nm[i]) return w[i] != 0; }
+    } else {
+        const char *a = (const char *)env;
+        for (; *a; a += lstrlenA(a) + 1) { for (i = 0; nm[i] && (a[i] == nm[i] || a[i] == (char)(nm[i] + 32)); i++) ; if (!nm[i]) return a[i] != 0; }
+    }
+    return 0;
+}
+static LPWSTR child_args_w(LPCWSTR app, LPCWSTR cmd, DWORD flags, const void *env)
 {
     WCHAR self[MAX_PATH]; LPCWSTR t; int n, end, la, lc; LPWSTR out;
-    if (!g_childargs[0] || !cmd) return NULL;
+    if (!g_childargs[0] || !cmd || run_as_node(flags, env)) return NULL;
     {   /* crashpad's handler takes no switch it does not know and ends itself (Chrome 159: "invalid option") */
         static const WCHAR ch[] = L"--type=crashpad-handler"; int i, k;
         for (i = 0; cmd[i]; i++) { for (k = 0; ch[k] && cmd[i + k] == ch[k]; k++) ; if (!ch[k]) return NULL; }
@@ -3373,7 +3404,7 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
     }
     {
-        WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd);
+        WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd, flags, env);
         WCHAR expl[MAX_PATH + 4]; int ex;
         if (cmd2) cmd = cmd2;
         ex = explorer_w(app, cmd, expl, MAX_PATH + 4);
