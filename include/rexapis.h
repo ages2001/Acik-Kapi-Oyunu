@@ -1175,6 +1175,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetHostNameW",
     /* batch 367: a thread that waits for a pipe can be called back */
     "RexSyncCancelUsed",
+    /* batch 194: pipe names as libuv writes them */
+    "CallNamedPipeW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

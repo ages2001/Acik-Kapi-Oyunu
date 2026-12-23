@@ -307,8 +307,10 @@ void rexsh_d9_closed(HANDLE h);
  * (USBNT's places for sticks; a program that tries the first eight disks gets it five times), later systems say nothing. */
 #define PHYS26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && (f)[2] == '.' && (f)[3] == '\\' && ((f)[4] | 32) == 'p' && ((f)[5] | 32) == 'h' && ((f)[6] | 32) == 'y' && ((f)[7] | 32) == 's')
 #define QUIET26(call) { HANDLE h; UINT m = SetErrorMode(SEM_FAILCRITICALERRORS); DWORD e; SetErrorMode(m | SEM_FAILCRITICALERRORS); h = call; e = GetLastError(); SetErrorMode(m); SetLastError(e); return h; }
+const WCHAR *rexsh_pipename_w(const WCHAR *n, WCHAR *buf); const char *rexsh_pipename_a(const char *n, char *buf);        /* shimapi194.c: "\\\\?\\pipe\\..." */
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
+    WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
     if (PHYS26(f)) QUIET26(open26w(f, acc, share, sa, disp, fl, tmpl))
     return open26w(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -353,6 +355,7 @@ static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa
 }
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
+    char pb[MAX_PATH]; f = rexsh_pipename_a(f, pb);
     if (PHYS26(f)) QUIET26(open26a(f, acc, share, sa, disp, fl, tmpl))
     return open26a(f, acc, share, sa, disp, fl, tmpl);
 }

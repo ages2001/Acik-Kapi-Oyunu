@@ -5582,6 +5582,8 @@ MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
 GetHostNameW                             rex_GetHostNameW
 # shimapi367.c: a thread that waits for a pipe can be called back
 RexSyncCancelUsed                        rex_RexSyncCancelUsed
+# shimapi194.c: pipe names as libuv writes them
+CallNamedPipeW                           rex_CallNamedPipeW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
