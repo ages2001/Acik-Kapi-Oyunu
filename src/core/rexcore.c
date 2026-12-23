@@ -2517,6 +2517,27 @@ static BOOL attr_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi, DWORD flags)
     if (ok && pp) rexpp_note(pi, pp);                             /* NT 3.1: the parent it asked for */
     return ok;
 }
+/* CREATE_NO_WINDOW is Windows NT 4.0's.  Older systems do not look at it, and
+ * the console programs a window program starts to read their output came up in
+ * console windows on top of it (measured on NT 3.1: git.exe over Visual Studio
+ * Code; Windows 9x do not have the flag either).  They get a console of their
+ * own there, as with the flag, whose window is hidden.  A window program does
+ * not have it changed: "hidden" would be its own first window. */
+static int no_window(LPCSTR app, LPCSTR cmd, DWORD *flags)
+{
+    char f[MAX_PATH]; BYTE b[0x100]; DWORD n = 0; LONG o; HANDLE h; int gui = 0;
+    if (!(*flags & 0x08000000UL) || !(nt3x() || (GetVersion() & 0x80000000UL))) return 0;
+    *flags &= ~0x08000000UL;
+    if (*flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) return 0;           /* (goes before it, as documented) */
+    if (child_exe_a(app, cmd, f) && (h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL)) != INVALID_HANDLE_VALUE) {
+        if (ReadFile(h, b, 0x40, &n, NULL) && n == 0x40 && *(WORD *)b == 0x5A4D && (o = *(LONG *)(b + 0x3C)) > 0 && SetFilePointer(h, o, NULL, FILE_BEGIN) == (DWORD)o &&
+            ReadFile(h, b, 0x60, &n, NULL) && n == 0x60) gui = *(WORD *)b == 0x454E || (*(DWORD *)b == 0x4550 && *(WORD *)(b + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_GUI);
+        CloseHandle(h);
+    }
+    if (gui) return 0;
+    *flags |= CREATE_NEW_CONSOLE;
+    return 1;
+}
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
@@ -2585,8 +2606,9 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
-        char *ea = env_nt31(env, &flags); void *pty = pty_now();
-        BOOL ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+        STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
+        if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+        ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
@@ -3355,8 +3377,15 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
                 }
             }
             {
-                char *ea = env_nt31(env, &flags);
-                void *pty = pty_now();
+                void *pty = pty_now(); char *ea; STARTUPINFOW nsi; int nw = 0;
+                if (flags & 0x08000000UL) {
+                    char ca[MAX_PATH], cc[1024]; ca[0] = cc[0] = 0;
+                    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+                    if (cmd) cmd_head(cmd, cc, sizeof cc);
+                    nw = no_window(app ? ca : NULL, cc, &flags);
+                }
+                if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; si = &nsi; }
+                ea = env_nt31(env, &flags);
                 ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }

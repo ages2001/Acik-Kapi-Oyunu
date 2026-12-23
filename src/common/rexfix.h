@@ -75,7 +75,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the performance counter goes back now and then (shimapi197.c) */
     { "QueryPerformanceCounter", FX_OLDNT },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
-    { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
     { "CryptAcquireContextA", FX_AES }, { "CryptAcquireContextW", FX_AES }, { "CryptContextAddRef", FX_AES }, { "CryptCreateHash", FX_AES }, { "CryptDecrypt", FX_AES },
     { "CryptDeriveKey", FX_AES }, { "CryptDestroyHash", FX_AES }, { "CryptDestroyKey", FX_AES }, { "CryptDuplicateHash", FX_AES }, { "CryptDuplicateKey", FX_AES },

@@ -5591,6 +5591,8 @@ ClosePseudoConsole                       rex_ClosePseudoConsole
 ReleasePseudoConsole                     rex_ReleasePseudoConsole
 RexPtyOf                                 rex_RexPtyOf
 RexPtyRun                                rex_RexPtyRun
+# shimapi370.c: the end of a process on Windows NT 3.x
+ExitProcess                              rex_ExitProcess
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

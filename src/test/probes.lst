@@ -156,3 +156,6 @@ ptytst
 uvread
 cfgtst
 watport
+watapc
+nowin user32
+endtst

@@ -1179,6 +1179,8 @@ static const char *const REX_SHIM_APIS[] = {
     "CallNamedPipeW",
     /* batch 369: pseudo consoles (Windows 10) */
     "CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "ReleasePseudoConsole", "RexPtyOf", "RexPtyRun",
+    /* batch 370: the end of a process on Windows NT 3.x */
+    "ExitProcess",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
