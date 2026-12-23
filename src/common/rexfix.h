@@ -123,6 +123,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
     { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
+    /* kinds of messages the system does not know yet (shimapi217.c) */
+    { "GetQueueStatus", FX_PRE2K | FX_W2K },
     /* keyboard layouts by the handles GetKeyboardLayout gives (shimapi403.c) */
     { "ActivateKeyboardLayout", FX_NT3 }, { "LoadKeyboardLayoutA", FX_NT3 }, { "LoadKeyboardLayoutW", FX_NT3 }, { "UnloadKeyboardLayout", FX_NT3 },
     /* FF80h for a key that is down (shimapi402.c) */
