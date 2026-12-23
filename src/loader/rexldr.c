@@ -3203,7 +3203,8 @@ launch:
     /* environment + launch */
     SetEnvironmentVariableA("REX_PROFILE", profile);
     if (args && *args) wsprintfA(cmd, "\"%s\" %s", inplace == 2 ? target : twin, args);
-    else               wsprintfA(cmd, "\"%s\"", inplace == 2 ? target : twin);
+    else               wsprintfA(cmd, "\"%s\" ", inplace == 2 ? target : twin);     /* the blank: as Explorer starts a program ("%1" %*). PopCap's trial games look
+                                                                                    * for it behind the name, and passed the quotation mark on without it */
 
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     ZeroMemory(&pi, sizeof pi);
