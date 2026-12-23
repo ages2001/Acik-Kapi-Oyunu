@@ -5581,6 +5581,45 @@ MFCreateSourceReaderFromByteStream       rex_MFCreateSourceReaderFromByteStream
 MFCreateFile                             rex_MFCreateFile
 MFCreateMFByteStreamOnStream             rex_MFCreateMFByteStreamOnStream
 MFCreateMFByteStreamOnStreamEx           rex_MFCreateMFByteStreamOnStreamEx
+# shimapi366.c: this computer's name for the network, in Unicode
+GetHostNameW                             rex_GetHostNameW
+# shimapi26.c: the folder for temporary files
+GetTempPathW                             rex_GetTempPathW
+# shimapi334.c: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk
+GetSiteSidFromToken                      rex_GetSiteSidFromToken
+VDMEnumTaskWOWEx                         rex_VDMEnumTaskWOWEx
+VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
+RunFileDlg                               rex_RunFileDlg
+_chkstk                                  rex_ntchkstk
+# shimapi335.c: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL
+SHRegGetValueA                           rex_SHRegGetValueA
+SHRegGetValueW                           rex_SHRegGetValueW
+PrivCopyFileExW                          rex_PrivCopyFileExW
+SHTestTokenMembership                    rex_SHTestTokenMembership
+SHTestTokenPrivilegeW                    rex_SHTestTokenPrivilegeW
+SHGetUserDisplayName                     rex_SHGetUserDisplayName
+CachedGetUserFromSid                     rex_CachedGetUserFromSid
+CurrentDateTimeString                    rex_CurrentDateTimeString
+NtInitiatePowerAction                    rex_NtInitiatePowerAction
+NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
+# shimapi407.c: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them
+SetWindowsHookExA                        rex_SetWindowsHookExA
+SetWindowsHookExW                        rex_SetWindowsHookExW
+UnhookWindowsHookEx                      rex_UnhookWindowsHookEx
+CallNextHookEx                           rex_CallNextHookEx
+# shimapi367.c: a thread that waits for a pipe can be called back
+RexSyncCancelUsed                        rex_RexSyncCancelUsed
+# shimapi194.c: pipe names as libuv writes them
+CallNamedPipeW                           rex_CallNamedPipeW
+# shimapi369.c: pseudo consoles (Windows 10)
+CreatePseudoConsole                      rex_CreatePseudoConsole
+ResizePseudoConsole                      rex_ResizePseudoConsole
+ClosePseudoConsole                       rex_ClosePseudoConsole
+ReleasePseudoConsole                     rex_ReleasePseudoConsole
+RexPtyOf                                 rex_RexPtyOf
+RexPtyRun                                rex_RexPtyRun
+# shimapi370.c: the end of a process on Windows NT 3.x
+ExitProcess                              rex_ExitProcess
 GetIntegratedDisplaySize                 rex_GetIntegratedDisplaySize
 RoParseTypeName                          rex_RoParseTypeName
 RoGetMetaDataFile                        rex_RoGetMetaDataFile
@@ -9399,7 +9438,6 @@ SHSetTemporaryPropertyForItem                    rexb_SHSetTemporaryPropertyForI
 SHSetUnreadMailCountW                            rexb_SHSetUnreadMailCountW
 SHShowManageLibraryUI                            rexb_SHShowManageLibraryUI
 SHStartNetConnectionDialogW                      rexb_SHStartNetConnectionDialogW
-SHTestTokenMembership                            rexb_SHTestTokenMembership
 SHValidateUNC                                    rexb_SHValidateUNC
 Shell_GetImageLists                              rexb_Shell_GetImageLists
 SignalFileOpen                                   rexb_SignalFileOpen
@@ -9702,7 +9740,6 @@ WlanSetProfilePosition                           rexb_WlanSetProfilePosition
 WlanSetPsdIEDataList                             rexb_WlanSetPsdIEDataList
 WlanSetSecuritySettings                          rexb_WlanSetSecuritySettings
 GetAddrInfoExA                                   rexb_GetAddrInfoExA
-GetHostNameW                                     rexb_GetHostNameW
 SetAddrInfoExA                                   rexb_SetAddrInfoExA
 SetAddrInfoExW                                   rexb_SetAddrInfoExW
 WSAConnectByList                                 rexb_WSAConnectByList
@@ -9809,7 +9846,7 @@ ImmSetCompositionWindow                  rexg_ImmSetCompositionWindow
 ImmSetOpenStatus                         rexg_ImmSetOpenStatus
 CLIPFORMAT_UserFree                      rexg_CLIPFORMAT_UserFree
 CLIPFORMAT_UserSize                      rexg_CLIPFORMAT_UserSize
-CoCreateFreeThreadedMarshaler            rex_CoCreateFreeThreadedMarshaler
+CoCreateFreeThreadedMarshaler            rexg_CoCreateFreeThreadedMarshaler
 CoGetCallerTID                           rexg_CoGetCallerTID
 CoInitializeSecurity                     rexg_CoInitializeSecurity
 CoRegisterChannelHook                    rexg_CoRegisterChannelHook

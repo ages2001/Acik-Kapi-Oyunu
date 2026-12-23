@@ -4,7 +4,8 @@
  *
  * The same as in REXNET.DLL (src/net/compat/wine/debug.h): ERR, FIXME and
  * WARN go to the file REX_TRACE names, one line each, TRACE only in a DLL
- * built with RN_TRACE=1 and REX_WINETRACE set.  Without REX_TRACE nothing is
+ * built with RN_TRACE=1 and REX_WINETRACE set (to a file's name: while that
+ * file is there, for one step of a long run).  Without REX_TRACE nothing is
  * formatted.  Linked into every such DLL, with the entry point that sets it up.
  */
 #include <stdarg.h>
@@ -18,13 +19,13 @@
 #define WDLL "WINE"
 #endif
 int rn_dbg_level;
-static char g_file[MAX_PATH];
+static char g_file[MAX_PATH], g_on[MAX_PATH];
 
 int rn_dbg_printf(int cls, const char *chan, const char *func, const char *fmt, ...)
 {
     static const char *const C[] = { "", "warn ", "fixme ", "err " };
     char b[1200]; va_list ap; int n, k; HANDLE h; DWORD w, e = GetLastError();
-    if (!g_file[0]) return 0;
+    if (!g_file[0] || (!cls && g_on[0] && GetFileAttributesA(g_on) == INVALID_FILE_ATTRIBUTES)) return 0;
     n = wsprintfA(b, "[%lu pid %lu] " WDLL " %s%s:%s ", GetTickCount(), GetCurrentProcessId(), C[cls & 3], chan, func);
     va_start(ap, fmt); k = _vsnprintf(b + n, sizeof b - n - 3, fmt, ap); va_end(ap);
     n = k < 0 ? (int)sizeof b - 3 : n + k;
@@ -70,9 +71,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID r);
 BOOL WINAPI wine_entry(HINSTANCE inst, DWORD why, LPVOID r)
 {
     if (why == DLL_PROCESS_ATTACH) {
-        DWORD n = GetEnvironmentVariableA("REX_TRACE", g_file, sizeof g_file); char t[4];
+        DWORD n = GetEnvironmentVariableA("REX_TRACE", g_file, sizeof g_file); char t[MAX_PATH];
         if (!n || n >= sizeof g_file) g_file[0] = 0;
         else rn_dbg_level = GetEnvironmentVariableA("REX_WINETRACE", t, sizeof t) ? 2 : 1;
+        if (rn_dbg_level == 2 && t[0] && t[1] == ':') lstrcpyA(g_on, t);
     }
     return DllMain(inst, why, r);
 }

@@ -12,15 +12,17 @@
 #include <stdio.h>
 #include <string.h>
 
+typedef HBITMAP (WINAPI *P_CDS)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
 int main(int argc, char **argv)
 {
-    static BYTE a[300 * 200 * 4], b[300 * 200 * 4]; FILE *f; int i, k, y; static const struct { int w, h, bpp; } t[] = { { 8, 4, 32 }, { 8, -4, 32 }, { 5, 4, 24 }, { 200, 100, 32 }, { 200, -100, 32 } };
+    P_CDS cds; static BYTE a[300 * 200 * 4], b[300 * 200 * 4]; FILE *f; int i, k, y; static const struct { int w, h, bpp; } t[] = { { 8, 4, 32 }, { 8, -4, 32 }, { 5, 4, 24 }, { 200, 100, 32 }, { 200, -100, 32 } };
+    cds = (P_CDS)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "CreateDIBSection");      /* (Windows NT 3.1 has none; through REX it has) */
     if (argc < 2 || !(f = fopen(argv[1], "w"))) return 2;
     fprintf(f, "GBBTEST  host GetVersion=0x%08lx\n", (unsigned long)GetVersion());
     for (i = 0; i < 5; i++) {
         BITMAPINFO bi; void *p = NULL; HBITMAP h; BITMAP o; LONG n, r; int ah = t[i].h < 0 ? -t[i].h : t[i].h, st = (t[i].w * t[i].bpp + 31) / 32 * 4, up, dn;
         memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = t[i].w; bi.bmiHeader.biHeight = t[i].h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = (WORD)t[i].bpp;
-        h = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &p, NULL, 0); if (!h || !p) { fprintf(f, "no section\n"); continue; }
+        h = !cds ? NULL : cds(NULL, &bi, DIB_RGB_COLORS, &p, NULL, 0); if (!h || !p) { fprintf(f, "no section\n"); continue; }
         for (k = 0; k < st * ah; k++) ((BYTE *)p)[k] = (BYTE)(k / st + 1);                /* row k in memory holds k + 1 */
         memset(&o, 0, sizeof o); GetObjectA(h, sizeof o, &o); memset(a, 0xEE, sizeof a);
         SetLastError(0); n = GetBitmapBits(h, st * ah, a);

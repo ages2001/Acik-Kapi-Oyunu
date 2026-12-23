@@ -77,6 +77,30 @@ static BOOL copy_file(const char *from, const char *to, BOOL keep) { BOOL r = Co
  * when it is prepared (376 MB took 3.5 minutes on NT 3.1 in the test machine),
  * and the first program of all waits for the runtime as well. */
 static int g_nested;                     /* started by REXCORE for a program that waits */
+/* a file's name as people know it: "Microsoft.VisualStudio.dll", not MICROS~1.DLL (the folder's _REXLFN.TXT on NT 3.x's FAT drives) */
+static const char *shown_name(const char *file)
+{
+    static char nm[2][64]; static int w; char f[MAX_PATH], *b = nm[w ^= 1], *m = NULL, *p; const char *s = rex_basename(file); WIN32_FIND_DATAA d; HANDLE h; DWORD n, got = 0; int k = (int)(s - file), l = lstrlenA(s);
+    rex_strlcpy(b, s, 64);
+    h = FindFirstFileA(file, &d);
+    if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (d.cFileName[0]) rex_strlcpy(b, d.cFileName, 64); }
+    for (p = b; *p && *p != '~'; p++) ;
+    if (!*p || k + 12 >= MAX_PATH) return b;
+    if (k > 6 && !rexl_strnicmp(file + k - 6, "\\_REX\\", 6)) k -= 5;                   /* (the original, kept there) */
+    memcpy(f, file, (size_t)k); lstrcpyA(f + k, "_REXLFN.TXT");
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return b;
+    n = GetFileSize(h, NULL);
+    if (n && n < 0x400000UL && (m = (char *)malloc(n + 1)) != NULL) { ReadFile(h, m, n, &got, NULL); m[got] = 0; }
+    CloseHandle(h);
+    for (p = m; p && *p; ) {
+        if (!rexl_strnicmp(p, s, l) && p[l] == '\t') { for (k = 0, p += l + 1; p[k] && p[k] != '\r' && p[k] != '\n' && k < 63; k++) b[k] = p[k]; b[k] = 0; break; }
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+    free(m);
+    return b;
+}
 static void prep_window(const char *file, int own)
 {
     static char l[160], nm[64];
@@ -90,7 +114,7 @@ static void prep_window(const char *file, int own)
         }
         rexg.quiet = 1;
     }
-    rex_strlcpy(nm, own ? REX_NAME : rex_basename(file), sizeof nm);
+    rex_strlcpy(nm, own ? REX_NAME : shown_name(file), sizeof nm);
     wsprintfA(l, "Preparing %s for this version of Windows.", nm);
     rexg_begin(REX_NAME, l, "This is done only once.");
 }
@@ -549,7 +573,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
             if (force_core && rexpe_is_dll(src) == 1 && rexpe_has_tls(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexTlsEntry"; np = 1; }
             else if (force_core && rexpe_packed(src)) { pre[0][0] = "REXCORE.DLL"; pre[0][1] = "RexHdrEntry"; np = hd = 1; }
 #endif
-            rexg_file(rex_basename(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
+            rexg_file(shown_name(src)); rexpe_set_progress(prep_progress); rexpe_set_note(prep_note);
             rexpe_set_delay_keep(dk, ndk);
             rc = rexpe_patch_ex2(src, dst, grp, ng, (const char *const (*)[2])ren, nr,
                                  (const char *const (*)[2])pre, np, &nredir, &nrn, err, errsz);
@@ -857,6 +881,9 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
         }
         rex_path_join(vdir, sn, src, MAX_PATH);
         rex_path_join(dir, sn, dst, MAX_PATH);
+        /* nothing to put there: the name stays, so that a copy the process has loaded from elsewhere is found by it
+         * (NetBeans' starter loads Java's vcruntime140.dll first, then jvm.dll from another folder) */
+        if (GetFileAttributesA(src) == 0xFFFFFFFF && GetFileAttributesA(dst) == 0xFFFFFFFF && !in_pdir(dir, sn)) { ldr_trace("VC++ runtime: not in RetroExtender's folder", src, 0, 0); continue; }
         if (rex_stricmp(sn, want)) {
             for (i = 0; i < g_nal; i++) if (!rex_stricmp(g_al[i][0], want)) break;
             if (i == g_nal && g_nal < 40 && lstrlenA(want) < 40) {
@@ -1096,6 +1123,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
         }
     }
     *old = m != NULL;
+    if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
     if (n < 128) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
     return use;
@@ -1191,7 +1219,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
                 {
                     char cf[MAX_PATH];
-                    rexg_file(rex_basename(d)); rexg_pos(ik, nk);
+                    rexg_file(shown_name(d)); rexg_pos(ik, nk);
                     store_name(s, instdir, dir, tier, cf);
                     if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
                     else {
@@ -2595,9 +2623,31 @@ static int is_console(const char *f)
     return r;
 }
 /* the program as typed: "java" is java.exe, here or along the PATH */
+/* A long name on a drive that keeps short ones (NT 3.x on FAT): every part of the path that is not there is looked up in its
+ * folder's list (lfn83).  D:\CDI\DiskInfo32.exe typed at the prompt was "cannot open file". */
+static void long_typed(char *t)
+{
+    char o[MAX_PATH], d[MAX_PATH], part[MAX_PATH], sh[16]; const char *p = t; int n = 0, k;
+    if (GetVersion() & 0x80000000UL || lstrlenA(t) >= MAX_PATH) return;
+    while (*p) {
+        while ((*p == '\\' || *p == '/') && n < MAX_PATH - 1) o[n++] = *p++;
+        for (k = 0; *p && *p != '\\' && *p != '/'; ) part[k++] = *p++;
+        part[k] = 0; o[n] = 0;
+        if (n + k >= MAX_PATH - 1) return;
+        lstrcpyA(o + n, part);
+        if (k && !strchr(part, ':') && !strchr(part, '*') && !strchr(part, '?') && GetFileAttributesA(o) == 0xFFFFFFFFUL) {
+            memcpy(d, o, (size_t)n); d[n] = 0; if (!n) lstrcpyA(d, "."); else if (n > 1 && d[n - 1] == '\\' && d[n - 2] != ':') d[n - 1] = 0;
+            if (!lfn83(d, part, sh)) return;
+            lstrcpyA(o + n, sh);
+        }
+        n = lstrlenA(o);
+    }
+    if (lstrlenA(o) < MAX_PATH && GetFileAttributesA(o) != 0xFFFFFFFFUL) lstrcpyA(t, o);
+}
 static void find_program(char *t)
 {
     char f[MAX_PATH], *p = t + lstrlenA(t), *part; int ext = 0, dir = 0;
+    if (GetFileAttributesA(t) == 0xFFFFFFFFUL) long_typed(t);
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL && !(GetFileAttributesA(t) & FILE_ATTRIBUTE_DIRECTORY)) return;
     while (p > t) { p--; if (*p == '.' && !dir) ext = 1; if (*p == '\\' || *p == '/' || *p == ':') dir = 1; }
     if (!ext && lstrlenA(t) < MAX_PATH - 5) { lstrcpyA(f, t); lstrcatA(f, ".exe"); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) { lstrcpyA(t, f); return; } }

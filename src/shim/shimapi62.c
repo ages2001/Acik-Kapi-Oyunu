@@ -29,7 +29,8 @@
  *   MITIGATION_POLICY, CHILD_PROCESS_POLICY ...   hardening these systems do
  *                      not have: taken, as Windows 7 takes them for a
  *                      program it cannot help with it
- *   SECURITY_CAPABILITIES (AppContainer), PSEUDOCONSOLE, PROTECTION_LEVEL
+ *   PSEUDOCONSOLE      the program is started in it (shimapi369.c)
+ *   SECURITY_CAPABILITIES (AppContainer), PROTECTION_LEVEL
  *                      ERROR_NOT_SUPPORTED, what a system without them says
  */
 #define REXAPI
@@ -71,6 +72,7 @@ static DWORD check62(DWORD_PTR attr, SIZE_T n)
 {
     int ok;
     switch (attr) {
+    case 0x00020016UL:                                                          /* PSEUDOCONSOLE: the value is the console itself (shimapi369.c) */
     case 0x00020000UL: ok = n == sizeof(HANDLE); break;                         /* PARENT_PROCESS */
     case 0x00020002UL:                                                          /* HANDLE_LIST */
     case 0x0002000DUL: ok = n && n % sizeof(HANDLE) == 0; break;                /* JOB_LIST */

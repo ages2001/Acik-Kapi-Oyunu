@@ -307,8 +307,10 @@ void rexsh_d9_closed(HANDLE h);
  * (USBNT's places for sticks; a program that tries the first eight disks gets it five times), later systems say nothing. */
 #define PHYS26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && (f)[2] == '.' && (f)[3] == '\\' && ((f)[4] | 32) == 'p' && ((f)[5] | 32) == 'h' && ((f)[6] | 32) == 'y' && ((f)[7] | 32) == 's')
 #define QUIET26(call) { HANDLE h; UINT m = SetErrorMode(SEM_FAILCRITICALERRORS); DWORD e; SetErrorMode(m | SEM_FAILCRITICALERRORS); h = call; e = GetLastError(); SetErrorMode(m); SetLastError(e); return h; }
+const WCHAR *rexsh_pipename_w(const WCHAR *n, WCHAR *buf); const char *rexsh_pipename_a(const char *n, char *buf);        /* shimapi194.c: "\\\\?\\pipe\\..." */
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
+    WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
     if (PHYS26(f)) QUIET26(open26w(f, acc, share, sa, disp, fl, tmpl))
     return open26w(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -353,6 +355,7 @@ static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa
 }
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
+    char pb[MAX_PATH]; f = rexsh_pipename_a(f, pb);
     if (PHYS26(f)) QUIET26(open26a(f, acc, share, sa, disp, fl, tmpl))
     return open26a(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -678,6 +681,19 @@ REXAPI BOOL WINAPI rex_SetCurrentDirectoryA(LPCSTR d) { PA(b, d); return SetCurr
     UINT r; int i = 0; \
     do r = call; while (!r && !uniq && GetLastError() == ERROR_ACCESS_DENIED && ++i < 100); \
     return r
+/* Windows NT 3.1 puts the end of GetTempPathW's answer at twice its length -
+ * the number of bytes taken for one of characters - when it adds the
+ * backslash: a buffer of just the right size, as programs ask for with (0,
+ * NULL), has a zero written behind it (Visual C# 2008: "Attempted to read or
+ * write protected memory" while a project was made).  A large one of our own. */
+REXAPI DWORD WINAPI rex_GetTempPathW(DWORD n, LPWSTR out)
+{
+    WCHAR t[MAX_PATH * 4]; DWORD r = (GetTempPathW)(MAX_PATH, t);
+    if (!r || r >= MAX_PATH || t[r]) return r >= MAX_PATH ? r : 0;
+    if (n <= r || !out) { if (n && out) out[0] = 0; return r + 1; }
+    memcpy(out, t, (r + 1) * sizeof(WCHAR));
+    return r;
+}
 REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
 { PW(b, dir); { TEMPTRY(GetTempFileNameW(b_, pre, uniq, out)); } }
 REXAPI UINT WINAPI rex_GetTempFileNameA(LPCSTR dir, LPCSTR pre, UINT uniq, LPSTR out)
@@ -826,10 +842,13 @@ static BOOL rw9x(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, i
  * file; later systems fail with ERROR_HANDLE_EOF, and a program that reads with
  * an OVERLAPPED looks for that (measured on NT 3.1, src/test/aptest.c) */
 static int eof26(HANDLE h) { return old26() && GetFileType(h) == FILE_TYPE_DISK; }
+int rexsh_syncread(HANDLE h, BOOL *r);                                          /* shimapi367.c: a wait for a pipe that CancelSynchronousIo can end */
 REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov)
 {
     DWORD dummy = 0; BOOL r;
     if (!got) got = &dummy;
+    if (!ov && !rexsh_syncread(h, &r)) { *got = 0; return r; }
+    if (!is9x26() && !old26()) return (ReadFile)(h, buf, n, got, ov);              /* (Windows NT 4.0 to 2003 are here for that only) */
     if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
     if (ov && rexsh_port_io(IO26_READ, h, NULL, 0, buf, n, 0, ov, NULL, &r)) { *got = 0; return r; }
     BEGIN26(ov); r = (ReadFile)(h, buf, n, got, ov); r = done26(r, got, ov); GOING26(r, h, ov);
@@ -872,10 +891,10 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
+    rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends - while the port it reports to is still known (VS Code waited for that for ever when it was closed) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
-    rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
     rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */

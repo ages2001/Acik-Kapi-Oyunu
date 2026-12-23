@@ -995,9 +995,23 @@ static DWORD name_room(DWORD bytes) { return (bytes + sizeof(WCHAR) + 7) & ~7UL;
  * Process" twice on NT 3.1) */
 static const WCHAR g_sysname[] = L"System";
 #define SYS_NAME_LEN 12
+/* NT 3.x: how many handles each process has, counted in the list of all handles (class 16): the process list has no such
+ * number before NT 4.0, and Task Manager showed 0.  NULL: not to be had */
+static BYTE *handles3(DWORD *n)
+{
+    typedef LONG (WINAPI *Q)(int, PVOID, ULONG, PULONG); Q q = (Q)nt_29("NtQuerySystemInformation"); ULONG len = 0x8000, r = 0; BYTE *b; LONG st; int i;
+    *n = 0; if (!q) return NULL;
+    for (i = 0; i < 6; i++) {
+        b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, len); if (!b) return NULL;
+        st = q(16, b, len, &r); if (st >= 0) { *n = *(DWORD *)b; if (*n > (len - 4) / 24) *n = (len - 4) / 24; return b; }
+        HeapFree(GetProcessHeap(), 0, b); if (st != ST_INFO_LEN) return NULL;
+        len = r > len ? r + 0x1000 : len * 2;
+    }
+    return NULL;
+}
 static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
 {
-    DWORD rlen = 0, off, need = 0, o = 0; BYTE *raw = sysprocs(&rlen); int nt3 = LOBYTE(LOWORD(GetVersion())) < 4;
+    DWORD rlen = 0, off, need = 0, o = 0; BYTE *raw = sysprocs(&rlen); int nt3 = LOBYTE(LOWORD(GetVersion())) < 4; BYTE *hs = NULL; DWORD nh = 0, j, k;
     if (!raw) return ST_NOMEM;
     if (!sp_layout_ok(raw, rlen)) { HeapFree(GetProcessHeap(), 0, raw); return ST_NOTIMPL; }
     for (off = 0; ; ) {                                 /* how much room the converted list takes */
@@ -1011,6 +1025,7 @@ static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
     }
     if (ret) *ret = need;
     if (len < need || !out) { HeapFree(GetProcessHeap(), 0, raw); return ST_INFO_LEN; }
+    if (nt3) hs = handles3(&nh);
     for (off = 0; ; ) {
         DWORD l = sp_len(raw, rlen, off), n, size; const BYTE *e = raw + off; BYTE *d = out + o;
         WORD nl; const BYTE *nm; int last;
@@ -1025,9 +1040,10 @@ static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
         memset(d, 0, size);
         memcpy(d, e, SP_THREADS);                       /* the header both layouts share */
         RD(d, SP_NTHREADS) = n;
-        /* +4Ch handle count (NT 4.0); what NT 3.x keeps at +4Ch ... +57h was not identified: 0.
+        /* +4Ch handle count (NT 4.0); what NT 3.x keeps at +4Ch ... +57h was not identified: 0 (the count: handles3).
          * +50h session id, +54h process key: not on these systems */
         memset(d + (nt3 ? 0x4C : 0x50), 0, nt3 ? 12 : 8);
+        if (hs) { for (j = k = 0; j < nh; j++) if (RD(hs + 4, 24 * j) == RD(e, SP_PID)) k++; RD(d, 0x4C) = k; }
         memcpy(d + NEW_HDR, e + SP_THREADS, n * ST_SIZE);
         *(WORD *)(d + SP_NAME) = nl; *(WORD *)(d + SP_NAME + 2) = nl ? (WORD)(nl + sizeof(WCHAR)) : 0;
         if (nl) { BYTE *t = d + NEW_HDR + n * ST_SIZE; memcpy(t, nm, nl); RD(d, SP_NAME + 4) = (DWORD)(ULONG_PTR)t; }
@@ -1037,7 +1053,17 @@ static LONG procs_from_nt(BYTE *out, ULONG len, ULONG *ret)
         if (last) break;
         off += l;
     }
-    HeapFree(GetProcessHeap(), 0, raw);
+    HeapFree(GetProcessHeap(), 0, raw); if (hs) HeapFree(GetProcessHeap(), 0, hs);
+    return 0;
+}
+/* SystemFileCacheInformation: NT 3.x fills three numbers (measured on 3.1: 12 bytes come back), Windows 2000's Task Manager
+ * reads the sixth, the size in pages, and took what lay on its stack for "System Cache" */
+static LONG cache_21(BYTE *out, ULONG len, ULONG *ret)
+{
+    typedef LONG (WINAPI *Q)(int, PVOID, ULONG, PULONG); Q q = (Q)nt_29("NtQuerySystemInformation"); DWORD b[16]; ULONG r = 0, n; LONG st; SYSTEM_INFO si;
+    memset(b, 0, sizeof b); st = q(21, b, 36, &r); if (st < 0) st = q(21, b, 20, &r); if (st < 0) return st;
+    GetSystemInfo(&si); if (!b[5]) b[5] = b[0] / si.dwPageSize; if (!b[6]) b[6] = b[1] / si.dwPageSize;
+    n = len < 36 ? len : 36; if (out) memcpy(out, b, n); if (ret) *ret = n;
     return 0;
 }
 static LONG procs_from_toolhelp(BYTE *out, ULONG len, ULONG *ret)
@@ -1137,6 +1163,7 @@ REXAPI LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, P
         if (!q) return procs_from_toolhelp((BYTE *)buf, len, ret);
         if (old_layout_host()) return procs_from_nt((BYTE *)buf, len, ret);
     }
+    if (cls == 21 && q && buf && len > 12 && old_layout_host()) return cache_21((BYTE *)buf, len, ret);
     if (cls == 16 && q && sizeof(void *) == 4 && LOBYTE(LOWORD(GetVersion())) < 4)
         return handles_16(q, (BYTE *)buf, len, ret);
     if (q) {

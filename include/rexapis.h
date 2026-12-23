@@ -1171,6 +1171,25 @@ static const char *const REX_SHIM_APIS[] = {
     "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra", "RoGetBufferMarshaler",
     /* batch 422: Media Foundation: the source reader, byte streams */
     "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
+    /* batch 366: this computer's name for the network, in Unicode */
+    "GetHostNameW",
+    /* batch 26: the folder for temporary files */
+    "GetTempPathW",
+    /* batch 334: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk */
+    "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
+    /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
+    "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    /* batch 407: WH_KEYBOARD_LL and WH_MOUSE_LL for systems without them */
+    "SetWindowsHookExA", "SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx",
+    /* batch 367: a thread that waits for a pipe can be called back */
+    "RexSyncCancelUsed",
+    /* batch 194: pipe names as libuv writes them */
+    "CallNamedPipeW",
+    /* batch 369: pseudo consoles (Windows 10) */
+    "CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole", "ReleasePseudoConsole", "RexPtyOf", "RexPtyRun",
+    /* batch 370: the end of a process on Windows NT 3.x */
+    "ExitProcess",
     /* batch 423: shimapi423.c */
     "GetIntegratedDisplaySize",
     /* batch 424: shimapi424.c */

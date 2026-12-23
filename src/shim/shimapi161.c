@@ -54,9 +54,11 @@ static BOOL wait161(LPCSTR a, LPCWSTR w, DWORD tmo)
         if (GetLastError() != ERROR_SEM_TIMEOUT) return FALSE;
     }
 }
-BOOL rexsh_pipe_wait(LPCSTR name, DWORD tmo) { return wait161(name, NULL, tmo); }        /* shimapi30.c */
+const WCHAR *rexsh_pipename_w(const WCHAR *n, WCHAR *buf); const char *rexsh_pipename_a(const char *n, char *buf);        /* shimapi194.c: "\\\\?\\pipe\\..." */
+BOOL rexsh_pipe_wait(LPCSTR name, DWORD tmo) { char pb[MAX_PATH]; return wait161(rexsh_pipename_a(name, pb), NULL, tmo); }        /* shimapi30.c */
 REXAPI BOOL WINAPI rex_WaitNamedPipeW(LPCWSTR name, DWORD tmo)
 {
+    WCHAR pb[MAX_PATH];
     if (!name) { SetLastError(ERROR_INVALID_NAME); return FALSE; }
-    return wait161(NULL, name, tmo);
+    return wait161(NULL, rexsh_pipename_w(name, pb), tmo);
 }

@@ -184,6 +184,7 @@ int rexsh_static_super(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     return 0;
 }
 
+void rexsh_static_pic(HWND h);                                                  /* shimapi74.c */
 /* name: the resource a template or CreateWindow names (a string or an ordinal), NULL when there is none */
 int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
 {
@@ -203,7 +204,8 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
         if (((ULONG_PTR)name >> 16) == 0 || *(const char *)name)
             b = wide ? rex_LoadImageW(hi, (LPCWSTR)name, IMAGE_BITMAP, 0, 0, 0) : rex_LoadImageA(hi, (LPCSTR)name, IMAGE_BITMAP, 0, 0, 0);
         if (b) { m = 0x0172 /* STM_SETIMAGE */; w = IMAGE_BITMAP; l = (LPARAM)b; rexsh_static_image(h, &m, &w, &l); SendMessageA(h, m, w, l); }
-    } else if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
+    } else if (t == 0x0E || t == 0x0F) rexsh_static_pic(h);
+    else if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
         /* an SS_OWNERDRAW static: USER32 did not keep the text it was created with */
         if (rex_RexTabFix(h) && t == 0x0D && ((ULONG_PTR)name >> 16)) { if (wide) SetWindowTextW(h, (LPCWSTR)name); else SetWindowTextA(h, (LPCSTR)name); }
     }
@@ -215,6 +217,8 @@ int rexsh_static95(HWND h, HINSTANCE hi, const void *name, int wide)
 void rexsh_combo_fix(HWND h);
 void rexsh_edit_new(HWND h);
 void rexsh_ownbutton(HWND h);
+void rexsh_cdbutton(HWND h);
+void rexsh_alignedit(HWND h);
 /* A progress bar has a frame around its whole length: COMCTL32 gives it
  * WS_EX_STATICEDGE when it is made.  NT 3.x does not draw that, and nobody could
  * see how long the bar will get (the setup of PeaZip): WS_BORDER, as for other
@@ -234,13 +238,14 @@ void rexsh_front_new(HWND h);
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
 {
     char c[32];
-    if (!nt3_143() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
+    if (!nt3_143()) { if (h) { rexsh_cdbutton(h); rexsh_alignedit(h); } return FALSE; }        /* shimapi337.c, shimapi338.c */
+    if (!h || !GetClassNameA(h, c, sizeof c)) return FALSE;
     rexsh_textfix(h);                                                   /* shimapi187.c: characters the system cannot draw */
     if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) { rexsh_front_new(h); return FALSE; }       /* (a window with a title bar; shimapi345.c) */
     if (!lstrcmpiA(c, "Static")) return rexsh_static95(h, hi, title, wide);
-    if (!lstrcmpiA(c, "Edit")) rexsh_edit_new(h);                              /* shimapi404.c */
+    if (!lstrcmpiA(c, "Edit")) { rexsh_edit_new(h); rexsh_alignedit(h); }      /* shimapi404.c, shimapi338.c */
     if (!lstrcmpiA(c, "ComboBox")) rexsh_combo_fix(h);                         /* shimapi152.c */
-    if (!lstrcmpiA(c, "Button")) rexsh_ownbutton(h);                           /* shimapi85.c */
+    if (!lstrcmpiA(c, "Button")) { rexsh_ownbutton(h); rexsh_cdbutton(h); }    /* shimapi85.c, shimapi337.c */
     rexsh_progedge(h);
     return rex_RexTabFix(h);
 }
@@ -269,7 +274,7 @@ int rexsh_dlgstatics(HWND h, HINSTANCE hi, const void *tmpl)
         else { static const char sn[] = "static"; for (k = 0; sn[k] && (cl[k] | 0x20) == sn[k]; k++) ; is = !sn[k] && !cl[k]; }
         if (is) {
             DWORD t = st & 0x1F;
-            if (((t == 3 || t == 0x0E) && *ti) || (t == 3 && rexsh_icon_table()) || t == 0x0D || (t >= 0x10 && t <= 0x12) || (st & SS_NOTIFY) ||
+            if (((t == 3 || t == 0x0E) && *ti) || ((t == 0x0E || t == 0x0F) && rexsh_cc6()) || (t == 3 && rexsh_icon_table()) || t == 0x0D || (t >= 0x10 && t <= 0x12) || (st & SS_NOTIFY) ||
                 ((t <= 2 || t == 0x0C) && (st & (S143_CENTER | S143_ELL | S143_EDIT)))) {
                 any = 1;
                 if (!h) return 1;

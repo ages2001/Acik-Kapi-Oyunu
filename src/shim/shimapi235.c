@@ -106,14 +106,16 @@ static void key235(MSG *m, const RID235 *r)
     send235(r, &in, m->hwnd, 0);
 }
 
+int rexsh_ll_want(void); int rexsh_ll_message(MSG *m); void rexsh_ll_key(int vk, int down); void rexsh_ll_mouse(UINT msg, POINT p); void rexsh_ll_thread(void);   /* shimapi407.c */
 static LRESULT CALLBACK hook235(int code, WPARAM wp, LPARAM lp)
 {
-    MSG *m = (MSG *)lp; int i; HHOOK mine = NULL; DWORD me = GetCurrentThreadId(); RID235 *r; UINT msg;
+    MSG *m = (MSG *)lp; int i; HHOOK mine = NULL; DWORD me = GetCurrentThreadId(); RID235 *r; UINT msg; MSG c;
     lock235(); for (i = 0; i < 32; i++) if (g_hook[i].tid == me) { mine = g_hook[i].h; break; } unlock235();
     if (code == HC_ACTION && m && wp == PM_REMOVE) {                                  /* (looked at and left in the queue: it comes again) */
-        msg = m->message;
+        msg = m->message; c = *m;
         if ((msg >= WM_MOUSEFIRST && msg <= 0x20D) || (msg >= WM_NCMOUSEMOVE && msg <= WM_NCMBUTTONDBLCLK)) { r = reg235(2); if (r) { mouse235(m, r); if ((r->fl & 0x30) == 0x30 && msg >= WM_MOUSEFIRST) { m->message = WM_NULL; m->wParam = 0; m->lParam = 0; } } }
         else if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP) { r = reg235(6); if (r) { key235(m, r); if ((r->fl & 0x30) == 0x30) { m->message = WM_NULL; m->wParam = 0; m->lParam = 0; } } }
+        if (rexsh_ll_want() && rexsh_ll_message(&c)) { m->message = WM_NULL; m->wParam = 0; m->lParam = 0; }   /* low-level hooks (shimapi407.c) */
     }
     return CallNextHookEx(mine, code, wp, lp);
 }
@@ -127,7 +129,7 @@ static void hookin235(DWORD tid)
 }
 static BOOL CALLBACK win235(HWND w, LPARAM l) { DWORD pid = 0, tid = GetWindowThreadProcessId(w, &pid); (void)l; if (pid == GetCurrentProcessId() && IsWindowVisible(w)) hookin235(tid); return TRUE; }
 void rexsh_raw_thread(void)                                                           /* DllMain: a thread ends, its hook with it */
-{ int i; DWORD me = GetCurrentThreadId(); if (!g_nreg) return; lock235(); for (i = 0; i < 32; i++) if (g_hook[i].tid == me) { g_hook[i].tid = 0; g_hook[i].h = NULL; } unlock235(); }
+{ int i; DWORD me = GetCurrentThreadId(); rexsh_ll_thread(); if (!g_sink) return; lock235(); for (i = 0; i < 32; i++) if (g_hook[i].tid == me) { g_hook[i].tid = 0; g_hook[i].h = NULL; } unlock235(); }
 
 /* Every registration has this thread: ten times a second it looks for windows
  * of threads without a hook; for RIDEV_INPUTSINK it looks fifty times a second
@@ -137,27 +139,35 @@ static DWORD WINAPI watch235(LPVOID p)
     BYTE down[256]; int k, n = 0, first = 1; POINT last; (void)p;
     memset(down, 0, sizeof down); GetCursorPos(&last);
     while (!g_stop) {
-        RID235 *mo, *ke; DWORD pid = 0; HWND fg; int ours, sink; RI235 in; POINT c;
-        lock235(); mo = reg235(2); ke = reg235(6); sink = (mo && (mo->fl & 0x1100)) || (ke && (ke->fl & 0x1100)); unlock235();
+        RID235 *mo, *ke; DWORD pid = 0; HWND fg; int ours, sink, ll = rexsh_ll_want(); RI235 in; POINT c;
+        lock235(); mo = reg235(2); ke = reg235(6); sink = ll || (mo && (mo->fl & 0x1100)) || (ke && (ke->fl & 0x1100)); unlock235();
         Sleep(sink ? 20 : 100); if (n++ % (sink ? 10 : 2) == 0) EnumWindows(win235, 0);
         if (!sink) { first = 1; continue; }
         fg = GetForegroundWindow(); if (fg) GetWindowThreadProcessId(fg, &pid); ours = pid == GetCurrentProcessId();
-        if (ke && (ke->fl & 0x1100)) for (k = 8; k < 255; k++) {
+        if ((ll & 1) || (ke && (ke->fl & 0x1100))) for (k = 8; k < 255; k++) {
             int d = (GetAsyncKeyState(k) & 0x8000) != 0; if (d == down[k]) continue;
             down[k] = (BYTE)d; if (first || ours || (k >= 0xA0 && k <= 0xA5)) continue;
+            if (ll & 1) rexsh_ll_key(k, d);
+            if (!ke || !(ke->fl & 0x1100)) continue;
             memset(&in, 0, sizeof in); in.h.type = 1; in.h.dev = DEV_KEYB; in.d.k.vk = (USHORT)k; in.d.k.code = (USHORT)MapVirtualKeyA((UINT)k, 0); in.d.k.fl = (USHORT)(d ? 0 : 1); in.d.k.msg = d ? WM_KEYDOWN : WM_KEYUP; send235(ke, &in, NULL, 1);
         }
         GetCursorPos(&c);
-        if (mo && (mo->fl & 0x1100)) {
+        if ((ll & 2) || (mo && (mo->fl & 0x1100))) {
             static const struct { BYTE vk; USHORT dn, up; } B[3] = { { VK_LBUTTON, 1, 2 }, { VK_RBUTTON, 4, 8 }, { VK_MBUTTON, 0x10, 0x20 } }; USHORT f = 0;
-            for (k = 0; k < 3; k++) { int d = (GetAsyncKeyState(B[k].vk) & 0x8000) != 0; if (d != down[B[k].vk]) { down[B[k].vk] = (BYTE)d; if (!first) f |= d ? B[k].dn : B[k].up; } }
-            if (!ours && !first && (f || c.x != last.x || c.y != last.y)) { memset(&in, 0, sizeof in); in.h.dev = DEV_MOUSE; in.d.m.x = c.x - last.x; in.d.m.y = c.y - last.y; in.d.m.u.b.fl = f; send235(mo, &in, NULL, 1); }
+            for (k = 0; k < 3; k++) { int d = (GetAsyncKeyState(B[k].vk) & 0x8000) != 0; if (d != down[B[k].vk]) { down[B[k].vk] = (BYTE)d; if (!first) f |= d ? B[k].dn : B[k].up; if ((ll & 2) && !first && !ours) rexsh_ll_mouse((k == 0 ? WM_LBUTTONDOWN : k == 1 ? WM_RBUTTONDOWN : WM_MBUTTONDOWN) + (d ? 0 : 1), c); } }
+            if ((ll & 2) && !ours && !first && (c.x != last.x || c.y != last.y)) rexsh_ll_mouse(WM_MOUSEMOVE, c);
+            if (mo && (mo->fl & 0x1100) && !ours && !first && (f || c.x != last.x || c.y != last.y)) { memset(&in, 0, sizeof in); in.h.dev = DEV_MOUSE; in.d.m.x = c.x - last.x; in.d.m.y = c.y - last.y; in.d.m.u.b.fl = f; send235(mo, &in, NULL, 1); }
         }
         last = c; first = 0;
     }
     return 0;
 }
 
+void rexsh_raw_watch(void)                                                            /* low-level hooks want the same hooks and the same thread */
+{
+    hookin235(GetCurrentThreadId()); EnumWindows(win235, 0);
+    lock235(); if (!g_sink) { DWORD id; g_sink = CreateThread(NULL, 0, watch235, NULL, 0, &id); } unlock235();
+}
 /* ---- the functions ------------------------------------------------------------------ */
 REXAPI BOOL WINAPI rex_RegisterRawInputDevices(const RID235 *d, UINT n, UINT cb)
 {

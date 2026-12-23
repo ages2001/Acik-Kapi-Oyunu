@@ -21,12 +21,16 @@
  * file in the tool's place, with Windows 7's version number in its version
  * resource; the tool itself is not here, so whoever starts it is told so and
  * gets a failure: exit code 1.
+ *
+ *   REXNONE /PTY <name>: the host of a pseudo console (rexpty.c)
  */
 #include <windows.h>
+int rexpty_main(const char *name);
 
 int main(int argc, char **argv)
 {
     char m[400]; DWORD n; HANDLE o = GetStdHandle(STD_ERROR_HANDLE);
+    if (argc == 3 && !lstrcmpA(argv[1], "/PTY")) return rexpty_main(argv[2]);
     wsprintfA(m, "%.60s: this version of Windows does not have this program.\r\n", argc > 1 ? argv[1] : "REXNONE");
     if (o == NULL || o == INVALID_HANDLE_VALUE) o = GetStdHandle(STD_OUTPUT_HANDLE);
     if (o != NULL && o != INVALID_HANDLE_VALUE) WriteFile(o, m, (DWORD)lstrlenA(m), &n, NULL);
