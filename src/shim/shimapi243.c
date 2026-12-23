@@ -33,7 +33,8 @@
  *
  * What the classic dialog has no place for: the drop-down of the Open button
  * (EnableOpenDropDown) and the places a program adds (AddPlace) are lists
- * below the standard controls here.  The return values for wrong requests are
+ * below the standard controls here (on NT 3.x the places are in the list of
+ * "Look in", with the names of the folders).  The return values for wrong requests are
  * those Windows gives (Wine's tests of this dialog record them).
  */
 #include <windows.h>
@@ -55,6 +56,7 @@ BOOL WINAPI rex_GetOpenFileNameW(OPENFILENAMEW *o);                             
 BOOL WINAPI rex_GetSaveFileNameW(OPENFILENAMEW *o);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);                                     /* shimapi145.c */
 int rexsh_filedlg_grow(HWND dlg, int dy);                                          /* shimapi156.c: NT 3.x */
+void rexsh_filedlg_places(HWND dlg, LPWSTR *place, int n);                         /* the same: in the list of "Look in" */
 int rexsh_pidl_path(const BYTE *p, WCHAR *out, int cap);                           /* shimapi50.c */
 
 #define H_NOIFACE    ((HRESULT)0x80004002L)
@@ -627,6 +629,7 @@ static UINT_PTR CALLBACK hook243(HWND h, UINT m, WPARAM w, LPARAM l)
         if (!o || (t = (FD243 *)o->lCustData) == NULL) return 0;
         SetPropA(h, P243, (HANDLE)t); t->child = h; t->dlg = GetParent(h);
         make243(t); place243(t);
+        if (nt3_243() && t->nplace) rexsh_filedlg_places(t->dlg, t->place, t->nplace);
         return 0;
     }
     t = (FD243 *)GetPropA(h, P243);
@@ -671,7 +674,7 @@ static HRESULT files243(FD243 *t, HWND owner)
     o.hwndOwner = owner; o.lpstrFile = buf; o.nMaxFile = FBUF243; o.lCustData = (LPARAM)t; o.lpfnHook = (void *)hook243;
     o.Flags = 0x00080000UL /* OFN_EXPLORER */ | OFN_HIDEREADONLY | OFN_ENABLEHOOK | (t->opts & O_SAME) | (t->save ? 0 : t->opts & (O_MULTI | O_FILEEXIST));
     if (new243() || (is9x243() && HIBYTE(LOWORD(GetVersion())) >= 10)) o.Flags |= 0x00800000UL;          /* OFN_ENABLESIZING: with a hook only when asked for */
-    if (t->nc) { tpl = tpl243(t); if (tpl) { o.Flags |= OFN_ENABLETEMPLATEHANDLE; o.hInstance = (HINSTANCE)tpl; } }
+    if (t->nc || (nt3 && t->nplace)) { tpl = tpl243(t); if (tpl) { o.Flags |= OFN_ENABLETEMPLATEHANDLE; o.hInstance = (HINSTANCE)tpl; } }
     if (t->types) o.nFilterIndex = t->typeidx ? t->typeidx : 1;
     ext243(t, ext, 64);
     if (t->ansi) {
@@ -833,7 +836,7 @@ static HRESULT WINAPI fd_Show(FD243 *t, HWND owner)
     release243(t->res); t->res = NULL; set243(&t->typed, NULL); set243(&t->want, NULL);
     t->up = 1; t->first = t->closing = t->going = t->tree = 0; t->cur[0] = 0; t->dlg = t->child = NULL; t->group = -1;
     for (i = 0; i < t->nc; i++) if (t->c[i]->kind == K_PLACES) p = t->c[i];
-    if (t->nplace && !p) p = add243(t, K_PLACES, 0, NULL);
+    if (t->nplace && !p && (!nt3_243() || (t->opts & O_FOLDERS))) p = add243(t, K_PLACES, 0, NULL);
     if (p) for (i = p->n; i < t->nplace; i++) additem243(p, (DWORD)i, t->place[i]);
     hr = t->opts & O_FOLDERS ? folder243(t, owner) : files243(t, owner);
     if (t->types && !t->typeidx) t->typeidx = 1;
