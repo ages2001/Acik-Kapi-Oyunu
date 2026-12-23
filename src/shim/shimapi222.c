@@ -105,6 +105,58 @@ static int kind222(HANDLE h)
     if (u->len == 14 && !memcmp(u->s, L"Process", 14)) return 'P';
     return u->len == 12 && !memcmp(u->s, L"Thread", 12) ? 'T' : 0;
 }
+/* Keys the system itself has open.  Closing any handle of a registry key ends
+ * the "tell me when it changes" that waits on that key, also a copy in another
+ * process (read in NT 4.0's NTOSKRNL: its close routine completes the waiting
+ * call with STATUS_NOTIFY_CLEANUP).  The kernel waits so on the key with its
+ * product type and takes the end for a change: "The system has detected
+ * tampering with your registered product type".  Seen with Rufus, which copies
+ * every handle there is to find out who keeps a drive open, those of the
+ * System process too.  Before Windows 2000 a copy of a key of that process is
+ * refused with "access denied"; all its other handles are copied. */
+#ifndef _WIN64
+LONG WINAPI rex_NtQuerySystemInformation(int cls, PVOID buf, ULONG len, PULONG need);
+typedef struct { ULONG pid; BYTE type, fl; USHORT h; PVOID obj; ULONG acc; } HE222;           /* class 16, as REXSHIM gives it (shimapi29.c) */
+static BYTE *g_h222; static DWORD g_t222; static int g_key222 = -1; static CRITICAL_SECTION g_cs222; static LONG g_ci222;
+static void list222(void)                                                    /* the handles of the system, not older than a second */
+{
+    ULONG len = 0x10000, need; LONG st; BYTE *p;
+    if (g_h222 && GetTickCount() - g_t222 < 1000) return;
+    if (g_h222) { HeapFree(GetProcessHeap(), 0, g_h222); g_h222 = NULL; }
+    for (;;) {
+        if ((p = (BYTE *)HeapAlloc(GetProcessHeap(), 0, len)) == NULL) return;
+        need = 0; st = rex_NtQuerySystemInformation(16, p, len, &need);
+        if (st >= 0) break;
+        HeapFree(GetProcessHeap(), 0, p); len *= 2;
+        if (st != (LONG)0xC0000004L || len > 0x2000000) return;                  /* STATUS_INFO_LENGTH_MISMATCH */
+    }
+    g_h222 = p; g_t222 = GetTickCount();
+}
+static int type222(ULONG pid, HANDLE h)
+{
+    const HE222 *e; ULONG i, n;
+    if (!g_h222) return -1;
+    n = *(ULONG *)g_h222; e = (const HE222 *)(g_h222 + 4);
+    for (i = 0; i < n; i++) if (e[i].pid == pid && e[i].h == (USHORT)(ULONG_PTR)h) return e[i].type;
+    return -1;
+}
+int rexsh_syskey(HANDLE sp, HANDLE h)
+{
+    typedef LONG (WINAPI *P)(HANDLE, int, PVOID, ULONG, PULONG); P q; ULONG b[6], n = 0; DWORD v = GetVersion(), e; HKEY k; int r = 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5 || sp == GetCurrentProcess()) return 0;
+    q = (P)rexl_proc("NTDLL.DLL", "NtQueryInformationProcess");
+    if (!q || q(sp, 0 /* ProcessBasicInformation */, b, sizeof b, &n) < 0 || b[1]) return 0;      /* the System process alone has no environment block */
+    e = GetLastError(); rexl_cs_once(&g_ci222, &g_cs222); EnterCriticalSection(&g_cs222);
+    if (g_key222 < 0 && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE", 0, KEY_READ, &k) == ERROR_SUCCESS) {      /* the number of the type "Key": that of one of our own */
+        g_t222 -= 2000; list222(); g_key222 = type222(GetCurrentProcessId(), (HANDLE)k); RegCloseKey(k);
+    }
+    list222(); if (g_key222 >= 0) r = type222(b[4], h) == g_key222;
+    LeaveCriticalSection(&g_cs222); SetLastError(e);
+    return r;
+}
+#else
+int rexsh_syskey(HANDLE sp, HANDLE h) { (void)sp; (void)h; return 0; }
+#endif
 /* Rights for a copy.  NT 3.1 does not refuse a copy with 1000h alone: it
  * hands out a handle without any rights, and what it was made for fails later
  * (measured; Chrome 159 copies its own handle so, asks for its times and ended
@@ -131,6 +183,7 @@ REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE
         if (opt & DUPLICATE_CLOSE_SOURCE) RegCloseKey((HKEY)sh);
         *th = (HANDLE)k; SetLastError(e); return TRUE;
     }
+    if (rexsh_syskey(sp, sh)) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     return (DuplicateHandle)(sp, sh, tp, th, rexsh_duprights222(sp, sh, access, opt), inh, opt);
 }
 /* a process that waits for itself as its debugger stands still for ever: refused, as later systems do */
