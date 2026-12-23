@@ -1062,8 +1062,6 @@ REXAPI HRESULT WINAPI rex_SHOpenWithDialog(HWND h, const void *info)
 /* ======================================================================== */
 /*  user32 / ole32 / oleaut32 / avrt / iphlpapi                             */
 /* ======================================================================== */
-REXAPI BOOL WINAPI rex_SetProcessDPIAware(void) { return TRUE; }
-REXAPI BOOL WINAPI rex_IsProcessDPIAware(void) { return FALSE; }
 /* GetLayeredWindowAttributes: shimapi28.c */
 REXAPI BOOL WINAPI rex_RegisterTouchWindow(HWND h, ULONG f) { (void)h; (void)f; SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
 REXAPI BOOL WINAPI rex_GetTouchInputInfo(HANDLE h, UINT n, PVOID p, int cb)

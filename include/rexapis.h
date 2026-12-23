@@ -1132,6 +1132,8 @@ static const char *const REX_SHIM_APIS[] = {
     "LoadStringW",
     /* batch 344: private namespaces before Windows Vista */
     "DestroyWindow", "SetWindowPlacement",                                                            /* batch 345 */
+    "GetDpiAwarenessContextForProcess", "SetThreadDpiHostingBehavior", "GetThreadDpiHostingBehavior", "GetWindowDpiHostingBehavior",
+    "SetDialogDpiChangeBehavior", "GetDialogDpiChangeBehavior", "SetDialogControlDpiChangeBehavior", "GetDialogControlDpiChangeBehavior",     /* batch 346 */
     "CreateBoundaryDescriptorW", "CreateBoundaryDescriptorA", "AddSIDToBoundaryDescriptor", "AddIntegrityLabelToBoundaryDescriptor", "DeleteBoundaryDescriptor", "CreatePrivateNamespaceW", "CreatePrivateNamespaceA", "OpenPrivateNamespaceW", "OpenPrivateNamespaceA", "ClosePrivateNamespace",
     /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
     "ShowWindow",

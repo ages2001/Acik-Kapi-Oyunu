@@ -64,6 +64,7 @@ static void lls_onpath(const WCHAR *w)
 }
 /* name: as asked for, *fl: the flags, on return without those of the search.
  * 0: load it as it is; 1: out is the file; 2: it is in none of the folders; 3: flags that do not go together */
+static HMODULE lfn_module(const char *n);
 static int lls_find(const char *name, DWORD *fl, char *out, DWORD *eff)                /* *eff: with the default ones, where the call named none */
 {
     DWORD def, f = *fl; WCHAR *w, *p, *q; char d[MAX_PATH]; int r = 2, n, k, dir = has_dir_a(name), whole, own = 0, e = (int)GetLastError();
@@ -80,6 +81,10 @@ static int lls_find(const char *name, DWORD *fl, char *out, DWORD *eff)         
     if (f & (LLS_USER | LLS_DEF)) lls_onpath(w);
     else if (!(f & LLS_ALL)) { n = lls_dirs(&def, w, 4096, 1); own = 1; if (n) lls_onpath(w); }
     if (whole || name[1] == ':' || (!dir && GetModuleHandleA(name))) { HeapFree(GetProcessHeap(), 0, w); SetLastError((DWORD)e); return 0; }      /* a path, or loaded already */
+    if (!dir) {                                                                       /* loaded already, by a long name this system does not keep (.NET 4.8 loads WPF's PresentationNative_v0400.dll by its path, then asks for the name) */
+        HMODULE m = lfn_module(name);
+        if (m && (k = (int)GetModuleFileNameA(m, out, MAX_PATH)) > 0 && k < MAX_PATH) { HeapFree(GetProcessHeap(), 0, w); SetLastError((DWORD)e); return 1; }
+    }
     if (own && !n) { HeapFree(GetProcessHeap(), 0, w); return 0; }
     if (own || (f & (LLS_APP | LLS_DEF))) {
         k = (int)GetModuleFileNameA(NULL, d, MAX_PATH);
