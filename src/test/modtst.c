@@ -38,5 +38,10 @@ int main(void)
         m = LoadLibraryW(L"\\\\?\\C:\\a long folder name\\nothing.node"); is("one that is not there: error 126 or 3", !m && (GetLastError() == 126 || GetLastError() == 3), GetLastError());
     }
     lstrcpyW(q, L"kernel32.dll"); m = NULL; g(0, q, &m); is("KERNEL32 by name", m == k, (DWORD)m);
+    {   /* its own file, opened, and the name of that */
+        typedef DWORD (WINAPI *FP)(HANDLE, LPWSTR, DWORD, DWORD); FP f = (FP)GetProcAddress(k, "GetFinalPathNameByHandleW"); HANDLE h; WCHAR a[MAX_PATH], b[MAX_PATH]; DWORD n;
+        GetModuleFileNameW(NULL, a, MAX_PATH); h = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); b[0] = 0; n = f ? f(h, b, MAX_PATH, 0) : 0; CloseHandle(h);
+        printf(" its own file: %ls\n   the name of its handle: %ls\n", a, b); is("the same name", n > 4 && !lstrcmpiW(a, b + 4), n);
+    }
     printf("%d wrong\n", bad); return bad;
 }
