@@ -1159,6 +1159,8 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
     /* batch 420: packaged programs: identity, classes, Direct3D 11 */
     "D3D11CreateDeviceAndSwapChain",
+    /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

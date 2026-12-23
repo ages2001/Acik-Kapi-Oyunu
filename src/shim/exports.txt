@@ -5538,6 +5538,13 @@ EnumPropsExA                             rex_EnumPropsExA
 EnumPropsExW                             rex_EnumPropsExW
 # shimapi420.c: packaged programs: identity, classes, Direct3D 11
 D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
+# shimapi421.c: delay-loaded functions by the system, numbers of generic interfaces
+ResolveDelayLoadedAPI                    rex_ResolveDelayLoadedAPI
+ResolveDelayLoadsFromDll                 rex_ResolveDelayLoadsFromDll
+QueryOptionalDelayLoadedAPI              rex_QueryOptionalDelayLoadedAPI
+RoGetParameterizedTypeInstanceIID        rex_RoGetParameterizedTypeInstanceIID
+RoParameterizedTypeExtraGetTypeSignature rex_RoParameterizedTypeExtraGetTypeSignature
+RoFreeParameterizedTypeExtra             rex_RoFreeParameterizedTypeExtra
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
