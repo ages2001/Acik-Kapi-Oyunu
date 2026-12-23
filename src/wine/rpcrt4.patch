@@ -1,6 +1,121 @@
 RPCRT4.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
-interface pointers within structures.
+interface pointers within structures; encapsulated unions (within structures, their size in the
+buffer and in memory); what a failed call leaves in its [out] parameters.
 
+--- a/ndr_marshall.c
++++ b/ndr_marshall.c
+@@ -2794,6 +2794,8 @@
+         RpcRaiseException(RPC_X_BAD_STUB_DATA);
+     }
+   }
++  case FC_ENCAPSULATED_UNION:
++    return (pFormat[1] >> 4) + *(const WORD*)&pFormat[2];          /* the switch with what fills it up, and the arms */
+   case FC_NON_ENCAPSULATED_UNION:
+     pFormat += 2;
+     pFormat = SkipConformance(pStubMsg, pFormat);
+@@ -4648,7 +4650,45 @@
+                                   PFORMAT_STRING pFormat,
+                                   void *ArgAddr)
+ {
+-  FIXME("(%p,%p,%p): stub\n", pStubMsg, pFormat, ArgAddr);
++  ULONG size;
++
++  TRACE("(%p,%p,%p)\n", pStubMsg, pFormat, ArgAddr);
++
++  /* a call has failed: what its [out] pointers point to is cleared, so that nobody releases what never came */
++  if (!ArgAddr) return;
++  switch (*pFormat)
++  {
++  case FC_RP:
++  case FC_UP:
++  case FC_OP:
++  case FC_FP:
++    if (pFormat[1] & FC_POINTER_DEREF) size = sizeof(void *);
++    else if (pFormat[1] & FC_SIMPLE_POINTER)
++    {
++      switch (pFormat[2])
++      {
++      case FC_BYTE: case FC_CHAR: case FC_SMALL: case FC_USMALL: size = 1; break;
++      case FC_WCHAR: case FC_SHORT: case FC_USHORT: size = 2; break;
++      case FC_HYPER: case FC_DOUBLE: size = 8; break;
++      case FC_INT3264: case FC_UINT3264: size = sizeof(INT_PTR); break;
++      default: size = 4; break;                                    /* (FC_ENUM16 is an int in memory) */
++      }
++    }
++    else
++    {
++      pFormat += 2;
++      pFormat += *(const SHORT *)pFormat;
++      size = *pFormat == FC_BIND_CONTEXT ? sizeof(NDR_CCONTEXT) : NdrTypeMemorySize(pStubMsg, pFormat);
++    }
++    break;
++  case FC_IP:
++    size = sizeof(void *);
++    break;
++  default:
++    WARN("type %02x\n", *pFormat);
++    return;
++  }
++  memset(ArgAddr, 0, size);
+ }
+ 
+ /***********************************************************************
+@@ -5923,7 +5963,8 @@
+     type = *(const unsigned short*)pFormat;
+     if((type & 0xff00) == 0x8000)
+     {
+-        return NdrBaseTypeMemorySize(pStubMsg, pFormat);
++        NdrBaseTypeMemorySize(pStubMsg, pFormat);
++        return size;
+     }
+     else
+     {
+@@ -5944,10 +5985,11 @@
+                 align_length(&pStubMsg->MemorySize, sizeof(void *));
+                 pStubMsg->MemorySize += sizeof(void *);
+                 if (!pStubMsg->IgnoreEmbeddedPointers)
+-                    PointerMemorySize(pStubMsg, saved_buffer, pFormat);
++                    PointerMemorySize(pStubMsg, saved_buffer, desc);
+                 break;
+             default:
+-                return m(pStubMsg, desc);
++                m(pStubMsg, desc);
++                break;                                             /* (the union is as big as its biggest arm) */
+             }
+         }
+         else if (*desc)
+@@ -6110,6 +6152,9 @@
+     unsigned char increment;
+     ULONG switch_value;
+ 
++    TRACE("(%p, %p)\n", pStubMsg, pFormat);
++    pFormat++;
++
+     switch_type = *pFormat & 0xf;
+     increment = (*pFormat & 0xf0) >> 4;
+     pFormat++;
+@@ -6118,9 +6163,10 @@
+     switch_value = get_discriminant(switch_type, pStubMsg->Buffer);
+     TRACE("got switch value 0x%lx\n", switch_value);
+ 
++    NdrBaseTypeMemorySize(pStubMsg, &switch_type);                 /* (goes past the switch in the buffer) */
+     pStubMsg->Memory += increment;
+ 
+-    return increment + union_arm_memory_size(pStubMsg, switch_value, pFormat + *(const SHORT*)pFormat);
++    return increment + union_arm_memory_size(pStubMsg, switch_value, pFormat);
+ }
+ 
+ /***********************************************************************
+--- a/ndr_misc.h
++++ b/ndr_misc.h
+@@ -64,4 +64,7 @@
+ 
+ ULONG ComplexStructSize(PMIDL_STUB_MESSAGE pStubMsg, PFORMAT_STRING pFormat);
+ 
++/* RetroExtender: the size in memory of a type of a format string (ndr_stubless.c) */
++ULONG NdrTypeMemorySize(MIDL_STUB_MESSAGE *pStubMsg, PFORMAT_STRING pFormat);
++
+ #endif  /* __WINE_NDR_MISC_H */
 --- a/ndr_ole.c
 +++ b/ndr_ole.c
 @@ -285,6 +285,17 @@
@@ -36,3 +151,27 @@ interface pointers within structures.
      }
  
      if (FAILED(hr))
+--- a/ndr_stubless.c
++++ b/ndr_stubless.c
+@@ -210,6 +210,9 @@
+             pStubMsg->MaxCount = 0;
+         size *= pStubMsg->MaxCount;
+         break;
++    case FC_ENCAPSULATED_UNION:
++        size = (pFormat[1] >> 4) + *(const WORD *)(pFormat + 2);
++        break;
+     case FC_NON_ENCAPSULATED_UNION:
+     {
+         DWORD offset = *(const WORD *)(pFormat + 6 + pStubMsg->CorrDespIncrement);
+@@ -229,6 +232,11 @@
+     return size;
+ }
+ 
++ULONG NdrTypeMemorySize(MIDL_STUB_MESSAGE *pStubMsg, PFORMAT_STRING pFormat)
++{
++    return calc_arg_size(pStubMsg, pFormat);
++}
++
+ void WINAPI NdrRpcSmSetClientToOsf(PMIDL_STUB_MESSAGE pMessage)
+ {
+ #if 0 /* these functions are not defined yet */

@@ -355,6 +355,26 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      *token = (ULONG_PTR)tlsdata->context_token;
      TRACE("context_token %p\n", tlsdata->context_token);
+@@ -3363,8 +3344,17 @@
+  */
+ HRESULT WINAPI CoGetCallerTID(DWORD *tid)
+ {
+-    FIXME("stub!\n");
+-    return E_NOTIMPL;
++    struct tlsdata *tlsdata;
++    HRESULT hr;
++
++    TRACE("%p\n", tid);
++
++    if (!tid) return E_INVALIDARG;
++    if (FAILED(hr = com_get_tlsdata(&tlsdata))) return hr;
++
++    /* S_FALSE: the caller is in another process, or there is none */
++    *tid = tlsdata->caller_tid;
++    return tlsdata->caller_tid ? S_OK : S_FALSE;
+ }
+ 
+ /***********************************************************************
 --- a/combase_private.h
 +++ b/combase_private.h
 @@ -44,6 +44,8 @@
@@ -377,13 +397,22 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
  #define CHARS_IN_GUID 39
  
+@@ -93,6 +99,7 @@
+     DWORD             spies_lock;
+     DWORD             cancelcount;
+     CO_MTA_USAGE_COOKIE implicit_mta_cookie; /* mta referenced by roapi from sta thread */
++    DWORD             caller_tid;    /* (RetroExtender) the thread of this process whose call is being served, or 0 */
+ };
+ 
+ extern HRESULT WINAPI InternalTlsAllocData(struct tlsdata **data);
 --- a/rpc.c
 +++ b/rpc.c
-@@ -110,8 +110,18 @@
+@@ -110,8 +110,19 @@
      BOOL               bypass_rpcrt; /* bypass RPC runtime? */
      RPC_STATUS         status; /* status (out) */
      HRESULT            hr; /* hresult (out) */
 +    LONG               started; /* (RetroExtender) the apartment's thread took it */
++    DWORD              caller_tid; /* the calling thread, when it is one of this process */
  };
  
 +/* RetroExtender: a call posted to an apartment is lost when its thread ends
@@ -398,15 +427,16 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  struct message_state
  {
      RPC_BINDING_HANDLE binding_handle;
-@@ -1410,6 +1420,7 @@
+@@ -1410,6 +1421,8 @@
       * from DllMain */
  
      message_state->params.msg = olemsg;
 +    message_state->params.started = 0;
++    message_state->params.caller_tid = GetCurrentThreadId();
      if (message_state->params.bypass_rpcrt)
      {
          TRACE("Calling apartment thread %#lx...\n", message_state->target_tid);
-@@ -1449,7 +1460,15 @@
+@@ -1449,7 +1462,15 @@
          if (WaitForSingleObject(message_state->params.handle, 0))
          {
              tlsdata->pending_call_count_client++;
@@ -423,23 +453,40 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
              tlsdata->pending_call_count_client--;
          }
      }
-@@ -1879,6 +1898,7 @@
+@@ -1878,11 +1899,15 @@
+     GUID old_causality_id;
      struct tlsdata *tlsdata;
      struct apartment *apt;
++    DWORD old_caller;
  
 +    InterlockedExchange(&params->started, 1);
      if (FAILED(com_get_tlsdata(&tlsdata)))
          return;
  
-@@ -2024,6 +2044,7 @@
+     apt = com_get_current_apt();
++    old_caller = tlsdata->caller_tid;
++    tlsdata->caller_tid = params->caller_tid;
+ 
+     /* handle ORPCTHIS and server extensions */
+ 
+@@ -1986,6 +2011,7 @@
+     msg->BufferLength += message_state->prefix_data_len;
+ 
+ exit:
++    tlsdata->caller_tid = old_caller;
+     free(message_state);
+     if (params->handle) SetEvent(params->handle);
+ }
+@@ -2024,6 +2050,8 @@
      params->hr = S_OK;
      params->handle = NULL;
      params->bypass_rpcrt = FALSE;
 +    params->started = 0;
++    params->caller_tid = 0;
  
      /* Note: this is the important difference between STAs and MTAs - we
       * always execute RPCs to STAs in the thread that originally created the
-@@ -2035,7 +2056,17 @@
+@@ -2035,7 +2063,17 @@
          TRACE("Calling apartment thread %#lx...\n", apt->tid);
  
          if (PostMessageW(apartment_getwindow(apt), DM_EXECUTERPC, 0, (LPARAM)params))
