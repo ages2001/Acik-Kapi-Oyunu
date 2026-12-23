@@ -4026,21 +4026,40 @@ static HMODULE asked_module(const char *n)
     SetLastError(e);
     return NULL;
 }
+/* "sub\\x.dll", ".\\x.dll": Windows takes such a name from the current folder,
+ * then from the program's.  The loader of NT 3.x puts it behind every folder it
+ * searches, the program's first - and there REXCORE had not prepared it (the
+ * set-up of Visual C# 2008: ".\\HtmlLite.dll", in its own folder and in the
+ * one it was started from).  1: out is the file, with its whole path. */
+static int rel_name(const char *n, char *out)
+{
+    char t[MAX_PATH + 8], *fp; int i, k, dot = 0, L; DWORD a;
+    if (!n || !n[0] || n[0] == '\\' || n[0] == '/' || n[1] == ':' || !has_dir_a(n) || (L = lstrlenA(n)) >= MAX_PATH - 8) return 0;
+    for (i = L; i > 0 && n[i - 1] != '\\' && n[i - 1] != '/'; i--) if (n[i - 1] == '.') dot = 1;
+    for (k = 0; k < 2; k++) {
+        if (k) { i = (int)GetModuleFileNameA(NULL, t, MAX_PATH); while (i > 0 && t[i - 1] != '\\') i--; if (i <= 0 || i + L > MAX_PATH) return 0; } else i = 0;
+        lstrcpyA(t + i, n); if (!dot) lstrcatA(t, ".dll");
+        a = GetFullPathNameA(t, MAX_PATH, out, &fp);
+        if (a && a < MAX_PATH && (a = GetFileAttributesA(out)) != 0xFFFFFFFFUL && !(a & FILE_ATTRIBUTE_DIRECTORY)) return 1;
+    }
+    return 0;
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH]; int n = name ? lstrlenA(name) : 0; LPCSTR want;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; int n = name ? lstrlenA(name) : 0; LPCSTR want;
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (n > 6 && n < MAX_PATH + 4 && !memcmp(name, "\\\\?\\", 4) && name[5] == ':') { name += 4; n -= 4; }      /* "\\\\?\\C:\\..." means the same here; none of these loaders, nor REXCORE below, reads it (Wine's OLEAUT32 opens type libraries so: .NET 4.8's were not registered) */
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
     o = em_on(); want = name;
+    if (rel_name(name, rn)) name = rn;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
     asked_note(want, m, f0);
     return ll_done(m, e, o, name);
 }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
 {
-    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
+    DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; WCHAR nb[MAX_PATH]; char an[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; LPCSTR a = an; int n = name ? lstrlenW(name) : 0, i;
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (n > 6 && n < MAX_PATH + 4 && !memcmp(name, L"\\\\?\\", 8) && name[5] == ':') { name += 4; n -= 4; }
@@ -4048,6 +4067,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
     for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
     an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
     o = em_on();
+    if (i && rel_name(an, rn)) a = rn;
     if (!i || !lls_go(&a, &f, fb, &m)) {
         if (i && a != an && MultiByteToWideChar(CP_ACP, 0, a, -1, nb, MAX_PATH)) name = nb;
         rt_fresh_w(name); m = load_ex_w(name, h, f);
