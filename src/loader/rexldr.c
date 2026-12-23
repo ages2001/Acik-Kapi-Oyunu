@@ -31,6 +31,7 @@
 #include "rexprog.h"
 #include "rexcd.h"
 #include "rexosver.h"
+#include "rexinno.h"
 #include "../setup/rexshort.h"
 #include <string.h>
 #include <stdlib.h>
@@ -1628,7 +1629,9 @@ static void known_neuter(const char *app, const char *path, const char *name, re
 /* The Windows a program's file asks for: the system starts none whose subsystem
  * version is newer than itself, so a program made for 10.0 only (Chromium since
  * version 110) runs on nothing older and is not told that it does.  A file that
- * is prepared has a lower number; the original is in _REX\. */
+ * is prepared has a lower number; the original is in _REX\.  An Inno Setup
+ * installer keeps what it asks for in its data (rexinno.h: VS Code's is a
+ * program for 5.0 that wants 10.0). */
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
@@ -1637,6 +1640,7 @@ static const char *asked_mode(const char *exe)
     if (h != INVALID_HANDLE_VALUE) {
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+        { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
         CloseHandle(h);
     }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
