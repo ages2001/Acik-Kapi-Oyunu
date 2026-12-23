@@ -135,33 +135,90 @@ U BOOL WINAPI rexu_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES
 U HANDLE WINAPI rexu_FindFirstChangeNotificationW(LPCWSTR p, BOOL sub, DWORD f)
 { char a[MAX_PATH * 2]; return FindFirstChangeNotificationA(wa(p, a, sizeof a), sub, f); }
 
+/* The inserts of a wide message are wide: "%1" and "%1!s!" are LPWSTR.  KERNEL32's ANSI function would take them
+ * for ANSI text and show the first letter.  So it only finds the text; the inserts are put in here:
+ * %1 ... %99 with an optional !format! of wsprintf (with * for one or two numbers before it), %n, %r, %t, %b (a
+ * blank), %0 (the end), %%, %space, %. and %!; without FORMAT_MESSAGE_ARGUMENT_ARRAY the arguments are a va_list. */
+typedef struct { WCHAR *b; DWORD n, cap; int bad; } FMB;
+static void fmmore(DWORD_PTR *av, int *have, int i, va_list *args) { while (*have <= i && *have < 104) av[(*have)++] = va_arg(*args, DWORD_PTR); }
+static void fmput(FMB *o, const WCHAR *t, DWORD n)
+{
+    if (o->n + n + 1 > o->cap) { DWORD c = (o->n + n + 1) * 2 + 256; WCHAR *q = (WCHAR *)(o->b ? HeapReAlloc(GetProcessHeap(), 0, o->b, c * sizeof(WCHAR)) : HeapAlloc(GetProcessHeap(), 0, c * sizeof(WCHAR))); if (!q) { o->bad = 1; return; } o->b = q; o->cap = c; }
+    CopyMemory(o->b + o->n, t, n * sizeof(WCHAR)); o->n += n; o->b[o->n] = 0;
+}
+static int fminserts(FMB *o, const WCHAR *t, DWORD fl, va_list *args)
+{
+    DWORD_PTR av[104]; int have = 0; DWORD_PTR *arr = (fl & 0x2000 /* ARGUMENT_ARRAY */) ? (DWORD_PTR *)args : NULL; const WCHAR *p;
+#define FMARG(i) (arr ? arr[i] : ((have <= (i) ? (void)fmmore(av, &have, (i), args) : (void)0), av[i]))
+    for (p = t; *p && !o->bad; p++) {
+        int k, w, i, stars; WCHAR f[40], out[1100]; WCHAR c;
+        if (*p != '%') { if (*p == 10 && (p == t || p[-1] != 13)) { static const WCHAR nl[] = { 13, 10 }; fmput(o, nl, 2); } else fmput(o, p, 1); continue; }
+        c = *++p; if (!c) break;
+        if (c == '0') break;
+        if (c == 'n') { static const WCHAR nl[] = { 13, 10 }; fmput(o, nl, 2); continue; }
+        if (c == 'r') { c = 13; fmput(o, &c, 1); continue; }
+        if (c == 't') { c = 9; fmput(o, &c, 1); continue; }
+        if (c == 'b') { c = ' '; fmput(o, &c, 1); continue; }
+        if (c < '1' || c > '9') { fmput(o, p, 1); continue; }
+        k = c - '0'; if (p[1] >= '0' && p[1] <= '9') k = k * 10 + *++p - '0';
+        k--; w = stars = 0; f[w++] = '%';
+        if (p[1] == '!') { for (p += 2; *p && *p != '!' && w < 30; p++) { if (*p == '*') stars++; f[w++] = *p; } if (*p != '!') return 0; }
+        else f[w++] = 's';
+        f[w] = 0; if (!args) return 0;
+        for (i = 0; i < stars; i++) (void)FMARG(k + i);
+        c = f[w - 1]; if (w >= 3 && f[w - 2] == 'h' && c == 'S') { f[w - 2] = 'S'; f[--w] = 0; } if (c == 'S') f[w - 1] = 'S';
+        if (c == 's' || c == 'S') {                                          /* any length: wsprintf stops at 1024 */
+            int width = 0, prec = -1, left = 0, L, z = 1, st = 0; const WCHAR *q; WCHAR *tmp = NULL; DWORD_PTR v; int ansi = c == 'S' || (w >= 3 && f[w - 2] == 'h');
+            if (f[z] == '-') { left = 1; z++; } if (f[z] == '*') { width = (int)FMARG(k + st); st++; z++; } else while (f[z] >= '0' && f[z] <= '9') width = width * 10 + f[z++] - '0';
+            if (f[z] == '.') { z++; prec = 0; if (f[z] == '*') { prec = (int)FMARG(k + st); st++; z++; } else while (f[z] >= '0' && f[z] <= '9') prec = prec * 10 + f[z++] - '0'; }
+            if (width < 0) { left = 1; width = -width; }
+            v = FMARG(k + st); if (!v) return 0;
+            if (ansi) { int m = MultiByteToWideChar(CP_ACP, 0, (LPCSTR)v, -1, NULL, 0); tmp = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (m + 1) * sizeof(WCHAR)); if (!tmp) return 0; MultiByteToWideChar(CP_ACP, 0, (LPCSTR)v, -1, tmp, m); q = tmp; } else q = (const WCHAR *)v;
+            for (L = 0; q[L] && (prec < 0 || L < prec); L++) ;
+            c = ' '; if (!left) for (i = L; i < width; i++) fmput(o, &c, 1);
+            fmput(o, q, (DWORD)L); if (left) for (i = L; i < width; i++) fmput(o, &c, 1);
+            if (tmp) HeapFree(GetProcessHeap(), 0, tmp);
+        } else {                                                             /* a number or a character */
+            char fa[40], oa[1100]; for (i = 0; i <= w; i++) fa[i] = (char)f[i];
+            if (w >= 5 && fa[w - 4] == 'I' && fa[w - 3] == '6' && fa[w - 2] == '4') return 0;       /* (wsprintf of these systems has no 64-bit numbers) */
+            if (stars == 0) wsprintfA(oa, fa, FMARG(k)); else if (stars == 1) wsprintfA(oa, fa, (int)FMARG(k), FMARG(k + 1)); else wsprintfA(oa, fa, (int)FMARG(k), (int)FMARG(k + 1), FMARG(k + 2));
+            i = MultiByteToWideChar(CP_ACP, 0, oa, -1, out, 1100); if (i > 1) fmput(o, out, (DWORD)i - 1);
+        }
+    }
+#undef FMARG
+    return !o->bad;
+}
 U DWORD WINAPI rexu_FormatMessageW(DWORD fl, LPCVOID src, DWORD id, DWORD lang,
                                    LPWSTR buf, DWORD n, va_list *args)
 {
-    char s[2048], *out = NULL, tmp[4096];
-    LPCVOID srcA = src;
-    DWORD r;
     typedef DWORD (WINAPI *P)(DWORD, LPCVOID, DWORD, DWORD, LPSTR, DWORD, va_list *);        /* REXSHIM's has the texts the system lacks (shimapi103.c) */
     HMODULE m = GetModuleHandleA("REXSHIM.DLL"); P fm = m ? (P)GetProcAddress(m, "FormatMessageA") : NULL;
+    FMB o; WCHAR *t = NULL; DWORD r = 0, e = 0; int wc;
     if (!fm) fm = (P)FormatMessageA;
-    if ((fl & 0x400 /* FROM_STRING */) && src) srcA = wa((LPCWSTR)src, s, sizeof s);
-    if (fl & 0x100 /* ALLOCATE_BUFFER */) {
-        r = fm(fl, srcA, id, lang, (LPSTR)&out, 0, args);
-        if (!r || !out) return 0;
-        {
-            int wc = MultiByteToWideChar(CP_ACP, 0, out, -1, NULL, 0);
-            LPWSTR w = (LPWSTR)LocalAlloc(LPTR, (wc + 1) * sizeof(WCHAR));
-            if (!w) { LocalFree(out); return 0; }
-            MultiByteToWideChar(CP_ACP, 0, out, -1, w, wc);
-            LocalFree(out);
-            *(LPWSTR *)buf = w;
-            return (DWORD)(wc ? wc - 1 : 0);
-        }
+    if (!buf) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if (fl & 0x100 /* ALLOCATE_BUFFER */) *(LPWSTR *)buf = NULL;
+    o.b = NULL; o.n = o.cap = 0; o.bad = 0;
+    if (fl & 0x400 /* FROM_STRING */) {                                      /* the text is here: nothing to ask */
+        if (!src) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        t = (WCHAR *)src;
+    } else {
+        char *out = NULL;
+        if (!fm((fl & 0x3A00) | 0x100 | 0x200 /* IGNORE_INSERTS */, src, id, lang, (LPSTR)&out, 0, NULL) || !out) return 0;
+        wc = MultiByteToWideChar(CP_ACP, 0, out, -1, NULL, 0); t = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (wc + 1) * sizeof(WCHAR)); if (t) MultiByteToWideChar(CP_ACP, 0, out, -1, t, wc);
+        LocalFree(out); if (!t) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; }
     }
-    r = fm(fl, srcA, id, lang, tmp, sizeof tmp, args);
-    if (!r) return 0;
-    aw(tmp, buf, (int)n);
-    return (DWORD)wlen(buf);
+    if (fl & 0x200) fmput(&o, t, (DWORD)wlen(t));
+    else if (!fminserts(&o, t, fl, args)) e = o.bad ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_PARAMETER;
+    if (!(fl & 0x400)) HeapFree(GetProcessHeap(), 0, t);
+    if (!e && !o.b) { WCHAR z = 0; fmput(&o, &z, 0); }
+    if (!e && o.b) {
+        if (fl & 0x100) { DWORD cap = o.n + 1 > n ? o.n + 1 : n; LPWSTR w = (LPWSTR)LocalAlloc(LMEM_FIXED, cap * sizeof(WCHAR)); if (w) { CopyMemory(w, o.b, (o.n + 1) * sizeof(WCHAR)); *(LPWSTR *)buf = w; r = o.n; } else e = ERROR_NOT_ENOUGH_MEMORY; }
+        else if (o.n + 1 > n) { if (n) buf[0] = 0; e = ERROR_INSUFFICIENT_BUFFER; }
+        else { CopyMemory(buf, o.b, (o.n + 1) * sizeof(WCHAR)); r = o.n; }
+    }
+    if (o.b) HeapFree(GetProcessHeap(), 0, o.b);
+    if (e) SetLastError(e);
+    return r;
 }
 
 U LPWSTR WINAPI rexu_GetCommandLineW(void)

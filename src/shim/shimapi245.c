@@ -69,7 +69,7 @@ static CRITICAL_SECTION g_cs; static LONG g_csi;
 /* ---- the system's DPMI services --------------------------------------------------------- */
 static FARPROC g_vx; static DWORD g_a, g_b, g_c, g_d, g_si, g_di, g_cf, g_spv; static int g_ask;
 static WORD g_seg, g_sel; static BYTE *g_lin; static void *g_w16;
-static DWORD g_buf245, g_t16, g_targ16; static FARPROC g_qt16; static int g_own16;      /* g_buf245: the size of the buffer in DOS memory, what a disk's command block needs left out */
+static DWORD g_buf245, g_t16, g_targ16; static FARPROC g_qt16; static int g_own16; static WORD g_cs16;      /* g_buf245: the size of the buffer in DOS memory, what a disk's command block needs left out */
 #define MOST245 0x4000UL                                                  /* 32 sectors a time */
 #define BUF245 g_buf245
 static FARPROC k32_245(DWORD n)
@@ -199,11 +199,11 @@ static int ready245(void)
     if (!g_vx) return 0;
     g_own16 = 0; g_buf245 = MOST245;
     w16_245(1);
-    g_a = 0x0100; g_b = MOST245 / 16 + 2; g_c = g_d = g_si = g_di = 0; int31();
+    g_a = 0x0100; g_b = MOST245 / 16 + 6; g_c = g_d = g_si = g_di = 0; int31();
     w16_245(0);
     if (g_cf || !(g_a & 0xFFFF)) {
-        g_t16 = kernel16("GlobalDosAlloc"); g_targ16 = MOST245 + 32; r = g_t16 ? long16() : 0;
-        if (!r) { g_targ16 = 0x800UL + 32; g_buf245 = 0x800UL; r = g_t16 ? long16() : 0; }        /* (four sectors, then) */
+        g_t16 = kernel16("GlobalDosAlloc"); g_targ16 = MOST245 + 96; r = g_t16 ? long16() : 0;
+        if (!r) { g_targ16 = 0x800UL + 96; g_buf245 = 0x800UL; r = g_t16 ? long16() : 0; }        /* (four sectors, then) */
         if (!r) { rexsh_trace("disks: no DOS memory", "", g_t16, g_b); return 0; }
         g_a = r >> 16; g_d = r & 0xFFFF; g_own16 = 1;
     }
@@ -214,6 +214,7 @@ static int ready245(void)
 static void gone245(void)
 {
     if (!g_lin) return;
+    if (g_cs16) { g_t16 = kernel16("FreeSelector"); g_targ16 = g_cs16; if (g_t16) word16(); g_cs16 = 0; }
     if (g_own16) { g_t16 = kernel16("GlobalDosFree"); g_targ16 = g_sel; if (g_t16) word16(); g_lin = NULL; g_seg = g_sel = 0; return; }
     w16_245(1); g_a = 0x0101; g_d = g_sel; g_b = g_c = g_si = g_di = 0; int31(); w16_245(0);
     g_lin = NULL; g_seg = g_sel = 0;
@@ -227,21 +228,30 @@ static int i13(RM245 *r)
     w16_245(0);
     return !g_cf && !(r->fl & 1);
 }
-/* A request to a VxD that has an entry for DOS programs (Int 2Fh, function 1684h), in the form of the WINDRV drivers
- * (github.com/ages2001/WINUSB, src/inc/winapi.h: AX = 1, ES:BX = { fn, status, arg0, arg1, arg2, buflen, retlen, buf }).
+/* A request to a VxD of the WINDRV drivers (github.com/ages2001/WINUSB, src/inc/winapi.h: { fn, status, arg0, arg1,
+ * arg2, buflen, retlen, buf }) at its entry for protected-mode programs, as their own USBTREE.EXE does on Windows
+ * 95 / 98 / ME: Int 2Fh function 1684h gives it, AX = 3 and CX:DX = the request's real-mode address.  That takes
+ * 16-bit code: a few bytes of it stand behind the buffer, called through QT_Thunk.
  * LEN bytes of data are at g_lin + 64, before and after.  1: done, *got bytes; 0: no such driver, or it refused. */
 #define WINUSB245 0x3D34
+#define CODE245 (BUF245 + 32)
+static DWORD g_ent16; static WORD g_entid;
 static int req245(WORD id, WORD fn, DWORD a0, DWORD a1, DWORD a2, DWORD len, DWORD *got)
 {
-    RM245 r; WORD es, di; BYTE *q = g_lin;
+    static const BYTE ask[] = { 0x57, 0x06, 0x33, 0xFF, 0x8E, 0xC7, 0xB8, 0x84, 0x16, 0xBB, 0, 0, 0xCD, 0x2F, 0x8C, 0xC2, 0x8B, 0xC7, 0x07, 0x5F, 0xCB };      /* push di, es; es:di = 0; ax = 1684h, bx = id; int 2Fh; dx:ax = es:di; pop es, di; retf */
+    static const BYTE go[] = { 0xB8, 0x03, 0x00, 0xB9, 0, 0, 0x33, 0xD2, 0x9A, 0, 0, 0, 0, 0xCB };      /* ax = 3, cx:dx = the request; call far; retf */
+    BYTE *q = g_lin, *c = g_lin + CODE245; DWORD r;
     *got = 0;
-    memset(&r, 0, sizeof r); r.eax = 0x1684; r.ebx = id; r.fl = 0x202;
-    w16_245(1); g_a = 0x0300; g_b = 0x2F; g_c = g_d = g_si = 0; g_di = (DWORD)&r; int31(); w16_245(0);
-    es = r.es; di = (WORD)r.edi; if (g_cf || (!es && !di)) return 0;
+    if (!g_cs16) { g_t16 = kernel16("AllocDStoCSAlias"); g_targ16 = g_sel; g_cs16 = g_t16 ? (WORD)word16() : 0; if (!g_cs16) return 0; }
+    if (!g_ent16 || g_entid != id) {
+        memcpy(c, ask, sizeof ask); memcpy(c + 10, &id, 2);
+        g_t16 = (DWORD)g_cs16 << 16 | CODE245; g_ent16 = long16(); g_entid = id;
+        if (!g_ent16) return 0;                                           /* no such driver */
+    }
     memset(q, 0, 64); *(WORD *)q = fn; *(DWORD *)(q + 4) = a0; *(DWORD *)(q + 8) = a1; *(DWORD *)(q + 12) = a2; *(DWORD *)(q + 16) = len; *(DWORD *)(q + 24) = (DWORD)g_seg << 16 | 64;
-    memset(&r, 0, sizeof r); r.eax = 1; r.es = g_seg; r.fl = 0x202; r.cs = es; r.ip = di;
-    w16_245(1); g_a = 0x0301; g_b = g_c = g_d = g_si = 0; g_di = (DWORD)&r; int31(); w16_245(0);
-    if (g_cf || (r.eax & 0xFFFF) || *(WORD *)(q + 2)) return 0;
+    memcpy(c, go, sizeof go); memcpy(c + 4, &g_seg, 2); memcpy(c + 9, &g_ent16, 4);
+    g_t16 = (DWORD)g_cs16 << 16 | CODE245; g_targ16 = 0; r = word16();
+    if (r || *(WORD *)(q + 2)) return 0;
     *got = *(DWORD *)(q + 20); return 1;
 }
 int rexsh_dk9_vxd(WORD id, WORD fn, DWORD a0, BYTE *out, DWORD cap, DWORD *got)
@@ -680,8 +690,17 @@ static int smart245(DK245 *d, DWORD code, const void *in, DWORD ni, BYTE *out, D
 static const char *pad245(char *o, const char *s, int n) { int i; if (!s[0]) { o[0] = 0; return o; } for (i = 0; i < n; i++) o[i] = *s ? *s++ : ' '; o[n] = 0; return o; }
 int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWORD no, DWORD *ret, BOOL *r)
 {
-    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd; char l;
+    DK245 *d; DWORD e = 0, len = 0, sig = 0, disk = 0; PI245 *p = NULL, one; int n = 0, i, cd; char l; DVFACT f; int known = 0;
     if (!g_dk245n) return 0;
+    /* What a USB driver has told of the disk, asked for before this file's lock is taken: the list of devices opens
+     * disks while it holds its own (two threads stood still on Windows 98, each with the lock the other wanted). */
+    if (code == 0x002D1400UL || code == 0x002D0C14UL) {
+        int dn = -1;
+        IN245
+        d = find245(h); if (d) dn = d->kind == 1 ? d->unit - 0x80 : d->bps != 2048 && where245(d, &disk, &one) ? (int)disk : -1;
+        OUT245
+        known = dn >= 0 && dv9x_fact(dn, &f);
+    }
     IN245
     d = find245(h);
     if (!d) { OUT245 return 0; }
@@ -718,8 +737,7 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         break;
     case 0x002D1400UL:                                                            /* IOCTL_STORAGE_QUERY_PROPERTY */
         {   /* a disk on USB: the driver has told what it is */
-            DVFACT f; int dn = d->kind == 1 ? d->unit - 0x80 : !cd && where245(d, &disk, &one) ? (int)disk : -1;
-            if (dn >= 0 && in && ni >= 8 && !((const DWORD *)in)[0] && ((const DWORD *)in)[1] <= 1 && dv9x_fact(dn, &f)) {
+            if (known && in && ni >= 8 && !((const DWORD *)in)[0] && ((const DWORD *)in)[1] <= 1) {
                 if (((const DWORD *)in)[1] == 0) {
                     BYTE t[40 + 140]; char pv[9], pp[17], pr[5]; const char *w[4]; DWORD at = 40, k, L; w[3] = f.serial;
                     /* (filled up with blanks to 8, 16 and 4 as the disk itself answers and Windows gives it: BOOTICE puts them together) */
@@ -736,7 +754,8 @@ int rexsh_dk9_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, BYTE *out, DWO
         else if (!in || ni < 8 || ((const DWORD *)in)[0] || ((const DWORD *)in)[1] > 1) e = ERROR_INVALID_FUNCTION;
         else if (((const DWORD *)in)[1] == 0) { NEED245(40) *(DWORD *)out = 40; *(DWORD *)(out + 4) = 40; }      /* no letter on the disk: no name, bus unknown */
         break;
-    case 0x002D0C14UL: { DVFACT f; int dn = d->kind == 1 ? d->unit - 0x80 : !cd && where245(d, &disk, &one) ? (int)disk : -1; if (dn >= 0 && dv9x_fact(dn, &f)) { NEED245(8) out[0] = 8; out[4] = (BYTE)f.removable; out[6] = 1; break; } }      /* (a disk on USB can be pulled out) */
+    case 0x002D0C14UL:
+        if (known) { NEED245(8) out[0] = 8; out[4] = (BYTE)f.removable; out[6] = 1; break; }      /* (a disk on USB can be pulled out) */
         NEED245(8) out[0] = 8; out[4] = (BYTE)(d->kind == 2 && (d->unit < 2 || cd)); break;    /* IOCTL_STORAGE_GET_HOTPLUG_INFO */
     case 0x00090018UL:                                                            /* FSCTL_LOCK_VOLUME */
         for (i = 0; i < MAX245; i++) if (g_dk[i].h && g_dk[i].locked && g_dk[i].kind == d->kind && g_dk[i].unit == d->unit) e = ERROR_ACCESS_DENIED;
