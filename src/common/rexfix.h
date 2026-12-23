@@ -205,4 +205,23 @@ static int rexfix_devlists(const char *fn)
     for (i = 0; i < (int)(sizeof nd / sizeof nd[0]); i++) if (!rexl_ncmp(fn, nd[i])) return 1;
     return 0;
 }
+/* CRYPT32.DLL and WINTRUST.DLL from before Internet Explorer 5 (Windows 98, NT 4.0) have no CryptQueryObject and no
+ * CertGetNameString.  Those are REXSHIM's then, with messages and stores of REXSHIM's own, which the system's other
+ * functions do not know (Rufus on 98: "not produced by its official developer").  So all of them are REXSHIM's there. */
+static int rexfix_oldcrypt(const char *fn)
+{
+    static int old = -1; static HMODULE c32, wtr; DWORD v = GetVersion();
+    if (fn[0] != 'C' && fn[0] != 'W' && fn[0] != 'P') return 0;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) != 4) return 0;
+    if (old < 0) {
+        char d[MAX_PATH + 16]; DWORD e = GetLastError(); UINT n = GetSystemDirectoryA(d, MAX_PATH);
+        old = 0;
+        if (n && n < MAX_PATH) {
+            lstrcpyA(d + n, "\\CRYPT32.DLL"); c32 = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL;
+            if (c32 && !GetProcAddress(c32, "CryptQueryObject")) { old = 1; lstrcpyA(d + n, "\\WINTRUST.DLL"); wtr = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL; }
+        }
+        SetLastError(e);
+    }
+    return old && (GetProcAddress(c32, fn) || (wtr && GetProcAddress(wtr, fn)));
+}
 #endif

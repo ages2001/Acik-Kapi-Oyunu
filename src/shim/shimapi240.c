@@ -17,7 +17,15 @@
  *             DeleteCriticalSection    lets one that was never used alone
  *             TryEnterCriticalSection  real there (95 has none, 98 / ME a
  *                                      stub): on the lock of the section
+ *             InitializeCriticalSectionAndSpinCount  98 and ME have it, and it
+ *                                      returns what is left in EAX (read from
+ *                                      98's KERNEL32: "call InitializeCritical-
+ *                                      Section / ret 8"): today's C runtime took
+ *                                      0 for a failure and ended the program
  *   (LeaveCriticalSection of 9x ignores what is not initialised.)
+ *
+ * On 98 the mark is the first byte only and the lock is behind the second
+ * word, not the fourth: where it is, is looked for.
  *
  * On Windows NT all of them are the system's own, but for DeleteCriticalSection
  * on NT 3.x (below).
@@ -34,7 +42,11 @@
  * bff7436d: leave): free = 1, taken = 0, less = threads waiting; the owner is
  * its thread's block, a fixed distance from its TIB */
 typedef struct { DWORD type; LONG depth; BYTE *owner; DWORD r; LONG lock; } LOCK9;
-#define LOCK_OF(c) (*(LOCK9 *volatile *)((BYTE *)(c) + 12))
+static int g_at = 12;                    /* where a section has the address of its lock: 12 on 95, 4 on 98 */
+#define LOCK_OF(c) (*(LOCK9 *volatile *)((BYTE *)(c) + g_at))
+/* as NT's initialiser macro leaves it.  (Never true of one that is initialised: that has the lock's address in it.) */
+#define RAW240(c) ((c)->LockCount == -1 && !(c)->RecursionCount && !(c)->OwningThread && !(c)->LockSemaphore)
+#define MADE240(c) (*(BYTE volatile *)(c) == (BYTE)g_tag && !RAW240(c))
 
 static int g_9x = -1;                    /* 1: Windows 9x, sections as described */
 static DWORD g_tag;                      /* what an initialised one begins with  */
@@ -57,6 +69,7 @@ static int setup240(void)
     ZeroMemory(&t, sizeof t);
     InitializeCriticalSection(&t);
     g_tag = *(DWORD *)&t; x = LOCK_OF(&t);
+    if (!x) { g_at = 4; x = LOCK_OF(&t); if (!x) g_at = 12; }
     if (g_tag && g_tag < 0x100 && x && !IsBadReadPtr(x, sizeof *x)) {
         LONG free0 = x->lock, d0 = x->depth, l1, d1, l2, d2; BYTE *o1;
         EnterCriticalSection(&t); l1 = x->lock; d1 = x->depth; o1 = x->owner;
@@ -74,13 +87,12 @@ static void init240(LPCRITICAL_SECTION c)
 {
     static LONG spin;
     while (InterlockedExchange(&spin, 1)) Sleep(0);
-    if (*(DWORD volatile *)c != g_tag && c->LockCount == -1 && !c->RecursionCount && !c->OwningThread && !c->LockSemaphore)
-        InitializeCriticalSection(c);                          /* (writes the first word last) */
+    if (RAW240(c)) InitializeCriticalSection(c);                          /* (writes the first word last) */
     InterlockedExchange(&spin, 0);
 }
 REXAPI VOID WINAPI rex_EnterCriticalSection(LPCRITICAL_SECTION c)
 {
-    if ((g_9x < 0 ? setup240() : g_9x) && *(DWORD volatile *)c != g_tag) init240(c);
+    if ((g_9x < 0 ? setup240() : g_9x) && RAW240(c)) init240(c);
     EnterCriticalSection(c);
 }
 /* Windows NT 3.x: deleting a section that was never initialised, or a second
@@ -95,7 +107,7 @@ REXAPI VOID WINAPI rex_DeleteCriticalSection(LPCRITICAL_SECTION c)
         ZeroMemory(c, sizeof *c);
         return;
     }
-    if ((g_9x < 0 ? setup240() : g_9x) && *(DWORD volatile *)c != g_tag) return;
+    if ((g_9x < 0 ? setup240() : g_9x) && !MADE240(c)) return;
     DeleteCriticalSection(c);
 }
 /* TryEnterCriticalSection of shimapi.c comes here first: 1 / 0 = its answer, -1 = not Windows 9x */
@@ -103,8 +115,8 @@ int try240(LPCRITICAL_SECTION c)
 {
     LOCK9 *x; BYTE *me;
     if (!(g_9x < 0 ? setup240() : g_9x)) return -1;
-    if (*(DWORD volatile *)c != g_tag) init240(c);
-    if (!g_try || *(DWORD volatile *)c != g_tag) { EnterCriticalSection(c); return 1; }      /* (a lock of another kind: wait for it) */
+    if (RAW240(c)) init240(c);
+    if (!g_try || !MADE240(c)) { EnterCriticalSection(c); return 1; }      /* (a lock of another kind: wait for it) */
     x = LOCK_OF(c); me = tib240() + g_tdb;
     if (x->owner == me) { EnterCriticalSection(c); return 1; }
     if (rexl_cas(&x->lock, 0, 1) != 1) return 0;
@@ -115,5 +127,6 @@ int try240(LPCRITICAL_SECTION c)
 int rexsh_cs9x_override(const char *name)
 {
     if (!(GetVersion() & 0x80000000UL)) return nt3x240() && !rexl_ncmp(name, "DeleteCriticalSection");
-    return !rexl_ncmp(name, "EnterCriticalSection") || !rexl_ncmp(name, "DeleteCriticalSection") || !rexl_ncmp(name, "TryEnterCriticalSection");
+    return !rexl_ncmp(name, "EnterCriticalSection") || !rexl_ncmp(name, "DeleteCriticalSection") || !rexl_ncmp(name, "TryEnterCriticalSection") ||
+           !rexl_ncmp(name, "InitializeCriticalSectionAndSpinCount");
 }

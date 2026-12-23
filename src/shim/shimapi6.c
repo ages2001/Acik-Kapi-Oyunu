@@ -62,7 +62,7 @@ REXAPI BOOL WINAPI rex_InitializeCriticalSectionEx(CRITICAL_SECTION *cs, DWORD s
     typedef BOOL (WINAPI *P)(CRITICAL_SECTION *, DWORD);
     P f = (P)proc6("KERNEL32.DLL", "InitializeCriticalSectionAndSpinCount");
     (void)flags;
-    if (f) return f(cs, spin);
+    if (f && !(GetVersion() & 0x80000000UL)) return f(cs, spin);        /* (98 and ME have it, with a result that says nothing: shimapi240.c) */
     InitializeCriticalSection(cs);
     return TRUE;
 }

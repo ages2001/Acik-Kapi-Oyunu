@@ -170,4 +170,5 @@ IFS327(CM_Get_Device_Interface_ListW, (const GUID *g, LPCWSTR dev, PWCHAR b, ULO
 IFS327(CM_Get_Device_Interface_List_ExA, (const GUID *g, LPCSTR dev, PCHAR b, ULONG n, ULONG fl, HANDLE m), (g, dev, b, n, fl, m))
 IFS327(CM_Get_Device_Interface_List_ExW, (const GUID *g, LPCWSTR dev, PWCHAR b, ULONG n, ULONG fl, HANDLE m), (g, dev, b, n, fl, m))
 
-int rexsh_devlists_override(const char *name) { return rexfix_devlists(name); }
+int rexsh_oldcrypt(const char *fn);                        /* shimlook.c */
+int rexsh_devlists_override(const char *name) { return rexfix_devlists(name) || rexsh_oldcrypt(name); }
