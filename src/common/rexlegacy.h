@@ -184,6 +184,18 @@ static int rexl_stub9x(const void *p)
     return (c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) || rexl_say120(p);
 }
 
+/* The same question with the name.  SHELL32 of Windows 98 has a third form for Unicode functions, "xor eax,eax / ret n"
+ * (SHGetFileInfoW, ShellExecuteExW, SHFileOperationW, SHBrowseForFolderW, FindExecutableW ...: 7-Zip's list had no icons).
+ * A function that ends in W and does only that is none; another one may well have nothing to do but return 0. */
+static int rexl_stub9xn(const char *fn, const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p; int n;
+    if (!p || !(GetVersion() & 0x80000000UL)) return 0;
+    if (rexl_stub9x(p)) return 1;
+    for (n = 0; fn[n]; n++) ;
+    return n > 1 && fn[n - 1] == 'W' && c[0] == 0x33 && c[1] == 0xC0 && (c[2] == 0xC2 || c[2] == 0xC3);
+}
+
 /* an export of Windows 9x's NTDLL that is nothing but a "ret" (RtlAllocateHeap ...; shimapi248.c): not the function */
 static int rexl_empty9x(const char *fn, const void *p)
 {

@@ -284,7 +284,7 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     if (!L) return 0;
     if (rexl_empty9x(fn, p)) return 1;
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
-    return rexl_stub9x(p);
+    return rexl_stub9xn(fn, p);
 }
 /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as
  * stubs ("push 3 / push 78h / call [SetLastErrorEx]" and a failure value):

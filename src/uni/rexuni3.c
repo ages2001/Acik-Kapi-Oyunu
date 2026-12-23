@@ -586,10 +586,12 @@ typedef struct { HICON hIcon; int iIcon; DWORD dwAttributes; WCHAR szDisplayName
 U DWORD_PTR WINAPI rexu_SHGetFileInfoW(LPCWSTR p, DWORD attr, void *psfi, UINT cb, UINT fl)
 {
     typedef DWORD_PTR (WINAPI *P)(LPCSTR, DWORD, REX_SFIA *, UINT, UINT);
-    P f = (P)up("SHELL32.DLL", "SHGetFileInfoA");
+    HMODULE shim = GetModuleHandleA("REXSHIM.DLL");                /* its answer has an image list the program's common controls can read (shimapi241.c) */
+    P f = shim ? (P)GetProcAddress(shim, "SHGetFileInfoA") : NULL;
     char a[MAX_PATH * 2]; REX_SFIA sa; DWORD_PTR r;
     LPCSTR pa = (fl & 0x8 /* SHGFI_PIDL */) ? (LPCSTR)p : wa(p, a, sizeof a);
     (void)cb;
+    if (!f) f = (P)up("SHELL32.DLL", "SHGetFileInfoA");
     if (!f) return 0;
     memset(&sa, 0, sizeof sa);
     r = f(pa, attr, psfi ? &sa : NULL, psfi ? sizeof sa : 0, fl);
