@@ -255,9 +255,9 @@ int rexsh_dlglook_override(const char *name)                /* (rexh_dlglook in 
  * clicked).  A program with the manifest for version 6 gets its toolbar with
  * CCS_NORESIZE where the system's control is the older one (REXCORE,
  * CreateWindowEx). */
-int rexsh_cc5(void);                                            /* shimapi11.c */
 int rexsh_cc6(void);                                            /* shimapi74.c */
 REXAPI DWORD WINAPI rex_RexBarStyle(DWORD st)
 {
-    return (st & 0x0C) == 0x08 && !GetModuleHandleA("RXCOMCTL.DLL") && rexsh_cc5() && rexsh_cc6() ? st | 0x04 : st;
+    DWORD v = GetVersion();          /* (XP's version 6.0 does it as well: Rufus' START lay under the toolbar there too) */
+    return (st & 0x0C) == 0x08 && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) && !GetModuleHandleA("RXCOMCTL.DLL") && rexsh_cc6() ? st | 0x04 : st;
 }
