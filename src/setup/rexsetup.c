@@ -1616,9 +1616,11 @@ bind:
     {
         const char *assoc = rex_ini_get(pkg, "Package", "Associate", "");
         const char *unless = rex_ini_get(pkg, "Package", "AssocUnless", "");
-        char probe[MAX_PATH], *fp;
+        const char *more = rex_ini_get(pkg, "Package", shell == REX_SHELL_PROGMAN ? "AssocProgman" : "AssocAlways", "");      /* whatever AssocUnless says; Program Manager's systems have their own list (three letters in File Manager) */
+        char probe[MAX_PATH], *fp, all[256];
         /* AssocUnless=msiexec.exe: the files stay the system's where it has that program */
         if (*unless && SearchPathA(NULL, unless, NULL, MAX_PATH, probe, &fp)) assoc = "";
+        if (lstrlenA(assoc) + lstrlenA(more) < 250) { wsprintfA(all, "%s %s", assoc, more); assoc = *more ? all : assoc; }
         if (*assoc) {
             typedef void (WINAPI *PFN)(LONG, UINT, LPCVOID, LPCVOID);
             HMODULE sh;

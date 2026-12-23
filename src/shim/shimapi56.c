@@ -7,9 +7,9 @@
  * VS Code) and their helpers:
  *   GetPackageFamilyName / GetPackageFullName / GetCurrentPackageFullName /
  *   GetCurrentPackageFamilyName / GetCurrentPackageId /
- *   GetCurrentApplicationUserModelId: APPMODEL_ERROR_NO_PACKAGE, what
- *   Windows 8 and later answer for a program that is not a packaged app -
- *   which every program on these systems is not;
+ *   GetCurrentApplicationUserModelId: what the program's package says
+ *   (shimapi420.c), APPMODEL_ERROR_NO_PACKAGE for a program without one,
+ *   as on Windows 8 and later;
  *   CreateAppContainerProfile / DeriveAppContainerSidFromAppContainerName /
  *   DeleteAppContainerProfile / GetAppContainerFolderPath: there are no app
  *   containers before Windows 8: HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
@@ -37,6 +37,8 @@ static FARPROC host56(const char *dll, const char *fn)
     return f;
 }
 #define NOPKG56 15700L                                 /* APPMODEL_ERROR_NO_PACKAGE */
+LONG rexsh_pkg_text(int what, UINT32 *len, PWSTR out); LONG rexsh_pkg_id(UINT32 *len, BYTE *buf);          /* shimapi420.c: this program's package */
+static int me56(HANDLE p) { return p == GetCurrentProcess(); }
 
 REXAPI LONG WINAPI rex_GetPackageFamilyName(HANDLE proc, UINT32 *len, PWSTR name)
 {
@@ -44,6 +46,7 @@ REXAPI LONG WINAPI rex_GetPackageFamilyName(HANDLE proc, UINT32 *len, PWSTR name
     P h = (P)host56("KERNEL32.DLL", "GetPackageFamilyName");
     if (h) return h(proc, len, name);
     if (!len) return ERROR_INVALID_PARAMETER;
+    if (me56(proc)) return rexsh_pkg_text(1, len, name);
     *len = 0;
     return NOPKG56;
 }
@@ -53,6 +56,7 @@ REXAPI LONG WINAPI rex_GetPackageFullName(HANDLE proc, UINT32 *len, PWSTR name)
     P h = (P)host56("KERNEL32.DLL", "GetPackageFullName");
     if (h) return h(proc, len, name);
     if (!len) return ERROR_INVALID_PARAMETER;
+    if (me56(proc)) return rexsh_pkg_text(0, len, name);
     *len = 0;
     return NOPKG56;
 }
@@ -62,8 +66,7 @@ REXAPI LONG WINAPI rex_GetCurrentPackageFullName(UINT32 *len, PWSTR name)
     P h = (P)host56("KERNEL32.DLL", "GetCurrentPackageFullName");
     if (h) return h(len, name);
     if (!len) return ERROR_INVALID_PARAMETER;
-    *len = 0;
-    return NOPKG56;
+    return rexsh_pkg_text(0, len, name);
 }
 REXAPI LONG WINAPI rex_GetCurrentPackageFamilyName(UINT32 *len, PWSTR name)
 {
@@ -71,8 +74,7 @@ REXAPI LONG WINAPI rex_GetCurrentPackageFamilyName(UINT32 *len, PWSTR name)
     P h = (P)host56("KERNEL32.DLL", "GetCurrentPackageFamilyName");
     if (h) return h(len, name);
     if (!len) return ERROR_INVALID_PARAMETER;
-    *len = 0;
-    return NOPKG56;
+    return rexsh_pkg_text(1, len, name);
 }
 REXAPI LONG WINAPI rex_GetCurrentPackageId(UINT32 *len, BYTE *buf)
 {
@@ -80,8 +82,7 @@ REXAPI LONG WINAPI rex_GetCurrentPackageId(UINT32 *len, BYTE *buf)
     P h = (P)host56("KERNEL32.DLL", "GetCurrentPackageId");
     if (h) return h(len, buf);
     if (!len) return ERROR_INVALID_PARAMETER;
-    *len = 0;
-    return NOPKG56;
+    return rexsh_pkg_id(len, buf);
 }
 REXAPI LONG WINAPI rex_GetCurrentApplicationUserModelId(UINT32 *len, PWSTR id)
 {
@@ -89,8 +90,7 @@ REXAPI LONG WINAPI rex_GetCurrentApplicationUserModelId(UINT32 *len, PWSTR id)
     P h = (P)host56("KERNEL32.DLL", "GetCurrentApplicationUserModelId");
     if (h) return h(len, id);
     if (!len) return ERROR_INVALID_PARAMETER;
-    *len = 0;
-    return NOPKG56;
+    return rexsh_pkg_text(2, len, id);
 }
 
 #define NOAC56 ((HRESULT)0x80070032L)                  /* HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) */

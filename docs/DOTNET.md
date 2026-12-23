@@ -16,7 +16,7 @@ the installer's success) on a virtual machine, and test programs ran after it.
 | .NET Framework 2.0 SP1 | set-up with its windows; Windows Forms programs |
 | .NET Framework 3.5 SP1 (2.0 SP2, 3.0 SP2) | set-up with its windows; Windows Forms, WPF (controls, text, graphics, pictures, 3D, XAML), the NGEN service |
 | .NET Framework 4.0, Client Profile | silent set-up; NGEN; WPF on CLR 4.0.30319 |
-| .NET Framework 4.0, whole, with its windows | see the end of this page |
+| .NET Framework 4.0, whole, with its windows | set-up to its page "Installation Is Complete"; NGEN; Windows Forms and WPF programs |
 | .NET Framework 4.5 - 4.8 | not tried yet |
 
 **Not tried yet on any other system.**  The parts are the same for all of

@@ -223,6 +223,9 @@ static DWORD qs217(DWORD q)                               /* the kinds of messag
     if ((q & 0x100 /* QS_ALLPOSTMESSAGE */) && !(known & 0x100)) q |= QS_POSTMESSAGE;
     return q & known;
 }
+/* the same for the question what is waiting: Windows NT 3.1 answers 0 when it is asked for one kind it does not know.
+ * GTK 3 asks for 4FFh (raw input, XP) before it takes any message: its windows never saw a key or a click. */
+REXAPI DWORD WINAPI rex_GetQueueStatus(UINT q) { return GetQueueStatus((UINT)qs217(q)); }
 void rexsh_drawn(void);                                  /* shimapi202.c */
 REXAPI DWORD WINAPI rex_MsgWaitForMultipleObjectsEx(DWORD n, const HANDLE *h, DWORD ms, DWORD wake, DWORD fl)
 {

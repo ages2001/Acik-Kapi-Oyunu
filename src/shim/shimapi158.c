@@ -226,12 +226,19 @@ static int toolwidth158(HWND h, int cx)                    /* TOOLBAR_AutoSize w
     if (!GetWindowRect(h, &r) || !GetClientRect(GetParent(h), &p) || cx < p.right) return cx;
     return (int)(r.right - r.left);
 }
-REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
+static BOOL swp158(HWND h, HWND a, int x, int y, int cx, int cy, UINT f, void *from)
 {
-    if (f == (SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE) && !a && rexsh_ros_caller(((void *const *)&h)[-1])) cx = toolwidth158(h, cx);
+    if (f == (SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE) && !a && rexsh_ros_caller(from)) cx = toolwidth158(h, cx);
     if (!(f & LATER158) || !(f & refused158())) return SetWindowPos(h, a, x, y, cx, cy, f);
     if ((f & refused158() & ASYNC158) && IsWindow(h) && GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId() && later158(h, a, x, y, cx, cy, f)) return TRUE;
     return pos158(h, a, x, y, cx, cy, f);
+}
+void rexsh_front_new(HWND h);                                                   /* shimapi345.c */
+REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
+{
+    BOOL r = swp158(h, a, x, y, cx, cy, f, ((void *const *)&h)[-1]);
+    if (r && (f & (SWP_SHOWWINDOW | SWP_NOACTIVATE)) == SWP_SHOWWINDOW) { DWORD e = GetLastError(); rexsh_front_new(h); SetLastError(e); }
+    return r;
 }
 /* (SWP_NOSENDCHANGING is left out here: the window hears of the move before,
  * as on every NT 3.1, when EndDeferWindowPos makes it) */

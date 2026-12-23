@@ -437,8 +437,9 @@ static void shade(RXDEV *d, TNL *t, RXV *V, float *psz, UINT first, UINT nv, flo
         n = nv - i < 64 ? nv - i : 64;
         for (k = 0; k < t->nin; k++) for (j = 0; j < (int)n; j++) { get(t->in[k].e.p + t->in[k].e.st * (first + i + j), t->in[k].e.ty, v); for (c = 0; c < 4; c++) t->in[k].to[c * 64 + j] = v[c]; }
         for (j = 0; j < (int)n; j++) psz[i + j] = size;
-        rx_sm_vrun(((RXSH *)d->s.vs)->sm, V + i, psz + i, (int)n, !d->r.sm);
+        rx_sm_vrun(((RXSH *)d->s.vs)->sm, V + i, psz + i, (int)n, !d->r.sm && !d->r.easy);
     }
+    if (d->r.easy == 2 && !rx_sm_corners(V, nv)) { d->hard = 1; rx_prepare(d); d->hard = 0; d->dirty = 1; }           /* (dxsm.c: this call needs the shader itself) */
 }
 
 UINT rx_prim_verts(int prim, UINT n)
@@ -536,6 +537,11 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
 #define NEED(i) if (!done[i]) one(d, t, V, psz, done, (i), minv + basev, size, prim)
 #define LOOKS(i) if (done[i] == 1) looks(d, t, &V[i], done, (i), minv + basev)
 #define VX(k) (ix(idx, isz, (k)) - minv)
+    if (!t->sm && d->r.easy == 2) {              /* a pixel shader the texture stages do: all corners first, to see whether that is right (dxsm.c) */
+        for (i = 0; i < nv; i++) { NEED(i); LOOKS(i); }
+        if (!rx_sm_corners(V, nv)) { d->hard = 1; rx_prepare(d); d->hard = 0; d->dirty = 1; }
+        else if (d->r.solid) for (i = 0; i < nv; i++) rx_fix_attr(&d->r, &V[i]);
+    }
     for (i = 0; i < count; i++) {
         UINT a, b, c; const RXV *p, *q, *w;
         switch (prim) {
@@ -548,7 +554,7 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
             LOOKS(a); LOOKS(b);
             if (!((V[a].clip | V[b].clip) & 0xFFFF)) rx_line(&d->r, &V[a], &V[b]);
             else if (!t->rhw) {                  /* cut the line at each plane */
-                RXV s = V[a], f = V[b]; int k, out = 0; if (!(s.clip & 0xFFFF)) { vertex(d, t, (UINT)((long)(minv + a) + basev), &s, &size, 3); } if (!(f.clip & 0xFFFF)) vertex(d, t, (UINT)((long)(minv + b) + basev), &f, &size, 3);
+                RXV s = V[a], f = V[b]; int k, out = 0; if (!(s.clip & 0xFFFF)) { vertex(d, t, (UINT)((long)(minv + a) + basev), &s, &size, 3); if (!t->sm && d->r.easy == 2) rx_sm_corners(&s, 1); } if (!(f.clip & 0xFFFF)) { vertex(d, t, (UINT)((long)(minv + b) + basev), &f, &size, 3); if (!t->sm && d->r.easy == 2) rx_sm_corners(&f, 1); }
                 for (k = 0; k < 7 + t->nplane && !out; k++) { float da = pdist(t, k, &s), db = pdist(t, k, &f); RXV m; if (da < 0 && db < 0) out = 1; else if (da < 0) { lerpv(&m, &s, &f, da / (da - db)); s = m; } else if (db < 0) { lerpv(&m, &s, &f, da / (da - db)); f = m; } }
                 if (!out) { view(d, &s); view(d, &f); rx_line(&d->r, &s, &f); }
             }
@@ -573,6 +579,7 @@ HRESULT rx_draw(RXDEV *d, int prim, UINT count, const RXSRC *src, const void *id
             RXV s[3]; const RXV *o[3]; UINT v[3]; int k; float dummy; DWORD code = (p->clip | q->clip | w->clip) & 0xFFFF;
             o[0] = p; o[1] = q; o[2] = w; v[0] = a; v[1] = b; v[2] = c; LOOKS(a); LOOKS(b); LOOKS(c);
             for (k = 0; k < 3; k++) if (o[k]->clip & 0xFFFF && !t->rhw) s[k] = *o[k]; else vertex(d, t, (UINT)((long)(minv + v[k]) + basev), &s[k], &dummy, 3);
+            if (!t->sm && d->r.easy == 2) for (k = 0; k < 3; k++) if (!(o[k]->clip & 0xFFFF && !t->rhw)) rx_sm_corners(&s[k], 1);
             if (t->rhw) {                        /* far outside of the screen: back to clip space */
                 const D3DVIEWPORT9 *vp = &d->s.vp;
                 for (k = 0; k < 3; k++) { float W = s[k].q != 0 ? 1.0f / s[k].q : 1.0f, X = s[k].x, Y = s[k].y; if (!(X == X) || !(Y == Y)) break; s[k].x = ((X - vp->X) / (vp->Width * 0.5f) - 1) * W; s[k].y = (1 - (Y - vp->Y) / (vp->Height * 0.5f)) * W; s[k].z *= W; s[k].q = W; }

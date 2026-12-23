@@ -444,24 +444,28 @@ ENUM211(W, ENUM_SERVICE_STATUSW, WCHAR, lstrlenW)
 ENUM211(A, ENUM_SERVICE_STATUSA, char, lstrlenA)
 
 /* ======================================================================== */
-/*  Packages of the Windows store: none is installed, none is running       */
+/*  Packages of the Windows store: none is installed; the program's own is   */
+/*  the one its manifest tells of (shimapi420.c)                             */
 /* ======================================================================== */
+LONG rexsh_pkg_text(int what, UINT32 *len, PWSTR out); LONG rexsh_pkg_id(UINT32 *len, BYTE *buf); LONG rexsh_pkg_info(UINT32 fl, UINT32 *len, BYTE *buf, UINT32 *count);
+const void *rexsh_package(void);
 #define NOPACK211 15700                                                              /* APPMODEL_ERROR_NO_PACKAGE */
 #define PK211(name, args, call, r) REXAPI LONG WINAPI rex_##name args { typedef LONG (WINAPI *P) args; K211(P, #name); return f ? f call : (r); }
-PK211(GetCurrentPackageInfo, (UINT32 fl, UINT32 *n, BYTE *b, UINT32 *c), (fl, n, b, c), !n ? ERROR_INVALID_PARAMETER : NOPACK211)
-PK211(GetCurrentPackagePath, (UINT32 *n, PWSTR b), (n, b), !n ? ERROR_INVALID_PARAMETER : NOPACK211)
+PK211(GetCurrentPackageInfo, (UINT32 fl, UINT32 *n, BYTE *b, UINT32 *c), (fl, n, b, c), rexsh_pkg_info(fl, n, b, c))
+PK211(GetCurrentPackagePath, (UINT32 *n, PWSTR b), (n, b), rexsh_pkg_text(3, n, b))
 PK211(GetPackagePathByFullName, (PCWSTR name, UINT32 *n, PWSTR b), (name, n, b), !name || !n ? ERROR_INVALID_PARAMETER : ERROR_NOT_FOUND)
 PK211(GetStagedPackagePathByFullName, (PCWSTR name, UINT32 *n, PWSTR b), (name, n, b), !name || !n ? ERROR_INVALID_PARAMETER : ERROR_NOT_FOUND)
 PK211(OpenPackageInfoByFullName, (PCWSTR name, UINT32 z, PVOID *h), (name, z, h), !name || z || !h ? ERROR_INVALID_PARAMETER : (*h = NULL, ERROR_NOT_FOUND))
 PK211(ClosePackageInfo, (PVOID h), (h), ERROR_INVALID_HANDLE)
 PK211(GetPackageInfo, (PVOID h, UINT32 fl, UINT32 *n, BYTE *b, UINT32 *c), (h, fl, n, b, c), ERROR_INVALID_HANDLE)
-PK211(GetPackageId, (HANDLE p, UINT32 *n, BYTE *b), (p, n, b), !n ? ERROR_INVALID_PARAMETER : NOPACK211)
+PK211(GetPackageId, (HANDLE p, UINT32 *n, BYTE *b), (p, n, b), !n ? ERROR_INVALID_PARAMETER : p == GetCurrentProcess() ? rexsh_pkg_id(n, b) : NOPACK211)
 PK211(GetPackagePath, (PVOID id, UINT32 z, UINT32 *n, PWSTR b), (id, z, n, b), !id || z || !n ? ERROR_INVALID_PARAMETER : ERROR_NOT_FOUND)
 PK211(GetPackagesByPackageFamily, (PCWSTR fam, UINT32 *c, PWSTR *names, UINT32 *n, PWSTR b), (fam, c, names, n, b), !fam || !c || !n ? ERROR_INVALID_PARAMETER : (*c = 0, *n = 0, ERROR_SUCCESS))
 PK211(FindPackagesByPackageFamily, (PCWSTR fam, UINT32 fl, UINT32 *c, PWSTR *names, UINT32 *n, PWSTR b, UINT32 *props), (fam, fl, c, names, n, b, props), !fam || !c || !n ? ERROR_INVALID_PARAMETER : (*c = 0, *n = 0, ERROR_SUCCESS))
-PK211(GetApplicationUserModelId, (HANDLE p, UINT32 *n, PWSTR b), (p, n, b), !p || !n ? ERROR_INVALID_PARAMETER : 15703)      /* APPMODEL_ERROR_NO_APPLICATION */
+static LONG aumid211(UINT32 *n, PWSTR b) { LONG r = rexsh_pkg_text(2, n, b); return r == NOPACK211 ? 15703 : r; }
+PK211(GetApplicationUserModelId, (HANDLE p, UINT32 *n, PWSTR b), (p, n, b), !p || !n ? ERROR_INVALID_PARAMETER : p == GetCurrentProcess() ? aumid211(n, b) : 15703)      /* APPMODEL_ERROR_NO_APPLICATION */
 REXAPI HMODULE WINAPI rex_LoadPackagedLibrary(LPCWSTR name, DWORD z)
-{ typedef HMODULE (WINAPI *P)(LPCWSTR, DWORD); K211(P, "LoadPackagedLibrary"); if (f) return f(name, z); SetLastError(z ? ERROR_INVALID_PARAMETER : NOPACK211); return NULL; }
+{ typedef HMODULE (WINAPI *P)(LPCWSTR, DWORD); K211(P, "LoadPackagedLibrary"); if (f) return f(name, z); if (!z && name && rexsh_package()) return LoadLibraryW(name); SetLastError(z ? ERROR_INVALID_PARAMETER : NOPACK211); return NULL; }
 /* "Name_1.2.3.4_x86_res_publisherid": five parts, the last of 13 letters */
 static int parts211(PCWSTR s, int *at, int *len)
 {

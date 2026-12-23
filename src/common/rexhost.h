@@ -453,8 +453,8 @@ static int rexh_tok9x(const char *fn)
  * (shimapi240.c) */
 static int rexh_cs9x(const char *fn)
 {
-    /* NT 3.x: DeleteCriticalSection reads through the NULL of a section that was never initialised */
-    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) == 3 && !rexl_ncmp(fn, "DeleteCriticalSection");
+    /* NT: DeleteCriticalSection takes debugging data of a DLL's own for its own (3.x: and reads through the NULL of a section that was never initialised) */
+    if (!(GetVersion() & 0x80000000UL)) return LOBYTE(LOWORD(GetVersion())) < 6 && !rexl_ncmp(fn, "DeleteCriticalSection");
     return !rexl_ncmp(fn, "EnterCriticalSection") || !rexl_ncmp(fn, "DeleteCriticalSection") || !rexl_ncmp(fn, "TryEnterCriticalSection") || !rexl_ncmp(fn, "InitializeCriticalSectionAndSpinCount");
 }
 
