@@ -5488,6 +5488,8 @@ ShowWindow                               rex_ShowWindow
 # shimapi80.c: GetClassLong on Windows NT 3.x and 4.0
 GetClassLongW                            rex_GetClassLongW
 GetClassLongA                            rex_GetClassLongA
+# shimapi329.c: GetDlgItem: numbers of more than 16 bits (-1) on Windows 9x
+GetDlgItem                               rex_GetDlgItem
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

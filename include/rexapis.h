@@ -1132,6 +1132,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ShowWindow",
     /* batch 80: GetClassLong on Windows NT 3.x and 4.0 */
     "GetClassLongW", "GetClassLongA",
+    /* batch 329: GetDlgItem: numbers of more than 16 bits (-1) on Windows 9x */
+    "GetDlgItem",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -119,3 +119,4 @@ alptest
 rdwtest user32.lib gdi32.lib
 sh1test user32.lib
 rkdup
+dlgid user32.lib

@@ -71,6 +71,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CryptSignHashW", FX_AES }, { "CryptVerifySignatureA", FX_AES }, { "CryptVerifySignatureW", FX_AES },
     /* a watch on a key that is no thread's (REG_NOTIFY_THREAD_AGNOSTIC, shimapi196.c) */
     { "RegNotifyChangeKeyValue", FX_ALLNT | FX_9X },
+    /* a control's number has 16 bits on 9x: -1 (shimapi329.c) */
+    { "GetDlgItem", FX_9X },
     /* a buffer that is too small says so; long names on NT 3.1's FAT (shimapi227.c) */
     { "GetModuleFileNameA", FX_ALLNT | FX_9X }, { "GetModuleFileNameW", FX_ALLNT },
     /* no MWMO_INPUTAVAILABLE (shimapi217.c) */
