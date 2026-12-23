@@ -5584,6 +5584,17 @@ VDMEnumTaskWOWEx                         rex_VDMEnumTaskWOWEx
 VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
 RunFileDlg                               rex_RunFileDlg
 _chkstk                                  rex_ntchkstk
+# shimapi335.c: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL
+SHRegGetValueA                           rex_SHRegGetValueA
+SHRegGetValueW                           rex_SHRegGetValueW
+PrivCopyFileExW                          rex_PrivCopyFileExW
+SHTestTokenMembership                    rex_SHTestTokenMembership
+SHTestTokenPrivilegeW                    rex_SHTestTokenPrivilegeW
+SHGetUserDisplayName                     rex_SHGetUserDisplayName
+CachedGetUserFromSid                     rex_CachedGetUserFromSid
+CurrentDateTimeString                    rex_CurrentDateTimeString
+NtInitiatePowerAction                    rex_NtInitiatePowerAction
+NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9398,7 +9409,6 @@ SHSetTemporaryPropertyForItem                    rexb_SHSetTemporaryPropertyForI
 SHSetUnreadMailCountW                            rexb_SHSetUnreadMailCountW
 SHShowManageLibraryUI                            rexb_SHShowManageLibraryUI
 SHStartNetConnectionDialogW                      rexb_SHStartNetConnectionDialogW
-SHTestTokenMembership                            rexb_SHTestTokenMembership
 SHValidateUNC                                    rexb_SHValidateUNC
 Shell_GetImageLists                              rexb_Shell_GetImageLists
 SignalFileOpen                                   rexb_SignalFileOpen

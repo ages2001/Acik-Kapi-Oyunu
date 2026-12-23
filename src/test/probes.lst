@@ -148,3 +148,4 @@ qprptst
 lnktst
 modtst
 gwptst user32.lib
+cbotst user32.lib
