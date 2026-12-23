@@ -70,7 +70,8 @@ static void describe(int i, PIXELFORMATDESCRIPTOR *p)
     const PF *f = &g_pf[i - 1];
     memset(p, 0, sizeof *p);
     p->nSize = sizeof *p; p->nVersion = 1;
-    p->dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | (f->dbl ? PFD_DOUBLEBUFFER | 0x00000400UL /* PFD_SWAP_COPY */ : 0);
+    /* (a window without a back buffer takes GDI's drawing as well: Java 1.3 looks for such a format before its first window) */
+    p->dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | (f->dbl ? PFD_DOUBLEBUFFER | 0x00000400UL /* PFD_SWAP_COPY */ : PFD_SUPPORT_GDI);
     p->iPixelType = PFD_TYPE_RGBA; p->cColorBits = (BYTE)(24 + f->alpha);
     p->cRedBits = p->cGreenBits = p->cBlueBits = 8; p->cRedShift = 16; p->cGreenShift = 8; p->cBlueShift = 0;
     p->cAlphaBits = f->alpha; p->cAlphaShift = (BYTE)(f->alpha ? 24 : 0);

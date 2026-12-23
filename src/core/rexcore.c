@@ -3571,7 +3571,7 @@ static int ll_same(const char *a, const char *b)
     return *a == *b;
 }
 static void follow_pre_dll_a(LPCSTR name, DWORD flags);
-static int older_rex(const char *f);
+static int older_rex(const char *f); static int younger(const char *a, const char *b);
 static void alt_path(const char *dll);
 typedef struct { HMODULE h[32]; int n; } PRE;            /* DLLs loaded before the one that imports them */
 static void pre_deps(const char *file, PRE *p, int depth);
@@ -3603,7 +3603,7 @@ static HMODULE rt_dll(const char *base)
         for (i = 0; i < 6 && base[i] && base[i] != '.'; i++) al[n++] = (char)(base[i] >= 'a' && base[i] <= 'z' ? base[i] - 32 : base[i]);
         lstrcpyA(al + n, ".DLL");
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL && GetFileAttributesA(al) != 0xFFFFFFFFUL) lstrcpyA(own, al);
-        if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
+        if (GetFileAttributesA(own) == 0xFFFFFFFFUL || older_rex(own) || younger(src, own)) { DWORD c = run_ldr("/RT", file); rexc_trace("REXLDR /RT", base, c, 0); }
         if (GetFileAttributesA(own) == 0xFFFFFFFFUL) { if (GetFileAttributesA(al) == 0xFFFFFFFFUL) return NULL; lstrcpyA(own, al); }
     }
     { char tb[MAX_PATH]; if (loaded_twin(own, tb)) lstrcpyA(own, tb); }
@@ -3797,6 +3797,16 @@ static int older_rex(const char *f)
     if (h == INVALID_HANDLE_VALUE) return 0;
     FindClose(h);
     return CompareFileTime(&d.ftLastWriteTime, &t) < 0;
+}
+/* is A a younger file than B? (a runtime DLL of a later RetroExtender than the one prepared from it) */
+static int younger(const char *a, const char *b)
+{
+    WIN32_FIND_DATAA fa, fb; HANDLE h = FindFirstFileA(a, &fa);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h); h = FindFirstFileA(b, &fb);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) > 0;
 }
 static void follow_pre_dll_a(LPCSTR name, DWORD flags)
 {
@@ -4574,7 +4584,39 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
 }
 /* FreeLibrary of a shadow export image (ExportTables=1) frees the DLL it
  * stands for: NT 3.1's loader, given an address that is no module, faulted */
-BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = data_free(m) ? TRUE : FreeLibrary(shadow_real(m)); if (r) dlls_changed(); return r; }
+/* Windows NT 3.1: the start code of a DLL that goes now hears of it here, not in the system's FreeLibrary.  There it runs with
+ * the loader's lock, a kernel object that NT 3.1 also takes for every critical section that is made or deleted and for each
+ * question for a module or a function (later systems have locks of their own for these).  InstallShield's script engine lets go
+ * of ISRT.DLL, that one of a COM object of the window thread, and the window thread, with the call in hand, deleted a critical
+ * section: both waited for ever, and no set-up of InstallShield 6 came to its end.  If another thread has loaded the DLL again
+ * in the meantime, it is started again. */
+static void detach_first(HMODULE m)
+{
+#if !defined(_WIN64)
+    typedef BOOL (WINAPI *EP)(HINSTANCE, DWORD, LPVOID); BYTE *p, *head, *e; DWORD v = GetVersion(), n = 0; EP ep;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !m) return;
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (!p || !(p = *(BYTE **)(p + 0x0C))) return;
+    head = p + 0x0C;
+    for (e = *(BYTE **)head; e != head && n < 1024; e = *(BYTE **)e, n++) {
+        if (!e || IsBadReadPtr(e, 0x3C)) return;
+        if (*(HMODULE *)(e + 0x18) != m) continue;
+        ep = *(EP *)(e + 0x1C);
+        if (*(WORD *)(e + 0x38) != 1 || !ep || (*(DWORD *)(e + 0x34) & 0x7004) != 0x4004) return;      /* others use it, or it is coming or going */
+        *(EP *)(e + 0x1C) = NULL;
+        ep((HINSTANCE)m, DLL_PROCESS_DETACH, NULL);
+        if (*(WORD *)(e + 0x38) > 1) { ep((HINSTANCE)m, DLL_PROCESS_ATTACH, NULL); *(EP *)(e + 0x1C) = ep; }
+        return;
+    }
+#else
+    (void)m;
+#endif
+}
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = TRUE; if (!data_free(m)) { m = shadow_real(m); detach_first(m); r = FreeLibrary(m); } if (r) dlls_changed(); return r; }
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
