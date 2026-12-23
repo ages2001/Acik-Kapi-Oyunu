@@ -1303,6 +1303,7 @@ REXAPI HGDIOBJ WINAPI rex_SelectObject(HDC dc, HGDIOBJ o)
     return rexsh_dcobj_post(dc, prev);
 }
 void rexsh_font_gone(HGDIOBJ o);                         /* shimapi18.c */
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static int asked17(HGDIOBJ b, COLORREF *c, int drop);
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
@@ -1310,6 +1311,16 @@ REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
     BOOL ok; RX17_DIB *d;
     if (!r_DeleteObject) r_DeleteObject = (P)G17("DeleteObject");
     if (!r_DeleteObject) return FALSE;
+    {   /* REX_TRACE_FONT=1: who deletes a font (a program whose texts turn into the System font) */
+        static int tr = -1; char v[4]; if (tr < 0) tr = GetEnvironmentVariableA("REX_TRACE_FONT", v, sizeof v) > 0;
+        if (tr && GetObjectType(o) == OBJ_FONT) {
+            const void *ra = ((void *const *)&o)[-1]; MEMORY_BASIC_INFORMATION mb; char w[MAX_PATH + 60]; LOGFONTA l; w[0] = 0;
+            memset(&l, 0, sizeof l); GetObjectA(o, sizeof l, &l);
+            if (VirtualQuery(ra, &mb, sizeof mb) && mb.AllocationBase) GetModuleFileNameA((HMODULE)mb.AllocationBase, w, MAX_PATH);
+            wsprintfA(w + lstrlenA(w), " %s %ld weight %ld", l.lfFaceName, l.lfHeight, l.lfWeight);
+            rexsh_trace("font deleted by", w, (DWORD)(ULONG_PTR)o, (DWORD)(ULONG_PTR)ra);
+        }
+    }
     asked17(o, NULL, 1);
     if (o == (HGDIOBJ)g_brh) g_brh = NULL;               /* (solid17: its number may come back with another colour) */
     rexsh_font_gone(o);
