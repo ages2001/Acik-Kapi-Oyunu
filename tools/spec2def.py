@@ -6,7 +6,8 @@ by ages2001
 A Wine .spec file lists a DLL's exports: "@ stdcall Name(args) [implementation]", with an ordinal or "@", flags
 (-private, -noname, -arch=..., -ordinal) and stubs.  Written are the ones OBJ define, under their plain names (the
 objects spell a stdcall function _Name@bytes); forwards ("dll.function") are kept as forwards.  Functions the
-module takes from another one and gives on (-import) become forwards to the DLL named in SPEC_IMPORT.
+module takes from another one and gives on (-import) become forwards to the DLL named in SPEC_IMPORT; forwards to a
+DLL named in SPEC_LOCAL are this one's own (its objects are among OBJ).
 """
 import os
 import re
@@ -45,6 +46,8 @@ def main():
         extra = (" @%s" % ordn if ordn != "@" else "") + (" NONAME" if "-noname" in flags and ordn != "@" else "") + (" DATA" if kind == "extern" else "")
         if "-private" in flags:
             extra += " PRIVATE"
+        if "." in impl and impl.split(".")[0] in os.environ.get("SPEC_LOCAL", "").split():      # a DLL that is part of this one
+            impl = impl.split(".", 1)[1]
         if "." in impl:
             lines.append("  %s=%s%s" % (name, impl, extra)); continue
         if impl not in syms and "-import" in flags and os.environ.get("SPEC_IMPORT"):

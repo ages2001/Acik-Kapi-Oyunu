@@ -324,13 +324,15 @@ static LONG edge80(HWND h, int i, LONG *v)
 }
 REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o, e = edge80(h, i, &v); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1) | e; return e | back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
 REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o, e = edge80(h, i, &v); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0) | e; return e | back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
-REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
-REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
+#define GCL_BG80 (-10)                                       /* GCL_HBRBACKGROUND */
+static HBRUSH bgset80(HBRUSH b); HBRUSH rexsh_class_bg(HBRUSH b);
+REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongW(h, i, (LONG)(ULONG_PTR)bgset80((HBRUSH)(ULONG_PTR)v))); return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
+REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongA(h, i, (LONG)(ULONG_PTR)bgset80((HBRUSH)(ULONG_PTR)v))); return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
 /* GCL_WNDPROC is the program's own procedure, never the thunk: Excel 2007
  * knows the parts of its window by it (GetClassLongW == its procedure) and
  * gave none of them a place, 0 pixels wide each, when it read the thunk. */
-REXAPI DWORD WINAPI rex_GetClassLongW(HWND h, int i)          { return (DWORD)back80(i, (LONG)GetClassLongW(h, i)); }
-REXAPI DWORD WINAPI rex_GetClassLongA(HWND h, int i)          { return (DWORD)back80(i, (LONG)GetClassLongA(h, i)); }
+REXAPI DWORD WINAPI rex_GetClassLongW(HWND h, int i)          { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)GetClassLongW(h, i)); return (DWORD)back80(i, (LONG)GetClassLongW(h, i)); }
+REXAPI DWORD WINAPI rex_GetClassLongA(HWND h, int i)          { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)GetClassLongA(h, i)); return (DWORD)back80(i, (LONG)GetClassLongA(h, i)); }
 
 /* the procedure a thunk calls (anything else unchanged): GetClassInfo
  * answers the program's own procedure - Delphi's VCL compares it with its
@@ -379,19 +381,54 @@ REXAPI BOOL WINAPI rex_UnregisterClassA(LPCSTR cls, HINSTANCE hi)
     return UnregisterClassA(n, hi ? hi : GetModuleHandleA(NULL));
 }
 
+/* what GetClassInfo(Ex) says of a class: the program's own procedure and background number (WNDCLASSA and WNDCLASSW have the same layout) */
+void rexsh_class_told(void *wc, int uni)
+{
+    WNDCLASSW *c = (WNDCLASSW *)wc;
+    c->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)c->lpfnWndProc, uni); c->hbrBackground = rexsh_class_bg(c->hbrBackground);
+}
 REXAPI BOOL WINAPI rex_GetClassInfoW(HINSTANCE hi, LPCWSTR cls0, LPWNDCLASSW wc)
 {
     WCHAR b[256]; LPCWSTR cls = rexsh_class_name_w(cls0, b);
     BOOL r = GetClassInfoW(hi, cls, wc);
-    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 1); if (cls != cls0) wc->lpszClassName = cls0; }
+    if (r && wc) { rexsh_class_told(wc, 1); if (cls != cls0) wc->lpszClassName = cls0; }
     return r;
 }
 REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls0, LPWNDCLASSA wc)
 {
     char b[256]; LPCSTR cls = rexsh_class_name_a(cls0, b);
     BOOL r = GetClassInfoA(hi, cls, wc);
-    if (r && wc) { wc->lpfnWndProc = (WNDPROC)rexsh_class_proc((ULONG_PTR)wc->lpfnWndProc, 0); if (cls != cls0) wc->lpszClassName = cls0; }
+    if (r && wc) { rexsh_class_told(wc, 0); if (cls != cls0) wc->lpszClassName = cls0; }
     return r;
+}
+
+/* A class background given as a system colour the host does not have yet
+ * (COLOR_INFOBK + 1 of a tool tip and so on): RegisterClass fails there with
+ * "invalid handle" (measured on NT 3.1 with CLBTEST: 22 and up; Visual Studio
+ * 2008's tip window, and with it the editor's IntelliSense).  The class gets
+ * REXSHIM's brush of that colour; GetClassLong and GetClassInfo tell the
+ * number again.  31 = COLOR_MENUBAR + 1 is the last one of XP. */
+int rexsh_syscolors(void);                                   /* shimapi19.c */
+HBRUSH WINAPI rex_GetSysColorBrush(int i);                   /* shimapi11.c */
+static HBRUSH bgset80(HBRUSH b)
+{
+    ULONG_PTR k = (ULONG_PTR)b; HBRUSH n;
+    if (k < 22 || k > 31 || (int)k <= rexsh_syscolors()) return b;
+    n = rex_GetSysColorBrush((int)k - 1);
+    return n ? n : b;
+}
+HBRUSH rexsh_class_bg(HBRUSH b)
+{
+    int i;
+    if ((ULONG_PTR)b > 31) for (i = rexsh_syscolors(); i < 31; i++) if (rex_GetSysColorBrush(i) == b) return (HBRUSH)(ULONG_PTR)(i + 1);
+    return b;
+}
+int rexsh_classbg_override(const char *name)
+{
+    DWORD v = GetVersion();
+    if (rexl_ncmp(name, "RegisterClassA") && rexl_ncmp(name, "RegisterClassExA") &&
+        ((v & 0x80000000UL) || (rexl_ncmp(name, "RegisterClassW") && rexl_ncmp(name, "RegisterClassExW")))) return 0;
+    return rexsh_syscolors() < 31;
 }
 
 /* a window class as NT 4.0 and later read it: the program's module for a
@@ -399,7 +436,9 @@ REXAPI BOOL WINAPI rex_GetClassInfoA(HINSTANCE hi, LPCSTR cls0, LPWNDCLASSA wc)
  * have the same layout) */
 void rexsh_class_fix(WNDCLASSW *c)
 {
-    if (!c || !stack80()) return;
+    if (!c) return;
+    c->hbrBackground = bgset80(c->hbrBackground);
+    if (!stack80()) return;
     if (!c->hInstance && nt3x80()) c->hInstance = GetModuleHandleA(NULL);
     c->lpfnWndProc = (WNDPROC)rexsh_wndproc_thunk((ULONG_PTR)c->lpfnWndProc);
 }
@@ -644,10 +683,12 @@ REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
 
 int rexsh_wndproc_override(const char *name)
 {
+    if (rexsh_classbg_override(name)) return 1;
     if (!stack80()) return 0;
     if (!rexl_ncmp(name, "SetWindowLongW") || !rexl_ncmp(name, "SetWindowLongA") ||
            !rexl_ncmp(name, "GetWindowLongW") || !rexl_ncmp(name, "GetWindowLongA") ||
            !rexl_ncmp(name, "SetClassLongW") || !rexl_ncmp(name, "SetClassLongA") ||
+           !rexl_ncmp(name, "GetClassLongW") || !rexl_ncmp(name, "GetClassLongA") ||
            !rexl_ncmp(name, "RegisterClassW") || !rexl_ncmp(name, "RegisterClassA") ||
            !rexl_ncmp(name, "RegisterClassExW") || !rexl_ncmp(name, "RegisterClassExA") ||
            !rexl_ncmp(name, "GetClassInfoW") || !rexl_ncmp(name, "GetClassInfoA") ||
