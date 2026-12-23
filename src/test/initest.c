@@ -30,6 +30,9 @@ typedef DWORD (WINAPI *P_STRW)(LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, DWORD, LPCWSTR
 typedef DWORD (WINAPI *P_STRA)(LPCSTR, LPCSTR, LPCSTR, LPSTR, DWORD, LPCSTR);
 typedef DWORD (WINAPI *P_SECW)(LPCWSTR, LPWSTR, DWORD, LPCWSTR);
 typedef BOOL (WINAPI *P_WRW)(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR);
+typedef DWORD (WINAPI *P_SECA)(LPCSTR, LPSTR, DWORD, LPCSTR);
+typedef UINT (WINAPI *P_INTA)(LPCSTR, LPCSTR, INT, LPCSTR);
+typedef BOOL (WINAPI *P_WRA)(LPCSTR, LPCSTR, LPCSTR, LPCSTR);
 
 static const WCHAR BODY[] = L"[Settings]\r\nNumFields=3\r\nRect=1044\r\n[Field 1]\r\nType=bitmap\r\nText=\x011Fi\x015F.bmp\r\nLeft=0\r\n";
 
@@ -110,6 +113,24 @@ static void names(const char *path)
     SetLastError(0); ok = ra("Place", "Window", b, 5, path); fprintf(out, "  ... with a wrong sum = %d err=%lu\n", ok, GetLastError());
     SetLastError(0); ok = wa("Place", "Window", NULL, 0, path); { P_STRA ga = (P_STRA)fn("GetPrivateProfileStringA"); a[0] = 0; ga("Place", "Window", "gone", a, sizeof a, path); fprintf(out, "  WritePrivateProfileStructA(no data) = %d, the key is '%s'\n", ok, a); }
 }
+/* a file whose keys stand under "[]" (Mario Forever's options): the section's name is "" */
+static void noname(const char *dir)
+{
+    char p[MAX_PATH], t[128]; FILE *f; DWORD n; int i; UINT v; BOOL ok;
+    P_STRA ga = (P_STRA)fn("GetPrivateProfileStringA"); P_SECA gx = (P_SECA)fn("GetPrivateProfileSectionA");
+    P_INTA gi = (P_INTA)fn("GetPrivateProfileIntA"); P_WRA wr = (P_WRA)fn("WritePrivateProfileStringA");
+    static const char *body[3] = { "[]\r\nright=Right\r\nscroll=7\r\n[Next]\r\nright=no\r\n", "right=Right\r\nscroll=7\r\n[Next]\r\nright=no\r\n", "[Next]\r\nright=no\r\n" };
+    static const char *what[3] = { "keys under []", "keys before any section", "no such section" };
+    for (i = 0; i < 3; i++) {
+        sprintf(p, "%sINITE%d.INI", dir, i); f = fopen(p, "wb"); if (!f) return; fwrite(body[i], 1, strlen(body[i]), f); fclose(f);
+        fprintf(out, "%s: %s\n", what[i], p);
+        t[0] = 0; SetLastError(0); n = ga("", "right", "(absent)", t, sizeof t, p); fprintf(out, "  GetPrivateProfileStringA(\"\", right) = %lu '%s' err=%lu\n", n, t, GetLastError());
+        v = gi("", "scroll", -1, p); fprintf(out, "  GetPrivateProfileIntA(\"\", scroll) = %d\n", (int)v);
+        memset(t, 0, sizeof t); n = gx("", t, sizeof t, p); fprintf(out, "  GetPrivateProfileSectionA(\"\") = %lu, first '%s'\n", n, t);
+        ok = wr("", "left", "Left", p); t[0] = 0; n = ga("", "left", "(absent)", t, sizeof t, p); fprintf(out, "  WritePrivateProfileStringA(\"\", left) = %d, read back '%s'\n", ok, t);
+        t[0] = 0; f = fopen(p, "rb"); if (f) { n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); } for (n = 0; t[n]; n++) if (t[n] == 13 || t[n] == 10) t[n] = t[n] == 13 ? '|' : ' '; fprintf(out, "  the file now: %s\n", t);
+    }
+}
 int main(int argc, char **argv)
 {
     char dir[MAX_PATH], pu[MAX_PATH], pa[MAX_PATH], *p; FILE *f; char ab[256]; int i;
@@ -149,6 +170,7 @@ int main(int argc, char **argv)
     names(pu);
     one(pa, "ANSI");
     names(pa);
+    noname(dir);
     fprintf(out, "done\n");
     fclose(out);
     return 0;
