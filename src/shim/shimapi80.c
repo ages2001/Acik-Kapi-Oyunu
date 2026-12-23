@@ -186,6 +186,15 @@ static int groupbox80(WNDPROC p, HWND h)
     if (!sysa && GetClassInfoA(NULL, "BUTTON", &a)) sysa = a.lpfnWndProc;
     return p && (p == sysw || p == sysa);
 }
+/* A message with a DC the system's own procedure draws into: WM_ERASEBKGND of
+ * DefWindowProc fills a memory DC behind the back of REXSHIM's DIB sections
+ * (shimapi17.c), and what the section had been before came back with the
+ * next line drawn (black beside the tabs of Notepad++). */
+void *rexsh_dib_pre(HDC dc); void rexsh_dib_post(void *d);
+static void *dibmsg80(UINT m, WPARAM w)
+{
+    return w && (m == WM_ERASEBKGND || m == WM_PAINT || m == 0x0317 || m == 0x0318 || m == WM_ICONERASEBKGND) ? rexsh_dib_pre((HDC)w) : NULL;
+}
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8;
@@ -196,7 +205,7 @@ static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
         if (i < 8) { g_pdc80[i].tid = GetCurrentThreadId(); g_pdc80[i].dc = (HDC)w; g_pdc80[i].h = h; }
         LeaveCriticalSection(&g_cs80);
     }
-    r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
+    { void *d = dibmsg80(m, w); r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l); if (d) rexsh_dib_post(d); }
     if (i < 8) g_pdc80[i].h = NULL;
     if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && w && groupbox80(p, h)) { HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l); if (b) r = (LRESULT)b; }
     return r;
@@ -308,6 +317,7 @@ static LONG style80(HWND h, int i, LONG v, int wide)
 }
 ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
 static LONG back80(int i, LONG v) { return i == -4 || i == 4 || i == -24 ? (LONG)rexsh_wndproc_unthunk((ULONG_PTR)v) : v; }
+int rexsh_layer_proc(HWND h, int wide, int set, ULONG_PTR nw, ULONG_PTR *inner);     /* shimapi28.c */
 int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap); void rexsh_static_type(HWND h, DWORD to, const WCHAR *t);                      /* shimapi94.c */
 static LONG set80(HWND h, int i, LONG v, int wide) { if (styles80(h, i)) return style80(h, i, v, wide); return wide ? SetWindowLongW(h, i, v) : SetWindowLongA(h, i, v); }
 static LONG style_80(HWND h, LONG v, int wide)                  /* GWL_STYLE */
@@ -324,8 +334,8 @@ static LONG edge80(HWND h, int i, LONG *v)
     *v &= ~0x00020200L;
     return o;
 }
-REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { LONG o, e = edge80(h, i, &v); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1) | e; return e | back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
-REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { LONG o, e = edge80(h, i, &v); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0) | e; return e | back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
+REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { ULONG_PTR in; LONG o, e = edge80(h, i, &v); if (i == -4 && rexsh_layer_proc(h, 1, 1, (ULONG_PTR)fix80(h, i, v, 0), &in)) return (LONG)rexsh_wndproc_unthunk(in); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1) | e; return e | back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
+REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { ULONG_PTR in; LONG o, e = edge80(h, i, &v); if (i == -4 && rexsh_layer_proc(h, 0, 1, (ULONG_PTR)fix80(h, i, v, 0), &in)) return (LONG)rexsh_wndproc_unthunk(in); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0) | e; return e | back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
 #define GCL_BG80 (-10)                                       /* GCL_HBRBACKGROUND */
 static HBRUSH bgset80(HBRUSH b); HBRUSH rexsh_class_bg(HBRUSH b);
 REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongW(h, i, (LONG)(ULONG_PTR)bgset80((HBRUSH)(ULONG_PTR)v))); return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
@@ -689,7 +699,7 @@ REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (none) return 0;
     depth80++; if (on80 != 2) deftrace80(h, m, w, l);
     if ((st = owncap80(h, m)) != 0) SetWindowLongW(h, GWL_STYLE, st & ~WS_VISIBLE);
-    r = DefWindowProcW(h, m, w, l);
+    { void *d = dibmsg80(m, w); r = DefWindowProcW(h, m, w, l); if (d) rexsh_dib_post(d); }
     if (st) SetWindowLongW(h, GWL_STYLE, GetWindowLongW(h, GWL_STYLE) | WS_VISIBLE);
     depth80--;
     return r;
@@ -702,7 +712,7 @@ REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
     if ((fr = ownframe80(h, m, w, &none)) != NULL) { r = DefWindowProcA(h, m, (WPARAM)fr, l); DeleteObject(fr); return r; }
     if (none) return 0;
     if ((st = owncap80(h, m)) != 0) SetWindowLongA(h, GWL_STYLE, st & ~WS_VISIBLE);
-    r = DefWindowProcA(h, m, w, l);
+    { void *d = dibmsg80(m, w); r = DefWindowProcA(h, m, w, l); if (d) rexsh_dib_post(d); }
     if (st) SetWindowLongA(h, GWL_STYLE, GetWindowLongA(h, GWL_STYLE) | WS_VISIBLE);
     return r;
 }

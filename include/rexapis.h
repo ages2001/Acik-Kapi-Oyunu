@@ -1194,6 +1194,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetIntegratedDisplaySize",
     /* batch 424: shimapi424.c */
     "RoParseTypeName", "RoGetMetaDataFile", "RoResolveNamespace",
+    /* batch 347: image lists of the common controls 6 */
+    "ImageList_ReadEx", "ImageList_WriteEx", "HIMAGELIST_QueryInterface",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

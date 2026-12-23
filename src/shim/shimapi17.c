@@ -1367,6 +1367,7 @@ REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
     }
     return ok;
 }
+void rexsh_dc_gone(HDC dc);                                          /* shimapi81.c */
 REXAPI BOOL WINAPI rex_DeleteDC(HDC dc)
 {
     typedef BOOL (WINAPI *P)(HDC);
@@ -1382,6 +1383,7 @@ REXAPI BOOL WINAPI rex_DeleteDC(HDC dc)
     }
     InterlockedIncrement(&g_dcgen);
     ok = r(dc);
+    if (ok) rexsh_dc_gone(dc);
     if (d) { lock17(); lazy17(d); unlock17(); }
     return ok;
 }
@@ -2453,6 +2455,7 @@ REXAPI BOOL WINAPI rex_RestoreDC(HDC dc, int n)
  * value themselves (cmp eax,19h in 3.51, 1Ch in 2000); here it is translated
  * for every host, including the colours a host does not have. */
 HBRUSH WINAPI rex_GetSysColorBrush(int i);                           /* shimapi11.c */
+HBRUSH rexsh_dcbrush(HDC dc, HBRUSH b);                              /* shimapi81.c: DC_BRUSH in the DC's colour */
 REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
 {
     typedef int (WINAPI *P)(HDC, const RECT *, HBRUSH);
@@ -2463,14 +2466,21 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
     if ((ULONG_PTR)br >= 1 && (ULONG_PTR)br <= 31) {
         HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)br - 1);
         if (sb) br = sb;
-    }
+    } else br = rexsh_dcbrush(dc, br);
     { DWORD c; if (g_n && rc && by_dc(dc) && solid17(br, &c) && fill17(dc, rc->left, rc->top, rc->right - rc->left, rc->bottom - rc->top, c, 0)) return 1; }
     d = pre17(dc, NULL);
     r = ((P)f)(dc, rc, br);
     post17(d);
     return r;
 }
-W3("USER32.DLL", FrameRect)
+REXAPI A WINAPI rex_FrameRect(HDC dc, A a, A b)
+{
+    RX17_DIB *d; A r; REAL17(f, "USER32.DLL", "FrameRect") GTR("FrameRect", dc, NULL, 2, a);
+    if ((ULONG_PTR)b >= 1 && (ULONG_PTR)b <= 31) { HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)b - 1); if (sb) b = (A)sb; }
+    else b = (A)rexsh_dcbrush(dc, (HBRUSH)b);
+    d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); post17(d);
+    return r;
+}
 W2("USER32.DLL", InvertRect)
 W2("USER32.DLL", DrawFocusRect)
 /* DrawIcon: an icon with alpha is blended (shimapi146.c, shimapi12.c) */
