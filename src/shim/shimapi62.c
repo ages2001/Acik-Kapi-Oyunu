@@ -157,6 +157,43 @@ static void shut62(HANDLE proc, HANDLE h)                       /* close a handl
     if (DuplicateHandle(proc, h, GetCurrentProcess(), &x, 0, FALSE, DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE) && x) CloseHandle(x);
 }
 
+/* What a child knows by its number.  Its parameters carry the handle of the
+ * parent's current directory (the systems before Vista hand it down, marked
+ * with 3 in its low bits) and the standard handles.  Closed in the child, such
+ * a value is free again and goes to the next object: NTDLL's first section had
+ * its semaphore there, NTDLL took it for the directory, saw that it is none and
+ * closed it, and the next DLL sat where the semaphore had been - Chrome's child
+ * processes ended with an error the first time two threads had to wait
+ * (measured on NT 3.1, src/test/semtst.c).  So the parameters forget what is
+ * closed; without the handle NTDLL opens the directory by its name.
+ * all: nothing was handed down, but other handles come under their old values. */
+static void forget62(HANDLE proc, HS62 *shut, int all)
+{
+    typedef LONG (WINAPI *P)(HANDLE, int, PVOID, ULONG, PULONG); P q;
+#ifdef _WIN64
+    enum { PARM62 = 0x20, IN62 = 0x20, OUT62 = 0x28, ERR62 = 0x30, DIR62 = 0x48, LEN62 = 0x50 };
+#else
+    enum { PARM62 = 0x10, IN62 = 0x18, OUT62 = 0x1C, ERR62 = 0x20, DIR62 = 0x2C, LEN62 = 0x30 };
+#endif
+    static const BYTE at[4] = { DIR62, IN62, OUT62, ERR62 };
+    ULONG_PTR b[6], none = 0; BYTE *pp = NULL, v[LEN62]; SIZE_T n; ULONG got; DWORD i, k; HANDLE h;
+    if (!nt62() || !(shut->n || all)) return;
+    q = (P)rexl_proc("NTDLL.DLL", "NtQueryInformationProcess");
+    if (q && q(proc, 0 /* ProcessBasicInformation */, b, sizeof b, &got) >= 0 && b[1]
+        && ReadProcessMemory(proc, (BYTE *)b[1] + PARM62, &pp, sizeof pp, &n) && pp && ReadProcessMemory(proc, pp, v, sizeof v, &n)
+        && ((DWORD *)v)[1] >= LEN62 && ((DWORD *)v)[1] <= ((DWORD *)v)[0]) {              /* (the head: room, length) */
+        for (i = 0; i < 4; i++) {
+            h = *(HANDLE *)(v + at[i]);
+            if (!h || (i && ((ULONG_PTR)h & 3) == 3)) continue;                         /* a console's stays */
+            if (!i) h = (HANDLE)((ULONG_PTR)h & ~(ULONG_PTR)3);
+            if (!(in62(shut->h, shut->n, h) || (all && !i)) || WriteProcessMemory(proc, pp + at[i], &none, sizeof none, &n)) continue;
+            for (k = 0; k < shut->n; k++) if (shut->h[k] == h) shut->h[k] = NULL;       /* cannot be taken out: then it stays open */
+        }
+        return;
+    }
+    rexsh_trace("CreateProcess: the child's parameters cannot be read", NULL, (DWORD)(ULONG_PTR)pp, GetLastError());
+}
+
 /* ---- before and after CreateProcess --------------------------------------- */
 typedef struct { ULONG_PTR mask; WORD group, res[3]; } GA62;
 typedef struct {
@@ -257,7 +294,8 @@ REXAPI BOOL WINAPI rex_RexAttrAfter(void *state, BOOL ok, LPPROCESS_INFORMATION 
     if (ppid) *ppid = 0;
     if (!t) return ok;
     if (ok && pi && pi->hProcess) {
-        for (i = 0; i < t->shut.n; i++) shut62(pi->hProcess, t->shut.h[i]);
+        forget62(pi->hProcess, &t->shut, t->parent != NULL);
+        for (i = 0; i < t->shut.n; i++) if (t->shut.h[i]) shut62(pi->hProcess, t->shut.h[i]);
         if (t->parent) { give62(t, pi->hProcess); if (ppid) *ppid = t->ppid; }
         if (t->aff && !rex_SetThreadAffinityMask(pi->hThread, t->ga.mask)) { ok = FALSE; e = ERROR_INVALID_PARAMETER; }
         if (t->ideal) rex_SetThreadIdealProcessor(pi->hThread, t->ip[2]);
