@@ -4515,15 +4515,28 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
  * NT 3.5 on; Windows NT 3.1 and 95 write the thread id unconditionally. */
 typedef HANDLE (WINAPI *REX_CT)(LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, LPDWORD);
 typedef HANDLE (WINAPI *REX_CRT)(HANDLE, LPSECURITY_ATTRIBUTES, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, LPDWORD);
+/* STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) is Windows XP's: older kernels
+ * reject the unknown flag and take the size as what is to have memory at once.
+ * A stack no larger than what the program's header reserves for every thread
+ * anyway asks for nothing then - a megabyte for each thread was lost, and its
+ * guard page lay at the lower end (.NET 4) -; a larger one gets its size so. */
+static void stack_res(SIZE_T *st, DWORD *fl)
+{
+    BYTE *b; IMAGE_NT_HEADERS *nt;
+    if (!(*fl & 0x10000UL) || LOBYTE(LOWORD(GetVersion())) >= 5) return;
+    *fl &= ~0x10000UL;
+    b = (BYTE *)GetModuleHandleA(NULL); if (!b) return;
+    nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
+    if (*st <= nt->OptionalHeader.SizeOfStackReserve) *st = 0;
+    else if (!(GetVersion() & 0x80000000UL)) *st = ((*st + 0xFFFFFUL) & ~0xFFFFFUL) - 0x4000UL;     /* (what is reserved is rounded up to a megabyte; four pages less leave the guard page) */
+}
 HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
 {
     static REX_CT real = NULL;
     DWORD tid;
     if (!real) real = (REX_CT)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateThread");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-    /* STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) is XP+: older kernels
-     * reject the unknown flag; the size is then taken as the commit size */
-    if ((fl & 0x10000UL) && LOBYTE(LOWORD(GetVersion())) < 5) fl &= ~0x10000UL;
+    stack_res(&st, &fl);
     /* Windows 9x: enough of the stack from the start (rexpe_stack_commit); the size is what is committed there */
     if ((GetVersion() & 0x80000000UL) && st < 0x20000UL) st = 0x20000UL;
     return real(sa, st, fn, p, fl, id ? id : &tid);
@@ -4534,7 +4547,7 @@ HANDLE WINAPI rexc_CreateRemoteThread(HANDLE h, LPSECURITY_ATTRIBUTES sa, SIZE_T
     DWORD tid;
     if (!real) real = (REX_CRT)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateRemoteThread");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
-    if ((fl & 0x10000UL) && LOBYTE(LOWORD(GetVersion())) < 5) fl &= ~0x10000UL;
+    stack_res(&st, &fl);
     return real(h, sa, st, fn, p, fl, id ? id : &tid);
 }
 
