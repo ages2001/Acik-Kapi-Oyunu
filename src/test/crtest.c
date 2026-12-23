@@ -31,7 +31,12 @@ typedef BOOL (WINAPI *DUP)(ULONG_PTR, DWORD *, DWORD, ULONG_PTR *);
 typedef BOOL (WINAPI *RND)(ULONG_PTR, DWORD, BYTE *);
 
 /* The text goes to the disk at once (a crash must not take it along); a damaged process heap is named where it is first seen. */
-static void step(FILE *out, const char *what) { if (!HeapValidate(GetProcessHeap(), 0, NULL)) fprintf(out, "!!! the process heap is DAMAGED after: %s\n", what); fflush(out); }
+static void step(FILE *out, const char *what)
+{
+    typedef BOOL (WINAPI *HV)(HANDLE, DWORD, LPCVOID); HV hv = (HV)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "HeapValidate");      /* (NT 3.1 has none) */
+    if (hv && !hv(GetProcessHeap(), 0, NULL)) fprintf(out, "!!! the process heap is DAMAGED after: %s\n", what);
+    fflush(out);
+}
 
 static void hex(char *o, const BYTE *b, DWORD n) { DWORD i; for (i = 0; i < n; i++) wsprintfA(o + 2 * i, "%02x", b[i]); o[2 * n] = 0; }
 

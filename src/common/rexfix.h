@@ -54,7 +54,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* folders and files asked about natively: long names on NT 3.1's FAT, classes of later systems (shimapi220.c) */
     { "NtQueryDirectoryFile", FX_ALLNT }, { "NtQueryInformationFile", FX_ALLNT },
     /* access rights of Windows Vista (shimapi222.c) */
-    { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT }, { "DebugActiveProcess", FX_ALLNT },
+    { "OpenProcess", FX_ALLNT }, { "OpenThread", FX_ALLNT }, { "NtOpenProcess", FX_ALLNT }, { "NtOpenThread", FX_ALLNT }, { "DuplicateHandle", FX_ALLNT | FX_9X /* registry keys */ }, { "DebugActiveProcess", FX_ALLNT },
     { "NtDuplicateObject", FX_ALLNT },
     /* an access list of a section without a name is not kept to (shimapi96.c) */
     { "CreateFileMappingW", FX_ALLNT }, { "CreateFileMappingA", FX_ALLNT },
