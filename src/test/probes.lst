@@ -129,3 +129,4 @@ regtest user32.lib
 setdw advapi32.lib
 hogtest
 semtst
+addroot
