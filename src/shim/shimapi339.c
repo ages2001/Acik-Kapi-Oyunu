@@ -33,6 +33,7 @@ DWORD WINAPI rex_GetSysColor(int i);                             /* the colours 
 #ifndef CLR_NONE
 #define CLR_NONE 0xFFFFFFFFUL
 #endif
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static P_DI g_di339;
 
 #define BIG339 64
@@ -63,8 +64,8 @@ static int shape339(const ILDP339 *p, int w, int h, BYTE *bits, int row)
         }
         for (ok = k == 2, y = 0; ok && y < h; y++) for (x = 0; x < w; x++) {
             DWORD a = px[0][y * w + x] & 0xFFFFFF, c = px[1][y * w + x] & 0xFFFFFF;
-            if (a != c) { if (a == 0xFFFFFF && c == 0) continue; ok = 0; break; }                       /* soft */
-            if (!part339(a & 0xFF) || !part339((a >> 8) & 0xFF) || !part339(a >> 16)) { ok = 0; break; }
+            if (a != c) { if (a == 0xFFFFFF && c == 0) continue; ok = 0; rexsh_trace("a greyed picture has soft edges", "", a, c); break; }                       /* soft */
+            if (!part339(a & 0xFF) || !part339((a >> 8) & 0xFF) || !part339(a >> 16)) { ok = 0; rexsh_trace("a greyed picture has true colours", "", a, c); break; }
             if (a != 0xFFFFFF && a != 0xC0C0C0) bits[y * row + (x >> 3)] |= (BYTE)(0x80 >> (x & 7));
         }
     }

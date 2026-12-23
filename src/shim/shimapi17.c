@@ -1540,10 +1540,36 @@ static void stdtab17(RGBQUAD *c, int bpp)
     else if (bpp == 4) for (i = 0; i < 16; i++) q[i] = i < 7 ? v[i] : i == 7 ? 0x808080UL : i == 8 ? 0xC0C0C0UL : v[i + 4];
     else for (i = 0; i < 256; i++) q[i] = i < 10 ? v[i] : i >= 246 ? v[i - 236] : (DWORD)(i & 7) << 21 | (DWORD)(i >> 3 & 7) << 13 | (DWORD)(i >> 6) << 6;
 }
+/* The colour table alone (no bits, a depth of 1, 4 or 8): Windows 95 / 98 / ME refuse that (error 87, measured on 98), and leave
+ * the table as it was.  The image lists of COMCTL32 ask that way for the colours of a new list - every icon of Windows XP's
+ * Registry Editor was black.  One line is fetched with the table; a bitmap that belongs to no display has Windows NT's. */
+static int table9_17(HDC dc, HBITMAP bm, BITMAPINFO *bi)
+{
+    static const BYTE L[6] = { 0, 51, 102, 153, 204, 255 }; int bpp = bi->bmiHeader.biBitCount, i, k, n = 1 << bpp, r; DWORD *q = (DWORD *)((BYTE *)bi + bi->bmiHeader.biSize); BITMAP b; void *t;
+    static const DWORD V[20] = { 0, 0x800000UL, 0x008000UL, 0x808000UL, 0x000080UL, 0x800080UL, 0x008080UL, 0xC0C0C0UL, 0xC0DCC0UL, 0xA6CAF0UL,
+        0xFFFBF0UL, 0xA0A0A4UL, 0x808080UL, 0xFF0000UL, 0x00FF00UL, 0xFFFF00UL, 0x0000FFUL, 0xFF00FFUL, 0x00FFFFUL, 0xFFFFFFUL };
+    if (!GetObjectA(bm, sizeof b, &b)) return 0;
+    if ((t = HeapAlloc(GetProcessHeap(), 0, ((DWORD)(bi->bmiHeader.biWidth > 0 ? bi->bmiHeader.biWidth : 1) * bpp + 31) / 32 * 4 + 64)) != NULL) {
+        LONG w = bi->bmiHeader.biWidth, h = bi->bmiHeader.biHeight;
+        bi->bmiHeader.biHeight = b.bmHeight; r = r_GetDIBits(dc, bm, 0, 1, t, bi, DIB_RGB_COLORS); bi->bmiHeader.biWidth = w; bi->bmiHeader.biHeight = h;
+        HeapFree(GetProcessHeap(), 0, t);
+        if (r > 0) for (i = 0; i < n; i++) if (q[i] & 0xFFFFFFUL) return b.bmHeight;
+    }
+    if (bpp == 1) { q[0] = 0; q[1] = 0xFFFFFFUL; }
+    else if (bpp == 4) for (i = 0; i < 16; i++) q[i] = i < 7 ? V[i] : i == 7 ? 0x808080UL : i == 8 ? 0xC0C0C0UL : V[i + 4];
+    else {
+        for (i = 0; i < 10; i++) { q[i] = V[i]; q[246 + i] = V[10 + i]; }
+        for (k = 0; k < 216; k++) q[10 + k] = ((DWORD)L[k / 36] << 16) | ((DWORD)L[k / 6 % 6] << 8) | L[k % 6];
+        for (k = 0; k < 20; k++) q[226 + k] = (DWORD)(k * 12 + 8) * 0x010101UL;
+    }
+    return b.bmHeight;
+}
 REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use)
 {
     RX17_DIB *d = NULL; int r, H, td = 0, sel = 0; BF17 b;
     real17();
+    if (bi && !bits && r_GetDIBits && (GetVersion() & 0x80000000UL) && use == DIB_RGB_COLORS && bi->bmiHeader.biSize == sizeof(BITMAPINFOHEADER) &&
+        (bi->bmiHeader.biBitCount == 1 || bi->bmiHeader.biBitCount == 4 || bi->bmiHeader.biBitCount == 8)) return table9_17(dc, bm, bi);
     /* Windows 95 gives a top-down DIB of 8 bits and less the colour table of whatever call came before, and fits the pixels
      * to that; bottom-up ones are right (ALPTEST, measured on 95 RTM with the VGA driver).  The image lists of COMCTL32
      * read an icon's mask top-down: it came out inverted or empty, WinRAR's toolbar and file list had stripes for pictures.

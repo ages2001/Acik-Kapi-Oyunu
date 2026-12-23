@@ -1175,6 +1175,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
     /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
     "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
+    /* batch 380: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME */
+    "RtlLargeIntegerToChar", "RtlTimeToElapsedTimeFields", "NtShutdownSystem",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

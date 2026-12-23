@@ -5595,6 +5595,10 @@ CachedGetUserFromSid                     rex_CachedGetUserFromSid
 CurrentDateTimeString                    rex_CurrentDateTimeString
 NtInitiatePowerAction                    rex_NtInitiatePowerAction
 NhGetInterfaceNameFromDeviceGuid         rex_NhGetInterfaceNameFromDeviceGuid
+# shimapi380.c: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME
+RtlLargeIntegerToChar                    rex_RtlLargeIntegerToChar
+RtlTimeToElapsedTimeFields               rex_RtlTimeToElapsedTimeFields
+NtShutdownSystem                         rex_NtShutdownSystem
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
