@@ -319,6 +319,8 @@ static HRESULT box(int pt, const void *v, DWORD n, void *out)
     return wo_out(o, out);
 }
 HRESULT wrt_box(int pt, const void *v, void *out) { return box(pt, v, 0, out); }
+int wrt_box_items(void *u, DWORD *n, const BYTE **items) { WO *o = wo_of(u); BOX *b; if (!o || o->fin != bfin || !((b = (BOX *)o->d)->pt & 1024)) return 0; *n = b->n; *items = b->v.a; return 1; }
+HRESULT wrt_box_array(int pt, const void *items, DWORD n, void *out) { return box(pt | 1024, items, n, out); }
 HRESULT wrt_box_s(HS s, void *out) { return box(PT_STRING, &s, 0, out); }
 static int number(const BOX *b, int pt, void *v)             /* one number as another: 1 done, 0 not a number, -1 too big */
 {

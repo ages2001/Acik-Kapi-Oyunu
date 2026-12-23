@@ -132,6 +132,12 @@ static void vals_out(BUF *b, WO *m)
             memset(q, 0, sizeof q); if (!wrt_unbox(u, t, q)) continue;
             bputs(b, ((HS *)k->b)[i]); bput(b, &t, 4); if (t == PT_STRING) { s = *(HS *)q; bputs(b, s); hs_del(s); } else bput(b, q, g_pz[t]);
             n++;
+        } else if (t >= 1024) {                              /* an array: the number of its items before them */
+            DWORD k2, cnt; const BYTE *it; int e = t & 1023;
+            if (e >= 20 || e == PT_OBJECT || !wrt_box_items(u, &cnt, &it)) { wrt_once("a setting of this kind is not kept:", "an array"); continue; }
+            bputs(b, ((HS *)k->b)[i]); bput(b, &t, 4); bput(b, &cnt, 4);
+            for (k2 = 0; k2 < cnt; k2++) if (e == PT_STRING) bputs(b, ((HS const *)it)[k2]); else bput(b, it + k2 * g_pz[e], g_pz[e]);
+            n++;
         } else wrt_once("a setting of this kind is not kept:", "");
     }
     *(DWORD *)(b->b + at) = n;
@@ -143,6 +149,10 @@ static void vals_in(BUF *b, WO *m)
         k = bgets(b); bget(b, &t, 4); u = NULL;
         if (t == 1000) { WO *c = wo_new("Windows.Storage.ApplicationDataCompositeValue"); if (!c) break; vals_in(b, c); wo_out(c, &u); }
         else if (t == PT_STRING) { s = bgets(b); wrt_box_s(s, &u); hs_del(s); }
+        else if (t >= 1024 && (t & 1023) < 20 && (g_pz[t & 1023] || (t & 1023) == PT_STRING)) {
+            DWORD cnt, j; int e = t & 1023; BYTE *it; bget(b, &cnt, 4); if (b->bad || cnt > b->n) { b->bad = 1; hs_del(k); break; }
+            if ((it = (BYTE *)wrt_alloc(cnt * (e == PT_STRING ? 4 : g_pz[e]) + 1)) != NULL) { for (j = 0; j < cnt; j++) if (e == PT_STRING) ((HS *)it)[j] = bgets(b); else bget(b, it + j * g_pz[e], g_pz[e]); if (!b->bad) wrt_box_array(e, it, cnt, &u); if (e == PT_STRING) for (j = 0; j < cnt; j++) hs_del(((HS *)it)[j]); wrt_free(it); }
+        }
         else if (t > 0 && t < 20 && g_pz[t]) { bget(b, q, g_pz[t]); wrt_box(t, q, &u); } else b->bad = 1;
         if (u) { wmap_put(m, &k, &u); RELEASE(u); }
         hs_del(k);

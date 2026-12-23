@@ -49,6 +49,7 @@ const MCL *wm_class(const char *name);
 const MIF *wm_gen(const char *def, const char *arg);         /* "Windows.Foundation.IAsyncOperation`1", "Windows.Storage.StorageFile": the generic one with that (first) type */
 const MIF *wm_gen2(const char *def, const char *a, const char *b);
 void wm_ifname(const MIF *i, char *b, int cb);               /* also for generic ones with types */
+void wm_rtname(const MIF *i, char *b, int cb);               /* as GetRuntimeClassName gives it */
 const char *wm_argname(const MIF *i, int k);                 /* the k-th type of a generic interface; "" when that is generic itself */
 
 typedef struct { BYTE code, size; WORD type; } WT;           /* a kind of value: the code of tools/mkwinrt.py, its bytes, its type */
@@ -148,6 +149,8 @@ enum { PT_EMPTY, PT_U1, PT_I2, PT_U2, PT_I4, PT_U4, PT_I8, PT_U8, PT_F4, PT_F8, 
 HRESULT wrt_box(int pt, const void *v, void *out);           /* an IInspectable with that value */
 HRESULT wrt_box_s(HS s, void *out);
 int   wrt_unbox(void *insp, int pt, void *v);                /* 1: it was one of that kind, or a number that can be made one; a string: a reference of its own */
+int   wrt_box_items(void *insp, DWORD *n, const BYTE **items);                     /* an array of our own: its items, 0: none */
+HRESULT wrt_box_array(int pt, const void *items, DWORD n, void *out);
 int   wrt_box_kind(void *insp);                              /* PropertyType; -1: not a value */
 WO   *wa_op(const char *result);                             /* an IAsyncOperation of that type (NULL: an IAsyncAction) that has not ended yet */
 void  wa_done(WO *op, HRESULT hr, const void *result);       /* ends it (the operation takes a reference of its own) */

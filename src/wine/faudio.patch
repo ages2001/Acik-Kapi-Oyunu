@@ -1,0 +1,37 @@
+FAudio of Wine 11.0 for RetroExtender: voices without a mastering voice are refused, not a crash
+by ages2001
+
+--- a/src/FAudio.c
++++ b/src/FAudio.c
+@@ -286,6 +286,15 @@
+ 	LOG_API_ENTER(audio)
+ 	LOG_FORMAT(audio, pSourceFormat)
+ 
++	/* RetroExtender: no mastering voice - there is no sound card, and the
++	 * program did not mind.  Windows refuses the call. */
++	if (audio->master == NULL)
++	{
++		*ppSourceVoice = NULL;
++		LOG_API_EXIT(audio)
++		return FAUDIO_E_INVALID_CALL;
++	}
++
+ 	*ppSourceVoice = (FAudioSourceVoice*) audio->pMalloc(sizeof(FAudioVoice));
+ 	FAudio_zero(*ppSourceVoice, sizeof(FAudioSourceVoice));
+ 	(*ppSourceVoice)->audio = audio;
+@@ -599,6 +608,15 @@
+ 
+ 	LOG_API_ENTER(audio)
+ 
++	/* RetroExtender: no mastering voice - there is no sound card, and the
++	 * program did not mind.  Windows refuses the call. */
++	if (audio->master == NULL)
++	{
++		*ppSubmixVoice = NULL;
++		LOG_API_EXIT(audio)
++		return FAUDIO_E_INVALID_CALL;
++	}
++
+ 	*ppSubmixVoice = (FAudioSubmixVoice*) audio->pMalloc(sizeof(FAudioVoice));
+ 	FAudio_zero(*ppSubmixVoice, sizeof(FAudioSubmixVoice));
+ 	(*ppSubmixVoice)->audio = audio;
