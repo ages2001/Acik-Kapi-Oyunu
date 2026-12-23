@@ -107,6 +107,8 @@ extern "C" {
 #endif
 FARPROC rexsh_gpn(HMODULE m, const char *fn);
 HMODULE rexsh_gmh(const char *dll);
+DWORD rexsh_gmfa(HMODULE m, LPSTR f, DWORD cb);           /* (the module's file name, without the loader's lock) */
+DWORD rexsh_gmfw(HMODULE m, LPWSTR f, DWORD cch);
 #ifdef __cplusplus
 }
 #endif
@@ -114,6 +116,10 @@ HMODULE rexsh_gmh(const char *dll);
 #define GetProcAddress(m, fn) rexsh_gpn((m), (fn))
 #endif
 #define GetModuleHandleA(n)   rexsh_gmh(n)
+#undef  GetModuleFileNameA
+#define GetModuleFileNameA(m, f, n) rexsh_gmfa((m), (f), (n))
+#undef  GetModuleFileNameW
+#define GetModuleFileNameW(m, f, n) rexsh_gmfw((m), (f), (n))
 #endif
 
 #endif /* REX_H */

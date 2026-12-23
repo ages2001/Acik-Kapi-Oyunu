@@ -5624,6 +5624,15 @@ GetIntegratedDisplaySize                 rex_GetIntegratedDisplaySize
 RoParseTypeName                          rex_RoParseTypeName
 RoGetMetaDataFile                        rex_RoGetMetaDataFile
 RoResolveNamespace                       rex_RoResolveNamespace
+# shimapi408.c: long names in VERSION.DLL's installer functions and for registry files (NT 3.1)
+VerInstallFileA                          rex_VerInstallFileA
+VerInstallFileW                          rex_VerInstallFileW
+VerFindFileA                             rex_VerFindFileA
+VerFindFileW                             rex_VerFindFileW
+RegLoadKeyA                              rex_RegLoadKeyA
+RegLoadKeyW                              rex_RegLoadKeyW
+RegSaveKeyA                              rex_RegSaveKeyA
+RegSaveKeyW                              rex_RegSaveKeyW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

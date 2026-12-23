@@ -223,11 +223,24 @@ static LRESULT CALLBACK sta94(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
  * CrystalDiskInfo and CrystalDiskMark are made as plain text and become
  * SS_OWNERDRAW when the program lays its window out; they were not there).
  * Before the style is set: the text, in t; -1: nothing to do here. */
+/* ... The line of a wizard page is often a black frame one unit high with a sunken edge (SS_BLACKFRAME | SS_SUNKEN): the edge
+ * is all there is to see of it, and that is an etched line.  NT 3.x knows no SS_SUNKEN and drew a thick black one (the
+ * pages of InstallShield 6 set the style when they come up). */
+static DWORD type94(HWND h, DWORD st)
+{
+    DWORD t = st & 0x1F; RECT r;
+    if ((st & 0x1000 /* SS_SUNKEN */) && t >= 4 && t <= 9 && GetWindowRect(h, &r)) {
+        if (r.bottom - r.top <= 2) return 0x10;
+        if (r.right - r.left <= 2) return 0x11;
+    }
+    return t;
+}
 static int own94(DWORD st) { st &= 0x1F; return st == 0x0D || (st >= 0x10 && st <= 0x12); }
 int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap)
 {
     char c[12]; DWORD_PTR ref; DWORD pid = 0;
     if (!nt3x94() || !h || GetClassNameA(h, c, sizeof c) != 6 || lstrcmpiA(c, "Static")) return -1;
+    to = type94(h, to);
     if (own94(to) == (rex_GetWindowSubclass(h, sta94, 96, &ref) != 0) && (!own94(to) || (to & 0x1F) == (DWORD)ref)) return -1;
     GetWindowThreadProcessId(h, &pid); if (pid != GetCurrentProcessId()) return -1;
     t[0] = 0; GetWindowTextW(h, t, cap); t[cap - 1] = 0;
@@ -235,6 +248,7 @@ int rexsh_static_pre(HWND h, DWORD to, WCHAR *t, int cap)
 }
 void rexsh_static_type(HWND h, DWORD to, const WCHAR *t)
 {
+    to = type94(h, to);
     if (own94(to)) rex_SetWindowSubclass(h, sta94, 96, (DWORD_PTR)(to & 0x1F)); else rex_RemoveWindowSubclass(h, sta94, 96);
     if ((to & 0x1F) != 3 && (to & 0x1F) != 0x0E) SetWindowTextW(h, t);         /* (an icon's or a bitmap's "text" names a resource) */
     InvalidateRect(h, NULL, TRUE);
@@ -286,7 +300,7 @@ REXAPI BOOL WINAPI rex_RexTabFix(HWND h)
     char c[32], pc[32]; HWND par;
     if (!nt3x94() || !h || !GetClassNameA(h, c, sizeof c)) return FALSE;
     if (!lstrcmpiA(c, "Static")) {
-        DWORD t = (DWORD)GetWindowLongA(h, GWL_STYLE) & 0x1F;
+        DWORD t = type94(h, (DWORD)GetWindowLongA(h, GWL_STYLE));
         if (t == 0x0D || t == 0x10 || t == 0x11 || t == 0x12) {
             /* NT 3.x stores the type in the low 4 bits only: keep it here */
             return rex_SetWindowSubclass(h, sta94, 96, (DWORD_PTR)t);

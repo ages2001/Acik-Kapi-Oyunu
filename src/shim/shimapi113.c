@@ -64,8 +64,18 @@ static FARPROC lz113(const char *n)
 LZ113(INT, -1, GetExpandedNameA, (LPSTR s, LPSTR d), (s, d))
 LZ113(INT, -1, GetExpandedNameW, (LPWSTR s, LPWSTR d), (s, d))
 LZ113(INT, -1, LZInit, (INT h), (h))
-LZ113(INT, -1, LZOpenFileA, (LPSTR n, LPOFSTRUCT o, WORD m), (n, o, m))
-LZ113(INT, -1, LZOpenFileW, (LPWSTR n, LPOFSTRUCT o, WORD m), (n, o, m))
+/* (a long name on NT 3.1's FAT drives: the 8.3 one, shimapi90.c; OF_CREATE makes one) */
+const char *rexsh_lfn_a(const char *in, char *out, int cap, int create); const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);
+REXAPI INT WINAPI rex_LZOpenFileA(LPSTR n, LPOFSTRUCT o, WORD m)
+{
+    typedef INT (WINAPI *P)(LPCSTR, LPOFSTRUCT, WORD); P f = (P)lz113("LZOpenFileA"); char b[MAX_PATH * 2];
+    return f ? f(n && !(m & 0x8000 /* OF_REOPEN */) ? rexsh_lfn_a(n, b, sizeof b, (m & 0x1000) != 0) : n, o, m) : -1;
+}
+REXAPI INT WINAPI rex_LZOpenFileW(LPWSTR n, LPOFSTRUCT o, WORD m)
+{
+    typedef INT (WINAPI *P)(LPCWSTR, LPOFSTRUCT, WORD); P f = (P)lz113("LZOpenFileW"); WCHAR b[MAX_PATH * 2];
+    return f ? f(n && !(m & 0x8000) ? rexsh_lfn(n, b, MAX_PATH * 2, (m & 0x1000) != 0) : n, o, m) : -1;
+}
 LZ113(LONG, -1, LZCopy, (INT s, INT d), (s, d))
 LZ113(LONG, -1, CopyLZFile, (INT s, INT d), (s, d))
 LZ113(INT, -1, LZRead, (INT h, CHAR *b, INT n), (h, b, n))
