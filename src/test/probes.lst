@@ -145,3 +145,4 @@ thrtop
 sockdup wsock32.lib
 lnktst
 modtst
+cmdlen

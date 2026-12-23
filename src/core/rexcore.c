@@ -2490,20 +2490,30 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     ok = cp_a(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
+static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
+{   /* NT 3.1 FAT: long names in their short form, a command line of any length (as in the W form below) */
+    int cap = cmd ? lstrlenA(cmd) + 4096 : 1; char *b; BOOL ok; DWORD e;
+    if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    b = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(cap + 4096));
+    if (b) {
+        if (app && lfn_a(app, b)) app = b;
+        if (dir && lfn_a(dir, b + 2048)) dir = b + 2048;
+        if (cmd && lfn_cmd_a(cmd, b + 4096, cap)) cmd = b + 4096;
+    }
+    ok = cp2_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    e = GetLastError(); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
+    return ok;
+}
+static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
     static REX_CPA real = NULL;
     char found[MAX_PATH];
     if (!real) real = (REX_CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    {   /* NT 3.1 FAT: long names in their short form */
-        static char la[MAX_PATH * 2], lc[2048], ld[MAX_PATH * 2];
-        if (app && lfn_a(app, la)) app = la;
-        if (cmd && lfn_cmd_a(cmd, lc, sizeof lc)) cmd = lc;
-        if (dir && lfn_a(dir, ld)) dir = ld;
-    }
     if (nt3x() && cmd) {
         WCHAR wa[MAX_PATH], wc[1024], ex[MAX_PATH + 4]; static char ea[2 * MAX_PATH + 8]; int k;
         wa[0] = 0;
@@ -2873,14 +2883,20 @@ static void first_init(void)
     if ((e = CreateThread(NULL, 0, first_limit, NULL, 0, &id)) != NULL) CloseHandle(e);
     else RexStarted();
 }
+/* the beginning of a command line of any length: enough to find the program in it */
+static void cmd_head(LPCWSTR cmd, char *c, int cap)
+{
+    int n = lstrlenW(cmd); if (n > (cap - 1) / 2) n = (cap - 1) / 2;
+    n = n ? WideCharToMultiByte(CP_ACP, 0, cmd, n, c, cap - 1, NULL, NULL) : 0;
+    c[n > 0 ? n : 0] = 0;
+}
 static DWORD follow_child_w(LPCWSTR app, LPCWSTR cmd, DWORD flags)
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH];
     if (!follow_on()) return flags;
     a[0] = c[0] = 0;
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
-    if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, sizeof c, NULL, NULL);
-    c[sizeof c - 1] = 0;
+    if (cmd) cmd_head(cmd, c, sizeof c);
     if (!child_exe_a(app ? a : NULL, c, f)) return flags;
     if (!own_child(f)) follow_prep_a(f);
     return first_flags(f, flags);
@@ -3182,8 +3198,40 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
     ok = cp_w(app, cmd, pa, ta, inh, (flags & ~0x00080000UL) | (st ? CREATE_SUSPENDED : 0), env, dir, &plain, pi);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
+/* NT 3.1's FAT: the long names in their short form (through the ANSI form).  A
+ * command line may be 32767 characters long (measured: VS Code's helper
+ * processes, more than 520 - with the buffers of a fixed size that were here
+ * "C:\\Program Files\\Microsoft VS Code\\Code.exe" stayed as it was and was
+ * not found), and two threads may start programs at the same time. */
+typedef struct { WCHAR app[MAX_PATH * 2], dir[MAX_PATH * 2]; char a[MAX_PATH * 2], o[2048]; } CPLFN;
+static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi);
+static LPWSTR lfn_cmd_w(LPCWSTR cmd)                       /* NULL: as it is; else from the process heap */
+{
+    int n = WideCharToMultiByte(CP_ACP, 0, cmd, -1, NULL, 0, NULL, NULL), cap = n + 4096; char *a; LPWSTR w = NULL;
+    if (n <= 0 || (a = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(n + cap))) == NULL) return NULL;
+    if (WideCharToMultiByte(CP_ACP, 0, cmd, -1, a, n, NULL, NULL) && lfn_cmd_a(a, a + n, cap) && (w = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)cap * sizeof(WCHAR))) != NULL &&
+        !MultiByteToWideChar(CP_ACP, 0, a + n, -1, w, cap)) { HeapFree(GetProcessHeap(), 0, w); w = NULL; }
+    HeapFree(GetProcessHeap(), 0, a);
+    return w;
+}
 static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
+{
+    CPLFN *b; LPWSTR hc = NULL; BOOL ok; DWORD e;
+    if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    b = (CPLFN *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
+    if (b) {
+        if (app && WideCharToMultiByte(CP_ACP, 0, app, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->app, MAX_PATH * 2)) app = b->app;
+        if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->dir, MAX_PATH * 2)) dir = b->dir;
+        if (cmd && (hc = lfn_cmd_w(cmd)) != NULL) cmd = hc;
+    }
+    ok = cp2_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    e = GetLastError(); if (hc) HeapFree(GetProcessHeap(), 0, hc); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
+    return ok;
+}
+static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
     static REX_CPW real = NULL;
     DWORD v = GetVersion();
@@ -3194,17 +3242,6 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
         }
         if (!real) real = (REX_CPW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessW");
         if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
-    }
-    if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    {   /* NT 3.1 FAT: long names in their short form (through the ANSI form) */
-        static WCHAR wa2[MAX_PATH * 2], wc2[2048], wd2[MAX_PATH * 2];
-        char a[MAX_PATH * 2], o[2048];
-        if (app && WideCharToMultiByte(CP_ACP, 0, app, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
-            MultiByteToWideChar(CP_ACP, 0, o, -1, wa2, MAX_PATH * 2)) app = wa2;
-        if (cmd && WideCharToMultiByte(CP_ACP, 0, cmd, -1, a, sizeof a, NULL, NULL) && lfn_cmd_a(a, o, sizeof o) &&
-            MultiByteToWideChar(CP_ACP, 0, o, -1, wc2, 2048)) cmd = wc2;
-        if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, a, sizeof a, NULL, NULL) && lfn_a(a, o) &&
-            MultiByteToWideChar(CP_ACP, 0, o, -1, wd2, MAX_PATH * 2)) dir = wd2;
     }
     {
         WCHAR found[MAX_PATH]; BOOL ok; LPWSTR cmd2 = child_args_w(app, cmd);
@@ -3226,8 +3263,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
             char ca[MAX_PATH], cc[1024], ce[MAX_PATH], shb[MAX_PATH]; static WCHAR wsh[MAX_PATH];
             ca[0] = cc[0] = 0;
             if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
-            if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, cc, sizeof cc, NULL, NULL);
-            cc[sizeof cc - 1] = 0;
+            if (cmd) cmd_head(cmd, cc, sizeof cc);
             if (child_exe_a(app ? ca : NULL, cc, ce) && winshadow_a(ce, shb) == shb &&
                 MultiByteToWideChar(CP_ACP, 0, shb, -1, wsh, MAX_PATH)) app = wsh;
         }
@@ -3236,8 +3272,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
             char ca[MAX_PATH], cc[1024], ce[MAX_PATH]; const char *t; static WCHAR wcd[MAX_PATH];
             ca[0] = cc[0] = 0;
             if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
-            if (cmd) WideCharToMultiByte(CP_ACP, 0, cmd, -1, cc, sizeof cc, NULL, NULL);
-            cc[sizeof cc - 1] = 0;
+            if (cmd) cmd_head(cmd, cc, sizeof cc);
             if (child_exe_a(app ? ca : NULL, cc, ce) && (t = cd_twin(ce)) != NULL && MultiByteToWideChar(CP_ACP, 0, t, -1, wcd, MAX_PATH)) app = wcd;
         }
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
