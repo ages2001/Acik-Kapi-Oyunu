@@ -696,8 +696,8 @@ static int rexh_priv(const char *fn)
 static int rexh_shell_ns_ord(const char *dll, unsigned o, HMODULE m)
 {
     DWORD v = GetVersion();
-    (void)o; (void)m;
     if (lstrcmpiA(dll, "shell32.dll") && lstrcmpiA(dll, "shell32")) return 0;
+    if (o == 680 && m && rexl_shell680(m)) return 1;
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
 /* Load a DLL to ask what the system has: the system folder's copy when there
