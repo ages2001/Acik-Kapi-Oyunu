@@ -135,17 +135,21 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
  * each time - src/test/rbtest.c.)  Such a button is painted again.  g_hol80:
  * the ones that wait for it; asked again with nothing left to be painted, they
  * are being painted right now. */
-static HWND volatile g_hol80[16];
+static struct { HWND h; DWORD t; int n, wait; } g_hol80[16];     /* n: how often since t - one that asks for the colours twice while it paints would go on for ever */
+int rexsh_ml85(HWND h);                                             /* shimapi85.c: it paints such a button whole each time */
 static LRESULT __cdecl post80(ULONG_PTR *f, LRESULT r)
 {
-    HWND h = (HWND)f[5]; char c[16]; int i, k = -1; RECT u;
-    if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h)) return r;
+    HWND h = (HWND)f[5]; char c[16]; int i, k = -1, go = 0; RECT u; DWORD now = GetTickCount();
+    if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h) || rexsh_ml85(h)) return r;
     lock80();
-    for (i = 0; i < 16 && g_hol80[i] != h; i++) if (k < 0 && (!g_hol80[i] || !IsWindow(g_hol80[i]))) k = i;
-    if (i < 16) { if (!GetUpdateRect(h, &u, FALSE)) g_hol80[i] = NULL; k = -1; }
-    else if (k >= 0) g_hol80[k] = h;
+    for (i = 0; i < 16 && g_hol80[i].h != h; i++) if (k < 0 && (!g_hol80[i].h || !IsWindow(g_hol80[i].h))) k = i;
+    if (i == 16 && k < 0) k = (int)(now >> 4) & 15;
+    if (i == 16) { i = k; g_hol80[i].h = h; g_hol80[i].t = now; g_hol80[i].n = 0; g_hol80[i].wait = 0; }
+    if (now - g_hol80[i].t > 2000) { g_hol80[i].t = now; g_hol80[i].n = 0; }
+    if (g_hol80[i].wait) { if (!GetUpdateRect(h, &u, FALSE)) g_hol80[i].wait = 0; }
+    else if (g_hol80[i].n < 24) { g_hol80[i].n++; g_hol80[i].wait = go = 1; }
     LeaveCriticalSection(&g_cs80);
-    if (k >= 0) InvalidateRect(h, NULL, FALSE);
+    if (go) InvalidateRect(h, NULL, FALSE);
     return r;
 }
 /* the thunk made for a procedure, if there is one (the last ones asked for are kept at hand) */
