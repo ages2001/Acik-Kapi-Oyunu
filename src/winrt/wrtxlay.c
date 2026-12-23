@@ -111,6 +111,7 @@ void xe_changed(WO *o, const char *key)
     if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "OpenPaneLength") || !strcmp(key, "CompactPaneLength"))) split_set(e);
     if (!strcmp(key, "Style")) { xa_redress(e); if (e->live) xt_apply(e); }
     if (!strcmp(key, "Template") && e->live) xt_apply(e);
+    if (e->tpl && (!strcmp(key, "Header") || !strcmp(key, "HeaderTemplate"))) xt_header(e);
     if (e->live && (!strcmp(key, "UriSource") || (!strcmp(key, "Data") && e->type == ET_ELEMENT))) xt_icon(e);
     if (!strcmp(key, "IsEnabled") || !strcmp(key, "IsChecked") || !strcmp(key, "IsOn")) xt_looks(e, 1);
     if (!strcmp(key, "DataContext") && e->up) { XE *q = e->up; void *c = NULL; for (; q && !c; q = q->up) c = wrt_get_o(q->o, "DataContext"); xt_sync(e, c); }
@@ -294,7 +295,7 @@ static void g_scale(XE *e, const GEO *g, float w, float h, float *sx, float *sy,
 }
 
 /* ---- how much room ------------------------------------------------------------------------------ */
-typedef struct { float v, min, max, size; int type; } TRK;   /* a row or a column: type 0 by its content, 1 pixels, 2 its share of the rest */
+typedef struct { float v, min, max, size, want; int type; } TRK;   /* a row or a column: type 0 by its content, 1 pixels, 2 its share of the rest */
 typedef struct { int nr, nc; TRK *r, *c; } GRD;
 static void thick(XE *e, const char *k, float *m) { double d[4]; int i; if (wrt_get(e->o, k, d, 32)) for (i = 0; i < 4; i++) m[i] = (float)d[i]; else m[0] = m[1] = m[2] = m[3] = 0; }
 static int tracks(XE *e, const char *k, const char *size, const char *mn, const char *mx, TRK **out)
@@ -307,10 +308,11 @@ static int tracks(XE *e, const char *k, const char *size, const char *mn, const 
 }
 static float share(TRK *t, int n, float all)                 /* the rest among those with a star; the sum */
 {
-    int i, again; float rest = all, sum = 0, w = 0;
-    for (i = 0; i < n; i++) if (t[i].type != 2) rest -= t[i].size; else w += t[i].v;
-    if (rest < 0) rest = 0;
-    if (all < INF) for (again = 1; again && w > 0; ) { again = 0; for (i = 0; i < n; i++) if (t[i].type == 2) { float s = rest * t[i].v / w; if (s < t[i].min || s > t[i].max) { t[i].size = s < t[i].min ? t[i].min : t[i].max; t[i].type = 3; rest -= t[i].size; w -= t[i].v; if (rest < 0) rest = 0; again = 1; break; } t[i].size = s; } }
+    int i, again; float rest, sum = 0, w;
+    if (all < INF) do {                                      /* (added up anew each time: what is left of a difference would be a share as well) */
+        again = 0; rest = all; w = 0; for (i = 0; i < n; i++) if (t[i].type != 2) rest -= t[i].size; else w += t[i].v; if (rest < 0) rest = 0; if (w <= 0) { for (i = 0; i < n; i++) if (t[i].type == 2) t[i].size = t[i].min; break; }          /* ("0*") */
+        for (i = 0; i < n; i++) if (t[i].type == 2) { float s = rest * t[i].v / w; if (s < t[i].min || s > t[i].max) { t[i].size = s < t[i].min ? t[i].min : t[i].max; t[i].type = 3; again = 1; break; } t[i].size = s; }
+    } while (again);
     for (i = 0; i < n; i++) { if (t[i].type == 3) t[i].type = 2; sum += t[i].size; }
     return sum;
 }
@@ -339,8 +341,9 @@ static void grid(XE *e, float w, float h)
         if (!star) { if (rs == 1) { if (g->r[r].type != 1 && k->dh > g->r[r].size) g->r[r].size = MINF(k->dh, g->r[r].max); } else { float have = sum(g->r, r, rs, g->nr); if (k->dh > have) for (i = r + rs - 1; i >= r; i--) if (g->r[i].type != 1) { g->r[i].size += k->dh - have; break; } } }
     } }
     {   /* what it wants: stars count as much as what is in them */
-        float sw = 0, sh = 0; for (k = e->kid; k; k = k->next) { cell(k, g, &r, &c, &rs, &cs); if (cs == 1 && g->c[c].type == 2 && w < INF && k->dw > g->c[c].min) g->c[c].min = MINF(k->dw, g->c[c].max); if (rs == 1 && g->r[r].type == 2 && h < INF && k->dh > g->r[r].min) g->r[r].min = MINF(k->dh, g->r[r].max); if (cs > 1 && k->dw > sw) sw = k->dw; if (rs > 1 && k->dh > sh) sh = k->dh; }
-        e->uw = gx * (g->nc - 1); for (i = 0; i < g->nc; i++) { e->uw += g->c[i].type == 2 ? g->c[i].min : g->c[i].size; } e->uh = gy * (g->nr - 1); for (i = 0; i < g->nr; i++) e->uh += g->r[i].type == 2 ? g->r[i].min : g->r[i].size;
+        float sw = 0, sh = 0; for (i = 0; i < g->nc; i++) g->c[i].want = g->c[i].min; for (i = 0; i < g->nr; i++) g->r[i].want = g->r[i].min;          /* (a share itself is not kept from being smaller than what is in it: that is cut off) */
+        for (k = e->kid; k; k = k->next) { cell(k, g, &r, &c, &rs, &cs); if (cs == 1 && g->c[c].type == 2 && w < INF && k->dw > g->c[c].want) g->c[c].want = MINF(k->dw, g->c[c].max); if (rs == 1 && g->r[r].type == 2 && h < INF && k->dh > g->r[r].want) g->r[r].want = MINF(k->dh, g->r[r].max); if (cs > 1 && k->dw > sw) sw = k->dw; if (rs > 1 && k->dh > sh) sh = k->dh; }
+        e->uw = gx * (g->nc - 1); for (i = 0; i < g->nc; i++) { e->uw += g->c[i].type == 2 ? g->c[i].want : g->c[i].size; } e->uh = gy * (g->nr - 1); for (i = 0; i < g->nr; i++) e->uh += g->r[i].type == 2 ? g->r[i].want : g->r[i].size;
         if (w >= INF) { e->uw = gx * (g->nc - 1) + sum(g->c, 0, g->nc, g->nc); } if (h >= INF) e->uh = gy * (g->nr - 1) + sum(g->r, 0, g->nr, g->nr);
         e->uw = MAXF(e->uw, sw) + pad[0] + pad[2]; e->uh = MAXF(e->uh, sh) + pad[1] + pad[3];
     }
@@ -566,16 +569,21 @@ static void shape(HDC dc, XE *e, const RECT *r, COLORREF under)
     else { int rx = (int)xe_d(e, "RadiusX", 0) * 2, ry = (int)xe_d(e, "RadiusY", 0) * 2; if (rx > 0 && ry > 0) RoundRect(dc, r->left, r->top, r->right + !p, r->bottom + !p, rx, ry); else Rectangle(dc, r->left, r->top, r->right + !p, r->bottom + !p); }
     SelectObject(dc, ob); SelectObject(dc, op); if (b) DeleteObject(b); if (p) DeleteObject(p);
 }
+static HBRUSH plain(HDC dc, const GEO *g, const float *m, HBRUSH b)        /* with 16 colours a mixed one is a pattern of dots: a line two or three wide shall be of one colour */
+{
+    LOGBRUSH l; float w, h; if (!b || GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) > 4 || !GetObjectA(b, sizeof l, &l) || l.lbStyle != BS_SOLID) return NULL;
+    w = (float)fabs(m[0]) * (g->x1 - g->x0) + (float)fabs(m[2]) * (g->y1 - g->y0); h = (float)fabs(m[1]) * (g->x1 - g->x0) + (float)fabs(m[3]) * (g->y1 - g->y0); if (w > 24 && h > 24) return NULL; return CreateSolidBrush(GetNearestColor(dc, l.lbColor));
+}
 void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind)        /* m: x' = x m0 + y m2 + m4, y' = x m1 + y m3 + m5 */
 {
-    int i; POINT q[3]; HGDIOBJ ob, op;
+    int i; POINT q[3]; HGDIOBJ ob, op; HBRUSH b2 = plain(dc, g, m, b); if (b2) b = b2;
 #define GX(i) ((int)floor(g->p[2 * (i)] * m[0] + g->p[2 * (i) + 1] * m[2] + m[4] + 0.5f))
 #define GY(i) ((int)floor(g->p[2 * (i)] * m[1] + g->p[2 * (i) + 1] * m[3] + m[5] + 0.5f))
-    if (!g->n || (!b && !p)) return; BeginPath(dc);
+    if (!g->n || (!b && !p)) { if (b2) DeleteObject(b2); return; } BeginPath(dc);
     for (i = 0; i < g->n; i++) { int k = g->t[i] & 7; if (k == 0) MoveToEx(dc, GX(i), GY(i), NULL); else if (k == 1) LineTo(dc, GX(i), GY(i)); else if (i + 2 < g->n) { int n; for (n = 0; n < 3; n++) { q[n].x = GX(i + n); q[n].y = GY(i + n); } PolyBezierTo(dc, q, 3); i += 2; } if (g->t[i] & 8) CloseFigure(dc); }
     EndPath(dc); ob = SelectObject(dc, b ? (HGDIOBJ)b : GetStockObject(NULL_BRUSH)); op = SelectObject(dc, p ? (HGDIOBJ)p : GetStockObject(NULL_PEN)); SetPolyFillMode(dc, wind ? WINDING : ALTERNATE);
     if (b && p) StrokeAndFillPath(dc); else if (b) FillPath(dc); else StrokePath(dc);
-    SelectObject(dc, ob); SelectObject(dc, op);
+    SelectObject(dc, ob); SelectObject(dc, op); if (b2) DeleteObject(b2);
 }
 static void poly(HDC dc, XE *e, float x, float y, COLORREF under)
 {

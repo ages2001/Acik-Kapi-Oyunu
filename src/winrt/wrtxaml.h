@@ -95,7 +95,7 @@ void xt_bind(XE *at, void *obj, const char *owner, const char *prop, WO *b, WO *
 void xt_tbind(XE *at, void *obj, const char *owner, const char *prop, const char *sprop, WO *tp);      /* {TemplateBinding} */
 void xt_unbind(XE *e);                                       /* (the element is going) */
 void xt_sync(XE *e, void *ctx);                              /* bindings of e and below, for the DataContext from above */
-void xt_icon(XE *e); void xt_apply(XE *e);                                        /* the Template of a control */
+void xt_icon(XE *e); void xt_apply(XE *e); void xt_header(XE *e);                                        /* the Template of a control */
 void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
 int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
 WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */

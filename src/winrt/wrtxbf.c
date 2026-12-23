@@ -341,7 +341,8 @@ static XE *waits(XE *e, HS n, XE **own)                     /* own: in whom it i
 static const char *const XL[] = { "*dxb", "*dsec", "*page", "*dtp" };
 WO *xb_deferred(XE *from, HS name)                           /* made and put in its place; no reference; NULL: there is none of that name below */
 {
-    XE *up = NULL, *p = from && name ? waits(from, name, &up) : NULL, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p || (p->up ? (up = p->up) : up) == NULL) return NULL;
+    XE *up = NULL, *p = from && name ? waits(from, name, &up) : NULL, *q; WO *o, *v, *tp, *m = NULL, *r = NULL; void *u = NULL; XTC c; DWORD i; HRESULT hr; XV x; static const char *const K[] = { "Content", "Child", "Pane" }; if (!p && from && name && from->tpl && from->kid && wrt_prop(from->kid->o, "*names")) { up = from; p = waits(from->kid, name, &up); }         /* (what a control's template holds has names of its own, and the control asks for them) */
+    if (!p || (p->up ? (up = p->up) : up) == NULL) return NULL;
     o = p->o; wo_ref(o); tp = (WO *)wrt_get_i(o, "*dtp", 0); c.tp = tp; c.scope = up->o; if (tp) m = wo_of(wrt_get_o(tp, "*tnames")); for (q = up; q && !m; q = q->up) m = wo_of(wrt_get_o(q->o, "*names")); g_into = m; wrt_put_s(o, "*dname", NULL);
     hr = go((XB *)wrt_get_i(o, "*dxb", 0), wrt_get_i(o, "*dsec", 0), NULL, &c, (void *)wrt_get_i(o, "*page", 0), NULL, &u); g_into = NULL;
     if (SUCCEEDED(hr) && u && (r = wo_inner(u)) != NULL) { for (i = 0; i < 4; i++) wrt_put_i(r, XL[i], wrt_get_i(o, XL[i], 0)); wrt_put_s(r, "*dnm", name); }        /* (it may go again: xb_unload) */
