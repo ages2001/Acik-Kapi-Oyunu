@@ -473,6 +473,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                 const char *n = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][0] : REX_ABSENT_DLLS[d - REX_MISSING_DLL_COUNT];
                 if (!ldr_named(im, n) && !ldr_named(dl, n)) continue;
                 if (rexh_has_dll(n) || local_file(n, uc)) continue;
+                { int g; for (g = 0; g < g_nal && rex_stricmp(g_al[g][0], n); g++) ; if (g < g_nal) continue; }      /* a runtime copy placed beside it under a short name (below) */
                 if (IN_ROSRT(n)) dk[ndk++] = n;
                 ren[nr][0] = n; ren[nr][1] = d < REX_MISSING_DLL_COUNT ? REX_MISSING_DLLS[d][1] : "REXSHIM.DLL"; nr++;
                 if (d >= REX_MISSING_DLL_COUNT) ldr_trace("REXLDR: a later system's DLL, answered by REXSHIM", n, 0, 0);
