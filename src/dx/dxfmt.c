@@ -24,6 +24,7 @@ static const RXFMT g_f[] = {
     { RXF_A4L4,      8,   4, 4, 4, 4,   4,  0,  0,  0 },
     { RXF_V8U8,     16,   0, 8, 8, 0,   0,  0,  8,  0 },         /* du, dv for the bump stages: kept as they are */
     { RXF_A2R10G10B10, 32, 2, 8, 8, 8, 0,  0,  0,  0 }, { RXF_A2B10G10R10, 32, 2, 8, 8, 8, 0, 0, 0, 0 },
+    { RXF_4CC('R', 'X', 'R', '8'), 8, 0, 8, 8, 8, 0, 0, 0, 0 }, { RXF_4CC('R', 'X', 'G', '8'), 16, 0, 8, 8, 8, 0, 0, 8, 0 },             /* Direct3D 10's R8 and R8G8 (dx11.h): what is not there reads 0 */
     /* more than 8 bits a channel: read and written by sm/smcore.c (rx_wide) */
     { RXF_G16R16, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_A16B16G16R16, 64, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_Q8W8V8U8, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_V16U16, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_L16, 16, 0, 0, 0, 0, 0, 0, 0, 0 },
     { RXF_R16F, 16, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_G16R16F, 32, 0, 0, 0, 0, 0, 0, 0, 0 }, { RXF_A16B16G16R16F, 64, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -77,6 +78,8 @@ void rx_to32(DWORD fmt, const BYTE *s, DWORD *d, int n, const DWORD *pal)
     case RXF_R3G3B2: for (i = 0; i < n; i++) { v = s[i]; d[i] = 0xFF000000UL | (((v >> 5) * 73 >> 1) << 16) | ((((v >> 2) & 7) * 73 >> 1) << 8) | ((v & 3) * 85); } break;
     case RXF_P8: if (pal) for (i = 0; i < n; i++) d[i] = pal[s[i]]; else for (i = 0; i < n; i++) d[i] = 0xFF000000UL | (s[i] * 0x10101UL); break;
     case RXF_A8: for (i = 0; i < n; i++) d[i] = (DWORD)s[i] << 24; break;
+    case RXF_4CC('R', 'X', 'R', '8'): for (i = 0; i < n; i++) d[i] = 0xFF000000UL | (DWORD)s[i] << 16; break;
+    case RXF_4CC('R', 'X', 'G', '8'): for (i = 0; i < n; i++) d[i] = 0xFF000000UL | (DWORD)s[2 * i] << 16 | (DWORD)s[2 * i + 1] << 8; break;
     case RXF_L8: for (i = 0; i < n; i++) d[i] = 0xFF000000UL | (s[i] * 0x10101UL); break;
     case RXF_A8L8: for (i = 0; i < n; i++) d[i] = ((DWORD)(w[i] & 0xFF00) << 16) | ((w[i] & 0xFF) * 0x10101UL); break;
     case RXF_A4L4: for (i = 0; i < n; i++) d[i] = ((DWORD)g_x4[s[i] >> 4] << 24) | (g_x4[s[i] & 15] * 0x10101UL); break;
@@ -99,6 +102,8 @@ void rx_from32(DWORD fmt, const DWORD *s, BYTE *d, int n)
     case RXF_R8G8B8: for (i = 0; i < n; i++, d += 3) { v = s[i]; d[0] = (BYTE)v; d[1] = (BYTE)(v >> 8); d[2] = (BYTE)(v >> 16); } break;
     case RXF_R3G3B2: for (i = 0; i < n; i++) { v = s[i]; d[i] = (BYTE)(((v >> 16) & 0xE0) | ((v >> 11) & 0x1C) | ((v >> 6) & 3)); } break;
     case RXF_A8: for (i = 0; i < n; i++) d[i] = (BYTE)(s[i] >> 24); break;
+    case RXF_4CC('R', 'X', 'R', '8'): for (i = 0; i < n; i++) d[i] = (BYTE)(s[i] >> 16); break;
+    case RXF_4CC('R', 'X', 'G', '8'): for (i = 0; i < n; i++) { d[2 * i] = (BYTE)(s[i] >> 16); d[2 * i + 1] = (BYTE)(s[i] >> 8); } break;
     case RXF_L8: for (i = 0; i < n; i++) { v = s[i]; d[i] = (BYTE)((((v >> 16) & 0xFF) * 77 + ((v >> 8) & 0xFF) * 150 + (v & 0xFF) * 29) >> 8); } break;
     case RXF_A8L8: for (i = 0; i < n; i++) { v = s[i]; w[i] = (WORD)(((v >> 16) & 0xFF00) | ((((v >> 16) & 0xFF) * 77 + ((v >> 8) & 0xFF) * 150 + (v & 0xFF) * 29) >> 8)); } break;
     case RXF_V8U8: for (i = 0; i < n; i++) w[i] = (WORD)s[i]; break;

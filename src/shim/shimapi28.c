@@ -22,9 +22,15 @@
  *     window, again after every WM_PAINT.
  *
  * What an ordinary window cannot do, stated plainly: the backdrop is a
- * snapshot.  If the windows behind change while the popup is open, its
- * transparent and half-transparent parts keep showing the old content until
- * it is shown again.  Mouse clicks on fully transparent parts go to the
+ * snapshot.  What the windows behind draw under the popup later is not to be
+ * had.  But most see-through parts are an edge - round corners, a shadow - and
+ * what lies next to the window can be looked at: while it is on the screen, the
+ * line of pixels around it is compared with the last one (four times a second),
+ * and where it has changed the edge of the backdrop is made of the new pixel
+ * beside it.  (Chrome 159 shows its first bubble before its window has drawn
+ * anything: the edge kept what had been there before Chrome.)  A see-through
+ * part further inside than EDGE28 keeps the old content until the popup is shown
+ * again.  Mouse clicks on fully transparent parts go to the
  * popup, not through it.
  *
  * SetLayeredWindowAttributes is about an ordinary window that paints itself:
@@ -82,7 +88,11 @@ typedef struct {
     BYTE mode, calpha; COLORREF key; BYTE peralpha;
     BYTE attr, aalpha; COLORREF akey; DWORD aflags;            /* SetLayeredWindowAttributes: set, its values */
     HRGN rgn; int child;                                       /* SetWindowRgn: the shape, from the window's corner */
+    DWORD *ring; int rw, rh; int timer;                        /* the pixels around the window: w above, w below, h left, h right */
 } LW28;
+#define EDGE28 24
+#define TIMER28 0x52584C57UL
+int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h, int xs, int ys, UINT start, UINT lines, const VOID *bits, const BITMAPINFO *bi, UINT use);   /* shimapi17.c: with REX's colours on displays of few */
 #define LWA_COLORKEY28 1
 #define LWA_ALPHA28    2
 #define UNSEEN28(e) ((e)->attr && ((e)->aflags & LWA_ALPHA28) && (e)->aalpha < 16)
@@ -113,6 +123,7 @@ static void free28(LW28 *e)
     if (e->back) HeapFree(GetProcessHeap(), 0, e->back);
     if (e->pic) HeapFree(GetProcessHeap(), 0, e->pic);
     if (e->rgn) DeleteObject(e->rgn);
+    if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
     ZeroMemory(e, sizeof *e);
 }
 
@@ -146,6 +157,47 @@ static BYTE *grab28(int x, int y, int w, int h)
     return out;
 }
 
+/* the line of pixels around a rectangle of the screen: above, below, left, right; NONE28 where the screen ends */
+#define NONE28 0xFFFFFFFFUL
+static DWORD *ring28(int x, int y, int w, int h)
+{
+    int k, i, cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN); DWORD *r, *o; BYTE *b; RECT q[4];
+    if (w <= 0 || h <= 0 || (r = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (DWORD)(w + h) * 2 * sizeof(DWORD))) == NULL) return NULL;
+    SetRect(&q[0], x, y - 1, x + w, y); SetRect(&q[1], x, y + h, x + w, y + h + 1); SetRect(&q[2], x - 1, y, x, y + h); SetRect(&q[3], x + w, y, x + w + 1, y + h);
+    for (k = 0, o = r; k < 4; k++) {
+        int bw = q[k].right - q[k].left, bh = q[k].bottom - q[k].top, n = k < 2 ? w : h;
+        b = (k == 0 && y < 1) || (k == 1 && y + h >= cy) || (k == 2 && x < 1) || (k == 3 && x + w >= cx) ? NULL : grab28(q[k].left, q[k].top, bw, bh);
+        for (i = 0; i < n; i++) {
+            const BYTE *s = !b ? NULL : k < 2 ? b + i * 3 : b + (DWORD)(bh - 1 - i) * stride24(1);
+            int px = k < 2 ? x + i : 0, py = k < 2 ? 0 : y + i;
+            *o++ = !s || px < 0 || px >= cx || py < 0 || py >= cy ? NONE28 : s[0] | (DWORD)s[1] << 8 | (DWORD)s[2] << 16;
+        }
+        if (b) HeapFree(GetProcessHeap(), 0, b);
+    }
+    return r;
+}
+/* what is beside the window has changed: the edge of the backdrop follows, pixel by pixel.  1: something did */
+static int edge28(LW28 *e)
+{
+    DWORD *n; int w = e->w, h = e->hgt, x, y, any = 0;
+    if (!e->back || !(n = ring28(e->x, e->y, w, h))) return 0;
+    if (e->ring && e->rw == w && e->rh == h && memcmp(n, e->ring, (DWORD)(w + h) * 2 * sizeof(DWORD))) {
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+            int d[4], i[4], k, m = -1; BYTE *p;
+            if (x >= EDGE28 && x < w - EDGE28 && y >= EDGE28 && y < h - EDGE28) { x = w - EDGE28 - 1; continue; }
+            d[0] = y; i[0] = x; d[1] = h - 1 - y; i[1] = w + x; d[2] = x; i[2] = 2 * w + y; d[3] = w - 1 - x; i[3] = 2 * w + h + y;
+            for (k = 0; k < 4; k++) if (n[i[k]] != NONE28 && (m < 0 || d[k] < d[m])) m = k;         /* the nearest pixel outside */
+            if (m < 0 || d[m] >= EDGE28 || n[i[m]] == e->ring[i[m]]) continue;
+            p = e->back + (DWORD)(h - 1 - y) * stride24(w) + (DWORD)x * 3;
+            p[0] = (BYTE)n[i[m]]; p[1] = (BYTE)(n[i[m]] >> 8); p[2] = (BYTE)(n[i[m]] >> 16); any = 1;
+        }
+    }
+    if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
+    e->ring = n; e->rw = w; e->rh = h;
+    return any;
+}
+static void watch28(LW28 *e) { if (!e->timer) e->timer = SetTimer(e->h, TIMER28, 250, NULL) != 0; }
+
 /* a backdrop for the rectangle the window is about to take.  hidden = the
  * window is not on screen, so the screen is the backdrop; else the part the
  * window covers now comes from the backdrop we hold */
@@ -165,6 +217,8 @@ static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
     }
     if (e->back) HeapFree(GetProcessHeap(), 0, e->back);
     e->back = nb; e->x = x; e->y = y; e->w = w; e->hgt = h;
+    if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
+    e->ring = nb ? ring28(x, y, w, h) : NULL; e->rw = w; e->rh = h;
 }
 
 /* blend the kept picture over the backdrop and draw it on the window */
@@ -206,10 +260,11 @@ static void present28(LW28 *e)
     dc = GetWindowDC(e->h);
     if (dc) {
         bih24(&bi, w, h);
-        SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, out, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+        rex_SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, out, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
         ReleaseDC(e->h, dc);
     }
     HeapFree(GetProcessHeap(), 0, out);
+    if (e->mode == ULW_COLORKEY28 || (e->mode == ULW_ALPHA28 && (e->peralpha || e->calpha != 255))) watch28(e);
 }
 
 /* the backdrop on the window: all of it, or where the window has its key colour */
@@ -222,7 +277,7 @@ static void attr28(LW28 *e, int whole)
     if (w <= 0 || h <= 0 || !e->back || e->x != wr.left || e->y != wr.top || e->w != w || e->hgt != h) return;      /* no backdrop of this place */
     if ((dc = GetWindowDC(e->h)) == NULL) return;
     st = stride24(w); bih24(&bi, w, h);
-    if (whole) SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, e->back, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+    if (whole) rex_SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, e->back, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
     else if ((cur = grab28(wr.left, wr.top, w, h)) != NULL) {
         k = GetNearestColor(dc, e->akey); if (k == CLR_INVALID) k = e->akey;
         kb = GetBValue(k); kg = GetGValue(k); kr = GetRValue(k);
@@ -230,10 +285,11 @@ static void attr28(LW28 *e, int whole)
             BYTE *d = cur + (DWORD)y * st; const BYTE *b = e->back + (DWORD)y * st;
             for (x = 0; x < w; x++, d += 3, b += 3) if (d[0] == kb && d[1] == kg && d[2] == kr) { d[0] = b[0]; d[1] = b[1]; d[2] = b[2]; any = 1; }
         }
-        if (any) SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, cur, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+        if (any) rex_SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, cur, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
         HeapFree(GetProcessHeap(), 0, cur);
     }
     ReleaseDC(e->h, dc);
+    watch28(e);
 }
 
 /* ---- a shape --------------------------------------------------------------- */
@@ -251,8 +307,8 @@ static void shape28(HWND h)
     dc = GetDCEx(h, NULL, DCX_WINDOW | DCX_CACHE);             /* (its children, too, end at the shape) */
     if (dc && !child && e->back && e->x == wr.left && e->y == wr.top && e->w == w && e->hgt == x) {
         SelectClipRgn(dc, out); bih24(&bi, w, x);
-        SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)x, 0, 0, 0, (UINT)x, e->back, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
-        SelectClipRgn(dc, NULL);
+        rex_SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)x, 0, 0, 0, (UINT)x, e->back, (BITMAPINFO *)&bi, DIB_RGB_COLORS);
+        SelectClipRgn(dc, NULL); watch28(e);
     }
     unlock28();
     if (dc && child && (par = GetParent(h)) != NULL) {
@@ -276,6 +332,15 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     LW28 *e; WNDPROC old = NULL; int wide = 0, shaped = 0; LRESULT r;
     if (m == WM_NCHITTEST && !hit28(h, lp)) return HTTRANSPARENT;
+    if (m == WM_TIMER && wp == TIMER28) {
+        int sh = 0;
+        lock28(); e = find28(h, 0);
+        if (e && !IsWindowVisible(h)) { KillTimer(h, TIMER28); e->timer = 0; }
+        else if (e && edge28(e)) { if (e->attr) attr28(e, UNSEEN28(e)); else if (e->pic) present28(e); sh = e->rgn != NULL; }
+        unlock28();
+        if (sh) shape28(h);
+        return 0;
+    }
     lock28();
     e = find28(h, 0);
     if (e) { old = e->old; wide = e->wide; shaped = e->rgn != NULL; }

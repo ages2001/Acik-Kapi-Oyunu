@@ -11,6 +11,8 @@ tltest
 cptest
 crtest
 p7test
+smartst
+mnusub
 pitest
 cwtest
 cltest
@@ -133,3 +135,7 @@ setdw advapi32.lib
 hogtest
 semtst
 addroot
+apttst
+proptst user32.lib
+lyrtst user32.lib gdi32.lib
+captst user32.lib gdi32.lib

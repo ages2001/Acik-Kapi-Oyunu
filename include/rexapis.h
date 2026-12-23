@@ -1153,6 +1153,12 @@ static const char *const REX_SHIM_APIS[] = {
     "SetThreadPriority",
     /* batch 403: keyboard layouts by their handles */
     "ActivateKeyboardLayout", "LoadKeyboardLayoutA", "LoadKeyboardLayoutW", "UnloadKeyboardLayout",
+    /* batch 217: what is waiting, asked for with kinds the system does not know */
+    "GetQueueStatus",
+    /* batch 188: a window's properties, seen by all processes (NT 3.x) */
+    "EnumPropsA", "EnumPropsW", "EnumPropsExA", "EnumPropsExW",
+    /* batch 420: packaged programs: identity, classes, Direct3D 11 */
+    "D3D11CreateDeviceAndSwapChain",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

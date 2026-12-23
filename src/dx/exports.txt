@@ -42,3 +42,10 @@ DllGetClassObject                        rxe_DllGetClassObject
 DllCanUnloadNow                          rxe_DllCanUnloadNow
 RexDxMode                                rxe_RexDxMode
 RexDxView                                rxe_RexDxView
+# d3d11, dxgi (feature level 9_3)
+D3D11CreateDevice                        rxe_D3D11CreateDevice
+D3D11CreateDeviceAndSwapChain            rxe_D3D11CreateDeviceAndSwapChain
+CreateDXGIFactory                        rxe_CreateDXGIFactory1
+CreateDXGIFactory1                       rxe_CreateDXGIFactory1
+CreateDXGIFactory2                       rxe_CreateDXGIFactory2
+RexDxgiPicture                           rxe_RexDxgiPicture

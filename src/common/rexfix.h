@@ -36,6 +36,15 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
+    /* the masks of Windows 98 and 2000 in a menu item's record (shimapi332.c; Windows 95: REXUNI) */
+    { "InsertMenuItemW", FX_NT351 | FX_NT4 }, { "InsertMenuItemA", FX_NT351 | FX_NT4 }, { "SetMenuItemInfoW", FX_NT351 | FX_NT4 },
+    { "SetMenuItemInfoA", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoW", FX_NT351 | FX_NT4 }, { "GetMenuItemInfoA", FX_NT351 | FX_NT4 },
+    /* where the pattern of an edit field begins (shimapi331.c) */
+    { "CreatePatternBrush", FX_OLDNT | FX_W2K },
+    /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
+    { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
+    /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
+    { "CoInitializeEx", FX_NT31 }, { "CoInitialize", FX_NT31 }, { "CoUninitialize", FX_NT31 }, { "OleInitialize", FX_NT31 }, { "OleUninitialize", FX_NT31 },
     /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
     { "SearchPathW", FX_ALLNT }, { "SearchPathA", FX_ALLNT },
     /* names too long, buffers too small (shimapi212.c) */
@@ -128,6 +137,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
     { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
+    /* kinds of messages the system does not know yet (shimapi217.c) */
+    { "GetQueueStatus", FX_PRE2K | FX_W2K },
     /* keyboard layouts by the handles GetKeyboardLayout gives (shimapi403.c) */
     { "ActivateKeyboardLayout", FX_NT3 }, { "LoadKeyboardLayoutA", FX_NT3 }, { "LoadKeyboardLayoutW", FX_NT3 }, { "UnloadKeyboardLayout", FX_NT3 },
     /* FF80h for a key that is down (shimapi402.c) */

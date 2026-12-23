@@ -49,6 +49,7 @@ HRESULT WINAPI rex_CoInitializeEx(LPVOID r, DWORD m); void WINAPI rex_CoUninitia
 typedef OLECHAR *BS204;
 BS204 WINAPI rex_SysAllocStringLen(const OLECHAR *s, UINT n); void WINAPI rex_SysFreeString(BS204 s);
 int WINAPI rex_CompareStringOrdinal(LPCWSTR a, int na, LPCWSTR b, int nb, BOOL ic);
+int rexsh_pkg_class(LPCWSTR cls, WCHAR *dll); HRESULT rexsh_wrt_factory(PVOID name, PVOID *out);              /* shimapi420.c */
 
 #define E204_NOTIMPL ((HRESULT)0x80004001L)
 #define E204_NOIF    ((HRESULT)0x80004002L)
@@ -501,16 +502,11 @@ REXAPI HRESULT WINAPI rex_RoSetErrorReportingFlags(UINT f) { if (f & ~7U) return
 REXAPI BOOL WINAPI rex_IsErrorPropagationEnabled(void) { return (g_eflags & 4) != 0; }
 
 /* ---- apartments --------------------------------------------------------------------------- */
-static HRESULT coinit204(DWORD m)
-{
-    typedef HRESULT (WINAPI *P)(LPVOID, DWORD); P f = (P)sys204("OLE32.DLL", "CoInitializeEx");
-    return f ? f(NULL, m) : rex_CoInitializeEx(NULL, m);
-}
-static void couninit204(void)
-{
-    typedef void (WINAPI *P)(void); P f = sys204("OLE32.DLL", "CoInitializeEx") ? (P)sys204("OLE32.DLL", "CoUninitialize") : NULL;
-    if (f) f(); else rex_CoUninitialize();
-}
+/* one way for all: shimapi11.c finds the program's OLE32 and keeps what later
+ * systems keep of a thread's apartment (Chrome's thread pool is initialised
+ * with RoInitialize and looks for it in the thread block) */
+static HRESULT coinit204(DWORD m) { return rex_CoInitializeEx(NULL, m); }
+static void couninit204(void) { rex_CoUninitialize(); }
 static int g_mta204;                                     /* there was a multithreaded apartment: threads without one of their own belong to it */
 REXAPI HRESULT WINAPI rex_RoInitialize(int type)
 {
@@ -615,10 +611,11 @@ REXAPI void WINAPI rex_RoRevokeActivationFactories(PVOID cookie)
 REXAPI HRESULT WINAPI rex_RoGetServerActivatableClasses(PVOID server, PVOID **list, DWORD *n)
 { (void)server; if (!list || !n) return E204_INVALID; *list = NULL; *n = 0; return E204_NOCLASS; }
 
-/* the DLL of a class: HKLM\Software\Microsoft\WindowsRuntime\ActivatableClassId\<class>, DllPath */
+/* the DLL of a class: one of the program's package (shimapi420.c), else HKLM\Software\Microsoft\WindowsRuntime\ActivatableClassId\<class>, DllPath */
 static HRESULT dll204(LPCWSTR name, WCHAR *out)
 {
     static const char root[] = "Software\\Microsoft\\WindowsRuntime\\ActivatableClassId\\"; char key[400]; HKEY k; DWORD ty = 0, cb = (MAX_PATH - 1) * sizeof(WCHAR); int L = sizeof root - 1; LONG r; WCHAR t[MAX_PATH];
+    if (rexsh_pkg_class(name, out)) return S_OK;
     lstrcpyA(key, root);
     if (!WideCharToMultiByte(CP_ACP, 0, name, -1, key + L, (int)sizeof key - L, NULL, NULL)) return E204_NOCLASS;
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return E204_NOCLASS;
@@ -643,6 +640,7 @@ REXAPI HRESULT WINAPI rex_RoGetActivationFactory(PVOID name, const GUID *iid, PV
     LeaveCriticalSection(&g_ecs);
     if (!get) {
         hr = dll204(rex_WindowsGetStringRawBuffer(name, NULL), dll);
+        if (FAILED(hr) && SUCCEEDED(rexsh_wrt_factory(name, &f))) { hr = CALL_QI(f, iid, out); CALL_REL(f); return hr; }       /* one of the system's: REXWRT.DLL */
         if (FAILED(hr)) {
             a[0] = 0; WideCharToMultiByte(CP_ACP, 0, rex_WindowsGetStringRawBuffer(name, NULL), -1, a, sizeof a, NULL, NULL); a[sizeof a - 1] = 0;
             rexsh_trace("no such Windows Runtime class here", a, (DWORD)hr, 0);

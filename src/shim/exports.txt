@@ -5529,6 +5529,15 @@ LoadKeyboardLayoutA                      rex_LoadKeyboardLayoutA
 LoadKeyboardLayoutW                      rex_LoadKeyboardLayoutW
 UnloadKeyboardLayout                     rex_UnloadKeyboardLayout
 SetWindowPlacement                       rex_SetWindowPlacement
+# shimapi217.c: what is waiting, asked for with kinds the system does not know
+GetQueueStatus                           rex_GetQueueStatus
+# shimapi188.c: a window's properties, seen by all processes (NT 3.x)
+EnumPropsA                               rex_EnumPropsA
+EnumPropsW                               rex_EnumPropsW
+EnumPropsExA                             rex_EnumPropsExA
+EnumPropsExW                             rex_EnumPropsExW
+# shimapi420.c: packaged programs: identity, classes, Direct3D 11
+D3D11CreateDeviceAndSwapChain            rex_D3D11CreateDeviceAndSwapChain
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -1,0 +1,3 @@
+# RetroExtender REXWRT.DLL export map (see src/shim/exports.txt for the format)
+# by ages2001
+WrtGetFactory                            wrte_WrtGetFactory
