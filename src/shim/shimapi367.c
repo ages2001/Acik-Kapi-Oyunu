@@ -26,7 +26,7 @@
  *
  * So the thread does not go into the kernel before there is something to
  * read: it looks (PeekNamedPipe) and waits for an event of its own in
- * between, a millisecond at first, longer when nothing comes for long; the
+ * between, not at all at first, longer when nothing comes for long; the
  * event is what CancelSynchronousIo sets.  The read then ends with
  * ERROR_OPERATION_ABORTED, as on later systems.  That is done only in a
  * process with a module that has CancelSynchronousIo, imported or asked for
@@ -128,8 +128,8 @@ int rexsh_syncread(HANDLE h, BOOL *r)
         DWORD d;
         if ((DWORD)s->cancel == me) { go = 0; break; }
         if (!(PeekNamedPipe)(h, NULL, 0, NULL, &avail, NULL) || avail) break;
-        d = GetTickCount() - t0; wait = ++n < 30 ? 1 : d < 2000 ? 10 : d < 30000 ? 30 : 60;
-        WaitForSingleObject(s->ev, wait);
+        d = GetTickCount() - t0; wait = ++n < 20 ? 0 : n < 60 ? 1 : d < 2000 ? 10 : d < 30000 ? 30 : 60;      /* (the one that answers may only need the processor: the shortest wait is a tick of 10 or 15 ms) */
+        if (!wait) Sleep(0); else WaitForSingleObject(s->ev, wait);
     }
     InterlockedExchange((LONG *)&s->waits, 0);
     if (go && (DWORD)s->cancel == me) go = 0;                                              /* (told so a moment ago: whoever called back relies on it) */

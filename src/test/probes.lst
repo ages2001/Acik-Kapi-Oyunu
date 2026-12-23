@@ -150,3 +150,4 @@ modtst
 cmdlen
 hosttst wsock32.lib
 synccan
+basetst user32.lib gdi32.lib

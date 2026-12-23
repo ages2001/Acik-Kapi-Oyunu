@@ -235,9 +235,11 @@ static BOOL swp158(HWND h, HWND a, int x, int y, int cx, int cy, UINT f, void *f
     return pos158(h, a, x, y, cx, cy, f);
 }
 void rexsh_front_new(HWND h);                                                   /* shimapi345.c */
+void rexsh_firstbase(HWND h);                                                   /* shimapi368.c */
 REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
 {
     BOOL r = swp158(h, a, x, y, cx, cy, f, ((void *const *)&h)[-1]);
+    if (r && (f & (SWP_SHOWWINDOW | SWP_FRAMECHANGED))) rexsh_firstbase(h);
     if (r && (f & (SWP_SHOWWINDOW | SWP_NOACTIVATE)) == SWP_SHOWWINDOW) { DWORD e = GetLastError(); rexsh_front_new(h); SetLastError(e); }
     return r;
 }

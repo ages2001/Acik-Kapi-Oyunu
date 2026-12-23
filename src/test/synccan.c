@@ -31,5 +31,5 @@ int main(void)
     for (i = 0; i < 200; i++) { ch = 'a'; WriteFile(wr, &ch, 1, &g, NULL); if (!ReadFile(r2, &ch, 1, &g, NULL) || ch != 'b') break; }
     is("200 questions and answers (milliseconds)", i == 200, GetTickCount() - t0); ch = 0; WriteFile(wr, &ch, 1, &g, NULL); WaitForSingleObject(t, 2000); CloseHandle(t);
     t = go(64); CloseHandle(wr); is("the other end closed: ERROR_BROKEN_PIPE", WaitForSingleObject(t, 2000) == 0 && !rok && rerr == 109, rerr);
-    printf("%d wrong\n", bad); ExitProcess(bad); return bad;
+    printf("%d wrong\n", bad); fflush(stdout); ExitProcess(bad); return bad;
 }
