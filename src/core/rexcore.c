@@ -1339,6 +1339,23 @@ static void tls_startup(void)
 }
 #endif /* !_WIN64 */
 
+/* called by the entry stub of a packed DLL (rexpe_hdr_entry): it runs with the
+ * header it came with, and gets the prepared one back afterwards */
+typedef struct { char id[4]; DWORD n, entry, old; BYTE hdr[1]; } RX_HDR;
+__declspec(dllexport) BOOL WINAPI RexHdrEntry(RX_HDR *r, HINSTANCE m, DWORD why, LPVOID resv)
+{
+    BOOL (WINAPI *f)(HINSTANCE, DWORD, LPVOID) = (BOOL (WINAPI *)(HINSTANCE, DWORD, LPVOID))((BYTE *)m + r->entry); BYTE *k; BOOL ok; DWORD p, q;
+    if (why != DLL_PROCESS_ATTACH) return f(m, why, resv);
+    k = (BYTE *)HeapAlloc(GetProcessHeap(), 0, r->n);
+    if (!k || !VirtualProtect(m, r->n, PAGE_READWRITE, &p)) { if (k) HeapFree(GetProcessHeap(), 0, k); return f(m, why, resv); }
+    memcpy(k, m, r->n); memcpy(m, r->hdr, r->n);
+    rexc_trace("a packed DLL starts with the header it came with", "", (DWORD)(ULONG_PTR)m, r->n);
+    ok = f(m, why, resv);
+    if (VirtualProtect(m, r->n, PAGE_READWRITE, &q)) memcpy(m, k, r->n);         /* (the unpacker may have changed the page) */
+    VirtualProtect(m, r->n, p, &q); HeapFree(GetProcessHeap(), 0, k);
+    return ok;
+}
+
 /* called by the entry stub of a prepared DLL that has thread-local storage,
  * before the DLL's own entry point (see above) */
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
@@ -2240,11 +2257,14 @@ static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
     if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
     return TRUE;
 }
-static DWORD WINAPI front_thread(LPVOID p)
+static int front_ours(const FRONT1 *f) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == f->pid; }
+/* 1: the program is over or the user has gone on to something else */
+static int front_first(FRONT1 *f)
 {
     typedef BOOL (WINAPI *SFW)(HWND);
-    FRONT1 *f = (FRONT1 *)p; DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
+    DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
         if (!f->proc) Sleep(200);
@@ -2253,8 +2273,27 @@ static DWORD WINAPI front_thread(LPVOID p)
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
-            break;
+            return 0;
         }
+    }
+    return 1;
+}
+/* The first window may be a picture shown while the program starts; when it
+ * goes, NT 3.x gives the foreground to another program's window, and the one
+ * it was shown for lay behind (the set-up of the .NET Framework 4).  So the
+ * next one is brought to the front as well, as long as this program was in
+ * front until then and its window lived for less than two minutes. */
+static DWORD WINAPI front_thread(LPVOID p)
+{
+    FRONT1 *f = (FRONT1 *)p; int again = 5;
+    while (again-- && !front_first(f) && (GetWindowLongA(f->found, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) {     /* (a window with a title is no such picture) */
+        DWORD t0 = GetTickCount(); int ours = 1, now;
+        while (GetTickCount() - t0 < 120000 && IsWindow(f->found) && IsWindowVisible(f->found)) {
+            if (!f->proc) Sleep(200);
+            else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
+            if ((now = front_ours(f)) != 0 || IsWindow(f->found)) ours = now;
+        }
+        if (!ours || front_ours(f) || (IsWindow(f->found) && IsWindowVisible(f->found))) break;
     }
     if (f->proc) CloseHandle(f->proc);
     HeapFree(GetProcessHeap(), 0, f);
@@ -3923,7 +3962,18 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
         return (f & 0x22) ? r : shadow_of(r);          /* not for data / image-resource loads */
     }
 }
+/* Petite's unpacker (BASS.DLL, many games) calls this with a stack that is
+ * not at a multiple of 4 - it has pushed the flags as 16 bits.  The kernel of
+ * Windows NT 3.1 refuses structures at such an address, so that no file could
+ * be opened: every DLL not loaded yet was "not found" (measured). */
+#if defined(__WATCOMC__) && !defined(_WIN64)
+extern HMODULE al_call(void *f, const void *a);
+#pragma aux al_call = "mov ebx, esp" "and esp, -4" "push edx" "call eax" "mov esp, ebx" parm [eax] [edx] value [eax] modify [ebx ecx edx];
+static HMODULE WINAPI loadlib_a(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return ((ULONG_PTR)&name & 3) ? al_call((void *)loadlib_a, name) : rexc_LoadLibraryExA(name, NULL, 0); }
+#else
 HMODULE WINAPI rexc_LoadLibraryA(LPCSTR name) { return rexc_LoadLibraryExA(name, NULL, 0); }
+#endif
 /* GetModuleHandle of a DLL the program has as a ReactOS alias (RXCOMCTL.DLL
  * for COMCTL32.DLL): the alias.  Delphi's CommCtrl takes TaskDialogIndirect
  * from GetModuleHandle("comctl32.dll") - none on NT 3.1, so HxD's language
@@ -4919,7 +4969,7 @@ static void ml_button(HWND w, DWORD st, const void *cls, int wide)
     typedef BOOL (WINAPI *P)(HWND);
     static P f; static int asked;
     DWORD v = GetVersion();
-    if (!w || !(st & 0x30C0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
+    if (!w || !(st & 0x3CC0) || !(st & WS_CHILD) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return;
     if ((ULONG_PTR)cls >= 0x10000UL && ((wide ? *(const WCHAR *)cls : *(const char *)cls) | 0x20) != 'b') return;      /* the bits mean other things to other classes */
     if (!asked) {
         asked = 1;

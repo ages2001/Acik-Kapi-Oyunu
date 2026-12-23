@@ -6,9 +6,351 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
 * files.c, media.c: a file in use gets another name and the new one its place at once, as Windows
   Installer does it; before, the new one came at the next start.
 * action.c: the log has asterisks for the properties a package lists in MsiHiddenProperties.
+* files.c, media.c, action.c, msipriv.h: a failed or cancelled installation puts files, registry values
+  and services back that were there before (msi_undo.c).  Before, they were removed with its own.
 
---- a/table.c	2026-12-22 15:08:48.580477136 +0300
-+++ b/table.c	2026-12-22 15:09:05.021046767 +0300
+--- a/action.c
++++ b/action.c
+@@ -2683,6 +2683,32 @@
+     return ret;
+ }
+ 
++/* keys that go with everything below them when the product goes: which are there already? */
++static UINT ITERATE_NoteTrees( MSIRECORD *row, void *param )
++{
++    MSIPACKAGE *package = param;
++    const WCHAR *name = MSI_RecordGetString( row, 4 ), *root_str;
++    MSICOMPONENT *comp = msi_get_loaded_component( package, MSI_RecordGetString( row, 6 ) );
++    WCHAR *path, *full;
++    HKEY root, hkey;
++
++    if (!comp || !MSI_RecordIsNull( row, 5 ) || !name || (name[0] != '-' && name[0] != '*') || name[1]) return ERROR_SUCCESS;
++    if (!(root_str = get_root_key( package, MSI_RecordGetInteger( row, 2 ), &root ))) return ERROR_SUCCESS;
++    deformat_string( package, MSI_RecordGetString( row, 3 ), &path );
++    if (path && (hkey = open_key( comp, root, path, FALSE, KEY_READ )))
++    {
++        RegCloseKey( hkey );
++        if ((full = malloc( (lstrlenW( root_str ) + lstrlenW( path ) + 1) * sizeof(WCHAR) )))
++        {
++            lstrcpyW( full, root_str ); lstrcatW( full, path );
++            msi_undo_note( package, 'K', full );
++            free( full );
++        }
++    }
++    free( path );
++    return ERROR_SUCCESS;
++}
++
+ static UINT ITERATE_WriteRegistryValues(MSIRECORD *row, LPVOID param)
+ {
+     MSIPACKAGE *package = param;
+@@ -2764,6 +2790,7 @@
+             free( new_value );
+             new_value = new;
+         }
++        msi_undo_value( package, root_key, get_registry_view( comp ), uikey + lstrlenW( szRoot ), deformated, hkey );
+         if (!check_first)
+         {
+             TRACE( "setting value %s of %s type %lu\n", debugstr_w(deformated), debugstr_w(uikey), type );
+@@ -2809,6 +2836,10 @@
+     if (rc != ERROR_SUCCESS)
+         return ERROR_SUCCESS;
+ 
++    MSI_IterateRecords(view, NULL, ITERATE_NoteTrees, package);
++    msiobj_release(&view->hdr);
++    rc = MSI_DatabaseOpenViewW(package->db, L"SELECT * FROM `Registry`", &view);
++    if (rc != ERROR_SUCCESS) return rc;
+     rc = MSI_IterateRecords(view, NULL, ITERATE_WriteRegistryValues, package);
+     msiobj_release(&view->hdr);
+     return rc;
+@@ -2948,7 +2979,9 @@
+ 
+     deformat_string( package, name, &deformated_name );
+ 
+-    if (delete_key) delete_tree( comp, hkey_root, deformated_key );
++    if (delete_key && package->need_rollback && msi_undo_noted( package, 'K', ui_key_str ))
++        TRACE( "%s was there before\n", debugstr_w(ui_key_str) );
++    else if (delete_key) delete_tree( comp, hkey_root, deformated_key );
+     else delete_value( comp, hkey_root, deformated_key, deformated_name );
+     free( deformated_key );
+ 
+@@ -5349,12 +5382,31 @@
+     return rc;
+ }
+ 
++/* a property the package lists in MsiHiddenProperties: Windows shows asterisks
++ * for its value (Office 2007's log had the product key in it otherwise) */
++static BOOL hidden_property(MSIPACKAGE *package, const WCHAR *name)
++{
++    WCHAR *list = msi_dup_property(package->db, L"MsiHiddenProperties"), *p, *q;
++    int len = name ? lstrlenW(name) : 0;
++    BOOL ret = FALSE;
++
++    for (p = list; p && *p && len && !ret; p = q)
++    {
++        for (q = p; *q && *q != ';'; q++) ;
++        ret = q - p == len && !memcmp(p, name, len * sizeof(WCHAR));
++        if (*q) q++;
++    }
++    free(list);
++    return ret;
++}
++
+ static UINT iterate_properties(MSIRECORD *record, void *param)
+ {
+     MSIRECORD *uirow;
+ 
+     uirow = MSI_CloneRecord(record);
+     if (!uirow) return ERROR_OUTOFMEMORY;
++    if (hidden_property(param, MSI_RecordGetString(record, 1))) MSI_RecordSetStringW(uirow, 2, L"**********");
+     MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
+     MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
+     msiobj_release(&uirow->hdr);
+@@ -5830,7 +5882,8 @@
+ 
+     if (!service)
+     {
+-        if (GetLastError() != ERROR_SERVICE_EXISTS)
++        if (GetLastError() == ERROR_SERVICE_EXISTS) msi_undo_note( package, 'S', name );
++        else
+         {
+             WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
+             if (is_vital)
+@@ -6229,6 +6282,12 @@
+         free( name );
+         return ERROR_SUCCESS;
+     }
++    if (package->need_rollback && msi_undo_noted( package, 'S', name ))
++    {
++        TRACE("service %s was there before\n", debugstr_w(name));
++        free( name );
++        return ERROR_SUCCESS;
++    }
+     stop_service( name );
+ 
+     scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
+@@ -7974,7 +8033,10 @@
+     if (rc == ERROR_SUCCESS)
+         ACTION_PerformEndAction(package, action, -1);
+     else if (rc == ERROR_INSTALL_USEREXIT)
++    {
+         ACTION_PerformEndAction(package, action, -2);
++        if (msi_undo_any( package )) package->need_rollback = TRUE;      /* REX: cancelled in the middle */
++    }
+     else if (rc == ERROR_INSTALL_SUSPEND)
+         ACTION_PerformEndAction(package, action, -4);
+     else  /* failed */
+@@ -7993,12 +8055,16 @@
+     {
+         WARN("installation failed, running rollback script\n");
+         execute_script( package, SCRIPT_ROLLBACK );
++        msi_undo_restore( package );
+     }
++    else if (rc != ERROR_SUCCESS && package->need_rollback) msi_undo_restore( package );      /* (a repair: what it wrote over) */
++    msi_undo_commit( package );
+     free( reinstall );
+     free( action );
+ 
+     if (rc == ERROR_SUCCESS && package->need_reboot_at_end)
+         return ERROR_SUCCESS_REBOOT_REQUIRED;
++    if (rc == ERROR_FUNCTION_FAILED) return ERROR_INSTALL_FAILURE;    /* REX: 1603, what an installer waits for (a custom action's program answered 1) */
+ 
+     return rc;
+ }
+--- a/files.c
++++ b/files.c
+@@ -148,6 +148,33 @@
+     return ret;
+ }
+ 
++/* A file in use.  Windows Installer gives it another name - that is allowed for a
++ * program or a DLL that runs - and puts the new one into its place at once: what
++ * comes later in the installation finds it (REGSVCS.EXE of the .NET Framework
++ * ran the old runtime with the new class library, because the setup program had
++ * the old one loaded).  The old one goes at the next start of the system. */
++BOOL msi_move_aside( MSIPACKAGE *package, const WCHAR *path )
++{
++    WCHAR *dir, *tmp, *p;
++    BOOL ret = FALSE;
++
++    if (!(dir = wcsdup( path ))) return FALSE;
++    if ((p = wcsrchr( dir, '\\' ))) *p = 0;
++    if ((tmp = malloc( (lstrlenW( dir ) + 16) * sizeof(WCHAR) )) && msi_get_temp_file_name( package, dir, L"msi", tmp ))
++    {
++        msi_delete_file( package, tmp );
++        if ((ret = msi_move_file( package, path, tmp, 0 )))
++        {
++            TRACE("%s is in use, now %s\n", debugstr_w(path), debugstr_w(tmp));
++            msi_move_file( package, tmp, NULL, MOVEFILE_DELAY_UNTIL_REBOOT );
++            package->need_reboot_at_end = 1;
++        }
++    }
++    free( tmp );
++    free( dir );
++    return ret;
++}
++
+ static BOOL apply_filepatch( MSIPACKAGE *package, const WCHAR *patch, const WCHAR *old, const WCHAR *new )
+ {
+     BOOL ret;
+@@ -433,6 +460,7 @@
+ 
+     TRACE("Copying %s to %s\n", debugstr_w(source), debugstr_w(file->TargetPath));
+ 
++    msi_undo_file( package, file->TargetPath, FALSE );
+     gle = copy_file_attributes( package, file, source );
+     if (gle == ERROR_SUCCESS)
+         return gle;
+@@ -449,6 +477,9 @@
+         gle = copy_file_attributes( package, file, source );
+         TRACE("Overwriting existing file: %d\n", gle);
+     }
++    if ((gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE || gle == ERROR_ACCESS_DENIED) &&
++        msi_move_aside( package, file->TargetPath ))
++        gle = copy_file_attributes( package, file, source );
+     if (gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE)
+     {
+         WCHAR *tmpfileW, *pathW, *p;
+@@ -585,6 +616,7 @@
+ 
+     if (package->script == SCRIPT_NONE)
+         return msi_schedule_action(package, SCRIPT_INSTALL, L"InstallFiles");
++    if (package->need_rollback) return ERROR_SUCCESS;                /* files taken away are put back by msi_undo_restore */
+ 
+     schedule_install_files(package);
+     mi = calloc(1, sizeof(MSIMEDIAINFO));
+@@ -723,6 +755,7 @@
+     if (!tmpfile) return ERROR_INSTALL_FAILURE;
+     if (apply_filepatch( package, patch->path, patch->File->TargetPath, tmpfile ))
+     {
++        msi_undo_file( package, patch->File->TargetPath, FALSE );
+         msi_delete_file( package, patch->File->TargetPath );
+         msi_move_file( package, tmpfile, patch->File->TargetPath, 0 );
+     }
+@@ -765,6 +798,7 @@
+ 
+         if ((path = msi_get_assembly_path( displayname )))
+         {
++            msi_undo_file( package, patch->File->TargetPath, FALSE );
+             if (!msi_copy_file( package, path, patch->File->TargetPath, FALSE ))
+             {
+                 ERR( "failed to copy file %s -> %s (%lu)\n", debugstr_w(path),
+@@ -888,6 +922,8 @@
+     if (options == msidbMoveFileOptionsMove)
+     {
+         TRACE("moving %s -> %s\n", debugstr_w(source), debugstr_w(dest));
++        msi_undo_file( package, source, TRUE );
++        msi_undo_file( package, dest, FALSE );
+         ret = msi_move_file( package, source, dest, MOVEFILE_REPLACE_EXISTING );
+         if (!ret)
+         {
+@@ -898,6 +934,7 @@
+     else
+     {
+         TRACE("copying %s -> %s\n", debugstr_w(source), debugstr_w(dest));
++        msi_undo_file( package, dest, FALSE );
+         ret = msi_copy_file( package, source, dest, FALSE );
+         if (!ret)
+         {
+@@ -1386,6 +1423,7 @@
+     }
+ 
+     TRACE("Removing duplicate %s of %s\n", debugstr_w(dest), debugstr_w(file->TargetPath));
++    msi_undo_file( package, dest, TRUE );
+     if (!msi_delete_file( package, dest ))
+     {
+         WARN( "failed to delete duplicate file %s (%lu)\n", debugstr_w(dest), GetLastError() );
+@@ -1504,6 +1542,7 @@
+         lstrcatW(path, filename);
+ 
+         TRACE("Deleting misc file: %s\n", debugstr_w(path));
++        msi_undo_file( package, path, TRUE );
+         msi_delete_file( package, path );
+     }
+     else
+@@ -1549,7 +1588,8 @@
+     if (package->script == SCRIPT_NONE)
+         return msi_schedule_action(package, SCRIPT_INSTALL, L"RemoveFiles");
+ 
+-    r = MSI_DatabaseOpenViewW(package->db, L"SELECT * FROM `RemoveFile`", &view);
++    r = package->need_rollback ? ERROR_CANCELLED :                  /* (undoing an installation: only what it wrote) */
++        MSI_DatabaseOpenViewW(package->db, L"SELECT * FROM `RemoveFile`", &view);
+     if (r == ERROR_SUCCESS)
+     {
+         r = MSI_IterateRecords(view, NULL, ITERATE_RemoveFiles, package);
+@@ -1579,6 +1619,12 @@
+             continue;
+         }
+ 
++        if (package->need_rollback && !msi_undo_wrote( package, file->TargetPath ))
++        {
++            TRACE("%s was there before\n", debugstr_w(file->TargetPath));
++            continue;
++        }
++
+         if (file->Version)
+         {
+             ver = msi_get_disk_file_version( package, file->TargetPath );
+@@ -1596,6 +1642,7 @@
+ 
+         TRACE("removing %s\n", debugstr_w(file->File) );
+ 
++        msi_undo_file( package, file->TargetPath, TRUE );
+         msi_set_file_attributes( package, file->TargetPath, FILE_ATTRIBUTE_NORMAL );
+         if (!msi_delete_file( package, file->TargetPath ))
+         {
+--- a/media.c
++++ b/media.c
+@@ -421,6 +421,7 @@
+     attrs = attrs & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM);
+     if (!attrs) attrs = FILE_ATTRIBUTE_NORMAL;
+ 
++    msi_undo_file( data->package, path, FALSE );
+     handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
+     if (handle == INVALID_HANDLE_VALUE)
+     {
+@@ -441,6 +442,13 @@
+             if (handle != INVALID_HANDLE_VALUE) goto done;
+             err = GetLastError();
+         }
++        if ((err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE || err == ERROR_ACCESS_DENIED) &&
++            msi_move_aside( data->package, path ))
++        {
++            handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
++            if (handle != INVALID_HANDLE_VALUE) goto done;
++            err = GetLastError();
++        }
+         if (err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE)
+         {
+             WCHAR *tmpfileW, *tmppathW, *p;
+--- a/msipriv.h
++++ b/msipriv.h
+@@ -469,6 +469,7 @@
+     struct list sourcelist_info;
+     struct list sourcelist_media;
+ 
++    void *undo;                      /* REX: msi_undo.c */
+     unsigned char scheduled_action_running : 1;
+     unsigned char commit_action_running : 1;
+     unsigned char rollback_action_running : 1;
+@@ -1106,6 +1107,15 @@
+ extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
+ extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
+ extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
++extern BOOL msi_move_aside( MSIPACKAGE *, const WCHAR * );
++extern void msi_undo_file( MSIPACKAGE *, const WCHAR *, BOOL );
++extern BOOL msi_undo_wrote( MSIPACKAGE *, const WCHAR * );
++extern void msi_undo_value( MSIPACKAGE *, HKEY, REGSAM, const WCHAR *, const WCHAR *, HKEY );
++extern void msi_undo_note( MSIPACKAGE *, WCHAR, const WCHAR * );
++extern BOOL msi_undo_noted( MSIPACKAGE *, WCHAR, const WCHAR * );
++extern BOOL msi_undo_any( MSIPACKAGE * );
++extern void msi_undo_restore( MSIPACKAGE * );
++extern void msi_undo_commit( MSIPACKAGE * );
+ extern BYTE *msi_get_file_version_info( MSIPACKAGE *, const WCHAR * );
+ extern BOOL msi_create_full_path( MSIPACKAGE *, const WCHAR * );
+ extern DWORD msi_get_disk_file_size( MSIPACKAGE *, const WCHAR * );
+--- a/table.c
++++ b/table.c
 @@ -62,6 +62,7 @@
      BYTE **data;
      BOOL *data_persistent;
@@ -195,109 +537,3 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  }
  
  struct transform_data
---- a/files.c	2026-12-22 15:23:41.289833606 +0300
-+++ b/files.c	2026-12-22 15:23:41.366877118 +0300
-@@ -148,6 +148,33 @@
-     return ret;
- }
- 
-+/* A file in use.  Windows Installer gives it another name - that is allowed for a
-+ * program or a DLL that runs - and puts the new one into its place at once: what
-+ * comes later in the installation finds it (REGSVCS.EXE of the .NET Framework
-+ * ran the old runtime with the new class library, because the setup program had
-+ * the old one loaded).  The old one goes at the next start of the system. */
-+BOOL msi_move_aside( MSIPACKAGE *package, const WCHAR *path )
-+{
-+    WCHAR *dir, *tmp, *p;
-+    BOOL ret = FALSE;
-+
-+    if (!(dir = wcsdup( path ))) return FALSE;
-+    if ((p = wcsrchr( dir, '\\' ))) *p = 0;
-+    if ((tmp = malloc( (lstrlenW( dir ) + 16) * sizeof(WCHAR) )) && msi_get_temp_file_name( package, dir, L"msi", tmp ))
-+    {
-+        msi_delete_file( package, tmp );
-+        if ((ret = msi_move_file( package, path, tmp, 0 )))
-+        {
-+            TRACE("%s is in use, now %s\n", debugstr_w(path), debugstr_w(tmp));
-+            msi_move_file( package, tmp, NULL, MOVEFILE_DELAY_UNTIL_REBOOT );
-+            package->need_reboot_at_end = 1;
-+        }
-+    }
-+    free( tmp );
-+    free( dir );
-+    return ret;
-+}
-+
- static BOOL apply_filepatch( MSIPACKAGE *package, const WCHAR *patch, const WCHAR *old, const WCHAR *new )
- {
-     BOOL ret;
-@@ -449,6 +476,9 @@
-         gle = copy_file_attributes( package, file, source );
-         TRACE("Overwriting existing file: %d\n", gle);
-     }
-+    if ((gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE || gle == ERROR_ACCESS_DENIED) &&
-+        msi_move_aside( package, file->TargetPath ))
-+        gle = copy_file_attributes( package, file, source );
-     if (gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE)
-     {
-         WCHAR *tmpfileW, *pathW, *p;
---- a/media.c	2026-12-22 15:23:41.289877852 +0300
-+++ b/media.c	2026-12-22 15:23:41.379194757 +0300
-@@ -441,6 +441,13 @@
-             if (handle != INVALID_HANDLE_VALUE) goto done;
-             err = GetLastError();
-         }
-+        if ((err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE || err == ERROR_ACCESS_DENIED) &&
-+            msi_move_aside( data->package, path ))
-+        {
-+            handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
-+            if (handle != INVALID_HANDLE_VALUE) goto done;
-+            err = GetLastError();
-+        }
-         if (err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE)
-         {
-             WCHAR *tmpfileW, *tmppathW, *p;
---- a/action.c	2026-12-22 15:08:48.580582974 +0300
-+++ b/action.c	2026-12-22 15:08:48.678452191 +0300
-@@ -5349,12 +5349,31 @@
-     return rc;
- }
- 
-+/* a property the package lists in MsiHiddenProperties: Windows shows asterisks
-+ * for its value (Office 2007's log had the product key in it otherwise) */
-+static BOOL hidden_property(MSIPACKAGE *package, const WCHAR *name)
-+{
-+    WCHAR *list = msi_dup_property(package->db, L"MsiHiddenProperties"), *p, *q;
-+    int len = name ? lstrlenW(name) : 0;
-+    BOOL ret = FALSE;
-+
-+    for (p = list; p && *p && len && !ret; p = q)
-+    {
-+        for (q = p; *q && *q != ';'; q++) ;
-+        ret = q - p == len && !memcmp(p, name, len * sizeof(WCHAR));
-+        if (*q) q++;
-+    }
-+    free(list);
-+    return ret;
-+}
-+
- static UINT iterate_properties(MSIRECORD *record, void *param)
- {
-     MSIRECORD *uirow;
- 
-     uirow = MSI_CloneRecord(record);
-     if (!uirow) return ERROR_OUTOFMEMORY;
-+    if (hidden_property(param, MSI_RecordGetString(record, 1))) MSI_RecordSetStringW(uirow, 2, L"**********");
-     MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
-     MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
-     msiobj_release(&uirow->hdr);
---- a/msipriv.h	2026-12-22 15:23:41.289901512 +0300
-+++ b/msipriv.h	2026-12-22 15:23:41.366694057 +0300
-@@ -1106,6 +1106,7 @@
- extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
- extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
- extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
-+extern BOOL msi_move_aside( MSIPACKAGE *, const WCHAR * );
- extern BYTE *msi_get_file_version_info( MSIPACKAGE *, const WCHAR * );
- extern BOOL msi_create_full_path( MSIPACKAGE *, const WCHAR * );
- extern DWORD msi_get_disk_file_size( MSIPACKAGE *, const WCHAR * );

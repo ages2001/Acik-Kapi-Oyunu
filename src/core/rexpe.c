@@ -967,7 +967,10 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     ztab = secVA + bl->len;
     for (z = 0; z < v->nsec; z++) {
         u32 vs = v->sec[z].VirtualSize, rs = v->sec[z].SizeOfRawData;
-        if (vs > rs) {
+        /* (one without any bytes in the file has zeros on Windows NT 3.1 too - measured - and must not be cleared: another
+         * DLL may have used this one before its start.  libwinpthread registers its frames with libgcc that way, and
+         * libgcc, its list emptied afterwards, ended Chocolate Doom with abort() when they were taken back) */
+        if (vs > rs && (rs || v->sec[z].PointerToRawData)) {
             u32 r = v->sec[z].VirtualAddress + rs, l = vs - rs; blob_put(bl, &r, 4); blob_put(bl, &l, 4); nz++;
             /* the routine writes there: a read-only section (.rdata with a
              * short raw size - UltraISO's) must let it */
@@ -2351,6 +2354,85 @@ int rexpe_tls_entry(const char *path)
     }
 done:
     pe_close(&v);
+    return rc;
+}
+
+/* A packed DLL whose unpacker takes a sum over the DLL's own header (Petite 2:
+ * "This file has been tampered with and MAY BE INFECTED BY A VIRUS!"; BASS.DLL,
+ * in hundreds of games).  A header that older systems load is another one - the
+ * version of the system in it alone - so for the time of its entry point the
+ * DLL has the one it came with: REXCORE!RexHdrEntry puts it there, calls the
+ * entry point, and takes it away again.  The stub hands over the record that
+ * stands behind it:
+ *
+ *     call $+5 / pop eax / push [esp+12] (three times: reserved, reason, module)
+ *     lea ecx,[eax+record] / push ecx / call [eax+slot] / ret 12
+ *     record: "REXH", bytes of the header, RVA of the entry point, 0, the header
+ *
+ * rexpe_packed: is it such a DLL?  Its entry point lies in code that is
+ * written to; which packer it is does not matter, the others do not look. */
+int rexpe_packed(const char *path)
+{
+    PEV v; int i, p = 0; u32 ep;
+    if (pe_open2(path, &v, NULL, 0, 1) != REXPE_OK) return 0;
+    ep = *(u32 *)(v.opt + 16);
+    if (!v.is64 && ep && (v.fh->Characteristics & 0x2000))
+        for (i = 0; i < v.nsec; i++) if (ep >= v.sec[i].VirtualAddress && ep - v.sec[i].VirtualAddress < v.sec[i].SizeOfRawData && (v.sec[i].Characteristics & 0xA0000000UL) == 0xA0000000UL) p = 1;
+    pe_close(&v); return p;
+}
+static u32 pre_slot(PEV *v, const char *fn)                          /* where the address of REXCORE!fn comes */
+{
+    long io = rva2off(v, v->dd[DDIR_IMPORT].VirtualAddress), no, to, ho; int q;
+    for (; io >= 0 && io + (long)sizeof(IMPD) <= v->size; io += (long)sizeof(IMPD)) {
+        IMPD *d = (IMPD *)(v->base + io);
+        if (!d->Name && !d->FirstThunk) break;
+        no = pe_peek(v, d->Name, 12); if (no < 0 || !ieq((const char *)(v->base + no), "REXCORE.DLL")) continue;
+        to = rva2off(v, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk);
+        for (q = 0; to >= 0 && *(u32 *)(v->base + to + (long)q * 4); q++) {
+            u32 e = *(u32 *)(v->base + to + (long)q * 4);
+            if (!(e & 0x80000000UL) && (ho = rva2off(v, e)) >= 0 && !strcmp((const char *)(v->base + ho + 2), fn)) return d->FirstThunk + (u32)q * 4;
+        }
+    }
+    return 0;
+}
+int rexpe_hdr_entry(const char *path, const char *orig)
+{
+    PEV v, o; int rc, i, last = 0; long eo, rel; u32 slot, ep, used, rva, n, len, have, add, target; u8 *c; SECH *s; FILE *f;
+    rc = pe_open2(orig, &o, NULL, 0, 1); if (rc != REXPE_OK) return rc;
+    rc = pe_open2(path, &v, NULL, 0, 1); if (rc != REXPE_OK) { pe_close(&o); return rc; }
+    n = o.headers_end; len = 36 + 16 + n; c = NULL; rc = REXPE_ERR_NOTFOUND;
+    if (v.is64 || !v.nsec || n > 0x1000 || n > (u32)o.size || (slot = pre_slot(&v, "RexHdrEntry")) == 0) goto done;
+    for (i = 1; i < v.nsec; i++) if (v.sec[i].VirtualAddress > v.sec[last].VirtualAddress) last = i;
+    s = &v.sec[last]; rc = REXPE_ERR_FORMAT; ep = *(u32 *)(v.opt + 16);
+    if (rva2off(&v, s->VirtualAddress) < 0 || (c = (u8 *)calloc(1, len)) == NULL) goto done;
+    used = alignup(s->VirtualSize, 4); have = s->SizeOfRawData; add = 0;
+    if (used + len > have) {                                         /* more of the file: the section has to end it */
+        if (s->PointerToRawData + have != (u32)v.size || !v.filealign) goto done;
+        add = alignup(used + len, v.filealign) - have;
+    }
+    rva = s->VirtualAddress + used; target = ep;
+    memcpy(c, "\xE8\0\0\0\0\x58\xFF\x74\x24\x0C\xFF\x74\x24\x0C\xFF\x74\x24\x0C\x8D\x88\x1F\0\0\0\x51\xFF\x90", 27);           /* (the record: stub + 36) */
+    rel = (long)slot - (long)(rva + 5); memcpy(c + 27, &rel, 4); memcpy(c + 31, "\xC2\x0C\0", 3);
+    eo = pe_peek(&v, ep, 13);
+    if (eo >= 0 && v.base[eo] == 0xE8 && v.base[eo + 5] == 0xE9) {    /* REX's own entry for NT 3.1 (emit_entry): the import addresses come first */
+        (void)rva2off(&v, ep); memcpy(&rel, v.base + eo + 6, 4); target = (u32)((long)(ep + 10) + rel);
+        rel = (long)rva - (long)(ep + 10); memcpy(v.base + eo + 6, &rel, 4);
+    } else *(u32 *)(v.opt + 16) = rva;
+    rc = REXPE_OK;
+    {   u8 *r = c + 36; memcpy(r, "REXH", 4); memcpy(r + 4, &n, 4); memcpy(r + 8, &target, 4); memcpy(r + 16, o.base, n); }
+    if (!add) memcpy(v.base + s->PointerToRawData + used, c, len);
+    else s->SizeOfRawData += add;
+    s->VirtualSize = used + len; s->Characteristics |= 0x20000000UL | SCN_READ | SCN_CODE;
+    if (alignup(s->VirtualAddress + s->VirtualSize, v.secalign) > *(u32 *)(v.opt + 56)) *(u32 *)(v.opt + 56) = alignup(s->VirtualAddress + s->VirtualSize, v.secalign);
+    rc = pe_writeback(&v, path);
+    if (rc == REXPE_OK && add) {
+        u8 *b = (u8 *)calloc(1, have + add - used);
+        if (!b || (f = fopen(path, "r+b")) == NULL) rc = REXPE_ERR_WRITE;
+        else { memcpy(b, c, len); if (fseek(f, (long)(s->PointerToRawData + used), SEEK_SET) || fwrite(b, 1, have + add - used, f) != have + add - used) rc = REXPE_ERR_WRITE; if (fclose(f)) rc = REXPE_ERR_WRITE; }
+        free(b);
+    }
+done:
+    free(c); pe_close(&v); pe_close(&o);
     return rc;
 }
 

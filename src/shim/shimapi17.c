@@ -47,7 +47,7 @@
 #include "rexgtr.h"
 
 #define REXAPI
-int rexsh_deep_view(void); int rexsh_screen_dc(HDC dc); int rexsh_knows_planes(const void *ra);         /* shimapi261.c */
+int rexsh_deep_view(void); int rexsh_dx_mode(int *w, int *h); int rexsh_screen_dc(HDC dc); int rexsh_knows_planes(const void *ra);         /* shimapi261.c */
 
 HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h);
 
@@ -484,12 +484,31 @@ static void mixto17(const DWORD *s, const DWORD *up, const DWORD *dn, BYTE *o, i
     if (x < w) o[x >> 1] = (BYTE)(t[x] << 4);
 }
 static int anypic17(const BYTE *f, int n) { int i; for (i = 0; i < n; i++) if (f[i] & FP_PIC) return 1; return 0; }
+/* A bitmap loaded from a file or a resource (shimapi41.c) is a picture of its own,
+ * not a surface with one somewhere on it.  When it has many colours - an installer's
+ * or a wizard's, one soft shade beside the other, in 256 colours - all of it is
+ * mixed; its even parts where they lie between others.  (The set-up of the .NET
+ * Framework 4: patches of grey and cyan instead of a blue that fades to white.) */
+static DWORD g_loading17;                              /* the thread that loads one */
+void rexsh_loading_picture(int on) { g_loading17 = on ? GetCurrentThreadId() : 0; }
+static void whole17(BYTE *f, int bw, int bh, const DWORD *seen)
+{
+    int i, n = 0, x, y, more = 3;
+    for (i = 0; i < 8; i++) n += fp_bits(seen[i]);
+    if (n < 48) return;
+    for (i = 0; i < bw * bh; i++) if (!(f[i] & FP_EVEN)) f[i] |= FP_PIC;
+    while (more--) for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) {
+        BYTE *p = f + y * bw + x;
+        if (!(*p & FP_PIC) && (x && (p[-1] & FP_PIC)) + (x + 1 < bw && (p[1] & FP_PIC)) + (y && (p[-bw] & FP_PIC)) + (y + 1 < bh && (p[bw] & FP_PIC)) >= 2) *p |= FP_PIC;
+    }
+}
 /* h rows of w 32-bit pixels, the first at top, as stored bytes at o (ost bytes a row); ax, ay: their place on the
  * screen.  0 = there is no picture in them and nothing was done */
 static int mixall17(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, int ax, int ay)
 {
-    int bw = FP_BLOCKS(w), bh = FP_BLOCKS(h), b, x, y, any = 0; FPSTAT *st; BYTE *f, *t;
+    int bw = FP_BLOCKS(w), bh = FP_BLOCKS(h), b, x, y, any = 0, load = g_loading17 && g_loading17 == GetCurrentThreadId(); FPSTAT *st; BYTE *f, *t; DWORD seen[8];
     if (w < PICMIN17 || h < PICMIN17 || !mixok17()) return 0;
+    memset(seen, 0, sizeof seen);
     st = (FPSTAT *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)bw * sizeof(FPSTAT) + (SIZE_T)bw * bh * 2 + (SIZE_T)w + 8);
     if (!st) return 0;
     f = (BYTE *)(st + bw); t = f + bw * bh;
@@ -497,9 +516,10 @@ static int mixall17(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost
     for (b = 0; b < bh; b++) {
         memset(st, 0, (size_t)bw * sizeof(FPSTAT));
         for (y = b << 4; y < (b << 4) + 16 && y < h; y++) fp_look(ROW17(y), w, st);
-        for (x = 0; x < bw; x++) f[b * bw + x] = fp_kind(st + x);
+        for (x = 0; x < bw; x++) { f[b * bw + x] = fp_kind(st + x); if (load) for (y = 0; y < 8; y++) seen[y] |= st[x].set[y]; }
     }
     fp_spread(f, t, bw, bh); t += bw * bh;
+    if (load) whole17(f, bw, bh, seen);
     if (anypic17(f, bw * bh)) for (any = 1, y = 0; y < h; y++, o += ost) {
         const BYTE *g = f + (y >> 4) * bw; b = y >> 4;
         if (!anypic17(g, bw)) fewto17(ROW17(y), o, w);
@@ -1076,20 +1096,26 @@ int rexsh_dib_direct(HDC dc, RECT *c, BYTE **bits, int *h, DWORD *stride, int *t
 
 /* A rectangle of a section, in dc's coordinates, as 32-bit pixels, the top row
  * first (0 where there is no bitmap), or such pixels back into it, clipped as
- * dc says.  0 = not a section, or one GDI has to draw on */
+ * dc says - also to a region of many rectangles (GDI+ clips to the outline of
+ * what it fills: every filled shape in a 32-bit buffer was lost, GPTEST row 3).
+ * 0 = not a section, or one GDI has to draw on */
 int rexsh_dib_rows(HDC dc, int x, int y, int w, int h, DWORD *px, int put)
 {
-    RX17_DIB *d; RECT c; int k, i, sx = 0, sy = 0, ow = w, ok = 0;
+    RX17_DIB *d; RECT c; int k, i, n, ow = w, ok = 0;
     if (!g_n || w <= 0 || h <= 0) return 0;
     lock17();
-    if ((d = plain17(dc, put ? &c : NULL)) != NULL && line17(d->w)) {
+    if ((d = plainx17(dc, put ? &c : NULL, 4 | RGN17)) != NULL && line17(d->w)) {
         ok = 1;
         if (!put) { SetRect(&c, -d->pdx, -d->pdy, d->w - d->pdx, d->h - d->pdy); if (x < c.left || y < c.top || x + w > c.right || y + h > c.bottom) memset(px, 0, (size_t)w * h * 4); }
-        if (cut17(&c, &x, &y, &w, &h, &sx, &sy)) for (k = 0; k < h; k++) {
-            DWORD *q = px + (long)(sy + k) * ow + sx;
-            if (!put) memcpy(q, row32_17(d, y + k + d->pdy, g_fline) + x + d->pdx, (size_t)w * 4);
-            else if (d->bpp == 32) memcpy(AT17(d, x, y + k), q, (size_t)w * 4);
-            else { BYTE *o = LN17(d, y + k); for (i = 0; i < w; i++) put32_17(o, d->bpp, x + d->pdx + i, q[i]); }
+        for (n = put ? NCLIP17(d) : 1; n-- > 0; ) {
+            int X = x, Y = y, W = w, H = h, sx = 0, sy = 0;
+            if (put) c = edge17(d, n);
+            if (cut17(&c, &X, &Y, &W, &H, &sx, &sy)) for (k = 0; k < H; k++) {
+                DWORD *q = px + (long)(sy + k) * ow + sx;
+                if (!put) memcpy(q, row32_17(d, Y + k + d->pdy, g_fline) + X + d->pdx, (size_t)W * 4);
+                else if (d->bpp == 32) memcpy(AT17(d, X, Y + k), q, (size_t)W * 4);
+                else { BYTE *o = LN17(d, Y + k); for (i = 0; i < W; i++) put32_17(o, d->bpp, X + d->pdx + i, q[i]); }
+            }
         }
     }
     unlock17();
@@ -1531,7 +1557,7 @@ REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, 
             lock17();
             if ((d = by_bm(bm)) != NULL) {
                 q->biWidth = d->w; q->biHeight = d->h; q->biPlanes = 1; q->biBitCount = (WORD)d->bpp;
-                q->biCompression = d->mk ? BI_BITFIELDS : BI_RGB; q->biSizeImage = d->size;
+                q->biCompression = d->mk || d->bpp == 16 || d->bpp == 32 ? BI_BITFIELDS : BI_RGB; q->biSizeImage = d->size;      /* (as Windows NT answers for every bitmap of 16 and 32 bits: SDL 2 asks a compatible bitmap for the display's format and takes nothing else) */
                 q->biXPelsPerMeter = q->biYPelsPerMeter = 0; q->biClrUsed = q->biClrImportant = 0;
             }
             unlock17();
@@ -1680,7 +1706,7 @@ REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWOR
     if (!r) r = (P)G17("CreateDIBitmap");
     if (!r) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     n = !bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ? 0 : (UINT)(bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight);
-    if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && rexsh_deep_view() && rexsh_screen_dc(dc) &&
+    if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && (rexsh_deep_view() || rexsh_dx_mode(NULL, NULL)) && rexsh_screen_dc(dc) &&
         (bm = rex_CreateCompatibleBitmap(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
         if (init == CBM_INIT && bits && bi) rex_SetDIBits(dc, bm, 0, n ? n : (UINT)(h->biHeight < 0 ? -h->biHeight : h->biHeight), bits, bi, use);
         return bm;
@@ -2580,6 +2606,16 @@ HBITMAP rexsh_ros_bitmap(int w, int h)
     if (b && bits) memset(bits, 0, (size_t)w * (size_t)h * 4);
     return b;
 }
+/* ... of the mode a game has set (16 bits: 5, 6 and 5 for red, green and blue, as REXDX.DLL says of it) */
+static HBITMAP mode_bitmap17(int w, int h, int bpp)
+{
+    struct { BITMAPINFOHEADER h; DWORD c[3]; } b; void *bits = NULL; HBITMAP bm;
+    if (bpp != 16) return rexsh_ros_bitmap(w, h);
+    memset(&b, 0, sizeof b); b.h.biSize = sizeof b.h; b.h.biWidth = w; b.h.biHeight = h; b.h.biPlanes = 1; b.h.biBitCount = 16; b.h.biCompression = BI_BITFIELDS; b.c[0] = 0xF800; b.c[1] = 0x7E0; b.c[2] = 0x1F;
+    bm = rex_CreateDIBSection(NULL, (const BITMAPINFO *)&b, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (bm && bits) memset(bits, 0, ((size_t)w * 2 + 3 & ~(size_t)3) * (size_t)h);
+    return bm;
+}
 /* A bitmap like the DIB section in a memory DC.  Windows NT 4.0 SP1 makes it
  * from what GetObject says about the section, and that calls every one of 32
  * bits BI_BITFIELDS, with masks of zero where it was made as BI_RGB: the call
@@ -2620,7 +2656,12 @@ static HBITMAP like17(HDC dc, int w, int h)
 }
 REXAPI HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h)
 {
-    const void *ra = ((void *const *)&dc)[-1];         /* the caller (stdcall: just below the first argument) */
+    const void *ra = ((void *const *)&dc)[-1]; int mb;  /* the caller (stdcall: just below the first argument) */
+    if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && (mb = rexsh_dx_mode(NULL, NULL)) != 0 && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra) && !host_cds17()) {
+        RX17_DIB *d = NULL; int deep = 1;
+        if (GetObjectType(dc) == OBJ_MEMDC) { lock17(); d = by_dc(dc); deep = d && d->bpp >= 16; unlock17(); }
+        if (deep) { HBITMAP b = mode_bitmap17(w, h, mb); if (b) return b; }
+    }
     if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && rexsh_deep_view() && rexsh_screen_dc(dc) && !rexsh_knows_planes(ra)) {
         /* the process is shown a screen of 32 bits (shimapi261.c); a memory DC
          * passes on the format of the picture in it, a fresh one is monochrome */

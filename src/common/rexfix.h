@@ -107,6 +107,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the number of the caret's timer message (shimapi361.c); a region for RedrawWindow (shimapi362.c) */
     { "PeekMessageW", FX_NT3 }, { "PeekMessageA", FX_NT3 }, { "GetMessageW", FX_NT3 }, { "GetMessageA", FX_NT3 }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
+    /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
+    { "ShowWindow", FX_NT31 },
+    /* the window procedure of a class without REX's thunk (shimapi80.c) */
+    { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }

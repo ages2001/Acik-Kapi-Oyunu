@@ -3,7 +3,7 @@
 
 by ages2001
 
-    python3 -I tools/mkroots.py certdata.txt OUT.BIN
+    python3 -I tools/mkroots.py certdata.txt OUT.BIN [CODEROOT.BIN]
 
 certdata.txt is the source of the list Firefox and NSS use
 (security/nss/lib/ckfw/builtins/certdata.txt of the Firefox sources).  Taken
@@ -15,6 +15,10 @@ that date goes with the root and REXNET's chain check honours it.
 OUT.BIN:  "RNR1", number of roots, then for each: length of the certificate,
 the date (seconds since 1970, 0 = none), the certificate (DER), filled up to
 a multiple of four bytes.  All numbers little-endian, 32 bits.
+
+CODEROOT.BIN (src/net, made by msroots.py): records of the same form, put behind
+them - Microsoft's own roots, and roots for signed programs (highest bit of the
+date).
 """
 import calendar
 import hashlib
@@ -52,7 +56,7 @@ def objects(text):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     certs, trust = [], {}
     for o in objects(open(sys.argv[1], encoding="utf-8").read()):
@@ -75,6 +79,11 @@ def main():
         names.append(c.get("CKA_LABEL", "").strip('"'))
     if len(names) < 100:
         sys.exit("only %d roots found - is this certdata.txt?" % len(names))
+    more, p, k = open(sys.argv[3], "rb").read() if len(sys.argv) > 3 else b"", 0, 0
+    while p < len(more):
+        p, k = p + 8 + (struct.unpack_from("<I", more, p)[0] + 3 & ~3), k + 1
+    out += more
+    names += ["for signed programs"] * k
     open(sys.argv[2], "wb").write(b"RNR1" + struct.pack("<I", len(names)) + out)
     print("%d roots (%d with a date limit), %d bytes" % (len(names), limited, len(out) + 8))
 

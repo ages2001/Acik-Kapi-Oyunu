@@ -25,6 +25,12 @@
  * short one (shimapi90.c), like in every other file function: a game read
  * its settings from "rainbowsav.ini" beside it, and NT 3.1 had only the
  * defaults for it - no saved game could be chosen.
+ *
+ * A section without a name ("[]") is found by Windows 2000 and XP when a
+ * program asks for section "".  NT 3.1 does not find it, and every key it
+ * writes there gets a "[]" of its own at the end of the file (INITEST).  Mario
+ * Forever keeps its keys that way: no key moved him.  A call for section ""
+ * is therefore answered here for a file in ANSI text too.
  */
 #include <windows.h>
 #include <string.h>
@@ -88,6 +94,24 @@ static HANDLE open72(const WCHAR *file, DWORD access, DWORD disp)
     }
     return CreateFileW(w, access, FILE_SHARE_READ, NULL, disp, FILE_ATTRIBUTE_NORMAL, NULL);
 }
+/* the text of a profile file in ANSI: only for the section without a name */
+static WCHAR *loada72(const WCHAR *file, DWORD *chars)
+{
+    HANDLE h; DWORD size, got = 0; char *a; WCHAR *t; int m = 0;
+    if (!file) return NULL;
+    if (is9x72()) WritePrivateProfileStringA(NULL, NULL, NULL, NULL);      /* what 9x still has in memory */
+    h = open72(file, GENERIC_READ, OPEN_EXISTING);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    size = GetFileSize(h, NULL);
+    a = size == 0xFFFFFFFFUL ? NULL : (char *)HeapAlloc(GetProcessHeap(), 0, size + 1);
+    if (a && size && (!ReadFile(h, a, size, &got, NULL) || got != size)) { HeapFree(GetProcessHeap(), 0, a); a = NULL; }
+    CloseHandle(h);
+    if (!a) return NULL;
+    t = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (size + 1) * sizeof(WCHAR));
+    if (t) { if (size) m = MultiByteToWideChar(CP_ACP, 0, a, (int)size, t, (int)size); t[m] = 0; *chars = (DWORD)m; }
+    HeapFree(GetProcessHeap(), 0, a);
+    return t;
+}
 /* the text of a UTF-16LE profile file (without its mark, NUL terminated,
  * from the process heap), or NULL when the file is not one */
 static WCHAR *load72(const WCHAR *file, DWORD *chars)
@@ -108,6 +132,14 @@ static WCHAR *load72(const WCHAR *file, DWORD *chars)
     CloseHandle(h);
     t[got / sizeof(WCHAR)] = 0;
     *chars = got / sizeof(WCHAR);
+    return t;
+}
+/* the text these functions answer from, or NULL: the system's function does it */
+static WCHAR *own72(const WCHAR *sec, const WCHAR *file, DWORD *chars, int *ansi)
+{
+    WCHAR *t = load72(file, chars);
+    *ansi = 0;
+    if (!t && sec && !sec[0]) { t = loada72(file, chars); *ansi = t != NULL; }
     return t;
 }
 static WCHAR up72(WCHAR c) { return (WCHAR)(c >= 'a' && c <= 'z' ? c - 32 : c); }
@@ -226,7 +258,7 @@ static void pair72(BUF72 *b, const WCHAR *key, const WCHAR *val)
 
 /* key NULL: the section is removed (and, with lines, written anew from that
  * double-NUL list); val NULL: the key is removed; else the key is set */
-static BOOL write72(const WCHAR *file, const WCHAR *text, const WCHAR *sec, const WCHAR *key, const WCHAR *val, const WCHAR *lines)
+static BOOL write72(const WCHAR *file, const WCHAR *text, const WCHAR *sec, const WCHAR *key, const WCHAR *val, const WCHAR *lines, int ansi)
 {
     const WCHAR *p = text; LINE72 l; int in = 0, seen = 0, done = 0; BUF72 b; HANDLE h; DWORD wr; BOOL ok;
     b.t = NULL; b.n = b.cap = 0; b.bad = 0;
@@ -256,6 +288,11 @@ static BOOL write72(const WCHAR *file, const WCHAR *text, const WCHAR *sec, cons
     if (b.bad) { if (b.t) HeapFree(GetProcessHeap(), 0, b.t); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
     h = open72(file, GENERIC_WRITE, CREATE_ALWAYS);
     if (h == INVALID_HANDLE_VALUE) { if (b.t) HeapFree(GetProcessHeap(), 0, b.t); return FALSE; }
+    if (ansi) {
+        int m = b.n ? WideCharToMultiByte(CP_ACP, 0, b.t, (int)b.n, NULL, 0, NULL, NULL) : 0; char *a = m ? (char *)HeapAlloc(GetProcessHeap(), 0, m) : NULL;
+        ok = !b.n || (a && WideCharToMultiByte(CP_ACP, 0, b.t, (int)b.n, a, m, NULL, NULL) && WriteFile(h, a, (DWORD)m, &wr, NULL));
+        if (a) HeapFree(GetProcessHeap(), 0, a);
+    } else
     ok = WriteFile(h, "\xFF\xFE", 2, &wr, NULL) && (!b.n || WriteFile(h, b.t, b.n * sizeof(WCHAR), &wr, NULL));
     CloseHandle(h);
     if (b.t) HeapFree(GetProcessHeap(), 0, b.t);
@@ -284,7 +321,7 @@ static void tr72(const char *what, const WCHAR *sec, const WCHAR *key, const WCH
 /* ---- the Unicode entry points ---- */
 REXAPI DWORD WINAPI rex_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR def, LPWSTR out, DWORD size, LPCWSTR file)
 {
-    DWORD n = 0, r; int found = 0; WCHAR fb[MAX_PATH * 2], *t = load72(file = file72(file, fb, 0), &n);
+    DWORD n = 0, r; int found = 0, an; WCHAR fb[MAX_PATH * 2], *t = own72(sec, file = file72(file, fb, 0), &n, &an);
     if (!t) return GetPrivateProfileStringW(sec, key, def, out, size, file);
     if (!sec) r = read72(t, 2, NULL, NULL, out, size, NULL);
     else if (!key) r = read72(t, 1, sec, NULL, out, size, NULL);
@@ -308,7 +345,7 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWS
 }
 REXAPI UINT WINAPI rex_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, LPCWSTR file)
 {
-    DWORD n = 0; int found = 0, neg = 0, i = 0; UINT v = 0; WCHAR b[40]; WCHAR fb[MAX_PATH * 2], *t = load72(file = file72(file, fb, 0), &n);
+    DWORD n = 0; int found = 0, neg = 0, i = 0, an; UINT v = 0; WCHAR b[40]; WCHAR fb[MAX_PATH * 2], *t = own72(sec, file = file72(file, fb, 0), &n, &an);
     if (!t) return GetPrivateProfileIntW(sec, key, def, file);
     b[0] = 0;
     if (sec && key) read72(t, 0, sec, key, b, 40, &found);
@@ -322,7 +359,7 @@ REXAPI UINT WINAPI rex_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, 
 }
 REXAPI DWORD WINAPI rex_GetPrivateProfileSectionW(LPCWSTR sec, LPWSTR out, DWORD size, LPCWSTR file)
 {
-    DWORD n = 0, r; WCHAR fb[MAX_PATH * 2], *t = load72(file = file72(file, fb, 0), &n);
+    DWORD n = 0, r; int an; WCHAR fb[MAX_PATH * 2], *t = own72(sec, file = file72(file, fb, 0), &n, &an);
     if (!t) return GetPrivateProfileSectionW(sec, out, size, file);
     r = sec ? read72(t, 3, sec, NULL, out, size, NULL) : 0;
     HeapFree(GetProcessHeap(), 0, t);
@@ -330,18 +367,18 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileSectionW(LPCWSTR sec, LPWSTR out, DWORD
 }
 REXAPI BOOL WINAPI rex_WritePrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR val, LPCWSTR file)
 {
-    DWORD n = 0; BOOL ok; WCHAR fb[MAX_PATH * 2], *t = load72(file = file72(file, fb, 1), &n);
+    DWORD n = 0; int an; BOOL ok; WCHAR fb[MAX_PATH * 2], *t = own72(sec, file = file72(file, fb, 1), &n, &an);
     if (!t) return WritePrivateProfileStringW(sec, key, val, file);
-    ok = sec ? write72(file, t, sec, key, val, NULL) : TRUE;      /* no section: "flush", nothing is cached here */
+    ok = sec ? write72(file, t, sec, key, val, NULL, an) : TRUE;      /* no section: "flush", nothing is cached here */
     HeapFree(GetProcessHeap(), 0, t);
     tr72(ok ? "ini set" : "ini set FAILED", sec, key, file, (DWORD)ok);
     return ok;
 }
 REXAPI BOOL WINAPI rex_WritePrivateProfileSectionW(LPCWSTR sec, LPCWSTR lines, LPCWSTR file)
 {
-    DWORD n = 0; BOOL ok; WCHAR fb[MAX_PATH * 2], *t = load72(file = file72(file, fb, 1), &n);
+    DWORD n = 0; int an; BOOL ok; WCHAR fb[MAX_PATH * 2], *t = own72(sec, file = file72(file, fb, 1), &n, &an);
     if (!t) return WritePrivateProfileSectionW(sec, lines, file);
-    ok = sec ? write72(file, t, sec, NULL, NULL, lines ? lines : L"\0") : FALSE;
+    ok = sec ? write72(file, t, sec, NULL, NULL, lines ? lines : L"\0", an) : FALSE;
     HeapFree(GetProcessHeap(), 0, t);
     return ok;
 }
@@ -369,11 +406,11 @@ static WCHAR *widel72(const char *a)
     return w;
 }
 static void free72(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
-static int uni72(const char *file)
+static int uni72(const char *file, const char *sec)
 {
-    WCHAR *wf = wide72(file), *t; DWORD n = 0;
+    WCHAR *wf = wide72(file), *t; DWORD n = 0; int an;
     if (!wf) return 0;
-    t = load72(wf, &n);
+    t = own72(sec && !sec[0] ? L"" : NULL, wf, &n, &an);
     free72(wf);
     if (!t) return 0;
     free72(t);
@@ -397,7 +434,7 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileStringA(LPCSTR sec, LPCSTR key, LPCSTR 
 {
     WCHAR *ws, *wk, *wd, *wf, *wo; DWORD r; char fb[MAX_PATH * 2];
     file = file72a(file, fb, 0);
-    if (!file || !uni72(file)) return GetPrivateProfileStringA(sec, key, def, out, size, file);
+    if (!file || !uni72(file, sec)) return GetPrivateProfileStringA(sec, key, def, out, size, file);
     if (!out || !size) return 0;
     ws = wide72(sec); wk = wide72(key); wd = wide72(def); wf = wide72(file);
     wo = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (size + 2) * sizeof(WCHAR));
@@ -413,7 +450,7 @@ REXAPI UINT WINAPI rex_GetPrivateProfileIntA(LPCSTR sec, LPCSTR key, INT def, LP
 {
     WCHAR *ws, *wk, *wf; UINT r; char fb[MAX_PATH * 2];
     file = file72a(file, fb, 0);
-    if (!file || !uni72(file)) return GetPrivateProfileIntA(sec, key, def, file);
+    if (!file || !uni72(file, sec)) return GetPrivateProfileIntA(sec, key, def, file);
     ws = wide72(sec); wk = wide72(key); wf = wide72(file);
     r = wf ? rex_GetPrivateProfileIntW(ws, wk, def, wf) : (UINT)def;
     free72(ws); free72(wk); free72(wf);
@@ -423,7 +460,7 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileSectionA(LPCSTR sec, LPSTR out, DWORD s
 {
     WCHAR *ws, *wf, *wo; DWORD r = 0; char fb[MAX_PATH * 2];
     file = file72a(file, fb, 0);
-    if (!file || !uni72(file)) return GetPrivateProfileSectionA(sec, out, size, file);
+    if (!file || !uni72(file, sec)) return GetPrivateProfileSectionA(sec, out, size, file);
     if (!out || !size) return 0;
     ws = wide72(sec); wf = wide72(file);
     wo = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (size + 2) * sizeof(WCHAR));
@@ -438,7 +475,7 @@ REXAPI BOOL WINAPI rex_WritePrivateProfileStringA(LPCSTR sec, LPCSTR key, LPCSTR
 {
     WCHAR *ws, *wk, *wv, *wf; BOOL r; char fb[MAX_PATH * 2];
     file = file72a(file, fb, 1);
-    if (!file || !uni72(file)) return WritePrivateProfileStringA(sec, key, val, file);
+    if (!file || !uni72(file, sec)) return WritePrivateProfileStringA(sec, key, val, file);
     ws = wide72(sec); wk = wide72(key); wv = wide72(val); wf = wide72(file);
     r = wf ? rex_WritePrivateProfileStringW(ws, wk, wv, wf) : FALSE;
     free72(ws); free72(wk); free72(wv); free72(wf);
@@ -448,7 +485,7 @@ REXAPI BOOL WINAPI rex_WritePrivateProfileSectionA(LPCSTR sec, LPCSTR lines, LPC
 {
     WCHAR *ws, *wl, *wf; BOOL r; char fb[MAX_PATH * 2];
     file = file72a(file, fb, 1);
-    if (!file || !uni72(file)) return WritePrivateProfileSectionA(sec, lines, file);
+    if (!file || !uni72(file, sec)) return WritePrivateProfileSectionA(sec, lines, file);
     ws = wide72(sec); wl = widel72(lines); wf = wide72(file);
     r = wf ? rex_WritePrivateProfileSectionW(ws, wl, wf) : FALSE;
     free72(ws); free72(wl); free72(wf);
