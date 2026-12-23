@@ -2645,8 +2645,6 @@ mfplat.dll     MFCreateEMEStoreObject                       no prototype in the 
 mfplat.dll     MFCreateFileFromHandle                       no prototype in the headers
 mfplat.dll     MFCreateGuid                                 no prototype in the headers
 mfplat.dll     MFCreateMFByteStreamOnIStreamWithFlags       no prototype in the headers
-mfplat.dll     MFCreateMFByteStreamOnStream                 no prototype in the headers
-mfplat.dll     MFCreateMFByteStreamOnStreamEx               no prototype in the headers
 mfplat.dll     MFCreateMediaEventResult                     no prototype in the headers
 mfplat.dll     MFCreateMediaExtensionActivateNoInit         no prototype in the headers
 mfplat.dll     MFCreateMediaExtensionAppServiceActivate     no prototype in the headers

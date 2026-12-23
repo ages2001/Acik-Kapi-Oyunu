@@ -202,6 +202,7 @@ static int lfn83(const char *dir, const char *name, char *sh)
  * and _REXLFN.TXT there says which that is.  1: sys = its short name in the
  * system folder, sh = the copy's name. */
 static void lfn83_none(void) { free(g_83m); g_83m = NULL; }
+int rexl_name83(const char *dir, const char *name, char *sh) { lfn83_none(); return lfn83(dir, name, sh); }       /* for rexpkg.c, which has just written the list */
 static int sys83(const char *name, char *sys, char *sh)
 {
     char s[MAX_PATH]; DWORD h = 2166136261UL; int i;

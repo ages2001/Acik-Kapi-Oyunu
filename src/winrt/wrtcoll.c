@@ -269,7 +269,8 @@ static WO *pair(const MIF *p, WMP *m, DWORD i)
 }
 #define MAP WMP *m = map_of(SELF); if (!m) return E_FAIL; (void)h
 #define KW (1 + (((WMP *)SELF->d)->k.z + 3) / 4)
-RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER; i = mfind(m, a + 1); if (i < 0) { memset(o, 0, m->v.z); return xa_miss(SELF, a + 1, (void **)o); } take(&m->v.t, o, m->v.b + i * m->v.z); return S_OK; }
+/* (a setting that has never been stored: nothing, and no error - programs ask for null) */
+RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER; i = mfind(m, a + 1); if (i < 0) { memset(o, 0, m->v.z); if (SELF->c && !strncmp(NM(SELF->c->name), "Windows.Storage.ApplicationData", 31)) return S_OK; return xa_miss(SELF, a + 1, (void **)o); } take(&m->v.t, o, m->v.b + i * m->v.z); return S_OK; }
 RAW(m_size) { MAP; if (!a[1]) return E_POINTER; *(DWORD *)a[1] = m->k.n; return S_OK; }
 RAW(m_has) { BYTE *o = (BYTE *)a[KW]; MAP; if (!o) return E_POINTER; *o = (BYTE)(mfind(m, a + 1) >= 0 || SUCCEEDED(xa_miss(SELF, a + 1, NULL))); return S_OK; }
 RAW(m_insert) { DWORD k = KW; MAP; return minsert(SELF, m, a + 1, a + k, (BYTE *)a[k + (m->v.z + 3) / 4]); }

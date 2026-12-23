@@ -425,6 +425,21 @@ static void missing(const REXAPPX *a, const char *names)  /* frameworks nobody h
     wsprintfA(m, "The program needs these packages as well, and they are not beside it:\n\n%.700s\nPut them (x86, .appx or .msix) into the same folder and try again. RetroExtender goes on without them now: the program may not start.", names);
     MessageBoxA(NULL, m, REX_NAME, MB_ICONEXCLAMATION | MB_OK);
 }
+/* "C:\REXAPPS\HILLCLIM" and the manifest's "HillClimbRacing.exe": the names the disk has (NT 3.1's FAT: HILLCL~1.EXE) */
+int rexl_name83(const char *dir, const char *name, char *sh);           /* rexldr.c */
+static void program(const char *dir, const char *rel, char *exe)
+{
+    char part[MAX_PATH], sh[16]; int i;
+    rex_strlcpy(exe, dir, MAX_PATH);
+    while (*rel) {
+        for (i = 0; *rel && *rel != '/' && *rel != '\\' && i < MAX_PATH - 1; ) part[i++] = *rel++;
+        part[i] = 0; while (*rel == '/' || *rel == '\\') rel++;
+        if (!i) continue;
+        if (rexl_name83(exe, part, sh)) rex_strlcpy(part, sh, sizeof part);
+        if (lstrlenA(exe) + lstrlenA(part) + 2 > MAX_PATH) return;
+        lstrcatA(exe, "\\"); lstrcatA(exe, part);
+    }
+}
 /* the whole way; exe: what is to be started.  1 done, 0 the user said no */
 /* the names a manifest takes from its resources ("ms-resource:AppName"): from the resources.pri of these packages */
 static void names(const ZIP *in, int n, int main_, REXAPPX *a)
@@ -495,7 +510,7 @@ int rexpkg_install(const char *self, const char *instdir, const char *path, int 
     }
     { char ic[MAX_PATH]; BYTE bg[3]; COLORREF c = 0; int hb = a.bg[0] == '#'; const char *s = a.bg + 1; for (; hb && *s; s++) c = c << 4 | (COLORREF)(*s <= '9' ? *s - '0' : (*s | 32) - 'a' + 10); bg[0] = (BYTE)(c >> 16); bg[1] = (BYTE)(c >> 8); bg[2] = (BYTE)c;
       wsprintfA(ic, "%s\\REXAPPX.ICO", dir); if (pic.p) { DWORD x, dark = 0, seen = 0; for (x = 0; x < (DWORD)(pic.w * pic.h); x++) if (pic.p[4 * x + 3] > 128) { seen++; if (pic.p[4 * x] > 230 && pic.p[4 * x + 1] > 230 && pic.p[4 * x + 2] > 230) dark++; } make_icon(&pic, ic, hb && seen && dark * 10 > seen * 9 ? bg : NULL); free(pic.p); } }          /* (a white picture is made for the tile's colour) */
-    wsprintfA(exe, "%s\\%s", dir, a.exe); for (i = 0; exe[i]; i++) if (exe[i] == '/') exe[i] = '\\';
+    program(dir, a.exe, exe);
     icons(self, dir, &a, exe); rexpk_end();
     if (lack[0] && !quiet) missing(&a, lack);
     free(t); CloseHandle(h);
@@ -504,12 +519,12 @@ int rexpkg_install(const char *self, const char *instdir, const char *path, int 
 /* a folder with an AppxManifest.xml, unpacked by somebody else */
 int rexpkg_folder(const char *self, const char *instdir, const char *xml, char *exe)
 {
-    static REXAPPX a; char dir[MAX_PATH], x[MAX_PATH]; int i; files(instdir); crc_init(); memset(&a, 0, sizeof a);
+    static REXAPPX a; char dir[MAX_PATH], x[MAX_PATH]; files(instdir); crc_init(); memset(&a, 0, sizeof a);
     if (!rexa_file(xml, &a)) return 0;
     if (!arch_ok(a.arch)) rexpk_die("This program is not for 32-bit (x86) processors: this Windows cannot run it, with or without RetroExtender.");
     if (a.framework || !a.exe[0]) rexpk_die("This is a part of other programs (a framework), not a program. Copy its files beside the program that needs it.");
     rex_dirname(xml, dir, MAX_PATH); wsprintfA(x, "%s\\REXAPPX.XML", dir); if (lstrcmpiA(xml, x)) CopyFileA(xml, x, FALSE);
-    wsprintfA(exe, "%s\\%s", dir, a.exe); for (i = 0; exe[i]; i++) if (exe[i] == '/') exe[i] = '\\';
+    program(dir, a.exe, exe);
     icons(self, dir, &a, exe);
     return 1;
 }

@@ -21,7 +21,7 @@ typedef struct { const char *lang; int scale, size, dark; } REXPRIQ;            
 
 static BYTE *rexp_read(const char *file, DWORD *n)
 {
-    HANDLE h = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); BYTE *b = NULL; DWORD z, got;
+    HANDLE h = REXPRI_OPEN(file); BYTE *b = NULL; DWORD z, got;
     *n = 0; if (h == INVALID_HANDLE_VALUE) return NULL;
     z = GetFileSize(h, NULL);
     if (z != 0xFFFFFFFFUL && z < 0x10000000UL && (b = (BYTE *)VirtualAlloc(NULL, z + 16, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL) { if (!ReadFile(h, b, z, &got, NULL) || got != z) { VirtualFree(b, 0, MEM_RELEASE); b = NULL; } else *n = z; }
@@ -30,6 +30,9 @@ static BYTE *rexp_read(const char *file, DWORD *n)
 }
 #define RP2(o) ((o) + 2 <= p->n ? (DWORD)*(const WORD *)(p->b + (o)) : 0)
 #define RP4(o) ((o) + 4 <= p->n ? *(const DWORD *)(p->b + (o)) : 0)
+#ifndef REXPRI_OPEN                                          /* (the DLLs of REX open files by their long names on a disk that has none) */
+#define REXPRI_OPEN(f) CreateFileA((f), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)
+#endif
 static int rexp_open(const char *file, REXPRI *p)
 {
     p->b = rexp_read(file, &p->n);
@@ -55,7 +58,7 @@ static int rexp_name(const REXPRI *p, DWORD o, int ascii, const WCHAR *w, int le
     for (i = 0; ; i++) { c = ascii ? (o + i < p->n ? p->b[o + i] : 0) : (int)RP2(o + i * 2); if (!c) return i == len; if (i >= len || rexp_low(c) != rexp_low(w[i])) return 0; }
 }
 /* the number ("index property") of an item; -1 */
-static long rexp_item(const REXPRI *p, DWORD o, DWORD len, int ex, const WCHAR *path)
+static long rexp_item(const REXPRI *p, DWORD o, DWORD len, int ex, const WCHAR *path, int dir)                 /* dir: a folder of that name */
 {
     DWORD n, ns, ni, uni, asc, end = o + len, t, i, q, un = RP2(o + 2), nn = RP2(o + 4), hx = 0; int depth;
     if (ex) { hx = !memcmp(p->b + o + 8, "[def_hnamesx]", 13); o += 16; }
@@ -64,7 +67,7 @@ static long rexp_item(const REXPRI *p, DWORD o, DWORD len, int ex, const WCHAR *
     if (n > 0x40000UL || ns > n || ni > n || t + n * 12 + ns * 8 + ni * 2 > end) return -1;
     asc = t + n * 12 + ns * 8 + ni * 2; { DWORD u = asc; asc = u + uni * 2; uni = u; }
     for (i = 0; i < n; i++) {
-        const BYTE *e = p->b + t + i * 12; int L = 0, k; if (e[7] & 0x10) continue;
+        const BYTE *e = p->b + t + i * 12; int L = 0, k; if (!(e[7] & 0x10) != !dir) continue;
         for (k = 0; path[k]; k++) ; L = k;
         for (q = i, depth = 0; depth < 40; depth++) {        /* from the item up to the root */
             const BYTE *f = p->b + t + q * 12; DWORD at = *(const WORD *)(f + 8) | (DWORD)(f[7] & 15) << 16, up = *(const WORD *)f; int a = (f[7] & 0x20) != 0;
@@ -134,7 +137,7 @@ static int rexp_get(const REXPRI *p, const WCHAR *path, const REXPRIQ *q, REXPRI
         env = RP2(o); sch = RP2(o + 4); rl = RP2(o + 6); dec = RP2(o + 8); nt = RP2(o + 10); ng = RP2(o + 12); nh = RP2(o + 14); nx = RP4(o + 16); nc = RP4(o + 20); dl = RP4(o + 24); xl = RP4(o + 28); (void)dl;
         if (!(h = rexp_sec(p, sch, id, &hl)) || memcmp(id, "[mrm_hschema", 12)) continue;
         ex = id[12] == 'e';
-        if ((it = rexp_item(p, h, hl, ex, path)) < 0) continue;
+        if ((it = rexp_item(p, h, hl, ex, path, 0)) < 0) continue;
         item = (DWORD)it;
         T = o + 32 + env + rl; G = T + nt * 8; H = G + ng * 4; I = H + nh * 4; X = I + nx * 4; C = X + xl;
         {   /* the group this item is in: the last one that begins at or before it */
@@ -166,6 +169,14 @@ static int rexp_get(const REXPRI *p, const WCHAR *path, const REXPRIQ *q, REXPRI
             out->p = p->b + z + f; out->n = l; return 1;
         }
     }
+    return 0;
+}
+/* is there anything below "Resources/Errors" */
+static int rexp_dir(const REXPRI *p, const WCHAR *path)
+{
+    DWORD i, o, len; char id[16];
+    if (!p->b) return 0;
+    for (i = 0; i < RP2(24); i++) if ((o = rexp_sec(p, i, id, &len)) != 0 && !memcmp(id, "[mrm_hschema", 12) && rexp_item(p, o, len, id[12] == 'e', path, 1) >= 0) return 1;
     return 0;
 }
 /* a text or a file's name as UTF-16; its length without the 0 at the end */

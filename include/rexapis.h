@@ -1168,7 +1168,9 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 209: C functions with 32-bit times, _putenv_s */
     "_time32", "_mktime32", "_mkgmtime32", "_difftime32", "_gmtime32", "_gmtime32_s", "_localtime32", "_localtime32_s", "_putenv_s", "_wputenv_s",
     /* batch 421: delay-loaded functions by the system, numbers of generic interfaces */
-    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra",
+    "ResolveDelayLoadedAPI", "ResolveDelayLoadsFromDll", "QueryOptionalDelayLoadedAPI", "RoGetParameterizedTypeInstanceIID", "RoParameterizedTypeExtraGetTypeSignature", "RoFreeParameterizedTypeExtra", "RoGetBufferMarshaler",
+    /* batch 422: Media Foundation: the source reader, byte streams */
+    "MFCreateSourceReaderFromURL", "MFCreateSourceReaderFromByteStream", "MFCreateFile", "MFCreateMFByteStreamOnStream", "MFCreateMFByteStreamOnStreamEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -71,7 +71,7 @@ static HRESULT ver8(WO *o, const char *k, const WORD *v) { wrt_put(o, k, 'v', v,
 static int signer(const char *dir)
 {
     static const char ST[] = "Microsoft Marketplace CA"; char f[MAX_PATH]; HANDLE h; DWORD n, i; BYTE *b; int r = 0;
-    wsprintfA(f, "%.230s\\AppxSignature.p7x", dir); h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    wsprintfA(f, "%.230s\\AppxSignature.p7x", dir); h = wrt_open(f); if (h == INVALID_HANDLE_VALUE) return 0;
     n = GetFileSize(h, NULL); b = n && n < 0x100000UL ? (BYTE *)wrt_alloc(n) : NULL;
     if (b && ReadFile(h, b, n, &n, NULL)) { r = 1; for (i = 0; i + sizeof ST - 1 <= n; i++) if (!memcmp(b + i, ST, sizeof ST - 1)) { r = 3; break; } }
     wrt_free(b); CloseHandle(h);

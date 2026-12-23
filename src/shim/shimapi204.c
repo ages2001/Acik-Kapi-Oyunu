@@ -626,6 +626,15 @@ static HRESULT dll204(LPCWSTR name, WCHAR *out)
     if (ty == REG_EXPAND_SZ) ExpandEnvironmentStringsW(t, out, MAX_PATH); else lstrcpyW(out, t);
     return S_OK;
 }
+/* by way of REXCORE, which prepares the DLL and knows its long name on a disk with short ones; its folder first for what it needs */
+static HMODULE load204(LPCWSTR dll)
+{
+    typedef HMODULE (WINAPI *P)(LPCWSTR, HANDLE, DWORD); HMODULE c = GetModuleHandleA("REXCORE.DLL"), m; P f = c ? (P)GetProcAddress(c, "LoadLibraryExW") : NULL; int i, path = 0; char a[MAX_PATH];
+    for (i = 0; dll[i]; i++) if (dll[i] == '\\') path = 1;
+    m = f ? f(dll, NULL, path ? 8 : 0) : LoadLibraryW(dll);   /* LOAD_WITH_ALTERED_SEARCH_PATH */
+    if (!m) { DWORD e = GetLastError(); a[0] = 0; WideCharToMultiByte(CP_ACP, 0, dll, -1, a, sizeof a, NULL, NULL); a[sizeof a - 1] = 0; rexsh_trace("the DLL of a class is not loaded", a, e, 0); SetLastError(e); }
+    return m;
+}
 REXAPI HRESULT WINAPI rex_RoGetActivationFactory(PVOID name, const GUID *iid, PVOID *out)
 {
     RF204 *r; GF204 get = NULL; PVOID f = NULL; HRESULT hr; WCHAR dll[MAX_PATH]; HMODULE m = NULL; char a[120];
@@ -646,7 +655,7 @@ REXAPI HRESULT WINAPI rex_RoGetActivationFactory(PVOID name, const GUID *iid, PV
             rexsh_trace("no such Windows Runtime class here", a, (DWORD)hr, 0);
             return hr;
         }
-        m = LoadLibraryW(dll);
+        m = load204(dll);
         if (!m) return (HRESULT)(GetLastError() | 0x80070000UL);
         get = (GF204)GetProcAddress(m, "DllGetActivationFactory");
         if (!get) { FreeLibrary(m); return (HRESULT)0x80004005L; }

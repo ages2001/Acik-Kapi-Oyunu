@@ -1418,12 +1418,23 @@ __declspec(dllexport) BOOL WINAPI RexHdrEntry(RX_HDR *r, HINSTANCE m, DWORD why,
     return ok;
 }
 
+/* A thread ends: Windows calls what is registered with FlsAlloc before any DLL
+ * is told.  REXSHIM's own DllMain comes last (it was loaded first), so the
+ * first DLL with an entry stub asks for it here.  .NET Native's runtime ends
+ * the whole program when its DllMain sees a thread it has not been called for. */
+static void fls_first(void)
+{
+    static void (WINAPI *f)(void); static int tried;
+    if (!tried) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); f = m && p_GetProcAddress ? (void (WINAPI *)(void))p_GetProcAddress(m, "RexFlsThreadEnd") : NULL; tried = 1; }
+    if (f) f();
+}
 /* called by the entry stub of a prepared DLL that has thread-local storage,
  * before the DLL's own entry point (see above) */
 __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID resv)
 {
 #ifndef _WIN64
     const RX_TLSDIR *d; int i, slot = -1, kind, own; RX_TLSTHR *t; RX_TLSCB *cb;
+    if (reason == DLL_THREAD_DETACH) fls_first();
     if (!g_tls_ready) return;
     d = tls_dir2(m, &kind);
     if (!d) return;
@@ -4637,8 +4648,42 @@ static int w_to_utf7(LPCWSTR s, int n, LPSTR d, int cap)
     return o;
 #undef OUT7
 }
+/* The other one-byte code pages (rexsbcs.h): a Windows NT 3.1, 3.5x or 95 has
+ * only those of its own language, and a program that reads a Turkish or
+ * Russian text got nothing.  Only a page the system refuses is done here. */
+#include "../common/rexsbcs.h"
+static int own_page(UINT cp)
+{
+    static char known[sizeof rexsb_cp / sizeof *rexsb_cp]; typedef BOOL (WINAPI *PV)(UINT); PV vc; int i;      /* 1 the system's, 2 ours */
+    if (cp < 400 || (i = rexsb_find(cp)) < 0) return -1;
+    if (!known[i]) { vc = (PV)GetProcAddress(GetModuleHandleA("kernel32.dll"), "IsValidCodePage"); known[i] = (char)(!vc || vc(cp) ? 1 : 2); }
+    return known[i] == 2 ? i : -1;
+}
+static int page_to_w(int p, DWORD fl, const unsigned char *s, int n, LPWSTR d, int cap)
+{
+    int i; WCHAR w;
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    if (fl & 8) for (i = 0; i < n; i++) if (s[i] && !rexsb_to(p, s[i])) { SetLastError(1113 /* ERROR_NO_UNICODE_TRANSLATION */); return 0; }
+    if (!cap) return n;
+    for (i = 0; i < n && i < cap; i++) { w = rexsb_to(p, s[i]); d[i] = (WCHAR)(w || !s[i] ? w : 0xFFFD); }
+    if (n > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    return n;
+}
+static int w_to_page(int p, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
+{
+    int i, c; char x = def && *def ? *def : '?';
+    if (used) *used = FALSE;
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    if (cap && n > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    for (i = 0; i < n; i++) {
+        if ((c = rexsb_from(p, s[i])) < 0) { if (fl & 0x80) { SetLastError(1113); return 0; } if (used) *used = TRUE; c = (unsigned char)x; }
+        if (cap) d[i] = (char)c;
+    }
+    return n;
+}
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
+    int own;
     conv_init();
     if (!cap) d = NULL;          /* only the length is asked: where to is not looked at (Snes9x passes a pointer it has not set yet: by chance the source's) */
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
@@ -4652,6 +4697,11 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_mb2w) return 0;
+    if ((own = own_page(cp)) >= 0) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return page_to_w(own, fl, (const unsigned char *)s, n, d, cap);
+    }
     if (fl & ~0xFUL) {                                                          /* (NT 3.1: ERROR_INVALID_PARAMETER) */
         SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_mb2w(cp, 0, "a", 1, NULL, 0) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
         return 0;
@@ -4673,6 +4723,7 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
 }
 int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
 {
+    int own;
     conv_init();
     if (!cap) d = NULL;
     if ((cp == 65001 && !g_utf8_host) || (cp == 65000 && !g_utf7_host)) {
@@ -4687,6 +4738,11 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
     }
     if (cp == 3 && !g_cp3_host) cp = thread_cp();
     if (!g_w2mb) return 0;
+    if ((own = own_page(cp)) >= 0) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return w_to_page(own, fl, s, n, d, cap, def, used);
+    }
     if (fl & ~0x6F0UL) {                                                        /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
         SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_w2mb(cp, 0, L"a", 1, NULL, 0, NULL, NULL) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
         return 0;

@@ -85,7 +85,8 @@ struct WO {
 typedef struct { const char *m; void *f; } WM;
 typedef struct { const char *iface; const WM *m; int raw; } WI;                 /* iface: with '*' at its end all that begin so; raw: HRESULT WINAPI f(const WTH *, DWORD *args) */
 typedef struct { const char *cls; HRESULT (*init)(WO *o); int bag; } WC;                /* cls: a class, or with '*' at its end all that begin so; bag: properties are kept and given back */
-typedef struct { const MIF *i; const MME *m; void *f; const char *key; DWORD hash; WORD nb; BYTE op, raw; int no; const MIF *inst; } WTH;      /* one method; i: the interface it is defined in, inst: with its types */
+typedef struct { const MIF *i; const MME *m; void *f; const char *key; DWORD hash; WORD nb; BYTE op, raw; int no; const MIF *inst; } WTH;
+#define SLOT(h) ((h)->no + 6)                                /* its place in the table: which one of several with the same name */      /* one method; i: the interface it is defined in, inst: with its types */
 /* interfaces that are not in the metadata (IBufferByteAccess ...): the object is t->o as well; the first three methods are always xi_qi, xi_add, xi_rel */
 typedef struct { void *const *v; WO *o; } XF;
 typedef struct { const char *cls; GUID iid; void *const *v; } WX;
@@ -174,6 +175,7 @@ void wrt_flush(void);                                        /* settings that ar
 WO  *wrt_uri(HS s);                                          /* NULL: not one */
 int  wrt_utf8(const BYTE *s, int n, WCHAR *w); int wrt_to8(const WCHAR *w, int n, BYTE *b);
 void wrt_language(char *b);
+HANDLE wrt_open(const char *path);                           /* to be read, by its long name also where the disk has short ones (NT 3.1's FAT); INVALID_HANDLE_VALUE */
 /* ---- wrtstor.c, wrtpri.c ---------------------------------------------------------------- */
 WO  *wrt_folder(HS path); WO *wrt_file(HS path);             /* StorageFolder, StorageFile */
 HS   wrt_resource(const char *dir, const char *name, const char *map);        /* a text of resources.pri; NULL: none */

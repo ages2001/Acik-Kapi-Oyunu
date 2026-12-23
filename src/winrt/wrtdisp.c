@@ -170,6 +170,9 @@ static HRESULT WINAPI one_of(WF *t, void **out)              /* GetForCurrentVie
 static HRESULT WINAPI ip_rect(WF *t, FRECT *out) { FRECT r; (void)t; memset(&r, 0, sizeof r); OUTP(r); }
 static HRESULT WINAPI ip_try(WF *t, BYTE *out) { (void)t; OUTP(0); }                      /* there is no keyboard on the screen */
 static const WM M_ONE[] = { { "GetForCurrentView", (void *)one_of }, { NULL, NULL } };
+static HRESULT WINAPI pv_one(WF *t, void **out)              /* what a touch leaves on the screen: there is none, the settings are kept */
+{ BYTE y = 1; int first = !wrt_prop(t->o, "*view"); HRESULT hr = one_of(t, out); WO *o = wo_of(wrt_get_o(t->o, "*view")); if (first && o) { wrt_put(o, "IsContactFeedbackEnabled", 'b', &y, 1); wrt_put(o, "IsBarrelButtonFeedbackEnabled", 'b', &y, 1); } return hr; }
+static const WM M_PVS[] = { { "GetForCurrentView", (void *)pv_one }, { NULL, NULL } };
 static const WM M_IP[] = { { "get_OccludedRect", (void *)ip_rect }, { NULL, NULL } };
 static const WM M_IP2[] = { { "TryShow", (void *)ip_try }, { "TryHide", (void *)ip_try }, { NULL, NULL } };
 static HRESULT WINAPI cap_mouse(WF *t, int *out) { (void)t; OUTP(GetSystemMetrics(SM_MOUSEPRESENT) != 0); }
@@ -196,7 +199,7 @@ const WI wrt_i_disp[] = {
     { "Windows.UI.ViewManagement.IApplicationViewStatics3", M_AVS3, 0 }, { "Windows.UI.ViewManagement.IApplicationViewFullscreenStatics", M_AVF, 0 }, { "Windows.UI.ViewManagement.IApplicationViewInteropStatics", M_AVI, 0 },
     { "Windows.Graphics.Display.IDisplayInformation", M_DI, 0 }, { "Windows.Graphics.Display.IDisplayInformation2", M_DI2, 0 }, { "Windows.Graphics.Display.IDisplayInformation3", M_DI3, 0 }, { "Windows.Graphics.Display.IDisplayInformation4", M_DI4, 0 }, { "Windows.Graphics.Display.IDisplayInformationStatics", M_DIS, 0 }, { "Windows.Graphics.Display.IDisplayPropertiesStatics", M_DPS, 0 },
     { "Windows.UI.ViewManagement.IUISettings", M_US, 0 }, { "Windows.UI.ViewManagement.IUISettings2", M_US2, 0 }, { "Windows.UI.ViewManagement.IUISettings3", M_US3, 0 }, { "Windows.UI.ViewManagement.IUISettings4", M_US4, 0 }, { "Windows.UI.ViewManagement.IUISettings5", M_US5, 0 }, { "Windows.UI.ViewManagement.IAccessibilitySettings", M_AS, 0 },
-    { "Windows.UI.Core.ISystemNavigationManagerStatics", M_ONE, 0 }, { "Windows.UI.ViewManagement.IInputPaneStatics", M_ONE, 0 }, { "Windows.UI.ViewManagement.IInputPane", M_IP, 0 }, { "Windows.UI.ViewManagement.IInputPane2", M_IP2, 0 }, { "Windows.UI.Input.IEdgeGestureStatics", M_ONE, 0 }, { "Windows.UI.ApplicationSettings.ISettingsPaneStatics", M_ONE, 0 },
+    { "Windows.UI.Core.ISystemNavigationManagerStatics", M_ONE, 0 }, { "Windows.UI.Input.IPointerVisualizationSettingsStatics", M_PVS, 0 }, { "Windows.UI.ViewManagement.IInputPaneStatics", M_ONE, 0 }, { "Windows.UI.ViewManagement.IInputPane", M_IP, 0 }, { "Windows.UI.ViewManagement.IInputPane2", M_IP2, 0 }, { "Windows.UI.Input.IEdgeGestureStatics", M_ONE, 0 }, { "Windows.UI.ApplicationSettings.ISettingsPaneStatics", M_ONE, 0 },
     { "Windows.ApplicationModel.DataTransfer.IDataTransferManagerStatics", M_ONE, 0 }, { "Windows.ApplicationModel.Search.ISearchPaneStatics", M_ONE, 0 },
     { "Windows.Devices.Input.IMouseCapabilities", M_MC, 0 }, { "Windows.Devices.Input.IKeyboardCapabilities", M_KC, 0 }, { "Windows.Devices.Input.ITouchCapabilities", M_TC, 0 }, { "Windows.Devices.Input.IMouseDeviceStatics", M_ONE, 0 }, { NULL, NULL, 0 } };
 const WC wrt_c_disp[] = { { NULL, NULL, 0 } };

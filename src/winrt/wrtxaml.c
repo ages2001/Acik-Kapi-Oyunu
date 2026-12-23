@@ -667,7 +667,7 @@ static HRESULT page_file(void *uri, const BYTE **b, DWORD *n, HANDLE *map)      
     for (q = (int)L; q > 0 && w[q] != '.'; q--) ; if (q > 0) { w[q + 1] = 'x'; w[q + 2] = 'b'; w[q + 3] = 'f'; w[q + 4] = 0; }
     q = wrt_pri_file(w, b, n, r); if (q == 1) return S_OK;
     f = hs_new(q == 2 ? r : w, -1); lstrcpyA(a, wrt_package()->dir); lstrcatA(a, "\\"); hs_to_a(f, a + lstrlenA(a), MAX_PATH - lstrlenA(a)); hs_del(f); { char *c; for (c = a; *c; c++) if (*c == '/') *c = '\\'; }
-    h = CreateFileA(a, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) { wrt_log("the page %s is not there", a); return 0x80070002L; }
+    h = wrt_open(a); if (h == INVALID_HANDLE_VALUE) { wrt_log("the page %s is not there", a); return 0x80070002L; }
     *n = GetFileSize(h, NULL); *map = CreateFileMappingA(h, NULL, PAGE_READONLY, 0, 0, NULL); CloseHandle(h); if (!*map) return E_FAIL;
     *b = (const BYTE *)MapViewOfFile(*map, FILE_MAP_READ, 0, 0, 0);
     return *b ? S_OK : E_FAIL;

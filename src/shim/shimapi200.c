@@ -271,6 +271,20 @@ REXAPI BOOL WINAPI rex_CompareObjectHandles(HANDLE a, HANDLE b)
 /* ---- failing fast (Windows 7) ---------------------------------------------------------- */
 /* No handler of the program's is asked: the system's own report ("application
  * error", Dr. Watson) and the end of the process. */
+/* for the trace: what the record says, and which code of which file is on the stack */
+static void failwhy(const EXCEPTION_RECORD *r)
+{
+    char b[160], f[MAX_PATH]; DWORD i, n = 0; DWORD_PTR here, *sp = (DWORD_PTR *)&here; MEMORY_BASIC_INFORMATION m;
+    for (i = 0; i < r->NumberParameters && i < 15; i++) { wsprintfA(b, "  information %lu: %08lX", i, (DWORD)r->ExceptionInformation[i]); rexsh_trace(b, "", 0, 0); }
+    if (!VirtualQuery(sp, &m, sizeof m)) return;
+    for (i = 0; i < 4096 && n < 60 && (BYTE *)(sp + i + 1) <= (BYTE *)m.BaseAddress + m.RegionSize; i++) {
+        MEMORY_BASIC_INFORMATION q; const char *p; int k;
+        if (sp[i] < 0x10000 || !VirtualQuery((LPCVOID)sp[i], &q, sizeof q) || q.State != MEM_COMMIT || !q.AllocationBase || !(q.Protect & 0xF0)) continue;                /* executable */
+        if (!GetModuleFileNameA((HMODULE)q.AllocationBase, f, MAX_PATH)) continue;
+        for (p = f, k = 0; f[k]; k++) if (f[k] == '\\') p = f + k + 1;
+        wsprintfA(b, "  stack+%lx: %.60s+%lx", i * (DWORD)sizeof *sp, p, (DWORD)(sp[i] - (DWORD_PTR)q.AllocationBase)); rexsh_trace(b, "", 0, 0); n++;
+    }
+}
 REXAPI void WINAPI rex_RaiseFailFastException(PEXCEPTION_RECORD rec, PCONTEXT ctx, DWORD flags)
 {
     EXCEPTION_RECORD r; CONTEXT c; EXCEPTION_POINTERS ep; DWORD code;
@@ -292,6 +306,7 @@ REXAPI void WINAPI rex_RaiseFailFastException(PEXCEPTION_RECORD rec, PCONTEXT ct
     ep.ExceptionRecord = &r; ep.ContextRecord = &c;
     code = r.ExceptionCode;
     rexsh_trace("RaiseFailFastException", "", code, (DWORD)(ULONG_PTR)r.ExceptionAddress);
+    failwhy(&r);
     if (!(flags & 2)) {                                                         /* FAIL_FAST_NO_HARD_ERROR_DLG */
         SetUnhandledExceptionFilter(NULL);
         UnhandledExceptionFilter(&ep);

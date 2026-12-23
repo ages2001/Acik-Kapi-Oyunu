@@ -148,8 +148,9 @@ static void end208(THR208 *t)                                                   
     DWORD i; PVOID v; PFLS208 cb;
     for (i = 1; i < t->n; i++) {
         if ((v = t->v[i]) == NULL) continue;
-        cb = g_f208[i].used ? g_f208[i].cb : NULL; t->v[i] = NULL;
-        if (cb && here208(i)) cb(v);
+        cb = g_f208[i].used ? g_f208[i].cb : NULL;
+        if (cb && here208(i)) cb(v);                                                 /* (FlsGetValue still gives the value in there: .NET Native's runtime asks) */
+        if (i < t->n) t->v[i] = NULL;
     }
     EnterCriticalSection(&g_fcs208);
     t->prev->next = t->next; if (t->next) t->next->prev = t->prev;
@@ -167,6 +168,7 @@ void rexsh_fls_thread(void)
     end208(t);
     TlsSetValue(g_fsl208, NULL);
 }
+void WINAPI rex_FlsThreadEnd(void) { rexsh_fls_thread(); }                         /* exported for REXCORE: before the DLLs are told (rexcore.c, fls_first) */
 /* the fibres of shimapi13.c (systems without their own) */
 void rexsh_fls_switch(const void *from, const void *to)
 {
