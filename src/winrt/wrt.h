@@ -14,6 +14,7 @@
  *   wrtcoll.c   vectors, maps, iterators, references to values, operations
  *   wrtcore.c   CoreApplication, CoreWindow, CoreDispatcher and what they hand out
  *   wrtxml.c    Windows.Data.Xml.Dom, the templates of tiles and toasts
+ *   wrtcomp.c   Windows.Storage.Compression
  *   wrtsys.c    package, storage, settings, display, system information
  *
  * An object is a WO; each interface of it a program has asked for is a WF

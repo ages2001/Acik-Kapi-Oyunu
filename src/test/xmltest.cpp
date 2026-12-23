@@ -9,6 +9,7 @@
 #include <winrt/Windows.UI.Notifications.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Storage.Compression.h>
 #include <winrt/Windows.Security.Cryptography.h>
 using namespace winrt; using namespace winrt::Windows::Foundation; using namespace winrt::Windows::Data::Xml::Dom;
 static HRESULT(WINAPI *g_get)(void *, void **); static int bad, good;
@@ -68,6 +69,14 @@ int main(int c, char **a)
         put("<?xml version='1.0' encoding='windows-1254'?><a>\xFE</a>", 53); auto f = StorageFile::GetFileFromPathAsync(to_hstring(p)).get(); eq(XmlDocument::LoadFromFileAsync(f).get().InnerText(), L"\x015F", "windows-1254"); put("\xEF\xBB\xBF<a>\xC5\x9F</a>", 12); eq(XmlDocument::LoadFromFileAsync(f).get().InnerText(), L"\x015F", "UTF-8");
         auto d = doc(L"<?xml version=\"1.0\" encoding=\"utf-8\"?><a>\x015F</a>"); d.SaveToFileAsync(f).get(); ck(FileIO::ReadTextAsync(f).get() == L"<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<a>\x015F</a>", "SaveToFileAsync"); auto e = XmlDocument::LoadFromFileAsync(f).get(); eq(e.GetXml(), L"<?xml version=\"1.0\"?>\r\n<a>\x015F</a>", "read again");
         XmlDocument b; b.LoadXmlFromBuffer(winrt::Windows::Security::Cryptography::CryptographicBuffer::ConvertStringToBinary(L"<z>\x20AC</z>", winrt::Windows::Security::Cryptography::BinaryStringEncoding::Utf16LE)); ck(b.InnerText() == L"\x20AC", "LoadXmlFromBuffer, UTF-16"); DeleteFileA(p.c_str()); });
+    part("Compression", [] {
+        using namespace winrt::Windows::Storage::Streams; using namespace winrt::Windows::Storage::Compression;
+        for (int k = 0; k < 6; k++) {
+            uint32_t n = k == 0 ? 1 : k == 1 ? 70000 : k == 2 ? 300000 : k == 3 ? 5000 : k == 4 ? 0 : 33000; std::vector<uint8_t> v(n); uint32_t r = 12345; for (uint32_t i = 0; i < n; i++) { r = r * 1103515245 + 12345; v[i] = (uint8_t)(k == 2 ? r >> 24 : k == 3 ? 'a' : k == 5 ? (i / 7) * 31 + (r >> 30) : "Hill Climb Racing "[(i + (i >> 9)) % 18]); }
+            InMemoryRandomAccessStream s; { Compressor c(s.GetOutputStreamAt(0), k == 1 ? CompressAlgorithm::Mszip : CompressAlgorithm::XpressHuff, 0); DataWriter w(c); w.WriteBytes(v); w.StoreAsync().get(); ck(c.FinishAsync().get(), "FinishAsync"); }
+            Decompressor d(s.GetInputStreamAt(0)); DataReader q(d); uint32_t got = 0; std::vector<uint8_t> o; for (;;) { uint32_t g = q.LoadAsync(16000).get(); if (!g) break; std::vector<uint8_t> t(g); q.ReadBytes(t); o.insert(o.end(), t.begin(), t.end()); got += g; } printf("     %u bytes, %u of them compressed\n", n, (unsigned)s.Size()); ck(o == v, "the same comes out"); ck(k == 2 || k == 0 || k == 4 || k == 5 || s.Size() < n / 2, "it is smaller");
+        }
+        InMemoryRandomAccessStream s; DataWriter w(s); w.WriteString(L"no compressed data at all, just a text"); w.StoreAsync().get(); w.DetachStream(); Decompressor d(s.GetInputStreamAt(0)); DataReader q(d); ck(FAILED(err([&] { q.LoadAsync(10).get(); })), "other data are refused"); });
     printf("%d right, %d wrong\n", good, bad);
     return bad;
 }

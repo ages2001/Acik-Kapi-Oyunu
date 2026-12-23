@@ -302,6 +302,8 @@ static HRESULT drain(void *stream, BYTE **out, DWORD *n)     /* an IInputStream 
     *out = b;
     return S_OK;
 }
+HRESULT wrt_drain(void *stream, BYTE **out, DWORD *n) { return drain(stream, out, n); }
+HRESULT wrt_opwait(void *op, int slot, void *res) { return op_wait(op, slot, res); }
 static HRESULT cload(WO *o)                                  /* after it the bytes are there */
 {
     CNT *c = (CNT *)o->d; HRESULT hr = S_OK;
