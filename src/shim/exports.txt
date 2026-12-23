@@ -5503,6 +5503,8 @@ GetWindowRect                            rex_GetWindowRect
 # shimapi364.c: SendMessageTimeout without a place for the answer on Windows NT 3.x
 SendMessageTimeoutW                      rex_SendMessageTimeoutW
 SendMessageTimeoutA                      rex_SendMessageTimeoutA
+# shimapi365.c: threads that starve on Windows NT 3.x
+SetThreadPriority                        rex_SetThreadPriority
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -124,6 +124,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ShowWindow", FX_NT31 },
     /* a length of 0: the string's address (shimapi343.c) */
     { "LoadStringW", FX_NT3 },
+    /* threads that starve (shimapi365.c) */
+    { "SetThreadPriority", FX_NT3 },
     /* NULL for the answer (shimapi364.c) */
     { "SendMessageTimeoutW", FX_NT3 }, { "SendMessageTimeoutA", FX_NT3 },
     /* the window procedure of a class without REX's thunk (shimapi80.c) */

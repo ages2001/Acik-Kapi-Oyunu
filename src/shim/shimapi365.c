@@ -1,0 +1,122 @@
+/*
+ * shimapi365.c - REXSHIM batch 365: no thread starves on Windows NT 3.x
+ * by ages2001
+ *
+ * NT 3.x gives the processor to the thread of the highest priority and to no
+ * other as long as that one can run.  Later systems look for threads that
+ * wait for the processor for seconds and lift them.  Programs of today count
+ * on it: Chrome 159's page process spins without a pause ("while (state !=
+ * done);") until another thread has loaded DirectWrite, and its spinning
+ * thread has the higher priority - LoadLibrary took the other one 270
+ * seconds (seen), the browser stood still.
+ *
+ * From the first SetThreadPriority of a program on, a thread looks twice a
+ * second at what the system tells about all threads.  Where one could run for
+ * a second and did not once, while another of higher priority had more than
+ * half of the time, that one goes down to the level of the first, so that
+ * they take turns.  It gets its priority back when it no longer needs so
+ * much.  Threads that only do a little often (sound) are never touched.  One
+ * process does this for all (mutex RexStarve).
+ */
+#include <windows.h>
+#include <string.h>
+#include "rex.h"
+#include "shimhost.h"
+#include "rexlegacy.h"
+#define REXAPI
+
+/* NtQuerySystemInformation(5) of NT 3.x: shimapi29.c has the measured layout */
+#define P_NEXT   0x00
+#define P_NTHR   0x04
+#define P_THR    0x88
+#define T_SIZE   0x40
+#define T_KERNEL 0x00
+#define T_USER   0x08
+#define T_PID    0x20
+#define T_TID    0x24
+#define T_BASE   0x2C
+#define T_SWITCH 0x30
+#define T_STATE  0x34                                       /* 1: could run, 2: runs */
+#define RD365(p, o) (*(const DWORD *)((const BYTE *)(p) + (o)))
+typedef struct { DWORD tid, sw, cpu; int base, wait; } T365;       /* wait: how often it was seen waiting for the processor without having had it */
+typedef struct { DWORD tid; HANDLE h; int was, now, calm; } L365;
+#define MAX365 2048
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+
+static HANDLE thread365(DWORD pid, DWORD tid)               /* NT 3.x has no OpenThread, its kernel has */
+{
+    typedef LONG (WINAPI *P)(HANDLE *, DWORD, void *, void *); static P f;
+    struct { DWORD len; HANDLE root; void *name; DWORD attr; void *sd, *qos; } oa; DWORD cid[2]; HANDLE h = NULL;
+    if (!f) f = (P)rexl_proc("NTDLL.DLL", "NtOpenThread");
+    memset(&oa, 0, sizeof oa); oa.len = sizeof oa; cid[0] = pid; cid[1] = tid;
+    return f && f(&h, 0x60 /* THREAD_SET_INFORMATION | THREAD_QUERY_INFORMATION */, &oa, cid) >= 0 ? h : NULL;
+}
+static DWORD WINAPI watch365(LPVOID x)
+{
+    typedef LONG (WINAPI *Q)(ULONG, void *, ULONG, ULONG *); Q q = (Q)rexl_proc("NTDLL.DLL", "NtQuerySystemInformation");
+    HANDLE one = CreateMutexA(NULL, FALSE, "RexStarve"); BYTE *buf = NULL; DWORD size = 0x10000, t0, t1, off, i; T365 *a, *b, *s; L365 low[8]; int na = 0, nb, nlow = 0, k, m;
+    (void)x;
+    a = (T365 *)VirtualAlloc(NULL, 2 * MAX365 * sizeof(T365), MEM_COMMIT, PAGE_READWRITE);
+    if (!q || !one || !a) return 0;
+    b = a + MAX365;
+    WaitForSingleObject(one, INFINITE);                      /* (the process that did it is gone: it is ours) */
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    t0 = GetTickCount();
+    for (;;) {
+        ULONG need = 0; LONG st; DWORD span, hogcpu = 0, hogpid = 0, hogtid = 0; int hogbase = 0, hungry = -100;
+        Sleep(500);
+        if (!buf && (buf = (BYTE *)VirtualAlloc(NULL, size, MEM_COMMIT, PAGE_READWRITE)) == NULL) return 0;
+        st = q(5, buf, size, &need);
+        if (st == (LONG)0xC0000004UL && size < 0x400000UL) { VirtualFree(buf, 0, MEM_RELEASE); buf = NULL; size *= 2; continue; }
+        if (st < 0) continue;
+        t1 = GetTickCount(); span = t1 - t0; t0 = t1; if (!span) continue;
+        nb = 0; m = 0;
+        for (off = 0; off + P_THR <= size; ) {
+            const BYTE *p = buf + off; DWORD n = RD365(p, P_NTHR);
+            for (i = 0; i < n && off + P_THR + (i + 1) * T_SIZE <= size && nb < MAX365; i++) {
+                const BYTE *t = p + P_THR + i * T_SIZE; DWORD d, tid = RD365(t, T_TID); T365 *o = NULL;
+                if (!RD365(t, T_PID)) continue;              /* the idle thread */
+                s = &b[nb++]; s->tid = tid; s->sw = RD365(t, T_SWITCH); s->cpu = RD365(t, T_KERNEL) + RD365(t, T_USER); s->base = (int)RD365(t, T_BASE); s->wait = 0;
+                for (k = 0; k < na && !o; k++, m = m + 1 < na ? m + 1 : 0) if (a[m].tid == tid) o = &a[m];     /* (the order hardly changes) */
+                if (!o) continue;
+                d = (s->cpu - o->cpu) / 10000;               /* 100 ns -> ms */
+                if (RD365(t, T_STATE) == 1 && s->sw == o->sw && !d) s->wait = o->wait + 1;
+                if (d > hogcpu) { hogcpu = d; hogpid = RD365(t, T_PID); hogtid = tid; hogbase = s->base; }
+                for (k = 0; k < nlow; k++) if (low[k].tid == tid) {
+                    low[k].calm = d * 10 < span * 3 ? low[k].calm + 1 : 0;
+                    if (low[k].calm >= 2) {
+                        if (GetThreadPriority(low[k].h) == low[k].now) SetThreadPriority(low[k].h, low[k].was);
+                        CloseHandle(low[k].h); low[k] = low[--nlow];
+                    }
+                    break;
+                }
+            }
+            if (!RD365(p, P_NEXT)) break;
+            off += RD365(p, P_NEXT);
+        }
+        for (k = 0; k < nb; k++) if (b[k].wait >= 2 && b[k].base < hogbase && b[k].base > hungry) hungry = b[k].base;
+        if (hungry > 0 && hogcpu * 2 > span && hogbase < 16 && nlow < 8) {
+            HANDLE h = thread365(hogpid, hogtid); int was = h ? GetThreadPriority(h) : 0, now;
+            for (k = 0; k < nlow && low[k].tid != hogtid; k++) ;
+            if (h && was >= -2 && was <= 2 && was > -2) {    /* (-15 and 15 are what they say) */
+                now = was - (hogbase - hungry); if (now < -2) now = -2;
+                if (SetThreadPriority(h, now)) {
+                    if (k < nlow) { CloseHandle(h); low[k].now = now; low[k].calm = 0; }
+                    else { low[nlow].tid = hogtid; low[nlow].h = h; low[nlow].was = was; low[nlow].now = now; low[nlow].calm = 0; nlow++; rexsh_trace("a thread that starves others takes turns", NULL, hogtid, (DWORD)((hogbase << 16) | hungry)); }
+                    h = NULL;
+                }
+            }
+            if (h) CloseHandle(h);
+        }
+        s = a; a = b; b = s; na = nb;
+    }
+}
+REXAPI BOOL WINAPI rex_SetThreadPriority(HANDLE t, int n)
+{
+    static LONG on; BOOL r = SetThreadPriority(t, n);
+    if (r && n && !on && !InterlockedExchange(&on, 1)) {
+        DWORD id; HANDLE h = CreateThread(NULL, 16384, watch365, NULL, 0, &id);
+        if (h) CloseHandle(h);
+    }
+    return r;
+}
