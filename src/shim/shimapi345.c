@@ -22,6 +22,9 @@
 #include "rexlegacy.h"
 #define REXAPI
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+DWORD rexsh_parent(void);                                /* shimapi63.c */
+#define SW_SHOWDEFAULT345 10
 static DWORD volatile g_left345; static HWND volatile g_next345;
 static int nt3x345(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 static int ours345(HWND w) { DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid); return w && pid == GetCurrentProcessId(); }
@@ -47,11 +50,35 @@ void rexsh_front_lent(HWND had, HWND got)
     SetForegroundWindow(had);
     if (!ours345(had)) { g_next345 = had; g_left345 = GetTickCount() | 1; }
 }
-/* a window was shown */
-void rexsh_front_new(HWND h)
+/* A new program comes up in front of the one it was started from.  NT 3.x gives the foreground to the first visible window a process
+ * makes and to no other: Windows XP's Calculator makes an edit field for itself first, and stood behind Program Manager with a
+ * grey title, as Character Map did.  Later systems give it to whatever window comes, as long as the user stays where he was.  So
+ * the first window that is shown while the program that started this one (or Program Manager, File Manager, a command window) is
+ * still in front gets the foreground. */
+static int start345(HWND h)
+{
+    static int st; typedef BOOL (WINAPI *P)(HWND); P f; HWND w; DWORD pid = 0; char c[24]; STARTUPINFOA si;
+    if (st) return 0;
+    st = 1; w = GetForegroundWindow(); c[0] = 0;
+    memset(&si, 0, sizeof si); GetStartupInfoA(&si);
+    if ((si.dwFlags & STARTF_USESHOWWINDOW) && si.wShowWindow != SW_SHOWNORMAL && si.wShowWindow != SW_SHOWMAXIMIZED && si.wShowWindow != SW_SHOW && si.wShowWindow != SW_SHOWDEFAULT345) { rexsh_trace("the first window is not to be in front", "", (DWORD)(ULONG_PTR)h, si.wShowWindow); return 0; }      /* (it was asked to stay behind) */
+    if (w == h) { rexsh_trace("the first window is in front", "", (DWORD)(ULONG_PTR)h, 0); return 0; }
+    if (w && !ours345(w)) {
+        GetWindowThreadProcessId(w, &pid); GetClassNameA(w, c, sizeof c);
+        if (pid != rexsh_parent() && lstrcmpiA(c, "Progman") && lstrcmpiA(c, "WFS_Frame") && lstrcmpiA(c, "ConsoleWindowClass")) { rexsh_trace("the first window stays behind", c, (DWORD)(ULONG_PTR)h, (DWORD)(ULONG_PTR)w); return 0; }
+    }
+    f = (P)rexl_proc("USER32.DLL", "SetForegroundWindow");
+    if (f) f(h);
+    rexsh_trace("the program's first window to the front", c, (DWORD)(ULONG_PTR)h, (DWORD)(ULONG_PTR)w);
+    return 1;
+}
+/* a window was shown; act: in a way that activates it */
+void rexsh_front_shown(HWND h, int act)
 {
     typedef BOOL (WINAPI *P)(HWND); P f; HWND w;
-    if (!g_left345 || !h) return;
+    if (!nt3x345() || !h) return;
+    if (act && (GetWindowLongA(h, GWL_STYLE) & (WS_CHILD | WS_VISIBLE)) == WS_VISIBLE && IsWindowEnabled(h) && !(GetWindowLongA(h, GWL_EXSTYLE) & 0x80 /* WS_EX_TOOLWINDOW */) && start345(h)) return;
+    if (!g_left345) return;
     if ((GetWindowLongA(h, GWL_STYLE) & (WS_CHILD | WS_VISIBLE)) != WS_VISIBLE || !IsWindowEnabled(h)) return;
     w = GetForegroundWindow();
     if (GetTickCount() - g_left345 > 15000UL || (w && g_next345 && w != g_next345 && !ours345(w))) { g_left345 = 0; return; }        /* too late, or the user is somewhere else */
@@ -62,6 +89,7 @@ void rexsh_front_new(HWND h)
     rexsh_trace("the program's next window to the front", "", (DWORD)(ULONG_PTR)h, (DWORD)(ULONG_PTR)w);
     g_left345 = 0;
 }
+void rexsh_front_new(HWND h) { rexsh_front_shown(h, 1); }
 /* A game asks its first question while its window is still coming up.  NT 3.x hands the foreground to a new program a moment
  * later than it asks for it, and to its first window: the main one, disabled as it is, and the dialog stands there with a grey
  * title and hears no key (Spider and Hearts of Windows XP on NT 3.1).  For twenty seconds after a dialog came up the thread
