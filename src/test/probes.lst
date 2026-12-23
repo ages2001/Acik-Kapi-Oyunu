@@ -119,3 +119,4 @@ sh1test user32.lib
 hngtest user32.lib gdi32.lib
 memst user32.lib
 rndtest user32.lib gdi32.lib
+icntest user32.lib shell32.lib advapi32.lib

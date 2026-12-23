@@ -821,6 +821,11 @@ static void init156(FD156 *d)
     if (!o->lpstrFilter && !n) { EnableWindow(GetDlgItem(d->dlg, C_TYPE), FALSE); d->spec[0] = 0; }
     if (o->Flags & OFN_HIDEREADONLY) ShowWindow(GetDlgItem(d->dlg, X_RO), SW_HIDE); else CheckDlgButton(d->dlg, X_RO, (o->Flags & OFN_READONLY) != 0);
     if (!(o->Flags & OFN_SHOWHELP)) ShowWindow(GetDlgItem(d->dlg, B_HELP), SW_HIDE);
+    if ((o->Flags & (OFN_HIDEREADONLY | OFN_SHOWHELP)) == OFN_HIDEREADONLY) {      /* nothing in the last row: the dialog ends above it, as on later systems */
+        RECT c, h, q;
+        GetWindowRect(GetDlgItem(d->dlg, IDCANCEL), &c); GetWindowRect(GetDlgItem(d->dlg, B_HELP), &h); GetWindowRect(d->dlg, &q);
+        if (h.bottom > c.bottom) SetWindowPos(d->dlg, NULL, 0, 0, q.right - q.left, q.bottom - q.top - (h.bottom - c.bottom), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
     if (o->lpstrDefExt) { s = o->lpstrDefExt; while (*s == '.') s++; cpy156(d->defext, s, 16); for (i = 0; d->defext[i]; i++) if (d->defext[i] == ';' || d->defext[i] == ' ') d->defext[i] = 0; }
     /* the folder and the name to start with */
     dir[0] = name[0] = 0;

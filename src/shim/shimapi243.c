@@ -102,7 +102,7 @@ typedef struct { DWORD id, st; LPWSTR text; } IT243;
 typedef struct {
     int kind, ix, group, prom, checked, has, n;       /* has: 'sel' is the chosen item */
     DWORD id, st, sel; LPWSTR text; IT243 *it;
-    int left, y, h; HWND w, lab;                      /* left 1: in the column of the labels, 2: the whole width */
+    int left, y, h, side; HWND w, lab;                /* left 1: in the column of the labels, 2: the whole width, 3: in that of the buttons; side: a button is beside it */
 } CT243;
 typedef struct FD243 {
     void *const *v; void *const *vc; void *const *vw; /* IFileOpenDialog / IFileSaveDialog, IFileDialogCustomize, IOleWindow */
@@ -335,8 +335,25 @@ static int accept243(FD243 *t, const OFN243 *o)
  * First everything gets its place in dialog units (the classic dialog wants
  * the height of the child dialog before it is made), then the columns are
  * taken from the dialog as it is on the screen.
+ *
+ * On NT 3.x (pack243) a control that is not shown takes no room, the dialog
+ * grows and shrinks when that changes, and a single button or menu made
+ * prominent goes under "Cancel": Office 2007 has twelve controls of which it
+ * shows two or three, its "Save As" was higher than a screen of 480 lines
+ * with a hole in the middle.
  */
 enum { X0_243 = 5, X1_243 = 54, W0_243 = 47, W1_243 = 155, XR_243 = 272 };
+static int pack243(FD243 *t) { return !t->tree && nt3_243(); }
+static DWORD state243(FD243 *t, CT243 *c) { return c->group >= 0 ? c->st & t->c[c->group]->st : c->st; }
+static int seen243(FD243 *t, CT243 *c)                     /* does it have a place? (a list of buttons: how many of them) */
+{
+    int i, n = 0;
+    if (!pack243(t)) return c->kind == K_RADIO ? c->n : 1;
+    if (!(state243(t, c) & 2)) return 0;
+    if (c->kind != K_RADIO) return 1;
+    for (i = 0; i < c->n; i++) n += (c->it[i].st & 2) != 0;
+    return n;
+}
 static const char *face243(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5 ? "MS Shell Dlg" : "MS Sans Serif"; }
 static int high243(FD243 *t, HDC dc, LPCWSTR s, int w)
 {
@@ -354,7 +371,7 @@ static int prom243(FD243 *t, CT243 *c)                     /* MakeProminent: the
 }
 static int lay243(FD243 *t)
 {
-    HDC dc = GetDC(NULL); HFONT f; HGDIOBJ old; TEXTMETRICA tm; SIZE z; int i, pass, y = 3, grp = -1, low = 0, lab = 0, h;
+    HDC dc = GetDC(NULL); HFONT f; HGDIOBJ old; TEXTMETRICA tm; SIZE z; int i, k, pass, y = 3, grp = -1, low = 0, lab = 0, h, side = 3, pk = pack243(t);
     f = CreateFontA(-MulDiv(8, GetDeviceCaps(dc, LOGPIXELSY), 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, face243());
     old = SelectObject(dc, f ? (HGDIOBJ)f : GetStockObject(ANSI_VAR_FONT));
     tm.tmHeight = 13; z.cx = 6 * 52;
@@ -363,10 +380,13 @@ static int lay243(FD243 *t)
     if (t->bx < 1) t->bx = 6;
     if (t->by < 1) t->by = 13;
     for (pass = 1; pass >= 0; pass--) for (i = 0; i < t->nc; i++) {
-        CT243 *c = t->c[i], *n = i + 1 < t->nc ? t->c[i + 1] : NULL;
+        CT243 *c = t->c[i], *n = NULL;
         if (prom243(t, c) != pass) continue;
+        if (pk && !seen243(t, c)) { c->left = 0; c->y = y; c->h = 0; continue; }
+        for (k = i + 1; k < t->nc && !n; k++) if (seen243(t, t->c[k]) || !pk) n = t->c[k];
+        if (pk && c->prom && c->group < 0 && (c->kind == K_PUSH || c->kind == K_MENU)) { c->left = 3; c->y = side; c->h = 14; side += 18; continue; }
         if (grp >= 0 && c->group != grp) { if (y < low) y = low; grp = -1; }
-        c->left = 0; c->y = y;
+        c->left = 0; c->y = y; c->side = y < side && side > 3;
         switch (c->kind) {
         case K_GROUP: c->left = 1; c->y = y + 2; c->h = high243(t, dc, c->text, W0_243); grp = i; low = y + c->h + 5; continue;
         case K_TEXT:
@@ -376,7 +396,7 @@ static int lay243(FD243 *t)
             c->left = c->group < 0 ? 2 : 0; c->y = y + 1;
             c->h = high243(t, dc, c->text, c->left ? XR_243 - X0_243 : XR_243 - X1_243); y += c->h + 4; break;
         case K_CHECK: c->h = high243(t, dc, c->text, XR_243 - X1_243 - 12) + 2; if (c->h < 10) c->h = 10; y += c->h + 3; break;
-        case K_RADIO: c->h = 11 * (c->n ? c->n : 1); y += c->h + 3; break;
+        case K_RADIO: k = seen243(t, c); c->h = 11 * (k ? k : 1); y += c->h + 3; break;
         case K_PUSH: case K_MENU: c->h = 14; y += 18; break;
         case K_SEP: c->left = c->group < 0 ? 2 : 0; c->y = y + 2; c->h = 1; y += 7; break;
         default: c->h = 12; y += 17; break;                /* a list, an edit box */
@@ -384,11 +404,11 @@ static int lay243(FD243 *t)
         if (lab) { if (y < low) y = low; lab = 0; }
     }
     if (grp >= 0 && y < low) y = low;
+    if (side > 3 && y < side) y = side;
     SelectObject(dc, old); if (f) DeleteObject(f);
     ReleaseDC(NULL, dc);
     return y + 2;
 }
-static DWORD state243(FD243 *t, CT243 *c) { return c->group >= 0 ? c->st & t->c[c->group]->st : c->st; }
 static void vis243(HWND w, DWORD s) { if (w) { ShowWindow(w, s & 2 ? SW_SHOWNA : SW_HIDE); EnableWindow(w, (s & 1) != 0); } }
 static void apply243(FD243 *t, CT243 *c)                   /* CDCS_ENABLED 1, CDCS_VISIBLE 2 */
 {
@@ -459,12 +479,12 @@ static int col243(FD243 *t, int id, RECT *r)               /* a standard control
 }
 static void place243(FD243 *t)
 {
-    RECT q, cl; int x0, x1, w1, xr, y0, i, k;
+    RECT q, cl; int x0, x1, w1, xr, xb, y0, i, k, j;
     if (!t->child || !t->nc) return;
 #define DX(n) ((int)((n) * q.right / 400))
 #define DY(n) ((int)((n) * q.bottom / 800))
     q.left = q.top = 0; q.right = 400; q.bottom = 800; MapDialogRect(t->child, &q);
-    x0 = DX(X0_243); x1 = DX(X1_243); w1 = DX(W1_243); xr = DX(XR_243);
+    x0 = DX(X0_243); x1 = DX(X1_243); w1 = DX(W1_243); xr = DX(XR_243); xb = 0;
     GetClientRect(t->child, &cl);
     /* the area for them: the whole child dialog (shimapi156.c), or its lowest
      * part - COMDLG32's child lies behind the standard controls as well, it
@@ -474,17 +494,20 @@ static void place243(FD243 *t)
         RECT r;
         if (col243(t, 0x442, &r)) x0 = r.left;             /* stc3, "File name:" */
         if (col243(t, 0x470, &r)) { x1 = r.left; w1 = r.right - r.left; }      /* cmb1, the types */
-        if (col243(t, IDCANCEL, &r)) xr = r.right;
+        if (col243(t, IDCANCEL, &r)) { xr = r.right; xb = r.left; }
         if (xr < x1 + w1) xr = x1 + w1;
     } else if (cl.right > 60) { xr = cl.right - x0; if (x1 + w1 > xr) w1 = xr - x1; }
     for (i = 0; i < t->nc; i++) {
         CT243 *c = t->c[i]; int x = c->left ? x0 : x1, w = c->left == 1 ? x1 - x0 - DX(2) : xr - x, y = y0 + DY(c->y), h = DY(c->h);
+        if (!seen243(t, c)) continue;
+        if (c->side && c->left != 1 && x + w > x1 + w1) w = x1 + w1 - x;
         switch (c->kind) {
         case K_PUSH: case K_MENU: {
             HDC dc = GetDC(c->w); HGDIOBJ of = SelectObject(dc, t->font ? (HGDIOBJ)t->font : GetStockObject(SYSTEM_FONT)); RECT m; m.left = m.top = m.right = m.bottom = 0;
             DrawTextW(dc, c->text ? c->text : L"", -1, &m, DT_CALCRECT | DT_SINGLELINE);
             SelectObject(dc, of); ReleaseDC(c->w, dc);
-            k = m.right + DX(12); if (k < DX(50)) k = DX(50); if (k < w) w = k;
+            k = m.right + DX(12); if (k < DX(50) && c->left != 3) k = DX(50); if (k < w) w = k;
+            if (c->left == 3) { if (xb && w < xr - xb) w = xr - xb; x = xr - w; }
             break; }
         case K_COMBO: case K_OPEN: case K_PLACES:
             w = w1; if (c->lab) SetWindowPos(c->lab, NULL, x0, y + DY(2), x1 - x0 - DX(2), DY(8), SWP_NOZORDER | SWP_NOACTIVATE);
@@ -492,11 +515,26 @@ static void place243(FD243 *t)
         case K_EDIT: w = w1; break;
         case K_SEP: h = nt3_243() ? 1 : 2; break;
         case K_RADIO:
-            for (k = 0; k < c->n; k++) SetWindowPos(GetDlgItem(t->child, ID243(i, k)), NULL, x, y + DY(11 * k), w, DY(10), SWP_NOZORDER | SWP_NOACTIVATE);
+            for (k = j = 0; k < c->n; k++) if (!pack243(t) || (c->it[k].st & 2)) SetWindowPos(GetDlgItem(t->child, ID243(i, k)), NULL, x, y + DY(11 * j++), w, DY(10), SWP_NOZORDER | SWP_NOACTIVATE);
             continue;
         }
         if (c->w) SetWindowPos(c->w, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
     }
+}
+static void again243(FD243 *t)                             /* something is shown now, or no longer: the dialog as high as it needs to be */
+{
+    RECT q, w, c; int d, cy;
+    if (!t->child || !t->dlg || !pack243(t)) return;
+    cy = lay243(t);
+    if (cy != t->cy) {
+        q.left = q.top = 0; q.right = 400; q.bottom = 800; MapDialogRect(t->child, &q);
+        d = DY(cy) - DY(t->cy); t->cy = cy;
+        GetWindowRect(t->dlg, &w); GetWindowRect(t->child, &c);
+        SetWindowPos(t->dlg, NULL, 0, 0, w.right - w.left, w.bottom - w.top + d, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(t->child, NULL, 0, 0, c.right - c.left, c.bottom - c.top + d, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    place243(t);
+    InvalidateRect(t->child, NULL, TRUE);
 }
 static void popup243(FD243 *t, CT243 *c)                   /* AddMenu: a button with a menu */
 {
@@ -1052,7 +1090,8 @@ static HRESULT WINAPI cu_SetControlState(void *p, DWORD id, DWORD st)
     FD243 *t = FROM_C(p); CT243 *c = find243(t, id);
     if (!c) return H_INVALID;
     if (c->kind == K_OPEN) return H_NOTIMPL;
-    c->st = st & 3; apply243(t, c);
+    if (c->st == (st & 3)) return S_OK;
+    c->st = st & 3; again243(t); apply243(t, c);
     return S_OK;
 }
 static HRESULT WINAPI cu_GetEditBoxText(void *p, DWORD id, LPWSTR *out)
@@ -1115,7 +1154,7 @@ static HRESULT WINAPI cu_SetControlItemState(void *p, DWORD id, DWORD item, DWOR
 {
     FD243 *t = FROM_C(p); CT243 *c = find243(t, id); IT243 *q = item243(c, item);
     if (!q) return H_INVALID;
-    q->st = st & 3; if (list243(c)) fill243(t, c); else apply243(t, c);
+    q->st = st & 3; if (list243(c)) fill243(t, c); else { if (c->kind == K_RADIO) again243(t); apply243(t, c); }
     return S_OK;
 }
 static HRESULT WINAPI cu_GetSelectedControlItem(void *p, DWORD id, DWORD *item)
