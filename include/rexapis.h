@@ -1131,6 +1131,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 343: a string of the resources by its address on Windows NT 3.x */
     "LoadStringW",
     /* batch 344: private namespaces before Windows Vista */
+    "DestroyWindow",                                                                 /* batch 345 */
     "CreateBoundaryDescriptorW", "CreateBoundaryDescriptorA", "AddSIDToBoundaryDescriptor", "AddIntegrityLabelToBoundaryDescriptor", "DeleteBoundaryDescriptor", "CreatePrivateNamespaceW", "CreatePrivateNamespaceA", "OpenPrivateNamespaceW", "OpenPrivateNamespaceA", "ClosePrivateNamespace",
     /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
     "ShowWindow",

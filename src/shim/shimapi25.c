@@ -121,7 +121,7 @@ static const WCHAR *face25(const WCHAR *f)
 }
 
 /* a modal dialog whose message loop REXSHIM runs (NT 3.x, see dialog25) */
-typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable; } RX_MODAL;
+typedef struct RX_MODAL { int ended, gone; INT_PTR result; HWND owner; int reenable, front; } RX_MODAL;
 typedef struct RX_DLG {
     DLGPROC proc; LPARAM lp; HFONT font, given; int center, ml, tmpl_font; RX_MODAL *modal; WNDPROC oldwp;
     HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
@@ -623,6 +623,7 @@ static int ml25(const void *tmpl)
 
 int rexsh_dlgnav_on(void);
 int rexsh_dlgnav_msg(MSG *m);
+int rexsh_front_left(HWND h); void rexsh_front_gone(void), rexsh_front_new(HWND h);      /* shimapi345.c: the next window comes to the front */
 /* one dialog from a template in memory; modal or not, A or W */
 static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, LPARAM lp, int modal, int wide)
 {
@@ -665,7 +666,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
             if (md.reenable) { md.reenable = 0; EnableWindow(owner, TRUE); }
             r = dlg ? md.result : -1;
         } else {
-            if (!md.ended) ShowWindow(dlg, SW_SHOWNORMAL);
+            if (!md.ended) { ShowWindow(dlg, SW_SHOWNORMAL); rexsh_front_new(dlg); }
             while (!md.ended) {
                 if (!(wide ? GetMessageW(&msg, NULL, 0, 0) : GetMessageA(&msg, NULL, 0, 0))) { PostQuitMessage((int)msg.wParam); break; }
                 if (md.ended) { if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg); break; }
@@ -680,7 +681,9 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
             if (!md.gone) {
                 RX_DLG *d2 = (RX_DLG *)GetPropA(dlg, g_prop);
                 if (d2) d2->modal = NULL;
+                if (rexsh_front_left(dlg)) md.front = 1;
                 DestroyWindow(dlg);
+                if (md.front) rexsh_front_gone();
             }
         }
         d = NULL;                             /* (freed with the window, or below when it never came to life) */
@@ -722,6 +725,7 @@ REXAPI BOOL WINAPI rex_EndDialog(HWND h, INT_PTR result)
     if (!d || !d->modal) return EndDialog(h, result);
     d->modal->result = result;
     d->modal->ended = 1;
+    d->modal->front = rexsh_front_left(h);
     if (d->modal->reenable) { d->modal->reenable = 0; EnableWindow(d->modal->owner, TRUE); }
     SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (d->modal->owner && GetActiveWindow() == h) SetActiveWindow(d->modal->owner);
