@@ -3235,6 +3235,19 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
     }
+    {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
+        int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
+        if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
+            if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
+            if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
+            { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
+            wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
+            ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+            if (!CreateProcessA(NULL, bc, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) die("The command interpreter did not start.");
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            return 0;
+        }
+    }
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where
          * there is one, else ReactOS's in MSI\ through RetroExtender

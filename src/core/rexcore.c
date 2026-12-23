@@ -2318,10 +2318,12 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
 static int child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
 static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
 {
-    char exe[MAX_PATH], win[MAX_PATH], tok[MAX_PATH * 2], sh[MAX_PATH * 2]; int n, o = 0, changed = 0; const char *p = args; DWORD v = GetVersion();
+    char exe[MAX_PATH], win[MAX_PATH], tok[MAX_PATH * 2], sh[MAX_PATH * 2]; int n, o = 0, changed = 0; const char *p = args, *k0; DWORD v = GetVersion();
     if (!args || !args[0] || !prog || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (!child_exe_a(prog, NULL, exe) || n <= 0 || rexl_strnicmp(exe, win, n) || exe[n] != '\\') return 0;
+    k0 = exe + n + 1; if (!rexl_strnicmp(k0, "SYSTEM32\\", 9)) k0 += 9;
+    if (strchr(k0, '\\')) return 0;                          /* (what lies deeper came with a product: .NET's compilers are prepared and know long names) */
     while (*p) {
         int q = *p == '"', k = 0; const char *b;
         if (*p == ' ' || *p == '\t') { if (o >= cap - 1) return 0; out[o++] = *p++; continue; }
@@ -2329,7 +2331,7 @@ static int lfn_args_a(const char *prog, const char *args, char *out, int cap)
         while (*p && (q ? *p != '"' : (*p != ' ' && *p != '\t'))) { if (k < MAX_PATH * 2 - 1) tok[k++] = *p; p++; }
         if (q && *p == '"') p++;
         tok[k] = 0;
-        if (has_dir_a(tok) && lfn_a(tok, sh)) {
+        if (tok[0] != '/' && has_dir_a(tok) && lfn_a(tok, sh)) {          /* ("/MACHINE:X86" is an option, no file) */
             if (o + lstrlenA(sh) + 1 >= cap) return 0;
             lstrcpyA(out + o, sh); o += lstrlenA(sh); changed = 1;
         } else { if (o + (int)(p - b) + 1 >= cap) return 0; memcpy(out + o, b, (size_t)(p - b)); o += (int)(p - b); }

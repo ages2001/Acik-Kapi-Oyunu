@@ -1477,6 +1477,7 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
     v[0] = f[0] = p[0] = d[0] = 0;
     wa11(e->lpVerb, v, sizeof v); wa11(e->lpFile, f, sizeof f); wa11(e->lpParameters, p, sizeof p);
     wa11(e->lpDirectory, d, sizeof d);
+    {   int n = lstrlenA(f); while (n > 0 && f[n - 1] == ' ') f[--n] = 0; }           /* (Windows leaves them out; F#'s compiler asks for "...\\cvtres.exe " and waits for its process) */
     {   /* long names on NT 3.1's FAT (shimapi90.c) */
         char t[MAX_PATH * 2]; const char *m;
         m = rexsh_lfn_a(f, t, sizeof t, 0); if (m == t) lstrcpyA(f, t);
@@ -1494,14 +1495,17 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
      * programs: ExecWait, "launch the program when setup ends") */
     if ((e->fMask & 0x40) && (!v[0] || !lstrcmpiA(v, "open"))) {
         int n = lstrlenA(f);
-        if (n > 4 && (!lstrcmpiA(f + n - 4, ".exe") || !lstrcmpiA(f + n - 4, ".com"))) {
+        char x[5]; int k = n > 5 && f[n - 1] == '"' ? n - 5 : n - 4;
+        x[0] = 0; if (k > 0) { memcpy(x, f + k, 4); x[4] = 0; }
+        if (!lstrcmpiA(x, ".exe") || !lstrcmpiA(x, ".com") || !lstrcmpiA(x, ".bat") || (!lstrcmpiA(x, ".cmd") && !(GetVersion() & 0x80000000UL))) {
             char *cl = (char *)HeapAlloc(GetProcessHeap(), 0, MAX_PATH * 2 + 1100);
             STARTUPINFOA si; PROCESS_INFORMATION pi; BOOL ok;
             if (!cl) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
-            wsprintfA(cl, f[0] == '"' ? "%s%s%s" : "\"%s\"%s%s", f, p[0] ? " " : "", p);
+            wsprintfA(cl, f[0] == '"' || !strchr(f, ' ') ? "%s%s%s" : "\"%s\"%s%s", f, p[0] ? " " : "", p);      /* (NT 3.1 takes no quotation marks round the program) */
             memset(&si, 0, sizeof si); si.cb = sizeof si;
             si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)e->nShow;
             ok = CreateProcessA(NULL, cl, NULL, NULL, FALSE, 0, NULL, d[0] ? d : NULL, &si, &pi);
+            rexsh_trace("ShellExecuteEx: started with its handle", cl, (DWORD)ok, e->fMask);
             HeapFree(GetProcessHeap(), 0, cl);
             if (ok) {
                 CloseHandle(pi.hThread);
