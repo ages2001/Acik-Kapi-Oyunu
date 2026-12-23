@@ -516,8 +516,20 @@ REXAPI HANDLE WINAPI rex_FindFirstFileA(LPCSTR f, LPWIN32_FIND_DATAA fd)
     }
     { HANDLE h = firsta26(FindFirstFileA(b_, fd), b_, fd); if (b_ && fd) seen26(h, NULL, fd->cFileName, NULL, b_); return h; }
 }
+/* A handle of a search is an address in Windows NT.  Before 2000 it is used without a look at it: ePSXe searches its
+ * folder for a BIOS file, finds none and asks for the next one all the same - with INVALID_HANDLE_VALUE, which ended it
+ * on NT 3.1 (RtlEnterCriticalSection at 13h).  Later systems answer that it is no handle.  (1 is what NT gives for a
+ * device's name.) */
+static int nosearch26(HANDLE h)
+{
+    static int old = -1; if (old < 0) { DWORD v = GetVersion(); old = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; }
+    if (!old || h == (HANDLE)1) return 0;
+    if (h != INVALID_HANDLE_VALUE && (ULONG_PTR)h >= 0x10000 && !((ULONG_PTR)h & 3) && !IsBadWritePtr(h, 0x20)) return 0;
+    SetLastError(ERROR_INVALID_HANDLE); return 1;
+}
 REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
 {
+    if (nosearch26(h)) return FALSE;
     for (;;) {
         if (!FindNextFileW(h, fd)) return FALSE;
         if (old26() && own26(fd->cFileName, NULL)) continue;       /* (after a single name there is no next one) */
@@ -528,6 +540,7 @@ REXAPI BOOL WINAPI rex_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW fd)
 REXAPI BOOL WINAPI rex_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA fd)
 {
     WIN32_FIND_DATAW wd;
+    if (nosearch26(h)) return FALSE;
     if (!rexsh_lfn_active() || !fd) { BOOL r; do r = FindNextFileA(h, fd); while (r && fd && ((old26() && own26(NULL, fd->cFileName)) || seen26(h, NULL, fd->cFileName, NULL, NULL))); return r; }
     if (!rex_FindNextFileW(h, &wd)) return FALSE;
     fda26(&wd, fd);
@@ -535,6 +548,7 @@ REXAPI BOOL WINAPI rex_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA fd)
 }
 REXAPI BOOL WINAPI rex_FindClose(HANDLE h)
 {
+    if (nosearch26(h)) return FALSE;
     if (rexsh_lfn_active()) rexsh_lfn_closed(h);
     unseen26(h);
     return FindClose(h);
