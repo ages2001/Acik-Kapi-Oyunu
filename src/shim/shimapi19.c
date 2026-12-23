@@ -373,16 +373,27 @@ REXAPI LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 /* ======================================================================== */
 typedef int (CALLBACK *RX19_FEA)(const LOGFONTA *, const TEXTMETRICA *, DWORD, LPARAM);
 typedef struct { RX19_FEA fn; LPARAM lp; BYTE charset; } RX19_FE;
+int rexsh_font_script(const LOGFONTW *lf, int tt, int *k, BYTE *cs, const char **name, DWORD *sig);     /* shimapi336.c */
 static int CALLBACK fe19(const LOGFONTA *lf, const TEXTMETRICA *tm, DWORD type, LPARAM p)
 {
     RX19_FE *c = (RX19_FE *)p;
     BYTE elf[sizeof(LOGFONTA) + 64 + 32 + 32];                  /* ENUMLOGFONTEXA */
     BYTE ntm[sizeof(TEXTMETRICA) + 16 + 24 + 8];                /* NEWTEXTMETRICEXA */
-    if (c->charset != DEFAULT_CHARSET && lf->lfCharSet != c->charset) return 1;
-    memset(elf, 0, sizeof elf); memset(ntm, 0, sizeof ntm);
-    memcpy(elf, lf, sizeof(LOGFONTA) + 64 + 32);                /* the ENUMLOGFONTA part */
-    memcpy(ntm, tm, sizeof(TEXTMETRICA) + 16);                  /* the NEWTEXTMETRICA part */
-    return c->fn((const LOGFONTA *)elf, (const TEXTMETRICA *)ntm, type, c->lp);
+    int k = 0, i, r = 1; BYTE cs; const char *name; DWORD sig[6]; LOGFONTW w;
+    memset(&w, 0, sizeof w);
+    memcpy(&w, lf, sizeof(LOGFONTA) - LF_FACESIZE);             /* (the same up to the name) */
+    MultiByteToWideChar(CP_ACP, 0, lf->lfFaceName, -1, w.lfFaceName, LF_FACESIZE);
+    while (r && rexsh_font_script(&w, (type & TRUETYPE_FONTTYPE) != 0, &k, &cs, &name, sig)) {
+        if (c->charset != DEFAULT_CHARSET && cs != c->charset) continue;
+        memset(elf, 0, sizeof elf); memset(ntm, 0, sizeof ntm);
+        memcpy(elf, lf, sizeof(LOGFONTA) + 64 + 32);            /* the ENUMLOGFONTA part */
+        memcpy(ntm, tm, sizeof(TEXTMETRICA) + 16);              /* the NEWTEXTMETRICA part */
+        ((LOGFONTA *)elf)->lfCharSet = cs; ((TEXTMETRICA *)ntm)->tmCharSet = cs;
+        for (i = 0; name[i] && i < 31; i++) elf[sizeof(LOGFONTA) + 64 + 32 + i] = (BYTE)name[i];
+        memcpy(ntm + sizeof(TEXTMETRICA) + 16, sig, sizeof sig);
+        r = c->fn((const LOGFONTA *)elf, (const TEXTMETRICA *)ntm, type, c->lp);
+    }
+    return r;
 }
 REXAPI int WINAPI rex_EnumFontFamiliesExA(HDC dc, LOGFONTA *lf, RX19_FEA fn, LPARAM lp, DWORD fl)
 {
