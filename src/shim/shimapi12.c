@@ -41,6 +41,10 @@ LCID rexsh_lcid_map(LCID lc);             /* shimapi83.c */
 int rexsh_noinv(void);
 #include "rexlegacy.h"
 #include "rexgtr.h"
+/* NT 3.1's GetDIBits puts the bands of a big top-down picture in the wrong order: shimapi17.c has the right one
+ * (Visual C# 2008's Call Stack window had its header at the bottom) */
+int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use);
+#define GetDIBits rex_GetDIBits
 
 /* constants the oldest SDK headers (Open Watcom's NT 3.1 set) may lack */
 #ifndef MFS_GRAYED
