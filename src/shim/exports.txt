@@ -5469,6 +5469,11 @@ DispatchMessageA                         rex_DispatchMessageA
 GetUserNameA                             rex_GetUserNameA
 # shimapi362.c: RedrawWindow with a region on Windows NT 3.1
 RedrawWindow                             rex_RedrawWindow
+# shimapi363.c: the first ShowWindow of a maximized window on Windows NT 3.1
+ShowWindow                               rex_ShowWindow
+# shimapi80.c: GetClassLong on Windows NT 3.x and 4.0
+GetClassLongW                            rex_GetClassLongW
+GetClassLongA                            rex_GetClassLongA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
