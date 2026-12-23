@@ -53,6 +53,7 @@ int rexpe_patch_groups(const char *infile, const char *outfile,
                        const rexpe_group *groups, int ngroups,
                        int *nredir, char *err, int errsz);
 
+#define REXPE_MAXREN 640        /* renames in one call (QEMU 7.2 imports 34 DLLs with long names, on top of the ones REX has) */
 /* The same in one pass, plus whole-DLL renames: every descriptor importing
  * ren[i][0] (case-insensitive) is repointed at ren[i][1] - for DLLs the host
  * does not have at all (uxtheme.dll on 2000, dwmapi.dll on XP).  Everything

@@ -10,6 +10,7 @@ hitest
 tltest
 cptest
 crtest
+p7test
 pitest
 cwtest
 cltest
@@ -129,3 +130,5 @@ regtest user32.lib
 nstest
 setdw advapi32.lib
 hogtest
+semtst
+addroot

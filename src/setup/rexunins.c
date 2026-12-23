@@ -231,6 +231,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                         RegDeleteValueA(cv, "Version"); RegDeleteValueA(cv, "InstalledVersion"); RegCloseKey(cv);
                     }
                     RegDeleteValueA(k, "MadeDirectXVersion");
+                    made = 0; mc = sizeof made;                      /* and the list of keyboard layouts (NT 3.1) */
+                    if (RegQueryValueExA(k, "MadeKeyboardLayouts", NULL, NULL, (BYTE *)&made, &mc) == ERROR_SUCCESS && made) {
+                        static const char lk[] = "SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts"; char n[64]; DWORD q = 0;
+                        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, lk, 0, KEY_READ | KEY_WRITE, &cv) == ERROR_SUCCESS) {
+                            while (q < 200 && RegEnumKeyA(cv, q, n, sizeof n) == ERROR_SUCCESS) if (RegDeleteKeyA(cv, n) != ERROR_SUCCESS) q++;
+                            RegCloseKey(cv);
+                        }
+                        RegDeleteKeyA(HKEY_LOCAL_MACHINE, lk);
+                    }
+                    RegDeleteValueA(k, "MadeKeyboardLayouts");
                     break;
                 }
             RegCloseKey(k);

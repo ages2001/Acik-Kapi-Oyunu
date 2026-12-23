@@ -1145,8 +1145,14 @@ static const char *const REX_SHIM_APIS[] = {
     "GetCursorPos", "GetMessagePos", "WindowFromPoint", "GetClientRect", "GetWindowRect",
     /* batch 364: SendMessageTimeout without a place for the answer on Windows NT 3.x */
     "SendMessageTimeoutW", "SendMessageTimeoutA",
+    /* batch 158: RexBarStyle: a toolbar keeps its width (REXCORE) */
+    "RexBarStyle",
+    /* batch 402: a key that is down, as later systems say it */
+    "GetKeyState",
     /* batch 365: threads that starve on Windows NT 3.x */
     "SetThreadPriority",
+    /* batch 403: keyboard layouts by their handles */
+    "ActivateKeyboardLayout", "LoadKeyboardLayoutA", "LoadKeyboardLayoutW", "UnloadKeyboardLayout",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
