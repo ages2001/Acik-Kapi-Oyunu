@@ -78,9 +78,15 @@ static HRESULT WINAPI va_vmode(WF *t, int *out) { (void)t; OUTP(0); }
 static HRESULT WINAPI va_issup(WF *t, int m, BYTE *out) { (void)t; OUTP((BYTE)(m == 0)); }
 static HRESULT WINAPI va_try(WF *t, int m, void **out) { BYTE b = (BYTE)(m == 0); (void)t; return wa_ready("Boolean", S_OK, &b, out); }
 static HRESULT WINAPI va_getwm(WF *t, int *out) { (void)t; OUTP(g_mode); }
-static HRESULT WINAPI va_setwm(WF *t, int m) { (void)t; g_mode = m; return S_OK; }
+static void at_once(void)                                    /* asked for in OnLaunched: the window is there, but nobody has seen it yet */
+{
+    CVIEW *v = wc_view(); RECT r; int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN); if (g_mode != 1 || g_want.w <= 0 || !v || v->shown || v->full) return;
+    r.left = r.top = 0; r.right = (int)g_want.w; r.bottom = (int)g_want.h; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE); r.right -= r.left; r.bottom -= r.top; if (r.right > cx || r.bottom > cy) return;
+    v->max = 0; MoveWindow(v->h, (cx - r.right) / 2, (cy - r.bottom) / 2, r.right, r.bottom, FALSE);
+}
+static HRESULT WINAPI va_setwm(WF *t, int m) { (void)t; g_mode = m; at_once(); return S_OK; }
 static HRESULT WINAPI va_getws(WF *t, FSIZE *out) { (void)t; OUTP(g_want); }
-static HRESULT WINAPI va_setws(WF *t, FSIZE s) { (void)t; g_want = s; return S_OK; }
+static HRESULT WINAPI va_setws(WF *t, FSIZE s) { (void)t; g_want = s; at_once(); return S_OK; }
 static HRESULT WINAPI va_state(WF *t, int *out) { CVIEW *v = wc_view(); (void)t; OUTP(v && v->w < v->hh ? 3 : 0); }       /* full-screen portrait, landscape */
 static HRESULT WINAPI va_unsnap(WF *t, BYTE *out) { (void)t; OUTP(1); }
 static HRESULT WINAPI va_getterm(WF *t, BYTE *out) { (void)t; OUTP(g_term); }

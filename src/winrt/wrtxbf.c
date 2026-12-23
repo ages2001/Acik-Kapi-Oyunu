@@ -231,7 +231,7 @@ static void name(RUN *r, HS n)
 {
     void *o = top(r); WO *w; XV v; char b[120]; if (!o || !n) return;
     v.k = XK_STR; v.v.s = n; if ((w = wo_inner(o)) != NULL && xe_of(w)) xa_set(o, NULL, "Name", &v); else if (w) wrt_put_s(w, "Name", n);
-    hs_to_a(n, b, sizeof b); if (o != r->root && r->names) wmap_put(r->names, &n, &o);
+    hs_to_a(n, b, sizeof b); if (o != r->root && r->names) wmap_put(r->names, &n, &o); if (o == r->root && w) wrt_put_s(w, "*rname", n);
 }
 static void joined(RUN *r, int id, void *o)               /* the page hears of an element with events or {x:Bind}; its bindings (GetBindingConnector) hear of all that follow */
 {
