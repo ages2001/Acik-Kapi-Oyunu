@@ -151,10 +151,11 @@ void rexsh_textfix(HWND h)
 /* A wizard whose pages have no title of their own keeps the one the program
  * gave its window in PSN_SETACTIVE: ReactOS's COMCTL32 puts the page's empty
  * one there afterwards (set-up of the .NET Framework 4: no title at all). */
+REXAPI HANDLE WINAPI rex_GetPropA(HWND h, LPCSTR n);     /* (shimapi188.c: the name as RXCOMCTL's SetPropW gave it; GetPropA here is REXSHIM's own table) */
 static int notitle187(HWND h, const void *caller)
 {
     static HMODULE cc; MEMORY_BASIC_INFORMATION m;
-    if (!h || !GetPropA(h, "PropertySheetInfo")) return 0;
+    if (!h || !rex_GetPropA(h, "PropertySheetInfo")) return 0;
     if (!cc && (cc = GetModuleHandleA("RXCOMCTL.DLL")) == NULL) return 0;
     return VirtualQuery(caller, &m, sizeof m) == sizeof m && m.AllocationBase == (PVOID)cc && GetWindowTextLengthA(h) > 0;
 }
