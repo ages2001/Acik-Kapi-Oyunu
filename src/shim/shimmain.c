@@ -40,6 +40,7 @@ void rexsh_stack_thread(void);                          /* ... and the end of it
 void rexsh_raw_thread(void);                            /* ... and the hook for raw input (shimapi235.c) */
 
 void rexsh_apc_thread(void);              /* shimapi217.c */
+void rexsh_selfdel_exit(void);            /* shimapi26.c: programs that delete themselves (NT 3.1) */
 static const BYTE *g_self0, *g_self1;                    /* REXSHIM.DLL in memory */
 static struct { const char *name; HMODULE h; } g_sys[] = { { "KERNEL32", 0 }, { "NTDLL", 0 }, { "USER32", 0 }, { "GDI32", 0 }, { "ADVAPI32", 0 } };
 #define NSYS ((int)(sizeof g_sys / sizeof g_sys[0]))
@@ -111,6 +112,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_tray_exit();
         rexsh_fonts_detach();
         rexsh_dk9_exit();
+        rexsh_selfdel_exit();
     }
     return TRUE;
 }
