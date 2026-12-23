@@ -431,6 +431,7 @@ int rexpkg_install(const char *self, const char *instdir, const char *path, int 
     files(instdir); crc_init(); memset(&pic, 0, sizeof pic); lack[0] = 0; other_arch[0] = 0;
     k = open_pkg(path, &h, &z, &a, &t, &tn);
     if (k < 0) rexpk_die("This package is encrypted: only the Microsoft Store of the Windows 10 or 11 it was made for can open it.\n\nRetroExtender does not open such packages.");
+    if (!k && GetFileAttributesA(path) == 0xFFFFFFFFUL) { wsprintfA(m, "The package %.300s cannot be found.\n\n(On the FAT disks of Windows NT 3.1 a name ends after three letters: X.APP for X.APPX, X.MSI for X.MSIX.)", path); rexpk_die(m); }
     if (!k) rexpk_die("This is not a package RetroExtender can read (.appx, .msix, .appxbundle, .msixbundle).");
     if (k == 2) {                                        /* a bundle: packages for each processor, language and size of screen */
         for (at = 0; nin < 24 && znext(&z, &at, &e); ) {
