@@ -2905,7 +2905,7 @@ static int rt_name(const char *b)
             const char *c = b + 2; int j, l = 0;
             while (c[l] && c[l] != '.') l++;
             for (j = 0; j < (int)(sizeof f / sizeof f[0]) && !i; j++) i = l > 2 && !rexl_strnicmp(c, f[j], l);
-        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0; }
+        } else if (!i) { lstrcpyA(d + k + 6, "ROSRT.INI"); i = GetPrivateProfileStringA("file", b, "", v, sizeof v, d) > 0 || GetPrivateProfileStringA("from", b, "", v, sizeof v, d) > 0; }
     }
     if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
     return i;
@@ -3595,7 +3595,7 @@ static HMODULE rt_dll(const char *base)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL) return NULL;
     GetPrivateProfileStringA("file", base, base, fn, sizeof fn, ini);        /* (windowscodecs.dll is WINCODEC.DLL) */
     lstrcpyA(src, own); lstrcatA(src, "ROSRT\\"); lstrcatA(src, file == base ? fn : file);
-    if (GetFileAttributesA(src) == 0xFFFFFFFFUL) return NULL;
+    if (GetFileAttributesA(src) == 0xFFFFFFFFUL && !GetPrivateProfileStringA("from", base, "", key, sizeof key, ini)) return NULL;      /* ([from]: one file for many versions) */
     lstrcatA(own, "RT\\"); k = lstrlenA(own); lstrcatA(own, fn);
     {   /* where the system has an old DLL of that name the runtime's is RX + six letters of it (RXCOMCTL.DLL) */
         char al[MAX_PATH]; int i, n = k + 2;

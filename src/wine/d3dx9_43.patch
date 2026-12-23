@@ -1,0 +1,150 @@
+RetroExtender's changes to Wine 11.0's D3DX9_43.DLL (LGPL 2.1 or later), by ages2001.
+Applied by tools/mkwine.sh.
+
+One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wine/dxver.h).
+--- a/d3dx9_43.spec
++++ b/d3dx9_43.spec
+@@ -327,3 +327,6 @@
+ @ stdcall D3DXVec4Transform(ptr ptr ptr)
+ @ stdcall D3DXVec4TransformArray(ptr long ptr long ptr long)
+ @ stdcall D3DXWeldVertices(ptr long ptr ptr ptr ptr ptr)
++@ stdcall D3DXCpuOptimizations(long)
++@ stdcall D3DXCreateFragmentLinker(ptr long ptr)
++@ stdcall D3DXCreateFragmentLinkerEx(ptr long long ptr)
+--- a/effect.c
++++ b/effect.c
+@@ -22,6 +22,7 @@
+ #include <assert.h>
+ 
+ #include "d3dx9_private.h"
++#include "dxver.h"
+ #include "d3dcompiler.h"
+ #include "winternl.h"
+ #include "wine/list.h"
+@@ -4513,7 +4514,7 @@
+ }
+ #endif
+ 
+-static const struct ID3DXEffectVtbl ID3DXEffect_Vtbl =
++static struct ID3DXEffectVtbl ID3DXEffect_Vtbl =
+ {
+     /*** IUnknown methods ***/
+     d3dx_effect_QueryInterface,
+@@ -6556,6 +6557,8 @@
+     unsigned int i, j;
+     HRESULT hr;
+ 
++    if (rex_dx_version(D3DX_SDK_VERSION) < 26)              /* D3DX9_24 and _25: no DeleteParameterBlock, the methods behind it one place earlier */
++        ID3DXEffect_Vtbl.DeleteParameterBlock = (void *)d3dx_effect_CloneEffect;
+     effect->ID3DXEffect_iface.lpVtbl = &ID3DXEffect_Vtbl;
+     effect->ref = 1;
+ 
+@@ -6688,11 +6691,7 @@
+         const char *data, SIZE_T data_size, const D3D_SHADER_MACRO *defines, ID3DInclude *include,
+         UINT flags, ID3DBlob **errors, struct ID3DXEffectPool *pool, const char *skip_constants_string)
+ {
+-#if D3DX_SDK_VERSION <= 36
+-    UINT compile_flags = D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+-#else
+-    UINT compile_flags = 0;
+-#endif
++    UINT compile_flags = rex_dx_version(D3DX_SDK_VERSION) <= 36 ? D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY : 0;
+     ID3DBlob *bytecode = NULL, *temp_errors = NULL;
+     const char *ptr = data;
+     unsigned int tag;
+--- a/main.c
++++ b/main.c
+@@ -23,12 +23,13 @@
+ 
+ #include "initguid.h"
+ #include "d3dx9_private.h"
++#include "dxver.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(d3dx);
+ 
+ BOOL WINAPI D3DXCheckVersion(UINT d3d_sdk_ver, UINT d3dx_sdk_ver)
+ {
+-    return d3d_sdk_ver == D3D_SDK_VERSION && d3dx_sdk_ver == D3DX_SDK_VERSION;
++    return d3d_sdk_ver == D3D_SDK_VERSION && d3dx_sdk_ver == rex_dx_version(D3DX_SDK_VERSION);
+ }
+ 
+ DWORD WINAPI D3DXCpuOptimizations(BOOL enable)
+--- a/shader.c
++++ b/shader.c
+@@ -21,6 +21,15 @@
+ #include <assert.h>
+ 
+ #include "d3dx9_private.h"
++#include "dxver.h"
++
++/* the D3DCOMPILER this DLL is linked to, whatever its file is called */
++static HMODULE d3dcompiler_module(void)
++{
++    extern void *imported __asm__("__imp__D3DCompile@44");
++    MEMORY_BASIC_INFORMATION mi;
++    return VirtualQuery(imported, &mi, sizeof(mi)) ? (HMODULE)mi.AllocationBase : NULL;
++}
+ #include "d3dcommon.h"
+ #include "d3dcompiler.h"
+ 
+@@ -190,21 +198,11 @@
+ 
+ static BOOL WINAPI load_d3dassemble_once(INIT_ONCE *once, void *param, void **context)
+ {
+-    /* FIXME: This assumes that d3dcompiler.h and dlls/d3dcompiler_XX/Makefile.in stay
+-     * in sync regarding which library creates the unnumbered d3dcompiler.lib implib.
+-     * GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, D3DCompile) would
+-     * be nice, but "D3DCompile" will point to the IAT stub, not d3dcompiler_xy.dll */
+-#if D3DX_SDK_VERSION == 42
+-    HMODULE mod = GetModuleHandleW(L"d3dcompiler_42");
+-#elif D3DX_SDK_VERSION == 43
+-    HMODULE mod = GetModuleHandleW(L"d3dcompiler_43");
+-#else
+-    HMODULE mod = GetModuleHandleW(D3DCOMPILER_DLL_W);
+-#endif
++    HMODULE mod = d3dcompiler_module();
+     void **assemble = param;
+ 
+     if (!mod)
+-        ERR("%s not found - which d3dcompiler are we linked against?\n", D3DCOMPILER_DLL_A);
++        ERR("D3DCompiler not found.\n");
+ 
+     *assemble = (void *)GetProcAddress(mod, "D3DAssemble");
+     return TRUE;
+@@ -454,19 +452,26 @@
+             debugstr_a(data), length, defines, include, debugstr_a(function), debugstr_a(profile),
+             flags, shader, error_msgs, constant_table);
+ 
+-    if (D3DX_SDK_VERSION <= 36)
++    if (rex_dx_version(D3DX_SDK_VERSION) <= 36)
+         flags |= D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+ 
+-#if D3DX_SDK_VERSION < 42
+-    if (shader)
+-        *shader = NULL;
+-
+-    hr = vkd3d_D3DCompile2VKD3D(data, length, NULL, (D3D_SHADER_MACRO *)defines, (ID3DInclude *)include,
+-            function, profile, flags, 0, 0, NULL, 0, (ID3DBlob **)shader, (ID3DBlob **)error_msgs, D3DX_SDK_VERSION);
+-#else
+-    hr = D3DCompile(data, length, NULL, (D3D_SHADER_MACRO *)defines, (ID3DInclude *)include,
++    if (rex_dx_version(D3DX_SDK_VERSION) < 42)              /* (these had the compiler inside: our D3DCOMPILER takes the version, a Microsoft one does without) */
++    {
++        HRESULT (WINAPI *compile)(const void *, SIZE_T, const char *, const D3D_SHADER_MACRO *, ID3DInclude *, const char *, const char *,
++                UINT, UINT, UINT, const void *, SIZE_T, ID3DBlob **, ID3DBlob **, unsigned int);
++
++        if (shader)
++            *shader = NULL;
++        if ((compile = (void *)GetProcAddress(d3dcompiler_module(), "vkd3d_D3DCompile2VKD3D")))
++            hr = compile(data, length, NULL, (D3D_SHADER_MACRO *)defines, (ID3DInclude *)include,
++                    function, profile, flags, 0, 0, NULL, 0, (ID3DBlob **)shader, (ID3DBlob **)error_msgs, rex_dx_version(D3DX_SDK_VERSION));
++        else
++            hr = D3DCompile(data, length, NULL, (D3D_SHADER_MACRO *)defines, (ID3DInclude *)include,
+                     function, profile, flags, 0, (ID3DBlob **)shader, (ID3DBlob **)error_msgs);
+-#endif
++    }
++    else
++        hr = D3DCompile(data, length, NULL, (D3D_SHADER_MACRO *)defines, (ID3DInclude *)include,
++                        function, profile, flags, 0, (ID3DBlob **)shader, (ID3DBlob **)error_msgs);
+ 
+     if (SUCCEEDED(hr) && constant_table)
+     {
