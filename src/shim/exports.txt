@@ -5519,6 +5519,11 @@ ClosePrivateNamespace                    rex_ClosePrivateNamespace
 RexObjName                               rex_RexObjName
 # shimapi365.c: threads that starve on Windows NT 3.x
 SetThreadPriority                        rex_SetThreadPriority
+# shimapi403.c: keyboard layouts by their handles
+ActivateKeyboardLayout                   rex_ActivateKeyboardLayout
+LoadKeyboardLayoutA                      rex_LoadKeyboardLayoutA
+LoadKeyboardLayoutW                      rex_LoadKeyboardLayoutW
+UnloadKeyboardLayout                     rex_UnloadKeyboardLayout
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

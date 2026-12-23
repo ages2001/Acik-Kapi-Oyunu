@@ -1064,13 +1064,15 @@ REXAPI BOOL WINAPI rex_GetClassInfoExW(HINSTANCE hi, LPCWSTR cls0, BYTE *wc)
     *(HICON *)(wc + sizeof(UINT) + sizeof(WNDCLASSW)) = NULL;
     return TRUE;
 }
+DWORD rexsh_kbd_active(void);                            /* shimapi403.c */
 REXAPI HKL WINAPI rex_GetKeyboardLayout(DWORD th)
 {
     typedef HKL (WINAPI *P)(DWORD);
     P n = (P)U32("GetKeyboardLayout");
-    LANGID l = GetUserDefaultLangID();
+    LANGID l = GetUserDefaultLangID(); DWORD k;
     if (n) return n(th);
-    return (HKL)(UINT_PTR)(((DWORD)l << 16) | l);
+    k = rexsh_kbd_active();                              /* the keyboard's own layout, not the user's language (shimapi403.c) */
+    return k ? (HKL)(UINT_PTR)k : (HKL)(UINT_PTR)(((DWORD)l << 16) | l);
 }
 REXAPI int WINAPI rex_GetKeyboardLayoutList(int n, HKL *list)
 {
