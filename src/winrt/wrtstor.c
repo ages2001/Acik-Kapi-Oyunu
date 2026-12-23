@@ -407,6 +407,8 @@ static HRESULT spill(HS p, const void *b, DWORD n, int append)
     CloseHandle(h);
     return hr;
 }
+HRESULT wrt_slurp(HS p, BYTE **b, DWORD *n) { return slurp(p, b, n); }
+HRESULT wrt_spill(HS p, const void *b, DWORD n) { return spill(p, b, n, 0); }
 static HS decode(const BYTE *b, DWORD n, int enc)            /* UnicodeEncoding: UTF-8, UTF-16LE, UTF-16BE; a mark at the begin counts more; -1: not said */
 {
     HS h; WCHAR *w; int k; DWORD i;

@@ -337,6 +337,11 @@ static UINT charset(WO *content, const BYTE **b, DWORD *n)   /* and steps over t
     wo_rel(v);
     return cp;
 }
+int wrt_from_cp(UINT cp, const BYTE *b, int n, WCHAR *w)     /* also a code page this Windows does not have (Windows NT 3.1 says nothing and takes another one) */
+{
+    int i, k; if (!IsValidCodePage(cp) && (i = rexsb_find(cp)) >= 0) { for (k = 0; k < n; k++) w[k] = rexsb_to(i, b[k]); return n; }
+    return MultiByteToWideChar(cp, 0, (LPCSTR)b, n, w, n);
+}
 static HRESULT ctext(WO *o, HS *out)
 {
     CNT *c = (CNT *)o->d; const BYTE *b = c->b; DWORD n = c->n; UINT cp = charset(o, &b, &n); WCHAR *w; int k, i;
@@ -348,8 +353,7 @@ static HRESULT ctext(WO *o, HS *out)
     } else {
         if ((w = (WCHAR *)wrt_alloc(n * 2 + 2)) == NULL) return E_OUTOFMEMORY;
         if (cp == CP_UTF8) k = wrt_utf8(b, (int)n, w);
-        else if (!IsValidCodePage(cp) && (i = rexsb_find(cp)) >= 0) for (k = 0; k < (int)n; k++) w[k] = rexsb_to(i, b[k]);              /* a code page this Windows does not have (Windows NT 3.1 says nothing and takes another one) */
-        else k = MultiByteToWideChar(cp, 0, (LPCSTR)b, (int)n, w, (int)n);
+        else k = wrt_from_cp(cp, b, (int)n, w);
         if (!k) { wrt_free(w); return HR32(1113); }          /* ERROR_NO_UNICODE_TRANSLATION */
     }
     *out = hs_new(w, k); wrt_free(w);
