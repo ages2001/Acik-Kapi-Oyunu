@@ -157,6 +157,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the window procedure of a class without REX's thunk (shimapi80.c) */
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
+    /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
+    { "ChoosePixelFormat", FX_NT31 }, { "DescribePixelFormat", FX_NT31 }, { "GetPixelFormat", FX_NT31 }, { "SetPixelFormat", FX_NT31 }, { "SwapBuffers", FX_NT31 },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
