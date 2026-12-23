@@ -127,6 +127,7 @@ typedef struct RX_DLG {
     HINSTANCE hi; const void *tmpl;                      /* for the static controls (shimapi143.c), until WM_INITDIALOG */
     WORD points, weight; BYTE italic, charset; WCHAR face[LF_FACESIZE];
     HMENU menu;                                          /* a menu the system could not load, until WM_INITDIALOG (menu25) */
+    int early;                                           /* REXSHIM lays the dialog out: the program has not heard of it yet */
     const void *place; int bx, by;                       /* the template, until WM_INITDIALOG; the dialog's units when they are not the system's (shimapi158.c) */
 } RX_DLG;
 
@@ -240,6 +241,9 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         if (!d) return FALSE;
         SetPropA(h, g_prop, (HANDLE)d); TlsSetValue(g_tls, NULL);
     }
+    /* What the layout below sends (WM_SIZE, WM_MOVE ...) comes before WM_INITDIALOG; Windows has a dialog's size settled before its
+     * procedure hears anything.  Task Manager's pages took it for a real one, their data not there yet (crash on NT 3.1). */
+    if (d->early && m != WM_DESTROY && m != WM_NCDESTROY && !(m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC)) return FALSE;
     if ((m == WM_INITDIALOG || m == WM_SETFONT) && !d->font && d->face[0] && d->points) {
         HDC dc = GetDC(h); LOGFONTW lf;
         memset(&lf, 0, sizeof lf);
@@ -251,7 +255,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     if (m == WM_SETFONT && d->font && d->tmpl_font) { w = (WPARAM)d->font; d->tmpl_font = 0; }     /* the system's bold one */
     if (m == WM_INITDIALOG) {
-        d->tmpl_font = 0;
+        d->tmpl_font = 0; d->early = 1;
         if (d->menu) {                        /* the window grows by the menu bar */
             RECT a, b, r;
             GetClientRect(h, &a); SetMenu(h, d->menu); GetClientRect(h, &b); GetWindowRect(h, &r);
@@ -285,7 +289,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
         d->place = NULL;
         rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
         if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
-        l = d->lp;
+        l = d->lp; d->early = 0;
     }
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();
     if (look && ((m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) || (m == WM_CTLCOLORBTN && rexsh_btn_static((HWND)l)))) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */

@@ -5299,6 +5299,7 @@ static void edge_note(HWND w, DWORD ex)
 {
     DWORD v = GetVersion();
     if (!w || !(ex & 0x00020200UL) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4 || !IsWindow(w)) return;
+    if (RemovePropA(w, "RexEdgeOwn")) return;                                 /* (the window has changed them itself in the meantime) */
     SetPropA(w, "RexEdge", (HANDLE)(ULONG_PTR)(ex & 0x00020200UL));
 }
 /* a toolbar that keeps its width (REXSHIM, shimapi158.c) */
