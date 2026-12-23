@@ -5488,6 +5488,8 @@ ShowWindow                               rex_ShowWindow
 # shimapi80.c: GetClassLong on Windows NT 3.x and 4.0
 GetClassLongW                            rex_GetClassLongW
 GetClassLongA                            rex_GetClassLongA
+# shimapi343.c: LoadStringW with a length of 0 on Windows NT 3.x
+LoadStringW                              rex_LoadStringW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

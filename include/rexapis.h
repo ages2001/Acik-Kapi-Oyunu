@@ -1128,6 +1128,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetUserNameA",
     /* batch 362: RedrawWindow with a region on Windows NT 3.1 */
     "RedrawWindow",
+    /* batch 343: a string of the resources by its address on Windows NT 3.x */
+    "LoadStringW",
     /* batch 363: the first ShowWindow of a maximized window on Windows NT 3.1 */
     "ShowWindow",
     /* batch 80: GetClassLong on Windows NT 3.x and 4.0 */
