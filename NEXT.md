@@ -106,6 +106,23 @@ Idea: the processor runs the x64 code itself, no translation.
   component with a clear message, never by a crash; the 32-bit part of
   RetroExtender goes on as before.
 
+- PAE and memory above 4 GB (asked by the user, 24 December):
+  - 2000 and XP have a PAE kernel of their own (NTKRNLPA.EXE); its licence
+    limit is the business of the user's NTCPUPAE, not of RetroExtender.
+  - NT 3.1 - 4.0, 95, 98, ME: entries of 4 bytes are built into the memory
+    manager, the HAL and drivers.  PAE for the whole system would mean a new
+    memory manager: not planned.
+  - 64-bit programs need none of it: long mode has page tables of its own with
+    entries of 8 bytes.  REX64.SYS switches CR4.PAE on with long mode and off
+    again before Windows goes on.  So such a program can use memory above
+    4 GB even on NT 3.1, which does not see that memory itself.
+  - To be solved: which memory above 4 GB there is (memory map of the BIOS;
+    see how PSE36NT finds it); sharing it with PSE36NT's disk X: (one of the
+    two asks the other, neither takes what the other has); a kernel that runs
+    with PAE already (2000, XP: the memory belongs to Windows there).
+  - Later, maybe: AWE (AllocateUserPhysicalPages, MapUserPhysicalPages) for
+    32-bit programs on systems without PAE, with 4 MB pages by PSE-36.
+
 ### C. Programs and games added
 - WordPad and programs like it (Write, Jarte, AbiWord, RichEdit-based ones).
 - GTA IV (32-bit, Direct3D 9): the user has to supply his own files.
