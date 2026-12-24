@@ -122,6 +122,11 @@ Not started, or not seen working yet
     Minecraft Bedrock (has to be supplied by the user).
   * Games of Vista and 7; Notepad, Paint and other Store apps of 10 / 11.
   * IDM, AIDA64, StarWind, Daemon Tools, DiskGenius, K-Lite, EasyBCD.
+  * WordPad and programs like it, GTA IV, GTA V (64-bit only).
+  * A set-up with pages (Welcome, Licence, Folder, Components, Ready, Finish),
+    pictures and an uninstaller of the same look.
+  * Optional: x64 programs on 32-bit Windows, run by an x64 processor itself
+    (folder SYSTEM64).  An idea so far, nothing of it is written.
   * The v1.0 package.
 
 The display driver WINVBE (more colours on NT 3.1) is optional and is not
