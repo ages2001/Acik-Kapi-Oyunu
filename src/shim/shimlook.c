@@ -16,14 +16,16 @@
  * DLLs that stay as long as REXSHIM - it is bound to them; and itself, which
  * many functions ask for to tell their own exports from the system's - an answer is kept,
  * "none" as well, and the functions allocators and locks call are asked for
- * when REXSHIM is loaded.  Every other DLL may go and come back: asked each
- * time, as before.
+ * when REXSHIM is loaded.  Every other DLL may go and come back: looked for
+ * each time, in the loader's list (listed, below).
  */
 #include <windows.h>
 #include "rex.h"
 #include "rexlegacy.h"
 #undef GetProcAddress
 #undef GetModuleHandleA
+#undef GetModuleFileNameA
+#undef GetModuleFileNameW
 
 /* shimmain.c: the modules REXSHIM is linked to, without the loader's lock */
 FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known);
@@ -48,10 +50,91 @@ static int same_dll(const char *a, const char *b, int n)  /* b: in capitals, wit
     for (i = 0; i < n && a[i]; i++) if ((a[i] >= 'a' && a[i] <= 'z' ? a[i] - 32 : a[i]) != b[i]) return 0;
     return i == n ? !a[n] : i == n - 4;
 }
+/* Every other DLL: read in the loader's list, without its lock.  A thread that fetches a message asks "is REXDX.DLL
+ * there?"; another one held the lock - in FreeLibrary, whose DLL let go of a COM object of the first thread - and
+ * waited for that very message to be answered (InstallShield 6's engine at the end of a set-up, on NT 3.1).
+ * An entry may go while it is read: every address is tried first, and a list that ends nowhere means the system is
+ * asked - as for a DLL that is just coming or going.  *known 0: nothing is known. */
+#if !defined(_WIN64)
+#if defined(__WATCOMC__)
+BYTE *peblook(void);
+#pragma aux peblook = "mov eax,fs:[30h]" value [eax] modify [eax];
+#else
+static BYTE *peblook(void) { BYTE *p; __asm__("movl %%fs:0x30,%0" : "=r"(p)); return p; }
+#endif
+static BYTE *ldrlook(void)                                /* the list's head; NULL: none to be read */
+{
+    static int st; BYTE *p;
+    if (!st) st = GetVersion() & 0x80000000UL ? 2 : 1;                       /* (Windows 9x: another loader, another process block) */
+    if (st == 2) return NULL;
+    p = peblook();
+    if (!p || IsBadReadPtr(p, 0x10) || !(p = *(BYTE **)(p + 0x0C)) || IsBadReadPtr(p, 0x14)) return NULL;
+    return p + 0x0C;
+}
+static HMODULE listed(const char *n, int *known)
+{
+    BYTE *head, *e; int L, dot = 0, i, k; const WCHAR *w;
+    *known = 0;
+    for (L = 0; n[L]; L++) { if (n[L] == '\\' || n[L] == '/' || n[L] == ':' || (BYTE)n[L] >= 0x80 || L >= 60) return NULL; if (n[L] == '.') dot = 1; }
+    if (!L) return NULL;
+    if ((head = ldrlook()) == NULL) return NULL;
+    for (e = *(BYTE **)head, k = 0; e != head; e = *(BYTE **)e, k++) {
+        if (k >= 1024 || !e || ((ULONG_PTR)e & 3) || IsBadReadPtr(e, 0x3C)) return NULL;
+        if (*(WORD *)(e + 0x2C) != (L + (dot ? 0 : 4)) * 2) continue;
+        w = *(const WCHAR **)(e + 0x30);
+        if (!w || IsBadReadPtr(w, *(WORD *)(e + 0x2C))) return NULL;
+        for (i = 0; i < L; i++) if ((w[i] >= 'a' && w[i] <= 'z' ? w[i] - 32 : w[i]) != (n[i] >= 'a' && n[i] <= 'z' ? n[i] - 32 : n[i])) break;
+        if (i < L || (!dot && (w[L] != '.' || (w[L + 1] | 32) != 'd' || (w[L + 2] | 32) != 'l' || (w[L + 3] | 32) != 'l'))) continue;
+        if ((*(DWORD *)(e + 0x34) & 0x7000) != 0x4000) return NULL;          /* being loaded or let go (1000h, 2000h), start code not run (4000h): the lock says when */
+        *known = 1;
+        return *(HMODULE *)(e + 0x18);
+    }
+    *known = 1;
+    return NULL;
+}
+/* the module's file, as the list has it (NULL: the program's); its length in letters, 0: ask the system */
+static int pathlook(HMODULE m, const WCHAR **w)
+{
+    BYTE *head = ldrlook(), *e; int k, n;
+    if (!head) return 0;
+    for (e = *(BYTE **)head, k = 0; e != head; e = *(BYTE **)e, k++) {
+        if (k >= 1024 || !e || ((ULONG_PTR)e & 3) || IsBadReadPtr(e, 0x3C)) return 0;
+        if (m ? *(HMODULE *)(e + 0x18) != m : (*(DWORD *)(e + 0x34) & 4 /* LDRP_IMAGE_DLL */) != 0) continue;
+        n = *(WORD *)(e + 0x24) / 2; *w = *(const WCHAR **)(e + 0x28);
+        return n > 3 && *w && !IsBadReadPtr(*w, n * 2) && (*w)[1] == ':' ? n : 0;
+    }
+    return 0;
+}
+#endif
+DWORD rexsh_gmfw(HMODULE m, LPWSTR f, DWORD cch)
+{
+#if !defined(_WIN64)
+    const WCHAR *w; int n = pathlook(m, &w), i;
+    if (n && f && (DWORD)n < cch) { for (i = 0; i < n; i++) f[i] = w[i]; f[n] = 0; return (DWORD)n; }
+#endif
+    return GetModuleFileNameW(m, f, cch);
+}
+DWORD rexsh_gmfa(HMODULE m, LPSTR f, DWORD cb)
+{
+#if !defined(_WIN64)
+    const WCHAR *w; int n = pathlook(m, &w), i;
+    if (n && f && (DWORD)n < cb) {
+        for (i = 0; i < n && w[i] < 0x80; i++) f[i] = (char)w[i];
+        if (i == n) { f[n] = 0; return (DWORD)n; }               /* (other letters: the system knows which code page) */
+    }
+#endif
+    return GetModuleFileNameA(m, f, cb);
+}
 HMODULE rexsh_gmh(const char *n)
 {
     int i;
     if (n) for (i = 0; i < STAY; i++) if (same_dll(n, g_stay[i].n, g_stay[i].len)) return g_stay[i].h ? g_stay[i].h : (g_stay[i].h = GetModuleHandleA(n));
+#if !defined(_WIN64)
+    if (n) {
+        int known; HMODULE m = listed(n, &known);
+        if (known) { if (!m) SetLastError(ERROR_MOD_NOT_FOUND); return m; }
+    }
+#endif
     return GetModuleHandleA(n);
 }
 #include "rexfix.h"

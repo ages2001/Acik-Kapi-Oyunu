@@ -5642,6 +5642,15 @@ ImageList_WriteEx                        rex_ImageList_WriteEx
 HIMAGELIST_QueryInterface                rex_HIMAGELIST_QueryInterface
 # shimapi12.c: MSIMG32's TransparentBlt goes to it
 GdiTransparentBlt                        rex_TransparentBlt
+# shimapi408.c: long names in VERSION.DLL's installer functions and for registry files (NT 3.1)
+VerInstallFileA                          rex_VerInstallFileA
+VerInstallFileW                          rex_VerInstallFileW
+VerFindFileA                             rex_VerFindFileA
+VerFindFileW                             rex_VerFindFileW
+RegLoadKeyA                              rex_RegLoadKeyA
+RegLoadKeyW                              rex_RegLoadKeyW
+RegSaveKeyA                              rex_RegSaveKeyA
+RegSaveKeyW                              rex_RegSaveKeyW
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -588,7 +588,16 @@ FARPROC rexsh_glpf(const char *name)
 {
     static HMODULE gl; static int tried;
     char w[40]; FARPROC f;
-    if (!tried) { tried = 1; gl = GetModuleHandleA("OPENGL32.DLL"); if (!gl) gl = LoadLibraryA("OPENGL32.DLL"); }
+    if (!tried) {
+        tried = 1; gl = GetModuleHandleA("OPENGL32.DLL");
+        /* (nobody has it yet: GDI32 of later systems loads it here.  Java 1.3 asks for a pixel format before its first window, and
+         * ended without one.  On Windows NT 3.x it is RetroExtender's, as for a program that imports it: rexlegacy.h) */
+        if (!gl && rexl_soft_gl("OPENGL32.DLL")) {
+            HMODULE core = GetModuleHandleA("REXCORE.DLL"); typedef HMODULE (WINAPI *ND)(LPCSTR); ND nd = core ? (ND)GetProcAddress(core, "RexNeedDll") : NULL;
+            if (nd) gl = nd("OPENGL32.DLL");
+        }
+        if (!gl) gl = LoadLibraryA("OPENGL32.DLL");
+    }
     if (!gl) return NULL;
     f = GetProcAddress(gl, name);
     if (!f && lstrlenA(name) < 36) { lstrcpyA(w, "wgl"); lstrcatA(w, name); f = GetProcAddress(gl, w); }

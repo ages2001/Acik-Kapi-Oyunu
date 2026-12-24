@@ -46,6 +46,7 @@ HINSTANCE rexsh_ccinst(const WCHAR *cls);                                       
 int rexsh_cc_ready(void);                                                            /* shimapi156.c */
 int rexsh_sys_icon(int res, int sm, HANDLE *il);                                      /* shimapi50.c */
 BYTE *rexsh_path_pidl(const WCHAR *path);
+HRESULT WINAPI rex_SHGetSpecialFolderLocation(HWND w, int csidl, BYTE **out);
 int rexsh_pidl_path(const BYTE *p, WCHAR *out, int cap);
 void WINAPI rex_CoTaskMemFree(void *p);
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
@@ -226,8 +227,14 @@ static void ok157(BT157 *t, HWND d)
             i = next157(t, 9, NULL); item157(t, i, n);
         }
     }
-    if (!path157(t, i, t->sel)) { if (t->bi->fl & 1) return; t->sel[0] = 0; }
-    t->result = rexsh_path_pidl(t->sel);
+    /* My Computer is no folder: its own identifier.  With BIF_RETURNONLYFSDIRS the button is grey then - unless the program
+     * wants its OK all the same (InstallShield puts a field for the path into this dialog, and takes the text of that) */
+    if (path157(t, i, t->sel)) t->result = rexsh_path_pidl(t->sel);
+    else {
+        if ((t->bi->fl & 1) && !IsWindowEnabled(GetDlgItem(d, IDOK))) return;
+        t->sel[0] = 0; t->result = NULL;
+        if (rex_SHGetSpecialFolderLocation(NULL, 0x11 /* CSIDL_DRIVES */, &t->result) != 0) t->result = rexsh_path_pidl(t->sel);
+    }
     if (t->bi->name) { if (t->ansi) WideCharToMultiByte(CP_ACP, 0, n, -1, (char *)t->bi->name, MAX_PATH, NULL, NULL); else cpy157(t->bi->name, n, MAX_PATH); }
     t->bi->image = 0;
     rex_EndDialog(d, IDOK);

@@ -308,9 +308,62 @@ void rexsh_d9_closed(HANDLE h);
 #define PHYS26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && (f)[2] == '.' && (f)[3] == '\\' && ((f)[4] | 32) == 'p' && ((f)[5] | 32) == 'h' && ((f)[6] | 32) == 'y' && ((f)[7] | 32) == 's')
 #define QUIET26(call) { HANDLE h; UINT m = SetErrorMode(SEM_FAILCRITICALERRORS); DWORD e; SetErrorMode(m | SEM_FAILCRITICALERRORS); h = call; e = GetLastError(); SetErrorMode(m); SetLastError(e); return h; }
 const WCHAR *rexsh_pipename_w(const WCHAR *n, WCHAR *buf); const char *rexsh_pipename_a(const char *n, char *buf);        /* shimapi194.c: "\\\\?\\pipe\\..." */
+/* ---- a program that is to vanish after it has run (Windows NT 3.1) ----
+ * An uninstaller cannot delete itself: it makes a copy of itself in the temporary folder, opens that with
+ * FILE_FLAG_DELETE_ON_CLOSE (often a handle its child inherits), and starts it; the file goes with the last handle.  On NT 3.1's
+ * FAT the file is as good as deleted from that moment: nobody can open it again, and it does not start (InstallShield's
+ * LaunchSetup: "Set5.tmp").  So the flag stays away for such a handle, and the file is deleted when the handle is closed; one
+ * that runs then, at the next start of the system. */
+typedef struct DEL26 { struct DEL26 *next; HANDLE h; WCHAR f[1]; } DEL26;
+static DEL26 *g_del26;
+static CRITICAL_SECTION g_dcs26; static long volatile g_dcsi26;
+static void dlock26(void) { rexl_cs_once(&g_dcsi26, &g_dcs26); EnterCriticalSection(&g_dcs26); }
+static int inherit26(DWORD fl, LPSECURITY_ATTRIBUTES sa, DWORD disp)
+{
+    DWORD v = GetVersion();
+    return (fl & FILE_FLAG_DELETE_ON_CLOSE) && ((sa && sa->bInheritHandle) || disp == OPEN_EXISTING) && !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50;
+}
+/* a handle that asks for no access keeps the file from being prepared (REXLDR puts another one in its place, and on NT 3.1's
+ * FAT the name of an open file stays taken): one of NUL's does as well */
+static HANDLE apart26(HANDLE h, DWORD acc, LPSECURITY_ATTRIBUTES sa)
+{
+    HANDLE n;
+    if (h == INVALID_HANDLE_VALUE || (acc & ~(DWORD)(SYNCHRONIZE | DELETE))) return h;
+    n = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, sa, OPEN_EXISTING, 0, NULL);
+    if (n == INVALID_HANDLE_VALUE) return h;
+    (CloseHandle)(h);
+    return n;
+}
+static void gone26(const WCHAR *f)
+{
+    DWORD e = GetLastError();
+    if (!DeleteFileW(f)) MoveFileExW(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+    rexsh_lfn_gone(f, 1); SetLastError(e);
+}
+static void noted26(HANDLE h, const WCHAR *f)
+{
+    WCHAR full[MAX_PATH], sh[MAX_PATH * 2], *fp; const WCHAR *q; DEL26 *d; DWORD e = GetLastError();
+    if (h == INVALID_HANDLE_VALUE || !f) return;
+    q = rexsh_lfn(f, sh, MAX_PATH * 2, 0);
+    if (GetFullPathNameW(q, MAX_PATH, full, &fp) && (d = (DEL26 *)HeapAlloc(GetProcessHeap(), 0, sizeof *d + lstrlenW(full) * sizeof(WCHAR))) != NULL) {
+        d->h = h; lstrcpyW(d->f, full); dlock26(); d->next = g_del26; g_del26 = d; LeaveCriticalSection(&g_dcs26);
+    }
+    SetLastError(e);
+}
+static DEL26 *taken26(HANDLE h)                           /* the one this handle keeps, out of the list */
+{
+    DEL26 **p, *d = NULL;
+    if (!g_del26) return NULL;
+    dlock26();
+    for (p = &g_del26; *p; p = &(*p)->next) if ((*p)->h == h) { d = *p; *p = d->next; break; }
+    LeaveCriticalSection(&g_dcs26);
+    return d;
+}
+void rexsh_selfdel_exit(void) { DEL26 *d; for (d = g_del26; d; d = d->next) { (CloseHandle)(d->h); gone26(d->f); } g_del26 = NULL; }
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
+    if (inherit26(fl, sa, disp)) { HANDLE h = open26w(f, acc, share, sa, disp, fl & ~FILE_FLAG_DELETE_ON_CLOSE, tmpl); h = apart26(h, acc, sa); noted26(h, f); return h; }
     if (PHYS26(f)) QUIET26(open26w(f, acc, share, sa, disp, fl, tmpl))
     return open26w(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -356,6 +409,11 @@ static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     char pb[MAX_PATH]; f = rexsh_pipename_a(f, pb);
+    if (inherit26(fl, sa, disp) && f) {
+        HANDLE h = apart26(open26a(f, acc, share, sa, disp, fl & ~FILE_FLAG_DELETE_ON_CLOSE, tmpl), acc, sa); WCHAR w[MAX_PATH];
+        if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) noted26(h, w);
+        return h;
+    }
     if (PHYS26(f)) QUIET26(open26a(f, acc, share, sa, disp, fl, tmpl))
     return open26a(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -914,6 +972,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
         rexsh_d9_closed(h);
     }
     if (rexsh_cpl_closing(h)) { r = (CloseHandle)(h); rexsh_cpl_closed(); return r; }
+    { DEL26 *d = taken26(h); if (d) { r = (CloseHandle)(h); gone26(d->f); HeapFree(GetProcessHeap(), 0, d); return r; } }
     return (CloseHandle)(h);
 }
 

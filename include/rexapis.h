@@ -1204,6 +1204,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ImageList_ReadEx", "ImageList_WriteEx", "HIMAGELIST_QueryInterface",
     /* batch 12: MSIMG32's TransparentBlt goes to it */
     "GdiTransparentBlt",
+    /* batch 408: long names in VERSION.DLL's installer functions and for registry files (NT 3.1) */
+    "VerInstallFileA", "VerInstallFileW", "VerFindFileA", "VerFindFileW", "RegLoadKeyA", "RegLoadKeyW", "RegSaveKeyA", "RegSaveKeyW",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

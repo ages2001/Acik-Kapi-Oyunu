@@ -340,9 +340,20 @@ static int ros_wrapped(const char *dll, const char *fn)
     }
     return 0;
 }
+static char g_rt_want[40];               /* REXLDR /RT: this one, whatever imports it */
+/* A runtime DLL in RT\ is every program's, and many programs bring Visual C++ 6's MSVCRT.DLL along, which is the one that is
+ * loaded then: OPENGL32.DLL wanted _strtoi64 of it and was not loaded into Java 1.3.  What that one has not comes from REXSHIM. */
+static int crt_new(const char *dll, const char *fn)
+{
+    static const char *const n[] = { "_strtoi64", "_strtoui64", "_stat64", "_aligned_malloc", "_aligned_free", "_aligned_realloc", "qsort_s", "strcat_s", NULL }; int i;
+    if (!g_rt_want[0] || rex_stricmp(dll, "MSVCRT.DLL")) return 0;
+    for (i = 0; n[i]; i++) if (!strcmp(n[i], fn)) return 1;
+    return 0;
+}
 static int ldr_lacks(const char *dll, const char *fn, void *ctx)
 {
     const char *ex = local_ex(dll), *fwd;
+    if (crt_new(dll, fn)) return 1;
     if (ex && ros_wrapped(dll, fn)) return 1;
     /* (the runtime's OLE32 knows drops of OLE programs only; REXSHIM tells it, and File Manager's drops the target as well: shimapi93.c.
      * 7-Zip took no files any more on NT 3.1 since programs get that OLE32) */
@@ -661,6 +672,15 @@ static int older_than_shim(const char *file, const char *instdir)
     if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
     return older;
 }
+/* is A a younger file than B? */
+static int younger(const char *a, const char *b)
+{
+    WIN32_FIND_DATAA fa, fb; HANDLE h1 = FindFirstFileA(a, &fa), h2 = FindFirstFileA(b, &fb); int y;
+    y = h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE && CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) > 0;
+    if (h1 != INVALID_HANDLE_VALUE) FindClose(h1);
+    if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
+    return y;
+}
 /* the original back over a prepared program; a program that is running (a
  * service started at boot, ImDisk's RAM disk starter on NT 3.1) cannot be
  * written but can be renamed: it moves into _REX\ (NAME.EXE as NAME.REX), deleted now
@@ -962,7 +982,6 @@ static int system_will_do(const char *file, const char *dll, const char *rini)
     free(n);
     return r;
 }
-static char g_rt_want[40];               /* REXLDR /RT: this one, whatever imports it */
 /* the same question for the program's own DLLs that load with it: one OLE32 for all of them */
 static int rosrt_local(const char *file, const char *dir, const char *rini, char (*set)[40], int n, int depth)
 {
@@ -1231,7 +1250,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                      * section and is older than this REXSHIM): patched again, so that
                      * functions REXSHIM has taken over since reach it too (NT 3.1's
                      * SetRectEmpty(NULL) from the ReactOS common controls) */
-                    if (!has_rex_section(d) || own_dll(dir, as[ik], d) || !older_than_shim(d, instdir)) continue;
+                    if (!has_rex_section(d) || own_dll(dir, as[ik], d) || (!older_than_shim(d, instdir) && !younger(s, d))) continue;      /* (or the runtime's own is a later one) */
                     SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
                     ldr_trace("REXLDR patches again (older REX)", d, 0, 0);
                     {

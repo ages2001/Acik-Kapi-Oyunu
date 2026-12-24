@@ -17,7 +17,8 @@
  * UCRTBASE.DLL): one thread in GetLocaleInfoEx with the runtime's lock waited
  * for the loader's, another that was just beginning the other way round, for
  * ever.  The modules REXSHIM itself is linked to never go away; their
- * handles are kept and their export tables read without asking anybody.
+ * handles are kept and their export tables read without asking anybody (those
+ * of other DLLs as well before Windows XP).
  */
 #include <windows.h>
 #include "rex.h"
@@ -39,6 +40,7 @@ void rexsh_stack_thread(void);                          /* ... and the end of it
 void rexsh_raw_thread(void);                            /* ... and the hook for raw input (shimapi235.c) */
 
 void rexsh_apc_thread(void);              /* shimapi217.c */
+void rexsh_selfdel_exit(void);            /* shimapi26.c: programs that delete themselves (NT 3.1) */
 static const BYTE *g_self0, *g_self1;                    /* REXSHIM.DLL in memory */
 static struct { const char *name; HMODULE h; } g_sys[] = { { "KERNEL32", 0 }, { "NTDLL", 0 }, { "USER32", 0 }, { "GDI32", 0 }, { "ADVAPI32", 0 } };
 #define NSYS ((int)(sizeof g_sys / sizeof g_sys[0]))
@@ -46,7 +48,7 @@ static const IMAGE_NT_HEADERS *head(const void *m) { return (const IMAGE_NT_HEAD
 /* is this address in REXSHIM? */
 int rexsh_own_code(const void *p) { return (const BYTE *)p >= g_self0 && (const BYTE *)p < g_self1; }
 /* GetProcAddress for those modules: *known is set when the answer holds (it
- * is not for another module, for an export that points on to another DLL, and
+ * is not for another module on Windows XP and later, for an export that points on to another DLL, and
  * on Windows 9x, where KERNEL32 is asked itself) */
 FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known)
 {
@@ -54,7 +56,14 @@ FARPROC rexsh_export(HMODULE m, LPCSTR n, int *known)
     *known = 0;
     if (!m || (GetVersion() & 0x80000000UL)) return NULL;
     for (i = 0; i < NSYS && g_sys[i].h != m; i++) ;
-    if (i == NSYS) return NULL;
+    if (i == NSYS) {
+        /* Any other module, before Windows XP (whose compatibility layer hooks GetProcAddress): the caller has its handle, so
+         * it is there.  InstallShield 6's engine on NT 3.1: one thread let go of a DLL, with the loader's lock, and waited
+         * for a call to be answered by another; that one had just asked COMCTL32 for a function, with a message in hand. */
+        DWORD v = GetVersion();
+        if (LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v))) || ((ULONG_PTR)m & 0xFFFF)) return NULL;
+        if (*(const WORD *)b != 0x5A4D || head(m)->Signature != 0x4550 || head(m)->OptionalHeader.Magic != (sizeof(void *) == 8 ? 0x20B : 0x10B)) return NULL;
+    }
     d = &head(m)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
     if (!d->VirtualAddress) return NULL;
     e = (const IMAGE_EXPORT_DIRECTORY *)(b + d->VirtualAddress);
@@ -103,6 +112,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_tray_exit();
         rexsh_fonts_detach();
         rexsh_dk9_exit();
+        rexsh_selfdel_exit();
     }
     return TRUE;
 }

@@ -511,6 +511,9 @@ static void *edge25(const void *tmpl)
             /* a button has its own frame: WS_BORDER put a second, black one around
              * each of BOOTICE's (WS_EX_STATICEDGE) */
             int button = *(const WORD *)cl == 0xFFFF && *(const WORD *)(cl + 2) == 0x0080;
+            /* ... nor one for the line of a wizard page, a sunken frame one unit high (shimapi94.c draws it etched) */
+            const short *sz = (const short *)(p + (ex ? 16 : 12));
+            if (sunken && (st & 0x1F) >= 4 && (st & 0x1F) <= 9 && (sz[0] <= 1 || sz[1] <= 1)) button = 1;
             if (!button && ((xs & 0x00020200UL) || sunken) && (st & WS_CHILD) && !(st & (WS_BORDER | WS_DLGFRAME)) && k < 512) item[k++] = p;
             if (!ex && (xs & ~0x3FUL)) late[nl++] = p;
         }
