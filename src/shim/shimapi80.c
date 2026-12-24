@@ -176,15 +176,31 @@ static WNDPROC again80(WNDPROC w)
 /* A group box that holds controls of its own (SWT, Visual Basic) hands their
  * question for colours to the system's button procedure, and that one asks
  * NT 3.x's DefWindowProc, not REXSHIM's: check boxes and radio buttons in it
- * were white on grey (Eclipse, seen on NT 3.1). */
+ * were white on grey (Eclipse, seen on NT 3.1).  Windows Installer's dialogs
+ * send the question back to the label or button it is about, whose procedure
+ * hands it to the system's (the licence page of Java 1.4.2's set-up).  So for
+ * the labels, buttons and edit fields of the system - also where a procedure of
+ * REXSHIM stands before the system's - the answer is Windows 95's. */
 HBRUSH rexsh_look3d(UINT m, HDC dc, HWND ctl);
-static int groupbox80(WNDPROC p, HWND h)
+ULONG_PTR rexsh_wndproc_unthunk(ULONG_PTR p);
+static int sysctl80(WNDPROC p, HWND h)
 {
-    static WNDPROC sysw, sysa; WNDCLASSA a; WNDCLASSW w;
-    if (!nt3x80() || (GetWindowLongA(h, GWL_STYLE) & 0x0F) != BS_GROUPBOX) return 0;
-    if (!sysw && GetClassInfoW(NULL, L"BUTTON", &w)) sysw = w.lpfnWndProc;
-    if (!sysa && GetClassInfoA(NULL, "BUTTON", &a)) sysa = a.lpfnWndProc;
-    return p && (p == sysw || p == sysa);
+    static const char *const n[3] = { "Button", "Static", "Edit" }; static WNDPROC sw[3], sa[3]; static const void *own;
+    WNDCLASSA a; WNDCLASSW w; char c[16]; WCHAR u[16]; int k; MEMORY_BASIC_INFORMATION mb;
+    if (!p || !nt3x80() || !GetClassNameA(h, c, sizeof c)) return 0;
+    for (k = 0; k < 3 && lstrcmpiA(c, n[k]); k++) ;
+    if (k == 3) return 0;
+    if (!sw[k]) { MultiByteToWideChar(CP_ACP, 0, n[k], -1, u, 16); if (GetClassInfoW(NULL, u, &w)) sw[k] = w.lpfnWndProc; }
+    if (!sa[k] && GetClassInfoA(NULL, n[k], &a)) sa[k] = a.lpfnWndProc;
+    if (p == sw[k] || p == sa[k]) return 1;
+    if (!own && VirtualQuery((void *)(ULONG_PTR)sysctl80, &mb, sizeof mb)) own = mb.AllocationBase;
+    return own && VirtualQuery((void *)rexsh_wndproc_unthunk((ULONG_PTR)p), &mb, sizeof mb) && mb.AllocationBase == own;
+}
+/* the same for the question sent to such a control itself (SendMessage, shimapi22.c); NULL: not one of these */
+HBRUSH rexsh_ctlcolor(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (!h || !w || !nt3x80()) return NULL;
+    return sysctl80((WNDPROC)(LONG_PTR)(IsWindowUnicode(h) ? GetWindowLongW(h, -4) : GetWindowLongA(h, -4)), h) ? rexsh_look3d(m, (HDC)w, (HWND)l) : NULL;
 }
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
@@ -198,7 +214,7 @@ static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
     }
     r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
     if (i < 8) g_pdc80[i].h = NULL;
-    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && w && groupbox80(p, h)) { HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l); if (b) r = (LRESULT)b; }
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && w && sysctl80(p, h)) { HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l); if (b) r = (LRESULT)b; }
     return r;
 }
 REXAPI LRESULT WINAPI rex_CallWindowProcW(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) { return callwp80(p, h, m, w, l, 1); }

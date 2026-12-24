@@ -575,6 +575,7 @@ static void preerase22(LPARAM l)
 }
 int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);  /* shimapi404.c: an edit field's limit and places */
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
+HBRUSH rexsh_ctlcolor(HWND h, UINT m, WPARAM w, LPARAM l);        /* shimapi80.c: a control asked for its own colours */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv;
@@ -592,6 +593,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     sv = erase22(m, w);
     r = SendMessageA(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC) { HBRUSH b = rexsh_ctlcolor(h, m, w, l); if (b) r = (LRESULT)b; }
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -666,6 +668,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     sv = erase22(m, w);
     r = SendMessageW(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC) { HBRUSH b = rexsh_ctlcolor(h, m, w, l); if (b) r = (LRESULT)b; }
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 

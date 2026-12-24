@@ -8,6 +8,13 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
 * action.c: the log has asterisks for the properties a package lists in MsiHiddenProperties.
 * files.c, media.c, action.c, msipriv.h: a failed or cancelled installation puts files, registry values
   and services back that were there before (msi_undo.c).  Before, they were removed with its own.
+* dialog.c, msi_tree.c: the page of features: the menu has the package's own texts and only what the
+  feature allows, and opens below it; own pictures, also for "run from the source"; features a
+  condition switched off (level 0) are not shown; the events SelectionSize, SelectionAction and
+  SelectionPathOn; the feature itself is shown, not the first with its title.  A dialog below a
+  modal one takes no clicks.
+* action.c, dialog.c, msi_space.c: each disk is asked for its free space: OutOfDiskSpace and
+  OutOfNoRbDiskSpace are true to it, and InstallValidate ends with error 1601.
 * package.c, msi.c: the log has every message its mode asks for, also those the program shows itself.
 
 --- a/action.c
@@ -34,7 +41,18 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      if (arc == ERROR_FUNCTION_NOT_CALLED && needs_ui_sequence(package))
      {
-@@ -2683,6 +2689,32 @@
+@@ -2319,9 +2325,7 @@
+         free( primary_key );
+     }
+ 
+-    /* FIXME: check volume disk space */
+-    msi_set_property( package->db, L"OutOfDiskSpace", L"0", -1 );
+-    msi_set_property( package->db, L"OutOfNoRbDiskSpace", L"0", -1 );
++    msi_space_check( package, NULL, NULL, NULL );            /* REX: msi_space.c */
+ 
+     return ERROR_SUCCESS;
+ }
+@@ -2683,6 +2687,32 @@
      return ret;
  }
  
@@ -67,7 +85,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  static UINT ITERATE_WriteRegistryValues(MSIRECORD *row, LPVOID param)
  {
      MSIPACKAGE *package = param;
-@@ -2764,6 +2796,7 @@
+@@ -2764,6 +2794,7 @@
              free( new_value );
              new_value = new;
          }
@@ -75,7 +93,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          if (!check_first)
          {
              TRACE( "setting value %s of %s type %lu\n", debugstr_w(deformated), debugstr_w(uikey), type );
-@@ -2809,6 +2842,10 @@
+@@ -2809,6 +2840,10 @@
      if (rc != ERROR_SUCCESS)
          return ERROR_SUCCESS;
  
@@ -86,7 +104,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      rc = MSI_IterateRecords(view, NULL, ITERATE_WriteRegistryValues, package);
      msiobj_release(&view->hdr);
      return rc;
-@@ -2948,7 +2985,9 @@
+@@ -2948,7 +2983,9 @@
  
      deformat_string( package, name, &deformated_name );
  
@@ -97,7 +115,16 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      else delete_value( comp, hkey_root, deformated_key, deformated_name );
      free( deformated_key );
  
-@@ -5349,12 +5388,31 @@
+@@ -3093,7 +3130,7 @@
+               debugstr_w(feature->Feature), feature->Installed,
+               feature->ActionRequest, feature->Action);
+     }
+-    return ERROR_SUCCESS;
++    return msi_space_validate( package );                    /* REX: msi_space.c */
+ }
+ 
+ static UINT ITERATE_LaunchConditions(MSIRECORD *row, LPVOID param)
+@@ -5349,12 +5386,31 @@
      return rc;
  }
  
@@ -129,7 +156,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5449,7 +5507,7 @@
+@@ -5449,7 +5505,7 @@
          rc = ACTION_ProcessExecSequence(package, exec_sequence);
  
          /* Send return value and INSTALLEND. */
@@ -138,7 +165,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          uirow = MSI_CreateRecord(3);
          if (!uirow)
          {
-@@ -5830,7 +5888,8 @@
+@@ -5830,7 +5886,8 @@
  
      if (!service)
      {
@@ -148,7 +175,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6288,12 @@
+@@ -6229,6 +6286,12 @@
          free( name );
          return ERROR_SUCCESS;
      }
@@ -161,7 +188,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7792,7 +7857,7 @@
+@@ -7792,7 +7855,7 @@
              {
                  ui_actioninfo( package, action, TRUE, 0 );
                  rc = StandardActions[i].handler( package );
@@ -170,7 +197,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
                  if (StandardActions[i].action_rollback && !package->need_rollback)
                  {
-@@ -7974,7 +8039,10 @@
+@@ -7974,7 +8037,10 @@
      if (rc == ERROR_SUCCESS)
          ACTION_PerformEndAction(package, action, -1);
      else if (rc == ERROR_INSTALL_USEREXIT)
@@ -181,7 +208,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8061,16 @@
+@@ -7993,12 +8059,16 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -236,6 +263,375 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
          free_custom_action_data( info );
      }
+--- a/dialog.c
++++ b/dialog.c
+@@ -544,6 +544,7 @@
+     HWND hwnd;
+     WNDPROC oldproc;
+     HTREEITEM selected;
++    HTREEITEM menu;
+ };
+ 
+ static MSIFEATURE *seltree_get_selected_feature( struct control *control )
+@@ -631,6 +632,10 @@
+             break;
+         }
+     }
++    else if ( !wcscmp( attribute, L"Visible" ) )              /* REX: SelectionPathOn (WiX's page of features) */
++        ShowWindow( ctrl->hwnd, MSI_RecordGetInteger( rec, 1 ) > 0 ? SW_SHOWNA : SW_HIDE );
++    else if ( !wcscmp( attribute, L"Enabled" ) )
++        EnableWindow( ctrl->hwnd, MSI_RecordGetInteger( rec, 1 ) > 0 );
+     else if ( !wcscmp( attribute, L"Property" ) )
+     {
+         MSIFEATURE *feature = seltree_get_selected_feature( ctrl );
+@@ -920,6 +925,9 @@
+     if (HIWORD(param) != BN_CLICKED)
+         return ERROR_SUCCESS;
+ 
++    if (msi_get_property_int( dialog->package->db, L"CostingComplete", 0 ))      /* REX: folders and features may have changed (msi_space.c) */
++        msi_space_check( dialog->package, NULL, NULL, NULL );
++
+     r = MSI_OpenQuery( dialog->package->db, &view,
+                        L"SELECT * FROM `ControlEvent` WHERE `Dialog_` = '%s' AND `Control_` = '%s' ORDER BY `Ordering`",
+                        dialog->name, control->name );
+@@ -2281,23 +2289,26 @@
+     SendMessageW( hwnd, TVM_SETITEMW, 0, (LPARAM) &tvi );
+ }
+ 
+-static UINT seltree_popup_menu( HWND hwnd, INT x, INT y )
+-{
+-    HMENU hMenu;
+-    INT r;
+-
+-    /* create a menu to display */
+-    hMenu = CreatePopupMenu();
+-
+-    /* FIXME: load strings from resources */
+-    AppendMenuA( hMenu, MF_ENABLED, INSTALLSTATE_LOCAL, "Install feature locally");
+-    AppendMenuA( hMenu, MF_ENABLED, USER_INSTALLSTATE_ALL, "Install entire feature");
+-    AppendMenuA( hMenu, MF_ENABLED, INSTALLSTATE_ADVERTISED, "Install on demand");
+-    AppendMenuA( hMenu, MF_ENABLED, INSTALLSTATE_ABSENT, "Don't install");
+-    r = TrackPopupMenu( hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
+-                        x, y, 0, hwnd, NULL );
+-    DestroyMenu( hMenu );
+-    return r;
++/* REX: the package's own texts (UIText), what the feature allows, pictures (src/wine/msi_tree.c) */
++HBITMAP rex_tree_picture( int state );
++BOOL rex_tree_measure( LPARAM lp );
++BOOL rex_tree_draw( LPARAM lp );
++int rex_tree_menu( HWND owner, int x, int y, const WCHAR *const *text );
++
++static UINT seltree_popup_menu( HWND hwnd, msi_dialog *dialog, MSIFEATURE *feature, INT x, INT y )
++{
++    static const UINT value[5] = { 0, INSTALLSTATE_LOCAL, USER_INSTALLSTATE_ALL, INSTALLSTATE_ADVERTISED, INSTALLSTATE_ABSENT };
++    static const WCHAR *const key[4] = { L"MenuLocal", L"MenuAllLocal", L"MenuAdvertise", L"MenuAbsent" };
++    static const WCHAR *const plain[4] = { L"Will be installed on local hard drive", L"Entire feature will be installed on local hard drive",
++                                           L"Feature will be installed when required", L"Entire feature will be unavailable" };
++    WCHAR *own[4]; const WCHAR *text[4]; int i, r;
++
++    for (i = 0; i < 4; i++) { own[i] = dialog_get_uitext( dialog, key[i] ); text[i] = own[i] && own[i][0] ? own[i] : plain[i]; }
++    if (feature->Attributes & 8 /* msidbFeatureAttributesDisallowAdvertise */) text[2] = NULL;
++    if (feature->Attributes & 16 /* msidbFeatureAttributesUIDisallowAbsent */) text[3] = NULL;
++    r = rex_tree_menu( hwnd, x, y, text );
++    for (i = 0; i < 4; i++) free( own[i] );
++    return r > 0 && r < 5 ? value[r] : 0;
+ }
+ 
+ static void seltree_update_feature_installstate( HWND hwnd, HTREEITEM hItem, MSIPACKAGE *package,
+@@ -2328,6 +2339,8 @@
+     while ((curr = (HTREEITEM)SendMessageW( hwnd, TVM_GETNEXTITEM, (WPARAM)TVGN_NEXT, (LPARAM)curr )));
+ }
+ 
++static void seltree_fire( msi_dialog *dialog, MSIFEATURE *feature );
++
+ static LRESULT seltree_menu( HWND hwnd, HTREEITEM hItem )
+ {
+     struct msi_selection_tree_info *info;
+@@ -2355,7 +2368,7 @@
+     SendMessageW( hwnd, TVM_GETITEMRECT, 0, (LPARAM) &u.rc );
+     MapWindowPoints( hwnd, NULL, u.pt, 2 );
+ 
+-    r = seltree_popup_menu( hwnd, u.rc.left, u.rc.top );
++    r = seltree_popup_menu( hwnd, info->dialog, feature, u.rc.left, u.rc.bottom );
+ 
+     switch (r)
+     {
+@@ -2373,6 +2386,7 @@
+         /* fall-through */
+     case INSTALLSTATE_LOCAL:
+         seltree_update_feature_installstate( hwnd, hItem, package, feature, r );
++        seltree_fire( info->dialog, feature );
+         break;
+     }
+ 
+@@ -2398,7 +2412,24 @@
+         tvhti.hItem = 0;
+         CallWindowProcW(info->oldproc, hWnd, TVM_HITTEST, 0, (LPARAM) &tvhti );
+         if (tvhti.flags & TVHT_ONITEMSTATEICON)
+-            return seltree_menu( hWnd, tvhti.hItem );
++        {
++            info->menu = tvhti.hItem;                         /* REX: opened when the button is up again (Windows NT 3.1 closes a menu at that moment) */
++            return 0;
++        }
++        break;
++    case WM_LBUTTONUP:
++        if (info->menu)
++        {
++            HTREEITEM item = info->menu;
++            info->menu = NULL;
++            return seltree_menu( hWnd, item );
++        }
++        break;
++    case WM_MEASUREITEM:                                      /* REX: the menu's lines */
++        if (rex_tree_measure( lParam )) return TRUE;
++        break;
++    case WM_DRAWITEM:
++        if (rex_tree_draw( lParam )) return TRUE;
+         break;
+     }
+     r = CallWindowProcW(info->oldproc, hWnd, msg, wParam, lParam);
+@@ -2435,6 +2466,9 @@
+         if ( !feature->Display )
+             continue;
+ 
++        if ( !feature->Level )                                /* REX: a condition took it out (Java 1.4.2: two features of one name, one for each kind of Windows) */
++            continue;
++
+         memset( &tvis, 0, sizeof tvis );
+         tvis.hParent = hParent;
+         tvis.hInsertAfter = TVI_LAST;
+@@ -2465,8 +2499,7 @@
+ 
+ static void seltree_create_imagelist( HWND hwnd )
+ {
+-    const int bm_width = 32, bm_height = 16, bm_count = 3;
+-    const int bm_resource = 0x1001;
++    const int bm_width = 32, bm_height = 16, bm_count = 4;           /* REX: the fourth: run from the source */
+     HIMAGELIST himl;
+     int i;
+     HBITMAP hbmp;
+@@ -2480,7 +2513,7 @@
+ 
+     for (i=0; i<bm_count; i++)
+     {
+-        hbmp = LoadBitmapW( msi_hInstance, MAKEINTRESOURCEW(i+bm_resource) );
++        hbmp = rex_tree_picture( i + 1 );
+         if (!hbmp)
+         {
+             ERR("failed to load bitmap %d\n", i);
+@@ -2495,65 +2528,131 @@
+             ImageList_Add( himl, hbmp, NULL );
+ 
+         ImageList_Add( himl, hbmp, NULL );
++        DeleteObject( hbmp );
+     }
+ 
+     SendMessageW( hwnd, TVM_SETIMAGELIST, TVSIL_STATE, (LPARAM)himl );
+ }
+ 
+-static UINT dialog_seltree_handler( msi_dialog *dialog, struct control *control, WPARAM param )
++/* REX: what a feature needs on the disk in KB, more than now (+) or less (-) */
++static LONGLONG seltree_need( MSIFEATURE *feature )
+ {
+-    struct msi_selection_tree_info *info = GetPropW( control->hwnd, L"MSIDATA" );
+-    LPNMTREEVIEWW tv = (LPNMTREEVIEWW)param;
+-    MSIRECORD *row, *rec;
+-    MSIFOLDER *folder;
+-    MSIFEATURE *feature;
+-    LPCWSTR dir, title = NULL;
+-    UINT r = ERROR_SUCCESS;
+-
+-    if (tv->hdr.code != TVN_SELCHANGINGW)
+-        return ERROR_SUCCESS;
++    ComponentList *cl;
++    LONGLONG need = 0;
++    BOOL now = feature->Installed == INSTALLSTATE_LOCAL, then = feature->ActionRequest == INSTALLSTATE_LOCAL ||
++               (now && feature->ActionRequest == INSTALLSTATE_UNKNOWN);
++
++    if (now == then) return 0;
++    LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) need += cl->component->cost;     /* (512 bytes each) */
++    return then ? need / 2 : -(need / 2);
++}
++static BOOL seltree_below( MSIPACKAGE *package, MSIFEATURE *feature, const WCHAR *parent )
++{
++    int n;
++    for (n = 0; feature && n < 32; n++)
++    {
++        if (!feature->Feature_Parent) return FALSE;
++        if (!wcscmp( feature->Feature_Parent, parent )) return TRUE;
++        feature = msi_get_loaded_feature( package, feature->Feature_Parent );
++    }
++    return FALSE;
++}
++static WCHAR *seltree_amount( msi_dialog *dialog, LONGLONG kb, WCHAR *buf )
++{
++    static const WCHAR *const key[3] = { L"KB", L"MB", L"GB" };
++    int i = 0;
++    WCHAR *unit;
+ 
+-    info->selected = tv->itemNew.hItem;
++    if (kb < 0) kb = -kb;
++    while (i < 2 && kb >= 10240) { kb /= 1024; i++; }
++    unit = dialog_get_uitext( dialog, key[i] );
++    swprintf( buf, 40, L"%d%.20s", (int)kb, unit && unit[0] ? unit : key[i] );
++    free( unit );
++    return buf;
++}
++/* the text of an event of the tree: the package's from UIText, [1] to [4] filled in */
++static void seltree_text( msi_dialog *dialog, const WCHAR *event, const WCHAR *key, MSIRECORD *args )
++{
++    MSIRECORD *rec = MSI_CreateRecord( 1 );
++    WCHAR *form = dialog_get_uitext( dialog, key ), *text = NULL;
++    DWORD len = 0;
+ 
+-    if (!(tv->itemNew.mask & TVIF_TEXT))
++    if (rec && form && args)
+     {
+-        feature = seltree_feature_from_item( control->hwnd, tv->itemNew.hItem );
+-        if (feature)
+-            title = feature->Title;
++        MSI_RecordSetStringW( args, 0, form );
++        if (!MSI_FormatRecordW( dialog->package, args, NULL, &len ) && (text = malloc( ++len * sizeof(WCHAR) )))
++            MSI_FormatRecordW( dialog->package, args, text, &len );
+     }
+-    else
+-        title = tv->itemNew.pszText;
+-
+-    row = MSI_QueryGetRecord( dialog->package->db, L"SELECT * FROM `Feature` WHERE `Title` = '%s'", title );
+-    if (!row)
+-        return ERROR_FUNCTION_FAILED;
+-
+-    rec = MSI_CreateRecord( 1 );
++    if (rec)
++    {
++        MSI_RecordSetStringW( rec, 1, text ? text : form );
++        msi_event_fire( dialog->package, event, rec );
++        msiobj_release( &rec->hdr );
++    }
++    free( text );
++    free( form );
++}
++static const WCHAR *seltree_state( INSTALLSTATE s )
++{
++    return s == INSTALLSTATE_LOCAL ? L"Local" : s == INSTALLSTATE_ADVERTISED ? L"Advertise" : s == INSTALLSTATE_SOURCE ? L"CD" : L"Absent";
++}
++/* the page's texts about one feature: description, folder, what will be done, what it needs */
++static void seltree_fire( msi_dialog *dialog, MSIFEATURE *feature )
++{
++    MSIPACKAGE *package = dialog->package;
++    MSIFOLDER *folder = feature->Directory ? msi_get_loaded_folder( package, feature->Directory ) : NULL;
++    MSIFEATURE *f;
++    MSIRECORD *rec;
++    LONGLONG own, sub = 0;
++    int all = 0, sel = 0;
++    WCHAR a[40], b[40], key[64];
++
++    if (!(rec = MSI_CreateRecord( 1 ))) return;
++    MSI_RecordSetStringW( rec, 1, feature->Description );
++    msi_event_fire( package, L"SelectionDescription", rec );
++    MSI_RecordSetStringW( rec, 1, folder ? folder->ResolvedTarget : NULL );
++    msi_event_fire( package, L"SelectionPath", rec );
++    MSI_RecordSetInteger( rec, 1, folder != NULL );
++    msi_event_fire( package, L"SelectionPathOn", rec );
++    msiobj_release( &rec->hdr );
+ 
+-    MSI_RecordSetStringW( rec, 1, MSI_RecordGetString( row, 4 ) );
+-    msi_event_fire( dialog->package, L"SelectionDescription", rec );
++    swprintf( key, 64, L"Sel%s%s", seltree_state( feature->Installed ), seltree_state( feature->ActionRequest ) );
++    seltree_text( dialog, L"SelectionAction", key, NULL );
+ 
+-    dir = MSI_RecordGetString( row, 7 );
+-    if (dir)
++    own = seltree_need( feature );
++    LIST_FOR_EACH_ENTRY( f, &package->features, MSIFEATURE, entry )
+     {
+-        folder = msi_get_loaded_folder( dialog->package, dir );
+-        if (!folder)
++        if (!f->Level || !f->Feature_Parent) continue;
++        if (!wcscmp( f->Feature_Parent, feature->Feature ))
+         {
+-            r = ERROR_FUNCTION_FAILED;
+-            goto done;
+-        }
+-        MSI_RecordSetStringW( rec, 1, folder->ResolvedTarget );
+-    }
+-    else
+-        MSI_RecordSetStringW( rec, 1, NULL );
++            all++;
++            if (f->ActionRequest == INSTALLSTATE_LOCAL || f->ActionRequest == INSTALLSTATE_SOURCE || f->ActionRequest == INSTALLSTATE_ADVERTISED) sel++;
++        }
++        if (seltree_below( package, f, feature->Feature )) sub += seltree_need( f );
++    }
++    if (!(rec = MSI_CreateRecord( 4 ))) return;
++    MSI_RecordSetStringW( rec, 1, seltree_amount( dialog, own, a ) );
++    MSI_RecordSetInteger( rec, 2, sel );
++    MSI_RecordSetInteger( rec, 3, all );
++    MSI_RecordSetStringW( rec, 4, seltree_amount( dialog, sub, b ) );
++    swprintf( key, 64, all ? L"SelParentCost%s%s" : L"SelChildCost%s", own < 0 ? L"Neg" : L"Pos", sub < 0 ? L"Neg" : L"Pos" );
++    seltree_text( dialog, L"SelectionSize", key, rec );
++    msiobj_release( &rec->hdr );
++}
+ 
+-    msi_event_fire( dialog->package, L"SelectionPath", rec );
++static UINT dialog_seltree_handler( msi_dialog *dialog, struct control *control, WPARAM param )
++{
++    struct msi_selection_tree_info *info = GetPropW( control->hwnd, L"MSIDATA" );
++    LPNMTREEVIEWW tv = (LPNMTREEVIEWW)param;
++    MSIFEATURE *feature;
+ 
+-done:
+-    msiobj_release(&row->hdr);
+-    msiobj_release(&rec->hdr);
++    if (tv->hdr.code != TVN_SELCHANGINGW)
++        return ERROR_SUCCESS;
+ 
+-    return r;
++    info->selected = tv->itemNew.hItem;
++    /* REX: the feature itself, not the first one with its title */
++    if ((feature = seltree_feature_from_item( control->hwnd, tv->itemNew.hItem ))) seltree_fire( dialog, feature );
++    return ERROR_SUCCESS;
+ }
+ 
+ static UINT dialog_selection_tree( msi_dialog *dialog, MSIRECORD *rec )
+@@ -2564,7 +2663,7 @@
+     DWORD style;
+     struct msi_selection_tree_info *info;
+ 
+-    info = malloc( sizeof *info );
++    info = calloc( 1, sizeof *info );
+     if (!info)
+         return ERROR_FUNCTION_FAILED;
+ 
+@@ -3699,6 +3798,13 @@
+ 
+     dialog_build_font_list( dialog );
+     dialog_fill_controls( dialog );
++    /* REX: the tree's first feature once more: controls made after the tree show it as well */
++    {
++        struct control *control;
++        MSIFEATURE *feature;
++        LIST_FOR_EACH_ENTRY( control, &dialog->controls, struct control, entry )
++            if (control->handler == dialog_seltree_handler && (feature = seltree_get_selected_feature( control ))) { seltree_fire( dialog, feature ); break; }
++    }
+     dialog_evaluate_control_conditions( dialog );
+     dialog_set_tab_order( dialog, MSI_RecordGetString( rec, 8 ) );
+     msiobj_release( &rec->hdr );
+@@ -3851,11 +3957,15 @@
+ 
+     if( dialog->attributes & msidbDialogAttributesModal )
+     {
++        /* REX: the dialog below a modal one takes no clicks, as with every modal dialog (a question
++           "cancel?" lay over the page and the page still went on) */
++        BOOL again = parent && !EnableWindow( parent, FALSE );
+         while( !dialog->finished )
+         {
+             MsgWaitForMultipleObjects( 0, NULL, 0, INFINITE, QS_ALLINPUT );
+             process_pending_messages( dialog->hwnd );
+         }
++        if (again) EnableWindow( parent, TRUE );
+     }
+     else
+         return ERROR_IO_PENDING;
 --- a/files.c
 +++ b/files.c
 @@ -148,6 +148,33 @@
@@ -480,11 +876,13 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  extern HINSTANCE msi_hInstance;
  
  /* action related functions */
-@@ -1106,6 +1108,15 @@
+@@ -1106,6 +1108,17 @@
  extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
  extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
  extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
 +extern BOOL msi_move_aside( MSIPACKAGE *, const WCHAR * );
++extern BOOL msi_space_check( MSIPACKAGE *, WCHAR *, ULONGLONG *, ULONGLONG * );      /* REX: msi_space.c */
++extern UINT msi_space_validate( MSIPACKAGE * );
 +extern void msi_undo_file( MSIPACKAGE *, const WCHAR *, BOOL );
 +extern BOOL msi_undo_wrote( MSIPACKAGE *, const WCHAR * );
 +extern void msi_undo_value( MSIPACKAGE *, HKEY, REGSAM, const WCHAR *, const WCHAR *, HKEY );
