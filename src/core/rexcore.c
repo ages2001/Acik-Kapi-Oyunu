@@ -5921,7 +5921,10 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
 /* GetEnvironmentVariable: a missing variable must report
  * ERROR_ENVVAR_NOT_FOUND.  Windows NT 3.1 returns 0 and leaves the last
  * error alone, and callers that clear it first (Rust's std::env::var) then
- * take the variable for an existing, empty one. */
+ * take the variable for an existing, empty one.  And one that is there and
+ * empty ("HOMESHARE=" of every log-on) looks the same on NT 3.x: 0, no word in
+ * the buffer.  There REXSHIM reads the environment itself (shimapi221.c;
+ * Node.js could not start a worker thread, and so VS Code's debugger). */
 #define RX_ENV_SENTINEL 0xA5E00001UL
 typedef DWORD (WINAPI *REX_GEVW)(LPCWSTR, LPWSTR, DWORD);
 typedef DWORD (WINAPI *REX_GEVA)(LPCSTR, LPSTR, DWORD);
@@ -5933,8 +5936,12 @@ static DWORD env_fix(DWORD r, DWORD e0)
 }
 DWORD WINAPI rexc_GetEnvironmentVariableW(LPCWSTR n, LPWSTR b, DWORD c)
 {
-    static REX_GEVW real = NULL;
+    static REX_GEVW real = NULL, shim = NULL;
     DWORD e0 = GetLastError();
+    if (nt3x()) {
+        if (!shim) { if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); shim = g_shim ? (REX_GEVW)p_GetProcAddress(g_shim, "GetEnvironmentVariableW") : NULL; SetLastError(e0); }
+        if (shim) return shim(n, b, c);
+    }
     if (!real) {
         if (GetVersion() & 0x80000000UL) {
             if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL");
@@ -5948,8 +5955,12 @@ DWORD WINAPI rexc_GetEnvironmentVariableW(LPCWSTR n, LPWSTR b, DWORD c)
 }
 DWORD WINAPI rexc_GetEnvironmentVariableA(LPCSTR n, LPSTR b, DWORD c)
 {
-    static REX_GEVA real = NULL;
+    static REX_GEVA real = NULL, shim = NULL;
     DWORD e0 = GetLastError();
+    if (nt3x()) {
+        if (!shim) { if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); shim = g_shim ? (REX_GEVA)p_GetProcAddress(g_shim, "GetEnvironmentVariableA") : NULL; SetLastError(e0); }
+        if (shim) return shim(n, b, c);
+    }
     if (!real) real = (REX_GEVA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetEnvironmentVariableA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     SetLastError(RX_ENV_SENTINEL);

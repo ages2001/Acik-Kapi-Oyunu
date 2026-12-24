@@ -163,3 +163,4 @@ watapc
 nowin user32
 endtst
 zeroread ws2_32.lib
+envempty
