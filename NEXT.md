@@ -71,7 +71,10 @@ Idea: the processor runs the x64 code itself, no translation.
   Windows 9x (VxD instead of a driver), limit of physical memory a 32-bit
   Windows gives to a driver.  Kernel drivers of x64 programs are out.
 
-- Multiprocessor HALs (HALMPS, ACPI MP) are a goal, not an exception:
+- REQUIREMENT (user, 24 December): it has to work with EVERY HAL, with one
+  processor or several.  No HAL is asked for its name and none is patched:
+  the driver only uses what is the same everywhere (the vector that came, the
+  processor's own registers, Windows' own IDT).  What that means:
   - all 256 vectors in the long mode IDT; the vector that came is raised again
     after the switch back and Windows' own handler sends the EOI (to the 8259
     or the local APIC), REX64.SYS never does; CR8 / the task priority stays as
@@ -84,8 +87,24 @@ Idea: the processor runs the x64 code itself, no translation.
     until the switch back, so that has to be short;
   - NMI in the few instructions of the switch: a handler that is valid in both
     modes, or the machine resets.
-  Test order: HALX86 with one processor, HALMPS with one, HALMPS with -smp 2
-  and 4 (NT 3.1 with the user's halmps too, 4.0, 2000), ACPI MP (2000, XP).
+  To be tried, each with a 64-bit program under load (timer, disk, network,
+  keyboard) and with the 32-bit side working at the same time:
+
+  | HAL | Interrupts | Processors | Systems |
+  |-----|-----------|------------|---------|
+  | Standard PC (HAL.DLL, HALX86) | 8259 | 1 | NT 3.1 - XP |
+  | MPS uniprocessor (HALAPIC) | APIC | 1 | NT 4.0, 2000, XP |
+  | MPS multiprocessor (HALMPS; the user's halmps on NT 3.1) | APIC | 1, 2, 4 | NT 3.1 - XP |
+  | ACPI PC (HALACPI) | 8259 | 1 | 2000, XP |
+  | ACPI uniprocessor (HALAACPI) | APIC | 1 | 2000, XP |
+  | ACPI multiprocessor (HALMACPI) | APIC | 1, 2, 4 | 2000, XP |
+  | Other makers' HALs (EISA / MCA, Compaq, ...) | own | 1 and more | as far as a machine for them can be had |
+  | none: Windows 95, 98, ME (VxD instead of a driver) | 8259 | 1 | 95, 98, ME |
+
+  Multiprocessor kernels on one processor and PAE kernels (2000, XP) are part
+  of the list.  A combination that is not seen working is refused by the
+  component with a clear message, never by a crash; the 32-bit part of
+  RetroExtender goes on as before.
 
 ### C. Programs and games added
 - WordPad and programs like it (Write, Jarte, AbiWord, RichEdit-based ones).
