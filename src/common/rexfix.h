@@ -46,6 +46,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "Shell_NotifyIconA", FX_9X | FX_NT4 }, { "Shell_NotifyIconW", FX_9X | FX_NT4 },          /* hidden icons (shimapi46.c) */
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
     { "SetDIBits", FX_9X }, { "StretchDIBits", FX_9X }, { "SetDIBitsToDevice", FX_9X }, { "CreateDIBitmap", FX_9X }, { "LoadBitmapA", FX_9X }, { "LoadBitmapW", FX_9X },      /* their colours at 16 (shimapi333.c) */
+    { "CreateBitmap", FX_9X }, { "CreateBitmapIndirect", FX_9X },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
     { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
     /* where the pattern of an edit field begins (shimapi331.c) */

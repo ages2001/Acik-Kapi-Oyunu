@@ -1200,6 +1200,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetIntegratedDisplaySize",
     /* batch 424: shimapi424.c */
     "RoParseTypeName", "RoGetMetaDataFile", "RoResolveNamespace",
+    /* batch 333: bitmaps of 32 bits on Windows 9x */
+    "CreateBitmap", "CreateBitmapIndirect",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

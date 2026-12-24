@@ -19,6 +19,9 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#ifndef REXAPI
+#define REXAPI
+#endif
 
 typedef struct { BITMAP bm; BITMAPINFOHEADER bh; DWORD f[3]; HANDLE sec; DWORD off; } DS333;                       /* DIBSECTION */
 void rexsh_few9(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, int ax, int ay, const DWORD **rgb);     /* shimapi17.c */
@@ -97,3 +100,79 @@ const BITMAPINFO *rexsh_few9dib(HDC dc, HBITMAP bm, const BITMAPINFO *bi, const 
     return (const BITMAPINFO *)&f->h;
 }
 int rexsh_fewscreen9(void) { HDC s = GetDC(NULL); int r = few333(s); ReleaseDC(NULL, s); return r; }
+
+/* The fourth byte of a 32-bit section.  Windows NT writes 0 there when a picture of other depth is copied into one; Windows 95 / 98
+ * leave what was in a register (measured, src: 4 and 24 bits, and the display's own bitmaps: ff, c0, 80 ...).  Image lists take a
+ * picture with something there for one with alpha: Notepad++'s toolbar had black squares.  Called after such a copy. */
+void rexsh_nofourth9(HDC dc, HBITMAP bm, int x, int y, int w, int h)
+{
+    DS333 s; POINT p[2]; int i, k;
+    if (!(GetVersion() & 0x80000000UL)) return;
+    if (!bm) { if (!dc || GetObjectType(dc) != OBJ_MEMDC) return; bm = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP); }
+    memset(&s, 0, sizeof s);
+    if (!bm || GetObjectA(bm, sizeof s, &s) != (int)sizeof s || s.bm.bmBitsPixel != 32 || !s.bm.bmBits) return;
+    if (dc) { p[0].x = x; p[0].y = y; p[1].x = x + w; p[1].y = y + h; LPtoDP(dc, p, 2); x = p[0].x < p[1].x ? p[0].x : p[1].x; w = p[0].x < p[1].x ? p[1].x - p[0].x : p[0].x - p[1].x; y = p[0].y < p[1].y ? p[0].y : p[1].y; h = p[0].y < p[1].y ? p[1].y - p[0].y : p[0].y - p[1].y; }
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (w > s.bm.bmWidth - x) w = s.bm.bmWidth - x;
+    if (h > s.bm.bmHeight - y) h = s.bm.bmHeight - y;
+    if (w <= 0 || h <= 0 || (long)w * h > 262144L) return;                       /* (a window's back buffer is none of an image list) */
+    GdiFlush();
+    for (i = 0; i < h; i++) {
+        BYTE *q = (BYTE *)s.bm.bmBits + (SIZE_T)(s.bh.biHeight < 0 ? y + i : s.bm.bmHeight - 1 - y - i) * s.bm.bmWidthBytes + (SIZE_T)x * 4 + 3;
+        for (k = 0; k < w; k++, q += 4) *q = 0;
+    }
+}
+/* is what a DC copies from a picture of 32 bits (with an alpha channel of its own)? */
+int rexsh_src32_9(HDC src) { BITMAP b; return src && GetObjectType(src) == OBJ_MEMDC && GetObjectA(GetCurrentObject(src, OBJ_BITMAP), sizeof b, &b) && b.bmBitsPixel == 32; }
+
+/* From colour to one bit: a point becomes 1 where it has the source's background colour, 0 elsewhere - that is how a picture's mask is
+ * made.  Windows 95 does so for its own bitmaps only: from a section every light point becomes 1 (measured natively, 8, 24 and 32
+ * bits; Windows 98 is right).  Image lists with a mask colour lost their whole picture.  1: done here. */
+int rexsh_mono95(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
+{
+    static int is = -1; DWORD v = GetVersion(); BITMAP d; DS333 s; HBITMAP bm; BITMAPINFO bi; struct { BITMAPINFOHEADER h; DWORD c[2]; } m; DWORD *t, bk, ost, k; BYTE *o; int i, r, same; POINT p;
+    if (is < 0) is = (v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4 && HIBYTE(LOWORD(v)) < 10;
+    if (!is || w <= 0 || h <= 0 || GetObjectType(dc) != OBJ_MEMDC || GetObjectType(src) != OBJ_MEMDC || GetMapMode(src) != MM_TEXT || GetMapMode(dc) != MM_TEXT) return 0;
+    if (!GetObjectA(GetCurrentObject(dc, OBJ_BITMAP), sizeof d, &d) || d.bmPlanes * d.bmBitsPixel != 1) return 0;
+    bm = (HBITMAP)GetCurrentObject(src, OBJ_BITMAP); memset(&s, 0, sizeof s);
+    if (GetObjectA(bm, sizeof s, &s) != (int)sizeof s || !s.bm.bmBits || s.bm.bmBitsPixel < 4) return 0;
+    p.x = sx; p.y = sy; LPtoDP(src, &p, 1); sx = p.x; sy = p.y;
+    if (sx < 0 || sy < 0 || sx + w > s.bm.bmWidth || sy + h > s.bm.bmHeight) return 0;
+    ost = ((DWORD)w + 31) / 32 * 4;
+    t = (DWORD *)VirtualAlloc(NULL, (DWORD)s.bm.bmWidth * (DWORD)h * 4 + ost * (DWORD)h, MEM_COMMIT, PAGE_READWRITE); if (!t) return 0;
+    o = (BYTE *)(t + (DWORD)s.bm.bmWidth * (DWORD)h);
+    memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = s.bm.bmWidth; bi.bmiHeader.biHeight = s.bm.bmHeight; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    GdiFlush();
+    r = GetDIBits(src, bm, (UINT)(s.bm.bmHeight - sy - h), (UINT)h, t, &bi, DIB_RGB_COLORS);         /* (the bottom row first) */
+    if (r == h) {
+        COLORREF b = GetBkColor(src); DWORD mk = s.bm.bmBitsPixel == 16 ? 0xF8F8F8UL : 0xFFFFFFUL;
+        bk = (GetRValue(b) << 16 | GetGValue(b) << 8 | GetBValue(b)) & mk;
+        for (k = 0; k < (DWORD)h; k++) { const DWORD *q = t + k * (DWORD)s.bm.bmWidth + sx; for (i = 0; i < w; i++) if ((q[i] & mk) == bk) o[k * ost + (i >> 3)] |= (BYTE)(0x80 >> (i & 7)); }
+        memset(&m, 0, sizeof m); m.h.biSize = sizeof m.h; m.h.biWidth = w; m.h.biHeight = h; m.h.biPlanes = 1; m.h.biBitCount = 1; m.c[1] = 0xFFFFFFUL;
+        same = rop == SRCCOPY ? SetDIBitsToDevice(dc, x, y, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, o, (BITMAPINFO *)&m, DIB_RGB_COLORS) : StretchDIBits(dc, x, y, w, h, 0, 0, w, h, o, (BITMAPINFO *)&m, DIB_RGB_COLORS, rop);
+        r = same > 0;
+    } else r = 0;
+    VirtualFree(t, 0, MEM_RELEASE);
+    return r;
+}
+
+/* CreateBitmap(w, h, 1, 32, ...): what a program asks for that takes the screen for one of 32 bits (shimapi261.c) - a toolbar's own
+ * image list does.  Windows 95 / 98 make it, but a bitmap of another format than the display's can neither be drawn into nor shown
+ * there: all toolbar pictures were black.  A section of 32 bits is what the rest of that view consists of. */
+int rexsh_deep_view(void); HBITMAP rexsh_ros_bitmap(int w, int h);
+REXAPI HBITMAP WINAPI rex_CreateBitmap(int w, int h, UINT planes, UINT bpp, const void *bits)
+{
+    HBITMAP b; HDC s; BITMAPINFO bi;
+    if (!(GetVersion() & 0x80000000UL) || planes * bpp != 32 || w <= 0 || h <= 0 || w > 8192 || h > 8192 || !rexsh_deep_view() || !(b = rexsh_ros_bitmap(w, h))) return CreateBitmap(w, h, planes, bpp, bits);
+    if (bits) {
+        memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+        s = GetDC(NULL); SetDIBits(s, b, 0, (UINT)h, bits, &bi, DIB_RGB_COLORS); ReleaseDC(NULL, s);
+    }
+    return b;
+}
+REXAPI HBITMAP WINAPI rex_CreateBitmapIndirect(const BITMAP *b)
+{
+    if (!(GetVersion() & 0x80000000UL) || !b || b->bmPlanes * b->bmBitsPixel != 32) return CreateBitmapIndirect(b);
+    return rex_CreateBitmap(b->bmWidth, b->bmHeight, b->bmPlanes, b->bmBitsPixel, b->bmBits);
+}

@@ -985,6 +985,8 @@ static int copy32_12(HBITMAP from, HBITMAP to)
     }
     return 1;
 }
+int rexsh_deep_view(void);                             /* shimapi261.c */
+static int is32_12(HBITMAP h) { DS12 s; memset(&s, 0, sizeof s); return GetObjectA(h, sizeof s, &s) == (int)sizeof s && s.bm.bmBitsPixel == 32 && s.bm.bmBits; }
 REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, UINT, int, int, UINT);
@@ -996,7 +998,8 @@ REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
         a = rexsh_icon_copy((HICON)h, ax, ay);
         if (a) { if (fl & 8 /* LR_COPYDELETEORG */) DestroyIcon((HICON)h); return (HANDLE)a; }
     }
-    if (n) return n(h, type, cx, cy, fl);
+    /* Windows 95 / 98 copy a section of 32 bits to a bitmap of 32 bits, which a display of 16 colours cannot use (black: shimapi333.c) */
+    if (n && !(type == 0 && (GetVersion() & 0x80000000UL) && rexsh_deep_view() && is32_12((HBITMAP)h))) return n(h, type, cx, cy, fl);
     if (type == 1 /* IMAGE_ICON */ || type == 2 /* IMAGE_CURSOR */) {
         HICON c = NULL; ICONINFO ii; int w = 0, hh = 0;
         if ((fl & 0x40 /* LR_DEFAULTSIZE */) && !cx) cx = GetSystemMetrics(type == 1 ? SM_CXICON : SM_CXCURSOR);

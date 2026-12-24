@@ -5636,6 +5636,9 @@ GetIntegratedDisplaySize                 rex_GetIntegratedDisplaySize
 RoParseTypeName                          rex_RoParseTypeName
 RoGetMetaDataFile                        rex_RoGetMetaDataFile
 RoResolveNamespace                       rex_RoResolveNamespace
+# shimapi333.c: bitmaps of 32 bits on Windows 9x
+CreateBitmap                             rex_CreateBitmap
+CreateBitmapIndirect                     rex_CreateBitmapIndirect
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
