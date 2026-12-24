@@ -106,22 +106,32 @@ Idea: the processor runs the x64 code itself, no translation.
   component with a clear message, never by a crash; the 32-bit part of
   RetroExtender goes on as before.
 
-- PAE and memory above 4 GB (asked by the user, 24 December):
-  - 2000 and XP have a PAE kernel of their own (NTKRNLPA.EXE); its licence
-    limit is the business of the user's NTCPUPAE, not of RetroExtender.
-  - NT 3.1 - 4.0, 95, 98, ME: entries of 4 bytes are built into the memory
-    manager, the HAL and drivers.  PAE for the whole system would mean a new
-    memory manager: not planned.
-  - 64-bit programs need none of it: long mode has page tables of its own with
-    entries of 8 bytes.  REX64.SYS switches CR4.PAE on with long mode and off
-    again before Windows goes on.  So such a program can use memory above
-    4 GB even on NT 3.1, which does not see that memory itself.
-  - To be solved: which memory above 4 GB there is (memory map of the BIOS;
-    see how PSE36NT finds it); sharing it with PSE36NT's disk X: (one of the
-    two asks the other, neither takes what the other has); a kernel that runs
-    with PAE already (2000, XP: the memory belongs to Windows there).
-  - Later, maybe: AWE (AllocateUserPhysicalPages, MapUserPhysicalPages) for
-    32-bit programs on systems without PAE, with 4 MB pages by PSE-36.
+- PAE and memory above 4 GB (decided by the user, 24 December):
+  - No PAE for systems that have none (NT 3.1 - 4.0, 95, 98, ME): dropped.
+    PSE36NT does that work there.  No AWE of our own either.
+  - Systems with a PAE kernel (2000, XP, NTKRNLPA.EXE) ARE supported:
+    REX64.SYS has to work with CR4.PAE on (page tables of 8 byte entries, CR3
+    with 4 top entries, NX in EFER) as well as off, and finds out which from
+    CR4 of the running system, not from the /PAE switch.  Memory above 4 GB
+    belongs to Windows there and is only asked for from Windows.
+  - 64-bit programs may use memory above 4 GB on every system through the
+    page tables of long mode: wanted.
+  - It must never collide with PSE36NT:
+    1. REX64.SYS takes no memory above 4 GB by itself.  Is PSE36NT there (its
+       service, also when it starts later), its range is left alone as a whole.
+    2. Shared use only by agreement: PSE36NT is told by its own setting to
+       leave a part, and answers a control code with "from - to is free".  An
+       older PSE36NT that does not know the code: nothing above 4 GB for x64.
+    3. The other way round: what REX64.SYS holds is entered in one place
+       (named object plus registry) that PSE36NT looks at before it starts.
+    4. Without room above 4 GB x64 programs run with memory below it, and with
+       Windows' paging files (also those on PSE36NT's disk X:).
+    5. PSE36NT refuses PAE kernels, so the two cases never meet on one system.
+    6. CR4.PSE and the PAT are left as they were found at each switch back.
+    Test: a pattern written over all of X: while an x64 program fills its
+    memory, then compared, on NT 3.1, 4.0 and 2000.
+  - Needed from the user: the source of PSE36NT (rdc-pse36nt cannot be read
+    from here), for the control code and the memory map.
 
 ### C. Programs and games added
 - WordPad and programs like it (Write, Jarte, AbiWord, RichEdit-based ones).
